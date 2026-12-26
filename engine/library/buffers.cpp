@@ -179,11 +179,12 @@ Value buffer_compress(Call& call) {
     const Buffer* const buffer = find_buffer(call, 0);
     return buffer ? new_buffer(call, zip(part(call, *buffer, 1))) : Value();
 }
-// -1 if it is not packed or damaged.
+// -1 if it is not packed, damaged or larger than any save: a file of some kilobytes can ask for gigabytes, and players pass on their saves.
 Value buffer_decompress(Call& call) {
+    constexpr size_t kMost = 64 << 20;  // bytes
     const Buffer* const buffer = find_buffer(call, 0);
     std::vector<uint8_t> bytes;
-    return buffer && unzip(buffer->view(), bytes) ? new_buffer(call, std::move(bytes)) : Value(-1);
+    return buffer && unzip_at_most(buffer->view(), bytes, kMost) ? new_buffer(call, std::move(bytes)) : Value(-1);
 }
 
 // The file gets what was written into the buffer, not the room behind it.

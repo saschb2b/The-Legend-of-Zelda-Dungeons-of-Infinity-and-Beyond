@@ -36,6 +36,9 @@ bool exists(const std::string& path) {
 // Whether there is a sign of the game in a folder.
 bool has_game(const std::string& folder) { return exists(folder + kSaves) || exists(folder + "/" + Files::kPackage); }
 
+// Whether that game is 3.0.0-beta.1. Other programs may call their folder "beyond" too, and something in it "savedata".
+bool has_beta(const std::string& folder) { return exists(folder + kSaves + "/Users") || exists(folder + "/" + Files::kPackage); }
+
 // Where the player may keep things beside the program. On macOS that lies deep inside of its app, and what the player sees is the folder with the
 // app. On the Switch all homebrew lies in one folder, and nobody wants our files among those of others. On iOS nobody can put anything there.
 std::string folder_beside_program() {
@@ -96,7 +99,7 @@ std::string rename_places_of_beta(AppFolder& folder) {
     const fs::path around = fs::u8path(folder.path).parent_path();
     const std::string on_pc = (around / "beyond").u8string(), on_handheld = (around / "zeldadoi-beyond").u8string();
     std::string told;
-    if (folder.given_by_system && has_game(on_pc)) rename_place(on_pc, folder.path, told);
+    if (folder.given_by_system && has_beta(on_pc)) rename_place(on_pc, folder.path, told);
     folder.saves = folder.path + kSaves;
     rename_place(folder.path + "/Saves/NovaAdventureStep", folder.saves, told);  // on Android
     if (!exists(on_handheld + "/beyond.aarch64")) return told;

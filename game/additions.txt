@@ -573,6 +573,37 @@ sound Sound_NovaFirework_Crackle
   volume 0.3
   group audiogroup_SFX
 
+# engine/tools/knock_sounds.py makes these.
+sound Sound_NovaKnock1
+  file sounds/Sound_NovaKnock1.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaKnock2
+  file sounds/Sound_NovaKnock2.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaKnock3
+  file sounds/Sound_NovaKnock3.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaKnock_Hollow1
+  file sounds/Sound_NovaKnock_Hollow1.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaKnock_Hollow2
+  file sounds/Sound_NovaKnock_Hollow2.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaKnock_Hollow3
+  file sounds/Sound_NovaKnock_Hollow3.ogg
+  volume 0.6
+  group audiogroup_SFX
+
 sprite sNovaButtons
   size 128 128
   origin 0 0
@@ -949,6 +980,13 @@ sprite sNovaArcade_Reach
   box 0 0 47 51
   pictures 1 pictures/sNovaArcade_Reach.png
 
+# Nobody sees it either. It reaches over the librarian's counter, its side as well
+sprite sNovaLibrary_Reach
+  size 56 52
+  origin 16 31
+  box 0 0 55 51
+  pictures 1 pictures/sNovaLibrary_Reach.png
+
 sprite sNovaArcade_Mat
   size 48 18
   origin 24 18
@@ -976,11 +1014,11 @@ sprite sNovaArcade_Light
   pictures 1 pictures/sNovaArcade_Light.png
 
 # The signs of glass tubes on its walls: tools/arcade_neon.py. At the sides they lie as the game draws everything there
-sprite sNovaArcade_Neon_Keys
+sprite sNovaArcade_Neon_Gates
   size 112 24
   origin 56 0
   box 0 0 111 23
-  pictures 8 pictures/sNovaArcade_Neon_Keys.png
+  pictures 7 pictures/sNovaArcade_Neon_Gates.png
 
 sprite sNovaArcade_Neon_Cucco
   size 44 24
@@ -1138,9 +1176,9 @@ shader shd_NovaLogo
   vertex shaders/shd_NovaLogo.vsh
   fragment shaders/shd_NovaLogo.fsh
 
-shader shd_NovaLogoKey
-  vertex shaders/shd_NovaLogo.vsh
-  fragment shaders/shd_NovaLogoKey.fsh
+shader shd_NovaLogoGate
+  vertex shaders/shd_NovaLogoGate.vsh
+  fragment shaders/shd_NovaLogoGate.fsh
 
 shader shd_NovaSpark
   vertex shaders/shd_NovaSpark.vsh
@@ -1180,6 +1218,9 @@ object oNovaArcadeFront
 object oNovaArcadePorch
   parent oNovaArcadeNeon
   invisible
+
+object oNovaKnock
+  parent oEffects
 
 room Room_Title
   height 300

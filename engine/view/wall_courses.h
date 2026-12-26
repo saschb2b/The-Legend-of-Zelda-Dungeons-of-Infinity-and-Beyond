@@ -45,6 +45,7 @@ public:
         double base = 0, high = 0;        // the height of its foot, and how high all of the wall is
         double lean = 0, other = 0;       // so far it leans back, and so far do the walls that it meets
         double far = 0;                   // from its foot to the outer edge of its top. 0: it has none
+        bool meets = false;               // behind that top the wall goes on to another floor (wall_ridges.cpp)
         double lower = 0, upper = 1;      // the part of its height that belongs to this half
         int deep = 0;                     // tiles from its foot to the picture of this half
         CellGrid::Storey storey = CellGrid::kUpper;

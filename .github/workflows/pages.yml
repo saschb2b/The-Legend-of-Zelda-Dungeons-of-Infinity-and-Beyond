@@ -39,11 +39,14 @@ jobs:
               gh run download "$checks" --name "release-$tag" --dir .build/ios
             } || echo "::warning::$tag has no app for iPhone and iPad"
           fi
-          python3 platforms/site.py "$version" .build/game/dist/web $(find .build/ios -name '*-iOS.ipa' 2> /dev/null)
+          app=$(find .build/ios -name '*-iOS.ipa' 2> /dev/null || true)
+          python3 platforms/site.py "$version" .build/game/dist/web ${app:+"$app"}
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Start the game
-        run: node tests/platforms/browser.mjs .build/site/play - .build/start 960x540@1 1 0
+        run: |
+          tests/platforms/original.sh .build/original.port
+          node tests/platforms/browser.mjs .build/site/play .build/original.port .build/start 960x540@1 1 0
         env:
           ANGLE: swiftshader
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -27,10 +27,9 @@ constexpr GroveTree kChosen[] = {
     {1296, 1700, 0, 1.18, -0.34, 0.02, kStoreyTree}, {500, 1716, 0, 1.25, -0.36, 0, kOak},         {1392, 1722, 0, 1.25, -0.36, 0, kOak},
     // Small ones at the castle's wall in the east. Without them its line cuts off the slope, when the camera comes down there.
     {1098, 634, 0, 0.80, -0.05, -0.04, kThicket},  {1136, 650, 0, 0.84, 0.10, 0.05, kYoungTree},   {1176, 640, 0, 0.92, -0.05, -0.03, kThicket},
-    // Old ones beside the path, whose crowns the camera passes on its way from the menu to the hero. While it waits they are below its picture.
-    {768, 1990, 0, 1.9, -0.2, 0, kOwnTree},        {930, 1984, 0, 1.9, -0.2, 0, kOwnTree},         {780, 1935, 0, 1.7, -0.2, 0, kOwnTree},
-    {934, 1929, 0, 1.7, -0.2, 0, kOwnTree},        {800, 1880, 0, 1.5, -0.2, 0, kOwnTree},         {938, 1875, 0, 1.5, -0.2, 0, kOwnTree},
-    {812, 1830, 0, 1.3, -0.2, 0, kOwnTree},        {950, 1825, 0, 1.3, -0.2, 0, kOwnTree},
+    // Old ones, whose crowns the camera passes on its way from the menu to the hero. They are so far away from it that no leaf is large. While it
+    // waits they are below its picture.
+    {716, 1868, 0, 1.4, -0.2, 0, kOwnTree},        {690, 1944, 0, 1.6, -0.2, 0, kOwnTree},
 };
 
 // Whether the ground is free: the foot of the wall, the rooms with what one sees of them beside their edges, and the path to the south.

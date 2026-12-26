@@ -17,7 +17,9 @@ A number is counted because it answers a question on which somebody acts. Everyt
 
 *Where do visitors come from, which button do they take, which download, and does whoever takes "Play in browser" get into the game?*
 
-Every page has two scripts for this. [statistics.js](../web/statistics.js) comes before those of the page and only listens. Umami's own comes last, so nothing waits for it, and it sends nothing from any other address than `saschb2b.github.io`. The tag is the version of the game that this website was made for.
+Every page has a script for this, [statistics.js](../web/statistics.js). It comes before those of the page and only listens, so nothing waits for Umami. It sends nothing from any other address than `saschb2b.github.io`, nothing from a browser that asks for it (*Do Not Track* or *Global Privacy Control*), and nothing from one in which the owner has once called `localStorage.setItem('umami.disabled', 1)`. The tag is the version of the game that this website was made for.
+
+Umami has a script of its own for websites. We do not take it, nor any other from elsewhere: what the game has saved in a browser belongs to every page of `saschb2b.github.io`, and a script on one of them could read and delete it.
 
 | Event | When | What it says |
 | --- | --- | --- |
@@ -35,7 +37,7 @@ Every page has two scripts for this. [statistics.js](../web/statistics.js) comes
 - `from` is `nav`, `hero`, `footer` or the `id` of the section in which the link stands. `platform` is what the visitor has chosen beside it. Both are found by what a link points to and by where it stands, so a new page needs no marks for them.
 - Umami lists every value that it has got. So times are one of 1, 2, 3, 5, 10, 20, 30, 60, 120, 300 and 600 seconds, rounded up.
 - A page tells something of its own with `window.tellUmami?.('play-open', {seconds: 4})`. The question mark matters: whoever blocks the script plays all the same.
-- We do not use Umami's marks for links (`data-umami-event`). With them each link waits for Umami's answer before it leads anywhere.
+- No link waits for Umami's answer before it leads anywhere. The browser brings the message there after the page has gone, too.
 
 **In Umami:** *Funnel* with `go-play`, the path of `/play/`, `play-start` and `play-open` shows where people get lost. *Events*, tab *Properties*, shows `platform` of `download`, `to` of `outbound` and `what` of `play-failed`. *Overview* has where they come from. The filter `tag` compares two versions.
 

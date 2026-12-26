@@ -67,7 +67,7 @@
   for (const pressed of ['', ' pressed']) {
     for (const name of 'abxy') put('button', 'face ' + name + pressed);
     for (const name of 'lr') put('button', name + pressed);
-    for (const name of ['select', 'start', 'status']) put('button', 'word ' + name + pressed, name);
+    for (const [name, word] of [['select', 'pause'], ['start', 'bag'], ['status', 'status']]) put('button', 'word ' + name + pressed, word);
     put('button', 'menu' + pressed);
   }
   for (const down of [-125, 0, 125]) for (const right of [-125, 0, 125]) {

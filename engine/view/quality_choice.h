@@ -89,6 +89,8 @@ public:
     void pass(double seconds);
     void add(Quality quality, int scale, double seconds);
     double seconds() const { return seconds_; }             // for a picture, at the last verdict
+    // What one in this quality should take after that, or 0 if nothing has been measured.
+    double takes(Quality quality, int scale) const { return seconds_ > 0 ? guess(seconds_, measured_, drawn_, quality, scale) : 0; }
 
     // As long as this is on it measures nothing and chooses nothing, whatever the pictures take.
     void hold(bool on) { is_held_ = on; }

@@ -13,8 +13,9 @@ Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY [NAME NUMBER]],
   doors [STATUS], leave [STEPS] (through a door, after so many before it), dress a|b|large|column|light|off|curtain… (things on every wall),
   tiles LEFT TOP COLUMNS ROWS,
-  clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
+  clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY [HOUR MINUTE] (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py)
+  auto ORDER … (somebody walks, fights and opens things with the buttons: walk X Y, door WHERE, fight, chest, play STEPS …, see tools/stage/scripts/NovaBot.gml)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right,
 16 the controller is switched off."""
 import argparse

@@ -179,6 +179,15 @@ WallStyle wall_style(int kind, WallPart part) {
     return part == WallPart::kLower ? styles.lower : part == WallPart::kLow ? styles.low : styles.upper;
 }
 
+WallLedge wall_ledge(int kind, double lean) {
+    const WallStyle style = wall_style(kind, WallPart::kUpper);
+    if (style.count < 2) return {};
+    const WallCourse &ledge = style.courses[style.count - 2], &top = style.courses[style.count - 1];
+    const double begins = lean - top.out;
+    if (ledge.cut.shape != StoneCut::kHewn) return {nullptr, begins, begins};
+    return {&ledge, lean - ledge.ledge * (ledge.high - ledge.low) * lean - ledge.out, begins};
+}
+
 TonePlace tone_place(int kind, bool lower, int tone) { return tones_of(kind, lower)[tone]; }
 
 uint32_t wall_colour(int kind, int tone) { return kColours[kind][tone]; }

@@ -1,6 +1,7 @@
 #include "view/light_map.h"
 
 #include "view/shader_tools.h"
+#include "view/water.h"
 
 namespace beyond {
 
@@ -15,14 +16,14 @@ void LightMap::close() {
     canvas_ = 0;
 }
 
-void LightMap::draw(const Frame& frame, const Shadows& shadows) {
+void LightMap::draw(const Frame& frame, const Shadows& shadows, const Water& water) {
     graphics_.set_target(canvas_);
     graphics_.clear(0x00606060);
     graphics_.set_blending(false);
     FloorPair::each(frame.atlas, [&](bool upper) {
         FloorPair::use(graphics_, frame.atlas, upper, coarse_);
         if (coarse_ > 1) draw_coarse(frame, upper, shadows);
-        else draw_floor(frame, upper, shadows);
+        else draw_floor(frame, upper, shadows, water);
     });
     graphics_.set_shader(-1);
     graphics_.set_blending(true);
@@ -38,7 +39,7 @@ void LightMap::put_walls(const Shadows& shadows, bool upper) {
     put(graphics_, "OnThrown", shadows.thrown().mapping(upper).numbers);
 }
 
-void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows) {
+void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows, const Water& water) {
     const Look look(graphics_, shaders_, frame);
     graphics_.set_shader(shaders_[ShaderSet::kReliefLight]);
     look.put_lamps();
@@ -49,6 +50,8 @@ void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows
     put(graphics_, "OnFloor", FloorPair::mapping(frame.atlas, upper).numbers);
     put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     put_texture(graphics_, "Shadow", shadows.canvas(), Graphics::kFiltered);
+    put_texture(graphics_, "Water", water.canvas(), Graphics::kFiltered);
+    put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
     put_walls(shadows, upper);
     // What stands beyond the last row of the floor hardly has its light. The rims come first, as in the scene.
     constexpr double kBeyond = 96;
@@ -59,6 +62,7 @@ void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows
                              if (part.layer != Relief::kLevel) return;
                              look.put_room(frame.lighting.room(room.index), room.present);
                              look.put_ways(room);
+                             put(graphics_, "Covered", water.look_in(room, upper).ground[3] < 0 ? 1.0f : 0.0f);
                              graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.flat);
                          });
     }

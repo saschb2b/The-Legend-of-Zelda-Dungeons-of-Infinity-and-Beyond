@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""The rules of the game as numbers: rules.py PROGRAM PACK ORIGINAL [GROUP ...] [--quality 3] [--write]
+
+Every number comes out of the running game: its own scripts run in an empty hall (tools/stage/scripts/NovaRules*.gml), somebody holds the buttons,
+and this counts steps, pixels, hearts and prices. What it has counted has to be what stands in engine/tests/rules/GROUP.txt, one rule a line.
+A rule that is broken is one line: what it is, what it should be and what it is now. After a change that somebody wants, --write notes down the
+numbers of today, and the difference of these files says to everybody what has changed.
+PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
+"""
+import argparse
+import itertools
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KEPT = HERE / 'rules'
+WAYS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
+FACING = {None: 'nobody', 1: 'up', 2: 'down', 3: 'left', 4: 'right'}
+SWORDS = ['basic', 'steel', 'long', 'dragon', 'blood', 'master']
+STANDING, WALKING, HIT, PUSHING, SWORD, SPIN, POKE, SHOCKED, FALLING, BAG = 1, 2, 3, 11, 12, 13, 14, 20, 22, 26
+NAMES = {STANDING: 'stands', WALKING: 'walks', HIT: 'is hurt', SWORD: 'swings', SPIN: 'spins', POKE: 'pokes', SHOCKED: 'is shocked', FALLING: 'falls', BAG: 'looks into the bag'}
+START = 420          # the step in which the hall is ready
+
+
+def number(word):
+    try:
+        return float(word)
+    except ValueError:
+        return None if word == '-' else word
+
+
+def short(value):
+    """A number as somebody would write it."""
+    if isinstance(value, bool):
+        return 'yes' if value else 'no'
+    return f'{round(value, 3):g}' if isinstance(value, (int, float)) else str(value)
+
+
+class Trial:
+    """Some steps of the game that begin with Link at a place of the hall, and what was seen of them. Step 0 is the one before he does anything."""
+
+    def __init__(self, begin, steps, names):
+        self.begin, self.steps, self.names, self.rows, self.told = begin, steps, names, [], {}
+
+    def of(self, name):
+        return [row[self.names.index(name)] for row in self.rows]
+
+    def first(self, name, wanted):
+        """The first step after which this is so, or -1."""
+        return next((step for step, value in enumerate(self.of(name)) if value is not None and wanted(value)), -1)
+
+    def count(self, name, wanted):
+        return sum(value is not None and wanted(value) for value in self.of(name))
+
+    def last(self, name):
+        return self.of(name)[-1]
+
+
+class Lab:
+    """Puts one trial behind the other into the commands of one game."""
+
+    def __init__(self):
+        self.at, self.commands, self.trials = START, [], []
+
+    def trial(self, steps, *lines, way='up', at=(0, 0), gear=(0, 0, -1, -1), sees=''):
+        """Each of the lines is a step of the trial and a command of the stage."""
+        begin = self.at
+        self.commands += [f'{begin} rules fresh {at[0]} {at[1]} {way}', f'{begin} rules gear {" ".join(map(str, gear))}', f'{begin} rules sees {sees or "nothing"}']
+        for line in lines:
+            step, words = line.split(' ', 1)
+            self.commands.append(f'{begin + int(step)} {words}')
+        self.commands.append(f'{begin + steps + 1} rules hold none')  # so that a button that the next one needs is pressed anew
+        self.trials.append(Trial(begin, steps, sees.split()))
+        self.at = begin + steps + 3
+        return self.trials[-1]
+
+    def table(self, name, steps=1):
+        """What a function of the laboratory counts and tells by itself."""
+        self.commands += [f'{self.at} rules sees nothing', f'{self.at} rules fresh 0 0 up', f'{self.at + 1} rules table {name}']
+        self.at += steps + 3
+
+    def travel(self, floor, *lines, sees):
+        """Link takes the stairs to this floor, or begins another adventure if it is 0, and one step is seen after he has come there.
+        The hall is gone then, so this comes last."""
+        self.commands += [f'{self.at} rules hold none', f'{self.at} rules sees nothing', f'{self.at} rules begin', *(f'{self.at} {line.split(" ", 1)[1]}' for line in lines), f'{self.at + 1} ' + (f'floor {floor}' if floor else 'rules again'), f'{self.at + 200} rules sees {sees}']
+        self.trials.append(Trial(self.at + 200, 1, sees.split()))
+        self.at += 204
+        return self.trials[-1]
+
+    def read(self, text):
+        seen, once = {}, {}
+        for line in text.splitlines():
+            if line.startswith('[w] '):
+                step, *values = line.split()[1:]
+                seen[int(step)] = [number(word) for word in values]
+            elif line.startswith('[r] '):
+                step, *values = line.split()[1:]
+                once[int(step)] = [number(word) for word in values]
+        for trial in self.trials:
+            if trial.names:
+                trial.rows = [seen.get(step, [None] * len(trial.names)) for step in range(trial.begin, trial.begin + trial.steps + 1)]  # a step that changes rooms says nothing
+            trial.told = {step - trial.begin: values for step, values in once.items() if trial.begin <= step <= trial.begin + trial.steps}
+
+
+def sword(lab):
+    see = 'oLink.State oLink.Facing oLink.SwordCharge oLink.Invincible'
+    swings = {way: lab.trial(30, '0 rules hold B', '2 rules hold none', way=way, sees=see) for way in WAYS}
+    # The button is held for good, and let go at the end
+    charges = [lab.trial(130, '0 rules hold B', '80 rules hold none', gear=(level, 0, -1, -1), sees=see + ' ~Sound_SwordCharge') for level in range(6)]
+    held = {steps: lab.trial(steps + 6, '0 rules hold B', f'{steps} rules hold none', gear=(2, 0, -1, -1), sees=see) for steps in range(55, 66)}
+    paused = lab.trial(190, '0 rules hold B', '30 rules hold B&START', '32 rules hold B', '80 rules hold B&START', '82 rules hold B', gear=(2, 0, -1, -1), sees=see)
+    ready = ('0 rules hold B', '15 set oLink SwordCharge 0.94', '18 rules hold none')
+    spins = {way: lab.trial(70, *ready, way=way, gear=(2, 0, -1, -1), sees=see) for way in WAYS}
+    # What each of them takes from the same one. He has more energy than anybody loses, and he is as hard as a Popo
+    probe = 'rules probe oEnemy_Popo'
+    pokes = [lab.trial(60, '0 rules hold B', f'20 {probe} 0 -20', gear=(level, 0, -1, -1), sees=see) for level in range(6)]
+    takes = [lab.trial(30, f'0 {probe} 0 -14', '0 rules hold B', '2 rules hold none', '25 rules read oEnemy.Energy', gear=(level, 0, -1, -1)) for level in range(6)]
+    poked = [lab.trial(40, '0 rules hold B', f'20 {probe} 0 -14', '35 rules read oEnemy.Energy', gear=(level, 0, -1, -1)) for level in range(6)]
+    spun = [lab.trial(70, *ready, f'20 {probe} 0 -20', '60 rules read oEnemy.Energy', gear=(level, 0, -1, -1)) for level in range(2, 6)]
+    above = lab.trial(30, f'0 {probe} 0 -14 0', '0 rules hold B', '2 rules hold none', '25 rules read oEnemy.Energy')
+    around = lab.trial(70, *ready, f'20 {probe} 0 -20 0', '60 rules read oEnemy.Energy', gear=(2, 0, -1, -1))
+    # Whom it reaches, in steps of six pixels
+    places = [(column * 6, row * 6) for row in range(-7, 8) for column in range(-7, 8)]
+    swung = {way: [lab.trial(17, f'0 {probe} {x} {y}', '0 rules hold B', '2 rules hold none', '16 rules read oEnemy.Energy', way=way) for x, y in places] for way in WAYS}
+    out = {way: [lab.trial(24, '0 rules hold B', f'16 {probe} {x} {y}', '23 rules read oEnemy.Energy', way=way) for x, y in places] for way in WAYS}
+    turned = [lab.trial(62, *ready, f'20 {probe} {x} {y}', '60 rules read oEnemy.Energy', gear=(2, 0, -1, -1)) for x, y in places]
+    ahead = [[lab.trial(17, f'0 {probe} 0 {-far}', '0 rules hold B', '2 rules hold none', '16 rules read oEnemy.Energy', gear=(level, 0, -1, -1)) for far in range(16, 40)] for level in range(6)]
+    wide = [[lab.trial(62, *ready, f'20 {probe} {far} -8', '60 rules read oEnemy.Energy', gear=(level, 0, -1, -1)) for far in range(20, 32)] for level in range(2, 6)]
+    falls = lab.trial(150, '0 rules hold B', '0 rules ground hole -4 -5 8 3', '40 rules hold B&up', '75 rules hold none', gear=(2, 0, -1, -1), sees=see + ' #oSword')
+    pots = [lab.trial(40, '0 rules pot 0 -20', '0 rules read #oPot', '1 rules hold B', '3 rules hold none', '35 rules read #oPot', gear=(level, 0, -1, -1)) for level in range(6)]
+    yield
+
+    def lost(it):
+        return 1000 - next(iter(it.told.values()))[0]
+
+    def shown(name, trials):
+        for row in range(15):
+            yield f'{name}, line {row + 1:2}', ' '.join(('X' if lost(it) else 'O') if column == row == 7 else '#' if lost(it) else '.' for column, it in enumerate(trials[row * 15:row * 15 + 15]))
+
+    for way, it in swings.items():
+        yield f'steps of a swing, {way}', it.count('oLink.State', lambda state: state == SWORD)
+    for level, it in enumerate(charges):
+        begins, ready = it.first('oLink.SwordCharge', lambda charge: charge > 0), it.first('oLink.SwordCharge', lambda charge: charge >= 0.95)
+        yield f'{SWORDS[level]} sword, held: he holds it out from this step on', begins
+        yield f'{SWORDS[level]} sword, held: steps until the spin is ready', ready - begins + 1 if ready >= 0 else 'never'
+        yield f'{SWORDS[level]} sword, held: steps from there to the sound', it.first('~Sound_SwordCharge', lambda plays: plays) - ready if ready >= 0 else 'never'
+        yield f'{SWORDS[level]} sword, held and let go: he spins', it.count('oLink.State', lambda state: state == SPIN) > 0
+    yield 'steps that the button has to be held for a spin', min(steps for steps, it in held.items() if it.count('oLink.State', lambda state: state == SPIN))
+    early = held[min(held)]
+    yield 'let go early: what he does then, and the charge', f'{NAMES[early.last("oLink.State")]}, {short(early.last("oLink.SwordCharge"))}'
+    charge = paused.of('oLink.SwordCharge')
+    yield 'steps until the spin is ready with the bag open in between', sum(now > before for before, now in zip(charge, charge[1:]) if now < 0.97)
+    yield 'steps in which the bag was open then', paused.count('oLink.State', lambda state: state == BAG)
+    for way, it in spins.items():
+        yield f'steps of a spin, {way}', it.count('oLink.State', lambda state: state == SPIN)
+        yield f'nothing hurts him in a spin, {way}, for so many steps', it.count('oLink.Invincible', bool)
+        yield f'he looks after a spin, {way}', FACING[it.last('oLink.Facing')]
+    for level, it in enumerate(pokes):
+        yield f'{SWORDS[level]} sword, held out against somebody: steps of the poke', len(list(itertools.takewhile(lambda state: state == POKE, itertools.dropwhile(lambda state: state != POKE, it.of('oLink.State')))))
+    yield 'a swing takes, with each sword', ', '.join(short(lost(it)) for it in takes)
+    yield 'a poke takes, with each sword', ', '.join(short(lost(it)) for it in poked)
+    yield 'a spin takes, with each sword from the third on', ', '.join(short(lost(it)) for it in spun)
+    yield 'a swing takes from somebody on the floor below', lost(above)
+    yield 'a spin takes from somebody on the floor below', lost(around)
+    for way in WAYS:
+        yield from shown(f'whom a swing reaches, {way}', swung[way])
+    for way in WAYS:
+        yield from shown(f'whom the sword reaches that he holds out, {way}', out[way])
+    yield from shown('whom a spin reaches', turned)
+    yield 'a swing up reaches so far, with each sword', ', '.join(short(max((far for far, it in zip(range(16, 40), row) if lost(it)), default=0)) for row in ahead)
+    yield 'a spin reaches so far to the right, with each sword from the third on', ', '.join(short(max((far for far, it in zip(range(20, 32), row) if lost(it)), default=0)) for row in wide)
+    fell = falls.first('oLink.State', lambda state: state == FALLING)
+    yield 'he falls: the charge and the swords that are left', f'{short(falls.of("oLink.SwordCharge")[fell + 1])}, {short(falls.of("#oSword")[fell + 1])}'
+    yield 'a swing breaks a pot, with each sword', ', '.join(short(it.told[0][0] > it.told[35][0]) for it in pots)
+
+
+def hurt(lab):
+    see = 'oLink.x oLink.y oLink.Facing oLink.State oLink.Invincible'
+    angles = {'right': 0, 'up': 90, 'left': 180, 'down': 270}
+    thrown = {(way, to): lab.trial(100, f'0 let oLink LinkHit {angle} 1.25 12 1', way=way, sees=see) for way in WAYS for to, angle in angles.items()}
+    pressed = lab.trial(40, '0 let oLink LinkHit 0 1.25 12 1', '0 rules hold down', sees=see)
+    again = [lab.trial(100, '0 let oLink LinkHit 0 1.25 12 1', f'{step} let oLink LinkHit 0 1.25 12 1', sees=see) for step in range(76, 90)]
+    falls = lab.trial(170, '0 rules ground hole -4 -5 8 3', '0 rules hold up', '40 rules hold none', sees=see + ' bag.Heart')
+    spikes = lab.trial(330, '0 rules ground spikes -4 -4 8 8', sees=see + ' bag.Heart')
+    shock = lab.trial(150, '0 spawn oEnemy_BuzzBlob 0 -18', '0 rules hold B', '2 rules hold none', '40 clear', sees=see + ' bag.Heart')
+    foe = 'oEnemy.x oEnemy.y oEnemy.State oEnemy.Hit_Allowed oEnemy.Energy'
+    struck = lab.trial(60, '0 rules probe oEnemy_Popo 0 -20', '0 set oEnemy State 3', '0 rules hold B', '2 rules hold none', sees=foe)
+    stunned = lab.trial(300, '0 spawn oEnemy_Popo 0 -60', '0 let oEnemy Enemy_UpdateState 13', sees=foe)
+    burning = lab.trial(200, '0 spawn oEnemy_Popo 0 -60', '0 let oEnemy Enemy_UpdateState 16', sees=foe + ' #oEnemy')
+    frozen = lab.trial(500, '0 spawn oEnemy_Popo 0 -60', '0 let oEnemy Enemy_UpdateState 15', sees=foe + ' #oEnemy')
+    for name in ('Defence', 'Shots', 'Shield', 'Touches'):
+        lab.table(name)
+    yield
+
+    def moved(it, last=-1):
+        return f'{short(it.of("oLink.x")[last] - it.of("oLink.x")[0])} {short(it.of("oLink.y")[last] - it.of("oLink.y")[0])}'
+
+    for (way, to), it in thrown.items():
+        yield f'he looks {way} and is thrown {to}: pixels right and down, and where he looks then', f'{moved(it)}, {FACING[it.last("oLink.Facing")]}'
+    it = thrown['up', 'right']
+    yield 'steps in which nothing can hurt him again after a hit', it.count('oLink.Invincible', bool)
+    yield 'steps in which he cannot do anything after a hit', it.count('oLink.State', lambda state: state == HIT)
+    yield 'thrown to the right with the button for down: pixels right and down after 12 steps', moved(pressed, 12)
+    yield 'steps after a hit until the next one takes something', next((step for step, it in zip(range(76, 90), again) if it.count('oLink.State', lambda state: state == HIT) > 12), 'none')
+    hearts = falls.of('bag.Heart')
+    yield 'steps of a fall', falls.count('oLink.State', lambda state: state == FALLING)
+    yield 'hearts that a fall takes', hearts[0] - hearts[-1]
+    yield 'after a fall he stands so far from where he came in, and looks', f'{moved(falls)}, {FACING[falls.last("oLink.Facing")]}'
+    yield 'steps in which nothing can hurt him after a fall', falls.count('oLink.Invincible', bool)
+    hearts = spikes.of('bag.Heart')
+    losses = [step for step in range(1, len(hearts)) if hearts[step] < hearts[step - 1]]
+    yield 'he stands on spikes: hearts of each hit', hearts[0] - hearts[losses[0]]
+    yield 'he stands on spikes: steps between two hits', losses[1] - losses[0]
+    hearts = shock.of('bag.Heart')
+    yield 'steps of a shock', shock.count('oLink.State', lambda state: state == SHOCKED)
+    yield 'hearts that a shock of a Buzz Blob takes', hearts[0] - hearts[-1]
+    yield 'steps in which nothing can hurt him after a shock', shock.count('oLink.Invincible', bool)
+    away = [abs(y - struck.of('oEnemy.y')[0]) for y in struck.of('oEnemy.y')]
+    hit = struck.first('oEnemy.State', lambda state: state == 10)
+    yield 'somebody who is hit by the sword: steps until he can be hit again', next((step for step in range(hit, 60) if struck.of('oEnemy.Hit_Allowed')[step]), 99) - hit
+    yield 'somebody who is hit by the sword: pixels that he is thrown', max(away[:hit + 21])
+    yield 'steps that somebody is stunned', stunned.count('oEnemy.State', lambda state: state == 13)
+    yield 'steps that somebody burns', burning.count('oEnemy.State', lambda state: state == 16)
+    yield 'somebody who has burned is gone', burning.last('#oEnemy') == 0
+    yield 'somebody who is frozen stays so for at least 500 steps', frozen.count('oEnemy.State', lambda state: state == 15) >= 500
+
+
+def move(lab):
+    see = 'oLink.x oLink.y oLink.Facing oLink.State'
+    eight = {'up': (0, -1), 'up and right': (1, -1), 'right': (1, 0), 'down and right': (1, 1), 'down': (0, 1), 'down and left': (-1, 1), 'left': (-1, 0), 'up and left': (-1, -1)}
+
+    def keys(way, *more):
+        return '&'.join([*way.split(' and '), *more])
+
+    def start(way, far=60):
+        return tuple(-far * part for part in eight[way])
+
+    walks = {('walks', way): (lab.trial(62, f'0 rules hold {keys(way)}', at=start(way), sees=see), 0) for way in eight}
+    walks |= {('runs', way): (lab.trial(62, f'0 rules hold {keys(way, "A")}', at=start(way), sees=see), 0) for way in eight}
+    walks |= {('walks sideways', way): (lab.trial(62, f'0 rules hold {keys(way, "ZR")}', at=start(way), sees=see), 0) for way in eight}
+    walks |= {('walks in water', way): (lab.trial(62, '0 rules ground water -11 -11 22 22', f'0 rules hold {keys(way)}', at=start(way), sees=see), 0) for way in eight}
+    walks |= {('holds the sword out', way): (lab.trial(82, '0 rules hold B', f'20 rules hold {keys(way, "B")}', at=start(way), sees=see), 20) for way in eight}
+    walks |= {('holds the sword out and runs', way): (lab.trial(82, '0 rules hold B', f'20 rules hold {keys(way, "A", "B")}', at=start(way), sees=see), 20) for way in ('up', 'right')}
+    walks |= {('carries a pot', way): (lab.trial(102, '0 rules pot 0 -18', '1 rules hold A', '3 rules hold none', f'40 rules hold {keys(way)}', at=start(way, 40), sees=see + ' oLink.ItemHolding'), 40) for way in eight}
+    # Where he looks: he stood so, holds a diagonal, and lets go of a half or of all
+    turns = {}
+    for way in WAYS:
+        for both in ('up and right', 'down and right', 'down and left', 'up and left'):
+            one, two = both.split(' and ')
+            turns[way, both] = [lab.trial(30, f'0 rules hold {one}&{two}', f'10 rules hold {rest}', way=way, sees=see) for rest in (one, two, 'none')]
+    against = {keys_: lab.trial(20, f'0 rules hold {keys_}', sees=see) for keys_ in ('up&down', 'left&right', 'up&down&left', 'left&right&down', 'up&down&left&right')}
+    # A wall over the whole hall above him, and one to his left
+    slides = {(way, both): lab.trial(62, '0 rules wall -11 -4 22 1', '0 rules wall -4 -11 1 22', f'0 rules hold {both.replace(" and ", "&")}', way=way, at=(0, 0), sees=see)
+              for way, both in (('up', 'up and right'), ('right', 'up and right'), ('left', 'down and left'), ('down', 'down and left'), ('up', 'up and left'))}
+    corners = {(way, side): lab.trial(60, f'0 rules wall {x} {y} 2 2', f'0 rules hold {way}', way=way, sees=see)
+               for way, side, x, y in (('up', 'right', 0, -5), ('up', 'left', -2, -5), ('down', 'right', 0, 3), ('down', 'left', -2, 3), ('left', 'above', -5, -2), ('left', 'below', -5, 0), ('right', 'above', 3, -2), ('right', 'below', 3, 0))}
+    walls = {way: lab.trial(60, f'0 rules wall {x} {y} {w} {h}', f'0 rules hold {way}', way=way, sees=see) for way, x, y, w, h in (('up', -4, -5, 8, 2), ('down', -4, 3, 8, 2), ('left', -5, -4, 2, 8), ('right', 3, -4, 2, 8))}
+    free = lab.trial(60, '0 rules ground hole -4 -5 8 3', '0 rules hold up', sees=see)
+    held = lab.trial(60, '0 rules ground hole -4 -5 8 3', '0 rules hold up', '16 rules hold right', sees=see)
+    ice = lab.trial(40, '0 rules hold right', '20 rules hold none', sees=see)
+    doors = {button: lab.trial(23 if button == 'none' else 18, f'0 rules through 40 {button}', sees=see + ' oLink.InDoorPassage') for button in ('none', 'A')}
+    yield
+
+    def moved(it, begin, end):
+        return ' '.join(short(it.of(name)[end] - it.of(name)[begin]) for name in ('oLink.x', 'oLink.y'))
+
+    for (what, way), (it, begin) in walks.items():
+        yield f'he {what} {way}: pixels right and down in 60 steps', moved(it, begin, begin + 60)
+        if what in ('walks sideways', 'holds the sword out') and way in WAYS:
+            yield f'he looks up and {what} {way}: then he looks', FACING[it.last('oLink.Facing')]
+    for (way, both), (first, second, none) in turns.items():
+        one, two = both.split(' and ')
+        yield f'he looks {way} and goes {both}: then he looks', FACING[first.of('oLink.Facing')[10]]
+        yield f'he looks {way}, goes {both} and lets go of {two}, of {one}, of both: then he looks', ', '.join(FACING[it.last('oLink.Facing')] for it in (first, second, none))
+    for held_, it in against.items():
+        yield f'he holds {held_.replace("&", " and ")}: pixels right and down in 10 steps', moved(it, 0, 10)
+    for (way, both), it in slides.items():
+        yield f'he looks {way} and goes {both} along a wall: pixels right and down in 60 steps, and where he looks', f'{moved(it, 0, 60)}, {FACING[it.last("oLink.Facing")]}'
+    for (way, side), it in corners.items():
+        yield f'he goes {way} against the corner of a wall on the side {side}: pixels right and down in 60 steps, and where he looks', f'{moved(it, 0, 60)}, {FACING[it.last("oLink.Facing")]}'
+    for way, it in walls.items():
+        yield f'he goes {way} against a wall: pixels until he stands, the step in which he begins to push', f'{moved(it, 0, 60)}, {it.first("oLink.State", lambda state: state == PUSHING)}'
+    for name, it in (('nothing', free), ('right', held)):
+        fell = it.first('oLink.State', lambda state: state == FALLING)
+        yield f'he falls and holds {name}: pixels right and down while he falls', moved(it, fell, fell + 10)
+    yield 'he lets go of the button: pixels until he stands', moved(ice, 20, 40)
+    for button, it in doors.items():
+        xs, ys, passage = it.of('oLink.x'), it.of('oLink.y'), it.of('oLink.InDoorPassage')
+        paces = [(bool(passage[step - 1]), short(abs(xs[step] - xs[step - 1]) + abs(ys[step] - ys[step - 1]))) for step in range(3, len(xs))]
+        before, within = ([pace for inside, pace in paces if inside == wanted] for wanted in (False, True))
+        yield f'he {"runs" if button == "A" else "walks"} to a door: pixels of a step before it and in the doorway', f'{before[0] if before else "-"}, {within[0] if within else "-"}'
+
+
+def foes(lab):
+    """The tables come last, because after them nobody is where he was."""
+    swing = ('1 rules hold B', '3 rules hold none', '61 rules hold B', '63 rules hold none', '121 rules hold B', '123 rules hold none')
+    cannon = lab.trial(200, '0 spawn oEnemy_Cannon 60 -40', *swing, sees='#oRedBall oLink.State')
+    long = lab.trial(100, '0 spawn oEnemy_Cannon 60 -40', '1 rules hold B', sees='#oRedBall oLink.State')
+    medusa = lab.trial(500, '0 spawn oEnemy_Medusa 60 -60', '0 rules hold none', sees='#oRedBall')
+    cape = lab.trial(500, '0 spawn oEnemy_Medusa 60 -60', '0 set oLink Cape 1', sees='#oRedBall')
+    see = 'oEnemy_Wallmaster.x oEnemy_Wallmaster.y oEnemy_Wallmaster.State oEnemy_Wallmaster.CanHurtLink oEnemy_Wallmaster.SpawnWait bag.Heart oLink.State'
+    comes = ('0 spawn oEnemy_Wallmaster 0 16 Dir_Init 90', '0 set oEnemy_Wallmaster FloorLevel 2')
+    master = lab.trial(1200, *comes, sees=see)
+    bag = lab.trial(400, *comes, '260 rules hold START', '262 rules hold none', '350 rules hold START', '352 rules hold none', sees=see)
+    falling = lab.trial(330, comes[0].replace(' 16 ', ' 70 '), comes[1], '255 rules ground hole -4 -5 8 3', '255 rules hold up', '275 rules hold none', sees=see)
+    pikit = {}
+    for name, more in {'stands': (), 'is protected': ('0 set oLink Invincible 1',), 'has the cape on': ('0 set oLink Cape 1',), 'walks': ('0 rules wall 2 -4 1 8', '0 rules hold right'), 'falls': ('0 set oLink State 22', '0 set oLink image_speed 0'),
+                       'swings his sword': ('20 rules hold B', '22 rules hold none', '40 rules hold B', '42 rules hold none', '60 rules hold B')}.items():
+        pikit[name] = lab.trial(120, '0 give Rupee 0 100', '0 spawn oEnemy_Pikit 0 -26', '0 let oEnemy_Pikit Enemy_UpdateState 7', *more, sees='oEnemy_Pikit_Tongue.ItemGrabbed bag.Rupee oEnemy_Pikit_Tongue.Dist')
+    for name in ('Bosses', 'Foes'):
+        lab.table(name)
+    arrives = {floor: lab.travel(floor, '0 rules challenge WallMaster 1', sees='oLink.x oLink.y oLink.Facing #oEnemy_Wallmaster oEnemy_Wallmaster.x oEnemy_Wallmaster.y') for floor in range(2, 14)}
+    yield
+
+    def shots(it, begin=0, end=None):
+        balls = it.of('#oRedBall')[begin:end]
+        return sum(max(now - before, 0) for before, now in zip(balls, balls[1:]))
+
+    yield 'a Cannon shoots so often for three swings of the sword', shots(cannon)
+    yield 'a Cannon shoots so often while the sword is held out', shots(long)
+    balls = medusa.of('#oRedBall')
+    first = [step for step in range(1, len(balls)) if balls[step] > balls[step - 1]]
+    yield 'a Medusa shoots in these steps', ' '.join(map(str, first))
+    yield 'a Medusa shoots so often while Link has the cape on', shots(cape)
+    states, hearts, hurts = master.of('oEnemy_Wallmaster.State'), master.of('bag.Heart'), master.of('oEnemy_Wallmaster.CanHurtLink')
+    yield 'the Wall Master waits so many steps before he comes', master.count('oEnemy_Wallmaster.SpawnWait', bool)
+    yield 'the Wall Master can hurt from this step on', next(step for step, value in enumerate(hurts) if value)
+    yield 'the Wall Master attacks in these steps', ' '.join(str(step) for step in range(1, len(states)) if states[step] == 7 and states[step - 1] != 7)
+    yield 'the Wall Master takes hearts in these steps', ' '.join(f'{step}: {short(hearts[step - 1] - hearts[step])}' for step in range(1, len(hearts)) if hearts[step] < hearts[step - 1])
+    fell = falling.first('oLink.State', lambda state: state == FALLING)
+    for name, it, begin, end in (('while the bag is open', bag, 270, 340), ('in 30 steps while Link falls', falling, fell, fell + 30)):
+        xs, ys = it.of('oEnemy_Wallmaster.x'), it.of('oEnemy_Wallmaster.y')
+        yield f'the Wall Master moves so many pixels {name}', abs(xs[end] - xs[begin]) + abs(ys[end] - ys[begin])
+    for floor, it in arrives.items():
+        x, y, way, there, his_x, his_y = it.rows[-1]
+        yield f'floor {floor} with the Wall Master: where Link looks when he comes there, and how far to the right and down the Wall Master is', f'{FACING[way]}, {short(his_x - x)} {short(his_y - y)}' if there else 'he is not there'
+    for name, it in pikit.items():
+        yield f'a Pikit takes something from a Link who {name}', it.count('oEnemy_Pikit_Tongue.ItemGrabbed', bool) > 0
+
+
+def things(lab):
+    """What each of the things does that he holds in his hand: how far, how long and for what."""
+    def used(name, index, seen, *more, amount=1, steps=200, way='right', at=(-100, 0), gear=(0, 0, -1, -1)):
+        see = f'{seen}.x {seen}.y #{seen} bag.Magic oLink.x oLink.y oLink.State ' + ('bag.Arrows' if name == 'Bow' else f'bag.{name}' if name in ('Bombs', 'Orb') else 'bag.Rupee')
+        return seen, lab.trial(steps, f'0 give {name} {index} {amount}', *(['0 give Arrows 0 9'] if name == 'Bow' else []), *more, f'1 equip {name}', f'2 use {name}', way=way, at=at, gear=gear, sees=see)
+
+    shots = {f'the bow, {way}': used('Bow', 0, 'oArrow', way=way, at=(0, 0)) for way in WAYS}
+    shots |= {'the bow that spreads': used('Bow', 1, 'oArrow'), 'the boomerang': used('Boomerang', 0, 'oBoomerang'), 'the hookshot': used('Hookshot', 0, 'oHookshot')}
+    shots |= {f'the rod {index + 1}': used('Rod', index, 'oRodBeam' if index < 3 else 'oCaneBeam', amount=5) for index in range(6)}
+    shots |= {'the powder': used('Powder', 0, 'oPowder'), 'the medallion': used('Medallion', 0, 'oMedallion', steps=400), 'a bomb': used('Bombs', 0, 'oBomb', amount=5)}
+    beam = 'oSwordBeam', lab.trial(150, '1 rules hold B', '3 rules hold none', way='right', at=(-100, 0), gear=(5, 0, -1, -1), sees='oSwordBeam.x oSwordBeam.y #oSwordBeam bag.Magic oLink.x oLink.y oLink.State bag.Rupee')
+    empty = {name: lab.trial(60, *lines, sees=f'#{seen} bag.Magic oLink.State') for name, seen, lines in (
+        ('the bow without arrows', 'oArrow', ('0 give Bow 0 1', '1 equip Bow', '2 use Bow')),
+        ('a rod without a charge', 'oRodBeam', ('0 give Rod 1 1', '1 equip Rod', '2 use Rod', '25 rules read #oRodBeam', '26 use Rod')),
+        ('the powder without magic', 'oPowder', ('0 give Powder 0 1', '0 give Magic 0 -62', '1 equip Powder', '2 use Powder')),
+        ('the medallion without magic', 'oMedallion', ('0 give Medallion 0 1', '0 give Magic 0 -49', '1 equip Medallion', '2 use Medallion')))}
+    cape = lab.trial(400, '0 give Cape 0 1', '1 equip Cape', '2 use Cape', '100 rules probe oEnemy_Popo 0 0', '120 clear', '320 use Cape', sees='bag.Magic oLink.Cape bag.Heart')
+    # He lays a bomb 14 pixels to his right, and just before it bursts somebody stands so far from it on the other side
+    blown = {far: lab.trial(130, '0 give Bombs 0 1', '1 equip Bombs', '2 use Bombs', f'108 rules probe oEnemy_Popo {14 + far} 0', '129 rules read oEnemy.Energy', way='right', sees='#oBombExplosion') for far in range(8, 48, 2)}
+    hurts = {far: lab.trial(140, '0 give Bombs 0 1', '1 equip Bombs', '2 use Bombs', *([f'3 rules hold left', f'{3 + far} rules hold none'] if far else []), way='right', sees='bag.Heart') for far in range(0, 24, 2)}
+    taken = {(name, level): lab.trial(40, f'0 rules thing {name} 0 -10 {level}', '0 give Heart 0 -10', '0 give Magic 0 -60', '1 rules hold up', '15 rules hold none', '39 rules read bag.Heart bag.Magic bag.Key bag.HeartPiece', sees=f'#oItem_{name}')
+             for name in ('Heart', 'Magic', 'Fairy', 'Key', 'HeartPiece') for level in (1, 0)}
+    for name in ('Items', 'Prices'):
+        lab.table(name)
+    yield
+
+    for name, (seen, it) in [*shots.items(), ('the beam of the best sword', beam)]:
+        there = [step for step, count in enumerate(it.of(f'#{seen}')) if count]
+        if not there:
+            yield name, 'nothing comes'
+            continue
+        xs, ys, his_x, his_y = (it.of(name_) for name_ in (f'{seen}.x', f'{seen}.y', 'oLink.x', 'oLink.y'))
+        aways = [(xs[step] - his_x[there[0]], ys[step] - his_y[there[0]]) for step in there]
+        most = max(aways, key=lambda away: abs(away[0]) + abs(away[1]))
+        paces = [abs(xs[b] - xs[a]) + abs(ys[b] - ys[a]) for a, b in zip(there, there[1:]) if b == a + 1]
+        paces = [pace for pace in paces if pace]
+        yield f'{name}: how many, from where', f'{short(max(it.of(f"#{seen}")))}, {short(aways[0][0])} {short(aways[0][1])}'
+        yield f'{name}: pixels of a step, how far, for how many steps', f'{short(max(paces, key=paces.count, default=0))}, {short(most[0])} {short(most[1])}, {len(there)}'
+        yield f'{name}: magic and pieces that it takes', f'{short(it.of("bag.Magic")[1] - it.last("bag.Magic"))}, {short(it.rows[1][-1] - it.rows[-1][-1])}'
+        yield f'{name}: steps in which he can do nothing else', it.count('oLink.State', lambda state: state not in (STANDING, WALKING))
+    for name, it in empty.items():
+        yield name, 'nothing happens' if not it.rows[-1][0] and max(it.rows[step][0] for step in range(27 if 'rod' in name else 0, 60)) == 0 else 'something comes'
+    yield 'the cape: magic in 300 steps, he is there again with the second press', f'{short(cape.of("bag.Magic")[10] - cape.of("bag.Magic")[310])}, {short(not cape.last("oLink.Cape"))}'
+    yield 'the cape: hearts that he loses when somebody touches him', cape.of('bag.Heart')[0] - cape.last('bag.Heart')
+    yield 'a bomb bursts after so many steps', blown[8].first('#oBombExplosion', bool) - 2
+    yield 'a bomb takes so much from others, up to so many pixels away', f'{short(1000 - blown[8].told[129][0])}, {max((far for far, it in blown.items() if it.told[129][0] < 1000), default=0)}'
+    yield 'a bomb takes so many hearts from him when he goes away for 0, 2, 4, ... steps', ', '.join(short(it.of('bag.Heart')[0] - it.last('bag.Heart')) for it in hurts.values())
+    for (name, level), it in taken.items():
+        heart, magic, keys, pieces = it.told[39]
+        yield f'he walks over {name} on {"his" if level else "the lower"} floor', 'it stays' if it.last(f'#oItem_{name}') else f'hearts {short(heart)}, magic {short(magic)}, keys {short(keys)}, heart pieces {short(pieces)}'
+
+
+def shops(lab):
+    """Something for 50 rupees lies on a counter, and the button A buys it."""
+    ask, buy = ('1 rules hold up', '12 rules hold none', '14 rules hold A', '16 rules hold none'), ('60 rules hold A', '62 rules hold none')
+    see = 'bag.Rupee #oItem_Potion #oDialogueBox oLink.State'
+
+    def goes(*lines, rupees=60, thing='Potion 1', steps=330, sees=see, coupon=0):
+        return lab.trial(steps, f'0 rules shop {thing} 50', f'0 give Rupee 0 {rupees}', *lines, f'{steps} rules read bag.Coupon.{coupon}', sees=sees)
+
+    tried = {'he has 60 rupees and buys': goes(*ask, *buy), 'he has 50 rupees and buys': goes(*ask, *buy, rupees=50), 'he has 49 rupees and buys': goes(*ask, *buy, rupees=49),
+             'he presses five times': goes(*ask, *(f'{60 + 4 * i} rules hold {"none" if i % 2 else "A"}' for i in range(10))),
+             'he chooses Cancel': goes(*ask, '50 rules hold right', '52 rules hold none', *buy)}
+    tried |= {f'he goes back after {step - 14} steps': goes(*ask, f'{step} rules hold B', f'{step + 2} rules hold none') for step in (17, 20, 25, 30, 40, 60)}
+    coupons = {f'he holds {word} and buys {what}': goes(f'0 give Coupon {index} 2', '1 equip Coupon', *ask, *buy, rupees=100, thing=thing, coupon=index)
+               for word, index in (('a blue coupon', 0), ('a silver one', 1), ('a gold one', 2)) for what, thing in (('a potion', 'Potion 1'),)}
+    coupons['he holds a coupon that is not for this'] = goes('0 give Coupon 5 2', '1 equip Coupon', *ask, *buy, rupees=100, coupon=5)
+    owned = goes('0 give Ring 0 1', *ask, *buy, thing='Ring 0', sees='bag.Rupee #oItem_Ring #oDialogueBox oLink.State')
+    full = goes(*(f'0 give Food {index} 1' for index in range(5)), *ask, *buy)
+    purses = {row: lab.trial(300, f'0 rules apply 0,0,0,0,0,{row},0,0,0,0,0,0', f'0 give Rupee 0 {[9990, 390, 290, 190][row]}', '1 rules earn 60', '290 rules apply 0,0,0,0,0,0,0,0,0,0,0,0', sees='bag.Rupee') for row in range(4)}
+    yield
+
+    for name, it in [*tried.items(), *coupons.items(), ('he has it already', owned), ('his bag is full', full)]:
+        yield name, f'{short(it.rows[0][0] - it.rows[-1][0])} rupees are gone' + (f', {short(it.told[330][0])} coupons are left' if name in coupons else '') + f', {"it is still there" if it.rows[-1][1] else "it is gone"}'
+    for row, it in purses.items():
+        yield f'he earns 60 rupees and may have {["9999", "400", "300", "200"][row]}', it.last('bag.Rupee')
+
+
+def bag(lab):
+    """What fits, what stays after a save, after stairs and in the next adventure, and the light that he has put down."""
+    lab.table('Bag')
+    light = lab.trial(80, '0 rules drop Lamp', '45 rules read bag.Lamp #oItem_Lamp', '46 rules hold left', '66 rules hold none', '79 rules read bag.Lamp #oItem_Lamp', sees='#oItem_Lamp')
+    has = ('give Sword 1 1', 'give Rupee 0 77', 'give Key 0 2', 'give Bombs 0 4', 'give Bow 0 1', 'give Potion 1 1', 'give Map 0 1', 'give Compass 0 1')
+    lab.trial(12, *(f'0 {line}' for line in has), '1 rules status he goes on', '2 rules save', '3 rules load', '4 rules status he has saved and goes on',
+              '5 rules drop Lamp', '5 rules status he has dropped his light', '6 rules save', '7 rules load', '8 rules status he has dropped his light, has saved and goes on',
+              '9 rules apply 3,1,2,3,1,2,3,1,2,1,1,1', '9 set global Swordless 1', '9 set global StartingGear 5', '9 rules save', '10 rules load', '11 rules status with all challenges, he has saved and goes on',
+              '12 rules apply 0,0,0,0,0,0,0,0,0,0,0,0')
+    lab.trial(5, '0 give Lamp 1 1', '0 rules apply 0,0,0,3,0,0,0,0,0,0,0,0', '1 rules save', '2 rules load', '3 rules status without lights but with a lamp, he has saved and goes on', '4 rules apply 0,0,0,0,0,0,0,0,0,0,0,0')
+    lab.travel(4, *(f'0 {line}' for line in has), sees='bag.Rupee')
+    lab.commands.append(f'{lab.at} rules status after the stairs')
+    lab.travel(0, *(f'0 {line}' for line in has), '0 rules apply 1,0,0,0,0,2,0,0,0,0,0,0', '0 set global StartingGear 1', sees='bag.Rupee')
+    lab.commands.append(f'{lab.at} rules status in the next adventure, with 100 rupees and two challenges')
+    yield
+
+    yield 'he drops his light: he has none, and it lies there', f'{short(light.told[45][0] == -1 and light.told[45][1] == 1)}'
+    yield 'he walks over the light that he has dropped: he has it again', f'{short(light.told[79][0] == 0 and light.told[79][1] == 0)}'
+
+
+def gems(lab):
+    lab.table('Gems')
+    see = '#oZora #oItem_Pop #oItem_Gem oGemPondWater.GemsInWater oLink.State'
+    throw = ('20 use Gem', '45 rules hold A', '47 rules hold none')
+    one = lab.trial(300, '0 rules pond -4 -9 8 5', '0 give Gem 0 2', '1 equip Gem', *throw, sees=see)
+    two = lab.trial(700, '0 rules pond -4 -9 8 5', '0 give Gem 0 2', '1 equip Gem', *throw, '120 use Gem', '145 rules hold A', '147 rules hold none', '699 rules read bag.Gem.0', sees=see)
+    yield
+
+    yield 'one gem in the pond: the gems in it, and whether Zora comes', f'{one.last("oGemPondWater.GemsInWater")}, {short(max(one.of("#oZora")) > 0)}'
+    yield 'two gems in the pond: the gems in it, whether Zora comes, and how many he has left', f'{two.last("oGemPondWater.GemsInWater")}, {short(max(two.of("#oZora")) > 0)}, {short(two.told[699][0])}'
+
+
+def challenges(lab):
+    lab.table('Challenges')
+    for row in range(4):
+        lab.travel(2, f'0 rules apply 0,0,0,0,0,0,0,{row},0,0,0,0', sees='oLink.x')
+        lab.commands.append(f'{lab.at} rules table Floor')
+    yield
+
+
+def plans(lab):
+    """The floors of the game in all their turns, and one of each as it is built."""
+    lab.table('Plans')
+    for floor in range(1, 14):
+        lab.travel(floor, sees='oLink.x')
+        lab.commands.append(f'{lab.at} rules table Floor')
+    yield
+
+
+def chances(lab):
+    lab.table('Chances')
+    yield
+
+
+GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans)}
+
+
+def play(given, name):
+    """The rules of a group as this program has them: (what it is, its number), and what went wrong."""
+    lab, facts = Lab(), []
+    group = GROUPS[name](lab)
+    next(group)
+    commands = ['1 day 5 10', '2 play 0', '160 floor 3', f'{START - 20} rules hall', f'{START - 2} state', *lab.commands]
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / 'nova-stage.txt').write_text('\n'.join(sorted(commands, key=lambda line: int(line.split()[0]))) + '\n')
+        (Path(folder) / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.quality > 0)}"\r\nHD2DQuality="{given.quality}"\r\n')
+        call = [given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--fast', '--strict', '--seed', '6', '--screen', '320x240', '--every', '10',
+                '--steps', str(lab.at + 2), given.original]
+        done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=600)
+    if given.keep:
+        given.keep.mkdir(parents=True, exist_ok=True)
+        (given.keep / f'{name}.txt').write_text('\n'.join(commands) + '\n\n' + done.stdout)
+    wrong = [line for line in done.stdout.splitlines() if re.match(r'\[stage\] \d+ error', line) or line.startswith('error') or 'script error' in line]
+    if done.returncode or wrong:
+        return [], wrong[:5] + [f'the program ended with {done.returncode}']
+    lab.read(done.stdout)
+    try:
+        for what, value in group:
+            facts.append((what, short(value)))
+    except (TypeError, ValueError, KeyError, IndexError, StopIteration) as error:  # what it looks for has not happened at all
+        wrong.append(f'behind "{facts[-1][0] if facts else "the beginning"}" nothing can be measured any more: {error!r}')
+    told = [line[7:].partition(': ') for line in done.stdout.splitlines() if line.startswith('[rule] ')]
+    facts += [(what, value.strip() or 'nothing') for what, _, value in told]
+    return facts, wrong
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('program')
+    parser.add_argument('pack')
+    parser.add_argument('original')
+    parser.add_argument('groups', nargs='*', metavar='GROUP', help=f'only these: {", ".join(GROUPS)}')
+    parser.add_argument('--quality', type=int, default=0, help='0 is the flat view, 1 to 3 the HD-2D view')
+    parser.add_argument('--write', action='store_true', help='note down the numbers of today')
+    parser.add_argument('--jobs', type=int, default=3, help='groups that run at the same time')
+    parser.add_argument('--keep', type=Path, metavar='FOLDER', help='the commands and the log of each group')
+    given = parser.parse_args()
+    begun, rules, broken = time.monotonic(), 0, 0
+    names = given.groups or list(GROUPS)
+    with ThreadPoolExecutor(given.jobs) as pool:
+        for name, (facts, wrong) in zip(names, pool.map(lambda name: play(given, name), names)):
+            file = KEPT / f'{name}.txt'
+            if given.write and not wrong:
+                KEPT.mkdir(exist_ok=True)
+                file.write_text('\n'.join(f'{what} = {value}' for what, value in facts) + '\n')
+            should = [line.split(' = ', 1) for line in file.read_text().splitlines()] if file.exists() else []
+            now, was = dict(facts), dict(should)
+            if facts:
+                wrong += [f'{what}: {was[what]} is right, it is {now[what]}' for what in was if what in now and now[what] != was[what]]
+                wrong += [f'{what}: {was[what]} is right, and now nobody says it' for what in was if what not in now]
+                wrong += [f'{what}: nobody has said what is right, it is {now[what]}' for what in now if what not in was]
+            rules, broken = rules + len(facts), broken + len(wrong)
+            print(*(f'{name}: {line}' for line in wrong), sep='\n', end='\n' if wrong else '')
+    print(f'{rules} rules, {broken} broken, {time.monotonic() - begun:.0f} s')
+    return broken > 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

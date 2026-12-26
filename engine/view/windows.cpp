@@ -105,6 +105,7 @@ private:
         int first, count, foot;
     };
     void find_pieces(bool west);
+    bool is_between(bool west, int along, int across) const;
     bool is_free(bool west, int along, int foot) const;
     std::vector<RoomWindow> fill(const Piece& piece) const;
     bool passes_things(const Piece& piece, const RoomWindow& window, const Slant& slant) const;
@@ -118,6 +119,16 @@ private:
     std::vector<Piece> pieces_;
 };
 
+// Whether there is a floor on both sides of a wall. At its end a window would have no sky behind it and look like a small door into it.
+bool Mason::is_between(bool west, int along, int across) const {
+    const auto has_floor = [&](int way) {
+        int at = along;
+        while ((west ? walls_.kind(across, at) : walls_.kind(at, across)) == Walls::kHigh) at += way;
+        return west ? walls_.lies(across, at) : walls_.lies(at, across);
+    };
+    return has_floor(-1) && has_floor(1);
+}
+
 // A bare high wall right behind a floor, and nothing of the room behind that.
 bool Mason::is_free(bool west, int along, int foot) const {
     const auto tile = [&](int back) -> const Walls::Tile& { return west ? walls_.tile(foot - back, along) : walls_.tile(along, foot - back); };
@@ -126,7 +137,7 @@ bool Mason::is_free(bool west, int along, int foot) const {
         const Walls::Tile& there = tile(back);
         if (back < Walls::kDeep && (there.kind != Walls::kHigh || !there.firm || there.door)) return false;
         if (back < walls_.depth() && taken_.at((west ? foot - back : along) - kRim, (west ? along : foot - back) - kRim)) return false;
-        if (there.kind == Walls::kOpen) return false;
+        if (there.kind == Walls::kOpen || (back >= Walls::kDeep && there.kind == Walls::kHigh && is_between(west, along, foot - back))) return false;
     }
     return true;
 }

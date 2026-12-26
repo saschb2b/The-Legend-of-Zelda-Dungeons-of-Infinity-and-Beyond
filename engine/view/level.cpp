@@ -26,7 +26,8 @@ Level::Known::Known(Names& names)
       row(names.number("TileY")), columns(names.number("TileW")), rows(names.number("TileH")), layout(names.number("Template")),
       stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")), high(names.number("H")),
       kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
-      status(names.number("Status")), floor(names.number("FloorLevel")), opened(names.number("Opened")), light(names.number("LightingFrame")),
+      status(names.number("Status")), secret(names.number("SecretType")), floor(names.number("FloorLevel")), opened(names.number("Opened")),
+      light(names.number("LightingFrame")),
       house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")), shop(names.number("ShopType")),
       shop_width(names.number("ShopW")), shop_high(names.number("ShopH")), snow(names.number("NovaSnow")), fireworks(names.number("NovaFireworks")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
@@ -109,7 +110,9 @@ bool Level::read_door(Instance& instance, Door& door) const {
     else door.down = top < -kBeside ? -1 : 1;
     door.lower = read_whole(instance.find(known_.floor), kUpperFloor) != kUpperFloor;
     door.status = static_cast<Door::Status>(std::clamp(read_whole(instance.find(known_.status), 0), 0, static_cast<int>(Door::kUnused)));
-    door.secret = door.status == Door::kSecret;
+    // The game counts a wall that is only an illusion with the doors that somebody has found. It stays a wall for whoever looks at it.
+    constexpr int kIllusion = 2;
+    door.secret = door.status == Door::kSecret || read_whole(instance.find(known_.secret), -1) == kIllusion;
     // Its picture shows whether there is light here, and in the next room.
     constexpr int kFromLightToLight = 0, kFromDarkToLight = 2;
     const int light = read_whole(instance.find(known_.light), 1);
@@ -182,7 +185,7 @@ std::vector<Way> Level::ways() const {
         // The next room is the first one behind the frame.
         constexpr double kStep = 16, kLongest = 256, kSecret = 2000, kLocked = 300;
         const double x = door.x + (door.across ? Door::kDeep : Door::kWide) / 2.0, y = door.y + (door.across ? Door::kWide : Door::kDeep) / 2.0;
-        Way way{room_at(x, y), -1, x, y, x, y, door.secret ? kSecret : door.status == Door::kLocked ? kLocked : 0};
+        Way way{room_at(x, y), -1, x, y, x, y, door.status == Door::kSecret ? kSecret : door.status == Door::kLocked ? kLocked : 0};
         for (double far = kStep; far <= kLongest && (way.to < 0 || way.to == way.from); far += kStep) {
             way.end_x = x + door.across * far;
             way.end_y = y + door.down * far;

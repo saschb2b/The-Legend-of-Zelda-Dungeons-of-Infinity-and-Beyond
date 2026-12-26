@@ -28,7 +28,7 @@ Colour colour_of(int place) { return {8 * place + 4, 128, 128}; }
 // nobody must see.
 std::vector<uint8_t> make_picture() {
     constexpr int kSide = 64;
-    constexpr float kWide[] = {72, 72, 72, 72, 104.4f, 104.4f, 110.67f, 103.34f, 112.27f, 52};
+    constexpr float kWide[] = {72, 72, 72, 72, 104.4f, 104.4f, 105.39f, 88.75f, 112.27f, 52};
     Pixels picture;
     picture.width = 8 * kSide;
     picture.height = 4 * kSide;
@@ -166,6 +166,29 @@ void check_picture(const TouchScreen& size, const char* turn) {
     check(later.rgba == nothing_held.rgba, name + ", in the end all is as it was");
 }
 
+// The place of the title goes on behind the buttons. After that the game has its own part again, and what is around it comes out of the dark.
+void check_filled() {
+    Rig rig({360, 640, 1, 0, 0, 0, 0}, "0");
+    if (!rig.ready) return;
+    std::string error;
+    const std::vector<uint8_t> file = make_picture();
+    check(rig.picture.start({file.data(), file.size()}, error), error);
+    const auto corner = [&](double time) { return at(rig.draw(time), 2, 636); };  // of the window, where no button is
+    const auto fill = [&](bool on) {
+        rig.touch.fill(on);
+        rig.window.show_game_in(rig.touch.game());
+    };
+    const Colour around = corner(0);
+    check(around.blue > 20 && !same(around, kGame, 40), "below the game is something of its own: " + text(around));
+    fill(true);
+    check(same(corner(10), kGame, 1), "but not while the picture goes on there");
+    fill(false);
+    check(same(corner(10), {0, 0, 0}, 1), "then it is dark");
+    const Colour half = corner(10.3);
+    check(half.blue > 5 && half.blue < around.blue - 5, "and gets lighter: " + text(half));
+    check(same(corner(11), around, 0), "until it is as before");
+}
+
 void check_broken() {
     Rig rig({640, 480, 1, 0, 0, 0, 0}, "0");
     if (!rig.ready) return;
@@ -193,6 +216,7 @@ int main(int, char**) {
     check_picture({900, 400, 1.5f, 40, 0, 30, 20}, "0");
     check_picture({360, 640, 1, 0, 20, 0, 20}, "0");
     check_picture({540, 960, 1.5f, 0, 0, 0, 0}, "0");
+    check_filled();
     check_broken();
     SDL_Quit();
     return result();

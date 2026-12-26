@@ -4,8 +4,8 @@
   python3 tests/platforms/simulator.py APP OUT [--original FILE] [--device NAME ...]
 
 APP is what `platforms/build.py ios --simulator` makes, OUT gets a folder for each device. The first start loads the original from PortMaster, unless
-FILE is PortMaster's zeldadoi.zip. While its title is there, somebody opens another app and comes back. The next starts go through title and menu into
-the forest, held upright and across. NAME is a kind of device, "iPhone 16 Pro". Without one it is the first iPhone and the first iPad of this Mac.
+FILE is PortMaster's zeldadoi.zip. While its title is there, somebody looks at its folder in Files and comes back. The next starts go through title and
+menu into the forest, held upright and across. NAME is a kind of device, "iPhone 16 Pro". Without one it is the first iPhone and the first iPad of this Mac.
 """
 import argparse
 import hashlib
@@ -17,10 +17,10 @@ import time
 from pathlib import Path
 
 PACKAGE = 'io.github.saschb2b.beyond'
-ANOTHER_APP = 'com.apple.Preferences'
-# Through title and menu into the forest and up its path. Then the controller is switched off: the game pauses, and its buttons come onto the glass.
 # Apple's software renderer needs seconds for a picture, so there is one after every 50 steps, in the smallest quality
-WALK = ['--fast', '--impatient', '--every', '50', '--pixels', '1', '--steps', '1300', '--input',
+FAST = ['--fast', '--impatient', '--every', '50', '--pixels', '1']
+# Through title and menu into the forest and up its path. Then the controller is switched off: the game pauses, and its buttons come onto the glass
+WALK = [*FAST, '--steps', '1300', '--input',
         ','.join([*(f'{step}:1:{step + 4}' for step in range(40, 560, 40)), '600:12:700', '702:15:732', '734:12:1000', '1010:16:1300'])]
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'
 UPRIGHT, ACROSS = 'Portrait', 'LandscapeRight'
@@ -92,14 +92,14 @@ class Phone:
 def play(phone, original):
     if original:
         shutil.copy(original, phone.folder / 'zeldadoi.zip')
-    number = phone.open()
+    number = phone.open(*FAST)
     phone.wait('the original', (phone.folder / 'zeldadoi.port').exists, 600, 'first')
     phone.wait('the title', lambda: 'The start: ' in phone.log(), 300, 'title')
     time.sleep(30)
     phone.picture('title')
-    simctl('launch', phone.number, ANOTHER_APP)
-    time.sleep(5)
-    phone.picture('away')
+    simctl('openurl', phone.number, f'shareddocuments://{phone.folder}')
+    time.sleep(20)
+    phone.picture('files')
     if phone.open() != number:
         raise SystemExit(f'{phone.name}: the app has ended while another one was open.\n{phone.log()}')
     time.sleep(20)

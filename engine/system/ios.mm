@@ -1,4 +1,4 @@
-// What iOS only says in Objective-C, for functions of platform.h and real_files.h.
+// What iOS only says in Objective-C, for functions of platform.h, real_files.h and ios.h.
 #import <UIKit/UIKit.h>
 
 #include <SDL.h>
@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "system/ios.h"
 #include "system/platform.h"
 #include "system/real_files.h"
 #include "system/touch_controls.h"
@@ -34,6 +35,13 @@ void pulse(double strength) {
         if (strength <= 0) return;
         [shaker impactOccurredWithIntensity:std::min(strength, 1.0)];
         [shaker prepare];  // the next one is often near
+    }
+}
+
+std::string name_of_ios() {
+    @autoreleasepool {
+        UIDevice* const device = UIDevice.currentDevice;
+        return std::string(device.userInterfaceIdiom == UIUserInterfaceIdiomPad ? "iPadOS " : "iOS ") + device.systemVersion.UTF8String;
     }
 }
 

@@ -10,6 +10,7 @@ namespace beyond {
 namespace {
 constexpr double kCut = 5;       // pixels less at the outer edge of a top (wall_faces.cpp has the rest of it)
 constexpr double kBevel = 1.5;   // and how much of that edge is broken
+constexpr double kLit = 0.985;   // The lightest stones of a course (wall_courses.cpp). Whole ones are at 1.
 }  // namespace
 
 double WallFaces::rise_of(int column, int row) const {
@@ -143,6 +144,61 @@ WallFaces::Brick WallFaces::find_fill(int column, int row, bool& turned) const {
     return half_a_brick(turned ? row : column, turned ? column : row, kSeed);
 }
 
+// A face of what closes a wall between two floors (wall_ridges.h). Its sides are darker than its top, which looks rounder than it is and is of the
+// same stone as the ledge of the wall if that has one. What fills a short gap is as light as the crowns beside it.
+void WallFaces::add_ridge(int column, int row, const WallRidges::Face& face) {
+    constexpr double kAside = 0.6, kAhead = 0.42, kOfLedge = 0.45, kRound = 1.5, kDiffers = 0.06, kGap = 0.02, kNoJoints = 1;
+    const double top = walls_.base() + walls_.high();
+    if (face.sort == WallRidges::kLedge) return add_ledge(column, row, top, face);
+    if (face.sort == WallRidges::kRoofing) {
+        bool turned = false;
+        const Brick brick = find_fill(column, row, turned);
+        const Top on{0, 0, 0, 0, top + face.at[0].rise, column, row, WallStones::colour(WallStones::kOfTops), turned, brick};
+        add_top_piece(on, column + face.at[0].x / kTile, column + face.at[3].x / kTile, row + face.at[0].y / kTile, row + face.at[3].y / kTile, 0, 0, Four{});
+        return;
+    }
+    Vector at[4];
+    for (int i = 0; i < 4; i++) at[i] = {room_x(column) + face.at[i].x, room_y(row) + face.at[i].y, top + face.at[i].rise};
+    Vector normal = unit(cross(at[1] - at[2], at[3] - at[0]));
+    const bool is_side = face.sort == WallRidges::kSide, is_filling = face.sort == WallRidges::kFilling, is_ledge = !is_side && !is_filling && wall_ledge(kind_, Walls::kAside).course;
+    if (!is_side) normal = unit({normal.x * kRound, normal.y * kRound, normal.z});
+    const double open = is_ledge ? kOfLedge : !is_side ? 1 : normal.y > std::abs(normal.x) ? kAhead : kAside,
+        lit = is_filling ? kNoJoints : is_ledge ? kLit - kDiffers * face.chance : WallCourses::kOnEdge + kDiffers * (face.chance - 0.5);
+    const WallStones::Spot colour = WallStones::colour(is_side ? WallStones::kOfCrests : is_filling ? WallStones::kOfTops : is_ledge ? WallStones::kOfLedges : WallStones::kOfEdges);
+    Corner quad[4];
+    for (int i = 0; i < 4; i++) {
+        const Brick::Place on = Brick{0, 0, 1}.at(face.at[i].along, face.at[i].beside);
+        const double gap = is_filling ? 0 : (2 * face.at[i].along - 1) * kGap;  // its stones are long, and a joint as wide as those of the crowns
+        quad[i] = corner(at[i].x, at[i].y, at[i].z, normal.x, normal.y, open, lit, colour.x + on.u + gap + kRoof + WallCourses::kPlain, colour.y + on.v);
+    }
+    add(steep_, quad);
+}
+
+// A ledge has the light of the one before it, which one sees from its front, and the same dark joint beside the stones of the top.
+void WallFaces::add_ledge(int column, int row, double top, const WallRidges::Face& face) {
+    constexpr double kToUs = 0.46, kInside = 0.5;
+    const StoneCut& cut = wall_ledge(kind_, Walls::kAside).course->cut;
+    const WallStones::Spot colour = WallStones::colour(WallStones::kOfLedges);
+    Corner quad[4];
+    for (int i = 0; i < 4; i++) {
+        const WallRidges::Spot& at = face.at[i];
+        const Brick::Place on = Brick{0, 0, 1}.at(at.along, at.beside);
+        quad[i] = corner(room_x(column) + at.x, room_y(row) + at.y, top + at.rise, 0, kToUs, at.beside > 0.5 ? kInside : 1, cut.seamless ? 1 : kLit - cut.mottled * face.chance,
+                         colour.x + on.u + kRoof + WallCourses::kPlain, colour.y + on.v);
+    }
+    add(steep_, quad);
+}
+
+// Those of some rows, over the crowns there.
+void WallFaces::add_ridges(int first, int last) {
+    for (int row = first; row <= last; row++) {
+        for (int column = 0; column < walls_.width(); column++) {
+            if (!(*only_)[static_cast<size_t>(row * walls_.width() + column)] || !ridges_.has(column, row)) continue;
+            for (const WallRidges::Face& face : ridges_.faces(column, row)) add_ridge(column, row, face);
+        }
+    }
+}
+
 // The level top of a wall. Its outer edges are cut back and broken.
 void WallFaces::add_top(int column, int row) {
     const Walls::Tile& tile = walls_.tile(column, row);
@@ -208,9 +264,9 @@ void WallFaces::add_top(int column, int row) {
         add_top_piece(has_way_ahead ? top : down, first_x, last_x, is_lower ? last_y : upper, is_lower ? lower : first_y, is_right ? 0.7 : -0.7, 0,
                       is_right ? kEastern : kWestern);
     }
-    // One hardly sees the edge that falls away from us, so it goes on a little on the level.
+    // One hardly sees the edge that falls away from us, so it goes on a little on the level, but not where it would look out from between two stones.
     if (north) add_top_piece(across, left, right, top.top, upper, 0, -0.7, kNorth);
-    if (north) add_top_piece(across, left, right, upper, upper + kEdge, 0, -0.5, kFlat);
+    if (north && !ridges_.has(column, row)) add_top_piece(across, left, right, upper, upper + kEdge, 0, -0.5, kFlat);
     if (west) add_top_piece(down, top.left, left, upper, lower, -0.7, 0, kWestern);
     if (east) add_top_piece(down, right, top.right, upper, lower, 0.7, 0, kEastern);
     if (south) {

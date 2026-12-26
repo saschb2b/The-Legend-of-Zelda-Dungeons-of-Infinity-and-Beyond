@@ -4,6 +4,7 @@
 #include <charconv>
 
 #include "core/log.h"
+#include "system/clock.h"
 #include "system/connection.h"
 
 namespace beyond {
@@ -107,6 +108,7 @@ void Download::begin(const Request& request) {
         return;
     }
     running_ = true;
+    patience_.begin(Clock::now());
     connection_ = std::make_unique<Connection>();
     connection_->proven = request.checked;
     connection_->start(request);
@@ -117,7 +119,7 @@ void Download::stop() {
     connection_.reset();
 }
 
-bool Download::proven() const { return !connection_ || connection_->proven; }
+bool Download::proven() const { return connection_ && connection_->proven; }
 
 void Download::end(Problem problem) {
     problem_ = problem;
@@ -154,6 +156,10 @@ Bytes Download::take(size_t most) {
             if (!answered_ && (problem == Problem::kNone || problem == Problem::kBrokenOff)) problem = Problem::kNoAnswer;
             if (answered_ && (problem == Problem::kNoAnswer || (problem == Problem::kNone && at_ < size_))) problem = Problem::kBrokenOff;
             end(problem);
+        } else if (!patience_.lasts(count, Clock::now())) {
+            log_line("nobody waits any longer for this server, it sends next to nothing");
+            connection_.reset();
+            end(answered_ ? Problem::kBrokenOff : Problem::kNoAnswer);
         }
         if (known < count) return {piece_.data() + known, count - known};
         if (count == 0) break;

@@ -4,6 +4,7 @@
 #include <emscripten.h>
 
 #include "system/files.h"
+#include "system/platform.h"
 #elif defined(_WIN32)
 #include <windows.h>
 
@@ -18,6 +19,7 @@
 #include <cstdlib>
 
 #include "core/log.h"
+#include "system/own_pages.h"
 
 namespace beyond {
 
@@ -31,6 +33,13 @@ static LONG WINAPI say_crash(EXCEPTION_POINTERS* crash) {
 }
 
 static void watch_for_crashes() { SetUnhandledExceptionFilter(say_crash); }
+
+// What the program loads from here on comes from Windows' own folder. All of ours are there.
+static void take_libraries_of_windows() {
+    using Choose = BOOL(WINAPI*)(DWORD);
+    const FARPROC found = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetDefaultDllDirectories");  // a Windows 7 without updates has none
+    if (found) reinterpret_cast<Choose>(reinterpret_cast<void*>(found))(LOAD_LIBRARY_SEARCH_SYSTEM32);
+}
 
 #elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
 
@@ -90,6 +99,10 @@ void begin_program() {
 #if !defined(__EMSCRIPTEN__)
     watch_for_crashes();
 #endif
+#if defined(_WIN32)
+    take_libraries_of_windows();
+#endif
+    take_own_pages();
 }
 void end_program() {}
 void hurry(bool) {}
@@ -131,6 +144,7 @@ void frame_of_browser(void* argument) {
     }
     // When the page hears of the end it may go away or start the program anew. By then the last saves have to be there.
     if (!Files::all_stored() && emscripten_get_now() - running.ended_at < kLongest) return;
+    tell_unsaved(false);
     emscripten_cancel_main_loop();
     emscripten_force_exit(running.exit_code);  // calls Module.onExit
 }

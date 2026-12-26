@@ -73,18 +73,24 @@ void test_trees() {
     check(tree && !find_tree(1, 1), "the forest's tree is known");
     if (!tree) return;
     std::set<size_t> sizes;
-    bool stands = true, inside = true, still = true, sways = true;
+    bool stands = true, inside = true, still = true, sways = true, holds = true;
     for (int variant = 0; variant < kTreeVariants; variant++) {
-        double left = 100, right = 0, low = 100, tall = 0;
+        double left = 100, right = 0, low = 100, tall = 0, before = -100, west = 0, east = 0;
         const Plant plant = grow_tree(*tree, variant), again = grow_tree(*tree, variant);
         check(!plant.foot.empty() && plant.foot.size() % 4 == 0 && plant.crown.size() % 4 == 0, "a tree has roots, and is made of quads");
         check(plant.crown.size() == again.crown.size() && plant.crown[7].x == again.crown[7].x && plant.crown[7].v == again.crown[7].v, "it is the same every time");
         check(plant.crown.size() < 4 * 640, "and not of too many");
         sizes.insert(plant.crown.size());
         for (const Corner& corner : plant.foot) {
-            stands = stands && corner.z >= -0.01f && corner.y <= 1;
+            stands = stands && corner.z >= -0.01f && corner.y <= 1.5;
             still = still && unpack(corner).sway == 0;
+            const double aside = corner.x - tree->middle;
+            if (corner.z < 1) continue;
+            west = std::min(west, aside), east = std::max(east, aside);
+            if (std::fabs(aside) < 12) before = std::max(before, static_cast<double>(corner.y));
         }
+        // Where the game stops somebody: 24 pixels beside its middle, and with the feet at the foot of its picture.
+        holds = holds && std::fabs(west + 24) < 3 && std::fabs(east - 24) < 3 && before > -3;
         for (const Corner& corner : plant.crown) {
             sways = sways && unpack(corner).sway > 0;
             if (unpack(corner).shape != static_cast<int>(PlantShape::kLeaf)) continue;
@@ -98,6 +104,7 @@ void test_trees() {
         inside = inside && left > -7 && left < 6 && right > 2 * tree->middle - 6 && right < 2 * tree->middle + 7 && low > 12 && low < 26 && tall > 72 && tall < 90;
     }
     check(stands && still, "its roots lie on the ground and never move");
+    check(holds, "and end where nobody gets any further");
     check(inside && sways, "its crown fills the picture of the game's tree and moves");
     check(sizes.size() > 1, "one is not like the other");
 }

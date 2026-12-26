@@ -163,13 +163,13 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
         NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, NovaHint_Size()), py + 7.5, NovaHint_Size());
         NovaTap_Turn(layout.left, layout.right - wide, py + 7.5, wide);
     }
-    var total = 0;
+    var total = 0, tall = clamp(NovaMenu_Finger(), 29, 37); // for a finger
     for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i], size);
     var gap = min(26, (layout.right - layout.left - 2 * max(22, wide + 5) - total) / max(1, array_length(names) - 1));
     var px = 200 - (total + gap * (array_length(names) - 1)) / 2;
     for (var i = 0; i < array_length(names); i++) {
         var step = NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
-        if (active) NovaTap_Tab(i - open, px - gap / 2, py - 7, step, 29);
+        if (active) NovaTap_Tab(i - open, px - gap / 2, py + 22 - tall, step, tall);
         px += step;
     }
 }
@@ -179,6 +179,12 @@ function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88) {
     var layout = NovaMenu_Layout();
     NovaUI_Panel(layout.left, py, layout.width, height);
     NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, size);
+}
+
+// The same beside a list that needs all of the height
+function NovaMenu_HelpBeside(name, text, x, y, width, height) {
+    NovaUI_Panel(x, y, width, height);
+    NovaMenu_Help(name, text, x + 10, y + 4, width - 20, 0.85);
 }
 
 function NovaMenu_Help(name, text, px, py, width, size = 0.88) {
@@ -231,11 +237,11 @@ function NovaMenu_DialogLines(detail, width) {
     return best > 0 && max(NovaUI_TextWidth(parts[0], 0.9), NovaUI_TextWidth(parts[1], 0.9)) <= width ? parts : lines;
 }
 
-// A question over the page it is about. The safe answer comes first.
+// A question over the page it is about. The safe answer comes first. On the glass of a phone each answer is as high as a finger
 function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", cancel = "Cancel") {
     var lines = NovaMenu_DialogLines(detail, 228);
-    var more = array_length(lines) > 1 ? 10 : 0;
-    var box = {x: 70, y: 40 - more / 2, width: 260, height: 132 + more};
+    var more = array_length(lines) > 1 ? 10 : 0, step = max(28, NovaMenu_Finger());
+    var box = {x: 70, y: 68 - more / 2 - step, width: 260, height: 76 + more + 2 * step};
     if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
     var dialog = global.NovaMenuDialog;
     // One that was not drawn for a moment is another one
@@ -257,10 +263,10 @@ function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", 
     var answers = [cancel, confirm];
     var top = box.y + 70 + more;
     for (var i = 0; i < 2; i++) {
-        NovaUI_Button(box.x + 40, top + i * 28, box.width - 80, 22, answers[i], i == focus, 1.05);
-        NovaTap_Answer(i, box.x + 40, top + i * 28 - 3, box.width - 80, 28);
+        var press = NovaTap_Answer(i, focus, box.x + 40, top + i * step - 3, box.width - 80, step);
+        NovaUI_Button(box.x + 40, top + i * step, box.width - 80, step - 6, answers[i], i == focus, 1.05, 1, press);
     }
-    NovaUI_Cursor(dialog.light, box.x + 40, top + focus * 28, box.width - 80, 22);
+    NovaUI_Cursor(dialog.light, box.x + 40, top + focus * step, box.width - 80, step - 6);
     ui.alpha = before;
 }
 global.NovaMenuDialog = undefined;

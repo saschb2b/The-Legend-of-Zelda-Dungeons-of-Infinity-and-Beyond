@@ -10,7 +10,8 @@ enum NovaPauseRow {
     QuitTitle,
     QuitDesktop
 }
-global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title", "Quit game"];
+global.NovaPauseRows = ["Resume", "Options", "Controls", "Start over", "Quit to title"];
+if (beyond_can_quit()) array_push(global.NovaPauseRows, "Quit game");
 
 function NovaPause_Init() {
     Focus = NovaPauseRow.Resume;
@@ -18,12 +19,15 @@ function NovaPause_Init() {
     DialogFocus = 0;
     Options = undefined;
     OptionsOpen = false;
+    PauseList = NovaList_New();
     TimePlayed = Time_PlayingTotal();
 }
 
 function NovaPause_Close() {
     Close = true;
-    Music_Fade(1, 6);
+    // A house that has the song of the street plays it at a quarter, and does so after the menu too
+    var is_quiet = oLink.House_Inside && global.Level.Rooms[oLink.House_OldRoomIndex].RoomSongIndex == oMusic.SongPlaying_Index;
+    Music_Fade(is_quiet ? 0.25 : 1, 6);
     input_clear_momentary(true);
 }
 
@@ -98,6 +102,7 @@ function NovaPause_Play(close) {
         audio_play_sound(Sound_Text, 1, false);
     }
     if (!NovaConfirmPressed()) return;
+    NovaList_Return(PauseList);
     input_clear_momentary(true);
     audio_play_sound(Sound_TextDone, 1, false);
     switch (Focus) {
@@ -118,9 +123,23 @@ function NovaPause_Play(close) {
     }
 }
 
+// `apart` is what lies between the rows and those that end the run. On the glass of a phone each row is as high as a finger, and the panels as the page
 function NovaPause_Layout() {
-    return {rows_x: 35, rows_w: 155, row_h: 25, rows_y: [20, 49, 78, 121, 150, 179], line_y: 112, run_x: 212, run_w: 163, help_y: 168};
+    var layout = {rows_x: 35, rows_w: 155, rows_y: 18, rows_h: 192, step: 29, apart: 14, top: 12, height: 206, run_x: 212, run_w: 163, run_y: 0, help_y: 168};
+    var finger = NovaMenu_Finger();
+    if (finger <= layout.step) return layout;
+    layout.top = 2;
+    layout.height = NovaMenu_Bottom() - layout.top;
+    layout.rows_y = 4.5;
+    layout.rows_h = layout.height - 4;
+    layout.step = NovaList_RowHeight(array_length(global.NovaPauseRows), layout.rows_h);
+    layout.apart = 0;
+    layout.run_y = -5;
+    layout.help_y += layout.run_y;
+    return layout;
 }
+
+function NovaPause_RowY(layout, row) { return row * layout.step + (row < NovaPauseRow.StartOver ? 0 : layout.apart); }
 
 function NovaPause_Help() {
     switch (Focus) {
@@ -138,8 +157,8 @@ function NovaPause_IsSaved() { return is_struct(global.Users[global.UserIndex].S
 
 function NovaPause_WhatIsLost() {
     if (!NovaPause_IsSaved()) return "You have not reached a Save Tent yet, so this adventure is lost.";
-    if (NovaSaved_IsOnlyHere(global.UserIndex)) return "Your last save could not be written. " + (Focus == NovaPauseRow.QuitDesktop ? "It is lost when you quit." : "You can continue from it until you close the game.");
-    return "You can continue from your last Save Tent. What came after it is lost.";
+    if (NovaSaved_IsOnlyHere(global.UserIndex)) return "Your last save could not be written. It is lost when you " + (Focus == NovaPauseRow.QuitDesktop ? "quit." : "close the game.");
+    return "Next time you continue from your last Save Tent. What came after it is lost.";
 }
 
 function NovaPause_DrawQuestion() {
@@ -160,25 +179,24 @@ function NovaPause_DrawBonus(bonus, px, py) {
 // The run that is being played
 function NovaPause_DrawRun() {
     var layout = NovaPause_Layout();
-    var menu = NovaMenu_Layout();
     var left = layout.run_x + 14;
-    var right = layout.run_x + layout.run_w - 14;
-    NovaUI_Panel(layout.run_x, menu.top, layout.run_w, menu.height);
+    var right = layout.run_x + layout.run_w - 14, down = layout.run_y;
+    NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
 
     var name = global.Users[global.UserIndex].Name;
     NovaFigures_Dress(global.LinkCharacterIndex, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
-    NovaFigure_Ground(left + 16, 64, 29);
-    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16, 65, 1.9);
-    NovaUI_Text(left + 41, 18, name == "" ? "Link" : name, 1.25, c_white);
+    NovaFigure_Ground(left + 16, down + 64, 29);
+    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16, down + 65, 1.9);
+    NovaUI_Text(left + 41, down + 18, name == "" ? "Link" : name, 1.25, c_white);
     var floor_index = is_struct(global.Level) ? global.Level.Index : 0;
-    NovaUI_Text(left + 41, 38, NovaFloor_Name(floor_index), 0.9, NovaGold);
-    if (floor_index > 0) NovaUI_Text(left + 41, 52, "Floor " + string(floor_index), 0.85, NovaQuiet);
-    NovaUI_Text(right, 52, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
+    NovaUI_Text(left + 41, down + 38, NovaFloor_Name(floor_index), 0.9, NovaGold);
+    if (floor_index > 0) NovaUI_Text(left + 41, down + 52, "Floor " + string(floor_index), 0.85, NovaQuiet);
+    NovaUI_Text(right, down + 52, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
     var hearts = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var step = hearts > 10 ? 13.2 : 13.6;
-    NovaUI_Hearts(left - 1, 73, LinkHealth, hearts, 12.5, step, 10);
+    NovaUI_Hearts(left - 1, down + 73, LinkHealth, hearts, 12.5, step, 10);
 
-    var py = hearts > 10 ? 102 : 91;
+    var py = down + (hearts > 10 ? 102 : 91);
     var bosses = instance_exists(oHUD) ? oHUD.BossesDefeated : 0;
     NovaUI_Text(left, py, "Bosses", 0.9, NovaQuiet);
     for (var i = 0; i < 3; i++) NovaUI_Sprite(sHUD_DungeonIcons, 0, left + 46 + i * 15, py + 2, 1.25, i < bosses ? 1 : 0.3, i < bosses ? c_white : c_gray);
@@ -223,19 +241,29 @@ function NovaCurse_Task() {
 
 function NovaPause_Draw() {
     var layout = NovaPause_Layout();
-    var menu = NovaMenu_Layout();
     NovaMenu_Heading("Paused");
-    NovaUI_Panel(menu.left, menu.top, 175, menu.height);
-    for (var i = 0; i < array_length(global.NovaPauseRows); i++) {
-        NovaUI_Row(layout.rows_x + 9, layout.rows_y[i], layout.rows_w, layout.row_h, global.NovaPauseRows[i], i == Focus);
-        NovaTap_Row(i, layout.rows_x, layout.rows_y[i] - 2, layout.rows_w, layout.row_h + 4);
-    }
-    // What ends the run stands below a line, away from Resume
-    NovaUI_Line(layout.rows_x + 6, layout.line_y, layout.rows_w - 12, 0.55, NovaGold);
-    NovaMenu_Cursor(layout.rows_x, layout.rows_y[Focus], layout.rows_w, layout.row_h, Dialog ? 0.4 : 1);
+    NovaUI_Panel(NovaMenu_Layout().left, layout.top, 175, layout.height);
+    NovaPause_DrawRows(layout);
     NovaPause_DrawRun();
     if (Dialog) NovaPause_DrawQuestion();
     NovaMenu_Hints([NovaHint_Select()], Dialog ? "Back" : "Resume");
+}
+
+function NovaPause_DrawRows(layout) {
+    var ui = global.NovaUI, before = ui.alpha, list = PauseList, step = layout.step, count = array_length(global.NovaPauseRows);
+    NovaList_Move(list, layout.rows_x, layout.rows_y, layout.rows_w, layout.rows_h, NovaPause_RowY(layout, count), NovaPause_RowY(layout, Focus), step);
+    for (var i = 0; i < count; i++) {
+        var py = list.y + NovaPause_RowY(layout, i) - list.shown, seen = NovaList_Seen(list, py, step);
+        if (seen <= 0) continue;
+        ui.alpha = before * seen;
+        NovaUI_Row(layout.rows_x + 9, py + 2, layout.rows_w, step - 4, global.NovaPauseRows[i], i == Focus);
+        // What ends the run stands below a line, away from Resume
+        if (i == NovaPauseRow.StartOver) NovaUI_Line(layout.rows_x + 6, py - layout.apart / 2, layout.rows_w - 12, 0.55, NovaGold);
+        ui.alpha = before;
+        if (list.hears) NovaTap_Row(i, layout.rows_x, py, layout.rows_w, step);
+    }
+    NovaList_DrawMore(list, layout.rows_x + layout.rows_w / 2, 1);
+    NovaList_Cursor(list, layout.rows_x, NovaPause_RowY(layout, Focus) + 2, layout.rows_w, step - 4, Dialog ? 0.4 : 1);
 }
 
 // Draws the menu over the finished picture, in the pixels of the window

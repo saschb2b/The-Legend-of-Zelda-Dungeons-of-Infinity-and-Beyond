@@ -70,6 +70,7 @@ struct Stand {
     const ThingType* type = nullptr;
     int object = -1;
     int instance = 0;
+    int piece = 0;           // of those that this one draws (between.h)
     double x = 0, y = 0;     // where the game has it
     int level = 0;
     Graphics::Recording drawing;  // what its Draw event drew
@@ -223,6 +224,8 @@ public:
     double beats() const { return beats_; }  // the time of the arcade's stage, in steps
     // Whether it is a piece of the floor that we paint ourselves, and which one.
     bool find_piece(const Instance& instance, FloorPiece& piece) const;
+    // The parts of a ring of blocks while it is sunk into the floor. Empty for everything else.
+    std::vector<Rectangle> sunk_parts(Instance& instance) const;
 
 private:
     template <size_t kCount>
@@ -240,6 +243,8 @@ private:
     void place(const ThingType& type, double foot, double end, Stand& stand) const;
     const Form* form_of(Instance& instance, const Size& size) const;
     const WallPicture* hung_as(const Instance& instance) const;
+    template <typename Part>
+    void each_part_of_ring(Instance& ring, Part&& part) const;
     void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);
     void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
     Stand::Condition condition_of(Instance& instance) const;

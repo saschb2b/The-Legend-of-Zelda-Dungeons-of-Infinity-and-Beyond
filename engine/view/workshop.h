@@ -1,6 +1,7 @@
 // Where the rooms get ready before the player comes to them: their models (room_builder.h), the pictures of the plants in them (plant_page.h), the
-// shadows of what stands still (shade_maps.h), their floors (ground_work.h), what lies below their water (bed_pictures.h) and the skins of everything (skins.h).
-// It is the one place that knows how much time there is for all that, so whatever else has to be made for a room belongs here, too.
+// shadows of what stands still (shade_maps.h), their floors (ground_work.h), what lies below their water (bed_pictures.h), what comes back of their light
+// (returned_light.h) and the skins of everything (skins.h). It is the one place that knows how much time there is for all that, so whatever else has to be made
+// for a room belongs here, too.
 //
 // Before every picture it does a small portion, in the order in which the player needs it: what is missing in a room that he sees, then the models and
 // shadows of all rooms that he can come to, then their floors and skins, those behind the nearest door first (ways.h). Those that are ready stay as long as there
@@ -17,6 +18,7 @@
 
 #include "draw/graphics.h"
 #include "view/plant_page.h"
+#include "view/returned_light.h"
 #include "view/rooms.h"
 #include "view/shade_maps.h"
 #include "view/shader_set.h"
@@ -30,8 +32,8 @@ class Lighting;
 
 class Workshop {
 public:
-    Workshop(ShaderSet& shaders, RoomModels& rooms, PlantPage& plants, ShadeMaps& shades, Skins& skins)
-        : shaders_(shaders), rooms_(rooms), plants_(plants), shades_(shades), skins_(skins) {}
+    Workshop(ShaderSet& shaders, RoomModels& rooms, PlantPage& plants, ShadeMaps& shades, ReturnedLight& returned, Skins& skins)
+        : shaders_(shaders), rooms_(rooms), plants_(plants), shades_(shades), returned_(returned), skins_(skins) {}
 
     // For a player, whose device is measured. In a test all computers do the same.
     void measure(bool on) { measures_ = on; }
@@ -46,6 +48,9 @@ public:
     enum class Sight { kRooms, kPage, kNothing };
     // Then a portion of the work. The picture shows no more than this part of the engine's room.
     void work(const Rectangle& seen, Sight sight);
+    // Where others come between two steps (between.h) that is only what he misses. All the rest has the time after the last picture of a step.
+    void share(bool on) { shares_ = on; }
+    void work_ahead(const Rectangle& seen, double seconds);
     bool is_done() const { return is_done_; }   // whether every room that he can come to is ready
     // All rooms that nobody sees. The nearest ones are always kept, whatever they take.
     static constexpr int kAlways = 2;
@@ -62,7 +67,7 @@ public:
     std::string report() const;                 // on this floor
 
 private:
-    enum Need { kModel, kPlants, kShade, kPlan, kFloor, kBed, kSkin, kBetterSkin, kNothing };  // the plan is what its floors will look like, and the bed that of its water
+    enum Need { kModel, kPlants, kShade, kPlan, kFloor, kBed, kReturned, kSkin, kBetterSkin, kNothing };  // the plan is what its floors will look like, and the bed that of its water
     struct Wanted {
         int index;               // the game's number of the room
         bool is_seen;
@@ -92,8 +97,9 @@ private:
     Wanted* choose();
     double time_for(const Wanted& next, Sight sight) const;
     float least_of(const Wanted& room);
+    float advance(Wanted& room, const Rectangle& seen, float left, bool softly);
     float do_some(const Wanted& room, const Rectangle& seen, float time, bool softly);
-    void look_further();
+    void look_further(double left);
     void count_what_is_late(Sight sight);
     void note(const Wanted& room, Need done, bool is_new, double seconds);
     void tell_floor();
@@ -102,7 +108,9 @@ private:
     RoomModels& rooms_;
     PlantPage& plants_;
     ShadeMaps& shades_;
+    ReturnedLight& returned_;
     Skins& skins_;
+    const Lighting* lighting_ = nullptr;     // of the last picture
     bool measures_ = false, stays_ = false, is_done_ = false;
     size_t most_ = size_t{32} << 20;
     std::vector<Wanted> wanted_;             // the rooms in the picture, and then all others in the order in which he can come to them
@@ -114,6 +122,7 @@ private:
     bool arrives_ = true;                    // nobody has seen the present room yet
     WorkPace paces_[kNothing];
     SpareTime spare_;
+    bool shares_ = false;
     double steps_ = 0, spent_ = 0;           // seconds for these, and of work before this picture,
     double begun_picture_ = 0;               // which began then
     // For the log:

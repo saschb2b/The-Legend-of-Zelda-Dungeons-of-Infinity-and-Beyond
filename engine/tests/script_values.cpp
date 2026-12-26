@@ -455,6 +455,28 @@ void try_file(const Memory& memory, const Value& value, const std::string& json)
     same(write(found) == write(value), true, "all of its values");
 }
 
+// Whatever stands in such a file: other values may come out, and nothing worse.
+void try_strange_files() {
+    std::string json = "[0";
+    for (int n = 0; n < 60; n++) {
+        json += R"(,{"name":"room )" + std::to_string(n % 7) + R"(","place":[)" + std::to_string(n) + R"(,-0.5,true,null],"doors":[[1,70000],{"a":300}]})";
+    }
+    json += "]";
+    TestDice dice;
+    int found = 0;
+    for (int round = 0; round < 3000; round++) {
+        Memory memory, other;
+        Value value, strange;
+        read(memory, json, value);
+        const std::shared_ptr<const Packed> packed = memory.find_packed(value);
+        for (size_t changes = 1 + dice.below(4); packed && changes > 0; changes--) {
+            packed->bytes[dice.below(packed->size)] = static_cast<uint8_t>(dice.below(round % 2 == 0 ? 10 : 256));
+        }
+        found += take_file(other, file_of(memory, value), 0, strange) && !write(strange).empty();
+    }
+    same(found, 3000, "files with strange values");
+}
+
 // Such files stay with a player when he gets another version. So their form may only change together with its number: if this fails, raise
 // kPackedForm and put the new checksum here.
 void try_form() {
@@ -588,6 +610,7 @@ int main() {
     try_texts();
     try_comparisons();
     try_json();
+    try_strange_files();
     try_form();
     printf(failures.count == 0 ? "values, memory, instances, comparisons and JSON are right\n" : "%d mistakes\n", failures.count);
     return failures.count > 0;

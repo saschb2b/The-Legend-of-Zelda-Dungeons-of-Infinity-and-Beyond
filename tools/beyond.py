@@ -366,7 +366,7 @@ def parser():
         base={'help': 'compare with this commit or branch, not with the place where the work here began'}, again={**yes, 'help': 'run also what was right before'}, all={**yes, 'help': 'every check'})
     add('tests', tests, 'The small tests of the engine, and those that need nothing but the original game.', ('names', {'nargs': '*', 'help': 'how their names begin, like view_wind'}))
     add('same', same, 'The view must never change the game. Plays the floors with random buttons in the flat view and in each quality, and compares what the game says about itself.\n'
-        'On floor 1 and in the village fingers play on a phone as well.', floors,
+        'On floor 1 and in the village fingers play on a phone as well, and the forest and the village are also played on the last evening of the year.', floors,
         steps={'type': int, 'default': 1200}, qualities={'default': '1,2,3'})
     add('twice', twice, 'Takes the pictures of the first rooms of some floors two times. They are the same to the last pixel, or something reads a value that nobody has set.',
         ('floors', {'nargs': '*', 'type': int, 'help': '0, 1, 3, 6, 7 and 10 if left out'}),

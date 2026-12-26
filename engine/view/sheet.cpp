@@ -59,6 +59,7 @@ constexpr Block kBlocks[] = {
     {47, 76, 3, 4, Prop::kStand, 0, kAnywhere},
     {45, 76, 2, 3, Prop::kStand, 0, kAnywhere},
     {45, 79, 2, 3, Prop::kStand, 0, kAnywhere},
+    {42, 82, 4, 4, Prop::kStand, 0, kAnywhere},
     {18, 76, 7, 3, Prop::kStand, 0, kAnywhere},
     {26, 82, 4, 2, Prop::kStand, 0, kAnywhere},
     {26, 84, 4, 2, Prop::kStand, 0, kAnywhere},
@@ -172,7 +173,7 @@ constexpr Patch kPatches[] = {
     {116, 58, 8, 4, Matter::kIron}, {124, 58, 4, 4, Matter::kRough}, {116, 62, 4, 2, Matter::kLamp}, {124, 64, 4, 4, Matter::kRough},
     {116, 70, 12, 4, Matter::kIron},
     // The stones below hedges, and roofs of leaves
-    {40, 81, 5, 1, Matter::kStone}, {42, 78, 1, 1, Matter::kStone}, {7, 84, 4, 4, Matter::kLeaves},
+    {42, 82, 4, 4, Matter::kBone}, {40, 81, 5, 1, Matter::kStone}, {42, 78, 1, 1, Matter::kStone}, {7, 84, 4, 4, Matter::kLeaves},
     // Ours (additions.txt): the carpet of the arcade, its hem, the polished stones around it, and what lies below the plates of its stage
     {24, 95, 16, 1, Matter::kCloth}, {44, 94, 2, 2, Matter::kMarble}, {24, 96, 60, 3, Matter::kCloth}, {0, 99, 76, 1, Matter::kCloth}, {46, 94, 1, 1, Matter::kGlass},
 };
@@ -464,6 +465,11 @@ Liquid Sheet::liquid(uint32_t tile) {
         return static_cast<Liquid>(static_cast<int>(Liquid::kBlue) + (at.column - kFirst) / kWide);
     }
     return at.row == 87 && at.column == kMoat ? Liquid::kBlue : Liquid::kNone;
+}
+
+bool Sheet::is_film(uint32_t tile) {
+    const int row = place_of(tile).row;
+    return liquid(tile) != Liquid::kNone && (row == 2 || row == 3);
 }
 
 bool Sheet::is_rampart(uint32_t tile) {

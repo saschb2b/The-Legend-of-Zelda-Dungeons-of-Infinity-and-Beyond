@@ -5,6 +5,7 @@
 #include <ctime>
 #include <filesystem>
 
+#include "core/base64.h"
 #include "script/convert.h"
 #include "script/packed.h"
 #include "tests/archives.h"
@@ -355,6 +356,18 @@ void try_buffers(Tests& test) {
     test.expect("buffer_get_size", {unpacked}, size);
     test.expect("buffer_md5", {unpacked, 0, size}, print);
     test.expect("buffer_decompress", {loaded}, -1);
+    // 64 MB are the most, whoever has packed them.
+    for (const size_t more : {size_t{0}, size_t{1}}) {
+        const std::vector<uint8_t> small = zip(view(std::vector<uint8_t>((64 << 20) + more)), Packing::kQuick);
+        const Value large = test.call("buffer_base64_decode", {to_base64(view(small))}), out = test.call("buffer_decompress", {large});
+        test.call("buffer_delete", {large});
+        if (more > 0) {
+            check(out.real() == -1, "a byte too much is unpacked");
+        } else {
+            test.expect("buffer_get_size", {out}, 64 << 20);
+            test.call("buffer_delete", {out});
+        }
+    }
     test.expect("buffer_load", {"no such file"}, -1);
     test.expect("buffer_md5", {loaded, 0, 0}, "d41d8cd98f00b204e9800998ecf8427e");
     test.expect("buffer_md5", {loaded, 1e9, 5}, "d41d8cd98f00b204e9800998ecf8427e");
@@ -632,6 +645,11 @@ void try_json_files(Tests& test, const std::string& folder) {
     write_quickly(path, {wrong.data(), wrong.size()}, error);
     check_same(read(), right, "it has another form");
     check(file() == whole, "it was kept again");
+    test.options.crashed = true;
+    write_quickly(path, {changed.data(), changed.size()}, error);
+    check_same(read(), right, "after a crash what was kept is not taken");
+    check(file() == whole, "it is made again then");
+    test.options.crashed = false;
 
     TestDice dice;
     for (int n = 0; n < 100; n++) {

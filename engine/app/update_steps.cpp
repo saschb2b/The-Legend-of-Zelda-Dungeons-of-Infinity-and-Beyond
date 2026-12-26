@@ -41,7 +41,7 @@ void UpdateSteps::ask(std::string_view action) {
         tries_ = 0;
     } else if (action == "install" && now == "available" && platform_.way == Way::kReloads) {
         change("ready", kStartsAgain);
-    } else if (action == "install" && now == "available") {
+    } else if (action == "install" && now == "available" && platform_.way == Way::kOpensPage) {
         next_ = kOpenPage;
     } else if (action == "restart" && now == "ready") {
         restarts_ = true;
@@ -72,11 +72,13 @@ void UpdateSteps::listed(std::string_view json) {
         page_ = release.page;
         state_.available = text_of(release.version);
         state_.preview = release.preview;
+        state_.opens = platform_.way == Way::kOpensPage;
         state_.notes = notes_between(releases, installed, release.version);
         switch (platform_.way) {
             case Way::kReplaces:
             case Way::kReloads: return change("available");
-            case Way::kOpensPage: return change("available", "Its page opens in your browser.");
+            case Way::kOpensPage:
+            case Way::kTells: return change("available", platform_.words);
             case Way::kLauncher: return;
         }
     }
@@ -101,7 +103,7 @@ void UpdateSteps::tried(bool starts) {
 
 void UpdateSteps::broke_off(Download::Problem problem, double now) {
     using Problem = Download::Problem;
-    if (count_ > last_count_) tries_ = 0;
+    if (count_ >= last_count_ + Patience::kLeast) tries_ = 0;  // or a server that sends a byte each time would be asked for ever
     last_count_ = count_;
     const bool may_come_back = problem == Problem::kBrokenOff || problem == Problem::kNoAnswer || problem == Problem::kNoNetwork;
     if (state_.state == "downloading" && count_ > 0 && may_come_back && tries_ < static_cast<int>(std::size(kPauses))) {

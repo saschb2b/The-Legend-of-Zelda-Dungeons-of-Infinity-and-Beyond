@@ -44,6 +44,7 @@ private:
     uint32_t texture_ = 0, buffer_ = 0;
     float row_height_ = 1;               // of a row of its places, compared to all of it
     float width_ = 1, height_ = 1;       // of the window
+    double filled_ = -1000;              // when the game's picture filled it for the last time
     std::vector<Corner> corners_;
 };
 

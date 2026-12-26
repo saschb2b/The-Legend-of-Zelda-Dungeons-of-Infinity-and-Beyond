@@ -19,6 +19,7 @@ int main() {
     spent.add(TimeSpent::kShowing, 0.004);
     check_same(spent.text(0.240), "drawing 200: shader relief 90, rooms 50, driver 31; steps 30: Step of oLink 24", "what took most comes first");
     check_same(spent.text(0.600), "elsewhere 366; drawing 200: shader relief 90", "beside other programs, and without what is little");
+    check(spent.on("rooms") == 0.050 && spent.on("memory") == 0, "and one work can be asked for");
     check_same(spent.text(0.049), "", "a picture that is hardly late");
 
     spent.clear();

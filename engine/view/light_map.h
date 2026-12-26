@@ -16,19 +16,21 @@
 
 namespace beyond {
 
+class Water;
+
 class LightMap {
 public:
     LightMap(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
     void open(Quality quality, const Size& size);  // that of FloorPair
     void close();
-    void draw(const Frame& frame, const Shadows& shadows);
+    void draw(const Frame& frame, const Shadows& shadows, const Water& water);
     int canvas() const { return canvas_; }  // 0 if there is none
     // For a shader that asks what walls keep from the lamps (kBetweenWalls and kKeptAtCorners in floor_light_shaders.h).
     void put_walls(const Shadows& shadows, bool upper);
 
 private:
-    void draw_floor(const Frame& frame, bool upper, const Shadows& shadows);
+    void draw_floor(const Frame& frame, bool upper, const Shadows& shadows, const Water& water);
     void draw_coarse(const Frame& frame, bool upper, const Shadows& shadows);
 
     Graphics& graphics_;

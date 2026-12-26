@@ -7,7 +7,7 @@
 global.NovaEnd = undefined;
 
 // Hearts and counters go when the picture gets dark
-function NovaEnd_Comes() { return NovaHD_On() && instance_exists(oAghanim_End) && oAghanim_End.BlackoutFade > 0; }
+function NovaEnd_Comes() { return instance_exists(oAghanim_End) && oAghanim_End.BlackoutFade > 0; }
 
 function NovaEnd_Draw(layout) {
     if (!instance_exists(oAghanim_End) || !oAghanim_End.EndGraphics) return;

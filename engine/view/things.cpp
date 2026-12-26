@@ -528,13 +528,36 @@ void Things::add_link(const Stand& chain, int sprite, double x, double y, double
     to.push_back(link);
 }
 
-// A ring of blocks that rise and sink is one object. Its corners and sides stand in front of and behind other things.
+// A ring of blocks that rise and sink is one object. Calls `part` with the place of each of its corners and sides, and how wide and deep they are.
+template <typename Part>
+void Things::each_part_of_ring(Instance& ring, Part&& part) const {
+    constexpr int kSide = 16;
+    const double sides[2] = {read(ring, known_.x1), read(ring, known_.x2) - kSide + 1}, ends[2] = {read(ring, known_.y1), read(ring, known_.y2) - kSide + 1};
+    for (int i = 0; i < 4; i++) {
+        if (read(ring, known_.corners[i]) > 0.5) part(sides[i % 2], ends[i / 2], kSide, kSide);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (read(ring, known_.segments[i]) <= 0.5) continue;
+        const double start = read(ring, known_.starts[i]), length = read(ring, known_.lengths[i]);
+        if (i < 2) part(sides[i], start, kSide, length);
+        else part(start, ends[i - 2], length, kSide);
+    }
+}
+
+std::vector<Rectangle> Things::sunk_parts(Instance& instance) const {
+    std::vector<Rectangle> parts;
+    if (instance.object != ring_ || read(instance, known_.picture) >= 1) return parts;
+    each_part_of_ring(instance, [&](double x, double y, double wide, double deep) {
+        parts.push_back({static_cast<float>(x), static_cast<float>(y), static_cast<float>(x + wide), static_cast<float>(y + deep)});
+    });
+    return parts;
+}
+
+// Its corners and sides stand in front of and behind other things.
 void Things::add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to) {
-    constexpr int kSide = 16, kPiece = 16, kShortest = 24, kFoot = 7;
-    const double x1 = read(instance, known_.x1), y1 = read(instance, known_.y1), x2 = read(instance, known_.x2) - kSide + 1,
-        y2 = read(instance, known_.y2) - kSide + 1;
+    constexpr int kPiece = 16, kShortest = 24, kFoot = 7;
     const int raised = static_cast<int>(std::clamp(read(instance, known_.picture), 1.0, 4.0));
-    const auto add_part = [&](double x, double y, double wide, double tall) {
+    each_part_of_ring(instance, [&](double x, double y, double wide, double tall) {
         if (wide < 6 || wide > 255) return;
         const int rows = static_cast<int>(tall) - kFoot;
         for (int from = 0; from < rows;) {
@@ -551,17 +574,7 @@ void Things::add_ring(Instance& instance, const Stand& ring, std::vector<Stand>&
             to.push_back(piece);
             from += deep;
         }
-    };
-    const double sides[2] = {x1, x2}, ends[2] = {y1, y2};
-    for (int i = 0; i < 4; i++) {
-        if (read(instance, known_.corners[i]) > 0.5) add_part(sides[i % 2], ends[i / 2], kSide, kSide);
-    }
-    for (int i = 0; i < 4; i++) {
-        if (read(instance, known_.segments[i]) <= 0.5) continue;
-        const double start = read(instance, known_.starts[i]), length = read(instance, known_.lengths[i]);
-        if (i < 2) add_part(sides[i], start, kSide, length);
-        else add_part(start, ends[i - 2], length, kSide);
-    }
+    });
 }
 
 // A roller with spikes is as long as the way it blocks. The game stretches its picture.

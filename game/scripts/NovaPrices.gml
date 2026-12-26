@@ -1,6 +1,6 @@
 // What the things in a shop cost, over the HD-2D picture: a small tag with a rupee before each of them, and how many it is at its side.
-// A tag goes away while the prompt says the name and the price of its thing. The others move out of Link's way and stay. The flat picture
-// has the numbers of the game (oItem/Draw_0).
+// A tag goes away while the prompt or an offer says the name and the price of its thing. The others move out of Link's way and stay. The flat
+// picture has the numbers of the game (oItem/Draw_0).
 
 #macro NovaTagHeight 12
 
@@ -20,8 +20,11 @@ function NovaPrices_DrawFound(layout) {
         var place = NovaHD_Point(x + AmountOffsetX, foot);
         var left = place[0] * layout.world_x / scale + 3;
         var top = (place[1] - foot + y) * layout.world_y / scale - 11;
-        NovaUI_Shade(left + 1, top + 5, NovaUI_TextWidth(string(Amount)) - 2, 4, 8, 0.6 * Alpha);
+        var width = NovaUI_TextWidth(string(Amount));
+        NovaUI_BeginSign(id, 0, left, top, width, 14);
+        NovaUI_Shade(left + 1, top + 5, width - 2, 4, 8, 0.6 * Alpha);
         NovaUI_Text(left, top, string(Amount), 1, c_white, 0, Alpha);
+        NovaUI_EndSign();
     }
     NovaUI_End();
 }
@@ -37,8 +40,10 @@ function NovaPrices_Draw(layout, there) {
     var wide = layout.world_x / scale;
     var high = layout.world_y / scale;
     var link = NovaHD_Point(oLink.x, oLink.y);
-    // "Carrot|20|0" is a price
-    var named = string_pos("|", NovaContext.label) > 0 ? NovaPrices_At() : noone;
+    // "Carrot|20|0" is a price. While something is offered there is no prompt, and he stands where he stood
+    if (string_pos("|", NovaContext.label) > 0) Prices.named = NovaPrices_At();
+    else if (!NovaContextBlocked()) Prices.named = noone;
+    var named = Prices.named;
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     global.NovaUI.alpha = shown;
     with (oItem) {
@@ -49,7 +54,10 @@ function NovaPrices_Draw(layout, there) {
         }
         if (NovaPrices_HasNumber()) {
             var side = NovaHD_Point(x + AmountOffsetX, y - 3);
-            NovaUI_Text(side[0] * wide + 1, side[1] * high - 6, string(Amount), 0.7);
+            var from = side[0] * wide + 1, row = side[1] * high - 6;
+            NovaUI_BeginSign(id, 0, from, row, NovaUI_TextWidth(string(Amount), 0.7), 10);
+            NovaUI_Text(from, row, string(Amount), 0.7);
+            NovaUI_EndSign();
         }
         var place = NovaHD_Point(x, y + 9);
         var price = NovaPrices_Of(id);
@@ -60,8 +68,10 @@ function NovaPrices_Draw(layout, there) {
         if (NovaTag <= 0) continue;
         var left = (place[0] + NovaTagAside[0]) * wide - width / 2;
         var top = (place[1] + NovaTagAside[1]) * high - NovaTagHeight / 2;
+        NovaUI_BeginSign(id, 1, left, top, width, NovaTagHeight);
         NovaUI_Glass(NovaGlass.Tag, left, top, width, NovaTagHeight, NovaUI_Ease(NovaTag));
         NovaPrices_DrawPrice(left + 3, top + NovaTagHeight / 2, price, 0.7, NovaUI_Ease(NovaTag));
+        NovaUI_EndSign();
     }
     NovaUI_End();
 }
@@ -88,6 +98,19 @@ function NovaPrices_DrawPrice(x, y, price, size, alpha = 1) {
     NovaUI_Sprite(sItem_Rupee, 2, x + 4 * rupee, y + 7 * rupee, rupee, alpha);
     x = NovaUI_Text(x + 10 * size, y - 7.5 * size, price.number, size, colour, 0, alpha);
     if (price.change != 0) NovaUI_Arrow(x + 4 * size, y, 6 * size, price.change > 0 ? 2 : 1, alpha, colour);
+}
+
+// Where the things for sale lie in the picture, each with its tag: [x, y, width, height]. `across` and `down` are a pixel of the game there
+function NovaPrices_Boxes(across, down) {
+    var boxes = [];
+    with (oItem) if (ShowPrice && Price > 1 && RoomIndex == global.CurrentRoomIndex) array_push(boxes, NovaPrices_Box(id, across, down));
+    return boxes;
+}
+function NovaPrices_Box(item, across, down) {
+    var picture = item.sprite_index, foot = NovaHD_Point(item.x, item.y);
+    var left = min(-9, sprite_get_bbox_left(picture) - sprite_get_xoffset(picture)), right = max(9, sprite_get_bbox_right(picture) + 1 - sprite_get_xoffset(picture));
+    var top = sprite_get_bbox_top(picture) - sprite_get_yoffset(picture), bottom = NovaHD_Point(item.x, item.y + 9)[1] + NovaTagHeight / 2 / down;
+    return [(foot[0] + left) * across, (foot[1] + top) * down, (right - left) * across, (bottom - foot[1] - top) * down];
 }
 
 // The thing in a shop that Link stands at, or noone

@@ -27,6 +27,7 @@ void RainDrawing::draw(const Frame& frame, const Rain& rain) {
     sky_ = frame.lighting.away_from_lamps(middle_x, middle_y);
     open_ = frame.lighting.flash() ? 0.4f : 1;
     finest_ = 1 / std::max(frame.density.down, 1.0f);
+    early_ = rain.early();
     find_calm(rain);
     const Area port = graphics_.port();
     graphics_.set_view(0, 0, wide_, high_, port);
@@ -34,7 +35,7 @@ void RainDrawing::draw(const Frame& frame, const Rain& rain) {
     graphics_.set_shader(shaders_[ShaderSet::kRain]);
     for (const Rain::Trace& trace : rain.traces()) add_trace(trace);
     for (const Rain::Bead& bead : rain.beads()) {
-        if (bead.age > 0) add_bead(bead);
+        if (bead.age > 0) add_bead(rain.before(bead));
     }
     for (const Rain::Drop& drop : rain.drops()) add_drop(drop);
     graphics_.set_shader(-1);
@@ -130,7 +131,9 @@ void RainDrawing::add_line(Kind kind, Point from, Point to, float wide, const Co
 }
 
 void RainDrawing::add_drop(const Rain::Drop& drop) {
-    const float head = std::max(drop.left, 0.0f), tail = std::max(drop.left + Rain::kOpen * open_, 0.0f);
+    const float left = drop.left + early_, age = drop.age - early_;
+    if (age < 0) return;  // it was not there yet
+    const float head = std::max(left, 0.0f), tail = std::max(left + Rain::kOpen * open_, 0.0f);
     const auto place = [&](float time) {
         return frame_->camera.project(drop.place.x - drop.across * time, drop.place.y - drop.down * time, drop.place.z + drop.fall * time);
     };
@@ -138,10 +141,10 @@ void RainDrawing::add_drop(const Rain::Drop& drop) {
     if (!is_seen(low) && !is_seen(high)) return;
     const float size = static_cast<float>(low.size), near = std::max(size - kSharp, 0.0f);
     const float x = drop.place.x - drop.across * head, y = drop.place.y - drop.down * head, z = drop.place.z + drop.fall * head;
-    const float glint = drop.spark > 0.7f ? 1.6f * std::max(std::sin(drop.age * 1.1f + drop.spark * 40), 0.0f) : 0;
+    const float glint = drop.spark > 0.7f ? 1.6f * std::max(std::sin(age * 1.1f + drop.spark * 40), 0.0f) : 0;
     constexpr float kBody = 0.35f, kInFront = 0.45f;  // so far behind its head a stroke is brightest, and so much of it is left in front of somebody
     const float calm = calmed(static_cast<float>(low.x + (high.x - low.x) * kBody), static_cast<float>(low.y + (high.y - low.y) * kBody), kInFront);
-    const float strength = drop.strength * std::min(drop.age * 0.25f, 1.0f) * calm / (1 + 3.5f * near);
+    const float strength = drop.strength * std::min(age * 0.25f, 1.0f) * calm / (1 + 3.5f * near);
     add_line(kStroke, {static_cast<float>(high.x), static_cast<float>(high.y)}, {static_cast<float>(low.x), static_cast<float>(low.y)},
              drop.wide * size + near * 1.3f, times(light_at(x, y, z, drop.spark + glint), kWater), strength / std::sqrt(open_));
 }
@@ -150,7 +153,7 @@ void RainDrawing::add_bead(const Rain::Bead& bead) {
     const TiltedCamera::Point now = frame_->camera.project(bead.x, bead.y, bead.z);
     const TiltedCamera::Point before = frame_->camera.project(bead.x - bead.across, bead.y - bead.down, bead.z - bead.up);
     if (!is_seen(now)) return;
-    const float gone = std::clamp(static_cast<float>(bead.age) / static_cast<float>(bead.life), 0.0f, 1.0f);
+    const float gone = std::clamp((static_cast<float>(bead.age) - early_) / static_cast<float>(bead.life), 0.0f, 1.0f);
     add_line(kDot, {static_cast<float>(before.x), static_cast<float>(before.y)}, {static_cast<float>(now.x), static_cast<float>(now.y)}, bead.wide,
              times(light_at(bead.x, bead.y, bead.z, 0.5f), (bead.muddy ? kMud : kWater) * 1.25f), bead.strength * (1 - gone * gone));
 }
@@ -158,7 +161,7 @@ void RainDrawing::add_bead(const Rain::Bead& bead) {
 // It starts and stops on its way, as water does on rough stone.
 void RainDrawing::add_run(const Rain::Trace& trace) {
     constexpr float kFast = 0.42f, kWide = 0.34f, kUpright = 1.65f;
-    const float time = static_cast<float>(trace.age), low = trace.z - (time * kFast + 1.2f * std::sin(time * 0.31f)) * kUpright;
+    const float time = static_cast<float>(trace.age) - early_, low = trace.z - (time * kFast + 1.2f * std::sin(time * 0.31f)) * kUpright;
     const TiltedCamera::Point head = frame_->camera.project(trace.x, trace.y, low), tail = frame_->camera.project(trace.x, trace.y, low + trace.size * kUpright);
     if (!is_seen(head)) return;
     const float gone = time / static_cast<float>(trace.life), strength = trace.strength * std::min(time * 0.2f, 1.0f) * (1 - gone * gone);
@@ -167,11 +170,12 @@ void RainDrawing::add_run(const Rain::Trace& trace) {
 }
 
 void RainDrawing::add_trace(const Rain::Trace& trace) {
+    if (static_cast<float>(trace.age) < early_) return;
     if (trace.kind == Rain::Trace::kRun) return add_run(trace);
     const TiltedCamera::Point at = frame_->camera.project(trace.x, trace.y, trace.z);
     const float x = static_cast<float>(at.x), y = static_cast<float>(at.y), half = trace.size * static_cast<float>(at.size);
     if (!is_seen(at)) return;
-    const float age = static_cast<float>(trace.age) / static_cast<float>(trace.life);
+    const float age = (static_cast<float>(trace.age) - early_) / static_cast<float>(trace.life);
     const Colour tone = trace.muddy ? kMud * 0.5f + kWater * 0.6f : kWater;
     Colour colour = times(light_at(trace.x, trace.y, trace.z + 1, 0.5f), tone * 1.3f);
     const int seed = static_cast<int>(trace.x * 7 + trace.y * 13) & 31;

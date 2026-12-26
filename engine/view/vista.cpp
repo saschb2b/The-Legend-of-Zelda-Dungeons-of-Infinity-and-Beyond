@@ -18,7 +18,7 @@ namespace {
 
 constexpr double kDegree = 3.14159265358979323846 / 180;
 // From where the plants are seen: about as the camera does while the title waits.
-constexpr PlantSight kSight{0.2868, 0.9580};
+constexpr PlantSight kSight{0.2559, 0.9667};
 
 }  // namespace
 
@@ -237,13 +237,15 @@ void Vista::look(const View& view) {
         scene_.camera = TiltedCamera::between(scene_.camera, game, view.play);
     }
     // The picture of light and shadow shows what the camera sees of the rooms and their rim, and before the hero everything that throws a shadow.
-    constexpr double kRimWide = kRim * kTile, kAround = 72, kFirst = KeptFloor::kTop + 48, kLast = Valley::kWoods + 80;
+    constexpr double kRimWide = kRim * kTile, kAround = 72, kFirst = KeptFloor::kTop + 48;
+    // An upright screen sees more of the ground before the hero.
+    const double last = window_.height > window_.width ? Valley::kSlopes + 48 : Valley::kWoods + 80;
     Atlas& atlas = scene_.atlas;
     const double least = atlas.light.height;  // it is never finer than the game's
-    const double top = std::clamp(scene_.camera.north() - kAround, kFirst, kLast - least);
-    const double bottom = std::clamp(scene_.camera.south() + kAround, top + least, kLast);
+    const double top = std::clamp(scene_.camera.north() - kAround, kFirst, last - least);
+    const double bottom = std::clamp(scene_.camera.south() + kAround, top + least, last);
     atlas.above = {static_cast<float>(KeptFloor::kLeft - kRimWide), static_cast<float>(top), static_cast<float>(KeptFloor::kRight + kRimWide), static_cast<float>(bottom)};
-    atlas.land = {atlas.above.left, static_cast<float>(kFirst), atlas.above.right, static_cast<float>(kLast)};
+    atlas.land = {atlas.above.left, static_cast<float>(kFirst), atlas.above.right, static_cast<float>(last)};
 }
 
 void Vista::draw(const View& view) {
@@ -337,7 +339,8 @@ void Vista::draw_behind() {
     const TiltedCamera& camera = scene_.camera;
     const double land = camera.project(camera.x + camera.width() / 2, camera.north(), 0).y / camera.height();
     const double aspect = static_cast<double>(window_.width) / std::max(window_.height, 1);
-    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(land, 0.0, 1.0), lighting_.fireworks(), aspect});
+    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(land, 0.0, 1.0), lighting_.fireworks(), aspect,
+                   {view_.name_x, view_.name_y, view_.name_wide, view_.name_high}});
 }
 
 void Vista::show(const Rectangle& to) {

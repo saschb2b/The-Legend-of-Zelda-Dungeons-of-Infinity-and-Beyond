@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/returned_light.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
 
@@ -135,7 +136,8 @@ void Shadows::draw_sunlight(const Frame& frame, bool upper) {
     if (begun) graphics_.set_shader(-1);
 }
 
-// Below the shadows: four pictures of what walls keep from the lamps, side by side, and two of what the floors throw back.
+// Below the shadows: four pictures of what walls keep from the lamps, side by side, then two of what the floors throw back, and beside these four of what comes back
+// from everything (returned_light.h).
 void Shadows::add_walls(const Frame& frame) {
     constexpr float kWidth = Atlas::kWidth, kTop = Atlas::kHeight, kMiddle = kTop + kKept, kBottom = kMiddle + kThrown;
     graphics_.set_view(0, 0, static_cast<float>(size_.width), static_cast<float>(size_.height + below_), {0, 0, size_.width, size_.height + below_});
@@ -145,8 +147,8 @@ void Shadows::add_walls(const Frame& frame) {
         const float u = graphics_.plain().u, v = graphics_.plain().v;
         constexpr uint32_t kNothing = 0xff000000;
         corner[0] = {0, kMiddle, kNothing, u, v};
-        corner[1] = {kWidth / 2, kMiddle, kNothing, u, v};
-        corner[2] = {kWidth / 2, kBottom, kNothing, u, v};
+        corner[1] = {2 * kWidth, kMiddle, kNothing, u, v};
+        corner[2] = {2 * kWidth, kBottom, kNothing, u, v};
         corner[3] = {0, kBottom, kNothing, u, v};
     }
     for (int i = 0; i < (has_walls_ ? 4 : 0); i++) {
@@ -156,6 +158,10 @@ void Shadows::add_walls(const Frame& frame) {
     for (int i = 0; i < (has_walls_ ? 2 : 0); i++) {
         const float left = static_cast<float>(i) * kWidth / 4;
         thrown_.show(i == 1, frame.atlas.above, {left, kMiddle, left + kWidth / 4, kBottom});
+    }
+    for (int i = 0; i < (has_walls_ ? LightNet::kFaces : 0); i++) {
+        const float left = static_cast<float>(i + 2) * kWidth / 4;
+        frame.returned.show(static_cast<LightNet::Face>(i), frame.atlas.above, {left, kMiddle, left + kWidth / 4, kBottom});
     }
     graphics_.set_blending(true);
 }

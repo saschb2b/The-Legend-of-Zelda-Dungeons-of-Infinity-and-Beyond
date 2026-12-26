@@ -12,6 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOOK = '\nif (!instance_exists(oNovaStage)) instance_create_depth(0, 0, -100000, oNovaStage);\n'
+# This one looks at the buttons before the stage has its turn, so it asks what NovaBot has pressed
+FIRST, EARLY = Path('objects/oGame/Step_1.gml'), 'NovaBot_Early();\n'
 # The command "bare": the finished picture leaves out what the game shows over the room
 PICTURE, BARE = Path('scripts/NovaPicture.gml'), {b'instance_exists(oHUD)': b'(instance_exists(oHUD) && !oNovaStage.Bare)', b'var status = ': b'var status = !oNovaStage.Bare && '}
 
@@ -33,6 +35,7 @@ def main():
     files.update({Path('objects/oNovaStage') / path.name: path.read_bytes() for path in sorted((HERE / 'stage').glob('*.gml'))})
     files.update({Path('scripts') / path.name: path.read_bytes() for path in sorted((HERE / 'stage/scripts').glob('*.gml'))})
     files[Path('objects/oInit/Create_0.gml')] += HOOK.encode()
+    files[FIRST] = EARLY.encode() + files[FIRST]
     files[Path('additions.txt')] += b'\nobject oNovaStage\n  persistent\n'
     for old, new in BARE.items():
         if old not in files[PICTURE]:

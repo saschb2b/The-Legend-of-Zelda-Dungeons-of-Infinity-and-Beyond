@@ -24,7 +24,7 @@ constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Arm
 constexpr const char* kFalling[] = {"oRainDrop", "oRainSplash", "oLeaf_Outside"};
 constexpr const char* kHeroes[] = {"oLink"};
 constexpr const char* kLifted[] = {"oPickupObj"};
-constexpr const char* kHeld[] = {"oSword", "oRod_Cane", "oLinkDeath", "oLinkRevive"};
+constexpr const char* kHeld[] = {"oSword", "oRod_Cane", "oLinkDeath", "oLinkRevive", "oNovaKnock"};
 constexpr const char* kChains[] = {"oHookshot", "oEnemy_Pikit_Tongue", "oSoldierWeapon_Mace"};
 constexpr const char* kHovering[] = {"oCrystalEnd"};
 // These draw the hero while he dies and comes back, and the crystals before the last gate, above everything else.

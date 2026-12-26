@@ -84,10 +84,12 @@ Game::Layer Loader::layer(size_t at) {
         layer.tileset = in.whole();
         layer.columns = in.whole();
         layer.rows = in.whole();
-        // A byte of the file makes at most 128 tiles.
+        // Five bytes make 128 tiles, so a changed file could ask for all memory. The game has a million of them.
+        constexpr uint64_t kMostTiles = 16 << 20;
         const uint64_t size = uint64_t{static_cast<uint32_t>(layer.columns)} * static_cast<uint32_t>(layer.rows);
-        if (layer.columns < 0 || layer.rows < 0 || size > 128 * uint64_t{chunk_.end}) wrong("a layer of tiles has a wrong size", at);
+        if (layer.columns < 0 || layer.rows < 0 || size > kMostTiles - tiles_) wrong("a layer of tiles has a wrong size", at);
         else layer.tiles = tiles(in, static_cast<size_t>(size));
+        tiles_ += layer.tiles.size();
     } else if (kind == Game::Layer::kBackground) {
         Game::Background& background = layer.background;
         background.visible = in.yes();

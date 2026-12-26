@@ -67,6 +67,10 @@ Value pad_has(Call& call) {
 // functions still answer for that one.
 Value pad_lost(Call& call) { return call.engine().input.lost_controller(); }
 
+// NovaAnything_Pressed(): whether the player has pressed anything at all in this step, on whatever device, or put a finger somewhere. The keys and
+// buttons of the system do not count, nor does a stick (Input::anything_pressed).
+Value anything_pressed(Call& call) { return call.engine().input.anything_pressed(); }
+
 // NovaPad_Locked(): 1 if there is a Steam Controller here that this program may not read, 2 if the system has made a gamepad of it that sleeps, else 0.
 // All of its buttons always get to a game that Steam has started: NovaSteam_There() says whether there is a Steam, and NovaSteam_Add() asks it to take
 // this program into its list.
@@ -114,6 +118,7 @@ const Function controller_functions[] = {
     {"NovaPad_Place", 1, 1, pad_place},
     {"NovaPad_Has", 1, 1, pad_has},
     {"NovaPad_Lost", 0, 0, pad_lost},
+    {"NovaAnything_Pressed", 0, 0, anything_pressed},
     {"NovaPad_Locked", 0, 0, pad_locked},
     {"NovaSteam_There", 0, 0, steam_there},
     {"NovaSteam_Add", 0, 0, steam_add},

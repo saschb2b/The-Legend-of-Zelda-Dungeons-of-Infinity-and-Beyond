@@ -25,7 +25,8 @@ SHOTS = ('village-deep', 'forest-deep', 'shot-temple', 'shot-shop', 'mines-deep'
 def source(version, app, day):
     """The stores compare the app with this, so nothing here may differ from its Info.plist. Older ones read the newest version beside `versions`."""
     icon = build.HOME + 'play/icon-512.png'
-    newest = {'version': version, 'buildVersion': str(build.one_number(version)), 'date': day, 'localizedDescription': f'What is new: {RELEASES}/tag/v{version}',
+    newest = {'version': version, 'buildVersion': str(build.one_number(version)), 'marketingVersion': version, 'date': day,
+              'localizedDescription': f'What is new: {RELEASES}/tag/v{version}',
               'downloadURL': f'{RELEASES}/download/v{version}/{app.name}', 'size': app.stat().st_size, 'minOSVersion': build.OLDEST_IOS}
     return {
         'name': build.TITLE, 'identifier': build.PACKAGE + '.source', 'subtitle': 'A new dungeon every run', 'iconURL': icon, 'headerURL': build.HOME + 'media/share.jpg',

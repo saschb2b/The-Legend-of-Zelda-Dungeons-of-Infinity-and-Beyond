@@ -22,7 +22,7 @@ struct GroundStyle {
         kBoards, kDunes, kGarden, kTrodden, kClay, kGravel, kSpikes, kRug, kRugHem,
         kArcade, kArcadeHem, kWaxed,   // the carpet in the hall of the arcade, and the stones around its stage
         // What the game lays there as a thing (ground_pieces.h)
-        kPieces, kUpward = kPieces, kDownward, kLeftward, kRightward, kSwitch, kSwitchDown, kWarp,
+        kPieces, kUpward = kPieces, kDownward, kLeftward, kRightward, kSwitch, kSwitchDown, kSunk, kWarp,
         kCloths,                       // carpets, one kind for each area, and so on
         kHems = kCloths + kAreas, kKerbs = kHems + kAreas, kKinds = kKerbs + kAreas,
     };

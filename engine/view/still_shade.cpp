@@ -18,6 +18,7 @@ void StillShade::close() {
 }
 
 void StillShade::paint(const Rectangle& land, int width, const Lighting& lighting, const Cast& cast) {
+    if (land.top != land_.top || land.bottom != land_.bottom) close();  // Somebody has turned the screen.
     land_ = land;
     const Lighting::Sun suns[kShades] = {Lighting::moon(true), lighting.next_stroke()};
     for (int i = 0; i < kShades; i++) {

@@ -66,8 +66,8 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
 .playing.opening main{opacity:1;visibility:visible;transition:none}
 .opening footer,.opening :is(#keys,#home){visibility:hidden}
 
-/* For the full screen. The program's own buttons leave this place free: below R, or in the middle of the lower edge if the screen is
-   upright (system/touch_controls.cpp). */
+/* For the full screen. The program's own buttons leave this place free: below R, or between PAUSE and BAG if the screen is upright. That is
+   a little to the right of the middle, because PAUSE is the longer word (system/touch_controls.cpp). */
 #screen{
   position:fixed;z-index:2;right:max(clamp(10px,2.4vw,40px),var(--right));top:max(2.5dvh,var(--top));width:42px;height:42px;
   padding:0;border:1px solid #fff0bd9e;border-radius:12px;background:linear-gradient(#1b3642e8,#071722df);opacity:.48;transition:opacity .16s
@@ -81,6 +81,6 @@ body:not(.playing) #screen,.opening #screen{display:none}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda92' stroke-width='2.5'%3E%3Cpath d='M0 7H7V0 M13 0V7H20 M20 13H13V20 M7 20V13H0'/%3E%3C/svg%3E")
 }
 @media(any-pointer:coarse){#screen{margin-top:calc(clamp(40px,.75*min(14.5dvh,7.5vw),52px) + 10px)}}
-@media(any-pointer:coarse) and (max-aspect-ratio:1/1){#screen{inset:auto auto max(2.5dvh,var(--bottom)) calc(50% - 21px);margin:0}}
-/* A browser with its bars leaves less room below SELECT and START. */
+@media(any-pointer:coarse) and (max-aspect-ratio:1/1){#screen{inset:auto auto max(2.5dvh,var(--bottom)) calc(50% - 16px);margin:0}}
+/* A browser with its bars leaves less room below them. */
 @media(any-pointer:coarse) and (min-aspect-ratio:1/2) and (max-aspect-ratio:1/1){#screen{bottom:max(5px,var(--bottom))}}

@@ -1,6 +1,7 @@
 #include "view/jails.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "view/chance.h"
 
@@ -38,16 +39,21 @@ private:
 
 double lean_at(double z) { return z * 12 / 34; }  // a wall at the side leans so far out up there (Walls::kAside)
 
-void add_stones(Modeller& to, const JailFoot& foot, const Colours& colours) {
-    constexpr double kLeast = 6, kMost = 13, kJoint = 0.14;
-    double from = foot.left;
-    for (int number = 0; from < foot.right; number++) {
+// One on every tile, as the game has them. Those beside the walls have a frame, and lean on them.
+void add_stones(Modeller& to, const JailFoot& foot, const Colours& colours, bool from_wall, bool to_wall) {
+    constexpr double kJoint = 0.14, kInside = 1.7, kFrame = 0.6;
+    const int count = static_cast<int>(std::lround((foot.right - foot.left) / kTile));
+    for (int number = 0; number < count; number++) {
         const auto by = [&](int which) { return chance(number, static_cast<int>(foot.left), 60 + which); };
-        double until = from + kLeast + (kMost - kLeast) * by(0);
-        if (foot.right - until < kLeast) until = foot.right;
-        const Tones stone = colours.at((from + until) / 2, Matter::kStone, 0.62 + 0.14 * by(1));
-        to.block({from + kJoint, foot.top + 0.5 * by(2), 0}, {until - kJoint, foot.bottom - 0.5 * by(3), kStones - 0.6 * by(4)}, 1.1, by(5) > 0.5 ? stone.mid : stone.shade, 0.2);
-        from = until;
+        const double left = foot.left + number * kTile, right = left + kTile;
+        const bool first = from_wall && number == 0, last = to_wall && number + 1 == count, framed = first || last;
+        const double high = kStones - (framed ? 0 : 0.6 * by(4)), top = foot.top + 0.4 * by(2), bottom = foot.bottom - (framed ? 0 : 0.4 * by(3));
+        const Tones stone = colours.at((left + right) / 2, Matter::kStone, 0.68 + 0.12 * by(1));
+        to.tapered({left + (first ? 0 : kJoint), top, right - (last ? 0 : kJoint), bottom, 0}, {left + (first ? -lean_at(high) : kJoint), top, right + (last ? lean_at(high) : -kJoint), bottom, high}, 1.1,
+                   framed || by(5) > 0.4 ? stone.mid : stone.shade, 0.2);
+        if (!framed) continue;
+        to.block({left + kInside, foot.top + kInside, high - 0.4}, {right - kInside, foot.bottom - kInside, high + 0.2}, 0.1, stone.dark);
+        to.cord(rounded(left + kInside, foot.top + kInside, right - kInside, foot.bottom - kInside, 0.4), high + 0.2, kFrame, stone.light);
     }
 }
 
@@ -66,7 +72,7 @@ void build_jail(Modeller& to, const Jail& jail) {
     for (int part = 0; part < parts; part++) {
         const JailFoot foot = jail_foot(jail, part);
         const bool from_wall = part == 0, to_wall = part == parts - 1;
-        add_stones(to, foot, colours);
+        add_stones(to, foot, colours, from_wall, to_wall);
         // The bars stand where they are drawn: at the right end of a tile, and on the other side of the way at the left one.
         std::vector<double> bars;
         const double first = part ? foot.left + 1.5 : foot.left - 1.5;

@@ -40,6 +40,8 @@ class Case(unittest.TestCase):
         self.asked.append(command)
         if command[0] == 'hdiutil':
             command[-1].touch()
+        if 'actool' in command:
+            Path(command[command.index('--output-partial-info-plist') + 1]).write_bytes(plistlib.dumps({'CFBundleIcons': {'from': 'actool'}}))
 
     def make(self, make, content=b'\x7fELF', version='3.0.0'):
         (self.folder / 'program').write_bytes(content)
@@ -99,12 +101,7 @@ class ComputerTests(Case):
                 self.assertIn(file.name.encode('utf-16-be'), window)
 
     def test_the_app_for_iphones(self):
-        def mac(*command):
-            self.mac(*command)
-            if 'actool' in command:
-                Path(command[command.index('--output-partial-info-plist') + 1]).write_bytes(plistlib.dumps({'CFBundleIcons': {'from': 'actool'}}))
-
-        with patch.object(build, 'run', mac):
+        with patch.object(build, 'run', self.mac):
             package = self.make(build.ios, b'\xcf\xfa\xed\xfe and more', '3.0.0-beta.4')
         self.assertEqual(package.name, 'Dungeons-of-Infinity-and-Beyond-iOS.ipa')
         app = f'Payload/{build.TITLE}.app/'
@@ -239,11 +236,11 @@ class UpdateTests(Case):
     def test_the_program_finds_the_next_version_of_itself(self):
         """What engine/app/updates.cpp looks for among the files of a release, and which program in that one takes its place. If it names none,
         the file is the program or the player installs it."""
-        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "(.*)"}', (build.ROOT / 'engine/app/updates.cpp').read_text()))
+        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "([^"]*)"', (build.ROOT / 'engine/app/updates.cpp').read_text()))
         self.assertIn('Dungeons-of-Infinity-and-Beyond-Android.apk', asked)  # sign.sh makes it
         (self.folder / 'beyond.nacp').touch()
         with patch.object(build, 'run', self.mac), patch.object(build, 'in_container', self.container):
-            for make in (build.handheld, build.linux, build.macos, build.switch, build.windows):
+            for make in (build.handheld, build.ios, build.linux, build.macos, build.switch, build.windows):
                 self.make(make)
         for name, program in asked.items():
             if not name.endswith('.apk'):

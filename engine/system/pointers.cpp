@@ -65,18 +65,24 @@ void Pointers::handle(const SDL_Event& event, const Window& window) {
             break;
         case SDL_FINGERDOWN:
         case SDL_FINGERMOTION:
-        case SDL_FINGERUP:
-            if (Pointer* pointer = find(event.tfinger.fingerId, event.type == SDL_FINGERDOWN)) {
-                pointer->next_x = event.tfinger.x;
-                pointer->next_y = event.tfinger.y;
-                window.finger_to_picture(pointer->next_x, pointer->next_y);
-                pointer->finger = event.tfinger.fingerId;
-                pointer->touched = event.type != SDL_FINGERUP;
-                pointer->buttons[kLeft].set(pointer->touched);
-            }
+        case SDL_FINGERUP: {
+            float x = event.tfinger.x, y = event.tfinger.y;
+            window.finger_to_picture(x, y);
+            follow_finger(event.tfinger.fingerId, x, y, event.type == SDL_FINGERDOWN, event.type == SDL_FINGERUP);
             break;
+        }
         default: break;
     }
+}
+
+void Pointers::follow_finger(int64_t finger, float x, float y, bool comes, bool leaves) {
+    Pointer* const pointer = find(finger, comes);
+    if (!pointer) return;
+    pointer->next_x = x;
+    pointer->next_y = y;
+    pointer->finger = finger;
+    pointer->touched = !leaves;
+    pointer->buttons[kLeft].set(!leaves);
 }
 
 void Pointers::begin_step() {
@@ -84,17 +90,21 @@ void Pointers::begin_step() {
         pointer.x = pointer.next_x;
         pointer.y = pointer.next_y;
         for (Press& button : pointer.buttons) button.begin_step();
-        if (pointer.buttons[kLeft].pressed()) tap(static_cast<double>(pointer.x), static_cast<double>(pointer.y));
+        if (!pointer.buttons[kLeft].pressed()) continue;
+        give_tap(static_cast<double>(pointer.x), static_cast<double>(pointer.y));
+        tap_pointer_ = static_cast<int>(&pointer - pointers_);
     }
     wheel_ = next_wheel_;
     next_wheel_ = 0;
 }
 
-void Pointers::tap(double x, double y) {
+void Pointers::give_tap(double x, double y) {
     tap_x_ = x;
     tap_y_ = y;
     tap_waits_ = true;
 }
+
+int Pointers::catch_tap(double x, double y, double width, double height) { return take_tap(x, y, width, height) < 0 ? -1 : tap_pointer_; }
 
 double Pointers::take_tap(double x, double y, double width, double height) {
     if (!tap_waits_ || tap_x_ < x || tap_y_ < y || tap_x_ >= x + width || tap_y_ >= y + height) return -1;

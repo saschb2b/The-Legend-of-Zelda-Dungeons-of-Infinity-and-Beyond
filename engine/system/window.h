@@ -32,6 +32,16 @@ struct WindowSettings {
     std::function<void()> leaves;  // called when the program is about to leave the display, as long as it still has its OpenGL context
 };
 
+// Whether there shall be more pictures than the game has steps, for a display that can show them (view/between.h). The player chooses (NovaSmooth.gml), and
+// app/between_steps.cpp does it and says what came of it.
+struct SmoothChoice {
+    enum Wish { kAutomatic, kOn, kOff };         // the first is on while the device has a cable in it
+    enum State { kNowhere, kPossible, kShown };  // the display is no faster than the game, it is, and there are such pictures wherever something glides
+
+    Wish wish = kAutomatic;
+    State state = kNowhere;
+};
+
 // The place of a display on the desktop.
 struct Display {
     int x = 0, y = 0, width = 0, height = 0;
@@ -49,6 +59,7 @@ public:
     SDL_Window* handle() const { return window_; }  // for who knows more of it than this (hdr_screen.h)
     // Of a display with HDR. The scripts choose, and app/hdr_picture.h does that before the next picture.
     HdrChoice hdr;
+    SmoothChoice smooth;
 
     // Gives the address of an OpenGL function, nullptr if there is none.
     static void* find_function(const char* name);

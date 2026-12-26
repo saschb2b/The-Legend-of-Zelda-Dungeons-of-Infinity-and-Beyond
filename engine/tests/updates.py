@@ -150,6 +150,7 @@ class Test:
         yield case('no package around it, it does not start', 'error | The new version does not start on this device, so this one stays.', new=self.old + b'BAD!', inside='')
         yield case('a beta for somebody without one', 'current | You have the newest version. | ', tag='v3.0.0-beta.10')
         yield self.from_beta_to_beta
+        yield self.two_windows
         yield self.left
         yield self.killed
 
@@ -157,6 +158,16 @@ class Test:
         one = Player(self, 'from beta to beta')
         one.version = '3.0.0-beta.9'
         one.update(['available |  | 3.0.0-beta.10', 'ready | The game starts again with the new version. | 3.0.0-beta.10'], tag='v3.0.0-beta.10', updated=True)
+
+    def two_windows(self):
+        one = Player(self, 'two windows')
+        first = one.open(wrong=f'slow={len(self.good) // 3}/')
+        for line in first.stdout:
+            if line.startswith(b'downloading'):
+                break
+        said = one.open().communicate(timeout=60)[0].decode(errors='replace')
+        check('error | Another window is loading the new version.' in said, f'two windows: the second one says:\n{said}')
+        one.ends(first, ['ready | The game starts again with the new version. | 2.4.0'], updated=True)
 
     def left(self):
         one = Player(self, 'something was left by a program that was ended')

@@ -1,9 +1,11 @@
-// The version of the program, bringing it up to date, what it says about the device, and its statistics.
+// The version of the program, whether the game may end it, bringing it up to date, what it says about the device, its statistics, and its place in the
+// list of apps.
 #include "library/program.h"
 
 #include <algorithm>
 #include <cstdint>
 
+#include "core/log.h"
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
@@ -19,6 +21,8 @@ namespace beyond {
 namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
+
+Value beyond_can_quit(Call&) { return can_quit(); }
 
 Value beyond_update(Call& call) {
     const std::string action(call.text(0));
@@ -36,8 +40,15 @@ Value beyond_update_state(Call& call) {
     state->set("installed", about.version);
     state->set("available", about.update.available);
     state->set("preview", about.update.preview);
+    state->set("opens", about.update.opens);
     state->set("notes", about.update.notes);
     return state;
+}
+
+// beyond_unsaved(yes): whether the player would lose something now by closing the game. In a browser the page around it asks then.
+Value beyond_unsaved(Call& call) {
+    tell_unsaved(call.yes(0));
+    return {};
 }
 
 // The name of what the picture shows that is being drawn, and whether somebody plays there. A page has none.
@@ -96,6 +107,14 @@ Value beyond_statistics_answer(Call& call) {
     return {};
 }
 
+// Whether the program can put itself into the list of apps and take itself out again, so that the player can choose that.
+Value beyond_app_list(Call& call) { return call.engine().about.app_list.can; }
+
+Value beyond_app_list_choose(Call& call) {
+    call.engine().about.app_list.wanted = call.yes(0);
+    return {};
+}
+
 // beyond_tell(place, name, data): the player has come to a place, or something with this name has happened there. `data` is a struct of
 // numbers and short words.
 Value beyond_tell(Call& call) {
@@ -107,14 +126,18 @@ Value beyond_tell(Call& call) {
 
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
+    {"beyond_can_quit", 0, 0, beyond_can_quit},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
+    {"beyond_unsaved", 1, 1, beyond_unsaved},
     {"beyond_place", 2, 2, beyond_place},
     {"beyond_device", 0, 0, beyond_device},
     {"beyond_copy_device", 0, 0, beyond_copy_device},
     {"beyond_statistics", 0, 0, beyond_statistics},
     {"beyond_statistics_answer", 1, 1, beyond_statistics_answer},
     {"beyond_tell", 1, 3, beyond_tell},
+    {"beyond_app_list", 0, 0, beyond_app_list},
+    {"beyond_app_list_choose", 1, 1, beyond_app_list_choose},
 };
 
 }  // namespace

@@ -312,18 +312,31 @@ void FileWriter::give_up() {
 
 // --- One program at a time -------------------------------------------------------------------------------------------------------------
 
-bool FolderLock::take(const std::string& folder) {
+bool FolderLock::take(const std::string& folder) { return hold(folder, folder + "/beyond.lock"); }
+bool FolderLock::take_file(const std::string& file) { return hold(file, file + ".lock"); }
+
+// Windows needs a file as a sign.
+bool FolderLock::hold([[maybe_unused]] const std::string& path, [[maybe_unused]] const std::string& sign) {
     if (handle_ != -1) return true;
 #if defined(_WIN32)
     // A file that nobody else can open, and that goes when it is closed.
-    const HANDLE file = CreateFileW(fs::u8path(folder + "/beyond.lock").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                    FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-    if (file != INVALID_HANDLE_VALUE) handle_ = reinterpret_cast<intptr_t>(file);
-    return file != INVALID_HANDLE_VALUE || (GetLastError() != ERROR_SHARING_VIOLATION && GetLastError() != ERROR_ACCESS_DENIED);
-#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__IPHONEOS__)
-    return folder.size() > 0;  // there is only this one, and iOS ends an app that holds a file while it rests
+    const fs::path place = fs::u8path(sign);
+    const HANDLE file = CreateFileW(place.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        handle_ = reinterpret_cast<intptr_t>(file);
+        return true;
+    }
+    if (GetLastError() != ERROR_ACCESS_DENIED) return GetLastError() != ERROR_SHARING_VIOLATION;
+    // Nobody may write here, or only whoever has made the file. If a power cut has left it, one can read it. If another program holds it or has
+    // just closed it, one cannot.
+    const HANDLE left = CreateFileW(place.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (left == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
+    CloseHandle(left);
+    return true;
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__ANDROID__) || defined(__IPHONEOS__)
+    return true;  // there is only this one, and iOS ends an app that holds a file while it rests
 #else
-    const int file = ::open(folder.c_str(), O_RDONLY | O_CLOEXEC);
+    const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) return true;
     if (flock(file, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK) {
         ::close(file);
@@ -338,7 +351,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__IPHONEOS__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

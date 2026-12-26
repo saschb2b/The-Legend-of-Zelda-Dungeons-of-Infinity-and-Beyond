@@ -4,6 +4,7 @@
   engine/tools/title_pictures.py setup             game/setup/scene.png and title.png, for the page while the original is loading, and
                                                    engine/app/scene_fires.h, which says where the torches burn in the first of them
   engine/tools/title_pictures.py wide FOLDER       the place in 2560 x 1440, with our logo and without it, for the home page and stores
+  engine/tools/title_pictures.py cover             platforms/handheld/cover.jpg, which handhelds show in their list of games
 
 They are what the best quality of the view shows, see tools/stage/scripts/NovaStill.gml. After the place has changed they have to be taken again.
 """
@@ -19,17 +20,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # The camera of scene.png is nearly the one of the title, but it sees a little more, so that the hero stands above the text of the page. The rain
 # is drawn by that. The words are members of global.NovaStill.
-CAMERA = {'x': 930, 'y': 2212, 'z': 370, 'tilt': 72.4, 'lens': 1.80, 'storm': 0}
+CAMERA = {'x': 905, 'y': 2212, 'z': 322, 'tilt': 74.6, 'lens': 1.73, 'storm': 0}
+# A list of games shows cover.jpg hardly larger than a stamp. So the name is larger there than on the title, and the camera looks up a little more: the
+# sky is behind the name, where no window of the castle is lit, and the wall with its fires below it.
+COVER = {'tilt': 81, 'lens': 1.9, 'name_x': 0.5, 'name_y': 0.25, 'name_wide': 0.35, 'name_high': 0.21}
 # Where the two flames beside the cracked place in the castle's wall are, in the room of the game (view/torches.cpp)
 FIRES = ((911, 585, 47), (961, 585, 47))
 
 
 def still(name, page, size, **camera):
     """The place as the camera sees it. The words are members of global.NovaStill."""
-    commands = [f'690 set global NovaStill.{key} {value}' for key, value in camera.items()] + [f'690 page NovaStill_{page}']
-    call = [sys.executable, str(ROOT / 'engine/tools/scene.py'), name, '--raw', '--shots', '700', '--size', size, '--quality', '4']
+    # On an ordinary day: in winter the hero has another cap
+    commands = ['1 day 5 10'] + [f'690 set global NovaStill.{key} {value}' for key, value in camera.items()] + [f'690 page NovaStill_{page}']
+    call = [sys.executable, str(ROOT / 'engine/tools/scene.py'), name, '--raw', '--shots', '760', '--size', size, '--quality', '4']
     subprocess.run(call + [word for command in commands for word in ('--do', command)], check=True, stdout=subprocess.DEVNULL)
-    return Image.open(ROOT / f'build/scenes/{name}/shot_700.png').convert('RGB')
+    return Image.open(ROOT / f'build/scenes/{name}/shot_760.png').convert('RGB')
 
 
 def seen(place, camera, form):
@@ -40,6 +45,12 @@ def seen(place, camera, form):
     x, y, z = place[0] - camera['x'], place[1] - camera['y'] + away * south, place[2] - camera['z'] + away * up
     size = away / (away - y * south - z * up)
     return 0.5 + size * x / (high * form), 0.5 + size * (y * up - z * south) / high
+
+
+def our_logo(wide):
+    logo = Image.open(ROOT / 'game/pictures/sNovaLogo.png')
+    # Weighted with its opacity, so its edges get no dark or bright lines
+    return logo.convert('RGBa').resize((wide, round(wide * logo.height / logo.width)), Image.LANCZOS).convert('RGBA')
 
 
 def in_steps(picture):
@@ -82,10 +93,7 @@ constexpr float kSceneFires[][2] = {{{places}}};
 
 }}  // namespace beyond
 ''')
-    logo = Image.open(ROOT / 'game/pictures/sNovaLogo.png')
-    wide = 1200
-    # Weighted with its opacity, so its edges get no dark or bright lines
-    small = logo.convert('RGBa').resize((wide, round(wide * logo.height / logo.width)), Image.LANCZOS).convert('RGBA')
+    small = our_logo(1200)
     cover = small.getchannel('A').point(lambda part: part if part >= 200 else part & 252)
     colours = Image.composite(in_steps(small.convert('RGB')), Image.new('RGB', small.size), cover.point(lambda part: 255 * (part > 0)))
     colours.putalpha(cover)
@@ -102,9 +110,22 @@ def wide(folder):
     return pictures
 
 
+def on_a_list():
+    """640 x 480 in at most 100,000 bytes, which is what PortMaster takes."""
+    picture, logo = still('cover', 'Place', '2560x1920', **COVER).resize((640, 480), Image.LANCZOS), our_logo(446)
+    picture.paste(logo, ((picture.width - logo.width) // 2, 20), logo)
+    path = ROOT / 'platforms/handheld/cover.jpg'
+    for quality in range(95, 0, -1):
+        picture.save(path, quality=quality, optimize=True)
+        if path.stat().st_size <= 100_000:
+            return [path]
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['setup']:
         made = setup()
+    elif sys.argv[1:] == ['cover']:
+        made = on_a_list()
     elif len(sys.argv) == 3 and sys.argv[1] == 'wide':
         made = wide(Path(sys.argv[2]))
     else:

@@ -1,5 +1,6 @@
 #include "app/touch_picture.h"
 
+#include <algorithm>
 #include <cstddef>
 
 #include "core/png.h"
@@ -167,7 +168,11 @@ void TouchPicture::draw(TouchControls& touch, Window& window, double time) {
 
     gl_.UseProgram(around_);
     const float game[4] = {left / unit, top / unit, right / unit, bottom / unit};
-    const float high = height_ / unit, light = touch.upright() ? 1.0f : 0.0f;
+    // After a picture that went on behind the buttons it comes out of the dark.
+    constexpr double kComes = 0.6;  // seconds
+    if (touch.is_filled()) filled_ = time;
+    const float part = static_cast<float>(std::clamp((time - filled_) / kComes, 0.0, 1.0));
+    const float high = height_ / unit, light = touch.upright() ? part * part * (3 - 2 * part) : 0;
     gl_.Uniform4fv(game_place_, 1, game);
     gl_.Uniform1fv(height_place_, 1, &high);
     gl_.Uniform1fv(light_place_, 1, &light);

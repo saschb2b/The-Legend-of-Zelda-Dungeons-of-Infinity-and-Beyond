@@ -19,7 +19,7 @@ namespace beyond {
 // One file. The work for it comes in parts, and a slow handheld needs a few milliseconds for each of them.
 class JsonFiles::Reading {
 public:
-    Reading(const JsonFiles& all, std::string_view name) : memory_(all.memory_), files_(all.files_), folder_(all.options_.keep), name_(name) {}
+    Reading(const JsonFiles& all, std::string_view name) : memory_(all.memory_), files_(all.files_), options_(all.options_), name_(name) {}
 
     const std::string& name() const { return name_; }
     // Does the next part. False if there is none left.
@@ -54,13 +54,14 @@ private:
     Part find() {
         if (!files_.find_size(name_, size_)) return fail("is not there");
         knows_checksum_ = files_.find_checksum(name_, checksum_);
-        if (knows_checksum_ && !folder_.empty()) {
+        if (knows_checksum_ && !options_.keep.empty()) {
             char made_of[100];
             snprintf(made_of, sizeof made_of, "beyond, form %d, of %zu bytes with the checksum %08x\n", kPackedForm, size_, checksum_);
             line_ = made_of;
-            kept_ = folder_ + "/" + name_.substr(name_.find_last_of("/\\") + 1) + ".cache";  // all of the name if it is in no folder
+            kept_ = options_.keep + "/" + name_.substr(name_.find_last_of("/\\") + 1) + ".cache";  // all of the name if it is in no folder
             std::vector<uint8_t> file;
-            if (read_file(kept_, file) && file.size() > line_.size() && memcmp(file.data(), line_.data(), line_.size()) == 0) {
+            // After a crash it is made again: nobody knows whether something in it was the reason.
+            if (!options_.crashed && read_file(kept_, file) && file.size() > line_.size() && memcmp(file.data(), line_.data(), line_.size()) == 0) {
                 kept_reader_ = std::make_unique<PackedReader>(memory_, std::move(file), line_.size());
                 return Part::kTake;
             }
@@ -125,7 +126,7 @@ private:
 
     Memory& memory_;
     const Files& files_;
-    const std::string& folder_;
+    const Options& options_;
     const std::string name_;
     Part next_ = Part::kFind;
 

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "draw/tiles.h"
+#include "view/free_pools.h"
 #include "view/growth.h"
 #include "view/paving.h"
 
@@ -42,8 +43,8 @@ constexpr Known kKnown[] = {
 // The rails of the mines
 constexpr Known kRails[] = {{122, 76, 6, 4, Style::kNothing}};
 
-// Blood and bones, and those in the desert, which lie on the map of the walls
-constexpr Known kBuried[] = {{42, 82, 4, 4, Style::kNothing}}, kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}, kBuried[0]};
+// Blood and bones
+constexpr Known kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}};
 
 // The ends of the curtains before the golden shop. They have bodies (golden_shop.cpp), and below those the ground goes on.
 constexpr Known kStoodOn[] = {{14, 88, 1, 1, Style::kNothing}, {17, 88, 1, 1, Style::kNothing}};
@@ -209,15 +210,16 @@ public:
         constexpr int kMaps = 4, kRows = 12;
         constexpr Map kLower[kMaps] = {Map::kFloorLower, Map::kWaterLower, Map::kWallsLower, Map::kDecorLower}, kUpper[kMaps] = {Map::kFloor, Map::kWater, Map::kWalls, Map::kDecor};
         if (next_ >= kMaps * tiles.rows) return false;
+        if (next_ == 0) pools_ = FreePools::kinds(tiles, upper);
         const int which = next_ / tiles.rows, first = next_ % tiles.rows, end = std::min(first + kRows, tiles.rows);
         const Map map = upper ? kUpper[which] : kLower[which];
         for (int row = first; row < end; row++) {
             for (int column = 0; column < tiles.columns; column++) {
                 if (ground_.is_hidden(column, row)) continue;
                 const uint32_t tile = tile_at(tiles, map, column, row);
-                if (!tile) continue;
+                if (!tile || is_pool(tile, column, row)) continue;
                 if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
-                else if (which < 2 || (is_part_of_ground(tile) && !is_in(kStoodOn, tile))) read_tile(tile, column, row, tiles.is_outdoors);
+                else if (which < 2) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
         next_ += end - first;
@@ -240,7 +242,10 @@ public:
                 const size_t place = static_cast<size_t>(RoomTiles::plane_of(map) * tiles.columns * tiles.rows + at);
                 return place < props.size() && (props[place].shows_prop(map) || props[place].shows_upon(map) || props[place].shows_hung(map));
             };
-            const auto is_empty = [&](Map map) { return tiles.at(map, column, row) == 0 || is_part_of_ground(tiles.at(map, column, row)) || is_body(map); };
+            const auto is_empty = [&](Map map) {
+                const uint32_t tile = tiles.at(map, column, row);
+                return tile == 0 || is_part_of_ground(tile) || is_pool(tile, column, row) || is_body(map);
+            };
             const auto is_thin = [&](Map map) { return is_empty(map) || sheet_.matter(tiles.at(map, column, row)) == Matter::kNone; };
             const auto all = [&](const auto& test) {
                 return upper ? std::all_of(std::begin(kOverUpper), std::end(kOverUpper), test) : std::all_of(std::begin(kOverLower), std::end(kOverLower), test);
@@ -251,6 +256,11 @@ public:
     }
 
 private:
+    // The floor goes on below liquids that have run onto it.
+    bool is_pool(uint32_t tile, int column, int row) const {
+        return Sheet::liquid(tile) != Liquid::kNone && pools_[static_cast<size_t>(row * ground_.columns + column)] == FreePools::kFree;
+    }
+
     uint32_t tile_at(const RoomTiles& tiles, int map, int column, int row) const {
         const uint32_t tile = tiles.at(map, column, row);
         if (map >= RoomTiles::kPropMaps) return ground_below(tile);
@@ -402,6 +412,7 @@ private:
     std::vector<Drawn> all_;       // that have been seen here,
     std::vector<int16_t> known_;   // where each lies there, by its number, or -1,
     Drawn turned_;                 // and the last one that is turned around
+    std::vector<uint8_t> pools_;   // FreePools::Kind of every tile
     int next_ = 0;                 // row, of all maps
     bool found_ = false;
 };
@@ -449,7 +460,7 @@ GroundTile ground_tile(uint32_t tile) {
     return {known->ground, known->has_stones, static_cast<uint8_t>(((column - known->left) & 1) | ((row - known->top) & 1) << 1), known->is_alone};
 }
 
-bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_in(kBuried, tile) || is_in(kStoodOn, tile); }
+bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_in(kStoodOn, tile); }
 
 uint64_t mark_of_ground(const RoomTiles& tiles) {
     using Map = RoomTiles::Map;

@@ -30,6 +30,7 @@ def check(good, what):
 
 class OtherSystem:
     name = 'the other system'
+    of_player = {}
 
     def __init__(self, command):
         self.command, self.settings = command, os.environ
@@ -47,8 +48,12 @@ class Loader:
         for other in ('openssl', 'ssl_client'):  # which BusyBox needs for https
             if shutil.which(other):
                 (self.path / other).symlink_to(shutil.which(other))
-        settings = folder / 'wgetrc'
+        settings, others = folder / 'wgetrc', folder / 'other_wgetrc'
         settings.write_text(f'ca_certificate = {server.certificate}\n')
+        # What a player may have written for the loader's other uses
+        others.write_text(settings.read_text() + 'check_certificate = off\n')
+        (folder / '.curlrc').write_text('insecure\n')
+        self.of_player = {'WGETRC': str(others), 'CURL_HOME': str(folder), 'HOME': str(folder)}
         self.settings = dict(os.environ, PATH=str(self.path), CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate),
                              WGETRC=str(settings))
         self.command = [str(self.build / 'test_system_download')]
@@ -118,9 +123,19 @@ def try_loader(loader, server, contents):
         expect('a server that says nothing', f'{https}/silent/file', 'no answer', size=0, count=0)
     else:
         expect('a certificate of tomorrow', f'{tomorrow}/file', 'certificate', size=0, count=0)
+        expect("the same with a player's own settings for the loader", f'{tomorrow}/file', 'certificate', size=0, count=0, **loader.of_player)
     expect('nobody is there', 'https://localhost:1/file', 'no answer', size=0, count=0)
     expect('no such name', 'https://nowhere.invalid/file', 'no network', size=0, count=0)
     expect('not https', 'http://example.org/file', 'not there', size=0, count=0)
+
+
+def command_lines():
+    """Of all programs that run here, as everybody on this computer can read them."""
+    for file in Path('/proc').glob('[0-9]*/cmdline'):
+        try:
+            yield file.read_text(errors='replace').replace('\0', ' ')
+        except OSError:  # it has just ended
+            pass
 
 
 def try_sending(loader, server, able=True):
@@ -155,6 +170,8 @@ def try_sending(loader, server, able=True):
     if sys.platform == 'linux' and isinstance(loader, Loader):
         expect('and the program ends at once', f'{https}/answer', None, None, True, 'last')
         expect('and the server says nothing then', f'{https}/silent/answer', None, None, True, 'last')
+        waiting = [line for line in command_lines() if line.startswith(('curl', 'wget')) and f'{https}/silent/answer' in line]
+        check(len(waiting) == 1 and '"number"' not in waiting[0], f'{loader.name}, sending: what is sent stands in the command line: {str(waiting)[:300]}')
     return None
 
 

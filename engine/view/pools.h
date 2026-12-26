@@ -4,6 +4,7 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -17,6 +18,7 @@ public:
     Pools(float width, float height);
     void set(float x, float y, Shows shows);
     Shows at(float x, float y) const;
+    bool has(Shows shows) const { return std::find(cells_.begin(), cells_.end(), shows) != cells_.end(); }
     float width() const { return width_; }
 
     static constexpr float kCell = 6;  // so large is a part

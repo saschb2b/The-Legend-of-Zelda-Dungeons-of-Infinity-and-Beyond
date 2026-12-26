@@ -38,7 +38,4 @@ std::string describe(const Pace::Place& place);
 // "Adreno 650", without what drivers and browsers write around it.
 std::string short_name_of_chip(std::string name);
 
-// A text in which "~" stands for the player's home folder, and for the name of that folder in other paths, like those of USB sticks.
-std::string without_home(std::string text, const std::string& home);
-
 }  // namespace beyond

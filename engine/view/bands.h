@@ -40,11 +40,14 @@ public:
     void clear() { all_.clear(); }
     // The one of an instance, which is a new one if there is none yet.
     Band& find(int id, const Particle::Depth& depth);
-    // So many steps later, cut into pieces that can be drawn.
-    void step(int steps, std::vector<ParticleDrawing::Piece>& pieces);
+    // So many steps later
+    void step(int steps);
+    // Cut into pieces that can be drawn, as they were so many steps before the last one, less than 1 (between.h)
+    void cut(float early, std::vector<ParticleDrawing::Piece>& pieces) const;
 
 private:
     std::vector<Band> all_;
+    int steps_ = 0;  // that the last ones were, and so old is what was added right before them
 };
 
 }  // namespace beyond

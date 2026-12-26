@@ -69,7 +69,10 @@ void check_right() {
     if (options.fingers.size() == 2) {
         const ScriptedFinger& first = options.fingers[0];
         check(first.begin == 5 && first.x == 10 && first.y == 20 && first.end == 6 && options.fingers[1].x == -3, "where and when they are");
+        check(first.end_x == 10 && first.end_y == 20, "they stay there");
     }
+    check(read({"--fingers", "5:10:20:9:30:-40", "game"}, options, error) && options.fingers.size() == 1 && options.fingers[0].end == 9 && options.fingers[0].end_x == 30 &&
+          options.fingers[0].end_y == -40, "one that slides: " + error);
     check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
@@ -96,7 +99,7 @@ void check_wrong() {
         {{"--hdr", "203", "game"}, "WHITE:BRIGHTEST"}, {{"--hdr", "0:1000", "game"}, "0:1000"}, {{"--hdr", "400:300", "game"}, "400:300"}, {{"--hdr", "2:3:4", "game"}, "2:3:4"},
         {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
-        {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
+        {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "1:2:3:4:5:6:7", "game"}, "1:2:3:4:5:6:7"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:17:2", "game"}, "16"},
         {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--second", "1:17:2", "game"}, "--second"},
         {{"--keys", "1:256:2", "game"}, "255"}, {{"--shots", "1,,2", "game"}, "1,,2"},

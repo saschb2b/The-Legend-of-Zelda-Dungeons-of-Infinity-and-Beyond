@@ -9,12 +9,15 @@ Without --play the program only says its version, on Linux both when the system 
 part of the forest and back. With the saves in FOLDER, a folder savedata, it goes on with their adventure. With --update the program then
 finds a higher version in its menu and replaces itself, on Linux only, where it can be told to trust github.py. NEXT are the packages of
 these versions, one after the other. Without one it is PACKAGE again as 99.0.0. Each of them has to keep the saves. No window appears. On a
-Mac both halves of the program have to start. On Windows the game keeps its files in the real place for them. A game that takes too long
-says in which functions it is, on Linux if gdb is installed.
+Mac both halves of the program have to start. On Windows the game keeps its files in the real place for them. The folder in an AppImage is
+shown by a second process: the game has to play on without it, and to end well if both are ended at once, as Steam does it. It also puts itself
+into the list of apps, goes along when it is moved, and takes itself out again. desktop-file-validate and python3-gi, GNOME's reader, look at that
+if they are installed. A game that takes too long says in which functions it is, on Linux if gdb is installed.
 """
 import argparse
 import ctypes
 import hashlib
+import json
 import os
 import platform
 import re
@@ -139,6 +142,18 @@ def end(game, how='KILL'):
         os.killpg(game.pid, getattr(signal, 'SIG' + how))
 
 
+def beside(game, program):
+    """The process that shows the folder in an AppImage. It runs the file itself, the game a program that lies in the folder."""
+    found = []
+    for process in Path('/proc').glob('[0-9]*/exe') if program.suffix == '.AppImage' else ():
+        try:
+            if os.readlink(process) == str(program) and int(process.parent.name) != game.pid:
+                found.append(int(process.parent.name))
+        except OSError:  # it has ended, or belongs to somebody else
+            pass
+    return found
+
+
 def run(start, options, limit, out):
     """Plays until the game ends, for at most `limit` seconds. Returns its exit code, None if it did not end by itself."""
     began = time.time()
@@ -199,6 +214,11 @@ def play(program, out, original, saves):
     print(f'The original is there after {time.monotonic() - began:.0f} s.')
     end(first)
     first.wait()
+    until = time.monotonic() + 30
+    while beside(first, program):  # the folder goes with the game, however that ends
+        if time.monotonic() > until:
+            raise SystemExit('The folder of the AppImage is still there.')
+        time.sleep(0.1)
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
     code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 600, out)
@@ -207,8 +227,120 @@ def play(program, out, original, saves):
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]
     if len(set(places)) < 2:
         raise SystemExit(f'The game did not get beyond {places}.')
+    if program.suffix == '.AppImage':
+        lose_folder(program, data, start, out)
+        be_listed(program, data, start['env'])
     compare(saves, data)
     return start
+
+
+def lose_folder(program, data, start, out):
+    """Steam ends the game and what shows its folder at the same moment, and so does a computer that shuts down. Whenever that is, the game has
+    to end well. And if only the folder is gone, the game goes on without it."""
+    log, forest = data / 'log.txt', out / 'shot_599.png'
+
+    def said(words):
+        return log.exists() and words in log.read_text(errors='replace')
+
+    def begin(until, what, *options):
+        """The game and the process of its folder, as soon as there is something."""
+        for file in (log, *out.glob('shot_*.png')):
+            file.unlink(missing_ok=True)
+        game = subprocess.Popen(**start | {'args': [*start['args'], '--hidden', *options, '--shots-to', out], 'stderr': subprocess.DEVNULL})
+        late = time.monotonic() + 300
+        while not until():
+            if game.poll() is not None or time.monotonic() > late:
+                end(game)
+                raise SystemExit(f'The game does not get to {what}.\n' + log.read_text(errors='replace'))
+            time.sleep(0.01)
+        folder = beside(game, program)
+        if len(folder) != 1:
+            raise SystemExit(f'These processes show the folder of the AppImage: {folder}')
+        return game, folder[0]
+
+    def finish(game, what):
+        code = game.wait(600)
+        print(f'{what} the game ends with {code}.')
+        if code != 0 or said('crashed') or not said('The program ends.'):
+            raise SystemExit(log.read_text(errors='replace'))
+
+    for until, what, *options in ((lambda: said(NAME), 'its first words'), (lambda: said('The start: '), 'its first picture'), (forest.exists, 'the forest', *WALK, *SHOTS)):
+        game, folder = begin(until, what, *options)
+        os.kill(folder, signal.SIGTERM)
+        os.kill(game.pid, signal.SIGTERM)
+        finish(game, f'With its folder, after {what},')
+    game, folder = begin((out / 'shot_35.png').exists, 'its title', *WALK, *SHOTS)
+    place = Path(os.readlink(f'/proc/{game.pid}/exe')).parent
+    os.kill(folder, signal.SIGKILL)
+    finish(game, 'After a walk without its folder')
+    subprocess.run(['fusermount3', '-u', '-z', place], check=True)  # nobody else does that for a process that was killed
+    place.rmdir()
+
+
+# What GNOME's own reader says of an entry: its name, its picture, and what it would start. Nothing if it would not show it
+READER = '''
+import json, sys
+from gi.repository import Gio, GLib
+try:
+    app = Gio.DesktopAppInfo.new_from_filename(sys.argv[1])
+    print(json.dumps([app.get_name(), app.get_icon().to_string(), GLib.shell_parse_argv(app.get_commandline())[1], app.should_show()]))
+except TypeError:
+    print('[]')
+'''
+
+
+def be_listed(program, data, env):
+    """The list of apps of a desktop has the AppImage after its first start, as long as the player wants that. Here somebody opens it without any
+    option, in the home of the test."""
+    entry, picture = (data.parent / place for place in ('applications/io.github.saschb2b.beyond.desktop', 'icons/hicolor/256x256/apps/io.github.saschb2b.beyond.png'))
+    log, options = data / 'log.txt', data / 'savedata/options.ini'
+    python = next((python for python in (sys.executable, '/usr/bin/python3') if subprocess.run([python, '-c', 'import gi'], stderr=subprocess.DEVNULL).returncode == 0), None)
+
+    def read(what, program):
+        """The files, after others have looked at them."""
+        if shutil.which('desktop-file-validate'):
+            subprocess.run(['desktop-file-validate', entry], check=True)
+        if python:
+            said = json.loads(subprocess.run([python, '-W', 'ignore', '-c', READER, entry], env=env, stdout=subprocess.PIPE, text=True, check=True).stdout)
+            if said != ([NAME, str(picture), [str(program)], True] if program else []):
+                raise SystemExit(f'{what}, GNOME reads {said} in the list of apps.')
+        return [(file.read_bytes(), file.stat().st_mtime_ns) for file in (entry, picture)]
+
+    def open_it(what, listed):
+        log.unlink()
+        game = subprocess.Popen([program], env={**env, 'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'}, stderr=subprocess.DEVNULL, start_new_session=True)
+        late = time.monotonic() + 300
+        while not (log.exists() and 'The start: ' in log.read_text(errors='replace')):
+            if game.poll() is not None or time.monotonic() > late:
+                end(game)
+                raise SystemExit(f'{what}, the game does not begin.')
+            time.sleep(0.05)
+        game.terminate()  # At its end it waits for what it does with the list
+        code = game.wait(100)
+        if code != 0 or (entry.exists(), picture.exists()) != (listed, listed):
+            raise SystemExit(f'{what}, the list of apps is wrong. The game ended with {code}:\n' + log.read_text(errors='replace'))
+
+    if entry.parent.exists() or picture.exists():
+        raise SystemExit('A start with options has put something into the list of apps.')
+    open_it('After the first start', True)
+    first = read('After the first start', program)
+    open_it('After the second start', True)
+    if read('After the second start', program) != first:
+        raise SystemExit('The second start has changed the entry in the list of apps.')
+    old, program = program, program.parent / 'My "games" & $more' / 'It\'s \\ the ü `game`.AppImage'
+    program.parent.mkdir()
+    old.rename(program)
+    read('When the file is gone', None)
+    open_it('When the file was moved', True)
+    read('When the file was moved', program)
+    before = options.read_text() if options.exists() else ''
+    options.write_text('[Preferences]\r\nAppList="0"\r\n' + before)
+    for what in ('When the player does not want it', 'Still'):
+        open_it(what, False)
+    options.write_text(before)
+    program.rename(old)
+    program.parent.rmdir()
+    print('The list of apps has the game when it should' + ('.' if python else ', but there is no python3-gi to read it as GNOME does.'))
 
 
 def compare(saves, data):

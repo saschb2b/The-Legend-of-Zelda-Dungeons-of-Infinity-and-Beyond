@@ -164,7 +164,7 @@ void test_meadow() {
     const size_t cards = meadow.corners.size() / 4;
     check(cards > 400 && cards < 4000, "a room of grass has some cards, but not too many");
     check(meadow.corners.size() == again.corners.size() && meadow.corners[99].x == again.corners[99].x, "they are the same every time");
-    bool in_order = true, free = true, stands = true;
+    bool in_order = true, free = true, stands = true, low = true;
     int open = 0, beside = 0;
     for (size_t i = 0; i < meadow.corners.size(); i += 4) {
         const Corner& corner = meadow.corners[i];
@@ -178,12 +178,16 @@ void test_meadow() {
         const double inside = std::min(x - column * kTile, (column + 1) * kTile - x);
         if (inside > 2) free = free && column != 12 && column != 0 && !(column == 20 && row == 20 && y - row * kTile > 2 && (row + 1) * kTile - y > 2);
         free = free && std::hypot((x - 50) / 1.35, y - 100) >= 7.9;
+        // Between the roots of the tree nothing grows, and right before them only low blades.
+        const double across = std::fabs(x - 50) / 20, before = y - 100 - 12.8 * std::sqrt(std::max(1 - across * across, 0.0));
+        if (card.kind == MeadowCard::kBlades && across < 0.85 && y > 100) low = low && before > 0 && card.high < 2.6 + 1.9 * before;
         if (column > 15 && column < 23) open++;
         else if (column == 1) beside++;
     }
     check(in_order, "they come from north to south");
     check(stands, "and stand on the floor of the room, or a little beside it where its picture goes on");
     check(free, "none stands on a path, in a wall, in water or in a tree");
+    check(low, "and before a tree it is low, so that one sees its roots");
     check(open > 0 && beside > 2 * Room::kSize && beside > 4 * open / 7, "along a wall grass is thick, and in the open there is only a little here and there");
 
     const double end = meadow.top + meadow.rows * Meadow::kRow;

@@ -20,6 +20,7 @@ bool Input::start(bool devices) {
     // Fingers and mouse are told apart here.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    keyboard.start();
     return controllers.start(devices);
 }
 
@@ -48,12 +49,12 @@ void Input::begin_step(int64_t step) {
     // so that the game's library for input stays with that one and does not change over to a keyboard that nobody has.
     if (goes_back_) keyboard.tap(kEscape);
     play_keys(step);
+    play_fingers(step);
     keyboard.begin_step();
     pointers.begin_step();
     // While the pointer was hidden nobody saw what lies below it. Such a click only shows it.
     if (is_blind_click_) pointers.forget_tap();
     is_blind_click_ = false;
-    play_fingers(step);
     const TouchControls::Held held = touch.take();
     tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
     controllers.set_touch(touch.shown(), held);
@@ -66,13 +67,16 @@ void Input::begin_step(int64_t step) {
 void Input::play_fingers(int64_t step) {
     for (size_t i = 0; i < fingers_.size(); i++) {
         const ScriptedFinger& finger = fingers_[i];
+        if (step < finger.begin || step > finger.end) continue;
         const int64_t number = -1 - static_cast<int64_t>(i);
-        if (finger.begin == step) {
-            const bool is_on_button = touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
-            if (!is_on_button) pointers.tap(finger.x - touch.game().x, finger.y - touch.game().y);
-            tapped_ = true;
-        }
-        if (finger.end == step) touch.up(number);
+        const float way = finger.end > finger.begin ? static_cast<float>(step - finger.begin) / static_cast<float>(finger.end - finger.begin) : 0;
+        const float x = static_cast<float>(finger.x) + way * static_cast<float>(finger.end_x - finger.x);
+        const float y = static_cast<float>(finger.y) + way * static_cast<float>(finger.end_y - finger.y);
+        const bool comes = step == finger.begin, leaves = step == finger.end;
+        tapped_ |= comes;
+        if (comes ? touch.down(number, x, y) : leaves ? touch.up(number) : touch.move(number, x, y)) continue;
+        const TouchControls::Part game = touch.game();
+        pointers.follow_finger(number, x - static_cast<float>(game.x), y - static_cast<float>(game.y), comes, leaves);
     }
 }
 
@@ -139,7 +143,7 @@ int Input::controller_in_hand() const {
 }
 
 bool Input::anything_pressed() const {
-    return tapped_ || keyboard.pressed(Keyboard::kAnyKey) || pointers.pressed(0, Pointers::kAny) || controllers.anything_pressed();
+    return tapped_ || keyboard.anything_pressed() || pointers.pressed(0, Pointers::kAny) || controllers.anything_pressed();
 }
 
 bool Input::back_pressed() const {
@@ -150,6 +154,11 @@ void Input::arrange(Window& window) {
     touch.set_controller(controllers.any());
     touch.set_screen(window.touch_screen());
     window.show_game_in(touch.game());
+}
+
+void Input::fill(bool on, Window& window) {
+    touch.fill(on);
+    if (touch.shown()) window.show_game_in(touch.game());
 }
 
 void Input::clear() {
@@ -223,7 +232,10 @@ void take_events(Window& window, Input& input) {
     while (input.controllers.any_types() && SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_JOYAXISMOTION, SDL_FINGERDOWN - 1) > 0) input.handle(event, window);
     while (SDL_PollEvent(&event)) {
         window.handle(event);
-        if (window.take_switch(event)) continue;
+        if (window.take_switch(event)) {
+            input.keyboard.take_alt();
+            continue;
+        }
         input.set_focus(window.focused());
         input.arrange(window);
         input.handle(event, window);

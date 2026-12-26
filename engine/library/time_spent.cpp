@@ -12,6 +12,14 @@ void TimeSpent::add(Part part, std::string_view work, double seconds) {
     else works_.push_back({part, std::string(work), seconds});
 }
 
+double TimeSpent::on(std::string_view work) const {
+    double seconds = 0;
+    for (const Work& one : works_) {
+        if (one.name == work) seconds += one.seconds;
+    }
+    return seconds;
+}
+
 void TimeSpent::clear() {
     for (double& part : parts_) part = 0;
     works_.clear();

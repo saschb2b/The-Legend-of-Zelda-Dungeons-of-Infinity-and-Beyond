@@ -94,11 +94,8 @@ class Floor:
             else:
                 self.shut[here].add(there)
         for i, room in enumerate(rooms):
-            if room['SpecialObj'] == WARP and room['Warp_DestRoomIndex'] >= 0:
-                other = int(room['Warp_DestRoomIndex'])
-                there = self.place_of_thing(other) if rooms[other]['SpecialObj'] == WARP else (other, 0)
-                self.ways[self.place_of_thing(i)].add(there)
-                self.ways[there].add(self.place_of_thing(i))
+            if room['SpecialObj'] == WARP and room['Warp_DestRoomIndex'] >= 0:  # it leads one way, never behind the rail (SpawnWarpDest)
+                self.ways[self.place_of_thing(i)].add((int(room['Warp_DestRoomIndex']), 0))
         self.things = {self.place_of_thing(i): room['SpecialObj'] for i, room in enumerate(rooms) if room['SpecialObj'] != NOTHING}
         self.blocks = {i: int(room['Section_Color']) for i, room in enumerate(rooms) if room['Section_ID'] and room['Section_WallType'] == 1}
 

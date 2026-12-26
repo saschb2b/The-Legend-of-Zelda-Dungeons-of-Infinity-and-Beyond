@@ -42,10 +42,12 @@ enum NovaGlass {
     Plain,   // a line that nobody looks at
     Button,
     Chosen,  // the button or slot under the cursor
+    Pressed, // the button under a finger
     Slot,
     Tag,     // small things over the picture
     Name,    // of who speaks, on the edge of a panel
     Track,   // below a bar
+    Meter,   // around one that has to be seen when it is empty
     Count
 }
 
@@ -81,10 +83,12 @@ function NovaUI_Init() {
     ui.glasses[NovaGlass.Plain] = {glass: [0.078, 0.059, 0.102, 0.84], line: [0.85, 0.78, 0.90, 0.24], shape: [3, 1.3, 0.35, 5], shade: [0.55, 1.5, 0.03, 0], sheen: 0.04};
     ui.glasses[NovaGlass.Button] = {glass: [0.105, 0.080, 0.135, 0.80], line: [0.85, 0.78, 0.90, 0.30], shape: [2.4, 1, 0.35, 3], shade: [0.45, 1, 0, 0], sheen: 0.06};
     ui.glasses[NovaGlass.Chosen] = {glass: [0.230, 0.165, 0.170, 0.86], line: [0.973, 0.816, 0.376, 0.75], shape: [2.4, 1, 0.4, 4], shade: [0.5, 1, 0, 0.35], sheen: 0.10};
+    ui.glasses[NovaGlass.Pressed] = {glass: [0.440, 0.310, 0.175, 0.94], line: [1, 0.890, 0.560, 0.95], shape: [2.4, 1, 0.4, 4], shade: [0.2, 0, 0, 0.5], sheen: 0};
     ui.glasses[NovaGlass.Slot] = {glass: [0.275, 0.220, 0.338, 0.42], line: [0.784, 0.706, 0.824, 0.32], shape: [2.4, 0.3, 0.35, 0], shade: [0, 0, 0, 0], sheen: 0.05};
     ui.glasses[NovaGlass.Tag] = {glass: [0.078, 0.059, 0.102, 0.80], line: [0.973, 0.816, 0.376, 0.68], shape: [2.4, 1, 0.4, 3], shade: [0.5, 1, 0, 0], sheen: 0.05};
     ui.glasses[NovaGlass.Name] = {glass: [0.118, 0.090, 0.140, 0.97], line: [0.973, 0.816, 0.376, 0.80], shape: [2.6, 1, 0.4, 3], shade: [0.4, 1, 0, 0.12], sheen: 0.06};
     ui.glasses[NovaGlass.Track] = {glass: [0.045, 0.035, 0.065, 0.78], line: [0.85, 0.78, 0.90, 0.34], shape: [1.2, 0, 0.35, 2], shade: [0.45, 0.6, 0, 0], sheen: 0};
+    ui.glasses[NovaGlass.Meter] = {glass: [0.045, 0.035, 0.065, 0.86], line: [0.957, 0.925, 0.847, 0.90], shape: [2.6, 0.5, 1, 3], shade: [0.55, 0.8, 0, 0], sheen: 0};
     global.NovaUI = ui;
 }
 
@@ -92,8 +96,8 @@ function NovaUI_Init() {
 
 function NovaUI_Begin(x, y, scale, pixels = scale) {
     NovaUI_Init();
+    NovaUI_Keep();
     var ui = global.NovaUI;
-    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, alpha: ui.alpha});
     ui.x = x * pixels / scale;
     ui.y = y * pixels / scale;
     ui.scale = scale;
@@ -103,6 +107,22 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
     gpu_set_texfilter(true);
     draw_set_alpha(1);
     draw_set_color(c_white);
+}
+
+// What follows until its End may be moved without a trace
+function NovaUI_Keep() {
+    var ui = global.NovaUI;
+    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, alpha: ui.alpha});
+}
+
+// From here on a page begins at (x, y) of what it was, and is smaller by this `part`
+function NovaUI_Shrink(x, y, part) {
+    var ui = global.NovaUI;
+    matrix_set(matrix_world, matrix_multiply(matrix_build(x, y, 0, 0, 0, 0, part, part, 1), matrix_get(matrix_world)));
+    ui.x += x * ui.pixels;
+    ui.y += y * ui.pixels;
+    ui.scale *= part;
+    ui.pixels *= part;
 }
 
 function NovaUI_End() {
@@ -148,6 +168,25 @@ function NovaUI_BeginPixels(x, y, pixels) {
     ui.alpha = alpha;
 }
 
+// Around what is written beside something in the room and fills this box. All of it stands on whole pixels as one piece, however far the picture has
+// scrolled, and goes with what it belongs to (NovaHD_Tie). `whose` and `which` tell it from the others
+function NovaUI_BeginSign(whose, which, x, y, width, height) {
+    var ui = global.NovaUI;
+    var world = matrix_get(matrix_world);
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha;
+    var right = round(left) - left, down = round(top) - top, unit = ui.scale / ui.pixels;
+    var from_x = ui.x + right, from_y = ui.y + down;
+    NovaHD_Tie(whose, which, left, top, width * ui.pixels, height * ui.pixels);
+    NovaUI_Begin(world[12] + right * unit, world[13] + down * unit, ui.scale, ui.pixels);
+    ui.x = from_x;
+    ui.y = from_y;
+    ui.alpha = alpha;
+}
+function NovaUI_EndSign() {
+    NovaUI_End();
+    NovaHD_Untie();
+}
+
 // The place on the nearest whole pixel of the screen
 function NovaUI_SnapX(x) { return (round(x * global.NovaUI.pixels + global.NovaUI.x) - global.NovaUI.x) / global.NovaUI.pixels; }
 function NovaUI_SnapY(y) { return (round(y * global.NovaUI.pixels + global.NovaUI.y) - global.NovaUI.y) / global.NovaUI.pixels; }
@@ -155,6 +194,12 @@ function NovaUI_SnapY(y) { return (round(y * global.NovaUI.pixels + global.NovaU
 // How far two boxes [x, y, width, height] are apart, less than 0 if one lies over the other
 function NovaUI_Apart(one, other) {
     return max(one[0] - other[0] - other[2], other[0] - one[0] - one[2], one[1] - other[1] - other[3], other[1] - one[1] - one[3]);
+}
+// The same for the nearest of many
+function NovaUI_Room(box, others) {
+    var room = 10000;
+    for (var i = 0; i < array_length(others); i++) room = min(room, NovaUI_Apart(box, others[i]));
+    return room;
 }
 
 // ---- Movement
@@ -226,8 +271,11 @@ function NovaUI_Panel(x, y, width, height, alpha = 1) { NovaUI_Glass(NovaGlass.P
 
 function NovaUI_Slot(x, y, size, chosen = false, alpha = 1) { NovaUI_Glass(chosen ? NovaGlass.Chosen : NovaGlass.Slot, x, y, size, size, alpha); }
 
-function NovaUI_Button(x, y, width, height, label, chosen = false, size = 1.25, alpha = 1) {
-    NovaUI_Glass(chosen ? NovaGlass.Chosen : NovaGlass.Button, x, y, width, height, alpha);
+// `press` says what a finger does with it (NovaPress.gml)
+function NovaUI_Button(x, y, width, height, label, chosen = false, size = 1.25, alpha = 1, press = NovaPress.None) {
+    var down = press == NovaPress.Down;
+    if (down) y += 0.8;
+    NovaUI_Glass(down ? NovaGlass.Pressed : (chosen ? NovaGlass.Chosen : NovaGlass.Button), x, y, width, height, alpha);
     NovaUI_Text(x + width / 2, y + (height - 11 * size) / 2 - 2 * size, label, size, chosen ? c_white : NovaQuiet, 0.5, alpha);
 }
 

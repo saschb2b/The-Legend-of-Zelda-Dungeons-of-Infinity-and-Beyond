@@ -111,7 +111,7 @@ private:
     uint64_t asked_ = 0, waited_ = 0;   // as much of it is on its way to the disk, and as much has arrived there
 };
 
-// Only one program at a time can hold a folder. It lets go by itself when it ends, however that happens.
+// Only one program at a time can hold a folder, or a file. It lets go by itself when it ends, however that happens.
 class FolderLock {
 public:
     FolderLock() = default;
@@ -121,9 +121,12 @@ public:
 
     // False if another program holds it. Where the system cannot tell, nobody does.
     bool take(const std::string& folder);
+    bool take_file(const std::string& file);  // which has to be there, and stays as it is
     void let_go();
 
 private:
+    bool hold(const std::string& path, const std::string& sign);
+
     intptr_t handle_ = -1;
 };
 

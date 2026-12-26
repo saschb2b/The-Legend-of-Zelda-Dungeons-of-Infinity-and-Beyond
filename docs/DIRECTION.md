@@ -339,14 +339,30 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **In the code.** [INTERFACE.md](../engine/docs/INTERFACE.md) and [MENUS.md](../engine/docs/MENUS.md) say which script draws what, their sizes and rules. How the buttons work is decided: guide `decisions`.
 
+## Discovery: what the game never says
+
+**Finding out is the best thing that a Zelda game has to give,** so nobody is led by the hand. A new player stood at the castle's wall, saw a crack, a hedge and a frog, and asked what they wanted from him. The owner on 25 December 2026: "we don't babysit. mystery and discovery are THE big game points for any zelda game. we want to keep that magic".
+
+**The game does not tell** what a crack means, where the bombs lie, behind which wall there is a room, what a grey shape in the status display will become or what a crystal is good for. No hint, no message, no mark on the map and no light that points there, and nobody says more about it than the author wrote. Not every crack has something behind it. Who stands there and wonders is where the game wants them to be.
+
+**It does tell how to use one's hands:** one word and its button at what can be lifted, read or opened (`interface`). And what costs something says so before: a price, a purchase, an adventure that is given up, how long a save lasts.
+
+**What one does is answered,** at once and clearly: a tone, a light, a wall that falls, an empty bar that blinks.
+
+**A mystery is not a mistake.** Stairs that nobody can recognise because our view draws them badly, a hole that is open and holds back who walks into it, a sign that lies on a door, a key that says no where its sign says yes: mend them. Would somebody find it out by trying, and smile? Then leave it. Would they lose something, or think the game is broken? Then not.
+
 ## Title: the name, the logo and the first minute
 
-**The name** is Dungeons of Infinity and Beyond. The logo shows it in engraved gold with a key at both ends of an ∞, and "and Beyond" below. The owner has approved it, so it stays as it is: no other letters, no triangle, no sword, no other game's name. `game/pictures/sNovaLogo.png` is all of it.
+**The name** is Dungeons of Infinity and Beyond. The logo shows it in engraved gold. Under its large line lies a long, low castle wall, and in the gatehouse stands a gate behind a gate behind a gate, with light at the end: the dungeon, its infinity and what is beyond. That is how it comes, too. The first light in the dark is the one at the end, one goes backwards out of one gate after the other until the castle's front stands there, and its wall runs out to both sides. Then the light in the gate lives on, so little that one has to look at it.
+
+There was a ring between two keys before. Two rounds and a shaft read as something else, so it went, everywhere. These rules stay for every drawing of the name, large and small and while it comes: no other letters, no triangle, no sword, no other game's name, and nothing long with something round at its end, in no direction. `game/pictures/sNovaLogo.png` is all of it.
 
 **The place** behind it is the beginning of the game itself: floor 0 as the player walks through it a moment later, drawn by our own view, in the same storm and the same light. The hero stands with his lamp where a new adventure begins, the wet path leads between the trees to the castle's wall, and there, between two torches, is the cracked place that he will blow open. Ours are only the things out of reach: the forest on the slopes at both sides, and over the wall the castle without an end, a shade up into the clouds that lightning shows for a moment. So the title gets better with every step that the first floor makes, and it promises nothing that the game doesn't keep. The way from the title into the menu and into the game is one flight of the camera without a cut, and one hears the same rain on all of it.
+
+**The words.** One faint line stands below the hero, on the axis of the name: "Press any button", "Press any key" or "Touch to begin", for whatever the player used last. The name, the wall with its two fires, the hero and the words read as one line from top to bottom. That is why the camera stands low enough for free ground under him, and why nothing else is written there: no box, no picture of a button, no version. The line is the quietest thing of the picture. It has the letters of the logo as small capitals in a dimmer gold, and a soft dark pool behind them instead of an edge. It comes a second after the name is whole and breathes with the music, one breath in two bars, never so faint that one has to look for it. Anything that is pressed counts, except a stick that moves and the keys of the system. The words light up once in the gold of the logo and are gone, while the camera is on its way.
 
 **Refused.** A place that nobody reaches in the game: a gate with a moat, and an endless castle behind a lake with a long bridge, were both handsome and both wrong. The title of the original with its presentation and its emblems. A painting or a film instead of the living place. The castle or the hero under the name.
 
 **Finished when** the name is whole and readable on every screen, also upright, and one would like to go on looking.
 
-**In the code.** `game/scripts/NovaTitle.gml` (its course follows the fixed places of the music), `game/scripts/NovaLogo.gml`, `game/scripts/NovaFlight.gml` and `NovaReturn.gml` (the way into the game), `engine/view/vista.h`, `engine/view/valley.h`, `engine/view/woods.h`, `engine/view/heights.h`. `game/setup/scene.png` is the same place for the page that loads the game.
+**In the code.** `game/scripts/NovaTitle.gml` (its course follows the fixed places of the music), `game/scripts/NovaTitleWords.gml`, `game/scripts/NovaLogo.gml`, `game/scripts/NovaFlight.gml` and `NovaReturn.gml` (the way into the game), `engine/view/vista.h`, `engine/view/valley.h`, `engine/view/woods.h`, `engine/view/heights.h`. `game/setup/scene.png` is the same place for the page that loads the game.

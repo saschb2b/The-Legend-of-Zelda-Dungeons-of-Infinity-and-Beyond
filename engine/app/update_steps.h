@@ -20,7 +20,8 @@ public:
     // How a new version comes to a device.
     enum class Way {
         kReplaces,   // the program puts the new one in its own place and starts it
-        kOpensPage,  // the player loads it from the page of the release
+        kOpensPage,  // the player loads it from the page of the release, or a store does
+        kTells,      // the same, where no page can be opened
         kReloads,    // a website has the new version as soon as its page is loaded again
         kLauncher,   // RecompLauncher has started the program and replaces it by itself
     };
@@ -28,6 +29,7 @@ public:
         Way way;
         std::string file;     // of a release. Empty if every release is for this platform
         std::string program;  // the name of the program in it. Empty if the file is the program itself
+        std::string words = "Its page opens in your browser.";  // where the player gets it, if the program does not bring it
     };
     enum Do {
         kNothing,

@@ -2,17 +2,19 @@
 // the music has fixed places.
 //
 //    44  the light in the dark waits until the place is there. On a slow computer that takes some seconds, and it breathes
-//    45  it becomes a spark and draws the ring of our logo until 170
-//   165  keys grow out of both of its sides until 230
+//    45  it flares up: it is the light at the end of the gates in our logo. We go backwards, and one gate after the other joins the row, until
+//        the castle's front stands there at 180
+//   174  its wall comes out of the ground to both sides, battlement after battlement, until 232
 //   195  the introduction begins. The highest towers of the castle come out of the dark, and the camera sinks through the clouds down to its
 //        wall, before which it rains. From there it goes back over the forest
 //   285  the rain sets in, and is heard from now on until the game has its own (NovaTitleRain.gml)
 //   409  its loudest beat: lightning strikes behind the castle, the first moment one sees where one is
 //   330  the letters appear, DUNGEONS OF until 430, INFINITY until 560
 //   565  the main theme. The camera rests far behind the hero, who stands in the light of his lamp where every adventure begins
-//   639  from here on a button leads into the menu, on a touch screen a tap anywhere, and from the beginning on unless the options say that
-//        the title is not to be skipped
+//   639  from here on anything that is pressed leads into the menu, and from the beginning on unless the options say that the title is not to
+//        be skipped
 //   662  AND BEYOND, whole at the strong beat of 704. A gleam runs over the name at the chime of 673, and again every 520 steps
+//   764  what to press, and nothing else (NovaTitleWords.gml)
 
 #macro NovaTitle_Spark 45
 #macro NovaTitle_Intro 195
@@ -49,6 +51,7 @@ function NovaTitle_Init() {
     PlaceIsThere = false;
     NovaVista_Remember();
     Music = noone;
+    NovaTitleWords_Begin();
     application_surface_draw_enable(true);
     audio_group_set_gain(audiogroup_Music, global.MusicVol, 0);
     audio_group_set_gain(audiogroup_SFX, global.SFXVol, 0);
@@ -76,16 +79,18 @@ function NovaTitle_Step() {
     if (Time == NovaTitle_Theme) Music = audio_play_sound(Music_Title_Main, 1, false);
     if (Time == NovaTitle_Chime) audio_play_sound(Sound_KinstoneConnect, 1, false);
     NovaFireworks_Listen(Time);
+    NovaTitleWords_Step();
 
-    if ((Time >= NovaTitle_Start || DEBUG || global.CanSkipTitle) && (NovaConfirmPressed() || NovaTouch_Tapped())) {
+    if (DEBUG && keyboard_check_pressed(vk_escape)) game_end();
+    else if ((Time >= NovaTitle_Start || DEBUG || global.CanSkipTitle) && NovaAnything_Pressed()) {
         // The menu goes on from here (NovaMenuPlace.gml)
         global.NovaTitle_Left = Time;
+        NovaTitleWords_Answer(Time);
         if (audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
         input_clear_momentary(true);
+        NovaTap_Rest();
         room_goto_next();
-        exit;
     }
-    if (DEBUG && keyboard_check_pressed(vk_escape)) game_end();
 }
 
 // ---- The place
@@ -96,14 +101,15 @@ function NovaTitle_View(time) {
     var sink = NovaTitle_Smooth(NovaTitle_Intro - 45, 395, time), back = NovaTitle_Smooth(335, NovaTitle_Theme + 14, time);
     // Later it never stands quite still
     var drift = NovaTitle_Smooth(500, 1000, time), turn = (time - 500) / 60;
-    var x = lerp(lerp(790, 936, sink), 940, back) + 5 * drift * sin(turn / 8.3);
+    var x = lerp(lerp(790, 936, sink), 908, back) + 5 * drift * sin(turn / 8.3);
     var y = lerp(lerp(700, 850, sink), 2212, back) + 4 * drift * sin(turn / 13.7);
-    var z = lerp(lerp(600, 96, sink), 385, back) + 3 * drift * sin(turn / 11.1);
-    var view = NovaVista_Look(x, y, z, lerp(lerp(88, 83, sink), 73.33 + NovaVista_Raised(), back), lerp(1.6, 1.69, back));
+    var z = lerp(lerp(600, 96, sink), 330, back) + 3 * drift * sin(turn / 11.1);
+    var view = NovaVista_Look(x, y, z, lerp(lerp(88, 83, sink), 75.17 + NovaVista_Raised(), back), lerp(1.6, 1.69, back));
     view.time = time;
     view.clouds = 1 - NovaTitle_Smooth(250, 380, time);
     view.veil = 0.94 * exp(-sqr((time - 282) / 26));
     view.storm = NovaTitle_Smooth(NovaTitle_Rain, 390, time);
+    NovaTitle_KeepDark(view, NovaTitle_Smooth(NovaTitle_Bolt, 620, time));
     var strike = NovaTitle_StrikeAfter(time);
     view.wait = strike > time ? strike - time : -1;
     view.strikes = time >= strike && time < strike + 3 ? 1 : 0;
@@ -111,6 +117,15 @@ function NovaTitle_View(time) {
     if (time >= 302 && time < 322) view.wait = 319 - time;
     else if (time >= 351 && time < 371) view.wait = 368 - time;
     return view;
+}
+
+// While the letters come, so much of the castle behind them has no light in its windows any more. One would read it as a part of a letter
+function NovaTitle_KeepDark(view, part) {
+    var seen = global.NovaScreen, wide = seen.right - seen.left, high = seen.bottom - seen.top, logo = NovaTitle_LogoPlace(), scale = logo.width / NovaLogo_Wide;
+    view.name_x = (logo.x - seen.left) / wide;
+    view.name_y = (logo.y + (NovaLogo_High / 2 - NovaLogo_GateY) * scale - seen.top) / high;
+    view.name_wide = part * NovaLogo_Wide / 2 * scale / wide;
+    view.name_high = part * NovaLogo_High / 2 * scale / high;
 }
 
 // When lightning strikes the next time, or since it did, for as long as it does. After the loudest beat it comes again every 7 to 12 seconds
@@ -150,32 +165,38 @@ function NovaTitle_Cover(colour, alpha) {
 
 // ---- The logo
 
-// Where the logo stands above the place: x and y of its ring, and its width
+// Where the logo stands above the place: x and y of the light in its gate, and its width
 function NovaTitle_LogoPlace() {
     var seen = global.NovaScreen;
     var wide = seen.right - seen.left, high = seen.bottom - seen.top;
     var width = min(high * 0.66, wide * 0.90);
     // On an upright screen there is more room above it
     var top = seen.top + high * lerp(0.016, 0.085, clamp((high / wide - 0.8) / 0.8, 0, 1));
-    return {x: (seen.left + seen.right) / 2, y: top + NovaLogo_RingY * width / NovaLogo_Wide, width: width};
+    return {x: (seen.left + seen.right) / 2, y: top + NovaLogo_GateY * width / NovaLogo_Wide, width: width};
 }
 
 // The logo at a step of the title: where it is and how far its parts have come. Line 0 of the letters is DUNGEONS OF, 1 INFINITY, 2 AND BEYOND
 function NovaTitle_Logo(time) {
     var seen = global.NovaScreen;
     var there = NovaTitle_LogoPlace();
-    // The spark draws in the middle of the dark, near us. While the keys grow it moves away, then it all goes to its place
+    // The light burns in the middle of the dark, near us. While the wall comes we move away from it, then it all goes to its place
     var move = NovaTitle_Smooth(222, 335, time);
-    var closing = NovaTitle_Flash(164, 62, time) * NovaTitle_Smooth(162, 168, time);
-    var glow = 0.9 * NovaTitle_Flash(NovaTitle_Theme, 46, time) + 0.30 * NovaTitle_Flash(NovaTitle_Bolt, 14, time) + 0.35 * NovaTitle_Flash(NovaTitle_Chime + 31, 30, time);
-    return {x: there.x, y: lerp((seen.top + seen.bottom) / 2, there.y, move), width: there.width * lerp(lerp(2.5, 1.5, NovaTitle_Smooth(160, 235, time)), 1, move),
-        ring: NovaTitle_RingPart(time), key: NovaTitle_KeyPart(time), flare: sqr(max(1.1 * closing, 0.8 * NovaTitle_Flash(NovaTitle_Bolt, 40, time))),
+    var size = lerp(lerp(6.2, 4.4, NovaTitle_Smooth(60, 172, time)), 1.5, NovaTitle_Smooth(164, 240, time));
+    var shine = 0.9 * NovaTitle_Flash(NovaTitle_Theme, 46, time) + 0.30 * NovaTitle_Flash(NovaTitle_Bolt, 14, time) + 0.35 * NovaTitle_Flash(NovaTitle_Chime + 31, 30, time);
+    return {x: there.x, y: lerp((seen.top + seen.bottom) / 2, there.y, move), width: there.width * lerp(size, 1, move),
+        closer: NovaTitle_Closer(time), stones: clamp((time - 140) / 40, 0, 1), wall: clamp((time - 174) / 58, 0, 1), painted: NovaTitle_Smooth(196, 232, time),
+        reach: 0.05 + 2.3 * NovaTitle_Smooth(46, 112, time) + 6 * NovaTitle_Smooth(150, 200, time), strength: NovaTitle_Smooth(48, 64, time),
+        around: (0.5 * NovaTitle_Smooth(50, 80, time) + 0.5 * NovaTitle_Smooth(156, 166, time) * sqr(NovaTitle_Flash(160, 44, time))) * (1 - NovaTitle_Smooth(196, 232, time)),
+        light: NovaLogo_Life(time) * NovaTitle_Smooth(232, 330, time) + 0.8 * sqr(NovaTitle_Flash(NovaTitle_Bolt, 40, time)),
         letters: [(time - 330) / 34, (time - 425) / 44, (time - 660) / 20], steps: [7.5 / 34, 13 / 44, 3.2 / 20],
-        glow: glow * glow, gleam: NovaTitle_Gleam(time)};
+        shine: sqr(shine), gleam: NovaTitle_Gleam(time)};
 }
 
-function NovaTitle_RingPart(time) { return NovaTitle_Smooth(56, 166, time) * 0.65 + clamp((time - 56) / 110, 0, 1) * 0.35; }
-function NovaTitle_KeyPart(time) { return NovaTitle_Ease(170, 228, time); }
+// How much closer to us the castle is than at the end. Every gate is 0.7 times as large as the one before it, and six of them go by
+function NovaTitle_Closer(time) {
+    var part = clamp((time - 46) / 128, 0, 1), late = 1 - part;
+    return power(0.7, -6.5 * (1 - 0.62 * (1 - late * late * late) - 0.38 * part * part * (3 - 2 * part)));
+}
 
 // Where the gleam is, in widths of the logo
 function NovaTitle_Gleam(time) {
@@ -189,56 +210,26 @@ function NovaTitle_Gleam(time) {
 function NovaTitle_DrawLogo(logo) {
     var seen = global.NovaScreen;
     var scale = logo.width / NovaLogo_Wide;
-    var left = seen.left + round((logo.x - NovaLogo_RingX * scale - seen.left) * seen.scale) / seen.scale;
-    var top = seen.top + round((logo.y - NovaLogo_RingY * scale - seen.top) * seen.scale) / seen.scale;
+    var left = seen.left + round((logo.x - NovaLogo_GateX * scale - seen.left) * seen.scale) / seen.scale;
+    var top = seen.top + round((logo.y - NovaLogo_GateY * scale - seen.top) * seen.scale) / seen.scale;
     NovaLogo_DrawParts(left, top, logo.width, logo);
 }
 
-// The way of the spark around the ring, in pixels of the logo from its middle
-function NovaTitle_RingAt(part) {
-    var turn = (0.25 - part) * 2 * pi;
-    var across = cos(turn) / (1 + sin(turn) * sin(turn));
-    return {x: 118 * across, y: 128 * sin(turn) * across};
-}
-
-// The spark itself, what flies off it, and later the two at the ends of the keys
+// The first moment of the light, and what glows in the air between the gates and stays behind with them
 function NovaTitle_DrawSparks(logo) {
-    var time = Time, x = logo.x, y = logo.y, scale = logo.width / NovaLogo_Wide;
+    var time = Time, x = logo.x, y = logo.y, gate = NovaLogo_GateHalf * logo.width / NovaLogo_Wide;
     NovaLogo_Begin(shd_NovaSpark);
-    // Small ones fly off and fall. Each of them follows from the step it was born in
-    for (var born = max(58, time - 40); born <= min(time, 226); born++) {
-        for (var i = 0; i < 2; i++) {
-            var seed = born * 2 + i;
-            var chance = frac(sin(seed * 12.9898) * 43758.5453), other = frac(sin(seed * 78.233) * 12543.1234);
-            var age = time - born, life = 16 + 24 * abs(other);
-            if (age >= life) continue;
-            var from;
-            if (born < 166) from = NovaTitle_RingAt(NovaTitle_RingPart(born));
-            else {
-                var tip = NovaTitle_KeyPart(born) * 1.25;
-                if (tip > 1) continue;
-                from = {x: (i == 0 ? 1 : -1) * (122 + 324 * tip), y: 0};
-            }
-            var fly = chance * 2 * pi, speed = 0.5 + 1.6 * abs(other);
-            var px = from.x + cos(fly) * speed * age, py = from.y + sin(fly) * speed * age + 0.035 * age * age;
-            var fade = 1 - age / life;
-            NovaLogo_Spark(x + px * scale, y + py * scale, (20 + 22 * abs(chance)) * scale, merge_color(#FF7020, #FFD080, fade), fade * 0.9);
-        }
+    var there = NovaTitle_Smooth(48, 64, time) * (1 - NovaTitle_Smooth(150, 176, time));
+    for (var i = 1; i <= 30 && there > 0; i++) {
+        var chance = frac(abs(sin(i * 12.9898)) * 43758.5453), other = frac(abs(sin(i * 78.233)) * 12543.1234), third = frac(abs(sin(i * 37.719)) * 27183.733);
+        // Between which gates it is, and where on the way through them. It rises slowly
+        var size = power(0.7, 9 * other - 0.4) * logo.closer, from = 0.30 + 0.36 * third, turn = chance * 2 * pi;
+        var px = cos(turn) * from * size, py = (sin(turn) * from * 0.75 - 0.12 - 0.0016 * (time - 46) * other) * size;
+        var far = abs(px) + abs(py), light = there * clamp((far - 0.16) / 0.12, 0, 1) * exp(-0.9 * sqr(far / logo.reach));
+        if (light > 0.02) NovaLogo_Spark(x + px * gate, y + py * gate, max(0.05, 0.16 * size * (0.5 + chance)) * gate, #FFC060, 0.9 * light);
     }
-    var light = NovaTitle_Smooth(NovaTitle_Spark, 54, time);
-    var pulse = 1 + 0.10 * sin(time * 0.9) + 0.7 * NovaTitle_Flash(NovaTitle_Spark, 14, time);
-    if (logo.ring < 1) {
-        var head = NovaTitle_RingAt(logo.ring);
-        NovaLogo_Spark(x + head.x * scale, y + head.y * scale, 250 * pulse * light * scale, #FFC060, light);
-    } else {
-        // The ring closes with a flash
-        var flash = NovaTitle_Flash(166, 26, time);
-        if (flash > 0) NovaLogo_Spark(x, y, (380 + 420 * (1 - flash)) * scale, #FFC060, flash * flash);
-        var tip = min(1, logo.key * 1.25), fade = tip < 1 ? 1 : NovaTitle_Flash(200, 34, time);
-        if (time > 168 && fade > 0) {
-            for (var side = -1; side <= 1; side += 2) NovaLogo_Spark(x + side * (122 + 324 * tip) * scale, y, 190 * scale * (0.6 + 0.4 * fade), #FFC060, 0.8 * fade);
-        }
-    }
+    var spark = NovaTitle_Smooth(NovaTitle_Spark, 54, time) * (1 - NovaTitle_Smooth(64, 104, time));
+    if (spark > 0) NovaLogo_Spark(x, y, 2.6 * (1 + 0.7 * NovaTitle_Flash(NovaTitle_Spark, 14, time)) * gate, #FFC060, spark);
     NovaLogo_End();
 }
 
@@ -260,28 +251,10 @@ function NovaTitle_Draw() {
     if (Time >= NovaTitle_Spark) {
         var logo = NovaTitle_Logo(Time);
         NovaTitle_DrawLogo(logo);
-        if (Time < 262) NovaTitle_DrawSparks(logo);
+        if (Time < 176) NovaTitle_DrawSparks(logo);
     }
-    // Only the button beside "Begin" does something here, and the others would lie over it and over the logo
-    NovaTouch_Only(NovaConfirmBinding());
-    NovaTitle_DrawPrompt(Time, 1);
+    NovaTouch_Only();
+    NovaTitleWords_Draw(Time);
     // Who comes back from the menu sees it fade
     NovaMenu_DrawLast(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top);
-}
-
-// What to press, breathing slowly, in the corner where every page says it, and the version in the other one. On a touch screen the button may lie in that
-// corner, so there it stands beside the way
-function NovaTitle_DrawPrompt(time, alpha) {
-    var seen = global.NovaScreen;
-    alpha *= NovaTitle_Smooth(NovaTitle_Start, NovaTitle_Start + 40, time);
-    if (alpha <= 0) return;
-    NovaUI_BeginMenu();
-    global.NovaUI.alpha = alpha;
-    var hint = {binding: NovaConfirmBinding(), label: "Begin"};
-    var breath = 0.84 + 0.16 * cos((time - NovaTitle_Start - 40) * 2 * pi / 170);
-    if (NovaTouch_There()) NovaHint_DrawStrip([hint], lerp(seen.left, seen.right, 0.66) + NovaHint_AloneWidth(hint) / 2, seen.bottom - 21, 400, breath);
-    else NovaHint_DrawStrip([hint], NovaHintRight, NovaHintMiddle, 400, breath);
-    global.NovaUI.alpha = 1;
-    NovaUI_Text(seen.left + 7, seen.bottom - 13, global.NovaVersion, 0.62, NovaQuiet, 0, 0.55 * alpha);
-    NovaUI_End();
 }

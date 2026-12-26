@@ -620,6 +620,7 @@ uint32_t RoomModels::choose_second(const void* map, int column, int row, uint32_
 uint32_t RoomModels::choose_rest(const void* map, int column, int row, uint32_t tile) {
     const auto& [models, number] = *static_cast<const SharedMap*>(map);
     if (choose_liquid(map, column, row, tile) || Sheet::is_gate_shadow(tile)) return 0;
+    if (RoomTiles::is_second(number, tile, [rooms = models, column, row](int other) { return rooms->tile(other, column, row); })) return 0;
     const PropCell* const cell = models->cell_of(number, column, row);
     if (cell && cell->shows_hung(number)) return 0;
     if (number >= RoomTiles::kPropMaps) return models->scenery_of(number, column, row) ? 0 : ground_below(tile);

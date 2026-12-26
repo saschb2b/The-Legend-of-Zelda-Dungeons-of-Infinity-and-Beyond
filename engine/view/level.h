@@ -64,7 +64,7 @@ private:
     struct Known {
         explicit Known(Names& names);
         Name current_room, next_room, level, index, rooms, x, y, column, row, columns, rows, layout, stairs, height, number, width, high;
-        Name kind, sort, passage, status, floor, opened, light, house, warp, shop, shop_width, shop_high, snow, fireworks;
+        Name kind, sort, passage, status, secret, floor, opened, light, house, warp, shop, shop_width, shop_high, snow, fireworks;
         Name maps[RoomTiles::kMaps];
     };
     template <typename Take>

@@ -40,8 +40,8 @@ public:
     Vista& operator=(const Vista&) = delete;
 
     struct View {
-        double x = 940, y = 1453, z = 158;     // the point in the middle of the picture
-        double tilt = 73.33, away = 792;       // as in TiltedCamera::Shot
+        double x = 908, y = 1446, z = 127;     // the point in the middle of the picture
+        double tilt = 75.17, away = 792;       // as in TiltedCamera::Shot
         double width = 676, height = 507;      // so much of the place it shows there, in pixels of the game
         double play = 0;                       // how far it is on its way to the game's camera, from 0 to 1,
         double play_x = 768, play_y = 1296;    // whose picture has its corner there
@@ -55,6 +55,8 @@ public:
         double blur = 0.5;                     // how much the others are not
         double swift = 0;                      // whether nobody looks closely, because everything flies by or the menu lies over it
         double time = 0;                       // in steps
+        double name_x = 0, name_y = 0;         // the middle of our logo, in parts of the picture,
+        double name_wide = 0, name_high = 0;   // and half its size: no window of the castle is lit right behind it
     };
 
     // Before every picture, with the size of the window, that in which the game will show its rooms there, because one choice of a quality counts for

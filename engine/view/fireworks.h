@@ -6,6 +6,8 @@
 // triangles or of a heart, and pauses. They open on the beats of the title's main theme, which begins with the first of them. No more than two
 // open within a second, or three at once, which is one flash. So with lightning there are never more than three flashes in a second.
 //
+// At midnight, by the clock of the device, there are more of them for ten minutes: no pauses, and willows, triangles and hearts again and again.
+//
 // Plain numbers, so it can be tested by itself. The places of sparks are measured in the radius of their burst.
 #pragma once
 
@@ -18,6 +20,11 @@ namespace beyond {
 
 class Fireworks {
 public:
+    // The step of the view's clock, and how many of them ago the year has begun: below 0 if it has not, or if that is another day (NovaFireworks.gml).
+    struct Clock {
+        int64_t time = 0, new_year = -1;
+        Clock(int64_t step, int64_t steps_since = -1) : time(step), new_year(steps_since) {}
+    };
     enum Kind : uint8_t { kBall, kRing, kWillow, kGoldenRain, kCrackle, kTriangles, kHeart, kKinds };
     struct Burst {
         int number = 0;             // no two have the same
@@ -27,14 +34,18 @@ public:
         float size = 1;
         Colour first, second;       // of its sparks. The brightest part of each is 1
         float age = 0;              // in steps, below 0 while its rocket rises
+        bool is_lamp = true;        // whether it can throw shadows. Where many are at once not all do
         Colour colour() const { return first * 0.7f + second * 0.3f; }  // of the light that all of them give together
+        bool is_of_midnight() const { return number >= kOfMidnight; }
     };
+    static constexpr int kOfMidnight = 0x3FFFFFFF;  // from here on they have the numbers of the first ten minutes of the year
     static constexpr int kRises = 62;     // steps from the ground until it opens
     static constexpr int kLongest = 176;  // and from there until nothing is left of any
     static int life(Kind kind);
 
     // Before a picture.
-    void update(int64_t time, bool is_on);
+    void update(const Clock& clock, bool is_on);
+    void look_back(float early);  // Every spark is where it was so many steps before that, less than 1, or with 0 where it is (between.h).
     const std::vector<Burst>& bursts() const { return bursts_; }  // those that are seen now, the oldest first
     // What falls on the land, from 0 to 1. It swells and goes softly: a wave of colour and no flash.
     Colour light() const { return light_; }
@@ -73,7 +84,7 @@ public:
     // Tells one after the other what has arrived since the last question. What nobody was there to hear is gone. `is_near` for whoever stands below them.
     class Ear {
     public:
-        bool hear(int64_t time, Sound& sound, bool is_near = false);
+        bool hear(const Clock& clock, Sound& sound, bool is_near = false);
 
     private:
         int64_t heard_ = -1;
@@ -84,10 +95,16 @@ public:
     static constexpr int kBegins = 565, kPart = 278;
     static constexpr float kBeat = kPart / 8.0f;
     static std::vector<Burst> plan(int64_t part);
+    // The same for the first ten minutes of the year. In their first and last seconds not all of these are there.
+    static std::vector<Burst> plan_of_midnight(int64_t part);
+    static constexpr int kMidnight = 10 * 60 * 60;
+    // All that open after `from` and until `last`, one after the other.
+    static std::vector<Burst> opening(const Clock& clock, int64_t from, int64_t last);
     static int delay(const Burst& burst, bool is_near = false);  // steps until one hears it open
 
 private:
     std::vector<Burst> bursts_;
+    int64_t time_ = 0;
     Colour light_;
 };
 

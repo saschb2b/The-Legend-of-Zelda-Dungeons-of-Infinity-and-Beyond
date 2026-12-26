@@ -84,7 +84,7 @@ private:
     bool at_once(int) { return (this->*kAdd)(), false; }
     void add_piece(int plane, int column, int row, int number);
     void mark_piece(int plane, int column, int row, int number);
-    void add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored);
+    void add_village_body(const VillageBody& body, const Piece& piece, Order order, double x, double y, double z, bool mirrored);
     void add_beam(const std::vector<Corner>& corners);
     void find_trees();
     void add_next_tree();

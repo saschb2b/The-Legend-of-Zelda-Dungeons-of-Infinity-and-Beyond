@@ -73,7 +73,7 @@ function NovaHUD_Draw(layout) { with (oHUD) {
     draw_rectangle(meter_x + 4, 18, meter_x + 11, 58, false);
     draw_rectangle(meter_x + 2, 19, meter_x + 13, 57, false);
     draw_rectangle(meter_x + 1, 21, meter_x + 14, 54, false);
-    draw_set_color(c_black);
+    draw_set_color(NovaStatus_MagicBlink(oRender.Status) > 0.5 ? make_color_rgb(24, 112, 32) : c_black);
     draw_rectangle(meter_x + 4, 21, meter_x + 11, 54, false);
     draw_rectangle(meter_x + 3, 22, meter_x + 12, 53, false);
     draw_set_color(c_white);

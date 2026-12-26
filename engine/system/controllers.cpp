@@ -463,6 +463,7 @@ bool Controllers::has(int slot, int button) const {
     const Slot* one = get(slot);
     const bool is_axis = button >= kFirstAxis && button <= kLastAxis;
     if (!one || button < kFirstButton || (button > kLastButton && !is_axis)) return true;
+    if (one->touched) return !is_axis && (TouchControls::all() >> (button - kFirstButton) & 1);
     const int stick = is_axis ? (button - kFirstAxis) / 2 : button == kLeftStick ? 0 : button == kRightStick ? 1 : -1;
     if (one->kind == ControllerKind::kHandheld && stick >= count_sticks()) return false;
     if (one->is_small) return stick < 0 && button != kLeftTrigger && button != kRightTrigger;
@@ -490,7 +491,13 @@ bool Controllers::any_button(const Slot& slot) {
            std::any_of(slot.own_buttons.begin(), slot.own_buttons.end(), pressed);
 }
 
-bool Controllers::anything_pressed() const { return std::any_of(std::begin(slots_), std::end(slots_), any_button); }
+// The first two of the extras call up the system, or take a picture of the screen for it. A device counts them among its own as well.
+bool Controllers::anything_pressed() const {
+    return std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) {
+        const Press* const extras = slot.buttons + kButtons;
+        return any_button(slot) && !extras[0].pressed() && !extras[1].pressed();
+    });
+}
 
 bool Controllers::back_pressed() const {
     return std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) { return !slot.touched && slot.buttons[0].pressed(); });

@@ -25,10 +25,11 @@ void add_tent(ShapeMaker& make) {
         };
         const ShapeMaker::Pin foot = pin(kWide, kBack, 0, 13.2, 16.6, 0.86), corner = pin(kWide, kFront, 0, 13.2, 29.4, 0.86);
         const ShapeMaker::Pin inner = pin(0.5, kFront - 0.4, kHigh - 3.2, 0.6, 20.6, 1), hem = pin(4.6, kFront + 1.2, 0, 5.2, 29.4, 0.9);
-        // Its hem is bound with the red cord of the picture's edge, which goes from the top around the back to the front.
+        // Its hem is bound with a cord of the cloth's darker brown, which goes from the top around the back to the front. The red line at the edge of the
+        // picture is no place for that: whether it is still there depends on the light in which the tent was seen first (thing_skins.h).
         const ShapeMaker::Vector way[] = {{kX - side * 0.5, far.at.y, kHigh + 0.4}, {kX + side * kWide, kBack, kCord}, {kX + side * kWide, kFront, kCord},
                                           {kX + side * kWide, kFront + 0.6, kCord}};
-        for (int i = 0; i < 3; i++) make.add_spike({way[i], way[i + 1], kCord, {1.5, 15.5}, {1.5, 19.5}, i < 2 ? kCord : 0}, kCloth, 1);
+        for (int i = 0; i < 3; i++) make.add_spike({way[i], way[i + 1], kCord, {3.5, 16.5}, {3.5, 18.5}, i < 2 ? kCord : 0}, kCloth, 1);
         if (side < 0) {
             make.spread({foot, far, corner, near}, 1.1, kCloth);
             make.spread({near, inner, corner, hem}, -0.5, kCloth);

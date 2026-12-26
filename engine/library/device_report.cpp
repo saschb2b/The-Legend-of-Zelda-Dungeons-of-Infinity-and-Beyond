@@ -110,14 +110,4 @@ std::string short_name_of_chip(std::string name) {
     return name;
 }
 
-std::string without_home(std::string text, const std::string& home) {
-    if (home.size() < 2) return text;
-    replace_all(text, home, "~");
-    const std::string name = home.substr(home.find_last_of("/\\") + 1);
-    for (const char* sign : {"/", "\\"}) {
-        if (!name.empty()) replace_all(text, sign + name + sign, std::string(sign) + "~" + sign);
-    }
-    return text;
-}
-
 }  // namespace beyond

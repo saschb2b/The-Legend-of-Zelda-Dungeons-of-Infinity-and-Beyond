@@ -16,6 +16,40 @@ void send_text(const char* text) {
     SDL_PushEvent(&event);
 }
 
+// A key has two numbers, one by what is written on it and one for its place.
+void check_places(Program& program) {
+    Keyboard& keys = program.input.keyboard;
+    constexpr int kPlaces = Keyboard::kPlaces;
+    const auto check_key = [&](SDL_Scancode place, SDL_Keycode written, int number, int at, const std::string& name) {
+        send_key(place, written, true);
+        program.step();
+        int down = 0;
+        for (int key = 2; key < 2 * kPlaces; key++) down += (key < 16 || key > 18) && keys.down(key);
+        check(keys.pressed(number) && keys.pressed(at) && down == (number == at ? 1 : 2) && keys.key() == number, name);
+        send_key(place, written, false);
+        program.step();
+        check(!keys.down(number) && !keys.down(at), name + ", let go");
+    };
+    check_key(SDL_SCANCODE_W, SDLK_w, 'W', kPlaces + 'W', "W on an American keyboard");
+    check_key(SDL_SCANCODE_W, SDLK_z, 'Z', kPlaces + 'W', "Z is there on a French one");
+    check_key(SDL_SCANCODE_Z, SDLK_w, 'W', kPlaces + 'Z', "and W beside X");
+    check_key(SDL_SCANCODE_W, 0x446, 'W', kPlaces + 'W', "a Russian letter counts as the American one");
+    check_key(SDL_SCANCODE_W, SDLK_COMMA, kPlaces + 'W', kPlaces + 'W', "Dvorak's comma has only a place");
+    check_key(SDL_SCANCODE_SEMICOLON, SDLK_m, 'M', kPlaces + 186, "a letter where Americans have a sign");
+    check_key(SDL_SCANCODE_1, SDLK_AMPERSAND, '1', kPlaces + '1', "digits lie in the same places everywhere");
+    check_key(SDL_SCANCODE_UP, SDLK_UP, 38, kPlaces + 38, "an arrow");
+
+    keys.set('D', true);
+    program.step();
+    check(keys.down('D') && keys.down(kPlaces + 'D') && keys.key() == 'D', "a test presses both, too");
+    keys.set('D', false);
+    program.step();
+
+    check(keys.key_at(kPlaces + 'W') == 'W' && keys.key_at(kPlaces + 186) == 186 && keys.key_at(kPlaces + 38) == 38, "the key at a place");
+    check_same(keys.name_at(kPlaces + 'W') + keys.name_at(kPlaces + '7') + keys.name_at(kPlaces + 191) + keys.name_at(kPlaces + 38), "W7/", "what is written there");
+    check(keys.key_at(0) == 0 && keys.key_at(-5) == -5 && keys.name_at(100000).empty(), "no such place");
+}
+
 void check_keyboard(Program& program) {
     Keyboard& keys = program.input.keyboard;
     send_key(SDL_SCANCODE_F9, true);  // the first press of all lasts longer, see check_other_device()
@@ -40,10 +74,7 @@ void check_keyboard(Program& program) {
         program.step();
         check(keys.down(Keyboard::kNoKey) && !keys.down(Keyboard::kAnyKey), name + " at rest");
     }
-    send_key(SDL_SCANCODE_Q, SDLK_a, true);  // a French keyboard
-    program.step();
-    check(keys.down('A') && !keys.down('Q'), "letters go by what is written on the key");
-    send_key(SDL_SCANCODE_Q, SDLK_a, false);
+    check_places(program);
 
     // Either side, and both.
     constexpr std::tuple<SDL_Scancode, int, int> kSides[] = {
@@ -92,6 +123,48 @@ void check_keyboard(Program& program) {
     for (const int number : {-1, 255, 256, 100000}) check(!keys.down(number), "no such key");
 }
 
+// In how many steps the title would hear that something was pressed: while these keys go down one after the other, and up again from the last one on.
+int count_presses(Program& program, const std::vector<SDL_Scancode>& keys, bool at_once = false) {
+    int found = 0;
+    const auto look = [&] {
+        program.step();
+        found += program.input.anything_pressed();
+    };
+    for (const SDL_Scancode key : keys) {
+        send_key(key, true);
+        if (!at_once || key == keys.back()) look();
+    }
+    for (size_t i = keys.size(); i-- > 0;) {
+        send_key(keys[i], false);
+        look();
+    }
+    look();
+    return found;
+}
+
+// The title goes on with any key, but not with those that belong to the system.
+void check_any_key(Program& program) {
+    count_presses(program, {SDL_SCANCODE_Q});
+    for (const SDL_Scancode key : {SDL_SCANCODE_Q, SDL_SCANCODE_7, SDL_SCANCODE_F5, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_TAB,
+                                   SDL_SCANCODE_CAPSLOCK, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RCTRL, SDL_SCANCODE_APPLICATION, SDL_SCANCODE_LALT}) {
+        check_same(count_presses(program, {key}), 1, "any key: " + std::to_string(key));
+    }
+    for (const SDL_Scancode key : {SDL_SCANCODE_PRINTSCREEN, SDL_SCANCODE_LGUI, SDL_SCANCODE_RGUI, SDL_SCANCODE_VOLUMEUP, SDL_SCANCODE_MUTE}) {
+        check_same(count_presses(program, {key}), 0, "a key of the system: " + std::to_string(key));
+    }
+    for (const SDL_Scancode with : {SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_F4, SDL_SCANCODE_PRINTSCREEN, SDL_SCANCODE_LSHIFT}) {
+        check_same(count_presses(program, {SDL_SCANCODE_LALT, with}), 0, "Alt with " + std::to_string(with));
+    }
+    check_same(count_presses(program, {SDL_SCANCODE_LGUI, SDL_SCANCODE_D}), 0, "the logo with D");
+    check_same(count_presses(program, {SDL_SCANCODE_LCTRL, SDL_SCANCODE_RALT}, true), 1, "Alt Gr, which Windows reports as two");
+    check_same(count_presses(program, {SDL_SCANCODE_LALT, SDL_SCANCODE_LALT}, true), 1, "Alt that SDL repeats");
+    send_key(SDL_SCANCODE_LALT, true);
+    send_key(SDL_SCANCODE_LALT, false);
+    int found = 0;
+    for (int i = 0; i < 4; i++) program.step(), found += program.input.anything_pressed();
+    check_same(found, 1, "Alt within one step");
+}
+
 void send_finger(Uint32 type, SDL_FingerID finger, float x, float y) {
     SDL_Event event{};
     event.type = type;
@@ -136,7 +209,7 @@ void check_pointers(Program& program) {
         const std::string name = "mouse button " + std::to_string(number);
         send_mouse(SDL_MOUSEBUTTONDOWN, button, 10 * number, 20);
         program.step();
-        check(pointers.pressed(0, number) && pointers.pressed(0, Pointers::kAny), name + " pressed");
+        check(pointers.pressed(0, number) && pointers.pressed(0, Pointers::kAny) && program.input.anything_pressed(), name + " pressed");
         check(!pointers.down(0, Pointers::kNone), name + " is not nothing");
         check(pointers.button() == number && pointers.x(0) == static_cast<float>(10 * number), name + " where it is");
         send_mouse(SDL_MOUSEBUTTONUP, button, 10 * number, 20);
@@ -146,7 +219,7 @@ void check_pointers(Program& program) {
     program.step();
     send_wheel(1);
     program.step();
-    check(pointers.wheel_up() && !pointers.wheel_down(), "wheel up");
+    check(pointers.wheel_up() && !pointers.wheel_down() && !program.input.anything_pressed(), "wheel up");
     send_wheel(-2);
     program.step();
     check(!pointers.wheel_up() && pointers.wheel_down(), "wheel down");
@@ -161,7 +234,7 @@ void check_pointers(Program& program) {
     // middle of the window, and its places count from there.
     send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.5f);
     program.step();
-    check(program.input.touch.shown() && !pointers.down(0, Pointers::kLeft), "the first touch");
+    check(program.input.touch.shown() && !pointers.down(0, Pointers::kLeft) && program.input.anything_pressed(), "the first touch");
     send_finger(SDL_FINGERUP, 5, 0.5f, 0.5f);
     program.step();
     check(!pointers.released(0, Pointers::kLeft) && program.window.width() == 640 && program.window.height() == 360, "the game's part");
@@ -233,6 +306,21 @@ void check_taps(Program& program) {
     send_finger(SDL_FINGERUP, 5, 0.5f, 0.25f);
     program.step();
     check(take(320, 60, 10, 10) == 0, "one beside them, in the game's part of the window");
+
+    // A list that can be pulled wants to know where the finger goes.
+    program.step();
+    send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.25f);
+    program.step();
+    check(pointers.catch_tap(0, 0, 100, 100) < 0, "none has come there");
+    const int pointer = pointers.catch_tap(320, 60, 10, 10);
+    check(pointer == 0 && take(-1000, -1000, 9000, 9000) < 0, "whoever follows it has it alone");
+    send_finger(SDL_FINGERMOTION, 5, 0.5f, 0.3f);
+    program.step();
+    check(pointers.down(pointer, Pointers::kLeft) && pointers.y(pointer) == 84 && take(-1000, -1000, 9000, 9000) < 0, "it moves and is no tap");
+    send_finger(SDL_FINGERUP, 5, 0.5f, 0.3f);
+    program.step();
+    pointers.give_tap(320, 60);
+    check(!pointers.down(pointer, Pointers::kLeft) && take(320, 60, 10, 10) == 0, "it was one after all");
     program.input.touch.hide();
     program.step();
 }
@@ -292,7 +380,9 @@ void check_touch_controls(Program& program) {
         check(controllers.released(0, button) && !controllers.down(0, button), name + ", and is over in the next");
         program.step();
         check(!controllers.pressed(0, button) && !controllers.released(0, button), name + " at rest");
+        check(controllers.has(0, button), name + " is one that it has");
     }
+    for (const int missing : {32775, 32776, 32779, 32785, 32788}) check(!controllers.has(0, missing), "it has no " + std::to_string(missing));
     finger(SDL_FINGERDOWN, 1, TouchControls::kPad, 0.3f, 0.3f);
     program.step();
     check(controllers.down(0, 32784) && controllers.down(0, 32782), "right and down");
@@ -337,6 +427,16 @@ void check_touch_controls(Program& program) {
     check(input.tapped_beside_buttons(), "the other one lies on no button");
     program.step();
     check(controllers.released(0, 32770) && !controllers.down(0, 32770), "it is gone");
+    input.add_fingers({{program.steps, 320, 240, program.steps + 4, 360, 200}});
+    program.step();
+    check(input.pointers.pressed(0, Pointers::kLeft) && input.pointers.x(0) == 320 && input.pointers.y(0) == 180, "one that slides, in the game's part of the window");
+    program.step();
+    program.step();
+    check(input.pointers.down(0, Pointers::kLeft) && input.pointers.x(0) == 340 && input.pointers.y(0) == 160, "half of the way");
+    program.step();
+    program.step();
+    check(input.pointers.released(0, Pointers::kLeft) && input.pointers.x(0) == 360 && input.pointers.y(0) == 140, "it leaves at the other end");
+    check(input.touch.finger() == 44, "so high has to be what a finger is to meet");
     input.add_fingers({});
 }
 
@@ -485,6 +585,30 @@ void check_other_controller(Program& program) {
     check(input.keyboard.pressed(27) && controllers.pressed(slot, 32777), "a phone goes back with a controller in hand");
     program.step();
     check_same(tap(0), 1, "which stays in hand");
+}
+
+// Any of its buttons leads on from the title, but not the two that belong to the system, nor a stick.
+void check_any_button(Program& program) {
+    const auto device = make_controller(5, "Fifth");
+    settle(program);
+    take_in_hand(program, *device);
+    const auto count = [&](auto change) {
+        int found = 0;
+        for (const bool down : {true, false, false}) {
+            change(down);
+            program.step();
+            found += program.input.anything_pressed();
+        }
+        return found;
+    };
+    for (int button = 0; button < SDL_CONTROLLER_BUTTON_MAX; button++) {
+        const bool is_system = button == SDL_CONTROLLER_BUTTON_GUIDE || button == SDL_CONTROLLER_BUTTON_MISC1;
+        check_same(count([&](bool down) { device->button(button, down); }), is_system ? 0 : 1, "any button: " + std::to_string(button));
+    }
+    for (int axis = 0; axis < SDL_CONTROLLER_AXIS_MAX; axis++) {
+        const bool is_trigger = axis >= SDL_CONTROLLER_AXIS_TRIGGERLEFT;
+        check_same(count([&](bool down) { device->axis(axis, down ? 32767 : 0); }), is_trigger ? 1 : 0, "any axis: " + std::to_string(axis));
+    }
 }
 
 void tap(Program& program, Device& device) {
@@ -792,6 +916,16 @@ void check_focus(Program& program) {
     program.step();
     check(!input.paused() && input.focused(), "and then true");
 
+    send_key(SDL_SCANCODE_LALT, true);
+    program.step();
+    send_window(SDL_WINDOWEVENT_FOCUS_LOST);
+    program.step();
+    send_window(SDL_WINDOWEVENT_FOCUS_GAINED);
+    for (int i = 0; i < 3; i++) program.step();
+    send_key(SDL_SCANCODE_LALT, false);
+    program.step();
+    check(!input.anything_pressed(), "Alt that took the focus away is the system's");
+
     send_window(SDL_WINDOWEVENT_MINIMIZED);
     program.step();
     check(program.window.visible(), "a hidden window cannot be minimised");
@@ -876,12 +1010,14 @@ int main(int, char**) {
     {
         Program program(true);
         check_keyboard(program);
+        check_any_key(program);
         check_pointers(program);
         check_taps(program);
         check_touch_controls(program);
         check_other_device(program);
 #if SDL_VERSION_ATLEAST(2, 24, 0)
         check_other_controller(program);
+        check_any_button(program);
         check_controller_and_touch(program);
         check_focus(program);
 #endif

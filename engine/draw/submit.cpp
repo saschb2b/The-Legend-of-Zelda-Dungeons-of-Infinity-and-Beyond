@@ -11,6 +11,8 @@ namespace beyond {
 constexpr uint32_t kArrays[] = {0, 1, 2};  // place, colour and texture's place of the vertices, as make_program gives them out
 
 void Graphics::submit() {
+    if (rest_goes_ == kIsBeingDrawn) add_to_rest();
+    if (!ties_.empty()) move_tied();
     if (!commands_.empty()) {
         const Stopwatch::Lap lap(driver_time);
         send_vertices();
@@ -26,7 +28,7 @@ void Graphics::submit() {
     }
     submits_++;
     changed_ = true;
-    if (!recorded_.empty() || !recordings_.empty()) return;  // these still need the rest
+    if (!recorded_.empty() || !recordings_.empty() || rest_goes_ != kNoRest) return;  // these still need the rest
     uniform_values_.clear();
     uniform_places_.clear();
     if (!matrices_.empty()) matrices_ = {matrices_.back()};
@@ -68,16 +70,21 @@ void Graphics::resume() {
 }
 
 void Graphics::send_vertices() {
-    if (used_ == 0) return;
+    // Those that were sent before and are only kept for a recording do not have to go again.
+    uint32_t first = used_;
+    for (const Command& command : commands_) {
+        if (command.kind == Command::kQuads || command.kind == Command::kLines) first = std::min(first, command.first);
+    }
+    if (first == used_) return;
     // This buffer was used some pictures ago, so it is free again. One that is too small gets new memory.
-    const size_t size = used_ * sizeof(Vertex);
+    const size_t size = used_ * sizeof(Vertex), begin = first * sizeof(Vertex);
     buffer_ = (buffer_ + 1) % kBuffers;
     gl_.BindBuffer(gl::kArrayBuffer, buffers_[buffer_]);
     if (size > buffer_sizes_[buffer_]) {
         buffer_sizes_[buffer_] = vertices_.size() * sizeof(Vertex);
         gl_.BufferData(gl::kArrayBuffer, static_cast<ptrdiff_t>(buffer_sizes_[buffer_]), nullptr, gl::kStreamDraw);
     }
-    gl_.BufferSubData(gl::kArrayBuffer, 0, static_cast<ptrdiff_t>(size), vertices_.data());
+    gl_.BufferSubData(gl::kArrayBuffer, static_cast<ptrdiff_t>(begin), static_cast<ptrdiff_t>(size - begin), vertices_.data() + first);
 }
 
 // --- Order -----------------------------------------------------------------------------------------------------------

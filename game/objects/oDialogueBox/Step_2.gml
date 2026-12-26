@@ -1,4 +1,4 @@
-if(IsMenu && (input_check_pressed(NovaVerb_Back) || keyboard_check_pressed(vk_escape))){
+if(IsMenu && NovaAnswer_Declines()){
 	global.DB_ExitCode = 0;
 	ScriptNext = false;
 	Status = DialogueBoxStatus.Close;
@@ -44,17 +44,19 @@ if(ScriptNext){
 					DialogueArray = SplitStrToArray(DialogueStr, "\\");
 				}else if(string_count("^", DialogueStr) > 0){
 					Title = SplitStrToArray(DialogueStr, "^");
-					DialogueArray = SplitSentenceToArray(Title[1], global.Font_Blue, SurfaceW);
+					DialogueArray = NovaMessage_BreakLines(Title[1], global.Font_Blue, SurfaceW, 2);
 					array_insert(DialogueArray, 0, Title[0]);
-				}else DialogueArray = SplitSentenceToArray(DialogueStr, global.Font_Blue, SurfaceW) ;
+				}else DialogueArray = NovaMessage_BreakLines(DialogueStr, global.Font_Blue, SurfaceW);
 
 				NovaTitle = string_count("\\", DialogueStr) == 0 && string_count("^", DialogueStr) > 0;
-				NovaMessage_KeepTogether(DialogueArray, ScriptCode != DBScriptCode.Dialogue && ScriptCode != DBScriptCode.Dialogue_NoSound);
+				var _Asks = ScriptCode != DBScriptCode.Dialogue && ScriptCode != DBScriptCode.Dialogue_NoSound;
+				NovaMessage_KeepTogether(DialogueArray, _Asks);
 				LinesLeft = array_length(DialogueArray);
 				SurfaceH = 0;
 				SurfaceY = 0;
 				SurfaceShiftDelay = 4;
-				InputChoice = NovaMessage_FirstAnswer(id);
+				if(_Asks) InputChoice = NovaMessage_FirstAnswer(id);
+				if(ScriptCode == DBScriptCode.Dialogue_Buy) NovaOffers = true;
 				Status = DialogueBoxStatus.InitFirstLines;
 				break;
 
@@ -113,7 +115,7 @@ switch(Status){
 
 	case DialogueBoxStatus.NextLineWait:
 
-			var Key = IsMenu ? input_check_pressed(NovaVerb_Confirm) : (input_check_pressed("sword") || input_check_pressed("action"));
+			var Key = NovaAnswer_GoesOn();
 
 			if(LinesLeft <= 3){
 				switch(ScriptCode){
@@ -132,12 +134,15 @@ switch(Status){
 
 						break;
 					case DBScriptCode.Dialogue_Buy:
+						Status = DialogueBoxStatus.Input;
+						InputChoices = NovaAnswer_HasInfo() ? 3 : 2;
+						break;
 					case DBScriptCode.Dialogue_ChessEnd:
 						Status = DialogueBoxStatus.Input;
 						InputChoices = 3;
 						break;
 				}
-				if(Status == DialogueBoxStatus.Input) InputDelay = NovaMessageReads; //whoever goes on through the text does not mean an answer that has just come
+				if(Status == DialogueBoxStatus.Input) NovaAnswer_Begin();
 
 			}else{
 				if(Key) Status = DialogueBoxStatus.ShiftLine;
@@ -177,12 +182,11 @@ switch(Status){
 			break;
 		}
 
-		//B is "No" and "Cancel", as it is "Back" on every page. It used to take the chosen answer like A, and the first one is "Yes" or "Buy".
-		//Not the button of the sword: on a keyboard that one is Ctrl, which confirms everywhere, and Alt and Escape go back
-		var _Back = !IsMenu && (input_check_pressed(NovaVerb_Back) || keyboard_check_pressed(vk_escape));
+		//B and Escape are "No" and "Cancel", and the button that has opened the question takes the chosen answer (NovaAnswer.gml)
+		var _Back = !IsMenu && NovaAnswer_Declines();
 		if(_Back) InputChoice = (ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 0 : 1);
 
-		if(_Back || input_check_pressed(NovaVerb_Confirm)){
+		if(_Back || NovaAnswer_Takes()){
 			ScriptPos = Script[# 2 + InputChoice, ScriptPos];
 			ScriptNext = true;
 			exit;

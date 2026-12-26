@@ -1,5 +1,6 @@
 // What stands under the open sky of the village, built from shapes (modeller.h) in the colours of the paint box: guardians of stone and graves
-// (village_stone.cpp), the weathercock and the gate of the square (village_square.cpp), troughs, benches, fences and palisades (village_wood.cpp).
+// (village_stone.cpp), the weathercock and the gate of the square (village_square.cpp), troughs, benches, fences and palisades (village_wood.cpp), and
+// what lies in the desert (village_bones.cpp).
 //
 // Plain functions, so they can be tested by themselves.
 #pragma once
@@ -18,12 +19,15 @@ struct VillageBody {
     bool round;
     bool seat = false;  // Somebody sits in its middle, and has brushed the snow off it.
     VillageModel frozen = nullptr;  // what it is in winter instead, if there is water in it
+    VillageModel around = nullptr;  // small things beside it, over which one walks
+    int early = 0;                  // so many rows before its foot it comes in the order of drawing
 };
 // nullptr if that piece has none.
 const VillageBody* find_village_body(int column, int row);
 const VillageBody* find_stone_body(int column, int row);
 const VillageBody* find_square_body(int column, int row);
 const VillageBody* find_wooden_body(int column, int row);
+const VillageBody* find_bones(int column, int row);
 
 // One stake of a palisade, so many tiles high in the game's picture. Its foot is at 0.
 void add_stake(Modeller& to, int rows, int seed);

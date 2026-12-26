@@ -51,7 +51,7 @@ constexpr const char* kIsAsTold = "uniform vec4 Belongs;\nvec4 what_is_it() { re
 // Level with stones on it is the top of a wall, or a ledge around a lower floor.
 constexpr const char* kIsRelief = R"(
 vec4 what_is_it() {
-    if (Wet.x > 0.0 && face.z > 0.93 && texture2D(Water, OnWater.xy + world.xy * OnWater.zw).r > 0.5) return vec4(LIQUID, 1.0);
+    if (Wet.x > 0.0 && face.z > 0.93 && (lies > 0.5 ? hollow > 0.0 : texture2D(Water, OnWater.xy + world.xy * OnWater.zw).r > 0.5)) return vec4(LIQUID, 1.0);
     if (normalize(face).z < 0.6) return vec4(WALL, 1.0);
     return vec4(drawn.z > 0.5 ? TOP : GROUND, 1.0);
 }

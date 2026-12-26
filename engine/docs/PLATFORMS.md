@@ -12,8 +12,8 @@ The app has one folder of its own, called DATA here:
 | --- | --- |
 | `zeldadoi.port` | The original as PortMaster publishes it, 104,829,399 bytes, the same file on every device. The program reads the game's files out of it and never changes it |
 | `savedata/` | Saves, settings and everything else the game writes. Beside the settings `statistics.txt`, if somebody has said Yes to the [statistics](#statistics) and something waits for a network |
-| `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again |
-| `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too |
+| `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again, and the start after a crash makes them again too |
+| `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too. Players send us this file, so [no line says who they are](#what-a-device-says) |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 
 DATA is the first of these that fits:
@@ -25,6 +25,8 @@ DATA is the first of these that fits:
 3.0.0-beta.1 had other names for these places: `beyond` for the last one on a PC, `Saves/NovaAdventureStep/` for the saves on Android, and `zeldadoi-beyond` for the folder on a handheld. When a player opens a later version for the first time, it gives what is there the new names, as long as nothing else has them (`rename_places_of_beta`). That goes away with 3.0.0.
 
 The program starts in the full screen, or in a window if the player has chosen that (`savedata/options.ini`, `[Display] FullScreen`). What they want of a [display with HDR](HDR.md) stands there too, and counts from the first picture on. Two programs with the same DATA do not disturb each other: one loads the original, the other waits for it.
+
+One program at a time plays with the same saves, or each would put its own over those of the other. It holds the folder `savedata/` until its last file is on the disk (`FolderLock`, `Home::open`). A second one waits two seconds, because the first may only just be ending. Then it says "Dungeons of Infinity and Beyond is already open." in a box of the system and ends, and nothing has changed, not even the log. Three things never keep anybody from playing: a disk that knows no locks, a system that has no such boxes, which are the handhelds (there the first one most likely hangs, so the second goes on, and its log says so), and one that has crashed, because the system lets its lock go. `--version`, with which a new version shows that it runs, `--hidden`, `--benchmark` and `beyond FOLDER` ask for nothing. The browser has [a lock of its own](#the-first-start).
 
 With `beyond FOLDER`, as in the tests, FOLDER holds the game, nothing is loaded from the network, and the saves go where `--saves` says.
 
@@ -43,10 +45,13 @@ While the game file is read, which takes a few seconds on a handheld, the same p
 
 The browser is different: the page there has to have a button, because only a tap allows sound and the full screen. So the page loads the original (in two halves, from a server that allows it) and keeps the files that the game needs in its database. The program's own page never appears there. What the page and the program have to do with each other:
 
-- The page puts the game into `/game`, the packed additions into `/beyond.pack`, and starts the program with `--saves /NAME /game`. The name is that of the database with the saves (`IDBFS`), and the program looks after it by itself.
+- The page puts the game into `/game`, the packed additions into `/beyond.pack`, and starts the program with `--saves /NAME /game`. The name is that of the database with the saves (`IDBFS`), and the program looks after it by itself. Of the options in its address (`?option=--time`) the page only hands on `--time` and `--mute`.
+- One tab plays at a time, or each would put its saves over those of the other. Before the program starts, the page asks the browser for a lock with the name of the database (`navigator.locks`). While another tab has it, **Play here** takes it from there. The tab that has lost it stores nothing any more and loads itself again, which ends the program. A browser without such locks plays in every tab.
 - The picture is `<canvas id="canvas">`, which the page lays over the whole window. The program gives it as many pixels as the display has.
 - As soon as the game shows its pictures the program calls `Module.onOpened`, if the page has it. Until then the page shows that the game is opening. The title begins black, so a page that becomes dark at that moment goes over into it without a seam.
 - At the end `Module.onExit` gets the exit code. With 0 the page goes back to its beginning, otherwise it shows the last line that the program wrote.
+- `Module.onUnsaved` hears whether the player would lose a part of the adventure by closing the page (`beyond_unsaved` in `NovaSaves.gml`). Only then the browser asks. SDL would end the program with the same event, so the page never lets it through.
+- **Keys** all belong to the game. It asks for no text, so SDL keeps each of them from the browser (`Keyboard::start`): ALT with an arrow would go back, CTRL with S save the page and TAB choose its next button. Only CTRL with W, N, T or TAB cannot be kept, and CTRL is the sword and W a step. Therefore the question before the page goes, and no sign names CTRL there to who walks with W (`NovaKey_ControlLeaves`). In a full screen that the page has asked for, Chrome and Edge give the game these too, and ESC with `navigator.keyboard.lock`. The full screen of the browser itself is another one, so the page takes F11 for its own.
 
 ## Updates
 
@@ -77,6 +82,7 @@ The browser is different: the page there has to have a button, because only a ta
 - On Linux the program is the AppImage that the player has opened, under the name that the player has given it. The runtime at its beginning says which file that is (`APPIMAGE`) and where it shows its contents (`APPDIR`), and the running program has to lie there: whoever starts something from another AppImage hands both on. If this one had to be unpacked, because nothing can be mounted here, the new one is told to do so, too. A program that lies in the open, because somebody has unpacked the AppImage or built it, installs nothing. Then `"install"` opens the page of the release.
 - On Windows both copies, the installed one and the one out of the ZIP, load the ZIP. The list of installed programs says the version that Setup has brought (`DisplayVersion` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dungeons of Infinity and Beyond`), so every start corrects it if `InstallLocation` is the folder of this program (`tell_windows`). Setup and the uninstaller know by the mutex `DungeonsOfInfinityAndBeyond` whether the game runs.
 - A connection that breaks is taken up again three times where it stopped, like that of the original.
+- Two windows, each with saves of its own, can be open from the same file. Only one of them loads a new version (`FolderLock::take_file`), the other one says so.
 - The checksum is only worth something if the list comes from GitHub. So a device that cannot check certificates gets no new versions this way. That is also the answer if the program lies where it must not write. Its message then has the name of the folder.
 - RecompLauncher brings new versions by itself. It starts the program with `RECOMPLAUNCHER` in its environment. Then this page only says so, because otherwise two of them would replace the same file.
 - The Switch runs one program at a time, so nobody can try a new version there before it takes the place of the old one. [How it goes back](#the-switch) if it does not work.
@@ -151,7 +157,7 @@ The names come from the system:
 | Switch | "Horizon 19.0.1", and "with Atmosphere" if that is there | "Nintendo Switch", "Nintendo Switch Lite" or "Nintendo Switch OLED" |
 | Browser | Its name and version, and the kind of system | |
 
-Nothing of it says who the player is. There are no numbers of a single device, no name of an account and none that somebody gave to a computer or a phone. Where a path would tell the name, in the first line of the log and in everything that is copied, `~` stands for the home folder.
+Nothing of it says who the player is. There are no numbers of a single device, no name of an account and none that somebody gave to a computer or a phone. Where a path would tell the name, in every line of the log and in everything that is copied, `~` stands for the home folder, and for its name in other paths, like that of a USB stick (`without_home`).
 
 | Function | |
 | --- | --- |
@@ -177,7 +183,7 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 
 `Options > Display > Frame rate` puts it into the upper left corner of the picture. It belongs to the device: `FrameRate` under `[Display]` in `options.ini`, 0 off, 1 on, 2 with details.
 
-- **On** is one number, the pictures that came to the display in the last second. Only new ones count. The game makes 60 a second, and a display that is faster shows each of them several times, so 60 is all there is on every display.
+- **On** is one number, the pictures that came to the display in the last second. Only new ones count. The game makes 60 a second, and that is all there is on most displays. A faster one shows each of them several times, or with *Smooth motion* also those [between two steps](SYSTEM.md#pictures-between-two-steps): 120 at 120 Hz.
 - **Details** adds the longest time between two of them in that second, the last two seconds as a line, and what is drawn now: the quality and the pixels of its scene. The line has a stroke for each picture. One that came late, more than half a refresh later than this display wants it (`Clock::late_after`), is orange and higher the longer it took. It leaves the room of the pictures that are missing.
 - Numbers change twice a second. That second is an exact one: the part of a picture at its beginning counts as a part, so an even game says 60 and not 59 and 61 in turns.
 
@@ -199,7 +205,7 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 - **It is drawn as the player has set it.** *Automatic* stays with the quality and the pixels that it has when the journey begins (`QualityChoice::hold`).
 - **Nothing gets ready in front of the player.** Behind the first page the shaders are translated and the place of the title goes its whole way once. A room is made in the dark between two places, under the name of the next one, and is shown when the view has everything for it. While the hero is there no other room gets ready (`Workshop::stay`), because he goes through no door.
 - **What counts** is the time from one picture to the next while a place is shown (`Benchmark`, `library/benchmark.h`). *In the slowest hundredth* is how many pictures a second there would be if all took as long as the slowest hundredth of them. A display with 165 Hz cannot show 60 pictures evenly, so all that came in time count as equally long there. *Longest* is the longest wait of a place.
-- **To draw one:** no display shows more pictures than the game makes, so they do not say what a device has left. For that the last picture of every place is drawn again and again in the dark, as when the program chooses a quality (`SteadyTime`). The page has the mean of all places.
+- **To draw one:** there is one picture for each step and none [in between](SYSTEM.md#pictures-between-two-steps), also on a fast display, so they do not say what a device has left. For that the last picture of every place is drawn again and again in the dark, as when the program chooses a quality (`SteadyTime`). The page has the mean of all places.
 - **The sentence** (`judge`) says whether that was smooth, and what would be better for this device. The place that takes the longest decides. A quality is only recommended if `QualityChoice` would find time for it, and a button sets it. If neither the graphics chip nor the program had too much to do, it says that something else kept the device busy.
 - **Nothing of the player's is touched.** The save folder takes no changes until the end (`Files::seal`). Who travels is a player of his own behind those of the file, so records, counts and hints that have been seen are his. `NovaBench_Keep` has everything else that a journey changes, and puts it back. The game's dice lie as before, nothing vibrates, and no statistics are sent. If a mistake in a script ends the journey, the program ends, because nobody may go on playing where nothing is written.
 
@@ -274,7 +280,46 @@ What differs in the build:
 AppImage's own program and behind it a compressed picture of a folder, put together by `app_image` in `platforms/build.py`. In the folder are the program, its `.desktop` and icon for a desktop, the licences, and `recomplauncher.json`, because RecompLauncher unpacks the file and starts what lies in it. The window takes its picture from there, too (`app_image_icon`): a desktop knows those of installed programs only.
 
 - The player's system mounts the picture with FUSE. That needs nothing but `/dev/fuse` and `fusermount3` or `fusermount`, which desktops have. The first process becomes the game itself.
+- **The folder can be gone before the game.** A second process of the runtime shows it (`squashfuse`), and the system reads a page of the program from there when somebody needs it for the first time. Steam's "Exit game" sends SIGTERM to all processes at once, and so does a computer that shuts down. The next new page then was a crash (SIGBUS), often before everything was saved. So the program takes all of its pages into memory of its own while it starts, in a thread beside everything else (`system/own_pages.h`): 29 MB, in about 70 milliseconds here, and the start takes no longer for it, because the pages are read ahead. When the game begins they are there. Before that there is nothing to lose, and a page that is missing just ends the program, with a line in the log. Where the system forbids such memory (SELinux can, and `PR_SET_MDWE`) the log says so. Then the pages are only read ahead, and could be lost when memory gets short. `tests/platforms/start.py` ends both processes at once, and takes a walk without the folder.
 - Without FUSE it says so and ends. `--appimage-extract-and-run` as a word or `APPIMAGE_EXTRACT_AND_RUN=1` in the environment let it unpack itself into `/tmp/appimage_extracted_` with the MD5 of the file behind that. The folder stays there, by a mistake of the version from 20251108.
+
+### The list of apps
+
+Setup for Windows puts a link into the start menu. Nobody does that for an AppImage, so on a Linux desktop the program does it itself (`app/app_list.h`): GNOME, KDE and the desktop mode of a Steam Deck then have the game with its picture among their apps. Nothing asks and nothing tells. `Options > Game > App list` takes it out again and keeps it out (`AppList` below `[Preferences]` in `options.ini`).
+
+It writes two files in `$XDG_DATA_HOME`, or `~/.local/share` without that, and calls no other program:
+
+- `applications/io.github.saschb2b.beyond.desktop`, with the words of the `.desktop` that lies in the AppImage. `Exec` starts the file that the player has opened. `TryExec` names it too, so the desktop leaves the entry out as soon as that file is gone. `X-DungeonsOfInfinityAndBeyond-Version` says that the entry is ours and which version has written it.
+- `icons/hicolor/256x256/apps/io.github.saschb2b.beyond.png`. `Icon` has its whole path, because a desktop with a list of its pictures (`icon-theme.cache`) may not find a new one by its name.
+
+**For whom.** For somebody who opens the AppImage of a release without any option, with the saves in the place that the system has for them. Not for a copy with `savedata/` beside it, a build called `dev`, a program that RecompLauncher has unpacked, inside Flatpak or Snap, or with AppImage's own portable home. Everywhere else the row is not in the options.
+
+**When.** When the title is there, so whoever gives up during the download has nothing left behind. All of it happens in a thread beside the game. With 500 other entries the first start needs 7 ms for that, 50 ms if they have to come from the disk, and every later one 0.01 ms. If something is wrong, `log.txt` has one line about it.
+
+**Whose entry it is:**
+
+| What is there | What the program does |
+| --- | --- |
+| Nothing | It writes its entry |
+| Ours, for this file and by this version | Nothing |
+| Ours, for this file and by another version | It writes the entry anew. What the player has put around the file in `Exec` stays |
+| Ours, for a file that is gone | The entry starts this file now. So it goes along when the player moves the file and opens it there |
+| Ours, for another file that is still there | Nothing, unless this program is newer |
+| Ours, hidden by the player (`NoDisplay`, `Hidden`) | Nothing |
+| Another one that starts this file, by AppImageLauncher, Gear Lever or the player | Nothing. If ours leads nowhere, it goes. Otherwise there is no row in the options |
+| A file with our name but without our mark, or a link | Nothing, and there is no row in the options |
+| Off | What has our mark goes, and our picture with it |
+
+**Paths.** The specification can write every path, but the desktops do not read them all. GNOME (GLib 2.88) and KDE (KF 6) start files with spaces, quotes, `$`, backticks, backslashes, umlauts and emoji in their paths, as `system/desktop_entry.h` writes them, but none with a `%`. `=` is forbidden, and a name that is no UTF-8 has no place in the file. With such a path there is no entry. Without FUSE the entry also says `--appimage-extract-and-run`.
+
+**The window** belongs to the entry, so its picture stands in the bar, and once instead of twice if the player has pinned it. A desktop finds the entry by what the window calls itself: its class on X11, its app id on Wayland. SDL takes the name of the program for both, and `StartupWMClass` in the entry says the same. That is enough for GNOME, and it is what the entries of others know. KDE on Wayland only finds the picture if the app id is the name of the entry's file, so the window calls itself `io.github.saschb2b.beyond` there if our entry is there when the program starts, from the second start on.
+
+| Function | |
+| --- | --- |
+| `beyond_app_list()` | Whether the choice does something here. Only then the options have the row |
+| `beyond_app_list_choose(on)` | The player has chosen. It happens at once |
+
+`BEYOND_APP_LIST=FOLDER` in the environment stands for `~/.local/share`, also in a start with options, so no test needs the real home. The walk `app-list` of `tools/tour.py` plays with the row, and `tests/platforms/start.py` opens a real AppImage in a home of its own, moves it, and lets GNOME's reader look at the entry.
 
 ## The Switch
 

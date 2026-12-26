@@ -24,7 +24,7 @@ function NovaReturn_Begin() {
         hurries: false,
         black: 0,         // steps in the dark
         misses: true,     // whether the game's first picture still needs something
-        last: NovaFlight_KeepLast(), who: NovaMenu_Hero(), from: view, seen: global.NovaScreen,
+        last: NovaFlight_KeepLast(), who: NovaMenu_Hero(), from: view,
     };
     PlaceStays = true;
     NovaPassage_Begin(NovaReturn_Step, NovaReturn_DrawPlace, NovaReturn_Show);
@@ -34,12 +34,13 @@ function NovaReturn_Step() {
     var way = global.NovaReturn;
     if (way.steps == 0) Time_PauseStart();
     way.steps++;
-    if (way.steps > 10 && NovaFlight_Pressed()) way.hurries = true;
+    if (way.steps > 10 && NovaAnything_Pressed()) way.hurries = true;
     if (way.hurries) way.pace = min(way.pace + 0.004, 1 / NovaReturn_Short);
     var before = way.part;
     way.part = min(1, before + way.pace);
     if (before < NovaReturn_Dark && way.part >= NovaReturn_Dark) NovaTitleRain_Fade((1 - way.part) / way.pace + NovaReturn_Black);
     if (way.part < 1) return NovaPassage_Stands;
+    NovaTouch_Fill(false);
     way.black++;
     if (way.black <= NovaReturn_Black || (way.misses && way.black < NovaFlight_Most)) return NovaPassage_Stands;
     if (surface_exists(way.last)) surface_free(way.last);
@@ -62,7 +63,7 @@ function NovaReturn_View(way) {
     x += 31 * exp(-sqr((y - 1031) / 140));
     // The hole itself is too close at the end to say where it looks, so that is a place further behind it
     var deep = NovaVista_HoleY - 250, off = from.tilt - darctan2(from.eye_y - deep, from.eye_z - 13);
-    var view = NovaVista_Look(x, y, z, darctan2(y - deep, z - 13) + off * (1 - NovaTitle_Smooth(0, 0.8, part)), lerp(from.lens, 1.5, part), way.seen);
+    var view = NovaVista_Look(x, y, z, darctan2(y - deep, z - 13) + off * (1 - NovaTitle_Smooth(0, 0.8, part)), lerp(from.lens, 1.5, part), NovaScreen_In(window_get_width(), window_get_height()));
     var sharp = NovaTitle_Smooth(0, 40, way.steps);
     view.first = lerp(from.first, view.first, sharp);
     view.last = lerp(from.last, 1, sharp);

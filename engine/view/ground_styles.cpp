@@ -361,7 +361,7 @@ constexpr Style make(int kind) {
             to = soft(Style::kPiece);
             to.moves = static_cast<uint8_t>(1 + kind - Style::kPieces);
             return to;
-        case Style::kSwitch: case Style::kSwitchDown: case Style::kWarp: return soft(Style::kPiece);
+        case Style::kSwitch: case Style::kSwitchDown: case Style::kSunk: case Style::kWarp: return soft(Style::kPiece);
         case Style::kRug: return cloth(Style::kCloth, {0x926d43, 0x614630, 0xab8654, 0x75583e, 0, true});
         case Style::kRugHem: return cloth(Style::kHem, {0x926d43, 0x614630, 0xab8654, 0x75583e, 0, true});
         case Style::kArcade: return cloth(Style::kCloth, kDusk);

@@ -853,6 +853,7 @@ function Inventory_UseItem(_Slot, _FromInventory){
 			var _MagicUsed = MagicUse(8);
 			if(_MagicUsed == 0){
 				_Error = true;
+				NovaStatus_AskMagic();
 			}else{
 
 				switch(_ItemIndex){
@@ -864,24 +865,15 @@ function Inventory_UseItem(_Slot, _FromInventory){
 						audio_play_sound(Sound_HealthRefill, 1, false);
 						break;
 					case Ring.Rupees:
-						if(!Item_Consume(ItemClass.Rupee, 0, Ring_RupeeAmount)){
+						if(!Item_CanAddRupees() || !Item_Consume(ItemClass.Rupee, 0, Ring_RupeeAmount)){
 							_Error = true;
 							break;
 						}
 						audio_play_sound(Sound_RupeeGet, 1, false);
 						break;
 					case Ring.Bombs:
-
-						if(global.Inventory.ItemData[ItemClass.BombBag].Owns[0])
-							var _Added = Item_Consume(ItemClass.Bombs, 0, Ring_BombAmount);
-						else{
-							var _Added = Inventory_Add(ItemClass.Bombs, 0, Ring_BombAmount);
-						}
-
-						if(!_Added){
-							var _DropPos = Item_DropPos();
-							ItemDrop(_DropPos[0], _DropPos[1], ItemClass.Bombs, 0, Ring_BombAmount, ItemFrom.Inventory);
-						}
+						//into the bag for bombs if he has it. If there is no room for one more he keeps his magic
+						if(!Inventory_Add(ItemClass.Bombs, 0, Ring_BombAmount)) _Error = true;
 						break;
 
 					case Ring.Arrows:
@@ -890,10 +882,7 @@ function Inventory_UseItem(_Slot, _FromInventory){
 						else{
 							var _Added = Inventory_Add(ItemClass.Arrows, 0, Ring_ArrowAmount);
 						}
-						if(!_Added){
-							var _DropPos = Item_DropPos();
-							ItemDrop(_DropPos[0], _DropPos[1], ItemClass.Arrows, 0, Ring_ArrowAmount, ItemFrom.Inventory);
-						}
+						if(!_Added) _Error = true; //no room for one more, as with the bombs
 						break;
 				}
 
@@ -919,6 +908,7 @@ function Inventory_UseItem(_Slot, _FromInventory){
 				with(oLink) UpdateState(LinkState.Powder);
 			}else{
 				_Error = true;
+				NovaStatus_AskMagic();
 			}
 			break;
 
@@ -968,6 +958,7 @@ function Inventory_UseItem(_Slot, _FromInventory){
 				with(oLink) instance_create_layer(x, y, "ObjsHigher_" + GetFloorLevelString(FloorLevel), oMedallion);
 			}else{
 				_Error = true;
+				NovaStatus_AskMagic();
 			}
 			break;
 
@@ -984,6 +975,7 @@ function Inventory_UseItem(_Slot, _FromInventory){
 				}
 			}else{
 				_Error = true;
+				NovaStatus_AskMagic();
 			}
 			break;
 

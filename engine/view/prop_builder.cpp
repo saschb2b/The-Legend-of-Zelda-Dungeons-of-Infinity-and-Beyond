@@ -326,14 +326,19 @@ void PropBuilder::add_beam(const std::vector<Corner>& corners) {
     props_.beams.push_back(beam);
 }
 
-void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, const Order& order, double x, double y, double z, bool mirrored) {
+void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, Order order, double x, double y, double z, bool mirrored) {
     const double top = y - (piece.height + piece.under) * kTile, wide = piece.width * kTile;
     const auto place = [&](double across) { return x + (mirrored ? wide - across : across); };
-    std::vector<Corner> corners;
-    Modeller to(space_on_floor(x, top, z, 0, 0), leaves_, corners);
-    const VillageModel model = props_.snows && body.frozen ? body.frozen : body.model;
-    model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
-    if (mirrored) turn(x + wide / 2, corners);
+    const auto build = [&](VillageModel model) {
+        std::vector<Corner> corners;
+        Modeller to(space_on_floor(x, top, z, 0, 0), leaves_, corners);
+        model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
+        if (mirrored) turn(x + wide / 2, corners);
+        return corners;
+    };
+    if (body.around) add_body({order.group, row_of(top)}, build(body.around));
+    order.row -= body.early;
+    const std::vector<Corner> corners = build(props_.snows && body.frozen ? body.frozen : body.model);
     SnowCap cap;
     if (body.seat) cap.much = [&](const Vector& at) { return std::clamp((std::fabs(at.x - place(body.x)) + 0.9 * std::sin(at.y * 1.1 + at.x * 0.3) - 6.8) / 1.6, 0.0, 1.0); };
     add_body(order, corners, cap);

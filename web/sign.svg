@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 1.5 64 64">
+  <!-- The sign of the game for small sizes. The large one: platforms/sign.svg -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="24" x2="40" y1="19" y2="60"><stop offset="0" stop-color="#fff6d4"/><stop offset="0.42" stop-color="#ffcf6b"/><stop offset="1" stop-color="#bf6d25"/></linearGradient>
+    <linearGradient id="m" gradientUnits="userSpaceOnUse" x1="14" x2="50" y1="4" y2="60"><stop offset="0" stop-color="#ffd987"/><stop offset="0.35" stop-color="#dd9a44"/><stop offset="0.7" stop-color="#a9622a"/><stop offset="1" stop-color="#7a4120"/></linearGradient>
+    <radialGradient id="t" gradientUnits="userSpaceOnUse" cx="32" cy="44.5" r="18"><stop offset="0" stop-color="#ffe7a6"/><stop offset="0.22" stop-color="#f0a94c"/><stop offset="0.42" stop-color="#a0522c"/><stop offset="0.68" stop-color="#4a2634"/><stop offset="1" stop-color="#1d1730"/></radialGradient>
+    <radialGradient id="w" gradientUnits="userSpaceOnUse" cx="32" cy="44.5" r="14.4"><stop offset="0" stop-color="#fffdf0"/><stop offset="0.3" stop-color="#fff0b8" stop-opacity="0.75"/><stop offset="0.62" stop-color="#ffc765" stop-opacity="0.26"/><stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="#1a0f12" stroke="#1a0f12" stroke-width="4.6" stroke-linejoin="round" d="M3 60V7H11.5V15H19.5V7H28V15H36V7H44.5V15H52.5V7H61V15V60z"/>
+  <path fill="url(#m)" d="M3 60V7H11.5V15H19.5V7H28V15H36V7H44.5V15H52.5V7H61V15V60z"/>
+  <path fill="#1a0f12" d="M10.5 60V39C10.5 27.13 20.13 17.5 32 17.5S53.5 27.13 53.5 39V60z"/>
+  <path fill="url(#g)" d="M12 60V39C12 27.95 20.95 19 32 19S52 27.95 52 39V60z"/>
+  <path fill="url(#t)" d="M17 60V39C17 30.72 23.72 24 32 24S47 30.72 47 39V60z"/>
+  <path fill="#744535" d="M17 60L47 60L45.82 58.78L18.18 58.78z"/>
+  <path fill="#352028" d="M18.18 58.78L45.82 58.78L45.1 58.04L18.9 58.04z"/>
+  <path fill="#865c46" d="M18.9 58.04L45.1 58.04L43.92 56.82L20.08 56.82z"/>
+  <path fill="#4c302c" d="M20.08 56.82L43.92 56.82L43.2 56.07L20.8 56.07z"/>
+  <path fill="#997257" d="M20.8 56.07L43.2 56.07L42.02 54.86L21.98 54.86z"/>
+  <path fill="#624030" d="M21.98 54.86L42.02 54.86L41.3 54.11L22.7 54.11z"/>
+  <path fill="none" stroke="#1a0f12" stroke-width="1.5" d="M17 60V39C17 30.72 23.72 24 32 24S47 30.72 47 39V60"/>
+  <path fill="#b5763a" d="M19.6 54.11V41.09C19.6 34.24 25.15 28.69 32 28.69S44.4 34.24 44.4 41.09V54.11z"/>
+  <path fill="url(#t)" d="M22.7 54.11V41.09C22.7 35.95 26.86 31.79 32 31.79S41.3 35.95 41.3 41.09V54.11z"/>
+  <path fill="#b08e6d" d="M22.7 54.11L41.3 54.11L40.2 52.98L23.8 52.98z"/>
+  <path fill="#7e5434" d="M23.8 52.98L40.2 52.98L39.53 52.28L24.47 52.28z"/>
+  <path fill="#cbb087" d="M24.47 52.28L39.53 52.28L38.44 51.15L25.56 51.15z"/>
+  <path fill="#a06c3a" d="M25.56 51.15L38.44 51.15L37.77 50.46L26.23 50.46z"/>
+  <path fill="none" stroke="#1a0f12" stroke-width="1.02" d="M22.7 54.11V41.09C22.7 35.95 26.86 31.79 32 31.79S41.3 35.95 41.3 41.09V54.11"/>
+  <path fill="none" stroke="#ffd68a" stroke-width="0.75" d="M22.14 54.11V41.09C22.14 35.65 26.56 31.23 32 31.23S41.86 35.65 41.86 41.09V54.11"/>
+  <path fill="#eaa94c" d="M24.31 50.46V42.39C24.31 38.14 27.75 34.7 32 34.7S39.69 38.14 39.69 42.39V50.46z"/>
+  <path fill="url(#t)" d="M26.23 50.46V42.39C26.23 39.2 28.82 36.62 32 36.62S37.77 39.2 37.77 42.39V50.46z"/>
+  <path fill="#e6d2a1" d="M26.23 50.46L37.77 50.46L37.09 49.76L26.91 49.76z"/>
+  <path fill="#c28440" d="M26.91 49.76L37.09 49.76L36.67 49.33L27.33 49.33z"/>
+  <path fill="#fff0b8" d="M27.33 49.33L36.67 49.33L35.99 48.62L28.01 48.62z"/>
+  <path fill="#e09a45" d="M28.01 48.62L35.99 48.62L35.57 48.19L28.43 48.19z"/>
+  <path fill="none" stroke="#1a0f12" stroke-width="0.7" d="M26.23 50.46V42.39C26.23 39.2 28.82 36.62 32 36.62S37.77 39.2 37.77 42.39V50.46"/>
+  <path fill="none" stroke="#fff3cc" stroke-width="0.56" d="M25.89 50.46V42.39C25.89 39.01 28.62 36.27 32 36.27S38.11 39.01 38.11 42.39V50.46"/>
+  <path fill="#fffdf0" d="M27.23 48.19V43.19C27.23 40.56 29.37 38.42 32 38.42S36.77 40.56 36.77 43.19V48.19z"/>
+  <path fill="url(#w)" d="M17 60V39C17 30.72 23.72 24 32 24S47 30.72 47 39V60z"/>
+</svg>

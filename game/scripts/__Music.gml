@@ -84,7 +84,10 @@ function Music_InitData(){
 
 function Music_Play(_SongIndex, _Delay = 1){
 
-	if(oMusic.SongPlaying_Index == _SongIndex) exit; //that song index is already playing, so exit
+	//that song index is already playing, so exit. The one that a fade leads to is not playing yet
+	if(oMusic.SongPlaying_Index == _SongIndex && !(oMusic.Fade && oMusic.Fade_NextSongIndex != -1)) exit;
+
+	oMusic.Fade = false;
 
 	oMusic.SongIndexAssets = global.Music_SongAsset[_SongIndex];
 
@@ -111,9 +114,25 @@ function Music_Stop(){
 	oMusic.State = MusicState.Stopped;
 }
 
+//The song that is wished last always comes, and from the wish on SongPlaying_Index is that song. A wish for a loudness never takes a song away
 function Music_Fade(_FadeToGain = 0, _Frames = SongFadeLen_CameraTransition, NextSongIndex = -1){
 
-	if(oMusic.Fade) exit; //song is already fading so exit and let it finish
+	var _SongIsComing = oMusic.State == MusicState.Waiting || (oMusic.Fade && oMusic.Fade_NextSongIndex != -1);
+
+	if(NextSongIndex == -1){
+		if(_SongIsComing) exit; //it brings its own loudness
+	}else{
+		if(_SongIsComing && oMusic.SongPlaying_Index == NextSongIndex) exit;
+		if(oMusic.State != MusicState.Playing){ //nothing is playing that could fade out
+			Music_Play(NextSongIndex, 10);
+			exit;
+		}
+		oMusic.SongPlaying_Index = NextSongIndex;
+		if(oMusic.SongIndexAssets == global.Music_SongAsset[NextSongIndex]){ //it has not faded out yet, so it comes back
+			_FadeToGain = 1;
+			NextSongIndex = -1;
+		}
+	}
 
 	oMusic.Fade_Frames = max(_Frames, 1);
 	oMusic.Fade_ToGain = _FadeToGain;

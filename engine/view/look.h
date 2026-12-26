@@ -22,6 +22,7 @@ class FigurePage;
 class Kinds;
 class LampShade;
 class PlantPage;
+class ReturnedLight;
 class ShadeMaps;
 struct Stage;
 
@@ -36,10 +37,12 @@ struct Frame {
     const PlantPage& plants;           // empty where every leaf is drawn
     const ShadeMaps& shades;           // what stands still in the rooms keeps from their floors
     const LampShade& fires;            // and what of the light of lamps
+    const ReturnedLight& returned;     // and what walls and floors throw back
     int flat = 0;                      // the canvas with the flat pictures
     Density density;                   // of the scene
     float time = 0;                    // counts the steps of the game (passed.h)
-    double link_x = 0, link_y = 0;     // where the player walks
+    double link_x = 0, link_y = 0;     // where the player walks,
+    double walked_x = 0, walked_y = 0;  // and where he is seen, which is the same but for a picture between two steps (between.h)
     bool has_link = false;
     const Trail& trail;                // where he has walked
     const Kinds* kinds = nullptr;      // there if this picture only says what everything is

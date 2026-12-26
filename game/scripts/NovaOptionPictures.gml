@@ -5,8 +5,9 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
+    else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
     else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
-    else if (shown || row == "full_screen") NovaOptions_DrawModel(row, x, y, width, height);
+    else if (shown || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
 }
 
@@ -49,7 +50,7 @@ function NovaOptions_DrawGame(row, x, y, width, height) {
 #macro NovaModelPlan 16  // no floor: it has the last colours of NovaMapColors and a corner at the upper right
 
 // `height` follows the HD-2D option, so one sees the room rise. `key` says what `room` shows, `scene` has the hero in it
-global.NovaModel = {height: 1, full: 0, time: 0, key: "", detail: 0, room: -1, scene: -1};
+global.NovaModel = {height: 1, full: 0, listed: 0, time: 0, key: "", detail: 0, room: -1, scene: -1};
 
 // Shade and light for each quality. What the program chooses itself looks like "High" here
 global.NovaModelLooks = [[1, 0.8], [0.25, 0], [0.7, 0.3], [1, 0.8], [1, 1.3]];
@@ -158,7 +159,7 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
     var quick = passed > 250 ? 1 : 1 - power(0.82, passed * 0.06);
     model.height = lerp(model.height, global.NovaHDView, quick);
     if (abs(model.height - global.NovaHDView) < 0.01) model.height = global.NovaHDView;
-    if (row == "square_pixels" || row == "integer_scale" || row == "full_screen") {
+    if (row == "square_pixels" || row == "integer_scale" || row == "full_screen" || row == "app_list") {
         NovaUI_Fill(x, y, width, height, #15101D, 1, 2, 0.05);
         NovaOptions_DrawScreen(row, x, y, width, height, quick);
         return;
@@ -172,8 +173,10 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
 
 // The screen of this device in small, with the borders that the game has on it
 function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
-    var screen_w = row == "full_screen" ? 16 : max(1, display_get_gui_width());
-    var screen_h = row == "full_screen" ? 10 : max(1, display_get_gui_height());
+    var desk = row == "full_screen" || row == "app_list";
+    var game = NovaTouch_Part(); // it does not go on behind the buttons of a phone
+    var screen_w = desk ? 16 : max(1, game[2]);
+    var screen_h = desk ? 10 : max(1, game[3]);
     var fit = min((width - 14) / screen_w, (height - 34) / screen_h);
     var wide = screen_w * fit;
     var high = screen_h * fit;
@@ -184,13 +187,18 @@ function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
     NovaUI_Fill(x + width / 2 - 22, top + high + 9, 44, 4, #4A3E5C, 1, 1.4, 0.1);
     NovaUI_Fill(left - 3.5, top - 3.5, wide + 7, high + 7, #4A3E5C, 1, 2, 0.12);
     NovaUI_Fill(left, top, wide, high, c_black);
-    if (row != "full_screen") {
+    if (!desk) {
         var world = NovaWorldRect(screen_w, screen_h);
         NovaModel_Draw(left + world.x * fit, top + world.y * fit, world.w * fit, world.h * fit, NovaModelRoomH);
         return;
     }
-    // A window on the desk, or all of the screen
     var model = global.NovaModel;
+    if (row == "app_list") {
+        model.listed = lerp(model.listed, NovaOption_Get(row), quick);
+        NovaOptions_DrawApps(left, top, wide, high, model.listed);
+        return;
+    }
+    // A window on the desk, or all of the screen
     model.full = lerp(model.full, NovaOption_Get(row), quick);
     var part = lerp(0.58, 1, model.full);
     var window_w = wide * part;
@@ -205,6 +213,38 @@ function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
     NovaUI_Fill(window_x, window_y, window_w, window_h, c_black);
     var world_w = min(window_w, window_h * 4 / 3);
     NovaModel_Draw(window_x + (window_w - world_w) / 2, window_y, world_w, window_h, NovaModelRoomH);
+}
+
+// The apps of a computer as plain tiles, and in their middle the game. `listed` goes from 0 to 1 when it comes
+function NovaOptions_DrawApps(left, top, width, height, listed) {
+    static colours = [#4E6E90, #7A5C8A, #50806C, #90704C, #5C6494, #8A5866, #648050, #4A8088];
+    var size = 13, gap = 7, across = 5, down = 3;
+    NovaUI_Fill(left, top, width, height, #28304A, 1, 0, 0.12);
+    left += (width - across * size - (across - 1) * gap) / 2;
+    top += (height - down * size - (down - 1) * gap) / 2;
+    for (var i = 0; i < across * down; i++) {
+        if (i != across * down div 2) NovaUI_Fill(left + (i mod across) * (size + gap), top + (i div across) * (size + gap), size, size, colours[(i * 5) mod 8], 0.75, 3, 0.14);
+    }
+    if (listed < 0.02) return;
+    var big = 19 * listed;
+    var middle_x = left + 2 * (size + gap) + size / 2;
+    var middle_y = top + size + gap + size / 2;
+    NovaSoft_Draw(NovaSoft.Pool, middle_x - big, middle_y - big, 2 * big, 2 * big, #FFC060, 0.35 * listed);
+    NovaOptions_DrawGate(middle_x - big / 2, middle_y - big / 2, big);
+}
+
+// The gate of a castle, the sign of the game: a wall with four teeth, an arch, the way through it and the light at its end
+function NovaOptions_DrawGate(left, top, size) {
+    static arches = [[11.2, 11, #FFD47A], [8.6, 9.6, #4A2634], [4.4, 5.6, #FFF0B8]];
+    var part = size / 16;
+    for (var i = 0; i < 4; i++) NovaUI_Fill(left + i * 4.4 * part, top, 2.8 * part, 4 * part, #E8B060);
+    NovaUI_Fill(left, top + 2.4 * part, size, size - 2.4 * part, #B87038, 1, 0, 0.2);
+    for (var i = 0; i < 3; i++) {
+        var width = arches[i][0] * part;
+        var height = arches[i][1] * part;
+        NovaUI_Fill(left + (size - width) / 2, top + size - height, width, height, arches[i][2], 1, width * 0.32);
+        NovaUI_Fill(left + (size - width) / 2, top + size - height / 2, width, height / 2, arches[i][2]);
+    }
 }
 
 // ---- The stage
@@ -247,11 +287,18 @@ function NovaOptions_DrawHero(character, pose, px, py, scale, colour = c_white) 
     NovaFigure_Draw(character, pose, px, py, scale, 1, colour, 0.35);
 }
 
+// Everything on it has room above a stage of 96 units. On a phone, where the help stands below it, there are fewer
 function NovaOptions_DrawScene(row, x, y, width, height) {
-    var stage = NovaOptions_DrawStage(x, y, width, height);
-    var value = NovaOption_Get(row);
-    var px = stage.x;
-    var py = stage.y;
+    var stage = NovaOptions_DrawStage(x, y, width, height), part = min(1, height / 96);
+    NovaUI_Keep();
+    NovaUI_Shrink(stage.x * (1 - part), stage.y * (1 - part), part);
+    NovaOptions_DrawOnStage(row, stage.x, stage.y, height / part);
+    NovaUI_End();
+}
+
+// `py` is the ground of the stage, `height` that of the picture
+function NovaOptions_DrawOnStage(row, px, py, height) {
+    var value = NovaOption_Get(row), y = py - height * 0.72;
     switch (row) {
         case "item_messages":
             NovaOptions_DrawThing(sItem_Hookshot, 0, px, py, 2.2);

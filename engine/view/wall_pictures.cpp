@@ -30,7 +30,7 @@ const WallPicture kWallPictureTable[kWallPictures] = {
     {"sCurtain_Left_Open", WallPicture::kCut, WallFrame::kWest}, {"sCurtain_Right_Open", WallPicture::kCut, WallFrame::kEast},
     {"sCurtain_Top_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kNorth}, {"sCurtain_Bottom_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kSouth},
     {"sCurtain_Left_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kWest}, {"sCurtain_Right_Open_Secret", WallPicture::kCutOverDoor, WallFrame::kEast},
-    {"sNovaArcade_Neon_Keys", WallPicture::kNeon, WallFrame::kNorth}, {"sNovaArcade_Neon_Cucco", WallPicture::kNeon, WallFrame::kNorth},
+    {"sNovaArcade_Neon_Gates", WallPicture::kNeon, WallFrame::kNorth}, {"sNovaArcade_Neon_Cucco", WallPicture::kNeon, WallFrame::kNorth},
     {"sNovaArcade_Neon_Sword", WallPicture::kNeon, WallFrame::kNorth}, {"sNovaArcade_Neon_Heart", WallPicture::kNeon, WallFrame::kWest},
     {"sNovaArcade_Neon_Rupee", WallPicture::kNeon, WallFrame::kWest}, {"sNovaArcade_Neon_Boomerang", WallPicture::kNeon, WallFrame::kEast},
     {"sNovaArcade_Neon_Arrow", WallPicture::kNeon, WallFrame::kEast},

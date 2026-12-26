@@ -1,0 +1,164 @@
+#include "view/between.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "view/shown_part.h"
+
+namespace beyond {
+
+namespace {
+
+// What a moment shows is a list that is made anew for every picture. It is the same light as long as it is at the same place of that.
+bool is_same(const Glow& a, const Glow& b) { return a.shape == b.shape && a.on == b.on && a.light == b.light; }
+bool is_same(const Particle& a, const Particle& b) { return a.shape == b.shape && a.seed == b.seed; }
+
+template <class Point>
+bool is_near(const Point& a, const Point& b, double far) {
+    return std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y), static_cast<double>(a.z - b.z)) <= far;
+}
+
+Place mix(const Place& from, const Place& to, float part) { return {beyond::mix(from.x, to.x, part), beyond::mix(from.y, to.y, part), beyond::mix(from.z, to.z, part)}; }
+
+}  // namespace
+
+void Between::clear() {
+    last_.clear();
+    known_.clear();
+    ways_.clear();
+    spots_.clear();
+    has_last_ = is_back_ = false;
+    left_ = {};
+}
+
+void Between::number(std::vector<Stand>& stands) {
+    for (size_t i = 0; i < stands.size(); i++) {
+        stands[i].piece = 0;
+        for (size_t before = i; before-- > 0;) {
+            if (stands[before].instance != stands[i].instance) continue;
+            stands[i].piece = stands[before].piece + 1;
+            break;
+        }
+    }
+}
+
+Between::Known Between::describe(const Stand& stand) const {
+    Known known;
+    known.instance = stand.instance;
+    known.piece = stand.piece;
+    known.level = stand.level;
+    known.type = stand.type;
+    known.x = stand.x;
+    known.y = stand.y;
+    known.middle = stand.middle;
+    known.foot = stand.spot.foot;
+    known.aside = stand.spot.aside;
+    known.row = stand.spot.y;
+    known.z = stand.spot.z;
+    if (stand.drawing.count == 0 || stand.type->held) return known;
+    const Graphics::Extent extent = graphics_.extent_of(stand.drawing);
+    known.left = static_cast<double>(extent.part.left);
+    known.top = static_cast<double>(extent.part.top);
+    if (extent.whole) known.picture = graphics_.mark_of(stand.drawing, known.left, known.top).sum;
+    return known;
+}
+
+// The same picture is taken where it is seen, so that it glides as well if the game lets it bob up and down. Another one is somewhere else in its
+// frame, and there only the game knows the place. A thing moves over the floor, and its picture up and down before that.
+Between::Way Between::way_between(const Known& last, const Known& now, int steps) {
+    const bool is_link = now.type->strung || now.type->hovers;
+    double across = now.x - last.x, up = last.y - now.y;
+    if (is_link) across = now.middle - last.middle, up = last.foot - now.foot;
+    if (now.picture != 0 && now.picture == last.picture) across = now.left - last.left, up = last.top - now.top;
+    const Way way{(across + now.aside - last.aside) / steps, (now.row - last.row) / steps, (up + now.z + now.foot - last.z - last.foot) / steps};
+    return std::hypot(way.across, way.down, way.up) <= static_cast<double>(kFurthestStep) ? way : Way{};
+}
+
+template <class Point>
+bool Between::is_step(const Point& last, const Point& now) const {
+    return std::hypot(now.x - last.x, now.y - last.y) <= static_cast<double>(kFurthestStep) * passed_;
+}
+
+bool Between::learn(const std::vector<Stand>& stands, const TiltedCamera& camera, const Stage& stage, int passed) {
+    passed_ = std::max(passed, 1);
+    std::swap(known_, last_);
+    known_.clear();
+    ways_.assign(stands.size(), {});
+    left_ = {};
+    for (size_t i = 0; i < stands.size(); i++) {
+        const Known& now = known_.emplace_back(describe(stands[i]));
+        // Most are at nearly the same place in the order as before.
+        const auto is_it = [&](const Known& one) { return one.instance == now.instance && one.piece == now.piece && one.type == now.type; };
+        auto last = i < last_.size() && is_it(last_[i]) ? last_.begin() + static_cast<ptrdiff_t>(i) : std::find_if(last_.begin(), last_.end(), is_it);
+        if (last == last_.end() || last->level != now.level || stands[i].is_painted()) continue;
+        ways_[i] = way_between(*last, now, passed_);
+    }
+    const bool travels = has_last_ && is_step(camera_, camera) && goes_with_player();
+    last_camera_ = travels ? camera_ : camera;
+    camera_ = camera;
+    std::swap(last_stage_, newest_);
+    newest_ = stage;
+    if (!has_last_) last_stage_ = stage;
+    has_last_ = true;
+    return travels;
+}
+
+// Where the player is put somewhere else, the camera is as well. In a room that is hardly larger than the picture that is close.
+bool Between::goes_with_player() const {
+    const auto player_in = [](const std::vector<Known>& all) { return std::find_if(all.begin(), all.end(), [](const Known& one) { return one.type->hero; }); };
+    const auto last = player_in(last_), now = player_in(known_);
+    const bool was_there = last != last_.end(), is_there = now != known_.end();
+    return was_there && is_there ? is_step(*last, *now) : was_there == is_there;
+}
+
+void Between::look_back(float early, std::vector<Stand>& stands, TiltedCamera& camera) {
+    if (is_back_) {
+        for (size_t i = 0; i < spots_.size(); i++) stands[i].spot = spots_[i];
+        camera = camera_;
+        left_ = {};
+    }
+    is_back_ = early > 0 && has_last_ && ways_.size() == stands.size();
+    if (!is_back_) return;
+    spots_.clear();
+    const double steps = static_cast<double>(early);
+    for (size_t i = 0; i < stands.size(); i++) {
+        Spot& spot = stands[i].spot;
+        spots_.push_back(spot);
+        const Way& way = ways_[i];
+        spot.aside -= way.across * steps;
+        spot.y -= way.down * steps;
+        spot.z -= way.up * steps;
+        if (stands[i].type->hero) left_ = {way.across * steps, way.down * steps, way.up * steps};
+    }
+    const float part = 1 - early / static_cast<float>(passed_);
+    camera = TiltedCamera::on_the_way(last_camera_, camera_, static_cast<double>(part));
+    // A light that has gone further was put somewhere else.
+    constexpr double kFar = 24;
+    stage_ = newest_;
+    if (is_near(last_stage_.spot.at, newest_.spot.at, kFar)) {
+        stage_.spot = beyond::mix(last_stage_.spot, newest_.spot, part);
+        stage_.spot.at = mix(last_stage_.spot.at, newest_.spot.at, part);
+    }
+    for (size_t i = 0; i < stage_.glows.size() && last_stage_.glows.size() == stage_.glows.size(); i++) {
+        const Glow &last = last_stage_.glows[i], &now = newest_.glows[i];
+        if (is_same(last, now) && is_near(last.at, now.at, kFar)) stage_.glows[i].at = mix(last.at, now.at, part);
+    }
+    for (size_t i = 0; i < stage_.sparks.size() && last_stage_.sparks.size() == stage_.sparks.size(); i++) {
+        const Particle &last = last_stage_.sparks[i], &now = newest_.sparks[i];
+        if (!is_same(last, now) || !is_near(last, now, kFar)) continue;
+        const Place at = mix(Place{last.x, last.y, last.z}, Place{now.x, now.y, now.z}, part);
+        stage_.sparks[i].x = at.x;
+        stage_.sparks[i].y = at.y;
+        stage_.sparks[i].z = at.z;
+    }
+}
+
+size_t Between::memory() const {
+    const auto of_stage = [](const Stage& stage) {
+        return sizeof stage + stage.lights.size() * sizeof(Stage::Light) + stage.glows.size() * sizeof(Glow) + stage.sparks.size() * sizeof(Particle);
+    };
+    return (known_.size() + last_.size()) * sizeof(Known) + ways_.size() * sizeof(Way) + spots_.size() * sizeof(Spot) + 2 * sizeof camera_ +
+        of_stage(newest_) + of_stage(last_stage_) + of_stage(stage_);
+}
+
+}  // namespace beyond

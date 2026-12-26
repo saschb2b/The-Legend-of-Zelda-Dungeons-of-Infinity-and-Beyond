@@ -7,32 +7,33 @@ function __input_config_verbs()
 {
     return {
 
+	    //first the one for two hands (NovaKeys.gml), then the one of the original
 	    keyboard:
 	    {
-	        up:    input_binding_key(vk_up),
-	        down:  input_binding_key(vk_down),
-	        left:  input_binding_key(vk_left),
-	        right: input_binding_key(vk_right),
+	        up:    [NovaKey_At("W"), input_binding_key(vk_up)],
+	        down:  [NovaKey_At("S"), input_binding_key(vk_down)],
+	        left:  [NovaKey_At("A"), input_binding_key(vk_left)],
+	        right: [NovaKey_At("D"), input_binding_key(vk_right)],
 
-	        sword:  input_binding_key(vk_control),
-	        action:  input_binding_key(vk_alt),
-	        item:  input_binding_key(ord("Z")),
-			map:     input_binding_key(ord("M")),
+	        sword:  [NovaKey_At("J"), input_binding_key(vk_control)],
+	        action:  [NovaKey_At("K"), input_binding_key(vk_alt)],
+	        item:  [NovaKey_At("L"), NovaKey_Letter("Z")],
+			map:     NovaKey_Letter("M"),
 
 			strafe:  input_binding_key(vk_shift),
 
-			inventory: input_binding_key(vk_enter),
+			inventory: [input_binding_key(vk_enter), NovaKey_Letter("I")],
 
 			menu_access: input_binding_key(vk_escape),
 
 			menu_input: [input_binding_key(vk_enter), input_binding_key(vk_control)],
 
-			hud: input_binding_key(vk_f1),
+			hud: [input_binding_key(vk_tab), input_binding_key(vk_f1)],
 
-			nova_bag_previous: input_binding_key(vk_pageup),
-			nova_bag_next: input_binding_key(vk_pagedown),
-			nova_confirm: input_binding_key(vk_control),
-			nova_back: input_binding_key(vk_alt),
+			nova_bag_previous: [NovaKey_At("Q"), input_binding_key(vk_pageup)],
+			nova_bag_next: [NovaKey_At("E"), input_binding_key(vk_pagedown)],
+			nova_confirm: [NovaKey_At("K"), input_binding_key(vk_control)],
+			nova_back: [NovaKey_At("J"), input_binding_key(vk_alt)],
 	    },
 
 	     gamepad:

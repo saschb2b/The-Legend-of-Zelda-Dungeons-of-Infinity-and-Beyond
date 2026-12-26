@@ -100,6 +100,7 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
     while (reset_target()) {}
     commands_.clear();
     recordings_.clear();
+    forget_rest();
     release_recordings();
     for (const size_t slot : spare_surfaces_) delete_texture(slot);
     spare_surfaces_.clear();
@@ -458,7 +459,7 @@ Graphics::Command& Graphics::note(Command::Kind kind, int slot) {
     }
     static_assert(std::has_unique_object_representations_v<State>);
     if (commands.size() <= barrier_ || commands.back().kind != kind || std::memcmp(&commands.back().state, &state_, sizeof state_) != 0) {
-        commands.push_back({kind, used_, 0, state_});
+        commands.push_back({kind, used_, 0, state_, 0, tie_});
         change(state_.target);
     }
     return commands.back();
@@ -517,13 +518,13 @@ Vertex* Graphics::collect(Command::Kind kind, int texture, uint32_t count) {
     // A corner in the list of triangles has 16 bits, so a command stays within a stretch of 65536 vertices.
     constexpr uint32_t kStretch = 4 * kMostQuads;
     // Whoever builds a floor draws some 100,000 tiles in one go. In parts they need a tenth of the memory, here and in the graphics chip.
-    if (used_ + count > 2 * kStretch && recorded_.empty() && recordings_.empty()) submit();
+    if (used_ + count > 2 * kStretch && recorded_.empty() && recordings_.empty() && rest_goes_ == kNoRest) submit();
     const int slot = readable(texture);
     std::vector<Command>& commands = noted();
     const bool joins = !changed_ && slot == state_.textures[0] && commands.size() > barrier_ && commands.back().kind == kind;
     Command* command = joins ? &commands.back() : &note(kind, slot);
     if (command->count > 0 && command->first / kStretch != (used_ + count - 1) / kStretch) {
-        commands.push_back({kind, used_, 0, command->state});
+        commands.push_back({kind, used_, 0, command->state, 0, tie_});
         command = &commands.back();
     }
     if (command->count == 0) {

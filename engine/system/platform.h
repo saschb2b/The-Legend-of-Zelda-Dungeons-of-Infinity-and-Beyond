@@ -11,9 +11,9 @@ namespace beyond {
 std::string system_language();
 std::string system_region();
 
-// A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. Nothing happens
-// where there are no such boxes, as on handhelds.
-void show_box(const std::string& title, const std::string& text);
+// A box with a message, for when there is no window yet or none any more. The program waits until the player has read it. False where there
+// are no such boxes, as on handhelds, on which no controller could press the button of one.
+bool show_box(const std::string& title, const std::string& text, bool is_mistake = true);
 
 // What draws the picture, where OpenGL is not told: a browser gives an own name for it and says the right one when it is asked twice.
 // Empty everywhere else.
@@ -21,6 +21,9 @@ std::string hidden_chip_name();
 
 // The host of the page around the program in the browser: "example.org". Empty everywhere else.
 std::string host_of_page();
+
+// Tells that page whether the player would lose something now by closing it, so that it asks then: calls Module.onUnsaved, if the page has it.
+void tell_unsaved(bool unsaved);
 
 // Shows a page in the player's browser.
 void open_page(const std::string& address);
@@ -44,6 +47,10 @@ bool has_buttons_beside_screen();
 // Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.
 // Known when the window is open.
 bool has_windows();
+
+// Whether the game offers to end the program: not on an iPhone or iPad, where nobody looks for that. BEYOND_CAN_QUIT=0 in the environment says so
+// elsewhere, for tests.
+bool can_quit();
 
 // Fills in how much of each edge of the display a notch or round corners cover, and whether the player wants less movement. Nothing
 // changes where the system says nothing of that.

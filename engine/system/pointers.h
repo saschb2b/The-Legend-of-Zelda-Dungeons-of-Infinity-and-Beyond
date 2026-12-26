@@ -35,11 +35,16 @@ public:
     // waits until somebody has taken it, or until the next picture is drawn.
     double take_tap(double x, double y, double width, double height);
     void forget_tap() { tap_waits_ = false; }
+    // The same for a list that can be pulled: the pointer it came from, or -1, so that one can see where that goes. If it stays a tap after all,
+    // give_tap() lets it wait once more.
+    int catch_tap(double x, double y, double width, double height);
+    void give_tap(double x, double y);
 
     // For Input.
     void handle(const SDL_Event& event, const Window& window);
     void begin_step();
-    void tap(double x, double y);
+    // A finger comes to this place of the picture, moves or leaves, by any number that no other one has at the time.
+    void follow_finger(int64_t finger, float x, float y, bool comes, bool leaves);
     bool take_press();  // that the game has not seen yet (Press::take_away)
     void release_all();
     void clear();
@@ -63,6 +68,7 @@ private:
     Pointer pointers_[kPointers];
     int wheel_ = 0, next_wheel_ = 0;
     double tap_x_ = 0, tap_y_ = 0;
+    int tap_pointer_ = 0;
     bool tap_waits_ = false;
 };
 

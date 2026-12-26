@@ -14,6 +14,7 @@ using End = WallCourses::End;
 
 constexpr double kGap = 1;      // pixels that the joint between two courses lies behind the wall
 constexpr double kRaised = 1;   // so much thicker is what lies on the top of a wall than that top
+constexpr double kBefore = 0.6;  // so far before the ridge of a wall between two floors does it end
 constexpr double kSmall = 9;    // a shorter stone has a simpler net
 // Pixels of a stone's front, of its ledge and of a top that the shader spreads over them (kOnStone). What is narrow shows less of a stone.
 constexpr double kLeastFront = 6, kLedgeShown = 4, kTopShown = 19;
@@ -287,7 +288,7 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
     stone.rows[kEdge] = true;
     stone.rows[kLedge] = !brick;
     stone.rows[kBack] = on_top || !crowns;
-    stone.rows[kFar] = on_top;
+    stone.rows[kFar] = on_top && !run.meets;
     for (int column = 0; column < kColumns; column++) stone.columns[column] = column == 0 || column + 1 == kColumns || (!brick && (column != 2 || split || (cut.bulge > 0 && !small)));
     // So much of each corner is gone: at the left and at the right end, below and above. The joint beside it belongs to both stones.
     double broken[2][2] = {}, beside[2][2] = {};
@@ -334,7 +335,7 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
                     case kEdge: return front - bulge * 0.4;
                     // Below what lies on the wall's top it reaches further, because that may end a little behind it.
                     case kLedge: return crowns ? (on_top ? front - bulge * 0.4 + round * 0.9 : std::max(front - bulge * 0.4 + 3, lean * upper + 1.6)) : std::min(front - bulge * 0.4 + round * 0.9, lean * upper);
-                    case kBack: return crowns ? run.far - kPaleEdge : lean * upper + kGap;
+                    case kBack: return crowns ? run.far - (run.meets ? kBefore : kPaleEdge) : lean * upper + kGap;
                     default: return run.far + 0.3 + (ends ? 0 : (any(61) + 1) * std::min(differs, 1.0) * 0.3);
                 }
             };
@@ -354,6 +355,9 @@ WallCourses::Stone WallCourses::shape(const Run& run, const WallCourse& course, 
             const double shifts_last = place.last ? run.ends(behind(run.other), node.z) - place.to : 0;
             if (column < 2) node.along += shifts_first;
             if (column > 2) node.along += shifts_last;
+            // The crown of the other wall begins behind a corner that stands out, also beside a stone that is not the last.
+            if (on_top && run.first.kind == End::kOuter) node.along = std::max(node.along, run.begins(behind(run.other), node.z));
+            if (on_top && run.last.kind == End::kOuter) node.along = std::min(node.along, run.ends(behind(run.other), node.z));
             const double risen = std::clamp(node.z / run.high, 0.0, 1.0);
             node.open = (run.part == WallPart::kLow ? 0.62 + 0.38 * risen : 0.50 + 0.50 * std::sqrt(risen)) * open[row] * (sunk && !cut.seamless ? 0.5 : 1);
         }

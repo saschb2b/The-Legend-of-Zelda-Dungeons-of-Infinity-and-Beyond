@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 
+#include "core/png.h"
 #include "library/draw.h"
 #include "library/library.h"
 
@@ -97,10 +98,17 @@ Value sprite_create_from_surface(Call& call) {
     return new_sprite(call, drawing(call).add_sprite(call.whole(0), part, call.whole(7), call.whole(8)));
 }
 
+// Players bring pictures that others have made, for their hero for example. A small file can say that it has a million times its size.
+bool read_picture(Bytes file, Pixels& picture) {
+    constexpr int kLargest = 4096;  // pixels on a side, as every graphics chip can take them
+    int width = 0, height = 0;
+    return read_png_size(file, width, height) && width <= kLargest && height <= kLargest && read_png(file, picture);
+}
+
 Value sprite_add(Call& call) {
     std::vector<uint8_t> file;
     Pixels strip;
-    if (!call.engine().files.read(call.text(0), file) || !read_png({file.data(), file.size()}, strip)) return -1;
+    if (!call.engine().files.read(call.text(0), file) || !read_picture({file.data(), file.size()}, strip)) return -1;
     return new_sprite(call, drawing(call).add_sprite(strip, call.whole(1), call.whole(4), call.whole(5)));
 }
 

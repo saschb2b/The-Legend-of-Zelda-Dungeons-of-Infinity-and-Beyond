@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <utility>
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
 #include <ctime>
 #endif
@@ -68,10 +70,38 @@ double Clock::steps_per_refresh() const {
     return ratio * fast_forward_;
 }
 
+// A picture comes after every p/q of a step, in lowest terms. Gives q, or 0 if there is no such simple relation.
+int Clock::parts() const {
+    const double each = every_ * steps_per_refresh();
+    for (int below = 1; below <= 6; below++) {
+        if (std::fabs(each * below - std::round(each * below)) < 1e-6) return below;
+    }
+    return 0;
+}
+
+void Clock::set_every(int refreshes) {
+    if (refreshes == every_) return;
+    every_ = refreshes;
+    waited_ = 0;
+}
+
+// Where the display and the game meet again and again, one of the pictures shows just what the game has. Otherwise none of them must come too early.
+double Clock::part() const {
+    const int below = parts();
+    return std::min(due_ + (below > 0 ? 1.0 / below : 0), 1.0);
+}
+
 // With 60 steps a second a display with 144 Hz has two or three refreshes for each picture, and one with 50 Hz always one.
 double Clock::late_after() const {
     const double rate = refresh_rate() > 0 ? refresh_rate() : speed_;
     return (std::max(std::ceil(rate / speed_ - 0.05), 1.0) + 0.5) / rate;
+}
+
+std::string Clock::describe() const {
+    char text[120];
+    if (by_time_) std::snprintf(text, sizeof text, "The display has %.4g Hz but does not set the pace", refresh_rate());
+    else std::snprintf(text, sizeof text, "The display has %.4g Hz, and %.4g a second are counted", refresh_rate(), 1 / period_);
+    return text;
 }
 
 void Clock::count_refreshes(double period) {
@@ -119,8 +149,10 @@ int Clock::steps(double now) {
     const bool first = last_ < 0;
     last_ = now;
     rest_ = 0;
+    missed_ = 0;
     if (first || passed > kPause) {
         late_ = due_ = 0;
+        waited_ = 0;
         return 1;
     }
 
@@ -150,9 +182,13 @@ int Clock::steps(double now) {
     late_ -= forgotten;
     if (!by_time_) period_ = std::clamp(period_ * (1 + 0.05 * forgotten), 0.95 * base_, 1.05 * base_);
 
-    due_ += refreshes * steps_per_refresh();
+    waited_ += refreshes;
+    if (waited_ < every_) return 0;
+    missed_ = every_ > 0 ? waited_ - every_ : 0;
+    due_ += std::exchange(waited_, 0) * steps_per_refresh();
     const int steps = static_cast<int>(due_ + 1e-6);
     due_ -= steps;
+    if (const int below = every_ > 0 ? parts() : 0) due_ = std::floor(due_ * below + 1e-6) / below;  // after another pace it may be beside them
     if (steps == 0 && called_) rest_ = period_;  // the browser itself goes on showing the last picture
     return std::min(steps, std::max(kMostSteps, static_cast<int>(2 * steps_per_refresh())));
 }

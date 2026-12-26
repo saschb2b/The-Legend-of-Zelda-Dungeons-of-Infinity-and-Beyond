@@ -80,7 +80,7 @@ class PortTests(unittest.TestCase):
 
     def start(self, controllers):
         """What the script and the program write on a device for which PortMaster gives this list of controllers."""
-        ports, control = self.root / 'roms/ports', self.root / 'data/PortMaster'
+        ports, control = self.root / 'roms/ports', self.root / 'my data/PortMaster'
         control.mkdir(parents=True)
         (control / 'control.txt').write_text(
             f'directory="{str(self.root / "roms")[1:]}"\nCFW_NAME=Test\nESUDO=\nGPTOKEYB="echo helper"\nget_controls() {{ sdl_controllerconfig="{controllers}"; }}\n'
@@ -89,7 +89,7 @@ class PortTests(unittest.TestCase):
         with ZipFile(package(self.root)) as archive:
             archive.extractall(ports)  # and no file can be started then, as on most devices
         subprocess.run(['bash', ports / SCRIPT], check=True, timeout=60, stdout=subprocess.PIPE,
-                       env={**os.environ, 'XDG_DATA_HOME': str(self.root / 'data')})
+                       env={**os.environ, 'XDG_DATA_HOME': str(self.root / 'my data')})
         return ports / FOLDER, (ports / FOLDER / 'start.txt').read_text().splitlines()
 
     def test_the_script_starts_the_game_in_its_folder(self):
@@ -104,7 +104,7 @@ class PortTests(unittest.TestCase):
     def test_the_script_is_the_one_that_players_have(self):
         """The game brings itself up to date and only replaces the program. So every version has to run with the script of the first one."""
         self.assertEqual(hashlib.sha256((HERE / SCRIPT).read_bytes()).hexdigest(),
-                         '46414f86a16c131156517ca902c91d0b5eef9f4a76069d079c1d336e923a2cf7')
+                         '427924cbc911889fc953d2079bee0afd6e8b1ac658962626adaa864d82865ea8')
 
 
 if __name__ == '__main__':

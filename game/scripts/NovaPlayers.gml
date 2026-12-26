@@ -31,17 +31,6 @@ function NovaPlayers_Confirm() {
 
 function NovaPlayers_Layout() { return {x: 53, y: 14, width: 294, height: 60, step: 69, visible: 3}; }
 
-// The cards glide so that the chosen one and its neighbours are seen
-function NovaPlayers_Scroll() {
-    var layout = NovaPlayers_Layout();
-    var count = array_length(NovaPlayers_Rows());
-    var there = clamp(Focus - 1, 0, max(0, count - layout.visible)) * layout.step;
-    var passed = current_time - PlayersTime;
-    PlayersScroll = passed > 250 ? there : lerp(PlayersScroll, there, 1 - power(0.72, passed * 0.06));
-    PlayersTime = current_time;
-    return PlayersScroll;
-}
-
 function NovaPlayers_DrawCard(player, py, focused, alpha) {
     var layout = NovaPlayers_Layout();
     var left = layout.x;
@@ -73,23 +62,23 @@ function NovaPlayers_DrawCard(player, py, focused, alpha) {
 }
 
 function NovaPlayers_Draw() {
-    var layout = NovaPlayers_Layout();
-    var rows = NovaPlayers_Rows();
-    var scroll = NovaPlayers_Scroll();
+    var layout = NovaPlayers_Layout(), step = layout.step, apart = step - layout.height;
+    var rows = NovaPlayers_Rows(), count = array_length(rows);
+    // The chosen one and its neighbours are seen
+    var list = PlayersList;
+    NovaList_Move(list, layout.x, layout.y, layout.width, layout.visible * step - apart, count * step - apart, Focus * step, layout.height, step, step);
     if (NovaMenu_Layout().centred) NovaUI_Heading(200, -23, "Who is playing?", 17, 0.5);
     else NovaMenu_Heading("Who is playing?");
-    for (var i = 0; i < array_length(rows); i++) {
-        var py = layout.y + i * layout.step - scroll;
+    for (var i = 0; i < count; i++) {
+        var py = list.y + i * step - list.shown;
         // Cards that leave the page at its upper or lower end fade away
-        var out = max(layout.y - py, py - (layout.y + (layout.visible - 1) * layout.step));
+        var out = max(list.y - py, py - (list.y + (layout.visible - 1) * step));
         var alpha = 1 - clamp(out / 30, 0, 1);
         if (alpha > 0) NovaPlayers_DrawCard(rows[i], py, i == Focus, alpha);
-        if (alpha > 0.5) NovaTap_Card(i, layout.x, py, layout.width, layout.height);
+        if (alpha > 0.5 && list.hears) NovaTap_Card(i, layout.x, py, layout.width, layout.height);
     }
-    var more = layout.visible * layout.step - 6 + layout.y;
-    if (scroll > 2) NovaRemap_DrawMore(200, layout.y - 5, -1);
-    if (scroll < (array_length(rows) - layout.visible) * layout.step - 2) NovaRemap_DrawMore(200, more + 1, 1);
-    NovaMenu_Cursor(layout.x, layout.y + Focus * layout.step - scroll, layout.width, layout.height);
+    NovaList_DrawMore(list, 200, 4.5);
+    NovaList_Cursor(list, layout.x, Focus * step, layout.width, layout.height);
     var prompts = global.Users[NovaPlayers_Focused()].Name == "" ? [NovaHint_Select("Create")] : [NovaHint_Item("Edit"), NovaHint_Select()];
     NovaMenu_Hints(prompts);
 }
@@ -148,15 +137,15 @@ function NovaPlayer_Draw() {
     NovaPlayer_DrawRun(player, summary, menu.left, menu.top, menu.width);
     NovaPlayer_DrawRecords(player, menu.left, menu.top + 80, menu.width);
 
-    var actions = ["Play", "Rename", "Delete player"];
-    var width = (menu.width - 20) / 3;
+    var actions = ["Play", "Rename", "Delete player"], finger = max(32, NovaMenu_Finger());
+    var width = (menu.width - 20) / 3, height = finger - 10;
     for (var i = 0; i < array_length(actions); i++) {
-        NovaUI_Button(menu.left + i * (width + 10), 172, width, 22, actions[i], i == Focus, 1.05);
-        NovaTap_Row(i, menu.left + i * (width + 10) - 5, 167, width + 10, 32);
+        var press = NovaTap_Button(i, menu.left + i * (width + 10) - 5, 167, width + 10, finger);
+        NovaUI_Button(menu.left + i * (width + 10), 172, width, height, actions[i], i == Focus, 1.05, 1, press);
     }
-    NovaMenu_Cursor(menu.left + Focus * (width + 10), 172, width, 22, Dialog ? 0.4 : 1);
+    NovaMenu_Cursor(menu.left + Focus * (width + 10), 172, width, height, Dialog ? 0.4 : 1);
     var help = ["Play as " + summary.name + ".", "Change this player's name.", "Erase this player with the saved adventure and all records."];
-    NovaUI_Text(200, 199.5, help[Focus], 0.9, NovaCream, 0.5);
+    NovaUI_Text(200, 177.5 + height, help[Focus], 0.9, NovaCream, 0.5);
     if (Dialog) NovaMenu_Dialog("Delete " + summary.name + "?", summary.saved ? "The adventure on floor " + string(summary.floor) + " and all records are erased." : "All of this player's records are erased.", DialogFocus, "Delete player");
     NovaMenu_Hints([NovaHint_Select()]);
 }
@@ -216,6 +205,19 @@ function NovaRename_Add(letter) {
 
 function NovaRename_Erase() { TypedName = string_delete(TypedName, string_length(TypedName), 1); }
 
+// Whoever has a keyboard writes the name, and ENTER saves it then. The letters mean nothing else here. Answers whether one of their keys is down
+function NovaRename_Types() {
+    var typed = NovaKeys_Typed();
+    if (typed == undefined) return false;
+    if (typed == "") return true;
+    if (typed == "\b") NovaRename_Erase();
+    else if (string_pos(typed, NovaLetters) == 0) return true;
+    else NovaRename_Add(typed);
+    NameCell = NovaLetterCount + 1;
+    audio_play_sound(Sound_Text, 1, false);
+    return true;
+}
+
 // Answers true when the page has used the input
 function NovaRename_Step() {
     // L erases and R adds a space, so names need fewer trips across the letters
@@ -244,11 +246,13 @@ function NovaRename_Confirm() {
     }
 }
 
-// Each place lies where the way down from the letters leads: the space below A, Erase letter below B, Save name below all others
+// Each place lies where the way down from the letters leads: the space below A, Erase letter below B, Save name below all others.
+// 66 letters cannot be as high as a finger, but on the glass of a phone they get all that the page has
 function NovaRename_Cell(cell) {
     var place = cell - NovaLetterCount + 1;
     var row = place < 0 ? cell div 13 : 5;
     var column = place < 0 ? cell mod 13 : place;
+    if (NovaTouch_There()) return {x: 27 + column * 26.6, y: 42 + row * 29.2, width: place == 2 ? 291.2 : 25.2, height: 27.6};
     return {x: 41 + column * 24.6, y: row == 5 ? 180 : 58 + row * 23.5, width: place == 2 ? 268.2 : 22, height: row == 5 ? 25 : 21.5};
 }
 
@@ -267,28 +271,33 @@ function NovaRename_DrawSpace(x, y, colour) {
 function NovaRename_Draw() {
     var menu = NovaMenu_Layout();
     NovaMenu_Heading(["Players", global.Users[Edited].Name, "Rename"]);
-    NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
+    NovaUI_Panel(menu.left, menu.top, menu.width, menu.height + (NovaTouch_There() ? 1 : 0));
+    var line = NovaRename_Cell(0).y - (NovaTouch_There() ? 6 : 15);
     for (var i = 0; i < 8; i++) {
         var px = 200 + (i - 4) * 22;
         var next = i == string_length(TypedName);
-        NovaUI_Fill(px + 2, 43, 18, 1.4, next ? NovaGold : NovaQuiet, next ? 1 : 0.5);
-        if (i < string_length(TypedName)) NovaUI_Text(px + 11, 18, string_char_at(TypedName, i + 1), 1.6, c_white, 0.5);
+        NovaUI_Fill(px + 2, line, 18, 1.4, next ? NovaGold : NovaQuiet, next ? 1 : 0.5);
+        if (i < string_length(TypedName)) NovaUI_Text(px + 11, line - 25, string_char_at(TypedName, i + 1), 1.6, c_white, 0.5);
     }
-    if (NameNotice != "") NovaUI_Text(200, 23, NameNotice, 0.85, NovaKeyWord, 0.5); // there is no name then
-    var erase = NovaPage_Binding("nova_bag_previous"), size = NovaHint_Size();
-    NovaUI_Glyph(erase, 82 - NovaUI_GlyphWidth(erase, size), 33, size);
-    NovaRename_DrawErase(92, 33, NovaCream);
-    NovaRename_DrawSpace(308, 33, NovaCream);
-    NovaUI_Glyph(NovaPage_Binding("nova_bag_next"), 318, 33, size);
+    if (NameNotice != "") NovaUI_Text(200, line - 20, NameNotice, 0.85, NovaKeyWord, 0.5); // there is no name then
+    var erase = NovaPage_Binding("nova_bag_previous"), space = NovaPage_Binding("nova_bag_next"), size = NovaHint_Size();
+    if (erase.__type == "key") {
+        erase = input_binding_key(vk_backspace);
+        space = input_binding_key(vk_space);
+    }
+    NovaUI_Glyph(erase, 82 - NovaUI_GlyphWidth(erase, size), line - 10, size);
+    NovaRename_DrawErase(92, line - 10, NovaCream);
+    NovaRename_DrawSpace(308, line - 10, NovaCream);
+    NovaUI_Glyph(space, 318, line - 10, size);
     for (var i = 0; i <= NovaLetterCount; i++) {
         var cell = NovaRename_Cell(i);
         var colour = i == NameCell ? c_white : NovaCream;
         var middle = cell.x + cell.width / 2;
         NovaTap_Letter(i, cell);
         NovaUI_Glass(i == NameCell ? NovaGlass.Chosen : NovaGlass.Slot, cell.x, cell.y, cell.width, cell.height);
-        if (i < NovaLetterCount - 1) NovaUI_Text(middle, cell.y + 2, string_char_at(NovaLetters, i + 1), 1.15, colour, 0.5);
-        else if (i == NovaLetterCount) NovaRename_DrawErase(middle, cell.y + 12.5, colour);
-        else NovaRename_DrawSpace(middle, cell.y + 12.5, colour);
+        if (i < NovaLetterCount - 1) NovaUI_Text(middle, cell.y + cell.height / 2 - 8.75, string_char_at(NovaLetters, i + 1), 1.15, colour, 0.5);
+        else if (i == NovaLetterCount) NovaRename_DrawErase(middle, cell.y + cell.height / 2, colour);
+        else NovaRename_DrawSpace(middle, cell.y + cell.height / 2, colour);
     }
     var save = NovaRename_Cell(NovaLetterCount + 1);
     NovaUI_Button(save.x, save.y, save.width, save.height, "Save name", NameCell == NovaLetterCount + 1, 1.1);

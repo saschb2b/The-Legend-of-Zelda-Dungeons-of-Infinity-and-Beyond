@@ -15,9 +15,9 @@ A wish can need several rows of this table. The three skills, `look`, `engine` a
 | The wish is about | Keys | Then |
 | --- | --- | --- |
 | Whatever one sees | Always `picture` `world` `judge` `stage`, and its topic: `materials` `light` `water` `plants` `weather` `figures` `effects` `dungeons` `ground` `floors` `village` `moments` | The section of that topic in [VIEW.md](../engine/docs/VIEW.md) |
-| - hearts, messages, hints, menus, map | the same with `interface` `decisions` | [INTERFACE.md](../engine/docs/INTERFACE.md), [MENUS.md](../engine/docs/MENUS.md) |
+| - hearts, messages, hints, menus, map | the same with `interface` `discovery` `decisions` | [INTERFACE.md](../engine/docs/INTERFACE.md), [MENUS.md](../engine/docs/MENUS.md) |
 | - the title, the logo | the same with `title` | |
-| Rules, items, enemies, shops, saves, texts | `scripts` `decisions` | Rules, balance and controls: ask first |
+| Rules, items, enemies, shops, saves, texts | `scripts` `discovery` `decisions` | Rules, balance and controls: ask first |
 | A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
@@ -43,6 +43,7 @@ python3 tools/beyond.py shot item --at 1:4 --do "205 give Hookshot" --do "206 eq
 python3 tools/beyond.py shot hearts --at 1:4 --do "205 give HeartPiece 0 12" --do "206 call HealthAdd 9.5 0" --do "206 give Rupee 0 9999"
 python3 tools/beyond.py shot message --at 1:0 --do "215 call MsgBox Hello_there"    # with a 1 behind it: a question
 python3 tools/beyond.py shot evening --at 6:1 --do "1 day 12 31"                    # as on that day. Without it as today: snow, fireworks and parcels have their dates
+python3 tools/beyond.py shot midnight --raw --do "1 day 1 1 0 3" --shots 700        # and at that time
 python3 tools/beyond.py shot title --raw --shots 100,400,700,1000
 python3 tools/beyond.py shot menu --raw --do "2 menu" --shots 60
 python3 tools/beyond.py shot phone --at 1:4 --size 2400x1080 -- --touch 3
@@ -51,12 +52,13 @@ python3 tools/beyond.py film sword 225:285 --at 1:4 --do "204 clear" --input 230
 python3 tools/beyond.py film bomb 205:420 --at 1:4 --do "204 clear" --do "206 spawn oBomb 40 0"
 python3 tools/beyond.py film death 205:505:2 --at 1:4 --do "205 call HealthAdd -20 0"
 python3 tools/beyond.py film pots 230:330 --at 1:6 --do "204 clear" --do "205 beside oPot -20 2" --do "210 face right" --input 235:1:241,270:1:276
-python3 tools/beyond.py film begin 60:560 --raw --sound --input 60:9:61,130:1:132,180:1:182,230:1:232    # with what is heard
+python3 tools/beyond.py film begin 60:560 --raw --sound --input 130:1:132,180:1:182,230:1:232    # with what is heard
 python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece of the film that is there, in 24 moments
 ```
 
 - `shot --help` lists all commands for `--do` and all buttons for `--input` (`DOWN:BUTTON:UP`). A step may have several of them.
 - On a phone fingers press: `-- --touch 3 --fingers DOWN:X:Y:UP,…` with pixels of the window. `--input` is a controller, and that makes the buttons on the glass go away.
+- `auto …` lets somebody press the buttons himself: `auto walk 128 60`, `auto door left`, `auto fight`, `auto take oItem_Heart`, `auto play` for a whole floor with everything on it. All orders stand at the top of [NovaBot.gml](../engine/tools/stage/scripts/NovaBot.gml). What he pressed is in the log, so `--input` can play it again.
 - `call`, `let`, `set` and `get` reach every function and variable of the scripts, `set oBoss_Lanmola:ID=2 vx 0` one of several. What the stage lacks is added in `engine/tools/stage/Create_0.gml`, which is never part of a release.
 - A player has at most 16 hearts and 9999 rupees. `give` goes on beyond that without a word.
 - `find oPot 1 2` says in which rooms something stands (`game/names.json` has the names of all objects), `find dark 7` which rooms are of a kind: dark, shop, treasure, hidden.
@@ -166,6 +168,8 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 | Plain data and rules of the engine | `engine/tests/FOLDER_NAME.cpp`, a program that returns 0. If its `int main()` takes no words it runs everywhere, also on GitHub | `tools/beyond.py tests NAME` |
 | Functions that scripts call | `engine/tests/library_files.cpp` | `tools/beyond.py tests library` |
 | Pages and buttons | A walk in `engine/tools/tour.py`, with a word for a new page in `State` of `engine/tools/stage/Create_0.gml` | `tools/beyond.py tour NAME` |
+| A number of the game: damage, steps, pixels, prices, amounts, odds, who may what | A line in `engine/tests/rules/GROUP.txt`. `--write` writes them all, and `git diff` then says what has changed | `engine/tests/rules.py build/beyond build/stage/beyond.pack ORIGINAL [GROUP]`, 20 seconds |
+| Ways, keys, fights, a floor or the whole game as one plays it | `engine/tests/whole_game.py`, with somebody who plays by himself | `engine/tests/whole_game.py build/beyond build/stage/beyond.pack ORIGINAL`. One floor: `shot … --at 8 --do "300 auto play" --shots 9000` |
 | Texts, prices and names over the picture | `engine/tools/stage/scripts/NovaUICheck.gml` | `shot … --do "215 call NovaUI_Check"` |
 
 How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it into the pull request.
@@ -197,7 +201,7 @@ The last column is for you. No program sees that something is ugly.
 | `*.sh` | `shell` | |
 | `web/*` `platforms/*` | | The package that it is for (key `platforms`), or the site |
 
-`diff` and `python` always run. `same` says whether the view leaves the game alone, also with fingers on a phone: 0 wrong is the only good answer. `twice` takes the same pictures two times, and one pixel that differs is a mistake (key `mistakes`). `gallery` takes every room of the game, lays today's areas below those from before the change, names an area whose colours have moved away from what the direction wants, and with `tell` the things that are now harder to see than in the flat view, or easier. `cases` compares with the recordings and is left out where these are missing.
+`diff` and `python` always run. `same` says whether the view leaves the game alone, also with fingers on a phone and on the last evening of the year: 0 wrong is the only good answer. All of these play on 10 May, whatever day it is. `twice` takes the same pictures two times, and one pixel that differs is a mistake (key `mistakes`). `gallery` takes every room of the game, lays today's areas below those from before the change, names an area whose colours have moved away from what the direction wants, and with `tell` the things that are now harder to see than in the flat view, or easier. `cases` compares with the recordings and is left out where these are missing.
 
 GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It sees no picture, runs no `same`, `twice`, `cost`, `tour` or `cases`, and no handheld. So these are run before the pull request, and whatever could not be run is named in it.
 
@@ -223,34 +227,35 @@ When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.m
 
 ## Decisions: what the owner has settled about controls and pages
 
-Preserve these decisions unless the requested change explicitly revises them. Look and size of pages are in the key `interface`.
+Keep these unless the requested change revises them. Look and size of pages are in the key `interface`.
 
-- **By the letters:** A interacts and confirms. B swings the sword and closes. X uses the item, Y opens the map. That is what stands on the controller in the player's hands, on a PlayStation's cross, circle, square and triangle. The places of the SNES are an option. Shop entry uses A. B closes without submitting or buying.
+- **By the letters:** A interacts and confirms. B swings the sword and closes. X uses the item, Y opens the map. That is what stands on the controller in the player's hands. The places of the SNES are an option. Shop entry uses A. B closes without submitting or buying.
+- **Keys:** W, A, S, D walk, J, K, L are B, A, X, and all keys of the original work besides them (`NovaKeys.gml`). A sign names the one in use. K and Alt take the marked answer, J and Escape say no.
 - **Up and down win:** a press between two directions never changes a setting.
-- **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The other buttons of a page follow the player, unless that is one of these three: then X, or L and R, stand in (`NovaPageButton.gml`). The remapper changes one action at a time, swaps on conflict and marks what differs from `__input_config_verbs()`.
-- **Hints** show the button that is bound now, also a remapped one and the keyboard. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. The word stands before the button, A comes before B. No text names a button by its letter or says where it lies. In the HD-2D view all hints stand on the same strip of glass, that for a thing at that thing and all others in the same lower right corner. L and R stand beside the heading of a page. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
-- **Glyphs** are Kenney's *Input Prompts*, Double, and always those of the controller in use. Their names, checksums and licence stay. They are never redrawn or replaced by inventions.
+- **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The other buttons of a page follow the player, unless that is one of these three: then X, or L and R, stand in (`NovaPageButton.gml`). The remapper changes one action, swaps on conflict and marks what differs from `__input_config_verbs()`.
+- **Hints** show the button that is bound now. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. The word stands before the button, A comes before B. No text names a button by its letter or says where it lies. In the HD-2D view all hints stand on the same strip of glass, that for a thing at that thing and all others in the lower right corner. L and R stand beside the heading of a page. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
+- **Glyphs** are Kenney's *Input Prompts*, Double, always those of the controller in use, with their names, checksums and licence. They are never redrawn or replaced by inventions.
 - **The drawing of the controller** in the options is our own: quiet, every button in its place, nothing traced, no makers' signs or names.
 - **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
 - **First choice:** what the player has asked for, as in the original. Never dropping, deleting, starting over, quitting with a loss, giving away hearts or magic.
 - **One Options screen** for the main and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
 - **A new adventure** begins with one press, and the page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
 - **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
-- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game then brings nobody back. After saving one can keep playing, because quitting and continuing would give the same. Whatever quits the game says what is lost.
+- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game then brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost.
 - **The picture:** the whole 256x224 playfield with its 4:3 shape on every screen. The camera is never widened, because rooms are exactly one screen. Square pixels and whole steps are options.
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside the picture where they fit and open there by themselves. Elsewhere the status button lets them come in over it, and they start closed.
 - **Arcade machines** have their own screen effect. The CRT effect is CRT-Lottes and belongs to the flat view.
-- **Balance** is the game's own. The likeness to the SNES game is chosen case by case: preserve the combat balance, the duration of the spin, the hitboxes and the protection after damage unless the user requests changes. What follows that game so far is in [game/README.md](../game/README.md#where-it-comes-from).
+- **Balance** is the game's own. The likeness to the SNES game is chosen case by case: keep combat balance, spin, hitboxes and protection after damage unless the user requests changes. What follows it is in [game/README.md](../game/README.md#where-it-comes-from).
 - **3.0 starts clean** (25 December 2026: "there are no players yet"). Nothing that we publish is there for a version before `v3.0.0-beta.1`, no name, file, folder or step. From that one on saves and updates count: each version goes on with the saves of the one before.
 
 ## Platforms: handhelds, PCs, phones and the browser
 
 Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip 2 with 1920x1080 are the devices for reference, weaker ones with 640x480 the measure for cost.
 
-- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py android|handheld|linux|switch|web|windows --version X.Y.Z` makes these packages in Docker, on a Mac also `macos`. CI makes all of them for every change of the engine, the game or the packages, and starts each one on its system, but the one for the Switch. They are what a release has.
+- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py android|handheld|linux|switch|web|windows --version X.Y.Z` makes these packages in Docker, on a Mac also `macos` and `ios`. CI makes all of them for every change of the engine, the game or the packages, and starts each one on its system, but the one for the Switch. They are what a release has.
 - `python3 platforms/serve.py` brings the page for the browser to this PC and to phones in the same network.
-- `tests/platforms/` tests what decides in the packages. The scripts beside the tests are started by hand and leave pictures to look at. `start.py` plays the package of the system in front of you, says in which function it is if it hangs, and lets it bring itself up to date, `android.sh`, `browser.mjs`, `handheld.sh`, `switch.sh` and `windows.sh` one in an emulator, Chrome, an emulated ARM processor, another emulator and Wine. There `setup.sh` also installs, replaces and uninstalls it. `android_update.sh` and `browser_update.mjs` go from one version to the next with the saves of a player, as that player does, and look whether the adventure goes on. `sign.py` signs apps for them. `hard_end.py` ends the game while it saves, as a device does that is switched off. Run the one for your platform when you change how something is installed, updated or saved.
+- `tests/platforms/` tests what decides in the packages. The scripts beside the tests are started by hand and leave pictures to look at. `start.py` plays the package of the system in front of you, says in which function it is if it hangs, and lets it bring itself up to date, `android.sh`, `browser.mjs`, `handheld.sh`, `switch.sh` and `windows.sh` one in an emulator, Chrome, an emulated ARM processor, another emulator and Wine. There `setup.sh` also installs, replaces and uninstalls it. `android_update.sh` and `browser_update.mjs` go from one version to the next with the saves of a player, as that player does, and look whether the adventure goes on. `sign.py` signs apps for them, `original.sh` gets the original for one in Chrome. `hard_end.py` ends the game while it saves, as a device does that is switched off. `simulator.py` needs a Mac and plays the app for iPhone and iPad in its Simulator. Run the one for your platform when you change how something is installed, updated or saved.
 - [docs/PLATFORMS.md](PLATFORMS.md) is the page for players: which file, the first start, updates and saves on each system.
 - **Screens to look at** when something is about sizes and edges:
 
