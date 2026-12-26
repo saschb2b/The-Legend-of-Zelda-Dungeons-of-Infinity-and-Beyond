@@ -316,6 +316,7 @@ def ios(version, program=None, out=DIST, sdk='iphoneos'):
         'UISupportedInterfaceOrientations': [way for way in every_way if not way.endswith('Down')], 'UISupportedInterfaceOrientations~ipad': every_way,
         'UIFileSharingEnabled': True, 'LSSupportsOpeningDocumentsInPlace': True,  # the player finds the saves in the app Files
         'UIApplicationSupportsIndirectInputEvents': True, 'GCSupportsControllerUserInteraction': True,
+        'CADisableMinimumFrameDurationOnPhone': True,  # without it an iPhone whose display has 120 Hz shows 60 pictures
         'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}, 'ITSAppUsesNonExemptEncryption': False, **plistlib.loads(more.read_bytes())}))
     run('codesign', '--force', '--sign', '-', app)
     if sdk != 'iphoneos':
