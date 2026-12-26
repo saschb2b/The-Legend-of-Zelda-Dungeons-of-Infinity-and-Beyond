@@ -1,1 +1,0 @@
-- **Every room has its song again, also when you come in with a star.** Whoever went through a door while the star was fading, or through a warp, heard the old song in the next room, even in that of a boss.

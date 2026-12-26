@@ -1,1 +1,0 @@
-- **In the browser one tab plays at a time, so none saves over what you have played in another.**

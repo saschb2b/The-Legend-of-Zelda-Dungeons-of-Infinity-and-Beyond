@@ -1,1 +1,0 @@
-- **Volume and blur can be dragged along their bars, with a finger or with the mouse.**

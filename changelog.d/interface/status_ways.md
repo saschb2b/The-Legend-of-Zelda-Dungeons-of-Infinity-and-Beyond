@@ -1,1 +1,0 @@
-- **"Status" in the corner no longer lies on doors and stairs.**

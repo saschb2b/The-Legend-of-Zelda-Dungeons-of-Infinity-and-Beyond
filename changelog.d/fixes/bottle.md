@@ -1,1 +1,0 @@
-- **The bottle on the table is a bottle on handhelds, too.** In the smallest quality of the HD-2D view it looked like a burger.

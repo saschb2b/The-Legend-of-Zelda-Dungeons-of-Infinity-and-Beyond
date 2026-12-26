@@ -1,1 +1,0 @@
-- **You see yourself behind the buttons of a touch screen: one gets faint while you stand there.**

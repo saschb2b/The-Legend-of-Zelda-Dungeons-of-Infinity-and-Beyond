@@ -1,1 +1,0 @@
-- **An offer in a shop shows how many rupees you have, and "Info" is gone where it only said the same once more.** The sign with a name and a price no longer covers other things for sale.

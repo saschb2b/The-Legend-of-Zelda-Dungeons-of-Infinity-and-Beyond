@@ -6,6 +6,145 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.3 (2026-12-26)
+
+Water looks like water in every area of the game, snow lies in Rebel Village until 6 January, and on the last evening of the year fireworks open over its roofs. Light comes back from what it falls on, flames are brighter than white on a display with HDR, and W, A, S and D walk. The first thing you find is ready on X, and the game waits for you when your controller goes. This is the third pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.3.md) has pictures and says what is not in it yet, and beta.2 finds it by itself.
+
+### Highlights
+
+- **Water looks like water.** You look through it at the floor, which goes on below it. The sun, a lamp or a window draws a moving net of light on
+  its bed, deep water has more of its colour, flames and people are mirrored in it, and your legs send out waves. What nobody has built a basin
+  for lies on the floor like a puddle. The river of Rebel Village runs over sand and stones, and every area has a water of its own.
+- **Snow lies in Rebel Village from 1 December to 6 January.** It covers the roofs, the hedges and the fences, the sun is low and golden, and Link
+  leaves footprints. From inside the houses you see it fall behind the windows. `Options > Game > Seasonal look` switches it off.
+- **On the last evening of the year there are fireworks.** On 31 December and 1 January they open over the castle behind the storm, on the title and
+  before the gate, and over the roofs of the village, where lanterns hang around the square. Puddles and the river show them, and you hear them a
+  little later than you see them. At midnight there are more of them.
+- **Light comes back from what it falls on.** In the qualities High and Best of the HD-2D view a patch of sun warms the pillar beside it, a red carpet
+  colours the wall next to it, and lava lights the walls of its pit from below. Far from any light rooms are a little darker now, so they look deeper.
+- **On displays with HDR, light is brighter than white.** Flames, lamps, lava, lightning, magic and fireworks shine as no other part of the picture
+  can, and everything else looks as before. So far that goes for Steam's Game Mode. It works by itself as soon as HDR is on, and `Options >
+  Display` lets you switch it off or choose how bright white is.
+- **On displays with more than 60 Hz everything moves more smoothly, at 120 Hz with twice as many pictures as before.** The game stays exactly as fast and
+  as hard as it is. That happens by itself while your device is plugged in, and Smooth motion under Options > Display switches it on or off for good.
+- **W, A, S and D walk, J swings the sword, K acts and L uses the item in hand.** All the keys from before still work, and signs name the ones you
+  use. Options > Controls > Keyboard changes both keys of an action, and you can type the name of a hero.
+- **What you find is ready on X.** As long as nothing lies on X, the first thing that you can use there goes on it by itself: the bombs under the
+  bushes, a boomerang from a chest, a potion from the shop. What you have put on X yourself stays there.
+- **The game waits when your controller goes.** If it is switched off, runs empty or loses its connection while you play, the game pauses and says
+  so. Switch it on again and press a button, or go on with another controller, a key or a finger. Not on the Switch yet.
+- **Everything listens to a finger.** You can answer every question with one: tap Yes, No, Buy or what else a message asks, and tap the message to
+  read on. An answer counts when you lift your finger, so you can still slide away from it. The rows of the menus are as high as a finger, long
+  lists scroll, and volume and blur are dragged along their bars. The first tap on a setting only chooses it, so you can read what it does.
+- **A benchmark shows how fast the game runs on your device.** `Options > Display > Benchmark` on the title is a journey of about a minute, from
+  the storm before the castle to the fortress. It ends on a page with the pictures a second at every place and the quality that suits your device.
+  The journey is the same everywhere, so two devices can be compared.
+- **The game has a new logo, and its title only says "Press any key".** A castle's wall runs below the name, and in its gate stands another gate,
+  and another one behind it. Really any key, button, click or finger begins, and on a phone the forest fills the whole screen.
+
+### The adventure
+
+- **"Game saved" says what a death costs: this save is lost.**
+- **A full memory card no longer says "Saved".** If your adventure cannot be saved, the tent says so and you can try again as soon as there is room. Until you close the game you can play on and continue from there, and what you had saved before stays as it was.
+- **Listen when your sword taps a wall.**
+
+### Rebel Village and its arcade
+
+- **The big neon sign in the arcade shows the new logo.** The light comes out of the last gate and runs along the castle's wall to both sides.
+- **The bones of the cattle in the desert stand in the sand.** In the HD-2D view they lay flat in it, and yet nobody could walk over them.
+- **Every bush and fence of the village stands where it belongs.** Close to the border of two parts of the village, copies of what grows on the other
+  side lay over the real things, green hedges over pink bushes, and came and went while you walked.
+- **You stand on a bridge from the first step.** On bridges that lead south the first plank hid your feet.
+- **A plays and B leaves, at every machine.** Video Poker took a bet from everybody who wanted to walk away with B. Now A deals, X changes the bet and
+  B leaves, and with the cards on the table A holds one and X takes new ones for the others. A also starts Pitfall and Zerberk, jumps and
+  shoots. On a keyboard, where the claw machine took back its question at once, one can play it now.
+
+### Looks and sound
+
+- **One sees the ghost at the grave in Rebel Village at first sight.** In the HD-2D view he was so pale that he got lost in the light pavement.
+  Now he is as dark as in the flat view, on snow and in the evening, too. A weak green light of his own lies on the stone, and low mist creeps
+  where he ends.
+- **Hedges and overgrown roofs are fresh green on phones and handhelds, too.** In the smallest and the light quality of the HD-2D view they were pale, as if
+  they stood in fog.
+- **The two shops in the mines are two houses.** Each has its own roof, its own wall and a whole doorstep,
+  as in the game. They shared one long roof before.
+- **In the forest Link stops at the roots of a tree.** In the HD-2D view a strip of grass lay between them, as if something invisible held him.
+- **The gates of the village throw a shadow of their own.** Below the one of the square lay a dark patch with a ragged edge that belonged to nothing.
+  Shadows also go on from one part of the village into the next now, they lie on the snow of a bridge as well, and nobody has one on a roof above them any more.
+
+### Title, menus, map and status
+
+- **Nobody says yes by accident.** A question only takes an answer when one could read it, also from those who press A quickly through what is said.
+  And a stranger who asks for Link's hearts or his magic for good gets "No" at first.
+- **What somebody asks stands together with the answers.** The offer of these strangers no longer ends on a page that only says "in exchange."
+- **The bag only offers what does something.** The item in hand says "Equipped" and no longer offers "Equip", and "Use" is gone for a ring, a cape
+  or a medallion without enough magic.
+- **"Edit" no longer changes who is playing.** Whoever looks at another player, renames or deletes one and goes back is still the one from before.
+  Only choosing a player in the list, or "Play" on that page, changes it.
+- **The list of buttons can be seen to its end.** Confirm, Back and Pause, which nobody can change, stand below "Restore all defaults" and stayed out of
+  sight before.
+- **With the HD-2D view off, the panels at the sides lie clear of the buttons of a touch screen.**
+- **A full bag says so.** What you buy or find in a chest and cannot carry lies on the floor behind you, and now "Inventory full" stands over your head.
+- **Without enough magic the bar blinks twice when you use an item, and an empty bar is easy to see.**
+- **An offer in a shop shows how many rupees you have, and "Info" is gone where it only said the same once more.** The sign with a name and a price no longer covers other things for sale.
+- **A page of a longer text ends with the end of a sentence where there is one.**
+- **"Status" in the corner no longer lies on doors and stairs.**
+- **The same words everywhere.** An adventure is an adventure on every page, no longer now a run and now a game, "Start over" is called that after
+  "Game Over" too, and what the options do is said in words that need no knowledge of technology.
+- **Messages about new items read better.** Where one shows a button, the word "button" is gone, and the text of the candle fits on one page.
+
+### Controls, touch and vibration
+
+- **On a keyboard the key that opens a question also takes the marked answer, as Enter and Ctrl do, and Escape says no.** Alt asked whether to save
+  and then said no. Every question shows its buttons now.
+- **Changing from a controller to the keyboard, to the touch screen or to another controller does one thing at a time.** The first press of Escape in a
+  shop closed the offer and opened the pause menu as well, and in the options it left two pages at once.
+- **An open message shows the right button at once** when you go on with another controller or with the keyboard.
+- **You see yourself behind the buttons of a touch screen: one gets faint while you stand there.**
+- **On a touch screen the two long buttons say what they do: "Pause" and "Bag".**
+- **A tap on a hero takes that hero, wherever they stand.**
+- **While you play with the buttons on the screen, the list of the controls leaves out what has no button there, and shows where each one lies.**
+- **The bag listens from the first moment on.** Whoever opened it and went on at once stood one place too early, and then dropped, used or equipped
+  the thing before the one he wanted. With the HD-2D view off, *up* in the first row and *down* in the last one no longer jump to another thing.
+
+### Handhelds, PCs, phones and the browser
+
+- **On Linux the game is among your apps.** The AppImage puts itself there with its picture when you open it for the first time, and goes along when you move the file. Options > Game > App list takes it out again.
+- **In a browser, closing the page in the middle of an adventure asks first.** F11 fills the screen, and in Chrome and Edge every key belongs to the game
+  there.
+- **In the browser one tab plays at a time, so none saves over what you have played in another.**
+- **On Linux the game's window has its picture.** The bar of the desktop showed an empty one.
+- **No line of the log that you send us says the name of your home folder any more.**
+- **On a PC the game opens once at a time, so none saves over what you have played in another.**
+- **On Linux the game ends well when Steam ends it.** After "Exit game" in Steam's Game Mode, or when the computer was shut down, the AppImage crashed instead of closing, sometimes before it had saved.
+- **The uninstaller for Windows leaves everything alone that does not belong to the game, also in a folder with other things.**
+
+### Installing and updates
+
+- **In the browser the adventures from 3.0.0-beta.1 come along.**
+- **A server that hardly sends anything no longer keeps you waiting for hours: after a few tries the game says what is wrong and lets you try again.**
+- **Saves that the game cannot read stay beside the new ones, also if that happens a second time.**
+
+### Fixes
+
+- **The bottle on the table is a bottle on handhelds, too.** In the smallest quality of the HD-2D view it looked like a burger.
+- **Walls that stand in the middle of a room are closed on top.** In the HD-2D view they were open like a chute, beside the bars of a cell there was a
+  black hole in the wall, and some had a window at their end that looked like a small door.
+- **Nothing covers the words of the end any more.** With the HD-2D view off, hearts and counters lay over the thanks to Link.
+- **The frog no longer sends you to a manual that does not exist.**
+- **The hole in the castle's gate lets you in at its edges too.** Link walks to its middle by himself, as at every other door.
+- **The librarian answers along his whole counter,** not only right in front of him.
+- **With the challenge "No lights" no chest and no shop holds an Oil Lamp any more.**
+- **The pale posts of the fortress have their stern brow and their grey foot.** Both were lost in the dark in the HD-2D view.
+- **The Rings of Bombs and Arrows fill your bag and your quiver,** and no ring, potion or food is used up when it could give you nothing.
+- **A roller with spikes keeps its colour on its way out of the dark.** In the HD-2D view it turned from a dull brown into orange from one moment
+  to the next.
+- **Every room has its song again, also when you come in with a star.** Whoever went through a door while the star was fading, or through a warp, heard the old song in the next room, even in that of a boss.
+- **You see the stairs in the lower wall of a room.** In the HD-2D view they were a dark wedge, and the flames of a lamp stood before their arrow.
+- **Blocks that a crystal switch has sunk are plain plates in the floor.** In the HD-2D view the pattern of the floor showed through them.
+- **The tent looks the same before and after a save is loaded.** In the HD-2D view it sometimes had a red line around it.
+- **The HD-2D view keeps every secret that the flat view keeps.** In some walls one could see what nobody should know.
+
 ## 3.0.0-beta.2 (2026-12-25)
 
 Shadows, sunlight and waterfalls are made anew, everything that hangs on a wall or stands in a dungeon has a body, and every controller works from the first press. Hints are one word long, a saved adventure can no longer be lost, and weak handhelds keep up better. This is the second pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.2.md) has pictures and says what is not in it yet, and [Playing a pre-release](docs/releases/pre-releases.md) how to get it, this one time by hand.

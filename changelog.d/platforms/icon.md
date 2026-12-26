@@ -1,1 +1,0 @@
-- **On Linux the game's window has its picture.** The bar of the desktop showed an empty one.

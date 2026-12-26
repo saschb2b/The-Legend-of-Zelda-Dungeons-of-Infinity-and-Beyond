@@ -1,1 +1,0 @@
-- **Blocks that a crystal switch has sunk are plain plates in the floor.** In the HD-2D view the pattern of the floor showed through them.

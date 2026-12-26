@@ -1,1 +1,0 @@
-- **On a phone the rows of the menus are as high as a finger, and long lists scroll.**

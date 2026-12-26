@@ -1,1 +1,0 @@
-- **You see the stairs in the lower wall of a room.** In the HD-2D view they were a dark wedge, and the flames of a lamp stood before their arrow.

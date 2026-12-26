@@ -1,1 +1,0 @@
-- **The librarian answers along his whole counter,** not only right in front of him.

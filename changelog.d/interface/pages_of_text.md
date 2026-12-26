@@ -1,1 +1,0 @@
-- **A page of a longer text ends with the end of a sentence where there is one.**

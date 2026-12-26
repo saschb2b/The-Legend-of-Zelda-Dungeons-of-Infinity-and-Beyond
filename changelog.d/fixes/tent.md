@@ -1,1 +1,0 @@
-- **The tent looks the same before and after a save is loaded.** In the HD-2D view it sometimes had a red line around it.
