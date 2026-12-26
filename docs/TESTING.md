@@ -8,6 +8,8 @@ Whoever changes how a save, a picture, a package, a sound or the answer of a ser
 
 Every pull request runs `python -m unittest discover` with Python 3.11 and 3.14 and the engine's tests that need no game. Where something of the packages has changed, it also builds them all and starts each one on its system. [The workflow](../.github/workflows/ci.yml) says how. `CI gate` passes only when all of that has. It leaves out `mac`, because GitHub sometimes has no Mac for hours. Actions are pinned by commit, and Dependabot looks for new ones each month.
 
+**Long play** is a workflow of its own: hours of play, spread over many machines, for a state that is to be released or that may have become fragile. It is only started by hand, on any branch: `gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9`. On every floor somebody without a plan walks, fights, uses things and opens pages on a clock that is never even ([soak.py](../engine/tools/soak.py)), and somebody who wants to win plays whole adventures from the title to the end ([whole_game.py](../engine/tests/whole_game.py)). A game that hangs, crashes or meets a script error makes its job fail and leaves its log and every button there.
+
 ## GitHub Pages
 
 The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, for a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
