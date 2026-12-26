@@ -4,12 +4,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: old-${{ github.ref }}
+  group: new-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  old:
+  app:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,22 +17,42 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      # The oldest version of iOS that this Mac can get for its Simulator
-      - run: |
-          df -h / | tail -n 1
-          for version in 16.0 16.4 17.0.1 17.5; do xcodebuild -downloadPlatform iOS -buildVersion $version | tail -n 3 && xcrun simctl list runtimes | grep "iOS ${version%%.*}" && break; done
-          xcrun simctl list runtimes | grep iOS
-          oldest=$(xcrun simctl list runtimes available --json | python -c "import json, sys; print(min((r for r in json.load(sys.stdin)['runtimes'] if 'iOS' in r['identifier']), key=lambda r: [int(n) for n in r['version'].split('.')])['identifier'])")
-          echo "$oldest"
-          xcrun simctl create 'iPhone 8 of 2017' 'iPhone 8' "$oldest"
-          xcrun simctl create 'iPad of 2021' 'iPad (9th generation)' "$oldest"
       - run: python platforms/build.py ios --simulator
-      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app old --device 'iPhone 8 of 2017' --device 'iPad of 2021'
+      - run: tar -cf app.tar -C .build/packages/iphonesimulator Payload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: app.tar
+          retention-days: 3
+  # The same program on the newest iOS
+  new:
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+      - run: tar -xf app.tar && xcrun simctl list runtimes
+      - run: |
+          curl -fsSL -o axe.tar.gz https://github.com/cameroncooke/AXe/releases/download/v2.3.0/AXe-macOS-v2.3.0-universal.tar.gz
+          echo "30ce35792b98bf65374383ff68c764a55241402b4948f8bf660b156ddcb0357a  axe.tar.gz" | shasum -a 256 -c -
+          mkdir axe && tar -xf axe.tar.gz -C axe && ls axe && axe/axe --version
+      - run: python tests/platforms/simulator.py Payload/*.app new --device 'iPhone 18 Pro' --device 'iPad Pro 11-inch (M5)'
+      - run: python trial/fingers.py Payload/*.app fingers axe/axe
+        if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: old
+          name: new
           path: |
-            old
+            new
+            fingers
             ~/Library/Logs/DiagnosticReports
           retention-days: 3
