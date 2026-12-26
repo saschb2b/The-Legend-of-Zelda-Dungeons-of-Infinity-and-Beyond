@@ -3,7 +3,7 @@
 function NovaSave_Summary(player) {
     var user = global.Users[player];
     var summary = {name: user.Name, saved: false, character: 0, floor: 0, health: 0, hearts: 0, time: 0, bosses: 0,
-        bonus: StartingGear.None, level: 0, preset: 0};
+        bonus: StartingGear.None, level: 0, preset: 0, lamp: 0};
     if (user.Name == "" || !is_struct(user.SaveData)) return summary;
     var save = user.SaveData;
     summary.saved = true;
@@ -16,6 +16,7 @@ function NovaSave_Summary(player) {
     var values = NovaChallenges_Join(save.ChallengeOptions, save.Challenges);
     summary.level = NovaChallenges_Level(values);
     summary.preset = NovaChallenges_Preset(values);
+    summary.lamp = save.Inventory.ItemData[ItemClass.Lamp].Index;
     summary.hearts = save.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     summary.health = clamp(save.Inventory.ItemData[ItemClass.Heart].Amount, 0, summary.hearts);
     return summary;

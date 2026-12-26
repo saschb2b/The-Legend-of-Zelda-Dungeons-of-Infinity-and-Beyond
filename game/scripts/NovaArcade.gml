@@ -63,7 +63,10 @@ function NovaClaw_DrawWindow(layout) {
     var width = 18 * size;
     var height = 13 * size;
     var link = NovaHD_Point(oLink.x, oLink.y);
-    var x = clamp(link[0] * layout.world_x / scale - width / 2, 20, layout.world_width / scale - width - 20);
+    // Beside the buttons of a touch screen, for the claw begins at the left
+    var covered = (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height)) / 2 - layout.world_left;
+    var aside = max(20, covered / scale + 11);
+    var x = clamp(link[0] * layout.world_x / scale - width / 2, aside, layout.world_width / scale - width - aside);
     var y = link[1] * layout.world_y / scale + (link[1] < 120 ? 20 : -height - 48);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     global.NovaUI.alpha = part;

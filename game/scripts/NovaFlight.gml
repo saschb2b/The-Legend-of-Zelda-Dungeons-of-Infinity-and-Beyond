@@ -168,7 +168,8 @@ function NovaFlight_DrawPlace() {
     // The camera and the hero have arrived. All that still moves goes on in the game's picture: two such views at once are too much for a handheld
     if ((global.NovaHDView || flight.corner != undefined) && surface_exists(flight.picture)) return;
     if (!NovaVista_Open()) return;
-    NovaVista_DrawHero(is_new ? NovaVista_HeroX : oLink.x, y, walks ? flight.walked : -1, flight.who);
+    if (is_new) NovaVista_DrawHero(NovaVista_HeroX, y, walks ? flight.walked : -1, flight.who, false, 0);
+    else NovaVista_DrawHero(oLink.x, y, walks ? flight.walked : -1, flight.who, false, global.Inventory.ItemData[ItemClass.Lamp].Index, oLink.LanternSwing);
     NovaVista_Draw(view);
     if (flight.left > flight.fades + 1) {
         // The game has just made its first floor, and that alone takes a slow device a while

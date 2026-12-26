@@ -72,6 +72,8 @@ if(AghanimTakingItems && Cape){
 	instance_destroy(oCape);
 }
 
+NovaLantern_Step();
+
 //Lighting
 
 Lighting = (global.Level.Rooms[global.CurrentRoomIndex].TemplateName == "Arcade" || (global.Level.Index == DungeonLevel.Start && global.ChallengeOptions[ChallengeOption.Darkness] < ChallengeOption_Darkness.AllDark) || global.Level.Rooms[global.CurrentRoomIndex].Heat || global.Inventory.ItemData[ItemClass.Lamp].Index == -1);

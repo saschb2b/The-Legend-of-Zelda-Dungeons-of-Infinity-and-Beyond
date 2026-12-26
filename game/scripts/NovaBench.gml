@@ -326,7 +326,7 @@ function NovaBench_DrawPlace() {
     var time = run.time;
     if (run.part == NovaBenchPart.Page) time = run.time < NovaBench_Page - 10 ? (run.time * 7) mod NovaBench_Long : 0;
     time += NovaBench_From;
-    NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY, -1, 0, NovaTitle_StrikeAfter(time - 66) <= time - 6);
+    NovaVista_DrawHero(NovaVista_HeroX, NovaVista_HeroY, -1, 0, NovaTitle_StrikeAfter(time - 66) <= time - 6, 0);
     NovaVista_Draw(NovaTitle_View(time));
 }
 

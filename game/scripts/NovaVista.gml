@@ -7,7 +7,8 @@
 //                                 which also finds out then what suits the computer
 //   NovaVista_OpenWall(open)      whether there is a hole in the castle's wall already. _IsWallOpen() says it. It takes some pictures until one
 //                                 sees that, and as long as _HasPicture() says so the last one can still be shown
-//   NovaVista_Begin, _Hero        around the hero's picture, then where he is, in the room of the game
+//   NovaVista_Begin, _Hero        around the hero's picture, then where he is, in the room of the game, and where his light is (NovaLantern.gml).
+//                                 _Lantern() says how large its flame is, from 0 to 1
 //   NovaVista_Draw(view)          a struct: x, y, z the point in the middle, tilt and away of the camera, width and height that are seen
 //                                 there. play how far it is on its way to the game's camera, whose picture has its corner at play_x, play_y
 //                                 and is play_wide and play_high times smaller than the screen. storm how hard it rains, wait the steps
@@ -24,7 +25,8 @@ function NovaVista_OpenWall(open){}
 function NovaVista_IsWallOpen(){ return false; }
 function NovaVista_HasPicture(){ return false; }
 function NovaVista_Begin(){}
-function NovaVista_Hero(X, Y){}
+function NovaVista_Hero(X, Y, Light){}
+function NovaVista_Lantern(){ return 0; }
 function NovaVista_Draw(view){}
 function NovaVista_Show(X, Y, W, H){}
 function NovaVista_Expect(W, H, Long){ return false; }
@@ -53,8 +55,9 @@ function NovaVista_Prepare(dark = false) {
 #macro NovaVista_HoleX 936
 #macro NovaVista_HoleY 584
 
-// Which of the characters he is: the one of the last adventure
+// Which of the characters he is: the one of the last adventure, with the lamp that he has there, as the game counts them
 global.NovaVista_Who = 0;
+global.NovaVista_Lamp = 0;
 
 // Whether a player has a run that was saved behind the wall
 function NovaVista_HasBeenIn(player) {
@@ -66,11 +69,12 @@ function NovaVista_HasBeenIn(player) {
 global.NovaVista_Noted = -1;
 
 function NovaVista_Note() {
-    var hero = NovaSave_Summary(global.UserIndex).character, open = NovaVista_HasBeenIn(global.UserIndex), note = hero * 2 + open;
+    var run = NovaSave_Summary(global.UserIndex), hero = run.character, open = NovaVista_HasBeenIn(global.UserIndex), note = (hero * 2 + open) * 4 + run.lamp + 1;
     if (note == global.NovaVista_Noted) return;
     global.NovaVista_Noted = note;
     ini_open("nova-menu.ini");
     ini_write_real("Title", "Hero", hero);
+    ini_write_real("Title", "Lamp", run.lamp);
     ini_write_real("Title", "WallOpen", open);
     ini_close();
 }
@@ -78,26 +82,29 @@ function NovaVista_Note() {
 function NovaVista_Remember() {
     ini_open("nova-menu.ini");
     global.NovaVista_Who = clamp(floor(ini_read_real("Title", "Hero", 0)), 0, LinkCharacters - 1);
+    global.NovaVista_Lamp = floor(ini_read_real("Title", "Lamp", 0));
     NovaVista_OpenWall(ini_read_real("Title", "WallOpen", 0) > 0.5);
     ini_close();
 }
 
-// The hero from behind, as the game draws him. `walk` counts his steps, -1 when he stands. Then he can lean his head back to look up
+// The hero from behind, as the game draws him. `walk` counts his steps, -1 when he stands. Then he can lean his head back to look up. `swing` is that of
+// the lantern at his belt
 global.NovaVista_Walk = [[96, 16, 2], [0, 32, 1], [112, 288, 0], [48, 304, 2], [112, 304, 2], [64, 304, 1], [80, 304, 0], [96, 304, 2]];
 
-function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_up = false) {
+function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_up = false, lamp = global.NovaVista_Lamp, swing = 0) {
     var sheet = global.LinkCharacterSpr[who];
-    var left = floor(x) - 8, top = floor(y) - 23;
-    var body = [16, 32], down = looks_up ? 1 : 0;
+    var left = floor(x) - 8, top = floor(y) - 21;
+    var body = [16, 32], down = looks_up ? 1 : 0, low = 8;
     if (walk >= 0) {
         var step = global.NovaVista_Walk[floor(walk) mod 8];
         body = [step[0], step[1]];
-        down = step[2] - 2;
+        down = step[2];
+        low = 10;
     }
     NovaVista_Begin();
-    draw_sprite_part(sheet, 0, body[0], body[1], 16, 16, left, top + 8);
+    draw_sprite_part(sheet, 0, body[0], body[1], 16, 16, left, top + low);
     draw_sprite_part(sheet, 0, 32, 0, 16, 16, left, top + down);
-    NovaVista_Hero(floor(x), floor(y));
+    NovaVista_Hero(floor(x), floor(y), NovaLantern_DrawBefore(floor(x), floor(y), walk, lamp, swing));
 }
 
 // What a camera sees whose eye is here. It looks to the north, `tilt` degrees off the way straight down. The larger the number of its lens, the

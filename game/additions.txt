@@ -762,13 +762,13 @@ sprite sNovaArcade_Marquee
   size 96 24
   origin 0 0
   box 0 0 95 23
-  pictures 5 pictures/sNovaArcade_Marquee.png
+  pictures 6 pictures/sNovaArcade_Marquee.png
 
 sprite sNovaArcade_Strip
   size 96 18
   origin 0 0
   box 0 0 95 17
-  pictures 5 pictures/sNovaArcade_Strip.png
+  pictures 6 pictures/sNovaArcade_Strip.png
 
 # What stands in the hall of the arcade: tools/arcade_pictures.py and tools/arcade_house.py paint it, scripts/NovaArcadeHall.gml says where
 sprite sNovaArcade_Pinball
@@ -1079,6 +1079,21 @@ sprite sNovaArcade_Neon_LineRight
   origin 95 32
   box 0 0 189 31
   picture 0 pictures/sNovaArcade_Neon_LineRight.png
+
+# The candle and the oil lamp at Link's belt, and what burns in them: tools/lantern_pictures.py draws them, scripts/NovaLantern.gml lets them swing
+sprite sNovaLantern
+  size 12 10
+  origin 6 0
+  box 0 0 11 9
+  speed 0
+  pictures 10 pictures/sNovaLantern.png
+
+sprite sNovaLantern_Light
+  size 12 10
+  origin 6 0
+  box 0 0 11 9
+  speed 0
+  pictures 40 pictures/sNovaLantern_Light.png
 
 shader shd_CRT
   vertex shaders/shd_CRT.vsh

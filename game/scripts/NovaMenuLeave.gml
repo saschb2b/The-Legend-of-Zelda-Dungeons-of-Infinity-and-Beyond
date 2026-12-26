@@ -8,6 +8,7 @@
 //                              and is sharp again, nothing gets darker. From then on the menu takes no buttons
 //   NovaMenu_Dissolved()       how far that is, 0 to 1
 //   NovaMenu_Hero()            who goes: the hero of the new adventure while it is being set up, otherwise the one of the saved run
+//   NovaMenu_Lamp()            and his lamp, as the game counts them: 0 for the candle that everybody begins with
 //
 // A way that shows both in one shot keeps `go`, calls NovaMenu_Dissolve in NovaMenu_Leave, and `go` when nobody can see the change of rooms.
 
@@ -39,3 +40,5 @@ function NovaMenu_Hero() {
     if (Page == "setup" || Page == "challenges" || Page == "replace") return Draft.character;
     return NovaSave_Summary(global.UserIndex).character;
 }
+
+function NovaMenu_Lamp() { return Page == "setup" || Page == "challenges" || Page == "replace" ? 0 : NovaSave_Summary(global.UserIndex).lamp; }

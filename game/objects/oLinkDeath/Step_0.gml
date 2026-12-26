@@ -1,3 +1,5 @@
+NovaOver_Step();
+
 if(StartFade){
 
 	FadeToBlack_Alpha += 0.035;
@@ -23,7 +25,7 @@ if(Falling){
 
 if(FadeToGameOver){
 
-	FadeToBlack_Alpha += 0.035;
+	FadeToBlack_Alpha += Hurries ? 0.14 : 0.035;
 
 	if(FadeToBlack_Alpha >= 1){
 		FadeToBlack_Alpha = 1;
@@ -74,7 +76,7 @@ if(ShowMenu && !Quit){
 		audio_play_sound(Sound_Text, 1, false);
 	}
 
-	if(NovaConfirmPressed() && alarm[4] == -1){
+	if(NovaConfirmPressed() && alarm[4] == -1 && Rests == 0){
 		audio_stop_all();
 		audio_play_sound(Sound_TextDone, 1, false);
 		alarm[3] = -1;

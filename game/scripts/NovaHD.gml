@@ -32,6 +32,9 @@ function NovaHD_Heard(Time){ return undefined; }
 //How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
 function NovaHD_Stair(){ return 0; }
 
+//How large the flame is in the lantern at Link's belt, from 0 to 1. Where his lamp gives no light it is turned down to 0
+function NovaHD_Lantern(){ return 0; }
+
 //Whether the game stands still after this picture. In two moments the view wants to be seen for longer than the game has time for: on that stair, and
 //in the night in the tent. Nothing may cover it there
 function NovaHD_Lingers(){ return false; }
@@ -53,6 +56,7 @@ function NovaHD_DrawOnStair(){
 	Link_PixelRender();
 	draw_sprite(Walked > 0 ? global.LinkSpr_Walk_Right : global.LinkSpr_Walk_Left, abs(Walked) / 3.6, x, y);
 	shader_reset();
+	NovaLantern_Draw(LinkState.Walking, Walked > 0 ? RIGHT : LEFT, floor(abs(Walked) / 3.6));
 	return true;
 }
 
@@ -88,6 +92,7 @@ function NovaHD_DrawInMosaic(){
 			case DOWN: draw_sprite_ext(Sword, Image, x, y + 2, 1, -1, 0, c_white, 1); break;
 		}
 	}
+	NovaLantern_Draw();
 	return true;
 }
 
