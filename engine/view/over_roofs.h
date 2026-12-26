@@ -22,6 +22,7 @@ public:
         float ground = 0;           // how high the land lies there, with its water
         float radius = 0;
         bool is_lamp = false;       // whether its light throws shadows. No more than two at a time do so, because lanterns need lamps, too
+        float glare = 0;            // how much lighter that makes the snow below it
     };
     // What there is in the picture when one of them starts.
     struct Seen {

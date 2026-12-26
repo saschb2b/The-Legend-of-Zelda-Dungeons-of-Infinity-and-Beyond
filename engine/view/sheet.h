@@ -85,6 +85,7 @@ public:
     // The shadows that the game draws below what one walks through in the village. Here that has shadows of its own.
     static bool is_gate_shadow(uint32_t tile);
     static Liquid liquid(uint32_t tile);
+    static bool is_film(uint32_t tile);  // the edge of a liquid that has run onto a floor (free_pools.h): a thin film, and damp ground around it
     // The outer wall of the castle, which covers what the level has below it. The tile behind it is its moat, a liquid.
     static bool is_rampart(uint32_t tile);
 

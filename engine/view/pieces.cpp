@@ -68,6 +68,7 @@ const Piece kPieceTable[kPieceCount] = {
     {47, 76, 3, 4, {{Solid::kBall, Matter::kLeaves, 0, 24, 0, 0, 5, 32, 0}}},
     {45, 76, 2, 3, {{Solid::kBall, Matter::kLeaves, 0, 16, 0, 0, 4, 24, 0}}},
     {45, 79, 2, 3, {{Solid::kRound, Matter::kFigure, 0, 16, 0, 0, 9, 24, 0}}},  // a cactus
+    {42, 82, 4, 4, {{Solid::kBall, Matter::kBone, 2, 30, 0, 0, 5, 32, 0}}},  // what is left of a bull
     {46, 85, 4, 4, {{Solid::kBall, Matter::kStone, 0, 32, 0, 0, 5, 32, 0}}},
     {36, 87, 4, 6, {{Solid::kBall, Matter::kStone, 0, 32, 0, 0, 7, 48, 0}}},
     {40, 86, 4, 7, {{Solid::kBall, Matter::kStone, 0, 32, 0, 0, 7, 56, 0}}},

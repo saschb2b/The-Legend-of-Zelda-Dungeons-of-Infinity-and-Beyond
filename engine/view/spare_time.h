@@ -27,7 +27,7 @@ private:
 // What is left of a picture's time. The game wants sixty of them in a second.
 class SpareTime {
 public:
-    static constexpr double kPicture = 1.0 / 60, kLeast = 0.0015;  // seconds
+    static constexpr double kPicture = 1.0 / 60, kLeast = 0.0015, kReserve = 0.002;  // seconds
 
     // Before a picture: the steps since the last one took so long.
     void begin(double steps) { steps_ = steps; }
@@ -43,7 +43,6 @@ public:
     // So much of one that takes no longer than this. Where nothing is left of it, because the pictures are slower, the display shows only every second
     // one of the game's anyway, or every third, and then there is time until the next of these.
     double left(double longest) const {
-        constexpr double kReserve = 0.002;
         double left = longest - busy() - kReserve;
         while (left < kLeast) left += kPicture;
         return left;

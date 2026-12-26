@@ -10,7 +10,7 @@ namespace beyond {
 
 namespace {
 
-// deep, shallow, web, stream, on, takes, ground, lit
+// deep, shallow, web, stream, on, takes, ground, lit, stones
 constexpr LiquidLook kNothing = {{}, {}, {}, {}, 0};
 constexpr LiquidLook kRiver = {{0.08f, 0.18f, 0.50f, 0.06f}, {0.24f, 0.42f, 0.76f, 0.8f}, {0.94f, 0.86f, 0.72f, 0}, {0.006f, 0.10f, 0.9f, 0.70f}, 0.60f,
     {0.09f, 0.03f, 0.003f, 3, 0.064f, 0.0445f, 0.003f, 14}, {0.62f, 0.53f, 0.38f, 1}, {1, 1, 0.34f, 1.9f}};
@@ -24,7 +24,7 @@ constexpr LiquidLook kStillMoat = {{0.02f, 0.09f, 0.18f, 0.10f}, {0.09f, 0.27f, 
 constexpr LiquidLook kPrison = {{0.12f, 0.21f, 0.62f, 0.10f}, {0.22f, 0.36f, 0.76f, 0}, {0.52f, 0.70f, 0.94f, 0.6f}, {0.03f, 0, 0.5f, 0.45f}, 2.0f,
     {0.09f, 0.04f, 0.003f, 2, 0.1f, 0.053f, 0.004f, 6}, {}, {1.25f, 0.85f, 0.8f, 1.8f}};
 constexpr LiquidLook kSewer = {{0.14f, 0.21f, 0.71f, 0.10f}, {0.38f, 0.53f, 1.05f, 0.5f}, {0.60f, 0.78f, 0.96f, 0}, {0.02f, 0, 0.4f, 0.6f}, 0.90f,
-    {0.09f, 0.055f, 0.003f, 2, 0.1f, 0.069f, 0.004f, 6}, {}, {1.1f, 0.85f, 0.78f, 3.1f}};
+    {0.09f, 0.055f, 0.003f, 2, 0.1f, 0.069f, 0.004f, 6}, {}, {1.1f, 0.85f, 0.78f, 3.1f}, 0.3f};
 constexpr LiquidLook kTemple = {{0.11f, 0.15f, 0.70f, 0.12f}, {0.36f, 0.42f, 1.0f, 0}, {0.74f, 0.90f, 1.0f, 1}, {0, 0, 0.45f, 0.35f}, 0.60f,
     {0.09f, 0.055f, 0.003f, 2, 0.113f, 0.075f, 0.004f, 6}, {}, {1.1f, 0.85f, 0.84f, 2.9f}};
 constexpr LiquidLook kLair = {{0.10f, 0.21f, 0.56f, 0.10f}, {0.22f, 0.43f, 0.80f, 0}, {0.57f, 0.78f, 0.98f, 0}, {0, 0, 0.5f, 0.5f}, 1.0f,
@@ -43,7 +43,7 @@ constexpr LiquidLook kCobbleBasin = {{0.04f, 0.15f, 0.50f, 0.10f}, {0.04f, 0.24f
 constexpr LiquidLook kGreenBasin = {{0.03f, 0.27f, 0.15f, 0.08f}, {0.08f, 0.46f, 0.26f, 0}, {0.36f, 0.94f, 0.58f, 0}, {0, 0, 0.26f, 0.4f}, 1.0f,
     {0.075f, 0.018f, 0.035f, 6, 0.07f, 0.02f, 0.035f, 14}, {0.3f, 0.28f, 0.24f, 2}, {1.2f, 1.2f, 1.25f, 1}};
 constexpr LiquidLook kBlood = {{0.34f, 0.03f, 0.08f, 0.12f}, {0.66f, 0.13f, 0.14f, 0}, {1.0f, 0.50f, 0.38f, 1}, {0, 0, 0.45f, 0.35f}, 0.60f,
-    {0.05f, 0.25f, 0.25f, 2, 0.067f, 0.267f, 0.267f, 6}, {}, {0.6f, 1.1f, 1.5f, 0.35f}};
+    {0.05f, 0.25f, 0.25f, 2, 0.067f, 0.267f, 0.267f, 6}, {0, 0, 0, -1}, {0.6f, 1.1f, 1.5f, 0.35f}, 0.1f};
 
 const LiquidLook& basin_of(Liquid liquid, int floor) {
     if (liquid == Liquid::kGreen) return kGreenBasin;
@@ -90,12 +90,15 @@ void Water::begin(const Atlas& atlas, uint32_t version) {
     version_ = version;
     shapes_.clear();
     pond_ = {};
+    plates_.clear();
 }
 
 void Water::add_pond(bool upper, const Rectangle& place, Liquid liquid) { pond_ = {upper, place, liquid}; }
 
+void Water::add_plate(bool upper, const Rectangle& place) { plates_.push_back({upper, place, Liquid::kNone}); }
+
 void Water::draw() {
-    if (!stale_ && pond_ == drawn_pond_) return;
+    if (!stale_ && pond_ == drawn_pond_ && plates_ == drawn_plates_) return;
     if (!stale_) {
         // Only the next picture knows the tiles again.
         stale_ = true;
@@ -103,6 +106,7 @@ void Water::draw() {
     }
     stale_ = false;
     drawn_pond_ = pond_;
+    drawn_plates_ = plates_;
     const Parts parts = find_parts();
     if (parts.none() && clear_) return;
     clear_ = parts.none();
@@ -179,13 +183,34 @@ void Water::draw_shapes() {
         graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
                            {place * Atlas::kWidth, 0, Atlas::kWidth, Atlas::kHeight});
         graphics_.set_blend_factors(2, 6, 2, 6);
+        // The colours of the game's tiles are no part of it.
+        graphics_.set_colour_writes(false, false, false, true);
         for (const Shape& shape : shapes_) {
             if (shape.place == place) graphics_.draw_recording(shape.tiles, {-1, -1, Graphics::Retouch::kNew, false});
         }
-        if (pond_.liquid == Liquid::kNone || place != (pond_.upper ? kOnUpper : kOnLower)) continue;
+        if (pond_.liquid != Liquid::kNone && place == (pond_.upper ? kOnUpper : kOnLower)) {
+            const Graphics::Plain plain = graphics_.plain();
+            put_part(graphics_, plain.texture, pond_.place, {plain.u, plain.v, plain.u, plain.v});
+        }
+        graphics_.set_colour_writes(true, true, true, false);
+        if (place == kLava) continue;
+        graphics_.set_blending(false);
+        graphics_.set_filter(true);
+        rooms_.each([&](const RoomModel& room) {
+            const RoomModel::Pools& pools = room.pools[place == kOnUpper];
+            if (pools.texture) put_part(graphics_, pools.texture, pools.place, {0, 0, 1, 1});
+        });
+        graphics_.set_filter(false);
+        // A plate is like a floor on which nothing lies.
+        constexpr uint32_t kDry = 0x0000ff00;
         const Graphics::Plain plain = graphics_.plain();
-        put_part(graphics_, plain.texture, pond_.place, {plain.u, plain.v, plain.u, plain.v});
+        graphics_.set_colour_writes(true, true, true, true);
+        for (const Patch& plate : plates_) {
+            if (place == (plate.upper ? kOnUpper : kOnLower)) put_part(graphics_, plain.texture, plate.place, {plain.u, plain.v, plain.u, plain.v}, kDry);
+        }
+        graphics_.set_blending(true);
     }
+    graphics_.set_colour_writes(true, true, true, true);
     graphics_.reset_target();
 }
 

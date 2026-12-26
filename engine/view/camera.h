@@ -34,6 +34,8 @@ public:
     void widen(double across, double down);
     // One on the way from one of them to another, with `part` from 0 to 1.
     static TiltedCamera between(const TiltedCamera& from, const TiltedCamera& to, double part);
+    // The same for two of the game's, which are only at another place, over another rim, or nearer.
+    static TiltedCamera on_the_way(const TiltedCamera& from, const TiltedCamera& to, double part);
     double width() const { return width_; }
     double height() const { return height_; }
     double cosine() const { return cosine_; }

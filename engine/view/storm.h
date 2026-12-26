@@ -45,6 +45,7 @@ public:
     float wind() const { return wind_; }  // how strong it is in the storm
 
     const Rain& rain() const { return rain_; }
+    void look_back(float early) { rain_.look_back(stands_still_ ? 0 : early); }  // to a picture between two steps
 
 private:
     static Cover find_cover(const void* self, float x, float y);
@@ -61,7 +62,7 @@ private:
     bool draws_rings_ = false;            // the shader does that, all but the smallest one
     Dice dice_;
     std::vector<Rain::Body> bodies_;      // in this picture. The first one is the player
-    bool falls_ = false;
+    bool falls_ = false, stands_still_ = false;
     float wind_ = 0, time_ = 0;
     double x_ = 0, y_ = 0;                // the camera in the last picture,
     TiltedCamera::Way eye_{};             // and where its eye is

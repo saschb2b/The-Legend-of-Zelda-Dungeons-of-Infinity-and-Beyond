@@ -42,6 +42,7 @@ private:
     Colour sky_;          // the light on every drop that no lamp is near
     float open_ = 1;      // how long the picture is exposed. In a flash of lightning the drops seem to stand still
     float finest_ = 1;    // the width of a pixel of the canvas, in pixels of the game
+    float early_ = 0;     // see Rain::look_back
     std::vector<Rectangle> calm_;  // where somebody stands
 };
 

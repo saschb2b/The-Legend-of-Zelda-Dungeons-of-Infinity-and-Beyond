@@ -85,6 +85,20 @@ TiltedCamera TiltedCamera::between(const TiltedCamera& from, const TiltedCamera&
     return camera;
 }
 
+TiltedCamera TiltedCamera::on_the_way(const TiltedCamera& from, const TiltedCamera& to, double part) {
+    const auto even = [part](double a, double b) { return a + (b - a) * part; };
+    TiltedCamera camera = to;
+    camera.x = even(from.x, to.x);
+    camera.y = even(from.y, to.y);
+    if (from.rim_ != to.rim_) camera.aim(even(from.rim_, to.rim_));
+    camera.near_ = even(from.near_, to.near_);
+    // Where it is not near, that point says nothing.
+    const TiltedCamera &first = from.near_ > 1 ? from : to, &last = to.near_ > 1 ? to : from;
+    camera.near_x_ = even(first.near_x_, last.near_x_);
+    camera.near_y_ = even(first.near_y_, last.near_y_);
+    return camera;
+}
+
 void TiltedCamera::come_near(const Point& around, double size) {
     near_ = std::max(size, 1.0);
     near_x_ = around.x * 2 / width_ - 1;

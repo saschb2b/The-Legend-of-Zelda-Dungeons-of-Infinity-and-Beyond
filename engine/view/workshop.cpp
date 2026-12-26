@@ -25,7 +25,9 @@ constexpr double kPart = 0.004;
 void Workshop::begin(double x, double y, bool are_hidden, const Lighting& lighting, int passed) {
     if (measures_) begun_picture_ = Stopwatch::now();
     rooms_.update(x, y, !measures_ ? RoomModels::Sure::kComplete : are_hidden ? RoomModels::Sure::kNoRoom : RoomModels::Sure::kPresent, passed);
+    lighting_ = &lighting;
     shades_.look_at_rooms(lighting, passed);
+    returned_.look_at_rooms();
     skins_.look_at_rooms();
     if (measures_) spent_ = Stopwatch::now() - begun_picture_;
 }
@@ -39,6 +41,7 @@ Workshop::Need Workshop::need_of(const Wanted& wanted) const {
     if (shades_.needs(*room)) return kShade;
     if (room->work) return room->work->paints() ? kFloor : kPlan;
     if (shaders_.lacks_beds() && (room->liquids[0] != Liquid::kNone || room->liquids[1] != Liquid::kNone)) return kBed;
+    if (returned_.needs(*room)) return kReturned;
     const Skins::Need need = skins_.need_of(*room, wanted.is_near);
     return need == Skins::Need::kSkin ? kSkin : need == Skins::Need::kBetter ? kBetterSkin : kNothing;
 }
@@ -85,7 +88,7 @@ void Workshop::look_ahead() {
     skins_.set_order(std::move(order));
 }
 
-size_t Workshop::bytes_of(const RoomModel& room) const { return room.bytes() + shades_.bytes_of(room) + skins_.bytes_of(room); }
+size_t Workshop::bytes_of(const RoomModel& room) const { return room.bytes() + shades_.bytes_of(room) + returned_.bytes_of(room) + skins_.bytes_of(room); }
 
 Workshop::Kept Workshop::kept() const {
     Kept all = {static_cast<int>(rooms_.waiting().size()), 0};
@@ -157,37 +160,42 @@ void Workshop::work(const Rectangle& seen, Sight sight) {
     const double begun = now();
     Wanted* next = choose();
     is_done_ = !next;
-    if (!next) look_further();
+    if (shares_ && measures_ && sight == Sight::kRooms) next = next && is_missing(*next) ? next : nullptr;  // the rest is for work_ahead()
+    else if (!next) look_further(spare_.left(SpareTime::kPicture));
     const double time = next && measures_ ? time_for(*next, sight) : 0;
     const bool urgent = next && is_missing(*next), leaves = rooms_.has_leaves();
     float left = urgent ? leaves ? kNow : kLightNow : leaves ? kAhead : kLightAhead;
     for (bool is_first = true; next; next = choose(), is_first = false) {
-        const Need need = next->need;
-        const bool is_new = !has_model(next->index);
-        const double before = now();
-        if (measures_) left = paces_[need].work_in(time - (before - begun));
+        if (measures_) left = paces_[next->need].work_in(time - (now() - begun));
         // At least one step before every picture, whatever it takes. And when nothing is missing any more, the rest has as much time as always.
         if (!is_first && (left < least_of(*next) || (urgent && sight == Sight::kRooms && !is_missing(*next)))) break;
-        const float part = measures_ ? std::min(left / 2, paces_[need].work_in(kPart)) : left;
-        const float took = do_some(*next, seen, part, measures_ && next->is_seen && sight == Sight::kRooms && !arrives_);
-        left -= took;
-        next->need = need_of(*next);
-        if (!measures_) continue;
-        const double seconds = now() - before;
-        paces_[need].add(took, seconds);
-        note(*next, need, is_new, seconds);
+        left -= advance(*next, seen, left, measures_ && next->is_seen && sight == Sight::kRooms && !arrives_);
     }
     spent_ += now() - begun;
     longest_ = std::max(longest_, spent_);
     if (sight == Sight::kRooms) arrives_ = false;
 }
 
+void Workshop::work_ahead(const Rectangle& seen, double seconds) {
+    if (!shares_ || !measures_) return;
+    const double begun = Stopwatch::now();
+    double spent = 0;
+    for (Wanted* next = choose(); next; next = choose()) {
+        const float left = paces_[next->need].work_in(seconds - spent);
+        if (spent > 0 && left < least_of(*next)) break;
+        advance(*next, seen, left, next->is_seen);
+        spent = Stopwatch::now() - begun;
+    }
+    if (is_done_) look_further(seconds);
+    longest_ = std::max(longest_, spent);
+}
+
 // No room here has water, but another floor may.
-void Workshop::look_further() {
+void Workshop::look_further(double left) {
     constexpr double kMost = 0.002;  // seconds
     if (!shaders_.lacks_beds()) return;
     const double begun = measures_ ? Stopwatch::now() : 0;
-    const float took = shaders_.paint_beds(measures_ ? paces_[kBed].work_in(std::min(spare_.left(SpareTime::kPicture), kMost)) : rooms_.has_leaves() ? kAhead : kLightAhead);
+    const float took = shaders_.paint_beds(measures_ ? paces_[kBed].work_in(std::min(left, kMost)) : rooms_.has_leaves() ? kAhead : kLightAhead);
     if (measures_) paces_[kBed].add(took, Stopwatch::now() - begun);
 }
 
@@ -207,8 +215,23 @@ float Workshop::least_of(const Wanted& room) {
         case kPlan: return kPlans;
         case kFloor: return GroundWork::takes(kFewestTexels);
         case kBed: return kBeds;
+        case kReturned: return ReturnedLight::kStep;
         default: return skins_.next_takes(*rooms_.find_ready(room.index));
     }
+}
+
+// A portion for a room, and how long such a one takes here. Gives what that took.
+float Workshop::advance(Wanted& room, const Rectangle& seen, float left, bool softly) {
+    const Need need = room.need;
+    const bool is_new = !has_model(room.index);
+    const double before = measures_ ? Stopwatch::now() : 0;
+    const float took = do_some(room, seen, measures_ ? std::min(left / 2, paces_[need].work_in(kPart)) : left, softly);
+    room.need = need_of(room);
+    if (!measures_) return took;
+    const double seconds = Stopwatch::now() - before;
+    paces_[need].add(took, seconds);
+    note(room, need, is_new, seconds);
+    return took;
 }
 
 // Gives what that took.
@@ -222,6 +245,7 @@ float Workshop::do_some(const Wanted& room, const Rectangle& seen, float time, b
         case kPlan: rooms_.paint(room.index, kFewestTexels, softly); return least;
         case kFloor: return GroundWork::takes(rooms_.paint(room.index, std::max(GroundWork::texels_in(time), kFewestTexels), softly));
         case kBed: return shaders_.paint_beds(time);
+        case kReturned: return returned_.work_on(*rooms_.find_ready(room.index), *lighting_, time);
         default: return skins_.work_on(*rooms_.find_ready(room.index), seen, time);
     }
 }
@@ -255,7 +279,8 @@ void Workshop::note(const Wanted& room, Need done, bool is_new, double seconds) 
         count_.longest_change = std::max(count_.longest_change, ready.seen);
         return;
     }
-    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor] + ready.work[kBed], work = model + ready.work[kShade] + floors + ready.work[kSkin];
+    const double model = ready.work[kModel] + ready.work[kPlants], floors = ready.work[kPlan] + ready.work[kFloor] + ready.work[kBed];
+    const double work = model + ready.work[kShade] + floors + ready.work[kReturned] + ready.work[kSkin];
     count_.ready++;
     count_.work += work;
     count_.longest_work = std::max(count_.longest_work, work);
@@ -263,9 +288,9 @@ void Workshop::note(const Wanted& room, Need done, bool is_new, double seconds) 
     count_.late++;
     count_.longest_seen = std::max(count_.longest_seen, ready.seen);
     char text[240];
-    std::snprintf(text, sizeof text, "Room %d of floor %d: ready after %.0f ms, %.0f of them in front of the player. %.0f ms of work: model %.0f, shadows %.0f, floors %.0f, skin %.0f",
+    std::snprintf(text, sizeof text, "Room %d of floor %d: ready after %.0f ms, %.0f of them in front of the player. %.0f ms of work: model %.0f, shadows %.0f, floors %.0f, light that comes back %.1f, skin %.0f",
                   ready.index, ready.floor, (now - ready.when) * kMilliseconds, ready.seen * kMilliseconds, work * kMilliseconds, model * kMilliseconds, ready.work[kShade] * kMilliseconds,
-                  floors * kMilliseconds, ready.work[kSkin] * kMilliseconds);
+                  floors * kMilliseconds, ready.work[kReturned] * kMilliseconds, ready.work[kSkin] * kMilliseconds);
     news_.push_back(text);
 }
 

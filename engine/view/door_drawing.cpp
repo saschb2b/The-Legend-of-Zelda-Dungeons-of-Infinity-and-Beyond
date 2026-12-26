@@ -166,7 +166,8 @@ void DoorDrawing::draw_way(const Frame& frame, const Doorway& doorway) {
         comes = 1 + std::min(way.light.green * 1.2f, 1.0f);
     }
     put(graphics_, "Side", {static_cast<float>(start + kLeft), static_cast<float>(start + kRight), static_cast<float>(out), static_cast<float>(foot.z)});
-    put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), comes, doorway.look == DoorLook::kExit ? 1.0f : 0.0f});
+    const float stairs = doorway.look == DoorLook::kExit ? 1.0f : door.status == Door::kEntrance ? 2.0f : 0.0f;
+    put(graphics_, "Out", {static_cast<float>(door.across), static_cast<float>(door.down), comes, stairs});
     put(graphics_, "Post", {static_cast<float>(start), static_cast<float>(Door::kDeep / (top.z - foot.z))});
     put(graphics_, "Next", next);
     // The game's pictures are dark in a dark room, and stairs have none.

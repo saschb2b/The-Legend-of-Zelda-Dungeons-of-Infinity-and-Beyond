@@ -186,7 +186,7 @@ const VillageBody* find_stone_body(int column, int row) {
 }
 
 const VillageBody* find_village_body(int column, int row) {
-    for (const auto find : {find_stone_body, find_square_body, find_wooden_body, find_table, find_bed, find_shelf, find_stove, find_heavy}) {
+    for (const auto find : {find_stone_body, find_square_body, find_wooden_body, find_bones, find_table, find_bed, find_shelf, find_stove, find_heavy}) {
         if (const VillageBody* const body = find(column, row)) return body;
     }
     return nullptr;

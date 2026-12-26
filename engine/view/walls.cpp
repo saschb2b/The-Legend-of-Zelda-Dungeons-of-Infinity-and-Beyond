@@ -249,6 +249,7 @@ void Walls::find_empty(const CellGrid& given, const CellGrid& closed, bool solid
     if (!solid) empty_masses();
     open_ways(given, closed);
     close_gaps();
+    if (!solid && !storey_) close_holes();
     if (wall_style(given.wall_kind, storey_ ? WallPart::kLower : WallPart::kUpper).count > 0) raise_masses();
     for (Tile& tile : tiles_) {
         if (tile.way == kWayEnds) tile.kind = kBeyond;
@@ -353,6 +354,31 @@ void Walls::close_gaps() {
                 }
                 from = -1;
             }
+        }
+    }
+}
+
+// The dark begins outside of the room. What is empty in the middle of a wall that is thick all around it would be a pit in there, so it is
+// closed. But where the lower floor or its walls are, the storey below has the place.
+void Walls::close_holes() {
+    std::vector<uint8_t> seen(tiles_.size());
+    std::vector<size_t> hole;
+    for (size_t i = 0; i < tiles_.size(); i++) {
+        if (seen[i] || tiles_[i].kind != kEmpty) continue;
+        hole.assign(1, i);
+        seen[i] = 1;
+        bool closed = true;
+        for (size_t at = 0; at < hole.size(); at++) {
+            const int column = static_cast<int>(hole[at]) % width_, row = static_cast<int>(hole[at]) / width_;
+            closed = closed && column > 0 && row > 0 && column + 1 < width_ && row + 1 < height_ && !(below_ && below_->lies(column, row));
+            each_beside(hole[at], [&](size_t tile) {
+                if (seen[tile] || tiles_[tile].kind != kEmpty) return;
+                seen[tile] = 1;
+                hole.push_back(tile);
+            });
+        }
+        for (const size_t tile : hole) {
+            if (closed) tiles_[tile].kind = kHigh;
         }
     }
 }

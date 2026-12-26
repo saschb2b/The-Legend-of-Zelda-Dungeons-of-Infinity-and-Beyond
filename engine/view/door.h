@@ -15,7 +15,7 @@ struct Door {
     double x = 0, y = 0;       // the upper left corner of the frame
     int across = 0, down = 0;  // the way it leads out: one of them is -1 or 1, the other 0
     bool lower = false;        // it is on the lower floor
-    bool secret = false;       // and nobody has found it yet
+    bool secret = false;       // it looks like the wall around it: nobody has found it yet, or that wall is only an illusion
     // These change without the walls:
     Status status = kOpen;
     bool lit = false;          // there is light in the next room

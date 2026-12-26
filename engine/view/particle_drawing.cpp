@@ -180,7 +180,7 @@ void ParticleDrawing::add_shade(const Particle& particle) {
 void ParticleDrawing::add_turning(const Particle& particle, float x, float y, float near, uint32_t colour) {
     constexpr float kSharp = 1.12f, kBlurs = 1.1f, kNarrowest = 0.3f, kLying = 0.92f, kHalf = 128;
     const bool is_leaf = particle.shape == Particle::kLeaf;
-    const float turned = std::cos(particle.flips * static_cast<float>(particle.age) + static_cast<float>(particle.seed));
+    const float turned = std::cos(particle.flips * particle.now() + static_cast<float>(particle.seed));
     const float over = particle.rests ? std::copysign(kLying, turned) : turned;
     const float half = particle.size * near, size = half + near, narrow = std::max(std::fabs(over), kNarrowest);
     const float cosine = std::cos(particle.turn) * size, sine = std::sin(particle.turn) * size, turns = particle.turn / 6.2832f;

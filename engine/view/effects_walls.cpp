@@ -18,20 +18,20 @@ constexpr float kHigh = 17;                // how high its opening is there
 Colour as_thread(const Colour& colour) { return {colour.red / 0.62f, colour.green / 0.40f, colour.blue / 0.30f}; }
 }  // namespace
 
-// A few grains that run down a wall from a point of its picture.
-void Effects::trickle(const Sight& sight, double x, double y, int count, float far) {
+// A few grains that run down a wall from a place before it. `lasts`: 1 is slow, half of it only half a second.
+void Effects::trickle(const Particle& from, int count, float far, const Colour& colour, float lasts, float matters) {
     for (int i = many(static_cast<float>(count)); i > 0; i--) {
-        Particle grain = on_front(sight, x + around(0, far), y);
-        grain.y += 1.5f;
+        Particle grain = from;
+        grain.x += around(0, far);
         grain.weight = 0.045f;
         grain.drag = 0.02f;
         grain.across = around(0, 0.06f);
         grain.bounce = 0;
         grain.size = between(0.3f, 0.6f);
-        grain.age = -static_cast<int>(between(0, 26));
-        grain.life = static_cast<int>(between(40, 70));
-        grain.colour = grain.last = kDust * between(0.7f, 1.1f);
-        add(grain, 0.5f);
+        grain.age = -static_cast<int>(between(0, 26) * lasts);
+        grain.life = static_cast<int>(between(40, 70) * lasts);
+        grain.colour = grain.last = colour * between(0.7f, 1.1f);
+        add(grain, matters);
     }
 }
 
@@ -40,9 +40,14 @@ void Effects::trickle(const Sight& sight, double x, double y, int count, float f
 bool Effects::watch_wall_door(Sight& sight) {
     const double x = sight.instance->x + kMiddle, foot = sight.instance->y + kFoot;
     float& since = sight.held[0];  // it was opened. 0 before
+    const auto dust_from = [&](double from, double y, int count, float far) {
+        Particle place = on_front(sight, from, y);
+        place.y += 1.5f;
+        trickle(place, count, far, kDust);
+    };
     if (sight.picture < 1) {
         since = 0;
-        if (now(sight, 150, 40)) trickle(sight, x - 3, foot - 9, 7, 4);
+        if (now(sight, 150, 40)) dust_from(x - 3, foot - 9, 7, 4);
         return true;
     }
     const auto throw_stone = [&](double from, double up, float speed) {
@@ -98,13 +103,13 @@ bool Effects::watch_wall_door(Sight& sight) {
     if (opens && before == 0) {
         for (int i = many(38); i > 0; i--) throw_stone(x + around(0, 9), between(2, kHigh), 1);
         roll_dust(15, 5.5f, 1);
-        trickle(sight, x, foot - kHigh, 22, 11);
+        dust_from(x, foot - kHigh, 22, 11);
     }
     // The edge is loose for a while.
     if (reaches(34) || reaches(58) || reaches(103)) {
         const double from = x + around(0, 9);
         for (int i = 0; i < 2; i++) throw_stone(from, kHigh, 0.35f);
-        trickle(sight, from, foot - kHigh, 9, 3);
+        dust_from(from, foot - kHigh, 9, 3);
         roll_dust(2, 2.6f, 0.4f);
     }
     // What floats in the light that falls out.

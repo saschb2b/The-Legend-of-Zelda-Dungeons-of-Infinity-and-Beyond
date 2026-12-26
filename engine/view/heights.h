@@ -5,6 +5,7 @@
 // It is drawn from the back to the front, each layer of towers with the clouds before it.
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "draw/drawing.h"
@@ -41,6 +42,7 @@ public:
         double land = 1;    // the row of the picture where the ground before the castle begins, from 0 to 1
         const Fireworks& fireworks;
         double aspect = 1;  // how much wider than high the window is
+        std::array<double, 4> name{};  // the middle of our logo in parts of the picture, and half its size
     };
     // The light of the air there, which lies before everything that is far away.
     static Colour air(const Night& night, const Fireworks& fireworks);

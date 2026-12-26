@@ -21,13 +21,41 @@ float mix(float from, float to, float part) { return from + (to - from) * part; 
 
 // --- The evening -----------------------------------------------------------------------------------------------------
 
-enum Which { kIsOther, kWhen, kWhere, kHigh, kKind, kColours, kSize, kTurned, kLean, kDelay, kPitch, kSpark, kSparkToo, kFlicker };
+enum Which { kIsOther, kWhen, kWhere, kHigh, kKind, kColours, kSize, kTurned, kLean, kDelay, kPitch, kSpark, kSparkToo, kFlicker, kComes };
 float chance_of(int number, Which which) { return static_cast<float>(chance(number, which, 811)); }
 
 // What one part of it has. The first two go with the four bars of the title's theme.
 enum Scene : uint8_t { kNothing, kOne, kTwo, kRow, kGreat, kRise, kShape };
 constexpr Scene kEvening[] = {kGreat, kRise, kOne, kShape, kOne, kNothing, kTwo, kOne, kNothing, kOne, kRow, kNothing};
 constexpr int kScenes = static_cast<int>(std::size(kEvening));
+
+// At midnight every part has one of these. What is above 0 opens on the one side, what is below on the other. Large ones that open side by side would light
+// all of the land, so only one of them does.
+struct Planned {
+    float beat;
+    Fireworks::Kind kind;
+    float aside, high, size;
+    bool is_lamp;
+};
+constexpr int kMostAtMidnight = 8;  // in one part
+constexpr Planned kWillows[] = {{0, Fireworks::kWillow, -0.40f, 0.80f, 1.45f, true}, {0, Fireworks::kWillow, 0.50f, 0.90f, 1.25f, false},
+    {2, Fireworks::kBall, 0.85f, 0.35f, 1.00f, false}, {3, Fireworks::kCrackle, -0.85f, 0.25f, 0.85f, true}, {4, Fireworks::kRing, 0.20f, 0.60f, 1.05f, false},
+    {5, Fireworks::kGoldenRain, -0.30f, 0.90f, 1.05f, true}, {7, Fireworks::kBall, -0.75f, 0.60f, 1.10f, true}};
+constexpr Planned kShown[] = {{1, Fireworks::kTriangles, 0.45f, 0.48f, 1.25f, true}, {3, Fireworks::kBall, -0.80f, 0.75f, 1.05f, true},
+    {3, Fireworks::kCrackle, -0.10f, 0.25f, 0.85f, false}, {5, Fireworks::kRing, -0.55f, 0.45f, 1.00f, true}, {6, Fireworks::kGoldenRain, -0.20f, 0.90f, 1.05f, false},
+    {7, Fireworks::kCrackle, 0.80f, 0.30f, 0.90f, true}};
+constexpr Planned kAcross[] = {{0, Fireworks::kBall, -0.95f, 0.45f, 0.90f, true}, {1, Fireworks::kGoldenRain, -0.30f, 0.90f, 0.95f, false},
+    {2, Fireworks::kBall, 0.30f, 0.45f, 0.90f, true}, {3, Fireworks::kGoldenRain, 0.95f, 0.90f, 0.95f, false}, {4, Fireworks::kWillow, -0.35f, 0.85f, 1.40f, true},
+    {5, Fireworks::kBall, 0.55f, 0.55f, 1.10f, false}};
+constexpr Planned kTogether[] = {{0, Fireworks::kWillow, 0.35f, 0.85f, 1.40f, true}, {1, Fireworks::kCrackle, -0.65f, 0.40f, 0.85f, false},
+    {2, Fireworks::kRing, -0.20f, 0.55f, 1.00f, false}, {4, Fireworks::kBall, -0.85f, 0.75f, 1.00f, true}, {4, Fireworks::kCrackle, -0.10f, 0.25f, 0.85f, false},
+    {4, Fireworks::kBall, 0.90f, 0.85f, 1.00f, false}, {6, Fireworks::kGoldenRain, 0.30f, 0.90f, 1.05f, true}};
+struct Part {
+    const Planned* first;
+    size_t many;
+};
+constexpr Part kAtMidnight[] = {{kWillows, std::size(kWillows)}, {kShown, std::size(kShown)}, {kAcross, std::size(kAcross)},
+    {kWillows, std::size(kWillows)}, {kShown, std::size(kShown)}, {kTogether, std::size(kTogether)}};
 
 // Those of the game's rupees and of its magic.
 constexpr Colour kGold{1.0f, 0.60f, 0.13f}, kPale{1.0f, 0.80f, 0.42f}, kGreen{0.18f, 1.0f, 0.26f}, kBlue{0.16f, 0.42f, 1.0f}, kRed{1.0f, 0.15f, 0.10f},
@@ -103,27 +131,85 @@ std::vector<Fireworks::Burst> Fireworks::plan(int64_t part) {
     return bursts;
 }
 
+std::vector<Fireworks::Burst> Fireworks::plan_of_midnight(int64_t part) {
+    std::vector<Burst> bursts;
+    if (part < 0) return bursts;
+    const int first = kOfMidnight + 1 + static_cast<int>(part % 0x1000000) * kMostAtMidnight;
+    const float side = chance_of(first, kWhere) < 0.5f ? -1.0f : 1.0f;
+    const Part& planned = kAtMidnight[part % static_cast<int64_t>(std::size(kAtMidnight))];
+    const bool is_heart = part / 3 % 2 != 0;
+    for (size_t i = 0; i < planned.many; i++) {
+        const Planned& one = planned.first[i];
+        const int number = first + static_cast<int>(i);
+        const Kind kind = one.kind == kTriangles && is_heart ? kHeart : one.kind;
+        const Pair colours = colours_of(kind, number);
+        bursts.push_back({number, kBegins + part * kPart + std::lround(one.beat * kBeat), kind, side * one.aside, one.high, one.size, colours.first, colours.second, 0, one.is_lamp});
+    }
+    return bursts;
+}
+
+std::vector<Fireworks::Burst> Fireworks::opening(const Clock& clock, int64_t from, int64_t last) {
+    constexpr float kFew = 0.4f, kSwells = 600;
+    constexpr int kSecond = 60;
+    const auto part_at = [](int64_t at) { return at < kBegins ? -1 : (at - kBegins) / kPart; };
+    // When its rocket starts decides whether it is one of midnight or of the evening. So none comes or goes on its way.
+    const int64_t midnight = clock.time - clock.new_year;
+    const auto since = [&](const Burst& burst) { return burst.opens - kRises - midnight; };
+    std::vector<Burst> all;
+    const auto add = [&](const Burst& burst) {
+        if (burst.opens > from && burst.opens <= last) all.push_back(burst);
+    };
+    // The year begins with one alone, at the next beat or, where another has just opened, at the one after that.
+    int64_t alone = 0;
+    if (clock.new_year >= 0 && midnight + kRises > kBegins) {
+        const auto at = [](double beat) { return kBegins + std::lround(beat * static_cast<double>(kBeat)); };
+        const double next = std::ceil(static_cast<double>(midnight + kRises - kBegins) / static_cast<double>(kBeat));
+        const std::vector<Burst> before = plan(part_at(at(next) - 1));
+        const bool is_free = std::none_of(before.begin(), before.end(), [&](const Burst& one) { return one.opens < at(next) && one.opens > at(next) - kSecond; });
+        const Burst first{kOfMidnight, at(is_free ? next : next + 1), kWillow, -0.42f, 0.80f, 1.35f, kFirst.first, kFirst.second, 0};
+        add(first);
+        alone = first.opens + kSecond;
+    }
+    for (int64_t part = part_at(from); part <= part_at(last); part++) {
+        for (const Burst& burst : plan(part)) {
+            if (clock.new_year < 0 || since(burst) < 0 || since(burst) >= kMidnight) add(burst);
+        }
+        if (clock.new_year < 0) continue;
+        // More and more in the first ten seconds, and in the last ones fewer.
+        for (const Burst& burst : plan_of_midnight(part)) {
+            const float left = static_cast<float>(kMidnight - since(burst));
+            if (burst.opens < alone || left <= kBeat) continue;
+            if (chance_of(burst.number, kComes) < mix(kFew, 1, std::min({static_cast<float>(since(burst)) / kSwells, left / kSwells, 1.0f}))) add(burst);
+        }
+    }
+    if (clock.new_year >= 0) std::stable_sort(all.begin(), all.end(), [](const Burst& a, const Burst& b) { return a.opens < b.opens; });
+    return all;
+}
+
 int Fireworks::life(Kind kind) {
     constexpr int kLives[] = {104, 108, 172, 156, 92, 158, 158};
     static_assert(std::size(kLives) == kKinds);
     return kLives[kind];
 }
 
-void Fireworks::update(int64_t time, bool is_on) {
+void Fireworks::update(const Clock& clock, bool is_on) {
+    constexpr float kOften = 0.7f;  // At midnight there is light from others already
     bursts_.clear();
     light_ = {};
-    if (!is_on || time < kBegins - kRises) return;
-    const auto part_at = [](int64_t at) { return at < kBegins ? -1 : (at - kBegins) / kPart; };
-    for (int64_t part = part_at(time - kLongest); part <= part_at(time + kRises); part++) {
-        for (Burst& burst : plan(part)) {
-            burst.age = static_cast<float>(time - burst.opens);
-            if (burst.age < -kRises || burst.age >= static_cast<float>(life(burst.kind))) continue;
-            bursts_.push_back(burst);
-            light_ = light_ + burst.colour() * (glow(burst) * std::min(0.35f + 0.65f * burst.size, 1.2f));
-        }
+    time_ = clock.time;
+    if (!is_on || clock.time < kBegins - kRises) return;
+    for (Burst& burst : opening(clock, clock.time - kLongest, clock.time + kRises)) {
+        burst.age = static_cast<float>(clock.time - burst.opens);
+        if (burst.age >= static_cast<float>(life(burst.kind))) continue;
+        bursts_.push_back(burst);
+        light_ = light_ + burst.colour() * (glow(burst) * std::min(0.35f + 0.65f * burst.size, 1.2f) * (burst.is_of_midnight() ? kOften : 1));
     }
     const float most = std::max({light_.red, light_.green, light_.blue, 1.0f});
     light_ = light_ * (1 / most);
+}
+
+void Fireworks::look_back(float early) {
+    for (Burst& burst : bursts_) burst.age = static_cast<float>(time_ - burst.opens) - early;
 }
 
 float Fireworks::glow(const Burst& burst) {
@@ -303,21 +389,21 @@ Fireworks::Place Fireworks::rocket(const Burst& burst, float age, float from) {
 
 int Fireworks::delay(const Burst& burst, bool is_near) { return static_cast<int>(std::lround((is_near ? 0.6f : 3) * kBeat + 5 * chance_of(burst.number, kDelay))); }
 
-bool Fireworks::Ear::hear(int64_t time, Sound& sound, bool is_near) {
+bool Fireworks::Ear::hear(const Clock& clock, Sound& sound, bool is_near) {
     constexpr int kPatience = 30, kLater = 24;  // The crackle comes after the boom
+    constexpr float kOften = 0.6f;               // At midnight all together are no louder than otherwise two or three at once
+    const int64_t time = clock.time;
     if (heard_ < 0 || time < heard_ || time > heard_ + kPatience) {
         waiting_.clear();
         heard_ = time;
     }
     const auto arrives = [&](int64_t at) { return at > heard_ && at <= time; };
     if (time > heard_ && time > kBegins) {
-        for (int64_t part = std::max<int64_t>((heard_ - kBegins) / kPart - 1, 0); part <= (time - kBegins) / kPart; part++) {
-            for (const Burst& burst : plan(part)) {
-                const int64_t at = burst.opens + delay(burst, is_near);
-                const float pitch = 0.94f + 0.12f * chance_of(burst.number, kPitch);
-                if (arrives(at)) waiting_.push_back({burst.size > 1.2f ? Sound::kNear : burst.number % 2 ? Sound::kFar : Sound::kFurther, std::min(0.45f + 0.45f * burst.size, 1.0f), pitch});
-                if (burst.kind == kCrackle && arrives(at + kLater)) waiting_.push_back({Sound::kCrackling, 0.8f, pitch});
-            }
+        for (const Burst& burst : opening(clock, heard_ - kPart, time)) {
+            const int64_t at = burst.opens + delay(burst, is_near);
+            const float pitch = 0.94f + 0.12f * chance_of(burst.number, kPitch), loud = burst.is_of_midnight() ? kOften : 1;
+            if (arrives(at)) waiting_.push_back({burst.size > 1.2f ? Sound::kNear : burst.number % 2 ? Sound::kFar : Sound::kFurther, loud * std::min(0.45f + 0.45f * burst.size, 1.0f), pitch});
+            if (burst.kind == kCrackle && arrives(at + kLater)) waiting_.push_back({Sound::kCrackling, 0.8f * loud, pitch});
         }
     }
     heard_ = time;

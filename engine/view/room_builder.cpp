@@ -12,6 +12,7 @@
 #include "view/rampart.h"
 #include "view/surroundings.h"
 #include "view/valley.h"
+#include "view/water.h"
 
 namespace beyond {
 
@@ -19,7 +20,7 @@ void RoomModel::remove(Graphics& graphics) const {
     for (const int mesh : {relief_mesh, props_mesh, meadow_mesh}) {
         if (mesh) graphics.remove_block(mesh);
     }
-    for (const int texture : {stones, rampart}) {
+    for (const int texture : {stones, rampart, pools[0].texture, pools[1].texture}) {
         if (texture) graphics.remove_texture(texture);
     }
     for (const GroundModel& one : ground) one.remove(graphics);
@@ -29,6 +30,7 @@ void RoomModel::remove(Graphics& graphics) const {
 size_t RoomModel::bytes() const {
     size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size() + heights.lower.bytes() + heights.upper.bytes();
     for (const GroundModel& one : ground) bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t));
+    for (const Pools& one : pools) bytes += static_cast<size_t>((one.place.right - one.place.left) * (one.place.bottom - one.place.top)) * 4;
     return bytes;
 }
 
@@ -70,9 +72,13 @@ bool RoomBuilder::step(const RoomModel* old) {
             if (model.work && model.work->find_form(upper, ground)) return true;
             if (!ground.is_mostly.empty()) relief_->set_ground(upper, ground.is_mostly, ground.form, leaves_);
             if (upper) cells_ = {};
-            stage_ = upper ? kStones : kUpperGround;
+            stage_ = upper ? kPools : kUpperGround;
             return true;
         }
+        case kPools:
+            if (paint_pools()) return true;
+            stage_ = kStones;
+            return true;
         case kStones:
             paint_stones();
             stage_ = kRelief;
@@ -158,8 +164,31 @@ bool RoomBuilder::step(const RoomModel* old) {
 // For a room with this many tiles, which is as large as a picture. Longer ones take longer.
 float RoomBuilder::takes() const {
     constexpr float kTiles = 1024;
-    constexpr float kStages[] = {300, 60, 120, 60, 120, 300, 80, 80, 80, 50, 80, 80, 80, 20, 400, 0};
+    constexpr float kStages[] = {300, 60, 120, 60, 120, 0, 300, 80, 80, 80, 50, 80, 80, 80, 20, 400, 0};
+    if (stage_ == kPools) return FreePools::kTakes;
     return kStages[stage_] * static_cast<float>(model_->place.columns * model_->place.rows) / kTiles;
+}
+
+// A part of what says how deep the liquids are that lie free. False when that is known of both floors.
+bool RoomBuilder::paint_pools() {
+    RoomModel& model = *model_;
+    if (pools_ && pools_->step()) return true;
+    if (pools_) {
+        const FreePools::Part& part = pools_->part();
+        const float left = static_cast<float>(model.left) + static_cast<float>(part.left), top = static_cast<float>(model.top) + static_cast<float>(part.top);
+        if (part.width) model.pools[pools_on_] = {graphics_.add_texture(pools_->take()), {left, top, left + static_cast<float>(part.width), top + static_cast<float>(part.height)}};
+        pools_.reset();
+        pools_on_++;
+    }
+    while (pools_on_ < 2 && model.liquids[pools_on_] == Liquid::kNone) pools_on_++;
+    if (pools_on_ == 2) return false;
+    FreePools::Part part = FreePools::read(sheet_, pictures_, tiles_of(level_, model.index, model.place), pools_on_ == 1);
+    const Liquid liquid = model.liquids[pools_on_];
+    part.seed = model.floor * 100 + model.index;
+    part.is_thick = liquid == Liquid::kRed;
+    part.stones = look_of(liquid, model.floor, model.place.is_outdoors).stones;
+    pools_ = std::make_unique<FreePools>(std::move(part));
+    return true;
 }
 
 // The graphics processor has them from now on.
@@ -208,6 +237,7 @@ RoomTiles RoomBuilder::tiles_of(const Level& level, int index, const Level::Room
     tiles.x = place.x;
     tiles.y = place.y;
     tiles.is_outdoors = place.is_outdoors;
+    tiles.has_bed = look_of(Liquid::kBlue, level.floor(), place.is_outdoors).has_bed();
     tiles.doors = level.all_doors();
     tiles.falls = level.falls();
     tiles.curtains = level.curtains();

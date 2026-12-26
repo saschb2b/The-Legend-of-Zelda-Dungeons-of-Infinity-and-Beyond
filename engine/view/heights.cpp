@@ -219,6 +219,11 @@ void Heights::begin_castle(const View& view, float clear) {
     const TiltedCamera::Way eye = view.camera.eye();
     put(graphics_, "EyeAt", {number((eye.x - Castle::kX) / size), number((eye.y - Castle::kY) / size), number((eye.z - Castle::kZ) / size)});
     put(graphics_, "Moves", {number(std::fmod(view.time, 100000)), shaders_.are_bright() ? 2.0f : 1.0f});  // small lights, half lost in the air
+    // Some of the last towers end above every wide picture, and a high one would show them as needles.
+    constexpr float kLost = 1700, kGone = 2600;
+    put(graphics_, "Ends", {kLost, view.aspect < 1.3 ? 1 / (kGone - kLost) : 0.0f});
+    const auto reach = [&](size_t side) { return number(1 / std::max(view.name[side], 1e-6)); };
+    put(graphics_, "Name", {number(view.name[0]), number(view.name[1]), reach(2), reach(3)});
 }
 
 void Heights::draw_castle(double north, double south, float sharp) {
@@ -272,7 +277,7 @@ void Heights::draw_bank(const View& view, double y, double low, double high, dou
 // To the left and right of the title's name, as the camera shows them when it rests (NovaTitle.gml). They stay there while it moves. On an upright
 // screen the name stands high over the castle, with free sky between them.
 Heights::Opened Heights::place_of(const View& view, const Fireworks::Burst& burst) {
-    constexpr double kEyeX = 940, kEyeY = 2212, kAway = 792, kWide = 676, kHigh = 507, kRadius = 200;
+    constexpr double kEyeX = 908, kEyeY = 2212, kAway = 792, kWide = 676, kHigh = 507, kRadius = 200;
     constexpr double kNameHigh = 0.66, kNameWide = 0.90;  // The name is so wide, in heights of the picture, or at most so much of its width
     const double upright = std::clamp((1.1 - view.aspect) / 0.4, 0.0, 1.0), seen = std::max(kWide, kHigh * view.aspect) / 2 * (kEyeY - kOpens) / kAway;
     const double name = seen * std::min(kNameHigh / view.aspect, kNameWide) * (1 - 0.8 * upright);

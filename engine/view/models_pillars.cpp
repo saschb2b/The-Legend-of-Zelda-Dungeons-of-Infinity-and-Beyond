@@ -4,6 +4,7 @@
 
 #include "view/models.h"
 #include "view/models_parts.h"
+#include "view/paint_box.h"
 
 namespace beyond {
 
@@ -149,16 +150,17 @@ void add_pearl(Modeller& to) {
     to.rod(edge, mid);
 }
 
-// A block of pale crystal that stands with one edge to the front. A collar with four tongues holds it on ribs of black stone.
+// A block of pale crystal that stands with one edge to the front. A collar with four tongues holds it on ribs of grey stone. Two black lines run
+// down to that edge like a stern brow.
 void add_crystal(Modeller& to) {
-    const Paint black{7, 29, Matter::kStone, 0.4}, grey{2, 27}, olive{1, 16, Matter::kStone, 0.92}, tan{3, 12, Matter::kCrystal, 0.94, 0.7}, pale{7, 4, Matter::kCrystal, 0.98}, edge{3, 12, Matter::kStone, 0.98};
+    const Paint black{7, 29, Matter::kStone, 0.4}, grey = wall_paint(11, 4, 0.86), floor{1, 30, Matter::kStone, 0.9}, olive{1, 16, Matter::kStone, 0.92}, tan{3, 12, Matter::kCrystal, 0.94, 0.7}, pale{7, 4, Matter::kCrystal, 0.98}, edge{3, 12, Matter::kStone, 0.98};
     constexpr double kDown = 24, kDeep = 0.9, kHigh = 30, kCollar = 20.4;
     // On one of the two sides that one sees: from the edge in front to the one beside, so far out and so high
     const auto on_side = [&](double side, double part, double radius, double z) { return Vector{kMiddle + side * radius * part, kDown + radius * kDeep * (1 - part), z}; };
     const auto add_layer = [&](double radius, double from, double until, double round, const Paint& paint) {
         to.plate({{kMiddle, kDown - radius * kDeep}, {kMiddle + radius, kDown}, {kMiddle, kDown + radius * kDeep}, {kMiddle - radius, kDown}}, {kMiddle, kDown}, from, until, round, paint);
     };
-    add_footing(to, 1, black);
+    add_footing(to, 1, floor);
     for (int i = 0; i < 3; i++) {
         const double low = 0.8 + i * 3;
         add_layer(7.2, low, low + 1.2, 0.1, black);
@@ -180,9 +182,10 @@ void add_crystal(Modeller& to) {
     }
     add_layer(8.1, kCollar - 3.2, kCollar, 0.8, olive);
     for (const double side : {-1.0, 1.0}) to.rod({{on_side(side, 0.99, 7.9, kCollar - 0.2), 0.36}, {on_side(side, 0.01, 7.9, kCollar - 0.2), 0.36}}, edge);
-    add_layer(7.3, kCollar - 0.4, kCollar + 0.1, 0.1, black);
+    add_layer(7.4, kCollar - 0.4, kCollar + 2, 0.1, black);
+    to.rod({{{kMiddle, kDown + 8.1 * kDeep, kCollar + 0.2}, 0.9}, {{kMiddle, kDown + 8.1 * kDeep, kCollar - 3.4}, 1}}, black);
     // Its sides are dull but for a band below its top, and that shines within dull edges.
-    add_layer(6.8, kCollar - 0.2, kHigh, 0.5, tan);
+    add_layer(6.8, kCollar + 1.8, kHigh, 0.5, tan);
     add_layer(6.4, kHigh - 0.3, kHigh + 0.2, 0.2, pale);
     for (const double side : {-1.0, 1.0}) {
         to.rod({{on_side(side, 0.97, 6.8, kHigh - 1.7), 0.3}, {on_side(side, 0.6, 6.8, kHigh - 1.8), 0.5}, {on_side(side, 0.05, 6.8, kHigh - 1.7), 0.3}}, pale);

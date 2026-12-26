@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "view/fires.h"
+#include "view/free_pools.h"
 #include "view/ground_reader.h"
 #include "view/ground_work.h"
 #include "view/height_map.h"
@@ -42,6 +43,11 @@ struct RoomModel {
                                                        //   pixel, as skin_painter.h says what they mean
     int rampart = 0;                                   // the same of the stones of the castle's outer wall (rampart_stones.h)
     Liquid liquids[2] = {};                            // that lie on its lower floor and on the upper one
+    struct Pools {
+        int texture = 0;                               // how deep they are (free_pools.h). 0: there are none,
+        Rectangle place;                               // or in this part of the engine's room
+    };
+    Pools pools[2];                                    // of a liquid that lies free on its lower floor and on the upper one
     Rectangle lava;                                    // around all of it, below the lower floor. Empty for none
     int serial = 0;                                    // another number for every room that was built
     bool is_old = false;                               // some of its tiles are others now: it only stays until there is a new one
@@ -92,12 +98,13 @@ public:
     static RoomTiles tiles_of(const Level& level, int index, const Level::Room& place);
 
 private:
-    enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kFloors, kDone };
+    enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kPools, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kFloors, kDone };
     void read_tiles();
     bool adjoins(bool right) const;
     bool read_floor(bool upper, const RoomModel* old);
     void find_ground(bool upper, GroundPlan ground, const RoomModel* old);
     void lay_tiles(GroundModel& model);
+    bool paint_pools();
     int send(std::vector<Corner>& corners);
     bool add_to_walls();
     void find_door();
@@ -116,6 +123,8 @@ private:
     int kind_ = -1;  // of dungeon that the ceiling belongs to
     RoomCells cells_;  // until both floors are read
     std::unique_ptr<GroundReader> reader_;  // of the one in hand
+    std::unique_ptr<FreePools> pools_;  // on one of them,
+    int pools_on_ = 0;                  // and which that is
     std::unique_ptr<RoomModel> model_;
     std::unique_ptr<ReliefBuilder> relief_;
     std::unique_ptr<PropBuilder> props_;

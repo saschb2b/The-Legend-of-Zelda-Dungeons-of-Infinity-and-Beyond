@@ -1,6 +1,7 @@
 #include "view/far_castle.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "view/cover.h"
@@ -167,15 +168,17 @@ FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
 FarCastle::Opened FarCastle::find_sky(const Pools& pools, const Place& castle, float size, float radius, float aside, const std::vector<Opened>& others) {
     constexpr float kStep = 8, kLow = 34, kHigh = 150, kKeep = 20, kTop = 100, kTurn = 6.2831853f, kOff = 0.0010f, kWorth[] = {0, 0.2f, 1};
     constexpr int kAround = 8;
+    std::array<Opened, 2 * kAround> around;
+    for (size_t i = 0; i < around.size(); i++) {
+        const float turn = kTurn * static_cast<float>(i / 2) / kAround, far = radius * (i % 2 ? 0.9f : 0.45f);
+        around[i] = {-1, far * std::cos(turn), far * std::sin(turn), 0};
+    }
     Opened best{-1, castle.middle, castle.foot + kTop * size, radius};
     float most = -1;
     for (float y = castle.foot + kLow * size; y <= castle.foot + kHigh * size; y += kStep) {
         for (float x = pools.width() * 0.12f; x <= pools.width() * 0.88f; x += kStep) {
             float seen = kWorth[pools.at(x, y)];
-            for (int i = 0; i < kAround; i++) {
-                const float turn = kTurn * static_cast<float>(i) / kAround;
-                for (const float far : {0.45f, 0.9f}) seen += kWorth[pools.at(x + far * radius * std::cos(turn), y + far * radius * std::sin(turn))];
-            }
+            for (const Opened& beside : around) seen += kWorth[pools.at(x + beside.x, y + beside.y)];
             float good = seen / (1 + 2 * kAround) - kOff * std::fabs(x - pools.width() / 2);
             if ((x < castle.middle) == (aside < 0)) good += 0.08f;
             if (std::fabs(x - castle.middle) < kKeep * size && y < castle.foot + kTop * size) good -= 0.25f;

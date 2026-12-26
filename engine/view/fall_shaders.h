@@ -48,6 +48,8 @@ uniform float Dense;         // pixels of the target for one of the game
 float chance(float number) { return fract(sin(number * 12.9898) * 43758.547); }
 // 1 from there on, with an edge as wide as a pixel. `steep` is how much `at` changes over one of the game's.
 float cut(float from, float at, float steep) { return clamp((at - from) * Dense / steep + 0.5, 0.0, 1.0); }
+// How much of what lies below there is water. What has run onto a floor says there how deep it is (kShoreFragment).
+float on_liquid(vec4 shore) { return shore.b < 0.03 ? smoothstep(0.20, 0.32, shore.r) : smoothstep(0.35, 0.65, shore.r); }
 // The columns of the game, each with two round tongues and a notch between them: so far above their tips a wave is at this place.
 float higher(float aside) { float off = aside - 0.42; return off * off * (off < 0.0 ? 11.0 : 14.0); }
 // One wave after the other leaves the edge in each of them, and none keeps the time of its neighbour. How much of one has passed since its front, how
@@ -79,7 +81,7 @@ vec4 foot(float time, vec3 white) {
     float foam = 2.4 + 3.6 * uneven - down - 9.0 * (1.0 - smoothstep(-13.0, 3.0, inside));
     vec4 made_of = vec4(Shallow.rgb * 1.4, 0.5 * max(ring, 0.0) * (1.0 - smoothstep(4.0, 24.0, bow)) * smoothstep(-3.0, 3.0, inside));
     made_of = mix(made_of, vec4(mix(Shallow.rgb * 1.6, white, smoothstep(0.0, 3.0, foam)), 1.0), smoothstep(-1.0, 0.6, foam));
-    return made_of * vec4(1.0, 1.0, 1.0, step(0.8, down) * smoothstep(0.35, 0.65, texture2D(Water, OnWater.xy + made.xy * OnWater.zw).r));
+    return made_of * vec4(1.0, 1.0, 1.0, step(0.8, down) * on_liquid(texture2D(Water, OnWater.xy + made.xy * OnWater.zw)));
 }
 vec4 spray(float time, vec3 white) {
     float beside = (on.x + Size.x * 0.5) / 16.0, across = fract(beside) * 2.0 - 1.0, inside = Size.x * 0.5 + 1.0 - abs(on.x), up = on.y;
@@ -166,7 +168,7 @@ vec4 foot(float time, vec3 white) {
     vec3 thinner = mix(Shallow.rgb * vec3(1.45, 1.40, 1.20), white, 0.22), thicker = mix(thinner, white, clamp(1.15 - 0.055 * away + 1.6 * (froth.g - 0.5), 0.0, 1.0));
     made_of = mix(made_of, vec4(thinner, 1.0), 0.55 * smoothstep(-0.05, 0.12, foam));
     made_of = mix(made_of, vec4(thicker, 1.0), 0.95 * smoothstep(0.07, 0.30, foam));
-    return made_of * vec4(1.0, 1.0, 1.0, smoothstep(0.35, 0.65, shore.r));
+    return made_of * vec4(1.0, 1.0, 1.0, on_liquid(shore));
 }
 // What stands over it: water that leaps up whenever a wave arrives and falls apart to drops, and thin mist.
 vec4 spray(float time, vec3 white) {

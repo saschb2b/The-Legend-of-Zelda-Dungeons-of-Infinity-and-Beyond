@@ -7,6 +7,7 @@
 #include "view/matter.h"
 #include "view/plant_page.h"
 #include "view/plants.h"
+#include "view/returned_light.h"
 #include "view/rooms.h"
 #include "view/shader_tools.h"
 #include "view/snow.h"
@@ -67,6 +68,9 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "FromGround", mood.ground);
     put(graphics_, "Strength", {mood.exposure * present, (0.35f + mood.gloss) * present, 0.08f + 0.92f * room.open});
     put(graphics_, "Present", present);
+    const ReturnedLight::Taken taken = frame_.returned.taken(room.index);
+    put(graphics_, "Taken", {taken.light.red, taken.light.green, taken.light.blue, taken.there});
+    put(graphics_, "Burns", taken.burns ? 1.0f : 0.0f);
     put_tone(room.tone);
     put_sunlight(room);
     put(graphics_, "Nets", mood.nets);
@@ -119,7 +123,7 @@ void Look::put_wind() const {
     put_night();
     put(graphics_, "Time", frame_.time);
     put(graphics_, "Wind", {frame_.time, frame_.lighting.mood().wind});
-    put(graphics_, "Walker", {static_cast<float>(frame_.link_x), static_cast<float>(frame_.link_y), frame_.has_link ? 1.0f : 0.0f});
+    put(graphics_, "Walker", {static_cast<float>(frame_.walked_x), static_cast<float>(frame_.walked_y), frame_.has_link ? 1.0f : 0.0f});
 }
 
 void Look::put_steps() const {

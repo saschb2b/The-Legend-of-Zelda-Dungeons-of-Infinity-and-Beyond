@@ -121,6 +121,7 @@ private:
     void raise_masses();
     void open_ways(const CellGrid& given, const CellGrid& closed);
     void close_gaps();
+    void close_holes();
     void show_beneath(CellGrid& solid);
     void close_doors(CellGrid& closed, const CellGrid& solid) const;
     void measure();

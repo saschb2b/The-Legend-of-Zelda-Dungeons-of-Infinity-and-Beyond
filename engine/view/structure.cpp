@@ -64,9 +64,10 @@ bool Structure::prepare(const Atlas& atlas) {
     return skins_.prepare({atlas.x, atlas.y, atlas.x + Atlas::kWidth, atlas.y + static_cast<float>(atlas.high)});
 }
 
-void Structure::leave(Atlas::Place place, const Rectangle& part) {
+void Structure::leave(Atlas::Place place, const Rectangle& part, uint8_t kind) {
     if (part.right <= part.left || part.bottom <= part.top) return;
-    left_.push_back({place, {std::floor(part.left), std::floor(part.top), std::ceil(part.right), std::ceil(part.bottom)}});
+    while (kind && pieces_.prepare()) {}
+    left_.push_back({place, {std::floor(part.left), std::floor(part.top), std::ceil(part.right), std::ceil(part.bottom)}, kind});
 }
 
 void Structure::lay(Atlas::Place place, const FloorPiece& piece) {

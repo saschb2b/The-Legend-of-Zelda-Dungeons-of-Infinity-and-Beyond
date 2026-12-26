@@ -29,7 +29,8 @@ vec3 on_paint(vec3 colour, vec3 normal, vec3 light, float open) {
 }
 // A side of a body. It is light from above, from the left and from us, wherever the lamps of the room are, and edges between two sides flash.
 vec3 steel(vec3 colour, vec3 normal, vec3 light, float open) {
-    if (colour.r - colour.b > 0.45) return on_paint(colour, normal, light, open);
+    // Paint is what has much more red than blue, and not only where there is light. Or a roller would change its colour in one step on its way out of the dark.
+    if (colour.r - colour.b > max(0.5 * colour.r, 0.04)) return on_paint(colour, normal, light, open);
     float turned = max(dot(normal, vec3(-0.43, 0.50, 0.75)), 0.0), flash = max(dot(normal, vec3(-0.26, 0.62, 0.74)), 0.0);
     flash *= flash;
     flash *= flash;

@@ -12,11 +12,17 @@ vec4 read(vec2 at) { return texture2D(gm_BaseTexture, at); }
 constexpr const char* kReadScene = R"(
 uniform sampler2D gm_BaseTexture;
 vec4 read(vec2 at) {
-    vec3 colour = texture2D(gm_BaseTexture, at).rgb;
+    vec4 scene = texture2D(gm_BaseTexture, at);
+    vec3 colour = scene.rgb;
 #ifdef HDR
     colour = clamp(colour, 0.0, 1.0);
 #endif
-    return vec4(colour, smoothstep(0.69, 0.80, max(colour.r, max(colour.g, colour.b))));
+    float shines = smoothstep(0.69, 0.80, max(colour.r, max(colour.g, colour.b)));
+#ifdef FAR
+    // The air belongs to each thing, so it has to be there before they are blurred. Otherwise the outline of what stands before it stays sharp.
+    colour = mix(colour, Before.rgb * 0.8, Before.a * far(scene.a) * (1.0 - shines));  // The lens makes everything 1.25 times as bright.
+#endif
+    return vec4(colour, shines);
 }
 )";
 // or only what shines, in its colour.
@@ -117,6 +123,19 @@ uniform sampler2D gm_BaseTexture;
 void main() { gl_FragColor = texture2D(gm_BaseTexture, sharp_at(place / Canvas.xy, Canvas.zw) * Canvas.xy); }  // for HDR with what is brighter than white
 )";
 
+// For a camera that looks far over the land (valley.h): how much of the light of the air lies before what stands in this row.
+constexpr const char* kFarAway = R"(
+uniform vec4 Rows;      // TiltedCamera::Rows
+uniform vec4 Before;    // the light of the air before what is far away, and how much of it there is
+uniform vec4 Clear;     // up to which row of the land there is none, and 1 / so many rows. Then the row of the picture behind which lies what has air
+                        // of its own, and 1 / so many
+float behind(float row) { return (row - Clear.z) * Clear.w; }
+float far(float row) {
+    float land = (Rows.y - row * Rows.w) / min(row * Rows.z - Rows.x, -0.01);
+    return (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp(behind(row), 0.0, 1.0);
+}
+)";
+
 // The rows that stay sharp, and how blurred another one is.
 constexpr const char* kFocus = R"(
 uniform vec4 Focus;     // the first and the last sharp row, the way to full blur, its strength
@@ -181,12 +200,6 @@ uniform float Most;                // so far above white anything is
 #ifdef STAGED
 uniform sampler2D Softer;
 #endif
-#ifdef FAR
-uniform vec4 Rows;                 // TiltedCamera::Rows
-uniform vec4 Before;               // the light of the air before what is far away, and how much of it there is
-uniform vec4 Clear;                // up to which row of the land there is none, and 1 / so many rows. Then the row of the picture behind which
-                                   // lies what has air of its own, and 1 / so many
-#endif
 void main() {
     vec2 at = place;
 #ifdef STAGED
@@ -217,9 +230,10 @@ void main() {
     vec3 soft = scene.rgb;
     if (max(max(blur, air.a), max(air.r, max(air.g, air.b))) > 0.008) soft = texture2D(Soft, at).rgb;
 #endif
-    vec3 colour = mix(scene.rgb, soft, min(blur * 2.0, 1.0)) * 1.25;
+    float softly = min(blur * 2.0, 1.0);
+    vec3 colour = mix(scene.rgb, soft, softly) * 1.25;
 #ifdef HDR
-    if (blur > 0.0) light = mix(light, texture2D(Light, at).rgb, min(blur * 2.0, 1.0));
+    if (blur > 0.0) light = mix(light, texture2D(Light, at).rgb, softly);
 #endif
 #ifdef STAGED
     float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
@@ -232,16 +246,15 @@ void main() {
     light *= 1.0 - slow.x * bare * cold;
 #endif
 #ifdef FAR
-    // The row in which something stands says how far away that is.
-    float land = (Rows.y - scene.a * Rows.w) / min(scene.a * Rows.z - Rows.x, -0.01), behind = (scene.a - Clear.z) * Clear.w;
-    float far = (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp(behind, 0.0, 1.0);
-    colour = mix(colour, Before.rgb, Before.a * far * cold);
+    // What is blurred has that light already (kReadScene).
+    float distant = Before.a * far(scene.a) * cold * (1.0 - softly);
+    colour = mix(colour, Before.rgb, distant);
 #ifdef HDR
-    light *= 1.0 - Before.a * far * cold;
+    light *= 1.0 - distant;
 #endif
     // Crowns before the light at the far end are dark shapes.
-    float shape = smoothstep(1.1, 1.9, behind) * (1.0 - smoothstep(1.8, 5.0, (place.y - Clear.z) * Clear.w));
-    air.rgb *= 1.0 - Before.a * 0.60 * max(shape, smoothstep(0.05, 0.14, scene.a - place.y));
+    float shape = smoothstep(1.1, 1.9, behind(scene.a)) * (1.0 - smoothstep(1.8, 5.0, behind(place.y)));
+    air.rgb *= 1.0 - Before.a * 0.60 * (1.0 - softly) * max(shape, smoothstep(0.05, 0.14, scene.a - place.y));
 #endif
 #ifdef FULL
     colour = mix(colour, Haze.rgb * 0.9 + soft * 0.94, air.a * bare);

@@ -88,10 +88,16 @@ struct Particle {
     bool dims = false;         // it shines, but not where the game keeps a room dark
     bool rests = false;        // it lies there now
     bool waits = true;         // when the game does
+    // For a picture between two steps (between.h): how far it came in the last one, whether it also got older in that, and in such a picture how long
+    // before its age that is.
+    float came_x = 0, came_y = 0, came_z = 0, early = 0;
+    bool goes = false;
 
-    float part() const { return static_cast<float>(age) / static_cast<float>(life); }  // of its life
+    float now() const { return static_cast<float>(age) - early; }
+    float part() const { return now() / static_cast<float>(life); }  // of its life
     float there() const;       // how much of it is there now, from 0 to 1
     Colour tint() const;       // its present colour
+    Particle before(float steps) const;  // as it was so many steps ago, 1 at most
 };
 
 class Particles {
@@ -119,6 +125,7 @@ public:
         float wind = 0, time = 0;
     };
     void step(const Ground& ground, const Air& air, bool game_waits = false);
+    void stand_still();  // instead of a step
 
     const std::vector<Particle>& all() const { return all_; }
 

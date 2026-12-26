@@ -28,6 +28,8 @@ struct LiquidLook {
     float takes[8] = {};   // so much of red, green and blue light loses in every pixel of it, and how deep it is: at its edge, and far from there
     float ground[4] = {};  // the colour of what lies on its bed, and which picture of the fine structures shows it. 0: the floor of the room goes on below it
     float lit[4] = {};     // how much the net of light on its bed is, how wide its meshes are, how bright the water itself, and how bright the bed
+    float stones = 1.2f;   // how far its edge follows the stones of the floor where it lies free (free_pools.h)
+    bool has_bed() const { return ground[3] > 0; }
 };
 // Every place has a water of its own, also that of the title, which is on no floor of the game.
 constexpr int kTitlePlace = -1;
@@ -50,6 +52,8 @@ public:
     void add(int map, const Graphics::Recording& tiles) { shapes_.push_back({place_of(map), tiles}); }
     // Water that is not made of tiles, like the pond of the village's caves.
     void add_pond(bool upper, const Rectangle& place, Liquid liquid);
+    // What the game draws over it, like blocks that are sunk into the floor. There it is open.
+    void add_plate(bool upper, const Rectangle& place);
     void draw();
     // Rings run on it from legs and from what falls in. In the best qualities they are waves of its surface: they bend what one sees in it, and are not
     // drawn as particles.
@@ -85,11 +89,11 @@ private:
         Place place;
         Graphics::Recording tiles;
     };
-    struct Pond {
+    struct Patch {
         bool upper = false;
         Rectangle place;
         Liquid liquid = Liquid::kNone;
-        bool operator==(const Pond& other) const {
+        bool operator==(const Patch& other) const {
             return upper == other.upper && liquid == other.liquid && place.left == other.place.left && place.top == other.place.top &&
                 place.right == other.place.right && place.bottom == other.place.bottom;
         }
@@ -103,7 +107,8 @@ private:
     uint32_t version_ = 0;
     bool stale_ = true, clear_ = false;
     std::vector<Shape> shapes_;  // of this picture
-    Pond pond_, drawn_pond_;
+    Patch pond_, drawn_pond_;
+    std::vector<Patch> plates_, drawn_plates_;
     static constexpr int kWaves = 8;      // so many at a time on every floor
     float waves_[2][4 * kWaves] = {};     // where the middle of each is, how wide it is and how high, the highest first
 };

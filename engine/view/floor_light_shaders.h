@@ -98,6 +98,22 @@ void see_walls(vec2 on, vec2 before, float high) {
 }
 )";
 
+// What comes back from everything that is lit (returned_light.h), on the canvas of the shadows beside what the floors throw back. `on` is a place on that, and the four
+// pictures there are for both floors: what is level, and what faces the east, the south and the west.
+constexpr const char* kReturned = R"(
+vec3 returned_on(vec2 on, float face) {
+    return texture2D(Shadow, vec2(0.25 + (on.x - step(0.5, on.x) * 0.5 + face * 0.5) * 0.25, 0.4 + on.y * 0.25)).rgb * 2.0;
+}
+// What faces the north sees about what a floor sees, and less of it.
+float side_of(vec2 way) { return abs(way.x) < abs(way.y) ? 2.0 * step(0.0, way.y) : 2.0 - sign(way.x); }
+// It gets as far up as the walls do. Their edge looks at the opposite one, and nothing is over their tops.
+float returned_up(float high) { return 1.0 - 0.6 * smoothstep(22.0, 34.0, high); }
+float returned_level(float high) { return 1.0 - smoothstep(24.0, 33.0, high); }
+float lacking(vec3 back) { return 1.0 - clamp(brightness(back) / max(brightness(Taken.rgb), 0.01), 0.0, 1.0); }
+// Right over lava the air glows as well, so its light is there on black stone, too.
+const vec3 kHotAir = vec3(0.46, 0.18, 0.02);
+)";
+
 // The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all
 // light through. Of what lies in the corners of a room only the mean is known.
 constexpr const char* kKeptAtCorners = R"(

@@ -41,6 +41,7 @@ struct HeightMap {
     void add(const Corner* corners, size_t quads, Sort sort, const std::vector<Props::Beam>& beams = {});
     void add_floor(const Corner* corners, size_t quads, const CellGrid& grid);  // level parts of the upper floor, over the lower one
     void add_feet(const Corner* corners, size_t quads);  // those of Props::kFeetLower and kFeetUpper
+    void add_tops(const Walls& walls);                   // of high ones, behind their faces
     void take_in(const HeightMap& other);                // as much of another one, whose floor is the same, as lies within this one
     float at(double at_x, double at_y) const;  // 0 outside
     bool has_scenery(double at_x, double at_y) const;  // whether a body or something that grows stands there

@@ -80,6 +80,15 @@ GroundTexel shade_warp(const GroundPlace& here, float x, float y) {
     return texel;
 }
 
+// The tops of blocks that have sunk into the floor: one smooth plate, however long it is. Their picture is the game's.
+GroundTexel shade_sunk(const GroundPlace& here) {
+    GroundTexel texel;
+    texel.high = 0.04f * here.fine;
+    texel.gloss = 0.30f;
+    texel.paint(0x8f8f96, 1 + 0.04f * here.fine);
+    return texel;
+}
+
 }  // namespace
 
 GroundPlan GroundPieces::plan() {
@@ -107,6 +116,7 @@ GroundTexel shade_piece(const GroundPlace& here, uint8_t ground) {
         case Style::kLeftward: return shade_belt(-x, y);
         case Style::kRightward: return shade_belt(x, y);
         case Style::kWarp: return shade_warp(here, x, y);
+        case Style::kSunk: return shade_sunk(here);
         default: return shade_switch(here, x, y, ground == Style::kSwitchDown);
     }
 }

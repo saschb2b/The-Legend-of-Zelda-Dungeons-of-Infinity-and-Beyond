@@ -29,6 +29,7 @@
 #include "view/plant_page.h"
 #include "view/prints.h"
 #include "view/rain_drawing.h"
+#include "view/returned_light.h"
 #include "view/snowfall.h"
 #include "view/rills.h"
 #include "view/roofs.h"
@@ -65,7 +66,8 @@ public:
     const Size& size() const { return size_; }
     Skins& skins() { return structure_.skins(); }  // for the workshop, and so are
     ShadeMaps& shades() { return shades_; }        // the shadows of what stands still, and
-    PlantPage& plants() { return plants_; }        // the pictures of plants, which only the lighter qualities have
+    PlantPage& plants() { return plants_; }        // the pictures of plants, which only the lighter qualities have,
+    ReturnedLight& returned() { return returned_; }  // and what comes back from the walls and floors
     void draw_plants_for(bool rain);               // This night or day is what those are for, on the present floor.
     const ShadeMaps& shades() const { return shades_; }
     const Shadows& shadows() const { return shadows_; }  // of what moves,
@@ -98,7 +100,7 @@ public:
     // Takes the black lines out of what one of its maps has just drawn on one of them (skins.h).
     void take_lines(Atlas::Place place, int map) const { structure_.take_lines(place, map); }
     // This part of a floor stays as the game draws it, and the skin of what lies below does not show through (structure.h).
-    void leave(Atlas::Place place, const Rectangle& part) { structure_.leave(place, part); }
+    void leave(Atlas::Place place, const Rectangle& part, uint8_t kind = 0) { structure_.leave(place, part, kind); }
     // A piece of it that we have painted (floor_pieces.h), in place of what the game draws there.
     void lay(Atlas::Place place, const FloorPiece& piece) { structure_.lay(place, piece); }
     // The leaves of doors that move, right after the game has drawn its own pictures of them.
@@ -119,9 +121,12 @@ public:
         bool sky = false;            // there is nothing but the night below the upper floor
         bool has_link = false;
         double link_x = 0, link_y = 0;
+        double left_x = 0, left_y = 0;  // so far he still has to go from where this picture shows him (between.h)
         Guest behind = {};           // what lies behind all rooms, over the whole view, which has the size of the camera's picture
         Guest on_lower = {};         // and what is seen on the lower floor, below everything that stands there
         bool same_flat = false;      // the flat pictures are those of the picture before, with nothing new on them
+        bool again = false;          // another picture of the same step (between.h). Whatever belongs to a step and not to a picture is there
+        float early = 0;             // So many steps lies the picture before `time`, less than 1. The rest has been moved back by as much
         int rows = 0;                // the pictures of plants are painted for a canvas with so many. 0: for this one
         const Rain* rain = nullptr;  // and what flies through the air, instead of that of the effects
         const std::vector<Particle>* flying = nullptr;
@@ -140,6 +145,8 @@ private:
     static Density density_of(const TiltedCamera& camera, const Size& size) { return {static_cast<float>(size.width / camera.width()), static_cast<float>(size.height / camera.height())}; }
     PlantSet plants_in(const Contents& contents) const;
     bool has_mirrors(const Lighting& lighting) const;
+    const RoomModel* room_of_player(const Contents& contents) const;  // or none
+    void lay(const Frame& frame, const Contents& contents);
     void finish_flat(const Contents& contents);
     void draw_back(const Frame& frame, bool sky);
     void draw_rows(const Frame& frame);
@@ -164,6 +171,7 @@ private:
     Falls falls_;
     Rills rills_;
     ShadeMaps shades_;
+    ReturnedLight returned_;
     Shadows shadows_;
     LightMap light_map_;
     Mirror mirror_;

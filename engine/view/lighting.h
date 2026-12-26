@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "script/names.h"
@@ -57,8 +58,13 @@ public:
     // Before a picture with its upper left corner here. `time` counts the steps, and so many have passed since the last picture.
     void update(double x, double y, int64_t time, const Stage& stage, int passed = 1);
     void clear();  // the next picture has nothing in common with this one
+    void look_back(float early) {  // to a picture between two steps
+        lamps_.look_back(early);
+        fireworks_.look_back(early);
+    }
     // Before that for a camera that sees the sky (TiltedCamera::low). There the moon and lightning stand behind the castle.
     void see_from(double low) { low_ = static_cast<float>(low); }
+    void see_over(double rim) { rim_ = rim; }  // and for one that does not always look at the wall behind a room (TiltedCamera::rim)
     // Instead of an update for a place that is no room of the game: everything is as it is given here, and the first lamps are the strongest.
     // It is so `wet`, from 0 to 1, and while it is a few clouds travel over it.
     void set(const Mood& mood, float wet, const std::vector<Lamp>& lamps, int64_t time);
@@ -89,6 +95,8 @@ public:
         bool snows = false;               // snow lies there (RoomModel::snows)
     };
     const Room& room(int index) const;       // that is shown
+    Room light_in(const RoomModel& model) const;  // as it will be there once somebody comes, without its lamps
+    std::vector<Lamp> lamps_in(const RoomModel& model) const;  // and those, as far as the room itself has them
     const Room& room_at(double x, double y) const;
     const Mood& mood() const { return mood_; }  // of the whole picture, for what is in the air
     float open() const { return open_; }
@@ -109,6 +117,7 @@ public:
     const Fireworks& fireworks() const { return fireworks_; }
     const OverRoofs& over_roofs() const { return over_roofs_; }
     bool has_fireworks() const;
+    int64_t since_new_year() const;  // in steps, see Fireworks::Clock
     Colour burst() const { return fireworks_.light() * (1 - night_.flash()); }  // the light of those. Beside lightning nobody sees it
     Colour in_puddles() const;                                                  // and what it adds to the sky that water shows
     float wet() const { return wet_; }
@@ -144,13 +153,20 @@ private:
     void update_night(int64_t time, int passed);
     Mood kind_of_mood(int room, int floor) const;
     void update_room(const RoomModel& model, int floor, const Stage& stage, int passed);
+    void find_light(Room& room, const RoomModel& model, int floor, const Stage& stage) const;
     void mix_moods(double x, double y);
-    Sun sun_of(const RoomModel& model) const;
+    Sun sun_of(const RoomModel& model, const Room& light) const;
     static const Sun* sky_over(const RoomModel& model);
     void find_shade(Room& room) const;
-    void add_lamps(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage);
-    void add_room_light(const Room& room, const RoomModel& model, double x, double y);
-    void add_fires(const Room& room, const RoomModel& model, const Stage& stage);
+    // Each gets its name, its weight, and how much of it is there. The picture begins at x and y.
+    using Put = std::function<void(int name, const Lamp& lamp, float weight, float present)>;
+    void each_lamp(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage, const Put& put) const;
+    void put_known(const Room& room, const RoomModel& model, double x, double y, int64_t time, const Stage& stage, const Put& put) const;
+    void put_room_light(const Room& room, const RoomModel& model, double x, double y, const Put& put) const;
+    void put_fires(const Room& room, const RoomModel& model, const Stage& stage, const Put& put) const;
+    struct Known;
+    template <typename Work> void each_known(const Room& room, const Stage& stage, Work&& work) const;
+    void add_patches(const Room& room, const RoomModel& model, double x, double y, const Stage& stage);
     void add_player_light(int64_t time);
     void place_fireworks();
     void light_up(Mood& mood) const;
@@ -162,7 +178,7 @@ private:
 
     World& world_;
     const RoomModels& rooms_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_, midnight_;
     const int link_, intro_;
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1), false, {}, plain_tone()};
@@ -183,6 +199,7 @@ private:
     float wet_ = 0;
     float time_ = 0;      // as the shaders count it
     float low_ = 0;       // see_from()
+    double rim_ = 1;      // see_over()
     bool rain_ = false, fresh_ = true;
     int on_floor_ = -1;
     double x_ = 0, y_ = 0;

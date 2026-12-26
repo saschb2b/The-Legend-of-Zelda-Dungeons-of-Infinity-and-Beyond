@@ -18,8 +18,8 @@ Colour mixed(const Colour& a, const Colour& b, float part) { return a * (1 - par
 }  // namespace
 
 float Particle::there() const {
-    if (age <= 0) return 0;
-    const float now = static_cast<float>(age), left = static_cast<float>(life - age);
+    const float now = this->now(), left = static_cast<float>(life) - now;
+    if (now <= 0) return 0;
     float much = opens > 0 ? std::min(now / opens, 1.0f) : 1;
     if (fades > 0) much *= std::min(left / (fades * static_cast<float>(life)), 1.0f);
     if (blinks > 0) much *= 1 - blinks * (0.5f + 0.5f * std::sin(now * 0.8f + static_cast<float>(seed)));
@@ -27,6 +27,18 @@ float Particle::there() const {
 }
 
 Colour Particle::tint() const { return mixed(colour, last, std::clamp(part() / cools, 0.0f, 1.0f)); }
+
+Particle Particle::before(float steps) const {
+    Particle past = *this;
+    past.x -= came_x * steps;
+    past.y -= came_y * steps;
+    past.z -= came_z * steps;
+    if (!goes) return past;
+    past.early = steps;
+    past.size -= grows * steps;
+    if (!rests) past.turn -= spin * steps;
+    return past;
+}
 
 void Particles::fade(int steps) {
     for (Particle& particle : all_) particle.life = std::min(particle.life, std::max(particle.age, 0) + steps);
@@ -37,8 +49,16 @@ void Particles::add(const Particle& particle, float matters) {
 }
 
 void Particles::step(const Ground& ground, const Air& air, bool game_waits) {
-    const auto is_over = [&](Particle& particle) { return !(game_waits && particle.waits) && !move(particle, ground, air); };
+    const auto is_over = [&](Particle& particle) {
+        particle.goes = !(game_waits && particle.waits);
+        particle.came_x = particle.came_y = particle.came_z = 0;
+        return particle.goes && !move(particle, ground, air);
+    };
     all_.erase(std::remove_if(all_.begin(), all_.end(), is_over), all_.end());
+}
+
+void Particles::stand_still() {
+    for (Particle& particle : all_) particle.came_x = particle.came_y = particle.came_z = 0, particle.goes = false;
 }
 
 // Where it cannot stay, like on the bowl of a torch or on the foot of a wall, it goes to where it is lower.
@@ -75,6 +95,7 @@ void Particles::sink(Particle& particle, const Colour& colour) {
 
 // False when it is over.
 bool Particles::move(Particle& particle, const Ground& ground, const Air& air) {
+    const float from_x = particle.x, from_y = particle.y, from_z = particle.z;
     if (++particle.age <= 0) return true;
     particle.size += particle.grows;
     if (particle.age >= particle.life || particle.size <= 0 || particle.z < kBottom) return false;
@@ -132,6 +153,9 @@ bool Particles::move(Particle& particle, const Ground& ground, const Air& air) {
     particle.x = x;
     particle.y = y;
     particle.z = z;
+    particle.came_x = x - from_x;
+    particle.came_y = y - from_y;
+    particle.came_z = z - from_z;
     return true;
 }
 

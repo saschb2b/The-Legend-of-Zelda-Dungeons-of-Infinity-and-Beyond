@@ -62,6 +62,13 @@ struct WallStyle {
 // the game's drawing. The last course of an upper and of a low wall also lies on its top.
 enum class WallPart : uint8_t { kLower, kUpper, kLow };
 WallStyle wall_style(int kind, WallPart part);
+// The ledge below the top of a high wall that leans back so far: how far behind its foot that begins, and behind it the stones of the top. If
+// something hangs there instead, it is not there, and both are where the top begins.
+struct WallLedge {
+    const WallCourse* course = nullptr;
+    double from = 0, to = 0;
+};
+WallLedge wall_ledge(int kind, double lean);
 // Whether the stones around a lower floor are round, and no bricks.
 bool has_pebbles(int kind);
 

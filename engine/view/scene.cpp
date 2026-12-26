@@ -17,7 +17,7 @@ constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the o
 Scene::Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms)
     : roofs(graphics, rooms), water(graphics, shaders, rooms), graphics_(graphics), shaders_(shaders), rooms_(rooms), bodies_(graphics),
       paints_(graphics), figures_(graphics, shaders), plants_(graphics, shaders), structure_(graphics, shaders, rooms), falls_(graphics, shaders, rooms, water), rills_(graphics, shaders, rooms),
-      shades_(graphics, rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms, water), air_(graphics, shaders), sparks_(graphics, shaders),
+      shades_(graphics, rooms), returned_(graphics, rooms), shadows_(graphics, shaders, rooms), light_map_(graphics, shaders, rooms), mirror_(graphics, shaders, rooms, water), air_(graphics, shaders), sparks_(graphics, shaders),
       glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), snowfall_(graphics, shaders), doors_(graphics, shaders, rooms), hung_(graphics, shaders, rooms),
       standing_(graphics, shaders, rooms, air_, doors_, hung_, glows_) {}
 
@@ -31,6 +31,7 @@ void Scene::open(Quality quality) {
     bodies_.open(is_full(quality));
     figures_.open(quality);
     snowfall_.open(quality);
+    returned_.open(quality);
     shadows_.open(quality, FloorPair::size(atlas));
     light_map_.open(quality, FloorPair::size(atlas));
     structure_.open(quality, atlas);
@@ -94,6 +95,7 @@ void Scene::close() {
     distant_view_.close();
     standing_.close();
     shades_.close();
+    returned_.close();
     shadows_.close();
     light_map_.close();
     mirror_.close();
@@ -140,33 +142,43 @@ void Scene::look_at_room() {
     graphics_.set_blend_factors(2, 6, 1, 2);  // alpha keeps the rows of the picture
 }
 
-int Scene::draw(const Contents& contents) {
-    const Graphics::Settings before = graphics_.settings();
-    graphics_.set_colour_writes(true, true, true, true);
-    graphics_.set_blending(true);
+const RoomModel* Scene::room_of_player(const Contents& contents) const { return contents.has_link ? rooms_.room_at(contents.link_x, contents.link_y) : nullptr; }
+
+// Everything that several pictures of the same step have in common
+void Scene::lay(const Frame& frame, const Contents& contents) {
     if (!contents.same_flat) finish_flat(contents);
     figures_.draw(contents.stands, camera, contents.lighting.mood().ambient);
-    const Density density = density_of(camera, size_);
     if (contents.has_link) trail_.follow(contents.link_x, contents.link_y, contents.time);
     else trail_.clear();
-    const RoomModel* const his = contents.has_link ? rooms_.room_at(contents.link_x, contents.link_y) : nullptr;
+    const RoomModel* const his = room_of_player(contents);
     if (contents.has_link && (contents.lighting.rain() || (his && his->keeps() > 0))) prints_.follow(contents.link_x, contents.link_y, contents.time);
     else prints_.clear();
-    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), flat_, density,
-                      static_cast<float>(contents.time % 100000), contents.link_x, contents.link_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_, contents.last};
     // A picture that stays does not keep the light of lightning.
     if (!is_full(quality_)) {
-        plants_.draw_for({density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor(), contents.lighting.snows()});
+        plants_.draw_for({frame.density, contents.rows > 0 ? contents.rows : size_.height, contents.lighting.wet(), rooms_.floor(), contents.lighting.snows()});
         plants_.draw(plants_in(contents));
     }
     falls_.update(contents.falls);
     shades_.begin(false);
+    returned_.begin(contents.lighting, atlas.above, passed_);
     if (!contents.same_flat) structure_.draw(frame, roofs);
     water.draw();
+}
+
+int Scene::draw(const Contents& contents) {
+    const Graphics::Settings before = graphics_.settings();
+    graphics_.set_colour_writes(true, true, true, true);
+    graphics_.set_blending(true);
+    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), returned_, flat_,
+                      density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.link_x, contents.link_y, contents.link_x - contents.left_x,
+                      contents.link_y - contents.left_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_, contents.last};
+    if (contents.again) passed_ = 0, figures_.follow(contents.stands);
+    else lay(frame, contents);
+    const RoomModel* const his = room_of_player(contents);
     constexpr double kDry = 0.76, kSnowy = 1.1;  // sand and dust fall back into the print of a foot, and snow breaks around it
     shadows_.draw(frame, structure_, prints_, contents.lighting.rain() ? 1 : his && his->snows ? kSnowy : kDry);
     glows_.begin(is_full(quality_) ? &shadows_ : nullptr);
-    if (light_map_.canvas()) light_map_.draw(frame, shadows_);
+    if (light_map_.canvas()) light_map_.draw(frame, shadows_, water);
     // In the lighter qualities puddles only show the far castle, and none of them while one sees the real one.
     if (is_full(quality_) ? has_mirrors(contents.lighting) : contents.stage.castle > 0 && camera.low() < 0.5) mirror_.draw(frame);
     else mirror_.leave();
@@ -200,9 +212,10 @@ int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
     trail_.clear();
     prints_.clear();
     const Density density = density_of(seen, size_);
-    const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), flat_, density,
-                      static_cast<float>(time % 100000), 0, 0, false, trail_};
+    const Frame frame{seen, atlas, stairwell.lighting(), stairwell.stage(), stairwell.stands(), bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), returned_, flat_, density,
+                      static_cast<float>(time % 100000), 0, 0, 0, 0, false, trail_};
     shades_.begin(true);
+    returned_.leave();
     graphics_.set_target(canvas_);
     stairwell.draw(frame);
     air_.begin(frame, {}, {}, {});
@@ -440,7 +453,9 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     put(graphics_, "Stream", liquid.stream);
     put(graphics_, "Takes", liquid.takes);
     put(graphics_, "Ground", liquid.ground);
-    put(graphics_, "Lit", liquid.lit);
+    // Without the sun the net on its bed is faint. The best qualities find out by themselves how much light falls straight on it.
+    const float net = !is_full(quality_) && room.evening ? 0.7f : 1.0f;
+    put(graphics_, "Lit", {liquid.lit[0] * net, liquid.lit[1], liquid.lit[2], liquid.lit[3]});
     put(graphics_, "Ice", room.snows ? 1.0f : 0.0f);
     const bool has_lava = room.lava.right > room.lava.left;
     const Water::Place floor = place_of(pass) == Atlas::kLower ? Water::kOnLower : Water::kOnUpper;

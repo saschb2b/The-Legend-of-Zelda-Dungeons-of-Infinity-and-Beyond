@@ -54,12 +54,14 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     graphics_.set_filter(true);
     graphics_.set_blending(false);
     graphics_.set_matrix(Graphics::kWorld, {});
-    int source = reduce(from.scene);
+    const bool is_staged = !from.stage.is_plain(), is_far = !is_staged && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
+    int source = reduce(from, is_far);
     for (int i = 0; i <= kWide; i++) {
-        const int shader = i == kSoftAcross && source != from.scene ? ShaderSet::kSoftDown : ShaderSet::kSoftAcross + i;
+        int shader = ShaderSet::kSoftAcross + i;
+        if (i == kSoftAcross && source != from.scene) shader = ShaderSet::kSoftDown;
+        else if (i == kSoftAcross && is_far) shader = ShaderSet::kFarSoftAcross;
         source = soften(source, static_cast<Canvas>(i), static_cast<ShaderSet::Kind>(shader), i >= kWideAcross ? 2 : 1.2f, &from);
     }
-    const bool is_staged = !from.stage.is_plain();
     int softer = canvases_[kSoft];
     if (is_staged && from.stage.spot.blur > 0) {
         softer = soften(soften(canvases_[kSoft], kSofterAcross, ShaderSet::kSoftDown, 1.4f), kSofter, ShaderSet::kSoftDown, 1.4f);
@@ -67,19 +69,9 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     if (shaders_.are_bright()) {
         soften(soften(gather(from.scene, light_, ShaderSet::kBrightLight, most_above(from.lighting)), kLightAcross, ShaderSet::kSoftDown, 1.2f), kLight, ShaderSet::kSoftDown, 1.2f);
     }
-    const bool is_far = !is_staged && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
     graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
     if (is_staged) put_stage(from, softer);
-    if (is_far) {
-        put(graphics_, "Rows", from.camera.rows().at);
-        put(graphics_, "Before", {from.air.red, from.air.green, from.air.blue, static_cast<float>(from.camera.low())});
-        // What stands before the castle's wall is nearer than this row, and what lies behind the land further away (Heights::mark). Between them are
-        // the soft edges of crowns that rise over the wall.
-        const double middle = from.camera.x + from.camera.width() / 2, high = from.camera.height();
-        const double first = from.camera.project(middle, from.camera.north(), 0).y / high - 0.025, wall = from.camera.project(middle, KeptFloor::kEastLine, 0).y / high - 0.005;
-        put(graphics_, "Clear", {static_cast<float>(Valley::clear_to(from.camera)), static_cast<float>(1 / Valley::kHazy), static_cast<float>(first),
-                                 static_cast<float>(1 / std::max(wall - first, 0.01))});
-    }
+    if (is_far) put_far(from);
     put(graphics_, "Focus", {static_cast<float>(first_), static_cast<float>(last_), 0.30f, static_cast<float>(from.blur * 1.15)});
     constexpr float kFrame = 0.55f;
     put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
@@ -122,13 +114,13 @@ void Lens::enlarge(const Sources& from, const Rectangle& to) {
 
 // The first blur reads a few places of the scene for every pixel of its small canvas. On large screens too much would lie between them,
 // and grass gets streaks that crawl when the camera moves. There all of it comes together on a small canvas first.
-int Lens::reduce(int scene) {
+int Lens::reduce(const Sources& from, bool is_far) {
     constexpr int kMuch = 3;
-    if (!shaders_.has(ShaderSet::kReduced) || graphics_.width(scene) <= kMuch * graphics_.width(canvases_[kSoft])) return scene;
-    return gather(scene, reduced_, ShaderSet::kReduced);
+    if (!shaders_.has(ShaderSet::kReduced) || graphics_.width(from.scene) <= kMuch * graphics_.width(canvases_[kSoft])) return from.scene;
+    return gather(from.scene, reduced_, is_far ? ShaderSet::kFarReduced : ShaderSet::kReduced, 0, is_far ? &from : nullptr);
 }
 
-int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most) {
+int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most, const Sources* far) {
     const int width = graphics_.width(canvases_[kSoft]), height = graphics_.height(canvases_[kSoft]);
     if (!canvas) canvas = graphics_.add_surface(width, height);
     graphics_.set_bright(canvas, shader == ShaderSet::kBrightLight);
@@ -136,13 +128,14 @@ int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most) {
     graphics_.set_shader(shaders_[shader]);
     put(graphics_, "Step", {1 / (3 * static_cast<float>(width)), 1 / (3 * static_cast<float>(height))});
     if (most > 0) put(graphics_, "Most", most);
+    if (far) put_far(*far);
     put_picture(graphics_, scene, {0, 0, static_cast<float>(width), static_cast<float>(height)});
     graphics_.reset_target();
     return canvas;
 }
 
 // Blurs a picture in one direction. Gives the canvas.
-int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* air) {
+int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* from) {
     if (!canvases_[canvas]) canvases_[canvas] = graphics_.add_surface(graphics_.width(source), graphics_.height(source));  // those for HDR
     const int target = canvases_[canvas];
     graphics_.set_bright(target, canvas == kLightAcross || canvas == kLight);
@@ -151,10 +144,23 @@ int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, 
     graphics_.set_target(target);
     graphics_.set_shader(shaders_[shader]);
     put(graphics_, "Step", {across ? step / width : 0, across ? 0 : step / height});
-    if (canvas == kWide && air) use_air(*air);
+    if (canvas == kWide && from) use_air(*from);
+    if (shader == ShaderSet::kFarSoftAcross && from) put_far(*from);
     put_picture(graphics_, source, {0, 0, width, height});
     graphics_.reset_target();
     return target;
+}
+
+// The light of the air before what is far away.
+void Lens::put_far(const Sources& from) {
+    put(graphics_, "Rows", from.camera.rows().at);
+    put(graphics_, "Before", {from.air.red, from.air.green, from.air.blue, static_cast<float>(from.camera.low())});
+    // What stands before the castle's wall is nearer than this row, and what lies behind the land further away (Heights::mark). Between them are
+    // the soft edges of crowns that rise over the wall.
+    const double middle = from.camera.x + from.camera.width() / 2, high = from.camera.height();
+    const double first = from.camera.project(middle, from.camera.north(), 0).y / high - 0.025, wall = from.camera.project(middle, KeptFloor::kEastLine, 0).y / high - 0.005;
+    put(graphics_, "Clear", {static_cast<float>(Valley::clear_to(from.camera)), static_cast<float>(1 / Valley::kHazy), static_cast<float>(first),
+                             static_cast<float>(1 / std::max(wall - first, 0.01))});
 }
 
 // What a moment does to the finished picture (stage.h).
@@ -201,7 +207,7 @@ void Lens::use_air(const Sources& from) {
     put(graphics_, "Mist", from.lighting.rain() ? 0 : mood.mist);  // there it lies between the trees (fog.h)
     put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
-    put(graphics_, "Drift", {static_cast<float>(from.camera.x) * per_width, static_cast<float>(from.camera.y) * per_height, static_cast<float>(from.time % 100000), mood.glow});
+    put(graphics_, "Drift", {static_cast<float>(from.camera.x) * per_width, static_cast<float>(from.camera.y) * per_height, static_cast<float>(from.time % 100000) - from.early, mood.glow});
 }
 
 }  // namespace beyond

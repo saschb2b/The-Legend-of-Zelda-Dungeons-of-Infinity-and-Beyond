@@ -113,10 +113,24 @@ float by_key(vec3 normal) { return max(dot(normal, KeyFrom), 0.0) * sunned + Key
 uniform vec3 Dusk;
 // The light from everywhere. Where only some of it gets, in corners, below edges and in the shade, it has the colour of that.
 float raised = 1.0;  // how much more of it is on a wall (see_walls)
+#ifdef RETURNS
+uniform vec4 Taken;    // so much of it what comes back from walls and floors takes the place of, and whether there is any (returned_light.h)
+uniform float Burns;   // 1 where a part of that is from lava
+float upright = 0.0;   // What stands upright gives up as much where little of it gets.
+float lacks = 0.0;     // Where less than that comes back it only gets darker, or it would turn to the opposite colour.
+float brightness(vec3 light) { return dot(light, vec3(0.30, 0.59, 0.11)); }
+vec3 around(float open) {
+    open *= skyed;
+    vec3 all = Ambient * (open * raised * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open)));
+    vec3 part = mix(Taken.rgb, Ambient * (brightness(Taken.rgb) / max(brightness(Ambient), 0.01)), lacks);
+    return max(all - part * mix(open, 1.0, upright), all * 0.25);
+}
+#else
 vec3 around(float open) {
     open *= skyed;
     return Ambient * (open * raised * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open)));
 }
+#endif
 float brightest(vec3 light) { return max(light.r, max(light.g, light.b)); }
 // Much light at one place must not turn everything white.
 vec3 limited(vec3 light) { return light * (Strength.x / (1.0 + 0.72 * max(brightest(light) - 1.0, 0.0))); }

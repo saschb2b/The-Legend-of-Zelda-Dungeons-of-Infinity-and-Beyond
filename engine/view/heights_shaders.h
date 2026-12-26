@@ -39,7 +39,7 @@ void main() {
     vec4 cloud = texture2D(Clouds, sky * vec2(0.62, 1.75) + Drift);
     thick = smoothstep(0.36, 0.72, cloud.r);
     // A little light falls on them from above.
-    colour = mix(colour, Cloud.rgb * (2.2 * cloud.g - 0.1), thick * Cloud.a);
+    colour = mix(colour, Cloud.rgb * max(2.2 * cloud.g - 0.1, 0.3), thick * Cloud.a);
 #endif
     float near = exp(-length((sky - Strike.xy) * vec2(1.0, 1.5)) * Strike.w);
     colour += Glow * (Strike.z * near * (0.45 + 0.75 * thick));
@@ -57,10 +57,13 @@ uniform vec4 Air;       // how thick it is before the first towers, how much thi
 uniform vec3 Moon, Around, Haze;
 uniform vec3 EyeAt;     // in the measure of the castle
 uniform vec2 Moves;     // the time, and how bright the windows are
+uniform vec4 Name;      // the middle of our logo in parts of the picture, and 1 / half its size
+uniform vec2 Ends;      // from which height on towers are lost in the clouds, and 1 / so much further up nothing is left of them
 varying vec2 at;
 varying vec3 shed;      // the light on it, as much of it as the air lets through
 varying vec4 air;       // the light of the air before it, and whether it is there
 void main() {
+    gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0);
     float kind = floor(in_TextureCoord.x), own = in_Colour.a, there = 1.0;
     at = vec2(in_TextureCoord.x - kind, in_TextureCoord.y);
     float fog = 1.0 - exp(in_Position.y * Air.y - Air.x);
@@ -70,14 +73,17 @@ void main() {
     } else {
         // Now and then somebody puts out a light, or lights one.
         there = smoothstep(0.0, 0.01, abs(fract(Moves.x / 6400.0 + own * 7.3) - 0.5) - 0.09);
+        // Right behind our logo nobody lights one: it would be read as a part of a letter.
+        vec2 beside = abs(gl_Position.xy / gl_Position.w * 0.5 + 0.5 - Name.xy) * Name.zw;
+        there *= smoothstep(1.05, 1.15, max(beside.x, beside.y));
         shed = vec3(Moves.y);
         fog *= 0.62;
     }
+    there *= 1.0 - clamp((in_Position.z - Ends.x) * Ends.y, 0.0, 1.0);
     shed *= 0.8 * (1.0 - fog);
     // High over the horizon the sky is darker, and the air before a tower is never brighter than the sky behind it.
     float up = (in_Position.z - EyeAt.z) / max(EyeAt.y - in_Position.y, 1.0);
     air = vec4(Haze * (0.8 * fog * (1.0 - 0.62 * smoothstep(0.0, 0.20, up))), there);
-    gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0);
 }
 )";
 constexpr const char* kHeightsFragment = R"(

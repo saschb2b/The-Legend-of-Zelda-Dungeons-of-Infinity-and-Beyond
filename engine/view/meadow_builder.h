@@ -41,6 +41,7 @@ private:
     const Ground& ground(int column, int row) const { return grounds_[index(column, row)]; }
     size_t index(int column, int row) const;                      // of a tile in the room or beside it
     bool is_in_trunk(double x, double y, bool lower) const;
+    double highest_at(double x, double y, bool lower) const;      // so high the grass may be there
 
     void grow_tile(int column, int row);
     void grow_small(int column, int row);

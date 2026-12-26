@@ -137,8 +137,32 @@ void WallFaces::add_crowns(int column, int row) {
         if (!south && first > run.first) wall.from = place(first), wall.first = {};
         if (!south && last < run.last) wall.to = place(last + 1), wall.last = {};
         const double from = place(stretch.first) - (stretch.first == run.first ? kPast : 0), to = place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0);
-        courses_->add_top(wall, from, to, steep_);
+        add_crown(wall, column, row, from, to);
         courses_->add_crests(run.wall, from, to, steep_);
+    }
+}
+
+// The crown of a wall between two places along it. Before a ridge it has no pale edge.
+void WallFaces::add_crown(const WallCourses::Run& wall, int column, int row, double from, double to) {
+    const bool south = wall.way == WallCourses::kSouth;
+    const int behind = (south ? row - 2 : column + (wall.way == WallCourses::kEast ? -2 : 2)) * WallRidges::kPieces + 1;
+    const double origin = south ? walls_.x() : walls_.y();
+    // Around a corner that stands out it is like where the crown of the other wall ends.
+    constexpr double kFar = Walls::kReach * kTile - Walls::kCut, kWithin = 1;
+    const double first = wall.first.kind == WallCourses::End::kOuter ? wall.from + kFar + kWithin : -HUGE_VAL, last = wall.last.kind == WallCourses::End::kOuter ? wall.to - kFar - kWithin : HUGE_VAL;
+    const auto line = [&](int piece) { return origin + WallRidges::line_of(piece); };
+    const auto meets = [&](int piece) {
+        const int at = WallRidges::piece_at(std::max(std::min((line(piece) + line(piece + 1)) / 2, last), first) - origin);
+        return south ? ridges_.is_there(at, behind) : ridges_.is_there(behind, at);
+    };
+    WallCourses::Run part = wall;
+    double start = from;
+    for (int piece = WallRidges::piece_at(from - origin); start < to; piece++) {
+        const double stop = std::min(line(piece + 1), to);
+        part.meets = meets(piece);
+        if (stop < to && meets(piece + 1) == part.meets) continue;
+        courses_->add_top(part, start, stop, steep_);
+        start = stop;
     }
 }
 

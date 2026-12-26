@@ -8,12 +8,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "core/stopwatch.h"
 #include "draw/drawing.h"
 #include "script/names.h"
+#include "view/between.h"
 #include "view/effects.h"
 #include "view/fringe.h"
 #include "view/lens.h"
@@ -22,6 +24,8 @@
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
+#include "view/shown_part.h"
+#include "view/signs.h"
 #include "view/staging.h"
 #include "view/stairwell.h"
 #include "view/steady_time.h"
@@ -73,8 +77,8 @@ public:
     // Where rooms get ready ahead. It wants to know how long the program is busy with each picture.
     Workshop& workshop() { return workshop_; }
     // What has come over the forest of the fireworks since the last question (fireworks.h), by the clock of the title's place or by the own one.
-    bool hear(int64_t time, Fireworks::Sound& sound) { return ear_.hear(time, sound); }
-    bool hear(Fireworks::Sound& sound) { return on_ && lighting_.has_fireworks() && ear_.hear(time_, sound, !lighting_.rain()); }
+    bool hear(int64_t time, Fireworks::Sound& sound) { return ear_.hear({time, lighting_.since_new_year()}, sound); }
+    bool hear(Fireworks::Sound& sound) { return on_ && lighting_.has_fireworks() && ear_.hear({time_, lighting_.since_new_year()}, sound, !lighting_.rain()); }
     // For how long the program has to draw pictures without a step of the game.
     Linger& linger() { return staging_.linger; }
     const Linger& linger() const { return staging_.linger; }
@@ -92,6 +96,17 @@ public:
     // So many seconds the last picture took longer to see how long one takes, for the log.
     double take_measuring() { return std::exchange(measuring_, 0); }
 
+    // --- Pictures between two steps of the game (between.h) ----------------------------------------------------------
+    // Before the first picture of a step
+    void show_part(const ShownPart& part);
+    // Another one of the same step. What lies over the rooms is drawn as it was, so no script runs. False if there cannot be one now, and then the last
+    // one stays.
+    bool draw_again(double much);
+    void work_ahead(double seconds);
+    // Whether something glides in the present picture. Where something else than the rooms is to be seen there are none in between.
+    bool can_glide() const;
+    size_t between_memory() const { return between_.memory() + effects_.memory() + signs_.memory() + graphics_.rest_memory(); }  // that is kept for them
+
     // --- For the game's scripts, in pixels of the flat picture -------------------------------------------------------
     // For this picture: a page covers the rooms, or nobody sees it at all. So where nothing moves more of them can get ready.
     void rest(bool is_dark) { covered_ = is_dark ? Workshop::Sight::kNothing : Workshop::Sight::kPage; }
@@ -103,6 +118,9 @@ public:
     Matrix shift(double x, double y) const;
     // Where the player's picture, moved like that, shows a point of the room.
     TiltedCamera::Point beside(double x, double y) const;
+    // Around what is written beside something in the rooms, in this box of the window (signs.h).
+    void tie(int whose, int which, const Signs::Box& box);
+    void untie();
     // Gives a new surface for the finished picture as many pixels as that has in the window, and room for light that is brighter than white if that has
     // some. It would get them anyway before the next picture.
     void fit(int surface);
@@ -136,8 +154,12 @@ private:
     void darken(double much);  // the whole picture, black at 1
     void end();
     void focus();
+    Rectangle laid_out() const;
     void draw_picture();
-    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to);
+    float early() const;
+    void draw_rooms(float early);
+    void look_back(float early);
+    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early = 0);
     void play_games();
     double draw_timed();
     struct Step {
@@ -196,6 +218,11 @@ private:
     Stopwatch watch_;
     double last_picture_ = 0;           // when it was drawn, in seconds
     double measuring_ = 0;
+    Between between_;
+    Signs signs_;
+    ShownPart part_;                    // which one this picture shows,
+    bool again_ = false;                // and whether another one of the same step was there before it,
+    std::optional<Graphics::Settings> place_;  // which was drawn there
     // While the layers are drawn:
     int floor_ = 0;                     // the flat picture that they belong to, Atlas::kPlaces above the ceiling
     const Layer* floors_[4] = {};       // the layers with which the next one begins, and the last one

@@ -110,6 +110,25 @@ void HeightMap::add_feet(const Corner* corners, size_t quads) {
     }
 }
 
+// A face ends where the top of its wall begins, and that belongs to a pass of its own. A wall without it would be a box without a lid: it is dark in there, and the
+// lighter qualities had that on the stones of the top.
+void HeightMap::add_tops(const Walls& walls) {
+    const int left = static_cast<int>(walls.x() - static_cast<double>(x)), top = static_cast<int>(walls.y() - static_cast<double>(y));
+    if (rises.empty()) return;
+    for (int row = 0; row < walls.height(); row++) {
+        for (int column = 0; column < walls.width(); column++) {
+            const Walls::Tile& tile = walls.tile(column, row);
+            if (tile.kind != Walls::kHigh) continue;
+            const int rise = static_cast<int>((walls.base() + tile.height - static_cast<double>(floor)) * kSteps) & ~kBits;
+            const int first = std::max(left + column * kTile, 0), last = std::min(left + (column + 1) * kTile, width);
+            for (int down = std::max(top + row * kTile, 0); down < std::min(top + (row + 1) * kTile, height) && first < last; down++) {
+                const auto line = rises.begin() + static_cast<std::ptrdiff_t>(down) * width;
+                std::replace(line + first, line + last, int16_t{0}, static_cast<int16_t>(rise));
+            }
+        }
+    }
+}
+
 void HeightMap::take_in(const HeightMap& other) {
     const int across = static_cast<int>(other.x - x), down = static_cast<int>(other.y - y);
     const int left = std::max(across, 0), right = std::min(across + other.width, width), top = std::max(down, 0), bottom = std::min(down + other.height, height);
@@ -227,6 +246,9 @@ void RoomHeights::begin(const Relief& relief, const CellGrid& grid, const Rectan
         between += std::any_of(row, middle, is_high) && std::any_of(middle, row + level.width, is_high);
     }
     enclosed = between * 4 > level.height;
+    if (!relief.walls || !relief.indoors) return;
+    lower.add_tops(*relief.walls);
+    upper.add_tops(*relief.walls);
 }
 
 void RoomHeights::add(const Props& props) {
