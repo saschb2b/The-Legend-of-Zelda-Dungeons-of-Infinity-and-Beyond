@@ -6,7 +6,9 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/wall_beams.h"
 #include "view/wall_courses.h"
+#include "view/wall_drawing.h"
 #include "view/wall_ridges.h"
 #include "view/wall_stones.h"
 #include "view/walls.h"
@@ -30,9 +32,9 @@ public:
     // The four corners of a quad are its upper right one, the upper left, the lower left and the lower right. Red and green of their
     // colours are the normal, blue the light from above, alpha how much of all light is there. Floors go to `level`, the edge of the
     // upper floor, which that hides, to `under`, and everything else to `steep`. `courses` has the stones of high walls. Without it they
-    // are plain and show the game's drawing. `kind` is that of the dungeon.
-    WallFaces(const Walls& walls, WallCourses* courses, int kind, std::vector<Corner>& under, std::vector<Corner>& level, std::vector<Corner>& steep)
-        : walls_(walls), courses_(courses), kind_(kind), under_(under), level_(level), steep_(steep), runs_(static_cast<size_t>(3 * walls.width())) {}
+    // are plain and show the game's drawing, in houses with the help of `drawing`. `kind` is that of the dungeon.
+    WallFaces(const Walls& walls, WallCourses* courses, const WallDrawing* drawing, int kind, std::vector<Corner>& under, std::vector<Corner>& level, std::vector<Corner>& steep)
+        : walls_(walls), courses_(courses), drawing_(drawing), kind_(kind), under_(under), level_(level), steep_(steep), runs_(static_cast<size_t>(3 * walls.width())) {}
 
     // Rows that lie together in one part of a relief (relief.h)
     static constexpr int kPartRows = 16;
@@ -49,8 +51,16 @@ private:
     struct Faces { Face each[2]; int count = 0; };
     // A straight wall over several tiles: from the first to the last, counted along it.
     struct Run { int first = 0, last = -1; WallCourses::Run wall; };
-    // A low wall south of a floor: the row and the columns of its foot, how many rows it has, and its sides where the floor goes on there.
-    struct Steps { int row = 0, first = 0, last = 0, rows = 0; WallCourses::Run wall; WallCourses::Run sides[2]; int side_count = 0; };
+    // A low wall south of a floor: the row and the columns of its foot, how many rows it has, its sides where the floor goes on there, and its crown,
+    // which `turns` with them or not.
+    struct Steps { int row = 0, first = 0, last = 0, rows = 0; WallCourses::Run wall, sides[2], crown; int side_count = 0; bool turns[2] = {true, true}; };
+    // A piece of a wall's picture: how far from its own place it is taken from, in pixels, and which row it is. What is next to it there may be what is
+    // next to it on the wall, even if that is taken from another place: `before` it, towards the foot, and `behind` it.
+    struct Piece {
+        int across = 0, down = 0, row = 0;
+        bool before = false, behind = false;
+        bool is_under(const Piece& other) const { return (across == other.across && down == other.down && row + 1 == other.row) || (behind && other.before); }
+    };
     struct Four { double at[4]; };              // a number for each corner: north west, north east, south west, south east
     // What a tile shows of a brick that has a joint on all of its sides: how much light that keeps, from where on and how much of its length, and on
     // which side it has an edge instead. The shader knows bricks by their light (kOnStone in stone_shaders.h).
@@ -101,6 +111,8 @@ private:
     // Faces
     bool is_straight(int column, int row, int across, int down, int depth) const;
     int find_picture(int column, int row, int across, int down, int& depth) const;
+    bool ends_near(int column, int row, Side way) const;
+    Piece find_piece(int column, int row, Side way, int deep) const;
     Faces find_faces(int column, int row) const;
     void add_faces(int column, int row, Rows rows);
     void add_face(int column, int row, const Face& face, Rows rows);
@@ -119,6 +131,7 @@ private:
     void add_crown(const WallCourses::Run& wall, int column, int row, double from, double to);
     void find_steps();
     bool find_side(Steps& steps, int side) const;
+    bool ends_crown(Steps& steps, WallCourses::Way way) const;
     bool add_steps(int column, int row, bool top);
     void add_bed(int row, double from, double to);
     // Tops and outer sides
@@ -133,9 +146,11 @@ private:
     void add_ridge(int column, int row, const WallRidges::Face& face);
     void add_ledge(int column, int row, double top, const WallRidges::Face& face);
     void add_ridges(int first, int last);
+    void add_beam(int column, int row);
 
     const Walls& walls_;
     WallCourses* const courses_;
+    const WallDrawing* const drawing_;
     const int kind_;
     // The part that is added now
     bool has_stones_ = false, tops_ = false;
@@ -149,7 +164,8 @@ private:
     std::vector<uint8_t> step_of_;              // for every tile the number of its low wall, from 1
     bool knows_steps_ = false;
     WallRidges ridges_;
-    bool knows_ridges_ = false;
+    WallBeams beams_;
+    bool knows_ridges_ = false, knows_beams_ = false;
 };
 
 }  // namespace beyond

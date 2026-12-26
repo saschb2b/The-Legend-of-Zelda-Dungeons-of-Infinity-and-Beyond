@@ -61,6 +61,7 @@ public:
     // The canvases
     void open(Quality quality);
     void close();
+    void lay_anew() { graphics_.set_fleeting(flat_); }  // The flat pictures belong to one picture. The title keeps them
     // That of the finished scene, after the camera has been told how much it shows. At any time, everything else stays as it is.
     void set_size(const Size& size);
     const Size& size() const { return size_; }

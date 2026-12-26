@@ -196,7 +196,7 @@ void App::go_on() {
     steps_ += std::lround(passed * 60);
     play_.suspend();
     screen_.begin();
-    opening_.draw(window_, seconds());
+    opening_.draw(window_, input_, screen_.framebuffer(), seconds());
     screen_.show(false);
     play_.resume();
     spent_.add(TimeSpent::kSteps, "reading the game", passed);
@@ -319,7 +319,7 @@ bool App::show_page(int steps) {
     input_.begin_step(steps_ - 1);
     if (!opening_.step(input_)) return false;
     screen_.begin();
-    opening_.draw(window_, seconds());
+    opening_.draw(window_, input_, screen_.framebuffer(), seconds());
     save_picture(steps_ - 1);
     show_screen();
     if (page_shown_ == 0) page_shown_ = Clock::now();
@@ -329,7 +329,7 @@ bool App::show_page(int steps) {
 // Before its first step the game needs some shaders and its large files. The first page goes on until they are there.
 void App::prepare(int steps) {
     screen_.begin();
-    if (opening_.covers()) opening_.cover(window_, seconds(), 0);
+    if (opening_.covers()) opening_.cover(window_, input_, screen_.framebuffer(), seconds(), 0);
     show_screen();
     note_picture();
     const double begin = Clock::now();
@@ -369,6 +369,7 @@ void App::step() {
     timings_.begin_step();
     const double begin = Clock::now();
     clock_.begin_step(begin);
+    play_.about().waited = opening_.covers() ? opening_.waited(seconds()) + 1 : 0;
     play_.step(steps_);
     const double took = Clock::now() - begin;
     timings_.add(Timings::kSteps, took);
@@ -394,13 +395,16 @@ void App::show() {
     const int count = options_.counted() ? options_.between + 1 : 1;  // of pictures for this step
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
     const ShownPart part = shown_part();
+    const bool is_saved = is_shot(steps_ - 1) || film_.wants(steps_ - 1);
+    play_.show_to(seen_pictures_.next(steps_ - 1, is_saved));
     const bool drawn = play_.draw(part);
+    if (!drawn && is_saved) play_.draw_last();
     shows_ = static_cast<double>(steps_) - 1 + (play_.glides() ? part.much : 1);
     if (drawn) input_.pointers.forget_tap();
     if (drawn) draw_touch();
     if (drawn && opening_.covers()) {
         screen_.begin();
-        opening_.cover(window_, seconds(), steps_ - 1 - first_);
+        opening_.cover(window_, input_, screen_.framebuffer(), seconds(), steps_ - 1 - first_);
     }
     const double took = Clock::now() - begin;
     timings_.add(Timings::kDrawing, took);
@@ -543,9 +547,11 @@ void App::pretend_hdr() {
     screen_.pretend(display);
 }
 
+bool App::is_shot(int64_t step) const { return !waits_ && std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end(); }
+
 // For --shots, which has one for each step, the last one of it, and --film.
 void App::save_picture(int64_t step, bool is_last) {
-    const bool shot = is_last && !waits_ && std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end();
+    const bool shot = is_last && is_shot(step);
     if (!shot && !film_.wants(step)) return;
     const Pixels picture = screen_.read();
     if (film_.wants(step)) film_.add(picture);

@@ -150,6 +150,10 @@ public:
     void pillar(double x, double y, const Outline& plan, std::initializer_list<Slice> slices, const Paint& paint) { pillar(x, y, plan, std::vector<Slice>(slices), paint); }
     void pillar(double x, double y, const Outline& plan, const std::vector<Slice>& slices, const Paint& paint);
 
+    // Light that lies on what was added before, in one colour and as strong as the paint is light: brightest around `middle`, and nothing where these two
+    // ways from there end. `soft` 0 makes it the same all over, like a window that one sees in glass.
+    void gleam(const Vector& middle, const Vector& right, const Vector& down, const Paint& paint, double soft = 1);
+
     // The same model in another space (ModelSpace).
     Modeller upright(const Vector& from) const { return {space_.upright(from), fine_, to_}; }
     Modeller laid(const Vector& from, const Vector& down, const Vector& out) const { return {space_.laid(from, down, out), fine_, to_}; }

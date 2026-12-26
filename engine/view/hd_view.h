@@ -30,6 +30,7 @@
 #include "view/stairwell.h"
 #include "view/steady_time.h"
 #include "view/things.h"
+#include "view/tossing.h"
 #include "view/workshop.h"
 #include "world/picture.h"
 
@@ -186,6 +187,7 @@ private:
     Lighting lighting_;
     Staging staging_;
     Stairwell stairwell_;
+    Tossing tossing_;
     Effects effects_;
     Scene scene_;
     Workshop workshop_;

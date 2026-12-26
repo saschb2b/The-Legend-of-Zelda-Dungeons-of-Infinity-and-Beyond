@@ -31,12 +31,6 @@
   .start { --glyph: url(switch_button_plus.png) }
   .status { --glyph: url(switch_stick_r_press.png) }
 
-  .menu { width: 52px; height: 52px; border-radius: 24px; font-size: 0 }
-  .menu::before {
-    width: 1.12em; height: 2px; margin-inline: .25em; mask: none; font-size: 16px;
-    background: var(--gold); box-shadow: 0 -.36em var(--gold), 0 .36em var(--gold);
-  }
-
   .pressed { border-color: var(--top, #ffefa6); box-shadow: 0 0 13px var(--base, #ffc758a8), inset 0 0 10px #eaa54280 }
 
   /* In each of the two glyphs the arrow of its own way is filled. What they have in common is the cross with four holes. */
@@ -50,6 +44,28 @@
     background: linear-gradient(135deg, #315463, #0b1a2a); border: 2px solid #163042; border-radius: 20%; box-shadow: inset 2px 2px #ffffff38, 1px 1px #fff5ccad;
   }
   .cross.pressed::after { background: var(--gold); box-shadow: 0 0 12px #f4a130, inset 3px 3px #fff7c0 }
+
+  /* The stick: a ring of the same glass, thinner in the middle, with a mark for each of the four ways. A knob as the cross, and the light that runs around
+     on the ring. TouchControls puts them together. */
+  .ring, .knob, .light { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 50% }
+  .ring {
+    width: 192px; height: 192px; border: 3px solid var(--rim); background: radial-gradient(circle, #07182640 45%, #071826b0 70%);
+    box-shadow: inset 0 3px #ffffff27, inset 0 -4px #0005, 0 2px 1px #000b, 0 0 0 3px #06141ca1;
+  }
+  .ring.pressed { border-color: #ffefa6; box-shadow: 0 0 13px #ffc758a8, inset 0 0 14px #eaa54280, 0 0 0 3px #06141ca1 }
+  .ring i {
+    position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; box-sizing: border-box; border: solid #fff0bdc0; border-width: 3px 0 0 3px;
+    transform: rotate(var(--turn)) translateY(-74px) rotate(45deg);
+  }
+  .knob {
+    width: 144px; height: 144px; background: radial-gradient(circle at 50% 42%, #0000 38%, #fff6 60%, #0000 64%), linear-gradient(#fff4d6, #b8c5bb 70%, #8fa9a9);
+    box-shadow: inset 0 4px #ffffff70, inset 0 -5px #0003, 0 0 0 3px #06141cd0, 0 5px 3px #000a;
+  }
+  .knob.pressed { box-shadow: inset 0 0 0 4px #ffd682, inset 0 0 14px #eaa542, 0 0 0 3px #06141cd0, 0 0 14px #ffc758a8 }
+  .light {
+    width: 56px; height: 56px; transform: translate(-50%, -50%) rotate(45deg); border: 4px solid #163042; border-radius: 20%;
+    background: var(--gold); box-shadow: 0 0 14px #f4a130, inset 5px 5px #fff7c0;
+  }
 </style>
 <body>
 <script>
@@ -62,17 +78,18 @@
     node.style.top = Math.floor(place / 8) * 256 + 128 + 'px';
     document.body.append(node);
     place++;
-    return node.style;
+    return node;
   }
   for (const pressed of ['', ' pressed']) {
     for (const name of 'abxy') put('button', 'face ' + name + pressed);
     for (const name of 'lr') put('button', name + pressed);
     for (const [name, word] of [['select', 'pause'], ['start', 'bag'], ['status', 'status']]) put('button', 'word ' + name + pressed, word);
-    put('button', 'menu' + pressed);
+    put('div', 'ring' + pressed).innerHTML = [0, 90, 180, 270].map(turn => `<i style="--turn: ${turn}deg"></i>`).join('');
   }
   for (const down of [-125, 0, 125]) for (const right of [-125, 0, 125]) {
-    const cross = put('div', 'cross' + (down || right ? ' pressed' : ''));
+    const cross = put('div', 'cross' + (down || right ? ' pressed' : '')).style;
     cross.setProperty('--down', down + '%');
     cross.setProperty('--right', right + '%');
   }
+  for (const name of ['knob', 'knob pressed', 'light']) put('div', name);
 </script>

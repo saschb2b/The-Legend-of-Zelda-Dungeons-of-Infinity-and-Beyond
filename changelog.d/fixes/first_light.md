@@ -1,0 +1,1 @@
+- **Pots, blocks and machines look the same in whatever light you see them first.** In the HD-2D view those that you met in the dark kept blots and wrong lines until you loaded your game again. The tent always has its red seam now.

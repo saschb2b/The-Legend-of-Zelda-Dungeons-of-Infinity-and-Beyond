@@ -71,6 +71,7 @@ void Scene::set_size(const Size& size) {
         if (canvas_) graphics_.remove_texture(canvas_);
         size_ = size;
         canvas_ = graphics_.add_surface(size_.width, size_.height);
+        graphics_.set_fleeting(canvas_, true);
         mirror_.open(quality_, camera, size_.height);
     }
     graphics_.set_bright(canvas_, shaders_.are_bright());
@@ -172,6 +173,7 @@ int Scene::draw(const Contents& contents) {
     const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), returned_, flat_,
                       density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.link_x, contents.link_y, contents.link_x - contents.left_x,
                       contents.link_y - contents.left_y, contents.has_link, trail_, contents.kinds, rooms_.floor(), &falls_, contents.last};
+    doors_.look_back(contents.early);
     if (contents.again) passed_ = 0, figures_.follow(contents.stands);
     else lay(frame, contents);
     const RoomModel* const his = room_of_player(contents);

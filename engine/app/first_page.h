@@ -1,6 +1,6 @@
-// The first thing that a player sees: our title above the place where every adventure begins, and below it what happens while the original game is
-// loading (app/first_start.h). The same page without the text stands there while the game is being opened, and covers its first
-// pictures. No script can run yet, so it draws by itself, with the pictures, letters and shaders that lie in the pack for our other pages.
+// The first thing that a player sees who has not played yet: our title above the place where every adventure begins, and below it what happens while the
+// original game is loading (app/first_start.h). The same page without the text stands there while the game is being opened, and covers its first
+// pictures. Later starts only have it if there is something to say (app/opening.h). No script can run yet, so it draws by itself, with the pictures, letters and shaders that lie in the pack for our other pages.
 //
 //   page.start(pack, error);
 //   page.show(text);                                 as often as the text changes, only if there is something to say
@@ -38,6 +38,8 @@ public:
     // Whether nothing but the title is left, and nothing moves to its end any more.
     bool settled() const { return !shown_ || (finishes_ && text_part_ <= 0 && flash_ <= 0); }
 
+    // The framebuffer that stands for the window from now on. It has to be bound.
+    void set_canvas(uint32_t framebuffer) { graphics_.set_window_framebuffer(framebuffer); }
     // Into the framebuffer that is bound. `safe` is the part of the window that no notch covers, `now` seconds of any clock, and
     // `darkness` from 0 to 1 how much of the dark is there in which the game begins.
     void draw(Size window, const Area& safe, double now, float darkness = 0);

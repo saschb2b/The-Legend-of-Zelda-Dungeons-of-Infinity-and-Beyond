@@ -1,0 +1,1 @@
+- **Cut flowers fall apart into petals again.** In the new view they were white leaves as large as Link's head.

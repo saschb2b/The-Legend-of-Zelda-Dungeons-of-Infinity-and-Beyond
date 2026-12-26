@@ -39,7 +39,9 @@ constexpr const char* kLedgeOnTop = "bool is_ledge() { return drawn.z > 0.5 && d
 constexpr const char* kTop = R"(
 // Its pale edge catches more light, so that a line runs around the whole room (WallCourses::kOnEdge).
 bool is_edge() { return abs(shade.y - 0.46) < 0.05; }
-bool is_top() { return drawn.z > 0.5 && mod(drawn.w, 2.0) < 0.5 && (world.z > 2.0 || (drawn.w > 1.5 && world.z < -2.0)) && !is_edge() && !is_ledge(); }
+// Nor is the timber on a wall of a house as dark as other tops (wall_beams.h). One knows it by its picture, which lies in the place of the ledges.
+bool is_beam() { return drawn.z > 0.5 && drawn.w < 0.5 && drawn.y > 127.5; }
+bool is_top() { return drawn.z > 0.5 && mod(drawn.w, 2.0) < 0.5 && (world.z > 2.0 || (drawn.w > 1.5 && world.z < -2.0)) && !is_edge() && !is_ledge() && !is_beam(); }
 float left_there(float open) { return is_ledge() ? 0.75 : is_edge() ? 2.0 * open : 0.42 + 0.50 * open; }
 // The game draws the top of a wall three tiles behind its foot, where the small light of an open door does not arrive. Here it stands right above
 // that, but such a ledge lies where the game has it.
@@ -75,6 +77,7 @@ void main() {
     if (stones && drawn.z > 0.5) tone = (1.0 + 0.45 * upright * smoothstep(0.3, 0.6, face.z)) * left_there(shade.x) * shown_further(world.xy, further_away(), seen_from(face));
     // What closes a wall between two floors lies over its pale edges (wall_ridges.h). The other qualities find less of the sky in the middle of a wall.
     if (stones && (is_edge() || is_ledge())) tone *= 1.0 - 0.48 * smoothstep(1.0, 2.6, world.z - Floor - 34.0);
+    if (is_beam()) tone *= 0.8;
     key *= stones && face.z < 0.5 ? mix(1.0, broad, 0.55) : broad;
     if (top) {
         open *= 0.45;
@@ -314,9 +317,9 @@ void main() {
     metal = mix(metal, own.y, ground);
     vec2 slope = slope_there * (matter.w - 10.0 * ground), print = vec2(0.0);
     if (roof) {
-        // Tops of walls are of worn stone, lighter along their edges.
+        // Tops of walls are of worn stone, lighter along their edges. Wood shines less.
         slope = cliff ? vec2(0.0) : slope_there * 0.8;
-        gloss = 0.16;
+        gloss = is_beam() ? 0.03 : 0.16;
         sharpness = 0.35;
         metal = 0.0;
         woven = vec4(0.40, 0.0, 0.0, 0.0);
@@ -492,7 +495,8 @@ void main() {
         vec3 back = returned_on(stands ? at.zw + ahead * (7.0 + 0.32 * high) : at.zw, side) * (stands ? returned_up(high) * (side == 2.0 ? 0.80 : 1.0) : returned_level(high));
         back *= 1.0 - 0.9 * smoothstep(0.1, 0.4, -face.y);
         lacks = max(steep, 1.0 - returned_level(high)) * lacking(back);
-        thrown.rgb += back;
+        if (stands) comes_back = back, paint = colour;
+        else thrown.rgb += back;
         hot = kHotAir * (pit * (1.0 - smoothstep(-24.0, -3.0, world.z)));
         thrown.a *= 1.0 - 0.75 * pit;
         // Then rock is only red where lava lights it: on its edge, as the game has painted it, and hardly any more where it looks away from it.

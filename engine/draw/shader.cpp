@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "core/log.h"
+#include "core/stopwatch.h"
 
 namespace beyond {
 
@@ -175,11 +176,19 @@ bool Shader::prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits) {
 bool Shader::recall(const OpenGL& open_gl, KeptPrograms& kept) {
     const KeptPrograms::Program before = kept.find(key);
     if (before.code.size == 0) return false;
+    const double begin = Stopwatch::now();
     program = open_gl.CreateProgram();
     open_gl.ProgramBinary(program, before.format, before.code.data, static_cast<int>(before.code.size));
     int good = 0;
     open_gl.GetProgramiv(program, gl::kLinkStatus, &good);
-    if (good) return true;
+    if (good) {
+        const double end = Stopwatch::now();
+        if (const uint32_t other = kept.took_back(end - begin) ? make_program(open_gl, name, vertex, fragment) : 0) {
+            kept.compare(Stopwatch::now() - end);
+            open_gl.DeleteProgram(other);
+        }
+        return true;
+    }
     open_gl.DeleteProgram(program);
     program = 0;
     kept.forget();

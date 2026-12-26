@@ -182,7 +182,7 @@ Things::Known::Known(Names& names)
       player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")), load(names.number("RockIndex")),
       ring(names.number("InWaterSprW")), x1(names.number("X1")), y1(names.number("Y1")), x2(names.number("X2")), y2(names.number("Y2")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
-      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")),
+      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")),
       corners{names.number("Corner_TL"), names.number("Corner_TR"), names.number("Corner_BL"), names.number("Corner_BR")},
       segments{names.number("Segment_L"), names.number("Segment_R"), names.number("Segment_T"), names.number("Segment_B")},
       starts{names.number("Segment_L_Y"), names.number("Segment_R_Y"), names.number("Segment_T_X"), names.number("Segment_B_X")},
@@ -206,11 +206,13 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     pot_ = find_object(game, "oPot");
     floor_switch_ = find_object(game, "oFloorSwitch");
     waterfall_ = find_object(game, "oWaterfall");
+    charger_ = find_object(game, "oRodCharger");
     across_[0] = find_sprite(game, "sMineCart_Left");
     across_[1] = find_sprite(game, "sMineCart_Right");
     forward_ = find_sprite(game, "sMineCart_Down");
     eye_ = find_sprite(game, "sEnemy_Beamos_Eye");
     post_ = find_sprite(game, "sFinalBossGate_Pole");
+    rod_ = find_sprite(game, "sItem_Rod");
     for (int i = 0; i < kCartTurns; i++) turns_[i] = find_sprite(game, kCartTurnSprites[i]);
     for (int i = 0; i < kPosesOfDwarf; i++) poses_[i] = find_sprite(game, kDwarfPoses[i].sprite);
     mark(kSorted, &ThingType::sorted);

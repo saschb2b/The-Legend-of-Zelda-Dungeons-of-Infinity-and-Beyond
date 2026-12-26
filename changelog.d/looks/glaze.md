@@ -1,0 +1,1 @@
+- **Pots are glazed.** In the HD-2D view lamps and windows are on them as small bright spots, which wander over a pot while Link carries it past them.

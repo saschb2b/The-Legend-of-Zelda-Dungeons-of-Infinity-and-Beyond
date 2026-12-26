@@ -142,11 +142,11 @@ Effects::Known::Known(Names& names)
       unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
       beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")),
       started(names.number("Started")), christmas(names.number("Xmas")), blade_meets(names.number("Meets")), hollow(names.number("Hollow")),
-      struck(names.number("Struck")) {}
+      struck(names.number("Struck")), opened(names.number("Opened")) {}
 
-Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting)
-    : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), known_(world.memory.names), kinds_(world.game.objects.size(), kNone),
-      secret_(world.game.objects.size(), false), storm_(rooms), life_(rooms) {
+Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting, const Tossing* tossing)
+    : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), tossing_(tossing), known_(world.memory.names),
+      kinds_(world.game.objects.size(), kNone), secret_(world.game.objects.size(), false), storm_(rooms), life_(rooms) {
     for (size_t kind = 0; kind < std::size(kKinds); kind++) {
         const int ancestor = find_object(world.game, kKinds[kind].object);
         for (size_t object = 0; ancestor >= 0 && object < kinds_.size(); object++) {

@@ -214,6 +214,8 @@ public:
     // Mesa and Android do, unless `anyway`.
     enum class Keeping { kHere, kBySystem, kNowhere };
     Keeping keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway);
+    // It ends when the driver turns out to be quicker without it, because it keeps them itself.
+    bool keeps_programs() const { return programs_.is_open(); }
     // So many shaders are prepared, and so many of them came from the last start.
     struct Prepared {
         int all = 0, kept = 0;
@@ -337,6 +339,27 @@ public:
     bool has_rest() const { return rest_goes_ == kIsKept; }
     size_t rest_memory() const;  // so many bytes are kept for it
 
+    // --- Pictures that nobody sees: left_out.cpp -----------------------------------------------------------------------
+    // A test often looks at one picture of many. The graphics chip need not draw the others: all is noted down as always, and what is drawn on something
+    // that stays is drawn. Only what a picture has for itself is left out, which is the window and every fleeting surface. If a later one looks at the
+    // last picture after all, as a menu does that lies over it, that one is drawn then, just as it would have been.
+    enum class Seen : uint8_t {
+        kWhole,  // Somebody looks at it.
+        kSoon,   // Somebody looks at one of the next. So what this one takes over from the last one is there for the next one, too.
+        kNobody,
+    };
+    // A picture can have something of the one before it, which has something of the one before that, and each time it is less. After so many nothing can be
+    // seen of it any more.
+    static const uint32_t kEchoes;
+    void begin_picture(Seen seen);  // before anything of a picture is drawn. Without this all of them are whole
+    // Every picture draws on this one anew. Its first drawing clears all of it, or `covers` it.
+    void set_fleeting(int surface, bool covers = false);
+    // Nobody looks at what lies on it until somebody draws on it again.
+    void let_go(int surface);
+    void draw_last();  // Somebody looks at the window, which still shows the last picture.
+    bool has_missed() const { return has_missed_; }  // Somebody needed what is gone. So the pictures since then are not right
+    size_t count_left_out() const { return left_out_.size(); }  // for tests: parts of this picture and the last one
+
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
     // removed texture does not name the next one. Place 0 stays empty and stands for everything that does not exist.
@@ -358,8 +381,16 @@ private:
         bool is_blank = false;       // Nobody has drawn on it yet,
         bool is_lost = false;        // because its picture has gone with the context.
         bool is_changed = false;     // Somebody has since the copy was made.
+        bool is_fleeting = false, is_covered = false;  // see set_fleeting()
+        uint32_t begun = 0, removed = 0;  // the last picture that has drawn on it, and the one that has removed it
+        uint32_t changed = 0;        // the last pass that lies on it, or when it got other pixels
+        uint32_t left_out = 0;       // the last one that should lie there,
+        uint32_t forgotten = 0;      // and the last one of those that nobody can draw any more
+        uint32_t echoes = kAll;      // of so many pictures before
+        bool is_stale() const { return left_out > changed; }
     };
     static constexpr int kPlaces = 65536;
+    static constexpr uint32_t kAll = 0xffffffff, kNoPicture = 0xffffffff;
     static constexpr uint32_t kUnknown = 4;  // for `sampling`
 
     struct Block {
@@ -406,8 +437,22 @@ private:
         uint32_t first = 0, count = 0;  // commands
         int next = -1, last = -1;       // of the passes that go on with it. `last` counts only in the first of them
         int reads[12] = {};             // the surfaces that all of them draw from. The last place stands for any more
+        uint32_t serial = 0;            // Passes are counted from the start of the program,
+        bool begins_anew = false;       // and nothing is left of what lay there before this one.
+        bool is_wanted = false, is_drawn = false;
         void read(int surface);
         bool needs(int surface) const;
+    };
+
+    // What was noted down for one submit and is not drawn, with all that belongs to it
+    struct LeftOut {
+        uint32_t picture = 0, began = 0, used = 0;
+        std::vector<Pass> passes;
+        std::vector<Command> commands;
+        std::vector<Block> blocks;      // with the buffers that they had
+        std::vector<Vertex> vertices;
+        std::vector<Matrices> matrices;
+        std::vector<uint32_t> uniform_values, uniform_places;
     };
 
     struct Target {
@@ -427,6 +472,7 @@ private:
         Texture& one = textures_[slot];
         if (slot) bring_back(one);
         if (one.is_lost) tell_lost(one);
+        if (one.is_stale() && began_ == kNoPicture) draw_after_all(slot);
         return slot ? static_cast<int>(slot) : white_;
     }
 
@@ -472,6 +518,8 @@ private:
 
     void add_to_rest();
     void move_tied();
+    void find_passes();
+    void send_passes();
     void send_vertices();
     void order_passes();
     bool join_later(size_t place, int number);
@@ -483,6 +531,19 @@ private:
     void send_blending(const State& state);
     void use_vertices(uint32_t buffer, uint32_t first, bool solid = false);
     void bind_texture(int stage, uint32_t name);
+
+    void choose_passes();
+    void begin_passes();
+    bool is_cleared(const Command& command) const;
+    bool is_new(const Pass& pass);
+    void ask(Pass& pass, const std::vector<Command>& commands);
+    void note_drawn(Pass& pass, const std::vector<Command>& commands, uint32_t began);
+    void put_aside(Pass pass);
+    void keep_aside();
+    void catch_up();
+    void draw_after_all(size_t slot);
+    void draw_left_out(LeftOut& from);
+    void remove_later(size_t slot, uint32_t buffer) { later_.push_back({picture_, slot, buffer}); }
 
     OpenGL gl_;
     int largest_texture_ = 0;
@@ -541,6 +602,25 @@ private:
     size_t rest_from_ = 0;                    // the first of commands_ that belongs to it
     std::vector<Shift> ties_;                 // of this picture
     int tie_ = 0;                             // the one that is being drawn
+
+    // Pictures that nobody sees
+    bool watches_ = false, has_missed_ = false;
+    Seen audience_ = Seen::kWhole;
+    uint32_t picture_ = 0, serial_ = 0;       // the numbers of this one and of the last pass
+    uint32_t began_ = kNoPicture;             // the last pass of the picture before, while one is being drawn
+    uint32_t catches_ = 0;                    // so often something was drawn later
+    std::vector<uint8_t> needed_;             // for each texture whether a pass that comes later needs what lies on it
+    std::vector<uint64_t> tried_;             // the kinds of drawing that the graphics chip has seen
+    std::vector<int> echoes_;                 // fleeting surfaces of the last picture that this one has drawn with
+    std::vector<LeftOut> left_out_;           // of the last picture and of this one
+    std::vector<LeftOut> spare_left_out_;     // older ones, for their memory
+    LeftOut aside_;                           // of the present submit
+    struct Removed {
+        uint32_t picture;
+        size_t slot;
+        uint32_t buffer;                      // 0 for a texture
+    };
+    std::vector<Removed> later_;              // what is left out may still need it
 
     // What OpenGL has been told, so that nothing is told twice.
     static constexpr int kNoTarget = -1;      // in place of the target after another part has used OpenGL's

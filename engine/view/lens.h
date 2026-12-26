@@ -53,6 +53,7 @@ private:
     // HDR: what is brighter than white, as blurred as the first ones.
     enum Canvas { kSoftAcross, kSoft, kWideAcross, kWide, kSofterAcross, kSofter, kLightAcross, kLight, kCanvases };
 
+    int add_canvas(int width, int height);
     int reduce(const Sources& from, bool is_far);
     int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0, const Sources* far = nullptr);
     void enlarge(const Sources& from, const Rectangle& to);

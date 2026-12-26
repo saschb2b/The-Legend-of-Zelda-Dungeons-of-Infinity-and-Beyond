@@ -494,9 +494,9 @@ void keeping(Failures& failures) {
         failures.count += tester.failures.count;
         if (start == 1) {  // Something else in the place of the program, with the right sum
             const std::string text(file.begin(), file.end());
-            const size_t first = text.find('\n') + 1, head = text.find('\n', first) + 1;
+            const size_t first = text.find('\n') + 1, end = text.find('\n', first), head = end + 2;
             KeptPrograms other;
-            other.open({}, text.substr(first, head - 1 - first));
+            other.open({}, text.substr(first, end - first));
             const Bytes entry{file.data() + head, file.size() - head};
             const std::vector<uint8_t> nonsense(500, 77);
             other.add(static_cast<uint64_t>(entry.i64(0)), entry.u32(8), {nonsense.data(), nonsense.size()});

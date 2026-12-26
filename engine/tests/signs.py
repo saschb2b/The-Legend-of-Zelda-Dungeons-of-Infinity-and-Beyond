@@ -44,14 +44,16 @@ SCENES = {
 }
 
 
-def play(given, folder, quality, commands, steps):
+def play(given, folder, quality, commands, steps, every=()):
     shutil.rmtree(folder, ignore_errors=True)  # with an old game there the dice fall in another way
     folder.mkdir(parents=True)
     (folder / 'nova-stage.txt').write_text('\n'.join(sorted(ROOM + commands, key=lambda line: int(line.split()[0]))) + '\n')
     (folder / 'options.ini').write_text(f'[Display]\r\nHD2D="{int(quality > 0)}"\r\nHD2DQuality="{quality}"\r\nHD2DBlur="0"\r\n')
     done = subprocess.run([given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '1', '--screen', '640x480',
-                           '--steps', str(steps[-1] + 2), '--shots', ','.join(map(str, steps)), '--shots-to', str(folder), *given.more, given.original],
+                           '--steps', str(steps[-1] + 2), '--shots', ','.join(map(str, steps)), '--shots-to', str(folder), *given.more, *every, given.original],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=900)
+    if done.returncode == 4 and not every:  # A picture needs an earlier one that was left out (docs/SYSTEM.md).
+        return play(given, folder, quality, commands, steps, ['--every-picture'])
     if done.returncode:
         sys.exit(f'The game ended with {done.returncode}:\n' + '\n'.join(done.stdout.splitlines()[-6:]))
     return [Image.open(folder / f'shot_{step}.png').convert('RGB') for step in steps]

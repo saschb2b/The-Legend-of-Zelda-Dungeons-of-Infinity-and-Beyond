@@ -98,10 +98,10 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
     return lines;
 }
 
-void PageLetters::write(Graphics& graphics, int x, int y, std::string_view text, int scale, uint32_t colour, float opacity) const {
+void PageLetters::write(Graphics& graphics, float x, float y, std::string_view text, float scale, uint32_t colour, float opacity) const {
     if (text.empty()) return;
     const float across = 1 / static_cast<float>(picture_.width), down = 1 / static_cast<float>(picture_.height);
-    const float size[2] = {1 / across, 1 / down}, pixel[3] = {static_cast<float>(scale), across, down}, written[2] = {1e6f, 1};
+    const float size[2] = {1 / across, 1 / down}, pixel[3] = {scale, across, down}, written[2] = {1e6f, 1};
     graphics.set_shader(shader_);
     graphics.set_uniform(size_, size, 2);
     graphics.set_uniform(pixel_, pixel, 3);
@@ -109,18 +109,18 @@ void PageLetters::write(Graphics& graphics, int x, int y, std::string_view text,
     // The shade comes first, so that it lies on no letter.
     for (const uint32_t with : {with_opacity(kShade, opacity), with_opacity(colour, opacity)}) {
         Vertex* corners = graphics.quads(static_cast<int>(text.size()), texture_);
-        int pen = x - 3 * scale;  // the letters begin behind their shade
+        float pen = x - 3 * scale;  // the letters begin behind their shade
         for (const char letter : text) {
             const int number = letter > kFirst && letter < kFirst + kLetters ? letter - kFirst : 0, wide = width_of(letter);
-            const float left = static_cast<float>(pen), top = static_cast<float>(y - 2 * scale);
-            const float right = left + static_cast<float>(wide * scale), bottom = top + static_cast<float>(kCell * scale);
+            const float left = pen, top = y - 2 * scale;
+            const float right = left + static_cast<float>(wide) * scale, bottom = top + kCell * scale;
             const float u = static_cast<float>(number % columns_ * kCell) * across, v = static_cast<float>(number / columns_ * kCell) * down;
             const float u_end = u + static_cast<float>(wide) * across, v_end = v + kCell * down;
             *corners++ = {left, top, with, u, v};
             *corners++ = {right, top, with, u_end, v};
             *corners++ = {right, bottom, with, u_end, v_end};
             *corners++ = {left, bottom, with, u, v_end};
-            pen += (wide - kOverlap) * scale;
+            pen += static_cast<float>(wide - kOverlap) * scale;
         }
     }
     graphics.set_shader(-1);

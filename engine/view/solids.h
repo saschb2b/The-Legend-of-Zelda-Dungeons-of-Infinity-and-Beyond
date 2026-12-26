@@ -63,6 +63,8 @@ struct SolidPlace {
     int joined[2] = {-1, -1};
     int scene = -1;              // the game on its screen (arcade_scenes.h). -1: that shows its picture, like everything else
     int mirrored = 0;            // how wide its picture is, if that and the body are the other way round (shape_maker.h)
+    // The way to who looks at it, if it does not stand upright. Then all its faces are in the order for that one, and nothing else is made (shape_maker.h).
+    double eye[3] = {0, 0, 0};
 };
 
 struct SolidFaces {

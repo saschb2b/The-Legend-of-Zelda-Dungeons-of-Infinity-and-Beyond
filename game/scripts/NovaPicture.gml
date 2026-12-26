@@ -47,9 +47,11 @@ function NovaPicture_RoomGoes() {
 
 function NovaPicture_Draw() {
 
+    NovaTouch_SayUse();
     var screen_w = display_get_gui_width();
     var screen_h = display_get_gui_height();
     var layout = NovaHUDLayout(screen_w, screen_h);
+    NovaSides_Follow(layout);
     var status = global.Users[global.UserIndex].Prefs[Pref.HUD];
 
     // Going through a door, and doors that close behind Link, keep the game paused after the camera has stopped

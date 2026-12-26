@@ -70,6 +70,7 @@ private:
     Tiles ground_[2];
     bool leans_ = false;
     std::unique_ptr<WallCourses> courses_;
+    std::unique_ptr<const WallDrawing> drawing_;  // of a house, which has no such stones
     std::unique_ptr<Rows> rows_;      // of the pass in hand
     int band_ = 0;                    // so many tiles from the edge of the model doors are looked for
     bool deep_ = false;               // there is a lower floor

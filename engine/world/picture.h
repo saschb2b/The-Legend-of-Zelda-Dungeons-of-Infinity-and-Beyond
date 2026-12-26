@@ -105,6 +105,7 @@ private:
     GuiPlace gui_place() const;
 
     // Those that give a bool say false if the frame ends here, because the room has changed or the game has ended.
+    void add_application_surface();
     void draw_frame();
     void view_window();
     void view_gui();

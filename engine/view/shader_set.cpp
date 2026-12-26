@@ -143,6 +143,7 @@ void ShaderSet::add_all(Quality quality) {
     add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kTongue, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
+    add(kBodyOfLight, "body of light", {kGusts, kBodyCorner, kBodyOfLightVertex}, {kShoulder, kBrighter, kBodyOfLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});
     add(kFringeThing, "what drifts in it", {kFringeThingVertex}, {kFringeThingFragment});

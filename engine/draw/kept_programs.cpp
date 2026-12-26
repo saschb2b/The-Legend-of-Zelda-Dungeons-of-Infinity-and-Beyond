@@ -8,7 +8,7 @@ namespace beyond {
 
 namespace {
 
-constexpr std::string_view kBegin = "Beyond's programs 1\n";
+constexpr std::string_view kBegin = "Beyond's programs 2\n";
 constexpr size_t kEntry = 20;  // bytes before those of a program: its key, their kind, how many they are, and their sum
 
 uint64_t mix(uint64_t sum, const void* bytes, size_t count) {
@@ -17,6 +17,9 @@ uint64_t mix(uint64_t sum, const void* bytes, size_t count) {
     return sum;
 }
 constexpr uint64_t kNothing = 14695981039346656037u;
+
+constexpr double kUnnoticed = 0.2;  // seconds that all of them may take together before anybody asks
+constexpr int kSure = 3;            // The way that was quicker so often wins. A single time either may have had to wait for something else
 
 uint32_t sum_of(Bytes code) { return static_cast<uint32_t>(mix(kNothing, code.data, code.size) >> 16); }
 
@@ -32,9 +35,11 @@ void KeptPrograms::open(std::vector<uint8_t> file, std::string_view maker) {
     is_open_ = true;
     std::string head(kBegin);
     head.append(maker).push_back('\n');
+    head.push_back(static_cast<char>(kUnknown));
     head_ = head.size();
-    const bool is_ours = file.size() >= head_ && std::memcmp(file.data(), head.data(), head_) == 0;
+    const bool is_ours = file.size() >= head_ && std::memcmp(file.data(), head.data(), head_ - 1) == 0;
     file_ = is_ours ? std::move(file) : std::vector<uint8_t>(head.begin(), head.end());
+    if (answer() == kSlower) return give_up();
     // The end can be missing: nobody waits until the file is on the disk.
     const Bytes all{file_.data(), file_.size()};
     size_t at = head_;
@@ -74,6 +79,27 @@ void KeptPrograms::forget() {
     file_.resize(head_);
     entries_.clear();
     has_news_ = true;
+}
+
+// Not the one that makes it so long: the driver may have got ready for all of them there.
+bool KeptPrograms::took_back(double seconds) {
+    const bool takes_long = all_ > kUnnoticed;
+    last_ = seconds;
+    all_ += seconds;
+    return is_open_ && takes_long && answer() != kQuicker;
+}
+
+void KeptPrograms::compare(double seconds) {
+    (last_ <= seconds ? quicker_ : slower_)++;
+    if (quicker_ == kSure) file_[head_ - 1] = kQuicker;
+    if (slower_ == kSure) give_up();
+}
+
+// What stays is the answer, for the next start.
+void KeptPrograms::give_up() {
+    forget();
+    file_[head_ - 1] = kSlower;
+    is_open_ = false;
 }
 
 const std::vector<uint8_t>& KeptPrograms::take() {

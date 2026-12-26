@@ -13,12 +13,6 @@ constexpr double kSlab = 6;      // how thick the upper floor is where one sees 
 constexpr double kFloorHeight = -static_cast<double>(kLowerFloor);
 constexpr double kInside = 0.04;  // of a tile: so far before its edge a piece of a picture ends where another one is next to it
 
-// A piece of a wall's picture: how far along the wall it is taken from, and which row it is
-struct Piece {
-    int aside, row;
-    bool is_under(const Piece& other) const { return aside == other.aside && row + 1 == other.row; }
-};
-
 uint32_t byte(double part) { return static_cast<uint32_t>(std::clamp(part, 0.0, 255.0) + 0.5); }
 }  // namespace
 
@@ -126,6 +120,10 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
         for (int at = row; at < std::min(row + kPartRows, walls_.height()); at++) add_sides(at);
     }
     if (!tops && !between) add_floors(row, part, only);
+    if (drawing_ && part == kTops && !knows_beams_) {
+        beams_.find(walls_);
+        knows_beams_ = true;
+    }
     for (int column = 0; column < width; column++) {
         const Walls::Tile& tile = walls_.tile(column, row);
         if (!counts(column)) continue;
@@ -147,7 +145,10 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
             continue;
         }
         if (!tops && has_face(column, row)) add_faces(column, row, rows);
-        else if (tops && !has_face(column, row)) add_top(column, row);
+        else if (tops && !has_face(column, row) && !beams_.covers(column, row)) add_top(column, row);
+    }
+    for (int column = 0; column < width && part == kTops; column++) {
+        if (counts(column)) add_beam(column, row);
     }
     // What their stones have on the tops lies over those.
     const bool crowns = has_stones_ && part == kTops && !storey;
@@ -344,6 +345,36 @@ int WallFaces::find_picture(int column, int row, int across, int down, int& dept
     return 0;
 }
 
+// Whether the wall ends near there, at a corner that stands out.
+bool WallFaces::ends_near(int column, int row, Side way) const {
+    for (int step = -Walls::kDeep; step <= Walls::kDeep; step++) {
+        if (walls_.kind(way == kSouth ? column + step : column, way == kSouth ? row : row + step) == Walls::kOpen) return true;
+    }
+    return false;
+}
+
+// In a house a corner and a short wall take what they do not have themselves from the nearest wall that looks the same way, but nothing that stands
+// before that.
+WallFaces::Piece WallFaces::find_piece(int column, int row, Side way, int deep) const {
+    const int across = way == kEast ? 1 : way == kWest ? -1 : 0, down = way == kSouth ? 1 : 0;
+    const WallMark::Side side = way == kSouth ? WallMark::kNorth : way == kEast ? WallMark::kWest : WallMark::kEast;
+    const WallDrawing::Place own{column - across * deep, row - down * deep};
+    WallDrawing::Place at = own;
+    Piece piece;
+    piece.row = deep;
+    const auto is_own = [&] { return is_straight(own.column, own.row, across, down, deep) && !(drawing_->is_corner(own) && ends_near(column, row, way)); };
+    if (drawing_ && (is_own() || drawing_->find(side, deep, at))) {
+        piece.across = (at.column - own.column) * kTile;
+        piece.down = (at.row - own.row) * kTile;
+        const bool is_drawn = drawing_->has(side, deep, at);
+        piece.before = is_drawn && drawing_->has(side, deep - 1, {at.column + across, at.row + down});
+        piece.behind = is_drawn && drawing_->has(side, deep + 1, {at.column - across, at.row - down});
+        return piece;
+    }
+    (way == kSouth ? piece.across : piece.down) = find_picture(column, row, across, down, piece.row) * kTile;
+    return piece;
+}
+
 // Beside a ledge, whose face leans back, the edge of the upper floor is upright. This is the side that shows between them.
 void WallFaces::add_end(int column, int row, Side way, int side) {
     constexpr double kBack = Walls::kLean + kBevel;
@@ -395,17 +426,12 @@ void WallFaces::add_face(int column, int row, const Face& face, Rows rows) {
         const double at = end.foot + end.way * up * other;
         return end.outer ? std::clamp(at, first, last) : end.way ? at : std::clamp(at, first, last);
     };
-    const auto find = [&](int deep) {
-        Piece piece{0, deep};
-        piece.aside = find_picture(column, row, across, down, piece.row) * kTile;
-        return piece;
-    };
-    Piece below{0, 0}, piece = find(rows.first), above{0, 0};
+    Piece below, piece = find_piece(column, row, way, rows.first), above;
     for (int deep = rows.first; deep < rows.last; deep++) {
         // What is next to it in the picture may not be what is next to it on the wall, and no pixel may be mixed with that. The two halves
         // of a tall wall are in two pictures.
         const bool highest = deep + 1 == rows.last;
-        if (!highest) above = find(deep + 1);
+        if (!highest) above = find_piece(column, row, way, deep + 1);
         const bool follows = deep > rows.first ? below.is_under(piece) : deep == 0, goes_on = !highest && piece.is_under(above);
         const double start = piece.row + (follows ? 0 : kInside), stop = piece.row + (goes_on ? 1 : 1 - kInside);
         // It is cut where the edge of an outer corner leaves the tile.
@@ -420,11 +446,11 @@ void WallFaces::add_face(int column, int row, const Face& face, Rows rows) {
                 const double open = 0.50 + 0.50 * std::sqrt(up), z = walls_.base() + high * up;
                 if (way == kSouth) {
                     const double x = room_x(column + along), y = room_y(row + 1 - back);
-                    quad[i] = corner(x, y, z, 0, steep, open, 1, x + piece.aside + pit, room_y(row + 1 - line));
+                    quad[i] = corner(x, y, z, 0, steep, open, 1, x + piece.across + pit, room_y(row + 1 - line) + piece.down);
                 } else {
                     const double x = room_x(across > 0 ? column + 1 - back * leans : column + back * leans), y = room_y(row + along);
-                    quad[i] = corner(x, y, z, across * steep, 0, open, 1, room_x(across > 0 ? column + 1 - line : column + line) + pit,
-                                     y + piece.aside);
+                    quad[i] = corner(x, y, z, across * steep, 0, open, 1, room_x(across > 0 ? column + 1 - line : column + line) + piece.across + pit,
+                                     y + piece.down);
                 }
             }
             add(steep_, quad);

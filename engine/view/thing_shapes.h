@@ -12,9 +12,9 @@ enum class ThingShape : uint8_t { kNone, kPot, kSkull, kBlock, kPlate, kSpikes, 
                                   kCartAlong, kCartAcross, kTent, kFirewood, kCabinet,
                                   kPokerCabinet, kClawMachine, kPopMachine, kPoolTable, kRoller, kStoreSign, kHouseDoor, kSign, kKeyBlock, kGemRock,
                                   kPinball, kRacer, kRacerSeat, kDanceStage, kBallRain, kRoundTable, kSmallTable, kStool, kPrizes, kFairyPost,
-                                  kArcadePorch, kTelevision, kEye, kSnowmanGlobe, kTreeGlobe, kGlobeStand, kMedusa, kCannon, kBeamos, kBeamosEye, kGatePost,
+                                  kArcadePorch, kTelevision, kEye, kSnowmanGlobe, kTreeGlobe, kGlobeStand, kMedusa, kCannon, kBeamos, kBeamosEye, kGatePost, kRod,
                                   kKnob };
-constexpr int kThingShapes = 46;
+constexpr int kThingShapes = 47;
 
 // Into how many pieces a quarter of a circle is cut, in the full quality and in the lighter ones.
 constexpr int kFineShapes = 6, kCoarseShapes = 2;

@@ -11,7 +11,10 @@ void ThrownLight::open(Quality quality) {
     coarse_ = is_full(quality) ? 4 : 8;
     width_ = Atlas::kWidth / coarse_ + 1;
     height_ = Atlas::kHeight / coarse_ + 1;
-    for (int& canvas : canvases_) canvas = graphics_.add_surface(2 * width_, height_);
+    for (int& canvas : canvases_) {
+        canvas = graphics_.add_surface(2 * width_, height_);
+        graphics_.set_fleeting(canvas, true);
+    }
 }
 
 void ThrownLight::close() {

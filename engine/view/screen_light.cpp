@@ -16,7 +16,7 @@ namespace {
 
 constexpr ScreenLight::Glass kGlasses[] = {
     {ThingShape::kCabinet, {12, -6.2, 25.4}, {7.2, 1.6, 6}, -1, 15, 34},
-    {ThingShape::kPokerCabinet, {12, -21.5, 25.8}, {6, 1.7, 6.2}, -15, 15, 32},
+    {ThingShape::kPokerCabinet, {11.5, -18, 24.7}, {5.9, 1.7, 4.2}, -7.9, 15, 30, 0.85f, 1.2f, 4},  // it lies as far as the seat of the stool
     {ThingShape::kTelevision, {16.3, -11.1, 14}, {6.4, 1.8, 5.4}, -7, 16, 32},
     {ThingShape::kRacer, {16, -10.8, 27.5}, {12.6, 2.8, 9.5}, -2, 20, 52},
     {ThingShape::kPinball, {12, -15, 18.6}, {9.3, 11.8, 3.2}, -1, 14, 30},
@@ -37,7 +37,7 @@ const ScreenLight::Glass* ScreenLight::glass_of(ThingShape shape) {
 }
 
 void ScreenLight::update(const std::vector<Stand>& stands, double time, float open) {
-    constexpr float kOutshone = 0.6f;
+    constexpr float kOutshone = 0.4f;
     all_.clear();
     for (const Stand& stand : stands) {
         const Glass* const glass = stand.form && stand.screen >= 0 ? glass_of(stand.form->shape) : nullptr;
@@ -90,13 +90,14 @@ void ScreenLight::draw(Graphics& graphics, const ShaderSet& shaders, const Tilte
 
 void ScreenLight::put(Graphics& graphics, const Stand& stand) const {
     const auto found = stand.screen < 0 ? all_.end() : std::find_if(all_.begin(), all_.end(), [&](const Screen& screen) { return screen.instance == stand.instance; });
-    beyond::put(graphics, "ScreenHue", found == all_.end() ? Colour{} : found->colour);
+    beyond::put(graphics, "ScreenHue", found == all_.end() ? Colour{} : found->colour * found->glass->own);
     if (found == all_.end()) return;
     const auto put_place = [&](const char* name, const Vector& at) {
         beyond::put(graphics, name, {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)});
     };
     put_place("ScreenAt", found->glass->middle);
-    put_place("ScreenHalf", found->glass->half);
+    const double over = found->glass->over;
+    put_place("ScreenHalf", found->glass->half + Vector{over, over, over});
 }
 
 }  // namespace beyond

@@ -52,11 +52,12 @@ function NovaOver_Draw(layout) {
 
     if (part > 0) {
         var y = 4 * (1 - part), press = NovaPress.None;
+        var letters = min(1, (over.wide - 8) / NovaUI_TextWidth(NovaOverAnswers[1])); // between large buttons on the glass
         global.NovaUI.alpha = part;
         for (var i = 0; i < 3; i++) {
             var button = NovaOver_Button(over, i), reach = NovaOver_Reach(over, i);
             with (oLinkDeath) press = NovaTap_Fate(i, NovaTap_Place(reach[0], reach[1], reach[2], reach[3]));
-            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, 1, 1, press);
+            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, letters, 1, press);
         }
         var chosen = NovaOver_Button(over, oLinkDeath.Selector_Index);
         NovaUI_Cursor(over.cursor, chosen[0], chosen[1] + y, chosen[2], chosen[3]);

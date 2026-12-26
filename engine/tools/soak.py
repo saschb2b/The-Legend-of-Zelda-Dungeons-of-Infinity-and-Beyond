@@ -125,8 +125,8 @@ def play(given, game, items, enemies):
     began, played, starts, wrong = time.monotonic(), 0, 0, []
     while played < steps - FIRST and not wrong and not given.stop.is_set():  # "Quit to desktop" ends the program, and the player comes back
         (folder / 'saves/nova-stage.txt').write_text(commands(dice, floor, steps - played, items, enemies, seed % 4 != 0))
-        call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(folder / 'saves'), '--hidden', '--seed', str(seed + starts),
-                '--screen', screen, *device, '--steps', str(steps - played), '--input', buttons(dice, steps - played), str(given.data)]
+        call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(folder / 'saves'), '--hidden', '--every-picture',
+                '--seed', str(seed + starts), '--screen', screen, *device, '--steps', str(steps - played), '--input', buttons(dice, steps - played), str(given.data)]
         with (folder / 'commands.txt').open('a') as text:
             text.write(' '.join(call) + '\n')
         shutil.copy(folder / 'saves/nova-stage.txt', folder / f'stage-{starts}.txt')

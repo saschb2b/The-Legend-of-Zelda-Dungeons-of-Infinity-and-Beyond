@@ -18,6 +18,13 @@ namespace beyond {
 namespace {
 constexpr int kPiece = 32;     // rows of scenery that are blurred alike
 constexpr int kFarPiece = 64;  // and of the forest around the title's rooms, where nobody looks for a row (ShaderSet::has_rows)
+
+// A statue that shoots has to be seen before its floor is. Light that comes back from that would make both alike, so it gets little of it.
+constexpr float kOfReturned = 0.1f;
+bool shoots(ThingShape shape) {
+    return shape == ThingShape::kMedusa || shape == ThingShape::kCannon || shape == ThingShape::kBeamos || shape == ThingShape::kBeamosEye;
+}
+
 }  // namespace
 
 void Standing::begin(const Frame& frame, const Canvases& canvases) {
@@ -422,7 +429,9 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     // In the best qualities its pixels know what keeps light from them.
     const float shade = !in_shade ? 0 : frame.lighting.rain() ? frame.lighting.shade_at(x, y, stand.low) : shaders_.have_all() ? 0 : frame.shades.kept_from(x, y, stand.low);
     const Look look(graphics_, shaders_, frame);
-    look.put_room(frame.lighting.room_at(stand.middle, stand.spot.y), 1);
+    const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
+    look.put_room(room, 1);
+    if (stand.form && shoots(stand.form->shape)) look.put_returned(room.index, kOfReturned);
     put(graphics_, "Shaded", {shade, look.hidden(stand)});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, !stand.low).numbers);
     put(graphics_, "Floor", stand.low ? kLowerFloor : 0);
@@ -440,12 +449,41 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     put_veil(stand.spot.y);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));
-    frame.bodies.draw(stand, frame.camera, look.picture(grows ? Props::kPlants : Props::kBodies), SolidThings::kSeen);
+    const int flat = look.picture(grows ? Props::kPlants : Props::kBodies);
+    frame.bodies.draw(stand, frame.camera, flat, SolidThings::kSeen);
+    if (frame.kinds) return;
+    if (stand.form->shape == ThingShape::kPot) draw_glaze(frame, stand);
+    if (stand.instance && stand.instance == frame.stage.comes.thing) draw_light_on(frame, stand, flat);
+}
+
+// What shines near a pot, on that.
+void Standing::draw_glaze(const Frame& frame, const Stand& stand) {
+    const Vector corner = frame.bodies.corner_of(stand, frame.camera), middle = corner + turned(Glaze::kMiddle, stand.turn);
+    const float kept = frame.lighting.rain() ? frame.lighting.shade_at(middle.x, middle.y, stand.low) : frame.shades.kept_from(middle.x, middle.y, stand.low);
+    const std::vector<Glaze::Light> lights = Glaze::lights_on(frame, middle, stand.low, kept);
+    if (lights.empty()) return;
+    use(frame, kNothing);
+    look_at(frame, frame.camera.ground());
+    graphics_.set_blend_factors(2, 6, 1, 2);
+    glaze_.draw(frame, stand, corner, lights);
+}
+
+// Light over all of a body that is still below a line (Stage::comes). That sinks from over its top to below its foot.
+void Standing::draw_light_on(const Frame& frame, const Stand& stand, int flat) {
+    constexpr float kOver = 6, kBelow = 3;
+    use(frame, kNothing);
+    look_at(frame, frame.camera.ground());
+    graphics_.set_blend_factors(2, 6, 1, 2);
+    graphics_.set_shader(shaders_[ShaderSet::kBodyOfLight]);
+    put(graphics_, "Covers", mix(frame.bodies.hull(stand).tall + kOver, -kBelow, frame.stage.comes.part));
+    frame.bodies.draw(stand, frame.camera, flat, SolidThings::kSeen);
+    graphics_.set_shader(-1);
 }
 
 // Drawn over itself a figure looks the same, and over what hides it only faint. Whom the flat picture hides as well stays hidden.
 void Standing::draw_hidden(const Frame& frame) {
     constexpr float kFaint = 0.6f;
+    const Area below = below_load(frame);
     constexpr double kChest = 12, kDeep = 32;  // so far behind an edge the camera sees no floor
     const auto is_behind_edge = [&](const Stand& stand) {
         bool found = false;
@@ -460,9 +498,26 @@ void Standing::draw_hidden(const Frame& frame) {
         if (!is_player && !is_behind_edge(stand)) continue;
         const bool is_borne = bearer && !bearer->blinks && stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held);
         if ((is_borne && is_done) || rooms_.is_covered(stand.middle, stand.spot.foot - kChest, stand.low)) continue;
+        graphics_.set_clip(is_player ? below : Area{});
         figures_.draw(frame, is_borne ? *bearer : stand, mark_of(frame, stand), kFaint);
         is_done = is_done || is_borne;
     }
+    graphics_.set_clip({});
+}
+
+// What he carries covers his head in the game, too, and nothing of him is seen through that: the part of the picture below its foot. Empty if he
+// carries nothing that is a body.
+Area Standing::below_load(const Frame& frame) const {
+    const auto hero = std::find_if(frame.stands.begin(), frame.stands.end(), [](const Stand& stand) { return stand.type->hero; });
+    if (hero == frame.stands.end()) return {};
+    for (const Stand& stand : frame.stands) {
+        if (!stand.borne || !stand.form || stand.spot.order < hero->spot.order) continue;
+        const Vector foot = SolidThings::seen_at(stand, frame.camera);
+        const int wide = static_cast<int>(std::lround(frame.camera.width() * frame.density.across)), high = static_cast<int>(std::lround(frame.camera.height() * frame.density.down));
+        const int down = std::clamp(static_cast<int>(std::lround(row_of(frame, stand.middle, foot.y, foot.z) * static_cast<float>(high))), 0, high - 1);
+        return {0, down, wide, high - down};
+    }
+    return {};
 }
 
 // --- Fire and magic --------------------------------------------------------------------------------------------------

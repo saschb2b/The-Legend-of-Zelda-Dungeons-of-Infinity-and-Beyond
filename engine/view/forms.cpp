@@ -175,6 +175,7 @@ Form form_of_cart(bool across, const MineCart& cart) {
 
 Form form_of_eye(int step) { return shaped("", 8, ThingShape::kBeamosEye, 8, step); }
 Form form_of_gate_post() { return with_height(shaped("", 7, ThingShape::kGatePost, 16), 16); }
+Form form_of_rod(int which) { return with_height(shaped("", 16, ThingShape::kRod, 17, which), 17); }
 
 Form form_of_roller(int wide, int deep, double rolled, int frame) {
     constexpr double kQuarter = 5.3 * 1.5708;  // of the way around it

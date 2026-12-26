@@ -13,6 +13,7 @@ float room_is_lit() { return clamp((Strength.z - 0.08) / 0.92, 0.0, 1.0); }
 // How much the game shows of a place. No shades are drawn on what has only a colour, and between lamps on all sides it would have none. So a side
 // that looks to where that light comes from gets more of it than a floor, and one that turns away less. What the flat picture draws further away from
 // everything in the room than it stands here gets less, too.
+float turns_there = 1.0;  // the last of these sides
 vec3 shown_further(vec2 place, float further, vec3 normal) {
     float open = room_is_lit(), all = max(Everywhere.r, max(Everywhere.g, Everywhere.b));
     if (open > 0.99) return vec3(1.0);
@@ -28,8 +29,8 @@ vec3 shown_further(vec2 place, float further, vec3 normal) {
         all += much;
         from += way * (much / max(far, 8.0));
     }
-    float turned = 0.45 + 0.55 * normal.z + 0.75 * dot(normal.xy, from) / max(all, 0.001);
-    return mix(min(lit, vec3(1.0)) * max(turned, 0.2), vec3(1.0), open);
+    turns_there = max(0.45 + 0.55 * normal.z + 0.75 * dot(normal.xy, from) / max(all, 0.001), 0.2);
+    return mix(min(lit, vec3(1.0)) * turns_there, vec3(1.0), open);
 }
 vec3 shown_there(vec2 place, vec3 normal) { return shown_further(place, 0.0, normal); }
 // It has what is high further up. So the frame of a door hardly gets any of the small light in it, and what stands between large ones as much as below.
@@ -37,7 +38,10 @@ vec3 shown_high(vec3 place, vec3 normal) { return shown_further(place.xy, 0.6 * 
 float much_shown(vec2 place, vec3 normal) { return dot(shown_there(place, normal), vec3(0.30, 0.59, 0.11)); }
 // What has the colour of one pixel of those pictures would be as dark everywhere as the place of that pixel, a tomb as its far edge. The game shows
 // `there` of that. So much lighter or darker is another place.
-float beside(float there, vec2 place, vec3 normal) { return clamp(much_shown(place, vec3(0.5 * normal.xy, 0.5 + 0.5 * normal.z)) / there, 0.6, 4.0); }
+float beside(float there, vec2 place, vec3 normal) {
+    float much = much_shown(place, vec3(0.5 * normal.xy, 0.5 + 0.5 * normal.z)) / there;
+    return clamp(much, 0.6 * clamp(much / turns_there, 0.1, 1.0), 4.0);
+}
 )";
 
 constexpr const char* kBodyCorner = R"(
@@ -48,6 +52,8 @@ uniform mat4 gm_Matrices[5];
 uniform vec4 Flat;      // the part of the room that the flat pictures show begins here, and there on their canvas, in its pixels
 uniform vec2 Wind;      // time and strength
 uniform vec3 Stands;    // where a thing stands whose corners start at 0. 0 for scenery
+uniform vec4 Tumbled;   // how it is turned (turn.h). 0 for whatever stands. Its last number is below 0 if one sees it from below: its faces point down then
+vec3 tumbled(vec3 way) { return Tumbled.xyz == vec3(0.0) ? way : way + 2.0 * cross(Tumbled.xyz, cross(Tumbled.xyz, way) + Tumbled.w * way); }
 uniform vec4 Vane;      // the pole of the weathercock (weathercock.h), how far the bird has turned on that, and its wheel around the axle
 varying vec2 at;        // its picture on the canvas, in pixels
 float flags = 0.0, kind = 0.0, card = 0.0, rise = 0.0, blow = 0.0, plain = 0.0, lies = 0.0;
@@ -64,7 +70,7 @@ vec3 place() {
     card = mod(floor(flags / 32.0), 2.0);
     rise = floor(in_Colour.b * 255.0 + 0.5) * card;
     blow = 0.0;
-    foot = in_Position + Stands;
+    foot = tumbled(in_Position) + Stands;
     vec2 drawn = in_TextureCoord;
     // It has the colour of one pixel (Modeller::kPlain).
     plain = step(32768.0, drawn.y);
@@ -142,6 +148,7 @@ void main() {
     float up = sqrt(max(1.0 - dot(aside, aside), 0.0)), open = card > 0.5 ? 0.76 + 0.24 * smoothstep(0.0, 12.0, rise) : in_Colour.b;
     // A card leans back towards the eye.
     vec3 normal = card > 0.5 ? vec3(aside.x, 0.829 * aside.y + 0.559 * up, 0.829 * up - 0.559 * aside.y) : vec3(aside, up);
+    normal = tumbled(Tumbled.w < 0.0 ? vec3(normal.xy, -normal.z) : normal);
     if (turns > 0.5) {
         normal = turned_with(normal);
         if (turns > 1.5 && dot(normal, vec3(0.0, 0.559, 0.829)) < 0.0) normal = -normal;  // a blade is thin, and one sees both of its sides
@@ -456,9 +463,10 @@ void main() {
         float burnt = Burns * smoothstep(0.7, 1.4, beside.r - beside.b);
         beside *= returned_up(high) * (1.0 + burnt);
         hot = kHotAir * burnt;
-        vec3 back = (beside + level) * mix(open, 1.0, 0.75);
+        vec3 back = (beside + level) * (mix(open, 1.0, 0.75) * Taken.a);
         lacks = lacking(back);
-        thrown.rgb += back;
+        comes_back = back;
+        paint = colour;
     }
     light_up(world.xyz, normal, open * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
     dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least + ScreenHue * (screen * 3.0);
@@ -576,6 +584,29 @@ void main() {
     vec2 on = at - Flat.zw, inside = step(vec2(0.0), on) * step(on, vec2(704.0, 304.0));
     float much = there(vec2(0.6, 0.6)) + there(vec2(-0.6, 0.6)) + there(vec2(0.6, -0.6)) + there(vec2(-0.6, -0.6));
     gl_FragColor = dark * (min(much * 0.5, 1.0) * max(inside.x * inside.y, step(608.0, at.y) * (step(at.y, 752.0) + step(872.0, at.y))));
+}
+)";
+
+// Light that covers what has just appeared, up to a line that sinks (Standing::draw_light_on). It is a little nearer than the body, and never behind that.
+constexpr const char* kBodyOfLightVertex = R"(
+uniform float Covers;   // how high the line is, over the foot of the body
+varying vec2 lit;       // how far this is below it, and how much it faces up
+void main() {
+    vec3 stands = place();
+    vec2 aside = (in_Colour.rg * 255.0 - 128.0) / 127.0;
+    float up = sqrt(max(1.0 - dot(aside, aside), 0.0));
+    lit = vec2((Covers - in_Position.z) / 5.0, up);
+    gl_Position = gm_Matrices[4] * vec4(stands, 1.0);
+    gl_Position.z -= 0.0002 * gl_Position.w;
+}
+)";
+// White above and golden where it faces him, so one sees what it is going to be. Where it ends it glows like embers.
+constexpr const char* kBodyOfLightFragment = R"(
+varying vec2 lit;
+void main() {
+    float much = clamp(lit.x, 0.0, 1.0);
+    vec3 light = mix(vec3(1.25, 0.62, 0.20), mix(vec3(1.25, 1.03, 0.64), vec3(1.25, 1.20, 1.04), lit.y), much);
+    gl_FragColor = shown(brighter(light, 1.6, 1.0), much);
 }
 )";
 

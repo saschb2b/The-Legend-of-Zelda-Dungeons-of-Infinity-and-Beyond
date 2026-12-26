@@ -1,8 +1,10 @@
 #include "app/options.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <string_view>
 
 #include "system/download.h"
@@ -50,8 +52,11 @@ const char* const kHelp =
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
     "  --turn N,N,...          turn that phone before these steps\n"
-    "  --fingers DOWN:X:Y:UP[:X:Y],...\n"
-    "                          a finger lies on this pixel from step DOWN until before step UP, or slides from there to the second one\n"
+    "  --fingers DOWN:X:Y:UP[:X:Y][:UP:X:Y]...,...\n"
+    "                          a finger lies on this pixel from step DOWN until before step UP, or slides from there to the second one,\n"
+    "                          and on from there until the next UP\n"
+    "  --fingers DOWN:BUTTON:UP,...\n"
+    "                          or on this button, wherever it is then: A, B, X, Y, L, R, SELECT, START, STATUS, up, down, left, right\n"
     "  --lose N,N,...          lose the OpenGL context before these steps, with all that is in it, and get a new one\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
@@ -73,6 +78,8 @@ const char* const kHelp =
     "                          time\n"
     "  --fast                  as fast as possible\n"
     "  --hidden                no visible window and no sound\n"
+    "  --every-picture         with these two: draw all pictures. Otherwise the graphics chip leaves out what nobody sees, which is all but those of\n"
+    "                          --shots and --film and what these need\n"
     "  --strict                stop with exit code 3 at the first script error\n"
     "  --time                  say at the end how long the start, steps and pictures took\n"
     "  --count                 say at the end how often each instruction and function of the scripts ran, as far as they are\n"
@@ -124,15 +131,39 @@ bool read_touch(std::string_view text, Options& options) {
     return text.empty();
 }
 
+// The name of a button on the touch screen.
+bool read_control(std::string_view name, ScriptedFinger& finger) {
+    constexpr std::string_view kNames[] = {"A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "up", "down", "left", "right"};
+    const auto found = std::find(std::begin(kNames), std::end(kNames), name);
+    if (found == std::end(kNames)) return false;
+    finger.control = std::min(static_cast<int>(found - std::begin(kNames)), static_cast<int>(TouchControls::kPad));
+    finger.right = name == "left" ? -1 : name == "right" ? 1 : 0;
+    finger.down = name == "up" ? -1 : name == "down" ? 1 : 0;
+    return true;
+}
+
+bool read_finger(std::string_view text, ScriptedFinger& finger) {
+    const std::string_view begin = cut(text, ':'), place = cut(text, ':');
+    if (!read_whole(begin, finger.begin) || finger.begin < 0) return false;
+    if (read_control(place, finger)) return read_whole(text, finger.end);
+    const std::string_view y = cut(text, ':'), end = cut(text, ':');
+    if (!read_whole(place, finger.x) || !read_whole(y, finger.y) || !read_whole(end, finger.end)) return false;
+    finger.end_x = finger.x, finger.end_y = finger.y;
+    if (text.empty()) return true;
+    const std::string_view end_x = cut(text, ':'), end_y = cut(text, ':');
+    if (!read_whole(end_x, finger.end_x) || !read_whole(end_y, finger.end_y)) return false;
+    while (!text.empty()) {
+        const std::string_view step = cut(text, ':'), next_x = cut(text, ':'), next_y = cut(text, ':');
+        ScriptedFinger::Stop stop;
+        if (!read_whole(step, stop.step) || !read_whole(next_x, stop.x) || !read_whole(next_y, stop.y)) return false;
+        finger.more.push_back(stop);
+    }
+    return true;
+}
+
 bool read_fingers(std::string_view text, Options& options) {
     while (!text.empty()) {
-        std::string_view finger = cut(text, ',');
-        const std::string_view begin = cut(finger, ':'), x = cut(finger, ':'), y = cut(finger, ':'), end = cut(finger, ':');
-        ScriptedFinger one;
-        if (!read_whole(begin, one.begin) || !read_whole(x, one.x) || !read_whole(y, one.y) || !read_whole(end, one.end) || one.begin < 0) return false;
-        one.end_x = one.x, one.end_y = one.y;
-        if (!finger.empty() && (!read_whole(cut(finger, ':'), one.end_x) || !read_whole(finger, one.end_y))) return false;
-        options.fingers.push_back(one);
+        if (!read_finger(cut(text, ','), options.fingers.emplace_back())) return false;
     }
     return true;
 }
@@ -187,7 +218,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
         {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
         {"--interpret", &Options::interpret}, {"--impatient", &Options::impatient}, {"--help", &Options::help}, {"--version", &Options::version},
-        {"--benchmark", &Options::benchmark},
+        {"--benchmark", &Options::benchmark}, {"--every-picture", &Options::every_picture},
     };
     struct Setting {
         const char* name;
@@ -218,7 +249,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
              return to.is_small_controller || find_kind(std::string(text), to.controller);
          }},
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
-        {"--fingers", "DOWN:X:Y:UP or DOWN:X:Y:UP:X:Y with commas in between", read_fingers},
+        {"--fingers", "DOWN:X:Y:UP, DOWN:X:Y:UP:X:Y or DOWN:BUTTON:UP with commas in between", read_fingers},
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},

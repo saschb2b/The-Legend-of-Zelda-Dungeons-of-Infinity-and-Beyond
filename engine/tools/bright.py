@@ -38,7 +38,8 @@ PLACES = {
     'new-year-river': f'--at 6:1 --shots 535,560,694,712 {EVENING} --do "240 place 128 400"',
     'new-year-forest': f'--shots 542,570,710,990 {EVENING}', 'new-year-title': f'--raw --shots 566,572,590,712,986,1000,1512 {EVENING}',
     'midnight': f'--at 6:0 --shots 552,640,720,860 {MIDNIGHT}', 'midnight-title': f'--raw --shots 590,712,860,1000 {MIDNIGHT}',
-    'pub': '--at 6:19 --shots 260', 'shop': '--at 6:12 --shots 260', 'house': '--at 6:8 --shots 260', 'cave': '--at 6:10 --shots 260', 'night': '--at 6:3 --shots 260',
+    'pub': '--at 6:19 --shots 260', 'pub-games': '--at 6:19 --shots 330 --do "202 place 128 120"',
+    'shop': '--at 6:12 --shots 260', 'house': '--at 6:8 --shots 260', 'cave': '--at 6:10 --shots 260', 'night': '--at 6:3 --shots 260',
     # What Link does
     'fire': f'--at 1:4 --shots 246,252,262 {ALONE} --do "210 give Rod 2" --do "212 equip Rod" --input 240:2:244',
     'frost': f'--at 4:3 --shots 246,252,262 {ALONE} --do "210 give Rod 1" --do "212 equip Rod" --input 240:2:244',

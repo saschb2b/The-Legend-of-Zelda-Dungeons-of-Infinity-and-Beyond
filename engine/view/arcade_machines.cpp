@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <initializer_list>
 
-#include "view/arcade_joinery.h"
+#include "view/arcade_case.h"
+#include "view/arcade_pub.h"
 #include "view/arcade_scenes.h"
 #include "view/paint_box.h"
 
@@ -11,78 +12,7 @@ namespace beyond {
 
 namespace {
 
-using Paint = Joinery::Paint;
-using Picture = Joinery::Picture;
-constexpr Matter::Kind kGlaze = Matter::kGlaze, kFire = Matter::kFire, kClay = Matter::kClay, kSteel = Matter::kSteel, kGold = Matter::kGold, kGlass = Matter::kGlass;
-
-int scene_of(const Joinery& make) { return make.scene() < 0 ? ArcadeScenes::kNone : make.scene() & 15; }
-int look_of(const Joinery& make) { return make.scene() < 0 ? 0 : make.scene() >> 4; }
-
-// The colour of one pixel of the flat picture
-Paint pixel(double column, double row, Matter::Kind matter = kGlaze, double light = 1, double foot = 0.75) { return {column, row, matter, light, foot, 0}; }
-Paint running(const Picture& picture) { return {picture.left, picture.top, kFire, 1, 0.75, kRuns}; }
-Paint brass() { return painted(PaintBox::kGold, kGold); }
-Paint steel(double light = 1) { return painted(PaintBox::kPaleIron, kSteel, light); }
-Paint black() { return painted(PaintBox::kSoot, kGlaze, 0.5); }
-
-// Everything that stands upright here is held by two boards. They are cut out along the same line.
-struct Case {
-    Side fine, rough;
-    double left, right, thick, back;
-
-    const Side& line(const Joinery& make) const { return make.fine() ? fine : rough; }
-    double inner_left() const { return left + thick; }
-    double inner_right() const { return right - thick; }
-    double wide() const { return right - left - 2 * thick; }  // between them
-    void begin(Joinery& make, const Paint& paint) const {
-        for (const double at : {left, right - thick}) make.board(line(make), at, at + thick, back, paint);
-        make.foot((left + right) / 2, back / 2, (right - left) / 2 + 1.2, 1 - back / 2);
-        make.back(left, right, back, line(make).front().y);
-    }
-    void end(Joinery& make, const Paint& paint) const {
-        for (const double at : {left, right - thick}) make.edge(line(make), at, at + thick, back, paint);
-    }
-};
-
-// The lid of a machine in its colour, and below that a lip of grey metal, whose front edge is there. Their round ends lie within the posts.
-void add_lid(Joinery& make, const Case& around, const Dot& lip, double high, const Paint& lid) {
-    const double left = around.inner_left() - 0.4, right = around.inner_right() + 0.4;
-    make.room().block({left, lip.x - 2, lip.y - 0.4}, {right, lip.x, lip.y + 0.7}, 0.45, steel(0.75));
-    make.room().block({left, around.back, lip.y + 0.6}, {right, lip.x - 0.7, lip.y + 0.6 + high}, 1.1, lid);
-}
-
-// A glass sign with a light in it, which leans back so far that one can read it from above
-Modeller add_sign(Joinery& make, const Case& around, const Dot& top, const Dot& foot, const Picture& picture, const Paint& frame) {
-    const double high = Joinery::length(top, foot), wide = around.wide();
-    Modeller sign = make.on(around.inner_left(), top, foot);
-    sign.block({0, 0, -1.6}, {wide, high, 0.4}, 0.5, frame);
-    Joinery::show(sign, picture, {0.8, 0.8, wide - 0.8, high - 0.8}, 0.42, 0.7, pixel(picture.left, picture.top, kFire));
-    return sign;
-}
-
-// A thick screen deep in a black frame. It shows this part of the picture, or a game (arcade_scenes.h).
-Modeller add_screen(Joinery& make, const Case& around, const Dot& over, const Dot& under, const Picture& part, double aside, double above, double bulge) {
-    const Picture picture = make.scene() < 0 ? part : ArcadeScenes::picture(static_cast<ArcadeScenes::Scene>(scene_of(make)));
-    const double wide = around.wide(), high = Joinery::length(over, under);
-    Modeller screen = make.panel(around.inner_left(), around.inner_right(), over, under, black());
-    if (make.fine() && aside > 1) {
-        for (const bool east : {false, true}) {
-            screen.surface(1, 1, black(), [&](double across, double below) {
-                const bool is_inner = (across > 0.5) != east;
-                return Vector{east ? wide - (is_inner ? aside : 0) : is_inner ? aside : 0, below * high, is_inner ? 0.1 : 1.3};
-            });
-        }
-    }
-    Joinery::show(screen, picture, {aside, above, wide - aside, high - above}, 0.2, bulge, make.scene() < 0 ? pixel(picture.left, picture.top, kFire) : running(picture));
-    return screen;
-}
-
-// The author's paint below the buttons: this part of the picture, or the finer one
-void add_strip(Joinery& make, const Case& around, const Dot& top, const Dot& foot, const Picture& part, int look) {
-    const Picture picture = make.scene() < 0 ? part : ArcadeScenes::strip(look);
-    Modeller front = make.on(around.inner_left(), top, foot);
-    Joinery::show(front, picture, {0, 0, around.wide(), Joinery::length(top, foot)}, 0.05, 0, pixel(picture.left, picture.top, kGlaze, 1.15));
-}
+using namespace arcade_case;
 
 // --- The author's own: dark posts, a lid in one of five colours, and an ornament over the screen and below the buttons --------------
 
@@ -265,51 +195,6 @@ void add_ball_rain(Joinery& make) {
         else Joinery::glass(sign, {x - 1, 1.3, x + 1, 3.7}, 0.6, 0, pixel(4 + i * 4, 6, kFire));
     }
     around.end(make, pixel(1, 3));
-}
-
-// --- A machine for cards. A stool stands before it -------------------------------------------------------------------
-
-void add_card_game(Joinery& make) {
-    const Case around = {{{-23.4, 38.6}, {-22, 38}, {-20, 32.8}, {-21.4, 30}, {-20.8, 25}, {-18.2, 20}, {-15.6, 18.2}, {-15.4, 15}, {-16.6, 12.6}, {-16.4, 0}},
-                         {{-22.6, 38.6}, {-20, 32.6}, {-21.2, 28}, {-15.5, 18}, {-16.6, 12.6}, {-16.4, 0}}, 3.4, 20.6, 1.6, -27.4};
-    const Paint own = pixel(10, 24, kGlaze, 1, 0.55), dark = pixel(5, 26, kGlaze, 1, 0.6), rose = pixel(1, 22, Matter::kCloth), post = painted(PaintBox::kDarkIron, kGlaze, 0.8);
-    constexpr int kLook = 3;  // the paint of the green one
-    Modeller& room = make.room();
-    const double left = around.inner_left(), right = around.inner_right(), wide = around.wide();
-    for (const double at : {around.left, around.right - around.thick}) make.board(around.line(make), at, at + around.thick, around.back, post);
-    make.foot(11.5, -21.6, 9.6, 6.8);
-    make.back(around.left, around.right, around.back, 38);
-    make.panel(left, right, {-17, 14}, {-17, 0}, dark);
-
-    const Dot upper{-19.8, 19.8}, lower{-15.8, 18};
-    room.block({left, -19, 13.6}, {right, -16, 18}, 0.6, own);
-    Modeller board = make.panel(left, right, upper, lower, own);
-    const double middle = Joinery::length(upper, lower) / 2;
-    for (int i = 0; i < 3; i++) {
-        const double x = wide / 2 + (i - 1) * 4;
-        if (make.fine()) Joinery::bar(board, {x - 1.5, middle - 1.4, x + 1.5, middle + 0.8}, 0, 0.4, black());
-        Joinery::dome(board, x, middle - 0.3, 0.4, 1, 0.7, pixel(7 + i * 4, 21, kFire), 7);
-    }
-    add_strip(make, around, {-16.1, 17.6}, {-15.4, 14.6}, {5, 26, 18, 28}, kLook);
-    Joinery::bar(board, {0, 2 * middle - 0.7, wide, 2 * middle + 0.4}, -0.5, 0.3, pixel(12, 25));
-    add_screen(make, around, {-23.1, 32}, {-19.8, 19.6}, {6, 9, 17, 18}, 1, 0.7, 0.7);
-    room.block({left, around.back, 32}, {right, -23.6, 36}, 0.4, dark);
-    room.block({left, around.back, 31}, {right, -21.8, 32.8}, 0.4, black());
-    add_sign(make, around, {-23, 35.8}, {-21.4, 32.6}, make.scene() < 0 ? Picture{5, 5, 18, 7} : ArcadeScenes::strip(kLook), black());
-    add_lid(make, around, {-22, 35.8}, 2.2, pixel(10, 2, kGlaze, 1.1));
-    around.end(make, post);
-
-    // Soft leather for the arms goes all around it.
-    for (const double x : {1.0, 20.6}) room.block({x, -27, 14.4}, {x + 2.4, -14.6, 16.8}, 0.9, rose);
-    room.block({1, -15.8, 14.2}, {23, -13.2, 16.8}, 0.9, rose);
-
-    // The stool with its two arms
-    constexpr double kX = 11.5, kY = -6;
-    room.turned(kX, kY, {{4, 0}, {3.6, 1}, {1.3, 1.8}, {1.3, 6.8}}, steel(0.8), 0.86);
-    room.block({kX - 7, kY - 1.2, 7.4}, {kX + 7, kY + 1.2, 8.8}, 0.5, steel(0.8));
-    for (const double x : {kX - 8.4, kX + 8.4}) room.block({x - 2.4, kY - 3.4, 8}, {x + 2.4, kY + 3.4, 10.4}, 0.79, pixel(4, 36, Matter::kVarnish));
-    room.turned(kX, kY, {{4.6, 6.6}, {5.4, 7.4}, {5.4, 8.6}, {5, 9}}, steel(), 0.86);
-    room.turned(kX, kY, {{4.9, 8.6}, {4.8, 9.6}, {3.4, 10.5}, {1.6, 10.8}, {0, 10.6}}, pixel(11, 36), 0.86);
 }
 
 // --- Behind the glass hangs a claw -----------------------------------------------------------------------------------

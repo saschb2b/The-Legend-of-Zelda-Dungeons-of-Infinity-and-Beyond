@@ -14,9 +14,6 @@ namespace {
 
 // Of the drawing of a door: from one side of the opening to the other, and down to the floor.
 constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kOverLow = 4, kBelow = 24.2;
-constexpr float kPace = 1 / 14.0f, kHalfWay = 0.55f;
-
-float eased(float part) { return part * part * (3 - 2 * part); }
 
 // Turns around an axis through a place. `axis` is one long.
 Matrix turned(const Vector& place, const Vector& axis, double angle) {
@@ -76,27 +73,23 @@ void DoorDrawing::update(int passed) {
     leaves_.erase(std::remove_if(leaves_.begin(), leaves_.end(), [](const Leaf& leaf) { return !leaf.seen; }), leaves_.end());
     for (Leaf& leaf : leaves_) leaf.seen = false;
     for (const bool upper : {false, true}) {
-        each(upper, [&](const RoomModel&, const Doorway& doorway) { move(doorway.door, kPace * static_cast<float>(passed)); });
+        each(upper, [&](const RoomModel&, const Doorway& doorway) { move(doorway.door, passed); });
     }
 }
 
-void DoorDrawing::move(const Door& door, float by) {
-    const bool locked = door.status == Door::kLocked || door.status == Door::kHalfLocked, half = door.status == Door::kHalfClosed ||
-        door.status == Door::kHalfLocked, shut = door.status == Door::kClosed || door.status == Door::kLocked;
-    const float wanted = shut ? 0 : half ? kHalfWay : 1;
+void DoorDrawing::move(const Door& door, int passed) {
     const auto found = std::find_if(leaves_.begin(), leaves_.end(), [&](const Leaf& leaf) { return leaf.door == door.id; });
     if (found == leaves_.end()) {
-        leaves_.push_back({door.id, locked, wanted, true});
+        leaves_.push_back({door.id, DoorMotion(door.status), true});
         return;
     }
     found->seen = true;
-    if (shut || half) found->locked = locked;
-    found->open = std::clamp(wanted, found->open - by, found->open + by);
+    found->motion.go(door.status, passed);
 }
 
 const DoorDrawing::Leaf* DoorDrawing::leaf_of(const Doorway& doorway) const {
     const auto found = std::find_if(leaves_.begin(), leaves_.end(), [&](const Leaf& leaf) { return leaf.door == doorway.door.id; });
-    return found != leaves_.end() && found->open < 1 && doorway.look == DoorLook::kFramed ? &*found : nullptr;
+    return found != leaves_.end() && !found->motion.is_open() && doorway.look == DoorLook::kFramed ? &*found : nullptr;
 }
 
 void DoorDrawing::lay(const Atlas& atlas, Structure& structure, bool upper) {
@@ -104,11 +97,11 @@ void DoorDrawing::lay(const Atlas& atlas, Structure& structure, bool upper) {
     bool begun = false;
     each(upper, [&](const RoomModel&, const Doorway& doorway) {
         const Leaf* const leaf = leaf_of(doorway);
-        if (!leaf || !leaf->is_moving() || !set) return;
+        if (!leaf || !leaf->motion.is_moving() || !set) return;
         if (!begun) atlas.use(graphics_, Atlas::kOverhead);
         begun = true;
         const WallFrame::Side side = doorway.frame.side();
-        const Tiles& first = (leaf->locked ? kLocks : kShutters)[side];
+        const Tiles& first = (leaf->motion.is_locked() ? kLocks : kShutters)[side];
         // All of its drawing but the beam
         const bool turned = doorway.is_turned();
         const int columns = turned ? 2 : 4, rows = 6 - columns;
@@ -213,7 +206,7 @@ void DoorDrawing::draw_leaves(const Frame& frame, Props::Group group) {
     each_leaf(group, [&](const RoomModel& room, const Doorway& doorway, const Leaf& leaf) {
         look.put_room(frame.lighting.room(room.index), room.present);
         meshes_.put_place(doorway.frame, frame.atlas);
-        if (leaf.locked) draw_halves(frame, doorway, leaf);
+        if (leaf.motion.is_locked()) draw_halves(frame, doorway, leaf);
         else draw_shutter(frame, doorway, leaf);
     });
     look.put_scenery();
@@ -234,7 +227,7 @@ const WallMeshes::Mesh& DoorDrawing::mesh_of(const Doorway& doorway, DoorLeaf::P
 // It goes up into the wall behind the lintel, and what would come out over that is cut off, a little more with every step.
 void DoorDrawing::draw_shutter(const Frame& frame, const Doorway& doorway, const Leaf& leaf) {
     constexpr int kHidden = 9, kStep = 2;
-    const double up = eased(leaf.open) * DoorLeaf::kHigh;
+    const double up = leaf.motion.raised(early_) * DoorLeaf::kHigh;
     const int steps = std::max(static_cast<int>(std::ceil((up - kHidden) / kStep)), 0);
     const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kShutter, steps * kStep);
     if (up > 0) {
@@ -246,9 +239,9 @@ void DoorDrawing::draw_shutter(const Frame& frame, const Doorway& doorway, const
 
 void DoorDrawing::draw_halves(const Frame& frame, const Doorway& doorway, const Leaf& leaf) {
     constexpr double kWidest = 1.45;
-    const double angle = eased(leaf.open) * kWidest;
-    if (!leaf.is_moving()) {
-        const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kLock);
+    const double angle = leaf.motion.swung(early_) * kWidest;
+    if (!leaf.motion.is_moving()) {
+        const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kLocked);
         graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
         return;
     }
@@ -258,6 +251,17 @@ void DoorDrawing::draw_halves(const Frame& frame, const Doorway& doorway, const 
         const Vector hinge = space.place({right ? Door::kWide - DoorLeaf::kHinge : DoorLeaf::kHinge, DoorLeaf::kHigh, 0});
         // In a wall at a side they would go behind it, and nothing would hide them there. From here they look narrower.
         graphics_.set_matrix(Graphics::kWorld, doorway.is_turned() ? narrowed(hinge, std::cos(angle)) : turned(hinge, unit(space.down), right ? -angle : angle));
+        graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
+    }
+    if (leaf.motion.drops_lock()) {
+        const DoorMotion::Lock lock = leaf.motion.lock(early_);
+        const WallMeshes::Mesh& mesh = mesh_of(doorway, DoorLeaf::kLock);
+        Matrix matrix = turned(space.place({DoorLeaf::kCornerX, DoorLeaf::kCornerY, 0}), unit(space.out), lock.turn);
+        const Vector moved = space.down * lock.down;
+        matrix.at[12] += static_cast<float>(moved.x);
+        matrix.at[13] += static_cast<float>(moved.y);
+        matrix.at[14] += static_cast<float>(moved.z);
+        graphics_.set_matrix(Graphics::kWorld, matrix);
         graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
     }
     graphics_.set_matrix(Graphics::kWorld, {});

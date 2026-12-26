@@ -4,6 +4,12 @@
 // picture: it fades away, and comes back by itself when a picture is drawn without that. NovaTouch_SetFaint(button) lets one see through it in the
 // same way. NovaTouch_Tapped() says whether a finger has just come that lies on none of them.
 //
+// Their size and their places are not always the same: in the game they are as the player wants them, on pages as always. During a message only what it listens
+// to is there, in the middle of where it is in the game, but not larger than on a page. So whoever needs them asks in each picture. NovaTouch_SayUse() says at its
+// beginning what it is. NovaTouch_IsAway(button) says whether one has been set aside in this picture, so that something else may lie there.
+// NovaTouch_Place(button, NovaTouchUse.Play) is its place in the game, for what must not move when something opens, and NovaTouch_Seen(button) where it was in the
+// last picture: the stick is where the thumb is.
+//
 // The game has 16:9 in the middle of a phone that is held across, and 4:3 above the buttons of one that is held upright. But the place of the title and
 // of the main menu goes on behind the buttons: oNovaScreen says so with NovaTouch_Fill(true), and the flight into the game ends it. NovaTouch_Part()
 // is the game's part meanwhile, [x, y, width, height] in pixels.
@@ -12,7 +18,59 @@ enum NovaTouch {
     A, B, X, Y, L, R, Select, Start, Status, Pad
 }
 
+// What a picture is for them (TouchControls::Use)
+enum NovaTouchUse {
+    Page, Message, Play, Show
+}
+
 function NovaTouch_There() { return NovaTouch_Place(NovaTouch.Status) != undefined; }
+
+// ---- How the player wants them (Options > Controls). That belongs to this screen, so it is in options.ini
+
+// way: 0 is the D-pad, 1 the stick, which everybody has who has not chosen. size: 0 to 14, from 80 % to 150 %. clear: 0 to 10, from hardly there to solid
+global.NovaTouchWish = {way: 1, size: 4, clear: 5};
+
+// While options.ini is open
+function NovaTouch_Load() {
+    global.NovaTouchWish = {way: ini_read_real("Controls", "TouchStick", 1) == 1 ? 1 : 0, size: clamp(round(ini_read_real("Controls", "TouchSize", 100) / 5) - 16, 0, 14),
+        clear: clamp(round(ini_read_real("Controls", "TouchOpacity", 5)), 0, 10)};
+    NovaTouch_Wish(global.NovaTouchWish);
+}
+
+function NovaTouch_Wish(wish) { NovaTouch_Choose(wish.way == 1, 0.8 + 0.05 * wish.size, wish.clear / 10); }
+
+function NovaTouch_SetWish(name, value) {
+    var wish = global.NovaTouchWish;
+    wish[$ name] = value;
+    NovaTouch_Wish(wish);
+    if (name == "way") NovaOption_Write("Controls", "TouchStick", value);
+    if (name == "size") NovaOption_Write("Controls", "TouchSize", 80 + 5 * value);
+    if (name == "clear") NovaOption_Write("Controls", "TouchOpacity", value);
+}
+
+// ---- In each picture
+
+function NovaTouch_IsPage() {
+    return instance_exists(oInventory) || instance_exists(oMenu_Game) || instance_exists(oMap) || instance_exists(oSave) || instance_exists(oChessBoard) || NovaEnd_Comes();
+}
+
+// What it is for them. On a page they lie as always, so every page fits between them, and there as beside a message a finger has to come right onto one
+function NovaTouch_SayUse() {
+    if (NovaTouch_IsPage()) NovaTouch_SetUse(NovaTouchUse.Page);
+    else if (instance_exists(oDialogueBox) || instance_exists(oLinkDeath)) NovaTouch_SayMessage();
+    else NovaTouch_SetUse(NovaTouchUse.Play);
+}
+
+// A message, an offer and "Game Over" listen to a few actions. What the player has put none of them on goes away, except D-pad, A and B: that is where the
+// thumbs rest
+function NovaTouch_SayMessage() {
+    NovaTouch_SetUse(NovaTouchUse.Message);
+    if (!NovaTouch_There()) return;
+    var verbs = ["action", "sword", NovaVerb_Confirm, NovaVerb_Back, "left", "right", "up", "down"], used = [];
+    NovaTouch_Need(verbs);
+    for (var i = 0; i < array_length(verbs); i++) array_push(used, NovaTouch_Of(NovaBinding(verbs[i])));
+    for (var button = NovaTouch.X; button <= NovaTouch.R; button++) if (!array_contains(used, button)) NovaTouch_SetAside(button);
+}
 
 // PAUSE, BAG and STATUS lie where there is the most to read. Those that none of these actions needs go away for as long as this is
 // called in every picture. Answers which of them stay
@@ -32,7 +90,7 @@ function NovaTouch_Need(verbs) {
     return stay;
 }
 
-// One sees through a button while Link is behind it, or who speaks to him
+// One sees through a button while Link is behind it, or who speaks to him, or the words in the box of the flat picture, which has its place
 function NovaTouch_LookBehind(layout) {
     if (!NovaTouch_There()) return;
     var people = [oLink, instance_exists(oDialogueBox) ? NovaMessage_SpeakerOf(oDialogueBox) : noone], bodies = [];
@@ -40,8 +98,11 @@ function NovaTouch_LookBehind(layout) {
         var body = NovaStatus_Body(layout.world_x, layout.world_y);
         array_push(bodies, [layout.world_left + body[0], layout.world_top + body[1], body[2], body[3]]);
     }
+    if (!NovaHD_On()) with (oDialogueBox) {
+        array_push(bodies, [layout.world_left + (x + 7 - oCamera.X) * layout.world_x, layout.world_top + (y + 7 - oCamera.Y) * layout.world_y, SurfaceW * layout.world_x, SurfaceMaxH * layout.world_y]);
+    }
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
-        var place = NovaTouch_Place(button);
+        var place = NovaTouch_Seen(button);
         // Nothing is behind the corners of a round one
         var corner = button <= NovaTouch.Y || button == NovaTouch.Pad ? place[2] * 0.1 : 0;
         if (NovaUI_Room([place[0] + corner, place[1] + corner, place[2] - 2 * corner, place[3] - 2 * corner], bodies) < -3 * layout.world_x) NovaTouch_SetFaint(button);
@@ -62,25 +123,30 @@ function NovaTouch_Only(binding = undefined) {
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) if (button != only) NovaTouch_SetAside(button);
 }
 
-// How much of the screen is free around its middle between the D-pad and the round buttons, if they reach up into a picture that ends at y
-function NovaTouch_FreeWidth(width, y) {
-    var pad = NovaTouch_Place(NovaTouch.Pad);
+// The place of the round button that begins first at the left: X, or B while X is away
+function NovaTouch_FirstRound() { return NovaTouch_Place(NovaTouch_IsAway(NovaTouch.X) ? NovaTouch.B : NovaTouch.X); }
+
+// How much of the screen is free around its middle between the D-pad and the round buttons, if they reach up into a picture that ends at y. With a `use` in such
+// a picture (NovaTouchUse), whatever is open now
+function NovaTouch_FreeWidth(width, y, use = undefined) {
+    var pad = NovaTouch_Place(NovaTouch.Pad, use);
     if (pad == undefined || pad[1] >= y) return width;
-    return 2 * min(width / 2 - pad[0] - pad[2], NovaTouch_Place(NovaTouch.X)[0] - width / 2);
+    var first = use == undefined ? NovaTouch_FirstRound() : NovaTouch_Place(NovaTouch.X, use);
+    return 2 * min(width / 2 - pad[0] - pad[2], first[0] - width / 2);
 }
 
 // Where the lower edge of the picture ends at the right: in its corner, or at the round buttons if they reach up into it
 function NovaTouch_RightEnd(layout) {
     var corner = layout.world_left + layout.world_width;
-    var place = NovaTouch_Place(NovaTouch.X);
+    var place = NovaTouch_FirstRound();
     return place == undefined || place[1] >= layout.world_top + layout.world_height ? corner : min(corner, place[0]);
 }
 
 // From where to where a screen of this height is free between those of them that lie in its upper half and those in its lower half
-function NovaTouch_Free(buttons, height) {
+function NovaTouch_Free(buttons, height, use = undefined) {
     var free = [0, height];
     for (var i = 0; i < array_length(buttons); i++) {
-        var place = NovaTouch_Place(buttons[i]);
+        var place = NovaTouch_Place(buttons[i], use);
         if (place == undefined) return free;
         if (place[1] + place[3] / 2 < height / 2) free[0] = max(free[0], place[1] + place[3]);
         else free[1] = min(free[1], place[1]);

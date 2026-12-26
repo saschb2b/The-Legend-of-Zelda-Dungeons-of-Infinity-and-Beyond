@@ -24,11 +24,12 @@
 
 namespace beyond {
 
+class Tossing;
 class World;
 
 class Effects {
 public:
-    Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting);
+    Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting, const Tossing* tossing = nullptr);
 
     // The quality decides how many particles there may be. `noise` is the picture that the shaders have.
     void open(Quality quality, const Pixels& noise);
@@ -36,6 +37,7 @@ public:
 
     // Before the game draws, after so many steps of it. `floor` and `room` say where the player is.
     void begin(int64_t steps, const TiltedCamera& camera);
+    int passed() const { return passed_; }  // since the last picture, without those in which the game waits
     // One of its things, that is drawn now. False if this view has something better than its picture.
     bool see(Instance& instance, const Stand& stand);
     // The same for what has come to rest and is a part of the floor's picture now.
@@ -148,7 +150,8 @@ private:
     void add_soot(const Particle& from, float size, int life, float strength = 0.62f) { add_stain(from, size, life, {0.075f, 0.055f, 0.06f}, strength); }
     // Bits of something hard that jump about and lie there for a moment.
     void add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour, float matters = 1);
-    void add_leaf(const Particle& from, float size, const Colour& colour, bool is_twig = false, float matters = 1);
+    enum class Leaf : uint8_t { kWhole, kTwig, kPetal };
+    void add_leaf(const Particle& from, float size, const Colour& colour, Leaf what = Leaf::kWhole, float matters = 1);
     void add_cloud(const Particle& from, float size, int count, const Colour& light, const Colour& dark, float strength);
     void add_motes(const Particle& from, int count, float far, const Colour& colour);
     // Of something thin and hard that was so wide to each side: plates like those of a pot, and long splinters.
@@ -225,6 +228,7 @@ private:
     bool watch_small_explosion(Sight& sight);
     bool watch_pot(Sight& sight);
     void let_snow(const Particle& middle, const Particle& foot);
+    void push(Particle& middle, double x, double y) const;
     bool watch_bush(Sight& sight);
     bool watch_broken_rock(Sight& sight);
     void burst_open(const Particle& middle);
@@ -404,11 +408,12 @@ private:
     Drawing& drawing_;
     const RoomModels& rooms_;
     const Lighting& lighting_;  // of the last picture
+    const Tossing* tossing_;    // and what flew in that. There is none before the title
     struct Known {
         explicit Known(Names& names);
         Name paused, foot, height, index, palette, state, facing, wide, high, size, type, weapon, hit_across, hit_down, shooting, ray_x, ray_y, visible, spawning, spawn_type, burns,
             in_water, energy_palette, crystal_x, crystal_y, crystal_z, crystal_visible, crystals_begin, meets_across, meets_down, revealed, unlocked, beam_colour,
-            beam_x, beam_y, beam_turn, beam_way, started, christmas, blade_meets, hollow, struck;
+            beam_x, beam_y, beam_turn, beam_way, started, christmas, blade_meets, hollow, struck, opened;
     };
     const Known known_;
     TiltedCamera camera_;         // of this picture

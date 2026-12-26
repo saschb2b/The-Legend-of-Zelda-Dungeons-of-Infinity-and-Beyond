@@ -312,6 +312,20 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
     put_grid(paint);
 }
 
+void Modeller::gleam(const Vector& middle, const Vector& right, const Vector& down, const Paint& paint, double soft) {
+    const auto corner = [&](double across, double below) {
+        Edge edge;
+        edge.at = middle + right * across + down * below;
+        edge.facing = {across * soft, below * soft, 0};
+        return edge;
+    };
+    Paint light = paint;
+    light.matter = Matter::kShade;
+    light.flags = kGleams;
+    light.foot = 1;
+    put({corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)}, light);
+}
+
 // --- Turned bodies ---------------------------------------------------------------------------------------------------
 
 void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, const Paint& paint, double flat) {

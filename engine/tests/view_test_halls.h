@@ -13,9 +13,10 @@ namespace beyond {
 constexpr int kHallSize = 32, kHallRoof = 2, kHallWall = 3;  // tiles: all of it, the ceiling at its edge, and a wall within that
 
 inline uint32_t sheet_tile(int column, int row, uint32_t turned = 0) { return static_cast<uint32_t>(row * Sheet::kColumns + column) | turned; }
-// Where the sheet has the walls of a kind. Those of the last floor lie apart from the others.
-inline int top_of(int kind) { return kind == kLastWalls ? 88 : 4 + 6 * kind; }
-inline int left_of(int kind) { return kind == kLastWalls ? 118 : 0; }
+// Where the sheet has the walls of a kind. Those of the last floor lie apart from the others, and so do those of houses, which have three more.
+constexpr int kHouseKinds = 3;
+inline int top_of(int kind) { return kind >= kWallKinds ? 76 + 6 * (kind - kWallKinds) : kind == kLastWalls ? 88 : 4 + 6 * kind; }
+inline int left_of(int kind) { return kind >= kWallKinds ? 101 : kind == kLastWalls ? 118 : 0; }
 
 // The straight pieces of the walls of a kind, as the sheet has them, `deep` tiles from their outer edge
 inline uint32_t wall_tile(int kind, bool lower, int column, int row, int deep) {

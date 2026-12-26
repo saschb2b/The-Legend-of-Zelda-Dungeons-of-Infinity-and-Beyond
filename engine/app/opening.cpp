@@ -1,6 +1,7 @@
 #include "app/opening.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/log.h"
 #include "system/files.h"
@@ -10,7 +11,8 @@ namespace beyond {
 
 namespace {
 
-// Steps of the game. Its title stays dark for more than all of them, so nobody sees where one ends and the other begins.
+// Steps of the game. Its title stays dark for more than all of them, so nobody sees where one ends and the other begins. The light only stands: from the
+// second step on the title draws the same.
 constexpr int kStands = 6, kDarkens = 28, kClears = 10;
 
 Size size_of(const Window& window) { return {window.whole_width(), window.whole_height()}; }
@@ -21,20 +23,28 @@ Area safe_part(Window& window) {
     return {screen.left, screen.top, window.whole_width() - screen.left - screen.right, window.whole_height() - screen.top - screen.bottom};
 }
 
+// What the buttons of a touch screen leave to the game.
+Area game_part(const Window& window, const TouchControls& touch) {
+    const TouchControls::Part part = touch.part();
+    return touch.shown() ? Area{part.x, part.y, part.width, part.height} : Area{0, 0, window.whole_width(), window.whole_height()};
+}
+
 }  // namespace
 
 void Opening::start(Bytes pack, const Arrival::Request& request, bool can_lose_context) {
-    std::string error;
+    pack_ = pack;
+    can_lose_context_ = can_lose_context;
     request_ = request;
     goes_on_ = true;
-    if (!page_.start(pack, error, can_lose_context)) log_line("there is no first page: %s", error.c_str());
-    if (!Arrival::is_there(request)) arrival_.emplace(request);
+    is_quiet_ = Arrival::is_there(request);
+    if (!is_quiet_) arrival_.emplace(request);
 }
 
 void Opening::stop() {
     if (arrival_) story_ = arrival_->story();
     arrival_.reset();
     page_.stop();
+    light_.stop();
 }
 
 void Opening::work(double seconds) {
@@ -53,21 +63,42 @@ bool Opening::step(const Input& input) {
     return true;
 }
 
-void Opening::draw(Window& window, double now) {
+void Opening::draw(Window& window, const Input& input, uint32_t canvas, double now) {
     const Size size = size_of(window);
     pictures_ = size.width == window_.width && size.height == window_.height ? pictures_ + 1 : 1;
     window_ = size;
-    if (page_.started()) page_.draw(size, safe_part(window), now);
+    std::string error;
+    if (!is_quiet_) light_.stop();
+    if (!draws() && !is_missing_) {
+        is_missing_ = is_quiet_ ? !light_.start(pack_, error, can_lose_context_) : !page_.start(pack_, error, can_lose_context_);
+        if (is_missing_) log_line("there is no first page: %s", error.c_str());
+        lit_ = now;
+    }
+    if (page_.started()) draw_page(window, canvas, now);
+    if (light_.started()) draw_light(window, input, canvas, now);
 }
+
+void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkness) {
+    page_.set_canvas(canvas);
+    page_.draw(size_of(window), safe_part(window), now, darkness);
+}
+
+void Opening::draw_light(const Window& window, const Input& input, uint32_t canvas, double now) {
+    light_.set_canvas(canvas);
+    light_.draw(size_of(window), game_part(window, input.touch), waited(now));
+}
+
+int64_t Opening::waited(double now) const { return light_.started() ? std::llround((now - lit_) * 60) : 0; }
 
 // In the browser the page stands while the game is opened, and its first picture may still be on the way to the display then. So there are a
 // few of them first. Some systems give a window its real size only after a moment, too.
 bool Opening::ready() const {
     constexpr int kSame = 3;
-    return !arrival_ && !failed_ && (!page_.started() || (page_.settled() && pictures_ >= kSame));
+    return !arrival_ && !failed_ && (is_missing_ || (page_.settled() && pictures_ >= kSame));
 }
 
 void Opening::failed(const std::string& reason) {
+    is_quiet_ = false;
     if (Arrival::is_there(request_) && !Arrival::is_right(request_)) {
         log_line("%s is damaged and has to be loaded again", Files::kPackage);
         remove_file(request_.folder + "/" + Files::kPackage);
@@ -81,14 +112,16 @@ void Opening::failed(const std::string& reason) {
 void Opening::refuse(const char* what, const char* help) {
     log_line("%s", what);
     arrival_.reset();
+    is_quiet_ = false;
     failed_ = true;
     page_.show({what, help, -1, true});
 }
 
-void Opening::cover(Window& window, double now, int64_t step) {
+void Opening::cover(Window& window, const Input& input, uint32_t canvas, double now, int64_t step) {
+    if (light_.started()) return step < kStands ? draw_light(window, input, canvas, now) : light_.stop();
     const float dark = static_cast<float>(step - kStands) / kDarkens, clear = static_cast<float>(step - kStands - kDarkens) / kClears;
-    if (dark < 1) page_.draw(size_of(window), safe_part(window), now, std::max(0.0f, dark));
-    else if (clear < 1) page_.draw_dark(size_of(window), 1 - clear);
+    if (dark < 1) draw_page(window, canvas, now, std::max(0.0f, dark));
+    else if (clear < 1) page_.set_canvas(canvas), page_.draw_dark(size_of(window), 1 - clear);
     else page_.stop();
 }
 

@@ -36,6 +36,15 @@ except ImportError:  # Windows
     fcntl = None
 
 ROOT = Path(__file__).resolve().parents[2]
+# The program leaves out the pictures that nobody sees. It ends with this code if one that is wanted needs an earlier one after all (docs/SYSTEM.md).
+NEEDS_EVERY_PICTURE = 4
+
+
+def every_picture(program):
+    """For tests that look for crashes and mistakes in the picture itself: the word that lets this program draw also what nobody saves (docs/TESTS.md).
+    An older one always does and does not know it."""
+    told = subprocess.run([str(program), '--help'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace').stdout
+    return ['--every-picture'] if '--every-picture' in told else []
 
 
 def options(quality, blur):
@@ -179,6 +188,10 @@ def play(given, folder):
     else:
         done = subprocess.run([*call, str(given.data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         code, text = done.returncode, done.stdout
+    if code == NEEDS_EVERY_PICTURE and '--every-picture' not in given.more:
+        print('once more, with every picture')
+        given.more = [*given.more, '--every-picture']
+        return play(given, folder)
     (folder / 'log.txt').write_text(text)
     told = [line for line in text.splitlines() if not line.startswith('Input:')]
     print('\n'.join(told[-given.lines:]))

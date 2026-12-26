@@ -104,6 +104,10 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
     release_recordings();
     for (const size_t slot : spare_surfaces_) delete_texture(slot);
     spare_surfaces_.clear();
+    for (const Removed& one : later_) delete_texture(one.slot);
+    later_.clear();
+    left_out_.clear();
+    aside_ = {};
     submit();
 
     if (!open(find, error)) return false;
@@ -139,6 +143,9 @@ void Graphics::stop() {
     for (size_t slot = 1; slot < textures_.size(); slot++) delete_texture(slot);
     for (const Block& block : blocks_) {
         if (block.buffer) gl_.DeleteBuffers(1, &block.buffer);
+    }
+    for (const Removed& one : later_) {
+        if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
     }
     for (const Shader& shader : shaders_) {
         if (shader.program) gl_.DeleteProgram(shader.program);
@@ -363,14 +370,15 @@ void Graphics::end_shader(Shader& shader) {
     if (const Shader* const original = working_shader(shader.original)) shader.share_with(*original);
 }
 
-// Android does it, and Mesa does, but not on the Switch.
+// Android does it, and Mesa does, but not on the Switch. AMD's own driver for Windows does it too, and is slow with what it gave out: with our file every
+// start would wait for 7 seconds. KeptPrograms finds out about all others.
 static bool is_kept_by_system([[maybe_unused]] const std::string& maker) {
 #if defined(__ANDROID__)
     return true;
 #elif defined(__SWITCH__)
     return false;
 #else
-    return maker.find("Mesa") != maker.npos;
+    return maker.find("Mesa") != maker.npos || maker.find("ATI Technologies") != maker.npos;
 #endif
 }
 
@@ -383,7 +391,7 @@ Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string
     if (!anyway && is_kept_by_system(maker)) return Keeping::kBySystem;
     if (!gl_.ProgramBinary) return Keeping::kNowhere;
     programs_.open(std::move(file), maker.append(version));
-    return Keeping::kHere;
+    return keeps_programs() ? Keeping::kHere : Keeping::kBySystem;
 }
 
 Graphics::Prepared Graphics::count_prepared() const {

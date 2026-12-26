@@ -113,12 +113,13 @@ function NovaStatus_Share(layout, scale) {
 }
 
 // What the buttons on a touch screen leave: the counters end at `left`, the hearts stand between `right` and `edge`. Held across, a phone
-// has STATUS over the middle of the picture's upper edge, and R may reach over its corner
+// has STATUS over the middle of the picture's upper edge, and R may reach over its corner. The bag has other sizes for them than the game, and
+// nothing moves when it opens
 function NovaStatus_FreeRoom(layout, scale, width) {
     var free = {left: width, right: 0, edge: width - 14};
     if (!layout.touch) return free;
-    for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
-        var place = NovaTouch_Place(button);
+    for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) for (var use = NovaTouchUse.Page; use <= NovaTouchUse.Play; use++) {
+        var place = NovaTouch_Place(button, use);
         var top = (place[1] - layout.world_top) / scale;
         if (top > NovaStatusTall || top + place[3] / scale < 10) continue;
         var from = (place[0] - layout.world_left) / scale;

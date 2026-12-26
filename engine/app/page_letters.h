@@ -26,7 +26,7 @@ public:
     std::vector<std::string> lines(std::string_view text, int most) const;
 
     // One line. `scale` is how many pixels of the window each one of the picture takes, and x and y are such pixels.
-    void write(Graphics& graphics, int x, int y, std::string_view text, int scale, uint32_t colour, float opacity) const;
+    void write(Graphics& graphics, float x, float y, std::string_view text, float scale, uint32_t colour, float opacity) const;
 
 private:
     // Each letter lies in a cell of its own.

@@ -50,8 +50,8 @@ int Things::inside_of(Instance& instance, ThingShape shape) const {
         case ThingShape::kPokerCabinet:
         case ThingShape::kTelevision: {
             const int scene = games_.of(number(known_.screen, -1));
-            // The two that one plays are painted like the turquoise one and the green one.
-            const int look = number(known_.front, scene == ArcadeScenes::kRobots ? 0 : 3);
+            // Two of those that one plays are painted like the turquoise one and the green one.
+            const int look = number(known_.front, scene == ArcadeScenes::kRobots ? 0 : scene == ArcadeScenes::kMoth ? ArcadeScenes::kMothLook : 3);
             return scene == ArcadeScenes::kNone ? -1 : scene | std::clamp(look, 0, ArcadeScenes::kLooks - 1) << 4;
         }
         default: return -1;
@@ -491,11 +491,12 @@ void Things::add_gear(const Stand& bearer, std::vector<Stand>& to) const {
     to.back().wading = {};
 }
 
-// The eye goes around the head of its statue and is as far away from us as that. A post stands on the floor by itself.
-void Things::add_part(const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to) {
+// The eye goes around the head of its statue and is as far away from us as that. A post stands on the floor by itself, and a rod in the middle of its ring,
+// before that one's far side.
+void Things::add_part(Instance& instance, const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to) {
     const SpriteFacts* const facts = world_.sprites.find(sprite);
     if (!facts) return;
-    pieces_.push_back(sprite == eye_ ? form_of_eye(eye_step(x - whole.x, y - (whole.y - kEyeHigh))) : form_of_gate_post());
+    pieces_.push_back(sprite == eye_ ? form_of_eye(eye_step(x - whole.x, y - (whole.y - kEyeHigh))) : sprite == rod_ ? form_of_rod(static_cast<int>(read(instance, known_.rod))) : form_of_gate_post());
     Stand part = whole;
     part.form = &pieces_.back();
     part.left = x - facts->origin_x;
@@ -504,8 +505,11 @@ void Things::add_part(const Stand& whole, int sprite, double x, double y, std::v
     if (sprite != eye_) {
         const double foot = part.top + facts->height;
         part.spot.y += foot - whole.spot.foot;
-        part.spot.foot = part.spot.order = foot;
-        part.casts = rooms_.has_floor(part.middle, foot);
+        part.spot.foot = foot;
+        if (sprite == post_) {
+            part.spot.order = foot;
+            part.casts = rooms_.has_floor(part.middle, foot);
+        }
     }
     part.touch = {part.middle, part.spot.foot, 0, 0};
     to.push_back(part);

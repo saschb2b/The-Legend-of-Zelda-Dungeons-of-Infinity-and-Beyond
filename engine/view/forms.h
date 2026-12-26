@@ -43,8 +43,9 @@ Form form_of_ring(int wide, int deep, bool first, bool last, int raised);
 Form form_of_roller(int wide, int deep, double rolled, int frame);
 // The cart of a mine, which looks like this (mine_carts.h).
 Form form_of_cart(bool across, const MineCart& cart);
-// The eye of a statue, which has gone around it by so many of its steps, and a post of the last gate (still_things.h).
+// The eye of a statue, which has gone around it by so many of its steps, a post of the last gate, and one of the game's rods in its ring (still_things.h).
 Form form_of_eye(int step);
 Form form_of_gate_post();
+Form form_of_rod(int which);
 
 }  // namespace beyond

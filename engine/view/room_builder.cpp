@@ -12,6 +12,7 @@
 #include "view/rampart.h"
 #include "view/surroundings.h"
 #include "view/valley.h"
+#include "view/wall_beams.h"
 #include "view/water.h"
 
 namespace beyond {
@@ -418,6 +419,7 @@ void RoomBuilder::lay_ponds() {
 
 void RoomBuilder::paint_stones() {
     model_->stone_picture = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
+    if (model_->grid.beam && model_->stone_picture.width > 0) paint_beam(pictures_, model_->grid.beam, model_->stone_picture);
     if (model_->stone_picture.width > 0) model_->stones = graphics_.add_texture(model_->stone_picture);
     if (Rampart::is_there(model_->props)) model_->rampart = graphics_.add_texture(paint_rampart());
 }

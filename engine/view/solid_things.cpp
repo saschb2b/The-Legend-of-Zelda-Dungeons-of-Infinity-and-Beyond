@@ -32,6 +32,12 @@ SolidPlace place_of(const Form& form) {
     return place;
 }
 
+// With all its signs the other way round it is the same turn, and that says that one sees the lower side of the thing.
+void put_turn(Graphics& graphics, const Turn& turn, bool below) {
+    const double way = below ? -1 : 1;
+    put(graphics, "Tumbled", {static_cast<float>(turn.x * way), static_cast<float>(turn.y * way), static_cast<float>(turn.z * way), static_cast<float>(turn.w * way)});
+}
+
 // Whether something of it, or of its shadow, may lie in the picture.
 bool is_seen(const Stand& stand, const TiltedCamera& camera) {
     constexpr double kAside = 24, kAbove = 40, kBelow = 60;
@@ -42,7 +48,12 @@ bool is_seen(const Stand& stand, const TiltedCamera& camera) {
 }  // namespace
 
 void SolidThings::close() {
-    for (const Model& model : models_) graphics_.remove_block(model.mesh);
+    for (const Model& model : models_) {
+        graphics_.remove_block(model.mesh);
+        for (const int mesh : model.turned) {
+            if (mesh) graphics_.remove_block(mesh);
+        }
+    }
     models_.clear();
     if (paint_) graphics_.remove_texture(paint_);
     paint_ = 0;
@@ -115,6 +126,32 @@ SolidThings::Model SolidThings::make_model(const Form& form) const {
     if (full_ && (is_of_arcade || form.shape == ThingShape::kFairyPost)) add_shape(form.shape, inside, kCoarseShapes, shade, form.frame);
     add_faces(faces.corners, shape, shade.seen.empty() ? nullptr : &shade, model);
     return model;
+}
+
+// Which of the ways to look at something the nearest one is: straight at a side of it, or at an edge or a corner between them.
+int SolidThings::way_of(const Turn& turn, double (&eye)[3]) {
+    const Vector way = turned(Vector{0, kTowardsY, kTowardsZ}, Turn{-turn.x, -turn.y, -turn.z, turn.w});
+    const double most = std::max({std::fabs(way.x), std::fabs(way.y), std::fabs(way.z)});
+    int number = 0, at = 0;
+    for (const double part : {way.x, way.y, way.z}) {
+        const long nearest = std::lround(part / most);
+        eye[at++] = static_cast<double>(nearest);
+        number = number * 3 + static_cast<int>(nearest) + 1;
+    }
+    return number;
+}
+
+void SolidThings::add_order(Model& model, const Turn& turn) const {
+    if (!has_orders(model.form)) return;
+    SolidPlace place = place_of(model.form);
+    int& mesh = model.turned[static_cast<size_t>(way_of(turn, place.eye))];
+    if (mesh) return;
+    place.x = place.u = model.form.aside;
+    ShapeFaces shape;
+    add_shape(model.form.shape, place, full_ ? kFineShapes : kCoarseShapes, shape, model.form.frame);
+    for (size_t i = 0; i + 3 < shape.seen.size(); i += 4) std::swap(shape.seen[i + 2], shape.seen[i + 3]);  // around the face
+    model.turned_faces = static_cast<uint32_t>(shape.seen.size() / 4);
+    mesh = graphics_.add_mesh(shape.seen.data(), model.turned_faces);
 }
 
 SolidThings::Model SolidThings::make_chest(const Stand& stand, int lid) const {
@@ -225,6 +262,7 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
             continue;
         }
         stand.model = model_of(stand);
+        if (!stand.turn.is_none()) add_order(models_[static_cast<size_t>(stand.model)], stand.turn);
         if (grows(stand) || (is_chest && paint.width > 0)) continue;
         take(stand.cell);
         if (is_chest) {
@@ -242,21 +280,44 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
     height_ = y + high;
 }
 
+Vector SolidThings::place_as(const Stand& stand, int rows, const TiltedCamera& camera, How how) {
+    const double rise = std::max(stand.spot.foot - stand.top - rows, 0.0) * camera.upright();
+    const double back = how == kSeen ? rise * camera.cosine() : 0, high = how == kSeen ? rise * camera.sine() : how == kMirrored ? rise / camera.sine() : 0;
+    return {stand.left + stand.spot.aside, stand.spot.y - back, stand.spot.z + high};
+}
+
+Vector SolidThings::corner_of(const Stand& stand, const TiltedCamera& camera, How how) const {
+    const Model& model = models_[static_cast<size_t>(stand.model)];
+    const Vector at = place_as(stand, model.form.rows(), camera, how);
+    if (stand.turn.is_none()) return at;
+    // It turns around its middle.
+    const Vector middle{static_cast<double>(model.hull.x), static_cast<double>(model.hull.y), static_cast<double>(model.hull.tall) / 2};
+    return at + middle - turned(middle, stand.turn);
+}
+
 void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat, How how) const {
     const Model& model = models_[static_cast<size_t>(stand.model)];
-    const double rise = std::max(stand.spot.foot - stand.top - model.form.rows(), 0.0) * camera.upright();
-    const double back = how == kSeen ? rise * camera.cosine() : 0, high = how == kSeen ? rise * camera.sine() : how == kMirrored ? rise / camera.sine() : 0;
-    put(graphics_, "Stands", {static_cast<float>(stand.left + stand.spot.aside), static_cast<float>(stand.spot.y - back),
-                              static_cast<float>(stand.spot.z + high)});
+    const Vector at = corner_of(stand, camera, how);
+    // One sees the other sides of what is turned. Nothing else gets to know of that.
+    const bool is_turned = !stand.turn.is_none();
+    int order = 0;
+    if (is_turned) {
+        double eye[3];
+        order = model.turned[static_cast<size_t>(way_of(stand.turn, eye))];
+        put_turn(graphics_, stand.turn, order && eye[2] < 0);
+    }
+    put(graphics_, "Stands", {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)});
     put(graphics_, "Flat", {0, 0, static_cast<float>(stand.cell.x), static_cast<float>(stand.cell.y)});
     if (how == kSeen) {
-        graphics_.draw_mesh(model.mesh, 0, model.seen, flat);
+        if (order) graphics_.draw_mesh(order, 0, model.turned_faces, flat);
+        else graphics_.draw_mesh(model.mesh, 0, model.seen, flat);
         // Each globe is somewhere else on the way.
         constexpr int kPace = 5, kApart = 17;
         const auto step = static_cast<uint32_t>((pictures_ / kPace + stand.instance % kFlakeSteps * kApart) % kFlakeSteps);
         if (model.flakes_from) graphics_.draw_mesh(model.mesh, model.flakes_from + step * kFlakes, kFlakes, flat);
     } else if (how == kShaded) graphics_.draw_mesh(model.mesh, model.solid_from, model.solid, flat);
     else graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
+    if (is_turned) put_turn(graphics_, {}, false);
 }
 
 }  // namespace beyond

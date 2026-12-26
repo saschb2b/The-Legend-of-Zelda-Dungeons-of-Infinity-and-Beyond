@@ -21,6 +21,7 @@ function NovaOptions_Load() {
     NovaHDR_Load();
     NovaPace_Set(clamp(round(ini_read_real("Display", "FrameRate", 0)), 0, 2));
     global.NovaButtonPictures = clamp(round(ini_read_real("Controls", "ButtonPictures", 0)), 0, NovaPadFamily.Steam);
+    NovaTouch_Load();
     global.NovaAppList = ini_read_real("Preferences", "AppList", 1) == 1;
     NovaStatistics_Load();
     NovaSeasons_Start();
@@ -56,9 +57,14 @@ function NovaOption_Names(info) {
     return info.kind == "toggle" ? ["Off", "On"] : info.names;
 }
 
+// The last value of a bar, the one that lies there on it, 0 to 1, and the words for one
+function NovaOption_Last(info) { return info[$ "last"] ?? 10; }
+function NovaOption_At(info, part) { return clamp(round(part * NovaOption_Last(info)), 0, NovaOption_Last(info)); }
+function NovaOption_Says(info, value) { return info[$ "first"] == undefined ? string(value) : string(info.first + value * info.step) + "%"; }
+
 // The value after `value`, or before it with a `step` of -1
 function NovaOption_Next(info, value, step) {
-    if (info.kind == "volume") return clamp(value + step, 0, 10);
+    if (info.kind == "volume") return clamp(value + step, 0, NovaOption_Last(info));
     var count = array_length(NovaOption_Names(info));
     return (value + step + count) mod count;
 }
@@ -98,7 +104,9 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (title) array_push(rows, "benchmark");
             return rows;
         case "Audio": return ["music", "sfx", "vibration"];
-        case "Controls": return ["gamepad", "keyboard", "button_layout", "button_pictures"];
+        case "Controls":
+            var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
+            return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear"], rows) : rows;
         case "Assist": return ["assist_hearts", "assist_rupees"];
         case "About": return ["updates", "credits"];
     }
@@ -108,7 +116,8 @@ function NovaOption_Rows(tab, complete = false, title = false) {
 // Those of the open tab
 function NovaOptions_Rows(state) { return NovaOption_Rows(state.tabs[state.tab], false, state.context == "title"); }
 
-// kind: "toggle", "choice" between `names`, "volume" from 0 to 10, or "link" to another page
+// kind: "toggle", "choice" between `names`, "volume" for a bar from 0 to 10, or "link" to another page. A bar can end at another number (`last`), say
+// something else than that (`first`, `step`), and leave more room for it (`space`)
 function NovaOption_Info(row) {
     switch (row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
@@ -132,6 +141,9 @@ function NovaOption_Info(row) {
         case "music": return {label: "Music", kind: "volume", fallback: 7, help: "Volume of the background music."};
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
+        case "touch_way": return {label: "Move with", kind: "choice", names: ["D-pad", "Stick"], fallback: 1, help: "The D-pad has its place. The stick is wherever your thumb touches the lower left of the screen."};
+        case "touch_size": return {label: "Button size", kind: "volume", first: 80, step: 5, last: 14, space: 28, fallback: 4, help: "How large the buttons under your thumbs are while you play. In menus they stay as they are."};
+        case "touch_clear": return {label: "Button opacity", kind: "volume", space: 28, fallback: 5, help: "How well you see the buttons on the screen while you play, from hardly there to solid."};
         case "gamepad": return {label: "Controller", kind: "link", fallback: 0, help: NovaPad_Locked() ? NovaPadHelp_Text() : "Remap controller buttons. Saved for this player."};
         case "keyboard": return {label: "Keyboard", kind: "link", fallback: 0, help: "Remap keyboard keys. Saved for this player."};
         case "button_layout": return {label: "Buttons go by", kind: "choice", names: ["Letters", "Places"], fallback: 0, help: "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."};
@@ -166,6 +178,9 @@ function NovaOption_Get(row) {
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
         case "sfx": return prefs[Pref.SFX] ? round(global.SFXVol * 10) : 0;
         case "vibration": return global.NovaVibration;
+        case "touch_way": return global.NovaTouchWish.way;
+        case "touch_size": return global.NovaTouchWish.size;
+        case "touch_clear": return global.NovaTouchWish.clear;
         case "button_layout": return global.NovaButtonsByPlace ? 1 : 0;
         case "button_pictures": return global.NovaButtonPictures;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
@@ -249,6 +264,9 @@ function NovaOption_Set(row, value) {
             global.NovaVibration = value;
             NovaOption_Write("Audio", "Vibration", value);
             break;
+        case "touch_way": NovaTouch_SetWish("way", value); break;
+        case "touch_size": NovaTouch_SetWish("size", value); break;
+        case "touch_clear": NovaTouch_SetWish("clear", value); break;
         case "button_layout": NovaButtons_SetByPlace(value == 1); break;
         case "button_pictures": NovaButtons_SetPictures(value); break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
@@ -297,10 +315,26 @@ function NovaOptions_Change(row, value) {
     if (value != NovaOption_Get(row)) {
         NovaOption_Set(row, value);
         if (row == "vibration") NovaPulse(0.65, 0.35);
+        NovaOptions_Look(row, 700);
     }
     // With the new volume, so the player hears it
     audio_play_sound(Sound_Text, 1, false);
 }
+
+// Whoever changes how the buttons on the glass look wants to see them in the game: for so many milliseconds the page goes out of the way, but for that row,
+// and they are as they will be. A finger on the bar asks for it in each picture
+global.NovaOptionsLook = {row: "", until: 0, motion: undefined};
+
+function NovaOptions_Look(row, time) {
+    if (row != "touch_size" && row != "touch_clear") return;
+    var look = global.NovaOptionsLook;
+    look.row = row;
+    look.until = current_time + time;
+    if (look.motion == undefined) look.motion = NovaUI_NewMotion();
+}
+
+// How far it is out of the way, 0 to 1
+function NovaOptions_Away() { return global.NovaOptionsLook.motion == undefined ? 0 : NovaUI_Ease(global.NovaOptionsLook.motion.part); }
 
 // Answers "close" when the player leaves the options, the name of a row that opens a page of the main menu, or ""
 function NovaOptions_Step(state, close) {
@@ -325,6 +359,7 @@ function NovaOptions_Step(state, close) {
         return state.origin == "controls" ? "close" : "";
     }
     if (close) {
+        global.NovaOptionsLook = {row: "", until: 0, motion: undefined};
         audio_play_sound(Sound_Throw, 1, false);
         input_clear_momentary(true);
         return "close";
@@ -428,14 +463,17 @@ function NovaOptions_DrawSwitch(right, middle, on, focused) {
     NovaUI_Text(right - width - 6, middle - 7.5, on ? "On" : "Off", 1, focused ? (on ? NovaGold : c_white) : NovaQuiet, 1);
 }
 
-// Ten steps from silent to full, and the number
-function NovaOptions_DrawSlider(right, middle, value, focused) {
-    var width = 72;
-    var left = right - 18 - width;
-    NovaUI_Bar(left, middle - 2.5, width, 5, value / 10, focused ? NovaGold : #A89060);
-    var knob = left + 1 + (width - 2) * value / 10;
-    NovaUI_Fill(knob - 3, middle - 5, 6, 10, focused ? #FFF4C8 : NovaQuiet, 1, 1.4, 0.1);
-    NovaUI_Text(right, middle - 7.5, string(value), 1, focused ? c_white : NovaQuiet, 1);
+// Where the bar of such a row is, from its left end on. The number stands after it
+function NovaOptions_Bar(info) {
+    var right = NovaOptions_Layout().value_right;
+    return {left: right - 90, width: 90 - (info[$ "space"] ?? 18)};
+}
+
+function NovaOptions_DrawSlider(right, middle, info, value, focused) {
+    var bar = NovaOptions_Bar(info), part = value / NovaOption_Last(info);
+    NovaUI_Bar(bar.left, middle - 2.5, bar.width, 5, part, focused ? NovaGold : #A89060);
+    NovaUI_Fill(bar.left - 2 + (bar.width - 2) * part, middle - 5, 6, 10, focused ? #FFF4C8 : NovaQuiet, 1, 1.4, 0.1);
+    NovaUI_Text(right, middle - 7.5, NovaOption_Says(info, value), 1, focused ? c_white : NovaQuiet, 1);
 }
 
 function NovaOptions_DrawValue(row, info, middle, focused) {
@@ -444,7 +482,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
     var value = NovaOption_Get(row);
     switch (info.kind) {
         case "toggle": NovaOptions_DrawSwitch(right, middle, value == 1, focused); break;
-        case "volume": NovaOptions_DrawSlider(right, middle, value, focused); break;
+        case "volume": NovaOptions_DrawSlider(right, middle, info, value, focused); break;
         case "choice":
             NovaUI_Text(layout.value_center, middle - 7.5, info.names[value], 1, focused ? NovaGold : NovaQuiet, 0.5);
             if (focused) NovaMenu_Arrows(layout.value_center - 33, right - 2, middle);
@@ -464,7 +502,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
     }
 }
 
-function NovaOptions_DrawList(state) {
+function NovaOptions_DrawList(state, alpha) {
     var layout = NovaOptions_Layout();
     // The last tab has something to say about the device, at the foot of the page
     var about = state.tabs[state.tab] == "About";
@@ -478,7 +516,7 @@ function NovaOptions_DrawList(state) {
         layout.help_h += higher;
     }
     NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
-    NovaOptions_DrawRows(state, layout);
+    NovaOptions_DrawRows(state, layout, alpha);
     if (about) {
         var below = layout.list_y + 18 + state.list.total;
         NovaUI_Paragraph(layout.row_x + 7, layout.tall ? below : min(below, layout.list_y + layout.list_h - 31), "Based on Dungeons of Infinity " + VERSION + "\nby Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
@@ -492,15 +530,20 @@ function NovaOptions_DrawList(state) {
     if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
 }
 
-function NovaOptions_DrawRows(state, layout) {
-    var ui = global.NovaUI, before = ui.alpha, list = state.list;
+// `alpha` is that of a row while the rest of the page is out of the way
+function NovaOptions_DrawRows(state, layout, alpha) {
+    var ui = global.NovaUI, before = ui.alpha, list = state.list, away = NovaOptions_Away();
     var rows = NovaOptions_Rows(state), count = array_length(rows), height = NovaList_RowHeight(count, layout.list_h - 8);
     NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, layout.list_h - 8, count * height, state.focus * height, height);
     for (var i = 0; i < count; i++) {
         var py = list.y + i * height - list.shown, seen = NovaList_Seen(list, py, height);
         if (seen <= 0) continue;
-        var info = NovaOption_Info(rows[i]);
-        ui.alpha = before * seen;
+        var info = NovaOption_Info(rows[i]), looks = away > 0 && rows[i] == global.NovaOptionsLook.row;
+        if (looks) {
+            ui.alpha = alpha * away;
+            NovaUI_Panel(layout.row_x - 3, py, layout.row_w + 6, height);
+        }
+        ui.alpha = (looks ? alpha : before) * seen;
         NovaUI_Row(layout.row_x + 7, py, 100, height, info.label, i == state.focus, "", 1.05);
         NovaOptions_DrawValue(rows[i], info, py + height / 2, i == state.focus);
         ui.alpha = before;
@@ -518,7 +561,7 @@ function NovaOptions_DrawQuestion(state) {
         detail = "Your own " + subject + " are replaced.";
     } else if (state.tabs[state.tab] == "Controls") {
         subject = "controls";
-        detail = "Your own buttons and keys are both replaced.";
+        detail = NovaTouch_There() ? "Your own buttons and keys are replaced. Size, opacity and stick are reset, too." : "Your own buttons and keys are both replaced.";
     } else {
         subject = string_lower(state.tabs[state.tab]) + " settings";
         detail = "Other tabs keep their settings.";
@@ -537,12 +580,17 @@ function NovaOptions_Draw(state, alpha = 1) {
     }
     var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
     NovaMenu_Appear(device ? "options device" : "options", alpha);
+    var look = global.NovaOptionsLook, looks = state.page == "list" && current_time < look.until, whole = global.NovaUI.alpha;
+    if (look.motion != undefined && NovaUI_Move(look.motion, looks, 7) <= 0 && !looks) look.motion = undefined;
+    NovaTouch_SetUse(NovaTouchUse.Page);
+    global.NovaUI.alpha = whole * (1 - NovaOptions_Away());
     NovaMenu_Heading(NovaOptions_Trail(state));
     if (device) NovaRemap_Draw(state);
     else {
         NovaMenu_Tabs(state.tabs, state.tab, NovaOptions_Layout().tabs_y);
-        NovaOptions_DrawList(state);
+        NovaOptions_DrawList(state, whole);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
     NovaOptions_DrawHints(state);
+    if (looks) NovaTouch_SetUse(NovaTouchUse.Show);
 }

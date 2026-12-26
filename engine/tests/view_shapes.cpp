@@ -31,8 +31,8 @@ const char* name_of(ThingShape shape) {
         "a cart that rolls away", "a cart that rolls to the side", "a tent", "firewood", "a video game", "a game of cards", "a claw machine",
         "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
-        "a television", "an eye", "a globe with a snowman", "a globe with a tree", "the stand of a globe", "the face of Medusa", "a cannon", "a statue that watches",
-        "its eye", "a post of the last gate", "the knob of a switch",
+        "a television", "a ring for rods", "a globe with a snowman", "a globe with a tree", "the stand of a globe", "the face of Medusa", "a cannon", "a statue that watches",
+        "its eye", "a post of the last gate", "a rod in its ring", "the knob of a switch",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -53,6 +53,7 @@ bool has_gaps(ThingShape shape) {
         case ThingShape::kCannon:
         case ThingShape::kBeamos:
         case ThingShape::kGatePost:
+        case ThingShape::kRod:
         case ThingShape::kRoller: return true;
         default: return false;
     }
@@ -161,7 +162,8 @@ void test_body(const Form& form, int detail) {
     const std::string who = std::string(name_of(form.shape)) + " (" + std::to_string(form.frame) + ") in " + std::to_string(detail) + " pieces: ";
     check(!faces.seen.empty() && !faces.behind.empty() && !faces.mirrored.empty(), who + "it has all its sides");
     check(faces.seen.size() % 4 == 0 && faces.behind.size() % 4 == 0 && faces.mirrored.size() % 4 == 0, who + "of four corners each");
-    check(faces.feet.size() == 1, who + "it stands on the floor");
+    const size_t feet = form.shape == ThingShape::kPokerCabinet ? 2 : 1;  // with a stool before it
+    check(faces.feet.size() == feet, who + "it stands on the floor");
     double lowest = kFar, highest = 0, left = kFar, right = -kFar, back = 0, front = -kFar;
     bool inside = true, turned = true;
     const auto look = [&](const std::vector<Corner>& corners) {
@@ -187,7 +189,7 @@ void test_body(const Form& form, int detail) {
     check(turned, who + "what the camera sees turns to it");
     const double thin = form.shape == ThingShape::kSign ? 2 : 0;  // the camera sees less of what is thin and high
     const bool is_knob = form.shape == ThingShape::kKnob;         // low, and only the middle of its picture: the plate around it is there already
-    check(std::fabs(lowest) < 0.01 && highest > (is_knob ? 1 : 6) && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
+    check(std::fabs(lowest) < 0.01 && highest > (is_knob ? 1 : form.shape == ThingShape::kEye ? 3 : 6) && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
     const double aside = form.shape == ThingShape::kRoller ? 2.5 : 0.5;  // its spikes
     check(left > -aside && right < form.width + aside && front < 2.5 && back > -form.rows() - aside, who + "and it stays on its place");
     const Picture picture(faces.seen);
@@ -215,7 +217,7 @@ void test_forms() {
         check(sold.aside == Form::kAside && sold.width == form.width + 2 * Form::kAside && sold.rows() == form.rows() && sold.height > sold.rows(),
               std::string(form.object) + " with a price lies in the middle of a wider picture");
     }
-    check(shaped >= kThingShapes - 1 - 5, "every shape belongs to something");
+    check(shaped >= kThingShapes - 1 - 6, "every shape belongs to something");
     check(shaped > 15, "most things have a shape of their own");
 }
 
@@ -300,6 +302,44 @@ void test_carts() {
             for (size_t other = 0; other < one; other++) check(heaps[one] != heaps[other], "no two loads have the same colours");
         }
     }
+}
+
+// Somebody has put a rod into its ring: the ring has a hole for it, and the rod fills that and is as high as the game draws it. By its head one tells which it is.
+void test_rods() {
+    const auto row_of = [](const Corner& corner) { return corner.y - corner.z * kTowardsY / kTowardsZ; };
+    for (const Form& form : kFormTable) {
+        if (form.shape != ThingShape::kEye) continue;
+        double middle = 0, rim = 0;
+        for (const Corner& corner : make(form, kFineShapes).seen) {
+            const double far = std::hypot(corner.x - 5.0, corner.y + 5.2);
+            if (far < 0.5) middle = std::max<double>(middle, corner.z);
+            else rim = std::max<double>(rim, corner.z);
+        }
+        check(middle < 1 && rim > middle + 2, "the ring for rods has a hole");
+    }
+    std::set<std::pair<int, int>> heads;
+    for (int which = 0; which < 6; which++) {
+        const Form form = form_of_rod(which);
+        check(form.width == 16 && form.rows() == 17, "a rod is as large as its picture");
+        for (const int detail : {kCoarseShapes, kFineShapes}) {
+            const std::string who = "rod " + std::to_string(which) + " in " + std::to_string(detail) + " pieces: ";
+            const ShapeFaces faces = make(form, detail);
+            bool inside = true;
+            double highest = 0, lowest = -kFar, left = kFar, right = -kFar;
+            for (const Corner& corner : faces.seen) {
+                inside = inside && is_on(corner, form);
+                highest = std::min(highest, row_of(corner)), lowest = std::max(lowest, row_of(corner));
+                left = std::min<double>(left, corner.x), right = std::max<double>(right, corner.x);
+            }
+            check(!faces.seen.empty() && !faces.mirrored.empty() && inside, who + "it is there, in the colours of its picture");
+            check(highest < -14 && highest > -18 && lowest < 1.5 && lowest > -1, who + "it is as high as it is drawn, not from " + std::to_string(lowest) + " to " + std::to_string(highest));
+            check(left > 3 && right < 13 && std::fabs(left + right - 16) < 0.2, who + "it stands in the middle of its ring");
+            const Picture picture(faces.seen);
+            check(picture.wrong(0.6) * 100 < picture.covered(), who + "what is behind is drawn before, not in " + std::to_string(picture.wrong(0.6)) + " of " + std::to_string(picture.covered()));
+            if (detail == kFineShapes) heads.insert({static_cast<int>(faces.seen.size()), static_cast<int>(std::lround(highest * 10))});
+        }
+    }
+    check(heads.size() >= 3, "a ball, a point and a heart are not the same");
 }
 
 // A player reads in the eye of a statue where that looks. It goes around the head as the game moves it, and its pupil is on the side to which it looks, or is
@@ -449,6 +489,7 @@ int main() {
     test_mirrored();
     test_carts();
     test_eye();
+    test_rods();
     for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form_of_gate_post(), detail);
     test_rollers();
     test_globes();

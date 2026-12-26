@@ -118,12 +118,15 @@ uniform vec4 Taken;    // so much of it what comes back from walls and floors ta
 uniform float Burns;   // 1 where a part of that is from lava
 float upright = 0.0;   // What stands upright gives up as much where little of it gets.
 float lacks = 0.0;     // Where less than that comes back it only gets darker, or it would turn to the opposite colour.
+vec3 given = vec3(0.0);  // and so much it has given up here
 float brightness(vec3 light) { return dot(light, vec3(0.30, 0.59, 0.11)); }
 vec3 around(float open) {
     open *= skyed;
     vec3 all = Ambient * (open * raised * mix(vec3(1.0), Dusk, (1.0 - open) * (1.0 - open)));
     vec3 part = mix(Taken.rgb, Ambient * (brightness(Taken.rgb) / max(brightness(Ambient), 0.01)), lacks);
-    return max(all - part * mix(open, 1.0, upright), all * 0.25);
+    vec3 left = max(all - part * mix(open, 1.0, upright), all * 0.25);
+    given = all - left;
+    return left;
 }
 #else
 vec3 around(float open) {
@@ -181,6 +184,39 @@ vec3 sunny = vec3(0.0);     // and its light at this place,
 vec3 sunlit = vec3(0.0);    // as this surface has it
 // Between walls (floor_light_shaders.h): how much they keep of each lamp's light, what the floor throws back, and in alpha how much light comes from everywhere
 vec4 kept_first = vec4(0.0), kept_second = vec4(0.0), thrown = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef RETURNS
+vec3 comes_back = vec3(0.0), paint = vec3(1.0);  // to what stands upright, and its colour
+// From the grey in it to its brightest part, and that part.
+vec2 fullness(vec3 colour) { float top = max(brightest(colour), 0.0001); return vec2(top - min(colour.r, min(colour.g, colour.b)), top); }
+// How many times as light as before a place gets where it would be so many times: up to a sixth more light nothing is lost, and more than about a third it never gets.
+float allowed(float times) {
+    const float kFree = 1.15, kMore = 0.20;
+    return times > kFree ? kFree + kMore * (1.0 - exp((kFree - times) / kMore)) : times;
+}
+// Each place has this limit for itself, so what is dark stays darker than the rest: the foot of a wall and its corners. And stone stays the stone that it is: `had` is
+// the light it was seen in before, and it takes no more than a tint of another colour. More light makes a full colour paler and not fuller, as much as it needs for
+// that: blue light on blue stone would be a blue that nothing else has there.
+vec3 returned_to(vec3 light) {
+    const float kTint = 0.17;
+    if (brightest(comes_back) <= 0.0) return vec3(0.0);
+    vec3 had = light + given, all = light + with_lamps(comes_back, vec3(0.0), all_lamps);
+    float times = max(brightness(all * paint) / max(brightness(had * paint), 0.0001), 0.0001), lit = allowed(times);
+    had *= lit;
+    all *= lit / times;
+    vec2 own = fullness(had * paint);
+    all = mix(had, all, min(kTint * own.y / fullness((all - had) * paint).x, 1.0));
+    // A pure colour has no grey in it and gets none.
+    float full = own.x / own.y, grey = 1.0 - full;
+    full = full * mix(1.0, inversesqrt(max(lit, 1.0)), min(4.0 * grey, 1.0)) + kTint * grey * grey;
+    vec3 seen = all * paint, pale = all * clamp(brightness(seen) / max(seen, 0.0001), 0.5, 2.0);
+    vec2 now = fullness(seen), less = now - fullness(pale * paint);
+    all = mix(all, pale, clamp((now.x - full * now.y) / max(less.x - full * less.y, 0.0001), 0.0, 1.0));
+    times = max(brightest(all * paint) * lit / own.y, 0.0001);
+    return all * (allowed(times) / times) - light;
+}
+#else
+vec3 returned_to(vec3 light) { return vec3(0.0); }
+#endif
 float narrow(float turned, float power) { turned = clamp(turned, 0.0, 1.0); return turned / (power - power * turned + turned); }
 void add_lamp(vec4 lamp, vec3 colour, float arrives, vec3 at, vec3 normal, vec3 back, vec3 how) {
     vec3 way = lamp.xyz - at;
@@ -208,9 +244,11 @@ void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sh
         add_lamp(LampAt[i + 4], LampColour[i + 4].rgb, 1.0 - kept_second[i], at, normal, back, how);
     }
     dull = with_lamps(around(open * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps);
+    vec3 more = returned_to(dull);
+    dull += more;
     if (remains < 1.0) {
         sunned = skyed = 1.0;
-        dull = as_dark(dull, with_lamps(around(min(open / crowded, 1.0) * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps));
+        dull = as_dark(dull, with_lamps(around(min(open / crowded, 1.0) * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps) + more);
     }
     if (sunny.r + sunny.g > 0.0) {
         // It is given for what is level. What faces it has more.

@@ -1,8 +1,9 @@
 // The skins of things that are solid (solid_things.h): pots, blocks and whatever else belongs to the world like its walls.
 //
-// They have pictures of their own in the game, so nobody knows what they look like before one of them is seen. Then its picture is read back
-// once, its skin is painted (skin_painter.h), and all others that look the same share it. Their black lines go away, too (outlines.h). The picture
-// stays the one that the game draws in this moment, only every pixel of a line shows the one that it belongs to.
+// They have pictures of their own in the game, so nobody knows what they look like before one of them is seen. Then it is drawn once more, as its
+// sprites are, without the light of its room: a thing must not look different because it was seen first in the dark. That is read back in the next
+// picture, its skin is painted (skin_painter.h), and all others that look the same share it. Their black lines go away, too (outlines.h). The
+// picture stays the one that the game draws in this moment, only every pixel of a line shows the one that it belongs to.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +37,12 @@ private:
         int width = 0, height = 0;
         int skin = 0, ways = 0;     // textures. The second one says for every pixel which one it shows, and is 0 if that is always itself
         int columns = 0, rows = 0;  // of cells on the first one
+        int64_t worn = 0;           // the last picture in which something had it
+        bool fits(const Area& cell) const { return width == cell.width && height == cell.height; }
+    };
+    // Which thing has which one
+    struct Worn {
+        int instance = 0, piece = 0, look = 0;
     };
     struct Place {
         int look = kSquares;
@@ -48,22 +55,31 @@ private:
         uint64_t mark = 0;
         Area cell;
         uint8_t matter = 0;
+        bool is_bare = false;          // the thing has no other skin until then
+        std::vector<uint32_t> pixels;  // as it is drawn
     };
     static constexpr int kSquares = -1, kSmooth = -2;  // not known yet, and painted by this view
     int look_of(const Stand& stand);
-    void read_one(const std::vector<Stand>& stands);
-    void read_look(const Unknown& unknown);
+    void draw_new(const std::vector<Stand>& stands, const SolidThings& bodies);
+    void read_new(const std::vector<Stand>& stands);
+    void paint_next();
+    void paint(const Unknown& unknown);
+    void keep(const Look& look);
     void remove_looks();
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     std::unique_ptr<SkinPainter> painter_;
     Outlines outlines_;
-    int drawn_ = 0;                      // the canvas with their pictures as the game draws them
+    int drawn_ = 0;                      // the canvas with their pictures as the game draws them,
+    int bare_ = 0;                       // and one with those that are new, as their sprites are
     int squares_ = 0;                    // the skin of a tile that changes nothing
     std::vector<Look> looks_;
+    std::vector<Worn> worn_, before_;    // in this picture, and in the one before
+    int64_t picture_ = 0;
     std::vector<Place> places_, shown_;  // in this picture, and on the canvas of skins
-    std::vector<Unknown> new_, last_;    // in this picture, and in the one before
+    std::vector<Unknown> new_, last_;    // in this picture, and in the one before,
+    std::vector<Unknown> read_;          // and those that only wait for their skin
     KeptCells kept_;                     // what lies on the first canvas
     bool is_small_ = false, is_new_ = true;
 };

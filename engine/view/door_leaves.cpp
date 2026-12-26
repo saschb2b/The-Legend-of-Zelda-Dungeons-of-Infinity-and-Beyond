@@ -167,11 +167,11 @@ void build_door_leaf(Modeller& to, const DoorLeaf& leaf) {
     const Woods woods = old ? Woods{gap, colour_of(12, 2, Matter::kWood), colour_of(8, 2, Matter::kWood), colour_of(8, 10, Matter::kWood), colour_of(10, 2, Matter::kIron), colour_of(8, 10, Matter::kIron)}
         : Woods{gap, colour_of(8, 6, Matter::kWood), colour_of(7, 6, Matter::kWood), colour_of(8, 1, Matter::kIron), colour_of(8, 2, Matter::kIron), colour_of(8, 11, Matter::kIron)};
     for (const double side : {-1.0, 1.0}) {
-        if (leaf.part == (side < 0 ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf)) continue;
+        if (leaf.part == DoorLeaf::kLock || leaf.part == (side < 0 ? DoorLeaf::kRightHalf : DoorLeaf::kLeftHalf)) continue;
         if (old) add_old(to, side, woods);
         else add_banded(to, side, woods);
     }
-    if (leaf.part != DoorLeaf::kLock) return;
+    if (leaf.part == DoorLeaf::kLeftHalf || leaf.part == DoorLeaf::kRightHalf) return;
     if (crossed) add_crossed(to, colour_of(12, 8, Matter::kWood), colour_of(11, 8, Matter::kWood), hole_paint());
     else add_lock(to, woods.lock, colour_of(13, 8, Matter::kGold), colour_of(15, 6, Matter::kGold), hole_paint());
 }

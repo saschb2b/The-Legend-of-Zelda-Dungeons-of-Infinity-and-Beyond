@@ -9,7 +9,7 @@
 # pictures: engine/docs/PLATFORMS.md says what an emulator cannot show.
 set -e
 folder=$4/card/switch/dungeons-of-infinity-and-beyond
-mkdir -p "$folder"
+mkdir -p "$folder" "$4/card/pictures"
 cp "$2" "$4/card/switch"
 out=$(realpath "$4")
 [ "$3" = - ] || cp "$3" "$folder/zeldadoi.zip"

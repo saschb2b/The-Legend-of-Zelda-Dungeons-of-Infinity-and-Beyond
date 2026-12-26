@@ -66,16 +66,19 @@ void puff(vec2 away, float wide) {
     float high = 1.0 - dot(away, away) / (wide * wide);
     heap = high > heap.z ? vec4(away / wide, high, heap.z) : vec4(heap.xyz, max(heap.w, high));
 }
-// A leaf of the crowns with its stem on the left, or a twig. Its halves lie in different light, and its lower side is pale.
+// A leaf of the crowns with its stem on the left, or a twig, or a petal. Its halves lie in different light, and its lower side is pale. A petal is broad at its
+// end, has a fold where a leaf has its rib, and gets darker towards the heart of its flower.
 vec4 leaf(vec2 at, float size, float state, float seed) {
-    float pale = step(127.5, state), blur = Fine / size + (state - 128.0 * pale) / 127.0;
+    float pale = step(127.5, state), petal = step(3.5, seed) * step(seed, 5.5), blur = Fine / size + (state - 128.0 * pale) / 127.0;
     at.y += 0.10 * at.x * at.x - 0.04;
     float along = clamp(at.x * 0.5 + 0.5, 0.0, 1.0), off = abs(at.y), wide = 2.2 * along * (1.0 - along) * (1.3 - 0.6 * along);
-    wide = seed < 6.0 ? 0.07 + 0.10 * step(0.55, along) * step(along, 0.72) : wide * (1.0 + 0.16 * (fract(along * 6.0) - 0.5));
-    float inside = 1.0 - smoothstep(wide - blur * 0.5, wide + blur, off), stem = (1.0 - smoothstep(0.03, 0.05 + blur, off)) * step(at.x, -0.6);
+    wide = seed < 3.5 ? 0.07 + 0.10 * step(0.55, along) * step(along, 0.72) : wide * (1.0 + 0.16 * (fract(along * 6.0) - 0.5));
+    wide = mix(wide, 0.74 * sqrt(along * (1.0 - along * along * along)), petal);
+    float inside = 1.0 - smoothstep(wide - blur * 0.5, wide + blur, off), stem = (1.0 - smoothstep(0.03, 0.05 + blur, off)) * step(at.x, -0.6) * (1.0 - petal);
     float rib = 1.0 - smoothstep(0.02, 0.07 + blur, off), veins = smoothstep(0.30, 0.0, abs(fract(along * 5.0 - off * 2.2) - 0.5)) * 0.10;
     float light = (at.y < 0.0 ? 1.16 : 0.80) + 0.40 * rib - veins + 0.45 * pale;
-    vec3 tone = seed < 6.0 ? vec3(0.62, 0.40, 0.30) : mix(vec3(1.0), vec3(1.18, 1.02, 0.95), pale);
+    light = mix(light, (at.y < 0.0 ? 1.06 : 0.92) * (0.66 + 0.34 * smoothstep(0.0, 0.55, along)) - 0.16 * rib + 0.10 * pale, petal);
+    vec3 tone = seed < 3.5 ? vec3(0.62, 0.40, 0.30) : mix(vec3(1.0), vec3(1.18, 1.02, 0.95), pale * (1.0 - petal));
     float ends = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, abs(at.x));
     return vec4(tone * light, 1.0) * (max(inside, stem) * ends / (1.0 + 1.5 * (blur - Fine / size)));
 }

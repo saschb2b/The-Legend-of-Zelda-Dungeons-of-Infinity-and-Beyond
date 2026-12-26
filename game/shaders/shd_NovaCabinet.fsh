@@ -9,6 +9,7 @@ uniform vec4 u_Edges;   // that of their edges, and how bright the lamps behind 
 uniform vec3 u_Glass;   // that of the glass
 uniform vec3 u_Left;    // what light the hall throws on both sides
 uniform vec3 u_Right;
+uniform float u_Rail;   // how high the roll of leather is that lies along the lower edge of the picture, in the colour of the edges
 
 float grain(vec2 at) {
     vec2 cell = floor(at), part = fract(at);
@@ -119,6 +120,18 @@ void main() {
                    vec3(0.34, 0.26, 0.20) * smoothstep(8.0, 44.0, on_panel);
         paint = paint * lit + light_of(vec2(at.x, half_size.y * 0.96 - on_panel * 1.6), 2.0 + on_panel * 0.35) * 0.11 * exp(-on_panel / 12.0);
         paint *= 0.35 + 0.65 * smoothstep(-1.0, 3.0, on_panel);
+
+        // Leather for the arms. It is sewn into cushions, and every seam draws it in
+        if (u_Rail > 0.0) {
+            float seam = abs(fract(at.x / 46.0 + 0.5) - 0.5) * 46.0 - 23.0, high = u_Rail * (1.0 - 0.13 * exp(-seam * seam / 5.0));
+            float from_top = 120.0 - high - at.y, up = clamp(1.0 + from_top / high, 0.0, 1.0);  // 1 where it begins
+            float skin = 0.88 + 0.24 * grain(at * vec2(0.9, 1.7) + 11.0);
+            vec3 leather = u_Edges.rgb * skin * (vec3(0.16, 0.14, 0.17) + (0.34 + 0.55 * game) * sqrt(max(1.0 - 0.9 * up * up, 0.0)));
+            leather += u_Edges.rgb * (0.10 + 0.55 * game) * exp(-pow((up - 0.70) / 0.13, 2.0));
+            leather *= 1.0 - 0.62 * exp(-seam * seam / 0.35);
+            paint *= 1.0 - 0.45 * exp(-max(from_top, 0.0) / 1.6);  // its shade
+            paint = mix(paint, leather, there(from_top));
+        }
         colour = mix(colour, paint, there(-on_panel));
     }
 

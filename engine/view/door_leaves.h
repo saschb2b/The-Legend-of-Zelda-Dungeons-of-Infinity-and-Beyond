@@ -13,8 +13,9 @@
 namespace beyond {
 
 struct DoorLeaf {
-    enum Part : uint8_t { kShutter, kLock, kLeftHalf, kRightHalf, kParts };  // a locked door as a whole, and its halves without the lock
+    enum Part : uint8_t { kShutter, kLocked, kLeftHalf, kRightHalf, kLock, kParts };  // a locked door as a whole, and its halves and its lock alone
     static constexpr double kHigh = 23, kHinge = 6.6;                // the axis of a half is so far from the door's side
+    static constexpr double kCornerX = 12, kCornerY = 6;             // the corner by which an open lock still hangs
 
     int kind = 0;  // of dungeon
     Part part = kShutter;

@@ -266,22 +266,24 @@ function NovaTap_Option(state, index, row, y, height) {
     var at = NovaTap_At(layout.row_x, y, layout.row_w, height);
     if (at < 0) return;
     var x = layout.row_x + at * layout.row_w - layout.value_right;
-    var kind = NovaOption_Info(row).kind;
+    var info = NovaOption_Info(row), kind = info.kind;
     var chosen = state.focus == index;
     state.focus = index;
     if (kind == "link" && (chosen || x > -24)) NovaTap_Confirm();
     else if (!chosen) audio_play_sound(Sound_Text, 1, false);
     else if (kind == "toggle" && x > -60) NovaTap_Confirm();                                                  // NovaOptions_DrawSwitch
-    else if (kind == "volume" && x > -98) NovaOptions_Change(row, clamp(round((x + 90) / 7.2), 0, 10));       // NovaOptions_DrawSlider
+    else if (kind == "volume" && x > -98) NovaOptions_Change(row, NovaOption_At(info, (x + 90) / NovaOptions_Bar(info).width));
     else if (kind == "choice") NovaTap_Value(x + layout.value_right, layout.value_center, 34);
 }
 
 // A finger that goes along a bar takes its knob along, if that option is chosen. Otherwise this chooses it, like a tap, and no more
 function NovaTap_Bar(state, list, index, row, y, height) {
-    var at = NovaList_Slide(list, NovaOptions_Layout().value_right - 90, y, 72, height);
+    var info = NovaOption_Info(row), bar = NovaOptions_Bar(info), at = NovaList_Slide(list, bar.left, y, bar.width, height);
     if (at < 0) return;
     if (state.focus == index) {
-        if (round(at * 10) != NovaOption_Get(row)) NovaOptions_Change(row, round(at * 10));
+        var value = NovaOption_At(info, at);
+        if (value != NovaOption_Get(row)) NovaOptions_Change(row, value);
+        NovaOptions_Look(row, 100);
         return;
     }
     state.focus = index;

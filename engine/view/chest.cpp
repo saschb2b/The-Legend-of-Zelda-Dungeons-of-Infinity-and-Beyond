@@ -40,12 +40,14 @@ class Maker {
 public:
     Maker(const ChestKind& kind, double open)
         : kind_(kind), wide_(kind.wide), deep_(kind.deep), high_(kind.high), base_(kind.high * (kind.is_present ? 0.66 : 0.54)), open_(open),
-          is_large_(kind.wide > 20), lip_(is_large_ ? 2.6 : 1.6) {}
+          is_large_(kind.wide > 20), lip_(is_large_ ? 2.6 : 1.6), thick_(kind.is_present ? 0.9 : is_large_ ? 1.7 : 1.2) {}
     void make(ShapeFaces& to);
+    ChestMouth mouth() const { return {thick_, wide_ - thick_, -deep_ + thick_, -thick_, base_, kFloor}; }
 
 private:
     // Faces come in this order, those of the front and of the lid from the far ones to the near ones.
     enum Turn { kInside, kSides, kRims, kFront, kLidSides, kLid };
+    static constexpr double kFloor = 0.8;  // the thickness of its bottom
     // A corner of a face: where it is, the way it faces there, and how dark its paint is, from 0 to 1.
     struct Spot {
         Way at, faces;
@@ -64,6 +66,10 @@ private:
     // A bar of metal on the front, from one place to another. It stands out so far.
     void add_bar(Turn turn, Paint paint, double left, double right, double low, double top, double out, double nearer = 0);
     void add_inside();
+    // Cloth in folds that run along a way from one of its ends to the other, between two sides of the chest.
+    void add_folds(Turn turn, double left, double right, const std::vector<Spot>& way, double nearer);
+    // Its edge, that of the box or that of the lid: gold outside and white inside, as the game draws it, and round, so that mist runs over it.
+    void add_rim(Turn turn, bool is_lid, double nearer);
     void add_box();
     void add_lock();
     // The round of the lid: `part` runs from its front to its back.
@@ -76,13 +82,16 @@ private:
     void add_stud(double x, double part);
     void add_lid();
     void add_mouth();
+    std::vector<double> find_bands() const;  // where each of them begins
+    double band_wide() const { return is_large_ ? 2.4 : 2.0; }
     void add_wrapping();
     void add_bow(double z);
 
     const ChestKind& kind_;
     const double wide_, deep_, high_, base_, open_;
     const bool is_large_;
-    const double lip_;  // the upright edge of the lid
+    const double lip_;    // the upright edge of the lid
+    const double thick_;  // its walls
     std::vector<Face> faces_;
 };
 
@@ -140,19 +149,78 @@ void Maker::add_bar(Turn turn, Paint paint, double left, double right, double lo
 
 // --- The box ---------------------------------------------------------------------------------------------------------
 
-void Maker::add_inside() {
-    constexpr double kThick = 0.9, kFloor = 0.8;
-    const double back = -deep_ + kThick, front = -kThick;
-    const Paint lining = ChestKind::kVelvet;
-    add(kInside, lining, {0, back, base_}, {wide_, back, base_}, {0, back, kFloor}, {wide_, back, kFloor}, 0.42, 0.90);
-    add(kInside, lining, {0, back, kFloor}, {wide_, back, kFloor}, {0, front, kFloor}, {wide_, front, kFloor}, 0.90, 0.38);
-    const auto rim = [&](double left, double far, double right, double near, double tone) {
-        add(kRims, kind_.rim, {left, far, base_}, {right, far, base_}, {left, near, base_}, {right, near, base_}, tone, tone + 0.10);
+void Maker::add_folds(Turn turn, double left, double right, const std::vector<Spot>& way, double nearer) {
+    constexpr double kFold = 2.6, kRound = 0.62, kDeeper = 0.24;
+    const int halves = 2 * std::max(static_cast<int>(std::lround((right - left) / kFold)), 1);
+    for (size_t part = 0; part + 1 < way.size(); part++) {
+        const Spot &above = way[part], &below = way[part + 1];
+        for (int half = 0; half < halves; half++) {
+            const double x0 = left + (right - left) * half / halves, x1 = left + (right - left) * (half + 1) / halves;
+            const bool rises = half % 2 == 0;  // from a hollow to a crest
+            Spot spots[4] = {above, above, below, below};
+            for (int i = 0; i < 4; i++) {
+                const bool is_crest = (i % 2 == 1) == rises;
+                spots[i].at.x = i % 2 ? x1 : x0;
+                spots[i].faces = whole(spots[i].faces + Way{is_crest ? 0 : rises ? -kRound : kRound, 0, 0});
+                spots[i].tone += is_crest ? -kDeeper / 2 : kDeeper / 2;
+            }
+            add(turn, ChestKind::kVelvet, spots, nearer);
+        }
+    }
+}
+
+void Maker::add_rim(Turn turn, bool is_lid, double nearer) {
+    // Across it from outside: so far in, so high, and how light.
+    struct Step {
+        double in, high, tone;
+        Paint paint;
     };
-    rim(0, -deep_, wide_, back, 0.30);
-    rim(0, back, kThick, front, 0.22);
-    rim(wide_ - kThick, back, wide_, front, 0.22);
-    rim(0, front, wide_, 0, 0.10);
+    const double edge = thick_ * 0.24;
+    const Paint outer = kind_.band, inner = kind_.band == ChestKind::kSilver ? ChestKind::kSilver : ChestKind::kGleam;
+    const Step steps[] = {{0, -edge, 0.62, outer}, {edge, 0, 0.26, outer}, {thick_ * 0.52, edge * 0.3, 0.18, outer}, {thick_ - edge, 0, 0.12, inner}, {thick_, -edge, 0.40, inner}};
+    const double up = is_lid ? -1 : 1;
+    const auto corner = [&](const Step& step, bool right, bool back) {
+        return Way{right ? wide_ - step.in : step.in, back ? -deep_ + step.in : -step.in, base_ + up * step.high};
+    };
+    for (size_t i = 0; i + 1 < std::size(steps); i++) {
+        const Step &from = steps[i], &to = steps[i + 1];
+        const Paint paint = to.paint;
+        // The front, the back and both sides, each seen from above. The mouth of the lid looks down while that is shut.
+        const auto side = [&](const Way& a, const Way& b, const Way& c, const Way& d, double tone_ab, double tone_cd) {
+            if (is_lid) add(turn, paint, b, a, d, c, tone_ab, tone_cd, nearer);
+            else add(turn, paint, a, b, c, d, tone_ab, tone_cd, nearer);
+        };
+        side(corner(to, false, false), corner(to, true, false), corner(from, false, false), corner(from, true, false), to.tone, from.tone);
+        side(corner(from, false, true), corner(from, true, true), corner(to, false, true), corner(to, true, true), from.tone, to.tone);
+        side(corner(from, false, false), corner(from, false, true), corner(to, false, false), corner(to, false, true), from.tone, to.tone);
+        side(corner(from, true, true), corner(from, true, false), corner(to, true, true), corner(to, true, false), from.tone, to.tone);
+    }
+}
+
+// Lined with cloth: its back hangs in folds, and it is dark at its bottom.
+void Maker::add_inside() {
+    const double left = thick_, right = wide_ - thick_, back = -deep_ + thick_, front = -thick_;
+    const Paint lining = ChestKind::kVelvet;
+    if (kind_.is_present) {
+        add(kInside, lining, {0, back, base_}, {wide_, back, base_}, {0, back, kFloor}, {wide_, back, kFloor}, 0.42, 0.90);
+        add(kInside, lining, {0, back, kFloor}, {wide_, back, kFloor}, {0, front, kFloor}, {wide_, front, kFloor}, 0.90, 0.38);
+        const auto rim = [&](double from, double far, double to, double near, double tone) {
+            add(kRims, kind_.rim, {from, far, base_}, {to, far, base_}, {from, near, base_}, {to, near, base_}, tone, tone + 0.10);
+        };
+        rim(0, -deep_, wide_, back, 0.30);
+        rim(0, back, thick_, front, 0.22);
+        rim(wide_ - thick_, back, wide_, front, 0.22);
+        rim(0, front, wide_, 0, 0.10);
+        return;
+    }
+    // It lies on its bottom like a cushion, a little higher in the middle.
+    const double middle = (back + front) / 2;
+    add(kInside, lining, {left, back, kFloor}, {right, back, kFloor}, {left, middle, kFloor + 0.7}, {right, middle, kFloor + 0.7}, 0.92, 0.44);
+    add(kInside, lining, {left, middle, kFloor + 0.7}, {right, middle, kFloor + 0.7}, {left, front, kFloor}, {right, front, kFloor}, 0.44, 0.62);
+    add_folds(kInside, left, right, {{{0, back, base_}, {0, 1, 0}, 0.34}, {{0, back, base_ * 0.5}, {0, 1, 0}, 0.62}, {{0, back, kFloor}, {0, 1, 0}, 0.92}}, 1);
+    add(kInside, lining, {left, front, base_}, {left, back, base_}, {left, front, kFloor}, {left, back, kFloor}, 0.46, 0.88, 2);
+    add(kInside, lining, {right, back, base_}, {right, front, base_}, {right, back, kFloor}, {right, front, kFloor}, 0.40, 0.84, 2);
+    add_rim(kRims, false, 0);
 }
 
 void Maker::add_box() {
@@ -257,9 +325,14 @@ void Maker::add_stud(double x, double part) {
     add(kLid, ChestKind::kSilver, at(1, -1, kHead, kOut), at(1, -1, kFoot, 0), at(1, 1, kHead, kOut), at(1, 1, kFoot, 0), 0.50, 0.75, 0.9);
 }
 
+std::vector<double> Maker::find_bands() const {
+    if (is_large_) return {0, 8.6, wide_ - 8.6 - band_wide(), wide_ - band_wide()};
+    return {0, wide_ / 2 - 1.2, wide_ - band_wide()};
+}
+
 void Maker::add_lid() {
     constexpr double kPieces = 6, kLine = 0.8;
-    const double band = is_large_ ? 2.4 : 2.0;
+    const double band = band_wide();
     // Its ends
     for (int piece = 0; piece < static_cast<int>(kPieces); piece++) {
         const Way near = on_lid(0, piece / kPieces, 0, 0).at, far = on_lid(0, (piece + 1) / kPieces, 0, 0).at;
@@ -267,10 +340,7 @@ void Maker::add_lid() {
         add(kLidSides, ChestKind::kBoard, far, near, far_foot, near_foot, 0.35, 0.60);
         add(kLidSides, ChestKind::kBoard, near + right, far + right, near_foot + right, far_foot + right, 0.35, 0.60);
     }
-    std::vector<double> bands{0};  // where each of them begins
-    if (is_large_) bands.insert(bands.end(), {8.6, wide_ - 8.6 - band});
-    else bands.push_back(wide_ / 2 - 1.2);
-    bands.push_back(wide_ - band);
+    const std::vector<double> bands = find_bands();
     for (size_t i = 0; i + 1 < bands.size(); i++) {
         const double wider = i > 0 && !is_large_ ? 0.4 : 0, left = bands[i] + band + wider, right = bands[i + 1], middle = (left + right) / 2;
         add_ground(left, right);
@@ -290,31 +360,58 @@ void Maker::add_lid() {
     add_bar(turn, is_large_ ? kind_.band : ChestKind::kSilver, wide_ / 2 - half, wide_ / 2 + half, base_ - 0.8, base_ + lip_ + 0.4, 1.2);
 }
 
-// What one sees of it when it is open: its lining and its edge.
+// What one sees of it when it is open: its edge, boards below its bands, and cloth between them.
 void Maker::add_mouth() {
-    constexpr int kPieces = 8;
-    constexpr double kThick = 0.9;
-    for (int piece = 0; piece < kPieces && !kind_.is_present; piece++) {
-        const double first = piece / static_cast<double>(kPieces), last = (piece + 1) / static_cast<double>(kPieces);
-        const auto tone = [](double part) { return 0.45 + 0.40 * std::sin(kPi * part); };
-        Spot spots[4] = {on_lid(0, first, -kThick, tone(first)), on_lid(wide_, first, -kThick, tone(first)), on_lid(0, last, -kThick, tone(last)),
-                         on_lid(wide_, last, -kThick, tone(last))};
-        for (Spot& spot : spots) spot.faces = spot.faces * -1;
-        add(kLid, ChestKind::kVelvet, spots, -4);
+    if (kind_.is_present) {
+        add(kLid, ChestKind::kVelvet, {0, 0, base_ + 1.6}, {wide_, 0, base_ + 1.6}, {0, -deep_, base_ + 1.6}, {wide_, -deep_, base_ + 1.6}, 0.5, 0.8, -4);
+        const auto edge = [&](double left, double near, double right, double far) {
+            add(kLid, kind_.rim, {left, near, base_}, {right, near, base_}, {left, far, base_}, {right, far, base_}, 0.16, 0.28, 2);
+        };
+        edge(0, 0, wide_, -thick_);
+        edge(0, -thick_, thick_, -deep_ + thick_);
+        edge(wide_ - thick_, -thick_, wide_, -deep_ + thick_);
+        edge(0, -deep_ + thick_, wide_, -deep_);
+        return;
     }
-    if (!kind_.is_present) {
-        const double front = -kThick, back = -deep_ + kThick, top = base_ + lip_;
-        add(kLid, ChestKind::kVelvet, {0, front, base_}, {wide_, front, base_}, {0, front, top}, {wide_, front, top}, 0.40, 0.46, -4);
-        add(kLid, ChestKind::kVelvet, {0, back, top}, {wide_, back, top}, {0, back, base_}, {wide_, back, base_}, 0.46, 0.60, -4);
-    }
-    if (kind_.is_present) add(kLid, ChestKind::kVelvet, {0, 0, base_ + 1.6}, {wide_, 0, base_ + 1.6}, {0, -deep_, base_ + 1.6}, {wide_, -deep_, base_ + 1.6}, 0.5, 0.8, -4);
-    const auto edge = [&](double left, double near, double right, double far) {
-        add(kLid, kind_.rim, {left, near, base_}, {right, near, base_}, {left, far, base_}, {right, far, base_}, 0.16, 0.28, 2);
+    // Down its inside, from the front edge of the lid, which hangs over all of that once it is open, to the hinge
+    constexpr int kPieces = 6;
+    constexpr double kBoard = 0.9, kHalf = 1.0;
+    const auto inner = [&](double out) {
+        std::vector<Spot> way{{{0, -thick_ - out, base_}, {0, -1, 0}, 0.50}};
+        for (int piece = 0; piece <= kPieces; piece++) {
+            const double part = piece / static_cast<double>(kPieces);
+            Spot spot = on_lid(0, part, -thick_ - out, 0.90 - 0.62 * part);
+            spot.faces = spot.faces * -1;
+            way.push_back(spot);
+        }
+        way.push_back({{0, -deep_ + thick_ + out, base_}, {0, 1, 0}, 0.30});
+        return way;
     };
-    edge(0, 0, wide_, -kThick);
-    edge(0, -kThick, kThick, -deep_ + kThick);
-    edge(wide_ - kThick, -kThick, wide_, -deep_ + kThick);
-    edge(0, -deep_ + kThick, wide_, -deep_);
+    const std::vector<double> bands = find_bands();
+    const std::vector<Spot> cloth = inner(0), board = inner(kBoard);
+    for (size_t i = 0; i + 1 < bands.size(); i++) {
+        const double left = i == 0 ? thick_ : bands[i] + band_wide() / 2, right = i + 2 == bands.size() ? wide_ - thick_ : bands[i + 1] + band_wide() / 2;
+        add_folds(kLid, left, right, cloth, -9);
+    }
+    // The boards stand out from it: their two sides and the face.
+    for (size_t i = 1; i + 1 < bands.size(); i++) {
+        const double middle = bands[i] + band_wide() / 2;
+        const Way left{middle - kHalf, 0, 0}, right{middle + kHalf, 0, 0};
+        for (size_t part = 0; part + 1 < cloth.size(); part++) {
+            const double upper = 0.12 + board[part].tone * 0.6, lower = 0.12 + board[part + 1].tone * 0.6;
+            add(kLid, ChestKind::kBoard, cloth[part].at + left, board[part].at + left, cloth[part + 1].at + left, board[part + 1].at + left, upper, lower, -7);
+            add(kLid, ChestKind::kBoard, board[part].at + right, cloth[part].at + right, board[part + 1].at + right, cloth[part + 1].at + right, upper + 0.2, lower + 0.2, -7);
+            add(kLid, ChestKind::kBoard, board[part].at + left, board[part].at + right, board[part + 1].at + left, board[part + 1].at + right, upper, lower, -6);
+        }
+    }
+    // Both of its ends are of boards as well.
+    for (size_t part = 0; part + 1 < cloth.size(); part++) {
+        const Way far = cloth[part].at, near = cloth[part + 1].at, far_foot{0, far.y, base_}, near_foot{0, near.y, base_}, left{thick_, 0, 0}, right{wide_ - thick_, 0, 0};
+        const double upper = 0.30 + cloth[part].tone * 0.5, lower = 0.30 + cloth[part + 1].tone * 0.5;
+        add(kLidSides, ChestKind::kBoard, far + left, near + left, far_foot + left, near_foot + left, upper, lower, 100);
+        add(kLidSides, ChestKind::kBoard, near + right, far + right, near_foot + right, far_foot + right, lower, upper, 100);
+    }
+    add_rim(kLid, true, 2);
 }
 
 // --- A present -------------------------------------------------------------------------------------------------------
@@ -384,6 +481,7 @@ void Maker::make(ShapeFaces& to) {
 }  // namespace
 
 void add_chest(const ChestKind& kind, double open, ShapeFaces& to) { Maker(kind, open).make(to); }
+ChestMouth mouth_of(const ChestKind& kind) { return Maker(kind, 1).mouth(); }
 
 // --- What they are painted with --------------------------------------------------------------------------------------
 

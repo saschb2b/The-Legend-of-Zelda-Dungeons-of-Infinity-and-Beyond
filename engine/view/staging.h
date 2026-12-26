@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "view/door_motion.h"
 #include "view/linger.h"
 #include "view/rooms.h"
 #include "view/stage.h"
@@ -77,6 +78,7 @@ private:
         enum Goes : uint8_t { kRests, kFalls, kOpens, kIsFound };
         int door;                       // the game's number
         Door::Status status;
+        DoorMotion motion;              // of its leaf, as it is drawn
         Goes goes;                      // what it did last,
         int age;                        // and for how many pictures
         Ease shines = {};               // the light that falls in through it
@@ -87,11 +89,12 @@ private:
     void hold_breath();
     void shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far);
     void let_in(const Place& room, const Colour& light, float far);
-    void add_dust(const WallFrame& frame, int count, float much);
+    void add_dust(const WallFrame& frame, int count, float much, float wide = 1);
     void add_crumbs(const WallFrame& frame, int count);
     void unlock(const WallFrame& frame);
+    void break_lock(const WallFrame& frame);
     void watch_hidden();
-    void appear();
+    void settle();
     void show_hidden();
     // --- What he finds: staging_finds.cpp ----------------------------------------------------------------------------
     void find_something();

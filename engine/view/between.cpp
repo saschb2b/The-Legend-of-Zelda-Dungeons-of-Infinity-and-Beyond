@@ -26,7 +26,8 @@ void Between::clear() {
     last_.clear();
     known_.clear();
     ways_.clear();
-    spots_.clear();
+    turns_.clear();
+    kept_.clear();
     has_last_ = is_back_ = false;
     left_ = {};
 }
@@ -55,6 +56,7 @@ Between::Known Between::describe(const Stand& stand) const {
     known.aside = stand.spot.aside;
     known.row = stand.spot.y;
     known.z = stand.spot.z;
+    known.turn = stand.turn;
     if (stand.drawing.count == 0 || stand.type->held) return known;
     const Graphics::Extent extent = graphics_.extent_of(stand.drawing);
     known.left = static_cast<double>(extent.part.left);
@@ -84,14 +86,17 @@ bool Between::learn(const std::vector<Stand>& stands, const TiltedCamera& camera
     std::swap(known_, last_);
     known_.clear();
     ways_.assign(stands.size(), {});
+    turns_.clear();
     left_ = {};
     for (size_t i = 0; i < stands.size(); i++) {
         const Known& now = known_.emplace_back(describe(stands[i]));
+        turns_.push_back(now.turn);
         // Most are at nearly the same place in the order as before.
         const auto is_it = [&](const Known& one) { return one.instance == now.instance && one.piece == now.piece && one.type == now.type; };
         auto last = i < last_.size() && is_it(last_[i]) ? last_.begin() + static_cast<ptrdiff_t>(i) : std::find_if(last_.begin(), last_.end(), is_it);
         if (last == last_.end() || last->level != now.level || stands[i].is_painted()) continue;
         ways_[i] = way_between(*last, now, passed_);
+        turns_[i] = last->turn;
     }
     const bool travels = has_last_ && is_step(camera_, camera) && goes_with_player();
     last_camera_ = travels ? camera_ : camera;
@@ -113,21 +118,22 @@ bool Between::goes_with_player() const {
 
 void Between::look_back(float early, std::vector<Stand>& stands, TiltedCamera& camera) {
     if (is_back_) {
-        for (size_t i = 0; i < spots_.size(); i++) stands[i].spot = spots_[i];
+        for (size_t i = 0; i < kept_.size(); i++) stands[i].spot = kept_[i].spot, stands[i].turn = kept_[i].turn;
         camera = camera_;
         left_ = {};
     }
     is_back_ = early > 0 && has_last_ && ways_.size() == stands.size();
     if (!is_back_) return;
-    spots_.clear();
+    kept_.clear();
     const double steps = static_cast<double>(early);
     for (size_t i = 0; i < stands.size(); i++) {
         Spot& spot = stands[i].spot;
-        spots_.push_back(spot);
+        kept_.push_back({spot, stands[i].turn});
         const Way& way = ways_[i];
         spot.aside -= way.across * steps;
         spot.y -= way.down * steps;
         spot.z -= way.up * steps;
+        if (!stands[i].turn.is_none() || !turns_[i].is_none()) stands[i].turn = beyond::mix(stands[i].turn, turns_[i], steps / passed_);
         if (stands[i].type->hero) left_ = {way.across * steps, way.down * steps, way.up * steps};
     }
     const float part = 1 - early / static_cast<float>(passed_);
@@ -157,7 +163,7 @@ size_t Between::memory() const {
     const auto of_stage = [](const Stage& stage) {
         return sizeof stage + stage.lights.size() * sizeof(Stage::Light) + stage.glows.size() * sizeof(Glow) + stage.sparks.size() * sizeof(Particle);
     };
-    return (known_.size() + last_.size()) * sizeof(Known) + ways_.size() * sizeof(Way) + spots_.size() * sizeof(Spot) + 2 * sizeof camera_ +
+    return (known_.size() + last_.size()) * sizeof(Known) + ways_.size() * sizeof(Way) + turns_.size() * sizeof(Turn) + kept_.size() * sizeof(Kept) + 2 * sizeof camera_ +
         of_stage(newest_) + of_stage(last_stage_) + of_stage(stage_);
 }
 

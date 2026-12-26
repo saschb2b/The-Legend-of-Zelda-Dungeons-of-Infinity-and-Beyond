@@ -3,7 +3,7 @@
 
 Each of his five machines has an ornament over its screen and another one below its buttons, 16 by 4 and 16 by 3 pixels large. By them one knows
 which is which, so these are the same ornaments in the same colours and at the same places, only drawn with a pen that is six times as fine:
-glass that somebody has painted. All numbers here are his pixels."""
+glass that somebody has painted. All numbers here are his pixels. The sixth is that of the moth in the pub, whose own is 13 by 2 large."""
 import math
 import sys
 from pathlib import Path
@@ -184,10 +184,36 @@ def rays(glass):
             glass.lit_line(dark, GOLD, light, points, 0.8)
 
 
+LILAC = ['32327a', '4c4cb8', '7068e0', '7870e8', '9292d6', 'a8a8f8']
+
+
+def squares(glass, is_sign):
+    """The lilac one: chequers in the middle, and at both sides a wedge of gold and a white stone. Below the buttons it is upside down."""
+    wide, high = 1.1, glass.high / 2
+    for i in range(5):
+        for row in range(2):
+            x, y = 8 + (i - 2.5) * wide, row * high
+            is_dark = ((i + row) % 2 == 0) != is_sign
+            glass.shape('7a2c0c' if is_dark else 'b86a10', [(x, y), (x + wide, y), (x + wide, y + high), (x, y + high)])
+            glass.shape('d85820' if is_dark else 'f8a840', [(x + 0.07, y + 0.07), (x + wide - 0.07, y + 0.07), (x + wide - 0.07, y + high - 0.07), (x + 0.07, y + high - 0.07)])
+            glass.shape('f08048' if is_dark else 'ffd078', [(x + 0.07, y + 0.07), (x + wide - 0.07, y + 0.07), (x + wide - 0.19, y + 0.34), (x + 0.19, y + 0.34)])
+    for side in (1, -1):
+        def there(points):
+            """From its broad side on, in parts of the height"""
+            return [(8 + side * (x - 8), glass.high * (1 - y if is_sign else y)) for x, y in points]
+        glass.shape('7a4c0c', there([(2.35, 0), (4.6, 0), (4.6, 0.96), (3.9, 0.96)]))
+        glass.shape('f8a840', there([(2.65, 0.04), (4.42, 0.04), (4.42, 0.86), (3.97, 0.86)]))
+        glass.shape('ffd890', there([(3.3, 0.12), (4.1, 0.12), (4.1, 0.6), (3.9, 0.6)]))
+        x, y = there([(1.75, 0.70)])[0]
+        glass.disc('32327a', x, y, 0.64)
+        glass.disc('f8f8f8', x, y, 0.48)
+
+
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'game/pictures'
     # In the order of sArcadeFront
-    looks = ((TURQUOISE, runes, awning), (PINK, suns, low_suns), (RED, wedges, pennants), (GREEN, flames, small_flames), (PURPLE, letters, rays))
+    looks = ((TURQUOISE, runes, awning), (PINK, suns, low_suns), (RED, wedges, pennants), (GREEN, flames, small_flames), (PURPLE, letters, rays),
+             (LILAC, lambda glass: squares(glass, True), lambda glass: squares(glass, False)))
     for name, high, which in (('sNovaArcade_Marquee', SIGN, 1), ('sNovaArcade_Strip', STRIP, 2)):
         row = Image.new('RGBA', (WIDE * FINE * len(looks), high * FINE))
         for i, look in enumerate(looks):

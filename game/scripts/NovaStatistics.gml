@@ -57,7 +57,7 @@ function NovaStatistics_List() {
     return [
         {name: "What is sent", parts: [
             {name: "Always", text: "The version of the game, your language, the size of the screen, the quality of the picture, the names of the graphics chip and of the system, and the time."},
-            {name: "At the start", text: "How long the game took to open and whether it broke off the last time. Roughly, when you last played and how many adventures there were. Your settings for picture and vibration. Keys, touch or which kind of controller."},
+            {name: "At the start", text: "How long the game took to open and whether it broke off the last time. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, touch with stick or D-pad, or which kind of controller."},
             {name: "On the way", text: "Which floors and houses you visit, how smoothly they run and for how long. Hero, bonus, challenges, bosses, tents, shops, machines, and what ended it."},
             {name: "Installing", text: "Whether the original and updates arrived, or one word for what went wrong."}
         ]},

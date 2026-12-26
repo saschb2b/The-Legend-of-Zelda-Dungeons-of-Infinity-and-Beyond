@@ -33,15 +33,41 @@ function NovaPadGlass_Draw(state, chosen, x, y, width, height) {
     NovaPad_DrawScreen(state, chosen, x + (middle - middle_x) * size, y + ((from_y + to_y) / 2 - middle_y) * size, room * size - 8, (to_y - from_y) * size - 8);
 }
 
+// The D-pad, or the ring and the knob of the stick. `size` is how far it goes from its middle
+function NovaPadGlass_DrawWay(x, y, size, stick, colour, line, alpha) {
+    static cross = NovaPen_Cross(0, 0, 1);
+    static circle = NovaPen_Circle(0, 0, 1);
+    if (!stick) {
+        NovaPen_Stroke(cross, x, y, size, 1, line, colour, alpha);
+        return;
+    }
+    NovaPen_Stroke(circle, x, y, 0.9 * size, 1, line, colour, 0.7 * alpha);
+    NovaPen_Stroke(circle, x, y, 0.4 * size, 1, line, colour, alpha);
+}
+
+// What Options > Controls says about them, in units of the page around (x, y): so large and so clear they are over the hero
+function NovaPadGlass_DrawWish(row, x, y) {
+    var wish = global.NovaTouchWish, size = 0.8 + 0.05 * wish.size, alpha = wish.clear < 5 ? lerp(0.12, 0.6, wish.clear / 5) : lerp(0.6, 1, wish.clear / 5 - 1);
+    if (row == "touch_way") {
+        NovaPadGlass_DrawWay(x, y, 27, wish.way == 1, NovaGold, 1.6, 1);
+        return;
+    }
+    // As they lie on the glass, where X is at the left
+    static buttons = [[gp_face2, 1, 0], [gp_face1, 0, 1], [gp_face3, -1, 0], [gp_face4, 0, -1]];
+    for (var i = 0; i < 4; i++) {
+        var button = buttons[i];
+        NovaUI_ButtonPicture(NovaGlyph({__type: "gamepad button", __value: button[0]}), x + 17 * size * button[1], y + 17 * size * button[2], 21 * size, NovaCream, alpha);
+    }
+}
+
 // (x, y) is its middle
 function NovaPadGlass_DrawButton(button, x, y, width, height, chosen) {
     static letters = [gp_face2, gp_face1, gp_face3, gp_face4];
-    static cross = NovaPen_Cross(0, 0, 1);
     var colour = chosen ? NovaGold : NovaPadInk, line = chosen ? 1.8 : 1;
     if (button <= NovaTouch.Y) {
         var place = NovaPad_Place(letters[button]);
         if (chosen) NovaUI_ButtonPicture(NovaGlyph({__type: "gamepad button", __value: letters[button]}), x, y, 1.2 * width, NovaGold, 1);
         else NovaUI_ButtonPicture(NovaGlyph_Line(place), x, y, 1.1 * width, c_white, 0.9);
-    } else if (button == NovaTouch.Pad) NovaPen_Stroke(cross, x, y, 0.42 * width, 1, line, colour, 0.85);
+    } else if (button == NovaTouch.Pad) NovaPadGlass_DrawWay(x, y, 0.42 * width, global.NovaTouchWish.way == 1, colour, line, 0.85);
     else NovaPen_Stroke(NovaPen_Block(0, 0, width, height, 0.35 * height), x, y, 1, 1, line, colour, chosen ? 1 : 0.7);
 }

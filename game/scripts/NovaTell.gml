@@ -123,7 +123,7 @@ function NovaTell_Start() {
         adventures += NovaPlayer_Stat(i, Stat.GamesPlayed);
     }
     var control = "keys";
-    if (NovaTouch_There()) control = "touch";
+    if (NovaTouch_There()) control = global.NovaTouchWish.way == 1 ? "touch-stick" : "touch-pad";
     else if (NovaPad_Expected() || input_profile_get() == "gamepad") control = ["", "nintendo", "xbox", "playstation", "steam"][NovaPad_Family()];
     NovaTell_Event("start", {
         days: NovaTell_Days(days),

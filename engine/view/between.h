@@ -14,6 +14,7 @@
 #include "view/camera.h"
 #include "view/stage.h"
 #include "view/things.h"
+#include "view/turn.h"
 
 namespace beyond {
 
@@ -46,6 +47,7 @@ private:
         double left = 0, top = 0;      // and where that begins
         double x = 0, y = 0;           // the game's place of it
         double middle = 0, foot = 0, aside = 0, row = 0, z = 0;
+        Turn turn;
     };
     Known describe(const Stand& stand) const;
     static Way way_between(const Known& last, const Known& now, int steps);
@@ -56,7 +58,12 @@ private:
     const Graphics& graphics_;
     std::vector<Known> known_, last_;
     std::vector<Way> ways_;       // of the stands, in their order
-    std::vector<Spot> spots_;     // and where they are
+    struct Kept {
+        Spot spot;
+        Turn turn;
+    };
+    std::vector<Turn> turns_;     // and how they were turned
+    std::vector<Kept> kept_;      // where they are, and how they are turned now
     TiltedCamera camera_, last_camera_;
     Stage newest_, last_stage_, stage_;
     bool has_last_ = false, is_back_ = false;

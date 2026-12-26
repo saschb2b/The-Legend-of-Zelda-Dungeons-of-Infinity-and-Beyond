@@ -13,7 +13,7 @@
 #macro NovaSidesLightRows 8  // of the light in each bar beside the picture
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, docked: undefined};
 }
 
 function NovaSides_Free() {
@@ -128,11 +128,19 @@ function NovaSides_Light(layout) {
 function NovaSides_Fit(world, height) {
     var scale = NovaStatus_Scale({world_x: world.w / 256, world_y: world.h / 224});
     if (world.x < (NovaSidesWidth + 6) * scale) return 0;
-    var free = NovaSides_FreeRows(height);
-    return free[1] - free[0] >= (NovaSidesHeight + 4) * scale ? NovaSidesHeight : NovaSidesShort;
+    var free = NovaSides_FreeRows(height), rows = (free[1] - free[0]) / scale;
+    if (rows >= NovaSidesHeight + 4) return NovaSidesHeight;
+    return rows >= 0.75 * (NovaSidesShort + 4) ? NovaSidesShort : 0;
 }
 
-function NovaSides_FreeRows(height) { return NovaTouch_Free([NovaTouch.L, NovaTouch.R, NovaTouch.Pad, NovaTouch.Y], height); }
+// Beside the picture they stand by themselves, but over it only when somebody asks for them. So they close when that room goes, because the buttons on the glass
+// have got larger or a tablet was turned, and come back with it (oGame's Create says how it begins)
+function NovaSides_Follow(layout) {
+    if (Sides.docked != undefined && Sides.docked != layout.docked) global.Users[global.UserIndex].Prefs[Pref.HUD] = layout.docked;
+    Sides.docked = layout.docked;
+}
+
+function NovaSides_FreeRows(height) { return NovaTouch_Free([NovaTouch.L, NovaTouch.R, NovaTouch.Pad, NovaTouch.Y], height, NovaTouchUse.Play); }
 
 // `open` is whether the player wants to see them
 function NovaSides_Draw(layout, open, there) {
@@ -158,7 +166,11 @@ function NovaSides_Draw(layout, open, there) {
     var x = 0;
     var y = 0;
     if (sides.height == layout.sides) {
-        var free = NovaSides_FreeRows(layout.screen_height);
+        // Between large buttons they get a little smaller, until there is no room for them at all
+        var free = NovaSides_FreeRows(layout.screen_height), fits = min(1, (free[1] - free[0]) / scale / (sides.height + 4));
+        scale *= fits;
+        width /= fits;
+        bar /= fits;
         x = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
         y = ((free[0] + free[1]) / scale - sides.height) / 2;
     } else {
@@ -170,7 +182,7 @@ function NovaSides_Draw(layout, open, there) {
         height /= fits;
         x = max(5, bar / fits - NovaSidesWidth + 34);
         // Between the buttons that lie over the picture
-        if (layout.touch) x = max(x, 2 + (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height)) / 2 / scale);
+        if (layout.touch) x = max(x, 2 + (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height, NovaTouchUse.Play)) / 2 / scale);
         x -= 24 * (1 - part);
         y = max(top / fits, (height - NovaSidesHeight) / 2);
     }

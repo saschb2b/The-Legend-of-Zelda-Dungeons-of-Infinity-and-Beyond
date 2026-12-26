@@ -762,13 +762,13 @@ sprite sNovaArcade_Marquee
   size 96 24
   origin 0 0
   box 0 0 95 23
-  pictures 5 pictures/sNovaArcade_Marquee.png
+  pictures 6 pictures/sNovaArcade_Marquee.png
 
 sprite sNovaArcade_Strip
   size 96 18
   origin 0 0
   box 0 0 95 17
-  pictures 5 pictures/sNovaArcade_Strip.png
+  pictures 6 pictures/sNovaArcade_Strip.png
 
 # What stands in the hall of the arcade: tools/arcade_pictures.py and tools/arcade_house.py paint it, scripts/NovaArcadeHall.gml says where
 sprite sNovaArcade_Pinball

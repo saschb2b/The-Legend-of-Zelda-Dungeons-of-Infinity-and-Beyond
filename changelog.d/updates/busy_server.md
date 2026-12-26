@@ -1,0 +1,1 @@
+- **In the browser the first start waits when PortMaster is busy.** In a school, a train or wherever many people share one address it gave up after a few seconds. Now it goes on by itself, for up to two minutes, and keeps what has already come.

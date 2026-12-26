@@ -27,7 +27,7 @@ double mix(double a, double b, double part) { return a + (b - a) * part; }
 HdView::HdView(World& world, Drawing& drawing, Picture& picture)
     : world_(world), drawing_(drawing), graphics_(drawing.graphics), picture_(picture), shaders_(drawing.graphics), rooms_(world, drawing.graphics),
       games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_), stairwell_(drawing.graphics, shaders_, world, rooms_),
-      effects_(world, drawing, rooms_, lighting_),
+      effects_(world, drawing, rooms_, lighting_, &tossing_),
       scene_(drawing.graphics, shaders_, rooms_), workshop_(shaders_, rooms_, scene_.plants(), scene_.shades(), scene_.returned(), scene_.skins()),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), wanted_(world.memory.names.number("NovaHDView")),
       wanted_quality_(world.memory.names.number("NovaHDQuality")), blur_(world.memory.names.number("NovaHDBlur")),
@@ -128,6 +128,7 @@ void HdView::set_detail(Graphics::Detail detail) {
 }
 
 void HdView::fit(int surface) {
+    graphics_.set_fleeting(surface);
     graphics_.set_detail(surface, detail_);
     graphics_.set_bright(surface, graphics_.is_bright(picture_.application_surface()));
 }
@@ -141,6 +142,7 @@ void HdView::open(Quality quality) {
     shaders_.choose(quality_);
     rooms_.use_leaves(is_full(quality_));
     scene_.open(quality_);
+    scene_.lay_anew();
     workshop_.clear();
     workshop_.measure(choice.on());
     effects_.open(quality_, shaders_.noise());
@@ -154,6 +156,7 @@ void HdView::close() {
     lighting_.clear();
     staging_.clear();
     effects_.clear();
+    tossing_.clear();
     between_.clear();
     signs_.clear();
     stairwell_.close();
@@ -201,6 +204,7 @@ bool HdView::begin_view() {
     if (jumped_) {
         lighting_.clear();
         effects_.clear();
+        tossing_.clear();
         between_.clear();
         signs_.clear();
     }
@@ -377,7 +381,7 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
             if (drawn.piece == Things::kItself) things_.add(instance, stand, stands_);
             else if (drawn.piece == Things::kGear) things_.add_gear(stand, stands_);
             else if (drawn.piece == Things::kLink) things_.add_link(stand, drawn.sprite, drawn.x, drawn.y, drawn.below, stands_);
-            else if (drawn.piece == Things::kPart) things_.add_part(stand, drawn.sprite, drawn.x, drawn.y, stands_);
+            else if (drawn.piece == Things::kPart) things_.add_part(instance, stand, drawn.sprite, drawn.x, drawn.y, stands_);
             else stands_.push_back(guest);
         }
     }
@@ -410,7 +414,7 @@ bool HdView::leave_out(int sprite, double x, double y) {
     if (effects_.hides(sprite)) return true;
     if (!type_) return false;
     if (type_->strung || type_->hovers) turn_to(Things::kLink, sprite, x, y);
-    else if (things_.is_part(sprite)) turn_to(Things::kPart, sprite, x, y);
+    else if (things_.is_part(*type_, sprite)) turn_to(Things::kPart, sprite, x, y);
     else turn_to(guest_ >= 0 && sprite == guest_ ? Things::kGuest : things_.is_gear(*type_, sprite) ? Things::kGear : Things::kItself);
     return draw_cutting() && sprite == guest_;
 }
@@ -495,6 +499,7 @@ void HdView::darken(double much) {
 void HdView::end() {
     if (floor_ == Atlas::kPlaces) over_.push_back(graphics_.end_recording());
     if (part_.glides) Between::number(stands_);
+    tossing_.move(stands_, scene_.camera, effects_.passed());
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) {
         return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order;
     });
@@ -502,7 +507,8 @@ void HdView::end() {
     lighting_.guests = effects_.lamps();
     lighting_.see_over(scene_.camera.rim());
     lighting_.update(scene_.camera.x, scene_.camera.y, time_, staging_.stage(), passed_);
-    lighting_.screens.update(stands_, static_cast<double>(time_), lighting_.open());
+    constexpr float kByLamplight = 0.4f;  // the sun outshines a screen more than lamps do
+    lighting_.screens.update(stands_, static_cast<double>(time_), lighting_.open() * (lighting_.is_last_evening() ? kByLamplight : 1));
     focus();
     jumped_ = false;
     if (!part_.glides) between_.clear();

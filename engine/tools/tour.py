@@ -9,6 +9,8 @@ tour.py --size 640x480          at this size. --quality 0 for the flat view
 tour.py --touch 3               with a finger on the buttons of a phone instead of a gamepad, 2400x1080 if no size is given. 3 is how many
                                 pixels one unit of its display has. --touch 2 --size 1280x720 is a shorter phone, and
                                 --touch 3:0:141:0:102 --size 1170x2532 one that is held upright and has a notch
+tour.py --touch 3 --glass pad:150   the same with buttons that somebody has chosen: the D-pad (pad) or the stick, and their size in percent.
+                                Without it they are as a new player has them
 tour.py --list                  the walks and their pictures
 
 A walk is a line of words, one after the other:
@@ -17,7 +19,8 @@ A walk is a line of words, one after the other:
   2A 2START     the same on a second gamepad, one for the PlayStation. Walks with this and the next three are not for --touch
   ESCAPE CTRL   a key: also ALT, ENTER, SHIFT, TAB, SPACE, BACK, F1, PGUP, PGDN, M, Z, the arrows as UP, DOWN, LEFT and RIGHT, and every letter as w or k.
                 A walk with nothing but keys has no gamepad beside them
-  110,197       a finger on this place of a page, in its units (docs/MENUS.md). 60,180>60,90~20 slides from there to the second one in 20 steps
+  110,197       a finger on this place of a page, in its units (docs/MENUS.md). 60,180>60,90~20 slides from there to the second one in 20 steps, and
+                60,180>60,90~20@name takes a picture before it leaves
   OFF~40        the gamepad is switched off for so many steps
   TAP           a finger on the picture, where no button is. A gamepad presses A
   +40           waits so many steps
@@ -42,7 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'engine/tools'), str(ROOT / 'engine/tests')]
 from bad_server import BadServer  # noqa: E402
-from scene import film, options, sheet  # noqa: E402
+from scene import NEEDS_EVERY_PICTURE, every_picture, film, options, sheet  # noqa: E402
 
 BUTTONS = {'B': 0, 'A': 1, 'TAP': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15, 'OFF': 16}
 KEYS = {'BACK': 8, 'TAB': 9, 'ENTER': 13, 'ESCAPE': 27, 'SPACE': 32, 'PGUP': 33, 'PGDN': 34, 'LEFT': 37, 'UP': 38, 'RIGHT': 39, 'DOWN': 40, 'M': 77, 'Z': 90, 'F1': 112,
@@ -77,6 +80,10 @@ HANDS = '''=Room {begin} =menu_home_row_0 =signs_J_K_L_TAB,_ENTER_ESC; {down} =r
         {map} +10 =map {map} +10 =playing {status} +10 =playing {status} +10 =playing ESCAPE +8 =pause_row_0 {down} =row_1 {yes} =pause_options {after} =options_Display {before} =options_Game {no} =pause_row_1 {no} +10 =playing
         [save 4] +320 =playing {down}~4 {right}~80 +20 {act} +60 =dialogue_asks_0 @question {asked} +20 =playing {act} +60 {right} {left} {act} +90 =saved_row_0 @saved {yes} +20 =playing'''
 def NO_LIFT(walk): return walk.replace('_lift;', ';').replace('_throw;', ';')  # the flat view has no hint for that
+# On the glass the options say first how one moves there, how large and how clear the buttons are. Who comes back stands on the row from before
+def ON_GLASS(walk):
+    walk = walk.replace('=options_Controls_row_0 A', '=options_Controls_row_0 down*3 A', 1)
+    return walk.replace('=options_Controls_row_0 A', '=options_Controls_row_3 A').replace('=Controls_row_0', '=Controls_row_3')
 
 
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '
@@ -214,20 +221,26 @@ WALKS = {
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
         365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
-    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. These four are only played when one asks for them
+    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. These five are only played when one asks for them
     'taps-phone': ('book', MENU, '''
         +20 @home 80,165 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,128 =Display_row_2_at_5 @marked 60,167>60,89~24 +20 =Display_row_2_at_5 @pulled 60,128 =Display_row_5_at_1 @below
         60,190>60,60~8 +40 =Display_row_5_at_1 @thrown 60,196 =Display_row_8_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_8_at_0 @first 60,89 =Display_row_1_at_3 218,89 =Display_row_1_at_4
         218,167>218,120~20 +20 =Display_row_1_at_4 down =Display_row_2_at_5
-        169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0 @controls
-        60,48 =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
-        425,-16 =options_Controls_row_0 425,-16 =menu_home_row_3 80,128 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 425,-16 =menu_home_row_2
+        169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
+        151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
+        60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
+        60,167 =Controls_row_3 60,167 =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
+        425,-16 =options_Controls_row_3 425,-16 =menu_home_row_3 80,128 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 425,-16 =menu_home_row_2
         80,91 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
         262,150 =setup_row_2_with_0-1-1101 @second-quest 45,150 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
         425,-16 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_3_with_0-1-1201'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
         SELECT +12 @pause 110,129 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,164 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,58 =pause_options_Game_row_0 425,-16 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
+    # Somebody makes the buttons larger over the game, which is seen meanwhile, takes the D-pad, and has everything as before with Defaults
+    'taps-phone-glass': (None, play(0, 6), '''[room 3] [clear] +20 @before SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 151,48 =Controls_row_0_at_0 @way
+        60,89 =Controls_row_1_at_4 148,89>196,89~50@size-dragged =Controls_row_1_at_14 @size 60,128 =Controls_row_2_at_5 161,128>196,128~50@clear-dragged =Controls_row_2_at_10 @clear 425,-16 =pause_row_1 110,22 +12 =playing @after
+        SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_0 X =asks_row_0 @asks down A =options_Controls_row_0_at_1 @defaults B B +12 =playing @again'''),
     # The answers there take a finger as far as their edges, and one that slides away has said nothing
     'taps-phone-answers': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 262,225>196,225~20 =dialogue_asks_0 413,-25 +20 =playing
         A +60 =dialogue_asks_0 452,8 +20 =playing A +60 =dialogue_asks_0 293,209 +20 =playing A +60 =dialogue_asks_0 232,241 +20 =playing =rupees_347 A +60 =dialogue_asks_0 165,241 +200 =rupees_267
@@ -397,7 +410,7 @@ WALKS = {
 }
 # Runs of versions that are out, from tests/players/VERSION: in the middle of a floor after a tent, with full bags, with a curse, with every challenge, of
 # several players. Whoever changes what a run holds sees here whether they still go on
-VERSIONS = ('3.0.0-beta.1', '3.0.0-beta.2')
+VERSIONS = ('3.0.0-beta.1', '3.0.0-beta.2', '3.0.0-beta.3')
 RUNS = {
     'tent': '=home_row_0_Continue A +300 =hearts_6/6_rupees_87 @playing START +8 =inventory_page_1 @items B +10 =playing',
     'bags': '=home_row_0_Continue A +300 =hearts_16/16_rupees_612 START +8 =inventory_page_1 @items L @gear B +10 Y +10 =map B +10 =playing',
@@ -600,8 +613,11 @@ def read(text, at):
         elif word == '>':
             last = at
         elif ',' in word:
+            word, _, picture = word.partition('@')
             places, _, held = word.partition('~')
             presses.append((at, tuple(map(float, re.split('[,>]', places))), at + int(held or PRESS)))
+            if picture:
+                pictures[picture] = presses[-1][2] - 1
             at += 2 * PACE + int(held or 0)
         else:
             names, times, held = re.fullmatch(r'([^*~]+)(?:\*(\d+))?(?:~(\d+))?', word).groups()
@@ -617,7 +633,9 @@ def start(given, saves, steps, commands):
     and treasures, and everything would lie elsewhere, so it is always another day."""
     saves.mkdir(parents=True, exist_ok=True)
     (saves / 'nova-stage.txt').write_text('\n'.join(['1 set global NovaSeasons 0', *commands]) + '\n')
-    (saves / 'options.ini').write_text(options(given.quality, 5))
+    way, _, size = given.glass.partition(':')
+    glass = f'[Controls]\r\nTouchStick="{int(way == "stick")}"\r\nTouchSize="{size or 100}"\r\n' if way else ''
+    (saves / 'options.ini').write_text(options(given.quality, 5) + glass)
     call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
             '--seed', '6', '--screen', given.size, '--steps', str(steps), *given.more]
     return call + (['--touch', given.touch] if given.touch else [])
@@ -629,10 +647,11 @@ def play_and_listen(call, data):
 
 
 def fingers(given, folder):
-    """Where the buttons lie on this touch screen, in pixels of the window, and for `page` how large its units are. The game's part of it has 16:9 and
-    lies in its middle. An upright window gives it 4:3, the buttons are below it, and both together lie there, or below a notch."""
+    """Where a finger beside all buttons lies on this touch screen, in pixels of the window (`TAP`), and a page, and how large its units are (`page`). The
+    game's part of it has 16:9 and lies in its middle. An upright window gives it 4:3, the buttons are below it, and both together lie there, or below a
+    notch. The program itself finds the buttons."""
     _, told = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
-    places = {name: (float(x), float(y), float(width)) for name, x, y, width in re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+)', re.search(r'\[stage\] 30 (.*)', told)[1])}
+    x, y, unit = map(float, re.search(r'\[stage\] 30 .*page ([-\d.]+) ([-\d.]+) ([-\d.]+)', told).groups())
     width, height = map(int, given.size.split('x'))
     left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
     if height >= width:
@@ -640,18 +659,14 @@ def fingers(given, folder):
         buttons = min(height * 0.52, density * 430)
         high = min(width * 3 / 4, height - buttons)
         left, top = (width - high * 4 / 3) / 2, max(notch, (height - high - buttons) / 2)
-    x, y, unit = places.pop('page')
-    page = (left + x, top + y, unit)
-    x, y, wide = places.pop('pad')
-    places |= {'up': (x, y - wide * 0.3), 'down': (x, y + wide * 0.3), 'left': (x - wide * 0.3, y), 'right': (x + wide * 0.3, y)}
-    places['TAP'] = (width / 2 - left, height / 3 - top)
-    return {name: (round(left + place[0]), round(top + place[1])) for name, place in places.items()} | {'page': page}
+    return {'page': (left + x, top + y, unit), 'TAP': f'{round(width / 2)}:{round(height / 3)}'}
 
 
 def listen(given, server, wanted):
     """What the statistics have sent to this server, compared with what they should. The last of it comes when the program has ended already."""
     view = ('flat', 'low', 'medium', 'high', 'best')[given.quality]
-    wanted = [line.strip().replace('PAD', 'touch' if given.touch else 'nintendo').replace('VIEW', view) for line in wanted.strip().splitlines()]
+    hands = ('touch-pad' if given.glass.startswith('pad') else 'touch-stick') if given.touch else 'nintendo'
+    wanted = [line.strip().replace('PAD', hands).replace('VIEW', view) for line in wanted.strip().splitlines()]
     for _ in range(30):
         events = [one['payload'] for _, _, text in server.sent for one in json.loads(text)]
         if len(events) >= len(wanted):
@@ -673,7 +688,7 @@ def listen(given, server, wanted):
 
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
-    presses, commands, pictures, answers, seen, steps = read(text, at)
+    presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at)
     shutil.rmtree(folder, ignore_errors=True)
     saves = folder / 'saves'
     if saves_of and '/' in saves_of:
@@ -700,7 +715,7 @@ def walk(given, name, folder):
             pixels = [f'{(top if i % 2 else left) + number * scale:.0f}' for i, number in enumerate(place)]
             touches.append(':'.join([str(down), *pixels[:2], str(up), *pixels[2:]]))
         elif given.touch:
-            touches.append(f'{down}:{given.fingers[place][0]}:{given.fingers[place][1]}:{up}')
+            touches.append(f'{down}:{given.fingers.get(place, place)}:{up}')
     call += ['--fingers', ','.join(touches)] if touches else []
     if not given.touch:
         pressed = [f'{down}:{BUTTONS[name]}:{up}' for down, name, up in presses if name in BUTTONS]
@@ -726,6 +741,8 @@ def walk(given, name, folder):
         code, told = film([*call, '--film', f'{seen[0]}:{seen[1]}', '-', str(given.data)], given.size, 1, folder)
     else:
         code, told = play_and_listen(call, given.data)
+    if code == NEEDS_EVERY_PICTURE and '--every-picture' not in given.more:
+        return walk(argparse.Namespace(**vars(given) | {'more': [*given.more, '--every-picture']}), name, folder)
     return judge(given, folder, code, told, answers, pictures) + (listed(folder, told) if name == 'app-list' else []), steps
 
 
@@ -758,6 +775,7 @@ def main():
     parser.add_argument('--size')
     parser.add_argument('--quality', type=int, default=3)
     parser.add_argument('--touch', metavar='PIXELS')
+    parser.add_argument('--glass', metavar='WAY:PERCENT', default='')
     parser.add_argument('--pictures', action='store_true')
     parser.add_argument('--film', action='store_true')
     parser.add_argument('--across', type=int, default=3)
@@ -777,6 +795,8 @@ def main():
     given.build = given.build.resolve()
     given.size = given.size or ('2400x1080' if given.touch else '640x480')
     given.program = given.program or given.build / 'beyond'
+    if not given.pictures and not given.film:  # nobody looks at anything, so this looks for what breaks
+        given.more = [*every_picture(given.program), *given.more]
     out = given.out or given.build / 'tour'
     others = (set(FLAT) if given.quality == 0 else set(FLAT.values())) | {name for name in WALKS if name.startswith('taps-phone')}
     if given.touch:

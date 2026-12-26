@@ -202,6 +202,8 @@ void WallFaces::find_steps() {
             wall.far = steps.rows == Walls::kLowRows ? Walls::kLowRows * kTile - kCut : 0;
             wall.storey = walls_.is_lower() ? CellGrid::kLower : CellGrid::kUpper;
             if (!find_side(steps, -1) || !find_side(steps, 1) || steps_.size() >= 255) continue;
+            steps.crown = wall;
+            for (int i = 0; i < steps.side_count; i++) steps.turns[i] = !ends_crown(steps, steps.sides[i].way);
             steps_.push_back(steps);
             for (int y = 0; y < steps.rows; y++) {
                 for (int x = steps.first; x <= steps.last; x++) step_of_[static_cast<size_t>((row + y) * walls_.width() + x)] = static_cast<uint8_t>(steps_.size());
@@ -251,6 +253,19 @@ bool WallFaces::find_side(Steps& steps, int side) const {
     return true;
 }
 
+// Where a high wall goes on from its corner, that has its outer side further in than a low one would have. So the crown does not turn there, or its end
+// would stand out beside that wall: it goes straight on to it.
+bool WallFaces::ends_crown(Steps& steps, WallCourses::Way way) const {
+    const int side = way == WallCourses::kEast ? 1 : -1, row = steps.row + steps.rows, corner = side > 0 ? steps.last : steps.first;
+    int beside = corner;
+    while (walls_.kind(beside, row) == Walls::kHigh) beside -= side;
+    const double at = side > 0 ? room_x(beside + 1) + kCut : room_x(beside) - kCut;
+    if (beside == corner || !ends(beside, row) || at <= steps.crown.from || at >= steps.crown.to) return false;
+    (side > 0 ? steps.crown.to : steps.crown.from) = at;
+    (side > 0 ? steps.crown.last : steps.crown.first) = {};
+    return true;
+}
+
 // The dark below their first stones, some of which have sunk back
 void WallFaces::add_bed(int row, double from, double to) {
     constexpr double kDeep = 5, kDark = 0.1, kLit = 0.4;
@@ -282,10 +297,13 @@ bool WallFaces::add_steps(int column, int row, bool top) {
         else if (row - steps.row < kRising) courses_->add_part(run, row - steps.row, kRising, from, to, steep_);
         if (!top && row - steps.row == kRising - 1) courses_->add_cracks(run, from, to, steep_);
     };
-    add_run(steps.wall, column == steps.first ? steps.wall.from - kPast : room_x(column), last == steps.last ? steps.wall.to + kPast : room_x(last + 1));
+    add_run(top ? steps.crown : steps.wall, column == steps.first ? steps.wall.from - kPast : room_x(column), last == steps.last ? steps.wall.to + kPast : room_x(last + 1));
     for (int i = 0; i < steps.side_count; i++) {
         const WallCourses::Run& side = steps.sides[i];
-        if (side.way == WallCourses::kWest ? column == steps.first : last == steps.last) add_run(side, side.from - kPast, side.to + kPast);
+        if (side.way == WallCourses::kWest ? column != steps.first : last != steps.last) continue;
+        // Beside a high wall that goes on there, its highest course ends with the outer side of this one.
+        const bool cut = !steps.turns[i] && row - steps.row == kRising - 1;
+        if (!top || steps.turns[i]) add_run(side, side.from - kPast, cut ? steps.wall.line + steps.wall.far : side.to + kPast);
     }
     return true;
 }

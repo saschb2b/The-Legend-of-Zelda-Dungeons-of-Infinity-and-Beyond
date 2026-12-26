@@ -6,6 +6,8 @@
 #include "view/flora.h"
 #include "view/read.h"
 #include "view/stage.h"
+#include "view/tossing.h"
+#include "world/world.h"
 
 namespace beyond {
 
@@ -368,6 +370,19 @@ void Effects::let_snow(const Particle& middle, const Particle& foot) {
     }
 }
 
+// How the pieces go on of what breaks there: the way in which it flew, or away from the player if he stands beside it.
+void Effects::push(Particle& middle, double x, double y) const {
+    constexpr double kKept = 0.3, kStruck = 0.4, kReach = 34;
+    Vector way = tossing_ ? tossing_->flight_at(x, y) * kKept : Vector{};
+    const Instance* const link = world_.first(link_);
+    if (way.x == 0 && way.y == 0 && link) {
+        const Vector from{x - link->x, y - link->y, 0};
+        if (length(from) < kReach) way = unit(from) * kStruck;
+    }
+    middle.across = static_cast<float>(way.x);
+    middle.down = static_cast<float>(way.y);
+}
+
 bool Effects::watch_pot(Sight& sight) {
     // Of sPotExplosion: what a bone leaves that hits something, and the pendant that brings the player back, the clay pot, and the golden skull.
     // On the 25th of December snow globes stand in place of the pots, and the first is theirs as well.
@@ -385,6 +400,7 @@ bool Effects::watch_pot(Sight& sight) {
         let_snow(middle, foot);
         middle.strength = 0.82f;  // one sees through its glass
     }
+    push(middle, sight.x, sight.row);
     const Colour(&drawn)[3] = is_globe ? kGlass : is_white ? kWhite : index < 2 ? kClay : kSkull;
     const Colour colours[3] = {as_there(middle, drawn[0], Matter::kClay), as_there(middle, drawn[1], Matter::kClay), as_there(middle, drawn[2], Matter::kClay)};
     // The four large pieces that one knows from the game fly to the corners. Three of a pot show their two glazes first.
@@ -395,8 +411,8 @@ bool Effects::watch_pot(Sight& sight) {
         piece.seed = is_white ? kOneTone[i] : kOwn[i];
         piece.size = between(3.4f, 4.0f);
         piece.flips = around(0, 0.06f);
-        piece.across *= 0.75f;
-        piece.down *= 0.9f;
+        piece.across = middle.across + (piece.across - middle.across) * 0.75f;
+        piece.down = middle.down + (piece.down - middle.down) * 0.9f;
         piece.up = between(1.1f, 1.7f);
         piece.weight = 0.13f;
         piece.colour = piece.last = colours[is_white ? i % 2 : 0];
@@ -424,10 +440,11 @@ bool Effects::watch_bush(Sight& sight) {
     const bool is_fine = !blooms && plant.form == LeafForm::kSprig;
     Particle middle = at(sight, sight.instance->x, sight.instance->y + kFoot - kMiddle, kMiddle);
     middle.depth.level = middle.depth.low ? kLevelLower : kLevelUpper;
-    // The four large ones that one knows from the game drift apart and turn. The small ones are what else it is made of.
+    push(middle, sight.x, sight.row);
+    // The four large ones that one knows from the game drift apart and turn. The small ones are what else it is made of. A petal is never as large as a leaf.
     constexpr int kLarge = 4;
-    constexpr float kLong = 4.6f;
-    constexpr Colour kGreen{0.045f, 0.25f, 0.11f}, kPetal{0.74f, 0.76f, 1.02f};
+    constexpr float kLong = 4.6f, kPetalLong = 2.5f, kPetalUsual = 1.75f;
+    constexpr Colour kGreen{0.045f, 0.25f, 0.11f}, kPetal{0.50f, 0.47f, 0.84f};
     for (int i = 0; i < kLarge; i++) {
         const float way = kRound * (static_cast<float>(i) + around(0, 0.5f)) / kLarge;
         Particle leaf = middle;
@@ -435,11 +452,11 @@ bool Effects::watch_bush(Sight& sight) {
         leaf.x += std::cos(way) * kWide * 0.7f;
         leaf.y += std::sin(way) * kWide * 0.4f;
         leaf.z += between(3, 9);
-        leaf.across = std::cos(way) * between(0.35f, 0.7f);
-        leaf.down = std::sin(way) * between(0.2f, 0.45f);
+        leaf.across = middle.across + std::cos(way) * between(0.35f, 0.7f);
+        leaf.down = middle.down + std::sin(way) * between(0.2f, 0.45f);
         leaf.up = between(0.9f, 1.7f);
         const Colour own = colour_of(flora, blooms ? kVioletColours : plant.colours, kSunny);
-        add_leaf(leaf, kLong * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), false, kTells);
+        add_leaf(leaf, (blooms ? kPetalLong : kLong) * between(0.9f, 1.1f), mix(blooms ? kPetal : kGreen, own, 0.2f), blooms ? Leaf::kPetal : Leaf::kWhole, kTells);
     }
     for (int i = many(is_fine ? 34 : 22); i > 0; i--) {
         const bool is_petal = blooms && i % 4 != 0;
@@ -452,12 +469,12 @@ bool Effects::watch_bush(Sight& sight) {
         leaf.x += std::cos(way) * far * kWide;
         leaf.y += std::sin(way) * far * kWide * 0.6f;
         leaf.z += around(1, 5);
-        leaf.across = std::cos(way) * fast + around(0, 0.2f);
-        leaf.down = std::sin(way) * fast * 0.7f;
+        leaf.across = middle.across + std::cos(way) * fast + around(0, 0.2f);
+        leaf.down = middle.down + std::sin(way) * fast * 0.7f;
         leaf.up = between(0.3f, 1.6f);
         const float wide = is_fine ? 0.62f : std::clamp(half_width_of(flora, colours) / kUsual, 0.75f, 1.3f);
-        const float size = kLeaf * wide * (i % 3 ? between(0.85f, 1.15f) : between(0.35f, 0.6f));
-        add_leaf(leaf, size, mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned), i % kTwigs == 0);
+        const float size = (is_petal ? kPetalUsual : kLeaf * wide) * (i % 3 ? between(0.85f, 1.15f) : between(0.35f, 0.6f));
+        add_leaf(leaf, size, mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned), i % kTwigs == 0 ? Leaf::kTwig : is_petal ? Leaf::kPetal : Leaf::kWhole);
     }
     return false;
 }

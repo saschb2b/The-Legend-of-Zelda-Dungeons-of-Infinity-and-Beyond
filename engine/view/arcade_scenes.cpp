@@ -22,9 +22,10 @@ constexpr Part kCast[] = {
     {"sZerberk_Robot_Walking_Left", 0, 0, 0, 0}, {"sZerberk_Robot_Destroyed", 0, 0, 0, 0}, {"sZerberk_Laser", 0, 0, 0, 0},
     {"sPoker_Cards", 0, 0, 0, 0}, {"sPoker_CardBack", 0, 0, 0, 0}, {"sVideoGame_Font2", 0, 0, 0, 0},
     {"sMineCart_Up", 0, 0, 0, 0}, {"sMineCart_Dwarf_Up", 0, 0, 0, 0}, {"sNovaArcade_Print", 0, 0, 0, 0},
+    {"sArcade_Mothula_Symbols", 0, 0, 0, 0}, {"sArcade_Mothula_Symbols", 0, 0, 18, 32}, {"sArcade_Mothula_Symbols", 18, 0, 12, 32},
 };
 static_assert(std::size(kCast) == ArcadeScenes::kActors);
-constexpr const char* kScreens[] = {"sArcadeScreen0", "sArcadeScreen1", "sArcadeScreen2", "sArcadeScreen3", "sArcade_Screen_Pitfall", "sArcade_Screen_Zerberk", "sArcade_Screen_Poker"};
+constexpr const char* kScreens[] = {"sArcadeScreen0", "sArcadeScreen1", "sArcadeScreen2", "sArcadeScreen3", "sArcade_Screen_Pitfall", "sArcade_Screen_Zerberk", "sArcade_Screen_Poker", "sArcade_Screen_Mothula"};
 static_assert(std::size(kScreens) == ArcadeScenes::kNamed);
 
 int find_sprite(const Game& game, std::string_view name) {
@@ -32,15 +33,18 @@ int find_sprite(const Game& game, std::string_view name) {
     return found == game.sprites.end() ? -1 : static_cast<int>(found - game.sprites.begin());
 }
 
-// Three rows on the canvas: the screens that are alike with the race, then the glass, and then those that are larger.
+// Three rows on the canvas: the screens that are alike with the race, then the glass, and then those that are larger. What the moth shows lies at the end of
+// the last one.
 constexpr int kGlassTop = Atlas::kScreens + ArcadeScenes::kTall, kLastTop = kGlassTop + ArcadeScenes::kSignTall;
 static_assert(kLastTop + ArcadeScenes::kStageTall <= Atlas::kScreens + Atlas::kScreensHeight);
-static_assert((ArcadeScenes::kScenes - 2) * ArcadeScenes::kWide <= Atlas::kCanvasWidth);
-static_assert(2 * ArcadeScenes::kLooks * ArcadeScenes::kWide <= Atlas::kCanvasWidth);
+static_assert((ArcadeScenes::kScenes - 3) * ArcadeScenes::kWide <= Atlas::kCanvasWidth);
+static_assert(2 * ArcadeScenes::kMothLook * ArcadeScenes::kWide <= Atlas::kCanvasWidth);
+constexpr Area kMothScreen{Atlas::kCanvasWidth - ArcadeScenes::kWide, kLastTop, ArcadeScenes::kWide, ArcadeScenes::kTall};
 
 Area glass(int look, bool is_strip) {
-    const int number = look + (is_strip ? ArcadeScenes::kLooks : 0);
-    return {number * ArcadeScenes::kWide, kGlassTop, ArcadeScenes::kWide, is_strip ? ArcadeScenes::kStripTall : ArcadeScenes::kSignTall};
+    const int high = is_strip ? ArcadeScenes::kStripTall : ArcadeScenes::kSignTall;
+    if (look == ArcadeScenes::kMothLook) return {kMothScreen.x - ArcadeScenes::kWide, kLastTop + (is_strip ? ArcadeScenes::kSignTall : 0), ArcadeScenes::kWide, high};
+    return {(look + (is_strip ? ArcadeScenes::kMothLook : 0)) * ArcadeScenes::kWide, kGlassTop, ArcadeScenes::kWide, high};
 }
 
 // The parts of their pictures, and where they lie: in the last row, beside the stage and the tables
@@ -63,7 +67,8 @@ Modeller::Picture inside(const Area& place) {
 Area ArcadeScenes::place(Scene scene) {
     if (scene == kDance) return {0, kLastTop, kStageWide, kStageTall};
     if (scene == kEggs) return {kStageWide, kLastTop, kWide, kTall};
-    const int number = scene < kNamed ? scene : scene - kRace + kNamed;
+    if (scene == kMoth) return kMothScreen;
+    const int number = scene < kMoth ? scene : scene - kRace + kMoth;
     return {number * kWide, Atlas::kScreens, kWide, kTall};
 }
 

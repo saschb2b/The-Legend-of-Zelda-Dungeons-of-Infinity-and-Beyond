@@ -15,33 +15,42 @@ void Graphics::submit() {
     if (!ties_.empty()) move_tied();
     if (!commands_.empty()) {
         const Stopwatch::Lap lap(driver_time);
-        send_vertices();
-        order_passes();
-        for (const int first : order_) {
-            for (int number = first; number >= 0; number = passes_[index(number)].next) {
-                const Pass& pass = passes_[index(number)];
-                for (uint32_t i = 0; i < pass.count; i++) send(commands_[pass.first + i]);
-            }
-        }
+        find_passes();
+        if (watches_) choose_passes();
+        send_passes();
         commands_.clear();
         if (recordings_.empty()) barrier_ = 0;
     }
     submits_++;
     changed_ = true;
     if (!recorded_.empty() || !recordings_.empty() || rest_goes_ != kNoRest) return;  // these still need the rest
+    keep_aside();
     uniform_values_.clear();
     uniform_places_.clear();
     if (!matrices_.empty()) matrices_ = {matrices_.back()};
     state_.matrices = 0;
     used_ = 0;
-    for (const size_t slot : removed_textures_) delete_texture(slot);
+    const auto remove = [&](size_t slot) { watches_ ? remove_later(slot, 0) : delete_texture(slot); };
+    for (const size_t slot : removed_textures_) remove(slot);
     removed_textures_.clear();
     constexpr size_t kSpares = 8;
     while (spare_surfaces_.size() > kSpares) {
-        delete_texture(spare_surfaces_.front());
+        remove(spare_surfaces_.front());
         spare_surfaces_.erase(spare_surfaces_.begin());
     }
     free_spares_ = spare_surfaces_.size();
+}
+
+// Those of passes_
+void Graphics::send_passes() {
+    send_vertices();
+    order_passes();
+    for (const int first : order_) {
+        for (int number = first; number >= 0; number = passes_[index(number)].next) {
+            const Pass& pass = passes_[index(number)];
+            for (uint32_t i = 0; i < pass.count; i++) send(commands_[pass.first + i]);
+        }
+    }
 }
 
 // As long as a recording is kept, submit() cannot begin anew, and every picture would send the vertices of all pictures before it again.
@@ -53,6 +62,7 @@ void Graphics::end_picture() {
 
 void Graphics::suspend() {
     submit();
+    began_ = kNoPicture;
     send_target(state_);
     gl_.Disable(gl::kScissorTest);
     gl_.Disable(gl::kBlend);
@@ -72,8 +82,11 @@ void Graphics::resume() {
 void Graphics::send_vertices() {
     // Those that were sent before and are only kept for a recording do not have to go again.
     uint32_t first = used_;
-    for (const Command& command : commands_) {
-        if (command.kind == Command::kQuads || command.kind == Command::kLines) first = std::min(first, command.first);
+    for (const Pass& pass : passes_) {
+        for (uint32_t i = 0; i < pass.count; i++) {
+            const Command& command = commands_[pass.first + i];
+            if (command.kind == Command::kQuads || command.kind == Command::kLines) first = std::min(first, command.first);
+        }
     }
     if (first == used_) return;
     // This buffer was used some pictures ago, so it is free again. One that is too small gets new memory.
@@ -100,13 +113,8 @@ bool Graphics::Pass::needs(int surface) const {
     return reads[kLast] != 0 || std::find(std::begin(reads), std::end(reads), surface) != std::end(reads);
 }
 
-// The graphics processor of a handheld works on one target at a time. When it goes back to a target that it has left, it must
-// first load the whole picture again. Scripts often leave their target just to paint something small that they need next. Where
-// nothing depends on the order, such a pass is moved before the one that it interrupts, and that one goes on afterwards. Where that
-// cannot be, the one before may be able to wait.
-void Graphics::order_passes() {
+void Graphics::find_passes() {
     passes_.clear();
-    order_.clear();
     for (uint32_t i = 0; i < commands_.size(); i++) {
         const State& state = commands_[i].state;
         if (passes_.empty() || passes_.back().target != state.target) {
@@ -121,6 +129,14 @@ void Graphics::order_passes() {
             if (textures_[index(slot)].framebuffer) pass.read(slot);
         }
     }
+}
+
+// The graphics processor of a handheld works on one target at a time. When it goes back to a target that it has left, it must
+// first load the whole picture again. Scripts often leave their target just to paint something small that they need next. Where
+// nothing depends on the order, such a pass is moved before the one that it interrupts, and that one goes on afterwards. Where that
+// cannot be, the one before may be able to wait.
+void Graphics::order_passes() {
+    order_.clear();
     for (int i = 0; i < static_cast<int>(passes_.size()); i++) {
         Pass& pass = passes_[index(i)];
         pass.last = i;

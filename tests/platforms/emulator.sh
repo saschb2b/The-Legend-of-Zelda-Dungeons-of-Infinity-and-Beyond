@@ -1,11 +1,11 @@
 # An emulated phone without a window, for the scripts beside this file, which read it. They set `out`, the folder for pictures.
 #
 # Needs ANDROID_HOME, the SDK with the emulator, ANDROID_AVD_HOME and AVD, the name of a phone in it with Android 12 or newer that allows
-# `adb root`. What happens in it is forgotten, and it has a port and an adb server of its own.
-export ANDROID_ADB_SERVER_PORT=5047 ANDROID_HOME ANDROID_AVD_HOME
+# `adb root`. What happens in it is forgotten, and it has a port and an adb server of its own: PHONE_PORT=5582 and PHONE_ADB=5048 make a second one.
+export ANDROID_ADB_SERVER_PORT=${PHONE_ADB:-5047} ANDROID_HOME ANDROID_AVD_HOME
 : "${ANDROID_HOME:?}" "${ANDROID_AVD_HOME:?}" "${AVD:?}"
-app=io.github.saschb2b.beyond files=/data/data/$app/files
-adb() { "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 "$@"; }
+port=${PHONE_PORT:-5580} app=io.github.saschb2b.beyond files=/data/data/$app/files
+adb() { "$ANDROID_HOME/platform-tools/adb" -s emulator-$port "$@"; }
 s() { adb shell "$@"; }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 start() { s am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/$app.GameActivity > /dev/null; }
@@ -30,10 +30,10 @@ press() { # BUTTON [MILLISECONDS]
   s "input swipe $at $at ${2:-80}"
 }
 "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -read-only -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu host -memory 3072 \
-  -port 5580 > "$out/emulator.txt" 2>&1 &
+  -port "$port" > "$out/emulator.txt" 2>&1 &
 trap 'adb emu kill; "$ANDROID_HOME/platform-tools/adb" kill-server' EXIT
 trap 'exit 1' INT TERM
-until [ "$(timeout 5 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
+until [ "$(timeout 5 "$ANDROID_HOME/platform-tools/adb" -s emulator-$port shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
   kill -0 $! 2> /dev/null || { cat "$out/emulator.txt"; exit 1; }
   sleep 2
 done
@@ -47,6 +47,6 @@ for i in 1 2 3 4 5 6 no; do  # only as root one sees the files of the app
   [ $i != no ] || { echo 'The phone does not let us in as root.'; exit 1; }
   adb root || true  # that ends the connection as well
   sleep 5
-  [ "$(timeout 30 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell id -u)" != 0 ] || break
+  [ "$(timeout 30 "$ANDROID_HOME/platform-tools/adb" -s emulator-$port shell id -u)" != 0 ] || break
   adb reconnect offline || true
 done

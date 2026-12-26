@@ -199,6 +199,21 @@ void WallFaces::add_ridges(int first, int last) {
     }
 }
 
+// It has the light of the room, and so much of that is seen that it is like the beams which are drawn on the other walls.
+void WallFaces::add_beam(int column, int row) {
+    constexpr double kSeen = 0.80;
+    const WallStones::Spot picture = WallStones::ledge(column);
+    const double top = walls_.base() + rise_of(column, row);
+    for (const WallBeams::Face& face : beams_.faces(column, row)) {
+        Corner quad[4];
+        for (int i = 0; i < 4; i++) {
+            const WallBeams::Spot& at = face.at[i];
+            quad[i] = corner(room_x(column) + at.x, room_y(row) + at.y, top + at.rise, face.across, face.down, 1, kSeen, picture.x + at.along + kRoof, picture.y + at.row);
+        }
+        add(steep_, quad);
+    }
+}
+
 // The level top of a wall. Its outer edges are cut back and broken.
 void WallFaces::add_top(int column, int row) {
     const Walls::Tile& tile = walls_.tile(column, row);

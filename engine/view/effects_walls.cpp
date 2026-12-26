@@ -11,6 +11,7 @@ namespace beyond {
 
 namespace {
 constexpr Colour kDust{0.70f, 0.65f, 0.61f}, kLitDust{1.02f, 0.72f, 0.46f}, kMote{0.80f, 0.50f, 0.22f};
+constexpr Colour kRampart{0.54f, 0.50f, 0.39f};  // the middle of the tones of the castle's outer wall (rampart_stones.cpp)
 constexpr float kMiddle = 16, kFoot = 24;  // of the picture of the castle's wall door
 constexpr float kHigh = 17;                // how high its opening is there
 
@@ -43,22 +44,23 @@ bool Effects::watch_wall_door(Sight& sight) {
     const auto dust_from = [&](double from, double y, int count, float far) {
         Particle place = on_front(sight, from, y);
         place.y += 1.5f;
-        trickle(place, count, far, kDust);
+        trickle(place, count, far, kRampart * 1.15f);
     };
-    if (sight.picture < 1) {
+    // The view has its hole in the step in which that is so. The game's picture follows in the next one.
+    if (sight.picture < 1 && read(sight, known_.opened) < 0.5) {
         since = 0;
         if (now(sight, 150, 40)) dust_from(x - 3, foot - 9, 7, 4);
         return true;
     }
-    const auto throw_stone = [&](double from, double up, float speed) {
+    const auto throw_stone = [&](double from, double up, float speed, bool is_block = false) {
         Particle stone = on_front(sight, from, foot - up);
         stone.y += 1.5f;
-        const bool is_large = chance() < 0.4f;
-        stone.size = is_large ? between(1.6f, 3.4f) : between(0.4f, 1.3f);
+        const bool is_large = is_block || chance() < 0.4f;
+        stone.size = is_block ? between(4.0f, 5.4f) : is_large ? between(1.6f, 3.4f) : between(0.4f, 1.3f);
         stone.shape = stone.size > 0.6f ? Particle::kStone : Particle::kGrain;
-        stone.seed = static_cast<uint8_t>(between(0, 63));
+        stone.seed = static_cast<uint8_t>(is_block ? between(Particle::kBlock, 63) : between(0, Particle::kBlock));
         stone.shades = is_large ? 0.4f : 0;
-        stone.colour = stone.last = Colour{0.66f, 0.60f, 0.54f} * between(0.6f, 1.15f);
+        stone.colour = stone.last = kRampart * between(0.65f, 1.15f);
         stone.across = around(static_cast<float>(from - x) * 0.07f, 0.55f) * speed;
         stone.down = between(0.25f, 2.0f) * speed;
         stone.up = between(-0.2f, 2.1f) * speed;
@@ -66,7 +68,7 @@ bool Effects::watch_wall_door(Sight& sight) {
         stone.drag = 0.006f;
         stone.bounce = 0.36f;
         stone.turn = between(0, 6.2832f);
-        stone.spin = around(0, 0.3f);
+        stone.spin = around(0, is_block ? 0.10f : 0.3f);
         stone.life = static_cast<int>(between(800, 1300));
         stone.fades = 0.12f;
         add(stone);
@@ -82,7 +84,7 @@ bool Effects::watch_wall_door(Sight& sight) {
             puff.up = between(0, 0.35f) * speed;
             puff.drag = 0.055f;
             puff.wind = 0.5f;
-            puff.age = -static_cast<int>(between(0, 12));
+            puff.age = i % 3 == 0 ? 0 : -static_cast<int>(between(0, 12));
             puff.size = size * between(0.7f, 1.2f);
             puff.grows = 0.05f * speed;
             puff.life = static_cast<int>(between(60, 118));
@@ -101,7 +103,9 @@ bool Effects::watch_wall_door(Sight& sight) {
     since += static_cast<float>(opens ? 1 : passed_);
     const auto reaches = [&](float step) { return before < step && since >= step; };
     if (opens && before == 0) {
-        for (int i = many(38); i > 0; i--) throw_stone(x + around(0, 9), between(2, kHigh), 1);
+        // It breaks along its joints.
+        for (int i = many(6); i > 0; i--) throw_stone(x + around(0, 7), between(4, kHigh), 0.8f, true);
+        for (int i = many(34); i > 0; i--) throw_stone(x + around(0, 9), between(2, kHigh), 1);
         roll_dust(15, 5.5f, 1);
         dust_from(x, foot - kHigh, 22, 11);
     }
@@ -188,7 +192,7 @@ bool Effects::watch_curtain(Sight& sight) {
     for (int i = many(is_cloth ? 8 : 15); i > 0; i--) {
         Particle thread = from_there(between(kUpper, kLower));
         thread.up = between(0.1f, 0.9f);
-        add_leaf(thread, is_cloth ? between(0.8f, 1.4f) : between(1.3f, 2.7f), as_thread(stuff) * between(0.55f, 0.95f), true);
+        add_leaf(thread, is_cloth ? between(0.8f, 1.4f) : between(1.3f, 2.7f), as_thread(stuff) * between(0.55f, 0.95f), Leaf::kTwig);
     }
     for (int i = many(is_cloth ? 11 : 7); i > 0; i--) {
         Particle puff = from_there(between(kUpper, kLower));

@@ -301,7 +301,8 @@ void FirstPage::draw_text() {
     draw_shade(there, high, 0.55f * opacity, 0.75f * opacity);
     const auto write = [&](const std::vector<std::string>& texts, int y, int scale, uint32_t colour) {
         for (const std::string& text : texts) {
-            letters_.write(graphics_, layout_.middle - letters_.width(text) * scale / 2, y, text, scale, colour, opacity);
+            const int x = layout_.middle - letters_.width(text) * scale / 2;
+            letters_.write(graphics_, static_cast<float>(x), static_cast<float>(y), text, static_cast<float>(scale), colour, opacity);
             y += PageLetters::kLineHeight * scale;
         }
     };

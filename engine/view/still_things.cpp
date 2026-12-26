@@ -201,6 +201,34 @@ void add_gate_post(Modeller& to) {
     add_patch(up, {0, 0, 12.4}, 2.9, {-0.3, 0.5, 0.8}, 0.45, pixel(2, 2, Matter::kFire));
 }
 
+// --- A rod that one has put into its ring ----------------------------------------------------------------------------
+
+// Its foot is a knob that sits on the hole, its guard has two horns, and by its head one tells which of the game's rods it is: two have a ball, those of ice,
+// fire and wealth end in a point, and one is a heart. As high as it is drawn, and leaning like the statue.
+void add_rod(Modeller& to, int which) {
+    enum { kPlain, kIce, kFire, kStone, kHeart };
+    constexpr double kX = 8, kSits = 2;
+    const Paint shaft = pixel(8, 11, Matter::kGlaze), knob = pixel(8, 15, Matter::kGlaze), white = pixel(7, 14, Matter::kSteel), horn = pixel(4, 5, Matter::kSteel);
+    const Paint guard = which == kHeart ? pixel(6, 7, Matter::kSteel) : pixel(7, 6, Matter::kSteel), head = pixel(which == kHeart ? 6 : 8, 2, Matter::kGlaze), deep = pixel(9, 3, Matter::kGlaze);
+    Modeller up = to.laid({kX, 0, kSits}, {0, std::cos(kLean), std::sin(kLean)}, {0, -std::sin(kLean), std::cos(kLean)});
+    up.turned(0, 0, {{1.2, -0.6}, {2.1, 0}, {2.3, 0.7}, {2.1, 1.4}}, knob);
+    up.turned(0, 0, {{2.1, 1.3}, {1.9, 2}, {1.1, 2.4}}, white);
+    up.turned(0, 0, {{1.1, 2.2}, {1.05, 5}, {1.1, 8.2}}, shaft);
+    add_two_rods(up, 0, {{{-1.2, 0, 9.2}, 0.8}, {{-2.8, 0.1, 9.2}, 0.85}, {{-3.8, 0.1, 10.3}, 0.8}, {{-3.9, 0.1, 11.8}, 0.3}}, horn);
+    up.turned(0, 0, {{1.1, 7.6}, {1.8, 8.4}, {2, 9.4}, {1.5, 10.4}, {0.01, 10.9}}, guard);
+    if (which == kPlain || which == kStone) {
+        up.ball({0, 0, 13.2}, {2.2, 2.2, 2.5}, deep);
+        add_patch(up, {0, 0, 13.4}, 2.3, {-0.3, 0.4, 0.85}, 0.95, head);
+    } else if (which == kHeart) {
+        up.turned(0, 0, {{0.3, 10.6}, {1.3, 11.6}, {2.6, 13.2}, {2.6, 14}}, head, 0.6);
+        up.ball({1.45, 0, 14.2}, {1.6, 1.3, 1.6}, deep);
+        up.ball({-1.45, 0, 14.2}, {1.6, 1.3, 1.6}, head);
+    } else {
+        up.turned(0, 0, {{0.8, 10.6}, {2.1, 11.7}, {2.5, 12.7}, {2, 14}, {1, 15.8}, {0.01, 17.4}}, deep);
+        add_patch(up, {0, 0.1, 12.8}, 2.4, {-0.35, 0.7, 0.6}, 0.75, head);
+    }
+}
+
 void add_body(ThingShape shape, Modeller& to, int turned) {
     switch (shape) {
         case ThingShape::kMedusa: return add_medusa(to);
@@ -208,6 +236,7 @@ void add_body(ThingShape shape, Modeller& to, int turned) {
         case ThingShape::kBeamos: return add_beamos(to);
         case ThingShape::kBeamosEye: return add_eye(to, turned);
         case ThingShape::kGatePost: return add_gate_post(to);
+        case ThingShape::kRod: return add_rod(to, turned);
         default: return;
     }
 }
@@ -231,6 +260,7 @@ void add_still_thing(ThingShape shape, const SolidPlace& place, int turned, bool
         case ThingShape::kCannon: return foot(8, -7.5, 8.6, 8, true);
         case ThingShape::kBeamos: return foot(8, -5.8, 9.4, 7.4, false);
         case ThingShape::kGatePost: return foot(3.5, -2, 4.2, 3.4, true);
+        case ThingShape::kRod: return foot(8, 0, 2, 1.6, true);
         default: return;
     }
 }

@@ -51,7 +51,9 @@ void StormShade::close() {
 void StormShade::prepare(const Frame& frame) {
     if (!is_full(quality_)) return;
     for (int& canvas : canvases_) {
-        if (!canvas) canvas = graphics_.add_surface(size_.width, size_.height);
+        if (canvas) continue;
+        canvas = graphics_.add_surface(size_.width, size_.height);
+        graphics_.set_fleeting(canvas, true);
     }
     // Whoever sees the whole forest at once does not see its shadows move.
     if (frame.camera.low() >= 1) {

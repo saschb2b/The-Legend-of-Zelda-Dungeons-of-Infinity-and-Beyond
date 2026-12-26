@@ -426,6 +426,7 @@ function NovaMenu_DrawBehind() {
     var there = Page != "home" || Update.open || instance_exists(ErrorMsgInst);
     if (NovaMenu_Fades()) BehindMotion.part = there;
     var part = Dissolving == undefined ? NovaUI_Move(BehindMotion, there, 9) : NovaUI_Move(BehindMotion, false, Dissolving.steps);
+    if (Page == "options") part *= 1 - 0.999 * NovaOptions_Away(); // it is kept
     if (part <= 0) {
         NovaUI_FreeBackdrop();
         return;

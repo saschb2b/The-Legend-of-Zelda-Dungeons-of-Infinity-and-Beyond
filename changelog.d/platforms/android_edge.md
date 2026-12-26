@@ -1,0 +1,1 @@
+- **On Android a thumb at the edge of the screen walks.** Until now the phone took it for a gesture of its own and laid its bars over the game.

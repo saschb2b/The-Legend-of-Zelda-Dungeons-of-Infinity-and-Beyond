@@ -16,6 +16,7 @@
 #include "view/forms.h"
 #include "view/matter.h"
 #include "view/rooms.h"
+#include "view/turn.h"
 #include "world/layers.h"
 
 namespace beyond {
@@ -82,6 +83,7 @@ struct Stand {
     bool flat = false;       // and that is as low as the plate under a pot or the logs of a bridge: the light there and the shadows on it are those of a floor
     static constexpr double kFlat = 4;
     bool borne = false;      // the player holds or carries it
+    Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h)
     // In the way through a wall, how deep in there, and through which door.
     double inside = 0;
     const Door* gate = nullptr;
@@ -210,9 +212,10 @@ public:
     enum Piece : uint8_t { kItself, kGuest, kGear, kLink, kPart };
     bool is_gear(const ThingType& type, int sprite) const;
     void add_gear(const Stand& bearer, std::vector<Stand>& to) const;
-    // What has a body of its own though it is only a sprite in that event: the eye of a statue and the two posts of the last gate.
-    bool is_part(int sprite) const { return sprite == eye_ || sprite == post_; }
-    void add_part(const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to);
+    // What has a body of its own though it is only a sprite in that event: the eye of a statue, the two posts of the last gate, and the rod in a ring that
+    // fills it. A rod for sale is an item like others.
+    bool is_part(const ThingType& type, int sprite) const { return sprite == eye_ || sprite == post_ || (sprite == rod_ && charger_ >= 0 && &type == &types_[static_cast<size_t>(charger_)]); }
+    void add_part(Instance& instance, const Stand& whole, int sprite, double x, double y, std::vector<Stand>& to);
     // One link of a chain, whose picture has its origin there. `below` is the row of its shadow, if it has one.
     void add_link(const Stand& chain, int sprite, double x, double y, double below, std::vector<Stand>& to) const;
     // Whether this sprite is one of the game's own shadows, and how wide.
@@ -258,17 +261,17 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, picture, which, shows_price, price, player, player_foot, pusher, leaves, load, ring, x1, y1,
-            x2, y2, screen, front, prizes, timer, blinks, shield;
+            x2, y2, screen, front, prizes, timer, blinks, shield, rod;
         Name corners[4], segments[4], starts[4], lengths[4];
     };
     const Known known_;
     const ArcadeScenes& games_;           // on the screens of the arcade
     int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
-        house_door_ = -1, turn_ = -1, pot_ = -1, floor_switch_ = -1, waterfall_ = -1;
+        house_door_ = -1, turn_ = -1, pot_ = -1, floor_switch_ = -1, waterfall_ = -1, charger_ = -1;
     int across_[2] = {}, forward_ = -1;   // the sprites of a cart that rolls to the left, to the right and to the front,
     int turns_[kCartTurns] = {};          // those of a cart at a switch,
     int poses_[kPosesOfDwarf] = {};       // and those that show the dwarf there
-    int eye_ = -1, post_ = -1;            // of a statue and of the last gate
+    int eye_ = -1, post_ = -1, rod_ = -1;  // of a statue, of the last gate and of a ring that fills rods
     std::vector<ThingType> types_;        // of every object
     int form_objects_[kForms] = {};
     static constexpr int kShadows = 6, kRipples = 4;

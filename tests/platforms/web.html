@@ -43,6 +43,13 @@ class Visit {
   get button() { return this.shows('start') ? this.get('start').textContent : ''; }
   says(status, button) { return until(() => this.window.document.readyState === 'complete' && this.status === status && this.button === button, `“${status}” [${button}]`); }
 }
+/** From now on a second of waiting takes this page a hundredth of one. The list gets all of its pauses, in seconds. */
+function hurry({window}) {
+  const {setTimeout} = window, pauses = [];
+  window.setTimeout = (action, time = 0) => (time && pauses.push(time / 1000), setTimeout(action, time / 100));
+  return pauses;
+}
+const sorted = numbers => numbers.sort((a, b) => a - b);
 const forget = folder => new Promise(resolve => { indexedDB.deleteDatabase(folder).onsuccess = resolve; });
 async function database(action, name = 'dungeons-of-infinity-and-beyond') {
   const open = indexedDB.open(name, 1);
@@ -142,20 +149,51 @@ const tests = {
     await sameGame(visit);
     visit.close();
   },
-  async 'a busy server is asked again'() {
+  async 'a busy server is asked again, later and later, and what has already come stays'() {
     await database(games => games.clear());
     const visit = await Visit.open('busy');
-    await visit.start();
+    visit.get('start').click();
+    const pauses = hurry(visit);
+    await until(() => visit.status === 'PortMaster is busy. Loading goes on by itself.', 'the message');
+    equal([visit.shows('bar'), visit.button], [true, ''], 'bar and button');
+    await until(() => visit.window.started, 'the start of the program');
     await sameGame(visit);
-    equal((await server('requests')).sort(), ['001', '001', '001', '002', '002', '002'].map(part => `GET ${part} all`), 'requests to PortMaster');
+    equal(sorted(pauses), [1, 2, 2, 4, 4, 8, 8, 16, 16, 30, 30], 'the pauses, the first one after the connection broke off');
+    equal((await server('requests')).sort(), ['001 all', ...Array(6).fill('001 bytes=300000-'), ...Array(6).fill('002 all')].map(line => 'GET ' + line), 'requests to PortMaster');
     visit.close();
   },
-  async 'a server that stays busy is left alone after four times'() {
+  async 'a busy server that says for how long is asked again after that'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('busy-20');
+    visit.get('start').click();
+    const pauses = hurry(visit);
+    await until(() => visit.window.started, 'the start of the program');
+    await sameGame(visit);
+    equal(pauses, [20, 20], 'the pauses');
+    visit.close();
+  },
+  async 'a server that stays busy is left alone after two minutes'() {
     await database(games => games.clear());
     const visit = await Visit.open('always-busy');
     visit.get('start').click();
+    const pauses = hurry(visit);
+    await until(() => visit.status.startsWith('PortMaster is too busy'), 'the message');
+    equal(sorted(pauses), [2, 2, 4, 4, 8, 8, 16, 16, 30, 30, 30, 30, 30, 30], 'the pauses of both halves');
+    equal([(await server('requests')).length <= 16, visit.button, visit.told.at(-1)], [true, 'Try again', 'play-failed server'], 'requests to PortMaster, the button, and what Umami was told');
+    visit.close();
+  },
+  async 'if one half does not come the other one stops, and what it has stays for the next try'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('half');
+    visit.get('start').click();
     await until(() => visit.status.startsWith('PortMaster does not answer'), 'the message');
-    equal([(await server('requests')).length <= 8, visit.told.at(-1)], [true, 'play-failed server'], 'requests to PortMaster, and what Umami was told');
+    await wait(300);
+    equal([visit.status.slice(0, 26), visit.button], ['PortMaster does not answer', 'Try again'], 'the page a moment later');
+    await server('fault/none');
+    await visit.start();
+    await sameGame(visit);
+    const asked = await server('requests');
+    if (!asked.some(line => /^GET 001 bytes=\d{4,}-$/.test(line))) throw new Error('the first half was not asked for in part: ' + asked);
     visit.close();
   },
   async 'a server that only sends a few bytes now and then is given up, and asked again on a click'() {
@@ -331,10 +369,12 @@ const tests = {
       visit.frame.style = `width:${width}px;height:${height}px;border:0`;
       const button = visit.get('screen').getBoundingClientRect();
       if (button.left < 0 || button.top < 0 || button.right > width || button.bottom > height) throw new Error(`outside of ${width}x${height}`);
-      for (let i = 0; i < edges.length; i += 4) {
-        const [left, top, right, bottom] = edges.slice(i, i + 4);
-        if (button.left < right && button.right > left && button.top < bottom && button.bottom > top) {
-          throw new Error(`with ${width}x${height} it lies on number ${i / 4} of TouchControls::Control`);
+      for (let i = 0; i < edges.length; i += 5) {
+        const [left, top, right, bottom, round] = edges.slice(i, i + 5);
+        const x = (left + right) / 2, y = (top + bottom) / 2;  // a round one has no corners
+        const away = Math.hypot(Math.max(button.left - x, x - button.right, 0), Math.max(button.top - y, y - button.bottom, 0));
+        if (round ? away < (right - left) / 2 : button.left < right && button.right > left && button.top < bottom && button.bottom > top) {
+          throw new Error(`with ${width}x${height} it lies on number ${i / 5} of TouchControls::Control`);
         }
       }
     }

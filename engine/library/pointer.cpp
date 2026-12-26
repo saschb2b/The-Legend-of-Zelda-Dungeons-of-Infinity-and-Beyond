@@ -1,5 +1,7 @@
 // Mouse and fingers: GameMaker's mouse_*, device_mouse_* and the like. The numbers of pointers and buttons are in
 // system/pointers.h. The input counts in pixels of the window, scripts also ask for the place in the room or in the GUI.
+#include <algorithm>
+
 #include "library/engine.h"
 #include "library/library.h"
 
@@ -48,18 +50,43 @@ Value window_mouse_set(Call& call) {
     return {};
 }
 
-// NovaTouch_Place(button), for the game's own scripts: where a button of the touch screen lies in pixels of the game's picture, as an
-// array of x, y, width and height. Nothing while they are away. The numbers are those of TouchControls::Control.
-Value touch_place(Call& call) {
-    const TouchControls& touch = call.engine().input.touch;
+// NovaTouch_Place(button, [use]), for the game's own scripts: where a button of the touch screen lies in pixels of the game's picture, as an array of x, y,
+// width and height. Nothing while they are away. The numbers are those of TouchControls::Control. With a use (TouchControls::Use) it is the place in such a
+// picture, whatever is open now. NovaTouch_Seen(button) is where the last picture had it: the stick is wherever the thumb is.
+bool is_button(Call& call) {
     const int button = call.whole(0);
-    if (!touch.shown() || button < 0 || button >= TouchControls::kControls) return {};
-    const TouchControls::Shape& shape = touch.shape(static_cast<TouchControls::Control>(button));
-    const TouchControls::Part game = touch.game();
+    return call.engine().input.touch.shown() && button >= 0 && button < TouchControls::kControls;
+}
+Value give_place(Call& call, const TouchControls::Shape& shape) {
+    const TouchControls::Part game = call.engine().input.touch.game();
     const double place[] = {static_cast<double>(shape.x) - game.x, static_cast<double>(shape.y) - game.y, shape.width, shape.height};
     Ref<Array> array = call.memory().make_array();
     array->values.assign(std::begin(place), std::end(place));
     return array;
+}
+Value touch_place(Call& call) {
+    if (!is_button(call)) return {};
+    const TouchControls& touch = call.engine().input.touch;
+    const TouchControls::Control button = static_cast<TouchControls::Control>(call.whole(0));
+    if (call.count() == 1 || call[1].is_undefined()) return give_place(call, touch.shape(button));
+    return give_place(call, touch.shape(button, static_cast<TouchControls::Use>(std::clamp<int>(call.whole(1), TouchControls::kPage, TouchControls::kShow))));
+}
+Value touch_seen(Call& call) {
+    return is_button(call) ? give_place(call, call.engine().input.touch.seen(static_cast<TouchControls::Control>(call.whole(0)))) : Value();
+}
+
+// NovaTouch_SetUse(use): whether this picture is a page, 0, shows a message, 1, the game is played, 2, or a page shows how that looks, 3 (TouchControls::Use).
+// It is asked for again in each picture, and who says nothing has a page. NovaTouch_Place answers for that from then on.
+Value touch_set_use(Call& call) {
+    const int use = call.whole(0);
+    if (use >= TouchControls::kPage && use <= TouchControls::kShow) call.engine().input.touch.set_use(static_cast<TouchControls::Use>(use));
+    return {};
+}
+
+// NovaTouch_Choose(stick, size, clear): how the player wants them, see TouchControls::Choice.
+Value touch_choose(Call& call) {
+    call.engine().input.touch.choose({call.yes(0), std::clamp(static_cast<float>(call.real(1)), 0.5f, 2.0f), std::clamp(static_cast<float>(call.real(2)), 0.0f, 1.0f)});
+    return {};
 }
 
 // NovaTouch_SetAside(button): the game has no use for it in this picture, so it fades away and its place is free. It comes back by itself
@@ -68,6 +95,12 @@ Value touch_set_aside(Call& call) {
     const int button = call.whole(0);
     if (button >= 0 && button < TouchControls::kControls) call.engine().input.touch.set_aside(static_cast<TouchControls::Control>(button));
     return {};
+}
+
+// NovaTouch_IsAway(button): whether somebody has said that in this picture, so that something else may lie there.
+Value touch_is_away(Call& call) {
+    const int button = call.whole(0);
+    return button >= 0 && button < TouchControls::kControls && call.engine().input.touch.is_away(static_cast<TouchControls::Control>(button));
 }
 
 // NovaTouch_SetFaint(button): somebody who has to be seen is behind it in this picture, so one sees through it. It works as always.
@@ -131,8 +164,12 @@ const Function pointer_functions[] = {
     {"display_mouse_get_x", 0, 0, display_mouse_get_x},
     {"display_mouse_get_y", 0, 0, display_mouse_get_y},
     {"window_mouse_set", 2, 2, window_mouse_set},
-    {"NovaTouch_Place", 1, 1, touch_place},
+    {"NovaTouch_Place", 1, 2, touch_place},
+    {"NovaTouch_Seen", 1, 1, touch_seen},
+    {"NovaTouch_SetUse", 1, 1, touch_set_use},
+    {"NovaTouch_Choose", 3, 3, touch_choose},
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
+    {"NovaTouch_IsAway", 1, 1, touch_is_away},
     {"NovaTouch_SetFaint", 1, 1, touch_set_faint},
     {"NovaTouch_Part", 0, 0, touch_part},
     {"NovaTouch_Fill", 1, 1, touch_fill},

@@ -109,6 +109,11 @@ struct Stage {
     float castle = 0;            // how large the castle behind the forest is, which water on the ground shows (far_castle.h). 0: it is not there
     int found = 0;               // the thing that is held up, by the game's number. It keeps its own colours,
     float brought_out = 0;       // and has them even where the game draws it in the dark, if this is 1. What a boss leaves lies where he fell
+    // Something that has just been shown comes out of light, which sinks from its top to its foot.
+    struct Comes {
+        int thing = 0;           // the game's number
+        float part = 1;          // how far it has sunk
+    } comes;
     std::vector<Particle> sparks;  // that belong to this moment alone
     // Between two floors one sees the hero on a stair instead (stairwell.h).
     struct Stair {

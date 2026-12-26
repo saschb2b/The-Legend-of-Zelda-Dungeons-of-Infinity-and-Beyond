@@ -108,6 +108,11 @@ bool RoomPicture::lay(const RoomModels& rooms, const RoomModel& room, int part, 
         if (side_.columns == 0 || picture.width == 0) return false;
         begin();
         copy(picture);
+        if (part == kStones && room.grid.beam) {
+            // But a beam is the game's (wall_beams.h).
+            const auto first = hands.begin() + static_cast<ptrdiff_t>(stride_ * static_cast<size_t>(WallStones::kLedge + kTile));
+            std::fill(first, first + static_cast<ptrdiff_t>(stride_ * static_cast<size_t>(kTile + 2 * WallStones::kMargin - 1)), hand_of(rooms.sheet(), room.grid.beam));
+        }
         return true;
     }
     if (!find_tiles(rooms, room)) return false;

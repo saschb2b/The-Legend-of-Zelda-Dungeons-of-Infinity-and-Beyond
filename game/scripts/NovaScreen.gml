@@ -34,9 +34,10 @@ function NovaScreen_Fit() {
     display_set_gui_maximise();
 }
 
-// A window can change while it is open: on a desktop, in a browser, when a phone is turned
+// A window can change while it is open: on a desktop, in a browser, when a phone is turned. And its buttons come with a finger and go with a controller
 function NovaScreen_Follow() {
-    if (WindowW != max(1, window_get_width()) || WindowH != max(1, window_get_height())) NovaScreen_Fit();
+    var width = max(1, window_get_width()), height = max(1, window_get_height()), now = NovaScreen_In(width, height), seen = global.NovaScreen;
+    if (WindowW != width || WindowH != height || now.left != seen.left || now.top != seen.top || now.scale != seen.scale) NovaScreen_Fit();
 }
 
 function NovaScreen_Free() {

@@ -20,6 +20,7 @@ namespace beyond {
 namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
+Value beyond_waited(Call& call) { return static_cast<double>(call.engine().about.waited); }
 
 Value beyond_update(Call& call) {
     const std::string action(call.text(0));
@@ -122,6 +123,7 @@ Value beyond_tell(Call& call) {
 
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
+    {"beyond_waited", 0, 0, beyond_waited},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
     {"beyond_unsaved", 1, 1, beyond_unsaved},

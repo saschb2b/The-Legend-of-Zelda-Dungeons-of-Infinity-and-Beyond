@@ -10,7 +10,10 @@
 //     TouchControls::Held now = touch.take();     before each step
 //     touch.set_aside(control);                   for each picture in which the game has no use for it
 //     touch.set_faint(control);                   for each picture in which it lies over somebody who has to be seen
+//     touch.set_use(TouchControls::kPlay);        for each picture that is no page
 //     draw(touch.pieces(seconds));                for each picture
+//
+// Where they lie is in touch_places.cpp, everything else in touch_controls.cpp.
 #pragma once
 
 #include <cstdint>
@@ -26,12 +29,19 @@ struct TouchScreen {
     bool still = false;                            // the player has asked the system for less movement
 };
 
-// A finger that a test puts on the screen: it lies there in the steps begin <= step < end, and slides to the second place in that time.
+// A finger that a test puts on the screen: it lies there in the steps begin <= step < end, and slides to the second place in that time. From there it can go on.
 struct ScriptedFinger {
     int64_t begin = 0;
     int x = 0, y = 0;  // pixels
     int64_t end = 0;
     int end_x = x, end_y = y;
+    struct Stop {
+        int64_t step = 0;
+        int x = 0, y = 0;
+    };
+    std::vector<Stop> more{};
+    int control = -1;         // or it comes down on this TouchControls::Control, wherever that is at the time,
+    int right = 0, down = 0;  // and presses one way of the D-pad or the stick: -1, 0 or 1
 };
 
 class TouchControls {
@@ -51,10 +61,27 @@ public:
     void hide();
     void set_controller(bool there);
     // The game has no use for this one in the next picture: it fades away, presses nothing and leaves its place to something else.
-    // It comes back by itself once a picture is drawn without this having been said again.
+    // It comes back by itself once a picture is drawn without this having been said again. A finger that lies there presses nothing until it has been lifted.
     void set_aside(Control control);
+    // Whether that has been said for the picture that is being made, or for the last one if nobody has said yet what the next one is.
+    bool is_away(Control control) const { return (next_use_ >= 0 ? next_aside_ : aside_) >> control & 1; }
     // Somebody who has to be seen is behind this one in the next picture: one sees through it, and it works as always. It ends as the other does.
     void set_faint(Control control);
+    // What the next picture is. Without a word it is a page: there they lie as always, and what is beside them is something to read and to touch. While the
+    // game is played they are as the player wants them, a finger that comes down a little beside a button means it, and the whole corner below L steers.
+    // During a message each of them stays where it is then, so that a thumb finds it again, but none that lies beside the words is larger than on a page.
+    // What comes beside them belongs to the message. kShow is a page that shows the player how they are in the game.
+    enum Use { kPage, kMessage, kPlay, kShow };
+    void set_use(Use use) { next_use_ = use; }
+
+    // What the player has chosen for the game.
+    struct Choice {
+        bool stick = false;  // instead of the D-pad, on pages, too
+        float size = 1;      // of all that the thumbs use. What has no room gets as large as there is room
+        float clear = 0.5f;  // from hardly there to solid, 0 to 1. In the middle they are as on a page
+    };
+    void choose(const Choice& choice);
+    const Choice& choice() const { return choice_; }
 
     // A finger touches the screen, moves or leaves. `finger` is any number that no other finger has at the time. True if it belongs
     // to the buttons. The finger that brings them up does too, but presses nothing.
@@ -92,8 +119,9 @@ public:
     Part part() const { return shown() ? game_ : whole(); }
 
     // What to draw, one after the other: a place of touch/controls.png, or a part of it, and where it goes. That picture has eight
-    // places in a row, all of them squares: the controls from kA to kStatus, one that is not used any more, the same ten pressed,
-    // then the D-pad for up and left, up, up and right, left, nothing, right, down and left, down, down and right.
+    // places in a row, all of them squares: the controls from kA to kStatus, the ring of the stick, the same ten pressed, then the D-pad
+    // for up and left, up, up and right, left, nothing, right, down and left, down, down and right, at last the stick's knob, the
+    // same pressed, and the light that shows on its ring where it goes.
     struct Piece {
         int place = 0;
         float x = 0, y = 0, width = 0, height = 0;
@@ -103,27 +131,66 @@ public:
     // `time` is in seconds and must not go back.
     const std::vector<Piece>& pieces(double time);
 
-    // The place of a control, for tests. A round one is a circle.
+    // Where a control lies at rest, in the picture that is being made or that was the last one. A round one is a circle.
     struct Shape {
         float x = 0, y = 0, width = 0, height = 0;
         bool round = false;
-        bool contains(float at_x, float at_y) const;
-        bool touches(const Shape& other) const;
+        bool contains(float at_x, float at_y) const { return away(at_x, at_y) <= 0; }
+        float away(float at_x, float at_y) const;  // so far outside of its edge, or less than 0
+        bool touches(const Shape& other, float apart = 0) const;  // or comes nearer than that
+        bool same(const Shape& other) const { return x == other.x && y == other.y && width == other.width && height == other.height; }
     };
-    const Shape& shape(Control control) const { return shapes_[control]; }
+    const Shape& shape(Control control) const { return shape(control, use()); }
+    // Or where it lies in such a picture, whatever is open at the moment.
+    const Shape& shape(Control control, Use use) const { return places(use).shapes[control]; }
+    // Where it was in the last picture, for who wants to know what is behind it. The ring of the stick is where the thumb is.
+    Shape seen(Control control) const;
 
 private:
+    struct Places {
+        Shape shapes[kControls];
+        float letters[3] = {}, after[3] = {};  // PAUSE, BAG and STATUS: size of the letters, room after the word, in pixels
+        bool plain_status = false;             // it has only its word then, and no picture before it
+    };
+    struct Point {
+        float x = 0, y = 0;
+    };
     struct Finger {
         int64_t number = 0;
-        bool on_pad = false;   // it began there and stays with it, wherever it goes
+        int control = kControls;   // what it holds. On the D-pad it began and stays with it, wherever it goes
         uint32_t held = 0;
-        bool is_new = true;    // since the last take()
-        bool is_idle = false;  // it only looks as if it pressed something
+        bool is_new = true;        // since the last take()
+        bool is_idle = false;      // it only looks as if it pressed something
+        bool is_near = false;      // it was there while the game was played, so it need not lie right on a button
+        bool is_beside = false;    // it steers, but has not come down on the D-pad
+        bool stays = false;        // it goes on holding what it holds until it leaves
+        Point at{}, middle{};      // where it is, and what one that steers goes around
+        uint32_t last = 0;         // what it held a step ago,
+        int steady = 0;            // and for how many steps
     };
+    // The last thumb that has left the D-pad, unless that was in the game.
+    struct Tap {
+        bool is_there = false;
+        Point at{}, middle{};
+    };
+    // Like CSS's cubic-bezier(): from 0, 0 to 1, 1, drawn towards two points.
+    struct Curve {
+        float x1, y1, x2, y2;
+        float at(float time) const;
+    };
+    static constexpr Curve kEaseOut = {0, 0, 0.58f, 1};
+    static constexpr Curve kSpring = {0.2f, 1.65f, 0.4f, 1};  // goes a little too far and comes back
     // A value that moves to another one.
     struct Glide {
         float from = 0, to = 0;
         double begin = 0, seconds = 0;
+        float at(double time, const Curve& curve = kEaseOut) const;
+    };
+    // How all of them look, whatever is pressed: where they lie, and how opaque they are at rest and pressed.
+    struct Scene {
+        Use use = kPage;
+        Shape shapes[kControls];
+        float resting = 0, pressed = 1;
     };
     struct Look {
         int place = 0, before = 0;           // in the picture. The one goes over into the other
@@ -133,28 +200,47 @@ private:
     };
 
     Part whole() const { return {0, 0, screen_.width, screen_.height}; }
-    void arrange(float size);
-    bool fits() const;
+    struct Plan;
+    void find_places();
+    Use use() const { return next_use_ >= 0 ? static_cast<Use>(next_use_) : use_; }
+    const Places& places() const { return places(use()); }
+    const Places& places(Use use) const { return use == kPage ? usual_ : use == kMessage ? beside_words_ : own_; }
+
+    int find(float x, float y) const;
+    bool is_again(float x, float y) const;
+    int find_button(float x, float y, bool near, bool comes, int held) const;
+    bool is_corner(float x, float y) const;
+    void take_pad(float x, float y);
     void point(Finger& finger, float x, float y);
-    uint32_t direction(float x, float y) const;
+    void steer(Finger& finger, float x, float y);
+    uint32_t direction(const Finger& finger) const;
+    const Finger* thumb() const;
+    void settle(Finger& finger);
+    void keep_held();
     void update();
     bool is_aside(int control) const { return aside_ >> control & 1; }
     bool is_faint(int control) const { return faint_ >> control & 1; }
-    void take_aside();
+    void begin_picture();
     int resting_place(Control control) const;
     int present_place(Control control) const;
     void rest();
+    Scene scene() const;
+    void glide(double time);
     void add(Control control, int place, float size, float opacity);
+    void add_whole(int place, Point middle, float wide, float drawn, float side, float opacity);
+    void add_knob(float held, float opacity);
 
     TouchScreen screen_;
+    Choice choice_;
     bool upright_ = false;
     Part game_;
-    Shape shapes_[kControls];
-    float letters_[3] = {}, after_[3] = {};  // PAUSE, BAG and STATUS: size of the letters, room after the word, in pixels
-    bool plain_status_ = false;              // it has only its word then, and no picture before it
+    Places usual_, own_, beside_words_;      // on pages, as the player wants them, and during a message
+    Use use_ = kPage;                        // of the last picture
+    int next_use_ = -1;                      // or what somebody has said about the next one
 
     bool wanted_ = false, controller_ = false, never_ = false, is_filled_ = false;
     std::vector<Finger> fingers_;
+    Tap tap_;
     uint32_t held_ = 0, begun_ = 0, idle_ = 0;
     bool beside_ = false, came_ = false;
     uint32_t aside_ = 0, next_aside_ = 0;    // bits by Control, for the last picture and the next one
@@ -162,6 +248,10 @@ private:
 
     Look looks_[kControls];
     bool drawn_ = false;                     // whether the last picture had them
+    double time_ = 0;                        // of that picture
+    Scene shown_, from_, to_;                // as they were in it, and the way that they are on when a page or a message opens or closes
+    Glide way_;
+    Point pad_, knob_;                       // so far the D-pad or the ring is from its place, and the knob from the middle of the ring
     std::vector<Piece> pieces_;
 };
 

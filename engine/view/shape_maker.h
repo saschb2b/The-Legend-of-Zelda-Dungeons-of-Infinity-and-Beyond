@@ -95,12 +95,31 @@ public:
     // Cloth between the upper left, upper right, lower left and lower right corner. In its middle it hangs so deep.
     void spread(const Pin (&pins)[4], double sag, Matter::Kind matter);
     void add_spike(const Spike& spike, Matter::Kind matter, int layer = 0);
+    // Any surface, of one colour. `place(across, up)` gives its places for numbers from 0 to 1, and how much light gets there: across, up and out of it lie
+    // like thumb, forefinger and middle finger of a right hand. Where it ends in one point that is not a problem.
+    struct Bent {
+        Vector at;
+        double light;
+    };
+    template <typename Place>
+    void bend(int columns, int rows, Matter::Kind matter, const Spot& shows, int layer, Place&& place) {
+        std::vector<Point> points;
+        for (int row = 0; row <= rows; row++) {
+            for (int column = 0; column <= columns; column++) points.push_back(bent(static_cast<double>(column) / columns, static_cast<double>(row) / rows, shows, place));
+        }
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                const Point* const from = &points[static_cast<size_t>(row * (columns + 1) + column)];
+                add(from[columns + 1], from[columns + 2], from[0], from[1], matter, layer);
+            }
+        }
+    }
     // Lays everything so far on its side: what was up points to the right now, or to the front. Its lower end comes to this place.
     void lay_down(bool across, const Vector& to);
     void begin_layer() { layer_++; }  // what follows stands on everything so far: from above it is drawn after that, and from below before it
     void add_foot(double x, double y, double wide, double deep, bool round);
     void lie();  // everything is as low as kLies says
-    void finish();  // everything in order
+    void finish();  // everything in order, for the camera or for who looks at it from somewhere else (SolidPlace::eye)
 
 private:
     struct Point {
@@ -112,10 +131,19 @@ private:
         Matter::Kind matter = Matter::kStone;
         int layer = 0, stands = 0;     // `stands` counts begin_layer
         double facing = 0, below = 0;  // how much it turns to the camera, and to who looks up from below
-        double y = 0, z = 0;
+        double x = 0, y = 0, z = 0;
     };
     void add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer = 0);
     void put(const Face& face, std::vector<Corner>& to) const;
+    // A point of such a surface, which faces as what is around it does.
+    template <typename Place>
+    static Point bent(double across, double up, const Spot& shows, Place&& place) {
+        constexpr double kBeside = 0.02;
+        const double row = up < kBeside ? kBeside : up > 1 - kBeside ? 1 - kBeside : up;
+        const Bent here = place(across, up);
+        return {here.at, facing(place(across - kBeside, row).at, place(across + kBeside, row).at, place(across, row - kBeside).at, place(across, row + kBeside).at), here.light, shows.column, shows.row};
+    }
+    static Vector facing(const Vector& left, const Vector& right, const Vector& below, const Vector& above);
     static Vector way(const Ring& ring, double angle);
     Vector point(const Ring& ring, int number) const;
     Point point_of(const Ring& ring, int number, const Vector& along) const;

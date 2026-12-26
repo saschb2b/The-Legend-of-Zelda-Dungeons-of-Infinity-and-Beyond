@@ -17,6 +17,7 @@
 #include "app/screen.h"
 #include "app/standstill.h"
 #include "app/statistics.h"
+#include "app/seen_pictures.h"
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
@@ -31,7 +32,7 @@ namespace beyond {
 
 class App {
 public:
-    enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3 };
+    enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3, kNeedsEveryPicture = Play::kNeedsEveryPicture };
 
     // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
     explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, spent_, pack_, scripts, [this] { go_on(); }} {}
@@ -77,6 +78,7 @@ private:
     void tell_between();
     void turn_phone();
     void draw_touch();
+    bool is_shot(int64_t step) const;
     void save_picture(int64_t step, bool is_last = true);
     void pretend_hdr();
     void tell_graphics();
@@ -96,6 +98,7 @@ private:
     Opening opening_;  // only without FOLDER
     TouchPicture touch_picture_;
     Film film_{options_};
+    SeenPictures seen_pictures_{options_};
     Timings timings_;
     TimeSpent spent_;  // since the last picture
     Updates updates_;

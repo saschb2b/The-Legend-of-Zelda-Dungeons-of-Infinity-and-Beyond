@@ -5,6 +5,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "script/convert.h"
@@ -157,6 +158,30 @@ void try_keys_and_pointer(TestEngine& test) {
         check_value(place.array()->values[3], static_cast<double>(shape.height), "how high it is");
     }
     check(test.call("NovaTouch_Place", {10}).is_undefined(), "no such button");
+    const auto width_of = [&](const char* function, TouchControls::Control control, int use = -1) {
+        const Value given = use < 0 ? test.call(function, {static_cast<int>(control)}) : test.call(function, {static_cast<int>(control), use});
+        return given.array() && given.array()->values.size() == 4 ? given.array()->values[2].real() : 0;
+    };
+    const double usual = width_of("NovaTouch_Place", TouchControls::kPad);
+    test.call("NovaTouch_Choose", {true, 1.5, 0.5});
+    check_value(width_of("NovaTouch_Place", TouchControls::kPad), usual, "NovaTouch_Choose changes nothing on a page");
+    test.call("NovaTouch_SetUse", {2});
+    test.call("NovaTouch_SetUse", {4});
+    check(std::fabs(width_of("NovaTouch_Place", TouchControls::kPad) - 1.5 * usual) < 0.01, "NovaTouch_SetUse says that the game is played");
+    test.call("NovaTouch_SetUse", {1});
+    check_value(width_of("NovaTouch_Place", TouchControls::kPad), usual, "beside a message it is as large as usual");
+    check(std::fabs(width_of("NovaTouch_Place", TouchControls::kPad, 2) - 1.5 * usual) < 0.01, "NovaTouch_Place knows how it is in the game");
+    check_value(width_of("NovaTouch_Place", TouchControls::kPad, 0), usual, "and on a page");
+    test.call("NovaTouch_SetAside", {static_cast<int>(TouchControls::kX)});
+    check_value(test.call("NovaTouch_IsAway", {static_cast<int>(TouchControls::kX)}), true, "NovaTouch_IsAway knows that at once");
+    check_value(test.call("NovaTouch_IsAway", {static_cast<int>(TouchControls::kA)}), false, "and that A is there");
+    check_value(test.call("NovaTouch_IsAway", {10}), false, "no such button");
+    test.call("NovaTouch_SetUse", {2});
+    test.input.touch.pieces(-2);
+    check(width_of("NovaTouch_Seen", TouchControls::kPad) < 1.3 * usual && width_of("NovaTouch_Seen", TouchControls::kPad) > usual, "NovaTouch_Seen knows the ring of the stick");
+    test.call("NovaTouch_Choose", {false, 1, 0.5});
+    test.input.touch.hide();
+    test.input.touch.show();
     const auto part = [&](size_t number) {
         const Value given = test.call("NovaTouch_Part");
         return given.array() && given.array()->values.size() == 4 ? given.array()->values[number] : Value();

@@ -105,7 +105,7 @@ mine="$home/mine"
 mkdir -p "$mine/savedata"
 others=("$mine/savedata/of another game" "$mine/log-of-mine.txt" "$mine/zeldadoi.backup" "$mine/data_x.cache")
 touch "${others[@]}" "$mine/log.txt"
-wine /setup.exe /S "/D=$(winepath -w "$mine")" > /dev/null 2>&1
+wine /next.exe /S "/D=$(winepath -w "$mine")" > /dev/null 2>&1
 check "Setup takes the folder that it is given" ls "$mine/$name.exe" "$mine/Uninstall.exe"
 wine "$mine/Uninstall.exe" > /dev/null 2>&1 &
 sleep 4; click 541 388

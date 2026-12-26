@@ -542,7 +542,10 @@ void Reader::read_walls() {
                     continue;
                 }
                 own = hung ? std::max<uint8_t>(mark, WallMark::kWall) : mark;
-                if (mark != WallMark::kNone) found[Sheet::wall_kind(tile)]++;
+                if (mark == WallMark::kNone) continue;
+                const int kind = Sheet::wall_kind(tile);
+                if (kind != Sheet::kNoKind) found[kind]++;
+                else if (!grid.beam) grid.beam = Sheet::beam_of(tile);
             }
         }
     }

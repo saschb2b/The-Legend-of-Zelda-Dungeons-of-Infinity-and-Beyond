@@ -41,6 +41,7 @@ bool ReliefBuilder::step() {
     } else if (stage == 2) {
         relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
         if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_);
+        else if (given_.beam) drawing_ = std::make_unique<const WallDrawing>(given_);
     } else if (stage < kLast) {
         add_walls(kPasses[stage - kFirst]);
     }
@@ -197,10 +198,10 @@ void ReliefBuilder::begin_pass(Relief::Pass pass, Tiles only, Tiles over) {
     rows.pass = pass;
     rows.only = std::move(only);
     rows.over = std::move(over);
-    rows.own = std::make_unique<WallFaces>(*relief_.walls, courses_.get(), given_.wall_kind, rows.under, rows.level, rows.steep);
+    rows.own = std::make_unique<WallFaces>(*relief_.walls, courses_.get(), drawing_.get(), given_.wall_kind, rows.under, rows.level, rows.steep);
     // The walls around the lower floor lie below the edge of the upper one where that has its turn.
     std::vector<Corner>& low = pass == Relief::kUpper ? rows.under : rows.steep;
-    if (relief_.below) rows.lower = std::make_unique<WallFaces>(*relief_.below, courses_.get(), given_.wall_kind, low, rows.level, low);
+    if (relief_.below) rows.lower = std::make_unique<WallFaces>(*relief_.below, courses_.get(), drawing_.get(), given_.wall_kind, low, rows.level, low);
 }
 
 // Some rows of it. False if none was left.
@@ -444,7 +445,8 @@ void ReliefBuilder::add_quad(const Corner* quad, CellGrid::Storey storey) {
         // The colour of a stone is that of a pixel in the drawing.
         const float from = std::fmod(left, WallFaces::kPit);
         const bool drawn = left >= WallCourses::kPlain && from < WallFaces::kRoof;
-        const uint8_t matter = drawn && !given_.matters.empty() ? matter_at(storey, from, middle) : roof_;
+        const bool is_beam = drawing_ && middle >= WallStones::kLedge;
+        const uint8_t matter = drawn && !given_.matters.empty() ? matter_at(storey, from, middle) : is_beam ? uint8_t{Matter::kPlaster} : roof_;
         for (int i = 0; i < 4; i++) add(quad[i], matter);
         return;
     }

@@ -91,7 +91,7 @@ What happens there has a name:
 
 | Event | When | What it says | Question |
 | --- | --- | --- | --- |
-| `start` | The first menu is open, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `seconds` until the first picture. `control`: `keys`, `touch`, `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10 | 1, 5, 6 |
+| `start` | The first menu is open, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `seconds` until the first picture. `control`: `keys`, `touch-stick` or `touch-pad` (with what one walks on the glass), `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10 | 1, 5, 6 |
 | `pace` | A place is left after 5 seconds or more | `fps`, how many pictures a second there were, `lowest`, how many in its slowest stretch. `longest`, how long one picture stood still, `loading`, how long the first one took, both in milliseconds. `minutes`. `by`, what took longest if it was 100 ms or more, [as in the log](../engine/docs/PLATFORMS.md#what-a-device-says) | 1 |
 | `cut` | The start before has not ended by itself: somebody ended it from outside, or the battery did | `minutes` since it began. The place, the quality and the version are those of that start, and its `pace` comes before it | 2 |
 | `crash` | The same, and its log says that the program has crashed | `minutes` | 2 |
@@ -132,7 +132,7 @@ The scripts tell what only they know (`game/scripts/NovaTell.gml`), the program 
 | 3 Does everybody get in? | *Properties*, `install`, `problem`, filtered by OS. `update`, `problem` |
 | 4 How far do they get? | *Funnel* over the paths `/floor/00-forest`, `/floor/01-castle`, `/floor/03-prison`, `/floor/06-village`, `/floor/07-lanmola`, `/floor/11-moldorm`, `/floor/13-agahnim` and the event `victory`, with a window of a day. *Properties*, `death`, `by`, filtered by the path of a floor. `boss`, `won`, filtered by the same |
 | 5 Do they come back? | *Properties*, `start`, `days` and `adventures`. `tent`, `to` against `continue` |
-| 6 What do they play with? | *Properties*, `start`, `control`, `picture`, `blur`, `vibration` |
+| 6 What do they play with? | *Properties*, `start`, `control`, `picture`, `blur`, `vibration`. Up to 3.0.0-beta.3 `control` says `touch` for the D-pad on the glass, the only way to walk there was. From beta.4 on whoever has not chosen has the stick |
 | 7 What do they see? | *Pages*, `/village/`. *Properties*, `game` and `shop` |
 | 8 Which languages? | *Languages* |
 

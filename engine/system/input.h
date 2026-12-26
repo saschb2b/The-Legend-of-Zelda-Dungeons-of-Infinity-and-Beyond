@@ -77,6 +77,7 @@ private:
     static constexpr int kNobody = -2, kKeys = -1;  // or the slot of a controller
 
     bool take_finger(const SDL_Event& event, const Window& window);
+    void press_button(ScriptedFinger& finger, int64_t number);
     void play_fingers(int64_t step);
     void play_keys(int64_t step);
     void follow_hand(int64_t step);
