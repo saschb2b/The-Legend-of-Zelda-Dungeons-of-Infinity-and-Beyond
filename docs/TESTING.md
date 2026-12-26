@@ -61,6 +61,7 @@ A pre-release goes the same way as a release. `python3 platforms/build.py TARGET
 4. Bring a device with the version before up to date with these files, the app installed over it, the ZIP unpacked over the folder of a handheld. Players and adventures have to be there.
 5. Run the Website workflow by hand on `main`. It builds the version for the browser and puts it online [in `play/`](#github-pages). This comes first, because as soon as GitHub lists a version, the game in the browser asks its player to reload the page for it.
 6. Publish the GitHub release by hand with all files of the artifact, the title `TAG: a few words` and the text that `python3 tools/release_notes.py TAG` prints, a pre-release with `gh release create TAG --prerelease --latest=false`. Handhelds and PCs find it from then on.
+7. Look at the home page as a visitor finds it: `node tests/platforms/website.mjs ADDRESS OUT` chooses every system there, compares the file behind the button and asks for all that the page names. The Website workflow does it, too, but before there is a release with the new files.
 
 **Catalogs.** Recompa takes a repository with the topic `recompa` whose latest release has an app with `assets/recompa.json` in it ([its guide](https://recompa.app/sdk/)). The app has that file. The topic is not set, that is for the owner to decide. RecompLauncher reads `recomplauncher.json` in the files for Windows and Linux ([its page for developers](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md)).
 
