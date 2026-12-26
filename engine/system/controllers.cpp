@@ -675,10 +675,10 @@ void Controllers::read(Slot& slot, bool focused) {
     slot.axes[1] = axis(SDL_CONTROLLER_AXIS_LEFTY);
     slot.axes[2] = axis(SDL_CONTROLLER_AXIS_RIGHTX);
     slot.axes[3] = axis(SDL_CONTROLLER_AXIS_RIGHTY);
-    // One that never says anything, as on a remote control, is half pressed for SDL. So a trigger counts once it was seen let go.
+    // One that never says anything, as on a remote control, is half pressed for SDL, or a hair less. So a trigger counts once it was seen let go.
     for (const int i : {0, 1}) {
         const double pulled = from_axis(SDL_GameControllerGetAxis(slot.device, i == 0 ? SDL_CONTROLLER_AXIS_TRIGGERLEFT : SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
-        if (pulled < 0.5) slot.rested[i] = true;
+        if (pulled < 0.4) slot.rested[i] = true;
         slot.triggers[i] = slot.rested[i] && focused ? std::max(0.0, pulled) : 0;
     }
     SDL_Joystick* joystick = SDL_GameControllerGetJoystick(slot.device);
