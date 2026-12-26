@@ -33,7 +33,9 @@ jobs:
           python3 .build/game/platforms/build.py web --version "$version"
           python3 platforms/site.py "$version" .build/game/dist/web
       - name: Start the game
-        run: node tests/platforms/browser.mjs .build/site/play - .build/start 960x540@1 1 0
+        run: |
+          tests/platforms/original.sh .build/original.port
+          node tests/platforms/browser.mjs .build/site/play .build/original.port .build/start 960x540@1 1 0
         env:
           ANGLE: swiftshader
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
