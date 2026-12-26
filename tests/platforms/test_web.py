@@ -26,7 +26,8 @@ PROGRAM = '''(() => {
 })();'''
 COMPILER = shutil.which('c++')
 PLAYERS = build.ROOT / 'engine/tests/players/3.0.0-beta.1/players'
-# Pages of many sizes, and the four edges of each button that the program draws on them
+# Pages of many sizes, and the four edges of each button that the program draws on them, and whether it is round: as usual, and as small and as large as a player can
+# have them
 BUTTONS = '''
 #include <cstdio>
 #include "system/touch_controls.h"
@@ -39,12 +40,15 @@ int main() {
             screen.width = width;
             screen.height = height;
             touch.set_screen(screen);
-            std::printf("%d %d", width, height);
-            for (int i = 0; i < beyond::TouchControls::kControls; i++) {
-                const auto& one = touch.shape(static_cast<beyond::TouchControls::Control>(i));
-                std::printf(" %g %g %g %g", one.x, one.y, one.x + one.width, one.y + one.height);
+            for (const float size : {1.0f, 0.8f, 1.5f}) {
+                touch.choose({false, size, 0.5f});
+                std::printf("%d %d", width, height);
+                for (int i = 0; i < beyond::TouchControls::kControls; i++) {
+                    const auto& one = touch.shape(static_cast<beyond::TouchControls::Control>(i), beyond::TouchControls::kPlay);
+                    std::printf(" %g %g %g %g %d", one.x, one.y, one.x + one.width, one.y + one.height, one.round);
+                }
+                std::puts("");
             }
-            std::puts("");
         }
     }
 }'''
@@ -62,7 +66,7 @@ def buttons(folder):
     if not COMPILER:
         return []
     engine = build.ROOT / 'engine'
-    subprocess.run([COMPILER, '-std=c++17', '-I', engine, '-o', folder / 'buttons', '-x', 'c++', '-', engine / 'system/touch_controls.cpp'],
+    subprocess.run([COMPILER, '-std=c++17', '-I', engine, '-o', folder / 'buttons', '-x', 'c++', '-', *(engine / 'system' / name for name in ('touch_controls.cpp', 'touch_places.cpp'))],
                    input=BUTTONS, text=True, check=True)
     lines = subprocess.run([folder / 'buttons'], capture_output=True, text=True, check=True).stdout.splitlines()
     return [list(map(float, line.split())) for line in lines]
@@ -141,16 +145,20 @@ class Request(http.server.SimpleHTTPRequestHandler):
         fault, asked = self.server.fault, self.headers.get('Range')
         self.server.requests.append(f'{self.command} {part} {asked or "all"}')
         data = self.server.data[:HALF] if part == '001' else self.server.data[HALF:]
-        if fault == 'gone':
+        times = len([line for line in self.server.requests if part in line])
+        if fault == 'gone' or fault == 'half' and part == '002':
+            time.sleep(0.3 if fault == 'half' else 0)
             return self.answer(404, b'')
-        if fault == 'always-busy' or fault == 'busy' and len([line for line in self.server.requests if part in line]) < 3:
-            return self.answer(503 if part == '001' else 429, b'', Retry_After=1)
+        if fault == 'busy-20' and times == 1:
+            return self.answer(429, b'', Retry_After=20)
+        if fault == 'always-busy' or fault == 'busy' and (2 <= times <= 6 if part == '001' else times <= 5):  # the first half breaks off before that
+            return self.answer(503 if part == '001' else 429, b'')
         if fault == 'other':
             data = data[:-1000] if part == '002' else bytes(len(data))
         if asked and fault == 'breaks-refuses':
             self.connection.close()
             return
-        if self.command == 'GET' and fault.startswith('breaks') and part not in self.server.broken:
+        if self.command == 'GET' and (fault.startswith('breaks') or fault == 'busy' and part == '001') and part not in self.server.broken:
             self.server.broken.add(part)
             self.send_response(200)
             self.send_header('Content-Length', str(len(data)))
@@ -160,12 +168,13 @@ class Request(http.server.SimpleHTTPRequestHandler):
             self.close_connection = True
             return
         start = int(re.fullmatch(r'bytes=(\d+)-', asked)[1]) if asked and fault != 'breaks-whole' else 0
-        if self.command == 'GET' and fault == 'trickles':
+        if self.command == 'GET' and fault in ('trickles', 'half'):
             self.send_response(206 if start else 200)
             self.send_header('Content-Length', str(len(data) - start))
             self.end_headers()
-            for at in range(start, start + 1000, 10):  # the page breaks it off
-                self.wfile.write(data[at:at + 10])
+            few = 10 if fault == 'trickles' else 10000
+            for at in range(start, start + 100 * few, few):  # the page breaks it off
+                self.wfile.write(data[at:at + few])
                 time.sleep(0.05)
             return
         self.answer(206 if start else 200, data[start:])

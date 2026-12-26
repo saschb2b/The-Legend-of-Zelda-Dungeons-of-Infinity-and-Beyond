@@ -93,36 +93,42 @@ const halves = [1, 2].map(number => ({
 const NO_ANSWER = 'PortMaster does not answer. Please try again later.';
 // Whoever sends less than so many bytes in so many milliseconds would never come to an end.
 const LEAST = 4096, PATIENCE = 30000;
+// So many seconds the page waits for a server that is busy. It counts what one address asks for, and a school or a train may have one for everybody.
+const LONGEST = 120;
 
 /** The server has no time at the moment. Some say for how many seconds. */
 class Busy extends Error {
   constructor(answer) {
     super(answer.status);
-    const seconds = Number(answer.headers.get('Retry-After'));
-    this.seconds = seconds <= 20 ? seconds : 0;
+    this.seconds = Number(answer.headers.get('Retry-After')) || 0;
   }
 }
 
 /** Loads one half. What has arrived stays when the connection breaks, also for the next try. */
-async function load(half, progress) {
-  for (let failures = 0; half.have < half.size;) {
+async function load(half, progress, ended) {
+  for (let failures = 0, tries = 0, waited = 0; half.have < half.size && !ended.aborted;) {
     const before = half.have;
     try {
-      await read(half, progress);
+      await read(half, progress, ended);
     } catch (error) {
-      if (error instanceof Problem) throw error;
+      if (error instanceof Problem || ended.aborted) throw error;
+      if (half.have >= before + LEAST) failures = tries = waited = 0;
       const busy = error instanceof Busy;
-      failures = half.have >= before + LEAST ? 1 : failures + 1;
-      if (failures > 3) throw busy ? new Problem(NO_ANSWER, 'server') : new Problem('The connection broke off. Check your network and try again.', 'network');
-      await new Promise(resolve => setTimeout(resolve, 1000 * (error.seconds || failures)));
+      const pause = busy ? Math.max(error.seconds, Math.min(30, 2 ** ++tries)) : ++failures;
+      if (busy) waited += pause;
+      if (waited > LONGEST) throw new Problem('PortMaster is too busy at the moment. Please try again later.', 'server');
+      if (failures > 3) throw new Problem('The connection broke off. Check your network and try again.', 'network');
+      if (busy) progress('PortMaster is busy. Loading goes on by itself.');
+      await new Promise(resolve => { setTimeout(resolve, 1000 * pause), ended.addEventListener('abort', resolve); });
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
-      if (!busy && before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
+      if (!busy && !ended.aborted && before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
     }
   }
 }
 
-async function read(half, progress) {
+async function read(half, progress, ended) {
   const stop = new AbortController();
+  ended.addEventListener('abort', () => stop.abort());
   let before = half.have;
   const watch = setInterval(() => half.have < before + LEAST ? stop.abort() : before = half.have, PATIENCE);
   try {
@@ -152,12 +158,18 @@ function answers(address) {
 }
 
 async function download() {
-  const progress = () => {
+  const progress = text => {
     const have = halves.reduce((sum, half) => sum + Math.min(half.have, half.size), 0);
-    show(`Loading the original game · ${Math.floor(have / 1e6)} of ${Math.ceil(end / 1e6)} MB`, have / end);
+    show(text || `Loading the original game · ${Math.floor(have / 1e6)} of ${Math.ceil(end / 1e6)} MB`, have / end);
   };
   progress();
-  await Promise.all(halves.map(half => load(half, progress)));
+  const stop = new AbortController(), loads = halves.map(half => load(half, progress, stop.signal));
+  try {
+    await Promise.all(loads);
+  } finally {
+    stop.abort();
+    await Promise.allSettled(loads);  // or the other half would go on behind the next try
+  }
   const files = cut(new Blob(halves.flatMap(half => half.chunks)));
   for (const half of halves) half.chunks = [], half.have = 0;
   for (const [name, [, , sha256]] of Object.entries(ORIGINAL.files)) {

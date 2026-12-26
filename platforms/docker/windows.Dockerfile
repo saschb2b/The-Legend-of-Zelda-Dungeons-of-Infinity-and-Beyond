@@ -10,3 +10,8 @@ COPY windows.cmake /opt/toolchain.cmake
 COPY sdl2.sh /tmp/sdl2.sh
 RUN sh /tmp/sdl2.sh -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends nsis && rm -rf /var/lib/apt/lists/*
+# With these the linker leaves three libraries to the first call of one of their functions. windows/late.c belongs to them
+RUN mkdir /opt/late && cd /opt/late && for name in version winhttp winmm; do \
+      { echo "LIBRARY $name.dll"; echo EXPORTS; \
+        x86_64-w64-mingw32-nm /usr/x86_64-w64-mingw32/lib/lib$name.a | sed -n 's/.* I __imp_//p' | sort -u; } > $name.def \
+      && x86_64-w64-mingw32-dlltool --input-def $name.def --output-delaylib lib$name.a || exit 1; done

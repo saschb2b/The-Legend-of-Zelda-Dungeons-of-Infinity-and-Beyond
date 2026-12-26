@@ -228,7 +228,7 @@ def heavy(command, limit=900, capture=False, kind='game', **settings):
 
 def played(folder, commands, steps, quality=3, seed=6, size='1280x960', shots=(), more=(), tree=ROOT):
     """Plays a staged game without a window. FOLDER is emptied first. It gets the saves, the pictures shot_STEP.png and log.txt."""
-    from scene import options
+    from scene import NEEDS_EVERY_PICTURE, options
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     commands = sorted(commands, key=lambda command: int(command.split()[0]))
@@ -239,6 +239,8 @@ def played(folder, commands, steps, quality=3, seed=6, size='1280x960', shots=()
     if shots:
         call += ['--shots', ','.join(map(str, shots)), '--shots-to', folder]
     done = heavy([*call, original()], limit=300, capture=True)
+    if done.returncode == NEEDS_EVERY_PICTURE and '--every-picture' not in more:
+        return played(folder, commands, steps, quality, seed, size, shots, (*more, '--every-picture'), tree)
     (folder / 'log.txt').write_text(done.stdout)
     return done
 
