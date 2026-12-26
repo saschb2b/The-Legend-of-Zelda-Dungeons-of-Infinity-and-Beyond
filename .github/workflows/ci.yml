@@ -253,7 +253,8 @@ jobs:
           retention-days: 7
 
   # The app for iPhone and iPad, and the same for the Simulator, where it loads the original and plays into the forest, upright and across. Like
-  # the job before, it does not belong to the gate, but a release needs it. SideStore and AltStore sign the app for whoever installs it.
+  # the job before, it does not belong to the gate, but a release needs it. SideStore and AltStore sign the app for whoever installs it. Its Xcode has to
+  # be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
   iphone:
     needs: version
     if: needs.version.outputs.number
