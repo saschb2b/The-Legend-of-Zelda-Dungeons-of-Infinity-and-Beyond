@@ -48,12 +48,15 @@ function NovaBenchPage_Step(close) {
 function NovaBenchPage_Speed(speed) { return speed < 9.95 ? string_format(speed, 1, 1) : string(round(speed)); }
 function NovaBenchPage_Time(milliseconds) { return milliseconds < 9.95 ? string_format(milliseconds, 1, 1) + " ms" : (milliseconds < 999.5 ? string(round(milliseconds)) + " ms" : string_format(milliseconds / 1000, 1, 1) + " s"); }
 
+// So high are its buttons. On the glass of a phone a finger needs more
+function NovaBenchPage_High() { return max(18, NovaMenu_Finger() - 7); }
+
 // The lower panel is as high as the lines about the device need it, and the upper ones have the rest
 function NovaBenchPage_Draw() {
     var result = beyond_bench_result();
     NovaMenu_Heading(["Options", "Benchmark"]);
     if (result == undefined) return;
-    var top = 4, bottom = 219, lines = NovaDevice_Wrap(result.device, 322), low = 56 + NovaDevice_Height(lines), high = bottom - top - 6 - low;
+    var top = 4, bottom = 219, lines = NovaDevice_Wrap(result.device, 322), low = 38 + NovaBenchPage_High() + NovaDevice_Height(lines), high = bottom - top - 6 - low;
     NovaBenchPage_DrawWhole(result, 25, top, 108, high);
     NovaBenchPage_DrawPlaces(result.places, 139, top, 236, high);
     NovaBenchPage_DrawVerdict(result, lines, 25, bottom - low, 350, low);
@@ -102,11 +105,11 @@ function NovaBenchPage_DrawVerdict(result, lines, x, y, width, height) {
     if (NovaRemap_HasNotice(told)) text = told.notice;
     NovaUI_Panel(x, y, width, height);
     NovaUI_Text(x + 14, y + 2.5, text, 1.05, NovaWhite);
-    var buttons = NovaBenchPage_Buttons(result), count = array_length(buttons), left = x + 14, top = y + 22, step = NovaBenchPage_Wide + 10;
+    var buttons = NovaBenchPage_Buttons(result), count = array_length(buttons), left = x + 14, top = y + 22, step = NovaBenchPage_Wide + 10, high = NovaBenchPage_High();
     for (var i = 0; i < count; i++) {
-        NovaUI_Button(left + i * step, top, NovaBenchPage_Wide, 18, buttons[i], i == Focus, 1);
-        NovaTap_Row(i, left + i * step - 5, top - 5, step, 27);
+        var press = NovaTap_Button(i, left + i * step - 5, top - 4, step, high + 8);
+        NovaUI_Button(left + i * step, top, NovaBenchPage_Wide, high, buttons[i], i == Focus, 1, 1, press);
     }
-    NovaMenu_Cursor(left + min(Focus, count - 1) * step, top, NovaBenchPage_Wide, 18);
+    NovaMenu_Cursor(left + min(Focus, count - 1) * step, top, NovaBenchPage_Wide, high);
     NovaDevice_Draw(lines, x + 14, width - 28, y + height);
 }

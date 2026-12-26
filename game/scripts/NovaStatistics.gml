@@ -14,7 +14,7 @@ enum NovaStatisticsRow {
     Yes,
     List
 }
-#macro NovaStatistics_Wait 24 // steps until the question takes an answer: whoever still presses buttons on the title has not read it
+#macro NovaStatistics_Wait 24 // steps until the question listens: whoever still presses something on the title has not read it
 
 global.NovaStatistics = undefined; // true or false once somebody has answered
 
@@ -24,6 +24,8 @@ function NovaStatistics_Load() {
     global.NovaStatistics = answer == 1 ? true : (answer == 0 ? false : undefined);
     if (global.NovaStatistics != undefined) beyond_statistics_answer(global.NovaStatistics);
 }
+
+function NovaStatistics_Waits(state) { return state.first && state.steps < NovaStatistics_Wait; }
 
 function NovaStatistics_Asks() { return beyond_statistics() && global.NovaStatistics == undefined; }
 
@@ -71,6 +73,7 @@ function NovaStatistics_List() {
 
 function NovaStatistics_Step(state, close) {
     state.steps++;
+    if (NovaStatistics_Waits(state)) return false;
     var confirm = NovaConfirmPressed();
     if (state.open) {
         var pages = array_length(NovaStatistics_List());
@@ -90,10 +93,11 @@ function NovaStatistics_Step(state, close) {
     var vertical = input_check_pressed("down") - input_check_pressed("up");
     var horizontal = input_check_pressed("right") - input_check_pressed("left");
     var before = state.focus;
+    var last = NovaTouch_There() ? NovaStatisticsRow.List : NovaStatisticsRow.Yes; // there all three stand beside each other
     if (vertical != 0) state.focus = state.focus == NovaStatisticsRow.List ? NovaStatisticsRow.No : NovaStatisticsRow.List;
-    else if (horizontal != 0 && state.focus != NovaStatisticsRow.List) state.focus = horizontal > 0 ? NovaStatisticsRow.Yes : NovaStatisticsRow.No;
+    else if (horizontal != 0 && state.focus <= last) state.focus = clamp(state.focus + horizontal, 0, last);
     if (state.focus != before) audio_play_sound(Sound_Text, 1, false);
-    if ((!confirm && !close) || (state.first && state.steps < NovaStatistics_Wait)) return false;
+    if (!confirm && !close) return false;
     audio_play_sound(close ? Sound_Throw : Sound_TextDone, 1, false);
     input_clear_momentary(true);
     if (close) {
@@ -110,10 +114,12 @@ function NovaStatistics_Step(state, close) {
 }
 
 // A finger or a click on a button
-function NovaStatistics_Tap(state, index, x, y, width, height) {
-    if (!NovaTap_On(x, y, width, height)) return;
-    state.focus = index;
-    NovaTap_Confirm();
+function NovaStatistics_Tap(state, index, button) {
+    if (NovaStatistics_Waits(state)) return NovaPress.None;
+    var press = NovaPress_On(NovaTap_Place(button.x, button.y, button.width, button.height));
+    state.focus = NovaPress_Chosen(index, state.focus, press);
+    if (press == NovaPress.Up) NovaTap_Confirm();
+    return press;
 }
 
 // ---- What one sees
@@ -131,6 +137,18 @@ function NovaStatistics_DrawChart(x, y, step, high, colour, shade = 0) {
         if (shade > 0) NovaStage_Shade(x + (i - 1) * step, y + 1, width * 1.7, shade);
         NovaUI_Fill(x + (i - 1) * step - width / 2, y - high * parts[i], width, high * parts[i], colour, 1, width * 0.12, 0.3);
     }
+}
+
+// The two answers and below them the list of all that is sent. On the glass of a touch screen they stand in one row, as high as a finger
+function NovaStatistics_Buttons(x, bottom, width) {
+    var wide = (width - 10) / 2, y = bottom - 45, high = 22, list = {name: "What is sent", x: x, y: bottom - 18, width: width, height: 18, size: 0.95};
+    if (NovaTouch_There()) {
+        wide = (width - 20) / 3;
+        high = max(22, NovaMenu_Finger());
+        y = bottom - high;
+        list = {name: list.name, x: x + 2 * (wide + 10), y: y, width: wide, height: high, size: 1};
+    }
+    return [{name: "No", x: x, y: y, width: wide, height: high, size: 1.1}, {name: "Yes", x: x + wide + 10, y: y, width: wide, height: high, size: 1.1}, list];
 }
 
 function NovaStatistics_DrawQuestion(state) {
@@ -154,17 +172,14 @@ function NovaStatistics_DrawQuestion(state) {
 
     // They light up when they can be pressed
     var ready = state.first ? lerp(0.35, 1, NovaUI_Ease(state.steps / NovaStatistics_Wait)) : 1;
-    var names = ["No", "Yes"];
-    var top = menu.bottom - 52, half = (width - 38) / 2;
-    for (var i = 0; i < 2; i++) {
-        var px = left + 14 + i * (half + 10);
-        NovaUI_Button(px, top, half, 22, names[i], state.focus == i, 1.1, ready);
-        NovaStatistics_Tap(state, i, px, top, half, 22);
+    var buttons = NovaStatistics_Buttons(left + 14, menu.bottom - 7, width - 28);
+    for (var i = 0; i <= NovaStatisticsRow.List; i++) {
+        var one = buttons[i];
+        var press = NovaStatistics_Tap(state, i, one);
+        NovaUI_Button(one.x, one.y, one.width, one.height, one.name, state.focus == i, one.size, ready, press);
     }
-    NovaUI_Button(left + 14, top + 27, width - 28, 18, "What is sent", state.focus == NovaStatisticsRow.List, 0.95, ready);
-    NovaStatistics_Tap(state, NovaStatisticsRow.List, left + 14, top + 27, width - 28, 18);
-    if (state.focus == NovaStatisticsRow.List) NovaMenu_Cursor(left + 14, top + 27, width - 28, 18, ready);
-    else NovaMenu_Cursor(left + 14 + state.focus * (half + 10), top, half, 22, ready);
+    var chosen = buttons[state.focus];
+    NovaMenu_Cursor(chosen.x, chosen.y, chosen.width, chosen.height, ready);
     NovaMenu_Hints([NovaHint_Select()], state.first ? "No" : "Back");
 }
 

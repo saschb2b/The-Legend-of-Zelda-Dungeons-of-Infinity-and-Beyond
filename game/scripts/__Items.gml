@@ -946,10 +946,6 @@ function Item_Allowed(_ItemClass, _ItemIndex = -1, _From = ItemFrom.Anywhere){
 				case ItemClass.Compass:
 					if(global.Level.RoomsVistedPercent > 0.6 || global.Inventory.ItemData[ItemClass.Pendant].Owns[Pendant.Direction] || global.Challenges[Challenges.NoMap] || global.Level.Index == DungeonLevel.Village || global.Level.Index == DungeonLevel.Mines) return false;
 					break;
-
-				case ItemClass.Lamp:
-					if(global.ChallengeOptions[ChallengeOption.Darkness] == ChallengeOption_Darkness.NoLights || !global.GlobalLighting) return false;
-					break;
 			}
 
 
@@ -1055,6 +1051,11 @@ function Item_Allowed(_ItemClass, _ItemIndex = -1, _From = ItemFrom.Anywhere){
 					if(global.Inventory.ItemData[ItemClass.Bow].Index >= 0){
 						if(FromAnySmallTreasure(_From) || FromAnyLargeTreasure(_From)) return false
 					}
+					break;
+
+				case ItemClass.Lamp:
+					//"No lights, no lamps". Only who has lost his candle can find another one, or he would not see anything any more
+					if(global.ChallengeOptions[ChallengeOption.Darkness] == ChallengeOption_Darkness.NoLights && global.Inventory.ItemData[ItemClass.Lamp].Index > -1) return false;
 					break;
 
 			}
@@ -1406,7 +1407,7 @@ function Item_CanConsume(_ItemClass, _ItemIndex){
 	switch(_ItemClass){
 
 		case ItemClass.Food:
-			if(_ItemIndex == Food.GoldenEgg) return true;
+			if(_ItemIndex == Food.GoldenEgg && Item_CanAddRupees()) return true;
 		case ItemClass.Pop:
 			_HealthItem = true;
 			break;
@@ -1446,10 +1447,22 @@ function Item_CanConsume(_ItemClass, _ItemIndex){
 	}
 
 	if(_MagicItem){
-		if(_InvMagic.Amount < MAGICAMOUNT_MAX) CanConsume = true;
+		if(_InvMagic.Amount < MAGICAMOUNT_MAX && !Curse_Check(CurseEffects.MagicNoValue)) CanConsume = true;
 	}
 
 	return CanConsume;
+
+}
+
+function Item_CanAddRupees(){
+
+	//false if he is cursed and rupees are worth nothing, or if his purse is as full as the challenge allows and no curse asks him to collect some
+
+	if(Curse_Check(CurseEffects.RupeesNoValue)) return false;
+
+	if(ChallengeMax_Rupees == -1 || global.Inventory.ItemData[ItemClass.Rupee].Amount + oHUD.AddRupees < ChallengeMax_Rupees) return true;
+
+	return global.Cursed && global.CurseTask == CurseTasks.Collect && global.CurseTaskItem == ItemClass.Rupee;
 
 }
 
@@ -1460,7 +1473,7 @@ function Item_CanUse(_ItemClass, _ItemIndex){
 	var _InvMagic = global.Inventory.ItemData[ItemClass.Magic];
 
 	var _CantAddHealth = (_InvHealth.Amount == _InvHealthMax.Amount || Curse_Check(CurseEffects.HealthNoValue));
-	var _CantAddMagic = _InvMagic.Amount == MAGICAMOUNT_MAX;
+	var _CantAddMagic = (_InvMagic.Amount == MAGICAMOUNT_MAX || Curse_Check(CurseEffects.MagicNoValue));
 
 	switch(_ItemClass){
 
@@ -1470,7 +1483,7 @@ function Item_CanUse(_ItemClass, _ItemIndex){
 		case ItemClass.Food:
 		case ItemClass.Pop:
 
-			if(_CantAddHealth && !(_ItemClass == ItemClass.Food && _ItemIndex == Food.GoldenEgg)){
+			if(_CantAddHealth && !(_ItemClass == ItemClass.Food && _ItemIndex == Food.GoldenEgg && Item_CanAddRupees())){
 				return false;
 			}
 			break;
@@ -1503,6 +1516,9 @@ function Item_CanUse(_ItemClass, _ItemIndex){
 			switch(_ItemIndex){
 				case Ring.Health:
 					if(_CantAddHealth) return false;
+					break;
+				case Ring.Rupees:
+					if(!Item_CanAddRupees()) return false;
 					break;
 				case Ring.Bombs:
 					if(global.Inventory.ItemData[ItemClass.Bombs].Amount[0] >= Inventory_MaxAmount(ItemClass.Bombs)) return false

@@ -13,9 +13,10 @@ if(!_CreateNewFile){
 
 		ErrorMsgInst = MsgBox("Your saves could not be read. The old file was kept, and a new one was made.",,,,80);
 
-		//somebody may still save it, a new one would take its place
-		if(file_exists("Users_Unreadable")) file_delete("Users_Unreadable");
-		file_copy(USERSFILE, "Users_Unreadable");
+		//somebody may still save it, and the one of an earlier start too
+		var _KeptFile = "Users_Unreadable";
+		for(var i = 2; file_exists(_KeptFile); i++) _KeptFile = "Users_Unreadable_" + string(i);
+		file_copy(USERSFILE, _KeptFile);
 
 		_CreateNewFile = true;
 

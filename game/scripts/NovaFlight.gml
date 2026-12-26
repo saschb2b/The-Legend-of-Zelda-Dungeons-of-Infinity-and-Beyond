@@ -39,8 +39,9 @@ function NovaFlight_Begin() {
         misses: true,       // whether the game's first picture still lacks something. Before that is there he does not set off
         hurries: false,
         last: NovaFlight_KeepLast(), picture: -1,
+        corner: undefined,  // of the game's own part in that picture, where the place goes on behind the buttons of a phone
         who: NovaMenu_Hero(), hero_y: NovaVista_HeroY, walked: 0,
-        from: view, from_y: NovaVista_HeroY, view: view, seen: global.NovaScreen,
+        from: view, from_y: NovaVista_HeroY, view: view, part: 0,
     };
     global.NovaFlown = true;
     PlaceStays = true;
@@ -58,16 +59,6 @@ function NovaFlight_End() {
     NovaPassage_End();
 }
 
-// The game's own functions for buttons rest while it waits
-function NovaFlight_Pressed() {
-    if (keyboard_check_pressed(vk_anykey)) return true;
-    for (var i = 0; i < gamepad_get_device_count(); i++) {
-        if (!gamepad_is_connected(i)) continue;
-        for (var button = gp_face1; button <= gp_padr; button++) if (gamepad_button_check_pressed(i, button)) return true;
-    }
-    return false;
-}
-
 function NovaFlight_Step() {
     var flight = global.NovaFlight;
     if (flight.steps == NovaFlight_First) {
@@ -76,7 +67,7 @@ function NovaFlight_Step() {
         // The rain of its first room is there
         NovaTitleRain_Fade(12);
     }
-    if (flight.steps > 10 && flight.left > NovaFlight_Short && NovaFlight_Pressed()) {
+    if (flight.steps > 10 && flight.left > NovaFlight_Short && NovaAnything_Pressed()) {
         flight.hurries = true;
         flight.from = flight.view;
         flight.from_y = flight.hero_y;
@@ -93,6 +84,8 @@ function NovaFlight_Step() {
         NovaFlight_End();
         return NovaPassage_GoesOn;
     }
+    // The last picture of the place is there
+    if (flight.left <= flight.fades) NovaTouch_Fill(false);
     if (flight.steps <= NovaFlight_First) return NovaPassage_Unseen;
     if (flight.left > flight.walks) return NovaPassage_Stands;
     if (flight.waits) {
@@ -132,9 +125,9 @@ function NovaFlight_View(flight, part) {
         row -= 0.22 * dsin(180 * part);
     }
     var lens = from.lens * power(there_lens / from.lens, part);
-    var view = NovaVista_Look(x, y, z, 90 + darctan(row * lens / 2.64) - darctan2(z, y - flight.hero_y), lens, flight.seen);
+    var width = window_get_width(), height = window_get_height(), shown = NovaVista_Rooms();
+    var view = NovaVista_Look(x, y, z, 90 + darctan(row * lens / 2.64) - darctan2(z, y - flight.hero_y), lens, NovaScreen_In(width, height));
     // The rest is how the game's lens differs from ours
-    var width = window_get_width(), height = window_get_height(), shown = NovaWorldRect(width, height);
     view.play = lerp(from.play, 1, NovaTitle_Smooth(flight.hurries ? 0 : 0.55, 1, part));
     view.play_x = NovaFlight_GameX;
     view.play_y = game_y;
@@ -156,9 +149,13 @@ function NovaFlight_DrawPlace() {
 
     var part = clamp(flight.time / (flight.time + flight.left - flight.fades), 0, 1);
     part = flight.hurries ? NovaTitle_Ease(0, 1, part) : lerp(NovaTitle_Smooth(0, 1, part), part * part * part * (part * (part * 6 - 15) + 10), 0.5);
+    flight.part = part;
+    var width = window_get_width(), height = window_get_height();
     var view = NovaFlight_View(flight, part), sharp = NovaTitle_Smooth(0, 50, flight.time);
-    view.first = lerp(flight.from.first, 0.27, sharp);
-    view.last = lerp(flight.from.last, 1, sharp);
+    // In the game's picture everything is sharp from 0.27 of its height on
+    view.first = lerp(flight.from.first, 0.5 - 0.23 * NovaTouch_Part()[3] / height, sharp);
+    // What is close to the lens stays out of focus until the last crown is behind it
+    view.last = lerp(flight.from.last, 1, flight.hurries ? sharp : NovaTitle_Smooth(70, 170, flight.time));
     view.blur = lerp(flight.from.blur, global.NovaHDBlur / 10, sharp);
     view.swift = true;
     view.time = flight.from.time + flight.time;
@@ -167,10 +164,9 @@ function NovaFlight_DrawPlace() {
         view.strikes = !global.GlobalLighting;
     }
     flight.view = view;
-    var width = window_get_width(), height = window_get_height();
-    if (surface_exists(flight.picture) && (surface_get_width(flight.picture) != width || surface_get_height(flight.picture) != height)) surface_free(flight.picture);
+    if (flight.corner == undefined && surface_exists(flight.picture) && (surface_get_width(flight.picture) != width || surface_get_height(flight.picture) != height)) surface_free(flight.picture);
     // The camera and the hero have arrived. All that still moves goes on in the game's picture: two such views at once are too much for a handheld
-    if (global.NovaHDView && surface_exists(flight.picture)) return;
+    if ((global.NovaHDView || flight.corner != undefined) && surface_exists(flight.picture)) return;
     if (!NovaVista_Open()) return;
     NovaVista_DrawHero(is_new ? NovaVista_HeroX : oLink.x, y, walks ? flight.walked : -1, flight.who);
     NovaVista_Draw(view);
@@ -182,8 +178,38 @@ function NovaFlight_DrawPlace() {
     // It lets the game's picture through, so it is made on a surface
     if (!surface_exists(flight.picture)) flight.picture = surface_create(width, height);
     surface_set_target(flight.picture);
-    NovaVista_Show(0, 0, width, height);
+    flight.corner = NovaFlight_DrawWhole(width, height, flight.part);
     surface_reset_target();
+}
+
+// The place goes on behind the buttons of a phone, but the game's own picture has only a part of the screen, and dark around it. So that closes around
+// this part from all sides on the way, and the middle of the place moves into its middle. Answers where its corner is, undefined without buttons
+function NovaFlight_DrawWhole(width, height, part) {
+    var own = NovaTouch_Part(), left = own[0], top = own[1], right = left + own[2], bottom = top + own[3];
+    var closed = NovaTitle_Smooth(0.2, 0.97, part);
+    NovaVista_Show(0, round((top + bottom - height) / 2 * closed), width, height);
+    if (own[2] == width && own[3] == height) return undefined;
+    // At its sides the game's picture gets dark softly, above and below it has an edge
+    var soft = 0.6 * closed * (1 - closed), beside = NovaVista_Rooms().x * closed + soft * width / 2, above = soft * height;
+    gpu_set_colorwriteenable(true, true, true, false); // the picture stays opaque
+    if (left > 0) NovaFlight_DrawDark(0, left * closed, beside, height);
+    if (right < width) NovaFlight_DrawDark(width, lerp(width, right, closed), -beside, height);
+    // x and y change places
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_multiply([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], world));
+    if (top > 0) NovaFlight_DrawDark(0, top * closed, above, width);
+    if (bottom < height) NovaFlight_DrawDark(height, lerp(height, bottom, closed), -above, width);
+    matrix_set(matrix_world, world);
+    gpu_set_colorwriteenable(true, true, true, true);
+    return [left, top];
+}
+
+// All dark from one x to another, and then for so many pixels less and less
+function NovaFlight_DrawDark(from, to, soft, height) {
+    draw_set_color(c_black);
+    draw_rectangle(min(from, to), 0, max(from, to) - 1, height, false);
+    draw_set_color(c_white);
+    if (soft != 0) NovaSoft_Draw(NovaSoft.Ramp, to, 0, soft, height, c_black, 1);
 }
 
 function NovaFlight_Show() {
@@ -191,8 +217,11 @@ function NovaFlight_Show() {
     draw_set_alpha(1);
     draw_set_color(c_white);
     if (flight.steps > 0) {
-        if (flight.left > flight.fades) NovaVista_Show(0, 0, width, height);
-        else if (surface_exists(flight.picture)) draw_surface_ext(flight.picture, 0, 0, 1, 1, 0, c_white, global.NovaHDView ? sqr(min(1, flight.left / flight.fades)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
+        if (flight.left > flight.fades) NovaFlight_DrawWhole(width, height, flight.part);
+        else if (surface_exists(flight.picture)) {
+            var corner = flight.corner ?? [0, 0];
+            draw_surface_ext(flight.picture, -corner[0], -corner[1], 1, 1, 0, c_white, global.NovaHDView ? sqr(min(1, flight.left / flight.fades)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
+        }
     }
     var glass = 1 - NovaTitle_Smooth(0, 26, flight.steps);
     if (glass > 0 && surface_exists(flight.last)) draw_surface_stretched_ext(flight.last, 0, 0, width, height, c_white, glass);

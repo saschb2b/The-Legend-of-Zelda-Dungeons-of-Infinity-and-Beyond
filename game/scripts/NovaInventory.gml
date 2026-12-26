@@ -296,8 +296,20 @@ function NovaInventory_Act() {
     NovaInventory_Refresh();
 }
 
+// The cell that the arrow leads to in the window of the flat view. Above the first row and below the last one there is none, and a last row that is
+// shorter is entered at its end
+function NovaInventory_Beside(way) {
+    var last = array_length(Cells) - 1;
+    var below = Cell + way.y * Columns;
+    if (way.y > 0 && Cell div Columns < last div Columns) below = min(below, last);
+    return below < 0 || below > last ? Cell : clamp(below + way.x, 0, last);
+}
+
+// It listens while the window still opens: a thumb that knows the way does not wait for the picture, and would take the thing before the one it means.
+// In the very first step START is only the button that opened it
 function NovaInventory_Step() {
-    if (global.Inventory.Bags[InventoryBag.Main].Status != InventoryBagStatus.Open) return;
+    var main = global.Inventory.Bags[InventoryBag.Main];
+    if (main.Position == 0 || (main.Status != InventoryBagStatus.Opening && main.Status != InventoryBagStatus.Open)) return;
 
     if (DB_Started) {
         if (!instance_exists(global.DB_Inst)) DB_Started = false;
@@ -341,7 +353,7 @@ function NovaInventory_Step() {
     if (NovaHD_On() && (way.x != 0 || way.y != 0)) NovaItems_Move(way.x, way.y);
     else if (way.x != 0 || way.y != 0) {
         var before = Cell;
-        Cell = clamp(clamp(Cell + way.y * Columns, 0, array_length(Cells) - 1) + way.x, 0, array_length(Cells) - 1);
+        Cell = NovaInventory_Beside(way);
         if (Cell != before) audio_play_sound_stopall(Sound_Text);
         NovaInventory_Refresh();
     }
@@ -413,18 +425,26 @@ function NovaInventory_Draw() {
     if (MenuEnable) {
         var gap = string_width("   ");
         var wide = -gap;
-        for (var i = 0; i < MenuItems; i++) wide += string_width(string_upper(MenuItemGrid[# 0, i])) + gap;
+        var finger = NovaTap_RoomFinger(), beside = []; // on the glass of a phone they stand as far from each other as it needs
+        for (var i = 0; i < MenuItems; i++) {
+            var width = string_width(string_upper(MenuItemGrid[# 0, i]));
+            beside[i] = ceil(max(0, finger[0] - width - gap) / 2);
+            wide += width + gap + 2 * beside[i];
+        }
         var menu_x = X + floor((W - wide) / 2);
+        var tap = NovaTouch_There() ? {y: Y + 78, height: max(30, finger[1])} : {y: Y + 86, height: 20};
         draw_set_halign(fa_left);
         for (var i = 0; i < MenuItems; i++) {
             var label = string_upper(MenuItemGrid[# 0, i]);
             var width = string_width(label);
+            var around = max(4, (finger[0] - width) / 2);
+            menu_x += beside[i];
+            if (NovaTap_Action(i, NovaTap_RoomPlace(menu_x - around, tap.y, width + 2 * around, tap.height)) == NovaPress.Down) NovaTap_DrawPress(menu_x - 2, Y + 90, width + 3, 12);
             draw_set_color(MenuItemGrid[# 1, i] ? c_white : c_dkgray);
             draw_text(menu_x, Y + 93, label);
             draw_set_color(c_white);
             if (i == MenuSelectionIndex) draw_sprite_stretched(sInventory_Selection, 0, menu_x - 2, Y + 90, width + 3, 12);
-            NovaTap_Action(i, NovaTap_InRoom(menu_x - 4, Y + 86, width + 8, 20));
-            menu_x += width + gap;
+            menu_x += width + gap + beside[i];
         }
         draw_set_halign(fa_center);
     } else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, "EQUIPPED");
@@ -493,8 +513,10 @@ function NovaInventory_Footer(layout) {
     ];
     var font = draw_get_font();
     draw_set_font(global.Font_Small);
-    var scale = layout.scale;
-    prompts = NovaHintRow(prompts, layout.right, layout.footer_y, scale, scale, 12 * scale, 8 * scale, layout.footer_width);
+    prompts = NovaHint_FlatRow(prompts, layout);
+    // Above BAG, which closes the window, too, where that lies on the lower edge of the picture
+    var bag = NovaTouch_Place(NovaTouch.Start);
+    if (bag != undefined) for (var i = 0; i < array_length(prompts); i++) prompts[i].y = min(layout.footer_y, bag[1] - 8 * layout.scale);
     draw_set_font(font);
     return prompts;
 }
@@ -502,19 +524,17 @@ function NovaInventory_Footer(layout) {
 function NovaInventory_Prompts(layout) {
     draw_set_font(global.Font_Small);
     draw_set_alpha(NovaInventory_Alpha());
+    NovaTouch_Need(NovaMenu_Verbs());
     if (!NovaInventory_Info()) {
         var pager = NovaInventory_Pager(layout);
         for (var i = 0; i < array_length(pager); i++) {
             var prompt = pager[i];
-            NovaPromptDraw(prompt.binding, "", prompt.x, prompt.y, prompt.scale, prompt.scale, prompt.size);
             NovaTap_FlatHint(prompt);
+            NovaPromptDraw(prompt.binding, "", prompt.x, prompt.y, prompt.scale, prompt.scale, prompt.size);
         }
     }
-    var prompts = NovaInventory_Footer(layout);
-    for (var i = 0; i < array_length(prompts); i++) {
-        if (!prompts[i].visible) continue;
-        NovaHintDraw(prompts[i]);
-        NovaTap_FlatHint(prompts[i]);
-    }
+    var prompts = array_filter(NovaInventory_Footer(layout), function(prompt) { return prompt.visible; });
+    NovaTap_FlatHints(prompts);
+    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
     draw_set_alpha(1);
 }

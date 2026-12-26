@@ -254,13 +254,17 @@ function NovaItems_DrawChosen() {
 
     var part = NovaUI_Move(Buttons, MenuEnable, 5);
     if (part > 0) {
-        for (var i = 0; i < 3; i++) {
-            if (!MenuItemGrid[# 1, i]) continue;
-            var place = NovaItems_Button(i);
-            var label = MenuItemGrid[# 0, i];
-            if (NovaInventory_OnlyTells(i)) NovaUI_Text(place.x + place.width / 2, 164.9, label, 0.95, NovaGold, 0.5, part);
-            else NovaUI_Button(place.x, place.y, place.width, place.height, label, MenuEnable && i == MenuSelectionIndex, 0.95, part);
-            NovaTap_Action(i, NovaTap_At(place.x - 2, place.y - 4, place.width + 4, place.height + 8));
+        var offered = [], edges = [];
+        for (var i = 0; i < 3; i++) if (MenuItemGrid[# 1, i]) array_push(offered, i);
+        for (var i = 0; i < array_length(offered); i++) array_push(edges, NovaItems_Button(offered[i]).x - 2);
+        array_push(edges, 362);
+        var finger = NovaMenu_Finger(), tall = max(26, finger), top = max(148, 185 - tall); // from below the cells down into the text, which takes no finger
+        NovaPress_Widen(edges, NovaPress_Wide(finger));
+        for (var i = 0; i < array_length(offered); i++) {
+            var action = offered[i], place = NovaItems_Button(action), label = MenuItemGrid[# 0, action];
+            var press = NovaTap_Action(action, NovaTap_Place(edges[i], top, edges[i + 1] - edges[i], tall));
+            if (NovaInventory_OnlyTells(action)) NovaUI_Text(place.x + place.width / 2, 164.9, label, 0.95, NovaGold, 0.5, part);
+            else NovaUI_Button(place.x, place.y, place.width, place.height, label, MenuEnable && action == MenuSelectionIndex, 0.95, part, press);
         }
         if (MenuEnable) {
             var chosen = NovaItems_Button(MenuSelectionIndex);

@@ -20,8 +20,10 @@ function NovaAlert_Draw(layout, there) {
         var width = NovaUI_TextWidth(alert.words, 0.8) + 12;
         var x = clamp(alert.place[0] * wide - width / 2, 6, 256 * wide - width - 6);
         var y = max(alert.place[1] * high - 38 * high, 4) + 3 * (1 - part);
+        NovaUI_BeginSign(id, 1, x, y, width, 16);
         NovaUI_Glass(NovaGlass.Tag, x, y, width, 16, part);
         NovaUI_Text(x + 6, y + 2, alert.words, 0.8, NovaCream, 0, part);
+        NovaUI_EndSign();
     }
     with (oPendantAlert) {
         var words = NovaPrompt_Word(Str);

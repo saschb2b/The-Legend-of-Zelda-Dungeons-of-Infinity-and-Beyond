@@ -43,7 +43,7 @@ function NovaUpdate_Step(close) {
         var turn = clamp(NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous") + NovaWay().x, -1, 1);
         Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);
     }
-    if (!input_check_pressed("menu_input")) return;
+    if (!NovaConfirmPressed()) return;
     if (state == "available") beyond_update("install");
     else if (state != "checking" && state != "downloading") beyond_update("check");
     input_clear_momentary(true);

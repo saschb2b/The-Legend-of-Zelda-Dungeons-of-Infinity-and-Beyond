@@ -3,18 +3,25 @@
 // below. On an upright phone and wherever there are no such buttons a page stays as it is.
 
 #macro NovaMenuBoxes [[30, 14, 370, 214]]
-#macro NovaMenuVerbs ["menu_input", NovaVerb_Confirm, NovaVerb_Back, "menu_access", "inventory", "item", "nova_bag_previous", "nova_bag_next"]
 
 global.NovaMenuFit = {key: "", scale: 1, shift: 0, drop: 0};
 
+// What a page reads. "Pause" and "Bag" are on the glass where they open or close just that, and not where they would do something else
+function NovaMenu_Verbs() {
+    var verbs = [NovaVerb_Confirm, NovaVerb_Back, "item", "nova_bag_previous", "nova_bag_next"];
+    if (instance_exists(oMenu_Game)) array_push(verbs, "menu_access");
+    if (instance_exists(oInventory)) array_push(verbs, "inventory");
+    return verbs;
+}
+
 // How a page of 400x300 units fits, whose `boxes` have to be free: [[left, top, right, bottom], …]. `scale` counts from the middle of its
-// upper edge, `shift` goes to the right, `drop` down. `lower` says whether SELECT and START are there. Asks global.NovaUI where the page is
+// upper edge, `shift` goes to the right, `drop` down. `lower` says whether room is left for PAUSE and BAG. Asks global.NovaUI where the page is
 function NovaMenu_FindFit(boxes, lower = true) {
     if (!NovaTouch_There()) return {key: "", scale: 1, shift: 0, drop: 0};
     var ui = global.NovaUI;
     var key = string(boxes) + string(lower) + string(NovaTouch_Place(NovaTouch.Pad)) + string(NovaTouch_Place(NovaTouch.Y)) + string(ui.x) + "," + string(ui.pixels);
     if (global.NovaMenuFit.key == key) return global.NovaMenuFit;
-    // Where other pages get smaller, all do, so that there is room above START for the hints and below STATUS for tabs
+    // Where other pages get smaller, all do, so that there is room above BAG for the hints and below STATUS for tabs
     var usual = NovaMenu_ShiftRoom(NovaMenuBoxes, 1, 0, lower);
     var small = lower && usual[0] > usual[1];
     var status = NovaTouch_Place(NovaTouch.Status);
@@ -64,20 +71,22 @@ function NovaMenu_ShiftRoom(boxes, scale, drop, lower) {
 // What follows until the End of the page is drawn that way. Most pages have to be free between their heading and their hints
 function NovaMenu_Fit(boxes = NovaMenuBoxes, lower = true) {
     // No page reads STATUS. But while somebody chooses a new button for an action, it may be that one
-    if (!global.NovaRemapping) NovaTouch_Need(NovaMenuVerbs);
+    if (!global.NovaRemapping) NovaTouch_Need(NovaMenu_Verbs());
     var fit = NovaMenu_FindFit(boxes, lower);
-    if (fit.scale == 1 && fit.shift == 0) return;
-    var ui = global.NovaUI;
-    var x = 200 * (1 - fit.scale) + fit.shift;
-    var y = -38 * (1 - fit.scale) + fit.drop;
-    matrix_set(matrix_world, matrix_multiply(matrix_build(x, y, 0, 0, 0, 0, fit.scale, fit.scale, 1), matrix_get(matrix_world)));
-    ui.x += x * ui.pixels;
-    ui.y += y * ui.pixels;
-    ui.scale *= fit.scale;
-    ui.pixels *= fit.scale;
+    if (fit.scale != 1 || fit.shift != 0) NovaUI_Shrink(200 * (1 - fit.scale) + fit.shift, -38 * (1 - fit.scale) + fit.drop, fit.scale);
 }
 
-// Heading and hints of a page (NovaMenu_Layout). On a long phone SELECT and START lie on the lower edge and STATUS on the middle of the
+// How high something on a page has to be that a finger is to meet, in units of the page: 7 mm of a phone. 0 while nobody plays on the glass. Asks
+// global.NovaUI, so it comes after the Fit
+function NovaMenu_Finger() { return NovaTouch_Finger() / global.NovaUI.pixels; }
+
+// How far down a page may reach there: PAUSE and BAG lie on the lower edge of a long phone, and above that of all others stand the hints
+function NovaMenu_Bottom(lowest = 228) {
+    var place = NovaTouch_Place(NovaTouch.Select);
+    return place == undefined ? 218 : min(lowest, (place[1] - global.NovaUI.y) / global.NovaUI.pixels - 1);
+}
+
+// Heading and hints of a page (NovaMenu_Layout). On a long phone PAUSE and BAG lie on the lower edge and STATUS on the middle of the
 // upper one, so the hints go to the right of that: to the same place of the window on every page, whatever its size
 function NovaMenu_MakeRoom(layout) {
     var above = NovaMenu_FreePieces(-22, 0);

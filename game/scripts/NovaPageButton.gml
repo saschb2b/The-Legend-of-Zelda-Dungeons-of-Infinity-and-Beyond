@@ -11,7 +11,10 @@ global.NovaPageButtons = {}; // what was found for each device
 // After a button has changed
 function NovaPage_Forget() { global.NovaPageButtons = {}; }
 
-function NovaPage_Binding(verb) { return variable_struct_get(NovaPage_Buttons(), verb).binding; }
+function NovaPage_Binding(verb) {
+    var button = variable_struct_get(NovaPage_Buttons(), verb);
+    return button.own ? NovaBinding(verb) : button.binding;
+}
 
 function NovaPage_Pressed(verb) {
     var button = variable_struct_get(NovaPage_Buttons(), verb);
@@ -36,6 +39,7 @@ function NovaPage_ClosesInventory() { return input_check_pressed("inventory") &&
 // The library knows no action for a button that stands in. `now` is only true in the step in which it goes down
 function NovaPage_Reads(binding, now) {
     var value = binding.__value;
+    if (value == undefined) return false;
     if (binding.__type == "key") return now ? keyboard_check_pressed(value) : keyboard_check(value);
     for (var pad = 0; pad < gamepad_get_device_count(); pad++) {
         if (gamepad_is_connected(pad) && (now ? gamepad_button_check_pressed(pad, value) : gamepad_button_check(pad, value))) return true;
@@ -57,10 +61,12 @@ function NovaPage_Choose(profile, glass) {
     var taken = NovaPage_Taken(profile);
     var buttons = {closes: !NovaPage_Same("inventory", NovaVerb_Confirm, profile) && !NovaPage_Same("inventory", NovaVerb_Back, profile)};
     for (var i = 0; i < 3; i++) {
-        var binding = input_binding_get(verbs[i], 0, 0, profile);
-        if (!NovaPage_IsFree(binding, taken, glass)) continue;
-        variable_struct_set(buttons, verbs[i], {binding: binding, own: true});
-        array_push(taken, NovaRemap_Key(binding));
+        var first = input_binding_get(verbs[i], 0, 0, profile), second = input_binding_get(verbs[i], 0, 1, profile);
+        var frees = NovaPage_IsFree(first, taken, glass), two = second.__type != undefined;
+        if (!frees && !(two && NovaPage_IsFree(second, taken, glass))) continue;
+        // The library asks for both of two keys
+        variable_struct_set(buttons, verbs[i], {binding: frees ? first : second, own: frees && (!two || NovaPage_IsFree(second, taken, glass))});
+        array_push(taken, NovaRemap_Key(first), NovaRemap_Key(second));
     }
     for (var i = 0; i < 3; i++) {
         if (variable_struct_exists(buttons, verbs[i])) continue;
@@ -73,7 +79,13 @@ function NovaPage_Choose(profile, glass) {
     return buttons;
 }
 
-function NovaPage_Same(verb, other, profile) { return NovaRemap_Key(input_binding_get(verb, 0, 0, profile)) == NovaRemap_Key(input_binding_get(other, 0, 0, profile)); }
+function NovaPage_Same(verb, other, profile) {
+    for (var i = 0; i < 4; i++) {
+        var key = NovaRemap_Key(input_binding_get(verb, 0, i div 2, profile));
+        if (key != "none" && key == NovaRemap_Key(input_binding_get(other, 0, i mod 2, profile))) return true;
+    }
+    return false;
+}
 
 // What every page needs for something else
 function NovaPage_Taken(profile) {

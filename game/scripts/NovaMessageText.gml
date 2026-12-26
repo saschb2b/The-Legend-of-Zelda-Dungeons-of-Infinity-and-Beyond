@@ -77,6 +77,29 @@ function NovaMessage_PrisonerName(index) {
 
 // ---- Lines
 
+// The lines of a text without breaks of its own. A page ends with a sentence if one ends in its last line, and what follows begins the next page, in
+// both views. `room` is how many lines the first page has left
+function NovaMessage_BreakLines(text, font, width, room = 3) {
+    var lines = [];
+    while (true) {
+        var rest = SplitSentenceToArray(text, font, width);
+        if (array_length(rest) <= room) return array_concat(lines, rest);
+        rest[room - 1] = string_copy(rest[room - 1], 1, NovaMessage_SentenceEnd(rest[room - 1]));
+        for (var i = 0; i < room; i++) {
+            array_push(lines, rest[i]);
+            text = string_delete(text, 1, string_length(rest[i]) + 1);
+        }
+        room = 3;
+    }
+}
+
+// Where the last sentence in a line ends, or the line if none does
+function NovaMessage_SentenceEnd(line) {
+    var length = string_length(line);
+    for (var i = length; i > 0; i--) if ((i == length || string_char_at(line, i + 1) == " ") && string_pos(string_char_at(line, i), ".!?") > 0) return i;
+    return length;
+}
+
 // A question stands together with its answers: if only its last line would come to their page, the one before goes there too, and so it does where a
 // text would end with a page for a single word. What the author has set apart by an empty line stays so. Both views break their pages after three
 function NovaMessage_KeepTogether(lines, asks) {
@@ -150,6 +173,18 @@ function NovaMessage_RowsAhead(box) {
     return ahead;
 }
 
+function NovaMessage_CanAsk(box) {
+    var ahead = NovaMessage_RowsAhead(box);
+    for (var i = 0; i < array_length(ahead); i++) {
+        switch (box.Script[# 0, ahead[i]]) {
+            case DBScriptCode.Dialogue_YesNo:
+            case DBScriptCode.Dialogue_Buy:
+            case DBScriptCode.Dialogue_ChessEnd: return true;
+        }
+    }
+    return false;
+}
+
 // So many lines the fullest page of a text will have that has not been said yet, broken as the game does it. What a script only makes up when
 // it comes to it may need all three
 function NovaMessage_LinesOf(text, box) {
@@ -176,8 +211,9 @@ function NovaMessage_RowsOf(text, page) {
 // ---- Answers
 
 // The one on which a question begins. "Buy" and "Yes" are what the player has come for. Only the strangers who want Link's hearts or his magic for good
-// ask for something that nobody has offered. There it is "No"
+// ask for something that nobody has offered. There it is "No". After "Info" the mark is still on that
 function NovaMessage_FirstAnswer(box) {
+    if (box.ScriptCode == DBScriptCode.Dialogue_Buy && box.InputChoice == 2) return 2;
     with (oHeartGuy) if (DB_Script == box.Script) return 1;
     return 0;
 }
@@ -193,7 +229,7 @@ function NovaMessage_KeyWords() {
         "hookshot", "boomerang", "bombs", "bomb bag", "spread bow", "bow", "arrows", "arrow quiver", "oil lamp", "lamp", "compass",
         "power gloves", "leather gloves", "heart container", "heart containers", "inventory slot", "inventory slots", "coupon",
         "master sword", "diet book", "gem bag", "food bag", "pendant bag", "treasure chest", "letter", "pendant of immunity",
-        "spin attack", "lanmola's lair", "curse", "cursed", "effect:", "task:", "torches", "manual"];
+        "spin attack", "lanmola's lair", "curse", "cursed", "effect:", "task:", "torches"];
     // The longer of two that begin alike comes first
     array_sort(words, function(a, b) { return string_length(b) - string_length(a); });
     return words;

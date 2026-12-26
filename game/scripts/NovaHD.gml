@@ -17,6 +17,11 @@ function NovaHD_Follow(X, Y){ return matrix_build_identity(); }
 function NovaHD_Shift(X, Y){}
 function NovaHD_Unshift(){}
 
+//Around what is written over the finished picture beside something in the room. On a display that is faster than the game it goes with that in the pictures
+//between two steps. `Whose` and `Which` tell it from the others, the rest is its box in pixels of the window
+function NovaHD_Tie(Whose, Which, X, Y, Width, Height){}
+function NovaHD_Untie(){}
+
 //Where such a picture beside Link shows a point
 function NovaHD_Beside(X, Y){ return [X, Y]; }
 

@@ -82,10 +82,10 @@ function NovaChess_DrawOver() {
         var prompts = [{binding: NovaBinding("item"), label: over ? "Again" : "Resign"}];
         if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? "Move" : "Select", reserve: "Select", verb: "action"});
         // Beside the board there is only room for one in a row
-        var place = NovaMenu_Layout();
+        var place = NovaMenu_Layout(), apart = max((NovaHintHeight + 4) * NovaHint_Pixels() / pixels, NovaMenu_Finger());
         if (place.crowded) NovaMenu_Hints(prompts, "");
         else for (var i = 0; i < array_length(prompts); i++) {
-            NovaHint_DrawStrip([prompts[i]], place.hints_right, place.hints_y - (array_length(prompts) - 1 - i) * (NovaHintHeight + 4) * NovaHint_Pixels() / pixels, place.hints_w, 1, true);
+            NovaHint_DrawStrip([prompts[i]], place.hints_right, place.hints_y - (array_length(prompts) - 1 - i) * apart, place.hints_w, 1, true, apart);
         }
     }
     NovaUI_End();

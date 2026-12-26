@@ -93,7 +93,7 @@ function NovaMap_DrawArrow(x, y, away, size, colour, rim) {
 
 // ---- The page
 
-// `buttons` are those of SELECT, START and STATUS that lie over the sheet
+// `buttons` are those of PAUSE, BAG and STATUS that lie over the sheet
 function NovaMap_Layout(buttons) {
     var view = {sheet_x: 41, sheet_y: -34, sheet_w: 354, sheet_h: 292, x: 49, y: -30, w: 274, h: 284, tabs_x: 6, tabs_y: -27.5, side_x: 328, side_w: 58};
     // As large as it fits, but small places don't become giants
@@ -225,7 +225,7 @@ function NovaMap_DrawOver() {
     var lift = 16 * (1 - part);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
-    // SELECT closes the map too, but there it would lie on the rooms, and B does the same
+    // PAUSE closes the map too, but there it would lie on the rooms, and B does the same
     var buttons = NovaTouch_Need([NovaVerb_Back, "map"]);
     NovaMenu_Fit([[1, -28, 42, 250], [49, -28, 323, 252], [328, -26, 394, 100]], array_length(buttons) > 0);
     var view = NovaMap_Layout(buttons);

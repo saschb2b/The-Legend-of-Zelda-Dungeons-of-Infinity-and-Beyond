@@ -95,9 +95,22 @@ function NovaSetup_Random() {
     input_clear_momentary(true);
 }
 
-// The two lines of help have room above the hints, or above the buttons of a touch screen
+// `light` is the place of the light around a row. The two lines of help have room above the hints, or above the buttons of a touch screen.
+// On the glass of a phone each row is as high as a finger, if that leaves enough of the stage, and the help stands beside the button. `part` is the size
+// of the heroes
 function NovaSetup_Layout() {
-    return {stage_y: 12, stage_h: 98, rows_y: 113, gear_h: 22, rows_h: 63, value_center: 206, begin_x: 100, begin_y: 180, begin_w: 200, begin_h: 20, help_y: 201.5};
+    var layout = {stage_y: 12, stage_h: 98, part: 1, value_center: 206, gear: {y: 113, height: 27, text: 119, light: 116.5, light_h: 20},
+        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 34}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
+    var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 92) / 3);
+    if (row <= 27) return layout;
+    layout.stage_h = bottom - 22 - 3 * row;
+    layout.part = layout.stage_h / 98;
+    var top = 17 + layout.stage_h;
+    layout.gear = {y: top, height: row, text: top + row / 2 - 8, light: top + 3.5, light_h: row - 5};
+    layout.challenges = {y: top + row, height: row, text: top + 1.5 * row - 18, light: top + row + 1.5, light_h: row - 5};
+    layout.button = {x: 215, y: bottom - row, width: 160, height: row};
+    layout.help = {x: 31, y: bottom - row / 2, width: 178, align: 0};
+    return layout;
 }
 
 function NovaSetup_Help() {
@@ -111,60 +124,61 @@ function NovaSetup_Help() {
     return is_struct(global.Users[global.UserIndex].SaveData) ? "Starts on floor 1. You confirm before your saved adventure is replaced." : "Starts on floor 1.";
 }
 
+// How many places this one stands from the light, on the shorter way around
+function NovaSetup_HeroBeside(character) {
+    var beside = character - HeroPlace;
+    return beside - round(beside / LinkCharacters) * LinkCharacters;
+}
+
+// Where somebody stands who is so many places from it. `near` is 1 in the light, `out` counts from the first place beside it, and y from the middle of the stage
+function NovaSetup_HeroPlace(beside, part = 1) {
+    var distance = abs(beside), near = 1 - NovaUI_Ease(distance), out = max(0, distance - 1), y = lerp(out * out - 11, 8, near);
+    return {x: 200 + sign(beside) * (distance < 1 ? distance * 45 : 45 + out * 33), y: y * part, scale: lerp(1.45 + out * 0.05, 2.4, near) * part,
+        mirror: (17 - y - distance * 1.5) * part, near: near, out: out, alpha: clamp((4.5 - distance) * 2, 0, 1)};
+}
+
 // The nine heroes on a round stage: the chosen one steps into the light and turns once, the others wait in an arc behind
 function NovaSetup_DrawHeroes() {
     var layout = NovaSetup_Layout();
     var menu = NovaMenu_Layout();
-    var top = layout.stage_y;
-    var middle_y = top + 59;
+    var top = layout.stage_y, part = layout.part;
+    var middle_y = top + 59 * part;
     if (HeroShown != Draft.character) {
         HeroShown = Draft.character;
         HeroTurn = current_time;
     }
-    // The shorter way around
     var passed = current_time - HeroTime;
     HeroTime = current_time;
-    var way = Draft.character - HeroPlace;
-    way -= round(way / LinkCharacters) * LinkCharacters;
-    if (passed > 250) way = 0;
-    HeroPlace = passed > 250 ? Draft.character : HeroPlace + way * (1 - power(0.74, passed * 0.06));
+    HeroPlace = passed > 250 ? Draft.character : HeroPlace + NovaSetup_HeroBeside(Draft.character) * (1 - power(0.74, passed * 0.06));
 
     NovaUI_Panel(menu.left, top, menu.width, layout.stage_h);
     // A cool light behind the row, so that dark ones stand out as well
-    NovaSoft_Draw(NovaSoft.Pool, menu.left + 2, top + 2, menu.width - 4, 78, #7C70BC, 0.42);
-    NovaStage_Draw(200, middle_y, 330, 38, 4, 0, 8, 115);
-    NovaStage_Beam(200, top + 1, middle_y + 13, 130);
+    NovaSoft_Draw(NovaSoft.Pool, menu.left + 2, top + 2, menu.width - 4, 78 * part, #7C70BC, 0.42);
+    NovaStage_Draw(200, middle_y, 330, 38 * part, 4, 0, 8 * part, 115);
+    NovaStage_Beam(200, top + 1, middle_y + 13 * part, 130);
     for (var mirrored = 1; mirrored >= 0; mirrored--) {
         for (var far = LinkCharacters div 2; far >= 0; far--) {
             for (var i = 0; i < LinkCharacters; i++) {
-                var beside = i - HeroPlace;
-                beside -= round(beside / LinkCharacters) * LinkCharacters;
-                if (round(abs(beside)) == far) NovaSetup_DrawHero(i, beside, middle_y, mirrored);
+                var beside = NovaSetup_HeroBeside(i);
+                if (round(abs(beside)) == far) NovaSetup_DrawHero(i, NovaSetup_HeroPlace(beside, part), middle_y, mirrored);
             }
         }
     }
     var name = NovaCharacter_Name(Draft.character);
-    var width = NovaUI_HeadingWidth(name, 13);
-    NovaUI_Heading(200, top + 84, name, 13, 0.5);
-    if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, top + 88.5);
-    NovaUI_Text(menu.right - 14, top + 81, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
-    NovaTap_Heroes(menu.left, top, menu.width, layout.stage_h);
+    var width = NovaUI_HeadingWidth(name, 13), name_y = top + layout.stage_h - 14;
+    NovaUI_Heading(200, name_y, name, 13, 0.5);
+    if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, name_y + 4.5);
+    NovaUI_Text(menu.right - 14, name_y - 3, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
+    if (SetupList.hears) NovaTap_Heroes(menu.left, top, menu.width, layout.stage_h, 78 * part, width / 2 + 12);
 }
 
-// `beside` is how many places this one stands from the light
-function NovaSetup_DrawHero(character, beside, middle_y, mirrored) {
-    var distance = abs(beside);
-    var near = 1 - NovaUI_Ease(distance);
-    var out = max(0, distance - 1);
-    var alpha = clamp((4.5 - distance) * 2, 0, 1);
-    var px = 200 + sign(beside) * (distance < 1 ? distance * 45 : 45 + out * 33);
-    var py = lerp(middle_y - 11 + out * out * 1.0, middle_y + 8, near);
-    var scale = lerp(1.45 + out * 0.05, 2.4, near);
-    var colour = merge_color(merge_color(#C2B8D2, #A89DBC, clamp(out / 3, 0, 1)), c_white, near);
-    if (mirrored) NovaFigure_Mirror(character, NovaSetup_Pose(character), px, py, scale, middle_y + 17 - py - distance * 1.5, alpha * 0.3, colour);
+function NovaSetup_DrawHero(character, place, middle_y, mirrored) {
+    var py = middle_y + place.y;
+    var colour = merge_color(merge_color(#C2B8D2, #A89DBC, clamp(place.out / 3, 0, 1)), c_white, place.near);
+    if (mirrored) NovaFigure_Mirror(character, NovaSetup_Pose(character), place.x, py, place.scale, place.mirror, place.alpha * 0.3, colour);
     else {
-        NovaStage_Shade(px, py - 0.5, 21 * scale, alpha * 0.7, 0.3);
-        NovaFigure_Draw(character, NovaSetup_Pose(character), px, py, scale, alpha, colour, 0.35);
+        NovaStage_Shade(place.x, py - 0.5, 21 * place.scale, place.alpha * 0.7, 0.3);
+        NovaFigure_Draw(character, NovaSetup_Pose(character), place.x, py, place.scale, place.alpha, colour, 0.35);
     }
 }
 
@@ -187,9 +201,10 @@ function NovaSetup_DrawRows() {
     var left = menu.left + 16;
     var right = menu.right - 16;
     var center = layout.value_center;
-    NovaUI_Panel(menu.left, layout.rows_y, menu.width, layout.rows_h);
+    var gear = layout.gear, challenges = layout.challenges;
+    NovaUI_Panel(menu.left, gear.y, menu.width, gear.height + challenges.height);
 
-    var py = layout.rows_y + 6;
+    var py = gear.text;
     var focused = Focus == 1;
     NovaUI_Text(left, py, "Starting gear", 1.05, focused ? c_white : NovaQuiet);
     var label = global.NovaBonuses[Draft.bonus].label;
@@ -197,7 +212,7 @@ function NovaSetup_DrawRows() {
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
     if (Draft.bonus != StartingGear.None) NovaUI_Icon(global.GearSprites[Draft.bonus * 4], global.GearSprites[Draft.bonus * 4 + 1], right - 21, py - 2, 20);
 
-    py += layout.gear_h;
+    py = challenges.text;
     focused = Focus == 2;
     var preset = NovaChallenges_Preset(Draft.challenges);
     var level = NovaChallenges_Level(Draft.challenges);
@@ -219,28 +234,31 @@ function NovaSetup_DrawRows() {
         }
     }
     NovaSetup_DrawLevel(right - 68.4, py + 4, level);
-    NovaTap_Setting(1, menu.left, layout.rows_y, menu.width, 5 + layout.gear_h, center, 56);
-    // Their name opens the page that has each of them
-    if (NovaTap_Setting(2, menu.left, layout.rows_y + 5 + layout.gear_h, menu.width, 36, center, 56)) NovaTap_Confirm();
+    if (!SetupList.hears) return;
+    NovaTap_Setting(1, menu.left, gear.y, menu.width, gear.height, center, 56);
+    // Beside their value a second tap opens the page that has each of them
+    if (NovaTap_Setting(2, menu.left, challenges.y, menu.width, challenges.height, center, 56)) NovaTap_Confirm();
 }
 
 function NovaSetup_Draw() {
     var layout = NovaSetup_Layout();
     var menu = NovaMenu_Layout();
+    var button = layout.button, help = layout.help;
     NovaMenu_Heading("New adventure");
+    // Only to tell a tap from a swipe: all of the page can be seen, so nothing moves
+    NovaList_Move(SetupList, menu.left, layout.stage_y, menu.width, button.y + button.height + 3 - layout.stage_y, 0, 0, 0);
     NovaSetup_DrawHeroes();
     NovaSetup_DrawRows();
-    NovaUI_Button(layout.begin_x, layout.begin_y, layout.begin_w, layout.begin_h, "Begin adventure", Focus == 3, 1.2);
-    NovaTap_Row(3, layout.begin_x, layout.begin_y - 3, layout.begin_w, layout.begin_h + 6);
+    NovaUI_Button(button.x, button.y, button.width, button.height, "Begin adventure", Focus == 3, 1.2);
+    if (SetupList.hears) NovaTap_Row(3, button.x, button.y - 3, button.width, button.height + 6);
     switch (Focus) {
         case 0: NovaMenu_Cursor(menu.left + 5, layout.stage_y + 5, menu.width - 10, layout.stage_h - 10); break;
-        case 1: NovaMenu_Cursor(menu.left + 6, layout.rows_y + 3.5, menu.width - 12, 20); break;
-        case 2: NovaMenu_Cursor(menu.left + 6, layout.rows_y + 26, menu.width - 12, 34); break;
-        case 3: NovaMenu_Cursor(layout.begin_x, layout.begin_y, layout.begin_w, layout.begin_h); break;
+        case 1: NovaMenu_Cursor(menu.left + 6, layout.gear.light, menu.width - 12, layout.gear.light_h); break;
+        case 2: NovaMenu_Cursor(menu.left + 6, layout.challenges.light, menu.width - 12, layout.challenges.light_h); break;
+        case 3: NovaMenu_Cursor(button.x, button.y, button.width, button.height); break;
     }
-    var lines = NovaUI_Lines(NovaSetup_Help(), 340, 0.88);
-    var help_y = layout.help_y + (array_length(lines) == 1 ? 5 : 0);
-    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, help_y + i * 12, lines[i], 0.88, NovaCream, 0.5);
+    var lines = NovaUI_Lines(NovaSetup_Help(), help.width, 0.88), count = array_length(lines);
+    for (var i = 0; i < count; i++) NovaUI_Text(help.x, help.y + (i - count / 2) * 12, lines[i], 0.88, NovaCream, help.align);
 
     var prompts = [];
     if (Focus == 0) array_push(prompts, NovaHint_Item("Random"));
@@ -275,40 +293,50 @@ function NovaSetup_CycleChallenge(delta) {
 
 function NovaSetup_DrawChallenges() {
     NovaMenu_Heading(["New adventure", "Challenges"]);
-    var layout = NovaOptions_Layout();
+    var layout = NovaOptions_Layout(60), below = layout.list_y + layout.picture_h;
     NovaMenu_Tabs(["Survival", "Dungeon", "Restrictions"], ChallengePage, layout.tabs_y);
-    var rows = global.NovaChallengePages[ChallengePage];
-    var top = layout.list_y + 5;
-    var height = 25;
     NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
-    for (var i = 0; i < array_length(rows); i++) {
+    NovaSetup_DrawChallengeRows(layout);
+
+    // The chosen one large, and how hard all of them are together
+    var rows = global.NovaChallengePages[ChallengePage];
+    var picture = global.NovaChallenges[rows[Focus]];
+    var level = NovaChallenges_Level(Draft.challenges);
+    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.picture_h);
+    var stage = NovaOptions_DrawStage(layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.picture_h - 52);
+    var chosen = Draft.challenges[rows[Focus]];
+    var large = max(1, floor(40 / max(sprite_get_width(picture.icon), sprite_get_height(picture.icon)) * 4) / 4);
+    NovaOptions_DrawThing(picture.icon, picture.frame, stage.x, stage.y, large, chosen != 0 ? c_white : #8A7F98);
+    NovaUI_Text(stage.x, below - 44, NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges)), 1, level > 0 ? NovaGold : NovaCream, 0.5);
+    NovaSetup_DrawLevel(stage.x - 34.2, below - 26, level);
+    NovaUI_Text(stage.x, below - 19, "Level " + string(level), 0.85, NovaQuiet, 0.5);
+
+    if (layout.tall) NovaMenu_HelpBeside(picture.label, picture.help, layout.picture_x, layout.help_y, layout.picture_w, layout.help_h);
+    else NovaMenu_HelpPanel(picture.label, picture.help);
+    if (Dialog) NovaMenu_Dialog("Restore standard challenges?", "Every challenge returns to Hero's Path.", DialogFocus);
+    NovaMenu_Hints([Dialog ? NovaHint_Select() : NovaHint_Item("Defaults")]);
+}
+
+function NovaSetup_DrawChallengeRows(layout) {
+    var ui = global.NovaUI, before = ui.alpha, list = ChallengeList;
+    var rows = global.NovaChallengePages[ChallengePage], count = array_length(rows), height = max(25, NovaMenu_Finger()), edge = layout.tall ? 4 : 5;
+    NovaList_Move(list, layout.list_x, layout.list_y + edge, layout.list_w, layout.list_h - edge - 4, count * height, Focus * height, height);
+    for (var i = 0; i < count; i++) {
+        var py = list.y + i * height - list.shown, middle = py + height / 2, seen = NovaList_Seen(list, py, height);
+        if (seen <= 0) continue;
         var challenge = global.NovaChallenges[rows[i]];
         var value = Draft.challenges[rows[i]];
         var focused = i == Focus;
-        var middle = top + (i + 0.5) * height;
+        ui.alpha = before * seen;
         NovaUI_Icon(challenge.icon, challenge.frame, layout.row_x + 5, middle - 8, 16, value != 0 || focused ? 1 : 0.6);
-        NovaUI_Row(layout.row_x + 27, top + i * height, 90, height, challenge.label, focused, "", 1.05);
+        NovaUI_Row(layout.row_x + 27, py, 90, height, challenge.label, focused, "", 1.05);
         NovaUI_Text(layout.value_center + 4, middle - 7.5, challenge.values[value], 1, value != 0 || focused ? NovaGold : NovaQuiet, 0.5);
         if (focused) NovaMenu_Arrows(layout.value_center - 29, layout.value_right - 1, middle);
         // Besides the colour, so nobody has to tell colours apart
         else if (value != 0) NovaUI_Fill(layout.value_right - 3, middle - 2.2, 4.4, 4.4, NovaGold, 1, 2.2);
-        NovaTap_Setting(i, layout.row_x, top + i * height, layout.row_w, height, layout.value_center + 3, 32);
+        ui.alpha = before;
+        if (list.hears) NovaTap_Setting(i, layout.row_x, py, layout.row_w, height, layout.value_center + 3, 32);
     }
-    NovaMenu_Cursor(layout.row_x, top + Focus * height + 1, layout.row_w, height - 2, Dialog ? 0.4 : 1);
-
-    // The chosen one large, and how hard all of them are together
-    var picture = global.NovaChallenges[rows[Focus]];
-    var level = NovaChallenges_Level(Draft.challenges);
-    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.list_h);
-    var stage = NovaOptions_DrawStage(layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, 82);
-    var chosen = Draft.challenges[rows[Focus]];
-    var large = max(1, floor(40 / max(sprite_get_width(picture.icon), sprite_get_height(picture.icon)) * 4) / 4);
-    NovaOptions_DrawThing(picture.icon, picture.frame, stage.x, stage.y, large, chosen != 0 ? c_white : #8A7F98);
-    NovaUI_Text(stage.x, layout.list_y + 90, NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges)), 1, level > 0 ? NovaGold : NovaCream, 0.5);
-    NovaSetup_DrawLevel(stage.x - 34.2, layout.list_y + 108, level);
-    NovaUI_Text(stage.x, layout.list_y + 115, "Level " + string(level), 0.85, NovaQuiet, 0.5);
-
-    NovaMenu_HelpPanel(picture.label, picture.help);
-    if (Dialog) NovaMenu_Dialog("Restore standard challenges?", "Every challenge returns to Hero's Path.", DialogFocus);
-    NovaMenu_Hints([Dialog ? NovaHint_Select() : NovaHint_Item("Defaults")]);
+    NovaList_DrawMore(list, layout.list_x + layout.list_w / 2, 1);
+    NovaList_Cursor(list, layout.row_x, Focus * height + 1, layout.row_w, height - 2, Dialog ? 0.4 : 1);
 }

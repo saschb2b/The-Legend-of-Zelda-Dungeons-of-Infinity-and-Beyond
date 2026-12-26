@@ -284,8 +284,9 @@ function NovaBench_End(run) {
 function NovaBench_IsStopped(run) {
     run.asks = max(0, run.asks - 1);
     if (run.time < 6 && run.part == NovaBenchPart.Page) return false;
-    if (keyboard_check_pressed(vk_escape) || NovaPage_Reads(NovaBinding(NovaVerb_Back), true)) return true;
-    if (run.part == NovaBenchPart.Page || !(NovaFlight_Pressed() || NovaTouch_Tapped() || device_mouse_check_button_pressed(0, mb_any))) return false;
+    if (keyboard_check_pressed(vk_escape)) return true;
+    for (var i = 0; i < 2; i++) if (NovaPage_Reads(input_binding_get(NovaVerb_Back, 0, i, NovaProfile()), true)) return true;
+    if (run.part == NovaBenchPart.Page || !NovaAnything_Pressed()) return false;
     if (run.asks > 0) return true;
     run.asks = NovaBench_Asks;
     return false;

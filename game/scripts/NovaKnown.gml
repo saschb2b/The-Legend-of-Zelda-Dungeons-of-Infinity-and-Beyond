@@ -85,7 +85,8 @@ function NovaKnown_Read(text) {
 function NovaKnown_New() {
     return {x: 0, y: 0, open: false, rest: 0, // so many steps he has been standing there
         finds: undefined, look: 0, news: 0, item: -1, item_news: 0, seen: 0, time: 0,
-        corner: 0, item_button: 0, word: 0, has_word: false}; // 0 to 1
+        corner: 0, item_button: 0, word: 0, has_word: false, // 0 to 1
+        in_room: -1, side: 0, side_motion: NovaUI_NewMotion(), free: [true, true], look_behind: 0}; // where "Status" stands: 0 right, 1 left
 }
 
 // Once in a step, after NovaContextUpdate

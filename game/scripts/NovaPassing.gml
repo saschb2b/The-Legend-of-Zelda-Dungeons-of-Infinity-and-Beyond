@@ -56,12 +56,17 @@ function NovaPassing_Draw(layout, there) {
 function NovaPassing_DrawWords(passing, alpha) {
     static pill = {glass: [0.078, 0.059, 0.102, 0.76], line: [0.85, 0.78, 0.90, 0.16], shape: [4.6, 1, 0.35, 4], shade: [0.45, 1, 0, 0], sheen: 0.04};
     var box = passing.box;
+    NovaUI_BeginSign(passing.person, 0, box[0], box[1], box[2], box[3]);
     NovaUI_DrawGlass(pill, box[0], box[1], box[2], box[3], alpha);
-    // Its tip shows whose words these are
-    NovaUI_DrawLight(clamp(passing.head_x, box[0] + 8, box[0] + box[2] - 8) - 3, box[1] + box[3], 6, 3.2, -1, 1, NovaShade, NovaShade, 0, alpha * 0.7);
     for (var i = 0; i < array_length(passing.lines); i++) {
         NovaUI_Text(box[0] + box[2] / 2 + 0.3, box[1] + 1.4 + i * NovaPassingRow, passing.lines[i], NovaPassingSize, NovaCream, 0.5, alpha);
     }
+    NovaUI_EndSign();
+    // Its tip shows whose words these are, and goes on with him where the edge of the picture holds the glass back
+    var tip = clamp(passing.head_x, box[0] + 8, box[0] + box[2] - 8) - 3;
+    NovaUI_BeginSign(passing.person, 1, tip, box[1], 6, box[3]);
+    NovaUI_DrawLight(tip, box[1] + box[3], 6, 3.2, -1, 1, NovaShade, NovaShade, 0, alpha * 0.7);
+    NovaUI_EndSign();
 }
 
 function NovaPassing_Heard(passing, person) {
@@ -163,8 +168,7 @@ function NovaPassing_FindPlace(passing, layout) {
     var hero = NovaHD_Point(oLink.x, oLink.y);
     room = min(room, NovaUI_Apart(box, [(hero[0] - 8) * wide, (hero[1] - 25) * high, 16 * wide, 28 * high]));
     if (oRender.PromptBox != undefined) room = min(room, NovaUI_Apart(box, oRender.PromptBox));
-    var places = oRender.Status.places;
-    for (var i = 0; i < array_length(places); i++) room = min(room, NovaUI_Apart(box, places[i]));
+    room = min(room, NovaUI_Room(box, oRender.Status.places));
     if (layout.touch) for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
         var place = NovaTouch_Place(button);
         if (place != undefined) room = min(room, NovaUI_Apart(box, [(place[0] - layout.world_left) / scale, (place[1] - layout.world_top) / scale, place[2] / scale, place[3] / scale]));

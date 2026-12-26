@@ -40,9 +40,11 @@ function NovaGlyphs_Make() {
 // The four buttons as lines, for the drawing of a controller
 function NovaGlyph_Line(place) { return (NovaPad_Family() == NovaPadFamily.PlayStation ? 90 : 86) + NovaGlyph_Letter(place); }
 
-// The picture of a button or a direction of a stick, -1 for a key
+// The picture of a button or a direction of a stick, -1 for a key. The glass of a touch screen has no stick: the button in its place has a word on it, like
+// a key (NovaKeyLabel)
 function NovaGlyph(binding) {
     var part = NovaGlyph_Part(binding);
+    if (part == NovaGlyphPart.StickR && NovaTouch_There()) return -1;
     return part < 0 ? -1 : global.NovaGlyphs[NovaPad_Kind()][part];
 }
 

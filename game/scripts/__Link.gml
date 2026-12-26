@@ -2331,6 +2331,10 @@ function CheckSpecialItems(){
 			Warp_RoomIndex_From = global.CurrentRoomIndex;
 			Warp_RoomIndex_To = global.Level.Rooms[WarpInst.RoomIndex].Warp_DestRoomIndex;
 
+			//the song of the star ends here too
+			var NextRoomSongIndex = global.Level.Rooms[Warp_RoomIndex_To].RoomSongIndex;
+			if(oMusic.SongPlaying_Index != NextRoomSongIndex) Music_Fade(0, SongFadeLen_House, NextRoomSongIndex);
+
 			Mosaic(MosaicType.Warp);
 
 			UpdateState(LinkState.Warping);

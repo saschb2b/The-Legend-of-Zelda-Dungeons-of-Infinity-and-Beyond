@@ -1,0 +1,83 @@
+// What the buttons do at a message and at the question that it ends in, the same in both views, and the strip that shows it.
+//
+// The button that Link acts with has opened the question, so it also takes the answer that is marked. So does what confirms on every page: A, or
+// K, SPACE, CTRL and ENTER. B, J and ESC say no. On a keyboard ALT is "act" in the game and "back" on a page. A question belongs to the game: there ALT
+// takes the answer. The names of the buttons on the strip follow from the same functions, so it never says anything else.
+//
+// All but the last three are functions of oDialogueBox, which asks them in its Step_2.
+
+#macro NovaAnswerComes 5   // so many steps before an answer counts the strip begins to show
+#macro NovaAnswerAbove -17 // its middle in the upper corner, as far from the edge as in the lower one
+
+// "Info" among the items is a page like the bag around it, and ALT closes that one
+function NovaAnswer_IsPage() { return IsMenu && instance_exists(oInventory); }
+
+// What goes on through a text. Where goods are sold B leaves, so there it is not the button of the sword
+function NovaAnswer_GoesOn() {
+    if (!NovaAnswer_IsPage() && input_check_pressed("action")) return true;
+    return input_check_pressed(IsMenu ? NovaVerb_Confirm : "sword");
+}
+
+// Whoever goes on through the text does not mean an answer that has just come, also not with an ALT or a finger that leaves only now
+function NovaAnswer_Begin() {
+    InputDelay = NovaMessageReads;
+    global.NovaAltTime = -10000;
+    NovaPress_Forget();
+}
+
+function NovaAnswer_Takes() {
+    var tapped = NovaAltTapped();
+    if (keyboard_check(vk_alt) || keyboard_check_released(vk_alt)) return tapped && NovaKeys_Has("action", vk_alt);
+    return input_check_pressed("action") || input_check_pressed(NovaVerb_Confirm) || keyboard_check_pressed(vk_enter);
+}
+
+// What Link acts with does not say no, although it goes back on a page: ALT, or B if the player has put it there
+function NovaAnswer_Declines() {
+    if (keyboard_check_pressed(vk_escape)) return true;
+    return input_check_pressed(NovaVerb_Back) && (NovaAnswer_IsPage() || !input_check_pressed("action"));
+}
+
+// Whoever has put "act" on the B of a controller has no button there that says no
+function NovaAnswer_Hints() {
+    var act = NovaBinding("action"), back = NovaBinding(NovaVerb_Back);
+    if (act.__type == undefined) act = NovaBinding(NovaVerb_Confirm);
+    var hints = [{binding: act, label: "Select", verb: NovaVerb_Confirm, answers: true}];
+    if (NovaRemap_Key(act) != NovaRemap_Key(back)) array_push(hints, {binding: back, label: "Back", verb: NovaVerb_Back, answers: true});
+    return hints;
+}
+
+// The offer over the HD-2D picture says itself what the thing does (NovaFind_ReadOffer), so nobody has to ask for it
+function NovaAnswer_HasInfo() { return !NovaMessage_Shows(); }
+
+function NovaAnswer_Counts() { return Status == DialogueBoxStatus.Input && InputDelay <= NovaAnswerComes; }
+
+// ---- The strip, at the place that it has on a page
+
+// How much of the lower edge of the picture it takes, in pixels of the screen. Between the buttons of a long phone it lies above
+function NovaAnswer_Room(layout) {
+    NovaUI_BeginPage(0, 0, layout.screen_width, layout.screen_height);
+    var place = NovaMenu_Layout();
+    var top = global.NovaUI.y + place.hints_y * global.NovaUI.pixels - NovaHintHeight / 2 * NovaHint_Pixels();
+    NovaUI_End();
+    return place.crowded ? 0 : max(0, layout.world_top + layout.world_height - top);
+}
+
+// `message` is what oRender keeps of the open one (NovaMessage.gml)
+function NovaAnswer_Draw(layout, message) {
+    var counts = false;
+    with (oDialogueBox) {
+        counts = NovaAnswer_Counts();
+        if (counts) message.hints = NovaAnswer_Hints();
+    }
+    if (!NovaHD_On()) {
+        if (counts) NovaHint_DrawFlat(message.hints, layout, true);
+        return;
+    }
+    var part = NovaUI_Move(message.hints_motion, counts, NovaAnswerComes);
+    if (part <= 0) return;
+    NovaUI_BeginPage(0, 0, layout.screen_width, layout.screen_height);
+    var place = NovaMenu_Layout();
+    global.NovaUI.alpha = part;
+    NovaHint_DrawStrip(message.hints, place.hints_right, message.strip_above && !place.crowded ? NovaAnswerAbove : place.hints_y, place.hints_w, 1, true);
+    NovaUI_End();
+}

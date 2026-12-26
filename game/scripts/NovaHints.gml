@@ -83,8 +83,8 @@ function NovaHint_StripSize(hints) {
 }
 
 // (x, y) and `available`, the room to the left of it, are in the units of now. Answers how much of it the strip takes. The words can come and
-// go on it by themselves. On a page a tap on one of them does the same as its button
-function NovaHint_DrawStrip(hints, x, y, available = 10000, words = 1, on_page = false) {
+// go on it by themselves. On a page a tap on one of them does the same as its button. `apart`: another one stands so far below it
+function NovaHint_DrawStrip(hints, x, y, available = 10000, words = 1, on_page = false, apart = 10000) {
     if (array_length(hints) == 0) return 0;
     var unit = global.NovaUI.pixels;
     var pixels = NovaHint_Fit(hints, available * unit);
@@ -92,15 +92,27 @@ function NovaHint_DrawStrip(hints, x, y, available = 10000, words = 1, on_page =
     var width = NovaHint_StripWidth(hints);
     NovaUI_Glass(NovaGlass.Tag, -width, -NovaHintHeight / 2, width, NovaHintHeight);
     var left = NovaHintEdge - width;
+    var edges = NovaHint_Edges(hints, width), reach = NovaHint_Reach(apart * unit / pixels);
     for (var i = 0; i < array_length(hints); i++) {
         var most = NovaHint_Width(hints[i], hints[i][$ "reserve"] ?? hints[i].label);
+        var press = on_page ? NovaTap_Hint(hints[i], edges[i], reach[0], edges[i + 1] - edges[i], reach[1]) : NovaPress.None;
+        if (press == NovaPress.Down) NovaUI_Fill(left - 3, 2 - NovaHintHeight / 2, most + 6, NovaHintHeight - 4, NovaGold, 0.35, 2);
         NovaHint_Draw(left + most - NovaHint_Width(hints[i]), 0, hints[i], NovaCream, words);
-        if (on_page) NovaTap_Hint(hints[i], left - NovaHintApart / 2, -NovaHintHeight, most + NovaHintApart, NovaHintHeight * 2);
         left += most + NovaHintApart;
     }
     NovaUI_End();
     return width * pixels / unit;
 }
+
+// For a finger: where the first of them begins on a strip that is so wide and ends at 0, and where each of them ends
+function NovaHint_Edges(hints, width) {
+    var edges = [NovaHintEdge - width - NovaHintApart / 2];
+    for (var i = 0; i < array_length(hints); i++) array_push(edges, edges[i] + NovaHint_Width(hints[i], hints[i][$ "reserve"] ?? hints[i].label) + NovaHintApart);
+    return NovaPress_Widen(edges, NovaPress_Wide(NovaMenu_Finger()));
+}
+
+// [top, height] of that. There is more of it below the strip, because the answers of a message end right above it
+function NovaHint_Reach(apart) { return [-NovaHintHeight / 2 - 3, min(max(30, NovaMenu_Finger()), apart)]; }
 
 // ---- On something else
 

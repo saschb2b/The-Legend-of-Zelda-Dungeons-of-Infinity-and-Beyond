@@ -16,7 +16,7 @@ function NovaPicture_Init() {
     PlaceAbove = undefined;
     PlaceFloor = -1;
     Over = undefined;
-    Prices = {motion: NovaUI_NewMotion(), time: current_time};
+    Prices = {motion: NovaUI_NewMotion(), time: current_time, named: noone};
     Alerts = NovaAlert_New();
     Claw = {motion: NovaUI_NewMotion(), machine: noone};
     Tube = NovaUI_NewMotion();
@@ -68,10 +68,7 @@ function NovaPicture_Draw() {
     draw_set_alpha(1);
     draw_set_color(c_white);
     draw_surface_part(application_surface, 288, 0, 1024, 896, 0, 0);
-    if (status && !modal && !layout.docked && !NovaHD_On()) {
-        draw_surface_part_ext(application_surface, 0, 304, 288, 592, 16, 436, 0.75, 0.75, c_white, 0.9);
-        draw_surface_part_ext(application_surface, 1312, 0, 288, 896, 792, 208, 0.75, 0.75, c_white, 0.9);
-    }
+    if (status && !modal && !layout.docked && !NovaHD_On()) NovaPicture_DrawPanels(layout);
     NovaArcade_DrawScreen();
     surface_reset_target();
 
@@ -94,6 +91,8 @@ function NovaPicture_Draw() {
     if (global.Users[global.UserIndex].Prefs[Pref.CRT] && !global.ArcadeVP_Show && !NovaHD_On()) NovaPicture_DrawCRT(NovaFrame, left, top, width, height);
     else draw_surface_stretched(NovaFrame, left, top, width, height);
 
+    if (!instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap) && !instance_exists(oChessBoard) && !global.ArcadeVP_Show) NovaTouch_LookBehind(layout);
+
     var filter = gpu_get_texfilter();
     gpu_set_texfilter(false);
 
@@ -101,7 +100,7 @@ function NovaPicture_Draw() {
     if (layout.docked && status && instance_exists(oHUD) && !modal && !global.ArcadeVP_Show && !NovaHD_On()) {
         var scale = layout.panel_scale;
         var panel_x = floor((left - 72 * scale) / 2);
-        var panel_y = top + floor((height - 224 * scale) / 2);
+        var panel_y = layout.panel_y;
         draw_surface_part_ext(application_surface, 0, 304, 288, 592, panel_x, panel_y + 76 * scale, scale / 4, scale / 4, c_white, 1);
         draw_surface_part_ext(application_surface, 1312, 0, 288, 896, screen_w - panel_x - 72 * scale, panel_y, scale / 4, scale / 4, c_white, 1);
     }
@@ -109,8 +108,11 @@ function NovaPicture_Draw() {
     // The strip comes after the CRT shader, in pixels of its own size
     // A journey through the game to see how fast it runs shows none of what is said about it
     var is_told = !NovaBench_Runs();
-    var strip = instance_exists(oHUD) && is_told && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD()) && !global.ArcadeVP_Show;
-    if (strip && !NovaHD_On()) {
+    // The offers over the HD-2D picture say it themselves how many rupees he has (NovaMessage_DrawPurse)
+    var sells = !NovaHD_On() && instance_exists(oDialogueBox) && oDialogueBox.NovaOffers;
+    var strip = instance_exists(oHUD) && is_told && ((!menu && (!global.Paused || travel)) || NovaInventory_ShowsHUD() || sells) && !global.ArcadeVP_Show;
+    var ends = NovaEnd_Comes();
+    if (strip && !ends && !NovaHD_On()) {
         if (surface_exists(NovaHUD) && surface_get_width(NovaHUD) != layout.width) surface_free(NovaHUD);
         if (!surface_exists(NovaHUD)) NovaHUD = surface_create(layout.width, 64);
         surface_set_target(NovaHUD);
@@ -124,7 +126,6 @@ function NovaPicture_Draw() {
     gpu_set_texfilter(filter);
 
     // Over the HD-2D picture everything is made of NovaUI's glass and letters
-    var ends = NovaEnd_Comes();
     if (NovaHD_On()) {
         var things = !travel && !instance_exists(oInventory) && !instance_exists(oMenu_Game) && !instance_exists(oMap) && !NovaPicture_RoomGoes();
         NovaPrices_Draw(layout, !global.ArcadeVP_Show && things);
@@ -153,7 +154,7 @@ function NovaPicture_Draw() {
     else if (prompts) {
         // A touch screen has a button with that word, and many handhelds have none for it
         var hint = !NovaTouch_There() && NovaHint_CanPress(NovaBinding("hud"));
-        var status_left = hint ? NovaPicture_DrawHint("hud", "STATUS", layout, oHUD.MainAlpha, 2, NovaKnown_StatusIsPressed()) : layout.right;
+        var status_left = hint ? NovaPicture_DrawStatus(layout) : NovaHint_FlatRight(layout);
         draw_set_font(global.Font_Small);
         draw_set_alpha(oHUD.MainAlpha);
         NovaContextDraw(layout, status_left);
@@ -174,17 +175,31 @@ function NovaPicture_Draw() {
 
 }
 
-// One hint in the lower right corner. Answers where it begins.
-function NovaPicture_DrawHint(verb, label, layout, alpha, gap = undefined, pressed = undefined) {
+// One hint in the lower right corner
+function NovaPicture_DrawHint(verb, label, layout, alpha) {
     var scale = layout.scale;
     var size = 12 * scale;
     var binding = NovaBinding(verb);
     draw_set_font(global.Font_Small);
     draw_set_alpha(alpha);
-    var left = layout.right - NovaPromptWidth(binding, label, scale, size, gap);
-    NovaPromptDraw(binding, label, left, layout.footer_y, scale, scale, size, gap, pressed);
+    NovaPromptDraw(binding, label, layout.right - NovaPromptWidth(binding, label, scale, size), layout.footer_y, scale, scale, size);
     draw_set_alpha(1);
-    return left;
+}
+
+// "STATUS" there, unless it makes way for a door. Answers where it begins in that corner: the word for what Link can do always stands before that
+function NovaPicture_DrawStatus(layout) {
+    var scale = layout.scale;
+    var size = 12 * scale;
+    var binding = NovaBinding("hud");
+    draw_set_font(global.Font_Small);
+    var width = NovaPromptWidth(binding, "STATUS", scale, size, 2);
+    var lefts = [layout.right - width, layout.footer_left];
+    var top = layout.footer_y - size / 2 - layout.world_top;
+    var there = NovaPrompt_FindSide([[lefts[0] - layout.world_left, top, width, size], [lefts[1] - layout.world_left, top, width, size]], layout.world_x, layout.world_y);
+    draw_set_alpha(oHUD.MainAlpha * there);
+    if (there > 0) NovaPromptDraw(binding, "STATUS", lefts[Known.side], layout.footer_y, scale, scale, size, 2, NovaKnown_StatusIsPressed());
+    draw_set_alpha(1);
+    return lefts[0];
 }
 
 function NovaPicture_DrawCRT(source, left, top, width, height) {
@@ -198,4 +213,18 @@ function NovaPicture_DrawCRT(source, left, top, width, height) {
     draw_surface_stretched(source, left, top, width, height);
     shader_reset();
     gpu_set_texfilter(filter);
+}
+
+// The panels over the room, in its 1024x896 pixels. On a phone between its buttons and above those with a word
+function NovaPicture_DrawPanels(layout) {
+    var aside = 16;
+    var bottom = 880;
+    if (NovaTouch_There()) {
+        var covered = (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height)) / 2 - layout.world_left;
+        aside = max(aside, covered * 1024 / layout.world_width + 8);
+        bottom = min(bottom, (NovaTouch_Place(NovaTouch.Start)[1] - layout.world_top) * 896 / layout.world_height - 8);
+    }
+    var size = min(0.75, (bottom - 208) / 896);
+    draw_surface_part_ext(application_surface, 0, 304, 288, 592, aside, bottom - 592 * size, size, size, c_white, 0.9);
+    draw_surface_part_ext(application_surface, 1312, 0, 288, 896, 1024 - aside - 288 * size, bottom - 896 * size, size, size, c_white, 0.9);
 }

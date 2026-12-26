@@ -74,44 +74,54 @@ function NovaSaved_Draw() {
     NovaUI_Heading(200, -6, Trouble == "" ? "Game saved" : "Not saved", 26, 0.5);
     NovaUI_Line(115, 30, 170, 0.9, NovaGold);
 
-    var top = 34;
-    NovaUI_Panel(58, top, 284, 98);
-    NovaPostcard_Draw(player, Summary, 67, top + 9, 107, 80);
+    var layout = NovaSaved_Layout(), card = layout.card, run = layout.run;
+    NovaUI_Panel(layout.x, layout.y, layout.width, layout.height);
+    NovaPostcard_Draw(player, Summary, card.x, card.y, 107, 80);
     // The flash of the picture that was taken
     var flash = 1 - NovaUI_Move(Taken, Alpha > 0.5, 22);
     if (flash > 0) {
         gpu_set_blendmode(bm_add);
-        NovaUI_Fill(67, top + 9, 107, 80, #FFE8B8, 0.5 * flash);
+        NovaUI_Fill(card.x, card.y, 107, 80, #FFE8B8, 0.5 * flash);
         gpu_set_blendmode(bm_normal);
     }
-    if (Trouble == "") NovaSaved_DrawRun(187, top, 330);
-    else NovaSaved_DrawTrouble(187, top, 143);
+    if (Trouble == "") NovaSaved_DrawRun(run.x, run.y, run.x + 143);
+    else NovaSaved_DrawTrouble(run.x, run.y, 143);
 
     // Whoever quits the game now would lose what the program still has
     var answers = Trouble == "" ? ["Keep playing", "Quit to title", "Quit game"] : ["Try again", "Keep playing", "Quit to title"];
     // Above the buttons of a phone
+    var step = layout.step;
     for (var i = 0; i < 3; i++) {
-        NovaUI_Button(125, 137 + i * 24, 150, 20, answers[i], i == SelectorPos, 1.05);
-        if (!NovaTap_On(125, 135 + i * 24, 150, 24)) continue;
-        SelectorPos = i;
-        NovaTap_Confirm();
+        var press = NovaPress_On(NovaTap_Place(layout.answers_x, layout.answers_y + i * step, 150, step));
+        SelectorPos = NovaPress_Chosen(i, SelectorPos, press);
+        if (press == NovaPress.Up) NovaTap_Confirm();
+        NovaUI_Button(layout.answers_x, layout.answers_y + 2 + i * step, 150, step - 4, answers[i], i == SelectorPos, 1.05, 1, press);
     }
-    NovaUI_Cursor(Light, 125, 137 + SelectorPos * 24, 150, 20);
+    NovaUI_Cursor(Light, layout.answers_x, layout.answers_y + 2 + SelectorPos * step, 150, step - 4);
     NovaMenu_Hints([NovaHint_Select()], "Resume");
 }
 
+// What can be done now stands below the run. On the glass of a phone each answer is as high as a finger, so there they stand beside it
+function NovaSaved_Layout() {
+    var step = NovaMenu_Finger();
+    if (step <= 24) return {x: 58, y: 34, width: 284, height: 98, card: {x: 67, y: 43}, run: {x: 187, y: 34}, answers_x: 125, answers_y: 135, step: 24};
+    return {x: 36, y: 38, width: 164, height: 172, card: {x: 64.5, y: 47}, run: {x: 47, y: 124}, answers_x: 212, answers_y: 124 - 1.5 * step, step: step};
+}
+
 function NovaSaved_DrawRun(left, top, right) {
-    NovaUI_Text(left, top + 6, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
-    NovaUI_Text(left, top + 27, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
-    NovaUI_Text(left, top + 43, NovaPlayTime(Summary.time), 0.9, NovaCream);
-    if (Summary.floor > 0) NovaUI_Text(right, top + 43, "Floor " + string(Summary.floor), 0.9, NovaQuiet, 1);
-    NovaUI_Hearts(left - 1, top + 64, Summary.health, Summary.hearts, 12.5, 13.6, 10);
+    NovaUI_Text(left, top + 4, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
+    NovaUI_Text(left, top + 24, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
+    NovaUI_Text(left, top + 38, NovaPlayTime(Summary.time), 0.9, NovaCream);
+    if (Summary.floor > 0) NovaUI_Text(right, top + 38, "Floor " + string(Summary.floor), 0.9, NovaQuiet, 1);
+    NovaUI_Hearts(left - 1, top + 54, Summary.health, Summary.hearts, 12.5, 13.6, 10);
+    // A price is told before somebody pays it
+    NovaUI_Text(left, top + 59 + 12 * ceil(Summary.hearts / 10), "If you die, this save is lost.", 0.85, NovaCream);
 }
 
 function NovaSaved_DrawTrouble(left, top, width) {
     var why = Trouble == "full" ? "The storage is full. Make some room and try again." : "Your saves cannot be written.";
     var height = NovaUI_Paragraph(left, top + 8, why, width, 0.95, NovaGold);
-    NovaUI_Paragraph(left, top + 14 + height, "Your adventure stays until you close the game.", width, 0.95);
+    NovaUI_Paragraph(left, top + 14 + height, "Your adventure is lost when you close the game.", width, 0.95);
 }
 
 function NovaSaved_DrawOver() {

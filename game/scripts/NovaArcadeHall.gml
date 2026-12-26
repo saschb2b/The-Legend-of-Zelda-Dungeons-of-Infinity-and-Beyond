@@ -132,7 +132,7 @@ function NovaArcade_Mats() {
 // each of its pictures stays
 function NovaArcade_Signs() {
     return [
-        [sNovaArcade_Neon_Keys, 256, 16, 9], [sNovaArcade_Neon_Cucco, 110, 16, 15], [sNovaArcade_Neon_Sword, 406, 16, 11],
+        [sNovaArcade_Neon_Gates, 256, 16, 10], [sNovaArcade_Neon_Cucco, 110, 16, 15], [sNovaArcade_Neon_Sword, 406, 16, 11],
         [sNovaArcade_Neon_Heart, 16, 170, 24], [sNovaArcade_Neon_Rupee, 16, 296, 28],
         [sNovaArcade_Neon_Boomerang, 496, 170, 16], [sNovaArcade_Neon_Arrow, 496, 344, 14],
         [sNovaArcade_Neon_LineWest, 16, 256, 60], [sNovaArcade_Neon_LineEast, 496, 256, 60],  // along the foot of the walls
