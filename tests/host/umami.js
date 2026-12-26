@@ -1,6 +1,7 @@
-// Stands before the scripts of a page and keeps what they send to Umami, so that nothing of it leaves this computer.
+// Stands before the scripts of a page and keeps what they send to Umami, so that nothing of it leaves this computer, and the errors that stop them.
 'use strict';
-window.umami = {told: []};
+window.umami = {told: [], errors: []};
+addEventListener('error', ({message}) => umami.errors.push(message));
 {
   const outside = window.fetch;
   window.fetch = (address, how) => {

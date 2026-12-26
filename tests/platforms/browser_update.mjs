@@ -111,7 +111,7 @@ async function checkStores(from) {
   const stores = await evaluate('caches.keys()');
   check(`only this version is kept: ${stores.join()}`, stores.length === 1 && stores[0].includes(about(from)[0]));
 }
-const about = from => /data-build="(\w+)".*data-tag="([^"]+)"/s.exec(readFileSync(join(from, 'index.html'), 'utf8')).slice(1);
+const about = from => /data-build="(\w+)".*data-(?:tag|version)="([^"]+)"/s.exec(readFileSync(join(from, 'index.html'), 'utf8')).slice(1);
 
 publish(before, place);
 await open(`/${place}/`);
