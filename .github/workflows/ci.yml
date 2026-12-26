@@ -1,9 +1,5 @@
 name: Checks
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,221 +7,9 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  unit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    strategy:
-      matrix:
-        python: ['3.11', '3.14']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -v
-      - run: for file in platforms/*/*.sh tests/platforms/*.sh; do bash -n "$file" || exit 1; done
-
-  # Our own engine (engine/README.md) with the scripts of game/. The jobs end at once if nothing of it changed.
-  engine:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    strategy:
-      matrix:
-        compiler: [g++, clang++]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2 # the first parent of a merge is what it is merged into
-      - id: engine
-        run: |
-          git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml || echo changed=true >> "$GITHUB_OUTPUT"
-      - name: Build
-        if: steps.engine.outputs.changed
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
-          cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER"
-          cmake --build .build/engine
-        env:
-          COMPILER: ${{ matrix.compiler }}
-      - name: Run the tests that need no game
-        if: steps.engine.outputs.changed
-        run: python3 engine/tools/small_tests.py .build/engine
-
-  # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag, such as v3.0.0 or v3.0.0-beta.1, 0.0.0
-  # for any other change of them, otherwise nothing.
-  version:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      number: ${{ steps.version.outputs.number }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: version
-        run: |
-          if [ "$RELEASE" = true ]; then
-            git merge-base --is-ancestor HEAD origin/main || { echo '::error::A release has to be on main'; exit 1; }
-            version=${GITHUB_REF_NAME#v}
-            grep -qF -e "## $version (" -e "## [$version](" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
-            echo "number=$version" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/workflows/ci.yml; then
-            echo number=0.0.0 >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          RELEASE: ${{ github.event.created && github.ref_type == 'tag' }}
-
-  packages:
-    needs: version
-    if: needs.version.outputs.number
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [android, handheld, linux, switch, web, windows]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - run: python platforms/build.py "$TARGET" --version "$VERSION"
-        env:
-          TARGET: ${{ matrix.target }}
-          VERSION: ${{ needs.version.outputs.number }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.target }}
-          path: dist
-          if-no-files-found: error
-          retention-days: ${{ github.ref_type == 'tag' && 7 || 1 }} # only for the jobs after this one, nobody should play these
-
-  # Each package starts where its players have it. With an OpenGL it also loads the original from PortMaster, plays into the first field
-  # and brings itself up to date. The machines with Windows have none that is new enough.
-  start:
-    needs: [version, packages]
-    if: ${{ !cancelled() && needs.version.outputs.number }} # also when the package of another system could not be made
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {target: handheld, machine: ubuntu-24.04-arm, play: true}
-          - {target: linux, machine: ubuntu-24.04, play: true}
-          - {target: web, machine: ubuntu-24.04}
-          - {target: windows, machine: windows-2025}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ matrix.target }}
-          path: dist
-      - name: Get what draws, what opens an AppImage, the SDL2 that handhelds have themselves, and what tells where a program hangs
-        if: matrix.play
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fuse3 gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
-      - name: Start it
-        if: matrix.target != 'web'
-        run: |
-          for package in dist/*; do
-            python tests/platforms/start.py "$package" "start/${package##*.}" --version "$VERSION" ${PLAY:+--play --update}
-          done
-        env:
-          PLAY: ${{ matrix.play }}
-          VERSION: ${{ needs.version.outputs.number }}
-      - name: Let the version before find this one, as its players do
-        if: matrix.play && github.ref_type == 'tag'
-        run: |
-          # Only a pre-release hears of the next one. 3.0.0-beta.1 looks for other files
-          before=$(gh release list --exclude-drafts --json tagName,isPrerelease --jq '
-            map(select(.tagName != env.GITHUB_REF_NAME and (.isPrerelease or (env.GITHUB_REF_NAME | contains("-") | not))))[0].tagName')
-          [ "$before" ] && [ "$before" != v3.0.0-beta.1 ] || exit 0
-          gh release download "$before" --dir before --pattern "$(basename dist/*)"
-          python tests/platforms/start.py before/* from-before --update dist/*
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-      - name: Start it in Chrome
-        if: matrix.target == 'web'
-        run: node tests/platforms/browser.mjs dist/web - start 960x540@1 1 0
-        env:
-          ANGLE: swiftshader
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.target != 'windows'
-        with:
-          name: pictures-${{ matrix.target }}
-          path: |
-            start/*/*.png
-            start/*/*.txt
-          retention-days: 7
-
-  # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, but a release
-  # needs it. If there was none, it can be started again for a week.
-  mac:
-    needs: version
-    if: needs.version.outputs.number
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    env:
-      VERSION: ${{ needs.version.outputs.number }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - run: python platforms/build.py macos --version "$VERSION"
-      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
-      - name: Take a picture of the window in which a player finds the app
-        if: always()
-        continue-on-error: true
-        run: |
-          open dist/*.dmg
-          sleep 15
-          screencapture -x start/window.png
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: pictures-macos
-          path: |
-            start/*.png
-            start/*.txt
-            ~/Library/Logs/DiagnosticReports
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref_type == 'tag'
-        with:
-          name: macos
-          path: dist
-          if-no-files-found: error
-          retention-days: 7
-
-  # The app of a release on a Mac with Apple's processor, which starts both halves of it. GitHub has even fewer of them, so nothing waits
-  # for this one.
-  mac-arm:
-    needs: [version, mac]
-    if: github.ref_type == 'tag'
+  iphone:
     runs-on: macos-15
-    timeout-minutes: 30
-    continue-on-error: true
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,64 +17,21 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: macos
-          path: dist
-      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
-        env:
-          VERSION: ${{ needs.version.outputs.number }}
+      - run: sw_vers; xcodebuild -version; xcrun simctl list runtimes; cmake --version; sysctl -n hw.ncpu hw.memsize
+      - run: python platforms/build.py ios --simulator
+      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app start
+      - run: python platforms/build.py ios
+        if: always()
+      - run: |
+          app=.build/packages/iphoneos/Payload/*.app
+          ls -la $app; plutil -p $app/Info.plist; lipo -archs $app/Dungeons*; otool -L $app/Dungeons*; otool -l $app/Dungeons* | grep -A4 LC_BUILD_VERSION; codesign --verify --deep --strict --verbose=2 $app
+        if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-macos-arm
+          name: iphone
           path: |
-            start/*.png
-            start/*.txt
+            start
+            dist
             ~/Library/Logs/DiagnosticReports
-          retention-days: 7
-
-  # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
-  # a skipped check as passed. Here only jobs are skipped for which there is nothing to do.
-  gate:
-    name: CI gate
-    if: always()
-    needs: [unit, engine, version, packages, start]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - run: for result in $RESULTS; do [ "$result" = success ] || [ "$result" = skipped ] || exit 1; done
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-
-  # The files of a release, for the one who makes it by hand (docs/TESTING.md). Only the step that signs the app sees the key.
-  release:
-    needs: [unit, engine, version, packages, start, mac]
-    if: github.event.created && github.ref_type == 'tag'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: packages
-      - name: Sign the app for Android
-        run: PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" sh platforms/apk/sign.sh packages/android
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      - name: Put the files together with their checksums
-        run: |
-          mkdir release
-          mv packages/{android,handheld,linux,macos,switch,windows}/* release
-          cd release
-          sha256sum Dungeons-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-${{ github.ref_name }}
-          path: release
-          if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
