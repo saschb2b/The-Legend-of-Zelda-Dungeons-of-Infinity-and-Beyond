@@ -1,0 +1,119 @@
+# Hours of play, spread over many machines: before a release, and whenever something may have become fragile. Started by hand on any branch:
+#   gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9
+# A pull request that changes this file plays a short one.
+name: Long play
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes of each game, at 60 steps a second
+        default: '10'
+      seeds:
+        description: One game on every floor for each of these seeds
+        default: '1,2,3,4'
+      adventures:
+        description: Seeds of whole adventures, from the title to the end
+        default: '2,6,9'
+  pull_request:
+    paths: [.github/workflows/play.yml]
+permissions:
+  contents: read
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEEDS: gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      adventures: ${{ steps.adventures.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev
+      - name: Build the game with the commands of the tests
+        run: python3 engine/tools/scene.py --build --jobs 4
+      - run: tar -cf program.tar build/beyond build/stage/beyond.pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program # with the additions, without anything of the original
+          path: program.tar
+          retention-days: 1
+      - id: adventures
+        run: echo "list=[$SEEDS]" >> "$GITHUB_OUTPUT"
+        env:
+          SEEDS: ${{ inputs.adventures || '2' }}
+
+  # Somebody without a plan on every floor: rooms, doors, fights, things, pages, on a clock that is never even
+  floor:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        floor: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: program
+      - run: |
+          tar -xf program.tar
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $NEEDS
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+      - run: python3 engine/tools/soak.py --data original --floors "$FLOOR" --seeds "$SEEDS" --minutes "$MINUTES"
+        env:
+          FLOOR: ${{ matrix.floor }}
+          SEEDS: ${{ inputs.seeds || '1' }}
+          MINUTES: ${{ inputs.minutes || '1' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: floor-${{ matrix.floor }} # what each game was told and what it said
+          path: |
+            build/soak/*/log.txt
+            build/soak/*/commands.txt
+            build/soak/*/stage-*.txt
+          retention-days: 7
+
+  # Somebody who wants to win: from the title through all floors to the end
+  adventure:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(needs.build.outputs.adventures) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: program
+      - run: |
+          tar -xf program.tar
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $NEEDS
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+      - run: python3 engine/tests/whole_game.py build/beyond build/stage/beyond.pack original --seeds "$SEED" --keep told
+        env:
+          SEED: ${{ matrix.seed }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: adventure-${{ matrix.seed }}
+          path: told
+          retention-days: 7
