@@ -70,13 +70,50 @@ Value touch_set_aside(Call& call) {
     return {};
 }
 
+// NovaTouch_SetFaint(button): somebody who has to be seen is behind it in this picture, so one sees through it. It works as always.
+Value touch_set_faint(Call& call) {
+    const int button = call.whole(0);
+    if (button >= 0 && button < TouchControls::kControls) call.engine().input.touch.set_faint(static_cast<TouchControls::Control>(button));
+    return {};
+}
+
+// NovaTouch_Part(): the part of the window that belongs to the game's own picture, as such an array. It is smaller than what scripts draw on now while the
+// place of the title goes on behind the buttons. NovaTouch_Fill(on) says in a step whether that is so. NovaVista_Close ends it, too.
+Value touch_part(Call& call) {
+    const TouchControls& touch = call.engine().input.touch;
+    const Window& window = call.engine().window;
+    const TouchControls::Part now = touch.game(), part = touch.shown() ? touch.part() : TouchControls::Part{now.x, now.y, window.width(), window.height()};
+    Ref<Array> array = call.memory().make_array();
+    for (const int number : {part.x - now.x, part.y - now.y, part.width, part.height}) array->values.emplace_back(number);
+    return array;
+}
+Value touch_fill(Call& call) {
+    call.engine().input.fill(call.yes(0), call.engine().window);
+    return {};
+}
+
 // NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, or a click, wherever it is on the screen.
 Value touch_tapped(Call& call) { return call.engine().input.tapped_beside_buttons(); }
+
+// NovaTouch_Finger(): how high something has to be for a finger, in pixels of the game's picture (TouchControls::finger). 0 while the buttons are away,
+// because then nobody plays with fingers.
+Value touch_finger(Call& call) {
+    const TouchControls& touch = call.engine().input.touch;
+    return touch.shown() ? static_cast<double>(touch.finger()) : 0;
+}
 
 // NovaTap_Take(x, y, width, height), for pages while they are drawn: whether such a finger or a click has come to this part of the game's
 // picture since the picture before, in pixels. How far from the left edge it is, 0 to 1, or -1. Only the first one who asks gets it.
 Value tap_take(Call& call) {
     return call.engine().input.pointers.take_tap(call.real(0), call.real(1), call.real(2), call.real(3));
+}
+
+// NovaTap_Catch(x, y, width, height), for something there that a finger can also pull: which pointer it is that has come, or -1. device_mouse_y_to_gui()
+// says where that goes. If it stays where it came down, NovaTap_Give(x, y) lets others take the tap in this picture after all.
+Value tap_catch(Call& call) { return call.engine().input.pointers.catch_tap(call.real(0), call.real(1), call.real(2), call.real(3)); }
+Value tap_give(Call& call) {
+    call.engine().input.pointers.give_tap(call.real(0), call.real(1));
+    return {};
 }
 
 const Function pointer_functions[] = {
@@ -96,8 +133,14 @@ const Function pointer_functions[] = {
     {"window_mouse_set", 2, 2, window_mouse_set},
     {"NovaTouch_Place", 1, 1, touch_place},
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
+    {"NovaTouch_SetFaint", 1, 1, touch_set_faint},
+    {"NovaTouch_Part", 0, 0, touch_part},
+    {"NovaTouch_Fill", 1, 1, touch_fill},
     {"NovaTouch_Tapped", 0, 0, touch_tapped},
+    {"NovaTouch_Finger", 0, 0, touch_finger},
     {"NovaTap_Take", 4, 4, tap_take},
+    {"NovaTap_Catch", 4, 4, tap_catch},
+    {"NovaTap_Give", 2, 2, tap_give},
 };
 
 const Variable pointer_variables[] = {{"mouse_button", read_mouse_button, nullptr}};

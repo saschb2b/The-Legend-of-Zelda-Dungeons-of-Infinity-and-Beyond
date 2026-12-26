@@ -42,6 +42,7 @@ bool Screen::start(Window& window, std::string& error) {
         return false;
     }
     finish_ = reinterpret_cast<decltype(finish_)>(Window::find_function("glFinish"));
+    flush_ = reinterpret_cast<decltype(flush_)>(Window::find_function("glFlush"));
     int framebuffer = 0;
     gl_.GetIntegerv(gl::kFramebufferBinding, &framebuffer);
     bound_ = window_framebuffer_ = static_cast<uint32_t>(framebuffer);
@@ -212,6 +213,10 @@ bool Screen::show_again() {
 
 void Screen::wait() {
     if (finish_) finish_();
+}
+
+void Screen::start_chip() {
+    if (flush_) flush_();
 }
 
 }  // namespace beyond

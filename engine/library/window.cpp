@@ -41,6 +41,15 @@ Value set_hdr(Call& call) {
     return {};
 }
 
+// The same for a display that is faster than the game, and for pictures between two steps.
+Value smooth(Call& call) { return static_cast<int>(window(call).smooth.state); }
+
+// NovaWindow_SetSmooth(wish): 0 automatic, 1 on, 2 off.
+Value set_smooth(Call& call) {
+    call.engine().window.smooth.wish = static_cast<SmoothChoice::Wish>(std::clamp(call.whole(0), 0, 2));
+    return {};
+}
+
 // For each display that shows a part of a rectangle on the desktop: that part, then the whole display, as left, top, right, bottom.
 Value window_get_visible_rects(Call& call) {
     const int left = call.whole(0), top = call.whole(1), right = call.whole(2), bottom = call.whole(3);
@@ -77,6 +86,8 @@ const Function window_functions[] = {
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Hdr", 0, 0, hdr},
     {"NovaWindow_SetHdr", 2, 2, set_hdr},
+    {"NovaWindow_Smooth", 0, 0, smooth},
+    {"NovaWindow_SetSmooth", 1, 1, set_smooth},
     {"display_get_width", 0, 0, display_get_width},
     {"display_get_height", 0, 0, display_get_height},
     {"display_reset", 2, 2, do_nothing},

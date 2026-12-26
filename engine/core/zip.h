@@ -14,6 +14,9 @@ namespace beyond {
 // False if the stream is damaged or cut off. `out` is empty then.
 constexpr size_t kUnknownSize = SIZE_MAX;
 bool unzip(Bytes in, std::vector<uint8_t>& out, size_t size = kUnknownSize);
+// Of a stream that somebody else has made, who may say anything: false as well as soon as more than `most` bytes come out. A thousandth of
+// them can be enough to make so many.
+bool unzip_at_most(Bytes in, std::vector<uint8_t>& out, size_t most);
 
 // Whether the result has to be small or soon there. kQuick takes about a third of the time and makes pictures 5 to 40 % larger.
 enum class Packing { kSmall, kQuick };

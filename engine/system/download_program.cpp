@@ -15,12 +15,12 @@
 #include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
 
 #include "core/log.h"
-#include "system/clock.h"
 #include "system/connection.h"
 #include "system/own_program.h"
 
@@ -36,31 +36,31 @@ using Problem = Download::Problem;
 enum Loader { kCurl, kWget, kBusyBoxWget, kOldBusyBoxWget, kLoaders };
 constexpr bool is_small(Loader loader) { return loader >= kBusyBoxWget; }
 
-constexpr double kPatience = 30;  // seconds without a byte until nobody answers any more
+constexpr const char* kPatience = "30";  // seconds without a byte until nobody answers any more. Download itself wants more than that (patience.h)
 constexpr int kNotStarted = 127;  // what a child ends with that could not become the other program, or that lacks a library
 
 std::vector<std::string> command_of(Loader loader, const Request& request) {
-    const std::string place = std::to_string(request.from), patience = std::to_string(static_cast<int>(kPatience));
+    const std::string place = std::to_string(request.from);
     const Download::Message& message = request.message;
     if (loader == kCurl) {  // writes what the server says in front of the bytes
         std::vector<std::string> command = {"curl", "--disable", "--silent", "--show-error", "--globoff", "--include", "--location",
                                             "--suppress-connect-headers", "--max-redirs", "8", "--proto-redir", "=https",
-                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", patience, "--url", request.address};
+                                            "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", kPatience, "--url", request.address};
         if (request.from > 0) command.insert(command.end(), {"--range", place + "-"});
         if (!request.checked) command.push_back("--insecure");
         // By itself it would ask the server first whether it may send more than a little, and wait for the answer.
-        if (request.sends()) command.insert(command.end(), {"--user-agent", message.agent, "--header", Request::kKind, "--header", "Expect:", "--data-binary", message.json});
+        if (request.sends()) command.insert(command.end(), {"--user-agent", message.agent, "--header", Request::kKind, "--header", "Expect:", "--data-binary", "@-"});
         if (!message.header.empty()) command.insert(command.end(), {"--header", message.header});
         return command;
     }
-    // The others write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash. Many of
-    // them take any certificate, and not all of them say so. So none ever counts as a proof, and those that look at it need not.
+    // The others write it among their messages. BusyBox can only begin at 0, and -T for its patience makes some versions crash, so only Download's
+    // own ends it. Many of them take any certificate, and not all of them say so. So none ever counts as a proof, and those that look at it need not.
     if (loader == kOldBusyBoxWget) return {"wget", "-S", "-O", "-", request.address};
     if (loader == kBusyBoxWget) return {"wget", "-S", "-O", "-", "--no-check-certificate", request.address};
     std::vector<std::string> command = {"wget", "--no-verbose", "--server-response", "--output-document=-", "--tries=1", "--max-redirect=8",
-                                        "--timeout=" + patience, "--start-pos=" + place, request.address};
-    if (!request.checked) command.push_back("--no-check-certificate");
-    if (request.sends()) command.insert(command.end(), {"--user-agent=" + message.agent, std::string("--header=") + Request::kKind, "--post-data=" + message.json});
+                                        std::string("--timeout=") + kPatience, "--start-pos=" + place, request.address};
+    command.push_back(request.checked ? "--check-certificate" : "--no-check-certificate");  // said in both cases: a player may have settings for it
+    if (request.sends()) command.insert(command.end(), {"--user-agent=" + message.agent, std::string("--header=") + Request::kKind, "--post-file=/dev/stdin"});
     if (!message.header.empty()) command.push_back("--header=" + message.header);
     return command;
 }
@@ -113,6 +113,17 @@ std::vector<std::string> environment_for_others(bool with_libraries) {
     return variables;
 }
 
+// What the other program reads: this text, or nothing. In a file without a name, because everybody on this computer can read a command line.
+int open_input(const std::string& text) {
+    if (text.empty()) return ::open("/dev/null", O_RDONLY);
+    FILE* const file = tmpfile();
+    if (!file) return -1;
+    const bool good = fwrite(text.data(), 1, text.size(), file) == text.size() && fflush(file) == 0 && fseek(file, 0, SEEK_SET) == 0;
+    const int copy = good ? dup(fileno(file)) : -1;
+    fclose(file);
+    return copy;
+}
+
 // A pipe of which we read one end without ever waiting.
 bool open_pipe(int (&ends)[2]) {
     if (pipe(ends) != 0) return false;
@@ -132,7 +143,6 @@ struct Download::Connection::System {
     int attempt = -1;  // two for each loader: without and with the environment's libraries
     pid_t child = 0;
     int code = 0;                   // of its end
-    double silent_since = 0;        // the time of the last byte
     int bytes = -1, messages = -1;  // our ends of its pipes
     bool reads_head = false;        // the bytes begin with what the server says
     std::string head;               // the part of that which is no whole line yet
@@ -146,7 +156,6 @@ struct Download::Connection::System {
     bool run(std::vector<std::string> command, bool with_libraries);
     void end_child();
     void look_after_child();
-    void end_silence(size_t count);
     void read_head(Answer& said);
     size_t read_bytes(uint8_t* to, size_t most);
     void read_messages(Answer& said);
@@ -158,7 +167,6 @@ bool Download::Connection::System::try_next(Answer& said) {
     said = {};
     head.clear(), line.clear(), words.clear(), early.clear();
     taken = 0;
-    silent_since = Clock::now();
     const bool has_libraries = getenv("LD_LIBRARY_PATH") || getenv("LD_PRELOAD");
     attempt += has_libraries || attempt % 2 != 0 ? 1 : 2;
     if (request.sends() && loader() == kCurl && find_program("curl").empty()) attempt = kWget * 2;  // a last message has nobody who would hear of that
@@ -171,8 +179,8 @@ bool Download::Connection::System::run(std::vector<std::string> command, bool wi
     std::vector<std::string> variables = environment_for_others(with_libraries);
     const std::vector<char*> arguments = pointers_to(command), environment = pointers_to(variables);
     int out[2] = {-1, -1}, talk[2] = {-1, -1};
-    const int nothing = ::open("/dev/null", O_RDWR);
-    const bool good = nothing >= 0 && open_pipe(out) && open_pipe(talk);
+    const int nothing = ::open("/dev/null", O_WRONLY), in = open_input(request.message.json);
+    const bool good = nothing >= 0 && in >= 0 && open_pipe(out) && open_pipe(talk);
     keep_files_to_ourselves();
     [[maybe_unused]] const pid_t parent = getpid();
     child = good ? fork() : -1;
@@ -184,7 +192,7 @@ bool Download::Connection::System::run(std::vector<std::string> command, bool wi
             if (getppid() != parent) _exit(kNotStarted);
         }
 #endif
-        dup2(nothing, 0);
+        dup2(in, 0);
         dup2(request.message.is_last ? nothing : out[1], 1);  // a loader that finds nobody who listens gives up
         dup2(request.message.is_last ? nothing : talk[1], 2);
         signal(SIGPIPE, SIG_DFL);
@@ -193,7 +201,7 @@ bool Download::Connection::System::run(std::vector<std::string> command, bool wi
         _exit(kNotStarted);
     }
     bytes = out[0], messages = talk[0];
-    for (const int file : {nothing, out[1], talk[1]}) {
+    for (const int file : {nothing, in, out[1], talk[1]}) {
         if (file >= 0) ::close(file);
     }
     return child > 0;
@@ -216,14 +224,6 @@ void Download::Connection::System::look_after_child() {
     if (child <= 0 || waitpid(child, &status, WNOHANG) != child) return;
     child = 0;
     code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-}
-
-// The others have their own patience.
-void Download::Connection::System::end_silence(size_t count) {
-    if (count > 0) silent_since = Clock::now();
-    if (!is_small(loader()) || child <= 0 || Clock::now() - silent_since < kPatience) return;
-    end_child();
-    code = 1;
 }
 
 // What the server says in front of the bytes. An empty line ends it, but more of it follows if it leads to another address.
@@ -313,7 +313,6 @@ size_t Download::Connection::read(uint8_t* to, size_t most) {
     // This one leaves out what comes before `from` by itself if the server does not.
     if (own.loader() == kWget && answer.status == 200) answer.first = own.request.from;
     if (is_small(own.loader())) proven = false;
-    own.end_silence(count);
     if (count > 0 || own.child > 0) return count;
 
     if (answer.status == 0 && is_missing(own.code, own.words)) {

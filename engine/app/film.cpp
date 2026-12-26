@@ -36,7 +36,7 @@ void Film::add(const Pixels& picture) {
     if (width_ == 0) {
         width_ = picture.width;
         height_ = picture.height;
-        const std::string rate = options_.every == 1 ? "60" : "60/" + std::to_string(options_.every);
+        const std::string whole = std::to_string(60 * (between_ + 1)), rate = options_.every == 1 ? whole : whole + "/" + std::to_string(options_.every);
         log_line("beyond: the film is for ffmpeg -f rawvideo -pixel_format rgba -video_size %dx%d -framerate %s -i %s", width_, height_,
                  rate.c_str(), options_.file.c_str());
     }

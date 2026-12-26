@@ -25,6 +25,7 @@ public:
 
     // The last two seconds as a line with a place for each step of the game. A picture has as many of them as it took steps, and its stroke
     // stands in the last one.
+    // Several pictures that come within a step share one, which stands for the longest of them.
     static constexpr int kPlaces = 120;
     struct Stroke {
         int place = 0;       // 0 is the oldest
@@ -40,10 +41,11 @@ private:
         double seconds = 0;
         bool is_late = false;
     };
-    const Picture& before(int count) const { return pictures_[static_cast<size_t>((newest_ + kPlaces - count) % kPlaces)]; }
+    static constexpr int kKept = 600;  // pictures: two seconds of a display with 300 Hz
+    const Picture& before(int count) const { return pictures_[static_cast<size_t>((newest_ + kKept - count) % kKept)]; }
     void count();
 
-    std::array<Picture, kPlaces> pictures_;  // the last ones, in a ring
+    std::array<Picture, kKept> pictures_;    // the last ones, in a ring
     int newest_ = 0, known_ = 0;
     double last_ = -1;                       // when the newest one came,
     double counted_ = 0;                     // and when they were counted

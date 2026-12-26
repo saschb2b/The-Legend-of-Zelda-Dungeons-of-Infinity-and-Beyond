@@ -6,7 +6,8 @@
 //     for (Bytes bytes = download.take(); bytes.size > 0; bytes = download.take()) use(bytes);
 //     if (!download.running()) …download.problem()…
 //
-// Nothing in it waits for the network, and it keeps at most a few megabytes that nobody has taken. Then the server has to wait.
+// Nothing in it waits for the network, and it keeps at most a few megabytes that nobody has taken. Then the server has to wait. One that sends next
+// to nothing for half a minute is given up (patience.h).
 // How a system does it is in a file of its own: connection.h.
 #pragma once
 
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "system/patience.h"
 
 namespace beyond {
 
@@ -26,7 +28,7 @@ public:
     enum class Problem {
         kNone,
         kNoNetwork,    // the server's name cannot be found
-        kNoAnswer,     // the server cannot be reached or says nothing
+        kNoAnswer,     // the server cannot be reached or says nothing, or next to nothing
         kNotThere,     // it answers, but not with the file, or it leads away from https. status() says with what
         kCertificate,  // it cannot prove who it is. Nearly always the date of the device is wrong
         kBrokenOff,    // the connection ended in the middle
@@ -68,7 +70,7 @@ public:
 
     // How much the whole is, from its byte 0 on. 0 as long as the server has not said it.
     uint64_t size() const { return size_; }
-    // Whether the server has proved who it is. It need not with kChecksum, and the smallest loaders cannot check it.
+    // Whether the server has proved who it is, asked at the end. It need not with kChecksum, and the smallest loaders cannot check it.
     bool proven() const;
 
     struct Connection;  // connection.h
@@ -80,6 +82,7 @@ private:
 
     std::unique_ptr<Connection> connection_;
     std::vector<uint8_t> piece_;
+    Patience patience_;
     bool running_ = false, answered_ = false;
     Problem problem_ = Problem::kNone;
     uint64_t from_ = 0;  // the first byte that is wanted

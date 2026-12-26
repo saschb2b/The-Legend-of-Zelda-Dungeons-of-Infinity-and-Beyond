@@ -14,7 +14,7 @@ struct Size {
     float width, height;
 };
 constexpr Size kDrawn[TouchControls::kControls] = {{72, 72},      {72, 72},      {72, 72},      {72, 72},      {104.4f, 52},
-                                                   {104.4f, 52},  {110.67f, 52}, {103.34f, 52}, {112.27f, 52}, {197.84f, 197.84f}};
+                                                   {104.4f, 52},  {105.39f, 52}, {88.75f, 52},  {112.27f, 52}, {197.84f, 197.84f}};
 constexpr float kPlace = 256 / 1.65f, kPadPlace = 256;
 
 // What each control stands for: gp_face2, gp_face1, gp_face3, gp_face4, gp_shoulderl, gp_shoulderr, gp_select, gp_start, gp_stickr.
@@ -24,8 +24,11 @@ constexpr int kPressed = 10;     // so many places further, a button's picture i
 constexpr int kPadAtRest = 24;   // the place of the D-pad without a direction, in the middle of three rows of three
 
 // Seconds. A button goes down at once and comes back slowly. One that was set aside waits before it comes back, because one message
-// often follows another.
+// often follows another, and so does one that has got faint.
 constexpr double kPress = 0.045, kRelease = 0.18, kFade = 0.15, kTurn = 0.05, kWait = 0.25;
+
+// How much a faint one loses of its opacity, at rest and while it is pressed.
+constexpr float kFaintAtRest = 0.7f, kFaintPressed = 0.55f;
 
 // A curve like CSS's cubic-bezier(): from 0, 0 to 1, 1, drawn towards two points.
 struct Curve {
@@ -160,7 +163,7 @@ void TouchControls::arrange(float size) {
     // Those with a word are as wide as that needs: a border, then multiples of the letters' size for the edges, the picture, the
     // word.
     const float small = compact ? 10 * size : letters, before = compact ? 0.7f : 0.85f, after = compact ? 0.7f : 1.0f;
-    const float select = 2 + small * (before + 2.1f + 3.812f + after), start = 2 + small * (before + 2.1f + 3.289f + after);
+    const float select = 2 + small * (before + 2.1f + 3.435f + after), start = 2 + small * (before + 2.1f + 2.247f + after);
     const float status = 2 + letters * (0.85f + (compact ? 0 : 2.1f) + 3.926f + 1);
     const float middle = (left + right) / 2, gap = upright_ ? std::max(56 * size, 14 * across) : std::min(14 * across, 33 * down);
     const float first = middle - (select + gap + start) / 2;
@@ -278,14 +281,24 @@ void TouchControls::set_aside(Control control) {
     if (shown()) next_aside_ |= 1u << control;
 }
 
+void TouchControls::set_faint(Control control) {
+    if (shown()) next_faint_ |= 1u << control;
+}
+
 // What was said since the last picture holds now. A finger that lies on such a button holds nothing any more, also when it is back.
 void TouchControls::take_aside() {
-    aside_ = next_aside_;
-    next_aside_ = 0;
+    aside_ = std::exchange(next_aside_, 0);
+    faint_ = std::exchange(next_faint_, 0);
     uint32_t gone = is_aside(kPad) ? kDirections : 0;
     for (int control = 0; control < kPad; control++) gone |= is_aside(control) ? kButtons[control] : 0;
     for (Finger& finger : fingers_) finger.held &= ~gone;
     update();
+}
+
+uint32_t TouchControls::all() {
+    uint32_t all = kDirections;
+    for (const uint32_t button : kButtons) all |= button;
+    return all;
 }
 
 TouchControls::Held TouchControls::take() {
@@ -319,9 +332,9 @@ int TouchControls::present_place(Control control) const {
 void TouchControls::rest() {
     for (int i = 0; i < kControls; i++) {
         const int place = resting_place(static_cast<Control>(i));
-        looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}, false, {}};
+        looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}, false, false, {}, {}};
     }
-    aside_ = next_aside_ = 0;
+    aside_ = next_aside_ = faint_ = next_faint_ = 0;
     drawn_ = false;
 }
 
@@ -390,6 +403,10 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time) {
             look.aside = is_aside(i);
             go(look.away, kEaseOut, look.aside ? 1.0f : 0.0f, kFade, look.aside ? 0 : kWait);
         }
+        if (is_faint(i) != look.faint) {
+            look.faint = is_faint(i);
+            go(look.clear, kEaseOut, look.faint ? 1.0f : 0.0f, kFade, look.faint ? 0 : kWait);
+        }
         if (place != look.place) {
             const bool pressed = place != resting, turned = pressed && look.place != resting;
             if (pressed) look.away = {};  // somebody needs it before it is back
@@ -405,7 +422,8 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time) {
 
         const float there = 1 - value(look.away, kEaseOut);
         if (there <= 0) continue;
-        const float idle = upright_ ? 0.78f : 0.48f, opacity = there * (idle + (1 - idle) * value(look.opacity, kEaseOut));
+        const float clear = value(look.clear, kEaseOut), idle = (upright_ ? 0.78f : 0.48f) * (1 - kFaintAtRest * clear);
+        const float opacity = there * (idle + (1 - kFaintPressed * clear - idle) * value(look.opacity, kEaseOut));
         const float smaller = screen_.still ? 0 : control == kPad ? 0.02f : 0.06f, size = 1 - smaller * value(look.size, kSpring);
         // Both pictures together are as opaque as one.
         const float change = value(look.change, kEaseOut);

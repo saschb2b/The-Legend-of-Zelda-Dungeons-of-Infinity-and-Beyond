@@ -52,6 +52,16 @@ Value unshift(Call& call) {
     return {};
 }
 
+// Around what is written beside something in the rooms: whose it is, which one of them, and its box in the window.
+Value tie(Call& call) {
+    call.engine().hd_view.tie(call.whole(0), call.whole(1), {call.real(2), call.real(3), call.real(4), call.real(5)});
+    return {};
+}
+Value untie(Call& call) {
+    call.engine().hd_view.untie();
+    return {};
+}
+
 // Where such a picture beside the player shows a point.
 Value beside(Call& call) {
     const TiltedCamera::Point at = view(call).beside(call.real(0), call.real(1));
@@ -103,6 +113,8 @@ const Function view_functions[] = {
     {"NovaHD_Follow", 2, 2, follow},
     {"NovaHD_Shift", 2, 2, shift},
     {"NovaHD_Unshift", 0, 0, unshift},
+    {"NovaHD_Tie", 6, 6, tie},
+    {"NovaHD_Untie", 0, 0, untie},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
     {"NovaHD_Lingers", 0, 0, lingers},

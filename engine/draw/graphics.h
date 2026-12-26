@@ -319,6 +319,24 @@ public:
     // same number it shows the same. 0 if nobody can say, because it draws from a surface, or something other than quads, or somewhere else.
     uint64_t picture_of(const Recording& recording, double left, double top) const;
 
+    // --- The last part of a picture once more: rest.cpp ----------------------------------------------------------------
+    // For pictures between two steps of the game (view/between.h), where only what lies below that part is different. What is drawn from keep_rest()
+    // to end_rest() is sent as always, but kept as well, and so are the recordings of this picture. draw_rest() draws it once more, exactly as it was.
+    // forget_rest() lets go of all that, and has to come before the next picture.
+    void keep_rest();
+    void end_rest();
+    // What is drawn from tie() to untie() stands beside something in what lies below, and goes with that by whole pixels of the window: by so many now, and
+    // by others when it is drawn once more, which are given in the order of these calls.
+    struct Shift {
+        int across = 0, down = 0;
+    };
+    void tie(const Shift& by);
+    void untie();
+    void draw_rest(const std::vector<Shift>& ties = {});
+    void forget_rest();
+    bool has_rest() const { return rest_goes_ == kIsKept; }
+    size_t rest_memory() const;  // so many bytes are kept for it
+
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
     // removed texture does not name the next one. Place 0 stays empty and stands for everything that does not exist.
@@ -379,6 +397,7 @@ private:
         uint32_t count = 0;          // of vertices
         State state;
         int block = 0;               // that has the vertices
+        int tie = 0;                 // place in ties_, from 1 on, or 0 for what is not tied
     };
 
     // Commands that follow each other on the same target.
@@ -451,6 +470,8 @@ private:
     uint64_t sum_of_uniform(size_t number, uint32_t place, size_t count) const;
     Vertex* collect(Command::Kind kind, int texture, uint32_t count);
 
+    void add_to_rest();
+    void move_tied();
     void send_vertices();
     void order_passes();
     bool join_later(size_t place, int number);
@@ -515,6 +536,11 @@ private:
     std::vector<Pass> passes_;
     std::vector<int> order_;                  // of the passes
     uint32_t submits_ = 1;
+    enum { kNoRest, kIsBeingDrawn, kIsKept } rest_goes_ = kNoRest;
+    std::vector<Command> rest_;               // of the picture (keep_rest)
+    size_t rest_from_ = 0;                    // the first of commands_ that belongs to it
+    std::vector<Shift> ties_;                 // of this picture
+    int tie_ = 0;                             // the one that is being drawn
 
     // What OpenGL has been told, so that nothing is told twice.
     static constexpr int kNoTarget = -1;      // in place of the target after another part has used OpenGL's

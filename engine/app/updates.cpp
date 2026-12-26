@@ -5,7 +5,6 @@
 #include "core/log.h"
 #include "system/clock.h"
 #include "system/platform.h"
-#include "system/real_files.h"
 
 namespace beyond {
 
@@ -33,10 +32,13 @@ void Updates::start(Request request) {
     request_ = std::move(request);
     steps_ = std::make_unique<UpdateSteps>(request_.version, request_.platform);
     if (request_.address.empty() || request_.program.empty()) return;
-    // What is still there from the last time: the version before this one, and what a program had loaded that was ended in the middle.
+    // What is still there from the last time: the version before this one, and what a program had loaded that was ended in the middle. But
+    // another window may be loading right now.
+    if (!lock_.take_file(request_.program)) return;
     remove_replaced_program(request_.program);
     remove_file(new_place());
     remove_file(new_place() + ".new");
+    lock_.let_go();
 }
 
 void Updates::stop() {
@@ -53,7 +55,9 @@ void Updates::clear() {
     loads_ = tries_ = false;
     list_ = {};
     fresh_.reset();
-    if (!request_.program.empty()) remove_file(new_place());
+    if (holds_) remove_file(new_place());
+    holds_ = false;
+    lock_.let_go();
 }
 
 void Updates::work(AboutProgram& about, double seconds) {
@@ -90,6 +94,8 @@ void Updates::begin(UpdateSteps::Do task) {
         case UpdateSteps::kLoadFile:
             clear();
             if (request_.program.empty()) return fail("This program cannot replace itself. The new version is on the page of the game.");
+            holds_ = lock_.take_file(request_.program);
+            if (!holds_) return fail("Another window is loading the new version.");
             fresh_ = std::make_unique<NewProgram>();
             if (!fresh_->start(steps_->file(), steps_->platform().program, new_place(), error)) return fail(error);
             download_.start(steps_->file().address);
@@ -151,9 +157,11 @@ void Updates::fail(const std::string& reason) {
 void Updates::take_place() {
     if (request_.platform.way != UpdateSteps::Way::kReplaces) return;
     std::string error;
-    if (replace_program(request_.program, new_place(), error)) return;
-    log_line("the new version cannot take the place of %s: %s", request_.program.c_str(), error.c_str());
-    remove_file(new_place());
+    if (!replace_program(request_.program, new_place(), error)) {
+        log_line("the new version cannot take the place of %s: %s", request_.program.c_str(), error.c_str());
+        remove_file(new_place());
+    }
+    lock_.let_go();  // the new version looks for what is left here
 }
 
 void Updates::restart(char** arguments) {

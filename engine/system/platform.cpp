@@ -71,6 +71,10 @@ EM_JS(int, name_host, (uint8_t* to, int most), {
     return text.length;
 });
 
+EM_JS(void, call_on_unsaved, (int unsaved), {
+    if (Module["onUnsaved"]) Module["onUnsaved"](!!unsaved);
+});
+
 EM_JS(int, ask_for_chip, (uint8_t* to, int most), {
     const more = GLctx.getExtension("WEBGL_debug_renderer_info");
     const name = more && GLctx.getParameter(more.UNMASKED_RENDERER_WEBGL);
@@ -91,8 +95,12 @@ EM_JS(void, vibrate, (double strength), {
 std::string system_language() { return first_locale(false); }
 std::string system_region() { return first_locale(true); }
 
-void show_box(const std::string& title, const std::string& text) {
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), nullptr);
+bool show_box([[maybe_unused]] const std::string& title, [[maybe_unused]] const std::string& text, [[maybe_unused]] bool is_mistake) {
+#if defined(__linux__) && (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
+    return false;
+#else
+    return SDL_ShowSimpleMessageBox(is_mistake ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION, title.c_str(), text.c_str(), nullptr) == 0;
+#endif
 }
 
 void open_page(const std::string& address) {
@@ -106,6 +114,12 @@ std::string host_of_page() {
     return std::string(text, text + count);
 #else
     return {};
+#endif
+}
+
+void tell_unsaved([[maybe_unused]] bool unsaved) {
+#if defined(__EMSCRIPTEN__)
+    call_on_unsaved(unsaved);
 #endif
 }
 

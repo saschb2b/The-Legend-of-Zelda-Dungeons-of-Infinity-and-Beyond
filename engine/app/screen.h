@@ -51,6 +51,7 @@ public:
     bool show_again();
     // Waits until the graphics chip has drawn everything that it was told to.
     void wait();
+    void start_chip();  // It begins at once with that, and not only when the picture is shown.
 
 private:
     std::string text(uint32_t what) const;
@@ -61,6 +62,7 @@ private:
     OpenGL gl_;
     void(BEYOND_GL_CALL* copy_)(uint32_t target, int level, int to_x, int to_y, int x, int y, int width, int height) = nullptr;
     void(BEYOND_GL_CALL* finish_)() = nullptr;
+    void(BEYOND_GL_CALL* flush_)() = nullptr;
     uint32_t window_framebuffer_ = 0;  // 0 on most systems
     uint32_t bound_ = 0;
     uint32_t program_ = 0, corners_ = 0;

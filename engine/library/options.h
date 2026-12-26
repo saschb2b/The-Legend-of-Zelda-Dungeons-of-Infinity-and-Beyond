@@ -36,6 +36,9 @@ struct Options {
     std::string log;                   // the file with what the program says. Empty without one
     std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
     bool crashed = false;              // whether that says that it has crashed
+    bool plain = true;                 // nothing stood on the command line, as when a player opens the program
+    bool at_home = false;              // the app's own folder is in the place that the system has for apps
+    bool app_list = true;              // the player wants the game in the list of apps (app/app_list.h)
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
@@ -44,6 +47,8 @@ struct Options {
     uint32_t seed = 0;                 // only if seeded
     int64_t steps = -1;                // -1 to go on until the player ends the program
     int every = 1;                     // steps for each picture when they are counted
+    int between = 0;                   // and so many pictures more for each step (view/between.h)
+    int display = 0;                   // refreshes a second of one that is not there (app/pretended_display.h)
     bool scripted = false;             // whether there is --input
     std::vector<ScriptedPress> input;
     ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input

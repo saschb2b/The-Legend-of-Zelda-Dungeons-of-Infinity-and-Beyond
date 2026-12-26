@@ -3,6 +3,6 @@
 
 namespace beyond {
 
-constexpr float kSceneFires[][2] = {{0.4923f, 0.3362f}, {0.5125f, 0.3362f}};
+constexpr float kSceneFires[][2] = {{0.5025f, 0.3448f}, {0.5236f, 0.3448f}};
 
 }  // namespace beyond

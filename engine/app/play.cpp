@@ -191,6 +191,7 @@ void Play::recall_shaders() {
     if (wish == "0" || program_->files.save_folder().empty()) return;
     std::vector<uint8_t> file;
     if (read_file(path, file)) remove_file(path);
+    if (program_->options.crashed) file.clear();  // they may have been the reason
     keeping_ = drawing_.graphics.keep_programs(std::move(file), version(), wish == "1");
 }
 
@@ -222,6 +223,7 @@ void Play::step(int64_t number) {
     Engine& engine = *engine_;
     waits_ = false;
     drawing_.graphics.resume();  // scripts may draw at any time
+    drawing_.graphics.forget_rest();
     engine.passage.step();
     // A mistake in its scripts has ended the benchmark. Nobody may go on playing there, because nothing is written.
     if (engine.about.journey.is_on && !engine.passage.is_on() && !ended()) {
@@ -248,13 +250,15 @@ void Play::set_canvas(uint32_t framebuffer, bool is_bright) {
     engine_->hd_view.shaders().want_bright(is_bright);
 }
 
-bool Play::draw() {
+bool Play::draw(const ShownPart& part) {
     if (!whole_) return false;
     const double begin = Clock::now();
     const Random random = engine_->random;
     Workshop& workshop = engine_->hd_view.workshop();
     drawing_.graphics.resume();
+    drawing_.graphics.forget_rest();
     drawing_.graphics.set_window_framebuffer(canvas_);
+    drawn_on_ = canvas_;
     // Only our own views draw light that is brighter than white. The flat picture has none.
     HdView& view = engine_->hd_view;
     engine_->picture.set_bright(view.shaders().are_bright() && (view.on() || engine_->vista.is_open()));
@@ -262,6 +266,7 @@ bool Play::draw() {
     drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
     const bool holds = this->holds(), waits = engine_->vista.waits();
+    engine_->hd_view.show_part(holds ? ShownPart{} : part);
     workshop.start(busy_);
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
@@ -279,6 +284,7 @@ bool Play::draw() {
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
+    drawing_.graphics.end_rest();
     drawing_.graphics.suspend();
     // The game must not notice. In the benchmark it has to be the same on every device, however many pictures that shows.
     if (waits_ || !engine_->passage.takes_steps() || engine_->about.journey.is_on) engine_->random = random;
@@ -288,6 +294,33 @@ bool Play::draw() {
     workshop.pass(std::exchange(busy_, 0) + Clock::now() - begin);
     return true;
 }
+
+bool Play::draw_again(double much) {
+    const Window& window = program_->window;
+    const Picture& picture = engine_->picture;
+    if (!drawing_.graphics.has_rest() || window.width() != picture.window_width() || window.height() != picture.window_height() || canvas_ != drawn_on_) return false;
+    drawing_.graphics.resume();
+    engine_->picture.begin_again();
+    const bool drawn = engine_->hd_view.draw_again(much);
+    drawing_.graphics.suspend();
+    return drawn;
+}
+
+void Play::work_ahead(double seconds) {
+    drawing_.graphics.resume();
+    engine_->hd_view.work_ahead(seconds);
+    drawing_.graphics.suspend();
+}
+
+bool Play::has_rooms() const { return begun_ && engine_->hd_view.on(); }
+bool Play::glides() const { return begun_ && engine_->hd_view.can_glide(); }
+
+double Play::picture_takes() const {
+    const HdView& view = engine_->hd_view;
+    return view.choice.takes(view.quality(), view.scale());
+}
+
+size_t Play::between_memory() const { return engine_->hd_view.between_memory(); }
 
 // The picture of the room. For the benchmark, which lies over it in black, that of the flat view is drawn again and again to see how long one takes: reading a
 // pixel waits until the graphics chip is through with everything that was drawn before.

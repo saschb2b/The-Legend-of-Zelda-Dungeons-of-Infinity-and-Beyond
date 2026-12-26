@@ -34,6 +34,8 @@ const char* const kHelp =
     "  --seed N                random numbers begin with N\n"
     "  --steps N               end after N steps\n"
     "  --every N               with that or --fast: only draw after every N steps, as a slow device does\n"
+    "  --between N             draw N more pictures between every two steps, as for a display that is faster than the game. A film has them, too\n"
+    "  --display HZ            by the clock: as in front of a display that shows so many pictures a second\n"
     "  --input DOWN:BUTTON:UP,...\n"
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
@@ -48,8 +50,8 @@ const char* const kHelp =
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
     "  --turn N,N,...          turn that phone before these steps\n"
-    "  --fingers DOWN:X:Y:UP,...\n"
-    "                          a finger lies on this pixel from step DOWN until before step UP\n"
+    "  --fingers DOWN:X:Y:UP[:X:Y],...\n"
+    "                          a finger lies on this pixel from step DOWN until before step UP, or slides from there to the second one\n"
     "  --lose N,N,...          lose the OpenGL context before these steps, with all that is in it, and get a new one\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
@@ -125,10 +127,11 @@ bool read_touch(std::string_view text, Options& options) {
 bool read_fingers(std::string_view text, Options& options) {
     while (!text.empty()) {
         std::string_view finger = cut(text, ',');
-        const std::string_view begin = cut(finger, ':'), x = cut(finger, ':'), y = cut(finger, ':');
+        const std::string_view begin = cut(finger, ':'), x = cut(finger, ':'), y = cut(finger, ':'), end = cut(finger, ':');
         ScriptedFinger one;
-        if (!read_whole(begin, one.begin) || !read_whole(x, one.x) || !read_whole(y, one.y) || !read_whole(finger, one.end)) return false;
-        if (one.begin < 0) return false;
+        if (!read_whole(begin, one.begin) || !read_whole(x, one.x) || !read_whole(y, one.y) || !read_whole(end, one.end) || one.begin < 0) return false;
+        one.end_x = one.x, one.end_y = one.y;
+        if (!finger.empty() && (!read_whole(cut(finger, ':'), one.end_x) || !read_whole(finger, one.end_y))) return false;
         options.fingers.push_back(one);
     }
     return true;
@@ -201,6 +204,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
         {"--every", "a number of steps from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.every) && to.every > 0; }},
+        {"--between", "a number of pictures from 0 to 9", [](std::string_view text, Options& to) { return read_whole(text, to.between) && to.between >= 0 && to.between < 10; }},
+        {"--display", "a number from 30 to 500", [](std::string_view text, Options& to) { return read_whole(text, to.display) && to.display >= 30 && to.display <= 500; }},
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 16", [](std::string_view text, Options& to) {
              to.scripted = true;
              return read_presses(text, to.input, ScriptedPress::kOff);
@@ -213,7 +218,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
              return to.is_small_controller || find_kind(std::string(text), to.controller);
          }},
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
-        {"--fingers", "DOWN:X:Y:UP with commas in between", read_fingers},
+        {"--fingers", "DOWN:X:Y:UP or DOWN:X:Y:UP:X:Y with commas in between", read_fingers},
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
@@ -230,6 +235,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--controllers", "a file", [](std::string_view text, Options& to) { return read_text(text, to.controllers); }},
     };
 
+    if (count > 1) options.plain = false;
     for (int i = 1; i < count; i++) {
         const std::string argument = arguments[i];
         if (argument.empty() || argument[0] != '-') {

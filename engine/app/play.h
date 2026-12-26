@@ -1,6 +1,7 @@
 // The game itself: reads it, makes the Engine with everything in it, starts it, lets it take a step and has it draw.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -21,6 +22,7 @@
 #include "system/input.h"
 #include "system/sound_device.h"
 #include "system/window.h"
+#include "view/shown_part.h"
 
 namespace beyond {
 
@@ -76,7 +78,17 @@ public:
     // The picture that belongs to the last step, into the framebuffer that is bound, into the part window.game() of the window.
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
     // picture, because the room changed in the middle of the step. Then the picture before stays.
-    bool draw();
+    // For a display that is faster than the game it can lie between the last two steps, and others of the same step follow.
+    bool draw(const ShownPart& part = {});
+    // One of those, which shows so much of the way. The scripts have drawn already. False if there is none, as where the HD-2D view is off. Then the
+    // picture before stays.
+    bool draw_again(double much);
+    // Whether the HD-2D view shows rooms, whether something can glide there now, and how many seconds a picture of them should take, 0 if nobody knows.
+    bool has_rooms() const;
+    bool glides() const;
+    double picture_takes() const;
+    void work_ahead(double seconds);  // for the rooms that the player does not see yet
+    size_t between_memory() const;  // bytes that are kept of the last steps
     // What is bound there from now on, and whether colours on it can be brighter than white (app/screen.h).
     void set_canvas(uint32_t framebuffer, bool is_bright);
     // Whether the HD-2D view shows this moment for longer than the game does (view/linger.h). Then the next picture comes without a step, so many
@@ -125,6 +137,7 @@ private:
     double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
+    uint32_t drawn_on_ = 0;  // the framebuffer of the last picture
     int exit_code_ = 0;
 };
 

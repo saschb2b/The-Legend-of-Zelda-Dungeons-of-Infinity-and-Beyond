@@ -1,5 +1,5 @@
-// What the scripts know of the program around the engine, and what they want of it: docs/PLATFORMS.md, "Updates", "What a device says" and
-// "Statistics".
+// What the scripts know of the program around the engine, and what they want of it: docs/PLATFORMS.md, "Updates", "What a device says",
+// "Statistics" and "The list of apps".
 //
 // The two only meet here. beyond_update() leaves its wishes in `asked`, and app/updates.h takes them out after the step, works on them
 // and keeps `update` as it is. beyond_place() says what a picture shows, and the program when it was shown. What the statistics are to say
@@ -39,6 +39,12 @@ struct StatisticsTalk {
     std::vector<Event> told;
 };
 
+// The game in the list of apps of a Linux desktop (app/app_list.h).
+struct AppListTalk {
+    bool can = false;            // whether the player's choice changes anything here
+    std::optional<bool> wanted;  // by the player, after a new choice
+};
+
 struct AboutProgram {
     std::string version = "dev";  // or "3.0.0", or "3.0.0-beta.2"
     UpdateState update;
@@ -49,6 +55,7 @@ struct AboutProgram {
     double opened = 0;  // the same in seconds, until the first picture of the game
     Pace pace;
     StatisticsTalk statistics;
+    AppListTalk app_list;
     FrameRate frame_rate;
     Journey journey;    // the benchmark
 };

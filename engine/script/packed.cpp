@@ -25,64 +25,86 @@ enum : uint8_t { kUndefined, kFalse, kTrue, kWhole16, kWhole32, kReal, kText, kA
 // A container with more bytes than this stays packed. A small one costs less when it is made at once.
 constexpr uint32_t kSmallContainer = 200;
 
+// Reads what may come from a file, where anything can stand. What is behind the end counts as 0.
+struct Reader {
+    Bytes in;
+    size_t at = 0;
+
+    size_t left() const { return at < in.size ? in.size - at : 0; }
+    uint8_t take_byte() { return in.u8(at++); }
+    uint32_t take_size() {
+        uint32_t size = 0;
+        for (int shift = 0; shift < 32; shift += 7) {
+            const uint32_t byte = take_byte();
+            size |= (byte & 0x7F) << shift;
+            if (byte < 0x80) break;
+        }
+        return size;
+    }
+    Bytes take_bytes(size_t size) {
+        const Bytes bytes = in.part(at, size);
+        at += bytes.size;
+        return bytes;
+    }
+    std::string_view take_text() {
+        const Bytes text = take_bytes(take_size());
+        return {reinterpret_cast<const char*>(text.data), text.size};
+    }
+};
+
 // Reads values from a place on.
 class Opener {
 public:
-    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), at_(packed->bytes.get() + place) {}
+    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), from_{{packed->bytes.get(), packed->size}, place} {}
 
     void fill(Container& container) {
-        const uint8_t code = *at_++;
-        const uint32_t count = take_size();
-        take_size();
-        if (code == kArray) return take_values(static_cast<Array&>(container).values, count);
-        Struct& structure = static_cast<Struct&>(container);
-        structure.shape = &shape(count);
-        structure.shape_number = structure.shape->number();
-        take_values(structure.values, structure.shape->size());
+        const uint8_t code = from_.take_byte();
+        const uint32_t count = from_.take_size(), size = from_.take_size();
+        // Nothing in there reaches behind its end, so it has no more values than bytes.
+        const size_t around = from_.in.size, end = from_.at + std::min<size_t>(size, from_.left());
+        from_.in.size = end;
+        if (code == kArray) {
+            take_values(static_cast<Array&>(container).values, std::min<size_t>(count, from_.left()));
+        } else {
+            Struct& structure = static_cast<Struct&>(container);
+            structure.shape = &shape(count);
+            structure.shape_number = structure.shape->number();
+            take_values(structure.values, structure.shape->size());
+        }
+        from_.in.size = around;
+        from_.at = end;
     }
 
     Value take_value() {
-        const uint8_t* const start = at_;
-        const uint8_t code = *at_++;
+        const size_t start = from_.at;
+        const uint8_t code = from_.take_byte();
         switch (code) {
             case kUndefined: return {};
             case kFalse: return false;
             case kTrue: return true;
-            case kWhole16: return take<int16_t>();
-            case kWhole32: return take<int32_t>();
-            case kReal: return take<double>();
-            case kText: return packed_->texts[take_size()];
+            case kWhole16: from_.at += 2; return from_.in.i16(from_.at - 2);
+            case kWhole32: from_.at += 4; return from_.in.i32(from_.at - 4);
+            case kReal: from_.at += 8; return from_.in.f64(from_.at - 8);
+            case kText: {
+                const uint32_t place = from_.take_size();
+                return place < packed_->texts.size() ? Value(packed_->texts[place]) : Value();
+            }
             case kArray:
             case kStruct: break;
             default: return code - kSmall;
         }
-        take_size();
-        const uint32_t size = take_size();
+        from_.take_size();
+        const uint32_t size = from_.take_size();
         if (size > kSmallContainer) {
-            at_ += size;
-            return packed_->memory.make_packed(code == kArray ? Kind::kArray : Kind::kStruct, packed_, static_cast<size_t>(start - packed_->bytes.get()));
+            from_.at += std::min<size_t>(size, from_.left());
+            return packed_->memory.make_packed(code == kArray ? Kind::kArray : Kind::kStruct, packed_, start);
         }
-        at_ = start;
+        from_.at = start;
         if (code == kArray) return make(packed_->memory.make_array());
         return make(packed_->memory.make_struct());
     }
 
 private:
-    template <typename T>
-    T take() {
-        T number;
-        memcpy(&number, at_, sizeof number);
-        at_ += sizeof number;
-        return number;
-    }
-    uint32_t take_size() {
-        uint32_t size = 0;
-        for (int shift = 0;; shift += 7) {
-            const uint32_t byte = *at_++;
-            size |= (byte & 0x7F) << shift;
-            if (byte < 0x80) return size;
-        }
-    }
     void take_values(std::vector<Value>& values, size_t count) {
         values.reserve(count);
         while (values.size() < count) values.push_back(take_value());
@@ -92,13 +114,16 @@ private:
         fill(*container);
         return container;
     }
+    // An empty one if there is none at this place, or if it has more names than bytes are left for its values.
     Shape& shape(uint32_t place) {
+        Shapes& all = packed_->memory.shapes;
+        if (place >= packed_->shapes.size() || packed_->shapes[place]->size() > from_.left()) return all.empty();
         Shape& shape = *packed_->shapes[place];
-        return shape.is_single() ? packed_->memory.shapes.separate(shape) : shape;
+        return shape.is_single() ? all.separate(shape) : shape;
     }
 
     const std::shared_ptr<const Packed>& packed_;
-    const uint8_t* at_;
+    Reader from_;
 };
 
 // The bytes in front of an array or struct if its count and size are small.
@@ -210,6 +235,8 @@ Value Packer::open() {
 
 // So many bytes of the values are zipped together. A slow handheld needs a few milliseconds for them.
 constexpr size_t kBlock = 1 << 16;
+// A file that wants more is not right. The larger one of the game's has 9 MB of values and a head of 25 KB.
+constexpr size_t kMost = 1 << 26, kMostOfHead = 1 << 20;
 
 bool PackedWriter::work() {
     const size_t begin = sizes_.size() * kBlock;
@@ -250,56 +277,28 @@ std::vector<uint8_t> PackedWriter::finish() const {
     return file;
 }
 
-namespace {
-
-// Reads the head of a file. What is behind its end counts as 0.
-struct HeadReader {
-    Bytes in;
-    size_t at = 0;
-
-    uint32_t take_size() {
-        uint32_t size = 0;
-        for (int shift = 0; shift < 32; shift += 7) {
-            const uint32_t byte = in.u8(at++);
-            size |= (byte & 0x7F) << shift;
-            if (byte < 0x80) break;
-        }
-        return size;
-    }
-    Bytes take_bytes(size_t size) {
-        const Bytes bytes = in.part(at, size);
-        at += size;
-        return bytes;
-    }
-    std::string_view take_text() {
-        const Bytes text = take_bytes(take_size());
-        return {reinterpret_cast<const char*>(text.data), text.size};
-    }
-    bool more() const { return at < in.size; }
-};
-
-}  // namespace
-
 PackedReader::PackedReader(Memory& memory, std::vector<uint8_t> file, size_t begin)
     : file_(std::move(file)), packed_(std::make_shared<Packed>(memory)), good_(read_head(bytes_of(file_).part(begin, file_.size()))) {}
 
 bool PackedReader::read_head(Bytes all) {
     if (all.size < 4 || crc32(all.part(4, all.size)) != all.u32(0)) return false;
-    HeadReader rest{all, 4};
+    Reader rest{all, 4};
     std::vector<uint8_t> head;
-    if (!unzip(rest.take_bytes(rest.take_size()), head)) return false;
-    HeadReader in{bytes_of(head)};
+    if (!unzip_at_most(rest.take_bytes(rest.take_size()), head, kMostOfHead)) return false;
+    Reader in{bytes_of(head)};
     Memory& memory = packed_->memory;
-    for (uint32_t left = in.take_size(); left > 0 && in.more(); left--) packed_->texts.push_back(make_text(in.take_text()));
-    for (uint32_t left = in.take_size(); left > 0 && in.more(); left--) {
+    for (uint32_t left = in.take_size(); left > 0 && in.left() > 0; left--) packed_->texts.push_back(make_text(in.take_text()));
+    for (uint32_t left = in.take_size(); left > 0 && in.left() > 0; left--) {
         Shape* shape = &memory.shapes.empty();
-        for (uint32_t names = in.take_size(); names > 0 && in.more(); names--) shape = &memory.shapes.add(*shape, memory.names.number(in.take_text()));
+        for (uint32_t names = in.take_size(); names > 0 && in.left() > 0; names--) shape = &memory.shapes.add(*shape, memory.names.number(in.take_text()));
         packed_->shapes.push_back(shape);
     }
-    packed_->size = in.take_size();
-    packed_->bytes.reset(new uint8_t[packed_->size]);
-    while (in.more()) blocks_.push_back(rest.take_bytes(in.take_size()));
-    return packed_->size > 0 && blocks_.size() == (packed_->size - 1) / kBlock + 1 && rest.at == all.size;
+    const size_t size = in.take_size();
+    while (in.left() > 0) blocks_.push_back(rest.take_bytes(in.take_size()));
+    if (size == 0 || size > kMost || blocks_.size() != (size - 1) / kBlock + 1 || rest.left() > 0) return false;
+    packed_->size = size;
+    packed_->bytes.reset(new uint8_t[size]);
+    return true;
 }
 
 bool PackedReader::work() {

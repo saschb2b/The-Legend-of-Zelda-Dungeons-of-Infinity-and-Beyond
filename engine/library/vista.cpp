@@ -29,6 +29,7 @@ Value open(Call& call) {
 
 Value close(Call& call) {
     place(call).close();
+    call.engine().input.fill(false, call.engine().window);
     return {};
 }
 
@@ -101,6 +102,10 @@ Value draw(Call& call) {
     take("blur", view.blur);
     take("swift", view.swift);
     take("time", view.time);
+    take("name_x", view.name_x);
+    take("name_y", view.name_y);
+    take("name_wide", view.name_wide);
+    take("name_high", view.name_high);
     place(call).draw(view);
     // It is about to become the game's first room.
     if (view.play > 0) call.engine().hd_view.go_on_at(static_cast<int64_t>(view.time));

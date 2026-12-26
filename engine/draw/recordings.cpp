@@ -20,7 +20,7 @@ void Graphics::begin_recording() {
     if (matrices_changed_) note_matrices();
     recordings_.push_back({static_cast<uint32_t>(recorded_.size()), 0, state_.matrices, state_.target});
     barrier_ = recorded_.size();
-    if (recorded_.empty()) free_spares_ = spare_surfaces_.size();
+    if (recorded_.empty() && rest_goes_ == kNoRest) free_spares_ = spare_surfaces_.size();
 }
 
 Graphics::Recording Graphics::end_recording() {
@@ -33,6 +33,7 @@ Graphics::Recording Graphics::end_recording() {
 }
 
 void Graphics::release_recordings() {
+    if (rest_goes_ != kNoRest) return;  // the next picture may need them
     recorded_.clear();
     free_spares_ = spare_surfaces_.size();
 }

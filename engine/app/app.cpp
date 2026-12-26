@@ -14,6 +14,7 @@
 #include "library/device_report.h"
 #include "system/app_folder.h"
 #include "system/device.h"
+#include "system/own_pages.h"
 #include "system/own_program.h"
 #include "system/platform.h"
 #include "system/program.h"
@@ -48,10 +49,16 @@ int App::start(int count, char** arguments) {
     const bool by_player = options_.folder.empty();
     if (by_player && goes_back()) return kDone;
     begin_program();
-    if (by_player) home_.open(options_);
-    else if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
+    if (by_player && !home_.open(options_)) {
+        const std::string text = std::string(kName) + " is already open.";
+        log_line("%s", text.c_str());
+        if (show_box(kName, text, false)) return kCannotStart;
+        home_.open(options_, true);  // most likely nobody plays there, and it hangs
+    }
+    if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
     pack_.open(options_);
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
+    app_list_.open(AppList::request_of(options_));
     if (!error.empty() || !film_.start(error) || (!by_player && !files_.open(options_.folder, options_.saves, error)) ||
         !window_.open(window_settings(), error) || !screen_.start(window_, error)) {
         log_line("beyond: %s", error.c_str());
@@ -65,6 +72,7 @@ int App::start(int count, char** arguments) {
     if (options_.time) timings_.switch_on();
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
+    display_.set_rate(options_.display);
     if (kCalledByDisplay) clock_.set_called_by_display();
     if (options_.scripted) input_.controllers.add_script(options_.input, options_.controller, options_.is_small_controller);
     if (!options_.second.empty()) input_.controllers.add_script(options_.second, ControllerKind::kPlayStation5, false, 1);
@@ -148,6 +156,7 @@ void App::start_statistics() {
 bool App::begin() {
     std::string error;
     const double before = went_on_ = Clock::now();
+    wait_for_own_pages();  // from here on there is something to lose
     if (game_there_ == 0) game_there_ = before;
     hurry(true);
     if (!options_.counted()) note_picture();
@@ -241,6 +250,7 @@ bool App::frame() {
     const auto goes_on = [this] { return (!begun_ || !play_.ended()) && steps_ != options_.steps; };
     if (!begun_) return steps == 0 || (show_page(steps) && goes_on());
     if (steps > 0 && prepares_) return prepare(steps), goes_on();
+    const double stepped = Clock::now();
     const bool holds = begun_ && play_.holds();
     waits_ = !holds && steps > 0 && linger(steps);
     for (int i = 0; i < steps && !holds && !waits_ && goes_on(); i++) {
@@ -249,11 +259,17 @@ bool App::frame() {
     }
     settle();  // before the picture that says that something is saved
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
+    app_list_.work(play_.about().app_list, options_.counted());
     const double begin = Clock::now();
     statistics_.work(play_.about(), play_.looks(), now());
     const double took = Clock::now() - begin;
     spent_.add(TimeSpent::kSteps, took);
     spent_.add(TimeSpent::kSteps, "statistics", took);
+    if (steps > 0) {
+        // A single long one is no reason for fewer pictures.
+        const double long_one = std::min(Clock::now() - stepped, 2 * step_takes_ + 0.001);
+        step_takes_ += (long_one - step_takes_) * (long_one > step_takes_ ? 0.2 : 0.05);
+    }
     if (steps > 0 && steps_ > first_) show();
     if (steps > 0 && holds) interrupt();
     return goes_on();
@@ -267,14 +283,21 @@ int App::steps_due() {
         return 0;
     }
     if (window_.take_change()) {
-        clock_.set_display(window_.refresh_rate());
+        const double before = clock_.refresh_rate();
+        clock_.set_display(options_.display > 0 ? options_.display : window_.refresh_rate());
+        if (clock_.refresh_rate() != before) extra_ = {};
         files_.try_again();  // whoever comes back to the game may have made room for it
     }
+    set_pace_between();
     const int steps = options_.fast ? 1 : clock_.steps(Clock::now());
+    if (clock_.missed() > 0 && play_.glides()) {
+        if (!own_work_.was_long(steps_)) extra_.miss(Clock::now());
+        between_.missed++;
+    }
     if (steps == 0) {
         // The last picture was not kept if the window or its display just changed. Then it stays a little longer by itself.
         if (clock_.rest() > 0) Clock::sleep(clock_.rest());
-        else if (!screen_.show_again()) Clock::sleep(0.005);
+        else if (!show_between() && !show_again()) Clock::sleep(0.005);
         return 0;
     }
     // In a test the pictures come after the same steps in every run.
@@ -368,8 +391,11 @@ void App::settle() {
 void App::show() {
     const double begin = Clock::now();
     screen_.begin();
+    const int count = options_.counted() ? options_.between + 1 : 1;  // of pictures for this step
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
-    const bool drawn = play_.draw();
+    const ShownPart part = shown_part();
+    const bool drawn = play_.draw(part);
+    shows_ = static_cast<double>(steps_) - 1 + (play_.glides() ? part.much : 1);
     if (drawn) input_.pointers.forget_tap();
     if (drawn) draw_touch();
     if (drawn && opening_.covers()) {
@@ -379,7 +405,20 @@ void App::show() {
     const double took = Clock::now() - begin;
     timings_.add(Timings::kDrawing, took);
     spent_.add(TimeSpent::kDrawing, took);
-    save_picture(steps_ - 1);
+    save_picture(steps_ - 1, count == 1);
+    for (int i = 2; i <= count; i++) {
+        if (drawn) show_screen();
+        if (i == 2) measure_between(begin, between_.first_chip);
+        const double again = Clock::now();
+        screen_.begin();
+        if (drawn && play_.draw_again(static_cast<double>(i) / count)) {
+            draw_touch();
+            between_.pictures++;
+            between_.seconds += Clock::now() - again;
+        }
+        measure_between(again, between_.chip);
+        save_picture(steps_ - 1, i == count);
+    }
     if (drawn) {
         show_screen();
         keep_pace();
@@ -393,6 +432,7 @@ void App::show() {
         tell_opened();
         tell_start();
         has_proved();
+        app_list_.start();
     }
     if (timings_.on() && options_.fast) {
         // The program would get far ahead of the graphics chip, and the next step that reads pixels back would wait for all of it.
@@ -404,7 +444,12 @@ void App::show() {
 
 void App::show_screen() {
     const double begin = Clock::now();
-    screen_.show(clock_.repeats() && !options_.fast);
+    // It need not be kept where every refresh has a picture of its own.
+    screen_.show(clock_.repeats() && !options_.fast && !(clock_.every() == 1 && play_.glides()));
+    if (display_.rate() > 0) {
+        screen_.wait();
+        display_.show(shows_);
+    }
     spent_.add(TimeSpent::kShowing, Clock::now() - begin);
     if (renewed_ == 0) return;
     log_line("There is a new OpenGL context. The first picture in it came after %.0f ms", (Clock::now() - renewed_) * 1000);
@@ -412,8 +457,9 @@ void App::show_screen() {
     sound_.pause(false);
 }
 
-// One has come to the display.
-void App::note_picture() {
+// One has come to the display. So many seconds since the last one were spare, for rooms that nobody sees yet.
+void App::note_picture(double ahead) {
+    own_work_.add(steps_, spent_.work() - ahead, spent_.on("rooms"));
     standstill_.shown(Clock::now(), spent_);
     spent_.clear();
 }
@@ -497,9 +543,9 @@ void App::pretend_hdr() {
     screen_.pretend(display);
 }
 
-// For --shots, which has one for each step, and --film.
-void App::save_picture(int64_t step) {
-    const bool shot = !waits_ && std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end();
+// For --shots, which has one for each step, the last one of it, and --film.
+void App::save_picture(int64_t step, bool is_last) {
+    const bool shot = is_last && !waits_ && std::find(options_.shots.begin(), options_.shots.end(), step) != options_.shots.end();
     if (!shot && !film_.wants(step)) return;
     const Pixels picture = screen_.read();
     if (film_.wants(step)) film_.add(picture);
@@ -522,17 +568,20 @@ void App::save_picture(int64_t step) {
 }
 
 int App::stop() {
+    wait_for_own_pages();
     // First of all, because Android ends an app that the player has wiped away in the middle of the rest.
     if (exit_code_ == kDone && !options_.log.empty()) log_line("%s", kProgramEnds);
     if (updates_.restarts()) updates_.take_place();  // here already, or a player whose device hangs at the end would have to load it again
     if (begun_) tell_standstill();
     if (begun_ && !options_.log.empty()) play_.log_report("At the end");
     timings_.print(clock_.late_after());
+    tell_between();
     film_.stop();
     if (begun_) statistics_.end(play_.about(), now());
     play_.stop();
     files_.try_again();
     settle();
+    home_.leave_saves();  // the last of them are on the disk, and some devices hang in the rest
     if (exit_code_ == kDone) exit_code_ = play_.exit_code();
     if (!begun_) opening_.stop();
     if (!begun_ && opening_.story()) statistics_.add({"/title", "install", describe_arrival(*opening_.story())}, now());
@@ -543,6 +592,7 @@ int App::stop() {
     input_.stop();
     window_.close();
     statistics_.stop();
+    app_list_.stop();
     updates_.stop();
     home_.close();  // before the new version begins, which gives this log its other name
     if (updates_.restarts()) updates_.restart(arguments_);

@@ -101,7 +101,7 @@ void UpdateSteps::tried(bool starts) {
 
 void UpdateSteps::broke_off(Download::Problem problem, double now) {
     using Problem = Download::Problem;
-    if (count_ > last_count_) tries_ = 0;
+    if (count_ >= last_count_ + Patience::kLeast) tries_ = 0;  // or a server that sends a byte each time would be asked for ever
     last_count_ = count_;
     const bool may_come_back = problem == Problem::kBrokenOff || problem == Problem::kNoAnswer || problem == Problem::kNoNetwork;
     if (state_.state == "downloading" && count_ > 0 && may_come_back && tries_ < static_cast<int>(std::size(kPauses))) {
