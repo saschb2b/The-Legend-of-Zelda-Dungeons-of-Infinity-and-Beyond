@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
+  python3 platforms/build.py android|handheld|ios|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
 
-The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the app for
-macOS is made by the Mac on which this runs. Nobody has signed the app for Android yet, see platforms/apk/sign.sh.
+The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the apps for
+macOS and iOS are made by the Mac on which this runs, the latter with Xcode. Nobody has signed the app for Android yet, see
+platforms/apk/sign.sh, and that for iOS is signed by whoever installs it.
 """
 import argparse
 import hashlib
@@ -138,7 +139,7 @@ def write_zip(target, files):
             entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             entry.create_system = 3
             entry.compress_type = ZIP_DEFLATED
-            starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'#!'))
+            starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'#!'))
             entry.external_attr = (stat.S_IFREG | (0o755 if starts else 0o644)) << 16
             package.writestr(entry, data, compresslevel=9)
     return finished(target)
@@ -287,6 +288,58 @@ def compile_on_mac(version):
     return out / 'beyond'
 
 
+# iPhone and iPad
+
+OLDEST_IOS = '14.0'
+
+
+def ios(version, program=None, out=DIST, sdk='iphoneos'):
+    """The app for SideStore and AltStore, a ZIP with the folder Payload. They sign it in the name of their player. With the SDK
+    `iphonesimulator` it runs in the Simulator of a Mac with Apple's processor."""
+    program = program or compile_for_ios(version, sdk)
+    payload = WORK / sdk / 'Payload'
+    app = payload / f'{TITLE}.app'
+    shutil.rmtree(payload, ignore_errors=True)
+    app.mkdir(parents=True)
+    shutil.copy(program, app / TITLE)
+    (app / 'licenses.txt').write_text(licenses('ios'))
+    more = WORK / sdk / 'icon.plist'  # what the icons, which are in several sizes now, are called in the Info.plist
+    run('xcrun', 'actool', HERE / 'ios/Assets.xcassets', '--compile', app, '--platform', sdk, '--minimum-deployment-target', OLDEST_IOS,
+        '--target-device', 'iphone', '--target-device', 'ipad', '--app-icon', 'AppIcon', '--output-partial-info-plist', more, '--errors', '--warnings')
+    every_way = [f'UIInterfaceOrientation{way}' for way in ('Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight')]
+    (app / 'Info.plist').write_bytes(plistlib.dumps({
+        'CFBundleName': TITLE, 'CFBundleDisplayName': TITLE, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundlePackageType': 'APPL',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)),
+        'CFBundleSupportedPlatforms': ['iPhoneOS' if sdk == 'iphoneos' else 'iPhoneSimulator'], 'MinimumOSVersion': OLDEST_IOS, 'LSRequiresIPhoneOS': True,
+        'UIDeviceFamily': [1, 2], 'UIRequiredDeviceCapabilities': ['arm64', 'opengles-2'], 'LSApplicationCategoryType': 'public.app-category.games',
+        'UILaunchScreen': {'UIColorName': 'Background'}, 'UIStatusBarHidden': True, 'UIRequiresFullScreen': True,
+        'UISupportedInterfaceOrientations': [way for way in every_way if not way.endswith('Down')], 'UISupportedInterfaceOrientations~ipad': every_way,
+        'UIFileSharingEnabled': True, 'LSSupportsOpeningDocumentsInPlace': True,  # the player finds the saves in the app Files
+        'UIApplicationSupportsIndirectInputEvents': True, 'GCSupportsControllerUserInteraction': True,
+        'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}, 'ITSAppUsesNonExemptEncryption': False, **plistlib.loads(more.read_bytes())}))
+    run('codesign', '--force', '--sign', '-', app)
+    if sdk != 'iphoneos':
+        return app
+    write_zip(out / f'{NAME}-iOS.ipa', {file.relative_to(payload.parent).as_posix(): file for file in sorted(app.rglob('*')) if file.is_file()})
+    return finished(out / f'{NAME}-iOS.ipa')
+
+
+def compile_for_ios(version, sdk):
+    out = WORK / sdk
+    phone = ('-DCMAKE_SYSTEM_NAME=iOS', f'-DCMAKE_OSX_SYSROOT={sdk}', '-DCMAKE_OSX_ARCHITECTURES=arm64', f'-DCMAKE_OSX_DEPLOYMENT_TARGET={OLDEST_IOS}',
+             '-DCMAKE_MACOSX_BUNDLE=OFF')
+    if not (out / 'sdl2/lib/libSDL2.a').exists():
+        # HIDAPI would ask the player for Bluetooth. Controllers come by Apple's own library
+        run('env', f'PREFIX={out}/sdl2', 'sh', HERE / 'docker/sdl2.sh', *phone, '-DSDL_HIDAPI=OFF')
+    number_anew(out)
+    additions(out)
+    run('cmake', '-S', ROOT / 'engine', '-B', out, '-DCMAKE_BUILD_TYPE=Release', f'-DBEYOND_VERSION={version}', f'-DBEYOND_PACK={out}/beyond.pack',
+        f'-DSDL2_DIR={out}/sdl2/lib/cmake/SDL2', f'-DCMAKE_PROJECT_beyond_INCLUDE={HERE}/ios/stand_in/stand_in.cmake', *phone)
+    run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
+    run('strip', '-S', out / 'beyond')
+    return out / 'beyond'
+
+
 # Nintendo's Switch
 
 def switch(version, program=None, out=DIST):
@@ -365,7 +418,7 @@ def web(version, program=None, out=DIST):
     return finished(page)
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
+TARGETS = {'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
 
 
 def version(text):
@@ -379,8 +432,9 @@ def main():
     parser.add_argument('target', choices=TARGETS)
     parser.add_argument('--version', type=version, default='0.0.0', help='0.0.0 if it is not given')
     parser.add_argument('--program', type=Path, help='take this program instead of building one')
+    parser.add_argument('--simulator', action='store_true', help='with ios: the app for the Simulator of this Mac, in .build/packages/iphonesimulator')
     args = parser.parse_args()
-    TARGETS[args.target](args.version, args.program)
+    TARGETS[args.target](args.version, args.program, **({'sdk': 'iphonesimulator'} if args.simulator else {}))
 
 
 if __name__ == '__main__':
