@@ -15,6 +15,8 @@
 #include <unistd.h>
 #endif
 
+#include <cstdlib>
+
 #include "core/log.h"
 
 namespace beyond {
@@ -92,6 +94,14 @@ void begin_program() {
 void end_program() {}
 void hurry(bool) {}
 #endif
+
+int leave_main(int exit_code) {
+#if defined(__IPHONEOS__)
+    std::exit(exit_code);
+#else
+    return exit_code;
+#endif
+}
 
 #if defined(__EMSCRIPTEN__)
 

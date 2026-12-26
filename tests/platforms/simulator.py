@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""Plays the app for iPhone and iPad in the Simulator of a Mac with Apple's processor and Xcode.
+"""Plays the app for iPhone and iPad in the Simulator of a Mac with Apple's processor and Xcode, and takes pictures of the whole display.
 
   python3 tests/platforms/simulator.py APP OUT [--original FILE] [--device NAME ...]
 
-APP is what platforms/build.py makes with the SDK `iphonesimulator`. OUT gets pictures and logs, a folder for each device. The first start loads the
-original from PortMaster, unless FILE is PortMaster's zeldadoi.zip. The second one goes through title and menu into the forest, held across, the
-third the same upright. NAME is a kind of device, "iPhone 16 Pro". Without one it is the newest iPhone and the newest iPad there are.
+APP is what `platforms/build.py ios --simulator` makes, OUT gets a folder for each device. The first start loads the original from PortMaster, unless
+FILE is PortMaster's zeldadoi.zip. While its title is there, somebody opens another app and comes back. The next starts go through title and menu into
+the forest, held upright and across. NAME is a kind of device, "iPhone 16 Pro". Without one it is the first iPhone and the first iPad of this Mac.
 """
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 PACKAGE = 'io.github.saschb2b.beyond'
-# Through the title and the menu into the forest and up its path, as in start.py
-WALK = ['--input', '40:1:44,120:1:124,200:1:204,280:1:284,600:12:700,702:15:732,734:12:1000,1004:13:1296']
+ANOTHER_APP = 'com.apple.Preferences'
+# Through title and menu into the forest and up its path. Then the controller is switched off: the game pauses, and its buttons come onto the glass.
+# Apple's software renderer needs seconds for a picture, so there is one after every 50 steps, in the smallest quality
+WALK = ['--fast', '--impatient', '--every', '50', '--pixels', '1', '--steps', '1300', '--input',
+        ','.join([*(f'{step}:1:{step + 4}' for step in range(40, 560, 40)), '600:12:700', '702:15:732', '734:12:1000', '1010:16:1300'])]
+LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'
+UPRIGHT, ACROSS = 'Portrait', 'LandscapeRight'
 
 
 def simctl(*words, **more):
-    return subprocess.run(['xcrun', 'simctl', *map(str, words)], text=True, check=more.pop('check', True), stdout=more.pop('stdout', subprocess.PIPE), **more).stdout
+    return subprocess.run(['xcrun', 'simctl', *map(str, words)], **{'text': True, 'check': True, 'stdout': subprocess.PIPE, **more}).stdout
 
 
 def devices(names):
@@ -32,33 +37,39 @@ def devices(names):
         if 'iOS' in system:
             found.update({device['name']: (device['udid'], system.split('.')[-1]) for device in there})
     print('Devices here:', ', '.join(found))
-    if not names:
-        names = [max(name for name in found if name.startswith(kind)) for kind in ('iPhone', 'iPad')]
-    return {name: found[name] for name in names}
+    return {name: found[name] for name in names or [next(name for name in found if name.startswith(kind)) for kind in ('iPhone', 'iPad')]}
 
 
 class Phone:
     def __init__(self, name, number, out):
-        self.name, self.number, self.out = name, number, out
+        self.name, self.number, self.out, self.last = name, number, out, None
         out.mkdir(parents=True, exist_ok=True)
 
-    def start(self, app):
+    def begin(self, app):
         simctl('boot', self.number, check=False)
         simctl('bootstatus', self.number, '-b')
         simctl('install', self.number, app)
         self.folder = Path(simctl('get_app_container', self.number, PACKAGE, 'data').strip()) / 'Documents'
+        (self.folder / 'savedata').mkdir(parents=True, exist_ok=True)
+        (self.folder / 'savedata/options.ini').write_text(LOW)
 
-    def open(self, *words, way=''):
-        """Starts the app. Nobody hears of that, and with `way` it is held like that."""
-        more = {'SIMCTL_CHILD_DO_NOT_TRACK': '1', **({'SIMCTL_CHILD_SDL_IOS_ORIENTATIONS': way} if way else {})}
-        simctl('launch', '--terminate-running-process', f'--stdout={self.out}/said.txt', f'--stderr={self.out}/errors.txt', self.number, PACKAGE, '--mute', *words,
-               env={**os.environ, **more})
-
-    def close(self):
-        simctl('terminate', self.number, PACKAGE, check=False)
+    def open(self, *words, way=UPRIGHT):
+        """Starts the app, or brings it back. Returns the number of its process. The Simulator offers a controller of its own, which would take the buttons
+        from the glass."""
+        world = {'DO_NOT_TRACK': '1', 'SDL_JOYSTICK_MFI': '0', 'SDL_IOS_ORIENTATIONS': way}
+        said = simctl('launch', f'--stdout={self.out}/said.txt', f'--stderr={self.out}/errors.txt', self.number, PACKAGE, '--mute', *words,
+                      env={**os.environ, **{f'SIMCTL_CHILD_{name}': value for name, value in world.items()}})
+        return int(said.split(':')[1])
 
     def picture(self, name):
-        simctl('io', self.number, 'screenshot', self.out / f'{name}.png', check=False, stderr=subprocess.DEVNULL)
+        """Only if it is not the one before."""
+        file = self.out / f'{name}.png'
+        simctl('io', self.number, 'screenshot', file, check=False, stderr=subprocess.DEVNULL)
+        if file.exists():
+            sum = hashlib.sha256(file.read_bytes()).digest()
+            if sum == self.last:
+                file.unlink()
+            self.last = sum
 
     def runs(self):
         return PACKAGE in simctl('spawn', self.number, 'launchctl', 'list')
@@ -67,37 +78,41 @@ class Phone:
         file = self.folder / 'log.txt'
         return file.read_text(errors='replace') if file.exists() else ''
 
+    def wait(self, what, until, seconds, name):
+        """Takes pictures until this is true."""
+        began = time.monotonic()
+        while not until():
+            self.picture(f'{name}-{time.monotonic() - began:03.0f}')
+            if time.monotonic() - began > seconds or not self.runs() and not until():
+                raise SystemExit(f'{self.name}: {what} is not there after {time.monotonic() - began:.0f} s.\n{self.log()}')
+            time.sleep(1)
+        print(f'{self.name}: {what} is there after {time.monotonic() - began:.0f} s', flush=True)
+
 
 def play(phone, original):
-    began = time.monotonic()
     if original:
-        phone.folder.mkdir(parents=True, exist_ok=True)
         shutil.copy(original, phone.folder / 'zeldadoi.zip')
-    phone.open()
-    for number in range(200):  # what somebody sees who opens it for the first time
-        time.sleep(1 if number < 10 else 3)
-        if number < 10 or number % 5 == 0:
-            phone.picture(f'first-{number:03}')
-        if (phone.folder / 'zeldadoi.port').exists():
-            print(f'{phone.name}: the original is there after {time.monotonic() - began:.0f} s')
-            break
-        if not phone.runs():
-            raise SystemExit(f'{phone.name}: the app has ended.\n{phone.log()}')
-    else:
-        raise SystemExit(f'{phone.name}: the original does not come.\n{phone.log()}')
-    for number in range(8):
-        time.sleep(5)
-        phone.picture(f'title-{number}')
-    phone.close()
-    for way, name in (('LandscapeLeft LandscapeRight', 'across'), ('Portrait', 'upright')):
-        phone.open(*WALK, way=way)
-        for number in range(24):
-            time.sleep(5)
-            phone.picture(f'{name}-{number:02}')
-        if not phone.runs():
-            raise SystemExit(f'{phone.name}: the app has ended.\n{phone.log()}')
+    number = phone.open()
+    phone.wait('the original', (phone.folder / 'zeldadoi.port').exists, 600, 'first')
+    phone.wait('the title', lambda: 'The start: ' in phone.log(), 300, 'title')
+    time.sleep(30)
+    phone.picture('title')
+    simctl('launch', phone.number, ANOTHER_APP)
+    time.sleep(5)
+    phone.picture('away')
+    if phone.open() != number:
+        raise SystemExit(f'{phone.name}: the app has ended while another one was open.\n{phone.log()}')
+    time.sleep(20)
+    phone.picture('back')
+    simctl('terminate', phone.number, PACKAGE)
+    for way, name in ((UPRIGHT, 'upright'), (ACROSS, 'across')):
+        shots = phone.out / name
+        shots.mkdir(exist_ok=True)
+        phone.open(*WALK, '--shots', ','.join(map(str, range(49, 1300, 50))), '--shots-to', shots, way=way)
+        phone.wait(f'the end of the walk {name}', lambda: not phone.runs(), 900, name)
         (phone.out / f'log-{name}.txt').write_text(phone.log())
-        phone.close()
+        if 'The program ends.' not in phone.log():
+            raise SystemExit(f'{phone.name}: the app has not ended well.\n{phone.log()}')
 
 
 def main():
@@ -110,7 +125,7 @@ def main():
     for name, (number, system) in devices(args.device).items():
         print(f'{name} with {system}', flush=True)
         phone = Phone(name, number, args.out.resolve() / name.replace(' ', '-').replace('(', '').replace(')', ''))
-        phone.start(args.app)
+        phone.begin(args.app)
         try:
             play(phone, args.original)
         finally:

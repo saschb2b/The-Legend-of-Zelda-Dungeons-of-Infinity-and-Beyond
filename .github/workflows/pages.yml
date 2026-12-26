@@ -6,6 +6,7 @@ on:
   pull_request:
     paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, web/**, tests/platforms/*.mjs]
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -31,7 +32,16 @@ jobs:
           version=${version#v}
           git worktree add --detach .build/game "$tag"
           python3 .build/game/platforms/build.py web --version "$version"
-          python3 platforms/site.py "$version" .build/game/dist/web
+          # The app for iPhone and iPad is made on a Mac. As long as nobody has published the release, only the checks of its tag have it
+          if [ "$tag" != HEAD ]; then
+            gh release download "$tag" --pattern '*-iOS.ipa' --dir .build/ios || {
+              checks=$(gh run list --workflow ci.yml --branch "$tag" --json databaseId --jq '.[0].databaseId')
+              gh run download "$checks" --name "release-$tag" --dir .build/ios
+            } || echo "::warning::$tag has no app for iPhone and iPad"
+          fi
+          python3 platforms/site.py "$version" .build/game/dist/web $(find .build/ios -name '*-iOS.ipa' 2> /dev/null)
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Start the game
         run: node tests/platforms/browser.mjs .build/site/play - .build/start 960x540@1 1 0
         env:

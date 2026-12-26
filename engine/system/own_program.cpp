@@ -29,7 +29,7 @@
 #include "system/switch.h"
 
 // Whether a program can start another one as Unix does it.
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(__SWITCH__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(__SWITCH__) && !defined(__IPHONEOS__)
 #define BEYOND_STARTS_OTHERS
 #endif
 

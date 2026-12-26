@@ -1,4 +1,5 @@
-#if defined(_WIN32) || defined(__SWITCH__)
+#include <SDL_platform.h>
+#if defined(_WIN32) || defined(__SWITCH__) || defined(__IPHONEOS__)
 
 #include "system/loading_thread.h"
 
@@ -36,9 +37,9 @@ int run(void* argument) {
 
 // --- What the thread calls ------------------------------------------------------------------------------------------------------------
 
-void System::say(const Answer& answer) {
+void System::say(const Answer& said) {
     const Locked locked(lock_);
-    answer_ = answer;
+    answer_ = said;
 }
 
 bool System::put(const uint8_t* bytes, size_t count) {
@@ -53,9 +54,9 @@ bool System::is_wanted() {
     return !left_;
 }
 
-void System::end(Download::Problem problem) {
+void System::end(Download::Problem reason) {
     const Locked locked(lock_);
-    problem_ = problem;
+    problem_ = reason;
     ended_ = true;
 }
 

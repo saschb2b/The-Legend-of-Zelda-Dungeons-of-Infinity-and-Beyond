@@ -178,6 +178,10 @@ void keep_names(const std::string& folder) {
 #endif
 }
 
+#if !defined(__IPHONEOS__)  // ios.mm
+void leave_out_of_backups(const std::string&) {}
+#endif
+
 bool write_quickly(const std::string& path, Bytes contents, std::string& error) {
     FILE* file = open_to_write(path, error);
     if (!file) return false;
@@ -316,8 +320,8 @@ bool FolderLock::take(const std::string& folder) {
                                     FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
     if (file != INVALID_HANDLE_VALUE) handle_ = reinterpret_cast<intptr_t>(file);
     return file != INVALID_HANDLE_VALUE || (GetLastError() != ERROR_SHARING_VIOLATION && GetLastError() != ERROR_ACCESS_DENIED);
-#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__)
-    return folder.size() > 0;  // there is only this one
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__IPHONEOS__)
+    return folder.size() > 0;  // there is only this one, and iOS ends an app that holds a file while it rests
 #else
     const int file = ::open(folder.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) return true;
@@ -334,7 +338,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__IPHONEOS__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

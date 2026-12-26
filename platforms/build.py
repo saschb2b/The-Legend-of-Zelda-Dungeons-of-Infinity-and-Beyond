@@ -334,7 +334,7 @@ def compile_for_ios(version, sdk):
     number_anew(out)
     additions(out)
     run('cmake', '-S', ROOT / 'engine', '-B', out, '-DCMAKE_BUILD_TYPE=Release', f'-DBEYOND_VERSION={version}', f'-DBEYOND_PACK={out}/beyond.pack',
-        f'-DSDL2_DIR={out}/sdl2/lib/cmake/SDL2', f'-DCMAKE_PROJECT_beyond_INCLUDE={HERE}/ios/stand_in/stand_in.cmake', *phone)
+        f'-DSDL2_DIR={out}/sdl2/lib/cmake/SDL2', *phone)
     run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
     run('strip', '-S', out / 'beyond')
     return out / 'beyond'
