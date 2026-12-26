@@ -190,7 +190,10 @@ def check_tour(since):
 
 def check_rules(since):
     count, wrong = rooms.rules()
-    return not wrong, wrong[:20] or [f'{count} rules of the interface, 0 wrong'], '\n'.join(wrong)
+    done = heavy([sys.executable, '-B', ROOT / 'engine/tests/rules.py', BUILD / 'beyond', BUILD / 'stage/beyond.pack', original()], capture=True)
+    *broken, total = done.stdout.splitlines() or ['']
+    wrong += broken if done.returncode == 0 or broken else [f'engine/tests/rules.py: {total}']
+    return not wrong, wrong[:20] or [f'{count} rules of the interface, 0 wrong', f'{total.split(",")[0]} of the game, 0 broken'], '\n'.join(wrong)
 
 
 def check_gallery(since):

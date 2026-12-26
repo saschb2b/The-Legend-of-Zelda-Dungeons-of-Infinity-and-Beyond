@@ -11,11 +11,17 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[2] / 'web'
 BROWSER = next(filter(None, map(shutil.which, ('google-chrome', 'chromium', 'chromium-browser'))), None)
-UMAMI = 'https://umami.saschb2b.com/script.js'
+EAR = Path(__file__).with_name('umami.js')
+
+
+def with_ear(page):
+    """A page whose scripts tell umami.js what they would tell Umami."""
+    return page.replace(b'<head>', b'<head><script src="/umami.js"></script>', 1)
 
 
 class Request(http.server.SimpleHTTPRequestHandler):
-    """The website as it lies here. In the place of Umami is a script that keeps what it is told, and nothing outside is asked for."""
+    """The website as it lies here. It keeps what it would tell Umami, and nothing outside is asked for. As /elsewhere.html it is on
+    another address than the one that Umami counts."""
 
     def __init__(self, *args):
         super().__init__(*args, directory=WEB)
@@ -24,12 +30,17 @@ class Request(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == '/umami.js':
-            return self.answer(b'umami = {told: [], track(...event) { this.told.push(event); }};', 'text/javascript')
-        file = WEB / self.path[1:] if self.path != '/test.html' else Path(__file__).with_name('website.html')
+        path, _, search = self.path.partition('?')
+        file = {'/umami.js': EAR, '/test.html': Path(__file__).with_name('website.html'), '/elsewhere.html': WEB / 'index.html'}.get(path, WEB / path[1:])
         if not file.is_file():
             return self.send_error(404)
-        data = file.read_bytes().replace(UMAMI.encode(), b'/umami.js').replace(b'https://api.github.com', b'/nobody').replace(b'@@VERSION@@', b'1.2.3-beta.4')
+        data = file.read_bytes().replace(b'https://api.github.com', b'/nobody').replace(b'@@VERSION@@', b'1.2.3-beta.4')
+        if file.name == 'index.html':
+            data = with_ear(data)
+        if path == '/elsewhere.html':
+            data = data.replace(b'"statistics.js"', b'"statistics.js?elsewhere"')
+        if path == '/statistics.js' and search != 'elsewhere':
+            data = data.replace(b"'saschb2b.github.io'", b"'127.0.0.1'")
         self.answer(data, self.guess_type(file))
 
     def do_POST(self):
@@ -46,14 +57,13 @@ class Request(http.server.SimpleHTTPRequestHandler):
 
 
 class WebsiteTests(unittest.TestCase):
-    def test_nothing_waits_for_umami(self):
-        """Scripts run in the order of the page: first the one that listens, then what the page needs, and Umami's behind all of them."""
-        scripts = re.findall(r'<script[^>]*>', (WEB / 'index.html').read_text())
-        self.assertTrue(all(' defer ' in script for script in scripts))
-        self.assertIn('statistics.js', scripts[0])
-        self.assertIn(UMAMI, scripts[-1])
-        for part in ('data-domains="saschb2b.github.io"', 'data-exclude-hash="true"', 'data-auto-track="false"'):
-            self.assertIn(part, scripts[-1])
+    def test_all_scripts_are_ours(self):
+        """The saves in the browser belong to every page of this address, so nobody else has a script on any of them. The first one listens to the others."""
+        for page in (*WEB.rglob('*.html'), *(WEB.parent / 'platforms/browser').glob('*.html')):
+            scripts = re.findall(r'<script[^>]* src=[^>]*>', page.read_text())
+            with self.subTest(page.name):
+                self.assertTrue(all(re.search(r' defer src="[\w.]+(\?@@HASH@@)?"', script) for script in scripts), scripts)
+                self.assertTrue(not scripts or 'statistics.js' in scripts[0], scripts)
 
     @unittest.skipUnless(BROWSER, 'needs Chrome or Chromium')
     def test_the_home_page_in_a_browser(self):

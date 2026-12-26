@@ -11,6 +11,9 @@ from shared import BUILD, ROOT, SLOTS, Problem, build, heavy, lock, original, pl
 FLOORS = range(14)
 FIRST, EACH, SHOT = 200, 60, 52  # the step in which the first room is entered, steps in each, and when its picture is taken
 ROOMS_TWICE = 5  # of a floor
+# The village looks different in some weeks of the year, and on 25 December the same seed makes other rooms. So nothing here is of today, or a check that
+# runs past midnight finds mistakes that are none.
+ORDINARY, FESTIVE = '1 day 5 10', '1 day 12 31 20'
 AT_ONCE = max(SLOTS['game'] * 2 // 3, 2)  # games of one long check. The other places are for whoever wants a single picture
 VIEWS = {1: 'smallest', 2: 'light', 3: 'full'}
 LIMITS = {'smallest': 17, 'light': 26, 'full': 85}  # reads of textures for a pixel of 640x480, on the mean of a floor (engine/docs/VIEW.md)
@@ -62,7 +65,7 @@ def gallery(floors, out=None, quality=3, seed=6, size='1280x960', clear=False, h
     (out / 'kinds').mkdir(parents=True, exist_ok=True)
 
     def floor(number):
-        start = ['1 safe', *([] if hud else ['1 bare']), *start_of(number)]
+        start = [ORDINARY, '1 safe', *([] if hud else ['1 bare']), *start_of(number)]
         folder = out / f'run-{number}'
         count = re.search(r'room \d+ of (\d+)', played(folder, [*start, f'{FIRST - 2} state'], FIRST, seed=seed, tree=tree).stdout)
         if not count:
@@ -101,7 +104,7 @@ def find(word, floors, seed=6):
     is_object = re.match('o[A-Z]', word)
 
     def floor(number):
-        text = played(BUILD / f'find/{number}', [*start_of(number), *(f'{step} rooms {word if is_object else ""}' for step in (FIRST, FIRST + 2))], FIRST + 4, seed=seed).stdout
+        text = played(BUILD / f'find/{number}', [ORDINARY, *start_of(number), *(f'{step} rooms {word if is_object else ""}' for step in (FIRST, FIRST + 2))], FIRST + 4, seed=seed).stdout
         wrong = re.search(r'error: .*', text)
         told = re.findall(rf'\] {FIRST + 2} rooms(.*)', text)
         if wrong or not told:
@@ -142,24 +145,28 @@ def random_fingers(floor, steps):
     return ','.join(found)
 
 
+PHONE, EVENING = ' on a phone', ' on the last evening of the year'
+
+
 def same(floors, steps=1200, qualities=(1, 2, 3)):
     """Plays the floors with random buttons, in the flat view and in each quality of the other one, and compares what the game says about
-    itself every 20 steps. On the first floor and in the village random fingers play on a phone as well. Gives back the number of games,
-    and what is wrong."""
+    itself every 20 steps. On the first floor and in the village random fingers play on a phone as well, and the forest and the village are
+    also played on the last evening of the year. Gives back the number of games, and what is wrong."""
     def play(job):
-        floor, phone, quality = job
+        floor, how, quality = job
+        phone = how == PHONE
         gifts = [f'205 give {gift}' for gift in ('oItem_Bombs 0 10', 'oItem_Bow 0', 'oItem_Arrows 0 20')]
-        commands = [*start_of(floor), *gifts, *(f'{step} state' for step in range(220, steps, 20))]
+        commands = [FESTIVE if how == EVENING else ORDINARY, *start_of(floor), *gifts, *(f'{step} state' for step in range(220, steps, 20))]
         hands = ['--touch', '3', '--fingers', random_fingers(floor, steps)] if phone else ['--input', random_buttons(floor, steps)]
-        done = played(BUILD / f'same/{floor}_{quality}{"_phone" * phone}', commands, steps, quality, floor + 1, '2400x1080' if phone else '640x480', more=['--strict', *hands])
+        done = played(BUILD / f'same/{floor}_{quality}{how.replace(" ", "_")}', commands, steps, quality, floor + 1, '2400x1080' if phone else '640x480', more=['--strict', *hands])
         return job, done.returncode, [line for line in done.stdout.splitlines() if not line.startswith('Input:')]
 
     floors, wrong = list(floors or FLOORS), []
-    jobs = [(floor, False, quality) for floor in floors for quality in (0, *qualities)]
-    jobs += [(floor, True, quality) for floor in floors if floor in (1, 6) for quality in (0, max(qualities))]
+    jobs = [(floor, '', quality) for floor in floors for quality in (0, *qualities)]
+    jobs += [(floor, how, quality) for how, some in ((PHONE, (1, 6)), (EVENING, (0, 6))) for floor in floors if floor in some for quality in (0, max(qualities))]
     got = {job: (code, told) for job, code, told in everywhere(play, jobs)}
-    for (floor, phone, quality), (code, told) in got.items():
-        name, flat = f'floor {floor}{" on a phone" * phone}', got[floor, phone, 0][1]
+    for (floor, how, quality), (code, told) in got.items():
+        name, flat = f'floor {floor}{how}', got[floor, how, 0][1]
         if code:
             wrong.append('\n  '.join([f'{name}, quality {quality}: exit {code}', *told[-3:]]))
         if told != flat:
@@ -177,7 +184,7 @@ def twice(floors=(), quality=3):
     def play(job):
         floor, turn = job
         folder = BUILD / f'twice/{floor}-{turn}'
-        commands = [*start_of(floor), *(f'{step - SHOT} room {room}' for room, step in enumerate(steps))]
+        commands = [ORDINARY, *start_of(floor), *(f'{step - SHOT} room {room}' for room, step in enumerate(steps))]
         played(folder, commands, steps[-1] + 2, quality, shots=steps)
         return floor, folder
 
@@ -208,7 +215,7 @@ def rules():
     floor and among the people of the village. Gives back how many rules there are, and what breaks them."""
     def floor(number):
         folder = BUILD / f'rules/{number}'
-        text = played(folder, [*start_of(number), '215 call NovaUI_Check'], 217, seed=6).stdout
+        text = played(folder, [ORDINARY, *start_of(number), '215 call NovaUI_Check'], 217, seed=6).stdout
         count = re.search(r'\[check\] (\d+) rules', text)
         wrong = [f'floor {number}: {line[8:]}' for line in text.splitlines() if line.startswith('[check] ') and ' instead of ' in line] + errors(text)
         return int(count[1]) if count else 0, wrong if count or wrong else [f'floor {number} did not say anything, see {folder}/log.txt']

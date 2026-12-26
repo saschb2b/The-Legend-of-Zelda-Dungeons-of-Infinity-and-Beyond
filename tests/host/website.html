@@ -1,22 +1,29 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>What the home page tells Umami</title>
-<iframe src="/index.html" width="1000" height="700"></iframe>
+<iframe src="/index.html?from=here" width="1000" height="700"></iframe>
+<iframe src="/elsewhere.html" width="1000" height="700"></iframe>
 <script>
 'use strict';
 // test_website.py serves this page. It clicks what a visitor clicks and sends back what was told, each beside what should have been.
 const results = {};
-const page = document.querySelector('iframe').contentWindow;
-const last = () => page.umami.told.at(-1) ?? null;
+const [page, elsewhere] = Array.from(document.querySelectorAll('iframe'), frame => frame.contentWindow);
+const event = ({name = null, data = null} = {}) => [name, data];
+const last = () => event(page.umami.told.at(-1));
 function click(what, selector, ...should) {
   page.umami.told.length = 0;
   page.document.querySelector(selector).click();
   results[what] = [last(), should];
 }
-addEventListener('load', () => {
-  results['the page is seen once'] = [[...page.umami.told], [[]]];
-  page.document.addEventListener('click', event => event.preventDefault());
+addEventListener('load', async () => {
+  results['the page is seen once, and all that is said of it'] = [[...page.umami.told], [{website: 'a6d39055-3396-4ebc-8686-1779db6378f3', hostname: '127.0.0.1',
+    url: '/index.html?from=here', referrer: '', title: page.document.title, tag: '1.2.3-beta.4', screen: `${screen.width}x${screen.height}`, language: navigator.language}]];
+  await new Promise(resolve => setTimeout(resolve, 100));  // for the answer to that
+  for (const {document} of [page, elsewhere]) document.addEventListener('click', event => event.preventDefault());
+  elsewhere.document.querySelector('.hero .actions a[href="play/"]').click();
+  results['nothing is told of another address'] = [elsewhere.umami.told, []];
   click('play', '.hero .actions a[href="play/"]', 'go-play', {from: 'hero'});
+  results['the same visit'] = [page.umami.told.at(-1).visit, 'this visit'];
   click('to the downloads', '.hero .actions a[href="#downloads"]', 'navigate', {from: 'hero', to: 'downloads'});
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
   click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
@@ -35,6 +42,19 @@ addEventListener('load', () => {
   }
   page.tellUmami('play-open', {seconds: 11.4, kept: true});
   results['a time is one of a few'] = [last(), ['play-open', {kept: true, seconds: 20}]];
+  page.umami.told.length = 0;
+  page.localStorage.setItem('umami.disabled', 1);
+  page.tellUmami('play-open', {});
+  page.localStorage.removeItem('umami.disabled');
+  results['the owner does not count'] = [[...page.umami.told], []];
+  for (const [wish, value] of [['doNotTrack', '1'], ['globalPrivacyControl', true]]) {
+    Object.defineProperty(page.navigator, wish, {value, configurable: true});
+    page.tellUmami('play-open', {});
+    results[`nor whoever has set ${wish}`] = [[...page.umami.told], []];
+    delete page.navigator[wish];
+  }
+  page.tellUmami('play-open', {});
+  results['everybody else does'] = [page.umami.told.length, 1];
   fetch('/', {method: 'POST', body: JSON.stringify(results)});
 });
 </script>

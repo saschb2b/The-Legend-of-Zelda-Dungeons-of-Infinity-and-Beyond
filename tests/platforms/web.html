@@ -16,6 +16,7 @@ async function until(condition, what) {
 const server = async (path) => (await fetch('/control/' + path)).json();
 // Of this version, and of 3.0.0-beta.1 in play/ and in beta/
 const SAVES = '/dungeons-of-infinity-and-beyond-saves', OLD_SAVES = ['/doi-beyond-saves', '/doi-beyond-beta-saves'];
+const OPEN = 'The game is open in another tab.', TAKEN = 'The game goes on in another tab.';
 
 class Visit {
   static async open(fault = 'none', search = '', place = 'play') {
@@ -23,6 +24,7 @@ class Visit {
     const visit = new Visit;
     visit.frame = document.createElement('iframe');
     visit.frame.style = 'width:900px;height:600px';
+    visit.frame.allow = 'fullscreen';
     visit.frame.src = `/${place}/${search}`;
     document.body.append(visit.frame);
     await until(() => visit.window?.document?.querySelector('#status')?.textContent.trim(), 'the page');
@@ -33,11 +35,15 @@ class Visit {
   get status() { return this.get('status').textContent; }
   get body() { return this.window.document.body.classList; }
   /** What Umami was told: that the page was seen, how far the start came, and what is known beside it. */
-  get told() { return this.window.umami.told.map(([name = 'seen', data = {}]) => [name, data.what, data.kept && 'kept', data.app && 'app'].filter(Boolean).join(' ')); }
+  get told() { return this.window.umami.told.map(({name = 'seen', data = {}}) => [name, data.what, data.kept && 'kept', data.app && 'app'].filter(Boolean).join(' ')); }
   shows(id) { return this.window.getComputedStyle(this.get(id)).display !== 'none'; }
   async start() { this.get('start').click(); await until(() => this.window.started, 'the start of the program'); }
   close() { this.frame.remove(); }
+  /** What the one button says, or nothing if there is none. */
+  get button() { return this.shows('start') ? this.get('start').textContent : ''; }
+  says(status, button) { return until(() => this.window.document.readyState === 'complete' && this.status === status && this.button === button, `“${status}” [${button}]`); }
 }
+const forget = folder => new Promise(resolve => { indexedDB.deleteDatabase(folder).onsuccess = resolve; });
 async function database(action, name = 'dungeons-of-infinity-and-beyond') {
   const open = indexedDB.open(name, 1);
   open.onupgradeneeded = () => open.result.createObjectStore('games');
@@ -64,7 +70,8 @@ async function saves(folder, files = {}, time = 0) {
 async function players(...names) {
   const text = new Blob([JSON.stringify(names.map(Name => ({Name}))), '\0']).stream().pipeThrough(new CompressionStream('deflate'));
   const data = btoa(String.fromCharCode(...new Uint8Array(await new Response(text).arrayBuffer())));
-  return `[?]\r\n0="AHS"\r\n1="UserData"\r\n[AHS]\r\ndata="eJw="\r\nindex="0"\r\n[UserData]\r\ndata="${data}"\r\nindex="1"\r\n`;
+  const part = (name, index, data) => `[${name}]\r\nindex="${index}"\r\ndata="${data}"\r\npath=""\r\nreadonly="false"\r\n`;
+  return '[?]\r\n?="Xzip by XGASOFT"\r\n0="AHS"\r\n1="UserData"\r\n' + part('AHS', 0, 'eJw=') + part('UserData', 1, data);
 }
 async function isKept() {
   for (let i = 0; i < 100; ++i, await wait(25)) if (await database(games => games.get('files'))) return;
@@ -151,6 +158,18 @@ const tests = {
     equal([(await server('requests')).length <= 8, visit.told.at(-1)], [true, 'play-failed server'], 'requests to PortMaster, and what Umami was told');
     visit.close();
   },
+  async 'a server that only sends a few bytes now and then is given up, and asked again on a click'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('trickles'), {setInterval} = visit.window;
+    visit.window.setInterval = (action, time) => setInterval(action, time / 100);
+    visit.get('start').click();
+    await until(() => visit.status.startsWith('The connection broke off'), 'the message');
+    equal([visit.button, visit.told.at(-1)], ['Try again', 'play-failed network'], 'the button, and what Umami was told');
+    await server('fault/none');
+    await visit.start();
+    await sameGame(visit);
+    visit.close();
+  },
   async 'without an answer the page says so, and tries again on a click'() {
     await database(games => games.clear());
     const visit = await Visit.open('gone');
@@ -201,6 +220,107 @@ const tests = {
     visit.window.Module.printErr('the start took 1 millisecond');
     visit.window.Module.onExit(0);
     equal([visit.shows('said'), visit.get('said').textContent, visit.shows('canvas')], [true, 'the start took 1 millisecond', false], 'the page');
+    visit.close();
+  },
+  async 'the page only takes its own options'() {
+    const visit = await Visit.open('none', '?option=--mute&option=--screen&option=640x480&play');
+    await until(() => visit.window.started, 'the start of the program');
+    equal(visit.window.started.args, ['--mute', '--saves', SAVES, '/game'], 'the command line');
+    visit.close();
+  },
+  async 'only one tab plays, and another one can take the game from it'() {
+    const first = await Visit.open('none', '?play'), second = await Visit.open('none', '?again');
+    await until(() => first.window.started, 'the start of the program');
+    let stored = 0, asked = 0;
+    const {FS} = first.window.Module, {prototype} = first.window.Event, {preventDefault} = prototype;
+    FS.syncfs = () => { ++stored; };
+    prototype.preventDefault = function () { asked += this.type === 'beforeunload', preventDefault.call(this); };
+    first.window.Module.onUnsaved(true);
+    first.window.dispatchEvent(new first.window.Event('beforeunload', {cancelable: true}));
+    second.get('start').click();
+    await second.says(OPEN, 'Play here');
+    equal([second.window.started ?? null, second.told], [null, ['seen']], 'the program, and what Umami was told');
+
+    await second.start();
+    await first.says(TAKEN, 'Load again');
+    FS.syncfs(false, () => {});
+    equal([stored, first.window.started ?? null, asked], [0, null, 1], 'what the first one still saves, its program, and how often it asked: only before');
+    first.get('start').click();
+    await first.says(OPEN, 'Play here');
+    second.close();
+    await first.start();
+    first.close();
+  },
+  async 'an app and an address for the home screen leave the game to the tab that has taken it'() {
+    const visit = await Visit.open('none', '?play&elsewhere');
+    await visit.says(TAKEN, 'Load again');
+    equal([visit.window.started ?? null, visit.window.location.search], [null, ''], 'the program, and the address');
+    await visit.start();
+    visit.close();
+  },
+  async 'a game that has ended or did not start keeps no tab from playing'() {
+    const first = await Visit.open('none', '?play');
+    await until(() => first.window.started, 'the start of the program');
+    first.window.Module.onExit(1);
+    const second = await Visit.open('none', '?again');
+    second.window.HTMLCanvasElement.prototype.getContext = () => null;
+    second.get('start').click();
+    await until(() => second.button === 'Try again', 'the message');
+    const third = await Visit.open('none', '?play');
+    await until(() => third.window.started, 'the start of the program');
+    for (const visit of [first, second, third]) visit.close();
+  },
+  async 'a browser that cannot tell its tabs apart plays in each of them'() {
+    const first = await Visit.open('none', '?play'), second = await Visit.open('none', '?again');
+    await until(() => first.window.started, 'the start of the program');
+    Object.defineProperty(second.window.navigator, 'locks', {value: undefined});
+    await second.start();
+    first.close(), second.close();
+  },
+  async 'a key and a controller press the button of the page'() {
+    const first = await Visit.open('none', '?play'), second = await Visit.open('none', '?again'), {window} = second;
+    await until(() => first.window.started, 'the start of the program');
+    const press = (key, on, repeat = false) => on.dispatchEvent(new window.KeyboardEvent('keydown', {key, repeat, bubbles: true}));
+    press('a', window.document.body), press('Enter', window.document.body, true), press('Enter', window.document.querySelector('footer a'));
+    await wait(100);
+    equal(second.button, 'Start game', 'after another key, one that is still held, and Enter on a link');
+    // One that is held already, and in another window
+    let pressed = true, focus = false;
+    window.navigator.getGamepads = () => [null, {buttons: [{pressed: false}, {pressed}]}];
+    window.document.hasFocus = () => focus;
+    press('Enter', window.document.body);
+    await second.says(OPEN, 'Play here');
+    await wait(200);
+    pressed = false, await wait(200), pressed = true, await wait(200);
+    pressed = false, focus = true, await wait(200);
+    equal([second.button, second.window.started ?? null], ['Play here', null], 'before a button is pressed here');
+    pressed = true;
+    await until(() => window.started, 'the start of the program');
+    first.close(), second.close();
+  },
+  async 'in the middle of an adventure the browser asks before the page goes, and the program never hears of it'() {
+    const visit = await Visit.open('none', '?play'), {window} = visit;
+    await until(() => window.started, 'the start of the program');
+    let heard = 0;
+    window.addEventListener('beforeunload', () => ++heard);
+    const asks = () => !window.dispatchEvent(new window.Event('beforeunload', {cancelable: true}));
+    const asked = [asks()];
+    for (const unsaved of [true, false, true]) window.Module.onUnsaved(unsaved), asked.push(asks());
+    equal([asked, heard], [[false, true, false, true], 0], 'when it asks, and what the program hears');
+    visit.close();
+  },
+  async 'F11 is the full screen of the page, in which ESC belongs to the game'() {
+    const visit = await Visit.open('none', '?again'), {window} = visit, {document} = window, root = document.documentElement, locked = [];
+    const press = () => !document.body.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'F11', bubbles: true, cancelable: true}));
+    const become = element => { whole = element, document.dispatchEvent(new window.Event('fullscreenchange')); };
+    let whole = null;
+    Object.defineProperty(document, 'fullscreenElement', {get: () => whole});
+    Object.defineProperty(window.navigator, 'keyboard', {value: {lock: async keys => { locked.push(...keys); }}});
+    root.requestFullscreen = async () => become(root), document.exitFullscreen = async () => become(null);
+    equal([press(), whole], [false, null], 'before the game is there');
+    await visit.start();
+    equal([press(), whole === root, visit.get('screen').title, locked], [true, true, 'Leave full screen', ['Escape']], 'the first time');
+    equal([press(), whole, visit.get('screen').title, locked], [true, null, 'Full screen', ['Escape']], 'the second time');
     visit.close();
   },
   async 'the button for the full screen lies on none of the program'() {
@@ -320,7 +440,7 @@ const tests = {
     ]) {
       const folders = [...OLD_SAVES, SAVES], before = [];
       for (const [i, saved] of [play, beta, own].entries()) {
-        await new Promise(resolve => { indexedDB.deleteDatabase(folders[i]).onsuccess = resolve; });
+        await forget(folders[i]);
         if (saved) before[i] = await saves(folders[i], {Users: await players(...saved.slice(1)), [`${i}.ini`]: ''}, saved[0]);
       }
       const visit = await Visit.open('none', '?again');
@@ -330,6 +450,15 @@ const tests = {
       equal(Object.entries(await saves(SAVES)), should, 'the saves of the game');
       for (const i of [0, 1]) if (before[i]) equal(await saves(folders[i]), before[i], 'those of 3.0.0-beta.1');
     }
+  },
+  async 'it knows the players in a file that 3.0.0-beta.1 has written'() {
+    for (const folder of [...OLD_SAVES, SAVES]) await forget(folder);
+    const Users = await server('players');
+    await saves(OLD_SAVES[0], {Users}, 1);
+    const visit = await Visit.open('none', '?again');
+    await visit.start();
+    visit.close();
+    equal(await saves(SAVES), {[SAVES + '/Users']: Users}, 'the saves of the game');
   }
 };
 

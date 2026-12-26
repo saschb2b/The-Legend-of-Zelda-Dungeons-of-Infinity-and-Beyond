@@ -7,3 +7,4 @@ Icon=io.github.saschb2b.beyond
 Terminal=false
 Categories=Game;ActionGame;AdventureGame;
 StartupWMClass=Dungeons of Infinity and Beyond
+SingleMainWindow=true
