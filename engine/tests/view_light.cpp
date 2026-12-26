@@ -153,6 +153,25 @@ void test_slow() {
     check(light_of(lamps, 1) == 1, "when the other has gone");
 }
 
+// A flame wanders, but what keeps its light away was found for the place where it rests.
+void test_strays() {
+    Lamps lamps;
+    const auto show_aside = [&](float aside, bool jumped) {
+        Lamp lamp = lamp_at(100);
+        lamp.fixed = true;
+        lamp.strays[0] = aside;
+        lamps.begin(jumped);
+        lamps.add(1, lamp, 1);
+        lamps.choose();
+    };
+    show_aside(0, true);
+    show_aside(1.5f, false);
+    check(lamps.at(0).x == 101.5f && lamps.rests(0).x == 100, "the light of a flame comes from where that is, and its lamp is known by where it rests");
+    check(lamps.at(0).fixed, "which counts as standing still");
+    lamps.look_back(0.5f);
+    check(is_near(lamps.at(0).x, 100.75), "between two steps it is between the places of both");
+}
+
 void test_shadows() {
     Lamps lamps;
     std::vector<Given> all{{1, 9}, {2, 8, true}, {3, 7, true}, {4, 6, true}, {5, 5, true}, {6, 4, true}};
@@ -381,6 +400,7 @@ int main() {
     test_slow_pictures();
     test_sudden();
     test_slow();
+    test_strays();
     test_shadows();
     test_colours_of_shadows();
     test_no_lamps();

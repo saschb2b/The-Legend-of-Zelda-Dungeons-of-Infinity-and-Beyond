@@ -33,6 +33,7 @@ struct Rooms {
         link.hero = true;
         shot.flies = true;
         chain.strung = true;
+        held.held = true;
         plate.kind = ThingType::kPainted;
         sheet = graphics.add_texture({kSheet, kSheet, std::vector<uint8_t>(static_cast<size_t>(kSheet * kSheet) * 4, 255)});
         camera.aim(1);
@@ -98,7 +99,7 @@ struct Rooms {
 
     Graphics& graphics;
     int sheet = 0;
-    ThingType link, enemy, shot, chain, plate;
+    ThingType link, enemy, shot, chain, plate, held;
     std::vector<Stand> stands;
     TiltedCamera camera;
     Stage stage;
@@ -115,11 +116,13 @@ void glide(Graphics& graphics) {
     rooms.put(rooms.chain, 4, 30, 30);
     rooms.put(rooms.chain, 4, 34, 30);
     rooms.put(rooms.plate, 5, 10, 10);
+    rooms.put(rooms.held, 1, 50, 80, {2, -3, -9});
     rooms.step(1, [&](double, const std::vector<Stand>& newest) {
         for (size_t i = 0; i < newest.size(); i++) rooms.expect(i, newest, {0, 0, 0}, "there was no step before the first one");
         check(rooms.camera.x == 100, "nor for the camera");
     });
-    // The next one: Link walks and sees another drawing of himself, the enemy jumps with the same one, and the chain has got one more link.
+    // The next one: Link walks and sees another drawing of himself, the enemy jumps with the same one, and the chain has got one more link. He takes up his shield,
+    // and what hangs at his belt hangs a pixel lower.
     rooms.camera.x = 105.4;
     rooms.camera.y = 2;
     rooms.put(rooms.enemy, 2, 90, 61, {0, -8, -20});
@@ -129,6 +132,8 @@ void glide(Graphics& graphics) {
     rooms.put(rooms.chain, 4, 36, 33);
     rooms.put(rooms.chain, 4, 40, 34);
     rooms.put(rooms.plate, 5, 12, 10);
+    rooms.put(rooms.held, 1, 51.25, 79.5, {3, -9, -12});
+    rooms.put(rooms.held, 1, 51.25, 79.5, {2, -3, -8});
     rooms.step(1, [&](double early, const std::vector<Stand>& newest) {
         rooms.expect(0, newest, {0, -early, -6 * early}, "an enemy who jumps");
         rooms.expect(1, newest, {-1.25 * early, 0.5 * early, 0}, "the player, whatever he looks like");
@@ -137,6 +142,8 @@ void glide(Graphics& graphics) {
         rooms.expect(4, newest, {-2 * early, -3 * early, 0}, "the second one");
         rooms.expect(5, newest, {0, 0, 0}, "a new one is there at once");
         rooms.expect(6, newest, {0, 0, 0}, "what is painted on the floor does not move");
+        rooms.expect(7, newest, {-1.25 * early, 0.5 * early, 0}, "his shield");
+        rooms.expect(8, newest, {-1.25 * early, 0.5 * early, 0}, "what hangs at his belt");
         check(is_same(rooms.camera.x, 105.4 - 5.4 * early) && is_same(rooms.camera.y, 2 - 2 * early), "the camera");
         const Between::Way& left = rooms.between.left_for_player();
         check(is_same(left.across, 1.25 * early) && is_same(left.down, -0.5 * early), "so far the player still has to go");

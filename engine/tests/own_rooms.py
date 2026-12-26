@@ -41,6 +41,15 @@ def rooms_with_ours(answers):
     return found
 
 
+def without_ours(ours, authors):
+    """An answer from each side without our things. Where one of those covers a wall, `keep` names it, and then neither says what is there."""
+    ours, authors = (OURS.sub('', answer).split('\n') for answer in (ours, authors))
+    for i, line in enumerate(ours[:len(authors)]):
+        if re.match(r'solid .* oNova\w+$', line):
+            ours[i], authors[i] = (said[i].rsplit(' ', 1)[0] for said in (ours, authors))
+    return '\n'.join(ours), '\n'.join(authors)
+
+
 def play(program, pack, original, floor, seed, skipped, authors, folder):
     """What the log says of each room, and of the floor."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -86,8 +95,7 @@ def main():
                 (code, ours), (other_code, authors) = sides
                 known = {name for names in rooms_with_ours(authors).values() for name in names}  # those stand there with the author's rooms, too
                 added = {room: sorted(names - known) for room, names in rooms_with_ours(ours).items() if names - known}
-                ours, authors = ([OURS.sub('', answer) for answer in answers] for answers in (ours, authors))
-                differ = [(one, other) for one, other in zip(ours, authors) if one != other]
+                differ = [(one, other) for one, other in map(without_ours, ours, authors) if one != other]
                 rooms = sum(' room ' in answer.split('\n')[0] and 'error' not in answer.split('\n')[0] for answer in ours)
                 bad = len(differ) + abs(len(ours) - len(authors)) + bool(code) + bool(other_code) + (rooms < 5) + (set(added) != doors)
                 wrong += bad

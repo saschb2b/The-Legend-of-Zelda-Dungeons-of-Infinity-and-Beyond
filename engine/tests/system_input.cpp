@@ -436,6 +436,30 @@ void check_touch_controls(Program& program) {
     program.step();
     program.step();
     check(input.pointers.released(0, Pointers::kLeft) && input.pointers.x(0) == 360 && input.pointers.y(0) == 140, "it leaves at the other end");
+    input.add_fingers({{program.steps, 320, 240, program.steps + 2, 360, 200, {{program.steps + 4, 400, 240}}}});
+    program.step();
+    program.step();
+    program.step();
+    check(input.pointers.down(0, Pointers::kLeft) && input.pointers.x(0) == 360 && input.pointers.y(0) == 140, "one that goes on from there");
+    program.step();
+    program.step();
+    check(input.pointers.released(0, Pointers::kLeft) && input.pointers.x(0) == 400 && input.pointers.y(0) == 180, "to a third place");
+    // On a button, wherever it is, and with the stick as well.
+    for (const bool stick : {false, true}) {
+        input.touch.choose({stick, 1.5f, 0.5f});
+        input.touch.set_use(TouchControls::kPlay);
+        input.touch.pieces(0);
+        ScriptedFinger on_b{program.steps, 0, 0, program.steps + 2}, up = on_b;
+        on_b.control = TouchControls::kB, up.control = TouchControls::kPad, up.down = -1;
+        input.add_fingers({on_b, up});
+        program.step();
+        check(controllers.down(0, 32769) && controllers.down(0, 32781) && !controllers.down(0, 32782), "scripted fingers that find B and the way up");
+        program.step();
+        program.step();
+        check(!controllers.down(0, 32769) && !controllers.down(0, 32781), "they are gone");
+    }
+    input.touch.choose({});
+    input.touch.pieces(1);
     check(input.touch.finger() == 44, "so high has to be what a finger is to meet");
     input.add_fingers({});
 }

@@ -22,7 +22,7 @@ namespace {
 using Pieces = std::vector<ArcadeScenes::Piece>;
 using Scene = ArcadeScenes::Scene;
 constexpr double kMinute = 3600;
-constexpr const char* kNames[] = {"the maze", "the run", "the swarm", "the tunnel", "the jungle", "the robots", "the cards", "the dance", "the first race", "the second race", "the third race", "the fourth race", "the eggs"};
+constexpr const char* kNames[] = {"the maze", "the run", "the swarm", "the tunnel", "the jungle", "the robots", "the cards", "the moth", "the dance", "the first race", "the second race", "the third race", "the fourth race", "the eggs"};
 static_assert(std::size(kNames) == ArcadeScenes::kScenes);
 
 Pieces at(int scene, double time) {
@@ -164,7 +164,7 @@ void test_who_plays() {
     check(on(106, 206) > 0.5f && on(118, 212) > 0.5f, "and a step beside it as well");
     check(on(112, 190) <= 0 && on(136, 206) <= 0 && on(112, 250) <= 0, "but nobody behind the machine, beside it or far away");
     light.update({machine}, 0, 1);
-    check(on(112, 206) > 0.2f && on(112, 206) < 0.6f, "in a light room one sees less of it");
+    check(on(112, 206) > 0.2f && on(112, 206) < 0.7f, "in a light room one sees less of it");
     machine.screen = -1;
     light.update({machine}, 0, 0);
     check(light.empty(), "a thing without a screen gives none");

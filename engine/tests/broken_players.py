@@ -23,8 +23,10 @@ from pathlib import Path
 GOOD = Path(__file__).resolve().parent / 'players/3.0.0-beta.1/bags'
 STATES = [620, 720, 910, 1200, 1280, 1340, 1460, 1560, 1600]
 # The title, down to the players and back, Continue, then the bag and its pages, the map and the pause
-INPUT = ('430:1:434,600:13:604,640:13:644,680:1:684,740:13:744,770:13:774,800:0:804,860:12:864,890:12:894,930:1:934,1240:9:1246,1290:4:1294,1320:4:1324,'
-         '1350:5:1354,1380:0:1386,1420:3:1426,1480:0:1486,1520:8:1526,1570:0:1576')
+LATER = '930:1:934,1240:9:1246,1290:4:1294,1320:4:1324,1350:5:1354,1380:0:1386,1420:3:1426,1480:0:1486,1520:8:1526,1570:0:1576'
+INPUT = '430:1:434,600:13:604,640:13:644,680:1:684,740:13:744,770:13:774,800:0:804,860:12:864,890:12:894,' + LATER
+# The same where the game says first that it could not read the file, and then has no "Continue"
+AFTER_THAT = '430:1:434,600:1:604,640:13:644,680:1:684,740:13:744,770:13:774,800:0:804,860:12:864,' + LATER
 OTHER = {'gone': None, 'null': None, '0': 0, '-1': -1, '1e9': 1e9, 'a word': 'x', '[]': [], '{}': {}, 'half': 0.5}
 
 
@@ -93,7 +95,7 @@ def wrong_fields(good):
             yield '.'.join(map(str, path)) + f' is {name}', join(before, json.dumps(made).encode() + b'\0', after)
 
 
-def play(given, file, folder):
+def play(given, file, folder, buttons=INPUT):
     """What went wrong with this file, or nothing."""
     folder.mkdir(parents=True)
     if file is not None:
@@ -102,9 +104,12 @@ def play(given, file, folder):
     earlier.write_text('of an earlier start')
     (folder / 'nova-stage.txt').write_text(''.join(f'{step} state\n' for step in STATES))
     (folder / 'options.ini').write_text('[Display]\r\nHD2D="0"\r\n')
-    done = subprocess.run(['timeout', '60', given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--fast', '--strict', '--seed', '1',
-                           '--screen', '320x240', '--steps', str(STATES[-1] + 2), '--input', INPUT, given.original],
+    done = subprocess.run(['timeout', '60', given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--every-picture', '--fast', '--strict',
+                           '--seed', '1', '--screen', '320x240', '--steps', str(STATES[-1] + 2), '--input', buttons, given.original],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    if buttons == INPUT and f'[state] {STATES[0]} menu message' in done.stdout:
+        shutil.rmtree(folder)
+        return play(given, file, folder, AFTER_THAT)
     (folder / 'log.txt').write_text(done.stdout)
     if done.returncode or done.stdout.count('[state]') < len(STATES):
         errors = [line for line in done.stdout.splitlines() if line.startswith('error')]

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from check import PLACES, ROOT, where
 from gamefile import GameFile
+from scene import every_picture
 
 TO_THE_GAME = [(5, 12, 11), (40, 1, 44), (100, 1, 104), (165, 1, 169)]  # through the title and the menu, as in the recorded cases
 ENTER, STAIRS, FREE = 319, 620, 900  # the steps in which Link enters the castle, goes to another floor and gets the first random button
@@ -52,7 +53,7 @@ def commands(dice, floor, seed, steps, things):
     return '\n'.join(lines) + '\n'
 
 
-def play(options, program, folder, floor, seed, things):
+def play(options, program, every, folder, floor, seed, things):
     """What one program writes, its script errors, and what else went wrong."""
     dice = random.Random(floor * 1000 + seed)
     shutil.rmtree(folder, ignore_errors=True)
@@ -62,7 +63,7 @@ def play(options, program, folder, floor, seed, things):
         settings = (options.reference / 'game/options.ini').read_text(errors='replace')
         (folder / 'saves/options.ini').write_text(settings + '\n[Display]\nHD2D="1"\n')
     command = [str(program), '--saves', str(folder / 'saves'), '--screen', '1280x960', '--steps', str(options.steps), '--seed', str(seed), '--fast',
-               '--hidden', '--game', 'oracle.droid', '--input', presses(dice, options.steps), str(options.reference / 'game')]
+               '--hidden', *every, '--game', 'oracle.droid', '--input', presses(dice, options.steps), str(options.reference / 'game')]
     (folder / 'command.txt').write_text(' '.join(command) + '\n')
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=options.limit)
@@ -92,11 +93,12 @@ def main():
     names = [entry['name'] for entry in GameFile(options.reference / 'game/oracle.droid').objects()] if options.things else []
     things = [name for name in names if name.startswith(('oItem_', 'oEnemy_')) and not NEED_THE_BUILDER.search(name)]
     games = [(floor, seed) for floor in map(int, options.floors.split(',')) for seed in map(int, options.seeds.split(','))]
+    programs = [(program.resolve(), every_picture(program.resolve())) for program in options.programs]
     bad = 0
 
     def play_all(game):
         folder = options.keep.resolve() / '{}-{}'.format(*game)
-        return [play(options, program.resolve(), folder / str(n), *game, things) for n, program in enumerate(options.programs)]
+        return [play(options, program, every, folder / str(n), *game, things) for n, (program, every) in enumerate(programs)]
 
     with ThreadPoolExecutor(options.jobs) as pool:
         for (floor, seed), results in zip(games, pool.map(play_all, games)):

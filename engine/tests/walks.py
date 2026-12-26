@@ -36,7 +36,8 @@ def play(program, pack, original, folder, commands, buttons, steps, view):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
     (folder / 'options.ini').write_text(f'[Display]\r\nHD2D="{int(view)}"\r\nHD2DQuality="1"\r\n')
-    command = [program, '--additions', pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '1', '--screen', '640x480', '--steps', str(steps)]
+    command = [program, '--additions', pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '1', '--screen', '640x480', '--steps', str(steps),
+               *(['--every-picture'] if view else [])]
     done = subprocess.run(command + (['--input', ','.join(buttons)] if buttons else []) + [original], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=1800)
     (folder / 'log.txt').write_text(done.stdout)
     if done.returncode:

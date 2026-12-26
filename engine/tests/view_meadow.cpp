@@ -1,6 +1,7 @@
 // The meadow of the HD-2D view (view/meadow.h), where it grows (view/growth.h), and the way of the player through it (view/trail.h).
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "system_checks.h"
 #include "view/matter.h"
@@ -226,6 +227,41 @@ void test_petals() {
     check(fallen > 0 && fallen <= 5 && count(false) == 0, "a bush in blossom has lost a few petals");
 }
 
+// Moss along the walls of a room, and doors in them
+void test_doors() {
+    Room room;
+    std::fill(room.grid.matters.begin(), room.grid.matters.end(), Matter::kStone);
+    for (int i = 0; i < Room::kSize; i++) {
+        for (int deep = 0; deep < 3; deep++) {
+            room.grid.cell(i + kRim, deep + kRim) |= kCellWall;
+            room.grid.cell(Room::kSize - 1 - deep + kRim, i + kRim) |= kCellWall;
+        }
+    }
+    Flora::Wayside mossy;
+    mossy.much = 40;  // in every tile beside a wall
+    mossy.moss = 1;
+    const auto grow = [&](std::vector<Door> doors) {
+        const std::vector<GrassEdge> edges;
+        MeadowBuilder builder(room.grid, room.props, edges, mossy, {}, std::move(doors));
+        while (builder.step()) {}
+        return builder.take();
+    };
+    constexpr double kEast = 512 + Room::kSize * kTile - Door::kDeep;
+    const std::vector<Door> doors = {{512 + 24, 512, 0, -1}, {512 + 96, 512, 0, -1}, {kEast, 512 + 64, 1, 0}, {kEast, 512 + 128, 1, 0}};
+    const Meadow without = grow({}), with = grow(doors);
+    size_t at_doors = 0, stays = 0;
+    for (size_t i = 0; i < without.corners.size(); i += 4) {
+        const Corner& root = without.corners[i];
+        if (std::any_of(doors.begin(), doors.end(), [&](const Door& door) { return door.is_bare(root.x, root.y); })) at_doors++;
+        else stays += stays * 4 < with.corners.size() && with.corners[stays * 4].x == root.x && with.corners[stays * 4].y == root.y;
+    }
+    check(at_doors > 8 && stays > 20, "moss grows along a wall");
+    check(stays == with.corners.size() / 4 && stays + at_doors == without.corners.size() / 4, "but not at a door, and all other moss stays where it is");
+    const Door &north = doors[0], &east = doors[2];
+    check(north.is_bare(north.x + 16, north.y + 26) && north.is_bare(north.x + 2, north.y + 25) && !north.is_bare(north.x + 16, north.y + 40) && !north.is_bare(north.x - 6, north.y + 25), "at the leaf and at the posts, but not further away");
+    check(east.is_bare(east.x - 2, east.y + 16) && !east.is_bare(east.x - 16, east.y + 16) && !east.is_bare(east.x - 2, east.y + 40), "and the same in a wall at the side");
+}
+
 // The upper edge of a cliff, once as one sees it from the south and once from the side
 void test_lip() {
     constexpr double kHigh = 34;
@@ -282,6 +318,7 @@ int main() {
     test_lines();
     test_meadow();
     test_petals();
+    test_doors();
     test_lip();
     test_trail();
     return result();

@@ -73,6 +73,11 @@ void check_right() {
     }
     check(read({"--fingers", "5:10:20:9:30:-40", "game"}, options, error) && options.fingers.size() == 1 && options.fingers[0].end == 9 && options.fingers[0].end_x == 30 &&
           options.fingers[0].end_y == -40, "one that slides: " + error);
+    check(read({"--fingers", "5:10:20:9:30:-40:12:50:60:20:70:80", "game"}, options, error) && options.fingers.size() == 1 && options.fingers[0].more.size() == 2 &&
+          options.fingers[0].more[1].step == 20 && options.fingers[0].more[1].y == 80 && options.fingers[0].control == -1, "one that goes on from there: " + error);
+    check(read({"--fingers", "5:B:9,6:START:7,8:left:20", "game"}, options, error) && options.fingers.size() == 3 && options.fingers[0].control == TouchControls::kB &&
+          options.fingers[0].end == 9 && options.fingers[1].control == TouchControls::kStart && options.fingers[2].control == TouchControls::kPad &&
+          options.fingers[2].right == -1 && options.fingers[2].down == 0, "fingers on buttons: " + error);
     check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
@@ -81,6 +86,7 @@ void check_right() {
     check(read({"--fast", "game"}, options, error) && options.counted() && options.pixels == 0 && options.hdr_white == 0 && !options.impatient, "fast");
     check(read({"--hdr", "203:1000", "game"}, options, error) && options.hdr_white == 203 && options.hdr_brightest == 1000, "a display with HDR: " + error);
     check(read({"--impatient", "game"}, options, error) && options.impatient && !options.counted(), "impatient: " + error);
+    check(!options.every_picture && read({"--every-picture", "game"}, options, error) && options.every_picture, "also those that nobody sees: " + error);
     check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted() && !options.benchmark, "mute");
     check(read({"--benchmark", "game"}, options, error) && options.benchmark && !options.counted(), "the benchmark, by the clock: " + error);
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
@@ -100,6 +106,7 @@ void check_wrong() {
         {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "1:2:3:4:5:6:7", "game"}, "1:2:3:4:5:6:7"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
+        {{"--fingers", "1:C:3", "game"}, "1:C:3"}, {{"--fingers", "1:A", "game"}, "1:A"}, {{"--fingers", "1:up:3:4", "game"}, "1:up:3:4"}, {{"--fingers", "1:2:3:4:5:6:7:8", "game"}, "1:2:3:4:5:6:7:8"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:17:2", "game"}, "16"},
         {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--second", "1:17:2", "game"}, "--second"},
         {{"--keys", "1:256:2", "game"}, "255"}, {{"--shots", "1,,2", "game"}, "1,,2"},

@@ -67,6 +67,7 @@ struct Rig {
         ready = window.open(settings, error) && screen.start(window, error) && gl.load(Window::find_function) == nullptr;
         check(ready, "a window: " + error);
         touch.show();
+        touch.set_use(Controls::kPage);
         touch.set_screen(window.touch_screen());
         window.show_game_in(touch.game());
     }
@@ -88,7 +89,7 @@ struct Rig {
         gl.Scissor(part.x, window.whole_height() - part.y - part.height, part.width, part.height);
         gl.ClearColor(kGame.red / 255.0f, kGame.green / 255.0f, kGame.blue / 255.0f, 1);
         gl.Clear(gl::kColourBuffer);
-        picture.draw(touch, window, time);
+        picture.draw(touch, window, time, true);
         return screen.read();
     }
 };

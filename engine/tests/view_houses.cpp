@@ -539,6 +539,12 @@ void test_fences() {
     const Extent size = extent_of(bodies(props, Props::kOnLower));
     check(size.left > kLeft + 62 && size.right < kLeft + 98 && size.front < kTop + 80.5, "stakes stand side by side");
     check(size.high > kLowerFloor + 40, "and are higher than a man");
+    // Of the hind one of two posts the level has only the upper tile.
+    Room posts;
+    posts.put(Props::kLower, 10, 6, 26, 84);
+    posts.put_all(Props::kLower, 10, 7, 1, 2, 26, 84);
+    const Extent both = extent_of(bodies(posts.build(), Props::kOnLower));
+    check(both.back < kTop + 57 && both.back > kTop + 54 && both.front > kTop + 69 && both.front < kTop + 72 && is_near(both.low, kLowerFloor, 0.1), "a post stands whole behind another" + told(both));
 }
 
 // Past the edges of a room one sees its own scenery once more, but not where another room of the village lies: that has its own there.

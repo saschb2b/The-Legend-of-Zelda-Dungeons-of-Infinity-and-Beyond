@@ -18,6 +18,8 @@ import time
 import zipfile
 from pathlib import Path
 
+from PIL import Image, ImageChops
+
 from bad_server import BadServer
 
 B, A, X = 0, 1, 2  # buttons of --input: the first one ends the program on the first page, all others go on
@@ -42,17 +44,19 @@ class Player:
         self.folder, self.given = folder, given
         self.port, self.log, self.log_before = (folder / name for name in ('zeldadoi.port', 'log.txt', 'log-before.txt'))
 
-    def open(self, what, address, steps, *presses, code=0, alone=True):
+    def open(self, what, address, steps, *presses, code=0, alone=True, more=()):
         """Gives what the program said. Its steps take a sixtieth of a second each, the first ones belong to the first page. A press is a
         button and the step at which it goes down. It is not alone if another program begins when it ends, which has a log.txt, too."""
         by = self.by
         if by:  # the environment of this computer does not reach another one
             by = [*by[:-1], 'env', *(f'{name}={value}' for name, value in self.settings.items() if os.environ.get(name) != value), by[-1]]
-        command = [*by, str(self.program), *(['--data', str(self.folder)] if self.given else []), '--from', address, '--hidden', '--screen', '320x240', '--steps', str(steps)]
+        command = [*by, str(self.program), *(['--data', str(self.folder)] if self.given else []), '--from', address, '--hidden', '--every-picture',
+                   '--screen', '320x240', '--steps', str(steps)]
         if self.pack:
             command += ['--additions', str(self.pack)]
         if presses:
             command += ['--input', ','.join(f'{step}:{button}:{step + 4}' for button, step in presses)]
+        command += more
         before = self.log.read_text() if self.log.exists() else ''
         run = subprocess.run(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
         check(run.returncode == code, f'{what}: it ended with {run.returncode}. It said:\n{run.stdout}')
@@ -68,6 +72,16 @@ class Player:
 
     def saves_there(self):
         return (self.folder / 'savedata').is_dir()  # the game makes it when it begins
+
+
+def goes_over_into_title(what, shots, steps):
+    """From the first picture on there is only the small light in the dark. Nobody sees where the program ends and the title of the game begins."""
+    pictures = [Image.open(shots / f'shot_{step}.png').convert('RGB') for step in range(steps)]
+    lit = pictures[0].point(lambda value: 255 if value > 8 else 0).getbbox()
+    check(lit and lit[2] - lit[0] < pictures[0].width / 15, f'{what}: the first picture has more than the small light: {lit}')
+    changes = [max(most for _, most in ImageChops.difference(*pair).getextrema()) for pair in zip(pictures, pictures[1:])]
+    jumps = {step + 1: change for step, change in enumerate(changes) if change > 8}
+    check(not jumps, f'{what}: these pictures are others than the ones before them, by so much: {jumps}')
 
 
 def goes_on_from_beta(one, home):
@@ -213,7 +227,10 @@ def main():
             rooms = one.folder / 'data_r.cache'
             check(rooms.exists() and rooms.stat().st_size < 3_000_000, 'the first start: the rooms were not kept, or they are large')
             made = rooms.stat().st_mtime_ns
-            one.open('a later start', f'{https}/zip', 120)
+            shots, dark = root / 'shots', 42
+            shots.mkdir()
+            one.open('a later start', f'{https}/zip', 120, more=('--shots', ','.join(map(str, range(dark))), '--shots-to', str(shots)))
+            goes_over_into_title('a later start', shots, dark)
             check(len(server.asked) == asked, 'a later start: it asks the server')
             check(rooms.stat().st_mtime_ns == made, 'a later start: the rooms were made again')
             good = rooms.read_bytes()

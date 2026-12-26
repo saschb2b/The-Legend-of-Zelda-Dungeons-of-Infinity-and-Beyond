@@ -46,14 +46,16 @@ void add_cracks(Room& room, int kind) {
 
 // --- Walls -----------------------------------------------------------------------------------------------------------
 
-// Whether all of its stones have one colour of their wall, and all else that shows a picture lies flat.
+// Whether all of its stones have one colour of their wall, and all else that shows a picture lies flat. Stones that are drawn with the tops have a
+// colour of those, for nothing of the wall is in their picture.
 bool has_only_stones(const Relief& relief) {
     for (const Relief::Part& part : relief.parts) {
-        if (part.layer != Relief::kSteep || (part.pass != Relief::kLower && part.pass != Relief::kUpper)) continue;
+        const bool on_top = part.pass == Relief::kRoof;
+        if (part.layer != Relief::kSteep || (part.pass != Relief::kLower && part.pass != Relief::kUpper && !on_top)) continue;
         for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
             const Corner& corner = relief.corners[i];
             const bool is_level = (corner.colour & 0xff) == 0x80 && (corner.colour >> 8 & 0xff) == 0x80;
-            if (!is_level && corner.u < WallCourses::kRoof) return false;
+            if (on_top ? corner.u >= WallCourses::kPlain && corner.u < WallCourses::kPlain + WallCourses::kRoof : !is_level && corner.u < WallCourses::kRoof) return false;
         }
     }
     return true;
@@ -471,6 +473,26 @@ void test_outline() {
     }
 }
 
+// The crown of a wall begins where the pale ledge before it ends. Between them one would see the dark top of the wall as a broken line.
+void test_crowns() {
+    constexpr float kFrom = 12 * kTile, kTo = 20 * kTile;  // of the western wall
+    for (int kind = 0; kind < kWallKinds; kind++) {
+        if (!wall_style(kind, WallPart::kUpper).count || is_crag(kind)) continue;
+        const BuiltHall built(make_hall(kind, false));
+        float crown = 0, top = 0;
+        for (const Relief::Part& part : built.relief.parts) {
+            if (part.pass != Relief::kRoof || part.layer != Relief::kSteep) continue;
+            for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
+                const Corner& corner = built.relief.corners[i];
+                if (corner.y < kFrom || corner.y > kTo || corner.x > kFrom) continue;
+                float& edge = (corner.colour & 0xffff) == 0x8080 ? top : crown;
+                edge = std::max(edge, corner.x);
+            }
+        }
+        check(top > 0 && crown >= top, "the crown of kind " + std::to_string(kind) + " begins at " + std::to_string(crown) + ", and the top below it at " + std::to_string(top));
+    }
+}
+
 // But not around the ways to other rooms, where it would look like a frame of wire.
 void test_ways() {
     constexpr int kLit = static_cast<int>(WallCourses::kOnEdge * 255 + 0.5), kWide = 4;
@@ -580,6 +602,7 @@ int main() {
     test_boulders();
     test_pebbles();
     test_outline();
+    test_crowns();
     test_ways();
     test_worked_stone();
     test_no_cracks();

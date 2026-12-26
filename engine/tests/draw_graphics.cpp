@@ -463,6 +463,8 @@ void Tester::translating() {
     failures.check(graphics.late_shaders().size() == 1 && graphics.late_shaders()[0] == "late", "but somebody had to wait for it");
     failures.check(prepare(variant) > 1 && graphics.shader_works(variant), "a variant of a shader is prepared like that one");
     failures.check(graphics.find_shaders("la") == std::vector<int>{late}, "shaders are found by how their names begin");
+    const char* const least = "attribute vec3 in_Position; uniform mat4 ToScreen; void main() { gl_Position = ToScreen * vec4(in_Position, 1.0); }";
+    shows(graphics.add_shader("with one matrix", least, first), kRed, "a shader may ask for the last matrix alone");
 }
 
 // What one start has translated the next one takes as it is. If the driver does not want it any more, it is translated again.
@@ -494,9 +496,9 @@ void keeping(Failures& failures) {
         failures.count += tester.failures.count;
         if (start == 1) {  // Something else in the place of the program, with the right sum
             const std::string text(file.begin(), file.end());
-            const size_t first = text.find('\n') + 1, head = text.find('\n', first) + 1;
+            const size_t first = text.find('\n') + 1, end = text.find('\n', first), head = end + 2;
             KeptPrograms other;
-            other.open({}, text.substr(first, head - 1 - first));
+            other.open({}, text.substr(first, end - first));
             const Bytes entry{file.data() + head, file.size() - head};
             const std::vector<uint8_t> nonsense(500, 77);
             other.add(static_cast<uint64_t>(entry.i64(0)), entry.u32(8), {nonsense.data(), nonsense.size()});

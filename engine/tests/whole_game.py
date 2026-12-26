@@ -34,7 +34,7 @@ def play(given, seed, folder):
     (folder / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
     (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.view)}"\r\nHD2DQuality="1"\r\n')
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', str(seed), '--screen', '320x240', '--steps', str(STEPS),
-            '--input', BUTTONS, given.original]
+            *(['--every-picture'] if given.view else []), '--input', BUTTONS, given.original]
     done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=3600)
     if given.keep:
         given.keep.mkdir(parents=True, exist_ok=True)
