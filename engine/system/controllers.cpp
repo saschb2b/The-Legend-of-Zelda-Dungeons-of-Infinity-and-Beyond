@@ -38,6 +38,9 @@ constexpr int kUnheard = 20;     // steps in which it does not listen yet to a n
 
 double from_axis(Sint16 value) { return std::max(-1.0, value / 32767.0); }
 
+// What SDL says of a trigger that has never said anything, like those of a remote control: first that it is let go, and then that it is half pressed.
+bool is_silence(Sint16 trigger) { return trigger == 0 || std::abs(trigger - SDL_JOYSTICK_AXIS_MAX / 2) <= 1; }
+
 constexpr int kFaces = 4;  // the first ones of both
 
 // Products of Valve, whose numbers begin with kValve. Steam's own gamepad has this one, and is only there for games that were started from it.
@@ -651,7 +654,8 @@ void Controllers::handle(const SDL_Event& event, bool focused) {
             if (event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) {
                 const int trigger = event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kLeftTrigger : kRightTrigger;
                 Slot* slot = find(event.caxis.which);
-                if (slot) slot->buttons[trigger - kFirstButton].set(focused && from_axis(event.caxis.value) >= 0.5);
+                if (slot && !is_silence(event.caxis.value)) slot->speaks[trigger - kLeftTrigger] = true;
+                if (slot) slot->buttons[trigger - kFirstButton].set(focused && slot->speaks[trigger - kLeftTrigger] && from_axis(event.caxis.value) >= 0.5);
             }
             break;
         case SDL_JOYBUTTONDOWN:
@@ -675,11 +679,10 @@ void Controllers::read(Slot& slot, bool focused) {
     slot.axes[1] = axis(SDL_CONTROLLER_AXIS_LEFTY);
     slot.axes[2] = axis(SDL_CONTROLLER_AXIS_RIGHTX);
     slot.axes[3] = axis(SDL_CONTROLLER_AXIS_RIGHTY);
-    // One that never says anything, as on a remote control, is half pressed for SDL, or a hair less. So a trigger counts once it was seen let go.
     for (const int i : {0, 1}) {
-        const double pulled = from_axis(SDL_GameControllerGetAxis(slot.device, i == 0 ? SDL_CONTROLLER_AXIS_TRIGGERLEFT : SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
-        if (pulled < 0.4) slot.rested[i] = true;
-        slot.triggers[i] = slot.rested[i] && focused ? std::max(0.0, pulled) : 0;
+        const Sint16 pulled = SDL_GameControllerGetAxis(slot.device, i == 0 ? SDL_CONTROLLER_AXIS_TRIGGERLEFT : SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+        if (!is_silence(pulled)) slot.speaks[i] = true;
+        slot.triggers[i] = slot.speaks[i] && focused ? std::max(0.0, from_axis(pulled)) : 0;
     }
     SDL_Joystick* joystick = SDL_GameControllerGetJoystick(slot.device);
     for (size_t i = 0; i < slot.own_axes.size(); i++) {
