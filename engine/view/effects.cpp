@@ -174,6 +174,7 @@ Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const 
     wakings_[1] = find_sprite(world.game, "sZora_Waking2");
     cape_ = find_object(world.game, "oCape");
     campfire_ = find_object(world.game, "oSaveTentFire");
+    bowl_ = find_object(world.game, "oTorch");
     for (int sword = 0; sword < kSwords; sword++) swords_[sword] = find_sprite(world.game, "sSword" + std::to_string(sword));
     flowers_sprite_ = find_sprite(world.game, "sBush_Destroy_1");
     ray_sprite_ = find_sprite(world.game, "sEnemy_Beamos_Laser");
@@ -202,7 +203,9 @@ void Effects::clear() {
     first_band_ = after_bands_ = 0;
     is_back_ = false;
     hidden_.clear();
+    happened_.clear();
     glows_.clear();
+    shots_.clear();
     lamps_.clear();
     storm_.clear();
     life_.clear();
@@ -245,6 +248,8 @@ void Effects::begin(int64_t steps, const TiltedCamera& camera) {
     }
     pieces_.clear();
     shown_.clear();
+    steady_.clear();
+    happened_.clear();
     is_back_ = false;
     before_.begin();
     for (Sight& sight : sights_) sight.seen = false;
@@ -360,6 +365,14 @@ void Effects::end(const std::vector<Stand>& stands, int64_t time) {
         lamp.colour = lamp.colour * (rest * (2 - rest) * opened);
         lamp.halo *= rest;
         lamps_.push_back({glow.name, lamp, glow.weight * rest});
+    }
+    for (const Glow& glow : steady_) lamps_.push_back({glow.name, glow.lamp, glow.weight});
+    shots_.step(flown_);
+    for (const ShotLights::Light& shot : shots_.all()) {
+        constexpr float kWeight = 0.7f;  // in a lit room, as the game's own lamp has there
+        const float open = lighting_.room_at(static_cast<double>(shot.lamp.x), static_cast<double>(shot.lamp.y)).open;
+        const Lamp lamp = shots_.in(shot, open);
+        if (lamp.sum() > 0) lamps_.push_back({shot.name, lamp, kLeastWeight + (kWeight - kLeastWeight) * open, open * shot.there});
     }
 }
 

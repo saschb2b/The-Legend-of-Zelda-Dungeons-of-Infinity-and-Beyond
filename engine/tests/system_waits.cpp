@@ -76,8 +76,7 @@ Thing key(Program& program, SDL_Scancode place, int number) {
 }
 
 void send_mouse(bool down) {
-    SDL_Event event{};
-    event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    SDL_Event event = make_event(down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP);
     event.button.button = SDL_BUTTON_LEFT;
     event.button.x = event.button.y = 5;
     SDL_PushEvent(&event);
@@ -111,8 +110,7 @@ void check_touch(Program& program) {
     Input& input = program.input;
     const Controllers& controllers = input.controllers;
     const auto send = [&](SDL_FingerID number, Uint32 type, float x, float y) {
-        SDL_Event event{};
-        event.type = type;
+        SDL_Event event = make_event(type);
         event.tfinger.fingerId = number;
         event.tfinger.x = x / static_cast<float>(program.window.whole_width());
         event.tfinger.y = y / static_cast<float>(program.window.whole_height());
@@ -168,8 +166,7 @@ void check_touch(Program& program) {
 }
 
 void send_window(SDL_WindowEventID what) {
-    SDL_Event event{};
-    event.type = SDL_WINDOWEVENT;
+    SDL_Event event = make_event(SDL_WINDOWEVENT);
     event.window.event = static_cast<Uint8>(what);
     SDL_PushEvent(&event);
 }

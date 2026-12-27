@@ -34,6 +34,7 @@ struct Rooms {
         shot.flies = true;
         chain.strung = true;
         held.held = true;
+        pot.weighs = 1;
         plate.kind = ThingType::kPainted;
         sheet = graphics.add_texture({kSheet, kSheet, std::vector<uint8_t>(static_cast<size_t>(kSheet * kSheet) * 4, 255)});
         camera.aim(1);
@@ -74,7 +75,8 @@ struct Rooms {
         bool is_back = camera.x == there.x && camera.y == there.y && camera.rim() == there.rim();
         for (size_t i = 0; i < stands.size(); i++) {
             const Spot &a = stands[i].spot, &b = newest[i].spot;
-            is_back = is_back && a.y == b.y && a.z == b.z && a.aside == b.aside;
+            is_back = is_back && a.y == b.y && a.z == b.z && a.aside == b.aside && a.foot == b.foot;
+            is_back = is_back && stands[i].touch.y == newest[i].touch.y && stands[i].touch.air == newest[i].touch.air;
         }
         check(is_back, "after that everything is where the game has it");
         stands.clear();
@@ -99,7 +101,7 @@ struct Rooms {
 
     Graphics& graphics;
     int sheet = 0;
-    ThingType link, enemy, shot, chain, plate, held;
+    ThingType link, enemy, shot, chain, plate, held, pot;
     std::vector<Stand> stands;
     TiltedCamera camera;
     Stage stage;
@@ -217,6 +219,33 @@ void jump(Graphics& graphics) {
     });
 }
 
+// What the player heaves up comes higher over its place on the floor, from behind him to over his head, and so fast that anything else would have jumped. Its
+// shadow stays below it.
+void rise(Graphics& graphics) {
+    Rooms rooms(graphics);
+    const auto lift = [&](double x, double y, double air, int level) {
+        rooms.put(rooms.link, 1, 50, 80);
+        rooms.put(rooms.pot, 2, x, 70);
+        Stand& pot = rooms.stands.back();
+        pot.borne = true;
+        pot.level = level;
+        pot.spot.y = y;
+        pot.spot.foot = pot.touch.y = 70 + air;
+        pot.touch.air = air;
+    };
+    lift(50, 74, 3, kLevelUpper);
+    rooms.step();
+    lift(52, 80, 18, kLevelAboveUpper);
+    rooms.step(1, [&](double early, const std::vector<Stand>& newest) {
+        rooms.expect(1, newest, {-2 * early, -6 * early, 0}, "its place on the floor");
+        const Stand &now = rooms.stands[1], &there = newest[1];
+        check(is_same(now.spot.foot, there.spot.foot - 15 * early) && is_same(now.touch.air, 18 - 15 * early), "and how high it is over that");
+        check(is_same(now.touch.y - now.touch.air, there.touch.y - there.touch.air), "its shadow lies there");
+    });
+    lift(82, 80, 18, kLevelAboveUpper);
+    rooms.step(1, [&](double, const std::vector<Stand>& newest) { rooms.expect(1, newest, {0, 0, 0}, "but it does not glide through half of the room"); });
+}
+
 void shine(Graphics& graphics) {
     Rooms rooms(graphics);
     const auto show = [&](float x, bool other) {
@@ -332,6 +361,7 @@ int main() {
     graphics.set_window(16, 16);
     glide(graphics);
     jump(graphics);
+    rise(graphics);
     shine(graphics);
     fly();
     write();

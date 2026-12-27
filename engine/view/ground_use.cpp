@@ -116,7 +116,7 @@ GroundUse::GroundUse(const GroundPlan& ground, InSteps) : across_(ground.width()
 // The shortest ways between all doors, a little away from the walls
 bool GroundUse::step(const GroundPlan& ground) {
     if (next_ > doors_.size()) return false;
-    if (next_ + 1 < doors_.size()) return walk_from(next_++, ground), true;
+    if (next_ < only_doors_ && next_ + 1 < doors_.size()) return walk_from(next_++, ground), true;
     next_ = doors_.size() + 1;
     tread(ground);
     return true;
@@ -169,6 +169,10 @@ void GroundUse::find_doors(const GroundPlan& ground) {
             }
         }
         doors_.push_back(found[found.size() / 2]);
+    }
+    only_doors_ = doors_.size();
+    for (const int goal : ground.goals) {
+        if (std::find(doors_.begin(), doors_.end(), goal) == doors_.end()) doors_.push_back(goal);
     }
 }
 

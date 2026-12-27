@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -207,7 +208,7 @@ class GuideTests(unittest.TestCase):
                     picture = Image.new('RGB', (1280, 960), colours[0])
                     picture.paste(colours[1], (0, 0, 1280, 300))
                     picture.save(Path(folder, name))
-            with patch.object(world, 'slot', lambda name: contextlib.nullcontext()):
+            with patch.object(world, 'slot', contextlib.nullcontext):
                 steps, out = world.belongs(Path(folder))
         self.assertEqual([*steps], ['0', '1'])
         self.assertGreater(steps['1'], steps['0'])
@@ -407,6 +408,23 @@ class SkillTests(unittest.TestCase):
 
 
 class CheckTests(unittest.TestCase):
+    def test_checks_that_play_share_a_place(self):
+        taken, ran, names = [], [], ['diff', 'build', 'names', 'tests', 'strict', 'same', 'tour', 'rules']
+
+        @contextlib.contextmanager
+        def slot(line):
+            taken.append(line)
+            yield
+
+        checks = {name: (lambda since, name=name: ran.append(name) or (name != 'rules', [], ''), folders) for name, (_, folders) in changes.CHECKS.items()}
+        with (tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()),
+              patch.multiple(changes, CHECKS=checks, OUT=Path(folder), slot=slot, alone_in=lambda folder: contextlib.nullcontext(), fingerprint=lambda folders: 'as it is')):
+            self.assertEqual({name: 'wrong' if name == 'rules' else 'right' for name in names}, changes.run(names, None, False))
+            self.assertEqual((['diff', 'build'], sorted(names), ['build', 'long', 'short']), (ran[:2], sorted(ran), sorted(taken)))
+            ran.clear(), taken.clear()
+            changes.run(names, None, False)
+            self.assertEqual((['rules'], ['short']), (ran, taken), 'what was right is not done again')
+
     def test_the_table_names_files_and_checks_that_exist(self):
         known, table = files(), guide.checks()
         self.assertGreater(len(table), 7)
@@ -427,6 +445,13 @@ class CheckTests(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(changes.needed([name])[0], wanted.split())
         self.assertEqual(changes.needed([]), ([], []))
+
+    def test_who_shares_a_pc_leaves_the_strict_compilers_to_github(self):
+        for common, wanted in (('look', ['diff', 'tests']), ('', ['diff', 'tests', 'strict'])):
+            with self.subTest(common=common), patch.object(changes, 'git', lambda *words: common):
+                names, said = changes.left_to_github(['diff', 'tests', 'strict'])
+                self.assertEqual((wanted, bool(common)), (names, bool(said)))
+        self.assertEqual((['diff'], []), changes.left_to_github(['diff']))
 
     def test_kinds_of_rooms_are_found_in_what_the_stage_says(self):
         told = ', 0 start Castle_0 locked north, 3 dark, 12 gem pond dark hidden west'
@@ -468,6 +493,14 @@ class CheckTests(unittest.TestCase):
         self.assertLessEqual({'native_names'}, {*alone})
         self.assertEqual(with_game, ['library_files', 'library_system'])
         self.assertIn('library_data', others)
+
+    def test_who_plays_the_game_for_a_test_fills_its_memory(self):
+        """What was given back or never written looks like rubbish there at once, and not some day on a player's phone (engine/docs/TESTS.md)."""
+        others = {'leave_saves.py': 'plays older versions, to keep what they have saved'}
+        for folder in ('engine/tests', 'engine/tools', 'tests/platforms'):
+            for script in sorted((ROOT / folder).rglob('*.py')):
+                if script.name not in others and re.search(r"'--(saves|hidden)'", text(script)):
+                    self.assertTrue(re.search(r'\bfill_memory\(\)|\*\*FILLED\b', text(script)), f'{script.relative_to(ROOT)} plays with memory that nobody fills. It has to call fill_memory() first, like engine/tests/walks.py')
 
     def test_small_tests_are_found_by_themselves(self):
         found = small_tests.programs()
@@ -540,19 +573,72 @@ template <class T> struct L { enum { kThree }; };  // NO
         self.assertEqual(sorted(int(line.split(':')[1]) for line in found), [number for number, line in enumerate(parts['b.cpp'].split('\n'), 1) if 'NO' in line])
         self.assertTrue(any(line.startswith('engine/view/b.cpp:3: error: kOne hides the one of engine/view/a.h:2,') for line in found))
 
+    def test_who_reads_a_note_never_gets_half_of_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            note = Path(folder) / 'done.json'
+            shared.note_down(note, 'the old one')
+            with note.open() as reader:
+                shared.note_down(note, 'the new one')
+                self.assertEqual('the old one', reader.read())
+            self.assertEqual(['the new one'], [file.read_text() for file in Path(folder).iterdir()])
+
+    def test_only_what_is_really_built_waits_for_a_place(self):
+        taken, first = [], []
+
+        @contextlib.contextmanager
+        def slot(line):
+            taken.append(line)
+            yield
+
+        @contextlib.contextmanager
+        def lock(name, folder):
+            taken.append(name)
+            while first:  # somebody else was in the folder until now, and has built this
+                shared.note_down(folder / 'built.json', json.dumps({first.pop(): 'as it is'}))
+            yield
+
+        with tempfile.TemporaryDirectory() as folder:
+            done, tree = subprocess.CompletedProcess([], 0, '', ''), Path(folder)
+            with (patch.multiple(shared, slot=slot, lock=lock, needs=lambda *programs, why: None, original=lambda: tree, fingerprint=lambda folders, tree: 'as it is'),
+                  patch.object(shared.subprocess, 'run', return_value=done), contextlib.redirect_stderr(io.StringIO())):
+                (tree / 'build').mkdir()
+                (tree / 'build/beyond').touch()
+                shared.build(['build.ninja'], tree=tree)
+                self.assertEqual([], taken)  # to prepare a build takes some seconds
+                shared.build(['all'], tree=tree)
+                shared.build(tree=tree)
+                self.assertEqual(['folder', 'build'], taken, 'the game is one of all')
+                first.append('test_view_wind')
+                shared.build(['test_view_wind'], tree=tree)
+                self.assertEqual(['folder', 'build', 'folder'], taken)
+                shared.build(['test_view_wind'], tree=tree)
+                self.assertEqual(3, len(taken))
+
+    def test_who_is_alone_in_a_folder_does_not_wait_for_themselves(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with shared.alone_in(Path(folder)):
+                with shared.alone_in(Path(folder)):
+                    pass
+                self.assertIsNone(shared.free_place([f'{folder}/folder1']))
+            with shared.free_place([f'{folder}/folder1']) as free:
+                self.assertTrue(free)
+
     def test_places_for_heavy_work_are_shared(self):
         inside, most, count = [], [], threading.Lock()
 
         def work():
-            with shared.lock('try', 2, Path(folder)):
+            with shared.lock('try', ['try1', 'try2'], Path(folder)):
                 with count:
                     inside.append(1)
                     most.append(len(inside))
-                done.wait(0.05)
+                    if len(inside) > 1:
+                        together.set()
+                together.wait(20)  # on a busy PC the second one may come late
+                done.wait(0.05)    # a third one would come in now
                 with count:
                     inside.pop()
 
-        done = threading.Event()
+        done, together = threading.Event(), threading.Event()
         with tempfile.TemporaryDirectory() as folder:
             threads = [threading.Thread(target=work) for _ in range(6)]
             for thread in threads:
@@ -560,6 +646,82 @@ template <class T> struct L { enum { kThree }; };  // NO
             for thread in threads:
                 thread.join()
         self.assertEqual((len(most), max(most)), (6, 2))
+
+    def test_every_checkout_has_one_turn_at_a_time(self):
+        order = []
+
+        def work(name):
+            with shared.lock('try', folder=Path(folder), turns=True):
+                order.append(name)
+
+        def is_taken(file):
+            with shared.free_place([file.name]) or contextlib.nullcontext() as free:
+                return not free
+
+        def stands(line, others):
+            with open(Path(folder, line), 'w') as file:
+                late = time.monotonic() + 20
+                while time.monotonic() < late and not (shared.queue_of(file) if others else is_taken(file)):
+                    time.sleep(0.01)
+
+        with tempfile.TemporaryDirectory() as folder:
+            threads = []
+            with shared.lock('try', folder=Path(folder)):
+                for checkout, name, line, others in (('one', 'its first', 'try-queue', 0), ('one', 'its second', 'try-of-one', 1), ('two', 'of another', 'try-queue', 1)):
+                    with patch.object(shared, 'ROOT', Path(checkout)):
+                        threads.append(threading.Thread(target=work, args=(name,)))
+                        threads[-1].start()
+                        stands(line, others)
+            for thread in threads:
+                thread.join()
+        self.assertEqual(['its first', 'of another', 'its second'], order)
+
+    def test_what_is_short_does_not_wait_behind_what_is_long(self):
+        games, short, long = ({*shared.LINES[name]} for name in ('first', 'short', 'long'))
+        self.assertLessEqual(short | long, games)
+        self.assertTrue(short - long)
+        self.assertTrue(long)
+
+    def test_short_games_keep_their_place(self):
+        taken, places, work = [], [], lambda job: self.assertTrue(shared.has_place()) or places.append(threading.get_ident()) or job * 2
+
+        @contextlib.contextmanager
+        def lock(name, *_, **__):
+            taken.append(name)
+            yield
+
+        def everywhere(work, jobs):
+            before = {*threading.enumerate()}
+            try:
+                return shared.everywhere(work, jobs)
+            finally:
+                late = time.monotonic() + 20
+                while {*threading.enumerate()} - before and time.monotonic() < late:
+                    time.sleep(0.01)  # one row may still come when nothing is left
+
+        with patch.multiple(shared, lock=lock, say=lambda *_: None, has_room=lambda: True), patch.dict(os.environ):
+            for name in ('HAS_PLACE', 'FIRST'):
+                os.environ.pop(name, None)
+            self.assertEqual([2, 4, 6, 8, 10, 12], everywhere(work, range(1, 7)))
+            self.assertEqual({'short'}, {*taken})
+            self.assertLessEqual(len(taken), shared.ROWS)
+            taken.clear()
+            with patch.object(shared, 'KEEPS', 0):  # and give it back in time
+                self.assertEqual([2, 4, 6, 8, 10, 12], everywhere(work, range(1, 7)))
+            self.assertEqual(['short'] * 6, taken[:6])
+            with self.assertRaises(ZeroDivisionError):
+                everywhere(lambda job: job // 0, range(9))
+            self.assertEqual([], everywhere(work, []))
+            taken.clear()
+            here, joined = threading.get_ident(), threading.Event()
+            with shared.slot('long'):  # one of the rows is whoever has a place already
+                with shared.slot():
+                    self.assertEqual(['long'], taken)
+                self.assertTrue(all(everywhere(lambda job: joined.set() or True if threading.get_ident() == here else joined.wait(20), range(40))))
+            places.clear(), taken.clear()
+            with patch.dict(os.environ, HAS_PLACE='1'):  # everything that a command in a place starts goes on in it
+                everywhere(work, range(4))
+            self.assertEqual(([], {threading.get_ident()}), (taken, {*places}))
 
 
 class OriginalTests(unittest.TestCase):

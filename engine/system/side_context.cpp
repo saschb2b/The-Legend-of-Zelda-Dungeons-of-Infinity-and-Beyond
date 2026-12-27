@@ -1,0 +1,67 @@
+#include "system/side_context.h"
+
+#include <type_traits>
+
+#include "system/window.h"
+
+namespace beyond {
+
+namespace {
+
+constexpr unsigned kEmbedded = 0x30A0;  // the API of OpenGL ES
+constexpr int32_t kSurfaceType = 0x3033, kPbuffer = 1, kRenderable = 0x3040, kVersion2 = 4, kRed = 0x3024, kGreen = 0x3023, kBlue = 0x3022;
+constexpr int32_t kWidth = 0x3057, kHeight = 0x3056, kVersion = 0x3098, kEnd = 0x3038;
+
+}  // namespace
+
+bool SideContext::Egl::load() {
+    bool complete = true;
+    const auto find = [&](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(Window::find_function(name));
+        complete = complete && function;
+    };
+#define BEYOND_FIND(name) find(name, "egl" #name)
+    BEYOND_FIND(GetCurrentDisplay);
+    BEYOND_FIND(QueryAPI);
+    BEYOND_FIND(BindAPI);
+    BEYOND_FIND(ChooseConfig);
+    BEYOND_FIND(CreatePbufferSurface);
+    BEYOND_FIND(CreateContext);
+    BEYOND_FIND(MakeCurrent);
+    BEYOND_FIND(DestroyContext);
+    BEYOND_FIND(DestroySurface);
+    BEYOND_FIND(ReleaseThread);
+#undef BEYOND_FIND
+    return complete;
+}
+
+// Where the window has its context from somebody else there may be such functions all the same, but no display.
+bool SideContext::open() {
+    display_ = egl_.load() && egl_.QueryAPI() == kEmbedded ? egl_.GetCurrentDisplay() : nullptr;
+    return display_ != nullptr;
+}
+
+// The same version as the window asks for: a driver gives the newest one that goes with it, so both get the same.
+bool SideContext::enter() {
+    const int32_t wanted[] = {kSurfaceType, kPbuffer, kRenderable, kVersion2, kRed, 8, kGreen, 8, kBlue, 8, kEnd};
+    const int32_t size[] = {kWidth, 1, kHeight, 1, kEnd}, version[] = {kVersion, 2, kEnd};
+    void* config = nullptr;
+    int32_t count = 0;
+    if (!display_ || !egl_.BindAPI(kEmbedded) || !egl_.ChooseConfig(display_, wanted, &config, 1, &count) || count == 0) return false;
+    surface_ = egl_.CreatePbufferSurface(display_, config, size);
+    context_ = egl_.CreateContext(display_, config, nullptr, version);
+    if (surface_ && context_ && egl_.MakeCurrent(display_, surface_, surface_, context_)) return true;
+    leave();
+    return false;
+}
+
+void SideContext::leave() {
+    if (!display_) return;
+    egl_.MakeCurrent(display_, nullptr, nullptr, nullptr);
+    if (context_) egl_.DestroyContext(display_, context_);
+    if (surface_) egl_.DestroySurface(display_, surface_);
+    egl_.ReleaseThread();
+    display_ = surface_ = context_ = nullptr;
+}
+
+}  // namespace beyond

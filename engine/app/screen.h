@@ -1,8 +1,10 @@
 // The way of a finished picture to the display.
 //
 // Usually the game draws right into the window. Two things need more: a display that is built in on its side gets the picture
-// turned, and a display that is faster than the game gets the same picture several times. For both the picture is kept in a
-// texture. A display with HDR has a way of its own (hdr_picture.h).
+// turned, and a display that is faster than the game gets the same picture several times. For both the game draws into a texture,
+// and that is painted over the window as often as it is needed. So a picture and its repetition take the same way and cannot differ.
+// Nothing is ever copied out of the window to be shown again: on a Radeon with Windows 11 such copies came back brighter than the
+// picture was, and the title flickered white. A display with HDR has a way of its own (hdr_picture.h).
 //
 // These functions use OpenGL and leave its state changed. Code that remembers the state itself has to be told: call them between
 // Graphics::suspend() and resume().
@@ -33,9 +35,12 @@ public:
     std::string driver() const { return text(gl::kVersion); }
     const char* language() const { return gl_.takes_es_shaders ? "GLSL ES 1.00" : "GLSL 1.20"; }  // that shaders are given to it in
 
+    // Whether the pictures after this one may have to be shown again.
+    void keep(bool on) { keeps_ = on; }
     // Before anybody draws something of a picture: follows the window's size and binds the framebuffer to draw into, which can be another one in the
     // next picture.
     void begin();
+    void clear();  // makes all of it black, where nobody else draws anything
     uint32_t framebuffer() const { return bound_; }
     // Whether colours that go on above 1 are brighter than white there, because the display has HDR.
     bool is_bright() const { return hdr_.is_on(); }
@@ -45,8 +50,7 @@ public:
     Pixels read();
     WidePixels read_light() { return hdr_.read_light(); }  // and what a display with HDR gets of it
     int count_wrong() const { return hdr_.count_wrong(); }  // pixels of that which are no colour
-    // Shows the picture. With `keep` it can be shown again afterwards.
-    void show(bool keep);
+    void show();
     // Shows the last picture once more, if it was kept. False if not.
     bool show_again();
     // Waits until the graphics chip has drawn everything that it was told to.
@@ -55,12 +59,12 @@ public:
 
 private:
     std::string text(uint32_t what) const;
-    void resize();
+    bool resize();
     void paint(uint32_t texture);
+    void make_opaque();
 
     Window* window_ = nullptr;
     OpenGL gl_;
-    void(BEYOND_GL_CALL* copy_)(uint32_t target, int level, int to_x, int to_y, int x, int y, int width, int height) = nullptr;
     void(BEYOND_GL_CALL* finish_)() = nullptr;
     void(BEYOND_GL_CALL* flush_)() = nullptr;
     uint32_t window_framebuffer_ = 0;  // 0 on most systems
@@ -69,8 +73,12 @@ private:
     int turn_place_ = -1;
     uint32_t texture_ = 0, framebuffer_ = 0;
     int width_ = 0, height_ = 0;       // of the texture
+    bool can_paint_ = false;           // The driver can draw into it.
+    bool is_among_windows_ = false;    // Others may lie behind it.
     bool turned_ = false;
-    bool kept_ = false;
+    bool keeps_ = false;
+    bool is_aside_ = false;            // This picture is drawn into the texture.
+    bool kept_ = false;                // The texture has the picture that was shown last.
     bool begun_ = false;               // a picture that is not shown yet
     HdrPicture hdr_;
 };

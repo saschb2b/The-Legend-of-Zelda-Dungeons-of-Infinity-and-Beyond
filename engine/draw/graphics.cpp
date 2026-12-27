@@ -86,13 +86,14 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
         if (shaders_[i].noted_in + kLately > submits_) again_.push_back(static_cast<int>(i));
         shaders_[i].lose();
     }
+    programs_.take_ready();
     std::vector<size_t> surfaces;
     for (size_t slot = 1; slot < textures_.size(); slot++) {
         Texture& texture = textures_[slot];
         if (texture.framebuffer) surfaces.push_back(slot);
         texture.name = texture.framebuffer = 0;
     }
-    for (Block& block : blocks_) block.buffer = 0;
+    for (Block& block : blocks_) block.buffer = block.order = 0;
     sent_ = {};
     own_matrices_sent_ = 0;
     std::fill(std::begin(buffer_sizes_), std::end(buffer_sizes_), size_t{0});
@@ -140,9 +141,11 @@ bool Graphics::prepare_again() {
 
 void Graphics::stop() {
     if (!own_program_) return;
+    forget_programs();
     for (size_t slot = 1; slot < textures_.size(); slot++) delete_texture(slot);
     for (const Block& block : blocks_) {
         if (block.buffer) gl_.DeleteBuffers(1, &block.buffer);
+        if (block.order) gl_.DeleteBuffers(1, &block.order);
     }
     for (const Removed& one : later_) {
         if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
@@ -277,7 +280,13 @@ void Graphics::set_blend_factors(int source, int target, int source_alpha, int t
                                      gl::kOneMinusTargetColour, gl::kSourceAlphaSaturate};
     const int numbers[] = {source, target, source_alpha, target_alpha};
     for (int i = 0; i < 4; i++) state_.factors[i] = kFactors[std::clamp(numbers[i], 1, 11) - 1];
+    state_.most = 0;
     changed_ = true;
+}
+
+void Graphics::set_blend_most() {
+    set_blend_factors(2, 4, 2, 6);
+    state_.most = gl_.keeps_most ? 1 : 0;
 }
 
 void Graphics::set_alpha_mark(float mark) {
@@ -368,6 +377,7 @@ Shader* Graphics::working_shader(int shader) {
 void Graphics::end_shader(Shader& shader) {
     if (shader.program) sent_.program = shader.program;
     if (const Shader* const original = working_shader(shader.original)) shader.share_with(*original);
+    if (gl_.mixes_uniforms) find_switches(shader);
 }
 
 // Android does it, and Mesa does, but not on the Switch. AMD's own driver for Windows does it too, and is slow with what it gave out: with our file every
@@ -394,6 +404,19 @@ Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string
     return keeps_programs() ? Keeping::kHere : Keeping::kBySystem;
 }
 
+void Graphics::take_over(Graphics& other) {
+    for (Shader& shader : other.shaders_) {
+        if (shader.condition != Shader::kReady) continue;
+        programs_.add_ready(shader.key_in(other.gl_), shader.program);
+        shader.lose();
+    }
+}
+
+void Graphics::forget_programs() {
+    for (const uint32_t program : programs_.take_ready()) gl_.DeleteProgram(program);
+    programs_.close();
+}
+
 Graphics::Prepared Graphics::count_prepared() const {
     Prepared count;
     for (const Shader& shader : shaders_) {
@@ -408,6 +431,17 @@ int Graphics::count_under_way() const {
     return static_cast<int>(std::count_if(shaders_.begin(), shaders_.end(), [](const Shader& shader) { return shader.is_under_way(); }));
 }
 
+bool Graphics::finish_shaders() {
+    bool goes_on = false;
+    for (Shader& shader : shaders_) {
+        if (!shader.is_under_way()) continue;
+        shader.prepare(gl_, programs_, false);
+        if (shader.is_done()) end_shader(shader);
+        else goes_on = true;
+    }
+    return goes_on;
+}
+
 void Graphics::clear_uniforms(int shader) {
     if (shader < 0) return;
     shaders_[index(shader)].clear();
@@ -416,9 +450,10 @@ void Graphics::clear_uniforms(int shader) {
 
 bool Graphics::prepare_shader(int shader) {
     if (is_prepared(shader)) return false;
+    if (shaders_[index(shader)].is_done()) return prepare_settled(shader);
     Shader& one = shaders_[index(shader)];
     // What it was made from comes first, because it takes over that one's uniforms.
-    if (!is_prepared(one.original)) return prepare_shader(one.original);
+    if (one.original >= 0 && !shaders_[index(one.original)].is_done()) return prepare_shader(one.original);
     const bool worked = one.prepare(gl_, programs_, false);
     if (one.is_done()) end_shader(one);
     return worked;
@@ -568,7 +603,10 @@ void Graphics::draw_part(int block, uint32_t first, uint32_t quads, int texture)
     if (quads == 0) return;
     Block& one = blocks_[index(block)];
     one.used = submits_;
-    if (!one.buffer) fill(one, one.copy.data(), one.copy.size());
+    if (!one.buffer) {
+        fill(one, one.copy.data(), one.copy.size());
+        put_in_order(one, one.order_copy);
+    }
     Command* command = &note(Command::kBlock, readable(texture));
     if (command->count > 0) {
         if (command->block == block && command->first + command->count == 4 * first) {

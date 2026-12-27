@@ -86,4 +86,5 @@ function NovaContextDraw(layout, status_left) {
     draw_set_alpha(alpha * motion.alpha);
     NovaPromptDraw(prompt.binding, "", prompt.icon_x, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
     draw_set_alpha(alpha);
+    NovaTouch_Sign(prompt.binding, text_x, prompt.y - prompt.size / 2, prompt.icon_x + prompt.size - text_x, prompt.size);
 }

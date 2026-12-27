@@ -16,6 +16,7 @@ A wish can need several rows of this table. The three skills, `look`, `engine` a
 | --- | --- | --- |
 | Whatever one sees | Always `picture` `world` `judge` `stage`, and its topic: `materials` `light` `water` `plants` `weather` `figures` `effects` `dungeons` `ground` `floors` `village` `moments` | The section of that topic in [VIEW.md](../engine/docs/VIEW.md) |
 | - hearts, messages, hints, menus, map | the same with `interface` `discovery` `decisions` | [INTERFACE.md](../engine/docs/INTERFACE.md), [MENUS.md](../engine/docs/MENUS.md) |
+| - something solid: another one, a better one, one that is there twice | the same with `bodies` `materials` | |
 | - the title, the logo | the same with `title` | |
 | Rules, items, enemies, shops, saves, texts | `scripts` `discovery` `decisions` | Rules, balance and controls: ask first |
 | A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
@@ -26,7 +27,7 @@ A wish can need several rows of this table. The three skills, `look`, `engine` a
 | Several agents at once, and the next pull request from what they have finished | `checks` `pull` | The skill `parts` |
 | A release | `release` | |
 
-**Checkouts.** Several agents work in checkouts of their own (`git worktree add`). All of a clone share `.build/shared` of the main one: the original game, the compiler's cache, older programs to compare with, and the places for heavy work. Three builds, one emulator of a phone and games for three eighths of the processors run at the same time on one PC, everybody else waits for their turn. A long check takes two thirds of the places for games at most, one game after the other in each. The tools do that by themselves. So start nothing heavy beside them: `tools/beyond.py run COMMAND …` is for what has no command of its own, `run --build` for a long build, `run --phone` for the emulator. Nothing that holds a place waits for new work. `FIRST=1` before a command finds two places more for games. It is only for what everybody waits for. Everything that a checkout makes is in its `build/`, which git ignores. `clean` says what of older work can go.
+**Checkouts.** Several agents work in checkouts of their own (`git worktree add`). All of a clone share `.build/shared` of the main one: the original game, the compiler's cache, older programs to compare with, and the places for heavy work. On one PC run builds for five sixteenths of the processors at the same time, games for five eighths, and one emulator of a phone. Everybody else stands in line. A checkout has one turn at a time: its second command waits behind the first one of all others, so put scenes that belong together into one. One turn is one build with its tests, or games for a quarter of an hour. The tools do that by themselves, and a long check keeps its places for some minutes. So start nothing heavy beside them: `tools/beyond.py run COMMAND …` is for what has no command of its own, `run --build` for a long build, `run --phone` for the emulator. With `LIMIT=SECONDS` above 900 it stands in the line for what is long. What a command in a place starts runs in the same one. `FIRST=1` before a command finds some places more. It is only for what everybody waits for. Everything that a checkout makes is in its `build/`, which git ignores. `clean` says what of older work can go.
 
 ## Stage: any moment of the game as a picture or a film
 
@@ -67,6 +68,30 @@ python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece
 - `tell 11` measures everything in the rooms of a floor here and in the flat view, and shows what is harder to see here, or easier. `--before` tells only what has become worse.
 - `--kinds` of `shot` and `gallery` lays beside a picture what everything on it is, each kind of thing in one plain colour ([VIEW.md](../engine/docs/VIEW.md#what-belongs-together)).
 - `play 9:15` opens the game for a person.
+
+## Bodies: every solid thing of the view on one page
+
+`python3 tools/beyond.py bodies` writes `build/bodies/index.html`, and all of them on one picture, `all.png` beside it. The page opens from the disk and needs nothing else. Each body is there once, alone and in plain light: a model that turns under the mouse, all sides, its states, the game's drawing of it, the file and the function that build it, its triangles, on which floors it stands and how often, and what a machine finds wrong with it. It has the back there that the game only builds for an eye that goes around it (`engine/view/all_around.h`). The page draws itself with the functions of the game, so it is never out of date. It shows the game's drawings: it stays on this PC and goes into no pull request.
+
+Not there is what only the graphics processor paints: windows, meadows with their mushrooms, water, fire and the screens of the machines. Nor are the trees of the title and the stair between two floors, which are stages of their own.
+
+```sh
+python3 tools/beyond.py bodies throne               # the thrones in a few lines, and all their sides on build/bodies/found.png
+python3 tools/beyond.py bodies castle/              # so all of an area is on one sheet, too, for whoever cannot turn the page
+python3 tools/beyond.py bodies add_ring             # everything that this function has a part in
+python3 tools/beyond.py bodies throne --rooms       # also pictures of where it stands, with light: the original, today, the smallest quality
+python3 tools/beyond.py bodies weathercock --films  # and two seconds of it as it moves there
+python3 tools/beyond.py bodies --base origin/main   # what looks different from there, before and after: build/bodies/changed.html
+```
+
+- **Look there before you build something.** `all.png` shows at a glance what there is. `Parts` on the page has every function that builds, what its comment says, and all bodies that it has a part in. A part that exists is used and not made a second time. `Much like another one` there lists the functions that somebody has copied, `The same words in several files` the small helpers that are there again, `Two for the same drawing` those that build what the game draws with the same lines.
+- **Beside the original.** `Original and today` at the top of the page puts what the game draws beside what stands there now, for all bodies of which somebody has taken pictures with `--rooms`. `Best and smallest quality` does the same with these two.
+- **What a change reaches** is the same list: whoever changes a part looks at all of its bodies, with `--base`.
+- **A new body** is on the page by itself if one of the view's tables has it (`pieces.h`, `forms.h`, `village_models.h` …). What has no table gets a few lines in `engine/catalogue/`. It needs a name in `engine/catalogue/names.cpp`: where one meets it and what it is, like `castle/blue-throne`. A name never changes, because notes and pull requests use it.
+- **Notes of your own** stand beside a body if they are in `build/bodies-notes/notes.json`: `{"castle/door": {"today": "good", "around": "weak", "notes": ["it has no back"]}}`. `today` is what one sees in the game, `around` how it looks from all sides, each `good`, `weak` or `wrong`. The page can put the weakest first.
+- **The small test `catalogue_bodies`** goes through all of them. It fails if one has no name, hovers over its ground, reaches out over its drawing, has a pattern drawn out to stripes, has more faces than one can see, or if one sees into it, in the game or from any other side. What was so before is in `engine/tests/known_bodies.h`, which only gets shorter: `beyond.py bodies --mended` takes off what you have repaired. If a merge meets a conflict there, take either file and call it again. `build/test_catalogue_bodies tell throne` prints the numbers.
+
+The first time it builds a program of its own, and the page is there. Then it goes through every room of four adventures, one of them at Christmas, and adds where each body stands: half an hour on a busy PC. After that a change takes a minute, and without one a question takes seconds. `--count` goes through them again, if other things stand there than before.
 
 ## Places: which floor and room has what
 
@@ -133,7 +158,7 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 
 - **What is right** says the recording of GameMaker's own player, then GameMaker's manual. What is only believed is marked *assumed* in the documents.
 - **The recordings** hold parts of the game, so they are never in the repository. `python3 tools/beyond.py check cases` finds them, or says that they are not here (`BEYOND_REFERENCE` names a place). Then say in the pull request that the cases were not run.
-- **Compilers.** GCC 15 takes things that GitHub's Clang 18 and GCC 13 refuse: names that hide others, a list without a name that is gone before the loop over it begins. `build` finds most of that within seconds, `strict` builds with these very compilers in some minutes. Handhelds are built with GCC 10, 32 bits, Windows and the browser count as well.
+- **Compilers.** GCC 15 takes things that GitHub's Clang 18 and GCC 13 refuse: names that hide others, a list without a name that is gone before the loop over it begins. `build` finds most of that within seconds, `strict` builds with these very compilers. That takes long, so where several share a PC (`git config beyond.common`) a `check` without names leaves it to GitHub. Handhelds are built with GCC 10, 32 bits, Windows and the browser count as well.
 - **Memory.** After changes in `script/`, `world/` or the building of models build once with `-DBEYOND_CHECKS=ON` in a folder of its own and run the scene or `engine/tools/random_play.py` with it. Then delete the folder.
 - **Time.** After changes in `view/`, `library/` or what is done between two pictures let the game play itself: `python3 -B engine/tools/soak.py`. It is the only test with a real, uneven clock, and says where a program hangs.
 - **Weak handhelds** decide how much something may cost. A Cortex-A35 takes about 15 times as long as this PC.
@@ -156,7 +181,7 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 2. **Look for the first wrong step**, not for the last: `--do "STEP state"` says what the game thinks, `log.txt` has the script errors with their chain of calls.
 3. **Whose is it?** With `--quality 0` it is not the view. With `--before` it is not this change. With `--with=--interpret` in `engine/tools/check.py` it is not the compiler.
 4. **What only happens in motion**, a jump, a flicker, something that comes too late, is found by `film`, which names the steps.
-5. **Crashes at random** are memory: a build with `-DBEYOND_CHECKS=ON` (key `engine`) names the line.
+5. **Crashes at random** are memory: a build [with the sanitizers](../engine/docs/TESTS.md#with-the-sanitizers) names the line.
 6. **Specks that differ from run to run**, on one kind of graphics chip only and none with `LIBGL_ALWAYS_SOFTWARE=1`, are a value that nobody sets, or a division by nothing. `twice` finds them and marks the pixels. Colour those whose value is not a number (`!(x >= 0.0)`), then look for a variable outside of `main` that is only set in one branch. Every such variable gets a value where it is declared.
 7. **Then a test** that fails without the correction, where a program can tell (key `tests`).
 
@@ -171,6 +196,7 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 | A number of the game: damage, steps, pixels, prices, amounts, odds, who may what | A line in `engine/tests/rules/GROUP.txt`. `--write` writes them all, and `git diff` then says what has changed | `engine/tests/rules.py build/beyond build/stage/beyond.pack ORIGINAL [GROUP]`, 20 seconds |
 | Ways, keys, fights, a floor or the whole game as one plays it | `engine/tests/whole_game.py`, with somebody who plays by himself | `engine/tests/whole_game.py build/beyond build/stage/beyond.pack ORIGINAL`. One floor: `shot … --at 8 --do "300 auto play" --shots 9000` |
 | Texts, prices and names over the picture | `engine/tools/stage/scripts/NovaUICheck.gml` | `shot … --do "215 call NovaUI_Check"` |
+| What stands at the picture, in windows of other shapes | `engine/tools/stage/scripts/NovaShapeCheck.gml` | `engine/tests/every_window.py build/beyond build/stage/beyond.pack ORIGINAL`, with `--size 1280x1440` for one |
 
 How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it into the pull request.
 
@@ -227,27 +253,28 @@ When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.m
 
 ## Decisions: what the owner has settled about controls and pages
 
-Keep these unless the requested change revises them. Look and size of pages are in the key `interface`.
+Keep these unless the requested change revises them. Look and size of pages: key `interface`.
 
 - **By the letters:** A interacts and confirms. B swings the sword and closes. X uses the item, Y opens the map. That is what stands on the controller in the player's hands. The places of the SNES are an option. Shop entry uses A. B closes without submitting or buying.
 - **Keys:** W, A, S, D walk, J, K, L are B, A, X, and all keys of the original work besides them (`NovaKeys.gml`). A sign names the one in use. K and Alt take the marked answer, J and Escape say no.
 - **Up and down win:** a press between two directions never changes a setting.
 - **Fixed buttons:** Confirm, Back and Pause in menus are the verbs `nova_confirm`, `nova_back` and `menu_access`. Remapping never moves them. The other buttons of a page follow the player, unless that is one of these three: then X, or L and R, stand in (`NovaPageButton.gml`). The remapper changes one action, swaps on conflict and marks what differs from `__input_config_verbs()`.
-- **Hints** show the button that is bound now. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. The word stands before the button, A comes before B. No text names a button by its letter or says where it lies. In the HD-2D view all hints stand on the same strip of glass, that for a thing at that thing and all others in the lower right corner. L and R stand beside the heading of a page. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
-- **Glyphs** are Kenney's *Input Prompts*, Double, always those of the controller in use, with their names, checksums and licence. They are never redrawn or replaced by inventions.
+- **Hints** show the button that is bound now. A hint is one word and its button, no sentence, and a row has three at most. What the cross does is not named, except how one leaves a machine. No text names a button by its letter or says where it lies. In the HD-2D view all stand on the same strip of glass, at their thing or at the lower right. Over the game a hint goes after its button was used twice, and comes back while Link stands still (`NovaKnown.gml`).
+- **Glyphs** are Kenney's *Input Prompts*, Double, always those of the controller in use, with their names, checksums and licence. They are never redrawn or replaced.
 - **The drawing of the controller** in the options is our own: quiet, every button in its place, nothing traced, no makers' signs or names.
 - **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
 - **First choice:** what the player has asked for, as in the original. Never dropping, deleting, starting over, quitting with a loss, giving away hearts or magic.
-- **One Options screen** for the main and the pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
-- **A new adventure** begins with one press, and the page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]`.
+- **One Options screen** for main and pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
+- **A new adventure** begins with one press, the very first one with the first touch on the title. The page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest.
 - **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
-- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game then brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost.
-- **The picture:** the whole 256x224 playfield with its 4:3 shape on every screen. The camera is never widened, because rooms are exactly one screen. Square pixels and whole steps are options.
+- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost.
+- **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, but nothing that helps. Options: square pixels, whole steps.
+- **In every window** what a player looks at in a fight stands at the picture, never in the corners ([INTERFACE.md](../engine/docs/INTERFACE.md#in-every-window)).
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
-- **Side panels** stand beside the picture where they fit and open there by themselves. Elsewhere the status button lets them come in over it, and they start closed.
+- **Side panels** stand beside or below the picture where they fit. Elsewhere the status button lets them come in over it, and they start closed.
 - **Arcade machines** have their own screen effect. The CRT effect is CRT-Lottes and belongs to the flat view.
 - **Balance** is the game's own. The likeness to the SNES game is chosen case by case: keep combat balance, spin, hitboxes and protection after damage unless the user requests changes. What follows it is in [game/README.md](../game/README.md#where-it-comes-from).
-- **3.0 starts clean** (25 December 2026: "there are no players yet"). Nothing that we publish is there for a version before `v3.0.0-beta.1`, no name, file, folder or step. From that one on saves and updates count: each version goes on with the saves of the one before.
+- **3.0 starts clean** (25 December 2026: "there are no players yet"). Nothing that we publish is there for a version before `v3.0.0-beta.1`, no name, file, folder or step. From that one on each version goes on with the saves of the one before.
 
 ## Platforms: handhelds, PCs, phones and the browser
 
@@ -264,6 +291,7 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
   | Handhelds: the smallest, and those for reference | `640x480`, `1280x960`, `1920x1080` |
   | Other handhelds, between 8:7 and 16:9 | `1240x1080`, `1620x1080`, `1920x1152`, `2560x1440` |
   | A square one, a PC, a very wide window | `720x720`, `2880x1920`, `2560x1080` |
+  | A high monitor, or a window over half of a wide one | `1280x1440` |
   | A phone held across and upright | `2400x1080`, `1080x2400`, each with `-- --touch 3` |
   | One with a notch | `2532x1170` with `-- --touch 3:141:0:141:63` |
   | A tablet | `2048x1536` with `-- --touch 2` |

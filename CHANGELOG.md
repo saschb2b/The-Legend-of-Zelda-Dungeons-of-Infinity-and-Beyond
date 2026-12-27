@@ -6,6 +6,139 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.5 (2026-12-28)
+
+The first floor of the dungeons goes on above its walls: Hyrule Castle is a hall now, with the storm behind its tall windows. Flames rise, tear and lean away when you run past, and every one of them throws shadows of its own. The trees of the forest are old, with bark, roots and moss, wood has a grain, and what Link lifts is in his hands at last. Forest, village and the land behind a dungeon's walls fill a screen of any shape. The first title comes in the quality that your device can do, and every gamepad plays on Android. This is the fifth pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.5.md) has pictures and says what is not in it yet, and beta.2, beta.3 and beta.4 find it by themselves.
+
+### Highlights
+
+- **The castle is a hall.** In the HD-2D view the walls of the first floor go on where they used to end: columns, niches and long cloths rise into the
+  dark, and around the rooms lies solid stone instead of black. Tall windows let the storm in. Its cold light lies on the slate with the rain running down
+  in it, and now and then the clouds flash far away. Cracks and hidden doors are as easy to find as before.
+- **Fire burns.** In the HD-2D view flames rise, tear into licks and are gone, and no two of them are alike: a small calm drop on a candle, two fires on
+  a lamp at the wall, tongues over the coals of a bowl, low flames around the kettle of a hearth, torches that the storm presses down to their rim.
+  Their light goes with them. When a flame ducks, the wall behind it gets darker for a moment, and the room as a whole stays calm. Run past a bowl or
+  strike beside it, and its fire leans away. A torch that you light grows out of a spark.
+- **Every fire throws shadows of its own now.** Between two torches you have two, each as strong as its light is there, and they cross each other, climb walls and tables and get longer as you walk away.
+  They move with the light as well: around a turning bar of fire, behind a shot or a bomb, below a rocket over the village, and past every coffin that you carry your lamp by.
+- **The trees of the forest are old.** In the HD-2D view they stand on thick roots that wind, swell and dive into the ground, with bark that has plates and
+  deep furrows, moss, here and there ivy or fungus. The light of Link's lamp wanders over them, and in the rain they shine. The trees of the title
+  and the tubs of Rebel Village have such wood, too.
+- **What Link lifts is in his hands.** In the HD-2D view a pot floated up beside him. Now he grips it, pulls it against himself and heaves it over his head,
+  and it goes with his arms. So it is with skulls, bushes, bombs, orbs and chickens, and when he puts something down.
+- **Link's lantern hangs at the back of his belt.** From behind you see all of it, and from the front it shines beside his leg. In rooms that are light it
+  burns low. He no longer seems to hold it in his hand while he strikes or raises his shield.
+- **Wood looks like wood.** In the qualities High and Best of the HD-2D view the palisade, fences, the eaves of the houses, shelves, barrels, tables and
+  the beams and log bridges of the mines have a grain that runs along each piece, with a knot here and there, and rings where a log is cut off. In winter
+  snow lies on every rail of a fence.
+- **The world fills your whole screen, whatever its shape.** On a wide, a square or an upright display the place goes on to every edge, where black
+  bars were: the forest beside the path, the village, halls and caves far away. The room is as large as before and always whole, the game plays exactly
+  as before, and nothing out there gives away what comes next. A slow device keeps the bars and its speed.
+- **Hearts and the map have a good place in every window.** In a square or a high one, and on a phone that is held upright, hearts, magic and
+  counters stand right above the picture and cover nothing of the room any more. What you wear and have found, the small map and the floors lie
+  below it, all at once. On a very wide one they stand beside the picture and no longer at the ends of the screen. Messages go down below the
+  picture where there is room.
+- **Menus use the height of a square or high window.** The pause menu, the options and the list of buttons show more rows at once, also on a phone
+  that is held upright. The rooms on the map and the board of the game of chess are larger, and in a window of 8:9 the things in your bag are, too.
+- **The title and the main menu use all of a high or square window.** On an upright monitor, a square handheld and a phone held upright the name stands large at the upper edge, the hints stand at the lower one and the menu between them. On a phone all of its lines are in sight at once, and nothing covers the hero or the light in the castle's gate any more.
+- **The way from the title into a new adventure fills a window of any shape to its end.** On a high or a very wide screen the picture no longer draws together to the shape of the game's own before the hero arrives, the bush that he passes keeps out of the camera's way, and the camera follows him softly when he sets off.
+- **The very first touch leads into the forest.** Whoever plays for the first time begins at once, as Link and on the Hero's Path, without a menu and without a question. Both come when this first adventure is over or left. Until you have answered the question about the statistics, nothing leaves your device, and a No deletes what has waited for it.
+- **The first title comes in the quality that your device can do.** Before it shows anything the game finds out how fast the phone,
+  handheld or PC is. Until now the fastest phones and some fast PCs began with *Low*, and many players never saw anything else. A device
+  that has stayed in *Low* or *Medium* is measured once more.
+- **Every gamepad plays on Android, also one that only has buttons.** Those without a stick came in as a few keys of a keyboard, so nobody could
+  strike with them. The buttons that another app sends count now as well, and the middle of a remote control's cross confirms.
+
+### Rebel Village and its arcade
+
+- **The cobbles of the village no longer change their tint where one room ends and the next one begins.** Stones that lie across the border are one stone again.
+- **The basin of the guardian in Rebel Village is as light as he is.** In the HD-2D view its stones had their light from the wrong side.
+
+### Looks and sound
+
+- **From one hall of the castle to the next the way leads through the dark.** The high walls go out behind Link, for a moment both rooms hang in the
+  dark with the passage between them, and then the next hall rises around him.
+- **Windows in dark rooms have panes.** In the HD-2D view they were black arches beside a burning lamp, like holes in the wall or ways out. Now their
+  glass takes a little of the light of the room, between dark bars.
+- **On the tables of the castle stand goblets.** In the HD-2D view the one of silver looked as if something had been shot through it. Now one looks down into it.
+- **You can take the lamp off Link's belt if it distracts you.** Options > Game > Lantern on belt switches it off and on, and his light stays the same.
+- **Clouds between the stars on the last way, also in the lowest quality.** Its sky was nearly black there.
+- **In Low and Medium a flame throws shadows as clear as in High.** They were dark only at the feet and soon lost on the floor, and now they keep their strength on the whole way and fade at the end. Behind a wall or a counter that hides the flame nobody throws one any more.
+- **The wet way before the castle is mud in the lowest quality, too.** On the title and on the first steps it was so pale there that it looked like ice.
+- **You find yourself behind a railing in the dark.** Whoever a railing hides in a dark room shows through it more clearly.
+
+### Title, menus, map and status
+
+- **Bombs in your hand are counted once.** While they lie in the slot their number stands there, also when it is the last one, and the counter beside it makes room for the others.
+- **The pause menu only tells what you have chosen.** Starting gear and challenges stand on the card of your adventure when there are some, and no longer "No starting gear" and "Hero's Path".
+- **The names of all pages begin at the same place,** on the left edge of what stands below them. Until now "Who is playing?" stood in the middle, and "Statistics" beside its card.
+- **"Press" and the picture of the button.** The frog and the oil lamp no longer say "the" before it.
+- **The first start goes from the loading page straight on into the title.** The name stays where it is, the music begins with the light, and a second later stands there what to press. Until now the finished title went away again and came back after thirteen seconds. From the second start on the whole beginning plays as before.
+
+### Controls, touch and vibration
+
+- **Tap on the sign, and Link does it.** A finger on "Lift A" lifts, on "Open A" it opens, and the letter on every sign has the colour of the button that
+  does the same. STATUS leaves the glass where your things and the map stand beside the picture anyway.
+- **On a phone held upright the buttons stay under your thumbs when a page opens.** They used to get smaller and move up, so a second tap on
+  BAG or PAUSE missed. Now it closes what the first one opened, and the stick is wherever your thumb lies there, too.
+
+### Handhelds, PCs, phones and the browser
+
+- **Weak handhelds have up to a tenth less work with a picture of the HD-2D view.** Most of it is saved on the title, on the way into a new
+  adventure and in the village. The pictures are the same as before. On a wide or square screen of such a handheld the title has a few pixels less than
+  until now, so that it runs as well as on one of 4:3.
+
+### Fixes
+
+- **A bar under Options stops where your finger leaves it.** On a slow phone the ones for sound and for
+  the buttons on the glass stopped a little before that if you let go while the finger still moved.
+- **Nobody stays behind on the border between two rooms any more.** If something solid was in his way there,
+  Link could be missing in the next room, and the adventure did not go on.
+- **A bomb no longer glares in a dark room on a display with HDR.** Only the middle of its fire is as bright as a flame.
+- **The bridges of the village lie still in the qualities Low and Medium.** The dark joints between their boards were thinner than a pixel of a small screen, so
+  they flashed with every step towards them. Now none of them is thinner than that.
+- **In Medium the shadow of a corner reaches as far as the light of its torch.** It ended half way, in a round dark patch on the floor.
+- **The lawn goes on where you have cut a bush.** In the qualities High and Best the ground there was a pale square with sharp edges, most of all in a flash
+  of lightning.
+- **On a bridge of logs one stands on the logs.** Whoever crossed one had nothing dark at his feet and seemed to hang over it.
+- **Every fire on a wall lights the floor before it.** Above the door of a high room and on the wall in front, the new view had that light deep in the stone, so the way out stayed dark.
+- **What you set before your first adventure stays.** Music or sound turned down to zero, "Item messages"
+  and the look of an old screen went back to what they were when the first adventure of a player began.
+- **On a phone the stick is there from the first picture on.** At every start a D-pad
+  flashed up in its place and turned into it.
+- **The flight into a new adventure begins softly, however early you press.** Whoever pressed a button within the first seconds
+  saw the forest shine through the title at once, nearly twice as bright from one moment to the next.
+- **A bush beside the way into a new adventure keeps its leaves.** On a wide screen its upper half was black for a moment while the camera flew past, in
+  the qualities High and Best.
+- **The floor keeps its own colour on the AYN Thor.** On some devices with a Snapdragon 8 Gen 2 it could take on the
+  green or blue in which an enemy flashes when it is hit, and keep it in the next rooms. We mended it without one of
+  them at hand, so please tell us if you still see it.
+- **A blow just before a door no longer leaves Link behind.** If a foe hit him there, the picture could go on into the
+  next room while he stood still, and the adventure did not go on. Now he walks on.
+- **No black line stands at the right edge of a hot room any more.** Where the air shimmers with heat the last column of the new view's picture was empty.
+- **Link goes into the hole in the castle's wall as a whole.** In the new view his head was gone first, and then one looked at an empty hole for a moment. Now he gets dark on his way in, and the picture begins to close with his first step inside.
+- **Link is seen on his way into the hut in the south of the village.** In the new view the floor in there lay over him, and only his feet and a faint head looked out.
+- **A doorway beside a fire is as bright as the wall around it.** In the qualities High and Best the ones on a lower floor stayed dark. Closed doors, lamps on walls and the trees of the village have the shade of their own place as well.
+- **"Loading" stays where it is.** On a phone or tablet held upright, the small light and its word could jump up
+  for a moment at the start, and shine brighter there. Now they stay in the middle until the title begins.
+- **You can no longer walk off behind the walls at a door that is locked from the other side.** If you came to one
+  without a key, you could step aside in the middle of the doorway, into the dark and off the map.
+- **A low wall in the south has one light along its whole length.** In rooms on the lower floor its top changed from bright to dark in a straight line two steps before the corner.
+- **From one page of the menu to the next the light no longer flickers.** For a tenth of a second it got brighter and then darker than both of them.
+- **The pale bar along the top of a wall between two floors is pale in Low and Medium too.** It was grey there.
+- **More than ten hearts fit on the card of a saved adventure.** On a phone the last line under them lay below the card.
+- **A very small window no longer ends the game.** With buttons on the glass, one of a few pixels could
+  crash it. On a PC a window that you pull now stops at 320x240.
+- **The title stays behind the buttons while you size them.** On a phone, an old green floor
+  showed there as long as a finger dragged "Button size" or "Button opacity".
+- **No dark line runs across the grass of the title any more.** In the lowest quality one lay beside
+  Link, there and on the way into a new adventure.
+- **The farthest treetops of the title have no black outline any more.** One saw it in windows that are higher than wide, on a phone held upright for example.
+- **The tops of walls have no thin bright lines.** In the qualities High and Best some graphics chips drew them there.
+- **Walls in Medium are as light as in the other qualities.** They stood in their own shadow, darker than in Low, with streaks across them.
+- **The picture no longer flickers white on a fast display.** On some Windows PCs with a display faster than 60 Hz
+  the title and the flight into the forest flickered white, many times a second.
+
 ## 3.0.0-beta.4 (2026-12-26)
 
 On a touch screen you walk with a stick that is wherever your thumb lands, and the buttons are as large as you like them. Link wears the lamp that lights his way. After a death any button or tap leads on, and every start goes straight into the title. Large chests have an inside, shutters fall, locks break off, and the machines in the back of the pub are made anew. This is the fourth pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.4.md) has pictures and says what is not in it yet, and beta.2 and beta.3 find it by themselves.

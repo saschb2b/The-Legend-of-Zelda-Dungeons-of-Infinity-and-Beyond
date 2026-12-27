@@ -1,6 +1,6 @@
 // The items over the HD-2D picture, all on one page: the hero with what he wears, what he carries, his bags, and below them what the
 // chosen thing does. What an open bag holds lies where the items lie. L and R lead from one part to the next, and the arrows go wherever
-// the eye goes, also from one part into another.
+// the eye goes, also from one part into another. In a high window the hero has the upper part for himself, and the things below him are larger.
 // These are functions of oInventory. Which cells there are and what happens to them: NovaInventory.gml. The flat view has its window.
 
 function NovaItems_Init() {
@@ -14,11 +14,33 @@ function NovaItems_Init() {
     Buttons = NovaUI_NewMotion();
     ButtonLight = NovaUI_NewCursor();
     Covering = NovaUI_NewMotion(); // a message of the game over the page
+    Higher = 0; // so many units more than others has the page as it was drawn last (NovaMenu_Grow)
 }
 
 // ---- Where everything lies
 
+#macro NovaItemsHigher 150
+
+// The two upper panels as [x, y, width, height], the feet of the hero and his size, the line above the bags and what stands beside them
+function NovaItems_Layout() {
+    if (Higher <= 0) return {hero: [25, 12, 118, 138], x: 84, y: 102, size: 1.875, hearts_y: 121, carried: [151, 12, 224, 138], line_y: 106.5, purse_x: 331, purse_y: 112};
+    return {hero: [25, 12, 350, 112], x: 200, y: 84, size: 2.1, hearts_y: 95, carried: [25, 132, 350, Higher + 18], line_y: Higher + 99.5, purse_x: 313, purse_y: Higher + 107};
+}
+
+function NovaItems_PlaceHigh(page, index) {
+    var down = 54 - (NovaItemsHigher - Higher) / 2;
+    switch (page) {
+        case NovaInventoryPage.Gear: return {x: 37 + index * 46 + (index div 3) * 58, y: 43, size: 38};
+        case NovaInventoryPage.Items: return {x: 45 + (index mod 5) * 66, y: 142 + (index div 5) * down, size: 46};
+        case NovaInventoryPage.Bags: return {x: 50 + index * 66, y: Higher + 106.5, size: 36}; // each of them below something
+        case NovaInventoryPage.Treasure: return {x: 111 + (index mod 3) * 66, y: 142 + (index div 3) * down, size: 46};
+        case NovaInventoryPage.Food:
+        case NovaInventoryPage.Pendants: return {x: 111 + index * 66, y: 142 + down / 2, size: 46};
+    }
+}
+
 function NovaItems_Place(page, index) {
+    if (Higher > 0) return NovaItems_PlaceHigh(page, index);
     switch (page) {
         case NovaInventoryPage.Gear: return {x: 33 + (index mod 2) * 74, y: 21 + (index div 2) * 32, size: 28};
         case NovaInventoryPage.Items: return {x: 158.5 + (index mod 5) * 43, y: 20 + (index div 5) * 43, size: 37};
@@ -187,30 +209,32 @@ function NovaItems_DrawHand() {
 // ---- The parts of the page
 
 function NovaItems_DrawHero(passed) {
-    NovaUI_Glass(Page == NovaInventoryPage.Gear ? NovaGlass.Panel : NovaGlass.Plain, 25, 12, 118, 138);
+    var layout = NovaItems_Layout(), box = layout.hero, x = layout.x, y = layout.y;
+    NovaUI_Glass(Page == NovaInventoryPage.Gear ? NovaGlass.Panel : NovaGlass.Plain, box[0], box[1], box[2], box[3]);
     var tunic = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
     NovaFigures_Dress(global.LinkCharacterIndex, tunic);
-    NovaStage_Beam(84, 14, 104, 50, 0.9, 6);
-    NovaSoft_Draw(NovaSoft.Pool, 60, 88, 48, 22, #D8A868, 0.30);
-    NovaFigure_Ground(84, 101, 27);
-    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, 84, 102, 1.875);
+    NovaStage_Beam(x, 14, y + 2, 50, 0.9, 6);
+    NovaSoft_Draw(NovaSoft.Pool, x - 24, y - 14, 48, 22, #D8A868, 0.30);
+    NovaFigure_Ground(x, y - 1, 27);
+    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, x, y, layout.size);
     // How strong he is with all of it
-    NovaUI_Icon(sHUD_Icon_Attack, 0, 63, 20, 10);
-    NovaUI_Text(74, 18, string(oLink.AttackPoints), 0.9, NovaCream);
-    NovaUI_Icon(sHUD_Icon_Defense, 0, 86, 20, 10);
-    NovaUI_Text(97, 18, string(oLink.DefensePoints), 0.9, NovaCream);
+    NovaUI_Icon(sHUD_Icon_Attack, 0, x - 21, 20, 10);
+    NovaUI_Text(x - 10, 18, string(oLink.AttackPoints), 0.9, NovaCream);
+    NovaUI_Icon(sHUD_Icon_Defense, 0, x + 2, 20, 10);
+    NovaUI_Text(x + 13, 18, string(oLink.DefensePoints), 0.9, NovaCream);
     NovaItems_DrawCells(NovaInventoryPage.Gear, 1, passed);
 
     var capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
-    NovaStatus_Hearts(Hearts, 84 - 10.1 * min(capacity, 10) / 2, capacity > 10 ? 118.5 : 121, 10.1, capacity, passed);
+    NovaStatus_Hearts(Hearts, x - 10.1 * min(capacity, 10) / 2, layout.hearts_y - (capacity > 10 ? 2.5 : 0), 10.1, capacity, passed);
     var magic = clamp(oHUD.MagicW / MAGICAMOUNT_MAX, 0, 1);
     Hearts.magic = Hearts.seen ? lerp(Hearts.magic, magic, 1 - power(0.8, passed)) : magic;
-    NovaUI_Bar(33, 140.5, 102, 5, Hearts.magic, NovaMagicGreen);
+    NovaUI_Bar(x - 51, layout.hearts_y + 19.5, 102, 5, Hearts.magic, NovaMagicGreen);
     Hearts.seen = true;
 }
 
 function NovaItems_DrawCarried(passed) {
-    NovaUI_Glass(Page == NovaInventoryPage.Gear ? NovaGlass.Plain : NovaGlass.Panel, 151, 12, 224, 138);
+    var layout = NovaItems_Layout(), box = layout.carried;
+    NovaUI_Glass(Page == NovaInventoryPage.Gear ? NovaGlass.Plain : NovaGlass.Panel, box[0], box[1], box[2], box[3]);
     var content = NovaItems_Content();
     if (content != Shown) {
         Leaving = Shown;
@@ -220,17 +244,17 @@ function NovaItems_DrawCarried(passed) {
     var part = NovaUI_Move(Turning, true, 6);
     if (part < 1) NovaItems_DrawCells(Leaving, 1 - part, passed);
     NovaItems_DrawCells(Shown, part, passed);
-    NovaUI_Line(160, 106.5, 206, 0.5, NovaGold);
+    NovaUI_Line(box[0] + 9, layout.line_y, box[2] - 18, 0.5, NovaGold);
     NovaItems_DrawCells(NovaInventoryPage.Bags, 1, passed);
 
     // The purse and the keys
-    var items = global.Inventory.ItemData;
-    NovaUI_Icon(sItem_Rupee, 2, 331, 112, 14);
-    NovaUI_Text(345, 111.5, string(items[ItemClass.Rupee].Amount), 0.9, NovaCream);
+    var items = global.Inventory.ItemData, x = layout.purse_x, y = layout.purse_y;
+    NovaUI_Icon(sItem_Rupee, 2, x, y, 14);
+    NovaUI_Text(x + 14, y - 0.5, string(items[ItemClass.Rupee].Amount), 0.9, NovaCream);
     var master = items[ItemClass.MasterKey].Owns[0];
-    NovaUI_Icon(master ? sItem_Key_Master : sItem_Key, 0, 331, 128, 14);
-    if (master) NovaUI_Icon(sHUD_Infinite, 0, 345, 129, 12);
-    else NovaUI_Text(345, 127.5, string(items[ItemClass.Key].Amount), 0.9, items[ItemClass.Key].Amount > 0 ? NovaCream : NovaQuiet);
+    NovaUI_Icon(master ? sItem_Key_Master : sItem_Key, 0, x, y + 16, 14);
+    if (master) NovaUI_Icon(sHUD_Infinite, 0, x + 14, y + 17, 12);
+    else NovaUI_Text(x + 14, y + 15.5, string(items[ItemClass.Key].Amount), 0.9, items[ItemClass.Key].Amount > 0 ? NovaCream : NovaQuiet);
 }
 
 // Those that this thing has, one beside the other up to the right end
@@ -317,7 +341,10 @@ function NovaItems_Draw() {
     NovaItems_DrawHand();
     var place = NovaItems_Place(Page, Cell);
     NovaMenu_Cursor(place.x, place.y, place.size, place.size, MenuEnable ? 0.4 : 1);
+    NovaUI_Keep();
+    NovaUI_Shrink(0, Higher, 1);
     NovaItems_DrawChosen();
+    NovaUI_End();
     var covered = NovaUI_Move(Covering, instance_exists(oDialogueBox), 6);
     var alpha = global.NovaUI.alpha;
     global.NovaUI.alpha = alpha * (1 - covered);
@@ -330,8 +357,9 @@ function NovaItems_Draw() {
 function NovaItems_DrawOver() {
     var part = NovaUI_Ease(NovaInventory_Alpha());
     NovaMenu_Backdrop(oRender.NovaFrame, part);
-    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaUI_BeginOver();
     NovaMenu_Fit();
+    Higher = NovaMenu_Grow(NovaItemsHigher, 140);
     NovaMenu_Appear("items", part);
     NovaItems_Draw();
     NovaUI_End();

@@ -3,10 +3,8 @@ view leaves the game alone."""
 import random
 import re
 import shutil
-import time
-from concurrent.futures import ThreadPoolExecutor
 
-from shared import BUILD, ROOT, SLOTS, Problem, build, heavy, lock, original, played, say, start_of
+from shared import BUILD, ROOT, Problem, build, everywhere, heavy, lock, original, played, slot, start_of
 
 FLOORS = range(14)
 FIRST, EACH, SHOT = 200, 60, 52  # the step in which the first room is entered, steps in each, and when its picture is taken
@@ -14,7 +12,6 @@ ROOMS_TWICE = 5  # of a floor
 # The village looks different in some weeks of the year, and on 25 December the same seed makes other rooms. So nothing here is of today, or a check that
 # runs past midnight finds mistakes that are none.
 ORDINARY, FESTIVE = '1 day 5 10', '1 day 12 31 20'
-AT_ONCE = max(SLOTS['game'] * 2 // 3, 2)  # games of one long check. The other places are for whoever wants a single picture
 VIEWS = {1: 'smallest', 2: 'light', 3: 'full'}
 LIMITS = {'smallest': 17, 'light': 26, 'full': 85}  # reads of textures for a pixel of 640x480, on the mean of a floor (engine/docs/VIEW.md)
 MORE = {'smallest': 0.5, 'light': 1.5, 'full': 6}  # that one change should add at most (docs/GUIDE.md, cost)
@@ -22,17 +19,6 @@ MORE = {'smallest': 0.5, 'light': 1.5, 'full': 6}  # that one change should add 
 
 def errors(text):
     return [line for line in text.splitlines() if 'error' in line.lower()]
-
-
-def everywhere(work, jobs):
-    """Does the jobs beside each other and gives back in their order what comes of them. Once a minute it says how far it is."""
-    jobs, told = list(jobs), time.monotonic()
-    with ThreadPoolExecutor(AT_ONCE) as pool:
-        for count, result in enumerate(pool.map(work, jobs), 1):
-            if time.monotonic() - told > 60 and count < len(jobs):
-                told = time.monotonic()
-                say(f'{count} of {len(jobs)} are done', 60)
-            yield result
 
 
 def small(path):
@@ -220,7 +206,7 @@ def rules():
         wrong = [f'floor {number}: {line[8:]}' for line in text.splitlines() if line.startswith('[check] ') and ' instead of ' in line] + errors(text)
         return int(count[1]) if count else 0, wrong if count or wrong else [f'floor {number} did not say anything, see {folder}/log.txt']
 
-    told = list(everywhere(floor, (1, 6)))
+    told = everywhere(floor, (1, 6))
     return sum(count for count, _ in told), [line for _, wrong in told for line in wrong]
 
 
@@ -237,7 +223,7 @@ def frame(floor, tree, *words):
 def frame_before(floor, tree):
     """The same of an older program, which never changes, so it is measured once for everybody, unless something has ended it early."""
     kept = tree / f'build/cost/{floor}.txt'
-    with lock('before-cost'):
+    with slot(), lock('before-cost'):  # who has the lock never waits for a place
         if kept.exists():
             return kept.read_text()
         text, _ = frame(floor, tree)

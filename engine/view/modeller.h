@@ -14,6 +14,7 @@
 #include "draw/graphics.h"
 #include "view/matter.h"
 #include "view/vector.h"
+#include "view/wood_grain.h"
 
 namespace beyond {
 
@@ -60,11 +61,15 @@ Outline mirrored(const Outline& left, double line);       // the left half of an
 
 class Modeller {
 public:
+    // How wood has grown (wood_grain.h): along the longest side of a shape, along the first or the second number for the places of a surface, or it is
+    // the end of a log.
+    enum Fibres : uint8_t { kByItself, kAlongFirst, kAlongSecond, kCutEnd };
     struct Paint {
         double column = 0, row = 0;              // the pixel of the drawing that has its colour
         Matter::Kind matter = Matter::kStone;
         double light = 1, foot = 0.75;           // of that from above: all of it, and the part that is left where the shape begins
         uint8_t flags = 0;                       // BodyFlag
+        Fibres fibres = kByItself;
     };
     // A part of the drawing. It lies on what is turned towards the viewer.
     struct Picture {
@@ -118,6 +123,7 @@ public:
             for (int column = 0; column <= columns; column++) grid(column, row).at = place(static_cast<double>(column) / columns, static_cast<double>(row) / rows);
         }
         bend_grid();
+        grow_grid(paint);
         put_grid(paint);
     }
 
@@ -129,6 +135,7 @@ public:
             for (int column = 0; column <= columns; column++) grid(column, row).at = place(static_cast<double>(column) / columns, static_cast<double>(row) / rows);
         }
         bend_grid();
+        grow_grid(paint);
         put_grid(paint, true);
     }
 
@@ -175,6 +182,8 @@ private:
         double light = 1;
         double column = 0, row = 0;
         bool shows = false;
+        WoodPlace wood;      // where it is on its piece of that, or on its cut end
+        bool cut = false;
     };
     struct Face {
         Edge edges[4];  // around it
@@ -199,6 +208,10 @@ private:
     void bend_rod(const std::vector<Knot>& knots, const Paint& paint);
     void light_from(double foot_z, double top_z, const Paint& paint);
     double light_of(const Edge& edge, const Paint& paint) const;
+    // Only the better qualities show how wood has grown.
+    bool grows(const Paint& paint) const { return fine_ && has_fibres(paint.matter); }
+    void cut_timber(const Vector& from, const Vector& till, const Paint& paint);
+    void grow_grid(const Paint& paint);
 
     Vector facing_of(const Vector& normal) const { return unit(ways_[0] * normal.x + ways_[1] * normal.y + ways_[2] * normal.z); }  // as ModelSpace::way
 
@@ -211,6 +224,8 @@ private:
     std::vector<Face> kept_;
     std::vector<Turned> order_;          // in which they are put together
     double low_ = 0, high_ = 1;          // where the shape begins and ends, for its light
+    Timber timber_;                      // what it is cut from if it is wood,
+    bool is_timber_ = false;             // and whether it is. Otherwise its corners know where on it they are
     Picture picture_, where_;
     bool has_picture_ = false, is_moved_ = false;
 };

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/burning.h"
 #include "view/lamps.h"
 #include "view/shader_set.h"
 
@@ -20,12 +21,15 @@ public:
     Torches(World& world, const RoomModels& rooms);
 
     // Before a picture, whose time the shaders count like that. In every other place than before the castle there are none.
-    void update(bool there, float time);
+    void update(bool there, float time, const Burning& burning);
 
     struct Torch {
         float x = 0, y = 0, z = 0;  // the bowl, on the wall
-        float strength = 1;         // of its flame
-        float blow = 0;             // the wind there
+        int own = 0;                // the number of its flame (burning.h), and how that burns now
+        Burning::Moment now;
+        float blow = 0;             // the wind there,
+        float left = 1;             // how much of the flame that leaves,
+        float strength = 1;         // and all of it together
         // What it throws on the wall behind it, and what reaches the ground, the leaves and whoever stands there. One lamp in front of the wall
         // would light all of it alike.
         std::array<Lamp, 2> lamps() const;

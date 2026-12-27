@@ -77,8 +77,10 @@ void check_ways() {
     check(near(find(player.pace, "The forest")->slowest, 1.0 / 60), "which is no slow picture of the forest");
     const Pace::Place* left = player.pace.take_left();
     check(left && left->name == "Title" && !player.pace.take_left(), "the title was left, once");
+    const Pace::Place* const come = player.pace.take_come();
+    check(come && come->name == "The forest" && !player.pace.take_come(), "and the forest reached");
     player.see(nullptr, 1, 1.0 / 60);
-    check(!player.pace.take_left(), "a page is no other place");
+    check(!player.pace.take_left() && !player.pace.take_come(), "a page is no other place");
     player.see("The forest", 1, 1.0 / 60);
     check(!player.pace.take_left(), "nor is the way back from it");
     player.see("Floor 1", 1, 1.0 / 60);

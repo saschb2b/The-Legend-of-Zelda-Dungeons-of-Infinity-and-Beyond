@@ -57,6 +57,7 @@ uniform vec4 Air;       // how thick it is before the first towers, how much thi
 uniform vec3 Moon, Around, Haze;
 uniform vec3 EyeAt;     // in the measure of the castle
 uniform vec2 Moves;     // the time, and how bright the windows are
+uniform float Fires[16];  // how strong lights are at this moment. Each burns as one of these does, or every corner of the castle would have to find that out
 uniform vec4 Name;      // the middle of our logo in parts of the picture, and 1 / half its size
 uniform vec2 Ends;      // from which height on towers are lost in the clouds, and 1 / so much further up nothing is left of them
 varying vec2 at;
@@ -76,7 +77,7 @@ void main() {
         // Right behind our logo nobody lights one: it would be read as a part of a letter.
         vec2 beside = abs(gl_Position.xy / gl_Position.w * 0.5 + 0.5 - Name.xy) * Name.zw;
         there *= smoothstep(1.05, 1.15, max(beside.x, beside.y));
-        shed = vec3(Moves.y);
+        shed = vec3(Moves.y * Fires[int(fract(own * 15.9375 + 0.03125) * 16.0)]);
         fog *= 0.62;
     }
     there *= 1.0 - clamp((in_Position.z - Ends.x) * Ends.y, 0.0, 1.0);

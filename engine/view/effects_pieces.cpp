@@ -9,7 +9,8 @@ namespace beyond {
 namespace {
 constexpr float kRound = 6.2832f;
 constexpr float kUpright = static_cast<float>(kSolidRise);  // height of a point for every pixel that an upright picture has it over its foot
-constexpr int kFirstLamp = -1000, kLampNames = 200;         // names of the lamps for a moment (Lamps::add)
+constexpr int kFirstLamp = -1000, kLampNames = 200;         // names of the lamps for a moment (Lamps::add),
+constexpr int kOwnLamps = -20000;                           // and of those that something has as long as it is there: this minus its number
 
 // Sparks that all begin in one point are a white fist in their first pictures.
 void go_ahead(Particle& spark, float steps) {
@@ -289,6 +290,25 @@ void Effects::cast_light(const Particle& from, const Colour& colour) {
     glows_.back().lamp.halo = 0;
     glows_.back().opens = kSwells;
     glows_.back().weight = kFirst;
+}
+
+// Whatever glows is a small lamp as well. So it lights what is around it, and that throws a shadow.
+void Effects::light_around(const Sight& sight, const Particle& from, float reach, const Colour& colour) {
+    Glow glow;
+    glow.lamp.x = from.x;
+    glow.lamp.y = from.y;
+    glow.lamp.z = from.z;
+    glow.lamp.reach = reach;
+    glow.lamp.colour = colour * shown_part_;
+    glow.name = kOwnLamps - sight.id;
+    glow.weight = kLeastWeight;
+    steady_.push_back(glow);
+}
+
+void Effects::light_shot(const Sight& sight, const Particle& from, float reach, const Colour& colour, float dark) {
+    light_around(sight, from, reach, colour);
+    shots_.carry(steady_.back().name, steady_.back().lamp, dark);
+    steady_.pop_back();
 }
 
 // Bits of something thin and hard that was round, and so wide to each side. They fly away from its middle.

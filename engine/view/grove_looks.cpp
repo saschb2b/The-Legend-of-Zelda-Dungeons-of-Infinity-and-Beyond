@@ -5,6 +5,7 @@
 
 #include "view/crowns.h"
 #include "view/leaves.h"
+#include "view/wood_stock.h"
 
 namespace beyond {
 
@@ -72,7 +73,7 @@ std::vector<GroveLook::Stem> GroveLook::stems() const {
     }
     for (int i = 0; i < count(); i++) {
         const double across = static_cast<double>(lobes[i].across);
-        if (&lobes[i] != lowest && std::fabs(across - static_cast<double>(lowest->across)) > kApart) all.push_back({wide_one * kThin, static_cast<double>(lobes[i].up), across});
+        if (&lobes[i] != lowest && std::fabs(across - static_cast<double>(lowest->across)) > kApart) all.push_back({wide_one * kThin, static_cast<double>(lobes[i].up), across, true});
     }
     all.push_back({wide_one, static_cast<double>(lowest->up), static_cast<double>(lowest->across)});
     return all;
@@ -97,14 +98,15 @@ std::vector<Corner> grow_lobe(LobeKind kind, int variant, const PlantSight& sigh
     return grow_crown(lobe_tree(kind), 1000 + variant * 7919 + static_cast<int>(kind) * 131, {0, sight.sine, sight.cosine});
 }
 
-std::vector<Corner> grow_stem(const PlantSight& sight) {
-    Tree tree = large_tree();
-    tree.middle = tree.stands = 0;
-    // Hardly any crown: that is made of others.
-    tree.bulge = 1;
-    tree.boughs[0] = 1;
-    tree.boughs[1] = tree.boughs[2] = 0;
-    return grow_tree(tree, 0, sight).foot;
+bool prepare_stem(const PlantSight& sight, StemKind kind) { return WoodStock::all().grow(0, sight, kind == StemKind::kBough); }
+
+std::vector<Corner> grow_stem(const PlantSight& sight, StemKind kind) {
+    std::vector<Corner> stem = kind == StemKind::kPlain ? WoodStock::all().plain(0, sight) : WoodStock::all().wood(0, sight, kind == StemKind::kBough);
+    for (Corner& corner : stem) {
+        corner.x -= static_cast<float>(large_tree().middle);
+        corner.y += static_cast<float>(large_tree().stands);
+    }
+    return stem;
 }
 
 // --- Their outlines --------------------------------------------------------------------------------------------------

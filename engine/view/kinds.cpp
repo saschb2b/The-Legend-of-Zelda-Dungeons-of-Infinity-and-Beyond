@@ -58,12 +58,12 @@ vec4 what_is_it() {
 )";
 // Of scenery its matter says what it is, or where it stands.
 constexpr const char* kIsBody = R"(
-varying vec2 made;      // of which matter, and 1 for the castle's outer wall
+varying float made;     // of which matter, and 32 more if its colours are of this view, as those of houses and of the castle's outer wall
 uniform vec4 Belongs;   // below 0: scenery
 uniform vec4 Doors[8];  // where they are in the rooms, and the stairs: left, top, right, bottom
 uniform vec4 Steps[4];
 bool is_in(vec4 place) { return world.x > place.x && world.y > place.y && world.x < place.z && world.y < place.w; }
-bool is_of(float matter) { return abs(made.x - matter) < 0.5; }
+bool is_of(float matter) { return abs(mod(floor(made + 0.5), 32.0) - matter) < 0.5; }
 vec4 what_is_it() {
     if (form.z > 5.5) return vec4(0.0);  // the shade of something, or water that runs down
     vec4 pixel = texture2D(gm_BaseTexture, at * Canvas.xy);
@@ -71,7 +71,7 @@ vec4 what_is_it() {
     if (Belongs.a >= 0.0) return Belongs;
     if (is_of(GRASS) || is_of(LEAVES)) return vec4(PLANT, 1.0);
     if (is_of(ROOF)) return vec4(TOP, 1.0);
-    if (made.y > 0.5 || is_of(PLASTER)) return vec4(facing.z > 0.7 ? TOP : WALL, 1.0);
+    if (made > 31.5 || is_of(PLASTER)) return vec4(facing.z > 0.7 ? TOP : WALL, 1.0);
     for (int i = 0; i < 8; i++) {
         if (is_in(Doors[i])) return vec4(DOOR, 1.0);
     }
@@ -82,10 +82,10 @@ vec4 what_is_it() {
 }
 )";
 constexpr const char* kBodyCorners = R"(
-varying vec2 made;
+varying float made;
 void main() {
     place_it();
-    made = vec2(kind, step(98304.0, in_TextureCoord.x));
+    made = kind + 32.0 * painted;
 }
 )";
 
@@ -98,7 +98,7 @@ constexpr struct {
     {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kEmber, kIsFlame}, {ShaderSet::kWay, kIsDoor},
     {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing},
     {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kScreenLight, kNothing}, {ShaderSet::kRill, kNothing},
-    {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kWindow, kIsWall},
+    {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kShaft, kNothing}, {ShaderSet::kWindow, kIsWall}, {ShaderSet::kStorey, kIsWall},
 };
 
 std::string with_main_as(std::string_view shader, const char* name) {
@@ -204,13 +204,13 @@ void Kinds::put_scenery(const TiltedCamera& camera, const RoomModels& rooms) con
     beyond::put(graphics_, "Steps", steps);
 }
 
-void Kinds::show(int scene, const Rectangle& to) const {
+void Kinds::show(int scene, const Rectangle& to, const Rectangle& part) const {
     const Graphics::Settings before = graphics_.settings();
     graphics_.set_shader(-1);
     graphics_.set_filter(false);
     graphics_.set_blending(false);
     graphics_.set_colour_writes(true, true, true, false);  // the scene has rows there
-    put_picture(graphics_, scene, to);
+    put_picture(graphics_, scene, to, 1, part);
     graphics_.set_settings(before);
 }
 

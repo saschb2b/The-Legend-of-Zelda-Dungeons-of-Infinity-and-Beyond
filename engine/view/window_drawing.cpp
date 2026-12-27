@@ -69,7 +69,7 @@ void WindowDrawing::draw(const Frame& frame) {
         bool is_here = false;
         for (const RoomWindow& window : room.windows.all) {
             // Nobody has built one that lets nothing in.
-            const bool is_shown = !window.is_above() && window.side != WallFrame::kSouth && (window.drawn || light.glass > 0);
+            const bool is_shown = !window.is_above() && !RoomWindow::is_tall(window.style) && window.side != WallFrame::kSouth && (window.drawn || light.glass > 0);
             if (!is_shown || window.middle.y < top || window.middle.y > bottom) continue;
             if (!begun) begin(frame);
             if (!is_here) look.put_room(light, room.present);
@@ -91,7 +91,8 @@ void WindowDrawing::draw_window(const RoomWindow& window, const Lighting::Room& 
     put(graphics_, "Pane", {static_cast<float>(window.style), shape.half, shape.tall, 0});
     put(graphics_, "Reach", {shape.half + shape.frame + kBeside, shape.tall + shape.frame + kBeside});
     put(graphics_, "Body", {shape.frame, is_aside ? shape.deep * kAlong : shape.deep, 0.12f, static_cast<float>(std::fmod(window.middle.x * 0.37 + window.middle.y * 0.11, 6))});
-    put(graphics_, "Frame", look.frame * (0.55f + 0.45f * light.open));  // so that it does not catch the eye in the dark
+    put(graphics_, "Dark", 1 - light.open);
+    put(graphics_, "Frame", look.frame * (0.9f + 0.1f * light.open));  // so that it does not catch the eye in the dark
     put(graphics_, "Low", (window.sunny ? look.low : look.low_aside) * light.glass);
     put(graphics_, "High", (window.sunny ? look.high : look.high_aside) * light.glass);
     graphics_.draw_mesh(plane_, 0, 1, graphics_.plain().texture);

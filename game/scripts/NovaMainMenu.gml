@@ -1,6 +1,7 @@
 // The main menu. These are functions of oMenu, which has:
 //   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
-//                 before all of them "statistics" as long as nobody has answered that question (NovaStatistics.gml)
+//                 before all of them "statistics" as long as nobody has answered that question (NovaStatistics.gml). At the very first start there is
+//                 none of them, only "first" on the way into the game (NovaFirst.gml)
 //   Focus         the row of the page, FocusMemory remembers it for the other pages
 //   Dialog        whether a question lies over the page, DialogFocus is its row
 //   Draft         the new adventure that is being set up
@@ -9,7 +10,7 @@
 function NovaMenu_Init() {
     global.NovaFlown = false;
     NovaFigures_Dress(-1, 0);
-    Page = NovaStatistics_Asks() ? "statistics" : "home";
+    Page = NovaFirst_Comes() ? "first" : (NovaStatistics_Asks() ? "statistics" : "home");
     Statistics = NovaStatistics_New(true);
     Focus = 0;
     FocusMemory = {};
@@ -220,6 +221,10 @@ function NovaMenu_Shown() {
 }
 
 function NovaMenu_Step(close) {
+    if (Page == "first") {
+        NovaFirst_Step();
+        return;
+    }
     // The way from the title to the menu begins when that question is answered
     var asks = Page == "statistics";
     if (Transition < 36 && !asks) Transition++;
@@ -311,25 +316,20 @@ function NovaMenu_Play(close) {
     if (NovaConfirmPressed()) NovaMenu_Confirm();
 }
 
-function NovaHome_Layout() { return {rows_x: 40, rows_y: 108, rows_w: 148, step: 26, card_x: 197, card_y: 169, card_w: 178, card_h: 53}; }
+// The first page. Where its parts are: NovaHome.gml
 
-// The rows and the card, for NovaMenu_Fit
-function NovaHome_Boxes() {
-    var layout = NovaHome_Layout();
-    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + 5 * layout.step], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h]];
-}
-
-// A shade that comes from the left, so that the rows can be read over any place
+// A shade that comes from the left, so that the rows can be read over any place. In a very wide window one sees the forest again beside it
 function NovaHome_DrawShade(alpha) {
-    var seen = global.NovaScreen;
-    NovaSoft_Draw(NovaSoft.Ramp, seen.left, seen.top, 270 - seen.left, seen.bottom - seen.top, #0A0C1A, alpha * 0.82);
+    var seen = global.NovaScreen, left = max(seen.left, -NovaHome_Widest), high = seen.bottom - seen.top;
+    NovaSoft_Draw(NovaSoft.Ramp, left, seen.top, 270 - left, high, #0A0C1A, alpha * 0.82);
+    if (seen.left < left) NovaSoft_Draw(NovaSoft.Ramp, left, seen.top, -240, high, #0A0C1A, alpha * 0.82);
 }
 
-// The run that Continue goes on with
-function NovaHome_DrawCard(summary, alpha) {
+// The run that Continue goes on with, below the hero, who stays where he is when the page gets smaller between the buttons of a phone
+function NovaHome_DrawCard(summary, fit, alpha) {
     var layout = NovaHome_Layout();
     var left = layout.card_x;
-    var top = layout.card_y;
+    var top = NovaHome_CardTop(fit);
     NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
     NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4, 60, 45, alpha);
     var right = left + layout.card_w - 8;
@@ -346,31 +346,27 @@ function NovaMenu_DrawHome() {
     NovaHome_DrawShade(t);
     NovaMenuPlace_DrawLogo();
 
+    var fit = NovaMenu_FindFit(NovaHome_Boxes());
     NovaMenu_Fit(NovaHome_Boxes());
+    NovaHome_MakeRoom();
     var summary = NovaSave_Summary(global.UserIndex);
     global.NovaUI.alpha *= t;
-    NovaHome_DrawRows(summary);
+    NovaHome_DrawRows(summary, fit);
     // After the title the hero walks up to the gate first
     var passed = PlaceFrom == undefined || PlaceTime > 75;
     var shown = NovaUI_Move(CardMotion, summary.saved && Focus == 0 && passed, 8);
-    if (shown > 0) NovaHome_DrawCard(summary, shown);
-    NovaMenu_Hints([NovaHint_Item("Updates"), NovaHint_Select()], "");
-    if (!NovaTouch_There()) NovaUI_Text(global.NovaScreen.left + 12, 240, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
+    if (shown > 0) NovaHome_DrawCard(summary, fit, shown);
+    var hints = [NovaHint_Item("Updates"), NovaHint_Select()], strip = NovaHome_Strip(hints, fit);
+    NovaHint_DrawStrip(hints, strip.right, strip.y, strip.width, 1, true);
+    if (!NovaTouch_There()) NovaUI_Text(max(global.NovaScreen.left, -NovaHome_Widest) + 12, NovaHome_Layout().hints_y - 1, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
     if (QuitAsked && NovaSaved_IsOnlyHere()) NovaMenu_Dialog("Quit without saving?", "Your last save could not be written. It is lost when you quit now.", DialogFocus, "Quit game");
     else if (!QuitAsked) NovaPadHelp_Draw();
 }
 
-// On the glass of a phone each of them is as high as a finger. Then they have all of the room between the logo and SELECT
-function NovaHome_DrawRows(summary) {
-    var rows = NovaMenu_HomeRows(), count = array_length(rows), layout = NovaHome_Layout(), list = HomeList;
-    var ui = global.NovaUI, before = ui.alpha, step = layout.step, right = layout.rows_x + layout.rows_w - 10, top = layout.rows_y - 1.5, high = count * step;
-    if (NovaMenu_Finger() > step) {
-        var bottom = NovaMenu_Bottom(258);
-        step = NovaList_RowHeight(count, bottom - 41);
-        high = min(count * step, bottom - 41);
-        top = bottom - high;
-    }
-    NovaList_Move(list, layout.rows_x, top, layout.rows_w, high, count * step, Focus * step, step);
+function NovaHome_DrawRows(summary, fit) {
+    var rows = NovaMenu_HomeRows(), count = array_length(rows), layout = NovaHome_Layout(), list = HomeList, ui = global.NovaUI, before = ui.alpha;
+    var place = NovaHome_Rows(count, fit), step = place.step, right = layout.rows_x + layout.rows_w - 10;
+    NovaList_Move(list, layout.rows_x, place.top, layout.rows_w, place.high, count * step, Focus * step, step);
     for (var i = 0; i < count; i++) {
         var py = list.y + 1.5 + i * step - list.shown, seen = NovaList_Seen(list, py - 1.5, step), text_y = py + (step - 14.4) / 2;
         if (seen <= 0) continue;
@@ -382,17 +378,19 @@ function NovaHome_DrawRows(summary) {
         if (list.hears) NovaTap_Row(i, layout.rows_x, py - 1.5, layout.rows_w, step);
     }
     NovaList_DrawMore(list, layout.rows_x + layout.rows_w / 2, 3);
-    NovaList_Cursor(list, layout.rows_x, Focus * step + 1.5, layout.rows_w, step - 3);
+    // What a finger needs is more than the light around a word
+    var light = min(step - 3, 36);
+    NovaList_Cursor(list, layout.rows_x, Focus * step + (step - light) / 2, layout.rows_w, light);
 }
 
 // A question that has a page to itself: what it is about, and the safe answer first
 function NovaMenu_DrawReplace() {
-    var summary = NovaSave_Summary(global.UserIndex);
+    var summary = NovaSave_Summary(global.UserIndex), menu = NovaMenu_Layout();
     // The answers of a phone need more room, and what is above them moves together
     var step = max(29, NovaMenu_Finger()), tall = step > 29, free = tall ? max(0, 95 - 2 * step) : 0;
     var top = tall ? 12 : 20, title = tall ? 17 + free * 0.25 : 30, card = tall ? 44 + free * 0.5 : 62, first = tall ? 214 - 2 * step : 143.5;
     NovaMenu_Heading("New adventure");
-    NovaUI_Panel(75, top, 250, tall ? 206 : 190);
+    NovaUI_Panel(menu.left, top, menu.width, tall ? 206 : 190);
     NovaUI_Text(200, title, "Replace your saved adventure?", 1.15, c_white, 0.5);
     NovaUI_Line(100, title + (tall ? 20 : 22), 200, 0.8, NovaGold);
     NovaPostcard_Draw(global.UserIndex, summary, 95, card, 76, 57);
@@ -411,8 +409,9 @@ function NovaMenu_DrawReplace() {
 }
 
 function NovaMenu_DrawSaveError() {
+    var menu = NovaMenu_Layout();
     NovaMenu_Heading("Saved adventure");
-    NovaUI_Panel(60, 56, 280, 96);
+    NovaUI_Panel(menu.left, 56, menu.width, 96);
     var complete = NovaSave_Complete(global.Users[global.UserIndex].SaveData);
     NovaUI_Text(200, 70, "This adventure cannot go on.", 1, c_white, 0.5);
     NovaUI_Line(100, 92, 200, 0.8, NovaGold);
@@ -439,6 +438,10 @@ function NovaMenu_DrawBehind() {
 
 function NovaMenu_Draw() {
     NovaMenuPlace_Show();
+    if (Page == "first") {
+        NovaFirst_Draw();
+        return;
+    }
     NovaMenu_DissolveStep();
     NovaUI_BeginMenu();
     // The title goes out of focus with its logo

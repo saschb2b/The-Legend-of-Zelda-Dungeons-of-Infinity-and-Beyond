@@ -128,7 +128,7 @@ void Stairwell::build() {
     mesh_ = graphics_.add_mesh(corners.data(), quads_);
 }
 
-void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time) {
+void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time, const TiltedCamera::Sides& more) {
     stair_ = rooms.stair;
     hero_ = place_of(stair_.walked, stair_.side);
     TiltedCamera::Shot shot;
@@ -137,9 +137,11 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     shot.z = hero_.z * 0.6f;
     shot.away = 360;
     shot.tilt = 29;
-    shot.width = 224;
-    shot.height = 196;
+    constexpr double kPart = 0.875;  // of the game's picture
+    shot.width = TiltedCamera::kWidth * kPart;
+    shot.height = TiltedCamera::kHeight * kPart;
     camera_.take(shot);
+    camera_.widen({more.left * kPart, more.top * kPart, more.right * kPart, more.bottom * kPart});
 
     stands_.clear();
     float ahead = 4;  // His light goes before him,

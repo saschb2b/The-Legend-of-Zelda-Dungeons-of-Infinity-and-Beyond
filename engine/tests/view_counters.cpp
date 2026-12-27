@@ -18,7 +18,7 @@ namespace {
 constexpr int kSheetLeft = 80, kSheetTop = 80, kSheetWide = 6, kSheetHigh = 3;
 
 int sheet_tile(int column, int row) { return (kSheetTop + row) * Sheet::kColumns + kSheetLeft + column; }
-bool has_colour(const Corner& corner, PaintBox::Colour colour) { return is_painted(corner) && static_cast<int>((corner.u - Props::kOnCanvas) / PaintBox::kField) == colour; }
+bool has_colour(const Corner& corner, PaintBox::Colour colour) { return is_painted(corner) && static_cast<int>((WoodGrain::without(corner).u - Props::kOnCanvas) / PaintBox::kField) == colour; }
 
 // Whether a face lies over that place of the floor, whichever way around it goes
 bool lies_over(const Corner* face, double x, double y) {

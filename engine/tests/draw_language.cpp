@@ -11,11 +11,11 @@ using namespace beyond;
 
 namespace {
 
-const char *version = nullptr, *extensions = nullptr, *maker = nullptr;
+const char *version = nullptr, *extensions = nullptr, *maker = nullptr, *chip = nullptr;
 std::string sent;
 
 GlText BEYOND_GL_CALL tell(uint32_t what) {
-    return reinterpret_cast<GlText>(what == gl::kVersion ? version : what == gl::kExtensions ? extensions : what == gl::kVendor ? maker : nullptr);
+    return reinterpret_cast<GlText>(what == gl::kVersion ? version : what == gl::kExtensions ? extensions : what == gl::kVendor ? maker : what == gl::kRenderer ? chip : nullptr);
 }
 void BEYOND_GL_CALL take(uint32_t, int count, const char* const* texts, const int*) {
     for (int i = 0; i < count; i++) sent += texts[i];
@@ -86,10 +86,23 @@ void check_bright() {
     check(!has(sent_to("OpenGL ES 3.2 Mesa 25.0.7", nullptr), "in_bounds"), "and so does everything without HDR");
 }
 
+// With which chips no shader is asked for a switch (switches.cpp). What is drawn there then is in draw_shaders.cpp.
+void check_chips() {
+    const auto keeps = [](const char* its_name) {
+        chip = its_name;
+        OpenGL open_gl;
+        return !open_gl.load(find) && open_gl.mixes_uniforms;
+    };
+    for (const char* const one : {"Adreno (TM) 740", "Adreno (TM) 730", "ANGLE (Qualcomm, Adreno (TM) 750, OpenGL ES 3.2)"}) check(keeps(one), std::string(one) + " mixes up the uniforms of a shader");
+    for (const char* const one : {"Adreno (TM) 650", "Adreno (TM) 840", "Mali-G715", "Mesa Intel(R) Graphics"}) check(!keeps(one), std::string(one) + " does not");
+    check(!keeps(nullptr), "nor does one without a name");
+}
+
 }  // namespace
 
 int main() {
     unsetenv("BEYOND_OPENGL");
+    unsetenv("BEYOND_CHIP");
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
     check_embedded("OpenGL ES 3.2 v1.r38p1-01eac0.1a2b", nullptr);
     check_embedded("OpenGL ES 2.0 (WebGL 1.0 (OpenGL ES 2.0 Chromium))", "GL_OES_standard_derivatives GL_KHR_parallel_shader_compile");
@@ -103,5 +116,6 @@ int main() {
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
     check_nouveau();
     check_bright();
+    check_chips();
     return result();
 }

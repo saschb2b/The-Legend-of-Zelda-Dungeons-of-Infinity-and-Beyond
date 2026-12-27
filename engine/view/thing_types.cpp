@@ -23,7 +23,6 @@ constexpr const char* kStaying[] = {"oEnemy"};  // though some fly over walls
 constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Armos"};
 constexpr const char* kFalling[] = {"oRainDrop", "oRainSplash", "oLeaf_Outside"};
 constexpr const char* kHeroes[] = {"oLink"};
-constexpr const char* kLifted[] = {"oPickupObj"};
 constexpr const char* kHeld[] = {"oSword", "oRod_Cane", "oLinkDeath", "oLinkRevive", "oNovaKnock"};
 constexpr const char* kChains[] = {"oHookshot", "oEnemy_Pikit_Tongue", "oSoldierWeapon_Mace"};
 constexpr const char* kHovering[] = {"oCrystalEnd"};
@@ -33,6 +32,8 @@ constexpr const char* kLast[] = {"oLinkDeath", "oLinkRevive", "oCrystalEnd"};
 constexpr const char* kFlying[] = {"oProjectile", "oWallHit", "oSwordBeam_Effect", "oSwordBeamHit", "oCaneBeamTail", "oCaneBeamHit", "oRodBeamTail",
                                    "oRodFireEffect", "oFireEffect", "oBeamosHit", "oRock_Explosion", "oPotExplosion", "oRedBallTail",
                                    "oAghanim_EnergyBall_Trail"};
+// Those of them that belong to one that the game takes away outside of its picture
+constexpr const char* kFollowing[] = {"oSwordBeam_Effect", "oSwordBeamHit", "oAghanim_EnergyBall_Trail"};
 // Those of them that lie in the air, how high that is, and for which the game draws no shadow.
 constexpr struct {
     const char* object;
@@ -133,6 +134,12 @@ constexpr const char* kArmed[] = {"oEnemy_FootSoldier", "oEnemy_Soldier_Advanced
                                   "oEnemy_Soldier_Slasher", "oVillager_SwordMan", "oHeartGuy"};
 // So it is of the sprites of these names, which the player's Draw event draws for what he holds.
 constexpr const char* kGearSprites[] = {"sShield", "sBow"};
+// What the player can lift, and what it weighs for him (tossing.h)
+constexpr struct {
+    const char* object;
+    float weighs;
+} kLifted[] = {{"oPickupObj", 1}, {"oBush", 0.35f}, {"oGem", 0.6f}, {"oWishStone", 0.6f}, {"oEnemy_Chicken", 0.35f}};
+
 // Light goes through these. The last number is light of their own.
 constexpr struct {
     const char* object;
@@ -182,7 +189,8 @@ Things::Known::Known(Names& names)
       player_foot(names.number("PlayerY")), pusher(names.number("DwarfSprite")), leaves(names.number("DirSwitch")), load(names.number("RockIndex")),
       ring(names.number("InWaterSprW")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
-      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")) {}
+      blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")), facing(names.number("Facing")),
+      picked_up(names.number("PickedUp")) {}
 
 Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()) {
@@ -223,12 +231,12 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     mark(kStatues, &ThingType::statue);
     mark(kFalling, &ThingType::falls);
     mark(kHeroes, &ThingType::hero);
-    mark(kLifted, &ThingType::lifted);
     mark(kHeld, &ThingType::held);
     mark(kChains, &ThingType::strung);
     mark(kHovering, &ThingType::hovers);
     mark(kLast, &ThingType::last);
     mark(kFlying, &ThingType::flies);
+    mark(kFollowing, &ThingType::follows);
     mark(kBosses, &ThingType::boss);
     mark(kArmed, &ThingType::armed);
     for (int form = 0; form < kForms; form++) {
@@ -252,11 +260,15 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     for (const auto& [name, shown] : kSpirits) {
         each_kind_of(find_object(game, name), [most = shown](ThingType& type) { type.spirit = most, type.casts = type.breathes = false; });
     }
+    for (const auto& [name, weighs] : kLifted) {
+        each_kind_of(find_object(game, name), [heavy = weighs](ThingType& type) { type.weighs = heavy; });
+    }
     for (const auto& [name, height] : kInFlight) {
         each_kind_of(find_object(game, name), [high = height](ThingType& type) { type.flight = high; });
     }
     for (ThingType& type : gear_types_) type.held = true;
     for (ThingType* const type : {&gear_types_[0], &gear_types_[1]}) type->armed = type->casts = true, type->matter = Matter::kVarnish;
+    gear_types_[1].thick = 0;  // So little a thing would look as if it stood in a boot.
     gear_types_[2].lantern = true;
     gear_types_[2].matter = Matter::kFire;
     lantern_ = find_sprite(game, "sNovaLantern");

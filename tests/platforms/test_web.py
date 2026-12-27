@@ -21,7 +21,10 @@ HALF = 1 << 20
 PROGRAM = '''(() => {
   const files = new Map();
   Module.FS = {mkdirTree() {}, writeFile(name, bytes) { files.set(name, bytes); }, syncfs() {}};
-  Module.callMain = args => { window.started = {args, files}; };
+  Module.callMain = args => {
+    window.early = args;
+    (function look() { Module.isLoading ? requestAnimationFrame(look) : window.started = {args, files}; })();  // as App::frame()
+  };
   setTimeout(() => Module.onRuntimeInitialized());
 })();'''
 COMPILER = shutil.which('c++')

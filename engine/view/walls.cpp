@@ -10,7 +10,8 @@ namespace beyond {
 
 namespace {
 constexpr int kTallDepth = 6;    // tiles in the picture of a wall in a room that has only the lower floor
-constexpr int kMoreWay = 3;      // tiles that a way east or west goes on past the room, as long as there is no other
+// So many tiles a way east or west goes on past the room, as long as there is no other: as far as the game's picture shows, or as the model goes
+constexpr int kMoreWay = 3, kFurtherWay = kRim;
 constexpr uint8_t kFar = 9;      // tiles, for whatever is further away than counts
 
 // Turns zeros among `far` into distances: the longer one of both ways to the nearest zero.
@@ -310,7 +311,7 @@ void Walls::open_ways(const CellGrid& given, const CellGrid& closed) {
             // The storey above covers the others.
             if (storey_ && down <= 0) continue;
             // Rooms touch, and the other half belongs to the other one.
-            for (int x = column, y = row, more = across ? kMoreWay : 0; more >= 0; x += across, y += down) {
+            for (int x = column, y = row, more = !across ? 0 : given.is_seen_beside ? kFurtherWay : kMoreWay; more >= 0; x += across, y += down) {
                 const bool inner = tile(x, y).inner, ends = !inner && more == 0;
                 if (!inner) more--;
                 for (int side = -1; side <= 1; side++) {

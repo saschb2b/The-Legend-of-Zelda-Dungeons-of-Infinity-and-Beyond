@@ -59,6 +59,8 @@ if(RoomTransition != NONE){
 				AutoMoveSpeed = WalkSpeed;
 				AutoMoveFrames = 12 + (GoingThruClosedDoor * 11);
 
+				NovaDoorway_Arrive(other.RoomTransition, other.OpenTransition);
+
 				switch(other.RoomTransition){
 					case LEFT:
 						oLink.AutoMoveDirX = -1;

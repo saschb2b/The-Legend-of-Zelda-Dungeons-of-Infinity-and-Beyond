@@ -198,6 +198,8 @@ void try_keys_and_pointer(TestEngine& test) {
     check_value(part(0), 210, "when that fills the screen the part lies in its middle");
     check_value(part(3), 1080, "and is as high as before");
     test.call("NovaTouch_Fill", {false});
+    const Value edges = test.call("NovaWindow_Edges");
+    check(edges.array() && edges.array()->values.size() == 4, "NovaWindow_Edges gives four numbers");
     const auto shows_start = [&](double time) {
         const std::vector<TouchControls::Piece>& pieces = test.input.touch.pieces(time);
         return std::any_of(pieces.begin(), pieces.end(), [](const TouchControls::Piece& one) { return one.place == TouchControls::kStart; });
@@ -211,6 +213,7 @@ void try_keys_and_pointer(TestEngine& test) {
     test.call("NovaTouch_SetFaint", {static_cast<int>(TouchControls::kStart)});
     check(shows_start(4) && test.input.touch.pieces(4).front().opacity > 0.4f, "NovaTouch_SetFaint leaves it there");
     check_value(test.call("NovaTouch_Tapped"), false, "nobody has tapped");
+    check_value(test.call("NovaMouse_Clicks"), false, "nor clicked");
     test.input.add_fingers({{1, 1170, 540, 2}});
     test.input.begin_step(1);
     check_value(test.call("NovaTouch_Tapped"), true, "a finger beside the buttons");

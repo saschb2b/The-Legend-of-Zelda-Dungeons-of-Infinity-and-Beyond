@@ -113,7 +113,7 @@ void TouchControls::set_screen(const TouchScreen& screen) {
 void TouchControls::choose(const Choice& choice) {
     const auto all = [](const Choice& one) { return std::tie(one.stick, one.size, one.clear); };
     if (all(choice) == all(choice_)) return;
-    if (choice.size != choice_.size && use() != kPage) keep_held();
+    if (choice.size != choice_.size && (use() != kPage || upright_)) keep_held();
     choice_ = choice;
     find_places();
 }
@@ -143,7 +143,9 @@ bool TouchControls::down(int64_t finger, float x, float y) {
     const bool seen = shown();
     show();
     came_ = true;
-    const int control = seen ? find(x, y) : kControls;
+    int control = seen ? find(x, y) : kControls;
+    const bool on_sign = seen && means_sign(x, y, control);
+    if (on_sign) control = sign_.control;
     if (control == kControls) {
         beside_ = true;
         return shown() && !seen;
@@ -151,12 +153,19 @@ bool TouchControls::down(int64_t finger, float x, float y) {
     if (control == kPad) take_pad(x, y);
     fingers_.push_back({finger, control});
     Finger& one = fingers_.back();
+    if (on_sign) {
+        one.held = kButtons[control];
+        one.on_sign = one.stays = true;
+        update();
+    }
     if (control == kPad) {
-        // The stick is where the thumb comes down. But a page has a place for it, and there it is pushed at once, like the D-pad.
+        // The stick is where the thumb comes down. But a page that lies around it has a place for it, and there it is pushed at once, like the D-pad.
         const Shape& pad = shape(kPad);
         const bool again = is_again(x, y);
         one.is_beside = !again && !pad.contains(x, y);
-        one.middle = again ? tap_.middle : choice_.stick && use() == kPlay ? Point{x, y} : Point{pad.x + pad.width / 2, pad.y + pad.height / 2};
+        one.middle = stick_follows() ? Point{x, y} : again ? tap_.middle : Point{pad.x + pad.width / 2, pad.y + pad.height / 2};
+        one.ring = again ? tap_.ring : pad;
+        one.rests = use() == kPlay && knows_stick_ ? kRests + 1 : 0;
     }
     point(one, x, y);
     return true;
@@ -164,19 +173,30 @@ bool TouchControls::down(int64_t finger, float x, float y) {
 
 // What a finger means that comes down there: a button, the D-pad or kControls for none of them.
 int TouchControls::find(float x, float y) const {
-    const int button = find_button(x, y, use() == kPlay, true, kControls);
+    const int button = find_button(x, y, is_free(y), true, kControls);
     if (is_aside(kPad)) return button;
-    if (is_again(x, y)) return kPad;
+    if (is_again(x, y) && (use() == kShow || button == kControls || shape(static_cast<Control>(button)).away(x, y) > 0)) return kPad;
     const float away = shape(kPad).away(x, y);
     if (away <= 0) return kPad;
-    if (use() != kPlay || !is_corner(x, y)) return button;
+    if (!is_free() || !is_corner(x, y)) return button;
     return button == kControls || away < shape(static_cast<Control>(button)).away(x, y) ? kPad : button;
 }
 
+// Whether a finger that comes down there means the sign and not what it would press `otherwise`. A sign is small, so it has as much around it as a finger needs, up
+// to where a button is nearer. Only one that lies right there comes before it, and not the corner in which a thumb steers.
+bool TouchControls::means_sign(float x, float y, int otherwise) const {
+    if (use() != kPlay || sign_.control == kControls || is_aside(sign_.control)) return false;
+    const Shape& sign = sign_.shape;
+    const float more = std::max(0.0f, 9 * finger() / 7 - sign.width) / 2, higher = std::max(0.0f, finger() - sign.height) / 2;
+    const Shape around = {sign.x - more, sign.y - higher, sign.width + 2 * more, sign.height + 2 * higher};
+    return around.contains(x, y) && (otherwise == kControls || std::max(0.0f, sign.away(x, y)) < shape(static_cast<Control>(otherwise)).away(x, y));
+}
+
 // Whether a thumb taps on the same place again. Whoever changes the size with the D-pad does that, on the page that shows how large it gets, and there the D-pad
-// moves away from under the thumb.
+// moves away from under the thumb. An upright page has it as large afterwards.
 bool TouchControls::is_again(float x, float y) const {
-    return use() == kShow && tap_.is_there && std::hypot(x - tap_.at.x, y - tap_.at.y) < kAgain * shape(kPad, kPage).width;
+    const bool may_have_moved = use() == kShow || (upright_ && use() == kPage);
+    return may_have_moved && tap_.is_there && std::hypot(x - tap_.at.x, y - tap_.at.y) < kAgain * usual_.shapes[kPad].width;
 }
 
 // The button that a finger lies on, or with `near` the nearest one that is not too far away. `comes` says whether it has just come: one that slides has to get
@@ -238,7 +258,10 @@ bool TouchControls::move(int64_t finger, float x, float y) {
 bool TouchControls::up(int64_t finger) {
     const auto found = std::find_if(fingers_.begin(), fingers_.end(), [&](const Finger& one) { return one.number == finger; });
     if (found == fingers_.end()) return false;
-    if (found->control == kPad && !found->stays) tap_ = {use() != kPlay, found->at, found->middle};
+    if (found->control == kPad && !found->stays) {
+        if (use() != kPlay && may_press_ring(*found)) press_ring(*found);  // one step
+        tap_ = {use() != kPlay && !found->is_beside && (found->presses_ring || !stick_follows()), found->at, found->middle, found->ring};
+    }
     fingers_.erase(found);
     update();
     return true;
@@ -254,18 +277,18 @@ void TouchControls::point(Finger& finger, float x, float y) {
     if (finger.stays) return;
     if (finger.control == kPad) return steer(finger, x, y);
     // Any other finger may slide from button to button.
-    finger.is_near |= use() == kPlay;
+    finger.is_near |= is_free(y);
     finger.control = find_button(x, y, finger.is_near, false, finger.control);
     finger.held = finger.control == kControls ? 0 : kButtons[finger.control];
     update();
 }
 
-// While the game is played, the D-pad and the ring of the stick give way: when the thumb gets past the rim, the middle comes along. So the way back is never
-// longer than from there, however far the thumb has gone.
+// While the game is played, and on a page above them, the D-pad and the ring of the stick give way: when the thumb gets past the rim, the middle comes along. So the
+// way back is never longer than from there, however far the thumb has gone.
 void TouchControls::steer(Finger& finger, float x, float y) {
     const float across = x - finger.middle.x, down = y - finger.middle.y, far = std::hypot(across, down);
     const float rim = shape(kPad).width * (choice_.stick ? kRim : 0.5f);
-    if (use() == kPlay && far > rim) {
+    if (is_free() && far > rim) {
         finger.middle.x += across * (1 - rim / far);
         finger.middle.y += down * (1 - rim / far);
     }
@@ -312,6 +335,14 @@ void TouchControls::set_faint(Control control) {
     if (shown()) next_faint_ |= 1u << control;
 }
 
+void TouchControls::set_sign(Control control, const Shape& shape) {
+    if (shown() && control < kPad) next_sign_ = {control, shape};
+}
+
+bool TouchControls::is_on_sign() const {
+    return std::any_of(fingers_.begin(), fingers_.end(), [](const Finger& finger) { return finger.on_sign; });
+}
+
 // What was said since the last picture holds now. A finger that lies on a button that goes lets go of it, and one that lies where it comes back does not press
 // it. Nor does one that holds nothing when the game goes on, for a near miss counts from then on.
 void TouchControls::begin_picture() {
@@ -323,12 +354,13 @@ void TouchControls::begin_picture() {
     const uint32_t gone = next_aside_ & ~aside_, back = aside_ & ~next_aside_;
     aside_ = std::exchange(next_aside_, 0);
     faint_ = std::exchange(next_faint_, 0);
+    sign_ = std::exchange(next_sign_, {});
     uint32_t away = is_aside(kPad) ? kDirections : 0;
     for (int control = 0; control < kPad; control++) away |= is_aside(control) ? kButtons[control] : 0;
     for (Finger& finger : fingers_) {
         finger.held &= ~away;
         if (finger.control == kPad) continue;
-        const int below = find_button(finger.at.x, finger.at.y, finger.is_near || use_ == kPlay, false, finger.control);
+        const int below = find_button(finger.at.x, finger.at.y, finger.is_near || is_free(finger.at.y), false, finger.control);
         finger.stays |= (gone >> finger.control & 1) || (back >> below & 1) || (goes_on && finger.control == kControls);
     }
     update();
@@ -354,8 +386,8 @@ TouchControls::Held TouchControls::take() {
 // A thumb feels no edge, so with each turn it lies a little more beside where it believes to be, until "up" is "up and left". While it goes on one way it means
 // that way, so the middle comes quietly to where it belongs. What is held does not change by that. The stick has no need of it, its ring is small.
 void TouchControls::settle(Finger& finger) {
-    if (finger.control != kPad || finger.stays || use() != kPlay) return;
-    if (choice_.stick) return press_ring(finger);
+    if (finger.control != kPad || finger.stays || !is_free()) return;
+    if (choice_.stick) return rest_on_stick(finger);
     if (!finger.held || finger.held != std::exchange(finger.last, finger.held)) finger.steady = 0;
     if (++finger.steady <= kSteady) return;
     const float right = finger.held & kRight ? 1.0f : finger.held & kLeft ? -1.0f : 0.0f, down = finger.held & kDown ? 1.0f : finger.held & kUp ? -1.0f : 0.0f;
@@ -366,28 +398,31 @@ void TouchControls::settle(Finger& finger) {
 }
 
 // Whoever has never used a stick presses "up" on its ring as on a D-pad, and waits. So a thumb that rests there goes that way after a moment, until somebody pushes the
-// stick for the first time. From then on a thumb may rest there. Who comes down near the middle wants to push it.
-void TouchControls::press_ring(Finger& finger) {
-    if (knows_stick_ || finger.presses_ring) return;
+// stick for the first time. From then on a thumb may rest there. Who comes down near the middle wants to push it. On a page nobody rests: there the ring is a D-pad
+// for everybody who does not push it, and a tap on it is one step.
+void TouchControls::rest_on_stick(Finger& finger) {
+    if (finger.presses_ring) return;
     if (finger.held) {
-        knows_stick_ = true;
-        return;
+        knows_stick_ |= use() == kPlay;
+        finger.rests = kRests + 1;
     }
-    const bool rests = rests_on_ring(finger);
-    if (finger.rests <= kRests) finger.rests++;
-    if (!rests || finger.rests <= kRests) return;
-    const Shape& pad = shape(kPad);
-    finger.middle = {pad.x + pad.width / 2, pad.y + pad.height / 2};
-    finger.presses_ring = true;
-    steer(finger, finger.at.x, finger.at.y);
+    if (finger.rests > kRests) return;
+    const bool may_press = may_press_ring(finger);
+    if (++finger.rests > kRests && may_press) press_ring(finger);
 }
 
 // Whether that may still come. Until then the ring stays where it is.
-bool TouchControls::rests_on_ring(const Finger& finger) const {
-    if (knows_stick_ || finger.held || finger.rests > kRests || !choice_.stick || use() != kPlay) return false;
-    const Shape& pad = shape(kPad);
-    const float far = std::hypot(finger.at.x - pad.x - pad.width / 2, finger.at.y - pad.y - pad.height / 2) / pad.width;
+bool TouchControls::may_press_ring(const Finger& finger) const {
+    if (finger.held || finger.rests > kRests || !stick_follows() || (knows_stick_ && use() == kPlay)) return false;
+    const Shape& ring = finger.ring;
+    const float far = std::hypot(finger.at.x - ring.x - ring.width / 2, finger.at.y - ring.y - ring.height / 2) / ring.width;
     return far > kRingBegins && far < kRingEnds;
+}
+
+void TouchControls::press_ring(Finger& finger) {
+    finger.middle = {finger.ring.x + finger.ring.width / 2, finger.ring.y + finger.ring.height / 2};
+    finger.presses_ring = true;
+    steer(finger, finger.at.x, finger.at.y);
 }
 
 bool TouchControls::take_press() {
@@ -417,6 +452,7 @@ void TouchControls::rest() {
         looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}, false, false, {}, {}};
     }
     aside_ = next_aside_ = faint_ = next_faint_ = 0;
+    sign_ = next_sign_ = {};
     drawn_ = false;
 }
 
@@ -484,7 +520,7 @@ void TouchControls::glide(double time) {
         point = {to.x + (point.x - to.x) * left, to.y + (point.y - to.y) * left};
         if (std::hypot(point.x - to.x, point.y - to.y) < 0.1f) point = to;
     };
-    const bool has_middle = finger && !rests_on_ring(*finger);
+    const bool has_middle = finger && !may_press_ring(*finger);
     const Point away = has_middle ? Point{finger->middle.x - pad.x - pad.width / 2, finger->middle.y - pad.y - pad.height / 2} : Point{};
     if (choice_.stick) {
         approach(pad_, away, finger ? 0 : kGoHome);
@@ -613,7 +649,7 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time, bool
                 go(look.opacity, kEaseOut, pressed ? 1.0f : 0.0f, pressed ? kPress : kRelease);
                 go(look.size, kSpring, pressed ? 1.0f : 0.0f, pressed ? kPress : kRelease);
             }
-            const float start = screen_.still ? 1 : place == look.before ? 1 - look.change.at(time) : 0;
+            const float start = screen_.still || !drawn_ ? 1 : place == look.before ? 1 - look.change.at(time) : 0;
             look.change = {start, 1, time, (turned ? kTurn : pressed ? kPress : kFade) * (1 - start)};
             look.before = look.place;
             look.place = place;

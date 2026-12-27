@@ -9,7 +9,7 @@ namespace beyond {
 GroundTexel shade_sand(const GroundPlace& here) {
     constexpr float kAcross = 0.4472f, kDown = 0.8944f, kLong = 7.6f;
     const GroundStyle::Earth& sand = style_of(GroundStyle::kDunes).earth;
-    const float along = here.at_x * kAcross + here.at_y * kDown + 5.0f * here.warp + 0.7f * here.wide;
+    const float along = here.far_x * kAcross + here.far_y * kDown + 5.0f * here.warp + 0.7f * here.wide;
     const float turn = along / kLong + 8, part = turn - static_cast<float>(static_cast<int>(turn));
     const float wave = part < 0.70f ? soft_step(0, 0.70f, part) : 1 - soft_step(0.70f, 1.0f, part);
     // Where it lies in a heap it has slid down and is smooth.

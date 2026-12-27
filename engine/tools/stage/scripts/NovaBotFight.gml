@@ -562,16 +562,17 @@ function NovaBot_Strikes(bot) {
     else if (bot.frame - bot.struck > 1) {  // the button has to be up once in between
         NovaBot_Press("B");
         bot.struck = bot.frame;
-        // Strokes that do nothing, as at somebody in a corner who holds his own sword against it: then he tries it from another side
-        var energy = foe.object_index == oBoss_Moldorm_Tail ? instance_find(oBoss_Moldorm, 0).Energy : foe.Energy;
-        if (bot.vainfoe != foe || bot.vainenergy != energy || bot.vainway != way) {
-            bot.vainfoe = foe;
+        // Strokes that do nothing, as at somebody in a corner who holds his own sword against it: then he tries it from another side. Two in a corner may
+        // take turns in front of his sword, so it counts what all of them have left
+        var energy = foe.object_index == oBoss_Moldorm_Tail ? instance_find(oBoss_Moldorm, 0).Energy : 0;
+        with (oEnemy) if (NovaBot_IsFoe(id) && Dungeon_GetRoomIndex(x, y) == global.CurrentRoomIndex) energy += Energy;
+        if (bot.vainenergy != energy || bot.vainway != way) {
             bot.vainenergy = energy;
             bot.vainway = way;
             bot.vaintimes = 0;
         }
         if (++bot.vaintimes > 6) {
-            array_push(bot.vain, [foe, way, bot.frame + 300]);
+            with (oEnemy) if (abs(x - oLink.x) <= 70 && abs(y - oLink.y) <= 80 && NovaBot_IsFoe(id)) array_push(bot.vain, [id, way, bot.frame + 300]);
             bot.vaintimes = 0;
             NovaBot_Say("strikes in vain at " + object_get_name(foe.object_index) + " at " + string(round(foe.x - global.CurrentRoomX)) + "," + string(round(foe.y - global.CurrentRoomY)) + " state " + string(foe.State) + ", " + NovaBot_Where());
         }
@@ -616,6 +617,12 @@ function NovaBot_CanStand(px, py, level, list, close = false) {  // of Link
 function NovaBot_InDoor(px, py, level, place) {
     var deep = level == UPPER ? 0 : 24, rx = px - place.x, ry = py - place.y;
     return max(18 + deep - rx, rx - place.width + 18 + deep, 30 + deep - ry, ry - place.height + 8 + deep);
+}
+// Whether he does not evade through a door of his room
+function NovaBot_Stays(bot) {
+    if (NovaBot_IsOpen()) return false;
+    if (is_array(bot.inside)) return bot.inside[0] == "fight";
+    return bot.inside == undefined && bot.map != undefined && (bot.map.driven[$ string(global.CurrentRoomIndex)] ?? 0) > 1;
 }
 #macro NovaBot_Side 14   // so many places of four pixels he looks to each side
 #macro NovaBot_Wide 29
@@ -704,8 +711,8 @@ function NovaBot_Steer(bot, wx, wy, foe = noone, strikes = 1000) {
         var i0 = NovaBot_Side, i1 = NovaBot_Side, j0 = NovaBot_Side, j1 = NovaBot_Side;
         var close = true;  // so near to spikes or a hole that he has to go along the edge first
         with (oLink) for (var i = 1; i <= 4 && close; i++) close = !NovaBot_CanStand(x0 + 4 * ((i == RIGHT) - (i == LEFT)), y0 + 4 * ((i == DOWN) - (i == UP)), level, found);
-        // In a fight he does not back out through a door
-        var stays = bot.inside != undefined && bot.inside[0] == "fight" && !NovaBot_IsOpen(), place = global.Level.Rooms[max(global.CurrentRoomIndex, 0)], own = stays ? max(0, NovaBot_InDoor(oLink.x, oLink.y, level, place)) : 0;
+        // In a fight he does not back out through a door, nor out of a room that has driven him out twice before he could look around
+        var stays = NovaBot_Stays(bot), place = global.Level.Rooms[max(global.CurrentRoomIndex, 0)], own = stays ? max(0, NovaBot_InDoor(oLink.x, oLink.y, level, place)) : 0;
         for (var t = 1; t <= NovaBot_Slices; t++) {
             // What is dangerous then
             var k = round(t * slice);
@@ -822,12 +829,12 @@ function NovaBot_IsNearDanger(bot) {
 }
 // Off the spikes again, when somebody has thrown him onto them: to the nearest place without any
 function NovaBot_GetsOff(bot) {
-    var level = oLink.FloorLevel, map = level == UPPER ? global.TMID_Floor_Upper : global.TMID_Floor_Lower, px = oLink.x, py = oLink.y, list = NovaBot_SpotsList(bot);
+    var level = oLink.FloorLevel, map = level == UPPER ? global.TMID_Floor_Upper : global.TMID_Floor_Lower, px = oLink.x, py = oLink.y, list = NovaBot_SpotsList(bot), here = global.Level.Rooms[max(global.CurrentRoomIndex, 0)], open = NovaBot_IsOpen();
     if (global.Level.Index == DungeonLevel.Start || bot.frame < bot.over_spikes || !OnSpikeTile(map, px, py)) return false;
     for (var far = 4; far <= 120; far += 4) for (var i = 0; i < 16; i++) {
         var tx = px + lengthdir_x(far, i * 22.5), ty = py + lengthdir_y(far, i * 22.5), free = false;
         with (oLink) free = NovaBot_IsFreePlace(tx, ty, level, list);
-        if (!free) continue;
+        if (!free || (!open && NovaBot_InDoor(tx, ty, level, here) > 0)) continue;  // the next room would bring him back to the same place
         for (var gone = 4; gone < far && free; gone += 4) with (oLink) {
             var gx = px + lengthdir_x(gone, i * 22.5), gy = py + lengthdir_y(gone, i * 22.5);
             free = !NovaBot_IsHole(tilemap_get_at_pixel(map, gx, gy)) && !place_meeting(gx, gy, oWall);
@@ -870,11 +877,24 @@ function NovaBot_IsWithin(px, py, level) {
     return false;
 }
 
+// Whether a Zol in the ground comes up when he stands there: only in the part of the room that belongs to it
+function NovaBot_IsNoticed(zol, px, py) {
+    var its_own = false, free = false, areas = zol.SpawnAreas;
+    for (var i = 0; i < zol.EnemyAreasInTemplate && !its_own; i++) its_own = point_in_rectangle(px, py, areas[# 0, i], areas[# 1, i], areas[# 2, i], areas[# 3, i]);
+    if (its_own) with (oLink) free = NovaBot_IsFreePlace(px, py, FloorLevel, NovaBot_SpotsList(global.NovaBot)) && NovaBot_IsWithin(px, py, FloorLevel);
+    return free;
+}
+
 // The place from which the sword reaches him best: from below, from the sides, and last from above, where it is short
 function NovaBot_Posture(foe) {
     if (foe.object_index == oBoss_Moldorm_Tail) return NovaBot_PostureTail(foe);
     if (foe.object_index == oEnemy_Zol && foe.State == EnemyState.Idle) {  // it lies in the ground until he is near
-        var side = point_direction(foe.x, foe.y_base, oLink.x, oLink.y);
+        var first = point_direction(foe.x, foe.y_base, oLink.x, oLink.y), side = first, turns = [0, 45, -45, 90, -90, 135, -135, 180];
+        for (var i = 0; i < 8; i++) {
+            side = first + turns[i];
+            if (NovaBot_IsNoticed(foe, foe.x + lengthdir_x(20, side), foe.y_base + lengthdir_y(20, side))) break;
+        }
+        side = (side + 360) mod 360;
         return [foe.x + lengthdir_x(20, side), foe.y_base + lengthdir_y(20, side), [LEFT, DOWN, RIGHT, UP][round(side / 90) mod 4], 0];
     }
     if (foe.object_index == oEnemy_Soldier_Mace) {  // out of the way of the ball, until it comes back to his hand

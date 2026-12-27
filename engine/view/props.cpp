@@ -22,9 +22,8 @@ const PropCell& Props::cell(int plane, int column, int row) const {
 }
 
 Props::Range Props::between(Group group, double from, double to, Kind kind) const {
-    const auto row_of = [&](double at) { return static_cast<int>(std::clamp(std::ceil((at - y) / kRow), 0.0, static_cast<double>(rows))); };
     const int start = row_of(from), stop = std::max(row_of(to), start);
-    const uint32_t* first = starts.data() + (int{kind} * kGroups + group) * rows;
+    const uint32_t* const first = first_of(group, kind);
     return {first[start], first[stop] - first[start]};
 }
 

@@ -13,6 +13,7 @@
 #include "view/plant_shaders.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
+#include "view/wood_shaders.h"
 
 namespace beyond {
 
@@ -53,7 +54,7 @@ void Grove::close() {
             leaf_meshes_[kind][variant] = 0;
         }
     }
-    page_ = trees_mesh_ = ground_mesh_ = stem_mesh_ = stage_ = step_ = 0;
+    page_ = trees_mesh_ = ground_mesh_ = stem_mesh_ = stage_ = step_ = piece_ = 0;
     woods_.reset();
     trees_.clear();
     for (std::vector<Corner>* const corners : {&corners_, &rim_corners_, &last_row_[0], &last_row_[1]}) corners->clear();
@@ -66,7 +67,7 @@ void Grove::close() {
     stem_ = {};
 }
 
-bool Grove::prepare(const Props& room) {
+bool Grove::prepare(const Props& room, bool gently) {
     enum { kShaders, kWoods, kPage, kLeaves, kStem, kPictures, kSmallerOnes, kTrees, kTreesMesh, kGround, kGroundMesh, kDone };
     if (page_ && graphics_.is_blank(page_)) close();  // lost with the context
     const auto next = [&] {
@@ -104,10 +105,14 @@ bool Grove::prepare(const Props& room) {
             stem_ = grow_stem(sight_);
             stem_mesh_ = graphics_.add_mesh(stem_.data(), stem_.size() / 4);
             return next();
-        case kPictures:
-            paint(step_);
+        case kPictures: {
+            constexpr int kWhole = 99;
+            const int count = gently && !is_full(quality_) ? 1 : kWhole, from = std::exchange(piece_, piece_ + count);
+            if (paint(step_, from, count)) return true;
+            piece_ = 0;
             nets_[step_] = weave(step_);
             return ++step_ < kGroveLooks ? true : next();
+        }
         case kSmallerOnes:
             graphics_.add_smaller(page_);
             for (auto& kind : leaf_meshes_) {
@@ -157,12 +162,17 @@ void Grove::add_shaders() {
     if (page_shader_ >= 0) return;
     // Graphics only keeps views of the texts.
     const std::string first = kPrecision;
-    static const std::string kPageTexts[] = {first + kGusts + kGrowing + kPlantCorner + kGrovePageVertex, first + kPlantShape + kGrovePageFragment};
+    static const std::string kPageTexts[] = {first + kGusts + kGrowing + kWoodCorner + kPlantCorner + kGrovePageVertex, first + kPlantShape + kGrovePageFragment};
     static const std::string kTreeTexts[] = {first + kGroveLight + kGusts + kNight + kGroveVertex, first + kGroveFragment};
     static const std::string kGroundTexts[] = {first + kGroveLight + kNight + kGroveGroundVertex, first + kGroveGroundFragment};
-    page_shader_ = graphics_.add_shader("pictures of the grove", kPageTexts[0], kPageTexts[1]);
-    tree_shader_ = graphics_.add_shader("grove", kTreeTexts[0], kTreeTexts[1]);
-    ground_shader_ = graphics_.add_shader("ground of the grove", kGroundTexts[0], kGroundTexts[1]);
+    // The title and the rooms have a grove each.
+    const auto add = [&](const char* name, const std::string (&texts)[2]) {
+        const int known = graphics_.find_shader(name);
+        return known >= 0 ? known : graphics_.add_shader(name, texts[0], texts[1]);
+    };
+    page_shader_ = add("pictures of the grove", kPageTexts);
+    tree_shader_ = add("grove", kTreeTexts);
+    ground_shader_ = add("ground of the grove", kGroundTexts);
 }
 
 // --- The pictures ----------------------------------------------------------------------------------------------------
@@ -174,7 +184,7 @@ void Grove::make_page() {
     graphics_.reset_target();
 }
 
-void Grove::paint(int number_of_look) {
+bool Grove::paint(int number_of_look, int from, int count) {
     const GroveLook& look = kGroveLook[number_of_look];
     const double size = look.far ? kSmaller : 1, sine = sight_.sine, cosine = sight_.cosine;
     const int wide = page_width_ / kInRow, high = page_height_ / kRows;
@@ -190,6 +200,7 @@ void Grove::paint(int number_of_look) {
     put(graphics_, "Eye", {0, number(sine), number(cosine)});
     put(graphics_, "Wind", {0, 0});
     put(graphics_, "Rain", 0.0f);
+    put_texture(graphics_, "Bark", shaders_.pattern(ShaderSet::kBark), Graphics::kFiltered | Graphics::kRepeated);
     const float per_pixel = number(wide / kCellWide * size);
     // So much the other crowns take away from one, or from the trunk: those above it the most.
     const auto put_others = [&](const Lobe* own) {
@@ -208,7 +219,9 @@ void Grove::paint(int number_of_look) {
         put(graphics_, "Others", others);
     };
 
-    outline_ = {};
+    if (from == 0) outline_ = {};
+    int piece = 0;
+    const auto is_wanted = [&] { return piece++ >= from && piece <= from + count; };
     const auto draw = [&](int mesh, const std::vector<Corner>& corners, const Matrix& place) {
         graphics_.set_matrix(Graphics::kWorld, place);
         graphics_.draw_mesh(mesh, 0, static_cast<uint32_t>(corners.size() / 4), graphics_.plain().texture);
@@ -225,6 +238,7 @@ void Grove::paint(int number_of_look) {
     put(graphics_, "Canvas", {0, 0, per_pixel, per_pixel});
     put_others(nullptr);
     for (const GroveLook::Stem& stem : look.stems()) {
+        if (!is_wanted()) continue;
         const double across = stem.wide / kStemWide, up = stem.high / kStemHigh, aside = stem.aside / std::max(stem.high, 1.0) * up;
         draw(stem_mesh_, stem_, {{number(across), 0, 0, 0, 0, number(cosine * across), 0, 0, number(aside), number(-sine * up), 0, 0, 0, 0, 0, 1}});
     }
@@ -232,6 +246,7 @@ void Grove::paint(int number_of_look) {
     for (int i = 0; i < look.count(); i++) order.push_back(&look.lobes[i]);
     std::stable_sort(order.begin(), order.end(), [](const Lobe* a, const Lobe* b) { return a->toward < b->toward; });
     for (size_t i = 0; i < order.size(); i++) {
+        if (!is_wanted()) continue;
         const Lobe& lobe = *order[i];
         const int kind = static_cast<int>(look.kind(lobe)), variant = static_cast<int>(static_cast<size_t>(number_of_look) + i) % kLobeVariants;
         const double scale = static_cast<double>(lobe.radius) / lobe_tree(look.kind(lobe)).radius, tall = scale * static_cast<double>(lobe.stretch), turned = (number_of_look + static_cast<int>(i)) % 2 ? -1 : 1;
@@ -245,6 +260,7 @@ void Grove::paint(int number_of_look) {
     graphics_.set_shader(-1);
     graphics_.reset_target();
     graphics_.set_settings(before);
+    return piece > from + count;
 }
 
 // In every row it is as wide as the tree there, because a quad costs the same whether it shows something or not.

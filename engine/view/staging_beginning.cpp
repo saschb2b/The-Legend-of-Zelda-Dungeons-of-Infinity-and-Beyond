@@ -106,6 +106,9 @@ void Staging::talk() {
 void Staging::open_wall() {
     Instance* const door = find(kWallDoor);
     is_open_ = door && read(door, "Opened") > 0.5;
+    double deep = 0;
+    const Door* const way = is_open_ ? rooms_.find_way(hero_.x, hero_.y, deep) : nullptr;
+    in_wall_ = way && way->hole ? static_cast<float>(deep) : 0;
     if (!door) {
         shines_ = {};
         return;
@@ -123,15 +126,20 @@ void Staging::open_wall() {
     }
     // Dust hides it at first.
     shines_.go(true, 70, 1);
-    const float strong = shines_.soft() * flicker;
+    // Whoever goes in fills the opening and keeps the light from it. So he goes into the dark, and not in front of light stones.
+    const float dark = static_cast<float>(Door::dark_in_hole(in_wall_)), strong = shines_.soft() * flicker * (1 - dark);
     const Colour fire = Colour{2.3f, 1.08f, 0.44f} * strong;
-    stage_.add(kLightFromInside, {hole_.x, hole_.y - 20, 0}, 15, 112, fire, 0.10f, Stage::kShadesOfThings);
+    stage_.add(kLightFromInside, {hole_.x, hole_.y - 20, 0}, 15, 112, fire, 0.10f, Stage::kThroughWalls);
     Glow carpet{Glow::kCarpet, {hole_.x, hole_.y + 1, 0}, 30, 74, Colour{1.20f, 0.60f, 0.24f} * strong};
     carpet.light = kLightFromInside;
     stage_.glows.push_back(carpet);
     Glow inside{Glow::kInside, {hole_.x, hole_.y - 1, 0}, 10, 15, kFire * (0.95f * strong)};
     inside.on = door->id;
     stage_.glows.push_back(inside);
+    if (dark <= 0) return;
+    Glow mouth{Glow::kMouth, {hole_.x, hole_.y, 0}, 17, 27, Colour{1, 1, 1} * dark};
+    mouth.on = door->id;
+    stage_.glows.push_back(mouth);
 }
 
 // The first room of the castle. The night looks in through the hole behind him: cold light on the floor, and his shadow goes before him.
@@ -156,7 +164,7 @@ void Staging::arrive() {
     storm_.part = std::max(storm_.part, 0.001f);
     const float strong = mix(kStays, 1, softly(storm_.part));
     const Colour night = Colour{0.80f, 1.00f, 1.34f} * strong;  // as through the windows
-    stage_.add(kLightOfTheStorm, {hole_.x, hole_.y - leads_ * 24, hole_.z}, 9, 124, night, 0.12f, Stage::kShadesOfThings);
+    stage_.add(kLightOfTheStorm, {hole_.x, hole_.y - leads_ * 24, hole_.z}, 9, 124, night, 0.12f, Stage::kThroughWalls);
     Glow carpet{Glow::kCarpet, {hole_.x, hole_.y, hole_.z}, 36, leads_ * 96, Colour{0.42f, 0.51f, 0.62f} * strong};
     carpet.light = kLightOfTheStorm;
     stage_.glows.push_back(carpet);

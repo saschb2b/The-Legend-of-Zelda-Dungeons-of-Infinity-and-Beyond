@@ -22,8 +22,12 @@ from PIL import Image, ImageChops
 
 from bad_server import BadServer
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 B, A, X = 0, 1, 2  # buttons of --input: the first one ends the program on the first page, all others go on
 END, LOST = 'The program ends.\n', 'The start before did not end by itself.'  # docs/PLATFORMS.md, "What a device says"
+FIRST = 700  # steps for a start that loads the original. On a busy computer the page takes 350 of them, and 60 later the light is back
 mistakes = []
 
 
@@ -82,6 +86,23 @@ def goes_over_into_title(what, shots, steps):
     changes = [max(most for _, most in ImageChops.difference(*pair).getextrema()) for pair in zip(pictures, pictures[1:])]
     jumps = {step + 1: change for step, change in enumerate(changes) if change > 8}
     check(not jumps, f'{what}: these pictures are others than the ones before them, by so much: {jumps}')
+
+
+def goes_on_from_page(what, shots, steps):
+    """The name of the page stands in every picture, also when the game has begun. Behind it it gets dark once, and light again: there is no second
+    beginning."""
+    gold, behind = [], []
+    for step in range(steps):
+        picture = Image.open(shots / f'shot_{step}.png').convert('L')
+        wide, high = picture.size
+        name = picture.crop((wide // 2 - high // 3, high // 60, wide // 2 + high // 3, high * 3 // 10))
+        gold.append(sum(name.histogram()[120:]) / (name.width * name.height))
+        behind.append(sum(level * count for level, count in enumerate(picture.crop((0, high // 2, wide, high)).histogram())) / (wide * (high - high // 2)))
+    gone = [step for step, part in enumerate(gold) if part < 0.7 * gold[0]]
+    check(gold[0] > 0.1 and not gone, f'{what}: the name is not there in these pictures: {gone[:20]}')
+    dark = [step for step, light in enumerate(behind) if light < 0.1 * behind[0]]
+    check(dark and dark[-1] - dark[0] == len(dark) - 1, f'{what}: behind the name it is dark in these pictures: {dark[:3]} to {dark[-3:]}')
+    check(dark and max(behind[dark[-1]:]) > 0.5 * behind[0], f'{what}: the light did not come up again')
 
 
 def goes_on_from_beta(one, home):
@@ -192,6 +213,7 @@ def trusted(certificate, server):
 
 
 def main():
+    fill_memory()
     if len(sys.argv) < 4:
         sys.exit(__doc__.strip())
     by, certificate = [], None
@@ -215,7 +237,10 @@ def main():
             one.open('B while it loads', f'{https}/slow=4000000/zip', 600, (B, 60))
             check(sorted(file.name for file in one.folder.iterdir()) == ['log.txt'], 'B while it loads: something is left')
 
-            one.open('the first start', f'{https}/zip', 420)
+            shots = root / 'shots'
+            shots.mkdir()
+            one.open('the first start', f'{https}/zip', FIRST, more=('--shots', ','.join(map(str, range(FIRST))), '--shots-to', str(shots)))
+            goes_on_from_page('the first start', shots, FIRST)
             check(one.port.exists() and one.port.read_bytes() == game, 'the first start: the game is not there')
             check(one.saves_there(), 'the first start: the game did not begin')
             told = one.log.read_text()
@@ -227,8 +252,7 @@ def main():
             rooms = one.folder / 'data_r.cache'
             check(rooms.exists() and rooms.stat().st_size < 3_000_000, 'the first start: the rooms were not kept, or they are large')
             made = rooms.stat().st_mtime_ns
-            shots, dark = root / 'shots', 42
-            shots.mkdir()
+            dark = 42
             one.open('a later start', f'{https}/zip', 120, more=('--shots', ','.join(map(str, range(dark))), '--shots-to', str(shots)))
             goes_over_into_title('a later start', shots, dark)
             check(len(server.asked) == asked, 'a later start: it asks the server')
@@ -241,7 +265,7 @@ def main():
             damaged = bytearray(game)
             damaged[-200_000:] = bytes(200_000)  # the list of its files
             one.port.write_bytes(damaged)
-            said = one.open('a damaged game', f'{https}/zip', 420)
+            said = one.open('a damaged game', f'{https}/zip', FIRST)
             check('is damaged and has to be loaded again' in said, 'a damaged game: it is not noticed')
             check(one.port.read_bytes() == game, 'a damaged game: the right one did not come')
 

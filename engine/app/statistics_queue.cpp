@@ -73,11 +73,8 @@ void StatisticsQueue::read(std::string_view file, End end) {
 
 std::string StatisticsQueue::file(double now, double date) const {
     std::string text;
-    for (size_t i = under_way_; i < waiting_.size(); i++) {
-        // As long as nobody was asked only this is kept: it may be the reason why nobody can be asked.
-        if (answer_ || !waiting_[i].text.empty() || waiting_[i].event.name == "install") text += text_of(waiting_[i], now, date) + '\n';
-    }
-    if (!answer_ || will_.empty()) return text;
+    for (size_t i = under_way_; i < waiting_.size(); i++) text += text_of(waiting_[i], now, date) + '\n';
+    if (will_.empty()) return text;
     if (!will_[0].event.data.empty()) text += text_of(will_[0], now, date) + '\n';
     return text + kIfCut + text_of(will_[1], now, date) + '\n';
 }
@@ -100,6 +97,7 @@ void StatisticsQueue::add(const Event& event, const std::string& view, double no
 }
 
 void StatisticsQueue::set_will(const Event& stay, const Event& end, const std::string& view, double now) {
+    if (answer_ == false) return;
     const double moment = std::max(now, last_moment_ + 1);
     will_ = {{stay, view, moment, {}}, {end, view, moment + 1, {}}};
 }

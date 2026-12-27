@@ -1,6 +1,7 @@
 // A door between two rooms of the game: a frame that is four tiles wide and three deep, with an opening of two tiles in its middle.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 namespace beyond {
@@ -32,6 +33,9 @@ struct Door {
         const double end = lower ? 88 : 64;
         return aside > 2 && aside < (across ? 32 : 30) && deep > 0 && deep < end ? deep : 0;
     }
+    // Behind a hole nothing is to be seen but the dark. How much of the light is gone for somebody so deep in there, from 0 to 1. All of it is before the
+    // wall over the hole hides more of him than his cap, so he is gone as a whole.
+    static double dark_in_hole(double inside) { return std::clamp(inside / 11, 0.0, 1.0); }
     // Whether nothing can grow at a place: a post of its frame stands there, which reaches out of the wall, or its leaf comes down and everybody treads
     // there who goes through it.
     bool is_bare(double at_x, double at_y) const {

@@ -18,7 +18,7 @@ function NovaOptions_DrawGame(row, x, y, width, height) {
     var ui = global.NovaUI;
     var screen_w = display_get_gui_width();
     var screen_h = display_get_gui_height();
-    var world = NovaWorldRect(screen_w, screen_h);
+    var world = NovaLayout_Stage();
     var filter = gpu_get_texfilter();
     gpu_set_texfilter(true);
     if (row == "square_pixels" || row == "integer_scale") {
@@ -316,6 +316,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaOptions_DrawThing(value ? sItem_Treasure_Xmas1 : sItem_Treasure, 0, px + 20, py - 5, 1.9);
             NovaOptions_DrawThing(sPot, value ? 2 : 0, px - 20, py + 3, 1.9);
             break;
+        case "lantern": NovaLantern_DrawSample(px, py + 3, 2.6); break;
         case "gore": NovaOptions_DrawThing(sBone, 0, px, py, 2.4, value ? c_white : #50465E); break;
         case "music": NovaOptions_DrawBars(px, py - 30, value, false); break;
         case "sfx":

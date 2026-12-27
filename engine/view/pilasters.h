@@ -32,8 +32,8 @@ struct Pilaster {
 
 // Only those that are whole.
 std::vector<Pilaster> find_pilasters(const RoomTiles& tiles);
-// `x` and `y` are the room's corner.
-void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y);
+// `x` and `y` are the room's corner. One that carries something is so many times as `tall`.
+void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y, double tall = 1);
 
 // The room of such a model: x goes along the wall, y out of it over the floor, and z up, leaning back as the wall does or not. Its colours come
 // from the drawing of the part on the wall.

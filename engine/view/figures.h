@@ -28,6 +28,7 @@ private:
     void draw_card(const Frame& frame, const Stand& stand, float mark, float seen);
     void draw_itself(const Frame& frame, const Stand& stand, float mark, float seen);
     void put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright);
+    void put_kept(const Frame& frame, const Stand& stand, bool knows);
     void put_gate(const Stand& stand);
     void put_ice(const Frame& frame, const Stand& stand, bool there);
     void put_wading(const Frame& frame, const Stand& stand);

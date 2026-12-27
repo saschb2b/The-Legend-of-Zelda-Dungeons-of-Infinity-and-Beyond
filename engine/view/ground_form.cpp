@@ -86,6 +86,8 @@ GroundForm find_form(const GroundPlan& ground, const GroundUse& use) {
     constexpr double kLong = 52, kBroad = 46;
     constexpr float kWave = 2.6f, kHeap = 10.5f;
     const NoiseField bends(32, 32, 920 + ground.number * 8), heaps(32, 32, 921 + ground.number * 8);
+    // The next room has waves of its own. Where one sees both, these are flat before the border, or an edge of light and shade would run along it.
+    const auto left_at = [&](int at, int all) { return ground.goes_on ? soft_step(1, 3, static_cast<float>(std::min(at, all - at))) : 1.0f; };
     form.heights.resize(static_cast<size_t>((ground.columns + 1) * (ground.rows + 1)));
     for (int row = 0; row <= ground.rows; row++) {
         for (int column = 0; column <= ground.columns; column++) {
@@ -98,8 +100,9 @@ GroundForm find_form(const GroundPlan& ground, const GroundUse& use) {
             bool is_swept = false;
             for (int i = 0; i < 4; i++) is_swept = is_swept || ground.sort(column * kTile - (i % 2 ? 1 : -1), row * kTile - (i / 2 ? 1 : -1)) == GroundStyle::kKerb;
             const float wave = 0.5f + 0.5f * std::sin(static_cast<float>((x * 0.35 + y * 0.94) / kLong * 6.2832) + 5 * bend);
+            const float left = (is_swept ? 0.3f : 1.0f) * left_at(column, ground.columns) * left_at(row, ground.rows);
             form.heights[static_cast<size_t>(row * (ground.columns + 1) + column)] =
-                (is_swept ? 0.3f : 1.0f) * (kWave * wave * (0.35f + 0.65f * loose) + kHeap * soft_step(0.20f, 0.92f, use.shut()[node]) * (0.45f + 0.9f * much) * loose);
+                left * (kWave * wave * (0.35f + 0.65f * loose) + kHeap * soft_step(0.20f, 0.92f, use.shut()[node]) * (0.45f + 0.9f * much) * loose);
         }
     }
     // In a wall the slope before it goes on, so that it does not seem to turn round there.

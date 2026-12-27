@@ -34,6 +34,12 @@ float way_past(float pad_middle, float pad, float round_left, float key) {
     return way;
 }
 
+// How high the row with hearts and counters is that the game's scripts put above a picture of this height: NovaStatusAbove and NovaStatus_Scale.
+float status_row(int picture) {
+    const float fits = static_cast<float>(picture) / 224;
+    return 37 * std::max(std::min(fits, 2.0f), 0.75f * fits) + 1;
+}
+
 }  // namespace
 
 float TouchControls::Shape::away(float at_x, float at_y) const {
@@ -83,9 +89,13 @@ TouchControls::Plan::Plan(const TouchScreen& the_screen) : screen(the_screen) {
     upright = width <= height;
     compact = width <= 360 || width <= 1.25f * height;
     if (upright) {
-        // The game's own picture has 4:3, so nothing beside it stays empty here.
+        // The game's own picture has 4:3, so nothing beside it stays empty here. Above it hearts and counters have a row, where that takes nothing from
+        // the buttons.
         const float deck = std::min(52 * down, 430.0f), picture = std::min(75 * across, height - deck);
-        const float above = std::max(units(screen.top), (height - picture - deck) / 2);
+        const float apart = 2.4f * down, used = std::min(365.0f, deck - 5 * down - units(screen.bottom));
+        const float row = units(screen.top) + status_row(pixels(picture)) / unit;
+        const bool has_row = row + picture + apart + used + 2 * down + units(screen.bottom) <= height;
+        const float above = std::max({units(screen.top), (height - picture - deck) / 2, has_row ? row : 0});
         game.width = std::min(screen.width, pixels(picture * 4 / 3));
         game.height = std::min(screen.height, pixels(picture));
         game.x = (screen.width - game.width) / 2;
@@ -93,8 +103,8 @@ TouchControls::Plan::Plan(const TouchScreen& the_screen) : screen(the_screen) {
         key = std::min({14.5f * across, 9.5f * down, 76.0f});
         left = std::max(4 * across, units(screen.left));
         right = width - std::max(4 * across, units(screen.right));
-        top = above + picture + 2.4f * down;
-        bottom = std::min({top + 365, top + deck - 5 * down - units(screen.bottom), height - units(screen.bottom)});
+        top = above + picture + apart;
+        bottom = std::min(top + used, height - units(screen.bottom));
         lowest = std::max(bottom, height - units(screen.bottom) - 2 * down);
     } else {
         game.width = std::min(screen.width, (16 * screen.height + 8) / 9);
@@ -108,6 +118,10 @@ TouchControls::Plan::Plan(const TouchScreen& the_screen) : screen(the_screen) {
         top = std::max(2.5f * down, units(screen.top));
         bottom = height - std::max(3 * down, units(screen.bottom));
     }
+    // A window may be a single pixel for a moment, while somebody pulls it or the system moves it. The game has a picture all the same.
+    game.width = std::max(1, game.width);
+    game.height = std::max(1, game.height);
+    game.y = std::clamp(game.y, 0, std::max(0, screen.height - game.height));
 }
 
 TouchControls::Places TouchControls::Plan::arrange() const {

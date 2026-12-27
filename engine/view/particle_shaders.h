@@ -16,6 +16,8 @@ varying vec4 tint;
 varying vec4 how;       // shape, how far its life has gone, half its size, seed
 varying vec4 balls;     // where four of them are around the one in the middle
 varying vec4 others;
+varying vec4 flow;      // what streams up through a flame (fire_shaders.h)
+uniform float Time;
 vec2 way(float turn, float far) { return vec2(cos(turn), sin(turn) * 0.85) * far; }
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position, 0.0, 1.0);
@@ -28,6 +30,7 @@ void main() {
     if (how.x > 0.5) far = mix(0.22 + 0.60 * how.y, 0.41 + 0.36 * how.y, smoothstep(5.0, 8.0, how.z)) * smoothstep(1.5, 6.0, how.z);
     balls = vec4(way(turn, far), way(turn + 1.9, far * 0.92));
     others = vec4(way(turn + 3.3, far * 1.08), way(turn + 4.8, far * 0.96));
+    flow = fract(how.w * vec4(0.37, 0.71, 0.53, 0.19) - Time * vec4(0.0, 0.0050, 0.0, 0.0120));
 }
 )";
 
@@ -37,6 +40,7 @@ varying vec4 tint;
 varying vec4 how;
 varying vec4 balls;
 varying vec4 others;
+varying vec4 flow;
 uniform float Time;
 uniform float Fine;     // a pixel of the canvas, in pixels of the game
 vec4 heap = vec4(0.0);  // of all balls there: which way their surface looks, how thick they are, and how much they weigh
@@ -134,21 +138,30 @@ vec3 glowing(float heat) {
     vec3 cold = mix(mix(tint.rgb * 0.92, vec3(0.50, 0.77, 1.0), smoothstep(0.26, 0.62, heat)), vec3(1.0), smoothstep(0.72, 1.02, heat));
     return tint.b > tint.r ? brighter(cold, 1.45, smoothstep(0.42, 0.96, heat)) : burning(heat, tint.rgb);
 }
+#ifdef HDR
+// The fire of a bomb is larger than any flame, so only its core comes near one, and most of it stays far below (brighter.h).
+vec3 calmer(vec3 light) {
+    float most = max(light.r, max(light.g, light.b)), over = clamp((most - 1.0) / 0.62, 0.0, 1.0);
+    return light * ((min(most, 1.0) + 0.34 * over + 0.16 * over * over * over * over) / max(most, 0.01));
+}
+#else
+#define calmer(light) (light)
+#endif
 float roll(vec2 cell) { return fract(sin(dot(cell, vec2(1.27, 3.11)) + how.w) * 43.76); }
 float noise(vec2 at) {
     vec2 cell = floor(at), part = at - cell;
     part *= part * (3.0 - 2.0 * part);
     return mix(mix(roll(cell), roll(cell + vec2(1.0, 0.0)), part.x), mix(roll(cell + vec2(0.0, 1.0)), roll(cell + vec2(1.0)), part.x), part.y);
 }
-// How hot a whole fire is there: three tongues, and what tears off them.
-float blaze(vec2 at) {
-    float time = Time * 0.11 + how.w * 3.7, turn = fract(time * 0.13);
-    at.y -= 0.19 + 0.32 * at.x * at.x;  // it stands on the floor, and is as round there
-    float heat = tongue(at / 1.72, time, 0.0);
-    heat = max(heat, tongue((at + vec2(0.36, 0.0)) / (1.02 + 0.26 * sin(time * 1.27 + 1.0)), time * 1.3 + 2.0, 0.0) * 0.90);
-    heat = max(heat, tongue((at + vec2(-0.35, 0.03)) / (0.96 + 0.28 * sin(time * 1.09 + 4.0)), time * 1.2 + 5.0, 0.0) * 0.90);
-    vec2 loose = (at - vec2(0.36 * sin(time * 0.37 + 2.0), 0.95 + 0.80 * turn)) * 7.0;
-    return max(heat, (0.60 - 0.34 * turn) - dot(loose, loose * vec2(0.55, 0.26)));
+// How hot a whole fire is there, and how much of it: a tall golden flame with the heart, and a lower one of amber on each side.
+vec2 blaze(vec2 at) {
+    at.y -= 0.14 + 0.24 * at.x * at.x;  // it stands on the floor, and is as round there
+    float high = max(at.y - 1.0, 0.0), ends = 1.0 - smoothstep(1.70, 1.86, at.y);
+    at.y += 0.5 * high * high;  // it ends before its picture does
+    vec2 fire = fire_at(at / 1.50, vec4(0.33, 1.5, 1.1, 0.6), vec3(0.50, 0.24, 0.0), flow);
+    vec2 left = fire_at((at + vec2(0.34, 0.0)) / 1.08, vec4(0.28, 1.1, 1.1, 0.0), vec3(0.60, 0.30, 0.06), flow + vec4(0.37, 0.21, 0.53, 0.71));
+    vec2 right = fire_at((at - vec2(0.33, 0.0)) / 0.90, vec4(0.31, 1.1, 1.1, 0.0), vec3(0.60, 0.30, -0.06), flow + vec4(0.74, 0.42, 0.06, 0.42));
+    return max(fire, max(min(left, vec2(0.27, 1.0)), min(right, vec2(0.25, 1.0)))) * vec2(1.0, ends);
 }
 // A column of fire: a white rope winds up through it, and between its turns it is yellow with streaks of orange. What rises through it tears
 // its edge. As much of it as `torn` says is no more on the floor, and then only the rope is left, a thin spring with a lump at each turn. How
@@ -216,10 +229,11 @@ void main() {
         puff(at - others.zw, wide * (0.84 - 0.60 * few));
         float apart = smoothstep(0.0, 0.75, heap.z - max(heap.w, 0.0)), heat = heap.z * mix(1.0, mix(0.78, 1.16, apart), large) - 0.13 * dot(heap.xy, vec2(0.42, 0.66));
         heat += 0.14 * (1.0 - dot(at, at)) + 0.26 * rough - 0.30 * age;
-        gl_FragColor = vec4(glowing(heat), 0.96) * (tint.a * smoothstep(0.0, mix(0.50, 0.24, large), heap.z));
+        heat -= 0.17 * smoothstep(0.10, 0.50, heat) * step(tint.b, tint.r);  // a flame has its heart in its foot, this one all over it
+        gl_FragColor = vec4(calmer(glowing(heat)), 0.96) * (tint.a * smoothstep(0.0, mix(0.50, 0.24, large), heap.z));
     } else if (shape < 2.5) {
-        float heat = tongue(vec2(on.x, size - on.y) / (size * 1.45 * (1.0 - age) + 0.1), Time * 0.11 + how.w * 3.7, 0.0);
-        gl_FragColor = vec4(glowing(heat * heat * 0.92), 1.0) * (tint.a * smoothstep(0.02, 0.20, heat));
+        vec2 fire = fire_at(vec2(on.x, size * 0.88 - on.y) / (size * 1.35 * (1.0 - age) + 0.1), vec4(0.36, 1.0, 1.1, 0.0), vec3(0.6, 0.3, 0.0), flow);
+        gl_FragColor = vec4(glowing(fire.x), 1.0) * (tint.a * fire.y);
     } else if (shape < 3.5) {
         gl_FragColor = vec4(tint.rgb * (near * near * tint.a), 0.0);
     } else if (shape < 4.5) {
@@ -243,13 +257,13 @@ void main() {
         gl_FragColor = stone(on / size, size, age * 6.2832) * tint.a;
     } else if (shape < 9.5) {
         bool winds = age > 0.002;
-        vec2 seen = winds ? column(on, size, age) : vec2(blaze(vec2(on.x, size - on.y) / size));
+        vec2 seen = winds ? column(on, size, age) : blaze(vec2(on.x, size - on.y) / size);
         // A column has its edge in its own colour and a band between that and its inside, which is yellow, or pale if it is cold. Its strand is
         // white.
         vec3 inside = mix(vec3(0.50, 0.69, 1.0), vec3(1.0, 0.86, 0.06), step(tint.b, tint.r)), band = mix(tint.rgb, inside, 0.40);
         vec3 rope = mix(mix(tint.rgb, band, smoothstep(0.15, 0.25, seen.y)), inside, smoothstep(0.38, 0.52, seen.y));
         rope = mix(rope, vec3(1.0), smoothstep(0.68, 0.88, seen.y));
-        gl_FragColor = vec4(winds ? brighter(rope, 1.4, smoothstep(0.45, 0.88, seen.y)) : glowing(seen.y * seen.y * 0.90), 1.0) * (tint.a * smoothstep(0.03, 0.17, seen.x) * step(on.y, size));
+        gl_FragColor = winds ? vec4(brighter(rope, 1.4, smoothstep(0.45, 0.88, seen.y)), 1.0) * (tint.a * smoothstep(0.03, 0.17, seen.x) * step(on.y, size)) : vec4(glowing(seen.x), 1.0) * (tint.a * seen.y);
     } else if (shape < 10.5) {
         gl_FragColor = shard(on / size, size, age * 255.0) * tint.a;
     } else if (shape < 11.5) {

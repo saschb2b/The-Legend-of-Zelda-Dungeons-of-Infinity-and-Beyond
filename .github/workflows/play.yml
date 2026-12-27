@@ -1,5 +1,12 @@
 # Hours of play, spread over many machines: before a release, and whenever something may have become fragile. Started by hand on any branch:
 #   gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9
+# With `checks` the compiler puts the sanitizers into the game (engine/docs/TESTS.md): the first wrong access to memory ends it, with a report that names
+# the lines. The game is some times slower then, so give it fewer minutes:
+#   gh workflow run play.yml --ref BRANCH -f checks=true -f minutes=5 -f seeds=1,2 -f adventures=2
+# When one floor has changed much, many seeds of it alone, each on a machine of its own and in all qualities:
+#   gh workflow run play.yml --ref BRANCH -f floors=1 -f spread=true -f seeds=1,2,3,4,5,6,7,8 -f qualities=1,2,3,4 -f adventures=none -f tests=false
+# Without the sanitizers an adventure is over after five minutes, because nobody looks at its picture. So many of them cost little:
+#   gh workflow run play.yml --ref BRANCH -f floors=none -f adventures=1,2,3,4,5,6,7,8,9,10,11,12 -f tests=false
 # A pull request that changes this file plays a minute on every floor and no adventure.
 name: Long play
 on:
@@ -11,22 +18,46 @@ on:
       seeds:
         description: One game on every floor for each of these seeds
         default: '1,2,3,4'
+      floors:
+        description: All floors, only some of them, or none
+        default: '0,1,2,3,4,5,6,7,8,9,10,11,12,13'
+      spread:
+        description: Each seed on a machine of its own, for many seeds on few floors
+        type: boolean
+        default: false
+      qualities:
+        description: By turns, 1 smallest to 4 best. If left out, chance picks them, and with the sanitizers it is 1,4
+        default: ''
+      screens:
+        description: Sizes of the window by turns, such as 1280x720,1080x2400. If left out, small ones of all shapes. Large ones take much longer
+        default: ''
       adventures:
-        description: Seeds of whole adventures, from the title to the end, or nothing
+        description: Seeds of whole adventures, from the title to the end, or none
         default: '2,6,9'
+      checks:
+        description: With the sanitizers, in the smallest and the best quality by turns
+        type: boolean
+        default: false
+      tests:
+        description: Also the menus, windows of every shape, a game through all floors again and again, the walks, the rules and the broken files. They are the same each time, so once is enough for a state
+        type: boolean
+        default: true
+      machines:
+        description: So many floors at once, and as many adventures, one on each machine. All workflows together have twenty, and the rest of this one takes up to twelve
+        default: '10'
   pull_request:
     paths: [.github/workflows/play.yml]
 permissions:
   contents: read
 concurrency:
-  group: play-${{ github.ref }}
+  group: play-${{ github.ref }}-${{ inputs.checks }}-${{ inputs.floors }}-${{ inputs.seeds }}-${{ inputs.screens }}-${{ inputs.adventures }}
   cancel-in-progress: true
 env:
-  NEEDS: gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0
+  NEEDS: gdb libegl1 libgles2 libgl1-mesa-dri libsdl2-2.0-0 ${{ inputs.checks && 'llvm' || '' }} # llvm knows the lines of a report
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: ${{ inputs.checks && 120 || 40 }}
     outputs:
       adventures: ${{ steps.adventures.outputs.list }}
     steps:
@@ -37,7 +68,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev
       - name: Build the game with the commands of the tests
-        run: python3 engine/tools/scene.py --build --jobs 4
+        run: python3 engine/tools/scene.py --build --jobs 4 $HOW
+        env:
+          HOW: ${{ inputs.checks && '--checks' || '' }}
+          CC: ${{ inputs.checks && 'clang' || 'cc' }} # its sanitizers find more
+          CXX: ${{ inputs.checks && 'clang++' || 'c++' }}
       - run: tar -cf program.tar build/beyond build/stage/beyond.pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -45,19 +80,23 @@ jobs:
           path: program.tar
           retention-days: 1
       - id: adventures
-        run: echo "list=[$SEEDS]" >> "$GITHUB_OUTPUT"
+        run: echo "list=[${SEEDS/none/}]" >> "$GITHUB_OUTPUT" # GitHub takes the default for a word that is empty
         env:
           SEEDS: ${{ inputs.adventures }}
 
   # Somebody without a plan on every floor: rooms, doors, fights, things, pages, on a clock that is never even
   floor:
+    name: floor (${{ matrix.floor }})${{ inputs.spread && format(' seed {0}', matrix.seeds) || '' }}
     needs: build
+    if: inputs.floors != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.machines || '10') }}
       matrix:
-        floor: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        floor: ${{ fromJSON(format('[{0}]', inputs.floors || '0,1,2,3,4,5,6,7,8,9,10,11,12,13')) }}
+        seeds: ${{ fromJSON(format(inputs.spread && '[{0}]' || '["{0}"]', inputs.seeds || '1')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,15 +110,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends $NEEDS
           mkdir original
           tests/platforms/original.sh original/zeldadoi.port
-      - run: python3 engine/tools/soak.py --data original --floors "$FLOOR" --seeds "$SEEDS" --minutes "$MINUTES"
+      # These machines have no graphics chip. In the best quality a second of the game can take half a minute, and that is no program that hangs
+      - run: python3 engine/tools/soak.py --data original --floors "$FLOOR" --seeds "$SEEDS" --minutes "$MINUTES" --patience 240 $HOW
         env:
+          HOW: >-
+            ${{ (inputs.screens || inputs.checks) && format('--screens {0}', inputs.screens || '320x240,240x320,400x240') || '' }}
+            ${{ (inputs.qualities || inputs.checks) && format('--quality {0}', inputs.qualities || '1,4') || '' }}
+            ${{ inputs.checks && '--most 6000' || '' }}
           FLOOR: ${{ matrix.floor }}
-          SEEDS: ${{ inputs.seeds || '1' }}
+          SEEDS: ${{ matrix.seeds }}
           MINUTES: ${{ inputs.minutes || '1' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: floor-${{ matrix.floor }} # what each game was told and what it said
+          name: floor-${{ matrix.floor }}${{ inputs.spread && format('-{0}', matrix.seeds) || '' }} # what each game was told and what it said
           path: |
             build/soak/*/log.txt
             build/soak/*/commands.txt
@@ -94,6 +138,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.machines || '10') }}
       matrix:
         seed: ${{ fromJSON(needs.build.outputs.adventures) }}
     steps:
@@ -109,8 +154,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends $NEEDS
           mkdir original
           tests/platforms/original.sh original/zeldadoi.port
-      - run: python3 engine/tests/whole_game.py build/beyond build/stage/beyond.pack original --seeds "$SEED" --keep told
+      - run: python3 engine/tests/whole_game.py build/beyond build/stage/beyond.pack original --seeds "$SEED" --keep told --limit 320 $HOW
         env:
+          HOW: ${{ inputs.checks && '--view --every 3' || '' }}
           SEED: ${{ matrix.seed }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -118,3 +164,87 @@ jobs:
           name: adventure-${{ matrix.seed }}
           path: told
           retention-days: 7
+
+  # What else plays the game: every page of the menus, windows of every shape, all there is to do in the village, the rules, and three thousand broken files of players
+  tests:
+    if: inputs.tests
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # With the sanitizers the program has no time for every picture, because the processor draws them here.
+          - name: menus
+            call: tools/tour.py --data original --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+          - name: menus-flat
+            call: tools/tour.py --data original --quality 0 --jobs ${{ inputs.checks && 3 || 4 }}
+          - name: menus-touch
+            call: tools/tour.py --data original --touch 2 --size 1280x720 --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+          # The last minute of the year and the first of the next, with snow and fireworks on the title, in the menu and in the game
+          - name: menus-new-year
+            call: tools/tour.py first-touch dissolve way first-option options benchmark items map-large map-forest third pause --day 12-31-23-59.7 --data original --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+          - name: walks
+            call: tests/walks.py build/beyond build/stage/beyond.pack original --view --keep told
+          # Nobody is lost behind a door, whatever stands in it
+          - name: between-rooms
+            call: tests/between_rooms.py build/beyond build/stage/beyond.pack original --jobs 4 --keep told ${{ inputs.checks && '--limit 2400' || '' }}
+          - name: rules
+            call: tests/rules.py build/beyond build/stage/beyond.pack original --quality 3 --keep told
+          # What stands at the picture and on the first page of the menu, while somebody pulls the window through some fifty shapes
+          - name: windows
+            call: tests/every_window.py build/beyond build/stage/beyond.pack original --keep told
+          - name: first-page
+            call: tests/main_menu.py build/beyond build/stage/beyond.pack original
+          # A window of a pixel neither ends the game nor fills the memory
+          - name: small-windows
+            call: tests/smallest_windows.py build/beyond build/stage/beyond.pack original --keep told ${{ inputs.checks && '--most 5000' || '' }}
+          # Nothing may stay in memory from the second round on. With the sanitizers it only plays, because they keep for a while what was given back
+          - name: long-game
+            call: tests/long_game.py build/beyond build/stage/beyond.pack original --keep told ${{ inputs.checks && '--rounds 2' || '' }}
+          - name: files
+            call: tests/broken_players.py build/beyond build/stage/beyond.pack original --jobs 4 --keep told --every ${{ inputs.checks && '40 --one-picture-in 10 --limit 1200' || 1 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: program
+      - run: |
+          tar -xf program.tar
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $NEEDS
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+      - run: python3 engine/$CALL
+        env:
+          CALL: ${{ matrix.call }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            told
+            build/tour/*/log.txt
+          retention-days: 7
+
+  # The small tests of the engine, which need no game, with the sanitizers as well
+  small:
+    if: inputs.checks && inputs.tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev $NEEDS
+          cmake -S engine -B .build/engine -G Ninja -DBEYOND_CHECKS=ON
+          cmake --build .build/engine
+        env:
+          CC: clang
+          CXX: clang++
+      - run: python3 engine/tools/small_tests.py .build/engine

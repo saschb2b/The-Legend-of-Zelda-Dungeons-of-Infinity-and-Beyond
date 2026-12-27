@@ -53,7 +53,7 @@ FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, doubl
         const Lamp::Arrival arrival = lamp.arrive(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z) + kBody);
         if (arrival.part <= 0) continue;
         const float up = lamp.z - static_cast<float>(z) - kBody, far = std::max(std::hypot(arrival.across, arrival.down, up), 1.0f);
-        const Colour arrives = lamp.colour * (kept ? arrival.part * (1 - kept->kept(i, kBody)) : arrival.part);
+        const Colour arrives = lamp.colour * (kept ? arrival.part * (1 - ShadeOfLamps::kForFigures * kept->kept(i, kBody)) : arrival.part);
         all = all + arrives;
         const bool strongest = sum(arrives) > best;
         light.around = light.around + (strongest ? light.lamp : arrives) * kFromAside;

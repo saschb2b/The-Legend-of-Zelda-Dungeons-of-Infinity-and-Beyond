@@ -71,12 +71,11 @@ float Night::sky(float time) {
     return -0.70f + 1.30f * (0.62f * std::sin(time * 79 * kRound + 0.6f) + 0.38f * std::sin(time * 133 * kRound + 2.1f));
 }
 
-float Night::far(float time) {
-    constexpr float kApart = 100000.0f / 60, kSwells = 36, kFalls = 130;  // pictures
-    const float turn = std::floor(time / kApart), number = std::sin(turn * 12.9898f + 4.1f) * 437.5453f;
-    // It is no clock.
-    const float age = time - turn * kApart - (number - std::floor(number)) * (kApart - kSwells - kFalls);
-    return smooth(0, kSwells, age) * (1 - smooth(kSwells, kSwells + kFalls, age));
+float Night::far(int age) {
+    constexpr float kRises = 32, kSecond = 62, kFirst = 0.55f, kLasts = kFarLasts;  // steps, and how strong the first swell is
+    if (age < 0) return 0;
+    const float now = static_cast<float>(age), first = kFirst * smooth(0, kRises, now) * (1 - smooth(kRises, kSecond + kRises, now));
+    return std::max(first, smooth(kSecond, kSecond + kRises, now) * (1 - smooth(kSecond + kRises, kLasts, now)));
 }
 
 float Night::brightness(float sky) { return smooth(-1.8f, 0.6f, sky); }

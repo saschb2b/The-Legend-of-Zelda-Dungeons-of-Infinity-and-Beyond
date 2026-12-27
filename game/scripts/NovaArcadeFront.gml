@@ -2,7 +2,7 @@
 // the dark frame around the screen, and the panel, whose stick and buttons move with what the player presses. Its colours and the ornament along
 // the glass are those of the author's machine. The view keeps the place
 // behind it dark and out of focus (Staging::play). The game and its screen stay the author's, as large and where they were
-// (NovaArcade_DrawScreen).
+// (NovaArcade_DrawScreen). A window that goes on above and below the game's picture shows its top and its lower front as well.
 //
 // A unit is a 240th of the height of the picture. shd_NovaCabinet draws everything that stands still, shd_NovaKnob what somebody holds.
 
@@ -44,7 +44,8 @@ function NovaArcadeFront_Init() {
     ui.front = {middle: shader_get_uniform(shd_NovaCabinet, "u_Middle"), screen: shader_get_uniform(shd_NovaCabinet, "u_Screen"),
         boards: shader_get_uniform(shd_NovaCabinet, "u_Boards"), edges: shader_get_uniform(shd_NovaCabinet, "u_Edges"),
         glass: shader_get_uniform(shd_NovaCabinet, "u_Glass"), left: shader_get_uniform(shd_NovaCabinet, "u_Left"),
-        right: shader_get_uniform(shd_NovaCabinet, "u_Right"), rail: shader_get_uniform(shd_NovaCabinet, "u_Rail")};
+        right: shader_get_uniform(shd_NovaCabinet, "u_Right"), rail: shader_get_uniform(shd_NovaCabinet, "u_Rail"),
+        ends: shader_get_uniform(shd_NovaCabinet, "u_Ends")};
     ui.knob = {middle: shader_get_uniform(shd_NovaKnob, "u_Middle"), knob: shader_get_uniform(shd_NovaKnob, "u_Knob"),
         colour: shader_get_uniform(shd_NovaKnob, "u_Colour"), to: shader_get_uniform(shd_NovaKnob, "u_To"), sign: shader_get_uniform(shd_NovaKnob, "u_Sign")};
 }
@@ -65,11 +66,19 @@ function NovaArcadeFront_Draw(layout) {
     var there = NovaUI_Ease(clamp(Tube.part / 0.45, 0, 1));
     var front = {
         middle: layout.world_width / scale / 2, wide: global.ArcadeVP_RenderW / 2048 * layout.world_width / scale, high: global.ArcadeVP_RenderH / 1792 * NovaFrontHigh,
-        look: look, pixel: 1 / scale, alpha: there, lamp: NovaArcadeFront_Flicker()
+        look: look, pixel: 1 / scale, alpha: there, lamp: NovaArcadeFront_Flicker(),
+        above: 0, below: 0 // so much more of it a window shows that goes on over and under the game's picture
     };
+    var goes_on = NovaHD_GoesOn();
+    if (goes_on) {
+        var beyond = NovaHD_GoBeyond(true); // on a phone it goes on behind the buttons
+        front.above = max(0, (layout.world_top + beyond[0]) / scale);
+        front.below = max(0, (layout.screen_height + beyond[1] - layout.world_top) / scale - NovaFrontHigh);
+    }
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     NovaArcadeFront_DrawBody(front);
-    NovaArcadeFront_DrawName(front, layout.touch);
+    if (goes_on) NovaHD_GoBeyond(false);
+    NovaArcadeFront_DrawName(front, layout.covered_bottom > 0);
     NovaArcadeFront_DrawPanel(front);
     NovaUI_End();
     return true;
@@ -101,6 +110,7 @@ function NovaArcadeFront_DrawBody(front) {
     shader_set_uniform_f(u.edges, look.edges[0], look.edges[1], look.edges[2], front.lamp);
     shader_set_uniform_f(u.glass, look.glass[0], look.glass[1], look.glass[2]);
     shader_set_uniform_f(u.rail, look.rail);
+    shader_set_uniform_f(u.ends, front.above > 22 ? NovaFrontHigh / 2 + 10 : 1000, look.play == "dials" ? 0 : 1); // its top, if there is room for it
     if (hall) {
         shader_set_uniform_f(u.left, 0.85, 0.25, 0.75);
         shader_set_uniform_f(u.right, 0.20, 0.75, 0.80);
@@ -108,7 +118,7 @@ function NovaArcadeFront_DrawBody(front) {
         shader_set_uniform_f(u.left, 0.80, 0.50, 0.22);
         shader_set_uniform_f(u.right, 0.62, 0.42, 0.26);
     }
-    draw_surface_stretched(global.ArcadeVP_Surface, 0, 0, front.middle * 2, NovaFrontHigh);
+    draw_surface_stretched(global.ArcadeVP_Surface, 0, -front.above, front.middle * 2, front.above + NovaFrontHigh + front.below);
     shader_reset();
     if (look.above) NovaArcadeFront_DrawStrip(front, NovaFrontHigh / 2 - front.high - 6.2 - front.sign);
     if (look.below) NovaArcadeFront_DrawStrip(front, NovaFrontHigh / 2 - front.high - 9.8 - front.sign * 0.24);
@@ -126,7 +136,7 @@ function NovaArcadeFront_DrawStrip(front, top) {
 
 // What the glass above the screen says
 function NovaArcadeFront_DrawName(front, covered) {
-    if (covered) return; // on a phone the hints stand there
+    if (covered) return; // on a phone that is held across the hints stand there
     var look = front.look;
     var ui = global.NovaUI;
     var middle = NovaFrontHigh / 2 - front.high - 8 - front.sign * (0.5 + 0.07 * (look.below - look.above));

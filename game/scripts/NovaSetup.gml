@@ -48,9 +48,12 @@ function NovaSetup_Open(player = -1) {
 
 function NovaSetup_Begin() {
     if (global.Users[global.UserIndex].Name == "") {
+        var before = global.Users[SetupPlayer].Prefs, chosen = [Pref.SFX, Pref.Music, Pref.CRT, Pref.ItemMsg];
         global.Users[global.UserIndex] = new User_Create();
         global.Users[global.UserIndex].Name = "Link";
-        NovaButtons_SetByPlace(global.NovaButtonsByPlace); // like the other buttons, they are those of the player before
+        // The options and the buttons are those of the player before, or what somebody chose before their first adventure
+        for (var i = 0; i < array_length(chosen); i++) global.Users[global.UserIndex].Prefs[chosen[i]] = before[chosen[i]];
+        NovaButtons_SetByPlace(global.NovaButtonsByPlace);
         DungeonSeq_Init(global.UserIndex);
         User_Save();
     }

@@ -14,6 +14,7 @@
 #include "view/paint_box.h"
 #include "view/props.h"
 #include "view/sheet.h"
+#include "view/wood_grain.h"
 
 namespace beyond {
 
@@ -92,12 +93,15 @@ private:
 
 inline std::vector<Corner> bodies(const Props& props, Props::Group group, double from = -1e6, double to = 1e6) {
     const Props::Range range = props.between(group, kTop + from, kTop + to);
-    return {props.corners.begin() + range.first * 4, props.corners.begin() + (range.first + range.count) * 4};
+    std::vector<Corner> found(props.corners.begin() + range.first * 4, props.corners.begin() + (range.first + range.count) * 4);
+    std::transform(found.begin(), found.end(), found.begin(), WoodGrain::without);  // Here nobody asks how wood has grown.
+    return found;
 }
 
 inline bool is_shade(const Corner& corner) { return (corner.colour >> 24 & 31) == Matter::kShade; }
 // Whether it shows one of the colours of the paint box.
-inline bool is_painted(const Corner& corner) {
+inline bool is_painted(const Corner& told) {
+    const Corner corner = WoodGrain::without(told);
     const double u = corner.u - Props::kOnCanvas, v = corner.v < Modeller::kPlain ? -1 : std::fmod(corner.v, Modeller::kPlain);  // more of that says what turns
     return u > 0 && u < PaintBox::kColours * PaintBox::kField && v > Atlas::kPaints && v < Atlas::kPaints + PaintBox::kField;
 }

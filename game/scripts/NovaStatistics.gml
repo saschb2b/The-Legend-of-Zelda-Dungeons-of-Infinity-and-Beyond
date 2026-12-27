@@ -1,8 +1,9 @@
 // May the game send anonymous statistics? The question before the first menu, the list of all that is sent, and the answer.
 //
-// The question comes once, between the title and the menu (NovaMainMenu.gml). Options > Game opens the same page and changes the answer.
-// Before a yes nothing is sent. The answer lies in options.ini as Send under [Statistics]: 1 for yes, 0 for no, and anything else means that
-// nobody has answered yet. What is sent, when and why is in docs/STATISTICS.md. Whoever changes that changes NovaStatistics_List, too.
+// The question comes once, before the main menu is seen for the first time (NovaMainMenu.gml). At the very first start that is after an adventure
+// (NovaFirst.gml). Options > Game opens the same page and changes the answer. Before a yes nothing is sent: what there is to tell waits on the device, and a
+// no deletes it. The answer lies in options.ini as Send under [Statistics]: 1 for yes, 0 for no, and anything else means that nobody has answered yet. What
+// is sent, when and why is in docs/STATISTICS.md. Whoever changes that changes NovaStatistics_List, too.
 //
 //   NovaStatistics_Asks()               whether the question has to come. Not if this program cannot send anything, and never in a test
 //   NovaStatistics_New(first)           the state of the page. As the first question it has no way back, there Back means No
@@ -33,6 +34,7 @@ function NovaStatistics_Answer(yes) {
     global.NovaStatistics = yes;
     NovaOption_Write("Statistics", "Send", yes ? 1 : 0);
     beyond_statistics_answer(yes);
+    if (!yes) NovaTell_Forget();
 }
 
 function NovaStatistics_New(first) {
@@ -57,14 +59,14 @@ function NovaStatistics_List() {
     return [
         {name: "What is sent", parts: [
             {name: "Always", text: "The version of the game, your language, the size of the screen, the quality of the picture, the names of the graphics chip and of the system, and the time."},
-            {name: "At the start", text: "How long the game took to open and whether it broke off the last time. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, touch with stick or D-pad, or which kind of controller."},
+            {name: "At the start", text: "How long the game took to open, how fast it draws, and how the last start ended. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, mouse, touch with stick or D-pad, or which controller, also when an adventure begins."},
             {name: "On the way", text: "Which floors and houses you visit, how smoothly they run and for how long. Hero, bonus, challenges, bosses, tents, shops, machines, and what ended it."},
             {name: "Installing", text: "Whether the original and updates arrived, or one word for what went wrong."}
         ]},
         {name: "What is not sent", parts: [
             {name: "Never", text: "Your name, an ID of you, of this copy or of your device, anything you type, your files and saves, logs, and the model of your device."},
             {name: "What the server does", text: "It is our own, umami.saschb2b.com. From your IP address it guesses country and city and makes a number that changes every month, to count players. It does not keep the address."},
-            {name: "Without a network", text: "What could not be sent waits in a file beside your saves, the last 60 entries. If you say No, it is deleted."}
+            {name: "Until it is sent", text: "What waits for your answer or for a network lies in a file beside your saves, the last 60 entries. If you say No, it is deleted."}
         ]}
     ];
 }
@@ -154,7 +156,7 @@ function NovaStatistics_Buttons(x, bottom, width) {
 function NovaStatistics_DrawQuestion(state) {
     NovaMenu_Heading(state.first ? ["Statistics"] : ["Options", "Statistics"]);
     var menu = NovaMenu_Layout();
-    var left = 45, width = 310;
+    var left = menu.left, width = menu.width;
     NovaUI_Panel(left, menu.top, width, menu.height);
     NovaUI_Text(200, menu.top + 7, "May the game send anonymous statistics?", 1.15, c_white, 0.5);
     NovaUI_Line(left + 34, menu.top + 29, width - 68, 0.8, NovaGold);

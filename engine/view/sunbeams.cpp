@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/shader_tools.h"
+#include "view/window_light.h"
 
 namespace beyond {
 
@@ -24,7 +25,7 @@ void Sunbeams::draw(const Frame& frame) const {
     rooms_.each([&](const RoomModel& room) {
         const Lighting::Room& light = frame.lighting.room(room.index);
         const float strength = light.mood.beam_strength * room.present;
-        if (strength <= 0 || !light.sunlight.has_sun()) return;
+        if (strength <= 0 || !light.sunlight.has_sun() || light_through(light.sunlight.style).air > 0) return;
         graphics_.set_matrix(Graphics::kWorld, {});
         graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()), graphics_.port());
         graphics_.set_blend_factors(2, 4, 1, 2);
@@ -44,7 +45,7 @@ void Sunbeams::draw(const Frame& frame) const {
 
 void Sunbeams::add(const Frame& frame, const RoomWindow& window, const Sunlight& light, uint32_t colour) const {
     constexpr float kSoft = 2, kWhole = 0.98f;
-    const float kWider = window.style >= RoomWindow::kBroken ? 1.35f : 1.15f;
+    const float kWider = RoomWindow::has_leaves(window.style) ? 1.35f : 1.15f;
     const RoomWindow::Shape& shape = shape_of(window.style);
     const float half = shape.half * kWider + kSoft, fallen = static_cast<float>(window.fallen);
     for (int i = 0; i < sheets(); i++) {

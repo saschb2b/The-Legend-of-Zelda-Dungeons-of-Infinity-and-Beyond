@@ -4,7 +4,9 @@
 #include <cmath>
 #include <utility>
 
+#include "view/flame_drawing.h"
 #include "view/shader_tools.h"
+#include "view/shadows.h"
 #include "view/stage.h"
 
 namespace beyond {
@@ -91,6 +93,7 @@ void WallThings::draw(const Frame& frame, bool on_top) {
     for (const Hung& hung : hung_) {
         if (hung.frame.is_near() != on_top) continue;
         look.put_room(frame.lighting.room(hung.room->index), hung.room->present);
+        frame.shadows.put_there(frame, *hung.room, true, Shadows::kFromBodies);  // They hang on the walls of the upper floor (RoomModels::find_hung).
         meshes_.put_place(hung.frame, frame.atlas);
         // When a moment of the game puts its fire out, nothing shines in its bowls.
         const WallFrame::Place middle = hung.frame.at(16, 16, 0);
@@ -104,32 +107,43 @@ void WallThings::draw(const Frame& frame, bool on_top) {
     look.put_scenery();
 }
 
+std::vector<Vector> WallThings::flames() const {
+    std::vector<Vector> places;
+    for (const Hung& hung : hung_) {
+        if (hung.picture->kind != WallPicture::kLit) continue;
+        for (int i = 0; i < WallPicture::kFlames; i++) {
+            if (WallPicture::has_flame(hung.frame, i)) places.push_back(WallPicture::flame(hung.frame, i));
+        }
+    }
+    return places;
+}
+
 void WallThings::draw_flames(const Frame& frame, bool on_top) const {
-    constexpr float kHalf = 5.0f / 14, kBelow = 1;  // for each pixel of its height
+    FlameDrawing flames(graphics_, shaders_);
     bool begun = false;
     for (const Hung& hung : hung_) {
         if (hung.picture->kind != WallPicture::kLit || hung.frame.is_near() != on_top) continue;
-        if (!begun) {
-            graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
-            graphics_.set_matrix(Graphics::kWorld, {});
-            graphics_.set_blend_factors(2, 6, 1, 2);
-            graphics_.set_shader(shaders_[ShaderSet::kFlame]);
-        }
+        if (!begun) flames.begin(frame);
         begun = true;
-        const float tall = static_cast<float>(WallPicture::flame_height(hung.frame)), half = kHalf * tall;
         for (int i = 0; i < WallPicture::kFlames; i++) {
             if (!WallPicture::has_flame(hung.frame, i)) continue;
             const Vector at = WallPicture::flame(hung.frame, i);
-            const float strong = frame.stage.fire_at(at.x, at.y);
-            if (strong < 0.02f) continue;
-            graphics_.set_matrix(Graphics::kView, frame.camera.standing({at.y, at.z, at.y}));
-            put(graphics_, "How", {frame.time, static_cast<float>(std::fmod(at.x * 0.37 + at.y * 0.11, 40)), 0.94f * hung.room->present});
-            const float middle = static_cast<float>(at.x), bottom = static_cast<float>(at.y) + kBelow;
-            put_picture(graphics_, graphics_.plain().texture, {middle - half * (0.5f + 0.5f * strong), bottom - tall * (0.2f + 0.8f * strong),
-                                                               middle + half * (0.5f + 0.5f * strong), bottom});
+            FlameDrawing::One one;
+            one.strong = frame.stage.fire_at(at.x, at.y);
+            if (one.strong < 0.02f) continue;
+            one.kind = Burning::kWallLamp;
+            one.own = frame.lighting.own_of_flame(at.x, at.y, i);
+            one.x = at.x;
+            one.y = at.y;
+            one.z = at.z;
+            one.now = frame.lighting.burning().at(one.kind, one.own, frame.time);
+            one.tall = static_cast<float>(WallPicture::flame_height(hung.frame)) * 0.92f;
+            one.there = hung.room->present;
+            one.bed = {3.5f, 3.5f, 0, 0.3f};
+            flames.draw(frame, one);
         }
     }
-    if (begun) graphics_.set_shader(-1);
+    if (begun) flames.end();
 }
 
 }  // namespace beyond

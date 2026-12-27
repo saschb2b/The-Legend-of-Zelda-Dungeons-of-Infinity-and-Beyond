@@ -45,7 +45,7 @@ int inward(const Run& run) { return run.way == WallCourses::kWest || run.way == 
 
 }  // namespace
 
-WallCourses::WallCourses(const CellGrid& grid) : grid_(grid) {
+WallCourses::WallCourses(const CellGrid& grid, bool in_stone) : grid_(grid), in_stone_(in_stone) {
     find_tones(CellGrid::kLower);
     find_tones(CellGrid::kUpper);
 }
@@ -197,6 +197,7 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
         bend(made, run, place);
         // The shader knows by it which stone that is, and whether there is only one (stone_shaders.h).
         made.lit = course.cut.seamless ? 1 : mottled;
+        if (on_top && in_stone_ && run.part != WallPart::kLow) made.lit = kOnEdge + 0.3 * (mottled - 0.855), made.shown = kInStone;
         const Stone::Colour on_tops = on_top_of(WallStones::kOfTops);
         made.edge = on_top_of(WallStones::kOfEdges);
         made.front = on_top ? on_tops : colour_of(run, middle, course.front);
@@ -252,8 +253,9 @@ void WallCourses::add_ends(const Run& run, const WallCourse& course, double from
 
 // Two stones, a little thicker than what stands out of the wall. One sees them from above and from the south.
 void WallCourses::add_profile(const Run& run, double low, std::vector<Corner>& corners) const {
+    if (in_stone_) return;  // There its ledge goes down (edge_walls).
     constexpr int kStones = 2;
-    constexpr double kOut = 2.8, kFirst = 0.15, kLit = 1;
+    constexpr double kOut = kStandsOut, kFirst = 0.15, kLit = 1;
     const double top = run.high + kRaised * 1.5, slope = std::hypot(run.lean, run.high), ahead = run.high / slope, up = run.lean / slope, on_it = 0.5 * kPaleEdge / kTopShown;
     const Vector front{0, ahead, up}, south{0.96, 0, 0.28};
     const Stone::Colour colour = on_top_of(WallStones::kOfEdges);
@@ -262,10 +264,11 @@ void WallCourses::add_profile(const Run& run, double low, std::vector<Corner>& c
             const double z = low + (top - low) * (stone + end) / kStones;
             return Node{along, run.lean * z / run.high - out * ahead, z + out * up, normal, open, static_cast<double>(end), 0.5 + kFirst + beside};
         };
-        for (const Node& at : {node(0, run.to - kPaleEdge, kOut, front, kLit, 0), node(0, run.to, kOut, front, kLit, on_it), node(1, run.to, kOut, front, kLit, on_it), node(1, run.to - kPaleEdge, kOut, front, kLit, 0),
-                               node(0, run.to, kOut, south, kToUs, on_it), node(0, run.to, 0, south, kToUs, on_it * 2), node(1, run.to, 0, south, kToUs, on_it * 2), node(1, run.to, kOut, south, kToUs, on_it)}) {
-            corners.push_back(corner(run, colour, kOnEdge, at, true));
-        }
+        const Node nodes[] = {node(0, run.to - kPaleEdge, kOut, front, kLit, 0), node(0, run.to, kOut, front, kLit, on_it),
+                              node(1, run.to, kOut, front, kLit, on_it), node(1, run.to - kPaleEdge, kOut, front, kLit, 0),
+                              node(0, run.to, kOut, south, kToUs, on_it), node(0, run.to, 0, south, kToUs, on_it * 2),
+                              node(1, run.to, 0, south, kToUs, on_it * 2), node(1, run.to, kOut, south, kToUs, on_it)};
+        for (const Node& at : nodes) corners.push_back(corner(run, colour, kOnEdge, at, true));
     }
 }
 
@@ -454,7 +457,8 @@ void WallCourses::put(const Run& run, const Stone& stone, bool split, double fro
             }
             const Stone::Colour& colour = row == kFar ? stone.edge : row > kEdge ? stone.top : lines[0] == kGroove ? stone.below : stone.front;
             for (Node& node : around) {
-                if (row == kFar && run.part == WallPart::kLow) node.open *= kToUs;
+                if (row != kFar) node.open *= stone.shown;
+                else if (run.part == WallPart::kLow) node.open *= kToUs;
                 corners.push_back(corner(run, colour, row == kFar ? kOnEdge : stone.lit, node, plain));
             }
         }

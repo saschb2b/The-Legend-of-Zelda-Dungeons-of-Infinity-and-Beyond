@@ -1,0 +1,629 @@
+<!doctype html>
+<!-- The page of all bodies. tools/bodies.py puts it beside data.js, pictures/ and shapes/, which it makes. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>All bodies</title>
+<style>
+:root { color-scheme: dark; --back: #1b1c1f; --card: #25272b; --line: #383b41; --text: #e6e4df; --quiet: #9a9a95; --gold: #e3b95b; --bad: #e07a6a; --violet: #b3a3dc; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover, button.on { border-color: var(--gold); color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--back); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+h1 { font-size: 16px; margin: 0 8px 0 0; }
+header input { flex: 1 1 200px; max-width: 420px; } header select:not(#which) { max-width: 160px; }
+#count { color: var(--quiet); margin-left: auto; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; padding: 14px 16px 60px; }
+#grid h2 { grid-column: 1 / -1; font-size: 15px; margin: 14px 0 0; color: var(--gold); font-weight: 600; }
+.card { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; overflow: hidden; border-radius: 8px; }
+.card b, .card span { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card b { padding-top: 7px; color: var(--text); font-weight: 600; }
+.card span { color: var(--quiet); font-size: 12px; } .card .where { white-space: normal; }
+.turn { width: 100%; aspect-ratio: 1; background-size: 1000% 100%; background-color: #666a70; touch-action: pan-y; }
+.both { display: flex; gap: 2px; aspect-ratio: 2; justify-content: center; background: #666a70; } .both .turn, .both .stands { width: 50%; }
+.stands { aspect-ratio: 1; background: #666a70 center / cover; }
+.none { display: grid; place-items: center; color: #222; }
+.weak { color: var(--gold) !important; } .wrong { color: var(--bad) !important; } .behind { color: var(--violet) !important; }
+dialog { width: min(1500px, 97vw); height: 95vh; max-height: none; max-width: none; border: 1px solid var(--line); border-radius: 10px; background: var(--back); color: var(--text); padding: 0; }
+dialog::backdrop { background: #000a; }
+#one { display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100%; }
+#view { position: relative; min-height: 0; background: #666a70; }
+#view canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#view div { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+#view button { background: #1b1c1fcc; padding: 3px 9px; }
+#facts { overflow: auto; padding: 14px 18px 40px; }
+#facts h2 { margin: 0 0 2px; font-size: 20px; overflow-wrap: anywhere; } #facts h3 { margin: 18px 0 6px; font-size: 13px; color: var(--quiet); font-weight: 600; }
+#facts p { margin: 4px 0; } .quiet { color: var(--quiet); }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 5px; margin: 10px 0; } .states button { padding: 0 0 3px; overflow: hidden; font-size: 12px; overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: center; }
+.rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; } .rooms.large { grid-template-columns: 1fr; } .rooms button { width: 100%; padding: 0; border: 0; } .rooms img { width: 100%; border-radius: 6px; display: block; } figure { margin: 0; } figcaption { color: var(--quiet); font-size: 12px; }
+.low { aspect-ratio: 2; background-size: cover; border-radius: 6px; } video { width: 100%; border-radius: 6px; }
+.drawing { image-rendering: pixelated; background: repeating-conic-gradient(#3a3d43 0 25%, #2e3035 0 50%) 0 0 / 16px 16px; border-radius: 4px; max-width: 100%; }
+dl { display: grid; grid-template-columns: 116px 1fr; gap: 4px 10px; margin: 0; } dt { color: var(--quiet); } dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+code { font: 12.5px ui-monospace, monospace; }
+.part { display: flex; width: 100%; gap: 8px; border: 0; background: none; padding: 2px 6px; border-radius: 4px; text-align: left; } .part:hover { background: var(--card); }
+.part code { overflow: hidden; text-overflow: ellipsis; } .part i { margin-left: auto; font-style: normal; color: var(--quiet); white-space: nowrap; }
+#ways { position: sticky; top: 0; float: right; display: flex; gap: 5px; }
+.function { grid-column: 1 / -1; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; border-bottom: 1px solid var(--line); padding: 8px 0 12px; }
+.function p { margin: 2px 0; overflow-wrap: anywhere; } .function button { padding: 1px 8px; }
+.users { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; } .users .turn { width: 88px; cursor: pointer; border-radius: 6px; border: 0; padding: 0; }
+.function pre { margin: 0; overflow: auto; font: 12.5px/1.5 ui-monospace, monospace; }
+.wrongs { margin: 0; padding-left: 18px; }
+@media (max-width: 900px) { #one { grid-template-columns: 1fr; grid-template-rows: 50vh auto; overflow: auto; } #facts { overflow: visible; } }
+</style>
+<header>
+  <h1>All bodies</h1>
+  <button id="bodies" class="on">Bodies</button><button id="parts">Parts</button>
+  <input id="search" type="search" placeholder="Name, key, file, function, matter, state" aria-label="Search">
+  <select id="area" aria-label="Area"><option value="">All areas</option></select>
+  <select id="sort" aria-label="Order"><option value="area">By area</option><option value="faces">Most triangles first</option><option value="often">Most often first</option><option value="grade">Weakest first</option></select>
+  <select id="as" aria-label="Shown as"><option value="">Alone</option><option value="today">In its room</option><option value="original today">Original and today</option><option value="today smallest">Best and smallest quality</option></select>
+  <select id="rule" aria-label="What is wrong"><option value="">Right and wrong</option></select>
+  <select id="which" aria-label="Which parts" hidden><option value="">All parts</option><option value="alike">Much like another one</option><option value="drawn">Two for the same drawing</option><option value="twins">The same name in several files</option><option value="copies">The same words in several files</option><option value="unused">In no body that is here</option></select>
+  <span id="count"></span>
+</header>
+<main id="grid"></main>
+<dialog id="dialog"><div id="one"><div id="view"><canvas tabindex="0" aria-label="The body. Drag to turn it"></canvas><div></div></div><section id="facts"></section></div></dialog>
+<script src="data.js"></script>
+<script>
+'use strict'
+const {kinds, functions, seeds, areas, matters} = DATA
+const $ = (name) => document.getElementById(name)
+const make = (tag, text = '', more = {}) => Object.assign(document.createElement(tag), {textContent: text}, more)
+const often = (kind) => Object.values(kind.floors).reduce((sum, each) => sum + each.reduce((a, b) => a + b, 0) / each.length, 0)
+const largest = (kind) => kind.states.reduce((a, b) => (b.faces > a.faces ? b : a))
+const first = (kind) => kind.states.find((state) => state.faces) || kind.states[0]
+const place = (number) => `engine/${functions[number].file}:${functions[number].line}`
+const whole = (number) => number.toLocaleString('en').replaceAll(',', ' ')
+// How somebody has judged it who looked at it: as the game shows it today, and from all sides
+const grades = ['wrong', 'weak', 'flat', 'good'], graded = (text = '') => grades.findIndex((one) => text.includes(one))
+const poor = {
+  wrong: ['wrong', (kind) => graded(kind.today) === 0], weak: ['weak', (kind) => graded(kind.today) === 1],
+  behind: ['weak from behind', (kind) => graded(kind.today) > 1 && graded(kind.around) >= 0 && graded(kind.around) < 2],
+}
+const colour = (kind) => Object.keys(poor).find((name) => poor[name][1](kind)) || ''
+const place_of = (kind) => [graded(kind.today), graded(kind.around)].reduce((sum, one) => sum * 9 + (one < 0 ? 8 : one), 0)  // the worst ones first
+const breaks = (state, rule) => state.judged && state.judged[rule] > DATA.rules[rule][1]  // a rule of engine/catalogue/judge.h
+const worst = (kind, rule) => Math.max(...kind.states.map((state) => state.judged?.[rule] || 0))
+// Everything that one may search for
+for (const kind of kinds) {
+  const words = new Set([kind.name])
+  for (const state of kind.states) {
+    words.add(state.key).add(state.state).add(state.drawing[2])
+    state.matters.forEach((many, at) => many && words.add(matters[at]))
+    for (const call of state.calls) words.add(functions[call[1]].name).add(functions[call[1]].file)
+  }
+  kind.words = [...words].join(' ').toLowerCase()
+}
+// Of every function the bodies that it has a part in
+const users = functions.map(() => new Set())
+for (const kind of kinds) for (const state of kind.states) for (const call of state.calls) users[call[1]].add(kind)
+
+// --- All of them ---------------------------------------------------------------------------------------------------------
+const order = {
+  area: null, faces: (a, b) => largest(b).faces - largest(a).faces, often: (a, b) => often(b) - often(a), grade: (a, b) => place_of(a) - place_of(b),
+}
+const floorsOf = (kind) => {
+  const all = Object.keys(kind.floors).map(Number).sort((a, b) => a - b), runs = []
+  for (const floor of all) runs.length && floor !== DATA.tent && runs.at(-1)[1] === floor - 1 ? (runs.at(-1)[1] = floor) : runs.push([floor, floor])
+  return runs.map(([a, b]) => (a === DATA.tent ? 'the tent' : a === b ? a : `${a}–${b}`)).join(', ')
+}
+const lazy = new IntersectionObserver((seen) => {
+  for (const one of seen) if (one.isIntersecting) { one.target.style.backgroundImage = `url(${one.target.dataset.file})`; lazy.unobserve(one.target) }
+}, {rootMargin: '400px'})
+const show = (at, which) => (at.style.backgroundPosition = `${(which / 9) * 100}% 0`)
+// A strip of pictures that turns below the mouse
+function strip(tag, state, more) {
+  const turn = make(tag, state.faces ? '' : 'nothing', {className: 'turn' + (state.faces ? '' : ' none'), ...more})
+  if (!state.faces) return turn
+  turn.dataset.file = `pictures/${state.look}.png`
+  show(turn, 8)
+  turn.onpointermove = (event) => show(turn, Math.min(Math.floor((event.offsetX / turn.clientWidth) * 8), 7))
+  turn.onpointerleave = () => show(turn, 8)
+  lazy.observe(turn)
+  return turn
+}
+// Of a comparison the first state that is there now and was there before, or the one that is new or gone
+const isBefore = (state) => /(^| )before$/.test(state.state)
+function pairOf(kind) {
+  const before = (state) => kind.states.find((other) => other.key === state.key && other.state === `${state.state} before`.trim())
+  const now = kind.states.find((state) => !isBefore(state) && before(state)) || kind.states.find((state) => !isBefore(state))
+  return now ? [now, before(now)].filter(Boolean) : kind.states.slice(0, 1)
+}
+// Both turn together
+function both(kind) {
+  const all = make('div', '', {className: 'both'}), strips = pairOf(kind).map((state) => strip('div', state))
+  all.append(...strips)
+  const turn = (event) => strips.forEach((one) => one.dataset.file && show(one, event ? Math.min(Math.floor(((event.offsetX % one.clientWidth) / one.clientWidth) * 8), 7) : 8))
+  all.onpointermove = turn, all.onpointerleave = () => turn()
+  return all
+}
+// Where it stands, as somebody took it with --rooms: one picture, or two beside each other. It is alone if it stands nowhere, or if nobody asks for that.
+function inRooms(kind) {
+  const looks = $('as').value.split(' '), files = looks.map((look) => kind.rooms?.[look]).filter(Boolean)
+  const all = files.length ? files.map((file) => make('div', '', {className: 'stands'})) : [strip('div', first(kind))]
+  files.forEach((file, at) => { all[at].dataset.file = file; lazy.observe(all[at]) })
+  if (looks.length < 2) return all[0]
+  const two = make('div', '', {className: 'both'})
+  two.append(...all)
+  return two
+}
+const compared = ([one, other]) => (other ? `before: ${whole(other.faces * 2)}` : isBefore(one) ? 'it is gone' : 'it is new')
+function card(kind, whole_name) {
+  const state = first(kind), one = make('button', '', {className: 'card', title: kind.name}), turn = DATA.base ? both(kind) : inRooms(kind)
+  const by = functions[state.by[0]], floors = floorsOf(kind)
+  one.append(turn, make('b', whole_name ? kind.name : kind.name.split('/').slice(1).join('/') || kind.name, {className: colour(kind)}),
+    make('span', `${whole(largest(kind).faces * 2)} triangles${kind.states.length > 1 ? ` · ${kind.states.length} states` : ''}`),
+    make('span', DATA.base ? compared(pairOf(kind)) : floors ? `${floors === 'the tent' ? '' : /\D/.test(floors) ? 'floors ' : 'floor '}${floors} · ${seldom(kind)}` : seeds.length ? `nowhere in ${seeds.length} games` : '', {className: 'where'}),
+    make('span', `${by.file.replace('view/', '')}:${by.line}`))
+  one.onclick = () => open(kind)
+  return one
+}
+// How often one sees it. What is not in every game is counted in all of them, and of what goes on and on the rooms that have some.
+const seldom = (kind) => (often(kind) < 1 ? `${Math.round(often(kind) * seeds.length)} in ${seeds.length} games` : `${Math.round(often(kind))} ${kind.endless ? 'rooms ' : ''}a game ${kind.at[5]}`)
+// Two builders with one name may build the same thing twice.
+const twins = new Map()
+functions.forEach((one, at) => one.builds && !one.name.includes('::') && twins.set(one.name, [...(twins.get(one.name) || []), at]))
+// So may two whose texts are much alike (tools/body_twins.py): of each, how much, and which the others are. The most alike come first.
+const alike = new Map()
+for (const [share, one, other] of DATA.twins) for (const [a, b] of [[one, other], [other, one]]) alike.set(a, [...(alike.get(a) || []), [share, b]])
+// The game draws some things with the same lines, most of them in other colours. If two functions build what has the same drawing, one may be enough: of each
+// function here are the others, with what both build.
+const lines = new Map(), drawn = functions.map(() => new Map()), linesOf = (state) => DATA.lines[state.picture] || state.picture
+for (const kind of kinds) for (const state of kind.states) if (state.faces && state.picture) lines.set(linesOf(state), [...(lines.get(linesOf(state)) || []), [kind, state]])
+const likeIt = (kind) => [...new Set(kind.states.flatMap((state) => (lines.get(linesOf(state)) || []).map(([other]) => other)))].filter((other) => other !== kind)
+for (const all of lines.values()) for (const [kind, mine] of all) for (const [other, its] of all) if (kind !== other && !its.by.some((one) => mine.by.includes(one))) drawn[mine.by[0]].set(its.by[0], [kind, other])
+// The functions that build something, and all that is made with each. One that only answers a question comes if somebody searches for it. At the end are those
+// whose work no body of this page has: what they build is not in the catalogue yet.
+function parts(words) {
+  if ($('which').value === 'copies') return copies(words)
+  const all = functions.map((one, at) => ({...one, at, kinds: [...users[at]]})).filter((one) => (one.builds || words.length) && words.every((word) => `${one.name} ${one.file} ${one.text}`.toLowerCase().includes(word)))
+  const which = $('which').value, others = (one) => (one.builds && twins.get(one.name) || []).filter((other) => other !== one.at)
+  const found = all.filter((one) => ({twins: () => others(one).length, alike: () => alike.has(one.at), drawn: () => drawn[one.at].size, unused: () => !one.kinds.length})[which]?.() ?? true)
+  // Two that are alike stand below each other: both go by the pair in which they are the most alike.
+  const pair = (one) => DATA.twins.findIndex(([, ...two]) => two.includes(one.at))
+  const least = (one) => Math.min(one.at, ...drawn[one.at].keys())
+  found.sort({twins: (a, b) => a.name.localeCompare(b.name), alike: (a, b) => pair(a) - pair(b), drawn: (a, b) => least(a) - least(b)}[which] || ((a, b) => b.kinds.length - a.kinds.length))
+  $('count').textContent = `${found.length} of ${functions.filter((one) => one.builds).length} functions that build something`
+  return found.map((one) => {
+    const row = make('section', '', {className: 'function'}), told = make('div'), uses = make('div', '', {className: 'users'}), name = make('p'), file = make('p'), many = make('p')
+    name.append(make('code', one.name)), file.append(make('code', `engine/${one.file}:${one.line}`, {className: 'quiet'}))
+    if (one.kinds.length) many.append(make('button', `in ${one.kinds.length} ${one.kinds.length > 1 ? 'bodies' : 'body'}`, {onclick: () => search(one.name)}))
+    else many.append(make('span', 'in no body of the catalogue', {className: 'weak'}))
+    if (others(one).length) many.append(make('span', ` · the same name: ${others(one).map(place).join(', ')}`, {className: 'quiet'}))
+    for (const [share, other] of alike.get(one.at) || []) many.append(make('span', ` · ${Math.round(share * 100)} % like ${functions[other].name}, ${place(other)}`, {className: 'quiet'}))
+    for (const [other, [mine, its]] of drawn[one.at]) many.append(make('span', ` · the game draws ${mine.name} like ${its.name} of ${functions[other].name}, ${place(other)}`, {className: 'quiet'}))
+    told.append(name, file, make('p', one.text.slice(0, 300)), many)
+    for (const kind of one.kinds.slice(0, 14)) {
+      const state = kind.states.find((state) => state.faces && state.calls.some((call) => call[1] === one.at)) || first(kind)
+      uses.append(strip('button', state, {title: kind.name, ariaLabel: kind.name, onclick: () => open(kind, state)}))
+    }
+    row.append(told, uses)
+    return row
+  })
+}
+// Those that somebody has written down again, most of them small ones that build nothing by themselves
+function copies(words) {
+  const found = DATA.copies.filter(([text, all]) => words.every((word) => `${text} ${all.flat().join(' ')}`.toLowerCase().includes(word)))
+  $('count').textContent = `${found.length} functions, ${found.reduce((sum, [, all]) => sum + all.length - 1, 0)} copies of them`
+  return found.map(([text, all]) => {
+    const row = make('section', '', {className: 'function'}), told = make('div')
+    for (const [name, file, line] of all) {
+      const one = make('p')
+      one.append(make('code', name), make('code', `  engine/${file}:${line}`, {className: 'quiet'}))
+      told.append(one)
+    }
+    row.append(told, make('pre', text))
+    return row
+  })
+}
+function search(words) {
+  choose('bodies')
+  $('area').value = $('rule').value = '', $('search').value = words
+  list()
+}
+let shown = 'bodies', listed = []
+function choose(what) {
+  shown = what
+  for (const name of ['bodies', 'parts']) $(name).className = name === what ? 'on' : ''
+  for (const name of ['area', 'sort', 'as', 'rule']) $(name).hidden = what === 'parts'
+  $('which').hidden = what !== 'parts'
+}
+function list() {
+  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), grid = $('grid')
+  grid.replaceChildren()
+  if (shown === 'parts') return grid.append(...parts(words))
+  const rule = $('rule').value, judged = poor[rule]  // what a machine has found, or what somebody has said of it
+  const has = (kind) => !rule || (judged ? judged[1](kind) : kind.states.some((state) => breaks(state, rule)))
+  const found = kinds.filter((kind) => (!$('area').value || kind.name.startsWith($('area').value + '/')) && words.every((word) => kind.words.includes(word)) && has(kind))
+  const by = rule && !judged ? (a, b) => worst(b, rule) - worst(a, rule) : order[$('sort').value]
+  if (by) found.sort(by)
+  listed = found
+  let area = ''
+  for (const kind of found) {
+    const now = kind.name.includes('/') ? kind.name.split('/')[0] : 'without a name'
+    if (!by && now !== area) grid.append(make('h2', now))
+    area = now
+    grid.append(card(kind, Boolean(by)))
+  }
+  // The colours of the names, with what they mean
+  const many = Object.keys(poor).map((name) => [name, found.filter((kind) => colour(kind) === name).length]).filter(([, count]) => count)
+  $('count').replaceChildren(`${found.length} of ${kinds.length} bodies, ${found.reduce((sum, kind) => sum + kind.states.length, 0)} states`, ...many.map(([name, count]) => make('span', ` · ${count} ${poor[name][0]}`, {className: name})))
+}
+
+// --- One of them ---------------------------------------------------------------------------------------------------------
+const canvas = document.querySelector('#view canvas'), gl = canvas.getContext('webgl2', {antialias: true, preserveDrawingBuffer: true})
+const waiting = {}
+window.gotShape = (name, corners, picture) => waiting[name]?.([corners, picture])
+const load = (name) => new Promise((done, fail) => {
+  waiting[name] = done
+  document.head.append(make('script', '', {src: `shapes/${name}.js`, onerror: fail}))
+})
+async function unpack(text) {
+  const bytes = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))
+  return new DataView(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
+}
+const vertex = `#version 300 es
+in vec3 place; in vec3 facing; in vec4 shown; in vec4 made; in vec3 outward; in vec2 corner; in float picked;
+uniform vec3 right, up, eye, middle; uniform vec2 scale; uniform float nearest, step_;
+out vec3 facing_, at_; out vec2 corner_; out vec2 shown_; out float light_; flat out vec4 made_; flat out vec3 outward_; flat out float painted_, picked_;
+void main() {
+  vec3 from = place - middle;
+  gl_Position = vec4(dot(from, right) * scale.x, dot(from, up) * scale.y, -dot(from, eye) / nearest - float(gl_VertexID / 4) * step_, 1);
+  facing_ = facing; at_ = place; corner_ = corner; shown_ = shown.xy; painted_ = shown.z; light_ = shown.w; made_ = made; outward_ = outward; picked_ = picked;
+}`
+const fragment = `#version 300 es
+precision highp float;
+in vec3 facing_, at_; in vec2 corner_; in vec2 shown_; in float light_; flat in vec4 made_; flat in vec3 outward_; flat in float painted_, picked_;
+uniform sampler2D drawing, paints; uniform vec3 eye, sun, surfaces[32], plants[60]; uniform float soft, plain, lines, any;
+out vec4 colour;
+float between(float low, float high, float value) { return smoothstep(low, high, value); }
+vec4 grown(float shape, int own, float each, float across, float along, float light) {
+  vec3 a = plants[own * 4], b = plants[own * 4 + 1], c = plants[own * 4 + 2], d = plants[own * 4 + 3];
+  float bright = clamp(each * .92 + .2 * light, 0., 1.), far = length(vec2(across, along * 2. - 1.));
+  vec3 three = bright < .5 ? mix(a, b, bright * 2.) : mix(b, c, bright * 2. - 1.);
+  if (shape < .5) {
+    float x = across * 1.25, y = along * 1.06, after = clamp((y - .4) / .6, 0., 1.), left = min((1. - after) * (1. + .8 * after), y * 2.75) - abs(x);
+    return vec4(mix(mix(a, b, bright), c, along * (.16 + .36 * each)) * (.52 + .5 * between(.2, .8, y)), left > 0. ? 1. : 0.);
+  }
+  return vec4(three, 1);
+}
+vec4 other(float shape, int own, float each, float across, float along, float light) {
+  vec3 a = plants[own * 4], b = plants[own * 4 + 1], c = plants[own * 4 + 2], d = plants[own * 4 + 3];
+  float bright = clamp(each * .92 + .2 * light, 0., 1.), down = along * 2. - 1., far = length(vec2(across, down));
+  vec3 three = bright < .5 ? mix(a, b, bright * 2.) : mix(b, c, bright * 2. - 1.);
+  if (shape == BARK) return vec4(mix(b, c, light) * (.7 + .38 * between(-.8, .5, sin(across * 9. + sin(along * 9. + each * 30.) * .9 + each * 19.))), 1);
+  if (shape == HOLLOW) return vec4(a * .45, far < 1. ? 1. : 0.);
+  if (shape == BLOSSOM || shape == DAISY) {
+    bool five = shape == BLOSSOM;
+    float petal = abs(cos(atan(down, across + .0001) * (five ? 2.5 : 4.) + each * 9.)), heart = 1. - between(.2, .32, far), left = (five ? .66 : .42) + (five ? .34 : .58) * sqrt(petal) - far;
+    return vec4(mix(three * (.6 + .46 * between(.2, .85, far)) * (.66 + .34 * between(0., .55, petal)), d, heart), left > 0. ? 1. : 0.);
+  }
+  if (shape == RIB) return vec4(three * (1. - .62 * across * across), 1);
+  if (shape == STAVE) return vec4(mix(a, b, each) * (1.06 - .34 * across * across), 1);
+  return vec4(mix(a, b, .6), far < .9 ? 1. : 0.);
+}
+vec3 below_white(vec3 value) { return mix(value, 1. - .0625 / max(value - .5, .25), step(.75, value)); }
+void main() {
+  float matter = made_.x, flags = made_.y, grows = made_.z;
+  bool shade = grows < .5 && matter == SHADE;
+  if (shade != (soft > .5)) discard;
+  vec4 tone;
+  if (grows > .5) tone = made_.x < .5 ? grown(0., int(made_.y), made_.w, shown_.x, shown_.y, light_) : other(made_.x, int(made_.y), made_.w, shown_.x, shown_.y, light_);
+  else tone = painted_ > .5 ? texelFetch(paints, clamp(ivec2(floor(shown_)), ivec2(0), textureSize(paints, 0) - 1), 0) : any < .5 ? vec4(.62, .6, .58, 1) : texelFetch(drawing, clamp(ivec2(floor(shown_)), ivec2(0), textureSize(drawing, 0) - 1), 0);
+  if (shade) {
+    vec2 far = facing_.xy;
+    if (flags >= 128.) { float near = max(1. - dot(far, far), 0.); colour = vec4(tone.rgb * near * near * light_, 0); }
+    else { vec2 fades = 1. - clamp((abs(far) - .6) / .4, 0., 1.); colour = vec4(0, 0, 0, fades.x * fades.y * light_); }
+    return;
+  }
+  if (tone.a < .5) discard;
+  if (plain > .5) tone.rgb = vec3(.66, .65, .63);
+  bool inside = grows < .5 && made_.w < .5 && dot(outward_, eye) < -.05;
+  vec3 normal = outward_.z < -.3 && grows < .5 ? outward_ : normalize(facing_);
+  vec3 surface = grows > .5 ? vec3(.1, .3, 0) : surfaces[int(matter)];
+  if (plain > .5) surface = vec3(.15, .3, 0);
+  float open = .4 + .6 * light_, much = (.44 + .68 * max(dot(normal, sun), 0.)) * open, own = max(surface.z, 0.);
+  float glint = pow(max(dot(normal, normalize(sun + eye)), 0.), 6. + 90. * surface.y * surface.y);
+  bool burns = grows < .5 && plain < .5 && (matter == FIRE || (flags >= 128. && matter == LAMP && tone.r > .8 && tone.r - tone.b > .3));
+  vec3 lit = burns ? min(tone.rgb * 1.1, 1.) : below_white(tone.rgb * much + .42 * surface.x * glint * open * (1. - own + own * min(tone.rgb * 1.8, 1.)));
+  if (inside) lit = vec3(.42, .09, .12);
+  if (picked_ > .5) lit = mix(lit, vec3(1., .74, .2), .55);
+  if (lines > .5) { vec2 edge = min(corner_, 1. - corner_) / max(fwidth(corner_), 1e-5); lit = mix(vec3(.08), lit, clamp(min(edge.x, edge.y), 0., 1.) * .75 + .25); }
+  colour = vec4(lit, 1);
+}`
+const floorVertex = `#version 300 es
+in vec2 corner; uniform vec3 right, up, eye, middle, from, across, along; uniform vec2 scale; uniform float nearest; out vec2 at_;
+void main() { at_ = corner * 400.; vec3 on = from + across * at_.x + along * at_.y - middle; gl_Position = vec4(dot(on, right) * scale.x, dot(on, up) * scale.y, clamp(-dot(on, eye) / nearest, -.999, .999), 1); }`
+const floorFragment = `#version 300 es
+precision highp float; in vec2 at_; uniform vec4 around; uniform float draws; uniform sampler2D drawing; out vec4 colour;
+void main() {
+  vec2 wide = fwidth(at_), line = abs(fract(at_ / 8. + .5) - .5) * 8. / wide; float tone = mix(.94, 1., clamp(min(line.x, line.y), 0., 1.));
+  vec3 ground = vec3(.47, .5, .53) * tone;
+  vec2 beside = max(around.xy - at_, at_ - around.zw); float edge = max(beside.x, beside.y);
+  if (around.z > around.x && draws > .5 && edge < 0.) { vec4 tile = texelFetch(drawing, clamp(ivec2(floor(at_ - around.xy)), ivec2(0), textureSize(drawing, 0) - 1), 0); ground = mix(ground, tile.rgb, tile.a); }
+  if (around.z > around.x && abs(edge) < .8 * max(wide.x, wide.y)) ground *= 1.25;
+  colour = vec4(ground, 1);
+}`
+const shapesOfPlants = {BARK: 0, HOLLOW: 0, BLOSSOM: 0, DAISY: 0, RIB: 0, STAVE: 0, ...DATA.shapes}
+const named = {SHADE: matters.indexOf('Shade'), FIRE: matters.indexOf('Fire'), LAMP: matters.indexOf('Lamp'), ...shapesOfPlants}
+function program(over, under) {
+  const made = gl.createProgram()
+  for (const [kind, text] of [[gl.VERTEX_SHADER, over], [gl.FRAGMENT_SHADER, under]]) {
+    const shader = gl.createShader(kind)
+    gl.shaderSource(shader, text.replace('precision highp float;', 'precision highp float;\n' + Object.entries(named).map(([name, value]) => `#define ${name} ${value}.0\n`).join('')))
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(made, shader)
+  }
+  gl.linkProgram(made)
+  return {made, at: (name) => gl.getAttribLocation(made, name), put: (name, ...values) => {
+    const where = gl.getUniformLocation(made, name), all = values.flat()
+    if (where) all.length > 4 || name === 'surfaces' ? gl.uniform3fv(where, all) : gl[`uniform${all.length}f`](where, ...all)
+  }}
+}
+const viewer = gl && {body: program(vertex, fragment), floor: program(floorVertex, floorFragment), around: 0, above: 56, zoom: 1, plain: 0, lines: 0, ground: 1, draws: 0, before: 0}
+function texture(picture) {
+  const one = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, one)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+  if (picture) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture)
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([158, 153, 148, 255]))
+  for (const what of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, what, gl.NEAREST)
+  return one
+}
+const image = (address) => new Promise((done) => { const one = new Image(); one.onload = () => done(one); one.onerror = () => done(null); one.src = address })
+const LONG = 22  // numbers of a corner
+function corners(view, moved) {
+  const count = view.byteLength / 20, all = new Float32Array(count * LONG)
+  const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  for (let face = 0; face < count; face += 4) {
+    const places = [], says = [0, 0]
+    for (let i = 0; i < 4; i++) {
+      const from = (face + i) * 20, to = (face + i) * LONG, x = (view.getUint8(from + 6) - 128) / 127, y = (view.getUint8(from + 7) - 128) / 127
+      places.push([0, 2, 4].map((at) => view.getInt16(from + at, true) / 64))
+      says[0] += x, says[1] += y
+      const light = view.getUint8(from + 8) / 255, flags = view.getUint8(from + 9), u = view.getUint16(from + 10, true), v = view.getUint16(from + 12, true), grows = view.getUint8(from + 16), card = view.getUint8(from + 17)
+      const z = Math.sqrt(Math.max(1 - x * x - y * y, 0)), matter = flags & 31
+      all.set(places[i], to)
+      all.set(card ? [x, z, -y] : [x, y, z], to + 3)
+      all.set(grows ? [(u & 7) / 3 - 1, ((u >> 3) & 15) / 15, 0, light] : [u / 16, (v & 32767) / 16, v >> 15, light], to + 6)
+      all.set(grows ? [flags & 7, flags >> 3, 1, ((u >> 7) & 63) / 64] : [matter, flags, 0, card], to + 10)
+      all.set([i % 2, i >> 1], to + 17)
+      all[to + 20] = moved[view.getInt16(from + 14, true)] ?? -1
+    }
+    const one = cross(minus(places[1], places[0]), minus(places[2], places[0])), two = cross(minus(places[3], places[2]), minus(places[1], places[3]))
+    let way = [one[0] - two[0], one[1] - two[1], one[2] - two[2]]
+    const long = Math.hypot(...way) || 1
+    way = way.map((value) => value / long)
+    const agrees = way[0] * says[0] + way[1] * says[1]
+    if (Math.abs(agrees) > 0.05 ? agrees < 0 : way[2] < 0) way = way.map((value) => -value)
+    for (let i = 0; i < 4; i++) all.set(way, (face + i) * LONG + 14)
+  }
+  return all
+}
+// `made` has four numbers from 10 on, `outward` three from 14, `corner` two from 17, `picked` one at 19, and at 20 is the call that has built it.
+function prepare(state, all, picture) {
+  const count = all.length / LONG, index = new Uint32Array((count / 4) * 6)
+  for (let face = 0; face < count / 4; face++) index.set([0, 1, 2, 1, 3, 2].map((at) => face * 4 + at), face * 6)
+  viewer.array && (gl.deleteVertexArray(viewer.array), gl.deleteBuffer(viewer.buffer), gl.deleteBuffer(viewer.index), gl.deleteTexture(viewer.drawing))
+  viewer.array = gl.createVertexArray(), viewer.buffer = gl.createBuffer(), viewer.index = gl.createBuffer()
+  gl.bindVertexArray(viewer.array)
+  gl.bindBuffer(gl.ARRAY_BUFFER, viewer.buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW)
+  for (const [name, size, from] of [['place', 3, 0], ['facing', 3, 3], ['shown', 4, 6], ['made', 4, 10], ['outward', 3, 14], ['corner', 2, 17], ['picked', 1, 19]]) {
+    const where = viewer.body.at(name)
+    if (where < 0) continue
+    gl.enableVertexAttribArray(where)
+    gl.vertexAttribPointer(where, size, gl.FLOAT, false, LONG * 4, from * 4)
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, viewer.index)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
+  gl.bindVertexArray(null)
+  Object.assign(viewer, {state, all, count: index.length, drawing: texture(picture), any: picture ? 1 : 0})
+  draw()
+}
+function pick(call) {
+  if (!viewer?.all) return
+  const calls = viewer.state.calls, inside = new Set(call < 0 ? [] : [call])
+  calls.forEach((one, at) => inside.has(one[0]) && inside.add(at))
+  for (let at = 0; at < viewer.all.length; at += LONG) viewer.all[at + 19] = inside.has(viewer.all[at + 20]) ? 1 : 0
+  gl.bindBuffer(gl.ARRAY_BUFFER, viewer.buffer)
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, viewer.all)
+  draw()
+}
+// The way that its ground faces: up, or out of a wall
+const turned = ([, a, b, c, d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d]
+function draw() {
+  if (!viewer?.all) return
+  const {state, body, floor} = viewer, wide = (canvas.width = canvas.clientWidth * devicePixelRatio), high = (canvas.height = canvas.clientHeight * devicePixelRatio)
+  const a = (viewer.around * Math.PI) / 180, b = (viewer.above * Math.PI) / 180, before = [-Math.sin(a), Math.cos(a), 0], right = [Math.cos(a), Math.sin(a), 0]
+  const eye = [before[0] * Math.cos(b), before[1] * Math.cos(b), Math.sin(b)], up = [-before[0] * Math.sin(b), -before[1] * Math.sin(b), Math.cos(b)]
+  const sun = [0, 1, 2].map((i) => right[i] * -0.45 + before[i] * 0.62 + (i === 2 ? 1 : 0)), length = Math.hypot(...sun)
+  const middle = [0, 1, 2].map((i) => (state.least[i] + state.most[i]) / 2), size = Math.hypot(...[0, 1, 2].map((i) => state.most[i] - state.least[i]))
+  const scale = ((Math.min(wide, high) * 0.8) / Math.max(size, 6)) * viewer.zoom, nearest = size * 0.8 + 8
+  gl.viewport(0, 0, wide, high)
+  gl.clearColor(0.4, 0.43, 0.46, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, viewer.drawing)
+  gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, viewer.paints)
+  const each = {right, up, eye, middle, scale: [(2 * scale) / wide, (2 * scale) / high], nearest}
+  const [z, ax, ay, az, dx, dy, dz] = state.ground, way = turned(state.ground)
+  if (viewer.ground && way[0] * eye[0] + way[1] * eye[1] + way[2] * eye[2] > 0.02 * Math.hypot(...way)) {
+    gl.useProgram(floor.made)
+    for (const [name, value] of Object.entries(each)) floor.put(name, value)
+    floor.put('from', 0, 0, z), floor.put('across', ax, ay, az), floor.put('along', dx, dy, dz), floor.put('draws', viewer.draws)
+    floor.put('around', state.at[0], state.at[1], state.at[0] + state.drawing[0], state.at[1] + state.drawing[1])
+    gl.uniform1i(gl.getUniformLocation(floor.made, 'drawing'), 0)
+    gl.disable(gl.DEPTH_TEST)
+    gl.bindVertexArray(viewer.square)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  }
+  gl.useProgram(body.made)
+  for (const [name, value] of Object.entries(each)) body.put(name, value)
+  body.put('sun', sun.map((value) => value / length)), body.put('step_', Math.max(0.07 / nearest / (viewer.count / 6), 2.4e-7))
+  body.put('plain', viewer.plain), body.put('lines', viewer.lines), body.put('any', viewer.any)
+  body.put('surfaces', DATA.surfaces.flat())
+  body.put('plants', DATA.plants.map((four, at) => state.tints?.[at] || four).flat())
+  gl.uniform1i(gl.getUniformLocation(body.made, 'drawing'), 0), gl.uniform1i(gl.getUniformLocation(body.made, 'paints'), 1)
+  gl.enable(gl.DEPTH_TEST), gl.depthFunc(gl.LEQUAL), gl.depthMask(true), gl.disable(gl.BLEND)
+  gl.bindVertexArray(viewer.array)
+  body.put('soft', 0), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
+  gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false)
+  body.put('soft', 1), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
+  gl.depthMask(true)
+}
+if (viewer) {
+  viewer.square = gl.createVertexArray()
+  gl.bindVertexArray(viewer.square)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(viewer.floor.at('corner')), gl.vertexAttribPointer(viewer.floor.at('corner'), 2, gl.FLOAT, false, 0, 0)
+  gl.bindVertexArray(null)
+  image(DATA.paints).then((picture) => { viewer.paints = texture(picture); draw() })
+  canvas.onpointerdown = (event) => canvas.setPointerCapture(event.pointerId)
+  canvas.onpointermove = (event) => {
+    if (!event.buttons) return
+    viewer.around -= event.movementX * 0.5
+    viewer.above = Math.min(Math.max(viewer.above + event.movementY * 0.5, -89), 89)
+    draw()
+  }
+  canvas.onwheel = (event) => { event.preventDefault(); viewer.zoom = Math.min(Math.max(viewer.zoom * Math.exp(-event.deltaY / 500), 0.3), 12); draw() }
+  canvas.onkeydown = (event) => {
+    const way = {ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10]}[event.key]
+    if (!way) return
+    event.preventDefault()
+    viewer.around += way[0], viewer.above = Math.min(Math.max(viewer.above + way[1], -89), 89)
+    draw()
+  }
+  const bar = document.querySelector('#view div')
+  for (const [text, around, above] of [['Game', 0, 56], ['Front', 0, 12], ['West', 90, 12], ['Back', 180, 12], ['East', 270, 12], ['Above', 0, 88], ['Below', 0, -60]]) {
+    bar.append(make('button', text, {onclick: () => { Object.assign(viewer, {around: around + viewer.before, above, zoom: 1}); draw() }}))
+  }
+  for (const [text, what] of [['Without colours', 'plain'], ['Faces', 'lines'], ['Ground', 'ground'], ['Drawing below it', 'draws']]) {
+    bar.append(make('button', text, {className: viewer[what] ? 'on' : '', onclick: (event) => { viewer[what] = 1 - viewer[what]; event.target.className = viewer[what] ? 'on' : ''; draw() }}))
+  }
+  new ResizeObserver(draw).observe(canvas)
+}
+async function choice(kind, state) {
+  const facts = $('facts'), ways = make('div', '', {id: 'ways'}), pairs = make('dl')
+  for (const [text, key, way] of [['Previous', 'p', -1], ['Next', 'n', 1]]) {
+    const other = listed[listed.indexOf(kind) + way]
+    if (listed.includes(kind) && other) ways.append(make('button', text, {title: `${other.name}, key ${key}`, accessKey: key, onclick: () => open(other)}))
+  }
+  ways.append(make('button', 'Close', {onclick: () => $('dialog').close()}))
+  facts.replaceChildren(ways, make('h2', kind.name), make('p', functions[state.by[0]].text, {className: 'quiet'}))
+  location.hash = encodeURIComponent(kind.name + (state === kind.states[0] ? '' : ` ${kind.states.indexOf(state)}`))
+  if (kind.states.length > 1) {
+    const states = make('div', '', {className: 'states'})
+    const twice = (one) => kind.states.filter((other) => other.state === one.state).length > 1
+    for (const one of kind.states) {
+      const small = make('button', '', {className: one === state ? 'on' : '', onclick: () => choice(kind, one)})
+      small.append(strip('div', one), twice(one) ? `${one.state} ${one.key}` : one.state || 'as it is')
+      states.append(small)
+    }
+    facts.append(states)
+  }
+  const rooms = make('div', '', {className: 'rooms'}), larger = () => rooms.classList.toggle('large')
+  for (const [text, file] of [['The original', kind.rooms?.original], ['Today', kind.rooms?.today], ['In the smallest quality', kind.rooms?.smallest], ['Two seconds of it', kind.rooms?.film]]) {
+    if (!file) continue
+    const one = make('figure'), picture = make('button', '', {title: 'Larger or smaller', onclick: larger})
+    picture.append(make('img', '', {src: file, loading: 'lazy', alt: text}))
+    one.append(picture, make('figcaption', text))
+    rooms.append(one)
+  }
+  if (rooms.children.length) facts.append(rooms)
+  const add = (name, value, more = {}) => value !== '' && value !== undefined && pairs.append(make('dt', name), make('dd', value, more))
+  const size = state.faces ? [0, 1, 2].map((i) => (state.most[i] - state.least[i]).toFixed(1)) : []
+  add('Built by', state.by.map((one) => `${functions[one].name}, ${place(one)}`).join('\n'))
+  add('Triangles', state.faces ? `${whole(state.faces * 2)} in the best quality${state.behind ? `, ${whole(state.behind * 2)} of them behind it` : ''}, ${whole(state.simple * 2)} in the smallest${state.around > state.faces ? `, ${whole(state.around * 2)} with its back` : ''}` : 'none')
+  add('Size', state.faces ? `${size[0]} wide, ${size[1]} deep, ${size[2]} high, in pixels of the game${state.drawing[0] ? `. Its drawing is ${state.drawing[0]} by ${state.drawing[1]}` : ''}` : '')
+  add('Made of', state.matters.map((many, at) => [many, matters[at]]).filter(([many]) => many).sort((a, b) => b[0] - a[0]).map(([, name]) => name.toLowerCase()).join(', ') + (state.leaves ? ' plants' : ''))
+  add('In the tables', state.key)
+  if (kind.at) {
+    const [seed, floor, room, , , day] = kind.at
+    add('One is at', floor === DATA.tent ? 'the tent between two floors: tools/beyond.py shot NAME --at s4' :
+      `floor ${floor}, room ${room} of adventure ${seed} ${day}`.trim() + `: tools/beyond.py shot NAME --seed ${seed} --at ${floor}:${room}${day && ` --do "${DATA.days[day]}"`}`)
+  }
+  add('Today', kind.today), add('From all sides', kind.around), add('Notes', (kind.notes || []).join('\n'))
+  facts.append(pairs)
+  const wrongs = DATA.rules.map(([wrong, most], at) => breaks(state, at) && `${wrong} (${state.judged[at].toFixed(1)}, at most ${most})`).filter(Boolean)
+  if (wrongs.length) {
+    const all = make('ul', '', {className: 'wrongs weak'})
+    for (const wrong of wrongs) all.append(make('li', wrong))
+    facts.append(make('h3', 'What a machine finds wrong'), all)
+  }
+  for (const film of kind.films || []) facts.append(make('h3', `Its motion: ${film}`), make('video', '', {src: `../bodies-notes/films/${film}.mp4`, controls: true, loop: true, muted: true, preload: 'metadata'}))
+  if (state.faces) {
+    const both = make('div', '', {className: 'low'})
+    both.style.backgroundImage = `url(pictures/${state.look}-low.png)`
+    facts.append(make('h3', 'In the smallest quality'), state.leaves ? make('p', 'There a plant is a picture that the graphics processor paints. It is only to be seen in its room.') : both)
+  }
+  if (Object.keys(kind.floors).length) {
+    const table = make('dl')
+    for (const [floor, each] of Object.entries(kind.floors)) table.append(make('dt', Number(floor) === DATA.tent ? 'The tent' : `Floor ${floor}`), make('dd', each.join(', ')))
+    facts.append(make('h3', `${kind.endless ? 'In how many rooms' : 'How often'}${kind.at[5] ? ` ${kind.at[5]}, in adventure ${kind.at[0]}` : `, in the adventures ${seeds.join(', ')}`}`), table)
+  }
+  if (state.drawing[0] && state.picture) facts.append(make('h3', `The game's drawing${state.drawing[2] ? `, ${state.drawing[2]} ${state.drawing[3]}` : ''}`), make('img', '', {className: 'drawing', src: `drawings/${state.picture}.png`, width: state.drawing[0] * 3, alt: 'The drawing'}))
+  if (likeIt(kind).length) {
+    const others = make('div', '', {className: 'users'})
+    for (const other of likeIt(kind)) others.append(strip('button', first(other), {title: other.name, ariaLabel: other.name, onclick: () => open(other)}))
+    facts.append(make('h3', 'The game draws these with the same lines'), others)
+  }
+  // Only what builds something, and whoever calls that. The builder of a room, which calls all the others, is no part of a body.
+  const parts = make('div'), builds = (at) => functions[state.calls[at][1]].builds || state.calls[at][3] || state.calls.some((one, inner) => one[0] === at && builds(inner))
+  const add_part = (at, deep) => {
+    const [, number, calls, faces] = state.calls[at], one = make('button', '', {className: 'part', title: functions[number].text || place(number)})
+    const inside = () => state.calls.forEach((other, inner) => other[0] === at && builds(inner) && add_part(inner, deep + 1))
+    if (/^(PropBuilder::|build_at_once$)/.test(functions[number].name)) return deep--, inside()
+    one.style.paddingLeft = `${6 + deep * 9}px`
+    one.append(make('code', functions[number].name), make('i', `${calls > 1 ? `${calls} times, ` : ''}${faces ? `${whole(faces * 2)} triangles, ` : ''}in ${users[number].size}`))
+    one.onpointerenter = () => pick(at)
+    one.onpointerleave = () => pick(-1)
+    one.onclick = () => { $('dialog').close(); search(functions[number].name) }
+    parts.append(one)
+    inside()
+  }
+  state.calls.forEach((one, at) => one[0] < 0 && builds(at) && add_part(at, 0))
+  if (parts.children.length) facts.append(make('h3', 'Its parts, and in how many bodies each is. A click shows them all'), parts)
+  if (!viewer) return
+  viewer.all = null
+  const out = turned(state.ground || [0, 1, 0, 0, 0, 1, 0])
+  viewer.before = state.place === 2 ? (Math.atan2(-out[0], out[1]) * 180) / Math.PI : 0  // Nobody sees the back of what hangs on a wall.
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  if (!state.faces) return
+  const [packed, picture] = await load(state.shape)
+  prepare(state, corners(await unpack(packed), state.moved), picture && (await image(picture)))
+}
+function open(kind, state = first(kind)) {
+  if (!$('dialog').open) $('dialog').showModal()
+  $('facts').scrollTop = 0
+  if (viewer) Object.assign(viewer, {around: 0, above: 56, zoom: 1})
+  choice(kind, state)
+}
+$('dialog').onclose = () => (location.hash = '')
+$('dialog').onkeydown = (event) => event.ctrlKey || event.metaKey || document.querySelector(`#ways [accesskey="${event.key}"]`)?.click()
+$('dialog').onclick = (event) => event.target === $('dialog') && $('dialog').close()
+
+if (DATA.base) {
+  document.title = 'What has changed'
+  document.querySelector('h1').textContent = `Not as in ${DATA.base}`
+  $('grid').style.gridTemplateColumns = 'repeat(auto-fill, minmax(380px, 1fr))'
+}
+for (const area of areas) $('area').append(make('option', area, {value: area}))
+for (const name of ['bodies', 'parts']) $(name).onclick = () => { choose(name); list() }
+DATA.rules.forEach(([wrong], at) => $('rule').append(make('option', `${wrong[0].toUpperCase()}${wrong.slice(1)}`, {value: at})))
+for (const [name, [text, is]] of Object.entries(poor)) if (kinds.some(is)) $('rule').append(make('option', `Judged by eye: ${text}`, {value: name}))
+$('search').oninput = $('area').onchange = $('sort').onchange = $('rule').onchange = $('which').onchange = list
+$('as').hidden = Boolean(DATA.base) || !kinds.some((kind) => kind.rooms)
+$('as').onchange = () => { $('grid').style.gridTemplateColumns = $('as').value.includes(' ') ? 'repeat(auto-fill, minmax(380px, 1fr))' : ''; list() }
+list()
+const [asked, which] = decodeURIComponent(location.hash.slice(1)).split(' ')
+if (asked) {
+  const kind = kinds.find((one) => one.name === asked)
+  if (kind) open(kind, kind.states[which])
+}
+</script>
+</html>

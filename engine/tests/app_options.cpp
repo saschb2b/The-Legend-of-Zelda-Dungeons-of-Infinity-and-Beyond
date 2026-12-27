@@ -79,6 +79,8 @@ void check_right() {
           options.fingers[0].end == 9 && options.fingers[1].control == TouchControls::kStart && options.fingers[2].control == TouchControls::kPad &&
           options.fingers[2].right == -1 && options.fingers[2].down == 0, "fingers on buttons: " + error);
     check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
+    check(read({"--pull", "30:1280x1440,90:640x480", "game"}, options, error) && options.pulls.size() == 2 && options.pulls[1].step == 90 && options.pulls[1].width == 640 &&
+          options.pulls[1].height == 480, "a window that is pulled: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
     check(read({"--steps", "0", "game"}, options, error) && options.counted() && options.silent() && options.every == 1, "no steps");
     check(read({"--every", "3", "--fast", "game"}, options, error) && options.every == 3, "a slow device: " + error);
@@ -86,7 +88,10 @@ void check_right() {
     check(read({"--fast", "game"}, options, error) && options.counted() && options.pixels == 0 && options.hdr_white == 0 && !options.impatient, "fast");
     check(read({"--hdr", "203:1000", "game"}, options, error) && options.hdr_white == 203 && options.hdr_brightest == 1000, "a display with HDR: " + error);
     check(read({"--impatient", "game"}, options, error) && options.impatient && !options.counted(), "impatient: " + error);
+    check(read({"--head-start", "aside"}, options, error) && options.head_start == "aside" && !options.counted(), "in a thread: " + error);
+    check(!read({"--head-start", "soon"}, options, error), "a way that nobody knows");
     check(!options.every_picture && read({"--every-picture", "game"}, options, error) && options.every_picture, "also those that nobody sees: " + error);
+    check(options.one_picture_in == 0 && read({"--one-picture-in", "10", "game"}, options, error) && options.one_picture_in == 10, "or some of them: " + error);
     check(read({"--mute", "game"}, options, error) && options.silent() && !options.counted() && !options.benchmark, "mute");
     check(read({"--benchmark", "game"}, options, error) && options.benchmark && !options.counted(), "the benchmark, by the clock: " + error);
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
@@ -103,12 +108,13 @@ void check_wrong() {
         {{"--screen", "10x20x30", "game"}, "10x20x30"}, {{"--screen", "-5x20", "game"}, "-5x20"}, {{"--seed", "-1", "game"}, "--seed"},
         {{"--seed", "4294967296", "game"}, "--seed"}, {{"--steps", "", "game"}, "--steps"}, {{"--steps", "-3", "game"}, "-3"}, {{"--every", "0", "game"}, "--every"}, {{"--pixels", "5", "game"}, "--pixels"},
         {{"--hdr", "203", "game"}, "WHITE:BRIGHTEST"}, {{"--hdr", "0:1000", "game"}, "0:1000"}, {{"--hdr", "400:300", "game"}, "400:300"}, {{"--hdr", "2:3:4", "game"}, "2:3:4"},
-        {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
+        {{"--one-picture-in", "0", "game"}, "--one-picture-in"}, {{"--touch", "", "game"}, "DENSITY"}, {{"--touch", "0", "game"}, "DENSITY"}, {{"--touch", "x", "game"}, "DENSITY"},
         {{"--touch", "3:1:2:3", "game"}, "3:1:2:3"}, {{"--touch", "3:1:2:3:4:5", "game"}, "3:1:2:3:4:5"}, {{"--touch", "3:-1:0:0:0", "game"}, "-1"},
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "1:2:3:4:5:6:7", "game"}, "1:2:3:4:5:6:7"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
         {{"--fingers", "1:C:3", "game"}, "1:C:3"}, {{"--fingers", "1:A", "game"}, "1:A"}, {{"--fingers", "1:up:3:4", "game"}, "1:up:3:4"}, {{"--fingers", "1:2:3:4:5:6:7:8", "game"}, "1:2:3:4:5:6:7:8"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:17:2", "game"}, "16"},
         {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--second", "1:17:2", "game"}, "--second"},
+        {{"--pull", "5", "game"}, "STEP:WIDTHxHEIGHT"}, {{"--pull", "5:640", "game"}, "5:640"}, {{"--pull", "5:0x480", "game"}, "5:0x480"}, {{"--pull", "-1:640x480", "game"}, "-1"},
         {{"--keys", "1:256:2", "game"}, "255"}, {{"--shots", "1,,2", "game"}, "1,,2"},
         {{"--film", "5", "a", "game"}, "FIRST:LAST"}, {{"--film", "5:4", "a", "game"}, "5:4"}, {{"--film", "5:6:0", "a", "game"}, "5:6:0"},
         {{"--film", "-1:6", "a", "game"}, "-1:6"}, {{"--film", "1:6:2:3", "a", "game"}, "1:6:2:3"}, {{"--film", "1:6"}, "a file after the steps"},

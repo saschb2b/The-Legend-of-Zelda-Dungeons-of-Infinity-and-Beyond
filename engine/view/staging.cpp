@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/embers.h"
 #include "view/read.h"
 #include "view/stairwell.h"
 #include "world/world.h"
@@ -14,7 +15,7 @@ namespace {
 
 constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro", "oFrog", "oDialogueBox", "oCastleWallDoor",
                                     "oItem_Treasure", "oTreasureLarge", "oItem", "oEnemyTrap", "oCrystalSwitch", "oWarp", "oCursed",
-                                    "oFairy_Health", "oTorch", "oBoss_Armos_C", "oBoss_Armos", "oBoss_Armos_Explosion", "oBossHeartCrystal",
+                                    "oFairy_Health", "oBoss_Armos_C", "oBoss_Armos", "oBoss_Armos_Explosion", "oBossHeartCrystal",
                                     "oItem_HeartPiece", "oItem_Crystal", "oSaveTent", "oSaveTentFire", "oSave", "oFairy_Queen", "oRender",
                                     "oBoss_Lanmola_C", "oBoss_Lanmola", "oBoss_Lanmola_Dirt1", "oBoss_Lanmola_Dirt2", "oBoss_Lanmola_DirtSplash",
                                     "oBoss_Moldorm", "oBoss_Aghanim", "oAghanim_End", "oCrystalEnd", "oFinalBossGate", "oGem", "oWaterSplash", "oZora",
@@ -74,11 +75,30 @@ void Staging::clear() {
     sparks_.clear();
 }
 
-void Staging::update(bool jumped) {
+void Staging::update(bool jumped, const Lamps& lamps, const std::vector<Vector>& flames) {
     constexpr int64_t kMostSteps = 8;  // after a long wait nothing has to catch up
     const int64_t passed = last_ < 0 || jumped ? 1 : std::clamp<int64_t>(now() - last_, 0, kMostSteps);
     last_ = now();
+    slams_.clear();
     for (int64_t i = 0; i < passed; i++) go_on(jumped);
+    let_smoke(lamps, flames);
+}
+
+// A fire that has gone out in this moment (Stage::fires) still was among the lamps of the last picture. A lamp on a wall has two flames.
+void Staging::let_smoke(const Lamps& lamps, const std::vector<Vector>& flames) {
+    constexpr double kNear = 20;
+    if (stage_.fires >= Stage::kEverywhere) return;
+    for (const Lamps::Known& one : lamps.all()) {
+        const Lamp& lamp = one.lamp;
+        if (!lamp.smokes || stage_.fire_at(lamp.x, lamp.y) > 0) continue;
+        bool is_on_wall = false;
+        for (const Vector& flame : flames) {
+            if (std::hypot(flame.x - lamp.x, flame.y - lamp.y) > kNear) continue;
+            rise_smoke(flame, sparks_);
+            is_on_wall = true;
+        }
+        if (!is_on_wall) rise_smoke({lamp.x, lamp.y, lamp.z}, sparks_);
+    }
 }
 
 int64_t Staging::now() const { return world_.steps_taken + linger.passed(); }
@@ -219,15 +239,18 @@ void Staging::go_down() {
 
 // The circle that closes around the hero at the door of a house or in the castle's wall. Its size is the game's, and so is its pace.
 void Staging::close_circle() {
-    const bool black = global("RoomFadeBlackOut") > 0.5;
-    if (!black && global("FadeIn") < 0.5 && global("FadeOut") < 0.5) return;
-    const float radius = black ? 0 : static_cast<float>(global("FadeRadius"));
+    constexpr float kFirst = 450;  // the game's, as large as it is when it begins
+    const bool black = global("RoomFadeBlackOut") > 0.5, closes = black || global("FadeIn") > 0.5 || global("FadeOut") > 0.5;
+    if (!closes && in_wall_ <= 0) return;
+    const float radius = black ? 0 : closes ? static_cast<float>(global("FadeRadius")) : kFirst;
     Spotlight spot;
-    // He is behind the castle's wall already when it closes there. The last to be seen is the light in the hole.
+    // He is behind the castle's wall already when it closes there. For half of its time the game's is larger than the picture, and one would look into an
+    // empty hole. So here it begins with his first step into that, as fast as the game's, which takes over from it.
+    const float seen = radius * (1 - 0.47f * part_of(in_wall_, 0, 20));
     spot.at = is_open_ && !black ? Place{hole_.x, hole_.y, 9} : Place{hero_.x, hero_.y, hero_.z + 8};
-    spot.reach = std::max(radius, 0.0f) * 1.25f + 10;
+    spot.reach = std::max(seen, 0.0f) * 1.25f + 10;
     spot.edge = 0.80f;
-    spot.outside = Colour{1, 1, 1} * (black ? 0 : 1 - part_of(-radius, -440, -260));
+    spot.outside = Colour{1, 1, 1} * (black ? 0 : 1 - std::max(part_of(-seen, -440, -260), softly(part_of(in_wall_, 0, 8))));
     // The last of it goes out with the hero. That is six steps before the game makes another floor or takes him to another place: on a small
     // handheld the picture before that stands still for up to 0.7 s, and there it has to be black already (Stairwell::leaving).
     spot.inside = part_of(radius, 12, 42);

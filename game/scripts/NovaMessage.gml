@@ -9,13 +9,17 @@
 #macro NovaMessageLine 160   // the longest line in our letters, as the game breaks them
 #macro NovaMessageName 11    // so far the name stands out above the glass
 #macro NovaMessageReads 18   // steps until a question takes an answer: its last line is written in 6, and 12 more are for reading it
+#macro NovaMessageEdges (NovaFindSide + 36)  // of the glass beside the line, with a picture
+#macro NovaMessageApart 5    // from the edge of the window, where a box lies beside the picture
+#macro NovaMessageFree 24    // units above or below the picture from which on it goes there
 
 function NovaMessage_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, box: noone, speaker: noone, script: -1, uncovered: 0,
         rows: [], buttons: "", per_page: 3, most_rows: 1, names: [], name: "", purse: false, on: NovaWritten.Not, page: 0, page_rows: 0, find: undefined, leaving: undefined, left: 1,
         choices: [], answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor(), choice: 0,
         line: NovaMessageLine, longest: 215, wide: NovaMessageLine, side: 0, height: 0, finger: 0, spare: 0, wait: 0, goes_on: false, light: -1, lit: false, sheet: 0,
-        above: false, across: 320, covered_top: 0, covered_bottom: 0, higher: 0, lower: 0, strip: 0, strip_above: false, hints: [], hints_motion: NovaUI_NewMotion()};
+        above: false, across: 320, covered_top: 0, covered_bottom: 0, over: 0, under: 0, tallest: 0, buttons_left: [], window: [0, 0], higher: 0, lower: 0,
+        strip: 0, strip_above: false, hints: [], hints_motion: NovaUI_NewMotion()};
 }
 
 // Whether the box of the game leaves its drawing to this
@@ -29,31 +33,54 @@ function NovaMessage_Draw(layout) {
     }
     var buttons = box == noone ? [] : NovaMessage_ClearButtons(box);
     if (!NovaMessage_Shows()) box = noone;
-    // One with a picture has to fit between the buttons of a tablet
-    var width = min(layout.world_width, NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height));
-    var edges = NovaFindSide + 36;
-    var scale = min(round(layout.world_height / 120 + 0.02) / 2, width / (NovaMessageLine + edges));
-    var height = layout.world_height / scale;
-    Message.longest = width / scale - edges;
-    Message.across = layout.world_width / scale;
+    var bottom = layout.stage_top + layout.stage_height;
+    var scale = NovaMessage_Scale(layout);
+    var height = layout.stage_height / scale;
+    Message.longest = NovaMessage_Width(layout) / scale - NovaMessageEdges;
+    Message.across = layout.stage_width / scale;
     Message.finger = NovaTouch_Finger() / scale;
     if (box != noone) {
         var free = NovaTouch_Free(buttons, layout.screen_height);
-        Message.covered_top = max(0, free[0] - layout.world_top) / scale;
-        Message.covered_bottom = max(0, layout.world_top + layout.world_height - free[1]) / scale;
-        if (Message.box != box) Message.strip = NovaMessage_CanAsk(box) ? NovaAnswer_Room(layout) / scale + 2.5 : 0;
+        Message.covered_top = max(0, free[0] - layout.stage_top) / scale;
+        Message.covered_bottom = max(0, bottom - free[1]) / scale;
+        NovaMessage_LookAround(Message, layout, buttons, scale);
+        // While it is open it stays where it is, unless somebody pulls the window to another shape or turns the phone
+        var window = [layout.screen_width, layout.screen_height], is_pulled = Message.box == box && !array_equals(Message.window, window);
+        if (Message.box != box || is_pulled) Message.strip = NovaMessage_CanAsk(box) ? NovaAnswer_Room(layout, Message.under > 0) / scale + 2.5 : 0;
+        Message.window = window;
         NovaMessage_Read(Message, box, height);
+        if (is_pulled) NovaMessage_ChoosePlace(Message, box, height);
     }
-    NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top, scale);
+    NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
     NovaMessage_DrawBox(Message, box, height);
     NovaUI_End();
-    NovaAnswer_Draw(layout, Message);
+    NovaAnswer_Draw(layout, Message, scale);
 }
 
-// The game only reads four buttons while a box is open. On a touch screen those with a word in it make room, also for the box of the
-// flat picture. Answers which of them stay
+// One with a picture has to fit between the buttons of a tablet
+function NovaMessage_Width(layout) { return min(layout.stage_width, NovaTouch_FreeWidth(layout.screen_width, layout.stage_top + layout.stage_height)); }
+function NovaMessage_Scale(layout) { return min(round(layout.stage_height / 120 + 0.02) / 2, NovaMessage_Width(layout) / (NovaMessageLine + NovaMessageEdges)); }
+
+// How much of the window is free above and below the picture, as far as a box can go there. On an upright phone the cross and the two buttons that count now end
+// it, on a tablet the box stands between them
+function NovaMessage_LookAround(message, layout, buttons, scale) {
+    var bottom = layout.stage_top + layout.stage_height, needed = array_concat(buttons, [NovaTouch.Pad, NovaTouch.A, NovaTouch.B]), stop = bottom + layout.below;
+    for (var i = 0; i < array_length(needed); i++) {
+        var place = NovaTouch_Place(needed[i]);
+        if (place != undefined && place[1] >= bottom) stop = min(stop, place[1]);
+    }
+    message.buttons_left = needed;
+    message.under = NovaMessage_FreeRoom((stop - bottom) / scale);
+    message.over = message.covered_top > 0 ? 0 : NovaMessage_FreeRoom(layout.above / scale);
+}
+function NovaMessage_FreeRoom(room) { return room >= NovaMessageFree ? room : 0; }
+
+// The game only reads four buttons while a box is open. On a touch screen all but the cross, A and B make room, also for the box of the
+// flat picture (NovaTouch_SayMessage). Answers which of the others stay
 function NovaMessage_ClearButtons(box) {
-    return NovaTouch_Need(box.IsMenu ? [NovaVerb_Confirm, NovaVerb_Back, "left", "right"] : ["sword", "action", "left", "right"]);
+    var stay = NovaTouch_Need(box.IsMenu ? [NovaVerb_Confirm, NovaVerb_Back, "left", "right"] : ["sword", "action", "left", "right"]);
+    if (NovaTouch_There()) for (var button = NovaTouch.X; button <= NovaTouch.R; button++) if (!NovaTouch_IsAway(button)) array_push(stay, button);
+    return stay;
 }
 
 // In the middle of a menu page, whose units end at y = 262
@@ -255,7 +282,7 @@ function NovaMessage_Open(message, box, height) {
     message.purse = box.NovaOffers;
     message.find = NovaFind_Of(box, message.speaker, message.find);
     NovaMessage_ReadText(message, box);
-    if (fresh) message.above = NovaMessage_IsAbove(message, NovaMessage_Tallest(message, box), height);
+    if (fresh) NovaMessage_ChoosePlace(message, box, height);
     NovaMessage_TurnTo(message, 0);
 }
 
@@ -290,6 +317,11 @@ function NovaMessage_TurnTo(message, page) {
 
 function NovaMessage_Tall(message, rows, asks) { return 16 + max(rows, 1.5) * 15 + (asks ? 6 + NovaMessage_AnswerHigh(message, rows) : 0); }
 
+function NovaMessage_ChoosePlace(message, box, height) {
+    message.tallest = NovaMessage_Tallest(message, box);
+    message.above = NovaMessage_IsAbove(message, message.tallest, height);
+}
+
 // As high as it gets until it closes: this text, and all that the game can come to from here
 function NovaMessage_Tallest(message, box) {
     var last = NovaMessage_RowsOf(message, array_length(message.names) - 1).count;
@@ -310,12 +342,20 @@ function NovaMessage_Tallest(message, box) {
 }
 
 // One that is higher than three lines also grows towards the edge of the picture, as far as there is room. The strip that a question brings lies
-// below it. A button of a phone that is needed now may lie on its rim, not on its words. Above, it leaves the face of a tall speaker free
+// below it. A button of a phone that is needed now may lie on its rim, not on its words. Above, it leaves the face of a tall speaker free.
+// Where a window has room above and below the picture it goes there, until nothing of it lies over the picture any more
 function NovaMessage_Top(message, above, tall, height) {
-    if (above) return max(24 - max(message.higher, clamp(tall - 61, 0, 8)), message.covered_top - 5);
+    if (above) {
+        var top = max(24 - max(message.higher, clamp(tall - 61, 0, 8)), message.covered_top - 5);
+        return message.over > 0 ? min(top, max(-tall - NovaMessageApart, NovaMessageApart + NovaMessageName - message.over)) : top;
+    }
     var bottom = height * 0.907 + clamp(max(message.lower, tall - 61), 0, height * 0.06);
+    if (message.under > 0) return max(bottom, min(height + NovaMessageApart + NovaMessageName + tall, height + NovaMessage_StripEnd(message) - message.strip)) - tall;
     return min(bottom, height - message.covered_bottom + 5, height - (message.strip_above ? 0 : message.strip)) - tall;
 }
+
+// How far below the picture the strip of a question ends. It lies right under the box when that is highest, not at the end of a high window
+function NovaMessage_StripEnd(message) { return min(message.under - NovaMessageApart, NovaMessageApart + NovaMessageName + message.tallest + message.strip); }
 
 // Below, where the game has it, unless that hides Link. If he is free in both places, it is decided by who speaks or what is for sale. But if it
 // would hide who speaks above, like the king over his grave, and Link can be freed down to his shoes, it goes down as far as that takes. A question
@@ -341,7 +381,7 @@ function NovaMessage_IsAbove(message, tall, height) {
             message.lower = message.strip_above ? frees : 0;
             return !message.strip_above;
         }
-        if (i == 0 && below > 0) {
+        if (i == 0 && below > 0 && message.under == 0) {
             message.strip_above = true;
             if (above == 0) message.lower = height;
             var deep = NovaMessage_Hides(message, false, tall, height, place);

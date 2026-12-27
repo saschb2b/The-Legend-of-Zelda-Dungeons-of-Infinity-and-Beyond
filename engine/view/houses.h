@@ -75,6 +75,7 @@ struct Hut {
 };
 std::vector<Hut> find_huts(const Props& props);
 void add_hut(Modeller& to, const Hut& hut, bool front);  // one of its two parts: the hero can stand between their pillars
+void add_inside(Modeller& to, const Hut& hut);           // the dark below both, into which he goes between those in the front
 void build_huts(PropBuilder& builder, Props& props, bool fine);
 
 }  // namespace beyond

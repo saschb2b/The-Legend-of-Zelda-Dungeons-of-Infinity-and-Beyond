@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/head_start.h"
 #include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
@@ -75,7 +76,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     }
     if (options.count) engine.scripts.count(true);
     engine.world.strict = options.strict;
-    if (!options.counted()) recall_quality(engine);
+    if (!options.counted()) knows_computer_ = recall_quality(engine);
     engine.hd_view.choice.keep_scale(options.pixels);
     if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
@@ -139,7 +140,10 @@ bool Play::prepare_again() {
 }
 
 void Play::leave() {
-    if (begun_) keep_quality(*engine_);
+    if (begun_) {
+        keep_quality(*engine_, true);
+        engine_->hd_view.shaders().pause();
+    }
     if (!drawing_.graphics.keeps_copies()) return;
     resume();
     drawing_.graphics.save_pictures(SIZE_MAX);
@@ -154,10 +158,22 @@ std::string Play::looks() const { return engine_->hd_view.looks(); }
 void Play::log_report(const char* when) const {
     log_line("%s:", when);
     for (const std::string& line : report_of(*engine_).lines()) log_line("  %s", line.c_str());
-    if (const int memory = memory_in_use(); memory > 0) log_line("  %d of %d MB of memory are taken", memory, memory_of_device());
+    log_line("  %s", memory().c_str());
+}
+
+std::string Play::memory() const {
+    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20);
+    const std::string all = taken > 0 ? std::to_string(taken) + " of " + std::to_string(memory_of_device()) + " MB of memory taken, " : std::string();
+    return all + std::to_string(pictures) + " MB of pictures";
 }
 
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }
+
+void Play::take(HeadStart& head) {
+    const std::string said = head.give(drawing_.graphics, engine_->hd_view.shaders(), engine_->hd_view.choice);
+    has_head_start_ = !said.empty();
+    if (has_head_start_) log_line("%s", said.c_str());
+}
 
 bool Play::prepare() {
     constexpr double kPart = 0.025;  // seconds of each picture's time. So little moves on the first page that 30 in one are enough
@@ -213,8 +229,9 @@ void Play::keep_shaders() {
     const Graphics::Prepared count = drawing_.graphics.count_prepared();
     if (keeping_ == Graphics::Keeping::kHere && !drawing_.graphics.keeps_programs()) keeping_ = Graphics::Keeping::kBySystem;
     const char* const who = keeping_ == Graphics::Keeping::kHere ? "" : keeping_ == Graphics::Keeping::kBySystem ? " (the system keeps them itself)" : " (nobody keeps any here)";
-    log_line("Shaders: %d of %d were kept from the last start%s, %.1f seconds of waiting", count.kept, count.all, who, waited - before);
-    const std::vector<uint8_t>* const programs = drawing_.graphics.programs_to_keep();
+    const char* const from = has_head_start_ ? "made while the original came" : "kept from the last start";
+    log_line("Shaders: %d of %d were %s%s, %.1f seconds of waiting", count.kept, count.all, from, who, waited - before);
+    const std::vector<uint8_t>* const programs = keeping_ == Graphics::Keeping::kHere ? drawing_.graphics.programs_to_keep() : nullptr;
     std::string error;
     if (programs && !write_quickly(shader_file(program_->files), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
 }
@@ -267,8 +284,12 @@ bool Play::draw(const ShownPart& part) {
     const Window& window = program_->window;
     drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
+    engine_->picture.set_whole({window.whole_width(), window.whole_height(), window.game().x, window.game().y});
     const bool holds = this->holds(), waits = engine_->vista.waits();
     engine_->hd_view.show_part(holds ? ShownPart{} : part);
+    const bool is_still = program_->window.touch_screen().still;
+    engine_->hd_view.keep_still(is_still);
+    engine_->vista.keep_still(is_still);
     workshop.start(busy_);
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
@@ -283,6 +304,7 @@ bool Play::draw(const ShownPart& part) {
     }
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
     if (holds || engine_->vista.waits()) work_on_shaders();
+    else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
@@ -325,6 +347,7 @@ void Play::work_ahead(double seconds) {
 }
 
 bool Play::has_rooms() const { return begun_ && engine_->hd_view.on(); }
+bool Play::fills_window() const { return begun_ && engine_->hd_view.fills_window(); }
 bool Play::glides() const { return begun_ && engine_->hd_view.can_glide(); }
 
 double Play::picture_takes() const {

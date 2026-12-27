@@ -200,10 +200,12 @@ void GroundPainter::find_pieces(int y) {
 void GroundPainter::paint_row(int y) {
     const float *const wide = grit_.row(Grit::kWide, 0, y), *const rough = grit_.row(Grit::kRough, 0, y), *const fine = grit_.row(Grit::kFine, 0, y);
     const float part = 255.0f / static_cast<float>(fine_ * fine_), high = static_cast<float>(fine_) / 2.2f / kBump;
+    const float from_x = static_cast<float>(ground_.goes_on ? ground_.left : 0), from_y = static_cast<float>(ground_.goes_on ? ground_.top : 0);
     const auto byte = [](float number) { return static_cast<uint8_t>(unit(number) * 255 + 0.5f); };
     GroundPlace here;
     here.y = y, here.row = y / fine_, here.below = y % fine_;
     here.at_y = middle_of(y);
+    here.far_y = here.at_y + from_y;
     here.carpet = carpet_.get();
     if (carpet_) carpet_->begin_row(y);
     const uint8_t* const kinds = &shown_[static_cast<size_t>(here.row * ground_.width())];
@@ -221,6 +223,7 @@ void GroundPainter::paint_row(int y) {
         for (here.right = 0; here.right < fine_; here.right++) {
             const int x = here.x = here.column * fine_ + here.right;
             here.at_x = middle_of(x);
+            here.far_x = here.at_x + from_x;
             fields_.put(here);
             here.wide = wide[x & (Grit::kSide - 1)], here.rough = rough[x & (Grit::kSide - 1)], here.fine = fine[x & (Grit::kSide - 1)];
             GroundTexel texel = looks_->shade(here, edges_->edge(x, y), edges_->slab(x, y), ground);

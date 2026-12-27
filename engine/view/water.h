@@ -42,7 +42,7 @@ public:
 
     Water(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
-    void open();
+    void open(const Size& part);  // that of the flat pictures
     void close();
 
     // At the beginning of a picture. `version` is another one whenever a room has changed.
@@ -75,11 +75,14 @@ public:
 private:
     // The shape, the same with soft and with very soft edges, which need fewer pixels, and what is made of all three.
     enum Canvas { kShapes, kWideAcross, kWide, kSoftAcross, kSoft, kShores, kCanvases };
-    static constexpr int kWidth = kPlaces * Atlas::kWidth, kHeight = Atlas::kHeight;
+    int width() const { return kPlaces * part_.width; }
     static constexpr int kCoarse[kCanvases] = {1, 4, 4, 2, 2, 1};  // so many pixels of the room are one of it
     // The parts of the canvas that a liquid reaches. Most rooms have little of it.
-    static constexpr int kPart = 32, kColumns = Atlas::kWidth / kPart, kRows = (Atlas::kHeight + kPart - 1) / kPart;
-    using Parts = std::bitset<kPlaces * kRows * kColumns>;
+    static constexpr int kPart = 32, kMost = 32;  // pixels, and so many of them side by side at most
+    int columns() const { return part_.width / kPart; }
+    int rows() const { return (part_.height + kPart - 1) / kPart; }
+    using Parts = std::bitset<kPlaces * kMost * kMost>;
+    static size_t number_of(int place, int row, int column) { return static_cast<size_t>((place * kMost + row) * kMost + column); }
     bool is_at(float x, float y) const;
     static Place place_of(int map) { return map == RoomTiles::kLava || map == RoomTiles::kFloorLower ? kLava : map == RoomTiles::kWaterLower ? kOnLower : kOnUpper; }
     Parts find_parts() const;
@@ -103,6 +106,7 @@ private:
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
     int canvases_[kCanvases] = {};
+    Size part_;                  // of each of the pictures side by side on them
     Atlas atlas_;                // the part of the room on them
     uint32_t version_ = 0;
     bool stale_ = true, clear_ = false;

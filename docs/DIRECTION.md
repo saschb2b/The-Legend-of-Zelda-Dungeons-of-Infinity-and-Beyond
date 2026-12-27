@@ -65,7 +65,7 @@ All areas are one world, and each is a place of its own. Nothing in it may look 
 6. *Everything takes part in the light.* A barrel beside a torch is warm on that side and has the colour of the shade on the other. Nothing is brighter than the light that falls on it. Only what hurts keeps its cool white steel in every area and every light (key `ground`).
 7. *Fineness.* The smallest detail has the same size on everything (`fine`, before the castle 43).
 8. *The same thing is made the same way.* A pot, a torch, a chest is the same object everywhere, in the light of its area. Plants are not: each area has its own kinds and its own green.
-9. *Around a room* there is something, and never a plain colour that runs into another.
+9. *Around a room* there is something, and never a plain colour that runs into another. It goes on to the edges of every window, gets darker on the way there, so that the eye stays with the hero, and tells nothing about the other rooms.
 
 **Whatever is richer than all around it steps back** until the rest has come up: less light and contrast, more of the area's colours. After every merge the picture is even, not only at the end.
 
@@ -104,7 +104,9 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 **Wanted.** Every room is lit as if somebody had thought about it. A torch in a corner makes the corner glow and leaves the room behind the pillar dark. Light has touched something: a red carpet warms the foot of the wall, water throws moving light on it, lava glows from below. Where wall meets floor, under a table, between pots it is a little darker. Around the room one looks into something, dim masonry, fog, dark water, stars, and not into nothing. Every floor has one light, one shade and one accent of its own (key `world`).
 
-**Shadows are natural, and they tell where things stand.** A shadow has an owner that one sees, and whatever stands throws one: hero, pot, hedge, statue, house, wall. In one place they all fall one way, away from its sun, moon, window or fire, and that same light falls on the things themselves. A shadow begins at the foot, dark and sharp, and gets softer and lighter on its way. It lies on whatever is there, steps, walls, tables, people, and who walks into it gets darker with it. It takes the main light away and leaves the light from everywhere: so it has the colour of the shade, the floor can be seen in it, and two of them are no darker than one. Where things touch there is a narrow dark line. What is in the air has its mark straight below it, where it will come down, and the gap between them is its height.
+**Shadows are natural, and they tell where things stand.** A shadow has an owner that one sees, and whatever stands throws one: hero, pot, hedge, statue, house, wall. Sun, moon or window throw them all one way, and that same light falls on the things themselves. A shadow begins at the foot, dark and sharp, and gets softer and lighter on its way. It climbs whatever is there, and who walks into it gets darker. It takes its own light and leaves all other, so it has the colour of what is left. Where things touch there is a narrow dark line. What is in the air has its mark straight below, where it will come down, and the gap is its height.
+
+**Every fire throws one of its own**, for shade answers to the light of the moment. Two torches give two, each as strong as its light is there, and darker where they cross. Each falls away from where its flame really is, short and dark close to it, wide and faint further off, and goes with it: with a bar of fire, a shot, a bomb, the lantern at Link's belt, a rocket over the village. Whoever covers the fires could still tell from the shadows where they are. No flame is ever still, and the far ends of its shadows sway with it. What a shadow takes comes back beside it. Link stays the first thing one sees.
 
 **Refused.** A shadow without an owner, an owner without a shadow, dark stains under feet. Even light everywhere. Black shade. A plain dark colour around the rooms. Coloured light that takes away the colour of a tunic, a rupee or a key. Jumps: a lamp, a mood or a shadow that comes or goes always fades.
 
@@ -138,13 +140,13 @@ Lava is heavy: a slow glowing mass with a dark crust that breaks and closes.
 
 ## Plants: trees, bushes, grass
 
-**Wanted.** Plants that grow, not painted shapes. A crown is made of boughs with dark gaps, a bough of single leaves of several sizes. The trunk goes into the ground with roots. A meadow is short turf in the open, thick grass below trees, along walls and at the edges of paths, with a little clover, a few flowers.
+**Wanted.** Plants that grow, not painted shapes. A crown is made of boughs with dark gaps, a bough of single leaves of several sizes. The trunk stands on old roots, as thick as an arm, that come out of it in one flow, wind, swell at knuckles, lie with weight and dive into soil and moss. Bark has plates and dark furrows of the same size on thick and thin wood. One can count the thick roots on the smallest screen: their upper sides are light, only the seams between them are dark, and the soil around them is soft, with grass over its rim. A meadow is short turf in the open, thick grass below trees, along walls and at the edges of paths, with a little clover, a few flowers.
 
 *Wind* is what sells a tree. It leans away from the wind and comes back, first quickly, then slowly with one or two small swings. Trunk and roots stand still, and the higher something is the further it goes. Every bough answers a little later than the one before. Leaves flutter while the gust passes and rest in a lull. Bushes only shiver. Lengths stay: what bends does not stretch.
 
 **Loved.** Grass that gives way when the hero walks through it and gets up again slowly.
 
-**Refused.** Crowns that swing to and fro like a ball on a spring. A star of leaves on the top. The same tree twice beside itself. All trees moving together. A meadow so full of flowers and tufts that it is louder than the way through it. Too much movement: too little is always better.
+**Refused.** Crowns that swing to and fro like a ball on a spring. A star of leaves on the top. The same tree twice beside itself. Trunks like corrugated board, roots like blades or pipes, bark as a stretched stripe of colour, orange wood without a warm light. All trees moving together. A meadow so full of flowers and tufts that it is louder than the way through it. Too much movement: too little is always better.
 
 **Finished when** a film of ten seconds with a gust in it feels like weather, and no two trees in it do the same thing.
 
@@ -214,6 +216,8 @@ On the right the bodies are there, but everything shows the squares of its drawi
 
 **Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
 
+**One stands in the room and does not look down into a tray.** The owner on 27 December 2026, about the first halls of the castle: the whole castle, and then every floor goes this way. Above the drawn wall the building goes on, a hand further back, until the picture ends, and in the south the room is cut out of solid stone. What rises there takes up what the drawing has below it, in the same stones and measures: a column over a pilaster, a window only over bare wall. It hides no place of the room, stands still, tells nothing about secrets and gets darker with every pixel up, so the eye stays on the floor. Light that comes in has a window which one sees.
+
 **Where Link can walk there is floor, and what stands in the way is in the way.** Nothing that has a height stands where the game lets feet be. What the game calls a wall or a solid thing looks like one. What is nearer to us than Link's feet covers him, never the other way round. The owner saw him walk over the heads of pillars, through flames and over the banners of the south wall, "which looks wrong". Pillars, lights, doors and banners keep the game's shape and lie further back, or are let into the wall.
 
 **Refused.** The same rough blocks on every floor, only tinted. Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron, or like a flat blue plane. Stones so lively that they look like a switch or a hole.
@@ -247,7 +251,7 @@ Every floor is a place of its own. It is recognised by its light and colours, wh
 | Floor | Its walls | Its floor and the border around it | Belongs only to it |
 | --- | --- | --- | --- |
 | 0 The night before the castle | the castle's outer wall at the end of a valley | grass, wet earth | Rain, puddles, the castle seen in lightning |
-| 1 Hyrule Castle | golden sandstone `#847329`, long smooth blocks in three steps, a cream ledge `#AD9C6B` | slate green slabs `#5A737B` as diamonds, or rose tiles `#885858` with a cut frame; red bricks `#733939` | Cloth and gold: banners, carpets with fringes |
+| 1 Hyrule Castle | golden sandstone `#847329`, long smooth blocks in three steps, a cream ledge `#AD9C6B` | slate green slabs `#5A737B` as diamonds, or rose tiles `#885858` with a cut frame; red bricks `#733939` | Cloth and gold: banners, carpets with fringes. The storm behind tall windows, and its light on the slate with the rain running down in it |
 | 2 Castle Basement | the same steps, violet `#504878` with a pale edge, over small dark bricks `#383058` | petrol cobbles `#203848`; bricks of rust `#523021` | Damp, moss in the joints |
 | 3 Castle Prison | the same steps, grey violet `#505060`, the edge nearly white | olive brown cobbles `#605840`; green bricks `#306030` | Chains and iron, straw |
 | 4 Catacombs | swollen grey rubble `#747474` | grey green slabs `#48584C`, woven; a chain of bones | Bones, dust, low fog |
@@ -321,13 +325,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 
-**Only what is there.** A counter comes softly with the first thing that it counts and stays for the rest of the adventure. The first room shows four hearts and the room.
+**Only what is there.** A counter comes softly with the first thing that it counts and stays for the rest of the adventure. Nothing is counted twice: what lies in the slot has its number there. The pause menu names gear and challenges only when somebody has chosen some. The first room shows four hearts and the room.
 
 **A hint is one word and its button,** and it is for who needs it. The picture of the button says how to press it. After a player has used a button twice for something, its hint goes, and the picture belongs to the room. It comes back while he stands still, because who doesn't know what to do stands still.
 
 **People say the beginning of their words** to whoever passes: one at a time, once in a visit, for two seconds, and never something that is only told in a conversation.
 
 **Small screens first.** On 640x480 no letter is smaller than 14 pixels, on every other screen not smaller for the eye. Then square ones, 16:9, and phones, where thumbs and touch buttons cover the corners.
+
+**The picture is the stage, in every window.** What the eye needs in a fight stands at it and never in the corners of the screen. What finds room above, below or beside it covers nothing of the room. There it lies on glass or on one soft shade, so that it can be read over snow, over a sunny field and over black.
 
 **Quick.** A page takes buttons from its first step. Things come in 5 to 10 steps and stay.
 
@@ -359,7 +365,11 @@ There was a ring between two keys before. Two rounds and a shaft read as somethi
 
 **The place** behind it is the beginning of the game itself: floor 0 as the player walks through it a moment later, drawn by our own view, in the same storm and the same light. The hero stands with his lamp where a new adventure begins, the wet path leads between the trees to the castle's wall, and there, between two torches, is the cracked place that he will blow open. Ours are only the things out of reach: the forest on the slopes at both sides, and over the wall the castle without an end, a shade up into the clouds that lightning shows for a moment. So the title gets better with every step that the first floor makes, and it promises nothing that the game doesn't keep. The way from the title into the menu and into the game is one flight of the camera without a cut, and one hears the same rain on all of it.
 
-**The words.** One faint line stands below the hero, on the axis of the name: "Press any button", "Press any key" or "Touch to begin", for whatever the player used last. The name, the wall with its two fires, the hero and the words read as one line from top to bottom. That is why the camera stands low enough for free ground under him, and why nothing else is written there: no box, no picture of a button, no version. The line is the quietest thing of the picture. It has the letters of the logo as small capitals in a dimmer gold, and a soft dark pool behind them instead of an edge. It comes a second after the name is whole and breathes with the music, one breath in two bars, never so faint that one has to look for it. Anything that is pressed counts, except a stick that moves and the keys of the system. The words light up once in the gold of the logo and are gone, while the camera is on its way.
+**The words.** One faint line stands below the hero, on the axis of the name: "Press any button", "Press any key" or "Touch to begin", for whatever the player used last. Name, wall, hero and words read as one line from top to bottom, so nothing else is written there: no box, no picture of a button, no version. The camera stands low enough for free ground under him. The line is the quietest thing of the picture. It has the letters of the logo as small capitals in a dimmer gold, and a soft dark pool behind them instead of an edge. It comes a second after the name is whole and breathes with the music, one breath in two bars, never so faint that one has to look for it. Anything that is pressed counts, except a stick that moves and the keys of the system. Then the words light up once in the gold of the logo and are gone.
+
+**In a window of any shape** the place goes on to all edges, and nothing hangs in the air. In a high one the name goes up and gets larger, what one can press stands at the lower edge, and the rows of the menu in the middle between. The way to the hero fills it to the end, and nothing gets smaller there.
+
+**The very first touch** leads from there straight into the forest, as Link and on the Hero's Path. Whoever has never played here is asked nothing and sees no menu, because nobody can choose among things that they do not know yet. The question about the statistics and the main menu come when this adventure is over or left ([MENUS.md](../engine/docs/MENUS.md#the-very-first-start)).
 
 **Refused.** A place that nobody reaches in the game: a gate with a moat, and an endless castle behind a lake with a long bridge, were both handsome and both wrong. The title of the original with its presentation and its emblems. A painting or a film instead of the living place. The castle or the hero under the name.
 

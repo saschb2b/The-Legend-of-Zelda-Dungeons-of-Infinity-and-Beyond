@@ -102,6 +102,21 @@ void KeptPrograms::give_up() {
     is_open_ = false;
 }
 
+uint32_t KeptPrograms::find_ready(uint64_t key) {
+    const auto found = std::find_if(ready_.begin(), ready_.end(), [&](const Ready& one) { return one.key == key; });
+    if (found == ready_.end()) return 0;
+    const uint32_t program = found->program;
+    ready_.erase(found);
+    return program;
+}
+
+std::vector<uint32_t> KeptPrograms::take_ready() {
+    std::vector<uint32_t> programs;
+    for (const Ready& one : ready_) programs.push_back(one.program);
+    ready_.clear();
+    return programs;
+}
+
 const std::vector<uint8_t>& KeptPrograms::take() {
     has_news_ = false;
     return file_;

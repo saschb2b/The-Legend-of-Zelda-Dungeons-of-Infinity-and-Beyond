@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace beyond {
 
@@ -52,6 +53,10 @@ bool has_windows();
 // changes where the system says nothing of that.
 struct TouchScreen;
 void look_at_screen(TouchScreen& screen);
+
+// For gamepads that SDL does not take for one on Android (engine/android/GameActivity.java), in each step: tells it of new ones that only have keys, and gives the keys that
+// came without a device since the last time, below 0 for those that were let go.
+std::vector<int> take_pad_keys();
 
 // Shakes the phone once, the longer the larger `strength` is, from 0 to 1. 0 ends it. Other devices do nothing.
 void pulse(double strength);

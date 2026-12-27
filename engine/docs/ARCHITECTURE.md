@@ -21,6 +21,7 @@ Each folder is a library of its own in the build. A folder may only use those le
 | `library/` | The functions that scripts call, one file for each subject | all of the above |
 | `compiler/` | Turns the game's scripts into C++ ([COMPILER.md](COMPILER.md)). Python, except for short ways to the busiest functions of the library | all of the above |
 | `app/` | Command line, [the app that a player opens](SYSTEM.md#the-app) (first page, loading the original, new versions), start, the frame loop, test options, `main` | all |
+| `catalogue/` | No part of the game: every body of the view alone, by its name, for a page that shows all of them (`tools/bodies.py`) and for a small test | core, data, script, draw, system, world, view |
 | `android/` | The Java part of the Android app | |
 | `third_party/` | `stb_vorbis.c` (public domain) | |
 | `tests/` | Small tests of single folders, plain programs that return 0 | |
@@ -79,4 +80,4 @@ cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --
 
 The scripts in `game/` become part of the program ([COMPILER.md](COMPILER.md)). With `-DBEYOND_SCRIPTS=` it has none and interprets those in the game file, which the [recorded cases](TESTS.md) need.
 
-`-DBEYOND_CHECKS=ON` adds the address and undefined behaviour sanitizers. `cmake --build DIR --target script` builds one folder, `test_script` its tests.
+`-DBEYOND_CHECKS=ON` adds the address and undefined behaviour sanitizers ([TESTS.md](TESTS.md#with-the-sanitizers)). `cmake --build DIR --target script` builds one folder, `test_script` its tests.

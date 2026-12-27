@@ -18,23 +18,42 @@ from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The camera of scene.png is nearly the one of the title, but it sees a little more, so that the hero stands above the text of the page. The rain
-# is drawn by that. The words are members of global.NovaStill.
+# The camera of the title, as in NovaStill.gml. The words are members of global.NovaStill.
+PLACE = {'x': 908, 'y': 2212, 'z': 330, 'tilt': 75.17, 'lens': 1.69}
+# The one of scene.png is nearly that, but it sees a little more, so that the hero stands above the text of the page. The rain is drawn by that.
 CAMERA = {'x': 905, 'y': 2212, 'z': 322, 'tilt': 74.6, 'lens': 1.73, 'storm': 0}
 # A list of games shows cover.jpg hardly larger than a stamp. So the name is larger there than on the title, and the camera looks up a little more: the
 # sky is behind the name, where no window of the castle is lit, and the wall with its fires below it.
 COVER = {'tilt': 81, 'lens': 1.9, 'name_x': 0.5, 'name_y': 0.25, 'name_wide': 0.35, 'name_high': 0.21}
 # Where the two flames beside the cracked place in the castle's wall are, in the room of the game (view/torches.cpp)
 FIRES = ((911, 585, 47), (961, 585, 47))
+# Each of them rises and ducks for itself, and a picture stays as it is. So it is taken in that one of these steps in which the smaller one is largest.
+STEPS = range(720, 961, 12)
 
 
 def still(name, page, size, **camera):
     """The place as the camera sees it. The words are members of global.NovaStill."""
     # On an ordinary day: in winter the hero has another cap
     commands = ['1 day 5 10'] + [f'690 set global NovaStill.{key} {value}' for key, value in camera.items()] + [f'690 page NovaStill_{page}']
-    call = [sys.executable, str(ROOT / 'engine/tools/scene.py'), name, '--raw', '--shots', '760', '--size', size, '--quality', '4']
+    call = [sys.executable, str(ROOT / 'engine/tools/scene.py'), name, '--raw', '--shots', ','.join(map(str, STEPS)), '--size', size, '--quality', '4']
     subprocess.run(call + [word for command in commands for word in ('--do', command)], check=True, stdout=subprocess.DEVNULL)
-    return Image.open(ROOT / f'build/scenes/{name}/shot_760.png').convert('RGB')
+    most, best = -1, None
+    for step in STEPS:
+        shot = ROOT / f'build/scenes/{name}/shot_{step}.png'
+        picture = Image.open(shot).convert('RGB')
+        shot.unlink()
+        smaller = min(flame(picture, fire, PLACE | camera) for fire in FIRES)
+        if smaller > most:
+            most, best = smaller, picture
+    return best
+
+
+def flame(picture, fire, camera):
+    """How many pixels of a flame such a picture shows there."""
+    x, y, z = fire
+    corners = [seen(corner, camera, picture.width / picture.height) for corner in ((x - 14, y, z + 34), (x + 14, y, z - 8))]
+    red, green, _ = picture.crop([round(part * size) for corner in corners for part, size in zip(corner, picture.size)]).split()
+    return ImageChops.darker(red.point(lambda part: 255 * (part > 235)), green.point(lambda part: 255 * (part > 170))).histogram()[255]
 
 
 def seen(place, camera, form):

@@ -22,8 +22,8 @@ function NovaPlace_Draw(layout, covered) {
 
     var coming = oHUD.ShowLevelName_FadeDir == 1;
     var name = global.DungeonNames[global.Level.Index];
-    var scale = layout.world_height / 240;
-    NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top, scale);
+    var scale = layout.stage_height / 240;
+    NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
     var width = NovaUI_HeadingWidth(name, NovaPlaceSize);
     var y = PlaceAbove ? 60 : 163;
     var fade = coming ? 1 : NovaUI_Ease(shown);

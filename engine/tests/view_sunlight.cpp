@@ -9,6 +9,7 @@
 #include "system_checks.h"
 #include "view/sunlight.h"
 #include "view/wall_map.h"
+#include "view/window_light.h"
 
 using namespace beyond;
 
@@ -59,6 +60,30 @@ void test_way() {
     check(steepest < 0.30f, "who walks into its light gets it bit by bit");
 }
 
+// What falls through a tall one lies far into the room.
+void test_tall() {
+    RoomWindow window;
+    window.style = RoomWindow::kTall;
+    window.sunny = true;
+    window.middle = {77, 25, 67};
+    window.along = {1, 0, 0};
+    window.down = {0, 0, -1};
+    window.out = {0, 1, 0};
+    RoomWindows windows;
+    windows.across = 0.3f;
+    windows.down = 1;
+    windows.all = {window};
+    const Sunlight light = sunlight_of(windows, kRoom, 0.5f, 128, 112);
+    const auto lit = [&](float down, float high) { return light.through(77 + 0.3f * (down - 25), down, high) > 0.5f; };
+    int floor = 0, chest = 0;
+    for (float down = 28; down < 200; down++) floor += lit(down, 0), chest += lit(down, 7);
+    check(floor > 58 && floor < 66 && !lit(50, 0), "the light of a tall window lies nearly four tiles long, and begins before the wall");
+    check(chest > 58 && !lit(130, 0) && !lit(20, 30), "who walks there has it all the way, and nobody beyond its end or behind the glass");
+    const WindowLight &tall = light_through(windows), &usual = light_through(RoomWindow::kArched);
+    check(tall.water > 0 && tall.air > 0 && tall.around < 1 && tall.pool < 1, "it is the light of its room, and all other light is less");
+    check(usual.strong == 1 && usual.water == 0 && usual.flares == 0 && usual.air == 0 && usual.around == 1 && usual.pool == 1, "beside other windows a room stays as it is");
+}
+
 void test_nearest() {
     RoomWindows windows;
     windows.across = 1.3f;
@@ -104,6 +129,7 @@ void test_distances() {
 
 int main() {
     test_way();
+    test_tall();
     test_nearest();
     test_broad();
     test_distances();

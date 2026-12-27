@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -99,6 +100,7 @@ public:
 
     // --- Textures and surfaces ---------------------------------------------------------------------------------------
     int largest_texture() const { return largest_texture_; }  // side length in pixels
+    size_t memory() const;  // bytes that all pictures have in the graphics chip, by their sizes
     bool corners_read() const { return corners_read_; }       // whether the first half of a shader can have textures, too
     int add_texture(const Pixels& picture);
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
@@ -172,6 +174,9 @@ public:
     // 5 source alpha, 6, 7 target alpha, 8, 9 target colour, 10, 11 source alpha saturate.
     void set_blend_mode(int mode);
     void set_blend_factors(int source, int target, int source_alpha, int target_alpha);
+    // Until factors are set again the greater one of what is drawn and what is there stays, in each of the four numbers for itself. A system that cannot do that
+    // adds them so that nothing gets above 1.
+    void set_blend_most();
     void set_blending(bool on);
     bool blending() const { return state_.blending != 0; }
     void set_colour_writes(bool red, bool green, bool blue, bool alpha);
@@ -203,10 +208,13 @@ public:
     // For who knows early which shader he will need: does a part of the work, a third of it or so. False if there is none to do now, either
     // because it is prepared, or because the system still translates it while the program goes on.
     bool prepare_shader(int shader);
-    bool is_prepared(int shader) const { return shader < 0 || shaders_[index(shader)].is_done(); }
+    bool is_prepared(int shader) const { return shader < 0 || (shaders_[index(shader)].is_done() && (!gl_.mixes_uniforms || are_settled(shader))); }
     bool was_kept(int shader) const { return shaders_[index(shader)].was_kept; }  // from the last start, so that nobody had to translate it now
-    // So many the system translates on the side now, as far as it says.
+    // Whether the system translates on the side while the program goes on, and how many it has there now, as far as it says.
+    bool translates_on_the_side() const { return gl_.on_the_side; }
     int count_under_way() const;
+    // Goes on with all that somebody has begun to prepare, and begins no others. False if nothing is left of them.
+    bool finish_shaders();
     // All its uniforms are 0 again, as in the beginning.
     void clear_uniforms(int shader);
     // From now on every translated program is noted for the next start of the program, and `file` has those that programs_to_keep() gave to the
@@ -216,6 +224,11 @@ public:
     Keeping keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway);
     // It ends when the driver turns out to be quicker without it, because it keeps them itself.
     bool keeps_programs() const { return programs_.is_open(); }
+    int count_kept() const { return programs_.count(); }  // so many of them it has now
+    // Takes all programs that another one has translated in the same context. Whoever has the same texts here finds them ready.
+    void take_over(Graphics& other);
+    // Whoever wanted them has them now: nothing is kept any more, and the others are gone.
+    void forget_programs();
     // So many shaders are prepared, and so many of them came from the last start.
     struct Prepared {
         int all = 0, kept = 0;
@@ -266,7 +279,7 @@ public:
     void draw_block(int block, int texture);
 
     // The same in space: a block of quads that never changes, of which parts can be drawn. The two triangles of a quad meet between
-    // its first and its third corner. remove_block takes it away again.
+    // its first and its third corner. Corners that several quads have in common are sent once (shared_corners.h). remove_block takes it away again.
     int add_mesh(const Corner* corners, size_t quads);
     void draw_mesh(int mesh, uint32_t first_quad, uint32_t quads, int texture);
     size_t count_blocks() const;  // also meshes. For tests: whoever made some takes them away again
@@ -276,11 +289,12 @@ public:
     // What is drawn from begin_recording() to end_recording() is kept and not sent. draw_recording() draws it, as often as needed,
     // with the present target, port, view, projection and colour writes. Only a view or a projection that was set after
     // begin_recording() stays, and so does what goes to other surfaces. A recording can lie within another one and belongs to both
-    // then. All of them are gone after end_picture(). Whoever needs his no longer may call release_recordings() before.
+    // then. All of them are gone after end_picture(). Whoever needs his no longer may call release_recordings() before. One that is gone is empty.
     struct Recording {
         uint32_t first = 0, count = 0;  // commands
         uint32_t matrices = 0;          // at the beginning
         int target = 0;
+        uint32_t releases = 0;          // so often had all of them gone before
     };
     void begin_recording();
     Recording end_recording();
@@ -297,6 +311,8 @@ public:
         bool only_covering = false;  // leaves out what only adds light
     };
     void draw_recording(const Recording& recording, const Retouch& retouch);
+    // Only what goes to other surfaces, for whoever does not show the rest.
+    void draw_elsewhere(const Recording& recording);
     // Draws only the shapes in a recording, with everything as set now: the quads of what covers something, moved by a matrix that
     // leaves them flat. Each has this colour, all four numbers of it times the alpha that it had in normal drawing. For shadows.
     void draw_shapes(const Recording& recording, const Matrix& move, uint32_t colour);
@@ -311,6 +327,8 @@ public:
         float seen = 0;                  // the most that a quad covers what is behind it, from 0 to 1
     };
     Extent extent_of(const Recording& recording, int shader = -1, int cover = -1) const;
+    // The plain colours that a recording lays over all of this part of the room, one after the other, as far as it blends normally.
+    void add_covers(const Recording& recording, const Rectangle& part, std::vector<uint32_t>& colours) const;
     // Tells recordings apart by what they show: which parts of which pictures, and where these lie from that place on, in whole pixels.
     struct Mark {
         uint64_t sum = 0;
@@ -397,6 +415,9 @@ private:
         bool exists = false;         // or the number is free
         uint32_t buffer = 0;         // 0 for one that was lost, until somebody needs it, or that has no corners yet
         std::vector<uint8_t> copy;   // of its corners
+        uint32_t order = 0;          // the buffer that says which of its corners make a quad, or 0 if each has four of its own
+        std::vector<uint16_t> order_copy;
+        std::vector<uint32_t> firsts;  // the first corner of each kMostQuads quads, then
         int quads = 0;
         bool solid = false;          // made of Corners
         uint32_t used = 0;           // number of the submit that draws it next
@@ -413,6 +434,7 @@ private:
         uint32_t sampling = 0;       // 2 bits for each stage
         uint32_t blending = 1;
         uint32_t factors[4] = {gl::kSourceAlpha, gl::kOneMinusSourceAlpha, gl::kSourceAlpha, gl::kOneMinusSourceAlpha};
+        uint32_t most = 0;           // 1: the greater one stays, whatever the factors are
         uint32_t writes = 15;        // bits for red, green, blue, alpha
         uint32_t mark = 0;           // for the factor kConstantAlpha, 0 to 255
     };
@@ -436,7 +458,7 @@ private:
         int target = 0;
         uint32_t first = 0, count = 0;  // commands
         int next = -1, last = -1;       // of the passes that go on with it. `last` counts only in the first of them
-        int reads[12] = {};             // the surfaces that all of them draw from. The last place stands for any more
+        int reads[32] = {};             // the surfaces that all of them draw from, then 0. Without a 0 there may be more
         uint32_t serial = 0;            // Passes are counted from the start of the program,
         bool begins_anew = false;       // and nothing is left of what lay there before this one.
         bool is_wanted = false, is_drawn = false;
@@ -478,6 +500,11 @@ private:
 
     Shader* working_shader(int shader);
     void end_shader(Shader& shader);
+    static void find_switches(Shader& shader);
+    void settle(int number);
+    bool are_settled(int shader) const;
+    bool prepare_settled(int shader);
+    void use_settled();
     bool open(OpenGL::Find find, std::string& error);
     size_t new_place(int width, int height, bool small);
     int add_texture(int width, int height, bool small, const void* pixels);
@@ -496,12 +523,15 @@ private:
     void read_coarse(int surface, const Area& part, uint8_t* rgba);
     size_t new_block();
     void fill(Block& block, const void* corners, size_t size);
+    void put_in_order(Block& block, const std::vector<uint16_t>& order);
+    void delete_buffer(uint32_t buffer);
     void draw_part(int block, uint32_t first, uint32_t count, int texture);
     Target present_target() const;
     void use_target(const Target& target);
     void change_matrices();
 
     std::vector<Command>& noted() { return recordings_.empty() ? commands_ : recorded_; }
+    void send_once(Command& kept);
     void change(int target) {  // Somebody draws on this one.
         Texture& texture = textures_[index(target)];
         texture.is_blank = texture.is_lost = false;
@@ -512,6 +542,7 @@ private:
     void note_matrices(const Matrix& view, const Matrix& projection, const Matrix& world);
     void note_uniforms(Shader& shader);
     void exchange_shader(State& state, int shader);
+    uint32_t end_of(const Recording& recording) const;
     bool have_same_view(uint32_t one, uint32_t other) const;  // places in matrices_
     uint64_t sum_of_uniform(size_t number, uint32_t place, size_t count) const;
     Vertex* collect(Command::Kind kind, int texture, uint32_t count);
@@ -527,9 +558,11 @@ private:
     void send_target(const State& state);
     void send_shader(const State& state);
     void send_uniform(const Shader::Uniform& uniform, const uint32_t* values);
+    void send_small(const Shader& shader);
     void send_textures(const State& state);
     void send_blending(const State& state);
     void use_vertices(uint32_t buffer, uint32_t first, bool solid = false);
+    void use_order(uint32_t buffer);
     void bind_texture(int stage, uint32_t name);
 
     void choose_passes();
@@ -559,6 +592,7 @@ private:
     std::vector<Block> blocks_ = std::vector<Block>(1);
     std::vector<Shader> shaders_;
     std::vector<std::string_view> late_shaders_;
+    std::deque<std::string> settled_texts_;  // the names and texts of those that settle() has added
     KeptPrograms programs_;
     std::vector<int> again_;                // shaders that have to be prepared once more after a loss
     bool keeps_ = false;                    // copies
@@ -581,6 +615,7 @@ private:
     std::vector<Command> commands_;
     std::vector<Command> recorded_;           // of all recordings
     std::vector<Recording> recordings_;       // that have begun and not ended yet
+    uint32_t releases_ = 0;
     size_t barrier_ = 0;                      // the present list's commands before this one are complete
     size_t free_spares_ = 0;                  // of spare_surfaces_ the first ones, which no recording needs
     std::vector<Vertex> vertices_;            // the first used_ of them. It only grows
@@ -630,10 +665,10 @@ private:
         uint32_t program = 0;
         int stage = -1;
         uint32_t textures[Shader::kStages] = {};
-        uint32_t buffer = 0, first = 0;
+        uint32_t buffer = 0, first = 0, order = 0;
         bool clipping = false;
     } sent_;
-    uint32_t indices_ = 0;
+    uint32_t indices_ = 0;                    // the order of the corners for quads that have nothing in common
     static constexpr int kBuffers = 4;        // taken in turns, so that a picture never waits for the one before
     uint32_t buffers_[kBuffers] = {};
     size_t buffer_sizes_[kBuffers] = {};

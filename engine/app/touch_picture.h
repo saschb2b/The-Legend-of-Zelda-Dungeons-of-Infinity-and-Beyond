@@ -24,8 +24,9 @@ public:
     void stop();
     void forget() { *this = {}; }  // its context is gone with all that is in it. It can be started again
 
-    // Into the framebuffer that is bound, which stands for the whole window. `time` is in seconds and moves the buttons. `is_new`: the first picture of a step.
-    void draw(TouchControls& touch, Window& window, double time, bool is_new);
+    // Into the framebuffer that is bound, which stands for the whole window. `time` is in seconds and moves the buttons. The game's picture may go on
+    // around its part of the window, `is_full`. Then there are only these. `is_new`: the first picture of a step.
+    void draw(TouchControls& touch, Window& window, double time, bool is_full, bool is_new);
 
 private:
     // A corner of a triangle.

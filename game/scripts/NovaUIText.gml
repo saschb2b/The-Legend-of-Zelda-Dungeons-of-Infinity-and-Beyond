@@ -239,8 +239,8 @@ function NovaUI_DrawKey(binding, x, y, size, width, alpha) {
 
 // What one sees of a button, for pictures that are painted again only when something on them changes
 function NovaUI_GlyphKey(binding) {
-    var frame = NovaGlyph(binding);
-    return frame < 0 ? NovaKeyLabel(binding) : "picture " + string(frame);
+    var frame = NovaGlyph(binding), colour = NovaTouch_Colour(binding);
+    return frame < 0 ? NovaKeyLabel(binding) : "picture " + string(frame) + (colour == c_white ? "" : " " + string(colour));
 }
 
 // The picture of a button, or a key with its name. y is its middle
@@ -251,7 +251,7 @@ function NovaUI_Glyph(binding, x, y, size, alpha = 1, pressed = undefined) {
     if (frame >= 0) {
         var extent = size * NovaUI_GlyphScale(frame);
         NovaUI_ButtonPicture(frame, NovaUI_SnapX(x + (width - extent) / 2) + extent / 2, NovaUI_SnapY(y - extent / 2) + extent / 2, extent,
-            ui.ink == undefined ? c_white : ui.ink.colour, alpha, pressed);
+            ui.ink == undefined ? NovaTouch_Colour(binding) : ui.ink.colour, alpha, pressed);
     } else NovaUI_DrawKey(binding, x, y, size, width, alpha);
     return width;
 }

@@ -48,7 +48,7 @@ function NovaOver_Draw(layout) {
     }
     if (Over == undefined) Over = NovaOver_New();
     var over = Over;
-    var scale = min(layout.world_height / 240, layout.world_width / 270), finger = NovaTouch_Finger() / scale;
+    var scale = min(layout.stage_height / 240, layout.stage_width / 270), finger = NovaTouch_Finger() / scale;
     // The first time, when a phone is turned, and when somebody goes on with a controller
     if (over.screen != layout.screen_width || over.finger != finger) {
         over.screen = layout.screen_width;
@@ -62,7 +62,7 @@ function NovaOver_Draw(layout) {
     NovaTouch_Need(NovaMenu_Verbs());
     if (oLinkDeath.ShowMenu) NovaOver_DrawHint(layout, part);
 
-    NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top, scale);
+    NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
     var words = "Game Over";
     var size = 28;
     var width = NovaUI_HeadingWidth(words, size);
@@ -113,7 +113,7 @@ function NovaOver_Place(over, layout, scale) {
     over.high = 18;
     if (over.in_row) {
         over.high = clamp(over.finger - 5, 18, 30);
-        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height) / scale / 3 - 7);
+        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.stage_top + layout.stage_height) / scale / 3 - 7);
         lowest = min(236 - over.high, 237 - NovaAnswer_Room(layout) / scale - (over.finger + over.high) / 2);
         beside = 8;
     }
@@ -145,7 +145,7 @@ function NovaOver_DrawHint(layout, part) {
         NovaPrompt_DrawRow(layout, [hint], part);
         return;
     }
-    NovaUI_BeginPage(0, 0, layout.screen_width, layout.screen_height);
+    NovaUI_BeginOver();
     global.NovaUI.alpha = part;
     NovaMenu_Hints([hint], "");
     NovaUI_End();

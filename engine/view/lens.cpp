@@ -10,8 +10,8 @@
 namespace beyond {
 
 namespace {
-constexpr double kFirstSharp = 0.27, kLastSharp = 0.80;  // whatever the player does
 constexpr double kFirstInRoom = 0.20;  // the wall at its end has doors, windows and what hangs there
+constexpr int kCells = 16;             // across and down in the game's picture
 
 // How far above white anything is with HDR. The sparks of fireworks only add their light, and where many lie over each other there would be no end to
 // it. On their evening nothing outdoors is brighter than the core of a flame, and as long as one of them opens a little less, because its heart is large.
@@ -22,12 +22,14 @@ float most_above(const Lighting& lighting) {
     for (const Fireworks::Burst& burst : lighting.fireworks().bursts()) opens = std::max(opens, part_of(burst.age, kComes, 0) * (1 - part_of(burst.age, kOpens, 2 * kOpens)));
     return mix(kFlame, kHeart, opens);
 }
+
+// Just behind the foot of the castle's wall (valley.h)
+double wall_row(const TiltedCamera& camera) { return camera.project(camera.x + camera.width() / 2, KeptFloor::kEastLine, 0).y / camera.height() - 0.005; }
 }
 
 void Lens::open(int width, int height) {
     for (int i = 0; i < kLightAcross; i++) canvases_[i] = add_canvas(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
-    first_ = kFirstSharp;
-    last_ = kLastSharp;
+    rows_ = {};
 }
 
 // One that is covered by the first thing that is drawn on it in every picture
@@ -49,10 +51,17 @@ void Lens::close() {
 }
 
 void Lens::focus(double player, double boss, double walls, double part) {
-    const double sharp = kFirstSharp + (kFirstInRoom - kFirstSharp) * walls;
-    const double first = std::min({player - 0.14, boss - 0.12, sharp}), last = std::max(player + 0.10, kLastSharp);
-    first_ += (std::max(first, 0.0) - first_) * part;
-    last_ += (std::min(last, 1.0) - last_) * part;
+    const Rows usual;
+    const double sharp = usual.first + (kFirstInRoom - usual.first) * walls;
+    const double first = std::min({player - 0.14, boss - 0.12, sharp}), last = std::max(player + 0.10, usual.last);
+    rows_.first += (std::max(first, 0.0) - rows_.first) * part;
+    rows_.last += (std::min(last, 1.0) - rows_.last) * part;
+}
+
+Lens::Rows Lens::within(const TiltedCamera::Sides& around, const Rows& rows) {
+    constexpr double kLonger = 0.75;
+    const double high = TiltedCamera::kHeight + around.top + around.bottom, top = around.top / high, own = TiltedCamera::kHeight / high;
+    return {top + rows.first * own, top + rows.last * own, rows.way * own + kLonger * std::max(top, around.bottom / high)};
 }
 
 void Lens::draw(const Sources& from, const Rectangle& to) {
@@ -79,7 +88,8 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
     if (is_staged) put_stage(from, softer);
     if (is_far) put_far(from);
-    put(graphics_, "Focus", {static_cast<float>(first_), static_cast<float>(last_), 0.30f, static_cast<float>(from.blur * 1.15)});
+    const Rows rows = within(from.camera.sides(), rows_);
+    put(graphics_, "Focus", {static_cast<float>(rows.first), static_cast<float>(rows.last), static_cast<float>(rows.way), static_cast<float>(from.blur * 1.15)});
     constexpr float kFrame = 0.55f;
     put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
     put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
@@ -98,8 +108,24 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
         put_texture(graphics_, "Light", canvases_[kLight], Graphics::kFiltered);
     }
     if (from.enlarged.across > 0) enlarge(from, to);
-    else put_picture(graphics_, from.scene, to, 16);
+    else show(from, from.scene, to, kCells);
     graphics_.set_settings(before);
+}
+
+// The game's part of a picture, with the present shader, and after that all around it.
+void Lens::show(const Sources& from, int picture, const Rectangle& to, int cells) {
+    const Rectangle own = from.camera.own_part();
+    put_picture(graphics_, picture, to, cells, own);
+    if (!from.around || !from.around->is_there()) return;
+    const Rectangle all = from.around->all();
+    const auto across = [&](const WindowLine& line) { return own.left + (own.right - own.left) * line.there; };
+    const auto down = [&](const WindowLine& line) { return own.top + (own.bottom - own.top) * line.there; };
+    from.around->begin();
+    each_cell_beside(from.around->placing(), kCells, [&](const WindowLine& left, const WindowLine& top, const WindowLine& right, const WindowLine& bottom) {
+        put_part(graphics_, picture, {left.at * all.right, top.at * all.bottom, right.at * all.right, bottom.at * all.bottom}, {across(left), down(top), across(right), down(bottom)});
+    });
+    darken_beside(graphics_, from.around->placing(), all);
+    from.around->end();
 }
 
 // Draws with the shader of the lens onto a canvas as small as the scene first.
@@ -112,11 +138,11 @@ void Lens::enlarge(const Sources& from, const Rectangle& to) {
     if (!small_) small_ = add_canvas(width, height);
     graphics_.set_bright(small_, shaders_.are_bright());
     graphics_.set_target(small_);
-    put_picture(graphics_, from.scene, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 16);
+    put_picture(graphics_, from.scene, {0, 0, static_cast<float>(width), static_cast<float>(height)}, kCells);
     graphics_.reset_target();
     graphics_.set_shader(shaders_[ShaderSet::kEnlarged]);
     put(graphics_, "Canvas", {1 / static_cast<float>(width), 1 / static_cast<float>(height), from.enlarged.across, from.enlarged.down});
-    put_picture(graphics_, small_, to);
+    show(from, small_, to, 1);
 }
 
 // The first blur reads a few places of the scene for every pixel of its small canvas. On large screens too much would lie between them,
@@ -162,12 +188,17 @@ int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, 
 void Lens::put_far(const Sources& from) {
     put(graphics_, "Rows", from.camera.rows().at);
     put(graphics_, "Before", {from.air.red, from.air.green, from.air.blue, static_cast<float>(from.camera.low())});
-    // What stands before the castle's wall is nearer than this row, and what lies behind the land further away (Heights::mark). Between them are
-    // the soft edges of crowns that rise over the wall.
-    const double middle = from.camera.x + from.camera.width() / 2, high = from.camera.height();
-    const double first = from.camera.project(middle, from.camera.north(), 0).y / high - 0.025, wall = from.camera.project(middle, KeptFloor::kEastLine, 0).y / high - 0.005;
+    const double first = Valley::first_row(from.camera) - 0.025;
+    const Edge edge = edge_before(from.camera);
     put(graphics_, "Clear", {static_cast<float>(Valley::clear_to(from.camera)), static_cast<float>(1 / Valley::kHazy), static_cast<float>(first),
-                             static_cast<float>(1 / std::max(wall - first, 0.01))});
+                             static_cast<float>(1 / std::max(wall_row(from.camera) - first, 0.01))});
+    put(graphics_, "Edge", {static_cast<float>(edge.row), static_cast<float>(edge.part)});
+}
+
+// What stands before the castle's wall is nearer than that, and what lies behind the land is further away.
+Lens::Edge Lens::edge_before(const TiltedCamera& camera) {
+    const double row = Valley::row_behind(camera) + 0.005;
+    return {row, 1 / std::max(wall_row(camera) - row, 0.01)};
 }
 
 // What a moment does to the finished picture (stage.h).
@@ -175,9 +206,9 @@ void Lens::put_stage(const Sources& from, int softer) {
     const Stage& stage = from.stage;
     const Spotlight& spot = stage.spot;
     const TiltedCamera::Point at = from.camera.project(spot.at.x, spot.at.y, spot.at.z);
-    constexpr float kBroad = static_cast<float>(TiltedCamera::kWidth), kHigh = static_cast<float>(TiltedCamera::kHeight);
+    const float broad = static_cast<float>(from.camera.width()), high = static_cast<float>(from.camera.height());
     const float reach = std::max(spot.reach * static_cast<float>(at.size), 1.0f), veil = static_cast<float>(at.size) / reach;
-    put(graphics_, "Spot", {static_cast<float>(at.x) / kBroad, static_cast<float>(at.y) / kHigh, kBroad / reach, kHigh / (reach * spot.high)});
+    put(graphics_, "Spot", {static_cast<float>(at.x) / broad, static_cast<float>(at.y) / high, broad / reach, high / (reach * spot.high)});
     put(graphics_, "Outside", {spot.outside.red, spot.outside.green, spot.outside.blue, spot.edge});
     put(graphics_, "Beside", {spot.blur, spot.grey, spot.warm});
     put(graphics_, "Veil", {stage.veil.colour.red, stage.veil.colour.green, stage.veil.colour.blue, stage.veil.much});
@@ -185,8 +216,9 @@ void Lens::put_stage(const Sources& from, int softer) {
     // The larger they are, the more one sees of their edges, and the less of what lies in them.
     constexpr float kDeep = 0.30f;
     const Stage::Squares& squares = stage.squares;
-    const Stage::Squares::Count count = squares.in(kBroad, kHigh);
+    const Stage::Squares::Count count = squares.in(broad, high);
     put(graphics_, "Squares", {count.across, count.down, count.halfway, squares.much});
+    put(graphics_, "Shown", {broad, high});
     put(graphics_, "Gone", {squares.gone, kDeep * part_of(squares.wide, 1.2f, 4), part_of(squares.wide, 1.6f, 6)});
     put_texture(graphics_, "Softer", softer, Graphics::kFiltered);
 }
@@ -200,8 +232,8 @@ void Lens::use_air(const Sources& from) {
         const TiltedCamera::Point at = from.camera.project(lamp.x, lamp.y, lamp.z);
         // From far away one sees how it lights the mist around it, and close by not so much.
         const float low = lamp.flame ? static_cast<float>(from.camera.low()) * (1 - 0.7f * part_of(static_cast<float>(at.size), 0.5f, 1.5f)) : 0, size = 0.75f + 0.75f * low;
-        const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height,
-                               1 / (lamp.reach * size * static_cast<float>(at.size) * per_height), lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1)};
+        const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height, 1 / (lamp.reach * size * static_cast<float>(at.size) * per_height),
+                               lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1)};
         const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum()};
         std::copy_n(halo, 4, halos + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);

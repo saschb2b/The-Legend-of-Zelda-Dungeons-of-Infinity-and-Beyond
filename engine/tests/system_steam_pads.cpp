@@ -7,6 +7,9 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+#if defined(__linux__)
+#include <unistd.h>
+#endif
 
 #include "system/clock.h"
 #include "system/raw_devices.h"
@@ -275,7 +278,7 @@ void check_return() {
         plugs.places[0].is_free = true;
         program.step();
         Pretended& pad = plugs.pads[now];
-        for (int i = 0; i < 20 && pad.opened() == 0; i++) SDL_Delay(1);
+        for (int i = 0; i < 2000 && pad.opened() == 0; i++) SDL_Delay(1);  // by a thread of its own, which may have to wait for that on a busy PC
         check(pad.opened() == 1, "it is opened in the step in which that is allowed");
         pad.send(state(0x1, {0, 0, 0, 0}, 0, 0, 0x45));
         system.reset();
@@ -451,8 +454,7 @@ void check_keys() {
     pad.send(state(0));
     wait(program, [&] { return !all.down(slot, 32782); });
     SDL_Delay(400);
-    SDL_Event again{};
-    again.type = SDL_KEYDOWN;
+    SDL_Event again = make_event(SDL_KEYDOWN);
     again.key.repeat = 1;
     again.key.keysym.scancode = SDL_SCANCODE_DOWN;
     again.key.keysym.sym = SDLK_DOWN;
@@ -466,8 +468,7 @@ void check_keys() {
     send_key(SDL_SCANCODE_DOWN, false);
     program.step();
 
-    SDL_Event click{};
-    click.type = SDL_MOUSEBUTTONDOWN;
+    SDL_Event click = make_event(SDL_MOUSEBUTTONDOWN);
     click.button.button = SDL_BUTTON_LEFT;
     pad.send(state(0, {0, 0, 0, 0}, 0, 32767));
     wait(program, [&] { return all.down(slot, Controllers::kRightTrigger); });
@@ -481,8 +482,7 @@ void check_keys() {
     SDL_Delay(400);
 
     const auto move = [&program] {
-        SDL_Event motion{};
-        motion.type = SDL_MOUSEMOTION;
+        SDL_Event motion = make_event(SDL_MOUSEMOTION);
         motion.motion.xrel = 3;
         SDL_PushEvent(&motion);
         program.step();
@@ -511,10 +511,17 @@ void check_keys() {
 #if defined(__linux__) && !defined(__ANDROID__)
 
 void check_list() {
-    const std::string root = "/tmp/beyond_steam_pads", system = root + "/sys/class/hidraw/", dev = root + "/dev/";
+    // Others on this PC may try the same at the same time
+    const struct Folder {
+        std::string name = "/tmp/beyond_steam_pads_" + std::to_string(getpid());
+        ~Folder() {
+            std::error_code problem;
+            std::filesystem::remove_all(name, problem);
+        }
+    } folder;
+    const std::string root = folder.name, system = root + "/sys/class/hidraw/", dev = root + "/dev/";
     std::string error;
     std::error_code problem;
-    std::filesystem::remove_all(root, problem);  // of the run before
     const auto put = [&](const std::string& path, const std::string& text) {
         const std::string folder = path.substr(0, path.rfind('/'));
         FILE* file = make_folder(folder, error) ? std::fopen(path.c_str(), "wb") : nullptr;

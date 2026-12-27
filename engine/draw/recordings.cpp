@@ -1,5 +1,6 @@
 // The part of Graphics that keeps what is drawn for later.
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstring>
 
@@ -18,7 +19,7 @@ void add_to(uint64_t& sum, uint64_t number) {
 
 void Graphics::begin_recording() {
     if (matrices_changed_) note_matrices();
-    recordings_.push_back({static_cast<uint32_t>(recorded_.size()), 0, state_.matrices, state_.target});
+    recordings_.push_back({static_cast<uint32_t>(recorded_.size()), 0, state_.matrices, state_.target, releases_});
     barrier_ = recorded_.size();
     if (recorded_.empty() && rest_goes_ == kNoRest) free_spares_ = spare_surfaces_.size();
 }
@@ -34,8 +35,17 @@ Graphics::Recording Graphics::end_recording() {
 
 void Graphics::release_recordings() {
     if (rest_goes_ != kNoRest) return;  // the next picture may need them
+    releases_++;
     recorded_.clear();
     free_spares_ = spare_surfaces_.size();
+}
+
+// The first command after it. Where those of one lay that is gone, there are others now, so it has none. A build with the sanitizers ends here,
+// because somebody has kept it for too long.
+uint32_t Graphics::end_of(const Recording& recording) const {
+    const bool is_gone = recording.count > 0 && recording.releases != releases_;
+    assert(!is_gone);
+    return recording.first + (is_gone ? 0 : recording.count);
 }
 
 bool Graphics::have_same_view(uint32_t one, uint32_t other) const {
@@ -43,17 +53,30 @@ bool Graphics::have_same_view(uint32_t one, uint32_t other) const {
     return std::memcmp(&a.view, &b.view, sizeof a.view) == 0 && std::memcmp(&a.projection, &b.projection, sizeof a.projection) == 0;
 }
 
+// What a drawing draws somewhere else is needed only once.
+void Graphics::send_once(Command& kept) {
+    commands_.push_back(kept);
+    change(kept.state.target);
+    kept.kind = Command::kDone;
+}
+
+void Graphics::draw_elsewhere(const Recording& recording) {
+    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+        Command& kept = recorded_[i];
+        if (kept.kind != Command::kDone && kept.state.target != recording.target) send_once(kept);
+    }
+    barrier_ = noted().size();
+    change(state_.target);
+}
+
 void Graphics::draw_recording(const Recording& recording, const Retouch& retouch) {
     if (matrices_changed_) note_matrices();
     const uint32_t present = state_.matrices;
-    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+    for (uint32_t i = recording.first, stop = end_of(recording); i < stop; i++) {
         Command& kept = recorded_[i];
         if (kept.kind == Command::kDone) continue;
         if (kept.state.target != recording.target) {
-            // What it draws somewhere else is needed only once.
-            commands_.push_back(kept);
-            change(kept.state.target);
-            kept.kind = Command::kDone;
+            send_once(kept);
             continue;
         }
         if (kept.kind == Command::kClear || (retouch.only_covering && kept.state.factors[1] == gl::kOne)) continue;
@@ -113,7 +136,7 @@ void Graphics::exchange_shader(State& state, int number) {
 }
 
 void Graphics::draw_shapes(const Recording& recording, const Matrix& move, uint32_t colour) {
-    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+    for (uint32_t i = recording.first, stop = end_of(recording); i < stop; i++) {
         const Command kept = recorded_[i];
         if (kept.kind != Command::kQuads || kept.state.target != recording.target || kept.state.factors[1] == gl::kOne) continue;
         const Matrix all = matrices_[kept.state.matrices].world * move;
@@ -135,7 +158,7 @@ Graphics::Extent Graphics::extent_of(const Recording& recording, int shader, int
     Extent extent;
     float largest = -1, first_x = 0, first_y = 0;
     const auto are_apart = [](float a, float b) { return std::fabs(a - b - std::round(a - b)) > kLittle; };
-    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+    for (uint32_t i = recording.first, stop = end_of(recording); i < stop; i++) {
         const Command& kept = recorded_[i];
         if (kept.kind == Command::kDone || kept.kind == Command::kClear || kept.state.target != recording.target) continue;
         if (kept.kind != Command::kQuads || !have_same_view(kept.state.matrices, recording.matrices)) {
@@ -183,10 +206,30 @@ Graphics::Extent Graphics::extent_of(const Recording& recording, int shader, int
     return extent;
 }
 
+void Graphics::add_covers(const Recording& recording, const Rectangle& part, std::vector<uint32_t>& colours) const {
+    constexpr float kLittle = 1;  // scripts often count the last pixel, or leave it out
+    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+        const Command& kept = recorded_[i];
+        const State& state = kept.state;
+        if (kept.kind != Command::kQuads || state.target != recording.target || state.shader >= 0 || !state.blending) continue;
+        if (state.factors[0] != gl::kSourceAlpha || state.factors[1] != gl::kOneMinusSourceAlpha) continue;
+        const float* const world = matrices_[state.matrices].world.at;
+        const Texture& texture = textures_[index(state.textures[0])];
+        const Vertex* const end = vertices_.data() + kept.first + kept.count;
+        for (const Vertex* corner = vertices_.data() + kept.first; corner < end; corner += 4) {
+            const auto is_even = [&](const Vertex& one) { return one.colour == corner->colour && one.u == texture.white_u && one.v == texture.white_v; };
+            if (corner->colour >> 24 == 0 || !std::all_of(corner, corner + 4, is_even)) continue;
+            const float left = corner[0].x * world[0] + corner[0].y * world[4] + world[12], top = corner[0].x * world[1] + corner[0].y * world[5] + world[13];
+            const float right = corner[2].x * world[0] + corner[2].y * world[4] + world[12], bottom = corner[2].x * world[1] + corner[2].y * world[5] + world[13];
+            if (left <= part.left + kLittle && top <= part.top + kLittle && right >= part.right - kLittle && bottom >= part.bottom - kLittle) colours.push_back(corner->colour);
+        }
+    }
+}
+
 Graphics::Mark Graphics::mark_of(const Recording& recording, double left, double top) const {
     Mark mark;
     const auto add = [&](uint64_t number) { add_to(mark.sum, number); };
-    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+    for (uint32_t i = recording.first, stop = end_of(recording); i < stop; i++) {
         const Command& kept = recorded_[i];
         if (kept.kind != Command::kQuads || kept.state.target != recording.target) continue;
         const float* const world = matrices_[kept.state.matrices].world.at;
@@ -217,7 +260,7 @@ uint64_t Graphics::picture_of(const Recording& recording, double left, double to
     uint64_t sum = 1;
     const auto add = [&](uint64_t number) { add_to(sum, number); };
     const auto add_two = [&](uint32_t one, uint32_t other) { add(static_cast<uint64_t>(one) << 32 | other); };
-    for (uint32_t i = recording.first; i < recording.first + recording.count; i++) {
+    for (uint32_t i = recording.first, stop = end_of(recording); i < stop; i++) {
         const Command& kept = recorded_[i];
         const State& state = kept.state;
         if (kept.kind == Command::kDone) continue;

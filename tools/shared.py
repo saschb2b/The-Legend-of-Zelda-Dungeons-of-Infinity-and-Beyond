@@ -2,12 +2,15 @@
 
 All checkouts (git worktrees) of a clone share one folder, .build/shared of the main one: the original game, the slots that keep a
 shared PC usable, a cache of the compiler, and the program as it was before a change. BEYOND_SHARED names another folder."""
+import collections
 import contextlib
 import fcntl
 import functools
 import hashlib
+import itertools
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -21,8 +24,17 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build'
 sys.path[:0] = [folder for folder in (str(ROOT), str(ROOT / 'engine/tools')) if folder not in sys.path]
-# How much heavy work of a kind may run on this PC at the same time. Games follow the number of processors, builds and people need the rest.
-SLOTS = {'build': 3, 'game': max((os.cpu_count() or 4) * 3 // 8, 2), 'phone': 1, 'first': 2}
+# How much heavy work may run on this PC at the same time: the places of each line in which one waits. They follow the number of processors. Something long
+# never has all places for games, and something short does not wait behind it.
+GAMES, BUILDERS = (max((os.cpu_count() or 4) * part // 16, least) for part, least in ((10, 2), (5, 1)))
+BUILDS = [f'build{number}' for number in range(1, BUILDERS + 1)]
+LINES = {
+    'short': [f'game{number}' for number in range(GAMES, GAMES // 4, -1)], 'long': [f'game{number}' for number in range(1, GAMES // 2 + 1)],
+    'build': BUILDS, 'work': ('work1', 'work2'), 'phone': ('phone1',),
+    # what everybody waits for
+    'first': ['first1', 'first2', *(f'game{number}' for number in range(GAMES, 0, -1))], 'first-build': ('first-build', *BUILDS),
+}
+ROWS, KEEPS = max(len(LINES['short']) * 2 // 3, 2), 600  # games of one long check beside each other, and the seconds after which a row lines up again
 # PortMaster's package, which has the original game in it, and its checksum
 PACKAGE = 'https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip'
 CHECKSUM = 'cf13009f3f8f5578a17ca4a45de051ea1315280037f01434c187ebc9d9e91353'
@@ -77,29 +89,33 @@ def queue_of(file):
 
 
 @contextlib.contextmanager
-def lock(name, places=1, folder=None, first=False):
-    """Waits for one of so many places, or with `first` for one of a few more. Everybody on this PC takes the same ones, also from other checkouts.
-    Who comes first is served first."""
+def lock(name, places=(), folder=None, turns=False):
+    """Waits for one of these places, or for the only one if none are named. Everybody on this PC takes the same ones, also from other checkouts. Who comes
+    first is served first. With `turns` only one of a checkout stands in the line at a time, and what else it has started waits behind that: a single
+    picture does not wait behind twenty of somebody else."""
+    reason = 'this checkout is being built already' if folder else f'others on this PC use every place of the line "{name}"'
     folder = folder or shared() / 'slots'
     folder.mkdir(parents=True, exist_ok=True)
-    files = [folder / f'{one}{number}' for one, count in (('first', SLOTS['first'] * first), (name, places)) for number in range(1, count + 1)]
-    reason = 'this checkout is being built already' if name == 'folder' else f'others on this PC use every place for "{name}"'
+    files = [folder / place for place in places or [f'{name}1']]
     since, served = time.monotonic(), threading.Event()
-    with open(folder / f'{"first" if first else name}-queue', 'w') as queue:
+    with open(folder / f'{name}-of-{ROOT.name}', 'w') if turns else contextlib.nullcontext() as turn, open(folder / f'{name}-queue', 'w') as line:
         def tell():
             late = 10
             while not served.wait(late):
-                say(f'waits, because {reason}. In the queue: {queue_of(queue) + 1}', 120, reason)
+                say(f'waits, because {reason}. In the queue: {sum(map(queue_of, filter(None, (turn, line)))) + 1}', 120, reason)
                 late = 120
 
         threading.Thread(target=tell, daemon=True).start()
         try:
-            fcntl.flock(queue, fcntl.LOCK_EX)
+            for one in filter(None, (turn, line)):
+                fcntl.flock(one, fcntl.LOCK_EX)
             while not (taken := free_place(files)):
-                # Other tools draw for the same places, twice a second each. The first in this queue draws for all who stand behind it, too.
-                time.sleep(0.5 / (1 + queue_of(queue)))
+                time.sleep(0.05)  # the first of every other line looks as often
         finally:
             served.set()
+        fcntl.flock(line, fcntl.LOCK_UN)
+        if turn:
+            time.sleep(0.2)  # whoever sleeps in the line wakes up first, then the next one of this checkout gets in
     if time.monotonic() - since > 10 and threading.current_thread() is threading.main_thread():  # not for every one of many games
         print(f'goes on, after {time.monotonic() - since:.0f} s', file=sys.stderr, flush=True)
     with taken:
@@ -110,22 +126,114 @@ def has_room():
     """Whether there is memory for something heavy, if this system tells. If it runs short, whole programs are ended."""
     try:
         memory = dict(re.findall(r'(\w+): +(\d+)', Path('/proc/meminfo').read_text()))
-        short = int(re.search(r'some avg10=(\d+)', Path('/proc/pressure/memory').read_text())[1])
     except OSError:
         return True
-    return int(memory['MemAvailable']) > min(5 << 20, int(memory['MemTotal']) // 5) and short < 20
+    return int(memory['MemAvailable']) > min(5 << 20, int(memory['MemTotal']) // 5)
+
+
+MINE = threading.local()
+
+
+def has_place():
+    """Whether this thread works in a place already, or all of this program does, because what has started it stands in one."""
+    return bool(os.environ.get('HAS_PLACE')) or getattr(MINE, 'place', False)
 
 
 @contextlib.contextmanager
-def slot(kind):
-    """A place for a build, a game or the emulator of a phone. Nothing waits for new work inside of one. FIRST=1 has two places more for games. It is
-    for what everybody waits for, like a repair of the common branch."""
-    with lock(kind, SLOTS[kind], first=kind == 'game' and bool(os.environ.get('FIRST'))):
-        late = time.monotonic() + 600
+def slot(kind='short'):
+    """A place in one of LINES. What is done in it does not wait again. FIRST=1 has some more places. It is for what everybody waits for, like a repair of
+    the common branch."""
+    if has_place():
+        yield
+        return
+    if os.environ.get('FIRST'):
+        kind = {'build': 'first-build', 'short': 'first', 'long': 'first'}.get(kind, kind)
+    with lock(kind, LINES[kind], turns=True):
+        late = time.monotonic() + 120  # it has the place already, and others wait for that
         while not has_room() and time.monotonic() < late:
             say('waits, because memory is short', 120)
             time.sleep(1)
+        MINE.place = True
+        try:
+            yield
+        finally:
+            MINE.place = False
+
+
+@contextlib.contextmanager
+def alone_in(folder):
+    """One build at a time in the folder of a checkout. Whoever wants to build and to test in one place takes this first: nobody keeps a place while
+    somebody else is in the folder. In it one is alone already."""
+    if getattr(MINE, 'folder', None) == folder:
         yield
+        return
+    with lock('folder', folder=folder):
+        MINE.folder = folder
+        try:
+            yield
+        finally:
+            MINE.folder = None
+
+
+def everywhere(work, jobs):
+    """Many short games, in rows that keep their places for some minutes: on a busy PC one waits for a place much longer than a game takes. Who has a place
+    already is one of the rows. Gives back in their order what comes of the jobs. Once a minute it says how far it is."""
+    left, told, results, wrong = collections.deque(enumerate(jobs)), queue.SimpleQueue(), {}, None
+    total, to_come, rows, guard = len(left), len(left), collections.Counter(), threading.Lock()
+
+    def rest():
+        with contextlib.suppress(IndexError):
+            while True:
+                yield left.popleft()
+
+    def one(number, job):
+        try:
+            told.put((number, work(job), None))
+        except BaseException as problem:
+            told.put((number, None, problem))
+
+    def row():
+        try:
+            with slot():
+                with guard:
+                    rows.update(waits=-1, plays=1)
+                line_up()
+                late = time.monotonic() + KEEPS
+                for number, job in rest():
+                    one(number, job)
+                    if time.monotonic() >= late:
+                        break
+            with guard:
+                rows.update(plays=-1)
+            line_up()
+        except OSError as problem:  # there are no places here
+            told.put((None, None, problem))
+
+    def line_up():
+        """One row waits at a time. What else this checkout has started gets its turn between two of them."""
+        with guard:
+            if not left or rows['waits'] or rows['plays'] >= ROWS:
+                return
+            rows.update(waits=1)
+        threading.Thread(target=row, daemon=True).start()  # one that still waits when all is done does so until this program ends
+
+    if has_place():
+        rows.update(plays=1)
+    if not os.environ.get('HAS_PLACE'):
+        line_up()
+    while to_come:
+        for number, job in itertools.islice(rest(), has_place()):
+            one(number, job)
+        number, results[number], problem = told.get()
+        to_come -= number is not None
+        if problem:
+            wrong = wrong or problem
+            to_come -= sum(1 for _ in rest())  # nobody begins with the others any more
+        elif to_come:
+            say(f'{total - to_come} of {total} are done', 60, 'everywhere')
+    if wrong:
+        raise wrong
+    return [results[number] for number in range(total)]
 
 
 def needs(*programs, why):
@@ -186,6 +294,9 @@ def original():
     return folder
 
 
+PLAYED = ('engine', 'game', ':!*.md', ':!engine/tests', ':!engine/catalogue')  # what the game that one plays is made of
+
+
 def fingerprint(folders, tree=ROOT):
     """A number that changes when a file in these folders does."""
     whole = hashlib.sha256()
@@ -195,40 +306,63 @@ def fingerprint(folders, tree=ROOT):
     return whole.hexdigest()
 
 
+def note_down(path, contents):
+    """Writes a file that somebody may be reading, a text or bytes. Whoever does gets the old one or the new one, never half of it."""
+    new = path.with_name(f'{path.name}-{os.getpid()}-{threading.get_ident()}')
+    new.write_bytes(contents.encode() if isinstance(contents, str) else contents)
+    new.replace(path)
+
+
 def build(targets=(), jobs=3, tree=ROOT):
     """Brings the program of a checkout up to date, with the staging object in it. If nothing has changed since the last time that takes no
     place from others."""
     targets, notes = targets or ['beyond'], tree / 'build/built.json'
-    now = {target: fingerprint(('engine', 'game', ':!*.md', *([':!engine/tests'] if target == 'beyond' else [])), tree) for target in targets}
-    built = json.loads(notes.read_text()) if notes.exists() else {}
-    if all(built.get(target) == now[target] for target in targets) and (tree / 'build/beyond').exists():
+
+    def state():
+        return {target: fingerprint(PLAYED if target == 'beyond' else ('engine', 'game', ':!*.md'), tree) for target in targets}
+
+    def built():
+        return json.loads(notes.read_text()) if notes.exists() else {}
+
+    def is_done():
+        return built().items() >= state().items() and (tree / 'build/beyond').exists()
+    if is_done():
         return
     needs('cmake', 'ninja', 'c++', why='Building the engine')
     data = original()
-    command = [sys.executable, '-B', str(tree / 'engine/tools/scene.py'), '--build', '--jobs', str(jobs)]
+    # It has the same share of the processors as a game. With less of them it would only keep its place for longer.
+    command = ['nice', '-n', '2', sys.executable, '-B', str(tree / 'engine/tools/scene.py'), '--build', '--jobs', str(jobs)]
     if (data / 'game.droid').is_file():
         command += ['--original', str(data / 'game.droid')]
     for target in targets:
         command += ['--target', target]
-    with lock('folder', folder=tree / 'build'), slot('build'):  # two builds in one folder would disturb each other
-        say(f'builds {" ".join(targets)}, the log is {tree / "build/build.txt"}')
-        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    if done.returncode:
-        raise Problem(f'The build failed, see {tree / "build/build.txt"}\n{done.stdout.strip()[-6000:]}')
-    notes.write_text(json.dumps(built | now))
+    free = targets == ['build.ninja']  # to prepare a build takes some seconds, and one waits many minutes for a place. scene.py lets nobody into a folder in use
+    with contextlib.nullcontext() if free else alone_in(tree / 'build'):
+        if is_done():  # by whoever was first
+            return
+        with contextlib.nullcontext() if free else slot('build'):
+            now = state()  # it may have changed while this has waited
+            if 'all' in targets:
+                now['beyond'] = fingerprint(PLAYED, tree)  # the game is one of them
+            say(f'builds {" ".join(targets)}, the log is {tree / "build/build.txt"}')
+            done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        if done.returncode:
+            raise Problem(f'The build failed, see {tree / "build/build.txt"}\n{done.stdout.strip()[-6000:]}')
+        note_down(notes, json.dumps(built() | now))
 
 
-def heavy(command, limit=900, capture=False, kind='game', **settings):
+def heavy(command, limit=900, capture=False, kind='short', **settings):
     """Runs something that takes much of the PC in a free place, for at most so many seconds."""
-    environment = dict(os.environ, BEYOND_ORIGINAL=str(original()), **settings.pop('environment', {}))
+    environment = dict(os.environ, BEYOND_ORIGINAL=str(original()), HAS_PLACE='1', **settings.pop('environment', {}))
     pipes = {'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT, 'text': True, 'errors': 'replace'} if capture else {}
     with slot(kind):
-        return subprocess.run(['timeout', str(limit), 'nice', *map(str, command)], env=environment, **pipes, **settings)
+        return subprocess.run(['timeout', str(limit), 'nice', '-n', '19' if kind == 'work' else '2', *map(str, command)], env=environment, **pipes, **settings)
 
 
 def played(folder, commands, steps, quality=3, seed=6, size='1280x960', shots=(), more=(), tree=ROOT):
     """Plays a staged game without a window. FOLDER is emptied first. It gets the saves, the pictures shot_STEP.png and log.txt."""
-    from scene import NEEDS_EVERY_PICTURE, options
+    from scene import NEEDS_EVERY_PICTURE, fill_memory, options
+    fill_memory()
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     commands = sorted(commands, key=lambda command: int(command.split()[0]))

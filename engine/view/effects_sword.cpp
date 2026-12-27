@@ -87,6 +87,11 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
             const float part = static_cast<float>(i) / static_cast<float>(parts), where = last_way + by * part;
             band.go_on(at_turn(where, far * kInside), at_turn(where, far), std::fabs(by) * far / static_cast<float>(parts), (1 - part) * static_cast<float>(passed_));
         }
+        if (std::fabs(by) > 0.05f) {
+            Happening& stroke = tell(Happening::kStroke, at_turn(way, far * 0.8f), far);
+            stroke.across = -std::sin(way) * by * far / static_cast<float>(passed_);
+            stroke.down = std::cos(way) * by * far / static_cast<float>(passed_);
+        }
     }
     if (!spins && turn >= kStraight && (begins || last_turn < kStraight)) {
         // A wall answers by itself (watch_knock). Where it only looks like one the blade goes into it as into air.

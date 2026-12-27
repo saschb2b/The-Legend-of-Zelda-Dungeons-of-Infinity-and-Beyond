@@ -11,6 +11,7 @@ struct Jail {
     int tiles = 12;        // from the top of one wall to that of the other
     bool is_open = false;  // two tiles in its middle are a way through
     static constexpr int kRows = 5, kAside = 3;  // of tiles, and how many of them lie over each wall
+    static constexpr double kStones = 7.4;       // nothing of its sill is that high
 
     int half() const { return tiles / 2; }  // where the way is
 };

@@ -127,12 +127,13 @@ void main() { gl_FragColor = texture2D(gm_BaseTexture, sharp_at(place / Canvas.x
 constexpr const char* kFarAway = R"(
 uniform vec4 Rows;      // TiltedCamera::Rows
 uniform vec4 Before;    // the light of the air before what is far away, and how much of it there is
-uniform vec4 Clear;     // up to which row of the land there is none, and 1 / so many rows. Then the row of the picture behind which lies what has air
-                        // of its own, and 1 / so many
+uniform vec4 Clear;     // up to which row of the land there is none, and 1 / so many rows. Then the row of the picture in which the land begins, and
+                        // 1 / so many up to the castle's wall
+uniform vec2 Edge;      // the row of what lies behind the land and has air of its own, and 1 / so many up to that wall
 float behind(float row) { return (row - Clear.z) * Clear.w; }
 float far(float row) {
     float land = (Rows.y - row * Rows.w) / min(row * Rows.z - Rows.x, -0.01);
-    return (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp(behind(row), 0.0, 1.0);
+    return (1.0 - exp(min(land - Clear.x, 0.0) * Clear.y)) * clamp((row - Edge.x) * Edge.y, 0.0, 1.0);
 }
 )";
 

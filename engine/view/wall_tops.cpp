@@ -79,7 +79,7 @@ void WallFaces::add_top_piece(const Top& top, double left, double right, double 
         const double at = top.turned ? over : along, beside = top.turned ? along : over;
         if (top.brick.lit > 0) {
             const Brick::Place on = top.brick.at(at / kTile, top.is_edge ? 0.5 : beside / kTile);
-            const double light = !top.is_edge ? light_on_top(column, row) : down > 0 ? WallCourses::kToUs : 1;
+            const double light = top.is_edge ? (down > 0 ? WallCourses::kToUs : 1) : top.open >= 0 ? top.open : light_on_top(column, row);
             quad[i] = corner(room_x(column), room_y(row), top.z - fall.at[i], across, down, light, top.brick.lit,
                              top.stones.x + on.u + kRoof + WallCourses::kPlain, top.stones.y + on.v);
         } else {
@@ -153,7 +153,8 @@ void WallFaces::add_ridge(int column, int row, const WallRidges::Face& face) {
     if (face.sort == WallRidges::kRoofing) {
         bool turned = false;
         const Brick brick = find_fill(column, row, turned);
-        const Top on{0, 0, 0, 0, top + face.at[0].rise, column, row, WallStones::colour(WallStones::kOfTops), turned, brick};
+        Top on{0, 0, 0, 0, top + face.at[0].rise, column, row, WallStones::colour(WallStones::kOfTops), turned, brick};
+        if (in_stone_) lighten(on);
         add_top_piece(on, column + face.at[0].x / kTile, column + face.at[3].x / kTile, row + face.at[0].y / kTile, row + face.at[3].y / kTile, 0, 0, Four{});
         return;
     }
@@ -162,8 +163,9 @@ void WallFaces::add_ridge(int column, int row, const WallRidges::Face& face) {
     Vector normal = unit(cross(at[1] - at[2], at[3] - at[0]));
     const bool is_side = face.sort == WallRidges::kSide, is_filling = face.sort == WallRidges::kFilling, is_ledge = !is_side && !is_filling && wall_ledge(kind_, Walls::kAside).course;
     if (!is_side) normal = unit({normal.x * kRound, normal.y * kRound, normal.z});
-    const double open = is_ledge ? kOfLedge : !is_side ? 1 : normal.y > std::abs(normal.x) ? kAhead : kAside,
-        lit = is_filling ? kNoJoints : is_ledge ? kLit - kDiffers * face.chance : WallCourses::kOnEdge + kDiffers * (face.chance - 0.5);
+    const bool is_light = is_filling && in_stone_;  // as those crowns are there
+    const double open = is_light ? WallCourses::kInStone : is_ledge ? kOfLedge : !is_side ? 1 : normal.y > std::abs(normal.x) ? kAhead : kAside,
+        lit = is_light ? WallCourses::kOnEdge : is_filling ? kNoJoints : is_ledge ? kLit - kDiffers * face.chance : WallCourses::kOnEdge + kDiffers * (face.chance - 0.5);
     const WallStones::Spot colour = WallStones::colour(is_side ? WallStones::kOfCrests : is_filling ? WallStones::kOfTops : is_ledge ? WallStones::kOfLedges : WallStones::kOfEdges);
     Corner quad[4];
     for (int i = 0; i < 4; i++) {
@@ -214,6 +216,13 @@ void WallFaces::add_beam(int column, int row) {
     }
 }
 
+// So it is as light as the solid stone around the room.
+void WallFaces::lighten(Top& top) {
+    constexpr double kDiffers = 0.4, kMean = 0.62;  // see half_a_brick
+    top.open = WallCourses::kInStone;
+    top.brick.lit = WallCourses::kOnEdge + kDiffers * (top.brick.lit - kMean);
+}
+
 // The level top of a wall. Its outer edges are cut back and broken.
 void WallFaces::add_top(int column, int row) {
     const Walls::Tile& tile = walls_.tile(column, row);
@@ -232,11 +241,12 @@ void WallFaces::add_top(int column, int row) {
     const bool slabs = open && !is_brick && !is_rock && !is_wide_ledge(column, row);
     bool turned = slabs && (west || east) && !south;
     const Brick brick = !is_brick ? Brick{} : open ? find_brick(column, row, turned) : find_fill(column, row, turned);
-    const Top top{column + (west ? cut : leans_over(column, row, -1) - beside_west),
+    Top top{column + (west ? cut : leans_over(column, row, -1) - beside_west),
                   column + 1 - (east ? cut : leans_over(column, row, 1) - beside_east), row + (north ? cut : 0),
                   row + 1 - (south ? cut : 0),
                   walls_.base() + (open ? 0 : rise_of(column, row)), column, row,
                   is_brick ? WallStones::colour(open ? static_cast<WallStones::Colour>(WallStones::kOfRows + brick.row) : WallStones::kOfTops) : slabs ? WallStones::ledge(turned ? row : column) : WallStones::top(kind_, column, row), turned, brick, is_rock};
+    if (in_stone_ && tile.kind == Walls::kHigh && !tile.way && is_brick) lighten(top);
     // The outer edge is as pale as that of the crown, and goes around the room like that of the drawing. It has no joints, for a little of it may
     // lie over the stones of the next tile. The ways to other rooms are as dark as the game leaves them, and so is what lies behind the crown of
     // a wall that is only its drawing, as in shops.
@@ -310,7 +320,7 @@ void WallFaces::add_whole_edges(int column, int row, const Top& top, double lowe
     for (const int side : {-1, 1}) {
         if (walls_.kind(column + side, row) != Walls::kLow || is_level(column + side, row)) continue;
         const double x = side > 0 ? top.right : top.left, light = light_on_top(x, lower),
-            end = ends(column + side, row + 1) ? top.bottom : row + 1;
+            end = in_stone_ || ends(column + side, row + 1) ? top.bottom : row + 1;  // Such stone lies behind that edge.
         const WallStones::Spot stones = WallStones::side(row);
         Corner quad[4];
         for (int i = 0; i < 4; i++) {
@@ -321,12 +331,15 @@ void WallFaces::add_whole_edges(int column, int row, const Top& top, double lowe
     }
 }
 
-// The outer side of the model, which ends in the dark.
+// The outer side of the model, which ends in the dark, or where solid stone lies beside it.
 void WallFaces::add_side(int column, int row, Side way, double rise) {
     const bool south = way == kSouth, low = walls_.kind(column, row) == Walls::kLow;
     const int ahead = way == kEast ? 1 : -1;
-    const double base = walls_.base(), top = base + rise,
-        bottom = (walls_.tile(column, row).sunk ? static_cast<double>(kLowerFloor) : base) + Walls::kFall, full = top - bottom;
+    const bool sunk = walls_.tile(column, row).sunk, on_stone = in_stone_ && !sunk;
+    const double base = walls_.base(), top = base + rise, bottom = (sunk ? static_cast<double>(kLowerFloor) : base) + (on_stone ? Walls::kLowRise : Walls::kFall), full = top - bottom;
+    // Where it ends on stone one sees it from inside, as light as that is. So it is none of the dark tops, but has the light of their pale edge (kTop in
+    // relief_shaders.h).
+    constexpr double kInStone = 0.36, kLostThere = 0.35;
     const double at = south ? room_y(row + 1) - kCut : room_x(way == kEast ? column + 1 : column) - ahead * kCut;
     const Walls* const below = walls_.below();
     // At its left and at its right end:
@@ -365,14 +378,14 @@ void WallFaces::add_side(int column, int row, Side way, double rise) {
             const int side = i % 2 ? 1 : -1;
             double z = i / 2 ? lower : upper;
             if (slope) z = std::min(z, base + low_rise(column + i % 2, row + 1));
-            const double light = 0.85 * (1 - (top - z) / full);
+            const double down = (top - z) / full, light = on_stone ? kInStone * (1 - kLostThere * down) : 0.85 * (1 - down), lit = on_stone ? WallCourses::kOnEdge : light;
             double along = end.at + side *
                 ((upper <= end.meets ? kCut : 0) - (end.leans ? kTile * (south ? walls_.lean_aside() : walls_.lean()) * std::clamp((z - base) / rise, 0.0, 1.0) : 0));
             if (south && low) along += side * leaning(column + side, row, z - base);
             if (end.over && z < 0) along = room_x(column + i % 2) - side * lean_of_ledge(z);
             if (end.beside) along = room_x(column + i % 2) + side * lean_of_ledge(z);
             const double u = stones.x + along - start + kRoof, v = stones.y + top - z - higher;
-            quad[i] = south ? corner(along, at, z, 0, 1, light, light, u, v) : corner(at, along, z, ahead, 0, light, light, u, v);
+            quad[i] = south ? corner(along, at, z, 0, 1, light, lit, u, v) : corner(at, along, z, ahead, 0, light, lit, u, v);
         }
         add(steep_, quad);
     }
