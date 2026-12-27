@@ -13,6 +13,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 
 def play(given, seed, commands, steps, buttons=''):
     """A new adventure with these commands of the stage. What the game has written."""
@@ -28,6 +31,7 @@ def play(given, seed, commands, steps, buttons=''):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('program')
     parser.add_argument('pack')

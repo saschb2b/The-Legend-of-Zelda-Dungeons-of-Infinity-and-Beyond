@@ -10,8 +10,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-WIDE, HIGH, RING = 12, 10, 6     # of one picture, and the column in it by which it hangs
-WINDOW = 4                       # the first of the two rows of glass
+WIDE, HIGH, RING = 12, 6, 6      # of one picture, and the column in it by which it hangs. Between his belt and the ground there is no room for more
+WINDOW = 2                       # the first of the two rows of glass
 
 COLOURS = {
     'K': '282828',                                                              # the line
@@ -22,28 +22,25 @@ COLOURS = {
 }
 
 CANDLE = ['.KgK.',
-          '..K..',
-          '.KgK.',
           'KghhK',
           'KiiiK',
           'KiviK',
           'KghhK',
           '.KKK.']
-OIL = ['..KK..',
-       '.KmmK.',
+OIL = ['.KmmK.',
        'KddeeK',
-       'KKKKKK',
        'KmttmK',
        'KmttmK',
        'KddeeK',
        '.KKKK.']
 
-# What is in the glass: turned down to one warm pixel, small, fresh from a gust, and as it burns in the dark.
-FLAMES = [(CANDLE, [['.b.', '...'], ['.y.', '.c.'], ['byb', 'cwc'], ['cyc', 'cwc']]),
-          (OIL, [['....', '.b..'], ['.cc.', '.yy.'], ['byyb', 'cwwc'], ['oyyo', 'ywwy']])]
+# What is in the glass: turned down where it is light, small, fresh from a gust, and as it burns in the dark. From the front only its outer side is seen, so
+# that has some of the light in each of them.
+FLAMES = [(CANDLE, [['byb', 'b.b'], ['byb', 'byb'], ['byb', 'cwc'], ['cyc', 'cwc']]),
+          (OIL, [['.bb.', 'byyb'], ['.cc.', 'byyb'], ['byyb', 'cwwc'], ['oyyo', 'ywwy']])]
 
 # How far each row goes aside when the lower end hangs one pixel away, and two.
-AWAY = [[0] * 8, [0, 0, 1, 1, 1, 1, 1, 1], [0, 1, 1, 1, 2, 2, 2, 2]]
+AWAY = [[0] * 6, [0, 0, 1, 1, 1, 1], [0, 1, 1, 2, 2, 2]]
 SWINGS = range(-2, 3)
 
 

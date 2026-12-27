@@ -7,6 +7,7 @@
 #include "view/flora.h"
 #include "view/hedges.h"
 #include "view/plants.h"
+#include "view/wood.h"
 
 using namespace beyond;
 
@@ -33,7 +34,7 @@ Unpacked unpack(const Corner& corner) {
     found.flex = take(numbers, 32) / 31;
     found.bough = static_cast<int>(take(numbers, 64));
     found.beside = take(numbers, 8) / 3 - 1;
-    found.sway = numbers / 15;
+    found.sway = take(numbers, 16) / 15;
     found.light = (corner.colour >> 16 & 0xff) / 255.0;
     found.shape = corner.colour >> 24 & 7;
     found.colours = static_cast<int>(corner.colour >> 27);
@@ -82,10 +83,11 @@ void test_trees() {
         check(plant.crown.size() < 4 * 640, "and not of too many");
         sizes.insert(plant.crown.size());
         for (const Corner& corner : plant.foot) {
-            stands = stands && corner.z >= -0.01f && corner.y <= 1.5;
-            still = still && unpack(corner).sway == 0;
+            const WoodKind kind = is_wood(corner) ? kind_of_wood(corner) : WoodKind::kBark;
+            stands = stands && corner.z >= -0.01f && corner.y <= (kind == WoodKind::kSoil || kind == WoodKind::kBlade ? 3.5 : 1.5);
+            still = still && (is_wood(corner) || unpack(corner).sway == 0);
             const double aside = corner.x - tree->middle;
-            if (corner.z < 1) continue;
+            if (corner.z < 1 || kind == WoodKind::kBlade) continue;
             west = std::min(west, aside), east = std::max(east, aside);
             if (std::fabs(aside) < 12) before = std::max(before, static_cast<double>(corner.y));
         }

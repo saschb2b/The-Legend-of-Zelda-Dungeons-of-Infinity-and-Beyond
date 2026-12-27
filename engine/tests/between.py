@@ -14,6 +14,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 WIDE, HIGH = 512, 448
 FIRST, LAST = 225, 640
 UNLIKE = 24                 # A pixel is another one if a colour of it is so much brighter or darker
@@ -22,7 +25,7 @@ JUMP = 0.002                # At least so much is new there
 AFTER = 5                   # In so many steps from its command on it does so
 # Where it begins, the commands, the buttons, the steps in which something jumps, and between which ones at least how much glides
 SCENES = {
-    'through a door': ('1', ['200 room 7', '205 doors 0'], '230:12:256,256:14:300,300:13:362,362:15:406,406:13:500', (), ((235, 290, 0.0004), (470, 500, 0.05))),
+    'through a door': ('1', ['200 room 7', '205 doors 0'], '230:12:256,256:14:300,300:13:362,362:15:406,406:13:500', (), ((235, 290, 0.0004), (470, 500, 0.04))),  # in the dark of a hall less of it differs
     'another room': ('1', ['200 room 7', '300 room 3', '301 clear', '350 room 7', '400 room 4', '401 clear'], '230:12:256,256:14:290', (300, 350, 400), ((235, 290, 0.0004),)),
     'somewhere else': ('1', ['200 room 7', '300 place 60 160', '350 place 190 130', '400 place 175 130'], '230:12:256,256:14:290', (300, 350, 400), ()),
     'another floor': ('1', ['200 room 7', '300 floor 2'], '230:12:256,256:14:290', (300, 351), ()),
@@ -60,6 +63,7 @@ def share(mask):
 
 
 def main():
+    fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     words.add_argument('program')
     words.add_argument('pack')

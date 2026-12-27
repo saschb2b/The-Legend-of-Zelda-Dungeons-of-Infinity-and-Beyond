@@ -325,8 +325,7 @@ void check_silent_joystick() {
     SDL_EventState(SDL_JOYDEVICEADDED, SDL_DISABLE);
     const auto device = make_controller(1, "First");
     SDL_EventState(SDL_JOYDEVICEADDED, SDL_ENABLE);
-    SDL_Event event{};
-    event.type = SDL_CONTROLLERDEVICEADDED;
+    SDL_Event event = make_event(SDL_CONTROLLERDEVICEADDED);
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (std::string(SDL_JoystickNameForIndex(i)) == "First") event.cdevice.which = i;
     }
@@ -358,6 +357,74 @@ void check_script() {
         check(pads.value(0, 32775) == (step == 4) && pads.axis(0, 32785) == 0, name + ", trigger and stick");
         check(!program.input.keyboard.down('A'), name + ", keys do not count");
     }
+}
+
+// A gamepad of which Android only gives the keys. It is there from the first one on, until somebody touches the glass.
+void check_keys() {
+    Program program(true);
+    Input& input = program.input;
+    Controllers& pads = input.controllers;
+    check(!pads.any(), "nobody is there");
+    pads.press_key(-96);
+    pads.press_key(24);
+    program.step();
+    check(!pads.any(), "neither a key that is let go nor one for the volume brings one");
+    pads.press_key(96);
+    pads.press_key(-96);
+    program.step();
+    const int slot = program.find("Gamepad");
+    check(slot >= 0 && pads.any(), "the first button brings one");
+    if (slot < 0) return;
+    int waits = 0;
+    for (; waits < 40 && pads.down(slot, kA) && !pads.pressed(slot, kA); waits++) program.step();
+    check(pads.pressed(slot, kA) && waits > 15, "and counts, however short it was, as soon as the game's library listens to a new one: after " + std::to_string(waits) + " steps");
+    check(input.controller_in_hand() == slot && input.shows_controller(), "and the prompts show it");
+    program.step();
+    check(!pads.down(slot, kA) && pads.released(slot, kA), "once");
+    pads.press_key(96);
+    program.step();
+    check(pads.pressed(slot, kA), "the next one counts at once");
+    pads.press_key(-96);
+    program.step();
+    check(!pads.down(slot, kA) && pads.released(slot, kA), "until it is let go");
+    constexpr std::pair<int, int> kKeys[] = {{96, kA}, {97, kB}, {99, kX}, {100, kY}, {102, 32773}, {103, 32774}, {104, 32775}, {105, 32776}, {109, 32777}, {108, 32778},
+                                             {106, 32779}, {107, 32780}, {19, 32781}, {20, 32782}, {21, 32783}, {22, 32784}, {110, Controllers::kGuide}};
+    for (const auto [key, number] : kKeys) {
+        const std::string name = "key " + std::to_string(key);
+        program.step();
+        pads.press_key(key);
+        program.step();
+        for (const auto [any, other] : kKeys) check(pads.down(slot, other) == (other == number), name + " is not " + std::to_string(other));
+        check(pads.pressed(slot, number) && pads.value(slot, number) == 1, name + " is " + std::to_string(number));
+        pads.press_key(-key);
+        program.step();
+        check(!pads.down(slot, number) && pads.value(slot, number) == 0, name + " is let go");
+    }
+    pads.press_key(97);
+    pads.press_key(-97);
+    program.step();
+    check(pads.pressed(slot, kB), "a short press counts as well");
+    program.step();
+    check(!pads.down(slot, kB), "for one step");
+    check(!pads.has(slot, Controllers::kLeftStick) && pads.has(slot, Controllers::kLeftTrigger) && pads.kind(slot) == ControllerKind::kXbox, "it has no sticks");
+    pads.rumble(slot, 1, 1);
+    pads.press_key(96);
+    check(pads.take_press(true) && !pads.down(slot, kA), "somebody else can take a press");
+    pads.press_key(-96);
+    program.step();
+
+    SDL_Event finger{};
+    finger.type = SDL_FINGERDOWN;
+    finger.tfinger.x = finger.tfinger.y = 0.5f;
+    SDL_PushEvent(&finger);
+    program.step();
+    check(!pads.any() && input.lost_controller() == 0, "it is gone when somebody touches the glass, and nobody misses it");
+    program.step();
+    check(input.touch.shown(), "the buttons on the glass are there again");
+    pads.press_key(100);
+    program.step();
+    program.step();
+    check(program.find("Gamepad") >= 0 && !input.touch.shown(), "the next one brings it back");
 }
 
 // It is switched off and on again.
@@ -396,6 +463,7 @@ int main(int, char**) {
     check_silent_joystick();
     check_script();
     check_script_that_goes();
+    check_keys();
     check_missing_sticks();
     SDL_Quit();
     return result();

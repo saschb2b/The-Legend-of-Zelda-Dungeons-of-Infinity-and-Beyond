@@ -24,7 +24,7 @@ bool has_ridges(int kind) { return wall_style(kind, WallPart::kUpper).count > 0 
 double highest_at(const Relief& relief, double x, double y) {
     double highest = -100;
     for (const Relief::Part& part : relief.parts) {
-        if (part.layer != Relief::kSteep) continue;
+        if (part.layer < Relief::kFoot) continue;
         for (uint32_t quad = part.first; quad < part.first + part.count; quad++) {
             const Corner* const corners = &relief.corners[quad * 4];
             for (int half = 0; half < 2; half++) {

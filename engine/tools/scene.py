@@ -2,6 +2,7 @@
 """Plays a scene of the game without a window and takes pictures of it. For looking at what one has changed.
 
 scene.py --build                          stages a copy of game/ (stage.py) and builds the program with it
+scene.py --build build/checks --checks    one that looks for wrong memory and other mistakes while it plays, and is some times slower
 scene.py NAME --at 6:1 --shots 240,300    a new adventure, floor 6, room 1, pictures after these steps
 scene.py NAME --film 240:360              a film of these steps
 scene.py NAME --again                     the same scene as last time, with today's program, beside the old pictures
@@ -9,17 +10,20 @@ scene.py NAME --kinds …                   beside every picture another one tha
 
 Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
-  floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], find OBJECT, here, walls, hints, beside OBJECT [DX DY],
+  floor N, save N, room N|boss|start|exit, rooms [OBJECT], place X Y [LEVEL], near X Y [LEAST] (on free floor beside it), find OBJECT, here, walls, stuck (whether anything holds him up where he stands), hints,
+  beside OBJECT [DX DY], keep (the maps of his room), things (all that is in it, for tools/bodies.py),
   face up|down|left|right, give ITEM [INDEX [AMOUNT]], equip ITEM, use ITEM, spawn OBJECT [DX DY [NAME NUMBER]],
-  doors [STATUS], leave [STEPS] (through a door, after so many before it), dress a|b|large|column|light|off|curtain… (things on every wall),
+  doors [STATUS], leave [STEPS [blocked]] (through a door, after so many before it, with something solid behind him), block RIGHT BELOW (something solid of 16 pixels, so far from him), dress a|b|large|column|light|off|curtain… (things on every wall),
   tiles LEFT TOP COLUMNS ROWS,
   clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY [HOUR MINUTE] (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
-  set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py)
+  set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py),
+  hold FILE (the game stands still until somebody has written it), dice NUMBER (from now on chance is that of this number), quit (back to the title)
   auto ORDER … (somebody walks, fights and opens things with the buttons: walk X Y, door WHERE, fight, chest, play STEPS …, see tools/stage/scripts/NovaBot.gml)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right,
 16 the controller is switched off."""
 import argparse
 import contextlib
+import ctypes
 import json
 import os
 import re
@@ -47,6 +51,52 @@ def every_picture(program):
     return ['--every-picture'] if '--every-picture' in told else []
 
 
+# With these glibc fills what a program gives back, and what it has got and not written yet, so nothing that it reads there by mistake looks right by
+# accident (docs/TESTS.md). Small pieces go through quick lists where that does not happen, so it has to do without them. A program that was built with
+# --checks fills its memory by itself. It says how it came to a mistake, and nothing of the few bytes that Mesa never gives back.
+FILLED = {'MALLOC_PERTURB_': '165', 'GLIBC_TUNABLES': 'glibc.malloc.tcache_count=0',
+          'ASAN_OPTIONS': 'detect_leaks=0:handle_abort=1:max_malloc_fill_size=1073741824', 'UBSAN_OPTIONS': 'print_stacktrace=1'}
+
+
+def fill_memory():
+    """For every program that is started from here on"""
+    for name, value in FILLED.items():
+        os.environ.setdefault(name, value)
+
+
+def let_gdb_in():
+    """In a program before it starts: every process of the same user may look into it, not only its ancestors."""
+    ctypes.CDLL(None).prctl(0x59616d61, ctypes.c_ulong(-1), 0, 0, 0)  # PR_SET_PTRACER, PR_SET_PTRACER_ANY
+
+
+LETS_GDB_IN = {'preexec_fn': let_gdb_in} if sys.platform == 'linux' else {}  # for Popen
+
+
+def where(process):
+    """In which functions a program is that was started with these, the innermost first, if gdb is installed"""
+    told = subprocess.run(['gdb', '-batch', '-p', str(process.pid), '-ex', 'bt'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, errors='replace').stdout.splitlines() if shutil.which('gdb') else []
+    return [line[:200] for line in told if line.startswith('#')][:12] or ['? (gdb could not tell)']
+
+
+def memory_of(process):
+    """How many MB a program that is still running has now, with what the system has put into the swap. 0 if it has just ended, or where there is no /proc"""
+    try:
+        sizes = dict(line.split(':', 1) for line in Path(f'/proc/{process.pid}/status').read_text().splitlines())
+        return (int(sizes['VmRSS'].split()[0]) + int(sizes.get('VmSwap', '0 kB').split()[0])) // 1024
+    except (OSError, KeyError):
+        return 0
+
+
+def last_words(lines, count=8):
+    """The last lines of a program that has ended badly, or all that the sanitizers have reported"""
+    first = next((i for i, line in enumerate(lines) if 'ERROR: AddressSanitizer' in line or ': runtime error: ' in line), None)
+    if first is None:
+        return [line[:200] for line in lines[-count:]]
+    last = next((i for i in range(first, len(lines)) if lines[i].startswith('Shadow bytes')), len(lines))  # numbers that only help who knows them
+    return [line[:300] for line in lines[max(first - 3, 0):min(last, first + 80)]]
+
+
 def options(quality, blur):
     return f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{0 if quality == 0 else 1}"\r\nHD2DQuality="{max(quality, 0)}"\r\nHD2DBlur="{blur}"\r\n'
 
@@ -58,7 +108,7 @@ def forget_blind(out):
     blind = [out / line.split(':')[0] for line in known.splitlines() if ': #deps 0,' in line]
     for part in blind:
         part.unlink(missing_ok=True)
-    return bool(blind)
+    return len(blind)
 
 
 @contextlib.contextmanager
@@ -85,11 +135,12 @@ def build_alone(given):
     out = given.build
     stage = [sys.executable, str(ROOT / 'engine/tools/stage.py'), str(ROOT / 'game'), str(out / 'stage')]
     subprocess.run(stage + (['--original', str(given.original)] if given.original else []), check=True)
-    cache = ['-DCMAKE_CXX_COMPILER_LAUNCHER=ccache', '-DCMAKE_C_COMPILER_LAUNCHER=ccache'] if shutil.which('ccache') else []
+    more = ['-DCMAKE_CXX_COMPILER_LAUNCHER=ccache', '-DCMAKE_C_COMPILER_LAUNCHER=ccache'] if shutil.which('ccache') else []
+    more += ['-DBEYOND_CHECKS=ON'] if given.checks else []
     environment = dict(os.environ, CCACHE_BASEDIR=str(ROOT.parent), CCACHE_NOHASHDIR='1')
     log = out / 'build.txt'
     with log.open('w') as text:
-        made = subprocess.run(['cmake', '-S', str(ROOT / 'engine'), '-B', str(out), '-G', 'Ninja', f'-DBEYOND_SCRIPTS={out / "stage/game"}', *cache], stdout=text, stderr=text)
+        made = subprocess.run(['cmake', '-S', str(ROOT / 'engine'), '-B', str(out), '-G', 'Ninja', f'-DBEYOND_SCRIPTS={out / "stage/game"}', *more], stdout=text, stderr=text)
         call = ['nice', 'ninja', '-C', str(out), f'-j{given.jobs}', *given.target]
         if not made.returncode:
             made = subprocess.run(call, stdout=text, stderr=text, env=environment)
@@ -198,6 +249,8 @@ def play(given, folder):
     print(f'exit {code}, {steps} steps in {time.monotonic() - start:.1f} s')
     pictures = [folder / f'{name}_{step}.png' for step in few for name in ('shot', 'kinds')]
     pictures = [picture for picture in pictures if picture.exists()]
+    if few and not pictures:
+        print('It has saved no picture')
     if given.film and pictures:
         print(folder / 'film.mp4')
         sheet(pictures, 4, 480, folder / 'sheet.png')
@@ -215,6 +268,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('name', nargs='?')
     parser.add_argument('--build', nargs='?', const=ROOT / 'build', type=Path, help='the build folder, build/ if left out')
+    parser.add_argument('--checks', action='store_true', help='with the sanitizers. Give it a build folder of its own')
     parser.add_argument('--target', action='append', default=[])
     parser.add_argument('--jobs', type=int, default=3)
     parser.add_argument('--at', default='', help='FLOOR or FLOOR:ROOM, where ROOM is a number, boss, start or exit. sFLOOR for the save room before the floors 4, 6, 8, 10 and 12')
@@ -263,6 +317,8 @@ def main():
         for key, value in last.items():
             setattr(given, key, value)
     keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'sound', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'more')}
+    if not {'--time', '--benchmark'} & {*given.more}:  # it makes the program an eighth slower
+        fill_memory()
     code = play(given, folder)
     (folder / 'scene.json').write_text(json.dumps(keep))
     if given.again and (before / 'sheet.png').exists() and (folder / 'sheet.png').exists():

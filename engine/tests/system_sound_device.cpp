@@ -9,6 +9,7 @@
 
 #include "system/sound_device.h"
 #include "tests/system_checks.h"
+#include "tests/system_events.h"
 
 using namespace beyond;
 
@@ -62,15 +63,13 @@ bool stays_silent(const Listener& listener) {
 }
 
 void send_window(SDL_WindowEventID what) {
-    SDL_Event event{};
-    event.type = SDL_WINDOWEVENT;
+    SDL_Event event = make_event(SDL_WINDOWEVENT);
     event.window.event = static_cast<Uint8>(what);
     SDL_PushEvent(&event);
 }
 
 void send_device(Uint32 type, SDL_AudioDeviceID which) {
-    SDL_Event event{};
-    event.type = type;
+    SDL_Event event = make_event(type);
     event.adevice.which = which;
     SDL_PushEvent(&event);
 }

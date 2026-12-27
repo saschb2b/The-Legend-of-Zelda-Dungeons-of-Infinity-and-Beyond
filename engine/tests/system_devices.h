@@ -12,6 +12,7 @@
 #include "system/input.h"
 #include "system/window.h"
 #include "tests/system_checks.h"
+#include "tests/system_events.h"
 
 namespace beyond {
 
@@ -66,8 +67,7 @@ struct Program {
 
 // A key by its place on the keyboard and the character on it.
 inline void send_key(SDL_Scancode place, SDL_Keycode character, bool down) {
-    SDL_Event event{};
-    event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    SDL_Event event = make_event(down ? SDL_KEYDOWN : SDL_KEYUP);
     event.key.keysym.scancode = place;
     event.key.keysym.sym = character;
     SDL_PushEvent(&event);

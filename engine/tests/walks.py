@@ -15,6 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory, last_words  # noqa: E402
+
 UP, DOWN, LEFT, RIGHT = 12, 13, 14, 15
 WAYS = {UP: (0, -1), DOWN: (0, 1), LEFT: (-1, 0), RIGHT: (1, 0)}
 SPEED = 1.5                 # pixels a step
@@ -41,7 +44,7 @@ def play(program, pack, original, folder, commands, buttons, steps, view):
     done = subprocess.run(command + (['--input', ','.join(buttons)] if buttons else []) + [original], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=1800)
     (folder / 'log.txt').write_text(done.stdout)
     if done.returncode:
-        sys.exit(f'The game ended with {done.returncode}:\n' + '\n'.join(done.stdout.splitlines()[-6:]))
+        sys.exit(f'The game ended with {done.returncode}:\n' + '\n'.join(last_words(done.stdout.splitlines(), 6)))
     return done.stdout
 
 
@@ -136,6 +139,7 @@ def go(play_it, ground, door, places):
 
 
 def main():
+    fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     words.add_argument('program')
     words.add_argument('pack')

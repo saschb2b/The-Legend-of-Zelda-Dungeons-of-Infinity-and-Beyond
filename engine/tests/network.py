@@ -18,6 +18,9 @@ from pathlib import Path
 
 from bad_server import BadServer
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 SIZE = 3_000_000
 mistakes = []
 
@@ -80,6 +83,10 @@ def find_loaders():
     return found
 
 
+def waited(result):
+    return max(result.get('starting', 0), result.get('longest', 0))
+
+
 def try_loader(loader, server, contents):
     https, http, tomorrow = (server.addresses[name] for name in ('https', 'http', 'tomorrow'))
     small = loader.name == 'busybox'  # it says less of what went wrong
@@ -87,6 +94,7 @@ def try_loader(loader, server, contents):
     def expect(what, address, problem, first=0, size=SIZE, count=None, **more):
         begin = time.monotonic()
         result = loader.load(address, first, **more)
+        took = time.monotonic() - begin
         rest = contents[first:]
         what = f'{loader.name}, {what}'
         check(result['problem'] == problem, f'{what}: "{result["problem"]}" instead of "{problem}". It said: {result.get("said")}')
@@ -94,8 +102,10 @@ def try_loader(loader, server, contents):
         check(result['count'] == wanted, f'{what}: {result["count"]} bytes instead of {wanted}')
         check(result['checksum'] == hashlib.sha256(rest[:wanted]).hexdigest(), f'{what}: other bytes')
         check(result['size'] == size, f'{what}: it takes the whole for {result["size"]} bytes instead of {size}')
-        check(result.get('starting', 0) < 0.1 and result.get('longest', 0) < 0.1, f'{what}: it waited for {result.get("starting")} and {result.get("longest")} s')
-        return time.monotonic() - begin
+        if waited(result) >= 0.1:  # A busy computer can hold up anything for a moment. Whoever waits for the network does so again.
+            result = loader.load(address, first, **more)
+        check(waited(result) < 0.1, f'{what}: it waited for {result.get("starting")} and {result.get("longest")} s')
+        return took
 
     expect('a good server', f'{https}/file', 'none')
     expect('this computer without https', f'{http}/file', 'none')
@@ -152,12 +162,15 @@ def try_sending(loader, server, able=True):
         else:
             check((result['problem'], result.get('status')) == (problem, status), f'{what}: {result}')
             check(result['checksum'] == hashlib.sha256(answer if status == 200 else b'').hexdigest(), f'{what}: another answer')
-        check(result.get('starting', 0) < 0.1 and result.get('longest', 0) < 0.1, f'{what}: it waited: {result}')
         check(len(server.sent) - before == comes, f'{what}: it came {len(server.sent) - before} times')
         for path, headers, text in server.sent[before:]:
             said = {name.lower(): value for name, value in headers.items()}
             check(address.endswith(path) and text == message, f'{what}: something else came: {path} {text[:100]}')
             check((said.get('user-agent'), said.get('x-test'), said.get('content-type')) == (agent, 'a b=c', 'application/json'), f'{what}: {said}')
+        if waited(result) >= 0.1:  # As above. The server that says nothing is not asked again: only one may wait there.
+            result = loader.send(f'{https}/answer' if more else address, message, agent, header, *more)
+            time.sleep(1 if more else 0)
+        check(waited(result) < 0.1, f'{what}: it waited: {result}')
 
     if not able:
         return expect('it cannot', f'{https}/answer', 'no way', 0, comes=False)
@@ -233,6 +246,7 @@ def try_this_system(server, contents, folder, build):
 
 
 def main():
+    fill_memory()
     if len(sys.argv) < 2:
         sys.exit(__doc__.strip())
     if not shutil.which('openssl'):

@@ -12,6 +12,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 NEW_GAME = '700:9:704,790:1:794,880:1:884'
 # The steps to look at, and options for scene.py
@@ -34,7 +37,8 @@ SCENES = {
     'pause': ('274,290,350,366,420', ['--at', '3:4', '--input', '270:8:274,360:8:364']),
     'kinds': ('300,320', ['--at', '9:1', '--kinds']),
     'film': (','.join(map(str, range(240, 300))), ['--at', '3:4']),
-    'seldom': (','.join(map(str, range(240, 330, 9))), ['--at', '9:3', '--do', '260 floor 10', '--', '--every', '3']),
+    # Of three steps in a row one has a picture, whichever that is. Then there are two that nobody sees.
+    'seldom': (','.join(str(step) for step in range(240, 330) if step % 9 < 3), ['--at', '9:3', '--do', '260 floor 10', '--', '--every', '3']),
 }
 
 
@@ -52,6 +56,7 @@ def play(name, options, *more):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('scenes', nargs='*', default=list(SCENES))
     parser.add_argument('--quality', default='0,1,3,4')
@@ -68,7 +73,9 @@ def main():
             every, took_all, _ = play(name + '_all', options_here, '--every-picture')
             odd = [file for file in every if some.get(file) != every[file]]
             wrong += bool(odd) or len(every) < 2
-            told = f'not the same: {", ".join(odd)}' if odd else f'same, {took:.1f} s and {took_all:.1f} s' + (', but it had to be played twice' if again else '')
+            told = f'same, {took:.1f} s and {took_all:.1f} s' + (', but it had to be played twice' if again else '')
+            if odd or len(every) < 2:
+                told = f'not the same: {", ".join(odd)}' if odd else 'no picture'
             print(f'{scene} in quality {quality}: {told}', flush=True)
     print(f'{wrong} wrong')
     return 1 if wrong else 0

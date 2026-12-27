@@ -72,6 +72,26 @@ void test_stones() {
     check(drawn, "every part is drawn in a few colours");
 }
 
+// Figures::put_gate shows whoever goes in only where the wall is open. Its broken edges are stone, and in the hole are the gap and the floor behind it.
+void test_hole() {
+    const Pixels picture = paint_rampart();
+    const auto colour = [&](int x, int row) {  // from the middle of the hole, and from the foot of the wall up
+        const Area& area = Stones::kBreach;
+        const uint8_t* const pixel = &picture.rgba[static_cast<size_t>((area.y + area.height - 1 - row) * picture.width + area.x + area.width / 2 + x) * 4];
+        return static_cast<uint32_t>(pixel[0] << 16 | pixel[1] << 8 | pixel[2]);
+    };
+    constexpr int kSlope = 1, kHigh = Stones::kHoleHigh + kSlope;  // two rows of that are only one high
+    constexpr int kFallen = 5;                                     // so high lie stones at its foot
+    const uint32_t gap = colour(0, kHigh / 2);
+    bool open = true, closed = true;
+    for (int row = kFallen; row < kHigh - 1; row++) {
+        for (int x = -Stones::kHoleHalf + 3; x < Stones::kHoleHalf - 3; x++) open = open && colour(x, row) == gap;
+    }
+    for (int x = -3; x < 3; x++) closed = closed && colour(x, kHigh) != gap;
+    check(open, "the wall is open as far as somebody is seen who goes in");
+    check(closed, "and closed above him");
+}
+
 void test_threads() {
     const std::vector<Stones::Thread> threads = Stones::threads();
     check(threads.size() >= 6 && threads.size() <= 30, "some water runs down the wall, " + std::to_string(threads.size()) + " threads");
@@ -210,6 +230,7 @@ int main() {
     test_threads();
     test_wall();
     test_breach();
+    test_hole();
     test_places();
     std::printf("%d checks, %d wrong\n", checks, wrong);
     return wrong ? 1 : 0;

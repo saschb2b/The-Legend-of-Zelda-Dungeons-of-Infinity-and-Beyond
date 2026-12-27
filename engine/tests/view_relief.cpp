@@ -245,6 +245,20 @@ void test_doors() {
     check(!columns.empty() && *columns.begin() >= -kRim && *columns.rbegin() <= 0, "which is there as long as the next room is not");
     Walls::Place place{};
     check(!relief.find_place(pixels(15.5), pixels(4.5), false, place), "whoever goes through it is on the floor");
+
+    // A window that shows more than the game's picture does would see where it ends.
+    CellGrid grid = read(rows);
+    grid.is_seen_beside = true;
+    const Relief seen = build_relief(grid, {}, false);
+    int ends = 0, left = 0;
+    for (const Relief::Layer layer : {Relief::kUnder, Relief::kLevel, Relief::kSteep}) {
+        for (const Quad& quad : quads(seen, Relief::kWays, layer)) {
+            for (const Corner& corner : quad) {
+                if (corner.x <= 0) ends++, left += all_light(corner) > 0;
+            }
+        }
+    }
+    check(ends > 0 && left == 0, "in a wide window it goes on to the edge of the model and is gone there");
 }
 
 // --- Two floors ------------------------------------------------------------------------------------------------------
@@ -389,7 +403,24 @@ void test_tall_room() {
     check(relief.tall && !relief.below && relief.walls_of(true) == relief.walls.get(), "a room with only the lower floor is tall");
     check(height(relief, 16, 12, true) == kLowerFloor && is_near(height(relief, 16, 3, true), kWallHeight), "its walls end where others do");
     check(is_near(height(relief, 16, 6, true), kLowerFloor + kWallHeight), "and doors in them keep their height");
-    check(!quads(relief, Relief::kBetween, Relief::kSteep).empty(), "what the upper pictures have there is laid over them");
+    check(!quads(relief, Relief::kBetween, Relief::kFoot).empty(), "what the upper pictures have there is laid over them");
+}
+
+// Its low walls end below the height of the upper floor. They have the light of the lower one, whatever they are drawn with.
+void test_feet() {
+    const Relief tall = build(hall('#', '_')), plain = build(hall());
+    size_t low = 0;
+    bool apart = tall.tall, none = !plain.tall;
+    for (int number = Relief::kBetween; number <= Relief::kWays; number++) {
+        const Relief::Pass pass = static_cast<Relief::Pass>(number);
+        const auto lowest = [](const Quad& quad) { return ends(quad, &Corner::z).first; };
+        for (const Quad& quad : quads(tall, pass, Relief::kFoot)) apart = apart && lowest(quad) < 0, low++;
+        for (const Quad& quad : quads(tall, pass, Relief::kSteep)) apart = apart && lowest(quad) > -0.02;
+        none = none && quads(plain, pass, Relief::kFoot).empty();
+    }
+    check(apart && low > 0, std::to_string(low) + " faces of a room with only the lower floor lie below the upper one, and come before the rest of their pass");
+    check(none, "other rooms have none");
+    check(count_tops(tall, Relief::kRoof, Relief::kFoot, kLowerFloor + Walls::kLowRise).first > 0, "and the tops of low walls are among them");
 }
 
 // --- Ground that slopes ----------------------------------------------------------------------------------------------
@@ -448,6 +479,11 @@ void test_meadow() {
     double top = 1e6;
     for (const Quad& quad : quads(relief, Relief::kRoof, Relief::kSteep)) top = std::min(top, ends(quad, &Corner::y).first);
     check(top < pixels(1), "and the land goes on behind them");
+    CellGrid grid = read(hall());
+    grid.is_seen_beside = true;
+    const Relief seen = build_relief(grid, {}, true);
+    const bool same = std::equal(seen.corners.begin(), seen.corners.end(), relief.corners.begin(), relief.corners.end(), [](const Corner& a, const Corner& b) { return a.colour == b.colour; });
+    check(same, "so a window that shows more sees no end of them");
 }
 
 // --- What it is made of ----------------------------------------------------------------------------------------------
@@ -487,6 +523,7 @@ int main() {
     test_ledges();
     test_pits();
     test_tall_room();
+    test_feet();
     test_slopes();
     test_sky();
     test_lower_rim();

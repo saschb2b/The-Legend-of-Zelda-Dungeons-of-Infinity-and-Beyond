@@ -50,9 +50,22 @@ void check_worth(const std::vector<uint8_t>& file) {
     check(kept.is_open(), "while another driver is asked anew");
 }
 
+// Programs that somebody else has translated in the same context
+void check_ready() {
+    KeptPrograms kept;
+    check(!kept.wants_keys() && kept.find_ready(1) == 0, "nobody has made any");
+    kept.add_ready(1, 11);
+    kept.add_ready(2, 12);
+    kept.add_ready(3, 13);
+    check(kept.wants_keys() && !kept.is_open() && !kept.has_news(), "they are there, and nothing is kept for the next start because of them");
+    check(kept.find_ready(2) == 12 && kept.find_ready(2) == 0 && kept.find_ready(4) == 0, "each belongs to the first who asks for it");
+    check(kept.take_ready() == std::vector<uint32_t>{11, 13} && !kept.wants_keys() && kept.find_ready(1) == 0, "the others can be deleted");
+}
+
 }  // namespace
 
 int main() {
+    check_ready();
     const std::vector<uint8_t> small = some_code(5, 1), large = some_code(100000, 2);
     KeptPrograms kept;
     kept.add(1, 7, {small.data(), small.size()});
@@ -61,7 +74,7 @@ int main() {
     check(kept.is_open() && !kept.has_news() && kept.find(1).code.size == 0, "the first start finds nothing");
     kept.add(1, 7, {small.data(), small.size()});
     kept.add(2, 8, {large.data(), large.size()});
-    check(has(kept, 1, 7, small) && has(kept, 2, 8, large) && kept.has_news(), "what it keeps can be found at once");
+    check(has(kept, 1, 7, small) && has(kept, 2, 8, large) && kept.has_news() && kept.count() == 2, "what it keeps can be found at once");
     const std::vector<uint8_t> file = kept.take();
     check(!kept.has_news(), "and is new only once");
 

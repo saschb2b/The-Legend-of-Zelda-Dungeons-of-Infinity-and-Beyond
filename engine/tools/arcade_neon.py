@@ -232,7 +232,7 @@ def write_down(signs, path):
                 raise SystemExit(f'{name}: nothing of a tube is to be seen')
             glass = glass or light
             points = tube.points + tube.points[:1] if tube.closed else tube.points
-            tubes.append(f'    {{{len(dots)}, {len(points)}, {tube.thick:.1f}f, {'false' if tube.closed or tube.goes_on else 'true'}, {glass[2]}, {glass[3]}, {light[2]}, {light[3]}}},')
+            tubes.append(f'    {{{len(dots)}, {len(points)}, {tube.thick:.1f}f, {"false" if tube.closed or tube.goes_on else "true"}, {glass[2]}, {glass[3]}, {light[2]}, {light[3]}}},')
             dots += [f'{{{x:.1f}f, {y:.1f}f}}' for x, y in points]
     lines = ['// The signs of glass tubes on the walls of the arcade\'s hall, as one sees them from the front (made by tools/arcade_neon.py).', '#pragma once', '',
              '#include "view/wall_frame.h"', '', 'namespace beyond::arcade_signs {', '', '// All of these are pixels of the picture.', 'struct Point { float x, y; };',

@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import candelas
+from scene import fill_memory
 
 ROOT = Path(__file__).resolve().parents[2]
 WHITE = 203
@@ -73,6 +74,7 @@ def play(place, given, with_hdr):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('places', nargs='*', default=list(PLACES))
     parser.add_argument('--quality', default='3')

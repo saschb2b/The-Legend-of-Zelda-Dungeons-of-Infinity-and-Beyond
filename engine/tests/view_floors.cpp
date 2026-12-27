@@ -11,6 +11,7 @@
 #include "ground_room.h"
 #include "system_checks.h"
 #include "view/ground_cloth.h"
+#include "view/ground_fields.h"
 #include "view/ground_pieces.h"
 #include "view/paint_box.h"
 #include "view/plants.h"
@@ -230,6 +231,90 @@ void test_plates() {
     check(all_whole, "and it is whole on every floor");
 }
 
+// The pavement of the village goes on from room to room: a stone at the border is the same one in both.
+void test_next_room() {
+    constexpr int kSide = 16, kWidth = kSide * kTile;
+    const auto soft_at = [](GroundFields& fields, int x, int y) {
+        GroundPlace here;
+        here.x = x;
+        fields.find_row(y, 0, kSide);
+        fields.put(here);
+        return here;
+    };
+    for (const bool is_below : {false, true}) {
+        Room both(is_below ? kSide : 2 * kSide, is_below ? 2 * kSide : kSide);
+        const Room one(kSide, kSide);
+        // One tile aside, so that a row of stones lies across the border
+        for (int at = 0; at < both.columns * both.rows; at++) both.at(Map::kFloor, at % both.columns, at / both.columns) = tile(kMintLeft + (at + 1) % 2, kMintTop + (at / both.columns + 1) % 2);
+        GroundPlan plans[2];
+        std::vector<Slab> slabs[2];
+        for (int part = 0; part < 2; part++) {
+            RoomTiles tiles = both.tiles(true);
+            tiles.columns = tiles.rows = kSide;
+            (is_below ? tiles.row : tiles.column) = part * kSide;
+            (is_below ? tiles.y : tiles.x) = part * kWidth;
+            plans[part] = read_ground(Sheet(), pictures(), tiles, one.cells, true, 7 + part);
+            slabs[part] = lay_slabs(plans[part]);
+        }
+        const auto end = [&](const Slab& slab) { return is_below ? slab.bottom : slab.right; };
+        const auto begin = [&](const Slab& slab) { return is_below ? slab.top : slab.left; };
+        const float right = is_below ? 0 : kWidth, down = is_below ? kWidth : 0;
+        const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+        int count = 0, same = 0;
+        for (const Slab& slab : slabs[0]) {
+            if (slab.count == 0 || begin(slab) > kWidth - 1 || end(slab) < kWidth + 1) continue;
+            count++;
+            same += std::any_of(slabs[1].begin(), slabs[1].end(), [&](const Slab& other) {
+                return near(other.x + right, slab.x) && near(other.y + down, slab.y) && near(other.wide, slab.wide) && near(other.tall, slab.tall) && near(other.lift, slab.lift) &&
+                    near(other.colour.red, slab.colour.red) && near(other.colour.green, slab.colour.green) && near(other.colour.blue, slab.colour.blue);
+            });
+        }
+        check(count > 4 && same == count, "stones at the border of two rooms: " + std::to_string(count) + ", the same in both: " + std::to_string(same));
+        const auto most_at_border = [&] {
+            GroundFields first(plans[0], 1), second(plans[1], 1);
+            while (first.step() || second.step()) {}
+            float most = 0;
+            for (int i = 0; i < kWidth; i++) {
+                const GroundPlace last = is_below ? soft_at(first, i, kWidth - 1) : soft_at(first, kWidth - 1, i), next = is_below ? soft_at(second, i, 0) : soft_at(second, 0, i);
+                most = std::max({most, std::fabs(last.blotch - next.blotch), std::fabs(last.warp - next.warp)});
+            }
+            return most;
+        };
+        const float most = most_at_border();
+        check(most < 0.35f, "and what changes softly goes on there, by no more than " + std::to_string(most));
+        plans[0].goes_on = plans[1].goes_on = true;
+        const float seen = most_at_border();
+        check(most > 0 && seen == 0, "Where a window shows both there is no step at all: " + std::to_string(seen));
+    }
+}
+
+// And the waves of sand are flat there: none ends in an edge of light and shade.
+void test_next_sand() {
+    constexpr int kSide = 16, kWidth = kSide * kTile;
+    Room room(kSide, kSide);
+    room.lay(Map::kFloor, 0, 0, kSide, kSide, 42, 4 + 6 * 6);
+    for (int at = 0; at < square_of(kSide); at++) room.cells.grid.cell(at % kSide + kRim, at / kSide + kRim) = kCellCover | kCellInner;
+    GroundPlan plan = room.read(true);
+    const auto steepest = [&](bool at_border) {
+        GroundFields fields(plan, 1);
+        while (fields.step()) {}
+        float most = 0;
+        for (int at = 0; at < square_of(kWidth); at++) {
+            GroundPlace here;
+            here.x = at % kWidth;
+            const int y = at / kWidth;
+            if (here.x == 0) fields.find_row(y, 0, kSide);
+            if (at_border && std::min({here.x, y, kWidth - 1 - here.x, kWidth - 1 - y}) > 0) continue;
+            fields.put(here);
+            most = std::max({most, std::fabs(here.lean), here.rise});
+        }
+        return most;
+    };
+    check(steepest(true) > 0.05f, "sand has a slope at the border of its room: " + std::to_string(steepest(true)));
+    plan.goes_on = true;
+    check(steepest(true) < 0.001f && steepest(false) > 1, "but where a window shows the next one it is flat there, and only there: " + std::to_string(steepest(true)) + ", " + std::to_string(steepest(false)));
+}
+
 // Sand is blown over all that lies in it, but whoever has laid stones there keeps most of each free.
 void test_sand() {
     constexpr int kStones = 28, kInner = 10;
@@ -374,8 +459,9 @@ void test_frames() {
                 const float right = i % 2 ? 1.0f : -1.0f, down = i / 2 ? 1.0f : -1.0f;
                 const auto add = [&](Light& to, float across, float along) { to.add(floor, slab.x + right * across, slab.y + down * along); };
                 if (shape.notched) {
-                    add(lines, 0.2f, slab.tall - shape.frame - 0.6f), add(lines, slab.wide - shape.frame - 0.6f, 0.2f);
-                    add(fields, 3.2f, slab.tall - shape.frame - 0.6f), add(fields, slab.wide - shape.frame - 0.6f, 3.2f);
+                    const float in = shape.frame + (shape.thin > 0 ? 1.15f : 0.6f);  // of a thin line only the outline is there
+                    add(lines, 0.2f, slab.tall - in), add(lines, slab.wide - in, 0.2f);
+                    add(fields, 3.2f, slab.tall - in), add(fields, slab.wide - in, 3.2f);
                 } else {
                     add(lines, 2.5f, 5.6f), add(lines, 4.6f, 3.0f);
                     add(fields, 0.6f, 5.6f), add(fields, 4.6f, 0.6f);
@@ -500,6 +586,8 @@ int main() {
     test_painting();
     test_puddles();
     test_plates();
+    test_next_room();
+    test_next_sand();
     test_sand();
     test_pieces();
     test_slates();

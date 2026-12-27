@@ -20,6 +20,7 @@
 #include "view/models.h"
 #include "view/paint_box.h"
 #include "view/pieces.h"
+#include "view/prop_builder.h"
 #include "view/props.h"
 #include "view/village_models.h"
 #include "view/village_signs.h"
@@ -222,7 +223,10 @@ void test_hut() {
         const Extent size = extent_of(all);
         check(!all.empty() && size.left > left - 2 && size.right < left + 82 && size.back > kTop + 7 * kTile - 1 && size.front < before + 3, "it is no larger than its picture" + way + told(size));
         check(is_near(size.low, kLowerFloor, 0.1) && size.high > kLowerFloor + Hut::kHigh + 2 && size.high < kLowerFloor + Hut::kHigh + 7, "and as high as that" + way + told(size));
-        check(extent_of(bodies(props, Props::kOnLower, -1e6, 12 * kTile + 1)).front < behind + 3, "who stands between its pillars comes before those behind, and after those in the front" + way);
+        const std::vector<Corner> dark = bodies(props, Props::kOnLower, -1e6, 7 * kTile + 1), rest = bodies(props, Props::kOnLower, 7 * kTile + 1);
+        check(extent_of(bodies(props, Props::kOnLower, 7 * kTile + 1, 12 * kTile + 1)).front < behind + 3, "who stands between its pillars comes before those behind, and after those in the front" + way);
+        const auto in_way = [&](const Corner& corner) { return corner.x > left + 32 && corner.x < left + 48 && corner.z < kLowerFloor + Hut::kHigh - 7; };
+        check(std::any_of(dark.begin(), dark.end(), in_way) && std::none_of(rest.begin(), rest.end(), in_way), "and whoever goes in is seen before the dark in there" + way);
         check(!is_in_way(all, left + 33, left + 47, before - 8), "one can go in" + way);
         const Extent mat = extent_of([&] {
             std::vector<Corner> high;
@@ -493,13 +497,13 @@ void test_stalls() {
             for (const float y : {rug.top, rug.bottom}) {
                 float much = 0;
                 for (const RoomFire& light : lights) {
-                    const Lamp lamp = light.lamp(0);
+                    const Lamp lamp = light.lamp();
                     if (light.lower == lights[i].lower) much += lamp.arrive(x, y, static_cast<float>(light.z)).part * lamp.colour.green;
                 }
                 check(much > 0.10f && much < 0.40f, "it reaches the edge of the rug, and is weaker than any lamp: " + std::to_string(much));
             }
         }
-        check(lights[i].shape().half == 0 && lights[i].lamp(0).halo == 0, "and there is nothing to see of it");
+        check(lights[i].shape().half == 0 && lights[i].lamp().halo == 0, "and there is nothing to see of it");
     }
 }
 
@@ -566,6 +570,23 @@ void test_edges() {
     }
 }
 
+// In the lighter qualities a gap between two boards would be thinner than a pixel, and come and go with every step. So there is none.
+void check_joints(const std::vector<Corner>& lying, const Rectangle& place, bool along) {
+    constexpr double kStep = 0.05, kEdge = 1.5;
+    const double x = (place.left + place.right) / 2, y = (place.top + place.bottom) / 2;
+    int open = 0;
+    for (double at = (along ? place.top : place.left) + kEdge; at < (along ? place.bottom : place.right) - kEdge; at += kStep) {
+        const Vector here = along ? Vector{x, at, 0} : Vector{at, y, 0};
+        bool is_covered = false;
+        for (size_t i = 0; i + 3 < lying.size() && !is_covered; i += 4) {
+            const Extent face = extent_of({lying.begin() + static_cast<std::ptrdiff_t>(i), lying.begin() + static_cast<std::ptrdiff_t>(i + 4)});
+            is_covered = face.left <= here.x && face.right >= here.x && face.back <= here.y && face.front >= here.y && face.high > kLowerFloor + 0.6;
+        }
+        open += !is_covered;
+    }
+    check_same(open, 0, "places where one sees between its boards");
+}
+
 // One goes from west to east, and the other from north to south and on into the next room.
 void test_bridges() {
     Room room;
@@ -616,7 +637,51 @@ void test_bridges() {
             const Extent size = extent_of(lying);
             const auto lies_at = [](double edge, float said) { return std::fabs(edge - static_cast<double>(said)) < 2; };
             check(boards.lower && !lying.empty() && lies_at(size.left, place.left) && lies_at(size.right, place.right) && lies_at(size.back, place.top) && lies_at(size.front, place.bottom), "which lie where it says");
+            if (!fine) check_joints(lying, place, &boards != &props.boards[0]);
         }
+    }
+}
+
+// One that goes on in the room east of it, one that comes from the room west of it, and a long one from north to south
+void test_bridges_between_rooms() {
+    constexpr int kWide = 8, kDeep = 8, kLong = 20, kFirst = 26, kLast = 29;
+    Room room;
+    for (int i = 0; i < kWide * kDeep; i++) {
+        const int column = i % kWide, row = i / kWide, down = 76 + (row < 2 ? row : row < 6 ? 2 : row - 4);
+        room.put(Props::kLower, kColumns - kWide + column, 2 + row, column == 0 ? kFirst : 27 + column % 2, down);
+        room.put(Props::kLower, column, 2 + row, column == kWide - 1 ? kLast : 27 + column % 2, down);
+    }
+    for (int i = 0; i < kWide * kLong; i++) {
+        const int column = i % kWide, row = i / kWide;
+        room.put(Props::kLower, 12 + column, 10 + row, 30 + (column < 2 ? column : column < 6 ? 2 : column - 3), row == 0 ? 76 : row == kLong - 1 ? 79 : 77 + row % 2);
+    }
+    for (const bool seen_beside : {false, true}) {
+        Props props = room.look();
+        props.seen_beside = seen_beside;
+        PropBuilder builder(props);
+        while (builder.step()) {}
+        builder.finish();
+        // Where the posts are that stand closest to an edge, from there
+        const auto posts_at = [&](double edge) {
+            constexpr double kNear = 9;
+            std::vector<Corner> some;
+            for (const Corner& corner : bodies(props, Props::kOnLower)) {
+                if (corner.z > kLowerFloor + 11 && std::fabs(corner.x - edge) < kNear) some.push_back(corner);
+            }
+            const Extent all = extent_of(some);
+            return some.empty() ? 100 : (all.left + all.right) / 2 - edge;
+        };
+        const double west = posts_at(kLeft + kColumns * kTile), east = posts_at(kLeft);
+        if (seen_beside) check(is_near(west, 0, 0.6) && is_near(east, 100), "two rooms beside each other have one post on the edge between them");
+        else check(is_near(west, -3, 0.6) && is_near(east, 3, 0.6), "each room has a post at the edge if one never sees both for long");
+        // What stands where the northern end of the long one is said to be
+        std::vector<Corner> first;
+        for (const Corner& corner : bodies(props, Props::kOnLower, 9 * kTile, 9 * kTile + Props::kRow)) {
+            if (corner.x > kLeft + 12 * kTile && corner.x < kLeft + 20 * kTile && corner.z > kLowerFloor + 0.6) first.push_back(corner);
+        }
+        const double reach = extent_of(first).front - kTop - 10 * kTile;
+        check(!first.empty() && (seen_beside ? reach < 4 * kTile : reach > (kLong - 1) * kTile), "a long bridge is made of several bodies where the lens has to tell its ends apart");
+        check(props.boards.size() == 3, "and still has one place where people walk");
     }
 }
 
@@ -672,6 +737,7 @@ int main() {
     test_things();
     test_fences();
     test_bridges();
+    test_bridges_between_rooms();
     test_edges();
     test_gate();
     test_paints();

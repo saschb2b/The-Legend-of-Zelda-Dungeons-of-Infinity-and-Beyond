@@ -1,5 +1,7 @@
 // How the HD-2D view chooses its quality from the time that pictures took (view/quality_choice.h), and how large it draws for a screen
 // (view/fitting.h).
+#include <algorithm>
+
 #include "system_checks.h"
 #include "view/fitting.h"
 #include "view/quality_choice.h"
@@ -36,13 +38,18 @@ int begin(QualityChoice& choice, const Computer& computer, int window, Found fou
 }
 
 // Beside the game, which has nothing else than what was there at first: enough pictures for a verdict, with as many between two measured ones as the view has.
-void show(QualityChoice& choice, double seconds, double between = 1.0 / 60) {
+void show(QualityChoice& choice, double seconds, double between = 1.0 / 60, double beside = 0) {
     const Quality quality = choice.best();
     const int scale = choice.scale();
     for (int i = 0; i < QualityChoice::kSamples; i++) {
         for (int picture = 0; picture < 15; picture++) choice.pass(between);
-        choice.add(quality, scale, seconds);
+        choice.add(quality, scale, seconds, beside);
     }
+}
+
+// Pictures come too late for long enough to look for the reason.
+void come_late(QualityChoice& choice, double between = 1.0 / 20) {
+    for (int picture = 0; picture < 1500; picture++) choice.pass(between);
 }
 
 bool is(const QualityChoice& choice, Quality quality, int scale) { return choice.best() == quality && choice.scale() == scale; }
@@ -138,6 +145,19 @@ void test_put_off() {
     choice.put_off();
     check(is(choice, kMedium, 4) && !choice.wants_time(), "nobody waits for them now");
     check(choice.take_news(found) && found == Found{4, kHigh, 0, -1}, "the next start does");
+
+    // So it goes on a PC with a fast chip, whose driver takes a tenth of a second for each shader.
+    const Computer fast{0.001};
+    choice.switch_on({});
+    choice.be_careful(true);
+    choice.begin(4);
+    check(is(choice, kLow, 4), "where a shader takes long the first start begins with the fewest");
+    choice.judge(kLow, 4, fast.takes(kLow, 4));
+    check(choice.best() == kHigh, "finds out that there is time for more");
+    choice.put_off();
+    check(is(choice, kLow, 4) && choice.take_news(found) && found == Found{4, kHigh, 0, -1}, "and leaves that to the second one");
+    check(begin(choice, fast, 4, found) == 1 && choice.best() == kHigh && choice.take_news(found) && found == Found{4, kBest, 0, -1}, "which has it");
+    check(begin(choice, fast, 4, found) == 1 && choice.best() == kBest && choice.take_news(found) && found == Found{4, kBest, 4, 0}, "and the third one the finest");
 }
 
 // Beside the game, where a village asks for more than the title
@@ -302,6 +322,150 @@ void test_own_choice() {
     check(choice.best() == kMedium, "then the program knows how much of that there is time for");
 }
 
+constexpr double kThird = 1.0 / 3, kQuarter = 0.25;  // of the window, around the game's picture on a screen that is higher than wide, and on a square one
+constexpr double kTall = 1.5;                          // times the game's picture is that screen
+
+// A window of another shape than the game's picture
+void test_around() {
+    QualityChoice choice;
+    Found found{4, kHigh, 4, 0};
+    begin(choice, {0.002}, 4, found);
+    check(is(choice, kHigh, 4) && choice.has_time_around(kTall), "at first it shows what lies around the game's picture");
+    show(choice, 0.009, 1.0 / 60, kThird);
+    check(choice.has_time_around(kTall), "as long as there is time for all of it");
+    come_late(choice);
+    check(choice.wants_time(), "where pictures come too late it looks for the reason");
+    show(choice, 0.014, 0.050, kThird);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kTall) && choice.take_change(), "then that goes first, and the game's picture keeps all it has");
+    check(choice.take_news(found) && found == Found{4, kHigh, 4, QualityChoice::kRests, true}, "which is kept for the next start");
+    come_late(choice);
+    show(choice, 0.014, 0.050, kThird);
+    check(is(choice, kHigh, 4), "nothing else goes while that is still to be seen");
+    come_late(choice);
+    show(choice, 0.014, 0.050);
+    check(choice.best() < kHigh && !choice.has_time_around(kTall), "but if it is too slow without it, too");
+
+    choice.switch_on(found);
+    choice.begin(4);
+    check(!choice.has_time_around(kTall), "the next start begins without it");
+    for (int start = 0; start < QualityChoice::kRests; start++) choice.switch_on(found), found.rests = std::max(found.rests - 1, 0);
+    check(choice.has_time_around(kTall), "after some of them it is tried again");
+    choice.switch_on({4, kHigh, 4, 3, true});
+    choice.begin(4);
+    begin(choice, {0.001});
+    choice.begin(6);
+    check(choice.has_time_around(kTall), "and in another window");
+
+    choice.switch_on({});
+    choice.begin(4, 3);
+    begin(choice, {0.002});
+    come_late(choice);
+    show(choice, 0.014, 0.050, kThird);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kTall) && !choice.take_news(found), "it also goes first where the player has chosen the quality");
+}
+
+// The same where every second picture of the screen is the best that there is time for
+void test_around_on_weak_chips() {
+    constexpr double kEverySecond = 1.0 / 30, kEveryThird = 1.0 / 20;  // of the pictures that the screen could show
+    const auto after = [&](const Found& found, double seconds, double between, double beside) {
+        QualityChoice choice;
+        choice.switch_on(found);
+        choice.begin(found.scale);
+        come_late(choice, between);
+        show(choice, seconds, between, beside);
+        return choice;
+    };
+    QualityChoice choice = after({3, kLow, 1, 3}, 0.024, kEverySecond, kQuarter);
+    check(is(choice, kLow, 1) && choice.has_time_around(kTall), "what lies around the game's picture stays where that would come no sooner alone");
+    choice = after({3, kLow, 1, 3}, 0.013, kEverySecond, kQuarter);
+    check(!choice.has_time_around(kTall), "it goes where the game's picture alone would be in time for every one");
+    choice = after({3, kLow, 1, 3}, 0.036, kEveryThird, kQuarter);
+    check(!choice.has_time_around(kTall), "and where not even every second one is in time with it");
+
+    choice = after({3, kLow, 3, 3}, 0.030, kEverySecond, kQuarter);
+    check(is(choice, kLow, 2) && choice.has_time_around(kTall), "the game's picture gets as coarse as it would alone");
+    come_late(choice, kEverySecond);
+    show(choice, 0.016, kEverySecond, kQuarter);
+    check(is(choice, kLow, 1) && choice.has_time_around(kTall), "down to a single pixel for one of the game");
+    choice = after({3, kLow, 2, 3}, 0.013, kEverySecond, kQuarter);
+    check(is(choice, kLow, 2) && !choice.has_time_around(kTall), "but never coarser than that");
+
+    choice = after({4, kHigh, 4, 3}, 0.018, kEverySecond, kThird);
+    check(is(choice, kMedium, 4) && choice.has_time_around(kTall), "another quality, too, is the one that there would be time for alone");
+    choice = after({4, kHigh, 4, 3}, 0.030, kEverySecond, kThird);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kTall), "and what lies around goes before that has to be a lower one");
+}
+
+// Where a large screen has time for more pixels
+void test_around_in_fine_pictures() {
+    QualityChoice choice;
+    choice.switch_on({9, kHigh, 7, 3});
+    choice.begin(9);
+    come_late(choice);
+    show(choice, 0.014, 0.050, kThird);
+    check(is(choice, kHigh, 5) && choice.has_time_around(kTall), "what is finer than the plain scale goes before what lies around the game's picture");
+    come_late(choice);
+    show(choice, 0.030, 0.050, kThird);
+    check(is(choice, kHigh, 4) && choice.has_time_around(kTall), "all of it, and the quality stays");
+    come_late(choice);
+    show(choice, 0.014, 0.050, kThird);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kTall), "after that the rest goes as in every other window");
+}
+
+// The game's picture has a third of a phone that is held upright. What it takes alone the first page knows (title_time.h).
+void test_around_at_the_start() {
+    constexpr double kUpright = 2.96, kAcross = 1.67;
+    const auto after = [](const Computer& computer, const Found& found, double larger, int own = 0) {
+        QualityChoice choice;
+        choice.switch_on(found);
+        choice.begin(6, own);
+        while (choice.wants_time()) choice.judge(choice.best(), choice.scale(), computer.takes(choice.best(), choice.scale()), larger);
+        return choice;
+    };
+    const Found known{6, kHigh, 4, 3}, open{6, kHigh, 4, 0};  // The second one tries something better.
+    QualityChoice choice = after({0.0015}, known, kUpright);
+    check(is(choice, kHigh, 4) && choice.has_time_around(kUpright), "a fast phone shows all that there is around the game's picture");
+    choice = after({0.0030}, known, kUpright);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kUpright), "where there is only time for the game's picture nobody ever sees it");
+    check(choice.has_time_around(kTall), "but in another window, where it is less");
+    Found found;
+    check(choice.take_news(found) && !found.alone, "every start asks that anew");
+    choice = after({0.0045}, known, kAcross);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kAcross), "it costs the game's picture nothing: that keeps its quality");
+    choice = after({0.0030}, known, 0);
+    check(choice.has_time_around(kUpright), "where the title is as large as the window that says nothing about it");
+    choice = after({0.0060}, {6, kMedium, 0, 3}, kTall, 3);
+    check(is(choice, kHigh, 4) && !choice.has_time_around(kTall), "if the player wants more than there is time for, that comes alone");
+
+    // In a window of 8:9 half as much again is to be seen. Who has time for the game's picture has time for that as well.
+    for (double light = 0.0005; light < 0.02; light *= 1.07) {
+        choice = after({light}, known, kTall);
+        const double alone = Computer{light}.takes(choice.best(), choice.scale());
+        check(alone > QualityChoice::kMost || choice.has_time_around(kTall), "there are bars beside a picture that takes " + std::to_string(alone * 1000) + " ms");
+    }
+
+    const auto better = [&](double light, double larger) { return after({light}, open, larger); };
+    check(better(0.0015, 0).best() == kBest && better(0.0009, 0).scale() > 4, "a fast computer gets the best quality, or more pixels");
+    choice = better(0.0015, kTall);
+    check(is(choice, kHigh, 5) && choice.has_time_around(kTall), "but not where it would lose what lies around the game's picture for that");
+    choice = better(0.0009, kTall);
+    check(choice.best() == kBest && choice.has_time_around(kTall), "a faster one has time for both");
+    choice = better(0.0015, 9);
+    check(choice.best() == kBest && !choice.has_time_around(9), "and where there is no time for it anyway it holds up nothing");
+    for (double light = 0.0002; light < 0.02; light *= 1.07) {
+        for (const double larger : {kTall, kAcross, kUpright}) {
+            // What the last start has found the next one has as well.
+            choice = after({light}, known, larger);
+            const bool goes_on = choice.has_time_around(larger);
+            choice = after({light}, open, larger);
+            check(choice.has_time_around(larger) == goes_on, "what lies around comes or goes from one start to the next");
+            choice.take_news(found);
+            choice = after({light}, found, larger);
+            check(choice.has_time_around(larger) == goes_on, "or two starts later");
+        }
+    }
+}
+
 // Where every shader means a long wait
 void test_careful() {
     QualityChoice choice;
@@ -314,6 +478,54 @@ void test_careful() {
     choice.switch_on({4, kHigh, 4, 0});
     choice.begin(4);
     check(choice.best() == kHigh, "and one that is known has them already");
+}
+
+// Its chip was measured while the original game came (view/chip_test.h).
+void test_expected() {
+    QualityChoice choice;
+    Found found;
+    choice.switch_on({});
+    choice.be_careful(true);
+    choice.expect(kHigh);
+    choice.begin(4);
+    check(choice.wants_time() && choice.best() == kHigh, "a computer that nobody knows begins with what its chip should have time for");
+    check(choice.take_news(found, true) && found == Found{4, kHigh, 0, -1}, "if the player leaves before that is measured the next start begins with it, too");
+    check(begin(choice, {0.001}) == 1 && choice.best() == kHigh && choice.take_news(found) && found == Found{4, kBest, 0, -1}, "the best one comes with the next start");
+    choice.switch_on({});
+    choice.expect(kHigh);
+    choice.begin(4);
+    check(begin(choice, {0.007}) == 2 && choice.best() == kMedium, "if there is no time for it after all it goes");
+    choice.switch_on({});
+    choice.expect(kMedium);
+    choice.begin(4);
+    check(begin(choice, {0.003}) == 2 && choice.best() == kHigh, "and what was expected too low gets more in the same start");
+    choice.switch_on({4, kLow, 4, 0});
+    choice.expect(kHigh);
+    choice.begin(4);
+    check(choice.best() == kLow, "who is known already begins as the last start has ended");
+    choice.switch_on({});
+    choice.expect(kHigh);
+    choice.switch_on({});
+    choice.begin(4);
+    check(choice.best() == kLow, "and nobody expects anything of another start");
+}
+
+// Somebody else covers the program, and a phone may end it there.
+void test_leaving() {
+    QualityChoice choice;
+    Found found;
+    begin(choice, {0.001}, 4, {});
+    choice.take_news(found);
+    check(!choice.take_news(found, true) && found == Found{4, kBest, 0, -1}, "what was put off has been written already");
+    choice.switch_on(found);
+    choice.begin(4);
+    check(choice.take_news(found) && found == Found{4, kHigh, 0, QualityChoice::kRests}, "something better is only tried");
+    check(choice.take_news(found, true) && found == Found{4, kBest, 0, -1}, "that somebody leaves in the middle of it says nothing about it, so the next start tries it again");
+    check(choice.take_news(found) && found == Found{4, kHigh, 0, QualityChoice::kRests} && !choice.take_news(found), "but if the player comes back all is as before");
+    begin(choice, {0.001});
+    check(choice.take_news(found, true) && found == Found{4, kBest, 4, 0} && !choice.take_news(found, true), "and once it is known it is known");
+    choice.begin(4, 1);
+    check(!choice.take_news(found, true), "what the player wants is not written as found");
 }
 
 // Where the processor draws
@@ -330,6 +542,7 @@ void test_no_chip() {
     QualityChoice choice;
     choice.do_without_chip();
     choice.switch_on({});
+    choice.expect(kHigh);
     choice.begin(4);
     check(choice.best() == kLow, "without a chip it begins with the smallest");
     begin(choice, {0.0001});
@@ -397,7 +610,13 @@ int main() {
     test_weak_computer();
     test_weakest_computer();
     test_own_choice();
+    test_around();
+    test_around_on_weak_chips();
+    test_around_in_fine_pictures();
+    test_around_at_the_start();
     test_careful();
+    test_expected();
+    test_leaving();
     test_no_chip();
     test_hold();
     test_sizes();

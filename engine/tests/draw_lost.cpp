@@ -18,7 +18,7 @@ struct Tester {
     Graphics graphics;
     Failures failures;
     Pixels chequered{kSide, kSide, {}};
-    int picture = 0, smaller = 0, small = 0, strips = 0, later = 0, block = 0, mesh = 0, shader = 0, variant = 0, saved = 0;
+    int picture = 0, smaller = 0, small = 0, strips = 0, later = 0, block = 0, mesh = 0, net = 0, shader = 0, variant = 0, saved = 0;
 
     std::vector<uint32_t> pixels(int surface, int width, int height) {
         std::vector<uint32_t> result(static_cast<size_t>(width) * static_cast<size_t>(height));
@@ -48,6 +48,7 @@ struct Tester {
             graphics.set_stage(graphics.find_sampler(one, "Other"), small, Graphics::kRepeated);
             draw(picture, one == shader ? 0.0f : 10.0f, 20);
             if (one == shader) graphics.draw_mesh(mesh, 1, 1, picture);
+            else graphics.draw_mesh(net, 0, 4, picture);
         }
         graphics.set_shader(-1);
         return pixels(0, kWindow, kWindow);
@@ -75,6 +76,12 @@ struct Tester {
         const auto corner = [](float x, float y) { return Corner{x, y, 0, kWhite, x / 64, y / 64}; };
         const Corner two[8] = {corner(0, 0), corner(64, 0), corner(64, 64), corner(0, 64), corner(20, 20), corner(30, 20), corner(30, 33), corner(20, 33)};
         mesh = graphics.add_mesh(two, 2);
+        std::vector<Corner> four;  // side by side, so they have corners in common
+        for (int i = 0; i < 4; i++) {
+            const float x = 34 + static_cast<float>(i) * 7;
+            for (const Corner& one : {corner(x, 40), corner(x + 7, 40), corner(x + 7, 55), corner(x, 55)}) four.push_back(one);
+        }
+        net = graphics.add_mesh(four.data(), 4);
 
         const char* const places = "attribute vec3 in_Position; attribute vec2 in_TextureCoord; uniform mat4 gm_Matrices[5]; varying vec2 place;"
                                    " void main() { place = in_TextureCoord; gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }";

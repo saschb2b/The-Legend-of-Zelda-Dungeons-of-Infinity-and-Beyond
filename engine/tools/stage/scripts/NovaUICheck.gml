@@ -13,6 +13,7 @@ function NovaUI_Check() {
     NovaUI_Init();
     global.NovaChecks = {count: 0, wrong: 0};
     NovaUI_CheckMarks();
+    NovaUI_CheckLiftedButtons();
     NovaUI_CheckLines();
     NovaUI_CheckPages();
     NovaUI_CheckBreaks();
@@ -25,6 +26,7 @@ function NovaUI_Check() {
     NovaUI_CheckOver();
     NovaUI_CheckHearts();
     NovaUI_CheckHeartRows();
+    NovaUI_CheckCounted();
     NovaUI_CheckBehind();
     NovaUI_CheckPageButtons();
     NovaUI_CheckHints();
@@ -34,6 +36,7 @@ function NovaUI_Check() {
     NovaUI_CheckTags();
     NovaUI_CheckWares();
     NovaUI_CheckNotes();
+    NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
@@ -46,15 +49,36 @@ function NovaUI_CheckMarks() {
         ["It costs 50 rupees.", "It costs {50 rupees}."],
         ["1 rupee", "{1 rupee}"],
         ["Many rupees", "Many rupees"],
-        ["Press the action button.", "Press the {@action}."],
+        ["Press the action button.", "Press {@action}."],
+        ["The Action button opens it.", "{@action} opens it."],
+        ["Bathe action button", "Bathe {@action}"],
         ["Hold sword button to charge.", "Hold {@sword} to charge."],
-        ["Hold sword\nbutton to charge.", "Hold {@sword}\nto charge."],
+        ["Hold sword\nbutton to charge.", "Hold\n{@sword} to charge."],
+        ["Lights them with the\naction button.", "Lights them with\n{@action}."],
+        ["Lights them with\nthe action button. Try", "Lights them with\n{@action}. Try"],
+        ["Hold the action\nbutton while moving.\nAnd", "Hold\n{@action} while moving.\nAnd"],
         ["Bow, bombs and Bow", "{Bow}, {bombs} and {Bow}"],
         ["Oh No! You have been cursed!\nEffect: The map is hidden.", "Oh No! You have been {cursed}!\n{Effect:} The map is hidden."],
         ["You are now uncursed.", "You are now uncursed."],
         ["", ""],
     ];
     for (var i = 0; i < array_length(texts); i++) NovaUI_CheckThat("marks in \"" + texts[i][0] + "\"", NovaMessage_Mark(texts[i][0]), texts[i][1]);
+}
+
+// A button goes up to the words before it, where that has room, leaves no gap and does not leave its page
+function NovaUI_CheckLiftedButtons() {
+    var texts = [
+        ["walking up to them and pressing/{@action}.", "walking up to them and pressing {@action}./"],
+        ["You can run by holding/{@action} while moving.", "You can run by holding {@action}/while moving."],
+        ["Helps you see in the dark./Lights torches with/{@action}./Try it.", "Helps you see in the dark./Lights torches with {@action}.//Try it."],
+        ["Lights torches with/{@action}./Try it.", "Lights torches with/{@action}./Try it."],
+        ["one/two/three/{@action} is four", "one/two/three/{@action} is four"],
+        ["A line that already has as many words as it can hold/{@action} it.", "A line that already has as many words as it can hold/{@action} it."],
+        ["{@action} it.", "{@action} it."],
+    ];
+    for (var i = 0; i < array_length(texts); i++) {
+        NovaUI_CheckThat("buttons of \"" + texts[i][0] + "\"", string_join_ext("/", NovaMessage_LiftButtons(string_split(texts[i][0], "/"), NovaMessageLine * 1.05)), texts[i][1]);
+    }
 }
 
 // Lines never get wider than they may, no word gets lost, and a mark that a line breaks goes on in the next one
@@ -420,6 +444,33 @@ function NovaUI_CheckKnown() {
     global.NovaKnown = was;
 }
 
+// What lies in the slot is counted there: its counter goes softly and comes back, and one that was not there yet does not come for it
+function NovaUI_CheckCounted() {
+    var equipped = global.Inventory.SlotEquiped, item = global.Inventory.Bags[0].Slots[0], was = item.ItemClass, bombs = NovaStatusPart.Bombs - NovaStatusPart.Rupees;
+    global.Inventory.SlotEquiped = [0, 0];
+    with (oRender) {
+        var status = NovaStatus_New();
+        status.seen = true;
+        status.passed = 7;
+        for (var i = 0; i < NovaStatusPart.Count; i++) status.parts[i] = 1;
+        var held = [ItemClass.Boomerang, ItemClass.Bombs, ItemClass.Bombs, ItemClass.Bombs, ItemClass.Boomerang, ItemClass.Boomerang], there = [1, 0.5, 0, 0, 0.5, 1];
+        for (var i = 0; i < array_length(held); i++) {
+            item.ItemClass = held[i];
+            var counters = NovaStatus_ReadCounters(status, 6);
+            NovaUI_CheckThat("the counter of bombs in picture " + string(i), counters[bombs].part, there[i]);
+            NovaUI_CheckThat("whether it moves in picture " + string(i), counters[bombs].goes, there[i] == 0.5);
+            NovaUI_CheckThat("the counter of arrows in picture " + string(i), counters[bombs + 1].part, 1);
+        }
+        item.ItemClass = ItemClass.Bombs;
+        status.parts[NovaStatusPart.Bombs] = 0.5;
+        NovaUI_CheckThat("the counter of the first bombs in the slot", NovaStatus_ReadCounters(status, 6)[bombs].part, 0);
+        item.ItemClass = ItemClass.Boomerang;
+        NovaUI_CheckThat("the counter of the first bombs in the bag", NovaStatus_ReadCounters(status, 6)[bombs].part, 0.5);
+    }
+    item.ItemClass = was;
+    global.Inventory.SlotEquiped = equipped;
+}
+
 // Its picture goes down and comes up again as long as "Status" was used less than twice
 function NovaUI_CheckStick() {
     var was = Known;
@@ -525,4 +576,15 @@ function NovaUI_CheckNotes() {
         }
         NovaUI_CheckThat("words of notes " + string(way), string_replace_all(told, " ", ""), string_replace_all(words, " ", ""));
     }
+}
+
+// What a script draws behind the buttons of a phone, and after it, stays where its page is
+function NovaUI_CheckBeyond() {
+    NovaUI_Begin(10, 20, 2);
+    var place = matrix_get(matrix_world);
+    NovaHD_GoBeyond(true);
+    NovaUI_CheckThat("the page's place behind the buttons", matrix_get(matrix_world), place);
+    NovaHD_GoBeyond(false);
+    NovaUI_CheckThat("the page's place after that", matrix_get(matrix_world), place);
+    NovaUI_End();
 }

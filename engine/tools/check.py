@@ -23,7 +23,7 @@ from fnmatch import fnmatch
 from itertools import zip_longest
 from pathlib import Path
 
-from scene import every_picture
+from scene import every_picture, fill_memory
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACES = [Path(p) for p in (os.environ.get('BEYOND_REFERENCE'), ROOT / '.build/reference', ROOT.parent / 'own-reference') if p]
@@ -170,6 +170,7 @@ def run(reference, program, name, keep, more, limit, options):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('names', nargs='*', help='cases, or how their names begin')
     parser.add_argument('--program', type=Path, default=ROOT / '.build/plain/beyond')
