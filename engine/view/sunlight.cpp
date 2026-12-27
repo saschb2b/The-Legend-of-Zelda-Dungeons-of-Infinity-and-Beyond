@@ -46,7 +46,7 @@ float Sunlight::through(float at_x, float at_y, float at_z) const {
         const float way_x = at_x + across * at_z - pane.x, way_y = at_y + down * at_z - pane.y;
         const float aside = way_x * pane.turn[0] + way_y * pane.turn[1], below = way_x * pane.turn[2] + way_y * pane.turn[3];
         if (pane.z + below * pane.rise < at_z) continue;
-        if (style >= RoomWindow::kBroken) {
+        if (RoomWindow::has_leaves(style)) {
             // Between the leaves
             most = std::max(most, 0.6f * smooth(1.2f - std::hypot(aside / shape.half, below / shape.tall)));
             continue;

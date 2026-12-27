@@ -35,6 +35,31 @@ constexpr Style slabs(uint32_t colour) {
     return to;
 }
 
+// Slabs that lie flush and are polished: light belongs to them, so all that is their own is quiet. Their joints are hairlines, and what one sees from
+// afar are the fields of those that came together.
+constexpr Style polished(uint32_t colour) {
+    Style to = slabs(colour);
+    Style::Laying& laying = to.laying;
+    laying.gap = 0.03f, laying.uneven = 0.25f, laying.aside = 0.05f, laying.chipped = 0, laying.round = 0.30f, laying.broken = 0.4f, laying.lift = 0, laying.tilt = 0;
+    Style::Shape& shape = to.shape;
+    shape.bevel = 0.45f, shape.deep = 0.02f, shape.dome = 0, shape.rough = 0, shape.wobble = 0.05f, shape.cracked = 0.03f;
+    Style::Tint& tint = to.tint;
+    tint.rim = 0, tint.shade = 0.09f, tint.tones = 0.012f, tint.hues = 0.006f, tint.grain = 0.35f, tint.trodden = 0.10f, tint.edges = 0.17f, tint.reach = 48;
+    tint.fields = 0.09f, tint.field = 72, tint.swapped = 0.02f;
+    to.gloss = 0.60f, to.polish = 0.32f, to.open = 0.8f;
+    to.carries = {0.34f, 0.34f, 0.44f, 1};
+    return to;
+}
+
+// The red tiles of two halls, with an ornament laid into each as a thin line
+constexpr Style tiles(uint32_t colour, uint32_t joint_dark, uint32_t joint_light) {
+    Style to = polished(colour);
+    to.shape.frame = 1.35f, to.shape.notched = true, to.shape.thin = 0.45f, to.tint.band = 0.38f;
+    to.joint = {joint_dark, joint_light, -0.03f, 0.01f, 0.22f, true, 0, 0.42f};  // broad, and polished with the tiles
+    to.laying.way = Style::kDrawn, to.laying.gap = -0.30f;  // they stand two pixels apart
+    return to;
+}
+
 // Round ones, set in earth
 constexpr Style cobbles(uint32_t colour) {
     Style to = stones(colour);
@@ -118,9 +143,10 @@ constexpr Style cloth(Style::Sort sort, const Style::Weave& weave) {
 
 // The carpets of all areas
 constexpr Style::Weave kRed{0x70343a, 0x4a1c20, 0x8a4840, 0x8c6334, 0.6f};
+constexpr Style::Weave kWine{0x944843, 0x612422, 0x8f443c, 0x74322e, 0, false, false, 1};  // brick red in the cold light of a storm, and all of it tone in tone
 constexpr Style::Weave kDusk{0x45435f, 0x553a62, 0xc58c44, 0xc8944a, 0.6f, false, true};
 constexpr Style::Weave kWeaves[Style::kAreas] = {
-    kRed, kRed, kRed, {0x6a613e, 0x483f28, 0x8a7d58, 0x8f8160, 0}, kRed, kRed,
+    kWine, kRed, kRed, {0x6a613e, 0x483f28, 0x8a7d58, 0x8f8160, 0}, kRed, kRed,
     {0x6b3233, 0x4a2425, 0x84473f, 0x85623c, 0.5f}, {0x504f4e, 0x3c3b3b, 0x6f7560, 0x68745a, 0}, {0x44598f, 0x34466f, 0x6f8bab, 0x8f949c, 0.6f},
     {0x35603a, 0x29492d, 0x6b8a60, 0x9a6b4a, 0.6f}, {0x4b4c60, 0x393a4b, 0x6b6a75, 0x63646e, 0.7f}, {0x71343a, 0x4c2428, 0x8d5355, 0x8f8f96, 0.8f},
 };
@@ -130,18 +156,14 @@ constexpr Style make(int kind) {
     switch (kind) {
         // The game's floors, area by area. Slate slabs, small light ones between large dark ones with a light ring
         case Style::kCastle:
-            to = slabs(0x667c83);
+            // Slate in two sorts, with a strip of the light one in each slab of the dark one
+            to = polished(0x637c83);
             to.laying.inlaid = 1.1f;
-            to.tint.hues = 0.02f, to.tint.full = kPale, to.tint.own = 2.2f, to.tint.tones = 0.05f;
-            to.shape.ring = 2.3f, to.tint.band = 0.22f;
-            to.joint.dark = 0x3a4f55, to.joint.light = 0x5e7479;
+            to.tint.full = kPale, to.tint.own = 0.8f;
+            to.shape.ring = 2.5f;
+            to.joint = {0x546a72, 0x5c737a, -0.02f, 0, 0.10f, true, 0};
             return to;
-        // Rose tiles with a notched frame
-        case Style::kRose:
-            to = slabs(0x855858);
-            to.shape.frame = 1.6f, to.shape.notched = true, to.tint.band = 0.36f, to.tint.hues = 0.025f;
-            to.joint.dark = 0x553938, to.joint.light = 0x7c5a57;
-            return to;
+        case Style::kRose: return tiles(0x905e5e, 0x6b4545, 0x7a5150);
         case Style::kCellar:
             to = cobbles(0x566d7b);
             to.tint.full = 1.15f;  // what grows in its joints takes some of it
@@ -247,17 +269,16 @@ constexpr Style make(int kind) {
             to.tint.line = 0.30f, to.tint.tones = 0.06f, to.tint.hues = 0.015f;
             to.joint = {0x2c1213, 0x4a2322, -0.80f, 0.14f, 0.30f, false, 0};
             return to;
-        // Wine red tiles with a notched frame, and others whose corners are cut off by lines
+        // The castle's in a darker red. They do not carry light yet. In others a line lies across each corner.
         case Style::kMarble:
-            to = marble(0x5e2d2d);
-            to.laying.way = Style::kDrawn, to.laying.gap = -0.10f;
-            to.shape.frame = 1.3f, to.shape.notched = true, to.tint.band = 0.52f, to.tint.clouds = 0.20f;
-            to.joint = {0x3c1c1e, 0x5c3032, -0.22f, 0.04f, 0.45f, false, 0};
+            to = tiles(0x643030, 0x462223, 0x572c2d);
+            to.tint.band = 0.46f;
+            to.carries = {};
             return to;
         case Style::kInlaid:
             to = make(Style::kMarble);
             to.tint.colour = 0x482424;
-            to.shape.frame = 1.1f, to.shape.notched = false, to.shape.cornered = true, to.tint.band = 0.80f;
+            to.shape.frame = 1.1f, to.shape.notched = false, to.shape.cornered = true, to.tint.band = 0.70f;
             return to;
         // Slate, laid like the scales of a fish
         case Style::kScales:

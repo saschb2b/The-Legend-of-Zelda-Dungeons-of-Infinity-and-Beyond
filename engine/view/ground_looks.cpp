@@ -8,6 +8,7 @@
 #include "view/cells.h"
 #include "view/ground_form.h"
 #include "view/ground_pieces.h"
+#include "view/ground_rain.h"
 #include "view/ground_soft.h"
 
 namespace beyond {
@@ -67,10 +68,12 @@ float inside_frame(float across, float down, const Slab& slab, float edge, const
         in = std::min({in, std::max(beside, below) - kSquare, std::max(across - kSquare, below - kSquare), std::max(down - kSquare, beside - kSquare)});
     }
     if (shape.cornered) {
-        // Down from the frame, and then slantwise to its side
-        constexpr float kThick = 0.5f, kFrom = 2.5f, kBend = 4.4f;
+        // Down from the frame, and then slantwise to its side. Of thin ones only the middle counts.
+        constexpr float kFrom = 2.5f, kBend = 4.4f;
+        const float thick = shape.thin > 0 ? 0 : 0.5f;
+        if (shape.thin > 0) in = std::fabs(edge - 0.5f * shape.frame);
         const float upright = std::hypot(across - kFrom, std::max(kBend - down, 0.0f)), slanted = std::max(std::fabs(0.56f * (across - kFrom) + 0.83f * (down - kBend)), kFrom - across);
-        in = std::min({in, upright - kThick, slanted - kThick});
+        in = std::min({in, upright - thick, slanted - thick});
     }
     return in;
 }
@@ -126,8 +129,10 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
             }
             break;
         }
-        case Style::kCloth: return shade_cloth(here, grit_, style, 0);
-        case Style::kHem: return shade_cloth(here, grit_, style, mark_at(here));
+        case Style::kCloth: case Style::kHem:
+            texel = shade_cloth(here, grit_, style, style.sort == Style::kHem ? mark_at(here) : 0);
+            if (!ground_.drips.empty()) lay_rain(rain_at(here, ground_.drips), true, texel);
+            return texel;
         case Style::kKerb: {
             float votes[kKerbPieces] = {};
             weigh(here, votes);
@@ -142,6 +147,7 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
     // Of a border three quarters stay free, and of tiles most. On grey ones it is only dust, or they would have yellow veins.
     if (style.sandy) blow_sand(here, texel, style.sort == Style::kKerb ? 0.75f : 0.40f, style.sort == Style::kKerb ? 0.35f : 0.80f);
     flood(here, style, texel);
+    if (!ground_.drips.empty()) lay_rain(rain_at(here, ground_.drips), style.sort == Style::kKerb, texel);  // between a wall and a carpet a border would only be a line that shines
     // It is darker right beside a carpet.
     if (here.cloth > -1.5f) texel.darken(1 - 0.36f * soft_step(-1.5f, 0, here.cloth));
     if (here.cloth > -kTassel) {
@@ -176,14 +182,15 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     texel.high = slab.lift + across * slab.tilt_across + down * slab.tilt_down + shape.dome * broad * std::max(1 - square(across) * slab.falls_across - square(down) * slab.falls_down, 0.0f) +
         shape.rough * (0.7f * wide + 0.3f * rough) * (1 - 0.4f * here.walked);
     if (shape.fold > 0) texel.high -= shape.fold * std::fabs(slab.ridge.at(here.at_x, here.at_y));
-    float bright = 1 + 0.045f * wide + 0.035f * rough + 0.025f * here.fine + 0.04f * here.blotch;
+    float bright = 1 + tint.grain * (0.045f * wide + 0.035f * rough + 0.025f * here.fine + 0.04f * here.blotch);
     if (edge < 1.3f * bevel) {
         const float in = edge / bevel;
         texel.high -= shape.deep * square(1 - std::min(in, 1.0f));
         bright += tint.rim * broad * worn * bell((in - 0.55f) * (1 / 0.75f));
     }
     if (edge < 0.45f) bright *= 1 - tint.shade * worn * (1 - edge * (1 / 0.45f));
-    texel.gloss = style.gloss + style.polish * here.walked + (is_wood ? 0.04f : 0.10f) * wide * (1 - style.gloss);
+    const float feet = style.open > 0 ? std::max(here.walked, style.open * soft_step(3, 16, here.near)) : here.walked;
+    texel.gloss = style.gloss + style.polish * feet + (is_wood ? 0.04f : 0.10f) * wide * (1 - style.gloss);
     Paint colour = slab.colour;
     if (is_wood) {
         bright += 0.07f * wide + 0.05f * rough;
@@ -199,14 +206,24 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     if (shape.frame > 0) {
         // It stands out a little, and a groove runs along it.
         const float in = shape.notched || shape.cornered ? inside_frame(std::fabs(across), std::fabs(down), slab, edge, shape) : edge - shape.frame;
-        const float out = 1 - soft_step(-0.25f, 0.25f, in), groove = bell((in - 0.35f) * 2);
-        bright *= (1 + tint.band * out) * (1 - 0.14f * groove);
-        texel.high += 0.10f * out - 0.08f * groove;
+        if (shape.thin > 0) {
+            bright *= 1 + tint.band * bell(in / shape.thin);  // laid in, and flush
+        } else {
+            const float out = 1 - soft_step(-0.25f, 0.25f, in), groove = bell((in - 0.35f) * 2);
+            bright *= (1 + tint.band * out) * (1 - 0.14f * groove);
+            texel.high += 0.10f * out - 0.08f * groove;
+        }
     }
     if (shape.ring > 0 && slab.is_dark) {
-        const float much = 1 - soft_step(0.25f, 0.70f, std::fabs(edge - shape.ring));
-        bright *= 1 + tint.band * much;
-        texel.high += 0.10f * much;
+        colour = mixed(colour, slab.strip, 1 - soft_step(0.25f, 0.70f, std::fabs(edge - shape.ring)));
+    }
+    float dull = style.open > 0 ? 0.5f - 0.5f * soft_step(0.05f, 0.45f, edge) : 0;  // Else every joint would be a bright line below a lamp.
+    if (slab.is_cracked) {
+        // From the edge to a third of it, a little bent, and no darker than a joint. One like a star would be a place for a bomb.
+        const float along = across * -slab.ridge.down + down * slab.ridge.across, off = std::fabs(slab.ridge.at(here.at_x, here.at_y) + 0.35f * wide + 0.12f * rough);
+        const float much = (1 - soft_step(0.10f, 0.32f, off)) * soft_step(0.5f, 1.6f, along);
+        bright *= 1 - 0.5f * tint.shade * much;
+        dull = std::max(dull, 0.5f * much);
     }
     if (shape.disc > 0) {
         // Light falls on its rim from above, and each corner of the stone has a notch.
@@ -222,8 +239,9 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
         bright *= 1 + tint.line * much;
     }
     const float dirt = here.dirt();
-    bright *= (1 - 0.10f * dirt * (1 + 0.5f * rough)) * (1 + 0.13f * here.walked);
-    texel.gloss *= 1 - 0.55f * dirt;
+    const float edges = tint.reach > 20 ? soft_step(0, 1, 1 - here.near / tint.reach) * (1 - 0.6f * here.walked) : dirt;
+    bright *= (1 - tint.edges * edges * (1 + 0.5f * rough)) * (1 + tint.trodden * here.walked);
+    texel.gloss *= (1 - 0.55f * dirt) * (1 - dull);
     if (style.damp > 0) {
         const float damp = damp_at(here, style);
         bright *= 1 - 0.20f * damp;
@@ -258,7 +276,7 @@ GroundTexel GroundLooks::shade_joint(const GroundPlace& here, float edge, const 
         // Where one walks they are full of dust.
         const float dust = joint.full ? 1.0f : 0.0f;
         texel.high = joint.high * (1 - 0.65f * dust * here.walked) + joint.rough * here.rough + 0.10f * dust * dirt;
-        texel.gloss = joint.metal > 0 ? 0.80f - 0.3f * dirt : 0.05f;
+        texel.gloss = joint.metal > 0 ? 0.80f - 0.3f * dirt : joint.gloss;
         texel.metal = joint.metal;
         texel.paint(mixed(joint.dark, joint.light, 0.40f + 0.30f * here.rough + dust * (0.15f * dirt + 1.10f * here.walked)), dark);
         return texel;

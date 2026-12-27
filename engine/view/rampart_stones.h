@@ -31,6 +31,8 @@ struct RampartStones {
     static constexpr int kMerlons = 4, kNextMerlon = 20;        // kinds side by side, and so far from one to the next
     // The cracked place of the front after somebody has blown it open: so many columns from this one on, without the coping
     static constexpr int kBreachFrom = 176;
+    // The hole that a bomb leaves is at least so wide to both sides of its middle, and so high below the stone that hangs from its lintel.
+    static constexpr int kHoleHalf = 9, kHoleHigh = 19;
     static constexpr Area kBreach{244, kMerlonTop.y + kDeep + 2 * kMargin, 48, kWallRows - kDeep - kCoping};
     static constexpr int kWidth = kFront.width + 2 * kMargin, kHeight = 120;  // whole tiles (room_picture.h)
 

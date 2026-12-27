@@ -45,13 +45,13 @@ void add_potion(Modeller& to, int) {
     on.turned(0, 0, {{1.4, 9.4}, {2.2, 9.9}, {2.3, 11.7}, {1.9, 12.2}, {0.1, 12.3}}, white);
     on.ball({0, 1.6, 11.4}, {1.2, 0.8, 0.45}, grey);
 }
-// A mill for salt: a head with a hole, a thin neck and a foot
-void add_salt(Modeller& to, int) {
-    const Paint steel = painted(Box::kSteel, Matter::kSteel, 0.85), light = painted(Box::kPaleSteel, Matter::kSteel, 0.8);
-    Modeller on = as_seen(to, 3.6, -1.6, 2.2);
-    on.turned(0, 0, {{2.4, 0}, {2.5, 0.8}, {2.3, 2}, {1.1, 2.7}, {0.9, 3.5}, {2, 4.2}}, steel);
-    on.turned(0, 0, {{1.8, 4}, {2.4, 4.8}, {2.5, 7}, {2, 8.2}, {0.1, 8.5}}, light);
-    if (to.is_fine()) on.ball({0, 2.2, 6.2}, {0.8, 0.6, 0.8}, iron(Box::kBlack));
+// A goblet of silver. Who looks down into it sees how deep it is: that is the dark spot in the middle of its drawing.
+void add_goblet(Modeller& to, int) {
+    constexpr double kX = 3.6, kY = -4;
+    const Paint silver = painted(Box::kPaleSteel, Matter::kSteel, 0.85), inside = painted(Box::kSteel, Matter::kSteel, 0.55);
+    to.turned(kX, kY, {{1.7, 6.6}, {1.2, 5.6}, {0.01, 5.2}}, iron(Box::kBlack));
+    to.turned(kX, kY, {{1.95, 8}, {1.7, 6.6}}, inside);
+    to.turned(kX, kY, {{2.4, 0}, {2.4, 0.5}, {1.5, 1.2}, {0.65, 1.9}, {0.55, 3}, {1, 3.7}, {2, 4.7}, {2.4, 6}, {2.35, 7.8}, {2.2, 8.1}, {1.95, 8}}, silver);
 }
 void add_first_beer(Modeller& to, int) { add_beer(to, {5, -2.4, 0}); }
 void add_far_beer(Modeller& to, int) { add_beer(to, {8, -2.4, 0}); }
@@ -211,7 +211,7 @@ void add_hot_iron(Modeller& to, int) {
 }
 
 constexpr VillageBody kThings[] = {
-    {125, 8, add_potion, 4.4, -2.6, 5.4, 4, true}, {126, 8, add_salt, 3.6, -1.8, 3.6, 2.8, true}, {117, 14, add_first_beer, 5, -2, 4.2, 3.2, true}, {120, 14, add_large_dish, 11, -7, 10, 8.4, true},
+    {125, 8, add_potion, 4.4, -2.6, 5.4, 4, true}, {126, 8, add_goblet, 3.6, -3.8, 3.6, 3, true}, {117, 14, add_first_beer, 5, -2, 4.2, 3.2, true}, {120, 14, add_large_dish, 11, -7, 10, 8.4, true},
     {122, 14, add_far_beer, 8, -2, 4.2, 3.2, true}, {120, 62, add_emeralds, 10, -5, 8.4, 6.6, true}, {122, 62, add_loose_emeralds, 8, -6, 7, 6, true}, {124, 62, add_ores, 11, -5, 8.4, 6.6, true},
     {126, 62, add_loose_ores, 8.6, -6, 6, 5.6, true}, {128, 62, add_loose_violets, 7, -6, 6, 5, true}, {129, 62, add_violets, 11, -5, 10.4, 6.6, true}, {52, 86, add_till, 8, -4.4, 8.4, 6.6, false},
     {52, 88, add_near_beer, 4, -2, 4.2, 3.2, true}, {53, 88, add_brown_jug, 4.6, -2.4, 5, 3.8, true}, {50, 90, add_small_dish, 8, -6.6, 9.6, 8, true}, {52, 90, add_tins, 7.2, -5.6, 7, 6, true},

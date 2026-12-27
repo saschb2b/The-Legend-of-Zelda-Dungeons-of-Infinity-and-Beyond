@@ -35,6 +35,7 @@ public:
     // So far the player still has to go from there.
     struct Way {
         double across = 0, down = 0, up = 0;
+        double lifted = 0;  // of that, what he lifts comes over its place on the floor
     };
     const Way& left_for_player() const { return left_; }
     size_t memory() const;
@@ -50,7 +51,7 @@ private:
         Turn turn;
     };
     Known describe(const Stand& stand) const;
-    static Way way_between(const Known& last, const Known& now, int steps);
+    static Way way_between(const Known& last, const Known& now, int steps, double furthest);
     template <class Point>
     bool is_step(const Point& last, const Point& now) const;
     bool goes_with_player() const;
@@ -61,6 +62,7 @@ private:
     struct Kept {
         Spot spot;
         Turn turn;
+        double y = 0, air = 0;    // Stand::Touch
     };
     std::vector<Turn> turns_;     // and how they were turned
     std::vector<Kept> kept_;      // where they are, and how they are turned now

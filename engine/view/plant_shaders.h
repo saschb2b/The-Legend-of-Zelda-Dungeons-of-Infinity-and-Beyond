@@ -48,6 +48,10 @@ vec3 place() {
     float numbers = floor(in_Colour.a * 255.0 + 0.5);
     shape = take(numbers, 8.0);
     colours = numbers;
+    if (shape > 0.5 && shape < 1.5) {  // No wind moves wood.
+        take_wood(normal);
+        return in_Position + Stands;
+    }
     numbers = in_TextureCoord.x;
     across = take(numbers, 8.0) / 3.0 - 1.0;
     along = take(numbers, 16.0) / 15.0;
@@ -109,20 +113,30 @@ varying vec3 toward;     // and that to the eye
 #ifdef CORNERS_READ
 varying float reach;     // how much of the main light nothing keeps from it
 uniform float Floor;     // the height of the one below it
+uniform vec4 OnFloor;    // where a place in the room is on the canvas of the shadows
 #endif
+void add_lamp(vec4 lamp, vec3 colour, vec3 at) {
+    vec3 way = lamp.xyz - at;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
+    vec3 there = colour * (part * part);
+    lamps += there;
+    from.xyz += way / far * dot(there, vec3(0.35, 0.5, 0.15));
+}
 #else
 varying vec3 shed;       // the light on it
 #endif
 void main() {
     vec3 at = place();
+    if (wooden.x > 5.5) at = vec3(0.0);  // wood that only throws shadows: all corners in one place
 #ifdef FULL
     // A tree is higher than whatever flies there.
     float left = at.z < 26.0 ? 1.0 - 0.6 * mark_above(at.xy) : 1.0;
 #endif
     at += Lean * high;
 #ifdef FULL
-    // An eye below the crowns would see the dark inside of each as a smooth ball under its leaves. So that is flat then, and black.
-    float under = shape > 1.5 && shape < 2.5 ? Low * (1.0 - smoothstep(80.0, 160.0, EyeAt.z)) : 0.0;
+    // An eye below the crowns would see the dark inside of each as a smooth ball under its leaves. So that is flat then, and black. Only its lower
+    // edge moves: the upper one of a bush on the ground would stand out over the leaves.
+    float under = shape > 1.5 && shape < 2.5 ? along * Low * (1.0 - smoothstep(80.0, 160.0, EyeAt.z)) : 0.0;
     at.z += under * 0.8 * max(40.0 - at.z, 0.0) * smoothstep(12.0, 20.0, at.z);
 #endif
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
@@ -137,9 +151,14 @@ void main() {
         tint.rgb = mix(mix(tint.rgb, Colours[first + 1].rgb, bright), Colours[first + 2].rgb, along * (0.16 + 0.36 * own));
         tint.rgb = mix(tint.rgb, Colours[first + 3].rgb, smoothstep(0.15, 1.0, turned) * (0.20 + 0.45 * along));
     } else if (shape < 1.5) {
-        tint.rgb = mix(Colours[first + 1].rgb, Colours[first + 2].rgb, normal.z * light);
-        // Moss grows on it where it is shady.
-        tint.rgb = mix(tint.rgb, Colours[first + 3].rgb, smoothstep(0.45, 0.85, normal.z) * smoothstep(0.15, 0.40, along) * (1.0 - smoothstep(0.55, 0.95, along)) * (0.3 + 0.6 * own));
+        // Wood has its colours from its picture (kWood).
+        on = vec4(bark.xy, shape + wooden.x * 0.1, wooden.w);
+        tint = vec4(bark.zw, wooden.yz);
+        heart = grows;
+        if (wooden.x > 4.5) heart = mix(vec3(0.24, 0.63, 0.36), vec3(0.67, 0.90, 0.36), bark.w * 0.7);  // a blade of grass, as on the meadow (colour_of)
+#ifdef FULL
+        if (wooden.x > 4.5) heart = toned(heart, vec3(1.0));
+#endif
     } else {
         on.y = along * 2.0 - 1.0;
         if (shape < 2.5) tint = vec4(tint.rgb * 0.45, tint.a * 8.0);
@@ -149,32 +168,31 @@ void main() {
 #ifdef FULL
     // Blossoms keep more of their own colours.
     vec3 family = vec3(shape > 2.5 && shape < 5.5 ? 0.5 : 0.65, 1.15, 1.0);
-    tint.rgb = toned(tint.rgb, family) * left;
-    heart = toned(heart, family) * left;
+    if (shape < 0.5 || shape > 1.5) {
+        tint.rgb = toned(tint.rgb, family) * left;
+        heart = toned(heart, family) * left;
+        left = 1.0;
+    }
 #endif
     normal = normalize(normal + vec3(kDownwind, 0.0) * (turned * 0.35));
     float open = mix(light, 1.0, 0.24 * Night.z);  // boughs and trunks are told apart in the dark, too
 #ifdef FULL
     // Then crowns are light at their tops and nearly black below, so that each stands before the next one. Bushes are lower.
     if (shape < 0.5) open *= mix(1.0, mix(0.90, 0.06 + (1.40 - 0.30 * clamp(Night.x - 4.0, 0.0, 1.0)) * smoothstep(42.0, 84.0, at.z), smoothstep(20.0, 30.0, at.z)), Low);
-    else if (shape < 1.5) open *= 1.0 - 0.6 * Low;
-    open *= 1.0 - 0.9 * under;
+    else if (shape < 1.5) open *= 1.0 - 0.30 * Low;
+    open *= (1.0 - 0.9 * under) * left;
 #endif
     facing = vec4(normal, open);
 #ifdef FULL
     toward = EyeAt - at;
 #ifdef CORNERS_READ
     reach = still_at(at.xy, max(at.z - Floor, 0.0) + 14.0).x;  // as in kPlantFull
+    find_kept(OnFloor.xy + at.xy * OnFloor.zw, max(at.z - Floor, 0.0));
 #endif
     lamps = vec3(0.0);
     from = vec4(0.0, 0.0, 0.01, moonlight(at.xy));
-    for (int i = 0; i < 8; i++) {
-        vec3 way = LampAt[i].xyz - at;
-        float far = max(length(way), 1.0), near = far * LampAt[i].w, part = max(1.0 - near * near, 0.0);
-        vec3 there = LampColour[i].rgb * (part * part);
-        lamps += there;
-        from.xyz += way / far * dot(there, vec3(0.35, 0.5, 0.15));
-    }
+    for (int i = 0; i < 4; i++) add_lamp(LampAt[i], LampColour[i].rgb * (1.0 - kept_first[i]), at);
+    for (int i = 0; i < 4; i++) add_lamp(LampAt[i + 4], LampColour[i + 4].rgb * (1.0 - kept_second[i]), at);
     vec3 sunny = sun_on(at) * (1.0 - Shaded.x);
     lamps += sunny;
     from.xyz += SunWay * dot(sunny, vec3(0.35, 0.5, 0.15));
@@ -258,12 +276,7 @@ float inside() {
         shade += 0.16 * smoothstep(0.30, 0.10, left) * smoothstep(0.45, 0.75, on.y);
         return left;
     }
-    if (on.z < 1.5) {
-        // Furrows along it, and an uneven edge where it sinks into the ground
-        float furrow = sin(on.x * 9.0 + sin(on.y * 9.0 + on.w * 30.0) * 0.9 + on.w * 19.0);
-        shade = 0.70 + 0.38 * smoothstep(-0.8, 0.5, furrow);
-        return 1.0 - on.y - 0.03 * sin(on.x * 13.0 + on.w * 40.0) - 0.03;
-    }
+    if (on.z < 1.5) return 1.0;
     float far = length(on.xy);
     if (on.z < 2.5) return 1.0 - far;
     if (on.z > 4.25 && on.z < 4.5) return of_winter(far);
@@ -303,7 +316,13 @@ varying float reach;
 uniform float Floor;     // the height of the one below it
 #endif
 uniform float There;     // less than 1 while one tree takes the place of another (grove.h)
+)";
+constexpr const char* kPlantFullMain = R"(
 void main() {
+    if (on.z > 0.95 && on.z < 1.55) {
+        show_wood();
+        return;
+    }
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
     if (there < 0.004) {
         gl_FragColor = vec4(0.0);
@@ -322,10 +341,10 @@ void main() {
 #endif
     sunned = 1.0 - SunFall.w * (1.0 - reach * (1.0 - Shaded.x));
     find_sky(0.8, 1.0);
-    float wet = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
+    float wet = on.z < 0.5 ? 0.55 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
     dull = Ambient * (skyed * open * Strength.z) + Key * (by_key(normal) * key) + lamps * ((max((dot(normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2) * mix(open, 1.0, 0.4)) + Least;
     shine = Key * (narrow(dot(back, KeyShine), 26.0) * key * sunned) + lamps * narrow(dot(back, way), 16.0);
-    if (Night.z > 0.0 && on.z < 1.5) {
+    if (Night.z > 0.0 && on.z < 0.5) {
         // Water stands on it: a second, small and hard light in the first one.
         shine += (Key * (narrow(dot(back, KeyShine), 240.0) * key) + lamps * narrow(dot(back, way), 160.0)) * 2.5;
         // It shows the clouds as well, most of them where one looks along the leaf.
@@ -345,20 +364,26 @@ varying vec3 heart;
 varying vec3 shed;
 uniform vec3 Wet;        // how wet they are, and from where one sees them: the cosine and the sine of the angle
 uniform vec3 Gleam;      // what shines on dry ones
+)";
+constexpr const char* kPlantPlainMain = R"(
 void main() {
+    if (on.z > 0.95 && on.z < 1.55) {
+        show_wood();
+        return;
+    }
     float there = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
     // By day the light gets between the leaves.
     vec3 lit = toned(mix(tint.rgb, heart, spot) * shed * (shade * (Wet.x > 0.0 || on.z > 5.5 ? shade : 1.0)), vec3(0.65, 1.15, 1.0));
     vec3 normal = normalize(facing.xyz), eye = vec3(0.0, Wet.zy), back = reflect(-eye, normal);
     float open = facing.w * shade, sun = dot(back, KeyShine), bright = narrow(sun, 26.0);
-    if (Wet.x > 0.0 && on.z < 1.5) {
+    if (Wet.x > 0.0 && on.z < 0.5) {
         // They show the sky, most of it where one looks along a leaf, and the moon.
         float along = 1.0 - max(dot(eye, normal), 0.0);
         float seen = Ambient.r * 0.7 * (0.08 + 1.1 * along * along) + Key.r * (bright + 2.5 * narrow(sun, 240.0));
         lit = lit * (1.0 - 0.22 * Wet.x * open) + seen * 0.6 * open * open * Wet.x * Strength.x;
     }
     // The same gloss as in kPlantFull
-    float gloss = on.z < 0.5 ? 0.55 : on.z < 1.5 ? 0.35 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
+    float gloss = on.z < 0.5 ? 0.55 : on.z < 2.5 ? 0.0 : on.z < 5.5 ? 0.12 : on.z < 6.5 ? 0.45 : 0.20;
     lit += (1.0 - 0.5 * lit) * (1.0 - exp(-bright * gloss * open * mix(open, 1.0, 0.2) * Gleam));
     gl_FragColor = shown(shoulder(lit), there);
 }
@@ -382,6 +407,7 @@ void main() {
     tint = vec4(shape > 1.5 ? 20.0 : 3.0);
     facing = vec4(1.0);
     dark = Shade;
+    if (wooden.x > 1.5 && wooden.x < 2.5) at = vec3(0.0);  // the ground at its foot: all corners in one place
     if (From.z <= 0.0) {
         at.xy += From.xy * tall;
     } else {
@@ -411,7 +437,7 @@ void main() {
     vec3 at = place();
     at.z = Floor * 2.0 - at.z;
     at -= Lean * high;
-    if (abs(colours - Capped) < 0.5) at = vec3(0.0);  // all corners in one place
+    if (abs(colours - Capped) < 0.5 || (wooden.x > 1.5 && wooden.x < 2.5)) at = vec3(0.0);  // all corners in one place
     on = vec4(across, along, shape + form * 0.1, own);
     if (shape < 0.5) on.xy *= vec2(1.25, 1.06);
     if (shape > 1.5) on.y = along * 2.0 - 1.0;

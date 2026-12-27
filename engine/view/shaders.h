@@ -91,7 +91,7 @@ vec4 shown(vec3 colour, float there) { return vec4(colour * 0.8, 1.0) * there; }
 // All light at a point (lighting.h). The first four lamps have shadows, two in each channel of the canvas.
 constexpr const char* kLight = R"(
 uniform vec4 LampAt[8];      // the place, and 1 / its reach
-uniform vec4 LampColour[8];  // and 1 if there is one, 2 if one sees its flame, or 3 if there are two of them side by side
+uniform vec4 LampColour[8];  // and 1 if there is one, 2 if one sees its flame, 3 if there are two of them side by side, or 0.5 if it fills the room from nowhere (Lamp::broad)
 uniform vec3 Ambient, Key, KeyFrom, KeyShine;  // the way to the main light, and to where one sees it in what shines
 uniform vec3 EyeAt;
 uniform vec3 Strength;       // of all light, of what shines, and of the surroundings in that: there are none in the dark
@@ -148,11 +148,13 @@ vec3 as_dark(vec3 light, vec3 all) {
 // from everywhere: so a flame is warm on stone of any colour, and further out everything has the colour of the area. `all` is what the lamps give
 // where nothing is in their way. in_the_dark (dark_rooms.h) works out the same.
 // Beside a flame all is golden. Further out its light has met walls and floors and is nearly white, so there everything shows its own colour.
+float dimmed = 0.0;  // so much of the light from everywhere they take the place of
 vec3 with_lamps(vec3 air, vec3 lamps, vec3 all) {
     const vec3 kGrey = vec3(0.30, 0.59, 0.11);
     float dark = 1.0 - Strength.z, much = dot(all, kGrey), near = smoothstep(0.0, 0.36, much);
     lamps = mix(lamps, vec3(dot(lamps, kGrey)), (0.58 + 0.32 * dark) * (1.0 - smoothstep(0.6, 2.7, much * (2.0 - dark))));
-    return air * (1.0 - 0.72 * dark * near) + lamps * mix(1.0, (0.70 + 0.50 * much) * near / max(much, 0.02), dark);
+    dimmed = 0.72 * dark * near;
+    return air * (1.0 - dimmed) + lamps * mix(1.0, (0.70 + 0.50 * much) * near / max(much, 0.02), dark);
 }
 // What comes back from floors and walls has a limit. Where it would make a place so many times as light, up to a sixth more light nothing is lost, and
 // more than about a third it never gets.
@@ -185,6 +187,18 @@ vec3 dull_light(vec3 at, vec3 normal, float open, float key, float wrap) {
 constexpr const char* kShining = R"(
 vec3 dull = vec3(0.0), shine = vec3(0.0);
 vec3 by_lamps = vec3(0.0), all_lamps = vec3(0.0);  // so much of the first is from them, and would be without any shadow
+vec3 lost = vec3(0.0);      // what their shadows take of it
+// So much of the light from everywhere comes from the flames in a room, by way of its walls, and so much of its main light. What stands before one keeps that away as well,
+// further than its own light gets (Lamp::wide).
+uniform vec2 FromFires;
+const float kNoSide = 0.1;                        // where they give less than that it comes from no side
+const float kComesBack = 0.5;                     // of the light from everywhere that lamps take the place of, where their shadows lie
+float fires = 0.0, hidden = 0.0, aside = 0.0;     // what all of them give in that way, what of it somebody's shadow takes, and what of it a surface lacks that looks aside
+uniform vec4 Beside[2], Hides[2];  // so much of the light of each flame that things keep from a floor comes back beside their shadows, and so much is hidden there at all times (LampShade::Fallen)
+uniform vec4 Spills[2];            // In a dark room so much of it gets around what hides it from most of a floor, or nobody would see a way behind a wall that the game lights
+float usual = 0.0;                 // that part of `fires`
+vec3 filling = vec3(0.0);   // the light of a lamp that fills the room from nowhere, which is theirs as well
+float cornered = 1.0;       // So much of every lamp's light gets to where it is narrow. The rest is nobody's shadow.
 uniform vec3 SunWay;        // the way to the sun behind the windows of a room (window_shaders.h),
 vec3 sunny = vec3(0.0);     // and its light at this place,
 vec3 sunlit = vec3(0.0);    // as this surface has it
@@ -219,38 +233,94 @@ vec3 returned_to(vec3 light) {
 vec3 returned_to(vec3 light) { return vec3(0.0); }
 #endif
 float narrow(float turned, float power) { turned = clamp(turned, 0.0, 1.0); return turned / (power - power * turned + turned); }
-void add_lamp(vec4 lamp, vec3 colour, float arrives, vec3 at, vec3 normal, vec3 back, vec3 how) {
+#ifdef SMALL
+// The smallest quality has no time for that. There what stands before a flame only keeps its own light away.
+void add_lamp(vec4 lamp, vec4 of_lamp, float comes, float kept, vec3 beside, vec3 at, vec3 normal, vec3 back, vec3 how) {
     vec3 way = lamp.xyz - at;
     float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
-    colour *= part * part;
+    vec3 colour = of_lamp.rgb * (part * part);
+    kept *= 1.0 - beside.z * clamp(5.0 * near - 1.0, 0.0, 1.0);
     way /= far;
     all_lamps += colour;
-    by_lamps += colour * (arrives * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2));
-    shine += colour * (arrives * how.y * narrow(dot(back, way), how.x));
+    colour *= comes * (1.0 - kept);
+    by_lamps += colour * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2);
+    shine += colour * (how.y * narrow(dot(back, way), how.x));
 }
+#else
+void add_lamp(vec4 lamp, vec4 of_lamp, float comes, float kept, vec3 beside, vec3 at, vec3 normal, vec3 back, vec3 how) {
+    vec3 way = lamp.xyz - at;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0), wide = far * max(lamp.w * 0.5, 0.0066667);
+    wide = max(1.0 - wide * wide, 0.0);
+    wide *= wide * dot(of_lamp.rgb, vec3(0.30, 0.59, 0.11)) * step(1.5, of_lamp.a);
+    way /= far;
+    fires += wide;
+    // Where something large hides a flame from most of a floor, as a counter does with a hearth, the walls still have its light and throw it down there.
+    float hides = beside.y, counts = wide * clamp(1.4 - 2.0 * hides, 0.0, 1.0);
+    usual += wide * hides;
+    // A wall beside a hearth and the top of one above it would have little of that light anyway. And on its far side a body stands before the flame itself. What a stone of a
+    // floor has less of on one side it has more of on the other. That is nobody's shadow, and neither is what comes back beside one.
+    float faces = dot(normal.xy, way.xy), level = max(normal.z, 0.0), below = level * step(at.z, lamp.z), taken = kept * min(max(faces, 0.0) + below, 1.0);
+    hidden += counts * taken;
+    aside += wide * clamp((0.8 * level - 1.6) * faces, -0.5 * level, 0.8) * (1.0 - taken) - counts * below * beside.x;
+    vec3 colour = of_lamp.rgb * (part * part);
+    kept *= 1.0 - beside.z * clamp(5.0 * near - 1.0, 0.0, 1.0);
+    all_lamps += colour;
+    colour *= comes * cornered;
+    vec3 falls = colour * (max((dot(normal, way) + how.z) / (1.0 + how.z), 0.0) * 0.8 + 0.2);
+    filling += falls * step(of_lamp.a, 0.9);
+    by_lamps += falls * (1.0 - kept);
+    lost += falls * kept;
+    shine += colour * ((1.0 - kept) * how.y * narrow(dot(back, way), how.x));
+}
+#endif
 void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sharp, float wrap) {
     vec3 back = reflect(normalize(at - EyeAt), normal);
     float power = 3.0 + 110.0 * sharp * sharp * sharp;
     vec3 how = vec3(power, smoothstep(0.25, 0.55, open), wrap);
-    by_lamps = all_lamps = vec3(0.0);
+    by_lamps = all_lamps = lost = vec3(0.0);
+    filling = vec3(0.0);
+    fires = hidden = aside = usual = 0.0;
     // What is as smooth as a mirror shows lamps, and no haze of all that is around it.
     shine = (Key * (narrow(dot(back, KeyShine), power) * key * sunned) + Ambient * (0.16 * Strength.z * open * thrown.a * smoothstep(0.2, 1.0, back.z))) * min(8.0 - 8.0 * sharp, 1.0);
     for (int i = 0; i < 4; i++) {
-        // Two lamps share a channel of the shadows.
+        // In the storm two lamps share a channel of the shadows.
         float dark = i == 0 || i == 2 ? shadow.x : shadow.y;
-        if (LampColour[i].a > 0.0) add_lamp(LampAt[i], LampColour[i].rgb, (1.0 - dark) * (1.0 - kept_first[i]), at, normal, back, how);
+        if (LampColour[i].a > 0.0) add_lamp(LampAt[i], LampColour[i], 1.0 - dark, kept_first[i], vec3(Beside[0][i], Hides[0][i], Spills[0][i]), at, normal, back, how);
     }
     for (int i = 0; i < 4; i++) {
         if (LampColour[i + 4].a <= 0.0) break;
-        add_lamp(LampAt[i + 4], LampColour[i + 4].rgb, 1.0 - kept_second[i], at, normal, back, how);
+        add_lamp(LampAt[i + 4], LampColour[i + 4], 1.0, kept_second[i], vec3(Beside[1][i], Hides[1][i], Spills[1][i]), at, normal, back, how);
     }
+#ifdef SMALL
     dull = with_lamps(around(open * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps);
-    vec3 more = returned_to(dull);
-    dull += more;
     if (remains < 1.0) {
         sunned = skyed = 1.0;
-        dull = as_dark(dull, with_lamps(around(min(open / crowded, 1.0) * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps) + more);
+        dull = as_dark(dull, with_lamps(around(min(open / crowded, 1.0) * thrown.a) + thrown.rgb + Key * (by_key(normal) * key), by_lamps, all_lamps));
     }
+#else
+    // `whole` is the main light without its own shadow. That of the fires is not in that shadow either.
+    float level = max(dot(normal, KeyFrom), 0.0), behind = KeyBack * max(normal.y, 0.0), of_fires = FromFires.y * fires / (fires + kNoSide);
+    vec3 air = around(open * thrown.a), whole = Key * ((level + behind) * key), main = Key * ((level * mix(sunned, 1.0, of_fires) + behind) * key);
+    vec2 share = FromFires / (fires + kNoSide), away = share * hidden, gives = 1.0 - share * (hidden + aside);
+    // In a dark room it is never black in their shadows, and has the colour of the area there.
+    const vec3 kGrey = vec3(0.30, 0.59, 0.11);
+    float gone = kComesBack * dot(lost, kGrey) / max(dot(lost + by_lamps, kGrey), 0.01);
+    lost = with_lamps(air * away.x + whole * away.y, lost + filling * away.x, all_lamps);
+    by_lamps -= filling * (1.0 - gives.x);
+    dull = with_lamps(air * gives.x + thrown.rgb + main - whole * (1.0 - gives.y), by_lamps, all_lamps) + air * (dimmed * gone);
+    // As much as if no lamp were hidden here, or a place would have more of it only because it lies in a shadow.
+    vec3 more = returned_to(dull + lost);
+    dull += more;
+    if (remains < 1.0) {
+        // Where the shade of the main light and that of a lamp meet, both count.
+        float before = brightest(dull);
+        remains = 1.0 - Shady.y * (1.0 - sunned) * (1.0 - of_fires);
+        remains *= 1.0 - 0.72 * remains * (1.0 - crowded);
+        sunned = skyed = 1.0;
+        dull = as_dark(dull, with_lamps(around(min(open / crowded, 1.0) * thrown.a) * gives.x + thrown.rgb + whole * gives.y, by_lamps, all_lamps) + more);
+        lost *= brightest(dull) / max(before, 0.001);
+    }
+#endif
     if (sunny.r + sunny.g > 0.0) {
         // It is given for what is level. What faces it has more.
         // What stands upright would be the brightest thing of the room, in slivers between its edges.
@@ -259,8 +329,24 @@ void light_up(vec3 at, vec3 normal, float open, float key, vec2 shadow, float sh
         shine += sunny * (0.5 * narrow(dot(back, SunWay), power));
     }
 }
-// Where the sun lies on something it is dazzling: limited() would leave little of that.
-vec3 seen_light() { return limited(dull) + 0.36 * sunlit; }
+// Where the sun lies on something it is dazzling: limited() would leave little of that. In the shadow of a lamp just that is missing which this lamp gives there, so what is
+// left is limited as it would be with all of it. A weak shadow would be lost in the pattern of a floor and takes more than that, 0.38 instead of 0.20. A strong one does not.
+vec3 seen_light() {
+#ifdef SMALL
+    return limited(dull) + 0.36 * sunlit;
+#else
+    const vec3 kGrey = vec3(0.30, 0.59, 0.11);
+    const float kClear = 1.4;
+    vec3 all = dull + lost;
+    // Where most of a floor lies in the shade of something that is a shadow no more, but how light it is there. An eye gets used to that, so all is a little lighter.
+    float shaded = usual / (fires + kNoSide);
+    float left = min(dot(dull, kGrey) / (max(dot(all, kGrey), 0.01) * clamp(1.12 - 1.1 * shaded, 0.3, 1.0)), 1.0);
+    float seen = left * (1.0 - kClear * left * (1.0 - left)), deep = max(0.6 - seen, 0.0);
+    // Close to its flame a shadow would take nearly all there is. In a lit room it leaves nearly half, because that much gets there from everything around.
+    seen += Strength.z * deep * deep / (deep + 0.2);
+    return dull * ((1.0 + 0.06 * shaded) * seen / max(left, 0.01) * Strength.x / (1.0 + 0.72 * max(brightest(all) - 1.0, 0.0))) + 0.36 * sunlit;
+#endif
+}
 // Metal has bands of light and dark, and its shine has its own colour.
 vec3 finished(vec3 colour, vec3 normal, float gloss, float metal) {
     vec3 body = colour * seen_light();

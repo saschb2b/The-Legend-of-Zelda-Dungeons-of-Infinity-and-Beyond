@@ -23,6 +23,9 @@ void main() {
         bright = mix(mix(0.62, 1.0, clamp(own * 0.92 + 0.20 * light, 0.0, 1.0)), 1.55, along * (0.16 + 0.36 * own));
     } else if (shape > 1.5) {
         on.y = along * 2.0 - 1.0;
+    } else {
+        on = vec4(bark.xy, shape + wooden.x * 0.1, wooden.w);  // as in kPlantVertex
+        if (wooden.x > 1.5 && wooden.x < 2.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // The ground has its own shade there.
     }
     tint = vec4(vec3(bright), shape < 0.5 ? 3.3 : shape < 1.5 ? 16.0 : 26.4);
     facing = vec4(normal, light);
@@ -34,9 +37,15 @@ constexpr const char* kGrovePageFragment = R"(
 varying vec2 there;
 uniform vec4 Others[4];  // the other crowns of this tree: the middle, 1 / the size, and how much light it takes away
 uniform vec3 Moon, Behind, Eye;
+uniform sampler2D Bark;  // bark_picture.h
 void main() {
     float cover = clamp(inside() * tint.a * Canvas.z + 0.5, 0.0, 1.0);
     vec3 normal = normalize(facing.xyz);
+    if (on.z > 0.95 && on.z < 1.45) {
+        vec4 seen = texture2D(Bark, on.xy * vec2(0.03125, 0.015625));
+        shade = (0.42 + 0.72 * smoothstep(0.08, 0.70, seen.z)) * (0.60 + 0.80 * seen.w);
+        cover = smoothstep(0.0, 0.30, dot(normal, Eye)) * smoothstep(0.0, 0.5, on.w);
+    }
     float open = facing.w * shade;
     for (int i = 0; i < 4; i++) open *= 1.0 - Others[i].w * (1.0 - smoothstep(0.55, 1.25, length((there - Others[i].xy) * Others[i].z)));
     // Nearly black between the crowns, but not quite: a small screen in a bright room shows nothing of that.
@@ -89,7 +98,7 @@ void main() {
     float ramp = mix(0.32, 1.60, smoothstep(0.42, 1.0, up)), moon = moonlight(in_Position.xy), bark = 1.0 - smoothstep(0.16, 0.40, up);
     ramp = max(ramp, bark);
     vec3 leaves = mix(vec3(0.060, 0.215, 0.165), vec3(0.105, 0.255, 0.120), 0.5 + 0.5 * tone) * (1.0 + 0.55 * tone);
-    leaves = mix(leaves, vec3(0.66, 0.42, 0.30), bark);
+    leaves = mix(leaves, vec3(0.80, 0.49, 0.28), bark);  // brown wood in a blue night
     // Only those of the hero and beside the way through the wall are close to trees.
     vec3 lamps = vec3(0.0);
     for (int i = 0; i < 4; i++) {

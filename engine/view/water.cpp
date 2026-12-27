@@ -71,8 +71,9 @@ const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors) {
     }
 }
 
-void Water::open() {
-    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(kWidth / kCoarse[i], kHeight / kCoarse[i]);
+void Water::open(const Size& part) {
+    part_ = part;
+    for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(width() / kCoarse[i], part_.height / kCoarse[i]);
 }
 
 void Water::close() {
@@ -123,7 +124,7 @@ void Water::draw() {
         graphics_.set_target(canvases_[i]);
         graphics_.clear(0);
         graphics_.set_shader(shaders_[pass.shader]);
-        put(graphics_, "Step", {pass.across ? step / kWidth : 0, pass.across ? 0 : step / kHeight});
+        put(graphics_, "Step", {pass.across ? step / static_cast<float>(width()) : 0, pass.across ? 0 : step / static_cast<float>(part_.height)});
         if (i == kShores) {
             put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
             put_texture(graphics_, "Wide", canvases_[kWide], Graphics::kFiltered);
@@ -140,15 +141,15 @@ Water::Parts Water::find_parts() const {
     constexpr float kReach = 28;  // of the softest edge, in pixels of the canvas
     Parts parts;
     const Rectangle& seen = atlas_.above;
-    const float across = Atlas::kWidth / (seen.right - seen.left), down = Atlas::kHeight / (seen.bottom - seen.top);
+    const float across = static_cast<float>(part_.width) / (seen.right - seen.left), down = static_cast<float>(part_.height) / (seen.bottom - seen.top);
     const auto part_of = [](float at) { return static_cast<int>(std::floor(at / kPart)); };
     const auto add = [&](Place place, const Rectangle& liquid) {
         const int left = std::max(part_of((liquid.left - seen.left) * across - kReach), 0);
         const int top = std::max(part_of((liquid.top - seen.top) * down - kReach), 0);
-        const int right = std::min(part_of((liquid.right - seen.left) * across + kReach), kColumns - 1);
-        const int bottom = std::min(part_of((liquid.bottom - seen.top) * down + kReach), kRows - 1);
+        const int right = std::min(part_of((liquid.right - seen.left) * across + kReach), columns() - 1);
+        const int bottom = std::min(part_of((liquid.bottom - seen.top) * down + kReach), rows() - 1);
         for (int row = top; row <= bottom; row++) {
-            for (int column = left; column <= right; column++) parts.set(static_cast<size_t>((place * kRows + row) * kColumns + column));
+            for (int column = left; column <= right; column++) parts.set(number_of(place, row, column));
         }
     };
     rooms_.each_liquid(seen, [&](int map, const Rectangle& tile) { add(place_of(map), tile); });
@@ -159,16 +160,16 @@ Water::Parts Water::find_parts() const {
 // Those beside each other in one piece.
 void Water::draw_parts(const Parts& parts, Canvas from, Canvas to) {
     const float size = static_cast<float>(kPart) / static_cast<float>(kCoarse[to]);
-    const float high = static_cast<float>(kHeight) / static_cast<float>(kCoarse[to]);
-    for (int row = 0; row < kPlaces * kRows; row++) {
-        const auto has = [&](int column) { return column < kColumns && parts.test(static_cast<size_t>(row * kColumns + column)); };
-        for (int first = 0; first < kColumns; first++) {
+    const float high = static_cast<float>(part_.height) / static_cast<float>(kCoarse[to]), wide = size * static_cast<float>(columns() * kPlaces);
+    for (int number = 0; number < kPlaces * rows(); number++) {
+        const int place = number / rows(), row = number % rows();
+        const auto has = [&](int column) { return column < columns() && parts.test(number_of(place, row, column)); };
+        for (int first = 0; first < columns(); first++) {
             if (!has(first)) continue;
             int last = first;
             while (has(last)) last++;
-            const float start = static_cast<float>(row / kRows * kColumns), top = static_cast<float>(row % kRows) * size;
+            const float start = static_cast<float>(place * columns()), top = static_cast<float>(row) * size;
             const Rectangle there{(start + static_cast<float>(first)) * size, top, (start + static_cast<float>(last)) * size, std::min(top + size, high)};
-            const float wide = size * kColumns * static_cast<float>(kPlaces);
             put_part(graphics_, canvases_[from], there, {there.left / wide, there.top / high, there.right / wide, there.bottom / high});
             first = last;
         }
@@ -181,7 +182,7 @@ void Water::draw_shapes() {
     const Rectangle& seen = atlas_.above;
     for (int place = 0; place < kPlaces; place++) {
         graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
-                           {place * Atlas::kWidth, 0, Atlas::kWidth, Atlas::kHeight});
+                           {place * part_.width, 0, part_.width, part_.height});
         graphics_.set_blend_factors(2, 6, 2, 6);
         // The colours of the game's tiles are no part of it.
         graphics_.set_colour_writes(false, false, false, true);
@@ -257,7 +258,7 @@ void Water::draw_lava(const Frame& frame) const {
         // The tilted camera sees more than the flat picture shows.
         constexpr float kAbove = 40, kBelow = 40;
         const float left = frame.atlas.x, top = static_cast<float>(frame.camera.north()) - kAbove, bottom = static_cast<float>(frame.camera.south()) + kBelow;
-        const Rectangle seen{std::max(room.lava.left, left), std::max(room.lava.top, top), std::min(room.lava.right, left + Atlas::kWidth),
+        const Rectangle seen{std::max(room.lava.left, left), std::max(room.lava.top, top), std::min(room.lava.right, left + static_cast<float>(part_.width)),
                              std::min(room.lava.bottom, bottom)};
         if (seen.right <= seen.left || seen.bottom <= seen.top) return;
         if (!begun) {

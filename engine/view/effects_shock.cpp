@@ -113,6 +113,7 @@ void Effects::shock_player(const Sight& sight) {
     Particle middle = over(sight, sight.instance->x, sight.foot, 11);
     middle.depth.row = 6;
     show_light(middle, 22, kElectric, 0.14f);
+    light_around(sight, middle, 60, kElectric * 0.35f);
     if (now(sight, 3)) crackle(middle, 9, 12, chance() < 0.6f ? kElectric : kYellow);
 }
 

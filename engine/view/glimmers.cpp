@@ -84,7 +84,7 @@ bool Glimmers::add_vein(const WallFace& face, int seed) {
 
 bool Glimmers::is_seen(const TiltedCamera& camera, const Particle& place) {
     constexpr double kAside = 40;
-    return place.x > camera.x - kAside && place.x < camera.x + camera.width() + kAside && place.y > camera.north() - kAside && place.y < camera.south() + kAside;
+    return place.x > camera.x - camera.aside(kAside) && place.x < camera.x + camera.width() + camera.aside(kAside) && place.y > camera.north() - kAside && place.y < camera.south() + kAside;
 }
 
 void Glimmers::show(const Now& now, std::vector<Particle>& shown, std::vector<ParticleDrawing::Piece>& pieces) const {

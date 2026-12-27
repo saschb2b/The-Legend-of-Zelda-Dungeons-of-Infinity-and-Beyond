@@ -42,7 +42,8 @@ void put_turn(Graphics& graphics, const Turn& turn, bool below) {
 // Whether something of it, or of its shadow, may lie in the picture.
 bool is_seen(const Stand& stand, const TiltedCamera& camera) {
     constexpr double kAside = 24, kAbove = 40, kBelow = 60;
-    return stand.left < camera.x + camera.width() + kAside && stand.left + stand.form->width > camera.x - kAside &&
+    const double aside = camera.aside(kAside);
+    return stand.left < camera.x + camera.width() + aside && stand.left + stand.form->width > camera.x - aside &&
         stand.top < camera.south() + kAbove && stand.top + stand.form->height > camera.north() - kBelow;
 }
 

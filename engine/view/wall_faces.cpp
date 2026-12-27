@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "view/wall_mass.h"
+
 namespace beyond {
 
 namespace {
@@ -193,6 +195,19 @@ void WallFaces::add_low_tops(int row, bool ways) {
     }
 }
 
+// So it is with those outer sides of high walls that stand beside the slabs of that stone (back_walls).
+bool WallFaces::is_backed(int column, int row, Side way) {
+    if (!in_stone_) return false;
+    const auto place = [&](int at, int line) { return static_cast<size_t>(line * walls_.width() + at); };
+    if (backed_.empty()) {
+        backed_.resize(place(0, walls_.height()));
+        for (const WallMass::Back& back : WallMass(walls_).backs(find_upper_runs(walls_))) {
+            for (int line = back.first; line <= back.last; line++) backed_[place(back.column, line)] |= static_cast<uint8_t>(1 << (back.east ? kEast : kWest));
+        }
+    }
+    return backed_[place(column, row)] >> way & 1;
+}
+
 // Those of high walls, and of the low ones of a way, which lies behind the wall of the room south of it.
 void WallFaces::add_sides(int row) {
     for (int column = 0; column < walls_.width(); column++) {
@@ -200,9 +215,10 @@ void WallFaces::add_sides(int row) {
         const bool high = tile.kind == Walls::kHigh && !walls_.is_storey(), way = tile.kind == Walls::kLow && tile.way;
         if (!(*only_)[static_cast<size_t>(row * walls_.width() + column)] || (!high && !way)) continue;
         const double rise = high ? tile.height : Walls::kLowRise;
-        if (ends(column + 1, row)) add_side(column, row, kEast, rise);
-        if (ends(column - 1, row)) add_side(column, row, kWest, rise);
-        if (high && ends(column, row + 1)) add_side(column, row, kSouth, rise);
+        if (ends(column + 1, row) && !(high && is_backed(column, row, kEast))) add_side(column, row, kEast, rise);
+        if (ends(column - 1, row) && !(high && is_backed(column, row, kWest))) add_side(column, row, kWest, rise);
+        // Where it ends on solid stone one sees its own stones there, and they come with that (close_walls in wall_mass.h).
+        if (high && ends(column, row + 1) && (!in_stone_ || tile.sunk)) add_side(column, row, kSouth, rise);
         if (way) add_top(column, row);
     }
 }

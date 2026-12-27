@@ -26,14 +26,18 @@ struct Relief {
         kRoof,
         kWays,     // over the ways to other rooms, as long as there is no other room
     };
-    // What a pass draws one after the other: the walls below its floor, what lies as in the flat picture, and all that stands on it.
-    enum Layer { kUnder, kLevel, kSteep };
+    // What a pass draws one after the other: the walls below its floor, what lies as in the flat picture, and all that stands on it. Of a tall room what is
+    // lower than the upper floor would be comes before the rest, in the light of the lower one.
+    enum Layer { kUnder, kLevel, kFoot, kSteep };
+    // The last two are the land around all of the village, and what of it lies over the edge of a room (uplands.h).
+    enum Side { kNorth, kWest, kEast, kSouth, kSides, kAround = kSides, kOverEdge, kWaySides };
     // Some rows of tiles of one of these. All of a layer follow each other, from the back to the front.
     struct Part {
         Pass pass;
         Layer layer;
         uint32_t first, count;        // quads in `corners`
         float top, bottom;            // in the room
+        Side side = kNorth;           // to which these ways lead
     };
 
     int width = 0, height = 0;        // tiles, with the rim

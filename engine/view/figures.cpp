@@ -6,8 +6,10 @@
 #include "view/figure_light.h"
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
+#include "view/fire_shadows.h"
 #include "view/kinds.h"
 #include "view/lamp_shade.h"
+#include "view/rampart_stones.h"
 #include "view/returned_light.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
@@ -26,6 +28,14 @@ bool lies(const Stand& stand) {
 // Then what stands beside it keeps light from it.
 bool is_on_floor(const Stand& stand) { return !stand.gate && !stand.is_up() && !lies(stand) && stand.level < kLevelAboveUpper; }
 
+// What of the lamps' light does not arrive beside him. His own shadow does not count.
+ShadeOfLamps shade_of_lamps(const Frame& frame, const Stand& stand, double x) {
+    ShadeOfLamps all = frame.fires.at(x, stand.spot.y, stand.low);
+    const ShadeOfLamps moving = frame.moving.at(x, stand.spot.y, stand.low, stand.instance);
+    for (int i = 0; i < Lamps::kMost; i++) all.until[i] = std::max(all.until[i], moving.until[i]);
+    return all;
+}
+
 bool is_held_up(const Frame& frame, const Stand& stand) { return stand.instance && stand.instance == frame.stage.found; }
 
 // What covers the picture, and what is held up, keep their colours. So does the sky, and so does a ghost: no light falls on him.
@@ -43,7 +53,7 @@ float brightness_of(const Frame& frame, const Stand& stand) {
 
 // Nobody gets lost in the haze at the far end.
 float clearness(const Frame& frame, const Stand& stand) {
-    const double row = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z).y / frame.camera.height();
+    const double row = frame.camera.own_row(frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z));
     const float far = std::clamp(1 - static_cast<float>(row) / 0.45f, 0.0f, 1.0f);
     return 1 + frame.lighting.room_at(stand.middle, stand.spot.y).mood.haze_strength * far * far * (3 - 2 * far);
 }
@@ -100,7 +110,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     constexpr double kThick = 1.5, kPull = 1.2;
     const Stand::Figure& figure = stand.figure;
     const TiltedCamera::Point foot = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z);
-    const double fine = figure.fine, half = frame.camera.width() / 2, aside = std::clamp((half - foot.x) / half, -1.0, 1.0) * kPull;
+    const double fine = figure.fine, half = frame.camera.own_width() / 2, aside = std::clamp((half + frame.camera.sides().left - foot.x) / half, -1.0, 1.0) * kPull;
     const float size = static_cast<float>((frame.is_coarse() ? 1 : foot.size) / fine);
     const Density dense{size * frame.density.across, size * frame.density.down};
     const float shade = shade_at(frame, stand);
@@ -112,7 +122,8 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark);
     graphics_.set_shader(shaders_[ShaderSet::kCard]);
     put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight, dense.across, dense.down});
-    put(graphics_, "Side", {static_cast<float>(aside * fine), static_cast<float>(kThick * fine), 0.42f});
+    const double thick = fine * static_cast<double>(stand.type->thick);
+    put(graphics_, "Side", {static_cast<float>(aside * thick), static_cast<float>(kThick * thick), 0.42f});
     const Area& cell = figure.cell;
     put(graphics_, "Cell", {static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.x + cell.width), static_cast<float>(cell.y + cell.height)});
     put_place(frame, stand, shade, seen, true);
@@ -146,7 +157,7 @@ void Figures::draw_itself(const Frame& frame, const Stand& stand, float mark, fl
 
 void Figures::put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright) {
     // It gets darker the further one goes in.
-    const float dark = stand.gate ? static_cast<float>(0.85 * std::clamp((stand.inside - 2) / (Stand::kGone - 4), 0.0, 1.0)) : 0;
+    const float dark = !stand.gate ? 0 : static_cast<float>(stand.gate->hole ? Door::dark_in_hole(stand.inside) : 0.85 * std::clamp((stand.inside - 2) / (Stand::kGone - 4), 0.0, 1.0));
     const TiltedCamera::Way lean = frame.camera.lean(), eye = frame.camera.eye();
     put(graphics_, "Spot", {static_cast<float>(stand.spot.aside), static_cast<float>(stand.spot.y), static_cast<float>(stand.spot.z),
                             static_cast<float>(stand.spot.foot)});
@@ -159,15 +170,29 @@ void Figures::put_place(const Frame& frame, const Stand& stand, float shade, flo
     put(graphics_, "Floor", !knows ? 1000 : stand.low ? kLowerFloor : 0);
     if (knows) {
         frame.shades.put_at(stand.middle, stand.spot.y - 1, stand.low);
-        frame.fires.put(stand.middle + stand.spot.aside, stand.spot.y, stand.low);
         frame.returned.put(stand.middle + stand.spot.aside, stand.spot.y);
     } else {
         frame.shades.put_none();
-        frame.fires.put_none();
         frame.returned.put_none();
     }
+    put_kept(frame, stand, knows);
     if (frame.kinds) frame.kinds->put(stand);
     put_gate(stand);
+}
+
+// That at his left end and at his right one.
+void Figures::put_kept(const Frame& frame, const Stand& stand, bool knows) {
+    if (!is_full()) return;
+    const double x = stand.middle + stand.spot.aside, half = std::clamp(stand.touch.half * 0.8, 3.0, 12.0);
+    float first[8] = {}, second[8] = {};
+    for (int side = 0; side < (knows ? 2 : 0); side++) {
+        const double at = x + (side ? half : -half);
+        const ShadeOfLamps all = shade_of_lamps(frame, stand, at);
+        for (int i = 0; i < Lamps::kMost; i++) (i < 4 ? first : second)[4 * side + i % 4] = FireShade::coded(all.until[i] * FireShade::kHighest);
+    }
+    put(graphics_, "UntilFirst", first);
+    put(graphics_, "UntilSecond", second);
+    put(graphics_, "Across", {static_cast<float>(x - half), static_cast<float>(0.5 / half)});
 }
 
 // What is in the way through a wall can be seen through its opening only.
@@ -176,11 +201,11 @@ void Figures::put_gate(const Stand& stand) {
     constexpr double kBeside = 6, kOver = 8, kHalf = Door::kWide / 2;
     const Door* const door = stand.gate;
     if (door && door->hole) {
-        // What a bomb has torn into the castle's wall is lower. That wall leans back a tile.
-        constexpr float kAside = 7, kHigh = 15;
-        const float left = static_cast<float>(door->x);
-        put(graphics_, "Gate", {static_cast<float>(door->y + Door::kDeep), left + kAside, left + Door::kWide - kAside, kHigh});
-        put(graphics_, "GateWay", {0, -1, static_cast<float>(kTile) / kWallHeight, 0});
+        // What a bomb has torn into the castle's wall (rampart.h). Its front stands a little behind its foot.
+        constexpr float kHigh = static_cast<float>(RampartStones::kHoleHigh * kSolidRise), kBack = 2;
+        const float middle = static_cast<float>(door->x + kHalf);
+        put(graphics_, "Gate", {static_cast<float>(door->y + Door::kDeep), middle - RampartStones::kHoleHalf, middle + RampartStones::kHoleHalf, kHigh});
+        put(graphics_, "GateWay", {0, -1, kBack / kHigh, 0});
         return;
     }
     WallFrame frame;
@@ -231,7 +256,6 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 }
 
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
-    const ShadeOfLamps kept = is_on_floor(stand) ? frame.fires.at(stand.middle + stand.spot.aside, stand.spot.y, stand.low) : ShadeOfLamps{};
     const FigureMatter matter = matter_of(stand);
     const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
     const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(stand, is_held_up(frame, stand)).darker : 1;
@@ -239,9 +263,10 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         constexpr float kEdge = 0.62f;
         put(graphics_, "Grey", {plain ? 0 : matter.grey, plain ? 0 : matter.whitens});
         put_ice(frame, stand, matter.in_ice);
-        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(stand.middle + stand.spot.aside, stand.spot.y) * kEdge);
+        const double x = stand.middle + stand.spot.aside;
+        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(x, stand.spot.y) * kEdge + frame.lighting.behind_figure(x, stand.spot.y, stand.spot.z));
     }
-    // The flame at the player's belt burns as his light does. Turned down it is only a warm pixel.
+    // The flame at the player's belt burns as his light does. Turned down it only has its own colours.
     const float burns = stand.type->lantern ? frame.lighting.player_burns() : 1;
     if (!card && shaders_.are_bright()) put(graphics_, "Shines", shines && !plain && burns > 0 ? 1.0f : 0.0f);
     if (card && is_full()) {
@@ -256,9 +281,11 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         put(graphics_, "Weave", matter.grain);
         put(graphics_, "Facing", {static_cast<float>(frame.camera.cosine()), static_cast<float>(frame.camera.sine())});
         put(graphics_, "Least", 0.05f + matter.glow + 0.20f * room.mood.night);
-        put(graphics_, "Limit", clear * light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade, &kept).limit);
+        put(graphics_, "Limit", clear * light_on(frame.lighting, frame.camera, stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z, shade).limit);
         return;
     }
+    ShadeOfLamps kept;
+    if (is_on_floor(stand)) kept = shade_of_lamps(frame, stand, stand.middle + stand.spot.aside);
     FigureLight light;
     if (plain) light.around = {own, own, own};
     else if (shines) light.around = Colour{1.05f, 1.05f, 1.05f} * (burns > 0 ? burns : 1);

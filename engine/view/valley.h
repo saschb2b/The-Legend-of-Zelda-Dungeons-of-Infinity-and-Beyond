@@ -17,12 +17,17 @@ struct Valley {
     static constexpr double kWest = -320, kEast = 2208, kNorth = 480, kSouth = 2240;  // where it ends
     static constexpr double kWoods = 1760;     // So far south something grows. Behind that only upright screens show anything, near the path,
     static constexpr double kLastTree = 1990;  // but some old trees stand there, where the flight to the hero begins,
-    static constexpr double kSlopes = 1952;    // and there the ground beside the path is seen a little further.
+    static constexpr double kSlopes = 2048;    // and there the ground beside the path goes on until right below the lens of the main menu.
     static constexpr double kFromAbove = 1200;  // At the end of that flight one looks down on the trees so far south.
     // North of a row there is more and more air before everything: two thirds after so many. That is the first one where the camera rests, and
     // it is as far away from the eye everywhere.
     static constexpr double kClear = 1400, kHazy = 860, kEye = 2212;
     static double clear_to(const TiltedCamera& camera) { return kClear + std::min(static_cast<double>(camera.eye().y) - kEye, 0.0); }
+    // The lens knows of every pixel in which row of the picture something stands (scene.h), from 0 at its upper edge to 1. The first one of the land, and
+    // that of all that lies behind it: close to the other, but in a high window not nearer than where castle and clouds are as soft behind the menu as
+    // in any other.
+    static double first_row(const TiltedCamera& camera) { return camera.project(camera.x + camera.width() / 2, camera.north(), 0).y / camera.height(); }
+    static double row_behind(const TiltedCamera& camera) { return std::clamp(first_row(camera) - 0.03, 0.0, 0.34); }
 
     // How high the ground is. Nowhere in the rooms, and not close beside them.
     static double ground(double x, double y);

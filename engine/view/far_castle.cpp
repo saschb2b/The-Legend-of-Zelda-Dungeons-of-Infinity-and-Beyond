@@ -192,16 +192,17 @@ FarCastle::Opened FarCastle::find_sky(const Pools& pools, const Place& castle, f
     return best;
 }
 
-// Not where it shows the player, or the crown of a tree that stands behind it.
+// In the game's own part of the picture, and not where it shows the player, or the crown of a tree that stands behind it.
 Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
     constexpr double kStep = 5, kBeside = 24, kTallest = 48, kHero = 24, kHalfHero = 8;
     const TiltedCamera& camera = frame.camera;
-    Pools pools(static_cast<float>(camera.width()), static_cast<float>(camera.height()));
+    const TiltedCamera::Sides& more = camera.sides();
+    Pools pools(static_cast<float>(camera.own_width()), static_cast<float>(camera.own_height()));
     Rings puddles;
     puddles.read(&noise);
     const auto set = [&](double x, double y, Pools::Shows shows) {
         const TiltedCamera::Point at = camera.project(x, y, 0);
-        pools.set(static_cast<float>(at.x), static_cast<float>(at.y), shows);
+        pools.set(static_cast<float>(at.x - more.left), static_cast<float>(at.y - more.top), shows);
     };
     // Whoever looks along the ground sees many of its rows in one of the picture.
     const auto next = [&](double y) {
@@ -210,7 +211,7 @@ Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
     };
     const auto each = [&](double from, auto&& visit) {
         for (double y = from; y < camera.south(); y = next(y)) {
-            for (double x = camera.x - kBeside; x < camera.x + camera.width() + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y, camera.eye()));
+            for (double x = camera.x + more.left - kBeside; x < camera.x + camera.width() - more.right + kBeside; x += kStep) visit(x, y, cover_at(rooms_, x, y, camera.eye()));
         }
     };
     each(camera.north(), [&](double x, double y, const Cover& cover) {
@@ -247,8 +248,8 @@ void FarCastle::draw_fireworks(const Frame& frame) {
         const auto opened = std::find_if(opened_.begin(), opened_.end(), [&](const Opened& one) { return one.number == burst.number; });
         if (opened == opened_.end()) continue;
         FireworksDrawing::View shown;
-        shown.x = opened->x;
-        shown.y = opened->y;
+        shown.x = static_cast<float>(frame.camera.sides().left) + opened->x;
+        shown.y = static_cast<float>(frame.camera.sides().top) + opened->y;
         shown.radius = opened->radius;
         shown.up = 1;
         shown.pixel = wide / static_cast<float>(std::max(graphics_.port().width, 1));
@@ -286,21 +287,22 @@ void FarCastle::draw(const Frame& frame, const Pixels& noise) {
     if (there <= 0 && opened_.empty()) return;
 
     const float width = static_cast<float>(frame.camera.width()), height = static_cast<float>(frame.camera.height());
+    const float middle = static_cast<float>(frame.camera.sides().left) + place_.middle, foot = static_cast<float>(frame.camera.sides().top) + place_.foot;
     graphics_.set_shader(-1);
     graphics_.set_blending(true);
     graphics_.set_blend_factors(2, 6, 2, 6);  // the colours have their alpha in them already
-    const Pen pen(graphics_, place_.middle, place_.foot, size);
+    const Pen pen(graphics_, middle, foot, size);
     if (bright > 0) {
         // The clouds are brightest where the castle stands before them.
         const auto sky = [&](float part) { return packed(Colour{0.62f, 0.74f, 0.92f} * (bright * part), bright * part); };
-        const float low = place_.foot + 60 * size;
-        pen.draw(0, 0, width, place_.foot, sky(0.5f), sky(1));
-        pen.draw(0, place_.foot, width, low, sky(1), sky(1));
+        const float low = foot + 60 * size;
+        pen.draw(0, 0, width, foot, sky(0.5f), sky(1));
+        pen.draw(0, foot, width, low, sky(1), sky(1));
         pen.draw(0, low, width, height, sky(1), sky(0.45f));
     }
     // The bolt is gone long before its light is. It is near, compared with the castle.
     constexpr float kGone = 0.24f, kNear = 0.8f;
-    if (night.flash() > kGone) draw_bolt(Pen(graphics_, place_.middle, place_.foot, std::max(size, kNear)), night.strokes(), place_.side, part_of(night.flash(), kGone, 0.9f));
+    if (night.flash() > kGone) draw_bolt(Pen(graphics_, middle, foot, std::max(size, kNear)), night.strokes(), place_.side, part_of(night.flash(), kGone, 0.9f));
     if (!opened_.empty()) draw_fireworks(frame);
     const uint32_t black = packed(kBlack * there, there);
     for (const Block& block : kBlocks) pen.draw(block, black);

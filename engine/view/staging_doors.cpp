@@ -45,6 +45,8 @@ void Staging::watch_doors() {
         if ((!lands && !drops && way.shines.part <= 0) || !rooms_.find_frame(door, frame)) continue;
         if (lands) {
             landed_ = 0;
+            const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
+            slams_.push_back({Happening::kSlam, door.lower, 0, static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(foot.z), 16, 1, -static_cast<float>(door.across), -static_cast<float>(door.down), {}, {}});
             add_dust(frame, 16, 1);
             add_crumbs(frame, 7);
         }
@@ -103,7 +105,7 @@ void Staging::shine_through(const Door& door, const WallFrame& frame, const Colo
     const float across = static_cast<float>(door.across), down = static_cast<float>(door.down);
     const int name = kDoorLight + door.id % 1000;
     stage_.ways.push_back({door.id, light * 1.7f});
-    stage_.add(name, {at.x + across * 17, at.y + down * 17, at.z}, 20, far + 32, light * 1.7f, 0.14f, Stage::kShadesOfThings);
+    stage_.add(name, {at.x + across * 17, at.y + down * 17, at.z}, 20, far + 32, light * 1.7f, 0.14f, Stage::kThroughWalls);
     Glow carpet{Glow::kCarpet, at, 27, -far * (door.across ? across : down), light * 1.05f};
     carpet.aside = door.across != 0;
     carpet.light = name;

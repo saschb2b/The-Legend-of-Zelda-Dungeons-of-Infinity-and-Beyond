@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "view/solid_things.h"
@@ -13,10 +14,96 @@ namespace {
 constexpr double kNear = 40;    // from him: nothing further away is lifted, and what goes further at once was put somewhere else
 constexpr double kInAir = 2;    // what is higher over the floor flies
 
+// How he lifts something, step by step.
+struct Key {
+    double near = 0;            // from where it stood to him,
+    double raised = 0;          // then as high as his hands can be while he bends down,
+    double up = 0;              // and from there to over his head
+    double high = 0;            // above that, in pixels of the game's picture: what it weighs, and how hard he heaves it
+    double tips = 0;            // towards him, in degrees
+};
+constexpr Key kKeys[] = {
+    {0, 0, 0, 0, 3},            // His hands are at it.
+    {0, 0, 0, 0, 6},
+    {0, 0, 0, 0, 8.5},
+    {0, 0, 0, 0, 9.5},
+    {0.32, 0, 0, 0, 9},         // It comes off the floor,
+    {0.80, 0, 0, 0, 8},
+    {1, 0, 0, 0, 7},            // and he has it against him.
+    {1, 0, 0, -0.6, 6.5},
+    {1, 0, 0, -1, 6},
+    {1, 0, 0, -1, 6},
+    {1, 0, 0, -0.85, 5.5},
+    {1, 0, 0, -0.7, 5},
+    {1, 0.20, 0, -0.3, 3},      // He begins to heave it up.
+    {1, 0.55, 0, 0, 0},
+    {1, 1, 0, 0, -3},
+    {1, 1, 0.80, 0, -4},        // His arms go up, and it goes with them.
+    {1, 1, 1, 1.5, 1},
+    {1, 1, 1, 1, 5},
+    {1, 1, 1, 0.3, 6},
+    {1, 1, 1, -0.3, 4},
+    {1, 1, 1, -0.35, 1},
+    {1, 1, 1, -0.1, -1},
+    {1, 1, 1, 0, -1},
+    {1, 1, 1, 0, 0},
+};
+constexpr double kSteps = static_cast<double>(std::size(kKeys)), kArmsUp = 16;
+// His drawing runs backwards when he puts it down. That is where it is then, in the same steps.
+constexpr double kBack[] = {23, 23, 22, 20, 16.5, 16.1, 15, 14, 13, 11, 9, 7, 6.2, 5.3, 4, 4};
+
+Key key_at(double step) {
+    const double at = std::clamp(step - 1, 0.0, kSteps - 1), part = at - std::floor(at);
+    const auto i = static_cast<size_t>(at);
+    const Key &a = kKeys[i], &b = kKeys[std::min(i + 1, std::size(kKeys) - 1)];
+    const auto mix = [part](double from, double to) { return from + (to - from) * part; };
+    return {mix(a.near, b.near), mix(a.raised, b.raised), mix(a.up, b.up), mix(a.high, b.high), mix(a.tips, b.tips)};
+}
+
+double step_of(const Stand::Lifting& lifting) {
+    constexpr double kLifts = 60.0 / 16, kPutsDown = 60.0 / 20, kLast = 5.99;  // steps for each of his pictures, and with which one he begins to put it down
+    if (!lifting.puts_down) return 1 + static_cast<double>(lifting.picture) * kLifts;
+    const double at = std::clamp((kLast - static_cast<double>(lifting.picture)) * kPutsDown, 0.0, static_cast<double>(std::size(kBack) - 1));
+    const auto i = static_cast<size_t>(at);
+    return kBack[i] + (kBack[std::min(i + 1, std::size(kBack) - 1)] - kBack[i]) * (at - static_cast<double>(i));
+}
+
 Vector middle_of(const Stand& stand) { return {stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z}; }
 double across_floor(const Vector& way) { return std::hypot(way.x, way.y); }
 
+double lowest_of(const Stand& stand) { return stand.form ? stand.top + stand.form->rows() : stand.touch.y - stand.touch.air; }
+
+// Seen from the place where the game has him: to the east, to the south, and so far above the floor as in its picture.
+Vector place_from(const Stand& hero, const Stand& stand) {
+    return {stand.middle - hero.middle, stand.spot.foot - hero.y, stand.spot.foot - lowest_of(stand)};
+}
+
+// Where he has it against him while he bends down. He is a drawing, so that is a place in his drawing: how far before him it is over the floor, its lowest
+// row when he takes it, and that row when his hands are as high as they can be then.
+struct Hold {
+    double aside, down, row, raised;
+};
+Hold hold_of(const Stand::Lifting& lifting, const Stand& stand) {
+    constexpr double kBeside = 4.5;  // his knee and his elbow
+    if (lifting.x) return {lifting.x * (kBeside + stand.touch.half), 1, -1, -2};
+    return lifting.y > 0 ? Hold{0, 7, 3, -4.5} : Hold{0, -4, -5.5, -8};
+}
+Vector held_at(const Hold& hold, double raised, const Stand& hero, const TiltedCamera& camera) {
+    const double feet = hero.spot.foot - hero.y, row = hold.row + (hold.raised - hold.row) * raised;
+    return {hold.aside, hold.down, (hold.down - feet) * camera.cosine() / camera.upright() + feet - row};
+}
+
+double weight_of(const Stand& stand) {
+    constexpr double kHollow = 0.6;
+    return static_cast<double>(stand.type->weighs) * (stand.form && stand.form->shape == ThingShape::kSkull ? kHollow : 1);
+}
+
 }  // namespace
+
+Vector Tossing::seen_at(const Stand& stand, const TiltedCamera& camera) {
+    const double rise = std::max(stand.spot.foot - lowest_of(stand), 0.0) * camera.upright();
+    return middle_of(stand) + Vector{0, -rise * camera.cosine(), rise * camera.sine()};
+}
 
 void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed) {
     const auto hero = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
@@ -24,40 +111,45 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
     const Vector him = middle_of(*hero);
     for (Body& body : bodies_) body.seen = false;
     for (Stand& stand : stands) {
-        if (!stand.type->lifted || !stand.form) continue;
-        const Vector at = SolidThings::seen_at(stand, camera);
-        const bool flies = !stand.borne && !stand.raised && stand.spot.foot - stand.top - stand.form->rows() > kInAir;
-        const auto known = std::find_if(bodies_.begin(), bodies_.end(), [&](const Body& body) { return body.instance == stand.instance; });
+        if (stand.type->weighs <= 0) continue;
+        const bool flies = !stand.borne && !stand.raised && stand.spot.foot - lowest_of(stand) > kInAir;
         const bool is_near = stand.borne || across_floor(middle_of(stand) - him) < kNear;
+        const Vector at = seen_at(stand, camera);
+        auto known = std::find_if(bodies_.begin(), bodies_.end(), [&](const Body& body) { return body.instance == stand.instance; });
         if (known == bodies_.end()) {
             if (!is_near) continue;
             Body& body = bodies_.emplace_back();
             body.instance = stand.instance;
-            body.borne = stand.borne;
-            body.flies = flies;
-            body.seen = true;
-            body.whole = SolidThings::is_whole(*stand.form);
+            body.whole = stand.form && SolidThings::is_whole(*stand.form);
             body.at = at;
             body.him = him;
-            body.x = middle_of(stand).x;
-            body.y = stand.spot.y;
-            continue;
+            known = bodies_.end() - 1;
+            body.is_new = true;
         }
         Body& body = *known;
-        constexpr double kBehind = 5;
-        if (stand.borne != body.borne) body.hidden = stand.borne && body.y < him.y - kBehind && std::fabs(body.x - him.x) < kBehind;
-        follow(body, at, him, stand.borne, flies, passed);
-        body.seen = is_near || flies || !body.turn.is_none() || length(body.left) > 0;
         body.x = middle_of(stand).x;
         body.y = stand.spot.y;
+        if (lift(body, stand, *hero, camera, passed)) {
+            body.left = seen_at(stand, camera) - at;
+            body.speed = {};
+            hold(body, him, passed);
+        } else {
+            body.hidden = body.hidden && stand.borne && across_floor(body.left) > 0;
+            follow(body, at, him, stand, flies, passed);
+            stand.spot.aside += body.left.x;
+            stand.spot.y += body.left.y;
+            stand.spot.z += body.left.z;
+        }
+        body.at = at;
+        body.him = him;
+        body.borne = stand.borne;
+        body.flies = flies;
+        body.is_new = false;
+        body.on = middle_of(stand);
+        body.above = std::max(stand.spot.foot - lowest_of(stand), 0.0);
+        body.seen = is_near || flies || !body.turn.is_none() || length(body.left) > 0;
         stand.turn = body.turn;
-        stand.spot.aside += body.left.x;
-        stand.spot.y += body.left.y;
-        stand.spot.z += body.left.z;
-        // The game draws it over him from the first moment on. What was behind him stays there until one sees it over his head.
-        constexpr double kHead = 13;
-        const Vector over = at + body.left - him;
-        body.hidden = body.hidden && over.z * camera.cosine() - over.y * camera.sine() < kHead;
+        // The game draws it over him from the first moment on. What is before him while one sees his back stays behind his head until it is over that.
         if (!body.hidden) continue;
         stand.level = hero->level;
         stand.spot.order = std::min(stand.spot.order, hero->spot.order - 0.5);
@@ -65,10 +157,68 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
     bodies_.erase(std::remove_if(bodies_.begin(), bodies_.end(), [](const Body& body) { return !body.seen; }), bodies_.end());
 }
 
-// Whatever the game does to it at once is a way that it still has to go. With the player it goes at once, and where it flies as well.
-void Tossing::follow(Body& body, const Vector& at, const Vector& him, bool borne, bool flies, int passed) {
+// While he lifts something or puts it down, and until it lies still over his head: puts it into his hands. False if he does not.
+bool Tossing::lift(Body& body, Stand& stand, const Stand& hero, const TiltedCamera& camera, int passed) {
+    const Stand::Lifting& lifting = hero.lifting;
+    const bool does = lifting.picture >= 0, goes_on = !does && body.step >= kArmsUp && body.step + passed < kSteps;
+    if (!stand.borne || (!does && !goes_on)) {
+        body.step = 0;
+        return false;
+    }
+    const Vector game = place_from(hero, stand);
+    if (does && (body.step == 0 || lifting.puts_down)) {
+        body.looks_x = lifting.x, body.looks_y = lifting.y;
+        constexpr double kReach = 16;  // so far before him the game lays it down
+        body.from = {kReach * lifting.x + stand.middle - stand.x, kReach * lifting.y + lowest_of(stand) - stand.y, 0};
+        body.lower = 0;
+        // What lay there was something else until now, and the game has made it where that lay.
+        if (!lifting.puts_down && body.is_new) {
+            body.from = {stand.start.x + stand.middle - stand.x - hero.middle, stand.start.y + lowest_of(stand) - stand.y - hero.y, 0};
+        } else if (!lifting.puts_down) {
+            const Vector was = body.on - middle_of(stand);
+            body.from = {game.x + was.x, game.y + was.y, body.above};
+            body.lower = was.z;
+        }
+    }
+    body.step = does ? step_of(lifting) : body.step + passed;
+    body.hidden = body.looks_y < 0 && body.step < kArmsUp;
+    Key key = key_at(body.step);
+    const double weighs = weight_of(stand);
+    key.near = std::min(key.near * (1.5 - 0.5 * weighs), 1.0);  // What is light is there sooner.
+    constexpr double kCarried = 18;  // the game's place of it over his head
+    const double top = kCarried - (lowest_of(stand) - stand.y), high = key.high * (key.high < 0 ? weighs : 1);
+    const Vector held = held_at(hold_of(lifting, stand), key.raised, hero, camera);
+    const Vector near = body.from + (held - body.from) * key.near, over{0, 0, top};
+    Vector at = near + (over - near) * key.up + Vector{0, 0, high};
+    // On the floor it tips over the edge that is next to him.
+    constexpr double kDegree = 3.14159265358979323846 / 180;
+    const double tips = lifting.puts_down ? 0 : key.tips * kDegree, edge = stand.touch.half * 0.6, middle = stand.touch.half * 0.9, stands = 1 - key.near;
+    const double back = (middle * std::sin(tips) - edge * (1 - std::cos(tips))) * stands;
+    at = at + Vector{-body.looks_x * back, -body.looks_y * back, (edge * std::sin(tips) + middle * (1 - std::cos(tips))) * stands * camera.sine()};
+    body.tips = {-body.looks_x * tips, -body.looks_y * tips, 0};
+    const Vector way = at - game;
+    stand.spot.aside += way.x;
+    stand.spot.y += way.y;
+    stand.spot.z += body.lower * (1 - key.near);
+    stand.spot.foot += way.z;
+    stand.touch.y += way.z;
+    stand.touch.air = std::max(stand.touch.air + way.z, 0.0);
+    return true;
+}
+
+// He has it, so it goes with him. When he walks off with it its top is late.
+void Tossing::hold(Body& body, const Vector& him, int passed) {
+    body.whirls = 0;
+    if (passed <= 0) return;
+    const Vector before = std::exchange(body.went, (him - body.him) * (1.0 / passed));
+    lean(body, body.went - before, {}, passed);
+}
+
+// Whatever else the game does to it at once is a way that it still has to go. With the player it goes at once, and where it flies as well.
+void Tossing::follow(Body& body, const Vector& at, const Vector& him, const Stand& stand, bool flies, int passed) {
+    const bool borne = stand.borne;
     Vector jumped = at - body.at;
-    if (borne && body.borne) jumped = jumped - (him - body.him);
+    if (borne && body.borne) jumped = stand.form ? jumped - (him - body.him) : Vector{};  // A drawing goes up and down with his.
     else if (borne == body.borne) jumped = {};
     if (length(jumped) > kNear) jumped = body.left = body.speed = {};
     const Vector was = body.at + body.left;
@@ -83,37 +233,30 @@ void Tossing::follow(Body& body, const Vector& at, const Vector& him, bool borne
     }
     constexpr double kThere = 0.05;  // pixels
     if (length(body.left) < kThere && length(body.speed) < kThere) body.left = body.speed = {};
-    if (passed > 0) {
-        const Vector before = std::exchange(body.went, (at + body.left - was) * (1.0 / passed));
-        if (!flies || !body.flies) body.whirls = 0;
-        if (flies && body.whole) tumble(body, passed);
-        else lean(body, borne || body.borne ? body.went - before : Vector{}, passed);
-    }
-    body.at = at;
-    body.him = him;
-    body.borne = borne;
-    body.flies = flies;
+    if (passed <= 0) return;
+    body.tips = {};
+    const Vector before = std::exchange(body.went, (at + body.left - was) * (1.0 / passed));
+    if (!flies || !body.flies) body.whirls = 0;
+    if (flies && body.whole) return tumble(body, passed);
+    constexpr double kAgainst = 0.016, kMost = 0.26;
+    const double far = across_floor(body.left), much = far > 0 ? std::min(far * kAgainst, kMost) / far : 0;
+    lean(body, borne || body.borne ? body.went - before : Vector{}, body.left * -much, passed);
 }
 
-// Its top is late when it is moved, and swings a little too far. On its way up it leans against him.
-void Tossing::lean(Body& body, const Vector& changed, int passed) {
-    constexpr double kLate = 0.027, kPull = 0.0625, kRub = 0.22, kAgainst = 0.016, kMost = 0.26, kStill = 0.002;
+// Its top is late when it is moved, and swings a little too far before it leans like that.
+void Tossing::lean(Body& body, const Vector& changed, const Vector& to, int passed) {
+    constexpr double kLate = 0.027, kPull = 0.0625, kRub = 0.22, kStill = 0.002;
     body.swing_x -= changed.x * kLate;
     body.swing_y -= changed.y * kLate;
-    const double far = across_floor(body.left), much = far > 0 ? std::min(far * kAgainst, kMost) / far : 0;
     for (int i = 0; i < passed; i++) {
-        body.swing_x += (-body.left.x * much - body.lean_x) * kPull - body.swing_x * kRub;
-        body.swing_y += (-body.left.y * much - body.lean_y) * kPull - body.swing_y * kRub;
+        body.swing_x += (to.x - body.lean_x) * kPull - body.swing_x * kRub;
+        body.swing_y += (to.y - body.lean_y) * kPull - body.swing_y * kRub;
         body.lean_x += body.swing_x;
         body.lean_y += body.swing_y;
     }
-    const double angle = std::hypot(body.lean_x, body.lean_y);
-    if (angle < kStill && std::hypot(body.swing_x, body.swing_y) < kStill && far == 0) {
-        body.lean_x = body.lean_y = body.swing_x = body.swing_y = 0;
-        body.turn = {};
-        return;
-    }
-    body.turn = angle > 0 ? turn_around({-body.lean_y / angle, body.lean_x / angle, 0}, angle) : Turn{};
+    if (std::hypot(body.lean_x, body.lean_y) < kStill && std::hypot(body.swing_x, body.swing_y) < kStill && across_floor(to) == 0) body.lean_x = body.lean_y = body.swing_x = body.swing_y = 0;
+    const double x = body.lean_x + body.tips.x, y = body.lean_y + body.tips.y, angle = std::hypot(x, y);
+    body.turn = angle > 0 ? turn_around({-y / angle, x / angle, 0}, angle) : Turn{};
 }
 
 // The way it flies, after a moment as fast as it will

@@ -1,5 +1,5 @@
-// The shadows of everything that is no part of its room: who walks there, pots, blocks and signs. They fall away from the main light and from the
-// fires beside them. And below what is in the air lies a mark, straight under it, that says where it will come down.
+// The shadows of everything that is no part of its room: who walks there, pots, blocks and signs. They fall away from the main light. Those of lamps are in
+// fire_shadows.h. And below what is in the air lies a mark, straight under it, that says where it will come down.
 //
 // Everything counts as a body with a depth, not as a picture: a figure is as wide in every row as its picture shows it there, and round. A solid
 // thing is a box or a round body of its size. For every place on the floor the shader goes back towards the light through that body, once for each of a few
@@ -19,8 +19,8 @@ public:
     MovingShade(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
     // Those on one of the floors, into the canvas of the shadows (shadows.h), whose view is set. In red lies what takes some of all light, in alpha what
-    // takes the main light, and if it has a place for them (`lamps`), in green and blue what takes the light of the four strongest lamps, two in each.
-    void draw(const Frame& frame, bool upper, bool lamps);
+    // takes the main light.
+    void draw(const Frame& frame, bool upper);
 
 private:
     static constexpr int kMost = 16;  // that the shader draws at once
@@ -39,9 +39,8 @@ private:
         bool lies = false;               // flat in the air: its picture shows it from above
     };
     static bool body_of(const Frame& frame, const Stand& stand, Body& body);
-    void draw_shadows(const Frame& frame, bool upper, bool lamps);
+    void draw_shadows(const Frame& frame, bool upper);
     void draw_large(const Frame& frame, bool upper);
-    void draw_fires(const Frame& frame, const Stand& stand, const Body& body, bool lamps);
     void draw_marks(const Frame& frame, bool upper);
     void add(const Frame& frame, const Body& body, const Way& way, uint32_t colour);
     void flush(const Frame& frame);

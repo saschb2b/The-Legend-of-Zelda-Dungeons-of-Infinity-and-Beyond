@@ -17,9 +17,9 @@ namespace beyond {
 class MeadowBuilder {
 public:
     // All of these have to stay until it is done. The edges are those of cliffs, and `hung` is where lights hang on walls.
-    // In the title somebody else plants so many pixels further south, too.
+    // Around the first floor somebody else plants so many pixels further south, too. For the title it `is_low`.
     MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {}, std::vector<Rectangle> hung = {}, std::vector<Door> doors = {},
-                  double further = 0);
+                  double further = 0, bool is_low = false);
     bool step();  // one of a few of about the same length. False if nothing was left to do
     Planter& planter() { return planter_; }
     Meadow take() { return planter_.take(); }

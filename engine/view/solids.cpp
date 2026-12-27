@@ -59,9 +59,8 @@ private:
 
 Corner Maker::corner(double x, double y, double z, double across, double down, double light, double column, double row) const {
     // What it is made of stops at the edge of its picture.
-    const double line = solid_.lined, wide = solid_.right - solid_.left, below = line > 0 ? 1 : 0;
-    const double inside = line > 0 ? solid_.left + line + (column - solid_.left) * (1 - 2 * line / wide) : column;
-    const double u = std::clamp(inside, solid_.left + kInset, solid_.right - kInset), v = std::clamp(row, solid_.back + kInset, solid_.foot - below - kInset);
+    const double u = std::clamp(column, solid_.left + kInset, solid_.right - kInset),
+        v = std::clamp(row, solid_.back + kInset, solid_.foot - kInset);
     return {static_cast<float>(place_.x + x), static_cast<float>(place_.y + y), static_cast<float>(place_.z + z),
             body_colour(across, down, light, solid_.matter | place_.flags), static_cast<float>(place_.u + u),
             static_cast<float>(place_.v + v)};
@@ -106,15 +105,9 @@ void Maker::add_box() {
     const double below = front + bevel / (high / std::max(foot - front, 1.0));  // the row of the front where its broken edge ends
     for (int side = 0; side < 2 && high > 0; side++) {
         if (place_.joined[side] == (side ? solid_.right : solid_.left)) continue;
-        const double x = side ? right : left, turned = side ? 1 : -1;
-        if (solid_.lined) {
-            const double middle = (left + right) / 2, shown = std::min(high, (right - left) / 2) / 2, end = front - 2;
-            add(corner(x, back, top - bevel, turned, 0, lit(1), middle - shown, far_row), corner(x, y, top - bevel, turned, 0, lit(1), middle - shown, end),
-                corner(x, back, z, turned, 0, lit(0), middle + shown, far_row), corner(x, y, z, turned, 0, lit(0), middle + shown, end));
-            continue;
-        }
         // Its sides show the edge of its front.
-        const double near = side ? right - 1.5 : left + 1.5, far = side ? right - 3.5 : left + 3.5;
+        const double x = side ? right : left, turned = side ? 1 : -1, near = side ? right - 1.5 : left + 1.5,
+            far = side ? right - 3.5 : left + 3.5;
         add(corner(x, back, top - bevel, turned, 0, lit(1), far, front + bevel),
             corner(x, y, top - bevel, turned, 0, lit(1), near, front + bevel),
             corner(x, back, z, turned, 0, lit(0), far, foot), corner(x, y, z, turned, 0, lit(0), near, foot));
@@ -204,7 +197,7 @@ void Maker::make() {
 
 bool Solid::operator==(const Solid& other) const {
     return body == other.body && matter == other.matter && left == other.left && right == other.right && back == other.back &&
-        top == other.top && front == other.front && foot == other.foot && on == other.on && high == other.high && lined == other.lined;
+        top == other.top && front == other.front && foot == other.foot && on == other.on && high == other.high;
 }
 
 uint32_t body_colour(double across, double down, double light, int matter) {

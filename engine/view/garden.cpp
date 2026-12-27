@@ -1,8 +1,11 @@
 #include "view/garden.h"
 
+#include <utility>
+
 #include "view/chance.h"
 #include "view/leaves.h"
 #include "view/snow_leaves.h"
+#include "view/wood.h"
 
 namespace beyond {
 
@@ -17,7 +20,7 @@ public:
     void put_tub();
     void put_cactus();
     void put_flowers();
-    std::vector<Corner> take() { return leaves_.take(); }
+    std::vector<Corner> take();
 
 private:
     struct Ring {  // around the middle
@@ -27,12 +30,13 @@ private:
     double between(int which, double least, double most) const { return least + (most - least) * own(which); }
     Vector around(double turn, double wide, double z) const { return {std::cos(turn) * wide, std::sin(turn) * wide - tree_.stands, z}; }
     PlantCorner start(PlantShape shape, PlantColours colours, double number) const;
-    void add_strip(PlantCorner like, double from, double to, double left, double right, const Ring& upper, const Ring& lower);
     void add_disc(PlantCorner like, double wide, double z, double nearer);
+    void add_wood(WoodCorner corner);
 
     const Tree& tree_;
     const int seed_;
     Leaves leaves_;
+    std::vector<Corner> behind_, wood_;  // what lies below all of them, and over them
 };
 
 PlantCorner Gardener::start(PlantShape shape, PlantColours colours, double number) const {
@@ -42,28 +46,6 @@ PlantCorner Gardener::start(PlantShape shape, PlantColours colours, double numbe
     corner.colours = colours;
     corner.own = number;
     return corner;
-}
-
-// A piece of what is round: between two turns, where the shape goes from `left` to `right`, and two rings.
-void Gardener::add_strip(PlantCorner like, double from, double to, double left, double right, const Ring& upper, const Ring& lower) {
-    PlantCorner corners[4];
-    const double leans = (lower.wide - upper.wide) / std::max(upper.z - lower.z, 0.1);
-    for (int k = 0; k < 4; k++) {
-        const bool second = k == 1 || k == 2;
-        const Ring& ring = k < 2 ? upper : lower;
-        const double turn = second ? to : from;
-        const Vector at = around(turn, ring.wide, ring.z), normal = unit(Vector{std::cos(turn), std::sin(turn), leans});
-        PlantCorner& corner = corners[k] = like;
-        corner.x += at.x;
-        corner.y += at.y;
-        corner.z += at.z;
-        corner.turned_x = normal.x;
-        corner.turned_y = normal.y;
-        corner.light = ring.light;
-        corner.across = second ? right : left;
-        corner.along = k < 2 ? 0 : 1;
-    }
-    leaves_.add(dot(around((from + to) / 2, (upper.wide + lower.wide) / 2, (upper.z + lower.z) / 2), kPlantEye), corners);
 }
 
 // One that lies flat
@@ -84,37 +66,87 @@ void Gardener::add_disc(PlantCorner like, double wide, double z, double nearer) 
 
 // --- The tub ---------------------------------------------------------------------------------------------------------
 
-// As low as the game draws it: dark staves with a hoop around them, and eight thick posts that hold them. Most of it is in the shade of the crown.
+// As low as the game draws it: dark old staves with a hoop of split hazel around them, and eight round stakes that hold them, each a little
+// different. Most of it is in the shade of the crown.
 void Gardener::put_tub() {
     constexpr int kStaves = 24, kPosts = 8;
     constexpr double kStep = 2 * kPi / kStaves, kHigh = 6.6, kNarrow = 0.92, kEdge = 1.4;
     const double wide = tree_.tub;
-    const Ring top{wide, kHigh, 0.55}, bottom{wide * kNarrow, 0, 0.72};
     PlantCorner inside = start(PlantShape::kHollow, kBarkColours, 0);
     inside.light = 0.3;
     add_disc(inside, wide * 0.97, kHigh * 0.55, kBehind);
-    add_disc(inside, bottom.wide * 1.02, 0.6, kBehind);
+    add_disc(inside, wide * kNarrow * 1.02, 0.6, kBehind);
     add_disc(inside, wide - 0.6, kHigh - 0.8, -wide);
-    const auto ring_at = [&](double part, double out) { return Ring{(bottom.wide + (top.wide - bottom.wide) * part) + out, kHigh * part, bottom.light + (top.light - bottom.light) * part}; };
+    // From its foot, 0, to its upper edge, 1
+    const auto ring_at = [&](double part, double out, double light) { return Ring{wide * (kNarrow + (1 - kNarrow) * part) + out, kHigh * part, light}; };
     for (int i = 0; i < kStaves; i++) {
-        const double turn = i * kStep, from = turn - kStep / 2, to = turn + kStep / 2;
-        const PlantCorner stave = start(PlantShape::kStave, kTubColours, own(i));
-        // Its upper end is seen all around, and its side only from the south.
-        PlantCorner end = stave;
-        add_strip(end, from, to, -1, 1, {wide - kEdge, kHigh, 0.6}, {wide + 0.3, kHigh - 0.01, 0.8});
-        if (std::sin(turn) < -0.3) continue;
-        add_strip(stave, from, to, -1, 1, top, bottom);
-        add_strip(start(PlantShape::kStave, kBarkColours, 0.12), from, to, -0.01, 0.01, ring_at(0.62, 0.3), ring_at(0.34, 0.3));
+        const double turn = i * kStep, shifted = (own(i) - 0.5) * 0.5, old = 0.72 + 0.28 * own(30 + i);
+        for (const int half : {-1, 0}) {  // Each stave is a little round, so there is a line in its middle.
+            const double from = turn + half * kStep / 2, to = from + kStep / 2;
+            const auto sawn = [&](double at, const Ring& ring, double up) {
+                WoodCorner corner;
+                const bool is_edge = std::fabs(at - turn) > 0.01;
+                const double aside = (at - turn) * wide;
+                corner.kind = WoodKind::kCut;
+                corner.at = around(at, ring.wide - (is_edge ? 0.12 : 0), ring.z + shifted * 0.5 * up);
+                corner.normal = unit(Vector{std::cos(at + (at - turn) * 1.6), std::sin(at + (at - turn) * 1.6), up > 1 ? 3 : 0.06});
+                corner.along = {0, 0, 1};
+                corner.light = ring.light;
+                corner.around = WoodCorner::kHeart + 14 + 9 * own(60 + i) + aside * 1.7;  // It is sawn far from the heart, so that its rings are fibres along it.
+                corner.way = WoodCorner::kHeart + (own(90 + i) - 0.5) * 8 + ring.z * 0.55;
+                corner.moss = old;
+                corner.high = ring.z;
+                corner.fold = is_edge ? 0.06 : 1.2;
+                return corner;
+            };
+            const auto put = [&](const Ring& upper, const Ring& lower, double up) {
+                for (const WoodCorner& corner : {sawn(from, upper, up), sawn(to, upper, up), sawn(to, lower, up), sawn(from, lower, up)}) add_wood(corner);
+            };
+            // Its upper end is seen all around, and its side only from the south.
+            put({wide - kEdge, kHigh, 0.6}, {wide + 0.3, kHigh - 0.01, 0.8}, 1.01);
+            if (std::sin(turn) < -0.3) continue;
+            put(ring_at(1, 0, 0.55), ring_at(0, 0, 0.72), 1);
+        }
     }
-    for (int i = 0; i < kPosts; i++) {
-        constexpr double kHalf = 1.7, kTall = 8.6, kOut = 1.5;
-        const double turn = i * 2 * kPi / kPosts, half = kHalf / wide;
-        const PlantCorner post = start(PlantShape::kStave, kBarkColours, 0.80 + 0.2 * own(40 + i));
-        add_strip(post, turn - half, turn + half, -0.5, 0.5, {wide - 0.6, kTall, 1}, {wide + kOut - 0.3, kTall, 1});
-        if (std::sin(turn) < -0.3) continue;
-        add_strip(post, turn - half, turn + half, -0.7, 0.7, {wide + kOut - 0.3, kTall, 0.95}, {wide + kOut, kTall - 0.7, 0.9});
-        add_strip(post, turn - half, turn + half, -1, 1, {wide + kOut, kTall - 0.7, 0.85}, {wide * kNarrow + kOut, 0, 0.62});
+    // The hoop still has its bark, and that goes around with it.
+    constexpr double kHoop = 0.48, kThick = 0.95;
+    const auto hoop = [&](double turn, int row) {
+        WoodCorner corner;
+        const double above = 1 - row;  // its upper edge, its middle and its lower one
+        corner.at = around(turn, wide * (kNarrow + (1 - kNarrow) * kHoop) + (row == 1 ? 0.75 : 0.1), kHigh * kHoop + above * kThick);
+        corner.normal = unit(Vector{std::cos(turn), std::sin(turn), above * 1.7});
+        corner.along = {-std::sin(turn), std::cos(turn), 0};
+        corner.light = 0.62 + 0.10 * above;
+        corner.around = 20 + 24 * own(120) - above * 2.4;
+        corner.way = 2 + 10 * own(121) + turn * wide * 1.5;
+        corner.high = WoodCorner::kHighest;
+        return corner;
+    };
+    for (int i = 0; i < kStaves; i++) {
+        const double from = -0.4 + i * (kPi + 0.8) / kStaves, to = from + (kPi + 0.8) / kStaves;
+        for (const int row : {0, 1}) {
+            for (const WoodCorner& corner : {hoop(from, row), hoop(to, row), hoop(to, row + 1), hoop(from, row + 1)}) add_wood(corner);
+        }
     }
+    // Those in the north stand behind all of it, and the one in the south before it.
+    for (const int i : {6, 5, 7, 4, 0, 3, 1, 2}) {
+        const double turn = i * 2 * kPi / kPosts + 0.10 * (own(40 + i) - 0.5), thick = between(50 + i, 1.45, 1.90), high = between(70 + i, 8.0, 9.3);
+        std::vector<Corner> stake;
+        add_stake(stake, around(turn, wide * kNarrow + thick * 0.85, 0) + Vector{tree_.middle, 0, 0}, around(turn + 0.05 * (own(80 + i) - 0.5), wide + thick * 0.62, high) + Vector{tree_.middle, 0, 0}, thick, seed_ * 8 + i);
+        std::vector<Corner>& all = std::sin(turn) < -0.3 ? behind_ : wood_;
+        all.insert(all.end(), stake.begin(), stake.end());
+    }
+}
+
+void Gardener::add_wood(WoodCorner corner) {
+    corner.at.x += tree_.middle;
+    wood_.push_back(corner.packed());
+}
+
+std::vector<Corner> Gardener::take() {
+    std::vector<Corner> all = std::move(behind_);
+    for (const std::vector<Corner>& next : {leaves_.take(), wood_}) all.insert(all.end(), next.begin(), next.end());
+    return all;
 }
 
 // --- A cactus --------------------------------------------------------------------------------------------------------

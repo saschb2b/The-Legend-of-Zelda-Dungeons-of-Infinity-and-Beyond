@@ -29,6 +29,7 @@ struct RoomWindow {
         kGrate,    // in the ceiling, below a street,
         kBroken,   // where a roof has fallen in,
         kRift,     // and where only a little of it has. Leaves hang into both
+        kTall,     // of a hall of the castle (hall.h): it stands on the crown of the wall, in its upper storey
     };
     // Of its opening in pixels: half as wide and half as high as it is, how far its middle lies below the upper edge of the wall, how wide the frame
     // around it is, and how deep its glass lies in there.
@@ -47,7 +48,10 @@ struct RoomWindow {
     double fallen = 0;            // so many pixels below the middle of the window, or to a wall before that
     Way middle{}, along{}, down{}, out{};  // of the opening, and the ways of one pixel from there
 
-    bool is_above() const { return style >= kGrate; }
+    static constexpr bool is_hole(Style style) { return style >= kGrate && style <= kRift; }
+    static constexpr bool is_tall(Style style) { return style == kTall; }
+    static constexpr bool has_leaves(Style style) { return style == kBroken || style == kRift; }
+    bool is_above() const { return is_hole(style); }
     Way at(double x, double y, double z) const {
         return {middle.x + along.x * x + down.x * y + out.x * z, middle.y + along.y * x + down.y * y + out.y * z, middle.z + along.z * x + down.z * y + out.z * z};
     }

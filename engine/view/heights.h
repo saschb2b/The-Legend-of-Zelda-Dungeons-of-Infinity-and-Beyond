@@ -53,10 +53,10 @@ private:
     void add_shaders();
     void make_page();
     void paint_clouds();
-    float mark(const View& view, float sharp) const;
     void begin_castle(const View& view, float clear);  // how much more of its light one sees than from the furthest towers
-    void draw_castle(double north, double south, float sharp);
+    void draw_castle(double north, double south);
     void draw_storm(const View& view);
+    void put_sky(const View& view, const Rectangle& to);
     // From one height to another, at a row of the castle
     void draw_bank(const View& view, double y, double low, double high, double much, const Colour& colour, double above, double below);
     void draw_veil(const View& view);
@@ -82,6 +82,7 @@ private:
     int castle_ = -1, painter_ = -1, storm_[2] = {-1, -1}, bank_[2] = {-1, -1};
     Matrix flat_[2];         // the view and the projection for what covers the picture
     Colour air_;             // as bright as it is now
+    float row_ = 0;          // that of everything here for the lens (Valley::row_behind)
 };
 
 }  // namespace beyond

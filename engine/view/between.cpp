@@ -67,13 +67,16 @@ Between::Known Between::describe(const Stand& stand) const {
 
 // The same picture is taken where it is seen, so that it glides as well if the game lets it bob up and down. Another one is somewhere else in its
 // frame, and there only the game knows the place. A thing moves over the floor, and its picture up and down before that.
-Between::Way Between::way_between(const Known& last, const Known& now, int steps) {
+Between::Way Between::way_between(const Known& last, const Known& now, int steps, double furthest) {
     const bool is_link = now.type->strung || now.type->hovers;
     double across = now.x - last.x, up = last.y - now.y;
     if (is_link) across = now.middle - last.middle, up = last.foot - now.foot;
     if (now.picture != 0 && now.picture == last.picture) across = now.left - last.left, up = last.top - now.top;
-    const Way way{(across + now.aside - last.aside) / steps, (now.row - last.row) / steps, (up + now.z + now.foot - last.z - last.foot) / steps};
-    return std::hypot(way.across, way.down, way.up) <= static_cast<double>(kFurthestStep) ? way : Way{};
+    Way way{(across + now.aside - last.aside) / steps, (now.row - last.row) / steps, (up + now.z + now.foot - last.z - last.foot) / steps};
+    if (std::hypot(way.across, way.down, way.up) > furthest) return {};
+    // Its shadow stays on the floor below it (tossing.h).
+    if (now.type->weighs > 0) way.lifted = std::exchange(way.up, (now.z - last.z) / steps) - way.up;
+    return way;
 }
 
 template <class Point>
@@ -92,10 +95,12 @@ bool Between::learn(const std::vector<Stand>& stands, const TiltedCamera& camera
         const Known& now = known_.emplace_back(describe(stands[i]));
         turns_.push_back(now.turn);
         // Most are at nearly the same place in the order as before.
-        const auto is_it = [&](const Known& one) { return one.instance == now.instance && one.piece == now.piece && one.type == now.type; };
+        // Of what the player has on him some is drawn before him and some after him, and that changes as he turns.
+        const auto is_it = [&](const Known& one) { return one.instance == now.instance && one.type == now.type && (one.piece == now.piece || now.type->hero); };
         auto last = i < last_.size() && is_it(last_[i]) ? last_.begin() + static_cast<ptrdiff_t>(i) : std::find_if(last_.begin(), last_.end(), is_it);
-        if (last == last_.end() || last->level != now.level || stands[i].is_painted()) continue;
-        ways_[i] = way_between(*last, now, passed_);
+        const bool is_lifted = now.type->weighs > 0 && stands[i].borne;  // He heaves it up fast, and from behind him to over his head.
+        if (last == last_.end() || (last->level != now.level && !is_lifted) || stands[i].is_painted()) continue;
+        ways_[i] = way_between(*last, now, passed_, static_cast<double>(is_lifted ? 2 * kFurthestStep : kFurthestStep));
         turns_[i] = last->turn;
     }
     // What the player has on him goes his way. Where it hangs on him changes with his drawing, at once.
@@ -123,7 +128,13 @@ bool Between::goes_with_player() const {
 
 void Between::look_back(float early, std::vector<Stand>& stands, TiltedCamera& camera) {
     if (is_back_) {
-        for (size_t i = 0; i < kept_.size(); i++) stands[i].spot = kept_[i].spot, stands[i].turn = kept_[i].turn;
+        for (size_t i = 0; i < kept_.size(); i++) {
+            const Kept& kept = kept_[i];
+            stands[i].spot = kept.spot;
+            stands[i].turn = kept.turn;
+            stands[i].touch.y = kept.y;
+            stands[i].touch.air = kept.air;
+        }
         camera = camera_;
         left_ = {};
     }
@@ -133,11 +144,17 @@ void Between::look_back(float early, std::vector<Stand>& stands, TiltedCamera& c
     const double steps = static_cast<double>(early);
     for (size_t i = 0; i < stands.size(); i++) {
         Spot& spot = stands[i].spot;
-        kept_.push_back({spot, stands[i].turn});
+        Stand::Touch& touch = stands[i].touch;
+        kept_.push_back({spot, stands[i].turn, touch.y, touch.air});
         const Way& way = ways_[i];
         spot.aside -= way.across * steps;
         spot.y -= way.down * steps;
         spot.z -= way.up * steps;
+        if (way.lifted != 0) {
+            spot.foot -= way.lifted * steps;
+            touch.y -= way.lifted * steps;
+            touch.air = std::max(touch.air - way.lifted * steps, 0.0);
+        }
         if (!stands[i].turn.is_none() || !turns_[i].is_none()) stands[i].turn = beyond::mix(stands[i].turn, turns_[i], steps / passed_);
         if (stands[i].type->hero) left_ = {way.across * steps, way.down * steps, way.up * steps};
     }

@@ -144,6 +144,7 @@ constexpr Patch kPatches[] = {
     {0, 0, 156, 4, Matter::kStone},
     {15, 0, 3, 3, Matter::kCloth},  // rugs
     {9, 2, 2, 2, Matter::kVarnish},  // the stand of a globe with snow
+    {7, 0, 2, 4, Matter::kNone},    // what stays of a bush on whatever it stood
     {56, 0, 6, 4, Matter::kIron},   // prison bars
     {70, 0, 16, 4, Matter::kWood},
     {86, 0, 34, 4, Matter::kNone},  // water, blood, bones and grass on the floor

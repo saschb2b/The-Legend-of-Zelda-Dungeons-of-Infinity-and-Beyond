@@ -20,67 +20,66 @@ constexpr const char* kEmberFragment = R"(
 varying vec2 on;
 uniform vec4 How;       // time, what tells it from others, how strong it burns, and which one it is (RoomFire::Kind)
 uniform vec2 Edge;      // half the size of the drawing
+uniform vec4 Shape, Flow;
+uniform vec4 Bent;      // and how high its flames are, compared with those of a calm moment
 const vec3 kFire = vec3(1.0, 0.55, 0.14);
 vec4 made = vec4(0.0);  // what is there up to now, from the back to the front
 void lay(vec3 colour, float much) { made = mix(made, vec4(colour, 1.0), clamp(much, 0.0, 1.0)); }
 void shine(vec3 colour) { made.rgb += colour * made.a; }
-float random(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233)) + How.y) * 437.5453); }
-// Coal glows from inside. Every piece has its own shape and a heat of its own, which comes and goes slowly, and a grey crust.
-vec3 coals(vec2 at, vec2 size) {
-    vec2 place = at / size, cell = floor(place);
-    float nearest = 9.0, next = 9.0, own = 0.0;
-    for (int i = 0; i < 9; i++) {
-        vec2 there = cell + vec2(mod(float(i), 3.0), floor(float(i) / 3.0)) - 1.0;
-        float number = random(there);
-        vec2 off = there + 0.5 + 0.78 * (vec2(number, fract(number * 57.3)) - 0.5) - place;
-        float far = dot(off, off);
-        if (far < nearest) next = nearest, nearest = far, own = fract(number * 13.7);
-        else next = min(next, far);
-    }
-    float gap = 1.0 - smoothstep(0.02, 0.30, sqrt(next) - sqrt(nearest)), heat = 0.10 + 0.75 * own * own + 0.15 * sin(How.x * 0.019 + own * 40.0);
-    vec3 crust = mix(vec3(0.13, 0.07, 0.065), vec3(0.98, 0.33, 0.07), clamp(heat + 0.25 * nearest, 0.0, 1.0));
-    return mix(crust, brighter(vec3(1.0, 0.50, 0.13) * (0.40 + 0.60 * own), 1.4, 1.0), gap);
+// One of its flames: where its foot is, how high it is in calm air and half as wide as that, what tells it from the others, and how hot its heart is. They run
+// into each other, so `fire` is how hot it is in the hottest of them, and how much of any of them is there.
+vec2 fire = vec2(0.0);
+void burn(vec2 foot, float tall, float wide, float turn, float heart) {
+    vec2 at = vec2(on.x - foot.x, foot.y - on.y) / (tall * Bent.w);
+    vec3 inside = flame(at, vec4(wide, Shape.yzw), Bent.xyz, Flow + turn * vec4(0.37, 0.21, 0.53, 0.71));
+    inside.xy -= smoothstep(0.76, 1.0, abs(on.x) / Edge.x);  // the bricks on both sides hold it
+    float there = there_in(inside) * step(-0.11, at.y);
+    fire = max(fire, vec2(min(heat_in(inside, max(at.y, 0.0)), heart) * there, there));
 }
-float flame(vec2 foot, float high, float turn) { return tongue(vec2(on.x - foot.x, foot.y - on.y) / high, How.x * 0.10 + How.y + turn, 0.0); }
-
+void lay_fire() { lay(burning(fire.x, kFire), fire.y); }
 void glow(vec2 from, vec3 colour, float close) { made.rgb += colour * exp(-close * dot(on - from, on - from)) * (1.0 - smoothstep(0.70, 1.0, max(abs(on.x) / Edge.x, abs(on.y) / Edge.y))); }
-// Its bed, the logs and the kettle over them are a body (furniture_stoves.cpp). The flames go around that.
+// Its bed, the logs and the kettle over them are a body (furniture_stoves.cpp). The flames run along the wood and lick up on both sides of the iron.
 void burn_in_hearth() {
-    glow(vec2(0.0, 4.0), vec3(0.26, 0.10, 0.03) * (1.0 + 0.12 * sin(How.x * 0.17 + How.y) + 0.08 * sin(How.x * 0.41)), 0.022);
-    float heat = max(max(flame(vec2(-5.4, 6.4), 6.2, 0.0), flame(vec2(5.0, 6.5), 7.0, 9.0)), max(flame(vec2(-1.9, 6.9), 4.6, 21.0), flame(vec2(1.7, 6.8), 4.0, 33.0)));
-    heat = 0.80 * max(heat, 0.9 * flame(vec2(6.9, 6.7), 3.4, 15.0));
-    lay(burning(heat, kFire) * 1.06, smoothstep(0.02, 0.24, heat));
+    glow(vec2(0.0, 4.0), vec3(0.26, 0.10, 0.03) * How.z, 0.022);
+    burn(vec2(-5.6, 6.8), 8.0, 0.36, 1.0, 0.50);
+    burn(vec2(5.0, 6.8), 9.8, 0.40, 2.0, 1.0);
+    burn(vec2(-0.6, 7.2), 5.2, 1.40, 0.0, 0.26);
+    lay_fire();
 }
 void burn_in_stove() {
     // An arched door with bars
     float edge = max(length(vec2(on.x, max(-on.y - 0.2, 0.0) * 2.2)) - 5.6, on.y - 2.9), inside = 1.0 - smoothstep(-0.10, 0.10, edge);
     lay(vec3(0.10, 0.09, 0.10), 1.0 - smoothstep(0.55, 0.75, edge));
     lay(vec3(0.30, 0.09, 0.03) + vec3(0.65, 0.24, 0.06) * exp(-0.05 * dot(on, on)), inside);
-    lay(coals(on, vec2(1.5, 1.0)), inside * smoothstep(-0.4, 0.5, on.y));
-    float heat = max(max(flame(vec2(-2.6, 1.6), 3.6, 0.0), flame(vec2(2.4, 1.6), 3.9, 9.0)), flame(vec2(0.0, 1.8), 4.4, 21.0));
-    lay(burning(heat, kFire) * 1.1, inside * smoothstep(0.02, 0.22, heat));
+    lay(coals(on * vec2(1.0, 1.4) + How.y * 7.0, 0.85 - 0.10 * abs(on.x), How.x), inside * smoothstep(-0.4, 0.5, on.y));
+    vec4 behind = made;
+    burn(vec2(0.0, 2.2), 4.6, 1.05, 0.0, 1.0);
+    lay_fire();
+    made = mix(behind, made, inside);
     float bar = abs(fract(on.x / 2.2) - 0.5) * 2.2;
     lay(vec3(0.09, 0.06, 0.06), inside * (1.0 - smoothstep(0.22, 0.36, bar)));
 }
 void burn_on_plate() {
-    // The game's plate is black. It is just hot enough to glow within its ring, dull and red.
-    float far = length(on), breath = 0.90 + 0.10 * sin(How.x * 0.021 + How.y), ring = 1.0 - smoothstep(0.25, 0.85, abs(far - 2.6));
-    made = vec4(vec3(0.40, 0.06, 0.02) * ring * breath, ring * 0.5);
-    made.rgb += vec3(0.16, 0.028, 0.008) * (1.0 - smoothstep(0.5, 4.2, far)) * breath;
+    // The game's plate is black. It is just hot enough to glow within its ring, dull and red, and that wanders around.
+    float far = length(on), warm = 1.0 + 0.7 * wandering(on * 3.0 + How.y * 7.0, How.x), ring = 1.0 - smoothstep(0.25, 0.85, abs(far - 2.6));
+    made = vec4(vec3(0.40, 0.06, 0.02) * ring * warm, ring * 0.5);
+    made.rgb += vec3(0.16, 0.028, 0.008) * (1.0 - smoothstep(0.5, 4.2, far)) * warm;
 }
-// Its coals are bodies as well. The heat in them wanders.
+// Its coals are bodies as well. The heat in them wanders: here they glow brighter, and there they go out a little.
 void burn_in_forge() {
-    for (int i = 0; i < 3; i++) {
-        float own = float(i) * 2.4 + How.y;
-        vec2 far = (on - vec2(9.0 * sin(How.x * 0.0061 + own), 1.4 * sin(How.x * 0.0093 + own * 1.7))) * vec2(0.24, 0.42);
-        made.rgb += vec3(0.40, 0.14, 0.03) * exp(-dot(far, far)) * (0.65 + 0.35 * sin(How.x * 0.031 + own * 3.1));
-    }
-    made.rgb *= (1.0 - smoothstep(0.80, 1.0, abs(on.x) / Edge.x)) * (1.0 - smoothstep(0.60, 1.0, abs(on.y) / Edge.y));
+    float heat = 2.4 * wandering(on * 2.0 + How.y * 7.0, How.x), cools = max(-heat, 0.0);
+    made = vec4(vec3(0.62, 0.24, 0.05) * max(heat, 0.0) + vec3(0.26, 0.03, 0.01) * cools, 0.80 * cools);
+    made *= (1.0 - smoothstep(0.80, 1.0, abs(on.x) / Edge.x)) * (1.0 - smoothstep(0.60, 1.0, abs(on.y) / Edge.y));
 }
 void burn_on_candle() {
-    float heat = flame(vec2(0.0, 4.4), 6.8, 0.0);
-    lay(burning(heat, kFire), smoothstep(0.02, 0.22, heat));
     glow(vec2(0.0, 1.8), vec3(0.34, 0.17, 0.06), 0.24);
+    // Its lowest part is clear, with a breath of blue around the wick.
+    vec2 foot = vec2(on.x, 4.2 - on.y);
+    burn(vec2(0.0, 4.0), 6.8, Shape.x * 1.18, 0.0, 1.0);
+    // It is paler than a wild fire. That is what says candle where the whole flame is eight pixels high.
+    lay(burning(fire.x, vec3(1.0, 0.62, 0.18)), fire.y);
+    lay(vec3(0.16, 0.24, 0.62), 0.75 * (1.0 - smoothstep(0.5, 1.5, foot.y)) * (1.0 - smoothstep(0.5, 1.2, abs(foot.x))) * smoothstep(-0.3, 0.1, foot.y));
+    lay(vec3(0.10, 0.05, 0.04), (1.0 - smoothstep(0.15, 0.40, abs(foot.x))) * smoothstep(-0.9, -0.5, foot.y) * (1.0 - smoothstep(0.7, 1.2, foot.y)));
 }
 void main() {
     if (How.w < 0.5) burn_in_hearth();

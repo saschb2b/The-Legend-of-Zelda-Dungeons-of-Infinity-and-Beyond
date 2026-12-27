@@ -70,7 +70,8 @@ double Valley::seen_past(const std::vector<Crown>& crowns, const TiltedCamera& c
 Cover Valley::seen(const std::vector<Crown>& crowns, const TiltedCamera& camera, double across, double down) {
     // The way from the eye through that place of the picture
     const TiltedCamera::Way eye = camera.eye();
-    const double right = (across - camera.width() / 2) / camera.focal(), below = (down - camera.height() / 2) / camera.focal();
+    const TiltedCamera::Point lens = camera.lens();
+    const double right = (across - lens.x) / camera.focal(), below = (down - lens.y) / camera.focal();
     const double south = below * camera.cosine() - camera.sine(), up = -camera.cosine() - below * camera.sine();
     const double length = right * right + south * south + up * up;
     const Crown* nearest = nullptr;

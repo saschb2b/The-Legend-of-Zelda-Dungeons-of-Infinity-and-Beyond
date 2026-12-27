@@ -26,6 +26,11 @@ bool Effects::watch_player(Sight& sight) {
     const int doing = read_whole(sight.instance->find(known_.state), 0);
     const float across = static_cast<float>(sight.x - sight.last_x), down = static_cast<float>(sight.y - sight.last_y);
     const float fast = std::hypot(across, down) / static_cast<float>(std::max(passed_, 1));
+    if (passed_ > 0 && fast > 0.3f) {
+        Happening& passing = tell(Happening::kPassing, at(sight, sight.instance->x, sight.foot), 8);
+        passing.across = across / static_cast<float>(passed_);
+        passing.down = down / static_cast<float>(passed_);
+    }
     if (doing == kWalks && fast > 0.5f) {
         Particle heel = foot_of(sight);
         heel.x -= across * 2 + around(0, 2);

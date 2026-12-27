@@ -34,13 +34,13 @@ inline void put_part(Graphics& graphics, int texture, const Rectangle& to, const
     corner[3] = {to.left, to.bottom, colour, from.left, from.bottom};
 }
 
-// A picture over a rectangle, all of it. In many cells its shader can work out for every corner what changes only slowly.
-inline void put_picture(Graphics& graphics, int texture, const Rectangle& to, int cells = 1) {
+// A picture over a rectangle, all of it or a part. In many cells its shader can work out for every corner what changes only slowly.
+inline void put_picture(Graphics& graphics, int texture, const Rectangle& to, int cells = 1, const Rectangle& from = {0, 0, 1, 1}) {
     Vertex* corner = graphics.quads(cells * cells, texture);
-    const float width = to.right - to.left, height = to.bottom - to.top, part = 1 / static_cast<float>(cells);
+    const float width = to.right - to.left, height = to.bottom - to.top, part = 1 / static_cast<float>(cells), wide = from.right - from.left, high = from.bottom - from.top;
     const auto put = [&](int column, int row) {
         const float across = static_cast<float>(column) * part, down = static_cast<float>(row) * part;
-        *corner++ = {to.left + width * across, to.top + height * down, 0xffffffff, across, down};
+        *corner++ = {to.left + width * across, to.top + height * down, 0xffffffff, from.left + wide * across, from.top + high * down};
     };
     for (int row = 0; row < cells; row++) {
         for (int column = 0; column < cells; column++) {

@@ -5,6 +5,8 @@
 #include <iterator>
 #include <optional>
 
+#include "view/upper_storey.h"
+
 namespace beyond {
 
 namespace {
@@ -21,6 +23,7 @@ constexpr RoomWindow::Shape kShapes[] = {
     {17, 17, 0, 3, 0, 5},                      // grate
     {34, 28, 0, 0, 0, 9},                      // broken roof
     {17, 14, 0, 0, 0, 5},                      // rift
+    {12.0f, 31, -33, 2.0f, 4.0f, 4},           // tall. The last pixel of its height is two over the crown of the wall
 };
 
 // That of the Water Temple as one sees it (body_of)
@@ -40,7 +43,10 @@ struct Slants {
 // one knows the window in it.
 constexpr Slant kLow[] = {{1.9f, 2.1f}, {1.9f, 1.3f}, {1.2f, 2.1f}, {1.3f, 1.3f}, {0.7f, 1.9f}, {1.7f, 0.7f}, {0.8f, 0.9f}};
 constexpr Slant kHigh[] = {{1.25f, 0.70f}, {0.92f, 0.92f}, {0.70f, 1.25f}, {0.95f, 0.50f}, {0.50f, 0.95f}};
+// Through a tall one the light of a storm falls far into the hall.
+constexpr Slant kStorm[] = {{0.30f, 1.00f}, {1.00f, 0.30f}, {0.70f, 0.70f}};
 Slants slants_of(RoomWindow::Style style) {
+    if (RoomWindow::is_tall(style)) return {std::begin(kStorm), std::end(kStorm), 0.6, 0.1};
     const bool is_moon = style == RoomWindow::kArched || style == RoomWindow::kPointed || style == RoomWindow::kSlit;
     return is_moon ? Slants{std::begin(kHigh), std::end(kHigh), 0.6, 0.1} : Slants{std::begin(kLow), std::end(kLow), 0.45, 0.15};
 }
@@ -91,6 +97,7 @@ private:
 class Mason {
 public:
     Mason(const RoomTiles& tiles, const Walls& walls, RoomWindow::Style style) : tiles_(tiles), walls_(walls), style_(style), taken_(tiles) {
+        if (RoomWindow::is_tall(style)) runs_ = find_upper_runs(walls);
         for (const bool west : {false, true}) find_pieces(west);
     }
 
@@ -108,6 +115,7 @@ private:
     bool is_between(bool west, int along, int across) const;
     bool is_free(bool west, int along, int foot) const;
     std::vector<RoomWindow> fill(const Piece& piece) const;
+    bool has_storey(const RoomWindow& window) const;
     bool passes_things(const Piece& piece, const RoomWindow& window, const Slant& slant) const;
     bool is_floor(double x, double y) const;
     float veils(double x, double y) const;
@@ -117,6 +125,7 @@ private:
     const RoomWindow::Style style_;
     const Taken taken_;
     std::vector<Piece> pieces_;
+    std::vector<UpperStorey::Run> runs_;  // what rises over the walls of a hall
 };
 
 // Whether there is a floor on both sides of a wall. At its end a window would have no sky behind it and look like a small door into it.
@@ -164,7 +173,7 @@ void Mason::find_pieces(bool west) {
 std::optional<RoomWindow> window_in(const Walls& walls, RoomWindow::Style style, WallFrame frame, bool lower, bool drawn) {
     if (!frame.hang(walls)) return std::nullopt;
     const RoomWindow::Shape &shape = shape_of(style), &body = body_of(style);
-    const double upper = body.below - body.tall - body.frame, foot = body.below + body.tall + body.frame, half = body.half + body.frame;
+    const double upper = std::max(body.below - body.tall - body.frame, 0.0f), foot = body.below + body.tall + body.frame, half = body.half + body.frame;
     constexpr double kAside = kTile;  // so far it may move
     const double first = std::max({frame.first(upper), frame.first(foot), -kAside}) + half;
     const double last = std::min({frame.last(upper), frame.last(foot), frame.wide() + kAside}) - half;
@@ -179,6 +188,13 @@ std::optional<RoomWindow> window_in(const Walls& walls, RoomWindow::Style style,
     window.out = frame.way(0, 0, 1);
     window.middle = frame.at(std::clamp(frame.wide() / 2, first, last), 0, 0);
     window.middle = window.at(0, shape.below, 0);
+    if (!RoomWindow::is_tall(style)) return window;
+    // It stands upright behind the crown.
+    const RoomWindow::Way crown = window.at(0, -shape.below, 0);
+    const double back = UpperStorey::kBehind + shape.deep;
+    window.out = frame.side() == WallFrame::kNorth ? RoomWindow::Way{0, 1, 0} : RoomWindow::Way{1, 0, 0};
+    window.down = {0, 0, -1};
+    window.middle = {crown.x - window.out.x * back, crown.y - window.out.y * back, crown.z - shape.below};
     return window;
 }
 
@@ -207,10 +223,19 @@ double falls_from(const Walls& walls, const RoomWindow& window, const Slant& sla
     const double fallen = falls_from(walls, window, window.middle, slant);
     if (fallen <= 0) return 0;
     int lost = 0;
+    const double lower = RoomWindow::is_tall(window.style) ? 0 : kBeside;  // the light of its lower end lies on its sill
     for (const double across : {-kBeside, kBeside}) {
-        for (const double down : {-kBeside, kBeside}) lost += falls_from(walls, window, window.at(across * shape.half, down * shape.tall, 0), slant) <= 0;
+        for (const double down : {-kBeside, lower}) lost += falls_from(walls, window, window.at(across * shape.half, down * shape.tall, 0), slant) <= 0;
     }
     return lost > kLost ? 0 : fallen;
+}
+
+// A tall one goes through what rises over a wall, and over one that would hide a floor behind it nothing does.
+bool Mason::has_storey(const RoomWindow& window) const {
+    if (!RoomWindow::is_tall(style_)) return true;
+    const bool north = window.side == WallFrame::kNorth;
+    const double along = north ? window.middle.x : window.middle.y, back = (north ? window.middle.y : window.middle.x) + shape_of(style_).deep, half = shape_of(style_).half;
+    return std::any_of(runs_.begin(), runs_.end(), [&](const UpperStorey::Run& run) { return run.side == window.side && std::fabs(run.at - back) < 1 && along - half > run.from && along + half < run.to; });
 }
 
 // As many as there is place for in equal steps, and a single one in the middle.
@@ -224,7 +249,7 @@ std::vector<RoomWindow> Mason::fill(const Piece& piece) const {
         const double left = walls_.x() + (piece.west ? back : along) * kTile, top = walls_.y() + (piece.west ? along : back) * kTile;
         const WallFrame frame(piece.west ? WallFrame::kWest : WallFrame::kNorth, left, top, wide * kTile, walls_.depth() * kTile);
         const std::optional<RoomWindow> window = window_in(walls_, style_, frame, false, false);
-        if (window) windows.push_back(*window);
+        if (window && has_storey(*window)) windows.push_back(*window);
     }
     return windows;
 }
@@ -386,8 +411,8 @@ RoomWindows find_windows(const RoomTiles& tiles, const Relief& relief, const std
     }
     if (style == RoomWindow::kBroken) style = roof_of(dice);
     const Mason mason(tiles, *relief.walls, style);
-    if (style >= RoomWindow::kGrate) windows.all = mason.break_ceiling(dice);
-    if (style >= RoomWindow::kGrate) return windows;
+    if (RoomWindow::is_hole(style)) windows.all = mason.break_ceiling(dice);
+    if (RoomWindow::is_hole(style)) return windows;
     // A house has the sun in one or two, and what the game has drawn is enough of it.
     constexpr size_t kInHouse = 2, kAll = 1000;
     constexpr double kLongest = 24;  // the height from which the light falls as far as the slants say. From higher up it comes steeper
@@ -395,7 +420,7 @@ RoomWindows find_windows(const RoomTiles& tiles, const Relief& relief, const std
     double most = -1;
     std::vector<RoomWindow> best;
     for (const Slant& way : slants) {
-        const float part = static_cast<float>(std::min(kLongest / (relief.walls->high() - shape_of(style).below), 1.0));
+        const float part = RoomWindow::is_tall(style) ? 1 : static_cast<float>(std::min(kLongest / (relief.walls->high() - shape_of(style).below), 1.0));
         const Slant slant{way.across * part, way.down * part};
         std::vector<RoomWindow> all = windows.all;
         bool has_sun = false;

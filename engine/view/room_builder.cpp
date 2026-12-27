@@ -4,13 +4,17 @@
 #include <iterator>
 #include <utility>
 
+#include "view/atlas.h"
 #include "view/crests.h"
 #include "view/flora.h"
+#include "view/ground_rain.h"
 #include "view/ground_snow.h"
+#include "view/hall.h"
 #include "view/houses.h"
 #include "view/kept_floor.h"
 #include "view/rampart.h"
 #include "view/surroundings.h"
+#include "view/uplands.h"
 #include "view/valley.h"
 #include "view/wall_beams.h"
 #include "view/water.h"
@@ -29,7 +33,7 @@ std::vector<Door> doors_of(const std::vector<Doorway>& doorways) {
 }  // namespace
 
 void RoomModel::remove(Graphics& graphics) const {
-    for (const int mesh : {relief_mesh, props_mesh, meadow_mesh}) {
+    for (const int mesh : {relief_mesh, props_mesh, meadow_mesh, storey.mesh}) {
         if (mesh) graphics.remove_block(mesh);
     }
     for (const int texture : {stones, rampart, pools[0].texture, pools[1].texture}) {
@@ -46,9 +50,24 @@ size_t RoomModel::bytes() const {
     return bytes;
 }
 
+Rectangle RoomModel::with_land(bool of_title) const {
+    const bool has_land = of_title || (floor == 0 && land != TiltedCamera::Sides()), is_last = of_title || place.bottom() >= KeptFloor::kBottom;
+    const float beyond = has_land ? kRim * kTile : 0;
+    return {static_cast<float>(left) - beyond, static_cast<float>(top), static_cast<float>(right) + beyond, static_cast<float>(has_land && is_last ? Valley::kSouth : bottom)};
+}
+
+namespace {
+// So much of the floor is seen in a window that shows so much more than the game's picture.
+TiltedCamera::Sides floor_beside(const TiltedCamera::Sides& more) {
+    Atlas atlas;
+    atlas.show_beside(more);
+    return atlas.beyond;
+}
+}  // namespace
+
 RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves,
-                         const PlantSight& sight)
-    : sheet_(sheet), pictures_(pictures), grit_(grit), level_(level), graphics_(graphics), leaves_(leaves), sight_(sight), model_(std::make_unique<RoomModel>()) {
+                         const PlantSight& sight, const TiltedCamera::Sides& beside)
+    : sheet_(sheet), pictures_(pictures), grit_(grit), level_(level), graphics_(graphics), leaves_(leaves), sight_(sight), is_seen_beside_(beside != TiltedCamera::Sides()), model_(std::make_unique<RoomModel>()) {
     model_->index = index;
     model_->floor = level.floor();
     model_->place = place;
@@ -58,6 +77,11 @@ RoomBuilder::RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const
     model_->bottom = place.bottom();
     model_->snows = place.is_outdoors && level.snows();
     model_->evening = place.is_outdoors && level.is_last_evening();
+    if (level.floor() == 0 || place.is_outdoors) model_->land = beside;
+    if (level.is_kept()) around_ = std::make_unique<Surroundings>(sight);
+    else if (level.floor() == 0 && is_seen_beside_) around_ = std::make_unique<Surroundings>(sight, place.y < KeptFloor::kTop + 1 ? Surroundings::kNorth : Surroundings::kSouth, floor_beside(beside));
+    else if (place.is_outdoors && is_seen_beside_) uplands_ = std::make_unique<Uplands>(level.open_rooms(), place, level.falls(), beside);
+    if (uplands_) model_->uplands = uplands_->reach();
 }
 
 RoomBuilder::~RoomBuilder() {
@@ -99,8 +123,10 @@ bool RoomBuilder::step(const RoomModel* old) {
             if (relief_->step()) return true;
             model.relief = relief_->take();
             relief_.reset();
-            if (level_.is_kept()) Surroundings::add_land(model.relief);
+            if (around_) around_->add_land(model.relief);
+            if (uplands_) uplands_->add_land(model.relief);
             model.is_house = model.place.is_house && model.relief.indoors;
+            model.hall = model.relief.walls ? Hall::of(model.floor, model.place.is_outdoors, model.is_house) : nullptr;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
             if (!grass_.empty() && is_crag(model.relief.wall_kind)) {
@@ -108,28 +134,30 @@ bool RoomBuilder::step(const RoomModel* old) {
                 Crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())}).add_to(model.relief);
             }
             props_ = std::make_unique<PropBuilder>(model.props, leaves_, sight_);
+            if (around_ && around_->is_south()) props_->show_feet();
             stage_ = kAtWalls;
             return true;
         case kAtWalls: {
             if (add_to_walls()) return true;
             const RoomTiles tiles = tiles_of(level_, model.index, model.place);
-            model.windows = find_windows(tiles, model.relief, hangings_, windows_on(model.floor, model.is_house), dice_of(tiles));
+            const bool has_own = model.hall && model.hall->windows != RoomWindow::kNone;
+            model.windows = find_windows(tiles, model.relief, hangings_, has_own ? model.hall->windows : windows_on(model.floor, model.is_house), dice_of(tiles));
+            for (const bool upper : {false, true}) let_in_rain(upper);
             stage_ = kScenery;
             return true;
         }
         case kScenery:
             if (props_->step()) return true;
-            if (level_.is_kept()) {
-                if (!around_) around_ = std::make_unique<Surroundings>(sight_);
-                if (around_->step(*props_, model.props)) return true;
-            }
+            if (around_ && around_->step(*props_, model.props)) return true;
+            if (uplands_ && uplands_->step(*props_)) return true;
+            uplands_.reset();
             model.fires = find_fires(model.props);
             light_by_lava(model.lava, model.fires);
             light_by_windows(model.props, model.fires);
             light_stalls(level_.stalls(), model.grid, model.fires);
             lay_ponds();
             meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : flora_of(model.floor).wayside, level_.hung(), doors_of(model.doorways),
-                                                      level_.is_kept() ? Valley::kWoods - KeptFloor::kBottom : 0);
+                                                      around_ ? around_->further() : 0, level_.is_kept());
             stage_ = kMeadow;
             return true;
         case kMeadow:
@@ -157,6 +185,14 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.heights.add(model.props);
             model.shown.add(model.props);
             model.props_mesh = send(model.props.corners);
+            if (model.hall) storey_ = std::make_unique<StoreyBuilder>(site_of_storey(), *model.hall);
+            stage_ = kStorey;
+            return true;
+        case kStorey:
+            if (storey_ && storey_->step()) return true;
+            if (storey_) model.storey = storey_->take();
+            storey_.reset();
+            if (model.storey.quads) model.storey.mesh = send(model.storey.corners);
             stage_ = kMeadowMesh;
             return true;
         case kMeadowMesh:
@@ -176,8 +212,9 @@ bool RoomBuilder::step(const RoomModel* old) {
 // For a room with this many tiles, which is as large as a picture. Longer ones take longer.
 float RoomBuilder::takes() const {
     constexpr float kTiles = 1024;
-    constexpr float kStages[] = {300, 60, 120, 60, 120, 0, 300, 80, 80, 80, 50, 80, 80, 80, 20, 400, 0};
+    constexpr float kStages[] = {300, 60, 120, 60, 120, 0, 300, 80, 80, 80, 50, 80, 80, 80, 0, 20, 400, 0};
     if (stage_ == kPools) return FreePools::kTakes;
+    if (stage_ == kStorey) return storey_ ? StoreyBuilder::kTakes : 0;
     return kStages[stage_] * static_cast<float>(model_->place.columns * model_->place.rows) / kTiles;
 }
 
@@ -227,7 +264,7 @@ bool RoomBuilder::add_to_walls() {
         return true;
     }
     if (at < pilasters_.size()) {
-        add_pilaster(*props_, pilasters_[at], model.relief, model.left, model.top);
+        add_pilaster(*props_, pilasters_[at], model.relief, model.left, model.top, model.hall ? model.hall->carries : 1);
         return true;
     }
     at -= pilasters_.size();
@@ -254,6 +291,7 @@ RoomTiles RoomBuilder::tiles_of(const Level& level, int index, const Level::Room
     tiles.falls = level.falls();
     tiles.curtains = level.curtains();
     tiles.hung = level.hung();
+    tiles.chests = level.chests();
     for (int other = 0; place.is_outdoors && other < level.rooms(); other++) {
         Level::Room room;
         if (other == index || !level.find_room(other, room) || room.is_outdoors) continue;
@@ -269,6 +307,7 @@ void RoomBuilder::read_tiles() {
     model_->mark = mark_of(tiles);
     model_->floors = mark_of_ground(tiles);
     model_->grid = cells_.grid;
+    model_->grid.is_seen_beside = is_seen_beside_;
     find_roof(tiles);
     hangings_ = std::move(cells_.hangings);
     crystals_ = std::move(cells_.crystals);
@@ -286,7 +325,10 @@ void RoomBuilder::read_tiles() {
     props.snows = model_->snows;
     props.evening = model_->evening;
     for (const bool right : {false, true}) props.adjoins[right] = adjoins(right);
+    props.seen_beside = is_seen_beside_;
     relief_ = std::make_unique<ReliefBuilder>(model_->grid, level_.stairs_of(model_->index), model_->place.is_outdoors);
+    const Hall* const hall = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
+    if (hall && hall->surround) relief_->stand_in_stone();
 }
 
 // Whether the next room of the village lies all along that side
@@ -311,8 +353,24 @@ bool RoomBuilder::read_floor(bool upper, const RoomModel* old) {
     return false;
 }
 
+// A floor that carries light has a film of rain below each window.
+void RoomBuilder::let_in_rain(bool upper) {
+    RoomModel& model = *model_;
+    const GroundPlan* const plan = model.work ? model.work->plan(upper) : nullptr;
+    if (!plan || plan->carries.rain <= 0) return;
+    std::vector<GroundPlan::Drip> drips;
+    for (const RoomWindow& window : model.windows.all) {
+        if (window.is_above() || window.lower == upper) continue;
+        drips.push_back(drip_below(*plan, static_cast<float>(window.middle.x - model.left), static_cast<float>(window.middle.y - model.top), static_cast<float>(window.out.x),
+                                   static_cast<float>(window.out.y), shape_of(window.style).half));
+        if (drips.back().wide <= 0) drips.pop_back();
+    }
+    model.work->let_in(upper, std::move(drips));
+}
+
 void RoomBuilder::find_ground(bool upper, GroundPlan ground, const RoomModel* old) {
     GroundModel& model = model_->ground[upper];
+    if (model_->place.is_outdoors && is_seen_beside_) ground.goes_on = true;
     if (model_->snows) {
         ground.snow = find_snow(ground, find_houses(model_->props), level_.stalls(), model_->left, model_->top);
         ground.keeps = std::max(ground.keeps, GroundSnow::kKeeps);
@@ -320,6 +378,7 @@ void RoomBuilder::find_ground(bool upper, GroundPlan ground, const RoomModel* ol
     model.is_whole = ground.bare;
     model.is_mostly = ground.most;
     model.keeps = ground.keeps;
+    model.carries = ground.carries;
     lay_tiles(model);
     // This is the one place that decides whether what was painted before, or is being painted, is still right. Where a wall has been opened one sees more
     // than before.
@@ -377,6 +436,35 @@ void RoomBuilder::lay_tiles(GroundModel& model) {
         model.tiles = graphics_.add_block();
         graphics_.fill_block(model.tiles, corners.data(), static_cast<int>(corners.size() / 4));
     }
+}
+
+// What rises over the walls of a hall stands over what is at them.
+StoreySite RoomBuilder::site_of_storey() const {
+    const RoomModel& model = *model_;
+    using Mark = UpperStorey::Mark;
+    std::vector<Mark> marks;
+    const auto mark = [&](WallFrame::Side side, double x, double y, Mark::What what) {
+        const bool north = side == WallFrame::kNorth;
+        marks.push_back({side, north ? x : y, north ? y : x, what});
+    };
+    for (const RoomWindow& window : model.windows.all) mark(window.side, window.middle.x, window.middle.y, RoomWindow::is_tall(window.style) ? Mark::kWindow : Mark::kOpening);
+    for (const Doorway& doorway : model.doorways) {
+        if (!doorway.on_wall) continue;
+        const WallFrame::Place at = doorway.frame.at(doorway.frame.wide() / 2, doorway.frame.tall() / 2, 0);
+        mark(doorway.frame.side(), at.x, at.y, Mark::kOpening);
+    }
+    for (const Pilaster& pilaster : pilasters_) {
+        if (pilaster.lower) continue;
+        mark(pilaster.side, model.left + (pilaster.column + pilaster.columns() / 2.0) * kTile, model.top + (pilaster.row + pilaster.rows() / 2.0) * kTile, Mark::kPillar);
+    }
+    for (const Level::WallLamp& lamp : level_.wall_lamps()) {
+        if (lamp.x >= model.left && lamp.x < model.right && lamp.y >= model.top && lamp.y < model.bottom) mark(lamp.side, lamp.x, lamp.y, Mark::kLamp);
+    }
+    StoreySite site(*model.relief.walls, std::move(marks), model.relief.wall_kind);
+    site.fine = leaves_;
+    site.is_dark = level_.is_dark(model.index);
+    site.dice = dice_of(tiles_of(level_, model.index, model.place));
+    return site;
 }
 
 // The first gap in the walls near the southern edge. A wide one is no door.

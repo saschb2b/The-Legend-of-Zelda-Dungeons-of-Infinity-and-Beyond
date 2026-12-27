@@ -13,8 +13,12 @@ class RainDrawing {
 public:
     RainDrawing(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
     void draw(const Frame& frame, const Rain& rain);
-    // The mist over this part of the ground, which comes before everything that stands there. It gets thick south of a row.
-    void draw_mist(const Frame& frame, const Rectangle& room, float from);
+    // The mist over this part of the ground, which comes before everything that stands there. It gets thick south of a row, and may do so everywhere to
+    // one side of a column (1 is east of it, -1 west).
+    struct Begin {
+        double row = 0, column = 0, side = 0;
+    };
+    void draw_mist(const Frame& frame, const Rectangle& room, const Begin& begin);
 
 private:
     enum Kind { kStroke, kDot, kRing, kColumn, kWave };

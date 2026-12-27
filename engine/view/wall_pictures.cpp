@@ -44,6 +44,13 @@ const WallPicture& WallPicture::put_out() const {
     return *this;
 }
 
+void WallPicture::corner_of(double& x, double& y) const {
+    const bool aside = side == WallFrame::kWest || side == WallFrame::kEast;
+    const double outwards = side == WallFrame::kNorth || side == WallFrame::kWest ? -8 : 24;
+    x -= aside ? outwards : 16;
+    y -= aside ? 16 : outwards;
+}
+
 bool WallPicture::find_frame(const Walls& walls, double left, double top, WallFrame& frame) const {
     if (is_light()) {
         frame = WallFrame(side, side == WallFrame::kWest ? left - kBelow : left, side == WallFrame::kNorth ? top - kBelow : top, kWide, kDeep);

@@ -13,7 +13,7 @@
 
 namespace beyond {
 
-enum class Distance { kNone, kCastle, kHalls, kPrison, kCrypts, kSewers, kVillage, kDunes, kCrowns, kReef, kCaverns, kClouds, kFortress, kCaves };
+enum class Distance { kNone, kCastle, kHalls, kPrison, kCrypts, kSewers, kVillage, kDunes, kCrowns, kReef, kCaverns, kClouds, kFortress, kCaves, kStars };
 
 Distance distance_of(int floor, bool is_house);  // the game's number, 0 to 13
 

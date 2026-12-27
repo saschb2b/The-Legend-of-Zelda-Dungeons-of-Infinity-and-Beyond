@@ -24,6 +24,7 @@
 #include "view/valley.h"
 #include "view/village_models.h"
 #include "view/weathercock.h"
+#include "view/wood_stock.h"
 
 namespace beyond {
 
@@ -64,7 +65,7 @@ bool PropBuilder::step() {
         &PropBuilder::at_once<&PropBuilder::add_upons>, &PropBuilder::at_once<&PropBuilder::add_counters>, &PropBuilder::at_once<&PropBuilder::add_rampart>, &PropBuilder::at_once<&PropBuilder::add_season>};
     constexpr int kFirst = static_cast<int>(std::size(kBuilders)), kAll = kFirst + static_cast<int>(std::size(kParts));
     if (next_tree_ < standing_.size()) {
-        add_next_tree();
+        if (!grow_wood()) add_next_tree();
         return true;
     }
     const int stage = stage_, part = part_++;
@@ -148,9 +149,9 @@ void PropBuilder::keep(const Order& order, const Corner* corners, size_t count) 
     }
 }
 
-void PropBuilder::add_plant(Order order, const std::vector<Corner>& corners) {
+void PropBuilder::add_plant(Order order, const std::vector<Corner>& corners, Props::Kind kind) {
     if (corners.empty()) return;
-    order.kind = Props::kPlants;
+    order.kind = kind;
     if (order.foot < 0) order.foot = order.row;
     faces_.push_back({order, static_cast<uint32_t>(corners_.size()), static_cast<uint32_t>(corners.size())});
     corners_.insert(corners_.end(), corners.begin(), corners.end());
@@ -239,7 +240,11 @@ void PropBuilder::turn(double x, std::vector<Corner>& corners) {
     const auto around = [&](float at, double middle) { return static_cast<float>(2 * middle - static_cast<double>(at)); };
     for (Corner& corner : corners) {
         // Its picture is turned around, too. A colour of this view is none.
-        if (corner.u < Props::kOnCanvas) corner.u = around(corner.u, x + (corner.u >= Props::kOverhead ? static_cast<double>(Props::kOverhead) : 0));
+        if (corner.u < Props::kOnCanvas) {
+            const float pixel = WoodGrain::without(corner).u, there = around(pixel, x + (corner.u >= Props::kOverhead ? static_cast<double>(Props::kOverhead) : 0));
+            if (WoodGrain::is_told(corner)) WoodGrain::move(corner, there - pixel, 0);
+            else corner.u = there;
+        }
         corner.x = around(corner.x, x);
         const uint32_t across = corner.colour & 0xff;
         corner.colour = (corner.colour & ~0xffu) | (across ? 256 - across : 255);
@@ -261,10 +266,7 @@ void PropBuilder::place_model(Model model, const Vector& at, double u, double v,
         corner.x += static_cast<float>(at.x);
         corner.y += static_cast<float>(at.y);
         corner.z += static_cast<float>(at.z);
-        if (corner.u < Props::kOnCanvas) {
-            corner.u += static_cast<float>(u);
-            corner.v += static_cast<float>(v);
-        }
+        if (corner.u < Props::kOnCanvas) WoodGrain::move(corner, u, v);
         to.push_back(corner);
     }
 }
@@ -443,6 +445,8 @@ void PropBuilder::add_jail(int column, int row, int tiles) {
         const JailFoot on = jail_foot(jail, part);
         faces.feet.push_back({x + (on.left + on.right) / 2, y + (on.top + on.bottom) / 2 + 1, z, (on.right - on.left) / 2 + 2, (on.bottom - on.top) / 2 + 3, false});
     }
+    const JailFoot sill = jail_foot({tiles, false}, 0);
+    props_.bars.push_back({static_cast<float>(x), static_cast<float>(y + sill.top), static_cast<float>(x + tiles * kTile), static_cast<float>(y + sill.bottom), static_cast<float>(z + Jail::kStones)});
     // Nothing of it is needed past the edge of the room, for it ends on a wall there.
     add_faces(faces, {!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, y, x});
 }
@@ -467,7 +471,40 @@ void PropBuilder::find_trees() {
             }
         }
     }
+    choose_wood();
 }
+
+// No two trees beside each other stand on the same roots: each gets those whose next like is the furthest away. It begins in the south, because the title
+// has the first field of the game there and another one behind it, and what is in the game's first room has to be the same in both.
+void PropBuilder::choose_wood() {
+    std::vector<Standing*> order;
+    for (Standing& one : standing_) {
+        if (one.tree->trunk > 0) order.push_back(&one);
+    }
+    std::sort(order.begin(), order.end(), [](const Standing* one, const Standing* other) { return std::tie(other->row, one->column) < std::tie(one->row, other->column); });
+    for (size_t i = 0; i < order.size(); i++) {
+        Standing& one = *order[i];
+        double nearest[kTreeVariants];
+        std::fill(std::begin(nearest), std::end(nearest), 1e6);
+        for (size_t k = 0; k < i; k++) nearest[order[k]->wood] = std::min(nearest[order[k]->wood], std::hypot(order[k]->column - one.column, order[k]->row - one.row));
+        one.wood = static_cast<int>(chance(one.column, props_.height - one.row, 144) * kTreeVariants);
+        for (int k = 1, wood = one.wood; k < kTreeVariants; k++) {
+            wood = (wood + 1) % kTreeVariants;
+            if (nearest[wood] > nearest[one.wood]) one.wood = wood;
+        }
+    }
+}
+
+// A little more of what the next tree stands on. False when that is there.
+bool PropBuilder::grow_wood() const {
+    const Standing& next = standing_[next_tree_];
+    if (!leaves_ || next.tree->trunk <= 0) return false;
+    WoodStock& all = WoodStock::all();
+    return all.grow(next.wood, sight_) || (is_low() && (all.grow(next.wood, sight_, true) || all.grow(next.wood, {})));
+}
+
+// The light in the pictures comes from one side.
+bool PropBuilder::is_turned(double x, double y) const { return leaves_ && chance(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 142) < 0.5; }
 
 // Each in a step of its own, for one with all its leaves takes long to grow.
 void PropBuilder::add_next_tree() {
@@ -477,42 +514,65 @@ void PropBuilder::add_next_tree() {
     const bool cover = props_.cell(Props::kLower, middle, std::clamp(foot, 1, props_.height) - 1).cover;
     const Order order{!low ? Props::kOnUpper : cover ? Props::kReachingUp : Props::kOnLower, foot, kBodyTurn, props_.y + foot * kTile, 0};
     const double x = props_.x + one.column * kTile, y = props_.y + foot * kTile;
-    const bool has_foot = one.has_foot || is_low();  // for the title the land goes on behind the room
-    add_tree(*one.tree, has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
-    if (has_foot && one.tree->trunk > 0) props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low});
+    const bool has_foot = one.has_foot || shows_feet_ || is_low();  // for the title the land always goes on
+    add_tree(*one.tree, one.wood, has_foot, one.column, order, x, y, low ? kLowerFloor : 0);
+    if (has_foot && one.tree->trunk > 0) add_trunk(one, low);
+}
+
+void PropBuilder::add_trunk(const Standing& one, bool low) {
+    const double x = props_.x + one.column * kTile, y = props_.y + (one.row + one.piece->height) * kTile;
+    props_.trunks.push_back({x + one.tree->middle, y - one.tree->stands, one.tree->trunk, low, one.wood, is_turned(x, y)});
+}
+
+std::vector<Props::Trunk> PropBuilder::find_trunks(Props& props) {
+    PropBuilder builder(props, false);
+    builder.find_trees();
+    for (const Standing& one : builder.standing_) {
+        if (one.tree->trunk > 0) builder.add_trunk(one, false);
+    }
+    return std::move(props.trunks);
 }
 
 // Those of the title have leaves where its low camera sees them. On the way into the game each of them gives way to the one that the game has
 // there (grove.h). In the lighter qualities only that is made here: the others are painted together with the forest around them.
-void PropBuilder::add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z) {
+void PropBuilder::add_tree(const Tree& tree, int wood, bool has_foot, int column, Order order, double x, double y, double z) {
     const bool gives_way = is_low() && tree.trunk > 0;
-    if (leaves_ || !gives_way) plant_tree(tree, sight_, is_low() ? Valley::tree_size(x + tree.middle, y) : 1, has_foot, column, order, x, y, z);
+    if (leaves_ || !gives_way) plant_tree(tree, wood, sight_, is_low() ? Valley::tree_size(x + tree.middle, y) : 1, has_foot, column, order, x, y, z);
     if (!gives_way || (leaves_ && y < Valley::kFromAbove)) return;
     order.group = Props::kNearTrees;
-    plant_tree(tree, {}, 1, has_foot, column, order, x, y, z);
+    plant_tree(tree, wood, {}, 1, has_foot, column, order, x, y, z);
 }
 
-void PropBuilder::plant_tree(const Tree& tree, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z) {
+void PropBuilder::plant_tree(const Tree& tree, int wood, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z) {
     const int at_x = static_cast<int>(std::floor(x)), at_y = static_cast<int>(std::floor(y)), variant = static_cast<int>(chance(at_x, at_y, 141) * kTreeVariants);
     auto grown = std::find_if(trees_.begin(), trees_.end(), [&](const Grown& one) { return one.tree == &tree && one.variant == variant && one.size == size && one.is_low == sight.is_low(); });
+    Tree own = tree;
+    own.snows = props_.snows;
+    for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
     if (grown == trees_.end()) {
-        Tree own = tree;
-        own.snows = props_.snows;
-        for (double* const part : {&own.high, &own.radius, &own.rise, &own.bulge}) *part *= size;
         grown = trees_.insert(grown, {&tree, variant, size, sight.is_low(), leaves_ ? grow_tree(own, variant, sight) : grow_net(own, variant, sight, size)});
     }
     if (!leaves_) props_.plants |= has_foot ? tree.pictures() : only(tree.picture);
-    // The light in the pictures comes from one side.
-    const bool turned = leaves_ && chance(at_x, at_y, 142) < 0.5;
+    const Plant net = !leaves_ && tree.trunk > 0 ? grow_net(own, wood, sight, size) : Plant();
+    const bool has_wood = leaves_ && tree.trunk > 0;
+    const bool is_rough = sight.is_low() && y < Valley::kFromAbove;  // The camera never comes near to those.
+    const std::vector<Corner>& stands_on = tree.trunk <= 0 ? grown->look.foot : has_wood ? WoodStock::all().plain(wood, sight) : net.foot;
+    const bool turned = is_turned(x, y);
     const int number = static_cast<int>(chance(at_x, at_y, 143) * PlantCorner::kBoughs);
     const double wide = 2 * tree.middle;
     const auto add = [&](double left, bool mirrored) {
         std::vector<Corner> corners;
-        if (has_foot) plant_there(grown->look.foot, mirrored ? left + wide : left, y, z, mirrored, number, corners);
+        if (has_foot) plant_there(stands_on, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         plant_there(grown->look.crown, mirrored ? left + wide : left, y, z, mirrored, number, corners);
         if (is_low()) order.trunk = left + tree.middle;
         add_plant(order, corners);
-        if (!has_foot || (leaves_ && order.group == Props::kNearTrees)) return;  // one shade is enough for both
+        if (has_foot && has_wood) {
+            corners.clear();
+            plant_there(WoodStock::all().wood(wood, sight, is_rough), mirrored ? left + wide : left, y, z, mirrored, number, corners);
+            if (props_.snows) clear_grass(corners);
+            add_plant(order, corners, Props::kWood);
+        }
+        if (!has_foot || order.group == Props::kBeyond || (leaves_ && order.group == Props::kNearTrees)) return;  // one shade is enough for both
         // What it stands on, or its crown if that lies on the ground
         const double foot = tree.trunk > 0 ? tree.trunk * 2.5 : (tree.tub > 0 ? tree.tub : tree.radius) * 1.45;
         add_foot(order.row, left + tree.middle, y - (tree.stands > 0 ? tree.stands - 2 : tree.radius * 0.7), z, foot, foot * 0.62, 200, true);
@@ -523,6 +583,13 @@ void PropBuilder::plant_tree(const Tree& tree, const PlantSight& sight, double s
     const int columns = static_cast<int>(wide) / kTile;
     if (column < kEdge && !props_.adjoins[0]) add(2 * props_.x - x - wide, !turned);
     if (column + columns > props_.width - kEdge && !props_.adjoins[1]) add(2 * (props_.x + props_.width * kTile) - x - wide, !turned);
+}
+
+bool PropBuilder::add_beyond(const Tree& tree, double size, double x, double y, double z) {
+    const int wood = static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 145) * kTreeVariants);
+    if (leaves_ && WoodStock::all().grow(wood, sight_)) return false;
+    plant_tree(tree, wood, sight_, size, true, props_.width / 2, {Props::kBeyond, row_of(y), kBodyTurn, y, x}, x - tree.middle, y, z);
+    return true;
 }
 
 void PropBuilder::add_upons() {

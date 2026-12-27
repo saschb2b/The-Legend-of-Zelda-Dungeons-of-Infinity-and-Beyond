@@ -24,6 +24,8 @@ struct WallPicture {
 
     bool is_light() const { return kind <= kDark; }
     bool is_curtain() const { return kind >= kCurtain && kind <= kCutOverDoor; }
+    // The upper left corner of its sprite, if this is where the game has the lamp of such a light: at the outer edge of its wall.
+    void corner_of(double& x, double& y) const;
     // The same light without its fire.
     const WallPicture& put_out() const;
     // Where it hangs, if this is the upper left corner of its sprite. False if there is no wall.

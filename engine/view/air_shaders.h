@@ -1,5 +1,4 @@
-// The shaders of what is around and above the floors: the glow behind the rooms, the night sky, light that falls on something found,
-// and flames.
+// The shaders of what is around and above the floors: the glow behind the rooms, the night sky, and light that falls on something found.
 #pragma once
 
 namespace beyond {
@@ -40,22 +39,6 @@ void main() {
     float along = dot(off, way), side = abs(off.x * way.y - off.y * way.x), tail = max(1.0 + along * 7.0, 0.0) * step(along, 0.0);
     sum += vec3(0.85, 0.92, 1.0) * (tail * tail * (1.0 - smoothstep(0.0, 0.0022, side)) * max(1.0 - fell, 0.0));
     gl_FragColor = vec4(sum * (0.8 * Sky.w), 1.0);
-}
-)";
-
-// A flame over a burning bowl (fire_shaders.h): a large tongue, a smaller one on each side of it, and a piece that comes loose above.
-constexpr const char* kFlameFragment = R"(
-varying vec2 place;
-uniform vec3 How;       // time, what tells it from others, and how bright it is
-void main() {
-    vec2 at = vec2(place.x * 16.0 - 8.0, 19.2 - place.y * 20.0);
-    float time = How.x * 0.11 + How.y, turn = fract(time * 0.11);
-    float heat = tongue(at / 14.0, time, 0.0);
-    heat = max(heat, tongue((at + vec2(2.7, 0.2)) / (7.6 + 2.2 * sin(time * 1.27 + 1.0)), time * 1.3 + 2.0, 0.0) * 0.86);
-    heat = max(heat, tongue((at + vec2(-2.6, 0.3)) / (7.2 + 2.4 * sin(time * 1.09 + 4.0)), time * 1.2 + 5.0, 0.0) * 0.86);
-    vec2 loose = at - vec2(3.4 * sin(time * 0.37 + 2.0), 8.0 + 7.0 * turn);
-    heat = max(heat, (0.62 - 0.34 * turn) - dot(loose, loose * vec2(0.55, 0.26)));
-    gl_FragColor = vec4(burning(heat, vec3(1.0, 0.55, 0.14)) * How.z, 1.0) * smoothstep(0.02, 0.20, heat);
 }
 )";
 

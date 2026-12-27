@@ -127,14 +127,24 @@ bool GroundFields::step() {
 
 // Of what changes softly. `cell` is about how wide a spot is.
 std::vector<float> GroundFields::spots(double cell, int which) const {
-    const NoiseField broad(32, 32, which + ground_.number * 8), narrow(32, 32, which + 1 + ground_.number * 8);
+    constexpr int kAgain = 32;       // cells until they repeat
+    constexpr double kFar = 32 * kAgain;  // Outdoors rooms lie far down on their floor, and no place may be below 0.
+    const NoiseField broad(kAgain, kAgain, which + ground_.whole * 8), narrow(kAgain, kAgain, which + 1 + ground_.whole * 8);
+    // There is one number for every few pixels of a room, so beyond its border the next one begins with another. Nothing is left of either there, or a ripple of
+    // sand would break and a puddle end in a straight line.
+    const auto left_at = [&](int at, int all) {
+        constexpr float kSoft = 28;  // pixels
+        const int inside = std::min(at, all - 2 - at);  // The last one but one lies on the border.
+        return ground_.goes_on ? soft_step(GroundUse::kStep, kSoft, static_cast<float>(inside * GroundUse::kStep)) : 1.0f;
+    };
     std::vector<float> field;
     field.reserve(use_->near().size());
     for (int row = 0; row < use_->down(); row++) {
+        const float left = left_at(row, use_->down());
         for (int column = 0; column < use_->across(); column++) {
             // Turned, each by another angle: one would see the grid of the noise in the outline of a puddle.
-            const double x = column * GroundUse::kStep / cell, y = row * GroundUse::kStep / cell;
-            field.push_back(static_cast<float>((broad.at(0.80 * x - 0.60 * y + 32, 0.60 * x + 0.80 * y) * 0.65 + narrow.at(2.1 * x + 0.9 * y + 7, 2.1 * y - 0.9 * x + 35) * 0.35 - 0.5) * 2.6));
+            const double x = (ground_.left + column * GroundUse::kStep) / cell, y = (ground_.top + row * GroundUse::kStep) / cell;
+            field.push_back(static_cast<float>((broad.at(0.80 * x - 0.60 * y + kFar, 0.60 * x + 0.80 * y) * 0.65 + narrow.at(2.1 * x + 0.9 * y + 7, 2.1 * y - 0.9 * x + kFar + 3) * 0.35 - 0.5) * 2.6) * left * left_at(column, use_->across()));
         }
     }
     return field;

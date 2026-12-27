@@ -35,8 +35,9 @@ public:
     // way of the camera as models with all of their leaves (surroundings.h).
     void open(Quality quality, double unit, const PlantSight& sight);
     void close();
-    // A portion of what takes long, for the trees around this room. False if nothing was left to do.
-    bool prepare(const Props& room);
+    // A portion of what takes long, for the trees around this room. False if nothing was left to do. A whole tree is much for a weak chip that shows
+    // something else meanwhile, so `gently` paints one piece of it after the other there.
+    bool prepare(const Props& room, bool gently = false);
 
     // Before a picture, with the colour of the air. The lens says how much of that lies before everything (lens.h), but not in the smallest
     // quality, so there it is added here.
@@ -81,7 +82,7 @@ private:
     void look_for_trees(const TiltedCamera& camera);
     void change_trees(double passed);
     void make_page();
-    void paint(int look);
+    bool paint(int look, int from, int count);  // so many pieces of it: its trunk, its boughs, its crowns. Whether more of them are left
     std::vector<Knot> weave(int look) const;
     void add_tree(const GroveTree& tree);
     void add_ground_row(double y);
@@ -94,7 +95,7 @@ private:
     Quality quality_ = Quality::kSmallest;
     PlantSight sight_;
     int page_width_ = 0, page_height_ = 0;
-    int stage_ = 0, step_ = 0;              // how much of it is made
+    int stage_ = 0, step_ = 0, piece_ = 0;  // how much of it is made
     int page_ = 0, trees_mesh_ = 0, ground_mesh_ = 0;
     uint32_t ground_ = 0, rims_ = 0, veils_ = 0;  // quads of the ground, of its rims, through which one sees that of the room, and of the air before it
     Colour air_;                            // that of this picture,

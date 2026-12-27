@@ -37,6 +37,7 @@ float half_width_of(const Flora& flora, PlantColours plant) {
 bool Effects::watch_bomb(Sight& sight) {
     const bool burns = sight.instance->image_speed > 0;
     if (!burns) return true;
+    light_around(sight, on(sight, sight.instance->x + 4, sight.instance->y - 13), 36, kSpark * 0.20f);
     for (int i = 0; i < passed_; i++) {
         Particle spark = on(sight, sight.instance->x + 4, sight.instance->y - 13);
         spark.depth.row = 2;
@@ -191,6 +192,7 @@ void Effects::explode(const Sight& sight, double y) {
         add_chips(under_it, 10, 1.7f, 3.6f, 1.9f, colour_of_walls(middle));
         add_soot(floor, 18, 560);
     }
+    tell(Happening::kBlast, floor, 19);
     trickle_from_walls(floor);
 }
 
@@ -267,6 +269,7 @@ bool Effects::watch_small_explosion(Sight& sight) {
         stir_up(floor, 7, 13, 1.6f, 0.40f);
         add_soot(floor, 8, 420);
     }
+    tell(Happening::kBlast, floor, 10, 0.75f);
     return false;
 }
 

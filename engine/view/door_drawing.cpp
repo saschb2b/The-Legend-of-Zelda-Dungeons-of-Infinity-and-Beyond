@@ -5,6 +5,7 @@
 
 #include "view/hangings.h"
 #include "view/shader_tools.h"
+#include "view/shadows.h"
 #include "view/stage.h"
 #include "view/wall_styles.h"
 
@@ -201,10 +202,12 @@ bool DoorDrawing::has_leaves(Props::Group group) const {
     return found;
 }
 
-void DoorDrawing::draw_leaves(const Frame& frame, Props::Group group) {
+void DoorDrawing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which) {
     const Look look(graphics_, shaders_, frame);
     each_leaf(group, [&](const RoomModel& room, const Doorway& doorway, const Leaf& leaf) {
+        if (!RoomModels::counts(room, group, which)) return;
         look.put_room(frame.lighting.room(room.index), room.present);
+        frame.shadows.put_there(frame, room, !doorway.door.lower, Shadows::kFromBodies);
         meshes_.put_place(doorway.frame, frame.atlas);
         if (leaf.motion.is_locked()) draw_halves(frame, doorway, leaf);
         else draw_shutter(frame, doorway, leaf);

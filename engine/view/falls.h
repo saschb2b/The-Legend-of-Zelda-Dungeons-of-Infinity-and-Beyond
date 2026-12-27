@@ -51,7 +51,7 @@ private:
         double foot = 0;                  // the row in which it lands
         bool tall = false;                // its wall rises from the lower floor
     };
-    std::vector<FallRow> find_rows(const Fall& fall, bool tall, bool from_meadow) const;
+    std::vector<FallRow> find_rows(const Fall& fall, const RoomModel* room) const;
     Model build(const Fall& fall) const;
     template <typename Wanted> void draw_those(const Frame& frame, Part part, Wanted&& wanted) const;
 

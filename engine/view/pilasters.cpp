@@ -113,7 +113,7 @@ Modeller laid_on_steps(const Modeller& to, double along, double out) {
     return to.laid({0, -kFirst, kFirst * kRise}, {0, rise * out, level * out}, {0, -level * along, rise * along});
 }
 
-void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y) {
+void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y, double tall) {
     constexpr double kLeast = 6;
     const Walls* const walls = relief.walls_of(pilaster.lower);
     const int column = std::min(pilaster.column, pilaster.foot_column), row = std::min(pilaster.row, pilaster.foot_row);
@@ -132,6 +132,7 @@ void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relie
     ModelSpace space = space_before_wall(frame, place.stand == PilasterPlace::kUpright);
     place.lean = std::fabs(frame.at(kWide / 2, 0, 0).x - frame.at(kWide / 2, kTall, 0).x);
     space.u += static_cast<double>(Props::kOverhead);
+    if (!is_low) space.out = space.out * tall;
     Modeller model(space, to.is_fine(), corners);
     build_pilaster(model, pilaster.kind, place);
     frame.cut(corners);

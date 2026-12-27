@@ -42,7 +42,7 @@ void RainDrawing::draw(const Frame& frame, const Rain& rain) {
     frame_ = nullptr;
 }
 
-void RainDrawing::draw_mist(const Frame& frame, const Rectangle& room, float from) {
+void RainDrawing::draw_mist(const Frame& frame, const Rectangle& room, const Begin& begin) {
     if (!shaders_.has(ShaderSet::kMist) || room.right <= room.left || room.bottom <= room.top) return;
     constexpr float kHigh = 5;
     constexpr int kCells = 12;
@@ -56,7 +56,7 @@ void RainDrawing::draw_mist(const Frame& frame, const Rectangle& room, float fro
     look.put_room(frame.lighting.room_at((room.left + room.right) / 2, (room.top + room.bottom) / 2), 1);
     look.put_wind();
     put(graphics_, "Height", kHigh);
-    put(graphics_, "From", from);
+    put(graphics_, "From", {static_cast<float>(begin.row), static_cast<float>(begin.column), static_cast<float>(begin.side)});
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
     put_picture(graphics_, graphics_.plain().texture, room, kCells);
     graphics_.set_shader(-1);

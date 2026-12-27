@@ -11,6 +11,7 @@
 #include "view/free_pools.h"
 #include "view/ground_reader.h"
 #include "view/ground_work.h"
+#include "view/hall.h"
 #include "view/height_map.h"
 #include "view/level.h"
 #include "view/meadow_builder.h"
@@ -20,21 +21,29 @@
 #include "view/relief_builder.h"
 #include "view/room_cells.h"
 #include "view/shown_tiles.h"
+#include "view/upper_storey.h"
 #include "view/wall_stones.h"
 #include "view/windows.h"
 
 namespace beyond {
 
 class Surroundings;
+class Uplands;
 
 struct RoomModel {
     int index = -1, floor = -1;                        // the game's numbers for them
     Level::Room place;
     double left = 0, top = 0, right = 0, bottom = 0;   // in the engine's room
     float present = 0;                                 // from 0 to 1: one that comes into the picture lights up, one that left it fades
+    float dark = 0;                                    // While it is not there at all, a window that shows more than the game's picture has the black
+                                                       //   shape of it: this gets there before it lights up, and goes away after it
+    float ways[Relief::kWaySides] = {1, 1, 1, 1, 1, 1};  // how much light is on its ways to each side: nothing where another room is
     bool is_house = false, has_door = false;           // in the village or in the town of the dwarves
+    const Hall* hall = nullptr;                        // what makes one of it, or nullptr
     bool snows = false;                                // it lies under the open sky, and it is winter there (snow.h),
     bool evening = false;                              // on the evening on which the year ends (lanterns.h)
+    TiltedCamera::Sides land;                          // For a window that shows so much more than the game's picture there is some beyond it (surroundings.h).
+    TiltedCamera::Sides uplands;                       // That of the village goes so far (uplands.h).
     double door_x = 0, door_y = 0;                     // the middle of the way out to the south, and a little before it
     int roof_column = -1, roof_row = -1;               // a tile of its ceiling, counted from its corner. -1 for none
     int stones = 0;                                    // the number in Graphics of what the tops of its walls show instead (wall_stones.h). 0: nothing
@@ -65,12 +74,18 @@ struct RoomModel {
     size_t corners = 0;                                // of its meshes, for bytes()
     std::vector<Doorway> doorways;
     RoomWindows windows;
+    UpperStorey storey;                                // what rises over its walls,
+    float rises = 0;                                   // how much of that is there, only in the room that one is in,
+    float above = 0, around = 1;                       // and how much light is on it and on the solid stone around it (RoomModels::Passing).
+    bool passes = false;                               // whether one is on the way from one hall to another
     std::vector<RoomFire> fires;
     RoomHeights heights;                               // of all that stands still in it, for its shadows (shade_maps.h)
 
     void remove(Graphics& graphics) const;             // what the graphics processor has of it
     size_t bytes() const;                              // about so many does all of this take
     float keeps() const { return std::max(ground[0].keeps, ground[1].keeps); }  // GroundModel::keeps
+    // The room with what of the land beyond it belongs to its model, or with all of that as at the title
+    Rectangle with_land(bool of_title = false) const;
     uint16_t cell_at(double x, double y) const {       // what the grid knows of a place in the room
         return grid.cell(static_cast<int>((x - grid.x) / kTile), static_cast<int>((y - grid.y) / kTile));
     }
@@ -78,9 +93,9 @@ struct RoomModel {
 
 class RoomBuilder {
 public:
-    // These have to stay until it is done. `leaves` and `sight` are for the PropBuilder.
+    // These have to stay until it is done. `leaves` and `sight` are for the PropBuilder, and `beside` is what a window shows beside the game's picture.
     RoomBuilder(const Sheet& sheet, const TilePictures& pictures, const Grit& grit, const Level& level, Graphics& graphics, int index, const Level::Room& place, bool leaves,
-                const PlantSight& sight = {});
+                const PlantSight& sight = {}, const TiltedCamera::Sides& beside = {});
     ~RoomBuilder();
     RoomBuilder(const RoomBuilder&) = delete;
     RoomBuilder& operator=(const RoomBuilder&) = delete;
@@ -98,16 +113,18 @@ public:
     static RoomTiles tiles_of(const Level& level, int index, const Level::Room& place);
 
 private:
-    enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kPools, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kMeadowMesh, kFloors, kDone };
+    enum Stage { kRead, kLowerGround, kLowerForm, kUpperGround, kUpperForm, kPools, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kStorey, kMeadowMesh, kFloors, kDone };
     void read_tiles();
     bool adjoins(bool right) const;
     bool read_floor(bool upper, const RoomModel* old);
     void find_ground(bool upper, GroundPlan ground, const RoomModel* old);
+    void let_in_rain(bool upper);
     void lay_tiles(GroundModel& model);
     bool paint_pools();
     int send(std::vector<Corner>& corners);
     bool add_to_walls();
     void find_door();
+    StoreySite site_of_storey() const;
     void find_roof(const RoomTiles& tiles);
     void lay_ponds();
     void paint_stones();
@@ -119,6 +136,7 @@ private:
     Graphics& graphics_;
     const bool leaves_;
     const PlantSight sight_;
+    const bool is_seen_beside_;
     Stage stage_ = kRead;
     int kind_ = -1;  // of dungeon that the ceiling belongs to
     RoomCells cells_;  // until both floors are read
@@ -128,7 +146,9 @@ private:
     std::unique_ptr<RoomModel> model_;
     std::unique_ptr<ReliefBuilder> relief_;
     std::unique_ptr<PropBuilder> props_;
-    std::unique_ptr<Surroundings> around_;  // only that of the title has any
+    std::unique_ptr<StoreyBuilder> storey_;  // of a hall
+    std::unique_ptr<Surroundings> around_;  // only that of the title has any, and the game's first floor in some windows,
+    std::unique_ptr<Uplands> uplands_;      // where the village has these
     std::unique_ptr<MeadowBuilder> meadow_;
     std::vector<Hanging> hangings_;
     std::vector<RockCrystal> crystals_;

@@ -54,7 +54,7 @@ struct Veil {
     float from = 1000, to = 2000;  // it gets less between these two distances
 };
 
-// Light in the air or on the floor, which is only added.
+// Light in the air or on the floor, which is only added. The last one takes light away instead.
 struct Glow {
     enum Shape {
         // On the floor
@@ -68,6 +68,7 @@ struct Glow {
         kRays,    // to all sides, turning slowly. They leave the one who holds up what is in their middle in peace (`high` 1), or that itself (2)
         kSpark,   // a small light that hangs in the air
         kInside,  // the floor behind a hole in a wall
+        kMouth,   // and the dark in that hole, when somebody fills it: how much of all light there is gone
     };
     Shape shape = kPool;
     Place at;                    // its foot or its middle
@@ -97,8 +98,8 @@ struct Stage {
         int name;                // the same in every picture, from 0 on
         Lamp lamp;
     };
-    // Which shadows there are in such a light. In that of a hole in a wall the wall itself has none.
-    enum Shades { kNoShades, kAllShades, kShadesOfThings };
+    // Which shadows there are in such a light. What it stands on may have none, and in one that comes through a door or a hole that is the whole wall.
+    enum Shades { kNoShades, kAllShades, kShadesOfThings, kThroughWalls };
     std::vector<Light> lights;
     struct Way {
         int door;                // the game's number
@@ -161,7 +162,8 @@ struct Stage {
     // Of several the one that takes more light away counts.
     void show(const Spotlight& spotlight);
     // Nothing comes of a light that is too weak to be seen. The halo is over whoever stands there and makes him pale, so there is little of it.
-    void add(int name, const Place& at, float over, float reach, const Colour& colour, float halo = 0, Shades shades = kNoShades);
+    // `own` is the number of the fire that it comes from (burning.h), or it does not flicker.
+    void add(int name, const Place& at, float over, float reach, const Colour& colour, float halo = 0, Shades shades = kNoShades, int own = -1);
     // Whether the lens has more to do than in every other picture.
     bool is_plain() const;
     // Whether nothing at all is to be seen of the rooms, because it is dark or because one sees the stair instead
