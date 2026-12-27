@@ -144,10 +144,14 @@ uint32_t make_program(const OpenGL& open_gl, std::string_view name, std::string_
     return program;
 }
 
+uint64_t Shader::key_in(const OpenGL& open_gl) const {
+    return KeptPrograms::key_of(complete(open_gl, gl::kVertexShader, name, vertex), complete(open_gl, gl::kFragmentShader, name, fragment));
+}
+
 bool Shader::prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits) {
     if (condition == kNew) {
         const std::string texts[2] = {complete(open_gl, gl::kVertexShader, name, vertex), complete(open_gl, gl::kFragmentShader, name, fragment)};
-        if (kept.is_open()) key = KeptPrograms::key_of(texts[0], texts[1]);
+        if (kept.wants_keys()) key = KeptPrograms::key_of(texts[0], texts[1]);
         if (recall(open_gl, kept)) {
             condition = kReady;
             was_kept = true;
@@ -172,8 +176,10 @@ bool Shader::prepare(const OpenGL& open_gl, KeptPrograms& kept, bool waits) {
     return true;
 }
 
-// As the driver translated it for an earlier start. False if it has to do that again.
+// As the driver translated it for an earlier start, or for somebody else. False if it has to do that again.
 bool Shader::recall(const OpenGL& open_gl, KeptPrograms& kept) {
+    program = kept.find_ready(key);
+    if (program) return true;
     const KeptPrograms::Program before = kept.find(key);
     if (before.code.size == 0) return false;
     const double begin = Stopwatch::now();

@@ -112,6 +112,19 @@ Value touch_set_faint(Call& call) {
     return {};
 }
 
+// NovaTouch_SetSign(button, x, y, width, height): in this picture something there says what that button does at the moment, in pixels of the game's picture. A
+// finger that comes down on it holds the button until it leaves. NovaTouch_IsOnSign() says whether there is such a finger.
+Value touch_set_sign(Call& call) {
+    TouchControls& touch = call.engine().input.touch;
+    const int button = call.whole(0);
+    if (button < 0 || button >= TouchControls::kPad) return {};
+    const TouchControls::Part game = touch.game();
+    const auto length = [&](int number) { return static_cast<float>(call.real(number)); };
+    touch.set_sign(static_cast<TouchControls::Control>(button), {length(1) + static_cast<float>(game.x), length(2) + static_cast<float>(game.y), length(3), length(4)});
+    return {};
+}
+Value touch_is_on_sign(Call& call) { return call.engine().input.touch.is_on_sign(); }
+
 // NovaTouch_Part(): the part of the window that belongs to the game's own picture, as such an array. It is smaller than what scripts draw on now while the
 // place of the title goes on behind the buttons. NovaTouch_Fill(on) says in a step whether that is so. NovaVista_Close ends it, too.
 Value touch_part(Call& call) {
@@ -126,6 +139,9 @@ Value touch_fill(Call& call) {
     call.engine().input.fill(call.yes(0), call.engine().window);
     return {};
 }
+
+// NovaMouse_Clicks(): whether the last thing that somebody has pressed was a button of the mouse.
+Value mouse_clicks(Call& call) { return call.engine().input.clicks(); }
 
 // NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, or a click, wherever it is on the screen.
 Value touch_tapped(Call& call) { return call.engine().input.tapped_beside_buttons(); }
@@ -174,8 +190,11 @@ const Function pointer_functions[] = {
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
     {"NovaTouch_IsAway", 1, 1, touch_is_away},
     {"NovaTouch_SetFaint", 1, 1, touch_set_faint},
+    {"NovaTouch_SetSign", 5, 5, touch_set_sign},
+    {"NovaTouch_IsOnSign", 0, 0, touch_is_on_sign},
     {"NovaTouch_Part", 0, 0, touch_part},
     {"NovaTouch_Fill", 1, 1, touch_fill},
+    {"NovaMouse_Clicks", 0, 0, mouse_clicks},
     {"NovaTouch_Tapped", 0, 0, touch_tapped},
     {"NovaTouch_Finger", 0, 0, touch_finger},
     {"NovaTap_Take", 4, 4, tap_take},

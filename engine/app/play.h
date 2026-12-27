@@ -28,6 +28,7 @@ namespace beyond {
 
 struct Engine;
 struct NativeCode;
+class HeadStart;
 
 class Play {
 public:
@@ -66,6 +67,10 @@ public:
     // writes what has been found out about the computer.
     void leave();
 
+    // Whether an earlier start has found out what this computer has time for, or nobody asks.
+    bool knows_computer() const { return knows_computer_; }
+    // Takes over what somebody has got ready for it while the original came. After start(), before the first prepare().
+    void take(HeadStart& head);
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.
     bool prepare();
@@ -90,6 +95,7 @@ public:
     bool draw_again(double much);
     // Whether the HD-2D view shows rooms, whether something can glide there now, and how many seconds a picture of them should take, 0 if nobody knows.
     bool has_rooms() const;
+    bool fills_window() const;
     bool glides() const;
     double picture_takes() const;
     void work_ahead(double seconds);  // for the rooms that the player does not see yet
@@ -111,6 +117,7 @@ public:
     const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
     // Writes into the log what library/device_report.h knows, under a line that says when.
     void log_report(const char* when) const;
+    std::string memory() const;  // how much the game has taken, in words
 
     // Whether the game ended itself, and the program's exit code for that: 3 after a script error with --strict, otherwise 0.
     bool ended() const;
@@ -143,6 +150,8 @@ private:
     double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
+    bool has_head_start_ = false;                              // Some were made while the original came.
+    bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture
     int exit_code_ = 0;
 };

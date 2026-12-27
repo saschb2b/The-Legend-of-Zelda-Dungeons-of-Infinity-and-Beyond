@@ -36,6 +36,7 @@ struct Options {
     std::string log;                   // the file with what the program says. Empty without one
     std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
     bool crashed = false;              // whether that says that it has crashed
+    std::string last_end;              // how it ended, in a word for the statistics (app/home.cpp). Empty where nobody knows
     bool plain = true;                 // nothing stood on the command line, as when a player opens the program
     bool at_home = false;              // the app's own folder is in the place that the system has for apps
     bool app_list = true;              // the player wants the game in the list of apps (app/app_list.h)
@@ -59,6 +60,11 @@ struct Options {
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
     std::vector<int64_t> turns;        // the phone of --touch is turned before each of these steps
+    struct Pull {
+        int64_t step = 0;
+        int width = 0, height = 0;
+    };
+    std::vector<Pull> pulls;           // somebody pulls the window to another size before these
     std::vector<int64_t> losses;       // and the OpenGL context is lost before these
     std::vector<int64_t> shots;
     std::string shots_to = ".";
@@ -69,9 +75,12 @@ struct Options {
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;
     bool impatient = false;            // the HD-2D view shows nothing for longer than the game does (view/linger.h)
+    std::string head_start;            // `here`, `aside` or `none`: how shaders are made while the original comes (app/head_start.h). Empty for the system's way
     bool interpret = false;            // the scripts in the game file and not those in the program (docs/COMPILER.md)
     bool benchmark = false;            // only the journey that shows how fast the game runs here (library/journey.h)
+    bool title_stood = false;          // the page around the program has shown the finished title until now
     bool every_picture = false;        // draw also those that nobody sees (app/seen_pictures.h)
+    int one_picture_in = 0;            // or one of so many. 0 for none
     bool help = false, version = false;  // only wants to know the options, or the number
 
     // Whether every run has to give the same result: then the time is the number of steps, and pictures come after as many as asked for.

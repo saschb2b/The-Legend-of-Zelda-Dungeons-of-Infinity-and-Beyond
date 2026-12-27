@@ -88,7 +88,8 @@ void shake_switch(int player, double strong, double weak) {
 namespace {
 
 void say(Uint8 what) {
-    SDL_Event event = {};
+    SDL_Event event;
+    SDL_zero(event);  // {} only has to empty the first member of a union
     event.type = SDL_WINDOWEVENT;
     event.window.event = what;
     SDL_PushEvent(&event);

@@ -11,8 +11,8 @@ namespace beyond {
 
 namespace {
 
-// Steps of the game. Its title stays dark for more than all of them, so nobody sees where one ends and the other begins. The light only stands: from the
-// second step on the title draws the same.
+// Steps of the game. Its title is dark for at least all of them, but for the light or the name, so nobody sees where one ends and the other begins. The
+// light only stands: from the second step on the title draws the same.
 constexpr int kStands = 6, kDarkens = 28, kClears = 10;
 
 Size size_of(const Window& window) { return {window.whole_width(), window.whole_height()}; }
@@ -78,9 +78,9 @@ void Opening::draw(Window& window, const Input& input, uint32_t canvas, double n
     if (light_.started()) draw_light(window, input, canvas, now);
 }
 
-void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkness) {
+void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkness, float name) {
     page_.set_canvas(canvas);
-    page_.draw(size_of(window), safe_part(window), now, darkness);
+    page_.draw(size_of(window), safe_part(window), now, darkness, name);
 }
 
 void Opening::draw_light(const Window& window, const Input& input, uint32_t canvas, double now) {
@@ -120,8 +120,7 @@ void Opening::refuse(const char* what, const char* help) {
 void Opening::cover(Window& window, const Input& input, uint32_t canvas, double now, int64_t step) {
     if (light_.started()) return step < kStands ? draw_light(window, input, canvas, now) : light_.stop();
     const float dark = static_cast<float>(step - kStands) / kDarkens, clear = static_cast<float>(step - kStands - kDarkens) / kClears;
-    if (dark < 1) draw_page(window, canvas, now, std::max(0.0f, dark));
-    else if (clear < 1) page_.set_canvas(canvas), page_.draw_dark(size_of(window), 1 - clear);
+    if (clear < 1) draw_page(window, canvas, now, std::clamp(dark, 0.0f, 1.0f), 1 - std::max(0.0f, clear));
     else page_.stop();
 }
 

@@ -133,8 +133,8 @@ for line in '''
     T available installed message notes state
     A lines device places
     B copies log_before preview
-    R better drawing longest rate slowest
-    T verdict
+    R better drawing longest picture_time rate shader_time slowest
+    T last_end verdict
     A __source_gamepad
     S __source_keyboard
     ? Inventory_ItemData Inventory_SlotIndexEquiped gamepad keyboard

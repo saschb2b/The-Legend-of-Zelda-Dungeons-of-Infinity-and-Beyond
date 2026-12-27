@@ -46,6 +46,8 @@ public:
 
     // Whether the player's hand is at the mouse. The pointer is only in the way otherwise.
     bool mouse_in_use() const { return mouse_in_use_; }
+    // Whether the last thing that somebody has pressed was a button of the mouse, and no key, no button of a controller and not the touch screen.
+    bool clicks() const { return clicks_; }
     // Whether prompts show the buttons of a controller and no keys: one was used last, or nobody has used anything yet and one is there from the start.
     bool shows_controller() const;
     // The slot of the controller in the player's hands: the one that was used last, or the first one that is there. -1 for none, and
@@ -90,7 +92,7 @@ private:
     bool window_focused_ = true;  // right now
     bool lost_ = false;           // since the last step
     bool paused_ = false, focused_ = true;
-    bool mouse_in_use_ = false;
+    bool mouse_in_use_ = false, clicks_ = false;
     bool is_blind_click_ = false;                // since the last step, one came while the pointer was hidden
     bool finger_came_ = false, tapped_ = false;  // since the last step, and before the present one
     bool tapped_beside_ = false;                 // the same, if it was none of the buttons

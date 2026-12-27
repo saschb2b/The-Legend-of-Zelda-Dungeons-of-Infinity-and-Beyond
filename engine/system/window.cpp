@@ -26,7 +26,7 @@ namespace {
 // The kinds of OpenGL to ask for, one after the other.
 enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
 
-void ask_for(int kind) {
+void ask_for(int kind, bool has_alpha) {
     SDL_GL_ResetAttributes();
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
@@ -34,6 +34,7 @@ void ask_for(int kind) {
     if (kind != kAnyColours) {
         for (const SDL_GLattr colour : {SDL_GL_RED_SIZE, SDL_GL_GREEN_SIZE, SDL_GL_BLUE_SIZE}) SDL_GL_SetAttribute(colour, 8);
     }
+    if (has_alpha) SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, kind == kNormal ? 0 : SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kind == kNormal ? 1 : 0);
@@ -115,6 +116,10 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
         close();
         return false;
     }
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)  // a page is lower while a keyboard covers it, and so is half of a phone's screen
+    // Nobody pulls it to a few pixels. Nothing may count on that: a window manager that lays windows side by side does not ask
+    if (!settings_.hidden && !settings_.fixed) SDL_SetWindowMinimumSize(window_, 320, 240);
+#endif
     set_waiting(true);
     watch_context(true);
     measure();
@@ -131,7 +136,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
 }
 
 bool Window::open_with(int kind, unsigned flags) {
-    ask_for(kind);
+    ask_for(kind, settings_.has_alpha);
     int across = settings_.width, down = settings_.height;
 #if defined(__SWITCH__)
     across = kSwitchWidth, down = kSwitchHeight;
@@ -288,6 +293,11 @@ void Window::turn_phone() {
     SDL_SetWindowSize(window_, down, across);
     std::swap(settings_.touch.left, settings_.touch.top);
     std::swap(settings_.touch.right, settings_.touch.bottom);
+    measure();
+}
+
+void Window::pull(int width, int height) {
+    SDL_SetWindowSize(window_, width, height);
     measure();
 }
 

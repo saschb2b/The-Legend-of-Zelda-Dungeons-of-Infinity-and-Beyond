@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 #include "core/log.h"
 #include "library/draw.h"
@@ -77,6 +78,25 @@ Value lingers(Call& call) { return view(call).linger().goes_on(); }
 // How much of the light at the edges of the picture goes on beside it, or above and below it.
 Value light_beside(Call& call) { return view(call).light_beside(call.yes(0)); }
 
+// What the window shows around the game's picture, over the whole of it.
+Value draw_around(Call& call) {
+    const float left = static_cast<float>(call.real(0)), top = static_cast<float>(call.real(1));
+    return call.engine().hd_view.draw_around({left, top, left + static_cast<float>(call.real(2)), top + static_cast<float>(call.real(3))});
+}
+
+Value goes_on(Call& call) { return view(call).goes_on(); }
+
+// From now on a script draws on all of the window, also behind the buttons of a touch screen, or only on its own part again. A script may be in the middle
+// of a page, so its place and size stay. Answers how many pixels lie above and below that part.
+Value go_beyond(Call& call) {
+    Picture& picture = call.engine().picture;
+    const Picture::Whole& whole = picture.whole();
+    const Matrix place = graphics(call).matrix(Graphics::kWorld);
+    picture.view_gui(call.yes(0));
+    graphics(call).set_matrix(Graphics::kWorld, place);
+    return list(call, {static_cast<double>(whole.top), static_cast<double>(whole.height - whole.top - picture.window_height())});
+}
+
 // What has come over the forest of the fireworks: the number of a sound, how loud and how high it is.
 Value heard(Call& call) {
     HdView& view = call.engine().hd_view;
@@ -122,6 +142,9 @@ const Function view_functions[] = {
     {"NovaHD_Lantern", 0, 0, lantern},
     {"NovaHD_Lingers", 0, 0, lingers},
     {"NovaHD_LightBeside", 1, 1, light_beside},
+    {"NovaHD_DrawAround", 4, 4, draw_around},
+    {"NovaHD_GoesOn", 0, 0, goes_on},
+    {"NovaHD_GoBeyond", 1, 1, go_beyond},
     {"NovaHD_Heard", 1, 1, heard},
     {"NovaHD_Rest", 0, 1, rest},
     {"NovaHD_Fit", 1, 1, fit},
@@ -137,6 +160,20 @@ void add_view_functions(Scripts& scripts) { scripts.add(view_functions); }
 
 namespace {
 constexpr const char *kSettings = "options.ini", *kSection = "Display", *kKey = "HD2DMeasured";
+
+// How it was measured. In the first way, up to 3.0.0-beta.4, the title counted, which fills a phone that is held upright, and a slow driver was taken for a slow
+// chip. So the fastest phones were given the smallest quality, and that rested for six starts. What is less than the full one from there is found out anew.
+constexpr int kFirstWay = 1, kWay = 2;
+bool is_doubtful(int way, Quality quality) { return way < kWay && !is_full(quality); }
+
+// Whether the player has said it: no HD-2D view, or the quality (NovaOptions.gml). Then nothing is measured, and nothing has to be found out for the title.
+bool is_chosen_by_player(const Ini& settings) {
+    const auto number = [&settings](const char* key, double otherwise) {
+        const std::string* const text = settings.find(kSection, key);
+        return text ? std::atof(text->c_str()) : otherwise;
+    };
+    return number("HD2D", 1) != 1 || number("HD2DQuality", 0) > 0;
+}
 
 Ini read_settings(const Engine& engine) {
     std::vector<uint8_t> file;
@@ -154,19 +191,23 @@ size_t memory_for_rooms(bool keeps_copies) {
 }
 }  // namespace
 
-void recall_quality(Engine& engine) {
+bool recall_quality(Engine& engine) {
     const Ini settings = read_settings(engine);
     const std::string* const text = settings.find(kSection, kKey);
     QualityChoice::Found found;
-    int quality = 0;
-    if (text && std::sscanf(text->c_str(), "%d %d %d %d", &quality, &found.scale, &found.fine, &found.rests) >= 2 && quality >= 1 && quality <= kQualities) {
+    int quality = 0, alone = 0, way = kFirstWay;
+    const int numbers = text ? std::sscanf(text->c_str(), "%d %d %d %d %d %d", &quality, &found.scale, &found.fine, &found.rests, &alone, &way) : 0;
+    const bool is_whole = numbers >= 2 && quality >= 1 && quality <= kQualities;
+    if (is_whole && !is_doubtful(way, static_cast<Quality>(quality - 1))) {
         found.quality = static_cast<Quality>(quality - 1);
+        found.alone = alone > 0;
     } else {
         found = {};
     }
     if (!has_graphics_chip(engine.about.chip)) engine.hd_view.choice.do_without_chip();
     engine.hd_view.choice.switch_on(found);
     engine.hd_view.workshop().keep(memory_for_rooms(engine.drawing.graphics.keeps_copies()));
+    return found.scale > 0 || is_chosen_by_player(settings);
 }
 
 void tell_quality(Engine& engine) {
@@ -189,16 +230,17 @@ void tell_quality(Engine& engine) {
     tell(engine.vista.take_news());
     if (view.choice.take_change() && reports) {
         const int scale = view.choice.scale();
-        log_line("Step %lld, %s. Chosen: %s, at most %d pixel%s for one of the game", step, view.report().c_str(), view.looks().c_str(), scale, scale == 1 ? "" : "s");
+        log_line("Step %lld, %s. Chosen: %s, at most %d pixel%s for one of the game%s", step, view.report().c_str(), view.looks().c_str(), scale, scale == 1 ? "" : "s",
+                 view.has_time_around() ? "" : ", and nothing around the game's picture");
     }
 }
 
-void keep_quality(Engine& engine) {
+void keep_quality(Engine& engine, bool leaves) {
     QualityChoice::Found found;
-    if (!engine.hd_view.choice.take_news(found)) return;
+    if (!engine.hd_view.choice.take_news(found, leaves)) return;
     Ini settings = read_settings(engine);
-    char measured[60];
-    std::snprintf(measured, sizeof measured, "%d %d %d %d", static_cast<int>(found.quality) + 1, found.scale, found.fine, found.rests);
+    char measured[80];
+    std::snprintf(measured, sizeof measured, "%d %d %d %d %d %d", static_cast<int>(found.quality) + 1, found.scale, found.fine, found.rests, found.alone ? 1 : 0, kWay);
     settings.set(kSection, kKey, measured);
     const std::string text = settings.text();
     std::string error;

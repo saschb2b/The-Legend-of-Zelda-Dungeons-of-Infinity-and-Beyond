@@ -61,6 +61,7 @@ void Statistics::hear(AboutProgram& about, double now) {
     if (const std::optional<bool> answer = std::exchange(talk.answer, {})) {
         queue_.answer(*answer);
         changed_ = true;
+        if (!*answer) place_.clear();
         if (!*answer && std::exchange(sends_, false)) download_.stop();
     }
     for (const StatisticsTalk::Event& event : std::exchange(talk.told, {})) {

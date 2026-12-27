@@ -188,7 +188,10 @@ bool Input::take_finger(const SDL_Event& event, const Window& window) {
     float x = event.tfinger.x, y = event.tfinger.y;
     window.finger_to_window(x, y);
     const int64_t finger = event.tfinger.fingerId;
-    if (event.type == SDL_FINGERDOWN) return touch.down(finger, x, y);
+    if (event.type == SDL_FINGERDOWN) {
+        controllers.forget_keys();
+        return touch.down(finger, x, y);
+    }
     return event.type == SDL_FINGERUP ? touch.up(finger) : touch.move(finger, x, y);
 }
 
@@ -213,14 +216,14 @@ void Input::handle(const SDL_Event& event, const Window& window) {
             break;
         case SDL_MOUSEBUTTONDOWN:
             is_blind_click_ |= !mouse_in_use_;
-            mouse_in_use_ = true;
+            mouse_in_use_ = clicks_ = true;
             clicked_ |= window_focused_;
             break;
         case SDL_MOUSEWHEEL: clicked_ |= window_focused_; break;
         case SDL_KEYDOWN:
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_FINGERDOWN:
-            mouse_in_use_ = false;
+            mouse_in_use_ = clicks_ = false;
             finger_came_ |= event.type == SDL_FINGERDOWN;
             break;
         case SDL_CONTROLLERAXISMOTION:

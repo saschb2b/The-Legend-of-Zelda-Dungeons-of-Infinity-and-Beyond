@@ -62,6 +62,10 @@ std::string lines_for_linux(const std::string& list);
 
 // Keyboards and mice have parts that look like joysticks to the system.
 bool is_no_controller(const std::string& name, int buttons, int axes, int hats);
+// The usual order of the buttons, for a controller that nobody knows, as SDL_GameControllerAddMapping() takes it. On Android SDL gives each button a number of its own, by
+// its letter, and those without one follow from kNumbered on. A cross is four buttons there.
+constexpr int kNumbered = 20;
+std::string guess_order(int buttons, int axes, int hats, bool on_android);
 // The name without the number of a single device, which some have in it.
 std::string without_number(const std::string& name);
 

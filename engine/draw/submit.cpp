@@ -15,6 +15,7 @@ void Graphics::submit() {
     if (!ties_.empty()) move_tied();
     if (!commands_.empty()) {
         const Stopwatch::Lap lap(driver_time);
+        if (gl_.mixes_uniforms) use_settled();
         find_passes();
         if (watches_) choose_passes();
         send_passes();
@@ -29,12 +30,14 @@ void Graphics::submit() {
     uniform_places_.clear();
     if (!matrices_.empty()) matrices_ = {matrices_.back()};
     state_.matrices = 0;
+    matrices_changed_ = true;  // The last ones need not be the present ones: they may belong to a recording.
     used_ = 0;
     const auto remove = [&](size_t slot) { watches_ ? remove_later(slot, 0) : delete_texture(slot); };
     for (const size_t slot : removed_textures_) remove(slot);
     removed_textures_.clear();
     constexpr size_t kSpares = 8;
-    while (spare_surfaces_.size() > kSpares) {
+    constexpr uint32_t kLong = 600;  // pictures. Whoever makes one again and again has done so by then, and a phone has the memory of its window back.
+    while (!spare_surfaces_.empty() && (spare_surfaces_.size() > kSpares || textures_[spare_surfaces_.front()].removed + kLong < picture_)) {
         remove(spare_surfaces_.front());
         spare_surfaces_.erase(spare_surfaces_.begin());
     }
@@ -109,8 +112,10 @@ void Graphics::Pass::read(int surface) {
 
 bool Graphics::Pass::needs(int surface) const {
     if (surface == 0) return false;  // nothing can draw from the window
-    constexpr size_t kLast = std::size(decltype(reads){}) - 1;
-    return reads[kLast] != 0 || std::find(std::begin(reads), std::end(reads), surface) != std::end(reads);
+    for (const int read : reads) {
+        if (read == 0 || read == surface) return read != 0;
+    }
+    return true;  // it may be one of those that found no place
 }
 
 void Graphics::find_passes() {
@@ -190,8 +195,7 @@ void Graphics::send(const Command& command) {
     const State& state = command.state;
     if (sent_.nothing) {
         for (const uint32_t what : {gl::kDepthTest, gl::kStencilTest, gl::kCullFace, gl::kDither}) gl_.Disable(what);
-        gl_.BlendEquation(gl::kAdd);
-        gl_.BindBuffer(gl::kIndexBuffer, indices_);
+        use_order(indices_);
         for (const uint32_t place : kArrays) gl_.EnableVertexAttribArray(place);
     }
     send_target(state);
@@ -210,11 +214,13 @@ void Graphics::send(const Command& command) {
     const uint32_t end = command.first + command.count;
     for (uint32_t at = command.first; at < end;) {
         const uint32_t first = at % kStretch, count = std::min(end - at, kStretch - first);
-        use_vertices(command.block ? block.buffer : buffers_[buffer_], at - first, block.solid);
+        const bool is_shared = command.block && block.order;
+        use_vertices(command.block ? block.buffer : buffers_[buffer_], is_shared ? block.firsts[at / kStretch] : at - first, block.solid);
         if (command.kind == Command::kLines) {
             gl_.DrawArrays(gl::kLines, static_cast<int>(first), static_cast<int>(count));
         } else {
-            const void* const place = reinterpret_cast<const void*>(first / 4 * 6 * sizeof(uint16_t));
+            use_order(is_shared ? block.order : indices_);
+            const void* const place = reinterpret_cast<const void*>((is_shared ? at : first) / 4 * 6 * sizeof(uint16_t));
             gl_.DrawElements(gl::kTriangles, static_cast<int>(count / 4 * 6), gl::kShort, place);
         }
         at += count;
@@ -273,7 +279,8 @@ void Graphics::send_shader(const State& state) {
 
     const Matrices& matrices = matrices_[state.matrices];
     uint32_t& has = shader ? shader->matrices_sent : own_matrices_sent_;
-    if (has != matrices.number) {
+    bool any = has != matrices.number;
+    if (any) {
         has = matrices.number;
         if (const int one = shader ? shader->to_screen : own_matrix_; one >= 0) gl_.UniformMatrix4fv(one, 1, 0, matrices.world_view_projection.at);
         if (shader && shader->matrices >= 0) gl_.UniformMatrix4fv(shader->matrices, 5, 0, matrices.view.at);
@@ -284,16 +291,18 @@ void Graphics::send_shader(const State& state) {
     const uint32_t* const before = shader->sent_in == submits_ ? uniform_places_.data() + shader->sent_last : nullptr;
     shader->sent_in = submits_;
     shader->sent_last = state.uniforms;
-    if (places == before) return;
-    for (size_t i = 0; i < shader->uniforms.size(); i++) {
+    const bool anew = gl_.mixes_uniforms && !before;
+    for (size_t i = 0; places != before && i < shader->uniforms.size(); i++) {
         if (before && places[i] == before[i]) continue;
         const Shader::Uniform& uniform = shader->uniforms[i];
         const uint32_t* const values = uniform_values_.data() + places[i];
         uint32_t* const sent = shader->sent.data() + uniform.first;
-        if (std::memcmp(sent, values, uniform.count() * sizeof *sent) == 0) continue;
+        if (!anew && std::memcmp(sent, values, uniform.count() * sizeof *sent) == 0) continue;
         std::copy_n(values, uniform.count(), sent);
         send_uniform(uniform, values);
+        any = true;
     }
+    if (any && gl_.mixes_uniforms) send_small(*shader);
 }
 
 void Graphics::send_uniform(const Shader::Uniform& uniform, const uint32_t* values) {
@@ -345,9 +354,17 @@ void Graphics::send_blending(const State& state) {
     old.blending = state.blending;
     if (sent_.nothing || state.mark != old.mark) gl_.BlendColor(0, 0, 0, static_cast<float>(state.mark) / 255);
     old.mark = state.mark;
+    if (sent_.nothing || state.most != old.most) gl_.BlendEquation(state.most ? gl::kMost : gl::kAdd);
+    old.most = state.most;
     if (!sent_.nothing && std::equal(state.factors, state.factors + 4, old.factors)) return;
     gl_.BlendFuncSeparate(state.factors[0], state.factors[1], state.factors[2], state.factors[3]);
     std::copy_n(state.factors, 4, old.factors);
+}
+
+void Graphics::use_order(uint32_t buffer) {
+    if (sent_.order == buffer) return;
+    sent_.order = buffer;
+    gl_.BindBuffer(gl::kIndexBuffer, buffer);
 }
 
 void Graphics::use_vertices(uint32_t buffer, uint32_t first, bool solid) {

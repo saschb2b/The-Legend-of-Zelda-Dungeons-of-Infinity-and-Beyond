@@ -147,7 +147,7 @@ int App::ask_about_controllers() {
         screen_.begin();
         page.draw(size, {screen.left, screen.top, size.width - screen.left - screen.right, size.height - screen.top - screen.bottom}, seconds());
         save_picture(steps_);
-        screen_.show(false);
+        screen_.show();
         if (!options_.counted()) Clock::sleep(window_.visible() ? 0.004 : 0.05);  // not every display makes the program wait
         else if (!options_.scripted) Clock::sleep(1.0 / 60);                       // a controller needs the time
     }

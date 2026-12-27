@@ -40,6 +40,15 @@ double from_axis(Sint16 value) { return std::max(-1.0, value / 32767.0); }
 
 constexpr int kFaces = 4;  // the first ones of both
 
+#if defined(__ANDROID__)
+constexpr bool kOnAndroid = true;
+#else
+constexpr bool kOnAndroid = false;
+#endif
+
+// The keys that Android has for the buttons of a gamepad, KEYCODE_BUTTON_A and so on, in the order of SDL's. The lower shoulders are none of its buttons.
+constexpr int kPadKeys[] = {96, 97, 99, 100, 109, 110, 108, 106, 107, 102, 103, 19, 20, 21, 22}, kLowerKeys[] = {104, 105};
+
 // Products of Valve, whose numbers begin with kValve. Steam's own gamepad has this one, and is only there for games that were started from it.
 constexpr int kValve = 0x28de, kMadeBySteam = 0x11ff;
 
@@ -106,23 +115,21 @@ const char* source_of(const ControllerFacts& facts, Uint8 driver, bool is_guesse
 bool guess_mapping(int device, std::string& about) {
     SDL_Joystick* joystick = SDL_JoystickOpen(device);
     if (!joystick) return false;
-    const int buttons = SDL_JoystickNumButtons(joystick), axes = SDL_JoystickNumAxes(joystick), hats = SDL_JoystickNumHats(joystick);
+    int buttons = SDL_JoystickNumButtons(joystick), hats = SDL_JoystickNumHats(joystick);
+    const int axes = SDL_JoystickNumAxes(joystick);
     const char* const found = SDL_JoystickName(joystick);
     const std::string name = found ? found : "";
     char guid[33] = "";
-    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joystick), guid, sizeof guid);
+    const SDL_JoystickGUID number = SDL_JoystickGetGUID(joystick);
+    SDL_JoystickGetGUIDString(number, guid, sizeof guid);
     SDL_JoystickClose(joystick);
+    if (kOnAndroid) {
+        buttons = std::max(0, buttons - kNumbered);
+        hats = number.data[13] >> 3 & 1;  // the bit for "up" of those buttons that it has
+    }
     about = std::to_string(buttons) + " buttons, " + std::to_string(axes) + " axes, " + std::to_string(hats) + " hats";
     if (is_no_controller(name, buttons, axes, hats)) return false;
-    std::string mapping = std::string(guid) + ",*,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,";
-    // Those with ten have the lower shoulders before SELECT and START, as twelve have, and those with eight have none.
-    mapping += buttons >= 10 ? "lefttrigger:b6,righttrigger:b7,back:b8,start:b9," : "back:b6,start:b7,";
-    if (buttons >= 12 && axes >= 4) mapping += "leftstick:b10,rightstick:b11,";
-    if (hats > 0) mapping += "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,";
-    else if (buttons >= 16) mapping += "dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,";
-    if (axes >= 2) mapping += "leftx:a0,lefty:a1,";
-    if (axes >= 4) mapping += "rightx:a2,righty:a3,";
-    return SDL_GameControllerAddMapping(mapping.c_str()) >= 0;
+    return SDL_GameControllerAddMapping((std::string(guid) + ",*," + guess_order(buttons, axes, hats, kOnAndroid)).c_str()) >= 0;
 }
 
 std::string numbers_of(int maker, int product) {
@@ -138,7 +145,7 @@ bool Controllers::start(bool devices) {
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");     // SDL's a is the lower button on all of them, and we know what stands on it
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");     // Input decides about that
     SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
-    SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");                // it is a keyboard then, and so are the phones' fingerprint sensors
+    SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");                // it is a keyboard then, and so are the phones' fingerprint sensors (take_pad_keys)
 #if defined(_WIN32)
     // In Wine a thread of this library goes on for a moment after SDL has unloaded it, and crashes. So it stays loaded.
     SDL_LoadObject("XInput1_4.dll");
@@ -207,13 +214,13 @@ void Controllers::add_script(std::vector<ScriptedPress> presses, ControllerKind 
 }
 
 bool Controllers::any() const {
-    return std::any_of(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.device || slot.scripted; });
+    return std::any_of(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.device || slot.scripted || slot.keyed; });
 }
 
 void Controllers::set_touch(bool there, const TouchControls::Held& held) {
     Slot& slot = slots_[0];
     if (pause_ > 0) pause_--;
-    if (there && !slot.touched && pause_ == 0 && !slot.device && !slot.scripted) {
+    if (there && pause_ == 0 && slot.is_free()) {
         make(slot, "Touch");
         slot.touched = true;
     }
@@ -232,10 +239,36 @@ void Controllers::set_touch(bool there, const TouchControls::Held& held) {
     }
 }
 
-const Controllers::Slot* Controllers::get(int slot) const {
-    if (slot < 0 || slot >= kSlots) return nullptr;
-    return slots_[slot].device || slots_[slot].scripted || slots_[slot].touched ? &slots_[slot] : nullptr;
+// A gamepad without a device, as soon as a key of it comes.
+void Controllers::press_key(int key) {
+    const bool down = key > 0;
+    const auto *known = std::find(std::begin(kPadKeys), std::end(kPadKeys), std::abs(key)), *lower = std::find(std::begin(kLowerKeys), std::end(kLowerKeys), std::abs(key));
+    if (known == std::end(kPadKeys) && lower == std::end(kLowerKeys)) return;
+    Slot* slot = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.keyed; });
+    if (slot == slots_ + kSlots) {
+        slot = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.is_free(); });
+        if (!down || slot == slots_ + kSlots) return;
+        make(*slot, "Gamepad");
+        slot->keyed = true;
+        slot->hides = kUnheard;
+        slot->kind = ControllerKind::kXbox;
+        say("Controller: the keys of one that the system does not know");
+    }
+    if (lower != std::end(kLowerKeys)) {
+        slot->triggers[lower - kLowerKeys] = down;
+        slot->buttons[kLeftTrigger - kFirstButton + (lower - kLowerKeys)].set(down);
+    } else if (const int button = find_button(*slot, static_cast<int>(known - kPadKeys)); button >= 0) {
+        slot->buttons[button].set(down);
+    }
 }
+
+void Controllers::forget_keys() {
+    for (Slot& slot : slots_) {
+        if (slot.keyed) slot = {}, pause_ = 10;
+    }
+}
+
+const Controllers::Slot* Controllers::get(int slot) const { return slot < 0 || slot >= kSlots || slots_[slot].is_free() ? nullptr : &slots_[slot]; }
 
 Controllers::Slot* Controllers::find(int32_t instance) {
     for (Slot& slot : slots_) {
@@ -270,7 +303,7 @@ void Controllers::connect(int device) {
     Slot* place = nullptr;
     int best = 0;
     for (Slot& slot : slots_) {
-        const int fits = slot.device || slot.scripted || slot.touched ? 0 : how_well(slot.guid, guid);
+        const int fits = slot.is_free() ? how_well(slot.guid, guid) : 0;
         if (fits > best) best = fits, place = &slot;
     }
     SDL_GameController* controller = place ? SDL_GameControllerOpen(device) : nullptr;
@@ -466,6 +499,7 @@ bool Controllers::has(int slot, int button) const {
     if (one->touched) return !is_axis && (TouchControls::all() >> (button - kFirstButton) & 1);
     const int stick = is_axis ? (button - kFirstAxis) / 2 : button == kLeftStick ? 0 : button == kRightStick ? 1 : -1;
     if (one->kind == ControllerKind::kHandheld && stick >= count_sticks()) return false;
+    if (one->keyed) return stick < 0;
     if (one->is_small) return stick < 0 && button != kLeftTrigger && button != kRightTrigger;
     if (!one->device) return true;
     if (button == kRightStick && one->kind == ControllerKind::kSteam2015 && one->types) return false;  // SDL's driver never says that its pad is pressed
@@ -550,7 +584,7 @@ double Controllers::dead_zone(int slot) const {
 void Controllers::rumble(int slot, double left, double right, double seconds) {
     left = std::clamp(left, 0.0, 1.0);
     right = std::clamp(right, 0.0, 1.0);
-    if (!connected(slot) || slots_[slot].scripted) return;
+    if (!connected(slot) || (!slots_[slot].device && !slots_[slot].touched)) return;
     Slot& one = slots_[slot];
     if (one.touched) {
         pulsing_ = left > 0 || right > 0;
@@ -587,6 +621,9 @@ void Controllers::renew_rumble(Slot& slot, bool focused) {
 // --- What SDL reports ------------------------------------------------------------------------------------------------
 
 void Controllers::look() {
+    if (devices_) {
+        for (const int key : take_pad_keys()) press_key(key);
+    }
     if (steam_ && steam_->update()) {
         // The system's gamepad of one that could not be read after all.
         for (int device = 0; device < SDL_NumJoysticks(); device++) {
@@ -729,6 +766,8 @@ void Controllers::begin_step(int64_t step, bool focused) {
         for (Press& button : slot.own_buttons) button.begin_step();
         if (!slot.story.empty() && any_button(slot)) say(slot);
         slot.sleeps = slot.sleeps && !slot.stick.pressed() && !any_button(slot);
+        // The key that has brought one lasts until the game listens.
+        if (slot.keyed && slot.hides > 0) std::for_each(std::begin(slot.buttons), std::end(slot.buttons), [](Press& button) { button.put_off(); });
     }
 }
 
@@ -740,9 +779,11 @@ bool Controllers::take_press(bool focused) {
     constexpr int kUp = kLastButton - 3 - kFirstButton, kRight = kLastButton - kFirstButton;
     bool any = false;
     for (Slot& slot : slots_) {
-        if (!slot.device) continue;
-        read(slot, focused);
-        renew_rumble(slot, focused);  // it ends when it has to
+        if (!slot.device && !slot.keyed) continue;
+        if (slot.device) {
+            read(slot, focused);
+            renew_rumble(slot, focused);  // it ends when it has to
+        }
         slot.stick.set(is_pushed(slot));
         bool taken = slot.stick.take_away();
         // A thumb that was on the pad before may roll over it as long as it does not leave it.

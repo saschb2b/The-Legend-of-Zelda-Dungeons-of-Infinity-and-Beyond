@@ -1,5 +1,6 @@
 // Most tests want one picture of some hundred (--shots, --film), or none. With --hidden nobody sees the others, so the graphics chip draws them only as
-// far as something needs them (Graphics::begin_picture). --every-picture draws all, and so does whatever asks how long a picture takes.
+// far as something needs them (Graphics::begin_picture). --every-picture draws all, and so does whatever asks how long a picture takes. --one-picture-in
+// draws some of them, for whoever looks for what breaks there and has no time for all.
 #pragma once
 
 #include <cstdint>
