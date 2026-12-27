@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/flame_drawing.h"
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
@@ -12,7 +13,7 @@ namespace beyond {
 
 class FireDrawing {
 public:
-    FireDrawing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
+    FireDrawing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), flames_(graphics, shaders) {}
 
     void close();
     void begin(const Frame& frame, bool lower, RoomModels::Which which);  // with those on one of the floors
@@ -24,9 +25,12 @@ private:
         const RoomFire* fire;
         float strength;
     };
+    void draw_tongues(const Frame& frame, const Shown& shown);
+
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
+    FlameDrawing flames_;
     std::vector<Shown> shown_;  // from the front to the back
     int plane_ = 0;             // a mesh that all of them share
 };

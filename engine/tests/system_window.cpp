@@ -10,6 +10,7 @@
 #include "system/window.h"
 #include "tests/no_window.h"
 #include "tests/system_checks.h"
+#include "tests/system_events.h"
 
 using namespace beyond;
 
@@ -47,8 +48,7 @@ bool open(Window& window, const WindowSettings& settings, const std::string& wha
 }
 
 void send(Uint32 type, int window_event = 0) {
-    SDL_Event event{};
-    event.type = type;
+    SDL_Event event = make_event(type);
     event.window.event = static_cast<Uint8>(window_event);
     SDL_PushEvent(&event);
 }
@@ -147,7 +147,7 @@ void check_part(int degrees) {
 void check_turned_phone() {
     Window window;
     WindowSettings settings = settings_for(640, 360);
-    settings.pretends = settings.turns = true;
+    settings.pretends = settings.changes = true;
     settings.touch = {0, 0, 2, 10, 20, 30, 40};
     if (!open(window, settings, "a phone")) return;
     check(window.takes_copies(), "its picture is drawn somewhere else first");
@@ -157,6 +157,8 @@ void check_turned_phone() {
     check(screen.left == 20 && screen.top == 10 && screen.right == 40 && screen.bottom == 30, "its edges went with it");
     window.turn_phone();
     check(window.width() == 640 && window.touch_screen().left == 10, "and back again");
+    window.pull(500, 600);
+    check(window.width() == 500 && window.height() == 600 && window.touch_screen().left == 10, "and a window is pulled to another shape");
     window.close();
 }
 
@@ -224,8 +226,7 @@ void check_fixed() {
 }
 
 SDL_Event press(SDL_Scancode key, int with = KMOD_NONE, int repeat = 0) {
-    SDL_Event event{};
-    event.type = SDL_KEYDOWN;
+    SDL_Event event = make_event(SDL_KEYDOWN);
     event.key.keysym.scancode = key;
     event.key.keysym.mod = static_cast<Uint16>(with);
     event.key.repeat = static_cast<Uint8>(repeat);

@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "view/camera.h"
+#include "view/flames.h"
 #include "view/read.h"
 #include "view/rooms.h"
 #include "view/shader_tools.h"
@@ -15,19 +16,14 @@ namespace beyond {
 
 namespace {
 
-// The flame gets small when a gust arrives, and it takes a while until it burns as before. The rain hisses in it all the time.
-float strength_of(float x, float y, float time, float own) {
-    const float blow = Wind::gust(x, y, time), before = Wind::gust(x, y, time - 40);
-    const float restless = 0.10f + 0.16f * blow;
-    const float flicker = 0.5f * std::sin(time * 0.31f + own) + 0.3f * std::sin(time * 0.73f + own * 1.7f) + 0.2f * std::sin(time * 1.37f + own * 2.9f);
-    return std::clamp(1 - 0.34f * std::max(blow, before * 0.7f) + restless * flicker, 0.35f, 1.15f);
-}
+// The flame gets small when a gust arrives, and it takes a while until it burns as before.
+float left_of(float x, float y, float time) { return 1 - 0.34f * std::max(Wind::gust(x, y, time), Wind::gust(x, y, time - 40) * 0.7f); }
 
 }  // namespace
 
 Torches::Torches(World& world, const RoomModels& rooms) : rooms_(rooms), gate_(find_object(world.game, "oCastleWallDoor")) {}
 
-void Torches::update(bool there, float time) {
+void Torches::update(bool there, float time, const Burning& burning) {
     torches_.clear();
     const Instance* const gate = there ? rooms_.level().first(gate_) : nullptr;
     if (!gate) return;
@@ -42,7 +38,10 @@ void Torches::update(bool there, float time) {
         torch.y = static_cast<float>(wall.y) + 1.5f;
         torch.z = static_cast<float>(wall.z + (wall.foot - y) * kPropRise + kUp);
         torch.blow = Wind::gust(torch.x, torch.y, time);
-        torch.strength = strength_of(torch.x, torch.y, time, static_cast<float>(side) + 40);
+        torch.own = Burning::own_at(x, y);
+        torch.now = burning.at(Burning::kInWind, torch.own, time, torch.blow);
+        torch.left = left_of(torch.x, torch.y, time);
+        torch.strength = std::clamp(torch.left * torch.now.light, 0.35f, 1.15f);
         torches_.push_back(torch);
     }
 }
@@ -51,16 +50,20 @@ double Torches::row() const { return torches_.empty() ? std::numeric_limits<doub
 
 std::array<Lamp, 2> Torches::Torch::lamps() const {
     Lamp close;
-    close.x = x - 3 * blow;
+    close.x = x;
     close.y = y + 6;
     close.z = z + 6;
+    close.own = own;
+    close.burns = strength;
+    close.wander(now.across - 3 * blow, now.down, now.up);
     close.reach = 38 + 10 * strength;
-    close.colour = Colour{2.10f, 1.04f, 0.38f} * strength;
+    const Burning::Moment light{strength};
+    close.colour = light.of({2.22f, 1.12f, 0.42f});
     // It is a little behind the face of the wall, which so gets hardly anything from it.
     Lamp wide = close;
     wide.y = y - 3;
     wide.reach = 96 + 14 * strength;
-    wide.colour = Colour{2.20f, 1.16f, 0.46f} * strength;
+    wide.colour = light.of({2.32f, 1.26f, 0.52f});
     wide.halo = 0.28f;
     wide.flame = true;
     return {wide, close};
@@ -69,9 +72,11 @@ std::array<Lamp, 2> Torches::Torch::lamps() const {
 // Each is one upright picture.
 void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, float time) const {
     if (torches_.empty()) return;
-    constexpr double kHalf = 12, kAbove = 24, kBelow = 10;
+    constexpr double kLeft = 21, kRight = 15, kAbove = 32, kBelow = 10;
+    constexpr float kTall = 17, kLeast = 0.52f;
     graphics.set_blend_factors(2, 6, 1, 2);
     graphics.set_shader(shaders[ShaderSet::kTorch]);
+    put_texture(graphics, "Noise", shaders.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
     for (const Torch& torch : torches_) {
         Spot spot;
         spot.y = torch.y;
@@ -80,9 +85,15 @@ void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCam
         graphics.set_matrix(Graphics::kView, camera.standing(spot));
         graphics.set_matrix(Graphics::kProjection, camera.projection());
         graphics.set_matrix(Graphics::kWorld, {});
-        put(graphics, "How", {time, std::fmod(torch.x * 0.37f, 40.0f), torch.strength, torch.blow});
-        put_picture(graphics, graphics.plain().texture, {static_cast<float>(torch.x - kHalf), static_cast<float>(torch.y - kAbove),
-                                                         static_cast<float>(torch.x + kHalf), static_cast<float>(torch.y + kBelow)});
+        // In a gust it lies over the rim, and its tip is torn away to the side. But it stays half as high at least: nobody shall think that these two go out.
+        const float left = std::max(torch.left, kLeast / torch.now.high);
+        const Flame flame = Flame::of(Burning::kInWind, torch.own, torch.now, kTall * left, time, -0.06f - 0.70f * torch.blow);
+        put(graphics, "Shape", flame.shape);
+        put(graphics, "Bent", flame.bent);
+        put(graphics, "Flow", flame.flow);
+        put(graphics, "How", {flame.tall, torch.strength, time, 0});
+        put_picture(graphics, graphics.plain().texture, {static_cast<float>(torch.x - kLeft), static_cast<float>(torch.y - kAbove),
+                                                         static_cast<float>(torch.x + kRight), static_cast<float>(torch.y + kBelow)});
     }
     graphics.set_shader(-1);
 }

@@ -19,13 +19,14 @@ class ShaderSet {
 public:
     enum Kind {
         kRelief, kBody, kPlant, kMeadow, kCard,  // the scene: floors and walls, scenery, figures,
+        kStorey,                               // what rises over the walls, only in the lighter qualities: elsewhere it is scenery,
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
         kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
-        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kGlow, kScreenLight, kBodyOfLight, kFringe, kFringeThing, kStairwell,
+        kFall, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kBack, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
-        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kMark, kStillOnFloor, kStillOnSkin,  // shadows
-        kWindow, kSunPatch, kThrown, kSpread,                          // light between walls,
+        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kFireShadow, kOutline, kRoamingShade, kSwayingShade, kMark, kStillOnFloor, kStillOnSkin,  // shadows
+        kWindow, kTallWindow, kSunPatch, kThrown, kSpread,                          // light between walls,
         kBough,                                                        // and under trees
         kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kWallMirrored, kFineSkin, kWithoutLines,
         kFigureHeight, kFigureSlope, kFigurePaint,                     // the page of figures
@@ -38,7 +39,8 @@ public:
         kEnlarged,                                                     // a small one that the lens has done with
         kKinds,
     };
-    explicit ShaderSet(Graphics& graphics) : graphics_(graphics) {}
+    // Without `patterns` for who only has shaders translated that somebody else draws with (app/head_start.h).
+    explicit ShaderSet(Graphics& graphics, bool patterns = true) : graphics_(graphics), has_patterns_(patterns) {}
 
     // For a display with HDR there are others, in which everything that gives light is brighter than white (brighter.h). From now on everything here
     // is about those, or not. The ones that are in use stay until somebody chooses again.
@@ -65,9 +67,19 @@ public:
     bool ready(Quality quality) const;
     // How many seconds it probably takes until all is there that was asked for. 0 if nobody knows.
     double time_left() const;
-    // Whether each of them means a long wait here.
+    // Whether each of them means a long wait here. And so many seconds one takes in the mean, 0 if nobody knows.
     bool are_slow() const { return translating_ > kSlow * translated_; }
+    double each() const { return translated_ > 0 ? translating_ / translated_ : 0; }
+    // So many are new in this start, and so many seconds somebody has waited for them. know() is for those that came before this one was there.
+    struct Translated {
+        int count = 0;
+        double seconds = 0;
+    };
+    Translated translated() const { return {translated_, translating_}; }
+    void know(const Translated& before);
     double waited() const { return waited_; }  // so many seconds somebody has waited for shaders so far
+    // Whoever has something else to do until the next work() says so. That time does not count.
+    void pause();
     // For whom the last work() has needed most, for the log
     struct Part {
         std::string_view shader;
@@ -88,7 +100,7 @@ public:
     bool has_rows() const { return quality() != Quality::kSmallest; }
 
     // The textures that these shaders read again and again (made_pictures.h), once there is a quality that needs them.
-    enum Pattern { kNoise, kGrain, kLeaves, kPatterns };
+    enum Pattern { kNoise, kGrain, kLeaves, kBark, kPatterns };
     int pattern(Pattern pattern) const { return patterns_[pattern]; }
     const Pixels& noise() const { return noise_; }  // the first of them, for who wants to know what the shaders see
     // A half of the second one is only for water, and nobody waits for it (bed_pictures.h). Whoever has time between two pictures paints a portion, which takes
@@ -108,7 +120,7 @@ private:
     void add_all(Quality quality);
     int add_shader(Kind kind, int original, const char* name, std::string vertex, std::string fragment);
     int add_game_figure(Kind kind, const char* name, Quality quality, const char* vertex, Pieces fragment);
-    static bool needs(Quality quality, Pattern pattern) { return quality != Quality::kSmallest || pattern != kGrain; }
+    bool needs(Quality quality, Pattern pattern) const { return has_patterns_ && (quality != Quality::kSmallest || pattern != kGrain); }
     bool make_part(Pattern pattern);
     bool prepare(int shader);
     bool prepare(const std::vector<int>& shaders);
@@ -117,8 +129,10 @@ private:
     bool are_there() const;
     bool are_there(const std::vector<int>& shaders) const;
     int count_missing(Quality quality) const;
+    void count(double until);
 
     Graphics& graphics_;
+    const bool has_patterns_;
     std::deque<std::string> texts_;  // Graphics only keeps views of them
     int numbers_[kSets][kKinds] = {};
     bool added_[kSets] = {};

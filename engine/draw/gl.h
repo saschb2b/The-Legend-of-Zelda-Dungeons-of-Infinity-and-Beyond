@@ -103,10 +103,20 @@ struct OpenGL {
     // read() takes it in two parts. And what was drawn is lost when the driver moves it to make room for smaller copies (Graphics::make_room).
     bool is_nouveau = false;
 
+    // Whether it is Qualcomm's driver for the Adreno chips of the seven hundreds. On an Adreno 740 with Android 13 the floor took on the colour in which
+    // an enemy flashes when it is hit, and kept it. Its shader is told that colour with all others, but nobody ever switched it on there. It looks just
+    // as if the driver put the switch, a `uniform bool`, in the place of the colour's fourth number, which the shader does not read: whoever tells the
+    // colour then switches it on. So no shader asks for a switch there, and after a vector all that is smaller is told once more (switches.cpp).
+    bool mixes_uniforms = false;
+
     // The pixels of a part of the bound framebuffer, 4 bytes each, the lowest row first.
     void read(int x, int y, int width, int height, uint8_t* rgba) const;
     // The same of one whose numbers go on above 1 (Graphics::set_bright). What is brighter than white becomes white.
     void read_bright(int x, int y, int width, int height, uint8_t* rgba) const;
+
+    // Whether the greater one of two colours can stay (gl::kMost). Every OpenGL ES 3 and every normal OpenGL can do that, and nearly every ES 2
+    // (EXT_blend_minmax).
+    bool keeps_most = false;
 
     // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
     bool on_the_side = false;
@@ -130,7 +140,7 @@ constexpr uint32_t kLines = 0x0001, kTriangles = 0x0004;
 constexpr uint32_t kZero = 0, kOne = 1, kSourceColour = 0x0300, kOneMinusSourceColour = 0x0301, kSourceAlpha = 0x0302,
                    kOneMinusSourceAlpha = 0x0303, kTargetAlpha = 0x0304, kOneMinusTargetAlpha = 0x0305, kTargetColour = 0x0306,
                    kOneMinusTargetColour = 0x0307, kSourceAlphaSaturate = 0x0308, kConstantAlpha = 0x8003;
-constexpr uint32_t kAdd = 0x8006, kReverseSubtract = 0x800B;
+constexpr uint32_t kAdd = 0x8006, kMost = 0x8008, kReverseSubtract = 0x800B;
 constexpr uint32_t kBlend = 0x0BE2, kScissorTest = 0x0C11, kCullFace = 0x0B44, kDepthTest = 0x0B71, kStencilTest = 0x0B90,
                    kDither = 0x0BD0;
 constexpr uint32_t kByte = 0x1401, kShort = 0x1403, kFloat = 0x1406;  // the first two are the unsigned ones

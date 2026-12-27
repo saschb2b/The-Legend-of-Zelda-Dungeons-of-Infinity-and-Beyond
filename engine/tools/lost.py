@@ -4,12 +4,15 @@
 lost.py [PLACE …] [--quality 0,1,2,3,4]   plays each place twice, once with --lose (docs/SYSTEM.md), and compares the pictures after the loss
 
 It has to say `same` everywhere: no colour is more than 3 of 255 apart. That much is rounding, because what stays on a canvas for several pictures
-is drawn anew with the camera somewhere else. Behind a page it may be 8, because the still picture there is one of a later moment. Pictures and logs
-lie in BUILD/scenes/lost_PLACE_QUALITY and …_again. A place is one of those below, or FLOOR:ROOM."""
+is drawn anew with the camera somewhere else. Behind a page it may be 8, because the still picture there is one of a later moment. In the two best
+qualities the first picture has no walls in water and in polished floors yet, because they are taken from the picture before it. Then it says so.
+Pictures and logs lie in BUILD/scenes/lost_PLACE_QUALITY and …_again. A place is one of those below, or FLOOR:ROOM."""
 import argparse
 import subprocess
 import sys
 from pathlib import Path
+
+from scene import fill_memory
 
 ROOT = Path(__file__).resolve().parents[2]
 NEW_GAME = '700:9:704,790:1:794,880:1:884'
@@ -33,6 +36,7 @@ PLACES = {
     'pause': ('320', '320,321,350,420', ['--at', '3:4', '--input', '270:8:274,360:8:364']),
 }
 PAGES = ('bag', 'map', 'pause')
+WALLS = 0.3  # so much is missing without them, of 255 and on average
 
 
 def play(name, options, more):
@@ -45,16 +49,19 @@ def play(name, options, more):
 
 
 def difference(one, other, allowed):
+    """On average, and in words. Nothing if no colour is further apart than that"""
     from PIL import Image, ImageChops, ImageStat
     apart = ImageChops.difference(*[Image.open(path).convert('RGB') for path in (one, other)])
     most = max(high for _, high in apart.getextrema())
     if most <= allowed:
-        return ''
+        return 0, ''
     many = sum(apart.convert('L').histogram()[4:])
-    return f'mean {sum(ImageStat.Stat(apart).mean) / 3:.2f}, most {most}, {many} pixels in {apart.getbbox()}'
+    mean = sum(ImageStat.Stat(apart).mean) / 3
+    return mean, f'mean {mean:.2f}, most {most}, {many} pixels in {apart.getbbox()}'
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('places', nargs='*', default=list(PLACES))
     parser.add_argument('--quality', default='0,1,2,3,4')
@@ -72,9 +79,14 @@ def main():
             before, log = play(name, options_here, given.more.split())
             after, log_after = play(name + '_again', options_here, [*given.more.split(), '--lose', steps])
             new = [line for line in log_after if line not in log and 'There is a new OpenGL context' not in line]
-            found = [f'{shot}: {apart}' for shot in shots.split(',') if (apart := difference(before / f'shot_{shot}.png', after / f'shot_{shot}.png', allowed))]
+            found, first = [], []
+            for shot in shots.split(','):
+                mean, apart = difference(before / f'shot_{shot}.png', after / f'shot_{shot}.png', allowed)
+                if apart:
+                    (first if quality in '34' and shot in steps.split(',') and mean <= WALLS else found).append(f'{shot}: {apart}')
             wrong += bool(found or new)
-            print(f'{place} in quality {quality}: ' + ('; '.join(found) or 'same') + ''.join(f'\n    {line[:200]}' for line in new[:5]), flush=True)
+            told = '; '.join(found) or 'same' + (f', but no walls in the floor yet ({"; ".join(first)})' if first else '')
+            print(f'{place} in quality {quality}: {told}' + ''.join(f'\n    {line[:200]}' for line in new[:5]), flush=True)
     print(f'{wrong} wrong')
     return 1 if wrong else 0
 

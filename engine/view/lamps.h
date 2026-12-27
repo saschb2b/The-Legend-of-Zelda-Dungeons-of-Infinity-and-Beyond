@@ -4,6 +4,7 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <algorithm>
 #include <vector>
 
 #include "view/mood.h"
@@ -12,20 +13,32 @@ namespace beyond {
 
 struct Lamp {
     float x = 0, y = 0, z = 0;  // in the room, z over the upper floor
-    // So far from there its light comes in this picture, across, down and up: a flame wanders by a pixel or two, what hangs on a chain swings. Whoever makes a lamp sets it and leaves
-    // the place itself alone, because what stands around that is only found once (lamp_shade.h). Lamps::at gives the place with it, Lamps::rests the one without.
+    // So far from there its light comes in this picture, across, down and up: a flame wanders, what hangs on a chain swings. Whoever makes a lamp sets it and leaves the place
+    // itself alone, because what stands around that is only found once (lamp_shade.h). Lamps::at gives the place with it, Lamps::rests the one without.
     float strays[3] = {};
     float reach = 1;            // pixels to where nothing of it arrives any more
+    float before = 0;           // so far south of its fire it is, because its light has to get out of a hearth. Whoever stands there stands before the fire all the same
+    float around = 0;           // half as wide is the hearth that it burns in, which keeps nothing of it away
     Colour colour;
     float halo = 0;             // how much the air around it shines
     bool flame = false;         // has embers
+    bool smokes = false;        // where it goes out a thread of smoke goes up (Staging::let_smoke)
     bool pair = false;          // of two flames that hang side by side
     bool casts = false;         // shadows
     bool on_scenery = false;    // stands on a table or the like, which must not throw a shadow then
+    bool enters = false;        // comes in through a door or a hole, and nothing of the wall around that keeps it away
     bool fixed = false;         // stands still, so that walls can keep its light away (lamp_shade.h)
+    bool wanders = false;       // but its light has strayed since it is there. Lamps says that,
+    bool swings = false;        // and whether it does so as far that its shadows are found anew in every picture
+    bool unseen = false;        // nobody sees where it comes from, so what stands in it throws weak shadows
     bool worn = false;          // by the player: nothing that is his throws a shadow in it, or a dark wedge would turn with him and hide who stands there
     bool broad = false;         // fills a whole room from nowhere, so nothing keeps it away. It stands still, too
     bool slow = false;          // was announced before it shines, so the one that has to make room for it can fade
+    int own = -1;               // of a fire (burning.h): which one it is, or -1
+    float burns = 1;            // and how strongly it burns in this picture. When all of them are known its colour gets that (Lighting::light_fires)
+
+    // Its light goes with its flame, but never further than half a pixel, or all shadows of a room would tremble.
+    void wander(float across, float down, float up);
 
     // How much of its light arrives at a point, from 0 to 1, and the way to it over the floor.
     struct Arrival {
@@ -33,12 +46,20 @@ struct Lamp {
     };
     Arrival arrive(float at_x, float at_y, float at_z) const;
     float sum() const { return colour.red + colour.green + colour.blue; }
+    // Walls and floors throw back what they have of a flame, so a room has light from it further away as well (light_up in shaders.h). So far what stands before it keeps
+    // some away, if walls are around it.
+    static constexpr float kWide = 150;
+    static float wide_of(float reach) { return std::max(reach, std::min(2 * reach, kWide)); }
+    float wide() const { return flame ? wide_of(reach) : reach; }
+    float thrown_back(float at_x, float at_y, float at_z) const;  // the part of its light that arrives in that way
+    void sway(float time);  // lets one that has no fire of its own stray a little, each in its own time
 };
 
 class Lamps {
 public:
     static constexpr int kMost = 8;     // that light a picture
     static constexpr int kShadows = 4;  // of these throw shadows, and stand in the first places
+    enum Floors { kLower, kUpper, kBoth };  // of a room
 
     // At the beginning of a picture, so many steps after the last one. After a jump of the camera nothing fades.
     void begin(bool jumped, int passed = 1);
@@ -64,6 +85,7 @@ public:
         Lamp lamp;
         float weight;
         int still;  // so many steps it must not move until it counts as fixed
+        int calm;   // and so many it must not stray far until it no longer swings
     };
     const std::vector<Known>& all() const { return all_; }
 

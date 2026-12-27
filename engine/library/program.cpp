@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 #include "core/log.h"
 #include "library/device_report.h"
@@ -21,6 +22,8 @@ namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
 Value beyond_waited(Call& call) { return static_cast<double>(call.engine().about.waited); }
+// Only the first title hears it. After a game it has its whole beginning again.
+Value beyond_title_stood(Call& call) { return std::exchange(call.engine().about.title_stood, false); }
 
 Value beyond_update(Call& call) {
     const std::string action(call.text(0));
@@ -54,8 +57,9 @@ Value beyond_place(Call& call) {
     return {};
 }
 
-// `lines` for the page, each an array of parts, whether they can be copied, and whether the log of the start before goes with them. And how many
-// seconds went by until the first picture.
+// `lines` for the page, each an array of parts, whether they can be copied, and whether the log of the start before goes with them. For the statistics: how the
+// start before ended, how many seconds went by until the first picture, for how many of them somebody has translated shaders, and how many thousandths of
+// a second a picture of the rooms took when that was measured last.
 Value beyond_device(Call& call) {
     Memory& memory = call.memory();
     const Ref<Array> lines = memory.make_array();
@@ -68,7 +72,12 @@ Value beyond_device(Call& call) {
     device->set("lines", lines);
     device->set("copies", has_clipboard());
     device->set("log_before", !call.engine().options.log_before.empty());
+    const Options& options = call.engine().options;
+    HdView& view = call.engine().hd_view;
+    device->set("last_end", options.last_end.empty() ? "unknown" : options.last_end);
     device->set("seconds", call.engine().about.opened);
+    device->set("shader_time", view.shaders().translated().seconds);
+    device->set("picture_time", view.choice.seconds() * 1000);
     return device;
 }
 
@@ -124,6 +133,7 @@ Value beyond_tell(Call& call) {
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
     {"beyond_waited", 0, 0, beyond_waited},
+    {"beyond_title_stood", 0, 0, beyond_title_stood},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
     {"beyond_unsaved", 1, 1, beyond_unsaved},

@@ -241,17 +241,26 @@ void RoofMaker::add_rim() {
 void RoofMaker::add_wood(const Around& way, std::initializer_list<Around::Stretch> stretches) {
     static constexpr Dot kInner[] = {{-2.5, -1.8}, {-2.4, 1.4}}, kUpper[] = {{-2.4, 1.4}, {-1.9, 2.25}, {-0.3, 2.75}, {1.3, 2.45}, {2.05, 1.8}};
     static constexpr Dot kOuter[] = {{2.05, 1.8}, {2.65, 1.0}, {2.85, -0.4}, {2.75, -1.9}}, kLower[] = {{2.75, -1.9}, {1.5, -2.7}};
+    // Its round corners are pieces of their own. Where they have been let in there is a joint, twice as wide as this.
+    constexpr double kJoint = 0.17;
+    const bool has_joints = to_.is_fine() && house_.cover != House::Cover::kGolden;
     const auto strip = [&](const auto& dots, PaintBox::Colour colour, double light, double foot) {
         const int last = static_cast<int>(std::size(dots)) - 1;
-        for (const Around::Stretch& stretch : stretches) {
-            Paint paint = wood(colour, light, foot);
-            if (stretch.upright) paint.flags |= kGrownUp;  // its grain follows it
-            const int columns = stretch.corner ? (to_.is_fine() ? 6 : 3) : std::max(static_cast<int>((stretch.to - stretch.from) / 24), 1);
+        const auto add = [&](double from, double to, int columns, const Paint& paint) {
             to_.surface(columns, to_.is_fine() ? last : (last + 1) / 2, paint, [&](double across, double below) {
-                const Around::Spot spot = way.at(mix(stretch.from, stretch.to, across));
+                const Around::Spot spot = way.at(mix(from, to, across));
                 const Dot& dot = dots[static_cast<size_t>(below * last + 0.5)];
                 return Vector{spot.x + spot.out_x * dot.x * spot.size, spot.y + spot.out_y * dot.x * spot.size, kRimAt + dot.y * spot.size};
             });
+        };
+        for (const Around::Stretch& stretch : stretches) {
+            Paint paint = wood(colour, light, foot);
+            if (stretch.upright) paint.flags |= kGrownUp;
+            paint.fibres = Modeller::kAlongFirst;
+            const double in = has_joints ? kJoint : 0;
+            add(stretch.from + in, stretch.to - in, stretch.corner ? (to_.is_fine() ? 6 : 3) : std::max(static_cast<int>((stretch.to - stretch.from) / 24), 1), paint);
+            if (!has_joints || !stretch.corner) continue;
+            for (const double joint : {stretch.from, stretch.to}) add(joint - kJoint, joint + kJoint, 1, wood(covering_.rim_front, 0.5 * light, foot));
         }
     };
     strip(kLower, Box::kDark, 0.7, 0.8);

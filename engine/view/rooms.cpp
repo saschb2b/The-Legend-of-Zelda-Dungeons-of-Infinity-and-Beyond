@@ -12,7 +12,6 @@
 namespace beyond {
 
 namespace {
-constexpr double kPictureWidth = 256, kPictureHeight = 224;
 constexpr double kAhead = 96;  // pixels around the picture in which rooms are built before they can be seen
 
 // What the game throws on its first floor with dice, or nothing.
@@ -57,15 +56,16 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
         }
     }
 
-    const int floor = level_.floor();
+    const int floor = level_.floor(), here = level_.here(), next = level_.next();
+    is_outside_ = is_open(here) || is_open(next);
     for (size_t i = models_.size(); i-- > 0;) {
         RoomModel& model = *models_[i];
         Level::Room place;
         if (model.floor == floor && level_.find_room(model.index, place)) {
             if (!is_still(model, place, changed)) take_out(i)->remove(graphics_);
-            else if (!is_shown(model) && model.present <= 0 && !is_near(model.left, model.top, model.right, model.bottom, 2 * kAhead)) waiting_.push_back(take_out(i));
+            else if (!is_shown(model) && model.present <= 0 && model.dark <= 0 && !is_near(model.place, 2 * kAhead)) waiting_.push_back(take_out(i));
         } else {
-            model.present = 0;
+            model.present = model.dark = 0;
             waiting_.push_back(take_out(i));
         }
     }
@@ -79,25 +79,22 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
 
     const bool is_first = models_.empty() || is_expected_;
     is_expected_ = false;
-    const int here = level_.here(), next = level_.next();
+    others_.clear();
     for (int index = 0; index < level_.rooms(); index++) {
         Level::Room place;
         if (!level_.find_room(index, place)) continue;
-        const bool is_seen = index == here || index == next || is_near(place.x, place.y, place.right(), place.bottom(), 0);
-        if (!find(index) && (is_seen || is_near(place.x, place.y, place.right(), place.bottom(), kAhead))) fetch(index, place);
+        if (beside_ != TiltedCamera::Sides() && index != here && index != next) others_.push_back(place);
+        const bool is_seen = index == here || index == next || is_near(place, 0);
+        if (!find(index) && (is_seen || is_near(place, kAhead))) fetch(index, place);
         const RoomModel* const model = find(index);
         const bool whole = sure == Sure::kComplete, is_needed = whole ? is_seen : sure == Sure::kPresent && index == here;
         if (is_needed && (!model || (whole && model->is_old))) want(index, place, whole);
     }
 
-    const float much = static_cast<float>(passed), comes = 0.1f * much, goes = 0.07f * much, appears = much / 15;
+    light_up(is_first, static_cast<float>(passed));
     for (const std::unique_ptr<RoomModel>& model : models_) {
-        // Under the open sky the land goes on from one room into the next, so there none lights up, and none fades away when no more than its
-        // cliffs and crowns reach into the picture: a part of the land would be black.
-        if (!is_shown(*model)) model->present = model->relief.indoors ? std::max(model->present - goes, 0.0f) : 0;
-        else model->present = is_first || !model->relief.indoors ? 1 : std::min(model->present + comes, 1.0f);
         if (sure == Sure::kComplete && model->present > 0) while (paint(*model, 0, false)) {}
-        for (GroundModel& ground : model->ground) ground.shown = std::min(ground.shown + appears, 1.0f);
+        for (GroundModel& ground : model->ground) ground.shown = std::min(ground.shown + static_cast<float>(passed) / 15, 1.0f);
     }
 }
 
@@ -152,7 +149,7 @@ bool RoomModels::build_early(const Level& level, int index) {
     Level::Room place;
     if (!level.find_room(index, place)) return false;
     if (read_pictures()) return true;
-    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, leaves_, sight_);
+    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, leaves_, sight_, beside_);
     if (early_->step()) return true;
     std::unique_ptr<RoomModel> model = std::exchange(early_, nullptr)->take();
     model->serial = ++serial_;
@@ -167,20 +164,6 @@ bool RoomModels::paint_early(RoomModel& model) {
     return paint(model, GroundWork::texels_in(kPortion), false) > 0;
 }
 
-// Whether a room lies in the picture or less than `margin` beside it.
-bool RoomModels::is_near(double left, double top, double right, double bottom, double margin) const {
-    return left < x_ + kPictureWidth + margin && right > x_ - margin && top < y_ + kPictureHeight + margin && bottom > y_ - margin;
-}
-
-bool RoomModels::is_shown(const RoomModel& model) const {
-    if (model.index == level_.here() || model.index == level_.next()) return true;
-    // Past the edges of the picture one sees a little more of the lower floor. Under the open sky the land goes on there.
-    const RoomModel* const here = current();
-    const double more = here && here->relief.meadow && model.relief.meadow ? 1 - kLowerFloor : 0;
-    return model.left < x_ + kPictureWidth + more / 2 && model.right > x_ - more / 2 && model.top < y_ + kPictureHeight &&
-        model.bottom > y_ - more;
-}
-
 // Whether it is still the same room. Most changes of tiles do not change its shape. If some do it is old from now on (RoomModel::is_old), and if there
 // are many of them it is another room, on another floor with the same number.
 //
@@ -192,6 +175,7 @@ bool RoomModels::is_still(RoomModel& model, const Level::Room& place, bool chang
     const bool is_there = place.x == old.x && place.y == old.y && place.columns == old.columns && place.rows == old.rows;
     if (is_expected_ && is_there) model.place = place;  // the maps of the title are smaller
     if (!(place == model.place) || model.snows != (place.is_outdoors && level_.snows()) || model.evening != (place.is_outdoors && level_.is_last_evening())) return false;
+    if (!model.land.reaches(land_at(place))) return false;
     if (!changed) return true;
     model.looked = changes_;
     const RoomTiles tiles = RoomBuilder::tiles_of(level_, model.index, place);
@@ -215,7 +199,7 @@ RoomBuilder& RoomModels::builder_of(int index, const Level::Room& place) {
     for (const std::unique_ptr<RoomBuilder>& builder : builders_) {
         if (builder->model().index == index) return *builder;
     }
-    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_, sight_));
+    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_, sight_, beside_));
     return *builders_.back();
 }
 
@@ -255,7 +239,7 @@ std::unique_ptr<RoomModel> RoomModels::finish(int index) {
 
 // To those in the picture and beside it, or to those that wait
 void RoomModels::put(std::unique_ptr<RoomModel> model) {
-    if (is_shown(*model) || is_near(model->left, model->top, model->right, model->bottom, kAhead)) add(std::move(model));
+    if (is_shown(*model) || is_near(model->place, kAhead)) add(std::move(model));
     else waiting_.push_back(std::move(model));
 }
 
@@ -308,7 +292,7 @@ bool RoomModels::is_in_picture(int index) const {
     const RoomModel* const model = find(index);
     if (model) return is_shown(*model);
     Level::Room place;
-    return index == level_.here() || index == level_.next() || (level_.find_room(index, place) && is_near(place.x, place.y, place.right(), place.bottom(), 0));
+    return index == level_.here() || index == level_.next() || (level_.find_room(index, place) && is_near(place, 0));
 }
 
 RoomModel* RoomModels::ready(int index) const {
@@ -495,6 +479,24 @@ const RoomModel* RoomModels::find_hung(const WallPicture& picture, double left, 
     });
     frame = hung.frame;
     return hung.room;
+}
+
+bool RoomModels::find_flames(const RoomModel& room, double x, double y, Vector& between) const {
+    const Flames& flames = flames_.get(version_, {&room, x, y}, [&]() {
+        const std::vector<Rectangle> hung = level_.hung();
+        for (const WallPicture& picture : kWallPictureTable) {
+            if (picture.kind != WallPicture::kLit) continue;
+            double left = x, top = y;
+            picture.corner_of(left, top);
+            const auto is_there = [&](const Rectangle& one) { return static_cast<double>(one.left) == left && static_cast<double>(one.top) == top; };
+            WallFrame frame;
+            if (std::none_of(hung.begin(), hung.end(), is_there) || find_hung(picture, left, top, frame) != &room) continue;
+            return Flames{true, (WallPicture::flame(frame, 0) + WallPicture::flame(frame, 1)) * 0.5};
+        }
+        return Flames{};
+    });
+    between = flames.between;
+    return flames.any;
 }
 
 double RoomModels::closed(const RoomModel& room, double x) {

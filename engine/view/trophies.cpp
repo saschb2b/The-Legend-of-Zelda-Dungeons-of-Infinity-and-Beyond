@@ -35,7 +35,7 @@ void add_spot(Modeller& to, const Dot& middle, double wide, double high, double 
 // Somebody's grandfather, whose beard has outlived his hair
 void add_portrait(Modeller& to) {
     to.block({5, 2, 0}, {27, 14.4, 0.7}, 0.2, wood(Box::kUmber, 0.8));
-    const auto brush = [](PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kVarnish, light); };
+    const auto brush = [](PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kClay, light); };  // thick paint, through which one sees no wood
     const Paint skin = brush(Box::kSpice, 1.12), grey = brush(Box::kGreyLinen, 0.95), dark = brush(Box::kHollow, 0.9);
     to.plate(rounded(6, 3, 26, 13.6, 0.2), {kMiddle, 8}, 0.6, 0.9, 0.1, brush(Box::kBlack, 1.3));
     on_both_sides([&](const auto& x, int side) {

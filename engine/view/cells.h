@@ -63,6 +63,7 @@ struct CellGrid {
     int wall_kind = -1;                 // of dungeon that these walls belong to
     uint32_t beam = 0;                  // of a house: the first tile of the sheet that shows the beam on its walls (Sheet::beam_of)
     std::vector<WallCrack> cracks;      // in these walls
+    bool is_seen_beside = false;        // a window shows more of the room than the game's picture, and so more of its ways out
 
     size_t at(int column, int row) const { return static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column); }
     bool has(int column, int row) const { return column >= 0 && row >= 0 && column < width && row < height; }

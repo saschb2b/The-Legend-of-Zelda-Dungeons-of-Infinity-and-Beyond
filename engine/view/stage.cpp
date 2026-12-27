@@ -59,7 +59,7 @@ void Stage::show(const Spotlight& spotlight) {
     if (takes(spotlight) > takes(spot)) spot = spotlight;
 }
 
-void Stage::add(int name, const Place& at, float over, float reach, const Colour& colour, float halo, Shades shades) {
+void Stage::add(int name, const Place& at, float over, float reach, const Colour& colour, float halo, Shades shades, int own) {
     Lamp lamp;
     lamp.x = at.x;
     lamp.y = at.y;
@@ -68,7 +68,10 @@ void Stage::add(int name, const Place& at, float over, float reach, const Colour
     lamp.colour = colour;
     lamp.halo = halo;
     lamp.casts = shades != kNoShades;
-    lamp.on_scenery = shades == kShadesOfThings;
+    lamp.own = own;
+    lamp.on_scenery = shades == kShadesOfThings || shades == kThroughWalls;
+    lamp.enters = shades == kThroughWalls;
+    lamp.unseen = shades == kAllShades && halo <= 0;
     if (lamp.sum() > 0.01f) lights.push_back({name, lamp});
 }
 

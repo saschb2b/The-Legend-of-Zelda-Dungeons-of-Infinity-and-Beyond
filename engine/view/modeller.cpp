@@ -133,6 +133,11 @@ void Modeller::put(const Edge (&around)[4], const Paint& paint) {
                        body_colour(edge.facing.x, edge.facing.y, 255 * light_of(edge, paint), paint.matter | paint.flags), static_cast<float>(u),
                        static_cast<float>(v + (shows ? 0 : kPlain) + space_.moves)});
     }
+    if (shows || !grows(paint)) return;
+    WoodPlace places[4] = {around[0].wood, around[1].wood, around[2].wood, around[3].wood};
+    const bool cut = is_timber_ ? timber_.lay({around[0].at, around[1].at, around[2].at, around[3].at}, places) : around[0].cut;
+    std::swap(places[2], places[3]);  // as in kOrder
+    WoodGrain::tell(&to_[to_.size() - 4], places, cut);
 }
 
 void Modeller::keep(const Edge (&around)[4]) {
@@ -215,6 +220,7 @@ void Modeller::put_grid(const Paint& paint, bool closed) {
 
 // Every row over the one below it
 void Modeller::put_mantle(const Paint& paint) {
+    grow_grid(paint);
     constexpr double kEdge = 0.8;  // faces that are turned further from each other than that meet in an edge
     std::vector<Vector> ways;
     low_ = 1e9;
@@ -275,6 +281,7 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
     const double high = top.z - foot.z, half = std::min(top.right - top.left, top.bottom - top.top) / 2;
     round = std::min({round, half, high});
     light_from(foot.z, top.z, paint);
+    cut_timber({std::min(foot.left, top.left), std::min(foot.top, top.top), foot.z}, {std::max(foot.right, top.right), std::max(foot.bottom, top.bottom), top.z}, paint);
     const int rounds = rounds_of(round), around = 4 * (rounds + 1);
     // How far its sides lean out at the foot, on each of the four
     const double leans[] = {(foot.right - top.right) / high, (foot.bottom - top.bottom) / high, (top.left - foot.left) / high, (top.top - foot.top) / high};
@@ -362,6 +369,9 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
     }
     light_from(low, all[static_cast<size_t>(top)].z, paint);
     const int half = fine_ ? (widest > 8 ? 14 : widest > 3 ? 10 : 7) : (widest > 8 ? 8 : 5);
+    is_timber_ = false;
+    const bool is_log = all[static_cast<size_t>(top)].z - low > 0.8 * widest;  // or else a slab
+    const WoodPlace begins = begins_there(space_.place({x, y, low}), is_log ? space_.out : space_.right);
     // The way out of a piece between two rings, and of a ring between two pieces that do not meet in an edge
     const auto way_of = [&](int piece) {
         const Ring &from = all[static_cast<size_t>(piece)], &to = all[static_cast<size_t>(piece + 1)];
@@ -384,13 +394,27 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
         edge.facing = facing_of({std::cos(angle) * way.x * flat, std::sin(angle) * way.x, way.y * flat});
         return edge;
     };
+    // Along a log and around it, where its front is the middle. On what is level one sees the rings of its years, but those of a slab lie in its rim.
+    const auto grow = [&](Edge& edge, const Ring& ring, double around, bool is_level) {
+        constexpr double kWidest = 8;
+        const double aside = std::sin(around) * ring.radius, before = std::cos(around) * ring.radius * flat;
+        edge.cut = paint.fibres == Fibres::kCutEnd || (is_level && is_log && widest < kWidest);
+        if (edge.cut) edge.wood = {aside, before};
+        else if (is_level) edge.wood = {aside + begins.along, before + begins.across};
+        else if (is_log) edge.wood = {ring.z + begins.along, around * ring.radius + begins.across};
+        else edge.wood = {around * ring.radius + begins.along, ring.z + begins.across};
+    };
     const auto add_piece = [&](int piece) {
+        const bool is_level = std::fabs(way_of(piece).y) > 0.75;
         // From the far side around both sides to the near one
         for (int i = 0; i < half; i++) {
             for (const double side : {-1.0, 1.0}) {
                 const double from = -kPi / 2 + side * kPi * i / half, to = -kPi / 2 + side * kPi * (i + 1) / half;
                 const double first = side > 0 ? to : from, second = side > 0 ? from : to;
-                keep({edge_of(piece, true, first), edge_of(piece, true, second), edge_of(piece, false, second), edge_of(piece, false, first)});
+                Edge edges[] = {edge_of(piece, true, first), edge_of(piece, true, second), edge_of(piece, false, second), edge_of(piece, false, first)};
+                const double turns[] = {first, second, second, first};
+                for (int k = 0; k < 4 && grows(paint); k++) grow(edges[k], all[static_cast<size_t>(piece + (k < 2))], side * kPi - (turns[k] + kPi / 2), is_level);
+                keep(edges);
                 put_kept(paint, false);
             }
         }
@@ -401,6 +425,7 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
 
 void Modeller::ball(const Vector& middle, const Vector& size, const Paint& paint) {
     light_from(middle.z - size.z, middle.z + size.z, paint);
+    cut_timber(middle - size, middle + size, paint);
     const bool small = std::max({size.x, size.y, size.z}) < kSmall;
     const int half = (fine_ ? 7 : 5) - 2 * small, rows = (fine_ ? 6 : 4) - (fine_ ? 2 : 1) * small;
     const auto edge_of = [&](int column, int row) {
@@ -465,6 +490,10 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
         high = std::max(high, knot.at.z + knot.thick);
     }
     light_from(low, high, paint);
+    is_timber_ = false;
+    const WoodPlace begins = begins_there(space_.place(all.front().at), space_.place(all.back().at) - space_.place(all.front().at));
+    const double thickest = std::max_element(all.begin(), all.end(), [](const Knot& a, const Knot& b) { return a.thick < b.thick; })->thick;
+    double far = begins.along;
     const bool small = std::all_of(all.begin(), all.end(), [](const Knot& knot) { return knot.thick < kSmall; });
     const int sides = fine_ ? (small ? 6 : 8) : (small ? 4 : 5);
     Vector aside{0, 0, 0};
@@ -474,16 +503,22 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
         if (i == 0) aside = std::fabs(way.z) < 0.8 ? cross(way, {0, 0, 1}) : cross(way, {0, 1, 0});
         aside = unit(aside - way * dot(aside, way));
         const Vector other = cross(way, aside);
+        if (i > 0) far += std::hypot(length(space_.place(all[i].at) - space_.place(all[i - 1].at)), all[i].thick - all[i - 1].thick);
         for (int side = 0; side < sides; side++) {
             const double angle = 2 * kPi * side / sides;
             const Vector out = aside * std::cos(angle) + other * std::sin(angle);
             Edge edge;
             edge.at = all[i].at + out * all[i].thick;
             edge.facing = facing_of(out);
+            edge.wood.along = far;
             rings.push_back(edge);
         }
     }
-    const auto ring = [&](size_t i, int side) { return rings[i * static_cast<size_t>(sides) + static_cast<size_t>(side % sides)]; };
+    const auto ring = [&](size_t i, int side) {
+        Edge edge = rings[i * static_cast<size_t>(sides) + static_cast<size_t>(side % sides)];
+        edge.wood.across = begins.across + 2 * kPi * side / sides * thickest;
+        return edge;
+    };
     for (size_t i = 0; i + 1 < all.size(); i++) {
         for (int side = 0; side < sides; side++) keep({ring(i, side), ring(i, side + 1), ring(i + 1, side + 1), ring(i + 1, side)});
         put_kept(paint);
@@ -496,6 +531,9 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
     const int count = static_cast<int>(outline.size());
     round = std::min(round, to - from);
     light_from(from, to, paint);
+    Vector least{1e9, 1e9, from}, most{-1e9, -1e9, to};
+    for (const Dot& dot : outline) least = {std::min(least.x, dot.x), std::min(least.y, dot.y), from}, most = {std::max(most.x, dot.x), std::max(most.y, dot.y), to};
+    cut_timber(least, most, paint);
     const int rounds = rounds_of(round);
     const auto dot_at = [&](int i) { return outline[static_cast<size_t>((i % count + count) % count)]; };
     // The way out between two of its sides
@@ -555,6 +593,7 @@ void Modeller::rock(const Outline& outline, const Vector& peak, double from, dou
     constexpr double kIn = 0.22;  // so much narrower where its sides end
     const int count = static_cast<int>(outline.size());
     light_from(from, peak.z, paint);
+    cut_timber({peak.x - 4, peak.y - 4, from}, {peak.x + 4, peak.y + 4, peak.z}, paint);
     const auto place = [&](int i, bool upper) {
         const Dot& dot = outline[static_cast<size_t>(i % count)];
         return upper ? Vector{mix(dot.x, peak.x, kIn), mix(dot.y, peak.y, kIn), to} : Vector{dot.x, dot.y, from};

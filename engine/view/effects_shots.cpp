@@ -35,7 +35,7 @@ void Effects::add_flame_behind(const Sight& sight, const Particle& from, float s
     add(flame, 0.9f);
 }
 
-// A shot has to be seen before its light is. So that is weak: a floor as light as the shot would hide it.
+// A shot has to be seen before its light is. So that is weak where it is: a floor as light as the shot would hide it. In a lit room it is stronger, and falls on what stands around it.
 
 // A breath of light where a shot begins, so one sees who has fired it.
 void Effects::leave_muzzle(const Sight& sight, const Particle& from, const Colour& colour) {
@@ -51,6 +51,7 @@ bool Effects::watch_fire_ball(Sight& sight) {
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kFire);
     show_light(middle, 15, kFire, 0.28f);
+    light_shot(sight, middle, 62, kFire * 0.42f, 0);
     if (now(sight, 2)) add_flame_behind(sight, middle, 4.4f, kFire);
     if (now(sight, 5)) add_ember(middle, kFire, 0.5f);
     return true;
@@ -62,6 +63,7 @@ bool Effects::watch_fire_dart(Sight& sight) {
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kFire);
     show_light(middle, 14, kFire, 0.26f);
+    light_shot(sight, middle, 62, kFire * 0.42f);
     draw_trail(sight, middle, 2.6f, 13, {1.2f, 0.62f, 0.18f}, 0.75f);
     if (now(sight, 3)) add_flame_behind(sight, middle, 2.6f, kFire);
     if (now(sight, 2)) add_sparks(middle, 1, 0.7f, kSpark);
@@ -74,6 +76,7 @@ bool Effects::watch_red_ball(Sight& sight) {
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, kRed);
     show_light(middle, 11, kRed, 0.24f);
+    light_shot(sight, middle, 56, kRed * 0.34f, 0);
     draw_trail(sight, middle, 3.0f, 16, kRed, 0.70f);
     if (now(sight, 5)) {
         Particle mote = middle;
@@ -98,6 +101,7 @@ bool Effects::watch_half_moon(Sight& sight) {
     middle.depth.row = kBehind;
     leave_muzzle(sight, middle, colour);
     show_light(middle, 17, colour, 0.15f);
+    light_shot(sight, middle, 60, colour * 0.34f);
     draw_trail(sight, middle, 7, 12, colour, 0.40f);
     if (now(sight, 3)) {
         Particle star = middle;
@@ -172,6 +176,7 @@ bool Effects::watch_bubble(Sight& sight) {
 bool Effects::watch_falling_bomb(Sight& sight) {
     Particle middle = on(sight, sight.instance->x, sight.instance->y - 2);
     middle.depth.row = 2;
+    light_around(sight, middle, 36, kSpark * 0.20f);
     if (now(sight, 2)) add_sparks(middle, 1, 0.6f, kSpark);
     if (now(sight, 6)) add_smoke(middle, 1.3f, {0.45f, 0.42f, 0.44f}, 0.35f);
     return true;
@@ -226,6 +231,7 @@ bool Effects::watch_statue(Sight& sight) {
         eye.depth.row = tip.depth.row = 7;
         show_light(eye, 9, kRed, 0.4f);
         show_light(tip, 10, kRed, 0.4f);
+        light_shot(sight, tip, 54, kRed * 0.40f);
         add_sparks(tip, 1, 0.9f, kHot);
         tip.z = static_cast<float>(sight.z);
         show_pool(tip, 20, kRed, 0.16f);

@@ -127,6 +127,7 @@ constexpr int kTreeVariants = 6;
 // From where a plant is seen: what a step north and one up are in the picture of the camera. These are the game's.
 struct PlantSight {
     double cosine = 0.829, sine = 0.559;
+    bool around = false;                        // It goes around the plant, which needs all of its sides then, and a trunk as tall as it looks.
     bool is_low() const { return sine > 0.7; }  // Below the crown one sees where the trunk goes on.
 };
 Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight = {});
@@ -145,7 +146,7 @@ struct PlantCell {
 };
 constexpr PlantCell kPlantCells[kPlantPictures] = {
     {0, 0, 72, 68, 35}, {0, 68, 56, 40, 37}, {0, 108, 24, 27, 13}, {144, 108, 22, 27, 21, 4}, {232, 108, 26, 27, 15, 4}, {336, 108, 24, 27, 25, 4},
-    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 28, 27, 1}, {0, 176, 34, 46, 28, 4},
+    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 30, 28, 1}, {0, 176, 34, 46, 28, 4},
     {136, 177, 18, 18, 9, 16},
 };
 // Seen from the side a crown is higher over its middle than below it.

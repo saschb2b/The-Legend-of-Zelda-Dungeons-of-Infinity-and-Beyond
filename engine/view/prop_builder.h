@@ -40,6 +40,8 @@ public:
     // It has to stay until it is done. `leaves` says whether every leaf is there, or only nets that show pictures of plants (plants.h), and
     // `sight` from where.
     explicit PropBuilder(Props& props, bool leaves = true, const PlantSight& sight = {}) : props_(props), leaves_(leaves), sight_(sight) {}
+    // The land goes on behind the southern edge of the room, so a tree whose crown reaches in from there has a trunk as well. Before the first step
+    void show_feet() { shows_feet_ = true; }
     // One of a few steps of about the same length. False if nothing was left to do.
     bool step();
     // After that: brings everything in order. The meadow comes among the trees, if that is how it is drawn (meadow_pictures.h).
@@ -51,11 +53,15 @@ public:
     // In winter with what lies on it.
     void add_body(const Order& order, const std::vector<Corner>& corners, SnowCap cap = {});
     // Quads of something that grows, whose corners go around them, all in the order in which they are given.
-    void add_plant(Order order, const std::vector<Corner>& corners);
+    void add_plant(Order order, const std::vector<Corner>& corners, Props::Kind kind = Props::kPlants);
+    // A tree that no tile of the room shows, on the land around it (uplands.h). False as long as its wood still grows
+    bool add_beyond(const Tree& tree, double size, double x, double y, double z);
     // Where something touches the floor, all around a point. `dark` is from 0 to 255.
     void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
     int row_of(double y) const;  // that something with its foot there belongs to
     bool is_fine() const { return leaves_; }
+    // Only where the trees stand in a place of which nothing but its cells is known, as if the land went on behind it
+    static std::vector<Props::Trunk> find_trunks(Props& props);
     bool is_low() const { return sight_.is_low(); }
 
 private:
@@ -87,9 +93,12 @@ private:
     void add_village_body(const VillageBody& body, const Piece& piece, Order order, double x, double y, double z, bool mirrored);
     void add_beam(const std::vector<Corner>& corners);
     void find_trees();
+    void choose_wood();
+    bool grow_wood() const;
+    bool is_turned(double x, double y) const;
     void add_next_tree();
-    void add_tree(const Tree& tree, bool has_foot, int column, Order order, double x, double y, double z);
-    void plant_tree(const Tree& tree, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z);
+    void add_tree(const Tree& tree, int wood, bool has_foot, int column, Order order, double x, double y, double z);
+    void plant_tree(const Tree& tree, int wood, const PlantSight& sight, double size, bool has_foot, int column, Order order, double x, double y, double z);
     bool has_part(int plane, int column, int row, int number, int at, bool mirrored) const;
     bool is_behind_post(int plane, int column, int row, const Piece& piece) const;
     bool find_whole(int plane, int column, int row, int number) const;
@@ -149,7 +158,9 @@ private:
         int column, row;  // of its upper left tile, which may lie outside of the room
         int plane;        // the lowest one that has a part of it
         bool has_foot = false;
+        int wood = 0;     // the variant of its trunk and its roots (wood_stock.h)
     };
+    void add_trunk(const Standing& one, bool low);
     std::vector<Standing> standing_;  // trees of this room,
     size_t next_tree_ = 0;            // of which these many are built
     struct Grown {
@@ -165,6 +176,7 @@ private:
         std::vector<Corner> corners;
     };
     std::vector<Built> models_;  // the same of furniture, as if it stood in the corner of the room
+    bool shows_feet_ = false;
     bool copies_ = false;  // the present tile is shown a second time, turned around an edge of the room
     double mirror_ = 0;    // that edge
 };

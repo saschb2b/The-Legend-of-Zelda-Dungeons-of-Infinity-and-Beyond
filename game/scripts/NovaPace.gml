@@ -24,12 +24,12 @@ function NovaPace_Set(value) {
     if (value == 0 && surface_exists(global.NovaPace.surface)) surface_free(global.NovaPace.surface);
 }
 
-// Units are those of the game's status (NovaStatus_Scale), in the 4:3 picture that every window has room for
+// Units are those of the game's status (NovaStatus_Scale), in the 4:3 picture that every window has room for, on a phone in the game's part
 function NovaPace_Draw() {
     var rate = beyond_frame_rate();
     if (rate < 0) return;
-    var pace = global.NovaPace, details = global.NovaFrameRate == 2;
-    var width = window_get_width(), height = window_get_height(), high = min(height, width * 3 / 4), fit = high / 224, scale = max(min(fit, 2), fit * 0.75);
+    var pace = global.NovaPace, details = global.NovaFrameRate == 2, part = NovaTouch_Part();
+    var width = part[2], height = part[3], high = min(height, width * 3 / 4), fit = high / 224, scale = max(min(fit, 2), fit * 0.75);
     var wait = details ? beyond_longest_frame() : 0, looks = details ? beyond_looks() : "";
     // Between two rooms there is no picture of one
     if (details && looks == "") looks = global.NovaHDView ? pace.looks : "Flat";
@@ -40,7 +40,7 @@ function NovaPace_Draw() {
         pace.scale = scale;
         NovaPace_Make(pace, details);
     }
-    NovaUI_Begin((width - high * 4 / 3) / 2, (height - high) / 2, scale);
+    NovaUI_Begin(part[0] + (width - high * 4 / 3) / 2, part[1] + (height - high) / 2, scale);
     NovaUI_DrawSurface(pace.surface, 0, 0, 1);
     if (details) {
         draw_set_alpha(0.8);

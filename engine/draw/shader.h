@@ -48,6 +48,8 @@ struct Shader {
     int original = -1;                    // the shader that this one was made from
     std::vector<int> shared;              // for each uniform its number there, or -1
     int shared_stages[kStages] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};  // the same for the stages of textures
+    std::vector<int> switches;            // its uniforms that are a `uniform bool`, only with a driver that mixes them up (OpenGL::mixes_uniforms),
+    std::vector<int> settled;             // and for each setting of them the shader that has it in its text (switches.cpp)
 
     // -1 if there is none. Those who draw ask for the same names again and again, and always with the same text, so the answers are kept where
     // that lies.
@@ -69,7 +71,8 @@ struct Shader {
     bool is_done() const { return condition >= kReady; }
     bool is_under_way() const { return condition == kSent || condition == kJoined; }
     bool was_kept = false;                // it came from the last start of the program
-    void lose();                          // its program has gone with the context. Names, numbers and values stay as they are
+    uint64_t key_in(const OpenGL& open_gl) const;
+    void lose();                          // its program has gone with the context, or to somebody else. Names, numbers and values stay as they are
     void share_with(const Shader& from);
 
 private:

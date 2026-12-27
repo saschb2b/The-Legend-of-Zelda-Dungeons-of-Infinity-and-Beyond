@@ -291,13 +291,14 @@ function NovaRemap_Step(state, close, confirm, way, reset) {
     return false;
 }
 
-// On the glass of a phone what can be chosen is as high as a finger, and the list gets all of the height, as in the other options (NovaOptions_Layout)
+// On the glass of a phone what can be chosen is as high as a finger. There and in a high window the list gets all of the height, as in the other options
+// (NovaOptions_Layout)
 function NovaRemap_Layout(device) {
-    var fixed_height = 18, tall = NovaTouch_There(), bottom = tall ? NovaMenu_Bottom() : 164;
+    var fixed_height = 18, tall = NovaTouch_There() || global.NovaUI.more > 0, bottom = tall ? NovaMenu_Bottom() : 164;
     if (device == Input_Index.Keyboard) {
         // A key is 16 pixels of its letters high (NovaUI_DrawKey). At 640 x 480 that is more than a row, and one key would lie on the next
         var letters = max(1, round(16 * NovaHint_Pixels() / 21));
-        fixed_height = max(fixed_height, 16 * letters / min(display_get_gui_width() / 400, display_get_gui_height() / 300) + 1);
+        fixed_height = max(fixed_height, 16 * letters / NovaHint_Unit() + 1);
     }
     return {x: 25, width: 166, right: 181, list_h: bottom - 12, header_height: 15, fixed_height: fixed_height, row_height: max(fixed_height, NovaMenu_Finger()),
         picture_x: 199, picture_w: 176, picture_h: tall ? bottom - 72 : 152, tall: tall, help_y: tall ? bottom - 54 : 170, help_h: tall ? 54 : 48};

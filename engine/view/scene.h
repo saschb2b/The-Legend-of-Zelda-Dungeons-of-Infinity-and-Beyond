@@ -41,6 +41,7 @@
 #include "view/stairwell.h"
 #include "view/standing.h"
 #include "view/structure.h"
+#include "view/shafts.h"
 #include "view/sunbeams.h"
 #include "view/distant_view.h"
 #include "view/things.h"
@@ -48,6 +49,7 @@
 #include "view/trail.h"
 #include "view/wall_things.h"
 #include "view/water.h"
+#include "view/tall_windows.h"
 #include "view/window_drawing.h"
 
 namespace beyond {
@@ -73,6 +75,7 @@ public:
     const ShadeMaps& shades() const { return shades_; }
     const Shadows& shadows() const { return shadows_; }  // of what moves,
     const SolidThings& bodies() const { return bodies_; }  // and the solid ones among that
+    std::vector<Vector> flames_on_walls() const { return hung_.flames(); }  // in the last picture
     // Gives the flat pictures more pixels, for drawings that have as many (Atlas::fine). That empties them.
     void refine(float fine);
     // For pictures of plants that are not for the game's camera, right after open().
@@ -152,7 +155,9 @@ private:
     void draw_back(const Frame& frame, bool sky);
     void draw_rows(const Frame& frame);
     void mark_rooms(const Frame& frame);
+    void draw_dark();
     void draw_floors(const Frame& frame, const Contents& contents);
+    void draw_storeys(const Frame& frame);
     void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);
     void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
     void draw_falls(const Frame& frame, Falls::Part part);
@@ -180,7 +185,9 @@ private:
     FireworksDrawing sparks_;
     Glows glows_;
     Sunbeams sunbeams_;
+    Shafts shafts_;
     WindowDrawing windows_;
+    TallWindows tall_windows_;
     DistantView distant_view_;
     RainDrawing rain_;
     Snowfall snowfall_;

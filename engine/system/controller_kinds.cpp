@@ -275,6 +275,25 @@ bool is_no_controller(const std::string& name, int buttons, int axes, int hats) 
     return has_any(lower(name), {"system control", "consumer control", "radio control", "keyboard", "mouse", "touchpad", "trackpoint"});
 }
 
+std::string guess_order(int buttons, int axes, int hats, bool on_android) {
+    const int first = on_android ? kNumbered : 0;
+    std::string order;
+    const auto add = [&order](std::initializer_list<const char*> names, int button) {
+        for (const char* const name : names) order += std::string(name) + ":b" + std::to_string(button++) + ",";
+    };
+    add({"a", "b", "x", "y", "leftshoulder", "rightshoulder"}, first);
+    // Those with ten have the lower shoulders before SELECT and START, as twelve have, and those with eight have none.
+    if (buttons >= 10) add({"lefttrigger", "righttrigger", "back", "start"}, first + 6);
+    else add({"back", "start"}, first + 6);
+    if (buttons >= 12 && axes >= 4) add({"leftstick", "rightstick"}, first + 10);
+    if (hats > 0 && on_android) add({"dpup", "dpdown", "dpleft", "dpright"}, 11);
+    else if (hats > 0) order += "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,";
+    else if (buttons >= 16) add({"dpup", "dpdown", "dpleft", "dpright"}, first + 12);
+    if (axes >= 2) order += "leftx:a0,lefty:a1,";
+    if (axes >= 4) order += "rightx:a2,righty:a3,";
+    return order;
+}
+
 std::string without_number(const std::string& name) {
     std::istringstream words(name);
     std::string result;

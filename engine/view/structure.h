@@ -6,6 +6,10 @@
 // before that. The first pictures of a room that is suddenly there show it as it is drawn, but in the best qualities the ground has its skin as
 // soon as it is painted. For all others no canvas is needed until then.
 //
+// All of it would be six textures for every pixel of a small screen, in a single picture. So the lighter qualities paint one flat picture after the
+// other, each of them early enough: it has a place of its own in the room. Where the camera jumps, one that is not there yet shows its drawings as
+// they are, for a few pictures.
+//
 // The smallest quality has no picture of its own for what stands still keeps from the floors (room_shade.h). It lies in the brightness of the skins,
 // where it costs nothing, and until a room has its skin it lies with the shadows of what moves.
 #pragma once
@@ -18,6 +22,7 @@
 #include "view/roofs.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/sheet_way.h"
 #include "view/skins.h"
 #include "view/thing_skins.h"
 
@@ -28,6 +33,7 @@ public:
     Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics, rooms.grit()) {}
 
     void open(Quality quality, const Atlas& atlas);
+    static Size size_for(Quality quality, const Atlas& atlas);  // of its canvas, the largest of all
     void close();
     Skins& skins() { return skins_; }              // which the workshop paints (workshop.h)
     void learn(const Structure& other) { skins_.learn(other.skins_); }  // what that has painted, right after open()
@@ -45,7 +51,7 @@ public:
     // Draws the pictures of all solid things on the canvas with the flat ones, without their black lines.
     void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera) { bodies_.lay(stands, bodies, camera); }
     void draw(const Frame& frame, const Roofs& roofs);  // these say which stones of walls are there
-    bool keeps_shade(const RoomModel& room) const;      // whether the skin of this room is dark where its floors are in the shade
+    bool keeps_shade(const RoomModel& room, bool upper) const;  // whether the skin of this room is dark where this floor of it is in the shade
 
     // For the present shader (skin_shaders.h): the skins of one of the flat pictures, or those of things, which have their pictures below the others
     // (solid_things.h).
@@ -57,18 +63,16 @@ private:
     // Where the skins of a flat picture are. A tall one (Atlas::high) lies in the place of two that such a floor does not need.
     static bool leaves_out(const Atlas& atlas, Atlas::Place place) { return atlas.is_tall() && (place == Atlas::kLower || place == Atlas::kRoof); }
     static Area area_of(const Atlas& atlas, Atlas::Place place);
+    static float rows_of(const Atlas& atlas) { return static_cast<float>(atlas.is_tall() ? atlas.high : atlas.part.height); }  // that any of them shows
+    void enter();                                 // the canvas, before the first of these in a picture
     void paint(const Frame& frame, Atlas::Place place, const Rectangle& there);  // a part of the room
-    void paint(const Frame& frame, uint32_t places, const Rectangle& part);      // on some of the flat pictures, a bit for each of them
     void darken(const Frame& frame, bool upper);  // what is painted now
+    bool paint_stones(const Roofs& roofs);        // of rooms that have others than before. False if none has
     uint32_t shade_of(const Frame& frame, const RoomModel& room) const;
 
-    // How far it may begin before or after the flat pictures, left and right and up and down, until it is drawn anew: the camera never shows so
-    // much of their edges. Another view than the game's shows more of them.
-    struct Slack {
-        float before, after;
-    };
-    static constexpr Slack kSlackAcross{20, 20}, kSlackDown{8, 12}, kSlackLow{8, 8};
-    static float begin_at(float now, float last, Slack slack);  // where the camera goes on as it does it lasts longest
+    // How far a sheet may begin before or after the flat pictures, left and right and up and down, until it is drawn anew: the camera never shows
+    // so much of their edges. Another view than the game's shows more of them.
+    static constexpr SheetWay::Slack kSlackAcross{20, 20}, kSlackDown{8, 12}, kSlackLow{8, 8};
     static constexpr float kBeside = 16;          // rooms that are further away than this don't matter
     struct Left {
         Atlas::Place place;
@@ -91,6 +95,7 @@ private:
                 shade == other.shade;
         }
         bool is_of(const Shown& other) const { return floor == other.floor && index == other.index; }  // the same room
+        bool has_stones_of(const Shown& other) const { return is_of(other) && skin == other.skin && roof == other.roof && has_rampart == other.has_rampart; }
         // On which of the flat pictures it looks different now, a bit for each of them
         uint32_t changed_since(const Shown& before) const {
             constexpr uint32_t kFloors = 1u << Atlas::kLower | 1u << Atlas::kUpper;
@@ -98,11 +103,27 @@ private:
             return both | (skin != before.skin ? places | before.places : places ^ before.places);
         }
     };
-    struct Known {                                // what is on the canvas
+    struct Sheet {                                // what one of the flat pictures has on the canvas
+        bool is_there = false;                    // or else every pixel stays the square that it is
+        bool is_empty = false;                    // nothing changes there, wherever it is
         float x = 0, y = 0;                       // the corner of the part of the room
-        std::vector<Shown> skins;
+        std::vector<Shown> rooms;                 // as they were painted last,
         std::vector<Left> left;
+        uint32_t painted = 0;                     // in this picture
     };
+    bool is_past(const Sheet& sheet) const { return across_.is_past(sheet.x) || down_.is_past(sheet.y); }
+    float lasts(const Sheet& sheet) const { return std::min(across_.lasts(sheet.x), down_.lasts(sheet.y)); }
+    bool is_nothing(Atlas::Place place) const;    // no room in the picture has anything there
+    bool has_changed(Atlas::Place place, const Shown& room) const;  // since the sheet was painted
+    void paint_sheet(const Frame& frame, Atlas::Place place);
+    void paint_pieces(const Frame& frame, Atlas::Place place);
+    void paint_rooms(const Frame& frame, Atlas::Place place);
+    int count_due() const;                        // sheets that have to be painted in this picture (sheet_way.h)
+    // The one that ends first, one that is not there, and one on which a room has changed. -1: none
+    int find_ending() const;
+    int find_missing(const Atlas& atlas) const;
+    int find_changed() const;
+    void forget();                                // everything on the canvas
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
@@ -114,13 +135,16 @@ private:
     int fine_ = 0;                                // texels side by side in a pixel of the game
     bool is_small_ = false, has_shade_ = false;
     int canvas_ = 0, things_ = 0;
-    int height_ = 0;                              // of what is not things, in pixels of the game
+    int width_ = 0, height_ = 0;                  // of what is not things, in pixels of the game
     int square_ = 0;                              // a texture as large as a pixel of the game, which stays a square
     bool is_bare_ = false;                        // no room in the picture has a skin yet
     bool is_fine_ = false;                        // draw_fine() was the last one, and nothing on the canvas is as draw() needs it
-    float x_ = 0, y_ = 0;                         // where the flat pictures began last time
-    Known known_;
-    std::vector<Shown> shown_;
+    bool is_entered_ = false;
+    SheetWay across_, down_;
+    uint32_t pictures_ = 0;
+    Sheet sheets_[Atlas::kPlaces];
+    std::vector<Shown> stones_;                   // those rooms whose stones are there
+    std::vector<Shown> shown_;                    // the rooms in this picture
     std::vector<Left> left_;
 };
 

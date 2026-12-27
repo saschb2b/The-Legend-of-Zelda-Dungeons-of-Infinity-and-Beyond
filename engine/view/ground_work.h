@@ -26,6 +26,7 @@ struct GroundModel {
     std::vector<uint8_t> hidden;    // those that nobody saw when it was read. They are empty (GroundPlan::hidden)
     GroundForm form;                // its broad heights
     float keeps = 0;                // how deep the prints of feet are there (GroundStyle::keeps)
+    GroundStyle::Carries carries;   // and what it shows of what is above it
     // And what is painted:
     Pixels picture;                 // as ground_painter.h makes it. Empty for a room without any that is known, and as long as it is not done
     GroundSkin skin;
@@ -56,6 +57,7 @@ public:
 
     void add(bool upper, GroundPlan plan);           // a floor that is to be painted
     void take(bool upper, GroundWork& other);        // or one that another has begun
+    void let_in(bool upper, std::vector<GroundPlan::Drip> drips);  // The windows are found after the plan, and before anything is painted.
     const GroundPlan* plan(bool upper) const { return floors_[upper].painter ? &floors_[upper].painter->ground() : nullptr; }  // nullptr: nothing to do there
     bool shows_part(bool upper) const { return floors_[upper].is_shown; }  // whether the model of that floor has some rows of it already
     bool find_form(bool upper, GroundModel& model);  // goes on until its broad heights are known, and then gives them. False if nothing was left to do

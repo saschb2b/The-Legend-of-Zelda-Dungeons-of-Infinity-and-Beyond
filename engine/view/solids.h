@@ -47,7 +47,6 @@ struct Solid {
     uint8_t front = 0, foot = 0;  // those down to `front` are level, those down to `foot` upright at the near edge
     uint8_t on = 0;               // 1 for what stands on the first part, 2 on the second. 0: on the floor
     uint8_t high = 0;             // of its front in the room, 0: as its picture says
-    uint8_t lined = 0;            // so many columns at both ends of its picture are lines around it. Its sides show the middle of its top then
 
     bool is_card() const { return body == kCard || body == kBall; }
     bool operator==(const Solid& other) const;

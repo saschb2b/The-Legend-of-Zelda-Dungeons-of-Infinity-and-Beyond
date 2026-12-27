@@ -21,6 +21,9 @@ from pathlib import Path
 
 from bad_server import FULL_DISK, BadServer
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 mistakes = []
 
 
@@ -182,6 +185,8 @@ def try_files(player, server, package):
         one = player('no program that loads')
         one.settings['PATH'] = '/nowhere'
         run = one.open(f'{https}/zip', presses=1, seconds=60)
+        while not one.folder.exists() and run.poll() is None:  # The program makes it, which takes a while on a busy computer.
+            time.sleep(0.02)
         time.sleep(0.2)
         (one.folder / 'zeldadoi.zip').write_bytes(package.zip)
         one.ends(run)
@@ -248,6 +253,7 @@ def try_device(player, server, package):
 
 
 def main():
+    fill_memory()
     if len(sys.argv) < 2:
         sys.exit(__doc__.strip())
     if not shutil.which('openssl') or not shutil.which('curl'):

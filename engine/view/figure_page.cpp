@@ -17,8 +17,9 @@ constexpr int kLargest = 120;  // with those. What is larger covers the picture 
 bool is_seen(const Graphics::Extent& extent, const TiltedCamera& camera) {
     constexpr double kAside = 24, kAbove = 40, kBelow = 60;
     const Rectangle& part = extent.part;
-    return extent.whole && part.right > part.left && part.bottom > part.top && part.left < camera.x + camera.width() + kAside &&
-           part.right > camera.x - kAside && part.top < camera.south() + kAbove && part.bottom > camera.north() - kBelow;
+    const double aside = camera.aside(kAside);
+    return extent.whole && part.right > part.left && part.bottom > part.top && part.left < camera.x + camera.width() + aside &&
+           part.right > camera.x - aside && part.top < camera.south() + kAbove && part.bottom > camera.north() - kBelow;
 }
 
 // The size of both pictures over each other.
@@ -119,7 +120,7 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         stand.figure.left = extent.grid_x;
         stand.figure.top = extent.grid_y;
         // Who has not faded in yet does not darken the floor either. The hero only blinks, and somebody of whom the game draws nothing but the shadow is there.
-        if (!stand.type->hero && !stand.type->held && stand.drawing.count > 0) stand.figure.seen = extent.seen;
+        if (!stand.type->hero && !stand.type->held && stand.drawing.count > 0) stand.figure.seen = extent.seen * stand.there;
         if (stand.type->shines() || !is_seen(extent, camera) || !find_cell(stand, extent)) continue;
         if (use_cell(stand, picture_of(stand, stand))) draw_on_page(stand.drawing);
         if (!stand.type->hero && !stand.type->held) continue;

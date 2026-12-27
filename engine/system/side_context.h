@@ -1,0 +1,43 @@
+// A second OpenGL context for a thread that gets something ready while the window goes on in its own. It shares nothing with that one, because shared
+// textures and programs are where the drivers of phones fail. What such a thread hands over are plain bytes.
+//
+// Only where the window has its context from EGL and an OpenGL ES, as on every phone with Android. Everywhere else open() says no.
+//
+//   if (!context.open()) …          in the thread of the window
+//   if (context.enter()) …          in the other one, which has it from then on
+//   context.leave();                there as well. Nothing is left of it then
+#pragma once
+
+#include <cstdint>
+
+namespace beyond {
+
+class SideContext {
+public:
+    bool open();
+    bool enter();
+    void leave();
+
+private:
+    // The part of EGL 1.4 that it takes. Numbers and names are those of its specification.
+    struct Egl {
+        void* (*GetCurrentDisplay)() = nullptr;
+        unsigned (*QueryAPI)() = nullptr;
+        unsigned (*BindAPI)(unsigned api) = nullptr;
+        unsigned (*ChooseConfig)(void* display, const int32_t* wanted, void** configs, int32_t most, int32_t* count) = nullptr;
+        void* (*CreatePbufferSurface)(void* display, void* config, const int32_t* wanted) = nullptr;
+        void* (*CreateContext)(void* display, void* config, void* shared, const int32_t* wanted) = nullptr;
+        unsigned (*MakeCurrent)(void* display, void* draws, void* reads, void* context) = nullptr;
+        unsigned (*DestroyContext)(void* display, void* context) = nullptr;
+        unsigned (*DestroySurface)(void* display, void* surface) = nullptr;
+        unsigned (*ReleaseThread)() = nullptr;
+        bool load();
+    };
+
+    Egl egl_;
+    void* display_ = nullptr;
+    void* surface_ = nullptr;
+    void* context_ = nullptr;
+};
+
+}  // namespace beyond

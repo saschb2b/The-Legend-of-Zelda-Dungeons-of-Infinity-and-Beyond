@@ -58,8 +58,9 @@ public:
     const std::deque<Place>& places() const { return places_; }
     // Where the game was played last, or the title as long as it was not played at all. nullptr if nothing was seen yet.
     const Place* latest() const { return latest_; }
-    // What the player has left since the last call, or nullptr.
+    // What the player has left and has come to since the last call, or nullptr.
     const Place* take_left();
+    const Place* take_come();
     // How long the game has been played, in seconds.
     double played() const;
     // Whether the last picture was a page.
@@ -76,6 +77,7 @@ private:
     const Place* here_ = nullptr;    // on the last one that was no page
     const Place* latest_ = nullptr;
     const Place* left_ = nullptr;
+    const Place* come_ = nullptr;
     double last_ = -1;               // when a picture came last
     std::optional<Place> stay_ = Place("", true);
     bool stay_begins_ = true;        // it has no picture yet

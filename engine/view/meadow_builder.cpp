@@ -26,8 +26,9 @@ double smooth(double from, double to, double x) {
 
 // --- The ground ------------------------------------------------------------------------------------------------------
 
-MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, std::vector<Rectangle> hung, std::vector<Door> doors, double further)
-    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), doors_(std::move(doors)), is_low_(further > 0), patches_(18), planter_(props.y, props.height * kTile + further, props.snows) {
+MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, std::vector<Rectangle> hung, std::vector<Door> doors, double further,
+                             bool is_low)
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), doors_(std::move(doors)), is_low_(is_low), patches_(18), planter_(props.y, props.height * kTile + further, props.snows) {
     planter_.set_hue(wayside.hue);
 }
 
@@ -65,7 +66,9 @@ MeadowBuilder::Ground MeadowBuilder::read_tile(int column, int row) const {
     const size_t storey = grid_.cells.size() * (cover ? CellGrid::kUpper : CellGrid::kLower);
     ground.free = !hidden && !(cell & (kCellWall | kCellWay | kCellWater)) && (cover || (cell & kCellBed));
     ground.matter = grid_.matters.empty() ? uint8_t{Matter::kNone} : grid_.matters[storey + at];
-    ground.grass = ground.free && ground.matter == Matter::kGrass;
+    // Nothing else grows below a bush. It would come out between the leaves.
+    const bool is_below_bush = here.grows == kGrowsStump || here.grows == kGrowsPetalStump || here.grows == kGrowsPart;
+    ground.grass = ground.free && ground.matter == Matter::kGrass && !is_below_bush;
     return ground;
 }
 

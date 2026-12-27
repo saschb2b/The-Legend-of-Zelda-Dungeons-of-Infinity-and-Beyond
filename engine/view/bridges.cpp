@@ -55,9 +55,13 @@ public:
 
 private:
     double floor() const { return low_ ? kLowerFloor : 0; }
+    // Between two boards one sees a dark gap. On a small screen it would be thinner than a pixel and come and go with every step, so in the lighter qualities
+    // they touch.
+    bool has_gaps() const { return fine_ || AllAround::is_on(); }
     template <typename Model>
     void put(double x, double y, double order, double light, Model&& model, const SnowCap& cap = {});
     Rectangle add_boards(const Bridge& bridge);
+    void add_board(Modeller& to, bool along, double at, double size, double back, double front, double high, Paint paint) const;
     void add_rail(const Bridge& bridge, double from, double to, double beside, int which);
     void add_stake(double x, double y, double thick, double high);
 
@@ -78,6 +82,32 @@ void BridgeMaker::put(double x, double y, double order, double light, Model&& mo
     builder_.add_body({group_, builder_.row_of(order), PropBuilder::kBodyTurn, order, x}, corners, cap);
 }
 
+// One of them. It begins there on the way, and lies from its back to its front across it.
+void BridgeMaker::add_board(Modeller& to, bool along, double at, double size, double back, double front, double high, Paint paint) const {
+    if (has_gaps()) {
+        constexpr double kGap = 0.2;
+        if (along) to.block({back, at + kGap, 0.2}, {front, at + size - kGap, high}, 0.45, paint);
+        else to.block({at + kGap, back, high - kBoardThick}, {at + size - kGap, front, high}, 0.5, paint);  // One sees their ends over the water.
+        return;
+    }
+    // Its two edges are worn round, and dark where it meets the next one, all at the same height: on the smallest screen a joint is two pixels wide, so no step
+    // lets it come or go.
+    constexpr double kJoint = kBoardHigh - 1;
+    const double worn = along ? 0.6 : 0.45;
+    paint.foot = 0.3;
+    const auto place = [&](double way, double across) {
+        const int row = static_cast<int>(std::lround(way * 3));
+        const double on = at + (row == 0 ? 0 : row == 1 ? worn : row == 2 ? size - worn : size);
+        return Vector{along ? back + across * (front - back) : on, along ? on : back + across * (front - back), row == 0 || row == 3 ? kJoint : high};
+    };
+    if (along) return to.surface(1, 3, paint, [&](double right, double down) { return place(down, right); });
+    to.surface(3, 1, paint, place);
+    to.surface(3, 1, paint, [&](double right, double down) {
+        const Vector top = place(right, 1);
+        return Vector{top.x, top.y, down == 0 ? top.z : high - kBoardThick};
+    });
+}
+
 // No two of them are as wide or as long, and some have been replaced. All lie on the ground, so that whoever walks there throws his shadow on them.
 Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
     const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile, wide = bridge.columns * kTile, deep = bridge.rows * kTile;
@@ -92,27 +122,28 @@ Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
         const double patches = 0.6 * uneven.at((at.x + 512) / 11, (at.y + 512) / 11) + 0.4 * uneven.at((at.x + 512) / 4.5, (at.y + 512) / 4.5);
         return std::clamp((0.30 + 0.05 * std::sin(along * 0.13) - inside + 0.55 * (patches - 0.5)) / 0.05, 0.0, 1.0);
     };
-    // It comes before everybody who is about to step on it from the north, or the first board would hide his feet.
-    put(x, y, bridge.along ? y - kTile : y + 1, 0.94, [&](Modeller& to) {
-        const double length = bridge.along ? deep - 1.4 : wide;
-        const Paint dark = wood(Box::kHollow, 1, kLies);
-        if (bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
-        else to.block({0.6, from + 1.4, 0}, {length - 0.6, till - 1.4, 0.5}, 0.1, dark);
-        double at = 0.2;
-        for (int i = 0; at < length - 1; i++) {
-            const double rest = length - at, size = rest < 7.6 ? rest : 4.7 + 1.7 * chance(seed, i, 162), own = chance(seed, i, 163);
-            const double back = from - 1.1 * chance(seed, i, 164), front = till + (bridge.along ? 1.1 : 0.7) * chance(seed, i, 165), high = kBoardHigh - 0.45 * chance(seed, i, 166);
-            const PaintBox::Colour colour = own < 0.14 ? Box::kStraw : own < 0.5 ? Box::kTan : Box::kBrown;
-            const double light = (own < 0.14 ? 0.80 : own < 0.5 ? 0.80 : 0.92) + 0.14 * chance(seed, i, 167);
-            if (bridge.along) {
-                to.block({back, at + 0.2, 0.2}, {front, at + size - 0.2, high}, 0.45, wood(colour, light, kLies));
-            } else {
-                // One sees their ends over the water.
-                to.block({at + 0.2, back, high - kBoardThick}, {at + size - 0.2, front, high}, 0.5, wood(colour, light, kLies | kGrownUp));
+    // The lens blurs a body as if all of it stood where it begins. So a long bridge is made of several where one sees far beyond the game's picture.
+    const double length = bridge.along ? deep - 1.4 : wide, piece = bridge.along && props_.seen_beside ? 3 * kTile : length;
+    double at = 0.2;
+    for (int i = 0; at < length - 1;) {
+        const double begin = at;
+        // It comes before everybody who is about to step on it from the north, or the first board would hide his feet.
+        put(x, y, bridge.along ? y - kTile + (begin - 0.2) : y + 1, 0.94, [&](Modeller& to) {
+            const Paint dark = wood(Box::kHollow, 1, kLies);
+            const bool begins = i == 0 && has_gaps();
+            if (begins && bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
+            if (begins && !bridge.along) to.block({0.6, from + 1.4, 0}, {length - 0.6, till - 1.4, 0.5}, 0.1, dark);
+            for (; at < std::min(begin + piece, length - 1); i++) {
+                const double rest = length - at, size = rest < 7.6 ? rest : 4.7 + 1.7 * chance(seed, i, 162), own = chance(seed, i, 163);
+                const uint8_t lies = bridge.along ? kLies : kLies | kGrownUp;
+                const double back = from - 1.1 * chance(seed, i, 164), front = till + (bridge.along ? 1.1 : 0.7) * chance(seed, i, 165), high = kBoardHigh - 0.45 * chance(seed, i, 166);
+                const PaintBox::Colour colour = own < 0.14 ? Box::kStraw : own < 0.5 ? Box::kTan : Box::kBrown;
+                const double light = (own < 0.14 ? 0.80 : own < 0.5 ? 0.80 : 0.92) + 0.14 * chance(seed, i, 167);
+                add_board(to, bridge.along, at, size, back, front, high, wood(colour, light, lies));
+                at += size;
             }
-            at += size;
-        }
-    }, cap);
+        }, cap);
+    }
     const double left = bridge.along ? x + from : x, top = bridge.along ? y : y + from, right = bridge.along ? x + till : x + wide, bottom = bridge.along ? y + deep : y + till;
     return {static_cast<float>(left), static_cast<float>(top), static_cast<float>(right), static_cast<float>(bottom)};
 }
@@ -122,13 +153,16 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
     const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
     const int count = std::max(static_cast<int>(std::lround((to_end - from) / 17)), 1), seed = static_cast<int>(chance(static_cast<int>(x) + which, static_cast<int>(y), 169) * 4096);
     const auto at = [&](double part) { return from + (to_end - from) * part / count; };
-    const Paint log = wood(Box::kStraw, 0.92, bridge.along ? kGrownUp : 0), crack = wood(Box::kBark);
+    const Paint log = wood(Box::kStraw, 0.92, bridge.along ? kGrownUp : 0);
+    // Two rooms that one always sees beside each other have a single post on the edge between them.
+    const bool shares = props_.seen_beside && !bridge.along;
     const auto post = [&](Modeller& to, double post_x, double post_y, int i) {
         const bool last = (i == 0 && bridge.begins) || (i == count && bridge.ends);
         add_post(to, post_x, post_y, kPostHigh + (last ? 2.2 : 0) - 0.9 * chance(seed, i, 170));
     };
     for (int i = 0; i <= count; i++) {
         const double here = at(i), sag = 0.7 * chance(seed, i, 171), aside = chance(seed, i, 172) - 0.5;
+        const bool is_next = shares && i == 0 && !bridge.begins;  // The post there is the last one of the room in the west.
         // Of one that goes south, each piece has its own place among those who pass.
         const double order = bridge.along ? y + here + 1 : y + beside + 1;
         put(x, y, order, 0.72, [&](Modeller& to) {
@@ -140,7 +174,6 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
                     knots.push_back({bridge.along ? Vector{beside + aside * bent, way, high} : Vector{way, beside + aside * bent * 0.5, high}, thick});
                 }
                 to.rod(knots, log);
-                if (fine_ && !bridge.along) to.rod({{{begin + 4, beside + 1.4, kRailHigh + 0.5}, 0.14}, {{begin + 8, beside + 1.6, kRailHigh - sag}, 0.26}, {{begin + 12, beside + 1.4, kRailHigh + 0.2}, 0.14}}, crack);
             };
             // Beyond the edge of the room the next one goes on.
             if (bridge.along) {
@@ -149,12 +182,13 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
                 post(to, beside, here, i);
                 if (i == count && !bridge.ends) rail(here + 3, here + 8);
             } else {
-                if (i == 0 && !bridge.begins) rail(here - 8, here);
-                if (i < count) rail(here, at(i + 1));
-                else if (!bridge.ends) rail(here, here + 8);
-                post(to, here, beside + 0.8, i);
+                if (i == 0 && !bridge.begins && !shares) rail(here - 8, here);
+                if (i < count) rail(is_next ? here + 2 : here, at(i + 1));
+                else if (!bridge.ends && !shares) rail(here, here + 8);
+                if (!is_next) post(to, here, beside + 0.8, i);
             }
         });
+        if (is_next) continue;
         const double foot_x = bridge.along ? x + beside : x + here, foot_y = bridge.along ? y + here : y + beside;
         builder_.add_foot(builder_.row_of(foot_y + 1), foot_x, foot_y + 0.6, floor(), 5.4, 3.8, 170, true);
     }
@@ -172,7 +206,8 @@ Rectangle BridgeMaker::make(const Bridge& bridge) {
             for (const double side : {2.0, wide - 2}) builder_.add_foot(builder_.row_of(y + 1), x + side, y + at, floor(), 8, 7, 200, false);
         }
     } else {
-        const double from = bridge.begins ? 5 : 3, to = bridge.ends ? wide - 5 : wide - 3;
+        const double inset = props_.seen_beside ? 0 : 3;
+        const double from = bridge.begins ? 5 : inset, to = bridge.ends ? wide - 5 : wide - inset;
         add_rail(bridge, from, to, 11.4, 0);
         add_rail(bridge, from, to, deep - 5.6, 1);
         for (double at = 4; at < wide; at += 8) builder_.add_foot(builder_.row_of(y + 1), x + at, y + deep + 2, floor(), 7, 6, 230, false);
@@ -196,7 +231,9 @@ void BridgeMaker::add_stake(double x, double y, double thick, double high) {
             return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - 1.1 : -5);
         });
         // Its end has weathered, and is no longer level.
-        to.surface(columns, 2, painted(own < 0.3 ? Box::kStraw : Box::kCream, Matter::kWood, 0.74 + 0.22 * chance(seed_x, seed_y, 176), 1), [&](double across, double below) {
+        Paint cut = painted(own < 0.3 ? Box::kStraw : Box::kCream, Matter::kWood, 0.74 + 0.22 * chance(seed_x, seed_y, 176), 1);
+        cut.fibres = Modeller::kCutEnd;
+        to.surface(columns, 2, cut, [&](double across, double below) {
             const double angle = kPi * (1.06 - 1.12 * across), side = std::cos(angle), deep = std::sin(angle) * (2 * below - 1);
             return Vector{side * thick * 0.88 + lean, deep * thick * 0.84, top + 0.35 * side * (own - 0.5) + (std::fabs(below - 0.5) < 0.1 ? 0.35 : 0)};
         });

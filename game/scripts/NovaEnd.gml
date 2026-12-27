@@ -17,12 +17,12 @@ function NovaEnd_Draw(layout) {
     var step = oAghanim_End.alarm[3] < 0 ? 1000 : 1000 - oAghanim_End.alarm[3];
     var dawn = NovaUI_Ease(step / 820);
     var strong = NovaUI_Ease(step / 90) * (1 + 0.05 * sin(current_time / 900));
-    var scale = min(layout.world_height / 240, layout.world_width / 270);
-    var more = (layout.world_height / scale - 240) / 2; // above and below, where the picture is higher than it is wide
+    var scale = min(layout.stage_height / 240, layout.stage_width / 270);
+    var more = (layout.stage_height / scale - 240) / 2; // above and below, where the picture is higher than it is wide
     var width = layout.screen_width / scale;            // the morning goes on beside the game's picture
-    var left = -(layout.world_left + layout.world_width / 2) / scale;
-    var top = -layout.world_top / scale - more;
-    NovaUI_Begin(layout.world_left + layout.world_width / 2, layout.world_top + more * scale, scale);
+    var left = -(layout.stage_left + layout.stage_width / 2) / scale;
+    var top = -layout.stage_top / scale - more;
+    NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top + more * scale, scale);
 
     var stands = NovaEnd_Horizon + 16; // the origin of his picture, a little over his soles
     var shines = stands - 54;
@@ -55,6 +55,7 @@ function NovaEnd_Draw(layout) {
 
     var next = NovaUI_Move(global.NovaEnd.next, oAghanim_End.AllowExit && !oAghanim_End.Exiting, 20);
     if (next > 0) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: "Continue"}], next);
+    if (next > 0) NovaTouch_SetAside(NovaTouch.Pad); // a finger goes on wherever it comes down, also where a thumb steers
     var dark = max(oAghanim_End.EndGraphicsFade, oAghanim_End.ExitFade);
     draw_set_color(c_black);
     draw_set_alpha(NovaUI_Ease(dark));

@@ -52,12 +52,16 @@ struct Passing {
     float across = 0, down = 0, size = 0, turn = 0, light = 1, much = 1, faces = 1;
 };
 constexpr int kRisen = 14, kFallen = 2;
+// The window around the game's picture has more of what rises, but never more than so many pictures would: for a moment while somebody pulls at a tiny
+// window, that picture is a single point in a large one.
+constexpr float kMostPictures = 16;
 
-// Dust, bubbles and embers go up, each on its own way again and again. They are only there while that leads along an edge.
-Passing risen(int which, bool glows, float time) {
-    const float a = chance(which), b = chance(which + 40), c = chance(which + 80), life = part_after(time / (460 + 420 * a) + b);
+// Dust, bubbles and embers go up, each on its own way again and again. They are only there while that leads along an edge. In a picture that is `high`
+// times as high as the game's they need so much longer.
+Passing risen(int which, int count, bool glows, float time, float high) {
+    const float a = chance(which), b = chance(which + 40), c = chance(which + 80), life = part_after(time / ((460 + 420 * a) * high) + b);
     Passing thing;
-    thing.across = (static_cast<float>(which) + c) / kRisen + 0.03f * std::sin(time * (0.011f + 0.008f * c) + a * 40);
+    thing.across = (static_cast<float>(which) + c) / static_cast<float>(count) + 0.03f * std::sin(time * (0.011f + 0.008f * c) + a * 40);
     thing.down = 1.1f - 1.2f * life;
     thing.size = glows ? 0.016f + 0.030f * b * b : 0.024f + 0.040f * b;
     thing.light = 0.75f + 0.35f * c;
@@ -67,10 +71,10 @@ Passing risen(int which, bool glows, float time) {
 }
 
 // A leaf or a petal is large there, so there are never more than two: the wind takes one along the upper edge and one along the lower one, each time
-// on another way, and turns them over and over.
-Passing fallen(int which, float time) {
+// on another way, and turns them over and over. In a wider picture they have a longer one.
+Passing fallen(int which, float time, float wide) {
     constexpr float kRound = 6.2832f;
-    const float ways = time / (250 + 70 * chance(which)) + chance(which + 40), life = part_after(ways);
+    const float ways = time / ((250 + 70 * chance(which)) * wide) + chance(which + 40), life = part_after(ways);
     const int own = 3 + which + kFallen * (static_cast<int>(ways) % 90);
     const float a = chance(own), b = chance(own + 200), c = chance(own + 400);
     Passing thing;
@@ -106,28 +110,44 @@ void Fringe::draw(const Now& now, float x, float y, const Rectangle& to) {
     put(graphics_, "Mist", {mist.red, mist.green, mist.blue, edges.much});
     put(graphics_, "Around", {x, y, edges.closes, edges.whirls});
     put(graphics_, "Bars", {now.beside ? 1.0f : 0.0f, now.above ? 1.0f : 0.0f});
+    const Rectangle own = now.window.game_part();
+    const float wide = 1 / (own.right - own.left), high = 1 / (own.bottom - own.top);
+    put(graphics_, "Whole", {1.33f * wide, high});
     put(graphics_, "Time", now.time);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
-    put_picture(graphics_, graphics_.plain().texture, to, shaders_.quality() == Quality::kSmallest ? kNet : 1);
-    draw_things(now, to);
+    const auto draw_mist = [&](const Rectangle& place, const Rectangle& part) {
+        put_picture(graphics_, graphics_.plain().texture, place, shaders_.quality() == Quality::kSmallest ? kNet : 1, part);
+    };
+    draw_mist(to, own);
+    const float across = (to.right - to.left) * wide, down = (to.bottom - to.top) * high, left = to.left - own.left * across, top = to.top - own.top * down;
+    draw_things(now, {left, top, left + across, top + down}, to.bottom - to.top);
+    if (now.window.is_there()) {
+        const Rectangle all = now.window.all();
+        now.window.begin();
+        graphics_.set_shader(shaders_[ShaderSet::kFringe]);
+        now.window.each_piece(draw_mist);
+        draw_things(now, all, all.bottom / high);
+        now.window.end();
+    }
     graphics_.set_shader(-1);
     graphics_.set_settings(before);
 }
 
-void Fringe::draw_things(const Now& now, const Rectangle& to) {
+void Fringe::draw_things(const Now& now, const Rectangle& to, float height) {
     const Stage::Edges& edges = now.edges;
     const TiltedCamera& camera = now.camera;
     const Air& air = air_of(edges.area, now.lighting.snows());
     const bool falls = air.what == Air::kLeaf || air.what == Air::kPetal, glows = air.what == Air::kMote || air.what == Air::kEmber;
     const Colour own = both(light_of(air.colour), edges.light);
-    const float width = to.right - to.left, height = to.bottom - to.top;
-    const int count = falls ? kFallen : kRisen;
+    const Rectangle game = now.window.game_part();
+    const float width = to.right - to.left, whole = to.bottom - to.top, wide = 1 / (game.right - game.left), high = whole / height;
+    const int count = falls ? kFallen : static_cast<int>(std::lround(kRisen * std::min(wide * high, kMostPictures)));
     graphics_.set_shader(shaders_[ShaderSet::kFringeThing]);
     put(graphics_, "Kind", {air.what == Air::kLeaf ? 0.0f : falls ? 1.0f : glows ? 3.0f : 2.0f, falls ? 0.92f : glows ? 0.10f : 0.35f});
     put(graphics_, "Own", own);
     Vertex* corner = graphics_.quads(count, graphics_.plain().texture);
     for (int i = 0; i < count; i++) {
-        const Passing thing = falls ? fallen(i, now.time) : risen(i, glows, now.time);
+        const Passing thing = falls ? fallen(i, now.time, wide) : risen(i, count, glows, now.time, high);
         const float x = thing.across * 2 - 1, y = thing.down * 2 - 1, far = x * x * x * x + y * y * y * y;
         const double behind_x = camera.x + camera.width() * static_cast<double>(thing.across);
         const double behind_y = camera.north() + (camera.south() - camera.north()) * static_cast<double>(thing.down);
@@ -136,7 +156,7 @@ void Fringe::draw_things(const Now& now, const Rectangle& to) {
         const float there = shown * thing.much * (falls ? softly(part_of(edges.much, 0, 0.4f)) : edges.much * softly(part_of(far, 0.22f, 0.85f)));
         const float cosine = std::cos(thing.turn) * thing.size * height, sine = std::sin(thing.turn) * thing.size * height;
         const uint32_t looks = packed({thing.light * 0.5f, thing.faces * 0.5f + 0.5f, 0}, there);
-        const float middle_x = to.left + thing.across * width, middle_y = to.top + thing.down * height;
+        const float middle_x = to.left + thing.across * width, middle_y = to.top + thing.down * whole;
         for (int k = 0; k < 4; k++) {
             const float u = k == 1 || k == 2 ? 1.0f : 0.0f, v = k >= 2 ? 1.0f : 0.0f, along = u * 2 - 1, beside = v * 2 - 1;
             *corner++ = {middle_x + along * cosine - beside * sine, middle_y + along * sine + beside * cosine, looks, u, v};

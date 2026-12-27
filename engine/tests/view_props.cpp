@@ -19,6 +19,7 @@
 #include "view/props.h"
 #include "view/rails.h"
 #include "view/village_models.h"
+#include "view/wood_grain.h"
 
 using namespace beyond;
 
@@ -108,7 +109,8 @@ private:
 std::vector<Quad> quads(const Props& props, Props::Group group, double from = -kEverything, double to = kEverything, Props::Kind kind = Props::kBodies) {
     const Props::Range range = props.between(group, kTop + from, kTop + to, kind);
     std::vector<Quad> found(range.count);
-    for (uint32_t i = 0; i < range.count; i++) std::copy_n(&props.corners[(range.first + i) * 4], 4, found[i].begin());
+    // Only with its colours, and not with what wood says about its fibres (view/wood_grain.h)
+    for (uint32_t i = 0; i < range.count; i++) std::transform(&props.corners[(range.first + i) * 4], &props.corners[(range.first + i) * 4] + 4, found[i].begin(), WoodGrain::without);
     return found;
 }
 
@@ -622,7 +624,7 @@ void test_rows() {
     const Props props = room.build();
     size_t sum = 0;
     bool whole = true, near = true;
-    for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
+    for (const Props::Kind kind : {Props::kPlants, Props::kBodies, Props::kWood}) {
         for (int group = 0; group < Props::kGroups; group++) {
             const Props::Group own = static_cast<Props::Group>(group);
             const size_t all = quads(props, own, -kEverything, kEverything, kind).size();
@@ -636,6 +638,23 @@ void test_rows() {
             sum += all;
         }
     }
+    // What the picture shows of all that grows is the same as what is there, and the wood of each row comes before its leaves.
+    size_t grows = 0, shown = 0;
+    bool ordered = true;
+    for (int group = 0; group < Props::kGroups; group++) {
+        const Props::Group own = static_cast<Props::Group>(group);
+        const Props::Range wood = props.between(own, -kEverything, kEverything, Props::kWood), leaves = props.between(own, -kEverything, kEverything, Props::kPlants);
+        uint32_t next_wood = wood.first, next_leaves = leaves.first;
+        grows += wood.count + leaves.count;
+        props.each_grown(own, -kEverything, kEverything, [&](const Props::Range& piece) {
+            const bool is_trunk = piece.first >= wood.first && piece.first < wood.first + wood.count;
+            uint32_t& next = is_trunk ? next_wood : next_leaves;
+            ordered = ordered && piece.first == next;
+            next += piece.count;
+            shown += piece.count;
+        });
+    }
+    check(ordered && shown == grows && grows > 0, "all that grows is drawn once, wood and leaves in turn: " + std::to_string(shown) + " of " + std::to_string(grows) + " quads");
     check(whole, "rows split the scenery without gaps");
     check(sum * 4 == props.corners.size() && sum > 500, "and nothing is outside of all groups");
     check(near, "nothing reaches so far south of its row that it would be missing in the picture");

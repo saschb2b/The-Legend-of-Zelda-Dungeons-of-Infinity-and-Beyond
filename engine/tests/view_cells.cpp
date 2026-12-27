@@ -1,11 +1,13 @@
 // What the tiles of a room mean for the HD-2D view (view/room_cells.h).
 #include <algorithm>
 #include <array>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/growth.h"
 #include "view/pieces.h"
 #include "view/prop_builder.h"
 #include "view/relief.h"
@@ -281,6 +283,23 @@ void test_small_things() {
     check(bottle && there.upon == bottle && there.shows_upon(Map::kDecor) && !there.shows_upon(Map::kWalls), "what is small keeps its tile");
 }
 
+// Below every bush lies its stump, which the view plants. The ground that is left there has to be the same as around it.
+void test_bushes() {
+    constexpr uint32_t kLawn = tile(94, 86), kStumps[] = {tile(7, 0), tile(7, 2)};
+    Level level;
+    level.build_room();
+    level.show(Map::kFloor, 8, 8, 6, 4, kLawn);
+    for (int i = 0; i < 2; i++) level.show(Map::kWater, 9 + 2 * i, 9, 2, 2, kStumps[i]);
+    const RoomCells cells = level.read();
+    int grass = 0, other = 0, wrong = 0;
+    for (int at = 0; at < 6 * 4; at++) (matter(cells, CellGrid::kUpper, 8 + at % 6, 8 + at / 6) == Matter::kGrass ? grass : other)++;
+    check(grass == 24 && other == 0, "a lawn goes on below its bushes");
+    for (int row = 0; row < 100; row++) {
+        for (int column = 0; column < Sheet::kColumns; column++) wrong += column + row > 0 && !ground_below(tile(column, row)) && level.sheet.matter(tile(column, row)) != Matter::kNone;
+    }
+    check(wrong == 0, "no tile that is only what grows there says what the ground is made of: " + std::to_string(wrong));
+}
+
 // Most changes of tiles are far away or change no shape, so whether anything has changed at all is found out first.
 void test_marks() {
     Level level;
@@ -392,6 +411,7 @@ int main() {
     test_doors();
     test_liquids();
     test_small_things();
+    test_bushes();
     test_marks();
     test_mines();
     test_trophies();

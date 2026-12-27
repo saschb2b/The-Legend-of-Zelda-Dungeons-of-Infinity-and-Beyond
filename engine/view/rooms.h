@@ -15,6 +15,7 @@
 
 #include "draw/graphics.h"
 #include "view/answers.h"
+#include "view/camera.h"
 #include "view/grit.h"
 #include "view/level.h"
 #include "view/matter.h"
@@ -50,6 +51,12 @@ public:
     void use_leaves(bool leaves);
     bool has_leaves() const { return leaves_; }
     void see_plants_from(const PlantSight& sight) { sight_ = sight; }  // before the first model
+    // The window shows so much more than the game's picture on each side. Under the open sky the next rooms are there, too. Indoors nobody sees anything of
+    // them before he goes there.
+    void see_beside(const TiltedCamera::Sides& more) {
+        beside_ = more;
+        reach_ = TiltedCamera::reach_of(more);
+    }
     // A model that belongs to no room of the game, which stays until clear().
     void show(std::unique_ptr<RoomModel> model);
     // Calls `visit(room)` for all rooms in the picture. Of two rooms the one further north comes first: the walls of the other hide the
@@ -71,6 +78,15 @@ public:
     const RoomModel* next() const { return find(level_.next()); }     // to which the camera is on its way, or nullptr
     int place() const { return level_.floor() * 1000 + level_.here(); }  // another number for every room of the game
     int floor() const { return is_expected_ ? models_.front()->floor : level_.floor(); }
+    // A window that shows more than the game's picture shows the whole of a room that comes or goes. How much light is on what is at a place there, and how
+    // much of that is to be seen at all: the game brings everybody who is in the next room when one sets out for it, and takes those away who are in the old
+    // one when one has arrived, so there they come and go softly on that way. On the way from hall to hall they do so in every window (Passing).
+    struct Shown {
+        float light = 1, there = 1;
+    };
+    Shown shown_at(double x, double y) const;
+    // Whether a place lies beside the game's picture in a room that one is not on the way to. The game draws what is there as well, because it never shows it.
+    bool is_elsewhere(double x, double y) const;
     const Level& level() const { return level_; }
     const Grit& grit() const { return grit_; }  // the noise of all floors
 
@@ -95,6 +111,16 @@ public:
     static bool counts(const RoomModel& room, Props::Group group, Which which) {
         return which == kEvery || group >= Props::kOnUpper || room.relief.tall == (which == kTall);
     }
+    // What rises over the walls of a hall (upper_storey.h) hides all that lies behind it. So the way from one hall to another leads through the dark, and nothing
+    // is ever cut off that has light: what rises in the old one goes out before anything is seen of the new one, and then its black shapes dissolve. Both rooms
+    // hang in the dark, with the passage between them. Of the old one nothing is left when what rises in the new one gets its light.
+    struct Passing {
+        float room = 1;               // how much light there is in a room,
+        float above = 1, around = 1;  // on what rises over its walls, and on the solid stone around it,
+        float rises = 1;              // and how much of what rises is there,
+        static Passing after(double way);  // when so much of the way leads away from it: 0 to 1
+    };
+    static double way(const Level::Room& from, const Level::Room& to, double x, double y);  // of the game's picture with its corner here, from 0 to 1
     // Calls `draw(room, range)` for the scenery of a group whose feet lie between two rows.
     template <typename Draw>
     void each_props(Props::Group group, Which which, double from, double to, Draw&& draw, Props::Kind kind = Props::kBodies) const {
@@ -156,6 +182,8 @@ public:
     bool find_frame(const Door& door, WallFrame& frame) const;  // the piece of a wall that it takes. False if there is none
     // The room and the piece of its wall where something hangs. nullptr if there is no wall.
     const RoomModel* find_hung(const WallPicture& picture, double left, double top, WallFrame& frame) const;
+    // The place between the two flames of a light on a wall of this room whose lamp the game has there. False if it is another lamp.
+    bool find_flames(const RoomModel& room, double x, double y, Vector& between) const;
     // How much of the top edge of a room is a wall, as far as a picture shows it that starts at this place.
     static double closed(const RoomModel& room, double x);
 
@@ -221,6 +249,8 @@ public:
     bool has(int floor, int index) const;            // whether there is one, on any floor
 
 private:
+    static constexpr double kPictureWidth = 256, kPictureHeight = 224;  // the game's
+
     struct SharedMap {
         const RoomModels* models;
         int number;
@@ -230,8 +260,14 @@ private:
     RoomModel* ready(int index) const;
     double find_shade(double x, double y, bool lower, double across, double down) const;
     bool is_still(RoomModel& model, const Level::Room& place, bool changed);
-    bool is_near(double left, double top, double right, double bottom, double margin) const;
+    TiltedCamera::Sides beside(const Level::Room& place) const;   // so far beyond the game's picture it can be seen there,
+    TiltedCamera::Sides land_at(const Level::Room& place) const;  // and for this there has to be land around it
+    bool is_open(int index) const;  // whether it is a room under the open sky
+    bool is_near(const Level::Room& place, double margin) const;
     bool is_shown(const RoomModel& model) const;
+    bool has_neighbour(const RoomModel& room, Relief::Side side) const;
+    void light_up(bool is_first, float passed);
+    void light(RoomModel& room, bool at_once, float passed, float most) const;
     RoomBuilder& builder_of(int index, const Level::Room& place);
     void want(int index, const Level::Room& place, bool whole);
     void fetch(int index, const Level::Room& place);
@@ -270,7 +306,10 @@ private:
     std::unique_ptr<RoomBuilder> early_;              // which is built here before the first update(),
     bool is_expected_ = false;                        // and whether it is among the models
     std::vector<Door> doors_, holes_;           // the ways out of them
-    double x_ = 0, y_ = 0;                      // the upper left corner of the picture
+    double x_ = 0, y_ = 0;                      // the upper left corner of the picture,
+    TiltedCamera::Sides beside_, reach_;        // and what the window shows around it, and how far the floor goes there,
+    bool is_outside_ = false;                   // whether one is under the open sky, or on the way from there or to there
+    std::vector<Level::Room> others_;           // in which other rooms are than those that one is in and goes to
     uint32_t changes_ = 0;                      // of all maps when the models were last compared with them
     uint32_t version_ = 0;                      // of the models,
     uint32_t olds_ = 0;                         // and of which of them are old
@@ -285,6 +324,16 @@ private:
         const RoomModel* room;
         WallFrame frame;
     };
+    struct LampAt {
+        const RoomModel* room;
+        double x, y;
+        uint32_t number() const { return number_of_place(x, y); }
+        bool operator==(const LampAt& other) const { return room == other.room && x == other.x && y == other.y; }
+    };
+    struct Flames {
+        bool any = false;
+        Vector between;
+    };
     struct ShadeAt {
         double x, y, across, down;
         bool lower;
@@ -294,6 +343,7 @@ private:
         }
     };
     mutable Answers<HungAt, Hung, 64> hung_;
+    mutable Answers<LampAt, Flames, 64> flames_;
     mutable Answers<ShadeAt, double, 1024> shades_;
     int serial_ = 0;
     bool leaves_ = true;

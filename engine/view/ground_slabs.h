@@ -5,6 +5,7 @@
 // of their drawing. All are the same body in the end: what lies inside of a few straight sides, with round corners.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -30,11 +31,12 @@ struct Slab {
     float falls_across = 1, falls_down = 1;  // how much of a dome is gone one pixel away from its middle, and four times that two pixels away
     float round = 1;                 // the radius of its corners
     float lift = 0, tilt_across = 0, tilt_down = 0;  // how it lies
-    Paint colour;
+    Paint colour, strip;             // its own, and that of the lighter ones of its kind in its light
     float worn = 0;                  // how much is left of what was carved into it, from 0 to 1
     int grit_x = 0, grit_y = 0;      // where its own uneven numbers begin
     Side ridge{0, 0, 0};             // a line from which it falls off to both sides
     bool is_dark = false;            // whether it is one of the darker ones of its kind
+    bool is_cracked = false;         // whether a hairline runs in from its edge. It lies on `ridge`
     int piece = 0;                   // slabs with the same number are one stone
 };
 
@@ -51,9 +53,13 @@ private:
     void lay_courses(uint8_t kind);
     void lay_scales(uint8_t kind);
     bool shows(uint8_t kind, float left, float top, float right, float bottom) const;
+    // The number of a place on the whole floor (GroundPlan::left), if every pixel has so many of them
+    int column_of(float x, int parts) const { return static_cast<int>(std::floor(x * static_cast<float>(parts))) + ground_.left * parts; }
+    int row_of(float y, int parts) const { return static_cast<int>(std::floor(y * static_cast<float>(parts))) + ground_.top * parts; }
     std::vector<int>& cell(float x, float y);
     uint32_t drawn_at(const Stone& stone) const;
     float open_at(float x, float y) const;
+    int delivery_at(float x, float y, float wide) const;
     Slab make(Stone stone);
     bool is_dark(const Stone& stone) const;
     void share(const Stone& stone, const GroundStyle::Laying& laying, float gap);
@@ -63,6 +69,7 @@ private:
     std::vector<Stone> stones_;                    // where each one lies,
     std::vector<std::vector<int>> cells_;          // and those in each part of the floor
     int columns_ = 0;                              // of these parts
+    uint32_t lightest_[GroundStyle::kKinds] = {};  // of every kind: how its lighter ones are drawn
     NoiseField patches_;                           // where more of them are missing than elsewhere
     std::vector<Slab::Side> sides_;                // of the stone in hand
     std::vector<Slab> slabs_;

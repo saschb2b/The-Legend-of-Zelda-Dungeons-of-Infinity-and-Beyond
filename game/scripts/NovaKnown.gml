@@ -27,10 +27,10 @@ function NovaKnown_Is(word, verb) { return (NovaKnown_Uses()[$ NovaKnown_Key(wor
 // The buttons on the glass of a phone lie elsewhere than those of a controller
 function NovaKnown_Key(word, verb) { return word + (NovaTouch_There() ? " on glass " : " ") + NovaRemap_Key(NovaBinding(verb)); }
 
-// Of oLink, right before Interact() does it
+// Of oLink, right before Interact() does it. A finger on the sign itself has not found the button, and the sign stays for it
 function NovaKnown_CountAction() {
     var word = Interact(true) ?? "";
-    if (word != "") NovaKnown_Count(word, "action");
+    if (word != "" && !NovaTouch_IsOnSign()) NovaKnown_Count(word, "action");
 }
 
 // ---- Beside the saves

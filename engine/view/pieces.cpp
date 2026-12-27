@@ -161,7 +161,7 @@ const Piece kPieceTable[kPieceCount] = {
 };
 
 const Upon kUponTable[kUpons] = {
-    // A potion, salt, bottles and a plate
+    // A potion, a goblet, bottles and a plate
     {125, 8, 1, 2, {Solid::kBall, Matter::kGlass, 1, 8, 1, 1, 3, 16, 0}},
     {126, 8, 1, 2, {Solid::kBall, Matter::kSteel, 1, 6, 2, 2, 2, 11, 0}},
     {117, 14, 1, 2, {Solid::kBall, Matter::kGlass, 2, 8, 0, 0, 3, 12, 0}},

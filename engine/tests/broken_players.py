@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""No file of players ends the game: broken_players.py PROGRAM PACK ORIGINAL [--every 7] [--only WORD] [--keep FOLDER]
+"""No file of players ends the game: broken_players.py PROGRAM PACK ORIGINAL [--every 7] [--only WORD] [--jobs 4] [--keep FOLDER] [--one-picture-in 10] [--limit 1200]
 
 Takes a good file of tests/players and breaks it in some thousand ways: cut off, empty, full of zeros, something else, and then every field of a player
 and of a run once missing and once of another kind. With each the program starts, looks at the players, goes on with the run if there is one, and opens
 the bag, the map and the pause. It has to end by itself, without an error of a script, and whatever it could not read lies beside the new file, also
 that of an earlier start. All of it takes hours, --every 7 half an hour, and the first 66 alone (--first 66), which are whole files, four minutes.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. --keep has a folder for each file that is wrong.
+A program with the sanitizers is slow where a processor draws the pictures: --one-picture-in N draws only some of them, --limit gives each file more time.
 """
 import argparse
 import base64
@@ -18,7 +19,11 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory, last_words  # noqa: E402
 
 GOOD = Path(__file__).resolve().parent / 'players/3.0.0-beta.1/bags'
 STATES = [620, 720, 910, 1200, 1280, 1340, 1460, 1560, 1600]
@@ -104,7 +109,7 @@ def play(given, file, folder, buttons=INPUT):
     earlier.write_text('of an earlier start')
     (folder / 'nova-stage.txt').write_text(''.join(f'{step} state\n' for step in STATES))
     (folder / 'options.ini').write_text('[Display]\r\nHD2D="0"\r\n')
-    done = subprocess.run(['timeout', '60', given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--every-picture', '--fast', '--strict',
+    done = subprocess.run(['timeout', str(given.limit), given.program, '--additions', given.pack, '--saves', folder, '--hidden', *given.pictures, '--fast', '--strict',
                            '--seed', '1', '--screen', '320x240', '--steps', str(STATES[-1] + 2), '--input', buttons, given.original],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if buttons == INPUT and f'[state] {STATES[0]} menu message' in done.stdout:
@@ -112,14 +117,16 @@ def play(given, file, folder, buttons=INPUT):
         return play(given, file, folder, AFTER_THAT)
     (folder / 'log.txt').write_text(done.stdout)
     if done.returncode or done.stdout.count('[state]') < len(STATES):
-        errors = [line for line in done.stdout.splitlines() if line.startswith('error')]
-        return f'ended with {done.returncode}, {(errors or done.stdout.splitlines()[-1:] or ["silent"])[0][:200]}'
+        lines = done.stdout.splitlines()
+        errors = [line[:200] for line in lines if line.startswith('error')]
+        return f'ended with {done.returncode}, ' + '\n    '.join(errors[:1] or last_words(lines, 1) or ['silent'])
     if earlier.read_bytes() != b'of an earlier start' or (kept.exists() and kept.read_bytes() != file):
         return 'a file that it could not read is gone'
     return ''
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('program', type=Path)
     parser.add_argument('pack', type=Path)
@@ -127,21 +134,24 @@ def main():
     parser.add_argument('--every', type=int, default=1)
     parser.add_argument('--first', type=int)
     parser.add_argument('--only', default='')
+    parser.add_argument('--jobs', type=int, default=1, help='games at once')
     parser.add_argument('--keep', type=Path)
+    parser.add_argument('--one-picture-in', type=int, help='the graphics chip draws one of so many pictures, and not all')
+    parser.add_argument('--limit', type=int, default=300, help='seconds for a file')
     given = parser.parse_args()
+    given.pictures = ['--one-picture-in', str(given.one_picture_in)] if given.one_picture_in else ['--every-picture']
     good = GOOD.read_bytes()
     files = [('the good one', good), *whole_files(good), *wrong_fields(good)]
     files = [file for file in files if given.only in file[0]][:given.first][::given.every]
     wrong = 0
-    with tempfile.TemporaryDirectory() as place:
-        for number, (name, file) in enumerate(files):
-            folder = Path(place) / str(number)
-            mistake = play(given, file, folder)
+    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(given.jobs) as pool:
+        folders = [Path(place) / str(number) for number in range(len(files))]
+        for (name, _), folder, mistake in zip(files, folders, pool.map(lambda file, folder: play(given, file[1], folder), files, folders)):
             if mistake:
                 wrong += 1
                 print(f'{name}: {mistake}', flush=True)
                 if given.keep:
-                    shutil.copytree(folder, given.keep / str(number), dirs_exist_ok=True)
+                    shutil.copytree(folder, given.keep / folder.name, dirs_exist_ok=True)
             shutil.rmtree(folder)
     print(f'{len(files)} files, {wrong} wrong')
     return 1 if wrong else 0

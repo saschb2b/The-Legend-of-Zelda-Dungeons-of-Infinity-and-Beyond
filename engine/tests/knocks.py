@@ -15,6 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 FLOORS = 13
 LONGEST = 60000  # steps
 SOUNDS = {'nothing': None, 'stone': 'Sound_NovaKnock', 'hollow': 'Sound_NovaKnock_Hollow'}
@@ -63,6 +66,7 @@ def strokes(text, seed):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('program')
     parser.add_argument('pack')

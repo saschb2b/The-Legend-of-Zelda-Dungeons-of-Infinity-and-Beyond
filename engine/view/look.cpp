@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/fire_shadows.h"
 #include "view/flora.h"
+#include "view/lamp_shade.h"
 #include "view/matter.h"
 #include "view/plant_page.h"
 #include "view/plants.h"
@@ -11,21 +13,36 @@
 #include "view/rooms.h"
 #include "view/shader_tools.h"
 #include "view/snow.h"
+#include "view/window_light.h"
 
 namespace beyond {
 
-void Look::put_lamps() const {
-    float places[4 * Lamps::kMost], colours[4 * Lamps::kMost];
+void Look::put_lamps(Lamps::Floors floors, const Lamp* other) const {
+    float places[4 * Lamps::kMost], colours[4 * Lamps::kMost], beside[Lamps::kMost] = {}, hides[Lamps::kMost] = {}, spills[Lamps::kMost] = {};
+    const Lamps& lamps = frame_.lighting.lamps();
+    int weakest = 0;
+    for (int i = 1; i < Lamps::kMost; i++) weakest = lamps.at(i).sum() < lamps.at(weakest).sum() ? i : weakest;
     for (int i = 0; i < Lamps::kMost; i++) {
-        const Lamp& lamp = frame_.lighting.lamps().at(i);
+        const Lamp& lamp = other && i == weakest ? *other : lamps.at(i);
         const float place[4] = {lamp.x, lamp.y, lamp.z, 1 / lamp.reach};
-        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum() <= 0 ? 0.0f : !lamp.flame ? 1.0f : lamp.pair ? 3.0f : 2.0f};
+        // With a flame, or two, and beside that whole number how strongly it burns: so its mirror in water does as it does.
+        const float burns = 0.4f * std::clamp(lamp.burns - 1, -1.0f, 1.0f);
+        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum() <= 0 ? 0.0f : lamp.broad ? 0.5f : !lamp.flame ? 1.0f : (lamp.pair ? 3.0f : 2.0f) + burns};
+        if (lamp.flame && &lamp != other) {
+            const LampShade::Fallen fallen = frame_.fires.fallen(i, floors);
+            beside[i] = fallen.beside(frame_.moving.taken(i, floors));
+            hides[i] = fallen.still;
+            spills[i] = (1 - frame_.lighting.room_at(static_cast<double>(lamp.x), static_cast<double>(lamp.y)).open) * std::clamp(3 * fallen.still - 1.3f, 0.0f, 0.85f);
+        }
         std::copy_n(place, 4, places + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);
     }
     const TiltedCamera::Way eye = frame_.camera.eye();
     put(graphics_, "LampAt", places);
     put(graphics_, "LampColour", colours);
+    put(graphics_, "Beside", beside);
+    put(graphics_, "Hides", hides);
+    put(graphics_, "Spills", spills);
     put(graphics_, "KeyFrom", frame_.lighting.sun().from);
     put(graphics_, "KeyShine", frame_.lighting.sun().shine);
     put(graphics_, "KeyBack", frame_.lighting.sun().back);
@@ -70,10 +87,13 @@ void Look::put_room(const Lighting::Room& room, float present) const {
     put(graphics_, "Present", present);
     put_returned(room.index, 1);
     put_tone(room.tone);
-    put_sunlight(room);
+    put_sunlight(room, present);
     put(graphics_, "Nets", mood.nets);
-    // In the dark every corner has to be found that the flat picture shows.
-    put(graphics_, "Between", {room.walls ? mood.walls : 0.0f, mood.corner + (0.9f - mood.corner) * (1 - room.open), mood.thrown, 0.6f - 0.45f * room.open});
+    // In the dark every corner has to be found that the flat picture shows. Without walls only what moves keeps light of lamps from a floor (fire_shadows.h), and everything
+    // else that of lamps that do so (roaming_shade.h).
+    if (room.walls) put(graphics_, "Between", {mood.walls, mood.corner + (0.9f - mood.corner) * (1 - room.open), mood.thrown});
+    else put(graphics_, "Between", {shaders_.have_all() && (frame_.moving.has_any() || frame_.fires.roaming().has_any()) ? 1.0f : 0.0f, 1, 0});
+    put(graphics_, "FromFires", {room.from_fires(), room.main_from_fires()});
 }
 
 void Look::put_returned(int room, float share) const {
@@ -82,7 +102,12 @@ void Look::put_returned(int room, float share) const {
     put(graphics_, "Burns", taken.burns ? 1.0f : 0.0f);
 }
 
-void Look::put_sunlight(const Lighting::Room& room) const {
+void Look::put_falling(RoomWindow::Style style) const {
+    const WindowLight& falls = light_through(style);
+    put(graphics_, "Falling", {frame_.time / 100000, falls.water, falls.spread, falls.fades / 100});
+}
+
+void Look::put_sunlight(const Lighting::Room& room, float present) const {
     constexpr float kMain = 0.94f;  // of the main light
     const Sunlight& light = room.sunlight;
     const bool is_broad = light.wide > 0, has_sun = light.has_sun();
@@ -96,9 +121,11 @@ void Look::put_sunlight(const Lighting::Room& room) const {
     put(graphics_, "Pane", {static_cast<float>(light.style), shape.half, shape.tall, static_cast<float>(light.count)});
     constexpr float kSway = 0.021f;  // of leaves in a quiet air
     put(graphics_, "Stir", frame_.time * kSway);
+    put_falling(light.style);
     if (!has_sun) return;
     const float far = std::sqrt(light.across * light.across + light.down * light.down + 1);
-    put(graphics_, "Sun", room.sun);
+    put(graphics_, "Sun", room.sun * present);
+    put(graphics_, "OnWarm", light_through(light.style).on_warm);
     put(graphics_, "SunWay", {-light.across / far, -light.down / far, 1 / far});
     float places[4 * Sunlight::kMost] = {}, turns[4 * Sunlight::kMost] = {};
     for (int i = 0; i < light.count; i++) {
@@ -121,6 +148,16 @@ void Look::put_ways(const RoomModel& room) const {
     const Lighting::Room& light = frame_.lighting.room(room.index);
     const Mood& mood = light.mood;
     put(graphics_, "Ways", {mood.clouds, std::min(mood.wind, 1.0f), light.rain ? 1.0f : room.snows ? -2.0f : -room.keeps()});
+}
+
+// In a dark room one sees less in the floor, and a window as bright as its glass is.
+void Look::put_polish(const RoomModel& room, bool upper) const {
+    const Lighting::Room& light = frame_.lighting.room(room.index);
+    const GroundStyle::Carries& carries = room.ground[upper].carries;
+    RoomWindow window;
+    window.style = light.sunlight.style;
+    const float panes = light.sunlight.has_sun() && !window.is_above() ? carries.panes * light.glass : 0;
+    put(graphics_, "Polish", {carries.things * (0.4f + 0.6f * light.open), carries.flames * (0.4f + 0.6f * light.open), panes, carries.rain});
 }
 
 void Look::put_wind() const {
@@ -177,7 +214,7 @@ void Look::put_plants() const {
 int Look::picture(Props::Kind kind) const { return kind == Props::kPlants && frame_.plants.canvas() ? frame_.plants.canvas() : frame_.flat; }
 
 void Look::put_patterns() const {
-    constexpr const char* kNames[] = {"Noise", "Grain", "Leaves"};
+    constexpr const char* kNames[] = {"Noise", "Grain", "Leaves", "Bark"};
     for (int i = 0; i < ShaderSet::kPatterns; i++) {
         put_texture(graphics_, kNames[i], shaders_.pattern(static_cast<ShaderSet::Pattern>(i)), Graphics::kFiltered | Graphics::kRepeated);
     }
@@ -188,7 +225,7 @@ void Look::put_flat(Atlas::Place place, Density density) const {
     const Area area = atlas.area(place);
     put(graphics_, "Flat", {atlas.x, atlas.y, static_cast<float>(area.x), static_cast<float>(area.y)});
     put(graphics_, "FlatSize", {static_cast<float>(area.width) - 0.5f, static_cast<float>(area.height) - 0.5f});
-    put(graphics_, "Canvas", {1.0f / Atlas::kCanvasWidth, 1.0f / static_cast<float>(atlas.canvas_height()), density.across, density.down});
+    put(graphics_, "Canvas", {1.0f / static_cast<float>(atlas.canvas_width()), 1.0f / static_cast<float>(atlas.canvas_height()), density.across, density.down});
     put(graphics_, "Fine", atlas.fine > 1 ? 1.0f : 0.0f);
 }
 
@@ -199,6 +236,8 @@ void Look::put_scenery() const {
     put(graphics_, "Own", 0.0f);
     put(graphics_, "ScreenHue", Colour{});
     put_flat(Atlas::kScenery, frame_.density);
+    const Area own = frame_.atlas.area(Atlas::kScenery), over = frame_.atlas.area(Atlas::kOverhead);
+    put(graphics_, "Over", {static_cast<float>(over.x - own.x), static_cast<float>(over.y - own.y)});
 }
 
 void Look::put_lean() const {
@@ -226,6 +265,19 @@ void put_plant_colours(Graphics& graphics, int floor, bool snows) {
     // White blossoms are gone in winter. Their place is that of the snow (Leaves::add_clump).
     for (int i = 0; i < 3 && snows; i++) std::copy(std::begin(kSnowOnLeaves[i]), std::end(kSnowOnLeaves[i]), colours + (kWhiteColours * kColoursOfPlant + i) * 4);
     put(graphics, "Colours", colours);
+    // Wood and what lies on it: in its furrows, on its plates and on their edges, moss, the ground at its foot, and lichen
+    constexpr struct {
+        Colour colour;
+        Matter::Kind like;
+    } kWood[] = {{{0.228f, 0.160f, 0.108f}, Matter::kWood}, {{0.700f, 0.495f, 0.297f}, Matter::kWood}, {{0.985f, 0.778f, 0.495f}, Matter::kWood},
+                 {{0.275f, 0.375f, 0.135f}, Matter::kLeaves}, {{0.150f, 0.118f, 0.092f}, Matter::kWood}, {{0.560f, 0.610f, 0.500f}, Matter::kWood}};
+    float wood[3 * std::size(kWood)], *next = wood;
+    const Tone tone = tone_of(floor);
+    for (const auto& [colour, like] : kWood) {
+        const Colour there = toned(tone, colour, like);
+        for (const float value : {there.red, there.green, there.blue}) *next++ = value;
+    }
+    put(graphics, "Wood", wood);
 }
 
 void put_tone(Graphics& graphics, const Tone& tone) {

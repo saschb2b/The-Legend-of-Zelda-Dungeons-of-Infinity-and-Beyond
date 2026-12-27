@@ -60,6 +60,7 @@ private:
     Rain rain_;
     Rings rings_;
     bool draws_rings_ = false;            // the shader does that, all but the smallest one
+    Quality quality_ = Quality::kSmallest;
     Dice dice_;
     std::vector<Rain::Body> bodies_;      // in this picture. The first one is the player
     bool falls_ = false, stands_still_ = false;

@@ -11,14 +11,16 @@
 //                                 _Lantern() says how large its flame is, from 0 to 1
 //   NovaVista_Draw(view)          a struct: x, y, z the point in the middle, tilt and away of the camera, width and height that are seen
 //                                 there. play how far it is on its way to the game's camera, whose picture has its corner at play_x, play_y
-//                                 and is play_wide and play_high times smaller than the screen. storm how hard it rains, wait the steps
-//                                 until lightning strikes and strikes whether it does now, clouds how many hang between the towers of the
-//                                 castle and veil how much of them is before the camera, first and last (the sharp rows), blur, swift
-//                                 whether everything flies by or the menu lies over it, time. name_x, name_y the middle of our logo in
-//                                 parts of the picture and name_wide, name_high half its size: no window of the castle is lit behind it
+//                                 of the rooms, and in the window at play_left, play_top, where it is play_wide and play_high large. storm
+//                                 how hard it rains, wait the steps until lightning strikes and strikes whether it does now, clouds how many
+//                                 hang between the towers of the castle and veil how much of them is before the camera, first and last (the
+//                                 sharp rows), blur, swift whether everything flies by or the menu lies over it, time. name_x, name_y the
+//                                 middle of our logo in parts of the picture and name_wide, name_high half its size: no window of the castle
+//                                 is lit behind it
 //   NovaVista_Show(x, y, w, h)    in a Draw event
-//   NovaVista_Expect(w, h, long)  a new adventure begins at this place. Makes a part of what the game's first picture there needs, which it shows so
-//                                 large, for about so many milliseconds. Gives whether something is missing
+//   NovaVista_Cover(surface, alpha)  the same for a surface as large as the glass, over all of that, also behind the buttons of a phone
+//   NovaVista_Expect(w, h, long, x, y)  a new adventure begins at this place. Makes a part of what the game's first picture there needs, which it shows
+//                                 so large and there in the window, for about so many milliseconds. Gives whether something is missing
 function NovaVista_OpenFor(W, H){ return true; }
 function NovaVista_Close(){}
 function NovaVista_OpenWall(open){}
@@ -29,7 +31,8 @@ function NovaVista_Hero(X, Y, Light){}
 function NovaVista_Lantern(){ return 0; }
 function NovaVista_Draw(view){}
 function NovaVista_Show(X, Y, W, H){}
-function NovaVista_Expect(W, H, Long){ return false; }
+function NovaVista_Cover(surface, alpha){}
+function NovaVista_Expect(W, H, Long, X, Y){ return false; }
 
 // How large the game will show its rooms
 function NovaVista_Rooms() {
@@ -44,8 +47,8 @@ function NovaVista_Open() {
 
 // For every picture in which not much moves. Then the flight into the game never has to wait. In the dark there is more time
 function NovaVista_Prepare(dark = false) {
-    var shown = NovaVista_Rooms();
-    return NovaVista_Expect(shown.w, shown.h, dark ? 12 : 3);
+    var shown = NovaVista_Rooms(), part = NovaTouch_Part();
+    return NovaVista_Expect(shown.w, shown.h, dark ? 12 : 3, part[0] + shown.x, part[1] + shown.y);
 }
 
 // Where the hero waits. From there the game lets him walk to the north into its first picture (oIntro)
@@ -111,7 +114,7 @@ function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_u
 // more it takes in
 function NovaVista_Look(x, y, z, tilt, lens = 1.6, seen = global.NovaScreen) {
     var away = 792;
-    return {x: x, y: y - away * dsin(tilt), z: z - away * dcos(tilt), tilt: tilt, away: away, width: (seen.right - seen.left) * lens, height: (seen.bottom - seen.top) * lens,
+    return {x: x, y: y - away * dsin(tilt), z: z - away * dcos(tilt), tilt: tilt, away: away, width: (seen.right - seen.left) * lens, height: (seen.bottom - seen.top) * lens, up: 0,
         eye_y: y, eye_z: z, lens: lens, play: 0, storm: 1, wait: -1, strikes: 0, clouds: 0, veil: 0, first: 0.12, last: 1, blur: global.NovaHDBlur / 10, time: 0,
         name_x: 0, name_y: 0, name_wide: 0, name_high: 0};
 }

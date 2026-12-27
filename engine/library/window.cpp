@@ -24,6 +24,17 @@ Value choice(Call&) { return has_windows(); }
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
 
+// How much of what scripts draw on is lost to a notch or to round corners: left, top, right, bottom. A phone's buttons may leave them only a part of it.
+Value edges(Call& call) {
+    const TouchScreen& screen = call.engine().window.touch_screen();
+    const TouchControls::Part now = call.engine().input.touch.game();
+    const Ref<Array> found = call.memory().make_array();
+    for (const int lost : {screen.left - now.x, screen.top - now.y, screen.right - (screen.width - now.x - now.width), screen.bottom - (screen.height - now.y - now.height)}) {
+        found->values.push_back(std::max(0, lost));
+    }
+    return found;
+}
+
 Value window_set_fullscreen(Call& call) {
     call.engine().window.set_full_screen(call.yes(0));
     return {};
@@ -84,6 +95,7 @@ const Function window_functions[] = {
     {"window_set_showborder", 1, 1, do_nothing},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},
+    {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
     {"NovaWindow_SetHdr", 2, 2, set_hdr},
     {"NovaWindow_Smooth", 0, 0, smooth},

@@ -23,17 +23,21 @@ struct Rig {
     OpenGL gl;
     bool ready = false;
 
-    explicit Rig(const char* turn) {
+    explicit Rig(const char* turn, int width = kWidth, int height = kHeight) {
         SDL_setenv("BEYOND_TURN", turn, 1);
         WindowSettings settings;
         settings.title = "test";
-        settings.width = kWidth;
-        settings.height = kHeight;
+        settings.width = width;
+        settings.height = height;
         settings.full_screen = false;
-        settings.hidden = true;
+        settings.hidden = settings.has_alpha = true;
         std::string error;
         ready = window.open(settings, error) && screen.start(window, error) && gl.load(Window::find_function) == nullptr;
         check(ready, std::string("a window that is turned by ") + turn + ": " + error);
+        constexpr uint32_t kAlphaBits = 0x0D55;
+        int alpha = 0;
+        if (ready) gl.GetIntegerv(kAlphaBits, &alpha);
+        check(alpha > 0, "the window has an alpha");
     }
     ~Rig() {
         screen.stop();
@@ -41,13 +45,13 @@ struct Rig {
     }
 
     // A dark red picture with the mark.
-    void draw() {
+    void draw(float alpha = 1) {
         gl.Disable(gl::kScissorTest);
-        gl.ClearColor(0.2f, 0, 0, 1);
+        gl.ClearColor(0.2f, 0, 0, alpha);
         gl.Clear(gl::kColourBuffer);
         gl.Enable(gl::kScissorTest);
         gl.Scissor(kLeft, kHeight - kTop - kSide, kSide, kSide);
-        gl.ClearColor(1, 1, 1, 1);
+        gl.ClearColor(1, 1, 1, alpha);
         gl.Clear(gl::kColourBuffer);
     }
     void spoil_window() {
@@ -57,14 +61,22 @@ struct Rig {
         gl.Clear(gl::kColourBuffer);
     }
 
+    // What is in one of them, the lowest row first.
+    std::vector<uint8_t> look_into(uint32_t framebuffer) {
+        const int width = window.pixel_width(), height = window.pixel_height();
+        std::vector<uint8_t> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+        gl.BindFramebuffer(gl::kFramebuffer, framebuffer);
+        gl.PixelStorei(gl::kPackAlignment, 1);
+        gl.ReadPixels(0, 0, width, height, gl::kRgba, gl::kByte, pixels.data());
+        return pixels;
+    }
+
     // Looks for the mark in what the display gets, and gives the place in the picture where a finger on it would be.
     void find_mark(const std::string& name) {
         const int width = window.pixel_width(), height = window.pixel_height();
-        std::vector<uint8_t> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
-        gl.BindFramebuffer(gl::kFramebuffer, 0);
-        gl.ReadPixels(0, 0, width, height, gl::kRgba, gl::kByte, pixels.data());
+        const std::vector<uint8_t> pixels = look_into(0);
         double across = 0, down = 0;
-        int count = 0, others = 0;
+        int count = 0, others = 0, clear = 0;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 const uint8_t* pixel = &pixels[4 * (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x))];
@@ -75,10 +87,12 @@ struct Rig {
                 } else if (pixel[0] != 51 || pixel[1] != 0 || pixel[2] != 0) {
                     others++;
                 }
+                clear += pixel[3] != 255;
             }
         }
         check_same(count, kSide * kSide, name + ", size of the mark");
         check_same(others, 0, name + ", pixels of another colour");
+        check_same(clear, 0, name + ", pixels through which others shine");
         if (count == 0) return;
         float x = static_cast<float>(across / count / width), y = static_cast<float>(down / count / height);
         window.finger_to_picture(x, y);
@@ -91,6 +105,7 @@ void check_turn(const char* turn) {
     const std::string name = std::string("turned by ") + turn;
     Rig rig(turn);
     if (!rig.ready) return;
+    rig.screen.keep(true);
     rig.screen.begin();
     rig.draw();
     const Pixels pixels = rig.screen.read();
@@ -105,7 +120,7 @@ void check_turn(const char* turn) {
     check_same(red_and_green(kLeft - 1, kTop), 51000, name + ", the one before");
     check_same(red_and_green(kLeft, kTop + kSide), 51000, name + ", the one below");
 
-    rig.screen.show(true);
+    rig.screen.show();
     rig.find_mark(name);
     for (int i = 0; i < 2; i++) {
         rig.spoil_window();
@@ -113,10 +128,84 @@ void check_turn(const char* turn) {
         rig.find_mark(name + ", shown again");
     }
     // The next picture does not find anything of the old one in its way.
+    rig.screen.keep(false);
     rig.screen.begin();
     rig.draw();
-    rig.screen.show(false);
+    rig.screen.show();
     rig.find_mark(name + ", next picture");
+}
+
+// A display that is faster than the game gets each picture several times. All of them are the same, whatever the driver has in the window, and nothing
+// shines through one. The second one was a copy out of the window once. On a Radeon with Windows 11 it came back brighter, and the title flickered white.
+// A driver that copies well would hide that. So the window is spoilt before each of them is shown, and whoever takes a picture out of it is found anywhere.
+void check_repeated() {
+    Rig rig("0");
+    if (!rig.ready) return;
+    constexpr float kHalf = 0.5f;
+    for (int i = 0; i < 2; i++) {
+        const std::string name = i == 0 ? "a picture that is shown again" : "one after another that was not";
+        rig.screen.keep(true);
+        rig.screen.begin();
+        const uint32_t canvas = rig.screen.framebuffer();
+        check(canvas != 0, name + " is drawn beside the window");
+        rig.draw(kHalf);
+        rig.screen.keep(false);
+        rig.screen.begin();
+        check_same(rig.screen.framebuffer(), canvas, name + " stays there until it is shown");
+        rig.spoil_window();
+        rig.screen.show();
+        rig.find_mark(name);
+        for (int again = 0; again < 3; again++) {
+            rig.spoil_window();
+            check(rig.screen.show_again(), name + ", again");
+            rig.find_mark(name + ", again");
+        }
+        rig.screen.begin();
+        check_same(rig.screen.framebuffer(), 0u, "one that is not shown again goes right into the window");
+        rig.draw(kHalf);
+        rig.screen.show();
+        rig.find_mark("one that is not shown again");
+        check(!rig.screen.show_again(), "and nobody shows the one before it");
+    }
+    // Before the first picture of the game there is nothing to see. That is black, and not what happens to be in the window.
+    for (const bool keeps : {false, true}) {
+        rig.spoil_window();
+        rig.screen.keep(keeps);
+        rig.screen.begin();
+        rig.screen.clear();
+        rig.screen.show();
+        const std::vector<uint8_t> pixels = rig.look_into(0);
+        size_t black = 0;
+        for (size_t i = 0; i < pixels.size(); i += 4) black += pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0 && pixels[i + 3] == 255;
+        check_same(black, pixels.size() / 4, "black pixels where nobody draws");
+    }
+}
+
+// On its way to the display a large picture loses nothing: every column has a red of its own and every row a green, with other ones beside it.
+void check_every_pixel() {
+    constexpr int kWide = 2560, kHigh = 1440;
+    Rig rig("0", kWide, kHigh);
+    if (!rig.ready) return;
+    rig.screen.keep(true);
+    rig.screen.begin();
+    rig.gl.Enable(gl::kScissorTest);
+    const auto draw_line = [&](int at, bool is_row) {
+        const float light = static_cast<float>(at * 101 % 256) / 255;
+        rig.gl.ColorMask(!is_row, is_row, 1, 1);
+        rig.gl.ClearColor(light, light, 0, 1);
+        if (is_row) rig.gl.Scissor(0, at, kWide, 1);
+        else rig.gl.Scissor(at, 0, 1, kHigh);
+        rig.gl.Clear(gl::kColourBuffer);
+    };
+    for (int x = 0; x < kWide; x++) draw_line(x, false);
+    for (int y = 0; y < kHigh; y++) draw_line(y, true);
+    rig.gl.ColorMask(1, 1, 1, 1);
+    const std::vector<uint8_t> drawn = rig.look_into(rig.screen.framebuffer());
+    check(drawn[4 * 7] == 7 * 101 % 256 && drawn[4 * 7 * kWide + 1] == 7 * 101 % 256, "the lines of a large picture");
+    rig.screen.show();
+    check(rig.look_into(0) == drawn, "a large picture comes to the window as it was drawn");
+    rig.spoil_window();
+    check(rig.screen.show_again() && rig.look_into(0) == drawn, "and so it does when it is shown again");
 }
 
 // How bright one of the three colours of a pixel is that a display with HDR gets, in candelas for a square metre.
@@ -180,7 +269,7 @@ void check_hdr() {
         check_near(candelas(dark, 2, kHeight - 2, 0), 0, "what is no number");
         rig.screen.begin();
         rig.draw();
-        rig.screen.show(false);
+        rig.screen.show();
         check(!rig.screen.show_again(), "there is nobody to show it again");
         rig.find_mark("a picture for HDR in the window");
     }
@@ -203,10 +292,10 @@ void check_choice() {
         const WidePixels light = rig.screen.read_light();
         if (light.width == kWidth && light.height == kHeight) check_near(candelas(light, kLeft + 1, kTop + 1, 0), wanted, what);
         else check(false, what + ": a picture");
-        rig.screen.show(false);
+        rig.screen.show();
     };
     expect(false, HdrChoice::kNowhere, "a display without HDR");
-    rig.screen.show(false);
+    rig.screen.show();
     HdrDisplay display;
     display.on = true;
     display.white = 230;
@@ -224,7 +313,7 @@ void check_choice() {
     expect(false, HdrChoice::kPossible, "the player wants no HDR");
     choice.wanted = true;
     expect(false, HdrChoice::kPossible, "nothing changes in the middle of a picture");
-    rig.screen.show(false);
+    rig.screen.show();
     expect_white(230, "but with the next one");
 }
 
@@ -234,7 +323,7 @@ void check_not_kept() {
     check(!rig.screen.show_again(), "there is nothing to show again at the beginning");
     rig.screen.begin();
     rig.draw();
-    rig.screen.show(false);
+    rig.screen.show();
     check(!rig.screen.show_again(), "a picture that was not kept cannot be shown again");
 }
 
@@ -244,6 +333,8 @@ int main(int, char**) {
     show_nothing();
     for (const char* turn : {"0", "90", "180", "270"}) check_turn(turn);
     check_not_kept();
+    check_repeated();
+    check_every_pixel();
     check_hdr();
     check_choice();
     SDL_Quit();

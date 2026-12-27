@@ -9,7 +9,9 @@ varying vec2 place;
 uniform vec4 Kind;      // which of them, the time, how far a ring is empty, whether a hole has a grate, whether somebody holds up what the rays
                         // come from (1) or it is free (2), and whether a carpet lies aside or how wide a shaft or a rise is for its height
 uniform vec3 Shine;
-uniform vec2 Cast;      // for a carpet: how much of each of the two shadows is of its own light
+uniform vec2 Cast;      // for a carpet: how much of each of the two shadows is of its own light. In the best qualities every lamp has shadows of its own (fire_shadows.h):
+uniform vec4 CastBy;    // which of four it is,
+uniform float Second;   // and whether these are the last ones
 uniform vec4 OnFloor;   // and where it lies on their canvas
 uniform sampler2D Shadow;
 #ifdef HDR
@@ -52,6 +54,10 @@ void main() {
         much = edge(wide - soft, wide + soft, abs(way.x)) * up * up * smoothstep(0.0, 0.05, place.y) * (1.0 + 0.7 * exp(place.y * -7.0));
         vec2 there = Kind.w > 0.5 ? place.yx : place;
         if (Cast.x + Cast.y > 0.0) much *= 1.0 - min(dot(texture2D(Shadow, OnFloor.xy + there * OnFloor.zw).gb, Cast) * 1.2, 1.0);
+#ifdef FULL
+        there = OnFloor.xy + there * OnFloor.zw;
+        if (dot(CastBy, vec4(1.0)) > 0.0) much *= 1.0 - dot(clamp(texture2D(Shadow, vec2((there.x + Second) * 0.5, 0.2666667 + there.y * 0.5)) * 2.0, 0.0, 1.0), CastBy);  // as kept_there has it on the floor
+#endif
     } else if (Kind.x < 3.5) {
         // It is high up, so that its edge is soft. A grate has as many bars as those of the sewers (floor_light_shaders.h).
         vec2 bars = 0.22 + 0.78 * smoothstep(0.05, 0.15, abs(fract(way * 2.0) - 0.5));
@@ -76,7 +82,7 @@ void main() {
         much = 1.0;
     } else if (Kind.x < 7.5) {
         much = (exp(far * far * -60.0) + 0.26 * exp(far * far * -8.0)) * edge(0.75, 1.0, far);
-    } else {
+    } else if (Kind.x < 8.5) {
         // Slabs of stone that go in under the wall, smaller the further they are away. The fire is behind them, and the wall's edge above
         // them stays dark.
         float deep = up * (1.0 + 0.9 * up) * 2.7, across = way.x * (1.9 + 1.2 * up) + 0.5 * mod(floor(deep), 2.0);
@@ -84,6 +90,11 @@ void main() {
         float open = mix(0.80, 1.0, smoothstep(0.30, 0.62, up)), lit = smoothstep(0.05, 0.80, up), aside = way.x / open;
         much = edge(0.45, 1.0, abs(aside)) * smoothstep(0.0, 0.12, up) * edge(0.74, 0.96, up) * (0.10 + 1.25 * lit * lit * (1.0 - 0.45 * aside * aside)) * (0.55 + 0.45 * seams);
         shine *= mix(vec3(0.90, 0.46, 0.24), vec3(1.0, 1.06, 1.25), lit);
+    } else {
+        // The outline of the hole itself (blow_open in rampart_stones.cpp): narrow at its foot, where a sill stays light, and widest below the lintel, from
+        // which a stone hangs.
+        float side = abs(way.x), bulge = (up - 0.66) / 0.185, wide = 0.57 + 0.37 * exp(-bulge * bulge), top = mix(0.87, 0.95, smoothstep(0.24, 0.30, side));
+        much = edge(wide - 0.12, wide, side) * smoothstep(0.03, 0.18, up) * edge(top - 0.06, top, up);
     }
     vec3 light = brighter(shine * much, 1.45, step(3.5, Kind.x));  // but not what lies on a floor
 #ifdef HDR
@@ -102,12 +113,13 @@ uniform vec4 Veil;      // the light that swallows the picture from that place o
 uniform vec3 VeilEdge;  // from where to where it ends, in the same measure, and how bright it is in the middle of all this
 uniform vec4 Squares;   // how many squares there are across and down, how far four of them have become one, and how far the picture has fallen into them
 uniform vec3 Gone;      // how many of them have gone out, how deep their edges are, and how far each has only one colour
+uniform vec2 Shown;     // the size of the picture, in pixels of the game
 float away = 0.0, spread = 0.0;  // from the middle: 0 in the light and 1 where it ends
 float falls = 0.0, lit = 1.0;    // how far this place has fallen into a square, and how much light that has
 vec3 stays = vec3(1.0);          // so much of the light
 // The furthest go out first, and each a little before or after those beside it.
 float light_of(vec2 one, vec2 middle) {
-    float near = 1.0 - min(length(middle * vec2(256.0, 224.0)) / 190.0, 1.0);
+    float near = 1.0 - min(length(middle * Shown) / 190.0, 1.0);
     float gone = clamp(Gone.x * 2.2 - 0.85 * near - 0.35 * fract(dot(one, vec2(0.7549, 0.5698))), 0.0, 1.0);
     return 1.0 - gone * gone;
 }
@@ -119,7 +131,7 @@ vec2 seen_from(vec2 at) {
     spread = length(way * Spot.zw);
     away = smoothstep(1.0 - Outside.w, 1.0, spread);
     if (Squares.w <= 0.0) return at;
-    vec2 far = way * vec2(256.0, 224.0), fine = way * Squares.xy, wide = fine * 0.5, one = floor(fine), four = floor(wide);
+    vec2 far = way * Shown, fine = way * Squares.xy, wide = fine * 0.5, one = floor(fine), four = floor(wide);
     vec2 of_one = (one + 0.5) / Squares.xy, of_four = (four + 0.5) * 2.0 / Squares.xy;
     float pixels = length(far);
     falls = Squares.w * smoothstep(11.0, 19.0, pixels);

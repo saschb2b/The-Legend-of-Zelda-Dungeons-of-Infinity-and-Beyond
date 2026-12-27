@@ -96,7 +96,7 @@ GroundPlan GroundPieces::plan() {
     GroundPlan plan;
     plan.columns = kCount * kTiles;
     plan.rows = kTiles;
-    plan.number = 1;
+    plan.number = plan.whole = 1;
     plan.drawn.assign(static_cast<size_t>(plan.width() * plan.height()), 0xff000000);
     plan.grounds.resize(plan.drawn.size());
     for (size_t at = 0; at < plan.grounds.size(); at++) plan.grounds[at] = static_cast<uint8_t>(Style::kPieces + at % static_cast<size_t>(plan.width()) / kSide);

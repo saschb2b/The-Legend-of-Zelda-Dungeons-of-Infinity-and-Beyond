@@ -6,7 +6,7 @@
 //   page.show(text);                                 as often as the text changes, only if there is something to say
 //   page.draw(window, safe, now);                    in every picture
 //   page.finish(); … draw … while (!page.settled())  the bar runs to its end, and the text goes
-//   page.draw(window, safe, now, darkness);          over the first pictures of the game, then page.draw_dark(window, 1 - …);
+//   page.draw(window, safe, now, darkness, name);    over the first pictures of the game, whose title goes on where the page ends
 //   page.stop();
 #pragma once
 
@@ -40,11 +40,9 @@ public:
 
     // The framebuffer that stands for the window from now on. It has to be bound.
     void set_canvas(uint32_t framebuffer) { graphics_.set_window_framebuffer(framebuffer); }
-    // Into the framebuffer that is bound. `safe` is the part of the window that no notch covers, `now` seconds of any clock, and
-    // `darkness` from 0 to 1 how much of the dark is there in which the game begins.
-    void draw(Size window, const Area& safe, double now, float darkness = 0);
-    // Only the dark, over whatever is there.
-    void draw_dark(Size window, float darkness);
+    // Into the framebuffer that is bound. `safe` is the part of the window that no notch covers, `now` seconds of any clock. `darkness` from 0 to 1 is how
+    // dark the place is behind the name. With 1 there is only the name over whatever was there before, and `name` says how much of that is left.
+    void draw(Size window, const Area& safe, double now, float darkness = 0, float name = 1);
 
 private:
     // One of the two pictures. It is kept as it was, because every size of the window needs another texture.

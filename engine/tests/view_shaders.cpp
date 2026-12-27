@@ -11,9 +11,11 @@
 #include <string>
 #include <vector>
 
+#include "core/stopwatch.h"
 #include "data/game.h"
 #include "draw/drawing.h"
 #include "draw_context.h"
+#include "shares_of_lamps.h"
 #include "system_checks.h"
 #include "view/heights.h"
 #include "view/kinds.h"
@@ -24,6 +26,7 @@
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
+#include "view/solids.h"
 #include "view/wall_courses.h"
 
 using namespace beyond;
@@ -192,6 +195,24 @@ void test_other_choice(Graphics& graphics) {
     check(!shaders.are_missing(), "nothing is missing if nobody wants it any more");
 }
 
+// How long somebody has waited for shaders says how slow the driver is. What goes by while another one needs the time does not, nor what goes by while the
+// player is in another app.
+void test_pause(Graphics& graphics) {
+    constexpr double kWhile = 0.1;  // seconds
+    const auto rest = [] {
+        for (const double end = Stopwatch::now() + kWhile; Stopwatch::now() < end;) {}
+    };
+    ShaderSet shaders(graphics);
+    shaders.ask_for(Quality::kBest);
+    shaders.work();
+    rest();
+    check(shaders.work() && shaders.waited() >= kWhile, "what goes by between two portions is waiting");
+    shaders.pause();
+    const double before = shaders.waited();
+    rest();
+    check(shaders.work() && shaders.waited() == before, "but not after a pause");
+}
+
 // On the way from one quality to a better one only what is different has to be translated.
 void test_shared(Graphics& graphics) {
     ShaderSet shaders(graphics);
@@ -310,6 +331,50 @@ void test_painted(Graphics& graphics, Quality quality) {
         check(seen > 10 && std::abs(beside - seen) * 8 <= seen, name + "beside a lamp it is as bright as the game's picture, about: " + std::to_string(beside) + " and " + std::to_string(seen));
     }
     for (const int one : {texture, target, structure}) graphics.remove_texture(one);
+}
+
+// A shade takes light from what is below it, from one corner to the next as much as they say, whichever shader draws it: what rises over the walls of a hall
+// has its own one in the lighter qualities, and the solid stone around that gets lost in the dark (WallMass::lose_in_the_dark).
+void test_shade(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 8;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas;
+    canvas.width = canvas.height = 1;
+    canvas.rgba = {200, 40, 40, 255};  // which a shade has nothing of
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide);
+    std::vector<Corner> corners;
+    for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(0, 0, y < 0 ? 0 : 255, Matter::kShade), 0, 0});
+    }
+    const int mesh = graphics.add_mesh(corners.data(), 1);
+    const Graphics::Settings before = graphics.settings();
+    for (const ShaderSet::Kind kind : {ShaderSet::kBody, ShaderSet::kStorey}) {
+        if (!shaders.has(kind)) continue;
+        graphics.set_target(target);
+        graphics.clear(0xffffffff);
+        graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+        graphics.set_blending(true);
+        graphics.set_blend_factors(2, 6, 1, 2);
+        graphics.set_shader(shaders[kind]);
+        put(graphics, "Canvas", {1, 1, 1, 1});
+        graphics.draw_mesh(mesh, 0, 1, texture);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        bool is_right = true;
+        std::string seen;
+        for (int row = 0; row < kSide; row++) {
+            uint8_t pixel[4];
+            graphics.read(target, {kSide / 2, row, 1, 1}, pixel);
+            const int left = static_cast<int>(255 * (1 - (row + 0.5) / kSide));
+            for (int i = 0; i < 3; i++) is_right = is_right && std::abs(pixel[i] - left) <= 3;
+            seen += " " + std::to_string(pixel[0]);
+        }
+        check(is_right, "in quality " + std::to_string(static_cast<int>(quality) + 1) + (kind == ShaderSet::kStorey ? " a shade over a storey" : " a shade over a body") + " takes as much light as it says:" + seen);
+    }
+    graphics.set_settings(before);
+    graphics.remove_block(mesh);
+    for (const int one : {texture, target}) graphics.remove_texture(one);
 }
 
 // The more light falls on something, the brighter it is, whatever part of its colours it keeps (Family::own). And red never turns white in it.
@@ -513,14 +578,19 @@ int main(int count, char** arguments) {
         Drawing drawing;
         if (count > 1 && !load_game(std::string(arguments[1]) + "/game/pictures.droid", game, error)) return printf("%s\n", error.c_str()), 1;
         if (!(count > 1 ? drawing.start(game, test::find, error) : drawing.graphics.start(test::find, error))) return printf("%s\n", error.c_str()), 1;
+        test_pause(drawing.graphics);
         test_other_choice(drawing.graphics);
         test_shared(drawing.graphics);
         for (int quality = 0; quality < kQualities; quality++) test_waiting(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_shade(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_strong_light(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_shadow_above(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_shares(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_taken(drawing.graphics, static_cast<Quality>(quality));
+        test_behind_walls();
         for (int quality = 0; quality < kQualities; quality++) test_snow(drawing.graphics, static_cast<Quality>(quality));
         test_place(drawing);
         if (count > 1) drawing.stop();

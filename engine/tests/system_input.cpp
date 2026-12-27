@@ -10,8 +10,7 @@ namespace {
 constexpr int kB = 32769, kA = 32770;  // as the game calls gp_face1 and gp_face2. On a controller that nobody knows A is the lower button
 
 void send_text(const char* text) {
-    SDL_Event event{};
-    event.type = SDL_TEXTINPUT;
+    SDL_Event event = make_event(SDL_TEXTINPUT);
     SDL_strlcpy(event.text.text, text, sizeof event.text.text);
     SDL_PushEvent(&event);
 }
@@ -166,8 +165,7 @@ void check_any_key(Program& program) {
 }
 
 void send_finger(Uint32 type, SDL_FingerID finger, float x, float y) {
-    SDL_Event event{};
-    event.type = type;
+    SDL_Event event = make_event(type);
     event.tfinger.fingerId = finger;
     event.tfinger.x = x;
     event.tfinger.y = y;
@@ -175,8 +173,7 @@ void send_finger(Uint32 type, SDL_FingerID finger, float x, float y) {
 }
 
 void send_mouse(Uint32 type, Uint8 button, int x, int y) {
-    SDL_Event event{};
-    event.type = type;
+    SDL_Event event = make_event(type);
     if (type == SDL_MOUSEMOTION) {
         event.motion.x = x;
         event.motion.y = y;
@@ -190,8 +187,7 @@ void send_mouse(Uint32 type, Uint8 button, int x, int y) {
 }
 
 void send_wheel(int turns) {
-    SDL_Event event{};
-    event.type = SDL_MOUSEWHEEL;
+    SDL_Event event = make_event(SDL_MOUSEWHEEL);
     event.wheel.y = turns;
     SDL_PushEvent(&event);
 }
@@ -216,6 +212,7 @@ void check_pointers(Program& program) {
         program.step();
         check(pointers.released(0, number) && !pointers.down(0, Pointers::kAny), name + " released");
     }
+    check(program.input.clicks(), "a click was the last thing that somebody has pressed");
     program.step();
     send_wheel(1);
     program.step();
@@ -228,7 +225,7 @@ void check_pointers(Program& program) {
     send_key(SDL_SCANCODE_A, true);
     send_key(SDL_SCANCODE_A, false);
     program.step();
-    check(!program.input.mouse_in_use(), "the hand is at the keyboard");
+    check(!program.input.mouse_in_use() && !program.input.clicks(), "the hand is at the keyboard");
 
     // The first touch brings up the buttons for the screen and is nothing else. From then on the game has 640 x 360 pixels in the
     // middle of the window, and its places count from there.
@@ -520,8 +517,7 @@ void check_other_device(Program& program) {
     check(controllers.pressed(0, kSelect) && input.touch.shown(), "and the buttons stay in hand");
     program.step();
     check(!input.keyboard.down(kEscape) && input.keyboard.released(kEscape) && !controllers.down(0, kSelect), "only once");
-    SDL_Event again{};
-    again.type = SDL_KEYDOWN;
+    SDL_Event again = make_event(SDL_KEYDOWN);
     again.key.keysym.scancode = SDL_SCANCODE_AC_BACK;
     again.key.repeat = 1;
     SDL_PushEvent(&again);
@@ -871,8 +867,7 @@ void check_controller_and_touch(Program& program) {
 }
 
 void send_window(SDL_WindowEventID what) {
-    SDL_Event event{};
-    event.type = SDL_WINDOWEVENT;
+    SDL_Event event = make_event(SDL_WINDOWEVENT);
     event.window.event = static_cast<Uint8>(what);
     SDL_PushEvent(&event);
 }
@@ -953,8 +948,7 @@ void check_focus(Program& program) {
     send_window(SDL_WINDOWEVENT_MINIMIZED);
     program.step();
     check(program.window.visible(), "a hidden window cannot be minimised");
-    SDL_Event end{};
-    end.type = SDL_QUIT;
+    SDL_Event end = make_event(SDL_QUIT);
     SDL_PushEvent(&end);
     program.step();
     check(program.window.closing(), "the player closes the window");
@@ -974,8 +968,7 @@ void check_phone() {
     std::string error;
     if (!window.open(settings, error)) return check(false, "a window: " + error);
     const auto happens = [&](Uint32 type, SDL_WindowEventID what = SDL_WINDOWEVENT_NONE) {
-        SDL_Event event{};
-        event.type = type;
+        SDL_Event event = make_event(type);
         event.window.event = static_cast<Uint8>(what);
         SDL_PushEvent(&event);
     };

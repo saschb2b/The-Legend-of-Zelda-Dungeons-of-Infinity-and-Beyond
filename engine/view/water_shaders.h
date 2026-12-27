@@ -62,7 +62,9 @@ attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 uniform float Floor;
 uniform vec3 EyeAt;
+uniform float Fades;    // how much of it is gone with each pixel of its height
 varying vec3 shown;     // where that has it
+varying float left;     // how much of it is there
 varying float faces;    // above 0: that shows this side of it, and the water does, too
 void main() {
     vec4 real = gm_Matrices[4] * vec4(in_Position, 1.0);
@@ -70,16 +72,18 @@ void main() {
     vec3 normal = vec3(aside, sqrt(max(1.0 - dot(aside, aside), 0.0))), below = vec3(EyeAt.xy, Floor * 2.0 - EyeAt.z);
     gl_Position = gm_Matrices[4] * vec4(in_Position.xy, Floor * 2.0 - in_Position.z, 1.0);
     shown = vec3((real.xy + real.w) * 0.5, real.w);
+    left = 1.0 - (in_Position.z - Floor) * Fades;
     faces = min(dot(normal, normalize(EyeAt - in_Position)), dot(normal, normalize(below - in_Position)));
 }
 )";
 constexpr const char* kWallMirroredFragment = R"(
 varying vec3 shown;
+varying float left;
 varying float faces;
 uniform sampler2D gm_BaseTexture;
 void main() {
     vec2 at = shown.xy / shown.z, edge = min(at, 1.0 - at);
-    float there = smoothstep(0.0, 0.03, min(edge.x, edge.y)) * smoothstep(0.01, 0.04, faces);
+    float there = smoothstep(0.0, 0.03, min(edge.x, edge.y)) * smoothstep(0.01, 0.04, faces) * clamp(left, 0.0, 1.0);
     gl_FragColor = vec4(texture2D(gm_BaseTexture, clamp(at, 0.01, 0.99)).rgb * 1.25, 1.0) * there;
 }
 )";
@@ -467,6 +471,7 @@ vec4 flames_in(vec3 at) {
     for (int i = 0; i < 8; i++) {
         if (LampColour[i].a < 1.5) continue;
         vec2 eye = EyeAt.xy - LampAt[i].xy, way = at.xy - LampAt[i].xy, along = normalize(eye);
+        float burns = 1.0 + 2.5 * (fract(LampColour[i].a + 0.5) - 0.5);
         float high = max(LampAt[i].z - at.z, 1.0), down = dot(way, along) - length(eye) * high / (high + EyeAt.z - at.z), across = dot(way, vec2(-along.y, along.x));
         if (abs(across) > 20.0 || down < -20.0 || down > 110.0) continue;
         float gone = smoothstep(-4.0, 60.0, down), apart = 3.6 + max(down, 0.0) * 0.225;
@@ -481,7 +486,7 @@ vec4 flames_in(vec3 at) {
             off.y += off.x * off.x * 0.06 * (own.x - 0.35);
             off /= vec2(mix(4.4, 1.8, gone) * (0.40 + own.y * own.w + 0.35 * own.x), mix(1.35, 0.95, gone));
             float far = dot(off, off), much = (1.0 - smoothstep(0.0, 1.0, far)) * (0.62 + 0.38 * sin(turn)) * exp(-0.026 * max(down, 0.0)) * smoothstep(-20.0, -4.0, down);
-            sum += vec4(LampColour[i].rgb / LampColour[i].r + vec3(0.0, 0.10, 0.08) * (1.0 - far), 1.0) * (0.75 * much * min(LampColour[i].r, 1.0) * min(body, depth * 2.0));
+            sum += vec4(LampColour[i].rgb / LampColour[i].r + vec3(0.0, 0.10, 0.08) * (1.0 - far), 1.0) * (0.75 * much * burns * min(LampColour[i].r / burns, 1.0) * min(body, depth * 2.0));
         }
     }
     return sum;

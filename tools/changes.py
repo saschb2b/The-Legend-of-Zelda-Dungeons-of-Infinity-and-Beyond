@@ -1,6 +1,7 @@
 """beyond.py check: looks at what has changed in this checkout, runs what that needs, and says what is right, wrong or was left out.
 
 What a change needs stands in one table, the section `checks` of docs/GUIDE.md."""
+import contextlib
 import fnmatch
 import json
 import os
@@ -17,10 +18,10 @@ import clang
 import guide
 import rooms
 import small_tests as small
-from shared import BUILD, ROOT, Problem, build, fingerprint, git, heavy, lock, original, shared, slot
+from shared import BUILD, PLAYED, ROOT, Problem, alone_in, build, fingerprint, git, heavy, lock, note_down, original, shared, slot
 
 OUT = BUILD / 'check'
-GAME = ('engine', 'game', ':!*.md')  # what the program is made of
+GAME = ('engine', 'game', ':!*.md')  # what the program and its small tests are made of
 WITH_GAME = ('library_files', 'library_system')  # tests that need the original game and no recordings
 GITHUB = (('Clang 18', 'clang++', 'strict'), ('GCC 13', 'g++', 'strict-gcc'))  # the compilers of .github/workflows/ci.yml, each with its folder in build/
 
@@ -184,7 +185,7 @@ def check_cost(since):
 
 
 def check_tour(since):
-    done = heavy([sys.executable, ROOT / 'engine/tools/tour.py'], limit=1800, capture=True)
+    done = heavy([sys.executable, ROOT / 'engine/tools/tour.py'], limit=7200, capture=True, kind='long')  # a quarter of an hour alone, an hour among others
     return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
 
 
@@ -217,17 +218,18 @@ def check_cases(since):
         raise LeftOut('the recordings of GameMaker\'s player are not here (engine/docs/TESTS.md)')
     command = [sys.executable, ROOT / 'engine/tools/check.py', '--reference', place, '--program', BUILD / 'beyond', '--with=--interpret', '--keep', OUT / 'cases',
                '--jobs', '4', 'language', 'lists', 'probe', 'trace', 'tour', 'walk']
-    done = heavy(command, limit=3600, capture=True, environment={'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'})
+    done = heavy(command, limit=3600, capture=True, kind='long', environment={'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'})
     return done.returncode == 0, last(done.stdout, 30 if done.returncode else 1), done.stdout
 
 
-# In the order in which they are told, with the folders that they depend on. Those that build and those that play run beside each other.
+# In the order in which they are told, with the folders that they depend on. Those that play and those that play for long begin when the program is built, beside
+# each other and beside its tests. Each of these kinds has one place for all of it, and so has a build with its tests.
 CHECKS = {
     'diff': (check_diff, ('.',)), 'clang': (check_clang, ('engine',)), 'python': (check_python, ('.',)), 'shell': (check_shell, ('*.sh',)), 'build': (check_build, GAME),
-    'names': (check_names, GAME), 'tests': (check_tests, GAME), 'strict': (check_strict, GAME), 'same': (check_same, GAME), 'twice': (check_twice, GAME), 'cost': (check_cost, GAME), 'tour': (check_tour, GAME),
-    'rules': (check_rules, GAME), 'gallery': (check_gallery, GAME), 'cases': (check_cases, GAME),
+    'names': (check_names, PLAYED), 'tests': (check_tests, GAME), 'strict': (check_strict, GAME), 'same': (check_same, PLAYED), 'twice': (check_twice, PLAYED), 'cost': (check_cost, GAME), 'tour': (check_tour, PLAYED),
+    'rules': (check_rules, GAME), 'gallery': (check_gallery, PLAYED), 'cases': (check_cases, GAME),
 }
-FIRST, BUILDING = ('diff', 'clang', 'python', 'shell', 'build'), ('tests', 'strict')
+FIRST, BUILDING, LONG = ('diff', 'clang', 'python', 'shell'), ('build', 'tests', 'strict'), ('tour', 'gallery', 'cases')
 
 
 def needed(files):
@@ -239,6 +241,13 @@ def needed(files):
             if look and look not in looks:
                 looks.append(look)
     return [name for name in CHECKS if name in names], looks
+
+
+def left_to_github(names):
+    """What takes long and GitHub does all the same is not done on a PC that several share. Gives back the others, and what to say."""
+    if 'strict' not in names or not git('config', 'beyond.common'):
+        return names, []
+    return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds their common branch with both compilers. `check strict` does it here.']
 
 
 def run(names, since, again):
@@ -253,14 +262,17 @@ def run(names, since, again):
         with speak:
             print(f'{verdict:9} {name:8} {seconds:5.0f} s  ' + '\n             '.join(lines), flush=True)
 
+    def was_right(name):
+        return not again and noted().get(name) == fingerprint(CHECKS[name][1])
+
     def one(name):
         check, folders = CHECKS[name]
         now, start = fingerprint(folders), time.monotonic()
-        if not again and noted().get(name) == now:
+        if was_right(name):
             done[name] = 'right'
             return tell(name, 'right', 0, ['nothing has changed since it was right'])
         try:
-            if done.get('build', 'right') != 'right' and folders == GAME:
+            if done.get('build', 'right') != 'right' and folders in (GAME, PLAYED):
                 raise LeftOut('the build failed')
             right, lines, log = check(since)
         except (LeftOut, Problem) as reason:
@@ -269,15 +281,50 @@ def run(names, since, again):
         done[name] = 'left out' if right is None else 'right' if right else 'wrong'
         same = right and fingerprint(folders) == now
         with speak:  # read again, because another `check` may run beside this one
-            notes.write_text(json.dumps({**noted(), name: now if same else ''}))
+            note_down(notes, json.dumps({**noted(), name: now if same else ''}))
         tell(name, done[name], time.monotonic() - start, lines)
 
     for name in FIRST:
         if name in names:
             one(name)
-    lanes = [[name for name in names if name not in FIRST and (name in BUILDING) == builds] for builds in (True, False)]
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(lambda lane: [one(name) for name in lane], lanes))
+    others, built = [name for name in names if name not in FIRST], threading.Event()
+    if 'build' not in others:
+        built.set()
+
+    def play(line, names):
+        """All of these in one place, for which one waits much longer on a busy PC than for a check"""
+        built.wait()
+        new = [name for name in names if not was_right(name)]
+        for name in names:
+            if name not in new:
+                one(name)
+        if {'cost', 'gallery'} & {*new} and done.get('build', 'right') == 'right':  # they compare. Nothing is built in the place of a game
+            from before import program
+            with contextlib.suppress(Problem):  # which they tell themselves
+                program(since)
+        with slot(line) if new else contextlib.nullcontext():
+            for name in new:
+                one(name)
+
+    def build_all(names):
+        """The program and its tests in one place, then `strict`, which takes one itself for each of its compilers: nobody waits for more of somebody else."""
+        ours = [name for name in names if name != 'strict']
+        is_new = not all(map(was_right, ours))
+        try:
+            with alone_in(BUILD) if is_new else contextlib.nullcontext(), slot('build') if is_new else contextlib.nullcontext():
+                for name in ours:
+                    one(name)
+                    built.set()
+        finally:
+            built.set()  # or nobody else would ever begin
+        if 'strict' in names:
+            one('strict')
+
+    with ThreadPoolExecutor(3) as pool:
+        lanes = [pool.submit(play, 'short', [name for name in others if name not in BUILDING + LONG]), pool.submit(play, 'long', [name for name in others if name in LONG]),
+                 pool.submit(build_all, [name for name in others if name in BUILDING])]
+        for lane in lanes:
+            lane.result()
     return done
 
 
@@ -285,12 +332,15 @@ def main(names, since=None, again=False, everything=False):
     since = base(since)
     files = changed(since)
     wanted, looks = needed(files)
+    wanted, said = left_to_github(wanted)
     if names or everything:
-        wanted, looks = [name for name in CHECKS if name in names or everything], []
-    print(f'{len(files)} files changed since {git("log", "-1", "--format=%h %s", since)[:80]}', *filter(None, [behind(since)]), sep='\n')
+        wanted, said, looks = [name for name in CHECKS if name in names or everything], [], []
+    print(f'{len(files)} files changed since {git("log", "-1", "--format=%h %s", since)[:80]}', *filter(None, [behind(since)]), *said, sep='\n')
     if not wanted:
         print('That needs no check.' if files else 'If the work has been merged already, name the commit before it with --base.')
         return 0
+    if os.environ.get('HAS_PLACE'):
+        print('All of this keeps the place in which it was started. Without one it takes a place for a build with its tests and gives it back.')
     print('runs', *wanted, flush=True)
     done = run(wanted, since, again)
     wrong, left = [[name for name in wanted if done.get(name) == verdict] for verdict in ('wrong', 'left out')]

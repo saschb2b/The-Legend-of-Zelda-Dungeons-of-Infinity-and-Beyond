@@ -119,12 +119,16 @@ if(HeatDo){
 
 	draw_clear_alpha(c_black, 0);
 
+	//The game loses its first column and leaves the last one black. The HD-2D view shows all of them, and only the first one stands still:
+	//the shimmer takes every place from a little further left
+	var _whole = NovaHD_On();
+	gpu_set_blendenable(false);
 	shader_set(shd_mosaic);
 		shader_set_uniform_f(uMosaic_Size, HeatIndex);
-		gpu_set_blendenable(false);
-		draw_surface_part(application_surface, 289, 0, 1023, 896, 0, 0);
-		gpu_set_blendenable(true);
+		draw_surface_part(application_surface, 289, 0, 1023, 896, _whole ? 1 : 0, 0);
 	shader_reset();
+	if(_whole) draw_surface_part(application_surface, 288, 0, 1, 896, 0, 0);
+	gpu_set_blendenable(true);
 
 
 	surface_reset_target();

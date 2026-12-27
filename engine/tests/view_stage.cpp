@@ -56,7 +56,9 @@ void test_stage() {
     check(stage.lights.size() == 1 && stage.lights[0].name == 3 && stage.lights[0].lamp.z == -14 && stage.lights[0].lamp.casts,
           "a light stands over the floor of its place, and one without light is none");
     stage.add(5, {10, 20, 0}, 8, 60, {1, 0.5f, 0.2f}, 0, Stage::kShadesOfThings);
-    check(!stage.lights[0].lamp.on_scenery && stage.lights[1].lamp.casts && stage.lights[1].lamp.on_scenery, "one in a wall gets no shadow of the wall");
+    check(!stage.lights[0].lamp.on_scenery && stage.lights[1].lamp.casts && stage.lights[1].lamp.on_scenery && !stage.lights[1].lamp.enters, "what one stands on throws no shadow");
+    stage.add(6, {10, 20, 0}, 8, 60, {1, 0.5f, 0.2f}, 0, Stage::kThroughWalls);
+    check(stage.lights[2].lamp.casts && stage.lights[2].lamp.enters, "and nothing of a wall does in what comes through its door");
     stage.step_back(0.4f);
     stage.step_back(0.2f);
     check(stage.back == 0.4f, "the room steps back as far as one of them wants");
@@ -163,6 +165,15 @@ void test_hole() {
     check(hole.inside(168, 73) == 0, "whoever stands before a hole is not in it");
     check(hole.inside(168, 60) == 12 && hole.inside(168, 40) == 32, "but behind the wall's foot, deeper and deeper");
     check(hole.inside(150, 60) == 0 && hole.inside(186, 60) == 0, "and beside it there is only the wall");
+    // He goes in with a pixel and a half in a step. The game's own circle takes him from the player only 20 pixels further.
+    constexpr double kStep = 1.5, kTakes = 20;
+    double before = 0, most = 0;
+    for (double deep = 0; deep < kTakes; deep += kStep) {
+        most = std::max(most, Door::dark_in_hole(deep) - before);
+        before = Door::dark_in_hole(deep);
+    }
+    check(Door::dark_in_hole(0) == 0 && most < 0.2, "he gets dark on his way in, and not at once");
+    check(Door::dark_in_hole(kTakes / 2 + kStep) == 1, "and is as dark as the hole long before nobody sees him any more");
 }
 
 // What it needs of the picture around its middle is 40 pixels wide and 50 high at this size.

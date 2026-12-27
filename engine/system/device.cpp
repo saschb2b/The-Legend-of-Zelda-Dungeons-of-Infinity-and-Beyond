@@ -18,6 +18,8 @@
 #elif defined(__SWITCH__)
 #include <malloc.h>
 #include <switch.h>
+#elif defined(__linux__)
+#include <unistd.h>
 #endif
 
 #if defined(__ANDROID__)
@@ -46,18 +48,25 @@ std::string plain(const std::string& text) {
 
 #if defined(__ANDROID__)
 
+// What Java has given, if nothing went wrong there.
+std::string take_text(JNIEnv* java, jobject given) {
+    const bool is_right = !java->ExceptionCheck();
+    java->ExceptionClear();
+    const jstring text = is_right ? static_cast<jstring>(given) : nullptr;
+    const char* const letters = text ? java->GetStringUTFChars(text, nullptr) : nullptr;
+    const std::string result = letters ? letters : "";
+    if (letters) java->ReleaseStringUTFChars(text, letters);
+    java->DeleteLocalRef(text);
+    return result;
+}
+
 // Everything else in this class of Android's may be about a single phone, so only these are asked for.
 std::string build_of_android(const char* type_name, const char* field_name) {
     const Activity activity;
     JNIEnv* const java = activity.java;
     const jclass type = java->FindClass(type_name);
     const jfieldID field = type ? java->GetStaticFieldID(type, field_name, "Ljava/lang/String;") : nullptr;
-    const jstring text = field ? static_cast<jstring>(java->GetStaticObjectField(type, field)) : nullptr;
-    const char* const letters = text ? java->GetStringUTFChars(text, nullptr) : nullptr;
-    const std::string result = letters ? letters : "";
-    if (letters) java->ReleaseStringUTFChars(text, letters);
-    java->ExceptionClear();
-    java->DeleteLocalRef(text);
+    const std::string result = take_text(java, field ? java->GetStaticObjectField(type, field) : nullptr);
     java->DeleteLocalRef(type);
     return result;
 }
@@ -223,8 +232,27 @@ bool has_little_memory() {
 int memory_in_use() {
 #if defined(__SWITCH__)
     return static_cast<int>(mallinfo().arena >> 20);
+#elif defined(__linux__)
+    // Its pages: all, and those that are in memory now
+    long all = 0, taken = 0;
+    FILE* const file = fopen("/proc/self/statm", "r");
+    if (file && fscanf(file, "%ld %ld", &all, &taken) != 2) taken = 0;
+    if (file) fclose(file);
+    return static_cast<int>(taken * (sysconf(_SC_PAGESIZE) / 1024) / 1024);
 #else
     return 0;
+#endif
+}
+
+KnownEnd known_end() {
+#if defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID find = activity.find("lastEnd", "()Ljava/lang/String;");
+    const std::string said = take_text(activity.java, find ? activity.java->CallObjectMethod(activity.self, find) : nullptr);
+    const std::string word = said.substr(0, said.find(' '));
+    return {word == "-" ? std::string() : word, said.substr(std::min(word.size() + 1, said.size()))};
+#else
+    return {};
 #endif
 }
 

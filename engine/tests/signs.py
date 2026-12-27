@@ -15,6 +15,9 @@ from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 ROOM = ['2 play 0', '16 floor 10', '199 safe', '200 room 7', '206 bare', '212 clear', '217 place 60 50']  # there Link stands with his lamp, far from all of it
 BELOW = 110
 KEPT = 0.4
@@ -86,6 +89,7 @@ def spots(places):
 
 
 def main():
+    fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     words.add_argument('program')
     words.add_argument('pack')

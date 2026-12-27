@@ -1,11 +1,13 @@
 // What the anonymous statistics hear of the game: where the player is, and what happens there. The table in docs/STATISTICS.md has every event, what
 // it says and what it is good for. NovaStatistics.gml asks the player.
 //
-// All of this only looks. Before a yes nothing is told, and in a program that sends nothing never. How smoothly a place ran, how long the player was
-// there and when all of it is sent is the business of the program (engine/app/statistics.h).
+// All of this only looks, and nothing is told after a no or in a program that sends nothing. Nor does telling mean sending: how smoothly a place ran, how
+// long the player was there, when all of it is sent, and that it waits on the device until somebody has answered, is the business of the program
+// (engine/app/statistics.h).
 //
 //   NovaTell_Step()       in every step of the title, the menu and the game: finds out by itself where the player is, and what goes on there
 //   NovaTell_Hurt(who)    right before something takes hearts: an object, or a word. The last one has ended the adventure
+//   NovaTell_Forget()     somebody has said no
 //   all others            once, where it happens
 //
 // Names are those of the game, never one that somebody has typed. Numbers that could tell one player from the others are told in steps.
@@ -14,7 +16,15 @@ global.NovaTell = {place: "", spot: undefined, started: false, hurt: "", sells: 
     arena: undefined};
 global.NovaTellFloors = ["forest", "castle", "basement", "prison", "catacombs", "sewers", "village", "lanmola", "ruins", "temple", "mines", "moldorm", "fortress", "agahnim"];
 
-function NovaTell_On() { return global.NovaStatistics == true && beyond_statistics() && !NovaBench_Runs(); }
+function NovaTell_On() { return (global.NovaStatistics ?? true) && beyond_statistics() && !NovaBench_Runs(); }
+
+// After a no. Whoever says yes later in this start is known from then on, with its beginning
+function NovaTell_Forget() {
+    var tell = global.NovaTell;
+    tell.place = "";
+    tell.spot = undefined;
+    tell.started = false;
+}
 
 function NovaTell_Event(name, data) { beyond_tell(global.NovaTell.place, name, data); }
 
@@ -113,6 +123,14 @@ function NovaTell_Place() {
 
 // ---- What happens in the menu
 
+// What the player's hands are on right now. The same gamepad can come as one in this start and as keys in the next, and somebody who has typed to get
+// to the menu may take a gamepad for the game
+function NovaTell_Control() {
+    if (NovaTouch_There()) return global.NovaTouchWish.way == 1 ? "touch-stick" : "touch-pad";
+    if (NovaPad_Expected() || input_profile_get() == "gamepad") return ["", "nintendo", "xbox", "playstation", "steam"][NovaPad_Family()];
+    return NovaMouse_Clicks() ? "mouse" : "keys";
+}
+
 // Once in a start of the program, with the first menu: until then nobody has had to press anything
 function NovaTell_Start() {
     global.NovaTell.started = true;
@@ -122,14 +140,15 @@ function NovaTell_Start() {
         if (since >= 0) days = days < 0 ? since : min(days, since);
         adventures += NovaPlayer_Stat(i, Stat.GamesPlayed);
     }
-    var control = "keys";
-    if (NovaTouch_There()) control = global.NovaTouchWish.way == 1 ? "touch-stick" : "touch-pad";
-    else if (NovaPad_Expected() || input_profile_get() == "gamepad") control = ["", "nintendo", "xbox", "playstation", "steam"][NovaPad_Family()];
+    var device = beyond_device();
     NovaTell_Event("start", {
         days: NovaTell_Days(days),
         adventures: NovaTell_Count(adventures),
-        seconds: NovaTell_Time(beyond_device().seconds),
-        control: control,
+        before: device.last_end,
+        seconds: NovaTell_Time(device.seconds),
+        shaders: NovaTell_InSteps(device.shader_time, [0, 1, 2, 3, 5, 10, 20, 30, 60, 120, 300]),
+        drawn: NovaTell_InSteps(device.picture_time, [0, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 100]),
+        control: NovaTell_Control(),
         picture: global.NovaHDView ? ["auto", "low", "medium", "high", "best"][global.NovaHDQuality] : "flat",
         blur: global.NovaHDBlur,
         vibration: global.NovaVibration
@@ -140,7 +159,7 @@ function NovaTell_Adventure(draft) {
     if (!NovaTell_On()) return;
     var gear = ["none", "rupees", "slot", "heart", "shield", "rod", "orbs", "antidote"];
     NovaTell_Event("adventure", {hero: NovaTell_Word(NovaCharacter_Name(draft.character)), bonus: gear[draft.bonus],
-        challenges: NovaTell_Preset(draft.challenges), level: NovaChallenges_Level(draft.challenges)});
+        challenges: NovaTell_Preset(draft.challenges), level: NovaChallenges_Level(draft.challenges), control: NovaTell_Control()});
 }
 
 function NovaTell_Continue() {

@@ -7,6 +7,7 @@ uniform vec4 u_Colour;  // and how much light is in it
 uniform vec3 u_To;      // where a shaft ends, and how far a button is down
 uniform vec3 u_Sign;    // the light of the sign above
 
+float square(float x) { return x * x; }  // pow(x, 2.0) is undefined where x is below 0
 float there(float far) { return clamp(0.5 - far / u_Knob.z, 0.0, 1.0); }
 
 vec3 picture(vec2 place) { return texture2D(gm_BaseTexture, clamp(place, 0.02, 0.98)).rgb; }
@@ -32,7 +33,7 @@ void main() {
         seen = vec4(0.0, 0.0, 0.0, 0.62 * (1.0 - smoothstep(0.35, 1.0, far)));
     } else if (u_Knob.x < 1.5) {
         at.y *= 1.35;
-        float far = length(at), ring = exp(-pow((far - radius * 0.80) / (radius * 0.09), 2.0));
+        float far = length(at), ring = exp(-square((far - radius * 0.80) / (radius * 0.09)));
         float facing = clamp(-at.y / max(far, 0.01), -1.0, 1.0);
         vec3 rubber = vec3(0.055, 0.050, 0.065) * (0.7 + around) + around * ring * (0.10 + 0.16 * max(facing, 0.0));
         rubber *= 0.35 + 0.65 * smoothstep(radius * 0.20, radius * 0.55, far);
@@ -43,7 +44,7 @@ void main() {
         vec2 off = at - to * along;
         float side = (off.x * to.y - off.y * to.x) / length(to) / radius;
         float round_by = sqrt(max(1.0 - side * side, 0.0));
-        vec3 steel = vec3(0.60, 0.60, 0.68) * (0.16 + 0.55 * round_by * around) + 0.75 * around * exp(-pow((side + 0.30) / 0.17, 2.0)) + 0.18 * exp(-pow((side - 0.55) / 0.12, 2.0));
+        vec3 steel = vec3(0.60, 0.60, 0.68) * (0.16 + 0.55 * round_by * around) + 0.75 * around * exp(-square((side + 0.30) / 0.17)) + 0.18 * exp(-square((side - 0.55) / 0.12));
         seen = vec4(steel * (0.35 + 0.65 * smoothstep(0.0, 0.5, along)), there(length(off) - radius));
     } else if (u_Knob.x < 3.5) {
         vec2 on = at / radius;
@@ -60,7 +61,7 @@ void main() {
         float far = length(flat_at) / radius;
         // The collar
         float over = (far - 0.86) / 0.14, facing = -flat_at.y / max(length(flat_at), 0.01);
-        vec3 brass = vec3(0.86, 0.62, 0.28) * (0.22 + around * (0.50 + 0.45 * facing * over)) + vec3(1.0, 0.88, 0.62) * around * 0.55 * exp(-pow((over - 0.35 * facing) / 0.28, 2.0));
+        vec3 brass = vec3(0.86, 0.62, 0.28) * (0.22 + around * (0.50 + 0.45 * facing * over)) + vec3(1.0, 0.88, 0.62) * around * 0.55 * exp(-square((over - 0.35 * facing) / 0.28));
         brass *= 0.35 + 0.65 * smoothstep(-1.0, -0.45, over);
         seen = vec4(brass, there(length(flat_at) - radius));
         // The glass in it, which stands out as long as nobody presses it

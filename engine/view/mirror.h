@@ -1,6 +1,6 @@
 // What stands on a floor, upside down below its feet, for floors that mirror: water, puddles and polished stone. The shader of the
-// relief mixes it into them. There is one picture for each of the two floors, side by side on one canvas, and below them only the walls at water, which
-// polished stone does not show. Indoors it fades with the height of a
+// relief mixes it into them. There is one picture for each of the two floors, side by side on one canvas, and below them only the walls: all of them at
+// water, and at a floor that carries light what is close to it. Indoors it fades with the height of a
 // thing over the floor: polished stone is no mirror, and shows best what is close to it.
 //
 // In the light quality nothing mirrors but the puddles of the forest, and all they show is the castle far behind it. In the smallest they show nothing

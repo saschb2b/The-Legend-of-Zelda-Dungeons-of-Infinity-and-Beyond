@@ -264,7 +264,7 @@ void main() {
     // The sky is above, some of the main light has been thrown about, and what turns away from the eye lies closer to what is beside it.
     vec3 at = stands.xyz + vec3(0.0, 0.0, stands.w * 1.65);
     float shady = Floor < 1.0 ? kInShade * (1.0 - still_at(vec2(stands.x, stands.y - 1.0), max(at.z - Floor, 0.0)).x) : 0.0;
-    find_kept(max(at.z - Floor, 0.0));
+    find_kept(stands.xyz, max(at.z - Floor, 0.0));
     float open = (0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w)) * mix(0.58, 1.12, clamp(normal.z, 0.0, 1.0)) * mix((0.80 + 0.20 * ahead) * (0.80 + 0.20 * shape.b), 0.95, side.a);
     open *= 0.80 + 0.34 * clamp(dot(normal, KeyFrom), -0.3, 1.0);
     vec3 made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), shape.a);

@@ -287,7 +287,7 @@ def everything(here, floors=()):
     """What `measure` says of all rooms whose pictures are in a folder"""
     flat, seen = flat_rooms()
     jobs = [(path.stem, flat / f'{path.stem}.jpg', path, seen[path.stem]) for path in sorted(here.glob('[0-9]*-*.*')) if path.stem in seen]
-    with slot('game'), ProcessPoolExecutor(3) as pool:
+    with slot(), ProcessPoolExecutor(3) as pool:
         return dict(pool.map(one_room, [job for job in jobs if not floors or int(job[0].split('-')[0]) in floors], chunksize=4))
 
 

@@ -25,6 +25,7 @@
 #include "view/staging.h"
 #include "view/steady_time.h"
 #include "view/things.h"
+#include "view/title_time.h"
 #include "view/weather.h"
 
 namespace beyond {
@@ -43,9 +44,11 @@ public:
         double x = 908, y = 1446, z = 127;     // the point in the middle of the picture
         double tilt = 75.17, away = 792;       // as in TiltedCamera::Shot
         double width = 676, height = 507;      // so much of the place it shows there, in pixels of the game
+        double up = 0;                         // and so much higher than the middle that point stands
         double play = 0;                       // how far it is on its way to the game's camera, from 0 to 1,
-        double play_x = 768, play_y = 1296;    // whose picture has its corner there
-        double play_wide = 1, play_high = 1;   // and is so many times smaller than the window
+        double play_x = 768, play_y = 1296;    // whose picture has its corner there,
+        double play_left = 0, play_top = 0;    // and in the window here, where it is so large. Around it the same place goes on
+        double play_wide = 1, play_high = 1;
         double storm = 1;                      // how hard it rains, from 0 to 1
         double wait = -1;                      // steps until lightning strikes. Below 0 none is coming
         double strikes = 0;                    // whether it does now
@@ -67,12 +70,15 @@ public:
     // the computer is measured, and if it has time for something better, that comes as well. From then on it stays as it is, until the player chooses
     // something else.
     bool open(const Size& window, const Size& rooms, int own);
+    static constexpr double kLongest = 8;  // seconds. Nobody waits longer than that only for something better
     void close();
     bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
     std::vector<std::string> take_news() { return std::exchange(news_, {}); }  // what was measured, for the log
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` out of `most`, as in fitting.h), fewer in the
     // lighter qualities, more in the best one.
     static Size canvas_for(const Size& window, Quality quality, int steps, int most);
+    // What such a window shows beside the game's picture, above and below it, in pixels of that, where the way to the game's camera ends.
+    static TiltedCamera::Sides around(const View& view, const Size& window);
     static double unit_of(const Size& window) { return std::min(window.width / 400.0, window.height / 300.0); }  // its pixels for one of the game's menus
     bool is_open() const { return is_open_; }
     bool is_ready() const { return is_ready_; }  // whether nothing is missing any more
@@ -84,6 +90,7 @@ public:
 
     // Whether the wall is open already, as in a game that goes on.
     void open_wall(bool is_open);
+    void keep_still(bool still) { lighting_.keep_still(still); }  // as HdView's
     // Between these two the hero is drawn as in a flat picture, where the game has him at this place, with his light there (Lighting::hang_on_player).
     void begin_hero();
     void end_hero(double x, double y, const Value& light);
@@ -96,12 +103,18 @@ public:
     // Draws the last picture again and again for a moment, where nobody sees it, and says how long each took.
     void time_pictures(SteadyTime& times);
 
+    // The shaders of the parts that only this place has
+    static std::vector<int> shaders_of(Heights& heights, Grove& grove, Quality quality);
+
 private:
     void fit(const Size& window, Quality quality, int scale);
-    std::vector<int> own_shaders(Quality quality);
+    Size canvas() const;
     bool prepare();
     void clear();
+    void put_off();
     void measure();
+    double time_of(int pictures, int canvas);
+    double without_waits(double seconds);
     void draw_scene();
     void lay_board();
     void turn_to(int sprite);
@@ -132,7 +145,9 @@ private:
     int own_ = 0, scale_ = 0;           // the player's choice, and the scale that size_ comes from
     Size window_, size_;                // and that of the canvas
     int most_ = 0;                      // steps in the rooms of the game
+    bool is_deep_ = false;              // it shows more of the ground before the hero than others
     SteadyTime time_;                   // of a picture in this quality
+    TitleTime title_time_;              // and what that says about the rooms, and about other sizes
     std::vector<std::string> news_;
     View view_;
     int canvas_ = 0;                    // of the last picture

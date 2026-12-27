@@ -10,9 +10,12 @@
 #include <vector>
 
 #include "view/door_motion.h"
+#include "view/happenings.h"
+#include "view/lamps.h"
 #include "view/linger.h"
 #include "view/rooms.h"
 #include "view/stage.h"
+#include "view/vector.h"
 
 namespace beyond {
 
@@ -26,21 +29,24 @@ public:
 
     // Before a picture. After a jump of the camera nothing goes on that belongs to the place before. On a slow device several steps of the game
     // lie between two pictures: what is counted here goes on for each of them, or its light would come too late for what it belongs to.
-    void update(bool jumped);
+    // The lamps are those of the last picture, and so are the places of the flames on its walls.
+    void update(bool jumped, const Lamps& lamps, const std::vector<Vector>& flames = {});
     void clear();
     const Stage& stage() const { return stage_; }
+    const std::vector<Happening>& slams() const { return slams_; }  // of doors that have hit the floor since the picture before
     // The view's clock: the steps of the game, and as many sixtieths of a second as it has waited.
     int64_t now() const;
     Linger linger;
+    bool shows_around = false;  // the window shows more of the place than the game's picture does (HdView::goes_on)
 
     // Whom it knows: the hero, what plays his death and his return, the night in front of the castle, the frog there, a message, the place
     // where the castle's wall can be blown open, chests, whatever he can pick up, what keeps him in a room, what else a switch can show, a
-    // curse, a fairy over her water, torches, the first boss with all that belongs to it, what bosses leave behind, a tent, its fire and
+    // curse, a fairy over her water, the first boss with all that belongs to it, what bosses leave behind, a tent, its fire and
     // the page that comes when he has saved there, the queen of the fairies, what changes the whole picture, the other bosses, what opens the
     // last gate and ends the game, a gem that is thrown into a pond with who lives in there, all who talk to him, machines with a game, and
     // what follows him through the rooms.
     enum Actor {
-        kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy, kTorch,
+        kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
         kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kActors
@@ -48,6 +54,7 @@ public:
 
 private:
     void go_on(bool jumped);            // by one step
+    void let_smoke(const Lamps& lamps, const std::vector<Vector>& flames);
 
     // --- What the game says ------------------------------------------------------------------------------------------
     Instance* find(Actor actor) const;  // the first one, or nullptr
@@ -108,7 +115,6 @@ private:
     void add_glint(float aside, float size);
     // --- What becomes of the hero: staging_states.cpp ----------------------------------------------------------------
     void die();
-    void put_out(float last, float now);
     void heal();
     void curse();
     void add_wisp(const Place& from, float over, float goes);
@@ -205,6 +211,7 @@ private:
     Ease shines_;                       // the light from inside the castle
     Place hole_;                        // the foot of the opening in its wall, seen from where he comes from
     bool is_open_ = false;
+    float in_wall_ = 0;                 // how deep the hero is in there, in pixels
     Ease storm_;                        // the cold light that comes into the castle with him
     bool from_storm_ = false;
     float leads_ = -1;                  // which way that hole leads in: to the north
@@ -228,6 +235,7 @@ private:
     static constexpr int kThreads = 3;
     std::vector<Way> ways_;             // those of the rooms that are awake
     int landed_ = 1000;                 // pictures since a door hit the floor
+    std::vector<Happening> slams_;      // of those that have done so for this picture
     Ease held_, relief_;                // the room holds its breath, and breathes out
     std::vector<int> hidden_[2];        // things that cannot be seen, in the last picture and in this one
     struct {

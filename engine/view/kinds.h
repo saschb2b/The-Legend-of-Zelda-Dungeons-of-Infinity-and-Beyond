@@ -53,8 +53,8 @@ public:
     void put(PixelKind::Kind kind) const;
     void put(const Stand& stand) const { put(kind_of(stand.object, *stand.type)); }
     void put_scenery(const TiltedCamera& camera, const RoomModels& rooms) const;
-    // The scene as it is, over a part of the room.
-    void show(int scene, const Rectangle& to) const;
+    // A part of the scene as it is, from 0 to 1, over a part of the room.
+    void show(int scene, const Rectangle& to, const Rectangle& part) const;
 
     PixelKind::Kind kind_of(int object, const ThingType& type) const;
     bool knows(int object) const { return objects_[static_cast<size_t>(object)] != kUnknown; }
@@ -64,7 +64,7 @@ public:
     static std::string painting(std::string_view fragments, const char* what = nullptr);
 
 private:
-    static constexpr int kScene = 26;  // so many shaders draw it
+    static constexpr int kScene = 28;  // so many shaders draw it
     static constexpr uint8_t kUnknown = 255;
     void exchange(bool begins);
     int make(ShaderSet::Kind kind, const char* what);

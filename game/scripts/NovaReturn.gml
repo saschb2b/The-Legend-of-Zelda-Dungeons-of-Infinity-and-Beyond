@@ -40,7 +40,7 @@ function NovaReturn_Step() {
     way.part = min(1, before + way.pace);
     if (before < NovaReturn_Dark && way.part >= NovaReturn_Dark) NovaTitleRain_Fade((1 - way.part) / way.pace + NovaReturn_Black);
     if (way.part < 1) return NovaPassage_Stands;
-    NovaTouch_Fill(false);
+    NovaTouch_Fill(global.NovaHDView);
     way.black++;
     if (way.black <= NovaReturn_Black || (way.misses && way.black < NovaFlight_Most)) return NovaPassage_Stands;
     if (surface_exists(way.last)) surface_free(way.last);
@@ -64,6 +64,7 @@ function NovaReturn_View(way) {
     // The hole itself is too close at the end to say where it looks, so that is a place further behind it
     var deep = NovaVista_HoleY - 250, off = from.tilt - darctan2(from.eye_y - deep, from.eye_z - 13);
     var view = NovaVista_Look(x, y, z, darctan2(y - deep, z - 13) + off * (1 - NovaTitle_Smooth(0, 0.8, part)), lerp(from.lens, 1.5, part), NovaScreen_In(window_get_width(), window_get_height()));
+    view.up = from.up * (1 - NovaTitle_Smooth(0, 0.8, part));
     var sharp = NovaTitle_Smooth(0, 40, way.steps);
     view.first = lerp(from.first, view.first, sharp);
     view.last = lerp(from.last, 1, sharp);
@@ -75,6 +76,7 @@ function NovaReturn_View(way) {
 
 function NovaReturn_DrawPlace() {
     var way = global.NovaReturn;
+    NovaTouch_SetUse(NovaTouchUse.Play);
     if (way.steps == 0) return;
     if (way.part < 1) {
         // He sets off as well

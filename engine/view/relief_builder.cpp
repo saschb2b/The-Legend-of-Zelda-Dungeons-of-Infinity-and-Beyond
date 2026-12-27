@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "view/matter.h"
@@ -40,7 +41,7 @@ bool ReliefBuilder::step() {
         add_slopes();
     } else if (stage == 2) {
         relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
-        if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_);
+        if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_, in_stone_);
         else if (given_.beam) drawing_ = std::make_unique<const WallDrawing>(given_);
     } else if (stage < kLast) {
         add_walls(kPasses[stage - kFirst]);
@@ -199,6 +200,7 @@ void ReliefBuilder::begin_pass(Relief::Pass pass, Tiles only, Tiles over) {
     rows.only = std::move(only);
     rows.over = std::move(over);
     rows.own = std::make_unique<WallFaces>(*relief_.walls, courses_.get(), drawing_.get(), given_.wall_kind, rows.under, rows.level, rows.steep);
+    if (in_stone_) rows.own->stand_in_stone();
     // The walls around the lower floor lie below the edge of the upper one where that has its turn.
     std::vector<Corner>& low = pass == Relief::kUpper ? rows.under : rows.steep;
     if (relief_.below) rows.lower = std::make_unique<WallFaces>(*relief_.below, courses_.get(), drawing_.get(), given_.wall_kind, low, rows.level, low);
@@ -240,23 +242,64 @@ bool ReliefBuilder::add_rows() {
 
 void ReliefBuilder::end_pass() {
     constexpr int kPartRows = WallFaces::kPartRows;
-    const Rows& rows = *rows_;
+    Rows& rows = *rows_;
+    const bool are_ways = rows.pass == Relief::kWays;
+    for (std::vector<Corner>* const corners : {&rows.under, &rows.level, &rows.steep}) {
+        // On the last floor a wall, too, goes on beyond its room: that between the two. Cliffs lead into the land around them.
+        if (given_.is_seen_beside && (are_ways || (relief_.indoors && !relief_.meadow))) run_out(*corners);
+    }
+    // What stands on the lower floor has the light of that one. Low walls come with its pictures only beside a high one, and elsewhere with the roof: one wall
+    // would have two lights. So would the walls between the ways.
+    const bool has_feet = relief_.tall && rows.pass > Relief::kUpper;
+    const auto is_foot = [&](const Corner* quad) { return has_feet && std::any_of(quad, quad + 4, [](const Corner& corner) { return corner.z < -0.01f; }); };
     const auto add_layer = [&](Relief::Layer layer, const std::vector<Corner>& corners, size_t Rows::End::*end) {
         size_t corner = 0;
         for (size_t i = 0; i < rows.ends.size(); i++) {
-            const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
-            for (; corner < rows.ends[i].*end; corner += 4) add_quad(&corners[corner], storey_of(rows.pass));
-            const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
-            if (count == 0) continue;
+            const size_t begin = corner;
             const float top = relief_.y + static_cast<float>(i) * kPartRows * kTile;
             const float bottom = std::min(top + kPartRows * kTile, relief_.y + static_cast<float>(given_.height * kTile));
-            relief_.parts.push_back({rows.pass, layer, first, count, top, bottom});
+            for (int side = 0; side < (are_ways ? Relief::kSides : 1); side++) {
+                const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
+                for (corner = begin; corner < rows.ends[i].*end; corner += 4) {
+                    if (layer >= Relief::kFoot && is_foot(&corners[corner]) != (layer == Relief::kFoot)) continue;
+                    if (!are_ways || side_of(&corners[corner]) == side) add_quad(&corners[corner], storey_of(rows.pass));
+                }
+                const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+                if (count > 0) relief_.parts.push_back({rows.pass, layer, first, count, top, bottom, static_cast<Relief::Side>(side)});
+            }
         }
     };
     add_layer(Relief::kUnder, rows.under, &Rows::End::under);
     add_layer(Relief::kLevel, rows.level, &Rows::End::level);
+    if (has_feet) add_layer(Relief::kFoot, rows.steep, &Rows::End::steep);
     add_layer(Relief::kSteep, rows.steep, &Rows::End::steep);
     rows_.reset();
+}
+
+// The side of the room to which a way leads, by one of its faces.
+Relief::Side ReliefBuilder::side_of(const Corner* quad) const {
+    const float x = (quad[0].x + quad[2].x) / 2 - relief_.x, y = (quad[0].y + quad[2].y) / 2 - relief_.y;
+    const float away[] = {y, x, static_cast<float>(given_.width * kTile) - x, static_cast<float>(given_.height * kTile) - y};
+    return static_cast<Relief::Side>(std::min_element(std::begin(away), std::end(away)) - std::begin(away));
+}
+
+// Where a window shows the ends of what goes on beyond a room they lie in the dark: over the last tile but one the light goes, and over the last one it
+// dissolves.
+void ReliefBuilder::run_out(std::vector<Corner>& corners) const {
+    // Alpha is how much of all light is there, and up to 0.35 also how much of the way. With as much of it as the pale edge of a top has, and so little
+    // light from above, that edge is no paler than the top (kTop in relief_shaders.h).
+    constexpr float kEdge = 0.46f, kDim = 0.28f;
+    const float right = relief_.x + static_cast<float>(given_.width * kTile), bottom = relief_.y + static_cast<float>(given_.height * kTile);
+    for (Corner& corner : corners) {
+        const float left_over = std::min({corner.x - relief_.x, right - corner.x, corner.y - relief_.y, bottom - corner.y}) / kTile;  // tiles
+        if (left_over >= 2) continue;
+        const float lit = std::clamp(left_over - 1, 0.0f, 1.0f), there = std::clamp(left_over, 0.0f, 1.0f);
+        const auto fades = [&](int shift, float to, float then) {
+            const float own = static_cast<float>(corner.colour >> shift & 0xff), low = std::min(own, to * 255);
+            return static_cast<uint32_t>(std::lrint((low + (own - low) * lit) * then)) << shift;
+        };
+        corner.colour = (corner.colour & 0xffff) | fades(16, kDim, 1) | fades(24, kEdge, there);
+    }
 }
 
 // --- What lies on the floors -----------------------------------------------------------------------------------------

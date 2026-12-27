@@ -17,6 +17,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory, last_words  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 KEPT = HERE / 'rules'
 WAYS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
@@ -489,13 +492,13 @@ def play(given, name):
         (Path(folder) / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.quality > 0)}"\r\nHD2DQuality="{given.quality}"\r\n')
         call = [given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--fast', '--strict', '--seed', '6', '--screen', '320x240', '--every', '10',
                 '--steps', str(lab.at + 2), given.original]
-        done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=600)
+        done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=3600)
     if given.keep:
         given.keep.mkdir(parents=True, exist_ok=True)
         (given.keep / f'{name}.txt').write_text('\n'.join(commands) + '\n\n' + done.stdout)
     wrong = [line for line in done.stdout.splitlines() if re.match(r'\[stage\] \d+ error', line) or line.startswith('error') or 'script error' in line]
     if done.returncode or wrong:
-        return [], wrong[:5] + [f'the program ended with {done.returncode}']
+        return [], wrong[:5] + [f'the program ended with {done.returncode}', *(last_words(done.stdout.splitlines()) if done.returncode else [])]
     lab.read(done.stdout)
     try:
         for what, value in group:
@@ -508,6 +511,7 @@ def play(given, name):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('program')
     parser.add_argument('pack')

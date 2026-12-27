@@ -15,8 +15,16 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
     const float stroked = soft_step(-0.15f, 0.15f, here.blotch + 0.5f * here.warp);
     GroundTexel texel;
     Paint colour = is_hem ? weave.hem : weave.cloth;
-    float bright = 1 + 0.06f * pile + 0.05f * hair + 0.09f * (stroked - 0.5f) + 0.05f * here.walked;
+    float bright = 1 + 0.06f * pile + 0.05f * hair + 0.09f * (1 - 0.6f * weave.woven) * (stroked - 0.5f) + 0.05f * here.walked;
     texel.high = 0.30f + 0.07f * pile + 0.05f * hair - 0.12f * here.walked;
+    if (weave.woven > 0) {
+        // Every thread is a pixel wide, lies over one and goes under the next, and is round.
+        const float x = 2 * (here.at_x - static_cast<float>(here.column)) - 1, y = 2 * (here.at_y - static_cast<float>(here.row)) - 1;
+        const bool is_over = (here.column + here.row) & 1;
+        const float across = is_over ? y : x, along = is_over ? x : y, round = (1 - 0.75f * across * across) * (1 - 0.35f * along * along);
+        bright *= 1 + weave.woven * (0.30f * (round - 0.66f) + (is_over ? 0.02f : -0.02f));
+        texel.high += weave.woven * 0.16f * (round - 0.66f);
+    }
     texel.gloss = 0.05f;
     if (is_hem && !weave.shines) {
         // The drawing's ornament, as a thicker thread
@@ -28,9 +36,9 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
     const auto cord = [&](float off) {
         if (std::fabs(off) >= 1.25f) return;
         const float much = 1 - soft_step(0.85f, 1.25f, std::fabs(off)), twist = std::sin((here.at_x + here.at_y) * 3.4f + off * 0.8f);
-        colour = mixed(colour, mixed(mixed(weave.cord, 0x201c18, 0.15f), mixed(weave.cord, 0xe6d8b8, 0.18f), 0.5f + 0.5f * twist), much);
+        colour = mixed(colour, mixed(mixed(weave.cord, 0x201c18, 0.15f), mixed(weave.cord, 0xe6d8b8, weave.woven > 0 ? 0.05f : 0.18f), 0.5f + 0.5f * twist), much);
         texel.high += much * (0.22f * std::sqrt(std::max(1 - off * off, 0.0f)) + 0.07f * twist);
-        texel.gloss += (0.45f - texel.gloss) * much;
+        texel.gloss += ((weave.woven > 0 ? 0.10f : 0.45f) - texel.gloss) * much;
         texel.metal += (weave.metal - texel.metal) * much;
     };
     // The edge is as round as a finger.
@@ -68,10 +76,11 @@ struct Piece {
 struct Kerb {
     uint32_t bright[kKerbPieces], dark[kKerbPieces];
     Piece pieces[kKerbPieces];
+    float joints = 1;  // how much of what is drawn dark is left. The rest belongs to the frames
 };
 constexpr Kerb kAreaKerbs[GroundStyle::kAreas] = {
-    // Red bricks in old brass
-    {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x2c2a1a, -0.34f, 0.04f, 0}, {0x978238, 0.16f, 0.60f, 0.6f}, {0x81403c, 0.06f, 0.40f, 0}}},
+    // Red stones in frames of the walls' own stone, as flush and as smooth as the slate beside them
+    {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x35301b, -0.05f, 0.25f, 0}, {0x907d34, 0.02f, 0.58f, 0}, {0x7f3f3c, 0.02f, 0.58f, 0}}, 0.40f},
     // Rust brown ones in slate
     {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1c1c28, -0.42f, 0.10f, 0}, {0x635a8a, 0.14f, 0.26f, 0}, {0x9c5a3c, 0.06f, 0.20f, 0}}},
     // Dark green ones in iron
@@ -113,7 +122,8 @@ uint8_t kerb_piece(int area, uint32_t drawn) {
 }
 
 GroundTexel shade_kerb(const GroundPlace& here, int area, bool lower, const float (&votes)[kKerbPieces]) {
-    const int best = votes[0] >= votes[1] && votes[0] >= votes[2] ? 0 : votes[1] >= votes[2] ? 1 : 2;
+    const float joint = votes[0] * kAreaKerbs[area].joints;
+    const int best = joint >= votes[1] && joint >= votes[2] ? 0 : votes[1] >= votes[2] ? 1 : 2;
     const float second = std::max(votes[(best + 1) % 3], votes[(best + 2) % 3]), in = std::min((votes[best] - second) / 0.55f, 1.0f);  // 0 at its edge
     const Piece& piece = kAreaKerbs[area].pieces[best];
     const float dust = 0.5f + 0.5f * here.blotch;

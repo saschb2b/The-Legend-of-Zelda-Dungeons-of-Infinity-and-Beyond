@@ -1,8 +1,18 @@
-# The files of a release when its tag was built, but a trial of the packages failed for a reason that lies in the trial. The tag stays where it is and
-# so do its packages: this does with them what the job `release` of Checks would have done. It is started by hand on main, after somebody has found
-# out why the trial failed and has tried the same packages (docs/TESTING.md). Nothing is published.
+# The files of a release, for the one who makes it by hand (docs/TESTING.md): the packages from the run of its tag, the app for Android signed, and the
+# checksums of them all. Checks calls this in that run, also when a trial of the packages has failed: they are the same then, and only a person can say
+# whether the reason lies in them. That run stays red. Started by hand on main it does the same for an earlier run. Nothing is published.
 name: Files of a release
 on:
+  workflow_call:
+    inputs:
+      run:
+        type: string
+        required: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
   workflow_dispatch:
     inputs:
       run:
@@ -14,7 +24,7 @@ permissions:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,9 +35,12 @@ jobs:
           echo "$name, $event, $tag, $commit"
           [[ "$name $event $tag" =~ ^Checks\ push\ v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]] || { echo '::error::This is not the run of a tag'; exit 1; }
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
-          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion) \(.name)"' | tee jobs.txt
-          wrong=$(grep -v -E '^success |^[a-z]+ (start \(.*|CI gate|release|mac-arm)$' jobs.txt || true)
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion // .status) \(.name)"' > jobs.txt
+          cat jobs.txt
+          wrong=$(grep -v -E '^success |^(failure|cancelled) (start \(.*|mac)$|^[a-z_]+ (mac-arm|CI gate|release( / release)?)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
+          failed=$(grep -E '^(failure|cancelled) (start|mac$)|^failure mac-arm' jobs.txt | paste -sd ,)
+          [ -z "$failed" ] || echo "::warning::Find out why before you publish these files: $failed"
           echo "name=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
         env:
@@ -60,4 +73,5 @@ jobs:
           name: release-${{ steps.tag.outputs.name }}
           path: release
           if-no-files-found: error
+          overwrite: true # when this runs once more
           retention-days: 14

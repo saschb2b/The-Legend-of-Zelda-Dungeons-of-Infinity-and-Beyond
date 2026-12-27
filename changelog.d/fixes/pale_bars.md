@@ -1,0 +1,1 @@
+- **The pale bar along the top of a wall between two floors is pale in Low and Medium too.** It was grey there.

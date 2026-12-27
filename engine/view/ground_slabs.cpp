@@ -81,8 +81,10 @@ struct Outline {
     }
 };
 
-// What lies inside of all these sides, without its sharpest corners: they are the first to break off. Of the others a few have gone, too.
-void shape(const Stone& stone, const std::vector<Slab::Side>& sides, const GroundStyle::Laying& laying, Slab& slab) {
+// What lies inside of all these sides, without its sharpest corners: they are the first to break off. Of the others a few have gone, too: which ones,
+// says roll().
+template <typename Roll>
+void shape(const Stone& stone, const std::vector<Slab::Side>& sides, const GroundStyle::Laying& laying, const Roll& roll, Slab& slab) {
     constexpr float kFar = 48;
     Outline outline{4, {{stone.x - kFar, stone.y - kFar}, {stone.x + kFar, stone.y - kFar}, {stone.x + kFar, stone.y + kFar}, {stone.x - kFar, stone.y + kFar}}};
     for (const Slab::Side& side : sides) outline.cut(side);
@@ -92,8 +94,7 @@ void shape(const Stone& stone, const std::vector<Slab::Side>& sides, const Groun
         const float first = std::max(std::hypot(before.x - here.x, before.y - here.y), 0.01f), second = std::max(std::hypot(after.x - here.x, after.y - here.y), 0.01f);
         const float across = (before.x - here.x) / first + (after.x - here.x) / second, down = (before.y - here.y) / first + (after.y - here.y) / second, far = std::hypot(across, down);
         constexpr float kSharp = 1.45f;  // the length of both ways together: 1.41 for a right angle, and more for a sharper one
-        const auto roll = [&](int which) { return static_cast<float>(chance(static_cast<int>(stone.x * 5), static_cast<int>(stone.y * 5), which + i)); };
-        const float chip = far > 1.3f && roll(60) < laying.chipped ? 0.9f + 1.5f * roll(76) : 0.0f, off = std::max(far < kSharp ? 0.0f : 2.2f * (far - 1.2f) * laying.broken, chip);
+        const float chip = far > 1.3f && roll(60 + i) < laying.chipped ? 0.9f + 1.5f * roll(76 + i) : 0.0f, off = std::max(far < kSharp ? 0.0f : 2.2f * (far - 1.2f) * laying.broken, chip);
         if (off <= 0) continue;
         outline.cut(side_through(here.x + across / far * off, here.y + down / far * off, across, down));
     }
@@ -114,9 +115,13 @@ void shape(const Stone& stone, const std::vector<Slab::Side>& sides, const Groun
 }  // namespace
 
 SlabLayer::SlabLayer(const GroundPlan& ground) : ground_(ground), columns_(ground.width() / kCell + 5),
-      patches_(ground.width() / kPatch + 5, ground.height() / kPatch + 5, 47 + ground.number * 64) {
+      patches_(ground.width() / kPatch + 5, ground.height() / kPatch + 5, 47 + ground.whole * 64) {
     cells_.resize(static_cast<size_t>(columns_ * (ground.height() / kCell + 5)));
-    for (const Stone& stone : ground.stones) add(stone);
+    for (const Stone& stone : ground.stones) {
+        add(stone);
+        uint32_t& lightest = lightest_[stone.ground];
+        if (GroundPlan::bright_of(stone.colour) > GroundPlan::bright_of(lightest)) lightest = stone.colour;
+    }
     for (int kind = 0; kind < GroundStyle::kKinds; kind++) {
         if (!ground.kinds[static_cast<size_t>(kind)].is_there) continue;
         const GroundStyle::Way way = style_of(kind).laying.way;
@@ -149,8 +154,8 @@ std::vector<int>& SlabLayer::cell(float x, float y) {
 // Lays it a little beside its place, unless it is one of those that are missing.
 void SlabLayer::add(Stone stone) {
     const GroundStyle::Laying& laying = style_of(stone.ground).laying;
-    const int x = static_cast<int>(std::floor(stone.x)), y = static_cast<int>(std::floor(stone.y));
-    const auto roll = [&](int which) { return static_cast<float>(chance(x, y, which + ground_.number * 64)); };
+    const int x = column_of(stone.x, 1), y = row_of(stone.y, 1);
+    const auto roll = [&](int which) { return static_cast<float>(chance(x, y, which + ground_.whole * 64)); };
     if (roll(40) < laying.fewer + laying.patchy * (2 * static_cast<float>(patches_.at(std::max(stone.x / kPatch + 1, 0.0f), std::max(stone.y / kPatch + 1, 0.0f))) - 1)) return;
     const float aside_x = (roll(41) - 0.5f) * 2 * laying.aside, aside_y = (roll(42) - 0.5f) * 2 * laying.aside;
     const float wide = 1 + laying.sizes * (roll(43) * 2 - 1), tall = wide * (1 + 0.5f * laying.sizes * (roll(44) * 2 - 1));
@@ -187,7 +192,7 @@ void SlabLayer::lay_courses(uint8_t kind) {
     };
     for (int row = 0; static_cast<float>(row) * laying.high - shift_y < static_cast<float>(ground_.height()); row++) {
         const float top = static_cast<float>(row) * laying.high - shift_y;
-        const auto roll = [&](int number, int which) { return static_cast<float>(chance(number, row, which + ground_.number * 64)); };
+        const auto roll = [&](int number, int which) { return static_cast<float>(chance(number, row, which + ground_.whole * 64)); };
         const float begin = mean > 2.5f * laying.high ? roll(0, 46) * mean : static_cast<float>(row & 1) * mean / 2;
         // Where one of them ends
         const auto end = [&](int number) { return static_cast<float>(number - 2) * mean + begin + (roll(number, 45) - 0.5f) * spread; };
@@ -245,6 +250,20 @@ float SlabLayer::open_at(float x, float y) const {
     return std::min(static_cast<float>(count) / 3, 1.0f);
 }
 
+// A floor is laid over many years, cartload by cartload: which one the stones at a place of the whole floor came with. No line between two of them is straight.
+int SlabLayer::delivery_at(float x, float y, float wide) const {
+    const int column = static_cast<int>(std::floor(x / wide)), row = static_cast<int>(std::floor(y / wide));
+    float least = 1e9f;
+    int found = 0;
+    for (int i = 0; i < 25; i++) {
+        const int there_x = column + i % 5 - 2, there_y = row + i / 5 - 2;
+        const auto roll = [&](int which) { return static_cast<float>(chance(there_x, there_y, which + ground_.whole * 64)); };
+        const float across = x - (static_cast<float>(there_x) + roll(30)) * wide, down = y - (static_cast<float>(there_y) + roll(31)) * wide, far = across * across + down * down * (0.7f + 0.9f * roll(32));
+        if (far < least) least = far, found = (there_y + 64) * 256 + there_x + 64;
+    }
+    return found;
+}
+
 Slab SlabLayer::make(Stone stone) {
     Slab slab;
     slab.ground = stone.ground;
@@ -254,8 +273,8 @@ Slab SlabLayer::make(Stone stone) {
     const bool is_arm = laying.way == GroundStyle::kScaly && !is_small(stone);
     // Where both arms of a scale meet
     const float middle = is_arm ? (stone.corner_x[0] + stone.corner_x[3]) / 2 : stone.x;
-    const int seed_x = static_cast<int>(std::floor(middle * 3)), seed_y = static_cast<int>(std::floor(stone.y * 3));
-    const auto roll = [&](int which) { return static_cast<float>(chance(seed_x, seed_y, which + ground_.number * 64)); };
+    const int seed_x = column_of(middle, 3), seed_y = row_of(stone.y, 3);
+    const auto roll = [&](int which) { return static_cast<float>(chance(seed_x, seed_y, which + ground_.whole * 64)); };
     const auto around = [&](int which) { return roll(which) * 2 - 1; };
     // It has slipped, turned a little and sunk in.
     const float loose = laying.loose > 0 ? laying.loose * open_at(middle, stone.y) * roll(20) : 0;
@@ -269,7 +288,7 @@ Slab SlabLayer::make(Stone stone) {
     }
     const float gap = laying.gap * (1 + laying.uneven * around(2));
     laying.way == GroundStyle::kShared ? share(stone, laying, gap) : keep(stone, gap);
-    shape(stone, sides_, laying, slab);
+    shape(stone, sides_, laying, [&](int which) { return static_cast<float>(chance(column_of(stone.x, 5), row_of(stone.y, 5), which)); }, slab);
     if (is_arm) slab.x = middle;
     slab.broad = std::min(std::min(slab.wide, slab.tall) / 5, 1.0f);
     slab.falls_across = 1 / (slab.wide * slab.wide), slab.falls_down = 1 / (slab.tall * slab.tall);
@@ -279,8 +298,17 @@ Slab SlabLayer::make(Stone stone) {
     slab.tilt_down = laying.tilt * around(5) + laying.slant + 0.04f * loose * around(25);
     const GroundStyle::Tint& tint = style.tint;
     const Paint own = weathered(drawn_at(stone), tint);
-    const float tone = 1 + tint.tones * around(6), hue = tint.hues * around(7);
-    slab.colour = {own.red * tone * (1 + hue), own.green * tone, own.blue * tone * (1 - hue)};
+    float tone = 1 + tint.tones * around(6), hue = tint.hues * around(7);
+    if (tint.fields > 0) {
+        // One that has been replaced since is of none of them.
+        const bool is_swapped = roll(33) < tint.swapped;
+        const int from = is_swapped ? seed_x * 64 + seed_y : delivery_at(static_cast<float>(ground_.left) + middle, static_cast<float>(ground_.top) + stone.y, tint.field);
+        const auto other = [&](int which) { return static_cast<float>(chance(from, ground_.whole, which)) * 2 - 1; };
+        tone *= 1 + tint.fields * other(34), hue += (is_swapped ? 0.12f : 0.35f) * tint.fields * other(35);
+    }
+    const auto aged = [&](const Paint& paint) { return Paint{paint.red * tone * (1 + hue), paint.green * tone, paint.blue * tone * (1 - hue)}; };
+    slab.colour = aged(own);
+    if (style.shape.ring > 0) slab.strip = aged(weathered(lightest_[stone.ground], tint));
     slab.worn = laying.seamless ? 0.9f : 0.35f + 0.65f * roll(15);
     if (!laying.seamless) slab.grit_x = static_cast<int>(roll(8) * 256), slab.grit_y = static_cast<int>(roll(9) * 256);
     if (style.shape.fold > 0) {
@@ -288,6 +316,11 @@ Slab SlabLayer::make(Stone stone) {
         slab.ridge = side_through(slab.x + 1.2f * around(17), slab.y + 1.2f * around(18), std::cos(way), std::sin(way));
     }
     slab.is_dark = is_dark(stone);
+    if (style.shape.cracked > 0 && slab.broad >= 1 && roll(36) < style.shape.cracked) {
+        const float way = roll(37) * 6.2832f;
+        slab.is_cracked = true;
+        slab.ridge = side_through(slab.x + 0.3f * slab.wide * around(38), slab.y + 0.3f * slab.tall * around(39), std::cos(way), std::sin(way));
+    }
     return slab;
 }
 
@@ -314,7 +347,7 @@ void SlabLayer::share(const Stone& stone, const GroundStyle::Laying& laying, flo
     constexpr int kAround = 7;
     for (int i = 0; i < kAround; i++) {
         const float way = (static_cast<float>(i) + 0.35f) * 6.2832f / kAround;
-        const float far = laying.far * (0.72f + 0.28f * static_cast<float>(chance(static_cast<int>(stone.x * 7), static_cast<int>(stone.y * 7), 50 + i)));
+        const float far = laying.far * (0.72f + 0.28f * static_cast<float>(chance(column_of(stone.x, 7), row_of(stone.y, 7), 50 + i)));
         sides_.push_back(side_through(stone.x + std::cos(way) * far, stone.y + std::sin(way) * far, -std::cos(way), -std::sin(way)));
     }
 }

@@ -133,7 +133,7 @@ void TouchPicture::draw_corners(uint32_t program, size_t first, size_t end) {
     gl_.DrawArrays(gl::kTriangles, static_cast<int>(first), static_cast<int>(end - first));
 }
 
-void TouchPicture::draw(TouchControls& touch, Window& window, double time, bool is_new) {
+void TouchPicture::draw(TouchControls& touch, Window& window, double time, bool is_full, bool is_new) {
     if (!buttons_ || !around_) return;
     width_ = static_cast<float>(window.whole_width());
     height_ = static_cast<float>(window.whole_height());
@@ -145,7 +145,7 @@ void TouchPicture::draw(TouchControls& touch, Window& window, double time, bool 
     const float right = left + static_cast<float>(window.width()), bottom = top + static_cast<float>(window.height());
     const float parts[4][4] = {{0, 0, width_, top}, {0, bottom, width_, height_}, {0, top, left, bottom}, {right, top, width_, bottom}};
     for (const auto& [x1, y1, x2, y2] : parts) {
-        if (x1 < x2 && y1 < y2) add(x1, y1, x2 - x1, y2 - y1, x1 / unit, y1 / unit, (x2 - x1) / unit, (y2 - y1) / unit, 1);
+        if (!is_full && x1 < x2 && y1 < y2) add(x1, y1, x2 - x1, y2 - y1, x1 / unit, y1 / unit, (x2 - x1) / unit, (y2 - y1) / unit, 1);
     }
     const size_t buttons = corners_.size();
     for (const TouchControls::Piece& piece : touch.pieces(time, is_new)) {
@@ -170,7 +170,7 @@ void TouchPicture::draw(TouchControls& touch, Window& window, double time, bool 
     const float game[4] = {left / unit, top / unit, right / unit, bottom / unit};
     // After a picture that went on behind the buttons it comes out of the dark.
     constexpr double kComes = 0.6;  // seconds
-    if (touch.is_filled()) filled_ = time;
+    if (touch.is_filled() || is_full) filled_ = time;
     const float part = static_cast<float>(std::clamp((time - filled_) / kComes, 0.0, 1.0));
     const float high = height_ / unit, light = touch.upright() ? part * part * (3 - 2 * part) : 0;
     gl_.Uniform4fv(game_place_, 1, game);

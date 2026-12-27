@@ -45,6 +45,7 @@ struct ThingType {
     float glow = 0;       // light of its own, for what does not shine like a flame
     float own = 0;        // how much it keeps its own colours in every area (tones.h)
     float round = 1;      // how much of a form the light finds in its parts. A ball that is drawn with rings of its own needs none
+    float thick = 1;      // how much of a side its card has, below it and towards the middle of the picture
     bool armed = false;   // what is grey or golden of it is metal
     bool sorted = false;  // drawn by the game in the order of their position, not by their layer
     bool casts = false;   // a shadow
@@ -53,7 +54,6 @@ struct ThingType {
     bool stays = false;   // never goes through a door
     bool statue = false;  // looks like one until it wakes up
     bool falls = false;   // rain and leaves, which nothing lights by itself
-    bool lifted = false;  // the player can carry it
     bool hero = false;    // the player
     bool strung = false;  // a chain: each of its pictures is somewhere else over the floor,
     bool hovers = false;  // and that over the game's own shadow, which it draws first
@@ -61,7 +61,9 @@ struct ThingType {
     bool lantern = false; // and this is what burns in the lantern there: as bright as his light
     bool last = false;    // stands in the room though the game draws it over everything
     bool flies = false;   // from where it was shot to a wall
+    bool follows = false;  // the trail or the end of a shot that the game takes away outside of its picture
     float flight = 0;     // lying in the air, so high above the floor
+    float weighs = 0;     // The player can lift it. 1: as heavy as a pot
     bool boss = false;
     bool hosts = false;   // its picture may show somebody else beside it
     bool built = false;   // the castle's wall shows it (rampart.h)
@@ -76,6 +78,9 @@ struct Stand {
     int instance = 0;
     int piece = 0;           // of those that this one draws (between.h)
     double x = 0, y = 0;     // where the game has it
+    struct {
+        double x = 0, y = 0;
+    } start;                 // and where that was at first
     int level = 0;
     Graphics::Recording drawing;  // what its Draw event drew
     double middle = 0;       // the sprite's, in the flat picture. Its place on a wall lies `spot.aside` further
@@ -87,6 +92,12 @@ struct Stand {
     static constexpr double kFlat = 4;
     bool borne = false;      // the player wears, holds or carries it
     Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h)
+    // What the player does with his hands right now: he lifts something or puts it down.
+    struct Lifting {
+        float picture = -1;  // of his drawing, from 0 up when he lifts it and down to 0 when he puts it down. Less: neither
+        bool puts_down = false;
+        int8_t x = 0, y = 0;  // the way he looks
+    } lifting;
     // In the way through a wall, how deep in there, and through which door.
     double inside = 0;
     const Door* gate = nullptr;
@@ -108,6 +119,7 @@ struct Stand {
         double deep = 0, x = 0, half = 0;  // 0: on dry land
         Liquid liquid = Liquid::kNone;     // none: sand
     } wading;
+    float there = 1;           // less for what a window shows beside the game's picture, where the game takes it away or brings it all at once
     bool blinks = false;       // the game does not show him right now. His shadow, and what he does to grass and water, stay
     // What the moment makes of a creature.
     enum Condition : uint8_t { kUsual, kStruck, kFrozen, kBurning, kShocked, kPetrified } condition = kUsual;
@@ -118,6 +130,7 @@ struct Stand {
     int screen = -1;           // of a machine in the arcade: what falls out of it (ArcadeScenes::light)
     int chest = -1;            // which of the kinds of chests it is (chest.h),
     float open = 0;            // and how far its lid is on its way
+    bool priced = false;       // for sale: its price stands at it
     bool twin = false;         // a piece of the room that looks the same is at the same place, and it has a shadow already
     double left = 0, top = 0;  // the upper left corner of its picture, in the room
     bool burns = false;        // a flame stands on it
@@ -244,6 +257,7 @@ private:
     int level_of(const Instance& instance, const Layer& layer) const;
     Instance* holder_of(Instance& instance) const;
     bool is_under_pot(const Instance& instance) const;
+    bool is_in_hands(Instance& instance) const;
     Rectangle drawn_part(const Instance& instance) const;
     int floor_of(Instance& instance, int level) const;
     enum Slow { kHeight, kStone, kLid };
@@ -256,6 +270,7 @@ private:
     void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);
     void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
     Stand::Condition condition_of(Instance& instance) const;
+    Stand::Lifting lifting_of(Instance& hero) const;
     bool is_asleep(Instance& instance) const;
     int inside_of(Instance& instance, ThingShape shape) const;
     static int screen_of(const Instance& instance, ThingShape shape, int inside);
@@ -266,7 +281,7 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, which, shows_price, price, player, player_foot, pusher, leaves, load, ring,
-            screen, front, prizes, timer, blinks, shield, rod;
+            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up;
     };
     const Known known_;
     const SwitchRing low_walls_;

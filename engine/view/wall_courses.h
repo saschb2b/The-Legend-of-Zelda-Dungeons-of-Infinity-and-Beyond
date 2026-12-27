@@ -25,7 +25,10 @@ public:
     static constexpr float kPlain = 131072, kRoof = 32768;
     // All of the light that the pale edge around the walls has. The shader knows it by that. Of the light from above it has less in the south, where
     // one sees all of it.
-    static constexpr double kOnEdge = 0.46, kToUs = 0.62, kPaleEdge = 1.7;  // the last: so many pixels wide it is
+    static constexpr double kOnEdge = 0.46, kToUs = 0.62, kPaleEdge = 1.7, kStandsOut = 2.8;  // The last two: so many pixels wide it is, and so far it stands out of a wall.
+    // Of that light the tops of high walls have so much where solid stone lies around the room (wall_mass.h). So they are nearly as light as its slabs, which
+    // one sees beside them, and none of the dark tops.
+    static constexpr double kInStone = 0.64;
 
     enum Way : uint8_t { kSouth, kEast, kWest, kNorth };  // that a wall faces
     // Where a wall ends: before something upright, in a corner of the room, or at a corner that stands out.
@@ -58,7 +61,7 @@ public:
         double ends(double behind, double z) const { return to + (last.kind == End::kInner ? behind : last.kind == End::kOuter ? -behind : last.slant * z); }
     };
 
-    explicit WallCourses(const CellGrid& grid);
+    explicit WallCourses(const CellGrid& grid, bool in_stone = false);  // `in_stone`: there is such stone
 
     // Whether the walls in these pictures have stones of their own.
     bool has(CellGrid::Storey storey) const { return tones_[storey][kTones / 2].found; }
@@ -102,7 +105,7 @@ private:
     struct Stone {
         bool rows[kRows] = {}, columns[kColumns] = {};  // those that it needs
         Node nodes[kColumns][kRows];
-        double lit = 1;
+        double lit = 1, shown = 1;          // the second: of the light from above
         struct Colour { double u, v; } front, top, below, edge;  // the last ones are that of the joint at its foot and of the outer edge of the wall
         double from = 0, to = 0;            // the ends of all of it
         bool loose = false;                 // see StoneCut
@@ -171,6 +174,7 @@ private:
     mutable size_t next_rock_ = 0;
 
     const CellGrid& grid_;
+    const bool in_stone_;
     Tone tones_[CellGrid::kTops][kTones];   // one place for each, for walls that have none of their own
 };
 

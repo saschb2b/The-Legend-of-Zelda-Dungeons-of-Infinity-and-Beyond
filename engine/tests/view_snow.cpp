@@ -134,6 +134,19 @@ void test_cushions() {
         check(!snow.empty() && std::all_of(snow.begin(), snow.end(), [&](const Corner& corner) { return (corner.colour >> 24 & kLies) == flags; }), "snow lies as low as what it covers");
     }
     check(!gets_some([&](Modeller& to) { to.rod({{{0, 0, 6}, 0.7}, {{20, 0, 6}, 0.7}}, wood); }), "and on a thin rail nothing stays");
+    // The rail of a fence is only a little wider than what its snow needs.
+    const VillageModel rail = find_wooden_body(27, 84)->model;
+    for (const bool fine : {true, false}) {
+        int bare = 0;
+        for (int seed = 0; seed < 4096; seed += 64) {
+            Corners corners = made(fine, [&](Modeller& to) { rail(to, seed); });
+            SnowCap cap;
+            if (!fine) cap.cell *= 2;
+            cover_with_snow(corners, cap);
+            if (snow_in(corners).empty()) bare++;
+        }
+        check(bare == 0, "snow lies on every rail of a fence" + std::string(fine ? "" : ", also with fewer faces") + ", bare: " + std::to_string(bare));
+    }
 }
 
 // --- Hedges ----------------------------------------------------------------------------------------------------------
@@ -353,7 +366,7 @@ void test_light() {
     };
     check(lamp_of(RoomFire::kLantern).weight() > lamp_of(RoomFire::kLitPane).weight() && lamp_of(RoomFire::kLitPane).weight() > lamp_of(RoomFire::kPane).weight(), "a lantern counts more than a window, and a lit one more than others");
     for (const RoomFire::Kind kind : {RoomFire::kLitPane, RoomFire::kLantern}) {
-        const Lamp lamp = lamp_of(kind).lamp(0);
+        const Lamp lamp = lamp_of(kind).lamp();
         check(lamp.colour.red > 2 * lamp.colour.blue && lamp_of(kind).shape().half == 0, "both are warm, and only their light is drawn");
     }
 }

@@ -16,6 +16,7 @@
 #include "draw/drawing.h"
 #include "script/names.h"
 #include "view/between.h"
+#include "view/draughts.h"
 #include "view/effects.h"
 #include "view/fringe.h"
 #include "view/lens.h"
@@ -31,6 +32,8 @@
 #include "view/steady_time.h"
 #include "view/things.h"
 #include "view/tossing.h"
+#include "view/wide_forest.h"
+#include "view/window_picture.h"
 #include "view/workshop.h"
 #include "world/picture.h"
 
@@ -70,9 +73,10 @@ public:
     bool take_size(Size& scene);
     void go_on_at(int64_t time) { time_ = time; }  // where another view has got to with its wind and its rain
     // The first room of an adventure is the one that the title shows. So before there is a game this makes what its first picture there needs, a
-    // portion each time. `known` is a scene that has painted a part of it already, and so large the game will show its room. A saved run goes on
-    // somewhere else: for that it does the same as soon as the game has made its floor. False if there was nothing to do.
-    bool expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown);
+    // portion each time. `known` is a scene that has painted a part of it already, and so large the game will show its room, with its corner there in the
+    // window. Below 0 that is in the middle. A saved run goes on somewhere else: for that it does the same as soon as the game has made its floor. False if
+    // there was nothing to do.
+    bool expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown, int left, int top);
     // From the next picture on only what everything in it is (kinds.h), also in the flat view. For tools.
     void show_kinds(bool on);
     // Where rooms get ready ahead. It wants to know how long the program is busy with each picture.
@@ -100,6 +104,7 @@ public:
     // --- Pictures between two steps of the game (between.h) ----------------------------------------------------------
     // Before the first picture of a step
     void show_part(const ShownPart& part);
+    void keep_still(bool still) { lighting_.keep_still(still); }  // whether the player has asked the system for less movement
     // Another one of the same step. What lies over the rooms is drawn as it was, so no script runs. False if there cannot be one now, and then the last
     // one stays.
     bool draw_again(double much);
@@ -134,6 +139,13 @@ public:
     double lantern() const { return on_ ? static_cast<double>((stair() != 0 ? stairwell_.lighting() : lighting_).lantern()) : 0; }
     // How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1.
     double light_beside(bool is_beside) const;
+    // What the window shows around the game's picture, for a rectangle that is the whole window. False if there is nothing.
+    bool draw_around(const Rectangle& window);
+    bool fills_window() const { return is_drawn_around_; }  // whether it has done so in this picture
+    // Whether the window shows more of the world around the game's picture. Before the game begins: whether one with room for it would.
+    bool goes_on() const { return on_ ? scene_.camera.sides() != TiltedCamera::Sides() : global(wanted_, 0) > 0.5 && wants_around(); }
+    // Whether the computer has time for all that the present window could show there.
+    bool has_time_around() const;
 
 private:
     Picture::Other own_part();
@@ -152,10 +164,14 @@ private:
     void turn_to(Things::Piece piece, int sprite = -1, double x = 0, double y = 0);
     void end_piece();
     void join(Stand& stand) const;
+    float staying(Instance& instance, const ThingType& type) const;
+    bool is_on_stage(const Graphics::Recording& drawing) const;
     Graphics::Recording record(Layer& layer, const Element& element);
     void draw_curtain(Instance& intro);
     void darken(double much);  // the whole picture, black at 1
+    Rectangle own_picture() const;
     void end();
+    void stir();
     void focus();
     Rectangle laid_out() const;
     void draw_picture();
@@ -172,11 +188,19 @@ private:
     Step next_step(const Size& shown);
     bool can_draw(Quality quality) const;
     Size shown_size() const;
+    Placing placing(const Size& shown) const;
+    bool look_around(const TiltedCamera::Sides& more);
+    TiltedCamera::Sides beside(const Size& shown);
+    bool has_room_for(const TiltedCamera::Sides& more) const;
+    void fit_scene(const Size& shown);
+    void open_forest(int floor);
+    TiltedCamera::Point place_of_camera() const;
     void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
     TiltedCamera::Point ahead() const;  // how far this view's is ahead of it, between two rooms
     bool is_low(double x, double y) const;
     double global(Name name, double otherwise) const;
+    bool wants_around() const { return global(around_, 1) > 0.5 && has_time_around(); }
 
     World& world_;
     Drawing& drawing_;
@@ -186,6 +210,7 @@ private:
     RoomModels rooms_;
     ArcadeScenes games_;
     Things things_;
+    Draughts draughts_;
     Lighting lighting_;
     Staging staging_;
     Stairwell stairwell_;
@@ -195,20 +220,28 @@ private:
     Workshop workshop_;
     Lens lens_;
     Fringe fringe_;
-    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, curtain_, width_, height_, palette_;
+    const Name wanted_, wanted_quality_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool is_expecting_ = false;         // Everything is open for a game that has not begun yet,
-    Size expected_;                     // which will be shown that large,
+    Placing expected_;                  // which will be shown there,
     int learnt_ = 0;                    // and so many of two parts are taken over from the scene that has painted them.
     bool is_hidden_ = false;            // Its first picture lies below one of ours (NovaFlight.gml), so its layers are laid and the rest is left out
     double left_ = 0, top_ = 0;         // the corner of what the game's camera shows, where the finished picture has its place
+    double place_x_ = 0, place_y_ = 0;  // The same for what this view shows, which is ahead of it between two rooms
     bool jumped_ = true;                // the game's camera is somewhere else than in the last picture, so nothing eases over
     Quality quality_ = Quality::kSmallest;
     int scale_ = 0;                     // pixels for one of the game that there is time for,
     int window_scale_ = 0;              // and as many as the window could show
     int own_ = -1;                      // the player's choice that they come from
-    Fitting fitting_;                   // what comes of that
+    Fitting fitting_;                   // what comes of that,
+    WideForest forest_;                 // around the rooms of the first floor
+    WindowPicture window_;              // what the window shows around the game's picture,
+    bool shows_around_ = false;         // whether there is time for that,
+    bool is_drawn_around_ = false;      // whether a script has drawn it,
+    Size window_size_;                  // and how large that is
+    std::optional<Picture::Whole> told_in_;  // as it was when a script has said where the game's picture lies in it
+    int unchanged_ = 0;                 // since so many pictures
     Size told_;                         // and the size of the scene that somebody has asked for last
     Graphics::Detail detail_;           // of the game's surfaces for the finished picture
     int64_t last_ = 0;                  // the view's clock at the last picture (Staging::now),
@@ -250,6 +283,7 @@ private:
     std::vector<Stand> stands_;         // what stands in this picture
     std::vector<Fall> falls_;
     std::vector<Graphics::Recording> over_;  // what is drawn above the ceiling and stands nowhere: it stays flat
+    std::vector<uint32_t> covers_;      // the colours of what of that covers the whole picture
     std::vector<Drawn> pieces_;         // what a thing drew, before it began to cover the picture
     // Only there once somebody has asked what the pixels are:
     std::unique_ptr<Kinds> kinds_;

@@ -209,6 +209,20 @@ void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #endif
 }
 
+std::vector<int> take_pad_keys() {
+    std::vector<int> keys;
+#if defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID method = activity.find("padKeys", "()[I");
+    const jintArray found = method ? static_cast<jintArray>(activity.java->CallObjectMethod(activity.self, method)) : nullptr;
+    if (!found) return keys;
+    keys.resize(static_cast<size_t>(activity.java->GetArrayLength(found)));
+    activity.java->GetIntArrayRegion(found, 0, static_cast<jsize>(keys.size()), keys.data());
+    activity.java->DeleteLocalRef(found);
+#endif
+    return keys;
+}
+
 void pulse([[maybe_unused]] double strength) {
 #if defined(__ANDROID__)
     const Activity activity;

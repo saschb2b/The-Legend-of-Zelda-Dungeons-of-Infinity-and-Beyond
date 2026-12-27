@@ -198,6 +198,29 @@ void test_meadow() {
     check(meadow.between(Meadow::kOnLower, -1e9, 1e9).count == 0 && Meadow().between(Meadow::kOnUpper, 0, 100).count == 0, "and there may be none");
 }
 
+// Below each bush lies its stump, two by two tiles. What stood there as well would come out between the leaves.
+void test_hedge() {
+    constexpr int kColumn = 1, kFirst = 4, kBushes = 6;
+    const auto count = [&](bool grown, Growth stump) {
+        Room room;
+        for (int i = 0; i < 2 * 2 * kBushes && grown; i++) {
+            room.props.cells[static_cast<size_t>((Props::kUpper * Room::kSize + kFirst + i / 2) * Room::kSize + kColumn + i % 2)].grows = i % 4 ? kGrowsPart : stump;
+        }
+        const Meadow meadow = room.grow();
+        int stands = 0, stumps = 0;
+        for (size_t i = 0; i < meadow.corners.size(); i += 4) {
+            const Unpacked card = unpack(meadow.corners[i]);
+            const double x = (meadow.corners[i].x - 512.0) / kTile - kColumn, y = (meadow.corners[i].y - 512.0) / kTile - kFirst;
+            stumps += card.kind == MeadowCard::kStump;
+            stands += card.kind != MeadowCard::kLying && card.kind != MeadowCard::kStump && x > 0.3 && x < 1.7 && y > 0.3 && y < 2 * kBushes - 0.3;
+        }
+        return std::make_pair(stands, stumps);
+    };
+    for (const Growth kind : {kGrowsStump, kGrowsPetalStump}) {
+        check(count(true, kind) == std::make_pair(0, kBushes) && count(false, kind).first > 20, "nothing but its stump grows below a bush");
+    }
+}
+
 // Around a bush in blossom, where the ground is bare
 void test_petals() {
     constexpr int kColumn = 8, kRow = 10;
@@ -317,6 +340,7 @@ int main() {
     test_order();
     test_lines();
     test_meadow();
+    test_hedge();
     test_petals();
     test_doors();
     test_lip();

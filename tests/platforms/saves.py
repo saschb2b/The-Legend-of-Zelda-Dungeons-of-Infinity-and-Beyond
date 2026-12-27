@@ -28,8 +28,11 @@ def values(name, inside):
 def facts(folder):
     """Everything that a player would miss."""
     found = {}
-    for name, text in re.findall(r'\[(\w+)\]\r?\ndata="([^"]*)"', (folder / 'Users').read_text('latin-1')):
+    # A section has its name, its number and then what is in it
+    for name, text in re.findall(r'\[(\w+)\]\r?\n(?:\w+="[^"]*"\r?\n)*?data="([^"]*)"', (folder / 'Users').read_text('latin-1')):
         found |= values(name, json.loads(zlib.decompress(base64.b64decode(text)).rstrip(b'\0').decode('latin-1')))
+    if not any(name.startswith('UserData ') for name in found):
+        raise SystemExit(f'{folder / "Users"}: no player could be read')
     for name in ('options.ini', 'nova-menu.ini'):
         section = ''
         for line in (folder / name).read_text('latin-1').splitlines() if (folder / name).exists() else ():

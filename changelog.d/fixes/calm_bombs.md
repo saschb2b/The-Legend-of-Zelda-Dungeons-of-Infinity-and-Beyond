@@ -1,0 +1,1 @@
+- **A bomb no longer glares in a dark room on a display with HDR.** Only the middle of its fire is as bright as a flame.

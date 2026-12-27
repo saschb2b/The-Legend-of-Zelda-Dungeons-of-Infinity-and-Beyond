@@ -114,6 +114,8 @@ EM_JS(void, call_on_opened, (), {
     if (Module["onOpened"]) Module["onOpened"]();
 });
 
+EM_JS(int, ask_whether_loading, (), { return Module["isLoading"] ? 1 : 0; });
+
 struct Running {
     void* program;
     bool (*frame)(void* program);
@@ -142,6 +144,7 @@ void frame_of_browser(void* argument) {
 }  // namespace
 
 void tell_opened() { call_on_opened(); }
+bool page_is_loading() { return ask_whether_loading() != 0; }
 
 int run(void* program, bool (*frame)(void*), int (*stop)(void*)) {
     emscripten_set_main_loop_arg(frame_of_browser, new Running{program, frame, stop, false, 0, 0}, 0, false);
@@ -151,6 +154,7 @@ int run(void* program, bool (*frame)(void*), int (*stop)(void*)) {
 #else
 
 void tell_opened() {}
+bool page_is_loading() { return false; }
 
 int run(void* program, bool (*frame)(void*), int (*stop)(void*)) {
     while (frame(program)) {

@@ -1,0 +1,1 @@
+- **The title and the main menu use all of a high or square window.** On an upright monitor, a square handheld and a phone held upright the name stands large at the upper edge, the hints stand at the lower one and the menu between them. On a phone all of its lines are in sight at once, and nothing covers the hero or the light in the castle's gate any more.

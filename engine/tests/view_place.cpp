@@ -8,10 +8,14 @@
 #include "system_checks.h"
 #include "view/grove_looks.h"
 #include "view/kept_floor.h"
+#include "view/lens.h"
 #include "view/made_pictures.h"
 #include "view/prop_builder.h"
+#include "view/relief_builder.h"
 #include "view/room_cells.h"
 #include "view/sheet.h"
+#include "view/skin_painter.h"
+#include "view/surroundings.h"
 #include "view/valley.h"
 #include "view/vista.h"
 #include "view/weather.h"
@@ -22,6 +26,7 @@ using namespace beyond;
 namespace {
 
 constexpr double kMiddle = (KeptFloor::kLeft + KeptFloor::kRight) / 2;
+constexpr PlantSight kTitleSight = {0.256, 0.967};
 
 bool is_near(double a, double b, double far) { return std::fabs(a - b) <= far; }
 
@@ -44,10 +49,8 @@ TiltedCamera camera_for(const Size& screen) {
     return camera;
 }
 
-// All that stands in both rooms, seen from there
-Props make_props(bool leaves, const PlantSight& sight) {
-    Props props;
-    std::vector<uint32_t> maps[RoomTiles::kMaps];
+// The tiles of both rooms, which `maps` keeps
+RoomTiles tiles_of(std::vector<uint32_t> (&maps)[RoomTiles::kMaps]) {
     RoomTiles tiles;
     for (int map = 0; map < RoomTiles::kMaps; map++) {
         maps[map] = KeptFloor::tiles(map);
@@ -57,6 +60,14 @@ Props make_props(bool leaves, const PlantSight& sight) {
     tiles.rows = KeptFloor::kRows;
     tiles.x = KeptFloor::kLeft;
     tiles.y = KeptFloor::kTop;
+    return tiles;
+}
+
+// All that stands there, seen from there
+Props make_props(bool leaves, const PlantSight& sight) {
+    Props props;
+    std::vector<uint32_t> maps[RoomTiles::kMaps];
+    const RoomTiles tiles = tiles_of(maps);
     const RoomCells cells = read_cells(Sheet(), tiles);
     props.width = tiles.columns;
     props.height = tiles.rows;
@@ -96,6 +107,53 @@ void test_canvas() {
     }
 }
 
+// The way into a new adventure ends at the game's own camera, in a window of any shape: its picture is where the game shows it, the same land goes on
+// around that, and right before the end nothing jumps.
+void test_arrival() {
+    const Size screens[] = {{640, 480}, {1920, 1080}, {720, 720}, {2560, 2880}, {2560, 1080}, {3840, 1080}, {1080, 2400}};
+    for (const Size& screen : screens) {
+        const std::string name = std::to_string(screen.width) + "x" + std::to_string(screen.height);
+        Vista::View view;
+        view.play_high = std::min(screen.height, screen.width * 3 / 4);
+        view.play_wide = view.play_high * 4 / 3;
+        view.play_left = (screen.width - view.play_wide) / 2;
+        view.play_top = screen.height > 2 * screen.width ? 120 : (screen.height - view.play_high) / 2;  // a phone has its buttons below the picture
+        TiltedCamera plain, game;
+        plain.x = view.play_x, plain.y = view.play_y;
+        plain.aim(0);
+        game.aim(0);
+        game.look_at(view.play_x, view.play_y);
+        game.show_beside(Vista::around(view, screen));
+        const TiltedCamera there = TiltedCamera::between(camera_for(screen), game, 1), nearly = TiltedCamera::between(camera_for(screen), game, 0.999);
+        const double wide = screen.width / there.width(), high = screen.height / there.height(), pixel = view.play_wide / TiltedCamera::kWidth;
+        double worst = 0, jump = 0;
+        for (double y = 1100; y <= 1600; y += 50) {
+            for (double x = 640; x <= 1150; x += 51) {
+                for (const double z : {0.0, 40.0}) {
+                    const TiltedCamera::Point own = plain.project(x, y, z), at = there.project(x, y, z), before = nearly.project(x, y, z);
+                    worst = std::max({worst, std::fabs(view.play_left + own.x * view.play_wide / TiltedCamera::kWidth - at.x * wide), std::fabs(view.play_top + own.y * view.play_high / TiltedCamera::kHeight - at.y * high)});
+                    jump = std::max(jump, std::hypot(at.x * wide - before.x * screen.width / nearly.width(), at.y * high - before.y * screen.height / nearly.height()) / pixel);
+                }
+            }
+        }
+        check(worst < 0.001, name + ": the camera ends where the game's stands, " + std::to_string(worst) + " pixels away");
+        check(jump < 2.5, name + ": and gets there without a jump: " + std::to_string(jump));
+    }
+}
+
+// Crowns rise over the castle's wall. Where one of them covers only a part of a pixel, the lens lays as much air before that as there is of the crown.
+void test_edges() {
+    const Size screens[] = {{3440, 1440}, {640, 480}, {1280, 1024}, {720, 720}, {2560, 2880}, {1080, 1920}, {1080, 2400}};
+    for (const Size& screen : screens) {
+        const TiltedCamera camera = camera_for(screen);
+        const double behind = Valley::row_behind(camera), crown = camera.project(kMiddle, KeptFloor::kEastLine, 0).y / camera.height();
+        const Lens::Edge edge = Lens::edge_before(camera);
+        double worst = 0;
+        for (const double much : {0.0, 0.25, 0.5, 0.75, 1.0}) worst = std::max(worst, std::fabs(std::clamp((behind + (crown - behind) * much - edge.row) * edge.part, 0.0, 1.0) - much));
+        check(worst < 0.15, std::to_string(screen.width) + "x" + std::to_string(screen.height) + ": no line around a crown before the castle: " + std::to_string(worst));
+    }
+}
+
 void test_ground() {
     double steepest = 0, in_the_rooms = 0;
     for (double y = Valley::kNorth; y < Valley::kSouth; y += 8) {
@@ -111,6 +169,31 @@ void test_ground() {
     const double x = KeptFloor::kRight + 100, wall = Valley::wall_line(x);
     check(Valley::haze(x, wall) < 0.3 * Valley::mist(x, wall), "where the slope meets the wall one sees the grass, or the mist ends there in a line");
     check_same(Valley::haze(x, wall + 300), Valley::mist(x, wall + 300), "the mist on the ground a little before it");
+}
+
+// Where the rooms end the land goes on. Below their last row the flat picture is empty, and a dark line lay across the lawn when something looked there: a skin
+// reads its picture up to so many pixels away, and from there the shader of the path looks at some places around.
+void test_seam() {
+    std::vector<uint32_t> maps[RoomTiles::kMaps];
+    ReliefBuilder builder(read_cells(Sheet(), tiles_of(maps)).grid, {}, true);
+    while (builder.step()) {}
+    Relief relief = builder.take();
+    const size_t own = relief.corners.size();
+    Surroundings(PlantSight{}).add_land(relief);
+    constexpr double kAround = 1.6, kFurthest = KeptFloor::kBottom - SkinPainter::kReach - kAround;
+    double last = 0, end = 0, begin = 1e9;
+    for (size_t i = 0; i < relief.corners.size(); i++) {
+        const Corner &corner = relief.corners[i], *const quad = &relief.corners[i / 4 * 4];
+        // Only the level ground. That of the rim shows nothing but the empty rows, so nobody sees it.
+        const bool is_rim = i < own && std::all_of(quad, quad + 4, [](const Corner& one) { return static_cast<double>(one.y) >= KeptFloor::kBottom; });
+        if (is_rim || corner.z != 0 || (corner.colour & 0xffff) != 0x8080) continue;
+        const double matter = std::floor((static_cast<double>(corner.v) + 1024) / static_cast<double>(Relief::kMatter));
+        last = std::max(last, static_cast<double>(corner.v) - matter * static_cast<double>(Relief::kMatter));
+        if (i < own) end = std::max(end, static_cast<double>(corner.y));
+        else begin = std::min(begin, static_cast<double>(corner.y));
+    }
+    check(last <= kFurthest, "nobody who looks at the ground's picture sees the empty rows below it: " + std::to_string(last));
+    check(begin < end && end - begin < 2, "and the land begins where the ground of the rooms ends: " + std::to_string(begin) + ", " + std::to_string(end));
 }
 
 void test_forest(const Rooms& place) {
@@ -157,6 +240,71 @@ void test_forest(const Rooms& place) {
     }
 }
 
+// The trees of the rooms stand 48 pixels apart, and the next one with the same roots (view/wood_plans.h) is never one of those beside it.
+void test_roots(const Rooms& place) {
+    const std::vector<Props::Trunk>& trunks = place.props.trunks;
+    double nearest = 1e9;
+    int count[kTreeVariants] = {};
+    for (size_t i = 0; i < trunks.size(); i++) {
+        count[trunks[i].wood]++;
+        for (size_t other = 0; other < i; other++) {
+            if (trunks[i].wood == trunks[other].wood) nearest = std::min(nearest, std::hypot(trunks[i].x - trunks[other].x, trunks[i].y - trunks[other].y));
+        }
+    }
+    check(nearest > 80, "two trees with the same roots are " + std::to_string(nearest) + " pixels apart");
+    check(*std::min_element(std::begin(count), std::end(count)) * 10 >= static_cast<int>(trunks.size()), "and all of them are there about as often");
+}
+
+// In the game a wide window shows the same trees beside the path (view/wide_forest.h).
+void test_beside_the_path(const Rooms& place) {
+    const std::vector<Props::Trunk> known = Surroundings::trunks_of_rooms(), trunks = make_props(false, kTitleSight).trunks;
+    bool is_same = known.size() == trunks.size();
+    for (size_t i = 0; is_same && i < known.size(); i++) is_same = known[i].x == trunks[i].x && known[i].y == trunks[i].y;
+    check(is_same, "the trees of the rooms are those that stand there");
+    std::vector<GroveTree> trees = place.woods;
+    trees.insert(trees.end(), place.rooms.begin(), place.rooms.end());
+    const Size windows[] = {{1280, 800}, {1280, 720}, {1720, 720}, {2560, 720}};
+    for (const Size& window : windows) {
+        const Size shown{window.height * 4 / 3, window.height};
+        const std::string name = std::to_string(window.width) + "x" + std::to_string(window.height);
+        TiltedCamera camera;
+        camera.show_beside(sides_of({window, (window.width - shown.width) / 2, 0, shown}, {1024, 896}));
+        for (const bool east : {false, true}) {
+            int empty = 0;
+            for (double y = 720; y < 1500; y += 60) {
+                camera.look_at(KeptFloor::kLeft, std::clamp(y - 112, 512.0, 1312.0));
+                camera.aim(0);
+                empty += std::none_of(trees.begin(), trees.end(), [&](const GroveTree& tree) {
+                    if (std::fabs(tree.y - y) > 80) return false;
+                    const TiltedCamera::Point at = camera.project(tree.x, tree.y, tree.z + 40);
+                    const double reach = 45 * at.size;
+                    return at.x - reach < camera.width() && at.x + reach > 0 && (east ? at.x + reach > camera.width() - 12 : at.x - reach < 12);
+                });
+            }
+            check(empty <= 1, name + ": in the game the forest goes on to the " + (east ? "eastern" : "western") + " edge, " + std::to_string(empty) + " rows do not");
+        }
+    }
+}
+
+// Where the land around the two rooms has its like in them, for whoever lays something on it
+void test_home() {
+    const auto is_like = [](float x, float y, float like_x, float like_y) {
+        const Surroundings::Home home = Surroundings::home_of(x, y);
+        return home.x == like_x && home.y == like_y && home.is_here == (x == like_x && y == like_y) && static_cast<double>(home.z) == Valley::ground(static_cast<double>(x), static_cast<double>(y));
+    };
+    check(is_like(800, 700, 800, 700) && is_like(768, 1300, 768, 1300) && is_like(1024, 1531, 1024, 1531), "a place in the rooms is its own home");
+    check(is_like(758, 1000, 778, 1000) && is_like(1034, 1000, 1014, 1000), "beside them the ground is like in a mirror");
+    check(is_like(900, 1540, 900, 1524) && is_like(760, 1540, 776, 1524) && is_like(900, 1580, 900, 1512), "and behind them as the path goes on");
+    float last = 1;
+    bool gets_less = true;
+    for (float x = 1024; x < 1200; x += 4) {
+        const Surroundings::Home home = Surroundings::home_of(x, 1200);
+        gets_less = gets_less && home.part <= last && last - home.part < 0.15f && (home.part == 0 || home.z < 12);
+        last = home.part;
+    }
+    check(gets_less && last == 0, "further aside there is less and less of it, and none where the land rises");
+}
+
 // Whether something round hides a place from the eye
 bool is_hidden(const Rooms& place, const TiltedCamera& camera, const Vector& at) {
     const TiltedCamera::Way eye = camera.eye();
@@ -179,26 +327,28 @@ bool is_hidden(const Rooms& place, const TiltedCamera& camera, const Vector& at)
 
 // On the way into the game its own trees take the place of those that were made for the low camera (view/grove.h).
 void test_exchange() {
-    const Props title = make_props(true, {0.256, 0.967}), game = make_props(true, {});
+    const Props title = make_props(true, kTitleSight), game = make_props(true, {});
     const auto is_same = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.colour == b.colour && a.u == b.u && a.v == b.v; };
     const auto feet = [](const Props& props) {
         const auto of = [&](int group) { return props.starts[static_cast<size_t>(((Props::kBodies * Props::kGroups + group + 1) * props.rows))] - props.starts[static_cast<size_t>((Props::kBodies * Props::kGroups + group) * props.rows)]; };
         return of(Props::kFeetLower) + of(Props::kFeetUpper);
     };
     const auto is_in_game = [&](const Corner* first, const Corner* last) { return std::search(game.corners.begin(), game.corners.end(), first, last, is_same) != game.corners.end(); };
-    int pairs = 0, others = 0, strangers = 0, cut = 0;
+    const uint32_t first_wood = title.starts[static_cast<size_t>(Props::kWood * Props::kGroups * title.rows)];
+    int pairs = 0, others = 0, strangers = 0, cut = 0, trunks = 0;
     for (const Props::Grown& one : title.grown) {
         if (!one.later) continue;
-        const bool has_other = std::any_of(title.grown.begin(), title.grown.end(), [&](const Props::Grown& at) { return !at.later && at.x == one.x && at.y == one.y; });
-        (has_other ? pairs : others)++;
+        const bool has_other = std::any_of(title.grown.begin(), title.grown.end(), [&](const Props::Grown& at) { return !at.later && at.x == one.x && at.y == one.y; }), is_trunk = one.first >= first_wood;
+        (!has_other ? others : is_trunk ? trunks : pairs)++;
         const Corner* const first = &title.corners[one.first * 4], * const last = first + one.count * 4;
         if (is_in_game(first, last)) continue;
-        // The room's edge cuts trunks off in the game. The crown comes last.
-        const bool is_cut = one.y > KeptFloor::kBottom && is_in_game(first + one.count / 2 * 4, last);
-        (is_cut ? cut : strangers)++;
+        // The room's edge cuts trunks off in the game. The crown comes last, and is more than half of the rest.
+        const bool is_cut = one.y > KeptFloor::kBottom && (is_trunk || is_in_game(last - one.count / 2 * 4, last));
+        if (!is_cut) strangers++;
+        else if (!is_trunk) cut++;
     }
-    check(pairs > 40 && others == 0, std::to_string(pairs) + " trees give way to others, and " + std::to_string(others) + " stand where there was none");
-    check(strangers == 0, "at last the title shows the same leaves as the game: " + std::to_string(strangers) + " trees do not");
+    check(pairs > 40 && trunks == pairs && others == 0, std::to_string(pairs) + " trees give way to others with " + std::to_string(trunks) + " trunks, and " + std::to_string(others) + " stand where there was none");
+    check(strangers == 0, "at last the title shows the same wood and leaves as the game: " + std::to_string(strangers) + " pieces are others");
     check_same(feet(title) - feet(game), static_cast<uint32_t>(cut), "shades more than in the game, one under each trunk that the room's edge cuts off there");
 }
 
@@ -291,8 +441,14 @@ void test_cover() {
 int main() {
     const Rooms place = make_rooms();
     test_canvas();
+    test_arrival();
+    test_edges();
     test_ground();
+    test_seam();
+    test_roots(place);
     test_forest(place);
+    test_beside_the_path(place);
+    test_home();
     test_exchange();
     test_sight(place);
     test_cover();

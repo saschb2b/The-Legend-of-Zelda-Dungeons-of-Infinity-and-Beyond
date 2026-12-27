@@ -9,6 +9,7 @@
 
 #include "system_checks.h"
 #include "view/models.h"
+#include "view/wood_grain.h"
 
 namespace beyond {
 
@@ -29,11 +30,19 @@ struct Bounds {
     }
 };
 
+// With what wood says about its fibres (view/wood_grain.h)
 template <class Add>
-Corners build(bool fine, const Add& add) {
+Corners build_grown(bool fine, const Add& add) {
     Corners corners;
     Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, corners);
     add(to);
+    return corners;
+}
+// Only with its colours
+template <class Add>
+Corners build(bool fine, const Add& add) {
+    Corners corners = build_grown(fine, add);
+    std::transform(corners.begin(), corners.end(), corners.begin(), WoodGrain::without);
     return corners;
 }
 

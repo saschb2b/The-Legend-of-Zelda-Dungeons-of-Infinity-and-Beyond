@@ -6,6 +6,7 @@
 
 #include "view/air_marks.h"
 #include "view/figure_page.h"
+#include "view/fire_shadows.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
 
@@ -30,7 +31,19 @@ double lowest_of(const Stand& stand) { return stand.wading.deep > 0 ? stand.spot
 
 bool has_side(const Slant& fall) { return fall.across != 0 || fall.down != 0; }
 
-float brightness(const Colour& colour) { return 0.30f * colour.red + 0.59f * colour.green + 0.11f * colour.blue; }
+// Below a flame it is light. So the more of all light there is its own the less it keeps from the floor.
+float kept_by(const Frame& frame, const Stand& stand) {
+    constexpr float kClose = 10, kBeside = 20, kMuch = 2.5f;
+    if (!stand.type->shines()) return 1;
+    const float x = static_cast<float>(stand.touch.x + stand.spot.aside), y = static_cast<float>(stand.spot.y);
+    float shares[Lamps::kMost], own = 0;
+    FireShadows::find_shares(frame.lighting, x, y, stand.low ? kLowerFloor : 0, shares);
+    for (int i = 0; i < Lamps::kMost; i++) {
+        const Lamp& lamp = frame.lighting.lamps().at(i);
+        own += shares[i] * (1 - part_of(std::hypot(lamp.x - x, lamp.y - y), kClose, kBeside));
+    }
+    return 1 - std::min(own * kMuch, 1.0f);
+}
 
 }  // namespace
 
@@ -68,15 +81,15 @@ bool MovingShade::body_of(const Frame& frame, const Stand& stand, Body& body) {
     return true;
 }
 
-void MovingShade::draw(const Frame& frame, bool upper, bool lamps) {
+void MovingShade::draw(const Frame& frame, bool upper) {
     is_lower_ = !upper;
     graphics_.set_blend_factors(2, 4, 2, 6);  // shadows over each other are not darker than one
-    draw_shadows(frame, upper, lamps);
+    draw_shadows(frame, upper);
     draw_large(frame, upper);
     draw_marks(frame, upper);
 }
 
-void MovingShade::draw_shadows(const Frame& frame, bool upper, bool lamps) {
+void MovingShade::draw_shadows(const Frame& frame, bool upper) {
     graphics_.set_shader(shaders_[ShaderSet::kMovingShade]);
     for (const Stand& stand : frame.stands) {
         Body body;
@@ -94,7 +107,6 @@ void MovingShade::draw_shadows(const Frame& frame, bool upper, bool lamps) {
             moved.y += fall.down * high;
             add(frame, moved, {fall.across, fall.down, std::max(fall.soft, 0.06f), 0.28f}, channel_of(3, grounded));
         }
-        if (air < 2) draw_fires(frame, stand, body, lamps);
     }
     flush(frame);
     graphics_.set_shader(-1);
@@ -107,7 +119,7 @@ void MovingShade::draw_large(const Frame& frame, bool upper) {
     put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight});
     for (const Stand& stand : frame.stands) {
         if (stand.form || stand.figure.cell.width > 0 || stand.touch.half <= 0 || !throws_shade(stand, upper)) continue;
-        const float grounded = 1 - part_of(static_cast<float>(stand.touch.air), static_cast<float>(kStarts), static_cast<float>(kFades));
+        const float grounded = (1 - part_of(static_cast<float>(stand.touch.air), static_cast<float>(kStarts), static_cast<float>(kFades))) * kept_by(frame, stand);
         const Slant& fall = frame.lighting.room_at(stand.middle, stand.spot.y).main.fall;
         if (grounded <= 0 || !has_side(fall)) continue;
         const float foot = static_cast<float>(lowest_of(stand)), over_x = fall.across * kRise, over_y = fall.down * kRise;
@@ -116,48 +128,6 @@ void MovingShade::draw_large(const Frame& frame, bool upper) {
         graphics_.draw_shapes(stand.drawing, {{1, 0, 0, 0, -over_x, -over_y, 0, 0, 0, 0, 1, 0, x + foot * over_x, y + foot * over_y, 0, 1}}, channel_of(3, 0.8f * grounded) | kSoft);
     }
     graphics_.set_shader(-1);
-}
-
-// The four strongest lamps throw a shadow. The floor there lacks the light of that lamp, which is little where there are many. So it lacks some of all light
-// as well: one sees in a room of fires how everything stands between them. Of these shadows one notices two at most, and where a third lamp gets as strong
-// as the second they change softly.
-void MovingShade::draw_fires(const Frame& frame, const Stand& stand, const Body& body, bool lamps) {
-    constexpr float kLeast = 0.03f, kNear = 9, kFlame = 4, kLongest = 1 / kRise, kMore = 2.4f, kAtMost = 0.55f, kThird = 0.4f, kRed = 0.80f;
-    const float z = static_cast<float>(stand.spot.z);
-    const Lighting::Room& room = frame.lighting.room_at(static_cast<double>(body.x), static_cast<double>(body.y));
-    Lamp::Arrival arrivals[Lamps::kShadows];
-    float much[Lamps::kMost] = {}, all = brightness(room.mood.ambient) + brightness(room.mood.key) * room.main.from[2], third = 0, ranks[3] = {};
-    for (int i = 0; i < Lamps::kMost; i++) {
-        const Lamp& lamp = frame.lighting.lamps().at(i);
-        const Lamp::Arrival arrival = lamp.arrive(body.x, body.y, z);
-        much[i] = arrival.part * brightness(lamp.colour);
-        all += much[i];
-        if (i >= Lamps::kShadows) continue;
-        arrivals[i] = arrival;
-        if (frame.lighting.lamps().shadow(i) <= 0) continue;
-        float here = much[i];
-        for (float& rank : ranks) {
-            if (here > rank) std::swap(here, rank);
-        }
-        third = ranks[2];
-    }
-    for (int i = 0; i < Lamps::kShadows; i++) {
-        const Lamp& lamp = frame.lighting.lamps().at(i);
-        if (much[i] < kLeast || (lamp.worn && stand.is_his())) continue;
-        const Lamp::Arrival& arrival = arrivals[i];
-        const float far = std::hypot(arrival.across, arrival.down), other = much[(i + 2) % Lamps::kShadows];
-        // Right below one nothing falls to a side.
-        const float there = frame.lighting.lamps().shadow(i) * part_of(much[i], kLeast, 3 * kLeast) * part_of(far, kNear, kNear + 6) * stand.figure.seen;
-        const float rank = kThird + (1 - kThird) * part_of(much[i], third, third * 1.5f + 0.01f), part = much[i] / all;
-        // Beside a lamp that shares its channel it only takes its own part of the light.
-        const float strength = lamps ? there * rank * (much[i] / (much[i] + other)) : 0, more = std::min(part * kMore, kAtMost) * there * rank - part * strength;
-        if (std::max(strength, more) <= 0.03f) continue;
-        // A flame is never still, and so are the shadows that it throws.
-        const float beat = frame.time * 0.11f + static_cast<float>(i) * 1.9f, turn = lamp.flame ? 0.022f * (std::sin(beat) + std::sin(beat * 1.7f + 1)) : 0;
-        const float across = (-arrival.across + arrival.down * turn) / far, down = (-arrival.down - arrival.across * turn) / far;
-        const float up = std::max(lamp.z - z, 10.0f), length = std::clamp(far / up * 0.42f, 0.16f, kLongest) * (1 + (lamp.flame ? 0.03f * std::sin(beat * 1.3f) : 0));
-        add(frame, body, {across * length, down * length, std::clamp(kFlame / up, 0.06f, 0.18f), 0.50f}, channel_of(1 + i % 2, strength) | channel_of(0, more / kRed));
-    }
 }
 
 void MovingShade::add(const Frame& frame, const Body& body, const Way& way, uint32_t colour) {
@@ -214,7 +184,7 @@ void MovingShade::draw_marks(const Frame& frame, bool upper) {
         if (!throws_shade(stand, upper) || stand.twin || (stand.form ? stand.cell.width == 0 : stand.touch.half <= 0)) continue;
         const Slant& fall = frame.lighting.room_at(stand.middle, stand.spot.y).main.fall;
         const double across = static_cast<double>(fall.across), down = static_cast<double>(fall.down);
-        const float air = static_cast<float>(stand.touch.air), up = part_of(air, static_cast<float>(kStarts), 4), seen = stand.figure.seen;
+        const float air = static_cast<float>(stand.touch.air), up = part_of(air, static_cast<float>(kStarts), 4), seen = stand.figure.seen * kept_by(frame, stand);
         const bool one_side = has_side(fall);
         const float touch = (one_side ? kTouch : kTouch + 0.08f) * (1 - up) * seen, around = one_side ? 0 : kAround * (1 - up) * seen;
         if (touch <= 0) continue;

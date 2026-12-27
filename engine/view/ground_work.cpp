@@ -76,6 +76,10 @@ void GroundWork::add(bool upper, GroundPlan plan) {
 
 void GroundWork::take(bool upper, GroundWork& other) { std::swap(floors_[upper], other.floors_[upper]); }
 
+void GroundWork::let_in(bool upper, std::vector<GroundPlan::Drip> drips) {
+    if (floors_[upper].painter) floors_[upper].painter->let_in(std::move(drips));
+}
+
 bool GroundWork::find_form(bool upper, GroundModel& model) {
     GroundPainter* const painter = floors_[upper].painter.get();
     if (!painter || painter->has_form()) return false;

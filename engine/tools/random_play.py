@@ -21,7 +21,7 @@ from pathlib import Path
 
 from check import PLACES, ROOT, where
 from gamefile import GameFile
-from scene import every_picture
+from scene import every_picture, fill_memory
 
 TO_THE_GAME = [(5, 12, 11), (40, 1, 44), (100, 1, 104), (165, 1, 169)]  # through the title and the menu, as in the recorded cases
 ENTER, STAIRS, FREE = 319, 620, 900  # the steps in which Link enters the castle, goes to another floor and gets the first random button
@@ -78,6 +78,7 @@ def play(options, program, every, folder, floor, seed, things):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('programs', nargs='+', type=Path)
     parser.add_argument('--floors', default=','.join(map(str, range(1, 14))))

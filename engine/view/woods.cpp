@@ -29,7 +29,7 @@ constexpr GroveTree kChosen[] = {
     {1098, 634, 0, 0.80, -0.05, -0.04, kThicket},  {1136, 650, 0, 0.84, 0.10, 0.05, kYoungTree},   {1176, 640, 0, 0.92, -0.05, -0.03, kThicket},
     // Old ones, whose crowns the camera passes on its way from the menu to the hero. They are so far away from it that no leaf is large. While it
     // waits they are below its picture.
-    {716, 1868, 0, 1.4, -0.2, 0, kOwnTree},        {690, 1944, 0, 1.6, -0.2, 0, kOwnTree},
+    {696, 1868, 0, 1.3, -0.2, 0, kOwnTree},        {664, 1944, 0, 1.5, -0.2, 0, kOwnTree},
 };
 
 // Whether the ground is free: the foot of the wall, the rooms with what one sees of them beside their edges, and the path to the south.

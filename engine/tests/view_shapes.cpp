@@ -19,6 +19,7 @@
 #include "view/still_things.h"
 #include "view/switch_walls.h"
 #include "view/thing_shapes.h"
+#include "view/wood_grain.h"
 
 using namespace beyond;
 
@@ -68,6 +69,8 @@ ShapeFaces make(const Form& form, int detail) {
     if (form.shape == ThingShape::kRoller) add_roller(form.width, form.height, static_cast<double>(form.turned) / Form::kTurns, form.frame, place, detail, faces);
     else if (form.shape == ThingShape::kSwitchWall) add_switch_wall({form.width, form.height, (form.turned & 1) != 0, (form.turned & 2) != 0, form.frame}, place, detail == kFineShapes, faces);
     else add_shape(form.shape, place, detail, faces, form.frame);
+    // Here nobody asks how wood has grown (view/wood_grain.h).
+    for (std::vector<Corner>* const some : {&faces.seen, &faces.behind, &faces.mirrored}) std::transform(some->begin(), some->end(), some->begin(), WoodGrain::without);
     return faces;
 }
 

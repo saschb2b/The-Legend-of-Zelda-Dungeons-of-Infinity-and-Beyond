@@ -156,20 +156,37 @@ void test_slow() {
 // A flame wanders, but what keeps its light away was found for the place where it rests.
 void test_strays() {
     Lamps lamps;
-    const auto show_aside = [&](float aside, bool jumped) {
+    const auto show_aside = [&](float aside, bool jumped, float up = 0) {
         Lamp lamp = lamp_at(100);
         lamp.fixed = true;
         lamp.strays[0] = aside;
+        lamp.strays[2] = up;
         lamps.begin(jumped);
         lamps.add(1, lamp, 1);
         lamps.choose();
     };
     show_aside(0, true);
+    check(!lamps.at(0).wanders, "a lamp is still at first");
     show_aside(1.5f, false);
     check(lamps.at(0).x == 101.5f && lamps.rests(0).x == 100, "the light of a flame comes from where that is, and its lamp is known by where it rests");
     check(lamps.at(0).fixed, "which counts as standing still");
     lamps.look_back(0.5f);
     check(is_near(lamps.at(0).x, 100.75), "between two steps it is between the places of both");
+    show_aside(0, false);
+    check(lamps.at(0).wanders && !lamps.at(0).swings, "it counts as one that wanders, also while it is right above its place");
+    show_aside(3, false, -3);
+    check(!lamps.at(0).swings, "nor does a flame swing that ducks and leans away");
+    show_aside(4, false);
+    check(lamps.at(0).swings && lamps.at(0).fixed, "what hangs on a chain and strays further swings, and stands still all the same");
+    for (int i = 0; i < 29; i++) show_aside(1, false);
+    check(lamps.at(0).swings, "between two swings, too");
+    show_aside(1, false);
+    check(!lamps.at(0).swings, "until it has been calm for half a second");
+    Lamp calm, wild;
+    calm.wander(0.1f, 0, 0);
+    wild.wander(-4, 1.5f, 3);
+    check(calm.strays[0] > 0.09f && calm.strays[0] <= 0.1f, "a little is what it is");
+    check(std::hypot(wild.strays[0], wild.strays[1], wild.strays[2]) <= 0.5f && wild.strays[0] < -0.35f, "and much no more than half a pixel, or all shadows would tremble");
 }
 
 void test_shadows() {
@@ -355,6 +372,15 @@ void test_shot() {
     check(is_near(middle.x, 200) && is_near(middle.y, 150), "the point that a shot looks at is in the middle of its picture");
     check(is_near(side.x - middle.x, 50) && is_near(middle.size, 1), "and as large there as it says");
     check(is_near(camera.north(), -100) && is_near(camera.south(), 480), "it knows which rows of the floor it shows");
+    shot.up = 37;
+    TiltedCamera higher;
+    higher.take(shot);
+    bool is_same = is_near(higher.north(), -100) && is_near(higher.south(), 480);
+    for (double y = -100; y <= 480; y += 58) {
+        const TiltedCamera::Point here = camera.project(300, y, 20), there = higher.project(300, y, 20);
+        is_same = is_same && is_near(here.x, there.x) && is_near(here.y - 37, there.y) && is_near(here.size, there.size);
+    }
+    check(is_same, "all of it can stand higher in the picture, and nothing else is different");
     const TiltedCamera::Way eye = camera.eye();
     check(is_near(std::hypot(eye.x - 352, eye.y - 140, eye.z - 38), 1000), "the eye is as far away as it says");
     Spot spot;

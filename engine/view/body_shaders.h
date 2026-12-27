@@ -50,6 +50,7 @@ attribute vec4 in_Colour;
 attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 uniform vec4 Flat;      // the part of the room that the flat pictures show begins here, and there on their canvas, in its pixels
+uniform vec2 Over;      // from there to the picture of what lies over the player
 uniform vec2 Wind;      // time and strength
 uniform vec3 Stands;    // where a thing stands whose corners start at 0. 0 for scenery
 uniform vec2 LentFrom;  // where the picture of a long one begins in the room, which has its colours from one place of that. 0 for all others
@@ -62,6 +63,7 @@ vec2 taken = vec2(0.0); // the place in the room that its colour is from
 float painted = 0.0;    // 1: its colour is one of this view (Props::kOnCanvas), and not from the game's pictures
 vec3 foot = vec3(0.0);  // where that corner is without wind
 float turns = 0.0;      // 1 for that bird, and 2 for its wheel
+vec3 grown = vec3(0.0, 0.0, -1.0);  // of wood in one colour: where on its piece that corner is, and 1 for a cut end (wood_grain.h). Below 0: nobody has said it
 vec3 turned_by(float angle, vec3 axis, vec3 way) { return way * cos(angle) + cross(axis, way) * sin(angle) + axis * (dot(axis, way) * (1.0 - cos(angle))); }
 vec3 turned_with(vec3 way) { return turned_by(Vane.z, vec3(0.0, 0.0, 1.0), turns > 1.5 ? turned_by(Vane.w, AXLE, way) : way); }
 // Its place in the room, moved by the wind. That of a card is the one of its foot, and `rise` its height above that.
@@ -82,6 +84,15 @@ vec3 place() {
         vec3 pole = vec3(Vane.xy, 0.0), middle = pole + (turns > 1.5 ? WHEEL_AT : vec3(0.0));
         foot = pole + turned_with(foot - middle) + turned_by(Vane.z, vec3(0.0, 0.0, 1.0), middle - pole);
     }
+    if (plain > 0.5 && drawn.y >= 32768.0) {
+        vec2 canvas = vec2(floor(drawn.x / 65536.0) * 65536.0, 32768.0), pixel = drawn - canvas, high = floor(pixel / 2048.0);
+        vec2 said = floor((high + fract(pixel)) * vec2(64.0, 128.0) + 0.5);
+        grown = said.y < 1024.0 ? vec3(said / vec2(4.0, 8.0), 0.0) : vec3((said - vec2(1024.0, 1536.0)) / 8.0, 1.0);
+        pixel = floor(pixel - high * 2048.0) + 0.5;
+        // Of its place only this is left. It is the one that the picture shows, or the one in the paint box.
+        pixel = canvas.x < 98304.0 ? Flat.xy + mod(pixel - Flat.xy + 512.0, 2048.0) - 512.0 : vec2(pixel.x, PAINT_BOX + mod(pixel.y - PAINT_BOX, 2048.0));
+        drawn = vec2(canvas.x, 0.0) + pixel;
+    }
     vec3 stands = foot;
     lies = mod(floor(flags / 64.0), 2.0);
     if (Wind.y > 0.0 && lies * card > 0.5) {
@@ -95,8 +106,7 @@ vec3 place() {
         at = drawn - vec2(131072.0, 0.0);
     } else {
         taken = drawn - vec2(65536.0 * step(32768.0, drawn.x), 0.0) + LentFrom;
-        // The picture of what lies over the player is the next on the canvas.
-        if (drawn.x > 32768.0) drawn.x += 352.0 - 65536.0;
+        if (drawn.x > 32768.0) drawn += Over - vec2(65536.0, 0.0);
         at = drawn - Flat.xy + Flat.zw;
     }
     return stands;
@@ -125,6 +135,7 @@ varying vec4 matter;
 varying vec4 weave;
 varying float own;      // `painted`, or below 0 how much the game shows of the place that its one colour is from
 varying float screen;   // how much of its light gets here
+varying vec3 fibres;
 #else
 uniform vec2 Shining[MATTERS];  // of every matter: how much it shines, and how narrowly
 varying vec3 light;
@@ -169,6 +180,7 @@ void main() {
     weave = Surfaces[first + 1];
     own = has_lent_colour() ? painted - shown_where_taken() : painted;
     screen = from_screen(normal);
+    fibres = grown;
 #else
     float much = kind == 12.0 ? 0.3 : 1.0, wet = Night.z * open * (0.45 + 0.55 * up) * much, key = 0.0;
     lighter = 1.0;
@@ -321,7 +333,10 @@ varying vec4 matter;
 varying vec4 weave;
 varying float own;
 varying float screen;
+varying vec3 fibres;
 varying vec4 family;
+uniform float Present;  // how much of its room is there: what burns or glows does so in the dark, but not where nothing is seen
+uniform float Gone;     // and how much of it has dissolved (RoomModels::Passing)
 uniform vec3 ScreenHue;
 uniform float Least;
 uniform vec2 Shaded;
@@ -330,6 +345,16 @@ uniform float Floor;    // the height of the one below it
 uniform vec2 Fall;      // so far a shadow falls for every pixel of height. 1 and 1 for a thing: it would lie in its own
 uniform vec4 Beam;      // of a gate (Props::beams), from its north-west corner to the other one. 0: there is none
 uniform vec3 FromGround;  // what comes back from there by day. What looks up has none of it
+// How light wood is there. Rings are the same lines, bent around the middle of a cut end, and closed because both halves are alike. Where nobody has said
+// how it has grown, it is of boards from west to east, or upright ones.
+float wood_there() {
+    vec2 on = fibres.z > 0.5 ? vec2(abs(atan(fibres.y, fibres.x + 0.001)), length(fibres.xy) + RINGS) : fibres.xy;
+    if (fibres.z < -0.5) {
+        on = on_face(world.xyz, facing);
+        if (special > 0.5) on = on.yx;
+    }
+    return grain_at(on / 64.0).g - 0.5;
+}
 // A thread of water: a film that is hardly seen but for the stone that it makes dark and for its glints, and drops that hurry down in it, each
 // with a tail. `at` says how far from its middle this is, and how long the way was up to here.
 vec4 running_water() {
@@ -362,6 +387,7 @@ vec3 windows_in_lacquer(vec3 back) {
 void main() {
     if (form.z > 5.5) {
         gl_FragColor = form.z > 7.5 ? soft_light(world.w * shown_there(world.xy, vec3(0.0, 0.0, 1.0))) : form.z > 6.5 ? running_water() : vec4(0.0, 0.0, 0.0, soft_shade() * world.w);
+        gl_FragColor *= 1.0 - Gone;
         return;
     }
     if (is_steel(family)) {
@@ -391,6 +417,9 @@ void main() {
         vec4 worked = worked_stone(on) * (abs(fract(at.y) - 0.25) < 0.1 ? 0.4 : 1.0);
         colour *= 1.0 + 1.1 * worked.z;
         slope = vec2(worked.x, -worked.y) * (0.6 * matter.w);
+    } else if (plain && weave.y > 0.0) {
+        grain = weave.y * wood_there() * (fibres.z > 0.5 ? 2.2 : 1.35);
+        slope = vec2(-grain * matter.w);
     } else {
         // It is as uneven as that is light and dark. A skin has a structure of its own.
         fine = grain_at(on / 64.0) - 0.5;
@@ -446,8 +475,9 @@ void main() {
     // What is steep has light from more than above it.
     float open = world.w * under * mix(1.0, reach.y, 0.55 + 0.45 * clamp(normal.z, 0.0, 1.0)) * (1.0 - 0.45 * dark.r), key = mix(open, 1.0, 0.5) * moonlight(world.xy);
     if (Night.z > 0.0) soak(Night.z * open * (0.45 + 0.55 * max(face.z, 0.0)) * (1.0 - 0.70 * leafy), colour, gloss, sharpness);
-    find_kept(high);
-    sunny = sun_at(world.xyz, sharp_on(face)) * ((1.0 - 0.92 * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x))) * mix(open, 1.0, 0.6));
+    // Of its own shadow it asks before each of its sides, further out than an edge that lies over that, and it does not get up to its top.
+    find_kept(OnFloor.xy + (world.xy + facing.xy * 4.0) * OnFloor.zw, high + 1.5);
+    sunny = on_warm(sun_at(world.xyz, sharp_on(face)), colour) * ((1.0 - 0.92 * (1.0 - reach.x * (1.0 - dark.a) * (1.0 - Shaded.x))) * mix(open, 1.0, 0.6));
     thrown.rgb += FromGround * (open * max(0.55 - 0.55 * normal.z, 0.0));
     vec3 hot = vec3(0.0);
     if (Taken.a > 0.0) {
@@ -470,15 +500,18 @@ void main() {
         paint = colour;
     }
     light_up(world.xyz, normal, open * (1.0 - 0.22 * sunk), key, dark.gb, sharpness, 0.35);
-    dull = dull * (1.0 + grain * 1.5) * (1.0 - 0.55 * dark.r) + Least + ScreenHue * (screen * 3.0);
-    float spared = spare(dull, family.w);
+    dull *= 1.0 - 0.55 * dark.r;
+    vec3 more = Least + ScreenHue * (screen * 3.0);
+    // What is spared of bright light has nothing to do with its grain, or that would be gone in the sun.
+    float spared = spare(dull + more, family.w);
+    dull = dull * (1.0 + grain * 1.5) + more;
     dull = mix(dull * spared, vec3(1.75), fire);
     shine *= spared;
     if (sharpness > 0.95 && Pane.w > 0.0) shine += windows_in_lacquer(reflect(normalize(world.xyz - EyeAt), normal)) * 1.1;
     vec3 lit = finished(warmed(colour, family * (1.0 - fire), dull), normal, gloss * (1.0 - sunk) * (1.0 + grain * 2.0) * (1.0 - fire), max(matter.z, 0.0));
     lit += ScreenHue * (screen * 0.30 * (1.0 - fire)) + hot;
-    lit = mix(with_glints(lit, colour, gloss * (1.0 - sunk) * (1.0 - fire), max(matter.z, 0.0)), brighter(max(lit, colour * shining(special)), 1.45, 1.0 - step(3.5, special)), fire) + Key * (sheen * 0.20);
-    gl_FragColor = shown(lit * (1.0 - Shaded.y), pixel.a);
+    lit = mix(with_glints(lit, colour, gloss * (1.0 - sunk) * (1.0 - fire), max(matter.z, 0.0)), brighter(max(lit, colour * (shining(special) * Present)), 1.45, 1.0 - step(3.5, special)), fire) + Key * (sheen * 0.20);
+    gl_FragColor = shown(lit * (1.0 - Shaded.y), pixel.a) * (1.0 - Gone);
 }
 )";
 
@@ -491,6 +524,7 @@ uniform vec3 KeyFrom, SunWay;
 uniform float Floor;    // the height of the one below it
 uniform float Darker;   // so much darker is a floor without the main light,
 uniform vec3 ShadeHue;  // and what is left has this colour
+uniform float Present;  // how much of its room is there, also of what burns or glows
 #ifdef SMALL
 uniform vec4 Veil;      // the light of the air before it, and how much of it that hides
 #endif
@@ -534,7 +568,7 @@ void main() {
     if (facing.z > 0.6 && world.z - Floor > 4.0) dark.r = mark_above(world.xy);
     lit *= (1.0 - 0.62 * dark.r) * (1.0 - Darker * dark.a) * mix(vec3(1.0), ShadeHue, dark.a);
     // The light from a window climbs what stands there: this place has as much of it as the one of the floor behind it on its way.
-    if (Pane.w > 0.0) lit += 0.6 * sun_of(texture2D(Shadow, OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw)) * max(dot(facing, SunWay) / SunWay.z, 0.0);
+    if (Pane.w > 0.0) lit += 0.6 * on_warm(sun_of(texture2D(Shadow, OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw)), colour) * max(dot(facing, SunWay) / SunWay.z, 0.0);
 #ifdef SMALL
     // The light of a torch comes through it.
     float veil = Veil.a * (1.0 - min(2.4 * max(lit.r - lit.b, 0.0), 0.85));
@@ -543,10 +577,39 @@ void main() {
     lit *= spared;
     lit = shoulder(warmed(toned(colour, family.xyz), family, lit) * lit);
     lit += (1.0 - 0.5 * lit) * gleam * (spared * tone * (1.0 - 0.9 * SunFall.w * dark.a));
-    gl_FragColor = shown(mix(lit, brighter(colour * shining(special), 1.45, 1.0 - step(3.5, special)), fire), pixel.a);
+    gl_FragColor = shown(mix(lit, brighter(colour * (shining(special) * Present), 1.45, 1.0 - step(3.5, special)), fire), pixel.a);
 #ifdef SMALL
     gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
 #endif
+}
+)";
+
+// What rises over the walls (upper_storey.h). Every stone of it has one colour, and all its light is in its corners: nobody throws a shadow as high up as that, and no
+// window shines there. So it reads its colour and nothing else, as much of the picture as it fills.
+constexpr const char* kStoreyPlain = R"(
+varying vec3 light;
+varying vec3 gleam;
+varying float lighter;
+varying vec4 family;
+uniform float Gone;     // how much of it has dissolved (RoomModels::Passing)
+#ifdef SMALL
+uniform vec4 Veil;
+#endif
+void main() {
+    if (form.z > 5.5) {
+        gl_FragColor = (form.z > 7.5 ? soft_light(light) : vec4(0.0, 0.0, 0.0, soft_shade() * light.b)) * (1.0 - Gone);
+        return;
+    }
+    vec4 pixel = texture2D(gm_BaseTexture, at * Canvas.xy);
+    float spared = 1.0 / max(1.0 + 0.85 * family.w * max(dot(light, vec3(0.30, 0.59, 0.11)) - 1.0, 0.0), 0.7);
+    vec3 lit = light * spared;
+    lit = shoulder(warmed(toned(pixel.rgb * (lighter / max(pixel.a, 0.004)), family.xyz), family, lit) * lit);
+    gl_FragColor = shown(lit + (1.0 - 0.5 * lit) * gleam * spared, pixel.a);
+#ifdef SMALL
+    float veil = Veil.a * (1.0 - min(2.4 * max(light.r - light.b, 0.0), 0.85));
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
+#endif
+    gl_FragColor *= 1.0 - Gone;
 }
 )";
 
@@ -577,14 +640,20 @@ varying vec2 at;
 varying vec4 dark;
 uniform sampler2D gm_BaseTexture;
 uniform vec4 Flat;
-uniform vec4 Canvas;    // 1 / the size of that with the flat pictures
+uniform vec2 Over, FlatSize;  // the size of a picture there, less half a pixel
+uniform vec4 Canvas;          // 1 / the size of that with the flat pictures
 float there(vec2 aside) { return texture2D(gm_BaseTexture, (at + aside) * Canvas.xy).a; }
+float inside(vec2 on) {
+    vec2 is_in = step(vec2(0.0), on) * step(on, FlatSize + 0.5);
+    return is_in.x * is_in.y;
+}
 void main() {
     // Only what is on the two pictures of scenery, among the stones below them, or painted in one colour. No light comes through where two
     // parts of a body meet.
-    vec2 on = at - Flat.zw, inside = step(vec2(0.0), on) * step(on, vec2(704.0, 304.0));
+    vec2 on = at - Flat.zw;
     float much = there(vec2(0.6, 0.6)) + there(vec2(-0.6, 0.6)) + there(vec2(0.6, -0.6)) + there(vec2(-0.6, -0.6));
-    gl_FragColor = dark * (min(much * 0.5, 1.0) * max(inside.x * inside.y, step(608.0, at.y) * (step(at.y, 752.0) + step(872.0, at.y))));
+    float below = step(608.0, at.y) * (step(at.y, 752.0) + step(872.0, at.y) * step(at.y, 1056.0));
+    gl_FragColor = dark * (min(much * 0.5, 1.0) * max(max(inside(on), inside(on - Over)), below));
 }
 )";
 

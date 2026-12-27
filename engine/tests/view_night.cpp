@@ -127,21 +127,19 @@ void test_slow_pictures() {
 
 // What one sees of it through the windows of the castle.
 void test_far_lightning() {
-    constexpr int kAll = 100000;  // the shaders count the time up to this
-    int strokes = 0, dark = 0;
-    float fastest = 0, most = 0, least = 1;
-    for (int step = 1; step <= kAll; step++) {
-        const float now = Night::far(static_cast<float>(step % kAll)), before = Night::far(static_cast<float>(step - 1));
+    check(Night::far(-1) == 0 && Night::far(0) == 0 && Night::far(Night::kFarLasts) == 0, "before it and after it there is nothing");
+    float fastest = 0, most = 0;
+    std::vector<int> swells;
+    for (int age = 0; age <= Night::kFarLasts; age++) {
+        const float now = Night::far(age), before = Night::far(age - 1);
         fastest = std::max(fastest, std::fabs(now - before));
         most = std::max(most, now);
-        least = std::min(least, now);
-        dark += now == 0;
-        strokes += now > 0 && before == 0;
+        if (now > before && now >= Night::far(age + 1)) swells.push_back(age);
     }
-    check(least == 0 && most > 0.95f && most <= 1, "it goes from nothing to all of it");
-    check(fastest < 0.05f, "it swells and fades, also where the time begins again: nothing flickers");
-    check(strokes > kAll / (kSecond * 60) && strokes < 3 * kAll / (kSecond * 60), "about twice a minute");
-    check(dark > kAll * 8 / 10, "and most of the time there is none");
+    check(most > 0.95f && most <= 1, "it goes from nothing to all of it");
+    check(fastest < 0.05f, "it swells and fades: nothing flickers");
+    check(swells.size() == 2 && swells[1] - swells[0] >= kSecond, "it swells twice, and never two times in a second");
+    check(swells.size() == 2 && Night::far(swells[0]) < 0.7f * Night::far(swells[1]), "the later one is the stronger one");
 }
 
 }  // namespace

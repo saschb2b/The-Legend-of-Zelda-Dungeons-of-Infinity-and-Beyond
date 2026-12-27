@@ -79,7 +79,7 @@ struct Rig {
     }
 
     // The game's picture with the buttons on top.
-    Pixels draw(double time) {
+    Pixels draw(double time, bool is_full = false) {
         screen.begin();
         gl.Disable(gl::kScissorTest);
         gl.ClearColor(1, 0, 1, 1);  // what nobody draws over
@@ -89,7 +89,7 @@ struct Rig {
         gl.Scissor(part.x, window.whole_height() - part.y - part.height, part.width, part.height);
         gl.ClearColor(kGame.red / 255.0f, kGame.green / 255.0f, kGame.blue / 255.0f, 1);
         gl.Clear(gl::kColourBuffer);
-        picture.draw(touch, window, time, true);
+        picture.draw(touch, window, time, is_full, true);
         return screen.read();
     }
 };
@@ -188,6 +188,12 @@ void check_filled() {
     const Colour half = corner(10.3);
     check(half.blue > 5 && half.blue < around.blue - 5, "and gets lighter: " + text(half));
     check(same(corner(11), around, 0), "until it is as before");
+    // The view shows rooms in the whole window, and scripts keep their part.
+    const Pixels full = rig.draw(12, true);
+    const Controls::Shape& a = rig.touch.shape(Controls::kA);
+    check(same(at(full, 2, 636), {255, 0, 255}, 0), "what the view has drawn there stays");
+    check(!same(at(full, a.x + a.width / 2, a.y + a.height / 2), {255, 0, 255}, 40), "with the buttons over it");
+    check(same(corner(12), {0, 0, 0}, 1), "after that it is dark again");
 }
 
 void check_broken() {

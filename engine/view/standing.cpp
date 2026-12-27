@@ -11,6 +11,7 @@
 #include "view/rows.h"
 #include "view/shade_maps.h"
 #include "view/shader_tools.h"
+#include "view/tossing.h"
 #include "view/weathercock.h"
 
 namespace beyond {
@@ -29,7 +30,7 @@ bool shoots(ThingShape shape) {
 
 void Standing::begin(const Frame& frame, const Canvases& canvases) {
     canvases_ = canvases;
-    using_ = known_[0] = known_[1] = known_[2] = kNothing;
+    using_ = known_[0] = known_[1] = known_[2] = known_[3] = kNothing;
     figures_.begin(frame);
     marks_.begin(frame, rooms_);
 }
@@ -94,7 +95,7 @@ void Standing::draw(const Frame& frame, int level, RoomModels::Which which, Grou
     use(frame, kNothing);
 }
 
-// The scenery on top of walls.
+// The scenery on top of walls, and what stands on the land around the village, which is as high.
 void Standing::draw_on_walls(const Frame& frame) {
     constexpr double kInfinity = std::numeric_limits<double>::infinity();
     const Groups groups{Props::kOnWalls, Props::kOnWalls};
@@ -102,14 +103,68 @@ void Standing::draw_on_walls(const Frame& frame) {
     draw_leaves(frame, Props::kOnWalls);
     draw_scenery(frame, RoomModels::kEvery, groups, -kInfinity, kInfinity);
     draw_meadow(frame, RoomModels::kEvery, kInfinity);
+    const Groups beyond{Props::kBeyond, Props::kBeyond};
+    begin_meadow(beyond);
+    draw_scenery(frame, RoomModels::kEvery, beyond, -kInfinity, kInfinity);
     draw_hung(frame, true);
 }
 
+// No other wall is before it, and nobody throws a shadow as high up as that. On the way to another hall what rises goes out and dissolves, and the solid stone around the
+// room goes out with it: the next room would cut that off along a line. Only the pale ledge that goes down the ends of the walls stays, as the edge of the room does.
+void Standing::draw_storeys(const Frame& frame, bool masses) {
+    const double eye = static_cast<double>(frame.camera.eye().x);
+    rooms_.each([&](const RoomModel& room) {
+        const UpperStorey& storey = room.storey;
+        const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;
+        if (!storey.mesh || first >= last) return;
+        use(frame, shaders_.has(ShaderSet::kStorey) ? kStoreys : kScenery);
+        const Look look(graphics_, shaders_, frame);
+        const auto put_light = [&](float light, float there) {
+            look.put_room(frame.lighting.room(room.index), room.present * light);
+            put(graphics_, "Gone", 1 - there);
+        };
+        put_light(masses ? room.around : 1, 1);
+        const StoreyMoment& moment = frame.lighting.moment();
+        const bool goes = !masses && (room.above < 1 || room.rises < 1), rises = room.rises > 0;
+        const bool goes_by = !masses && rises && moment.where() == room.index, has_body = goes_by && storey.moving > storey.quads;
+        const bool has_light = goes_by && !moment.enters();  // which is not among those of the room
+        if (has_light) look.put_lamps(Lamps::kBoth, &moment.lamp());
+        put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, true).numbers);
+        put(graphics_, "Floor", 0);
+        put(graphics_, "Fall", {1, 1});
+        frame.shades.put(room, true);
+        put_kept(0);
+        marks_.put_on_scenery(graphics_, room.top, room.top, false);
+        put_veil(room.top);
+        const auto draw = [&](int from, int to) {
+            storey.each_seen(from, to, eye, room.passes, [&](int begin, int end) { graphics_.draw_mesh(storey.mesh, static_cast<uint32_t>(begin), static_cast<uint32_t>(end - begin), frame.flat); });
+        };
+        if (goes) {
+            put_light(room.above, room.rises);
+            if (rises) draw(first, storey.walls);
+            put_light(1, 1);
+            draw(storey.walls, storey.rear);
+            put_light(room.above, room.rises);
+        } else {
+            draw(first, has_body ? storey.rear : last);
+        }
+        if (has_body) {
+            put(graphics_, "Stands", {moment.lamp().x, moment.lamp().y, moment.lamp().z});
+            draw(storey.quads, storey.moving);
+            put(graphics_, "Stands", {0, 0, 0});
+        }
+        if (rises && (goes || has_body)) draw(storey.rear, last);
+        if (goes) put(graphics_, "Gone", 0);
+        if (has_light) look.put_lamps();
+    });
+    use(frame, kNothing);
+}
+
 // What closes the doors, before their frames.
-void Standing::draw_leaves(const Frame& frame, Props::Group group) {
+void Standing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which) {
     if (!doors_.has_leaves(group)) return;
     use(frame, kScenery);
-    doors_.draw_leaves(frame, group);
+    doors_.draw_leaves(frame, group, which);
 }
 
 // `on_top`: what stands on a wall that is cut below the place where the game has it.
@@ -146,15 +201,17 @@ void Standing::use(const Frame& frame, Using what) {
     graphics_.set_filter(true);
     graphics_.set_blend_factors(2, 6, 1, 2);
     const bool plants = what == kPlants || what == kGrownThings;
-    graphics_.set_shader(shaders_[plants ? ShaderSet::kPlant : what == kMeadow ? ShaderSet::kMeadow : ShaderSet::kBody]);
-    if (!plants) {
+    graphics_.set_shader(shaders_[plants ? ShaderSet::kPlant : what == kMeadow ? ShaderSet::kMeadow : what == kStoreys ? ShaderSet::kStorey : ShaderSet::kBody]);
+    if (!plants && what != kStoreys) {  // which have nothing but colours
         Look(graphics_, shaders_, frame).put_patterns();
         if (canvases_.structure && what == kBodies) canvases_.structure->put_things();
         else if (canvases_.structure) canvases_.structure->put(frame.atlas, Atlas::kScenery);
         put_texture(graphics_, "Shadow", canvases_.shadows->canvas(), Graphics::kFiltered);
+    } else if (plants) {
+        put_texture(graphics_, "Bark", shaders_.pattern(ShaderSet::kBark), Graphics::kFiltered | Graphics::kRepeated);
     }
     put_texture(graphics_, "Light", canvases_.light, Graphics::kFiltered);
-    Using& known = known_[plants ? 1 : what == kMeadow ? 2 : 0];
+    Using& known = known_[plants ? 1 : what == kMeadow ? 2 : what == kStoreys ? 3 : 0];
     if (known == what) return;
     known = what;
     prepare(frame, what);
@@ -197,6 +254,9 @@ void Standing::put_veil(double row) {
     const Grove::Air air = canvases_.grove->air(row);
     put(graphics_, "Veil", {air.light.red, air.light.green, air.light.blue, air.much});
 }
+
+// So much of what the lamps lack on a floor they lack on what stands there.
+void Standing::put_kept(float part) const { canvases_.shadows->put_kept(part); }
 
 // --- Scenery ---------------------------------------------------------------------------------------------------------
 
@@ -350,6 +410,7 @@ void Standing::draw_meadow(const Frame& frame, RoomModels::Which which, double t
         look.put_room(frame.lighting.room(room.index), room.present);
         look.put_ways(room);
         put(graphics_, "Rain", frame.lighting.room(room.index).rain ? 1.0f : 0.0f);
+        put_kept(1);
         put(graphics_, "Level", layer_ == Meadow::kOnWalls ? 0.0f : 1.0f);
         put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, layer_ != Meadow::kOnLower).numbers);
         put(graphics_, "Floor", layer_ != Meadow::kOnLower ? 0 : kLowerFloor);
@@ -361,28 +422,26 @@ void Standing::draw_meadow(const Frame& frame, RoomModels::Which which, double t
 
 void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Group group, Props::Kind kind, double from, double to) {
     rooms_.each_props(group, which, from, to, [&](const RoomModel& room, const Props::Range& range) {
+        const float light = group == Props::kBeyond ? room.ways[Relief::kAround] : 1;
+        if (light <= 0) return;
         use(frame, kind == Props::kPlants ? kPlants : kScenery);
         const Look look(graphics_, shaders_, frame);
-        look.put_room(frame.lighting.room(room.index), room.present);
-        // For what lies on that floor, and for the blades among the plants (plant_page_shaders.h)
-        put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, group != Props::kOnLower).numbers);
-        put(graphics_, "Floor", group != Props::kOnLower ? 0 : kLowerFloor);
-        const Slant& fall = frame.lighting.room(room.index).main.fall;
-        if (frame.lighting.room(room.index).rain) put(graphics_, "Fall", {1, 1});
-        else put(graphics_, "Fall", {fall.across, fall.down});
+        look.put_room(frame.lighting.room(room.index), room.present * light);
         const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
-        frame.shades.put(room, !is_lower);
-        frame.fires.put_none();
+        canvases_.shadows->put_there(frame, room, !is_lower, kind == Props::kPlants ? Shadows::kFromPlants : Shadows::kFromBodies);
         marks_.put_on_scenery(graphics_, from, to, is_lower);
-        if (kind == Props::kPlants) put(graphics_, "Level", group == Props::kOnWalls ? 0.0f : 1.0f);
+        if (kind == Props::kPlants) put(graphics_, "Level", group == Props::kOnWalls || group == Props::kBeyond ? 0.0f : 1.0f);
         put_veil((from + to) / 2);
         const auto draw = [&](const Props::Range& part, float there) {
             if (there < 1) put(graphics_, "There", there);
             graphics_.draw_mesh(room.props_mesh, part.first, part.count, look.picture(kind));
             if (there < 1) put(graphics_, "There", 1.0f);
         };
-        if (canvases_.grove && kind == Props::kPlants) canvases_.grove->each_seen(range, draw);
-        else draw(range, 1);
+        if (kind != Props::kPlants) return draw(range, 1);
+        room.props.each_grown(group, from, to, [&](const Props::Range& piece) {
+            if (canvases_.grove) canvases_.grove->each_seen(piece, draw);
+            else draw(piece, 1);
+        });
     }, kind);
 }
 
@@ -416,7 +475,7 @@ void Standing::draw_thing(const Frame& frame, const Stand& stand) {
         return;
     }
     use(frame, kNothing);
-    if (!stand.type->built) figures_.draw(frame, stand, mark_of(frame, stand));
+    if (!stand.type->built && stand.there > 0) figures_.draw(frame, stand, mark_of(frame, stand), stand.there);
     glows_.draw_at(frame, stand, Glows::kOver);
 }
 
@@ -430,7 +489,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     const float shade = !in_shade ? 0 : frame.lighting.rain() ? frame.lighting.shade_at(x, y, stand.low) : shaders_.have_all() ? 0 : frame.shades.kept_from(x, y, stand.low);
     const Look look(graphics_, shaders_, frame);
     const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
-    look.put_room(room, 1);
+    look.put_room(room, rooms_.shown_at(stand.middle, stand.spot.y).light);
     if (stand.form && shoots(stand.form->shape)) look.put_returned(room.index, kOfReturned);
     put(graphics_, "Shaded", {shade, look.hidden(stand)});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, !stand.low).numbers);
@@ -438,11 +497,10 @@ void Standing::draw_body(const Frame& frame, const Stand& stand) {
     put(graphics_, "Fall", {1, 1});
     if (in_shade) {
         frame.shades.put_at(stand.middle, stand.spot.y - 1, stand.low);
-        frame.fires.put(stand.middle + stand.spot.aside, stand.spot.y, stand.low);
     } else {
         frame.shades.put_none();
-        frame.fires.put_none();
     }
+    put_kept(in_shade ? Shadows::kFromBodies : 0);
     marks_.put_on(graphics_, frame, stand);
     put(graphics_, "Own", stand.type->own);
     frame.lighting.screens.put(graphics_, stand);
@@ -480,9 +538,10 @@ void Standing::draw_light_on(const Frame& frame, const Stand& stand, int flat) {
     graphics_.set_shader(-1);
 }
 
-// Drawn over itself a figure looks the same, and over what hides it only faint. Whom the flat picture hides as well stays hidden.
+// Drawn over itself a figure looks the same, and over what hides it only faint. Whom the flat picture hides as well stays hidden. In a dark room what hides
+// somebody is dark, too, and takes more of him away. So one sees more of him there.
 void Standing::draw_hidden(const Frame& frame) {
-    constexpr float kFaint = 0.6f;
+    constexpr float kFaint = 0.6f, kInDark = 0.8f;
     const Area below = below_load(frame);
     constexpr double kChest = 12, kDeep = 32;  // so far behind an edge the camera sees no floor
     const auto is_behind_edge = [&](const Stand& stand) {
@@ -499,20 +558,21 @@ void Standing::draw_hidden(const Frame& frame) {
         const bool is_borne = bearer && !bearer->blinks && stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held);
         if ((is_borne && is_done) || rooms_.is_covered(stand.middle, stand.spot.foot - kChest, stand.low)) continue;
         graphics_.set_clip(is_player ? below : Area{});
-        figures_.draw(frame, is_borne ? *bearer : stand, mark_of(frame, stand), kFaint);
+        const float open = frame.lighting.room_at(stand.middle, stand.spot.y).open;
+        figures_.draw(frame, is_borne ? *bearer : stand, mark_of(frame, stand), (kInDark + (kFaint - kInDark) * open) * stand.there);
         is_done = is_done || is_borne;
     }
     graphics_.set_clip({});
 }
 
 // What he carries covers his head in the game, too, and nothing of him is seen through that: the part of the picture below its foot. Empty if he
-// carries nothing that is a body.
+// carries nothing.
 Area Standing::below_load(const Frame& frame) const {
     const auto hero = std::find_if(frame.stands.begin(), frame.stands.end(), [](const Stand& stand) { return stand.type->hero; });
     if (hero == frame.stands.end()) return {};
     for (const Stand& stand : frame.stands) {
-        if (!stand.borne || !stand.form || stand.spot.order < hero->spot.order) continue;
-        const Vector foot = SolidThings::seen_at(stand, frame.camera);
+        if (!stand.borne || stand.type->weighs <= 0 || stand.spot.order < hero->spot.order) continue;
+        const Vector foot = Tossing::seen_at(stand, frame.camera);
         const int wide = static_cast<int>(std::lround(frame.camera.width() * frame.density.across)), high = static_cast<int>(std::lround(frame.camera.height() * frame.density.down));
         const int down = std::clamp(static_cast<int>(std::lround(row_of(frame, stand.middle, foot.y, foot.z) * static_cast<float>(high))), 0, high - 1);
         return {0, down, wide, high - down};
@@ -522,23 +582,23 @@ Area Standing::below_load(const Frame& frame) const {
 
 // --- Fire and magic --------------------------------------------------------------------------------------------------
 
+// Its foot is in the middle of the bowl (add_torch in thing_shapes.cpp), whose inside is full of coals.
 void Standing::draw_flame(const Frame& frame, const Stand& stand) {
-    const double strong = static_cast<double>(frame.stage.fire_at(stand.middle, stand.spot.foot));
-    if (strong < 0.02) return;
+    FlameDrawing::One one;
+    one.strong = frame.stage.fire_at(stand.middle, stand.spot.foot) * rooms_.shown_at(stand.middle, stand.spot.y).light;
+    if (one.strong < 0.02f) return;
     use(frame, kNothing);
-    constexpr double kWide = 8, kHigh = 20, kBelow = 1;
-    const double kHalf = kWide * (0.5 + 0.5 * strong), kTall = kHigh * (0.2 + 0.8 * strong);
-    Spot spot = stand.spot;
-    spot.y -= 6;
-    spot.z += 8;
-    look_at(frame, frame.camera.standing(spot));
-    graphics_.set_blend_factors(2, 6, 1, 2);
-    graphics_.set_shader(shaders_[ShaderSet::kFlame]);
-    put(graphics_, "How", {frame.time, static_cast<float>(std::fmod(stand.middle * 0.37 + stand.spot.y * 0.11, 40)), 0.94f});
-    const float bottom = static_cast<float>(spot.foot + kBelow), middle = static_cast<float>(stand.middle);
-    put_picture(graphics_, graphics_.plain().texture, {middle - static_cast<float>(kHalf), bottom - static_cast<float>(kTall),
-                                                       middle + static_cast<float>(kHalf), bottom});
-    graphics_.set_shader(-1);
+    one.kind = Burning::kBowl;
+    one.own = frame.lighting.own_of_flame(stand.middle, stand.spot.y);
+    one.x = stand.middle;
+    one.y = stand.spot.y - 6;
+    one.z = stand.spot.z + 8;
+    one.now = frame.lighting.burning().at(one.kind, one.own, frame.time);
+    one.tall = 16.5f;
+    one.bed = {6.1f, 4.8f, 0.8f, 1.2f};
+    flames_.begin(frame);
+    flames_.draw(frame, one);
+    flames_.end();
 }
 
 }  // namespace beyond

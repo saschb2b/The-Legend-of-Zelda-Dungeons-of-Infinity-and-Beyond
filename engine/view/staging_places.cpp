@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "script/instance.h"
+#include "view/burning.h"
 #include "view/staging.h"
 #include "view/things.h"
 #include "world/world.h"
@@ -43,12 +44,12 @@ void Staging::rest() {
     camp_.go(burns, 22, 22);
 
     const float night = night_.soft(), late = mix(0.45f * dusk_.soft(), 1, night), time = static_cast<float>(time_ % 100000);
-    const float flicker = 1 + 0.05f * std::sin(time * 0.11f) + 0.04f * std::sin(time * 0.23f + 1);
     // Both hang from their upper left corners in the flat picture.
     const Place corner = place_of(*fire), camp{corner.x + 8, corner.y + 7, corner.z}, door{static_cast<float>(tent->x) + 16, static_cast<float>(tent->y) + 31, corner.z};
     if (burns) {
-        stage_.add(kCampfire, {camp.x, camp.y + 3, camp.z}, 10, mix(84, 132, night), Colour{1.95f, 1.02f, 0.42f} * (camp_.soft() * mix(0.32f, 1, night) * flicker), 0.26f * night,
-                   Stage::kAllShades);
+        // It burns as its flames do (Effects::watch_fire).
+        stage_.add(kCampfire, {camp.x, camp.y + 3, camp.z}, 10, mix(84, 132, night), Colour{1.95f, 1.02f, 0.42f} * (camp_.soft() * mix(0.32f, 1, night)), 0.26f * night,
+                   Stage::kAllShades, Burning::own_at(fire->x, fire->y));
     }
     if (dusk_.part <= 0) return;
     stage_.light = both(stage_.light, mix(kWhite, {0.42f, 0.49f, 0.70f}, late));
@@ -68,7 +69,7 @@ void Staging::rest() {
     if (night <= 0) return;
     // A lamp burns inside, and the cloth lets it through.
     stage_.add(kTentLight, {door.x, door.y - 4, door.z}, 9, 40, kFire * (1.2f * night), 0.10f);
-    Glow lamp{Glow::kSpark, door, 25, 1, kFire * (0.46f * night * (2 - flicker))};
+    Glow lamp{Glow::kSpark, door, 25, 1, kFire * (0.46f * night * Burning::course(Burning::kBehindGlass, 1, time).light)};
     lamp.over = 12;
     lamp.on = tent->id;
     stage_.glows.push_back(lamp);
@@ -255,7 +256,9 @@ void Staging::play() {
     spot.at = {hero_.x, hero_.y - 8, hero_.z + 8};
     spot.reach = mix(440, 210, there);
     spot.edge = 1;
-    spot.outside = mix(kWhite, {0.42f, 0.42f, 0.48f}, there);
+    // The scripts make the game's picture darker below the machine. Where one sees more than that picture they leave it to this light (NovaArcade_DrawScreen).
+    if (shows_around) spot.inside = 1 - 0.22f * there;
+    spot.outside = mix(kWhite, {0.42f, 0.42f, 0.48f}, there) * spot.inside;
     spot.blur = 0.9f * there;
     stage_.show(spot);
     stage_.near = std::max(stage_.near, 1 + 0.12f * there);

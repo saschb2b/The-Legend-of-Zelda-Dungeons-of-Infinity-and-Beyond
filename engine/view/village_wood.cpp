@@ -14,10 +14,16 @@ namespace {
 using Paint = Modeller::Paint;
 using Knot = Modeller::Knot;
 using Box = PaintBox;
+constexpr double kPi = 3.14159265358979323846;
 
 Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.75) { return painted(colour, Matter::kWood, light, foot); }
 // Its grain runs from below to above.
 Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 0.75, kGrownUp); }
+Paint cut_end(PaintBox::Colour colour) {
+    Paint paint = wood(colour);
+    paint.fibres = Modeller::kCutEnd;
+    return paint;
+}
 
 // Water in a frame of wood: as blue as nothing else in the village, and darker where its frame throws a shade on it. It glows a little like a
 // crystal, for the warm light of the evening would take its blue away.
@@ -154,7 +160,6 @@ void add_fence_way(Modeller& to, int seed) {
 void add_fence_rail(Modeller& to, int seed) {
     const double sunk = 0.5 * chance(seed, 0, 46);
     to.rod({{{-1.4, 11, 8.8}, 1.7}, {{4, 11.2, 8.6 - sunk}, 1.9}, {{9.4, 11, 8.8}, 1.7}}, wood(Box::kStraw, 0.92));
-    if (to.is_fine()) to.rod({{{0.6, 12.5, 9.2}, 0.25}, {{4.4, 12.8, 8.5 - sunk}, 0.3}, {{7.6, 12.6, 9}, 0.25}}, wood(Box::kBark));
 }
 
 // The board over a gate of the palisade. Nobody reads its signs any more.
@@ -191,12 +196,10 @@ constexpr VillageBody kBodies[] = {{26, 86, add_trough<add_still_water>, 16, 16.
 }  // namespace
 
 void add_post(Modeller& to, double x, double y, double high) {
-    const Paint bark = upright(Box::kOlive, 0.82), cut = wood(Box::kStraw), ring = wood(Box::kBark);
+    const Paint bark = upright(Box::kOlive, 0.82), cut = cut_end(Box::kStraw);
     to.turned(x, y, {{3.5, 0}, {3.3, 1.6}, {3.2, high - 4.4}, {3.5, high - 1}, {3.1, high}, {0.01, high + 0.1}}, bark);
-    to.plate(oval({x, y}, 2.9, 2.9, 12), {x, y}, high - 0.4, high + 0.3, 0.3, cut);
-    if (!to.is_fine()) return;
-    to.cord(oval({x + 0.1, y + 0.1}, 1.9, 1.8, 10), high + 0.28, 0.16, ring);
-    to.cord(oval({x + 0.2, y + 0.1}, 0.9, 0.9, 8), high + 0.28, 0.16, ring);
+    const double wide = to.is_fine() ? 2.7 : 2.9;  // inside of its bark
+    to.plate(oval({x, y}, wide, wide, to.is_fine() ? 16 : 12), {x, y}, high - 0.4, high + 0.3, 0.3, cut);
 }
 
 // Its point is cut anew from time to time, so it is lighter.
@@ -204,14 +207,19 @@ void add_stake(Modeller& to, int rows, int seed) {
     const double high = rows * 8 * kSolidRise - 6 - 3 * chance(seed, 0, 47), aside = 0.5 * chance(seed, 0, 48) - 0.25, thick = 3.8 + 0.3 * chance(seed, 0, 49);
     const Paint bark = upright(Box::kBrown, 0.80 + 0.2 * chance(seed, 0, 50)), cut = upright(Box::kTan);
     to.turned(aside, -4, {{thick + 0.2, 0}, {thick, 4}, {thick, high - 14}, {thick - 0.1, high - 2}, {thick - 0.5, high}}, bark);
-    to.turned(aside, -4, {{thick - 0.4, high - 0.4}, {2.2, high + 3.2}, {0.4, high + 6}}, cut);
-    if (!to.is_fine()) return;
-    // Where the bark has cracked
-    Modeller front = to.upright({aside, -4 + thick * 0.9, 0});
-    for (int i = 0; i < 2; i++) {
-        const double x = -1.8 + 3.2 * chance(seed, i, 51), top = -high + 6 + 20 * chance(seed, i, 52);
-        front.rod({{{x, top, 0.1}, 0.14}, {{x + 0.4, top + 5, 0.25}, 0.24}, {{x + 0.1, top + 11, 0.1}, 0.14}}, wood(Box::kBark, 0.8));
+    if (!to.is_fine()) {
+        to.turned(aside, -4, {{thick - 0.4, high - 0.4}, {2.2, high + 3.2}, {0.4, high + 6}}, cut);
+        return;
     }
+    // With an axe, from six or seven sides, and a little of its end is left around them
+    to.turned(aside, -4, {{thick - 0.5, high}, {1.5, high + 0.3}}, cut);
+    const int sides = 6 + static_cast<int>(2 * chance(seed, 0, 51));
+    Outline around;
+    for (int i = 0; i < sides; i++) {
+        const double angle = 2 * kPi * (i + 0.5 * chance(seed, i, 52)) / sides + chance(seed, 0, 53), far = thick - 0.5 - 0.3 * chance(seed, i, 54);  // inside of its bark
+        around.push_back({aside + std::cos(angle) * far, -4 + std::sin(angle) * far});
+    }
+    to.rock(around, {aside + 0.8 * (chance(seed, 0, 55) - 0.5), -4, high + 5.8}, high - 0.35, high + 0.8, cut);
 }
 
 const VillageBody* find_wooden_body(int column, int row) {

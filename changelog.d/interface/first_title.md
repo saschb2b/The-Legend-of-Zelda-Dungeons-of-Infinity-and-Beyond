@@ -1,0 +1,1 @@
+- **The first start goes from the loading page straight on into the title.** The name stays where it is, the music begins with the light, and a second later stands there what to press. Until now the finished title went away again and came back after thirteen seconds. From the second start on the whole beginning plays as before.

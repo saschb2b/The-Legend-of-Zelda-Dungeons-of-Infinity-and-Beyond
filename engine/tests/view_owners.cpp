@@ -1,13 +1,18 @@
 // Whether everything in the rooms of the game has the shadow that it needs, and every shadow its owner (docs/VIEW.md, "Shadows").
 //
-//   test_view_owners REFERENCE FOLDER [FLOOR ...]
+//   test_view_owners REFERENCE FOLDER [FLOOR ... | fights | things]
 //
-// REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through every room of these floors, of all if none is
-// named. Then it plays the beginning of the great fights, and at last one of every kind of thing appears beside the hero. In each of the pictures that it looks at:
+// REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through every room and opens the doors there, so that light
+// comes in through them. Then it plays the beginning of the great fights, and at last one of every kind of thing appears beside the hero. With floors, `fights` or
+// `things` it does only that. In each of the pictures that it looks at:
 // - whatever stands has a shadow on its floor and is darkest at its foot, and whatever is in the air has its mark there, straight below;
 // - nothing on a floor is dark without something that stands in the way of the light, and everything in a room falls one way. That goes for what moves, as it
 //   lies on the canvas, and for what stands still, beside shadows that were found out slowly (shade_by_rays.h);
-// - in the open a shadow goes on from one room into the next one.
+// - what a lamp has in its canvas lies behind somebody as seen from there, and whoever stands in its light has something there;
+// - what the graphics chip finds out about a lamp that goes about is what slow rays through the heights of its room say, also for the light that comes in through a door;
+// - no wall keeps the light of a lamp that hangs on it from the floor along its foot, and no door what is sent through it;
+// - in the open a shadow goes on from one room into the next one, and in the window of a phone that is held upright every room is there that it shows;
+// - nothing has its light from a canvas or from numbers that somebody else has left there (left_behind.h).
 // With TELL it lists all kinds of things and what became of them.
 #include <algorithm>
 #include <cmath>
@@ -21,7 +26,9 @@
 #include <vector>
 
 #include "draw_context.h"
+#include "left_behind.h"
 #include "library_engine.h"
+#include "owners_of_lamps.h"
 #include "script/native_code.h"
 #include "shade_by_rays.h"
 #include "system/real_files.h"
@@ -34,11 +41,13 @@ namespace {
 
 constexpr int kFloors = 13;
 constexpr int64_t kFirst = 400, kEach = 24, kSettled = 20;  // steps: where the way through the rooms begins, those in each, and after so many it looks
+constexpr int kWidth = 640, kHeight = 480;                  // of the window
 constexpr int kRooms = 40;                                  // of a floor at most
 constexpr int64_t kStays = 30;                              // steps of a thing that appears
 constexpr int64_t kFight = 320;                             // and of a fight
 constexpr int kVillage = 6, kOpen = 6;                      // its floor, and its rooms without walls, three beside each other and three south of these
 constexpr int64_t kReady = 160;                             // steps until everything around one of them is ready
+constexpr int64_t kOnPhone = kFirst + kOpen * kReady;       // Then the window is that of a phone, for the three in the north.
 
 constexpr struct {
     int floor;
@@ -59,17 +68,11 @@ struct Kind {
 
 struct Findings {
     std::map<std::string, Kind> kinds;
-    int pictures = 0, rooms = 0, pale = 0, stray = 0, twisted = 0, cut = 0;
+    int pictures = 0, rooms = 0, pale = 0, stray = 0, twisted = 0, cut = 0, left = 0, shown = 0, missing = 0;
     double apart = 0;
-    std::string where_pale, where_stray, where_twisted, where_cut;
+    std::string where_pale, where_stray, where_twisted, where_cut, where_left, where_missing;
     std::set<std::pair<double, double>> borders;  // the middle of each that was seen
-};
-
-// What a shadow or a mark may come from: where it touches the floor, half of its size there, its height, and a place right before its foot.
-struct Body {
-    double x = 0, y = 0, wide = 0, deep = 0, tall = 0, before_x = 0, before_y = 0;
-    bool lower = false, upper = false, casts = false;
-    double mark_x = 0, mark_y = 0, mark_half = 0, mark_deep = 0;
+    LampFindings lamps;
 };
 
 struct Tour : TestEngine {
@@ -85,15 +88,15 @@ struct Tour : TestEngine {
     void look_at_canvas(Findings& all, const std::string& where);
     void look_at_rooms(Findings& all, const std::string& where);
     void look_at_borders(Findings& all);
-    Body body_of(const Stand& stand) const;
+    void look_again(Findings& all, const std::string& where);
+    void look_beside(Findings& all);
+    Owner body_of(const Stand& stand) const;
     std::string name_of(const Stand& stand) const { return stand.object < 0 ? "what the view adds" : std::string(engine->game.objects[static_cast<size_t>(stand.object)].name); }
     std::string where() const;
     void finish();
     std::vector<int> objects;  // that appear
     int seen_room = -1;
 };
-
-std::string at(double x, double y) { return " at " + std::to_string(std::lround(x)) + ", " + std::to_string(std::lround(y)); }
 
 bool descends(const Game& game, int object, int from) {
     for (; object >= 0 && static_cast<size_t>(object) < game.objects.size(); object = game.objects[static_cast<size_t>(object)].parent) {
@@ -124,12 +127,12 @@ bool Tour::start([[maybe_unused]] const std::string& reference, [[maybe_unused]]
         }
     }
     for (const char* const left : {"Users", "nova-menu.ini"}) files.remove(left, error);
-    if (!files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(all.data()), all.size()}, error) || !drawing.start(engine->game, test::find, error, true)) {
+    if (!files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(all.data()), all.size()}, error) || !drawing.start(engine->game, test::CanvasesByName::find, error, true)) {
         return printf("%s\n", error.c_str()), false;
     }
     input.start(false);
-    engine->picture.start(640, 480);
-    window.show_game_in({0, 0, 640, 480});
+    engine->picture.start(kWidth, kHeight);
+    window.show_game_in({0, 0, kWidth, kHeight});
     engine->world.start();
     engine->scripts.globals().set("NovaHDView", 1);
     engine->scripts.globals().set("NovaHDQuality", 3);  // the first one that has a canvas for only what moves
@@ -137,12 +140,12 @@ bool Tour::start([[maybe_unused]] const std::string& reference, [[maybe_unused]]
 }
 
 bool Tour::step(int64_t number) {
-    test::draw_nothing = number < 100;  // the title and the menu
     input.begin_step(number);
     clock.begin_step(0);
-    engine->scripts.globals().set("NovaHDView", 1);
+    engine->scripts.globals().set("NovaHDView", number < 100 ? 0 : 1);  // not for the title and the menu
     engine->scripts.globals().set("NovaHDQuality", 3);
     if (!engine->world.step()) return false;
+    test::CanvasesByName::begin();
     engine->picture.draw(clock.microseconds());
     return engine->hd_view.on();
 }
@@ -192,8 +195,15 @@ void Tour::appear(Findings& all) {
 }
 
 void Tour::look_around(Findings& all) {
-    for (int64_t number = 0; number < kFirst + kOpen * kReady; number++) {
+    for (int64_t number = 0; number < kOnPhone; number++) {
         if (step(number) && number >= kFirst && (number - kFirst) % kReady == kReady - 1) look_at_borders(all);
+    }
+    // The game's picture lies at its top, and below that are its buttons.
+    window.show_game_in({0, 70, 540, 405});
+    engine->picture.set_window(540, 405);
+    engine->picture.set_whole({540, 1200, 0, 70});
+    for (int64_t number = kOnPhone; number < kOnPhone + kOpen / 2 * kEach; number++) {
+        if (step(number) && (number - kOnPhone) % kEach == kSettled) look_beside(all);
     }
 }
 
@@ -202,7 +212,43 @@ void Tour::look(Findings& all, bool at_rooms) {
     all.pictures++;
     look_at_kinds(all, there);
     look_at_canvas(all, there);
+    std::vector<Owner> bodies;
+    const HdView::Parts parts = engine->hd_view.parts();
+    for (const Stand& stand : parts.stands) bodies.push_back(stand.type->shines() ? Owner{} : body_of(stand));
+    all.lamps.look_at_movers(parts, drawing.graphics, bodies, there, [&](const Stand& stand) { return name_of(stand); });
+    all.lamps.look_at_rooms(parts, drawing.graphics, there);
+    if (at_rooms) all.lamps.look_at_walls(parts, there);
+    if (at_rooms) all.lamps.look_at_doors(parts, drawing.graphics, there);
     if (at_rooms) look_at_rooms(all, there);
+    if (at_rooms) look_again(all, there);
+}
+
+// The same picture once more, after numbers that belong nowhere. What changes with them had not got its own. Whatever only gets ready meanwhile, like a room beside this one, does not
+// go back in the picture after that.
+void Tour::look_again(Findings& all, const std::string& there) {
+    const auto again = [&] {
+        test::CanvasesByName::begin();
+        engine->picture.draw(clock.microseconds());
+        std::vector<uint8_t> pixels(static_cast<size_t>(kWidth * kHeight * 4));
+        drawing.graphics.read(0, {0, 0, kWidth, kHeight}, pixels.data());
+        return pixels;
+    };
+    const std::vector<uint8_t> before = again(), first = again();
+    test::leave_shade_behind(drawing.graphics);
+    const std::vector<uint8_t> second = again(), third = again();
+    int other = 0, x = 0, y = 0;
+    for (int i = 0; i < kWidth * kHeight; i++) {
+        const auto differs = [&](const std::vector<uint8_t>& one) {
+            const size_t at = static_cast<size_t>(i) * 4;
+            return std::abs(one[at] - first[at]) + std::abs(one[at + 1] - first[at + 1]) + std::abs(one[at + 2] - first[at + 2]) > 6;
+        };
+        if (differs(before) || !differs(second) || differs(third)) continue;
+        other++, x += i % kWidth, y += i / kWidth;
+    }
+    if (!other) return;
+    all.left++;
+    all.where_left = there + ", " + std::to_string(other) + " pixels of the window around" + at(x / other, y / other);
+    if (std::getenv("TELL")) printf("left behind: %s\n", all.where_left.c_str());
 }
 
 // Why nothing on a floor has to say where something is. nullptr: it has to.
@@ -240,9 +286,9 @@ void Tour::look_at_kinds(Findings& all, const std::string& there) {
     }
 }
 
-Body Tour::body_of(const Stand& stand) const {
+Owner Tour::body_of(const Stand& stand) const {
     const HdView::Parts parts = engine->hd_view.parts();
-    Body body;
+    Owner body;
     body.casts = stand.has_shadow() && !stand.twin;
     body.lower = body.casts && stand.low;
     body.upper = body.casts && !stand.low;
@@ -282,7 +328,7 @@ Body Tour::body_of(const Stand& stand) const {
 }
 
 // Whether a place lies on the way of a shadow that goes so far from a foot.
-bool is_on_way(double x, double y, const Body& body, double across, double down, double soft) {
+bool is_on_way(double x, double y, const Owner& body, double across, double down, double soft) {
     const double long_way = std::hypot(across, down), part = long_way > 0 ? std::clamp(((x - body.x) * across + (y - body.y) * down) / (long_way * long_way), 0.0, 1.0) : 0;
     constexpr int kAround = 8;
     // A wide body is not round, so the ways of its edges count as well.
@@ -301,7 +347,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
     if (width <= 0 || height <= 0) return check(false, there + ": there is no canvas with shadows");
     std::vector<uint8_t> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
     graphics.read(canvas, {0, 0, width, height}, pixels.data());
-    std::vector<Body> bodies;
+    std::vector<Owner> bodies;
     for (const Stand& stand : parts.stands) bodies.push_back(body_of(stand));
     const Rectangle& seen = parts.scene.atlas.above;
     for (const bool upper : {false, true}) {
@@ -314,11 +360,11 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
         };
         // The floor is darkest right beside a foot, and below what is in the air.
         for (size_t i = 0; i < bodies.size(); i++) {
-            const Body& body = bodies[i];
+            const Owner& body = bodies[i];
             const Stand& stand = parts.stands[i];
             if (!(upper ? body.upper : body.lower) || stand.figure.seen < 0.99f || (stand.touch.air > AirMarks::kStarts && stand.touch.air < 5)) continue;
             const bool flies = body.mark_half > 0, has_foot = !flies && body.casts && stand.touch.air <= 0.5 && (stand.form || stand.touch.half > 0);
-            if (!flies && !has_foot) continue;
+            if (!flies && (!has_foot || stand.type->shines())) continue;  // A flame lights the floor below it.
             const double x = flies ? body.mark_x : body.before_x, y = flies ? body.mark_y : body.before_y;
             if (x < number(seen.left) + 12 || x > number(seen.right) - 12 || y < number(seen.top) + 12 || y > number(seen.bottom) - 12) continue;
             int darkest = 0;
@@ -342,7 +388,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
                 const Lighting::Room& room = parts.lighting.room_at(x, y);
                 const Slant& fall = room.main.fall;
                 bool main = pixel[3] < kDark, near = pixel[0] < kDark;
-                for (const Body& body : bodies) {
+                for (const Owner& body : bodies) {
                     if (main && near) break;
                     if (!(upper ? body.upper : body.lower)) continue;
                     if (body.casts && !main) main = is_on_way(x, y, body, static_cast<double>(fall.across) * body.tall, static_cast<double>(fall.down) * body.tall, static_cast<double>(fall.soft) * body.tall + 2);
@@ -399,13 +445,16 @@ void Tour::look_at_borders(Findings& all) {
     };
     for (const Side& side : {Side{model->left, model->top, 1, 0, 0, -0.5}, Side{model->left, model->bottom, 1, 0, 0, 0.5}, Side{model->left, model->top, 0, 1, -0.5, 0}, Side{model->right, model->top, 0, 1, 0.5, 0}}) {
         const double length = side.along_x > 0 ? model->right - model->left : model->bottom - model->top, middle_x = side.x + side.along_x * length / 2, middle_y = side.y + side.along_y * length / 2;
-        int places = 0, cut = 0;
+        constexpr int kThin = 4;  // The shadow of a post that stands at the border may end there by itself.
+        int places = 0, cut = 0, row = 0;
         for (double way = 0.5; way < length; way++) {
             const double x = side.x + side.along_x * way, y = side.y + side.along_y * way;
             const RoomModel* const other = parts.rooms.room_at(x + side.out_x, y + side.out_y);
             if (!other || !other->place.is_outdoors || shades.needs(*other)) continue;
             places++;
-            cut += std::fabs(shades.light_at(x - side.out_x, y - side.out_y, lower, 0) - shades.light_at(x + side.out_x, y + side.out_y, lower, 0)) > 0.5f;
+            const bool differs = std::fabs(shades.light_at(x - side.out_x, y - side.out_y, lower, 0) - shades.light_at(x + side.out_x, y + side.out_y, lower, 0)) > 0.5f;
+            row = differs ? row + 1 : 0;
+            cut += row > kThin;
         }
         if (places) all.borders.emplace(middle_x, middle_y);
         if (places && std::getenv("TELL")) printf("border: %s%s, %d of %d places are cut\n", where().c_str(), at(middle_x, middle_y).c_str(), cut, places);
@@ -413,6 +462,26 @@ void Tour::look_at_borders(Findings& all) {
         all.cut++;
         all.where_cut = where() + at(middle_x, middle_y) + ": " + std::to_string(cut) + " of " + std::to_string(places) + " places";
         if (std::getenv("TELL")) printf("cut: %s\n", all.where_cut.c_str());
+    }
+}
+
+// Wherever the window shows the floor of a room under the open sky, that room is there.
+void Tour::look_beside(Findings& all) {
+    constexpr double kApart = 8;
+    const HdView::Parts parts = engine->hd_view.parts();
+    const TiltedCamera& camera = parts.scene.camera;
+    const std::vector<Level::Room> open = parts.rooms.level().open_rooms();
+    for (double down = kApart / 2; down < camera.height(); down += kApart) {
+        for (double across = kApart / 2; across < camera.width(); across += kApart) {
+            const TiltedCamera::Place place = camera.place_at(across, down, 0);
+            const bool is_in_room = std::any_of(open.begin(), open.end(), [&](const Level::Room& room) { return place.x >= room.x && place.x < room.right() && place.y >= room.y && place.y < room.bottom(); });
+            if (!is_in_room) continue;
+            all.shown++;
+            const RoomModel* const room = parts.rooms.room_at(place.x, place.y);
+            if (room && room->present > 0) continue;
+            all.missing++;
+            all.where_missing = where() + at(place.x, place.y);
+        }
     }
 }
 
@@ -427,16 +496,25 @@ void Tour::finish() {
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (count < 3) return printf("test_view_owners REFERENCE FOLDER [FLOOR ...]\n"), 0;
-    if (!test::open_context(640, 480, false, false)) return 1;
+    if (count < 3) return printf("test_view_owners REFERENCE FOLDER [FLOOR ... | fights | things]\n"), 0;
+    if (!test::open_context(kWidth, kHeight, false, false)) return 1;
     std::vector<int> floors;
-    for (int i = 3; i < count; i++) floors.push_back(std::atoi(arguments[i]));
-    const bool every = floors.empty();
+    const bool every = count == 3;
+    bool fights = every, things = every;
+    for (int i = 3; i < count; i++) {
+        const std::string_view word = arguments[i];
+        if (word == "fights") fights = true;
+        else if (word == "things") things = true;
+        else floors.push_back(std::atoi(arguments[i]));
+    }
     for (int floor = 1; every && floor <= kFloors; floor++) floors.push_back(floor);
     Findings all;
     for (const int floor : floors) {
-        std::string commands = "2 play 0\n15 seed 7\n16 floor " + std::to_string(floor) + "\n300 safe\n";
-        for (int room = 0; room < kRooms; room++) commands += std::to_string(kFirst + room * kEach) + " room " + std::to_string(room) + "\n";
+        std::string commands = "2 play 0\n16 floor " + std::to_string(floor) + "\n300 safe\n";
+        for (int room = 0; room < kRooms; room++) {
+            const int64_t when = kFirst + room * kEach;
+            commands += std::to_string(when) + " room " + std::to_string(room) + "\n" + std::to_string(when + 2) + " doors 1\n" + std::to_string(when + 4) + " doors 0\n";
+        }
         Tour tour;
         tour.name = std::to_string(floor);
         if (!tour.start(arguments[1], arguments[2], commands, false)) return 1;
@@ -444,27 +522,31 @@ int main(int count, char** arguments) {
         tour.finish();
     }
     for (const auto& [floor, room, begins] : kFights) {
-        if (!every) break;
+        if (!fights) break;
         Tour tour;
         tour.name = std::to_string(floor);
-        const std::string commands = "2 play 0\n15 seed 7\n16 floor " + tour.name + "\n200 safe\n200 room " + room + "\n" + begins;
+        const std::string commands = "2 play 0\n16 floor " + tour.name + "\n200 safe\n200 room " + room + "\n" + begins;
         if (!tour.start(arguments[1], arguments[2], commands, false)) return 1;
         tour.fight(all);
         tour.finish();
     }
-    if (every) {
+    if (things) {
         Tour tour;
         tour.name = "6";
-        if (!tour.start(arguments[1], arguments[2], "2 play 0\n15 seed 7\n16 floor 6\n300 safe\n320 room 3\n350 clear\n360 place 282 262\n", true)) return 1;
+        if (!tour.start(arguments[1], arguments[2], "2 play 0\n16 floor 6\n300 safe\n320 room 3\n350 clear\n360 place 282 262\n", true)) return 1;
         tour.appear(all);
         tour.finish();
     }
     const bool has_village = std::find(floors.begin(), floors.end(), kVillage) != floors.end();
     if (has_village) {
-        std::string commands = "2 play 0\n15 seed 7\n16 floor " + std::to_string(kVillage) + "\n300 safe\n";
+        std::string commands = "2 play 0\n16 floor " + std::to_string(kVillage) + "\n300 safe\n";
         for (int room = 0; room < kOpen; room++) {
             const std::string when = std::to_string(kFirst + room * kReady), then = std::to_string(kFirst + room * kReady + 2);
             commands += when + " room " + std::to_string(room) + "\n" + then + " place 256 " + (room < kOpen / 2 ? "400" : "112") + "\n";
+        }
+        for (int room = 0; room < kOpen / 2; room++) {  // where the lower ones begin at the lower edge of a phone
+            const int64_t when = kOnPhone + room * kEach;
+            commands += std::to_string(when) + " room " + std::to_string(room) + "\n" + std::to_string(when + 2) + " place 256 230\n";
         }
         Tour tour;
         tour.name = std::to_string(kVillage);
@@ -481,9 +563,13 @@ int main(int count, char** arguments) {
     }
     check(all.pale == 0, std::to_string(all.pale) + " times a foot or a mark was not dark, the last one of " + all.where_pale);
     check(all.stray == 0, std::to_string(all.stray) + " places were dark without an owner, the last one in " + all.where_stray);
+    all.lamps.tell();
     check(all.twisted == 0, std::to_string(all.twisted) + " floors have wrong shadows of what stands still, the last one in " + all.where_twisted);
     check(all.cut == 0, std::to_string(all.cut) + " times shadows ended at the border of two rooms, the last time in " + all.where_cut);
+    check(all.left == 0, "in " + std::to_string(all.left) + " rooms something had its light from what was drawn last, at last in " + all.where_left);
+    for (const auto& [name, times] : test::CanvasesByName::wrong) check(false, name + " was not the same canvas for all shaders, " + std::to_string(times) + " times");
     check(all.borders.size() == (has_village ? 7 : 0), "between six rooms in two rows are seven borders, and it has seen " + std::to_string(all.borders.size()));
+    check(all.missing == 0 && (all.shown > 0) == has_village, "of " + std::to_string(all.shown) + " places in the village that a phone shows " + std::to_string(all.missing) + " have no room, the last one in " + all.where_missing);
     printf("%d pictures of %d rooms, %d kinds of things with a shadow or a mark. What stands still is at most %.3f from slow rays.\n", all.pictures, all.rooms, told, all.apart);
     test::close_context();
     return result();

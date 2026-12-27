@@ -62,6 +62,7 @@ bool Effects::watch_item(Sight& sight) {
         behind.depth.row = kBehind;
         show_light(behind, 14, colour, shine.glow);
         show_pool(middle, 20, colour, shine.glow * 0.5f);
+        light_around(sight, middle, 40, colour * (shine.glow * 0.7f));
     }
     if (shine.every > 0 && now(sight, shine.every)) {
         Particle mote = part_of(sight, around(0, 0.8f), around(0, 0.7f));

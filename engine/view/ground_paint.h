@@ -58,6 +58,7 @@ struct GroundPlace {
     int column = 0, row = 0;             // of the pixel it lies in,
     int right = 0, below = 0;            // which one of its texels it is,
     float at_x = 0, at_y = 0;            // and where its middle is, in pixels
+    float far_x = 0, far_y = 0;          // likewise, on the whole floor outdoors: for what goes on in the next room
     float near = 0, walked = 0;          // ground_use.h
     float blotch = 0, warp = 0;          // from -1 to 1, and change over many pixels
     float hollow = 0;                    // likewise, but round: where water would stand

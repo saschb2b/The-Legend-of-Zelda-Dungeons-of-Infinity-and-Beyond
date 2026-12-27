@@ -22,7 +22,7 @@ class WallFaceMap {
 public:
     explicit WallFaceMap(const Relief& relief) {
         for (const Relief::Part& part : relief.parts) {
-            if (part.layer != Relief::kSteep) continue;
+            if (part.layer < Relief::kFoot) continue;
             // Of the tops only those of low walls: what hangs there lies on them, too.
             const float highest = part.pass == Relief::kRoof ? static_cast<float>(Walls::kLowRise) + 2 : 1000;
             for (uint32_t i = part.first; i < part.first + part.count; i++) {

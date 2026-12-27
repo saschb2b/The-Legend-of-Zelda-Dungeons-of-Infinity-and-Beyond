@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Somebody plays the whole game by himself, from the title to the end: whole_game.py PROGRAM PACK ORIGINAL [--seeds 2,6,9] [--one-life] [--view]
+"""Somebody plays the whole game by himself, from the title to the end: whole_game.py PROGRAM PACK ORIGINAL [--seeds 2,6,9] [--one-life] [--view [QUALITY]]
 
 NovaBot (tools/stage/scripts/) presses the buttons of a controller. He lifts the bushes, blows up the castle's wall, finds what he finds, opens, buys
 and eats what a player would, walks to every exit himself and fights whoever is there, Agahnim with all of his energy too. He sees where walls,
 enemies and shots are, but he fights worse than a player. So he gets every heart back that somebody takes from him, and they are counted. That is the
 only help. With --one-life he gets none, and says how far he came.
 For every floor: its plan, the steps, the rooms that he saw and the hearts that he lost. He has to get to the end, no script may make an error, and every
-room has to have its song 200 steps after he has come into it (NovaBotSongs.gml).
-A game takes about ten minutes. The log of each is in FOLDER (--keep), with everything that he did and every button.
+room has to have its song 200 steps after he has come into it (NovaBotSongs.gml). Where he knows no way on he has failed, but he is put on the next floor and
+plays on, because something may go wrong there as well.
+A game takes about ten minutes. The log of each is in FOLDER (--keep), with everything that he did and every button, also of one that hangs or takes
+longer than --limit. Then gdb says where it stands. With a program that has the sanitizers (scene.py --checks) give it more time.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
 """
 import argparse
@@ -15,7 +17,11 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import LETS_GDB_IN, fill_memory, last_words, where  # noqa: E402
 
 # The title, a new adventure, and the bomb at the crack in the castle's wall
 BUTTONS = '430:1:434,640:1:644,1120:1:1124,3600:2:3606'
@@ -24,53 +30,76 @@ FIELD = ['walk 184 40', 'press up 60', 'wait until free', *BUSH * 8, 'hands', 'b
 CASTLE = ['wait 20', 'press down 45', 'wait 240', 'walk 168 100', 'press up 120', 'wait 100', 'wait until free']
 FLOORS = 26                 # with the rooms of the tent
 STEPS = 900000
+SILENT = 600                # seconds after which a game hangs that says nothing. He always does something
+LOST = 'KNOWS NO WAY ON'    # then he is put on the next floor, for the sake of what may happen there
 PLAYED = re.compile(r'\[play\] floor (\S+) plan (\d+): (.+?) after (\d+) steps, rooms (\d+) of (\d+), lost ([\d.]+), now at step (\d+), (.*)')
 
 
-def play(given, seed, folder):
-    """A game that starts with nothing in its folder, because what another one has saved changes the title and with it the floors. So does the day."""
+def play(given, seed, folder, log):
+    """A game that starts with nothing in its folder, because what another one has saved changes the title and with it the floors. So does the day.
+    Returns its exit code, or what was wrong when it had to be stopped."""
     after = ([] if given.one_life else ['safe']) + [f'play {given.steps}'] * FLOORS + ['end']
     commands = ['1 day 5 10'] + [f'1345 auto {words}' for words in FIELD] + [f'3600 auto {words}' for words in CASTLE + after]
     (folder / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
-    (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.view)}"\r\nHD2DQuality="1"\r\n')
+    (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.view > 0)}"\r\nHD2DQuality="{max(given.view, 1)}"\r\n')
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', str(seed), '--screen', '320x240', '--steps', str(STEPS),
-            *(['--every-picture'] if given.view else []), '--input', BUTTONS, given.original]
-    done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=3600)
-    if given.keep:
-        given.keep.mkdir(parents=True, exist_ok=True)
-        (given.keep / f'{seed}.txt').write_text(done.stdout)
-    return done
+            *(['--every-picture', '--every', str(given.every)] if given.view else []), '--input', BUTTONS, given.original]
+    began = heard = time.monotonic()
+    size = 0
+    with log.open('wb') as text, subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=text, stderr=text, **LETS_GDB_IN) as game:
+        try:
+            while True:
+                try:
+                    return game.wait(2)
+                except subprocess.TimeoutExpired:
+                    now, before, size = time.monotonic(), size, log.stat().st_size
+                    heard = now if size > before else heard
+                    if now - heard > SILENT or now - began > given.limit * 60:
+                        why = f'nothing heard for {SILENT} s' if now - heard > SILENT else f'not at its end after {given.limit:g} minutes'
+                        return '\n    '.join([f'{why}, it is in', *where(game)])
+        finally:
+            game.kill()
 
 
-def tell(seed, done, one_life):
+def tell(seed, end, lines, one_life):
     """Prints what came of a game. True if it is what it has to be."""
-    floors = [PLAYED.match(line).groups() for line in done.stdout.splitlines() if PLAYED.match(line)]
+    floors = [PLAYED.match(line).groups() for line in lines if PLAYED.match(line)]
     for floor, plan, how, steps, seen, rooms, lost, *_ in floors:
         if not floor.endswith('s'):  # the tent
             print(f'  floor {floor:>2} plan {plan:>2}: {how}, {steps} steps, {seen} rooms, {float(lost):g} hearts lost')
-    errors = [line for line in done.stdout.splitlines() if line.startswith('error') or 'script error' in line]
-    songs = [line for line in done.stdout.splitlines() if line.startswith('[song]')]
+    errors = [line for line in lines if line.startswith('error') or 'script error' in line]
+    songs = [line for line in lines if line.startswith('[song]')]
     print(*(f'  {line}' for line in songs), sep='\n', end='\n' if songs else '')
-    end = floors[-1][2] if floors else 'did not get into the castle'
-    print(f'seed {seed}: {end}{"" if end == "WINS" or not floors else ", " + floors[-1][8]}, {len(errors)} errors, {len(songs)} wrong songs, the program ended with {done.returncode}', flush=True)
-    return not errors and not songs and done.returncode == 0 and (end == 'WINS' or one_life and end == 'DIES')
+    if end != 0:
+        print(*(f'  | {line}' for line in last_words(lines, 20)), sep='\n')
+    how = floors[-1][2] if floors else 'did not get into the castle'
+    lost_ways = [floor for floor, _, came, *_ in floors if came == LOST]
+    print(f'seed {seed}: {how}{"" if how == "WINS" or not floors else ", " + floors[-1][8]}{", lost his way on floor " + ", ".join(lost_ways) if lost_ways else ""}, '
+          f'{len(errors)} errors, {len(songs)} wrong songs, ' + (f'the program ended with {end}' if isinstance(end, int) else end), flush=True)
+    return not errors and not songs and end == 0 and not lost_ways and (how == 'WINS' or one_life and how == 'DIES')
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('program')
     parser.add_argument('pack')
     parser.add_argument('original')
     parser.add_argument('--seeds', default='2,6,9')
     parser.add_argument('--one-life', action='store_true')
-    parser.add_argument('--view', action='store_true', help='in the HD-2D view')
+    parser.add_argument('--view', nargs='?', type=int, const=1, default=0, metavar='QUALITY', help='in the HD-2D view, 1 smallest to 4 best')
+    parser.add_argument('--every', type=int, default=1, help='with that: only draw after so many steps')
+    parser.add_argument('--limit', type=float, default=60, metavar='MINUTES', help='for one game')
     parser.add_argument('--steps', type=int, default=120000, help='for one floor')
     parser.add_argument('--keep', type=Path, metavar='FOLDER')
     given = parser.parse_args()
     wrong = 0
     for seed in map(int, given.seeds.split(',')):
         with tempfile.TemporaryDirectory() as folder:
-            wrong += not tell(seed, play(given, seed, Path(folder)), given.one_life)
+            log = (given.keep or Path(folder)) / f'{seed}.txt'
+            log.parent.mkdir(parents=True, exist_ok=True)
+            end = play(given, seed, Path(folder), log)
+            wrong += not tell(seed, end, log.read_text(errors='replace').splitlines(), given.one_life)
     print(f'{wrong} wrong')
     return wrong > 0
 
