@@ -1,1 +1,0 @@
-- **Every fire on a wall lights the floor before it.** Above the door of a high room and on the wall in front, the new view had that light deep in the stone, so the way out stayed dark.

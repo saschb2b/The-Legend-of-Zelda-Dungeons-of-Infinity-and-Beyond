@@ -1,1 +1,0 @@
-- **A low wall in the south has one light along its whole length.** In rooms on the lower floor its top changed from bright to dark in a straight line two steps before the corner.

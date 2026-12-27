@@ -1,1 +1,0 @@
-- **The way from the title into a new adventure fills a window of any shape to its end.** On a high or a very wide screen the picture no longer draws together to the shape of the game's own before the hero arrives, the bush that he passes keeps out of the camera's way, and the camera follows him softly when he sets off.

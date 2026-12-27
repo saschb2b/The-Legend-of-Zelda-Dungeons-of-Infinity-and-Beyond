@@ -1,4 +1,0 @@
-- **Bombs in your hand are counted once.** While they lie in the slot their number stands there, also when it is the last one, and the counter beside it makes room for the others.
-- **The pause menu only tells what you have chosen.** Starting gear and challenges stand on the card of your adventure when there are some, and no longer "No starting gear" and "Hero's Path".
-- **The names of all pages begin at the same place,** on the left edge of what stands below them. Until now "Who is playing?" stood in the middle, and "Statistics" beside its card.
-- **"Press" and the picture of the button.** The frog and the oil lamp no longer say "the" before it.

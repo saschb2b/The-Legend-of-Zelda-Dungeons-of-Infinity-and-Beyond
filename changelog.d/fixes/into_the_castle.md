@@ -1,1 +1,0 @@
-- **Link goes into the hole in the castle's wall as a whole.** In the new view his head was gone first, and then one looked at an empty hole for a moment. Now he gets dark on his way in, and the picture begins to close with his first step inside.

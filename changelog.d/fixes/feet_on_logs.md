@@ -1,1 +1,0 @@
-- **On a bridge of logs one stands on the logs.** Whoever crossed one had nothing dark at his feet and seemed to hang over it.

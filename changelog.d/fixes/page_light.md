@@ -1,1 +1,0 @@
-- **From one page of the menu to the next the light no longer flickers.** For a tenth of a second it got brighter and then darker than both of them.

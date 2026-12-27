@@ -1,1 +1,0 @@
-- **In Medium the shadow of a corner reaches as far as the light of its torch.** It ended half way, in a round dark patch on the floor.

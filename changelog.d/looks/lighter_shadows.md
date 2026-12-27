@@ -1,1 +1,0 @@
-- **In Low and Medium a flame throws shadows as clear as in High.** They were dark only at the feet and soon lost on the floor, and now they keep their strength on the whole way and fade at the end. Behind a wall or a counter that hides the flame nobody throws one any more.

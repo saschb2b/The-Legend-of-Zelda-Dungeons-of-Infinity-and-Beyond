@@ -1,1 +1,0 @@
-- **Link is seen on his way into the hut in the south of the village.** In the new view the floor in there lay over him, and only his feet and a faint head looked out.

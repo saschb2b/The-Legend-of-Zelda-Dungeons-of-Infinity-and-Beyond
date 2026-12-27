@@ -1,1 +1,0 @@
-- **The basin of the guardian in Rebel Village is as light as he is.** In the HD-2D view its stones had their light from the wrong side.

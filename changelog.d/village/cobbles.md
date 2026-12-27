@@ -1,1 +1,0 @@
-- **The cobbles of the village no longer change their tint where one room ends and the next one begins.** Stones that lie across the border are one stone again.

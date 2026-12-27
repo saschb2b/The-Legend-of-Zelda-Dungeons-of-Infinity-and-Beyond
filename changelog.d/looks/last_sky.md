@@ -1,1 +1,0 @@
-- **Clouds between the stars on the last way, also in the lowest quality.** Its sky was nearly black there.

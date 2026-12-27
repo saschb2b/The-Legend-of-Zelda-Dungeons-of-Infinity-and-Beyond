@@ -1,1 +1,0 @@
-- **You can take the lamp off Link's belt if it distracts you.** Options > Game > Lantern on belt switches it off and on, and his light stays the same.

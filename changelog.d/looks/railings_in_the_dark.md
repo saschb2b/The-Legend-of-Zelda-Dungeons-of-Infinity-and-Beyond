@@ -1,1 +1,0 @@
-- **You find yourself behind a railing in the dark.** Whoever a railing hides in a dark room shows through it more clearly.

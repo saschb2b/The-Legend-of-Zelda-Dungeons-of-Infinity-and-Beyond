@@ -1,1 +1,0 @@
-- **More than ten hearts fit on the card of a saved adventure.** On a phone the last line under them lay below the card.

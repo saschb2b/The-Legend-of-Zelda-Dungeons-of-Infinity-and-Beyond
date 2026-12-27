@@ -1,1 +1,0 @@
-- **The farthest treetops of the title have no black outline any more.** One saw it in windows that are higher than wide, on a phone held upright for example.

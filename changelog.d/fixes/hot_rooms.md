@@ -1,1 +1,0 @@
-- **No black line stands at the right edge of a hot room any more.** Where the air shimmers with heat the last column of the new view's picture was empty.

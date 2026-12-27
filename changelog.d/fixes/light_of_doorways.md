@@ -1,1 +1,0 @@
-- **A doorway beside a fire is as bright as the wall around it.** In the qualities High and Best the ones on a lower floor stayed dark. Closed doors, lamps on walls and the trees of the village have the shade of their own place as well.

@@ -1,1 +1,0 @@
-- **Walls in Medium are as light as in the other qualities.** They stood in their own shadow, darker than in Low, with streaks across them.
