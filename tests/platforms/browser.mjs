@@ -53,7 +53,7 @@ await longest_gap();
 await wait(6);
 await shot('2-title');
 let longest = 0;
-// Three or four presses lead there. One more is a stroke with the sword.
+// At a first start one press leads there, otherwise three or four do. All that follow are strokes with the sword.
 for (let i = 0; i < 5; ++i) await press('ControlLeft', 0.3), longest = Math.max(longest, await longest_gap());
 await wait(5);
 await gaps();

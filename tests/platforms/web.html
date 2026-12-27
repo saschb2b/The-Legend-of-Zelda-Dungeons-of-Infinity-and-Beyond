@@ -101,7 +101,7 @@ const tests = {
     equal([visit.shows('start'), visit.shows('bar'), visit.shows('canvas')], [true, false, false], 'button, bar, picture');
     await visit.start();
     await sameGame(visit);
-    equal(visit.window.started.args, ['--saves', SAVES, '/game'], 'the command line');
+    equal(visit.window.started.args, ['--title-stood', '--saves', SAVES, '/game'], 'the command line');
     equal(visit.window.started.files.get('/beyond.pack').length, 6, 'the length of the pack');
     equal([visit.body.contains('opening'), visit.shows('canvas'), visit.status], [true, true, 'Opening the dungeon…'], 'while it opens');
     visit.window.Module.onOpened();
@@ -148,6 +148,35 @@ const tests = {
     await visit.start();
     await sameGame(visit);
     visit.close();
+  },
+  async 'the program is there while the original comes, behind the page, which keeps its keys'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('trickles'), {window} = visit, {document} = window;
+    visit.get('start').click();
+    await until(() => window.early, 'the program');
+    equal([window.early, window.started ?? null], [['--title-stood', '--saves', SAVES, '/game'], null], 'its command line, and the game');
+    equal([visit.shows('bar'), visit.shows('canvas'), document.elementFromPoint(450, 300).closest('main, canvas').localName], [true, true, 'main'], 'bar, picture, and what lies above');
+    let heard = 0;
+    window.addEventListener('keydown', () => ++heard);
+    document.body.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'a', bubbles: true}));
+    equal(heard, 0, 'what the program hears');
+    visit.close();
+  },
+  async 'a program that fails while the original comes says so, and the next visit has the original'() {
+    for (const way of ['ends', 'throws']) {
+      await database(games => games.clear());
+      const visit = await Visit.open('busy');
+      await until(() => visit.window.Module?.callMain, 'the program');
+      if (way === 'throws') visit.window.Module.callMain = () => { throw new Error('a trap'); };
+      visit.get('start').click();
+      hurry(visit);
+      if (way === 'ends') await until(() => visit.window.early, 'its start'), visit.window.Module.onExit(1);
+      await until(() => visit.status.startsWith('The game had to stop'), 'the message');
+      equal([visit.window.started ?? null, visit.told.at(-1), visit.button], [null, 'play-failed stopped', 'Try again'], way + ': the game, what Umami was told, and the button');
+      visit.get('start').click();
+      await visit.says('Ready to play.', 'Start game');
+      visit.close();
+    }
   },
   async 'a busy server is asked again, later and later, and what has already come stays'() {
     await database(games => games.clear());

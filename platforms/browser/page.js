@@ -241,6 +241,21 @@ const program = new Promise((resolve, reject) => {
 const pack = fetch(ours('beyond.pack')).then(answer => answer.ok ? answer.arrayBuffer() : Promise.reject()).catch(() => { throw new Problem(MISSING, 'program'); });
 for (const part of [program, pack]) part.catch(() => {});  // play() tells the player
 
+/** The program is there while the original game is still on its way, and uses the time: it finds out how fast this computer draws, and translates its
+ * shaders (engine/app/head_start.h). It looks at `isLoading` before every picture, and has the canvas behind the page. */
+let loading = false, early = false, ended = false;
+const waits = () => early && !document.body.classList.contains('playing');
+async function comeEarly() {
+  const {FS, callMain} = await program, contents = new Uint8Array(await pack);
+  if (early || !loading) return;  // This is another try, or the original was quicker.
+  early = window.Module.isLoading = true;
+  document.body.classList.add('early');
+  // The program takes all keys that reach it. Until the game is there they belong to the page, which has listened to them for longer.
+  for (const name of ['keydown', 'keyup', 'keypress']) addEventListener(name, event => { if (waits()) event.stopImmediatePropagation(); });
+  FS.writeFile('/beyond.pack', contents, {canOwn: true});
+  callMain([...options, '--title-stood', '--saves', SAVES, '/game']);
+}
+
 /** The program calls this when the first pictures of the game are on the screen. */
 function opened() {
   step('play-open');
@@ -248,6 +263,7 @@ function opened() {
 }
 
 function finished(code) {
+  if (waits()) ended = true;
   if (!document.body.classList.contains('playing')) return;
   unsaved = false;
   // The player has left the game. An installed app would begin it again.
@@ -294,6 +310,19 @@ function gameTaken() {
   location.replace(location.pathname + '?elsewhere');
 }
 
+/** The original has to come. From now on the page looks like the title of the game, which begins with the name that stands here (NovaTitle_LogoPlace). */
+function goOver() {
+  const place = () => {
+    const {innerWidth: wide, innerHeight: high} = window, slim = high / wide;
+    const between = (from, to, part) => from + (to - from) * Math.min(1, Math.max(0, part));
+    root.style.setProperty('--name-wide', Math.min(high * between(.66, .72, (slim - .75) / .375), wide * .9) + 'px');
+    root.style.setProperty('--name-y', high * between(.016, .085, (slim - .8) / .8) + 'px');
+  };
+  place();
+  addEventListener('resize', place);
+  document.querySelector('main').classList.add('goes');
+}
+
 /** What the button of the page does now. Enter presses it, too. */
 function offer(text, action) {
   $('start').textContent = text;
@@ -327,15 +356,24 @@ async function play(take = false) {
     return offerAgain('Play here', () => play(true));
   }
   let files = await there.catch(() => null);
-  step('play-start', {kept: !!files, app: installed});
+  const first = !files;
+  step('play-start', {kept: !first, app: installed});
   try {
     if (!document.createElement('canvas').getContext('webgl')) {
       throw new Problem('This browser has no WebGL, which draws the game. Allow it in the settings or take another browser.', 'webgl');
     }
-    if (!files) {
-      files = await download();
+    if (first) {
+      goOver();
+      loading = true;
+      // Before it runs the game starts without that, too, or the page says then why it does not.
+      comeEarly().catch(error => { console.error(error); ended = early; });
+      files = await download().finally(() => { loading = false; });
       step('play-loaded');
-      store(games => games.put(files, 'files')).catch(() => {});
+      const kept = store(games => games.put(files, 'files')).catch(() => {});
+      if (ended) {
+        await kept;  // so that the next visit does not load it again
+        throw new Problem('The game had to stop. Reload the page to start it again.', 'stopped');
+      }
     }
     show('Opening the dungeon…');
     const {FS, callMain} = await program;
@@ -345,13 +383,15 @@ async function play(take = false) {
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
       FS.writeFile(path, new Uint8Array(await file.arrayBuffer()), {canOwn: true});
     }
-    FS.writeFile('/beyond.pack', new Uint8Array(await pack), {canOwn: true});
+    if (!early) FS.writeFile('/beyond.pack', new Uint8Array(await pack), {canOwn: true});
     document.body.classList.add('playing', 'opening');
+    document.body.classList.remove('early');
     $('canvas').focus();
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-    callMain([...options, '--saves', SAVES, '/game']);
+    if (early) window.Module.isLoading = false;
+    else callMain([...options, ...(first ? ['--title-stood'] : []), '--saves', SAVES, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
@@ -364,7 +404,7 @@ async function play(take = false) {
     }
     leaveGame();
     show(error instanceof Problem ? error.message : 'That did not work: ' + error.message);
-    offerAgain('Try again', () => play());
+    offerAgain('Try again', () => ended ? location.reload() : play());
   }
 }
 
