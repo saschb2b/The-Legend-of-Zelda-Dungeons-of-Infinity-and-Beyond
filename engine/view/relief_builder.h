@@ -21,6 +21,7 @@ public:
         relief_.forms[upper] = std::move(form);
         leans_ = leans;
     }
+    void stand_in_stone() { in_stone_ = true; }  // The room has solid stone around it, as high as its low walls (wall_mass.h)
     bool step();  // false if nothing was left to do
     Relief take() { return std::move(relief_); }
 
@@ -48,6 +49,8 @@ private:
     void begin_pass(Relief::Pass pass, Tiles only, Tiles over);
     bool add_rows();
     void end_pass();
+    void run_out(std::vector<Corner>& corners) const;
+    Relief::Side side_of(const Corner* quad) const;
     void raise(std::vector<Corner>& level, size_t first, std::vector<Corner>& steep, CellGrid::Storey storey) const;
     static void add_blades(const Corner& floor, float left, float top, std::vector<Corner>& to);
     void add_quad(const Corner* quad, CellGrid::Storey storey);
@@ -68,7 +71,7 @@ private:
     CellGrid given_;
     CellGrid closed_;                 // with the doorways as walls
     Tiles ground_[2];
-    bool leans_ = false;
+    bool leans_ = false, in_stone_ = false;
     std::unique_ptr<WallCourses> courses_;
     std::unique_ptr<const WallDrawing> drawing_;  // of a house, which has no such stones
     std::unique_ptr<Rows> rows_;      // of the pass in hand

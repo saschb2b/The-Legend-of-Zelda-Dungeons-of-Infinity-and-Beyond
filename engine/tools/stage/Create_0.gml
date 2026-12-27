@@ -15,6 +15,7 @@ Bare = false;    // no status display and no hints, see tools/stage.py
 Through = noone; // the door that he is about to go through,
 Waits = 0;       // for so many steps
 Been = [];       // how often he went to each room of the floor like that
+Solid = noone;   // what the last command "block" has put there
 Page = -1;       // a function that draws over every finished picture
 Clock = undefined; // the time that a test has set
 ClockFrom = 0;     // at this step
@@ -63,12 +64,14 @@ function Run(words) {
         case "signs": return Signs();
         case "keys": return Keys();
         case "former": return Former(words);
+        case "hold": return Hold(words[2]);
+        case "dice": random_set_seed(real(words[2])); return "the dice begin anew";
     }
     if (!instance_exists(oLink)) throw "the adventure has not begun";
     if (words[1] == "free") {  // and a command: only while he can walk, for a game that plays itself
         var state = State();
-        // Once a door has taken him, the room behind him goes to sleep a second later, with everybody who is in it then
-        var leaves = oCamera.RoomTransition != NONE;
+        // Once a door has taken him, the room behind him goes to sleep a second later, with everybody who is in it then. So nothing may stand in his way
+        var leaves = oCamera.RoomTransition != NONE || Through != noone;
         if (global.Paused || leaves || string_pos("playing", state) != 1 || (oLink.State != LinkState.Standing && oLink.State != LinkState.Walking))
             return "not now, " + string_copy(state, 1, string_pos(";", state) - 1) + ", state " + string(oLink.State) + (global.Paused ? ", paused" : "") + (leaves ? ", in a door" : "");
         array_delete(words, 1, 1);
@@ -78,13 +81,16 @@ function Run(words) {
         case "save": return GoFloor(real(words[2]), false);
         case "room": return GoRoom(words[2]);
         case "place": return PlaceAt(real(words[2]), real(words[3]), Number(words, 4, -1));
+        case "near": return Near(real(words[2]), real(words[3]), Number(words, 4, 24));
         case "beside": return Beside(words[2], Number(words, 3, 0), Number(words, 4, 24));
-        case "leave": return Leave(Number(words, 2, 0));
+        case "leave": return Leave(Number(words, 2, 0), array_length(words) > 3 ? words[3] : "", Number(words, 4, -1));
+        case "block": Block(real(words[2]), real(words[3])); return "something solid";
         case "find": return Find(words[2]);
         case "here": return Here();
         case "hints": return Hints();
         case "seen": return Seen();
         case "walls": return Walls();
+        case "stuck": return IsFree() ? "stands free" : "stands in something solid";
         case "rooms": return Rooms(array_length(words) > 2 ? words[2] : "");
         case "face": return Face(words[2]);
         case "give": return Give(words[2], Number(words, 3, 0), Number(words, 4, 1));
@@ -96,6 +102,8 @@ function Run(words) {
         case "dress": return Dress(words);
         case "tiles": return Tiles(real(words[2]), real(words[3]), real(words[4]), real(words[5]));
         case "keep": return Keep();
+        case "things": return Things();
+        case "quit": instance_create_layer(0, 0, "System", oQuit, { QuitTo: 1 }); return "back to the title";
     }
     throw "unknown command";
 }
@@ -147,6 +155,7 @@ function GoFloor(index, past_save) {
     with (oIntro) { if (index > 1) instance_destroy(); else { alarm[1] = -1; alarm[2] = -1; } }
     with (oHUD) MainAlpha = 1; // it comes up with the end of the darkness on the first floor
     global.Paused = false;
+    oLink.House_Inside = false;
     global.Level.Index = index - 1;
     global.SaveLevel = past_save;
     with (oLink) { DescendingLocation = 1; UpdateState(LinkState.Descending); }
@@ -166,29 +175,51 @@ function GoRoom(name) {
     if (global.CurrentRoomIndex != index) oCamera.SetToRoomIndex(index, true);
     target.Visited = true;
     Map_UpdateExploredRooms();
-    var free = false;
+    var free = StandNear(target, middle_x, middle_y, 0);
+    if (!free) { // some floors have a room that was never built
+        with (oLink) { x = from.x; y = from.y; FloorLevel = GetFloorLevelID(x, y); }
+        if (from.room != index) oCamera.SetToRoomIndex(from.room, true);
+    }
+    Settle(free ? index : from.room);
+    if (oLink.House_Inside && oLink.House_RoomIndex != global.CurrentRoomIndex) oLink.House_Inside = false;  // and not through the door of the house
+    // The song changes at a door, and he came through none. Without this a film from the village has the drums of the cave before it
+    Music_Play(global.Level.Rooms[global.CurrentRoomIndex].RoomSongIndex);
+    if (!free) throw "no free floor in room " + string(index);
+    return "room " + string(index);
+}
+// Puts him on the free floor of this room that is nearest to a place, but not nearer than this. False if there is none.
+function StandNear(target, middle_x, middle_y, least) {
     with (oLink) {
-        for (var distance = 0; distance < 160 && !free; distance += 6) {
-            for (var angle = 0; angle < 360 && !free; angle += 30) {
+        for (var distance = least; distance < least + 160; distance += 6) {
+            for (var angle = 0; angle < 360; angle += 30) {
                 x = middle_x + lengthdir_x(distance, angle);
                 y = middle_y + lengthdir_y(distance, angle);
                 FloorLevel = GetFloorLevelID(x, y);
                 // Behind the walls there is nothing at all, and from there he would walk off the floor's grid. In their doors he would belong to no room
                 var inside = point_in_rectangle(x, y, target.x + 24, target.y + 24, target.x + target.width - 24, target.y + target.height - 24);
                 var floor_here = tilemap_get_at_pixel(global.TMID_Floor_Upper, x, y) > 0 || tilemap_get_at_pixel(global.TMID_Floor_Lower, x, y) > 0;
-                free = inside && floor_here && !place_meeting(x, y, oWall) && !OnWaterTile(global.TMID_Floor_Lower, x, y);
+                if (inside && floor_here && !place_meeting(x, y, oWall) && !OnWaterTile(global.TMID_Floor_Lower, x, y)) return true;
             }
         }
     }
-    if (!free) { // some floors have a room that was never built
-        with (oLink) { x = from.x; y = from.y; FloorLevel = GetFloorLevelID(x, y); }
-        if (from.room != index) oCamera.SetToRoomIndex(from.room, true);
+    return false;
+}
+// The game stands still until somebody outside has written this file, but no longer than three minutes. Programs that it has started go on meanwhile.
+function Hold(name) {
+    var last = date_current_datetime() + 3 / (24 * 60);
+    while (!file_exists(name)) {
+        if (date_current_datetime() > last) throw "nobody has written " + name;
     }
-    Settle(free ? index : from.room);
-    // The song changes at a door, and he came through none. Without this a film from the village has the drums of the cave before it
-    Music_Play(global.Level.Rooms[global.CurrentRoomIndex].RoomSongIndex);
-    if (!free) throw "no free floor in room " + string(index);
-    return "room " + string(index);
+    return "goes on";
+}
+// Puts him beside a place in his room, so far from it that he hides nothing of what stands there.
+function Near(px, py, least) {
+    var before = { x: oLink.x, y: oLink.y, level: oLink.FloorLevel };
+    var found = StandNear(global.CurrentRoom, global.CurrentRoomX + px, global.CurrentRoomY + py, least);
+    if (!found) with (oLink) { x = before.x; y = before.y; FloorLevel = before.level; }
+    Settle(global.CurrentRoomIndex);
+    if (!found) throw "no free floor near " + string(px) + "," + string(py);
+    return $"at {oLink.x - global.CurrentRoomX},{oLink.y - global.CurrentRoomY}";
 }
 // Puts him on a place in his room, in pixels from its corner. Without a level it is the one that the floor there has.
 function PlaceAt(px, py, level) {
@@ -206,20 +237,42 @@ function Beside(word, offset_x, offset_y) {
     if (thing == noone) throw "there is no " + word + " in this room";
     return word + ", " + PlaceAt(thing.x - global.CurrentRoomX + offset_x, thing.y - global.CurrentRoomY + offset_y, -1);
 }
-// Sends him through a door of his room, as if he had walked there, into the room where he has been least. First he stands before it for some steps.
-function Leave(steps) {
-    var found = noone, least = infinity;
+// Something solid of 16 pixels, so far from him to the right and below. The one before it goes, also if it sleeps in another room
+function Block(right, below) {
+    if (Solid != noone) instance_activate_object(Solid);
+    if (instance_exists(Solid)) instance_destroy(Solid);
+    Solid = WallObj_Create("Objs_" + GetFloorLevelString(oLink.FloorLevel), oLink.x + right, oLink.y + below, 2, 2);
+}
+// Whether this room is the inside of a house, which one only leaves by the door through which one has come
+function IsHouse(index) {
+    return TemplateCheck(index, RoomTemplateClass.Village, RoomTemplateClass_Village.House) || TemplateCheck(index, RoomTemplateClass.Mines, RoomTemplateClass_Mines.House);
+}
+// Sends him through a door of his room, as if he had walked there, into the room where he has been least. First he stands before it for some steps. "blocked":
+// something solid stands in the middle of the doorway. With a position: through that door
+function Leave(steps, how, position) {
+    var found = noone, least = infinity, house = IsHouse(global.CurrentRoomIndex);
     with (oDoor) {
-        if (RoomIndex != global.CurrentRoomIndex || ConnectedRoomIndex < 0 || Status != DoorStatus.Open) continue;
+        if (RoomIndex != global.CurrentRoomIndex) continue;
+        if (house) found = id;
+        if (house || ConnectedRoomIndex < 0 || Status != DoorStatus.Open || (position >= 0 && Position != position)) continue;
         while (array_length(other.Been) <= ConnectedRoomIndex) array_push(other.Been, 0);
         if (other.Been[ConnectedRoomIndex] < least) { least = other.Been[ConnectedRoomIndex]; found = id; }
     }
     if (found == noone) throw "no open door leads out of this room";
     Through = found;
     Waits = steps;
-    Been[found.ConnectedRoomIndex]++;
+    if (how == "blocked" && !house) {  // He has to get out of it all the same
+        StandAt(found, -16);
+        Block(-8, -14);
+    }
     StandAt(found, 24);
-    return "to room " + string(found.ConnectedRoomIndex);
+    if (house) {  // The doors of the village sleep while he is in here. A step later they are awake
+        Waits = max(1, steps);
+        instance_activate_object(oHouseDoor);
+        return "out of the house";
+    }
+    Been[found.ConnectedRoomIndex]++;
+    return "to room " + string(found.ConnectedRoomIndex) + (found.LinkedDoor != noone && found.LinkedDoor.Status == DoorStatus.Locked ? ", where it is locked" : "");
 }
 // So far before the place where the game begins to take him along.
 function StandAt(door, away) {
@@ -239,6 +292,13 @@ function GoThrough() {
     Through = noone;
     if (!instance_exists(door) || oCamera.RoomTransition != NONE) return;
     StandAt(door, 0);
+    if (IsHouse(global.CurrentRoomIndex)) {
+        if (ComeIn(global.CurrentRoomIndex)) with (oLink) {
+            vy = 1;
+            CheckRoomTransition();
+        }
+        return;
+    }
     oLink.LastDoorID = door;
     for (var i = 0; i < 4; i++) {
         if (ways[i] != door.Location) continue;
@@ -247,6 +307,24 @@ function GoThrough() {
         oCamera.Cam_InitTransitionRoom(directions[i]);
     }
     with (oLink) CheckRoomTransition();  // which opens the other side of a door that is closed there
+}
+// Whoever has been put into a house has not come through its door, so the game does not know where he belongs when he leaves it. On the map the next
+// house is behind that door, and that is where he would get to, through the wall and off the floor. False if no door of the village leads in here
+function ComeIn(index) {
+    var outside = noone;
+    with (oHouseDoor) if (House_RoomIndex == index) outside = id;
+    if (outside != noone && !oLink.House_Inside) with (oLink) {
+        House_Inside = true;
+        House_DoorInst = outside;
+        House_RoomIndex = index;
+        House_OldRoomIndex = Dungeon_GetRoomIndex(outside.x, outside.y);
+        House_X = outside.House_X;
+        House_Y = outside.House_Y;
+        House_OldX = outside.x + 8;
+        House_OldY = outside.y + 4;
+    }
+    with (oHouseDoor) instance_deactivate_object(id);  // his room has none of them
+    return outside != noone;
 }
 // Where these things stand, in pixels from the corner of the room.
 function Find(word) {
@@ -266,6 +344,10 @@ function Here() {
         if (px >= 0 && py >= 0 && px < room_here.width && py < room_here.height) text += " " + object_get_name(object_index) + " " + string(px) + "," + string(py) + ";";
     }
     return text;
+}
+// Whether nothing holds him up where he stands, as the game asks it after a door. The list of the walls has open doors in it as well
+function IsFree() {
+    with (oLink) return NovaDoorway_IsFree(global.CurrentRoom);
 }
 // The box of Link around where he is, and those of all that one bumps into in his room, in pixels: left, top, width, height
 function Walls() {
@@ -499,6 +581,21 @@ function Keep() {
     }
     return text;
 }
+// All that is in his room, for the list of all bodies (tools/bodies.py): the object and those that it descends from, its sprite, how large that is, which
+// picture of it, the place from the corner of the room, and which one it is of those that look the same to the game. What hides is not told of, like the sign
+// that makes a grave readable.
+function Things() {
+    var here = global.CurrentRoom, text = $"things {global.Level.Index} {global.CurrentRoomIndex}";
+    with (all) {
+        if (sprite_index < 0 || x < here.x || y < here.y || x >= here.x + here.width || y >= here.y + here.height) continue;
+        if (variable_instance_exists(id, "Hidden") && Hidden) continue;
+        var kinds = object_get_name(object_index);
+        for (var above = object_get_parent(object_index); above >= 0; above = object_get_parent(above)) kinds += "," + object_get_name(above);
+        text += $"\nthing {kinds} {sprite_get_name(sprite_index)} {sprite_get_width(sprite_index)} {sprite_get_height(sprite_index)} {floor(image_index)} {round(x - here.x)} {round(y - here.y)}"
+            + (variable_instance_exists(id, "Index") ? $" {Index}" : "");
+    }
+    return text;
+}
 // What stands where something is in the way: the thing that has most of its place, or "none".
 function NameOver(solid) {
     var name = "none", most = 0;
@@ -675,17 +772,18 @@ function State() {
     with (oEnemy) enemies += " " + string_replace(object_get_name(object_index), "oEnemy_", "") + "@" + string(round(x - global.CurrentRoomX)) + "," + string(round(y - global.CurrentRoomY));
     return text + (enemies == "" ? "" : "; enemies" + enemies);
 }
-// Those over the HD-2D picture that a player can see: "hints status item lift;". On a phone there is a button in place of the first one
+// Those that a player can see: "hints status item lift;". On a phone there is a button in place of the first one, and where the panels stand beside or below the
+// picture nothing names it, so that is said, too. Of the flat picture it is only the last one
 function Hints() {
-    var known = oRender.Known, seen = [];
+    var known = oRender.Known, seen = [], context = oRender.NovaContext;
     with (oDialogueBox) if (NovaAnswer_Counts()) {
         var asked = NovaAnswer_Hints();
         for (var i = 0; i < array_length(asked); i++) array_push(seen, string_lower(asked[i].label) + " " + (NovaGlyph(asked[i].binding) < 0 ? NovaKeyLabel(asked[i].binding) : "picture " + string(NovaGlyph(asked[i].binding))));
     }
     if (known.corner > 0 && known.side_motion.part > 0) array_push(seen, known.side == 0 ? "status" : "status left");
     if (known.item_button > 0 && Inventory_ItemIsEquiped) array_push(seen, "item");
-    if (oRender.PromptBox != undefined) array_push(seen, string_lower(oRender.NovaContext.label));
-    return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";";
+    if (oRender.PromptBox != undefined || (!NovaHD_On() && context.alpha > 0 && !NovaContextBlocked())) array_push(seen, string_lower(context.label));
+    return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";" + (NovaHUDLayout(display_get_gui_width(), display_get_gui_height()).docked ? " the panels stand there" : "");
 }
 // What signs name now: for the sword, the action, the thing in the hand and Status, and in menus for Confirm and Back: "signs J K L TAB, ENTER ESC;"
 function Signs() {
@@ -747,11 +845,17 @@ function MessageButtons() {
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
-    if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options);
+    if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options) + BehindState();
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + global.NovaBenchTold.notice : "")
         + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name;
+}
+// Whoever drags the size of the buttons on the glass sees them over the title
+function BehindState() {
+    var seen = false;
+    with (oMenu) seen = !NovaMenuPlace_IsHidden() && NovaVista_HasPicture();
+    return NovaOptions_Away() < 1 ? "" : (seen ? " over the title" : " over nothing");
 }
 // Hero, gear and the challenges in one word, so that a walk can say that nothing has changed
 function DraftState(draft) { return string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges); }

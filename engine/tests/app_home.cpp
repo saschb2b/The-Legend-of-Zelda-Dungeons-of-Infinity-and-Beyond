@@ -21,8 +21,10 @@ std::string read(const std::string& name) {
     return read_file(kFolder + "/" + name, file) ? std::string(file.begin(), file.end()) : "nothing";
 }
 
-// A start that says this and then ends without a word, like a program that somebody has killed. `lost`: the start before did not end by itself.
-void start(const std::string& words, bool lost) {
+// A start that says this and then ends without a word, like a program that somebody has killed. `end`: how the start before has ended, and `place` what this
+// one says about where that was.
+void start(const std::string& words, const std::string& end, const std::string& place = {}) {
+    const bool lost = end == "early" || end == "cut" || end == "crash";
     const std::string before = read("log.txt");
     Options options;
     options.data = kFolder;
@@ -36,7 +38,9 @@ void start(const std::string& words, bool lost) {
     check(log_file() == nullptr, words + ": the log is closed");
     check_same(read("log-before.txt"), before, words + ": the log of the start before");
     check_same(options.log_before, lost ? kFolder + "/log-before.txt" : "", words + ": whether that one matters");
-    const std::string log = read("log.txt"), says_so = "The start before did not end by itself. What it said is in log-before.txt\n";
+    check_same(options.last_end, end, words + ": how that one has ended");
+    check(options.crashed == (end == "crash"), words + ": whether that one has crashed");
+    const std::string log = read("log.txt"), says_so = "The start before did not end by itself." + place + " What it said is in log-before.txt\n";
     check(log.rfind("Dungeons of Infinity and Beyond ", 0) == 0, words + ": it begins with the version: " + log);
     check_same(log.substr(log.find('\n') + 1), (lost ? says_so : "") + words + "\n", words + ": the rest of the log");
 }
@@ -122,14 +126,16 @@ void check_choices(const std::string& text, bool window, bool hdr, float white) 
 int main() {
     std::error_code unknown;
     std::filesystem::remove_all(kFolder, unknown);
-    const std::string ends = kProgramEnds, rests = kAppRests;
-    start("The first one.\n" + ends + "\nIts last report.", false);
-    start("One that somebody kills.", false);
-    start(ends, true);
-    start("It says so once.\n" + rests, false);
-    start("Phones may end an app in the background,\n" + rests + "\nbut not when it is back.", false);
-    start("Now it says so.\n" + rests + "\n" + ends, true);
-    start("And this one ended.", false);
+    const std::string ends = kProgramEnds, rests = kAppRests, shows = std::string(kStarted) + "first page after 0.1 s, its first picture after 2.0 s";
+    start("The first one.\n" + ends + "\nIts last report.", "none");
+    start("One that somebody kills before the game is there.", "ended");
+    start(ends, "early");
+    start("It says so once.\n" + rests, "ended");
+    start("Phones may end an app in the background,\n" + rests + "\nbut not when it is back.\n" + shows, "closed");
+    start("Now it says so.\n" + shows + "\n" + rests + "\n" + ends, "cut");
+    start("The next one dies.\n" + shows + "\n" + kIsAt + "Title: Low\n" + kIsAt + "The forest: Low, 640 x 480\n" + kCrashes + " at 0x1234", "ended");
+    start(ends, "crash", " It was at The forest: Low, 640 x 480.");
+    start("And this one ended.", "ended");
     check_second();
     check_left_lock();
     check_privacy();

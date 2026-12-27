@@ -43,7 +43,7 @@ void LightMap::put_walls(const Shadows& shadows, bool upper) {
 void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows, const Water& water) {
     const Look look(graphics_, shaders_, frame);
     graphics_.set_shader(shaders_[ShaderSet::kReliefLight]);
-    look.put_lamps();
+    look.put_lamps(upper ? Lamps::kUpper : Lamps::kLower);
     look.put_matter();
     look.put_wind();
     look.put_patterns();
@@ -63,6 +63,7 @@ void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows
                              if (part.layer != Relief::kLevel) return;
                              look.put_room(frame.lighting.room(room.index), room.present);
                              look.put_ways(room);
+                             look.put_polish(room, upper);
                              put(graphics_, "Covered", water.look_in(room, upper).ground[3] < 0 ? 1.0f : 0.0f);
                              graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.flat);
                          });
@@ -75,16 +76,16 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
     const Rectangle& seen = frame.atlas.above;
     if (!upper && !rooms_.has_part(Relief::kLowerRim, seen.top, seen.bottom) && !rooms_.has_part(Relief::kLower, seen.top, seen.bottom)) return;
     graphics_.set_shader(shaders_[ShaderSet::kFloorLight]);
-    look.put_lamps();
+    look.put_lamps(upper ? Lamps::kUpper : Lamps::kLower);
     look.put_night();
     put_walls(shadows, upper);
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
     put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     rooms_.each([&](const RoomModel& room) {
         look.put_room(frame.lighting.room(room.index), room.present);
+        look.put_polish(room, upper);
         // Around the floor of the title the land goes on (valley.h).
-        put_picture(graphics_, graphics_.plain().texture, frame.camera.is_low() ? seen : Rectangle{static_cast<float>(room.left), static_cast<float>(room.top),
-                                                                                                    static_cast<float>(room.right), static_cast<float>(room.bottom)});
+        put_picture(graphics_, graphics_.plain().texture, frame.camera.is_low() ? seen : room.with_land());
     });
 }
 

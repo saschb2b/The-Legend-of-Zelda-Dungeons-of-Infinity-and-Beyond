@@ -26,6 +26,9 @@ from pathlib import Path
 
 from bad_server import FULL_DISK, BadServer
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 FILE, INSIDE = 'Game.zip', 'folder/The game'
 # What the runtime at the beginning of an AppImage does, as far as the program in it hears of that: it shows a folder, starts what lies there, and says which file this is.
 APP_IMAGE = '#!/bin/sh\nAPPIMAGE=$(readlink -f "$0") APPDIR="{0}" exec "{0}/The game" "$@"\n'
@@ -277,6 +280,7 @@ echo 'wget: note: TLS certificate validation not implemented' >&2
 
 
 def main():
+    fill_memory()
     if len(sys.argv) < 2:
         sys.exit(__doc__.strip())
     if not shutil.which('openssl') or not shutil.which('curl'):

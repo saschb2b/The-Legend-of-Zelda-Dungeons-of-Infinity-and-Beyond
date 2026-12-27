@@ -52,10 +52,23 @@ int main() {
     options.film.first = 50, options.film.last = 59, options.film.file = "film";
     check_same(told(options), row(49 - soon, '-') + row(soon, 's') + row(11, 'w') + row(40, '-'), "a film");
 
+    Options some;
+    some.hidden = some.fast = true;
+    some.one_picture_in = 20;
+    std::string twenty = "w" + row(18 - soon, '-') + row(soon + 1, 's');
+    check_same(told(some), twenty + twenty + twenty + twenty + twenty, "one of twenty");
+    some.every = 5;
+    check_same(told(some), twenty, "and on a slow device, which has fewer");
+    some.every = 1, some.shots = {30};
+    twenty.replace(static_cast<size_t>(9 - soon), static_cast<size_t>(soon + 2), row(soon, 's') + "ww");
+    check_same(told(some).substr(20, 20), twenty, "another one between them is saved");
+
     const auto check_all = [](const Options& given, const std::string& what) { check_same(told(given), row(kSteps, 'a'), what); };
     Options other = options;
     other.every_picture = true;
     check_all(other, "--every-picture");
+    other.one_picture_in = 20;
+    check_all(other, "more than one of twenty");
     other = options, other.hidden = false;
     check_all(other, "somebody looks at the window");
     other = options, other.steps = -1;

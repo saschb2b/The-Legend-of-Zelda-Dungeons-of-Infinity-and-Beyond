@@ -37,14 +37,19 @@ static std::string text_of(const std::string& log) {
     return {file.begin(), file.end()};
 }
 
-static bool has_crashed(const std::string& log) { return text_of(log).find(std::string("\n") + kCrashes) != std::string::npos; }
-
-// Whether a log says that nobody has to look for a mistake.
-static bool ended_well(const std::string& log) {
-    const std::string text = text_of(log);
+// How a start ended, by its log, in one of the words of docs/STATISTICS.md. After the first two nobody has to look for a mistake.
+static std::string end_of(const std::string& text) {
+    const auto has = [&](const char* begin) { return text.find(std::string("\n") + begin) != std::string::npos; };
     std::string_view line;
     for (size_t at = 0; at < text.size() && line != kProgramEnds; at += line.size() + 1) line = std::string_view(text).substr(at, text.find('\n', at) - at);
-    return line == kProgramEnds || line == kAppRests;
+    return line == kProgramEnds ? "ended" : line == kAppRests ? "closed" : has(kCrashes) ? "crash" : has(kStarted) ? "cut" : "early";
+}
+
+// Where it was then, and how, as it has said itself. Empty if it never came so far.
+static std::string place_in(const std::string& text) {
+    const std::string sign = std::string("\n") + kIsAt;
+    const size_t at = text.rfind(sign), begin = at + sign.size();
+    return at == std::string::npos ? std::string() : " It was at " + text.substr(begin, text.find('\n', begin) - begin) + ".";
 }
 
 // The other one may only just be ending.
@@ -74,8 +79,15 @@ bool Home::open(Options& options, bool anyway) {
         end_renames(folder.path, false);
         end_renames(folder.saves, true);
     }
-    const bool lost = rename_file(log, before, error) && !ended_well(before);
-    options.crashed = lost && has_crashed(before);
+    const bool is_first = !rename_file(log, before, error);
+    const std::string said = is_first ? std::string() : text_of(before);
+    options.last_end = is_first ? "none" : end_of(said);
+    const bool lost = !is_first && options.last_end != "ended" && options.last_end != "closed";
+    const KnownEnd known = is_first ? KnownEnd() : known_end();
+    // A phone may end what nobody looks at, for its memory. But nothing may break there either.
+    const bool broke = options.last_end == "closed" && (known.word == "crash" || known.word == "hung");
+    if ((lost || broke) && !known.word.empty()) options.last_end = known.word;
+    options.crashed = options.last_end == "crash";
     log_ = open_to_write(log, error);
     log_file() = log_;
     if (log_) options.log = log;
@@ -85,8 +97,9 @@ bool Home::open(Options& options, bool anyway) {
     if (const std::string start = start_of_program(); !start.empty()) log_line("%s", start.c_str());
     if (lost) {
         options.log_before = before;
-        log_line("The start before did not end by itself. What it said is in log-before.txt");
+        log_line("The start before did not end by itself.%s What it said is in log-before.txt", place_in(said).c_str());
     }
+    if (!known.text.empty()) log_line("The system says of its end: %s", known.text.c_str());
     if (!renamed.empty()) log_line("%s", renamed.c_str());
     if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;

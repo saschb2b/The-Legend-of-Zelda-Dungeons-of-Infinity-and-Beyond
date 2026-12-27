@@ -36,8 +36,8 @@ global.NovaBot = {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, p
     waits: 0, begun: 0, pressed: {}, fresh: [], miss: 0, tells: false, begins: 0, far: [], known: [], wide: 0, one: 0, watch: noone, often: 20,
     hears: false, sounds: [], round: 0, gap: 0, tap: "", hold: 0, side: 0, map: undefined, diary: [], shows: false, showsat: [-1, -1], ways: {},
     shotfor: "", shotat: 0, shotplace: [128, 146], health: 0, lost: 0, safe: false, seenframe: -1, dangers: [], struck: 0, goes: 0, before: [],
-    spots_list: undefined, steers: true, vain: [], vainway: 0, vainfoe: noone, vainenergy: 0, vaintimes: 0, eaten: 0, warps: 0, timed: undefined,
-    timedagain: 0, meal: -1, tellsfrom: 0, stopsat: 0, one_side: false, revived: -10000, steersuntil: 0, steersto: [0, 0], notes: [], strikesat: 0,
+    spots_list: undefined, steers: true, vain: [], vainway: 0, vainenergy: 0, vaintimes: 0, eaten: 0, warps: 0, timed: undefined,
+    timedagain: 0, meal: -1, tellsfrom: 0, stopsat: 0, one_side: false, lost_side: false, revived: -10000, steersuntil: 0, steersto: [0, 0], notes: [], strikesat: 0,
     heldup: 0, aligns: [0, 0], brave: 0, over_spikes: 0, energies: 0, better: 0, wasstate: 0, edges: {}, edgesroom: "", centre: undefined, centreroom: "",
     lazy: 0, least: 0, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: []};
 
@@ -465,7 +465,7 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
             var ni = i + (try_way == 3) - (try_way == 2), nj = j + (try_way == 1) - (try_way == 0);
             if (ni < 0 || nj < 0 || ni >= wide || nj >= high) continue;
             var next = (at >= one ? one : 0) + nj * wide + ni;
-            if (far[next] == far[at] - 1) {
+            if (far[next] == far[at] - 1 && known[next] != 3) {  // the end of a way may lie on a warp, but it cannot go on from there
                 chosen = next;
                 if (try_way != way) array_insert(path, 0, [i * NovaBot_Cell, j * NovaBot_Cell + NovaBot_Down]);
                 way = try_way;
@@ -617,7 +617,8 @@ function NovaBot_Walk(bot, tx, ty, near) {
         bot.leg++;
         return bot.leg >= array_length(bot.path) && bot.miss <= 12 ? 1 : 0;
     }
-    var goes_x = abs(dx) > 1 ? sign(dx) : 0, goes_y = abs(dy) > 1 && (abs(dx) <= 1 || abs(dx) > 3) ? sign(dy) : 0;
+    var near_by = bot.still > 4 ? 0.4 : 1;  // something holds him up: then he goes to the pixel, for some gaps are no wider than he is
+    var goes_x = abs(dx) > near_by ? sign(dx) : 0, goes_y = abs(dy) > near_by && (abs(dx) <= 1 || abs(dx) > 3) ? sign(dy) : 0;
     // He gets no nearer, as before a side door on a floor that moves: only one button at a time, then the game itself leads him around the corner
     var away = abs(dx) + abs(dy);
     if (bot.leg != bot.legwas || away < bot.least - 1 || away > bot.least + 12) {
@@ -731,7 +732,8 @@ function NovaBot_Foe() {
         if (!NovaBot_IsFoe(id) || Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
         if (FloorLevel != oLink.FloorLevel && FloorLevel != UPPERLOWER) continue;
         if (variable_struct_exists(global.NovaBot.bad, string(real(id)))) continue;
-        var away = point_distance(x, y, oLink.x, oLink.y);
+        // He stays with the one whom he has begun with, unless another one is much nearer. Between two frozen ones he once went to and fro for ever
+        var away = point_distance(x, y, oLink.x, oLink.y) - (id == global.NovaBot.target ? 24 : 0);
         if (away < least) {
             least = away;
             found = id;
@@ -850,6 +852,7 @@ function NovaBot_Fight(bot) {
     if (bot.age - bot.better > 700 && !NovaBot_IsTrapped()) {
         NovaBot_Say("gets no farther with " + object_get_name(foe.object_index) + ", " + NovaBot_Where());
         NovaBot_TellFight(bot);
+        bot.bold[$ string(real(foe))] = true;  // the next time he does not wait for a better moment
         return true;
     }
     if (!NovaBot_IsFreeToWalk() || NovaBot_GetsOff(bot)) return false;
@@ -895,6 +898,12 @@ function NovaBot_Fight(bot) {
         bot.tries = 0;
         if (++bot.swing > 240) {
             bot.swing = 0;
+            if (bot.frame >= bot.over_spikes && NovaBot_HasSpikes()) {  // they may lie right across the room, and its doors stay closed as long as somebody lives
+                NovaBot_Say("goes over spikes to " + object_get_name(foe.object_index) + ", " + NovaBot_Where());
+                bot.over_spikes = bot.frame + 900;
+                bot.since = bot.age;
+                return false;
+            }
             NovaBot_Say("does not reach " + object_get_name(foe.object_index) + " at " + string(round(foe.x - left)) + "," + string(round(foe.y - top)) + " level " + string(foe.FloorLevel) + " state " + string(foe.State) + " energy " + string(foe.Energy) + ", " + NovaBot_Where());
             bot.bad[$ string(real(foe))] = true;
         }

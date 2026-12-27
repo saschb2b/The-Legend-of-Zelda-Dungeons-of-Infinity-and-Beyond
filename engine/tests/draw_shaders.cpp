@@ -3,10 +3,12 @@
 //
 //   test_draw_shaders REFERENCE [OUT]
 //
-// REFERENCE is the folder that docs/TESTS.md describes, OUT a folder for a picture of the title screen's layers.
+// REFERENCE is the folder that docs/TESTS.md describes, OUT a folder for a picture of the title screen's layers. All of it is done twice, the second
+// time as if this were a chip whose driver mixes up the uniforms of a shader (OpenGL::mixes_uniforms), and in the worst way.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -22,11 +24,62 @@ namespace {
 
 constexpr int kWhite = 0xffffff;
 
+const char* chip = nullptr;  // in place of the real one's name
+GlText(BEYOND_GL_CALL* real_text)(uint32_t) = nullptr;
+GlText BEYOND_GL_CALL tell(uint32_t what) { return chip && what == gl::kRenderer ? reinterpret_cast<GlText>(chip) : real_text(what); }
+
+// The driver of that chip, made worse: each vector and each matrix that a program is told spoils all that is smaller there.
+OpenGL real;
+void spoil(int parts) {
+    constexpr struct {
+        uint32_t type;
+        int parts;
+        bool whole;
+    } kSmall[] = {{0x1406, 1, false}, {0x8B50, 2, false}, {0x8B51, 3, false}, {0x1404, 1, true}, {0x8B56, 1, true}, {0x8B57, 2, true}};
+    constexpr uint32_t kPresentProgram = 0x8B8D;
+    const float numbers[] = {0.7f, 0.7f, 0.7f};
+    const int wholes[] = {1, 1};
+    int program = 0, count = 0;
+    real.GetIntegerv(kPresentProgram, &program);
+    const uint32_t of = static_cast<uint32_t>(program);
+    real.GetProgramiv(of, gl::kActiveUniforms, &count);
+    for (int i = 0; i < count; i++) {
+        char name[128] = "";
+        int size = 0;
+        uint32_t type = 0;
+        real.GetActiveUniform(of, static_cast<uint32_t>(i), sizeof name, nullptr, &size, &type, name);
+        for (const auto& small : kSmall) {
+            if (small.type != type || small.parts >= parts || size > 1) continue;
+            const int place = real.GetUniformLocation(of, name);
+            if (small.whole) (small.parts == 1 ? real.Uniform1iv : real.Uniform2iv)(place, 1, wholes);
+            else (small.parts == 1 ? real.Uniform1fv : small.parts == 2 ? real.Uniform2fv : real.Uniform3fv)(place, 1, numbers);
+        }
+    }
+}
+void BEYOND_GL_CALL tell_two(int place, int count, const float* values) { real.Uniform2fv(place, count, values), spoil(2); }
+void BEYOND_GL_CALL tell_three(int place, int count, const float* values) { real.Uniform3fv(place, count, values), spoil(3); }
+void BEYOND_GL_CALL tell_four(int place, int count, const float* values) { real.Uniform4fv(place, count, values), spoil(4); }
+void BEYOND_GL_CALL tell_matrices(int place, int count, uint8_t turned, const float* values) { real.UniformMatrix4fv(place, count, turned, values), spoil(4); }
+
+void* find_function(const char* name) {
+    void* const found = test::find(name);
+    const std::string_view one = name;
+    if (one == "glGetString") {
+        real_text = reinterpret_cast<GlText(BEYOND_GL_CALL*)(uint32_t)>(found);
+        return reinterpret_cast<void*>(tell);
+    }
+    if (!chip) return found;
+    return one == "glUniform2fv" ? reinterpret_cast<void*>(tell_two) : one == "glUniform3fv" ? reinterpret_cast<void*>(tell_three) :
+        one == "glUniform4fv" ? reinterpret_cast<void*>(tell_four) : one == "glUniformMatrix4fv" ? reinterpret_cast<void*>(tell_matrices) : found;
+}
+
 struct Tester {
     const Game& game;
     Drawing drawing;
     Failures failures;
     int surface = 0;
+    std::vector<uint8_t> settings = {};  // what all_settings() has drawn
+    int asked = 0;                       // and so often a driver that knew the shader was told about a switch for it
     static constexpr int kWidth = 96, kHeight = 64;
 
     std::vector<uint8_t> pixels() {
@@ -77,6 +130,7 @@ struct Tester {
 
     void filters();
     void palettes();
+    void all_settings(int shader, int source);
     void title(const std::string& out);
 };
 
@@ -162,6 +216,8 @@ void Tester::palettes() {
 
     int shader = 0;
     while (game.shaders[static_cast<size_t>(shader)].name != "shd_PixelRender") shader++;
+    while (graphics.prepare_shader(shader)) {}
+    const size_t late = graphics.late_shaders().size();
     const auto set = [&](const char* name, std::initializer_list<float> numbers) {
         graphics.set_uniform(graphics.find_uniform(shader, name), numbers.begin(), numbers.size());
     };
@@ -198,8 +254,44 @@ void Tester::palettes() {
         failures.check(wrong == 0 && changed > 100, "palette " + std::to_string(column) + ": " + std::to_string(changed) +
                        " pixels changed, " + std::to_string(wrong) + " wrong");
     }
+    for (int time = 0; time < 2; time++) all_settings(shader, source);
+    failures.check(graphics.is_prepared(shader) && graphics.late_shaders().size() == late, "whoever has prepared the shader waits for none of its settings");
     graphics.remove_texture(source);
     drawing.remove_sprite(palette);
+}
+
+// Palette and tint on and off in turns, as when an enemy is hit, in one picture.
+void Tester::all_settings(int shader, int source) {
+    Graphics& graphics = drawing.graphics;
+    const auto set = [&](const char* name, std::initializer_list<float> numbers) {
+        graphics.set_uniform(graphics.find_uniform(shader, name), numbers.begin(), numbers.size());
+    };
+    constexpr int kTint = 2, kPalette = 1;
+    const std::vector<int> all = {kTint, 0, kTint + kPalette, 0, kPalette, kTint, kPalette, kTint + kPalette, kTint};
+    surface = graphics.add_surface(static_cast<int>(all.size()) * kWidth, kHeight);
+    graphics.set_target(surface);
+    graphics.clear(0xff604020);
+    graphics.set_shader(shader);
+    const int before = test::calls["Uniform1iv"];
+    for (size_t i = 0; i < all.size(); i++) {
+        set("PaletteStatus", {all[i] & kPalette ? 1.0f : 0.0f});
+        set("Color_Status", {all[i] & kTint ? 1.0f : 0.0f});
+        set("Color_Tint", {0.1f, 0.3f, all[i] & kTint ? 0.9f : 0.5f, 1});
+        drawing.surface(source, static_cast<int>(i) * kWidth, 0);
+    }
+    graphics.set_shader(-1);
+    settings = end();
+    asked = test::calls["Uniform1iv"] - before;
+    const auto part = [&](size_t number) {
+        std::vector<uint8_t> pixels;
+        for (size_t y = 0; y < kHeight; y++) {
+            const auto from = settings.begin() + static_cast<ptrdiff_t>((y * all.size() + number) * kWidth * 4);
+            pixels.insert(pixels.end(), from, from + kWidth * 4);
+        }
+        return pixels;
+    };
+    failures.check(part(1) == part(3) && part(4) == part(6) && part(0) == part(5) && part(0) == part(8) && part(2) == part(7), "the same setting is the same picture, whatever came before");
+    failures.check(part(0) != part(1) && part(1) != part(4) && part(4) != part(2), "and another one is another picture");
 }
 
 // The layers of the title screen, as far as they stand in the room, to look at.
@@ -227,18 +319,28 @@ void Tester::title(const std::string& out) {
 
 int main(int count, char** arguments) {
     if (count < 2) return printf("test_draw_shaders REFERENCE [OUT]\n"), 0;
+    unsetenv("BEYOND_CHIP");
     Game game;
     std::string error;
     if (!load_game(std::string(arguments[1]) + "/game/pictures.droid", game, error)) return printf("%s\n", error.c_str()), 1;
-    if (!test::open_context(64, 64)) return 1;
+    if (!test::open_context(64, 64) || real.load(test::find)) return 1;
     int wrong = 0;
-    {
+    std::vector<uint8_t> usual;
+    for (const char* const its_name : {static_cast<const char*>(nullptr), "Adreno (TM) 740"}) {
+        chip = its_name;
         Tester tester{game, {}, {}};
-        if (!tester.drawing.start(game, test::find, error)) return printf("%s\n", error.c_str()), 1;
+        if (!tester.drawing.start(game, find_function, error)) return printf("%s\n", error.c_str()), 1;
         tester.filters();
         tester.palettes();
-        if (count > 2) tester.title(arguments[2]);
-        wrong = tester.failures.count;
+        if (chip) {
+            tester.failures.check(tester.settings == usual, "a chip that mixes up uniforms shows the same to the last bit");
+            tester.failures.check(tester.asked == 0, "and nobody tells its driver about a switch, not " + std::to_string(tester.asked) + " times");
+        } else {
+            tester.failures.check(tester.asked > 0, "all others are told");
+            if (count > 2) tester.title(arguments[2]);
+        }
+        usual = tester.settings;
+        wrong += tester.failures.count;
         tester.drawing.stop();
     }
     test::close_context();

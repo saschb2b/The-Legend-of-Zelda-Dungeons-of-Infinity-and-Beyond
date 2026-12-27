@@ -12,9 +12,12 @@ body{overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-sele
    right of the text. */
 main{
   --gate:72vw;position:fixed;inset:0;height:100dvh;text-align:center;text-shadow:0 1px 3px #000,0 0 12px #000a;
-  background:radial-gradient(62vw 74dvh at 29vw 60dvh,#07060ec7 30%,#07060e00),
-    url(scene.png?@@HASH@@) min(0px,max(100vw - 220.2dvh,var(--gate) - 113dvh)) bottom/cover #07131c
+  background:url(scene.png?@@HASH@@) min(0px,max(100vw - 220.2dvh,var(--gate) - 113dvh)) bottom/cover #07131c
 }
+/* The shade behind the text: beside the gate, or below it */
+main::before,main::after{content:"";position:absolute;inset:0;z-index:-1}
+main::before{background:radial-gradient(62vw 74dvh at 29vw 60dvh,#07060ec7 30%,#07060e00)}
+main::after{background:linear-gradient(#07060e00 62%,#07060ed9 84%);opacity:0}
 h1{position:absolute;left:29%;top:40%;width:min(80dvh,47vw);transform:translate(-50%,-50%)}
 h1 img{display:block;width:100%;height:auto}
 #go{position:absolute;left:29%;top:66%;width:min(50%,40em);transform:translateX(-50%);display:grid;justify-items:center;gap:.75em}
@@ -42,8 +45,9 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
 
 /* Too narrow for the text beside the gate: the name above it, the rest below. On a phone there is more room above */
 @media(max-aspect-ratio:145/100){
-  main{--gate:50vw;background:linear-gradient(#07060e00 62%,#07060ed9 84%),
-    url(scene.png?@@HASH@@) min(0px,max(100vw - 220.2dvh,var(--gate) - 113dvh)) bottom/cover #07131c}
+  main{--gate:50vw}
+  main::before{opacity:0}
+  main::after{opacity:1}
   h1{left:50%;top:calc(2.4dvh + var(--top));width:min(68dvh,90vw);transform:translateX(-50%)}
   #go{left:50%;top:auto;bottom:calc(8dvh + var(--bottom));width:92%}
   #bar{width:60vw;height:max(5px,.9dvh)}
@@ -59,9 +63,26 @@ footer a{color:inherit;text-underline-offset:.2em;text-decoration-color:#f8d0608
   main:has(#home:not([hidden])) #go{top:55%;gap:.55em}
 }
 
-/* The game, and the page over it until its first picture is there. That one is black, and the page goes dark with it. */
+/* While the original is loading, the picture and the name glide to where the title of the game has them (goOver in page.js). It goes on with the name. */
+main.goes{background-position:50% 50%}
+main.goes::before{opacity:0}
+main.goes::after{opacity:1}
+main.goes h1{left:50%;top:var(--name-y);width:var(--name-wide);transform:translate(-50%,0)}
+main.goes #go{left:50%;top:auto;bottom:calc(8dvh + var(--bottom));width:92%;animation:comes .5s .3s both}
+main.goes #bar{width:min(60vw,72dvh);height:max(5px,1dvh)}
+main.goes footer{left:4%;width:92%}
+@keyframes comes{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  main{transition:background-position .8s}
+  main::before,main::after{transition:opacity .8s}
+  h1{transition:left .8s,top .8s,width .8s,transform .8s}
+}
+
+/* The game, and the page over it until its first picture is there. That one is black but for the name at the very first start, and the page goes dark
+   with it. */
 #canvas{position:fixed;inset:0;width:100vw;height:100dvh;display:none;outline:none;touch-action:none;background:#000}
-.playing #canvas{display:block}
+:is(.playing,.early) #canvas{display:block}
+.early main{z-index:1}
 .playing main{z-index:1;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .playing.opening main{opacity:1;visibility:visible;transition:none}
 .opening footer,.opening :is(#keys,#home){visibility:hidden}

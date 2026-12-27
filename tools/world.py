@@ -9,7 +9,7 @@ import shutil
 from contextlib import nullcontext
 
 import rooms
-from shared import BUILD, ROOT, fingerprint, lock, slot
+from shared import BUILD, ROOT, fingerprint, lock, note_down, slot
 
 ROOMS = ((0, 0), (0, 1), (1, 1), (1, 7), (2, 3), (3, 10), (4, 4), (5, 7), (6, 0), (6, 2), (6, 9), (7, 6), (8, 5), (9, 5), (10, 0), (10, 5), (11, 4), (12, 1), (13, 0))
 NAMES = ('The night before the castle', 'Hyrule Castle', 'Castle Basement', 'Castle Prison', 'Catacombs', 'Sewers', 'Rebel Village', "Lanmola's Lair", 'Ancient Ruins',
@@ -98,7 +98,7 @@ def belongs(every):
     if not any((every / 'kinds').glob('*.png')):
         return {}, []
     import kinds
-    with slot('game'):
+    with slot():
         gallery = kinds.Gallery(every, None)
         entry = gallery.areas['0']
         out = [text for lines in kinds.outliers(gallery, entry) for _, text in lines[:WORST]]
@@ -132,7 +132,7 @@ def areas(folder, tree=ROOT, every=None):
             rooms.small(picture).save(folder / f'rooms/{picture.stem}.jpg', quality=92)
         shutil.rmtree(played, ignore_errors=True)
         if not wrong:
-            notes.write_text(json.dumps(known))
+            note_down(notes, json.dumps(known))
     return known, wrong
 
 

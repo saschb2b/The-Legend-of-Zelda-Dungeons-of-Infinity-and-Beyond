@@ -38,7 +38,7 @@ void Snowfall::draw(const Frame& frame) {
     plain_ = graphics_.plain();
     const double middle_x = camera.x + camera.width() / 2, middle_y = (camera.north() + camera.south()) / 2;
     light_ = frame.lighting.away_from_lamps(middle_x, middle_y);
-    const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height()), much = kMuch[static_cast<int>(quality_)];
+    const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height()), much = kMuch[static_cast<int>(quality_)] * static_cast<float>(camera.times());
     graphics_.set_matrix(Graphics::kWorld, {});
     graphics_.set_view(0, 0, wide, high, graphics_.port());
     graphics_.set_blend_factors(2, 6, 1, 2);

@@ -62,6 +62,7 @@ public:
     Lines fresh() const { return fresh_; }     // what the last step has finished
     Lines finished(int top, int bottom) const;  // these rows of pixels, and all around them that are finished, too. None if one of them is not
     const GroundPlan& ground() const { return ground_; }
+    void let_in(std::vector<GroundPlan::Drip> drips) { ground_.drips = std::move(drips); }  // before it paints
     bool has_form() const { return fields_.has_form(); }       // whether its broad heights are known. That is long before it paints
     const GroundForm& form() const { return fields_.form(); }
 
@@ -95,7 +96,7 @@ private:
     size_t slot(int line) const { return static_cast<size_t>(line % kRing * ground_.width()); }  // where a line lies among those that are kept
     size_t slot_of_row(int y) const { return static_cast<size_t>((y / fine_ % kRing * fine_ + y % fine_) * texels_); }
 
-    const GroundPlan ground_;
+    GroundPlan ground_;
     const Grit& grit_;
     const int fine_, texels_;                  // so many of them lie side by side in a pixel, and in a row
     const bool is_lit_;

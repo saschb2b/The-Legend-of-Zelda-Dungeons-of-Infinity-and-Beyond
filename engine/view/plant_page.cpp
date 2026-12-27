@@ -7,6 +7,7 @@
 #include "view/hedges.h"
 #include "view/plants.h"
 #include "view/shader_tools.h"
+#include "view/wood_stock.h"
 
 namespace beyond {
 
@@ -83,6 +84,8 @@ bool PlantPage::lacks(PlantSet wanted) const {
 
 bool PlantPage::prepare(PlantSet wanted) {
     if (!lacks(wanted)) return false;
+    const auto next = std::find_if(parts_.rbegin(), parts_.rend(), [&](const Part& part) { return part.pictures() & wanted; });
+    if (next != parts_.rend() && next->has_foot && next->tree.trunk > 0 && WoodStock::all().grow(next->variant, sight_of(next->tree))) return true;
     const Graphics::Settings before = graphics_.settings();
     const bool is_new = !canvas_;
     if (is_new) canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
@@ -90,7 +93,6 @@ bool PlantPage::prepare(PlantSet wanted) {
     if (is_new) graphics_.clear(0);
     graphics_.set_blending(true);
     graphics_.set_blend_factors(2, 6, 2, 6);
-    const auto next = std::find_if(parts_.rbegin(), parts_.rend(), [&](const Part& part) { return part.pictures() & wanted; });
     if (next == parts_.rend()) {
         draw_meadow();
         has_meadow_ = true;
@@ -128,6 +130,7 @@ void PlantPage::draw_part(const Part& part) {
     const PlantSight sight = sight_of(part.tree);
     graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
     put_plant_colours(graphics_, floor_, snows_);
+    put_texture(graphics_, "Bark", shaders_.pattern(ShaderSet::kBark), Graphics::kFiltered | Graphics::kRepeated);
     put_tone(graphics_, tone_of(floor_));
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Night", {0, 0, 0, 0});

@@ -573,6 +573,8 @@ if(BounceBack && InDoor){
 	vy = 0;
 }
 
+NovaDoorway_Keep();
+
 //Walls
 
 PushingWall = false;

@@ -96,11 +96,13 @@ void check_all_places() {
 }
 
 // Where Chrome 159 put the website's buttons. There the game had 16:9 also in an upright window. It is higher here, and half of what it
-// grew by moves them down. And the website said SELECT and START, whose shorter words here make the two narrower.
+// grew by moves them down, and so does the row with the hearts above it. And the website said SELECT and START, whose shorter words here make the two
+// narrower.
 void check_places_of_website() {
     struct Case {
         TouchScreen screen;
         float a[4], l[4], select[4], start[4], status[4], pad[4];
+        float row = 0;
     };
     const Case cases[] = {
         {{640, 360, 1, 0, 0, 0, 0}, {576.6f, 257.5f, 48, 48}, {15.4f, 9, 69.6f, 40}, {204.7f, 309.2f, 76.4f, 40}, {370.7f, 309.2f, 64.5f, 40},
@@ -120,9 +122,9 @@ void check_places_of_website() {
         {{1080, 2400, 3, 0, 0, 0, 0}, {880.3f, 1406.5f, 156.6f, 156.6f}, {43.2f, 937.3f, 227.1f, 120}, {259.8f, 1912.3f, 214.1f, 120},
          {641.9f, 1912.3f, 178.4f, 120}, {442.1f, 937.3f, 195.8f, 120}, {43.2f, 1268.9f, 431.9f, 431.9f}},
         {{1290, 2796, 3, 0, 177, 0, 102}, {1051.4f, 1613.5f, 187, 187}, {51.6f, 1182.9f, 271.2f, 140.2f}, {358.5f, 2090.8f, 214.1f, 140.2f},
-         {753.1f, 2090.8f, 178.4f, 140.2f}, {528.7f, 1182.9f, 232.7f, 140.2f}, {51.6f, 1449.6f, 514.7f, 514.7f}},
+         {753.1f, 2090.8f, 178.4f, 140.2f}, {528.7f, 1182.9f, 232.7f, 140.2f}, {51.6f, 1449.6f, 514.7f, 514.7f}, 28.6f},
         {{960, 1280, 1, 0, 0, 0, 0}, {845.6f, 870.2f, 76, 76}, {38.4f, 725.7f, 110.2f, 52}, {347.4f, 1038.7f, 71.3f, 52},
-         {553.1f, 1038.7f, 59.5f, 52}, {438.6f, 725.7f, 82.9f, 52}, {38.4f, 803.9f, 208.7f, 208.7f}},
+         {553.1f, 1038.7f, 59.5f, 52}, {438.6f, 725.7f, 82.9f, 52}, {38.4f, 803.9f, 208.7f, 208.7f}, 25.2f},
     };
     for (const Case& one : cases) {
         Controls touch;
@@ -130,7 +132,7 @@ void check_places_of_website() {
         touch.set_screen(one.screen);
         const auto compare = [&](Controls::Control control, const float (&expected)[4]) {
             const Controls::Shape& shape = touch.shape(control);
-            const float lower = touch.upright() ? (3 / 4.0f - 9 / 16.0f) / 2 * static_cast<float>(one.screen.width) : 0;
+            const float lower = touch.upright() ? (3 / 4.0f - 9 / 16.0f) / 2 * static_cast<float>(one.screen.width) + one.row : 0;
             const float is[] = {shape.x, shape.y - lower, shape.width, shape.height};
             for (int i = 0; i < 4; i++) {
                 if (std::fabs(is[i] - expected[i]) <= 0.4f * one.screen.density) continue;
@@ -144,6 +146,19 @@ void check_places_of_website() {
         compare(Controls::kStart, one.start);
         compare(Controls::kStatus, one.status);
         compare(Controls::kPad, one.pad);
+    }
+}
+
+// On nearly every upright phone hearts and counters have a row above the picture, below a notch.
+void check_row() {
+    const TouchScreen screens[] = {{1080, 1920, 2.625f, 0, 0, 0, 0}, {720, 1280, 2, 0, 0, 0, 0},      {720, 1600, 2, 0, 60, 0, 30},
+                                   {1080, 2400, 3, 0, 90, 0, 63},    {1170, 2532, 3, 0, 141, 0, 102}, {1640, 2360, 2, 0, 48, 0, 40}};
+    for (const TouchScreen& screen : screens) {
+        Controls touch;
+        touch.set_screen(screen);
+        touch.show();
+        const Controls::Part game = touch.game();
+        check(static_cast<float>(game.y - screen.top) >= 37 * 0.75f * static_cast<float>(game.height) / 224, name_of(screen) + ": the hearts have a row above the game");
     }
 }
 
@@ -220,6 +235,25 @@ void check_filled() {
     touch.set_screen(kPhone);
     touch.fill(false);
     check(touch.game().x == part.x && touch.game().width == part.width, "until that is over");
+}
+
+// While somebody pulls a window it may have only a few pixels. Whoever makes a canvas for the game needs one of them all the same.
+void check_smallest_windows() {
+    for (const int wide : {1, 2, 3, 5, 9, 40, 1600}) {
+        for (const int high : {1, 2, 3, 5, 9, 40, 1600}) {
+            for (const float density : {1.0f, 2.0f, 4.0f}) {
+                for (const int notch : {0, 60}) {
+                    const TouchScreen screen{wide, high, density, 0, notch, 0, 0};
+                    Controls touch;
+                    touch.set_screen(screen);
+                    touch.show();
+                    const Controls::Part game = touch.game();
+                    check(game.width >= 1 && game.height >= 1, name_of(screen) + ": the game has a picture");
+                    check(game.x >= 0 && game.y >= 0 && game.x + game.width <= wide && game.y + game.height <= high, name_of(screen) + ": it lies in the window");
+                }
+            }
+        }
+    }
 }
 
 // Where the game waits for nothing but a tap, that may be anywhere.
@@ -623,6 +657,13 @@ void check_first_pictures() {
     other.touch.set_use(Controls::kPlay);
     check(!other.touch.pieces(0).empty(), "who says what it is has them at once");
     check(other.down(1, Controls::kA) && other.touch.take().now == kBits[Controls::kA], "and they work");
+
+    Rig stick;
+    stick.touch.choose({true, 1, 0.5f});
+    stick.touch.set_use(Controls::kPlay);
+    const std::vector<Controls::Piece> first = stick.touch.pieces(0), later = stick.touch.pieces(1);
+    check_same(first.size(), later.size(), "the first picture has the stick, and no D-pad that turns into it");
+    for (size_t i = 0; i < std::min(first.size(), later.size()); i++) check(first[i].place == later[i].place && first[i].opacity == later[i].opacity, "and it looks as it always does");
 }
 
 // The parts of a button with a word have to fit together without a gap, and none may lie on another, because they are not opaque.
@@ -768,8 +809,10 @@ void check_random_fingers(int steps) {
 int main() {
     check_all_places();
     check_places_of_website();
+    check_row();
     check_first_touch();
     check_filled();
+    check_smallest_windows();
     check_beside();
     check_buttons();
     check_pad();

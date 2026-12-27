@@ -35,6 +35,13 @@ public:
     void set_bright(bool is_bright) { is_bright_ = is_bright; }  // whether what is drawn can be brighter than white (Graphics::set_bright)
     int window_width() const { return window_width_; }
     int window_height() const { return window_height_; }
+    // With buttons on a touch screen that is only a part of the window (system/touch_controls.h). How large all of it is then, and where that part lies: the
+    // HD-2D view goes on there. To be told after each set_window(), which takes it back.
+    struct Whole {
+        int width = 1, height = 1, left = 0, top = 0;
+    };
+    void set_whole(const Whole& whole) { whole_ = whole; }
+    const Whole& whole() const { return whole_; }
 
     // The picture of the last step, from Pre-Draw to Draw GUI End. `time` is the game's, in microseconds. It moves animated tiles
     // and the effects that move by themselves: they start anew with the first picture of every room. At the end everything was
@@ -57,6 +64,9 @@ public:
     void maximise_gui(double across, double down, double x, double y);
     double gui_width() const;
     double gui_height() const;
+    // For a script that draws it: where that lands. With `all` it goes on over the whole window, behind the buttons of a touch screen (Whole), and every place
+    // keeps its coordinates.
+    void view_gui(bool all = false);
 
     // --- For the pointer: what lies at a place of the window, given in pixels --------------------------------------------
     struct Place {
@@ -108,7 +118,6 @@ private:
     void add_application_surface();
     void draw_frame();
     void view_window();
-    void view_gui();
     void copy_application_surface();
     bool run_events(int number);  // for all instances from the farthest to the nearest
     bool end_events(int targets);
@@ -126,6 +135,7 @@ private:
     int64_t began_ = 0;               // when the first picture of this room was drawn
     int64_t time_ = 0;                // since then
     int window_width_ = 1, window_height_ = 1;
+    Whole whole_;
     bool is_bright_ = false;
     int application_surface_ = 0;
     bool gui_is_maximised_ = false;

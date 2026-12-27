@@ -32,7 +32,7 @@ public:
     void draw_openings(const Frame& frame);  // nothing but these, with the shader that is set
     // Those that are drawn together with a group of what hangs on walls (hangings.h), with the shader of scenery.
     bool has_leaves(Props::Group group) const;
-    void draw_leaves(const Frame& frame, Props::Group group);
+    void draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which = RoomModels::kEvery);
 
 private:
     struct Leaf {

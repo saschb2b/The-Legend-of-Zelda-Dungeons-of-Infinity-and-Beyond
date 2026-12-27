@@ -4,18 +4,20 @@
 // everywhere. The target needs the pixels of the screen for that: Draw GUI, or the view of the menus (NovaScreen.gml).
 //
 //   NovaUI_Begin(x, y, scale)         units of this size from here on
-//   NovaUI_BeginPage(x, y, w, h)      a page of 400 x 300 units in this part of the screen, over the game
+//   NovaUI_BeginPage(x, y, w, h)      a page of 400 x 300 units in this part of the screen
+//   NovaUI_BeginOver()                the same page over the game, on a phone in the part that its buttons leave to that
 //   NovaUI_BeginMenu()                the same page in the Draw events of the title and the main menu
 //   NovaUI_BeginPixels(x, y, pixels)  units of whole pixels of the screen, from a place in the units of now on
 //   NovaUI_End()                      back to what was before
 //   global.NovaUI.alpha               opacity of everything that follows, 1 after every Begin
+//   global.NovaUI.more                how much higher than 300 units a page is (NovaMenuHigh.gml), 0 after every Begin
 //   global.NovaUI.written             letters right of this x are not written yet, NovaWhole for all of them
 //   global.NovaUI.ink                 the colours of letters on something light (NovaWritten.gml), undefined on glass
 //
 //   NovaUI_Panel(x, y, w, h)          dark glass with a line of gold. NovaUI_Glass draws it in one of the other kinds
 //   NovaUI_Button, _Slot, _Tab, _Bar  as their names say. What is chosen gets NovaUI_Cursor on top, whose corners glide there
 //   NovaUI_Shade(x, y, w, h, reach)   a soft dark place, so that something can be read without a panel. In another colour it is light
-//   NovaUI_Line(x, y, w)              a line with a diamond in its middle
+//   NovaUI_Line(x, y, w)              a line with a diamond in its middle. NovaUI_LineDown(x, y, h) goes from above down
 //   NovaUI_Arrow(x, y, size)          a triangle: something goes on there
 //   NovaUI_Hearts, _Heart             hearts of glass
 //   NovaUI_Sprite(sprite, frame, …)   a picture of the game as a small body with a shade
@@ -55,7 +57,7 @@ global.NovaUI = undefined;
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1, backdrop_ends: false};
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1, backdrop_ends: false};
     ui.letters = font_add_sprite_ext(sNovaLetters, NovaUI_Characters(), true, -5);
     ui.serif = font_add_sprite_ext(sNovaSerif, NovaSerifCharacters, true, -20);
     ui.kerning = NovaUI_Kerning();
@@ -102,6 +104,7 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
     ui.y = y * pixels / scale;
     ui.scale = scale;
     ui.pixels = pixels;
+    ui.more = 0;
     ui.alpha = 1;
     matrix_set(matrix_world, matrix_build(x, y, 0, 0, 0, 0, scale, scale, 1));
     gpu_set_texfilter(true);
@@ -112,7 +115,7 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
 // What follows until its End may be moved without a trace
 function NovaUI_Keep() {
     var ui = global.NovaUI;
-    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, alpha: ui.alpha});
+    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, more: ui.more, alpha: ui.alpha});
 }
 
 // From here on a page begins at (x, y) of what it was, and is smaller by this `part`
@@ -134,6 +137,7 @@ function NovaUI_End() {
     ui.y = before.y;
     ui.scale = before.scale;
     ui.pixels = before.pixels;
+    ui.more = before.more;
     ui.alpha = before.alpha;
     draw_set_alpha(1);
     draw_set_color(c_white);
@@ -145,6 +149,11 @@ function NovaUI_End() {
 function NovaUI_BeginPage(left, top, width, height) {
     var scale = min(width / 400, height / 300);
     NovaUI_Begin(floor(left + (width - 400 * scale) / 2), floor(top + (height - 300 * scale) / 2 + 38 * scale), scale);
+}
+
+function NovaUI_BeginOver() {
+    var part = NovaTouch_Part();
+    NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
 }
 
 // The same in the Draw events of the title and the main menu, whose view has these units already (NovaScreen.gml)
@@ -343,6 +352,14 @@ function NovaUI_Cursor(cursor, x, y, width, height, alpha = 1) {
 
 function NovaUI_Line(x, y, width, alpha = 1, colour = NovaWhite) {
     NovaUI_DrawLight(x, y - 2.2, width, 4.4, 0, 0.45, colour, colour, 0.12, alpha);
+}
+
+// The same from above down
+function NovaUI_LineDown(x, y, height, alpha = 1, colour = NovaWhite) {
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_multiply([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], world)); // x and y change places
+    NovaUI_Line(y, x, height, alpha, colour);
+    matrix_set(matrix_world, world);
 }
 
 // Its middle is at (x, y). direction: 1 down, 2 up, 3 right, 4 left

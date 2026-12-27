@@ -1,16 +1,25 @@
 package io.github.saschb2b.beyond;
 
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.DisplayCutout;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.WindowInsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLControllerManager;
 
 /** The only activity of the app: SDL's, with what the program asks the phone for. Everything that is public here is called from C++. */
 public final class GameActivity extends SDLActivity {
@@ -68,6 +77,75 @@ public final class GameActivity extends SDLActivity {
         } else motor.vibrate(duration);
     }
 
+    /**
+     * What Android has noted down about the end of the start before, since version 11: "crash", "memory" if there was too little of it, "hung" if the app did not
+     * answer any more, or "-" for everything else, and behind that a line for the log. Empty if it knows of none.
+     */
+    public String lastEnd() {
+        if (Build.VERSION.SDK_INT < 30) return "";
+        List<ApplicationExitInfo> ends = ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(getPackageName(), 0, 1);
+        if (ends.isEmpty()) return "";
+        ApplicationExitInfo end = ends.get(0);
+        int reason = end.getReason();
+        boolean crashed = reason == ApplicationExitInfo.REASON_CRASH || reason == ApplicationExitInfo.REASON_CRASH_NATIVE;
+        String word = crashed ? "crash" : reason == ApplicationExitInfo.REASON_LOW_MEMORY ? "memory" : reason == ApplicationExitInfo.REASON_ANR ? "hung" : "-";
+        return word + " reason " + reason + ", status " + end.getStatus() + ", importance " + end.getImportance() + ", " + end.getRss() / 1024 + " MB, "
+            + end.getDescription();
+    }
+
+    /** The keys of a gamepad, in the order of SDL's buttons. */
+    private static final int[] PAD_KEYS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+        KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+        KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+    private final HashSet<Integer> knownDevices = new HashSet<>();
+    private final ArrayList<Integer> padKeys = new ArrayList<>();
+    private boolean sendsPadKeys;
+    private long looksAgain;
+
+    /**
+     * A gamepad that only has keys, for its cross as well: the oldest ones, and the buttons in the case of some handhelds. SDL takes a device without sticks for a remote control
+     * and makes a few keys of a keyboard of it. So it is told of this one, as its own SDLControllerManager tells it of all others, which also says when it has gone.
+     */
+    private static void tellOfPad(InputDevice device) {
+        if (device == null || device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) return;
+        int axes = 0;
+        for (InputDevice.MotionRange range : device.getMotionRanges()) if ((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) != 0) axes++;
+        boolean[] has = device.hasKeys(PAD_KEYS);
+        boolean isPad = axes < 2 && has[0] && has[1] && (has[2] || has[4] || has[6]);  // A, B, and one of X, SELECT and START, which no remote control has
+        if (!isPad) return;
+        int buttons = 0;
+        for (int i = 0; i < has.length; i++) if (has[i]) buttons |= 1 << i;
+        SDLControllerManager.nativeAddJoystick(device.getId(), device.getName(), device.getDescriptor(), device.getVendorId(), device.getProductId(), false, buttons, 0, 0, 1, 0);
+    }
+
+    /** Buttons of a gamepad that belong to no device: an app or another computer sends them, and SDL has no use for those. */
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        boolean isCross = key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (!KeyEvent.isGamepadButton(key) && !(isCross && sendsPadKeys)) return super.dispatchKeyEvent(event);
+        if (SDLControllerManager.isDeviceSDLJoystick(event.getDeviceId())) return super.dispatchKeyEvent(event);
+        sendsPadKeys = true;
+        if (event.getRepeatCount() > 0) return true;
+        synchronized (padKeys) { padKeys.add(event.getAction() == KeyEvent.ACTION_DOWN ? key : -key); }
+        return true;
+    }
+
+    /** In each step: looks for new gamepads now and then, and gives those keys that have come since the last time, below 0 for those that were let go, or null. */
+    public int[] padKeys() {
+        long now = SystemClock.uptimeMillis();
+        if (now >= looksAgain) {
+            looksAgain = now + 3000;
+            for (int id : InputDevice.getDeviceIds()) if (id >= 0 && knownDevices.add(id)) tellOfPad(InputDevice.getDevice(id));
+        }
+        synchronized (padKeys) {
+            if (padKeys.isEmpty()) return null;
+            int[] keys = new int[padKeys.size()];
+            for (int i = 0; i < keys.length; i++) keys[i] = padKeys.get(i);
+            padKeys.clear();
+            return keys;
+        }
+    }
+
     /** Begins to load an address, from this byte on. Without `checked` the server need not prove who it is. `sent` is null, or it is what goes
      *  there: JSON, who sends it, and one more line for the request or "". */
     public Download load(String address, long from, boolean checked, String[] sent) { return new Download(address, from, checked, sent); }
@@ -77,8 +155,10 @@ public final class GameActivity extends SDLActivity {
         super.onPause();
     }
 
+    /** Whatever takes the activity away takes the program along, also when Android only wants its memory back: the program cannot begin twice, so the next
+     *  start needs a fresh one. */
     @Override protected void onDestroy() {
         super.onDestroy();
-        if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid()); // the next start begins with a fresh program
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 }

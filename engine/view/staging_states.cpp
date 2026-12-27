@@ -31,10 +31,8 @@ void Staging::die() {
     const bool is_late = is_new && !is_early && !returns;
     if (is_late) hurt_.part = 1;
     constexpr float kFurthest = 300;
-    const float burnt = goes_dark_.part;
-    if (lies && burnt <= 0) goes_dark_.part = 1;
+    if (lies && goes_dark_.part <= 0) goes_dark_.part = 1;
     goes_dark_.go(turns || lies, 96, 1);
-    if (burnt > 0 && !returns) put_out(kFurthest * (1 - burnt), kFurthest * (1 - goes_dark_.part));
     if (!returns) stage_.fires = kFurthest * (1 - goes_dark_.part) + 1300 * out * out;
 
     constexpr double kHangs = 16;  // so high over the place where it comes out of him
@@ -98,39 +96,6 @@ void Staging::die() {
     stage_.veil.much = returns ? white : softly(out);
     stage_.veil.from = returns ? 1000 : 700 * out * out;
     stage_.veil.to = returns ? 2000 : 60 + 1400 * out;
-}
-
-// Smoke goes up from every torch between these two distances.
-void Staging::put_out(float last, float now) {
-    if (now >= last || objects_[kTorch] < 0) return;
-    world_.lists.each(objects_[kTorch], [&](Instance& torch) {
-        const Place at = place_of(torch);
-        const float x = at.x + 8, y = at.y + 8, far = std::hypot(x - hero_.x, y - hero_.y);
-        if (read(&torch, "Lit") < 0.5 || far >= last || far < now) return;
-        constexpr int kPuffs = 9;
-        for (int i = 0; i < kPuffs; i++) {
-            Particle puff;
-            puff.shape = Particle::kPuff;
-            puff.seed = static_cast<uint8_t>(sparks_.chance() * 63);
-            puff.depth.low = at.z < -10;
-            puff.depth.row = 8;
-            puff.x = sparks_.around(x, 1.5f);
-            puff.y = y;
-            puff.z = at.z + 15;
-            puff.up = sparks_.between(0.26f, 0.40f);
-            puff.drag = 0.006f;
-            puff.sways = 0.13f;
-            puff.age = -5 * i;
-            puff.life = static_cast<int>(sparks_.between(70, 110));
-            puff.size = sparks_.between(1.1f, 1.8f);
-            puff.grows = 0.034f;
-            puff.opens = 8;
-            puff.fades = 0.9f;
-            puff.strength = 0.40f * (1 - 0.07f * static_cast<float>(i));
-            puff.colour = puff.last = {0.62f, 0.60f, 0.64f};
-            sparks_.add(puff, 0.8f);
-        }
-    });
 }
 
 // A fairy waits over her water. While she talks to him, everything sinks into the light of that water, and drops of light go up from it.

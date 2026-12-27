@@ -18,43 +18,53 @@ constexpr Shape kShapes[RoomFire::kKinds] = {
     {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel}, {0, 0, Shape::kLevel},
 };
 
-// How it lights the room: from so far before it and above it, and how much it moves.
+// How it lights the room: from so far before it and above it, and how it burns.
 struct Shine {
     Colour colour;
-    float reach, halo, before, above, restless;
+    float reach, halo, before, above;
+    Burning::Kind burns;
 };
 constexpr Shine kShines[RoomFire::kKinds] = {
-    {{1.80f, 1.10f, 0.50f}, 100, 0.30f, 12, -4, 1.0f},
-    {{1.20f, 0.56f, 0.21f}, 58, 0.18f, 9, 0, 0.5f},
-    {{0.40f, 0.12f, 0.05f}, 34, 0.05f, 0, 9, 0.2f},
-    {{1.60f, 0.86f, 0.36f}, 78, 0.22f, 4, 12, 0.3f},
-    {{1.26f, 0.78f, 0.36f}, 62, 0.28f, 3, 9, 0.6f},
-    {{0.96f, 0.44f, 0.15f}, 62, 0.16f, 0, 6, 0},
-    {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, 0.6f},
-    {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, 0},
-    {{0.60f, 0.54f, 0.43f}, 110, 0, 0, 60, 0},
-    {{1.20f, 0.62f, 0.20f}, 62, 0.16f, 14, 0, 0},
-    {{0.84f, 0.54f, 0.09f}, 72, 0.10f, 0, -8, 0.3f},
+    {{1.80f, 1.10f, 0.50f}, 100, 0.30f, 12, -4, Burning::kHearth},
+    {{1.20f, 0.56f, 0.21f}, 58, 0.18f, 9, 0, Burning::kStove},
+    {{0.40f, 0.12f, 0.05f}, 34, 0.05f, 0, 9, Burning::kPlate},
+    {{1.60f, 0.86f, 0.36f}, 78, 0.22f, 4, 12, Burning::kForge},
+    {{1.26f, 0.78f, 0.36f}, 62, 0.28f, 3, 9, Burning::kCandle},
+    {{0.96f, 0.44f, 0.15f}, 62, 0.16f, 0, 6, Burning::kKinds},
+    {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, Burning::kLava},
+    {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, Burning::kKinds},
+    {{0.60f, 0.54f, 0.43f}, 110, 0, 0, 60, Burning::kKinds},
+    {{1.20f, 0.62f, 0.20f}, 62, 0.16f, 14, 0, Burning::kKinds},
+    {{0.84f, 0.54f, 0.09f}, 72, 0.10f, 0, -8, Burning::kBehindGlass},
 };
+
+constexpr float kHalfHearth = 19;  // half as wide as the hearths and stoves are, and a little more
 
 }  // namespace
 
 const RoomFire::Shape& RoomFire::shape() const { return kShapes[kind]; }
 
-Lamp RoomFire::lamp(float time) const {
+Burning::Kind RoomFire::burns() const { return kShines[kind].burns; }
+
+Lamp RoomFire::lamp(const Burning::Moment& now) const {
     const Shine& shine = kShines[kind];
-    const float own = static_cast<float>(std::fmod(x * 0.37 + y * 0.11, 40));
-    const float flicker = 1 + shine.restless * (0.05f * std::sin(time * 0.17f + own) + 0.03f * std::sin(time * 0.43f + own * 1.7f));
     Lamp lamp;
     lamp.x = static_cast<float>(x);
     lamp.y = static_cast<float>(y) + shine.before;
+    lamp.before = shine.before;
     lamp.z = static_cast<float>(z) + shine.above;
     lamp.reach = shine.reach;
-    lamp.colour = shine.colour * flicker;
+    lamp.colour = shine.colour;
     lamp.halo = shine.halo;
     lamp.flame = kind == kHearth || kind == kForge || kind == kLava;
+    lamp.smokes = kind == kHearth || kind == kStove || kind == kCandle;
     lamp.on_scenery = true;
     lamp.fixed = true;
+    lamp.own = own();
+    lamp.burns = now.light;
+    lamp.wander(now.across, now.down, now.up);
+    lamp.around = kind == kHearth || kind == kStove ? kHalfHearth : 0;
+    lamp.unseen = kind == kStall;
     return lamp;
 }
 

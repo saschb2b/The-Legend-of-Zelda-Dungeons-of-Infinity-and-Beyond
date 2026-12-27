@@ -206,26 +206,40 @@ public:
 
     // Some rows of tiles. False if there are no more.
     bool read(const RoomTiles& tiles, bool upper) {
-        using Map = RoomTiles::Map;
-        constexpr int kMaps = 4, kRows = 12;
-        constexpr Map kLower[kMaps] = {Map::kFloorLower, Map::kWaterLower, Map::kWallsLower, Map::kDecorLower}, kUpper[kMaps] = {Map::kFloor, Map::kWater, Map::kWalls, Map::kDecor};
+        constexpr int kRows = 12;
         if (next_ >= kMaps * tiles.rows) return false;
         if (next_ == 0) pools_ = FreePools::kinds(tiles, upper);
         const int which = next_ / tiles.rows, first = next_ % tiles.rows, end = std::min(first + kRows, tiles.rows);
-        const Map map = upper ? kUpper[which] : kLower[which];
+        const RoomTiles::Map map = map_of(which, upper);
         for (int row = first; row < end; row++) {
             for (int column = 0; column < tiles.columns; column++) {
                 if (ground_.is_hidden(column, row)) continue;
                 const uint32_t tile = tile_at(tiles, map, column, row);
                 if (!tile || is_pool(tile, column, row)) continue;
                 if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
-                else if (which < 2) read_tile(tile, column, row, tiles.is_outdoors);
+                else if (which < kPaved) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
         next_ += end - first;
         return true;
     }
     bool found() const { return found_; }
+
+    // The first stones of the next rooms: nobody sees them from here, but those at the border end halfway to them.
+    void read_beyond(const RoomTiles& tiles, bool upper) {
+        constexpr int kReach = 3;  // tiles. No stone goes further.
+        for (int which = 0; which < kMaps; which++) {
+            const RoomTiles::Map map = map_of(which, upper);
+            for (int row = -kReach; row < tiles.rows + kReach; row++) {
+                for (int column = -kReach; column < tiles.columns + kReach; column++) {
+                    if (column == 0 && row >= 0 && row < tiles.rows) column = tiles.columns;
+                    const uint32_t tile = tile_at(tiles, map, column, row);
+                    if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
+                    else if (which < kPaved) add_stones(tile, ground_tile(tile), column, row);
+                }
+            }
+        }
+    }
 
     void find_bare(const RoomTiles& tiles, bool upper, const std::vector<PropCell>& props) {
         using Map = RoomTiles::Map;
@@ -256,6 +270,14 @@ public:
     }
 
 private:
+    // The floors come first. On the other two are only stones that lie alone.
+    static constexpr int kMaps = 4, kPaved = 2;
+    static RoomTiles::Map map_of(int which, bool upper) {
+        using Map = RoomTiles::Map;
+        constexpr Map kLower[kMaps] = {Map::kFloorLower, Map::kWaterLower, Map::kWallsLower, Map::kDecorLower}, kUpper[kMaps] = {Map::kFloor, Map::kWater, Map::kWalls, Map::kDecor};
+        return upper ? kUpper[which] : kLower[which];
+    }
+
     // The floor goes on below liquids that have run onto it.
     bool is_pool(uint32_t tile, int column, int row) const {
         return Sheet::liquid(tile) != Liquid::kNone && pools_[static_cast<size_t>(row * ground_.columns + column)] == FreePools::kFree;
@@ -326,15 +348,17 @@ private:
         if (what.ground == Style::kNothing) return;
         found_ = true;
         ground_.keeps = std::max(ground_.keeps, style_of(what.ground).keeps);
-        // A single tile has one half of its pattern in every second column and row.
-        if (what.is_alone) what.pattern = static_cast<uint8_t>((column & 1) | (row & 1) << 1);
+        const Style::Carries& carries = style_of(what.ground).carries;
+        if (carries.things + carries.flames > ground_.carries.things + ground_.carries.flames) ground_.carries = carries;
         GroundPlan::Kind& kind = ground_.kinds[what.ground];
         kind.is_there = true;
-        kind.phase = static_cast<uint8_t>((column & 1) | (row & 1) << 1) ^ what.pattern;
+        kind.phase = static_cast<uint8_t>((column & 1) | (row & 1) << 1) ^ pattern_at(what, column, row);
         kind.darkest = std::min(kind.darkest, drawn.darkest), kind.brightest = std::max(kind.brightest, drawn.brightest);
-        const Style::Way way = style_of(what.ground).laying.way;
-        if (what.has_stones && way != Style::kCourses && way != Style::kScaly) add_stones(tile, what, column, row);
+        add_stones(tile, what, column, row);
     }
+
+    // A single tile has one half of its pattern in every second column and row.
+    static uint8_t pattern_at(const GroundTile& what, int column, int row) { return what.is_alone ? static_cast<uint8_t>((column & 1) | (row & 1) << 1) : what.pattern; }
 
     void read_pixels(const Drawn& drawn, size_t corner, size_t stride) {
         if (drawn.is_remains) ground_.upon.resize(ground_.grounds.size());
@@ -383,15 +407,18 @@ private:
         ground_.stones.push_back(stone);
     }
 
-    // Those that lie on this tile, unless they are there already.
+    // Those that the drawing shows on this tile, unless they are there already.
     void add_stones(uint32_t tile, const GroundTile& what, int column, int row) {
-        const uint32_t first = what.is_alone ? tile : tile - (what.pattern & 1u) - (what.pattern >> 1) * static_cast<uint32_t>(Sheet::kColumns);
+        const Style::Way way = style_of(what.ground).laying.way;
+        if (!what.has_stones || way == Style::kCourses || way == Style::kScaly) return;
+        const uint8_t place = pattern_at(what, column, row);
+        const uint32_t first = what.is_alone ? tile : tile - (place & 1u) - (place >> 1) * static_cast<uint32_t>(Sheet::kColumns);
         auto known = std::find_if(patterns_.begin(), patterns_.end(), [&](const Pattern& other) { return other.tile == first; });
         if (known == patterns_.end()) known = patterns_.insert(known, make_pattern(pictures_, first, what));
         const int stride = ground_.columns + 2 * kMargin;
         if (known->seen.empty()) known->seen.resize(static_cast<size_t>(stride * (ground_.rows + 2 * kMargin)));
-        for (const Pattern::Part& part : known->parts[what.pattern]) {
-            const int across = column - (what.pattern & 1) - 2 * part.right, down = row - (what.pattern >> 1) - 2 * part.down;
+        for (const Pattern::Part& part : known->parts[place]) {
+            const int across = column - (place & 1) - 2 * part.right, down = row - (place >> 1) - 2 * part.down;
             uint32_t& seen = known->seen[static_cast<size_t>((down + kMargin) * stride + across + kMargin)];
             if (seen >> part.stone & 1) continue;
             seen |= 1u << part.stone;
@@ -404,7 +431,7 @@ private:
         }
     }
 
-    static constexpr int kMargin = 4;
+    static constexpr int kMargin = 7;  // tiles around the room in which a pattern may begin
     const Sheet& sheet_;
     const TilePictures& pictures_;
     GroundPlan& ground_;
@@ -485,7 +512,7 @@ GroundPlan read_ground(const Sheet& sheet, const TilePictures& pictures, const R
 
 GroundReader::GroundReader(const Sheet& sheet, const TilePictures& pictures, const RoomCells& cells, bool upper, int number)
     : cells_(cells), upper_(upper), maps_(std::make_unique<Maps>(sheet, pictures, ground_)) {
-    ground_.number = number;
+    ground_.number = ground_.whole = number;
     ground_.lower = !upper;
 }
 
@@ -496,7 +523,8 @@ bool GroundReader::step(const RoomTiles& tiles) {
         case kStart:
             ground_.columns = tiles.columns;
             ground_.rows = tiles.rows;
-            if (!tiles.is_outdoors) ground_.hidden = find_hidden(cells_.grid, tiles.columns, tiles.rows, upper_);
+            if (tiles.is_outdoors) ground_.left = static_cast<int>(tiles.x), ground_.top = static_cast<int>(tiles.y), ground_.whole = 0;
+            else ground_.hidden = find_hidden(cells_.grid, tiles.columns, tiles.rows, upper_);
             // Below most rooms lies a whole floor that nobody ever sees.
             if (!ground_.hidden.empty() && std::find(ground_.hidden.begin(), ground_.hidden.end(), 0) == ground_.hidden.end()) return stage_ = kNothing, true;
             ground_.drawn.resize(static_cast<size_t>(ground_.width() * ground_.height()));
@@ -507,7 +535,10 @@ bool GroundReader::step(const RoomTiles& tiles) {
             if (!maps_->found()) return stage_ = kNothing, true;
             break;
         case kBare: maps_->find_bare(tiles, upper_, cells_.props); break;
-        case kStones: sort_stones(); break;
+        case kStones:
+            sort_stones();
+            if (tiles.is_outdoors) maps_->read_beyond(tiles, upper_);
+            break;
         case kAround: find_around(tiles); break;
         default: return false;
     }
@@ -560,6 +591,12 @@ void GroundReader::find_around(const RoomTiles& tiles) {
             ground_.walls[ground_.around(column, row)] = 0;
             ground_.ways[ground_.around(column, row)] = 1;
         }
+    }
+    for (const Rectangle& chest : tiles.chests) {
+        if (ground_.carries.things <= 0) break;  // only on polished floors. On the others the ways are as they were
+        const int column = static_cast<int>(std::floor(((chest.left + chest.right) / 2 - static_cast<float>(tiles.x)) / kTile)), row = static_cast<int>(std::floor((chest.bottom - static_cast<float>(tiles.y)) / kTile));
+        const bool is_here = column >= 0 && row >= 0 && column < tiles.columns && row < tiles.rows && !ground_.walls[ground_.around(column, row)];
+        if (is_here && ground_.grounds[static_cast<size_t>((row * tiles.columns * kTile + column) * kTile)] != Style::kNothing) ground_.goals.push_back(row * tiles.columns + column);
     }
 }
 

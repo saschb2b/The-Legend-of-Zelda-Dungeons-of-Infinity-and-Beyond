@@ -1,0 +1,1 @@
+- **The very first touch leads into the forest.** Whoever plays for the first time begins at once, as Link and on the Hero's Path, without a menu and without a question. Both come when this first adventure is over or left. Until you have answered the question about the statistics, nothing leaves your device, and a No deletes what has waited for it.

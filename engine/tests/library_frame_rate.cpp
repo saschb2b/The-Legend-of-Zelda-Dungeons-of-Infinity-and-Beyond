@@ -69,10 +69,11 @@ void check_waits() {
     check(display.rate.speed() > 28 && display.rate.speed() < 33, "half a second later there were 30: " + std::to_string(display.rate.speed()));
 
     // Two numbers a second, however many pictures there are
-    int changes = 0, before = -2;
+    int changes = 0;
+    long long before = -2;
     for (int i = 0; i < 600; i++) {
         display.show(i % 7 == 0 ? 0.03 : 0.012 + i * 1e-6);
-        const int number = static_cast<int>(display.rate.longest() * 1e9);
+        const long long number = std::llround(display.rate.longest() * 1e9);
         changes += number != before;
         before = number;
     }

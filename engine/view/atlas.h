@@ -6,7 +6,10 @@
 // into it.
 #pragma once
 
+#include <algorithm>
+
 #include "draw/graphics.h"
+#include "view/camera.h"
 #include "view/fitting.h"
 #include "view/rampart_stones.h"
 #include "view/wall_stones.h"
@@ -21,9 +24,14 @@ struct Atlas {
     // They are measured in pixels of the game, and so many of the canvas are one of these across and down. In a room that is 1. What is drawn
     // for more of them is read without sharp edges between them (view/shaders.h).
     float fine = 1;
-    static constexpr int kWidth = 352, kHeight = 304;  // of each picture
+    static constexpr int kWidth = 352, kHeight = 304;  // of each picture, for what the game's camera shows
     static constexpr int kLeft = 48, kTop = 56;        // margins
     static constexpr int kColumns = 3, kRows = 2;
+    // In a window of another shape they show more of the room.
+    Size part{kWidth, kHeight};
+    int left = kLeft, top = kTop, columns = kColumns;
+    TiltedCamera::Sides beyond;                         // so much more of the floor than the game's picture is seen there,
+    void show_beside(const TiltedCamera::Sides& more);  // by a camera that shows so much more on its sides
     // Below the pictures lie the stones of the walls of every room, side by side (roofs.h).
     static constexpr int kRoofsTop = kRows * kHeight, kRoofs = kColumns * kWidth / WallStones::kWidth;
     // At its right end lie those of the castle's outer wall. Under the open sky there are no others (rampart.h).
@@ -41,7 +49,11 @@ struct Atlas {
     int high = kHeight;
     bool is_tall() const { return high > kHeight; }
     int floors() const { return is_tall() ? 1 : 2; }
-    int canvas_height() const { return kCanvasHeight + (is_tall() ? high : 0); }
+    // Larger ones have no room above the stones for all of their rows. The others lie below everything else.
+    int rows_above() const { return kRoofsTop / part.height; }
+    int rows_below() const { return std::max((kPlaces + columns - 1) / columns - rows_above(), 0); }
+    int canvas_width() const { return std::max(columns * part.width, static_cast<int>(kCanvasWidth)); }
+    int canvas_height() const { return kCanvasHeight + (is_tall() ? high : rows_below() * part.height); }
 
     float x = 0, y = 0;  // the upper left corner of that part of the room
     // What the pictures of light and shadow on the floors show, as seen from straight above, and how many pixels each of them has. In the game that
@@ -58,8 +70,9 @@ struct Atlas {
         graphics.set_view(x, y, static_cast<float>(to.width), static_cast<float>(to.height), to);
     }
     Area area(Place place) const {
-        if (place == kUpper && is_tall()) return {0, kCanvasHeight, kWidth, high};
-        return {place % kColumns * kWidth, place / kColumns * kHeight, kWidth, kHeight};
+        if (place == kUpper && is_tall()) return {0, kCanvasHeight, part.width, high};
+        const int row = place / columns, below = row - rows_above();
+        return {place % columns * part.width, below < 0 ? row * part.height : kCanvasHeight + below * part.height, part.width, part.height};
     }
 };
 

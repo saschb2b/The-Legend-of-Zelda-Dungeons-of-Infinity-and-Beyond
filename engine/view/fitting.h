@@ -1,6 +1,7 @@
 // How large the scene is drawn for a screen. Plain numbers in and out, so it can be tested by itself.
 #pragma once
 
+#include "view/camera.h"
 #include "view/quality.h"
 
 namespace beyond {
@@ -33,5 +34,17 @@ constexpr int kLeastSteps = 2, kPlainSteps = 4;
 // (TiltedCamera::in_pixels), so it stays as sharp as in the flat picture, and the lens has done with it before it is enlarged (Lens::Sources).
 constexpr int kCoarseSteps = 1;
 Fitting fit_to(const Size& shown, Quality quality, int steps);
+
+// Where a window shows the game's picture, in its pixels. Beside that the same camera goes on, so that no bars are left.
+struct Placing {
+    Size window;
+    int left = 0, top = 0;
+    Size shown;
+    // So many pixels of the game the camera shows beside that at most, or it would be another place. A screen of 32:9 has 213 of them on each side, and a phone of
+    // 9:21 nearly 480 below and 236 above. Higher up the camera would look along the ground, and as far as the horizon.
+    static constexpr double kMostBeside = 520, kMostAbove = 280;
+};
+// So much more the camera has to show on each side, for a scene with that many pixels for the game's picture: whole ones of these.
+TiltedCamera::Sides sides_of(const Placing& placing, const Size& scene);
 
 }  // namespace beyond

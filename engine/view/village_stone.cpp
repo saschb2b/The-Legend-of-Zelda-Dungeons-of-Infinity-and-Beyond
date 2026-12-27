@@ -39,7 +39,7 @@ void lay_ring(Modeller& to, const StoneRing& ring, const Paint& paint, int seed)
         const int steps = to.is_fine() ? 4 : 2;
         // From its inner edge over the top and down its front
         to.surface(steps, steps + 1, own, [&](double across, double below) {
-            const double end = std::min(across, 1 - across), worn = end < 0.05 ? 0.55 : 0, angle = from + wide * (0.02 + 0.96 * across);
+            const double end = std::min(across, 1 - across), worn = end < 0.05 ? 0.55 : 0, angle = from + wide * (0.98 - 0.96 * across);
             const double far = below < 0.21 ? ring.radius - ring.deep : below < 0.41 ? out - 0.9 - worn : out - worn * 0.7;
             const double high = below < 0.41 ? top - worn : top - 0.8 - worn - (below - 0.6) / 0.4 * (top - 0.8 - worn - ring.low) * (below > 0.59);
             return Vector{ring.x + std::cos(angle) * far, ring.y + std::sin(angle) * far * ring.flat, high};

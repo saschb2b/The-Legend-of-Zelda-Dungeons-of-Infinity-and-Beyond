@@ -42,7 +42,7 @@ void Pace::shown(double now, const TimeSpent& spent) {
     if (drawn_ && drawn_ != here_) {
         if (passed > drawn_->begin) drawn_->begin = passed, drawn_->why_begin = spent.text(passed);
         left_ = here_;
-        here_ = drawn_;
+        here_ = come_ = drawn_;
         if (drawn_->played || !latest_ || !latest_->played) latest_ = drawn_;
     } else if (drawn_ && drawn_ == before_ && passed > 0) {
         drawn_->add(passed, spent);
@@ -55,6 +55,7 @@ void Pace::shown(double now, const TimeSpent& spent) {
 }
 
 const Pace::Place* Pace::take_left() { return std::exchange(left_, nullptr); }
+const Pace::Place* Pace::take_come() { return std::exchange(come_, nullptr); }
 
 Pace::Place Pace::take_stay() {
     const Place stay = *stay_;

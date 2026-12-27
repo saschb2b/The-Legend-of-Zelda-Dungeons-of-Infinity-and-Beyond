@@ -50,6 +50,7 @@ struct RoomTiles {
     std::vector<Rectangle> curtains;  // and all that is behind their water, down to the end of the foam at their foot
     std::vector<Rectangle> hung;   // lights and curtains on its walls, and never less than what their pictures cover
     std::vector<Rectangle> rooms;  // others that have a ceiling
+    std::vector<Rectangle> chests;
 
     // Beside doors, and all along a wall that is only an illusion, the game has some tiles of a wall once more on the next map, over whoever goes in
     // there. They are no wall of their own and belong into no picture. `under` says what another map has at the same place.

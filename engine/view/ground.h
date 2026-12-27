@@ -27,8 +27,18 @@ struct GroundPlan {
 
     int columns = 0, rows = 0;           // tiles
     int number = 0;                      // tells rooms apart
+    // Outdoors one pavement goes on from room to room, and a stone at the border lies in two of them. So what is rolled for a stone, and what changes softly,
+    // goes by its place on the whole floor there: where this room begins on it, in pixels, and one number for all of them. Indoors `whole` is `number`.
+    int left = 0, top = 0, whole = 0;
+    bool goes_on = false;                // and one sees it go on in the next room. Then no spot ends at the edge of this one, and ripples go on as well
     bool lower = false;
     float keeps = 0;                     // how deep feet sink into the softest of it (GroundStyle::keeps)
+    GroundStyle::Carries carries;        // what the smoothest of it shows of what is above it
+    // Where rain comes in through a window: the middle of the film below it, in pixels of the room, and how far that goes to each side
+    struct Drip {
+        float x = 0, y = 0, wide = 0, tall = 0;
+    };
+    std::vector<Drip> drips;
     std::vector<uint32_t> drawn;         // what the game draws, of every pixel, red in the lowest byte
     std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
     std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn. Empty: there are none
@@ -51,6 +61,7 @@ struct GroundPlan {
     // Of every tile and of those around the room, `columns` + 2 in a row:
     std::vector<uint8_t> walls;          // whether a wall stands there. Doors are none
     std::vector<uint8_t> ways;           // whether one comes in there
+    std::vector<int> goals;              // Tiles to which one goes from there: before a chest
 
     int width() const { return columns * 8; }
     int height() const { return rows * 8; }

@@ -51,19 +51,20 @@ function NovaAnswer_HasInfo() { return !NovaMessage_Shows(); }
 
 function NovaAnswer_Counts() { return Status == DialogueBoxStatus.Input && InputDelay <= NovaAnswerComes; }
 
-// ---- The strip, at the place that it has on a page
+// ---- The strip, at the place that it has on a page, or right below the box where that goes below the picture
 
-// How much of the lower edge of the picture it takes, in pixels of the screen. Between the buttons of a long phone it lies above
-function NovaAnswer_Room(layout) {
-    NovaUI_BeginPage(0, 0, layout.screen_width, layout.screen_height);
+// How much of the lower edge of the picture it takes, or of that room, in pixels of the screen. Between the buttons of a long phone it lies above
+function NovaAnswer_Room(layout, is_below = false) {
+    if (is_below) return NovaHintHeight * NovaHint_Pixels();
+    NovaUI_BeginOver();
     var place = NovaMenu_Layout();
     var top = global.NovaUI.y + place.hints_y * global.NovaUI.pixels - NovaHintHeight / 2 * NovaHint_Pixels();
     NovaUI_End();
-    return place.crowded ? 0 : max(0, layout.world_top + layout.world_height - top);
+    return place.crowded ? 0 : max(0, layout.stage_top + layout.stage_height - top);
 }
 
-// `message` is what oRender keeps of the open one (NovaMessage.gml)
-function NovaAnswer_Draw(layout, message) {
+// `message` is what oRender keeps of the open one (NovaMessage.gml), and `scale` how large its units are
+function NovaAnswer_Draw(layout, message, scale) {
     var counts = false;
     with (oDialogueBox) {
         counts = NovaAnswer_Counts();
@@ -75,9 +76,19 @@ function NovaAnswer_Draw(layout, message) {
     }
     var part = NovaUI_Move(message.hints_motion, counts, NovaAnswerComes);
     if (part <= 0) return;
-    NovaUI_BeginPage(0, 0, layout.screen_width, layout.screen_height);
-    var place = NovaMenu_Layout();
+    NovaUI_BeginOver();
+    var place = NovaAnswer_Place(layout, message, scale);
     global.NovaUI.alpha = part;
-    NovaHint_DrawStrip(message.hints, place.hints_right, message.strip_above && !place.crowded ? NovaAnswerAbove : place.hints_y, place.hints_w, 1, true);
+    NovaHint_DrawStrip(message.hints, place[0], place[1], place[2], 1, true);
     NovaUI_End();
+}
+
+// On the page: its right end, its middle, and how much room is to the left of that
+function NovaAnswer_Place(layout, message, scale) {
+    var place = NovaMenu_Layout(), ui = global.NovaUI;
+    if (message.under == 0) return [place.hints_right, message.strip_above && !place.crowded ? NovaAnswerAbove : place.hints_y, place.hints_w];
+    var half = NovaHintHeight * NovaHint_Pixels() / 2;
+    var y = (layout.stage_top + layout.stage_height + NovaMessage_StripEnd(message) * scale - half - ui.y) / ui.pixels;
+    var row = NovaMenu_Widest(NovaMenu_FreePieces(y - half / ui.pixels, y + half / ui.pixels, message.buttons_left)), right = min(NovaHintRight, row[1]);
+    return [right, y, right - max(0, row[0])];
 }

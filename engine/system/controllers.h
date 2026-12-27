@@ -105,6 +105,10 @@ public:
     bool are_built_in() const { return has_own_; }
     // Before each step: those buttons, a controller called "Touch" in the first slot as long as they are `there`.
     void set_touch(bool there, const TouchControls::Held& held);
+    // A key of a gamepad that Android knows no device of, as it numbers them, or below 0 when it is let go (take_pad_keys). They make a controller of their own, until
+    // somebody touches the glass: nothing says when it has gone.
+    void press_key(int key);
+    void forget_keys();
     // Asks those that are read here what has happened, and then for each thing that SDL reports of all of them:
     void look();
     void handle(const SDL_Event& event, bool focused);
@@ -143,6 +147,7 @@ private:
         std::vector<ScriptedPress> script;  // what it presses,
         bool is_small = false;      // and whether it is a small one
         bool touched = false;       // the buttons on the touch screen
+        bool keyed = false;         // only keys come of it (press_key)
         int32_t instance = -1;      // SDL's number for the device as long as it is connected
         std::string name, guid, mapping;
         ControllerKind kind = ControllerKind::kNintendo;
@@ -169,6 +174,8 @@ private:
         bool has_gone = false;       // nobody is here any more. Its guid and its kind stay,
         uint32_t lacks = 0;          // and a bit for each button and axis that it has not got, from kFirstButton on
         bool was_missed = false;     // one like this was missing when it came
+
+        bool is_free() const { return !device && !scripted && !touched && !keyed; }
     };
 
     const Slot* get(int slot) const;

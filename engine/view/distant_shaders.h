@@ -42,8 +42,10 @@ void main() {
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     float near = exp(at.z * Seen.x);
     if (kind > 3.5) {
-        // Fire, water and clouds are never quite still.
-        colour = vec4(in_Colour.rgb * ((0.35 + 0.65 * near) * Seen.y * (1.0 + 0.14 * sin(Moves.x * 0.031 + in_Position.x * 0.05 + in_Position.z * 0.09))), 0.0);
+        // Fire, water and clouds are never quite still. A lamp and all light around it have one middle.
+        float lives = kind > 4.5 && Moves.y <= 0.0 ? far_fire((in_Position.x - in_TextureCoord.x) * 0.37, Moves.x)
+                                                   : 1.0 + 0.14 * sin(Moves.x * 0.031 + in_Position.x * 0.05 + in_Position.z * 0.09);
+        colour = vec4(in_Colour.rgb * ((0.35 + 0.65 * near) * Seen.y * lives), 0.0);
     } else {
         colour = vec4(mix(behind(gl_Position.xy / gl_Position.w * 0.5 + 0.5), in_Colour.rgb * Moves.z, near * Seen.y), 1.0);
     }
@@ -63,14 +65,22 @@ void main() {
 // Over the rooms alpha is the row of the picture again, as kBack has written it.
 constexpr const char* kRoomsVertex = R"(
 attribute vec3 in_Position;
+attribute vec4 in_Colour;
 uniform mat4 gm_Matrices[5];
 uniform vec3 Stands;    // where a door is. Its opening is given from there
-varying vec2 row;
+varying vec3 row;       // and how much light is there
 void main() {
     gl_Position = gm_Matrices[4] * vec4(in_Position + Stands, 1.0);
-    row = vec2(gl_Position.y * 0.5 + gl_Position.w * 0.5, gl_Position.w);
+    row = vec3(gl_Position.y * 0.5 + gl_Position.w * 0.5, gl_Position.w, in_Colour.a);
 }
 )";
-constexpr const char* kRoomsFragment = "varying vec2 row;\nvoid main() { gl_FragColor = vec4(0.0, 0.0, 0.0, row.x / row.y); }\n";
+constexpr const char* kRoomsFragment = R"(
+varying vec3 row;
+uniform vec3 Mark;      // so much of it, and something instead. Nothing where less light is
+void main() {
+    if (row.z < Mark.z) discard;
+    gl_FragColor = vec4(0.0, 0.0, 0.0, Mark.x * row.x / row.y + Mark.y);
+}
+)";
 
 }  // namespace beyond

@@ -4,11 +4,13 @@
 #include <cmath>
 #include <string>
 
+#include "view/burning.h"
 #include "view/chance.h"
 #include "view/endless_castle.h"
 #include "view/heights_shaders.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
+#include "view/valley.h"
 
 namespace beyond {
 
@@ -125,24 +127,18 @@ Colour Heights::air(const Night& night, const Fireworks& fireworks) {
     return Colour{0.140f, 0.203f, 0.298f} + Colour{0.20f, 0.23f, 0.27f} * night.flash() + Colour{0.03f, 0.04f, 0.05f} * night.glow() + fireworks.light() * Fireworks::kInAir;
 }
 
-// For the lens everything here is behind the ground.
-float Heights::mark(const View& view, float sharp) const {
-    constexpr double kBehind = 0.03;
-    return std::min(sharp, number(std::max(view.land - kBehind, 0.0)));
-}
-
 void Heights::draw(const View& view) {
     if (view.land <= 0) return;
     flat_[0] = graphics_.matrix(Graphics::kView);
     flat_[1] = graphics_.matrix(Graphics::kProjection);
     air_ = air(view.night, view.fireworks);
+    row_ = number(Valley::row_behind(view.camera));
     const bool is_lit = quality_ != Quality::kSmallest;
     draw_storm(view);
 
     // Clouds hang in the highest towers, and mist lies at the feet of all.
     struct Layer {
         double north, south;
-        float sharp;
         double foot;       // so high reaches the mist before it,
         double much;       // and so much there is of it
         double low, high;  // where the clouds are,
@@ -150,15 +146,15 @@ void Heights::draw(const View& view) {
         float clear;       // how light its stones are
     };
     constexpr Layer kLayers[] = {
-        {-kAll, Castle::kFifth, 0.26f, 800, 0.62, 640, 1500, 0.80, 0.9f},
-        {Castle::kFifth, Castle::kFourth, 0.28f, 560, 0.58, 620, 1180, 0.50, 0.9f},
-        {Castle::kFourth, Castle::kThird, 0.30f, 430, 0.50, 600, 980, 0.26, 1.0f},
-        {Castle::kThird, Castle::kSecond, 0.32f, 330, 0.34, 0, 0, 0, 1.15f},
-        {Castle::kSecond, 60, 0.34f, 120, 0.40, 0, 0, 0, 1.55f},
+        {-kAll, Castle::kFifth, 800, 0.62, 640, 1500, 0.80, 0.9f},
+        {Castle::kFifth, Castle::kFourth, 560, 0.58, 620, 1180, 0.50, 0.9f},
+        {Castle::kFourth, Castle::kThird, 430, 0.50, 600, 980, 0.26, 1.0f},
+        {Castle::kThird, Castle::kSecond, 330, 0.34, 0, 0, 0, 1.15f},
+        {Castle::kSecond, 60, 120, 0.40, 0, 0, 0, 1.55f},
     };
     for (const Layer& layer : kLayers) {
         begin_castle(view, layer.clear);
-        draw_castle(layer.north, layer.south, mark(view, layer.sharp));
+        draw_castle(layer.north, layer.south);
         const double row = std::min(layer.south, 0.0);
         // In the smallest quality there is only the mist right behind the wall, before which that is a shape.
         if (is_lit || row >= 0) draw_bank(view, row, -120, layer.foot, layer.much, air_ * 1.10f, 0.75, 0.05);
@@ -197,9 +193,18 @@ void Heights::draw_storm(const View& view) {
     put(graphics_, "Glow", Colour{0.42f, 0.52f, 0.68f} * brighter);
     put(graphics_, "Drift", {number(std::fmod(pace * 0.00011, 64)), number(std::fmod(pace * 0.00002, 64))});
     if (is_lit) put_texture(graphics_, "Clouds", clouds_, Graphics::kFiltered | Graphics::kRepeated);
-    put(graphics_, "Mark", mark(view, 0.2f));
-    put_part(graphics_, graphics_.plain().texture, {0, 0, number(camera.width()), number(camera.height() * view.land)}, {0, 0, 1, number(view.land)});
+    put(graphics_, "Mark", row_);
+    put_sky(view, {0, 0, number(camera.width()), number(camera.height() * view.land)});
     graphics_.set_blending(true);
+}
+
+// The shader has the axis of the lens in the middle.
+void Heights::put_sky(const View& view, const Rectangle& to) {
+    const TiltedCamera& camera = view.camera;
+    const TiltedCamera::Point lens = camera.lens();
+    const auto across = [&](float x) { return number((static_cast<double>(x) - lens.x) / camera.width() + 0.5); };
+    const auto down = [&](float y) { return number((static_cast<double>(y) - lens.y) / camera.height() + 0.5); };
+    put_part(graphics_, graphics_.plain().texture, to, {across(to.left), down(to.top), across(to.right), down(to.bottom)});
 }
 
 void Heights::begin_castle(const View& view, float clear) {
@@ -218,7 +223,11 @@ void Heights::begin_castle(const View& view, float clear) {
     put(graphics_, "Haze", air_);
     const TiltedCamera::Way eye = view.camera.eye();
     put(graphics_, "EyeAt", {number((eye.x - Castle::kX) / size), number((eye.y - Castle::kY) / size), number((eye.z - Castle::kZ) / size)});
-    put(graphics_, "Moves", {number(std::fmod(view.time, 100000)), shaders_.are_bright() ? 2.0f : 1.0f});  // small lights, half lost in the air
+    const float time = number(std::fmod(view.time, 100000));
+    put(graphics_, "Moves", {time, shaders_.are_bright() ? 2.0f : 1.0f});  // small lights, half lost in the air
+    float fires[16];
+    for (int i = 0; i < 16; i++) fires[i] = Burning::course(Burning::kCandle, 8600 + 2 * i, time).light;
+    put(graphics_, "Fires", fires);
     // Some of the last towers end above every wide picture, and a high one would show them as needles.
     constexpr float kLost = 1700, kGone = 2600;
     put(graphics_, "Ends", {kLost, view.aspect < 1.3 ? 1 / (kGone - kLost) : 0.0f});
@@ -226,12 +235,12 @@ void Heights::begin_castle(const View& view, float clear) {
     put(graphics_, "Name", {number(view.name[0]), number(view.name[1]), reach(2), reach(3)});
 }
 
-void Heights::draw_castle(double north, double south, float sharp) {
+void Heights::draw_castle(double north, double south) {
     const auto at = [&](double y) { return std::lower_bound(pieces_.begin(), pieces_.end(), y, [](const FarBuilder::Piece& piece, double row) { return piece.south < row; }); };
     const auto first = at(north), last = at(south);
     if (first != last) {
         const FarBuilder::Piece& end = *(last - 1);
-        graphics_.set_alpha_mark(sharp);
+        graphics_.set_alpha_mark(row_);
         graphics_.draw_mesh(mesh_, first->first, end.first + end.count - first->first, page_);
     }
     graphics_.set_matrix(Graphics::kWorld, {});
@@ -268,7 +277,7 @@ void Heights::draw_bank(const View& view, double y, double low, double high, dou
                              number((bottom.y - top.y) / wide * kFlat)});
     put(graphics_, "Edges", {number(above), number(below)});
     put_texture(graphics_, "Clouds", clouds_, Graphics::kFiltered | Graphics::kRepeated);
-    graphics_.set_alpha_mark(mark(view, 0.30f));
+    graphics_.set_alpha_mark(row_);
     put_picture(graphics_, graphics_.plain().texture, {0, number(top.y), number(camera.width()), number(bottom.y)});
 }
 
@@ -278,9 +287,10 @@ void Heights::draw_bank(const View& view, double y, double low, double high, dou
 // screen the name stands high over the castle, with free sky between them.
 Heights::Opened Heights::place_of(const View& view, const Fireworks::Burst& burst) {
     constexpr double kEyeX = 908, kEyeY = 2212, kAway = 792, kWide = 676, kHigh = 507, kRadius = 200;
-    constexpr double kNameHigh = 0.66, kNameWide = 0.90;  // The name is so wide, in heights of the picture, or at most so much of its width
+    constexpr double kNameHigh = 0.66, kNameHigher = 0.72, kNameWide = 0.90;  // The name is so wide, in heights of the picture, or at most so much of its width
+    const double high = kNameHigh + (kNameHigher - kNameHigh) * std::clamp((1 / view.aspect - 0.75) / 0.375, 0.0, 1.0);
     const double upright = std::clamp((1.1 - view.aspect) / 0.4, 0.0, 1.0), seen = std::max(kWide, kHigh * view.aspect) / 2 * (kEyeY - kOpens) / kAway;
-    const double name = seen * std::min(kNameHigh / view.aspect, kNameWide) * (1 - 0.8 * upright);
+    const double name = seen * std::min(high / view.aspect, kNameWide) * (1 - 0.8 * upright);
     const double least = name + 0.30 * kRadius, most = std::max(seen - 0.55 * kRadius, least), aside = std::fabs(burst.aside);
     Opened opened;
     opened.x = kEyeX + std::copysign(least + (most - least) * aside, burst.aside);
@@ -332,7 +342,7 @@ void Heights::draw_glow(const View& view, const Fireworks::Burst& burst, double 
     put(graphics_, "Cloud", {0, 0, 0, 0});
     put(graphics_, "Strike", {number((opened.x - eye.x) / away), number((opened.z - eye.z) / away), number(much), number(kFalls / radius)});
     put(graphics_, "Glow", burst.colour() * 0.5f);
-    put_part(graphics_, graphics_.plain().texture, to, {to.left / wide, to.top / high, to.right / wide, to.bottom / high});
+    put_sky(view, to);
     graphics_.set_shader(-1);
 }
 
@@ -344,7 +354,7 @@ void Heights::draw_veil(const View& view) {
     const bool is_lit = quality_ != Quality::kSmallest;
     graphics_.set_shader(bank_[is_lit]);
     if (is_lit) put_texture(graphics_, "Clouds", clouds_, Graphics::kFiltered | Graphics::kRepeated);
-    graphics_.set_alpha_mark(mark(view, 0.34f));
+    graphics_.set_alpha_mark(row_);
     const double time = std::fmod(view.time, 100000), z = camera.eye().z;
     put(graphics_, "Edges", {0.12f, 0.12f});
     for (const double near : {1.0, 0.45}) {

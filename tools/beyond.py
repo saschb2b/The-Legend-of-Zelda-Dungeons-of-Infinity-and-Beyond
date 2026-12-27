@@ -10,6 +10,7 @@ See the game
   gallery 5 8                          every room of these floors, as sheets of twelve
   world                                one room of every area on one sheet, and what sticks out: is it one world?
   tell 11                              which things one sees less well than in the flat view, or too well?
+  bodies barrel                        every body that the view builds, from all sides, with its file, its triangles and its rooms
   find oPot 1 2                        the rooms of these floors that have a thing, or are of a kind: find dark 7
   tour players pause                   goes through the menus with a gamepad, --pictures takes pictures of the pages
   play 9:15                            opens the game in a window for a person, on this floor and in this room
@@ -211,6 +212,11 @@ def tell(given):
     return bool(wrong)
 
 
+def bodies(given):
+    import bodies as catalogue
+    return catalogue.bodies(given)
+
+
 def find(given):
     import rooms
     shared.build()
@@ -222,7 +228,7 @@ def tour(words):
     if {'-h', '--help'} & set(words):
         return subprocess.run([sys.executable, '-B', str(script), '--help']).returncode
     shared.build()
-    code = shared.heavy([sys.executable, '-B', script, *words], limit=1800).returncode
+    code = shared.heavy([sys.executable, '-B', script, *words], limit=7200, kind='long').returncode
     if '--pictures' in words:
         print(*sorted((BUILD / 'tour').glob('*/sheet.png')), sep='\n')
     return code
@@ -319,11 +325,12 @@ def clean(given):
 
 
 def run(words):
-    kind = next((kind for kind in ('build', 'phone') if words[:1] == [f'--{kind}']), 'game')
-    words = words[kind != 'game':]
+    limit, kind = int(os.environ.get('LIMIT', 0)), {'--build': 'work', '--phone': 'phone'}.get(words[0] if words else '')
+    if kind:
+        words, limit = words[1:], limit or 3600
     if not words:
         return 'run [--build | --phone] COMMAND …\n--build is for a long build, in Docker for example, --phone for the emulator of one. LIMIT=SECONDS ends it later than usual.'
-    return shared.heavy(words, limit=int(os.environ.get('LIMIT', 900 if kind == 'game' else 3600)), kind=kind).returncode
+    return shared.heavy(words, limit=limit or 900, kind=kind or ('long' if limit > 900 else 'short')).returncode
 
 
 def parser():
@@ -339,6 +346,7 @@ def parser():
         for option, settings in options.items():
             one.add_argument(f'--{option}', **settings)
 
+    from bodies import HELP as BODIES
     from tell import HELP as TELLING
     from world import HELP
     floors = ('floors', {'nargs': '*', 'type': int, 'help': '0 to 13, all if left out. 0 is the night before the castle, 6 the village'})
@@ -356,6 +364,12 @@ def parser():
     add('tell', tell, 'Does this view tell a player as much as the flat one, and no more? It measures everything that lies or stands in the rooms in both, names what differs most, '
         f'and shows it on build/tell/tell.jpg: flat, and as it is now.\n{TELLING}\nWithout floors it takes the pictures of `world`.', floors,
         before={**yes, 'help': 'only what is worse than in the program before the changes of this checkout, build/pairs/tell.jpg: flat, before, now'}, base=since)
+    add('bodies', bodies, f'A page with every body that the view builds, build/bodies/index.html. It opens from the disk and stays there, because it shows the game\'s drawings.\n{BODIES}',
+        ('words', {'nargs': '*'}), rooms={**yes, 'help': 'takes new pictures of them in their rooms, or of those that the WORDS name: flat, as it is today, and in the smallest quality'},
+        films={**yes, 'help': 'also two seconds of what the WORDS name, as it moves in its room'},
+        count={**yes, 'help': 'goes through the rooms of three adventures again to count them. It has done that once'},
+        mended={**yes, 'help': 'takes those that are right now off the lists of known faults, engine/tests/known_bodies.h'},
+        base={'metavar': 'COMMIT', 'help': 'only those that are not as they were in this commit, now and before beside each other, on build/bodies/changed.html'})
     add('find', find, 'The rooms that have an object of the game, and how many of them, or that are of a kind. --at FLOOR:ROOM of `shot` goes there.',
         ('object', {'help': 'its name, like oPot (game/names.json has all), or a kind of room: dark, shop, fairy, gem, treasure, rupees, boss, start, exit, locked, hidden'}),
         floors, seed=seed)

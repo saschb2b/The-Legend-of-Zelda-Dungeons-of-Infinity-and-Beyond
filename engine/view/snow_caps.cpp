@@ -110,8 +110,13 @@ bool SnowField::make_room() {
         right = std::max<double>(right, corner.x), bottom = std::max<double>(bottom, corner.y);
     }
     if (right - left_ < cap_.cell || bottom - top_ < cap_.cell) return false;
-    // It lies as evenly on both sides of a thing as that is, and one row and column more is all around it.
-    columns_ = static_cast<int>(std::ceil((right - left_) / cap_.cell)) + 2, rows_ = static_cast<int>(std::ceil((bottom - top_) / cap_.cell)) + 2;
+    // It lies as evenly on both sides of a thing as that is, and one row and column more is all around it. On something as narrow as the rail of a fence one
+    // of them lies along its crest: of only two beside that each would be an edge, where nothing stays.
+    const auto cells_on = [&](double wide) {
+        const int cells = static_cast<int>(std::ceil(wide / cap_.cell));
+        return cells == 4 && wide < 3.9 * cap_.cell ? 5 : cells;
+    };
+    columns_ = cells_on(right - left_) + 2, rows_ = cells_on(bottom - top_) + 2;
     if (columns_ * rows_ > kMost) return false;
     left_ -= (columns_ * cap_.cell - (right - left_)) / 2, top_ -= (rows_ * cap_.cell - (bottom - top_)) / 2;
     cells_.resize(static_cast<size_t>(columns_ * rows_));

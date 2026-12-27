@@ -19,11 +19,13 @@ namespace beyond {
 
 class Falls;
 class FigurePage;
+class FireShadows;
 class Kinds;
 class LampShade;
 class PlantPage;
 class ReturnedLight;
 class ShadeMaps;
+class Shadows;
 struct Stage;
 
 struct Frame {
@@ -36,7 +38,9 @@ struct Frame {
     const FigurePage& figures;         // and of the others
     const PlantPage& plants;           // empty where every leaf is drawn
     const ShadeMaps& shades;           // what stands still in the rooms keeps from their floors
-    const LampShade& fires;            // and what of the light of lamps
+    const LampShade& fires;            // and what of the light of lamps,
+    const FireShadows& moving;         // of which whoever moves keeps some as well
+    const Shadows& shadows;            // The canvas with all of that
     const ReturnedLight& returned;     // and what walls and floors throw back
     int flat = 0;                      // the canvas with the flat pictures
     Density density;                   // of the scene
@@ -63,16 +67,19 @@ class Look {
 public:
     Look(Graphics& graphics, const ShaderSet& shaders, const Frame& frame) : graphics_(graphics), shaders_(shaders), frame_(frame) {}
 
-    void put_lamps() const;                                       // and the eye
+    // For what belongs to these floors, and the eye. `other` is one that only what comes now has, in the place of the weakest of them.
+    void put_lamps(Lamps::Floors floors = Lamps::kBoth, const Lamp* other = nullptr) const;
     void put_patches() const;                                     // how much the game shows of its dark rooms, for what this view has painted. put_lamps does that, too
     // The same for a thing. The game's own pictures are dark where it is dark, but a chest is painted by this view, so it has to be told.
     float hidden(const Stand& stand) const;
     void put_room(const Lighting::Room& room, float present) const;  // its mood, and how much of the room is there
     void put_returned(int room, float share) const;               // and how much of what comes back there (returned_light.h): all of it, if nobody says less
     void put_tone(const Tone& tone) const { beyond::put_tone(graphics_, tone); }  // the colours of its area. put_room does that, too,
-    void put_sunlight(const Lighting::Room& room) const;          // and how light falls in there
+    void put_sunlight(const Lighting::Room& room, float present = 1) const;  // and how light falls in there
+    void put_falling(RoomWindow::Style style) const;              // what becomes of it on its way (window_light.h)
     void put_back() const;                                        // what is behind all rooms
-    void put_ways(const RoomModel& room) const;                   // what moves through the main light there
+    void put_ways(const RoomModel& room) const;                   // what moves through the main light there,
+    void put_polish(const RoomModel& room, bool upper) const;     // and what one of its floors shows of what is above it (polish_shaders.h)
     void put_wind() const;                                        // and the night, if there is one
     void put_night() const;
     void put_steps() const;                                       // where grass lies that the player has walked on

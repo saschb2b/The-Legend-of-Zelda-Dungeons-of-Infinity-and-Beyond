@@ -8,12 +8,13 @@ constexpr const char* kFringeMist = R"(
 uniform vec4 Mist;      // its colour, and how much of it there is
 uniform vec4 Around;    // that place, how far it closes in, and how much it turns around it
 uniform vec2 Bars;      // 1 where black follows to the left and right, and above and below
+uniform vec2 Whole;     // how wide and how high all of it is, for the height of the game's picture
 uniform float Time;
 #ifndef SMALL
 uniform sampler2D Noise;
 #endif
 vec4 mist_at(vec2 place) {
-    vec2 way = place * 2.0 - 1.0, side = abs(way), middle = Around.xy * vec2(1.33, 1.0), from = place * vec2(1.33, 1.0) - middle;
+    vec2 way = place * 2.0 - 1.0, side = abs(way), middle = Around.xy * Whole, from = place * Whole - middle;
     way *= way;
     float near = length(from), bend = Around.w / (1.0 + 9.0 * near * near), c = cos(bend), s = sin(bend), closes = min(Around.z, 1.0);
     vec2 flow = middle + vec2(from.x * c - from.y * s, from.x * s + from.y * c);

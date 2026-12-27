@@ -72,7 +72,9 @@ struct GroundStyle {
         float frame = 0;               // so wide is the frame around it,
         bool notched = false;          // which has a small square in each corner and in the middle of each side,
         bool cornered = false;         // and lines that cut off its corners
-        float ring = 0;                // so far from the edge a line runs around those that are drawn dark
+        float ring = 0;                // so far from the edge a strip of the lighter ones is let into those that are drawn dark. It lies flush
+        float thin = 0;                // so wide to both sides is the line that is cut in along the frame, in place of a frame that stands out
+        float cracked = 0;             // how many have a hairline that runs in from their edge
         float disc = 0;                // so large is a round part in its middle, which stands out a little
     } shape;
 
@@ -86,8 +88,21 @@ struct GroundStyle {
         float band = 0;                // how much lighter its frame and its lines are,
         float line = 0;                // and where the lines of its drawing are
         float clouds = 0;              // of marble
+        float grain = 1;               // how lively one stone is by itself,
+        float trodden = 0.13f;         // how much lighter where one walks,
+        float edges = 0.10f, reach = 20;  // and how much darker along walls and in corners, over so many pixels
+        float fields = 0, field = 56;  // how much the stones of one delivery differ from those of the next one, and how many pixels wide it lies
+        float swapped = 0;             // how many single ones have been replaced since
     } tint;
-    float gloss = 0.5f, polish = 0.3f; // how much it shines, and how much more where one walks
+    float gloss = 0.5f, polish = 0.3f; // how much it shines, and how much more where one walks,
+    float open = 0;                    // and so much of that anywhere in the open middle of a room, away from its walls
+    // What a floor that is smooth shows of what is above it (polish_shaders.h). 1 is all of it, as a mirror does
+    struct Carries {
+        float things = 0;              // who and what stands on it, upside down,
+        float flames = 0;              // torches, as streaks towards the eye,
+        float panes = 0;               // windows, as pale fields,
+        float rain = 0;                // and how much of a film has come in below those
+    } carries;
 
     // What is between stones.
     struct Joint {
@@ -97,6 +112,7 @@ struct GroundStyle {
         float gap = 0.26f;             // half of it, where two stones would touch
         bool full = true;              // of dust where one walks
         float metal = 0;
+        float gloss = 0.05f;           // of one that is full and no metal
     } joint;
 
     // What creeps out of joints over the stones, in patches: moss, slime, dust.
@@ -132,6 +148,7 @@ struct GroundStyle {
         float metal = 0;
         bool fringe = false;           // its threads end loose in the north and in the south
         bool shines = false;           // threads and beads that shine are sewn onto it (arcade_carpet.h)
+        float woven = 0;               // how much one sees of its threads, each over one and under the next. At 0 it has a pile
     } weave;
 
     float damp = 0;                    // how much water comes through the floor,

@@ -26,9 +26,11 @@ std::string without_home(std::string_view text, std::string_view home);
 
 // A log that needs no attention has the first of these, because the program ended as it should, or the second one is its last line, because
 // phones end an app in the background without a word. After any other end the next start says so (app/home.h).
+constexpr const char* kStarted = "The start: ";  // with more behind it, when the game shows its first picture
 constexpr const char* kProgramEnds = "The program ends.";
 constexpr const char* kAppRests = "The app is in the background.";
 constexpr const char* kCrashes = "The program has crashed";  // with more behind it. The system lets us write that much
+constexpr const char* kIsAt = "Now at ";                     // with the place behind it, and all that the next start wants to know if this is the last one
 
 // Writes one line, with a format like printf and without a line break at its end.
 #if defined(__MINGW_PRINTF_FORMAT)  // Windows has two kinds of formats, and only one of them knows %zu. This is the one in use

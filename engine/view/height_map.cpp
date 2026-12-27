@@ -42,13 +42,22 @@ const Props::Beam* beam_of(const Corner* corners, const std::vector<Props::Beam>
     return found == beams.end() ? nullptr : &*found;
 }
 
+// Whether it is one of the bars of a cell. Below them lies a sill of stones.
+bool is_of_bars(const Corner* corners, const std::vector<Props::Beam>& bars) {
+    const auto across = std::minmax({corners[0].x, corners[1].x, corners[2].x, corners[3].x}), down = std::minmax({corners[0].y, corners[1].y, corners[2].y, corners[3].y});
+    const float high = std::max({corners[0].z, corners[1].z, corners[2].z, corners[3].z});
+    return std::any_of(bars.begin(), bars.end(), [&](const Props::Beam& one) {
+        return high > one.low && across.first >= one.left && across.second <= one.right && down.first >= one.back && down.second <= one.front;
+    });
+}
+
 }  // namespace
 
 HeightMap::HeightMap(const Rectangle& room, float level)
     : width(static_cast<int>(room.right - room.left)), height(static_cast<int>(room.bottom - room.top)), x(room.left), y(room.top), floor(level),
       rises(static_cast<size_t>(width) * static_cast<size_t>(height)) {}
 
-void HeightMap::add(const Corner* corners, size_t quads, Sort sort, const std::vector<Props::Beam>& beams) {
+void HeightMap::add(const Corner* corners, size_t quads, Sort sort, const Props* props) {
     if (rises.empty()) return;
     for (size_t quad = 0; quad < quads; quad++, corners += 4) {
         if (sort == kBodies && !throws_shade(corners[0].colour)) continue;
@@ -70,7 +79,8 @@ void HeightMap::add(const Corner* corners, size_t quads, Sort sort, const std::v
         if (part == PlantPart::kWhole) stand_up(all, static_cast<int>(corners[0].colour >> 27) == kCactusPicture);
         if (sort != kRelief) all.bits = kHasFloor | (part == PlantPart::kCrown ? kIsCrown : 0);
         if (sort == kBodies) all.least = kStands;
-        if (const Props::Beam* const beam = sort == kBodies ? beam_of(corners, beams) : nullptr) all.low = beam->low - floor;
+        if (const Props::Beam* const beam = sort == kBodies && props ? beam_of(corners, props->beams) : nullptr) all.low = beam->low - floor;
+        all.is_open = sort == kBodies && props && is_of_bars(corners, props->bars);
         lay(all);
     }
 }
@@ -170,6 +180,7 @@ void HeightMap::lay(const Quad& quad) {
         under.resize(rises.size());
         std::transform(rises.begin(), rises.end(), under.begin(), foot_of);
     }
+    if (quad.is_open && through.empty()) through = rises;
     constexpr float kApart = 0.75f;
     const auto way = [&](int from, int to) { return std::max(std::fabs(at_x[to] - at_x[from]), std::fabs(at_y[to] - at_y[from])); };
     const int across = static_cast<int>(std::max(way(0, 1), way(3, 2)) / kApart) + 1, down = static_cast<int>(std::max(way(0, 3), way(1, 2)) / kApart) + 1;
@@ -186,7 +197,9 @@ void HeightMap::lay(const Quad& quad) {
             }
             const size_t place = static_cast<size_t>(here_y) * static_cast<size_t>(width) + static_cast<size_t>(here_x);
             const float rise = std::clamp(z0 + z1 * a, 0.0f, kTallest);
-            rises[place] = std::max(rises[place], static_cast<int16_t>((static_cast<int>(rise * kSteps) & ~kBits) | (rise > quad.least ? quad.bits : 0)));
+            const int16_t code = static_cast<int16_t>((static_cast<int>(rise * kSteps) & ~kBits) | (rise > quad.least ? quad.bits : 0));
+            rises[place] = std::max(rises[place], code);
+            if (!quad.is_open && !through.empty()) through[place] = std::max(through[place], code);
             if (under.empty()) continue;
             const float low = quad.middle > 0 ? std::clamp(quad.middle - (rise - quad.middle) * kDeeper, 0.0f, rise) : quad.low;
             under[place] = std::min(under[place], static_cast<int16_t>(low * kSteps));
@@ -195,15 +208,17 @@ void HeightMap::lay(const Quad& quad) {
     any = true;
 }
 
-int HeightMap::rise_at(double at_x, double at_y) const {
+int HeightMap::rise_at(const std::vector<int16_t>& from, double at_x, double at_y) const {
     const int column = static_cast<int>(std::floor(at_x - static_cast<double>(x))), row = static_cast<int>(std::floor(at_y - static_cast<double>(y)));
-    if (column < 0 || row < 0 || column >= width || row >= height || rises.empty()) return 0;
-    return rises[static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column)];
+    if (column < 0 || row < 0 || column >= width || row >= height || from.empty()) return 0;
+    return from[static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column)];
 }
 
-float HeightMap::at(double at_x, double at_y) const { return static_cast<float>(rise_at(at_x, at_y)) / kSteps; }
+float HeightMap::at(double at_x, double at_y) const { return static_cast<float>(rise_at(rises, at_x, at_y)) / kSteps; }
 
-bool HeightMap::has_scenery(double at_x, double at_y) const { return rise_at(at_x, at_y) & kHasFloor; }
+float HeightMap::for_lamps_at(double at_x, double at_y) const { return static_cast<float>(rise_at(for_lamps(), at_x, at_y)) / kSteps; }
+
+bool HeightMap::has_scenery(double at_x, double at_y) const { return rise_at(rises, at_x, at_y) & kHasFloor; }
 
 uint64_t HeightMap::sum() const {
     uint64_t sum = static_cast<uint64_t>(width) << 32 | static_cast<uint32_t>(height);
@@ -262,7 +277,7 @@ void RoomHeights::add(const Props& props) {
         const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
         for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
             const Props::Range range = props.between(static_cast<Props::Group>(group), -kEverywhere, kEverywhere, kind);
-            (is_lower ? lower : upper).add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, kind == Props::kPlants ? HeightMap::kPlants : HeightMap::kBodies, props.beams);
+            (is_lower ? lower : upper).add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, kind == Props::kPlants ? HeightMap::kPlants : HeightMap::kBodies, &props);
         }
     }
 }

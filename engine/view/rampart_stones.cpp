@@ -241,6 +241,7 @@ void blow_open(Part& breach, Part front) {
     constexpr Row kRows[] = {{-9, 8}, {-10, 11}, {-12, 11}, {-12, 13}, {-13, 13}, {-15, 14}, {-16, 15}, {-15, 16}, {-14, 14}, {-13, 14}, {-12, 12},
                              {-11, 11}, {-10, 10}, {-10, 10}, {-9, 10}, {-9, 9}, {-10, 9}, {-10, 10}, {-9, 10}, {-9, 10}, {-10, 11}, {-10, 11}};
     static_assert(kTop + static_cast<int>(std::size(kRows)) == Stones::kFront.height);
+    static_assert(kTop + 2 + Stones::kHoleHigh + 1 == Stones::kFront.height);  // two rows of the slope are only one high
     open_cracks(front, {
         {{206, 11, 0.6}, {202, 14, 1.0}, {205, 18, 1.6}},
         {{190, 20, 1.0}, {186, 18, 0.7}, {183, 19, 0.3}},

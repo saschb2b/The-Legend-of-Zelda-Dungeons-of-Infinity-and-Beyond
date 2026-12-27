@@ -17,7 +17,7 @@ class ThrownLight {
 public:
     ThrownLight(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
-    void open(Quality quality);
+    void open(Quality quality, const Size& part);  // that of the flat pictures
     void close();
     // `shadows` is the canvas that has the light from windows in the lighter qualities.
     void draw(const Frame& frame, const WallMaps& maps, const LampShade& lamps, int shadows);

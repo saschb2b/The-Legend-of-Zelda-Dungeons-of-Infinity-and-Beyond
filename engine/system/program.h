@@ -42,6 +42,9 @@ int run(Program& program);
 // Tells the page around the program in the browser that the game is there now: calls Module.onOpened, if the page has it.
 void tell_opened();
 
+// Whether that page still loads the original game, while the program is there already and gets ready for it: Module.isLoading, if the page has it.
+bool page_is_loading();
+
 // The same with plain functions.
 int run(void* program, bool (*frame)(void* program), int (*stop)(void* program));
 

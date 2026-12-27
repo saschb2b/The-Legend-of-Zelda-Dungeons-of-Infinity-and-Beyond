@@ -11,6 +11,10 @@ tour.py --touch 3               with a finger on the buttons of a phone instead 
                                 --touch 3:0:141:0:102 --size 1170x2532 one that is held upright and has a notch
 tour.py --touch 3 --glass pad:150   the same with buttons that somebody has chosen: the D-pad (pad) or the stick, and their size in percent.
                                 Without it they are as a new player has them, and so is the size with "--glass stick" alone
+tour.py taps --more --every 2   as a slow device shows it: only every 2nd step has a picture, and a finger waits a little longer. Not for all walks: the
+                                game throws other dice then, and the numbers of what the statistics are told are others, too
+tour.py --more --one-picture-in 10   for a slow program, as one with the sanitizers: all as always, but the graphics chip draws only one picture of ten
+tour.py --jobs 4                so many walks at once, for a computer that has nothing else to do
 tour.py --list                  the walks and their pictures
 
 A walk is a line of words, one after the other:
@@ -20,7 +24,7 @@ A walk is a line of words, one after the other:
   ESCAPE CTRL   a key: also ALT, ENTER, SHIFT, TAB, SPACE, BACK, F1, PGUP, PGDN, M, Z, the arrows as UP, DOWN, LEFT and RIGHT, and every letter as w or k.
                 A walk with nothing but keys has no gamepad beside them
   110,197       a finger on this place of a page, in its units (docs/MENUS.md). 60,180>60,90~20 slides from there to the second one in 20 steps, and
-                60,180>60,90~20@name takes a picture before it leaves
+                60,180>60,90~20@name takes a picture before it leaves, and 60,180>60,90~20=text_here or ~20@name=text_here asks then
   OFF~40        the gamepad is switched off for so many steps
   TAP           a finger on the picture, where no button is. A gamepad presses A
   +40           waits so many steps
@@ -39,13 +43,14 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'engine/tools'), str(ROOT / 'engine/tests')]
 from bad_server import BadServer  # noqa: E402
-from scene import NEEDS_EVERY_PICTURE, every_picture, film, options, sheet  # noqa: E402
+from scene import NEEDS_EVERY_PICTURE, every_picture, fill_memory, film, last_words, options, sheet  # noqa: E402
 
 BUTTONS = {'B': 0, 'A': 1, 'TAP': 1, 'X': 2, 'Y': 3, 'L': 4, 'R': 5, 'SELECT': 8, 'START': 9, 'STATUS': 11, 'up': 12, 'down': 13, 'left': 14, 'right': 15, 'OFF': 16}
 KEYS = {'BACK': 8, 'TAB': 9, 'ENTER': 13, 'ESCAPE': 27, 'SPACE': 32, 'PGUP': 33, 'PGDN': 34, 'LEFT': 37, 'UP': 38, 'RIGHT': 39, 'DOWN': 40, 'M': 77, 'Z': 90, 'F1': 112,
@@ -58,9 +63,11 @@ def play(character, floor):
 
 
 # Walks that are another one in the flat view, or none. Chance builds other floors there
-FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'lost': 'lost-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
-        'keys': 'keys-flat', 'ways': 'ways-flat', 'two-hands': 'two-hands-flat', 'one-hand': 'one-hand-flat', 'taps-display': None,
+FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
+        'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None,
         'evening': None, 'hints': None}
+# And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
+HIGH = {'items': 'items-high', 'items-early': None}
 # Walks that are nothing for a finger: "Status" is on the glass itself, so no hint names it, and "Pause" is not there while the bag is open
 NOT_TOUCH = {'hints', 'ways', 'ways-flat', 'hurry', 'hurry-flat'}
 HURRY = '''START&SELECT +12 =inventory_page_1_cell_0_in SELECT +2 B +2 START +12 =playing B +2 B +2 SELECT +12 =pause_row_0 down~50 =pause_row_1 B&A +12 =playing
@@ -79,7 +86,14 @@ HANDS = '''=Room {begin} =menu_home_row_0 =signs_J_K_L_TAB,_ENTER_ESC; {down} =r
         {bag} +8 =inventory_page_1_cell_0 {right} =cell_1 {after} =page_2 {before} =page_1 @bag {bag} +10 =playing ENTER +8 =inventory {no} +10 =playing ENTER +8 {yes} =action_0 {no} ESCAPE +10 =playing
         {map} +10 =map {map} +10 =playing {status} +10 =playing {status} +10 =playing ESCAPE +8 =pause_row_0 {down} =row_1 {yes} =pause_options {after} =options_Display {before} =options_Game {no} =pause_row_1 {no} +10 =playing
         [save 4] +320 =playing {down}~4 {right}~80 +20 {act} +60 =dialogue_asks_0 @question {asked} +20 =playing {act} +60 {right} {left} {act} +90 =saved_row_0 @saved {yes} +20 =playing'''
-def NO_LIFT(walk): return walk.replace('_lift;', ';').replace('_throw;', ';')  # the flat view has no hint for that
+
+
+def stairs(number, right):
+    """Stairs so many pixels to the right of Link, from his feet down over the lower edge of the picture"""
+    large = {'image_xscale': 3, 'image_yscale': 8, 'IsStairs': 1}
+    return f'[spawn oWall {right} 70 Way {number}] ' + ' '.join(f'[set oWall:Way={number} {name} {value}]' for name, value in large.items())
+
+
 # On the glass the options say first how one moves there, how large and how clear the buttons are. Who comes back stands on the row from before
 def ON_GLASS(walk):
     walk = walk.replace('=options_Controls_row_0 A', '=options_Controls_row_0 down*3 A', 1)
@@ -99,7 +113,8 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
         SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
         [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
-# name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, how it begins, the walk)
+# name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, 'new' for a start without any option as well,
+# how it begins, the walk)
 WALKS = {
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
@@ -142,12 +157,23 @@ WALKS = {
         < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
         up~40 +30 START +8 =inventory_page_1_cell_0 +50 @items B +24 Y +10 =map +60 @map B +24 SELECT +8 =pause_row_0 +50 @pause down +14 A =pause_options_Game +30 R =options_Display +50 @options B +20
         down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =Room +540 >'''),
+    # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
+    # that one. For a film: tour.py first-touch --film
+    'first-touch': ('new', ('1 state', 800), '''
+        < +60 =Room @title A +2 =menu_first +10 @leaves +70 @flies +200 =playing @forest up~30 =facing_up_state_1 +20 > SELECT +8 =pause_row_0 up up A down A +80 =Room
+        A =menu_home_row_0_New_adventure_as_Link @home A =menu_setup_row_3_with_0-0-000000000000'''),
+    # Whoever touches the picture before the place is there, and goes on doing that
+    'first-hurry': ('new', ('1 state', 46), '''=Room TAP +2 =menu_first TAP +4 TAP +4 TAP +60 TAP +60 =playing up~30 =facing_up_state_1'''),
+    'first-keys': ('new', ('1 state', 100), '''=Room ENTER +2 =menu_first +60 k +60 =playing UP~30 =facing_up_state_1 ESCAPE +8 =pause_row_0 UP*2 ENTER DOWN ENTER +80 =Room SPACE =menu_home_row_0_New'''),
+    # Somebody has been there: without a player, but with an option that they have chosen
+    'first-option': (None, ('1 state', 100), '''=Room A +2 =menu_home_row_0_New_adventure'''),
     # Deletes one, renames one
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
     'options': ('book', MENU, '''
-        up up A =options_Game_row_0 @game down @game-title down @game-seasons A @game-seasons-on A R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
+        up up A =options_Game_row_0 @game down @game-title down @game-seasons A @game-seasons-on A
+        down =Game_row_3_at_1 @game-lantern A =Game_row_3_at_0 @game-lantern-off X down A =Game_row_3_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
         up @display-window A @display-full A down*3 =Display_row_0 down @display-quality right @display-quality-low left
         down @display-blur left left right right down @display-pixels down @display-integer down @display-gore
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
@@ -156,7 +182,7 @@ WALKS = {
         =menu_options B =menu_home'''),
     # The AppImage on a computer that has a list of apps (docs/PLATFORMS.md, listed() below): Off takes the game out, and "Defaults" puts it back
     'app-list': ('book', MENU, '''
-        up up A =options_Game_row_0 down*3 =Game_row_3 @listed A @not-listed A left +20 X down =asks_row_1 A =options_Game_row_3 @defaults B =menu_home'''),
+        up up A =options_Game_row_0 down*4 =Game_row_4 @listed A @not-listed A left +20 X down =asks_row_1 A =options_Game_row_4 @defaults B =menu_home'''),
     # The journey that shows how fast the game runs here (NovaBench.gml): all of it and its page, then one that ends in the middle, and an adventure.
     # The statistics are told of the adventure alone (TOLD)
     'benchmark': (None, MENU, '''
@@ -165,23 +191,40 @@ WALKS = {
     # The question before the first menu (docs/STATISTICS.md): what is sent, then Yes, and in the options No. Only walks with this name are asked
     'statistics': (None, MENU, '''
         =menu_statistics_row_0 @question right =row_1 @yes down =row_2 @list A =statistics_list_0 @sent R =list_1 @not-sent R =list_1 L =list_0 A =list_1 A =statistics_row_2 up =row_0 down A B =row_2 up right =row_1
-        A =menu_home_row_0 up up A =options_Game_row_0 down*3 =Game_row_3 @on A =options_Game_statistics_row_1 @again left =row_0 A =options_Game_row_3 @off A =statistics_row_0 right B =options_Game_row_3 B =menu_home'''),
-    'statistics-back': (None, MENU, '''=menu_statistics_row_0 right =row_1 B =menu_home_row_0 up up A down*3 =options_Game_row_3 @off A =statistics_row_0'''),
+        A =menu_home_row_0 up up A =options_Game_row_0 down*4 =Game_row_4 @on A =options_Game_statistics_row_1 @again left =row_0 A =options_Game_row_4 @off A =statistics_row_0 right B =options_Game_row_4 B =menu_home'''),
+    'statistics-back': (None, MENU, '''=menu_statistics_row_0 right =row_1 B =menu_home_row_0 up up A down*4 =options_Game_row_4 @off A =statistics_row_0'''),
     # Anything leads on from the title, and whoever goes on pressing has not read the question yet
     'statistics-title': (None, ('1 state', 100), '''=Room X =menu_statistics_row_0 right&A B =menu_statistics_row_0 +20 right =row_1 left =row_0 A =menu_home_row_0'''),
     'statistics-tapped': (None, MENU, '''=menu_statistics_row_0 200,202 =statistics_list_0 351,28 =list_1 292,28 =list_0 200,100 =list_1 200,100 =statistics_row_2 270,177 =menu_home_row_0
-        110,171 =options_Game_row_0 110,123 =options_Game_row_3 110,123 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_3 @off'''),
-    # What the statistics are told of all that (TOLD): an adventure that ends at once, one with a tent, and the way back into it
+        110,171 =options_Game_row_0 110,145 =options_Game_row_4 110,145 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_4 @off'''),
+    # At the very first start the question comes after the adventure, and what there was to tell has waited for it (TOLD). A No deletes that, and whoever ends the
+    # program before is asked at the next start, which sends what the first one has left before its own
+    'statistics-first': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up up A down A +80 =Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New
+        [hold told-6] B +4 =Room +60 A =menu_home_row_0_New'''),
+    'statistics-first-no': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up up A down A +80 =Room A =menu_statistics_row_0 +30 A =menu_home_row_0_New +100
+        A A +300 =playing [floor 1] +260 =playing'''),
+    'statistics-ended': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing [floor 1] +260 =playing'''),
+    'statistics-later': ('statistics-ended', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New [hold told-6] A =menu_setup_row_3 +60 [hold told-8]'''),
+    'statistics-quit': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up =pause_row_5 A down A +60'''),
+    'statistics-quit-later': ('statistics-quit', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New [hold told-5] A =menu_setup_row_3 +60 [hold told-7]'''),
+    # Whoever starts over at once is not asked in between. Whoever has answered is not asked again, neither at the next title nor at the next start
+    'statistics-over': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing [call HealthAdd -30] +150 A +60 =over_row_0 A +400 =playing [call HealthAdd -30] +150 A +60 =over_row_0 down A +120 =Room
+        A =menu_statistics_row_0 @asks +30 A =menu_home_row_0_New @home B +4 =Room +60 A =menu_home_row_0_New'''),
+    'statistics-over-later': ('statistics-over', ('1 state', 100), '''=Room A =menu_home_row_0_New'''),
+    # What the statistics are told of all that (TOLD): an adventure that ends at once, one with a tent, and the way back into it. They only speak while a
+    # page is there, and not again within 20 seconds. There the game stands still until all of it has been heard.
     'statistics-told': (None, MENU, '''
-        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 A +400 =playing [floor 1] +260 =playing [room 3] +20 [call HealthAdd -3.75] [spawn oEnemy_Soldier_Simple 0 4] +800 =state_4
-        down A +200 =Room A +60 =home_row_0_New A A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
-        A +300 =playing [floor 5] +300 =playing SELECT +8 =pause_row_0 up up up A down A +80 =floor_0'''),
+        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [floor 1] +260 =playing [room 3] +20 [call HealthAdd -3.75] [spawn oEnemy_Soldier_Simple 0 4] +800 =state_4
+        down A +200 =Room A +59 [hold told-9] =home_row_0_New A A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
+        A +300 =playing [floor 5] +300 =playing SELECT +8 =pause_row_0 +40 [hold told-20] up up up A down A +80 =floor_0'''),
+    # Keys lead to the menu, and the gamepad begins the adventure
+    'statistics-hands': (None, ('1 state', 100), '''=Room ENTER =menu_statistics_row_0 +30 RIGHT ENTER =menu_home_row_0 +30 A =menu_setup_row_3 [hold told-2] A +399 =playing'''),
     # Machines, a shop, and two bosses
     'statistics-rest': (None, MENU, '''
-        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 A +400 =playing [safe] [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
+        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [safe] [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
         [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1
         [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 A +100 =state_28 A +20 X +300 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
-        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room'''
+        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room [hold told-26]'''
         .replace('TALK', 'B +50 A +50 ' * 5).replace('END', 'B +100 A +100 ' * 8)),
     # Somebody who looks for a new version three times. Versions says what comes. The steps of this walk take as long as those of a player
     'updates': ('book', MENU, '''
@@ -221,14 +264,14 @@ WALKS = {
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
         365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
-    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. These five are only played when one asks for them
+    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. These seven are only played when one asks for them
     'taps-phone': ('book', MENU, '''
         +20 @home 80,165 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,128 =Display_row_2_at_5 @marked 60,167>60,89~24 +20 =Display_row_2_at_5 @pulled 60,128 =Display_row_5_at_1 @below
         60,190>60,60~8 +40 =Display_row_5_at_1 @thrown 60,196 =Display_row_8_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_8_at_0 @first 60,89 =Display_row_1_at_3 218,89 =Display_row_1_at_4
         218,167>218,120~20 +20 =Display_row_1_at_4 down =Display_row_2_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
-        151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
-        60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
+        151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
+        60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged=Controls_row_2_at_0_over_the_title =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
         60,167 =Controls_row_3 60,167 =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
         425,-16 =options_Controls_row_3 425,-16 =menu_home_row_3 80,128 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 425,-16 =menu_home_row_2
         80,91 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
@@ -248,6 +291,10 @@ WALKS = {
     'taps-phone-answers-flat': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 200,207>139,207~20 =dialogue_asks_0 351,230 +20 =playing
         A +60 =dialogue_asks_0 168,190 +20 =playing A +60 =dialogue_asks_0 222,222 +20 =playing =rupees_347 A +60 =dialogue_asks_0 109,222 +200 =rupees_267
         [room 3] [clear] +20 [place 128 120] [face down] +20 [call HealthAdd -30] +800 =over_row_0 @over 120,195>120,120~20 =over_row_0 270,181 +120 =Room A +20 =menu_home'''),
+    # The sign at a thing does what it says, and stays for whoever uses it
+    'taps-phone-sign': (None, play(0, 1), '''[room 8] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_lift; @lift 199,41 +40 =hints_throw; @held 200,117 +60 =hints_none; [room 9] [clear] +20 [beside oPot 0 16] [face up]
+        +14 =hints_lift; 286,41 +40 =hints_throw; 286,117 +60 [room 1] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_lift; @stays 286,41 +40 =hints_throw; A +60 =hints_none;'''),
+    'taps-phone-sign-flat': (None, play(0, 1), '''[room 8] [clear] +20 [beside oPot 0 16] [face up] +14 =hints_lift; @lift 356,245 +40 =hints_throw; @held 356,245 +60 =hints_none;'''),
     # What one reads in a shop, at a machine and at the tent, what that asks, chess, and what comes after "Game Over". A finger that slides away from an answer, or
     # comes to it from somewhere else, has said nothing
     'taps-answers': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 262,213>196,213~20 =dialogue_asks_0 196,213>196,150~20 =dialogue_asks_0 196,150>262,213~20 =dialogue_asks_0
@@ -266,7 +313,8 @@ WALKS = {
     # The pause menu over a game
     'pause': (None, play(1, 6), THINGS + '''[give Bow] [set oHUD BossesDefeated 2] [set global Time_PlayingTotalSaved 2520000000] [set global StartingGear 4] [room 3] [clear] +20
         SELECT +8 =pause_row_0 @pause down @options-row down @controls-row down @start-over-row down @title-row down @desktop-row
-        up up A =asks_row_0 @start-over A down A @quit-title B down A @quit-desktop B up*4 A =pause_options_Game @options R @display right @display-flat right @display-hd B =pause_row_1
+        up up A =asks_row_0 @start-over A down A @quit-title B down A @quit-desktop B up*4 A =pause_options_Game @options down*3 =Game_row_3_at_1 A =Game_row_3_at_0 @lantern-off A =Game_row_3_at_1
+        R @display right @display-flat right @display-hd B =pause_row_1
         down A =options_Controls_buttons @buttons B =pause_row_2 B +10 =playing @playing'''),
     # The two ways out of a game that end it
     'leave': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 down*3 A down =asks_row_1 A +200 =playing @again SELECT +8 up up =row_4 A down A +80 =Room @title'''),
@@ -290,6 +338,9 @@ WALKS = {
         right A right =action_1 A +12 @used down =cell_7 @items-empty right right =cell_9 right =cell_9
         down =page_2_cell_3 @bag-pendants left =cell_2 @bag-food left =cell_1 @bag-treasure up =page_3_cell_3 up right A =action_0 @treasure-gem right =action_1 B down down =page_2_cell_2 left left left =page_0_cell_5 @gear-quiver
         up up left =page_0_cell_0 @gear-sword A =page_0_cell_0 down @gear-tunic right right =page_1_cell_5 L =page_0 L =page_5 @pendants A =action_0 @pendant-keep right =action_2 B R =page_0 R =page_1 B +10 =playing'''),
+    'items-high': (None, play(0, 6), MANY_THINGS + '''
+        START +8 =inventory_page_1_cell_0 @items right*4 =cell_4 down =cell_9 down =page_2_cell_3 @bag-pendants up =page_5_cell_2 down =page_2_cell_3 left*2 =cell_1 up =page_3_cell_3 up =cell_0
+        up =page_0_cell_2 @gear-tunic right =cell_3 left*2 =cell_1 down =page_3_cell_0 @treasure B +10 =playing'''),
     # With "Item" on Back, and then with "Inventory" on Confirm
     'items-third': (None, play(0, 6), MANY_THINGS + '''
         SELECT +8 =pause_row_0 down down A =buttons_row_1 down A =waits +30 B +10 =says_Item_changed B =pause_row_2 B +10 =playing
@@ -349,15 +400,16 @@ WALKS = {
     # The controller goes: before anybody has used it, while he stands there, has a pot in his hands or is between two rooms, in the pause menu, and
     # while he is asked something
     'lost': (None, play(0, 1), LOST),
-    'lost-flat': (None, play(0, 1), LOST.replace('_throw', '')),  # there no hint says what he can do with the pot
-    # "Status" makes way for doors, stairs and holes: to the other side, or it goes. What looks like a wall stays a secret
-    'ways': (None, play(0, 4), '''[room 5] [clear] +40 =hints_status; [room 7] [clear] +40 =hints_status_left; @left [room 17] [clear] +40 =hints_none; @away'''),
+    # "Status" makes way for doors, stairs and holes: to the other side, or it goes. What looks like a wall stays a secret. Where it stands and how large
+    # it is beside the picture depends on the window, so it may just miss the doors that are there. These stairs lie right behind its places
+    'ways': (None, play(0, 4), f'''[room 5] [clear] +40 =hints_status; [room 7] [clear] {stairs(1, 96)} +40 =hints_status_left; @left
+        [room 17] [clear] {stairs(2, 96)} {stairs(3, -104)} +40 =hints_none; @away'''),
     'ways-flat': (None, play(0, 4), '''[room 5] [clear] +40 =hints_status; [room 1] [clear] +40 =hints_status_left; @left'''),
     # What he gets lies on X, as long as nothing else does. The last bomb and "Drop" leave it empty again. A coupon does nothing there. Whoever presses A
     # twice on the thing in his hand, or on one that he can only drop, loses nothing
     'hand': (None, play(0, 6), '''[room 3] [clear] +20 [give Sword 1] [give Coupon] START +8 =in_hand_-1 B +10 [give Bombs 0 1] [give Boomerang] +10 X +200 START +8 =in_hand_-1 B +10 [give Hookshot] START +8 =cell_0_in_hand_7_offers_equip_drop
         right right =cell_2_in_hand_7_offers_drop A =cell_2_action_0 @hookshot A =cell_2_in_hand_7_offers_drop A =action_0 B =cell_2_in_hand_7_offers_drop A right =action_2 A +12 =in_hand_-1 B +10
-        [give Bombs 0 1] START +8 =in_hand_7 B +10 =playing
+        [give Bombs 0 1] START +8 =in_hand_7 B +10 =playing @one-bomb
         [give Ring 2] START +8 right*3 =cell_3_in_hand_7_offers_equip_drop B +10 [give Magic 0 40] START +8 right*3 =cell_3_in_hand_7_offers_equip_use_drop X =cell_3_in_hand_8_offers_use_drop A =action_0 @ring A B +10 =playing
         [give Compass] START +8 right*4 =cell_4_in_hand_8_offers_drop A =cell_4_action_0 @compass A =cell_4_in_hand_8_offers_drop B +10 =playing'''),
     # Somebody changes from the controller to keys, to another controller or to a finger. The first press there does one thing, and an open message shows the new buttons
@@ -391,9 +443,7 @@ WALKS = {
         SELECT +8 up up A down A +80 =Room A =home_row_0_Continue up A +10 =asks_row_0 down =asks_row_1 @lost'''),
     # The first room and what comes in it, with the keys for two hands alone, and with those of the original alone. The signs follow the hand that walks
     'two-hands': (None, ('1 state', 100), HANDS.format(**TWO_HANDS)),
-    'two-hands-flat': (None, ('1 state', 100), NO_LIFT(HANDS.format(**TWO_HANDS))),
     'one-hand': (None, ('1 state', 100), HANDS.format(**ONE_HAND)),
-    'one-hand-flat': (None, ('1 state', 100), NO_LIFT(HANDS.format(**ONE_HAND))),
     # Each of the two keys of an action can be changed. One that is in use swaps, or moves over if the other action keeps one. K confirms no more once it turns a leaf
     'keyboard': (None, MENU, '''
         w w k =options_Game_row_0 e e e =options_Controls_row_0 s @keyboard k =buttons_row_1_says @first d =row_1_second a a =row_1_second k =waits @waiting +30 i +10 =says_Up_changed._Inventory_took_its_old_key.
@@ -427,23 +477,41 @@ RUNS = {
 }
 WALKS.update({f'{version.removeprefix("3.0.0-").replace(".", "-")}-{run}': (f'{version}/{run}', MENU, walk) for version in VERSIONS for run, walk in RUNS.items()})
 # What a stand-in for Umami has to hear in these walks, see docs/STATISTICS.md. The stage takes the stairs of a tent, so it comes before every floor
+BEGINS = '''
+        /title
+        /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
+        /floor/00-forest'''
 TOLD = {
+    'statistics-first': BEGINS + '''
+        /floor/00-forest leave to=title minutes=1
+        /title''',
+    'statistics-first-no': '',
+    'statistics-later': BEGINS + '''
+        /tent
+        /floor/01-castle
+        /title
+        /title start days=today adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5''',
+    'statistics-quit-later': BEGINS + '''
+        /floor/00-forest leave to=desktop minutes=1
+        /title
+        /title start days=today adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5''',
     'benchmark': '''
         /title
-        /title start days=never adventures=0 control=PAD picture=VIEW blur=5 vibration=5
-        /title adventure hero=link bonus=none challenges=hero level=0
+        /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
         /floor/00-forest''',
     'statistics-told': '''
         /title
-        /title start days=never adventures=0 control=PAD picture=VIEW blur=5 vibration=5
-        /title adventure hero=link bonus=none challenges=hero level=0
+        /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
         /floor/00-forest
         /tent
         /floor/01-castle
         /floor/01-castle death by=soldier-simple minutes=1 hearts=4 bosses=0
         /floor/01-castle pace fps=60 lowest=60 longest=20 minutes=1
         /title
-        /title adventure hero=link bonus=none challenges=hero level=0
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
         /floor/00-forest
         /floor/03-prison
         /tent
@@ -456,10 +524,15 @@ TOLD = {
         /floor/05-sewers
         /floor/05-sewers leave to=again minutes=1
         /floor/00-forest''',
+    'statistics-hands': '''
+        /title
+        /title start days=never adventures=0 before=unknown control=keys picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
+        /floor/00-forest''',
     'statistics-rest': '''
         /title
-        /title start days=never adventures=0 control=PAD picture=VIEW blur=5 vibration=5
-        /title adventure hero=link bonus=none challenges=hero level=0
+        /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5
+        /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
         /floor/00-forest
         /tent
         /floor/06-village
@@ -483,9 +556,11 @@ TOLD = {
         /floor/13-agahnim victory hero=link challenges=hero level=0 minutes=2 helped=False
         /floor/13-agahnim pace fps=60 lowest=60 longest=20 minutes=2
         /title'''}
+TIMES = {('start', 'seconds'), ('start', 'shaders'), ('start', 'drawn')}  # another one each time
 EVENT = {'website', 'hostname', 'url', 'title', 'tag', 'browser', 'os', 'device', 'screen', 'language', 'name', 'data', 'timestamp'}  # all that one may have
 PRESS = 3  # steps that a button is held
 PACE = 8   # steps from one press to the next
+HINTS = (375, 241)  # where the strip of hints ends on a page, and its middle
 REST = 26  # steps until a picture
 
 
@@ -597,7 +672,13 @@ def listed(folder, told):
     return []
 
 
-def read(text, at):
+def rest_of(more):
+    """The steps from one touch of a finger to the next. Where a picture only comes after every N steps (--every), as on a slow device, a page comes later,
+    and in its first quarter of a second it hears no finger."""
+    return 2 * PACE + 4 * (int(more[more.index('--every') + 1]) - 1 if '--every' in more else 0)
+
+
+def read(text, at, rest=2 * PACE):
     """The presses, stage commands, pictures and answers of a walk, the first and last step of a film, and how long it is."""
     presses, commands, pictures, answers = [], [], {}, []  # a press of a finger has its place as its name
     first, last = at, 0
@@ -620,12 +701,17 @@ def read(text, at):
         elif word == '>':
             last = at
         elif ',' in word:
+            word, _, asked = word.partition('=')
             word, _, picture = word.partition('@')
             places, _, held = word.partition('~')
             presses.append((at, tuple(map(float, re.split('[,>]', places))), at + int(held or PRESS)))
+            leaves = presses[-1][2]
             if picture:
-                pictures[picture] = presses[-1][2] - 1
-            at += 2 * PACE + int(held or 0)
+                pictures[picture] = leaves - 1
+            if asked:
+                commands.append(f'{leaves - 1} state')
+                answers.append((leaves - 1, asked.replace('_', ' ')))
+            at += rest + int(held or 0)
         else:
             names, times, held = re.fullmatch(r'([^*~]+)(?:\*(\d+))?(?:~(\d+))?', word).groups()
             for _ in range(int(times or 1)):
@@ -635,31 +721,69 @@ def read(text, at):
     return presses, commands, pictures, answers, (first, last or at), at + 10
 
 
-def start(given, saves, steps, commands):
+def start(given, saves, steps, commands, is_new=False):
     """The beginning of the call that plays so many steps with these commands for the stage. On 25 December the game throws more dice for its pots
-    and treasures, and everything would lie elsewhere, so it is always another day."""
+    and treasures, and everything would lie elsewhere, so it is always a day without a look of its own, or the one that --day names. In a new start, and
+    in the next one after it, there are no options but those that the player has chosen, so the stage says how the game is shown."""
     saves.mkdir(parents=True, exist_ok=True)
-    (saves / 'nova-stage.txt').write_text('\n'.join(['1 set global NovaSeasons 0', *commands]) + '\n')
+    chosen = [f'1 set global NovaHDView {int(given.quality > 0)}', f'1 set global NovaHDQuality {given.quality}'] if is_new else []
+    (saves / 'nova-stage.txt').write_text('\n'.join([f'1 day {given.day.replace("-", " ")}' if given.day else '1 set global NovaSeasons 0', *chosen, *commands]) + '\n')
     way, _, size = given.glass.partition(':')
-    chosen = [f'TouchStick="{int(way == "stick")}"'] + ([f'TouchSize="{size}"'] if size else [])
-    glass = '\r\n'.join(['[Controls]', *chosen, '']) if way else ''
-    (saves / 'options.ini').write_text(options(given.quality, 5) + glass)
+    buttons = [f'TouchStick="{int(way == "stick")}"'] + ([f'TouchSize="{size}"'] if size else [])
+    glass = '\r\n'.join(['[Controls]', *buttons, '']) if way else ''
+    if not is_new:
+        (saves / 'options.ini').write_text(options(given.quality, 5) + glass)
     call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
             '--seed', '6', '--screen', given.size, '--steps', str(steps), *given.more]
     return call + (['--touch', given.touch] if given.touch else [])
 
 
-def play_and_listen(call, data):
-    done = subprocess.run([*call, str(data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    return done.returncode, done.stdout
+def play_and_listen(call, data, meanwhile=None):
+    """The exit code of the program, what it said, and the number of its group of processes. `meanwhile` is called with the program while it runs."""
+    with subprocess.Popen([*call, str(data)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True) as program:
+        if meanwhile:
+            threading.Thread(target=meanwhile, args=(program,)).start()
+        told, _ = program.communicate()
+    return program.returncode, told, program.pid
+
+
+def still_runs(group):
+    """Whether anything of this group of processes is still at work."""
+    try:
+        os.killpg(group, 0)
+    except OSError:
+        return False
+    return True
+
+
+def told_to(server):
+    """All events that this server has heard of"""
+    return [one['payload'] for _, _, text in [*server.sent] for one in json.loads(text)]
+
+
+def say_what_came(server, saves, program):
+    """Writes a file told-N when so many events have come and their loader has ended. A walk waits for it with [hold told-N]: in its few steps after a
+    report a busy PC might not even have started the loader, and that one ends with the game. A game that stands still doesn't ask for a loader that
+    has ended, so the system goes on listing that one, as one that is neither at work nor asleep."""
+    known = 0
+    while program.poll() is None:
+        count = len(told_to(server))
+        if count > known and subprocess.run(['pgrep', '-g', str(program.pid), '-r', 'D,R,S', 'curl|wget'], stdout=subprocess.DEVNULL).returncode:
+            for number in range(known + 1, count + 1):
+                (saves / f'told-{number}').touch()
+            known = count
+        time.sleep(0.05)
 
 
 def fingers(given, folder):
     """Where a finger beside all buttons lies on this touch screen, in pixels of the window (`TAP`), and a page, and how large its units are (`page`). The
     game's part of it has 16:9 and lies in its middle. An upright window gives it 4:3, the buttons are below it, and both together lie there, or below a
     notch. The program itself finds the buttons."""
-    _, told = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
-    x, y, unit = map(float, re.search(r'\[stage\] 30 .*page ([-\d.]+) ([-\d.]+) ([-\d.]+)', told).groups())
+    code, told, _ = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
+    page = re.search(r'\[stage\] 30 .*page ([-\d.]+) ([-\d.]+) ([-\d.]+)', told)
+    if not page:
+        sys.exit('\n  '.join([f'the title does not say where its page is, the program ended with {code}', *last_words(told.splitlines(), 12)]))
+    x, y, unit = map(float, page.groups())
     width, height = map(int, given.size.split('x'))
     left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
     if height >= width:
@@ -670,20 +794,26 @@ def fingers(given, folder):
     return {'page': (left + x, top + y, unit), 'TAP': f'{round(width / 2)}:{round(height / 3)}'}
 
 
-def listen(given, server, wanted):
-    """What the statistics have sent to this server, compared with what they should. The last of it comes when the program has ended already."""
+def on_page(place, unit):
+    """This place of a finger for a page whose units have so many pixels. The letters of hints have whole ones (NovaHint_Pixels), so beside the page
+    their strip is larger or smaller than at 640x480, where the walks were written."""
+    letters = max(1, round(unit * 0.95)) / unit / (2 / 1.6)
+    return [HINTS[0] - (HINTS[0] - x) * letters if i == 0 and y == HINTS[1] else z for x, y in zip(place[::2], place[1::2]) for i, z in enumerate((x, y))]
+
+
+def listen(given, server, wanted, group):
+    """What the statistics have sent to this server, compared with what they should. What is said last has a loader of its own, which goes on when the
+    game has ended (system/download_program.cpp). Nothing is judged before that has come to its end, too. By itself it gives up within a minute."""
     view = ('flat', 'low', 'medium', 'high', 'best')[given.quality]
     hands = ('touch-pad' if given.glass.startswith('pad') else 'touch-stick') if given.touch else 'nintendo'
     wanted = [line.strip().replace('PAD', hands).replace('VIEW', view) for line in wanted.strip().splitlines()]
-    for _ in range(30):
-        events = [one['payload'] for _, _, text in server.sent for one in json.loads(text)]
-        if len(events) >= len(wanted):
-            break
-        time.sleep(0.1)
-    lines, mistakes = [], []
+    end = time.monotonic() + 60
+    while still_runs(group) and time.monotonic() < end:
+        time.sleep(0.05)
+    events, lines, mistakes = told_to(server), [], []
     for event in events:
         place, _, seen_as = event['url'].partition('?view=')
-        said = [f'{name}={value:g}' if type(value) is float else f'{name}={value}' for name, value in event.get('data', {}).items() if (event['name'], name) != ('start', 'seconds')]
+        said = [f'{name}={value:g}' if type(value) is float else f'{name}={value}' for name, value in event.get('data', {}).items() if (event['name'], name) not in TIMES]
         line = ' '.join([place, *([event['name']] if 'name' in event else []), *said])
         lines.append(re.sub('(?<=game=poker result=)(won|lost|even)$', 'LUCK', line))
         if seen_as != view or event['title'] != f'{event["browser"]}, ROCKNIX' or set(event) - EVENT:
@@ -696,7 +826,7 @@ def listen(given, server, wanted):
 
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
-    presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at)
+    presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at, rest_of(given.more))
     shutil.rmtree(folder, ignore_errors=True)
     saves = folder / 'saves'
     if saves_of and '/' in saves_of:
@@ -704,9 +834,9 @@ def walk(given, name, folder):
         shutil.copy(ROOT / 'engine/tests/players' / saves_of, saves / 'Users')
     elif saves_of == 'unwritable':
         (saves / 'Users.new').mkdir(parents=True)  # the name that a new file has until it is complete
-    elif saves_of and saves_of not in ('damaged', 'interrupted'):
+    elif saves_of and saves_of not in ('damaged', 'interrupted', 'new'):
         shutil.copytree(folder.parent / saves_of / 'saves', saves)
-    call = start(given, saves, steps, [*begin.split('\n'), *commands])
+    call = start(given, saves, steps, [*begin.split('\n'), *commands], 'new' in (saves_of, WALKS.get(saves_of, [0])[0]))
     if saves_of == 'damaged':
         (saves / 'Users').write_bytes(bytes(range(64)))
     if saves_of == 'interrupted':
@@ -720,7 +850,7 @@ def walk(given, name, folder):
     touches = []
     for down, place, up in presses:
         if isinstance(place, tuple):
-            pixels = [f'{(top if i % 2 else left) + number * scale:.0f}' for i, number in enumerate(place)]
+            pixels = [f'{(top if i % 2 else left) + number * scale:.0f}' for i, number in enumerate(place if given.touch else on_page(place, scale))]
             touches.append(':'.join([str(down), *pixels[:2], str(up), *pixels[2:]]))
         elif given.touch:
             touches.append(f'{down}:{given.fingers.get(place, place)}:{up}')
@@ -739,8 +869,10 @@ def walk(given, name, folder):
         (folder / 'umami').mkdir()
         with BadServer(folder / 'umami') as server:
             (folder / 'umami/answer').write_text('{"size":1,"processed":1,"errors":0,"details":[],"cache":"token"}')
-            code, told = play_and_listen(['env', f'BEYOND_STATISTICS={server.addresses["http"]}/answer', 'timeout', '900', 'nice', *call], given.data)
-            mistakes = listen(given, server, TOLD[name])
+            code, told, group = play_and_listen(['env', f'BEYOND_STATISTICS={server.addresses["http"]}/answer', 'timeout', '900', 'nice', *call], given.data,
+                                               lambda program: say_what_came(server, saves, program))
+            mistakes = listen(given, server, TOLD[name], group)
+        mistakes += ['something still waits for the server'] if (saves / 'statistics.txt').exists() else []
         return judge(given, folder, code, told, answers, pictures) + mistakes, steps
     if name.startswith('statistics'):
         call = ['env', 'BEYOND_STATISTICS=http://127.0.0.1:9', *call]  # where nobody is
@@ -748,10 +880,17 @@ def walk(given, name, folder):
     if given.film:
         code, told = film([*call, '--film', f'{seen[0]}:{seen[1]}', '-', str(given.data)], given.size, 1, folder)
     else:
-        code, told = play_and_listen(call, given.data)
+        code, told, _ = play_and_listen(call, given.data)
     if code == NEEDS_EVERY_PICTURE and '--every-picture' not in given.more:
         return walk(argparse.Namespace(**vars(given) | {'more': [*given.more, '--every-picture']}), name, folder)
     return judge(given, folder, code, told, answers, pictures) + (listed(folder, told) if name == 'app-list' else []), steps
+
+
+def fits(text, said):
+    """The walks are written for 4:3. In a window where the panels stand beside or below the picture no hint names the button for them, unless somebody has
+    closed them."""
+    without = re.sub('hints status( left)?', 'hints', text).replace('hints;', 'hints none;')
+    return text in said or ('the panels stand there' in said and without in said)
 
 
 def judge(given, folder, code, told, answers, pictures):
@@ -759,9 +898,9 @@ def judge(given, folder, code, told, answers, pictures):
     (folder / 'log.txt').write_text(told)
     mistakes = [line for line in told.splitlines() if re.match(r'\[stage\] \d+ error', line)]
     if code:
-        mistakes += [f'the program ended with {code}', *[line for line in told.splitlines() if not line.startswith(('Input:', '[st'))][-12:]]
+        mistakes += [f'the program ended with {code}', *last_words([line for line in told.splitlines() if not line.startswith(('Input:', '[st'))], 12)]
     said = {int(step): line for step, line in re.findall(r'\[(?:state|stage)\] (\d+) (.*)', told)}
-    mistakes += [f'step {step}: "{text}" expected, but it is "{said.get(step, "not reached")}"' for step, text in answers if text not in said.get(step, '')]
+    mistakes += [f'step {step}: "{text}" expected, but it is "{said.get(step, "not reached")}"' for step, text in answers if not fits(text, said.get(step, ''))]
     if given.pictures:
         made = []
         for picture, step in pictures.items():
@@ -774,6 +913,7 @@ def judge(given, folder, code, told, answers, pictures):
 
 
 def main():
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('walks', nargs='*', help='all if left out')
     parser.add_argument('--build', default=ROOT / 'build', type=Path)
@@ -783,11 +923,13 @@ def main():
     parser.add_argument('--size')
     parser.add_argument('--quality', type=int, default=3)
     parser.add_argument('--touch', metavar='PIXELS')
+    parser.add_argument('--day', metavar='MONTH-DAY-HOUR-MINUTE', help='such as 12-31-23-59.7. Otherwise one without a look of its own')
     parser.add_argument('--glass', metavar='WAY:PERCENT', default='')
     parser.add_argument('--pictures', action='store_true')
     parser.add_argument('--film', action='store_true')
     parser.add_argument('--across', type=int, default=3)
     parser.add_argument('--width', type=int, default=640, help='of a picture on the sheet')
+    parser.add_argument('--jobs', type=int, default=1, help='walks at once')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--more', nargs=argparse.REMAINDER, default=[], help='options for the program, at the end')
     given = parser.parse_args()
@@ -803,21 +945,37 @@ def main():
     given.build = given.build.resolve()
     given.size = given.size or ('2400x1080' if given.touch else '640x480')
     given.program = given.program or given.build / 'beyond'
-    if not given.pictures and not given.film:  # nobody looks at anything, so this looks for what breaks
+    # Nobody looks at anything, so this looks for what breaks. Not with --every: with fewer pictures the game throws other dice, and other floors come
+    if not given.pictures and not given.film and '--one-picture-in' not in given.more:
         given.more = [*every_picture(given.program), *given.more]
     out = given.out or given.build / 'tour'
-    others = (set(FLAT) if given.quality == 0 else set(FLAT.values())) | {name for name in WALKS if name.startswith('taps-phone')}
+    width, height = map(int, given.size.split('x'))
+    high = 0 if given.touch else height / width
+    others = (set(FLAT) if given.quality == 0 else set(FLAT.values())) | set(HIGH if high >= 1.1 and given.quality > 0 else HIGH.values())
+    # Pages are higher in a window that is higher than 4:3, and what a finger looks for lies elsewhere there
+    others |= {name for name in WALKS if name.startswith(('taps', 'first-press', 'statistics-tapped') if high > 0.81 else 'taps-phone')}
     if given.touch:
         others |= NOT_TOUCH | {name for name, (_, _, text) in WALKS.items() if any(press[1] not in BUTTONS or press[1] == 'OFF' for press in read(text, 0)[0])}
     wanted = given.walks or [name for name in WALKS if name not in others]
     needed = {WALKS[name][0] for name in wanted}
     given.fingers = fingers(given, out / 'touch') if given.touch else {}
-    count, steps, began = 0, 0, time.monotonic()
-    for name in [name for name in WALKS if name in wanted or name in needed]:
-        mistakes, length = walk(given, name, out / name)
-        count += len(mistakes)
-        steps += length
-        print(f'{name}: {"good" if not mistakes else ""}', *mistakes, sep='\n  ' if mistakes else '', flush=True)
+    count, steps, began, walked = 0, 0, time.monotonic(), {}
+
+    def go(name):
+        begins = WALKS[name][0]
+        if begins != name and begins in walked:  # `interrupted` is a walk and a kind of save, and would wait for itself
+            walked[begins].result()  # this one begins with what that one has saved
+        return walk(given, name, out / name)
+
+    with ThreadPoolExecutor(given.jobs) as pool:
+        for name in WALKS:
+            if name in wanted or name in needed:
+                walked[name] = pool.submit(go, name)
+        for name, result in walked.items():
+            mistakes, length = result.result()
+            count += len(mistakes)
+            steps += length
+            print(f'{name}: {"good" if not mistakes else ""}', *mistakes, sep='\n  ' if mistakes else '', flush=True)
     print(f'{count} mistakes in {steps} steps, {time.monotonic() - began:.1f} s')
     return 1 if count else 0
 

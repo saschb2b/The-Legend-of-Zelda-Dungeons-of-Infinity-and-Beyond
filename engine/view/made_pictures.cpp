@@ -9,6 +9,7 @@
 #include "view/bed_pictures.h"
 #include "view/chance.h"
 #include "view/fine_structures.h"
+#include "view/planed_wood.h"
 #include "view/soft_noise.h"
 
 namespace beyond {
@@ -257,7 +258,12 @@ void make_grain(Pixels& picture, int part) {
         picture = empty_picture(kGrainWidth);
         BedPictures::lay_plain(picture, kGrainWidth - BedPictures::kParts * kSide);
     }
-    if (part < kMatterParts) {
+    if (part == 1) {
+        const PlanedWood wood;
+        for (int y = 0; y < kSide; y++) {
+            for (int x = 0; x < kSide; x++) picture.rgba[static_cast<size_t>((y * picture.width + x) * 4 + part)] = byte_of(0.5 + wood.at(x, y));
+        }
+    } else if (part < kMatterParts) {
         const auto [kind, steep, tone] = kMatters[part];
         add_matter(picture, part, FineStructures(kSquare, 0), kind, steep, tone);
     } else if (part < kMatterParts + kTurfParts) {

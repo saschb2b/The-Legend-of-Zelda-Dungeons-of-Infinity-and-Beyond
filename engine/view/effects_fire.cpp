@@ -2,12 +2,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/burning.h"
 #include "view/effects.h"
+#include "world/world.h"
 
 namespace beyond {
 
 namespace {
-constexpr Colour kFire{1.20f, 0.52f, 0.12f}, kOld{0.55f, 0.10f, 0.03f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f};
+constexpr Colour kFlame{1.0f, 0.55f, 0.14f}, kFire{1.20f, 0.52f, 0.12f}, kSpark{1.25f, 0.92f, 0.42f}, kSmoke{0.40f, 0.37f, 0.40f};
 }  // namespace
 
 // How far a thing is with the pictures of its sprite, from 0 to 1.
@@ -18,11 +20,12 @@ float Effects::progress(const Sight& sight) const {
 
 // A fire on its place. `much` is how strongly it burns, from 0 to 1.
 void Effects::show_flames(const Particle& foot, float size, const Colour& colour, float much, int own) {
+    constexpr float kLicks = 1.25f;  // so much larger is its picture, because pieces of it fly up
     Particle fire = foot;
     fire.shape = Particle::kBlaze;
     fire.light = Particle::kBurns;
     fire.seed = static_cast<uint8_t>(own % 64);
-    fire.size = size * (0.35f + 0.65f * much);
+    fire.size = kLicks * size * (0.35f + 0.65f * much);
     fire.z += (fire.size - 1) * static_cast<float>(kSolidRise);  // its middle
     fire.colour = fire.last = colour;
     fire.strength = std::min(much * 3, 1.0f);
@@ -65,8 +68,8 @@ void Effects::add_smoke(const Particle& from, float size, const Colour& colour, 
 }
 
 // Whatever burns on its place in this picture.
-void Effects::burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much) {
-    show_flames(foot, size, colour, much, sight.id);
+void Effects::burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much, const Burning::Moment& moment) {
+    show_flames(foot, size * (0.4f + 0.6f * moment.high), colour, much, sight.id);
     Particle top = foot;
     top.x += around(0, size * 0.5f);
     top.z += size * 1.8f * much;
@@ -89,20 +92,28 @@ bool Effects::watch_fire(Sight& sight) {
         add_sparks(middle, 5, 1.4f, kSpark);
     }
     const float begins = std::min(0.4f + static_cast<float>(sight.age) * 0.12f, 1.0f), ends = stays ? 1 : std::min((1 - progress(sight)) * 6, 1.0f);
-    burn(sight, foot, stays ? kSize * kLarge : kSize, kFire, begins * ends);
+    // The light of that one is of the moment in which he rests (Staging::rest).
+    const Instance* const wood = stays && campfire_ >= 0 ? world_.first(campfire_) : nullptr;
+    const Burning::Moment moment = wood ? lighting_.fire(Burning::kHearth, Burning::own_at(wood->x, wood->y)) : lighting_.fire(Burning::kBowl, sight.id);
+    burn(sight, foot, stays ? kSize * kLarge : kSize, kFlame, begins * ends, moment);
     return false;
 }
 
-// The lamp spits a flame. A little of its oil burns on the floor for a moment longer.
+// The lamp spits a flame. A little of its oil burns on the floor for a moment longer. In a bowl that it has lit it only throws sparks, for there grows a fire
+// of its own (Lighting::light_bowls).
 bool Effects::watch_lamp_flame(Sight& sight) {
-    constexpr float kFoot = 3, kSize = 8.5f;
-    const Particle foot = at(sight, sight.instance->x, sight.instance->y + kFoot);
+    constexpr float kFoot = 3, kSize = 8.5f, kInBowl = 10;
+    const Instance& flame = *sight.instance;
+    bool is_in_bowl = false;
+    world_.lists.each(bowl_, [&](Instance& bowl) { is_in_bowl |= std::fabs(flame.x - bowl.x - 8) < 1 && std::fabs(flame.y - bowl.y - 6) < 1; });
+    const Particle foot = at(sight, flame.x, flame.y + kFoot);
     if (sight.age == 0) {
         Particle middle = foot;
-        middle.z += 6;
+        middle.z += is_in_bowl ? kInBowl : 6;
+        middle.depth.row += is_in_bowl ? kInBowl : 0;
         add_flash(middle, 14, 9, kFire, 0.6f);
         add_sparks(middle, 7, 1.5f, kSpark);
-        for (int i = many(4); i > 0; i--) {
+        for (int i = is_in_bowl ? 0 : many(4); i > 0; i--) {
             Particle drop = foot;
             drop.shape = Particle::kFlame;
             drop.light = Particle::kBurns;
@@ -113,34 +124,47 @@ bool Effects::watch_lamp_flame(Sight& sight) {
             drop.z += drop.size * static_cast<float>(kSolidRise);
             drop.life = static_cast<int>(between(34, 70));
             drop.fades = 0.15f;
-            drop.colour = drop.last = kFire;
+            drop.colour = drop.last = kFlame;
             add(drop);
         }
     }
-    burn(sight, foot, kSize, kFire, std::min((1 - progress(sight)) * 1.6f, 1.0f));
+    if (!is_in_bowl) burn(sight, foot, kSize, kFlame, std::min((1 - progress(sight)) * 1.6f, 1.0f), lighting_.fire(Burning::kBowl, sight.id));
     return false;
 }
 
-// Coal glows, and now and then a flame licks out of it.
+// Coals glow, their heat wanders, and small flames run over them and are gone. They lie in a basin that has a height (coal_pits.h): on its bed, which is
+// further down in the picture for that, and behind its front edge.
 bool Effects::watch_coal(Sight& sight) {
-    constexpr float kEdge = 3;
-    constexpr int kLasts = 46;
-    const float wide = static_cast<float>(read(sight, known_.wide, 16)), high = static_cast<float>(read(sight, known_.high, 24));
-    const auto somewhere = [&] { return at(sight, sight.instance->x + between(kEdge, wide - kEdge), sight.instance->y + between(kEdge, high - kEdge), 1); };
-    if (now(sight, 9)) add_ember(somewhere(), kFire, 0.5f);
-    if (now(sight, 13)) {
-        Particle flame = somewhere();
+    constexpr float kEdge = 3, kLower = 6, kBed = 4, kFront = 17, kSlow = 0.25f;
+    constexpr int kTongues = 3, kWarm = 2;
+    const float wide = static_cast<float>(read(sight, known_.wide, 16)) / 2, high = static_cast<float>(read(sight, known_.high, 24)) / 2, time = static_cast<float>(sight.age);
+    const auto place = [&](float across, float down) {
+        const float below = high + kLower + down * (high - kEdge);
+        Particle there = at(sight, sight.instance->x + wide + across * (wide - kEdge), sight.instance->y + below, kBed);
+        there.depth.row = 2 * high + kFront - below;
+        return there;
+    };
+    if (now(sight, 9)) add_ember(place(around(0, 1), around(0, 1)), kFire, 0.5f);
+    for (int i = 0; i < kWarm; i++) {
+        const Burning::Tongue spot = Burning::tongue(sight.id, kTongues + i, time * kSlow);
+        Particle warm = place(0.7f * spot.across, 0.7f * spot.down);
+        warm.shape = Particle::kSoftLight;
+        warm.light = Particle::kShines;
+        warm.size = 9;
+        warm.colour = warm.last = {1.0f, 0.42f, 0.09f};
+        warm.strength = 0.42f * spot.much;
+        if (spot.much > 0) show(warm);
+    }
+    for (int i = 0; i < kTongues; i++) {
+        const Burning::Tongue tongue = Burning::tongue(sight.id, i, time);
+        Particle flame = place(tongue.across, tongue.down);
         flame.shape = Particle::kFlame;
         flame.light = Particle::kBurns;
-        flame.seed = static_cast<uint8_t>(between(0, 63));
-        flame.size = between(2.2f, 3.4f);
+        flame.seed = static_cast<uint8_t>((sight.id + i * 17) % 64);
+        flame.size = 1.4f + 4.6f * tongue.much;
         flame.z += flame.size * static_cast<float>(kSolidRise);
-        flame.life = static_cast<int>(kLasts * between(0.6f, 1.1f));
-        flame.opens = 6;
-        flame.fades = 0.4f;
-        flame.colour = {0.92f, 0.34f, 0.08f};
-        flame.last = kOld;
-        add(flame, 0.6f);
+        flame.colour = flame.last = kFlame;
+        if (tongue.much > 0) show(flame);
     }
     return true;
 }

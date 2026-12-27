@@ -9,6 +9,7 @@
 #include "view/lighting.h"
 #include "view/shader_set.h"
 #include "view/stage.h"
+#include "view/window_picture.h"
 
 namespace beyond {
 
@@ -24,7 +25,19 @@ public:
     // furthest away. Between `walls` (1) more of the far end is sharp than outside (0). `part` is how much of the way there the lens turns in
     // this picture.
     void focus(double player, double boss, double walls, double part);
-    void focus_on(double first, double last) { first_ = first, last_ = last; }  // these rows at once
+    // The rows that are sharp, from 0 to 1, and how far from them the blur has all of its strength
+    struct Rows {
+        double first = 0.27, last = 0.80, way = 0.30;  // whatever the player does
+    };
+    void focus_on(const Rows& rows) { rows_ = rows; }  // these at once
+    // Those of the game's picture where a window shows so much more above and below it. There the blur has a longer way.
+    static Rows within(const TiltedCamera::Sides& around, const Rows& rows);
+    // Where a crown before the castle covers only a part of a pixel, the row of that pixel is between those of both (Graphics::set_alpha_mark). It has as
+    // much air before it as there is of the crown in it, or a black line would run around that: none up to this row, and all of it 1 / `part` after that.
+    struct Edge {
+        double row, part;
+    };
+    static Edge edge_before(const TiltedCamera& camera);
 
     struct Sources {
         int scene;    // its canvas
@@ -40,8 +53,9 @@ public:
         // stay sharp, or 1 for soft ones. 0: it has enough of them.
         Density enlarged = {0, 0};
         float early = 0;  // so many steps before that time (between.h)
+        const WindowPicture* around = nullptr;  // what the window shows of it beside the game's picture, if it does
     };
-    // Draws into this part of the room, as the present view shows it.
+    // Draws the game's own picture into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);
     // A canvas with the last scene, softly, for what water mirrors in the next one. 0 if there was none, or it went with the context.
     int blurred() const { return graphics_.is_blank(canvases_[kSoft]) ? 0 : canvases_[kSoft]; }
@@ -57,6 +71,7 @@ private:
     int reduce(const Sources& from, bool is_far);
     int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0, const Sources* far = nullptr);
     void enlarge(const Sources& from, const Rectangle& to);
+    void show(const Sources& from, int picture, const Rectangle& to, int cells);
     int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* from = nullptr);
     void use_air(const Sources& from);
     void put_far(const Sources& from);
@@ -65,7 +80,7 @@ private:
     Graphics& graphics_;
     const ShaderSet& shaders_;
     int canvases_[kCanvases] = {}, reduced_ = 0, light_ = 0, small_ = 0;
-    double first_ = 0.27, last_ = 0.80;  // the sharp rows
+    Rows rows_;                     // of the game's picture
 };
 
 }  // namespace beyond

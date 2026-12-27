@@ -29,7 +29,10 @@ function NovaPlayers_Confirm() {
     }
 }
 
-function NovaPlayers_Layout() { return {x: 53, y: 14, width: 294, height: 60, step: 69, visible: 3}; }
+function NovaPlayers_Layout() {
+    var menu = NovaMenu_Layout();
+    return {x: menu.left, y: 14, width: menu.width, height: 60, step: 69, visible: 3};
+}
 
 function NovaPlayers_DrawCard(player, py, focused, alpha) {
     var layout = NovaPlayers_Layout();
@@ -67,8 +70,7 @@ function NovaPlayers_Draw() {
     // The chosen one and its neighbours are seen
     var list = PlayersList;
     NovaList_Move(list, layout.x, layout.y, layout.width, layout.visible * step - apart, count * step - apart, Focus * step, layout.height, step, step);
-    if (NovaMenu_Layout().centred) NovaUI_Heading(200, -23, "Who is playing?", 17, 0.5);
-    else NovaMenu_Heading("Who is playing?");
+    NovaMenu_Heading("Who is playing?");
     for (var i = 0; i < count; i++) {
         var py = list.y + i * step - list.shown;
         // Cards that leave the page at its upper or lower end fade away
@@ -109,9 +111,9 @@ function NovaPlayer_DrawRun(player, summary, x, y, width) {
     NovaUI_Text(left, y + 6, NovaFloor_Name(summary.floor), 1.1, NovaGold);
     NovaUI_Text(right, y + 7, "Floor " + string(summary.floor), 0.9, NovaQuiet, 1);
     NovaUI_Hearts(left - 1, y + 26, summary.health, summary.hearts, 10, 9.6, 20);
-    var bonus = summary.bonus == StartingGear.None ? "No starting gear" : global.NovaBonuses[summary.bonus].label;
-    NovaUI_Text(left, y + 40, NovaPlayTime(summary.time) + "   Bosses " + string(summary.bosses) + "   " + bonus, 0.9, NovaCream);
-    NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset) + (summary.level > 0 ? "   Level " + string(summary.level) : ""), 0.9, summary.level > 0 ? NovaGold : NovaQuiet);
+    var bonus = summary.bonus == StartingGear.None ? "" : "   " + global.NovaBonuses[summary.bonus].label;
+    NovaUI_Text(left, y + 40, NovaPlayTime(summary.time) + "   Bosses " + string(summary.bosses) + bonus, 0.9, NovaCream);
+    if (summary.level > 0) NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset) + "   Level " + string(summary.level), 0.9, NovaGold);
 }
 
 function NovaPlayer_DrawRecords(player, x, y, width) {

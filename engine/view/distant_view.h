@@ -19,7 +19,8 @@ public:
 
     void close();
     // Over the whole canvas. Afterwards alpha says there that all of it is as far away as something can be. Gives whether there is something.
-    bool draw(const Frame& frame);
+    // Under the open sky there are clouds between the stars, so much of them.
+    bool draw(const Frame& frame, float among_stars = 0);
 
 private:
     // The cells that the picture could show, from the first to the last

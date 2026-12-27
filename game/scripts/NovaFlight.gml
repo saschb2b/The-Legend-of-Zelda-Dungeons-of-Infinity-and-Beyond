@@ -20,15 +20,11 @@ global.NovaFlown = false;     // The adventure began with it. Then the view of t
 function NovaFlight_Can() { return PlaceSeen > 20; }
 
 // The glass of the menu, which fades over the first pictures
-function NovaFlight_KeepLast() {
-    var last = surface_create(surface_get_width(application_surface), surface_get_height(application_surface));
-    surface_copy(last, 0, 0, application_surface);
-    return last;
-}
+function NovaFlight_KeepLast() { return NovaMenu_Picture(application_surface); }
 
 // Of oMenu, right before the room changes
 function NovaFlight_Begin() {
-    var view = NovaMenuPlace_View(), fades = global.NovaHDView ? 14 : 30;
+    var view = NovaMenuPlace_Now(), fades = global.NovaHDView ? 14 : 30;
     global.NovaFlight = {
         steps: 0,           // since the room has changed
         time: 0,            // the same, or since a button made it short
@@ -38,10 +34,12 @@ function NovaFlight_Begin() {
         waits: false,
         misses: true,       // whether the game's first picture still lacks something. Before that is there he does not set off
         hurries: false,
+        late: 0,            // so many pixels behind his place in the game he was when a button was pressed. He catches up while he walks
         last: NovaFlight_KeepLast(), picture: -1,
-        corner: undefined,  // of the game's own part in that picture, where the place goes on behind the buttons of a phone
+        on_glass: false,    // whether that one was made with buttons on the glass, which leave the game a part of it
         who: NovaMenu_Hero(), hero_y: NovaVista_HeroY, walked: 0,
         from: view, from_y: NovaVista_HeroY, view: view, part: 0,
+        bare: Page == "first",  // the title had no buttons on the glass, so they come with the game's picture, right where they lie in the game
     };
     global.NovaFlown = true;
     PlaceStays = true;
@@ -69,6 +67,7 @@ function NovaFlight_Step() {
     }
     if (flight.steps > 10 && flight.left > NovaFlight_Short && NovaAnything_Pressed()) {
         flight.hurries = true;
+        flight.late = flight.hero_y - oLink.y;
         flight.from = flight.view;
         flight.from_y = flight.hero_y;
         flight.time = 0;
@@ -79,13 +78,13 @@ function NovaFlight_Step() {
     flight.steps++;
     flight.time++;
     NovaFireworks_Listen(flight.from.time + flight.time);
-    if (!flight.waits || !flight.misses || flight.left > flight.walks + 1 || flight.time > NovaFlight_Most) flight.left--;
+    if (!flight.waits || !flight.misses || flight.left > flight.walks + NovaFlight_First + 1 || flight.time > NovaFlight_Most) flight.left--;
     if (flight.left <= 0) {
         NovaFlight_End();
         return NovaPassage_GoesOn;
     }
-    // The last picture of the place is there
-    if (flight.left <= flight.fades) NovaTouch_Fill(false);
+    // The last picture of the place is there. The HD-2D picture of the game has all of the window as well, from its first one on
+    if (flight.left <= flight.fades) NovaTouch_Fill(global.NovaHDView);
     if (flight.steps <= NovaFlight_First) return NovaPassage_Unseen;
     if (flight.left > flight.walks) return NovaPassage_Stands;
     if (flight.waits) {
@@ -109,8 +108,8 @@ function NovaFlight_Row(y, z, tilt, lens, hero_y) { return dtan(darctan2(z, y - 
 // the picture all the time: how it looks follows from that
 function NovaFlight_View(flight, part) {
     var from = flight.from;
-    // The game's camera stands still while he comes into its picture. This one goes there with him, a little ahead
-    var rest = max(0, flight.hero_y - NovaFlight_GameY - 198), game_y = NovaFlight_GameY + rest * (0.4 + 0.6 * rest / 58);
+    // The game's camera stands still while he comes into its picture. This one goes there with him. He sets off in one step, and it follows softly
+    var whole = NovaVista_HeroY - NovaFlight_GameY - 198, game_y = NovaFlight_GameY + whole * NovaTitle_Smooth(0, whole, flight.hero_y - NovaFlight_GameY - 198);
     // Its eye, how it looks, and how much its lens takes in
     var there_x = NovaFlight_GameX + 128, there_y = game_y + 369, there_z = 381, there_tilt = 34, there_lens = 1.288;
     var x, y, z, row = lerp(NovaFlight_Row(from.eye_y, from.eye_z, from.tilt, from.lens, flight.from_y), NovaFlight_Row(there_y, there_z, there_tilt, there_lens, flight.hero_y), part);
@@ -125,14 +124,17 @@ function NovaFlight_View(flight, part) {
         row -= 0.22 * dsin(180 * part);
     }
     var lens = from.lens * power(there_lens / from.lens, part);
-    var width = window_get_width(), height = window_get_height(), shown = NovaVista_Rooms();
+    var width = window_get_width(), height = window_get_height(), own = NovaTouch_Part(), shown = NovaVista_Rooms();
     var view = NovaVista_Look(x, y, z, 90 + darctan(row * lens / 2.64) - darctan2(z, y - flight.hero_y), lens, NovaScreen_In(width, height));
+    view.up = lerp(from.up, 0, part);
     // The rest is how the game's lens differs from ours
     view.play = lerp(from.play, 1, NovaTitle_Smooth(flight.hurries ? 0 : 0.55, 1, part));
     view.play_x = NovaFlight_GameX;
     view.play_y = game_y;
-    view.play_wide = width / shown.w;
-    view.play_high = height / shown.h;
+    view.play_left = own[0] + shown.x;
+    view.play_top = own[1] + shown.y;
+    view.play_wide = shown.w;
+    view.play_high = shown.h;
     return view;
 }
 
@@ -140,9 +142,12 @@ function NovaFlight_View(flight, part) {
 
 function NovaFlight_DrawPlace() {
     var flight = global.NovaFlight;
+    // The buttons on the glass go to their places in the game while the menu fades, and not in the moment when that begins
+    NovaTouch_SetUse(NovaTouchUse.Play);
     if (flight.steps == 0) return;
-    // In its first steps the game has let him walk already
-    var is_new = flight.steps <= NovaFlight_First, y = is_new ? NovaVista_HeroY : flight.waits ? min(NovaVista_HeroY, oLink.y + 1.5 * (flight.left - flight.walks)) : oLink.y;
+    // In its first steps the game has let him walk already. So he sets off as many steps before it goes on
+    var is_new = flight.steps <= NovaFlight_First, y = NovaVista_HeroY;
+    if (!is_new) y = flight.waits ? min(y, oLink.y + 1.5 * (flight.left - flight.walks - 1)) : oLink.y + flight.late * (1 - NovaTitle_Smooth(0, 30, flight.time));
     var walks = y != flight.hero_y;
     flight.hero_y = y;
     if (walks) flight.walked += 0.27;
@@ -153,10 +158,11 @@ function NovaFlight_DrawPlace() {
     var width = window_get_width(), height = window_get_height();
     var view = NovaFlight_View(flight, part), sharp = NovaTitle_Smooth(0, 50, flight.time);
     // In the game's picture everything is sharp from 0.27 of its height on
-    view.first = lerp(flight.from.first, 0.5 - 0.23 * NovaTouch_Part()[3] / height, sharp);
-    // What is close to the lens stays out of focus until the last crown is behind it
-    view.last = lerp(flight.from.last, 1, flight.hurries ? sharp : NovaTitle_Smooth(70, 170, flight.time));
-    view.blur = lerp(flight.from.blur, global.NovaHDBlur / 10, sharp);
+    view.first = lerp(flight.from.first, (view.play_top + 0.27 * view.play_high) / height, sharp);
+    // What is close to the lens stays as soft as behind the menu until the last crown is behind it
+    var passed = flight.hurries ? sharp : NovaTitle_Smooth(70, 170, flight.time);
+    view.last = lerp(flight.from.last, 1, passed);
+    view.blur = lerp(flight.from.blur, global.NovaHDBlur / 10, passed);
     view.swift = true;
     view.time = flight.from.time + flight.time;
     if (!is_new && !flight.waits && instance_exists(oIntro)) {
@@ -164,9 +170,9 @@ function NovaFlight_DrawPlace() {
         view.strikes = !global.GlobalLighting;
     }
     flight.view = view;
-    if (flight.corner == undefined && surface_exists(flight.picture) && (surface_get_width(flight.picture) != width || surface_get_height(flight.picture) != height)) surface_free(flight.picture);
+    if (!flight.on_glass && surface_exists(flight.picture) && (surface_get_width(flight.picture) != width || surface_get_height(flight.picture) != height)) surface_free(flight.picture);
     // The camera and the hero have arrived. All that still moves goes on in the game's picture: two such views at once are too much for a handheld
-    if ((global.NovaHDView || flight.corner != undefined) && surface_exists(flight.picture)) return;
+    if ((global.NovaHDView || flight.on_glass) && surface_exists(flight.picture)) return;
     if (!NovaVista_Open()) return;
     if (is_new) NovaVista_DrawHero(NovaVista_HeroX, y, walks ? flight.walked : -1, flight.who, false, 0);
     else NovaVista_DrawHero(oLink.x, y, walks ? flight.walked : -1, flight.who, false, global.Inventory.ItemData[ItemClass.Lamp].Index, oLink.LanternSwing);
@@ -179,17 +185,18 @@ function NovaFlight_DrawPlace() {
     // It lets the game's picture through, so it is made on a surface
     if (!surface_exists(flight.picture)) flight.picture = surface_create(width, height);
     surface_set_target(flight.picture);
-    flight.corner = NovaFlight_DrawWhole(width, height, flight.part);
+    flight.on_glass = NovaFlight_DrawWhole(width, height, flight.part);
     surface_reset_target();
 }
 
-// The place goes on behind the buttons of a phone, but the game's own picture has only a part of the screen, and dark around it. So that closes around
-// this part from all sides on the way, and the middle of the place moves into its middle. Answers where its corner is, undefined without buttons
+// The HD-2D picture of the game goes on to all edges of the glass, also behind the buttons of a phone, as this place does. Any other one has only a part of
+// that and is dark around it, so there the dark closes around this part from all sides on the way. Answers whether there are such buttons
 function NovaFlight_DrawWhole(width, height, part) {
     var own = NovaTouch_Part(), left = own[0], top = own[1], right = left + own[2], bottom = top + own[3];
     var closed = NovaTitle_Smooth(0.2, 0.97, part);
-    NovaVista_Show(0, round((top + bottom - height) / 2 * closed), width, height);
-    if (own[2] == width && own[3] == height) return undefined;
+    NovaVista_Show(0, 0, width, height);
+    if (own[2] == width && own[3] == height) return false;
+    if (NovaHD_GoesOn()) return true;
     // At its sides the game's picture gets dark softly, above and below it has an edge
     var soft = 0.6 * closed * (1 - closed), beside = NovaVista_Rooms().x * closed + soft * width / 2, above = soft * height;
     gpu_set_colorwriteenable(true, true, true, false); // the picture stays opaque
@@ -202,7 +209,7 @@ function NovaFlight_DrawWhole(width, height, part) {
     if (bottom < height) NovaFlight_DrawDark(height, lerp(height, bottom, closed), -above, width);
     matrix_set(matrix_world, world);
     gpu_set_colorwriteenable(true, true, true, true);
-    return [left, top];
+    return true;
 }
 
 // All dark from one x to another, and then for so many pixels less and less
@@ -217,12 +224,10 @@ function NovaFlight_Show() {
     var flight = global.NovaFlight, width = window_get_width(), height = window_get_height();
     draw_set_alpha(1);
     draw_set_color(c_white);
+    if (flight.bare && flight.left > flight.fades) NovaTouch_Only();
     if (flight.steps > 0) {
         if (flight.left > flight.fades) NovaFlight_DrawWhole(width, height, flight.part);
-        else if (surface_exists(flight.picture)) {
-            var corner = flight.corner ?? [0, 0];
-            draw_surface_ext(flight.picture, -corner[0], -corner[1], 1, 1, 0, c_white, global.NovaHDView ? sqr(min(1, flight.left / flight.fades)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
-        }
+        else if (surface_exists(flight.picture)) NovaVista_Cover(flight.picture, global.NovaHDView ? sqr(min(1, flight.left / flight.fades)) : NovaTitle_Smooth(0, flight.fades + 1, flight.left));
     }
     var glass = 1 - NovaTitle_Smooth(0, 26, flight.steps);
     if (glass > 0 && surface_exists(flight.last)) draw_surface_stretched_ext(flight.last, 0, 0, width, height, c_white, glass);

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from saves import facts
+from start import FILLED
 
 CHANGES = 'openat,write,writev,ftruncate,rename,renameat,renameat2,unlink,unlinkat'
 FILES = 'Users', 'Users_Temp', 'options.ini', 'nova-menu.ini'
@@ -35,7 +36,7 @@ def main():
 
     def play(steps, presses, *strace):
         return subprocess.run([*strace, program, '--data', data, '--hidden', '--mute', '--fast', '--screen', '320x240', '--steps', steps, '--input', presses],
-                              env={**os.environ, 'HOME': str(out)}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors='replace', timeout=300)
+                              env={**os.environ, **FILLED, 'HOME': str(out)}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors='replace', timeout=300)
 
     def begin(*inject):
         """The saves from before, and the adventure that takes the place of theirs."""

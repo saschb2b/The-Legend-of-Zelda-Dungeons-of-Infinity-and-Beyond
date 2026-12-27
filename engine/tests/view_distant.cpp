@@ -13,7 +13,7 @@ using namespace beyond;
 namespace {
 
 constexpr Distance kPlaces[] = {Distance::kCastle, Distance::kHalls, Distance::kPrison, Distance::kCrypts, Distance::kSewers, Distance::kVillage,
-                                Distance::kDunes, Distance::kCrowns, Distance::kReef, Distance::kCaverns, Distance::kClouds, Distance::kFortress, Distance::kCaves};
+                                Distance::kDunes, Distance::kCrowns, Distance::kReef, Distance::kCaverns, Distance::kClouds, Distance::kFortress, Distance::kCaves, Distance::kStars};
 constexpr int kCells = 24;  // to each side of the first
 
 template <typename Look> void each_cell(Look look) {

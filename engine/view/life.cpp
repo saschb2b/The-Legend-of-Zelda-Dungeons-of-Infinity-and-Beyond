@@ -483,12 +483,12 @@ void Life::carry_petal(const Now& now) {
 // Dust is only seen where light falls: under the lamps, and in the shafts of light from windows and holes. Half of it hangs in these.
 void Life::show_dust(const Habits& habits, const Now& now) {
     constexpr int kMost = 72, kEvery = 1009;
-    constexpr double kWide = 320, kHigh = 300;
+    const double wide = now.camera.width() + 64, high = now.camera.height() + 76;
     const auto within = [](double at, double length) { return at - std::floor(at / length) * length; };
     const double time = static_cast<double>(clock_), left = now.camera.x, top = now.camera.y;
     const RoomModel* const here = rooms_.current();
     const Sunlight& sunlight = now.lighting.room(here->index).sunlight;
-    for (int i = 0; i < static_cast<int>(static_cast<float>(kMost) * much_); i++) {
+    for (int i = 0; i < static_cast<int>(static_cast<float>(kMost) * much_ * static_cast<float>(now.camera.times())); i++) {
         const auto own = [&](int which) { return chance(i, kEvery, which); };
         const double pace = static_cast<double>(habits.drift) * (0.6 + own(320));
         Particle mote;
@@ -504,8 +504,8 @@ void Life::show_dust(const Habits& habits, const Now& now) {
             mote.z = static_cast<float>(from.z - fallen);
             seen = static_cast<float>(std::min(6 * along * (1 - along), 1.0));
         } else {
-            mote.x = static_cast<float>(within(own(321) * kWide + time * pace - left, kWide) + left - 32);
-            mote.y = static_cast<float>(within(own(322) * kHigh - time * pace * 0.4 - top, kHigh) + top - 40);
+            mote.x = static_cast<float>(within(own(321) * wide + time * pace - left, wide) + left - 32);
+            mote.y = static_cast<float>(within(own(322) * high - time * pace * 0.4 - top, high) + top - 40);
             mote.z = static_cast<float>(8 + own(323) * 40 + std::sin(time * 0.02 + i) * 4);
         }
         const Lighting::Room& room = now.lighting.room_at(static_cast<double>(mote.x), static_cast<double>(mote.y));

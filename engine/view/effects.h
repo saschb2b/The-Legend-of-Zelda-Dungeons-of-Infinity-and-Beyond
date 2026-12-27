@@ -12,12 +12,14 @@
 #include "script/names.h"
 #include "view/bands.h"
 #include "view/camera.h"
+#include "view/happenings.h"
 #include "view/life.h"
 #include "view/lighting.h"
 #include "view/particle_drawing.h"
 #include "view/particles.h"
 #include "view/quality.h"
 #include "view/rooms.h"
+#include "view/shot_lights.h"
 #include "view/shown_before.h"
 #include "view/storm.h"
 #include "view/switch_rings.h"
@@ -51,6 +53,8 @@ public:
     const std::vector<Particle>& particles() const { return is_back_ ? back_.particles : particles_.all(); }
     const std::vector<Particle>& shown() const { return is_back_ ? back_.shown : shown_; }  // only in this picture
     const std::vector<ParticleDrawing::Piece>& pieces() const { return is_back_ ? back_.pieces : pieces_; }
+    // What has happened in this picture, for those who go on with it.
+    const std::vector<Happening>& happenings() const { return happened_; }
     const std::vector<Lighting::Guest>& lamps() const { return lamps_; }
     const Storm& storm() const { return storm_; }
 
@@ -108,6 +112,7 @@ private:
     };
 
     static constexpr float kBehind = -8;  // rows: whatever stands there is in front of it
+    static constexpr float kLeastWeight = 0.02f;  // of a lamp that only has a place while no other wants it
     static constexpr float kTells = Particles::kTells;  // for what stands in place of the game's own picture
 
     // --- For all kinds -----------------------------------------------------------------------------------------------
@@ -162,12 +167,17 @@ private:
     Particle piece_of(const Particle& middle, float way, float half);
     void add_lamp(const Particle& from, float reach, const Colour& colour, int life, float up = 10);
     void cast_light(const Particle& from, const Colour& colour);  // over the whole room, for a moment
+    void light_around(const Sight& sight, const Particle& from, float reach, const Colour& colour);  // for as long as it is said in every step
+    void light_shot(const Sight& sight, const Particle& from, float reach, const Colour& colour, float dark = 1);  // the same for one that flies (shot_lights.h)
     double wall_behind(double x, double y, bool low, double most) const;  // how far the next one is to the north, or `most`
     void show_light(const Particle& at, float size, const Colour& colour, float strength);  // soft, around a point,
     void show_pool(const Particle& at, float size, const Colour& colour, float strength);   // and on the floor below it
     Band& find_band(const Sight& sight) { return bands_.find(sight.id, sight.depth); }  // its own
     void show_stroke(const Particle& from, const Particle& to, float wide, const Colour& colour, float strength);  // of a blade of light
     void add_mote(Particle mote, const Colour& colour);  // that goes where it wants to
+
+    // --- What others go on with (effects_left.cpp) -------------------------------------------------------------------
+    Happening& tell(Happening::Kind kind, const Particle& place, float size, float much = 1);
 
     // --- Signs (effects_signs.cpp) -----------------------------------------------------------------------------------
     // What the game draws where magic works or something hits, in its form, size and colours. `later`: so many steps from now.
@@ -247,7 +257,7 @@ private:
     float raise_column(const Sight& sight, const Particle& foot, const Colour& colour, const Colour& stars);
     bool watch_fire_tower(Sight& sight);
     float progress(const Sight& sight) const;
-    void burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much);
+    void burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much, const Burning::Moment& moment);
     void show_flames(const Particle& foot, float size, const Colour& colour, float much, int own);
     void add_ember(const Particle& from, const Colour& colour, float up);
     void add_smoke(const Particle& from, float size, const Colour& colour, float strength);
@@ -423,7 +433,7 @@ private:
     std::vector<uint8_t> kinds_;  // of every object: its number in kKinds, or kNone
     std::vector<bool> secret_;    // and whether the dark hides it (kSecret)
     static constexpr uint8_t kNone = 255;
-    int link_ = -1, ray_hit_ = -1, medallion_ = -1, cape_ = -1, waterfall_ = -1, pond_ = -1, magician_ = -1, campfire_ = -1, message_ = -1;
+    int link_ = -1, ray_hit_ = -1, medallion_ = -1, cape_ = -1, waterfall_ = -1, pond_ = -1, magician_ = -1, campfire_ = -1, bowl_ = -1, message_ = -1;
     Sight player_;                // as he was seen last,
     int player_does_ = 0;         // and his state
     std::vector<Rectangle> ponds_;  // water that is no part of a room
@@ -462,7 +472,9 @@ private:
     int64_t thrown_at_ = -1;      // and in which step
     int64_t blast_ = 0;           // the step of the last explosion,
     Particle::Depth blast_depth_;  // and where it was
-    std::vector<Glow> glows_;
+    std::vector<Happening> happened_;
+    std::vector<Glow> glows_, steady_;    // the second are said anew in every step
+    ShotLights shots_;
     std::vector<Lighting::Guest> lamps_;
     int next_lamp_ = 0;
     Storm storm_;

@@ -23,7 +23,8 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 KEPT, OUT = ROOT / 'build/site', ROOT / 'web/media'
 
-# Name: the steps of a film or the step of a picture, its size, and how scene.py gets there. "flat-NAME" is the same scene in the flat view
+# Name: the steps of a film or the step of a picture, its size, and how scene.py gets there. "flat-NAME" is the same scene in the flat view. A new
+# floor has mist at the edges of the picture until step 330
 ROOM, SCREEN = '2048x1536', '1280x960'
 # Whoever knows a button sees no hint for it. And the second one opens and closes the status, so a new sword is nothing new there
 KNOWN = '--do "210 call NovaKnown_Count STATUS hud" --do "211 call NovaKnown_Count STATUS hud" '
@@ -35,35 +36,35 @@ SCENES = {
     'journey-tall': ('700:1230', '1080x1560', '--raw --do "690 page NovaStill_Journey"'),
     'forest': ('250:514', ROOM, '--input 250:12:522,290:15:330'),
     'sewers': ('250:514', ROOM, '--at 5:0 --do "201 place 100 128" --input 290:15:520'),
-    'village': ('250:514', ROOM, '--at 6:1 --do "201 place 122 252" --input 262:15:520'),
+    'village': ('340:604', ROOM, '--at 6:1 --do "201 place 122 252" --input 352:15:610'),
     'mines': ('250:514', ROOM, '--at 10:1 --do "201 place 168 264 1" --input 300:15:490'),
     # What the page shows closely
     'rain': ('300:520', ROOM, '--input 250:12:290'),
     'fall': ('280:500', ROOM, '--at 10:6'),
     'lava': ('300:520', ROOM, '--at 10:1 --do "201 place 262 264 1" --do "202 face right"'),
     'fire': ('280:500', ROOM, '--at 1:7'),
-    'leaves': ('280:500', ROOM, '--at 6:1 --do "201 place 398 262"'),
+    'leaves': ('340:560', ROOM, '--at 6:1 --do "201 place 398 262"'),
     'metal': ('262', ROOM, '--at 9:6'),
     'stone': ('262', ROOM, '--at 7:6 --do "201 clear"'),
     'cloth': ('262', ROOM, '--at 1:3 --do "201 clear"'),
     # One place on three days, Link stands still. The fireworks of the last one begin at step 590
-    'year-day': ('250:560', ROOM, SQUARE),
+    'year-day': ('340:650', ROOM, SQUARE),
     'year-winter': ('440:740', ROOM, SQUARE + '--do "1 day 12 20"'),
     'year-evening': ('540:1070', ROOM, SQUARE + '--do "1 day 12 31"'),
     # The floors, from the prologue to Agahnim
     'floor-0': ('336', ROOM, '--do "110 room 1" --do "112 place 168 126" --do "113 face up"'),
-    'floor-1': ('262', ROOM, '--at 1:5'),
-    'floor-2': ('262', ROOM, '--at 2:1'),
+    'floor-1': ('340', ROOM, '--at 1:5'),
+    'floor-2': ('340', ROOM, '--at 2:1 --do "202 safe" --do "204 place 112 190" --do "206 face up"'),
     'floor-3': ('560', ROOM, '--at 3:boss --do "202 place 128 196" --do "203 face up"'),
-    'floor-4': ('262', ROOM, '--at 4:0'),
-    'floor-5': ('262', ROOM, '--at 5:7'),
-    'floor-6': ('262', ROOM, '--at 6:1 --do "201 place 330 262"'),
+    'floor-4': ('340', ROOM, '--at 4:0'),
+    'floor-5': ('340', ROOM, '--at 5:7'),
+    'floor-6': ('340', ROOM, '--at 6:1 --do "201 place 330 262"'),
     'floor-7': ('930', ROOM, '--at 7:boss --do "202 place 128 190" --do "203 face up"'),
-    'floor-8': ('262', ROOM, '--at 8:5'),
+    'floor-8': ('340', ROOM, '--at 8:5'),
     'floor-9': ('300', ROOM, '--at 9:5 --do "202 place 200 100"'),
-    'floor-10': ('262', ROOM, '--at 10:0'),
+    'floor-10': ('340', ROOM, '--at 10:0'),
     'floor-11': ('760', ROOM, '--at 11:boss --do "202 place 128 190" --do "203 face up" --do "620 set oBoss_Moldorm SpeedIndex 1"'),
-    'floor-12': ('262', ROOM, '--at 12:8'),
+    'floor-12': ('340', ROOM, '--at 12:8'),
     'floor-13': ('700', ROOM, '--at 13:boss --do "200 set oCrystalEnd Setup 1" --do "200 set oCrystalEnd AttackTurn 3" '
                  '--do "200 set oCrystalEnd AttackScreenFadeDir -1" --do "202 place 128 170" --do "203 face up" '
                  '--input 400:1:404,440:1:444,500:1:504,540:1:544,600:1:604,640:1:644'),
@@ -72,8 +73,9 @@ SCENES = {
     'map-2': ('340', SCREEN, MAP + '4'),
     'map-3': ('340', SCREEN, MAP + '5'),
     # As a player sees it, with hearts and messages
-    'shot-chest': ('300', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
-                   '--input 212:12:226,232:1:236 ' + KNOWN),
+    # Right after the lid has opened. From step 385 on mist hides everything but the chest
+    'shot-chest': ('380', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
+                   '--input 352:12:366,372:1:376 ' + KNOWN),
     'shot-zelda': ('300', SCREEN, '--at 6 --do "200 room 19" --do "202 beside oVillager_Zelda 20 0" --do "203 face left" --input 215:1:219 ' + KNOWN),
     'shot-arcade': ('300', SCREEN, '--at 6:7 --do "203 place 278 408" --do "204 face up" ' + KNOWN),
     'shot-shop': ('262', SCREEN, '--at 6:14 ' + KNOWN),
@@ -96,7 +98,7 @@ YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)
 # Pieces of a scene: left, top, width and height in it, width on the page
 LOOPS = {'rain': (440, 400, 1180, 700, 1080), 'fall': (880, 130, 1050, 840, 900), 'lava': (660, 330, 1240, 736, 1080), 'fire': (590, 110, 870, 580, 720),
          'leaves': (560, 60, 800, 640, 900)}
-CLOSE = {'metal': (1130, 900, 870, 580), 'stone': (1250, 620, 780, 520), 'cloth': (860, 960, 900, 600)}
+CLOSE = {'metal': (1130, 900, 870, 580), 'stone': (1250, 620, 780, 520), 'cloth': (960, 900, 900, 600)}
 # Where the strip begins that a floor shows
 STRIPS = [170, 300, 480, 400, 200, 330, 400, 280, 300, 330, 380, 480, 240, 260]
 PAPER = (205, 30, 990, 930)  # what of a map has rooms

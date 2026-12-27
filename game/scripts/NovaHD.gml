@@ -42,6 +42,17 @@ function NovaHD_Lingers(){ return false; }
 //How much of the light at the edges of the picture goes on beside it, or above and below it, from 0 to 1. Only the view takes any of it away
 function NovaHD_LightBeside(IsBeside){ return 1; }
 
+//Draws what the window shows around the picture of the game, over the whole window. False if there is nothing of it
+function NovaHD_DrawAround(X, Y, Width, Height){ return false; }
+
+//Whether the window shows more of the world around the picture of the game. Not where the device has no time for that, and not at 4:3, where
+//there is no room for it. Before the game begins: whether a window with room for it would
+function NovaHD_GoesOn(){ return false; }
+
+//From now on what is drawn goes on behind the buttons of a touch screen, or no longer. Every place keeps its coordinates. Answers how many pixels
+//of the window lie above and below the part that scripts have
+function NovaHD_GoBeyond(On){ return [0, 0]; }
+
 //In every picture in which a page covers the rooms. There nobody feels it if one comes a little late, so the program gets more of them ready.
 //Still more if nobody sees anything of it at all
 function NovaHD_Rest(IsDark = false){}
@@ -56,7 +67,7 @@ function NovaHD_DrawOnStair(){
 	Link_PixelRender();
 	draw_sprite(Walked > 0 ? global.LinkSpr_Walk_Right : global.LinkSpr_Walk_Left, abs(Walked) / 3.6, x, y);
 	shader_reset();
-	NovaLantern_Draw(LinkState.Walking, Walked > 0 ? RIGHT : LEFT, floor(abs(Walked) / 3.6));
+	NovaLantern_Draw(false, LinkState.Walking, Walked > 0 ? RIGHT : LEFT, floor(abs(Walked) / 3.6));
 	return true;
 }
 
@@ -78,12 +89,14 @@ function NovaHD_DrawInMosaic(){
 	}
 	if(HasSword) var Sword = asset_get_index("sSword" + string(global.Inventory.ItemData[ItemClass.Sword].Index) + "_Shock");
 
+	NovaLantern_Draw(true);
 	if(HasSword && Facing == UP) draw_sprite(Sword, Image, x, y - 16);
 	if(HasShield && Facing == UP) draw_sprite(ShieldSprite[ShieldIndex][UP], 0, ShieldX, ShieldY);
 	if(IsShock) PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0), image_index > 1, KB_In);
 	else Link_PixelRender();
 	draw_sprite(sprite_index, image_index, x, y);
 	shader_reset();
+	NovaLantern_Draw(false);
 	if(HasShield && Facing != UP) draw_sprite(ShieldSprite[ShieldIndex][Facing], 0, ShieldX, ShieldY);
 	if(HasSword){
 		switch(Facing){
@@ -92,7 +105,6 @@ function NovaHD_DrawInMosaic(){
 			case DOWN: draw_sprite_ext(Sword, Image, x, y + 2, 1, -1, 0, c_white, 1); break;
 		}
 	}
-	NovaLantern_Draw();
 	return true;
 }
 

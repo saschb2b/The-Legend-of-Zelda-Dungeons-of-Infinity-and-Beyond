@@ -50,8 +50,11 @@ NovaMenu_Init();
 
 depth = -100;
 
-var MenuMusic = audio_play_sound(Music_Fairy_Main, 1, true);
-audio_sound_gain(MenuMusic, 0, 0);
-audio_sound_gain(MenuMusic, 0.5, 350);
+//The very first adventure begins without a menu
+if(Page != "first"){
+	var MenuMusic = audio_play_sound(Music_Fairy_Main, 1, true);
+	audio_sound_gain(MenuMusic, 0, 0);
+	audio_sound_gain(MenuMusic, 0.5, 350);
+}
 
 instance_create_layer(0, 0, "System", oNovaScreen);

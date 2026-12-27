@@ -19,5 +19,5 @@ if(State == LinkState.Shocked){
 			BlockLink = false;
 		}
 	}
-	UpdateState(LinkState.Standing);
+	if(State != LinkState.AutoMove) UpdateState(LinkState.Standing); //whoever has been hit just before a door goes on into the next room
 }

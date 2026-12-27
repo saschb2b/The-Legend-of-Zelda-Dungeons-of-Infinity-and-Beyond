@@ -6,6 +6,7 @@
 
 #include "core/log.h"
 #include "draw/graphics.h"
+#include "draw/shared_corners.h"
 
 namespace beyond {
 
@@ -151,6 +152,14 @@ void Graphics::remove_texture(int texture) {
     textures_[slot].removed = picture_;
     (textures_[slot].framebuffer ? spare_surfaces_ : removed_textures_).push_back(slot);
     if (recorded_.empty() && rest_goes_ == kNoRest) free_spares_ = spare_surfaces_.size();
+}
+
+size_t Graphics::memory() const {
+    size_t bytes = 0;
+    for (const Texture& one : textures_) {
+        if (one.name) bytes += static_cast<size_t>(one.width) * static_cast<size_t>(one.height) * (one.small ? 2 : one.bright ? 8 : 4);
+    }
+    return bytes;
 }
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------
@@ -380,18 +389,41 @@ void Graphics::fill(Block& block, const void* corners, size_t size) {
     if (keeps_ && bytes != block.copy.data()) block.copy.assign(bytes, bytes + size);
 }
 
+void Graphics::put_in_order(Block& block, const std::vector<uint16_t>& order) {
+    if (order.empty()) return;
+    gl_.GenBuffers(1, &block.order);
+    use_order(block.order);
+    gl_.BufferData(gl::kIndexBuffer, static_cast<ptrdiff_t>(order.size() * sizeof order[0]), order.data(), gl::kStaticDraw);
+    if (keeps_ && &order != &block.order_copy) block.order_copy = order;
+}
+
 int Graphics::add_block() { return static_cast<int>(new_block()); }
 
 int Graphics::add_mesh(const Corner* corners, size_t quads) {
     const size_t number = new_block();
-    blocks_[number].quads = static_cast<int>(quads);
-    blocks_[number].solid = true;
-    fill(blocks_[number], corners, 4 * quads * sizeof *corners);
+    Block& block = blocks_[number];
+    block.quads = static_cast<int>(quads);
+    block.solid = true;
+    SharedCorners shared = share_corners(corners, quads, kMostQuads);
+    if (shared.order.empty()) {
+        fill(block, corners, 4 * quads * sizeof *corners);
+    } else {
+        fill(block, shared.corners.data(), shared.corners.size() * sizeof *corners);
+        put_in_order(block, shared.order);
+        block.firsts = std::move(shared.firsts);
+    }
     return static_cast<int>(number);
 }
 
 size_t Graphics::count_blocks() const {
     return static_cast<size_t>(std::count_if(blocks_.begin(), blocks_.end(), [](const Block& block) { return block.exists; }));
+}
+
+// Another one may get its name.
+void Graphics::delete_buffer(uint32_t buffer) {
+    if (sent_.buffer == buffer) sent_.buffer = 0;
+    if (sent_.order == buffer) sent_.order = 0;
+    gl_.DeleteBuffers(1, &buffer);
 }
 
 bool Graphics::is_waiting(int block) const { return blocks_[index(block)].used == submits_; }
@@ -400,9 +432,9 @@ void Graphics::remove_block(int block) {
     if (block <= 0 || index(block) >= blocks_.size() || !blocks_[index(block)].exists) return;
     Block& one = blocks_[index(block)];
     if (is_waiting(block)) submit();
-    if (sent_.buffer == one.buffer) sent_.buffer = 0;
-    if (one.buffer && watches_) remove_later(0, one.buffer);
-    else if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
+    for (const uint32_t buffer : {one.buffer, one.order}) {
+        if (buffer) watches_ ? remove_later(0, buffer) : delete_buffer(buffer);
+    }
     one = {};
 }
 

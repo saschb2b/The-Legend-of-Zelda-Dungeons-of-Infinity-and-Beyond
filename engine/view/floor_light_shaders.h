@@ -4,16 +4,50 @@
 
 namespace beyond {
 
-// How much of the light of four lamps does not arrive so high above a floor (fire_shade.h). `until` is what that place of their canvas says.
+// How much of the light of four lamps does not arrive so high above a floor. `until` is what that place of their canvas says (FireShade::coded).
 constexpr const char* kKeptThere = R"(
-vec4 kept_there(vec4 until, float high) { return clamp(until * 12.8 - high * 0.2, 0.0, 1.0); }
+vec4 kept_there(vec4 until, float high) { return clamp(until * 2.0 + max(until - 0.5, 0.0) * 21.6 - high * 0.2, 0.0, 1.0); }
 )";
-// For somebody who stands at one place (LampShade::put)
-constexpr const char* kKeptFromHim = R"(
-uniform vec4 UntilFirst, UntilSecond;
-void find_kept(float high) {
-    kept_first = kept_there(UntilFirst, high);
-    kept_second = kept_there(UntilSecond, high);
+// The other way round: until that height there is none of it, where so much of the flame is covered. At the edge of a shadow that is only so on the floor. What `climbs` has all of
+// the floor's part before it starts to rise, or its edge would have a line in it.
+constexpr const char* kKeptUntil = R"(
+float kept_until(float high, float covered, float climbs) { return min(high, 5.0) * min(covered * (1.0 + 0.4 * climbs), 1.0) * 0.1 + max(high - 5.0, 0.0) * smoothstep(0.71, 1.0, covered) / 118.0; }
+)";
+// For bodies, at a place on the canvas of the shadows. Below these lies what of the light of each lamp does not arrive (Shadows::add_walls).
+constexpr const char* kKeptFromBody = R"(
+uniform float KeptHere;     // how much of it counts: 0 where it is not known for the floor below, and never all, because some light gets around a body from all sides
+void find_kept(vec2 on, float high) {
+    if (KeptHere <= 0.0) return;
+    on = vec2(on.x * 0.5, 0.2666667 + on.y * 0.5);
+    kept_first = kept_there(texture2D(Shadow, on), high) * KeptHere;
+    if (LampColour[4].a > 0.0) kept_second = kept_there(texture2D(Shadow, vec2(on.x + 0.5, on.y)), high) * KeptHere;
+}
+)";
+// And for the corners of what grows
+constexpr const char* kKeptFromPlant = R"(
+vec4 kept_first = vec4(0.0), kept_second = vec4(0.0);
+#ifdef CORNERS_READ
+uniform sampler2D Shadow;
+uniform float KeptHere;
+void find_kept(vec2 on, float high) {
+    if (KeptHere <= 0.0) return;
+    on = vec2(on.x * 0.5, 0.2666667 + on.y * 0.5);
+    kept_first = kept_there(texture2DLod(Shadow, on, 0.0), high) * KeptHere;
+    if (LampColour[4].a > 0.0) kept_second = kept_there(texture2DLod(Shadow, vec2(on.x + 0.5, on.y), 0.0), high) * KeptHere;
+}
+#else
+void find_kept(vec2 on, float high) {}
+#endif
+)";
+// For somebody who is wide enough to stand in a shadow with a half of him: at his left end and at his right one.
+constexpr const char* kKeptFromFigure = R"(
+uniform vec4 UntilFirst[2], UntilSecond[2];
+uniform vec2 Across;        // where the first one is, and 1 / how far it is to the other
+void find_kept(vec3 at, float high) {
+    const float kCounts = 0.8;  // ShadeOfLamps::kForFigures
+    float right = clamp((at.x - Across.x) * Across.y, 0.0, 1.0);
+    kept_first = kept_there(mix(UntilFirst[0], UntilFirst[1], right), high) * kCounts;
+    kept_second = kept_there(mix(UntilSecond[0], UntilSecond[1], right), high) * kCounts;
 }
 )";
 
@@ -50,10 +84,10 @@ void main() {
     float free = OnMap.z > 0.0 ? smoothstep(0.40, 0.60, Floor.y > 0.5 ? min(far.r, far.g) : far.r) : 1.0;
     vec3 colour = (flat_at(vec2(-1.0, -1.0)) + flat_at(vec2(1.0, -1.0)) + flat_at(vec2(-1.0, 1.0)) + flat_at(vec2(1.0, 1.0))) * 0.25;
     vec4 first = 1.0 - kept_there(texture2D(Kept, OnKept.xy + place * OnKept.zw), 0.0), second = 1.0 - kept_there(texture2D(Kept, OnKept.xy + vec2(Floor.z, 0.0) + place * OnKept.zw), 0.0);
-    vec3 light = Ambient * 0.35 + Key * (KeyFrom.z * (1.0 - SunFall.w * dark.a) * moonlight(place)) + from_windows(vec3(place, Floor.x), dark);
+    vec3 light = Ambient * 0.35 + Key * (KeyFrom.z * (1.0 - SunFall.w * dark.a) * moonlight(place)) + on_warm(from_windows(vec3(place, Floor.x), dark), colour);
     for (int i = 0; i < 8; i++) {
         vec3 way = LampAt[i].xyz - vec3(place, Floor.x);
-        float away = max(length(way), 1.0), near = away * LampAt[i].w, part = max(1.0 - near * near, 0.0) * min(LampColour[i].a, 1.0);
+        float away = max(length(way), 1.0), near = away * LampAt[i].w, part = max(1.0 - near * near, 0.0) * step(0.1, LampColour[i].a);
         float seen = i == 0 ? first.r : i == 1 ? first.g : i == 2 ? first.b : i == 3 ? first.a : i == 4 ? second.r : i == 5 ? second.g : i == 6 ? second.b : second.a;
         light += LampColour[i].rgb * (part * part * seen * (0.2 + 0.8 * max(way.z / away, 0.0)));
     }
@@ -74,7 +108,7 @@ void main() {
 // each has its own.
 constexpr const char* kBetweenWalls = R"(
 #ifdef FULL
-vec4 kept_on(vec2 on, float second) { return texture2D(Shadow, vec2((on.x + second) * 0.5, 0.266667 + on.y * 0.5)); }
+vec4 kept_on(vec2 on, float second) { return texture2D(Shadow, vec2((on.x + second) * 0.5, 0.2666667 + on.y * 0.5)); }
 vec4 thrown_on(vec2 on) { return texture2D(Shadow, vec2(on.x * 0.25, 0.4 + on.y * 0.25)); }
 #else
 uniform sampler2D Kept;
@@ -83,13 +117,16 @@ uniform vec4 OnKept, OnThrown;
 vec4 kept_on(vec2 at, float second) { return texture2D(Kept, OnKept.xy + vec2(second * 0.5, 0.0) + at * OnKept.zw); }
 vec4 thrown_on(vec2 at) { return texture2D(Thrown, OnThrown.xy + at * OnThrown.zw); }
 #endif
-uniform vec4 Between;       // 0 without walls, or how much more light from everywhere they have than floors, how much gets into a corner, how much is
-                            // thrown back, and how much a lamp's shadow takes of that from above
+uniform vec3 Between;       // 0 where nothing keeps light of lamps away, or how much more light from everywhere walls have than floors. Then how much gets into a corner,
+                            // and how much is thrown back, which is 0 without walls
+vec4 until_first = vec4(0.0), until_second = vec4(0.0);  // so high it is kept there, for who asks again (polish_shaders.h)
 // `before` is the place on the floor before it, for what stands upright.
 void see_walls(vec2 on, vec2 before, float high) {
     if (Between.x <= 0.0) return;
-    kept_first = kept_there(kept_on(on, 0.0), high);
-    kept_second = kept_there(kept_on(on, 1.0), high);
+    until_first = kept_on(on, 0.0);
+    kept_first = kept_there(until_first, high);
+    if (LampColour[4].a > 0.0) until_second = kept_on(on, 1.0), kept_second = kept_there(until_second, high);
+    if (Between.z <= 0.0) return;
     thrown = thrown_on(before);
     // Close to the floor there is more of what comes back from it, and further up more of all other light.
     thrown.rgb *= Between.z * exp2(high * -0.06);
@@ -117,32 +154,31 @@ const vec3 kHotAir = vec3(0.46, 0.18, 0.02);
 // The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all
 // light through, and nothing comes back from a floor.
 constexpr const char* kKeptAtCorners = R"(
-uniform vec4 Between;       // as above
+uniform vec3 Between;       // as above
 #ifdef CORNERS_READ
 uniform sampler2D Kept;
 uniform sampler2D Thrown;
 uniform vec4 OnKept, OnThrown;
-vec3 thrown = vec3(0.0);    // what comes back from the floor before it
+const vec3 kGrey = vec3(0.30, 0.59, 0.11);
+float thrown = 0.0;         // how much light comes back from the floor before it
 float see_walls(vec2 at, vec2 before, float high) {
     if (Between.x <= 0.0) return 1.0;
     kept_first = kept_there(texture2DLod(Kept, OnKept.xy + at * OnKept.zw, 0.0), high);
     kept_second = kept_there(texture2DLod(Kept, OnKept.xy + vec2(0.5, 0.0) + at * OnKept.zw, 0.0), high);
     raised = mix(1.0, Between.x, min(high * 0.1, 1.0));
-    // The better qualities follow what comes back from all floors and walls (returned_light.h). Here the floor before a wall stands for that, so many
-    // times as light as it is.
+    // The better qualities follow what comes back from all floors and walls (returned_light.h). Here the floor before a wall stands for that, eight times
+    // as light as it is, and further up a little more than three times.
     vec4 back = texture2DLod(Thrown, OnThrown.xy + before * OnThrown.zw, 0.0);
-    thrown = back.rgb * (Between.z * 8.0 * (1.0 - 0.6 * smoothstep(22.0, 34.0, high)));
+    thrown = dot(back.rgb, kGrey) * Between.z * (3.2 + 4.8 * clamp((34.0 - high) / 12.0, 0.0, 1.0));
     // Less light from everywhere gets into a corner, where there is little floor around.
-    return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, max(smoothstep(0.30, 0.92, back.a), 0.35));
+    return mix(mix(Between.y, 1.0, min(high * 0.012, 0.4)), 1.0, clamp((back.a - 0.30) / 0.62, 0.35, 1.0));
 }
-// It has the same limit as there. There it takes the place of most of the light from no side. Here that light stays, so only what is more than that comes
-// on top of it, and nothing gets darker.
+// There it has a limit, a tint of its own, and takes the place of most of the light from no side. Here that light stays, so only what is more than that
+// makes a wall lighter, up to the same limit, and nothing gets darker.
 vec3 with_returned(vec3 light, float open) {
-    const vec3 kGrey = vec3(0.30, 0.59, 0.11);
-    float more = max(1.0 - 0.75 * dot(around(open), kGrey) / max(dot(thrown, kGrey), 0.0001), 0.0);
-    vec3 all = light + with_lamps(thrown * more, vec3(0.0), all_lamps);
-    float times = max(dot(all, kGrey) / max(dot(light, kGrey), 0.0001), 1.0), lit = allowed(times);
-    return mix(light * lit, all * (lit / times), 0.4);
+    float left = with_lamps(vec3(1.0), vec3(0.0), all_lamps).g;  // of what comes from no side, beside a lamp
+    float more = (thrown - 0.75 * dot(around(open), kGrey)) * left / max(dot(light, kGrey), 0.0001);
+    return light * allowed(1.0 + max(more, 0.0));
 }
 #else
 float see_walls(vec2 at, vec2 before, float high) {

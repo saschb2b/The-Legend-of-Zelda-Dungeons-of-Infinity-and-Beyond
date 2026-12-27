@@ -154,6 +154,11 @@ void check_names() {
     check(is_no_controller("Framework Laptop 16 Keyboard Module - ISO System Control", 12, 2, 0), "a part of a keyboard");
     check(is_no_controller("Logitech Wireless Mouse", 5, 2, 0) && is_no_controller("Sensor", 0, 3, 0), "a mouse, a sensor");
     check(!is_no_controller("Generic USB Joystick", 12, 4, 1) && !is_no_controller("Gamepad", 8, 0, 1), "controllers");
+    check_same(guess_order(12, 4, 1, false), "a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,back:b8,start:b9,leftstick:b10,rightstick:b11,"
+        "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1,rightx:a2,righty:a3,", "the usual order");
+    check_same(guess_order(8, 2, 0, false), "a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,leftx:a0,lefty:a1,", "of a small one");
+    check_same(guess_order(10, 2, 1, true), "a:b20,b:b21,x:b22,y:b23,leftshoulder:b24,rightshoulder:b25,lefttrigger:b26,righttrigger:b27,back:b28,start:b29,"
+        "dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftx:a0,lefty:a1,", "on Android");
     check_same(without_number("Steam Ctrl (BT) FXB9961303D31"), "Steam Ctrl (BT)", "without the number of a single device");
     check_same(without_number("8BitDo SN30 Pro"), "8BitDo SN30 Pro", "other numbers stay");
     check_same(without_number("Xbox 360 Controller"), "Xbox 360 Controller", "here too");

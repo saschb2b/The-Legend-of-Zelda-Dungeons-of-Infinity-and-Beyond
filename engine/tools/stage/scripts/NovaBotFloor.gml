@@ -7,18 +7,17 @@
 // last. The blocks in the way change with the colour of the crystals, so what belongs together is kept once for each colour.
 
 function NovaBot_NewMap() {
-    return {level: NovaBot_Level(), plan: global.Level.DungeonTemplate_Index, all: global.Level.RoomCount, begins: global.NovaBot.frame, spots: {}, near: [{}, {}], beside: {}, done: {}, fails: {}, rooms: {}, count: 0, fought: {}, looked: {}, fled: {}, brave: {}, behind: {}, beyond: {}, over: [{}, {}], overhere: [], sides: [{}, {}], spiky: false, spikes: false, lifts: false, must: false, foes: {}, hunts: false, wants: "", aimed: "", turns: {}, room: -1, last: "", did: undefined, here: [], aim: "", again: 0, lost: global.NovaBot.lost};
+    return {level: NovaBot_Level(), plan: global.Level.DungeonTemplate_Index, all: global.Level.RoomCount, begins: global.NovaBot.frame, spots: {}, near: [{}, {}], beside: {}, driven: {}, done: {}, fails: {}, cannot: {}, rooms: {}, count: 0, fought: {}, looked: {}, fled: {}, brave: {}, behind: {}, beyond: {}, over: [{}, {}], overhere: [], sides: [{}, {}], spiky: false, spikes: false, lifts: false, must: false, foes: {}, hunts: false, wants: "", aimed: "", turns: {}, room: -1, last: "", did: undefined, here: [], aim: "", again: 0, anew: 0, lost: global.NovaBot.lost};
 }
 
-// Where he stands before a door, on this side of what may close it
+// Where he stands before a door, on this side of what may close it. A chest may stand there: then he goes along the wall, where there is just room for him
 function NovaBot_DoorFront(door) {
-    var at = NovaBot_DoorPlace(door);
-    switch (door.Location) {
-        case "Left": return [at[0] + 14, at[1], door.FloorLevel];
-        case "Right": return [at[0] - 14, at[1], door.FloorLevel];
-        case "Top": return [at[0], at[1] + 14, door.FloorLevel];
-    }
-    return [at[0], at[1] - 14, door.FloorLevel];
+    var at = NovaBot_DoorPlace(door), way = NovaBot_WayOf(door.Location), right = (way == LEFT) - (way == RIGHT), below = (way == UP) - (way == DOWN);
+    var list = ds_list_create(), free = false, back;
+    for (back = 14; back > 0 && !free; back--) with (oLink) free = NovaBot_IsFreePlace(global.CurrentRoomX + at[0] + right * back, global.CurrentRoomY + at[1] + below * back, door.FloorLevel, list);
+    back = free ? back + 1 : 14;
+    ds_list_destroy(list);
+    return [at[0] + right * back, at[1] + below * back, door.FloorLevel];
 }
 
 // He sees a thing on a table from in front of the table, sixteen to thirty pixels below it
@@ -237,6 +236,8 @@ function NovaBot_Sides(bot, list, spot, over, now, turn) {
     }
     kept[$ spot.name] = rows;
 }
+// The side of a crystal, for somebody who comes to it in this colour from the place where all of these are
+function NovaBot_SideName(name, side, colour, group) { return name + "@" + string(side) + " " + string(colour) + " " + (array_length(group) > 0 ? group[0] : ""); }
 // Whether these are the same place: some way out is in both
 function NovaBot_Shares(map, one, other, name) {
     var ways = false;
@@ -399,7 +400,7 @@ function NovaBot_Search(bot, stairs, only) {
             if (fails >= 3) continue;
             var rows = map.sides[map.spiky ? 1 : 0][$ name] ?? (map.sides[0][$ name] ?? []);
             for (var k = 0; k < array_length(rows); k++) {
-                if (!NovaBot_Shares(map, rows[k][1 + now], at[4], name)) continue;
+                if (!NovaBot_Shares(map, rows[k][1 + now], at[4], name) || variable_struct_exists(map.cannot, NovaBot_SideName(name, rows[k][0], now, at[4]))) continue;
                 var then_group = rows[k][2 - now], then_first = first == name ? name + "@" + string(rows[k][0]) : first;
                 for (var i = 0; i < array_length(then_group); i++) if (then_group[i] != name) array_push(open, [at[0] + 40 + (abs(map.spots[$ then_group[i]].x - spot.x) + abs(map.spots[$ then_group[i]].y - spot.y)) / 4, then_group[i], 1 - now, then_first, then_group, false]);
             }
@@ -519,10 +520,18 @@ function NovaBot_Handle(bot, spot, before) {
                 there = bot.waits > 9 ? 1 : 0;
             }
         } else there = NovaBot_GoBeside(bot, spot.id, sides[bot.side]);
+        if (there < 0 && spot.kind == "chest" && bot.frame >= bot.over_spikes && NovaBot_HasSpikes()) {
+            bot.over_spikes = bot.frame + 600;  // between it and the spikes there may be just room for his feet, and he keeps two pixels away from them
+            bot.goal = [-1, -1];
+            bot.tries = 0;
+            return false;
+        }
         if (there == 0) return false;
         bot.phase = there > 0 ? 2 : 0;
         bot.waits = 0;
         if (there > 0) return false;
+        bot.lost_side = bot.one_side;
+        if (bot.one_side) bot.map.cannot[$ NovaBot_SideName(spot.name, bot.side, before, bot.map.spiky ? bot.map.overhere : bot.map.here)] = true;
     } else {
         bot.waits++;
         if (spot.kind == "block" || spot.kind == "lock") {
@@ -634,6 +643,7 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
         return false;
     }
     if (global.CurrentRoomIndex != map.room) {
+        if (bot.calm > 0) map.driven[$ string(map.room)] = (map.driven[$ string(map.room)] ?? 0) + 1;  // he only stood there, and has had to go
         map.room = global.CurrentRoomIndex;
         bot.calm = 0;
         if (!variable_struct_exists(map.rooms, string(map.room))) {
@@ -683,11 +693,24 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
                 bot.calm = -120;
                 return false;
             }
+            if (name == "" && map.anew < 3) {  // what did not work may work now: another pot stood in the way, somebody before the door, or he was too careful in a fight
+                map.anew++;
+                map.again = 0;
+                map.fails = {};
+                map.cannot = {};
+                map.fought = {};
+                bot.bad = {};
+                bot.vain = [];
+                NovaBot_Say("tries everything once more, " + NovaBot_Where());
+                return false;
+            }
             if (name == "") {
                 NovaBot_PlayEnds(bot, "KNOWS NO WAY ON");
                 NovaBot_TellSpots(bot);
                 bot.map = undefined;
-                bot.queue = [["end"]];
+                // This adventure has not come to its end, and whole_game.py says so. But the floors below are played all the same
+                if (global.SaveLevel || global.Level.Index >= 13) bot.queue = [["end"]];
+                else array_insert(bot.queue, 0, ["do", "floor", string(global.Level.Index + 1)], ["wait", "240"], ["wait", "until", "free"]);
                 return true;
             }
             map.again = 0;
@@ -709,6 +732,7 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
     bot.goal = [-1, -1];
     bot.tries = 0;
     bot.side = begins_side;
+    bot.lost_side = false;
     bot.begins = bot.age;
     bot.swing = 0;
     bot.calm = 0;
@@ -736,8 +760,8 @@ function NovaBot_Did(bot, spot, before) {
         return;
     }
     if (!right) {
-        map.fails[$ name] = (map.fails[$ name] ?? 0) + 1;
-        NovaBot_Say("it did not work with the " + spot.where + ", " + NovaBot_Where());
+        if (!bot.lost_side) map.fails[$ name] = (map.fails[$ name] ?? 0) + 1;  // or he tries it from another side
+        NovaBot_Say((bot.lost_side ? "does not get to that side of the " : "it did not work with the ") + spot.where + ", " + NovaBot_Where());
         return;
     }
     if (spot.kind == "crystal") return;
@@ -805,7 +829,9 @@ function NovaBot_PlayEnds(bot, how) {
 // What is left on the floor, for whoever wants to know why he does not go on
 function NovaBot_TellSpots(bot) {
     // Where a key belongs, and what is left there that holds one
-    instance_activate_all();  // the other rooms sleep. The game ends after this
+    var awake = {};
+    with (all) awake[$ string(real(id))] = true;
+    instance_activate_all();  // the other rooms sleep
     for (var index = 0; index < global.Level.RoomCount; index++) {
         var special = global.Level.Rooms[index].SpecialObject, held = "";
         with (oPot) if (ContentsObj == ItemClass.Key && Dungeon_GetRoomIndex(x, y) == index) held += " in a pot at " + string(x - global.Level.Rooms[index].x) + "," + string(y - global.Level.Rooms[index].y);
@@ -822,4 +848,5 @@ function NovaBot_TellSpots(bot) {
         text += " beside " + string(map.beside[$ names[i]]) + " with " + string(map.near[0][$ names[i]]) + " / " + string(map.near[1][$ names[i]]);
         NovaBot_Say(text);
     }
+    with (all) if (!variable_struct_exists(awake, string(real(id)))) instance_deactivate_object(id);
 }

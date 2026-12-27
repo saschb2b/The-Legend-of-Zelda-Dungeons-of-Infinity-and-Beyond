@@ -1,8 +1,9 @@
 // The status display over the HD-2D picture: magic, the item in hand, counters and hearts, where the strip of the flat picture has them
-// (NovaHUD.gml). They stand on a soft shade, so that they can be read over snow and over black, and they answer when something changes:
-// lost hearts flash and break, rupees count up, a key drops in. What they show is oHUD's.
+// (NovaHUD.gml), or in one row right above the picture where a window has room there (NovaLayout.gml). They stand on a soft shade, so that they
+// can be read over snow and over black, and they answer when something changes: lost hearts flash and break, rupees count up, a key drops in. What
+// they show is oHUD's.
 // Only what he has had is there: the bar, the slot and each counter come with the first thing for them, and stay until the adventure ends,
-// also when they are empty again.
+// also when they are empty again. What lies in the slot is counted there and nowhere else.
 // Most of the time nothing moves there. So that a weak device doesn't draw forty areas for it in every picture, each half is a surface
 // then, the hearts and all the rest, and only drawn itself while something on it moves.
 // Who stands behind it can be seen through it.
@@ -11,8 +12,12 @@
 #macro NovaMagicGreen #5CE070
 #macro NovaMagicBlink 330     // milliseconds of one blink of the bar
 #macro NovaStatusTall 54      // down to the button of the item in hand
-#macro NovaCountersLeft 63    // beside the bar and the slot
-#macro NovaCountersWidth 99   // of all four, without the three gaps between them
+#macro NovaStatusAbove 37     // so high is the row above the picture, with a little air on both sides,
+#macro NovaStatusMiddle -20.5 // and here is its middle
+#macro NovaStatusLeft 14      // where all of it begins
+#macro NovaCountersLeft 49    // beside the bar and the slot, from there on
+#macro NovaCountersWidth 99   // of all four, without the three gaps between them,
+#macro NovaCountersFolded 62  // and in two rows of two, without the one between those
 #macro NovaHeartStep 17.4     // from one heart to the next on the smallest handheld, in 160ths of an inch
 #macro NovaHeartMost 13       // but never more pixels of the game than this, or they are louder than the hero
 
@@ -25,8 +30,9 @@ function NovaStatus_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, seen: false,
         begun: false, any: found > 0, parts: parts, // 0: not there yet, 1: there
         hearts: [], pieces: [], magic: 0, magic_flash: 0, magic_asked: -10000, item: -1, item_new: 1,
-        // Rupees, bombs, arrows, keys: the last number, how much it still moves, whether it went up. NovaStatus_ReadCounters adds the rest
-        counters: [{last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}, {last: 0, moves: 0, up: false}],
+        // Rupees, bombs, arrows, keys: the last number, how much it still moves, whether it went up, and how much of it is there while the slot may count
+        // the same. NovaStatus_ReadCounters adds the rest
+        counters: [{last: 0, moves: 0, up: false, there: 1}, {last: 0, moves: 0, up: false, there: 1}, {last: 0, moves: 0, up: false, there: 1}, {last: 0, moves: 0, up: false, there: 1}],
         // Where the bar with the slot, the counters, the hearts and the word in the lower corner lie, in units: [x, y, width, height]
         places: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
         passed: 0, halves: [NovaStatus_NewHalf(), NovaStatus_NewHalf()], corner: NovaStatus_NewHalf()};
@@ -41,7 +47,7 @@ function NovaStatus_Free() {
 
 // A unit is as large as a pixel of the flat picture on a small screen and three quarters of it on a large one
 function NovaStatus_Scale(layout) {
-    var fit = min(layout.world_x, layout.world_y);
+    var fit = min(layout.stage_width / 256, layout.stage_height / 224);
     return max(min(fit, 2), fit * 0.75);
 }
 
@@ -56,25 +62,36 @@ function NovaStatus_Draw(layout, there) {
     }
     NovaStatus_LookForNew(status);
     var scale = NovaStatus_Scale(layout);
-    var width = layout.world_width / scale;
+    var width = layout.stage_width / scale;
     var alpha = part * oHUD.MainAlpha;
+    NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     var share = NovaStatus_Share(layout, scale);
     var capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var hearts_x = share.edge - min(capacity, share.columns) * share.step;
     var tall = ceil(capacity / share.columns) * share.grown;
+    var raised = share.raised;
     NovaStatus_LookBehind(status, layout, scale);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share.gap), [-54, -64, 273, 130], alpha, NovaStatus_PaintThings, share.gap);
-    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0], [hearts_x - 40, -64, width + 104 - hearts_x, 108 + 9 * tall],
-        alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share]);
+    if (raised) NovaStatus_DrawBand(layout, scale, alpha);
+    if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share), raised ? [share.first - 10, -NovaStatusAbove - 3, 234, NovaStatusAbove + 3]
+        : [-54, -64, share.counters + share.wide + share.gap + 90, share.folded ? 144 : 130], alpha, NovaStatus_PaintThings, share); // as far as its shade goes, with ten keys, too
+    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised],
+        raised ? [hearts_x - 10, -NovaStatusAbove - 3, width + 20 - hearts_x, NovaStatusAbove + 3] : [hearts_x - 40, -64, width + 104 - hearts_x, 108 + 9 * tall], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share]);
     NovaUI_End();
     status.seen = true;
+}
+
+// The row above the picture stands on one shade from edge to edge, which ends softly at the picture. Two of them would lie like clouds over snow
+function NovaStatus_DrawBand(layout, scale, alpha) {
+    var ui = global.NovaUI, before = ui.alpha, high = layout.stage_top / scale;
+    ui.alpha = alpha;
+    NovaUI_Shade(-layout.stage_left / scale, -high - 22, layout.screen_width / scale, high + 6, 22, 0.64, c_black); // black bars stay black
+    ui.alpha = before;
 }
 
 // `shown` is everything that it depends on, `box` where it lies: [x, y, width, height]. `paint` answers whether something still moves
 function NovaStatus_DrawHalf(half, layout, shown, box, alpha, paint, given) {
     alpha *= NovaStatus_Shown(half);
-    array_push(shown, layout.world_left, layout.world_top, layout.world_width, layout.world_height, layout.screen_width);
+    array_push(shown, layout.stage_left, layout.stage_top, layout.stage_width, layout.stage_height, layout.screen_width);
     if (!array_equals(shown, half.shown)) {
         half.shown = shown;
         half.moves = true;
@@ -87,47 +104,80 @@ function NovaStatus_DrawHalf(half, layout, shown, box, alpha, paint, given) {
     }
     // Its surface has whole pixels of the screen and none beside it
     var scale = global.NovaUI.scale;
-    var left = max(0, floor(layout.world_left + box[0] * scale));
-    var top = max(0, floor(layout.world_top + box[1] * scale));
+    var left = max(0, floor(layout.stage_left + box[0] * scale));
+    var top = max(0, floor(layout.stage_top + box[1] * scale));
     if (!half.painted || !surface_exists(half.surface)) {
-        var right = min(layout.screen_width, ceil(layout.world_left + (box[0] + box[2]) * scale));
-        var bottom = min(layout.screen_height, ceil(layout.world_top + (box[1] + box[3]) * scale));
-        half.surface = NovaUI_BeginSurface(half.surface, right - left, bottom - top, layout.world_left - left, layout.world_top - top, scale);
+        var right = min(layout.screen_width, ceil(layout.stage_left + (box[0] + box[2]) * scale));
+        var bottom = min(layout.screen_height, ceil(layout.stage_top + (box[1] + box[3]) * scale));
+        half.surface = NovaUI_BeginSurface(half.surface, right - left, bottom - top, layout.stage_left - left, layout.stage_top - top, scale);
         paint(Status, given);
         NovaUI_EndSurface();
         half.painted = true;
     }
-    NovaUI_DrawSurface(half.surface, (left - layout.world_left) / scale, (top - layout.world_top) / scale, alpha);
+    NovaUI_DrawSurface(half.surface, (left - layout.stage_left) / scale, (top - layout.stage_top) / scale, alpha);
 }
 
-// The gap between two counters, and the hearts: how far apart, how many in a row, where a row ends, how much larger than usual. On a
-// phone they are as large for the eye as on the smallest handheld, where 640 x 480 are nine centimetres wide, if there is room
+// Where all of it stands, in the units of now: `first` is the left end and `top` the upper edge of the slot. The counters begin at `counters` and take
+// `wide` of it, with `gap` between two of them, in one row or `folded` in two. Then the hearts: how far apart, how many in a row, where a row ends, how
+// much larger than usual. On a phone they are as large for the eye as on the smallest handheld, where 640 x 480 are nine centimetres wide, if there is
+// room. Above the picture two rows of them always have it
 function NovaStatus_Share(layout, scale) {
-    var width = layout.world_width / scale;
+    var width = layout.stage_width / scale, raised = layout.raised;
     var usual = width < 300 ? 8.6 : 9.8;
-    var seen = min(NovaHeartStep * NovaWindow_Density(), NovaHeartMost * layout.world_y) / scale;
-    var free = NovaStatus_FreeRoom(layout, scale, width);
-    var gap = clamp((free.left - NovaCountersLeft - NovaCountersWidth) / 3, 4, width < 300 ? 6 : 11);
-    var rows = NovaStatus_HeartRows(free.edge - max(free.right, NovaCountersLeft + NovaCountersWidth + 3 * gap + 8), usual, seen);
-    return {gap: gap, step: rows.step, columns: rows.columns, edge: free.edge, grown: rows.step / usual};
+    var seen = min(NovaHeartStep * NovaWindow_Density(), NovaHeartMost * layout.stage_height / 224) / scale;
+    if (raised) seen = min(seen, layout.above / scale + NovaStatusMiddle - 2, -NovaStatusMiddle - 2);
+    var free = NovaStatus_FreeRoom(layout, scale, width, raised);
+    // With square pixels STATUS may stand where the last counter ends on a phone. Then all of it begins a little beside the picture, or the counters stand in two
+    // rows where L has become so large that it lies there
+    var first = free.first, folded = false;
+    if (!raised) {
+        first = max(free.least, min(first, free.left - NovaCountersLeft - NovaCountersWidth - 12));
+        folded = first + NovaCountersLeft + NovaCountersWidth + 11.9 > free.left;
+        if (folded) first = max(free.least, min(free.first, free.left - NovaCountersLeft - NovaCountersFolded - 4));
+    }
+    var counters = first + NovaCountersLeft + (raised ? NovaStatus_ButtonRoom() : 0), gaps = folded ? 1 : 3, wide = folded ? NovaCountersFolded : NovaCountersWidth;
+    var gap = clamp((free.left - counters - wide) / gaps, 4, width < 300 ? 6 : 11);
+    wide += gaps * gap;
+    var room = free.edge - max(free.right, counters + wide + 8);
+    var rows = NovaStatus_HeartRows(room, usual, seen, clamp(floor(room / usual), 5, 10));
+    return {raised: raised, first: first, top: raised ? NovaStatusMiddle - 13.5 : 12, counters: counters, wide: wide, gap: gap, folded: folded,
+        step: rows.step, columns: rows.columns, edge: free.edge, grown: rows.step / usual};
 }
 
-// What the buttons on a touch screen leave: the counters end at `left`, the hearts stand between `right` and `edge`. Held across, a phone
-// has STATUS over the middle of the picture's upper edge, and R may reach over its corner. The bag has other sizes for them than the game, and
-// nothing moves when it opens
-function NovaStatus_FreeRoom(layout, scale, width) {
-    var free = {left: width, right: 0, edge: width - 14};
+// Whether the row above the picture has room for all of it, also between the buttons of a tablet and with a key that has a long name
+function NovaStatus_FitsAbove(layout) {
+    var scale = NovaStatus_Scale(layout);
+    if (layout.above < NovaStatusAbove * scale) return false;
+    NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
+    var needed = NovaCountersLeft + NovaStatus_ButtonRoom() + NovaCountersWidth + 12;
+    NovaUI_End();
+    var free = NovaStatus_FreeRoom(layout, scale, layout.stage_width / scale, true);
+    return free.left - free.first >= needed && free.edge - max(free.right, free.first + needed + 8) >= 6 * 8.6; // sixteen hearts in three rows at most
+}
+
+// What the buttons on a touch screen leave: things begin at `first`, or where there is no other way at `least`, a little beside the picture and not as far out
+// as the panels there. The counters end at `left`, the hearts stand between `right` and `edge`. Held across, a phone has STATUS over the middle of the
+// picture's upper edge, and L and R may reach over its corners. On a tablet all three lie above the picture. The bag has other sizes for them than the
+// game, and nothing moves when it opens. STATUS is away while the panels stand there by themselves (NovaSides_Follow)
+function NovaStatus_FreeRoom(layout, scale, width, raised) {
+    var free = {first: NovaStatusLeft + (raised ? 1.5 : 0), least: max(-10, NovaStatusLeft - layout.beside / scale), left: width, right: 0, edge: width - NovaStatusLeft}; // in line with the panels below the picture
     if (!layout.touch) return free;
+    var from_y = raised ? -NovaStatusAbove : 10, to_y = raised ? 0 : NovaStatusTall;
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) for (var use = NovaTouchUse.Page; use <= NovaTouchUse.Play; use++) {
+        if (button == NovaTouch.Status && layout.sides != 0) break;
         var place = NovaTouch_Place(button, use);
-        var top = (place[1] - layout.world_top) / scale;
-        if (top > NovaStatusTall || top + place[3] / scale < 10) continue;
-        var from = (place[0] - layout.world_left) / scale;
+        if (place == undefined) continue;
+        var top = (place[1] - layout.stage_top) / scale;
+        if (top > to_y || top + place[3] / scale < from_y) continue;
+        var from = (place[0] - layout.stage_left) / scale;
         var to = from + place[2] / scale;
         if (from > width * 0.75) free.edge = min(free.edge, from - 5);
         else if (to > width * 0.4) {
             free.left = from - 4;
             free.right = to + 6;
+        } else {
+            free.least = max(free.least, to + (raised ? 5 : 2));
+            free.first = max(free.first, free.least);
         }
     }
     return free;
@@ -135,9 +185,9 @@ function NovaStatus_FreeRoom(layout, scale, width) {
 
 // How many hearts stand in a row, and how far apart. `usual` is as far as on a large screen, where ten have room. If the eye wants them
 // larger, ten stand in a row only where they hardly get smaller for it, and otherwise eight: sixteen are the most, two such rows. Before a
-// row has fewer than that, all shrink to the usual size
-function NovaStatus_HeartRows(width, usual, seen) {
-    if (seen <= usual) return {step: usual, columns: 10};
+// row has fewer than that, all shrink to the usual size, of which `most` have room
+function NovaStatus_HeartRows(width, usual, seen, most = 10) {
+    if (seen <= usual) return {step: usual, columns: most};
     var columns = width >= 9.4 * seen ? 10 : clamp(floor(width / usual), 5, 8);
     return {step: max(usual, min(seen, width / columns)), columns: columns};
 }
@@ -150,11 +200,11 @@ function NovaStatus_LookBehind(status, layout, scale) {
     var bodies = [];
     with (oLink) array_push(bodies, NovaStatus_Body(across, down));
     with (oEnemy) if (CanHurtLink) array_push(bodies, NovaStatus_Body(across, down)); // not one that waits unseen, and no chicken
-    var halves = [status.halves[0], status.halves[1], status.corner];
+    var halves = [status.halves[0], status.halves[1], status.corner], places = NovaStatus_InRoom(status.places, layout, scale);
     for (var i = 0; i < 3; i++) {
         var half = halves[i];
         var hides = false;
-        for (var j = 0; j < array_length(bodies); j++) hides = hides || NovaStatus_Hides(status, i, bodies[j]);
+        for (var j = 0; j < array_length(bodies); j++) hides = hides || NovaStatus_Hides(places, i, bodies[j]);
         half.waits = hides ? 40 : max(0, half.waits - status.passed);
         half.clear = NovaUI_Move(half.motion, half.waits > 0, 12);
     }
@@ -170,13 +220,20 @@ function NovaStatus_Body(across, down) {
     return [(feet[0] - width / 2) * across, (feet[1] - height) * down, width * across, height * down];
 }
 
-// Whether one half hides something of a body: the first has two places. A corner that touches the other doesn't count, and above unit 10
-// there is nothing to see
-function NovaStatus_Hides(status, half, body) {
+// Boxes of the display, counted from where the game's picture begins, as those of all that stands in the room are
+function NovaStatus_InRoom(boxes, layout, scale) {
+    var right = (layout.stage_left - layout.world_left) / scale, low = (layout.stage_top - layout.world_top) / scale, moved = [];
+    for (var i = 0; i < array_length(boxes); i++) array_push(moved, [boxes[i][0] + right, boxes[i][1] + low, boxes[i][2], boxes[i][3]]);
+    return moved;
+}
+
+// Whether one half hides something of a body: the first has two places. A corner that touches the other doesn't count, and in the first
+// units of the picture there is nothing to see
+function NovaStatus_Hides(places, half, body) {
     for (var i = half == 0 ? 0 : half + 1; i <= half + 1; i++) {
-        var place = status.places[i];
+        var place = places[i];
         var across = min(body[0] + body[2], place[0] + place[2]) - max(body[0], place[0]);
-        var down = min(body[1] + body[3], place[1] + place[3]) - max(body[1], place[1], 10);
+        var down = min(body[1] + body[3], place[1] + place[3]) - max(body[1], place[1] == 0 ? 10 : place[1]);
         if (across > 0 && down > 0 && across * down > 60) return true;
     }
     return false;
@@ -251,44 +308,54 @@ function NovaStatus_Kept() {
 
 // ---- Magic, the item in hand, counters
 
-function NovaStatus_Things(status, gap) {
+function NovaStatus_Things(status, share) {
     var items = global.Inventory.ItemData;
-    var shown = array_concat([gap, oHUD.MagicW, items[ItemClass.Rupee].Amount, items[ItemClass.Bombs].Amount[0], items[ItemClass.Arrows].Amount[0], items[ItemClass.Key].Amount,
+    var shown = array_concat([share.gap, share.raised, share.folded, share.first, oHUD.MagicW, items[ItemClass.Rupee].Amount, items[ItemClass.Bombs].Amount[0], items[ItemClass.Arrows].Amount[0], items[ItemClass.Key].Amount,
         Inventory_MaxAmount(ItemClass.Bombs), Inventory_MaxAmount(ItemClass.Arrows), items[ItemClass.MasterKey].Owns[0], NovaStatus_MagicBlinks(status)], status.parts);
     if (Inventory_ItemIsEquiped) {
         var item = Inventory_EquipedItem;
-        array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, items[ItemClass.BombBag].Owns[0], NovaUI_GlyphKey(NovaBinding("item")), Known.item_button);
+        array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, NovaUI_GlyphKey(NovaBinding("item")), Known.item_button);
     }
     return shown;
 }
 
-function NovaStatus_PaintThings(status, gap) {
-    var parts = status.parts;
-    var counters = NovaStatus_ReadCounters(status, gap);
-    var item_x = 14 + 13 * NovaStatus_Room(parts[NovaStatusPart.Bar]);
-    var counters_x = item_x + 36 * NovaStatus_Room(parts[NovaStatusPart.Slot]);
-    var end_x = counters_x;
+function NovaStatus_PaintThings(status, share) {
+    var parts = status.parts, raised = share.raised, top = share.top;
+    var counters = NovaStatus_ReadCounters(status, share.gap);
+    var item_x = share.first + 13 * NovaStatus_Room(parts[NovaStatusPart.Bar]);
+    var counters_x = item_x + (36 + (raised ? NovaStatus_ButtonWidth() : 0)) * NovaStatus_Room(parts[NovaStatusPart.Slot]);
+    var ways = NovaStatus_CounterWays(counters, share.folded), end_x = counters_x + ways[4];
     var any = max(parts[NovaStatusPart.Bar], parts[NovaStatusPart.Slot]);
-    for (var i = 0; i < 4; i++) {
-        end_x += counters[i].width * NovaStatus_Room(counters[i].part);
-        any = max(any, counters[i].part);
+    for (var i = 0; i < 4; i++) any = max(any, counters[i].part);
+    if (raised) {
+        status.places[0] = [0, -NovaStatusAbove, end_x - share.gap, NovaStatusAbove - 4];
+        status.places[1] = status.places[0];
+    } else {
+        status.places[0] = [0, 0, counters_x - 9, 60];
+        status.places[1] = [0, 0, end_x - share.gap, share.folded ? 45 : 28];
+        NovaUI_Shade(-20, -30, end_x + 10, share.folded ? 76 : 62, 34, 0.42 * NovaUI_Ease(any));
     }
-    status.places[0] = [0, 0, counters_x - 9, 60];
-    status.places[1] = [0, 0, end_x - gap, 28];
-    NovaUI_Shade(-20, -30, end_x + 10, 62, 34, 0.42 * NovaUI_Ease(any));
     var alpha = global.NovaUI.alpha;
     global.NovaUI.alpha = alpha * NovaStatus_Light(parts[NovaStatusPart.Bar]);
-    var moves = parts[NovaStatusPart.Bar] > 0 && NovaStatus_Magic(status, 14, 12);
+    var moves = parts[NovaStatusPart.Bar] > 0 && NovaStatus_Magic(status, share.first, top, raised ? 27 : 38);
     global.NovaUI.alpha = alpha * NovaStatus_Light(parts[NovaStatusPart.Slot]);
-    moves = (parts[NovaStatusPart.Slot] > 0 && NovaStatus_Item(status, item_x, 12)) || moves;
+    moves = (parts[NovaStatusPart.Slot] > 0 && NovaStatus_Item(status, item_x, top, raised)) || moves;
     for (var i = 0; i < 4; i++) {
         global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
-        if (counters[i].part > 0) NovaStatus_Counter(counters[i], counters_x, 18);
-        counters_x += counters[i].width * NovaStatus_Room(counters[i].part);
-        moves = moves || counters[i].moves > 0;
+        if (counters[i].part > 0) NovaStatus_Counter(counters[i], counters_x + ways[i], (raised ? NovaStatusMiddle : 18) + (share.folded && i > 1 ? 17 : 0));
+        moves = moves || counters[i].moves > 0 || counters[i].goes;
     }
     global.NovaUI.alpha = alpha;
     return moves;
+}
+
+// How far from the first each of them stands, and at last how much room all of them take
+function NovaStatus_CounterWays(counters, folded) {
+    var rooms = [];
+    for (var i = 0; i < 4; i++) rooms[i] = counters[i].width * NovaStatus_Room(counters[i].part);
+    if (!folded) return [0, rooms[0], rooms[0] + rooms[1], rooms[0] + rooms[1] + rooms[2], rooms[0] + rooms[1] + rooms[2] + rooms[3]];
+    var second = max(rooms[0], rooms[2]);
+    return [0, second, 0, second, second + max(rooms[1], rooms[3])];
 }
 
 // Somebody wants to use what needs more magic than there is: beside the tone for "no" the bar blinks twice, in both views, and once more for whoever
@@ -307,8 +374,7 @@ function NovaStatus_MagicBlink(status) {
 }
 
 // A slim glass with a bright frame, so that one sees it when it is empty
-function NovaStatus_Magic(status, x, y) {
-    var height = 38;
+function NovaStatus_Magic(status, x, y, height) {
     var passed = status.passed;
     var magic = clamp(oHUD.MagicW / MAGICAMOUNT_MAX, 0, 1);
     if (!status.seen) status.magic = magic;
@@ -333,8 +399,12 @@ function NovaStatus_Magic(status, x, y) {
     return moves;
 }
 
-// The item in hand and its button
-function NovaStatus_Item(status, x, y) {
+// So much further to the right the counters stand above the picture while the button of the item is there. A key with a long name takes more
+function NovaStatus_ButtonRoom() { return NovaUI_GlyphWidth(NovaBinding("item"), NovaHint_Size()) + 4; }
+function NovaStatus_ButtonWidth() { return Inventory_ItemIsEquiped ? NovaStatus_ButtonRoom() * NovaUI_Ease(Known.item_button) : 0; }
+
+// The item in hand and its button, below it or beside it
+function NovaStatus_Item(status, x, y, beside) {
     var size = 27;
     if (!Inventory_ItemIsEquiped) {
         status.item = -1;
@@ -354,17 +424,20 @@ function NovaStatus_Item(status, x, y) {
     var scale = 1.25 * (0.7 + 0.3 * shown);
     var picture = object_get_sprite(object);
     var offset = Inventory_GetPosOffset(picture, item.ItemIndex);
-    NovaUI_Sprite(picture, item.ItemIndex, x + size / 2 + (offset[0] - 8) * scale, y + size / 2 - 1 + (offset[1] - 8) * scale, scale, shown);
-    var bomb_bag = item.ItemClass == ItemClass.Bombs && global.Inventory.ItemData[ItemClass.BombBag].Owns[0];
-    if (item.Amount > 1 || bomb_bag || global.ItemData[item.ItemClass].Type == ItemType.Inv_Chrg) {
-        // On a phone it grows with the hearts, up to the size of the counters
-        var number = clamp(NovaWindow_Density() / global.NovaUI.scale, 0.72, 1);
-        NovaUI_Text(x + size - 2.5, y + 23 - 13.2 * number, string(item.Amount), number, c_white, 1);
-    }
-    var binding = NovaBinding("item");
-    NovaUI_Glyph(binding, x + (size - NovaUI_GlyphWidth(binding, NovaHint_Size())) / 2, y + size + 3, NovaHint_Size(), NovaUI_Ease(Known.item_button));
+    var counted = NovaStatus_Counted(), hop = counted < 0 ? 0 : NovaStatus_Hop(status.counters[counted]);
+    NovaUI_Sprite(picture, item.ItemIndex, x + size / 2 + (offset[0] - 8) * scale, y + size / 2 - 1 + hop + (offset[1] - 8) * scale, scale, shown);
+    // On a phone the number grows with the hearts, up to the size of the counters
+    var number = clamp(NovaWindow_Density() / global.NovaUI.scale, 0.72, 1), number_x = x + size - 2.5, number_y = y + 23 - 13.2 * number;
+    if (counted >= 0) NovaStatus_Number(status.counters[counted], number_x, number_y, number, c_white, 1);
+    else if (item.Amount > 1 || global.ItemData[item.ItemClass].Type == ItemType.Inv_Chrg) NovaUI_Text(number_x, number_y, string(item.Amount), number, c_white, 1);
+    var binding = NovaBinding("item"), button = NovaHint_Size();
+    if (beside) NovaUI_Glyph(binding, x + size + 3, y + size / 2, button, NovaUI_Ease(Known.item_button));
+    else NovaUI_Glyph(binding, x + (size - NovaUI_GlyphWidth(binding, button)) / 2, y + size + 3, button, NovaUI_Ease(Known.item_button));
     return status.item_new < 1;
 }
+
+// Which of the counters the slot takes over, -1 for none. Of all that can lie there only bombs have one
+function NovaStatus_Counted() { return Inventory_ItemIsEquiped && Inventory_EquipedItem.ItemClass == ItemClass.Bombs ? NovaStatusPart.Bombs - NovaStatusPart.Rupees : -1; }
 
 // Rupees, bombs, arrows, keys: how each of them stands now, and how much room it takes
 function NovaStatus_ReadCounters(status, gap) {
@@ -377,16 +450,20 @@ function NovaStatus_ReadCounters(status, gap) {
     var lefts = [0, 2, 5, master ? 2 : 5];
     var widths = [8, 13, 7, master ? 12 : 7];
     var digits = [4, 2, 2, 1];
+    var counted = NovaStatus_Counted();
     for (var i = 0; i < 4; i++) {
-        var counter = status.counters[i];
-        counter.part = status.parts[NovaStatusPart.Rupees + i];
+        var counter = status.counters[i], come = status.parts[NovaStatusPart.Rupees + i], stays = i != counted;
+        // One that has not come yet does not begin to when its first thing goes straight into the slot
+        counter.there = status.seen && come == 1 ? clamp(counter.there + (stays ? 1 : -1) * status.passed / 14, 0, 1) : (stays ? 1 : 0);
+        counter.goes = counter.there != (stays ? 1 : 0);
+        counter.part = min(come, counter.there);
         if (status.seen && values[i] != counter.last) {
             counter.moves = 1;
             counter.up = values[i] > counter.last;
         }
         counter.last = values[i];
         // A new one moves as soon as it can be seen
-        if (counter.part >= 0.5) counter.moves = max(0, counter.moves - status.passed / (i == 3 ? 22 : 12));
+        if (counter.part >= 0.5 || !stays) counter.moves = max(0, counter.moves - status.passed / (i == 3 ? 22 : 12));
         counter.key = i == 3;
         counter.master = i == 3 && master;
         counter.full = values[i] > 0 && values[i] == most[i];
@@ -402,7 +479,7 @@ function NovaStatus_ReadCounters(status, gap) {
 function NovaStatus_Counter(counter, x, y) {
     var alpha = counter.last > 0 || counter.master || counter.moves > 0 ? 1 : 0.64;
     // A new key falls to its place, everything else hops
-    var hop = -2.2 * sin(counter.moves * pi);
+    var hop = NovaStatus_Hop(counter);
     if (counter.key && counter.up) {
         var fall = 1 - counter.moves;
         hop = fall < 0.55 ? -13 * (1 - sqr(fall / 0.55)) : -2.5 * sin((fall - 0.55) / 0.45 * pi);
@@ -413,10 +490,16 @@ function NovaStatus_Counter(counter, x, y) {
         NovaUI_Sprite(sHUD_Infinite, 0, x + sprite_get_xoffset(sHUD_Infinite), y - 3 + sprite_get_yoffset(sHUD_Infinite), 1, alpha);
         return;
     }
-    var number = string(counter.last);
-    NovaUI_Text(x, y - 7.5, number, 1, counter.full ? NovaKeyWord : merge_color(NovaCream, c_white, counter.moves), 0, alpha);
-    // Full: not by its colour alone
-    if (counter.full) NovaUI_Fill(x, y + 7, NovaUI_TextWidth(number) - 1, 1, NovaKeyWord, 0.9);
+    NovaStatus_Number(counter, x, y - 7.5, 1, merge_color(NovaCream, c_white, counter.moves), 0, alpha);
+}
+
+function NovaStatus_Hop(counter) { return -2.2 * sin(counter.moves * pi); }
+
+// Full: not by its colour alone
+function NovaStatus_Number(counter, x, y, size, colour, align, alpha = 1) {
+    var number = string(counter.last), width = (NovaUI_TextWidth(number) - 1) * size;
+    NovaUI_Text(x, y, number, size, counter.full ? NovaKeyWord : colour, align, alpha);
+    if (counter.full) NovaUI_Fill(x - width * align, y + 14.5 * size, width, 1, NovaKeyWord, 0.9);
 }
 
 // ---- Hearts
@@ -427,10 +510,13 @@ function NovaStatus_Health(capacity) { return clamp(LinkHealth - oHUD.AddHealth,
 function NovaStatus_PaintHearts(status, given) {
     var share = given[2];
     var width = min(given[1], share.columns) * share.step;
-    var rows = ceil(given[1] / share.columns);
-    status.places[2] = [given[0], 0, width, 12 + rows * share.step];
-    NovaUI_Shade(given[0] - 6, -30, width + 50, 40 + 9 * rows * share.grown, 34, 0.38);
-    return NovaStatus_Hearts(status, given[0], 12, share.step, given[1], status.passed, share.columns, share.grown);
+    var rows = ceil(given[1] / share.columns), high = rows * share.step, top = share.raised ? NovaStatusMiddle - high / 2 : 12;
+    if (share.raised) status.places[2] = [given[0], -NovaStatusAbove, width, NovaStatusAbove - 2];
+    else {
+        status.places[2] = [given[0], 0, width, 12 + high];
+        NovaUI_Shade(given[0] - 6, -30, width + 50, 40 + 9 * rows * share.grown, 34, 0.38);
+    }
+    return NovaStatus_Hearts(status, given[0], top, share.step, given[1], status.passed, share.columns, share.grown);
 }
 
 // `status` remembers how each of them stood. The inventory has its own (NovaItems.gml). `grown` is how much larger they are than usual.

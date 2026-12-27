@@ -165,12 +165,19 @@ Rectangle Things::drawn_part(const Instance& instance) const {
     return {std::min(part.left, part.right), std::min(part.top, part.bottom), std::max(part.left, part.right), std::max(part.top, part.bottom)};
 }
 
-constexpr int kCarried = 2;  // the state of what the player has lifted, by the game's numbers
+constexpr int kPickUp = 1, kPickedUp = 2, kThrow = 3;  // what a pot does (PickupObjState in __PickupObj.gml)
+
+// From the step on in which the player lifts it, until it flies
+bool Things::is_in_hands(Instance& instance) const {
+    if (type_of(instance).weighs <= 0) return false;
+    constexpr double kNoWord = -1;
+    const double chicken = read(instance, known_.picked_up, kNoWord), state = read(instance, known_.state);
+    return chicken == kNoWord ? state >= kPickUp && state <= kThrow : chicken > 0.5;
+}
 
 // What the player carries moves with them, though by its own account it still stands where it was. Everything else holds itself.
 Instance* Things::holder_of(Instance& instance) const {
-    const ThingType& type = type_of(instance);
-    Instance* const link = type.held || (type.lifted && read(instance, known_.state) == kCarried) ? world_.first(link_) : nullptr;
+    Instance* const link = type_of(instance).held || is_in_hands(instance) ? world_.first(link_) : nullptr;
     return link ? link : &instance;
 }
 
@@ -179,7 +186,7 @@ bool Things::is_under_pot(const Instance& instance) const {
     bool found = false;
     world_.lists.each(pot_, [&](Instance& pot) {
         const double across = pot.x - instance.x, down = pot.y - instance.y;
-        found = found || (across > 0 && across < 16 && down > 0 && down < 16 && read(pot, known_.state) < kCarried);
+        found = found || (across > 0 && across < 16 && down > 0 && down < 16 && read(pot, known_.state) < kPickedUp);
     });
     return found;
 }
@@ -191,6 +198,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     stand.instance = instance.id;
     stand.x = instance.x;
     stand.y = instance.y;
+    stand.start = {static_cast<double>(instance.xstart), static_cast<double>(instance.ystart)};
     if (type.kind == ThingType::kSky) {
         stand.level = kLevelLower;
         stand.low = true;
@@ -389,6 +397,14 @@ Stand::Condition Things::condition_of(Instance& instance) const {
     }
 }
 
+Stand::Lifting Things::lifting_of(Instance& hero) const {
+    enum { kPicksUp = 6, kPutsDown = 7 };
+    enum { kUp = 1, kDown = 2, kLeft = 3, kRight = 4 };  // in __Header.gml
+    const int state = read_whole(hero.find(known_.state), -1), way = read_whole(hero.find(known_.facing), 0);
+    if (state != kPicksUp && state != kPutsDown) return {};
+    return {static_cast<float>(hero.image_index), state == kPutsDown, static_cast<int8_t>((way == kRight) - (way == kLeft)), static_cast<int8_t>((way == kDown) - (way == kUp))};
+}
+
 bool Things::unhide(Instance& hero) {
     Value* const blinks = hero.find(known_.blinks);
     const Value* const shield = hero.find(known_.shield);
@@ -481,17 +497,19 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         stand.form = &pieces_.back();
         if (inside == ArcadeScenes::kDance) beats_ = read(instance, known_.timer);
     }
+    stand.priced = read(instance, known_.shows_price) > 0.5 && read(instance, known_.price) > 1;
     const int* const chest = std::find(chests_, chests_ + kChestKinds, instance.sprite);
     if (stand.form && chest != chests_ + kChestKinds) {
         stand.chest = static_cast<int>(chest - chests_);
         stand.open = static_cast<float>(glide(instance, kLid, instance.image_index >= 1 ? 1 : 0));
-    } else if (stand.form && read(instance, known_.shows_price) > 0.5 && read(instance, known_.price) > 1) {
+    } else if (stand.form && stand.priced) {
         pieces_.push_back(form_with_price(*stand.form));
         stand.form = &pieces_.back();
         stand.left -= Form::kAside;
     }
     stand.twin = stand.form && rooms_.has_shape(stand.form->shape, stand.left, stand.top + stand.form->height, stand.low);
     stand.condition = condition_of(instance);
+    if (stand.type->hero) stand.lifting = lifting_of(instance);
     if (stand.type->statue) stand.asleep = static_cast<float>(glide(instance, kStone, is_asleep(instance) ? 1 : 0));
     stand.burns = instance.object == torch_ && (read(instance, known_.lit) > 0.5 || read(instance, known_.lighting) > 0.5);
     to.push_back(stand);

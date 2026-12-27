@@ -1082,16 +1082,16 @@ sprite sNovaArcade_Neon_LineRight
 
 # The candle and the oil lamp at Link's belt, and what burns in them: tools/lantern_pictures.py draws them, scripts/NovaLantern.gml lets them swing
 sprite sNovaLantern
-  size 12 10
+  size 12 6
   origin 6 0
-  box 0 0 11 9
+  box 0 0 11 5
   speed 0
   pictures 10 pictures/sNovaLantern.png
 
 sprite sNovaLantern_Light
-  size 12 10
+  size 12 6
   origin 6 0
-  box 0 0 11 9
+  box 0 0 11 5
   speed 0
   pictures 40 pictures/sNovaLantern_Light.png
 

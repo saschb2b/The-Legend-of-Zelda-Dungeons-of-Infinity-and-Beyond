@@ -102,6 +102,8 @@ struct Tester {
     void kept();
     void within();
     void forgotten();
+    void gone();
+    void after();
     void elsewhere();
     void retouched();
     void variants();
@@ -163,6 +165,36 @@ void Tester::forgotten() {
     failures.check(first > 0 && most == first, "a picture sends vertices of the pictures before it: " + std::to_string(most) + " bytes instead of " + std::to_string(first));
 }
 
+// Whoever keeps a drawing for longer than its picture has nothing in his hands, and not what was drawn at its place since then. That is a mistake, so a
+// build with the sanitizers would end here.
+void Tester::gone() {
+#ifdef NDEBUG
+    const Graphics::Recording before = record([&] { box(0, 0, 4, 4, kRed); });
+    graphics.release_recordings();
+    const Graphics::Recording now = record([&] { box(8, 8, 12, 12, kGreen); });
+    expect(draw(kBlue, [&] { graphics.draw_recording(before, {}); }), {}, 0, kBlue, "nothing is left of a drawing of an earlier picture");
+    const Rectangle place = graphics.extent_of(before).part;
+    failures.check(place.left == 0 && place.right == 0, "and it lies nowhere");
+    expect(draw(kBlue, [&] { graphics.draw_recording(now, {}); }), {8, 8, 4, 4}, kGreen, kBlue, "and that of this one is still there");
+    graphics.release_recordings();
+#endif
+}
+
+// Something was drawn aside, and then everything until then was sent. What comes next still lies where it belongs.
+void Tester::after() {
+    const Matrix aside = build_matrix(5, 5, 0, 0, 0, 0, 1, 1, 1);
+    expect(draw(kBlue, [&] {
+        graphics.draw_recording(record([&] {
+            graphics.set_matrix(Graphics::kWorld, aside);
+            box(0, 0, 2, 2, kBlue);
+            graphics.set_matrix(Graphics::kWorld, {});
+        }), {});
+        graphics.release_recordings();
+        graphics.submit();
+        box(0, 0, 2, 2, kRed);
+    }), {0, 0, 2, 2}, kRed, kBlue, "what comes after a drawing that was moved is not moved");
+}
+
 // What goes to another surface meanwhile is painted there once, before it is used.
 void Tester::elsewhere() {
     const int other = graphics.add_surface(kSize, kSize);
@@ -189,6 +221,17 @@ void Tester::elsewhere() {
     const std::vector<uint32_t> all = draw(kBlue, twice);
     expect(all, {0, 0, 8, 8}, pixels(other)[0], kBlue, "a picture that was made on the way");
     expect(pixels(other), {}, 0, 0x10001000, "it is made once");
+    graphics.release_recordings();
+    graphics.set_target(canvas);
+    const Graphics::Recording unseen = record([&] {
+        everywhere(kRed);
+        graphics.set_target(other);
+        everywhere(kGreen);
+        graphics.reset_target();
+    });
+    graphics.reset_target();
+    expect(draw(kBlue, [&] { graphics.draw_elsewhere(unseen); }), {}, 0, kBlue, "whoever does not show a drawing");
+    expect(pixels(other), {}, 0, kGreen, "still has what it paints on another surface");
     graphics.release_recordings();
     graphics.remove_texture(other);
 }
@@ -479,6 +522,8 @@ int main() {
     tester.kept();
     tester.within();
     tester.forgotten();
+    tester.gone();
+    tester.after();
     tester.elsewhere();
     tester.retouched();
     tester.variants();

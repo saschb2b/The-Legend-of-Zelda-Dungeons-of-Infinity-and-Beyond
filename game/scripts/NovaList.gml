@@ -16,7 +16,7 @@
 
 function NovaList_New() {
     return {at: 0, shown: 0, total: 0, most: 0, time: -1000, ease: 0.7, y: 0, height: 0, from: -1, high: 0, tapped: false, hears: false, x: 0, width: 0,
-        pointer: -1, pulled: false, slides: false, still: false, start: 0, finger_x: 0, finger_y: 0, speed: 0};
+        pointer: -1, pulled: false, slides: false, leaves: false, still: false, start: 0, finger_x: 0, finger_y: 0, speed: 0};
 }
 
 // Many rows lie closer together, so that all of them can be seen, but only as long as letters have room, or on the glass of a phone a finger. A list
@@ -69,6 +69,8 @@ function NovaList_Slip() { return max(4, NovaMenu_Finger() * 0.18); }
 
 // It follows the finger as soon as that has moved a little, and goes on for a while when it is thrown
 function NovaList_Pull(list, passed) {
+    if (list.leaves) list.pointer = -1;
+    list.leaves = false;
     var turned = NovaTap_Reaches() ? mouse_wheel_down() - mouse_wheel_up() : 0;
     if (turned != 0) {
         list.at = clamp(list.at + turned * 30, 0, list.most);
@@ -96,7 +98,8 @@ function NovaList_Pull(list, passed) {
             list.hears = true;
             list.tapped = true;
         }
-        list.pointer = -1;
+        list.leaves = list.slides; // a bar still hears in this picture where the finger was at last, which is far from the one before where pictures are few
+        if (!list.leaves) list.pointer = -1;
         list.pulled = false;
         return;
     }

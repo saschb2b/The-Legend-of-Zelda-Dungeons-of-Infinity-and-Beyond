@@ -319,12 +319,36 @@ void test_by_chance(Failures& failures) {
     failures.check(right > kSeeds / 2 && left_out > 20 * right, "in " + std::to_string(right) + " nothing was missing, and " + std::to_string(left_out) + " parts were left out");
 }
 
+// Some canvases are as large as the window of a phone, and are needed once.
+void test_spares(Failures& failures) {
+    Painter painter;
+    std::string error;
+    if (!failures.check(painter.start(error), error)) return;
+    Graphics& graphics = painter.graphics;
+    const auto pass = [&](int pictures) {
+        for (int i = 0; i < pictures; i++) {
+            graphics.begin_picture(Seen::kWhole);
+            painter.cover(0, kWhite);
+            graphics.end_picture();
+        }
+    };
+    pass(3);
+    const size_t before = graphics.memory();
+    graphics.remove_texture(graphics.add_surface(2 * kSide, kSide));
+    pass(60);
+    failures.check(graphics.memory() == before + 2 * kSide * kSide * 4, "a removed canvas waits for the next one of its size");
+    pass(700);
+    failures.check(graphics.memory() == before, "but not for longer than ten seconds");
+    graphics.stop();
+}
+
 }  // namespace
 
 int main() {
     Failures failures;
     if (!test::open_context(kSide, kSide)) return 1;
     test_cases(failures);
+    test_spares(failures);
     test_changes(failures);
     test_echoes(failures);
     test_by_chance(failures);

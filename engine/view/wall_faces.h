@@ -36,6 +36,7 @@ public:
     WallFaces(const Walls& walls, WallCourses* courses, const WallDrawing* drawing, int kind, std::vector<Corner>& under, std::vector<Corner>& level, std::vector<Corner>& steep)
         : walls_(walls), courses_(courses), drawing_(drawing), kind_(kind), under_(under), level_(level), steep_(steep), runs_(static_cast<size_t>(3 * walls.width())) {}
 
+    void stand_in_stone() { in_stone_ = true; }  // The outer sides end on solid stone, as high as low walls are
     // Rows that lie together in one part of a relief (relief.h)
     static constexpr int kPartRows = 16;
     // Adds a row of tiles, from the back to the front. `only` says for each tile of the room whether it counts.
@@ -72,7 +73,7 @@ private:
     };
     static Brick half_a_brick(int along, int course, int seed);
     // In tiles. `turned`: its stones lie along the other way.
-    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_rock = false, is_edge = false; };
+    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_rock = false, is_edge = false; double open = -1; };
 
     static Corner corner(double x, double y, double z, double across, double down, double open, double lit, double u, double v);
     static void add(std::vector<Corner>& to, const Corner (&quad)[4]);
@@ -136,6 +137,7 @@ private:
     void add_bed(int row, double from, double to);
     // Tops and outer sides
     void add_top(int column, int row);
+    static void lighten(Top& top);
     void add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down, const Four& fall);
     bool has_bricks() const { return courses_ && courses_->count(WallPart::kLower) && !courses_->is_rock(WallPart::kLower); }
     Brick find_brick(int column, int row, bool& turned) const;
@@ -143,6 +145,7 @@ private:
     void add_whole_edges(int column, int row, const Top& top, double lower);
     void add_side(int column, int row, Side way, double rise);
     void add_sides(int row);
+    bool is_backed(int column, int row, Side way);
     void add_ridge(int column, int row, const WallRidges::Face& face);
     void add_ledge(int column, int row, double top, const WallRidges::Face& face);
     void add_ridges(int first, int last);
@@ -153,12 +156,13 @@ private:
     const WallDrawing* const drawing_;
     const int kind_;
     // The part that is added now
-    bool has_stones_ = false, tops_ = false;
+    bool has_stones_ = false, tops_ = false, in_stone_ = false;
     CellGrid::Storey storey_ = CellGrid::kUpper;
     const std::vector<uint8_t>* only_ = nullptr;
     std::vector<Corner>& under_;
     std::vector<Corner>& level_;
     std::vector<Corner>& steep_;
+    std::vector<uint8_t> backed_;               // for every tile the outer sides that solid stone has, a bit for each Side
     std::vector<Run> runs_;                     // the last ones: of every way one for each column
     std::vector<Steps> steps_;
     std::vector<uint8_t> step_of_;              // for every tile the number of its low wall, from 1

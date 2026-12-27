@@ -34,13 +34,17 @@ int count(const std::string& text, const std::string& part) {
 }
 
 void check_answer() {
+    const StatisticsQueue::Event stay = {"/floor/00-forest", "pace", R"({"fps":30})"}, end = {"/floor/00-forest", "cut", R"({"minutes":5})"};
     StatisticsQueue queue = make();
     queue.add({"/title", "", ""}, "low", 5);
-    check(!is_due(queue, 10), "nothing goes before an answer");
-    check_same(queue.file(10, kDate + 10), "", "and nothing is kept");
+    queue.set_will(stay, end, "low", 9);
+    check(!is_due(queue, 10) && !queue.is_worth_a_last_try(), "nothing goes before an answer");
+    check(count(queue.file(10, kDate + 10), "\n") == 3, "but it waits for one");
     queue.answer(false);
     queue.add({"/title", "", ""}, "low", 11);
-    check(!is_due(queue, 20) && queue.file(20, kDate).empty(), "nothing after a No");
+    queue.set_will(stay, end, "low", 12);
+    check(!is_due(queue, 20), "nothing goes after a No");
+    check_same(queue.file(20, kDate), "", "and nothing is kept");
     queue.answer(true);
     check(!is_due(queue, 30), "what was before a No is gone");
     queue.add({"/title", "", ""}, "low", 31);
@@ -48,10 +52,20 @@ void check_answer() {
     queue.answer(false);
     check(!is_due(queue, 50) && queue.file(50, kDate).empty(), "a later No takes everything away");
 
+    // The very first start: an adventure before the question, and a program that is ended in the middle of it.
     StatisticsQueue first = make();
-    first.add({"/title", "install", R"({"problem":"space"})"}, "", 3);
-    const std::string kept = first.file(4, kDate + 4);
-    check(count(kept, "\n") == 1 && count(kept, "space") == 1, "why the original did not come is kept without an answer: " + kept);
+    first.add({"/title", "install", R"({"problem":"none"})"}, "", 3);
+    first.add({"/floor/00-forest", "", ""}, "low", 8);
+    first.set_will(stay, end, "low", 300);
+    const std::string kept = first.file(300, kDate + 300);
+    StatisticsQueue yes = make(), no = make();
+    yes.read(kept, End::kCut), no.read(kept, End::kCut);
+    check(!is_due(yes, 1) && count(yes.file(2, kDate), "\n") == 4, "the next start waits for the answer as well");
+    yes.answer(true), no.answer(false);
+    check(is_due(yes, 5), "and sends what the first one has left");
+    const std::string sent = yes.take(6, kDate).json;
+    check(count(sent, R"("type":"event")") == 4 && count(sent, "install") == 1 && count(sent, R"("name":"cut")") == 1, "all of it: " + sent);
+    check(!is_due(no, 5) && no.file(6, kDate).empty(), "or deletes it");
 }
 
 void check_message() {

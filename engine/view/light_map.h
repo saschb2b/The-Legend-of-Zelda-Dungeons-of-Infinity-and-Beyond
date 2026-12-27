@@ -4,7 +4,8 @@
 // In the light quality it has a point for each pixel of the drawings, with their relief, the shadows and everything that moves through the
 // light. In the smallest one there are only some points here and there, for the light on a plain floor.
 //
-// Half of a colour is light that changes nothing. Alpha says how much of the main light shines white there.
+// Half of a colour is light that changes nothing. Alpha says how much of the main light shines white there, and in the smallest quality also how much of
+// the flames lies in a polished floor (light_in_floor in polish_shaders.h).
 #pragma once
 
 #include "draw/graphics.h"

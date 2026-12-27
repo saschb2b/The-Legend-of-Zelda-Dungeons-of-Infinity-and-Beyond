@@ -35,7 +35,7 @@ void Graphics::begin_picture(Seen seen) {
     // What was removed in a picture could still be needed by that one and by the one before.
     const auto gone = std::stable_partition(later_.begin(), later_.end(), [&](const Removed& one) { return one.picture + 2 > picture_; });
     for (auto one = gone; one != later_.end(); ++one) {
-        if (one->buffer) gl_.DeleteBuffers(1, &one->buffer);
+        if (one->buffer) delete_buffer(one->buffer);
         else delete_texture(one->slot);
     }
     later_.erase(gone, later_.end());
@@ -186,6 +186,8 @@ void Graphics::put_aside(Pass pass) {
                 aside_.blocks.emplace_back();
                 aside_.blocks.back().buffer = block.buffer;
                 aside_.blocks.back().solid = block.solid;
+                aside_.blocks.back().order = block.order;
+                aside_.blocks.back().firsts = block.firsts;
             }
             command.block = static_cast<int>(aside_.blocks.size() - 1);
         }

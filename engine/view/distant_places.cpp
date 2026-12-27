@@ -37,6 +37,7 @@ constexpr Daylight kDaylights[] = {
     {{0.36f, 0.42f, 0.56f}, {0.62f, 0.72f, 0.90f}},  // above the clouds
     {{0.28f, 0.20f, 0.42f}, {0.44f, 0.36f, 0.72f}},  // the fortress in its night
     {{0.27f, 0.21f, 0.25f}, {0.26f, 0.18f, 0.16f}},  // caves near the village
+    {{0, 0, 0}, {0, 0, 0}},                          // between the stars, where only clouds are, which have their own light
 };
 
 // Its own numbers for every cell
@@ -361,6 +362,19 @@ void add_clouds(Plot& plot) {
     }
 }
 
+// Below the last way of all lies nothing but stars. The smallest quality has only those of the game, and between them a few clouds of light, as the others paint theirs.
+void add_star_clouds(Plot& plot) {
+    constexpr Colour kViolet{0.115f, 0.060f, 0.250f}, kBlue{0.050f, 0.130f, 0.270f};
+    if (!plot.dice.falls(0.42f)) return;
+    const float half = plot.dice.between(56, 100), blue = plot.dice.next();
+    const Way middle{plot.x + plot.dice.between(-30, 30), plot.y + plot.dice.between(-20, 20), plot.dice.between(-150, -70)};
+    const Colour colour = plot.vary(kViolet * (1 - blue) + kBlue * blue, 0.3f);
+    for (const float side : {-0.62f, 0.55f}) {
+        const float size = half * plot.dice.between(0.70f, 1.05f);
+        plot.brush.glow(middle + Way{side * half, 0, plot.dice.between(-0.3f, 0.3f) * half}, size, size * plot.dice.between(0.45f, 0.75f), colour);
+    }
+}
+
 }  // namespace
 
 Distance distance_of(int floor, bool is_house) {
@@ -390,6 +404,7 @@ void add_distant(std::vector<Corner>& to, Distance place, int column, int row) {
         case Distance::kDunes: return add_rocks(plot, kDesert);
         case Distance::kCrowns: return add_crowns(plot);
         case Distance::kClouds: return add_clouds(plot);
+        case Distance::kStars: return add_star_clouds(plot);
     }
 }
 

@@ -25,7 +25,9 @@ bool Effects::watch_rod_beam(Sight& sight) {
     const int rod = static_cast<int>(read(sight, known_.index));
     sight.middle = middle;
     sight.held[0] = static_cast<float>(rod);
-    if (sight.age == 0) cast_light(middle, rod == kIceRod ? Colour{0.10f, 0.18f, 0.38f} : rod == kStoneRod ? Colour{0.16f, 0.13f, 0.12f} : Colour{0.36f, 0.15f, 0.03f});
+    const Colour light = rod == kIceRod ? Colour{0.10f, 0.18f, 0.38f} : rod == kStoneRod ? Colour{0.16f, 0.13f, 0.12f} : Colour{0.36f, 0.15f, 0.03f};
+    if (sight.age == 0) cast_light(middle, light);
+    light_shot(sight, middle, 62, light * 1.2f, 0);
     if (rod == kIceRod) fly_ice(sight, middle);
     else if (rod == kStoneRod) fly_stones(sight, middle);
     else fly_fire(sight, middle);
@@ -370,10 +372,12 @@ bool Effects::watch_orb(Sight& sight) {
     middle.depth.row = kBehind;
     show_light(middle, 13, colour, 0.26f);
     if (static_cast<int>(read(sight, known_.state)) != kFlies) {
+        light_around(sight, middle, 48, colour * 0.30f);
         sight.colour = {0, 0, 0};
         if (now(sight, 12)) add_mote(part_of(sight, around(0, 0.6f), around(0, 0.6f)), colour);
         return true;
     }
+    light_shot(sight, middle, 48, colour * 0.30f);
     draw_trail(sight, middle, 3.4f, 13, colour, 0.5f);
     if (now(sight, 2)) add_mote(middle, colour);
     return true;

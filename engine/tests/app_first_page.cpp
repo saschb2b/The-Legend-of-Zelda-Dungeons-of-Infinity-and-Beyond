@@ -4,7 +4,7 @@
 //   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW]
 //
 // The second draws it into a picture as it looks after some seconds. LEFT to BOTTOM are pixels that a notch covers. HOW is `stands`
-// when nothing goes on without the player, `done` when the game is there, or a number for how dark it is already.
+// when nothing goes on without the player, `done` when the game is there, or a number for how dark it is behind the name already.
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
@@ -42,6 +42,9 @@ void check_layout(Size window, const Area& safe) {
         check(x > 0.35f && x < 0.65f && y > 0.2f && y < 0.4f, where + ": the torches at the end of the way are in sight");
     }
     check(holds(safe, layout.title), where + ": the name is in the safe part");
+    // The game's title goes on with it, and has the whole window for its picture.
+    const Area whole = lay_out_page(window, {0, 0, window.width, window.height}, kScene, kTitle).title;
+    check(whole.x == layout.title.x && whole.y == layout.title.y && whole.width == layout.title.width, where + ": and stands where it does without a notch");
     check(holds(safe, layout.bar) && layout.bar.height >= 4, where + ": the bar too");
     const Area column = {layout.middle - layout.column / 2, layout.bar.y, layout.column, layout.bar.height};
     check(holds(safe, column), where + ": the text too");

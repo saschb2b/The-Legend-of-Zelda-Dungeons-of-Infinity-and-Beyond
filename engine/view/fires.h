@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/burning.h"
 #include "view/lamps.h"
 #include "view/props.h"
 #include "view/room_cells.h"
@@ -30,8 +31,11 @@ struct RoomFire {
     double order = 0;            // the row of its piece of furniture, which is drawn before it
 
     const Shape& shape() const;
-    // What it throws into the room, with the time as the shaders count it, and how much that counts among other lamps.
-    Lamp lamp(float time) const;
+    // What of it the clock moves (burning.h), or Burning::kKinds if it only glows, and its own number for that
+    Burning::Kind burns() const;
+    int own() const { return Burning::own_at(x, y); }
+    // What it throws into the room at such a moment, and how much that counts among other lamps.
+    Lamp lamp(const Burning::Moment& now = {}) const;
     float weight() const { return kind == kPane || kind == kStall ? 1 : kind == kLava || kind == kLitPane ? 2 : 4; }
 };
 

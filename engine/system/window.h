@@ -27,7 +27,7 @@ struct WindowSettings {
     bool hidden = false;         // for tests: nothing appears. SDL draws into memory where it can, without any window
     bool pretends = false;       // for tests: density and edges are those of `touch`, not the system's
     TouchScreen touch;
-    bool turns = false;          // for tests: turn_phone() will be called
+    bool changes = false;        // for tests: turn_phone() or pull() will be called
     bool loses = false;          // for tests: and lose_context()
     std::function<void()> leaves;  // called when the program is about to leave the display, as long as it still has its OpenGL context
 };
@@ -88,6 +88,8 @@ public:
 
     // Turns the phone of WindowSettings::touch: width and height change places, and its edges with them.
     void turn_phone();
+    // As if somebody pulled the window to this size.
+    void pull(int width, int height);
 
     // Handhelds may have a display that is built in on its side, and without a window system nobody turns the picture for the
     // program. Then OpenGL's window has pixel_width() times pixel_height(), and the picture has to be turned clockwise by
@@ -96,7 +98,7 @@ public:
     int pixel_width() const { return pixel_width_; }
     int pixel_height() const { return pixel_height_; }
     // Whether the picture must not be drawn right into the window: also where a window that nobody sees keeps the size of its first moment.
-    bool takes_copies() const { return turn_ != 0 || settings_.turns; }
+    bool takes_copies() const { return turn_ != 0 || settings_.changes; }
 
     // Whether the player wants to end the program.
     bool closing() const { return closing_; }

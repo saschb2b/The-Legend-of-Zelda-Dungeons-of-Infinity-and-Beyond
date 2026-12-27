@@ -168,7 +168,7 @@ function NovaPassing_FindPlace(passing, layout) {
     var hero = NovaHD_Point(oLink.x, oLink.y);
     room = min(room, NovaUI_Apart(box, [(hero[0] - 8) * wide, (hero[1] - 25) * high, 16 * wide, 28 * high]));
     if (oRender.PromptBox != undefined) room = min(room, NovaUI_Apart(box, oRender.PromptBox));
-    room = min(room, NovaUI_Room(box, oRender.Status.places));
+    room = min(room, NovaUI_Room(box, NovaStatus_InRoom(oRender.Status.places, layout, scale)));
     if (layout.touch) for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
         var place = NovaTouch_Place(button);
         if (place != undefined) room = min(room, NovaUI_Apart(box, [(place[0] - layout.world_left) / scale, (place[1] - layout.world_top) / scale, place[2] / scale, place[3] / scale]));

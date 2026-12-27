@@ -50,13 +50,13 @@ function NovaUser_Mend(user) {
     return user;
 }
 
-// Every verb has a list of buttons, and each of them says which
+// Every verb has a list of buttons, and each of them says which. One that has none says so with {}, the list itself is never empty
 function NovaUser_HasButtons(profile) {
     if (!is_struct(profile)) return false;
     var verbs = variable_struct_get_names(profile);
     for (var i = 0; i < array_length(verbs); i++) {
         var buttons = profile[$ verbs[i]];
-        if (!is_array(buttons)) return false;
+        if (!is_array(buttons) || array_length(buttons) == 0) return false;
         for (var j = 0; j < array_length(buttons); j++) if (!is_struct(buttons[j])) return false;
     }
     return true;

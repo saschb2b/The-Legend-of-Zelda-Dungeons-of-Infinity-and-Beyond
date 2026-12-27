@@ -62,7 +62,7 @@ constexpr const char* kMistVertex = R"(
 attribute vec2 in_Position;
 uniform mat4 gm_Matrices[5];
 uniform float Height;   // over the floor
-uniform float From;     // the row in which it begins
+uniform vec3 From;      // the row in which it begins. Or a column beside which it is everywhere, and to which side of that
 uniform float Time;
 varying vec4 at;        // two places in the patches of mist, which the wind moves
 varying vec4 colour;    // where it is thick
@@ -72,7 +72,7 @@ void main() {
     at = vec4((in_Position - way * 0.9) / vec2(260.0, 120.0), (in_Position - way * 1.7) / vec2(110.0, 64.0));
     vec3 light = limited(dull_light(vec3(in_Position, Height + 2.0), vec3(0.0, 0.0, 1.0), 1.0, 1.0, 1.0));
     // Gusts are much wider than the cells between the corners.
-    colour = vec4(shoulder(light * vec3(0.66, 0.74, 0.80)) * 0.8, 1.0) * (0.36 * downpour(in_Position, Time) * smoothstep(0.0, 40.0, in_Position.y - From));
+    colour = vec4(shoulder(light * vec3(0.66, 0.74, 0.80)) * 0.8, 1.0) * (0.36 * downpour(in_Position, Time) * smoothstep(0.0, 40.0, max(in_Position.y - From.x, (in_Position.x - From.y) * From.z)));
 }
 )";
 constexpr const char* kMistFragment = R"(

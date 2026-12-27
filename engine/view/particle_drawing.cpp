@@ -67,7 +67,7 @@ uint32_t ParticleDrawing::colour_of(const Particle& particle, float part) const 
     } else if (particle.dims) {
         strength *= frame_->lighting.shown_at(particle.x, particle.y);
     }
-    return packed(colour * kBright, particle.there() * strength);
+    return packed(colour * kBright, particle.there() * strength * frame_->lighting.there_at(particle.x, particle.y));
 }
 
 void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown,
@@ -253,6 +253,7 @@ void ParticleDrawing::use_shader(const Frame& frame, Kind kind) {
     graphics_.set_shader(shaders_[kind == kSign ? ShaderSet::kSign : ShaderSet::kParticle]);
     put(graphics_, "Time", frame.time);
     put(graphics_, "Fine", 1 / std::max(frame.density.down, 1.0f));
+    put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
 }
 
 void ParticleDrawing::draw_floor(const Frame& frame, int level, RoomModels::Which which) {

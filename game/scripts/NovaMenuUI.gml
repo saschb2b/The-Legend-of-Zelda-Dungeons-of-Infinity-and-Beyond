@@ -19,7 +19,8 @@ global.NovaMenuMotion = undefined;
 global.NovaMenuLight = undefined;
 
 function NovaMenu_Layout() {
-    var layout = {left: 25, right: 375, width: 350, top: 12, bottom: 218, height: 206, heading_x: 30, heading_y: -21, heading_w: 340, hints_right: NovaHintRight, hints_y: NovaHintMiddle, hints_w: 350, centred: true, crowded: false};
+    var more = global.NovaUI.more;
+    var layout = {left: 25, right: 375, width: 350, top: 12, bottom: 218 + more, height: 206 + more, heading_x: 30, heading_y: -21, heading_w: 340, hints_right: NovaHintRight, hints_y: NovaHintMiddle + more, hints_w: 350, centred: true, crowded: false};
     if (NovaTouch_There()) NovaMenu_MakeRoom(layout);
     return layout;
 }
@@ -39,6 +40,29 @@ function NovaMenu_Cursor(px, py, width, height, alpha = 1) { NovaUI_Cursor(globa
 
 // ---- From one page to the next
 
+// The window shows the picture of the menu over black (oNovaScreen), so it is darker wherever something half transparent has taken some of its alpha. This
+// puts that into the colours and makes the picture opaque, and nobody sees a difference. Without it the light would jump when another one fades over it
+function NovaMenu_Settle(x, y, width, height) {
+    draw_set_alpha(1);
+    gpu_set_blendmode_ext_sepalpha(bm_zero, bm_dest_alpha, bm_one, bm_zero);
+    draw_rectangle(x, y, x + width, y + height, false);
+    gpu_set_blendmode(bm_normal);
+}
+
+// A copy of the menu's picture as the window shows it
+function NovaMenu_Picture(source) {
+    var width = surface_get_width(source), height = surface_get_height(source), picture = surface_create(width, height);
+    if (!surface_exists(picture)) return picture;
+    surface_copy(picture, 0, 0, source);
+    var world = matrix_get(matrix_world);
+    matrix_set(matrix_world, matrix_build_identity());
+    surface_set_target(picture);
+    NovaMenu_Settle(0, 0, width, height);
+    surface_reset_target();
+    matrix_set(matrix_world, world);
+    return picture;
+}
+
 // The picture of the page before. The next one is there at once below it, so the light never drops between them. `leaves` keeps the
 // picture when the menu itself goes, so that it fades over the beginning of the game
 global.NovaMenuLast = {picture: -1, motion: undefined, leaves: false};
@@ -46,10 +70,7 @@ global.NovaMenuLast = {picture: -1, motion: undefined, leaves: false};
 function NovaMenu_KeepLast(source, leaves = false) {
     NovaMenu_FreeLast();
     if (!surface_exists(source)) return;
-    var picture = surface_create(surface_get_width(source), surface_get_height(source));
-    if (!surface_exists(picture)) return;
-    surface_copy(picture, 0, 0, source);
-    global.NovaMenuLast = {picture: picture, motion: undefined, leaves: leaves};
+    global.NovaMenuLast = {picture: NovaMenu_Picture(source), motion: undefined, leaves: leaves};
 }
 
 function NovaMenu_FreeLast() {
@@ -64,8 +85,14 @@ function NovaMenu_DrawLast(x, y, width, height) {
     var last = global.NovaMenuLast;
     if (last.motion == undefined) last.motion = NovaUI_NewMotion();
     var part = NovaUI_Move(last.motion, true, last.leaves ? 16 : 7);
-    if (part < 1) draw_surface_stretched_ext(last.picture, x, y, width, height, c_white, 1 - part);
-    else NovaMenu_FreeLast();
+    if (part >= 1) {
+        NovaMenu_FreeLast();
+        return;
+    }
+    if (surface_get_target() != -1) NovaMenu_Settle(x, y, width, height); // in the game it lies on the window itself
+    gpu_set_colorwriteenable(true, true, true, false);
+    draw_surface_stretched_ext(last.picture, x, y, width, height, c_white, 1 - part);
+    gpu_set_colorwriteenable(true, true, true, true);
 }
 
 // ---- The place behind a page
@@ -121,16 +148,17 @@ function NovaMenu_DrawLeaving(part) {
     draw_set_color(c_white);
 }
 
-// Darkens everything so far, for a question over a page
+// Darkens everything so far, for a question over a page. Where the place behind goes over into black at both sides, this does, too
 function NovaMenu_Dim(alpha) {
-    var ui = global.NovaUI;
-    var left = -ui.x / ui.pixels;
-    var top = -ui.y / ui.pixels;
+    var ui = global.NovaUI, left = -ui.x / ui.pixels, top = -ui.y / ui.pixels, wide = display_get_gui_width() / ui.pixels, high = display_get_gui_height() / ui.pixels;
     draw_set_color(NovaInk);
     draw_set_alpha(alpha * ui.alpha);
-    draw_rectangle(left, top, left + display_get_gui_width() / ui.pixels, top + display_get_gui_height() / ui.pixels, false);
+    draw_rectangle(left, top, left + wide, top + high, false);
     draw_set_alpha(1);
     draw_set_color(c_white);
+    if (!ui.backdrop_ends) return;
+    NovaSoft_Draw(NovaSoft.Ramp, left, top, wide / 10, high, c_black, 1);
+    NovaSoft_Draw(NovaSoft.Ramp, left + wide, top, -wide / 10, high, c_black, 1);
 }
 
 // ---- Headings and help
@@ -215,10 +243,11 @@ function NovaMenu_Arrow(px, py, direction, alpha = 1, colour = NovaGold) {
 function NovaHint_Select(label = "Select", reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
 function NovaHint_Item(label) { return {binding: NovaPage_Binding("item"), label: label}; }
 
-function NovaMenu_Hints(prompts, close = "Back") {
+// So much `lower` than on other pages
+function NovaMenu_Hints(prompts, close = "Back", lower = 0) {
     var layout = NovaMenu_Layout();
     if (close != "") array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
-    NovaHint_DrawStrip(prompts, layout.hints_right, layout.hints_y, layout.hints_w, 1, true);
+    NovaHint_DrawStrip(prompts, layout.hints_right, layout.hints_y + lower, layout.hints_w, 1, true);
 }
 
 // ---- Questions
@@ -241,7 +270,7 @@ function NovaMenu_DialogLines(detail, width) {
 function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", cancel = "Cancel") {
     var lines = NovaMenu_DialogLines(detail, 228);
     var more = array_length(lines) > 1 ? 10 : 0, step = max(28, NovaMenu_Finger());
-    var box = {x: 70, y: 68 - more / 2 - step, width: 260, height: 76 + more + 2 * step};
+    var box = {x: 70, y: 68 + (global.NovaUI.more - more) / 2 - step, width: 260, height: 76 + more + 2 * step};
     if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
     var dialog = global.NovaMenuDialog;
     // One that was not drawn for a moment is another one

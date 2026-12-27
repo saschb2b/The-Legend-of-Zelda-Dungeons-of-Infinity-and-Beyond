@@ -4,6 +4,7 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -73,17 +74,20 @@ struct Props {
     enum Plane { kLower, kUpper, kOver, kPlanes };
     // They are drawn in groups: on the lower floor, there too but with upper parts that reach in front of the upper floor, on the upper
     // floor, and on top of its walls. At last where all of them touch the two floors, what hangs on the walls of both, the trees that the title
-    // only shows on its way into the game (grove.h), and what is seen of the castle's wall where somebody has blown it open (rampart.h).
-    enum Group { kOnLower, kReachingUp, kOnUpper, kOnWalls, kFeetLower, kFeetUpper, kHungLower, kHungUpper, kNearTrees, kBreach, kGroups };
+    // only shows on its way into the game (grove.h), what is seen of the castle's wall where somebody has blown it open (rampart.h), and the trees
+    // around the village (uplands.h).
+    enum Group { kOnLower, kReachingUp, kOnUpper, kOnWalls, kFeetLower, kFeetUpper, kHungLower, kHungUpper, kNearTrees, kBreach, kBeyond, kGroups };
     // In each of them what grows has shaders of its own (plants.h). In every second row it comes first, and in the others last, so that half as many
-    // pieces are enough. `y` is where the row begins.
-    enum Kind { kPlants, kBodies, kKinds };
+    // pieces are enough. `y` is where the row begins. What trees stand on is apart from their leaves, because only the picture itself shows that:
+    // shadows and water have a plainer one, which is among the leaves (WoodKind::kPlain).
+    enum Kind { kPlants, kBodies, kWood, kKinds };
     static bool begins_with_bodies(double y) { return std::fmod(std::floor(y / kTile), 2) > 0; }
 
     int width = 0, height = 0;     // tiles
     double x = 0, y = 0;           // where they start in the room
     std::vector<PropCell> cells;   // the planes one after another
-    bool adjoins[2] = {};          // On its left and on its right lies another room, which one sees from here.
+    bool adjoins[2] = {};          // On its left and on its right lies another room, which one sees from here,
+    bool seen_beside = false;      // and not only on the way into it, because the window shows more than the game's picture.
     bool snows = false;            // snow lies on them (snow_caps.h),
     bool evening = false;          // and lanterns light them (lanterns.h)
     // Four for each quad, with the colours of solids.h. u and v are the place in the flat room, and `kOverhead` more in u says that the
@@ -112,6 +116,8 @@ struct Props {
     struct Trunk {
         double x = 0, y = 0, wide = 0;  // its middle on the ground, and half as wide as it is
         bool lower = false;
+        int wood = 0;         // the variant of its roots, and whether that is turned around (wood_over)
+        bool turned = false;
     };
     std::vector<Trunk> trunks;
     // What lies on two posts over a way, a village's gate: its place on the ground, and how high its lower side is. Light gets below it.
@@ -119,6 +125,8 @@ struct Props {
         float left = 0, back = 0, right = 0, front = 0, low = 0;
     };
     std::vector<Beam> beams;
+    // The bars of a cell and the beam on them, from wall to wall: whatever of a body there gets higher than `low`. A lamp shines through between them.
+    std::vector<Beam> bars;
     // The boards of a bridge: their place on its floor. They are bodies, but one walks on them, and shadows lie there as on a floor.
     struct Boards {
         Rectangle place;
@@ -183,6 +191,23 @@ struct Props {
         uint32_t first = 0, count = 0;
     };
     Range between(Group group, double from, double to, Kind kind = kBodies) const;
+    // The same for all that grows there, piece by piece from north to south: the wood of a row comes before its leaves.
+    template <typename Draw>
+    void each_grown(Group group, double from, double to, Draw&& draw) const {
+        const uint32_t *const wood = first_of(group, kWood), *const leaves = first_of(group, kPlants);
+        const int first = row_of(from), last = std::max(row_of(to), first);
+        const auto put = [&](const uint32_t* starts_of, int row, int end) {
+            if (starts_of[end] > starts_of[row]) draw(Range{starts_of[row], starts_of[end] - starts_of[row]});
+        };
+        int begun = first;
+        for (int row = first; row < last; row++) {
+            if (wood[row] == wood[row + 1]) continue;
+            put(leaves, begun, row);
+            put(wood, row, row + 1);
+            begun = row;
+        }
+        put(leaves, begun, last);
+    }
 
     // Where something is that the game shows at a point, if scenery carries it. `lower` asks for the lower floor.
     bool find_spot(double at_x, double at_y, bool lower, Spot& spot) const;
@@ -209,6 +234,8 @@ struct Props {
     void raise(const Raised& body);
 
 private:
+    int row_of(double at) const { return static_cast<int>(std::clamp(std::ceil((at - y) / kRow), 0.0, static_cast<double>(rows))); }
+    const uint32_t* first_of(Group group, Kind kind) const { return starts.data() + (int{kind} * kGroups + group) * rows; }
     int tiles_to_edge(int column, int row, int across, int down) const;
     double height_of_top(const PropCell& cell, double at_x, double at_y) const;
     const Piece* piece_at(int plane, int column, int row, int& left, int& top, bool& mirrored) const;

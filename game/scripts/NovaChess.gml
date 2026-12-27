@@ -1,7 +1,9 @@
 // The game of chess over the HD-2D picture: the board as large as the page, the pieces as small bodies on it, and beside it who plays
-// against Link and what is said. The rules and the buttons are the author's, in oChessBoard and __Chess.gml. The flat view has his board.
+// against Link and what is said, or below it in a high window, where the board is larger. The rules and the buttons are the author's, in
+// oChessBoard and __Chess.gml. The flat view has his board.
 
 #macro NovaChessBoard 136  // its picture: a rim of 4 pixels and squares of 16
+#macro NovaChessHigher 150 // so much higher the page may be in a high window. With less than 70 the board would not get larger
 
 function NovaChess_Square(view, column, row) { return {x: view.x + (4 + column * 16) * view.scale, y: view.y + (4 + (7 - row) * 16) * view.scale, size: 16 * view.scale}; }
 
@@ -53,29 +55,40 @@ function NovaChess_DrawBoard(view) {
     NovaMenu_Cursor(chosen.x, chosen.y, chosen.size, chosen.size);
 }
 
-function NovaChess_DrawOver() {
-    var width = display_get_gui_width();
-    var height = display_get_gui_height();
-    NovaMenu_Backdrop(oRender.NovaFrame, 1);
-    NovaUI_BeginPage(0, 0, width, height);
-    NovaTouch_Need(["action", "sword", "item"]);
-    NovaMenu_Fit();
-    NovaMenu_Appear("chess");
-    // Whole pixels of the screen for one of the board
-    var pixels = global.NovaUI.pixels;
-    var view = {x: 16, y: -28, scale: max(1, floor(258 * pixels / NovaChessBoard)) / pixels};
-    var size = NovaChessBoard * view.scale;
-    view.y += (258 - size) / 2;
-    view.x += (258 - size) / 2;
-    NovaChess_DrawBoard(view);
-    // On a long phone the hints stand above him
-    var top = NovaMenu_Layout().crowded ? max(view.y, 1) : view.y;
+// Whole pixels of the screen for one of the board, in the middle of its room
+function NovaChess_View(more) {
+    var pixels = global.NovaUI.pixels, room = more > 0 ? 210 + more : 258, scale = max(1, floor(room * pixels / NovaChessBoard)) / pixels, free = room - NovaChessBoard * scale;
+    if (more > 0) return {x: NovaUI_SnapX(200 - NovaChessBoard * scale / 2), y: NovaUI_SnapY(-26 + free / 2), scale: scale};
+    return {x: 16 + free / 2, y: -28 + free / 2, scale: scale};
+}
+
+// Who plays against Link, and one sentence below the other
+function NovaChess_DrawOpponent(top, more) {
+    var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|"), count = array_length(sentences);
+    if (more > 0) {
+        NovaUI_Panel(25, more + 196, 212, 54);
+        NovaStage_Shade(57, more + 244, 46, 0.7, 0.3);
+        NovaUI_Icon(sChess_AI_Icon, 0, 57 - 24, more + 198, 48);
+        for (var i = 0; i < count; i++) NovaUI_Text(92, more + 215 + (i - (count - 1) / 2) * 16, sentences[i], 0.95, NovaCream);
+        return;
+    }
     NovaUI_Panel(288, top - 4, 98, 118);
     NovaStage_Shade(337, top + 52, 46, 0.7, 0.3);
     NovaUI_Icon(sChess_AI_Icon, 0, 337 - 24, top + 6, 48);
-    // One sentence below the other
-    var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|");
-    for (var i = 0; i < array_length(sentences); i++) NovaUI_Paragraph(296, top + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+    for (var i = 0; i < count; i++) NovaUI_Paragraph(296, top + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+}
+
+function NovaChess_DrawOver() {
+    NovaMenu_Backdrop(oRender.NovaFrame, 1);
+    NovaUI_BeginOver();
+    NovaTouch_Need(["action", "sword", "item"]);
+    NovaMenu_Fit();
+    var more = NovaMenu_Grow(NovaChessHigher, 70);
+    NovaMenu_Appear("chess");
+    var pixels = global.NovaUI.pixels, view = NovaChess_View(more);
+    NovaChess_DrawBoard(view);
+    // On a long phone the hints stand above him
+    NovaChess_DrawOpponent(NovaMenu_Layout().crowded ? max(view.y, 1) : view.y, more);
     if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
     else {
         var over = Status == ChessStatus.GameOver;
@@ -83,7 +96,8 @@ function NovaChess_DrawOver() {
         if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? "Move" : "Select", reserve: "Select", verb: "action"});
         // Beside the board there is only room for one in a row
         var place = NovaMenu_Layout(), apart = max((NovaHintHeight + 4) * NovaHint_Pixels() / pixels, NovaMenu_Finger());
-        if (place.crowded) NovaMenu_Hints(prompts, "");
+        if (more > 0) NovaHint_DrawStrip(prompts, place.hints_right, place.hints_y, 130, 1, true);
+        else if (place.crowded) NovaMenu_Hints(prompts, "");
         else for (var i = 0; i < array_length(prompts); i++) {
             NovaHint_DrawStrip([prompts[i]], place.hints_right, place.hints_y - (array_length(prompts) - 1 - i) * apart, place.hints_w, 1, true, apart);
         }

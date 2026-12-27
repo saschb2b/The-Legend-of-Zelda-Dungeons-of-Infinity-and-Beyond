@@ -6,7 +6,7 @@
 //
 //     StatisticsQueue queue(sender);
 //     queue.read(file, end);                          // what earlier starts have left
-//     queue.answer(true);                             // nothing is sent before, and nothing is kept after a No
+//     queue.answer(true);                             // nothing is sent before, only kept, and nothing is even kept after a No
 //     queue.add({"/floor/03-prison", "boss", "{\"won\":true}"}, "low", now);
 //     if (queue.is_due(now, calm)) send(queue.take(now, date));
 //     queue.heard(problem, status, answer, now);      // what has come of it

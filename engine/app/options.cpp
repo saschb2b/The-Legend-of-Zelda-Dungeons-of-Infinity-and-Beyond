@@ -57,6 +57,7 @@ const char* const kHelp =
     "                          and on from there until the next UP\n"
     "  --fingers DOWN:BUTTON:UP,...\n"
     "                          or on this button, wherever it is then: A, B, X, Y, L, R, SELECT, START, STATUS, up, down, left, right\n"
+    "  --pull N:WxH,...        pull the window to these sizes before these steps\n"
     "  --lose N,N,...          lose the OpenGL context before these steps, with all that is in it, and get a new one\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
@@ -74,12 +75,16 @@ const char* const kHelp =
     "                          set a variable of every instance of an object at the end of a step\n"
     "  --game FILE             another game file than game.droid\n"
     "  --from ADDRESS          load the original game from there: https, or this computer\n"
+    "  --title-stood           the player has just looked at the finished title, so the game's title begins with its name. The page in the\n"
+    "                          browser says so after it has loaded the original\n"
+    "  --head-start WAY        make shaders while the original comes in that way and not in that of the system: here, aside or none\n"
     "  --impatient             the HD-2D view shows no moment for longer than the game has time for, as if somebody pressed a button each\n"
     "                          time\n"
     "  --fast                  as fast as possible\n"
     "  --hidden                no visible window and no sound\n"
     "  --every-picture         with these two: draw all pictures. Otherwise the graphics chip leaves out what nobody sees, which is all but those of\n"
     "                          --shots and --film and what these need\n"
+    "  --one-picture-in N      with these two: draw one of N pictures, too, although nobody sees it. For the scripts nothing changes\n"
     "  --strict                stop with exit code 3 at the first script error\n"
     "  --time                  say at the end how long the start, steps and pictures took\n"
     "  --count                 say at the end how often each instruction and function of the scripts ran, as far as they are\n"
@@ -189,6 +194,17 @@ bool read_steps(std::string_view text, std::vector<int64_t>& steps) {
     return true;
 }
 
+bool read_pulls(std::string_view text, Options& options) {
+    while (!text.empty()) {
+        std::string_view one = cut(text, ',');
+        Options::Pull pull;
+        if (!read_whole(cut(one, ':'), pull.step) || !read_whole(cut(one, 'x'), pull.width) || !read_whole(one, pull.height)) return false;
+        if (pull.step < 0 || pull.width <= 0 || pull.height <= 0) return false;
+        options.pulls.push_back(pull);
+    }
+    return true;
+}
+
 bool read_film(std::string_view text, Options& options) {
     Options::Film& film = options.film;
     if (!read_whole(cut(text, ':'), film.first) || !read_whole(cut(text, ':'), film.last)) return false;
@@ -218,7 +234,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
         {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
         {"--interpret", &Options::interpret}, {"--impatient", &Options::impatient}, {"--help", &Options::help}, {"--version", &Options::version},
-        {"--benchmark", &Options::benchmark}, {"--every-picture", &Options::every_picture},
+        {"--benchmark", &Options::benchmark}, {"--title-stood", &Options::title_stood}, {"--every-picture", &Options::every_picture},
     };
     struct Setting {
         const char* name;
@@ -235,6 +251,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
         {"--steps", "a number of steps", [](std::string_view text, Options& to) { return read_whole(text, to.steps) && to.steps >= 0; }},
         {"--every", "a number of steps from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.every) && to.every > 0; }},
+        {"--one-picture-in", "a number of pictures from 1 on", [](std::string_view text, Options& to) { return read_whole(text, to.one_picture_in) && to.one_picture_in > 0; }},
         {"--between", "a number of pictures from 0 to 9", [](std::string_view text, Options& to) { return read_whole(text, to.between) && to.between >= 0 && to.between < 10; }},
         {"--display", "a number from 30 to 500", [](std::string_view text, Options& to) { return read_whole(text, to.display) && to.display >= 30 && to.display <= 500; }},
         {"--input", "DOWN:BUTTON:UP with commas in between, and buttons from 0 to 16", [](std::string_view text, Options& to) {
@@ -251,6 +268,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--touch", "DENSITY or DENSITY:LEFT:TOP:RIGHT:BOTTOM", read_touch},
         {"--fingers", "DOWN:X:Y:UP, DOWN:X:Y:UP:X:Y or DOWN:BUTTON:UP with commas in between", read_fingers},
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
+        {"--pull", "STEP:WIDTHxHEIGHT with commas in between", read_pulls},
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
@@ -262,6 +280,10 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--set", "OBJECT.NAME=NUMBER@STEP", read_change},
         {"--game", "a file", [](std::string_view text, Options& to) { return read_text(text, to.game_file); }},
         {"--additions", "a file", [](std::string_view text, Options& to) { return read_text(text, to.additions); }},
+        {"--head-start", "here, aside or none", [](std::string_view text, Options& to) {
+             to.head_start = text;
+             return text == "here" || text == "aside" || text == "none";
+         }},
         {"--install", "a file", [](std::string_view text, Options& to) { return read_text(text, to.install); }},
         {"--controllers", "a file", [](std::string_view text, Options& to) { return read_text(text, to.controllers); }},
     };

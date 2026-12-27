@@ -15,11 +15,14 @@ function NovaBot_Songs(frame) {
         since = frame;
         is_told = false;
     }
-    if (is_told || frame - since < 200 || ((oMusic.Fade || oMusic.State == MusicState.Waiting) && frame - since < 320)) return;
+    if (is_told || frame - since < 200) return;
+    // Its first part may have ended in this very step, and the game begins the second only after this look
+    var heard = NovaSongs_Heard(), is_between = heard == "" && oMusic.SongPlaying_Intro;
+    if ((oMusic.Fade || oMusic.State == MusicState.Waiting || is_between) && frame - since < 320) return;
     is_told = true;
     // In a house that has the song of the street it is only quieter
     var loud = oLink.House_Inside && global.Level.Rooms[oLink.House_OldRoomIndex].RoomSongIndex == song ? 0.25 : 1;
-    var heard = NovaSongs_Heard(), right = audio_get_name(global.Music_SongAsset[song].Main);
+    var right = audio_get_name(global.Music_SongAsset[song].Main);
     if (heard == right && abs(oMusic.SongPlaying_Gain - loud) < 0.01) return;
     show_debug_message($"[song] {frame} floor {floor_index} room {room_index}: {heard == "" ? "nothing" : heard} at {oMusic.SongPlaying_Gain} instead of {right} at {loud}");
 }

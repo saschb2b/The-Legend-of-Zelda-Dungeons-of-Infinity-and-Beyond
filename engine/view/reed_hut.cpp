@@ -34,16 +34,17 @@ public:
         : to_(to), hut_(hut), front_(front), wide_(hut.columns * kTile), in_(hut.in * kTile), back_(front ? hut.rows * kTile + kOver : 1), end_((hut.rows + (front ? hut.out - 1 : 0)) * kTile + kOver),
           foot_((hut.rows + 1 + (front ? hut.out - 1 : 0)) * kTile) {}
     void make() {
-        add_body();
         for (const bool east : {false, true}) add_pillar(front_ ? in_ + (east ? wide_ - 2 * in_ - 2 * kTile : 0) : east ? wide_ - 2 * kTile : 0, east);
         add_boards();
         add_mat();
         add_binding();
     }
+    void add_inside();
 
 private:
     static constexpr double kOver = 6;                  // so far the mat reaches over the last row that the game draws of it
     static constexpr double kTop = Hut::kHigh + 2.6;    // of the mat at its edges
+    static constexpr double kBehind = 10, kInHigh = Hut::kHigh - 4;  // so far behind the pillars' feet the dark begins, and so high it is
     double left() const { return front_ ? in_ + 2 : 1; }
     double right() const { return wide_ - left(); }
     double roll(int which) const { return chance(hut_.seed, which, 260); }
@@ -52,7 +53,6 @@ private:
         const double across = x / wide_ * 2 - 1, down = y / ((hut_.rows + hut_.out - 1) * kTile + kOver) * 2 - 1;
         return kTop + 2.4 * (1 - across * across) * (1 - 0.6 * down * down);
     }
-    void add_body();
     void add_pillar(double x, bool east);
     void add_boards();
     void add_mat();
@@ -64,21 +64,20 @@ private:
     const double wide_, in_, back_, end_, foot_;
 };
 
-// The dark walls below it, and the way in
-void HutMaker::add_body() {
+// The dark walls below both parts, and the way in between the pillars in the front
+void HutMaker::add_inside() {
     const Paint wall = painted(Box::kSoot, Matter::kWood, 0.62, 0.7);
-    constexpr double kHigh = Hut::kHigh - 4, kInside = 14;
-    const double line = foot_ - 10;
-    if (!front_) return to_.block({3, 3, 0}, {wide_ - 3, line, kHigh}, 0.4, wall);
-    const double from = in_ + 2 * kTile - 1, till = wide_ - from, back = line - kInside;
-    to_.surface(1, 1, painted(Box::kHollow, Matter::kWood, 0.5, 1), [&](double across, double below) { return Vector{from + (till - from) * across, back, kHigh * (1 - below)}; });
+    constexpr double kInside = 14;
+    const double line = foot_ - kBehind, from = in_ + 2 * kTile - 1, till = wide_ - from, back = line - kInside;
+    to_.block({3, 3, 0}, {wide_ - 3, line - (hut_.out - 1) * kTile, kInHigh}, 0.4, wall);
+    to_.surface(1, 1, painted(Box::kHollow, Matter::kWood, 0.5, 1), [&](double across, double below) { return Vector{from + (till - from) * across, back, kInHigh * (1 - below)}; });
     constexpr int kBoards = 6;
     for (int i = 0; i < kBoards; i++) {
         const double deep = kInside / kBoards, y = back + i * deep, light = 0.05 + 0.45 * i * i / ((kBoards - 1.0) * (kBoards - 1.0));
         to_.surface(1, 1, painted(Box::kOlive, Matter::kWood, light, 1), [&](double across, double below) { return Vector{from + (till - from) * across, y + (deep - 0.3) * below, 0.3}; });
     }
-    to_.block({in_ + 3, back, 0}, {from, line, kHigh}, 0.4, wall);
-    to_.block({till, back, 0}, {wide_ - in_ - 3, line, kHigh}, 0.4, wall);
+    to_.block({in_ + 3, back, 0}, {from, line, kInHigh}, 0.4, wall);
+    to_.block({till, back, 0}, {wide_ - in_ - 3, line, kInHigh}, 0.4, wall);
     // A sill with small teeth, as in the game
     const Paint stone = painted(Box::kMossStone, Matter::kStone, 0.86, 0.8);
     to_.block({from, line - 1, 0}, {till, line + 1.6, 1.6}, 0.4, stone);
@@ -214,6 +213,7 @@ std::vector<Hut> find_huts(const Props& props) {
 }
 
 void add_hut(Modeller& to, const Hut& hut, bool front) { HutMaker(to, hut, front).make(); }
+void add_inside(Modeller& to, const Hut& hut) { HutMaker(to, hut, true).add_inside(); }
 
 void build_huts(PropBuilder& builder, Props& props, bool fine) {
     for (const Hut& hut : find_huts(props)) {
@@ -232,8 +232,14 @@ void build_huts(PropBuilder& builder, Props& props, bool fine) {
         space.light = 0.88;
         space.light_out = 0.003;
         const int group = hut.lower ? Props::kOnLower : Props::kOnUpper;
+        const auto foot_of = [&](bool front) { return hut.top + hut.rows + (front ? hut.out : 1) + Hut::kPillarRows; };
+        // Whoever goes in stands before the dark in there and below the mat, as in the door of a house.
+        std::vector<Corner> dark;
+        Modeller inside(space, fine, dark);
+        add_inside(inside, hut);
+        builder.add_body({group, hut.top + Hut::kPillarRows, PropBuilder::kRoofTurn, hut.y, hut.x, foot_of(true)}, dark);
         for (const bool front : {false, true}) {
-            const int foot = hut.top + hut.rows + (front ? hut.out : 1) + Hut::kPillarRows;
+            const int foot = foot_of(front);
             std::vector<Corner> corners;
             Modeller to(space, fine, corners);
             add_hut(to, hut, front);

@@ -5,6 +5,8 @@ function NovaPicture_Init() {
     NovaFrame = -1; // the room, 1024x896
     NovaShownWidth = 0; // so large it is shown, which the HD-2D view asks for
     NovaShownHeight = 0;
+    NovaShownLeft = -1; // and there
+    NovaShownTop = -1;
     NovaHUD = -1; // the strip
     NovaTransitionHUD = false;
     NovaContext = NovaContextMotion();
@@ -69,7 +71,14 @@ function NovaPicture_Draw() {
     draw_clear_alpha(c_black, 1);
     draw_set_alpha(1);
     draw_set_color(c_white);
+    // Whatever lies half transparent over all of the room, like the black before the first picture in the rain, has taken some of its alpha. The HD-2D view
+    // goes on beside the room, and there it would be seen that the room is darker
+    var whole = NovaHD_On();
+    gpu_set_blendenable(!whole);
+    gpu_set_colorwriteenable(true, true, true, !whole);
     draw_surface_part(application_surface, 288, 0, 1024, 896, 0, 0);
+    gpu_set_colorwriteenable(true, true, true, true);
+    gpu_set_blendenable(true);
     if (status && !modal && !layout.docked && !NovaHD_On()) NovaPicture_DrawPanels(layout);
     NovaArcade_DrawScreen();
     surface_reset_target();
@@ -80,7 +89,10 @@ function NovaPicture_Draw() {
     var height = layout.world_height;
     NovaShownWidth = width;
     NovaShownHeight = height;
-    if (width < screen_w || height < screen_h) {
+    NovaShownLeft = left;
+    NovaShownTop = top;
+    var around = NovaHD_On() && NovaHD_DrawAround(0, 0, screen_w, screen_h);
+    if (!around && (width < screen_w || height < screen_h)) {
         draw_set_color(c_black);
         draw_rectangle(0, 0, screen_w, top - 1, false);
         draw_rectangle(0, top + height, screen_w, screen_h, false);
@@ -224,7 +236,7 @@ function NovaPicture_DrawPanels(layout) {
     if (NovaTouch_There()) {
         var covered = (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height)) / 2 - layout.world_left;
         aside = max(aside, covered * 1024 / layout.world_width + 8);
-        bottom = min(bottom, (NovaTouch_Place(NovaTouch.Start)[1] - layout.world_top) * 896 / layout.world_height - 8);
+        bottom = min(bottom, (NovaTouch_Free([NovaTouch.Select, NovaTouch.Start], layout.screen_height)[1] - layout.world_top) * 896 / layout.world_height - 8);
     }
     var size = min(0.75, (bottom - 208) / 896);
     draw_surface_part_ext(application_surface, 0, 304, 288, 592, aside, bottom - 592 * size, size, size, c_white, 0.9);

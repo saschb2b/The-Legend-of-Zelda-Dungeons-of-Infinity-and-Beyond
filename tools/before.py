@@ -12,8 +12,8 @@ from shared import ROOT, Problem, build, git, lock, shared
 KEPT = 2 * 24 * 3600  # seconds after which nobody is believed to need one any more
 
 
-def program(given=None):
-    """The folder with engine/, game/ and build/ of the commit with which the work here began, or of the one that is named."""
+def files(given=None):
+    """The folder with engine/ and game/ of the commit with which the work here began, or of the one that is named."""
     commit = git('rev-parse', '--verify', '--quiet', f'{given}^{{commit}}') if given else base()
     if not commit:
         raise Problem(f'git knows no {given}.')
@@ -34,5 +34,11 @@ def program(given=None):
                     shutil.copy(ROOT / 'engine/tools' / name, tree / 'engine/tools')
                 shutil.copytree(ROOT / 'engine/tools/stage', tree / 'engine/tools/stage', ignore=shutil.ignore_patterns('scripts'))
         os.utime(tree)
+    return tree
+
+
+def program(given=None):
+    """The same with its program, in build/"""
+    tree = files(given)
     build(tree=tree)
     return tree

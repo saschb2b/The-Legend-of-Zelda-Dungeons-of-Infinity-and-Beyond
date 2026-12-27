@@ -115,6 +115,10 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
         close();
         return false;
     }
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)  // a page is lower while a keyboard covers it, and so is half of a phone's screen
+    // Nobody pulls it to a few pixels. Nothing may count on that: a window manager that lays windows side by side does not ask
+    if (!settings_.hidden && !settings_.fixed) SDL_SetWindowMinimumSize(window_, 320, 240);
+#endif
     set_waiting(true);
     watch_context(true);
     measure();
@@ -288,6 +292,11 @@ void Window::turn_phone() {
     SDL_SetWindowSize(window_, down, across);
     std::swap(settings_.touch.left, settings_.touch.top);
     std::swap(settings_.touch.right, settings_.touch.bottom);
+    measure();
+}
+
+void Window::pull(int width, int height) {
+    SDL_SetWindowSize(window_, width, height);
     measure();
 }
 

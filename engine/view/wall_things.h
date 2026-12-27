@@ -27,6 +27,7 @@ public:
     bool has(bool on_top) const;
     void draw(const Frame& frame, bool on_top);  // with the shader of scenery
     void draw_flames(const Frame& frame, bool on_top) const;
+    std::vector<Vector> flames() const;  // where all of them stand
 
 private:
     struct Hung {

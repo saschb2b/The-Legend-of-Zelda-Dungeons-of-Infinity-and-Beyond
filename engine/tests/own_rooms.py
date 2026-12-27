@@ -15,6 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 GAME = Path(__file__).resolve().parents[2] / 'game'
 MOST = 40  # rooms of a floor. Beyond the last one the game only says that there is none
 
@@ -71,6 +74,7 @@ def play(program, pack, original, floor, seed, skipped, authors, folder):
 
 
 def main():
+    fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     words.add_argument('program')
     words.add_argument('pack')

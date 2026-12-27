@@ -127,7 +127,9 @@ void test_hidden() {
     const Painted lower = paint(room.read(false, false));
     check(is_painted(lower, 5, 6) && is_painted(lower, 6, 9) && !is_painted(lower, 5, 14) && !is_painted(lower, 14, 6), "through a hole one sees the lower floor, and it is painted around there");
     // What is painted looks as if everything were.
-    const Painted whole = paint(room.read(true, false));
+    GroundPlan all = room.read(true, false);
+    all.whole = all.number;  // As under the sky, but with the stones of this room
+    const Painted whole = paint(all);
     bool all_same = true;
     for (int at = 0; at < square_of(3 * kTile * 3); at++) {
         const size_t texel = static_cast<size_t>(((5 * kTile * 3 + at / (3 * kTile * 3)) * whole.skin.width + 4 * kTile * 3 + at % (3 * kTile * 3)) * 4 + 2);

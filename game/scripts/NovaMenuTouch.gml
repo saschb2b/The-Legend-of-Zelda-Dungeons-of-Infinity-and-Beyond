@@ -14,8 +14,9 @@ function NovaMenu_Verbs() {
     return verbs;
 }
 
-// How a page of 400x300 units fits, whose `boxes` have to be free: [[left, top, right, bottom], …]. `scale` counts from the middle of its
-// upper edge, `shift` goes to the right, `drop` down. `lower` says whether room is left for PAUSE and BAG. Asks global.NovaUI where the page is
+// How a page of 400x300 units fits, whose `boxes` have to be free: [[left, top, right, bottom], …]. A fifth value, true, is for one whose upper edge
+// stays where it is, whatever the page does. `scale` counts from the middle of its upper edge, `shift` goes to the right, `drop` down. `lower` says
+// whether room is left for PAUSE and BAG. Asks global.NovaUI where the page is
 function NovaMenu_FindFit(boxes, lower = true) {
     if (!NovaTouch_There()) return {key: "", scale: 1, shift: 0, drop: 0};
     var ui = global.NovaUI;
@@ -57,6 +58,10 @@ function NovaMenu_ShiftRoom(boxes, scale, drop, lower) {
             var top = (boxes[i][1] + 38) * scale - 38 + drop;
             var right = 200 + (boxes[i][2] - 200) * scale;
             var bottom = (boxes[i][3] + 38) * scale - 38 + drop;
+            if (array_length(boxes[i]) > 4) {
+                top = boxes[i][1];
+                bottom = top + (boxes[i][3] - boxes[i][1]) * scale;
+            }
             var away = max(0, top - y, y - bottom);
             if (away >= tall) continue;
             // A round one is narrower above and below its middle
@@ -83,7 +88,8 @@ function NovaMenu_Finger() { return NovaTouch_Finger() / global.NovaUI.pixels; }
 // How far down a page may reach there: PAUSE and BAG lie on the lower edge of a long phone, and above that of all others stand the hints
 function NovaMenu_Bottom(lowest = 228) {
     var place = NovaTouch_Place(NovaTouch.Select);
-    return place == undefined ? 218 : min(lowest, (place[1] - global.NovaUI.y) / global.NovaUI.pixels - 1);
+    var more = global.NovaUI.more;
+    return place == undefined ? 218 + more : min(lowest + more, (place[1] - global.NovaUI.y) / global.NovaUI.pixels - 1);
 }
 
 // Heading and hints of a page (NovaMenu_Layout). On a long phone PAUSE and BAG lie on the lower edge and STATUS on the middle of the
@@ -95,25 +101,26 @@ function NovaMenu_MakeRoom(layout) {
     layout.heading_x = max(layout.heading_x, above[first][0]);
     layout.heading_w = min(layout.heading_w, above[first][1] - layout.heading_x);
     layout.centred = array_length(above) == 1;
-    var room = NovaMenu_Widest(NovaMenu_FreePieces(NovaHintMiddle - 11, NovaHintMiddle + 11));
+    var room = NovaMenu_Widest(NovaMenu_FreePieces(layout.hints_y - 11, layout.hints_y + 11));
     layout.crowded = room[1] - room[0] < 260;
     if (layout.crowded) {
         room = first + 1 < array_length(above) ? NovaMenu_Widest(above, first + 1) : [layout.heading_x + layout.heading_w / 2, above[first][1]];
-        var ui = global.NovaUI, unit = min(window_get_width() / 400, window_get_height() / 300);
-        layout.hints_right = (window_get_width() / 2 + 248 * unit - ui.x) / ui.pixels;
-        layout.hints_y = (window_get_height() / 2 - 129 * unit - ui.y) / ui.pixels;
+        var ui = global.NovaUI, part = NovaTouch_Part(), unit = min(part[2] / 400, part[3] / 300);
+        layout.hints_right = (part[0] + part[2] / 2 + 248 * unit - ui.x) / ui.pixels;
+        layout.hints_y = (part[1] + part[3] / 2 - 129 * unit - ui.y) / ui.pixels;
     }
     layout.hints_right = min(layout.hints_right, room[1]);
     layout.hints_w = min(layout.hints_w, layout.hints_right - room[0]);
 }
 
-// The pieces of a row of the page that no button lies on, from left to right: [[left, right], …]
-function NovaMenu_FreePieces(top, bottom) {
+// The pieces of a row of the page that no button lies on, or none of these, from left to right: [[left, right], …]
+function NovaMenu_FreePieces(top, bottom, buttons = undefined) {
     var ui = global.NovaUI;
-    var pieces = [[-ui.x / ui.pixels, (window_get_width() - ui.x) / ui.pixels]];
+    var row = [-ui.x / ui.pixels, (window_get_width() - ui.x) / ui.pixels], pieces = [row];
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
         if (button <= NovaTouch.R && NovaTouch_IsAway(button)) continue; // during a message
         var place = NovaTouch_Place(button);
+        if (place == undefined || (buttons != undefined && !array_contains(buttons, button))) continue;
         var y = (place[1] - ui.y) / ui.pixels;
         if (y >= bottom || y + place[3] / ui.pixels <= top) continue;
         var from = (place[0] - ui.x) / ui.pixels - 5;
@@ -125,7 +132,8 @@ function NovaMenu_FreePieces(top, bottom) {
         }
         pieces = free;
     }
-    return pieces;
+    // In a window of a few pixels, as while somebody pulls it, the buttons may cover all of the row
+    return array_length(pieces) > 0 ? pieces : [row];
 }
 
 function NovaMenu_Widest(pieces, first = 0) {

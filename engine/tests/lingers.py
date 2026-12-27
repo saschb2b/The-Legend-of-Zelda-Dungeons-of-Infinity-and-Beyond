@@ -13,6 +13,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
+
 WIDE, HIGH = 320, 240
 STAIR, NIGHT = 43, 95       # sixtieths of a second (kLingers in view/stairwell.h and view/staging_places.cpp)
 FLOORS = [f'{"save" if saves else "floor"} {floor}' for floor in range(2, 14) for saves in ((True, False) if floor in (4, 6, 8, 10, 12) else (False,))]
@@ -46,6 +49,7 @@ def play(given, folder, moment, quality, every, more, film):
 
 
 def main():
+    fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     words.add_argument('program')
     words.add_argument('pack')

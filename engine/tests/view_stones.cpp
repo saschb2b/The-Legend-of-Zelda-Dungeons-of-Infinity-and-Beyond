@@ -67,7 +67,7 @@ double find_reach(const Relief& relief, double floor, int deep) {
     const double first = deep * kTile, last = (kSize - deep) * kTile;
     double reach = -100;
     for (const Relief::Part& part : relief.parts) {
-        if (part.layer != Relief::kSteep) continue;
+        if (part.layer < Relief::kFoot) continue;
         for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
             const Corner& corner = relief.corners[i];
             const double x = static_cast<double>(corner.x), y = static_cast<double>(corner.y), z = static_cast<double>(corner.z);
@@ -107,7 +107,7 @@ size_t count_turned_away(const Relief& relief) {
     const double middle = kSize * kTile / 2.0;
     size_t count = 0;
     for (const Relief::Part& part : relief.parts) {
-        if (part.layer != Relief::kSteep) continue;
+        if (part.layer < Relief::kFoot) continue;
         for (uint32_t i = part.first * 4; i < (part.first + part.count) * 4; i++) {
             const Corner& corner = relief.corners[i];
             const double x = static_cast<double>(corner.x) - middle, y = static_cast<double>(corner.y) - middle;

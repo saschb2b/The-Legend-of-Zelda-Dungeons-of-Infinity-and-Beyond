@@ -57,6 +57,10 @@ function NovaPause_KeepPicture() {
     surface_set_target(picture);
     draw_clear_alpha(c_black, 1);
     NovaPause_DrawOver();
+    // The window has no alpha, so this picture is opaque as well, or the next one would shine through its glass at once
+    gpu_set_colorwriteenable(false, false, false, true);
+    draw_clear_alpha(c_black, 1);
+    gpu_set_colorwriteenable(true, true, true, true);
     surface_reset_target();
     matrix_set(matrix_world, world);
     global.NovaMenuLast.picture = picture;
@@ -123,19 +127,26 @@ function NovaPause_Play(close) {
     }
 }
 
-// `apart` is what lies between the rows and those that end the run. On the glass of a phone each row is as high as a finger, and the panels as the page
+// `apart` is what lies between the rows and those that end the run. On the glass of a phone each row is as high as a finger, and the panels as the page.
+// `air` is what a high window gives to the things of the run, 0 to 1
 function NovaPause_Layout() {
-    var layout = {rows_x: 35, rows_w: 155, rows_y: 18, rows_h: 192, step: 29, apart: 14, top: 12, height: 206, run_x: 212, run_w: 163, run_y: 0, help_y: 168};
-    var finger = NovaMenu_Finger();
-    if (finger <= layout.step) return layout;
-    layout.top = 2;
-    layout.height = NovaMenu_Bottom() - layout.top;
-    layout.rows_y = 4.5;
-    layout.rows_h = layout.height - 4;
-    layout.step = NovaList_RowHeight(array_length(global.NovaPauseRows), layout.rows_h);
-    layout.apart = 0;
-    layout.run_y = -5;
-    layout.help_y += layout.run_y;
+    var more = global.NovaUI.more, count = array_length(global.NovaPauseRows);
+    var layout = {rows_x: 35, rows_w: 155, rows_y: 18, rows_h: 192 + more, step: 29, apart: 14, top: 12, height: 206 + more, run_x: 212, run_w: 163, run_y: 0, help_y: 168 + more, air: more / NovaMenuList};
+    if (NovaMenu_Finger() > layout.step) {
+        layout.top = 2;
+        layout.height = NovaMenu_Bottom() - layout.top;
+        layout.rows_y = 4.5;
+        layout.rows_h = layout.height - 4;
+        layout.step = NovaList_RowHeight(count, layout.rows_h);
+        layout.apart = 0;
+        layout.run_y = -5;
+        layout.help_y += layout.run_y;
+    } else layout.step += 6 * layout.air;
+    if (more <= 0) return layout;
+    // All of them stand together in the middle of what they have
+    layout.apart = clamp((layout.rows_h - count * layout.step) / 2, 0, 22);
+    layout.rows_y += max(0, (layout.rows_h - count * layout.step - layout.apart) / 2);
+    layout.rows_h = min(layout.rows_h, count * layout.step + layout.apart);
     return layout;
 }
 
@@ -166,48 +177,50 @@ function NovaPause_DrawQuestion() {
     else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? "Quit to title?" : "Quit game?", NovaPause_WhatIsLost(), DialogFocus, "Quit");
 }
 
-// A bonus or challenge with its picture. Answers how high it is
+// A bonus with its picture
 function NovaPause_DrawBonus(bonus, px, py) {
-    if (bonus == StartingGear.None) {
-        NovaUI_Text(px, py, "No starting gear", 0.9, NovaQuiet);
-        return;
-    }
     NovaUI_Icon(global.GearSprites[bonus * 4], global.GearSprites[bonus * 4 + 1], px - 1, py - 1, 15);
     NovaUI_Text(px + 19, py, global.NovaBonuses[bonus].label, 0.9, NovaCream);
 }
 
-// The run that is being played
+// The run that is being played. Gear and challenges are there when somebody has chosen some
 function NovaPause_DrawRun() {
     var layout = NovaPause_Layout();
-    var left = layout.run_x + 14;
-    var right = layout.run_x + layout.run_w - 14, down = layout.run_y;
+    var left = layout.run_x + 14, air = layout.air;
+    var right = layout.run_x + layout.run_w - 14, down = layout.run_y + 4 * air, beside = left + 41 + 11 * air;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
 
     var name = global.Users[global.UserIndex].Name;
     NovaFigures_Dress(global.LinkCharacterIndex, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
-    NovaFigure_Ground(left + 16, down + 64, 29);
-    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16, down + 65, 1.9);
-    NovaUI_Text(left + 41, down + 18, name == "" ? "Link" : name, 1.25, c_white);
+    NovaFigure_Ground(left + 16 + 5 * air, down + 64 + 17 * air, 29 + 9 * air);
+    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16 + 5 * air, down + 65 + 17 * air, 1.9 + 0.6 * air);
+    NovaUI_Text(beside, down + 18 + 4 * air, name == "" ? "Link" : name, 1.25, c_white);
     var floor_index = is_struct(global.Level) ? global.Level.Index : 0;
-    NovaUI_Text(left + 41, down + 38, NovaFloor_Name(floor_index), 0.9, NovaGold);
-    if (floor_index > 0) NovaUI_Text(left + 41, down + 52, "Floor " + string(floor_index), 0.85, NovaQuiet);
-    NovaUI_Text(right, down + 52, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
+    NovaUI_Text(beside, down + 38 + 8 * air, NovaFloor_Name(floor_index), 0.9, NovaGold);
+    if (floor_index > 0) NovaUI_Text(beside, down + 52 + 12 * air, "Floor " + string(floor_index), 0.85, NovaQuiet);
+    NovaUI_Text(right, down + 52 + 12 * air, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
     var hearts = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var step = hearts > 10 ? 13.2 : 13.6;
-    NovaUI_Hearts(left - 1, down + 73, LinkHealth, hearts, 12.5, step, 10);
+    NovaUI_Hearts(left - 1, down + 73 + 22 * air, LinkHealth, hearts, 12.5, step, 10);
 
-    var py = down + (hearts > 10 ? 102 : 91);
+    var values = NovaChallenges_Join(global.ChallengeOptions, global.Challenges);
+    var level = NovaChallenges_Level(values);
+    var geared = global.StartingGear != StartingGear.None;
+    // One line or two stand in the middle of the room for three
+    var line = 16 + 3 * air, py = down + (hearts > 10 ? 102 : 91) + 30 * air + (2 - geared - (level > 0)) * line / 2;
     var bosses = instance_exists(oHUD) ? oHUD.BossesDefeated : 0;
     NovaUI_Text(left, py, "Bosses", 0.9, NovaQuiet);
     for (var i = 0; i < 3; i++) NovaUI_Sprite(sHUD_DungeonIcons, 0, left + 46 + i * 15, py + 2, 1.25, i < bosses ? 1 : 0.3, i < bosses ? c_white : c_gray);
-    py += 16;
-    NovaPause_DrawBonus(global.StartingGear, left, py);
-    py += 16;
-    var values = NovaChallenges_Join(global.ChallengeOptions, global.Challenges);
-    var level = NovaChallenges_Level(values);
-    var preset = NovaChallenges_Preset(values);
-    NovaUI_Text(left, py, preset < 0 ? "Custom challenges" : NovaChallenges_Label(preset), 0.9, NovaGold);
-    if (level > 0) NovaUI_Text(right, py, "Level " + string(level), 0.9, NovaGold, 1);
+    if (geared) {
+        py += line;
+        NovaPause_DrawBonus(global.StartingGear, left, py);
+    }
+    if (level > 0) {
+        var preset = NovaChallenges_Preset(values);
+        py += line;
+        NovaUI_Text(left, py, preset < 0 ? "Custom challenges" : NovaChallenges_Label(preset), 0.9, NovaGold);
+        NovaUI_Text(right, py, "Level " + string(level), 0.9, NovaGold, 1);
+    }
     if (NovaPad_Lost() > 0) {
         NovaPause_DrawLost(left, right, layout.help_y);
         return;
@@ -269,10 +282,11 @@ function NovaPause_DrawRows(layout) {
 // Draws the menu over the finished picture, in the pixels of the window
 function NovaPause_DrawOver() {
     NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha) * (OptionsOpen ? 1 - NovaOptions_Away() : 1));
-    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaUI_BeginOver();
     NovaMenu_Fit();
     if (OptionsOpen) NovaOptions_Draw(Options, Alpha);
     else {
+        NovaMenu_Grow(NovaMenuList);
         NovaMenu_Appear("pause", Alpha);
         NovaPause_Draw();
     }

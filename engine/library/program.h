@@ -55,6 +55,7 @@ struct AboutProgram {
     std::string start;  // how long the program took to begin, in a sentence. Empty until that is known
     double opened = 0;  // the same in seconds, until the first picture of the game
     int64_t waited = 0;  // so many steps, with this one, the player has already seen the small light with which the title begins (app/opening.h)
+    bool title_stood = false;  // they have seen the finished title instead, and no script has asked for that yet
     Pace pace;
     StatisticsTalk statistics;
     AppListTalk app_list;

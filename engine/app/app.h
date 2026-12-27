@@ -8,6 +8,7 @@
 #include "app/app_list.h"
 #include "app/extra_pictures.h"
 #include "app/film.h"
+#include "app/head_start.h"
 #include "app/home.h"
 #include "app/opening.h"
 #include "app/options.h"
@@ -48,9 +49,13 @@ private:
     int ask_about_controllers();  // app/controller_tour.cpp. Gives the exit code
     WindowSettings window_settings();
     void open_page();
+    void start_head();
+    void bring_original(double seconds);
+    void work_ahead_of_game(HeadStart::Beside beside);
     void start_updates(bool by_player);
     void start_statistics();
     bool show_page(int steps);
+    bool wait_for_page();
     bool begin();
     void go_on();
     bool waits_for_context();
@@ -76,11 +81,12 @@ private:
     bool show_again();
     void measure_between(double since, std::vector<double>& times);
     void tell_between();
-    void turn_phone();
+    void change_window();
     void draw_touch(bool is_new = true);
     bool is_shot(int64_t step) const;
     void save_picture(int64_t step, bool is_last = true);
     void pretend_hdr();
+    // app/app_log.cpp
     void tell_graphics();
     void tell_start();
     void tell_standstill();
@@ -96,6 +102,7 @@ private:
     SoundDevice sound_;
     Screen screen_;
     Opening opening_;  // only without FOLDER
+    HeadStart head_start_;  // while that waits for the original
     TouchPicture touch_picture_;
     Film film_{options_};
     SeenPictures seen_pictures_{options_};
@@ -107,6 +114,7 @@ private:
     Play play_;
     Play::Program program_;
 
+    bool waits_for_page_ = false;  // in the browser, until the original game is there
     bool begun_ = false;    // the game runs
     bool prepares_ = false;  // but its first step has to wait
     bool told_ = false;     // the page in the browser knows that it does
@@ -134,6 +142,10 @@ private:
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
     double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened
+    double page_took_ = 0;  // seconds for that
+    int page_pictures_ = 0;  // so many of them were shown until the original was there
+    double brought_ = 0;    // when the last portion of the original had come, or when somebody else had looked for it
+    bool is_unpacking_ = false;  // It comes so fast that it needs all of the time it gets.
     int64_t steps_ = 0;     // taken so far, also by the first page
     int64_t first_ = 0;     // step of the game
     bool waits_ = false;    // the game takes none in this turn, but there is a picture

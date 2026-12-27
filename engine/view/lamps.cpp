@@ -11,12 +11,34 @@ constexpr float kFade = 0.1f;       // of a lamp that comes or goes, for every p
 constexpr float kStays = 1.3f;      // what is there already is only replaced by something clearly stronger
 constexpr int kStill = 30;          // pictures in which a lamp has not moved, after it did
 constexpr float kFurthest = 16;     // that one comes in a step. Otherwise it has been put there
+constexpr float kSwings = 3.5f;     // Whatever strays further aside than that is no flame, not even one that ducks because somebody runs past (FireShade::leans).
 }  // namespace
 
 Lamp::Arrival Lamp::arrive(float at_x, float at_y, float at_z) const {
     const float across = x - at_x, down = y - at_y, up = z - at_z;
     const float part = 1 - (across * across + down * down + up * up) / (reach * reach);
     return {part <= 0 ? 0 : part * part, across, down};
+}
+
+void Lamp::wander(float across, float down, float up) {
+    constexpr float kMost = 0.5f;
+    const float part = kMost / std::sqrt(kMost * kMost + across * across + down * down + up * up);
+    strays[0] = across * part;
+    strays[1] = down * part;
+    strays[2] = up * part;
+}
+
+float Lamp::thrown_back(float at_x, float at_y, float at_z) const {
+    if (!flame) return 0;
+    const float across = x - at_x, down = y - at_y, up = z - at_z, far = wide();
+    const float part = std::max(1 - (across * across + down * down + up * up) / (far * far), 0.0f);
+    return part * part;
+}
+
+void Lamp::sway(float time) {
+    const float beat = time * 0.045f + (fixed ? x * 0.37f + y * 0.61f : 0);
+    strays[0] = 0.7f * std::sin(beat);
+    strays[1] = 0.5f * std::sin(beat * 1.7f + 1);
 }
 
 void Lamps::begin(bool jumped, int passed) {
@@ -34,14 +56,18 @@ void Lamps::begin(bool jumped, int passed) {
 }
 
 void Lamps::add(int name, const Lamp& lamp, float weight) {
-    all_.push_back({name, lamp, weight, 0});
+    all_.push_back({name, lamp, weight, 0, std::hypot(lamp.strays[0], lamp.strays[1]) > kSwings ? kStill : 0});
     Known& here = all_.back();
     const auto before = std::find_if(before_.begin(), before_.end(), [&](const Known& one) { return one.name == name; });
+    here.lamp.wanders = lamp.strays[0] != 0 || lamp.strays[1] != 0;
     if (before != before_.end()) {
+        here.lamp.wanders = here.lamp.wanders || before->lamp.wanders;
         const bool moves = before->lamp.x != lamp.x || before->lamp.y != lamp.y || before->lamp.z != lamp.z;
         here.still = moves ? kStill : std::max(before->still - passed_, 0);
         here.lamp.fixed = lamp.fixed && here.still == 0;
+        here.calm = std::max(here.calm, before->calm - passed_);
     }
+    here.lamp.swings = here.calm > 0;
     if (weight > 0) candidates_.push_back({name, here.lamp, weight});
 }
 

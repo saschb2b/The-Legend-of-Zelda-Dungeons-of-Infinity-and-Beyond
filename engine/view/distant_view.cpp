@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "view/night.h"
 #include "view/shader_tools.h"
 
 namespace beyond {
@@ -19,8 +18,17 @@ void DistantView::close() {
 DistantView::Part DistantView::part_of(const TiltedCamera& camera) {
     constexpr double kAside = 72, kNorth = 340, kSouth = 24;
     const auto cell = [](double at, int size) { return static_cast<int>(std::floor(at / size)); };
-    return {cell(camera.x - kAside, kDistantWide), cell(camera.x + camera.width() + kAside, kDistantWide), cell(camera.y - kNorth, kDistantDeep),
-            cell(camera.y + camera.height() + kSouth, kDistantDeep)};
+    Part part{cell(camera.x - kAside, kDistantWide), cell(camera.x + camera.width() + kAside, kDistantWide), cell(camera.y - kNorth, kDistantDeep),
+              cell(camera.y + camera.height() + kSouth, kDistantDeep)};
+    if (camera.sides() == TiltedCamera::Sides()) return part;
+    // In a larger picture as far as one sees the deepest ground in its corners
+    constexpr double kGround = -190, kHalf = 24;
+    const TiltedCamera::Place west = camera.place_at(0, 0, kGround), east = camera.place_at(camera.width(), 0, kGround);
+    part.left = std::min(part.left, cell(west.x - kHalf, kDistantWide));
+    part.right = std::max(part.right, cell(east.x + kHalf, kDistantWide));
+    part.top = std::min(part.top, cell(west.y - kHalf, kDistantDeep));
+    part.bottom = std::min(part.bottom, cell(camera.place_at(0, camera.height(), static_cast<double>(kDistantTop)).y + kHalf, kDistantDeep));
+    return part;
 }
 
 Distance DistantView::place_around() const {
@@ -29,7 +37,7 @@ Distance DistantView::place_around() const {
     rooms_.each([&](const RoomModel& room) {
         if (!room.relief.walls || room.present <= most) return;
         most = room.present;
-        place = distance_of(rooms_.floor(), room.is_house);
+        place = room.hall ? Distance::kNone : distance_of(rooms_.floor(), room.is_house);
     });
     return place;
 }
@@ -72,9 +80,9 @@ void DistantView::look_ahead() {
     }
 }
 
-bool DistantView::draw(const Frame& frame) {
-    const float walls = frame.lighting.between_walls();
-    const Distance place = place_around();
+bool DistantView::draw(const Frame& frame, float among_stars) {
+    const float walls = among_stars > 0 ? among_stars : frame.lighting.between_walls();
+    const Distance place = among_stars > 0 ? Distance::kStars : place_around();
     if (walls <= 0 || place == Distance::kNone || !shaders_.has(ShaderSet::kDistant)) return false;
     if (place != place_) close();
     place_ = place;
@@ -84,13 +92,13 @@ bool DistantView::draw(const Frame& frame) {
     if (!mesh_) return false;
 
     constexpr float kDeep = 110, kLeast = 0.22f;  // so far down two thirds of it are lost in the air, and what is left around a dark room
-    const float open = kLeast + (1 - kLeast) * frame.lighting.open(), flash = place == Distance::kCastle ? 1 + 1.5f * Night::far(frame.time) : 1;
+    const float open = kLeast + (1 - kLeast) * frame.lighting.open(), flash = place == Distance::kCastle ? 1 + 1.5f * frame.lighting.far_flash() : 1;
     graphics_.set_matrix(Graphics::kView, frame.camera.ground());
     graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
     graphics_.set_matrix(Graphics::kWorld, {});
     graphics_.set_shader(shaders_[ShaderSet::kDistant]);
     Look(graphics_, shaders_, frame).put_back();
-    put(graphics_, "Moves", {frame.time, place == Distance::kClouds ? 16.0f : 0.0f, flash});
+    put(graphics_, "Moves", {frame.time, place == Distance::kClouds ? 16.0f : place == Distance::kStars ? 10.0f : 0.0f, flash});
     put(graphics_, "Seen", {1 / kDeep, walls * open});
     graphics_.set_blend_factors(2, 6, 1, 6);
     graphics_.draw_mesh(mesh_, 0, patches_, graphics_.plain().texture);

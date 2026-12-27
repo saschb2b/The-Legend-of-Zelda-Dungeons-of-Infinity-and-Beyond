@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,6 +11,7 @@
 #include "shade_by_rays.h"
 #include "system_checks.h"
 #include "view/fire_shade.h"
+#include "view/jails.h"
 #include "view/lighting.h"
 #include "view/pieces.h"
 #include "view_scenery.h"
@@ -31,7 +31,7 @@ struct Box {
     bool is_wall = false;  // and nothing that stands in the room
 };
 
-HeightMap room_of(std::initializer_list<Box> boxes) {
+HeightMap room_of(const std::vector<Box>& boxes) {
     HeightMap heights({kX, kY, kX + kWide, kY + kTall}, 0);
     for (const Box& box : boxes) {
         for (int row = box.top; row < box.bottom; row++) {
@@ -273,6 +273,159 @@ void test_stand(int apart) {
     check(until(80, 92) > 10, "and so does a wall right before it");
 }
 
+// The fire of a hearth lights the room from before it, and has the wall on both sides of it as light as if no hearth were there. A pot beside it has its shadow as always.
+void test_hearth(int apart) {
+    const HeightMap heights = room_of({{0, 0, kWide, 20, 56, true}, {62, 20, 98, 33, 40}, {104, 24, 114, 34, 12}});
+    FireRays rays;
+    const auto until = [&](float around, double column, double row) { return rays.shine(heights, kX + 80, kY + 41, 9, 100, apart, 0, false, around).until(static_cast<double>(kX) + column, static_cast<double>(kY) + row); };
+    check(until(0, 40, 24) > 8 && until(19, 40, 24) < 1, "no hearth throws a shadow in the light of its own fire: " + std::to_string(until(19, 40, 24)) + " and " + std::to_string(until(0, 40, 24)));
+    check(until(19, 120, 26) > 4, "but what stands beside it does");
+}
+
+// The shadow of a low thing ends on the floor, however low the lamp is. Behind a wall there is no end.
+void test_ends(int apart) {
+    constexpr float kFire = 14, kHigh = 10;
+    const HeightMap heights = room_of({{90, 40, 100, 60, kHigh}, {90, 90, 100, 110, 45, true}});
+    FireRays rays;
+    const FireShade shade = rays.shine(heights, kX + 60, kY + 75, kFire, 140, apart);
+    const auto until = [&](double column, double row) { return shade.until(static_cast<double>(kX) + column, static_cast<double>(kY) + row); };
+    check(until(104, 45) > 6, "right behind it a low thing throws a shadow: " + std::to_string(until(104, 45)));
+    check(until(132, 24) < 0.5f, "and that ends at two and a half times its height: " + std::to_string(until(132, 24)));
+    for (const auto& [column, row] : {std::pair{104, 104}, {130, 125}, {145, 126}}) check(until(column, row) > 40, "behind a wall there is none of that light anywhere: " + std::to_string(until(column, row)));
+}
+
+// Over the edge of a floor the light of a lamp up there comes down onto the lower one, and leaves a strip along its foot dark.
+void test_edge_of_floor(int apart) {
+    constexpr float kRises = 16, kFire = kRises + 14;
+    const HeightMap heights = room_of({{0, 0, 90, kTall, kRises, true}});
+    FireRays rays;
+    const FireShade shade = rays.shine(heights, kX + 50, kY + 64, kFire, 100, apart, kRises);
+    const auto until = [&](double column, double row) { return shade.until(static_cast<double>(kX) + column, static_cast<double>(kY) + row); };
+    for (const auto& [column, row] : {std::pair{84, 64}, {50, 100}, {30, 40}, {80, 90}}) check(until(column, row) < kRises + 0.5f, "a lamp lights the floor that it stands on: " + std::to_string(until(column, row)));
+    for (const double column : {96.0, 104.0, 112.0}) {
+        const float expected = kFire + (kRises - kFire) * static_cast<float>(column - 50) / 40;
+        check(std::fabs(until(column, 64) - expected) < static_cast<float>(1 + apart), "below its edge it is dark up to " + std::to_string(expected) + ": " + std::to_string(until(column, 64)));
+    }
+    check(until(142, 64) < 1, "and further away it is light down there, too: " + std::to_string(until(142, 64)));
+}
+
+// The same shade while its flame leans to the right, or to the front.
+FireShade leaning(const FireShade& shade, int way) {
+    FireShade other = shade;
+    other.dark = shade.leaning[way];
+    return other;
+}
+
+// A flame that leans to one side lets the end of a shadow go to the other, and leaves its foot where it is.
+void test_leaning() {
+    constexpr float kFire = 20, kColumn = 80, kRow = 24, kFoot = 60;
+    const HeightMap heights = room_of({{77, 54, 83, 60, 16}});
+    FireRays rays;
+    const FireShade shade = rays.shine(heights, kX + kColumn, kY + kRow, kFire, 120, 2, 0, true);
+    // Where the middle of the shadow is in a row, and how much of it is there
+    const auto middle = [&](const FireShade& from, double row) {
+        float all = 0, sum = 0;
+        for (double column = 50; column <= 110; column += 0.5) {
+            const float here = std::min(from.until(static_cast<double>(kX) + column, static_cast<double>(kY) + row), 5.0f);
+            all += here;
+            sum += here * static_cast<float>(column);
+        }
+        return sum / std::max(all, 0.01f);
+    };
+    check(shade.leans[0] > 1 && shade.leans[1] > 1, "a flame that stands free leans to all sides: " + std::to_string(shade.leans[0]) + " and " + std::to_string(shade.leans[1]));
+    const FireShade right = leaning(shade, 0), front = leaning(shade, 1);
+    const float foot = middle(right, 62) - middle(shade, 62), further = middle(right, 88) - middle(shade, 88), goes = -shade.leans[0] * (88 - kFoot) / (kFoot - kRow);
+    check(std::fabs(foot) < 0.5f, "the foot of a shadow stays while the flame leans: " + std::to_string(foot));
+    check(further < 0.5f * goes && further > 1.6f * goes, "and its end goes to the other side: " + std::to_string(further) + " of " + std::to_string(goes));
+    check(std::fabs(middle(front, 88) - middle(shade, 88)) < 0.2f, "but not if the flame leans towards it");
+}
+
+// A lamp that hangs on a wall lights that and the floor at its foot, to both sides, and the wall stands still while the flame does not.
+void test_wall_light(int apart) {
+    constexpr float kFire = 8;
+    std::vector<Box> wall;
+    for (int row = 0; row < 8; row++) wall.push_back({0, row > 0 ? 12 + row : 0, kWide, 13 + row, static_cast<float>(56 - 7 * row), true});
+    const HeightMap heights = room_of(wall);
+    FireRays rays;
+    const FireShade shade = rays.shine(heights, kX + 80, kY + 17, kFire, 120, apart, 0, true);
+    const auto until = [&](double column, double row) { return shade.until(static_cast<double>(kX) + column, static_cast<double>(kY) + row); };
+    for (const double aside : {-60.0, -45.0, -30.0, 30.0, 45.0, 60.0}) {
+        check(until(80 + aside, 24) < 1, "it lights the floor along its wall: " + std::to_string(until(80 + aside, 24)));
+        for (int row = 0; row < 7; row++) {
+            const float high = heights.at(static_cast<double>(kX) + 80 + aside, static_cast<double>(kY) + 12.5 + row), kept = until(80 + aside, 14.5 + row);
+            check(kept < high + 1, "and the wall itself " + std::to_string(high) + " up: " + std::to_string(kept));
+        }
+    }
+    for (int way = 0; way < 2; way++) {
+        const FireShade other = leaning(shade, way);
+        float most = 0;  // of its light that changes at the foot of the wall
+        for (double column = 20; column <= 140; column++) {
+            for (double row = 19; row <= 24; row++) {
+                const double x = static_cast<double>(kX) + column + 0.5, y = static_cast<double>(kY) + row + 0.5;
+                const auto dark = [&](const FireShade& from) { return std::clamp((from.until(x, y) - heights.at(x, y)) / FireShade::kSoft, 0.0f, 1.0f); };
+                most = std::max(most, std::fabs(dark(other) - dark(shade)));
+            }
+        }
+        check(most < 0.04f, "which does not move with it: " + std::to_string(most));
+    }
+}
+
+// The same on a wall in the west or in the east, however deep in there its flames are, and with stones on both sides that stand out a little.
+void test_side_light(int apart, bool east) {
+    constexpr int kRow = 64, kThick = 12;
+    constexpr float kFire = 15, kRises = 6;  // so much higher a wall is with each pixel further back
+    constexpr int kFoot = 100;
+    const int way = east ? 1 : -1;
+    for (const float deep : {0.5f, 1.25f, 2.0f, 2.75f, 3.5f, 4.25f}) {
+        std::vector<Box> wall;
+        const auto add = [&](int first, int top, int bottom) {
+            for (int i = first; i < kThick; i++) {
+                const int column = east ? kFoot + i : kFoot - 1 - i;
+                wall.push_back({column, top, column + 1, bottom, kRises * static_cast<float>(i - first + 1), true});
+            }
+        };
+        add(0, 0, kTall);
+        for (const int row : {kRow - 16, kRow + 9}) add(-2, row, row + 7);
+        const HeightMap heights = room_of(wall);
+        FireRays rays;
+        const FireShade shade = rays.shine(heights, kX + kFoot + static_cast<float>(way) * deep, kY + kRow, kFire, 120, apart, 0, true);
+        for (const double aside : {-60.0, -48.0, -36.0, 36.0, 48.0, 60.0}) {
+            const float dark = shade.until(static_cast<double>(kX) + kFoot - way * 9, static_cast<double>(kY) + kRow + aside);
+            check(dark < 1, std::string("a lamp on the wall in the ") + (east ? "east" : "west") + " lights the floor along that " + std::to_string(aside) + " away, from " + std::to_string(deep) + " in there: " + std::to_string(dark));
+        }
+    }
+}
+
+// A lamp in a cell shines out between its bars, and only their sill throws a shadow. What falls from above has one of all of it.
+void test_bars() {
+    constexpr int kColumn = 6, kRow = 8, kTiles = 20;
+    Room room;
+    for (int i = 0; i < kTiles; i++) {
+        Prop& prop = room.at(Props::kOver, kColumn + i, kRow).prop;
+        prop.shape = Prop::kBars;
+        prop.at = static_cast<uint8_t>(i == 0 ? 0 : i + 1 == kTiles ? 5 : 1);
+        room.at(Props::kLower, kColumn + i, kRow + Jail::kRows - 1).cover = true;  // they stand on the upper floor
+    }
+    const Props props = room.build();
+    check(props.bars.size() == 1, "the front of a cell has bars");
+    if (props.bars.empty()) return;
+    const Props::Beam& bars = props.bars[0];
+    RoomHeights heights;
+    heights.upper = HeightMap({static_cast<float>(kLeft), static_cast<float>(kTop), static_cast<float>(kLeft + kColumns * kTile), static_cast<float>(kTop + kRows * kTile)}, 0);
+    heights.add(props);
+    HeightMap& level = heights.upper;
+    const float x = (bars.left + bars.right) / 2 + 20, behind = bars.back - 24, before = bars.front + 14;
+    const double sill = static_cast<double>(bars.back + bars.front) / 2;
+    HeightMap for_lamps = level;
+    for_lamps.rises = level.for_lamps();
+    check(level.at(static_cast<double>(x), sill) > 30 && for_lamps.at(static_cast<double>(x), sill) > 5 && for_lamps.at(static_cast<double>(x), sill) < bars.low, "which stand on a sill: " + std::to_string(for_lamps.at(static_cast<double>(x), sill)));
+    FireRays rays;
+    const auto until = [&](float down) { return rays.shine(level, x, behind, 30, 120, 2).until(static_cast<double>(x), static_cast<double>(down)); };
+    check(until(before) < 1 && until(bars.front + 3) > 1, "a lamp behind them lights the floor before the shadow of the sill: " + std::to_string(until(before)));
+    level.through.clear();
+    check(until(before) > 20, "and would not if they were a wall: " + std::to_string(until(before)));
+}
+
 }  // namespace
 
 int main() {
@@ -287,5 +440,16 @@ int main() {
     test_fire(4);
     test_stand(2);
     test_stand(4);
+    test_hearth(2);
+    test_hearth(4);
+    test_ends(2);
+    test_ends(4);
+    test_edge_of_floor(2);
+    test_edge_of_floor(4);
+    test_leaning();
+    test_wall_light(2);
+    test_wall_light(4);
+    for (const bool east : {false, true}) test_side_light(2, east), test_side_light(4, east);
+    test_bars();
     return result();
 }

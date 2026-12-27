@@ -17,6 +17,7 @@
 #include "view/relief.h"
 #include "view/room_cells.h"
 #include "view/sunlight.h"
+#include "view/upper_storey.h"
 #include "view/windows.h"
 #include "view_test_halls.h"
 #include "view_test_room.h"
@@ -211,10 +212,41 @@ void test_inner_walls() {
     }
 }
 
+// One in the upper storey of a hall stands upright behind the crown of the wall below. It begins there or in that wall, and its light gets over the sill and into
+// the room.
+void test_tall_windows() {
+    constexpr RoomWindow::Style style = RoomWindow::kTall;
+    const Room room = make_hall(0, false);
+    const BuiltHall built(room);
+    const RoomWindows windows = find_windows(room.tiles(), built.relief, built.cells.hangings, style, 0);
+    const Walls& walls = *built.relief.walls;
+    const double crown = walls.base() + walls.high();
+    check(!windows.all.empty(), "a hall has tall windows");
+    int sunny = 0;
+    for (const RoomWindow& window : windows.all) {
+        const RoomWindow::Shape& shape = shape_of(window.style);
+        const double foot = window.at(0, shape.tall, 0).z, top = window.at(0, -shape.tall, 0).z;
+        check(foot > crown && foot < crown + 4 && top > crown + 40, "it begins on the ledge of the wall and goes up high above that");
+        check(window.down.z == -1 && window.out.z == 0, "it stands upright");
+        const double back = UpperStorey::kBehind + static_cast<double>(shape.deep), lean = (window.side == WallFrame::kNorth ? walls.lean() : walls.lean_aside()) * kTile;
+        const RoomWindow::Way before = window.at(0, 0, back + lean - 0.5), after = window.at(0, 0, back + lean + 0.5);
+        check(walls.height_at(before.x, before.y) > 0 && walls.height_at(after.x, after.y) <= 0, "the crown of the wall is right before the storey that it is in");
+        sunny += window.sunny;
+        for (const double down : {0.2, -0.3, -0.9}) {
+            const RoomWindow::Way from = window.at(0, down * static_cast<double>(shape.tall), 0);
+            const double fallen = from.z - walls.base(), x = from.x + static_cast<double>(windows.across) * fallen, y = from.y + static_cast<double>(windows.down) * fallen;
+            const bool is_floor = walls.lies(static_cast<int>(std::floor((x - walls.x()) / kTile)), static_cast<int>(std::floor((y - walls.y()) / kTile)));
+            check(!window.sunny || is_floor, "its light falls on the floor");
+        }
+    }
+    check(sunny > 0, "the storm stands behind one of them");
+}
+
 }  // namespace
 
 int main() {
     test_inner_walls();
+    test_tall_windows();
     if (const char* const folder = std::getenv("KEPT")) test_files(folder);
     return result();
 }

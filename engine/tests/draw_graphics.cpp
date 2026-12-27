@@ -298,6 +298,45 @@ void Tester::order() {
     test::forget_calls();
     graphics.submit();
     failures.check(pixel == kRed && test::calls["BindFramebuffer"] == 2, "reading what is there from before");
+
+    // Nor does a picture in between that shows many others.
+    std::vector<int> small_ones;
+    for (int i = 0; i < 16; i++) {
+        small_ones.push_back(graphics.add_surface(2, 2));
+        graphics.set_target(small_ones.back());
+        graphics.clear(kRed);
+        graphics.reset_target();
+    }
+    graphics.submit();
+    test::forget_calls();
+    graphics.set_target(big);
+    graphics.clear(kGreen);
+    graphics.set_target(small);
+    for (int i = 0; i < 16; i++) picture(small_ones[static_cast<size_t>(i)], static_cast<float>(i % 4 * 2), static_cast<float>(i / 4 * 2));
+    graphics.reset_target();
+    picture(small, 0, 0);
+    graphics.reset_target();
+    graphics.submit();
+    failures.check(test::calls["BindFramebuffer"] == 2, "a picture that shows many others");
+    expect(big, {0, 0, 8, 8}, kRed, kGreen, "and all of these");
+    for (const int surface : small_ones) graphics.remove_texture(surface);
+
+    // The finished picture is cleared first and drawn last. The canvas that it is drawn from shows many others, as that of a room does.
+    std::vector<int> shown(20);
+    for (int& surface : shown) surface = graphics.add_surface(8, 8);
+    graphics.clear(kRed);
+    graphics.submit();
+    test::forget_calls();
+    graphics.set_target(other);
+    graphics.clear(kBlue);
+    graphics.set_target(big);
+    for (const int surface : shown) picture(surface, 0, 0);
+    graphics.reset_target();
+    picture(big, 0, 0);
+    graphics.reset_target();
+    graphics.submit();
+    failures.check(test::calls["BindFramebuffer"] == 2, "a canvas that shows many others is ready before the first thing that is drawn from it");
+    for (const int surface : shown) graphics.remove_texture(surface);
     for (const int surface : {big, small, other}) graphics.remove_texture(surface);
 }
 
@@ -467,10 +506,11 @@ void Tester::translating() {
     shows(graphics.add_shader("with one matrix", least, first), kRed, "a shader may ask for the last matrix alone");
 }
 
+constexpr const char* corners = "attribute vec3 in_Position; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }";
+constexpr const char* inside = "precision mediump float; uniform vec4 Colour; void main() { gl_FragColor = Colour; }";
+
 // What one start has translated the next one takes as it is. If the driver does not want it any more, it is translated again.
 void keeping(Failures& failures) {
-    const char* const corners = "attribute vec3 in_Position; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position, 1.0); }";
-    const char* const inside = "precision mediump float; uniform vec4 Colour; void main() { gl_FragColor = Colour; }";
     std::vector<uint8_t> file;
     int parts[4] = {};
     for (const int start : {0, 1, 2, 3}) {
@@ -510,6 +550,40 @@ void keeping(Failures& failures) {
     failures.check(parts[3] == 2, "and so is everything for another version of ours");
 }
 
+// What somebody else has translated in the same context (app/head_start.h) the game takes as it is, and nothing is left of the rest.
+void taking_over(Failures& failures) {
+    Graphics early;
+    std::string error;
+    failures.check(early.start(test::find, error), "somebody else begins");
+    const std::string white = "precision mediump float; void main() { gl_FragColor = vec4(1.0); }", black = "precision mediump float; void main() { gl_FragColor = vec4(0.0); }";
+    const int first = early.add_shader("kept", corners, inside), begun = early.add_shader("begun", corners, white), never = early.add_shader("never", corners, black);
+    while (!early.is_prepared(first)) early.prepare_shader(first);
+    early.prepare_shader(begun);
+    while (early.finish_shaders()) {}
+    failures.check(early.is_prepared(begun) && !early.is_prepared(never), "what has begun comes to its end, and nothing else begins");
+
+    Tester tester;
+    failures.check(tester.graphics.start(test::find, error), "the game begins");
+    tester.graphics.set_window(kWindowWidth, kWindowHeight);
+    tester.graphics.take_over(early);
+    early.stop();
+    const int shader = tester.graphics.add_shader("kept", corners, inside);
+    test::forget_calls();
+    tester.graphics.prepare_shader(shader);
+    failures.check(tester.graphics.is_prepared(shader) && tester.graphics.was_kept(shader) && test::calls["CompileShader"] == 0, "it finds the same shader ready");
+    tester.graphics.set_shader(shader);
+    const float red[4] = {1, 0, 0, 1};
+    tester.graphics.set_uniform(tester.graphics.find_uniform(shader, "Colour"), red, 4);
+    tester.box(0, 0, kWindowWidth, kWindowHeight, kBlue);
+    tester.expect(0, {0, 0, kWindowWidth, kWindowHeight}, kRed, 0, "a shader of somebody else draws");
+    test::forget_calls();
+    tester.graphics.forget_programs();
+    failures.check(test::calls["DeleteProgram"] == 1, "the one that nobody has asked for is gone: " + std::to_string(test::calls["DeleteProgram"]));
+    failures.check(!tester.graphics.programs_to_keep(), "and nothing is kept for the next start because of them");
+    tester.graphics.stop();
+    failures.count += tester.failures.count;
+}
+
 }  // namespace
 
 int main() {
@@ -530,6 +604,7 @@ int main() {
     tester.translating();
     tester.graphics.stop();
     keeping(tester.failures);
+    taking_over(tester.failures);
     test::close_context();
     printf("%s, %d wrong\n", tester.failures.count ? "FAILED" : "good", tester.failures.count);
     return tester.failures.count ? 1 : 0;

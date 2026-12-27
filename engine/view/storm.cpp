@@ -20,7 +20,7 @@ constexpr float kFalls = 14;                                 // steps for which 
 void Storm::open(Quality quality, const Pixels& noise) {
     rings_.read(&noise);
     draws_rings_ = quality != Quality::kSmallest;
-    rain_.allow(kRate[static_cast<int>(quality)], kAnswers[static_cast<int>(quality)]);
+    quality_ = quality;
 }
 
 void Storm::clear() {
@@ -72,8 +72,8 @@ void Storm::step(const Now& now) {
     Rain::Sky sky;
     sky.left = static_cast<float>(x_) + ahead_x_ * kFalls - kRound;
     sky.top = static_cast<float>(y_) + ahead_y_ * kFalls - kAbove;
-    sky.wide = static_cast<float>(TiltedCamera::kWidth) + 2 * kRound;
-    sky.high = static_cast<float>(TiltedCamera::kHeight) + kAbove + kRound;
+    sky.wide = static_cast<float>(now.camera.width()) + 2 * kRound;
+    sky.high = static_cast<float>(now.camera.height()) + kAbove + kRound;
     sky.time = now.time;
     wind_ = now.lighting.mood().wind;
     if (wind_ <= 0) wind_ = kWind;
@@ -83,6 +83,8 @@ void Storm::step(const Now& now) {
     find_bodies(now);
     sky.bodies = &bodies_;
     sky.draws_rings = draws_rings_;
+    // A wide picture needs more of it.
+    rain_.allow(kRate[static_cast<int>(quality_)] * static_cast<float>(now.camera.times()), kAnswers[static_cast<int>(quality_)]);
     if (!falls_) rain_.fill(sky);
     falls_ = true;
     // In a flash of lightning the drops seem to stand still.

@@ -8,6 +8,11 @@
 function NovaPrices_Counts() {
     return NovaHD_On() && ((ShowPrice && Price > 1) || (Spawning && SpawnType == ItemSpawnType.Float) || (instance_exists(oLink) && oLink.ItemHolding == id));
 }
+// A window that is no 4:3 shows more of a large room beside the picture of the game. What lies there says nothing, and on its way over the edge its words fade
+function NovaPrices_Seen(x, y) {
+    var place = NovaHD_Point(x, y);
+    return clamp(1 + min(place[0], 256 - place[0], place[1], 224 - place[1]) / 8, 0, 1);
+}
 function NovaPrices_HasNumber() { return (ShowAmount && Amount > 1) || global.ItemData[Class].Type == ItemType.Inv_Chrg; }
 
 // How many it is that comes out of a chest or that Link holds up
@@ -17,6 +22,8 @@ function NovaPrices_DrawFound(layout) {
     with (oItem) {
         if (ShowPrice || !NovaPrices_HasNumber() || !NovaPrices_Counts()) continue;
         var foot = oLink.ItemHolding == id ? oLink.y : y_base;
+        global.NovaUI.alpha = NovaPrices_Seen(x, foot);
+        if (global.NovaUI.alpha <= 0) continue;
         var place = NovaHD_Point(x + AmountOffsetX, foot);
         var left = place[0] * layout.world_x / scale + 3;
         var top = (place[1] - foot + y) * layout.world_y / scale - 11;
@@ -45,13 +52,14 @@ function NovaPrices_Draw(layout, there) {
     else if (!NovaContextBlocked()) Prices.named = noone;
     var named = Prices.named;
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    global.NovaUI.alpha = shown;
     with (oItem) {
         if (!ShowPrice || Price <= 1 || RoomIndex != global.CurrentRoomIndex) continue;
         if (!variable_instance_exists(id, "NovaTag")) {
             NovaTag = 1;
             NovaTagAside = [0, 0];
         }
+        global.NovaUI.alpha = shown * NovaPrices_Seen(x, y);
+        if (global.NovaUI.alpha <= 0) continue;
         if (NovaPrices_HasNumber()) {
             var side = NovaHD_Point(x + AmountOffsetX, y - 3);
             var from = side[0] * wide + 1, row = side[1] * high - 6;

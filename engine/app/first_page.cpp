@@ -157,7 +157,7 @@ void FirstPage::move(double seconds) {
 
 // --- Drawing ------------------------------------------------------------------------------------------------------------------------
 
-void FirstPage::draw(Size window, const Area& safe, double now, float darkness) {
+void FirstPage::draw(Size window, const Area& safe, double now, float darkness, float name) {
     move(last_ < 0 ? 0 : now - last_);
     last_ = now;
     graphics_.resume();
@@ -174,24 +174,20 @@ void FirstPage::draw(Size window, const Area& safe, double now, float darkness) 
     if (shown_ && !has_text_) has_text_ = start_text(), shown_ = has_text_;
 
     graphics_.set_filter(true);
-    draw_scene(now);
-    draw_drops(now, window);
-    draw_shade(0, static_cast<float>(window.height) * 0.40f, 0.30f, 0);  // the name can be read better
+    const float wide = static_cast<float>(window.width), high = static_cast<float>(window.height);
+    if (darkness < 1) {
+        draw_scene(now);
+        draw_drops(now, window);
+        draw_shade(0, high * 0.40f, 0.30f, 0);  // the name can be read better
+        if (darkness > 0) draw_quad(0, 0, 0, wide, high, with_opacity(0, darkness));
+    }
     constexpr int kOne = 2, kInverseAlpha = 6;
     graphics_.set_blend_factors(kOne, kInverseAlpha, kOne, kInverseAlpha);  // its colours are multiplied with its opacity already
     const Area& title = layout_.title;
     draw_quad(title_.texture, static_cast<float>(title.x), static_cast<float>(title.y), static_cast<float>(title.x + title.width),
-              static_cast<float>(title.y + title.height));
+              static_cast<float>(title.y + title.height), with_opacity(dimmed(0xffffff, name) & 0xffffff, name));
     graphics_.set_blend_mode(0);
     if (shown_) draw_text();
-    graphics_.suspend();
-    if (darkness > 0) draw_dark(window, darkness);
-}
-
-void FirstPage::draw_dark(Size window, float darkness) {
-    graphics_.resume();
-    graphics_.set_window(window.width, window.height);
-    draw_quad(0, 0, 0, static_cast<float>(window.width), static_cast<float>(window.height), with_opacity(0, darkness));
     graphics_.suspend();
 }
 

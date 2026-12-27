@@ -48,6 +48,7 @@ void Picture::stop() {
 void Picture::set_window(int width, int height) {
     window_width_ = std::max(1, width);
     window_height_ = std::max(1, height);
+    whole_ = {window_width_, window_height_, 0, 0};
     drawing_.graphics.set_window(window_width_, window_height_);
 }
 
@@ -85,8 +86,14 @@ void Picture::view_window() {
     drawing_.graphics.set_view(0, 0, width, height, {0, 0, window_width_, window_height_});
 }
 
-void Picture::view_gui() {
+void Picture::view_gui(bool all) {
     const GuiPlace place = gui_place();
+    if (all) {
+        const double x = -(place.x + whole_.left) / place.across, y = -(place.y + whole_.top) / place.down;
+        drawing_.graphics.set_view(static_cast<float>(x), static_cast<float>(y), static_cast<float>(whole_.width / place.across),
+                                   static_cast<float>(whole_.height / place.down), {-whole_.left, -whole_.top, whole_.width, whole_.height});
+        return;
+    }
     if (gui_is_maximised_) {
         const double x = -place.x / place.across, y = -place.y / place.down;
         drawing_.graphics.set_view(static_cast<float>(x), static_cast<float>(y), static_cast<float>(gui_width()),

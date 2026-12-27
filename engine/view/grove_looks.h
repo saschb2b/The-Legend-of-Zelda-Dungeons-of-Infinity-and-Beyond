@@ -19,8 +19,10 @@ enum class LobeKind : uint8_t { kLarge, kSmall, kFar };
 constexpr int kLobeVariants = 3;
 Tree lobe_tree(LobeKind kind);
 std::vector<Corner> grow_lobe(LobeKind kind, int variant, const PlantSight& sight);
-// A trunk that goes straight up, with its roots.
-std::vector<Corner> grow_stem(const PlantSight& sight);
+// A trunk that goes straight up, with its roots. The boughs of a tree are the same, made much thinner, so their own quads are larger.
+enum class StemKind : uint8_t { kTrunk, kBough, kPlain };  // the last one is only for shadows and water (WoodKind::kPlain)
+std::vector<Corner> grow_stem(const PlantSight& sight, StemKind kind = StemKind::kTrunk);
+bool prepare_stem(const PlantSight& sight, StemKind kind);  // a little of that. False when it can be had at once
 constexpr double kStemWide = 11, kStemHigh = 40;
 
 struct Lobe {
@@ -39,6 +41,7 @@ struct GroveLook {
     // Its trunk and the boughs, each from the ground up to the middle of a crown.
     struct Stem {
         double wide, high, aside;
+        bool is_bough = false;
     };
     std::vector<Stem> stems() const;
 };

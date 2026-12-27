@@ -130,20 +130,24 @@ void Mirror::draw_scenery(const Frame& frame, bool upper, double from, double to
         use(frame, upper, shader_of(kind));
         rooms_.each_props(group, RoomModels::kEvery, from, to, [&](const RoomModel& room, const Props::Range& range) {
             Look(graphics_, shaders_, frame).put_room(frame.lighting.room(room.index), room.present);
+            // Polished stone shows whoever stands there, and scenery only as a guess.
+            put(graphics_, "Fades", room.ground[upper].carries.things > 0 ? 1.5f * fades_ : fades_);
             graphics_.draw_mesh(room.props_mesh, range.first, range.count, frame.flat);
         }, kind);
         end();
     }
 }
 
-// The walls at water. What they look like is read from the picture before this one, which has all that hangs and burns on them.
+// The walls at water and at a floor that carries light. What they look like is read from the picture before this one, which has all that hangs and burns on them.
 void Mirror::draw_walls(const Frame& frame, bool upper) {
     if (!frame.last || !shaders_.has(ShaderSet::kWallMirrored)) return;
     constexpr double kAbove = 96, kBelow = 32;
+    constexpr float kHigh = 44;  // so far up polished stone shows something of them
     bool begun = false;
     for (int pass = upper ? Relief::kUpperRim : Relief::kLowerRim; pass <= Relief::kHigher; pass++) {
         rooms_.each_part(static_cast<Relief::Pass>(pass), frame.camera.north() - kAbove, frame.camera.south() + kBelow, [&](const RoomModel& room, const Relief::Part& part) {
-            if (part.layer == Relief::kLevel || (upper && part.layer == Relief::kUnder) || water_.liquid_of(room, upper) == Liquid::kNone) return;
+            const bool is_wet = water_.liquid_of(room, upper) != Liquid::kNone;
+            if (part.layer == Relief::kLevel || (upper && part.layer == Relief::kUnder) || !(is_wet || room.ground[upper].carries.things > 0)) return;
             if (!begun) {
                 look_at(frame.camera, frame.camera.ground());
                 graphics_.set_filter(true);
@@ -154,6 +158,7 @@ void Mirror::draw_walls(const Frame& frame, bool upper) {
                 put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
                 begun = true;
             }
+            put(graphics_, "Fades", is_wet ? 0.0f : 1 / kHigh);
             graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.last);
         });
     }

@@ -1,5 +1,6 @@
 // Tries the buttons on the touch screen while the game is played, as the player wants them: every size on many screens, fingers that come down beside a button,
-// the corner in which a thumb steers wherever it lands, the D-pad that gives way and the stick. How they are on a page tries system_touch_controls.cpp.
+// the corner in which a thumb steers wherever it lands, the D-pad that gives way and the stick. How they are on a page tries system_touch_controls.cpp, and
+// here is what differs there: across they go back to their usual places, and upright they stay.
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -70,6 +71,15 @@ struct Rig {
         touch.take();
         return now;
     }
+    uint32_t whole_tap(const Place& place, int steps = 5) {  // also what it presses when it leaves
+        down(9, place);
+        uint32_t any = 0;
+        for (int i = 0; i < steps; i++) any |= touch.take().begun;
+        touch.up(9);
+        const Controls::Held last = touch.take();
+        check(last.now == 0 && touch.take().begun == 0, "nothing is held after a tap, and it counts once");
+        return any | last.begun;
+    }
 };
 
 // --- Sizes -----------------------------------------------------------------------------------------------------------
@@ -104,15 +114,16 @@ Grown check_size(const TouchScreen& screen, float size) {
         if (size > 1) check(one.width >= before.width && one.height >= before.height, what + " does not get smaller");
         if (rig.touch.upright()) check(one.y >= static_cast<float>(rig.touch.game().y + rig.touch.game().height), what + " is below the game");
     }
-    // A page has them as always, whatever somebody has chosen.
+    // A page has them as always, whatever somebody has chosen. In an upright window it ends above them, and they stay as they are.
+    Rig play({false, size, 0.5f}, Controls::kPlay, screen);
     rig.use = Controls::kPage;
     rig.draw();
     for (int i = 0; i < Controls::kControls; i++) {
-        const Controls::Shape &one = rig.shape(i), &before = usual.shape(i);
-        check(one.x == before.x && one.y == before.y && one.width == before.width && one.height == before.height, name + ": " + kNames[i] + " on a page");
+        const Controls::Shape &one = rig.shape(i), &before = rig.touch.upright() ? play.shape(i) : usual.shape(i);
+        check(one.same(before), name + ": " + kNames[i] + " on a page");
+        if (rig.touch.upright()) check(one.y >= usual.shape(Controls::kL).y - 0.02f, name + ": " + kNames[i] + " takes nothing from a page");
     }
     // Beside a message what the thumbs rest on stays where it is, and is not larger than usual.
-    Rig play({false, size, 0.5f}, Controls::kPlay, screen);
     rig.use = Controls::kMessage;
     rig.draw();
     for (int i = 0; i < Controls::kControls; i++) {
@@ -335,7 +346,7 @@ void check_pages() {
 
     // Whoever makes them larger with the D-pad itself taps on one place, or stays there, and the D-pad grows away from it. That goes on being the same way. A
     // thumb that goes to another place means what it sees there.
-    for (const TouchScreen& screen : {kPhone, kUpright, TouchScreen{2048, 1536, 2}, TouchScreen{1280, 720, 2}}) {
+    for (const TouchScreen& screen : {kPhone, TouchScreen{2048, 1536, 2}, TouchScreen{1280, 720, 2}}) {
         for (const bool stick : {false, true}) {
             Rig rig({stick, 0.8f, 0.5f}, Controls::kPage, screen);
             const Place middle = rig.middle(Controls::kPad);
@@ -382,6 +393,205 @@ void check_pages() {
     rig.draw();
     rig.move(1, rig.middle(Controls::kB));
     check_same(rig.held(), kBits[Controls::kB], "a finger slides on");
+}
+
+// The smallest phones, the largest, one that folds and a tablet.
+const TouchScreen kUprightWindows[] = {{640, 1136, 2, 0, 40, 0, 0}, {360, 640, 1}, {720, 1280, 2}, kUpright,
+                                       {1440, 3200, 3.5f, 0, 120, 0, 84}, {1320, 2868, 3, 0, 186, 0, 102}, {1840, 2208, 2.625f}, {1536, 2048, 2}};
+
+// Held upright a page ends above them. So nothing changes for the thumbs when it opens: what a finger has pressed in the game it presses on the page as well, from
+// L and R downwards, and above that it belongs to the page.
+void check_upright_pages() {
+    for (const TouchScreen& screen : kUprightWindows) {
+        for (const float size : {0.0f, 0.8f, 1.0f, 1.5f}) {
+            for (const bool stick : {false, true}) {
+                for (const Controls::Use use : {Controls::kPage, Controls::kShow}) {
+                    const std::string name = name_of(screen, size) + (stick ? ", stick" : ", D-pad") + (use == Controls::kPage ? ", a page" : ", a page that shows them");
+                    Rig play({stick, size, 0.5f}, Controls::kPlay, screen), page({stick, size, 0.5f}, use, screen);
+                    for (int i = 0; i < Controls::kControls; i++) check(page.shape(i).same(play.shape(i)), name + ": " + kNames[i] + " stays");
+                    const float top = play.shape(Controls::kL).y, wide = play.shape(Controls::kPad).width, across = static_cast<float>(screen.width) / 29;
+                    int steers = 0;
+                    for (Place at{3, 3}; at.y < static_cast<float>(screen.height); at.y += across) {
+                        for (at.x = 3; at.x < static_cast<float>(screen.width); at.x += across) {
+                            const bool taken = play.down(1, at), page_takes = page.down(1, at);
+                            check(page_takes == (taken && at.y >= top), name + ": who gets the finger");
+                            const uint32_t now = page.held();
+                            check(now == (at.y >= top ? play.held() : 0), name + ": it presses the same");
+                            if (page_takes && stick && now == 0) {  // it lies on the stick, wherever that is
+                                for (Rig* rig : {&play, &page}) rig->move(1, beside(at, 90, 0.2 * wide));
+                                check(play.held() == kDown && page.held() == kDown, name + ": a push down is a push down");
+                                steers++;
+                            }
+                            play.touch.release_all();
+                            page.touch.release_all();
+                        }
+                    }
+                    check(!stick || steers > 60, name + ": half of the window steers: " + std::to_string(steers));
+
+                    // Whatever has opened it closes it, also with a tap a little beside it, and whatever the thumb has tapped on before.
+                    for (int control = 0; control < Controls::kPad; control++) {
+                        for (int way = 0; way < 8; way++) {
+                            for (const double far : {0.45, 0.55}) {
+                                const Controls::Shape& shape = play.shape(control);
+                                const Place edge = beside({}, 45 * way, far), middle = middle_of(shape);
+                                const Place place = {middle.x + shape.width * edge.x, std::max(top, middle.y + shape.height * edge.y)};
+                                const uint32_t first = play.tap(place), second = page.tap(place);
+                                check(first == second, name + ": the same place beside " + kNames[control] + " again");
+                                check(first != 0 || (stick && far > 0.5), name + ": the first tap beside " + kNames[control]);  // there the stick may be nearer
+                                if (shape.contains(place.x, place.y)) check_same(second, kBits[control], name + ": one on " + kNames[control]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The thumb that lies there steers on as if nothing had opened, and so does the finger that has opened it.
+    Chance chance;
+    for (const bool stick : {false, true}) {
+        const std::string name = stick ? "a thumb on the stick" : "a thumb on the D-pad";
+        Rig play({stick, 0, 0.5f}, Controls::kPlay, kUpright), both({stick, 0, 0.5f}, Controls::kPlay, kUpright);
+        const Place home = play.middle(Controls::kPad), bag = play.middle(Controls::kStart);
+        const float wide = play.shape(Controls::kPad).width;
+        const auto each = [&](const auto& what) { what(play), what(both); };
+        each([&](Rig& rig) {  // somebody who knows it
+            rig.down(1, home);
+            rig.move(1, beside(home, 0, 0.2 * wide));
+            rig.touch.take();
+            rig.touch.up(1);
+            rig.touch.take();
+        });
+        int pressed = 0;
+        for (int thumb = 0; thumb < 3000; thumb++) {
+            const Place start = beside(home, chance.between(0, 360), chance.between(0, 0.7 * wide));
+            each([&](Rig& rig) { rig.use = Controls::kPlay, rig.draw(), rig.down(1, start); });
+            Place at = start;
+            for (int step = 0; step < 40; step++) {
+                if (step == 10) each([&](Rig& rig) { rig.down(2, bag); });
+                if (step == 11) both.use = Controls::kPage;
+                if (step == 11) both.draw(1 / 60.0);
+                if (step == 14) each([&](Rig& rig) { rig.touch.up(2); });
+                if (chance.number(3) == 0) at = beside(at, chance.between(0, 360), chance.between(0, 0.2 * wide));
+                each([&](Rig& rig) { rig.move(1, at); });
+                const Controls::Held one = play.touch.take(), other = both.touch.take();
+                check(one.now == other.now && one.begun == other.begun, name + " goes on");
+                pressed += one.now != 0;
+            }
+            each([&](Rig& rig) { rig.touch.up(1); });
+            check(play.touch.take().begun == both.touch.take().begun, name + " leaves");
+        }
+        check(pressed > 60000, name + " steers: " + std::to_string(pressed));
+    }
+}
+
+// On an upright page the stick is wherever the thumb comes down, and its ring is a D-pad for whoever does not push it.
+void check_upright_ring() {
+    for (const float size : {0.8f, 1.3f, 1.5f}) {
+        for (int way = 0; way < 8; way++) {
+            const std::string name = "the ring on an upright page, way " + std::to_string(way) + ", size " + std::to_string(size);
+            Rig rig({true, size, 0.5f}, Controls::kPage, kUpright);
+            const Place home = rig.middle(Controls::kPad);
+            const float wide = rig.shape(Controls::kPad).width, ring = 0.38f * wide;
+            for (int time = 0; time < 2; time++) {
+                for (const float far : {0.6f, 1.0f, 1.4f}) {
+                    const Place place = beside(home, 45 * way, far * ring);
+                    const bool is_stick = rig.down(1, place) && rig.held() == 0;  // a large one ends beside another button, or in the right half
+                    rig.touch.release_all();
+                    check(is_stick || far > 1, name + ": it lies there");
+                    if (is_stick) check_same(rig.whole_tap(place), kAround[way], name + ": a tap on it is a step");
+                }
+                for (const float far : {0.0f, 0.3f, 1.7f}) {
+                    const Place place = beside(home, 45 * way, far * ring);
+                    if (rig.tap(place) == 0) check_same(rig.whole_tap(place), 0u, name + ": one in the middle or beside it is none");
+                }
+                // Who waits goes on.
+                const Place on = beside(home, 45 * way, ring);
+                rig.down(1, on);
+                for (int i = 0; i < 8; i++) check(rig.held() == 0, name + ": a thumb lies there");
+                rig.touch.take();
+                for (int i = 0; i < 30; i++) check_same(rig.held(), kAround[way], name + ": and goes that way after a moment");
+                rig.touch.up(1);
+                check(rig.touch.take().now == 0 && rig.touch.take().begun == 0, name + ": it leaves");
+
+                // Who pushes from there goes only where the thumb goes.
+                for (int push = 0; push < 8; push++) {
+                    rig.down(1, on);
+                    uint32_t any = 0;
+                    for (int i = 1; i <= 30; i++) {
+                        rig.move(1, beside(on, 45 * push, std::min(0.03 * i, 0.25) * wide));
+                        any |= rig.touch.take().begun;
+                    }
+                    rig.move(1, on);
+                    for (int i = 0; i < 30; i++) any |= rig.touch.take().begun;
+                    rig.touch.up(1);
+                    any |= rig.touch.take().begun;
+                    check_same(any, kAround[push], name + ": a push goes only to " + std::to_string(push));
+                }
+
+                // Nobody who knows it and rests on it in the game does anything on a page that opens, nor in the game once the page has closed.
+                rig.use = Controls::kPlay;
+                rig.draw(1);
+                rig.down(1, home);
+                rig.move(1, beside(home, 0, 0.2 * wide));
+                check_same(rig.held(), kRight, name + ": he has pushed it in the game");
+                rig.touch.up(1);
+                for (const Controls::Use from : {Controls::kPlay, Controls::kPage}) {
+                    rig.use = from;
+                    rig.draw(1);
+                    rig.down(1, on);
+                    for (int i = 0; i < 4; i++) check(rig.held() == 0, name + ": it comes down");
+                    rig.use = from == Controls::kPlay ? Controls::kPage : Controls::kPlay;
+                    rig.draw(1);
+                    for (int i = 0; i < 40; i++) check(rig.held() == 0, name + ": and rests, whatever opens");
+                    rig.touch.up(1);
+                    const Controls::Held last = rig.touch.take();
+                    check(last.now == 0 && last.begun == 0, name + ": until it leaves");
+                }
+                rig.use = Controls::kPage;
+                rig.draw(1);
+            }
+        }
+    }
+}
+
+// Whoever makes them larger with the D-pad or the stick itself taps on one place, or stays there, while both grow away from it.
+void check_upright_size() {
+    for (const TouchScreen& screen : kUprightWindows) {
+        for (const bool stick : {false, true}) {
+            for (int way = 0; way < 8; way++) {
+                for (const bool stays : {false, true}) {
+                    Rig rig({stick, 0.8f, 0.5f}, Controls::kPage, screen);
+                    const Place place = beside(rig.middle(Controls::kPad), 45 * way, rig.shape(Controls::kPad).width / 3);
+                    const std::string name = name_of(screen, 0.8f) + (stick ? ", stick" : ", D-pad") + ", way " + std::to_string(way);
+                    check_same(rig.whole_tap(place), kAround[way], name + ": the first tap");
+                    rig.use = Controls::kShow;
+                    rig.draw(1);
+                    if (stays) rig.down(1, place);
+                    for (int i = 0; stays && i < 10; i++) rig.touch.take();
+                    for (int size = 85; size <= 150; size += 5) {
+                        rig.touch.choose({stick, static_cast<float>(size) / 100, 0.5f});
+                        rig.draw(1);
+                        const std::string there = name + " at " + std::to_string(size);
+                        if (stays) {
+                            const Controls::Held held = rig.touch.take();
+                            check(held.now == kAround[way] && held.begun == 0, there + ": a thumb that stays");
+                            continue;
+                        }
+                        for (const Controls::Use use : {Controls::kPage, Controls::kShow}) {  // the page itself comes back after a moment
+                            rig.use = use;
+                            rig.draw(1);
+                            bool lies_there = false;  // another button has come so far, and everybody sees it
+                            for (int i = 0; i < Controls::kPad; i++) lies_there |= rig.shape(i).away(place.x, place.y) < 0.15f * 44 * screen.density;
+                            if (use == Controls::kPage && lies_there) continue;
+                            for (int i = 0; i < 4; i++) check_same(rig.whole_tap(beside(place, 90 * i, 0.1 * 44 * screen.density)), kAround[way], there + ": a tap about there");
+                            check_same(rig.whole_tap(place), kAround[way], there + ": a tap");
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // A message has no use for X, Y, L and R, and leaves D-pad, A and B at their places.
@@ -1014,6 +1224,9 @@ int main() {
     check_near();
     check_slide();
     check_pages();
+    check_upright_pages();
+    check_upright_ring();
+    check_upright_size();
     check_messages();
     check_corner();
     check_unnoticed();

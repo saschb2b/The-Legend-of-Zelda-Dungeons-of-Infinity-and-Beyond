@@ -110,6 +110,12 @@ varying vec4 air;        // and light from above, how much it shows its back, an
 varying vec2 reach;      // what still_at says of its root
 uniform float Level;
 #endif
+const vec3 kUp = vec3(0.0, 0.30, 0.954);  // as blades have it, more or less
+float comes(vec4 lamp, vec3 root) {
+    vec3 way = lamp.xyz - root;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
+    return part * part * (max((dot(kUp, way) / far + 0.35) / 1.35, 0.0) * 0.8 + 0.2);
+}
 void main() {
     vec3 at = unfold(Lean);
     // Whoever looks along the ground from low down sees the tufts behind the player around his head, dark before the light path. They are short then.
@@ -125,22 +131,21 @@ void main() {
     reach = still_at(root.xy, 34.0 - 34.0 * Level);
 #endif
     ground = vec4(OnFloor.xy + root.xy * OnFloor.zw, 0.0, 0.0);
-    vec3 normal = vec3(0.0, 0.30, 0.954), sum = vec3(0.0);
+    find_kept(ground.xy, 0.0);
+    vec3 sum = vec3(0.0);
     vec2 share = vec2(0.0);
-    for (int i = 0; i < 8; i++) {
-        vec3 way = LampAt[i].xyz - root;
-        float far = max(length(way), 1.0), near = far * LampAt[i].w, part = max(1.0 - near * near, 0.0);
-        part *= part * (max((dot(normal, way) / far + 0.35) / 1.35, 0.0) * 0.8 + 0.2);
-        vec3 there = LampColour[i].rgb * part;
+    for (int i = 0; i < 4; i++) {
+        vec3 there = LampColour[i].rgb * (comes(LampAt[i], root) * (1.0 - kept_first[i]));
         sum += there;
-        // Two lamps share a channel of the shadows.
+        // In the storm two lamps share a channel of the shadows.
         float much = dot(there, vec3(0.35, 0.5, 0.15));
         if (i == 0 || i == 2) share.x += much;
-        else if (i < 4) share.y += much;
+        else share.y += much;
     }
+    for (int i = 0; i < 4; i++) sum += LampColour[i + 4].rgb * (comes(LampAt[i + 4], root) * (1.0 - kept_second[i]));
     ground.zw = share / max(dot(sum, vec3(0.35, 0.5, 0.15)), 0.001);
     sum += sun_on(root) * mix(open, 1.0, 0.6);
-    shed = vec4(sum, mix(KeyFrom.z * 1.03, dot(normal, KeyFrom), Rain) * mix(open, 1.0, 0.4));  // by day as much as the ground
+    shed = vec4(sum, mix(KeyFrom.z * 1.03, dot(kUp, KeyFrom), Rain) * mix(open, 1.0, 0.4));  // by day as much as the ground
 }
 )";
 

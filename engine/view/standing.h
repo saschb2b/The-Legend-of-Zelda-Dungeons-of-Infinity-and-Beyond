@@ -8,6 +8,7 @@
 #include "view/door_drawing.h"
 #include "view/figures.h"
 #include "view/fire_drawing.h"
+#include "view/flame_drawing.h"
 #include "view/fog.h"
 #include "view/glaze.h"
 #include "view/glows.h"
@@ -29,7 +30,7 @@ public:
     // light that belongs to some things.
     Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, DoorDrawing& doors, WallThings& hung, Glows& glows)
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), doors_(doors), hung_(hung),
-          glows_(glows), fog_(graphics, shaders), fires_(graphics, shaders, rooms), glaze_(graphics) {}
+          glows_(glows), fog_(graphics, shaders), fires_(graphics, shaders, rooms), flames_(graphics, shaders), glaze_(graphics) {}
 
     void close() { fires_.close(); }
 
@@ -48,16 +49,20 @@ public:
     };
     void draw(const Frame& frame, int level, RoomModels::Which which, Groups groups);
     void draw_on_walls(const Frame& frame);
+    void draw_masses(const Frame& frame) { draw_storeys(frame, true); }  // the solid stone around the rooms (wall_mass.h),
+    void draw_storeys(const Frame& frame) { draw_storeys(frame, false); }  // and what rises over their walls (upper_storey.h)
     // The player, and who stands close behind the edge of a floor above, once more after everything that may hide them.
     void draw_hidden(const Frame& frame);
     void draw_on_faces(const Frame& frame, bool upper);
 
 private:
-    enum Using { kNothing, kScenery, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
+    enum Using { kNothing, kScenery, kStoreys, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
     void use(const Frame& frame, Using what);
+    void draw_storeys(const Frame& frame, bool masses);
     void prepare(const Frame& frame, Using what);
     void put_weathercock(const Frame& frame);
     void put_veil(double row);
+    void put_kept(float part) const;
     Area below_load(const Frame& frame) const;
     void draw_scenery(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
     void draw_among_trees(const Frame& frame, RoomModels::Which which, Groups groups, double from, double to);
@@ -69,7 +74,7 @@ private:
     void draw_meadow(const Frame& frame, RoomModels::Which which, double to);
     void draw_kind(const Frame& frame, RoomModels::Which which, Props::Group group, Props::Kind kind, double from, double to);
     void draw_hung(const Frame& frame, bool on_top);
-    void draw_leaves(const Frame& frame, Props::Group group);
+    void draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which = RoomModels::kEvery);
     void draw_thing(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand);
     void draw_glaze(const Frame& frame, const Stand& stand);
@@ -90,10 +95,11 @@ private:
     Glows& glows_;
     Fog fog_;
     FireDrawing fires_;
+    FlameDrawing flames_;
     Glaze glaze_;
     AirMarks marks_;
     Using using_ = kNothing;
-    Using known_[3] = {kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants and the meadow have in this picture
+    Using known_[4] = {kNothing, kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants, the meadow and storeys have in this picture
     Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none
     double grown_ = 0;                       // and up to which row it is there already
 };

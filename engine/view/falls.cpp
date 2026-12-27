@@ -63,10 +63,11 @@ void Falls::update(const std::vector<Fall>& falls) {
 }
 
 // From a stream on top of the wall over its edge down to the water. Through a meadow it comes from far, in a cave out of the dark.
-std::vector<FallRow> Falls::find_rows(const Fall& fall, bool tall, bool from_meadow) const {
+std::vector<FallRow> Falls::find_rows(const Fall& fall, const RoomModel* room) const {
     constexpr int kStep = 4, kMostRows = 56;               // of the flat picture, and how many of them at most
     constexpr double kDeepest = 40, kDawn = 8;             // its edge is not further down, and it comes out of nothing
-    const double middle = fall.x + fall.wide / 2, behind = from_meadow ? 96 : 0;
+    const bool from_meadow = room && room->relief.meadow, tall = room && room->relief.tall;
+    const double middle = fall.x + fall.wide / 2;
     std::vector<FallRow> rows;
     for (double row = fall.y; static_cast<int>(rows.size()) < kMostRows; row += kStep) {
         Walls::Place at;
@@ -75,6 +76,7 @@ std::vector<FallRow> Falls::find_rows(const Fall& fall, bool tall, bool from_mea
             at = {middle, row, rooms_.height_at(middle, row, true)};
         }
         if (rows.empty()) {
+            const double land = from_meadow ? room->uplands.top : 0, behind = land > 0 ? at.y - room->top + land : from_meadow ? 96 : 0;
             rows.push_back({at.y - behind - kDawn, at.z});
             if (from_meadow) rows.push_back({at.y - behind, at.z});
         }
@@ -90,7 +92,7 @@ Falls::Model Falls::build(const Fall& fall) const {
     const double middle = fall.x + fall.wide / 2;
     const RoomModel* const room = rooms_.room_at(middle, fall.y + 24);
     const bool tall = room && room->relief.tall;
-    std::vector<FallRow> rows = find_rows(fall, tall, room && room->relief.meadow);
+    std::vector<FallRow> rows = find_rows(fall, room);
     Model model;
     model.fall = fall;
     model.tall = tall;
@@ -169,7 +171,7 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
         const Fall& fall = model.fall;
         const TiltedCamera& camera = frame.camera;
         const uint32_t first = model.first[part], count = model.first[part + 1] - first;
-        const bool seen = fall.x < camera.x + camera.width() + 24 && fall.x + fall.wide > camera.x - 24 &&
+        const bool seen = fall.x < camera.x + camera.width() + camera.aside(24) && fall.x + fall.wide > camera.x - camera.aside(24) &&
             fall.y < camera.south() + 40 && fall.y + fall.tall > camera.north() - 60;
         if (count == 0 || !seen) continue;
         if (!begun) {
@@ -183,8 +185,9 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
         begun = true;
         const Lighting::Room& room = frame.lighting.room_at(fall.x + fall.wide / 2, fall.y + 24);
         const RoomModel* const place = rooms_.room_at(fall.x + fall.wide / 2, fall.y + 24);
+        const float there = place && place->relief.meadow ? place->present : 1;
         const LiquidLook& liquid = look_of(fall.green ? Liquid::kGreen : Liquid::kBlue, place ? place->floor : 0, place && place->place.is_outdoors);
-        look.put_room(room, 1);
+        look.put_room(room, there);
         put(graphics_, "Size", {static_cast<float>(fall.wide), model.length, frame.time, room.open});
         put(graphics_, "Deep", liquid.deep);
         put(graphics_, "Shallow", liquid.shallow);

@@ -15,8 +15,14 @@ Device this_device();
 int memory_of_device();
 // Whether that is less than the game needs. Only the Switch gives a program so little, when it is opened from the album.
 bool has_little_memory();
-// How many of them the program has taken until now, with all that the graphics chip works on. Only the Switch says so, elsewhere it is 0.
+// How many of them the program has taken until now: on the Switch with all that the graphics chip works on, on Android and Linux without it. Elsewhere it is 0.
 int memory_in_use();
+// What the system itself knows about the end of the start before: a line for the log, and one word if that was "crash", "memory", of which there was too
+// little, or "hung", because the program did not answer any more. Only Android tells it, since version 11. Elsewhere both are empty.
+struct KnownEnd {
+    std::string word, text;
+};
+KnownEnd known_end();
 // How the program was opened, where that makes a difference: a line for the log. Empty elsewhere.
 std::string start_of_program();
 

@@ -18,6 +18,12 @@ bool wants_old_shaders() {
     return wanted && std::string_view(wanted) == "old";
 }
 
+// What the graphics chip calls itself. BEYOND_CHIP stands for another name, so that every test and every picture can go that chip's way on any computer.
+const char* name_of_chip(const char* its_own) {
+    const char* const wanted = std::getenv("BEYOND_CHIP");
+    return wanted ? wanted : its_own;
+}
+
 }  // namespace
 
 const char* OpenGL::load(Find find) {
@@ -27,11 +33,15 @@ const char* OpenGL::load(Find find) {
     BEYOND_GL_FUNCTIONS(BEYOND_GL_LOAD)
 #undef BEYOND_GL_LOAD
     const char* const more = reinterpret_cast<const char*>(GetString(gl::kExtensions));
-    if (is_normal(reinterpret_cast<const char*>(GetString(gl::kVersion)))) {
+    const char* const version = reinterpret_cast<const char*>(GetString(gl::kVersion));
+    keeps_most = is_normal(version) || (version && std::strstr(version, "OpenGL ES 3")) || (more && std::strstr(more, "EXT_blend_minmax"));
+    if (is_normal(version)) {
         takes_es_shaders = more && std::strstr(more, "GL_ARB_ES2_compatibility") && !wants_old_shaders();
     }
     const char* const maker = reinterpret_cast<const char*>(GetString(gl::kVendor));
     is_nouveau = maker && std::string_view(maker) == "nouveau";
+    const char* const chip = name_of_chip(reinterpret_cast<const char*>(GetString(gl::kRenderer)));
+    mixes_uniforms = chip && std::strstr(chip, "Adreno (TM) 7");
     on_the_side = more && std::strstr(more, "parallel_shader_compile");
     if (more && std::strstr(more, "OES_get_program_binary")) {
         int formats = 0;

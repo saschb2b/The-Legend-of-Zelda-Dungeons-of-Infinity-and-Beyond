@@ -10,6 +10,7 @@
 //     TouchControls::Held now = touch.take();     before each step
 //     touch.set_aside(control);                   for each picture in which the game has no use for it
 //     touch.set_faint(control);                   for each picture in which it lies over somebody who has to be seen
+//     touch.set_sign(control, place);             for each picture in which something says there what it does at the moment
 //     touch.set_use(TouchControls::kPlay);        for each picture that is no page
 //     draw(touch.pieces(seconds));                for each picture
 //
@@ -69,7 +70,8 @@ public:
     void set_faint(Control control);
     // What the next picture is. Without a word it is a page: there they lie as always, and what is beside them is something to read and to touch. While the
     // game is played they are as the player wants them, a finger that comes down a little beside a button means it, and the whole corner below L steers.
-    // During a message each of them stays where it is then, so that a thumb finds it again, but none that lies beside the words is larger than on a page.
+    // An upright window has its pages above them, so there they stay as they are in the game, and so does all that a thumb can do below the page.
+    // During a message each of them stays where it is then, so that a thumb finds it again, but none that lies beside the words is larger than usual.
     // What comes beside them belongs to the message. kShow is a page that shows the player how they are in the game.
     enum Use { kPage, kMessage, kPlay, kShow };
     void set_use(Use use) { next_use_ = use; }
@@ -147,6 +149,10 @@ public:
     const Shape& shape(Control control, Use use) const { return places(use).shapes[control]; }
     // Where it was in the last picture, for who wants to know what is behind it. The ring of the stick is where the thumb is.
     Shape seen(Control control) const;
+    // Something in the next picture says there what this one does at the moment. A finger that comes down on it holds that button until it leaves, as if it lay on
+    // the glass there, but only while the game is played. It ends as the others do.
+    void set_sign(Control control, const Shape& shape);
+    bool is_on_sign() const;  // whether there is such a finger
 
 private:
     struct Places {
@@ -166,16 +172,23 @@ private:
         bool is_near = false;      // it was there while the game was played, so it need not lie right on a button
         bool is_beside = false;    // it steers, but has not come down on the D-pad
         bool stays = false;        // it goes on holding what it holds until it leaves
+        bool on_sign = false;      // it came down on a sign and not on the button
         Point at{}, middle{};      // where it is, and what one that steers goes around
+        Shape ring{};              // the place of the stick when it came, which it may press as a D-pad
         uint32_t last = 0;         // what it held a step ago,
         int steady = 0;            // and for how many steps
-        int rests = 0;             // for how many steps it has lain on the stick without pushing it,
-        bool presses_ring = false;  // and whether it presses that now as a D-pad
+        int rests = 0;             // for how many steps it has lain on the stick without pushing it. More than kRests: it does not press the ring any more,
+        bool presses_ring = false;  // or it does so now
+    };
+    struct Sign {
+        int control = kControls;  // or none
+        Shape shape{};
     };
     // The last thumb that has left the D-pad, unless that was in the game.
     struct Tap {
         bool is_there = false;
         Point at{}, middle{};
+        Shape ring{};
     };
     // Like CSS's cubic-bezier(): from 0, 0 to 1, 1, drawn towards two points.
     struct Curve {
@@ -208,9 +221,14 @@ private:
     void find_places();
     Use use() const { return next_use_ >= 0 ? static_cast<Use>(next_use_) : use_; }
     const Places& places() const { return places(use()); }
-    const Places& places(Use use) const { return use == kPage ? usual_ : use == kMessage ? beside_words_ : own_; }
+    const Places& places(Use use) const { return use == kMessage ? beside_words_ : use == kPage && !upright_ ? usual_ : own_; }
+    // Whether they lie as in the game with nothing beside them that is to be touched. On an upright window that is so on every page, up to its lower edge.
+    bool is_free() const { return use() == kPlay || (upright_ && use() != kMessage); }
+    bool is_free(float y) const { return use() == kPlay || (is_free() && y >= shape(kL).y); }
+    bool stick_follows() const { return choice_.stick && is_free(); }
 
     int find(float x, float y) const;
+    bool means_sign(float x, float y, int otherwise) const;
     bool is_again(float x, float y) const;
     int find_button(float x, float y, bool near, bool comes, int held) const;
     bool is_corner(float x, float y) const;
@@ -220,8 +238,9 @@ private:
     uint32_t direction(const Finger& finger) const;
     const Finger* thumb() const;
     void settle(Finger& finger);
+    void rest_on_stick(Finger& finger);
+    bool may_press_ring(const Finger& finger) const;
     void press_ring(Finger& finger);
-    bool rests_on_ring(const Finger& finger) const;
     void keep_held();
     void update();
     bool is_aside(int control) const { return aside_ >> control & 1; }
@@ -240,7 +259,7 @@ private:
     Choice choice_;
     bool upright_ = false;
     Part game_;
-    Places usual_, own_, beside_words_;      // on pages, as the player wants them, and during a message
+    Places usual_, own_, beside_words_;      // as always, as the player wants them, and during a message
     Use use_ = kPage;                        // of the last picture
     int next_use_ = -1;                      // or what somebody has said about the next one
 
@@ -252,6 +271,7 @@ private:
     bool beside_ = false, came_ = false;
     uint32_t aside_ = 0, next_aside_ = 0;    // bits by Control, for the last picture and the next one
     uint32_t faint_ = 0, next_faint_ = 0;    // the same
+    Sign sign_, next_sign_;                  // and again
 
     Look looks_[kControls];
     bool drawn_ = false;                     // whether the last picture had them

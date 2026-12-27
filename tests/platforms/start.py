@@ -37,7 +37,8 @@ NAME = 'Dungeons of Infinity and Beyond'
 PROGRAMS = (NAME + '.exe', 'beyond.aarch64')  # in a ZIP
 HERE = Path(__file__).resolve().parent
 MAC = sys.platform == 'darwin'
-# Through the title and the menu into the forest, up its path until the picture has glided over several parts of it, and down again
+# From the title into the forest, up its path until the picture has glided over several parts of it, and down again. The very first press leads there. With
+# saves or options the others go through the menu
 WALK = ['--fast', '--steps', '1300', '--input', '40:1:44,120:1:124,200:1:204,280:1:284,600:12:700,702:15:732,734:12:1000,1004:13:1296']
 SHOTS = ['--screen', '640x480', '--shots', '35,110,190,270,599,720,800,880,960,1040,1120,1200,1299']
 # GitHub's Macs have no graphics chip. With Apple's software renderer one shader of the quality High takes a quarter of an hour, and a
@@ -46,6 +47,8 @@ HURRY = [*(f'{step}:1:{step + 3}' for step in range(8, 72, 8)), '100:12:199']
 SHORT_WALK = ['--fast', '--steps', '200', '--input', ','.join(HURRY)]
 SHORT_SHOTS = ['--screen', '320x240', '--shots', '5,50,75,100,125,150,175,199']
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'
+# glibc fills what the game gives back and what it has not written yet, so nothing that it reads there by mistake looks right by accident
+FILLED = {'MALLOC_PERTURB_': '165', 'GLIBC_TUNABLES': 'glibc.malloc.tcache_count=0'} if sys.platform == 'linux' else {}
 
 
 def unpack(package, folder):
@@ -207,7 +210,7 @@ def play(program, out, original, saves, old):
         (data / 'savedata/options.ini').write_text(LOW)
     before = hashes(data / 'savedata')
     start = {'args': [program, '--mute', *as_on_a_screen(program), *(['--data', data] if data == program.parent else [])], 'stdout': subprocess.DEVNULL,
-             'env': {**os.environ, 'DO_NOT_TRACK': '1', 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share'), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
+             'env': {**FILLED, **os.environ, 'DO_NOT_TRACK': '1', 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share'), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
     if os.name != 'nt':
         start['start_new_session'] = True
     if sys.platform == 'linux':  # otherwise gdb would have to be the one that starts the game

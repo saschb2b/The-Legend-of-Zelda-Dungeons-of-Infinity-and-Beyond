@@ -101,11 +101,13 @@ function NovaSaved_Draw() {
     NovaMenu_Hints([NovaHint_Select()], "Resume");
 }
 
-// What can be done now stands below the run. On the glass of a phone each answer is as high as a finger, so there they stand beside it
+// What can be done now stands below the run. On the glass of a phone each answer is as high as a finger, so there they stand beside it, and more than ten
+// hearts make the card longer
 function NovaSaved_Layout() {
     var step = NovaMenu_Finger();
     if (step <= 24) return {x: 58, y: 34, width: 284, height: 98, card: {x: 67, y: 43}, run: {x: 187, y: 34}, answers_x: 125, answers_y: 135, step: 24};
-    return {x: 36, y: 38, width: 164, height: 172, card: {x: 64.5, y: 47}, run: {x: 47, y: 124}, answers_x: 212, answers_y: 124 - 1.5 * step, step: step};
+    var height = 164 + 12 * ceil(Summary.hearts / 10);
+    return {x: 36, y: 38, width: 164, height: height, card: {x: 64.5, y: 47}, run: {x: 47, y: 124}, answers_x: 212, answers_y: 38 + height / 2 - 1.5 * step, step: step};
 }
 
 function NovaSaved_DrawRun(left, top, right) {
@@ -127,7 +129,7 @@ function NovaSaved_DrawTrouble(left, top, width) {
 function NovaSaved_DrawOver() {
     var part = NovaUI_Ease(Alpha);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
-    NovaUI_BeginPage(0, 0, display_get_gui_width(), display_get_gui_height());
+    NovaUI_BeginOver();
     NovaMenu_Fit();
     global.NovaUI.alpha = part;
     NovaSaved_Draw();
@@ -139,7 +141,7 @@ function NovaSaved_DrawOver() {
 // many of the 25 steps are left. At 0 it is done. Functions of oSaveTent
 function NovaSaved_DrawSaving(layout, left) {
     var scale = NovaStatus_Scale(layout);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     var corner = NovaPrompt_Corner(layout, scale);
     NovaUI_BeginPixels(corner[0], corner[1], NovaHint_Pixels());
     var passed = 25 - left;

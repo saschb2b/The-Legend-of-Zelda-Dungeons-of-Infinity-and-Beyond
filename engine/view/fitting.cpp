@@ -33,4 +33,16 @@ Fitting fit_to(const Size& shown, Quality quality, int steps) {
     return {{pixels(shown.width), pixels(shown.height)}, shown};
 }
 
+TiltedCamera::Sides sides_of(const Placing& placing, const Size& scene) {
+    if (placing.shown.width <= 0 || placing.shown.height <= 0 || scene.width <= 0 || scene.height <= 0) return {};
+    const auto side = [&](int bar, int whole, int pixels, double game, double most) {
+        const double needed = std::min(static_cast<double>(std::max(bar, 0)) / whole * game, most), fine = pixels / game;
+        return std::ceil(needed * fine - 0.001) / fine;
+    };
+    const Size &all = placing.window, &shown = placing.shown;
+    const auto across = [&](int bar) { return side(bar, shown.width, scene.width, TiltedCamera::kWidth, Placing::kMostBeside); };
+    const auto down = [&](int bar, double most) { return side(bar, shown.height, scene.height, TiltedCamera::kHeight, most); };
+    return {across(placing.left), down(placing.top, Placing::kMostAbove), across(all.width - placing.left - shown.width), down(all.height - placing.top - shown.height, Placing::kMostBeside)};
+}
+
 }  // namespace beyond

@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)  # computed goto
 option(BEYOND_CHECKS "Address and undefined behaviour sanitizers" OFF)
+option(BEYOND_TRACES "For the catalogue of all bodies (tools/bodies.py): the view tells which of its functions has built what" OFF)
 option(BEYOND_FUZZ "The programs of tests/fuzz, each with libFuzzer and all of these checks (tools/fuzz.py). Needs Clang" OFF)
 
 add_compile_options(-ffp-contract=off)
@@ -17,6 +18,14 @@ endif()
 if(BEYOND_CHECKS)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize=vptr -fno-sanitize-recover=undefined -g -O1)  # vptr needs RTTI
   add_link_options(-fsanitize=address,undefined)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-UNDEBUG>)  # assert()
+  # A variable that nobody has set never looks right by accident, and the standard library looks after its indices and what a vector has in reserve
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag(-ftrivial-auto-var-init=pattern BEYOND_FILLS_VARIABLES)
+  if(BEYOND_FILLS_VARIABLES)
+    add_compile_options(-ftrivial-auto-var-init=pattern)
+  endif()
+  add_compile_definitions(_GLIBCXX_ASSERTIONS _GLIBCXX_SANITIZE_VECTOR)
 endif()
 
 if(BEYOND_FUZZ)
@@ -67,7 +76,7 @@ function(folder name)
   # Each tests/FOLDER_NAME.cpp is a program of its own, test_FOLDER_NAME. test_FOLDER builds all of the folder.
   file(GLOB tests CONFIGURE_DEPENDS tests/${name}_*.cpp)
   if(WIN32 OR APPLE)  # no EGL there, with which tests/draw_context.h draws without a window
-    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(between|frame|growth|owners|shaders|shown))\\.cpp$")
+    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(between|frame|growth|owners|shaders|shown|window))\\.cpp$")
   endif()
   if(tests)
     add_custom_target(test_${name})
@@ -105,7 +114,18 @@ endif()
 folder(world script draw data core)
 folder(view world script draw data core)
 folder(library view world script sound draw system data core)
+folder(catalogue view world script draw system data core)  # no part of the game: a tool shows all bodies with it, and tests go through them
 folder(app library view world script sound draw system data core)
+
+# What tools/bodies.py asks for its page. Of the functions that build bodies all are told but those which every one of them uses.
+if(BEYOND_TRACES)
+  target_compile_options(view PRIVATE -O1 -g1 -Wno-error -finstrument-functions
+    -finstrument-functions-exclude-file-list=/usr/,bits/,modeller,shape_maker,vector.h,solids,matter,draw/,core/,script/,data/,world/,paint_box,chance.h)
+  target_compile_definitions(catalogue PRIVATE BEYOND_TRACES)
+  add_executable(bodies catalogue/program/bodies.cpp)
+  target_compile_options(bodies PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+  target_link_libraries(bodies PRIVATE catalogue ${test_needs})
+endif()
 
 # Programs that read what somebody else may have made (tests/fuzz/programs.h). test_app_fuzz has all of them.
 file(GLOB fuzzed CONFIGURE_DEPENDS tests/fuzz/*.cpp)

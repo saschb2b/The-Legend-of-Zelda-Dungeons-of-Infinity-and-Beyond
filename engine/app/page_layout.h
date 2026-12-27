@@ -2,12 +2,9 @@
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/fitting.h"
 
 namespace beyond {
-
-struct Size {
-    int width = 0, height = 0;
-};
 
 struct PageLayout {
     float scene_scale = 1;           // pixels for each one of the picture behind everything
