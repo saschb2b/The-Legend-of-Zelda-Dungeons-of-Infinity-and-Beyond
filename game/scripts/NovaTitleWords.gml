@@ -1,36 +1,50 @@
 // The one line of words on the title: what to press, for whatever the player has in the hand. It is the quietest thing of the picture. It comes when the
 // name has stood there for a second, breathes with the music, and lights up once when somebody has pressed something. In the main menu it goes out.
+// Where the name waits for the place, at the very first start, it says that something is loading if that takes longer than a second.
 //
-// The letters are those of the logo, as small capitals, on the axis of the logo below the hero: name, wall, hero and words read as one line.
-//   global.NovaTitleWords   text  what is seen, `part` of it while it changes for another device
+// The letters are those of the logo, as small capitals, on the axis of the logo below the hero: name, wall, hero and words read as one line. On an upright
+// phone 22 of them are as wide as the name. A longer line gets smaller letters there.
+//   global.NovaTitleWords   says  which line is seen, `part` of it while it changes for another device
 //                           lit   how strong it was when it was answered, and `gone` the steps since then
 
-#macro NovaTitleWords_From 764      // of the title: a second after the name is whole
-#macro NovaTitleWords_There 824
+enum NovaTitleSays { Loading, Touch, Button, Key }
+
+#macro NovaTitleWords_Comes 60      // steps from the first that is seen of them until they are there
 // The brightest moment of a breath lies on the first beat of two bars of the main theme
 #macro NovaTitleWords_Beat 864.8
 #macro NovaTitleWords_Breath 212.56
 #macro NovaTitleWords_Change 10     // steps in which one line goes, and then the other one comes
 #macro NovaTitleWords_Gone 20       // steps after the answer
 
-global.NovaTitleWords = {text: "", part: 1, lit: 0, gone: 0};
+global.NovaTitleWords = {says: NovaTitleSays.Key, part: 1, lit: 0, gone: 0};
 
 function NovaTitleWords_Wanted() {
-    if (NovaTouch_There()) return "touch to begin";
-    return NovaPad_Expected() ? "press any button" : "press any key";
+    if (Time < global.NovaTitle_Course.opens) return NovaTitleSays.Loading;
+    if (NovaTouch_There()) return NovaTitleSays.Touch;
+    return NovaPad_Expected() ? NovaTitleSays.Button : NovaTitleSays.Key;
 }
 
-function NovaTitleWords_Begin() { global.NovaTitleWords = {text: NovaTitleWords_Wanted(), part: 1, lit: 0, gone: 0}; }
+function NovaTitleWords_Text(says) {
+    switch (says) {
+        case NovaTitleSays.Loading: return "loading";
+        case NovaTitleSays.Touch: return "touch to begin";
+        case NovaTitleSays.Button: return "press any button";
+    }
+    return "press any key";
+}
+
+function NovaTitleWords_Begin() { global.NovaTitleWords = {says: NovaTitleWords_Wanted(), part: 1, lit: 0, gone: 0}; }
 
 function NovaTitleWords_Step() {
     var words = global.NovaTitleWords, wanted = NovaTitleWords_Wanted();
-    words.part = clamp(words.part + (words.text == wanted ? 1 : -1) / NovaTitleWords_Change, 0, 1);
-    if (words.part == 0) words.text = wanted;
+    words.part = clamp(words.part + (words.says == wanted ? 1 : -1) / NovaTitleWords_Change, 0, 1);
+    if (words.part == 0) words.says = wanted;
 }
 
 function NovaTitleWords_Strength(time) {
     var breath = 0.5 + 0.5 * cos((time - NovaTitleWords_Beat) * 2 * pi / NovaTitleWords_Breath);
-    return NovaTitle_Smooth(NovaTitleWords_From, NovaTitleWords_There, time) * lerp(0.4, 0.8, breath) * global.NovaTitleWords.part;
+    var from = global.NovaTitle_Course.words;
+    return NovaTitle_Smooth(from, from + NovaTitleWords_Comes, time) * lerp(0.4, 0.8, breath) * global.NovaTitleWords.part;
 }
 
 // Whoever was faster than the words does not see them any more
@@ -39,7 +53,10 @@ function NovaTitleWords_Answer(time) {
     global.NovaTitleWords.gone = 0;
 }
 
-function NovaTitleWords_Draw(time) { NovaTitleWords_DrawLine(NovaTitleWords_Strength(time), 0); }
+function NovaTitleWords_Draw(time, waits) {
+    var words = global.NovaTitleWords;
+    NovaTitleWords_DrawLine(words.says == NovaTitleSays.Loading ? 0.5 * NovaTitle_Smooth(60, 120, waits) * words.part : NovaTitleWords_Strength(time), 0);
+}
 
 function NovaTitleWords_DrawAnswer() {
     var words = global.NovaTitleWords, time = words.gone;
@@ -56,7 +73,7 @@ function NovaTitleWords_DrawLine(strength, lit) {
     if (strength <= 0) return;
     NovaUI_BeginMenu();
     gpu_set_colorwriteenable(true, true, true, false); // the picture stays opaque, or it would be darker wherever something lies on it
-    var ui = global.NovaUI, seen = global.NovaScreen, text = global.NovaTitleWords.text;
+    var ui = global.NovaUI, seen = global.NovaScreen, text = NovaTitleWords_Text(global.NovaTitleWords.says);
     // Small capitals are 34.5 pixels high in the picture of the letters, and their feet stand 50 below its upper edge
     var high = NovaTitleWords_High(), scale = high / 34.5, between = 0.34 * high, length = string_length(text);
     draw_set_font(ui.serif);
@@ -68,6 +85,10 @@ function NovaTitleWords_DrawLine(strength, lit) {
         array_push(steps, step);
         width += step;
     }
+    var fit = min(1, 0.86 * (seen.right - seen.left) / width);
+    high *= fit;
+    scale *= fit;
+    width *= fit;
     var left = NovaUI_SnapX((seen.left + seen.right - width) / 2), foot = NovaUI_SnapY(lerp(seen.top, seen.bottom, 0.94));
 
     var presence = min(1, 3 * strength);
@@ -82,7 +103,7 @@ function NovaTitleWords_DrawLine(strength, lit) {
         var pen = left - 10 * scale;
         for (var i = 0; i < length; i++) {
             draw_text_transformed(pen, foot - 50 * scale, string_char_at(text, i + 1), scale, scale, 0);
-            pen += steps[i];
+            pen += steps[i] * fit;
         }
     }
     shader_reset();

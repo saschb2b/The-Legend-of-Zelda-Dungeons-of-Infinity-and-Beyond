@@ -31,6 +31,9 @@ if(State != LinkState.Descending && State != LinkState.Falling && !InWater){
 	draw_sprite(sShadow_Large, 0, x, y);
 }
 
+//From the front his lantern hangs behind him
+if(NovaLantern_Draw(true)) Link_PixelRender();
+
 
 //draw certain items in front of link when facing up
 if(ShieldDir == UP) Shield_Draw();
@@ -68,6 +71,9 @@ PixelRender(Lighting, Lighting, false, noone, 0, false, 0);
 if(InWater) draw_sprite(global.InWaterSprite, global.InWaterImgIndex, x, y);
 
 shader_reset();
+
+//The shield before him covers it, too
+if(State != LinkState.Descending) NovaLantern_Draw(false);
 
 Link_PixelRender();
 
@@ -137,12 +143,12 @@ if(State == LinkState.Descending){
 	//For some reason, the surface is pushed 1 pixel when DescendingPhase == 1 && DescendingLocation == BOTTOM, so subtract 1 if that's the case
 	draw_surface_ext(LinkSpr, x - sprite_xoffset, y - sprite_yoffset - (DescendingPhase == 1 && DescendingLocation == BOTTOM ? 1 : 0), 1, 1, 0, make_color_rgb(c, c, c), 1);
 	surface_free(LinkSpr);
+	shader_reset();
+	NovaLantern_Draw(false);
 }
 
 
 shader_reset();
-
-NovaLantern_Draw();
 
 if(DEBUG){
 

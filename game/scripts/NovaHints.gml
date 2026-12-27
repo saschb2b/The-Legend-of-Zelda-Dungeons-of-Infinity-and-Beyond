@@ -20,8 +20,14 @@
 #macro NovaHintRight 375 // where the strip of a page ends, below the edge of its panels,
 #macro NovaHintMiddle 241
 
-// How many of them one of a letter has: the letters are as large as those of the pages, but whole
-function NovaHint_Pixels() { return max(1, round(min(display_get_gui_width() / 400, display_get_gui_height() / 300) * 0.95)); }
+// How many of them a unit of a page has (NovaUI_BeginOver)
+function NovaHint_Unit() {
+    var part = NovaTouch_Part();
+    return min(part[2] / 400, part[3] / 300);
+}
+
+// And one of a letter: the letters are as large as those of the pages, but whole
+function NovaHint_Pixels() { return max(1, round(NovaHint_Unit() * 0.95)); }
 
 // Beside letters of so many pixels, in the units of now. On the smallest displays, where they have one, it is higher than they are, because
 // the letter in it is much smaller

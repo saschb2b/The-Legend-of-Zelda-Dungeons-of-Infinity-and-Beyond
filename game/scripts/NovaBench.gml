@@ -345,9 +345,9 @@ function NovaBench_Show() {
         draw_set_alpha(1);
         draw_set_color(c_white);
     }
-    if (run.part == NovaBenchPart.Page || (run.part == NovaBenchPart.Shown && run.place == 0 && run.time < 12)) NovaBench_DrawFirst(run, width, height);
-    if (run.part != NovaBenchPart.Page && run.part != NovaBenchPart.Leaves && run.part != NovaBenchPart.Measured) NovaBench_DrawName(run, width, height);
-    NovaBench_DrawQuestion(run, width, height);
+    if (run.part == NovaBenchPart.Page || (run.part == NovaBenchPart.Shown && run.place == 0 && run.time < 12)) NovaBench_DrawFirst(run);
+    if (run.part != NovaBenchPart.Page && run.part != NovaBenchPart.Leaves && run.part != NovaBenchPart.Measured) NovaBench_DrawName(run);
+    NovaBench_DrawQuestion(run);
     if (run.part == NovaBenchPart.Page && run.time < 14 && surface_exists(run.last)) {
         draw_surface_stretched_ext(run.last, 0, 0, width, height, c_white, 1 - NovaTitle_Smooth(0, 14, run.time));
     }
@@ -361,8 +361,8 @@ function NovaBench_Darkness(run) {
 }
 
 // The first page: what comes, and how it is drawn
-function NovaBench_DrawFirst(run, width, height) {
-    NovaUI_BeginPage(0, 0, width, height);
+function NovaBench_DrawFirst(run) {
+    NovaUI_BeginOver();
     var alpha = run.part == NovaBenchPart.Page ? NovaTitle_Smooth(4, 24, run.time) : 1 - NovaTitle_Smooth(0, 10, run.time);
     global.NovaUI.alpha = alpha;
     NovaUI_Heading(200, 50, "Benchmark", 24, 0.5);
@@ -376,11 +376,11 @@ function NovaBench_DrawFirst(run, width, height) {
 }
 
 // The name of the place, as the game shows it on a new floor (NovaPlace.gml). It is there first
-function NovaBench_DrawName(run, width, height) {
+function NovaBench_DrawName(run) {
     var time = run.named, goes = run.part == NovaBenchPart.Shown ? NovaTitle_Smooth(NovaBench_Named - 20, NovaBench_Named, run.time) : 0;
     if (goes >= 1) return;
-    var name = run.scenes[run.place].name, scale = min(height / 240, width / 320);
-    NovaUI_Begin(width / 2, height / 2, scale);
+    var name = run.scenes[run.place].name, shown = NovaTouch_Part();
+    NovaUI_Begin(shown[0] + shown[2] / 2, shown[1] + shown[3] / 2, min(shown[3] / 240, shown[2] / 320));
     var wide = NovaUI_HeadingWidth(name, NovaPlaceSize), y = 58, line = NovaUI_EaseOut((time - 6) / 24), part = clamp((time - 14) / 22, 0, 1);
     global.NovaUI.alpha = 1 - goes;
     NovaUI_Shade(-wide / 2 + 10, y + 4, wide - 20, 14, 46, 0.45 * NovaTitle_Smooth(6, 30, time));
@@ -391,7 +391,7 @@ function NovaBench_DrawName(run, width, height) {
     NovaUI_End();
 }
 
-function NovaBench_DrawQuestion(run, width, height) {
+function NovaBench_DrawQuestion(run) {
     var is_page = run.part == NovaBenchPart.Page, alpha = is_page ? NovaTitle_Smooth(4, 24, run.time) : min(1, run.asks / 12, (NovaBench_Asks - run.asks + 1) / 6);
     if (run.part == NovaBenchPart.Leaves) alpha = 0;
     if (alpha <= 0) {
@@ -399,7 +399,7 @@ function NovaBench_DrawQuestion(run, width, height) {
         return;
     }
     NovaTouch_Only(NovaBinding(NovaVerb_Back));
-    NovaUI_BeginPage(0, 0, width, height);
+    NovaUI_BeginOver();
     global.NovaUI.alpha = alpha;
     var hint = {binding: NovaBinding(NovaVerb_Back), label: is_page ? "Back" : "Stop"};
     NovaHint_DrawStrip([hint], NovaHintRight, NovaHintMiddle, 350);

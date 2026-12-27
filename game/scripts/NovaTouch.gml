@@ -2,17 +2,18 @@
 // makes room for them. The program knows where they are: NovaTouch_Place(button) gives [x, y, width, height] in pixels of the screen,
 // or undefined while there are none (library/pointer.cpp). NovaTouch_SetAside(button) says that the game has no use for one in this
 // picture: it fades away, and comes back by itself when a picture is drawn without that. NovaTouch_SetFaint(button) lets one see through it in the
-// same way. NovaTouch_Tapped() says whether a finger has just come that lies on none of them.
+// same way. NovaTouch_Tapped() says whether a finger has just come that lies on none of them, and NovaTouch_IsOnSign() whether one lies on NovaTouch_Sign.
 //
-// Their size and their places are not always the same: in the game they are as the player wants them, on pages as always. During a message only what it listens
-// to is there, in the middle of where it is in the game, but not larger than on a page. So whoever needs them asks in each picture. NovaTouch_SayUse() says at its
-// beginning what it is. NovaTouch_IsAway(button) says whether one has been set aside in this picture, so that something else may lie there.
+// Their size and their places are not always the same: in the game they are as the player wants them, on pages as always. But where a phone is held upright every
+// page ends above them, and they stay as they are in the game. During a message only what it listens to is there, in the middle of where it is in the game, but not
+// larger than usual. So whoever needs them asks in each picture. NovaTouch_SayUse() says at its beginning what it is. NovaTouch_IsAway(button) says whether one has
+// been set aside in this picture, so that something else may lie there.
 // NovaTouch_Place(button, NovaTouchUse.Play) is its place in the game, for what must not move when something opens, and NovaTouch_Seen(button) where it was in the
 // last picture: the stick is where the thumb is.
 //
-// The game has 16:9 in the middle of a phone that is held across, and 4:3 above the buttons of one that is held upright. But the place of the title and
-// of the main menu goes on behind the buttons: oNovaScreen says so with NovaTouch_Fill(true), and the flight into the game ends it. NovaTouch_Part()
-// is the game's part meanwhile, [x, y, width, height] in pixels.
+// The game has 16:9 in the middle of a phone that is held across, and 4:3 above the buttons of one that is held upright: NovaTouch_Part() is that part of what
+// scripts draw on, [x, y, width, height] in pixels. The place of the title, of the main menu and of the HD-2D view goes on behind the buttons.
+// NovaTouch_Fill(true) says so (oNovaScreen, NovaLayout_Fill), and scripts have all of the display then. The flat picture ends at that part.
 
 enum NovaTouch {
     A, B, X, Y, L, R, Select, Start, Status, Pad
@@ -59,7 +60,8 @@ function NovaTouch_IsPage() {
     return instance_exists(oInventory) || instance_exists(oMenu_Game) || instance_exists(oMap) || instance_exists(oSave) || instance_exists(oChessBoard) || NovaEnd_Comes();
 }
 
-// What it is for them. On a page they lie as always, so every page fits between them, and there as beside a message a finger has to come right onto one
+// What it is for them. On a page they lie as always, so every page fits between them, and there as beside a message a finger has to come right onto one. A page
+// of an upright phone ends above L and R, so there nothing changes below that when it opens
 function NovaTouch_SayUse() {
     if (NovaTouch_IsPage()) NovaTouch_SetUse(NovaTouchUse.Page);
     else if (instance_exists(oDialogueBox) || instance_exists(oLinkDeath)) NovaTouch_SayMessage();
@@ -120,6 +122,20 @@ function NovaTouch_Of(binding) {
     return binding.__type == "gamepad button" ? array_get_index(numbers, binding.__value) : -1;
 }
 
+// The colours of the four round ones, so that a sign has that of the button that it means. White for all others, and while none of them is there
+function NovaTouch_Colour(binding) {
+    static colours = [#7EE2BD, #FD9B82, #90C8ED, #F9D17C];
+    var button = NovaTouch_There() ? NovaTouch_Of(binding) : -1;
+    return button >= NovaTouch.A && button <= NovaTouch.Y ? colours[button] : c_white;
+}
+
+// Something at this place of the screen says what a button does right now, [x, y, width, height] in pixels. A finger on it holds that button, as long as this is said in
+// every picture
+function NovaTouch_Sign(binding, x, y, width, height) {
+    var button = NovaTouch_There() ? NovaTouch_Of(binding) : -1;
+    if (button >= 0) NovaTouch_SetSign(button, x, y, width, height);
+}
+
 // For a picture that waits for one button, or for a finger wherever it comes: all others go away, for as long as this is called in every picture
 function NovaTouch_Only(binding = undefined) {
     if (!NovaTouch_There()) return;
@@ -140,21 +156,30 @@ function NovaTouch_FreeWidth(width, y, use = undefined) {
     return 2 * min(width / 2 - pad[0] - pad[2], first[0] - width / 2);
 }
 
-// Where the lower edge of the picture ends at the right: in its corner, or at the round buttons if they reach up into it
+// Where the lower edge of the stage ends at the right: in its corner, or at the round buttons if they reach up into it
 function NovaTouch_RightEnd(layout) {
-    var corner = layout.world_left + layout.world_width;
+    var corner = layout.stage_left + layout.stage_width;
     var place = NovaTouch_FirstRound();
-    return place == undefined || place[1] >= layout.world_top + layout.world_height ? corner : min(corner, place[0]);
+    return place == undefined || place[1] >= layout.stage_top + layout.stage_height ? corner : min(corner, place[0]);
 }
 
-// From where to where a screen of this height is free between those of them that lie in its upper half and those in its lower half
+// From where to where a screen of this height is free between those of them that lie in the upper half of the game's part and those below that
 function NovaTouch_Free(buttons, height, use = undefined) {
-    var free = [0, height];
+    var free = [0, height], part = NovaTouch_Part(), middle = part[1] + part[3] / 2;
     for (var i = 0; i < array_length(buttons); i++) {
         var place = NovaTouch_Place(buttons[i], use);
-        if (place == undefined) return free;
-        if (place[1] + place[3] / 2 < height / 2) free[0] = max(free[0], place[1] + place[3]);
+        if (place == undefined) continue;
+        if (place[1] + place[3] / 2 < middle) free[0] = max(free[0], place[1] + place[3]);
         else free[1] = min(free[1], place[1]);
     }
     return free;
+}
+
+// How far down from y one can go until the first of these buttons begins, at most to `bottom`. 0 where one of them lies already
+function NovaTouch_FreeBelow(buttons, y, bottom, use = undefined) {
+    for (var i = 0; i < array_length(buttons); i++) {
+        var place = NovaTouch_Place(buttons[i], use);
+        if (place != undefined && place[1] + place[3] > y + 1) bottom = min(bottom, place[1]);
+    }
+    return max(0, bottom - y);
 }

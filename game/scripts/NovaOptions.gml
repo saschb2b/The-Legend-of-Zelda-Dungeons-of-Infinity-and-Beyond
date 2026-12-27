@@ -23,8 +23,10 @@ function NovaOptions_Load() {
     global.NovaButtonPictures = clamp(round(ini_read_real("Controls", "ButtonPictures", 0)), 0, NovaPadFamily.Steam);
     NovaTouch_Load();
     global.NovaAppList = ini_read_real("Preferences", "AppList", 1) == 1;
+    global.NovaLantern = ini_read_real("Preferences", "Lantern", 1) == 1;
     NovaStatistics_Load();
     NovaSeasons_Start();
+    NovaFirst_Load();
     ini_close();
     NovaButtons_Apply();
 }
@@ -95,7 +97,7 @@ function NovaOptions_State(context) {
 function NovaOption_Rows(tab, complete = false, title = false) {
     switch (tab) {
         case "Game":
-            var rows = ["item_messages", "skip_title", "seasons"];
+            var rows = ["item_messages", "skip_title", "seasons", "lantern"];
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
             return rows;
@@ -129,6 +131,7 @@ function NovaOption_Info(row) {
         case "item_messages": return {label: "Item messages", kind: "toggle", fallback: 1, help: "Show a message when you pick up an item."};
         case "skip_title": return {label: "Skip title intro", kind: "toggle", fallback: 1, help: "Lets you skip the opening of the title with a press."};
         case "seasons": return {label: "Seasonal look", kind: "toggle", fallback: 1, help: "Snow in the village in winter, fireworks at New Year, and snow globes, parcels and a red cap on 25 December. Takes effect on the next floor."};
+        case "lantern": return {label: "Lantern on belt", kind: "toggle", fallback: 1, help: "Link's lantern hangs on his belt while he carries it. His light stays the same either way."};
         case "app_list": return {label: "App list", kind: "toggle", fallback: 1, help: "Show the game among the apps of your desktop."};
         case "statistics": return {label: "Statistics", kind: "link", fallback: 0, help: "Whether the game may send anonymous statistics, and all that is in them."};
         case "hd2d": return {label: "HD-2D view", kind: "toggle", fallback: 1, help: "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."};
@@ -148,7 +151,7 @@ function NovaOption_Info(row) {
         case "sfx": return {label: "Sound effects", kind: "volume", fallback: 10, help: "Volume of combat, item and menu sounds."};
         case "vibration": return {label: "Vibration", kind: "volume", fallback: 5, help: "Feel hits, shield blocks and big rewards. Set to zero to turn off."};
         case "touch_way": return {label: "Move with", kind: "choice", names: ["D-pad", "Stick"], fallback: 1, help: "The D-pad has its place. The stick is wherever your thumb touches the lower left of the screen."};
-        case "touch_size": return {label: "Button size", kind: "volume", first: 80, step: 5, last: 14, space: 28, fallback: -1, help: "How large the buttons under your thumbs are while you play. In menus they stay as they are."};
+        case "touch_size": return {label: "Button size", kind: "volume", first: 80, step: 5, last: 14, space: 28, fallback: -1, help: "How large the buttons under your thumbs are while you play."};
         case "touch_clear": return {label: "Button opacity", kind: "volume", space: 28, fallback: 5, help: "How well you see the buttons on the screen while you play, from hardly there to solid."};
         case "gamepad": return {label: "Controller", kind: "link", fallback: 0, help: NovaPad_Locked() ? NovaPadHelp_Text() : "Remap controller buttons. Saved for this player."};
         case "keyboard": return {label: "Keyboard", kind: "link", fallback: 0, help: "Remap keyboard keys. Saved for this player."};
@@ -168,6 +171,7 @@ function NovaOption_Get(row) {
         case "skip_title": return global.CanSkipTitle ? 1 : 0;
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
         case "seasons": return global.NovaSeasons ? 1 : 0;
+        case "lantern": return global.NovaLantern ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
@@ -208,6 +212,10 @@ function NovaOption_Set(row, value) {
             global.NovaSeasons = value == 1;
             NovaOption_Write("Preferences", "Seasons", value);
             if (!instance_exists(oGame)) NovaSeasons_Apply();
+            break;
+        case "lantern":
+            global.NovaLantern = value == 1;
+            NovaOption_Write("Preferences", "Lantern", value);
             break;
         case "app_list":
             global.NovaAppList = value == 1;
@@ -327,8 +335,8 @@ function NovaOptions_Change(row, value) {
     audio_play_sound(Sound_Text, 1, false);
 }
 
-// Whoever changes how the buttons on the glass look wants to see them in the game: for so many milliseconds the page goes out of the way, but for that row,
-// and they are as they will be. A finger on the bar asks for it in each picture
+// Whoever changes how the buttons on the glass look wants to see them in the game: for so many milliseconds the page goes out of the way, only that row stays
+// (NovaOptions_DrawLooked), and they are as they will be. A finger on the bar asks for it in each picture
 global.NovaOptionsLook = {row: "", until: 0, motion: undefined};
 
 function NovaOptions_Look(row, time) {
@@ -416,10 +424,10 @@ function NovaOptions_Step(state, close) {
 }
 
 // On the glass of a phone rows are as high as a finger. Fewer of them have room then, so the list gets all of the height of the page, and the help, which
-// has a panel of its own below it otherwise, stands below the picture. There it may be so high: `low`
+// has a panel of its own below it otherwise, stands below the picture. There it may be so high: `low`. The same in a high window, whose rows get more room
 function NovaOptions_Layout(low = 106) {
     var layout = {tabs_y: 5, list_x: 25, list_y: 28, list_w: 214, list_h: 134, row_x: 33, row_w: 198, picture_x: 247, picture_w: 128, picture_h: 134,
-        help_y: 170, help_h: 48, tall: NovaTouch_There(), value_right: 220, value_center: 184};
+        help_y: 170, help_h: 48, tall: NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
     if (!layout.tall) return layout;
     var bottom = NovaMenu_Bottom();
     layout.list_y = 26;
@@ -508,7 +516,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
     }
 }
 
-function NovaOptions_DrawList(state, alpha) {
+function NovaOptions_DrawList(state) {
     var layout = NovaOptions_Layout();
     // The last tab has something to say about the device, at the foot of the page
     var about = state.tabs[state.tab] == "About";
@@ -522,7 +530,7 @@ function NovaOptions_DrawList(state, alpha) {
         layout.help_h += higher;
     }
     NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
-    NovaOptions_DrawRows(state, layout, alpha);
+    NovaOptions_DrawRows(state, layout);
     if (about) {
         var below = layout.list_y + 18 + state.list.total;
         NovaUI_Paragraph(layout.row_x + 7, layout.tall ? below : min(below, layout.list_y + layout.list_h - 31), "Based on Dungeons of Infinity " + VERSION + "\nby Justin Bohemier", 180, 0.9, NovaQuiet, 0, 1, 14);
@@ -536,20 +544,15 @@ function NovaOptions_DrawList(state, alpha) {
     if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
 }
 
-// `alpha` is that of a row while the rest of the page is out of the way
-function NovaOptions_DrawRows(state, layout, alpha) {
-    var ui = global.NovaUI, before = ui.alpha, list = state.list, away = NovaOptions_Away();
+function NovaOptions_DrawRows(state, layout) {
+    var ui = global.NovaUI, before = ui.alpha, list = state.list;
     var rows = NovaOptions_Rows(state), count = array_length(rows), height = NovaList_RowHeight(count, layout.list_h - 8);
     NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, layout.list_h - 8, count * height, state.focus * height, height);
     for (var i = 0; i < count; i++) {
         var py = list.y + i * height - list.shown, seen = NovaList_Seen(list, py, height);
         if (seen <= 0) continue;
-        var info = NovaOption_Info(rows[i]), looks = away > 0 && rows[i] == global.NovaOptionsLook.row;
-        if (looks) {
-            ui.alpha = alpha * away;
-            NovaUI_Panel(layout.row_x - 3, py, layout.row_w + 6, height);
-        }
-        ui.alpha = (looks ? alpha : before) * seen;
+        var info = NovaOption_Info(rows[i]);
+        ui.alpha = before * seen;
         NovaUI_Row(layout.row_x + 7, py, 100, height, info.label, i == state.focus, "", 1.05);
         NovaOptions_DrawValue(rows[i], info, py + height / 2, i == state.focus);
         ui.alpha = before;
@@ -558,6 +561,20 @@ function NovaOptions_DrawRows(state, layout, alpha) {
     }
     NovaList_DrawMore(list, layout.list_x + layout.list_w / 2, 1);
     NovaList_Cursor(list, layout.row_x, state.focus * height + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
+}
+
+// The row that stays while the page is out of the way, on a small panel in the middle of the picture: no button lies on it there, however large they are, and one
+// sees the hero below it or above it. A finger that drags its bar stays where that was
+function NovaOptions_DrawLooked(alpha) {
+    var ui = global.NovaUI, row = global.NovaOptionsLook.row, info = NovaOption_Info(row), layout = NovaOptions_Layout(), picture = NovaLayout_Stage(), high = 36, part = 0.5;
+    if (instance_exists(oLink) && instance_exists(oCamera)) part = oLink.y - oCamera.Y < CAM_H * 0.4 ? 0.68 : 0.32;
+    NovaUI_Keep();
+    NovaUI_Shrink((picture.x + picture.w / 2 - ui.x) / ui.pixels - layout.row_x - layout.row_w / 2, (picture.y + picture.h * part - ui.y) / ui.pixels - high / 2, 1);
+    ui.alpha = alpha;
+    NovaUI_Panel(layout.row_x - 3, 0, layout.row_w + 6, high);
+    NovaUI_Row(layout.row_x + 7, 0, 100, high, info.label, true, "", 1.05);
+    NovaOptions_DrawValue(row, info, high / 2, true);
+    NovaUI_End();
 }
 
 function NovaOptions_DrawQuestion(state) {
@@ -584,6 +601,8 @@ function NovaOptions_Draw(state, alpha = 1) {
         NovaStatistics_Draw(state.statistics);
         return;
     }
+    NovaUI_Keep();
+    NovaMenu_Grow(NovaMenuList);
     var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
     NovaMenu_Appear(device ? "options device" : "options", alpha);
     var look = global.NovaOptionsLook, looks = state.page == "list" && current_time < look.until, whole = global.NovaUI.alpha;
@@ -594,9 +613,11 @@ function NovaOptions_Draw(state, alpha = 1) {
     if (device) NovaRemap_Draw(state);
     else {
         NovaMenu_Tabs(state.tabs, state.tab, NovaOptions_Layout().tabs_y);
-        NovaOptions_DrawList(state, whole);
+        NovaOptions_DrawList(state);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
     NovaOptions_DrawHints(state);
+    if (look.motion != undefined) NovaOptions_DrawLooked(whole * NovaOptions_Away());
     if (looks) NovaTouch_SetUse(NovaTouchUse.Show);
+    NovaUI_End();
 }

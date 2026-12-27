@@ -96,7 +96,7 @@ function NovaPromptDraw(binding, label, px, py, scale_x, scale_y, size, gap = un
     draw_set_color(c_white);
     if (frame >= 0) {
         var extent = size * NovaUI_GlyphScale(frame);
-        NovaUI_DrawGlyph(frame, icon_x + (parts.icon_width - extent) / 2, py - extent / 2, extent, c_white, draw_get_alpha(), pressed);
+        NovaUI_DrawGlyph(frame, icon_x + (parts.icon_width - extent) / 2, py - extent / 2, extent, NovaTouch_Colour(binding), draw_get_alpha(), pressed);
     } else {
         var key_label = NovaKeyLabel(binding);
         draw_set_color(c_black);

@@ -59,6 +59,5 @@ if(!DEBUG && !_Continues) User_DelSaveData(); //a new run takes the place of the
 
 Time_PauseEnd();
 
-//The side panels start open where they fit beside the picture, between the buttons on the glass as they are in the game
-NovaTouch_SetUse(NovaTouchUse.Play);
-global.Users[global.UserIndex].Prefs[Pref.HUD] = NovaHUDLayout(window_get_width(), window_get_height(), NovaHD_Native() && global.NovaHDView).docked;
+//The side panels start open where they fit beside the picture or below it. The first picture knows (NovaSides_Follow)
+oRender.Sides.form = undefined;

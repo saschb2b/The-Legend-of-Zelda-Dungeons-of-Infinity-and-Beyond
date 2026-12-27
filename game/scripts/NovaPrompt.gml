@@ -1,24 +1,28 @@
 // What the buttons do right now, over the HD-2D picture. The word for what the hero could do with the thing before him stands at that
-// thing, everything else in the lower right corner. NovaContext.gml finds the word and lets it come and go. Functions of oRender.
+// thing, everything else at the lower right, below the picture if a window has room there. NovaContext.gml finds the word and lets it come and go.
+// Functions of oRender.
+
+#macro NovaPromptApart 5  // below the picture: from it or from the panels there, and from the edge of the window
 
 function NovaPrompt_Draw(layout) {
     var scale = NovaStatus_Scale(layout);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    var width = layout.world_width / scale;
-    var height = layout.world_height / scale;
     Status.places[3] = [0, 0, 0, 0];
-    // A touch screen has a button with that word
-    if (!layout.touch && Known.corner > 0) NovaPrompt_DrawStatus(width, height, layout.world_x / scale, layout.world_y / scale);
-    NovaPrompt_DrawAction(layout, width, height, scale);
+    // A touch screen has a button with that word, and nobody asks for the panels while they lie below the picture
+    if (!layout.touch && Known.corner > 0 && !Sides.lies_low) {
+        NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
+        NovaPrompt_DrawStatus(layout, scale);
+        NovaUI_End();
+    }
+    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    NovaPrompt_DrawAction(layout, layout.world_width / scale, layout.world_height / scale, scale);
     NovaUI_End();
 }
 
-// `across` and `down` are a pixel of the game
-function NovaPrompt_DrawStatus(width, height, across, down) {
-    var hint = {binding: NovaBinding("hud"), label: "Status", pressed: NovaKnown_StatusIsPressed()};
-    var corner = NovaHint_Corner(width, height), size = NovaHint_StripSize([hint]), top = corner[1] - size[1] / 2;
+function NovaPrompt_DrawStatus(layout, scale) {
+    var hint = {binding: NovaBinding("hud"), label: "Status", pressed: NovaKnown_StatusIsPressed()}, width = layout.stage_width / scale;
+    var corner = NovaPrompt_Corner(layout, scale), size = NovaHint_StripSize([hint]), top = corner[1] - size[1] / 2;
     var places = [[corner[0] - size[0], top, size[0], size[1]], [width - corner[0], top, size[0], size[1]]];
-    var there = NovaPrompt_FindSide(places, across, down);
+    var there = NovaPrompt_FindSide(NovaStatus_InRoom(places, layout, scale), layout.world_x / scale, layout.world_y / scale);
     if (there <= 0) return;
     var place = places[Known.side];
     global.NovaUI.alpha = oHUD.MainAlpha * NovaUI_Ease(Known.corner) * there;
@@ -27,7 +31,7 @@ function NovaPrompt_DrawStatus(width, height, across, down) {
 }
 
 // The first of two places, the other one if there is a way out behind that, or none. It stays on its side of the room as long as it can. Answers how
-// much of it is there, and Known.side which one it is
+// much of it is there, and Known.side which one it is. `across` and `down` are a pixel of the game
 function NovaPrompt_FindSide(places, across, down) {
     var known = Known, is_new = known.in_room != global.CurrentRoomIndex;
     if (is_new || --known.look_behind <= 0) {
@@ -45,27 +49,30 @@ function NovaPrompt_FindSide(places, across, down) {
     return there;
 }
 
-// Where a strip ends in the lower right corner, beside the buttons of a touch screen that lie there
+// Where a strip ends at the lower right: below the picture, or in its corner where that has no room. There it stands beside the buttons of a touch screen
 function NovaPrompt_Corner(layout, scale) {
-    var corner = NovaHint_Corner(layout.world_width / scale, layout.world_height / scale);
-    if (!layout.touch) return corner;
-    return [min(corner[0], (NovaTouch_RightEnd(layout) - layout.world_left) / scale - 4), corner[1] - layout.covered_bottom / scale];
+    var corner = NovaHint_Corner(layout.stage_width / scale, layout.stage_height / scale), high = NovaHintHeight * NovaHint_Pixels() / scale;
+    if (layout.touch) return [min(corner[0], (NovaTouch_RightEnd(layout) - layout.stage_left) / scale - 4), corner[1] - layout.covered_bottom / scale];
+    var free = oRender.Sides.lies_low ? (layout.low.y - layout.stage_top) / scale + NovaSidesLow * layout.low.fits : layout.stage_height / scale;
+    var room = (layout.stage_height + layout.below) / scale - free;
+    return room < high + 2 * NovaPromptApart ? corner : [corner[0], free + NovaPromptApart + high / 2];
 }
 
 // Several of them there. `above`: at the screens of the arcade, which reach further down. On a phone that takes the upper edge, where neither
 // hearts nor counters are then
 function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false) {
     var scale = NovaStatus_Scale(layout);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     var corner = NovaPrompt_Corner(layout, scale);
     var left = 14, right = corner[0], y = corner[1];
-    var front = (NovaArcadeFront_RightEnd(layout) - layout.world_left) / scale - 5;
+    var front = (NovaArcadeFront_RightEnd(layout) - layout.stage_left) / scale - 5;
     if (above && layout.covered_bottom > 0) {
-        right = min(front, (NovaTouch_Place(NovaTouch.R)[0] - layout.world_left) / scale - 4);
+        var shoulder = NovaTouch_Place(NovaTouch.R);
+        right = shoulder == undefined ? front : min(front, (shoulder[0] - layout.stage_left) / scale - 4);
         y = 22;
     } else if (above) {
         right = min(right, front);
-        if (!layout.touch) y = (layout.world_height - (NovaHintHeight / 2 + 2.5) * NovaHint_Pixels()) / scale; // below the lights on the panel
+        if (!layout.touch) y = (layout.stage_height - (NovaHintHeight / 2 + 2.5) * NovaHint_Pixels()) / scale; // below the lights on the panel
     }
     global.NovaUI.alpha = alpha;
     for (var i = 0; i < array_length(prompts); i++) prompts[i].label = NovaPrompt_Word(prompts[i].label);
@@ -105,6 +112,7 @@ function NovaPrompt_DrawAction(layout, width, height, scale) {
     var x = clamp(PromptPlace[0] * layout.world_x / scale - wide / 2, 6, width - wide - 6);
     var y = clamp(PromptPlace[1] * layout.world_y / scale, 14, height - 14) + 3 * (1 - motion.alpha);
     PromptBox = [x, y - high / 2, wide, high];
+    NovaTouch_Sign(hint.binding, layout.world_left + x * scale, layout.world_top + (y - high / 2) * scale, wide * scale, high * scale);
     global.NovaUI.alpha = oHUD.MainAlpha * motion.alpha * NovaUI_Ease(Known.word);
     NovaUI_BeginSign(id, 0, x, y - high / 2, wide, high);
     NovaHint_DrawStrip([hint], x + wide, y, width, motion.text_alpha);
@@ -143,10 +151,11 @@ function NovaPrompt_Place(label, layout, scale) {
     for (var i = 0; i < array_length(sitting); i++) {
         with (sitting[i]) keeper = keeper || (abs(x - oLink.x) < 44 && oLink.y - y > 0 && oLink.y - y < 70);
     }
-    // The hearts of a phone reach further down
-    var hearts = Status.places[2];
-    var by_hearts = (place[0] + 45) * layout.world_x > hearts[0] * scale && (place[1] - above - 8) * layout.world_y < hearts[3] * scale;
-    if (place[1] - above < 38 || by_hearts || named || keeper || PromptBelow) {
+    // The hearts of a phone reach further down, and those above the picture not at all
+    var hearts = NovaStatus_InRoom(Status.places, layout, scale)[2];
+    var by_hearts = (place[0] + 45) * layout.world_x > hearts[0] * scale && (place[1] - above - 8) * layout.world_y < (hearts[1] + hearts[3]) * scale;
+    var highest = (layout.stage_top - layout.world_top + (layout.raised ? 10 : 38) * layout.stage_height / 224) / layout.world_y;
+    if (place[1] - above < highest || by_hearts || named || keeper || PromptBelow) {
         place = NovaHD_Point(oLink.x, oLink.y);
         above = -9;
     }
@@ -161,9 +170,9 @@ function NovaPrompt_BesideWares(place, label, layout, scale) {
     var size = NovaHint_StripSize([NovaPrompt_Hint(label)]), wide = size[0], high = size[1];
     var taken = NovaPrices_Boxes(across, down);
     if (NovaUI_Room([place[0] * across - wide / 2, place[1] * down - high / 2, wide, high], taken) >= 0) return place;
-    var ware = NovaPrices_Box(item, across, down), hero = undefined;
+    var ware = NovaPrices_Box(item, across, down), hero = undefined, status = NovaStatus_InRoom(Status.places, layout, scale);
     with (oLink) hero = NovaStatus_Body(across, down);
-    array_push(taken, hero, Status.places[0], Status.places[1], Status.places[2]);
+    array_push(taken, hero, status[0], status[1], status[2]);
     var above = ware[1] - high - 1, middle = ware[0] + ware[2] / 2 - wide / 2;
     var free = NovaPrompt_FindRoom(middle, wide / 2, [above, above - 3, above - 6, above - 9], size, taken, 256 * across)
         ?? NovaPrompt_FindRoom(middle, wide, [ware[1] + ware[3] + 0.5], size, taken, 256 * across);

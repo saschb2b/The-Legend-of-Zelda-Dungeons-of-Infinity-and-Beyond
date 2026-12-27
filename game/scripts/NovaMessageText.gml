@@ -134,7 +134,8 @@ function NovaMessage_ReadRows(message, box) {
     }
     all_lines = "";
     for (var i = 0; i < count; i++) all_lines += (i > 0 ? "\n" : "") + lines[i];
-    var marked = string_split(NovaMessage_Mark(all_lines), "\n");
+    // Letters that are a twentieth smaller look the same
+    var marked = NovaMessage_LiftButtons(string_split(NovaMessage_Mark(all_lines), "\n"), NovaMessageLine * 1.05, box.NovaTitle ? 1 : 0);
 
     message.rows = [];
     message.per_page = 3;
@@ -274,16 +275,36 @@ function NovaMessage_Mark(text) {
     return result + string_delete(text, 1, done - 1);
 }
 
-// One sees that it is a button, so the word goes too. A line that ended before that word ends after the picture
+// One sees that it is a button, so the word goes, and so does "the" before it. Where a line ended within these words the next one begins with the
+// picture
 function NovaMessage_MarkButton(found, text, plain, verb) {
     var words = " " + verb + " button";
     var at = string_pos(words, plain);
     while (at > 0) {
-        var ends = string_char_at(text, at + string_length(verb)) == "\n";
         var to = at + string_length(words) - 1;
-        array_push(found, {from: at, to: ends ? to + 1 : to, instead: "{@" + verb + "}" + (ends ? "\n" : "")});
+        var from = at > 4 && string_copy(plain, at - 4, 4) == " the" ? at - 4 : at;
+        var ends = string_pos("\n", string_copy(text, from, to - from)) > 0;
+        if (ends && string_char_at(text, from - 1) == " ") from--;
+        array_push(found, {from: from, to: to, instead: (ends ? "\n" : "") + "{@" + verb + "}"});
         at = string_pos_ext(words, plain, to);
     }
+}
+
+// A button belongs to the words before it, "pressing" and the picture. So it goes up to the end of their line if that has room, with what stands right
+// behind it, and a line in which it was alone is empty then. `first` is the first line that may take one
+function NovaMessage_LiftButtons(lines, room, first = 0) {
+    var count = array_length(lines);
+    for (var i = first + 1; i < count; i++) {
+        var line = lines[i], before = lines[i - 1];
+        if (i mod 3 == 0 || before == "" || string_pos("{@", line) != 1) continue;
+        var length = string_pos(" ", line + " ") - 1, last = i == count - 1 || i mod 3 == 2 || lines[i + 1] == "";
+        if (length == string_length(line) && !last) continue; // an empty line between two others
+        var longer = before + " " + string_copy(line, 1, length);
+        if (NovaUI_RunsWidth(NovaUI_SplitRuns(longer), 1) > room) continue;
+        lines[i - 1] = longer;
+        lines[i] = string_delete(line, 1, length + 1);
+    }
+    return lines;
 }
 
 function NovaMessage_AddMark(found, from, to) {

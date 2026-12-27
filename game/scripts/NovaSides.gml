@@ -1,7 +1,7 @@
 // The panels at the sides of the HD-2D picture: what the hero wears and has found on the left, the small map and the floors on the right.
-// Where they fit beside the picture they stand there, everywhere else the status button lets them come in over it. On a phone a short form
-// of them stands between the buttons until then. They show what the panels of the flat picture show (oHUD's own drawing). Each is a
-// surface that is drawn again when something on it changes.
+// Where they fit beside the picture they stand there, or below it (NovaSidesLow.gml). Everywhere else the status button lets them come in over it. On
+// a phone a short form of them stands between the buttons until then. They show what the panels of the flat picture show (oHUD's own drawing).
+// Each is a surface that is drawn again when something on it changes.
 // Functions of oRender, which has them in `Sides`.
 
 #macro NovaSidesWidth 58
@@ -11,9 +11,11 @@
 #macro NovaSidesMapX 5
 #macro NovaSidesMapSize 48
 #macro NovaSidesLightRows 8  // of the light in each bar beside the picture
+#macro NovaSidesSigns [[3, 0], [7, 0], [11, 0], [6, 1], [10, 2]]  // the floors with a boss, then the village and the town of the dwarves, and their pictures
+#macro NovaSidesButtons [NovaTouch.L, NovaTouch.R, NovaTouch.Select, NovaTouch.Start, NovaTouch.Pad, NovaTouch.Y]  // of a touch screen, above and below them
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, docked: undefined};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, lies_low: false, form: undefined};
 }
 
 function NovaSides_Free() {
@@ -87,65 +89,69 @@ function NovaSides_DrawRows(surface, upright, from, count, to, aside, colour, pa
 // black at the edge of the window. Mist at the edges has run out into black before, and then there is no light either, nor beside a picture that
 // has gone dark: what follows slowly would stay there without it
 function NovaSides_Light(layout) {
-    var beside = layout.world_left;
-    var above = layout.world_top;
-    var upright = beside >= above;
-    if (max(beside, above) < 8) return;
+    var right = layout.world_left + layout.world_width, bottom = layout.world_top + layout.world_height;
+    var full_w = layout.screen_width, full_h = layout.screen_height;
+    var beside = layout.world_left, above = layout.world_top, below = full_h - bottom;
+    var upright = beside >= max(above, below);
+    if (max(beside, above, below) < 8) return;
+    below = min(below, max(above, layout.world_height * 0.3)); // it is dark behind the buttons of a phone that is held upright
     var filter = gpu_get_texfilter();
     gpu_set_texfilter(true);
     NovaSides_TakeLight(upright);
-    var light = Sides.light;
-    var rows = NovaSidesLightRows;
-    var right = layout.world_left + layout.world_width;
-    var bottom = layout.world_top + layout.world_height;
-    var full_w = layout.screen_width;
-    var full_h = layout.screen_height;
+    var light = Sides.light, rows = NovaSidesLightRows;
     var clear = merge_color(c_black, c_white, NovaHD_LightBeside(upright));
     // A row for as much of the bar as a dot is wide, so light spreads as much beside a wide picture as above a high one
-    var far = clamp(upright ? beside * 14 / layout.world_height : above * 16 / layout.world_width, 1, rows - 1);
     if (upright) {
+        var far = clamp(beside * 14 / layout.world_height, 1, rows - 1);
         draw_surface_part_ext(light, rows - 0.5 - far, 0.5, far, 13, 0, 0, beside / far, full_h / 13, clear, 1);
         draw_surface_part_ext(light, rows + 0.5, 0.5, far, 13, right, 0, (full_w - right) / far, full_h / 13, clear, 1);
     } else {
-        draw_surface_part_ext(light, 0.5, rows - 0.5 - far, 15, far, 0, 0, full_w / 15, above / far, clear, 1);
-        draw_surface_part_ext(light, 0.5, rows + 0.5, 15, far, 0, bottom, full_w / 15, (full_h - bottom) / far, clear, 1);
+        var far_up = clamp(above * 16 / layout.world_width, 1, rows - 1), far_down = clamp(below * 16 / layout.world_width, 1, rows - 1);
+        draw_surface_part_ext(light, 0.5, rows - 0.5 - far_up, 15, far_up, 0, 0, full_w / 15, above / far_up, clear, 1);
+        draw_surface_part_ext(light, 0.5, rows + 0.5, 15, far_down, 0, bottom, full_w / 15, below / far_down, clear, 1);
     }
     NovaUI_Begin(0, 0, 1);
-    var reach = max(beside, above) * 0.7;
-    var deep = max(beside, above) * 0.3;
     if (upright) {
+        var reach = beside * 0.7, deep = beside * 0.3;
         NovaUI_Shade(-reach, -reach, reach + deep, full_h + 2 * reach, reach, 1, c_black);
         NovaUI_Shade(full_w - deep, -reach, reach + deep, full_h + 2 * reach, reach, 1, c_black);
     } else {
-        NovaUI_Shade(-reach, -reach, full_w + 2 * reach, reach + deep, reach, 1, c_black);
-        NovaUI_Shade(-reach, full_h - deep, full_w + 2 * reach, reach + deep, reach, 1, c_black);
+        if (above > 0) NovaUI_Shade(-above, -0.7 * above, full_w + 2 * above, above, 0.7 * above, 1, c_black);
+        NovaUI_Shade(-below, bottom + 0.7 * below, full_w + 2 * below, below, 0.7 * below, 1, c_black);
     }
     NovaUI_End();
     gpu_set_texfilter(filter);
 }
 
-// How high they can be beside the picture, or 0. NovaHUDLayout asks this before it is a layout
-function NovaSides_Fit(world, height) {
-    var scale = NovaStatus_Scale({world_x: world.w / 256, world_y: world.h / 224});
-    if (world.x < (NovaSidesWidth + 6) * scale) return 0;
-    var free = NovaSides_FreeRows(height), rows = (free[1] - free[0]) / scale;
-    if (rows >= NovaSidesHeight + 4) return NovaSidesHeight;
-    return rows >= 0.75 * (NovaSidesShort + 4) ? NovaSidesShort : 0;
+// How high those are that stand there by themselves, or 0. The short form may have to get a little smaller between large buttons
+function NovaSides_Fit(layout) {
+    var scale = NovaStatus_Scale(layout), free = NovaSides_FreeRows(layout), rows = (free[1] - free[0]) / scale;
+    if (layout.beside >= (NovaSidesWidth + 6) * scale) {
+        if (rows >= NovaSidesHeight + 4) return NovaSidesHeight;
+        if (rows >= 0.75 * (NovaSidesShort + 4)) return NovaSidesShort;
+    }
+    return layout.low == undefined ? 0 : NovaSidesLow;
 }
 
-// Beside the picture they stand by themselves, but over it only when somebody asks for them. So they close when that room goes, because the buttons on the glass
-// have got larger or a tablet was turned, and come back with it (oGame's Create says how it begins)
+// Where they stand by themselves they are open, and over the picture only when somebody asks for them. So they open and close as that room comes and goes: an
+// adventure begins, somebody pulls the window to another shape, a phone is turned. Beside or below the picture nobody has to ask for them, so STATUS leaves the glass
 function NovaSides_Follow(layout) {
-    if (Sides.docked != undefined && Sides.docked != layout.docked) global.Users[global.UserIndex].Prefs[Pref.HUD] = layout.docked;
-    Sides.docked = layout.docked;
+    var form = layout.sides != 0 ? layout.sides : layout.docked;
+    if (Sides.form != form && !NovaBench_Runs()) global.Users[global.UserIndex].Prefs[Pref.HUD] = layout.docked;
+    Sides.form = form;
+    if (layout.sides != 0 || layout.docked) NovaTouch_SetAside(NovaTouch.Status);
 }
 
-function NovaSides_FreeRows(height) { return NovaTouch_Free([NovaTouch.L, NovaTouch.R, NovaTouch.Pad, NovaTouch.Y], height, NovaTouchUse.Play); }
+// Beside the picture, between the buttons of a touch screen
+function NovaSides_FreeRows(layout) {
+    var free = NovaTouch_Free(NovaSidesButtons, layout.screen_height, NovaTouchUse.Play);
+    return [max(free[0], layout.stage_top), min(free[1], layout.stage_top + layout.stage_height)];
+}
 
 // `open` is whether the player wants to see them
 function NovaSides_Draw(layout, open, there) {
     var sides = Sides;
-    var wanted = open ? NovaSidesHeight : (layout.sides == NovaSidesShort ? NovaSidesShort : 0);
+    var wanted = open ? (layout.sides == NovaSidesLow ? NovaSidesLow : NovaSidesHeight) : (layout.sides == NovaSidesShort ? NovaSidesShort : 0);
     there = there && wanted > 0 && instance_exists(oHUD);
     // One form goes before the other comes
     if (there && sides.height != wanted) {
@@ -154,38 +160,15 @@ function NovaSides_Draw(layout, open, there) {
             sides.scale = 0;
         } else there = false;
     }
+    sides.lies_low = there && wanted == NovaSidesLow;
     var part = NovaUI_Move(sides.motion, there, 10);
     if (part <= 0 || !instance_exists(oHUD)) {
         array_resize(sides.things, 0);
         return;
     }
-    var scale = NovaStatus_Scale(layout);
-    var bar = layout.world_left / scale;
-    var width = layout.screen_width / scale;
-    var height = layout.screen_height / scale;
-    var x = 0;
-    var y = 0;
-    if (sides.height == layout.sides) {
-        // Between large buttons they get a little smaller, until there is no room for them at all
-        var free = NovaSides_FreeRows(layout.screen_height), fits = min(1, (free[1] - free[0]) / scale / (sides.height + 4));
-        scale *= fits;
-        width /= fits;
-        bar /= fits;
-        x = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
-        y = ((free[0] + free[1]) / scale - sides.height) / 2;
-    } else {
-        // Below the magic and the hearts
-        var top = layout.world_top / scale + 58;
-        var fits = min(1, (height - layout.world_top / scale - 4 - top) / NovaSidesHeight);
-        scale *= fits;
-        width /= fits;
-        height /= fits;
-        x = max(5, bar / fits - NovaSidesWidth + 34);
-        // Between the buttons that lie over the picture
-        if (layout.touch) x = max(x, 2 + (layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, layout.world_top + layout.world_height, NovaTouchUse.Play)) / 2 / scale);
-        x -= 24 * (1 - part);
-        y = max(top / fits, (height - NovaSidesHeight) / 2);
-    }
+    var place = sides.height == NovaSidesLow ? NovaSidesLow_Place(layout) : NovaSides_FindPlace(sides, layout, part);
+    if (place == undefined) return;
+    var scale = place.scale, x = place.x, y = place.y, right = place.right;
 
     // To ask for everything takes longer than to draw them, ten times a second are enough
     var again = sides.scale != scale || !surface_exists(sides.left) || !surface_exists(sides.right);
@@ -200,23 +183,52 @@ function NovaSides_Draw(layout, open, there) {
     if (again) {
         sides.scale = scale;
         NovaSides_MakeMap();
-        sides.left = NovaSides_Paint(sides.left, scale, NovaSides_PaintThings);
-        sides.right = NovaSides_Paint(sides.right, scale, NovaSides_PaintWay);
+        var low = sides.height == NovaSidesLow;
+        sides.left = NovaSides_Paint(sides.left, scale, low ? NovaSidesLowThings : NovaSidesWidth, low ? NovaSidesLow_PaintThings : NovaSides_PaintThings);
+        sides.right = NovaSides_Paint(sides.right, scale, low ? NovaSidesLowWay : NovaSidesWidth, low ? NovaSidesLow_PaintWay : NovaSides_PaintWay);
     }
-    NovaUI_Begin(0, 0, scale);
+    NovaUI_Begin(place.from, 0, scale);
     var alpha = part * oHUD.MainAlpha;
     var margin = ceil(NovaSidesMargin * scale) / scale;
     NovaUI_DrawSurface(sides.left, x - margin, y - margin, alpha);
-    NovaUI_DrawSurface(sides.right, width - x - NovaSidesWidth - margin, y - margin, alpha);
+    NovaUI_DrawSurface(sides.right, right - margin, y - margin, alpha);
     global.NovaUI.alpha = alpha;
     NovaSides_DrawNews(sides, x, y);
-    NovaSides_Hero(width - x - NovaSidesWidth, y);
+    NovaSides_Hero(right, sides.height == NovaSidesLow ? y + 1 : y);
     NovaUI_End();
 }
 
-function NovaSides_Paint(surface, scale, paint) {
+// The left one stands at x and the right one at `right`, counted in `scale` from the pixel `from` on. That is the edge of the window, or that of a picture of
+// 16:9 where the window is wider
+function NovaSides_FindPlace(sides, layout, part) {
+    var scale = NovaStatus_Scale(layout), from = layout.stage_left - layout.beside, bottom = layout.stage_top + layout.stage_height;
+    var bar = layout.beside / scale, width = (layout.stage_width + 2 * layout.beside) / scale;
+    var x = 0, y = 0;
+    if (sides.height == layout.sides) {
+        var free = NovaSides_FreeRows(layout), fits = min(1, (free[1] - free[0]) / scale / (sides.height + 4));
+        scale *= fits;
+        width /= fits;
+        bar /= fits;
+        x = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
+        y = ((free[0] + free[1]) / scale - sides.height) / 2;
+    } else {
+        // Below the magic and the hearts, and above the buttons that lie over the picture
+        var top = layout.stage_top / scale + (layout.raised ? 6 : 58);
+        if (layout.touch) bottom = min(bottom, NovaTouch_Free([NovaTouch.Select, NovaTouch.Start], layout.screen_height, NovaTouchUse.Play)[1]);
+        var fits = min(1, (bottom / scale - 4 - top) / NovaSidesHeight);
+        scale *= fits;
+        width /= fits;
+        x = max(5, bar / fits - NovaSidesWidth + 34);
+        if (layout.touch) x = max(x, 2 + ((layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, bottom, NovaTouchUse.Play)) / 2 - from) / scale);
+        x -= 24 * (1 - part);
+        y = max(top / fits, ((layout.stage_top + bottom) / scale - NovaSidesHeight) / 2);
+    }
+    return {scale: scale, from: from, x: x, right: width - x - NovaSidesWidth, y: y};
+}
+
+function NovaSides_Paint(surface, scale, width, paint) {
     var margin = ceil(NovaSidesMargin * scale);
-    surface = NovaUI_BeginSurface(surface, ceil(NovaSidesWidth * scale) + 2 * margin, ceil(Sides.height * scale) + 2 * margin, margin, margin, scale);
+    surface = NovaUI_BeginSurface(surface, ceil(width * scale) + 2 * margin, ceil(Sides.height * scale) + 2 * margin, margin, margin, scale);
     paint();
     NovaUI_EndSurface();
     return surface;
@@ -244,13 +256,14 @@ function NovaSides_Owns(thing) { return array_length(thing) > 2 ? thing[2] : thi
 
 // Where one of them stands: [x, y, size]
 function NovaSides_Place(index) {
+    if (Sides.height == NovaSidesLow) return NovaSidesLow_ThingAt(index);
     if (index < 9) return [3 + (index mod 3) * 17.5, 24 + (index div 3) * 17.5, 17];
     if (index < 17) return [5 + ((index - 9) mod 2) * 25, 84 + ((index - 9) div 2) * 17.5, 23, 16];
     return [6 + (index - 17) * 16, Sides.height == NovaSidesShort ? 84 : 163, 14];
 }
 
 // The short form has no room for the pendants
-function NovaSides_Has(index) { return Sides.height == NovaSidesHeight || index < 9 || index >= 17; }
+function NovaSides_Has(index) { return Sides.height != NovaSidesShort || index < 9 || index >= 17; }
 
 // Everything that the surfaces depend on, besides their size
 function NovaSides_Seen(things) {
@@ -272,6 +285,10 @@ function NovaSides_PaintThings() {
     NovaUI_Line(5, 20.5, 48, 0.55, NovaGold);
     NovaUI_Line(5, 80.5, 48, 0.55, NovaGold);
     if (NovaSides_Has(9)) NovaUI_Line(5, 157.5, 48, 0.55, NovaGold);
+    NovaSides_PaintEach();
+}
+
+function NovaSides_PaintEach() {
     var things = NovaSides_Things();
     for (var i = 0; i < array_length(things); i++) {
         if (!NovaSides_Has(i)) continue;
@@ -361,20 +378,25 @@ function NovaSides_PaintFloors(y) {
     for (var i = first; i <= last; i++) {
         var row = y + (i - 0.5) * step;
         var at = i == here && !global.SaveLevel;
-        var size = at ? 5 : 3.6;
-        NovaUI_Fill(thread - size / 2, row - size / 2, size, size, i <= here ? (at ? #FFF0B0 : NovaGold) : #7A6E8C, i < here ? 0.85 : 1, size / 2);
+        NovaSides_PaintFloor(i, here, at, thread, row);
         NovaUI_Text(thread - 5, row - 4.9, string(i), 0.65, at ? c_white : NovaQuiet, 1, i <= here ? 1 : 0.75);
     }
-    // Bosses that live, the village and the town of the dwarves
-    var signs = [[3, 0], [7, 0], [11, 0], [6, 1], [10, 2]];
-    for (var i = 0; i < 5; i++) {
-        if (signs[i][0] < first || signs[i][0] > last || i < oHUD.BossesDefeated) continue;
-        NovaUI_Sprite(sHUD_DungeonIcons, signs[i][1], thread + 6, y + (signs[i][0] - 0.5) * step - 4);
+    // Bosses that live, and the two places with people
+    for (var i = 0; i < array_length(NovaSidesSigns); i++) {
+        var sign = NovaSidesSigns[i];
+        if (sign[0] < first || sign[0] > last || i < oHUD.BossesDefeated) continue;
+        NovaUI_Sprite(sHUD_DungeonIcons, sign[1], thread + 6, y + (sign[0] - 0.5) * step - 4);
     }
     // Shelters between two floors
     for (var i = 3; i <= 11; i += 2) if (i >= first && i < last) NovaUI_Sprite(sHUD_DungeonIcons, 3, thread + 16, y + i * step - 4);
     if (whole || first == 11) NovaSides_PaintAgahnim(thread - 17, y + 12 * step + 1.5);
     NovaUI_Sprite(global.LinkSpr_DungeonIcon, 0, 9.5, here_y + 7, 0.75);
+}
+
+// Its diamond, with its middle at (x, y)
+function NovaSides_PaintFloor(floor, here, at, x, y) {
+    var size = at ? 5 : 3.6;
+    NovaUI_Fill(x - size / 2, y - size / 2, size, size, floor <= here ? (at ? #FFF0B0 : NovaGold) : #7A6E8C, floor < here ? 0.85 : 1, size / 2);
 }
 
 // The game has him only in the frame of its own panel

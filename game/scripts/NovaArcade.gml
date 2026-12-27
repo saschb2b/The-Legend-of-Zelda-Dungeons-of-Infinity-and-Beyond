@@ -142,7 +142,7 @@ function NovaArcade_DrawScreen() {
     var x = global.ArcadeVP_RenderX - 288 + (global.ArcadeVP_RenderW - width) / 2;
     var y = global.ArcadeVP_RenderY + (global.ArcadeVP_RenderH - height) / 2;
     draw_set_color(c_black);
-    draw_set_alpha(NovaHD_On() ? 0.22 * across : 0.5);
+    draw_set_alpha(NovaHD_GoesOn() ? 0 : NovaHD_On() ? 0.22 * across : 0.5); // the view darkens all that the window shows (Staging::play)
     draw_rectangle(0, 0, 1023, 895, false);
     if (NovaHD_On() && NovaArcadeFront_Look() != undefined) { // the dark glass of its machine, before there is a picture on it
         draw_set_color(#08070D);
