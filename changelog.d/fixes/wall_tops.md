@@ -1,0 +1,1 @@
+- **The tops of walls have no thin bright lines.** In the qualities High and Best some graphics chips drew them there.

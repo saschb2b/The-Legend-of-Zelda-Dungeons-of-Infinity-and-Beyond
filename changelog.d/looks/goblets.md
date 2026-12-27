@@ -1,0 +1,1 @@
+- **On the tables of the castle stand goblets.** In the HD-2D view the one of silver looked as if something had been shot through it. Now one looks down into it.
