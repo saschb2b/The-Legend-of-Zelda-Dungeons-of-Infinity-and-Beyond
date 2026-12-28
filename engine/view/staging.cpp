@@ -272,7 +272,7 @@ void Staging::go_down() {
         seen_roof_ = true;
         roof_start_ = linger.passed();
         roof_step_ = world_.steps_taken;
-        linger.ask(kFlight);
+        linger.fly(kFlight);
         roof_ = 0;
         arrives_.part = 0;
     }

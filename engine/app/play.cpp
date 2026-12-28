@@ -530,9 +530,11 @@ bool Play::lingers() const { return whole_ && engine_->hd_view.linger().goes_on(
 void Play::stop_lingering() { engine_->hd_view.linger().stop(); }
 
 // Where nothing plays the voices' time is that of the steps, so there it stands still.
-void Play::linger(int sixtieths) {
+void Play::linger(int steps, double seconds, bool sample) {
     waits_ = true;
-    engine_->hd_view.linger().pass(sixtieths);
+    auto& moment = engine_->hd_view.linger();
+    const int sixtieths = moment.advance(steps, seconds, sample);
+    moment.pass(sixtieths);
     if (track_.is_on()) track_.add(mixer_, sixtieths / program_->clock.speed());
     else program_->sound.update();
 }

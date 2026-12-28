@@ -492,9 +492,12 @@ bool App::linger(int steps) {
         play_.stop_lingering();
         return false;
     }
-    clock_.stand_still(Clock::now());
+    const double now = Clock::now();
+    clock_.stand_still(now);
     timings_.wait();
-    play_.linger(steps);
+    const bool sample = options_.hidden && options_.film.file.empty() &&
+                        std::find(options_.shots.begin(), options_.shots.end(), steps_ - 1) == options_.shots.end() && files_.exists("nova-stage.txt");
+    play_.linger(steps, options_.counted() || options_.saves_pictures() ? -1 : now - last_game_picture_, sample);
     return true;
 }
 
@@ -533,6 +536,7 @@ void App::begin_picture() {
 // Draws the picture that belongs to the last step and shows it.
 void App::show() {
     const double begin = Clock::now();
+    if (!waits_) last_game_picture_ = begin;
     begin_picture();
     const int count = options_.counted() ? options_.between + 1 : 1;  // of pictures for this step
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
