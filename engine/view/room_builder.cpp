@@ -483,6 +483,7 @@ void RoomBuilder::read_tiles() {
     props.snows = model_->snows;
     props.evening = model_->evening;
     if (model_->place.is_outdoors) props.signs = level_.signs();
+    if (model_->around && model_->place.is_outdoors && !model_->snows) props.kerb_boards = find_kerb_boards(tiles);
     props.season = model_->season;
     if (model_->place.is_house) props.home = {model_->floor, model_->index, model_->mealtime};
     props.pumpkins = model_->place.is_outdoors && level_.has_pumpkins();

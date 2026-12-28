@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "draw/graphics.h"
 #include "view/ground.h"
 #include "view/ground_use.h"
 
@@ -66,7 +67,9 @@ struct GroundForm {
         static constexpr int kParts = 64;  // of a pixel of height
         int step = 1, columns = 0, rows = 0;
         std::vector<uint8_t> high;
+        std::vector<Rectangle> timbers;    // of a kerb (kerb_boards.h). They lie on that,
         float at(double x, double y) const;
+        float beside_timbers(double x, double y) const;  // and this is how high it is without them
         // And what has come up there: where in the room, and how large it is, from 0 to 1
         struct Sprout {
             enum Kind : uint8_t { kTuft, kDry, kSmall };

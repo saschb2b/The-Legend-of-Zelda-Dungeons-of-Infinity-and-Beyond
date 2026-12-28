@@ -33,7 +33,7 @@ inline std::string off_by_a_hair(const std::string& text, const std::string& tim
             const std::string name = words.substr(at, last - at);
             at = last;
             all += type + " sent_" + name + "() { return " + name + " * " + times + "; }\n#define SENDS_" + name + "\n#define " + name + " near_" + name + "\n" + type + " " + name + ";\n";
-            begin += "#ifdef SENDS_" + name + "\n    " + name + " = sent_" + name + "();\n#endif\n";
+            begin += "#ifdef SENDS_" + name + "\n    near_" + name + " = sent_" + name + "();\n#endif\n";  // `name` may mean something else by the end of the shader
         }
     }
     return with_own_main(all, begin, "");
