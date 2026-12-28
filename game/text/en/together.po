@@ -74,6 +74,30 @@ msgid "Waiting for a connection"
 msgctxt "together.code"
 msgid "Code"
 
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+
+#. Host's pause row for one of several friends, one short line
+msgctxt "together.part"
+msgid "Goodbye, {name}"
+
+#. Host's pause row for all friends, one line
+msgctxt "together.all"
+msgid "Goodbye, everyone"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+
 #. Guest's pause menu, one row
 msgctxt "together.leave"
 msgid "Leave the game"

@@ -7080,6 +7080,36 @@ msgctxt "together.code"
 msgid "Code"
 msgstr "Código"
 
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "Admitir a {name}"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "¿Dejar entrar a {name}?"
+
+#. Host's pause row for one of several friends, one short line
+msgctxt "together.part"
+msgid "Goodbye, {name}"
+msgstr "Adiós, {name}"
+
+#. Host's pause row for all friends, one line
+msgctxt "together.all"
+msgid "Goodbye, everyone"
+msgstr "Adiós a todos"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "¿Despedirse de todos?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Los demás pueden seguir."
+
 #. Guest's pause menu, one row
 msgctxt "together.leave"
 msgid "Leave the game"

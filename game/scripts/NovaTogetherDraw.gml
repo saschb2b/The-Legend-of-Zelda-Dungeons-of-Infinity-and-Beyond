@@ -67,6 +67,18 @@ function NovaTogether_Wait() {
     NovaUI_End();
 }
 
+// Only the host sees the visitor, and only while a friend already plays. Nobody's game stops.
+function NovaTogether_DrawKnock() {
+    var places = beyond_net_told(), who = NovaTogether_First(places, NovaTogetherPlace.Knocking);
+    if (who == 0 || NovaTogether_First(places, NovaTogetherPlace.Playing) == 0) return;
+    NovaUI_BeginOver();
+    var words = Say("together.knock", {name: NovaTogether_PlaceName(who)});
+    var wide = min(330, NovaUI_TextWidth(words, 1.05) + 32);
+    NovaUI_Panel(200 - wide / 2, 184, wide, 32);
+    NovaUI_Text(200, 192, words, NovaUI_Fitting(words, wide - 20, 1.05), NovaCream, 0.5);
+    NovaUI_End();
+}
+
 // A pulse of three diamonds below the word that says what is happening.
 function NovaTogether_DrawWait(text, y) {
     NovaUI_Text(200, y, text, NovaUI_Fitting(text, 310, 1.1), NovaCream, 0.5);

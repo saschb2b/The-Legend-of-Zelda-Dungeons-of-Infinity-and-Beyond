@@ -214,6 +214,8 @@ function NovaPicture_Draw() {
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
     if (!is_page && !plays) NovaDevice_ShowPlace();
 
+    if (!asks && !is_page && !modal && !ends && beyond_net_host()) NovaTogether_DrawKnock();
+
     // The guest already sees the room, but may have to wait for the host to leave a doorway.
     if (!asks && beyond_party_apart() && !NovaParty_IsOn() && !beyond_net_host()) {
         NovaUI_BeginOver();
