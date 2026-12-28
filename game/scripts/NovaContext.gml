@@ -105,7 +105,11 @@ function NovaContextDraw(layout, status_left) {
     var text_x = prompt.icon_x - prompt.size / 4 - string_width(word) * prompt.scale_x;
     var cost = motion.shown_label == "RAISE" ? NovaPartyLight_Gift() : 0;
     if (cost > 0) {
-        draw_sprite_stretched_ext(sHUD_Heart, cost * 4, text_x - 8 * prompt.scale_x, prompt.y - 4 * prompt.scale_y, 8 * prompt.scale_x, 8 * prompt.scale_y, c_white, draw_get_alpha());
+        var opacity = draw_get_alpha();
+        NovaUI_Begin(0, 0, 1);
+        NovaUI_Heart(text_x - 8 * prompt.scale_x, prompt.y - 4 * prompt.scale_y, 8 * prompt.scale_x, cost, opacity);
+        NovaUI_End();
+        draw_set_alpha(opacity);
         text_x -= 10 * prompt.scale_x;
     }
     NovaPromptLabelDraw(word, text_x, prompt.y, prompt.scale_x, prompt.scale_y);
