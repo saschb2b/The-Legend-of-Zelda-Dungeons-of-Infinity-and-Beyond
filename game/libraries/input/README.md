@@ -1,8 +1,8 @@
 # Input
 
-[Input 7.0.1](https://github.com/offalynne/Input/tree/7.0.1) by Juju Adams and Alynne Keith, under the [MIT licence](LICENSE). The same notice goes into the packages with SNAP. The source here is the GML from the release (699df75eaa1e920391028ba3ef1d8b951e7bc704), with one file per script and the events of its controller. Line ends and trailing spaces are tidied. The example's `concat` is absent.
+[Input 7.0.1](https://github.com/offalynne/Input/tree/7.0.1) by Juju Adams and Alynne Keith, under the [MIT licence](LICENSE.txt). The same notice goes into the packages with SNAP. The source here is the GML from the release (699df75eaa1e920391028ba3ef1d8b951e7bc704), with one file per script and the events of its controller. Line ends and trailing spaces are tidied. The example's `concat` is absent.
 
-The game's own settings follow Justin Bohemier's [project](https://github.com/zdoi-devs/dungeons-of-infinity/tree/f81022b4197e3dc7b2dda4135c873429fe838b4a). These are the differences from the release.
+The game's own settings follow Justin Bohemier's original project (commit f81022b419). These are the differences from the release.
 
 - `__input_config_verbs` is in [the game's scripts](../../scripts/__input_config_verbs.gml). The actions and bindings belong to the game.
 - In `__input_config_general` the PC mouse, vibration and Steamworks are off and the Android keyboard is on. In `__input_config_multiplayer` there is one player per copy of Input. The engine brings the players together.
