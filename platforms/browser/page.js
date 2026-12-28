@@ -17,8 +17,19 @@ const say = (key, values = {}) => (WORDS[language][key] ?? WORDS.en[key]).replac
 
 /** The page speaks the first of these languages that we have: es for es-MX, and pt-BR for pt-PT. The game chooses in the same way (engine/language/choice.h). */
 function speak(wanted) {
-  const there = Object.keys(WORDS), base = name => name.toLowerCase().split('-')[0];
-  const nearest = name => there.find(one => one.toLowerCase() === name.toLowerCase()) ?? there.find(one => one === base(name)) ?? there.find(one => base(one) === base(name));
+  const there = Object.keys(WORDS);
+  function nearest(name) {
+    const whole = name.toLowerCase().split(/[.@]/)[0].replaceAll('_', '-');
+    const [base, ...tags] = whole.split('-');
+    const exact = there.find(one => one.toLowerCase() === whole);
+    if (exact) return exact;
+    if (base === 'zh') {
+      const traditional = tags.includes('hant') || (!tags.includes('hans') && tags.some(tag => ['tw', 'hk', 'mo'].includes(tag)));
+      const script = traditional ? 'zh-Hant' : 'zh-Hans';
+      if (there.includes(script)) return script;
+    }
+    return there.find(one => one === base) ?? there.find(one => one.toLowerCase().split('-')[0] === base);
+  }
   language = wanted.map(nearest).find(Boolean) ?? 'en';
   document.documentElement.lang = language;
   for (const element of document.querySelectorAll('[data-say]')) element.textContent = say(element.dataset.say);

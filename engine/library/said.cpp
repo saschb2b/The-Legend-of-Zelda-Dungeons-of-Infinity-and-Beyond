@@ -213,7 +213,8 @@ Value beyond_speak(Call& call) {
 }
 
 // Like string_upper, but for all letters, which that one leaves alone in the original.
-Value beyond_capitals(Call& call) { return to_capitals(call.text(0)); }
+Value beyond_capitals(Call& call) { return to_capitals(call.text(0), call.engine().texts.language() == "tr"); }
+Value beyond_unshifted(Call& call) { return unshifted(call.text(0), call.engine().texts.language() == "tr"); }
 
 // The letters without what stands above and below them, as many as before: E for É. Signs that are nothing without that stay.
 Value beyond_plain(Call& call) {
@@ -264,6 +265,7 @@ const Function said_functions[] = {
     {"beyond_language", 0, 0, beyond_language},
     {"beyond_languages", 0, 0, beyond_languages},
     {"beyond_speak", 1, 1, beyond_speak},
+    {"beyond_unshifted", 1, 1, beyond_unshifted},
     {"beyond_capitals", 1, 1, beyond_capitals},
     {"beyond_plain", 1, 1, beyond_plain},
 };

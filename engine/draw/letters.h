@@ -32,6 +32,7 @@ struct LetterPages {
     std::vector<uint8_t> pixels, heading, world;
 
     void read(const Archive& pack, const std::string& code, bool pixels_only = false);
+    int advance(size_t index, std::string_view sprite) const;
     void paint(Pixels& page, int left, int top, size_t index, std::string_view sprite) const;
 };
 

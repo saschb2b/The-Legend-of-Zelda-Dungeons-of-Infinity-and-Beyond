@@ -309,7 +309,7 @@ def windows(version, program=None, out=DIST):
 OF_INSTALLER = {'en': 'English', 'ca': 'Catalan', 'cs': 'Czech', 'cy': 'Welsh', 'da': 'Danish', 'de': 'German', 'es': 'Spanish', 'et': 'Estonian', 'eu': 'Basque',
                 'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
                 'lv': 'Latvian', 'nb': 'Norwegian', 'nl': 'Dutch', 'pl': 'Polish', 'pt': 'Portuguese', 'pt-BR': 'PortugueseBR', 'ro': 'Romanian', 'sk': 'Slovak',
-                'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish'}
+                'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish', 'ru': 'Russian', 'ko': 'Korean', 'zh-Hans': 'SimpChinese', 'zh-Hant': 'TradChinese'}
 
 
 def words_of_installer():
