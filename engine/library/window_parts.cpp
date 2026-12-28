@@ -325,14 +325,46 @@ void WindowParts::arrive() {
     changes_++;
 }
 
-bool WindowParts::divide(const std::vector<uint32_t>& groups, const std::vector<int>& leads) {
+// Each of these leaves his picture to those who stay in it, and is in that of the others who are with him now, as if he had been there all the time. So all that is on its way goes on.
+void WindowParts::go_over(uint32_t over, const std::vector<uint32_t>& groups) {
+    const auto part_with = [&](uint32_t heroes) { return std::find_if(parts_.begin(), parts_.end(), [heroes](const WindowPart& part) { return (part.heroes & heroes) != 0; }); };
+    for (uint32_t his = 1; his < 1u << kMost; his <<= 1) {
+        const auto group = std::find_if(groups.begin(), groups.end(), [his](uint32_t one) { return (one & his) != 0; });
+        if (!(over & his) || group == groups.end()) continue;
+        const auto out = part_with(his), in = part_with(*group & ~over);
+        if (out == parts_.end() || in == parts_.end() || in == out || out->heroes == his) continue;
+        const uint32_t there = in->heroes;
+        const auto change = [&](uint32_t& bits) {
+            bits &= ~his;
+            if (bits & there) bits |= his;
+        };
+        out->heroes &= ~his, in->heroes |= his;
+        for (WindowPart& part : parts_) change(part.before), change(part.then);
+        for (uint32_t& one : groups_) change(one);
+    }
+    // They may come in another order now
+    std::vector<size_t> were;
+    for (const uint32_t group : groups) {
+        const auto same = std::find(groups_.begin(), groups_.end(), group);
+        if (same == groups_.end()) return;
+        were.push_back(static_cast<size_t>(same - groups_.begin()));
+    }
+    if (were.size() != groups_.size()) return;
+    std::vector<int> leads;
+    std::vector<Cell> goals;
+    for (const size_t one : were) leads.push_back(leads_[one]), goals.push_back(goals_[one]);
+    groups_ = groups, leads_ = std::move(leads), goals_ = std::move(goals);
+}
+
+bool WindowParts::divide(const std::vector<uint32_t>& groups, const std::vector<int>& leads, uint32_t over) {
+    if (over) go_over(over, groups);
     std::vector<int> mine;
     for (const uint32_t group : groups) {
         const auto lead = std::find_if(leads.begin(), leads.end(), [&](int hero) { return (group >> hero & 1) != 0; });
         mine.push_back(lead == leads.end() ? 0 : *lead);
     }
     if (groups == groups_) {
-        if (mine != leads_) {  // The same picture, but in the moment of somebody else
+        if (mine != leads_ || over) {  // The same picture, but in the moment of somebody else
             leads_ = mine;
             for (WindowPart& part : parts_) {
                 for (size_t n = leads.size(); n-- > 0;) {

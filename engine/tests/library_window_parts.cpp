@@ -253,9 +253,60 @@ void check_corners() {
 
 }  // namespace
 
+// Whoever walks into what another picture shows is in that one from then on, and nothing moves for it.
+void check_over() {
+    const Size window{1920, 1080};
+    const std::vector<int> leads = {0, 1, 2, 3};
+    const auto new_parts = [&](const Groups& groups) {
+        WindowParts parts;
+        parts.fit(window, stages(window));
+        parts.divide({A | B | C | D}, leads);
+        parts.divide(groups, leads);
+        parts.go(1);
+        return parts;
+    };
+    {
+        WindowParts parts = new_parts({A, B | C | D});
+        const Pane alone = parts.goal(0), others = parts.goal(1);
+        const int changes = parts.changes();
+        check(!parts.divide({A | B, C | D}, {0, 2, 3, 1}, B), "nobody has to go anywhere");
+        check(!parts.moves() && parts.changes() == changes && parts.all().size() == 2, "no way has begun");
+        check(parts.part_of(1) && parts.part_of(1)->heroes == (A | B) && parts.part_of(1)->to == alone && parts.part_of(1)->lead == 0, "he is where the first one is");
+        check(parts.part_of(2) && parts.part_of(2)->heroes == (C | D) && parts.part_of(2)->to == others && parts.part_of(2)->lead == 2, "the others stay where they are");
+        check(parts.divide({A | B | C, D}, leads, 0), "without that word it is a way as always");
+    }
+    {
+        WindowParts parts = new_parts({A | B | C | D});
+        parts.divide({A, B | C | D}, leads);
+        parts.go(0.4);
+        const Pane first = parts.now(*parts.part_of(0)), second = parts.now(*parts.part_of(1));
+        check(!parts.divide({A | B, C | D}, leads, B) && parts.moves(), "on its way it goes on");
+        check(parts.now(*parts.part_of(1)) == first && parts.now(*parts.part_of(2)) == second, "from where it was");
+        check(parts.part_of(0)->then == (A | B) && parts.part_of(2)->then == (C | D) && parts.part_of(0)->before == (A | B | C | D), "and he is where the way ends");
+        parts.go(1);
+        check(!parts.moves() && parts.groups() == Groups{A | B, C | D} && parts.part_of(1)->heroes == (A | B), "it has come to its end");
+    }
+    {
+        WindowParts parts = new_parts({A | B, C | D});
+        const Pane first = parts.goal(0), second = parts.goal(1);
+        check(!parts.divide({A | C, B | D}, {1, 2, 0, 3}, A | D), "two of them go over at once");
+        check(parts.goal(0) == second && parts.goal(1) == first && parts.part_of(0)->lead == 2 && parts.part_of(3)->lead == 1, "each picture belongs to who stayed in it");
+    }
+    {
+        WindowParts parts = new_parts({A, B | C | D});
+        check(parts.divide({A | B, C, D}, leads, B), "somebody else gets his own at the same time");
+        check(parts.all().size() == 3 && parts.part_of(1)->heroes == (A | B) && parts.part_of(1)->before == (A | B), "he has no way of his own");
+    }
+    {
+        WindowParts parts = new_parts({A, B});
+        check(parts.divide({A | B}, leads, B) && parts.all().size() == 2, "the last one in a picture takes it along");
+    }
+}
+
 int main() {
     check_shapes();
     check_two();
+    check_over();
     check_corners();
     check_stories();
     printf("%d checks, %d mistakes\n", checks, mistakes);

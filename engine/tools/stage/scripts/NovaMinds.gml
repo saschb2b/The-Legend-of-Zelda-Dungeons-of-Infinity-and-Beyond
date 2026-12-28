@@ -5,18 +5,20 @@
 // For each place: for how many steps something has been so, since when he does what he does, how many steps he has done what (NovaPartyDoes), and whether somebody was there
 global.NovaMinds = undefined;
 global.NovaMindsApart = 0; // and how many the picture was apart
+global.NovaMindsWays = undefined; // `doors`: how often somebody has gone through one, `goes`: who does so now, `count`: how often pictures have opened or closed, `part`: how far they are
 
 function NovaMinds_New() { return {counts: {}, state: -1, since: 0, does: [0, 0, 0, 0, 0], falls: 0, fell: false, was: false}; }
 function NovaMinds_Begin() {
     global.NovaMinds = [];
     repeat (NovaPartyMost) array_push(global.NovaMinds, NovaMinds_New());
     global.NovaMindsApart = 0;
+    global.NovaMindsWays = {doors: 0, goes: array_create(NovaPartyMost, false), count: 0, part: -1};
 }
 
 // "[minds] first rides 120 flies 30 floats 0 …": steps
 function NovaMinds_Tell() {
     if (global.NovaMinds == undefined) return;
-    var told = "[minds] apart " + string(global.NovaMindsApart), names = ["alone", "rides", "flies", "floats", "rests"];
+    var told = "[minds] apart " + string(global.NovaMindsApart) + " doors " + string(global.NovaMindsWays.doors) + " ways " + string(global.NovaMindsWays.count), names = ["alone", "rides", "flies", "floats", "rests"];
     for (var who = 0; who < NovaPartyMost; who++) {
         var notes = global.NovaMinds[who];
         if (who > 1 && !notes.was) continue;
@@ -36,6 +38,7 @@ function NovaMinds_Step(frame) {
     if (global.NovaMinds == undefined || !NovaParty_IsOn() || !instance_exists(oLink) || !is_struct(global.Level) || !variable_struct_exists(global.Level, "Map_RoomIndex")) return;
     var before = beyond_party_now();
     if (is_struct(global.NovaSight) && (global.NovaSight.moves || array_length(global.NovaSight.groups) > 1)) global.NovaMindsApart++;
+    NovaMinds_CountWays();
     for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         var notes = global.NovaMinds[who], found = [];
@@ -111,6 +114,21 @@ function NovaMinds_Look(frame, notes) {
         ["is a light far from his friend", !is_near, 180],
         ["does one thing for too long", himself && !page && !told && !global.Paused && State != LinkState.Standing && State != LinkState.Walking && frame - notes.since > 1500, 1],
     ];
+}
+
+// How often somebody goes through a door, and how often pictures open or close. That says how restless they are, if every picture is drawn (--every-picture)
+function NovaMinds_CountWays() {
+    var ways = global.NovaMindsWays, before = beyond_party_now(), sight = global.NovaSight;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        var goes = oCamera.RoomTransition != NONE;
+        if (goes && !ways.goes[i]) ways.doors++;
+        ways.goes[i] = goes;
+    }
+    beyond_party_turn(before);
+    if (!is_struct(sight)) return;
+    if (sight.moves && (ways.part < 0 || sight.motion.part < ways.part)) ways.count++;
+    ways.part = sight.moves ? sight.motion.part : -1;
 }
 
 // The corner of the picture that he shares, or undefined as long as it moves or somebody in it is on his way

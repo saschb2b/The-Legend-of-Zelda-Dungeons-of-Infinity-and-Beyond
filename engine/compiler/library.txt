@@ -132,7 +132,7 @@ runs R: beyond_party_join/0-1 beyond_party_turn/1
 looks R: beyond_party_size/0 beyond_party_now/0 beyond_party_next/1 beyond_party_whose/1 beyond_party_engaged/1 beyond_party_newcomer/0 beyond_party_slot/0 beyond_party_only/0 beyond_party_held/1
 looks B: beyond_party_others_in/1 beyond_party_here/0 beyond_party_apart/0
 acts U: beyond_party_listen/1 beyond_party_quiet/1 beyond_party_hears/3 beyond_party_hold/5 beyond_party_light/1 beyond_party_engage/1 beyond_party_struck/1 beyond_party_open/0-1 beyond_party_seat/1 beyond_party_eye/4 beyond_party_shine/9 beyond_party_way/1 beyond_party_draw_in/0-4
-acts B: beyond_party_divide/2
+acts B: beyond_party_divide/2-3
 acts AU: beyond_party_window/0-3
 looks A: beyond_party_cells/3 beyond_party_seams/0 beyond_party_left_over/0 beyond_party_goals/0
 looks AU: beyond_party_part/1

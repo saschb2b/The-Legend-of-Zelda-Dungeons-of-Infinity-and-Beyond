@@ -232,12 +232,14 @@ Value window(Call& call) {
     parts(call).fit({std::max(call.whole(0), 1), std::max(call.whole(1), 1)}, std::move(stages));
     return {};
 }
-// Who is in one picture now: a bit for each of them, for each picture. It is drawn in the moment of the first of `leads` who is in it. True if somebody has to go
-// somewhere for that, and so much of this way is behind them then
+// Who is in one picture now: a bit for each of them, for each picture. It is drawn in the moment of the first of `leads` who is in it. `over` are the bits of those who have walked
+// into what another one of these pictures shows. True if somebody has to go somewhere for all that, and so much of this way is behind them then
 Value divide(Call& call) {
     std::vector<uint32_t> groups;
     for (const int bits : whole_numbers(*call.array(0))) groups.push_back(static_cast<uint32_t>(bits));
-    return groups.empty() ? false : parts(call).divide(groups, whole_numbers(*call.array(1)));
+    double over = 0;
+    if (call.count() > 2) to_real(call[2], over);
+    return groups.empty() ? false : parts(call).divide(groups, whole_numbers(*call.array(1)), static_cast<uint32_t>(over));
 }
 Value way(Call& call) {
     parts(call).go(call.real(0));
@@ -343,7 +345,7 @@ const Function party_functions[] = {
     {"beyond_party_hears", 3, 3, hears},
     {"beyond_party_cells", 3, 3, cells},
     {"beyond_party_window", 0, 3, window},
-    {"beyond_party_divide", 2, 2, divide},
+    {"beyond_party_divide", 2, 3, divide},
     {"beyond_party_way", 1, 1, way},
     {"beyond_party_part", 1, 1, part},
     {"beyond_party_seams", 0, 0, seams},

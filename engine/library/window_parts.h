@@ -9,6 +9,7 @@
 //   - Those who come together end like that, and the seams between them are gone as soon as the way is over
 //   - Whoever has no place beside that of his friends opens out of the nearest corner, or closes into it
 //   - Where somebody slides away from a picture that grows, that one lies below him in its full size from the beginning, so nothing is ever left open
+//   - Whoever walks into what another picture shows, while his own goes on without him, is in that one from then on. Nothing moves for it
 //
 // Everybody has a corner in a picture for all, and as far as that goes his own picture opens there. But nobody's picture jumps across that of somebody else for it.
 //
@@ -57,8 +58,9 @@ public:
 
     // The window has this size, and in each of the cells the game's picture lies there: [pictures - 1][cell], from the corner of that cell. Whatever is on its way is there at once
     void fit(const Size& window, std::vector<std::vector<Pane>> stages);
-    // From now on these are together, and the first of `leads` that is in a group is the one in whose moment that is drawn. True if somebody has to go somewhere for it
-    bool divide(const std::vector<uint32_t>& groups, const std::vector<int>& leads);
+    // From now on these are together, and the first of `leads` that is in a group is the one in whose moment that is drawn. True if somebody has to go somewhere for it.
+    // `over`: a bit for each of those who have gone over into another picture that is there already
+    bool divide(const std::vector<uint32_t>& groups, const std::vector<int>& leads, uint32_t over = 0);
     void go(double done);    // so much of the way is behind them, from 0 to 1. At the end each group is one part
     void clear();            // there is one picture, and nobody remembers another one
 
@@ -89,6 +91,7 @@ private:
         Pane frame, stage;
     };
     void arrive();
+    void go_over(uint32_t over, const std::vector<uint32_t>& groups);
     std::vector<Cell> places_for(const std::vector<uint32_t>& groups, std::vector<Pane>& left_over) const;
     std::vector<WindowPart> ways_to(const std::vector<uint32_t>& groups, const std::vector<int>& leads, const std::vector<Cell>& cells) const;
     static Placing placed(const Pane& part, const Pane& stage);
