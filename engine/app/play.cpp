@@ -411,7 +411,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->picture.set_window(window.width(), window.height());
     engine_->picture.set_whole({window.whole_width(), window.whole_height(), window.game().x, window.game().y});
     const bool holds = this->holds(), waits = engine_->vista.waits();
-    part_ = holds ? ShownPart{} : part;
+    part_ = holds ? ShownPart{false, 1, false, part.waits} : part;
     engine_->hd_view.show_part(part_);
     const bool is_still = program_->window.touch_screen().still;
     engine_->hd_view.keep_still(is_still);

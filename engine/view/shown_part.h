@@ -11,6 +11,7 @@ struct ShownPart {
     bool glides = false;     // some pictures may lie between two steps, from this one on
     double much = 1;         // so much of the way, 1 for all of it
     bool goes_on = false;    // others of the same step come after it
+    double waits = 0;        // for so many seconds longer than a step lasts it may stay, because the player wants fewer pictures
 };
 
 }  // namespace beyond

@@ -79,6 +79,7 @@ private:
     // app/between_steps.cpp
     bool wants_between();
     void set_pace_between();
+    void limit_pictures(int limit);
     ShownPart shown_part() const;
     bool show_between();
     bool show_again();

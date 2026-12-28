@@ -20,7 +20,7 @@ function NovaFirst_HasChosen() {
     var chosen = {
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "TouchOpacity", "TouchSize", "TouchStick"],
-        Display: ["Camera", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
+        Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
         Statistics: ["Send"],
         Together: ["Internet"]

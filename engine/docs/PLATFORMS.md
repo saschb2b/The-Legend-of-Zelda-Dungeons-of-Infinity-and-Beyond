@@ -190,7 +190,7 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 
 `Options > Display > Frame rate` puts it into the upper left corner of the picture. It belongs to the device: `FrameRate` under `[Display]` in `options.ini`, 0 off, 1 on, 2 with details.
 
-- **On** is one number, the pictures that came to the display in the last second. Only new ones count. The game makes 60 a second, and that is all there is on most displays. A faster one shows each of them several times, or with *Smooth motion* also those [between two steps](SYSTEM.md#pictures-between-two-steps): 120 at 120 Hz.
+- **On** is one number, the pictures that came to the display in the last second. Only new ones count. The game makes 60 a second, and that is all there is on most displays. With [a limit](SYSTEM.md#no-more-pictures-than-wanted) there are fewer. A faster one shows each of them several times, or with *Smooth motion* also those [between two steps](SYSTEM.md#pictures-between-two-steps): 120 at 120 Hz.
 - **Details** adds the longest time between two of them in that second, the last two seconds as a line, and what is drawn now: the quality and the pixels of its scene. The line has a stroke for each picture. One that came late, more than half a refresh later than this display wants it (`Clock::late_after`), is orange and higher the longer it took. It leaves the room of the pictures that are missing.
 - Numbers change twice a second. That second is an exact one: the part of a picture at its beginning counts as a part, so an even game says 60 and not 59 and 61 in turns.
 

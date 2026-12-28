@@ -378,6 +378,20 @@ void try_window(TestEngine& test) {
         test.call("NovaWindow_SetSmooth", {wish});
         check(smooth.wish == static_cast<SmoothChoice::Wish>(wish), "NovaWindow_SetSmooth takes " + std::to_string(wish));
     }
+    // How many pictures there are at most
+    check(test.window.limit == 0, "at first there is no limit");
+    for (const int limit : {30, 120, 0}) {
+        test.call("NovaWindow_SetLimit", {limit});
+        check(test.window.limit == limit, "NovaWindow_SetLimit takes " + std::to_string(limit));
+    }
+    struct Rate {
+        double told;
+        int is;
+    };
+    for (const Rate& rate : {Rate{60, 60}, {59, 60}, {59.94, 60}, {50, 50}, {75, 75}, {74, 75}, {90, 90}, {119, 120}, {143, 144}, {143.86, 144}, {144, 144}, {164, 165}, {165, 165}, {239, 240}, {0, 0}}) {
+        test.clock.set_display(rate.told);
+        check_value(test.call("NovaWindow_Rate"), rate.is, "NovaWindow_Rate");
+    }
 }
 
 void try_system(TestEngine& test) {

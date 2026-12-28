@@ -1,5 +1,6 @@
 // The window and the display: GameMaker's window_* and display_*, except those of the GUI. All sizes are in pixels.
 #include <algorithm>
+#include <cmath>
 
 #include "library/engine.h"
 #include "library/library.h"
@@ -65,6 +66,21 @@ Value set_smooth(Call& call) {
     return {};
 }
 
+// So many pictures a second the display shows, 0 if nobody knows. A system says 59 or 143 where it has 59.94 or 143.9. A test does not live by the clock.
+Value rate(Call& call) {
+    const Options& options = call.engine().options;
+    constexpr int kUsual = 60;
+    const double told = !options.counted() ? call.engine().clock.refresh_rate() : options.display > 0 ? options.display : kUsual;
+    const int whole = static_cast<int>(std::lround(told)), next = whole + 1;
+    return next % 5 == 0 || next == 144 ? next : whole;
+}
+
+// NovaWindow_SetLimit(pictures): so many a second at most, 0 for as many as the display shows.
+Value set_limit(Call& call) {
+    call.engine().window.limit = std::max(call.whole(0), 0);
+    return {};
+}
+
 // For each display that shows a part of a rectangle on the desktop: that part, then the whole display, as left, top, right, bottom.
 Value window_get_visible_rects(Call& call) {
     const int left = call.whole(0), top = call.whole(1), right = call.whole(2), bottom = call.whole(3);
@@ -105,6 +121,8 @@ const Function window_functions[] = {
     {"NovaWindow_SetHdr", 2, 2, set_hdr},
     {"NovaWindow_Smooth", 0, 0, smooth},
     {"NovaWindow_SetSmooth", 1, 1, set_smooth},
+    {"NovaWindow_Rate", 0, 0, rate},
+    {"NovaWindow_SetLimit", 1, 1, set_limit},
     {"display_get_width", 0, 0, display_get_width},
     {"display_get_height", 0, 0, display_get_height},
     {"display_reset", 2, 2, do_nothing},
