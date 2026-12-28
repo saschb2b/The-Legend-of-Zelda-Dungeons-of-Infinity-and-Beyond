@@ -299,6 +299,7 @@ void Standing::draw_shades(const Frame& frame) {
         if (stand.is_painted() || stand.blinks || stand.type->kind == ThingType::kCover || !stand.form || stand.cell.width <= 0 || frame.bodies.grows(stand)) continue;
         if (!thins_ || (thins_->of(stand) <= 0 && !thins_->is_beside(static_cast<size_t>(&stand - frame.stands.data())))) draw_body(frame, stand, SolidThings::kSoft);
     }
+    if (broken_.has_glass()) broken_.start(), draw_broken(frame, std::numeric_limits<double>::infinity(), true);
     say(1);
     thins_ = nullptr;
     // The ground around a trunk stays when the tree goes.
@@ -931,10 +932,11 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     if (stand.instance && stand.instance == frame.stage.comes.thing) draw_light_on(frame, stand, flat);
 }
 
-// Pieces of clay, which are in the light of their place like scenery and show the pictures of the pots that they were.
-void Standing::draw_broken(const Frame& frame, double until) {
+// Pieces of clay and bone, which are in the light of their place like scenery and show the pictures of what they were.
+void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
     constexpr float kOwn = 1.2f;  // as the whole ones (thing_types.cpp)
     while (const BrokenDrawing::Run* const run = broken_.take(until)) {
+        if (only_glass && !run->has_glass) continue;
         use(frame, kBodies);
         const Look look(graphics_, shaders_, frame);
         const Lighting::Room& room = frame.lighting.room(run->room->index);
@@ -947,7 +949,7 @@ void Standing::draw_broken(const Frame& frame, double until) {
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
-        broken_.draw(*run, frame.bodies.pots().put(frame.density));
+        broken_.draw(*run, frame.bodies.pots(), look.picture(Props::kBodies), shaders_.have_all(), frame.density);
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();
     }
