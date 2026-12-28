@@ -221,6 +221,7 @@ def crop(image, left, top, width, height, full=2048):
 
 
 H264 = ('-c:v', 'libx264', '-preset', 'slower', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-g', 240, '-sc_threshold', 0)
+DARK = (*H264, '-preset', 'veryslow', '-aq-mode', 3)  # keeps more of what is dark, and that is most of the world
 AV1 = ('-c:v', 'libsvtav1', '-preset', 4, '-svtav1-params', 'tune=0:keyint=600', '-pix_fmt', 'yuv420p10le')
 
 
@@ -380,7 +381,7 @@ def world(names=()):
             films.append(('-phone', tuple(side * 2 // 3 for side in upright(name))))
         first, _, last = steps.partition(':')
         for (kind, size), limit in zip(films, FILMS[name]) if last else []:
-            for codec, ending in ((H264, ''), (AV1, '-av1')):
+            for codec, ending in ((DARK, ''), (AV1, '-av1')):
                 loop_within(f'{target}{kind}{ending}', KEPT / f'world-{name}{kind}-film.mp4', int(last) - int(first), size, limit, codec)
 
 
