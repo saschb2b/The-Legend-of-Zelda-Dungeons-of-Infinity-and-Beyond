@@ -147,7 +147,8 @@ WALKS = {
         RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_2"""),
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
-        +24 down A +48 =playing SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+        +24 down A +48 =playing SELECT +12 up =pause_row_10 A =pause_together_code_together @again B =pause_row_10 A =pause_together_code_together A +14 =playing
+        SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
     'taps-together': (None, MENU, """
         110,146 =together_choose 200,146 =together_couch 365,241 =together_choose 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
