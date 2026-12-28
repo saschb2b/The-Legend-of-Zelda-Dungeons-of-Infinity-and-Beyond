@@ -430,7 +430,7 @@ double Packets::farthest(int except) const {
 
 void Packets::adapt(double trip) {
     // Half a round trip, in sixtieths of a second. Leave a step for a missed packet.
-    const int want = std::clamp(static_cast<int>(std::round(trip * 0.03)) + 1, 2, 12);
+    const int want = std::clamp(static_cast<int>(std::round(trip * 0.03)) + 1, 2, most_ == 2 ? 8 : 12);
     if (want > delay_ || (want < delay_ && now_ >= next_change_)) {
         delay_ += want > delay_ ? 1 : -1;
         next_change_ = now_ + 1;

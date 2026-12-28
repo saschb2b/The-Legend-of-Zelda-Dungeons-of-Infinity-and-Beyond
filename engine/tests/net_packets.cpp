@@ -147,20 +147,21 @@ void several(int guests) {
     }
 }
 
-void delays(int a, int b, int c, int host, int first, int second, int third) {
+void delays(int a, int b, int c, int host, int first, int second, int third, int players = 4) {
     Line lines[4];
     lines[1].latency = a;
     lines[2].latency = b;
     lines[3].latency = c;
     std::unique_ptr<Packets> side[4];
-    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
-    for (int i = 1; i < 4; ++i) {
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0, 1, players);
+    for (int i = 1; i < players; ++i) {
         if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), 0);
-        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0, 1, players);
     }
     for (int tick = 0; tick < 6000; ++tick) {
         for (auto& line : lines) line.tick = tick;
-        for (auto& game : side) {
+        for (int i = 0; i < players; ++i) {
+            auto& game = side[i];
             game->step(tick / 1000.0);
             if (game->wants_game()) game->give_game(Block(42, 0));
             if (game->has_game()) game->take_game();
@@ -168,7 +169,7 @@ void delays(int a, int b, int c, int host, int first, int second, int third) {
         }
     }
     const int want[] = {host, first, second, third};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < players; ++i) {
         check(!side[i]->gone() && side[i]->frame() >= 30, "playing despite delay");
         check_same(side[i]->delay(), want[i], "delay for " + std::to_string(i) + " at " + std::to_string(a * 2) + " ms");
     }
@@ -314,6 +315,7 @@ int main() {
     delays(75, 75, 75, 6, 10, 10, 10);
     delays(20, 40, 75, 6, 7, 8, 8);
     delays(130, 130, 130, 9, 12, 12, 12);
+    delays(130, 0, 0, 8, 8, 0, 0, 2);
     coming_back();
     slow_start();
     first_picture();
