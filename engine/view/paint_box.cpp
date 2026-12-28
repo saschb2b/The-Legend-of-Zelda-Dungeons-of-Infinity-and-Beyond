@@ -44,7 +44,7 @@ constexpr uint32_t kColoursThere[] = {
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
 constexpr uint32_t kSecondRow[] = {0x302E20, 0x445C34, 0x564C62, 0x928A38, 0x17271A, 0x0C160E, 0xCFFFFB, 0xA5C9CC,
-                                      0xDCA42A, 0x2F1C1E, 0xBB8450, 0x84393A, 0x4C302C, 0x9E9B93, 0xBAB7AE};
+                                      0xDCA42A, 0x2F1C1E, 0xBB8450, 0x84393A, 0x4C302C, 0x909092, 0xABAAA9};
 static_assert(std::size(kSecondRow) == PaintBox::kColours - PaintBox::kOfWood);
 constexpr int kWidth = PaintBox::kPerRow * PaintBox::kField, kHeight = PaintBox::kRows * PaintBox::kField;
 // No light but that of lamps gets to the tops of walls, and what a room's relief shows there is darker than its colour (relief_shaders.h).

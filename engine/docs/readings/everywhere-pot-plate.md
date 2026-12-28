@@ -10,8 +10,8 @@
 
 **Colours**
 
-- grey stone `#9e9b93`: all of it, a step paler than most floors and never as light as the pot.
-- paler `#bab7ae`: its worn edge, two thirds of a pixel wide.
+- middle grey `#909092`: all of it, with no hue of its own, so it takes the light of every room. A step paler than most floors and never as light as the pot, also in the light of a window.
+- paler `#abaaa9`: its worn edge, two thirds of a pixel wide.
 - Whatever is darker is shade: its front, its grooves, and a round worn place in the middle, as wide as the foot of the pot. There it stood. One sees that only when the pot is gone.
 
 **The drawing:** middle grey `#a5a5a5`, the same in nine rooms on eight floors; dark all round; a darker row 14; two dark pixels across each corner; a pale arc above and a dark arc below in the middle, which was a boss 8 wide. Here that is the worn place.
