@@ -74,18 +74,17 @@ void test_roots() {
             for (double across = -24; across <= 24; across++) {
                 places++;
                 bool near = false;
-                for (uint32_t i = 4 * wood.first; i < 4 * (wood.first + wood.count); i++) {
-                    const Corner& corner = props.corners[i];
+                for (const Corner& corner : props.corners) {
                     if (corner.z >= 4 && std::hypot(corner.x - trunk.x - across, corner.y - trunk.y + 55) <= 8) near = true;
                 }
                 if (!near) empty++;
             }
-            over += wood.count > 112;
+            over += wood.count > (fine ? 70u : 32u);
         }
     }
     check(places > 5000, "trees of both forest rooms");
-    check_same(empty, 0, "a root close to every rear stop");
-    check_same(over, 0, "at most 112 faces of wood per tree");
+    check_same(empty, 0, "a root or shoot close to every rear stop");
+    check_same(over, 0, "at most 70 faces of wood per tree, 32 in Low");
 }
 
 void test_places() {
