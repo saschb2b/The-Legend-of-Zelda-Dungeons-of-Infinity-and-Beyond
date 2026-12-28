@@ -1,7 +1,7 @@
 """Finds the texts of the scripts in a folder and reads them.
 
 Two layouts are understood:
-  scripts/NAME.gml, objects/OBJECT/EVENT.gml              the game's source, see game/README.md
+  scripts/NAME.gml, objects/OBJECT/EVENT.gml, rooms/ROOM/Create.gml and libraries/*/{scripts,objects}/ (see game/README.md)
   gml_GlobalScript_NAME.gml, gml_Object_OBJECT_EVENT.gml  the names that GameMaker gives to the pieces of code of a game file
 """
 import bisect
@@ -43,8 +43,10 @@ def find(folder):
     """Every text of a folder, always in the same order."""
     found = []
     if (folder / 'scripts').is_dir() or (folder / 'objects').is_dir():
-        found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in sorted((folder / 'scripts').glob('*.gml'))]
-        found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in sorted((folder / 'objects').glob('*/*.gml'))]
+        for root in [folder, *sorted((folder / 'libraries').glob('*'))]:
+            found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in sorted((root / 'scripts').glob('*.gml'))]
+            found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in sorted((root / 'objects').glob('*/*.gml'))]
+        found += [Text(p, p.relative_to(folder).as_posix(), 'room', p.parent.name, p.stem) for p in sorted((folder / 'rooms').glob('*/*.gml'))]
     else:
         for path in sorted(folder.glob('gml_*.gml')):
             event = OBJECT_CODE.match(path.stem)

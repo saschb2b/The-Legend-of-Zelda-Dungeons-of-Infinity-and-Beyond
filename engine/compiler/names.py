@@ -138,6 +138,8 @@ for line in '''
     B busy can_undo carried
     R better drawing longest picture_time rate shader_time slowest
     T by code last_end verdict
+    T longMessage
+    R pos_accel_x pos_accel_y pos_accel_z rot_vel_x rot_vel_y rot_vel_z
     A __source_gamepad
     S __source_keyboard
     ? Inventory_ItemData Inventory_SlotIndexEquiped gamepad keyboard

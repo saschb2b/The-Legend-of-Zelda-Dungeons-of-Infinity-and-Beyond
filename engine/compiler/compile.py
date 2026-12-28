@@ -24,8 +24,8 @@ from parts import UNDEFINED, depend
 from words import Words
 
 
-# Input and XZip by other authors. They are not in game/, apart from Input's settings, so the interpreter runs them out of the game file.
-LIBRARIES = ['input_*', '__input_*', 'xzip_*', 'file_list', 'file_move', 'filename_is_dir']
+# The archive library still comes from the game file.
+LIBRARIES = ['xzip_*', 'file_list', 'file_move', 'filename_is_dir']
 
 
 def analyse(scripts, names, trouble, words=None):
