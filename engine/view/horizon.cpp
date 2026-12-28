@@ -544,7 +544,7 @@ void Horizon::add_land(const RoomModels& rooms) {
     const auto index_of = [](const std::vector<double>& of, double line) { return static_cast<size_t>(std::lower_bound(of.begin(), of.end(), line) - of.begin()); };
     for (const Room& room : rooms_) {
         if (forest_) break;
-        constexpr double kUnder = static_cast<double>(kLowerFloor) - 12;
+        constexpr double kUnder = static_cast<double>(kLowerFloor) - 12, kSunk = 5;  // Its sides end below the grass, or they were a dark line behind it.
         const size_t before = corners.size(), left = index_of(columns, room.left), right = index_of(columns, room.right), top = index_of(rows, room.top), bottom = index_of(rows, room.bottom);
         double high = kUnder;
         const auto put = [&](double x, double y, double z, double across, double down) {
@@ -554,8 +554,8 @@ void Horizon::add_land(const RoomModels& rooms) {
         const auto side = [&](size_t column, size_t row, size_t next_column, size_t next_row, double across, double down) {
             const double x = columns[column], y = rows[row], next_x = columns[next_column], next_y = rows[next_row];
             if (away((x + next_x) / 2 - across, (y + next_y) / 2 - down) <= 0) return;  // The next room begins there.
-            put(x, y, at(column, row).z, across, down);
-            put(next_x, next_y, at(next_column, next_row).z, across, down);
+            put(x, y, at(column, row).z - kSunk, across, down);
+            put(next_x, next_y, at(next_column, next_row).z - kSunk, across, down);
             put(next_x, next_y, kUnder, across, down);
             put(x, y, kUnder, across, down);
         };
