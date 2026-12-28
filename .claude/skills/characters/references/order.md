@@ -71,6 +71,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "her shoulder and arm joints still seem a bit stiff" | arms hung on the ribs instead of on collarbones, elbows locked, and everything started and stopped in the same picture |
 | "from above it's a triangle" | the sections of the lower face got narrower, but not shorter |
 | "too big" | 4.5 heads where the game has 3 |
+| "she's floating a little bit" | from the near camera her soles were 1.4 pixels above the line at which shadow and reflection begin ([the row about it](into-the-game.md)) |
 | "the lamp on that rod looks weird" | a thing with no place on the body, held by nothing |
 | "every character needs a unique place for such objects" | the usual belt with pouches, on everybody |
 

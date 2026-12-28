@@ -61,8 +61,9 @@ private:
     bool find_cell(Stand& stand, const Graphics::Extent& extent);
     HeroFigure* own_of(const Stand& stand);  // or nullptr
     void find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const;
-    static void cut_at_doorway(Stand& stand, bool from_behind);  // once he is painted
-    static void cut_to(Stand& stand, const Area& window);
+    float feet_of(const Stand& stand) const;  // the row with the middle between his feet
+    void cut_at_doorway(Stand& stand, bool from_behind) const;  // once he is painted
+    void cut_to(Stand& stand, const Area& window) const;
     int fine_for(const std::vector<Stand>& stands, const TiltedCamera& camera, float dense);
     void fit(int fine, int count);
     // Whether something has to be drawn there, or else its picture is there already.
@@ -78,6 +79,7 @@ private:
     int x_ = 0, y_ = 0, high_ = 0;  // where the next cell goes, and how high this row of them is
     KeptCells kept_;                // what lies in them
     std::array<HeroFigure, Heroes::kMost> own_;
+    float steep_ = 1;  // how steeply the eye looks down at them, 1 for the game's own
     int wide_ = kWidth, tall_ = kHeight, fine_ = 0;
     std::vector<Vertex> corners_, changed_;  // of all cells, on the page, and of those with another picture than before
     Colour shade_{-1, -1, -1};      // of the lines, as they are there
