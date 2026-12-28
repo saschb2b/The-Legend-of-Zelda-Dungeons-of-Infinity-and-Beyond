@@ -50,7 +50,7 @@ private:
         paint.fibres = fibres;
         return paint;
     }
-    double dice(double place, int which) const { return chance(static_cast<int>(std::floor(place)) + static_cast<int>(run_.side) * 977, static_cast<int>(site_.dice % 4093), which); }
+    double dice(double place, int which) const { return chance(static_cast<int>(std::floor(place)) + (static_cast<int>(run_.side) + (run_.between ? 4 : 0)) * 977, static_cast<int>(site_.dice % 4093), which); }
     void field(double from, double to) const;
     void boards(double low, double high, double tall, double out, double leans, const std::vector<double>& places, PaintBox::Colour colour, double light) const;
     void post(double place) const;
@@ -135,7 +135,7 @@ void HouseWall::brace(double place, int side) const {
 }
 
 // How far it stands from this wall, or below 0 where it is behind that
-double HouseWall::before(const Vector& fire) const { return is_north() ? fire.y - run_.at : run_.side == WallFrame::kWest ? fire.x - run_.at : run_.at - fire.x; }
+double HouseWall::before(const Vector& fire) const { return run_.out() * ((run_.is_across() ? fire.y : fire.x) - run_.at); }
 
 // And its colour lies on them. `place(across, z)` says where a flat part of the roof is, from its left end to its right one, and `much` how much of that light it gets. A hearth is open to
 // the south, so it shines on the walls at its sides further down there, and on the one behind it with what comes back from the room.
@@ -144,7 +144,7 @@ void HouseWall::sheen(double low, double high, double much, Place&& place) const
     constexpr double kWide = 122, kOver = 34, kHigh = 122, kFar = 112, kStrong = 0.50, kInto = 44, kBack = 0.55;  // brightest so high over the plate, and nothing that much further up
     constexpr double kAllOfIt = 4;  // It does not get weaker with the height as the light on a body does.
     for (const Vector& fire : site_.hearths) {
-        const double middle = is_north() ? fire.x : fire.y + kInto, strong = much * kStrong * (is_north() ? kBack : 1) * (1 - before(fire) / kFar), until = std::min(high, kRoof + kOver + kHigh);
+        const double middle = run_.is_across() ? fire.x : fire.y + kInto, strong = much * kStrong * (is_north() ? kBack : 1) * (1 - before(fire) / kFar), until = std::min(high, kRoof + kOver + kHigh);
         const auto aside = [&](double across, double z) { return (right_of(place(across, z).x) - middle) / kWide; };
         if (before(fire) <= 0 || strong < 0.01 || low >= until || std::min(std::fabs(aside(0, low)), std::fabs(aside(1, low))) >= 1) continue;
         Paint light = painted(PaintBox::kEmber, Matter::kShade, strong, 1);
@@ -285,10 +285,10 @@ void HouseWall::mantel(const Vector& fire) const {
 // What these people have hung from the plate
 void HouseWall::hang() const {
     constexpr double kBeside = 5;
-    const double begins = (run_.side == WallFrame::kNorth ? site_.walls.x() : site_.walls.y()) + kRim * kTile;
+    const double begins = (run_.is_across() ? site_.walls.x() : site_.walls.y()) + kRim * kTile;
     for (const HouseRoom::Store& store : house_room(site_.room).stores) {
         const double place = begins + store.at;
-        if (store.at <= 0 || store.side != run_.side || place < run_.from + kBeside || place > run_.to - kBeside) continue;
+        if (store.at <= 0 || store.side != run_.side || store.between != run_.between || place < run_.from + kBeside || place > run_.to - kBeside) continue;
         hang_stores(at(1), store.kind, {right_of(place), 2.4, kPlate + 1.4}, dice(place, 54), site_.fine);
     }
 }
@@ -353,17 +353,38 @@ void HouseWall::build() const {
     warm(first);
 }
 
+// Whoever stands in a house has walls on all four sides. From above one looks into it over that in the south.
+std::vector<Run> runs_of(const StoreySite& site) { return site.walls.is_around() ? find_runs_around(site.walls) : site.runs; }
+
+UpperStorey::Stand stands(const StoreySite& site) {
+    UpperStorey::Stand stand{runs_of(site), {}, {}};
+    // An eye behind one of them sees nothing of that, not even a post in its corner.
+    for (size_t i = 0; i < stand.runs.size() && site.walls.is_around(); i++) stand.of_part.push_back(i);
+    return stand;
+}
+
 // One wall after the other
 bool raise(const StoreySite& site, int part, std::vector<Corner>& to) {
-    const size_t at = static_cast<size_t>(part), count = site.runs.size();
-    if (at < count) HouseWall(site, site.runs[at], to).build();
-    return at + 1 < count;
+    const std::vector<Run> runs = runs_of(site);
+    const size_t at = static_cast<size_t>(part);
+    if (at < runs.size()) HouseWall(site, runs[at], to).build();
+    return at + 1 < runs.size();
+}
+
+// The sill goes down along the ends of the walls.
+void edges(const StoreySite& site, std::vector<Corner>& to) {
+    Modeller::Paint oak = painted(kOak, Matter::kWood, 1.25 * kOfOak, 1);
+    oak.fibres = Modeller::kAlongSecond;
+    edge_with_beams(site, oak, to);
 }
 
 constexpr Hall make_hall() {
     Hall hall;
     hall.surround = lay_slabs;
+    hall.closes = true;
+    hall.stands = stands;
     hall.raise = raise;
+    hall.edges = edges;
     hall.back = {0.012f, 0.007f, 0.004f};
     return hall;
 }

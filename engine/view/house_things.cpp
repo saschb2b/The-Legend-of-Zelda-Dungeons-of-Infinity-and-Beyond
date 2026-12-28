@@ -26,13 +26,19 @@ Paint wood(Box::Colour colour, double light = 1) { return painted(colour, Matter
 Paint cloth(Box::Colour colour, double light = 1) { return painted(colour, Matter::kCloth, light, 0.9); }
 Paint iron() { return painted(Box::kDarkIron, Matter::kIron, 1, 0.9); }
 
-// Cloth that hangs from one line and moves out to another one below it, in folds that run down. `wide(below)` gives its two ends at each height.
-template <typename Wide>
-void hang_cloth(Modeller& to, bool fine, double high, double low, double out, double deep, double folds, double begins, const Paint& paint, Wide&& wide) {
-    to.surface(fine ? 20 : 9, fine ? 10 : 4, paint, [&](double across, double below) {
-        const Dot ends = wide(below);
-        const double wave = std::sin(begins + across * 2 * kPi * folds + 0.7 * std::sin(below * 4 + begins));
-        return Vector{ends.x + (ends.y - ends.x) * across, high + (low - high) * below + (below > 0.99 ? 0.35 * wave : 0), out + deep * (0.35 + 0.65 * below) * wave};
+// One side of a cloak. It hangs in folds, round in front and narrow where two of them meet, which get deeper on their way down, and little light gets between them.
+// `ends(below)` gives its open edge, which stands out, and at each height the other one, which lies at the wall.
+template <typename Ends>
+void hang_side(Modeller& to, bool fine, double high, double low, const Paint& paint, Ends&& ends) {
+    constexpr double kFolds = 1.5, kOut = 1.0, kDeep = 2.5, kDark = 0.58;
+    const int columns = fine ? 18 : 7, rows = fine ? 9 : 4;
+    to.lit_surface(columns, rows, paint, false, [&](int column, int row) {
+        const double below = static_cast<double>(row) / rows;
+        const Dot here = ends(below);
+        const bool is_left = here.y < here.x;
+        const double across = static_cast<double>(column) / columns, inward = is_left ? 1 - across : across;
+        const double fold = std::fabs(std::sin(kPi * (0.5 + inward * kFolds + (is_left ? 0.07 : -0.05) * (1 - inward) * std::sin(below * 5)))), much = 0.30 + 0.70 * below;
+        return Modeller::Lit{{here.x + (here.y - here.x) * inward, high + (low - high) * below + (row == rows ? 0.5 * (1 - fold) : 0), kOut + kDeep * much * fold}, 1 - kDark * (0.55 + 0.45 * below) * (1 - fold)};
     });
 }
 
@@ -48,21 +54,25 @@ void add_cloak(Modeller& to, bool fine) {
         const double shoulder = std::min(below / 0.22, 1.0), wide = 1.2 + 3.7 * std::sin(shoulder * kPi / 2) + 0.9 * below;
         return Dot{kPeg - wide * 1.02, kPeg + wide * 0.94};
     };
-    hang_cloth(to, fine, kHigh, kLow, 2.0, 0.95, 2.6, 0.6, cloth(Box::kMossyStone, 1.25), sides);
     // Its lining shows where it falls open, and its hood lies on it.
-    hang_cloth(to, fine, kHigh + 7, kLow - 0.4, 2.7, 0.25, 0.8, 2.0, cloth(Box::kOchre, 0.55), [&](double below) { return Dot{kPeg + 0.5 - 0.3 * below, kPeg + 1.0 + 1.1 * below}; });
-    to.surface(fine ? 10 : 6, fine ? 8 : 4, cloth(Box::kMossyStone, 1.45), [&](double across, double below) {
-        const double angle = kPi * (across - 0.5), wide = (0.9 + 2.5 * std::sin(std::min(below * 1.25, 1.0) * kPi / 2)) * (1 - 0.35 * below * below);
-        return Vector{kPeg + wide * std::sin(angle), kHigh - 0.3 + 8.2 * below, 2.0 + (1.2 + 1.2 * std::sin(below * kPi)) * std::cos(angle)};
+    to.surface(1, 2, cloth(Box::kOchre, 0.42), [&](double across, double below) { return Vector{kPeg - 2.2 + 4.8 * across, kHigh + 5 + (kLow - kHigh - 6) * below, 1.0}; });
+    const Paint loden = cloth(Box::kMossyStone, 1.30);
+    hang_side(to, fine, kHigh, kLow - 0.5, loden, [&](double below) { return Dot{kPeg - 0.1 - 1.0 * below, sides(below).x}; });
+    hang_side(to, fine, kHigh, kLow, loden, [&](double below) { return Dot{kPeg + 0.2 + 1.3 * below, sides(below).y}; });
+    const int around = fine ? 12 : 6, long_way = fine ? 8 : 4;
+    to.lit_surface(around, long_way, cloth(Box::kMossyStone, 1.45), false, [&](int column, int row) {
+        const double below = static_cast<double>(row) / long_way, angle = kPi * (static_cast<double>(column) / around - 0.5);
+        const double wide = (0.9 + 2.7 * std::sin(std::min(below * 1.25, 1.0) * kPi / 2)) * (1 - 0.45 * below * below);
+        return Modeller::Lit{{kPeg + wide * std::sin(angle), kHigh - 0.3 + 8.6 * below, 1.6 + (1.4 + 2.0 * std::sin(below * kPi)) * std::cos(angle)}, 0.62 + 0.38 * std::cos(angle) - 0.25 * below * below};
     });
     peg(kPeg);
     // The hat hangs by its crown, so one sees it from above.
     peg(6.4);
     constexpr double kHatX = 6.3, kHatY = kBoard + 4.4;
     const Paint straw = painted(Box::kStrawInside, Matter::kCloth, 0.80, 1);
-    const int around = fine ? 22 : 12;
+    const int brim = fine ? 22 : 12;
     const auto ring = [&](double outer, double z_outer, double inner, double z_inner, const Paint& paint) {
-        to.surface(around, 1, paint, [&](double across, double below) {
+        to.surface(brim, 1, paint, [&](double across, double below) {
             const double angle = 2 * kPi * across, part = below < 0.5 ? inner : outer, z = below < 0.5 ? z_inner : z_outer;
             const double bent = part > 3 ? 0.45 * std::sin(2 * angle + 0.6) : 0;
             return Vector{kHatX - part * std::sin(angle), kHatY + part * 0.96 * std::cos(angle), z + bent};

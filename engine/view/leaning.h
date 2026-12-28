@@ -33,12 +33,13 @@ struct Leaning {
     // Where something is then
     Point at(double x, double y, double z) const {
         if (much <= 0) return {x, y, z};
-        const auto goes = [](double past) { return std::clamp(past / kBefore + 1, 0.0, 1.0) * std::clamp((kEnds - past) / kSoft, 0.0, 1.0); };
-        const double across = goes(x - east) - goes(west - x), down = goes(y - south) - goes(north - y);
+        const double across = goes(x - east) - goes(west - x), down = goes_down(y);
         const double up = std::max(z - foot, 0.0), low = std::min(up, high()), over = up - low, turned = kFlat * much;
         return {x + across * back(z), y + down * back(z), z + (std::cos(turned) - 1) * over * std::max(std::fabs(across), std::fabs(down))};
     }
     double high() const { return static_cast<double>(kWallHeight) - foot; }
+    // Which way what stands in that row leans, and how much of all that: from -1, to the north, to 1
+    double goes_down(double y) const { return goes(y - south) - goes(north - y); }
 
     // So far something is behind the nearest of these faces. Behind a corner is only what is behind both of its own.
     double beyond(double x, double y) const {
@@ -47,16 +48,24 @@ struct Leaning {
     }
     // The column over which an eye is. Where these lean back, all of them are before it, also what stands on them.
     double between(double x) const { return much > 0 && west < east ? std::clamp(x, west, east) : x; }
+    // So far behind its foot a wall that leans that much is up there
+    double reach(double leans, double up) const {
+        const double low = std::min(up, high());
+        return kBack * leans * low + std::tan(kFlat * leans) * (up - low);
+    }
     // How far they have to lean at least, so that what is so far behind their faces and so high over their feet is before them again
     double needed(double beyond, double up) const {
         if (beyond <= 0 || up <= 0) return 0;
         double from = 0, to = 1;
         for (int i = 0; i < 9; i++) {
-            const double middle = (from + to) / 2, low = std::min(up, high()), reaches = kBack * middle * low + std::tan(kFlat * middle) * (up - low);
-            (reaches < beyond ? from : to) = middle;
+            const double middle = (from + to) / 2;
+            (reach(middle, up) < beyond ? from : to) = middle;
         }
         return to;
     }
+
+private:
+    static double goes(double past) { return std::clamp(past / kBefore + 1, 0.0, 1.0) * std::clamp((kEnds - past) / kSoft, 0.0, 1.0); }
 };
 
 // The same for the corners of what stands in the rooms. Without these numbers everything stays where it is.

@@ -367,7 +367,8 @@ void Standing::draw_on_walls(const Frame& frame) {
 // room goes out with it: the next room would cut that off along a line. Only the pale ledge that goes down the ends of the walls stays, as the edge of the room does.
 void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
     const bool masses = what == kMasses, lies = what == kLyingThere;
-    const double eye = frame.camera.leaning().between(static_cast<double>(frame.camera.eye().x));
+    const TiltedCamera::Way over = frame.camera.eye();
+    const UpperStorey::Eye eye(frame.camera.leaning(), static_cast<double>(over.x), static_cast<double>(over.y), static_cast<double>(over.z));
     rooms_.each([&](const RoomModel& room) {
         const UpperStorey& storey = room.storey;
         const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;

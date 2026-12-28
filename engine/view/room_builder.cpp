@@ -458,7 +458,7 @@ void RoomBuilder::read_tiles() {
     model_->grid.is_seen_beside = is_seen_beside_;
     const Hall* const around = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
     if (model_->grid.wall_kind == kLastWalls) model_->grid.over = CellGrid::kSky;  // The last floor hangs among the stars.
-    else if (around && around->raise) model_->grid.over = CellGrid::kStorey;
+    else if (around && around->raise) model_->grid.over = around->closes ? CellGrid::kRoof : CellGrid::kStorey;
     if (model_->around) model_->waters = waters_of(model_->grid);
     find_roof(tiles);
     model_->hangings = std::move(cells_.hangings);
@@ -731,8 +731,8 @@ StoreySite RoomBuilder::site_of_storey() const {
     const bool broken = model.hall && model.hall->is_broken;
     std::vector<Mark> marks;
     const auto mark = [&](WallFrame::Side side, double x, double y, Mark::What what) {
-        const bool north = side == WallFrame::kNorth;
-        marks.push_back({side, north ? x : y, north ? y : x, what});
+        const bool across = side == WallFrame::kNorth || (side == WallFrame::kSouth && model.hall && model.hall->closes);
+        marks.push_back({side, across ? x : y, across ? y : x, what});
     };
     for (const RoomWindow& window : model.windows.all) {
         if (window.style == RoomWindow::kBreach) continue;

@@ -5,6 +5,7 @@
 #include <iterator>
 #include <numeric>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/modeller.h"
 #include "view/prop_builder.h"
@@ -117,12 +118,12 @@ void Trim::sill() {
     });
 }
 
-// Heavy linen, pushed to one side of the window on a rod of ash, and tied there. It hangs in three deep folds, and a band runs along its lower end.
+// Heavy linen, pushed to one side of the window on a rod of ash, and tied there. It hangs in three deep folds down to the sill, and a band runs along its lower end.
 void Trim::cloth(int side, PaintBox::Colour colour, PaintBox::Colour stripe) {
     constexpr double kRod = 0.9, kOut = 3.4, kFolds = 3;
-    const double high = -tall_ - kFrame - kRod, wide = half_ + kFrame + 1.0, low = tall_ + kFrame + 5.0;
+    const double high = -tall_ - kFrame - kRod, wide = half_ + kFrame + 1.0, low = tall_ + kFrame - 1.8;
     const double outer = side * (wide - 0.4), inner = side * (half_ - 4.6);
-    shade(std::min(outer, inner) - (side < 0 ? 2 : 0), high + 8, std::max(outer, inner) + (side < 0 ? 0 : 3), low + 4, 0.45);
+    shade(std::min(outer, inner) - (side < 0 ? 2 : 0), high + 8, std::max(outer, inner) + (side < 0 ? 0 : 3), low, 0.45);
     for (const int end : {-1, 1}) to_.block({end * (wide - 1.4) - 0.7, high - 1.0, 0}, {end * (wide - 1.4) + 0.7, high + 1.0, kOut + 0.3}, 0.25, oak(PaintBox::kUmber, 1));
     to_.rod({{{-wide - 0.6, high, kOut}, 0.62}, {{0, high + 0.12, kOut}, 0.6}, {{wide + 0.6, high, kOut}, 0.62}}, oak(PaintBox::kHoney, 0.62));
     for (const int end : {-1, 1}) to_.ball({end * (wide + 1.0), high, kOut}, {1.0, 0.95, 0.95}, oak(PaintBox::kUmber, 1));
@@ -201,7 +202,8 @@ void trim_windows(PropBuilder& to, const RoomWindows& windows, const HouseRoom& 
     for (const RoomWindow& window : windows.all) {
         const HouseRoom::AtWindow has = which < HouseRoom::kWindows ? home.windows[which] : HouseRoom::AtWindow{};
         which++;
-        if (window.style != RoomWindow::kLattice || window.side == WallFrame::kSouth) continue;
+        // From above one sees no more of a wall in the south than its top.
+        if (window.style != RoomWindow::kLattice || (window.side == WallFrame::kSouth && !AllAround::is_on())) continue;
         std::vector<Corner> corners;
         Trim trim(space_at(window), body_of(window.style), home.room * 7 + which, to.is_fine(), corners);
         trim.frame();
