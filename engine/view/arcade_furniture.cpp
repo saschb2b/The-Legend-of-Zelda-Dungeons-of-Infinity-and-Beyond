@@ -71,6 +71,7 @@ void add_dance_stage(Joinery& make) {
     }
     make.foot(40, -13, 40.6, 13);
     make.back(0.4, 79.6, kBack, 46);
+    make.vents(40, kBack, 30);
 
     // Between them the screen, and its front below it with one more tube
     constexpr double kLeft = 13.8, kRight = 66.2, kWide = kRight - kLeft;
@@ -142,7 +143,7 @@ void add_table(Joinery& make, const Table& table) {
     top.show(picture, glass);
     top.plate(oval(middle, table.glass_wide, table.glass_deep, dots), middle, 0.4, 0.6, 0.1, running(picture), 0.8);
     make.foot(table.column, table.y, wide * 0.9, table.deep * 0.9, true);
-    make.back(table.column - wide * 0.8, table.column + wide * 0.8, table.y - table.deep * 0.6, high - 0.4);
+    make.shade(table.column - wide * 0.8, table.column + wide * 0.8, table.y - table.deep * 0.6, high - 0.4);
 }
 
 void add_round_table(Joinery& make) {
@@ -164,7 +165,7 @@ void add_stool(Joinery& make) {
     room.turned(6, -4.4, {{4.4, 6.4}, {5, 6.8}, {5, 7.6}, {4.7, 7.8}}, brass(), 0.86);
     room.turned(6, -4.4, {{5, 7.6}, {5.5, 8.6}, {5.2, 9.8}, {3.6, 10.6}, {1.6, 10.8}, {0, 10.6}}, pixel(6, 3, kLeather), 0.86);
     make.foot(6, -4.4, 5, 4.4, true);
-    make.back(2, 10, -7, 9.6);
+    make.shade(2, 10, -7, 9.6);
 }
 
 // Leather with nails of brass. One sees it from behind.
@@ -188,7 +189,7 @@ void add_racer_seat(Joinery& make) {
     }
     back.rod({{{1.6, 0.6, -0.8}, 1}, {{16.4, 0.6, -0.8}, 1}}, light);
     make.foot(10, -7.6, 9, 6.6, true);
-    make.back(2, 18, -7, 22);
+    make.shade(2, 18, -7, 22);
 }
 
 // --- What one can win ------------------------------------------------------------------------------------------------

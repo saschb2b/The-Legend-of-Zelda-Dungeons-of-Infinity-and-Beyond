@@ -8,6 +8,7 @@ namespace beyond {
 
 namespace {
 constexpr int kAcross = 128, kPixels = kTile * kTile;  // pictures side by side, and pixels of one
+constexpr uint32_t kHides = 128;                       // from here on a pixel hides what is below it
 
 // Where in its picture a pixel of a tile is. Turned clockwise after mirroring: the lower left corner comes to the top left.
 struct Lying {
@@ -56,7 +57,7 @@ void TilePictures::read(Graphics& graphics, const TileSet& set) {
     for (int at = 0; at < count * kPixels; at++) {
         const int picture = at / kPixels, x = picture % kAcross * kTile + at % kTile, y = picture / kAcross * kTile + at % kPixels / kTile;
         const uint8_t* const from = &all[static_cast<size_t>((y * kAcross * kTile + x) * 4)];
-        pixels_[static_cast<size_t>(at)] = from[3] < 128 ? 0 : static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16 | from[3] << 24);
+        pixels_[static_cast<size_t>(at)] = from[3] == 0 ? 0 : static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16 | from[3] << 24);
     }
 }
 
@@ -70,15 +71,17 @@ void TilePictures::read(const Pixels& sheet, int columns) {
         for (int at = 0; at < kPixels; at++) {
             const int x = tile % columns * kTile + at % kTile, y = tile / columns * kTile + at / kTile;
             const uint8_t* const from = &sheet.rgba[static_cast<size_t>((y * sheet.width + x) * 4)];
-            pixels_.push_back(from[3] < 128 ? 0 : static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16 | from[3] << 24));
+            pixels_.push_back(from[3] == 0 ? 0 : static_cast<uint32_t>(from[0] | from[1] << 8 | from[2] << 16 | from[3] << 24));
         }
     }
 }
 
-bool TilePictures::has(uint32_t tile, int x, int y) const {
+uint32_t TilePictures::pixel(uint32_t tile, int x, int y) const {
     const uint32_t number = tile & kTileNumber;
-    return number != 0 && number < order_.size() && pixels_[static_cast<size_t>(order_[number]) * kPixels + static_cast<size_t>(Lying(tile).at(x, y))] != 0;
+    return number == 0 || number >= order_.size() ? 0 : pixels_[static_cast<size_t>(order_[number]) * kPixels + static_cast<size_t>(Lying(tile).at(x, y))];
 }
+
+bool TilePictures::has(uint32_t tile, int x, int y) const { return pixel(tile, x, y) >> 24 >= kHides; }
 
 void TilePictures::lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, uint8_t* hands, uint8_t* maps, size_t stride) const {
     const uint32_t number = tile & kTileNumber;
@@ -88,7 +91,7 @@ void TilePictures::lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, u
     for (int y = 0; y < kTile; y++) {
         for (int x = 0; x < kTile; x++) {
             const uint32_t pixel = from[lying.at(x, y)];
-            if (!pixel) continue;
+            if (pixel >> 24 < kHides) continue;
             const size_t place = static_cast<size_t>(y) * stride + static_cast<size_t>(x);
             to[place] = pixel;
             maps[place] = map;

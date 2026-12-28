@@ -42,6 +42,7 @@ struct HeightMap {
     enum Sort { kRelief, kBodies, kPlants };
     void add(const Corner* corners, size_t quads, Sort sort, const Props* props = nullptr);  // that these bodies belong to
     void add_floor(const Corner* corners, size_t quads, const CellGrid& grid);  // level parts of the upper floor, over the lower one
+    void add_walls(const Walls& walls);                  // all of these, also where one sees nothing of them
     void add_feet(const Corner* corners, size_t quads);  // those of Props::kFeetLower and kFeetUpper
     void add_tops(const Walls& walls);                   // of high ones, behind their faces
     void take_in(const HeightMap& other);                // as much of another one, whose floor is the same, as lies within this one

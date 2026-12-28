@@ -124,7 +124,7 @@ void Wings::choose_goal(Insect& one, const Now& now) {
         one.goal_y = one.y + dice_.around(0, kFar * 0.7f);
         const bool is_low = rooms_.is_low(one.goal_x, one.goal_y);
         one.wants_rest = rooms_.matter_at(one.goal_x, one.goal_y, is_low) == Matter::kGrass && dice_.roll() < 0.6f;
-        const bool is_near = now.has_link && std::hypot(one.goal_x - now.link_x, one.goal_y - now.link_y) < kNear;
+        const bool is_near = now.heroes.is_near(static_cast<double>(one.goal_x), static_cast<double>(one.goal_y), static_cast<double>(kNear));
         if (rooms_.has_floor(one.goal_x, one.goal_y) && !is_near && (one.wants_rest || i > kTries / 2)) break;
     }
     one.goal_z = one.wants_rest ? 5.0f : dice_.between(9, 24);
@@ -133,14 +133,15 @@ void Wings::choose_goal(Insect& one, const Now& now) {
 // Never straight. A butterfly flutters from one place to the next, rests there, and leaves when somebody comes. A moth reels.
 void Wings::fly(Insect& one, const Now& now) {
     constexpr float kNear = 26, kThere = 3;
-    const float away_x = one.x - now.link_x, away_y = one.y - now.link_y, link = std::hypot(away_x, away_y);
-    const bool flees = !one.is_moth && now.has_link && link < kNear;
+    const Heroes::Place* const hero = one.is_moth ? nullptr : now.heroes.nearest(static_cast<double>(one.x), static_cast<double>(one.y));
+    const float away_x = hero ? one.x - static_cast<float>(hero->x) : 0, away_y = hero ? one.y - static_cast<float>(hero->y) : 0, away = std::hypot(away_x, away_y);
+    const bool flees = hero && away < kNear;
     if (flees) {
         constexpr float kFlees = 48;
         one.rests = 0;
         one.wants_rest = false;
-        one.goal_x = one.x + away_x / std::max(link, 1.0f) * kFlees;
-        one.goal_y = one.y + away_y / std::max(link, 1.0f) * kFlees;
+        one.goal_x = one.x + away_x / std::max(away, 1.0f) * kFlees;
+        one.goal_y = one.y + away_y / std::max(away, 1.0f) * kFlees;
         one.goal_z = 22;
     }
     if (one.rests > 0) {

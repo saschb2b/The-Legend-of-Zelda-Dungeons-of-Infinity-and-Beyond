@@ -2,6 +2,7 @@
 // what of the game leaves it softly.
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "view/hd_view.h"
 #include "view/read.h"
@@ -9,28 +10,34 @@
 
 namespace beyond {
 
-// Where the finished picture of the game lies. Before its script has said so that is where one expects it, or the middle. What it says counts from its own part of
-// the window, and on a phone that may have been another one in the last picture.
+bool HdView::is_told() const { return !told_in_ || (told_in_->width == picture_.whole().width && told_in_->height == picture_.whole().height); }
+
+// Where the finished picture of the game lies. Before its script has said so for this window that is where one expects it, or the middle. What it says counts from
+// its own part of the window, and on a phone that may have been another one in the last picture.
 Placing HdView::placing(const Size& shown) const {
+    if (travel_) return travel_->now;
     Instance* const renderer = world_.first(things_.renderer());
     const auto told = [&](Name name) { return read_whole(renderer ? renderer->find(name) : nullptr, -1); };
     const Picture::Whole& whole = picture_.whole();
     const Size window{whole.width, whole.height};
     const Picture::Whole& from = told_in_ ? *told_in_ : whole;
-    if (told(shown_width_) > 0 && told(shown_left_) >= 0) return {window, from.left + told(shown_left_), from.top + told(shown_top_), shown};
+    if (is_told() && told(shown_width_) > 0 && told(shown_left_) >= 0) return {window, from.left + told(shown_left_), from.top + told(shown_top_), shown};
     if (expected_.left >= 0 && expected_.window == window && expected_.shown == shown) return expected_;
     return {window, whole.left + std::max(picture_.window_width() - shown.width, 0) / 2, whole.top + std::max(picture_.window_height() - shown.height, 0) / 2, shown};
 }
 
 // What the window shows around the game's picture. Like the quality that comes and goes while nobody can act, or with another window. While somebody pulls at
-// its edges it stays as it is: each time it is another one there are new canvases.
+// its edges it stays as it is: each time it is another one there are new canvases, and until then all is black where the camera has not looked. A phone is
+// turned once.
 TiltedCamera::Sides HdView::beside(const Size& shown) {
     constexpr int kSteady = 12;  // pictures
     const Size window{picture_.whole().width, picture_.whole().height};
-    unchanged_ = !on_ ? kSteady : window != window_size_ ? 0 : std::min(unchanged_ + 1, kSteady + 1);
+    unchanged_ = std::exchange(is_settled_, false) || !on_ || was_turned(window_size_, window) ? kSteady : window != window_size_ ? 0 : std::min(unchanged_ + 1, kSteady + 1);
     window_size_ = window;
-    if (choice.on() && unchanged_ < kSteady) return scene_.camera.sides();
-    const TiltedCamera::Sides more = sides_of(placing(shown), fitting_.scene);
+    if (from_behind_) return {};  // whose picture is as wide as the window
+    if (choice.on() && unchanged_ < kSteady && !travel_) return scene_.camera.sides();
+    TiltedCamera::Sides more = sides_of(placing(shown), fitting_.scene);
+    if (travel_) more = more.with(sides_of(travel_->from, fitting_.scene)).with(sides_of(travel_->to, fitting_.scene));
     if (!choice.on() || is_black() || unchanged_ == kSteady) shows_around_ = wants_around();
     shows_around_ = shows_around_ && has_room_for(more);
     return shows_around_ ? more : TiltedCamera::Sides();
@@ -53,6 +60,7 @@ bool HdView::has_room_for(const TiltedCamera::Sides& more) const {
 
 // The camera shows so much more around the game's picture. True if other canvases are needed for that.
 bool HdView::look_around(const TiltedCamera::Sides& more) {
+    rooms_.reserve(shows_around_ ? reserved_ : TiltedCamera::Sides());
     if (more == scene_.camera.sides()) return false;
     const Size before = scene_.atlas.part;
     scene_.camera.show_beside(more);
@@ -65,11 +73,13 @@ bool HdView::look_around(const TiltedCamera::Sides& more) {
 void HdView::fit_scene(const Size& shown) {
     const TiltedCamera& camera = scene_.camera;
     const auto pixels = [](double all, int own, double game) { return static_cast<int>(std::lround(all * own / game)); };
-    scene_.set_size({pixels(camera.width(), fitting_.scene.width, TiltedCamera::kWidth), pixels(camera.height(), fitting_.scene.height, TiltedCamera::kHeight)});
+    scene_.set_size({pixels(camera.width(), fitting_.scene.width, TiltedCamera::kWidth), pixels(camera.height(), fitting_.scene.height, TiltedCamera::kHeight)}, rooms_.floor() == 13);
     window_.fit(placing(shown), fitting_.finished, camera.sides() != TiltedCamera::Sides(), graphics_.is_bright(picture_.application_surface()));
 }
 
-void HdView::open_forest(int floor) { forest_.open(floor, quality_, static_cast<double>(fitting_.finished.height) / Scene::kHeight, scene_.camera.sides()); }
+void HdView::open_forest(int floor) {
+    forest_.open(floor, quality_, static_cast<double>(fitting_.finished.height) / Scene::kHeight, scene_.camera.sides(), shows_around_ ? reserved_ : TiltedCamera::Sides());
+}
 
 // The game takes some shots away as soon as they are so far outside of its picture. In a window that shows more they fade on their way there.
 float HdView::staying(Instance& instance, const ThingType& type) const {
@@ -84,15 +94,16 @@ bool HdView::draw_around(const Rectangle& window) {
     const Picture::Whole& whole = picture_.whole();
     if (on_) told_in_ = whole;
     if (!is_drawn_around_) return false;
+    const Placing now = placing(shown_size());  // The script has just said so.
     if (whole.width == picture_.window_width() && whole.height == picture_.window_height()) {
-        window_.show(window);
+        window_.show(window, now);
         return true;
     }
     // Behind the buttons of a touch screen, where no script draws anything
     const Graphics::Settings before = graphics_.settings();
     const Rectangle all{0, 0, static_cast<float>(whole.width), static_cast<float>(whole.height)};
     graphics_.set_view(0, 0, all.right, all.bottom, {-whole.left, -whole.top, whole.width, whole.height});
-    window_.show(all);
+    window_.show(all, now);
     graphics_.set_settings(before);
     return true;
 }

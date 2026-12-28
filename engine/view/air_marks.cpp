@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/figure_page.h"
 #include "view/rooms.h"
 #include "view/shader_tools.h"
 
@@ -33,6 +34,14 @@ bool AirMarks::find(const SolidThings& bodies, const Stand& stand, Mark& mark) {
         mark.half = static_cast<double>(hull.wide);
         mark.deep = static_cast<double>(hull.deep);
     }
+    if (lies(stand)) {
+        // All of it is over the floor, and not only its lower end.
+        const Rectangle place = FigurePage::place_of(stand);
+        mark.x = static_cast<double>(place.left + place.right) / 2 + stand.spot.aside;
+        mark.half = static_cast<double>(place.right - place.left) / 2;
+        mark.deep = static_cast<double>(place.bottom - place.top) / 2;
+        mark.y -= mark.deep;
+    }
     mark.half += 1;
     mark.deep += 1;
     mark.dark = kDark * static_cast<float>(std::min((touch.air - kStarts) / (kThere - kStarts), 1.0)) * stand.figure.seen;
@@ -42,6 +51,7 @@ bool AirMarks::find(const SolidThings& bodies, const Stand& stand, Mark& mark) {
 
 void AirMarks::begin(const Frame& frame, const RoomModels& rooms) {
     marks_.clear();
+    on_scenery_ = 0;
     for (const Stand& stand : frame.stands) {
         Mark mark;
         if (!find(frame.bodies, stand, mark)) continue;
@@ -54,12 +64,12 @@ void AirMarks::begin(const Frame& frame, const RoomModels& rooms) {
             }
         }
         marks_.push_back(mark);
+        on_scenery_ += mark.on_scenery;
     }
 }
 
 template <typename Lies>
 void AirMarks::put(Graphics& graphics, Lies&& lies) const {
-    constexpr int kMost = 4;  // as many as in the shader
     float numbers[4 * kMost] = {};
     int count = 0;
     for (const Mark& mark : marks_) {

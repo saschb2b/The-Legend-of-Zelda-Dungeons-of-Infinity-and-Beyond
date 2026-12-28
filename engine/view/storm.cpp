@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/passed.h"
+#include "view/valley.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -15,6 +16,7 @@ constexpr float kWind = 1.7f;                                // where the mood h
 constexpr float kRound = 8;                                  // so far beside the picture it rains, too
 constexpr float kAbove = 14;                                 // rows of the flat picture that are seen above the camera's
 constexpr float kFalls = 14;                                 // steps for which most drops are on their way
+constexpr float kShowerWind = 0.55f;
 }  // namespace
 
 void Storm::open(Quality quality, const Pixels& noise) {
@@ -25,18 +27,42 @@ void Storm::open(Quality quality, const Pixels& noise) {
 
 void Storm::clear() {
     rain_.clear();
-    falls_ = false;
+    there_ = falls_ = false;
 }
 
 bool Storm::rains_at(double x, double y) const {
     const RoomModel* const room = rooms_.room_at(x, y);
-    return room && lighting_->room(room->index).rain;
+    if (!room) return false;
+    const Lighting::Room& light = lighting_->room(room->index);
+    return light.rain || light.soaked > 0;
+}
+
+bool Storm::is_roof(float x, float y) const {
+    const RoomModel* const room = rooms_.room_at(x, y);
+    Spot spot;
+    return room && room->props.find_roof(x, y, spot);
+}
+
+// A wide window shows more than the rooms: the forest beside the path, or the land around the village (uplands.h). Grass and leaves lie there.
+Cover Storm::cover_beside(float x, float y) const {
+    const double across = static_cast<double>(x), down = static_cast<double>(y);
+    if (lighting_->rain()) return down > Valley::wall_line(across) ? Cover{Cover::kGrass, x, y, static_cast<float>(Valley::ground(across, down))} : Cover{};
+    const RoomModel* const near = rooms_.current();
+    const Walls* const walls = near && near->place.is_outdoors ? near->relief.walls.get() : nullptr;
+    return walls ? Cover{Cover::kGrass, x, y, static_cast<float>(walls->base() + walls->high())} : Cover{};
 }
 
 Cover Storm::find_cover(const void* self, float x, float y) {
     const Storm& storm = *static_cast<const Storm*>(self);
+    if (!storm.rooms_.room_at(x, y)) return storm.cover_beside(x, y);
     if (!storm.rains_at(x, y)) return {};
     Cover cover = cover_at(storm.rooms_, x, y, storm.eye_);
+    if (storm.lighting_->is_wet()) {
+        // On paving it lies wherever that is covered by it.
+        const bool is_ground = cover.level && (cover.on == Cover::kEarth || cover.on == Cover::kStone) && !storm.is_roof(x, y);
+        if (is_ground && storm.draws_rings_ && storm.rings_.pool_at(x, y) > puddles_from(storm.lighting_->hour())) cover.on = Cover::kPuddle;
+        return cover;
+    }
     if (cover.on != Cover::kEarth) return cover;
     // Grass reaches over the edge of a path.
     constexpr float kOver = 4;
@@ -52,13 +78,14 @@ Cover Storm::find_cover(const void* self, float x, float y) {
 }
 
 void Storm::step(const Now& now) {
-    if (!now.lighting.rain()) {
-        if (falls_) clear();
+    const bool storms = now.lighting.rain();
+    if (!storms && !now.lighting.is_wet()) {
+        if (there_) clear();
         return;
     }
     lighting_ = &now.lighting;
     const int steps = std::clamp(now.steps, 1, 4);
-    if (falls_) {
+    if (there_) {
         const float part = eased(0.2f, steps), each = static_cast<float>(steps);
         ahead_x_ += (static_cast<float>(now.camera.x - x_) / each - ahead_x_) * part;
         ahead_y_ += (static_cast<float>(now.camera.y - y_) / each - ahead_y_) * part;
@@ -74,19 +101,30 @@ void Storm::step(const Now& now) {
     sky.top = static_cast<float>(y_) + ahead_y_ * kFalls - kAbove;
     sky.wide = static_cast<float>(now.camera.width()) + 2 * kRound;
     sky.high = static_cast<float>(now.camera.height()) + kAbove + kRound;
+    double much = now.camera.times();  // A wide picture needs more of it.
+    if (now.camera.is_around()) {
+        // Around the player, and further before him than behind him, as an eye there sees it
+        constexpr double kFar = 200, kAhead = 110, kMore = 2.4;
+        const TiltedCamera::Way ahead = now.camera.ahead();
+        sky.left = static_cast<float>(x_ + now.camera.width() / 2 + static_cast<double>(ahead.x) * kAhead - kFar);
+        sky.top = static_cast<float>(y_ + now.camera.height() / 2 + static_cast<double>(ahead.y) * kAhead - kFar);
+        sky.wide = sky.high = static_cast<float>(2 * kFar);
+        much = kMore;
+    }
     sky.time = now.time;
-    wind_ = now.lighting.mood().wind;
+    wind_ = storms ? now.lighting.mood().wind : kShowerWind;
     if (wind_ <= 0) wind_ = kWind;
     sky.wind = wind_;
+    if (!storms) sky.much = now.lighting.shower();
     sky.cover = &find_cover;
     sky.self = this;
     find_bodies(now);
     sky.bodies = &bodies_;
     sky.draws_rings = draws_rings_;
-    // A wide picture needs more of it.
-    rain_.allow(kRate[static_cast<int>(quality_)] * static_cast<float>(now.camera.times()), kAnswers[static_cast<int>(quality_)]);
-    if (!falls_) rain_.fill(sky);
-    falls_ = true;
+    rain_.allow(kRate[static_cast<int>(quality_)] * static_cast<float>(much), kAnswers[static_cast<int>(quality_)]);
+    if (!there_ && sky.much >= 1) rain_.fill(sky);
+    there_ = true;
+    falls_ = sky.much > 0;
     // In a flash of lightning the drops seem to stand still.
     stands_still_ = now.lighting.flash();
     if (!now.lighting.flash()) {
@@ -94,8 +132,10 @@ void Storm::step(const Now& now) {
         for (int left = steps - 1; left >= 0; left--) {
             sky.time = now.time - static_cast<float>(left);
             rain_.step(sky);
-            drip_from_crowns(sky);
-            wet_bodies(now);
+            if (storms) drip_from_crowns(sky);
+            else drip_from_eaves(sky, now.lighting.hour().wet);
+            if (!falls_) continue;
+            for (int hero = 0; hero < std::min(now.heroes, Heroes::kMost); hero++) wet(bodies_[static_cast<size_t>(hero)], now.facing[static_cast<size_t>(hero)]);
             if (draws_rings_) send_to_rings(sky);
         }
     }
@@ -106,7 +146,7 @@ void Storm::step(const Now& now) {
 
 void Storm::find_bodies(const Now& now) {
     constexpr double kHigh = 60;  // what flies higher is not hit where it is seen
-    bodies_.assign(1, {});
+    bodies_.assign(static_cast<size_t>(std::min(now.heroes, Heroes::kMost)), {});
     for (const Stand& stand : now.stands) {
         if (stand.type->kind != ThingType::kStanding || stand.type->falls || stand.type->shines() || stand.spot.z > kHigh || !rains_at(stand.middle, stand.spot.y)) continue;
         Rain::Body body;
@@ -114,32 +154,31 @@ void Storm::find_bodies(const Now& now) {
         body.foot = static_cast<float>(stand.spot.foot);
         body.y = static_cast<float>(stand.spot.y);
         body.z = static_cast<float>(stand.spot.z);
-        const bool is_link = now.link && stand.object == now.link->object;
+        const bool is_link = stand.object == now.hero;
         body.half = is_link ? 6.5f : static_cast<float>(std::clamp(stand.touch.half, 3.0, 12.0));
         body.tall = is_link ? 21 : static_cast<float>(std::clamp(stand.spot.foot - stand.top - 1, 6.0, 26.0));
         const TiltedCamera::Above top = now.camera.above(stand.middle, stand.spot.y, stand.spot.z, static_cast<double>(body.tall));
         body.leans = static_cast<float>(top.x - stand.middle) / body.tall;
         body.rises = static_cast<float>(top.z - stand.spot.z) / body.tall;
-        if (is_link) bodies_[0] = body;
+        if (is_link) bodies_[static_cast<size_t>(std::clamp<int>(stand.hero, 0, static_cast<int>(bodies_.size()) - 1))] = body;
         else bodies_.push_back(body);
     }
 }
 
 // More of it than chance would send there, all along their upper edge: that is what makes them a part of the storm. And water that has run
 // down drips from the tip of the player's hat and from his elbows.
-void Storm::wet_bodies(const Now& now) {
-    if (bodies_[0].x == 0) return;
-    const Rain::Body& link = bodies_[0];
-    const float much = Wind::downpour(link.x, link.foot, now.time);
+void Storm::wet(const Rain::Body& hero, int facing) {
+    if (hero.x == 0) return;
+    const float much = Wind::downpour(hero.x, hero.foot, time_);
     if (dice_.roll() < 0.42f * much) {
         const float part = dice_.around(0, 1);
-        rain_.spray(link, part * link.half, link.tall - 1 - 7 * part * part);
+        rain_.spray(hero, part * hero.half, hero.tall - 1 - 7 * part * part);
     }
     if (dice_.roll() > 0.055f) return;
     const float which = dice_.roll();
-    const Tip tip = find_tip(now.facing, which, dice_.roll());
-    const Cover ground = find_cover(this, link.x + tip.aside, link.y + 1);
-    if (ground.on != Cover::kNothing) rain_.drip(link.x + tip.aside + tip.up * link.leans, link.y + 1, link.z + tip.up * link.rises, ground.z, ground.on, 0.4f);
+    const Tip tip = find_tip(facing, which, dice_.roll());
+    const Cover ground = find_cover(this, hero.x + tip.aside, hero.y + 1);
+    if (ground.on != Cover::kNothing) rain_.drip(hero.x + tip.aside + tip.up * hero.leans, hero.y + 1, hero.z + tip.up * hero.rises, ground.z, ground.on, 0.4f);
 }
 
 Storm::Tip Storm::find_tip(int facing, float chance, float side) {
@@ -152,6 +191,7 @@ Storm::Tip Storm::find_tip(int facing, float chance, float side) {
 void Storm::send_to_rings(const Rain::Sky& sky) {
     rings_.each_due({sky.left, sky.top, sky.left + sky.wide, sky.top + sky.high}, sky.time, [&](float x, float y, float left, float part) {
         const Cover cover = find_cover(this, x, y);
+        if (sky.much < 1 && dice_.roll() > sky.much) return;
         if (cover.on == Cover::kPuddle || cover.on == Cover::kWater) rain_.aim(sky, cover, left, part);
     });
 }
@@ -174,6 +214,27 @@ void Storm::drip_from_crowns(const Rain::Sky& sky) {
         const Cover ground = find_cover(this, rim.x, rim.y + kBefore);
         if (rim.z - ground.z < kLeast || ground.on == Cover::kNothing) continue;
         rain_.drip(rim.x, rim.y + kBefore, rim.z, ground.z, ground.on, dice_.between(0.4f, 0.75f));
+    }
+}
+
+// It runs down roofs and leaves, and falls from their lower rim, the less the longer ago the shower was.
+void Storm::drip_from_eaves(const Rain::Sky& sky, float wet) {
+    constexpr int kTries = 5, kFurthest = 24, kRow = 4;
+    constexpr float kLeast = 14, kBefore = 3;
+    for (int i = 0; i < kTries; i++) {
+        const float x = sky.left + sky.wide * dice_.roll(), y = sky.top + sky.high * dice_.roll(), wide = dice_.between(0.35f, 0.65f);
+        if (dice_.roll() > wet * wet) continue;
+        const bool on_roof = is_roof(x, y);
+        Cover rim = find_cover(this, x, y);
+        if (!on_roof && rim.on != Cover::kLeaves) continue;
+        for (int row = 1; row <= kFurthest; row++) {
+            const float below = y + static_cast<float>(row * kRow);
+            if (on_roof ? !is_roof(x, below) : find_cover(this, x, below).on != Cover::kLeaves) break;
+            rim = find_cover(this, x, below);
+        }
+        const Cover ground = find_cover(this, rim.x, rim.y + kBefore);
+        if (rim.z - ground.z < kLeast || ground.on == Cover::kNothing) continue;
+        rain_.drip(rim.x, rim.y + kBefore, rim.z, ground.z, ground.on, wide);
     }
 }
 

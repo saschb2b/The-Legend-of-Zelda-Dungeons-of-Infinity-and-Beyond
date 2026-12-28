@@ -6,6 +6,7 @@
 #include <iterator>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
 #include "view/village_models.h"
@@ -70,11 +71,13 @@ constexpr double kPostX = 16, kPostY = 11;     // whose middle is here in their 
 // The shell of a scallop, which opens upwards from its hinge
 void add_shell(Modeller& to, const Dot& hinge, double wide, double high, int ribs, const Paint& paint, const Paint& line) {
     const int columns = ribs * (to.is_fine() ? 4 : 2), rows = to.is_fine() ? 4 : 2;
-    const auto place = [&](double across, double far) {
+    const auto place = [&](double across, double far, bool behind = false) {
         const double angle = kPi * (0.02 + 0.96 * across), rib = std::fabs(std::sin(kPi * ribs * across)), out = far * (0.90 + 0.10 * rib);
-        return Vector{hinge.x - std::cos(angle) * wide * out, hinge.y - std::sin(angle) * high * out, 0.4 + 1.5 * std::sin(kPi * (0.12 + 0.74 * far)) + 0.6 * rib * far};
+        const double at = behind ? 1 : far, swells = 0.4 + 1.5 * std::sin(kPi * (0.12 + 0.74 * at)) + 0.6 * rib * at, edge = std::pow(far, 4);
+        return Vector{hinge.x - std::cos(angle) * wide * out, hinge.y - std::sin(angle) * high * out, behind ? swells * edge - 0.5 * (1 - edge) : swells};
     };
     to.surface(columns, rows, paint, [&](double across, double below) { return place(across, 1 - below); });
+    if (AllAround::is_on()) to.surface(columns, rows, paint, [&](double across, double below) { return place(1 - across, 1 - below, true); });  // its hollow back
     if (!to.is_fine()) return;
     for (int i = 1; i < ribs; i++) {
         const double across = static_cast<double>(i) / ribs;
@@ -113,6 +116,11 @@ void add_lintel(Modeller& to, int) {
     to.block({26, kBack + 1, kPostHigh + 5.6}, {kWide - 26, kFront - 1.4, kEnd + kRise - 5}, 0.2, hollow);
     Modeller front = to.upright({0, kFront - 1.4, kPostHigh});
     add_ornaments(front);
+    const bool around = AllAround::is_on();
+    if (around) {  // Who comes back through it sees the same on its other side.
+        Modeller back = to.set({kWide, kBack, kPostHigh}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0});
+        add_ornaments(back);
+    }
     // From its back over its top and down its front, which is in the shade and of a lighter tone
     constexpr double kAcross[] = {kRoll, 23.9, 24.9, 28.5, 29.5, 66.5, 67.5, 71.1, 72.1, kWide - kRoll};
     constexpr int kColumns = static_cast<int>(std::size(kAcross)) - 1;
@@ -125,7 +133,16 @@ void add_lintel(Modeller& to, int) {
         });
     };
     lay(to.is_fine() ? std::vector<Dot>{{kFront - 0.4, -0.4}, {kFront, -1.3}, {kFront, 0.8 - kThick}, {kFront - 0.8, -kThick}} : std::vector<Dot>{{kFront, -0.8}, {kFront, -kThick}}, shaded);
+    if (around) lay({{kFront - 0.8, -kThick}, {kBack, -kThick}}, shaded);  // below it
     lay(to.is_fine() ? std::vector<Dot>{{kBack, -0.9}, {kBack + 0.9, 0}, {kFront - 1.4, 0}, {kFront - 0.5, -0.35}, {kFront - 0.1, -1}} : std::vector<Dot>{{kBack, -0.8}, {kBack + 0.8, 0}, {kFront - 0.8, 0}, {kFront, -0.8}}, rim);
+    if (around) {
+        // The mint stone returns down the other side, to the band just above the ledge.
+        lay({{kBack, -kThick}, {kBack, to.is_fine() ? -0.9 : -0.8}}, field);
+        to.surface(kColumns, 1, body, [&](double across, double up) {
+            const double x = kAcross[std::lround(across * kColumns)];
+            return Vector{x, kBack, up != 0 ? high(x) - kThick : kPostHigh + 5.8};
+        });
+    }
     // Its fields are worn a little hollow.
     const auto add_field = [&](double left, double right) {
         constexpr double kEdge = 0.8, kDeep = 0.7;
@@ -140,12 +157,14 @@ void add_lintel(Modeller& to, int) {
     for (const double side : kSides) {
         const auto x = [&](double in) { return side < 0 ? in : kWide - in; };
         const double left = std::min(x(0.2), x(kRoll + 0.2)), right = std::max(x(0.2), x(kRoll + 0.2)), middle = x(15.6);
+        if (around) to.block({left, kBack + 0.5, kPostHigh + 5.8}, {right, kFront - 1.6, kEnd - kThick + 0.2}, 0.2, body);
         to.block({left, kBack + 0.4, kEnd - kThick}, {right, kFront, kEnd - 0.6}, 0.8, shaded);
         for (const double in : {0.9, 5.9, 3.4}) {
             const double thick = in == 3.4 ? 1.9 : 0.8;
             to.rod({{{x(in), kBack + 1.4, kEnd - 0.5}, thick}, {{x(in), kFront - 0.5, kEnd - 0.5}, thick}}, rim);
         }
         front.ball({x(3.3), -8.6, 1.4}, {2.8, 1.9, 1.2}, dark);
+        if (around) to.set({kWide, kBack + 1, kPostHigh}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}).ball({kWide - x(3.3), -8.6, 1.4}, {2.8, 1.9, 1.2}, dark);
         to.rod({{{middle - 8, kBack + 1.5, kEnd + 0.2}, 0.6}, {{middle + 8, kBack + 1.5, kEnd + 0.2}, 0.6}}, dark);
         Modeller crest = to.leaning({middle, kBack + 1.2, kEnd - 0.2}, 0.5);
         for (const double at : kSides) add_shell(crest, {at * 6, 0}, 3, 4, 3, rim, body);
@@ -154,18 +173,19 @@ void add_lintel(Modeller& to, int) {
 }
 
 // The shell over a capital: it lies on it, hangs over its edge, and ends in three lobes, between which it is short. Its lower edge is a light roll.
-void add_drape(Modeller& to, const Paint& field, const Paint& rim) {
+// `side` is 1 for the one that hangs to the south, and -1 for the other one, which only an eye that goes around sees.
+void add_drape(Modeller& to, const Paint& field, const Paint& rim, double side) {
     constexpr double kJoints[] = {-0.02, 0.15, 0.36, 0.64, 0.85, 1.02}, kLong[] = {3.2, 7.4, 10.4, 7.4, 3.2};
     constexpr double kFlat = 0.55, kEdge = 0.3, kWide = 13.6, kInner = 8;
-    const auto drape = [&](double across, double below) {
-        const double angle = -0.02 + 1.04 * across;
+    const auto drape = [&](double along, double below) {
+        const double across = side > 0 ? along : 1 - along, angle = -0.02 + 1.04 * across;
         int lobe = 0;
         while (lobe < 4 && angle > kJoints[lobe + 1]) lobe++;
         const double t = (angle - kJoints[lobe]) / (kJoints[lobe + 1] - kJoints[lobe]) * 2 - 1, round = std::sqrt(std::max(1 - 0.92 * t * t, 0.0));
         const double over = std::min(below / kEdge, 1.0), hangs = std::max(below - kEdge, 0.0) / (1 - kEdge);
         const double out = kInner + (kWide - kInner) * over + 1.3 * std::sin(kPi * 0.6 * hangs) * (0.3 + 0.7 * round);
         const double down = 0.2 + 0.9 * over * over + (1.4 + (kLong[lobe] - 2.4) * round) * hangs;
-        return Vector{kPostX - std::cos(kPi * angle) * out, kPostY + std::sin(kPi * angle) * out * kFlat, kPostHigh - down};
+        return Vector{kPostX - std::cos(kPi * angle) * out, kPostY + side * std::sin(kPi * angle) * out * kFlat, kPostHigh - down};
     };
     to.surface(to.is_fine() ? 40 : 15, to.is_fine() ? 6 : 3, field, drape);
     constexpr int kDots = 20;
@@ -192,19 +212,25 @@ void add_gate_post(Modeller& to, int) {
     to.plate(slanting(6.4, 4, 25.6, 21, 5), {16, 12}, 8, 8.7, 0.3, dark);
     // Its shaft with flutes
     to.turned(kPostX, kPostY, {{7.4, 8.4}, {7.6, 9.6}, {6.4, 10.6}, {6.2, 19}}, hollow, kFlat);
-    for (const double angle : {0.06, 0.94, 0.28, 0.72, 0.5}) {
+    for (const double angle : {-0.28, -0.72, -0.5, 0.06, 0.94, 0.28, 0.72, 0.5}) {
+        if (angle < 0 && !AllAround::is_on()) continue;
         const double x = kPostX + std::cos(kPi * angle) * 6.2, y = kPostY + std::sin(kPi * angle) * 6.2 * kFlat;
         to.rod({{{x, y, 9.6}, 1.35}, {{x, y, 18.6}, 1.35}}, body);
     }
     to.turned(kPostX, kPostY, {{6.8, 17.4}, {8.6, 18.4}, {8.8, 19.6}, {7.8, 20.4}}, body, kFlat);
     to.turned(kPostX, kPostY, {{7.8, 19.8}, {9.6, 20.8}, {9.8, 22.4}, {8.8, 23.8}, {7.2, 24.2}}, rim, kFlat);
     // The bowl, with a dark groove between its leaves. One looks down into it.
-    to.turned(kPostX, kPostY, {{7.4, 23.6}, {9.6, 26}, {11.8, 29.4}, {13, 34}, {13.2, kPostHigh - 1}, {8.4, kPostHigh - 0.6}, {7.9, 35}, {5.6, 31}, {0.01, 29.6}}, dark, kFlat);
-    for (const double angle : {0.14, 0.34, 0.66, 0.86}) {
+    if (AllAround::is_on()) {
+        // The flat top carries the lintel. Its lip shows on both sides.
+        to.turned(kPostX, kPostY, {{7.4, 23.6}, {9.6, 26}, {11.8, 29.4}, {13, 34}, {13.2, kPostHigh - 1}, {12.5, kPostHigh + 0.1}, {0.01, kPostHigh + 0.1}}, dark, kFlat);
+    } else to.turned(kPostX, kPostY, {{7.4, 23.6}, {9.6, 26}, {11.8, 29.4}, {13, 34}, {13.2, kPostHigh - 1}, {8.4, kPostHigh - 0.6}, {7.9, 35}, {5.6, 31}, {0.01, 29.6}}, dark, kFlat);
+    for (const double angle : {-0.14, -0.34, -0.66, -0.86, 0.14, 0.34, 0.66, 0.86}) {
+        if (angle < 0 && !AllAround::is_on()) continue;
         const auto place = [&](double out, double z) { return Vector{kPostX - std::cos(kPi * angle) * out, kPostY + std::sin(kPi * angle) * out * kFlat, z}; };
         to.rod({{place(7.6, 23.8), 0.35}, {place(11.8, 29.4), 0.5}, {place(13.1, 36), 0.6}}, hollow);
     }
-    add_drape(to, field, rim);
+    if (AllAround::is_on()) add_drape(to, field, rim, -1);
+    add_drape(to, field, rim, 1);
 }
 
 constexpr VillageBody kBodies[] = {{40, 86, add_weathercock, 16, 45, 18, 13, false}, {30, 86, add_lintel, 0, 0, 0, 0, false}, {30, 89, add_gate_post, 16, 16, 19, 14, false}};

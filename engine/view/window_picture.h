@@ -42,7 +42,9 @@ public:
     Rectangle game_part() const;
     // What lies evenly over the whole of the game's picture lies over all of the window.
     void cover(uint32_t colour) const;
-    void show(const Rectangle& window) const;
+    // Into this part of the present view. The game's picture may lie elsewhere by `now` than before this one: a phone has just been turned. Then all of it goes
+    // along, and where it has nothing it is black.
+    void show(const Rectangle& window, const Placing& now) const;
 
 private:
     Graphics& graphics_;
@@ -70,7 +72,7 @@ void each_cell_beside(const Placing& placing, int cells, Draw&& draw) {
     }
 }
 // The further away from the game's picture, the darker it gets, so that the eye stays there. Over a finished picture of the window that covers this
-// rectangle, with `much` from 0 to 1.
-void darken_beside(Graphics& graphics, const Placing& placing, const Rectangle& window, float much = 1);
+// rectangle, with `much` from 0 to 1. That shows so many pixels of the game on its sides. Where the window needs more, all is black.
+void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamera::Sides& sides, const Rectangle& window, float much = 1);
 
 }  // namespace beyond

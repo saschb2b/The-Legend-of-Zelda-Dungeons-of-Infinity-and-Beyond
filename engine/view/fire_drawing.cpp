@@ -15,7 +15,7 @@ void FireDrawing::close() {
     plane_ = 0;
 }
 
-void FireDrawing::begin(const Frame& frame, bool lower, RoomModels::Which which) {
+void FireDrawing::begin(const Frame& frame, bool lower, RoomModels::Which which, const Thinning* thinning) {
     constexpr double kBeside = 24;
     shown_.clear();
     rooms_.each([&](const RoomModel& room) {
@@ -23,8 +23,8 @@ void FireDrawing::begin(const Frame& frame, bool lower, RoomModels::Which which)
         for (const RoomFire& fire : room.fires) {
             const bool is_here = fire.y > frame.camera.north() - kBeside && fire.y < frame.camera.south() + 2 * kBeside;
             // What the game hides in the dark does not burn.
-            const float burns = room.present * frame.lighting.shown_at(fire.x, fire.y) * frame.stage.fire_at(fire.x, fire.y);
-            if (fire.lower == lower && is_here && burns > 0 && fire.shape().half > 0) shown_.push_back({&fire, burns});
+            const float burns = room.present * frame.lighting.shown_at(fire.x, fire.y) * frame.stage.fire_at(fire.x, fire.y), gone = thinning ? 1 - thinning->left_at(fire.x, fire.y) : 0;
+            if (fire.lower == lower && is_here && burns > 0 && gone < 1 && fire.shape().half > 0) shown_.push_back({&fire, burns, gone});
         }
     });
     std::stable_sort(shown_.begin(), shown_.end(), [](const Shown& a, const Shown& b) { return a.fire->order > b.fire->order; });
@@ -51,7 +51,10 @@ void FireDrawing::draw(const Frame& frame) {
     // What stands is given by its foot.
     const float up = shape.lies == RoomFire::Shape::kUpright ? shape.tall : 0;
     put(graphics_, "Middle", {static_cast<float>(fire.x) + lean.x * up, static_cast<float>(fire.y) + lean.y * up, static_cast<float>(fire.z) + lean.z * up});
-    put(graphics_, "Along", {1, 0, 0});
+    // What stands turns to the eye.
+    const TiltedCamera::Way ahead = frame.camera.ahead();
+    if (shape.lies == RoomFire::Shape::kUpright) put(graphics_, "Along", {-ahead.y, ahead.x, 0});
+    else put(graphics_, "Along", {1, 0, 0});
     switch (shape.lies) {
         case RoomFire::Shape::kInFront: put(graphics_, "Down", {0, 0, -static_cast<float>(kSolidRise)}); break;
         case RoomFire::Shape::kLevel: put(graphics_, "Down", {0, 1, 0}); break;
@@ -63,6 +66,7 @@ void FireDrawing::draw(const Frame& frame) {
     const float strength = shown_.back().strength * now.light;
     put(graphics_, "How", {frame.time, static_cast<float>(std::fmod(fire.x * 0.37 + fire.y * 0.11, 40)), 0.94f * strength, static_cast<float>(fire.kind)});
     const Flame flame = Flame::of(fire.burns(), fire.own(), now, 7, frame.time);
+    put(graphics_, "Gone", shown_.back().gone);
     put(graphics_, "Shape", flame.shape);
     put(graphics_, "Bent", {flame.bent[0], flame.bent[1], flame.bent[2], now.high});
     put(graphics_, "Flow", flame.flow);
@@ -90,6 +94,7 @@ void FireDrawing::draw_tongues(const Frame& frame, const Shown& shown) {
         one.now = Burning::course(one.kind, one.own, frame.time);
         one.tall = 7.5f;
         one.strong = tongue.much * shown.strength;
+        one.gone = shown.gone;
         flames_.draw(frame, one);
     }
     flames_.end();

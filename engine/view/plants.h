@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/season.h"
 
 namespace beyond {
 
@@ -30,13 +31,25 @@ enum class LeafForm : uint8_t {
     // And two of blossoms, which winter (snow.h) puts in their place
     kClump,    // of snow
     kBerries,  // three beside each other
+    kSolid,    // on a rib: a whole face, without the wool and short spines of the skin
+    kSpine,    // the long thorn in the middle of that wool
+    // Of the forest's other trees (forest_crowns.h). A leaf is never one of those, so their numbers are free for it.
+    kStrand = kClump,     // narrow ones on both sides of a twig, that fill a whole quad
+    kNeedles = kBerries,  // and needles
+    kRound = kSolid,      // with round lobes on both sides, of an oak
 };
+
+// The bark of a tree (kWood): with furrows, smooth and pale, in reddish scales, dead wood that has lost its own, with deep dark clefts, and with long ridges that cross each other
+enum class BarkSort : uint8_t { kFurrowed, kSmooth, kScaly, kBare, kDeep, kRidged };
+constexpr int kBarkSorts = 6;
 
 // Colours of the game's own drawings: in the shade, in the light, at the tips, and of the undersides that the wind turns up. Blossoms have
 // that of their hearts at last, and staves only the first two.
 enum PlantColours : uint8_t { kTreeColours, kBarkColours, kBushColours, kPinkColours, kRedColours, kYellowColours, kVioletColours, kCactusColours, kTubColours, kWhiteColours,
                               kHedgeColours, kNeedleColours, kVineColours, kSilverColours, kDryColours, kPlantColours };
 constexpr int kColoursOfPlant = 4;
+// Nothing with these colours grows in the forest. So there they are those of its other trees (flora.h).
+constexpr PlantColours kOakColours = kPinkColours, kLimeColours = kRedColours, kWillowColours = kTubColours, kFirColours = kCactusColours, kAncientColours = kNeedleColours;
 extern const float kPlantPalette[kPlantColours * kColoursOfPlant][3];
 extern const float kPlantWidths[kPlantColours];  // half of that of a leaf, in pixels of the game
 
@@ -79,6 +92,8 @@ bool find_on_crown(const Corner& corner, float (&on)[2]);
 enum PlantPicture : uint8_t {
     kForestCrown, kForestTrunk, kBushPicture, kFlowersPicture, kYellowPicture, kCactusPicture, kGreenCrown, kPinkCrown, kTubPicture, kPinkBush,
     kHedgePicture,  // hedges.h
+    // The other trees of the forest (forest_trees.h), only on its page
+    kOakCrown, kLimeCrown, kFirCrown, kWillowCrown, kAncientCrown, kSmoothTrunk, kScalyTrunk, kBareTrunk,
     kPlantPictures
 };
 // Some of these pictures: one bit for each, and one for all that a meadow is made of.
@@ -87,7 +102,7 @@ constexpr PlantSet only(PlantPicture picture) { return 1u << picture; }
 constexpr PlantSet kNoPlants = 0, kMeadowPlants = 1u << kPlantPictures, kAllPlants = 2 * kMeadowPlants - 1;
 
 struct Tree {
-    enum Kind : uint8_t { kCrown, kClipped, kLobed, kCactus, kFlowers };
+    enum Kind : uint8_t { kCrown, kClipped, kLobed, kCactus, kFlowers, kOak, kLime, kWillow, kFir, kAncient };
     // The boughs of its crown (crowns.h): around its widest place, above them, and on its top
     static constexpr int kRings = 3;
     uint8_t left = 0, top = 0;     // the piece of the sheet that it stands for (pieces.h)
@@ -109,7 +124,9 @@ struct Tree {
     Kind kind = kCrown;
     LeafForm form = LeafForm::kPointed;
     bool snows = false;            // It is winter: snow lies on it, and berries take the place of its blossoms.
-    bool has_crown() const { return kind == kCrown || kind == kClipped || kind == kLobed; }
+    Season season = {};            // of all other times of the year (season_leaves.h)
+    BarkSort bark = BarkSort::kFurrowed;
+    bool has_crown() const { return kind != kCactus && kind != kFlowers; }
     bool has_foot() const { return trunk > 0 || tub > 0; }
     PlantSet pictures() const { return only(picture) | (has_foot() ? only(foot) : kNoPlants); }
     int above(PlantPicture shown) const;  // so much of this picture of it (kPlantCells) lies above the middle of its crown, or above its foot
@@ -117,6 +134,7 @@ struct Tree {
 const Tree* find_tree(int left, int top);
 std::vector<Tree> all_trees(int floor);  // and whatever else grows there. What Link can cut and carry is in flora.h
 const Tree& large_tree();
+int variants_of(const Tree& tree);  // so many of its crowns differ from each other
 
 // The corners of one, four for each quad, where the lower left corner of its picture is at 0. Every variant is another one of its kind.
 struct Plant {
@@ -128,9 +146,15 @@ constexpr int kTreeVariants = 6;
 struct PlantSight {
     double cosine = 0.829, sine = 0.559;
     bool around = false;                        // It goes around the plant, which needs all of its sides then, and a trunk as tall as it looks.
+    bool coarse = false;                        // In the lighter qualities that has fewer quads.
     bool is_low() const { return sine > 0.7; }  // Below the crown one sees where the trunk goes on.
 };
-Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight = {});
+Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight = {}, int wood = -1);  // `wood`: the trunk it stands on, if that has another number
+// With half as many leaves, which are larger. The lighter qualities show those to an eye that goes around the player.
+inline Tree with_large_leaves(Tree tree) {
+    tree.leaf *= 1.4;
+    return tree;
+}
 // Leaves that are so much lighter or, below 0, darker, from -1 to 1. Not for a net, whose picture says how light it is.
 void tint_leaves(std::vector<Corner>& plant, double tone);
 // Everything stands so much further east with every pixel of its height.
@@ -145,13 +169,17 @@ struct PlantCell {
     int variants = kTreeVariants;
 };
 constexpr PlantCell kPlantCells[kPlantPictures] = {
-    {0, 0, 72, 68, 35}, {0, 68, 56, 40, 37}, {0, 108, 24, 27, 13}, {144, 108, 22, 27, 21, 4}, {232, 108, 26, 27, 15, 4}, {336, 108, 24, 27, 25, 4},
-    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 30, 30, 28, 1}, {0, 176, 34, 46, 28, 4},
+    {0, 0, 72, 68, 35}, {0, 68, 56, 40, 37}, {0, 108, 24, 27, 13}, {144, 108, 22, 27, 21, 4}, {232, 108, 26, 27, 15, 4}, {136, 196, 24, 27, 25, 12},
+    {0, 135, 36, 41, 20}, {216, 135, 36, 41, 20}, {336, 68, 32, 32, 29, 3}, {0, 176, 34, 46, 28, 4},
     {136, 177, 18, 18, 9, 16},
+    // Below the meadow
+    {0, 241, 72, 62, 29, 2}, {144, 241, 66, 70, 31, 2}, {276, 241, 64, 82, 28, 2}, {0, 317, 72, 74, 30, 1}, {72, 317, 72, 80, 41, 1},
+    {152, 340, 56, 40, 37, 2}, {264, 340, 56, 40, 37, 2}, {376, 340, 56, 40, 37, 1},
 };
 // Seen from the side a crown is higher over its middle than below it.
 inline int above_middle(const Tree& tree, PlantPicture picture, const PlantSight& sight) { return tree.above(picture) + (picture == kForestCrown && sight.is_low() ? 4 : 0); }
-constexpr int kPlantCanvasWidth = kTreeVariants * 72, kPlantCanvasBottom = 223;  // of these. More follows below them
+constexpr int kPlantCanvasWidth = kTreeVariants * 72, kPlantCanvasBottom = 223;  // of these. The meadow follows below them, and in the forest its other trees
+constexpr int kForestCanvasTop = 241, kForestCanvasBottom = 397;
 // The same plant as a net of a few quads that show its picture, `size` times as large as that. `own` says which variant it is.
 Plant grow_net(const Tree& tree, int variant, const PlantSight& sight = {}, double size = 1);
 

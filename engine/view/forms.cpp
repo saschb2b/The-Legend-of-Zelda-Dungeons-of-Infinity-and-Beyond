@@ -9,17 +9,6 @@ namespace beyond {
 
 namespace {
 
-constexpr Solid box(Matter::Kind matter, int right, int front, int foot, int high = 0) {
-    Solid part;
-    part.body = Solid::kBox;
-    part.matter = matter;
-    part.right = static_cast<uint8_t>(right);
-    part.front = static_cast<uint8_t>(front);
-    part.foot = static_cast<uint8_t>(foot);
-    part.high = static_cast<uint8_t>(high);
-    return part;
-}
-
 constexpr Solid ball(Matter::Kind matter, int left, int right, int top, int front, int foot) {
     Solid part;
     part.body = Solid::kBall;
@@ -95,7 +84,7 @@ const Form kFormTable[kForms] = {
     shaped("oEnemy_Medusa", 16, ThingShape::kMedusa),
     shaped("oEnemy_Cannon", 16, ThingShape::kCannon),
     with_height(shaped("oEnemy_Beamos", 16, ThingShape::kBeamos, 32), 32),
-    {"oBook", 14, 16, 0, {box(Matter::kVarnish, 14, 13, 16)}},
+    with_height(shaped("oBook", 14, ThingShape::kBook), 16),
     shaped("oSaveTent", 32, ThingShape::kTent, 31),
     shaped("oSaveTentFire", 16, ThingShape::kFirewood),
     shaped("oSign", 16, ThingShape::kSign),
@@ -106,7 +95,7 @@ const Form kFormTable[kForms] = {
     with_height(shaped("oArcades", 23, ThingShape::kPokerCabinet, 47), 47),
     shaped("oArcades", 32, ThingShape::kTelevision, 32),
     sign(0), sign(1), sign(2), sign(3), sign(4), sign(5), sign(6), sign(7), sign(8), sign(9),
-    door(0), door(1), door(2),
+    door(0), door(1),
     in_hall(24, 56, ThingShape::kPinball),
     in_hall(32, 48, ThingShape::kRacer),
     in_hall(20, 22, ThingShape::kRacerSeat),
@@ -117,6 +106,11 @@ const Form kFormTable[kForms] = {
     in_hall(12, 14, ThingShape::kStool),
     in_hall(104, 46, ThingShape::kPrizes),
     in_hall(14, 28, ThingShape::kFairyPost),
+    in_hall(48, 52, ThingShape::kBellTower),
+    in_hall(16, 11, ThingShape::kTowerBell),
+    in_hall(8, 6, ThingShape::kTowerPuck),
+    in_hall(44, 42, ThingShape::kCuccoRide),
+    in_hall(44, 45, ThingShape::kCuccoWing),
     with_height(shaped("oNovaArcadePorch", 28, ThingShape::kArcadePorch, 22), 22),
 };
 

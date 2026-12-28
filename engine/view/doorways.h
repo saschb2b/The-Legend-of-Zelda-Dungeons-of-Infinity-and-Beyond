@@ -33,6 +33,9 @@ struct Doorway {
     int column = 0, row = 0;    // its upper left tile, from the room's corner,
     uint8_t beam = 0, map = 0;  // and the maps with the tiles of its beam and with the others (RoomTiles::Map)
     bool on_wall = false;       // its wall is there
+    // The edge of its lintel at which the view into the way ends: so far along the way out, and so high. One sees the floor of the way up to there.
+    struct Edge { double out = 0, up = 0; };
+    Edge lintel = {};
 
     bool is_turned() const { return door.across != 0; }  // in a wall at a side
     int columns() const { return is_turned() ? kRows : kColumns; }  // tiles in the flat picture

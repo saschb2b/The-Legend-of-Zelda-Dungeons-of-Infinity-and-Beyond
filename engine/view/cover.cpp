@@ -31,6 +31,7 @@ bool is_empty(const Prop& prop, double part, double rise) {
 Cover standing(Matter::Kind matter, double x, double y, double z, double rise) {
     Cover cover{made_of(matter), static_cast<float>(x), static_cast<float>(y), static_cast<float>(z + rise * kSolidRise)};
     cover.level = false;
+    cover.foot = static_cast<float>(z);
     return cover;
 }
 
@@ -87,8 +88,11 @@ Cover find_cover(const RoomModels& rooms, const RoomModel& room, double x, doubl
     Walls::Place place;
     if (rooms.find_place(x, y, low, place)) {
         constexpr double kEdge = 0.5;
+        const Walls& walls = *room.relief.walls_of(low);
         cover = {Cover::kStone, static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.z)};
-        cover.level = place.z > rooms.height_at(x, y, low) - kEdge;
+        cover.level = place.z > walls.base() + walls.height_at(x, y) - kEdge;
+        if (cover.level && room.relief.meadow) cover.on = Cover::kGrass;
+        cover.foot = static_cast<float>(walls.base());
         return cover;
     }
     cover = {made_of(rooms.matter_at(x, y, low)), static_cast<float>(x), static_cast<float>(y), static_cast<float>(rooms.height_at(x, y, low))};
@@ -150,9 +154,10 @@ void meet(const Props::Raised& body, const TiltedCamera::Way& eye, Cover& cover)
     }
     const double over = high / up;  // there it is as high as that
     if (leaves <= 0 || enters >= leaves || enters >= over) return;
-    const float part = static_cast<float>(std::min(leaves, over));
+    const float part = static_cast<float>(std::min(leaves, over)), foot = cover.level ? cover.z : cover.foot;
     cover = {Cover::kStone, cover.x + (eye.x - cover.x) * part, cover.y + (eye.y - cover.y) * part, cover.z + (eye.z - cover.z) * part};
     cover.level = false;
+    cover.foot = foot;
 }
 
 }  // namespace beyond

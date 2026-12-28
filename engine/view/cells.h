@@ -1,6 +1,7 @@
 // What a tile of a room is for its model, and the measures of that. All heights are in pixels, and the upper floor lies at 0.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -11,6 +12,7 @@ constexpr int kTile = 8;              // pixels
 constexpr int kRim = 5;               // tiles that a model reaches past its room, so that no gap opens behind a raised edge
 constexpr float kWallHeight = 34;
 constexpr float kLowerFloor = -22;
+constexpr float kLavaFloor = kLowerFloor - 6;
 // So far to the right and down the shadow of the main light falls for every pixel of height.
 constexpr double kShadowAcross = 0.55 / 1.65, kShadowDown = 0.4 / 1.65;
 
@@ -51,6 +53,15 @@ struct WallCrack {
     int column = 0, row = 0;  // its tile at the foot of the wall
 };
 
+// A pool of lava in the lower floor. It lies as deep below that as that one below the upper one, and rock falls to it on all four sides (lava_banks.h).
+struct LavaPit {
+    static constexpr double kBank = 3 * kTile;        // so wide is that rock
+    double left = 0, top = 0, right = 0, bottom = 0;  // of the lava, in the room
+    double from_lava(double x, double y) const { return std::max({left - x, x - right, top - y, y - bottom, 0.0}); }
+    bool has(double x, double y) const { return from_lava(x, y) < kBank; }
+    double height_at(double x, double y) const { return kLavaFloor + (kLowerFloor - kLavaFloor) * std::min(from_lava(x, y) / kBank, 1.0); }
+};
+
 // All tiles of a room with the rim around it, row by row.
 struct CellGrid {
     int width = 0, height = 0;        // tiles
@@ -60,15 +71,24 @@ struct CellGrid {
     enum Storey { kLower, kUpper, kTops, kStoreys };
     std::vector<uint8_t> matters;
     std::vector<uint8_t> walls[kTops];  // of the first two storeys (WallMark). Empty: nobody knows
+    std::vector<uint8_t> hung[kTops];   // where a body hangs on them, for an eye that goes around the player and sees it from the side. Empty from above
     int wall_kind = -1;                 // of dungeon that these walls belong to
     uint32_t beam = 0;                  // of a house: the first tile of the sheet that shows the beam on its walls (Sheet::beam_of)
     std::vector<WallCrack> cracks;      // in these walls
+    // What stands on them where a room is seen from all around (closed_walls.h): more of them, until it is dark, or nothing but the sky, also beside the floor,
+    // or a storey of the building on the outer ones, but not in the south (upper_storey.h)
+    enum Over : uint8_t { kDark, kSky, kStorey };
+    Over over = kDark;
+    std::vector<LavaPit> pits;
     bool is_seen_beside = false;        // a window shows more of the room than the game's picture, and so more of its ways out
 
     size_t at(int column, int row) const { return static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column); }
     bool has(int column, int row) const { return column >= 0 && row >= 0 && column < width && row < height; }
     uint16_t& cell(int column, int row) { return cells[at(column, row)]; }
     uint16_t cell(int column, int row) const { return cells[at(column, row)]; }
+    bool has_pit(int column, int row) const {
+        return std::any_of(pits.begin(), pits.end(), [&](const LavaPit& pit) { return pit.has(x + (column + 0.5) * kTile, y + (row + 0.5) * kTile); });
+    }
 };
 
 struct Stairs {

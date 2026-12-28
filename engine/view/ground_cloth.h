@@ -16,6 +16,10 @@ namespace beyond {
 // `ornament` is how much of the hem's drawing lies there, from 0 to 1.
 GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundStyle& style, float ornament);
 
+struct GroundPlan;
+// Water against the edge of a rug travels a few pixels along the threads.
+void soak_hem(const GroundPlace& here, const GroundPlan& ground, GroundTexel& texel);
+
 // The loose ends of its threads on the floor beside it, that far from its edge
 constexpr float kTassel = 2.7f;
 void add_fringe(const GroundPlace& here, const GroundStyle& style, GroundTexel& texel);

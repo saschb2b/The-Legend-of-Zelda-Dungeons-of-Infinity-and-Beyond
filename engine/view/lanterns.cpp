@@ -40,9 +40,9 @@ Vector on_cord(const Cord& cord, double part) {
     return {cord.from.x + (cord.to.x - cord.from.x) * part, cord.from.y + (cord.to.y - cord.from.y) * part, cord.from.z + (cord.to.z - cord.from.z) * part - 4 * kSag * part * (1 - part)};
 }
 
-// Oiled paper between ribs, and two lids of wood. Its flame is seen through what faces the camera, and less of it at its sides and its upper end.
-void add_lantern(Modeller& to, const Vector& at, bool red) {
-    constexpr int kPanels = 5;        // on the side that one sees
+// Oiled paper between ribs all around, and two lids of wood. Its flame is seen through what faces the eye, and less of it at its sides and its upper end.
+void add_lantern(Modeller& to, const Vector& at, bool red, double sleeps) {
+    constexpr int kPanels = 5;        // on each half
     constexpr double kPi = 3.14159265358979;
     struct Ring { double radius, z, light; };
     constexpr Ring kRings[] = {{2.1, -3.7, 0.86}, {3.4, -2.2, 1.0}, {3.9, -0.1, 0.92}, {3.4, 2.0, 0.70}, {2.2, 3.6, 0}};
@@ -53,12 +53,12 @@ void add_lantern(Modeller& to, const Vector& at, bool red) {
         return Vector{at.x + std::cos(angle) * radius, at.y + std::sin(angle) * radius, z + up};
     };
     to.rod({{{at.x, at.y, at.z}, 0.3}, {{at.x, at.y, z + 4.4}, 0.3}}, wood);
-    to.turned(at.x, at.y, {{1.6, z - 4.8}, {2.1, z - 4.1}, {2.1, z - 3.6}}, wood);
+    to.turned(at.x, at.y, {{0.01, z - 4.8}, {1.6, z - 4.8}, {2.1, z - 4.1}, {2.1, z - 3.6}}, wood);
     for (int row = 0; row < 4; row++) {
         const Ring &low = kRings[row], &high = kRings[row + 1];
-        for (int i = 0; i < kPanels; i++) {
-            const double from = static_cast<double>(i) / kPanels, till = static_cast<double>(i + 1) / kPanels, faces = std::sin(kPi * (from + till) / 2);
-            to.surface(1, 1, painted(red ? Box::kEmber : Box::kDimGlow, Matter::kFire, low.light * (0.55 + 0.45 * faces)), [&](double across, double below) {
+        for (int i = 2 * kPanels - 1; i >= 0; i--) {  // The half that a camera in the south never sees comes first.
+            const double from = static_cast<double>(i) / kPanels, till = static_cast<double>(i + 1) / kPanels, faces = std::fabs(std::sin(kPi * (from + till) / 2));
+            to.surface(1, 1, of_window(painted(red ? Box::kEmber : Box::kDimGlow, Matter::kFire, low.light * (0.55 + 0.45 * faces)), sleeps), [&](double across, double below) {
                 const Ring& ring = below < 0.5 ? high : low;
                 return on(from + (till - from) * across, ring.radius, ring.z);
             });
@@ -108,17 +108,20 @@ void Hanger::add(const Cord& cord, int number) {
         put(std::max(a.y, c.y), b.x, [&](Modeller& to, std::vector<Corner>&) { to.rod({{a, 0.35}, {b, 0.35}, {c, 0.35}}, rope); });
         if (i == kOfCord) break;
         const bool red = (i + number) % 2 > 0;
+        // The paper, the air around it and the light on the snow breathe as its flame does.
+        const double sleeps = Burning::last_with(number * kOfCord + i);
+        const auto glow = [&](Box::Colour colour, double strong) { return of_window(painted(colour, Matter::kShade, strong), sleeps); };
         const Vector middle{c.x, c.y, c.z - kBelow};
         put(c.y + 1, c.x, [&](Modeller& to, std::vector<Corner>& corners) {
-            add_lantern(to, c, red);
+            add_lantern(to, c, red, sleeps);
             // The air around it, as the camera sees it
-            add_gleam(corners, Vector{props_.x + middle.x, props_.y + middle.y + 4, middle.z + 4}, {kGlow, 0, 0}, {0, -kGlow * 0.829, kGlow * 0.559}, red ? Box::kEmber : Box::kDimGlow, 0.45);
+            add_gleam(corners, Vector{props_.x + middle.x, props_.y + middle.y + 4, middle.z + 4}, {kGlow, 0, 0}, {0, -kGlow * 0.829, kGlow * 0.559}, glow(red ? Box::kEmber : Box::kDimGlow, 0.45));
         });
         // And the snow below it
         put(c.y - kPool * 0.8, c.x, [&](Modeller&, std::vector<Corner>& corners) {
-            add_gleam(corners, Vector{props_.x + c.x, props_.y + c.y, kGround + 0.3}, {kPool, 0, 0}, {0, -kPool * 0.8, 0}, Box::kDimGlow, 0.12);
+            add_gleam(corners, Vector{props_.x + c.x, props_.y + c.y, kGround + 0.3}, {kPool, 0, 0}, {0, -kPool * 0.8, 0}, glow(Box::kDimGlow, 0.12));
         });
-        if (i == kOfCord / 2) props_.fires.push_back({props_.x + middle.x, props_.y + middle.y, middle.z, 0, true, RoomFire::kLantern});
+        if (i == kOfCord / 2) props_.fires.push_back({props_.x + middle.x, props_.y + middle.y, middle.z, 0, true, RoomFire::kLantern, sleeps});
     }
 }
 

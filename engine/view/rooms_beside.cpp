@@ -1,6 +1,7 @@
 // How light comes on in the rooms and goes out again, and what of them a window shows that has more in it than the game's picture.
 #include <algorithm>
 
+#include "view/all_around.h"
 #include "view/rooms.h"
 #include "view/stage.h"
 
@@ -14,6 +15,7 @@ void RoomModels::light_up(bool is_first, float passed) {
     const RoomModel *const from = find(here), *const to = next == here ? nullptr : find(next);
     const bool passes = from && to && (from->hall || to->hall);
     const double gone = passes ? way(from->place, to->place, x_, y_) : 0;
+    const bool is_around = AllAround::is_on();
     // What lies around the village gives way to a cave before that lights up, and comes back when nobody sees the cave any more.
     const bool has_land = stays_outside && std::none_of(models_.begin(), models_.end(), [](const std::unique_ptr<RoomModel>& model) { return model->relief.indoors && model->present > 0; });
     for (const std::unique_ptr<RoomModel>& model : models_) {
@@ -24,19 +26,21 @@ void RoomModels::light_up(bool is_first, float passed) {
         // Under the open sky the land goes on from one room into the next, so there none lights up, and none fades away when no more than its
         // cliffs and crowns reach into the picture: a part of the land would be black. But a window that shows more shows how one goes into a cave.
         const bool is_left = model.get() == from, is_near = is_left || model.get() == to;
-        const Passing now = !is_near ? Passing{1, 0, 1, 0} : !passes ? Passing() : Passing::after(is_left ? gone : 1 - gone);
+        // Around an eye behind the player every room has what rises over its walls, and their depths say what hides what.
+        const Passing now = is_around ? Passing() : !is_near ? Passing{1, 0, 1, 0} : !passes ? Passing() : Passing::after(is_left ? gone : 1 - gone);
         light(*model, is_first || (!model->relief.indoors && (!is_wide || (stays_outside && model->dark <= 0))), passed, now.room);
         if (is_wide && was_dark != (model->present <= 0)) version_++;  // whoever keeps what `each` visits has to look again: the water
         model->rises = now.rises;
         model->above = now.above;
-        model->around = now.around;
-        model->passes = passes;
+        model->solid = now.around;
+        model->passes = passes && !is_around;
     }
     for (const std::unique_ptr<RoomModel>& model : models_) {
         for (const Relief::Side side : {Relief::kNorth, Relief::kWest, Relief::kEast, Relief::kSouth}) {
             float& way = model->ways[side];
-            way = has_neighbour(*model, side) ? 0 : !is_wide ? 1 : std::min(way + 0.1f * passed, 1.0f);
+            way = neighbour(*model, side) ? 0 : !is_wide ? 1 : std::min(way + 0.1f * passed, 1.0f);
         }
+        join(*model, passed);
     }
 }
 
@@ -71,18 +75,40 @@ double RoomModels::way(const Level::Room& from, const Level::Room& to, double x,
     return std::clamp(over / (beside ? kPictureWidth : kPictureHeight), 0.0, 1.0);
 }
 
-// Whether another room is there, as far as its ways to one side go.
-bool RoomModels::has_neighbour(const RoomModel& room, Relief::Side side) const {
+// The other room that is there, as far as its ways to one side go.
+const RoomModel* RoomModels::neighbour(const RoomModel& room, Relief::Side side) const {
     constexpr double kLong = kRim * kTile;
     const Level::Room& place = room.place;
     const double left = side == Relief::kWest ? place.x - kLong : side == Relief::kEast ? place.right() : place.x;
     const double top = side == Relief::kNorth ? place.y - kLong : side == Relief::kSouth ? place.bottom() : place.y;
     const double right = side == Relief::kWest ? place.x : side == Relief::kEast ? place.right() + kLong : place.right();
     const double bottom = side == Relief::kNorth ? place.y : side == Relief::kSouth ? place.bottom() + kLong : place.bottom();
-    return std::any_of(models_.begin(), models_.end(), [&](const std::unique_ptr<RoomModel>& other) {
+    const auto found = std::find_if(models_.begin(), models_.end(), [&](const std::unique_ptr<RoomModel>& other) {
         const Level::Room& its = other->place;
         return other.get() != &room && other->present > 0 && its.x < right && its.right() > left && its.y < bottom && its.bottom() > top;
     });
+    return found != models_.end() ? found->get() : nullptr;
+}
+
+// Its light falls off along the passage to the room beside it (way_light.h). When that is no longer there its ways get their light back.
+void RoomModels::join(RoomModel& room, float passed) const {
+    constexpr struct { Relief::Side side; int across, down; } kOut[] = {{Relief::kNorth, 0, -1}, {Relief::kWest, -1, 0}, {Relief::kEast, 1, 0}, {Relief::kSouth, 0, 1}};
+    const auto seen = [&](const RoomModel& one) { return WayLight::seen(one.present, level_.is_dark(one.index)); };
+    for (const auto& out : kOut) {
+        const RoomModel* const other = room.relief.indoors ? neighbour(room, out.side) : nullptr;
+        if (!other) continue;
+        WayLight passage;
+        for (const Doorway& doorway : room.doorways) {
+            const Door& door = doorway.door;
+            const double x = door.x + Door::kWide / 2.0, y = door.y + Door::kWide / 2.0;
+            const bool leads_there = out.across ? y > other->place.y && y < other->place.bottom() : x > other->place.x && x < other->place.right();
+            if (door.across == out.across && door.down == out.down && leads_there) passage.add(door, room.place);
+        }
+        passage.light = room.passage.light;
+        room.passage = passage;
+        return room.passage.light_up(seen(room), seen(*other), passed);
+    }
+    room.passage.light_up(1, 1, passed);
 }
 
 RoomModels::Shown RoomModels::shown_at(double x, double y) const {
@@ -118,7 +144,7 @@ TiltedCamera::Sides RoomModels::beside(const Level::Room& place) const {
     return level_.floor() == 0 || (place.is_outdoors && is_outside_) ? reach_ : TiltedCamera::Sides();
 }
 
-TiltedCamera::Sides RoomModels::land_at(const Level::Room& place) const { return level_.floor() == 0 || place.is_outdoors ? beside_ : TiltedCamera::Sides(); }
+TiltedCamera::Sides RoomModels::land_at(const Level::Room& place) const { return level_.floor() == 0 || place.is_outdoors ? land() : TiltedCamera::Sides(); }
 
 // Whether a room lies in the picture or less than `margin` beside it.
 bool RoomModels::is_near(const Level::Room& place, double margin) const {
@@ -128,7 +154,7 @@ bool RoomModels::is_near(const Level::Room& place, double margin) const {
 }
 
 bool RoomModels::is_shown(const RoomModel& model) const {
-    if (model.index == level_.here() || model.index == level_.next()) return true;
+    if (model.index == level_.here() || model.index == level_.next() || sees_far(model.place)) return true;
     // Past the edges of the picture one sees a little more of the lower floor. Under the open sky the land goes on there.
     const RoomModel* const here = current();
     const double more = here && here->relief.meadow && model.relief.meadow ? 1 - kLowerFloor : 0;

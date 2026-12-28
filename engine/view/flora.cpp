@@ -48,22 +48,22 @@ struct Own {
     Shades blossoms = kViolet;           // of the flowers
 };
 
+constexpr void put_tint(Flora::Tint& to, PlantColours colours, const Shades& shades, double width) {
+    to.colours = colours;
+    to.width = static_cast<float>(width);
+    for (int i = 0; i < kColoursOfPlant * 3; i++) to.shades[i / 3][i % 3] = shades.of[i / 3][i % 3];
+}
+
 constexpr Flora area(const Own& own) {
     Flora flora;
     flora.bush = own.bush;
     flora.flowers = kFlowers;
     flora.wayside = own.wayside;
     flora.calm = kCalm;
-    const auto tint = [&](int which, PlantColours colours, const Shades& shades, double width) {
-        Flora::Tint& to = flora.tints[which];
-        to.colours = colours;
-        to.width = static_cast<float>(width);
-        for (int i = 0; i < kColoursOfPlant * 3; i++) to.shades[i / 3][i % 3] = shades.of[i / 3][i % 3];
-    };
-    tint(0, kBushColours, own.leaves, own.width);
-    tint(1, kSilverColours, own.leaves, kFlowerLeaf);
-    tint(2, kVioletColours, own.blossoms, kFlowerPetal);
-    if (own.other != kPlantColours) tint(3, own.other, own.others, own.other_width);
+    put_tint(flora.tints[0], kBushColours, own.leaves, own.width);
+    put_tint(flora.tints[1], kSilverColours, own.leaves, kFlowerLeaf);
+    put_tint(flora.tints[2], kVioletColours, own.blossoms, kFlowerPetal);
+    if (own.other != kPlantColours) put_tint(flora.tints[3], own.other, own.others, own.other_width);
     return flora;
 }
 
@@ -71,6 +71,14 @@ constexpr Flora forest() {
     Flora flora;
     flora.bush = kBush;
     flora.flowers = kFlowers;
+    flora.is_wild = true;
+    // Its other trees (forest_trees.h): an oak is olive, a lime lighter, a willow silvery, a fir nearly blue, and the oldest one pale. All of them are as dark as the game's
+    // own tree and close to its green.
+    put_tint(flora.tints[0], kOakColours, {{{0.096f, 0.288f, 0.115f}, {0.156f, 0.420f, 0.170f}, {0.360f, 0.605f, 0.232f}, {0.520f, 0.680f, 0.395f}}}, 2.6);
+    put_tint(flora.tints[1], kLimeColours, {{{0.100f, 0.340f, 0.130f}, {0.185f, 0.525f, 0.205f}, {0.440f, 0.780f, 0.310f}, {0.600f, 0.840f, 0.500f}}}, 2.1);
+    put_tint(flora.tints[2], kWillowColours, {{{0.100f, 0.270f, 0.170f}, {0.258f, 0.500f, 0.322f}, {0.640f, 0.840f, 0.560f}, {0.740f, 0.880f, 0.700f}}}, 2.2);
+    put_tint(flora.tints[3], kFirColours, {{{0.048f, 0.215f, 0.150f}, {0.090f, 0.385f, 0.262f}, {0.240f, 0.560f, 0.390f}, {0.310f, 0.590f, 0.450f}}}, 3.0);
+    put_tint(flora.tints[4], kAncientColours, {{{0.105f, 0.265f, 0.120f}, {0.180f, 0.400f, 0.180f}, {0.390f, 0.580f, 0.260f}, {0.520f, 0.660f, 0.420f}}}, 2.4);
     return flora;
 }
 

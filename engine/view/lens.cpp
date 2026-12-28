@@ -27,9 +27,18 @@ float most_above(const Lighting& lighting) {
 double wall_row(const TiltedCamera& camera) { return camera.project(camera.x + camera.width() / 2, KeptFloor::kEastLine, 0).y / camera.height() - 0.005; }
 }
 
-void Lens::open(int width, int height) {
-    for (int i = 0; i < kLightAcross; i++) canvases_[i] = add_canvas(i <= kSoft ? width : width / 2, i <= kSoft ? height : height / 2);
+void Lens::open(int width, int height, int wide) {
+    wide_ = wide;
+    fit(width, height);
     rows_ = {};
+}
+
+void Lens::fit(int width, int height) {
+    close();
+    for (int i = 0; i < kLightAcross; i++) {
+        const int smaller = i <= kSoft ? 1 : i <= kWide ? wide_ : 2;
+        canvases_[i] = add_canvas(width / smaller, height / smaller);
+    }
 }
 
 // One that is covered by the first thing that is drawn on it in every picture
@@ -44,16 +53,16 @@ void Lens::close() {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
     }
-    for (int* const canvas : {&reduced_, &light_, &small_}) {
+    for (int* const canvas : {&reduced_, &light_, &small_, &shining_}) {
         if (*canvas) graphics_.remove_texture(*canvas);
         *canvas = 0;
     }
 }
 
-void Lens::focus(double player, double boss, double walls, double part) {
+void Lens::focus(double first_hero, double last_hero, double boss, double walls, double part) {
     const Rows usual;
     const double sharp = usual.first + (kFirstInRoom - usual.first) * walls;
-    const double first = std::min({player - 0.14, boss - 0.12, sharp}), last = std::max(player + 0.10, usual.last);
+    const double first = std::min({first_hero - 0.14, boss - 0.12, sharp}), last = std::max(last_hero + 0.10, usual.last);
     rows_.first += (std::max(first, 0.0) - rows_.first) * part;
     rows_.last += (std::min(last, 1.0) - rows_.last) * part;
 }
@@ -70,13 +79,18 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     graphics_.set_filter(true);
     graphics_.set_blending(false);
     graphics_.set_matrix(Graphics::kWorld, {});
-    const bool is_staged = !from.stage.is_plain(), is_far = !is_staged && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
-    int source = reduce(from, is_far);
-    for (int i = 0; i <= kWide; i++) {
+    const bool is_staged = !from.stage.is_plain(), is_around = from.depths && shaders_.has(ShaderSet::kAroundLens);
+    const bool is_far = !is_staged && !is_around && from.camera.is_low() && shaders_.has(ShaderSet::kFarLens);
+    // Behind the player the lighter qualities show everything sharp. Then only what shines is gathered, at once on a canvas that is small enough for its glow.
+    const bool is_sharp = from.depths && from.blur <= 0 && !is_around && !is_staged && shaders_.has(ShaderSet::kReduced);
+    int source = is_sharp ? gather(from.scene, shining_, ShaderSet::kReduced, 0, nullptr, kWideAcross) : reduce(from, is_far);
+    soft_ = is_sharp ? shining_ : canvases_[kSoft];
+    for (int i = is_sharp ? kWideAcross : 0; i <= kWide; i++) {
         int shader = ShaderSet::kSoftAcross + i;
         if (i == kSoftAcross && source != from.scene) shader = ShaderSet::kSoftDown;
         else if (i == kSoftAcross && is_far) shader = ShaderSet::kFarSoftAcross;
-        source = soften(source, static_cast<Canvas>(i), static_cast<ShaderSet::Kind>(shader), i >= kWideAcross ? 2 : 1.2f, &from);
+        else if (i == kWide && from.depths) shader = ShaderSet::kAroundAir;
+        source = soften(source, static_cast<Canvas>(i), static_cast<ShaderSet::Kind>(shader), i >= kWideAcross ? 4 / static_cast<float>(wide_) : 1.2f, &from);
     }
     int softer = canvases_[kSoft];
     if (is_staged && from.stage.spot.blur > 0) {
@@ -85,21 +99,25 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     if (shaders_.are_bright()) {
         soften(soften(gather(from.scene, light_, ShaderSet::kBrightLight, most_above(from.lighting)), kLightAcross, ShaderSet::kSoftDown, 1.2f), kLight, ShaderSet::kSoftDown, 1.2f);
     }
-    graphics_.set_shader(shaders_[is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
+    const ShaderSet::Kind behind_him = is_staged ? ShaderSet::kAroundStaged : ShaderSet::kAroundLens;
+    graphics_.set_shader(shaders_[is_around ? behind_him : is_staged ? ShaderSet::kStagedLens : is_far ? ShaderSet::kFarLens : ShaderSet::kLens]);
+    if (is_around) put_depths(from), put_strikes(from);
     if (is_staged) put_stage(from, softer);
     if (is_far) put_far(from);
     const Rows rows = within(from.camera.sides(), rows_);
-    put(graphics_, "Focus", {static_cast<float>(rows.first), static_cast<float>(rows.last), static_cast<float>(rows.way), static_cast<float>(from.blur * 1.15)});
+    const double softer_far = !from.camera.is_around() ? 1 : from.far.most > 0 ? 0.34 : 0.6;  // where one sees far, that has to stay something to look at
+    put(graphics_, "Focus", {static_cast<float>(rows.first), static_cast<float>(rows.last), static_cast<float>(rows.way), static_cast<float>(from.blur * 1.15 * softer_far)});
     constexpr float kFrame = 0.55f;
     put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
     put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
     put(graphics_, "Darker", mood.darker);
     put(graphics_, "Brighter", mood.brighter + mood.darker * -1);
     // Without fog between the trees a little of it lies over all of them.
-    const float fog = from.lighting.rain() && !shaders_.has(ShaderSet::kFog) ? 0.20f * mood.mist : 0, haze = mood.haze_strength + fog;
+    const float fog = shaders_.has(ShaderSet::kFog) ? 0 : from.lighting.rain() ? 0.20f * mood.mist : 0.10f * from.lighting.mist(), haze = mood.haze_strength + fog;
     const Colour colour = haze > 0 ? (mood.haze * mood.haze_strength + mood.ambient * fog) * (1 / haze) : mood.haze;
     put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
-    put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
+    if (is_around && from.far.most > 0) put(graphics_, "Haze", {from.air.red, from.air.green, from.air.blue, from.far.most});
+    put_texture(graphics_, "Soft", soft_, Graphics::kFiltered);
     put_texture(graphics_, "Air", canvases_[kWide], Graphics::kFiltered);
     if (shaders_.are_bright()) {
         constexpr float kStroke = 0.35f;  // which is nearly twice the light, for the two or three pictures that one is there
@@ -109,6 +127,7 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     }
     if (from.enlarged.across > 0) enlarge(from, to);
     else show(from, from.scene, to, kCells);
+    if (from.depths && !is_around) draw_strikes(from, to);
     graphics_.set_settings(before);
 }
 
@@ -120,11 +139,22 @@ void Lens::show(const Sources& from, int picture, const Rectangle& to, int cells
     const Rectangle all = from.around->all();
     const auto across = [&](const WindowLine& line) { return own.left + (own.right - own.left) * line.there; };
     const auto down = [&](const WindowLine& line) { return own.top + (own.bottom - own.top) * line.there; };
+    // It goes on for one pixel below the game's picture. Where these pixels are not those of the window, the edge lies within one that would stay empty.
+    const Placing& placing = from.around->placing();
+    const float wide = 1 / all.right, high = 1 / all.bottom;
+    const float across_there = wide * static_cast<float>(placing.window.width) / static_cast<float>(placing.shown.width);
+    const float down_there = high * static_cast<float>(placing.window.height) / static_cast<float>(placing.shown.height);
     from.around->begin();
-    each_cell_beside(from.around->placing(), kCells, [&](const WindowLine& left, const WindowLine& top, const WindowLine& right, const WindowLine& bottom) {
+    each_cell_beside(placing, kCells, [&](WindowLine left, WindowLine top, WindowLine right, WindowLine bottom) {
+        if (left.there == 1) left = {left.at - wide, 1 - across_there};
+        if (top.there == 1) top = {top.at - high, 1 - down_there};
+        if (right.there == 0) right = {right.at + wide, across_there};
+        if (bottom.there == 0) bottom = {bottom.at + high, down_there};
         put_part(graphics_, picture, {left.at * all.right, top.at * all.bottom, right.at * all.right, bottom.at * all.bottom}, {across(left), down(top), across(right), down(bottom)});
     });
-    darken_beside(graphics_, from.around->placing(), all);
+    const TiltedCamera::Sides& more = from.camera.sides();  // in pixels of that camera, and the one at the stair has other ones than the game
+    const double pixel_wide = TiltedCamera::kWidth / from.camera.own_width(), pixel_high = TiltedCamera::kHeight / from.camera.own_height();
+    darken_beside(graphics_, placing, {more.left * pixel_wide, more.top * pixel_high, more.right * pixel_wide, more.bottom * pixel_high}, all);
     from.around->end();
 }
 
@@ -153,8 +183,8 @@ int Lens::reduce(const Sources& from, bool is_far) {
     return gather(from.scene, reduced_, is_far ? ShaderSet::kFarReduced : ShaderSet::kReduced, 0, is_far ? &from : nullptr);
 }
 
-int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most, const Sources* far) {
-    const int width = graphics_.width(canvases_[kSoft]), height = graphics_.height(canvases_[kSoft]);
+int Lens::gather(int scene, int& canvas, ShaderSet::Kind shader, float most, const Sources* far, Canvas as_large_as) {
+    const int width = graphics_.width(canvases_[as_large_as]), height = graphics_.height(canvases_[as_large_as]);
     if (!canvas) canvas = add_canvas(width, height);
     graphics_.set_bright(canvas, shader == ShaderSet::kBrightLight);
     graphics_.set_target(canvas);
@@ -182,6 +212,71 @@ int Lens::soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, 
     put_picture(graphics_, source, {0, 0, width, height});
     graphics_.reset_target();
     return target;
+}
+
+// What is near is sharp, and so is he. From there on everything gets softer, and the air before it thicker.
+void Lens::put_depths(const Sources& from) {
+    const TiltedCamera::Depths by = TiltedCamera::depths();
+    const float him = static_cast<float>(from.camera.away());
+    const bool inside = from.lighting.between_walls() > 0.5;
+    put_texture(graphics_, "Depths", from.depths, 0);
+    put(graphics_, "ByDepth", {by.at[0], by.at[1]});
+    const bool is_open = from.far.most > 0;
+    put(graphics_, "Range", {him * (is_open ? 2.4f : 1.5f), 1 / (inside ? 260.0f : 900.0f), is_open ? from.far.begins : him * 1.2f, is_open ? from.far.thicker : 1 / (inside ? 420.0f : 1100.0f)});
+}
+
+void Lens::put_strikes(const Sources& from) {
+    Strikes::Edge edges[Strikes::kMost];
+    const bool is_struck = from.strikes && from.strikes->edges(edges);
+    put(graphics_, "Struck", is_struck ? static_cast<float>(from.camera.width() / from.camera.height()) : 0);
+    if (!is_struck) return;
+    float places[4 * Strikes::kMost];
+    for (size_t i = 0; i < Strikes::kMost; i++) {
+        const float place[4] = {edges[i].x, edges[i].y, edges[i].shade, edges[i].light};
+        std::copy_n(place, 4, places + 4 * i);
+    }
+    put(graphics_, "Strikes", places);
+}
+
+// The lighter qualities have no other lens for that eye. There it lies over the finished picture, and costs nothing as long as nobody strikes.
+void Lens::draw_strikes(const Sources& from, const Rectangle& to) {
+    constexpr int kAcross = 24, kDown = 14;
+    constexpr float kLeast = 0.5f / 255;
+    Strikes::Edge edges[Strikes::kMost];
+    if (!from.strikes || !from.strikes->edges(edges)) return;
+    struct Node {
+        uint32_t times, plus;
+        bool is_darker, is_lighter;
+    } nodes[kDown + 1][kAcross + 1];
+    const auto packed = [](const float (&colour)[3]) {
+        uint32_t all = 0xff000000u;
+        for (int i = 0; i < 3; i++) all |= static_cast<uint32_t>(std::lround(std::clamp(colour[i], 0.0f, 1.0f) * 255)) << (8 * i);
+        return all;
+    };
+    const float wider = static_cast<float>(from.camera.width() / from.camera.height());
+    for (int row = 0; row <= kDown; row++) {
+        for (int column = 0; column <= kAcross; column++) {
+            const Strikes::Cast here = Strikes::cast(edges, static_cast<float>(column) / kAcross, static_cast<float>(row) / kDown, wider);
+            nodes[row][column] = {packed(here.times), packed(here.plus), here.times[0] < 1 - kLeast, here.plus[0] > kLeast};
+        }
+    }
+    const Graphics::Plain plain = graphics_.plain();
+    graphics_.set_shader(-1);
+    graphics_.set_blending(true);
+    for (const bool is_light : {false, true}) {
+        // The colour that is there times this one, or both together
+        graphics_.set_blend_factors(is_light ? 2 : 9, is_light ? 2 : 1, 1, 2);
+        for (int cell = 0; cell < kDown * kAcross; cell++) {
+            const int row = cell / kAcross, column = cell % kAcross;
+            const Node* const corners[4] = {&nodes[row][column], &nodes[row][column + 1], &nodes[row + 1][column + 1], &nodes[row + 1][column]};
+            if (std::none_of(std::begin(corners), std::end(corners), [&](const Node* node) { return is_light ? node->is_lighter : node->is_darker; })) continue;
+            Vertex* const quad = graphics_.quads(1, plain.texture);
+            for (int i = 0; i < 4; i++) {
+                const float across = static_cast<float>(column + (i == 1 || i == 2)) / kAcross, down = static_cast<float>(row + i / 2) / kDown;
+                quad[i] = {to.left + (to.right - to.left) * across, to.top + (to.bottom - to.top) * down, is_light ? corners[i]->plus : corners[i]->times, plain.u, plain.v};
+            }
+        }
+    }
 }
 
 // The light of the air before what is far away.
@@ -223,6 +318,23 @@ void Lens::put_stage(const Sources& from, int softer) {
     put_texture(graphics_, "Softer", softer, Graphics::kFiltered);
 }
 
+// Their edges are straight lines in the picture: where they cross its first row and its last one.
+void Lens::put_pillars(const Sources& from) {
+    float edges[8] = {2, 2, 2, 2, 2, 2, 2, 2};  // beside the picture
+    for (size_t i = 0; i < from.pillars.size(); i++) {
+        const UpperStorey::Pillar& pillar = from.pillars[i];
+        if (pillar.high <= pillar.low) continue;
+        for (const size_t side : {size_t{0}, size_t{1}}) {
+            const double x = side == 0 ? pillar.left : pillar.right;
+            const TiltedCamera::Point foot = from.camera.project(x, pillar.y, pillar.low), top = from.camera.project(x, pillar.y, pillar.high);
+            const double leans = (top.x - foot.x) / std::min(top.y - foot.y, -1.0), first = foot.x - leans * foot.y;
+            edges[i * 4 + side] = static_cast<float>(first / from.camera.width());
+            edges[i * 4 + side + 2] = static_cast<float>((first + leans * from.camera.height()) / from.camera.width());
+        }
+    }
+    put(graphics_, "Pillars", edges);
+}
+
 void Lens::use_air(const Sources& from) {
     const float per_width = 1 / static_cast<float>(from.camera.width()), per_height = 1 / static_cast<float>(from.camera.height());
     const Mood& mood = from.lighting.mood();
@@ -233,19 +345,32 @@ void Lens::use_air(const Sources& from) {
         // From far away one sees how it lights the mist around it, and close by not so much.
         const float low = lamp.flame ? static_cast<float>(from.camera.low()) * (1 - 0.7f * part_of(static_cast<float>(at.size), 0.5f, 1.5f)) : 0, size = 0.75f + 0.75f * low;
         const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height, 1 / (lamp.reach * size * static_cast<float>(at.size) * per_height),
-                               lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1)};
-        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, lamp.sum()};
+                               lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1) * from.camera.before(lamp.x, lamp.y, lamp.z)};
+        // For an eye that goes around the player the shader finds out whether something hides it. It hangs in something that does not. Those that are behind
+        // that eye it leaves out.
+        constexpr double kBefore = 9;
+        const bool is_seen = lamp.sum() > 0 && halo[3] > 0;
+        const float depth = !from.depths ? lamp.sum() : is_seen ? static_cast<float>(TiltedCamera::depth_at(from.camera.far_of(lamp.x, lamp.y, lamp.z) - kBefore)) : 0;
+        const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, depth};
         std::copy_n(halo, 4, halos + 4 * i);
         std::copy_n(colour, 4, colours + 4 * i);
     }
     put(graphics_, "Aspect", per_height / per_width);
+    put_pillars(from);
     put(graphics_, "HaloAt", halos);
     put(graphics_, "LampColour", colours);
     // Between walls they come from the windows (sunbeams.h).
     put(graphics_, "Beams", {mood.beams.red, mood.beams.green, mood.beams.blue, mood.beam_strength * (1 - from.lighting.between_walls())});
     put(graphics_, "Mist", from.lighting.rain() ? 0 : mood.mist);  // there it lies between the trees (fog.h)
-    put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
+    put_texture(graphics_, "Soft", soft_, Graphics::kFiltered);
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
+    if (from.depths) {
+        // The picture is a part of all that lies around him.
+        const double wide = 2 * std::atan(from.camera.width() / 2 / from.camera.focal()) * 180 / 3.14159265358979323846;
+        put_texture(graphics_, "Depths", from.depths, 0);
+        put(graphics_, "Drift", {static_cast<float>(from.camera.turn() / wide), 0, static_cast<float>(from.time % 100000) - from.early, mood.glow});
+        return;
+    }
     put(graphics_, "Drift", {static_cast<float>(from.camera.x) * per_width, static_cast<float>(from.camera.y) * per_height, static_cast<float>(from.time % 100000) - from.early, mood.glow});
 }
 

@@ -6,17 +6,29 @@
 // 1
 #include "view/storey_castle.h"
 // 2
+#include "view/storey_basement.h"
 // 3
+#include "view/storey_prison.h"
 // 4
+#include "view/storey_catacombs.h"
 // 5
+#include "view/storey_sewers.h"
 // 6
 // 7
+#include "view/storey_dunes.h"
 // 8
+#include "view/storey_ruins.h"
 // 9
+#include "view/storey_temple.h"
 // 10
+#include "view/storey_mines.h"
 // 11
+#include "view/storey_rock.h"
 // 12
+#include "view/storey_fortress.h"
 // 13
+// Of whatever floor they are, all houses have the same.
+#include "view/storey_house.h"
 
 namespace beyond {
 
@@ -33,27 +45,27 @@ constexpr const Hall& (*kHalls[])() = {
     // 1, the castle
     hall_of_the_castle,
     // 2, the basement
-    none,
+    hall_of_the_basement,
     // 3, the prison
-    none,
+    hall_of_the_prison,
     // 4, the catacombs
-    none,
+    hall_of_the_catacombs,
     // 5, the sewers
-    none,
+    hall_of_the_sewers,
     // 6, the village
     none,
     // 7, the desert
-    none,
+    hall_of_the_dunes,
     // 8, the ruins
-    none,
+    hall_of_the_ruins,
     // 9, the Water Temple
-    none,
+    hall_of_the_temple,
     // 10, the mines
-    none,
+    hall_of_the_mines,
     // 11, Moldorm's tower
-    none,
+    hall_of_the_tower,
     // 12, the fortress
-    none,
+    hall_of_the_fortress,
     // 13, its roof
     none,
 };
@@ -61,6 +73,8 @@ constexpr const Hall& (*kHalls[])() = {
 }  // namespace
 
 const Hall* Hall::of(int floor, bool is_outdoors, bool is_house) {
+    constexpr int kVillage = 6;  // The dwarves live in the rock.
+    if (floor == kVillage && is_house && !is_outdoors) return &hall_of_the_houses();
     if (floor < 0 || floor >= static_cast<int>(std::size(kHalls)) || is_outdoors || is_house) return nullptr;
     const Hall& hall = kHalls[floor]();
     return hall.raise ? &hall : nullptr;

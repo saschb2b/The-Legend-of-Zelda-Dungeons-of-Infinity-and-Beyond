@@ -2,9 +2,11 @@
 // Water lies on a floor, whose relief paints its surface and the bed below it (water_shaders.h). Lava is drawn before the lower floor and
 // shines through where that is open. The tiles themselves are never seen.
 //
-// The canvas shows more of the room than the picture, so it stays as it is until the camera has gone some way.
+// The canvas shows more of the room than the picture, so it stays as it is until the camera has gone some way. The next one lies further on in that way, and
+// a part of it is painted in each picture until then: while the camera goes from room to room all of it would be too much for one.
 #pragma once
 
+#include <algorithm>
 #include <bitset>
 #include <cstdint>
 #include <vector>
@@ -16,6 +18,7 @@
 #include "view/rooms.h"
 #include "view/shader_set.h"
 #include "view/sheet.h"
+#include "view/sheet_way.h"
 
 namespace beyond {
 
@@ -48,13 +51,15 @@ public:
     // At the beginning of a picture. `version` is another one whenever a room has changed.
     void begin(const Atlas& atlas, uint32_t version);
     // Whether the shapes are wanted in this picture, and those that a map shows (RoomTiles::Map).
-    bool wants_shapes() const { return stale_; }
+    bool wants_shapes() const { return begins_; }
+    void see_shapes() const;  // looks at the part of the room that they are wanted of
     void add(int map, const Graphics::Recording& tiles) { shapes_.push_back({place_of(map), tiles}); }
     // Water that is not made of tiles, like the pond of the village's caves.
     void add_pond(bool upper, const Rectangle& place, Liquid liquid);
     // What the game draws over it, like blocks that are sunk into the floor. There it is open.
     void add_plate(bool upper, const Rectangle& place);
-    void draw();
+    // `is_busy`: something else is painted in this picture, too, that need not be painted in every one. Then this waits if it can.
+    void draw(bool is_busy);
     // Rings run on it from legs and from what falls in. In the best qualities they are waves of its surface: they bend what one sees in it, and are not
     // drawn as particles.
     static bool is_wave(const Particle& particle) { return particle.shape == Particle::kRing && particle.seed == Particle::kWave; }
@@ -68,6 +73,8 @@ public:
     Liquid liquid_of(const RoomModel& room, bool upper) const;
     const LiquidLook& look_in(const RoomModel& room, bool upper) const;
     int canvas() const { return canvases_[kShores]; }
+    // Whether any of it, with its softest edge, lies on that canvas between two rows of the world. Ground without it need not ask how far the next shore is.
+    bool reaches(bool upper, double top, double bottom) const;
     bool is_dry() const { return clear_; }  // none was near the last picture
     // A place in the room times the last two plus the first two is its place there, from 0 to 1.
     FloorPair::Mapping mapping(Place place) const;
@@ -78,7 +85,7 @@ private:
     int width() const { return kPlaces * part_.width; }
     static constexpr int kCoarse[kCanvases] = {1, 4, 4, 2, 2, 1};  // so many pixels of the room are one of it
     // The parts of the canvas that a liquid reaches. Most rooms have little of it.
-    static constexpr int kPart = 32, kMost = 32;  // pixels, and so many of them side by side at most
+    static constexpr int kPart = 32, kMost = 36;  // pixels, and so many of them side by side at most
     int columns() const { return part_.width / kPart; }
     int rows() const { return (part_.height + kPart - 1) / kPart; }
     using Parts = std::bitset<kPlaces * kMost * kMost>;
@@ -86,8 +93,13 @@ private:
     bool is_at(float x, float y) const;
     static Place place_of(int map) { return map == RoomTiles::kLava || map == RoomTiles::kFloorLower ? kLava : map == RoomTiles::kWaterLower ? kOnLower : kOnUpper; }
     Parts find_parts() const;
+    std::vector<int> rooms_in(const Rectangle& part) const;
+    bool is_past(const Atlas& canvas) const { return across_.is_past(canvas.above.left) || down_.is_past(canvas.above.top); }
+    float lasts() const { return std::min(across_.lasts(atlas_.above.left), down_.lasts(atlas_.above.top)); }
     void draw_shapes();
-    void draw_parts(const Parts& parts, Canvas from, Canvas to);
+    void paint_part();
+    void draw_canvases(Canvas first, Canvas last);
+    void draw_parts(Canvas from, Canvas to);
     struct Shape {
         Place place;
         Graphics::Recording tiles;
@@ -110,6 +122,15 @@ private:
     Atlas atlas_;                // the part of the room on them
     uint32_t version_ = 0;
     bool stale_ = true, clear_ = false;
+    Parts parts_;                // of the canvas as it is now
+    // The next one. First its shape is painted, with the softest edges, then the other soft ones, and then the shores, which are made of all that.
+    static constexpr int kParts = 3;
+    int done_ = 0;               // of these
+    bool begins_ = false;        // in this picture, if that has time for it
+    Atlas ahead_;
+    Parts parts_ahead_;
+    std::vector<int> rooms_there_;  // RoomModel::serial of those on it
+    SheetWay across_, down_;
     std::vector<Shape> shapes_;  // of this picture
     Patch pond_, drawn_pond_;
     std::vector<Patch> plates_, drawn_plates_;

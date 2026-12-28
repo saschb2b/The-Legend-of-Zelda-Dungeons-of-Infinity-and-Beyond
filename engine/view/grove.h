@@ -102,8 +102,8 @@ private:
     double clear_ = 0, low_ = 0;            // up to which row there is none, and how much of it there is
     float near_ = 0;
     // Only while the pictures are painted: the leaves and the stem, the same as meshes, and what the last one looks like
-    std::vector<Corner> leaves_[3][kLobeVariants], stem_;
-    int leaf_meshes_[3][kLobeVariants] = {}, stem_mesh_ = 0;
+    std::vector<Corner> leaves_[kLobeKinds][kLobeVariants], stem_;
+    int leaf_meshes_[kLobeKinds][kLobeVariants] = {}, stem_mesh_ = 0;
     Silhouette outline_;
     int page_shader_ = -1, tree_shader_ = -1, ground_shader_ = -1;
     std::unique_ptr<WoodsBuilder> woods_;   // while they grow

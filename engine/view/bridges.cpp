@@ -82,11 +82,36 @@ void BridgeMaker::put(double x, double y, double order, double light, Model&& mo
     builder_.add_body({group_, builder_.row_of(order), PropBuilder::kBodyTurn, order, x}, corners, cap);
 }
 
+// A square timber with the two upper edges planed off. The ends close against the same six corners.
+void add_timber(Modeller& to, Vector from, Vector till, double worn, const Paint& paint) {
+    const bool along = till.y - from.y > till.x - from.x;
+    const auto at = [&](int i, double end) {
+        const double side = i == 0 || i >= 4 ? 0 : 1;
+        const double inset = i == 0 ? worn : i == 1 ? -worn : 0;
+        const double z = i < 2 ? till.z : i == 3 || i == 4 ? from.z : till.z - worn;
+        if (along) return Vector{from.x + side * (till.x - from.x) + inset, from.y + end * (till.y - from.y), z};
+        return Vector{till.x - end * (till.x - from.x), from.y + side * (till.y - from.y) + inset, z};
+    };
+    for (int i = 0; i < 6; i++) {
+        to.surface(1, 1, paint, [&](double across, double down) { return at((i + (across > 0)) % 6, down); });
+    }
+    for (double end : {0.0, 1.0}) {
+        to.surface(1, 2, paint, [&](double across, double down) {
+            const int row = static_cast<int>(down * 2);
+            return at(across == end ? 1 + row : (6 - row) % 6, end);
+        });
+    }
+}
+
 // One of them. It begins there on the way, and lies from its back to its front across it.
 void BridgeMaker::add_board(Modeller& to, bool along, double at, double size, double back, double front, double high, Paint paint) const {
     if (has_gaps()) {
         constexpr double kGap = 0.2;
-        if (along) to.block({back, at + kGap, 0.2}, {front, at + size - kGap, high}, 0.45, paint);
+        if (AllAround::is_on()) {
+            const double start = at + kGap, end = at + size - kGap;
+            if (along) add_timber(to, {back, start, high - kBoardThick}, {front, end, high}, 0.45, paint);
+            else add_timber(to, {start, back, high - kBoardThick}, {end, front, high}, 0.5, paint);
+        } else if (along) to.block({back, at + kGap, 0.2}, {front, at + size - kGap, high}, 0.45, paint);
         else to.block({at + kGap, back, high - kBoardThick}, {at + size - kGap, front, high}, 0.5, paint);  // One sees their ends over the water.
         return;
     }
@@ -116,6 +141,8 @@ Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
     // Snow lies beside its rails. Where people walk little of it is left.
     SnowCap cap;
     cap.thick = 1.1;
+    // Where the boards touch, it lies over their joints.
+    if (!has_gaps()) cap.broad = 2.5;
     const NoiseField uneven(16, 16, 646);
     cap.much = [&](const Vector& at) {
         const double across = bridge.along ? at.x - x : at.y - y, along = bridge.along ? at.y : at.x, inside = std::min(across - from, till - across) / (till - from);
@@ -131,8 +158,16 @@ Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
         put(x, y, bridge.along ? y - kTile + (begin - 0.2) : y + 1, 0.94, [&](Modeller& to) {
             const Paint dark = wood(Box::kHollow, 1, kLies);
             const bool begins = i == 0 && has_gaps();
-            if (begins && bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
-            if (begins && !bridge.along) to.block({0.6, from + 1.4, 0}, {length - 0.6, till - 1.4, 0.5}, 0.1, dark);
+            if (begins && AllAround::is_on()) {
+                // Both banks carry the beams. Leave the water visible through the gaps between planks.
+                const Paint oak = wood(Box::kBrown, 0.73, bridge.along ? kGrownUp : 0);
+                if (bridge.along) {
+                    for (double side : {6.0, wide - 6}) add_timber(to, {side - 2.3, 0, -8}, {side + 2.3, deep, -3.2}, 0.45, oak);
+                } else {
+                    for (double side : {11.4, deep - 5.6}) add_timber(to, {0, side - 2.3, -8}, {wide, side + 2.3, -3.2}, 0.45, oak);
+                }
+            } else if (begins && bridge.along) to.block({from + 1.4, 1, 0}, {till - 1.4, length - 0.6, 0.5}, 0.1, dark);
+            else if (begins) to.block({0.6, from + 1.4, 0}, {length - 0.6, till - 1.4, 0.5}, 0.1, dark);
             for (; at < std::min(begin + piece, length - 1); i++) {
                 const double rest = length - at, size = rest < 7.6 ? rest : 4.7 + 1.7 * chance(seed, i, 162), own = chance(seed, i, 163);
                 const uint8_t lies = bridge.along ? kLies : kLies | kGrownUp;
@@ -148,6 +183,18 @@ Rectangle BridgeMaker::add_boards(const Bridge& bridge) {
     return {static_cast<float>(left), static_cast<float>(top), static_cast<float>(right), static_cast<float>(bottom)};
 }
 
+// Two edges to a face, so the end of the log has no slivers at its centre.
+template <typename Rim>
+void add_cut(Modeller& to, int pairs, const Paint& cut, Vector centre, Rim rim) {
+    const auto at = [&](int i) {
+        const Vector point = rim(static_cast<double>(i) / (2 * pairs));
+        return Modeller::Skin{point, {0, 0, 1}, 1, {point.x - centre.x, point.y - centre.y}};
+    };
+    for (int i = 0; i < 2 * pairs; i += 2) {
+        to.face({{centre, {0, 0, 1}, 1, {}}, at(i + 2), at(i + 1), at(i)}, cut);
+    }
+}
+
 // Posts with a log between each two of them. `beside` is its line, from the west or the north.
 void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, double beside, int which) {
     const double x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
@@ -158,7 +205,27 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
     const bool shares = props_.seen_beside && !bridge.along;
     const auto post = [&](Modeller& to, double post_x, double post_y, int i) {
         const bool last = (i == 0 && bridge.begins) || (i == count && bridge.ends);
-        add_post(to, post_x, post_y, kPostHigh + (last ? 2.2 : 0) - 0.9 * chance(seed, i, 170));
+        const double high = kPostHigh + (last ? 2.2 : 0) - 0.9 * chance(seed, i, 170);
+        if (!AllAround::is_on()) {
+            const double foot = bridge.along ? 0 : kBoardHigh - 0.5;
+            Modeller on = to.laid({0, 0, foot}, {0, 1, 0}, {0, 0, 1});
+            return add_post(on, post_x, post_y, high - foot);
+        }
+        // The posts stand on the beams. Only the cut end closes the top.
+        const int pairs = fine_ ? 6 : 4;
+        const auto ring = [&](double across, double radius, double z) {
+            const double turn = 2 * kPi * across;
+            return Vector{post_x + radius * std::sin(turn), post_y + radius * std::cos(turn), z};
+        };
+        to.surface(2 * pairs, 3, wood(Box::kOlive, 0.82, kGrownUp), [&](double across, double down) {
+            if (down == 0) return ring(across, 2.9, high);
+            if (down < 0.5) return ring(across, 3.5, high - 1);
+            if (down < 1) return ring(across, 3.2, high - 4.4);
+            return ring(across, 3.5, -3.5);
+        });
+        Paint cut = wood(Box::kStraw);
+        cut.fibres = Modeller::kCutEnd;
+        add_cut(to, pairs, cut, {post_x, post_y, high + 0.3}, [&](double across) { return ring(across, 2.9, high); });
     };
     for (int i = 0; i <= count; i++) {
         const double here = at(i), sag = 0.7 * chance(seed, i, 171), aside = chance(seed, i, 172) - 0.5;
@@ -168,8 +235,9 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
         put(x, y, order, 0.72, [&](Modeller& to) {
             const auto rail = [&](double begin, double end) {
                 std::vector<Knot> knots;
-                for (int k = 0; k <= 4; k++) {
-                    const double part = k / 4.0, bent = std::sin(kPi * part), way = begin + (end - begin) * part;
+                const int steps = AllAround::is_on() ? 2 : 4;
+                for (int k = 0; k <= steps; k++) {
+                    const double part = static_cast<double>(k) / steps, bent = std::sin(kPi * part), way = begin + (end - begin) * part;
                     const double thick = 1.55 + 0.25 * bent, high = kRailHigh - sag * bent;
                     knots.push_back({bridge.along ? Vector{beside + aside * bent, way, high} : Vector{way, beside + aside * bent * 0.5, high}, thick});
                 }
@@ -218,21 +286,34 @@ Rectangle BridgeMaker::make(const Bridge& bridge) {
 // The front half of a round stake and its cut end. Nobody sees more of it but an eye that goes around it.
 void BridgeMaker::add_stake(double x, double y, double thick, double high) {
     const int seed_x = static_cast<int>(x), seed_y = static_cast<int>(y);
-    const double own = chance(seed_x, seed_y, 173), lean = 1.1 * chance(seed_x, seed_y, 174) - 0.55, top = high + 2.4 * chance(seed_x, seed_y, 175) - 1.2;
+    // Paired stakes have four pixels apiece. Leave room for their lean below the cut.
+    const bool paired = AllAround::is_on() && thick < 3;
+    if (paired) thick = 1.95;
+    const double own = chance(seed_x, seed_y, 173), lean = (paired ? 0.2 : 1.1) * (chance(seed_x, seed_y, 174) - 0.5), top = high + 2.4 * chance(seed_x, seed_y, 175) - 1.2;
     const double light = 0.60 + 0.24 * own;
     put(x, y, y, 0.70, [&](Modeller& to) {
-        const int columns = fine_ ? 6 : 3;
+        const int columns = fine_ ? (AllAround::is_on() ? 4 : 6) : 3;
         const double first = AllAround::is_on() ? 1.5 : 1.06, wound = AllAround::is_on() ? 2 : 1.12;
         const auto around = [&](double across, double radius, double z) {
             const double angle = kPi * (first - wound * across);
             return Vector{std::cos(angle) * radius + lean * z / top, std::sin(angle) * radius * 0.95, z};
         };
+        const auto rim = [&](double across) {
+            Vector at = around(across, thick * 0.88, top);
+            at.z += 0.35 * (at.x - lean) / (thick * 0.88) * (own - 0.5);
+            return at;
+        };
         to.surface(AllAround::is_on() ? 2 * columns : columns, 2, painted(own < 0.6 ? Box::kOlive : Box::kBrown, Matter::kWood, light, 0.35, kGrownUp), [&](double across, double below) {
-            return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - 1.1 : -5);
+            if (AllAround::is_on() && below == 0) return rim(across);
+            return around(across, below == 0 ? thick * 0.88 : thick, below == 0 ? top : below < 0.75 ? top - (AllAround::is_on() ? 1.3 : 1.1) : -5);
         });
         // Its end has weathered, and is no longer level.
         Paint cut = painted(own < 0.3 ? Box::kStraw : Box::kCream, Matter::kWood, 0.74 + 0.22 * chance(seed_x, seed_y, 176), 1);
         cut.fibres = Modeller::kCutEnd;
+        if (AllAround::is_on()) {
+            // Use the very same ring on the cut as on the bark, including the lean and the slant.
+            return add_cut(to, columns, cut, {lean, 0, top + 0.35}, rim);
+        }
         to.surface(columns, 2, cut, [&](double across, double below) {
             const double angle = kPi * (1.06 - 1.12 * across), side = std::cos(angle), deep = std::sin(angle) * (2 * below - 1);
             return Vector{side * thick * 0.88 + lean, deep * thick * 0.84, top + 0.35 * side * (own - 0.5) + (std::fabs(below - 0.5) < 0.1 ? 0.35 : 0)};

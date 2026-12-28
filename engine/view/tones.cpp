@@ -96,8 +96,8 @@ Family family_of(const Tone& tone, Matter::Kind matter) {
 }
 
 // The same as in tone_shaders.h
-Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) {
-    const Family family = family_of(tone, matter);
+Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter) { return toned(tone, colour, family_of(tone, matter)); }
+Colour toned(const Tone& tone, const Colour& colour, const Family& family) {
     const float low = std::min({colour.red, colour.green, colour.blue});
     const float red = colour.red - low, green = colour.green - low, blue = colour.blue - low;
     const float yellow = std::min(red, green), cyan = std::min(green, blue), magenta = std::min(blue, red);

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "view/openings.h"
+
 namespace beyond {
 
 namespace {
@@ -12,11 +14,21 @@ constexpr WindowLight kStorm{  2.3f,   {0.70f, 0.95f, 1.30f},   {0.25f, -0.03f, 
 
 }  // namespace
 
-const WindowLight& light_through(RoomWindow::Style style) { return RoomWindow::is_tall(style) ? kStorm : kUsual; }
+const WindowLight& light_through(RoomWindow::Style style) {
+    const Opening* const opening = opening_of(style);
+    return opening ? opening->light : RoomWindow::is_tall(style) ? kStorm : kUsual;
+}
+
+Colour soft_through(RoomWindow::Style style) {
+    constexpr Colour kSky{0.44f, 0.57f, 0.80f}, kWater{0.24f, 0.46f, 0.50f};
+    constexpr float kOfStorey = 0.45f;
+    const Opening* const opening = opening_of(style);
+    return opening ? opening->light.hue * kOfStorey : style == RoomWindow::kStained ? kWater : kSky;
+}
 
 const WindowLight& light_through(const RoomWindows& windows) {
-    const bool is_tall = std::any_of(windows.all.begin(), windows.all.end(), [](const RoomWindow& window) { return RoomWindow::is_tall(window.style) && window.sunny; });
-    return is_tall ? kStorm : kUsual;
+    const auto tall = std::find_if(windows.all.begin(), windows.all.end(), [](const RoomWindow& window) { return RoomWindow::is_tall(window.style) && window.sunny; });
+    return tall == windows.all.end() ? kUsual : light_through(tall->style);
 }
 
 }  // namespace beyond

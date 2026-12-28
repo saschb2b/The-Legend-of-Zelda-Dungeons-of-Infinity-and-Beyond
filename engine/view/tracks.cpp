@@ -51,6 +51,8 @@ private:
     void add_rails(Modeller& to, bool along, double from, double till) const;
     void lay_straight(const TrackRun& run);
     void lay_bend(const TrackRun& run);
+    std::vector<double> find_trestles(double x, double y, double length, bool along) const;
+    double ground_at(double x, double y) const;
     void add_trestle(double x, double y, bool along) const;
     void add_brace(double x, double y, double wide) const;
 
@@ -103,26 +105,55 @@ void TrackLayer::lay_straight(const TrackRun& run) {
         });
     }
     if (!run.carried) return;
-    // The first one stands a little away from the edge that it comes from.
-    const double length = run.length * kTile, between = kBetweenTrestles * kTile;
-    for (double way = 10; way < length - 6; way += between) {
-        add_trestle(along ? x : x + way, along ? y + way : y, along);
-        if (!along && way + between < length - 6) add_brace(x + way, y, between);
+    const std::vector<double> ways = find_trestles(x, y, run.length * kTile, along);
+    for (size_t i = 0; i < ways.size(); i++) {
+        add_trestle(along ? x : x + ways[i], along ? y + ways[i] : y, along);
+        if (!along && i + 1 < ways.size()) add_brace(x + ways[i], y, ways[i + 1] - ways[i]);
     }
+}
+
+// The first one stands a little away from the edge that the track comes from. And nobody puts a post into lava, but on the rock beside it.
+std::vector<double> TrackLayer::find_trestles(double x, double y, double length, bool along) const {
+    constexpr double kFirstOne = 10, kLastOne = 6, kBetween = kBetweenTrestles * kTile, kBeside = 8;
+    const double start = along ? y : x;
+    std::vector<double> ways;
+    for (double way = kFirstOne; way < length - kLastOne; way += kBetween) {
+        double at = start + way;
+        for (const LavaPit& pit : props_.pits) {
+            const double before = (along ? pit.top : pit.left) - kBeside, behind = (along ? pit.bottom : pit.right) + kBeside;
+            const bool is_in = along ? pit.from_lava(x + kTile, at) < kBeside : pit.from_lava(at, y + kTile) < kBeside;
+            if (is_in) at = at - before < behind - at ? before : behind;
+        }
+        if (ways.empty() || at - start > ways.back() + kTile) ways.push_back(at - start);
+    }
+    return ways;
+}
+
+double TrackLayer::ground_at(double x, double y) const {
+    double low = kLowerFloor;
+    for (const LavaPit& pit : props_.pits) low = std::min(low, pit.height_at(x, y));
+    return low;
 }
 
 // Two posts with a beam on them. Those of a track that goes south stand wide apart, so that one sees them beside it.
 void TrackLayer::add_trestle(double x, double y, bool along) const {
-    const double order = along ? y + 1 : y + 14, foot = kLowerFloor;
+    constexpr double kUnder = -3;  // the beam
+    const double order = along ? y + 1 : y + 14;
     std::vector<Corner> corners;
     Modeller to(space_on_floor(x, y, 0, 0, 0), fine_, corners);
     const Paint post = wood(Box::kDark, 0.9, kGrownUp), beam = wood(Box::kUmber, 1.1);
     if (along) {
-        for (const double side : {-1.0, 1.0}) to.rod({{{8 + side * 10.4, 0, foot}, 1.5}, {{8 + side * 7, 0, -3}, 1.4}}, post);
-        to.block({-1, -1.6, -5.6}, {17, 1.6, -3}, 0.5, beam);
+        for (const double side : {-1.0, 1.0}) {
+            const double foot = ground_at(x + 8 + side * 10.4, y), out = 7 + 3.4 * (kUnder - foot) / (kUnder - kLowerFloor);
+            to.rod({{{8 + side * out, 0, foot}, 1.5}, {{8 + side * 7, 0, kUnder}, 1.4}}, post);
+        }
+        to.block({-1, -1.6, -5.6}, {17, 1.6, kUnder}, 0.5, beam);
     } else {
-        for (const double aside : {3.4, 13.4}) to.rod({{{0, aside, foot - 6}, 1.6}, {{0, aside, -3}, 1.4}}, post);
-        to.block({-1.6, 0.6, -5.4}, {1.6, 16, -3}, 0.5, wood(Box::kUmber, 1.1, kGrownUp));
+        for (const double aside : {3.4, 13.4}) {
+            const double ground = ground_at(x, y + aside), foot = ground - (ground < kLowerFloor ? 1.5 : 6);
+            to.rod({{{0, aside, foot}, 1.6}, {{0, aside, kUnder}, 1.4}}, post);
+        }
+        to.block({-1.6, 0.6, -5.4}, {1.6, 16, kUnder}, 0.5, wood(Box::kUmber, 1.1, kGrownUp));
     }
     builder_.add_body({Props::kOnUpper, builder_.row_of(along ? y : y + 1), PropBuilder::kSideTurn, order, x}, corners);
 }

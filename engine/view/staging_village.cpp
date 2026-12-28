@@ -13,7 +13,7 @@ namespace {
 
 enum { kGemLight = 92, kWaterLight };  // see Stage::add
 constexpr float kRound = 6.2832f;
-constexpr Colour kWhite{1, 1, 1}, kSun{1.00f, 0.82f, 0.50f}, kWater{0.52f, 0.78f, 1.00f}, kDrops{0.70f, 0.92f, 0.98f};
+constexpr Colour kWhite{1, 1, 1}, kSun{1.00f, 0.82f, 0.50f}, kMoon{0.42f, 0.56f, 0.92f}, kWater{0.52f, 0.78f, 1.00f}, kDrops{0.70f, 0.92f, 0.98f};
 
 }  // namespace
 
@@ -53,21 +53,30 @@ void Staging::step_out() {
     if (dims_.part > 0) darken(dims_.part, 0);
 }
 
-// The day: it comes in where he goes out, and mist and petals with it, until they hide all else.
+// The day: it comes in where he goes out, and mist and petals with it, until they hide all else. At night it is the other way round: who comes from the lamps of a house
+// finds it dark at first.
 void Staging::dazzle(float part, float hides) {
-    const float much = softly(part);
-    stage_.light = both(stage_.light, mix(kWhite, {1.12f, 1.09f, 1.02f}, much));
-    dissolve(mix(0.85f * softly(std::min(part * 1.6f, 1.0f)), 0.80f, hides), kSun);
+    const Hour now = hour();
+    const float much = softly(part), night = 1 - outshines(now);
+    stage_.light = both(stage_.light, mix(kWhite, mix(Colour{1.12f, 1.09f, 1.02f}, {0.66f, 0.68f, 0.76f}, night), much));
+    dissolve(mix(0.85f * softly(std::min(part * 1.6f, 1.0f)), 0.80f, hides), mix(kSun, kMoon, now.dark));
     stage_.edges.area = floor();
     stage_.edges.closes = 0.55f * hides;
-    stage_.veil = {{1.00f, 0.90f, 0.70f}, mix(0.24f * much * much, 0.34f, hides), 0, mix(620, 420, hides)};
+    stage_.veil = {both(Colour{1.00f, 0.90f, 0.70f}, mist_beside_noon(now)), mix(0.24f * much * much * (1 - night), 0.34f, hides), 0, mix(620, 420, hides)};
 }
 
+// And who comes in from the night finds a lit room bright.
 void Staging::darken(float part, float hides) {
-    const float much = softly(part);
-    stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.44f, 0.56f}, much));
-    stage_.lamps *= 1 - 0.30f * much;
+    const float much = softly(part), night = 1 - outshines(hour());
+    stage_.light = both(stage_.light, mix(kWhite, mix(Colour{0.46f, 0.44f, 0.56f}, {1.10f, 1.05f, 0.96f}, night), much));
+    stage_.lamps *= 1 - 0.30f * much * (1 - night);
     stage_.tint = both(stage_.tint, mix(kWhite, {0.70f, 0.67f, 0.82f}, hides));
+}
+
+// The mist before the lens has the light of the hour. Under a roof there is none of that.
+void Staging::light_edges() {
+    constexpr int kVillage = 6;
+    if (stage_.edges.area == kVillage) stage_.edges.light = both(stage_.edges.light, mist_beside_noon(hour()));
 }
 
 // When a stair has brought him to another floor, its own air comes in at the edges, and what is in it drifts past.
@@ -76,6 +85,9 @@ void Staging::greet() {
     if (arrives_.part > 0 && arrives_.part < 0.75f && !saves()) greets_.part = 1;
     else greets_.go(false, 1, kStays);
     if (greets_.part <= 0 || arrives_.part > 0.75f) return;
+    // Some halls have none where it is dark. It would be all that one sees there.
+    const RoomModel* const here = rooms_.room_at(hero_.x, hero_.y);
+    if (here && here->hall && !here->hall->greets && rooms_.level().is_dark(here->index)) return;
     // Nothing shines on it, so it stays dark, or it would look like smoke in front of the black around a room.
     dissolve(0.50f * softly(std::min(greets_.part * 1.8f, 1.0f)) * (1 - softly(part_of(arrives_.part, 0.30f, 0.75f))), {});
 }

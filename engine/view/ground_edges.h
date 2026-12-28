@@ -19,6 +19,9 @@ public:
     // For rows of texels that lie in one band of so many rows of pixels. Those before are forgotten.
     void find(int top, int bottom);
     float edge(int x, int y) const { return edges_[place_of(x, y)]; }   // below 0 outside
+    // The same for one place and one stone alone, in pixels, without the unevenness of its edge and with it.
+    static float inside_of(const Slab& slab, float x, float y);
+    static float edge_of(const Slab& slab, const Grit& grit, int fine, float x, float y);
     const Slab* slab(int x, int y) const {                              // none: nullptr
         const int owner = owners_[place_of(x, y)];
         return owner < 0 ? nullptr : &slabs_[static_cast<size_t>(owner)];

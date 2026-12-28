@@ -22,6 +22,7 @@ uniform vec4 How;       // time, what tells it from others, how strong it burns,
 uniform vec2 Edge;      // half the size of the drawing
 uniform vec4 Shape, Flow;
 uniform vec4 Bent;      // and how high its flames are, compared with those of a calm moment
+uniform float Gone;     // how much of it has dissolved (Thinning)
 const vec3 kFire = vec3(1.0, 0.55, 0.14);
 vec4 made = vec4(0.0);  // what is there up to now, from the back to the front
 void lay(vec3 colour, float much) { made = mix(made, vec4(colour, 1.0), clamp(much, 0.0, 1.0)); }
@@ -38,12 +39,15 @@ void burn(vec2 foot, float tall, float wide, float turn, float heart) {
 }
 void lay_fire() { lay(burning(fire.x, kFire), fire.y); }
 void glow(vec2 from, vec3 colour, float close) { made.rgb += colour * exp(-close * dot(on - from, on - from)) * (1.0 - smoothstep(0.70, 1.0, max(abs(on.x) / Edge.x, abs(on.y) / Edge.y))); }
-// Its bed, the logs and the kettle over them are a body (furniture_stoves.cpp). The flames run along the wood and lick up on both sides of the iron.
+// Two tall tongues rise past the sides of the kettle. In the overhead view the fire
+// is drawn last, so the round belly must hide the part that burns behind it.
 void burn_in_hearth() {
-    glow(vec2(0.0, 4.0), vec3(0.26, 0.10, 0.03) * How.z, 0.022);
-    burn(vec2(-5.6, 6.8), 8.0, 0.36, 1.0, 0.50);
-    burn(vec2(5.0, 6.8), 9.8, 0.40, 2.0, 1.0);
-    burn(vec2(-0.6, 7.2), 5.2, 1.40, 0.0, 0.26);
+    glow(vec2(0.0, 5.4), vec3(0.29, 0.12, 0.032) * How.z, 0.035);
+    burn(vec2(-5.9, 6.3), 7.8, 0.46, 1.0, 0.79);
+    burn(vec2(5.94, 6.3), 7.4, 0.47, 2.0, 1.0);
+    burn(vec2(-0.2, 6.7), 4.25, 1.74, 0.0, 0.57);
+    vec2 iron = (on - vec2(0.0, -1.2)) / vec2(5.98, 5.85);
+    fire.y *= smoothstep(0.98, 1.09, dot(iron, iron));
     lay_fire();
 }
 void burn_in_stove() {
@@ -60,10 +64,10 @@ void burn_in_stove() {
     lay(vec3(0.09, 0.06, 0.06), inside * (1.0 - smoothstep(0.22, 0.36, bar)));
 }
 void burn_on_plate() {
-    // The game's plate is black. It is just hot enough to glow within its ring, dull and red, and that wanders around.
-    float far = length(on), warm = 1.0 + 0.7 * wandering(on * 3.0 + How.y * 7.0, How.x), ring = 1.0 - smoothstep(0.25, 0.85, abs(far - 2.6));
-    made = vec4(vec3(0.40, 0.06, 0.02) * ring * warm, ring * 0.5);
-    made.rgb += vec3(0.16, 0.028, 0.008) * (1.0 - smoothstep(0.5, 4.2, far)) * warm;
+    // The red iron is under the pan. A little of its heat shows through the bottom.
+    float far = length(on), warm = 1.0 + 0.7 * wandering(on * 3.0 + How.y * 7.0, How.x);
+    float heat = warm * (1.0 - smoothstep(1.0, 4.1, far));
+    made = vec4(vec3(0.13, 0.025, 0.008) * heat, 0.12 * heat);
 }
 // Its coals are bodies as well. The heat in them wanders: here they glow brighter, and there they go out a little.
 void burn_in_forge() {
@@ -87,7 +91,7 @@ void main() {
     else if (How.w < 2.5) burn_on_plate();
     else if (How.w < 3.5) burn_in_forge();
     else burn_on_candle();
-    gl_FragColor = vec4(made.rgb * How.z, made.a);
+    gl_FragColor = vec4(made.rgb * How.z, made.a) * (1.0 - Gone);
 }
 )";
 

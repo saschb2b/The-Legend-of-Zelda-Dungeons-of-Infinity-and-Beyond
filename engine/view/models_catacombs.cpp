@@ -102,9 +102,9 @@ void add_prisoner(Modeller& to) {
     add_skull(looking_up(to, {16, 8, 1.4}), {0, 0, 0}, 4.6, {bone, shade, dark, true});
 }
 
-// A smooth arch with a pale line along its inner edge. Webs hang in the hollow below it, and a skull lies on its ledge.
+// A smooth arch with a ridge along its inner edge, where a lamp shows first. Webs hang in the hollow below it, and a skull lies on its ledge.
 void add_niche(Modeller& to) {
-    const Paint stone{12, 2, Matter::kStone, 0.94}, light{12, 4, Matter::kStone}, shade{3, 11, Matter::kStone}, dark{7, 12, Matter::kStone, 0.3}, web{11, 10, Matter::kCloth}, bone{15, 18, Matter::kBone};
+    const Paint stone{12, 2, Matter::kStone, 0.94}, shade{3, 11, Matter::kStone}, dark{7, 12, Matter::kStone, 0.3}, web{11, 10, Matter::kCloth}, bone{15, 18, Matter::kBone};
     to.plate(softened({{6.4, 22}, {6.4, 9}, {10, 5.6}, {22, 5.6}, {25.6, 9}, {25.6, 22}}, 1), {16, 14}, 0, 0.3, 0.1, dark);
     for (const double side : {-1.0, 1.0}) {
         const auto x = [&](double far) { return 16 + side * far; };
@@ -114,7 +114,7 @@ void add_niche(Modeller& to) {
     // It has a joint on each side where it begins to go down.
     Arch arch(to, {{3.8, 21}, {3.8, 13.8}, {4.2, 8.6}, {8.6, 4.4}, {16, 4}, {23.4, 4.4}, {27.8, 8.6}, {28.2, 13.8}, {28.2, 21}}, false, 0, 3.5);
     arch.body(stone);
-    arch.line(1.9, 6.1, -0.15, 0.6, light);
+    arch.line(1.9, 6.1, -0.15, 0.6, stone);
     for (const double where : {3.0, 5.0}) arch.joint(where, dark);
     // Its ledge is made of five stones.
     for (const auto& [from, until] : {Dot{0.6, 5.9}, {6, 11.9}, {12, 20}, {20.1, 26}, {26.1, 31.4}}) to.block({from, 20.8, -1}, {until, 23.6, from < 1 || until > 31 ? 4 : 3.6}, 0.35, until > 12 && from < 20 ? stone : shade);

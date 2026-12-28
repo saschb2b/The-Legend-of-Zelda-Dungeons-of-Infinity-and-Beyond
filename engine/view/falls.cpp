@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "view/hall.h"
 #include "view/shader_tools.h"
 #include "view/water.h"
 
@@ -20,6 +21,9 @@ size_t find_edge(const std::vector<FallRow>& rows) {
     while (edge + 1 < rows.size() && rows[edge + 1].z > rows[0].z - 0.5) edge++;
     return edge;
 }
+
+// How far behind that it comes out of what rises over the wall there. 0: nothing does
+double behind_edge(const RoomModel* room) { return room && room->hall ? room->hall->springs : 0; }
 
 }  // namespace
 
@@ -83,6 +87,13 @@ std::vector<FallRow> Falls::find_rows(const Fall& fall, const RoomModel* room) c
         rows.push_back({at.y, at.z});
         if (at.z <= kLowerFloor + 0.01) break;
     }
+    const double springs = behind_edge(room);
+    if (springs > 0 && !rows.empty()) {
+        const size_t edge = find_edge(rows);
+        const FallRow lip = rows[edge];
+        rows.erase(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(edge));
+        rows.insert(rows.begin(), {{lip.y - springs - kDawn, lip.z}, {lip.y - springs, lip.z}});
+    }
     return rows;
 }
 
@@ -96,6 +107,7 @@ Falls::Model Falls::build(const Fall& fall) const {
     Model model;
     model.fall = fall;
     model.tall = tall;
+    model.springs = behind_edge(room) > 0;
     if (rows.size() < 2) return model;
     throw_out(rows, fall.y + fall.tall + kFallFoam * 2 / 3);
     model.foot = rows.back().y;
@@ -146,7 +158,18 @@ Falls::Model Falls::build(const Fall& fall) const {
 }
 
 void Falls::draw(const Frame& frame, Part part) const {
-    draw_those(frame, part, [](const Model&) { return true; });
+    draw_those(frame, part, [&](const Model& model) { return part != kOverEdge || !model.springs; });
+}
+
+void Falls::draw_springs(const Frame& frame) const {
+    draw_those(frame, kOverEdge, [](const Model& model) { return model.springs; });
+}
+
+void Falls::leave_depths(const Frame& frame) const {
+    const InDepth how(graphics_, Graphics::kTested | Graphics::kHiding);
+    graphics_.set_colour_writes(false, false, false, false);
+    for (const Part part : {kStanding, kAtUpper, kOverEdge}) draw_those(frame, part, [](const Model&) { return true; }, kOfSolid);
+    graphics_.set_colour_writes(true, true, true, true);
 }
 
 double Falls::next(RoomModels::Which which, double done) const {
@@ -163,7 +186,7 @@ void Falls::draw_next(const Frame& frame, RoomModels::Which which, double done) 
 }
 
 template <typename Wanted>
-void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
+void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted, float cut) const {
     const Look look(graphics_, shaders_, frame);
     bool begun = false;
     for (const Model& model : models_) {
@@ -171,7 +194,7 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
         const Fall& fall = model.fall;
         const TiltedCamera& camera = frame.camera;
         const uint32_t first = model.first[part], count = model.first[part + 1] - first;
-        const bool seen = fall.x < camera.x + camera.width() + camera.aside(24) && fall.x + fall.wide > camera.x - camera.aside(24) &&
+        const bool seen = fall.x < camera.last_column(24) && fall.x + fall.wide > camera.first_column(24) &&
             fall.y < camera.south() + 40 && fall.y + fall.tall > camera.north() - 60;
         if (count == 0 || !seen) continue;
         if (!begun) {
@@ -181,14 +204,17 @@ void Falls::draw_those(const Frame& frame, Part part, Wanted&& wanted) const {
             put_texture(graphics_, "Water", water_.canvas(), Graphics::kFiltered);
             put(graphics_, "OnWater", water_.mapping(Water::kOnLower).numbers);
             put(graphics_, "Dense", frame.density.down);
+            if (frame.camera.is_around()) put(graphics_, "CutAt", cut);
         }
         begun = true;
         const Lighting::Room& room = frame.lighting.room_at(fall.x + fall.wide / 2, fall.y + 24);
         const RoomModel* const place = rooms_.room_at(fall.x + fall.wide / 2, fall.y + 24);
-        const float there = place && place->relief.meadow ? place->present : 1;
+        const float there = place && (place->relief.meadow || place->hall) ? place->present : 1;
+        const bool rises = place && model.springs && part == kOverEdge;  // It goes out and dissolves with what it comes out of.
         const LiquidLook& liquid = look_of(fall.green ? Liquid::kGreen : Liquid::kBlue, place ? place->floor : 0, place && place->place.is_outdoors);
         look.put_room(room, there);
         put(graphics_, "Size", {static_cast<float>(fall.wide), model.length, frame.time, room.open});
+        put(graphics_, "Left", {place && place->hall ? there * (rises ? place->above : 1) : 1, rises ? place->rises : 1});
         put(graphics_, "Deep", liquid.deep);
         put(graphics_, "Shallow", liquid.shallow);
         put(graphics_, "Web", {liquid.web[0], liquid.web[1], liquid.web[2], fall.green ? kGreenFoam : kWhiteFoam});

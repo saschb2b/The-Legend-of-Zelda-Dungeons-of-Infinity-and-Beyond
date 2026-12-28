@@ -4,8 +4,24 @@
 #include <cmath>
 
 #include "view/arcade_carpet.h"
+#include "view/cells.h"
+#include "view/ground.h"
 
 namespace beyond {
+
+namespace {
+
+// A rug with loose ends is not nailed down. Feet have pushed it, so low waves run across it in places, and at one end of it a longer one has stayed.
+struct Ruck {
+    float high = 0, slope = 0;  // the second towards the light
+};
+Ruck ruck_at(const GroundPlace& here) {
+    constexpr float kWave = 2 * 3.14159265f / 19, kAcross = 0.88f, kDown = 0.47f;
+    const float along = (kAcross * here.at_x + kDown * here.at_y + 7 * here.warp) * kWave, much = soft_step(-0.10f, 0.55f, here.blotch) * soft_step(0, 9, here.cloth);
+    return {0.34f * much * std::sin(along), 0.34f * much * std::cos(along)};
+}
+
+}  // namespace
 
 // A pile that lies one way and has been stroked the other way in places
 GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundStyle& style, float ornament) {
@@ -25,6 +41,11 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
         bright *= 1 + weave.woven * (0.30f * (round - 0.66f) + (is_over ? 0.02f : -0.02f));
         texel.high += weave.woven * 0.16f * (round - 0.66f);
     }
+    if (weave.fringe) {
+        const Ruck ruck = ruck_at(here);
+        texel.high += ruck.high;
+        bright *= 1 + 0.22f * ruck.slope + 0.14f * std::min(ruck.high, 0.0f);
+    }
     texel.gloss = 0.05f;
     if (is_hem && !weave.shines) {
         // The drawing's ornament, as a thicker thread
@@ -36,9 +57,9 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
     const auto cord = [&](float off) {
         if (std::fabs(off) >= 1.25f) return;
         const float much = 1 - soft_step(0.85f, 1.25f, std::fabs(off)), twist = std::sin((here.at_x + here.at_y) * 3.4f + off * 0.8f);
-        colour = mixed(colour, mixed(mixed(weave.cord, 0x201c18, 0.15f), mixed(weave.cord, 0xe6d8b8, weave.woven > 0 ? 0.05f : 0.18f), 0.5f + 0.5f * twist), much);
+        colour = mixed(colour, mixed(mixed(weave.cord, 0x201c18, 0.15f), mixed(weave.cord, 0xe6d8b8, weave.metal > 0 ? 0.18f : 0.05f), 0.5f + 0.5f * twist), much);
         texel.high += much * (0.22f * std::sqrt(std::max(1 - off * off, 0.0f)) + 0.07f * twist);
-        texel.gloss += ((weave.woven > 0 ? 0.10f : 0.45f) - texel.gloss) * much;
+        texel.gloss += ((weave.metal > 0 ? 0.45f : 0.10f) - texel.gloss) * much;
         texel.metal += (weave.metal - texel.metal) * much;
     };
     // The edge is as round as a finger.
@@ -51,6 +72,24 @@ GroundTexel shade_cloth(const GroundPlace& here, const Grit& grit, const GroundS
     if (weave.shines && is_hem) sew_beads(here, texel);
     if (weave.shines && !is_hem && here.carpet) here.carpet->sew(here, texel);
     return texel;
+}
+
+void soak_hem(const GroundPlace& here, const GroundPlan& ground, GroundTexel& texel) {
+    const int column = here.column / kTile, row = here.row / kTile;
+    const auto wet = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < ground.columns && y < ground.rows && ground.puddles[static_cast<size_t>(y * ground.columns + x)];
+    };
+    const float x = here.at_x - static_cast<float>(column * kTile), y = here.at_y - static_cast<float>(row * kTile);
+    float far = kTile;
+    if (wet(column - 1, row)) far = std::min(far, x);
+    if (wet(column + 1, row)) far = std::min(far, kTile - x);
+    if (wet(column, row - 1)) far = std::min(far, y);
+    if (wet(column, row + 1)) far = std::min(far, kTile - y);
+    if (far >= kTile) return;
+    const float edge = 4.7f + 2.4f * here.wide + 1.2f * here.rough + 0.6f * here.fine;
+    const float soaked = 1 - soft_step(edge - 1.8f, edge + 0.8f, far);
+    texel.darken(1 - 0.50f * soaked);
+    texel.gloss += 0.28f * soaked;
 }
 
 void add_fringe(const GroundPlace& here, const GroundStyle& style, GroundTexel& texel) {
@@ -83,14 +122,14 @@ constexpr Kerb kAreaKerbs[GroundStyle::kAreas] = {
     {{0x292910, 0x847329, 0x733939}, {0x292910, 0x524a21, 0x4a1818}, {{0x35301b, -0.05f, 0.25f, 0}, {0x907d34, 0.02f, 0.58f, 0}, {0x7f3f3c, 0.02f, 0.58f, 0}}, 0.40f},
     // Rust brown ones in slate
     {{0x1b1b2d, 0x52497b, 0x6b4939}, {0x181828, 0x383058, 0x523021}, {{0x1c1c28, -0.42f, 0.10f, 0}, {0x635a8a, 0.14f, 0.26f, 0}, {0x9c5a3c, 0.06f, 0.20f, 0}}},
-    // Dark green ones in iron
-    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x212224, -0.34f, 0.06f, 0}, {0x62657a, 0.12f, 0.46f, 0.3f}, {0x3c8046, 0.05f, 0.34f, 0}}},
+    // Green ones in frames of grey stone, as flush and as dull as the cobbles beside them
+    {{0x202020, 0x505060, 0x306030}, {0x202020, 0x404048, 0x0e3e0e}, {{0x212224, -0.10f, 0.06f, 0}, {0x5a5c6c, 0.03f, 0.30f, 0}, {0x3f7a41, 0.02f, 0.14f, 0}}, 0.6f},
     // A chain of bones
     {{0x181818, 0x686868, 0x4c5a4c}, {0x181818, 0x404040, 0x313f31}, {{0x1e1f1c, -0.34f, 0.04f, 0}, {0x89867a, 0.14f, 0.20f, 0}, {0x566454, 0.02f, 0.12f, 0}}},
     // A cord on brown stone
     {{0x181828, 0x504878, 0x403020}, {0x181828, 0x383058, 0x312519}, {{0x1a1b26, -0.36f, 0.30f, 0}, {0x5e5688, 0.14f, 0.45f, 0}, {0x5a4430, 0.04f, 0.30f, 0}}},
     // Wood
-    {{0x212121, 0x6b4a31, 0x5a3931}, {0x212121, 0x4a3121, 0x4a3129}, {{0x221a15, -0.30f, 0.04f, 0}, {0x805a39, 0.10f, 0.26f, 0}, {0x6d4539, 0.05f, 0.20f, 0}}},
+    {{0x212121, 0x6b4a31, 0x5a3931}, {0x212121, 0x4a3121, 0x4a3129}, {{0x221a15, -0.30f, 0.04f, 0}, {0x805a39, 0.10f, 0.26f, 0}, {0x744a33, 0.05f, 0.20f, 0}}},
     // A zigzag of clay on petrol tiles
     {{0x181818, 0x7b5a52, 0x396363}, {0x181818, 0x5a314a, 0x294a4a}, {{0x1f1e1d, -0.30f, 0.03f, 0}, {0x9a6d60, 0.14f, 0.24f, 0}, {0x3e7270, 0.06f, 0.58f, 0}}},
     // A green key on violet stone

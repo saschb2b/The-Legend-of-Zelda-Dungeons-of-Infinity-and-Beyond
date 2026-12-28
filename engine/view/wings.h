@@ -6,6 +6,7 @@
 
 #include "view/camera.h"
 #include "view/chance.h"
+#include "view/heroes.h"
 #include "view/lighting.h"
 #include "view/particle_drawing.h"
 #include "view/particles.h"
@@ -29,8 +30,7 @@ public:
         const TiltedCamera& camera;
         const Lighting& lighting;
         int steps = 1;
-        bool has_link = false;
-        float link_x = 0, link_y = 0;
+        Heroes heroes = {};
     };
     void step(const Kinds& kinds, const Now& now);
     void draw(const Now& now, std::vector<Particle>& shown, std::vector<ParticleDrawing::Piece>& pieces) const;

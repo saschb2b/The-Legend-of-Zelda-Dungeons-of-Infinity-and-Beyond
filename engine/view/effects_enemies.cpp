@@ -51,9 +51,9 @@ bool Effects::watch_enemy(Sight& sight) {
 // flies: it is further back, and may be behind a wall. So they are where he is, and in front of him.
 void Effects::lift(const Sight& effect, double x, double y, Particle& place, Fate fate) const {
     const float at_x = static_cast<float>(effect.instance->x), at_y = static_cast<float>(effect.instance->y);
-    const Sight* whose = nullptr;
+    const Trace* whose = nullptr;
     float nearest = 0;
-    for (const Sight& sight : sights_) {
+    for (const Trace& sight : sights_) {
         const Rectangle& drawn = sight.drawn;
         if (!sight.flies || (fate != kAny && static_cast<int>(sight.held[0]) != fate)) continue;
         if (at_x < drawn.left || at_x > drawn.right || at_y < drawn.top || at_y > drawn.bottom) continue;

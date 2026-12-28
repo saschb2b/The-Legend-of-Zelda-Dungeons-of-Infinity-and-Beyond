@@ -22,33 +22,61 @@ int add_square(Graphics& graphics, bool is_small) {
 template <typename One>
 bool has(const std::vector<One>& all, const One& one) { return std::find(all.begin(), all.end(), one) != all.end(); }
 
+int best_fine(Quality quality) { return is_full(quality) ? SkinPainter::kBestFine : SkinPainter::kLightFine; }
+
 }  // namespace
 
 Size Structure::size_for(Quality quality, const Atlas& atlas) {
-    const int fine = is_full(quality) ? SkinPainter::kBestFine : SkinPainter::kLightFine;
-    const int rows = atlas.is_tall() ? std::max(static_cast<int>(Atlas::kCells), atlas.high) : Atlas::kCells + atlas.rows_below() * atlas.part.height;
+    const int fine = best_fine(quality);
+    const int below = atlas.is_around ? (Atlas::kPlaces + atlas.columns - 1) / atlas.columns : atlas.rows_below();
+    const int rows = atlas.is_tall() ? std::max(static_cast<int>(Atlas::kCells), atlas.high) : top_of_stones(atlas) + WallStones::kHeight + below * atlas.part.height;
     return {atlas.canvas_width() * fine, rows * fine};
+}
+
+// For an eye that goes around the player the pictures may be so large that no canvas can have as many as there should be.
+int Structure::fine_for(const Atlas& atlas) const {
+    const Size size = size_for(quality_, atlas);
+    const int best = best_fine(quality_), longest = std::max(size.width, size.height) / best;
+    return atlas.is_around ? std::clamp(graphics_.largest_texture() / longest, 1, best) : best;
+}
+
+int Structure::add(int width, int height) const {
+    return is_small_ ? graphics_.add_small_surface(width * fine_, height * fine_) : graphics_.add_surface(width * fine_, height * fine_);
+}
+
+void Structure::add_canvas(const Atlas& atlas) {
+    const Size size = size_for(quality_, atlas);
+    width_ = size.width / best_fine(quality_);
+    height_ = size.height / best_fine(quality_);
+    canvas_ = add(width_, height_);
 }
 
 void Structure::open(Quality quality, const Atlas& atlas) {
     const bool full = is_full(quality);
+    quality_ = quality;
     is_small_ = !full;
     has_shade_ = quality == Quality::kSmallest;
-    fine_ = full ? SkinPainter::kBestFine : SkinPainter::kLightFine;
-    const Size size = size_for(quality, atlas);
-    width_ = size.width / fine_;
-    height_ = size.height / fine_;
+    fine_ = fine_for(atlas);
     skins_.open(fine_, is_small_);
     bodies_.open(fine_, is_small_);
     pieces_.open(full);
-    const auto add = [&](int width, int height) { return is_small_ ? graphics_.add_small_surface(width * fine_, height * fine_) : graphics_.add_surface(width * fine_, height * fine_); };
-    canvas_ = add(width_, height_);
+    add_canvas(atlas);
     things_ = add(Atlas::kCanvasWidth, Atlas::kCellsHeight);
     square_ = add_square(graphics_, is_small_);
 }
 
+void Structure::resize(const Atlas& atlas) {
+    if (fine_for(atlas) != fine_) {
+        close();
+        return open(quality_, atlas);
+    }
+    if (canvas_) graphics_.remove_texture(canvas_);
+    add_canvas(atlas);
+}
+
 Area Structure::area_of(const Atlas& atlas, Atlas::Place place) {
     Area area = atlas.area(place);
+    if (atlas.is_around) return {area.x, WallStones::kHeight + place / atlas.columns * area.height, area.width, area.height};
     if (area.y >= Atlas::kCanvasHeight) area.y -= Atlas::kCanvasHeight - (atlas.is_tall() ? 0 : Atlas::kCells);
     return area;
 }
@@ -62,6 +90,7 @@ void Structure::close() {
     bodies_.close();
     pieces_.close();
     left_.clear();
+    soot_.clear();
 }
 
 bool Structure::prepare(const Atlas& atlas) {
@@ -84,6 +113,8 @@ void Structure::lay(Atlas::Place place, const FloorPiece& piece) {
 
 void Structure::draw(const Frame& frame, const Roofs& roofs) {
     const Atlas& atlas = frame.atlas;
+    const std::vector<Left> renewed = std::exchange(renewed_, {});
+    has_painted_ = false;
     if (atlas.fine > 1) return draw_fine(frame);
     bodies_.draw(things_);
     const bool is_low = frame.camera.is_low();
@@ -115,7 +146,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
 
     const auto is_gone = [&](const Shown& one) { return std::none_of(shown_.begin(), shown_.end(), [&](const Shown& room) { return room.is_of(one); }); };
     const bool jumps = across_.jumps() || down_.jumps();
-    int painted = paint_stones(roofs) ? 1 : 0;
+    int painted = paint_stones(atlas, roofs) ? 1 : 0;
     for (int i = 0; i < Atlas::kPlaces; i++) {
         const Atlas::Place place = static_cast<Atlas::Place>(i);
         Sheet& sheet = sheets_[i];
@@ -132,6 +163,10 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
             paint_pieces(frame, place);
         }
     }
+    // Something lies on a floor that is on its sheet already. That is always a small part.
+    for (const Left& one : renewed) {
+        if (sheets_[one.place].is_there) paint(frame, one.place, one.part);
+    }
     // The best qualities paint all at once. The lighter ones paint one, and the stones of new rooms count as such.
     const int due = is_small_ ? count_due() : 0, most = is_small_ && !is_lost ? std::max(due, 1) : 2 * static_cast<int>(Atlas::kPlaces);
     for (; painted < most; painted++) {
@@ -145,6 +180,7 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
             paint_rooms(frame, static_cast<Atlas::Place>(next));
         }
     }
+    has_painted_ = painted > 0;
     if (!std::exchange(is_entered_, false)) return;
     graphics_.set_blending(true);
     graphics_.reset_target();
@@ -250,7 +286,7 @@ void Structure::paint_rooms(const Frame& frame, Atlas::Place place) {
 }
 
 // They lie beside the flat pictures and stay there wherever the camera goes.
-bool Structure::paint_stones(const Roofs& roofs) {
+bool Structure::paint_stones(const Atlas& atlas, const Roofs& roofs) {
     bool is_new = false;
     size_t at = 0;
     rooms_.each([&](const RoomModel& room) {
@@ -265,8 +301,9 @@ bool Structure::paint_stones(const Roofs& roofs) {
             graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
             if (!skins_.draw(room, part)) skins_.leave({0, 0, static_cast<float>(width), static_cast<float>(height)});
         };
-        if (roof.x >= 0) draw_part(roof.x - WallStones::kMargin, roof.y - WallStones::kMargin, WallStones::kWidth, WallStones::kHeight, RoomPicture::kStones);
-        if (room.rampart) draw_part(Atlas::kRampart, Atlas::kRoofsTop, RampartStones::kWidth, RampartStones::kHeight, RoomPicture::kRampart);
+        const float stones = static_cast<float>(top_of_stones(atlas));
+        if (roof.x >= 0) draw_part(roof.x - WallStones::kMargin, roof.y - WallStones::kMargin - Atlas::kRoofsTop + stones, WallStones::kWidth, WallStones::kHeight, RoomPicture::kStones);
+        if (room.rampart) draw_part(Atlas::kRampart, stones, RampartStones::kWidth, RampartStones::kHeight, RoomPicture::kRampart);
         is_new = true;
     });
     stones_ = shown_;
@@ -289,7 +326,9 @@ void Structure::paint(const Frame& frame, Atlas::Place place, const Rectangle& t
     for (const Left& one : left_) {
         if (one.place == place && (!one.piece || !pieces_.draw_skin(one.piece, one.part))) skins_.leave(one.part);
     }
-    if (has_shade_ && (place == Atlas::kLower || place == Atlas::kUpper)) darken(frame, place == Atlas::kUpper);
+    if (place != Atlas::kLower && place != Atlas::kUpper) return;
+    soot_.draw(part, place == Atlas::kUpper, is_small_);
+    if (has_shade_) darken(frame, place == Atlas::kUpper);
 }
 
 // Another number for every state of it: a room that gets lit changes in a few steps.
@@ -310,10 +349,9 @@ void Structure::darken(const Frame& frame, bool upper) {
     graphics_.set_filter(true);
     graphics_.set_shader(shaders_[ShaderSet::kStillOnSkin]);
     rooms_.each([&](const RoomModel& room) {
-        const int texture = keeps_shade(room, upper) ? frame.shades.texture(room, upper) : 0;
-        if (!texture) return;
+        if (!keeps_shade(room, upper)) return;
         beyond::put(graphics_, "Darker", frame.lighting.room(room.index).darker);
-        put_picture(graphics_, texture, {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)});
+        frame.shades.show_all(room, upper);
     });
     graphics_.set_shader(-1);
     graphics_.set_filter(false);
@@ -353,7 +391,8 @@ void Structure::draw_fine(const Frame& frame) {
 
 void Structure::put(const Atlas& atlas, Atlas::Place place) const {
     const Sheet& sheet = sheets_[place];
-    if (is_bare_ || !sheet.is_there) {
+    // Without a player the game's own eye takes the place of the other, but the shaders are that one's.
+    if (is_bare_ || !sheet.is_there || atlas.is_around != shaders_.is_around()) {
         put_texture(graphics_, "Structure", square_, Graphics::kFiltered | Graphics::kRepeated);
         beyond::put(graphics_, "OnSkin", {0, 0, 1, 1});
         return;

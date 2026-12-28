@@ -26,22 +26,26 @@ double up_at(const Props::Roof& roof, double x, double y) {
 }
 
 // Of all lengths, a few side by side, and none over the door
-void add_icicles(const House& house, const Props::Roof& roof, bool fine, std::vector<Corner>& to) {
+void add_icicles(const House& house, const Props::Roof& roof, std::vector<Corner>& to) {
     ModelSpace space;
     space.corner = {house.x, house.y, house.z};
     space.right = {1, 0, 0};
     space.down = {0, 1, 0};
-    space.out = {0, 0, 1};
-    Modeller maker(space, fine, to);
+    space.out = {0, 0, House::tall()};
+    // Thinner than two pixels of the screen: a few sides are enough in every quality.
+    Modeller maker(space, false, to);
     const Modeller::Paint ice = painted(PaintBox::kIce, Matter::kGlass, 0.95, 0.9);
-    constexpr double kEach = 3.1, kAround = 7, kDoorWide = 16, kHigh = House::kWall - 1.0;
+    // From the round rim they hang a little further back, and where a roof has only boards from the lower edge of the last one (RoofMaker::add_boards).
+    constexpr double kEach = 3.1, kAround = 7, kDoorWide = 16, kLastBoard = 3.5, kBoardLow = 3.1;
+    const double y = roof.boards ? roof.front + 0.5 : roof.front - 1.1, begins = roof.boards ? 0.1 : 0.6;
+    const double high = House::kWall + (roof.boards ? roof.rise(roof.left + 1, roof.front - kLastBoard) - kBoardLow : -1.0);
     for (int i = 0; i * kEach < house.wide() - 2 * kAround; i++) {
         const auto roll = [&](int which) { return chance(house.seed + i, which, 710); };
         const double x = kAround + (i + 0.3 + 0.4 * roll(0)) * kEach, group = 0.5 + 0.5 * std::sin(x * 0.21 + house.seed) * std::sin(x * 0.083 + 2 * house.seed);
         if (house.door >= 0 && std::fabs(x - house.door - kDoorWide / 2.0) < kDoorWide / 2.0 + 3) continue;
         if (roll(1) > ease(0.45, 0.85, group)) continue;
-        const double tall = (1.6 + 4.6 * roll(2) * roll(2)) * (0.55 + 0.45 * group), thick = 0.34 + 0.05 * tall, y = roof.front - 1.1;
-        maker.rod({{{x, y, kHigh + 0.6}, thick}, {{x, y + 0.1, kHigh - 0.35 * tall}, thick * 0.75}, {{x + 0.1 * (roll(3) - 0.5), y + 0.1, kHigh - tall}, 0.06}}, ice);
+        const double tall = (1.6 + 4.6 * roll(2) * roll(2)) * (0.55 + 0.45 * group), thick = 0.34 + 0.05 * tall;
+        maker.rod({{{x, y, high + begins}, thick}, {{x + 0.1 * (roll(3) - 0.5), y + 0.1, high - tall}, 0.06}}, ice);
     }
 }
 
@@ -57,6 +61,7 @@ void lay_snow_on(const House& house, bool fine, std::vector<Corner>& corners) {
     cap.thick = golden ? 3.2 : 4.4;
     cap.round = 4.6;
     cap.cell = fine ? 2 : 4;
+    cap.joins = fine ? 1 : 1.5;
     cap.level = 0.34;
     cap.steep = 2.4;
     cap.broad = 3.5;
@@ -71,12 +76,12 @@ void lay_snow_on(const House& house, bool fine, std::vector<Corner>& corners) {
             const double till_front = roof.front - y - 7 - 20 * ease(0.3, 0.7, broad.at((x + 64) / 19, 3.5)), inside = std::min({x - roof.left, roof.right - x, y - roof.back}) - 3;
             return ease(-1.0, 2.0, std::min(till_front, inside) + 7 * (uneven - 0.5));
         }
-        if (up < 0) return 0.55 * ease(0.47, 0.60, uneven);
-        if (golden) return ease(0.0, 0.16, 0.46 - (y - back) / (front - back) + 1.5 * (uneven - 0.5)) * ease(0.35, 0.6, up);
+        if (up < 0) return golden && y < (back + front) / 2 ? 0 : 0.55 * ease(0.47, 0.60, uneven);
+        if (golden) return ease(0.0, 0.16, 0.46 - (y - back) / (front - back) + 1.5 * (uneven - 0.5)) * ease(0.75, 0.95, up);
         return ease(0.0, 0.16, up - 0.36 + 0.5 * (uneven - 0.5));
     };
     cover_with_snow(corners, cap);
-    add_icicles(house, roof, fine, corners);
+    add_icicles(house, roof, corners);
 }
 
 }  // namespace beyond

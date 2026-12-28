@@ -5,6 +5,9 @@
 #include <limits>
 
 #include "view/figure_light.h"
+#include "view/afloat.h"
+#include "view/gleam.h"
+#include "view/in_depth.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
 #include "view/water.h"
@@ -41,6 +44,7 @@ float state_of(const Particle& particle) {
         case Particle::kStar:
         case Particle::kOrb:
         case Particle::kBurst: return std::clamp(particle.torn, 0.0f, 1.0f);
+        case Particle::kGlint: return particle.torn > 0 ? std::min(particle.torn, 1.0f) : Gleam::rays(particle.part());
         case Particle::kHoop: return particle.torn < 0 ? 0.0f : std::clamp(particle.torn + (1 - particle.torn) * particle.part(), 0.0f, 1.0f);
         default: return std::clamp(particle.part(), 0.0f, 1.0f);
     }
@@ -79,7 +83,7 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     v_ = plain.v;
     quads_.clear();
     floor_.clear();
-    find_player();
+    find_players();
     for (const Particle& particle : particles) {
         if (particle.age > 0 && !(water && water->carries(particle))) add(particle);
     }
@@ -96,23 +100,28 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     at_ = end_ = 0;
 }
 
-void ParticleDrawing::find_player() {
+void ParticleDrawing::find_players() {
     constexpr double kMiddle = 9;  // so high over his feet that is
     constexpr float kHalf = 11;
-    const std::vector<Stand>& stands = frame_->stands;
-    const auto player = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
-    player_ = {};
-    if (player == stands.end()) return;
-    const TiltedCamera::Point at = frame_->camera.project(player->middle, player->spot.y, player->spot.z + kMiddle);
-    player_ = {static_cast<float>(at.x), static_cast<float>(at.y), kHalf * static_cast<float>(at.size), player->spot.y};
+    players_.clear();
+    for (const Stand& stand : frame_->stands) {
+        if (!stand.type->hero || find_hero(frame_->stands, stand.hero) != &stand) continue;
+        const TiltedCamera::Point at = frame_->camera.project(stand.middle, stand.spot.y, stand.spot.z + kMiddle);
+        players_.push_back({static_cast<float>(at.x), static_cast<float>(at.y), kHalf * static_cast<float>(at.size), stand.spot.y, frame_->camera.far_of(stand.middle, stand.spot.y, stand.spot.z + kMiddle)});
+    }
 }
 
 // Smoke and dust hang in the air for longer than the game's own drawings of them. Before the player they are thin, or he would be lost there.
 float ParticleDrawing::lets_him_be_seen(const Particle& particle, float x, float y, float half) const {
     constexpr float kLeft = 0.3f;
-    if (particle.shape != Particle::kPuff || particle.light != Particle::kLit || player_.half <= 0 || particle.y + particle.depth.row <= player_.row) return 1;
-    const float far = std::hypot(x - player_.x, y - player_.y) / (half + player_.half);
-    return kLeft + (1 - kLeft) * softly(std::clamp((far - 0.45f) / 0.65f, 0.0f, 1.0f));
+    if (particle.shape != Particle::kPuff || particle.light != Particle::kLit) return 1;
+    float least = 1;
+    for (const Player& player : players_) {
+        if (frame_->camera.is_around() ? static_cast<double>(far_) >= player.far : particle.y + particle.depth.row <= player.row) continue;
+        const float far = std::hypot(x - player.x, y - player.y) / (half + player.half);
+        least = std::min(least, kLeft + (1 - kLeft) * softly(std::clamp((far - 0.45f) / 0.65f, 0.0f, 1.0f)));
+    }
+    return least;
 }
 
 // What one is, for the shader (particle_shaders.h).
@@ -134,6 +143,32 @@ void ParticleDrawing::add_soft(const Particle& particle, float x, float y, float
         return;
     }
     std::copy(corners, corners + 4, add_quad(particle, particle.shape <= Particle::kStone ? kHard : kSoft).corners);
+    if (quads_.back().kind == kSoft) lay_down(particle);
+}
+
+// All of it is as far away as its middle, so that the floor before it hides its lower end from an eye that looks along that. What is large or low down, like
+// the light of a bomb, would be cut off there in a straight line. In the game's view it lies over the floor, and that part of it does so here, too.
+void ParticleDrawing::lay_down(const Particle& particle) {
+    constexpr float kLeast = 1;    // pixels of the picture
+    constexpr float kInFloor = 16;  // So far down the middle of one may be. What is deeper is in a pit, and has another floor.
+    const TiltedCamera& camera = frame_->camera;
+    if (!camera.is_around()) return;
+    const TiltedCamera::Point middle = camera.project(particle.x, particle.y, particle.z);
+    const float floor = particle.depth.low ? kLowerFloor : 0;
+    const float high = particle.z - floor < -kInFloor ? 0 : particle.z - floor;
+    Quad lower = quads_.back();
+    const float top = lower.corners[0].y, bottom = lower.corners[2].y;
+    const float foot = std::max(static_cast<float>(middle.y + static_cast<double>(high) * middle.size / std::max(camera.sine(), 0.1)), top);
+    if (foot > bottom - kLeast || camera.eye().z < floor + 1) return;
+    const float v = lower.corners[0].v + (foot - top) / (bottom - top);
+    for (int i = 0; i < 2; i++) {
+        Vertex &above = lower.corners[i], &below = quads_.back().corners[3 - i];
+        above.y = below.y = foot;
+        above.v = below.v = v;
+    }
+    lower.lies = true;
+    lower.floor = floor;
+    quads_.push_back(lower);
 }
 
 // The same for a sign (sign_shaders.h).
@@ -147,13 +182,16 @@ void ParticleDrawing::add_sign(const Particle& particle, float x, float y, float
     const Vertex corners[4] = {{x - size, y - size, colour, u, v}, {x + size, y - size, colour, u + 1, v},
                                {x + size, y + size, colour, u + 1, v + 1}, {x - size, y + size, colour, u, v + 1}};
     std::copy(corners, corners + 4, add_quad(particle, kSign).corners);
+    lay_down(particle);
 }
 
 ParticleDrawing::Quad& ParticleDrawing::add_quad(const Particle& particle, Kind kind) {
     Quad& quad = quads_.emplace_back();
-    quad.part = part_of(particle.depth.level, particle.depth.tall);
-    quad.row = particle.y + particle.depth.row;
+    const bool is_around = frame_->camera.is_around();
+    quad.part = is_around ? 0 : part_of(particle.depth.level, particle.depth.tall);
+    quad.row = is_around ? -far_ : particle.y + particle.depth.row;
     quad.kind = kind;
+    quad.far = far_;
     return quad;
 }
 
@@ -180,11 +218,14 @@ void ParticleDrawing::add_shade(const Particle& particle) {
 void ParticleDrawing::add_turning(const Particle& particle, float x, float y, float near, uint32_t colour) {
     constexpr float kSharp = 1.12f, kBlurs = 1.1f, kNarrowest = 0.3f, kLying = 0.92f, kHalf = 128;
     const bool is_leaf = particle.shape == Particle::kLeaf;
-    const float turned = std::cos(particle.flips * particle.now() + static_cast<float>(particle.seed));
+    const float turned = particle.over();
     const float over = particle.rests ? std::copysign(kLying, turned) : turned;
     const float half = particle.size * near, size = half + near, narrow = std::max(std::fabs(over), kNarrowest);
+    const bool is_around = frame_->camera.is_around();
+    // An eye behind the player looks along the floor, and has a lens for what is not sharp.
+    const float flat = is_around && particle.rests ? std::max(1.3f * static_cast<float>(frame_->camera.cosine()), 0.25f) : 1;
     const float cosine = std::cos(particle.turn) * size, sine = std::sin(particle.turn) * size, turns = particle.turn / 6.2832f;
-    const float blur = std::round(std::clamp((near - kSharp) * kBlurs, 0.0f, 1.0f) * (kHalf - 1));
+    const float blur = is_around ? 0 : std::round(std::clamp((near - kSharp) * kBlurs, 0.0f, 1.0f) * (kHalf - 1));
     const float state = (is_leaf ? blur : std::floor((turns - std::floor(turns)) * kHalf)) + (over < 0 ? kHalf : 0);
     const float eighths = std::round(std::clamp(particle.size, 0.125f, 120.0f) * 8);
     const float u = 2 * ((is_leaf ? 6.0f : 10.0f) + kShapes * state), v = 2 * (static_cast<float>(particle.seed % 64) + 64 * eighths);
@@ -192,9 +233,17 @@ void ParticleDrawing::add_turning(const Particle& particle, float x, float y, fl
     constexpr float kAround[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
     for (int i = 0; i < 4; i++) {
         const float across = kAround[i][0], down = kAround[i][1] * narrow;
-        quad.corners[i] = {x + across * cosine - down * sine, y + across * sine + down * cosine, colour,
+        // Added up like this for the game's own view, whose pictures stay the same to the last bit.
+        const float row = is_around ? y + (across * sine + down * cosine) * flat : y + across * sine + down * cosine;
+        quad.corners[i] = {x + across * cosine - down * sine, row, colour,
                            u + (kAround[i][0] + 1) / 2, v + (kAround[i][1] + 1) / 2};
     }
+    if (!is_around) return;
+    // It is upright for that eye, and would be half in the floor on which it lies.
+    float lowest = 0;
+    for (const Vertex& corner : quad.corners) lowest = std::max(lowest, corner.y - y);
+    const float lifted = std::max(lowest - std::max(particle.z - particle.under, 0.0f) * near, 0.0f);
+    for (Vertex& corner : quad.corners) corner.y -= lifted;
 }
 
 // Its tail is where it was some steps ago, and there it ends in nothing. One that hardly moves is round.
@@ -220,8 +269,12 @@ void ParticleDrawing::add(const Particle& particle) {
     const TiltedCamera::Point at = camera.project(particle.x, particle.y, particle.z);
     const float x = static_cast<float>(at.x), y = static_cast<float>(at.y), near = static_cast<float>(at.size), half = particle.size * near;
     const float aside = kAside + half;
+    // A light in the air is not cut in two by a side that it touches: all of it is before that.
+    const float before = particle.light == Particle::kShines ? std::min(particle.size, 3.0f) : 0;
+    far_ = camera.is_around() ? static_cast<float>(camera.far_of(particle.x, particle.y, particle.z)) - before : 0;
+    if (camera.is_around() && static_cast<double>(far_) < Afloat::kNearest) return;
     if (x < -aside || y < -aside || x > static_cast<float>(camera.width()) + aside || y > static_cast<float>(camera.height()) + aside) return;
-    const uint32_t colour = colour_of(particle, lets_him_be_seen(particle, x, y, half));
+    const uint32_t colour = colour_of(particle, lets_him_be_seen(particle, x, y, half) * (camera.is_around() ? Afloat::there(static_cast<double>(far_)) : 1));
     if (colour >> 24 == 0) return;
     if (particle.shades > 0) add_shade(particle);
     if (particle.shape >= Particle::kRing) {
@@ -238,20 +291,37 @@ void ParticleDrawing::add_piece(const Piece& piece) {
     Quad quad;
     quad.part = part_of(piece.depth.level, piece.depth.tall);
     quad.row = piece.points[0].y + piece.depth.row;
+    if (frame_->camera.is_around()) {
+        double near = 1e9, sum = 0;
+        for (const Piece::Point& point : piece.points) {
+            const double far = frame_->camera.far_of(point.x, point.y, point.z);
+            near = std::min(near, far);
+            sum += far / 4;
+        }
+        if (near < Afloat::kNearest) return;
+        quad.part = 0;
+        quad.far = static_cast<float>(sum);
+        quad.row = -quad.far;
+    }
+    if (piece.runs) quad.kind = kRunning;
     for (int i = 0; i < 4; i++) {
         const Piece::Point& point = piece.points[i];
         const TiltedCamera::Point at = frame_->camera.project(point.x, point.y, point.z);
-        quad.corners[i] = {static_cast<float>(at.x), static_cast<float>(at.y),
-                           packed(point.colour * (kBright * point.strength), piece.covers * point.strength), u_, v_};
+        const uint32_t colour = piece.runs ? packed(point.colour * kBright, point.strength) : packed(point.colour * (kBright * point.strength), piece.covers * point.strength);
+        quad.corners[i] = {static_cast<float>(at.x), static_cast<float>(at.y), colour, piece.runs ? point.u : u_, piece.runs ? point.v : v_};
     }
+    const Vertex (&at)[4] = quad.corners;
+    if (piece.is_side && (at[2].x - at[0].x) * (at[3].y - at[1].y) <= (at[3].x - at[1].x) * (at[2].y - at[0].y)) return;
     quads_.push_back(quad);
 }
 
 // --- Drawing ---------------------------------------------------------------------------------------------------------
 
 void ParticleDrawing::use_shader(const Frame& frame, Kind kind) {
-    graphics_.set_shader(shaders_[kind == kSign ? ShaderSet::kSign : ShaderSet::kParticle]);
+    constexpr double kAnew = 64;  // beats, after which every thread begins anew (thread_shaders.h)
+    graphics_.set_shader(shaders_[kind == kSign ? ShaderSet::kSign : kind == kRunning ? ShaderSet::kThread : ShaderSet::kParticle]);
     put(graphics_, "Time", frame.time);
+    if (kind == kRunning) put(graphics_, "Beat", {static_cast<float>(std::fmod(frame.time * kSandBeats, kAnew)), static_cast<float>(std::fmod(frame.time * kDustBeats, kAnew))});
     put(graphics_, "Fine", 1 / std::max(frame.density.down, 1.0f));
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
 }
@@ -295,20 +365,42 @@ void ParticleDrawing::draw(const Frame& frame, double until) {
     while (last < end_ && static_cast<double>(quads_[static_cast<size_t>(order_[last])].row) <= until) last++;
     const Area port = graphics_.port();
     graphics_.set_view(0, 0, static_cast<float>(frame.camera.width()), static_cast<float>(frame.camera.height()), port);
+    // As near as the nearest of them. Further away the floor would hide more of one than what is laid down on that (lay_down).
+    if (frame.camera.is_around()) Afloat::put(graphics_, static_cast<double>(quads_[static_cast<size_t>(order_[last - 1])].far));
     graphics_.set_blend_factors(2, 6, 1, 2);
     // Smoke and light first, sparks and splinters before them, and the signs of what happens there before all.
-    for (const Kind kind : {kSoft, kHard, kPlain, kSign}) {
+    for (const Kind kind : {kSoft, kHard, kRunning, kPlain, kSign}) {
         bool begun = false;
         for (size_t i = at_; i < last; i++) {
             const Quad& quad = quads_[static_cast<size_t>(order_[i])];
-            if (quad.kind != kind || (kind == kPlain && frame.kinds)) continue;
+            if (quad.kind != kind || quad.lies || (kind == kPlain && frame.kinds)) continue;
             if (!begun && kind != kPlain) use_shader(frame, kind);
             begun = true;
             std::copy(quad.corners, quad.corners + 4, graphics_.quads(1, plain_));
         }
         if (begun && kind != kPlain) graphics_.set_shader(-1);
+        if (frame.camera.is_around()) draw_lying(frame, kind, last);
     }
     at_ = last;
+}
+
+void ParticleDrawing::draw_lying(const Frame& frame, Kind kind, size_t last) {
+    const Matrix before = graphics_.matrix(Graphics::kProjection);
+    const InDepth lies(graphics_, kLyingOn);
+    bool begun = false;
+    float floor = 0;
+    for (size_t i = at_; i < last; i++) {
+        const Quad& quad = quads_[static_cast<size_t>(order_[i])];
+        if (quad.kind != kind || !quad.lies) continue;
+        if (!begun) use_shader(frame, kind);
+        if (!begun || quad.floor != floor) Afloat::put_on_floor(graphics_, frame.camera, static_cast<double>(quad.floor));
+        begun = true;
+        floor = quad.floor;
+        std::copy(quad.corners, quad.corners + 4, graphics_.quads(1, plain_));
+    }
+    if (!begun) return;
+    graphics_.set_shader(-1);
+    graphics_.set_matrix(Graphics::kProjection, before);
 }
 
 }  // namespace beyond

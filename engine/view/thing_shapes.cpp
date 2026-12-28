@@ -5,12 +5,15 @@
 #include <iterator>
 
 #include "view/all_around.h"
+#include "view/arcade_fair.h"
 #include "view/arcade_furniture.h"
 #include "view/arcade_machines.h"
 #include "view/arcade_pub.h"
 #include "view/arcade_shapes.h"
 #include "view/built_shapes.h"
+#include "view/camp.h"
 #include "view/mine_carts.h"
+#include "view/pots.h"
 #include "view/skull.h"
 #include "view/snow_globes.h"
 #include "view/still_things.h"
@@ -26,50 +29,31 @@ constexpr ShapeMaker::Edge kSoft = ShapeMaker::kSoft, kSharp = ShapeMaker::kShar
 constexpr double kPi = 3.14159265;
 constexpr double kAll = ShapeMaker::kAll;
 
-// --- What a potter turns ---------------------------------------------------------------------------------------------
-
-// Its rim and what is in it have one colour each, those of the picture there. A ring of single pixels would not go around it.
-void add_pot(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -3.9;
-    constexpr Window kRim = {6.1, 5.1, 9.9, 5.9}, kNeck = {6.1, 6.1, 8.9, 6.9}, kDark = {7.1, 2.1, 8.9, 3.9};
-    constexpr Level kBelly[] = {
-        {3.4, 0, 0.62}, {3.6, 0.6, 0.66}, {4.9, 2.0, 0.76}, {5.8, 3.9, 0.88}, {6.0, 5.5, 0.96}, {5.6, 7.3, 1}, {5.2, 8.0, 0.98},
-    };
-    constexpr Level kTop[] = {
-        {5.6, 7.4, 1, kSoft, kNeck}, {5.2, 8.0, 0.98, kSoft, kNeck}, {4.4, 8.7, 0.86, kSoft, kNeck}, {3.5, 9.1, 0.66, kSharp, kNeck},
-        {3.6, 9.1, 0.76, kSoft, kRim}, {4.0, 9.7, 0.90, kSoft, kRim}, {4.1, 10.5, 1, kSoft, kRim}, {3.8, 11.3, 1, kSoft, kRim}, {3.3, 11.6, 1, kSoft, kRim},
-        {2.7, 11.4, 0.92, kSoft, kRim}, {2.4, 10.7, 0.70, kSharp, kRim},
-        {2.4, 10.7, 0.45, kSoft, kDark}, {2.7, 9.4, 0.34, kSoft, kDark}, {0, 8.6, 0.30, kSoft, kDark},
-    };
-    constexpr Level kUnder[] = {{0, 0, 0.50, kSoft, kNeck}, {3.4, 0, 0.62, kSoft, kNeck}};  // it is seen when he throws it
-    make.turn(kBelly, Matter::kClay, kX, kY, true);
-    make.fit({3.02, 5.05, 12.98, 11.98});
-    make.turn(kTop, Matter::kClay, kX, kY);
-    make.turn(kUnder, Matter::kClay, kX, kY);
-    make.add_foot(kX, kY, 6.4, 5.4, true);
-}
-
 // Logs that lie on ashes and lean against each other in the middle. Each has the colours along one line of its picture.
 void add_firewood(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.6, kThick = 1.35, kFar = 7.1, kNear = 0.5, kHigh = 5.2;
+    constexpr double kX = 8, kY = -7.6;
     constexpr Window kAsh = {2.2, 7.2, 2.8, 7.8}, kEarth = {1.2, 13.2, 1.8, 13.8};
     constexpr Level kHeap[] = {
-        {7.6, 0, 0.6, kSoft, kEarth}, {7.0, 0.7, 0.8, kSoft, kEarth}, {6.4, 0.8, 0.8, kSharp, kEarth}, {6.4, 0.8, 0.7, kSoft, kAsh}, {3, 1.6, 0.8, kSoft, kAsh}, {0, 2, 0.8, kSoft, kAsh},
+        {7.6, 0, 0.6, kSoft, kEarth}, {7.0, 0.7, 0.8, kSoft, kEarth}, {6.4, 0.8, 0.8, kSharp, kEarth}, {6.4, 0.8, 0.55, kSoft, kAsh}, {3, 1.6, 0.35, kSoft, kAsh}, {0, 1.8, 0.25, kSoft, kAsh},
     };
     struct Log {
-        double x, y;  // the way to its foot
+        ShapeMaker::Vector foot, tip;
+        double thick;
         Spot from, to;
     };
-    constexpr double kAslant = 0.7071;
+    // Two pairs meet over the ashes, with the last pieces laid across them.
     constexpr Log kLogs[] = {
-        {0, -1, {7.5, 1.5}, {8.5, 1.5}}, {-kAslant, -kAslant, {2.5, 2.5}, {5.5, 3.5}}, {kAslant, -kAslant, {13.5, 2.5}, {10.5, 3.5}}, {-1, 0, {2.5, 5.5}, {5.5, 5.5}},
-        {1, 0, {13.5, 5.5}, {10.5, 5.5}}, {-kAslant, kAslant, {1.5, 11.5}, {5.5, 7.5}}, {kAslant, kAslant, {14.5, 11.5}, {10.5, 7.5}}, {0, 1, {7.5, 12.5}, {7.5, 8.5}},
+        {{-4.9, -4.7, 1.5}, {0.6, 0.3, 6.7}, 1.4, {2.5, 2.5}, {5.5, 3.5}},
+        {{5.4, -3.8, 1.5}, {-0.9, -0.5, 6.9}, 1.5, {13.5, 2.5}, {10.5, 3.5}},
+        {{-6.3, 1.7, 1.6}, {-0.4, -1.5, 8.1}, 1.6, {2.5, 5.5}, {5.5, 5.5}},
+        {{5, 4.7, 1.5}, {1.2, -1.9, 8.7}, 1.5, {14.5, 11.5}, {10.5, 7.5}},
+        {{-2.7, 6.3, 1.5}, {1.9, 0.7, 8.4}, 1.55, {1.5, 11.5}, {5.5, 7.5}},
+        {{1.4, 6.4, 1.4}, {-1.6, 0.4, 8.9}, 1.3, {7.5, 12.5}, {7.5, 8.5}},
     };
     make.turn(kHeap, Matter::kRough, kX, kY);
     for (const Log& log : kLogs) {
-        const ShapeMaker::Vector foot = {kX + log.x * kFar, kY + log.y * kFar, kThick}, out = {foot.x + log.x * 0.3, foot.y + log.y * 0.3, kThick};
-        make.add_spike({foot, {kX + log.x * kNear, kY + log.y * kNear, kHigh}, kThick, log.from, log.to, kThick * 0.8}, Matter::kWood, 1);
-        make.add_spike({foot, out, kThick, log.to, log.to}, Matter::kWood, 1);
+        const auto at = [&](const ShapeMaker::Vector& end) { return ShapeMaker::Vector{kX + end.x, kY + end.y, end.z}; };
+        make.add_spike({at(log.foot), at(log.tip), log.thick, log.from, log.to, log.thick * 0.82}, Matter::kWood, 1);
     }
     make.add_foot(kX, kY, 9, 8.6, true);
 }
@@ -163,19 +147,25 @@ void add_key_block(ShapeMaker& make, int frame) {
 
 // A pale slab with a dark edge and a low dome, on which a pot stands. The lowest rows of its picture are its front.
 void add_plate(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.5, kWide = 7.4, kDeep = 7, kHigh = kSolidRise, kBeside = 0.6, kDark = 1.5;
+    // Where a pot stands on it no dust has come. Whoever lifts that finds the place.
+    constexpr double kX = 8, kY = -7.5, kWide = 7.4, kDeep = 7, kHigh = kSolidRise, kBeside = 0.6, kDark = 1.5, kClean = 3.45, kDust = 0.88;
     constexpr Matter::Kind kStone = Matter::kStone;
     constexpr ShapeMaker::Ring kRings[] = {
         {kWide, kDeep, 1.2, 0, 0.20, kStone, kSoft, {1.05, 1.05, 14.95, 14.95}},
         {kWide, kDeep, 1.2, kHigh - 0.6, 0.30, kStone, kSharp, {1.05, 1.05, 14.95, 14.2}},
-        {kWide - 0.8, kDeep - 0.8, 1.0, kHigh, 1, kStone, kSoft, {1.3, 1.3, 14.7, 13.7}},
-        {4.7, 4.7, kAll, kHigh, 0.95, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
-        {4.3, 4.3, kAll, kHigh + 0.5, 1, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
-        {3.2, 3.2, kAll, kHigh + 0.8, 1, kStone, kSoft, {4.8, 4.3, 11.2, 10.7}},
+        {kWide - 0.8, kDeep - 0.8, 1.0, kHigh, kDust, kStone, kSoft, {1.3, 1.3, 14.7, 13.7}},
+        {4.7, 4.7, kAll, kHigh, kDust - 0.05, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
+        {4.3, 4.3, kAll, kHigh + 0.5, kDust, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
+        {kClean + 0.15, kClean + 0.15, kAll, kHigh + 0.72, kDust, kStone, kSoft, {4.4, 3.9, 11.6, 11.1}},
+        {kClean, kClean, kAll, kHigh + 0.74, 1, kStone, kSoft, {4.5, 4.0, 11.5, 11.0}},
         {0, 0, kAll, kHigh + 0.9, 1, kStone, kSoft, {8, 7.5, 8, 7.5}},
     };
+    // From far away the edge of that place is soft: the narrow ring that makes it sharp would be thinner than a pixel there.
+    constexpr int kSharpEdge = 5;
+    std::vector<ShapeMaker::Ring> rings(std::begin(kRings), std::end(kRings));
+    if (make.detail() < kFineShapes) rings.erase(rings.begin() + kSharpEdge);
     make.lie();
-    make.turn(kRings, kX, kY);
+    make.turn(rings.data(), static_cast<int>(rings.size()), kX, kY);
     // Around it, for it would lie in the shade of its own foot.
     for (const int side : {-1, 1}) {
         make.add_foot(kX + side * (kWide + kBeside), kY, kDark, kDeep + kDark, false);
@@ -183,22 +173,27 @@ void add_plate(ShapeMaker& make) {
     }
 }
 
-// The knob of a switch, which lies on such a plate and hides its dome: copper with a golden rim, on a dark red foot in a black slot. Under somebody's
-// feet it goes down until hardly more than the rim is left. Each part has the colour of one pixel of its picture.
+// The knob of a switch, which lies on such a plate and hides its dome: copper with a golden rim, on a dark red foot in a black slot. Each part has the
+// colour of one pixel of its picture. Under somebody's feet it goes down by one row, and one has to see that at once: its field is as wide as itself then,
+// and gold is only its steep side. So whoever stands before it sees a lip of that, and nobody sees any behind the field or beside it.
 void add_knob(ShapeMaker& make, int frame) {
-    constexpr double kX = 8, kY = -7.5, kWide = 4.4, kSlot = 5.3, kInSlot = 0.5;
+    constexpr double kX = 8, kY = -7.5, kWide = 4.4, kSlot = 5.3, kInSlot = 0.5, kHigh = 2.9;
+    constexpr double kField = 4, kLow = kHigh - kSolidRise, kUnder = 0.1, kSpread = 0.3;
     constexpr Matter::Kind kPolished = Matter::kClay;  // as the pots beside it: copper would mirror the dark above it
-    const bool is_down = frame > 0;
-    const double high = is_down ? 1.2 : 2.9;
-    const Window front = {7.2, 10.2, 7.8, 10.8}, copper = {7.2, 6.2, 7.8, 6.8};
-    const Window red = is_down ? Window{5.2, 4.2, 5.8, 4.8} : front, gold = is_down ? front : Window{7.2, 3.2, 7.8, 3.8};
-    const Level levels[] = {
-        {kSlot, 0, 0.30, kSoft, red}, {kSlot - 0.3, kInSlot, 0.15, kSharp, red}, {kWide, kInSlot, 0.10, kSharp, red},
-        {kWide, kInSlot, 0.55, kSoft, red}, {kWide, high - 0.6, 1, kSharp, red},
-        {kWide, high - 0.6, 1, kSoft, gold}, {kWide - 0.3, high - 0.1, 1, kSoft, gold}, {kWide - 0.9, high, 1, kSharp, gold},
-        {kWide - 0.9, high, 1, kSoft, copper}, {0, high + 0.1, 1, kSoft, copper},
+    constexpr Window kFront = {7.2, 10.2, 7.8, 10.8}, kCopper = {7.2, 6.2, 7.8, 6.8}, kBack = {7.2, 3.2, 7.8, 3.8}, kCorner = {5.2, 4.2, 5.8, 4.8};
+    constexpr Level kUp[] = {
+        {kSlot, 0, 0.30, kSoft, kFront}, {kSlot - 0.3, kInSlot, 0.15, kSharp, kFront}, {kWide, kInSlot, 0.10, kSharp, kFront},
+        {kWide, kInSlot, 0.55, kSoft, kFront}, {kWide, kHigh - 0.6, 1, kSharp, kFront},
+        {kWide, kHigh - 0.6, 1, kSoft, kBack}, {kWide - 0.3, kHigh - 0.1, 1, kSoft, kBack}, {kWide - 0.9, kHigh, 1, kSharp, kBack},
+        {kWide - 0.9, kHigh, 1, kSoft, kCopper}, {0, kHigh + 0.1, 1, kSoft, kCopper},
     };
-    make.turn(levels, kPolished, kX, kY);
+    constexpr Level kDown[] = {
+        {kSlot, 0, 0.45, kSoft, kCorner}, {kSlot - 0.3, kInSlot, 0.45, kSharp, kCorner}, {kField + kSpread, kUnder, 0.10, kSharp, kCorner},
+        {kField + kSpread, kUnder, 0.45, kSoft, kFront}, {kField, kLow, 1, kSharp, kFront},
+        {kField, kLow, 1, kSoft, kCopper}, {0, kLow + 0.1, 1, kSoft, kCopper},
+    };
+    if (frame > 0) make.turn(kDown, kPolished, kX, kY);
+    else make.turn(kUp, kPolished, kX, kY);
     make.add_foot(kX, kY, kSlot + 0.4, kSlot + 0.4, true);
 }
 
@@ -249,38 +244,50 @@ void add_spikes(ShapeMaker& make) {
     make.add_foot(kX, kY, 8, 8, true);
 }
 
-// A basin of pale stone with a square rim and a deep hollow. It stands on four feet that spread, and what is between them is dark.
+// A tray of iron with a round rim, and in a hole of its floor a cup that holds the fire. It stands on four feet that spread, and what is between them is dark. It has
+// the colour of the tray's side: what is black in the drawing is too deep for the light, and the tray's floor is drawn red as long as it burns. Only its rim, the slope
+// inside that and the rim of the cup are paler, as they are drawn: hands and pokers have rubbed them bare.
 void add_torch(ShapeMaker& make) {
     constexpr double kX = 8, kY = -6.9;
-    constexpr Matter::Kind kPale = Matter::kMarble;
-    constexpr Window kBand = {2.2, 9.1, 13.8, 10.9};  // rows of its picture below the rim
-    constexpr double kUnder = 3.2;                     // its lower side above the floor
+    constexpr Matter::Kind kMetal = Matter::kIron, kRubbed = Matter::kSteel;  // where hands and pokers have rubbed it bright
+    // The game darkens its drawing pixel by pixel, so in a dark room each side shows a pixel near it. All of a row or a column have one colour, whether it burns or not.
+    constexpr double kPlain = Modeller::kPlain;
+    constexpr Window kAlways = {2.5, 11.5 + kPlain, 13.5, 11.5 + kPlain}, kBare = {1.5, 1.5 + kPlain, 1.5, 9.5 + kPlain}, kLip = {1.5, 5.5 + kPlain, 1.5, 5.5 + kPlain};
+    constexpr ShapeMaker::Spot kSame = {5.5, 11.5 + kPlain};
+    constexpr double kUnder = 3.2;  // its lower side above the floor
     for (const double back : {-1.0, 1.0}) {
         for (const double side : {-1.0, 1.0}) {
-            const double column = side < 0 ? 1.5 : 14.5, x = kX + side * 6.6, y = kY + back * 5.2;
-            const Window shows = {column - 0.4, 12.1, column + 0.4, 12.9};
-            const ShapeMaker::Ring foot[] = {{1.45, 1.4, ShapeMaker::kAll, 0, 0.72, kPale, kSoft, shows},
-                                             {1.45, 1.4, ShapeMaker::kAll, 0.9, 0.94, kPale, kRounded, shows},
-                                             {0, 0, ShapeMaker::kAll, 1.5, 1, kPale, kSoft, shows}};
+            const double x = kX + side * 6.6, y = kY + back * 5.2;
+            const ShapeMaker::Ring foot[] = {{1.45, 1.4, ShapeMaker::kAll, 0, 0.72, kMetal, kSoft, kAlways},
+                                             {1.45, 1.4, ShapeMaker::kAll, 0.9, 0.94, kMetal, kRounded, kAlways},
+                                             {0, 0, ShapeMaker::kAll, 1.5, 1, kMetal, kSoft, kAlways}};
             make.turn(foot, x, y);
-            make.add_spike({{x, y, 1}, {kX + side * 4.2, kY + back * 3.2, kUnder + 1.4}, 1.05, {column, 12.5}, {column - side * 1.4, 11.5}, 1.3}, kPale);
+            make.add_spike({{x, y, 1}, {kX + side * 4.2, kY + back * 3.2, kUnder + 1.4}, 1.05, kSame, kSame, 1.3}, kMetal);
         }
     }
-    constexpr ShapeMaker::Ring kBetween[] = {{5.2, 3.6, 1.6, 0, 0.14, kPale, kSoft, kBand}, {5.0, 3.6, 1.6, kUnder + 0.2, 0.26, kPale, kSoft, kBand}};
+    constexpr ShapeMaker::Ring kBetween[] = {{5.2, 3.6, 1.6, 0, 0.14, kMetal, kSoft, kAlways}, {5.0, 3.6, 1.6, kUnder + 0.2, 0.26, kMetal, kSoft, kAlways}};
     make.turn(kBetween, kX, kY);
     make.begin_layer();
     constexpr ShapeMaker::Ring kRings[] = {
-        {4.2, 3.6, 1.6, kUnder, 0.26, kPale, kSoft, kBand},
-        {5.4, 4.6, 2.0, kUnder + 0.6, 0.46, kPale, kSoft, kBand},
-        {6.6, 5.4, 2.4, 5.6, 0.74, kPale, kSoft, kBand},
-        {6.9, 5.7, 2.5, 7.2, 0.84, kPale, kRounded, {1.6, 1.4, 14.4, 11}},
-        {7.4, 6.2, 2.8, 7.7, 0.92, kPale, kSoft, {1.1, 0.4, 14.9, 10.9}},
-        {7.4, 6.2, 2.8, 8.7, 1, kPale, kRounded, {1.1, 0.2, 14.9, 10.4}},
-        {7.0, 5.8, 2.6, 9.1, 1, kPale, kSoft, {1.5, 0.4, 14.5, 10.1}},
-        {6.5, 5.2, 2.2, 9.1, 1, kPale, kRounded, {2.0, 0.9, 14.0, 9.9}},
-        {6.2, 4.9, 2.0, 8.7, 0.90, kPale, kSoft, {2.2, 1.1, 13.8, 9.7}},
-        {5.6, 4.3, 1.8, 7.4, 0.70, kPale, kSharp, {3, 2, 13, 9}},
-        {0, 0, 1.8, 7.2, 0.70, kPale, kSoft, {8, 5.5, 8, 5.5}},
+        {4.2, 3.6, 1.6, kUnder, 0.26, kMetal, kSoft, kAlways},
+        {5.4, 4.6, 2.0, kUnder + 0.6, 0.46, kMetal, kSoft, kAlways},
+        {6.6, 5.4, 2.4, 5.6, 0.74, kMetal, kSoft, kAlways},
+        {6.9, 5.7, 2.5, 7.2, 0.84, kMetal, kRounded, kAlways},
+        {7.4, 6.2, 2.8, 7.7, 0.92, kMetal, kSoft, kAlways},
+        {7.4, 6.2, 2.8, 7.7, 0.74, kRubbed, kSoft, kBare},
+        {7.4, 6.2, 2.8, 8.7, 0.90, kRubbed, kRounded, kBare},
+        {7.0, 5.8, 2.6, 9.1, 0.90, kRubbed, kSoft, kBare},
+        {6.5, 5.2, 2.2, 9.1, 0.90, kRubbed, kRounded, kBare},
+        {6.2, 4.9, 2.0, 8.7, 0.70, kMetal, kSoft, kBare},
+        {5.6, 4.3, 1.8, 7.9, 0.64, kMetal, kSharp, kBare},
+        {5.6, 4.3, 1.8, 7.9, 0.92, kMetal, kSharp, kAlways},
+        {3.9, 3.4, ShapeMaker::kAll, 7.8, 0.86, kMetal, kSharp, kAlways},
+        {3.8, 3.3, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
+        {3.1, 2.7, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
+        {3.0, 2.6, ShapeMaker::kAll, 8.4, 0.90, kRubbed, kRounded, kLip},
+        {2.3, 2.0, ShapeMaker::kAll, 8.4, 0.90, kMetal, kRounded, kLip},
+        {2.0, 1.7, ShapeMaker::kAll, 7.2, 0.26, kMetal, kSharp, kAlways},
+        {0, 0, ShapeMaker::kAll, 7.1, 0.20, kMetal, kSoft, kAlways},
     };
     make.turn(kRings, kX, kY);
     make.add_foot(kX, kY, 10, 8.4, false);
@@ -390,12 +397,13 @@ void add_gem_rock(ShapeMaker& make, int frame) {
 // --- What a carpenter builds -----------------------------------------------------------------------------------------
 
 // A board in a frame that leans against a post, so that light falls onto the writing, under a beam with thick ends. Everything has the colour of
-// its wood in the picture, but the dark board. The words on it are as large as they are drawn there.
+// its wood in the picture, but the board is dark, and as in the picture a line of it is left around the frame: in a small picture that is what keeps
+// it apart from a floor of the same colour. The words on it are as large as they are drawn there.
 void add_sign(ShapeMaker& make) {
-    constexpr double kX = 8, kLong = 13.8, kThick = 1, kFrame = 1, kRaised = 0.5;
+    constexpr double kX = 8, kLong = 13.8, kThick = 1, kFrame = 1, kRaised = 0.5, kLine = 0.7;
     constexpr struct Paint {
         double row, open;  // a row of the picture that has one colour, and how much light gets there
-    } kPale = {4.5, 0.95}, kDark = {8.5, 0.24};
+    } kPale = {4.5, 1}, kDark = {8.5, 0.24};
     constexpr Matter::Kind kWood = Matter::kWood;
     constexpr Window kPlain = {10.2, 4.2, 13.8, 4.8}, kFoot = {7.1, 13.1, 8.9, 14.9};
     constexpr ShapeMaker::Vector kBeamAt = {kX - kLong / 2, -4.7, 15.8}, kPostAt = {kX, -3.8, 0};
@@ -423,26 +431,35 @@ void add_sign(ShapeMaker& make) {
         // Behind the board one sees that the post carries the beam.
         constexpr ShapeMaker::Ring kWhole[] = {{1.5, 1.3, 0.4, 0, 0.65, kWood, kSoft, kFoot}, {1.5, 1.3, 0.4, 4, 0.85, kWood, kSoft, kFoot}, {1.5, 1.3, 0.4, 16.4, 0.8, kWood, kSoft, kFoot}};
         make.turn(kWhole, kPostAt.x, kPostAt.y - 2.1);
+        // A short cleat under the lower edge holds the board at its angle.
+        make.draw_out({{-1.95, 9.0, kPale.row, 0.72}, {-5.2, 9.0, kPale.row, 0.60}}, {kX - 1, kX + 1, 4.2, 11.8}, kWood, 1, 0);
     } else {
         make.turn(kPost, kPostAt.x, kPostAt.y);
     }
     make.turn(kEnd, kPostAt.x, kPostAt.y);
     // Down the board there are six rows of the picture. `above` is how far something is before its back.
     const auto lath = [&](double left, double right, double first, double last, double above, double thick, const Paint& paint, int layer) {
-        constexpr double kUpper[] = {-4.3, 13.2}, kDown = 1.22, kForward = 0.54, kOut = 0.914, kUp = 0.406;
-        const auto step = [&](double at) {
-            return ShapeMaker::Step{kUpper[0] + kForward * at + kOut * above, kUpper[1] - kDown * at + kUp * above, paint.row, paint.open};
+        // From the side the back of the board must meet the post and tuck under the beam.
+        const double back = AllAround::is_on() ? -4.95 : -4.3, top = AllAround::is_on() ? 14.5 : 13.2;
+        constexpr double kDown = 1.22, kForward = 0.54, kOut = 0.914, kUp = 0.406;
+        const auto step = [&](double at, double out) {
+            return ShapeMaker::Step{back + kForward * at + kOut * out, top - kDown * at + kUp * out, paint.row, paint.open};
         };
-        make.draw_out({step(first), step(last)}, {left, right, 4.2, 11.8}, kWood, thick, layer);
+        make.draw_out({step(first, above), step(last, above)}, {left, right, 4.2, 11.8}, kWood, thick, layer);
+        if (AllAround::is_on()) make.draw_out({step(last, above + thick), step(last, above)}, {left, right, 4.2, 11.8}, kWood, 0, layer);
     };
-    lath(2, 14, 0, 6, 0, kThick, kDark, 0);
+    lath(2 - kLine, 14 + kLine, 0, 6 + kLine, 0, kThick, kDark, 0);
     // What lies on it ends below the beam.
     for (const double left : {2.0, 14 - kFrame}) lath(left, left + kFrame, 0.8, 6, kThick, kRaised, kPale, 1);
     lath(2 + kFrame, 14 - kFrame, 5, 6, kThick, kRaised, kPale, 1);
     for (const double line : {1.1, 3.1}) {
         for (const double left : {4.0, 7.0, 10.0}) lath(left, left + 2, line, line + 1, kThick, 0.15, kPale, 1);
     }
-    make.add_foot(kPostAt.x, kPostAt.y + 1.2, 4.6, 3, true);
+    if (AllAround::is_on()) {
+        make.add_foot(kPostAt.x, kPostAt.y - 2.1, 4.6, 3, true);
+    } else {
+        make.add_foot(kPostAt.x, kPostAt.y + 1.8, 7, 3.6, true);
+    }
 }
 
 }  // namespace
@@ -489,7 +506,9 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
     const bool is_fine = detail >= kFineShapes;
     if (is_arcade_machine(shape)) return add_arcade_machine(shape, place, is_fine, to);
     if (is_arcade_furniture(shape)) return add_arcade_furniture(shape, place, is_fine, to);
+    if (is_fair(shape)) return add_fair(shape, place, is_fine, to);
     if (shape == ThingShape::kArcadePorch) return add_arcade_porch(place, is_fine, to);
+    if (shape == ThingShape::kBook) return add_library_book(place, is_fine, to);
     if (shape == ThingShape::kPoolTable) return add_pool_table(place, is_fine, to);
     if (is_snow_globe(shape)) return add_snow_globe(shape, place, is_fine, to);
     if (is_still_thing(shape)) return add_still_thing(shape, place, frame, is_fine, to);
@@ -502,7 +521,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kHouseDoor:
         case ThingShape::kRoller:
         case ThingShape::kSwitchWall: return;
-        case ThingShape::kPot: add_pot(make); break;
+        case ThingShape::kPot: add_pot(make, {}, detail >= kFineShapes); break;
         case ThingShape::kSkull: add_skull(make); break;
         case ThingShape::kBlock: add_block(make); break;
         case ThingShape::kPlate: add_plate(make); break;
@@ -519,6 +538,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kFairyPost: add_fairy_post(make); break;
     }
     make.finish();
+    if (shape == ThingShape::kFirewood) add_camp(place, is_fine, to);
 }
 
 }  // namespace beyond

@@ -15,6 +15,8 @@ constexpr int kLightBowls = 2;
 ModelSpace light_space(const WallFrame& frame);
 // `kind` is that of the walls (wall_styles.h), or -1.
 void build_wall_light(Modeller& to, const WallFrame& frame, bool lit, int kind);
+// If it burns, its stones have that light: those of the corners from this one on.
+void light_its_stones(const WallFrame& frame, std::vector<Corner>& corners, size_t first);
 // The foot of the flame in one of its bowls, as a place in the room, and how high it burns.
 Vector place_of_flame(const WallFrame& frame, int number);
 double height_of_flame(const WallFrame& frame);

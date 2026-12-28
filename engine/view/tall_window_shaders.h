@@ -1,5 +1,5 @@
-// The shaders of the tall windows of a hall (tall_windows.h). One opening goes through two walls that stand one behind the other, so an eye that looks down from the
-// room sees the glass, the deep sill before it and one of its sides. Every pixel follows its ray in there and finds out which of these it meets.
+// The shaders of the tall windows of a hall (tall_windows.h). An eye that looks down from the room sees the glass, the deep sill before it and one of its sides. Every
+// pixel follows its ray in there and finds out which of these it meets.
 //
 // The glass and the light below it ask the same function (window_shaders.h).
 #pragma once
@@ -7,10 +7,10 @@
 namespace beyond {
 
 constexpr const char* kTallWindowVertex = R"(
-attribute vec3 in_Position;     // -1 or 1 to the sides, pixels down from the middle of the glass, and 1 for what belongs to the wall further back
+attribute vec3 in_Position;     // -1 or 1 to the sides, and pixels down from the middle of the glass
 uniform mat4 gm_Matrices[5];
 uniform vec3 Middle, Along, Down, Out;  // of the glass, and the ways of one pixel from there
-uniform vec4 Depths;    // so far before the glass are the wall further back and the crown of the other one. Where that crown is, and how much its face comes forward with every pixel below it
+uniform vec3 Depths;    // so far before the glass is the wall, so deep is the sill, and so far below the middle the wall ends
 uniform float Reach;    // half as wide as all of it
 varying vec3 on;        // across, down, and out from the glass
 varying vec3 way;       // the ray to there
@@ -20,13 +20,28 @@ varying vec3 found;     // how much of the wall the game shows there
 varying vec3 light, on_sill;
 #endif
 void main() {
-    float below = max(in_Position.y - Depths.z, 0.0);
-    on = vec3(in_Position.x * Reach, in_Position.y, in_Position.z > 0.5 ? Depths.x : Depths.y + Depths.w * below);
+    on = vec3(in_Position.x * Reach, in_Position.y, Depths.x);
     world = Middle + Along * on.x + Down * on.y + Out * on.z;
+    if (in_Position.z > 0.5) {
+        float row = in_Position.y;
+        on = vec3(in_Position.xy,-1.0);
+        world = Middle + Along*in_Position.x*(7.0+row*6.0)+Down*(Depths.z-6.0);
+        world += Out*(Depths.y+3.0+min(row,1.0)*9.0+max(row-2.0,0.0)*38.0);
+        if (row > 1.5) world.z = row>2.5 ? 0.8 : 4.5;
+    }
     found = shown_there(world.xy + Out.xy * 6.0, Out);
     gl_Position = gm_Matrices[4] * vec4(world, 1.0);
+#ifdef AROUND
+    vec3 ray = leaned(world) - EyeAt;
+#else
     vec3 ray = world - EyeAt;
+#endif
     way = vec3(dot(ray, Along), dot(ray, Down), dot(ray, Out));
+#ifdef AROUND
+    // Its wall has turned back before that eye (leaning.h). So the ray goes in there as steeply as it meets that.
+    float turned = 1.5 * Leaning.x;
+    way.yz = vec2(way.y * cos(turned) + way.z * sin(turned), way.z * cos(turned) - way.y * sin(turned));
+#endif
 #ifndef FULL
     float key = 0.5 * moonlight(world.xy + Out.xy * 12.0);
     light = limited(dull_light(world + Out * 3.0, Out, 0.8, key, 0.35));
@@ -41,15 +56,16 @@ varying vec3 way;
 varying vec3 world;
 varying vec3 found;
 uniform vec3 Middle, Along, Down, Out;
-uniform vec4 Depths;
+uniform vec3 Depths;
 uniform vec4 Body;      // how wide its frame is, half a pixel of the target, whether the storm stands behind it, and a number of its own
 uniform vec3 Frame;     // what that is made of
 uniform vec3 Low, High; // the sky behind it, at its foot and at its top
 uniform vec4 SunFall;
 uniform vec3 Sun;
 uniform float Dark;     // how far the game keeps this room dark
-uniform float There;    // how much of it is there
+uniform float Sheet;   // how bright the cloud is below a window of the fortress
 uniform float Shed;     // how much light of its panes lies on the stone around it
+uniform float There;    // how much of it is there
 #ifndef FULL
 varying vec3 light, on_sill;
 #endif
@@ -67,11 +83,25 @@ float random(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233)) + Bo
 // The light of the storm on a stone inside of the opening: back from there to the glass, and through that if something comes in.
 float storm_on(vec3 at, float level) {
     if (Body.z < 0.5) return 0.0;
-    float aside = dot(SunFall.xy, Along.xy), forward = dot(SunFall.xy, Out.xy), high = max(at.z, 0.0) / max(forward, 0.05), soft = 0.25 + Falling.z * high;
-    vec2 pane = vec2(at.x - aside * high, at.y - high);
+    float aside = dot(SunFall.xy, Along.xy), forward = dot(SunFall.xy, Out.xy), high = max(at.z, 0.0) / max(forward, 0.05), grown = 1.0 + SunFall.z * high;
+    float soft = (0.25 + Falling.z * high) / grown;
+    vec2 pane = vec2(at.x - aside * high, at.y - high) / grown;
     return passes(pane, soft) * through_water(vec2(pane.x + Middle.x + Middle.y, pane.y), soft) * level;
 }
 vec3 sky_in(vec2 at) {
+    if (Pane.x > 10.5) {
+        // Most have no glass. Where there are panes of two colours each is a little uneven, too.
+        vec3 there = mix(High, Low, smoothstep(-Pane.z, Pane.z, at.y));
+        if (Pane.x > 17.5) {
+            float drift = Falling.x*628.3185;
+            float crest = 12.0+3.0*sin(0.45*at.x+drift*4.0)+1.2*sin(0.91*at.x+drift*7.0);
+            float cloud = smoothstep(crest-2.0,crest+2.5,at.y);
+            there += vec3(0.36,0.69,0.98)*cloud*(0.6+0.38*cos((at.y-crest)*0.46)+Sheet*0.75);
+        }
+        if (Others.a <= 0.0) return there;
+        float own = random(vec2(floor((at.x - Cut.y) / Grid.x), floor((at.y - Pane.z) / Grid.z)));
+        return there * stained(at) * (0.78 + 0.44 * fract(own * 7.3) + 0.10 * sin(at.x * 0.9 + at.y * 0.7 + own * 9.0));
+    }
     vec2 pane = vec2(floor(at.x / 8.0 + 0.5), floor((at.y - Pane.z) / 9.5));
     float own = random(pane), up = clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0);
     // Old glass: every pane is a little uneven.
@@ -86,13 +116,29 @@ vec3 dull_panes(vec2 at) {
     return lit_at(vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own), world + Out * 2.0, normalize(Out + Along * slope.x + Down * slope.y), 1.0);
 }
 void main() {
+    if (on.z < 0.0) {
+        float run = on.y, t = Falling.x*628.3185, side = on.x;
+        float wave = run*4.4-t*5.0+Body.w;
+        float centre = side + 0.23*sin(1.7*run+t*2.0) + 0.12*cos(wave*2.3+side*7.0);
+        float lane = exp(-centre*centre*5.7);
+        float fold = sin(wave+side*4.0+sin(7.0*side+run*4.0-t*7.0));
+        float curls = 0.52+0.25*fold+0.20*sin(wave*2.0-9.0*centre);
+        float mist = lane*curls*smoothstep(0.0,0.7,run)*(1.0-smoothstep(1.75,3.0,run));
+        mist *= 0.60*(1.0-smoothstep(0.7,1.0,abs(side)))*There;
+        gl_FragColor = vec4(vec3(0.45,0.63,0.94)*(0.81+0.42*Sheet)*mist*found,mist);
+        return;
+    }
     float edge = outside_of(on.xy), soft = Body.y;
-    // The top of the lower wall is level, and has nothing of the opening's round head.
     if (edge > Body.x) {
         float far = edge - Body.x, shade = 0.40 * (1.0 - smoothstep(0.0, 2.2, far));
         vec3 shed = mix(Low, High, clamp(0.5 - 0.5 * on.y / Pane.z, 0.0, 1.0)) * found * (Shed * exp(-0.22 * far) * (1.0 - smoothstep(9.0, 14.0, far)));
         // It goes out before the wall ends. What stands before that on the ledge would be cut in two.
         shed *= smoothstep(0.0, 9.0, Depths.z - on.y);
+        if (Pane.x > 17.5) {
+            float rise = 1.0-smoothstep(-16.0,23.0,on.y);
+            float from_below = Sheet*rise*(1.0-smoothstep(0.0,14.0,far))*smoothstep(0.0,2.1,far);
+            shed += vec3(0.19,0.36,0.61)*from_below;
+        }
         gl_FragColor = vec4(shed * 0.8, shade) * There;
         return;
     }
@@ -112,14 +158,16 @@ void main() {
     float far = min(to_glass, min(to_sill, to_side));
     vec3 at = on + way * far, place = Middle + Along * at.x + Down * at.y + Out * at.z;
     vec3 sky = mix(Low, High, 0.4), stone = toned(Frame, vec3(0.8, 1.0, 1.0));
-    float deep = Depths.y + Depths.w * (Pane.z - Depths.z), near = clamp(1.0 - at.z / deep, 0.0, 1.0);  // 1 at the glass
+    float near = clamp(1.0 - at.z / Depths.y, 0.0, 1.0);  // 1 at the glass
     if (far < to_glass) {
         bool level = to_sill <= to_side;
         vec3 normal = level ? vec3(0.0, 0.0, 1.0) : Along * (way.x > 0.0 ? -1.0 : 1.0);
         // Where two of them meet it is darker.
         float corner = level ? min(Pane.y - abs(at.x), at.z + 1.0) : min(Pane.z - at.y, at.z + 1.0), open = 0.45 + 0.55 * smoothstep(0.0, 3.5, corner);
         vec3 colour = lit_at(Frame * (level ? 1.0 : 0.86), place + normal * 2.0, normal, open);
-        colour += stone * sky * (level ? 0.16 + 0.42 * near : 0.12 + 0.34 * near) * open;
+        // Whoever stands behind the glass keeps the sky from the sill, and from the foot of its sides.
+        float kept = watched() * (1.0 - smoothstep(8.0, 20.0, Pane.z - at.y + Watcher.y));
+        colour += stone * sky * ((level ? 0.16 + 0.42 * near : 0.12 + 0.34 * near) * open * (1.0 - 0.80 * kept));
         colour += stone * Sun * (storm_on(at, level ? 1.0 : 0.35) * 0.8);
         gl_FragColor = shown(shoulder(colour) * found, There);
         return;
@@ -129,11 +177,15 @@ void main() {
         return;
     }
     float glass = passes(at.xy, soft);
+    if (Pane.x > 17.5) glass *= 1.0-0.95*watched()*past_edge(beside_watcher(at.xy),soft+0.12);
     // Lead and iron, with a little of the light on their edges
     vec3 bars = lit_at(vec3(0.15, 0.14, 0.15), world + Out * 2.0, Out, 0.6) + sky * 0.07;
-    // The brightest of it stays cold, or it would be the white of a summer day.
-    const vec3 kMost = vec3(1.00, 1.15, 1.27);
-    vec3 sky_there = min(sky_in(at.xy) * through_water(vec2(at.x + Middle.x + Middle.y, at.y), soft), kMost) * (0.25 + 0.75 * found);
+    // The brightest of it stays cold, or it would be the white of a summer day. That of an early sun stays warm.
+    vec3 most = Low.r > Low.b ? vec3(1.30, 1.12, 0.82) : vec3(1.00, 1.15, 1.27);
+    vec3 through = sky_in(at.xy) * through_water(vec2(at.x + Middle.x + Middle.y, at.y), soft), sky_there = min(through, most);
+    // A coloured pane keeps its colour while it flashes behind it, and only gets a little paler. None is white: beside whoever stands there it would be a lamp in his hand.
+    if (Others.a > 0.0) sky_there = mix(through * min(1.0 / max(max(through.r, max(through.g, through.b)), 0.01), 1.0), sky_there, 0.08);
+    sky_there *= 0.25 + 0.75 * found;
     vec3 colour = mix(bars * found, brighter(sky_there, 1.5, 1.0), glass);
     if (Dark > 0.0) colour += dull_panes(at.xy) * found * (glass * Dark);
     gl_FragColor = shown(colour, There);

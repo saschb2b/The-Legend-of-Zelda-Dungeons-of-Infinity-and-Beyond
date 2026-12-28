@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/forest_trees.h"
 #include "view/hedges.h"
 #include "view/plants.h"
 #include "view/shader_tools.h"
@@ -42,10 +43,10 @@ Colour gleam_in(const Mood& mood) {
 int pixels(int side, float density) { return static_cast<int>(std::lround(static_cast<float>(side) * density)); }
 
 // Smaller copies need sides that are powers of two.
-Density far_density(int rows) {
+Density far_density(int rows, int floor) {
     constexpr int kLarge = 700;
     const float side = rows > kLarge ? 2048 : 1024;
-    return {side / PlantPage::kWidth, side / PlantPage::kHeight};
+    return {side / PlantPage::kWidth, side / static_cast<float>(PlantPage::height(floor))};
 }
 }  // namespace
 
@@ -67,14 +68,15 @@ void PlantPage::close() {
 }
 
 void PlantPage::draw_for(const Kind& kind) {
-    const Density density = sight_.is_low() ? far_density(kind.rows) : kind.density;
+    const Density density = sight_.is_low() ? far_density(kind.rows, kind.floor) : kind.density;
     const bool is_lost = canvas_ && graphics_.is_blank(canvas_);  // whoever makes the canvas draws on it at once
-    if (!is_lost && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_ && kind.snows == snows_) return;
+    if (!is_lost && density.across == density_.across && density.down == density_.down && kind.wet == wet_ && kind.floor == floor_ && kind.snows == snows_ && kind.season == season_) return;
     close();
     density_ = density;
     wet_ = kind.wet;
     floor_ = kind.floor;
     snows_ = kind.snows;
+    season_ = kind.season;
     list_parts();
 }
 
@@ -85,10 +87,10 @@ bool PlantPage::lacks(PlantSet wanted) const {
 bool PlantPage::prepare(PlantSet wanted) {
     if (!lacks(wanted)) return false;
     const auto next = std::find_if(parts_.rbegin(), parts_.rend(), [&](const Part& part) { return part.pictures() & wanted; });
-    if (next != parts_.rend() && next->has_foot && next->tree.trunk > 0 && WoodStock::all().grow(next->variant, sight_of(next->tree))) return true;
+    if (next != parts_.rend() && next->has_foot && next->tree.trunk > 0 && WoodStock::all().grow(next->wood, sight_of(next->tree))) return true;
     const Graphics::Settings before = graphics_.settings();
     const bool is_new = !canvas_;
-    if (is_new) canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(kHeight, density_.down));
+    if (is_new) canvas_ = graphics_.add_surface(pixels(kWidth, density_.across), pixels(height(floor_), density_.down));
     graphics_.set_target(canvas_);
     if (is_new) graphics_.clear(0);
     graphics_.set_blending(true);
@@ -112,24 +114,25 @@ void PlantPage::list_parts() {
     bool drawn[kPlantPictures] = {};
     for (Tree tree : all_trees(floor_)) {
         tree.snows = snows_;
+        tree.season = season_;
         const bool foot = tree.has_foot() && !drawn[tree.foot], crown = !drawn[tree.picture];
-        for (int variant = 0; variant < kPlantCells[tree.picture].variants; variant++) {
-            const bool has_foot = foot && variant < kPlantCells[tree.foot].variants;
-            if (has_foot || crown) parts_.push_back({tree, variant, has_foot, crown});
+        for (int variant = 0; variant < kTreeVariants; variant++) {
+            const bool has_foot = foot && variant < kPlantCells[tree.foot].variants, has_crown = crown && variant < kPlantCells[tree.picture].variants;
+            if (has_foot || has_crown) parts_.push_back({tree, variant, has_foot, has_crown, has_foot ? trunk_on_picture(tree, variant) : variant});
         }
         drawn[tree.picture] = true;
         drawn[tree.foot] = drawn[tree.foot] || foot;
     }
     Tree hedge;
     hedge.picture = kHedgePicture;
-    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) parts_.push_back({hedge, number, false, true});
+    for (int number = 0; number < kPlantCells[kHedgePicture].variants; number++) parts_.push_back({hedge, number, false, true, 0});
     std::reverse(parts_.begin(), parts_.end());
 }
 
 void PlantPage::draw_part(const Part& part) {
     const PlantSight sight = sight_of(part.tree);
     graphics_.set_shader(shaders_[ShaderSet::kSingleLeaves]);
-    put_plant_colours(graphics_, floor_, snows_);
+    put_plant_colours(graphics_, floor_, snows_, season_);
     put_texture(graphics_, "Bark", shaders_.pattern(ShaderSet::kBark), Graphics::kFiltered | Graphics::kRepeated);
     put_tone(graphics_, tone_of(floor_));
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
@@ -143,11 +146,11 @@ void PlantPage::draw_part(const Part& part) {
     put(graphics_, "Key", {kMain, kMain, kMain});
     const bool is_hedge = part.tree.picture == kHedgePicture;
     const Dry& dry = !is_hedge ? kDryTree : shows_vine(part.variant) ? kDryRoof : kDryHedge;
-    put(graphics_, "Strength", {kExposure * (wet_ > 0 ? 1 : dry.through), 0, 1});
+    put(graphics_, "Strength", {kExposure * (wet_ > 0 ? 1 : dry.through), 0, 1, 0});
     // What is wet shines in another way.
     put(graphics_, "Gleam", gleam_in(snows_ ? mood_of_the_winter() : mood_of(floor_)) * ((1 - wet_) * dry.gleams));
-    if (is_hedge) return draw_plant(grow_hedge_picture(part.variant, snows_), kHedgePicture, part.variant, {});
-    const Plant plant = grow_tree(part.tree, part.variant, sight);
+    if (is_hedge) return draw_plant(grow_hedge_picture(part.variant, snows_, season_), kHedgePicture, part.variant, {});
+    const Plant plant = grow_tree(part.tree, part.variant, sight, part.wood);
     if (part.has_foot) draw_plant(plant.foot, part.tree.foot, part.variant, part.tree);
     if (part.has_crown) draw_plant(plant.crown, part.tree.picture, part.variant, part.tree);
 }
@@ -180,33 +183,35 @@ void PlantPage::draw_meadow() {
         card.y = kPlantCanvasBottom + (number / Pictures::kInRow + 1) * Pictures::kHeight - Pictures::kBeside;
         card.add_to(corners);
     }
-    graphics_.set_view(0, 0, kWidth, kHeight, {0, 0, pixels(kWidth, density_.across), pixels(kHeight, density_.down)});
+    graphics_.set_view(0, 0, kWidth, static_cast<float>(height(floor_)), {0, 0, pixels(kWidth, density_.across), pixels(height(floor_), density_.down)});
     graphics_.set_matrix(Graphics::kWorld, {});
     put(graphics_, "Canvas", {0, 0, density_.across, density_.down});
     put(graphics_, "Size", {Pictures::kWidth - 2 * static_cast<float>(Pictures::kBeside), Pictures::kHeight - 2 * static_cast<float>(Pictures::kBeside)});
     const int mesh = graphics_.add_mesh(corners.data(), Pictures::kCount);
-    constexpr uint32_t kDry = Pictures::kCount - Pictures::kFlowers;
+    constexpr uint32_t kOfSeason = Pictures::kWet + Pictures::kFlowers;
     put(graphics_, "Rain", 0.0f);
-    graphics_.draw_mesh(mesh, 0, kDry, graphics_.plain().texture);
+    graphics_.draw_mesh(mesh, 0, Pictures::kWet, graphics_.plain().texture);
+    graphics_.draw_mesh(mesh, kOfSeason, Pictures::kCount - kOfSeason, graphics_.plain().texture);
     put(graphics_, "Rain", 1.0f);
-    graphics_.draw_mesh(mesh, kDry, Pictures::kFlowers, graphics_.plain().texture);
+    graphics_.draw_mesh(mesh, Pictures::kWet, Pictures::kFlowers, graphics_.plain().texture);
     drawn_.push_back(mesh);
 }
 
 void PlantPage::put_cells() const {
+    const float tall = static_cast<float>(height(floor_));
     float cells[4 * kPlantPictures];
     float* to = cells;
     for (const PlantCell& cell : kPlantCells) {
         *to++ = static_cast<float>(cell.left) / kWidth;
-        *to++ = static_cast<float>(cell.top) / kHeight;
+        *to++ = static_cast<float>(cell.top) / tall;
         *to++ = static_cast<float>(cell.width) / kWidth;
-        *to++ = static_cast<float>(cell.height) / kHeight;
+        *to++ = static_cast<float>(cell.height) / tall;
     }
     put(graphics_, "Cells", cells);
     using Pictures = MeadowPictures;
     constexpr float kBeside = static_cast<float>(Pictures::kBeside);
-    const float cards[8] = {kBeside / kWidth, (kPlantCanvasBottom + kBeside) / kHeight, 1.0f * Pictures::kWidth / kWidth, 1.0f * Pictures::kHeight / kHeight,
-                            (Pictures::kWidth - 2 * kBeside) / kWidth, (Pictures::kHeight - 2 * kBeside) / kHeight, Pictures::kInRow, Pictures::kFlowers};
+    const float cards[8] = {kBeside / kWidth, (kPlantCanvasBottom + kBeside) / tall, 1.0f * Pictures::kWidth / kWidth, 1.0f * Pictures::kHeight / tall,
+                            (Pictures::kWidth - 2 * kBeside) / kWidth, (Pictures::kHeight - 2 * kBeside) / tall, Pictures::kInRow, Pictures::kFlowers};
     put(graphics_, "Cards", cards);
     const float (&from)[3] = light_of(wet_);
     constexpr float kKnown = kMain * kStored;

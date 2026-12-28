@@ -20,12 +20,12 @@ public:
 
 private:
     void begin(const Frame& frame);
-    void draw_window(const RoomWindow& window, const Lighting::Room& light, const WindowLook& look);
+    void draw_window(const RoomWindow& window, const Lighting::Room& light, const WindowLook& look, float sun);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
-    int plane_ = 0;  // a mesh that all of them share
+    int plane_ = 0, rows_ = 0;  // a mesh that all of them share, and in how many pieces one above the other
 };
 
 }  // namespace beyond

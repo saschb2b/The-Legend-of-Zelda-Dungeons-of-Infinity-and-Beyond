@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/hedge_form.h"
 #include "view/modeller.h"
@@ -16,6 +17,8 @@ namespace {
 
 constexpr double kRim = 4;       // the radius of its corners, and
 constexpr double kSoft = 1.7;    // so far from its edge it is as thick as it gets
+constexpr double kRoom = 0.50;   // of a step, for a third place around a corner
+constexpr double kSpeck = 0.20;  // of a step: what is smaller than that nobody sees
 constexpr double kViewer[2] = {0.559, 0.829};
 
 struct Node {
@@ -25,7 +28,7 @@ struct Node {
 
 class HedgeSnow {
 public:
-    HedgeSnow(const HedgeTile& tile, bool fine) : tile_(tile), roof_(tile.deep <= 0), step_(static_cast<double>(kTile) / (fine ? 5 : 4)) {}
+    HedgeSnow(const HedgeTile& tile, bool fine) : tile_(tile), roof_(tile.deep <= 0), step_(static_cast<double>(kTile) / (fine ? 5 : 2)) {}
     std::vector<Corner> make();
 
 private:
@@ -122,18 +125,35 @@ void HedgeSnow::put_cell(const Node& upper_left, const Node& upper_right, const 
     const Node* const around[4] = {&upper_left, &upper_right, &lower_right, &lower_left};  // around it
     std::array<Node, 4> edges;
     const Node* outline[8];
-    int count = 0;
+    int count = 0, covered = 0;
     for (size_t i = 0; i < 4; i++) {
         const Node &here = *around[i], &next = *around[(i + 1) % 4];
-        if (here.much > 0) outline[count++] = &here;
+        if (here.much > 0) outline[count++] = &here, covered++;
         if ((here.much > 0) == (next.much > 0)) continue;
         edges[i] = here.much > 0 ? edge_between(here, next) : edge_between(next, here);
         outline[count++] = &edges[i];
     }
     if (count < 3) return;
+    if (covered % 2 == 1) {
+        // One corner is the only one with snow, or the only one without. Around that its edge goes over a third place, so that it is round, if there is room for one.
+        size_t alone = 0;
+        while ((around[alone]->much > 0) != (covered == 1)) alone++;
+        const Node &corner = *around[alone], &opposite = *around[(alone + 2) % 4], &before = edges[(alone + 3) % 4], &after = edges[alone];
+        const auto far = [&](const Node& edge) { return std::hypot(edge.at.x - corner.at.x, edge.at.y - corner.at.y); };
+        if (std::max(far(before), far(after)) < kSpeck * step_) {
+            if (covered == 3) put({&upper_left, &upper_right, &lower_left, &lower_right});
+            return;
+        }
+        if (std::min(far(before), far(after)) > kRoom * step_) {
+            const Node third = covered == 1 ? edge_between(corner, opposite) : edge_between(opposite, corner);
+            if (covered == 1) return put({&after, &third, &corner, &before});
+            put({&before, &third, around[(alone + 3) % 4], &opposite});
+            return put({&after, around[(alone + 1) % 4], &third, &opposite});
+        }
+    }
     // What faces away from the viewer lies behind the rest.
     const Vector way = cross(outline[1]->at - outline[0]->at, outline[2]->at - outline[0]->at);
-    if (count == 4 && way.y * kViewer[0] + way.z * kViewer[1] + 0.38 * std::fabs(way.x) < 0) return;
+    if (count == 4 && !AllAround::is_on() && way.y * kViewer[0] + way.z * kViewer[1] + 0.38 * std::fabs(way.x) < 0) return;
     for (int i = 1; i + 1 < count; i += 2) {
         const Node* const last = outline[std::min(i + 2, count - 1)];
         put({outline[0], outline[i], last, outline[i + 1]});

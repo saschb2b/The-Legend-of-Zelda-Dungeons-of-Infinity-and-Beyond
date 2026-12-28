@@ -262,7 +262,7 @@ bool Effects::watch_key_block(Sight& sight) {
     return true;
 }
 
-void Effects::leave_key_block(Sight& sight) {
+void Effects::leave_key_block(const Trace& sight) {
     if (sight.held[0] <= 0) return;  // the room was left
     constexpr float kHalf = 8;
     constexpr Colour kStone{0.50f, 0.51f, 0.55f};  // it has the same colour in every area

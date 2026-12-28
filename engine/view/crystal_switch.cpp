@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "view/paint_box.h"
+#include "view/solids.h"
 
 namespace beyond {
 
@@ -12,7 +13,7 @@ namespace {
 using Paint = Modeller::Paint;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kX = kSwitchX, kY = kSwitchY;
-constexpr double kBall = 5.6, kBallHigh = 7.7;  // half of it, and where its middle is
+constexpr double kBall = kSwitchBall, kBallHigh = kSwitchBallHigh;
 
 Paint pixel(double column, double row, Matter::Kind matter, double light = 1, double foot = 0.75) { return {column + 0.5, row + 0.5, matter, light, foot, 0}; }
 
@@ -22,34 +23,12 @@ Vector on_ball(double around, double up, double out = 0) {
     return {kX + std::sin(around) * far, kY + std::cos(around) * far, kBallHigh + (kBall + out) * std::sin(up)};
 }
 
-// Where light comes through it: rings around a place that looks up, one lighter than the one around it, so that it has no edge.
-void add_glow(Modeller& to, const Paint& light) {
-    const Vector out = unit(Vector{-0.16, 0.42, 0.88}), right = unit(cross(out, {0, 0, 1})), down = cross(out, right);
-    const int steps = to.is_fine() ? 4 : 2, pieces = to.is_fine() ? 16 : 8;
-    for (int step = 0; step < steps; step++) {
-        const double outer = 0.86 - 0.17 * step * 4 / steps, inner = step + 1 < steps ? outer - 0.17 * 4 / steps : 0.0, raised = 0.14;
-        Paint paint = light;
-        paint.light = paint.foot = 0.62 + 0.38 * (step + 1) / steps;
-        to.surface(pieces, 1, paint, [&](double across, double in) {
-            const double turn = 2 * kPi * across, far = outer + (inner - outer) * in;
-            return Vector{kX, kY, kBallHigh} + unit(out + (right * std::cos(turn) + down * std::sin(turn)) * far) * (kBall + raised);
-        });
-    }
-}
-
-// What shines in it, with a firm edge: an oval on the ball where that looks this way, and half of its size there
-void add_gleam(Modeller& to, const Vector& way, double wide, double high, const Paint& paint) {
-    const Vector out = unit(way), right = unit(cross(out, {0, 0, 1})), down = cross(out, right);
-    to.surface(to.is_fine() ? 12 : 6, 1, paint, [&](double across, double in) {
-        const double turn = 2 * kPi * across;
-        return Vector{kX, kY, kBallHigh} + unit(out * kBall + (right * (std::cos(turn) * wide) + down * (std::sin(turn) * high)) * (1 - in)) * (kBall + 0.22);
-    });
-}
-
 }  // namespace
 
 void add_crystal_switch(Modeller& to) {
-    const Paint deep = pixel(8, 8, Matter::kCrystal, 0.95, 0.6), light = pixel(7, 5, Matter::kCrystal), white = pixel(3, 3, Matter::kGlaze), gem = pixel(4, 12, Matter::kCrystal);
+    Paint deep = pixel(8, 8, Matter::kCrystal, 0.95, 0.6);  // The shader finds where light gathers in it.
+    const Paint white = pixel(3, 3, Matter::kGlaze), gem = pixel(4, 12, Matter::kCrystal);
+    deep.flags = kGlobe;
     const Paint metal = pixel(4, 14, Matter::kSteel), dull = pixel(5, 14, Matter::kSteel), black = painted(PaintBox::kBlack, Matter::kMarble, 1, 0.8);
     const bool fine = to.is_fine();
     // Its foot, and the teeth around it, one light and one dull
@@ -76,9 +55,6 @@ void add_crystal_switch(Modeller& to) {
     add_collar(kPi / 2, {{4.9, 6.2}, {5.2, 6.7}, {5.7, 6.5}, {6.3, 5.6}, {6.9, 4.2}, {7.1, 3.2}, {6.8, 2.8}});
     add_prong(kPi);
     to.ball({kX, kY, kBallHigh}, {kBall, kBall, kBall}, deep);
-    add_glow(to, light);
-    add_gleam(to, {-0.27, 0.16, 0.95}, 1.35, 0.95, white);
-    add_gleam(to, {-0.45, 0.61, 0.65}, 0.5, 0.5, white);
     add_collar(-kPi / 2, {{5.4, 6.6}, {5.7, 6.5}, {6.3, 5.6}, {6.9, 4.2}, {7.1, 3.2}, {6.8, 2.8}});
     // Two horns, two eyes and a nose
     for (const double side : {-1.0, 1.0}) {

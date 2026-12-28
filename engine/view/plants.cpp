@@ -4,10 +4,14 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/all_around.h"
+#include "view/cactus.h"
 #include "view/chance.h"
 #include "view/clipped.h"
 #include "view/crowns.h"
 #include "view/flora.h"
+#include "view/forest_crowns.h"
+#include "view/forest_trees.h"
 #include "view/garden.h"
 #include "view/hedges.h"
 #include "view/leaves.h"
@@ -68,22 +72,24 @@ Corner PlantCorner::packed() const {
 }
 
 int bough_of(const Corner& corner) { return is_wood(corner) ? 0 : static_cast<int>(corner.v) >> 5 & (PlantCorner::kBoughs - 1); }
-int high_of(const Corner& corner) { return is_wood(corner) ? 0 : static_cast<int>(corner.u) >> 13; }
+int high_of(const Corner& corner) { return !is_wood(corner) ? static_cast<int>(corner.u) >> 13 : is_aloft(corner) ? WoodCorner::kAloft : 0; }
 
 static PlantShape shape_of(const Corner& corner) { return static_cast<PlantShape>(corner.colour >> 24 & 7); }
+static LeafForm form_of(const Corner& corner) { return static_cast<LeafForm>(static_cast<int>(corner.v) >> 18); }
 static int colours_of(const Corner& corner) { return static_cast<int>(corner.colour >> 27); }  // or which picture
 PlantPart part_of(const Corner& corner) {
     const int colours = colours_of(corner);
     switch (shape_of(corner)) {
         case PlantShape::kPicture:
             if (colours == kHedgePicture) return is_inside_hedge(corner) ? PlantPart::kCrown : PlantPart::kNothing;
-            if (colours == kForestTrunk || colours == kTubPicture) return PlantPart::kNothing;
+            if (colours == kForestTrunk || colours == kTubPicture || colours >= kSmoothTrunk) return PlantPart::kNothing;
             return high_of(corner) > 0 ? PlantPart::kCrown : PlantPart::kWhole;
-        case PlantShape::kLeaf: return high_of(corner) == 0 && (colours == kHedgeColours || colours == kVineColours || colours == kYellowColours) ? PlantPart::kNothing : PlantPart::kCrown;
-        case PlantShape::kBlossom: return colours == kWhiteColours ? PlantPart::kNothing : PlantPart::kCrown;
+        // Of all that has leaves only those of hedges and of roofs stand on the ground themselves, and they have many colours in autumn.
+        case PlantShape::kLeaf: return high_of(corner) == 0 && colours != kSilverColours && colours != kDryColours ? PlantPart::kNothing : PlantPart::kCrown;
+        case PlantShape::kBlossom: return colours == kWhiteColours && (high_of(corner) == 0 || form_of(corner) == LeafForm::kClump) ? PlantPart::kNothing : PlantPart::kCrown;
         case PlantShape::kHollow:
         case PlantShape::kDaisy: return PlantPart::kCrown;
-        case PlantShape::kBark: return kind_of_wood(corner) == WoodKind::kSoil || kind_of_wood(corner) == WoodKind::kBlade ? PlantPart::kNothing : PlantPart::kStem;
+        case PlantShape::kBark: return is_aloft(corner) ? PlantPart::kCrown : kind_of_wood(corner) == WoodKind::kSoil || kind_of_wood(corner) == WoodKind::kBlade ? PlantPart::kNothing : PlantPart::kStem;
         default: return PlantPart::kStem;
     }
 }
@@ -161,10 +167,12 @@ std::vector<Tree> all_trees(int floor) {
     std::vector<Tree> all(std::begin(kTrees), std::end(kTrees));
     all.push_back(flora_of(floor).bush);
     all.push_back(flora_of(floor).flowers);
+    for (int kind = 1; kind < kForestKinds && floor == 0; kind++) all.push_back(forest_tree(static_cast<ForestKind>(kind)));
     return all;
 }
 
 const Tree& large_tree() { return kTrees[0]; }
+int variants_of(const Tree& tree) { return tree.trunk > 0 ? kPlantCells[tree.picture].variants : kTreeVariants; }
 
 int Tree::above(PlantPicture shown) const {
     // Some areas have a bush without a crown.
@@ -172,19 +180,28 @@ int Tree::above(PlantPicture shown) const {
     return shown == kBushPicture && !has_crown() ? kFromFoot : kPlantCells[shown].above;
 }
 
-Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight) {
-    const int seed = variant * 7919 + tree.left * 131 + tree.top;
-    if (tree.kind == Tree::kCactus) return {{}, grow_cactus(tree, seed)};
+Plant grow_tree(const Tree& tree, int variant, const PlantSight& sight, int wood) {
+    const int seed = variant * 7919 + tree.left * 131 + tree.top, other = seed + tree.kind * 577;
+    if (tree.kind == Tree::kCactus) return {{}, grow_cactus(tree, variant)};
     if (tree.kind == Tree::kFlowers) return {{}, grow_flowers(tree, seed)};
     Plant plant;
-    if (tree.trunk > 0) plant.foot = WoodStock::all().wood(variant, sight);
+    if (tree.trunk > 0) plant.foot = WoodStock::all().wood(wood < 0 ? variant : wood, sight);
     if (tree.trunk > 0 && tree.snows) clear_grass(plant.foot);
+    if (tree.trunk > 0) set_bark(plant.foot, tree.bark);
+    if (tree.trunk > 0 && tree.kind > Tree::kFlowers) open_top(plant.foot);
     if (tree.tub > 0) plant.foot = grow_tub(tree, seed);
     if (tree.kind == Tree::kClipped || tree.kind == Tree::kLobed) {
-        plant.crown = tree.kind == Tree::kLobed ? grow_lobed(tree, seed) : grow_clipped(tree, seed);
+        plant.crown = tree.kind == Tree::kLobed ? grow_lobed(tree, seed, variant) : grow_clipped(tree, seed, variant);
         return plant;
     }
-    plant.crown = grow_crown(tree, seed, {0, sight.sine, sight.cosine});
+    switch (tree.kind) {
+        case Tree::kOak: plant.crown = grow_oak(tree, other, sight); break;
+        case Tree::kLime: plant.crown = grow_lime(tree, other, sight); break;
+        case Tree::kWillow: plant.crown = grow_willow(tree, other, sight); break;
+        case Tree::kFir: plant.crown = grow_fir(tree, other, sight); break;
+        case Tree::kAncient: plant.crown = grow_ancient(tree, other, sight); break;
+        default: plant.crown = grow_crown(tree, seed, {0, sight.sine, sight.cosine}, variant);
+    }
     return plant;
 }
 
@@ -225,7 +242,7 @@ void NetMaker::add(std::vector<Corner>& to, Knot first, Knot last, PlantPicture 
         corner.colours = static_cast<PlantColours>(picture);
         corner.across = at.across / 3.0;
         corner.along = at.along / 15.0;
-        corner.own = variant_ % cell.variants / 63.0;
+        corner.own = (picture == tree_.foot ? picture_of_trunk(tree_, variant_) : variant_ % cell.variants) / 63.0;
         place(corner.across * cell.width / 2 * size_, (above_middle(tree_, picture, sight_) - corner.along * cell.height) * size_, corner);
         corner.x += tree_.middle;
         to.push_back(corner.packed());
@@ -246,8 +263,9 @@ void NetMaker::place_crown(double across, double up, PlantCorner& corner) const 
     const double second = tree_.behind * sight_.cosine, behind = second > 0 && up > second / 2 ? tree_.behind : 0;
     if (behind > 0) up -= second;
     const int boughs = tree_.boughs[0];
-    const double radius = tree_.radius + tree_.leaf * 0.45, out = std::hypot(across, up) / radius;
-    const double near = 0.9 * radius * std::sqrt(std::max(1 - out * out, 0.0));
+    // The other trees of the forest are no balls: some are taller than wide, and others flat.
+    const double radius = tree_.radius + tree_.leaf * 0.45, tall = tree_.kind <= Tree::kFlowers ? radius : std::hypot(tree_.rise * sight_.sine, tree_.radius * sight_.cosine) + tree_.leaf * 0.45;
+    const double out = std::hypot(across / radius, up / tall), near = 0.9 * std::min(radius, tall) * std::sqrt(std::max(1 - out * out, 0.0));
     const Vector way{across, near * sight_.sine - up * sight_.cosine, near * sight_.cosine + up * sight_.sine}, normal = unit(way);
     const double turn = std::atan2(way.y, way.x) / (2 * kPi) * boughs + boughs, bough = std::floor(turn);
     corner.x = way.x;
@@ -307,7 +325,7 @@ void plant_there(const std::vector<Corner>& plant, double x, double y, double z,
         corner.y += static_cast<float>(y);
         corner.z += static_cast<float>(z);
         if (is_wood(corner)) {
-            number_wood(corner, number);
+            number_wood(corner, number, AllAround::is_on());
         } else {
             const int before = bough_of(corner), after = (before + number) % PlantCorner::kBoughs;
             corner.v += static_cast<float>((after - before) * 32);

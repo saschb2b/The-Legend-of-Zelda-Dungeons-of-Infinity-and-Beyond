@@ -12,7 +12,7 @@ constexpr float kPace = 1 / 14.0f, kHalfWay = 0.55f;
 constexpr float kUnderLintel = 0.72f, kJolt = 0.05f;
 constexpr int kJolts = 5;  // steps
 constexpr int kSnaps = 2;  // steps in which a lock springs open. Then it falls to the floor, which is so far below it
-constexpr double kBelowLock = 4.4;
+constexpr double kBelowLock = 3.4;
 
 bool is_shut(Door::Status status) { return status == Door::kClosed || status == Door::kLocked; }
 bool is_half(Door::Status status) { return status == Door::kHalfClosed || status == Door::kHalfLocked; }
@@ -78,7 +78,7 @@ float DoorMotion::swung(float early) const {
 }
 
 DoorMotion::Lock DoorMotion::lock(float early) const {
-    constexpr double kSprings = 0.30, kTips = 0.35;
+    constexpr double kSprings = 0.30, kTips = 0.55;
     const double time = std::max(static_cast<double>(drops_) - static_cast<double>(early), 0.0), snapped = std::min(time / kSnaps, 1.0);
     const double fell = std::clamp((time - kSnaps) / (kDrops - kSnaps), 0.0, 1.0);
     return {kBelowLock * fell * fell, kSprings * snapped + kTips * fell};

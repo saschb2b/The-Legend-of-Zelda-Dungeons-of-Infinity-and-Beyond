@@ -34,8 +34,8 @@ public:
     const TiltedCamera& camera() const { return camera_; }
     const Lighting& lighting() const { return lighting_; }
     const Stage& stage() const { return stage_; }
-    std::vector<Stand>& stands() { return stands_; }  // only he, and what he has on him
-    // Everything but him.
+    std::vector<Stand>& stands() { return stands_; }  // only he, or both of them, and what they have on them
+    // Everything but them.
     void draw(const Frame& frame);
 
     // Where he is after so many pixels of the game. The middle of the well is 0, and the steps lead down to the left (-1) or to the right (1).

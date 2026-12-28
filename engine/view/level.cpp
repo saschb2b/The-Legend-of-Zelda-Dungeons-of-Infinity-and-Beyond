@@ -1,9 +1,14 @@
 #include "view/level.h"
 
 #include <algorithm>
+#include <string_view>
+#include <utility>
 
+#include "script/text.h"
+#include "view/all_around.h"
 #include "view/kept_floor.h"
 #include "view/read.h"
+#include "view/wall_pictures.h"
 #include "world/world.h"
 
 namespace beyond {
@@ -17,7 +22,8 @@ constexpr const char* kMapNames[RoomTiles::kMaps] = {
 };
 constexpr int kLongestSide = 512;       // tiles. No room of the game is nearly as large
 // Numbers of the game
-constexpr int kStairsToTheNorth = 8, kVillage = 4, kTownOfDwarves = 5, kOutdoors = 0, kHouse = 1, kUpperFloor = 1, kOnRug = 0;
+constexpr int kFloorOfTheVillage = 6, kStairsToTheNorth = 8, kVillage = 4, kTownOfDwarves = 5, kOutdoors = 0, kHouse = 1, kUpperFloor = 1, kOnRug = 0;
+constexpr int kSpecial = 8, kFirstOfTreasures = 3;  // after a fairy, a shop and a pond come those of chests, rupees and gems
 }  // namespace
 
 Level::Known::Known(Names& names)
@@ -25,11 +31,13 @@ Level::Known::Known(Names& names)
       index(names.number("Index")), rooms(names.number("Rooms")), x(names.number("x")), y(names.number("y")), column(names.number("TileX")),
       row(names.number("TileY")), columns(names.number("TileW")), rows(names.number("TileH")), layout(names.number("Template")),
       stairs(names.number("Stairs")), height(names.number("height")), number(names.number("gid")), width(names.number("W")), high(names.number("H")),
-      kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")),
+      kind(names.number("TemplateClass")), sort(names.number("TemplateSubClass")), passage(names.number("PassageArea")), connected(names.number("ConnectedRoomIndex")),
       status(names.number("Status")), secret(names.number("SecretType")), floor(names.number("FloorLevel")), opened(names.number("Opened")),
       light(names.number("LightingFrame")),
       house(names.number("House_RoomIndex")), warp(names.number("Warp_DestRoomIndex")), shop(names.number("ShopType")),
-      shop_width(names.number("ShopW")), shop_high(names.number("ShopH")), snow(names.number("NovaSnow")), fireworks(names.number("NovaFireworks")), dark(names.number("Lighting")), location(names.number("Location")) {
+      shop_width(names.number("ShopW")), shop_high(names.number("ShopH")), snow(names.number("NovaSnow")), fireworks(names.number("NovaFireworks")),
+      hour(names.number("NovaHour")), adventure(names.number("NovaAdventure")), dark(names.number("Lighting")), hidden(names.number("Secret")), arcade(names.number("NovaArcade")), location(names.number("Location")),
+      spring(names.number("NovaSpring")), summer(names.number("NovaSummer")), autumn(names.number("NovaAutumn")), pumpkins(names.number("NovaPumpkins")) {
     for (int map = 0; map < RoomTiles::kMaps; map++) maps[map] = names.number(kMapNames[map]);
 }
 
@@ -38,8 +46,15 @@ Level::Level(World& world, const KeptFloor* kept, bool in_rooms)
       waterfall_(find_object(world.game, "oWaterfall")), pond_(find_object(world.game, "oGemPondWater")), shop_(find_object(world.game, "oShop")),
       door_(find_object(world.game, "oDoor")), wall_door_(find_object(world.game, "oCastleWallDoor")),
       wall_light_(find_object(world.game, "oWallLight")), curtain_(find_object(world.game, "oCurtain")), house_door_(find_object(world.game, "oHouseDoor")),
-      chest_(find_object(world.game, "oItem_Treasure")), large_chest_(find_object(world.game, "oTreasureLarge")), enemy_(find_object(world.game, "oEnemy")),
-      chicken_(find_object(world.game, "oEnemy_Chicken")) {}
+      sign_(find_object(world.game, "oStoreSign")),
+      chest_(find_object(world.game, "oItem_Treasure")), large_chest_(find_object(world.game, "oTreasureLarge")), torch_(find_object(world.game, "oTorch")),
+      crystal_(find_object(world.game, "oCrystalSwitch")), item_(find_object(world.game, "oItem")), enemy_(find_object(world.game, "oEnemy")),
+      chicken_(find_object(world.game, "oEnemy_Chicken")) {
+    // Nothing else says at which wall one hangs.
+    for (const WallPicture& picture : kWallPictureTable) {
+        if (picture.is_curtain()) curtains_.push_back({find_sprite(world.game, picture.sprite), picture.side});
+    }
+}
 
 const Value* Level::global(Name name) const { return kept_ ? kept_->global(name) : world_.scripts.globals().find(name); }
 Instance* Level::first(int object) const { return object < 0 ? nullptr : kept_ ? kept_->first(object) : world_.first(object); }
@@ -47,16 +62,46 @@ int Level::here() const { return kept_ ? 0 : read_whole(global(known_.current_ro
 int Level::next() const { return kept_ ? -1 : read_whole(global(known_.next_room), -1); }
 int Level::floor() const { return kept_ ? 0 : read_whole(read_member(global(known_.level), known_.index), -1); }
 int Level::rooms() const { return kept_ ? in_rooms_ ? KeptFloor::kRooms : 1 : read_length(read_member(global(known_.level), known_.rooms)); }
-bool Level::snows() const {
-    constexpr int kFloorOfTheVillage = 6;
-    return !kept_ && floor() == kFloorOfTheVillage && read_number(global(known_.snow), 0) > 0.5;
-}
+bool Level::snows() const { return !kept_ && floor() == kFloorOfTheVillage && read_number(global(known_.snow), 0) > 0.5; }
 bool Level::is_last_evening() const { return snows() && read_number(global(known_.fireworks), 0) > 0.5; }
+Hour Level::hour() const {
+    constexpr double kNoon = 12, kBlueHour = 20.25;  // on the last evening it does not go on
+    if (kept_ || floor() != kFloorOfTheVillage) return hour_at(kNoon);
+    if (is_last_evening()) return hour_at(kBlueHour, 0, true);
+    return hour_at(read_number(global(known_.hour), kNoon), read_number(global(known_.adventure), 0), snows());
+}
+Season Level::season() const { return !kept_ && floor() == kFloorOfTheVillage ? season_of_the_year() : Season(); }
+Mealtime Level::mealtime() const { return {Mealtime::part_at(hour().clock), season().kind, snows()}; }
+Season Level::season_of_the_year() const {
+    const auto far = [&](Name name) { return static_cast<float>(read_number(world_.scripts.globals().find(name), 0)); };
+    for (const auto& [name, kind] : {std::pair(known_.spring, Season::kSpring), std::pair(known_.summer, Season::kSummer), std::pair(known_.autumn, Season::kAutumn)}) {
+        if (far(name) > 0) return {kind, far(name)};
+    }
+    return {};
+}
+bool Level::has_pumpkins() const { return !kept_ && read_number(global(known_.pumpkins), 0) > 0.5; }
+Hour Level::hour_outside() const {
+    constexpr double kNoon = 12;
+    const bool is_last = read_number(global(known_.snow), 0) > 0.5 && read_number(global(known_.fireworks), 0) > 0.5;
+    return hour_at(is_last ? kNoon : read_number(global(known_.hour), kNoon), is_last ? 0 : read_number(global(known_.adventure), 0));
+}
+bool Level::can_show_light(int index) const {
+    if (index < 0 || index >= rooms()) return false;
+    const Value* const room = room_data(index);
+    return read_number(read_member(room, known_.hidden), 1) < 0 && read_number(read_member(room, known_.dark), 1) <= 0.5;
+}
 bool Level::is_dark(int index) const { return read_number(read_member(room_data(index), known_.dark), 0) > 0.5; }
+bool Level::is_arcade(int index) const { return read_number(read_member(room_data(index), known_.arcade), 0) > 0.5; }
 bool Level::is_calm() const {
     bool is_calm = true;
     if (!kept_) world_.lists.each(enemy_, [&](Instance& instance) { is_calm = is_calm && instance.object == chicken_; });
     return is_calm;
+}
+bool Level::is_shop(int index) const {
+    Room room;
+    bool is_shop = false;
+    if (find_room(index, room)) each_of(shop_, [&](Instance& shop) { is_shop = is_shop || (shop.x >= room.x && shop.x < room.right() && shop.y >= room.y && shop.y < room.bottom()); });
+    return is_shop;
 }
 const Value* Level::room_data(int index) const { return read_item(read_member(global(known_.level), known_.rooms), index); }
 const TileMapThing* Level::find_map(int map) const {
@@ -82,6 +127,7 @@ bool Level::find_room(int index, Room& room) const {
     const int kind = whole(known_.kind), sort = whole(known_.sort);
     room.is_outdoors = kind == kVillage && sort == kOutdoors;
     room.is_house = (kind == kVillage || kind == kTownOfDwarves) && sort == kHouse;
+    room.made = kind != kSpecial ? Room::kForNothing : sort < kFirstOfTreasures ? Room::kForGuests : Room::kForTreasure;
     return room.columns > 0 && room.rows > 0 && room.columns <= kLongestSide && room.rows <= kLongestSide;
 }
 
@@ -95,9 +141,10 @@ std::vector<Level::Room> Level::open_rooms() const {
 }
 
 bool Level::find_player(double& x, double& y) const {
-    bool found = false;
-    world_.lists.each(player_, [&](const Instance& player) { found = true, x = player.x, y = player.y; });
-    return found;
+    const Instance* const player = world_.first(player_);
+    if (!player || !player->active) return false;
+    x = player->x, y = player->y;
+    return true;
 }
 
 std::vector<Stairs> Level::stairs_of(int index) const {
@@ -130,22 +177,33 @@ bool Level::read_door(Instance& instance, Door& door) const {
     // The game counts a wall that is only an illusion with the doors that somebody has found. It stays a wall for whoever looks at it.
     constexpr int kIllusion = 2;
     door.secret = door.status == Door::kSecret || read_whole(instance.find(known_.secret), -1) == kIllusion;
+    door.veiled = AllAround::is_on() && door.status == Door::kCurtain;
     // Its picture shows whether there is light here, and in the next room.
     constexpr int kFromLightToLight = 0, kFromDarkToLight = 2;
     const int light = read_whole(instance.find(known_.light), 1);
     door.lit = light == kFromLightToLight || light == kFromDarkToLight;
     door.id = instance.id;
+    if (AllAround::is_on() && instance.object == door_ && !door.secret && !door.veiled && floor() > 0) {
+        door.beyond = read_whole(instance.find(known_.connected), -1);
+        door.vaulted = door.beyond >= 0 && (door.status <= Door::kLocked || door.status == Door::kHalfClosed || door.status == Door::kHalfLocked || door.status == Door::kFound);
+    }
     return true;
 }
 
 std::vector<Door> Level::doors() const {
     std::vector<Door> doors;
     if (kept_) return doors;
-    world_.lists.each(door_, [&](Instance& instance) {
+    world_.lists.each_awake(door_, [&](Instance& instance) {
         Door door;
         if (read_door(instance, door)) doors.push_back(door);
     });
     return doors;
+}
+
+bool Level::sees(const Door& door) const {
+    if (!world_.party.on()) return true;
+    const Instance* const instance = world_.find(door.id);
+    return instance && world_.party.sees(*instance);
 }
 
 std::vector<Door> Level::all_doors() const {
@@ -161,7 +219,7 @@ std::vector<Door> Level::all_doors() const {
 std::vector<Door> Level::holes() const {
     if (kept_) return kept_->holes();
     std::vector<Door> holes;
-    world_.lists.each(wall_door_, [&](Instance& instance) {
+    world_.lists.each_awake(wall_door_, [&](Instance& instance) {
         Door door;
         if (read_number(instance.find(known_.opened), 0) < 0.5 || !read_door(instance, door)) return;
         door.hole = true;
@@ -173,7 +231,7 @@ std::vector<Door> Level::holes() const {
 template <typename Take>
 void Level::each_of(int object, Take&& take) const {
     if (kept_) return;
-    world_.lists.each(object, take);
+    world_.lists.each_awake(object, take);
     world_.lists.each_asleep([&](Instance& instance) {
         if (instance.object == object) take(instance);
     });
@@ -274,6 +332,48 @@ std::vector<Rectangle> Level::stalls() const {
     return stalls;
 }
 
+bool Level::is_swept(const Room& room) const {
+    if (kept_) return false;
+    bool is_swept = room.made == Room::kForGuests;
+    // A clean floor must not tell of a treasure that is not there yet.
+    const bool has_treasure = room.made == Room::kForTreasure;
+    const auto look = [&](const Instance& thing) {
+        const auto is_a = [&](int object) { return object >= 0 && world_.lists.is_a(thing.object, object); };
+        const bool counts = is_a(shop_) || (has_treasure && thing.visible && (is_a(item_) || is_a(large_chest_)));
+        is_swept = is_swept || (counts && thing.x >= room.x && thing.x < room.right() && thing.y >= room.y && thing.y < room.bottom());
+    };
+    for (const int object : {shop_, item_, large_chest_}) world_.lists.each(object, look);
+    world_.lists.each_asleep(look);
+    return is_swept;
+}
+
+std::vector<Rectangle> Level::signs() const {
+    constexpr float kWide = 32, kHigh = 24;
+    std::vector<Rectangle> signs;
+    each_of(sign_, [&](Instance& sign) {
+        const float x = sign.x, y = sign.y;
+        signs.push_back({x, y, x + kWide, y + kHigh});
+    });
+    return signs;
+}
+
+std::vector<Rectangle> Level::beside_gates() const {
+    std::vector<Rectangle> places;
+    // From each object's origin to the centre of its footprint. A pot and a sign stand on their foot,
+    // a torch and a block start in the upper left corner of the floor they take up.
+    struct Foot { const char* name; float x, y; };
+    for (const Foot& foot : {Foot{"oPot", 0, -4}, Foot{"oSign", 0, -8}, Foot{"oTorch", 8, 8}, Foot{"oPushBlock", 8, 8}, Foot{"oKeyBlock", 8, 8}}) {
+        const int object = find_object(world_.game, foot.name);
+        if (object < 0) continue;
+        each_of(object, [&](Instance& thing) {
+            if (!thing.visible) return;
+            const float x = thing.x + foot.x, y = thing.y + foot.y;
+            places.push_back({x - 8, y - 8, x + 8, y + 8});
+        });
+    }
+    return places;
+}
+
 std::vector<Rectangle> Level::chests() const {
     std::vector<Rectangle> chests;
     for (const int object : {chest_, large_chest_}) {
@@ -286,15 +386,41 @@ std::vector<Rectangle> Level::chests() const {
     return chests;
 }
 
-std::vector<Rectangle> Level::hung() const {
-    constexpr float kSide = 4 * kTile;  // the longer one of all their pictures
-    std::vector<Rectangle> hung;
-    for (const int object : {wall_light_, curtain_}) {
+std::vector<Level::HungRoots> Level::hung_roots() const {
+    constexpr float kSide = 4 * kTile;  // the longer one of all their pictures, and of those of lights
+    std::vector<HungRoots> hung;
+    each_of(curtain_, [&](Instance& thing) {
+        const float x = thing.x, y = thing.y;
+        const auto drawn = std::find_if(curtains_.begin(), curtains_.end(), [&](const Curtain& curtain) { return curtain.sprite == thing.sprite; });
+        hung.push_back({{x, y, x + kSide, y + kSide}, drawn == curtains_.end() ? WallFrame::kNorth : drawn->side});
+    });
+    return hung;
+}
+
+std::vector<Rectangle> Level::standing() const {
+    std::vector<Rectangle> all;
+    // `left` and `top`: how far the game's place for it is from its corner
+    const auto add = [&](int object, float left, float top, float wide) {
         each_of(object, [&](Instance& thing) {
-            const float x = thing.x, y = thing.y;
-            hung.push_back({x, y, x + kSide, y + kSide});
+            const float x = thing.x - left, y = thing.y - top;
+            all.push_back({x, y, x + wide, y + 2 * kTile});
         });
-    }
+    };
+    add(torch_, 0, 0, 2 * kTile);
+    add(crystal_, kTile, 2 * kTile, 2 * kTile);
+    add(chest_, kTile, kTile, 2 * kTile);
+    add(large_chest_, 2 * kTile, kTile, 4 * kTile);
+    return all;
+}
+
+std::vector<Rectangle> Level::hung() const {
+    constexpr float kSide = 4 * kTile;
+    std::vector<Rectangle> hung;
+    each_of(wall_light_, [&](Instance& thing) {
+        const float x = thing.x, y = thing.y;
+        hung.push_back({x, y, x + kSide, y + kSide});
+    });
+    for (const HungRoots& roots : hung_roots()) hung.push_back(roots.at);
     return hung;
 }
 
@@ -309,6 +435,19 @@ std::vector<Level::WallLamp> Level::wall_lamps() const {
         if (side == kLeft || side == kRight) lamps.push_back({x, y + kMiddle, side == kLeft ? WallFrame::kWest : WallFrame::kEast});
     });
     return lamps;
+}
+
+std::vector<Level::WallLamp> Level::wall_curtains() const {
+    constexpr double kMiddle = 16;
+    std::vector<WallLamp> curtains;
+    each_of(curtain_, [&](Instance& curtain) {
+        const Value* const where = curtain.find(known_.location);
+        const std::string_view side = where && where->text() ? where->text()->view() : std::string_view();
+        const double x = curtain.x, y = curtain.y;
+        if (side == "Top") curtains.push_back({x + kMiddle, y, WallFrame::kNorth});
+        if (side == "Left" || side == "Right") curtains.push_back({x, y + kMiddle, side == "Left" ? WallFrame::kWest : WallFrame::kEast});
+    });
+    return curtains;
 }
 
 }  // namespace beyond

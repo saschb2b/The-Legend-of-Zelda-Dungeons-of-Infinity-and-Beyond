@@ -38,6 +38,9 @@ struct Relief {
         uint32_t first, count;        // quads in `corners`
         float top, bottom;            // in the room
         Side side = kNorth;           // to which these ways lead
+        // One face of a closed wall: which way it looks, and where it stands, as x or y. An eye behind it sees nothing of it.
+        int across = 0, down = 0;
+        float line = 0;
     };
 
     int width = 0, height = 0;        // tiles, with the rim
@@ -46,18 +49,24 @@ struct Relief {
     bool sky = false;                 // nothing closes the room's top edge
     bool meadow = false;              // it lies under the open sky, and its walls are cliffs with grass on them
     bool tall = false;                // it has only the lower floor. Its walls rise from there
+    bool closed = false;              // it has them on all sides, without tops, for an eye that goes around in it (closed_walls.h)
     int wall_kind = -1;               // of dungeon that its walls belong to (wall_styles.h)
+    float goes_on = 0;                // From this row on its ground goes on beyond the room, in large pieces (Surroundings::add_land). 0: it does not
     std::vector<Stairs> stairs;
     std::vector<Part> parts;
     // Four for each quad. Red and green are x and y of the normal, blue is the light from above, alpha how much of all light is there.
     // u and v are the place of its picture in the room. wall_faces.h says what is added to u. To v kMatter is added as often as the number
     // of what the picture shows says.
     static constexpr float kMatter = 8192;
+    // The edge of a way that people have trodden (GroundForm::Land) has this added to u, and kBeside as often as Edge::number says. There alpha says
+    // how far it is from the edge: more than a half on grass, and a whole one so many pixels away.
+    static constexpr float kBeside = 32768, kTrodden = 8 * kBeside, kEdge = 12.75f;
     std::vector<Corner> corners;
 
     // Of a room with walls that stand straight:
     std::unique_ptr<const Walls> walls;
     std::unique_ptr<const Walls> below;  // those around its lower floor, if it has both
+    std::unique_ptr<const Walls> own_walls, own_below;  // Of a room that is seen from all around: as the game's own view has them, until its windows have their places.
     GroundForm forms[2];                 // what lies on the lower floor and on the upper one
     // Of slopes:
     std::vector<float> heights;       // of the upper floor at every corner of a tile, row by row

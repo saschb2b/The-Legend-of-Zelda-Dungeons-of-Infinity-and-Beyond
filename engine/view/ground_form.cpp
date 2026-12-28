@@ -32,9 +32,41 @@ bool is_shut(const GroundPlan& ground, int column, int row) {
 
 }  // namespace
 
+const GroundForm::Land::Point& GroundForm::Land::point(int column, int row) const {
+    return points[static_cast<size_t>(std::clamp(row, 0, rows - 1) * columns + std::clamp(column, 0, columns - 1))];
+}
+
+GroundForm::Land::Edge GroundForm::Land::edge(int column, int row) const {
+    const int wide = (columns - 1) * kStep / kTile, high = (rows - 1) * kStep / kTile;
+    return column >= 0 && row >= 0 && column < wide && row < high ? edges[static_cast<size_t>(row * wide + column)] : Edge{};
+}
+
+GroundForm::Land::Point GroundForm::Land::at(double x, double y) const {
+    const float across = std::clamp(static_cast<float>(x) / kStep, 0.0f, static_cast<float>(columns - 1)), down = std::clamp(static_cast<float>(y) / kStep, 0.0f, static_cast<float>(rows - 1));
+    const int column = static_cast<int>(across), row = static_cast<int>(down);
+    const float right = across - static_cast<float>(column), below = down - static_cast<float>(row);
+    const Point *const from[4] = {&point(column, row), &point(column + 1, row), &point(column, row + 1), &point(column + 1, row + 1)};
+    const float parts[4] = {(1 - right) * (1 - below), right * (1 - below), (1 - right) * below, right * below};
+    Point all{0, 0, 0};
+    for (int i = 0; i < 4; i++) {
+        all.high += from[i]->high * parts[i];
+        all.open += from[i]->open * parts[i];
+        all.lawn += from[i]->lawn * parts[i];
+    }
+    return all;
+}
+
+float GroundForm::Near::at(double x, double y) const {
+    const double across = std::clamp(x / step, 0.0, columns - 1.001), down = std::clamp(y / step, 0.0, rows - 1.001);
+    const int column = static_cast<int>(across), row = static_cast<int>(down);
+    const auto high_at = [&](int right, int below) { return static_cast<float>(high[static_cast<size_t>((row + below) * columns + column + right)]) / kParts; };
+    const float right = static_cast<float>(across - column), below = static_cast<float>(down - row);
+    return (high_at(0, 0) * (1 - right) + high_at(1, 0) * right) * (1 - below) + (high_at(0, 1) * (1 - right) + high_at(1, 1) * right) * below;
+}
+
 float GroundForm::height_at(double x, double y) const {
     const double across = x / kTile, down = y / kTile;
-    float high = 0;
+    float high = (land.empty() ? 0 : land.at(x, y).high) + (near ? near->at(x, y) : 0);
     if (!cloth.empty()) {
         constexpr double kSoft = 0.2;  // of a tile
         for (int i = 0; i < 4; i++) {

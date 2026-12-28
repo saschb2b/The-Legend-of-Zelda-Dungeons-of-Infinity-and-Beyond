@@ -186,8 +186,9 @@ void FireworksDrawing::draw_over_roofs(const Frame& frame, Where where, const Ro
         view.is_plain = is_plain;
         view.camera = &frame.camera;
         if (where == kOnWater) view.water = &rooms;
-        if (where == kInAir && frame.has_link) {
-            const TiltedCamera::Point player = frame.camera.project(frame.link_x, frame.link_y - static_cast<double>(kChest), static_cast<double>(opened->ground));
+        const Heroes::Place* const hero = frame.heroes.nearest(static_cast<double>(opened->x), static_cast<double>(opened->y));
+        if (where == kInAir && hero) {
+            const TiltedCamera::Point player = frame.camera.project(hero->x, hero->y - static_cast<double>(kChest), static_cast<double>(opened->ground));
             view.clear_x = static_cast<float>(player.x);
             view.clear_y = static_cast<float>(player.y);
         }

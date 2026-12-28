@@ -1,7 +1,10 @@
 #include "view/solids.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+
+#include "view/all_around.h"
 
 namespace beyond {
 
@@ -44,7 +47,10 @@ public:
 private:
     // A corner of the body, its normal and its light, and the column and row of the picture that it shows.
     Corner corner(double x, double y, double z, double across, double down, double light, double column, double row) const;
-    void add(const Corner& a, const Corner& b, const Corner& c, const Corner& d) { to_.corners.insert(to_.corners.end(), {a, b, c, d}); }
+    void add(const Corner& a, const Corner& b, const Corner& c, const Corner& d) {
+        to_.corners.insert(to_.corners.end(), {a, b, c, d});
+        find_small_light(&to_.corners[to_.corners.size() - 4]);
+    }
     void add_card();
     void add_box();
     void add_round();
@@ -71,7 +77,7 @@ void Maker::add_card() {
     place_.flags |= kIsCard;
     if (solid_.matter == Matter::kLeaves) place_.flags =
         static_cast<uint8_t>(place_.flags | kSways | (solid_.right - solid_.left > kWide ? kIsLarge : 0));
-    const double wide = solid_.right - solid_.left, tall = solid_.foot - solid_.back, deep = solid_.body == Solid::kBall ? solid_.front : 0;
+    const double wide = solid_.right - solid_.left, tall = solid_.foot - solid_.back, deep = solid_.body == Solid::kBall && !AllAround::is_on() ? solid_.front : 0;
     const double under = solid_.on ? 0 : place_.rows - solid_.foot;
     // A ball comes forward in its middle.
     const auto pieces = [&](double size) { return deep > 0 ? static_cast<int>(std::clamp(std::ceil(size / 4), 4.0, 12.0)) : 1; };
@@ -92,6 +98,14 @@ void Maker::add_card() {
                 corners[i] = corner(solid_.left + a * wide, part_.y + near * kTowardsY, part_.z + near * kTowardsZ, turned, sunk,
                                     tall * (1 - b) + under,
                                     solid_.left + a * wide, solid_.back + b * tall);
+            }
+            add(corners[0], corners[1], corners[2], corners[3]);
+            if (!AllAround::is_on()) continue;
+            // Another one stands across it.
+            const double middle = place_.x + (solid_.left + solid_.right) / 2.0;
+            for (Corner& corner : corners) {
+                corner.y += static_cast<float>(corner.x - middle);
+                corner.x = static_cast<float>(middle);
             }
             add(corners[0], corners[1], corners[2], corners[3]);
         }
@@ -130,6 +144,11 @@ void Maker::add_box() {
         }
     }
     if (high <= 0) return;
+    if (AllAround::is_on()) {
+        // Its back is like its front.
+        add(corner(right, back, top - bevel, 0, -1, lit(1), right, below), corner(left, back, top - bevel, 0, -1, lit(1), left, below),
+            corner(right, back, z, 0, -1, lit(0), right, foot), corner(left, back, z, 0, -1, lit(0), left, foot));
+    }
     if (bevel > 0) {
         add(corner(left + bevel, y - bevel, top, 0, 0.7, 255, left + bevel, front - bevel),
             corner(right - bevel, y - bevel, top, 0, 0.7, 255, right - bevel, front - bevel),
@@ -145,7 +164,7 @@ void Maker::add_round() {
     const double deep = (solid_.front - solid_.top) / 2.0, row = (solid_.front + solid_.top) / 2.0, y = part_.y - deep,
         top = part_.z + part_.high;
     for (const bool is_top : {false, true}) {
-        for (int strip = 0; strip < kStrips; strip++) {
+        for (int strip = 0; strip < (is_top || !AllAround::is_on() ? kStrips : 2 * kStrips); strip++) {
             Corner corners[4];
             for (int i = 0; i < 4; i++) {
                 const bool lower = i / 2;
@@ -157,7 +176,7 @@ void Maker::add_round() {
                     // The normal of the round front, which turns up a little to its upper edge.
                     const double across = a * deep, down = b * wide, size = std::sqrt(across * across + down * down) * (lower ? 1.0 : 1.12);
                     corners[i] = corner(x, y + b * deep, lower ? part_.z : top, across / size, down / size, lit(lower ? 0 : 1), x,
-                                        row + b * deep + (lower ? solid_.foot - solid_.front : 0));
+                                        row + std::fabs(b) * deep + (lower ? solid_.foot - solid_.front : 0));
                 }
             }
             add(corners[0], corners[1], corners[2], corners[3]);
@@ -166,7 +185,8 @@ void Maker::add_round() {
 }
 
 void Maker::add_flat() {
-    const double left = solid_.left, right = solid_.right, y = part_.y, back = y - (solid_.foot - solid_.back), z = part_.z;
+    // An eye with depths (AllAround) would see it and the floor below it in turns.
+    const double left = solid_.left, right = solid_.right, y = part_.y, back = y - (solid_.foot - solid_.back), z = part_.z + (AllAround::is_on() ? 0.3 : 0);
     add(corner(left, back, z, 0, 0, 255, left, solid_.back), corner(right, back, z, 0, 0, 255, right, solid_.back),
         corner(left, y, z, 0, 0, 255, left, solid_.foot), corner(right, y, z, 0, 0, 255, right, solid_.foot));
 }
@@ -201,7 +221,55 @@ bool Solid::operator==(const Solid& other) const {
 }
 
 uint32_t body_colour(double across, double down, double light, int matter) {
-    return byte(128 + 127 * across) | byte(128 + 127 * down) << 8 | byte(light) << 16 | static_cast<uint32_t>(matter) << 24;
+    const auto number = static_cast<uint32_t>(matter);
+    return byte(128 + 127 * across) | byte(128 + 127 * down) << 8 | (byte(light) & (is_polished(number) ? 254u : 255u)) << 16 | number << 24;
+}
+
+void find_small_light(Corner* face, bool alone, bool meant) {
+    constexpr int kSame = 2;            // so much two bytes of a normal may differ that is one
+    constexpr float kNarrow = 1.3f, kPoint = 0.01f;  // pixels
+    if (!is_polished(face[0].colour >> 24)) return;
+    const auto turns = [&](int other) {
+        for (const int shift : {0, 8}) {
+            if (std::abs(static_cast<int>(face[0].colour >> shift & 255) - static_cast<int>(face[other].colour >> shift & 255)) > kSame) return true;
+        }
+        return false;
+    };
+    const auto far = [&](int one, int other) { return std::hypot(face[one].x - face[other].x, face[one].y - face[other].y, face[one].z - face[other].z); };
+    const auto is_edge = [&] {
+        const float across[] = {far(0, 1), far(2, 3)}, down[] = {far(0, 2), far(1, 3)};
+        const float least = std::min(std::min(across[0], across[1]), std::min(down[0], down[1]));
+        return least > kPoint && std::min(std::max(across[0], across[1]), std::max(down[0], down[1])) < kNarrow;
+    };
+    if (!meant && !turns(1) && !turns(2) && !turns(3) && !(alone && is_edge())) return;
+    // What turns within a pixel, like the rim of an eye in bone, would show crumbs of it. On metal they are a spark, and along an edge that runs across the picture they join into
+    // a line. An edge up the picture leans a little there, and has no more than a row of dots.
+    const auto turned = [&](int one, int other) {
+        const auto way_of = [&](int corner) {
+            const float across = static_cast<float>(face[corner].colour & 255) / 127 - 1, down = static_cast<float>(face[corner].colour >> 8 & 255) / 127 - 1;
+            return std::array<float, 3>{across, down, std::sqrt(std::max(1 - across * across - down * down, 0.0f))};
+        };
+        const auto a = way_of(one), b = way_of(other);
+        return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    };
+    const auto is_line = [&](int from, int to) {
+        constexpr float kLong = 3;
+        return far(from, to) >= kLong && std::abs(face[to].x - face[from].x) > std::hypot(face[to].y - face[from].y, face[to].z - face[from].z);
+    };
+    const auto is_crumb = [&] {
+        constexpr float kTight = 1.2f;
+        const float wide = std::max(far(0, 1), far(2, 3)), tall = std::max(far(0, 2), far(1, 3));
+        return (wide < kTight * std::max(turned(0, 1), turned(2, 3)) && !is_line(0, 2) && !is_line(1, 3)) ||
+            (tall < kTight * std::max(turned(0, 2), turned(1, 3)) && !is_line(0, 1) && !is_line(2, 3));
+    };
+    if (!meant && kSurfaces[(face[0].colour >> 24) % 32].metal <= 0 && is_crumb()) return;
+    for (int i = 0; i < 4; i++) face[i].colour |= 1u << 16;
+}
+
+bool is_soft(const Corner& corner) {
+    constexpr uint32_t kMatters = 31, kRunsDown = 128;
+    const uint32_t what = corner.colour >> 24, matter = what & kMatters;
+    return matter == Matter::kShade || (matter == Matter::kWet && (what & kRunsDown));
 }
 
 void add_solids(const Solid* parts, int count, const SolidPlace& place, SolidFaces& to) {

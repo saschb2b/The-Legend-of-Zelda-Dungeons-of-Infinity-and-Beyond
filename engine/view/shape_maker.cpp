@@ -148,7 +148,7 @@ void ShapeMaker::draw_out(const std::vector<Step>& steps, const Span& span, Matt
             for (Point& point : edge) point.normal = {side ? 1.0 : -1.0, 0, 0};
             add(edge[0], edge[1], edge[2], edge[3], matter, layer);
         }
-        if (AllAround::is_on()) {
+        if (AllAround::is_on() && layer == 0) {
             Point under[4] = {low[1], low[0], low[3], low[2]};
             for (Point& point : under) point.normal = point.normal * -1;
             add(under[0], under[1], under[2], under[3], matter, layer);
@@ -178,6 +178,13 @@ Vector ShapeMaker::facing(const Vector& left, const Vector& right, const Vector&
 
 // --- Cloth, wheels and spikes ----------------------------------------------------------------------------------------
 
+void ShapeMaker::panel(const Pin (&pins)[4], const Vector (&normals)[4], Matter::Kind matter, bool inside) {
+    const auto at = [&](int i) { return Point{pins[i].at, normals[i], pins[i].light, pins[i].shows.column, pins[i].shows.row}; };
+    const size_t before = faces_.size();
+    add(at(0), at(1), at(3), at(2), matter);
+    if (faces_.size() > before) faces_.back().inside = inside;
+}
+
 void ShapeMaker::spread(const Pin (&pins)[4], double sag, Matter::Kind matter) {
     const int pieces = detail_ + 1;
     const Vector out = unit(cross(pins[1].at - pins[2].at, pins[3].at - pins[0].at));
@@ -205,13 +212,16 @@ void ShapeMaker::spread(const Pin (&pins)[4], double sag, Matter::Kind matter) {
 void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
     // A thin one of steel turns an edge to us, with one of its sides in the light and the other one not, wherever it points.
     const bool is_edge = spike.cut && matter == Matter::kBlade;
-    const int around = is_edge ? 4 : 6;
+    const bool stick = matter == Matter::kWood && spike.end > 0;
+    const bool split = stick && detail_ <= 2;  // at a distance a split log has four broad sides
+    const int around = is_edge || split ? 4 : 6;
     const Vector way = unit(spike.tip - spike.foot), aside = unit(cross(way, is_edge ? kEye : Vector{0, 0, 1})), up = cross(aside, way);
     const Vector lit = aside * (dot(aside, {-0.60, -0.20, 0.77}) > 0 ? 1 : -1);
     const double slope = (spike.radius - spike.end) / length(spike.tip - spike.foot);
     const double below = matter == Matter::kBlade ? 0.08 : 0.25;  // so much light is missing at its sides. Polished steel is hardly darker there
     const auto out_at = [&](double number) {
-        const double angle = kQuarter * 4 * number / around;
+        // Keep two opposite corners of the hexagon when the stick has only four sides.
+        const double angle = kQuarter * 4 * number / around + (split ? kQuarter * 2 / 3 : 0);
         return aside * std::cos(angle) + up * std::sin(angle);
     };
     const auto light_at = [&](const Vector& faces) {
@@ -224,6 +234,19 @@ void ShapeMaker::add_spike(const Spike& spike, Matter::Kind matter, int layer) {
         const Spot& shows = spike.cut ? spike.cut[(faces.x > -kAside) + (faces.x > kAside)] : at_tip ? spike.to : spike.from;
         return Point{at_tip ? spike.tip + out * spike.end : spike.foot + out * spike.radius, unit(faces + way * slope), light_at(faces), shows.column, shows.row};
     };
+    // A stick cut across the grain has two flat ends. Two quads fill each hexagon.
+    if (stick) {
+        for (const bool tip : {false, true}) {
+            const Vector normal = way * (tip ? 1 : -1);
+            const Spot& spot = tip ? spike.from : spike.to;
+            const auto cut = [&](int i) {
+                const Vector at = point(0, tip ? -i : i, tip).at;
+                return Point{at, normal, light_at(normal), spot.column, spot.row};
+            };
+            add(cut(0), cut(1), cut(3), cut(2), matter, layer);
+            if (!split) add(cut(3), cut(4), cut(0), cut(5), matter, layer);
+        }
+    }
     for (int i = 0; i < around; i++) add(point(i, i, true), point(i, i + 1, true), point(i, i, false), point(i, i + 1, false), matter, layer);
 }
 
@@ -259,6 +282,7 @@ void ShapeMaker::put(const Face& face, std::vector<Corner>& to) const {
                       body_colour(normal.x, normal.y, 255 * light, face.matter | place_.flags),
                       static_cast<float>(place_.u + point.column), static_cast<float>(place_.v + point.row)});
     }
+    find_small_light(&to[to.size() - 4]);
 }
 
 void ShapeMaker::finish() {
@@ -273,10 +297,24 @@ void ShapeMaker::finish() {
             }
         }
     }
+    // Of something hollow comes first what turns away: the wall before it hides that.
+    const bool is_hollow = std::any_of(faces_.begin(), faces_.end(), [](const Face& face) { return face.inside; });
+    const auto hide = [&](const Vector& eye) {
+        for (Face& face : faces_) {
+            const Point(&corners)[4] = face.corners;
+            const Vector out = cross(corners[3].at - corners[0].at, corners[2].at - corners[1].at), meant = corners[0].normal + corners[1].normal + corners[2].normal + corners[3].normal;
+            face.hidden = is_hollow && dot(out, eye) * dot(out, meant) <= 0;
+        }
+    };
     if (const Vector eye{place_.eye[0], place_.eye[1], place_.eye[2]}; length(eye) > 0) {
-        // What lies on another face is drawn after it, but not after those on the near side, when it is on the far one.
-        constexpr double kOver = 1.5;
-        for (Face& face : faces_) face.facing = dot({face.x, face.y, face.z}, eye) + face.layer * kOver;
+        // What lies on another face is drawn after it, and before it where both are on the far side. What nobody can see comes first of all.
+        constexpr double kOver = 1.5, kFirst = -1000;
+        hide(eye);
+        for (Face& face : faces_) {
+            Vector out;
+            for (const Point& point : face.corners) out = out + point.normal;
+            face.facing = dot({face.x, face.y, face.z}, eye) + (dot(out, eye) < 0 ? -1 : 1) * face.layer * kOver + (face.hidden ? kFirst : 0);
+        }
         std::stable_sort(faces_.begin(), faces_.end(), [](const Face& a, const Face& b) { return a.facing < b.facing; });
         for (const Face& face : faces_) put(face, to_.seen);
         return;
@@ -285,15 +323,18 @@ void ShapeMaker::finish() {
     const auto sort = [&](int way, double towards_z) {
         std::stable_sort(faces_.begin(), faces_.end(), [=](const Face& a, const Face& b) {
             if (a.stands != b.stands) return way * a.stands < way * b.stands;
+            if (a.hidden != b.hidden) return a.hidden;
             return a.layer != b.layer ? a.layer < b.layer : a.y * kTowardsY + a.z * towards_z < b.y * kTowardsY + b.z * towards_z;
         });
     };
+    hide(kEyeBelow);
     sort(-1, -kTowardsZ);
     for (const Face& face : faces_) {
         if (face.below > kAway) put(face, to_.mirrored);
     }
+    hide(kEye);
     sort(1, kTowardsZ);
-    for (const Face& face : faces_) put(face, face.facing > kAway ? to_.seen : to_.behind);
+    for (const Face& face : faces_) put(face, face.facing > kAway || AllAround::is_on() ? to_.seen : to_.behind);
 }
 
 }  // namespace beyond

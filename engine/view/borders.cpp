@@ -53,6 +53,7 @@ constexpr double kJoint = 0.12, kHalf = 2.9, kHigh = 5;
 // Its rims stand out a little on both sides, and are a pixel wide and higher than the rest.
 constexpr double kSide = kHalf + 0.2, kRim = 1, kRimFrom = 3.8, kRimHigh = 5.6;
 constexpr double kLess = 0.2;  // where two of them meet one is so much shorter
+constexpr double kNotch = 4;   // as wide is one of these, between two tiles
 // The drawing shows it from above, so it stands a little further south than there.
 constexpr double kMiddle = kTile / 2.0, kDown = 5.4;
 constexpr double kAside = 1.15, kStrandThick = 0.62;              // of a strand of the cord: so far from the middle, and half as wide as it is
@@ -135,15 +136,16 @@ void build_border(Modeller& to, const BorderTile& tile) {
     const int number = std::clamp(tile.kind, 0, kFloorKinds - 1);
     const Kind& kind = kBorderKinds[number];
     Tones tones = tones_of(kind, tile.place, kQuiet[number]);
-    if (kOfTheWall[number] && kind.waves) tones = {wall_paint(number, 1, 0.6), wall_paint(number, 3, 0.7), wall_paint(number, 4, 0.66), wall_paint(number, 3, 0.7), wall_paint(number, 3, 0.7)};
-    else if (kOfTheWall[number]) tones = {wall_paint(number, 1, 0.6), wall_paint(number, 3, 0.7), wall_paint(number, 4, 0.76), wall_paint(number, 2, 0.5), wall_paint(number, 2, 0.75)};
+    if (kOfTheWall[number]) tones = {wall_paint(number, 0, 0.6), own_paint(number, 0.86), own_paint(number, 0.86), own_paint(number, kind.waves ? 0.86 : 0.7), own_paint(number, 0.86)};
     const bool along = tile.north || tile.south, across = tile.west || tile.east;
     if (along && across) {
         add_corner(to, kind, tones, tile);
         return;
     }
-    const Ends ends{along ? !tile.north : !tile.west, along ? !tile.south : !tile.east};
-    const double from = ends.first ? 1 : 0, until = ends.last ? kTile - 1 : kTile;
+    // Beside a notch it ends as at its own end, only a little sooner.
+    const bool notched_first = tile.notch == BorderTile::kNorth || tile.notch == BorderTile::kWest, notched_last = tile.notch == BorderTile::kSouth || tile.notch == BorderTile::kEast;
+    const Ends ends{notched_first || (along ? !tile.north : !tile.west), notched_last || (along ? !tile.south : !tile.east)};
+    const double from = notched_first ? kNotch / 2 : ends.first ? 1 : 0, until = kTile - (notched_last ? kNotch / 2 : ends.last ? 1 : 0);
     Along piece(to, along ? Vector{kMiddle, from, 0} : Vector{from, kDown, 0}, !along, until - from);
     if (kind.waves) add_wave(piece, tones);
     else add_cord(piece, tones, ends);
@@ -156,7 +158,7 @@ void build_platform_steps(Modeller& to, const PlatformSteps& steps) {
     const bool smooth = kOfTheWall[number];
     const auto paint = [&](int row, double light) {
         if (!smooth) return Paint{1, static_cast<double>(row), kBorderKinds[number].matter, light, 0, kLies};
-        Paint stone = wall_paint(number, row == kBase ? 1 : 3, light * 0.75);
+        Paint stone = row == kBase ? wall_paint(number, 0, light * 0.6) : own_paint(number, light * 0.86);
         stone.foot = 0;
         stone.flags = kLies;
         return stone;

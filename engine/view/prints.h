@@ -4,7 +4,10 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <array>
 #include <cstdint>
+
+#include "view/heroes.h"
 
 namespace beyond {
 
@@ -15,6 +18,7 @@ public:
 
     // In every picture. Whoever jumps far leaves none behind him.
     void follow(double x, double y, int64_t time);
+    void go_on(int64_t time);           // without him, because he is elsewhere: they close as always
     void clear();
 
     struct Print {
@@ -27,6 +31,7 @@ public:
     Print at(int which) const;          // the last one comes first
 
 private:
+    void forget();
     struct Place {
         double x = 0, y = 0, across = 0, down = 1;
         int64_t time = 0;
@@ -38,5 +43,6 @@ private:
     int64_t now_ = -1;                  // below 0 he has not been seen yet
     bool left_ = false;
 };
+using AllPrints = std::array<Prints, Heroes::kMost>;  // of each hero
 
 }  // namespace beyond

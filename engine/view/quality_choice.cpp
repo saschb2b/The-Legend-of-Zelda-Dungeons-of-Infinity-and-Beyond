@@ -154,7 +154,7 @@ void QualityChoice::add(Quality quality, int scale, double seconds, double besid
     drawn_ = scale;
     beside_ = beside;
     larger_ = 0;
-    times_[count_++] = seconds;
+    times_[count_++] = seconds * shares_;
     if (count_ < kSamples) return;
     // Anything else on this computer can only make a picture slower, so one of the faster ones counts.
     std::sort(std::begin(times_), std::end(times_));

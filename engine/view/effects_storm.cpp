@@ -11,6 +11,7 @@ namespace beyond {
 
 namespace {
 constexpr Colour kGreen{0.20f, 0.50f, 0.31f}, kOld{0.46f, 0.44f, 0.20f};
+constexpr Colour kGoldenLeaf{0.80f, 0.55f, 0.18f}, kRustyLeaf{0.68f, 0.33f, 0.14f}, kPetal{0.92f, 0.80f, 0.84f};  // in autumn, and in spring
 constexpr float kRound = 6.2832f, kToned = 0.6f;
 }  // namespace
 
@@ -59,12 +60,17 @@ void Effects::tear_off_leaf(float time) {
     leaf.fades = 0.25f;
     leaf.seed = static_cast<uint8_t>(chance() * 255);
     leaf.colour = leaf.last = (chance() < 0.85f ? kGreen : kOld) * between(0.8f, 1.15f);
+    // That is all of the seasons (season.h) that gets here: this night looks as it always does.
+    const Season season = rooms_.level().season_of_the_year();
+    if (season.is(Season::kAutumn)) leaf.colour = leaf.last = (chance() < 0.7f ? kGoldenLeaf : kRustyLeaf) * between(0.8f, 1.1f);
+    else if (season.is(Season::kSpring) && chance() < 0.25f) leaf.colour = leaf.last = kPetal, leaf.size *= 0.42f;
     leaves_.add(leaf);
 }
 
 // One that comes in with the player. It turns over as long as it moves, and the closer it is to the floor the flatter it lies.
 bool Effects::watch_leaf(Sight& sight) {
     constexpr float kHalfTurn = kRound / 2, kFlat = 6;
+    constexpr float kWet = 0.85f;  // About as light as its drawing. Much darker ones are black on the grey floor, and paler ones glow in the light of a window.
     const double foot = read(sight, known_.foot, sight.instance->y), high = read(sight, known_.height);
     Particle leaf = at(sight, sight.instance->x, foot, 1.5 + kSolidRise * high);
     if (sight.age == 0) {
@@ -87,25 +93,54 @@ bool Effects::watch_leaf(Sight& sight) {
     shade.colour = shade.last = {};
     show(shade);
     const Colour drawn = leaf.seed % 8 ? kGreen : kOld;
-    leaf.colour = leaf.last = mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned) * 0.7f;  // wet and dead, or one takes it for something to pick up
+    leaf.colour = leaf.last = mix(drawn, as_there(leaf, drawn, Matter::kLeaves), kToned) * kWet;
     show(leaf);
     return false;
 }
 
+// Where dust lies his boots take it away with every step. Only his: those of others would tell who is there in the dark.
+void Effects::tread(Player& player, const std::vector<Stand>& stands, int hero) {
+    constexpr double kStride = 8.5, kFar = 24, kBeside = 2.4;
+    constexpr float kSole = 3.5f;
+    if (passed_ == 0) return;
+    const Stand* const stand = find_hero(stands, hero);
+    if (!stand) return;
+    Tread& last = player.tread;
+    const double x = stand->middle, y = stand->spot.y, across = x - last.x, down = y - last.y, far = std::hypot(across, down);
+    if (far > kFar || stand->inside > 0 || stand->touch.air > 0) {
+        last = {x, y, last.is_right};
+        return;
+    }
+    if (far < kStride) return;
+    const double ahead = across / far, along = down / far, foot = last.is_right ? -kBeside : kBeside;
+    last = {x, y, !last.is_right};
+    Particle step;
+    step.depth.low = stand->low;
+    step.x = static_cast<float>(x - along * foot);
+    step.y = static_cast<float>(y + ahead * foot);
+    const float much = rooms_.dust_at(step.x, step.y, stand->low);
+    if (much <= 0 || is_water(step.x, step.y)) return;
+    Happening& one = tell(Happening::kStep, step, kSole, much);
+    one.across = static_cast<float>(ahead);
+    one.down = static_cast<float>(along);
+}
+
 // After the storm, or when he has waded, the player is still wet: he drips for a while, and his first steps leave the prints of his boots,
 // which dry up.
-void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int facing) {
-    constexpr float kDrips = 700, kPrints = 20;           // steps of the game until he has stopped, and so many of his own
+void Effects::dry(Player& player, const std::vector<Stand>& stands, int hero) {
+    constexpr float kDrips = 700, kInRain = 1.0f / 20, kInWater = 1.0f / 7;  // steps of the game until he has stopped. His boots dry a part with each of his own
     constexpr double kStride = 8, kFar = 30;
+    Wet& wet = player.wet;
     if (storm_.falls()) {
-        wet_ = {1, 1};
-    } else if (player_.wades) {
-        wet_.drips = std::max(wet_.drips, 0.35f);
-        wet_.soles = 1;
+        wet = {1, 1, kInRain};
+    } else if (player.sight.wades) {
+        wet.drips = std::max(wet.drips, 0.35f);
+        if (wet.dry <= 0 || wet.soles <= 0) wet.dry = kInWater;
+        wet.soles = 1;
     }
-    if (storm_.falls() || wet_.drips <= 0 || passed_ == 0 || !link) return;
-    const auto stand = std::find_if(stands.begin(), stands.end(), [&](const Stand& one) { return one.object == link->object; });
-    if (stand == stands.end() || stand->touch.air > 0) return;
+    if (storm_.falls() || wet.drips <= 0 || passed_ == 0) return;
+    const Stand* const stand = find_hero(stands, hero);
+    if (!stand || stand->touch.air > 0) return;
     Particle from;
     from.depth.low = stand->low;
     from.depth.tall = stand->tall;
@@ -128,25 +163,30 @@ void Effects::dry(const Instance* link, const std::vector<Stand>& stands, int fa
         spot.fades = 0.7f;
         add(spot, 0.4f);
     };
-    const double x = stand->middle, y = stand->spot.y, across = x - wet_.x, down = y - wet_.y, far = std::hypot(across, down);
+    const double x = stand->middle, y = stand->spot.y, across = x - wet.x, down = y - wet.y, far = std::hypot(across, down);
     if (far > kFar || stand->inside > 0) {
-        wet_.x = x;
-        wet_.y = y;
+        wet.x = x;
+        wet.y = y;
     } else if (far >= kStride) {
-        // Beside his way, where he was half a step ago: the ball of the foot, and the heel behind it.
-        constexpr double kBeside = 2.6, kBall = 1.3, kHeel = 1.7;
-        constexpr int kDries = 540;
-        const double ahead = across / far, along = down / far, foot = wet_.is_right ? -kBeside : kBeside;
-        const double middle_x = x - across / 2 - along * foot, middle_y = y - down / 2 + ahead * foot;
-        add_spot(middle_x + ahead * kBall, middle_y + along * kBall, 2.5f, 0.30f * wet_.soles, kDries, 0);
-        add_spot(middle_x - ahead * kHeel, middle_y - along * kHeel, 1.8f, 0.26f * wet_.soles, kDries - 60, 0);
-        wet_ = {wet_.drips, std::max(wet_.soles - 1 / kPrints, 0.0f), x, y, !wet_.is_right};
+        // Beside his way, where he was half a step ago. The floor remembers them for a while.
+        constexpr double kBeside = 2.6;
+        constexpr float kSole = 3.4f;
+        const double ahead = across / far, along = down / far, foot = wet.is_right ? -kBeside : kBeside;
+        Particle print = from;
+        print.x = static_cast<float>(x - across / 2 - along * foot);
+        print.y = static_cast<float>(y - down / 2 + ahead * foot);
+        if (!is_water(print.x, print.y) && !lighting_.is_wet()) {  // On ground that is wet itself nobody sees them.
+            Happening& one = tell(Happening::kPrint, print, kSole, wet.soles);
+            one.across = static_cast<float>(ahead);
+            one.down = static_cast<float>(along);
+        }
+        wet = {wet.drips, std::max(wet.soles - wet.dry, 0.0f), wet.dry, x, y, !wet.is_right};
     }
-    wet_.drips -= static_cast<float>(passed_) / kDrips;
-    if (chance() > 0.12f * wet_.drips * static_cast<float>(passed_)) return;
+    wet.drips -= static_cast<float>(passed_) / kDrips;
+    if (chance() > 0.12f * wet.drips * static_cast<float>(passed_)) return;
     constexpr float kWeight = 0.10f;
     const float which = chance();
-    const Storm::Tip tip = Storm::find_tip(facing, which, chance());
+    const Storm::Tip tip = Storm::find_tip(player.facing, which, chance());
     const TiltedCamera::Above place = camera_.above(x + static_cast<double>(tip.aside), y + 1, stand->spot.z, static_cast<double>(tip.up));
     const float high = static_cast<float>(place.z - stand->spot.z);
     Particle drop = from;

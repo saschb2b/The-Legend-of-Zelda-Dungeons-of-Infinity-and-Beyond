@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 
 namespace beyond {
@@ -17,6 +18,7 @@ public:
     static constexpr double kLowRise = 10;   // the height of such a wall
     static constexpr double kLean = 4;       // so many pixels a wall leans back that ends below an upper floor
     static constexpr double kAside = 12;     // and one at the side, so that more of it is seen. All others lean back one tile
+    static constexpr double kUpright = 2;    // pixels that all of them lean back in a room that is seen from all around (closed_walls.h)
     static constexpr double kFall = -14;     // so far below the floor the outer sides of the model end
     static constexpr double kShaft = 44;     // and so far below the upper one the sides of a pit, where it is dark (relief_shaders.h)
     static constexpr double kCut = 5;        // pixels less at the outer edge of a top (wall_tops.cpp has the rest of it)
@@ -33,7 +35,7 @@ public:
 
     struct Tile {
         Kind kind = kEmpty;
-        uint8_t depth = 0;     // rows from the floor north of a low wall
+        uint8_t depth = 0;     // rows from the floor north of a low wall. Of a high one: tiles to the lower floor, where rock slopes down to that
         uint8_t height = 0;    // of a high one, in pixels over its foot
         Way way = kNoWay;
         bool sunk = false;     // that way starts on the lower floor
@@ -73,6 +75,8 @@ public:
     bool find_place(double x, double y, Place& place) const;
     // The point of the floor that is nearest to one in a wall. False if that is not in a wall.
     bool find_foot(double x, double y, Place& foot) const;
+    // The nearest place that is so far from every wall. False if that is this one.
+    bool find_room(double x, double y, double far, Place& place) const;
     // Where the wall that has its foot there has what the flat picture shows so many tiles further in: `across` or `down`, below 0 to the
     // west and to the north. `height` is that of its tile.
     Place on_wall(const Place& foot, double across, double down, int height) const;
@@ -97,10 +101,13 @@ public:
     double base() const { return base_; }  // where the floor is
     double high() const { return high_; }  // and how high walls rise over it
     double lean() const { return lean_; }  // of a face, in tiles,
-    double lean_aside() const { return storey_ ? lean_ : kAside / kTile; }  // and of one that looks east or west
+    double lean_aside() const { return storey_ || around_ ? lean_ : kAside / kTile; }  // and of one that looks east or west
     int depth() const { return depth_; }   // tiles in the picture of a wall
+    // Whether rock slopes down to the lower floor there over all of the ledge, instead of standing upright below its edge.
+    bool slopes(int column, int row) const { return kind(column, row) == kHigh && tile(column, row).depth > 0; }
     bool is_lower() const { return base_ < 0; }  // they stand on the lower floor,
     bool is_storey() const { return storey_; }   // and there is an upper one
+    bool is_around() const { return around_; }   // they are as high on all sides of a floor
     bool is_cliff() const { return cliff_; }     // it goes on as far as the room does, under the open sky
     const Walls* below() const { return below_; }
 
@@ -124,6 +131,7 @@ private:
     void close_holes();
     void show_beneath(CellGrid& solid);
     void close_doors(CellGrid& closed, const CellGrid& solid) const;
+    void slope_down();  // wall_banks.cpp
     void measure();
     void measure_far();
     void measure_light();
@@ -135,6 +143,7 @@ private:
     double base_ = 0, high_ = kWallHeight, lean_ = 1;
     int depth_ = kDeep, band_ = 0;  // so many tiles from the model's edge a way out leads through a wall
     bool storey_ = false, cliff_ = false;
+    const bool around_ = AllAround::is_on();
     const Walls* below_ = nullptr;
     std::vector<Tile> tiles_;
     std::vector<Point> points_;

@@ -8,6 +8,7 @@ attribute vec2 in_Position;
 attribute vec4 in_Colour;
 attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
+uniform vec4 Air;      // the colour that it has in the village, and whether it lies there
 uniform float Low;     // whether one sees it from far away. Then lamps light it far around, what stands before them is dark, and it is calm
 varying vec4 fog;      // its light, and how much there is
 varying vec4 on;       // its place on the ground, from 0 at its lower end to 1, and how calm it is
@@ -23,11 +24,12 @@ void main() {
     }
     // Where there is little of it the meadow shines through.
     vec3 near = limited(light + lamps) * mix(vec3(0.66, 1.0, 0.80), vec3(0.80, 0.90, 1.0), smoothstep(0.10, 0.55, in_Colour.a));
+    near = mix(near, Air.rgb * Strength.x + limited(lamps) * vec3(1.0, 0.92, 0.80), Air.a);
     // From far away it has two colours: that of the flames goes over into that of the night, and neither gets white.
     float much = 1.0 - exp(-1.2 * lamps.r);
     vec3 far = mix(limited(light) * vec3(0.80, 0.90, 1.0), vec3(0.54, 0.345, 0.165) * Strength.x, much);
     fog = vec4(mix(near, far, Low), in_Colour.a);
-    on = vec4(at.xy, in_TextureCoord.y, Low);
+    on = vec4(at.xy, in_TextureCoord.y, max(Low, 0.75 * Air.a));
 }
 )";
 

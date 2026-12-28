@@ -1,8 +1,12 @@
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <vector>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/furniture.h"
+#include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
 #include "view/village_models.h"
@@ -147,6 +151,58 @@ void add_grave(Modeller& to, int seed) {
 void add_kerbstone(Modeller& to, int seed) {
     const double own = 0.92 + 0.08 * chance(seed, 0, 36), low = 0.9 * chance(seed, 0, 37);
     const Paint body = stone(Box::kStone, own), dark = stone(Box::kDarkStone, own), light = stone(Box::kLightStone, own), hollow = stone(Box::kHollow, 1, 0.9);
+    if (AllAround::is_on()) {
+        // Daylight passes right through the arch. The two jambs, the curve above them and the soffit share an edge.
+        constexpr Dot kArch[] = {{-3.1, 0}, {-3.1, 4.4}, {-2.7, 5.9}, {-1.6, 7.1}, {0, 7.5}, {1.6, 7.1}, {2.7, 5.9}, {3.1, 4.4}, {3.1, 0}};
+        constexpr int kLast = static_cast<int>(std::size(kArch)) - 1;
+        const auto edge = [&](int i, double y) { return Vector{8 + kArch[i].x, y, kArch[i].y}; };
+        to.surface(kLast - 2, 1, hollow, [&](double across, double down) {
+            return edge(1 + static_cast<int>(std::lround(across * (kLast - 2))), 15.2 - down * 7.6);
+        });
+        for (const double side : {-1.0, 1.0}) {
+            const double x = 8 + side * 4.9;
+            // The jamb disappears into the coping. Its foot is darker where water rises.
+            const auto jamb = [&](double bottom, double top, const Paint& paint) {
+                constexpr Dot kEnds[] = {{-1.8, 7.6}, {-1.8, 15.2}, {1.8, 15.2}, {1.8, 7.6}, {-1.8, 7.6}};
+                for (int i = 0; i < 4; i++) {
+                    to.surface(1, 1, paint, [&](double across, double down) {
+                        const Dot at = kEnds[i + (across > 0)];
+                        return Vector{x + at.x, at.y, down == 0 ? top : bottom};
+                    });
+                }
+            };
+            if (to.is_fine()) jamb(0, 1.2, damp(Box::kDarkStone, own));
+            jamb(to.is_fine() ? 1.2 : 0, 9.2, dark);
+        }
+        // The underside between the jambs rises with the arch, the top ends inside the cap.
+        for (double y : {7.6, 15.2}) {
+            for (double side : {-1.0, 1.0}) {
+                const auto at = [&](int i) { return edge(side < 0 ? i : kLast - i, y); };
+                const Vector left{at(1).x, y, 9.2}, middle{8, y, 9.2};
+                const auto face = [&](Vector a, Vector b, Vector c, Vector d) {
+                    const Vector normal{0, y > 10 ? 1.0 : -1.0, 0};
+                    if ((side < 0) != (y > 10)) std::swap(a, b), std::swap(c, d);
+                    to.face({{a, normal, 1, {}}, {b, normal, 1, {}}, {c, normal, 1, {}}, {d, normal, 1, {}}}, dark);
+                };
+                face(left, at(3), at(2), at(1));
+                face(left, middle, at(4), at(3));
+            }
+        }
+        to.block({0.5, 7, 8.4}, {15.5, 15.7, 12 - low}, 1.5, body, 0.4);
+        constexpr Dot kFrame[] = {{2.12, 0}, {2.12, 9}, {2.85, 10.85}, {13.15, 10.85}, {13.88, 9}, {13.88, 0}};
+        to.surface(5, 2, light, [&](double across, double down) {
+            const Dot at = kFrame[std::lround(across * 5)];
+            const double turn = down * kPi;
+            const double back = at.y > 10 && down == 0 ? 14.3 : 15.14;
+            return Vector{at.x + (at.x - 8) * 0.13 * std::cos(turn), back + 1.10 * std::sin(turn), at.y < 1 ? 0 : at.y - low + at.y / 11 * std::cos(turn)};
+        });
+        // A worn edge runs round the opening, with its back in the stone.
+        to.surface(kLast, 2, body, [&](double across, double down) {
+            const Dot at = kArch[static_cast<int>(std::lround(across * kLast))];
+            return Vector{8 + at.x * (1.21 - 0.23 * down), down == 0.5 ? 15.65 : 15.2, at.y * (1.12 - 0.12 * down)};
+        });
+        return;
+    }
     to.block({0.6, 7.4, 0}, {15.4, 15.9, 2.6}, 0.9, damp(Box::kDarkStone, own));
     to.tapered({1.2, 8, 14.8, 15.3, 2.2}, {1.4, 8.1, 14.6, 15, 9}, 0.9, dark);
     to.block({0.5, 7, 8.4}, {15.5, 15.7, 12 - low}, 1.5, body, 0.4);
@@ -157,24 +213,16 @@ void add_kerbstone(Modeller& to, int seed) {
     front.rod({{{-3.9, 0, 0.4}, 0.8}, {{-3.7, -3.8, 0.4}, 0.8}, {{0, -7, 0.4}, 0.9}, {{3.7, -3.8, 0.4}, 0.8}, {{3.9, 0, 0.4}, 0.8}}, body);
 }
 
-// A post that holds a ball between two cheeks
-void add_ball_post(Modeller& to, int) {
-    const Paint dark = stone(Box::kDarkStone), body = stone(Box::kStone), light = stone(Box::kLightStone), pale = stone(Box::kPaleStone), hollow = stone(Box::kHollow, 1, 0.9);
-    to.tapered({0.4, 16.4, 15.6, 32, 0}, {1.2, 17, 14.8, 31, 3.4}, 0.9, damp(Box::kStone));
-    to.tapered({1.8, 17.6, 14.2, 30.6, 3.2}, {2.2, 18, 13.8, 30.2, 13}, 1, dark);
-    Modeller front = to.upright({8, 30.4, 0});
-    front.ball({0, -7.6, 0}, {2.7, 2.7, 1.5}, light);
-    for (const double x : {-4.4, 4.4}) front.ball({x, -9.4, 0}, {1.2, 1.3, 0.9}, body);
-    to.block({0.5, 16.4, 12.6}, {15.5, 31.4, 17}, 1.2, body);
-    to.rod({{{1.8, 30.6, 16.2}, 1}, {{14.2, 30.6, 16.2}, 1}}, light);
-    to.block({3.4, 18.4, 16.6}, {12.6, 29, 17.4}, 0.3, hollow);
-    for (const double x : {0.8, 12.2}) to.block({x, 17.6, 16}, {x + 3, 29.6, 25.4}, 1.1, body);
-    to.ball({8, 23.8, 24.4}, {5.9, 5.9, 6.2}, light);
-    to.ball({7.2, 23.2, 28.6}, {2.3, 2.2, 1.6}, pale);
+void add_ball_post(Modeller& to, bool snows) {
+    add_ball_pillar(to, {stone(Box::kDarkStone), damp(Box::kStone), stone(Box::kStone), stone(Box::kLightStone),
+                         painted(Box::kLightStone, Matter::kGlass), painted(Box::kPaleStone, Matter::kGlass)}, false, snows);
 }
 
+void add_bare_post(Modeller& to, int) { add_ball_post(to, false); }
+void add_snowed_post(Modeller& to, int) { add_ball_post(to, true); }
+
 constexpr VillageBody kBodies[] = {{36, 87, add_idol, 16, 36, 19, 13, true}, {46, 85, add_grave, 16, 27, 17, 8, false}, {48, 89, add_kerbstone, 8, 12.5, 9, 5.5, false},
-                                   {34, 89, add_ball_post, 8, 25, 10, 9.5, false}};
+                                   {34, 89, add_bare_post, 8, 25, 10, 9.5, false, false, nullptr, nullptr, 0, add_snowed_post}};
 
 }  // namespace
 

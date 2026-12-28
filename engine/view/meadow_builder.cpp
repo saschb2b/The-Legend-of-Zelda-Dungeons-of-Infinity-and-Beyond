@@ -8,13 +8,15 @@
 #include "view/own_chance.h"
 #include "view/pieces.h"
 #include "view/plants.h"
+#include "view/raked_leaves.h"
+#include "view/season_meadow.h"
+#include "view/wood_stock.h"
 
 namespace beyond {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979;
-constexpr int kBeside = 3;       // tiles that the tilted camera sees past both sides of the room
 constexpr double kFar = 1000;    // from everything
 
 double smooth(double from, double to, double x) {
@@ -27,9 +29,11 @@ double smooth(double from, double to, double x) {
 // --- The ground ------------------------------------------------------------------------------------------------------
 
 MeadowBuilder::MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside, std::vector<Rectangle> hung, std::vector<Door> doors, double further,
-                             bool is_low)
-    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), doors_(std::move(doors)), is_low_(is_low), patches_(18), planter_(props.y, props.height * kTile + further, props.snows) {
+                             const GroundForm::Land* land, bool is_low)
+    : grid_(grid), props_(props), edges_(edges), wayside_(wayside), hung_(std::move(hung)), doors_(std::move(doors)), land_(land && !land->empty() ? land : nullptr), is_low_(is_low), rows_(props.height + (land_ && further > 0 ? kEnds : 0)), patches_(18),
+      planter_(props.y, props.height * kTile + further, props.snows, props.season) {
     planter_.set_hue(wayside.hue);
+    if (land_) planter_.set_land(*land_, props.x);
 }
 
 size_t MeadowBuilder::index(int column, int row) const {
@@ -133,24 +137,47 @@ double MeadowBuilder::highest_at(double x, double y, bool lower) const {
 // --- What grows ------------------------------------------------------------------------------------------------------
 
 bool MeadowBuilder::step() {
-    constexpr int kRowsAtOnce = 16;
-    const int stage = stage_++, parts = (props_.height + kRowsAtOnce - 1) / kRowsAtOnce;
+    constexpr int kTreesAtOnce = 8;
+    if (stage_ == 0 && find_next_roots()) return true;
+    const int rows_at_once = land_ ? 2 : 16;  // in a forest there is much more on each
+    const int stage = stage_++, parts = (rows_ + rows_at_once - 1) / rows_at_once, last = parts + (static_cast<int>(props_.trunks.size()) + kTreesAtOnce - 1) / kTreesAtOnce;
     if (stage == 0) {
         read_ground();
     } else if (stage <= parts) {
-        for (int row = (stage - 1) * kRowsAtOnce; row < std::min(stage * kRowsAtOnce, props_.height); row++) {
+        for (int row = (stage - 1) * rows_at_once; row < std::min(stage * rows_at_once, rows_); row++) {
             for (int column = -kBeside; column < props_.width + kBeside; column++) grow_tile(column, row);
         }
-    } else if (stage == parts + 1) {
-        for (const Props::Trunk& trunk : props_.trunks) grow_trunk(trunk);
+    } else if (stage <= last) {
+        const size_t first = static_cast<size_t>((stage - parts - 1) * kTreesAtOnce);
+        for (size_t i = first; i < std::min(first + kTreesAtOnce, props_.trunks.size()); i++) {
+            const Props::Trunk& trunk = props_.trunks[i];
+            land_ && !trunk.lower ? grow_roots(trunk) : grow_trunk(trunk);
+        }
+    } else if (stage == last + 1) {
         for (const GrassEdge& edge : edges_) grow_cliff(edge);
+        for (const Props::Coping& coping : props_.copings) hang_ivy(coping);
     } else {
         return false;
     }
     return true;
 }
 
+// What grows in a forest asks where the roots of its trees lie. They need more than one step to grow themselves, and the first question about each of their
+// variants takes longer than all others. False if everything is known about them.
+bool MeadowBuilder::find_next_roots() {
+    for (const Props::Trunk& trunk : props_.trunks) {
+        const uint32_t variant = 1u << trunk.wood;
+        if (!land_ || trunk.lower || (known_roots_ & variant)) continue;
+        if (WoodStock::all().grow(trunk.wood, {})) return true;
+        wood_over(trunk.wood, trunk.turned, 0, 0);
+        known_roots_ |= variant;
+        return true;
+    }
+    return false;
+}
+
 void MeadowBuilder::grow_tile(int column, int row) {
+    if (row >= props_.height) return grow_wood(column, row);
     const Ground& here = ground(column, row);
     const GrowthLine* const line = line_of(here.grows);
     const double left = props_.x + column * kTile, top = props_.y + row * kTile;
@@ -165,6 +192,7 @@ void MeadowBuilder::grow_tile(int column, int row) {
         grow_wayside(column, row);
         return;
     }
+    if (land_ && !here.lower) return grow_wood(column, row);
     if (!here.grass && !line) return;
     planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0, to_path_[index(column, row)] < 1.5 * kTile);
     if (line && !beside) grow_edge(*line, left, top);
@@ -268,8 +296,10 @@ void MeadowBuilder::grow_cliff(const GrassEdge& edge) {
     const Own place(edge.x0 + edge.x1, edge.y0 + edge.y1);
     // Over the village the turf is short and dark, and only here and there some of it stands higher.
     const double light = wayside_.still ? 0.42 : 1;
+    if (length < 1 && RakedLeaves::lie_at(props_, edge.x0, edge.y0)) return;
     if (length < 1 && wayside_.still) {
         if (place(0) < 0.20) planter_.add_blades(edge.x0 + (place(1) - 0.5) * 7, edge.y0 + (place(2) - 0.5) * 7, place.between(12, 2.0, 3.4), light);
+        grow_on_turf(props_.season, planter_, edge.x0, edge.y0);
         return;
     }
     if (length < 1) {

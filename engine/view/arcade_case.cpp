@@ -22,6 +22,7 @@ void Case::begin(Joinery& make, const Paint& paint) const {
     boards(make, paint);
     make.foot((left + right) / 2, back / 2, (right - left) / 2 + 1.2, 1 - back / 2);
     make.back(left, right, back, line(make).front().y);
+    make.vents((left + right) / 2, back, line(make).front().y - 5);
 }
 
 void Case::end(Joinery& make, const Paint& paint) const {
@@ -56,6 +57,10 @@ Modeller add_screen(Joinery& make, const Case& around, const Dot& over, const Do
     }
     Joinery::show(screen, picture, {aside, above, wide - aside, high - above}, 0.2, bulge, make.scene() < 0 ? pixel(picture.left, picture.top, kFire) : running(picture));
     return screen;
+}
+
+void add_face(Modeller& to, const Vector& a, const Vector& b, const Vector& c, const Vector& d, const Paint& paint) {
+    to.surface(1, 1, paint, [&](double across, double below) { return below < 0.5 ? across < 0.5 ? a : b : across < 0.5 ? c : d; });
 }
 
 void add_strip(Joinery& make, const Case& around, const Dot& top, const Dot& foot, const Picture& part, int look) {

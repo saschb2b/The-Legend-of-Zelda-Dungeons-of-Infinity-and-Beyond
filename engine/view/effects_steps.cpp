@@ -43,20 +43,21 @@ bool Effects::watch_player(Sight& sight) {
     }
     if (doing == kIsShocked) shock_player(sight);
     wade(sight);
-    player_ = sight;
+    player().sight = sight;
     return true;
 }
 
 // What happens to the player is seen even while he blinks and is not drawn.
-void Effects::follow_player(Instance* link) {
-    const int doing = link ? read_whole(link->find(known_.state), 0) : 0, before = player_does_;
-    player_does_ = doing;
-    if (!link || player_.id != link->id || doing == before) return;
-    player_.instance = link;
-    const Particle foot = at(player_, link->x, player_.foot);
+void Effects::follow_player(Instance* link, Player& player) {
+    const int doing = link ? read_whole(link->find(known_.state), 0) : 0, before = player.does;
+    player.does = doing;
+    player.facing = link ? read_whole(link->find(known_.facing), 0) : 0;
+    const Trace& sight = player.sight;
+    if (!link || sight.id != link->id || doing == before) return;
+    const Particle foot = at(sight, link->x, sight.foot);
     if (doing == kIsHurt) {
         constexpr Colour kPain{1.25f, 0.46f, 0.36f};
-        Particle middle = over(player_, link->x, player_.foot, 9);
+        Particle middle = over(sight, link->x, sight.foot, 9);
         middle.depth.row = 6;
         add_flash(middle, 13, 7, kPain, 0.28f);  // he blinks away in these pictures, so a strong one would lie there like a fire
         add_sparks(middle, 9, 1.8f, {1.25f, 0.80f, 0.52f});
@@ -66,7 +67,6 @@ void Effects::follow_player(Instance* link) {
     } else if (doing == kFalls) {
         stir_up(foot, 5, 9, 1.6f, 0.36f);
     }
-    player_.instance = nullptr;
 }
 
 // A heavy block grinds over the floor and pushes the dust before it.

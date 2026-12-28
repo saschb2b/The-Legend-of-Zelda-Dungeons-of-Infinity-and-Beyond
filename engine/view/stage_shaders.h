@@ -6,8 +6,9 @@ namespace beyond {
 // Light in the air or on the floor (stage.h, Glow).
 constexpr const char* kGlowFragment = R"(
 varying vec2 place;
-uniform vec4 Kind;      // which of them, the time, how far a ring is empty, whether a hole has a grate, whether somebody holds up what the rays
-                        // come from (1) or it is free (2), and whether a carpet lies aside or how wide a shaft or a rise is for its height
+uniform vec4 Kind;      // which of them, the time, how far a ring is empty, whether a hole has a grate, how much further up a rise begins, whether somebody
+                        // holds up what the rays come from (1) or it is free (2), or how much of a carpet's width its opening is, and whether that lies aside, how
+                        // wide a shaft or a rise is for its height, or how far below the middle of rays the floor is
 uniform vec3 Shine;
 uniform vec2 Cast;      // for a carpet: how much of each of the two shadows is of its own light. In the best qualities every lamp has shadows of its own (fire_shadows.h):
 uniform vec4 CastBy;    // which of four it is,
@@ -50,7 +51,7 @@ void main() {
         much = smoothstep(Kind.z, mix(Kind.z, 1.0, 0.7), far) * edge(mix(Kind.z, 1.0, 0.7), 1.0, far);
     } else if (Kind.x < 2.5) {
         // Its edges get softer the further it falls.
-        float wide = mix(0.30, 0.74, place.y), soft = mix(0.09, 0.26, place.y);
+        float wide = mix(Kind.z, 0.74, place.y), soft = mix(0.09, 0.26, place.y);
         much = edge(wide - soft, wide + soft, abs(way.x)) * up * up * smoothstep(0.0, 0.05, place.y) * (1.0 + 0.7 * exp(place.y * -7.0));
         vec2 there = Kind.w > 0.5 ? place.yx : place;
         if (Cast.x + Cast.y > 0.0) much *= 1.0 - min(dot(texture2D(Shadow, OnFloor.xy + there * OnFloor.zw).gb, Cast) * 1.2, 1.0);
@@ -69,7 +70,7 @@ void main() {
         much = round * round * streaks;
         // Its foot is a round place on the floor.
         much *= falls ? smoothstep(-0.02, 0.16 + 0.40 * Kind.w, up + 0.04 * round - 0.42 * Kind.w * side * side) * edge(0.25, 1.0, up)
-                      : smoothstep(-0.03, 0.05 + 0.22 * Kind.w, up + 0.03 * round - 0.12 * Kind.w * side * side) * (1.0 - up) * (1.0 - up) * (1.0 + 0.3 * Kind.w);
+                      : smoothstep(Kind.z - 0.03, Kind.z + 0.05 + 0.22 * Kind.w, up + 0.03 * round - 0.12 * Kind.w * side * side) * (1.0 - up) * (1.0 - up) * (1.0 + 0.3 * Kind.w);
     } else if (Kind.x < 6.5) {
         float turn = atan(way.y, way.x) * 0.1591549 + 0.5;
         float broad = rays(fract(turn + Kind.y * 0.00035), far, 19.0, 3.0, 0.0), thin = rays(fract(turn - Kind.y * 0.0002), far * 0.72, 11.0, 57.0, 0.022);
@@ -79,7 +80,7 @@ void main() {
         vec3 pale = mix(shine, vec3(max(shine.r, max(shine.g, shine.b))), 0.45);
         shine = (shine * (0.75 * broad) + pale * ((0.9 - 0.65 * is_free) * thin)) * (smoothstep(0.03 + 0.09 * is_free, 0.16 + 0.44 * is_free, far) * (1.0 - 0.80 * holder))
               + pale * (exp(far * far * -42.0) * (1.0 - 0.75 * holder) * (1.0 - is_free));
-        much = 1.0;
+        much = edge(Kind.w - 0.22, Kind.w, way.y);
     } else if (Kind.x < 7.5) {
         much = (exp(far * far * -60.0) + 0.26 * exp(far * far * -8.0)) * edge(0.75, 1.0, far);
     } else if (Kind.x < 8.5) {

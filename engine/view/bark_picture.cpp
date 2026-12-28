@@ -156,4 +156,13 @@ void make_bark(Pixels& picture, int part) {
     }
 }
 
+Pixels make_small_bark(const Pixels& bark) {
+    Pixels small{bark.width / 2, bark.height / 2, std::vector<uint8_t>(bark.rgba.size() / 4)};
+    for (size_t i = 0; i < small.rgba.size(); i++) {
+        const size_t wide = static_cast<size_t>(small.width) * 4, first = i / wide * wide * 4 + (i % wide / 4 * 8 + i % 4), below = static_cast<size_t>(bark.width) * 4;
+        small.rgba[i] = static_cast<uint8_t>((bark.rgba[first] + bark.rgba[first + 4] + bark.rgba[first + below] + bark.rgba[first + below + 4] + 2) / 4);
+    }
+    return small;
+}
+
 }  // namespace beyond

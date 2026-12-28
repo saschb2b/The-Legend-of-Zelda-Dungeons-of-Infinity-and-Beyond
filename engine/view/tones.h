@@ -33,6 +33,7 @@ Tone tone_of_the_arcade();  // cold, and full of colour
 Tone plain_tone();        // everything keeps its colours, like in the night before the castle
 
 Colour toned(const Tone& tone, const Colour& colour, Matter::Kind matter = Matter::kStone);
+Colour toned(const Tone& tone, const Colour& colour, const Family& family);
 // What that has to be in such a light: near a flame stone is warm in every area, and in cool light clay stays clay.
 Colour warmed(const Tone& tone, const Colour& colour, const Colour& light, Matter::Kind matter = Matter::kStone);
 

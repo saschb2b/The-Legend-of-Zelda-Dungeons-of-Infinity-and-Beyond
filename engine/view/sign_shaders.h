@@ -40,14 +40,16 @@ vec3 shining(float heat, float wet) {
     seen = mix(seen, pale, smoothstep(0.42, 0.66, heat));
     return mix(seen, mix(vec3(1.0), vec3(max(tint.r, max(tint.g, tint.b))), wet), smoothstep(0.74, 0.98, heat));
 }
-// Four points, thin like those of a cross, whose tips are the least hot. Or as plump as the leaves of a clover, bent like those of a pinwheel,
-// and white in a rim of its colour. How far outside of it this is, and how hot.
+// Four fine rays that run out of a white core. They are pale, with a breath of its colour, and each of them ends in nothing. Or as plump as the leaves of a
+// clover, bent like those of a pinwheel, and white in a rim of its colour. How far outside of it this is, and how hot.
+float ending = 1.0;     // what is left of a ray towards its end
 vec2 star(float size, float plump) {
     float bent = 0.7 * plump * length(on) / size, cosine = cos(bent), sine = sin(bent);
     vec2 way = abs(vec2(on.x * cosine + on.y * sine, on.y * cosine - on.x * sine));
     float along = max(way.x, way.y) / size, aside = min(way.x, way.y), ends = max(1.0 - along, 0.0);
-    float wide = size * mix(0.09 + 0.09 * ends, 0.60 * sqrt(ends), plump) * step(along, 1.0), deep = min(wide - aside, ends * size);
-    return vec2(max(aside - wide, (along - 1.0) * size), mix(0.10 + 0.95 * ends * ends, 0.20 + 0.56 * deep, plump));
+    float wide = size * mix(0.03 + 0.15 * ends * ends * ends, 0.60 * sqrt(ends), plump) * step(along, 1.0), deep = min(wide - aside, ends * size);
+    ending = mix(smoothstep(0.0, 0.62, ends), 1.0, min(plump * 4.0, 1.0));
+    return vec2(max(aside - wide, (along - 1.0) * size), mix(0.36 + 0.74 * ends, 0.20 + 0.56 * deep, plump));
 }
 // One that glows, the smaller the less, or one that is clear: its shell has the colour, it is deep inside, and the light stands in it.
 // A great one is white and has a rim, which is as wide for all of them.
@@ -98,7 +100,7 @@ vec2 skull(float size) {
 void main() {
     float which = how.x, size = how.z, wet = step(0.5, how.w) * step(abs(which - 1.0), 0.5);
     vec2 seen = which < 0.5 ? star(size, how.y) : which < 1.5 ? orb(size, how.y) : which < 2.5 ? burst(size, how.y) : which < 3.5 ? bolt(size) : which < 4.5 ? hoop(size, how.y, how.w) : skull(size);
-    float soft = 0.25 + 0.5 * Fine, inside = 1.0 - smoothstep(-soft, soft, seen.x), air = max(1.0 - max(seen.x, 0.0) * 0.5, 0.0);
+    float soft = 0.25 + 0.5 * Fine, inside = (1.0 - smoothstep(-soft, soft, seen.x)) * ending, air = max(1.0 - max(seen.x, 0.0) * 0.5, 0.0) * ending;
     air *= air * (1.0 - smoothstep(size, size + 2.0, max(abs(on.x), abs(on.y)) * 0.8)) * (1.0 - wet);
     // On a display with HDR a large one is calmer than a small one.
     vec3 light = brighter(shining(seen.y, wet), 1.45 - 0.10 * smoothstep(7.0, 12.0, size), smoothstep(0.50, 0.98, seen.y) * (1.0 - wet) * step(which, 4.5));

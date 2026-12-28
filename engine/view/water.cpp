@@ -72,6 +72,7 @@ const LiquidLook& look_of(Liquid liquid, int floor, bool outdoors) {
 }
 
 void Water::open(const Size& part) {
+    close();
     part_ = part;
     for (int i = 0; i < kCanvases; i++) canvases_[i] = graphics_.add_surface(width() / kCoarse[i], part_.height / kCoarse[i]);
 }
@@ -84,41 +85,84 @@ void Water::close() {
 }
 
 void Water::begin(const Atlas& atlas, uint32_t version) {
-    constexpr float kFar = 16;  // that the picture may move within the canvas
-    if (std::fabs(atlas.above.left - atlas_.above.left) > kFar || std::fabs(atlas.above.top - atlas_.above.top) > kFar || version != version_) stale_ = true;
+    constexpr SheetWay::Slack kSlack{16, 16};
+    constexpr float kSoon = 4;  // pictures before the camera has gone past the canvas. The parts of the next one need three, and one of these may have too much else to do
+    across_.go_to(atlas.above.left, kSlack);
+    down_.go_to(atlas.above.top, kSlack);
     if (graphics_.is_blank(canvases_[kShores])) stale_ = true, clear_ = false;
-    if (stale_) atlas_ = atlas;
+    // Mostly only a room far outside of it has changed.
+    if (version != version_ && rooms_in(ahead_.above) != rooms_there_) stale_ = true;
     version_ = version;
+    if (stale_ || is_past(ahead_)) done_ = 0;  // also where somebody has turned round
+    if (is_past(atlas_) && done_ == 0) stale_ = true;
+    begins_ = done_ == 0 && (stale_ || lasts() <= kSoon);
+    if (begins_) {
+        // From room to room the camera surely goes on, but whoever walks may turn round. Always at even places, as the picture itself (Atlas::look_at)
+        const auto begin = [](const SheetWay& way) { return way.begin(std::fabs(way.speed) > 3 ? 4 : 10); };
+        ahead_ = atlas;
+        ahead_.x = begin(across_);
+        ahead_.y = begin(down_);
+        ahead_.above = {ahead_.x, ahead_.y, ahead_.x + static_cast<float>(part_.width), ahead_.y + static_cast<float>(part_.height)};
+    }
     shapes_.clear();
     pond_ = {};
     plates_.clear();
+}
+
+void Water::see_shapes() const {
+    graphics_.set_view(ahead_.x, ahead_.y, static_cast<float>(part_.width), static_cast<float>(part_.height), {0, 0, part_.width, part_.height});
+}
+
+std::vector<int> Water::rooms_in(const Rectangle& part) const {
+    std::vector<int> rooms;
+    rooms_.each([&](const RoomModel& room) {
+        const Level::Room& place = room.place;
+        if (place.x < part.right && place.right() > part.left && place.y < part.bottom && place.bottom() > part.top) rooms.push_back(room.serial);
+    });
+    return rooms;
 }
 
 void Water::add_pond(bool upper, const Rectangle& place, Liquid liquid) { pond_ = {upper, place, liquid}; }
 
 void Water::add_plate(bool upper, const Rectangle& place) { plates_.push_back({upper, place, Liquid::kNone}); }
 
-void Water::draw() {
-    if (!stale_ && pond_ == drawn_pond_ && plates_ == drawn_plates_) return;
-    if (!stale_) {
-        // Only the next picture knows the tiles again.
-        stale_ = true;
-        return;
+void Water::draw(bool is_busy) {
+    if (stale_ || done_ > 0 || begins_) {
+        const int left = kParts - done_;
+        for (int due = stale_ || is_past(atlas_) ? left : parts_due(left, lasts(), is_busy); due > 0; due--) paint_part();
     }
-    stale_ = false;
-    drawn_pond_ = pond_;
-    drawn_plates_ = plates_;
-    const Parts parts = find_parts();
-    if (parts.none() && clear_) return;
-    clear_ = parts.none();
-    if (!clear_) draw_shapes();
+    // Only the next picture knows the tiles again.
+    stale_ = !(pond_ == drawn_pond_ && plates_ == drawn_plates_);
+}
+
+// The next one of the canvas that comes. With the last one it takes the place of the old canvas.
+void Water::paint_part() {
+    constexpr Canvas kFirst[kParts] = {kWideAcross, kSoftAcross, kShores}, kLast[kParts] = {kWide, kSoft, kShores};
+    if (done_ == 0) {
+        drawn_pond_ = pond_;
+        drawn_plates_ = plates_;
+        rooms_there_ = rooms_in(ahead_.above);
+        parts_ahead_ = find_parts();
+        if (parts_ahead_.any()) draw_shapes();
+    }
+    const int part = done_++;
+    const bool ends = done_ == kParts;
+    if (parts_ahead_.any() || (ends && !clear_)) draw_canvases(kFirst[part], kLast[part]);
+    if (!ends) return;
+    done_ = 0;
+    atlas_ = ahead_;
+    parts_ = parts_ahead_;
+    clear_ = parts_.none();
+}
+
+void Water::draw_canvases(Canvas first, Canvas last) {
     graphics_.set_filter(true);
     graphics_.set_blending(false);
     struct Pass { ShaderSet::Kind shader; Canvas from; bool across; };
     constexpr Pass kPasses[kCanvases] = {{}, {ShaderSet::kShoreWide, kShapes, true}, {ShaderSet::kShoreWide, kWideAcross, false},
                                          {ShaderSet::kShoreAcross, kShapes, true}, {ShaderSet::kShoreDown, kSoftAcross, false},
                                          {ShaderSet::kShore, kShapes, false}};
-    for (int i = clear_ ? kShores : kWideAcross; i <= kShores; i++) {
+    for (int i = first; i <= last; i++) {
         const Pass& pass = kPasses[i];
         const float step = i <= kWide ? static_cast<float>(kCoarse[kWide]) : 1;
         graphics_.set_target(canvases_[i]);
@@ -129,7 +173,7 @@ void Water::draw() {
             put_texture(graphics_, "Soft", canvases_[kSoft], Graphics::kFiltered);
             put_texture(graphics_, "Wide", canvases_[kWide], Graphics::kFiltered);
         }
-        draw_parts(parts, pass.from, static_cast<Canvas>(i));
+        draw_parts(pass.from, static_cast<Canvas>(i));
         graphics_.reset_target();
     }
     graphics_.set_shader(-1);
@@ -140,7 +184,7 @@ void Water::draw() {
 Water::Parts Water::find_parts() const {
     constexpr float kReach = 28;  // of the softest edge, in pixels of the canvas
     Parts parts;
-    const Rectangle& seen = atlas_.above;
+    const Rectangle& seen = ahead_.above;
     const float across = static_cast<float>(part_.width) / (seen.right - seen.left), down = static_cast<float>(part_.height) / (seen.bottom - seen.top);
     const auto part_of = [](float at) { return static_cast<int>(std::floor(at / kPart)); };
     const auto add = [&](Place place, const Rectangle& liquid) {
@@ -157,13 +201,26 @@ Water::Parts Water::find_parts() const {
     return parts;
 }
 
+bool Water::reaches(bool upper, double top, double bottom) const {
+    const Rectangle& seen = atlas_.above;
+    const double down = part_.height / static_cast<double>(seen.bottom - seen.top);
+    // Beyond its edges the canvas goes on as it is there.
+    const auto row_of = [&](double y) { return std::clamp(static_cast<int>(std::floor((y - static_cast<double>(seen.top)) * down / kPart)), 0, rows() - 1); };
+    for (int row = row_of(top), last = row_of(bottom); row <= last; row++) {
+        for (int column = 0; column < columns(); column++) {
+            if (parts_.test(number_of(upper ? kOnUpper : kOnLower, row, column))) return true;
+        }
+    }
+    return false;
+}
+
 // Those beside each other in one piece.
-void Water::draw_parts(const Parts& parts, Canvas from, Canvas to) {
+void Water::draw_parts(Canvas from, Canvas to) {
     const float size = static_cast<float>(kPart) / static_cast<float>(kCoarse[to]);
     const float high = static_cast<float>(part_.height) / static_cast<float>(kCoarse[to]), wide = size * static_cast<float>(columns() * kPlaces);
     for (int number = 0; number < kPlaces * rows(); number++) {
         const int place = number / rows(), row = number % rows();
-        const auto has = [&](int column) { return column < columns() && parts.test(number_of(place, row, column)); };
+        const auto has = [&](int column) { return column < columns() && parts_ahead_.test(number_of(place, row, column)); };
         for (int first = 0; first < columns(); first++) {
             if (!has(first)) continue;
             int last = first;
@@ -179,7 +236,7 @@ void Water::draw_parts(const Parts& parts, Canvas from, Canvas to) {
 void Water::draw_shapes() {
     graphics_.set_target(canvases_[kShapes]);
     graphics_.clear(0);
-    const Rectangle& seen = atlas_.above;
+    const Rectangle& seen = ahead_.above;
     for (int place = 0; place < kPlaces; place++) {
         graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
                            {place * part_.width, 0, part_.width, part_.height});
@@ -256,13 +313,12 @@ void Water::draw_lava(const Frame& frame) const {
     bool begun = false;
     rooms_.each([&](const RoomModel& room) {
         // The tilted camera sees more than the flat picture shows.
-        constexpr float kAbove = 40, kBelow = 40;
+        constexpr float kAbove = 56, kBelow = 40;
         const float left = frame.atlas.x, top = static_cast<float>(frame.camera.north()) - kAbove, bottom = static_cast<float>(frame.camera.south()) + kBelow;
         const Rectangle seen{std::max(room.lava.left, left), std::max(room.lava.top, top), std::min(room.lava.right, left + static_cast<float>(part_.width)),
                              std::min(room.lava.bottom, bottom)};
         if (seen.right <= seen.left || seen.bottom <= seen.top) return;
         if (!begun) {
-            graphics_.set_matrix(Graphics::kView, frame.camera.ground(kLowerFloor));
             graphics_.set_matrix(Graphics::kProjection, frame.camera.projection());
             graphics_.set_matrix(Graphics::kWorld, {});
             graphics_.set_filter(true);
@@ -276,6 +332,7 @@ void Water::draw_lava(const Frame& frame) const {
             put_texture(graphics_, "Water", canvas(), Graphics::kFiltered);
         }
         begun = true;
+        graphics_.set_matrix(Graphics::kView, frame.camera.ground(room.grid.pits.empty() ? kLowerFloor : kLavaFloor));
         put(graphics_, "Present", room.present);
         put_part(graphics_, frame.flat, seen, seen);
     });

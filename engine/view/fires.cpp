@@ -25,16 +25,16 @@ struct Shine {
     Burning::Kind burns;
 };
 constexpr Shine kShines[RoomFire::kKinds] = {
-    {{1.80f, 1.10f, 0.50f}, 100, 0.30f, 12, -4, Burning::kHearth},
+    {{1.80f, 1.10f, 0.50f}, 100, 0.30f, 6, -4, Burning::kHearth},
     {{1.20f, 0.56f, 0.21f}, 58, 0.18f, 9, 0, Burning::kStove},
     {{0.40f, 0.12f, 0.05f}, 34, 0.05f, 0, 9, Burning::kPlate},
     {{1.60f, 0.86f, 0.36f}, 78, 0.22f, 4, 12, Burning::kForge},
     {{1.26f, 0.78f, 0.36f}, 62, 0.28f, 3, 9, Burning::kCandle},
     {{0.96f, 0.44f, 0.15f}, 62, 0.16f, 0, 6, Burning::kKinds},
     {{2.10f, 1.05f, 0.40f}, 96, 0.30f, 0, 0, Burning::kLava},
-    {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, Burning::kKinds},
+    {{0.90f, 0.48f, 0.15f}, 54, 0.14f, 14, 0, Burning::kBehindGlass},
     {{0.60f, 0.54f, 0.43f}, 110, 0, 0, 60, Burning::kKinds},
-    {{1.20f, 0.62f, 0.20f}, 62, 0.16f, 14, 0, Burning::kKinds},
+    {{1.20f, 0.62f, 0.20f}, 62, 0.16f, 14, 0, Burning::kBehindGlass},
     {{0.84f, 0.54f, 0.09f}, 72, 0.10f, 0, -8, Burning::kBehindGlass},
 };
 
@@ -70,7 +70,7 @@ Lamp RoomFire::lamp(const Burning::Moment& now) const {
 
 std::vector<RoomFire> find_fires(const Props& props) {
     std::vector<RoomFire> fires;
-    for (const Props::Fire& fire : props.fires) fires.push_back({static_cast<RoomFire::Kind>(fire.kind), fire.lower, fire.x, fire.y, fire.z, fire.order});
+    for (const Props::Fire& fire : props.fires) fires.push_back({static_cast<RoomFire::Kind>(fire.kind), fire.lower, fire.x, fire.y, fire.z, fire.order, fire.sleeps});
     return fires;
 }
 
@@ -87,7 +87,9 @@ void light_by_lava(const Rectangle& lava, std::vector<RoomFire>& fires) {
 void light_by_windows(const Props& props, std::vector<RoomFire>& fires) {
     constexpr double kMiddle = 13;  // of the pane over the ground
     for (const House& house : find_houses(props)) {
-        for (const int across : house.windows) fires.push_back({props.evening ? RoomFire::kLitPane : RoomFire::kPane, house.lower, house.x + across, house.y + house.deep(), house.z + kMiddle, 0});
+        for (size_t i = 0; i < house.windows.size(); i++) {
+            fires.push_back({props.evening ? RoomFire::kLitPane : RoomFire::kPane, house.lower, house.x + house.windows[i], house.y + house.deep(), house.z + kMiddle * House::tall(), 0, house.sleeps(i)});
+        }
     }
 }
 

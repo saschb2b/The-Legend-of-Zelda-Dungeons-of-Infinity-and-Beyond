@@ -24,11 +24,15 @@ public:
             float x = 0, y = 0, z = 0;
             Colour colour;
             float strength = 1;
+            float u = 0, v = 0;  // for the shader of what runs
         };
         Point points[4];
         Particle::Depth depth;
         float covers = 0;  // how much of what is behind it is not seen. 0 is light alone
+        bool runs = false;  // sand or dust in a thread (threads.h), which has a shader of its own
+        bool is_side = false;  // of a body that is closed: one only sees it from outside
     };
+    static constexpr double kSandBeats = 2, kDustBeats = 0.75;  // of such a thread in a step
 
     // Before a picture: finds out where everything is in it, and in which light. `shown` are particles, too, but only of this picture.
     void begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown, const std::vector<Piece>& pieces, const Water* water = nullptr);
@@ -41,11 +45,14 @@ public:
     void draw(const Frame& frame, double until);
 
 private:
-    enum Kind : uint8_t { kSoft, kHard, kPlain, kSign };  // plain ones are drawn without a shader, and signs with their own
+    enum Kind : uint8_t { kSoft, kHard, kRunning, kPlain, kSign };  // plain ones are drawn without a shader, and threads and signs with their own
     struct Quad {
         int part = 0;      // of the picture, see part_of
         float row = 0;
         Kind kind = kPlain;
+        float far = 0;     // from an eye that goes around the player, for which `row` is the way back from there
+        bool lies = false; // the part of one that the floor would hide from that eye
+        float floor = 0;   // and how high that is
         Vertex corners[4];
     };
     struct FloorQuad {
@@ -65,19 +72,23 @@ private:
     void add_streak(const Particle& particle, float x, float y, float half, uint32_t colour);
     void add_shade(const Particle& particle);
     Quad& add_quad(const Particle& particle, Kind kind);
+    void lay_down(const Particle& particle);
     uint32_t colour_of(const Particle& particle, float part) const;
-    void find_player();
+    void find_players();
     float lets_him_be_seen(const Particle& particle, float x, float y, float half) const;
     static uint32_t packed(const Colour& colour, float alpha);
     void use_shader(const Frame& frame, Kind kind);
+    void draw_lying(const Frame& frame, Kind kind, size_t last);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const Frame* frame_ = nullptr;   // while begin() runs
-    struct {
-        float x = 0, y = 0, half = 0;  // the player in the picture. 0: he is not there
-        double row = 0;
-    } player_;
+    struct Player {
+        float x = 0, y = 0, half = 0;  // in the picture
+        double row = 0, far = 0;
+    };
+    std::vector<Player> players_;    // those who are there
+    float far_ = 0;                  // of the one that is added now
     int plain_ = 0;                  // the texture with a white pixel, and where that is
     float u_ = 0, v_ = 0;
     std::vector<Quad> quads_;

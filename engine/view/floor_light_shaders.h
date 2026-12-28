@@ -16,11 +16,27 @@ float kept_until(float high, float covered, float climbs) { return min(high, 5.0
 // For bodies, at a place on the canvas of the shadows. Below these lies what of the light of each lamp does not arrive (Shadows::add_walls).
 constexpr const char* kKeptFromBody = R"(
 uniform float KeptHere;     // how much of it counts: 0 where it is not known for the floor below, and never all, because some light gets around a body from all sides
-void find_kept(vec2 on, float high) {
+#ifdef BEST
+#define PAIRS 4
+#else
+#define PAIRS 2
+#endif
+// That canvas has one number for a place, up to which height it is dark. So on a bed or a table the edge of a shadow would be hard and ragged, however soft it is on the floor
+// beside them. Some places around are asked instead, up to two or three pixels of the room away. `pixel` is one of these on the canvas.
+vec4 kept_around(vec2 on, vec2 pixel, float high) {
+    vec2 way = vec2(0.5, 1.3);
+    vec4 all = vec4(0.0);
+    for (int i = 0; i < PAIRS; i++) {
+        all += kept_there(texture2D(Shadow, on + way * pixel), high) + kept_there(texture2D(Shadow, on - way * pixel), high);
+        way = 1.3 * vec2(0.38 * way.x - 0.92 * way.y, 0.92 * way.x + 0.38 * way.y);
+    }
+    return all / float(2 * PAIRS);
+}
+void find_kept(vec2 on, vec2 pixel, float high) {
     if (KeptHere <= 0.0) return;
     on = vec2(on.x * 0.5, 0.2666667 + on.y * 0.5);
-    kept_first = kept_there(texture2D(Shadow, on), high) * KeptHere;
-    if (LampColour[4].a > 0.0) kept_second = kept_there(texture2D(Shadow, vec2(on.x + 0.5, on.y)), high) * KeptHere;
+    kept_first = kept_around(on, pixel, high) * KeptHere;
+    if (LampColour[4].a > 0.0) kept_second = kept_around(vec2(on.x + 0.5, on.y), pixel, high) * KeptHere;
 }
 )";
 // And for the corners of what grows
@@ -54,7 +70,7 @@ void find_kept(vec3 at, float high) {
 // What of the light from windows arrives on a floor. A canvas that is so coarse needs none of its pattern.
 constexpr const char* kFromWindows = R"(
 #ifdef FULL
-vec3 from_windows(vec3 at, vec4 dark) { return sun_at(at, 2.5) * (1.0 - 0.92 * dark.a); }
+vec3 from_windows(vec3 at, vec4 dark) { return sun_at(at, 2.5) * (comes_in(at.xy, 0.0) * (1.0 - 0.92 * Settled * dark.a)); }
 #else
 vec3 from_windows(vec3 at, vec4 dark) { return sun_of(dark); }
 #endif
@@ -67,10 +83,11 @@ uniform sampler2D Shade;        // the canvas of the shadows, where that has the
 uniform sampler2D Kept;         // that of what stands before the lamps,
 uniform sampler2D Walls;        // and the map of the walls
 uniform vec4 Flat, Canvas;
+uniform vec2 FlatSize;
 uniform vec4 OnFloor, OnKept, OnMap;  // where a place in the room is on each of them. The first two numbers of the last one are taken away before
 uniform vec3 Floor;             // its height, whether it is the lower one, and how far the pictures of the last four lamps lie from the first
 vec3 flat_at(vec2 aside) {
-    vec2 at = clamp(place + aside - Flat.xy, vec2(0.5), vec2(351.5, 303.5)) + Flat.zw;
+    vec2 at = clamp(place + aside - Flat.xy, vec2(0.5), FlatSize) + Flat.zw;
     vec4 pixel = texture2D(gm_BaseTexture, at * Canvas.xy);
     return pixel.rgb * pixel.a;
 }
@@ -95,12 +112,13 @@ void main() {
 }
 )";
 
-// A leaf or a twig in the shadow of a tree (boughs.h), drawn with kTouchVertex. Its edge is as soft as a pixel of the canvas, so that it can sway.
+// A leaf or a twig in the shadow of a tree (bough_grower.h), drawn with kTouchVertex. Its edge is as soft as a pixel of the canvas, so that it can sway.
 constexpr const char* kBoughFragment = R"(
-varying vec4 touch;             // along it and across it, from -1 to 1
+varying vec4 touch;             // along it and across it, from -1 to 1, how far it is to the side of the light before which it hangs (leaf_shade.h), and how wide its edge is
 uniform float Much;
 void main() {
-    gl_FragColor = vec4(0.0, 0.0, 0.0, Much * smoothstep(0.0, 0.60, 1.0 - touch.x * touch.x - abs(touch.y)));
+    float inside = clamp((touch.z - 0.5) * 16.0, 0.0, 1.0);
+    gl_FragColor = vec4(0.0, 0.0, 0.0, Much * inside * smoothstep(0.0, touch.w, 1.0 - touch.x * touch.x - abs(touch.y)));
 }
 )";
 
@@ -109,7 +127,8 @@ void main() {
 constexpr const char* kBetweenWalls = R"(
 #ifdef FULL
 vec4 kept_on(vec2 on, float second) { return texture2D(Shadow, vec2((on.x + second) * 0.5, 0.2666667 + on.y * 0.5)); }
-vec4 thrown_on(vec2 on) { return texture2D(Shadow, vec2(on.x * 0.25, 0.4 + on.y * 0.25)); }
+// A wall at the lower edge of the picture asks for the floor before it, which is no more on the canvas. So it gets the last row of its floor, and not what lies below that
+vec4 thrown_on(vec2 on) { return texture2D(Shadow, vec2(on.x * 0.25, 0.4 + clamp(on.y, 0.0018, 0.2648) * 0.25)); }
 #else
 uniform sampler2D Kept;
 uniform sampler2D Thrown;
@@ -136,10 +155,10 @@ void see_walls(vec2 on, vec2 before, float high) {
 )";
 
 // What comes back from everything that is lit (returned_light.h), on the canvas of the shadows beside what the floors throw back. `on` is a place on that, and the four
-// pictures there are for both floors: what is level, and what faces the east, the south and the west.
+// pictures there are for both floors: what is level, and what faces the east, the south and the west. Here, too, a wall may ask for a floor that is out of the picture.
 constexpr const char* kReturned = R"(
 vec3 returned_on(vec2 on, float face) {
-    return texture2D(Shadow, vec2(0.25 + (on.x - step(0.5, on.x) * 0.5 + face * 0.5) * 0.25, 0.4 + on.y * 0.25)).rgb * 2.0;
+    return texture2D(Shadow, vec2(0.25 + (on.x - step(0.5, on.x) * 0.5 + face * 0.5) * 0.25, 0.4 + clamp(on.y, 0.0018, 0.2648) * 0.25)).rgb * 2.0;
 }
 // What faces the north sees about what a floor sees, and less of it.
 float side_of(vec2 way) { return abs(way.x) < abs(way.y) ? 2.0 * step(0.0, way.y) : 2.0 - sign(way.x); }
@@ -148,7 +167,7 @@ float returned_up(float high) { return 1.0 - 0.6 * smoothstep(22.0, 34.0, high);
 float returned_level(float high) { return 1.0 - smoothstep(24.0, 33.0, high); }
 float lacking(vec3 back) { return 1.0 - clamp(brightness(back) / max(brightness(Taken.rgb), 0.01), 0.0, 1.0); }
 // Right over lava the air glows as well, so its light is there on black stone, too.
-const vec3 kHotAir = vec3(0.46, 0.18, 0.02);
+const vec3 kHotAir = vec3(0.46, 0.18, 0.02), kRedAir = vec3(0.50, 0.07, 0.02);
 )";
 
 // The same for the corners of what stands between walls, in the lighter qualities. A system may have no textures for them: there walls let all

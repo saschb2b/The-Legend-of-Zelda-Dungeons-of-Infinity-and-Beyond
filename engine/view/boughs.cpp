@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/bough_grower.h"
 #include "view/chance.h"
 #include "view/shader_tools.h"
 
@@ -15,66 +16,20 @@ constexpr float kReach = 96;                 // of the largest crown from its mi
 constexpr int kAcross = 168, kDown = 150;    // the cells of the world, of which each has one crown or none
 constexpr double kMany = 0.62;
 
-// Grows a crown as its shadow lies on the ground: boughs to all sides, twigs on them, and leaves on both.
-class Grower {
-public:
-    explicit Grower(std::vector<Corner>& corners) : corners_(corners) {}
+constexpr BoughGrower::Habit kOak{0.22f, 0.72f, 14, 28, 0.3f, 0.86f};
 
-    void crown() {
-        constexpr int kBoughs = 8;
-        const float turn = dice_.between(0, kAround);
-        for (int i = 0; i < kBoughs; i++) {
-            const float angle = turn + (static_cast<float>(i) + dice_.around(0, 0.28f)) * kAround / kBoughs;
-            // They stand at different heights, and the sun lays the higher ones further away.
-            const float high = dice_.between(-1, 1);
-            bough({9 * high, 3 * high}, angle, dice_.between(40, 62), 3.0f, true);
-        }
+// Boughs to all sides
+void grow_oak(BoughGrower& grower) {
+    constexpr int kBoughs = 8;
+    Dice& dice = grower.dice();
+    const float turn = dice.between(0, kAround);
+    for (int i = 0; i < kBoughs; i++) {
+        const float angle = turn + (static_cast<float>(i) + dice.around(0, 0.28f)) * kAround / kBoughs;
+        // They stand at different heights, and the sun lays the higher ones further away.
+        const float high = dice.between(-1, 1);
+        grower.bough({9 * high, 3 * high}, angle, dice.between(40, 62), 3.0f, true);
     }
-
-private:
-    struct Point {
-        float x, y;
-    };
-
-    void bough(Point at, float angle, float length, float thick, bool has_twigs) {
-        constexpr float kStep = 7;
-        const float bend = dice_.around(0, 0.05f);
-        int side = dice_.roll() < 0.5f ? -1 : 1;
-        for (float along = 0; along < length; along += kStep) {
-            const Point next{at.x + std::cos(angle) * kStep, at.y + std::sin(angle) * kStep};
-            const float left = 1 - along / length;
-            add({(at.x + next.x) / 2, (at.y + next.y) / 2}, angle, kStep * 0.9f, std::max(thick * left, 1.1f));
-            if (has_twigs && along > length * 0.22f && left > 0.18f && dice_.roll() < 0.72f) {
-                bough(next, angle + static_cast<float>(side) * dice_.between(0.55f, 0.95f), dice_.between(14, 28) * (0.6f + 0.6f * left), 1.6f, false);
-            }
-            // Leaves stand in pairs, but some are missing.
-            for (const int beside : {-1, 1}) {
-                if (along > length * (has_twigs ? 0.3f : 0.0f) && dice_.roll() < 0.86f) leaf(next, angle + static_cast<float>(beside) * dice_.between(0.6f, 1.15f));
-            }
-            at = next;
-            angle += bend + dice_.around(0, 0.07f);
-            side = -side;
-        }
-        leaf(at, angle);
-    }
-
-    void leaf(const Point& stem, float angle) {
-        const float half = dice_.between(5.4f, 7.4f), gap = half + 0.8f;
-        add({stem.x + std::cos(angle) * gap, stem.y + std::sin(angle) * gap}, angle, half, half * dice_.between(0.46f, 0.60f));
-    }
-
-    // Something pointed at both ends (kBoughFragment), half as long and half as wide as given.
-    void add(const Point& middle, float angle, float length, float wide) {
-        const float x = std::cos(angle), y = std::sin(angle);
-        constexpr float kCorners[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
-        for (const auto& [u, v] : kCorners) {
-            corners_.push_back({middle.x + x * u * length - y * v * wide, middle.y + y * u * length + x * v * wide, 0, 0xffffffff, u, v});
-        }
-    }
-
-    std::vector<Corner>& corners_;
-    Dice dice_;
-};
+}
 
 }  // namespace
 
@@ -105,11 +60,12 @@ float shade_of_crowns(float x, float y) {
 }
 
 void Boughs::open() {
+    if (mesh_) return;
     std::vector<Corner> corners;
-    Grower grower(corners);
+    BoughGrower grower(corners, kOak);
     for (int i = 0; i < kKinds; i++) {
         first_[i] = static_cast<uint32_t>(corners.size() / 4);
-        grower.crown();
+        grow_oak(grower);
     }
     first_[kKinds] = static_cast<uint32_t>(corners.size() / 4);
     mesh_ = graphics_.add_mesh(corners.data(), corners.size() / 4);

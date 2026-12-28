@@ -11,8 +11,8 @@ constexpr float kHalfRound = 3.14159265f;
 constexpr float kBlastFast = 4.5f, kSlamFast = 3;                  // pixels in a step: so fast they go through the room,
 constexpr float kBlastLasts = 11, kSlamLasts = 14;                 // and so many steps they last at a place,
 constexpr float kDrawnOut = 1.0f / 12;                              // a blast longer for each pixel that it has come
-constexpr float kBlastStrong = 3, kSlamStrong = 1.3f, kStrokeStrong = 1.8f, kRunStrong = 1.6f;
-constexpr float kNear = 52, kSlamFar = 88, kStrokeFar = 24, kPassFar = 27;  // so far they reach. Of a blast half as strong as in its middle
+constexpr float kBlastStrong = 3, kSlamStrong = 2.6f, kStrokeStrong = 2.2f, kRunStrong = 1.6f;
+constexpr float kNear = 64, kSlamFar = 160, kStrokeFar = 28, kPassFar = 27;  // so far they reach. Of a blast half as strong as in its middle
 constexpr float kWalk = 1.5f;                                      // pixels in a step
 constexpr float kWake = 9, kStrokeLasts = 13;                      // steps
 

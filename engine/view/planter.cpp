@@ -4,10 +4,12 @@
 #include <cmath>
 
 #include "view/own_chance.h"
+#include "view/season_meadow.h"
 
 namespace beyond {
 
-Planter::Planter(double top, double height, bool snows) : broad_(11), top_(top), rows_(static_cast<int>(std::ceil(height / Meadow::kRow)) + 8), snows_(snows) {}
+Planter::Planter(double top, double height, bool snows, const Season& season)
+    : broad_(11), top_(top), rows_(static_cast<int>(std::ceil(height / Meadow::kRow)) + 8), snows_(snows), season_(season) {}
 
 void Planter::go_to(Meadow::Layer layer, double z, bool mirrored) {
     layer_ = layer;
@@ -38,8 +40,11 @@ bool Planter::looks_out(const MeadowCard& card) {
 void Planter::add(MeadowCard card) {
     if (snows_ && !looks_out(card)) return;
     if (snows_ && card.kind == MeadowCard::kBlades && card.number < 0.7) card.kind = MeadowCard::kStraw;
-    const int row = static_cast<int>(std::ceil((card.y - top_) / Meadow::kRow));
-    card.z = z_;
+    if (season_.kind != Season::kNone) turn_with(season_, card, layer_ == Meadow::kOnWalls);
+    // What lies flat begins at its northern edge, so all that stands on it comes later.
+    const double north = card.kind == MeadowCard::kLying && card.count >= MeadowCard::kRosette ? card.high / 2 : 0;
+    const int row = static_cast<int>(std::ceil((card.y - north - top_) / Meadow::kRow));
+    card.z = z_ + (land_ && layer_ == Meadow::kOnUpper ? static_cast<double>(land_->at(card.x - left_, card.y - top_).high) : 0);
     card.mirrored = mirrored_;
     cards_.push_back({layer_ * rows_ + std::clamp(row, 0, rows_ - 1), card});
 }
@@ -92,6 +97,15 @@ void Planter::add_tuft(double x, double y, double wide, int count, double high, 
     }
 }
 
+// A card with all of them would be one solid leaf at that size.
+void Planter::add_sprout(double x, double y, int count, double high, Grass grass) {
+    const Own own(x, y);
+    for (int i = 0; i < count; i++) {
+        const double side = count > 1 ? 2.0 * i / (count - 1) - 1 : 0, much = own(170 + i), long_as = high * (0.5 + 0.5 * much) * (1 - 0.3 * side * side);
+        add_blade(x + 0.45 * side + 0.35 * (much - 0.5), y + 0.7 * (own(180 + i) - 0.5), long_as, long_as * (0.55 * side + 0.5 * (own(190 + i) - 0.5)), own.between(200 + i, 0.17, 0.27), grass);
+    }
+}
+
 void Planter::add_flower(double x, double y, double high, double kind, double wide) {
     add_blade(x, y, high, 0, wide / 6);
     MeadowCard card;
@@ -103,6 +117,19 @@ void Planter::add_flower(double x, double y, double high, double kind, double wi
     // The same stem moves in the same way.
     card.number = Own(x, y)(130);
     card.hue = kind;
+    add(card);
+}
+
+void Planter::add_bloom(double x, double y, double high, MeadowCard::Bloom bloom, double wide) {
+    add_blade(x, y, high, 0, 0.42);
+    MeadowCard card;
+    card.kind = MeadowCard::kPetals;
+    card.count = bloom;
+    card.x = x;
+    card.y = y + 0.1;
+    card.wide = wide;
+    card.high = high;
+    card.number = Own(x, y)(130);  // as that of its stem
     add(card);
 }
 
@@ -161,17 +188,31 @@ void Planter::add_mushroom(double x, double y, double wide, double high, MeadowC
     add(card);
 }
 
-void Planter::add_fallen(double x, double y) {
+void Planter::add_fallen(double x, double y, bool only_leaves) {
     const Own own(x, y);
     MeadowCard card;
     card.kind = MeadowCard::kLying;
     card.x = x;
     card.y = y;
-    card.count = own(180) < 0.25 ? MeadowCard::kTwig : MeadowCard::kLeaf;
+    card.count = own(180) < 0.25 && !only_leaves ? MeadowCard::kTwig : MeadowCard::kLeaf;
     card.wide = own.between(181, 0.9, 1.4) * card.count;
     card.high = card.wide * (card.count == MeadowCard::kTwig ? 3 : 2.6);
     card.number = own(182);
     card.hue = own(183);
+    add(card);
+}
+
+void Planter::add_leaf(double x, double y, double hue) {
+    const Own own(x, y);
+    MeadowCard card;
+    card.kind = MeadowCard::kLying;
+    card.x = x;
+    card.y = y;
+    card.count = MeadowCard::kLeaf;
+    card.wide = own.between(181, 0.9, 1.4);
+    card.high = card.wide * 2.6;
+    card.number = own(182);
+    card.hue = hue;
     add(card);
 }
 
@@ -249,6 +290,36 @@ void Planter::add_stump(double x, double y, bool petals, bool has_wood) {
     card.high = 7;
     card.number = own(189);
     add(card);
+}
+
+bool Planter::has_body(const MeadowCard& card) {
+    return card.kind == MeadowCard::kLying && card.count == MeadowCard::kPebble && card.wide >= static_cast<double>(GroundForm::Pebble::kLeast) * MeadowCard::kAroundPebble;
+}
+
+std::vector<GroundForm::Pebble> Planter::pebbles(Meadow::Layer layer, double left) const {
+    std::vector<GroundForm::Pebble> all;
+    for (const Placed& placed : cards_) {
+        const MeadowCard& card = placed.card;
+        if (placed.slot / rows_ != layer || !has_body(card)) continue;
+        all.push_back({static_cast<float>(card.x - left), static_cast<float>(card.y - top_), static_cast<float>(card.wide / MeadowCard::kAroundPebble)});
+    }
+    return all;
+}
+
+void Planter::raise(Meadow::Layer layer, const GroundForm::Near& near, double left) {
+    constexpr double kEdge = 0.7;  // of half its width
+    for (Placed& placed : cards_) {
+        MeadowCard& card = placed.card;
+        if (placed.slot / rows_ != layer || has_body(card)) continue;
+        const double x = card.x - left, y = card.y - top_;
+        float high = near.at(x, y);
+        // A leaf or a mat lies on the edge of a stone and not half in it. Only a pebble lies beside that.
+        for (int way = 0; way < 4 && card.kind == MeadowCard::kLying && card.count != MeadowCard::kPebble; way++) {
+            const double off = (way % 2 ? 1 : -1) * kEdge * card.wide;
+            high = std::max(high, near.at(x + (way < 2 ? off : 0), y + (way < 2 ? 0 : off)));
+        }
+        card.z += static_cast<double>(high);
+    }
 }
 
 // --- In order --------------------------------------------------------------------------------------------------------

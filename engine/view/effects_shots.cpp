@@ -132,7 +132,35 @@ bool Effects::watch_arrow(Sight& sight) {
         add_chips(tip, 3, 0.8f, 1.2f, 0.9f, crumbs_of(tip));
         stir_up(tip, 3, 5, 1.3f, 0.34f);
     }
+    sight.middle = tip;
+    sight.held[0] = turn;
     return true;
+}
+
+// The game lets it stick for a second. Then it falls out of the wall in two halves.
+void Effects::leave_arrow(const Trace& sight) {
+    constexpr float kStuck = 2, kHalf = 3.3f;
+    constexpr Colour kShaft{0.66f, 0.66f, 0.72f}, kFeather{0.62f, 0.14f, 0.13f};
+    if (sight.picture < kStuck) return;
+    for (const bool is_point : {true, false}) {
+        Particle half = sight.middle;
+        half.shape = Particle::kShard;
+        half.seed = static_cast<uint8_t>(between(Particle::kSplinter, 63));
+        half.size = kHalf;
+        half.y += is_point ? 1.0f : 3.5f;
+        half.across = around(0, 0.35f);
+        half.down = is_point ? 0.15f : 0.45f;
+        half.up = is_point ? 0.2f : 0.7f;
+        half.weight = 0.16f;
+        half.bounce = 0.3f;
+        half.turn = between(0, 6.28f);
+        half.spin = around(0, 0.2f);
+        half.life = 200;
+        half.shades = 0.35f;
+        half.colour = half.last = is_point ? kShaft : kFeather;
+        half.stays = static_cast<uint8_t>((is_point ? GroundMark::kPoint : GroundMark::kFeathers) + 1);
+        add(half);
+    }
 }
 
 // Fire that circles around a block, in the colours of its kinds.

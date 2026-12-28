@@ -1,5 +1,6 @@
 // What has gathered on a floor where nobody walks: straw in the corners of a cell, leaves and chips of stone in a ruin, bones that look out of the
-// dust, shells. Each piece lies whole and flat on the ground, and is as quiet as that, so nobody takes it for something to pick up.
+// dust, shells. Each piece lies whole and flat on the ground, and is as quiet as that, so nobody takes it for something to pick up. So rubble has the
+// colour of the stone it lies on, and there is none near anything that one has to see: a hole, spikes, a switch, a door, the place before a chest.
 #pragma once
 
 #include <vector>

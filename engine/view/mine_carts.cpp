@@ -105,7 +105,6 @@ void add_load(const ModelSpace& space, bool is_fine, const Tub& tub, const Load&
             crystal.tip = load.tip;
             crystal.turned = 1.0 * (own(6) - 0.5);
             crystal.shoulder = 0.45;
-            crystal.spark = is_fine ? 0.55 : 0.7;
             // Its point stays above the tub.
             const double x = across * (wide - 1.6) + 0.8 * (own(0) - 0.5), y = down * (deep - 1.5) + 0.8 * (own(1) - 0.5);
             const double lean_x = std::clamp(across + 2.4 * (own(4) - 0.5), -wide - x, wide - x), lean_y = std::clamp(0.8 * down + 1.6 * own(5), -deep - y, deep - y);
@@ -116,7 +115,7 @@ void add_load(const ModelSpace& space, bool is_fine, const Tub& tub, const Load&
             add_crystal(heap, {kX + side * x, middle + y, tub.high - 1 + 1.4 * (1 - far * far)}, crystal);
             double nearest = -1e9;
             for (size_t face = first; face < corners.size(); face += 4) {
-                // The bright dot and the bright edge lie on its sides. They are the last of it.
+                // Its cut edge lies on its sides, and is the last of it.
                 const size_t sides = static_cast<size_t>(3 * (is_fine ? 3 : 2)), place = (face - first) / 4;
                 const double here = depth(face);
                 nearest = std::max(nearest, here);
@@ -184,12 +183,12 @@ void add_tub(Modeller& to, const Tub& tub, bool is_across, const MineCart& cart,
     to.cord(within(kThick), tub.high - 0.2, kThick, rim());
 }
 
-// And what lies before that: the front of its rim, with bright places where it is worn, and the wheels that look at us
+// And what lies before that: the front of its rim, with dents that stand out and catch the light, and the wheels that look at us
 void add_front_rim(Modeller& to, const Tub& tub, bool is_across, const MineCart& cart, int step) {
     const double y = tub.front - kThick, z = tub.high - 0.2, side = cart.reversed ? -1 : 1, wide = tub.right - kX - kRound;
     to.rod({{{tub.left + kRound, y, z}, kThick}, {{tub.right - kRound, y, z}, kThick}}, rim());
     for (const Dot& worn : {Dot{-0.86, -0.62}, {-0.28, 0.02}, {0.34, 0.72}}) {
-        to.rod({{{kX + side * worn.x * wide, y + 0.25, z + 0.3}, 0.2}, {{kX + side * (worn.x + worn.y) / 2 * wide, y + 0.3, z + 0.36}, 0.45}, {{kX + side * worn.y * wide, y + 0.25, z + 0.3}, 0.2}}, steel(Box::kQuartz));
+        to.rod({{{kX + side * worn.x * wide, y + 0.25, z + 0.3}, 0.2}, {{kX + side * (worn.x + worn.y) / 2 * wide, y + 0.3, z + 0.36}, 0.45}, {{kX + side * worn.y * wide, y + 0.25, z + 0.3}, 0.2}}, rim());
     }
     if (!is_across) return;
     for (const double x : {3.6, 12.4}) add_near_wheel(to.upright({x, tub.front - 0.1, kWheel}), kWheel, step);

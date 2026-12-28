@@ -18,7 +18,7 @@ struct GroundStyle {
         // Of stone, area by area
         kCastle, kRose, kCellar, kPrison, kDungeon, kWoven, kSewers, kDrains, kTiles, kRuins, kGreyRuins, kChevrons, kShells, kRock, kBasalt, kVeined, kMarble, kInlaid, kScales,
         // Of stone, in several of them
-        kPlates, kPavement, kCobbled, kSteps, kDoorstep, kPotPlate, kButton,
+        kPlates, kPavement, kCobbled, kSteps, kDoorstep, kSunken, kPotPlate, kButton,
         kBoards, kDunes, kGarden, kTrodden, kClay, kGravel, kSpikes, kRug, kRugHem,
         kArcade, kArcadeHem, kWaxed,   // the carpet in the hall of the arcade, and the stones around its stage
         // What the game lays there as a thing (ground_pieces.h)
@@ -52,6 +52,9 @@ struct GroundStyle {
         float broken = 1;              // how much of its sharp ones has broken off,
         float chipped = 0;             // and how many of the others have
         float lift = 0.1f, tilt = 0.012f;  // how much higher or lower it may lie, and how much it may lean on each pixel
+        float sunk = 0;                // How many have sunk by half a pixel to one since,
+        float astray = 0;              // how many of the others stand higher than their neighbours, lie lower or lean by themselves,
+        float waves = 0;               // and how high the long waves of the earth are on which all of them lie
         float slant = 0;               // so much all of them lean to the north, where each lies under the next one,
         float loose = 0;               // and so loose are those beside nothing
         float inlaid = 0;              // so much smaller are those that are drawn light, and the dark ones around them larger
@@ -68,14 +71,23 @@ struct GroundStyle {
         float rough = 0.05f;           // how uneven the top is,
         float wobble = 0.10f;          // and its outline
         float fold = 0;                // how much both of its halves fall off from a line through it
+        float faces = 0;               // how steeply those three fall off into which it has broken,
+        float cleft = 0;               // and how much darker it is right above the next ones, in the lower right
         float carved = 0;              // how high the lines of the drawing stand on it
         float frame = 0;               // so wide is the frame around it,
         bool notched = false;          // which has a small square in each corner and in the middle of each side,
         bool cornered = false;         // and lines that cut off its corners
         float ring = 0;                // so far from the edge a strip of the lighter ones is let into those that are drawn dark. It lies flush
         float thin = 0;                // so wide to both sides is the line that is cut in along the frame, in place of a frame that stands out
-        float cracked = 0;             // how many have a hairline that runs in from their edge
+        float cracked = 0;             // how many have a hairline that runs in from their edge,
+        float halved = 0;              // and how many it has broken in two, whose halves lean to each other
         float disc = 0;                // so large is a round part in its middle, which stands out a little
+        float rubbed = 0;              // so wide is the edge that feet and years have rubbed pale, on all sides alike
+        float silt = 0;                // so high stands what water has laid there (ground_silt.h),
+        float swells = 0;              // on long soft waves that are so high
+        float ribs = 0;                // so high the ribs that are drawn stand over the fields between them (ground_carving.h). Both are flat,
+        float lean = 0;                // and each plate of them leans that much, in pixels for each of its own, at most
+        float ridges = 0;              // so high is the grain of its rock: fine ridges, all of them one way (Grit::kGrain). Where one walks they are worn
     } shape;
 
     struct Tint {
@@ -93,8 +105,23 @@ struct GroundStyle {
         float edges = 0.10f, reach = 20;  // and how much darker along walls and in corners, over so many pixels
         float fields = 0, field = 56;  // how much the stones of one delivery differ from those of the next one, and how many pixels wide it lies
         float swapped = 0;             // how many single ones have been replaced since
+        float lit = 0;                 // how much lighter its upper left side is by itself, and darker the lower right one, as on a dome in the drawing
+        Paint line_of_light;           // and along the edge there
+        Paint hollow, line_of_shade;   // what lies between ribs, and in the furrows that are drawn darkest
+        float pale = 0;                // how much lighter a rubbed edge is. The smallest stones are all edge
+        float sorts = 0;               // how much the skin of one stone differs from that of another: smooth ones, and others full of pits
+        // Two other colours of its rock, as so many times its own red, green and blue (kin_of): the hue stays that of the drawing, and nothing gets lighter or darker.
+        Paint kin[2];
+        float apart = 0;               // so much of one of them a single stone may have,
+        float stained = 0;             // and so much all of the floor in soft patches that do not care about joints,
+        bool veined = false;           // or in veins
+        // What comes from everywhere comes from the upper left a little more. The lighter qualities show with that how high something is. In the full one lamps do it, so
+        // far from one a floor would look flat: 1 gives it as much as those have.
+        float above = 0;
     } tint;
     float gloss = 0.5f, polish = 0.3f; // how much it shines, and how much more where one walks,
+    float crests = 0;                  // and how much the crests of its ridges do, but only here and there
+    float glints = 0;                  // how much a chipped edge does, on a few of its stones,
     float open = 0;                    // and so much of that anywhere in the open middle of a room, away from its walls
     // What a floor that is smooth shows of what is above it (polish_shaders.h). 1 is all of it, as a mirror does
     struct Carries {
@@ -113,6 +140,8 @@ struct GroundStyle {
         bool full = true;              // of dust where one walks
         float metal = 0;
         float gloss = 0.05f;           // of one that is full and no metal
+        float crumbs = 0;              // how many bits of stone lie in it where nobody walks,
+        float fills = 0.55f;           // so much of its depth where one walks. Between low domes hardly any: dust that lies higher than their edges is a bright wire beside each
     } joint;
 
     // What creeps out of joints over the stones, in patches: moss, slime, dust.
@@ -127,13 +156,32 @@ struct GroundStyle {
     } cover;
 
     // What lies about where nobody walks (ground_litter.h).
-    enum What : uint8_t { kBare, kStraw, kLeaf, kChip, kBone, kShell, kOre, kRoot };
+    enum What : uint8_t { kBare, kStraw, kLeaf, kChip, kBone, kShell, kTwig, kRoot };
     struct Litter {
         What what = kBare;
         float often = 0;               // how surely some of it lies at a place in a corner,
         int many = 1;                  // and how many pieces lie together there, at most
     } litter[2];
     float roots = 0;                   // how often one comes out of the foot of a wall
+    float rubble = 0;                  // and a chip of the same stone lies by itself where nobody walks
+    float crumbs = 0;                  // how much of what a wall has lost lies at its foot, on a border too,
+    Paint crumb;                       // and what colour that has
+    float sooty = 0;                   // how black it is below a torch on the wall
+    // What has gathered on all of it since nobody sweeps. How much lies at a place says one function, which also knows how much a foot takes away there
+    // (RoomModels::dust_at).
+    struct Dust {
+        float edge = 0, open = 0;      // from 0 to 1: how much there is right at the foot of a wall, and where none is near,
+        float fades = 1 / 26.0f;       // how much less for each pixel in between,
+        float patchy = 0;              // and how much that differs from place to place
+        Paint colour = 0x968f83;       // pale and dry, whatever it lies on
+        float dry = 0;                 // how much of it lies only on what stands out, because it is damp in the hollows. There a film of it has softened what is carved
+        float swept = 0.75f;           // how much of it feet have taken away where one walks from door to door,
+        float veil = 0;                // and how much lighter that film makes the hollows
+        bool any() const { return edge > 0 || open > 0; }
+        float at(float nearby, float blotch, float walked) const {
+            return unit((open + (edge - open) * square(unit(1 - nearby * fades))) * (1 + patchy * blotch)) * (1 - swept * walked);
+        }
+    } dust;
 
     // Ground without any stones.
     struct Earth {
@@ -155,8 +203,18 @@ struct GroundStyle {
     float pools = 0;                   // how much of it stands in hollows,
     float trickle = 0;                 // and how much runs along the walls
     float verge = 0;                   // so wide is a row of light stones where the floor ends over nothing
+    float track = 0;                   // how smooth the raised sides of stones are where something large has crawled for years, and how full of powder the joints (ground_track.h)
     bool outdoors = false;             // the stones lie in earth
     bool sandy = false;                // sand has been blown over it
+    // For an eye close to the ground it gets a body (ground_bodies.h). In pixels:
+    struct Near {
+        float high = 0;                // how high its stones stand out of the earth,
+        float varies = 0;              // how differently, as a part of that,
+        float leans = 1;               // how many times as much they lean there,
+        float heaps = 0;               // and how high the earth lies between them
+        bool outdoors = false;         // Only there. Indoors it is still a painted floor.
+    } near;
+    bool has_body() const { return near.high > 0 || near.heaps > 0; }
     float keeps = 0;                   // how deep a foot sinks into what lies on it, from 0 to 1. Its print stays there
 };
 const GroundStyle& style_of(int kind);

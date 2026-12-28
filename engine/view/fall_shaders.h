@@ -42,6 +42,7 @@ uniform vec4 Size;
 uniform vec4 Deep;
 uniform vec4 Shallow;
 uniform vec4 Web;            // and how white its foam is. Where it is green it stays so in the light of a lamp
+uniform vec2 Left;           // on the way into another hall: of its light, and of itself
 uniform sampler2D Water;
 uniform vec4 OnWater;
 uniform float Dense;         // pixels of the target for one of the game
@@ -68,9 +69,10 @@ vec4 falling(float time, vec3 white, float green) {
     float gap = smoothstep(0.72, 1.0, aside), dense = (0.34 + 0.90 * far) * (0.45 + 0.85 * last.y) * (1.0 - gap), torn = 0.46 + 0.17 * thread + 0.62 * dense * (1.0 - last.x) * (1.0 - 0.45 * last.x);
     vec3 colour = Deep.rgb * (0.45 + 0.25 * green) + Shallow.rgb * ((0.45 - 0.25 * far) * (1.0 - last.x) + 0.10 * thread);
     colour = mix(colour, mix(pale, white, smoothstep(0.70, 1.02, torn)), smoothstep(0.58, 0.80, torn));
-    // At the edge it takes the light. Before that it is a brook with a bank.
-    float over = on.y - 2.6 + high * 0.85, side = min(on.x, Size.x - on.x), bank = side - 2.5 - sin(on.y * 0.21) + 6.0 * smoothstep(-7.0, 0.0, on.y), upper = 1.0 - smoothstep(-2.0, 1.0, over);
-    vec3 calm = mix(vec3(0.16, 0.13, 0.08) * (1.0 - 0.7 * green), mix(Shallow.rgb * 0.6, Deep.rgb, smoothstep(0.0, 9.0, bank)) * (0.95 + 0.20 * thread), smoothstep(-0.4, 1.2, bank));
+    // At the edge it takes the light. Before that it is a brook with a bank, and in the mines it is smooth and pale and fills what is laid out for it.
+    float over = on.y - 2.6 + high * 0.85, side = min(on.x, Size.x - on.x), bank = side + (1.0 - green) * (6.0 * smoothstep(-7.0, 0.0, on.y) - 2.5 - sin(on.y * 0.21)), upper = 1.0 - smoothstep(-2.0, 1.0, over);
+    vec3 calm = mix(mix(Shallow.rgb * 0.6, Deep.rgb, smoothstep(0.0, 9.0, bank)), Shallow.rgb * vec3(1.30, 1.10, 1.10), 0.75 * green) * (0.95 + 0.20 * thread);
+    calm = mix(vec3(0.16, 0.13, 0.08) * (1.0 - 0.7 * green), calm, smoothstep(-0.4, 1.2, bank));
     colour = mix(colour, Shallow.rgb * (0.9 + 0.2 * thread), 0.8 * (1.0 - smoothstep(0.0, 7.0, over)));
     colour = mix(colour, mix(pale, white, smoothstep(0.0, 0.8, thread)), (0.70 + 0.30 * thread) * (1.0 - smoothstep(0.4, 1.8, abs(over - 0.4))));
     return vec4(mix(colour, calm, upper), mix(smoothstep(-0.6, 0.6, side + (1.0 + 2.0 * far) * thread), smoothstep(-2.6, -1.6, bank) * (1.0 - made.z * 2.0), upper));
@@ -101,12 +103,14 @@ float quick(float time, float fast, float far) {
     float off = abs(fract(made.x / 2.1) - 0.2 - 0.6 * dice) * 2.1, length = (0.8 + 2.4 * dice) * fast;
     return (1.0 - cut(0.17 + 0.12 * own, off, 1.0)) * cut(0.0, behind, 1.0) * max(1.0 - behind / length, 0.0) * step(0.50 - 0.25 * far, dice) * smoothstep(6.0, 16.0, on.y);
 }
-// Before it falls it is a brook with a bank: wet earth, stones that one sees through shallow water, and lines that are drawn to the edge.
+// Before it falls it is a brook with a bank: wet earth, stones that one sees through shallow water, and lines that are drawn to the edge. In the mines nobody sees
+// through it: it is smooth and pale, and from one side to the other it fills what is laid out for it.
 vec4 brook(vec4 stones, float line, float swell, float green) {
-    float side = on.x > Size.x * 0.5 ? 1.0 : 0.0, bank = mix(on.x, Size.x - on.x, side) - 3.5 - sin(on.y * 0.21 + side * 2.0) - 0.8 * sin(on.y * 0.53 + side) + 6.0 * smoothstep(-7.0, 0.0, on.y);
+    float side = on.x > Size.x * 0.5 ? 1.0 : 0.0, uneven = 6.0 * smoothstep(-7.0, 0.0, on.y) - 3.5 - sin(on.y * 0.21 + side * 2.0) - 0.8 * sin(on.y * 0.53 + side);
+    float bank = mix(on.x, Size.x - on.x, side) + (1.0 - green) * uneven;
     float deep = smoothstep(0.0, 14.0, bank);
     vec3 bed = mix(vec3(0.10, 0.11, 0.10), vec3(0.42, 0.40, 0.33), smoothstep(0.25, 0.80, 1.0 - stones.b) * (0.45 + 0.9 * stones.g)) * mix(vec3(0.9), Shallow.rgb * 1.6, 0.35 + 0.65 * deep);
-    vec3 calm = mix(bed, Deep.rgb * (0.85 + 0.15 * swell), 0.25 + 0.50 * deep);
+    vec3 calm = mix(mix(bed, Deep.rgb * (0.85 + 0.15 * swell), 0.25 + 0.50 * deep), Shallow.rgb * vec3(1.30, 1.10, 1.10) * (1.0 + 0.10 * swell), 0.85 * green);
     calm = mix(calm, Shallow.rgb * vec3(1.50, 1.40, 1.25), (0.25 + 0.50 * smoothstep(-30.0, 0.0, on.y)) * smoothstep(0.50, 0.82, line));
     calm = mix(vec3(0.16, 0.13, 0.08) * (1.0 - 0.7 * green), calm, smoothstep(-0.4, 1.2, bank));
     return vec4(calm, smoothstep(-2.6, -1.6, bank) * (1.0 - made.z * 2.0));
@@ -191,7 +195,7 @@ void main() {
     // into the dark, all others are as dark there as the water below them.
     float from_above = green * (0.22 + (made.z < 0.6 ? 1.05 * (1.0 - smoothstep(-8.0, Size.y * 1.05, on.y)) : 0.0));
     vec3 grey = vec3(dot(light, vec3(0.30, 0.59, 0.11)));
-    gl_FragColor = shown(shoulder(made_of.rgb * (mix(light, grey, 0.7 * green) + from_above) * mix(seen, vec3(1.0), green)), made_of.a);
+    gl_FragColor = shown(shoulder(made_of.rgb * (mix(light, grey, 0.7 * green) + from_above) * mix(seen, vec3(1.0), green)) * Left.x, made_of.a * Left.y);
 }
 )";
 

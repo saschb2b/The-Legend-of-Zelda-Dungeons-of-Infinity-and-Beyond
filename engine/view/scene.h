@@ -10,20 +10,30 @@
 
 #include "draw/graphics.h"
 #include "view/atlas.h"
+#include "view/broken_drawing.h"
+#include "view/broken_things.h"
 #include "view/solid_things.h"
 #include "view/camera.h"
 #include "view/door_drawing.h"
+#include "view/fairy_pool.h"
 #include "view/falls.h"
 #include "view/figure_page.h"
 #include "view/fireworks_drawing.h"
 #include "view/fitting.h"
+#include "view/follower.h"
 #include "view/glows.h"
+#include "view/ground_fog.h"
 #include "view/grove.h"
+#include "view/heroes.h"
+#include "view/hung_things.h"
+#include "view/afloat.h"
+#include "view/horizon.h"
 #include "view/light_map.h"
 #include "view/lighting.h"
 #include "view/effects.h"
 #include "view/look.h"
 #include "view/mirror.h"
+#include "view/near_ground.h"
 #include "view/paint_box.h"
 #include "view/particle_drawing.h"
 #include "view/plant_page.h"
@@ -40,6 +50,7 @@
 #include "view/stage.h"
 #include "view/stairwell.h"
 #include "view/standing.h"
+#include "view/thinning.h"
 #include "view/structure.h"
 #include "view/shafts.h"
 #include "view/sunbeams.h"
@@ -47,6 +58,7 @@
 #include "view/things.h"
 #include "view/tile_light.h"
 #include "view/trail.h"
+#include "view/wall_soot.h"
 #include "view/wall_things.h"
 #include "view/water.h"
 #include "view/tall_windows.h"
@@ -58,19 +70,31 @@ class Scene {
 public:
     static constexpr int kWidth = 256, kHeight = 224;  // what the game's camera shows of the room
 
-    Scene(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms);
+    Scene(Graphics& graphics, ShaderSet& shaders, const RoomModels& rooms);
 
-    // The canvases
+    // The canvases, and with them all that is painted for the rooms. As soon as the atlas shows more of the room or less only those have to be others that are
+    // as large as it: fit_flat() makes them, and every picture asks for that by itself.
     void open(Quality quality);
+    void fit_flat();
     void close();
-    void lay_anew() { graphics_.set_fleeting(flat_); }  // The flat pictures belong to one picture. The title keeps them
+    // The flat pictures belong to one picture. The title keeps them
+    void lay_anew() {
+        lays_anew_ = true;
+        graphics_.set_fleeting(flat_);
+    }
     // That of the finished scene, after the camera has been told how much it shows. At any time, everything else stays as it is.
-    void set_size(const Size& size);
+    // `around`: for an eye that goes around the player (TiltedCamera::Follow), for which it needs depths.
+    void set_size(const Size& size, bool around = false);
     const Size& size() const { return size_; }
+    int depths() const { return depths_; }  // the texture with these, or 0
     Skins& skins() { return structure_.skins(); }  // for the workshop, and so are
     ShadeMaps& shades() { return shades_; }        // the shadows of what stands still, and
     PlantPage& plants() { return plants_; }        // the pictures of plants, which only the lighter qualities have,
     ReturnedLight& returned() { return returned_; }  // and what comes back from the walls and floors
+    NearGround& near_ground() { return near_ground_; }
+    Structure& structure() { return structure_; }  // for what the rooms remember (remembered.h), on their floors
+    WallSoot& soot() { return soot_; }             // and on their walls,
+    HungThings& hung() { return hung_things_; }    // and for what goes by the things that hang on their walls
     void draw_plants_for(bool rain);               // This night or day is what those are for, on the present floor.
     const ShadeMaps& shades() const { return shades_; }
     const Shadows& shadows() const { return shadows_; }  // of what moves,
@@ -82,6 +106,13 @@ public:
     void see_plants_from(const PlantSight& sight) { plants_.look_from(sight); }
 
     TiltedCamera camera;
+    double opens = 0;  // of what stands between the eye and the player, for one that is in a wall (Follower::in_wall)
+    double around_x = 0, around_y = 0;  // where he is, or whatever else that eye goes around,
+    double around_z = 0;                // and how high the floor is on which that stands
+    Follower::Way passage;              // the way through a door on which it is
+    Dodging::Walk walk;                 // how he goes on there
+    double dodges() const { return thinning_.dodging.degrees(); }  // so far that eye had to go to the right to see him better, in the last picture
+    bool is_behind_wall(double x, double y) const;  // for it, of the room (near_walls.h) or of a house
     Atlas atlas;
     Roofs roofs;  // these two want to see some of the game's tile maps
     Water water;
@@ -91,14 +122,21 @@ public:
     bool prepare(const Size& size);
     // Right after open(): what another scene in the same quality has painted for the same pictures does not have to be painted again.
     void learn(const Scene& other) { structure_.learn(other.structure_); }
+    // The grass that lies where this hero has walked, and his prints, as another one has seen them
+    void take_ways(const Scene& other, int hero);
+    void take_fog(const Scene& other) { ground_fog_.take_over(other.ground_fog_); }  // that lies on the ground there
     // At the beginning of a picture: what the game's camera sees, with this place in its upper left corner.
     void begin(double x, double y, int passed = 1);
+    // Instead of that for an eye that goes around the player, who is there. It sees this part of the room, and the flat pictures are so large.
+    void begin_around(const Rectangle& part, const Size& flat, double x, double y, double at_x, double at_y, int passed);
+    // Once that eye is where it belongs: through which door it goes behind him.
+    void look_through_doors() { doors_.walk(passage, camera.eye(), around_x, around_y, passed_); }
     // The flat pictures are drawn between these two, which set the canvas for them and take it back.
     void begin_flat(Atlas::Place place);
     void end_flat() { graphics_.reset_target(); }
     TileLight tile_light() const { return {graphics_, shaders_[ShaderSet::kTiles]}; }  // for the tiles of the game on them
     // Makes one of them empty again.
-    void clear_flat(Atlas::Place place);
+    void clear_flat(Atlas::Place place, const Rectangle& part);
     // What we have painted over what one walks on (ground_painter.h), right after the game has drawn everything that belongs to it.
     void lay_ground(bool upper);
     // Takes the black lines out of what one of its maps has just drawn on one of them (skins.h).
@@ -123,9 +161,7 @@ public:
         const Effects& effects;
         int64_t time = 0;            // counts the steps of the game
         bool sky = false;            // there is nothing but the night below the upper floor
-        bool has_link = false;
-        double link_x = 0, link_y = 0;
-        double left_x = 0, left_y = 0;  // so far he still has to go from where this picture shows him (between.h)
+        Heroes heroes = {};
         Guest behind = {};           // what lies behind all rooms, over the whole view, which has the size of the camera's picture
         Guest on_lower = {};         // and what is seen on the lower floor, below everything that stands there
         bool same_flat = false;      // the flat pictures are those of the picture before, with nothing new on them
@@ -138,7 +174,9 @@ public:
         Grove* grove = nullptr;      // the forest around the rooms of the title,
         Colour air = {};             // and the light of the air that lies before all that is far away there
         Guest screens = {};          // what the screens of the arcade show, on their places of the canvas with the flat pictures
+        Horizon* horizon = nullptr;  // and what lies around all rooms, for an eye that goes around the player
         int last = 0;                // the picture before this one, blurred (Lens::blurred)
+        const BrokenThings* broken = nullptr;  // what has broken in the rooms
     };
     // Draws all of it. Gives the canvas with the scene.
     int draw(const Contents& contents);
@@ -149,17 +187,25 @@ private:
     static Density density_of(const TiltedCamera& camera, const Size& size) { return {static_cast<float>(size.width / camera.width()), static_cast<float>(size.height / camera.height())}; }
     PlantSet plants_in(const Contents& contents) const;
     bool has_mirrors(const Lighting& lighting) const;
-    const RoomModel* room_of_player(const Contents& contents) const;  // or none
+    void begin_all(int passed);
+    void follow(const Contents& contents);
     void lay(const Frame& frame, const Contents& contents);
     void finish_flat(const Contents& contents);
-    void draw_back(const Frame& frame, bool sky);
+    int draw_rooms(const Contents& contents);
+    void draw_back(const Frame& frame, const Contents& contents);
+    void draw_around(const Frame& frame, const Contents& contents);
+    void put_cut(const Contents* contents);
+    void put_dark(const Frame& frame, const RoomModel& room);
     void draw_rows(const Frame& frame);
     void mark_rooms(const Frame& frame);
     void draw_dark();
     void draw_floors(const Frame& frame, const Contents& contents);
+    bool is_before(const Relief::Part& face) const;
     void draw_storeys(const Frame& frame);
     void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);
     void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
+    void put_wet(const Frame& frame, const RoomModel& room, Relief::Pass pass, bool is_near);
+    const LiquidLook& liquid_on(const RoomModel& room, Relief::Pass pass) const;
     void draw_falls(const Frame& frame, Falls::Part part);
     void draw_mist(const Frame& frame);
     void draw_fireworks(const Frame& frame, bool in_water);
@@ -167,21 +213,24 @@ private:
     void look_at_room();
 
     Graphics& graphics_;
-    const ShaderSet& shaders_;
+    ShaderSet& shaders_;
     const RoomModels& rooms_;
     SolidThings bodies_;
+    NearGround near_ground_;
     PaintBox paints_;
     FigurePage figures_;
     PlantPage plants_;
     Structure structure_;
     Falls falls_;
     Rills rills_;
+    FairyPool fairy_pool_;
     ShadeMaps shades_;
     ReturnedLight returned_;
     Shadows shadows_;
     LightMap light_map_;
     Mirror mirror_;
     ParticleDrawing air_;
+    BrokenDrawing broken_;
     FireworksDrawing sparks_;
     Glows glows_;
     Sunbeams sunbeams_;
@@ -192,13 +241,22 @@ private:
     RainDrawing rain_;
     Snowfall snowfall_;
     DoorDrawing doors_;
+    HungThings hung_things_;
     WallThings hung_;
+    WallSoot soot_;
+    GroundFog ground_fog_;
     Standing standing_;
-    Trail trail_;
-    Prints prints_;
+    Thinning thinning_;
+    std::vector<Thinning::Thing> before_him_;  // what may be, besides scenery and stands. Only to keep the memory
+    Trails trails_;
+    AllPrints prints_;
     Quality quality_ = Quality::kSmallest;
     Size size_;
-    int flat_ = 0, canvas_ = 0;
+    int flat_ = 0, canvas_ = 0, depths_ = 0;
+    Size laid_;               // The flat pictures are for so much of the room
+    bool lays_anew_ = false;
+    bool is_cut_ = false;  // the shaders know put_cut()
+    bool has_cut_ = false;  // and have done so in the picture before
     float stars_ = 0;  // how bright they are
     int passed_ = 1;   // steps since the last picture
 };

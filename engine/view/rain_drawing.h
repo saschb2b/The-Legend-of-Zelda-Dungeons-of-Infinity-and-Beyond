@@ -3,6 +3,7 @@
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/afloat.h"
 #include "view/look.h"
 #include "view/rain.h"
 #include "view/shader_set.h"
@@ -26,6 +27,7 @@ private:
         float x = 0, y = 0;
     };
     bool is_seen(const TiltedCamera::Point& at) const;
+    bool is_too_near(double x, double y, double z);
     void find_calm(const Rain& rain);
     float calmed(float x, float y, float least) const;
     Colour light_at(float x, float y, float z, float spark) const;
@@ -48,6 +50,10 @@ private:
     float finest_ = 1;    // the width of a pixel of the canvas, in pixels of the game
     float early_ = 0;     // see Rain::look_back
     std::vector<Rectangle> calm_;  // where somebody stands
+    // For an eye that goes around the player: how large things are where he is, and how far away is what is added now
+    float usual_ = 1;
+    double far_ = 0;
+    Afloat afloat_;
 };
 
 }  // namespace beyond

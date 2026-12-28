@@ -64,7 +64,7 @@ public:
     static std::string painting(std::string_view fragments, const char* what = nullptr);
 
 private:
-    static constexpr int kScene = 28;  // so many shaders draw it
+    static constexpr int kScene = 36;  // so many shaders draw it
     static constexpr uint8_t kUnknown = 255;
     void exchange(bool begins);
     int make(ShaderSet::Kind kind, const char* what);
@@ -72,7 +72,7 @@ private:
     Graphics& graphics_;
     ShaderSet& shaders_;
     std::vector<uint8_t> objects_;    // what every object of the game is
-    int others_[kQualities][kScene];  // the painting shaders. While they are used, those in whose place they are. -1 for none
+    int others_[2 * kQualities][kScene];  // the painting shaders, and those for an eye behind the player. While they are used, those in whose place they are. -1 for none
     std::deque<std::string> texts_;   // Graphics only keeps views of them
 };
 

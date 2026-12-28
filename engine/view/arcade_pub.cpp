@@ -22,11 +22,6 @@ constexpr double kWest = 0.4, kEast = 22.6, kMiddle = 11.5, kBack = -24, kFront 
 
 // --- Few faces for what is small --------------------------------------------------------------------------------------
 
-// A face with these corners: the upper ones from the left to the right, then the lower ones
-void add_face(Modeller& to, const Vector& a, const Vector& b, const Vector& c, const Vector& d, const Paint& paint) {
-    to.surface(1, 1, paint, [&](double across, double below) { return below < 0.5 ? across < 0.5 ? a : b : across < 0.5 ? c : d; });
-}
-
 // The front and both sides of a box whose top is covered
 void add_sides(Modeller& to, double left, double right, double back, double front, double low, double high, const Paint& paint) {
     add_face(to, {left, back, high}, {left, front, high}, {left, back, low}, {left, front, low}, paint);
@@ -203,7 +198,8 @@ void add_cabinet(Joinery& make) {
     Modeller& room = make.room();
     const double left = around.inner_left(), right = around.inner_right(), wide = around.wide();
     around.boards(make, post);
-    make.back(around.left, around.right, around.back, 38);
+    make.back(around.left, around.right, around.back, 38, kTop - 0.2);
+    make.vents(kMiddle, around.back, 33);
 
     // Its foot, with the author's paint
     make.panel(left, right, {-11.3, 13.6}, {-11.3, kTop}, black());

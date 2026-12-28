@@ -9,14 +9,18 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/forest_trees.h"
 #include "view/plants.h"
 #include "view/vector.h"
 
 namespace beyond {
 
-// The crowns of which they are made, seen by the title's camera.
-enum class LobeKind : uint8_t { kLarge, kSmall, kFar };
-constexpr int kLobeVariants = 3;
+// The crowns of which they are made, seen by the title's camera. The last ones are whole crowns of the forest's other trees (forest_trees.h), of which there is one each.
+enum class LobeKind : uint8_t { kLarge, kSmall, kFar, kWhole };
+constexpr int kLobeVariants = 3, kLobeKinds = static_cast<int>(LobeKind::kWhole) + kForestKinds - 1;
+inline LobeKind whole_crown(ForestKind kind) { return static_cast<LobeKind>(static_cast<int>(LobeKind::kWhole) + static_cast<int>(kind) - 1); }
+inline bool is_whole(LobeKind kind) { return kind >= LobeKind::kWhole; }
+inline int variants_of(LobeKind kind) { return is_whole(kind) ? 1 : kLobeVariants; }
 Tree lobe_tree(LobeKind kind);
 std::vector<Corner> grow_lobe(LobeKind kind, int variant, const PlantSight& sight);
 // A trunk that goes straight up, with its roots. The boughs of a tree are the same, made much thinner, so their own quads are larger.
@@ -34,8 +38,9 @@ struct GroveLook {
     Lobe lobes[kMost];
     float stem = 0;                        // how wide its trunk is. 0: none
     bool far = false;
+    ForestKind tree = ForestKind::kRound;  // Otherwise each of its crowns is that of such a tree.
     int count() const;
-    LobeKind kind(const Lobe& lobe) const { return far ? LobeKind::kFar : lobe.radius > 21 ? LobeKind::kLarge : LobeKind::kSmall; }
+    LobeKind kind(const Lobe& lobe) const { return tree != ForestKind::kRound ? whole_crown(tree) : far ? LobeKind::kFar : lobe.radius > 21 ? LobeKind::kLarge : LobeKind::kSmall; }
     double wide() const;                   // so far it reaches to both sides,
     double high() const;                   // and so high
     // Its trunk and the boughs, each from the ground up to the middle of a crown.
@@ -45,12 +50,16 @@ struct GroveLook {
     };
     std::vector<Stem> stems() const;
 };
+// Those that only a forest has stand at both ends, so that the land around a village can take the ones between them (horizon.cpp).
 enum LookNumber : uint8_t {
-    kOwnTree, kYoungTree, kSlimTree, kArmedTree, kOak, kLeaningTree, kStoreyTree, kTallTree, kHighTree, kFlatTree, kRaggedTree, kThicket,  // near
-    kFarThree, kFarTwo, kFarPair, kFarHigh, kFarRound, kFarThicket, kFarSlim, kFarBroad,
+    kWillowTree, kOldestTree, kLimeTree, kFirTree, kOakTree, kOwnTree, kYoungTree, kSlimTree, kArmedTree, kLeaningTree, kStoreyTree, kThicket,  // near
+    kFarThree, kFarTwo, kFarPair, kFarHigh, kFarRound, kFarThicket, kFarBroad, kFarFirs,
     kGroveLooks
 };
 extern const GroveLook kGroveLook[kGroveLooks];
+LookNumber look_of(ForestKind kind);
+// How much lighter such a tree is than others, from -1 to 1. That is also how olive it is (GroveTree::tone).
+double tone_of(ForestKind kind);
 
 // A place of such a tree in the picture that the camera of `sight` has of it: to the right of its foot, above it, and how much nearer.
 struct SightPlace {
@@ -66,6 +75,7 @@ public:
     Silhouette() { rows_.fill({}); }
     // A leaf, or a piece of bark: all that lies between its corners, four of them
     void add(const SightPlace (&corners)[4]);
+    void add(const std::vector<Corner>& corners, const Matrix& place);  // and all of a mesh that is drawn there
     struct Span {
         float left = 1e6f, right = -1e6f;  // nothing
     };

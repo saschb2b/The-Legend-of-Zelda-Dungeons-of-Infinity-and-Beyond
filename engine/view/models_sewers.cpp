@@ -65,22 +65,133 @@ void add_mouth(Modeller& to) {
     for (const double where : {-0.4, 1.0, 2.0, 3.4, 4.0, 5.0, 6.0, 7.0}) ring.joint(where, dark);
 }
 
-// A drain: two bars stand and two lie in a riveted frame.
+// A row of something flat: where it begins and ends there.
+struct Span {
+    double y, left, right;
+};
+
+constexpr double kWorn = 0.42;  // so wide is an edge ground off, which catches the light
+
+// A flat bar that stands before the wall, from its foot to its top: its front, and in the near level its edges and its sides, which go back to `back`
+void add_upright(Modeller& to, const std::vector<Span>& rows, double back, double front, const Paint& paint) {
+    const double low = front - 0.6 * (front - back);
+    const std::vector<Dot> fine{{0, back}, {0, low}, {kWorn, front}, {-kWorn, front}, {0, low}, {0, back}}, far{{0, front}, {0, front}};
+    const std::vector<Dot>& edges = to.is_fine() ? fine : far;
+    const int columns = static_cast<int>(edges.size()) - 1, last = static_cast<int>(rows.size()) - 1;
+    to.mantle(columns, last, paint, [&](double across, double above) {
+        const Span& row = rows[static_cast<size_t>(std::lround(above * last))];
+        const int edge = static_cast<int>(std::lround(across * columns));
+        const Dot& at = edges[static_cast<size_t>(edge)];
+        return Vector{(2 * edge < columns ? row.left : row.right) + at.x, row.y, at.y};
+    });
+}
+
+// A thin one that lies: its front, and in the near level its upper edge, which is ground off as far as `back` and catches the light
+void add_level(Modeller& to, const Span& lower, const Span& upper, double back, double front, const Paint& paint) {
+    constexpr double kFlat = 0.55;  // so much of it is flat
+    const int rows = to.is_fine() ? 2 : 1;
+    to.mantle(1, rows, paint, [&](double across, double above) {
+        const int row = static_cast<int>(std::lround(above * rows));
+        const double part = row == 0 ? 0 : row < rows ? kFlat : 1, low = across < 0.5 ? lower.left : lower.right, high = across < 0.5 ? upper.left : upper.right;
+        return Vector{low + (high - low) * part, lower.y + (upper.y - lower.y) * part, row == 2 ? back : front};
+    });
+}
+
+// The forged head of a rivet: four slopes and a flat top
+void add_rivet(Modeller& to, const Vector& at, double wide, const Paint& paint) {
+    constexpr double kTall = 0.8, kTop = 0.52, kHigh = 0.45;  // beside how wide it is, and how high it stands out
+    const auto corner = [&](int number, bool top) {
+        const double part = wide * (top ? kTop : 1);
+        return Vector{at.x + (number % 4 == 1 || number % 4 == 2 ? part : -part), at.y + (number % 4 > 1 ? part : -part) * kTall, at.z + (top ? kHigh : 0)};
+    };
+    to.mantle(4, 1, paint, [&](double across, double above) { return corner(4 - static_cast<int>(std::lround(across * 4)), above > 0.5); });
+    to.surface(1, 1, paint, [&](double across, double below) { return corner(below < 0.5 ? (across < 0.5 ? 0 : 1) : (across < 0.5 ? 3 : 2), true); });
+}
+
+// The mouth of a drain in the wall, dry and black, behind a grating of rusty iron: a frame that bends inwards below and a beam of three pieces, and in it two flat bars that stand before
+// two thin ones that lie. All of it stands on the ledge of the bricks and is cut off there (docs/readings/sewers-drain.md).
 void add_drain(Modeller& to) {
-    const Paint light{4, 10, Matter::kIron}, frame{2, 17, Matter::kIron}, shade{8, 12, Matter::kIron}, bars{15, 10, Matter::kIron}, dark{6, 15, Matter::kStone, 0.6};
-    to.plate(softened({{3.2, 21}, {3.2, 11.4}, {28.8, 11.4}, {28.8, 21}, {26, 23.8}, {6, 23.8}}, 1), {16, 17}, 0, 0.3, 0.1, dark);
-    for (const double y : {17.5, 21.5}) to.rod({{{4, y, 0.9}, 0.6}, {{28, y, 0.9}, 0.6}}, bars);
-    for (const double x : {12.0, 20.0}) to.block({x - 1.1, 11.6, 0.4}, {x + 1.1, 23.8, 2.2}, 0.7, bars);
-    for (const double side : {-1.0, 1.0}) {
-        const double near = 16 + side * 12, far = 16 + side * 15.3;
-        to.rod({{{16 + side * 13.6, 19, 0.8}, 1.6}, {{16 + side * 12.8, 21.4, 0.8}, 1.5}, {{16 + side * 10.8, 23.4, 0.8}, 1.3}}, frame);
-        to.block({std::fmin(near, far), 10, -1}, {std::fmax(near, far), 20.4, 2.4}, 1, frame);
+    const Paint beam{2, 17, Matter::kIron, 1, 1}, frame{2, 17, Matter::kIron, 0.92, 0.7}, bars{15, 10, Matter::kIron, 0.84, 0.8}, head{4, 10, Matter::kIron, 1, 1}, dark{6, 15, Matter::kStone, 0.5, 1};
+    // The ledge, the lower side of the beam and its upper one, and what the left and the right end of a row are together
+    constexpr double kFoot = 24, kBeam = 10.45, kTop = 7.45, kRight = 32;
+    // So far before the wall are the hole, what lies in it, what stands in it, the frame and the beam: more than the stones there, 0.7 at the foot and 2 beside the beam.
+    constexpr double kHole = 0.78, kBehind = 0.8, kLying = 1.1, kStanding = 1.3, kFrame = 1.55, kBefore = 2.35, kGround = 0.3;
+    const bool is_fine = to.is_fine();
+    // The frame's left side, from its foot up. The right one is the same.
+    std::vector<Span> side{{kFoot, 3.2, 6.4}, {21.8, 2.4, 5.6}, {19.9, 1.45, 4.55}, {18.2, 1, 4}, {kBeam, 1, 4}};
+    if (!is_fine) {
+        side.erase(side.begin() + 1);
+        side.back().y = kTop + 1.3;  // It goes on behind the beam, which has neither ends nor a lower side there.
     }
-    to.block({0.6, 8.2, -1}, {31.4, 12.6, 3}, 1.1, frame);
-    to.block({3.6, 11.9, 0}, {28.4, 13.2, 2.4}, 0.5, shade);
-    for (const double x : {10.5, 21.5}) to.block({x - 0.35, 9.4, 1}, {x + 0.35, 12, 3.15}, 0.1, dark);
-    if (to.is_fine()) {
-        for (const double x : {4.6, 8.4, 13.6, 18.4, 23.6, 27.4}) to.ball({x, 10.4, 3}, {0.65, 0.65, 0.5}, light);
+    const auto inner = [&](double y) {  // where it ends in a row
+        size_t at = 1;
+        while (at + 1 < side.size() && side[at].y > y) at++;
+        const Span &below = side[at - 1], &above = side[at];
+        return below.right + (above.right - below.right) * (below.y - y) / (below.y - above.y);
+    };
+    // The hole. It ends behind the frame and the beam.
+    constexpr double kHidden = 0.6;
+    const int parts = static_cast<int>(side.size()) - 1;
+    to.surface(1, parts, dark, [&](double across, double below) {
+        const int down = static_cast<int>(std::lround(below * parts));
+        const Span& row = side[static_cast<size_t>(parts - down)];
+        const double left = row.left + kHidden;
+        return Vector{across < 0.5 ? left : kRight - left, down == 0 ? kBeam - kHidden : row.y, kHole};
+    });
+    for (const double y : {17.3, 21.3}) {
+        const double low = inner(y), high = inner(y - 1);
+        if (!is_fine) {
+            add_level(to, {y, low, kRight - low}, {y - 1, high, kRight - high}, kBehind, kLying, bars);
+            continue;
+        }
+        // Piece by piece between what stands
+        const Span ends[][2] = {{{y, low, 11}, {y - 1, high, 11}}, {{y, 13, 19}, {y - 1, 13, 19}}, {{y, 21, kRight - low}, {y - 1, 21, kRight - high}}};
+        for (const auto& piece : ends) add_level(to, piece[0], piece[1], kBehind, kLying, bars);
+    }
+    for (const double x : {11.0, 19.0}) add_upright(to, {{kFoot, x, x + 2}, {kBeam, x, x + 2}}, kBehind, kStanding, bars);
+    std::vector<Span> other;
+    for (const Span& row : side) other.push_back({row.y, kRight - row.right, kRight - row.left});
+    add_upright(to, side, kBehind, kFrame, frame);
+    add_upright(to, other, kBehind, kFrame, frame);
+    // The beam, with a groove where two of its pieces meet. Its upper corners are cut off as far as this, and in the near level its edge above is ground.
+    constexpr double kLow = 1, kIn = 2.1, kCut = 1.15, kGroove = 0.5, kDeep = 0.6;
+    const double worn = is_fine ? kWorn : 0, edge = is_fine ? kBefore - kGround : kBefore;
+    const auto top_at = [&](double x) { return x < kIn || x > kRight - kIn ? kTop + kCut : kTop; };
+    // Its front from the left to the right, below and above, there with both ends in the near level. Of a groove the far level has only the side that lies in the shade.
+    std::vector<Dot> low{{kLow, kBefore}};
+    for (const double x : {10.5, 21.5}) low.insert(low.end(), {{x - kGroove, kBefore}, {x, kBefore - kDeep}, {is_fine ? x + kGroove : x, kBefore}});
+    low.push_back({kRight - kLow, kBefore});
+    std::vector<Dot> front = low;
+    front.insert(front.begin() + 1, {kIn, kBefore});
+    front.insert(front.end() - 1, {kRight - kIn, kBefore});
+    if (is_fine) {
+        front.insert(front.begin(), {kLow, kBehind});
+        front.push_back({kRight - kLow, kBehind});
+    }
+    const std::vector<double> crown{kLow, kIn, kRight - kIn, kRight - kLow};
+    to.surface(3, 1, beam, [&](double across, double down) {
+        const double x = crown[static_cast<size_t>(std::lround(across * 3))];
+        return Vector{x, top_at(x), down < 0.5 ? kBehind : edge};
+    });
+    if (is_fine) {
+        // Its lower side comes before its front, which hides it, and has the grooves as well: one looks down into them.
+        const int count = static_cast<int>(low.size()) - 1;
+        to.surface(count, 1, beam, [&](double across, double down) {
+            const Dot& at = low[static_cast<size_t>(std::lround(across * count))];
+            return Vector{at.x, kBeam, down < 0.5 ? at.y : kBehind};
+        });
+    }
+    const int columns = static_cast<int>(front.size()) - 1, rows = is_fine ? 2 : 1;
+    to.mantle(columns, rows, beam, [&](double across, double above) {
+        const Dot& at = front[static_cast<size_t>(std::lround(across * columns))];
+        const int row = static_cast<int>(std::lround(above * rows));
+        if (row == 0) return Vector{at.x == kIn ? kLow : at.x == kRight - kIn ? kRight - kLow : at.x, kBeam, at.y};
+        return Vector{at.x, top_at(at.x) + (row < rows ? worn : 0), row == 2 ? std::fmin(at.y, edge) : at.y};
+    });
+    if (!is_fine) return;
+    for (const double x : {4.7, 8.2, 13.2, 18.8, 23.8, 27.3}) add_rivet(to, {x, (kBeam + kTop + worn) / 2, kBefore}, 0.95, head);
+    for (const double x : {12.0, 20.0}) {
+        for (const double y : {16.8, 20.8}) add_rivet(to, {x, y, kStanding}, 0.7, head);
     }
 }
 

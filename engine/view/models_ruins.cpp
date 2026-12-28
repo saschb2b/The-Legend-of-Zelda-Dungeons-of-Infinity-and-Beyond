@@ -3,11 +3,13 @@
 #include <cmath>
 
 #include "view/all_around.h"
+#include "view/knotted_roots.h"
 #include "view/models.h"
 #include "view/models_backs.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -17,9 +19,9 @@ using Paint = Modeller::Paint;
 
 // A band of pale stone from one point to the other, and below it a mask with the eyes of an insect
 void add_mask_back(Modeller& back, const ThroneTones& tones) {
-    const Outline whole = softened(mirrored({{7, 18}, {3, 15.6}, {1.4, 13.2}, {1, 11}, {2.2, 9}, {1.8, 7.6}, {0.2, 6}, {1.5, 3.6}, {0.2, 0.8}, {1.8, -0.4}, {4.6, 1.8}, {7, -0.6}}, 16));
-    back.plate(whole, {16, 8}, panel_back(), 1, 0.9, tones.olive);
-    if (AllAround::is_on()) add_panel_back(back, whole, {16, 8}, -panel_back(), {tones.gold, tones.olive, tones.dark});
+    const Outline whole = softened(mirrored({{7, AllAround::is_on() ? 18.0 : 16.2}, {3, 15.6}, {1.4, 13.2}, {1, 11}, {2.2, 9}, {1.8, 7.6}, {0.2, 6}, {1.5, 3.6}, {0.2, 0.8}, {1.8, -0.4}, {4.6, 1.8}, {7, -0.6}}, 16));
+    if (AllAround::is_on()) add_panel_back(back, whole, {16, 8}, 2.4, {tones.gold, tones.olive, tones.dark});
+    back.plate(whole, {16, 8}, -2.4, 1, 0.9, tones.olive);
     add_two_rods(back, {{{1.4, 0.2, 1}, 0.7}, {{3.4, 2.4, 1.6}, 1.1}, {{4.6, 4.4, 1.6}, 1}, {{2.4, 6.4, 1.4}, 0.8}, {{3.4, 8.6, 1.2}, 0.6}}, tones.pale);
     add_two_rods(back, {{{2, 10.4, 1}, 0.6}, {{2.4, 12.8, 1.4}, 0.8}, {{4.6, 15.2, 1.2}, 0.6}}, tones.gold);
     back.block({6.4, -0.8, 0.4}, {25.6, 2.2, 2.8}, 0.9, tones.pale);
@@ -81,6 +83,7 @@ void add_ram(Modeller& to) {
 void add_sitting_owl(Modeller& to) {
     const Paint pale{10, 8, Matter::kStone, 0.92}, light{8, 1, Matter::kStone, 0.96}, mid{7, 2, Matter::kStone}, dark{9, 4, Matter::kStone}, black{8, 0, Matter::kStone, 0.8}, eye{10, 10, Matter::kCrystal}, deep{10, 11, Matter::kCrystal};
     to.block({1.4, 5.2, 0}, {30.6, 31.6, 2.4}, 0.9, black);
+    if (Sculpture::show(Sculpture::kOwl, to)) return;
     add_under(to, {1.8, 5.6, 30.2, 30.6, 2}, {3, 6, 29, 20, 13.6}, 2, dark);
     Modeller on = as_statue(to);
     if (AllAround::is_on()) add_owl_back(on, {light, mid, dark});
@@ -167,6 +170,6 @@ void add_mask(Modeller& to) {
 
 }  // namespace
 
-const FloorModels kRuinsModels{{add_masked_throne, add_ram, add_sitting_owl, add_pedestal}, {add_mask, add_drops}};
+const FloorModels kRuinsModels{{add_masked_throne, add_ram, add_sitting_owl, add_ruins_pedestal}, {add_mask, add_knotted_roots}};
 
 }  // namespace beyond

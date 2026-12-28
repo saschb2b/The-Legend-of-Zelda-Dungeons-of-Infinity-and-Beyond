@@ -71,6 +71,19 @@ void Lamps::add(int name, const Lamp& lamp, float weight) {
     if (weight > 0) candidates_.push_back({name, here.lamp, weight});
 }
 
+std::array<const Lamp*, Lamps::kMost> Lamps::with(const std::vector<Lamp>& others) const {
+    std::array<const Lamp*, kMost> all{};
+    for (size_t i = 0; i < all.size(); i++) all[i] = &shown_[i];
+    for (const Lamp& other : others) {
+        size_t weakest = all.size();
+        for (size_t i = 0; i < all.size(); i++) {
+            if (all[i] == &shown_[i] && (weakest == all.size() || shown_[i].sum() < shown_[weakest].sum())) weakest = i;
+        }
+        if (weakest < all.size()) all[weakest] = &other;
+    }
+    return all;
+}
+
 void Lamps::choose() {
     hold();
     give_channels();

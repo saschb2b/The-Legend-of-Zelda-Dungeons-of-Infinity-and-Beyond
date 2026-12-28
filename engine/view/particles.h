@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "view/chance.h"
@@ -23,7 +24,7 @@ struct Particle {
         kBlaze,   // a whole fire, or a column of it
         kIce,     // crystals that stand on their place
         kSoftLight,
-        kGlint,   // a star with four points
+        kGlint,   // a light in something polished, or a flash like that: four fine rays run out of a white core (gleam.h)
         kStreak,  // from where it was to where it is
         kLeaf,    // or a twig, which both turn over in the wind
         // The signs by which one knows an effect in the game (sign_shaders.h)
@@ -56,10 +57,12 @@ struct Particle {
         kShines,  // and covers nothing
     };
     Light light = kLit;
-    static constexpr uint8_t kWave = 63, kBlock = 48, kGlazed = 32, kSplinter = 40;
+    static constexpr uint8_t kWave = 63, kBlock = 48, kGlazed = 32, kSplinter = 40, kUpright = 32;
+    static uint8_t turned(float turn);  // the seed of a glint that is turned by so many radians, 0.37 at most
     uint8_t seed = 0;          // tells it from others of its shape. For a ring kWave: on water. For a stone kBlock or more: with few sides.
                                // For a shard kGlazed or more: large and round, with the two glazes of a pot, and kSplinter or more: long.
-                               // For the shade of a pool more than 0: a wet spot, without an edge. For a hoop: how many dots are left of it
+                               // For the shade of a pool more than 0: a wet spot, without an edge. For a hoop: how many dots are left of it.
+                               // For a glint: how far it is turned, with kUpright or 0 not at all
     float x = 0, y = 0, z = 0; // in the room, z over the upper floor
     float across = 0, down = 0, up = 0;  // how far it goes in a step
     float weight = 0;          // so much `up` loses in every step,
@@ -79,7 +82,8 @@ struct Particle {
     float blinks = 0;          // how much of it comes and goes
     float torn = 0;            // for a column of fire: how much of it has left the floor. 0 is no column. For ice: how much of it has grown.
                                // Of a star how plump it is, of an orb how clear, of a burst how long its flares are. Of a burning puff how far
-                               // it falls apart in its life, with more than 1 so much of it at once, and below 0 it stays as far as it is
+                               // it falls apart in its life, with more than 1 so much of it at once, and below 0 it stays as far as it is.
+                               // Of a glint how much of their length its rays have. 0: as its age says
     Colour colour, last;       // at the beginning and at the end
     float cools = 1;           // the part of its life after which it has the last one
     float strength = 1;        // how much of what is behind it is covered, or how bright it is
@@ -87,6 +91,7 @@ struct Particle {
     float under = 0;           // the height of that floor
     bool dims = false;         // it shines, but not where the game keeps a room dark
     bool rests = false;        // it lies there now
+    uint8_t stays = 0;         // more than 0: where it comes to rest somebody else goes on with it, and with this number, and it is gone soon
     bool waits = true;         // when the game does
     // For a picture between two steps (between.h): how far it came in the last one, whether it also got older in that, and in such a picture how long
     // before its age that is.
@@ -96,15 +101,21 @@ struct Particle {
     float now() const { return static_cast<float>(age) - early; }
     float part() const { return now() / static_cast<float>(life); }  // of its life
     float there() const;       // how much of it is there now, from 0 to 1
+    float over() const;        // how much one sees of a side of what turns over, up to 1. Below 0 that is its lower one
     Colour tint() const;       // its present colour
     Particle before(float steps) const;  // as it was so many steps ago, 1 at most
+    // Lets it fly so that it comes down at that place after so many steps and stays there. In each of them it loses `pull` of its speed upwards.
+    void land_at(float to_x, float to_y, float to_z, int steps, float pull);
 };
 
 class Particles {
 public:
     explicit Particles(int most = 400) : most_(most) {}
     void allow(int most) { most_ = most; }  // so many at a time
-    void clear() { all_.clear(); }
+    void clear() {
+        all_.clear();
+        landed_.clear();
+    }
     // Everything there now is gone after so many steps.
     void fade(int steps);
 
@@ -112,6 +123,9 @@ public:
     // game itself draws to tell the player something always comes, and the others make room for it.
     static constexpr float kTells = 2;
     void add(const Particle& particle, float matters = 1);
+    // Of all that have come after so many others, the first ones that are small enough get this number to stay.
+    void let_stay(size_t first, int count, uint8_t number);
+    std::vector<Particle> take_landed() { return std::exchange(landed_, {}); }  // those of them that have come to rest since the last time
 
     // What they fall on: gives the height of what is solid at a place, seen from the floor that they belong to. And whether water is there,
     // and the colour of its rings.
@@ -140,7 +154,7 @@ private:
     static void sink(Particle& particle, const Colour& colour);
 
     int most_;
-    std::vector<Particle> all_;
+    std::vector<Particle> all_, landed_;
     Dice dice_;
 };
 

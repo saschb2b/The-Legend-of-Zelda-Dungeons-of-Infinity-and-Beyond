@@ -26,15 +26,21 @@ constexpr float kLeast = 0.37f, kFilm = 0.95f;  // as deep it is at least where 
 constexpr float kOut = 4.8f, kSway = 3.1f, kFold = 0.8f, kCorner = 0.5f;
 // What holds it back: a stone that is lighter than others, and the way from the next joint. In a joint nothing does.
 constexpr float kStone = 6, kJoint = 9, kDome = 2.5f, kFarthest = 7;
-constexpr int kSlope = 12;                      // from the end of the film to where it is as deep as it gets
+constexpr float kSlope = 9, kBloodSlope = 12;   // from the end of the film to where it is as deep as it gets
+constexpr int kLump = 12;                       // as wide is a lump of the floor that looks out of it, about,
+constexpr float kFew = 0.80f, kSteep = 5.5f;    // that share of them is not there, and so steep they are
 
 float smooth(float at) { return at * at * (3 - 2 * at); }
 
-// Soft hills of so many pixels, between -1 and 1. Adds a row of them, so high.
-void add_hills(std::vector<float>& row, int left, int y, int wide, int which, float high) {
+// Soft hills of so many pixels, between -1 and 1. Adds a row of them, so high. With `few` that share of them is missing, and all others are equally high.
+void add_hills(std::vector<float>& row, int left, int y, int wide, int which, float high, float few = 0) {
     const float down = smooth((static_cast<float>(y % wide) + 0.5f) / static_cast<float>(wide));
+    const auto corner = [&](int column, int line) {
+        const float own = static_cast<float>(chance(column, line, which));
+        return few <= 0 ? own : own > few ? 1 : 0.2f;
+    };
     const auto at = [&](int column) {
-        const float above = static_cast<float>(chance(column, y / wide, which)), below = static_cast<float>(chance(column, y / wide + 1, which));
+        const float above = corner(column, y / wide), below = corner(column, y / wide + 1);
         return above + (below - above) * down;
     };
     const int width = static_cast<int>(row.size());
@@ -173,7 +179,7 @@ const FreePools::Phase FreePools::kPhases[] = {
     {&FreePools::raise_stones, 40000},
     {&FreePools::add_sways, 8000},
     {&FreePools::blur, 12000},
-    {&FreePools::blur_more, 30000},
+    {&FreePools::blur_more, 15000},
     {&FreePools::find_edge, 8000},
     // Its skin pulls the edge round: first no tongue is narrower than five pixels, and then no bay.
     {&FreePools::look_beside<true>, 50000},
@@ -184,7 +190,7 @@ const FreePools::Phase FreePools::kPhases[] = {
     {&FreePools::pull<false>, 50000},
     {&FreePools::look_beside<true>, 50000},
     {&FreePools::pull<true>, 50000},
-    {&FreePools::sink, 25000},
+    {&FreePools::sink, 10000},
     {&FreePools::finish, 7000},
 };
 
@@ -373,22 +379,48 @@ void FreePools::blur(int y) {
     blurred_.add(high_, y);
 }
 
+// From now on it is between -1 and 1.
 void FreePools::blur_more(int y) {
-    for (int x = 0; x < part_.width; x++) high_[at(x, y)] = blurred_.mean(x, y, 2);
+    for (int x = 0; x < part_.width; x++) high_[at(x, y)] = std::tanh(blurred_.mean(x, y, 2) / kSway);
 }
 
-// It ends somewhere between all of the colour and the end of the outer band.
+// It ends somewhere between all of the colour and the end of the outer band. Here and there a lump of the floor looks out of it, but it hardly reaches into all of the
+// colour, or a narrow pool would be cut in two. What is thick covers them.
 void FreePools::find_edge(int y) {
     if (y == 0) inside_.assign(part_.drawn.size(), -kFar), is_free_.assign(part_.drawn.size(), 0);
     line_.assign(static_cast<size_t>(part_.width), 0);
+    lumps_.assign(static_cast<size_t>(part_.width), 0);
     add_folds(line_, part_.left, part_.top + y, 12, part_.seed + 6, kFold);
+    if (!part_.is_thick) add_hills(lumps_, part_.left, part_.top + y, kLump, part_.seed + 9, 1, kFew);
     for (int x = 0; x < part_.width; x++) {
         const size_t i = at(x, y);
         const bool is_built = part_.drawn[i] && part_.tiles[static_cast<size_t>(y / kTile * (part_.width / kTile) + x / kTile)] != kFree;
         if (is_built || within_[i] < -kReach || to_film_[i] < 0) continue;
         const float soft = std::clamp(bands_.mean(x, y, 5), within_[i] - 3, within_[i] + 3.5f);
-        const float out = kOut - std::tanh(high_[i] / kSway) * kSway + line_[static_cast<size_t>(x)] + kCorner * std::max(within_[i] - soft, 0.0f);
+        const float out = kOut - high_[i] * kSway + line_[static_cast<size_t>(x)] + kCorner * std::max(within_[i] - soft, 0.0f);
         inside_[i] = soft - kInner + out;
+        is_free_[i] = 1;
+        if (part_.is_thick) continue;
+        const float lump = 0.74f - lumps_[static_cast<size_t>(x)] - 0.20f * high_[i], further_in = smooth(std::clamp((within_[i] - kInner + 1) / 4, 0.0f, 1.0f));
+        inside_[i] = std::min(inside_[i], std::max(lump * kSteep + 9 * further_in, -4.0f));
+    }
+    for (const Outlet& outlet : part_.outlets) run_out(outlet, y);
+}
+
+// Through a notch it comes as wide as that is, stones and all, and goes on into its own film, where nothing holds it on both sides any more. It begins a little inside of the
+// basin, whose own liquid ends there.
+void FreePools::run_out(const Outlet& outlet, int y) {
+    constexpr float kBefore = 6, kAfter = 11, kNarrow = 3, kWider = 0.35f, kDeep = 5, kBeside = 4;
+    for (int x = 0; x < part_.width; x++) {
+        const float right = static_cast<float>(part_.left + x) + 0.5f - outlet.column * kTile, down = static_cast<float>(part_.top + y) + 0.5f - outlet.row * kTile;
+        const float along = right * static_cast<float>(outlet.right) + down * static_cast<float>(outlet.down);
+        const float aside = std::fabs(right * static_cast<float>(outlet.down) + down * static_cast<float>(outlet.right));
+        const float in = kNarrow + std::max(along - kTile / 2.0f, 0.0f) * kWider - aside;
+        if (along < -kBefore || along > kAfter || in < -kBeside) continue;
+        const size_t i = at(x, y);
+        const float here = in > 0 ? kDeep : in;
+        inside_[i] = is_free_[i] ? std::max(inside_[i], here) : here;
+        within_[i] = std::max(within_[i], kInner + std::min(in, 0.0f));
         is_free_[i] = 1;
     }
 }
@@ -422,21 +454,30 @@ void FreePools::pull(int y) {
     }
 }
 
-// Its bed sinks from the edge on: a film first, and then where all of the colour is.
+// Its bed sinks from the edge on: a film first, and then down to where it is deepest, over stones a little later. Here it lies on a shelf and there it falls steeply, or its
+// colour would have straight sides where the drawing has them. Blood has the same border all around. On the other side of the edge the floor is damp for some pixels.
 void FreePools::sink(int y) {
+    constexpr float kFilmEnds = 1.2f, kThere = 0.374f, kDamp = 3.5f;
     if (y == 0) deeps_.assign(inside_.size(), -kHighest);
+    line_.assign(static_cast<size_t>(part_.width), 0);
+    add_folds(line_, part_.left, part_.top + y, 21, part_.seed + 5, 5);
+    add_hills(line_, part_.left, part_.top + y, 13, part_.seed + 6, 2.5f);
     for (int x = 0; x < part_.width; x++) {
         const size_t i = at(x, y);
         if (!is_free_[i]) continue;
-        constexpr float kFilmEnds = 1.7f, kThere = 0.374f;
-        const float in = inside_[i], colour = within_[i] - kInner;
-        float deep = in < kFilmEnds ? in * kThere / kFilmEnds : kThere + (in - kFilmEnds) * 0.10f;
-        if (colour > 0) deep += (kDeepest - deep) * smooth(std::clamp((in - 2) / kSlope, 0.0f, 1.0f)) * smooth(std::min(colour / 4, 1.0f));
+        const float in = inside_[i], stone = high_[i], colour = within_[i] - kInner + 2 - 2.5f * stone;
+        float deep = in * kThere / kFilmEnds;
+        if (in < 0) deep = std::max(deep, in * 0.08f - 0.14f) - smooth(std::clamp((-in - kDamp) / 5, 0.0f, 1.0f));
+        else if (in > kFilmEnds) deep = kThere + (in - kFilmEnds) * (0.10f - 0.05f * stone);
+        const float down = part_.is_thick ? smooth(std::clamp((in - 1 - 1.5f * stone) / kBloodSlope, 0.0f, 1.0f)) * smooth(std::clamp(colour / 4, 0.0f, 1.0f))
+                                          : smooth(std::clamp((in - 3 - stone + line_[static_cast<size_t>(x)]) / kSlope, 0.0f, 1.0f)) * smooth(std::clamp(in / 3, 0.0f, 1.0f));
+        deep += (kDeepest - deep) * down;
         deeps_[i] = std::max(deep, -kHighest);
     }
 }
 
-// Its skin is no finer than a pixel. Who wades has some around his feet, and who does not has no more than a film below them.
+// Its skin is no finer than a pixel. Who wades has some around his feet, but for the lumps, and who does not has no more than a film below them. Where the part of
+// the floor ends that belongs to it nothing is damp any more, or one would see that end.
 void FreePools::finish(int y) {
     if (y == 0) result_ = {part_.width, part_.height, std::vector<uint8_t>(deeps_.size() * 4)};
     for (int x = 0; x < part_.width; x++) {
@@ -450,7 +491,10 @@ void FreePools::finish(int y) {
             sum += deeps_[at(across, down)] * share;
             all += share;
         }
-        const float in = within_[i] - kInner, deep = std::clamp(sum / all, kLeast + in * (in > 0 ? 0.10f : 0.80f), kFilm + in * (in > 0 ? 0.60f : 0.08f));
+        const float in = within_[i] - kInner, beyond = -within_[i];
+        const float least = inside_[i] < 1 ? -kHighest : kLeast + in * (in > 0 ? 0.10f : 0.80f);
+        const float most = std::min(kFilm + in * (in > 0 ? 0.60f : 0.08f), beyond > 4 ? (kReach - 1 - beyond) * 0.25f - kHighest : kDeepest);
+        const float deep = std::clamp(sum / all, least, std::max(least, most));
         result_.rgba[i * 4] = static_cast<uint8_t>(std::clamp((deep + kHighest) / (kDeepest + kHighest) * 255 + 0.5f, 0.0f, 255.0f));
         result_.rgba[i * 4 + 1] = 255;
     }

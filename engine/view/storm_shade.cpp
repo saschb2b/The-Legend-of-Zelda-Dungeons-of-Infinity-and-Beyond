@@ -37,11 +37,17 @@ void StormShade::open(Quality quality, const Size& size) {
     quality_ = quality;
     size_ = size;
     boughs_.open();
+    still_.close();
+    remove_canvases();
 }
 
 void StormShade::close() {
     boughs_.close();
     still_.close();
+    remove_canvases();
+}
+
+void StormShade::remove_canvases() {
     for (int& canvas : canvases_) {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
@@ -146,7 +152,8 @@ void StormShade::draw_scenery(const Frame& frame, bool upper, const float (&from
     };
     const Look look(graphics_, shaders_, frame);
     for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
-        graphics_.set_shader(shaders_[kind == Props::kPlants ? ShaderSet::kPlantShade : ShaderSet::kBodyShade]);
+        const bool is_around = rooms_.has_leaves() && shaders_.has(ShaderSet::kAroundPlantShade);
+        graphics_.set_shader(shaders_[kind != Props::kPlants ? ShaderSet::kBodyShade : is_around ? ShaderSet::kAroundPlantShade : ShaderSet::kPlantShade]);
         look.put_scenery();
         look.put_plants();
         look.put_wind();
@@ -154,9 +161,9 @@ void StormShade::draw_scenery(const Frame& frame, bool upper, const float (&from
         put(graphics_, "Floor", upper ? 0 : kLowerFloor);
         put(graphics_, "Shade", shade);
         for (int group = first; group <= last && (which != kOthers || kind != Props::kPlants); group++) {
-            rooms_.each_props(static_cast<Props::Group>(group), RoomModels::kEvery, top, bottom, [&](const RoomModel& room, const Props::Range& range) {
-                graphics_.draw_mesh(room.props_mesh, range.first, range.count, look.picture(kind));
-            }, kind);
+            const auto draw = [&](const RoomModel& room, const Props::Range& range) { graphics_.draw_mesh(room.props_mesh, range.first, range.count, look.picture(kind)); };
+            rooms_.each_props(static_cast<Props::Group>(group), RoomModels::kEvery, top, bottom, draw, kind);
+            if (kind == Props::kBodies) rooms_.each_props(static_cast<Props::Group>(group), RoomModels::kEvery, top, bottom, draw, Props::kShades);
         }
         if (which == kForest) return;
         for (const Stand& stand : frame.stands) {
@@ -219,7 +226,7 @@ void StormShade::draw_lamp(const Frame& frame, bool upper, int number) {
     }
     use_shapes();
     for (const Stand& stand : frame.stands) {
-        if (stand.form || !throws_shadow(stand, upper) || (lamp.worn && stand.is_his())) continue;
+        if (stand.form || !throws_shadow(stand, upper) || stand.is_his(lamp.worn)) continue;
         const float z = static_cast<float>(stand.spot.z);
         const Lamp::Arrival light = lamp.arrive(static_cast<float>(stand.middle + stand.spot.aside), static_cast<float>(stand.spot.y), z);
         const float far = std::hypot(light.across, light.down);

@@ -44,10 +44,10 @@ public:
         const double quiet = kQuiet[kind];
         const auto paint = [&](double column, double row) { return Paint{column, row, look_.matter, quiet}; };
         const bool north = flight.north;
-        light_ = kOfTheWall[kind] ? wall_paint(kind, 3, 0.85) : north ? paint(13, 4) : paint(10, 20);
-        mid_ = kOfTheWall[kind] ? wall_paint(kind, 2, 0.8) : north ? paint(15, 15) : paint(15, 16);
-        shade_ = kOfTheWall[kind] ? wall_paint(kind, 1, 0.8) : north ? paint(15, 9) : paint(15, 22);
-        edge_ = kOfTheWall[kind] ? wall_paint(kind, 4, 0.7) : light_;
+        light_ = kOfTheWall[kind] ? own_paint(kind, 0.88) : north ? paint(13, 4) : paint(10, 20);
+        mid_ = kOfTheWall[kind] ? own_paint(kind, 0.88) : north ? paint(15, 15) : paint(15, 16);
+        shade_ = kOfTheWall[kind] ? own_paint(kind, 0.5) : north ? paint(15, 9) : paint(15, 22);
+        edge_ = kOfTheWall[kind] ? own_paint(kind, 1) : light_;
     }
 
     // What is further north comes first.

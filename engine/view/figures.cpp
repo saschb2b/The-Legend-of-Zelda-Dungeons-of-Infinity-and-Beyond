@@ -7,6 +7,7 @@
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
 #include "view/fire_shadows.h"
+#include "view/in_depth.h"
 #include "view/kinds.h"
 #include "view/lamp_shade.h"
 #include "view/rampart_stones.h"
@@ -26,7 +27,9 @@ bool lies(const Stand& stand) {
 }
 
 // Then what stands beside it keeps light from it.
-bool is_on_floor(const Stand& stand) { return !stand.gate && !stand.is_up() && !lies(stand) && stand.level < kLevelAboveUpper; }
+// What comes out of a chest is over all else also while it is still behind the lid.
+bool is_above(const Stand& stand) { return stand.level >= kLevelAboveUpper || stand.rises >= 0; }
+bool is_on_floor(const Stand& stand) { return !stand.gate && !stand.is_up() && !lies(stand) && !is_above(stand); }
 
 // What of the lamps' light does not arrive beside him. His own shadow does not count.
 ShadeOfLamps shade_of_lamps(const Frame& frame, const Stand& stand, double x) {
@@ -58,6 +61,28 @@ float clearness(const Frame& frame, const Stand& stand) {
     return 1 + frame.lighting.room_at(stand.middle, stand.spot.y).mood.haze_strength * far * far * (3 - 2 * far);
 }
 
+// Only one patch of coloured light can reach a figure at once. Follow its slant from his chest to the nearest window.
+void put_glass(Graphics& graphics, const Frame& frame, const Stand& stand, bool takes) {
+    const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
+    const Sunlight& light = room.below.sunlight.has_sun() ? room.below.sunlight : room.sunlight;
+    const Sunlight::Pane* nearest = nullptr;
+    if (takes && light.style == RoomWindow::kStained) {
+        const double high = stand.spot.z + 8, x = stand.middle + stand.spot.aside + high * light.across, y = stand.spot.y + high * light.down;
+        double best = 64;
+        for (int i = 0; i < light.count; i++) {
+            const Sunlight::Pane& pane = light.panes[i];
+            const double away = std::hypot(x - pane.x - (pane.window.side == WallFrame::kEast ? 2 * high * light.across : 0), y - pane.y);
+            if (away < best) nearest = &pane, best = away;
+        }
+    }
+    if (!nearest || nearest->daylight <= 0) return put(graphics, "GlassAt", {0, 0, 0, 0});
+    const RoomWindow::Shape& shape = shape_of(light.style);
+    put(graphics, "GlassAt", {nearest->x, nearest->y, nearest->z, nearest->daylight * room.open});
+    put(graphics, "GlassTurn", nearest->turn);
+    put(graphics, "GlassFall", {nearest->window.side == WallFrame::kEast ? -light.across : light.across, light.down, shape.half, shape.tall});
+    put(graphics, "Stir", frame.time * 0.021f);
+}
+
 void look_at(Graphics& graphics, const TiltedCamera& camera, const Matrix& view) {
     graphics.set_matrix(Graphics::kView, view);
     graphics.set_matrix(Graphics::kProjection, camera.projection());
@@ -66,12 +91,15 @@ void look_at(Graphics& graphics, const TiltedCamera& camera, const Matrix& view)
 
 }  // namespace
 
+TiltedCamera::Moved Figures::moved(const Frame& frame, const Stand& stand) const {
+    const std::optional<TiltedCamera::Moved>& hero = heroes_[static_cast<size_t>(std::max<int>(stand.hero, 0))];
+    return stand.borne && hero ? *hero : frame.camera.moved(stand.spot, stand.middle);
+}
+
 void Figures::begin(const Frame& frame) {
-    has_hero_ = false;
+    heroes_ = {};
     for (const Stand& stand : frame.stands) {
-        if (!stand.type->hero || !frame.is_coarse()) continue;
-        hero_ = frame.camera.moved(stand.spot, stand.middle);
-        has_hero_ = true;
+        if (stand.type->hero && frame.is_coarse()) heroes_[static_cast<size_t>(std::max<int>(stand.hero, 0))] = frame.camera.moved(stand.spot, stand.middle);
     }
     if (!is_full()) return;
     // These stay the same for all cards of a picture.
@@ -85,6 +113,7 @@ void Figures::begin(const Frame& frame) {
 }
 
 void Figures::draw(const Frame& frame, const Stand& stand, float mark, float seen) {
+    if (stand.type->hero || stand.type->held || stand.borne) seen *= stand.there;
     if (stand.figure.cell.width > 0) draw_card(frame, stand, mark, seen);
     else draw_itself(frame, stand, mark, seen);
 }
@@ -92,22 +121,46 @@ void Figures::draw(const Frame& frame, const Stand& stand, float mark, float see
 // How much of the main light it lacks. On its way through a wall it is dark. A card knows further below what keeps light from it (put_light).
 float Figures::shade_at(const Frame& frame, const Stand& stand) const {
     if (stand.gate) return 1;
-    if (stand.is_up() || lies(stand) || stand.level >= kLevelAboveUpper || stand.type->shines()) return 0;
+    if (stand.is_up() || lies(stand) || is_above(stand) || stand.type->shines()) return 0;
     constexpr float kInShade = 0.7f;  // so much of what he lacks one sees: one must not have to look for him
     const double x = stand.middle, y = stand.spot.y - 1;
     const bool knows = stand.figure.cell.width > 0, storms = frame.lighting.rain();
-    return frame.lighting.shade_of_figure(x, y, stand.low, storms ? frame.lighting.shade_at(x, y, stand.low) : knows ? 0 : kInShade * frame.shades.kept_from(x + stand.spot.aside, y, stand.low));
+    return frame.lighting.shade_of_figure(x, y, stand.low, storms ? frame.lighting.shade_at(x, y, stand.low) : knows ? 0 : kInShade * frame.shades.kept_from(x + stand.spot.aside, y, stand.low),
+                                          frame.shades.comes_in(x, y, stand.low, Lighting::kChest));
 }
 
-// For what is drawn in the coordinates of the flat picture.
+// For what is drawn in the coordinates of the flat picture. The hole in the castle's wall is only painted on that: who goes into it stays before it.
 Matrix Figures::upright(const Frame& frame, const Stand& stand) const {
-    return frame.is_coarse() ? frame.camera.in_pixels(moved(frame, stand), stand.figure.left, stand.figure.top) : frame.camera.standing(stand.spot);
+    if (stand.type->seal && frame.camera.is_around()) {
+        // The beam and the seal stand between the two solid posts. Each column has its own depth.
+        Matrix gate = frame.camera.ground(stand.spot.z);
+        for (int i = 0; i < 3; i++) {
+            gate.at[12 + i] += static_cast<float>(stand.spot.aside * gate.at[i] + stand.spot.y * gate.at[4 + i] + stand.spot.foot * gate.at[8 + i]);
+            gate.at[4 + i] = -gate.at[8 + i];
+        }
+        // The beam is recorded before the two posts, the small gold crest after
+        // them. Widen only the crest about its centre and lift it clear of the glare.
+        const Rectangle ink = graphics_.extent_of(stand.drawing).part;
+        if (ink.right > ink.left && ink.right - ink.left < 48) {
+            const double x = (ink.left + ink.right) * 0.5, y = (ink.top + ink.bottom) * 0.5;
+            constexpr float kWider = 1.65f;
+            for (int i = 0; i < 3; ++i) {
+                gate.at[12 + i] += static_cast<float>((1 - kWider) * (x * gate.at[i] + y * gate.at[4 + i]) - 5 * gate.at[4 + i]);
+                gate.at[i] *= kWider;
+                gate.at[4 + i] *= kWider;
+            }
+        }
+        return gate;
+    }
+    const double before = before_of(stand) + (stand.gate && stand.gate->hole ? stand.inside : 0) + (stand.behind_him ? 0 : kOverHim * stand.in_hands);
+    return frame.is_coarse() ? frame.camera.in_pixels(moved(frame, stand), stand.figure.left, stand.figure.top) : frame.camera.standing(stand.spot, stand.middle, before);
 }
 
 void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, float seen) {
     // The back of a card lies further from the eye than its front, so that one sees its side on the way to the middle of the picture, and
-    // since it leans back, below it.
-    constexpr double kThick = 1.5, kPull = 1.2;
+    // since it leans back, below it: less of that for an eye that is as low as he is.
+    constexpr double kPull = 1.2;
+    const double kThick = 1.5 * (1 + (frame.camera.cosine() / TiltedCamera::kCosine - 1) * frame.camera.around());
     const Stand::Figure& figure = stand.figure;
     const TiltedCamera::Point foot = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z);
     const double fine = figure.fine, half = frame.camera.own_width() / 2, aside = std::clamp((half + frame.camera.sides().left - foot.x) / half, -1.0, 1.0) * kPull;
@@ -136,7 +189,24 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     put_wading(frame, stand);
     put_texture(graphics_, "Shapes", frame.figures.shapes(), Graphics::kFiltered);
     put_light(frame, stand, shade);
-    put_part(graphics_, frame.figures.colours(), FigurePage::place_of(stand), FigurePage::part_of(stand));
+    const Rectangle part = FigurePage::part_of(stand);
+    // So far to each side of its middle, as far as it is there
+    const auto put_rows = [&](float top, float bottom, double far) {
+        const float left = std::max(place.left, static_cast<float>(stand.middle - far)), right = std::min(place.right, static_cast<float>(stand.middle + far));
+        if (right <= left || bottom <= top) return;
+        const float across = (part.right - part.left) / (place.right - place.left), down = (part.bottom - part.top) / (place.bottom - place.top);
+        put_part(graphics_, frame.figures.colours(), {left, top, right, bottom},
+                 {part.left + (left - place.left) * across, part.top + (top - place.top) * down, part.left + (right - place.left) * across, part.top + (bottom - place.top) * down});
+    };
+    const float ends = std::max(static_cast<float>(stand.ends), place.top);
+    if (stand.room.below > 0) {
+        put_rows(place.top, std::min(ends, place.bottom), stand.room.above);
+        put_rows(ends, place.bottom, stand.room.below);
+    } else if (ends < place.bottom) {
+        put_rows(place.top, ends, static_cast<double>(place.right - place.left));
+    } else {
+        put_part(graphics_, frame.figures.colours(), place, part);
+    }
     graphics_.set_shader(-1);
     graphics_.set_filter(false);
 }
@@ -144,6 +214,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
 void Figures::draw_itself(const Frame& frame, const Stand& stand, float mark, float seen) {
     const bool covers = stand.type->kind == ThingType::kCover, flat = lies(stand);
     look_at(graphics_, frame.camera, covers ? frame.camera.flat() : flat ? frame.camera.ground(stand.spot.z) : upright(frame, stand));
+    const InDepth how(graphics_, flat ? kLyingOn : graphics_.depth());
     const float shade = shade_at(frame, stand);
     for (const ShaderSet::Kind shader : {ShaderSet::kFigure, ShaderSet::kGameFigure}) {
         graphics_.set_shader(shaders_[shader]);
@@ -152,18 +223,70 @@ void Figures::draw_itself(const Frame& frame, const Stand& stand, float mark, fl
     }
     graphics_.set_shader(-1);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark);
-    graphics_.draw_recording(stand.drawing, {shaders_[ShaderSet::kFigure], shaders_[ShaderSet::kGameFigure], Graphics::Retouch::kNewAlpha, frame.kinds != nullptr});
+    Graphics::Retouch how_drawn{shaders_[ShaderSet::kFigure], shaders_[ShaderSet::kGameFigure], Graphics::Retouch::kNewAlpha, frame.kinds != nullptr};
+    const bool is_cut = frame.camera.is_around() && !flat && !covers;
+    if (is_cut) draw_below(frame, stand, how_drawn);
+    if (!(graphics_.depth() & Graphics::kHiding)) {
+        graphics_.draw_recording(stand.drawing, how_drawn);
+        if (is_cut) graphics_.set_clip({});
+        return;
+    }
+    // All of it lies in one plane, where the last thing is before the others, as the game has it. So it hides what is behind it only when it is there. Light does not.
+    const uint32_t hides = graphics_.depth();
+    graphics_.set_depth(hides & ~Graphics::kHiding);
+    graphics_.draw_recording(stand.drawing, how_drawn);
+    graphics_.set_depth(hides);
+    graphics_.set_colour_writes(false, false, false, false);
+    how_drawn.only_covering = true;
+    graphics_.draw_recording(stand.drawing, how_drawn);
+    graphics_.set_colour_writes(true, true, true, true);
+    if (is_cut) graphics_.set_clip({});
+}
+
+// The light of a blast reaches further down in its picture than its foot. Upright, the floor would cut it off there for an eye behind the player, so that part lies
+// on the floor. After this only the rest is drawn.
+void Figures::draw_below(const Frame& frame, const Stand& stand, const Graphics::Retouch& how_drawn) {
+    const int wide = static_cast<int>(std::lround(frame.camera.width() * frame.density.across)), high = static_cast<int>(std::lround(frame.camera.height() * frame.density.down));
+    const double foot = frame.camera.project(stand.middle + stand.spot.aside, stand.spot.y, stand.spot.z).y;
+    const int row = static_cast<int>(std::lround(std::clamp(foot * static_cast<double>(frame.density.down), 1.0, high - 1.0)));
+    const Matrix upright = graphics_.matrix(Graphics::kProjection);
+    graphics_.set_matrix(Graphics::kProjection, frame.camera.on_floor(stand.spot.z));
+    graphics_.set_clip({0, row, wide, high - row});
+    {
+        const InDepth lies_there(graphics_, kLyingOn);
+        graphics_.draw_recording(stand.drawing, how_drawn);
+    }
+    graphics_.set_matrix(Graphics::kProjection, upright);
+    graphics_.set_clip({0, 0, wide, row});
 }
 
 void Figures::put_place(const Frame& frame, const Stand& stand, float shade, float seen, bool upright) {
-    // It gets darker the further one goes in.
-    const float dark = !stand.gate ? 0 : static_cast<float>(stand.gate->hole ? Door::dark_in_hole(stand.inside) : 0.85 * std::clamp((stand.inside - 2) / (Stand::kGone - 4), 0.0, 1.0));
+    // It gets darker the further one goes in. Who has the eye behind him stays in the picture, but not in that hole: there he gets lost slowly.
+    constexpr double kLost = 38;
+    const bool is_around = frame.camera.is_around(), is_hole = stand.gate && stand.gate->hole;
+    const double most = is_hole ? 1 : is_around ? 0.30 : 0.85, whole = is_hole ? kLost : Stand::kGone - 4;
+    const double lost = is_hole && !is_around ? Door::dark_in_hole(stand.inside) : most * std::clamp((stand.inside - 2) / whole, 0.0, 1.0);
+    float dark = stand.gate ? static_cast<float>(lost) : 0;
+    // In the shadow of what swims far above it is darker by half as much as the floor, less beside a lamp.
+    constexpr float kPassing = 0.15f;
+    const double x = stand.middle + stand.spot.aside, y = stand.spot.y;
+    if (const float below = frame.lighting.passing_shade.at(x, y); below > 0) dark += (1 - dark) * kPassing * below * light_on(frame.lighting, frame.camera, x, y, stand.spot.z, shade).no_lamp;
     const TiltedCamera::Way lean = frame.camera.lean(), eye = frame.camera.eye();
     put(graphics_, "Spot", {static_cast<float>(stand.spot.aside), static_cast<float>(stand.spot.y), static_cast<float>(stand.spot.z),
                             static_cast<float>(stand.spot.foot)});
     put(graphics_, "Upright", upright ? 1.0f : 0.0f);
-    put(graphics_, "Lean", {lean.x, lean.y, lean.z});
+    const bool fixed = stand.type->seal && frame.camera.is_around();
+    if (fixed) put(graphics_, "Lean", {0, 0, 1});
+    else put(graphics_, "Lean", {lean.x, lean.y, lean.z});
     put(graphics_, "EyeAt", {eye.x, eye.y, eye.z});
+    if (frame.camera.is_around() && !fixed) {
+        constexpr float kRises = 1.65f;  // as much as in the game's view (figure_shaders.h)
+        const TiltedCamera::Way ahead = frame.camera.ahead();
+        const float rises = static_cast<float>(1 / std::max(frame.camera.sine(), 0.3)) - kRises;
+        put(graphics_, "Turned", {-ahead.y - 1, ahead.x, static_cast<float>(stand.middle + stand.spot.aside), rises});
+    } else {
+        put(graphics_, "Turned", {0, 0, 0, 0});
+    }
     put(graphics_, "Shaded", {shade, dark});
     put(graphics_, "Seen", seen);
     const bool knows = is_on_floor(stand);
@@ -177,7 +300,8 @@ void Figures::put_place(const Frame& frame, const Stand& stand, float shade, flo
     }
     put_kept(frame, stand, knows);
     if (frame.kinds) frame.kinds->put(stand);
-    put_gate(stand);
+    if (frame.camera.is_around()) put(graphics_, "Gate", {0, 0, 0, 0});  // the wall itself hides him
+    else put_gate(stand);
 }
 
 // That at his left end and at his right one.
@@ -257,17 +381,18 @@ void Figures::put_wading(const Frame& frame, const Stand& stand) {
 
 void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
     const FigureMatter matter = matter_of(stand);
-    const bool plain = matter.shines || keeps_its_colours(frame, stand), shines = stand.type->shines(), card = stand.figure.cell.width > 0;
+    const bool shines = stand.type->shines(), card = stand.figure.cell.width > 0, plain = matter.shines || (shines && card) || keeps_its_colours(frame, stand);
     const float clear = clearness(frame, stand), own = plain ? brightness_of(frame, stand) * ghost_of(stand, is_held_up(frame, stand)).darker : 1;
     if (card) {
         constexpr float kEdge = 0.62f;
         put(graphics_, "Grey", {plain ? 0 : matter.grey, plain ? 0 : matter.whitens});
         put_ice(frame, stand, matter.in_ice);
+        put_glass(graphics_, frame, stand, !plain && !shines && is_on_floor(stand));
         const double x = stand.middle + stand.spot.aside;
-        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(x, stand.spot.y) * kEdge + frame.lighting.behind_figure(x, stand.spot.y, stand.spot.z));
+        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(x, stand.spot.y) * kEdge + frame.lighting.behind_figure(x, stand.spot.y, stand.spot.z, frame.shades.comes_in(x, stand.spot.y, stand.low, Lighting::kShoulders)));
     }
     // The flame at the player's belt burns as his light does. Turned down it only has its own colours.
-    const float burns = stand.type->lantern ? frame.lighting.player_burns() : 1;
+    const float burns = stand.type->lantern ? frame.lighting.player_burns(stand.hero) : 1;
     if (!card && shaders_.are_bright()) put(graphics_, "Shines", shines && !plain && burns > 0 ? 1.0f : 0.0f);
     if (card && is_full()) {
         constexpr float kPlain = -3;
@@ -275,7 +400,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         const float gleams = matter.gloss * frame.lighting.shown_at(stand.middle, stand.spot.y);  // as dark as the game draws him there
         Look(graphics_, shaders_, frame).put_room(room, 1);
         if (room.walls) put(graphics_, "Pool", {0, 1});  // `shade` has it already
-        put(graphics_, "Strength", {room.mood.exposure * clear, 0.35f + room.mood.gloss, 0.08f + 0.92f * room.open});
+        put(graphics_, "Strength", {room.mood.exposure * clear, 0.35f + room.mood.gloss, 0.08f + 0.92f * room.open, room.dusk});
         put(graphics_, "Matter", {plain ? own : gleams, matter.sharp, plain ? kPlain : matter.metal, stand.type->round});
         put(graphics_, "Clear", matter.clear);
         put(graphics_, "Weave", matter.grain);

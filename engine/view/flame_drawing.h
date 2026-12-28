@@ -19,10 +19,14 @@ public:
         Burning::Moment now;
         double x = 0, y = 0, z = 0;  // its foot
         float tall = 17;             // in calm air
-        float strong = 1;            // from 0, where it is out
-        float there = 1;             // of what it belongs to
+        float strong = 1;            // from 0, where it is out,
+        float glows = 1;             // and how much what it stands on glows by then
+        float there = 1;             // of the room it belongs to, which gets dark when one leaves it
+        float gone = 0;              // of its thing, which lets through what lies behind it (Thinning)
         float leans = 0;             // in the wind, in parts of its height, to the right
+        double out = 0, out_x = 0, out_y = 0;  // of a lamp on a wall: how far out of that it stands, and the way
         Bed bed;
+        bool by_wall = false;  // the tip must not lean back into a wall behind the bowl
     };
 
     FlameDrawing(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}

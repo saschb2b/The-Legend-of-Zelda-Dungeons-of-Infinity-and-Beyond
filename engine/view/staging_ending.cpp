@@ -30,6 +30,10 @@ void Staging::open_gate() {
     gate_.go(gather, 110, 100);
     if (struck_ < 1000) struck_++;
     if (gate_.part <= 0) {
+        if (Instance* const seal = find(kGate); seal && read(seal, "ShowBeam") > 0) {
+            const Place at{static_cast<float>(read(seal, "BatX")), static_cast<float>(seal->y) - 6, 0};
+            stage_.add(kGateLight, at, 13, 64, {1.18f, 0.67f, 0.16f}, 0.05f, Stage::kShadesOfThings);
+        }
         gate_hits_ = 0;
         return;
     }
@@ -152,6 +156,7 @@ void Staging::find_peace() {
     Instance* const end = find(kEnd);
     peace_.go(end, 330, 1);
     if (peace_.part <= 0) return;
+    stage_.morning = softly(part_of(peace_.part, 0.06f, 0.92f));
     const float dark = static_cast<float>(read(end, "BlackoutFade")), leaves = 1 - softly(part_of(dark, 0.72f, 1));
     const float there = peace_.soft() * leaves, late = softly(part_of(peace_.part, 0.35f, 1)) * leaves;
     stage_.light = both(stage_.light, mix(mix(kWhite, {0.66f, 0.67f, 0.76f}, part_of(peace_.part, 0, 0.10f)), {1.04f, 1.00f, 0.92f}, late));

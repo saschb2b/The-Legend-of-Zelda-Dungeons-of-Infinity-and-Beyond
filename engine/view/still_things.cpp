@@ -1,6 +1,8 @@
 #include "view/still_things.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "view/all_around.h"
@@ -9,6 +11,8 @@
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
+#include "view/props.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -50,55 +54,58 @@ void add_back(Modeller& to, double left, double right, double y, double high, co
 
 // --- Medusa ----------------------------------------------------------------------------------------------------------
 
-// Her hair, which hangs down behind her as thick as her cheeks do in front
-void add_locks(Modeller& to, double left, double right, double y, double high, const Paint& stone, const Paint& dull) {
+// The curls stay below the crown. Each one comes out of the same slab, with a quiet wave in the middle.
+void add_locks(Modeller& to, double left, double right, double y, double high, const Paint& stone) {
     constexpr int kLocks = 6;
-    const double wide = (right - left) / kLocks;
-    to.block({left, y - 0.2, 0}, {right, y + 1.2, high}, 0.3, dull);
-    for (int i = 0; i < kLocks; i++) {
-        const double x = left + (i + 0.5) * wide, bent = i % 2 ? 0.35 : -0.35;
-        to.rod({{{x, y + 0.6, high + 0.7}, wide * 0.5}, {{x, y - 0.5, high - 0.6}, wide * 0.56}, {{x + bent, y - 0.7, high * 0.55}, wide * 0.6}, {{x - bent, y - 0.5, high * 0.2}, wide * 0.5}, {{x, y - 0.2, 0.3}, wide * 0.3}}, i % 2 ? stone : dull);
-    }
+    const int steps = to.is_fine() ? 4 : 3;
+    // The stone beneath closes the head. Only the exposed half of each lock rises out of it.
+    to.surface(kLocks * steps, steps, stone, [&](double across, double below) {
+        const double turn = kPi * kLocks * across, wave = std::sin(kPi * below);
+        const double x = right - (right - left) * across;
+        const double out = 0.95 * std::fabs(std::sin(turn)) * wave;
+        return Vector{x, y + 0.1 - out, 0.75 + (high - 1.65) * (1 - below)};
+    });
 }
 
-// The game draws the face as if one stood before it. So it lies back on its block until it looks at the viewer, and x and y are pixels of the picture
-// there while z comes out of it. Its forehead is heavy, its cheeks hang down at both sides like curtains, and between them its mouth is wide open: that
-// is dark, and in it lies the tongue on which its fire begins.
+// Rows above the eyes belong to the crown. Below it the old relief stands on its last row, including the folds of both cheeks.
 void add_medusa(Modeller& to) {
-    constexpr double kRows = 16, kThick = 1.6, kMiddle = 8, kLeft = 0.7, kRight = 15.3, kBack = -12, kFront = -0.7;
-    constexpr double kDown = 0.829, kUp = 0.559;  // of a row of the picture, on the floor and above it
-    const Paint stone = pixel(8, 1, Matter::kStone), dull = pixel(2, 8, Matter::kStone), white = pixel(2, 4, Matter::kStone), red = pixel(4, 10, Matter::kGlaze), brown = pixel(6, 11, Matter::kGlaze),
-                gold = pixel(5, 12, Matter::kGold), black = painted(PaintBox::kBlack, Matter::kStone, 0.8);
-    const auto high = [&](double y) { return kRows * kUp + kThick * kDown - (y + kRows * kDown - kThick * kUp) * (kUp / kDown); };
-    // The block, with a side on each hand
-    constexpr Dot kPlan[] = {{kLeft, kBack}, {kLeft, kFront - 1.6}, {kLeft + 1.6, kFront}, {kRight - 1.6, kFront}, {kRight, kFront - 1.6}, {kRight, kBack}};
-    constexpr int kSides = static_cast<int>(std::size(kPlan)) - 1;
-    to.mantle(kSides, 1, dull, [&](double across, double above) {
-        const Dot& dot = kPlan[std::lround(across * kSides)];
-        return Vector{dot.x, dot.y, above * (high(dot.y) + 0.2)};
-    });
-    if (AllAround::is_on()) add_locks(to, kLeft, kRight, kBack, high(kBack), stone, dull);
-    else add_back(to, kLeft, kRight, kBack, high(kBack), dull);
-    Modeller face = to.laid({0, -kRows * kDown + kThick * kUp, kRows * kUp + kThick * kDown}, {0, kDown, -kUp}, {0, kUp, kDown});
-    face.plate(rounded(0.6, 0.7, 15.4, 14.6, 2.2), {kMiddle, 7.6}, -0.4, 0.8, 0.7, dull);
-    face.plate(softened({{4, 5}, {12, 5}, {12.8, 13}, {11.4, 14.7}, {4.6, 14.7}, {3.2, 13}}), {kMiddle, 10}, 0.6, 0.95, 0.1, black);
-    // The tongue, with two thick lobes and what glows on them
-    face.plate(softened({{5.6, 8.8}, {10.4, 8.8}, {11.9, 11}, {11.4, 14.4}, {4.6, 14.4}, {4.1, 11}}), {kMiddle, 11.6}, 0.8, 1.8, 0.6, red, 0.3);
-    add_two_balls(face, kMiddle, {6.2, 11, 1.9}, {1.2, 1.9, 0.7}, brown);
-    face.ball({kMiddle, 13.2, 1.8}, {1.8, 0.8, 0.6}, brown);
-    add_two_balls(face, kMiddle, {5.6, 12.9, 2}, {0.8, 0.7, 0.5}, gold);
+    constexpr double kMiddle = 8, kLeft = 0.7, kRight = 15.3, kBack = -7.8, kFront = -2.95;
+    constexpr double kFoot = 14.8, kLip = 5.1;
+    const bool around = AllAround::is_on();
+    const double rise = around ? 1.23 : kPropRise;
+    const double high = (kFoot - kLip) * rise;
+    const Paint stone = pixel(8, 1, Matter::kStone), dull = pixel(2, 8, Matter::kStone), white = pixel(2, 4, Matter::kStone),
+                red = pixel(4, 10, Matter::kSlime, 1.05), black = painted(PaintBox::kBlack, Matter::kStone, 0.8);
+    const double back = around ? kBack : -8.5, top = around ? high + 1.1 : high - 2.45;
+    to.grounded().block({kLeft, back, 0}, {kRight, kFront, top}, 0.8, dull);
+    if (around) add_locks(to, kLeft, kRight, kBack, high + 0.9, stone);
+    else add_back(to, kLeft, kRight, back, top, dull);
+    // Keep the depth of the applied ornaments along the eye line. The front sits one row under the brow.
+    const double row = around ? rise : (kFoot - 1.5) * rise / kFoot;
+    Modeller face = to.laid({0, kFront, row * kFoot}, {0, 0, -row}, around ? Vector{0, 1, 0} : Modeller::kViewer);
+    face.grounded().mounted().plate(rounded(0.6, kLip, 15.4, kFoot, 1.6), {kMiddle, 9.2}, 0, 0.8, 0.7, dull);
+    face.mounted().plate(softened({{4, 5.55}, {12, 5.55}, {12.8, 13}, {11.4, 14.7}, {4.6, 14.7}, {3.2, 13}}), {kMiddle, 10}, 0.6, 0.95, 0.1, black);
+    // One wet surface. The two lobes meet at the rounded tip and catch the lamps as the fire passes.
+    Modeller tongue = around ? face.laid({0, 6.6, -4.2}, {0, 0.5, 0.48}, {0, -0.48, 0.5})
+                             : to.laid({0, -7.65, 16.5}, {0, 0.58, -0.81}, Modeller::kViewer);
+    tongue.plate(softened({{5.6, 8.8}, {10.4, 8.8}, {11.9, 11}, {11.4, 14.4}, {4.6, 14.4}, {4.1, 11}}), {kMiddle, 11.6}, 0.8, 1.8, 0.6, red, 0.3);
+    add_two_balls(tongue, kMiddle, {6.2, 11.2, 1.9}, {1.2, 1.9, 0.7}, red);
+    tongue.ball({kMiddle, 13.1, 1.8}, {2.1, 0.85, 0.65}, red);
     // The cheeks, folded twice, and the points at the corners of the mouth
-    add_two_rods(face, kMiddle, {{{3, 5.6, 1}, 0.8}, {{3, 9.6, 1.3}, 0.8}, {{3.3, 13.4, 1}, 0.8}}, dull);
-    add_two_rods(face, kMiddle, {{{1.6, 4.6, 1}, 0.9}, {{1.5, 9, 1.5}, 1}, {{1.9, 13, 1.2}, 1}}, stone);
+    Modeller cheeks = face.mounted();
+    add_two_rods(cheeks, kMiddle, {{{3, 5.6, 1}, 0.8}, {{3, 9.6, 1.3}, 0.8}, {{3.3, 13.4, 1}, 0.8}}, dull);
+    add_two_rods(cheeks, kMiddle, {{{1.6, 5.5, 1}, 0.9}, {{1.5, 9, 1.5}, 1}, {{1.9, 13, 1.2}, 1}}, stone);
     add_two_rods(face, kMiddle, {{{2.7, 13.8, 1.4}, 0.8}, {{3.8, 12.9, 1.9}, 0.6}, {{4.3, 11.8, 2}, 0.2}}, white);
     // The lip with its two fangs
-    face.plate(softened({{4, 3.6}, {12, 3.6}, {11.6, 5.9}, {4.4, 5.9}}), {kMiddle, 4.8}, 0.8, 2.1, 0.6, stone, 0.2);
+    face.mounted().plate(softened({{4, 4.75}, {12, 4.75}, {11.6, 5.9}, {4.4, 5.9}}), {kMiddle, 4.8}, 0.8, 2.1, 0.6, stone, 0.2);
     add_two_rods(face, kMiddle, {{{4.9, 5, 1.9}, 0.8}, {{4.9, 6.4, 2.4}, 0.8}, {{5.3, 8.3, 2.2}, 0.2}}, white);
     face.rod({{{6, 5.6, 2.1}, 0.4}, {{kMiddle, 5.8, 2.4}, 0.5}, {{10, 5.6, 2.1}, 0.4}}, white);
-    // The forehead comes down over two angry eyes
-    face.plate(softened({{2.2, 0.8}, {13.8, 0.8}, {15.2, 2}, {15, 4.4}, {10.4, 4.6}, {kMiddle, 5.4}, {5.6, 4.6}, {1, 4.4}, {0.8, 2}}), {kMiddle, 2.8}, 1.4, 3.2, 0.9, stone, 0.4);
-    add_two_rods(face, kMiddle, {{{3.9, 2.1, 3.3}, 0.45}, {{5.2, 2.7, 3.6}, 0.7}, {{6.9, 3.7, 3.6}, 0.5}}, black);
-    add_two_rods(face, kMiddle, {{{1.4, 4.2, 2.4}, 0.4}, {{2.8, 4.4, 2.9}, 0.55}, {{4.4, 4.5, 3.2}, 0.35}}, white);
+    // The short slope across the brow leaves its pale ridge visible above the fangs.
+    Modeller brow = around ? to.laid({0, -7.5, high + 3.65}, {0, 0.34, -0.86}, {0, 0.96, 0.36})
+                           : to.laid({0, -8.7, 15.96}, {0, 0.78, -0.56}, {0, 0.56, 0.68});
+    brow.grounded().plate(softened({{2.2, 0.8}, {13.8, 0.8}, {15.2, 2}, {15, 4.4}, {10.4, 4.6}, {kMiddle, 5.4}, {5.6, 4.6}, {1, 4.4}, {0.8, 2}}), {kMiddle, 2.8}, 1.4, 3.2, 0.9, stone, 0.4);
+    add_two_rods(brow, kMiddle, {{{3.9, 2.1, 3.3}, 0.45}, {{5.2, 2.7, 3.6}, 0.7}, {{6.9, 3.7, 3.6}, 0.5}}, black);
+    add_two_rods(brow, kMiddle, {{{1.4, 4.2, 2.4}, 0.4}, {{2.8, 4.4, 2.9}, 0.55}, {{4.4, 4.5, 3.2}, 0.35}}, white);
 }
 
 // --- The cannon ------------------------------------------------------------------------------------------------------
@@ -145,13 +152,16 @@ void add_cannon(Modeller& to) {
 // As high as it is drawn it would be higher than the walls. So it leans back a little, which nobody sees from the front. An eye that goes around it would.
 double leans() { return AllAround::is_on() ? 0 : 0.28; }
 
-// A heavy foot with a light edge, a pillar of eight ribs with a gem between them, above that the dark slot in which the eye runs, and a round head in a ring
-// with two horns. It is the same all around.
+// A ball in a bowl with two horns, on an open stand with an egg before its dark core, on a plinth (tools/models/watcher.py). Without its file it is a heavy foot with a light edge, a pillar of eight ribs with a gem between them, above
+// that the dark slot in which the eye runs, and a round head in a ring with two horns. It is the same all around.
 constexpr double kSlotX = 8, kSlotY = -5.8, kSlotFoot = 6.4, kSlot = 13.9;  // the middle of the pillar, how high its foot is, and the slot over that
-void add_beamos(Modeller& to) {
+constexpr double kEgg = 19.8;                                               // so high its eye runs around the egg, seen from behind the player
+void add_beamos(Modeller& to, bool warns, Sculpture::Sides sides) {
+    if (Sculpture::show(Sculpture::kWatcher, to, sides, warns)) return;
     constexpr double kX = kSlotX, kY = kSlotY, kFoot = kSlotFoot, kRound = 2 * kPi;
     constexpr Matter::Kind kJade = Matter::kMarble;
-    const Paint dark = pixel(8, 28, kJade), mid = pixel(8, 24, kJade), light = pixel(8, 25, kJade), black = painted(PaintBox::kBlack, kJade, 0.6, 0.6);
+    const auto of = [&](double row) { return pixel(8, row, warns ? Matter::kFire : kJade, warns ? 0 : 1); };
+    const Paint dark = of(28), mid = of(24), light = of(25), black = painted(PaintBox::kBlack, kJade, 0.6, 0.6);
     const bool around = AllAround::is_on();
     const double lean = leans();
     const Outline edge = rounded(1.5, -11, 14.5, -1.1, 1);
@@ -213,20 +223,51 @@ int step_of(double angle) {
     return step < 0 ? step + kEyeSteps : step;
 }
 
-// White, with a green rim below and a dark pupil. That is all by which one sees where the statue looks, so it is large.
-constexpr double kEyeX = 4, kEyeY = -2.6, kEyeRadius = 3.4;
-void add_eye(Modeller& to, int turned) {
-    constexpr double kX = kEyeX, kY = kEyeY, kRadius = kEyeRadius, kUp = 0.42;  // the pupil looks up so far, or one would not see it from above
-    // The game has twelve pictures of it, and in two of them the pupil hides the place where the others are green.
+// One round lens. The pupil looks up a little, so one sees the direction even from above.
+constexpr double kEyeX = 4, kEyeY = -2.6, kEyeRadius = 3.55;
+void add_eye(Modeller& parent, int turned) {
+    constexpr double kUp = 0.42;
     const int picture = (turned * 2 + 5) / 10 % 12;
-    const Paint white = pixel(3, 1, Matter::kGlaze), green = pixel(picture >= 10 ? 2 : 5, 6, Matter::kGlaze), black = painted(PaintBox::kBlack, Matter::kGlaze);
-    to.ball({kX, kY, kRadius}, {kRadius, kRadius, kRadius}, green);
-    to.ball({kX, kY + 0.2, kRadius + 0.35}, {kRadius - 0.25, kRadius - 0.25, kRadius - 0.25}, white);
+    const Paint white = pixel(3, 1, Matter::kGlaze), green = pixel(picture >= 10 ? 2 : 5, 6, Matter::kGlaze),
+                black = painted(PaintBox::kBlack, Matter::kGlaze);
     const double angle = 2 * kPi * turned / kEyeSteps, level = std::sqrt(1 - kUp * kUp);
-    const Vector way{std::cos(angle) * level, -std::sin(angle) * level, kUp};
-    if (!AllAround::is_on() && way.y * 0.559 + way.z * 0.829 < 0.05) return;  // it looks away from us
-    to.ball({kX + way.x * 2.6, kY + 0.2 + way.y * 2.6, kRadius + 0.35 + way.z * 2.6}, {1.5, 1.5, 1.5}, green);
-    to.ball({kX + way.x * 3, kY + 0.2 + way.y * 3, kRadius + 0.35 + way.z * 3}, {1.15, 1.15, 1.15}, black);
+    const Vector way{std::cos(angle) * level, -std::sin(angle) * level, kUp}, right{std::sin(angle), std::cos(angle), 0};
+    Modeller to = parent.set({kEyeX, kEyeY, kEyeRadius}, right, cross(way, right), way);
+    const bool fine = to.is_fine();
+    const int count = fine ? 12 : 8;
+    Vector last[12], next[12];
+    const auto face = [&](const Paint& paint, Vector a, Vector b, Vector c, Vector d) {
+        const auto corner = [](Vector out) { return Modeller::Skin{out * kEyeRadius, out, 1, {}}; };
+        Paint even = paint;
+        even.foot = 1;
+        to.face({corner(a), corner(b), corner(c), corner(d)}, even);
+    };
+    // The white, the rim and the iris meet on the same sphere. Close each end with parallel strips.
+    const auto band = [&](double tilt, const Paint& paint, bool first = false) {
+        for (int i = 0; i < count; i++) {
+            const double arc = 2 * kPi * i / count;
+            next[i] = {std::cos(arc) * std::cos(tilt), std::sin(arc) * std::cos(tilt), std::sin(tilt)};
+        }
+        if (first) {
+            for (int i = 0, k = count - 1; i < count / 2 - 1; i++, k--) face(paint, next[k], next[k - 1], next[i + 1], next[i]);
+        } else {
+            for (int i = 0; i < count; i++) {
+                const int j = (i + 1) % count;
+                face(paint, last[i], last[j], next[j], next[i]);
+            }
+        }
+        std::copy_n(next, count, last);
+    };
+    band(-1.26, green, true);
+    if (fine) band(-0.88, green);
+    band(-0.46, green);
+    band(0.08, white);
+    if (fine) band(0.54, white);
+    band(0.98, white);
+    // From the fixed camera the game hides the pupil as it turns away, before it slips around the rim.
+    const bool looks_here = AllAround::is_on() || way.y * 0.559 + way.z * 0.829 >= 0.05;
+    band(1.24, looks_here ? black : white);
+    for (int i = 0, k = count - 1; i < count / 2 - 1; i++, k--) face(looks_here ? green : white, last[i], last[i + 1], last[k - 1], last[k]);
 }
 
 // --- The last gate ---------------------------------------------------------------------------------------------------
@@ -277,11 +318,11 @@ void add_rod(Modeller& to, int which) {
     }
 }
 
-void add_body(ThingShape shape, Modeller& to, int turned) {
+void add_body(ThingShape shape, Modeller& to, int turned, Sculpture::Sides sides) {
     switch (shape) {
         case ThingShape::kMedusa: return add_medusa(to);
         case ThingShape::kCannon: return add_cannon(to);
-        case ThingShape::kBeamos: return add_beamos(to);
+        case ThingShape::kBeamos: return add_beamos(to, turned == kWarns, sides);
         case ThingShape::kBeamosEye: return add_eye(to, turned);
         case ThingShape::kGatePost: return add_gate_post(to);
         case ThingShape::kRod: return add_rod(to, turned);
@@ -294,23 +335,33 @@ void add_body(ThingShape shape, Modeller& to, int turned) {
 
 int eye_step(double right, double down) { return step_of(std::atan2(-down / kEyeDeep, right / kEyeWide)); }
 
+double eye_out() { return Sculpture::has(Sculpture::kWatcher) ? kEyeWide : 8; }
+
 Vector eye_corner(int step) {
-    const double angle = 2 * kPi * step / kEyeSteps;
-    return {kSlotX + kEyeOut * std::cos(angle) - kEyeX, kSlotY - kEyeOut * std::sin(angle) - kEyeY, kSlotFoot + kSlot - kEyeRadius};
+    const double angle = 2 * kPi * step / kEyeSteps, z = Sculpture::has(Sculpture::kWatcher) ? kEgg : kSlotFoot + kSlot;
+    return {kSlotX + eye_out() * std::cos(angle) - kEyeX, kSlotY - eye_out() * std::sin(angle) - kEyeY, z - kEyeRadius};
 }
 
 void add_still_thing(ThingShape shape, const SolidPlace& place, int turned, bool fine, ShapeFaces& to) {
-    const auto build = [&](bool is_fine, std::vector<Corner>& corners) {
+    const auto build = [&](bool is_fine, Sculpture::Sides sides, std::vector<Corner>& corners) {
         Modeller maker(space_on_floor(place.x, place.y, place.z, place.u, place.v), is_fine, corners);
-        add_body(shape, maker, turned);
+        add_body(shape, maker, turned, sides);
     };
     ShapeFaces rough;
-    build(fine, to.seen);
-    build(false, rough.seen);
-    finish_joinery(rough, to);
+    build(fine, Sculpture::kSeen, to.seen);
+    // The carving and its eye are closed. Only the fixed camera may discard their backs.
+    if (!AllAround::is_on() || (shape != ThingShape::kBeamosEye && shape != ThingShape::kBeamos)) {
+        build(false, Sculpture::kAllSides, rough.seen);
+        finish_joinery(rough, to);
+        // The stand is open. Let the shadow through the ribs and around the egg.
+        if (shape == ThingShape::kBeamos && Sculpture::has(Sculpture::kWatcher)) {
+            finish_joinery({}, rough, 0);
+            to.behind = std::move(rough.behind);
+        }
+    }
     const auto foot = [&](double x, double y, double wide, double deep, bool round) { to.feet.push_back({place.x + x, place.y + y, place.z, wide, deep, round}); };
     switch (shape) {
-        case ThingShape::kMedusa: return foot(8, -6.4, 9, 7.6, false);
+        case ThingShape::kMedusa: return foot(8, -5.8, 9, 4.6, false);
         case ThingShape::kCannon: return foot(8, -7.5, 8.6, 8, true);
         case ThingShape::kBeamos: return foot(8, -5.8, 9.4, 7.4, false);
         case ThingShape::kGatePost: return foot(3.5, -2, 4.2, 3.4, true);

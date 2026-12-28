@@ -97,9 +97,11 @@ bool Grove::prepare(const Props& room, bool gently) {
         case kLeaves: {
             const int kind = step_ / kLobeVariants, variant = step_ % kLobeVariants;
             std::vector<Corner>& leaves = leaves_[kind][variant];
-            leaves = grow_lobe(static_cast<LobeKind>(kind), variant, sight_);
-            leaf_meshes_[kind][variant] = graphics_.add_mesh(leaves.data(), leaves.size() / 4);
-            return ++step_ < 3 * kLobeVariants ? true : next();
+            if (variant < variants_of(static_cast<LobeKind>(kind))) {
+                leaves = grow_lobe(static_cast<LobeKind>(kind), variant, sight_);
+                leaf_meshes_[kind][variant] = graphics_.add_mesh(leaves.data(), leaves.size() / 4);
+            }
+            return ++step_ < kLobeKinds * kLobeVariants ? true : next();
         }
         case kStem:
             stem_ = grow_stem(sight_);
@@ -116,7 +118,9 @@ bool Grove::prepare(const Props& room, bool gently) {
         case kSmallerOnes:
             graphics_.add_smaller(page_);
             for (auto& kind : leaf_meshes_) {
-                for (int& mesh : kind) graphics_.remove_block(std::exchange(mesh, 0));
+                for (int& mesh : kind) {
+                    if (mesh) graphics_.remove_block(std::exchange(mesh, 0));
+                }
             }
             graphics_.remove_block(std::exchange(stem_mesh_, 0));
             for (auto& kind : leaves_) {
@@ -225,15 +229,7 @@ bool Grove::paint(int number_of_look, int from, int count) {
     const auto draw = [&](int mesh, const std::vector<Corner>& corners, const Matrix& place) {
         graphics_.set_matrix(Graphics::kWorld, place);
         graphics_.draw_mesh(mesh, 0, static_cast<uint32_t>(corners.size() / 4), graphics_.plain().texture);
-        const auto& at = place.at;
-        for (size_t i = 0; i + 4 <= corners.size(); i += 4) {
-            SightPlace quad[4];
-            for (size_t j = 0; j < 4; j++) {
-                const Corner& corner = corners[i + j];
-                quad[j] = {static_cast<double>(at[0] * corner.x + at[4] * corner.y + at[8] * corner.z + at[12]), -static_cast<double>(at[1] * corner.x + at[5] * corner.y + at[9] * corner.z + at[13])};
-            }
-            outline_.add(quad);
-        }
+        outline_.add(corners, place);
     };
     put(graphics_, "Canvas", {0, 0, per_pixel, per_pixel});
     put_others(nullptr);
@@ -248,8 +244,8 @@ bool Grove::paint(int number_of_look, int from, int count) {
     for (size_t i = 0; i < order.size(); i++) {
         if (!is_wanted()) continue;
         const Lobe& lobe = *order[i];
-        const int kind = static_cast<int>(look.kind(lobe)), variant = static_cast<int>(static_cast<size_t>(number_of_look) + i) % kLobeVariants;
-        const double scale = static_cast<double>(lobe.radius) / lobe_tree(look.kind(lobe)).radius, tall = scale * static_cast<double>(lobe.stretch), turned = (number_of_look + static_cast<int>(i)) % 2 ? -1 : 1;
+        const int kind = static_cast<int>(look.kind(lobe)), variant = static_cast<int>(static_cast<size_t>(number_of_look) + i) % variants_of(look.kind(lobe));
+        const double scale = static_cast<double>(lobe.radius) / lobe_tree(look.kind(lobe)).radius, tall = is_whole(look.kind(lobe)) ? scale : scale * static_cast<double>(lobe.stretch), turned = (number_of_look + static_cast<int>(i)) % 2 ? -1 : 1;
         const SightPlace at = seen_from(sight_, {static_cast<double>(lobe.across), static_cast<double>(lobe.toward), static_cast<double>(lobe.up)});
         put_others(&lobe);
         put(graphics_, "Canvas", {0, 0, per_pixel * number(scale), per_pixel * number(scale)});
@@ -338,7 +334,7 @@ void Grove::add_tree(const GroveTree& tree) {
     // In the best qualities those in the rooms and beside the way are models.
     if ((tree.of_room || tree.beside) && is_full(quality_)) return;
     const int x = static_cast<int>(tree.x), y = static_cast<int>(tree.y);
-    const double mist = Valley::haze(tree.x, tree.y), own = 0.498 * chance(x, y, 262) + (tree.of_room ? 0.502 : 0), tone = 0.5 + 0.5 * tree.tone;
+    const double mist = Valley::haze(tree.x, tree.y), own = 0.498 * chance(x, y, 262) + (tree.of_room ? 0.502 : 0), tone = std::clamp(0.5 + 0.5 * tree.tone, 0.0, 1.0);
     for (const Knot& at : nets_[tree.look]) {
         const double z = static_cast<double>(at.z) * tree.size;
         corners_.push_back({number(tree.x + static_cast<double>(at.x) * tree.size + tree.leans * z), number(tree.y - tree.stands + static_cast<double>(at.y) * tree.size), number(tree.z + z),

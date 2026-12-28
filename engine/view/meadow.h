@@ -16,10 +16,13 @@ namespace beyond {
 
 struct MeadowCard {
     enum Kind : uint8_t { kBlades, kPetals, kClover, kFrond, kMushroom, kLying, kStump, kStraw };  // the last has the shape of the first
-    enum Fallen { kLeaf = 1, kTwig, kGreenLeaf, kPetal, kPebble, kMoss };  // what lies there, as the count of the card
+    enum Bloom { kEveryDay = 1, kPoppy, kCornflower, kPrimrose };  // what blooms, as the count of petals. The last three have their season (season_meadow.h)
+    // What lies there, as the count of the card. The last two grow close to the ground: a few broad leaves around one point, and a mat of small round ones.
+    enum Fallen { kLeaf = 1, kTwig, kGreenLeaf, kPetal, kPebble, kMoss, kRosette, kMat };
     static constexpr double kRosyPetal = 0.5, kGoldenPetal = 0.8;  // from this hue on. The others are violet
     enum Moss : uint8_t { kFresh, kDeep, kSlime, kDry, kSea, kPale };  // the hue of moss is one of them (Planter::add_moss)
     static constexpr int kMossTones = 6;
+    enum Frond { kFern = 1, kIvy };  // the same of a frond. Ivy hangs down from its root
     enum Cap { kBrown = 1, kRosy, kOrange, kYellow, kTeal };  // the same of a mushroom. All but the brown ones of the forest shine a little
     Kind kind = kBlades;
     double x = 0, y = 0, z = 0;  // its root

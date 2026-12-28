@@ -17,7 +17,7 @@ namespace beyond {
 class Draughts {
 public:
     // How the air goes: to the right and down in the room. As long as 1 it is what one feels beside whom somebody walks by. One who runs makes up to 1.6 there, a
-    // blade 1.8 where it goes through, a door 1.3 in front of it, and a bomb 3 beside it and still 1 at the other end of a hall.
+    // blade 2.2 where it goes through, a door that falls shut 2.4 in front of it, and a bomb 3 beside it and still 1 at the other end of a hall.
     struct Air {
         float across = 0, down = 0;
         float strong() const;

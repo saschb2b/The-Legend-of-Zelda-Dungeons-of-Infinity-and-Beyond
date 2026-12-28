@@ -13,6 +13,8 @@ struct DoorFrame {
     bool lower = false;         // it leads through a wall around the lower floor
     WallFrame::Side side = WallFrame::kNorth;
 };
+// Around a hole in brickwork there are only single bricks.
+bool is_thin(const DoorFrame& frame);
 
 // Both are in the space before the wall (pilasters.h), 32 wide. A wall south of a floor is low, and the frame lies on its steps, with the lintel
 // on the rim. Their colours come from the drawing of the beam.

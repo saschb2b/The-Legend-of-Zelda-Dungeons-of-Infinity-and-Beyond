@@ -55,52 +55,127 @@ struct Sides {
 template <typename Place>
 Sides sides_of(Place&& x, double one, double other) { return {std::min(x(one), x(other)), std::max(x(one), x(other))}; }
 
-// Smooth pale stone with a slanting foot whose front corners are cut off. A raised line goes around the place for the stone, and in its front is
-// a black grille of small squares.
-void add_kinstone_pedestal(Modeller& to) {
-    // As pale as bone, and like that it takes the colour of the light that its stone throws.
-    constexpr Matter::Kind kPale = Matter::kBone;
-    const Paint pale{12, 12, kPale}, line{4, 10, kPale}, side{12, 12, kPale, 0.8, 0.9}, front_pale{12, 12, kPale, 0.95, 0.95}, square{1, 10, kPale, 0.95, 0.95}, riser{1, 10, kPale, 0.6}, black{0, 10, Matter::kRough, 0.35, 0.9};
-    constexpr int kEdges = 5, kFine = 2;
-    constexpr double kBack = 1.2;
-    const double front = top_line(20.9), corner = top_line(17.6), steps = top_line(9.4);
-    add_steps(to, steps, pale, riser, black);
-    // Its foot, from the left over the front to the right, and its top
-    const Dot foot[kEdges + 1] = {{0.5, kBack}, {0.5, 26.6}, {6.4, 31.6}, {25.6, 31.6}, {31.5, 26.6}, {31.5, kBack}},
-              top[kEdges + 1] = {{3, kBack}, {3, corner}, {7, front}, {25, front}, {29, corner}, {29, kBack}};
-    to.mantle(kEdges * kFine, 4, side, [&](double across, double above) {
-        const int edge = std::min(static_cast<int>(across * kEdges), kEdges - 1);
-        const double part = across * kEdges - edge;
-        const auto at = [&](const Dot(&dots)[kEdges + 1]) { return Dot{dots[edge].x + (dots[edge + 1].x - dots[edge].x) * part, dots[edge].y + (dots[edge + 1].y - dots[edge].y) * part}; };
-        const Dot low = at(foot), high = at(top);
-        return Vector{low.x + (high.x - low.x) * above, low.y + (high.y - low.y) * above, (kHigh - 0.4) * above};
-    });
-    // Two arms beside the steps, and before them the slab that carries it
-    on_both_sides([&](const auto& x) {
-        const Sides arm = sides_of(x, 2.6, kLeft - 0.9);
-        to.block({arm.from, kBack, kHigh - 3}, {arm.until, steps + 1, kHigh}, 0.7, pale);
-    });
-    to.plate({{2.6, steps}, {29.4, steps}, {29.4, corner + 0.2}, {25.2, front + 0.5}, {6.8, front + 0.5}, {2.6, corner + 0.2}}, {16, 18}, kHigh - 1.4, kHigh, 0.7, pale);
-    const double z = kHigh + 0.1, high = top_line(4.5);
-    to.rod({{{7.2, high, z}, 0.4}, {{4.6, high, z}, 0.5}, {{4.5, top_line(12), z}, 0.55}, {{4.5, top_line(17), z}, 0.55}, {{7.4, top_line(19.8), z}, 0.55}, {{16, top_line(20), z}, 0.55}, {{24.6, top_line(19.8), z}, 0.55},
-            {{27.5, top_line(17), z}, 0.55}, {{27.5, top_line(12), z}, 0.55}, {{27.4, high, z}, 0.5}, {{24.8, high, z}, 0.4}}, line);
-    // Its front, as it is drawn. For an eye that goes around it, it lies on the front itself, which is steeper and so has longer rows, and its arms have walls.
-    const bool is_around = AllAround::is_on();
-    constexpr double kTop = kHigh - 0.4, kFirst = 21;
-    const double leans = std::atan2(foot[2].y - top[2].y, kTop), longer = is_around ? kTop / std::cos(leans) / (31.6 - kFirst) : 1;
-    Modeller seen = is_around ? to.leaning({0, front, kTop}, leans) : as_drawn(to);
-    const auto at = [&](double row) { return is_around ? (row - kFirst) * longer : row; };
-    if (is_around) {
-        to.tapered({0.7, kBack, 7.4, steps + 4, 0}, {3.1, kBack, 7.4, steps + 4, kHigh - 1}, 0.3, side);
-        to.tapered({24.6, kBack, 31.3, steps + 4, 0}, {24.6, kBack, 28.9, steps + 4, kHigh - 1}, 0.3, side);
+// Keep one normal over a cut and light the whole stone continuously across adjacent cuts.
+void facet(Modeller& to, const Vector (&points)[4], Paint paint) {
+    const Vector way = cross(points[2] - points[0], points[3] - points[1]);
+    Modeller::Skin corners[4];
+    for (int i = 0; i < 4; i++) {
+        corners[i].at = points[i];
+        corners[i].facing = way;
     }
-    seen.block({6.1, at(21.2), -0.4}, {25.9, at(31.3), 0.8}, 0.7, front_pale);
-    seen.block({7.8, at(22.2), 0.5}, {24.2, at(29.9), 0.9}, 0.1, black);
-    for (int row = 0; row < 4; row++) {
-        const bool is_between = row % 2 == 1;
-        for (int i = 0; i < (is_between ? 4 : 3); i++) {
-            const double x = 10.8 + i * 4 - (is_between ? 2 : 0), y = 23.3 + row * 1.5;
-            seen.block({x, at(y), 0.7}, {x + 2.4, at(y + 1.2), 1.4}, 0.3, square);
+    paint.foot = 1;
+    to.face(corners, paint);
+}
+
+// The same slope on the front and sides. The inscription is cut into the grey of the stone.
+void add_kinstone_pedestal(Modeller& to) {
+    const Paint top{12, 12, Matter::kStone}, edge{4, 10, Matter::kMarble}, grey{1, 10, Matter::kStone},
+                lip{12, 12, Matter::kMarble}, shade{1, 10, Matter::kStone, 0.6}, cut{6, 24, Matter::kRough, 0.44};
+    constexpr double back = 1.2, steps = 13.2, front = 27.7, corner = 24.3;
+    const double base = to.is_fine() ? 0.6 : 0, high = kHigh - base;
+    // The top turns round the three treads. The back is open only between the two stair cheeks.
+    constexpr Dot low[] = {{0.5, back}, {0.5, 27.2}, {7.5, 31.6}, {24.5, 31.6}, {31.5, 27.2}, {31.5, back}};
+    constexpr Dot upper[] = {{4.5, back}, {4.5, corner}, {7.5, front}, {24.5, front}, {27.5, corner}, {27.5, back}};
+    for (int i = 0; i < 5; i++) {
+        const Dot a = low[i], b = low[i + 1], c = upper[i + 1], d = upper[i];
+        if (base > 0) facet(to, {{a.x, a.y, 0}, {a.x, a.y, base}, {b.x, b.y, base}, {b.x, b.y, 0}}, shade);
+        if (i != 2) facet(to, {{a.x, a.y, base}, {d.x, d.y, kHigh}, {c.x, c.y, kHigh}, {b.x, b.y, base}}, grey);
+    }
+    const auto flat = [&](double l, double r, double y, double end, double z) {
+        facet(to, {{l, y, z}, {r, y, z}, {r, end, z}, {l, end, z}}, top);
+    };
+    for (int i = 0; i < 3; i++) {
+        const double y = back + i * 4, z = kHigh * i / 3, next = kHigh * (i + 1) / 3;
+        facet(to, {{kLeft, y, z}, {kRight, y, z}, {kRight, y, next}, {kLeft, y, next}}, shade);
+        // The narrow worn nose of each tread separates it from the tread behind.
+        facet(to, {{kLeft, y, next}, {kRight, y, next}, {kRight, y + 0.6, next}, {kLeft, y + 0.6, next}}, shade);
+        flat(kLeft, kRight, y + 0.6, y + 4, next);
+        if (i == 2) continue;
+        facet(to, {{kLeft, y, next}, {kLeft, y + 4, next}, {kLeft, y + 4, kHigh}, {kLeft, y, kHigh}}, cut);
+        facet(to, {{kRight, y, kHigh}, {kRight, y + 4, kHigh}, {kRight, y + 4, next}, {kRight, y, next}}, cut);
+    }
+    for (int i : {0, 5}) {
+        const double x = i ? kRight : kLeft;
+        const Vector a{low[i].x, back, 0}, b{x, back, 0}, c{x, back, kHigh}, d{upper[i].x, back, kHigh};
+        if (i) facet(to, {b, a, d, c}, grey);
+        else facet(to, {a, b, c, d}, grey);
+    }
+    // A rubbed bead ends on either side of the notch.
+    constexpr Dot outside[] = {{8, 3.5}, {5.4, 3.5}, {5.4, 23.8}, {8.1, 26.7}, {23.9, 26.7}, {26.6, 23.8}, {26.6, 3.5}, {24, 3.5}};
+    constexpr Dot inside[] = {{8, 4.7}, {6.6, 4.7}, {6.6, 23.4}, {8.6, 25.5}, {23.4, 25.5}, {25.4, 23.4}, {25.4, 4.7}, {24, 4.7}};
+    const auto bead = [&](int i, double t) {
+        return Vector{outside[i].x * (1 - t) + inside[i].x * t, outside[i].y * (1 - t) + inside[i].y * t, kHigh + 1.8 * t * (1 - t)};
+    };
+    // The top stops at the bead on both sides. The return at each end is a rounded cap.
+    constexpr Dot border[] = {{kLeft, back}, {4.5, back}, {4.5, corner}, {7.5, front}, {24.5, front}, {27.5, corner}, {27.5, back}, {kRight, back}};
+    const auto at = [](Dot p) { return Vector{p.x, p.y, kHigh}; };
+    for (int i = 0; i < 7; i++) {
+        facet(to, {at(border[i]), bead(i, 0), bead(i + 1, 0), at(border[i + 1])}, top);
+        const int strips = to.is_fine() ? 4 : 2;
+        for (int j = 0; j < strips; j++) {
+            const double a = static_cast<double>(j) / strips, b = static_cast<double>(j + 1) / strips;
+            facet(to, {bead(i, a), bead(i, b), bead(i + 1, b), bead(i + 1, a)}, edge);
+        }
+    }
+    for (int i : {0, 7}) {
+        const double x = i ? kRight : kLeft;
+        const Vector a = at(border[i]), b = bead(i, 0), c = bead(i, 1), d{x, 4.7, kHigh};
+        if (i) {
+            facet(to, {a, d, c, b}, top);
+        } else {
+            facet(to, {a, b, c, d}, top);
+        }
+        const int strips = to.is_fine() ? 4 : 2;
+        for (int j = 0; j < strips / 2; j++) {
+            const double u = static_cast<double>(j) / strips, v = static_cast<double>(j + 1) / strips;
+            if (i) facet(to, {bead(i, u), bead(i, 1 - u), bead(i, 1 - v), bead(i, v)}, edge);
+            else facet(to, {bead(i, 1 - u), bead(i, u), bead(i, v), bead(i, 1 - v)}, edge);
+        }
+    }
+    flat(6.6, kLeft, 4.7, steps, kHigh);
+    flat(kRight, 25.4, 4.7, steps, kHigh);
+    flat(6.6, 25.4, steps, 23.4, kHigh);
+    facet(to, {bead(2, 1), bead(5, 1), bead(4, 1), bead(3, 1)}, top);
+    Modeller face = to.laid({0, front, kHigh}, {0, 3.9 / high, -1}, {0, 1, 3.9 / high});
+    const auto field = [&](double l, double r, double y, double end, double from, double until, const Paint& colour) {
+        facet(face, {{l, y, from}, {r, y, from}, {r, end, until}, {l, end, until}}, colour);
+    };
+    field(7.5, 24.5, 0, 2, 0, 0, grey);
+    field(7.5, 24.5, 10.6, high, 0, 0, grey);
+    field(7.5, 8.3, 2, 10.6, 0, 0, grey);
+    field(23.7, 24.5, 2, 10.6, 0, 0, grey);
+    constexpr double inset = -0.5;
+    facet(face, {{8.3, 2, 0}, {23.7, 2, 0}, {23, 2.8, inset}, {9, 2.8, inset}}, cut);
+    facet(face, {{8.3, 2, 0}, {9, 2.8, inset}, {9, 10, inset}, {8.3, 10.6, 0}}, shade);
+    facet(face, {{23, 2.8, inset}, {23.7, 2, 0}, {23.7, 10.6, 0}, {23, 10, inset}}, shade);
+    facet(face, {{9, 10, inset}, {23, 10, inset}, {23.7, 10.6, 0}, {8.3, 10.6, 0}}, lip);
+    // Two lines of seven strokes, staggered four and three. The lower bank of each cut catches the light.
+    for (int row = 0; row < 2; row++) {
+        const double first = 2.8 + row * 3.6;
+        for (int i = 0; i < 7; i++) {
+            const double x = 9 + i * 2, y = first + 0.51 + (i % 2) * 0.96;
+            if (!to.is_fine()) {
+                // In the distance the two banks meet flush with the ground of the inscription.
+                field(x, x + 2, first, y, inset, inset, grey);
+                field(x, x + 2, y, y + 0.91, inset, inset, cut);
+                field(x, x + 2, y + 0.91, y + 1.62, inset, inset, lip);
+                field(x, x + 2, y + 1.62, first + 3.6, inset, inset, grey);
+                continue;
+            }
+            // Each end runs out into the stone. The middle of the stroke has a flat bottom.
+            field(x, x + 2, first, y, inset, inset, grey);
+            field(x, x + 2, y + 1.62, first + 3.6, inset, inset, grey);
+            const auto across = [&](int k, bool lower) {
+                const double t = k == 1 ? 0.26 : k == 2 ? 0.74 : k / 3.0;
+                const bool deep = k == 1 || k == 2;
+                return Vector{x + t * 2, y + (lower ? 1.03 : 0.73), inset - (deep ? 0.42 : 0)};
+            };
+            for (int j = 0; j < 3; j++) {
+                const Vector a = across(j, false), b = across(j + 1, false), c = across(j + 1, true), d = across(j, true);
+                facet(face, {{a.x, y, inset}, {b.x, y, inset}, b, a}, cut);
+                facet(face, {a, b, c, d}, shade);
+                facet(face, {d, c, {c.x, y + 1.62, inset}, {d.x, y + 1.62, inset}}, lip);
+            }
         }
     }
 }
@@ -164,10 +239,13 @@ void add_charger(Modeller& to) {
     for (const double x : {3.6, 8.5, 12.5, 16.0, 19.5, 23.5, 28.4}) seen.block({x - 0.5, 30.1, 0}, {x + 0.5, 31.8, 0.6}, 0.1, black);
 }
 
+constexpr int kBasin = 28, kKinstone = 32, kCharger = 36;
+
 }  // namespace
 
+double slender_from(int column, int row) { return row == 0 && column == kBasin ? 7.5 : 0; }
+
 Model find_station_model(int column) {
-    constexpr int kBasin = 28, kKinstone = 32, kCharger = 36;
     return column == kBasin ? add_fairy_basin : column == kKinstone ? add_kinstone_pedestal : column == kCharger ? add_charger : nullptr;
 }
 

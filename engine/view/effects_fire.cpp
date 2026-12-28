@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "view/burning.h"
+#include "view/camp.h"
 #include "view/effects.h"
 #include "world/world.h"
 
@@ -70,6 +71,10 @@ void Effects::add_smoke(const Particle& from, float size, const Colour& colour, 
 // Whatever burns on its place in this picture.
 void Effects::burn(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much, const Burning::Moment& moment) {
     show_flames(foot, size * (0.4f + 0.6f * moment.high), colour, much, sight.id);
+    throw_embers(sight, foot, size, colour, much);
+}
+
+void Effects::throw_embers(const Sight& sight, const Particle& foot, float size, const Colour& colour, float much) {
     Particle top = foot;
     top.x += around(0, size * 0.5f);
     top.z += size * 1.8f * much;
@@ -78,9 +83,9 @@ void Effects::burn(const Sight& sight, const Particle& foot, float size, const C
     if (now(sight, 9, 6)) add_smoke(top, size * 0.34f, kSmoke, 0.26f);
 }
 
-// An enemy that burns, or the place where a fire ball has ended. That before the tent is larger and lies on its wood, and it never ends.
+// An enemy that burns, or the place where a fire ball has ended. That before the tent lies on its wood, and it never ends.
 bool Effects::watch_fire(Sight& sight) {
-    constexpr float kFoot = 3, kSize = 10, kLarge = 1.1f;
+    constexpr float kFoot = 3, kSize = 10;
     const bool stays = sight.instance->sprite == campfire_sprite_;
     Particle foot = at(sight, sight.instance->x, sight.instance->y + (stays ? kFoot * 2 : kFoot));
     if (stays) foot.depth.row += 9;
@@ -95,8 +100,25 @@ bool Effects::watch_fire(Sight& sight) {
     // The light of that one is of the moment in which he rests (Staging::rest).
     const Instance* const wood = stays && campfire_ >= 0 ? world_.first(campfire_) : nullptr;
     const Burning::Moment moment = wood ? lighting_.fire(Burning::kHearth, Burning::own_at(wood->x, wood->y)) : lighting_.fire(Burning::kBowl, sight.id);
-    burn(sight, foot, stays ? kSize * kLarge : kSize, kFlame, begins * ends, moment);
+    if (stays) burn_under_kettle(sight, foot, begins, moment);
+    else burn(sight, foot, kSize, kFlame, begins * ends, moment);
     return false;
+}
+
+// His fire before the tent (camp.h): low flames under the kettle, and higher ones on both sides of it, which throw embers in turn. The soup grows warm.
+void Effects::burn_under_kettle(const Sight& sight, const Particle& foot, float much, const Burning::Moment& moment) {
+    constexpr float kLow = 4.1f, kHigh = 5.8f, kVapour = 0.9f;
+    constexpr int kTurn = 24, kWarms = 70;
+    show_flames(foot, kLow * (0.5f + 0.5f * moment.high), kFlame, much, sight.id);
+    for (int side = 0; side < 2; side++) {
+        Particle tongue = foot;
+        tongue.x += static_cast<float>(side ? Camp::kAside : -Camp::kAside);
+        tongue.y -= 1;
+        show_flames(tongue, kHigh * (0.4f + 0.6f * moment.high), kFlame, much, sight.id + 17 + 13 * side);
+        if (sight.age / kTurn % 2 == side) throw_embers(sight, tongue, kHigh, kFlame, much);
+    }
+    kettle_ = {static_cast<double>(foot.x), static_cast<double>(foot.y) - 3, static_cast<double>(foot.z) + Camp::kHigh, static_cast<double>(kVapour * std::min(static_cast<float>(sight.age) / kWarms, 1.0f)),
+               Props::Hot::kHigh, static_cast<double>(foot.y + foot.depth.row), foot.depth.low};
 }
 
 // The lamp spits a flame. A little of its oil burns on the floor for a moment longer. In a bowl that it has lit it only throws sparks, for there grows a fire
@@ -213,7 +235,6 @@ bool Effects::watch_fire_tower(Sight& sight) {
     if (sight.age == 0) {
         add_flash(foot, 17, 10, kFire, 0.6f);
         add_ring(foot, 13, 12, {1.1f, 0.62f, 0.25f}, 0.5f);
-        add_soot(foot, between(6.5f, 9.5f), 220, between(0.24f, 0.40f));
     }
     constexpr Colour kEdge{1.25f, 0.30f, 0.0f}, kYellow{1.25f, 1.12f, 0.20f};
     const float high = raise_column(sight, foot, kEdge, kYellow);

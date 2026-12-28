@@ -6,6 +6,7 @@
 
 #include "view/plants.h"
 #include "view/vector.h"
+#include "view/wood.h"
 
 namespace beyond {
 
@@ -38,10 +39,15 @@ public:
     void add_berries(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
     // A clump of snow on a plant, whose skin faces that way. Many of them over each other look like one cushion.
     void add_clump(PlantCorner like, const Vector& middle, const Vector& normal, double half, double nearer = 0);
+    void add_clod(const PlantCorner& like, const Vector& middle, const Vector& normal, double half) { add_round(like, middle, normal, half, 0, 0.45); }  // of earth
     // The dark between leaves: a disc that faces the eye
     void add_dark(PlantCorner like, const Vector& middle, double wide, double nearer);
-    // Any quad, whose corners go around it.
+    // The same for an eye that goes around (all_around.h): three discs through each other, so far to all sides of `middle`, up and down. They have to end well inside
+    // of the leaves, or one sees them as a ball.
+    void add_core(PlantCorner like, const Vector& middle, double wide, double up, double down);
+    // Any quad, whose corners go around it, and one of a bough between them.
     void add(double depth, const PlantCorner (&corners)[4]);
+    void add(double depth, const WoodCorner (&corners)[4]);
 
     size_t count() const { return quads_.size(); }
     std::vector<Corner> take();
@@ -52,7 +58,7 @@ private:
     const Vector eye_;
     struct Quad {
         double depth;  // how close to the eye
-        PlantCorner corners[4];
+        Corner corners[4];
     };
     std::vector<Quad> quads_;
 };

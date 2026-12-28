@@ -25,7 +25,7 @@ constexpr PlantSight kSight{0.2559, 0.9667};
 
 Vista::Vista(World& world, Drawing& drawing, ShaderSet& shaders, QualityChoice& choice)
     : drawing_(drawing), graphics_(drawing.graphics), shaders_(shaders), choice_(choice), kept_(world, drawing),
-      rooms_(world, drawing.graphics, &kept_), games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_), effects_(world, drawing, rooms_, lighting_),
+      rooms_(world, drawing.graphics, &kept_), games_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_), staging_(world, rooms_, lighting_), effects_(world, drawing, rooms_, lighting_),
       heights_(drawing, shaders, find_sprite(world.game, "sNovaPlace_Far")), grove_(drawing.graphics, shaders), scene_(drawing.graphics, shaders, rooms_), lens_(drawing.graphics, shaders) {}
 
 Vista::~Vista() { close(); }
@@ -39,18 +39,35 @@ Size Vista::canvas_for(const Size& window, Quality quality, int steps, int most)
 }
 
 TiltedCamera::Sides Vista::around(const View& view, const Size& window) {
-    const double across = TiltedCamera::kWidth / view.play_wide, down = TiltedCamera::kHeight / view.play_high;
-    return {view.play_left * across, view.play_top * down, (window.width - view.play_left - view.play_wide) * across, (window.height - view.play_top - view.play_high) * down};
+    // In a window that is one pixel wide for a moment the game's picture has no size.
+    const double wide = std::max(view.play_wide, 1.0), high = std::max(view.play_high, 1.0), across = TiltedCamera::kWidth / wide, down = TiltedCamera::kHeight / high;
+    return {view.play_left * across, view.play_top * down, (window.width - view.play_left - wide) * across, (window.height - view.play_top - high) * down};
 }
 
 bool Vista::open(const Size& window, const Size& rooms, int own) {
+    const bool is_there = go_on(window, rooms, own);
+    if (waits_) count_loaded();
+    return is_there;
+}
+
+// Where all has to be made the shaders take about so much of the time, and the first picture with them. Measuring has the rest, and it can ask for more.
+void Vista::count_loaded() {
+    constexpr double kShaders = 0.7, kFirstPicture = 0.2;
+    const bool is_drawn = quality_ == wanted_ && first_.drawings > 0;
+    const double drawn = is_drawn ? 1 - static_cast<double>(graphics_.count_held()) / static_cast<double>(first_.drawings) : 0;
+    loaded_ = std::max(loaded_, loaded_before_ + (1 - loaded_before_) * (kShaders * shaders_.share() + kFirstPicture * drawn));
+}
+
+bool Vista::go_on(const Size& window, const Size& rooms, int own) {
     const bool is_lost = canvas_ && !has_picture();  // with the context. Nobody sees anything until all of it is back
     const bool is_chosen = own != own_;
+    const bool is_turned = is_open_ && !waits_ && was_turned(window_, window);
     if (is_lost) is_ready_ = false;
     // By now some shaders of the pages were made. Where those take that long the full quality would come very much later than the smallest one.
     constexpr int kMore = 40;           // shaders that it has more, counted by their length
     constexpr double kMuchLonger = 15;  // seconds
     if (!is_open_ && !waits_ && shaders_.each() * kMore > kMuchLonger) choice_.expect(Quality::kSmallest);
+    if (!waits_ && !is_open_) loaded_ = loaded_before_ = 0;
     waits_ = waits_ || !is_open_;
     most_ = steps_in(rooms);
     // An upright one does, and one where the buttons on the glass leave so little to the page.
@@ -61,7 +78,8 @@ bool Vista::open(const Size& window, const Size& rooms, int own) {
     choice_.begin(most_, own);
     if (waits_ && is_open_ && choice_.best() > quality_ && shaders_.time_left() > kLongest) put_off();
     const Quality best = waits_ || is_chosen ? choice_.best() : quality_;
-    shaders_.ask_for(best, shaders_of(heights_, grove_, best));
+    if (std::exchange(wanted_, best) != best) loaded_before_ = loaded_;
+    shaders_.ask_for(best, shaders_of(heights_, grove_, best), true);
     // A test does not wait for anything. Everybody else keeps what there is until a picture can be drawn with the other.
     if (!choice_.on() || shaders_.ready(best)) {
         own_ = own;
@@ -72,10 +90,12 @@ bool Vista::open(const Size& window, const Size& rooms, int own) {
     } else if (window != window_) {
         fit(window, quality_, choice_.scale(quality_));
     }
-    // As much as fits into the time between two pictures. For the player's choice the picture stands still once, and not again and again.
+    // As much as fits into the time between two pictures. For the player's choice the picture stands still once, and not again and again. So it does when a phone
+    // is turned, or the last one would be seen until then, stretched to the other shape.
     const double longest = waits_ ? 0.025 : 0.005, begun = Stopwatch::now();
-    while (!is_ready_ && (!choice_.on() || is_lost || is_chosen || Stopwatch::now() - begun < longest)) prepare();
+    while (!is_ready_ && (!choice_.on() || is_lost || is_chosen || is_turned || Stopwatch::now() - begun < longest)) prepare();
     if (!is_ready_ || !waits_) return is_ready_;
+    if (try_out()) return false;
     if (choice_.wants_time()) measure();
     waits_ = choice_.on() && (choice_.wants_time() || choice_.best() != quality_ || choice_.scale() != scale_);
     return !waits_;
@@ -105,7 +125,7 @@ void Vista::fit(const Size& window, Quality quality, int scale) {
         clear();
         quality_ = quality;
         shaders_.choose(quality);
-        rooms_.use_leaves(is_full(quality));
+        rooms_.use({is_full(quality), is_full(quality), quality == Quality::kSmallest});
         rooms_.see_plants_from(kSight);
         // The whole floor is seen at once. Of light and shadow there are fewer pixels: most of the ground is far away, and one sees it from the side.
         constexpr int kRimRows = 2 * 56, kLightWide = 400, kLightHigh = 400, kFineHigh = 640;
@@ -116,6 +136,7 @@ void Vista::fit(const Size& window, Quality quality, int scale) {
         effects_.open(quality, shaders_.noise());
         weather_.open(quality, shaders_.noise());
         is_ready_ = false;
+        first_ = {};
     }
     if (!is_open_ || window != window_) {
         // The blur looks the same on every screen. This place shows more than a room, so weak graphics processors get a coarser one.
@@ -149,6 +170,7 @@ void Vista::close() {
 
 void Vista::clear() {
     if (!is_open_) return;
+    graphics_.send_held();
     rooms_.clear();
     lighting_.clear();
     staging_.clear();
@@ -307,18 +329,50 @@ void Vista::draw(const View& view) {
     hero_.clear();
 }
 
+// The last picture once more, on a canvas as large as the window
+void Vista::draw_on(int canvas) {
+    draw_scene();
+    graphics_.set_target(canvas);
+    show({0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)});
+    graphics_.reset_target();
+}
+
+// The first picture in a quality, where nobody sees it: some drivers do the last work on their shaders only then, which took one PC 3 seconds. In portions the
+// light in the dark goes on breathing. True as long as something is left of it.
+bool Vista::try_out() {
+    constexpr double kPortion = 0.025;  // seconds
+    if (!choice_.on() || first_.is_through) return false;
+    const double begun = Stopwatch::now();
+    if (first_.drawings == 0) {
+        const int canvas = graphics_.add_surface(window_.width, window_.height);
+        graphics_.hold_back();
+        draw_on(canvas);
+        graphics_.end_holding();
+        graphics_.remove_texture(canvas);
+        first_.drawings = graphics_.count_held();
+    }
+    const bool goes_on = graphics_.send_portion(kPortion);
+    const double seconds = Stopwatch::now() - begun;
+    first_.portions++;
+    first_.seconds += seconds;
+    first_.longest = std::max(first_.longest, seconds);
+    if (goes_on) return true;
+    first_.is_through = true;
+    time_.add(first_.seconds);
+    char text[120];
+    std::snprintf(text, sizeof text, "the first picture in %s took %.2f seconds in %d portions, the longest of them %.3f", HdView::name_of(quality_), first_.seconds, first_.portions, first_.longest);
+    news_.push_back(text);
+    return false;
+}
+
 // Seconds for the last picture, so many times one right after the other. Reading a pixel waits until the graphics chip is through with everything that was
 // drawn before.
 double Vista::time_of(int pictures, int canvas) {
-    const Rectangle whole{0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)};
     uint8_t pixel[4];
     graphics_.read(canvas, {0, 0, 1, 1}, pixel);
     const double begun = Stopwatch::now();
     for (int i = 0; i < pictures; i++) {
-        draw_scene();
-        graphics_.set_target(canvas);
-        show(whole);
-        graphics_.reset_target();
+        draw_on(canvas);
         graphics_.submit();
     }
     graphics_.read(canvas, {0, 0, 1, 1}, pixel);
@@ -383,11 +437,15 @@ void Vista::draw_scene() {
     has_board_ = true;
     staging_.update(false, lighting_.lamps());
     const Stage& stage = staging_.stage();
+    const Instance* const hero = kept_.first(things_.link());
+    Heroes heroes;
+    if (hero) heroes.add(0, hero->x, hero->y);
+    lighting_.heroes = heroes;
     lighting_.see_from(scene_.camera.low());
     lighting_.update(KeptFloor::kLeft, view_.y, time, stage);
-    const Instance* const hero = kept_.first(things_.link());
-    weather_.step({scene_.camera, grove_.crowns(), view_.time, view_.storm, lighting_.mood().wind, lighting_.flash(), hero ? hero->x : 0, hero ? hero->y : 0, &lighting_.lamps()});
-    Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, time, false, hero != nullptr, hero ? hero->x : 0, hero ? hero->y : 0};
+    weather_.step({scene_.camera, grove_.crowns(), view_.time, view_.storm, lighting_.mood().wind, lighting_.flash(), hero ? hero->x : 0, hero ? hero->y : 0, &lighting_.lamps(),
+                   rooms_.level().season_of_the_year()});
+    Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, time, false, heroes};
     contents.behind = {this, [](void* self) { static_cast<Vista*>(self)->draw_behind(); }};
     contents.same_flat = same_flat;
     contents.rows = size_.height;
@@ -431,7 +489,7 @@ void Vista::show(const Rectangle& to) {
     if (view_.play <= 0) return;
     const auto pixels = [](double number) { return static_cast<int>(std::lround(number)); };
     const Placing placing{window_, pixels(view_.play_left), pixels(view_.play_top), {pixels(view_.play_wide), pixels(view_.play_high)}};
-    darken_beside(graphics_, placing, to, static_cast<float>(view_.play));
+    darken_beside(graphics_, placing, Placing::most(), to, static_cast<float>(view_.play));
 }
 
 }  // namespace beyond

@@ -58,6 +58,7 @@ Walls::Walls(const CellGrid& given, const CellGrid& closed, bool tall, bool soli
     : Walls(given, tall ? kTallDepth : kDeep, 1) {
     below_ = below;
     cliff_ = solid;
+    if (around_ && !solid) lean_ = kUpright / kTile;
     base_ = tall ? static_cast<double>(kLowerFloor) : 0;
     high_ = kWallHeight - base_;
     band_ = kRim + 2 + depth_;
@@ -85,7 +86,9 @@ Walls::Walls(const CellGrid& given, const std::vector<Stairs>& stairs) : Walls(g
     CellGrid solid = given;
     for (size_t i = 0; i < tiles_.size(); i++) {
         Tile& tile = tiles_[i];
-        const uint16_t cell = given.cells[i];
+        // The rock around lava lies below this floor, and over both there is none.
+        const bool deep = given.has_pit(static_cast<int>(i) % width_, static_cast<int>(i) / width_);
+        const unsigned cell = deep ? given.cells[i] & ~unsigned{kCellBed | kCellUnder} : given.cells[i];
         const bool big = large[i] && !tile.steps;
         // The tiles in the opening of a door count as its wall's, but there is a way through.
         const bool way = (cell & (kCellWay | kCellWall | kCellCover)) == kCellWay;
@@ -106,6 +109,7 @@ Walls::Walls(const CellGrid& given, const std::vector<Stairs>& stairs) : Walls(g
     mark_blocks(closed, kCellWall, kCellWall, [this](size_t tile) { tiles_[tile].firm = true; });
     find_low();
     find_empty(solid, closed, false);
+    if (has_lumps(given.wall_kind) && !around_) slope_down();
     measure();
 }
 
@@ -222,8 +226,8 @@ void Walls::find_low() {
             const int thick = end - row;
             // Where the next floor is near, its own wall needs the last rows.
             const int own = end == height_ ? 0 : thick < 2 * kDeep ? kDeep - 1 : kReach;
-            int low = row == 0 ? 0 : std::min(thick - own, kLowRows);
-            if (storey_ && row > 0) {
+            int low = row == 0 || around_ ? 0 : std::min(thick - own, kLowRows);
+            if (storey_ && row > 0 && !around_) {
                 // The edge of the upper floor hides what is right behind it. There is room for that before it.
                 int wall = 0;
                 while (row + wall < end && tile(column, row + wall).ledge) wall++;
@@ -231,7 +235,7 @@ void Walls::find_low() {
             }
             // Nobody sees the side of a pit that looks to the north.
             if (row > 0 && tile(column, row - 1).shaft) low = 0;
-            const bool taken = is_behind_low(below_, column, row);
+            const bool taken = !around_ && is_behind_low(below_, column, row);
             int high = taken && thick < 2 * kDeep ? end : row + low;
             // A wall at the side of a floor begins right behind that low wall.
             while (taken && high > row && high < end && below_->kind(column, high - 1) != kLow && has_floor_aside(column, high - 1)) high--;
@@ -239,7 +243,7 @@ void Walls::find_low() {
                 Tile& here = tile_of(column, y);
                 here.kind = y >= high ? kHigh : taken ? kEmpty : kLow;
                 here.depth = static_cast<uint8_t>(here.kind == kLow ? y - row + 1 : 0);
-                here.height = static_cast<uint8_t>(row > 0 && thick < 2 * kDeep && !storey_ ? kTile * low + 10 : static_cast<int>(high_));
+                here.height = static_cast<uint8_t>(row > 0 && thick < 2 * kDeep && !storey_ && !around_ ? kTile * low + 10 : static_cast<int>(high_));
             }
             row = end;
         }
@@ -247,7 +251,7 @@ void Walls::find_low() {
 }
 
 void Walls::find_empty(const CellGrid& given, const CellGrid& closed, bool solid) {
-    if (!solid) empty_masses();
+    if (!solid && !around_) empty_masses();
     open_ways(given, closed);
     close_gaps();
     if (!solid && !storey_) close_holes();
@@ -281,17 +285,26 @@ void Walls::empty_masses() {
 // turns there ends beside it and stays as it is.
 void Walls::raise_masses() {
     const auto ends_beside = [&](int column, int row) { return kind(column, row) == kHigh && kind(column, row + 1) != kHigh; };
+    // Such an edge goes on in what lies beside it. It would have a step in its middle if that row stayed low before the rest of the wall.
+    const auto goes_on = [&](int column, int row) { return kind(column, row) == kHigh && kind(column, row + 1) == kHigh && kind(column, row - 1) == kLow; };
     for (int row = 0; row + 1 < height_; row++) {
         for (int column = 0; column < width_; column++) {
             int last = column;
             while (kind(last, row) == kLow && tile(last, row).depth == kLowRows) last++;
             bool stands = last > column && !ends_beside(column - 1, row) && !ends_beside(last, row);
             for (int x = column; x < last; x++) stands = stands && kind(x, row + 1) == kHigh;
-            for (int x = column; x < last && stands; x++) {
+            int from = stands ? last : column, to = last;  // between these two it stays low
+            while (goes_on(column - 1, row) && from < last && kind(from, row + 1) == kHigh) from++;
+            while (goes_on(last, row) && to > from && kind(to - 1, row + 1) == kHigh) to--;
+            for (int x = column; x < last; x++) {
+                if (x >= from && x < to) continue;
                 Tile& here = tile_of(x, row);
                 here.kind = kHigh;
                 here.depth = 0;
             }
+            // Beside the high part its outer side begins. The low one leaves room for that, or it would stick out in it.
+            if (from > column && from < to) tile_of(from, row).kind = kEmpty;
+            if (to < last && to > from) tile_of(to - 1, row).kind = kEmpty;
             column = std::max(column, last);
         }
     }
@@ -536,9 +549,14 @@ bool Walls::find_floor(double x, double y, Offset& way) const {
     const Tile& here = tile(column, row);
     if (!here.firm || here.door || here.beneath) return false;
     const auto beside = [](int tile, double at) { return tile > at ? tile - at : tile + 1 < at ? tile + 1 - at : 0; };
+    // None is further away than the first one straight ahead or beside it, and most places are close to one. So hardly ever all of these are asked.
+    const auto is_floor = [&](int a, int b) { return has(a, b) && !tile(a, b).firm; };
+    int most = 1;
+    while (most < kMost && !is_floor(column - most, row) && !is_floor(column + most, row) && !is_floor(column, row - most) && !is_floor(column, row + most)) most++;
+    most = std::min(most + 1, kMost);
     double nearest = 99;
-    for (int b = std::max(row - kMost, 0); b <= std::min(row + kMost, height_ - 1); b++) {
-        for (int a = std::max(column - kMost, 0); a <= std::min(column + kMost, width_ - 1); a++) {
+    for (int b = std::max(row - most, 0); b <= std::min(row + most, height_ - 1); b++) {
+        for (int a = std::max(column - most, 0); a <= std::min(column + most, width_ - 1); a++) {
             if (tile(a, b).firm) continue;
             const double side = beside(a, across), ahead = beside(b, down);
             const double far = std::max(std::fabs(side), std::fabs(ahead)) + (std::fabs(side) + std::fabs(ahead)) * 0.001;
@@ -556,22 +574,23 @@ bool Walls::find_place(double x, double y, Place& place) const {
     if (!find_floor(x, y, way)) return false;
     const Tile& here = tile(static_cast<int>(std::floor((x - x_) / kTile)), static_cast<int>(std::floor((y - y_) / kTile)));
     const double far = std::max(std::fabs(way.across), std::fabs(way.down));
-    if (here.kind == kLow || way.down < 0) {
+    if (!around_ && (here.kind == kLow || way.down < 0)) {
         place.z += kLowRise * std::min<double>(far, kDeep) / kDeep;
         return true;
     }
     const bool ahead = std::fabs(way.down) >= std::fabs(way.across);
-    const double deep = std::min<double>(far, depth_), up = part_of(deep), moved = deep - up * (ahead ? lean_ : lean_aside());
-    if (ahead) place.y += moved * kTile;
+    const double deep = std::min<double>(far, depth_), up = part_of(deep), moved = here.depth > 0 ? 0 : deep - up * (ahead ? lean_ : lean_aside());
+    if (ahead) place.y += (way.down > 0 ? moved : -moved) * kTile;
     else place.x += (way.across > 0 ? moved : -moved) * kTile;
     place.z += (here.height > 0 ? here.height : high_) * up;
     return true;
 }
 
 Walls::Place Walls::on_wall(const Place& foot, double across, double down, int height) const {
-    if (down > 0) return {foot.x, foot.y + down * kTile, base_ + kLowRise * std::min<double>(down, kDeep) / kDeep};
-    const double up = part_of(std::min<double>(std::max(std::fabs(across), -down), depth_)), aside = across < 0 ? -lean_aside() : across > 0 ? lean_aside() : 0;
-    return {foot.x + up * aside * kTile, foot.y - (down < 0 ? up * lean_ * kTile : 0), base_ + (height > 0 ? height : high_) * up};
+    if (down > 0 && !around_) return {foot.x, foot.y + down * kTile, base_ + kLowRise * std::min<double>(down, kDeep) / kDeep};
+    const double up = part_of(std::min<double>(std::max(std::fabs(across), std::fabs(down)), depth_)), aside = across < 0 ? -1 : across > 0 ? 1 : 0;
+    const bool is_slope = slopes(static_cast<int>(std::floor((foot.x - x_) / kTile + aside / 2)), static_cast<int>(std::floor((foot.y - y_) / kTile - (down < 0 ? 0.5 : 0))));
+    return {foot.x + up * aside * (is_slope ? kDeep : lean_aside()) * kTile, foot.y + (down < 0 ? -1 : down > 0 ? 1 : 0) * up * (is_slope ? kDeep : lean_) * kTile, base_ + (height > 0 ? height : high_) * up};
 }
 
 bool Walls::find_foot(double x, double y, Place& foot) const {
@@ -583,9 +602,40 @@ bool Walls::find_foot(double x, double y, Place& foot) const {
     return true;
 }
 
+bool Walls::find_room(double x, double y, double far, Place& place) const {
+    constexpr int kTimes = 3;            // for a corner two, and one more between two walls
+    constexpr double kBefore = 0.01;     // Right at the edge of a tile nobody knows on which side of it that is.
+    if (find_foot(x, y, place)) {
+        const double across = place.x - x, down = place.y - y, length = std::max(std::hypot(across, down), kBefore);
+        place.x += across / length * kBefore;
+        place.y += down / length * kBefore;
+    }
+    const int reach = static_cast<int>(std::ceil(far / kTile));
+    for (int time = 0; time < kTimes; time++) {
+        const int column = static_cast<int>(std::floor((place.x - x_) / kTile)), row = static_cast<int>(std::floor((place.y - y_) / kTile));
+        double nearest = far, across = 0, down = 0;
+        for (int b = row - reach; b <= row + reach; b++) {
+            for (int a = column - reach; a <= column + reach; a++) {
+                const Tile& here = tile(a, b);
+                if (!here.firm || here.door || here.beneath) continue;
+                const double left = x_ + a * kTile, top = y_ + b * kTile, aside = place.x - std::clamp(place.x, left, left + kTile), ahead = place.y - std::clamp(place.y, top, top + kTile);
+                const double away = std::hypot(aside, ahead);
+                if (away >= nearest || away <= 0) continue;
+                nearest = away;
+                across = aside / away;
+                down = ahead / away;
+            }
+        }
+        if (nearest >= far) break;
+        place.x += across * (far - nearest);
+        place.y += down * (far - nearest);
+    }
+    return std::hypot(place.x - x, place.y - y) > kBefore;
+}
+
 double Walls::height_at(double x, double y) const {
     const Tile& here = tile(static_cast<int>(std::floor((x - x_) / kTile)), static_cast<int>(std::floor((y - y_) / kTile)));
-    return here.kind == kHigh ? here.height : here.kind == kLow ? kLowRise : 0;
+    return here.kind == kHigh ? here.depth > 0 ? here.height * (here.depth - 0.5) / kDeep : here.height : here.kind == kLow ? kLowRise : 0;
 }
 
 }  // namespace beyond

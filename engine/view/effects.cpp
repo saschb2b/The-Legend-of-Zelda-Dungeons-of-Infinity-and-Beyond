@@ -27,6 +27,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oSwordBeamHit", &Effects::watch_beam_hit},
     {"oWallHit", &Effects::watch_wall_hit},
     {"oNovaKnock", &Effects::watch_knock},
+    {"oNovaDraught", &Effects::watch_draught},
     {"oBomb", &Effects::watch_bomb},
     {"oBombExplosion", &Effects::watch_explosion},
     {"oExplosion_Large", &Effects::watch_large_explosion},
@@ -55,7 +56,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oEnemy_Fireball2", &Effects::watch_fire_dart},
     {"oRedBall", &Effects::watch_red_ball},
     {"oBeam", &Effects::watch_half_moon},
-    {"oArrow", &Effects::watch_arrow},
+    {"oArrow", &Effects::watch_arrow, 0, &Effects::leave_arrow},
     {"oEnemy_Zirro_Bomb", &Effects::watch_falling_bomb},
     {"oLink", &Effects::watch_player},
     {"oPushBlock", &Effects::watch_push_block},
@@ -75,6 +76,7 @@ const Effects::Kind Effects::kKinds[] = {
     {"oItem_Crystal", &Effects::watch_item, kCrystal, &Effects::leave_item},
     {"oItem_Star", &Effects::watch_item, kStar, &Effects::leave_item},
     {"oItem_Fairy", &Effects::watch_item, kFairy, &Effects::leave_item},
+    {"oItem_Kinstone_Main", &Effects::watch_kinstone, kPlain, &Effects::leave_item},
     {"oWarp", &Effects::watch_warp},
     {"oCrystalSwitch", &Effects::watch_switch},
     {"oFairy_Health", &Effects::watch_great_fairy},
@@ -143,11 +145,13 @@ Effects::Known::Known(Names& names)
       unlocked(names.number("Unlocked")), beam_colour(names.number("BeamColor")),
       beam_x(names.number("BeamPosX")), beam_y(names.number("BeamPosY")), beam_turn(names.number("RotAngle")), beam_way(names.number("RotDir")),
       started(names.number("Started")), christmas(names.number("Xmas")), blade_meets(names.number("Meets")), hollow(names.number("Hollow")),
-      struck(names.number("Struck")), opened(names.number("Opened")) {}
+      struck(names.number("Struck")), opened(names.number("Opened")), comes(names.number("Comes")), there(names.number("There")), air(names.number("Air")),
+      way_across(names.number("Way_x")), way_down(names.number("Way_y")), puff(names.number("Puff")), puff_much(names.number("PuffMuch")), leaf(names.number("Leaf")),
+      leaf_aside(names.number("LeafAside")), up(names.number("NovaUp")), half_x(names.number("BaseX")), half_y(names.number("SpriteY")) {}
 
 Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const Lighting& lighting, const Tossing* tossing)
     : world_(world), drawing_(drawing), rooms_(rooms), lighting_(lighting), tossing_(tossing), known_(world.memory.names), low_walls_(world.memory.names),
-      kinds_(world.game.objects.size(), kNone), secret_(world.game.objects.size(), false), storm_(rooms), life_(rooms) {
+      kinds_(world.game.objects.size(), kNone), secret_(world.game.objects.size(), false), foes_(world.game.objects.size(), false), storm_(rooms), life_(rooms) {
     for (size_t kind = 0; kind < std::size(kKinds); kind++) {
         const int ancestor = find_object(world.game, kKinds[kind].object);
         for (size_t object = 0; ancestor >= 0 && object < kinds_.size(); object++) {
@@ -158,6 +162,12 @@ Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const 
         const int ancestor = find_object(world.game, name);
         for (size_t object = 0; ancestor >= 0 && object < secret_.size(); object++) {
             if (world.lists.is_a(static_cast<int>(object), ancestor)) secret_[object] = true;
+        }
+    }
+    for (const char* const name : {"oEnemy", "oBoss"}) {
+        const int ancestor = find_object(world.game, name);
+        for (size_t object = 0; ancestor >= 0 && object < foes_.size(); object++) {
+            if (world.lists.is_a(static_cast<int>(object), ancestor)) foes_[object] = true;
         }
     }
     link_ = find_object(world.game, "oLink");
@@ -174,6 +184,7 @@ Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const 
     wakings_[1] = find_sprite(world.game, "sZora_Waking2");
     cape_ = find_object(world.game, "oCape");
     campfire_ = find_object(world.game, "oSaveTentFire");
+    kinstone_ = find_object(world.game, "oItem_Kinstone_Main");
     bowl_ = find_object(world.game, "oTorch");
     for (int sword = 0; sword < kSwords; sword++) swords_[sword] = find_sprite(world.game, "sSword" + std::to_string(sword));
     flowers_sprite_ = find_sprite(world.game, "sBush_Destroy_1");
@@ -204,31 +215,41 @@ void Effects::clear() {
     is_back_ = false;
     hidden_.clear();
     happened_.clear();
+    broken_.clear();
+    later_.clear();
     glows_.clear();
     shots_.clear();
     lamps_.clear();
     storm_.clear();
     life_.clear();
-    player_ = {};
-    player_does_ = 0;
+    for (Player& player : players_) player.sight = {}, player.does = 0;
 }
 
-// Menus and talks stop the game. But it also does so to show something, and then the effects have to go on.
+Effects::Player& Effects::player() { return players_[static_cast<size_t>(std::clamp(world_.party.now(), 0, Heroes::kMost - 1))]; }
+Effects::Player& Effects::player_of(const Instance& tool) { return tool.bearer < 0 ? player() : players_[static_cast<size_t>(std::min<int>(tool.bearer, Heroes::kMost - 1))]; }
+
+// Menus and talks stop the game. But it also does so to show something, and then the effects have to go on. So do they while one of two still plays.
 bool Effects::is_still() const {
-    return read_number(world_.scripts.globals().find(known_.paused), 0) > 0.5 && !shows_something();
+    bool is_still = true;
+    world_.party.each_shown([&](int) { is_still = is_still && read_number(world_.scripts.globals().find(known_.paused), 0) > 0.5 && !shows_something(); });
+    return is_still;
 }
 
 bool Effects::is_christmas() const { return read_number(world_.scripts.globals().find(known_.christmas), 0) > 0.5; }
 
-// A medallion, the queen of the fairies, Zora, how he dies and comes back, the fire before his tent, or what he finds in a chest and holds up.
+// A medallion, the queen of the fairies, Zora, how he dies and comes back, the fire before his tent, two halves of a stone that become one, what he finds
+// in a chest and holds up, or his ride on a cucco in the arcade.
 bool Effects::shows_something() const {
     constexpr int kOpensChest = 8, kHoldsUp = 9;  // LinkState
+    constexpr int kFuses = 2;                     // from this state on, of such a stone
     if (std::any_of(shows_, shows_ + kShows, [&](int object) { return object >= 0 && world_.first(object); })) return true;
     Instance* const campfire = campfire_ >= 0 ? world_.first(campfire_) : nullptr;
     if (campfire && read_number(campfire->find(known_.burns), 0) > 0.5) return true;
+    Instance* const kinstone = kinstone_ >= 0 ? world_.first(kinstone_) : nullptr;
+    if (kinstone && read_whole(kinstone->find(known_.state), 0) >= kFuses) return true;
     Instance* const link = world_.first(link_);
     const int state = link ? read_whole(link->find(known_.state), 0) : 0;
-    return state == kOpensChest || state == kHoldsUp;
+    return state == kOpensChest || state == kHoldsUp || (link && read_number(link->find(known_.up), 0) > 0);
 }
 
 void Effects::begin(int64_t steps, const TiltedCamera& camera) {
@@ -248,11 +269,13 @@ void Effects::begin(int64_t steps, const TiltedCamera& camera) {
     }
     pieces_.clear();
     shown_.clear();
+    stirs_.clear();
     steady_.clear();
     happened_.clear();
-    is_back_ = false;
+    broken_.clear();
+    is_back_ = is_chased_ = false;
     before_.begin();
-    for (Sight& sight : sights_) sight.seen = false;
+    for (Trace& sight : sights_) sight.seen = false;
     ponds_.clear();
     if (pond_ < 0) return;
     world_.lists.each(pond_, [&](Instance& pond) {
@@ -261,19 +284,19 @@ void Effects::begin(int64_t steps, const TiltedCamera& camera) {
     });
 }
 
-Effects::Sight& Effects::find_sight(Instance& instance) {
-    const auto found = std::find_if(sights_.begin(), sights_.end(), [&](const Sight& sight) { return sight.id == instance.id; });
+Effects::Trace& Effects::find_trace(const Instance& instance) {
+    const auto found = std::find_if(sights_.begin(), sights_.end(), [&](const Trace& sight) { return sight.id == instance.id; });
     if (found != sights_.end()) {
         if (!found->seen) found->age = std::max(found->age + passed_, 1);
         return *found;
     }
-    Sight& sight = sights_.emplace_back();
+    Trace& sight = sights_.emplace_back();
     sight.id = instance.id;
     sight.object = instance.object;
     return sight;
 }
 
-void Effects::describe(Instance& instance, const Stand& stand, Sight& sight) const {
+void Effects::describe(const Instance& instance, const Stand& stand, Trace& sight) const {
     sight.last_x = sight.x;
     sight.last_y = sight.y;
     sight.last_picture = sight.picture;
@@ -290,6 +313,7 @@ void Effects::describe(Instance& instance, const Stand& stand, Sight& sight) con
     sight.armed = stand.type && stand.type->armed;
     sight.depth.low = stand.low;
     sight.depth.tall = stand.tall;
+    sight.level = static_cast<uint8_t>(stand.level);
     sight.depth.level = static_cast<uint8_t>(stand.level == kLevelHighest ? kLevelHighest : stand.low ? kLevelLower : kLevelUpper);
     if (sight.age > 0) return;
     sight.last_x = sight.x;
@@ -301,16 +325,17 @@ bool Effects::see(Instance& instance, const Stand& stand) {
     const uint8_t kind = kinds_[static_cast<size_t>(instance.object)];
     if (kind == kNone) return true;
     if (!kKinds[kind].watch) return false;
-    Sight& sight = find_sight(instance);
-    if (sight.seen) return sight.wanted;  // the game draws some things twice
-    describe(instance, stand, sight);
-    sight.seen = true;
-    sight.instance = &instance;
+    Trace& trace = find_trace(instance);
+    if (trace.seen) return trace.wanted;  // the game draws some things twice
+    describe(instance, stand, trace);
+    trace.seen = true;
+    Sight sight(trace, &instance);
     if (secret_[static_cast<size_t>(instance.object)]) shown_part_ = shown_there(at(sight, instance.x, instance.y));
+    if (foes_[static_cast<size_t>(instance.object)] && is_awake(sight)) is_chased_ = true;
     sight.wanted = (this->*kKinds[kind].watch)(sight);
     if (keeps_) before_.belongs(sight.id, shown_, pieces_);
     shown_part_ = 1;
-    sight.instance = nullptr;
+    trace = sight;
     return sight.wanted;
 }
 
@@ -324,21 +349,26 @@ bool Effects::see_at_rest(Instance& instance) {
     return see(instance, stand);
 }
 
-void Effects::end(const std::vector<Stand>& stands, int64_t time) {
+void Effects::end(const std::vector<Stand>& stands, const Heroes& heroes, int64_t time) {
     const float pictures = static_cast<float>(time % 100000);
     for (size_t i = 0; i < sights_.size(); i++) {
         const Leave leave = kKinds[kinds_[static_cast<size_t>(sights_[i].object)]].leave;
         if (!sights_[i].seen && leave) (this->*leave)(sights_[i]);
     }
-    sights_.erase(std::remove_if(sights_.begin(), sights_.end(), [](const Sight& sight) { return !sight.seen; }), sights_.end());
+    sights_.erase(std::remove_if(sights_.begin(), sights_.end(), [](const Trace& sight) { return !sight.seen; }), sights_.end());
+    turn_blows();
+    was_polished_.swap(polished_);
+    polished_.clear();
     open_walls();
     follow_waterfalls();
-    Instance* const link = world_.first(link_);
-    follow_player(link);
-    if (link && cape_ >= 0 && world_.first(cape_)) follow_cape(*link);
-    if (medallion_ >= 0 && world_.first(medallion_)) follow_medallion();
+    world_.party.each_shown([&](int) { follow_player(world_.first(link_), player()); });
+    if (cape_ >= 0) world_.lists.each(cape_, [&](Instance& cape) { follow_cape(player_of(cape)); });
+    const Instance* const medallion = medallion_ >= 0 ? world_.first(medallion_) : nullptr;
+    if (medallion) follow_medallion(player_of(*medallion));
     else storm_of_fire_ = 0;
     for (int i = 0; i < elapsed_; i++) particles_.step({&ground, this, &water}, {lighting_.mood().wind, pictures}, flown_ == 0);
+    blacken_floor();
+    pick_up();
     for (Glow& glow : glows_) glow.age += flown_;
     bands_.step(flown_);
     if (keeps_) before_.belongs(0, shown_, pieces_);
@@ -347,11 +377,14 @@ void Effects::end(const std::vector<Stand>& stands, int64_t time) {
     after_bands_ = pieces_.size();
     move_bolts();
     if (keeps_) before_.belongs(ShownBefore::kNobody, shown_, pieces_);
-    const int facing = link ? read_whole(link->find(known_.facing), 0) : 0;
-    storm_.step({camera_, pictures, elapsed_, lighting_, stands, link, facing});
-    if (storm_.falls()) blow_leaves(pictures);
-    dry(link, stands, facing);
-    live(stands, link, pictures);
+    storm_.step({camera_, pictures, elapsed_, lighting_, stands, link_, world_.party.size(), {players_[0].facing, players_[1].facing}});
+    if (storm_.falls() && lighting_.rain()) blow_leaves(pictures);
+    for (const Heroes::Place& hero : heroes) {
+        Player& player = players_[static_cast<size_t>(hero.hero)];
+        dry(player, stands, hero.hero);
+        tread(player, stands, hero.hero);
+    }
+    live(stands, heroes, pictures);
     if (keeps_) {
         before_.belongs(0, shown_, pieces_);
         before_.learn(shown_, pieces_, flown_);
@@ -376,16 +409,32 @@ void Effects::end(const std::vector<Stand>& stands, int64_t time) {
     }
 }
 
-void Effects::live(const std::vector<Stand>& stands, const Instance* link, float time) {
-    Life::Now now{camera_, lighting_, stands, time, flown_};
-    now.has_link = link != nullptr;
-    now.link_x = link ? static_cast<float>(link->x) : 0;
-    now.link_y = link ? static_cast<float>(link->y) : 0;
-    now.ground = {&ground, this, &water};
+void Effects::live(const std::vector<Stand>& stands, const Heroes& heroes, float time) {
+    const Life::Now now{camera_, lighting_, stands, time, flown_, heroes, {&ground, this, &water}, is_quiet(), kettle_};
+    kettle_ = {};
     life_.step(now);
     shown_.insert(shown_.end(), life_.particles().begin(), life_.particles().end());
     shown_.insert(shown_.end(), life_.shown().begin(), life_.shown().end());
     pieces_.insert(pieces_.end(), life_.pieces().begin(), life_.pieces().end());
+}
+
+// Nothing that comes by itself comes while somebody fights, or in the room of a boss, whether he is there or not.
+bool Effects::is_quiet() const {
+    const RoomModel* const room = rooms_.current();
+    if (is_chased_ || !room || lighting_.is_lair(room->index)) return false;
+    const std::vector<Door>& doors = rooms_.doors();
+    return std::none_of(doors.begin(), doors.end(), [&](const Door& door) {
+        constexpr double kInside = 24;  // from the middle of its frame to the floor before it
+        const bool is_shut = door.status == Door::kClosed || door.status == Door::kHalfClosed;
+        return is_shut && rooms_.room_at(door.x + Door::kWide / 2 - door.across * kInside, door.y + Door::kDeep / 2 - door.down * kInside) == room;
+    });
+}
+
+// An enemy who neither sleeps nor waits to be woken. One in the dark does not count, or whatever stays away because of him would tell that he is there.
+bool Effects::is_awake(const Sight& sight) const {
+    enum { kIdle = 0, kSleeps = 8 };  // EnemyState
+    const int does = read_whole(sight.instance->find(known_.state), kIdle);
+    return does != kIdle && does != kSleeps && shown_part_ > 0.3f && rooms_.room_at(sight.x, sight.y) == rooms_.current();
 }
 
 // The floor for what falls: over a hole there is none.
@@ -417,13 +466,13 @@ void Effects::add(Particle particle, float matters) {
 
 int Effects::many(float count) const { return std::max(static_cast<int>(std::lround(count * kMany[static_cast<int>(quality_)])), 1); }
 
-bool Effects::now(const Sight& sight, int every, int from) const {
+bool Effects::now(const Trace& sight, int every, int from) const {
     if (passed_ == 0 && sight.age > 0) return false;
     const int since = sight.age - from;
     return since >= 0 && since % every < std::max(passed_, 1);
 }
 
-Particle Effects::at(const Sight& sight, double x, double y, double up) const {
+Particle Effects::at(const Trace& sight, double x, double y, double up) const {
     Particle particle;
     particle.depth = sight.depth;
     particle.x = static_cast<float>(x + sight.aside);
@@ -432,7 +481,7 @@ Particle Effects::at(const Sight& sight, double x, double y, double up) const {
     return particle;
 }
 
-Particle Effects::over(const Sight& sight, double x, double y, double pixels) const {
+Particle Effects::over(const Trace& sight, double x, double y, double pixels) const {
     Particle particle = at(sight, x, y);
     const TiltedCamera::Above place = camera_.above(particle.x, particle.y, particle.z, pixels);
     particle.x = static_cast<float>(place.x);

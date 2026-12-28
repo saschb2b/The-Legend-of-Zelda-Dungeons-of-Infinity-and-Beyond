@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/matter.h"
@@ -20,6 +21,7 @@ constexpr double kDeep = 21, kNarrow = 11;  // of both bands
 
 constexpr Vector kSun{-0.72, -0.28, 0.63};     // where the light comes from in the drawing. It is low, so the sides that look at it are lighter than the tops
 constexpr Vector kToUs{0, 0.559, 0.829};       // and where we look from
+constexpr Vector kOnWalls{-0.50, 0.42, 0.76};  // the light on the wall below them (wall_crags.cpp): along it, out of it, and up
 constexpr double kJoint = 16;                  // pixels that the shader makes of what is from one joint to the next (stone_shaders.h)
 
 uint32_t byte(double part) { return static_cast<uint32_t>(std::clamp(part, 0.0, 255.0) + 0.5); }
@@ -139,16 +141,20 @@ void Crest::add_to(Relief& relief) const {
             const Line& line = lines_[boulder.line];
             const double lit = 0.985 - 0.19 * chance(boulder.lump.number, static_cast<int>(line.at), 99);
             const double outside = line.turned ? -line.behind : line.behind;  // the corners of its faces go against the clock, or with it in a mirror
+            // From behind him one sees them from below on all four sides, and three would be black against the sky.
+            const double out = -line.behind * kOnWalls.y;
+            const Vector on_wall = line.turned ? Vector{out, kOnWalls.x, kOnWalls.z} : Vector{kOnWalls.x, out, kOnWalls.z};
             for (const Crag::Face& face : boulder.lump.faces) {
                 const Crag::Point* const points = &boulder.lump.points[static_cast<size_t>(face.first)];
                 Vector normal;
                 for (int k = 0; k < face.count; k++) normal = normal + cross(place(line, points[k]), place(line, points[(k + 1) % face.count]));
                 if (length(normal) < 1e-6) continue;
                 normal = unit(normal) * outside;
-                if (dot(normal, kToUs) < 0) continue;
-                const double light = (dot(normal, kSun) - 0.40) / 0.46, dark = boulder.lump.row->dark;
+                if (dot(normal, kToUs) < 0 && !AllAround::is_on()) continue;
+                const double light = AllAround::is_on() ? (dot(normal, on_wall) - 0.10) / 0.72 : (dot(normal, kSun) - 0.40) / 0.46, dark = boulder.lump.row->dark;
                 const int tone = std::clamp(static_cast<int>(std::lround(dark + (boulder.lump.row->light - dark) * light)), 0, kTones - 1);
-                const uint32_t way = byte(128 + 127 * normal.x) | byte(128 + 127 * normal.y) << 8 | byte(255 * lit) << 24;
+                const Vector told = WallCourses::told(normal);
+                const uint32_t way = byte(128 + 127 * told.x) | byte(128 + 127 * told.y) << 8 | byte(255 * lit) << 24;
                 const auto add = [&](const Crag::Point& point) {
                     const Vector at = place(line, point);
                     relief.corners.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), way | byte(255 * point.open) << 16,

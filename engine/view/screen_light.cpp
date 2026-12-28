@@ -17,11 +17,14 @@ namespace {
 constexpr ScreenLight::Glass kGlasses[] = {
     {ThingShape::kCabinet, {12, -6.2, 25.4}, {7.2, 1.6, 6}, -1, 15, 34},
     {ThingShape::kPokerCabinet, {11.5, -18, 24.7}, {5.9, 1.7, 4.2}, -7.9, 15, 30, 0.85f, 1.2f, 4},  // it lies as far as the seat of the stool
-    {ThingShape::kTelevision, {16.3, -11.1, 14}, {6.4, 1.8, 5.4}, -7, 16, 32},
+    {ThingShape::kTelevision, {16.3, -9.1, 15.8}, {6.2, 0.6, 7.7}, -7, 16, 32},
     {ThingShape::kRacer, {16, -10.8, 27.5}, {12.6, 2.8, 9.5}, -2, 20, 52},
     {ThingShape::kPinball, {12, -15, 18.6}, {9.3, 11.8, 3.2}, -1, 14, 30},
     {ThingShape::kBallRain, {8, -7.3, 25}, {5.8, 2.5, 12.8}, -1, 11, 30},
     {ThingShape::kDanceStage, {40, -14.2, 28}, {23.8, 5.2, 15}, -4, 32, 66, 0.4f},
+    // The lamps at the edges of the tower, and those around its bell, each as if they were one lamp before it
+    {ThingShape::kBellTower, {24, -7, 20.4}, {17, 10, 0}, -1, 24, 40, 0.5f, 0.2f, 0, 14},
+    {ThingShape::kTowerBell, {8, -7, 90}, {12, 12, 10}, 0, 0, 0, 0, 0.2f},
 };
 
 double smooth(double from, double to, double at) {
@@ -51,7 +54,7 @@ Colour ScreenLight::on(double x, double y) const {
     Colour all;
     for (const Screen& screen : all_) {
         const double down = y - screen.y, aside = std::fabs(x - screen.x), far = screen.glass->far;
-        if (down < 0 || down > far || aside > screen.glass->wide) continue;
+        if (screen.glass->patch <= 0 || down < 0 || down > far || aside > screen.glass->wide) continue;
         const double much = (1 - smooth(0.45 * far, far, down)) * (1 - smooth(0.55 * screen.glass->wide, screen.glass->wide, aside));
         all = all + screen.colour * static_cast<float>(much);
     }
@@ -60,7 +63,7 @@ Colour ScreenLight::on(double x, double y) const {
 
 void ScreenLight::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, double floor) const {
     // Under a machine there may be a thick carpet, so it is only near one of the floors.
-    const auto lies_there = [&](const Screen& screen) { return (screen.z > kLowerFloor / 2) == (floor > kLowerFloor / 2); };
+    const auto lies_there = [&](const Screen& screen) { return screen.glass->patch > 0 && (screen.z > kLowerFloor / 2) == (floor > kLowerFloor / 2); };
     const auto count = std::count_if(all_.begin(), all_.end(), lies_there);
     if (count == 0) return;
     graphics.set_shader(shaders[ShaderSet::kScreenLight]);
@@ -95,9 +98,10 @@ void ScreenLight::put(Graphics& graphics, const Stand& stand) const {
     const auto put_place = [&](const char* name, const Vector& at) {
         beyond::put(graphics, name, {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)});
     };
-    put_place("ScreenAt", found->glass->middle);
     const double over = found->glass->over;
-    put_place("ScreenHalf", found->glass->half + Vector{over, over, over});
+    const Vector half{0, 0, found->glass->grows * static_cast<double>(stand.moved) / 2};
+    put_place("ScreenAt", found->glass->middle + half);
+    put_place("ScreenHalf", found->glass->half + half + Vector{over, over, over});
 }
 
 }  // namespace beyond

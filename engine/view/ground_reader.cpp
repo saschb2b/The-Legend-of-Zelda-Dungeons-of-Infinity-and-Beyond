@@ -46,6 +46,9 @@ constexpr Known kRails[] = {{122, 76, 6, 4, Style::kNothing}};
 // Blood and bones
 constexpr Known kRemains[] = {{104, 0, 12, 2, Style::kNothing}, {104, 2, 8, 2, Style::kNothing}};
 
+// A sign with horns before the door of a hall. The game has it among the decoration, but it is thin paint on the slabs.
+constexpr Known kSigns[] = {{52, 0, 4, 2, Style::kNothing}};
+
 // The ends of the curtains before the golden shop. They have bodies (golden_shop.cpp), and below those the ground goes on.
 constexpr Known kStoodOn[] = {{14, 88, 1, 1, Style::kNothing}, {17, 88, 1, 1, Style::kNothing}};
 
@@ -73,7 +76,8 @@ bool is_in(const Rectangles& all, uint32_t tile) {
     const int number = static_cast<int>(tile & kTileNumber);
     return find_in(all, number % Sheet::kColumns, number / Sheet::kColumns) != std::end(all);
 }
-bool is_remains(uint32_t tile) { return is_in(kRemains, tile); }
+bool is_sign(uint32_t tile) { return is_in(kSigns, tile); }
+bool is_remains(uint32_t tile) { return is_in(kRemains, tile) || is_sign(tile); }
 bool is_single_stone(uint32_t tile) { return is_in(kSingles, tile); }
 
 constexpr uint32_t rgb(uint32_t colour) { return (colour >> 16 & 0xff) | (colour & 0xff00) | (colour & 0xff) << 16; }  // red lowest
@@ -217,7 +221,7 @@ public:
                 const uint32_t tile = tile_at(tiles, map, column, row);
                 if (!tile || is_pool(tile, column, row)) continue;
                 if (is_single_stone(tile)) add_single(tiles, map, tile, column, row);
-                else if (which < kPaved) read_tile(tile, column, row, tiles.is_outdoors);
+                else if (which < kPaved || is_sign(tile)) read_tile(tile, column, row, tiles.is_outdoors);
             }
         }
         next_ += end - first;
@@ -318,6 +322,8 @@ private:
         uint8_t hands[kTile * kTile] = {}, maps[kTile * kTile] = {};
         std::fill(std::begin(drawn.pixels), std::end(drawn.pixels), 0u);
         pictures_.lay(tile, Matter::kNone, 0, drawn.pixels, hands, maps, kTile);
+        // Where it runs over a joint its paint is so thin that it counts as nothing elsewhere.
+        for (int at = 0; at < kTile * kTile && is_sign(tile); at++) drawn.pixels[at] = pictures_.pixel(tile, at % kTile, at / kTile);
         drawn.darkest = 1 << 20, drawn.brightest = 0;
         for (const uint32_t pixel : drawn.pixels) {
             if (pixel) drawn.darkest = std::min(drawn.darkest, GroundPlan::bright_of(pixel)), drawn.brightest = std::max(drawn.brightest, GroundPlan::bright_of(pixel));
@@ -487,7 +493,7 @@ GroundTile ground_tile(uint32_t tile) {
     return {known->ground, known->has_stones, static_cast<uint8_t>(((column - known->left) & 1) | ((row - known->top) & 1) << 1), known->is_alone};
 }
 
-bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_in(kStoodOn, tile); }
+bool is_part_of_ground(uint32_t tile) { return is_single_stone(tile) || is_sign(tile) || is_in(kStoodOn, tile); }
 
 uint64_t mark_of_ground(const RoomTiles& tiles) {
     using Map = RoomTiles::Map;
@@ -497,7 +503,7 @@ uint64_t mark_of_ground(const RoomTiles& tiles) {
         for (int at = 0; at < tiles.columns * tiles.rows; at++) {
             // Whatever is no ground hides it, one like the other.
             const uint32_t there = tiles.at(map, at % tiles.columns, at / tiles.columns), tile = map >= RoomTiles::kPropMaps ? ground_below(there) : there;
-            const uint32_t what = !tile ? 0 : is_decor ? is_single_stone(tile) : is_remains(tile) ? Style::kKinds + tile : 1 + ground_tile(tile).ground;
+            const uint32_t what = !tile ? 0 : is_decor ? is_single_stone(tile) || is_sign(tile) : is_remains(tile) ? Style::kKinds + tile : 1 + ground_tile(tile).ground;
             mark = (mark ^ what) * 0x100000001b3;
         }
     }
@@ -593,7 +599,6 @@ void GroundReader::find_around(const RoomTiles& tiles) {
         }
     }
     for (const Rectangle& chest : tiles.chests) {
-        if (ground_.carries.things <= 0) break;  // only on polished floors. On the others the ways are as they were
         const int column = static_cast<int>(std::floor(((chest.left + chest.right) / 2 - static_cast<float>(tiles.x)) / kTile)), row = static_cast<int>(std::floor((chest.bottom - static_cast<float>(tiles.y)) / kTile));
         const bool is_here = column >= 0 && row >= 0 && column < tiles.columns && row < tiles.rows && !ground_.walls[ground_.around(column, row)];
         if (is_here && ground_.grounds[static_cast<size_t>((row * tiles.columns * kTile + column) * kTile)] != Style::kNothing) ground_.goals.push_back(row * tiles.columns + column);

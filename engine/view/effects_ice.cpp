@@ -9,7 +9,7 @@ namespace beyond {
 
 namespace {
 constexpr float kUpright = static_cast<float>(kSolidRise);
-constexpr Colour kIce{0.70f, 0.90f, 1.18f}, kBlue{0.36f, 0.60f, 1.12f}, kDeep{0.42f, 0.64f, 1.05f}, kRime{0.88f, 1.02f, 1.04f}, kCold{0.42f, 0.60f, 1.25f};
+constexpr Colour kIce{0.70f, 0.90f, 1.18f}, kBlue{0.36f, 0.60f, 1.12f}, kDeep{0.42f, 0.64f, 1.05f}, kCold{0.42f, 0.60f, 1.25f};
 constexpr float kOurs = 0.8f;  // stars that only this view has make room for those of the game
 constexpr Colour kShards[3] = {{0.72f, 0.90f, 1.12f}, {0.52f, 0.74f, 1.05f}, {0.86f, 0.97f, 1.12f}};
 }  // namespace
@@ -105,7 +105,7 @@ bool Effects::watch_cold_fire(Sight& sight) {
         middle.z += 7;
         add_flash(middle, 15, 9, kBlue, 0.45f);
         add_splinters(middle, 5, 5, kIce);
-        add_stain(foot, 9, 220, kRime, 0.34f);
+        tell(Happening::kFrost, foot, 11);
     }
     show_flames(foot, kSize, kCold, std::min(0.4f + static_cast<float>(sight.age) * 0.12f, 1.0f) * std::min((1 - progress(sight)) * 5, 1.0f), sight.id);
     if (now(sight, 5)) add_mist(foot, 2.6f, 0.36f);
@@ -122,7 +122,7 @@ bool Effects::watch_ice_tower(Sight& sight) {
     if (sight.age == 0) {
         add_flash(foot, 18, 10, kBlue, 0.40f);
         add_ring(foot, 14, 13, kIce, 0.45f);
-        add_stain(foot, 9, 200, kRime, 0.34f);
+        tell(Happening::kFrost, foot, 11);
     }
     raise_column(sight, foot, kColumn, kStars);
     if (sight.picture < kBreaks) {
@@ -159,7 +159,7 @@ bool Effects::watch_ice_shard(Sight& sight) {
 }
 
 // It falls apart on the floor.
-void Effects::leave_ice_shard(Sight& sight) {
+void Effects::leave_ice_shard(const Trace& sight) {
     Particle place = sight.middle;
     place.z += 1;
     add_splinters(place, 2, 3.2f, kIce * 1.2f, 0.08f);
@@ -179,7 +179,7 @@ void Effects::chill(const Sight& sight, bool begins) {
             add_star(star, between(1.8f, 3.2f), static_cast<int>(between(12, 28)), kCold, 0, 0, kOurs);
         }
         add_dust(at(sight, sight.instance->x, sight.foot), 8, 13, 2.8f, {0.80f, 0.92f, 1.12f}, 0.42f);
-        add_stain(at(sight, sight.instance->x, sight.foot), 14, 420, kRime, 0.38f);
+        tell(Happening::kFrost, at(sight, sight.instance->x, sight.foot), 15);
     }
     foot.depth.row = 3;
     if (now(sight, 11)) add_mist(foot, 2.8f, 0.30f);

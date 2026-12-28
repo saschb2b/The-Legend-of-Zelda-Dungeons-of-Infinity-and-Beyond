@@ -45,16 +45,31 @@ struct BasinTones {
 };
 void add_basin(Modeller& to, const BasinTones& tones);
 void add_basin(Modeller& to);  // of the dungeons: polished stone
+void add_temple_basin(Modeller& to);  // blue stones in silver
+
+// The same gate post in mossy stone and in blue glaze.
+struct BallPostTones {
+    Modeller::Paint shade, foot, neck, edge, ball, shine;
+};
+void add_ball_pillar(Modeller& to, const BallPostTones& tones, bool fills_floor = false, bool snows = false);
+
+// Sheet iron folded over a pair of broad feet. The shorter plate has an anvil behind it.
+struct IronTones {
+    Modeller::Paint plate, rim, corner, foot;
+};
+void add_iron_plate(Modeller& to, double back, double front, const IronTones& tones);
 
 // A boulder with a worn, knotty face: pale veins go around each of its knots.
 struct BoulderTones {
     Modeller::Paint vein, light, mid, dark;      // the veins, the knots inside of them, what is around those, and its pits
+    bool plated = false;  // the seven raised plates of the village stone
 };
 void add_boulder(Modeller& to, const BoulderTones& tones);
 
 // A tablet of stone in its frame, with the pattern of dots that all of them have, and a gem in its front. What lies on it is at this height.
 constexpr double kPedestalHigh = 11;
 void add_pedestal(Modeller& to);
+void add_ruins_pedestal(Modeller& to);
 
 // A chest of four boards with waves carved into them
 struct TableTones {
@@ -67,6 +82,8 @@ void add_bench(Modeller& to, const TableTones& tones);
 
 // The basin in the caves of the fairies
 void add_fairy_basin(Modeller& to);
+// The statue in it, in the same space. Its foot goes down two below the water.
+void add_fairy_statue(Modeller& to, double water = 5);
 
 // A skull, seen from the front: as wide as `size` to both sides
 struct SkullTones {
@@ -81,9 +98,6 @@ void add_skull_slab(Modeller& to);
 
 // A cloth with three points on a golden rod
 void add_banner(Modeller& to);
-
-// Glossy drops that run down a wall, twice the same beside each other
-void add_drops(Modeller& to);
 
 // One sees a wall from above. So a face that looks out of it is turned up to the viewer in this space, which begins there.
 Modeller looking_up(const Modeller& to, const Vector& from);

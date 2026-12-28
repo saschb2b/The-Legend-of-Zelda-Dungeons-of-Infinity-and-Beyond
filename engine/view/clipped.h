@@ -8,7 +8,7 @@
 
 namespace beyond {
 
-// From the back to the front, for one variant of its kind (plants.h).
-std::vector<Corner> grow_clipped(const Tree& tree, int seed);
+// From the back to the front, for one variant of its kind (plants.h). In a season its leaves are others (season_leaves.h), and in autumn one sees the boughs of some.
+std::vector<Corner> grow_clipped(const Tree& tree, int seed, int variant = 0);
 
 }  // namespace beyond

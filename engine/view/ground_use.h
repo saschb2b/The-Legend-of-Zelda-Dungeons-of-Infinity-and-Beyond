@@ -26,6 +26,14 @@ public:
     size_t node(float x, float y) const {          // the nearest number to a place in pixels
         return static_cast<size_t>(std::clamp(static_cast<int>(y / kStep + 0.5f), 0, down_ - 1) * across_ + std::clamp(static_cast<int>(x / kStep + 0.5f), 0, across_ - 1));
     }
+    // What lies softly between four numbers of such a field
+    float between(const std::vector<float>& field, float x, float y) const {
+        const float right = std::clamp(x / kStep, 0.0f, static_cast<float>(across_ - 1) - 0.001f), down = std::clamp(y / kStep, 0.0f, static_cast<float>(down_ - 1) - 0.001f);
+        const int column = static_cast<int>(right), row = static_cast<int>(down);
+        const auto at = [&](int i) { return field[static_cast<size_t>((row + i / 2) * across_ + column + i % 2)]; };
+        const float part = right - static_cast<float>(column), above = at(0) + (at(1) - at(0)) * part, below = at(2) + (at(3) - at(2)) * part;
+        return above + (below - above) * (down - static_cast<float>(row));
+    }
     const std::vector<float>& near() const { return near_; }      // pixels to the next wall, up to kFar
     const std::vector<float>& walked() const { return walked_; }  // from 0 to 1
     static constexpr float kFar = 96;

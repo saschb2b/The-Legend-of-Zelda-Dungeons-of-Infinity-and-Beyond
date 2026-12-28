@@ -21,13 +21,15 @@ WallCourses::Stone WallCourses::hang(const Run& run, const WallCourse& course, c
     constexpr double kLip = 0.05;      // and so high is its lower edge round
     constexpr double kSink = 1.2;      // pixels that it begins behind the wall's face, below what lies on the top
     const StoneCut& cut = course.cut;
+    const double head = place.under > 0 ? 0.1 : 1;  // the light at its upper end
     const bool scale = cut.shape == StoneCut::kScale, fold = cut.shape == StoneCut::kFold, thorn = cut.shape == StoneCut::kThorn;
     // Around a corner that stands out goes a whole one, so each wall has half of it. Only thorns keep to one wall.
     const auto outer = [&](const End& end) { return end.kind == End::kOuter; };
     const bool halved = !thorn && place.first != place.last && outer(place.first ? run.first : run.last);
     const double wide = (place.to - place.from) * (halved ? 2 : 1), middle = halved ? (place.first ? place.from : place.to) : place.from + wide / 2, high = course.high;
-    // No two thorns are of the same length.
-    const double long_by = std::clamp(wide / course.length * 0.72, 0.30, 1.0) * (0.86 + 0.14 * chance(place.number, place.seed, 55));
+    // Long and short thorns follow each other, and no two of them are alike.
+    constexpr double kShort = 0.70, kRoot = 0.80;  // the last: so much of its place is as wide as its root
+    const double long_by = (place.number % 2 ? kShort : 1) * (0.86 + 0.14 * chance(place.number, place.seed, 55));
     const double low = thorn ? high - (high - course.low) * long_by : course.low, neck = high - course.rises;
 
     // How wide it is there, which part of the wall that is, how many pixels it stands out, and how much light from above it has
@@ -42,8 +44,8 @@ WallCourses::Stone WallCourses::hang(const Run& run, const WallCourse& course, c
         const auto line_of_thorn = [&](int row) -> Line {
             switch (row) {
                 case kGroove: return cone(0.05, 0);
-                case kFoot: return cone(0.22, 0.30);
-                case kMiddle: return cone(0.52, 0.68);
+                case kFoot: return cone(0.26, 0.30);
+                case kMiddle: return cone(0.56, 0.66);
                 case kEdge: return cone(1, 1);
                 case kLedge: return {1, high, course.out + cut.bulge * round * 0.5, 1};
                 default: return {1, high, -kSink, 1};
@@ -55,7 +57,7 @@ WallCourses::Stone WallCourses::hang(const Run& run, const WallCourse& course, c
                 case kGroove: return {1, foot - kShade, 0.1, 0.15};
                 case kFoot: return {1, foot, out * 0.7, 0.6};
                 case kMiddle: return {1, foot + kLip, out, 0.95};
-                case kEdge: return {1, high, course.out + cut.bulge * round * 0.2, 1};
+                case kEdge: return {1, high, course.out + cut.bulge * round * 0.2, head};
                 default: return {1, high, -kSink, 1};
             }
         };
@@ -65,7 +67,7 @@ WallCourses::Stone WallCourses::hang(const Run& run, const WallCourse& course, c
                 case kGroove: return {1, foot - kShade, 0.1, 0.15};
                 case kFoot: return {1, foot, out, 0.7};
                 case kMiddle: return {1, mix(foot, high, 0.5), out * 0.5, 0.9};
-                default: return {1, high, 0.1, 1};
+                default: return {1, high, 0.1, head};
             }
         };
         for (int row = 0; row < kRows; row++) {
@@ -74,7 +76,7 @@ WallCourses::Stone WallCourses::hang(const Run& run, const WallCourse& course, c
             Node& node = stone.nodes[column][row];
             node.back = run.lean * part - line.out;
             node.z = run.high * part;
-            node.along = middle + across * line.wide * wide / 2;
+            node.along = middle + across * line.wide * (thorn ? kRoot : 1) * wide / 2;
             node.across = 0.5 + across * std::min(wide / 32, 0.5 - kInside);
             // The point of a thorn has no dark line.
             node.up = row == kBack ? 1 : row == kLedge ? 0.6 : row == kEdge ? 0.5 : thorn ? 0.15 + 0.35 * face : 0.5 * face;

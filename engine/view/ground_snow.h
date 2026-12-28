@@ -22,6 +22,8 @@ public:
     GroundSnow(const GroundPlan& ground, int fine);  // The plan has to stay. So many texels lie side by side in a pixel.
     void find_row(int y, int begin, int end);        // of a row of texels, from one tile to another
     void lay(const GroundPlace& here, GroundTexel& texel) const;
+    // How high it is there with all that wind, walls and feet have made of what find_snow() says, in pixels over what one walks on
+    static float level_at(const GroundPlace& here, float found);
 
 private:
     const GroundPlan& ground_;

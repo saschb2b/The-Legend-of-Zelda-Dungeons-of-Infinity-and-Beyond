@@ -8,6 +8,7 @@
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
+#include "view/thinning.h"
 
 namespace beyond {
 
@@ -16,14 +17,15 @@ public:
     FireDrawing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), flames_(graphics, shaders) {}
 
     void close();
-    void begin(const Frame& frame, bool lower, RoomModels::Which which);  // with those on one of the floors
+    // With those on one of the floors. What has gone before an eye behind the player takes its fire with it.
+    void begin(const Frame& frame, bool lower, RoomModels::Which which, const Thinning* thinning = nullptr);
     double next() const;            // the row of the first that is not drawn yet, or infinity
     void draw(const Frame& frame);  // that one
 
 private:
     struct Shown {
         const RoomFire* fire;
-        float strength;
+        float strength, gone;  // how much of its thing has dissolved
     };
     void draw_tongues(const Frame& frame, const Shown& shown);
 

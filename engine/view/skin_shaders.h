@@ -7,12 +7,17 @@ constexpr const char* kSkin = R"(
 uniform sampler2D Structure;  // red and green: from where the picture is read. Blue: how high it is. Alpha: how much brighter than its drawing
 uniform vec4 OnSkin;          // a place on the canvas of the flat pictures and the first two, times the last two, is its place there, from 0 to 1
 #define TEXELS 3.0
+#ifdef AROUND
+#define TO_STONES vec2(0.0, -608.0)  // which come first for that eye (Structure::top_of_stones)
+#else
+#define TO_STONES vec2(0.0)
+#endif
 vec4 skin = vec4(0.5);
 vec2 slope_there = vec2(0.0);  // how the surface falls to the right and down
 // `at` counts the pixels of that canvas, and so does the result: the place where the picture is read. The stones of walls and what else
 // lies below the pictures stays where it is when the camera moves.
 vec2 read_skin(vec2 at) {
-    vec2 on = (at + (at.y > 607.9 && at.y < 752.0 ? vec2(0.0) : OnSkin.xy)) * OnSkin.zw, next = OnSkin.zw / TEXELS;
+    vec2 on = (at + (at.y > 607.9 && at.y < 752.0 ? TO_STONES : OnSkin.xy)) * OnSkin.zw, next = OnSkin.zw / TEXELS;
     skin = texture2D(Structure, on);
     slope_there = (skin.bb - vec2(texture2D(Structure, on + vec2(next.x, 0.0)).b, texture2D(Structure, on + vec2(0.0, next.y)).b)) * 2.2;
     return at + (skin.rg - 0.50196) * 3.5;
@@ -25,10 +30,15 @@ float depth_there() { return clamp((0.47 - skin.b) * 2.2, 0.0, 1.0); }
 constexpr const char* kSkinPlain = R"(
 uniform sampler2D Structure;  // red and blue: from where the picture is read. Green: how bright it is there
 uniform vec4 OnSkin;
+#ifdef AROUND
+#define TO_STONES vec2(0.0, -608.0)  // which come first for that eye (Structure::top_of_stones)
+#else
+#define TO_STONES vec2(0.0)
+#endif
 float skin_tone = 1.0;        // how much brighter than its drawing
 float skin_own = 0.0;         // 1 where it keeps its colours in every area
 vec2 read_skin(vec2 at) {
-    vec3 skin = texture2D(Structure, (at + (at.y > 607.9 && at.y < 752.0 ? vec2(0.0) : OnSkin.xy)) * OnSkin.zw).rgb;
+    vec3 skin = texture2D(Structure, (at + (at.y > 607.9 && at.y < 752.0 ? TO_STONES : OnSkin.xy)) * OnSkin.zw).rgb;
     skin_tone = skin.g * 1.3125 + 0.33333;
     skin_own = step(skin.r, 0.016);
     return at + (skin.rb * 31.0 - 16.0) * (0.11667 - 0.11667 * skin_own);

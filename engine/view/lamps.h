@@ -5,6 +5,8 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <vector>
 
 #include "view/mood.h"
@@ -31,7 +33,7 @@ struct Lamp {
     bool wanders = false;       // but its light has strayed since it is there. Lamps says that,
     bool swings = false;        // and whether it does so as far that its shadows are found anew in every picture
     bool unseen = false;        // nobody sees where it comes from, so what stands in it throws weak shadows
-    bool worn = false;          // by the player: nothing that is his throws a shadow in it, or a dark wedge would turn with him and hide who stands there
+    int8_t worn = -1;           // by this one of the players: nothing that is his throws a shadow in it, or a dark wedge would turn with him and hide who stands there
     bool broad = false;         // fills a whole room from nowhere, so nothing keeps it away. It stands still, too
     bool slow = false;          // was announced before it shines, so the one that has to make room for it can fade
     int own = -1;               // of a fire (burning.h): which one it is, or -1
@@ -73,6 +75,8 @@ public:
 
     // What has been chosen, with the colours faded. Places without a lamp are black.
     const Lamp& at(int place) const { return shown_[place]; }
+    // The same with these in the places of the weakest, for whatever has light of its own that nothing else in the picture gets
+    std::array<const Lamp*, kMost> with(const std::vector<Lamp>& others) const;
     struct Place {
         float x = 0, y = 0, z = 0;
     };

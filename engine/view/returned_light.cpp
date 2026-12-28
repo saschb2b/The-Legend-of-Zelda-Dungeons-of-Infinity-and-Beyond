@@ -57,11 +57,22 @@ Colour below(const LiquidLook& liquid, const Colour& floor) {
 
 }  // namespace
 
-void ReturnedLight::open(Quality quality) {
+void ReturnedLight::open(Quality quality, const Atlas& atlas) {
     is_on_ = is_full(quality);
-    for (int& texture : textures_) texture = is_on_ ? graphics_.add_empty_texture(LightNet::kFaces * kColumns, kRows, false) : 0;
-    sum_.assign(is_on_ ? size_t{kColumns * kRows * LightNet::kValues} : 0, 0);
-    pixels_.assign(is_on_ ? size_t{kColumns * kRows * LightNet::kFaces} : 0, 0);
+    resize(atlas);
+}
+
+void ReturnedLight::resize(const Atlas& atlas) {
+    columns_ = (atlas.is_around ? atlas.part.width : Atlas::kWidth) / kTile + 4;
+    rows_ = (atlas.is_around ? atlas.part.height : Atlas::kHeight) / kTile + 4;
+    const int cells = is_on_ ? columns_ * rows_ : 0;
+    for (int& texture : textures_) {
+        if (texture) graphics_.remove_texture(texture);
+        texture = is_on_ ? graphics_.add_empty_texture(LightNet::kFaces * columns_, rows_, false) : 0;
+    }
+    sum_.assign(static_cast<size_t>(cells * LightNet::kValues), 0);
+    pixels_.assign(static_cast<size_t>(cells * LightNet::kFaces), 0);
+    between_.assign(static_cast<size_t>(is_on_ ? columns_ : 0), 0);
     shown_.clear();
 }
 
@@ -121,7 +132,10 @@ float ReturnedLight::work_on(const RoomModel& room, const Lighting& lighting, fl
         next.how = lighting.light_in(room);
         next.own.assign(next.net.size(), {});
         next.lights.push_back({Light::kKey});
-        if (next.how.sunlight.has_sun()) next.lights.push_back({Light::kSun});
+        next.sun = next.how.sunlight;
+        if (lighting.sees_hours(room) && !next.how.dark) next.sun = lighting.sunlight_at_its_best(room, false, next.sun.pool), next.morning = lighting.sunlight_at_its_best(room, true, next.sun.pool);
+        if (next.sun.has_sun()) next.lights.push_back({Light::kSun});
+        if (next.morning.has_sun()) next.lights.push_back({Light::kMorning});
         const auto add_lamp = [&](const Light& light) {
             const bool is_known = std::any_of(next.lights.begin(), next.lights.end(), [&](const Light& one) { return one.is_like(light); });
             if (!is_known && next.lights.size() < kMostLights) next.lights.push_back(light);
@@ -163,6 +177,7 @@ void ReturnedLight::step(Kept& kept, const RoomModel& room) {
     }
     if (!next.lights.empty()) {
         if (next.shining.values.empty()) next.shining = Shining(next.lights.back(), next.net);
+        next.how.sunlight = next.shining.light.kind == Light::kMorning ? next.morning : next.sun;
         if (!go_on(next.net, next.shining, &next.how, &next.own, kShined)) return;
         next.shares.push_back(pack(next.net, next.shining));
         const Share* const before = find_share(kept.shares, next.shining.light);
@@ -285,7 +300,7 @@ bool ReturnedLight::go_on(const LightNet& net, Shining& shining, const Lighting:
                 const float falls = much * (place.side == LightNet::kTop ? broad : 1 - kOnWalls + kOnWalls * broad);
                 return Colour{falls, falls, falls};
             });
-        } else if (light.kind == Light::kSun) {
+        } else if (light.kind == Light::kSun || light.kind == Light::kMorning) {
             const Sunlight& falls = how->sunlight;
             const float long_way = std::sqrt(falls.across * falls.across + falls.down * falls.down + 1);
             net.shine(shining.patches, part, [&](const LightNet::Place& place) {
@@ -413,7 +428,7 @@ float ReturnedLight::weigh(Kept& kept, const Lighting::Room& light, const Lighti
         Colour much;
         const Light& from = share.light;
         if (from.kind == Light::kKey) much = light.mood.key * kStrength;
-        else if (from.kind == Light::kSun) much = light.sun * kOfSun;
+        else if (from.kind == Light::kSun || from.kind == Light::kMorning) much = light.sun * (light.east == (from.kind == Light::kMorning) ? kOfSun : 0);
         else if (from.kind == Light::kOwn) much = {1, 1, 1};
         else {
             much = share.lit * kOnceMore;
@@ -497,8 +512,8 @@ void ReturnedLight::add_up(Kept& kept) {
     const LightNet& net = *kept.net;
     const int tiles = net.tiles(), more = tiles - 1;
     const int first_column = static_cast<int>(std::floor(net.x() / kTile)) - column_, first_row = static_cast<int>(std::floor(net.y() / kTile)) - row_;
-    const int left = std::max(first_column, 0), right = std::min(first_column + net.columns() * tiles, kColumns);
-    const int top = std::max(first_row, 0), bottom = std::min(first_row + net.rows() * tiles, kRows);
+    const int left = std::max(first_column, 0), right = std::min(first_column + net.columns() * tiles, columns_);
+    const int top = std::max(first_row, 0), bottom = std::min(first_row + net.rows() * tiles, rows_);
     if (left >= right || top >= bottom) return;
     const LightNet::Part seen = {std::max((left - first_column) / tiles - more, 0), std::max((top - first_row) / tiles - more, 0),
                                  std::min((right - 1 - first_column) / tiles + 1 + more, net.columns()), std::min((bottom - 1 - first_row) / tiles + 1 + more, net.rows())};
@@ -534,13 +549,13 @@ void ReturnedLight::add_up(Kept& kept) {
             for (int i = 0; i < stride; i++) level[i] = level[i] * keeps + rest[channel];
         }
     }
-    float between[kColumns];
+    float* const between = between_.data();
     constexpr float kNear = 0.75f, kFar = 1 - kNear;  // the middle of a tile lies a quarter of such a cell away from that of its cell
     for (int row = top; row < bottom; row++) {
         const int place = row - first_row, cell = place / tiles, other = std::clamp(place % 2 ? cell + more : cell - more, 0, net.rows() - 1);
         for (int value = 0; value < LightNet::kValues; value++) {
             const float *const one = line(cell, value), *const two = line(other, value);
-            float* const to = &sum_[static_cast<size_t>((row * LightNet::kValues + value) * kColumns)];
+            float* const to = &sum_[static_cast<size_t>((row * LightNet::kValues + value) * columns_)];
             if (tiles == 1) {
                 std::copy_n(one + (left - first_column - seen.left), right - left, to + left);
                 continue;
@@ -556,15 +571,15 @@ void ReturnedLight::add_up(Kept& kept) {
 
 void ReturnedLight::fill() {
     const auto byte_of = [](float value) { return static_cast<int>(std::min(value * 127.5f + 0.5f, 255.0f)); };
-    for (int row = 0; row < kRows; row++) {
+    for (int row = 0; row < rows_; row++) {
         for (int face = 0; face < LightNet::kFaces; face++) {
-            const float *const red = &sum_[static_cast<size_t>((row * LightNet::kValues + face * 3) * kColumns)], *const green = red + kColumns, *const blue = green + kColumns;
-            uint32_t* const to = &pixels_[static_cast<size_t>((row * LightNet::kFaces + face) * kColumns)];
-            for (int i = 0; i < kColumns; i++) to[i] = static_cast<uint32_t>(byte_of(red[i]) | byte_of(green[i]) << 8 | byte_of(blue[i]) << 16) | 0xff000000;
+            const float *const red = &sum_[static_cast<size_t>((row * LightNet::kValues + face * 3) * columns_)], *const green = red + columns_, *const blue = green + columns_;
+            uint32_t* const to = &pixels_[static_cast<size_t>((row * LightNet::kFaces + face) * columns_)];
+            for (int i = 0; i < columns_; i++) to[i] = static_cast<uint32_t>(byte_of(red[i]) | byte_of(green[i]) << 8 | byte_of(blue[i]) << 16) | 0xff000000;
         }
     }
     turn_ = (turn_ + 1) % kInTurn;
-    graphics_.fill_texture(textures_[turn_], 0, kRows, pixels_.data());
+    graphics_.fill_texture(textures_[turn_], 0, rows_, pixels_.data());
 }
 
 void ReturnedLight::show(LightNet::Face face, const Rectangle& seen, const Rectangle& to) const {
@@ -578,8 +593,8 @@ void ReturnedLight::show(LightNet::Face face, const Rectangle& seen, const Recta
         corner[3] = {to.left, to.bottom, kNothing, u, v};
         return;
     }
-    const auto across = [&](float x) { return (static_cast<float>(face * kColumns - column_) + x / kTile) / (LightNet::kFaces * kColumns); };
-    const auto down = [&](float y) { return (y / kTile - static_cast<float>(row_)) / kRows; };
+    const auto across = [&](float x) { return (static_cast<float>(face * columns_ - column_) + x / kTile) / static_cast<float>(LightNet::kFaces * columns_); };
+    const auto down = [&](float y) { return (y / kTile - static_cast<float>(row_)) / static_cast<float>(rows_); };
     put_part(graphics_, textures_[turn_], to, {across(seen.left), down(seen.top), across(seen.right), down(seen.bottom)});
 }
 
@@ -592,16 +607,16 @@ ReturnedLight::Taken ReturnedLight::taken(int index) const {
 ReturnedLight::Faces ReturnedLight::at(double x, double y) const {
     Faces all{};
     if (is_empty_) return all;
-    const float across = std::clamp(static_cast<float>(x) / kTile - static_cast<float>(column_) - 0.5f, 0.0f, kColumns - 1.001f);
-    const float down = std::clamp(static_cast<float>(y) / kTile - static_cast<float>(row_) - 0.5f, 0.0f, kRows - 1.001f);
+    const float across = std::clamp(static_cast<float>(x) / kTile - static_cast<float>(column_) - 0.5f, 0.0f, static_cast<float>(columns_) - 1.001f);
+    const float down = std::clamp(static_cast<float>(y) / kTile - static_cast<float>(row_) - 0.5f, 0.0f, static_cast<float>(rows_) - 1.001f);
     const int column = static_cast<int>(across), row = static_cast<int>(down);
     const float right = across - static_cast<float>(column), below = down - static_cast<float>(row);
     for (int i = 0; i < 4; i++) {
         const float part = (i % 2 ? right : 1 - right) * (i / 2 ? below : 1 - below);
-        const float* from = &sum_[static_cast<size_t>((row + i / 2) * LightNet::kValues * kColumns + column + i % 2)];
+        const float* from = &sum_[static_cast<size_t>((row + i / 2) * LightNet::kValues * columns_ + column + i % 2)];
         for (Colour& face : all) {
-            face = face + Colour{from[0], from[kColumns], from[2 * kColumns]} * part;
-            from += 3 * kColumns;
+            face = face + Colour{from[0], from[columns_], from[2 * columns_]} * part;
+            from += 3 * columns_;
         }
     }
     return all;

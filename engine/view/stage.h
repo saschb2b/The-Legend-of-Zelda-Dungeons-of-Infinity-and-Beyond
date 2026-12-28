@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <vector>
 
+#include "view/draught.h"
 #include "view/lamps.h"
 #include "view/mood.h"
 #include "view/particles.h"
+#include "view/stir.h"
 
 namespace beyond {
 
@@ -81,6 +83,21 @@ struct Glow {
     int light = -1;              // the lamp that is the same light, by its name: whoever stands in it throws his shadow over a carpet, too
     float over = 0;              // so many rows of the flat picture its middle is over its place
     bool aside = false;          // a carpet that reaches to the east instead, and below 0 to the west
+    float begins = 0.30f;        // such a part of a carpet's width is the opening that it comes from
+    bool spared = false;         // the lowest quality does without it
+    int chest = 0;               // the chest out of which this comes. It covers most of that, so one sees how its lid is made
+    float soft = 0;              // of a rise: its foot begins so much of its height further up, and has no edge
+};
+
+// A light that the scripts themselves ask for (library/sight.h): what it falls on, and the small light in the air that it comes from.
+struct Shine {
+    int name = 0;                // the same in every picture, from 0 on
+    float x = 0, y = 0;          // in the room, on its lower floor if it is `low`, and so far over that
+    bool low = false;
+    float over = 0;
+    float reach = 60;
+    Colour colour;
+    float spark = 0;             // half as wide as that small light is, 0 without one
 };
 
 struct Stage {
@@ -90,6 +107,8 @@ struct Stage {
     float lamps = 1;             // and that of the game's lamps
     static constexpr float kEverywhere = 100000;
     float fires = kEverywhere;   // so far from the place of the spotlight its fires burn. Further away they are out
+    static constexpr int kGlows = 130;  // steps, in which what they stand on gets dark when they are out
+    std::vector<float> burnt;    // how far they burnt in these steps, the last one last. Before that they burnt everywhere
     // A lamp of the game that this moment has a better light for: it is out if it hangs so close to this place of the flat picture.
     struct Instead {
         float x = 0, y = 0, near = 0;
@@ -106,7 +125,23 @@ struct Stage {
         Colour light;            // that comes through it from the next room
     };
     std::vector<Way> ways;
+    // The lamps that the game itself has at a place are grey. This is the colour of what shines there, as bright as grey.
+    struct Tint {
+        float x, y;
+        Colour colour;
+    };
+    std::vector<Tint> tints;
+    Draught draught;             // through a wall, beside which he stands,
+    int in_draught = -1;         // and which of two who play together that is (world/party.h). -1: whoever plays
     std::vector<Glow> glows;
+    // Who floats over the pool of the fairies and lights it (fairy_pool.h): the great one, or some small ones
+    static constexpr int kFairies = 4;  // at most
+    struct Fairy {
+        Place at;
+        float light = 0;
+    };
+    std::vector<Fairy> fairies;
+    std::vector<Pour> pours;     // cold air that runs out over the floor now (ground_fog.h)
     float castle = 0;            // how large the castle behind the forest is, which water on the ground shows (far_castle.h). 0: it is not there
     int found = 0;               // the thing that is held up, by the game's number. It keeps its own colours,
     float brought_out = 0;       // and has them even where the game draws it in the dark, if this is 1. What a boss leaves lies where he fell
@@ -122,9 +157,11 @@ struct Stage {
         float walked = 0;        // how far he has come on it, in pixels of the game
         float side = 1;          // 1 if it leads down to the right, -1 to the left
         float next = 0;          // how far he has come, from 0 to 1
+        int first = 0;           // which hero goes first (world/party.h). The other one is right behind him
         int from = 1, to = 2;    // the game's numbers of both
         Colour above, below;     // and the light that comes from there
     } stair;
+    float morning = 0;  // After the last fight, before the game fades out.
     // --- The finished picture ----------------------------------------------------------------------------------------
     Colour tint{1, 1, 1};        // all of it is multiplied with this,
     float saturation = 1;        // its colours are so strong,
@@ -157,8 +194,18 @@ struct Stage {
 
     void clear();
     void step_back(float part) { back = std::max(back, part); }
-    float fire_at(double x, double y) const;  // how strongly one burns at this place, from 0 to 1
+    // What a moment takes away from the rooms, so that somebody else in them can have it back: only this part of it is kept, and nothing comes closer.
+    struct Rooms {
+        float back, lamps, saturation, corners, mist, near, low;
+        Colour light, tint;
+        Spotlight spot;
+    };
+    Rooms rooms() const { return {back, lamps, saturation, corners, edges.much, near, low, light, tint, spot}; }
+    void give_back(const Rooms& before, float kept);
+    float fire_at(double x, double y) const;  // how strongly one burns at this place, from 0 to 1,
+    float glow_at(double x, double y) const;  // and how much its coals still glow, also when it is out
     bool has_better(double x, double y) const;  // whether the game's lamp there is out
+    Colour tint_at(double x, double y) const;   // white if it has none
     // Of several the one that takes more light away counts.
     void show(const Spotlight& spotlight);
     // Nothing comes of a light that is too weak to be seen. The halo is over whoever stands there and makes him pale, so there is little of it.

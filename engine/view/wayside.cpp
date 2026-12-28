@@ -8,6 +8,8 @@
 #include "view/own_chance.h"
 #include "view/pieces.h"
 #include "view/plants.h"
+#include "view/season_meadow.h"
+#include "view/village_models.h"
 
 namespace beyond {
 
@@ -38,6 +40,16 @@ double MeadowBuilder::wild_at(double x, double y) const {
 bool MeadowBuilder::is_before_light(double x, double y) const {
     constexpr double kDeep = 2 * kTile;
     return std::any_of(hung_.begin(), hung_.end(), [&](const Rectangle& light) { return x > light.left && x < light.right && y > light.top - kDeep && y < light.bottom; });
+}
+
+// Whoever sits there has his feet before it.
+bool MeadowBuilder::is_seat(int column, int row) const {
+    for (const Props::Plane plane : {Props::kLower, Props::kUpper}) {
+        const Prop& prop = props_.cell(plane, column, row).prop;
+        const VillageBody* const body = prop.piece ? find_village_body(kPieceTable[prop.piece - 1].left, kPieceTable[prop.piece - 1].top) : nullptr;
+        if (body && body->seat) return true;
+    }
+    return false;
 }
 
 bool MeadowBuilder::is_at_door(double x, double y) const {
@@ -72,16 +84,17 @@ void MeadowBuilder::grow_wayside(int column, int row) {
         const double along = own.between(which + 1, 0.5, kTile - 0.5), away = middle - own.between(which + 2, 0.4, 1.8);
         const double x = left + (way.column ? middle + way.column * away : along), y = top + (way.row ? middle + way.row * away : along);
         if (way.row > 0 && is_before_light(x, y)) return;
-        grow_something(x, y, soft, there.shut, own(which + 3));
+        if (way.row < 0 && props_.season.is(Season::kSummer) && is_seat(across, down)) return;
+        grow_something(x, y, here.matter, there.shut, own(which + 3));
         return;
     }
     if (wayside_.leaves && own(5) < (soft ? 0.004 : 0.012)) planter_.add_fallen(left + own(6) * kTile, top + own(7) * kTile);
-    if (own(1) < wayside_.much * (soft ? 0.006 + 0.030 * wild : wayside_.cracks ? 0.002 + 0.040 * wild : 0)) grow_something(left + own(2) * kTile, top + own(3) * kTile, soft, false, own(4));
+    if (own(1) < wayside_.much * (soft ? 0.006 + 0.030 * wild : wayside_.cracks ? 0.002 + 0.040 * wild : 0)) grow_something(left + own(2) * kTile, top + own(3) * kTile, here.matter, false, own(4));
 }
 
-// A few petals have fallen from every bush in blossom, most of them on the side from where one sees it.
+// A few petals have fallen from every bush in blossom, most of them on the side from where one sees it. In spring and in autumn the ground shows more of them (ground_leaves.h).
 void MeadowBuilder::drop_petals(int column, int row) {
-    if (props_.snows) return;
+    if (props_.snows || props_.season.is(Season::kSpring) || props_.season.is(Season::kAutumn)) return;
     for (const Props::Plane plane : {Props::kLower, Props::kUpper}) {
         const Prop& prop = props_.cell(plane, column, row).prop;
         if (!prop.piece || prop.at) continue;
@@ -104,9 +117,11 @@ void MeadowBuilder::drop_petals(int column, int row) {
     }
 }
 
-// One of the things that are found there. In the shelter of a wall there is more grass, and it is higher.
-void MeadowBuilder::grow_something(double x, double y, bool soft, bool sheltered, double which) {
+// One of the things that are found there. In the shelter of a wall there is more grass, and it is higher. In the desert no season brings anything else.
+void MeadowBuilder::grow_something(double x, double y, uint8_t matter, bool sheltered, double which) {
     if (is_at_door(x, y)) return;
+    const bool soft = is_soft(matter);
+    if (matter != Matter::kSand && grow_in(props_.season, planter_, x, y, soft, sheltered)) return;
     const Own own(x, y);
     const bool grass = soft || wayside_.cracks;
     const double part = sheltered ? 1 : 0.7, straw = grass ? wayside_.straw * part : 0, green = straw + (grass ? wayside_.green * part : 0);

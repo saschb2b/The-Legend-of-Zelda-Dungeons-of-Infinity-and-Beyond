@@ -48,6 +48,9 @@ const vec4 kEven = vec4(0.5, 0.5, 0.46, 0.5), kFar = vec4(0.5, 0.5, 0.39, 0.5); 
 // `size`: so many pixels of the target show one of the game there. `shows`: how much of its picture one can see
 void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
     float kind = floor((on.z - 1.0) * 10.0 + 0.5), high = on.w, moss = tint.w;
+    float sort = floor((on.z - 1.0) * 100.0 - kind * 10.0 + 0.5);  // of bark (BarkSort)
+    bool pale = sort > 0.5 && sort < 1.5, red = sort > 1.5 && sort < 2.5, bare = sort > 2.5 && sort < 3.5, deep = sort > 3.5 && sort < 4.5, olive = sort > 4.5;
+    bool smoothed = pale, scaly = red, ridged = olive;
     // Where a root is only ten pixels wide, its light side and its dark one tell it from the next. So bark is calm there, and moss is thin.
     float large = clamp((size - 1.6) * 2.0, 0.0, 1.0);
     grain = even;
@@ -59,7 +62,9 @@ void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
         whole = clamp((wide - abs(on.x - 64.0 + tint.x * moss * (1.0 - moss))) * Canvas.z + 0.5, 0.0, min(wide * Canvas.z * 2.0, 1.0));
         hue = heart;
 #ifndef FULL
+#ifndef AROUND
         hue = toned(hue, vec3(1.0));
+#endif
 #endif
         // As on the meadow (colour_of), which gets less light from above than wood.
         hue *= mix(vec3(0.20, 0.38, 0.38), vec3(1.0), moss * (0.45 + 0.55 * moss)) * (1.0 + 0.13 * clamp((64.0 - on.x) * 6.0, -1.0, 1.0));
@@ -76,7 +81,8 @@ void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
         float height = seen.z, rough = (seen.w - 0.5) * 1.3, green = smoothstep(0.40, 0.70, 1.0 - tint.z + rough * 1.3 + 0.12);
         whole = 0.50 * smoothstep(0.16, 0.80, tint.z + rough * 0.40 + (height - kFar.z) * 0.20) + 0.18 * smoothstep(0.78, 1.0, tint.z);
         grain = normalize(even - vec3((seen.yx * 2.0 - 1.0) * vec2(0.72, 0.53), 0.0));
-        hue = mix(Wood[4] * (0.65 + 0.60 * seen.w), Wood[3] * (0.42 + 0.68 * height), green) * (1.0 - 0.25 * wet);
+        // In winter that moss is snow, and no lighter than what lies around it.
+        hue = mix(Wood[4] * (0.65 + 0.60 * seen.w), min(Wood[3], 0.45) * (0.42 + 0.68 * height), green) * (1.0 - 0.25 * wet);
         cleft = 0.60 + 0.40 * smoothstep(0.05, 0.60, height);
         polish = 0.03 + 0.04 * wet;
         return;
@@ -95,6 +101,13 @@ void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
     } else if (kind > 0.5) {
         at = vec2(far * 5.5, atan(ring.y, ring.x + 0.0001) * (kind > 2.5 ? 5.093 : 10.186));
     }
+    // Around a trunk its picture comes back after 32 pixels and along it after 64 or 128 (WoodMaker::lay), so every bark has to begin again there as well.
+    vec2 spot = at;
+    bool knotted = tint.x > 1.7;
+    if (knotted) scaly = ridged = false;                               // It has closed over a wound with rings, whatever the bark around it does.
+    else if (bare) at *= vec2(2.0, 0.5);                                // Dead wood has long fine cracks along it,
+    else if (smoothed) at = vec2(2.4 * sin(at.x * 0.19635), at.y);      // a smooth bark only fine lines across,
+    else if (deep) at.y *= 0.5;                                         // and an old oak long plates with deep clefts between them.
     vec4 seen = kFar, fine = kEven;
     if (shows > 0.0) seen = mix(seen, texture2D(Bark, at * kPiece), shows);
     float height = seen.z, damp = moss * 1.05 - (height - 0.45) * 0.50 - 0.40 - 0.28 * (1.0 - large), pressed = step(-0.12, damp);
@@ -103,6 +116,33 @@ void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
     vec2 slope = (seen.xy * 2.0 - 1.0) * 2.4, fuzz = (fine.xy * 2.0 - 1.0) * 2.4, tufts = fuzz * vec2(1.0, 2.1);
     float tone = seen.w + (fine.w - 0.5) * 0.5, rough = (fine.z - 0.5) * 0.7 + (seen.w - 0.5) * 0.8;
     float crease = exp(fold * fold * -6.5) * smoothstep(0.08, 0.80, folded) * mix(0.55, 1.0, large);
+    if (bare) {
+        slope *= vec2(0.62, 0.40);
+        height = mix(0.58, height, 0.62);
+        tone = mix(0.56, tone, 0.55);
+    } else if (smoothed) {
+        slope *= vec2(0.10, 0.34);
+        height = mix(0.60, height, 0.22);
+        tone = mix(0.60, tone, 0.42);
+    } else if (deep) {
+        slope *= 1.45;
+        height = smoothstep(0.12, 0.92, height);
+    } else if (ridged) {
+        // Two families of ridges run up at a slant. Where they cross they are one, and between them lie long diamonds of shade.
+        vec2 way = vec2(spot.x * 0.1875) + vec2(0.046875, -0.046875) * spot.y + (seen.xy - 0.5) * vec2(0.55, 0.40) + vec2(0.0, 0.31), part = fract(way) - 0.5;
+        vec2 up = smoothstep(0.30, 0.92, abs(part) * 2.0), falls = sign(part) * up * (1.0 - up);
+        float first = step(up.y, up.x), ridge = max(up.x, up.y);
+        slope = slope * 0.30 + vec2(mix(falls.y, falls.x, first), mix(-falls.y, falls.x, first) * 0.25) * 4.6;
+        height = ridge * 0.72 + 0.28 * height;
+        tone = mix(tone, 0.34 + 0.42 * ridge, 0.6);
+    } else if (scaly) {
+        // Thin scales in rows, each round and loose at its lower end
+        float row = spot.y * 0.21875 + 0.55 * (seen.z - 0.4), line = floor(row), below = row - line, column = spot.x * 0.25 + 0.5 * mod(line, 2.0) + 0.45 * (seen.w - 0.5), aside = fract(column) - 0.5;
+        float inside = min(below - 0.62 * aside * aside, 0.52 - abs(aside)), one = fract(sin(fract(line / 14.0) * 181.857 + fract(floor(column) * 0.125) * 625.864) * 437.585);
+        height = smoothstep(0.0, 0.17, inside);
+        slope = slope * 0.25 + vec2(aside * -1.6, -1.5 * (1.0 - smoothstep(0.0, 0.40, below))) * height;
+        tone = 0.28 + 0.40 * one + 0.24 * (fine.w - 0.5) + 0.12 * below;
+    }
     // Moss fills the furrows first. Where it ends it is a soft edge of single cushions.
     float grown = clamp((damp + (fine.z - 0.5) * 0.62) / 0.30, 0.0, 1.0), thick = grown * grown * (3.0 - 2.0 * grown) * mix(0.7, 1.0, large);
     vec2 cushion = (tufts * 1.5 - slope * 1.2) * (grown * (1.0 - grown));
@@ -116,6 +156,15 @@ void find_wood(vec3 even, vec3 eye, float wet, float size, float shows) {
     cleft = mix(mix(0.32, 1.0, furrow) * (0.80 + 0.28 * fine.z), 0.45 + 0.68 * fine.z, thick) * (1.0 - 0.55 * crease);
     hue = tone < 0.5 ? mix(Wood[0], Wood[1], clamp(tone * 2.0, 0.0, 1.0)) : mix(Wood[1], Wood[2], clamp(tone * 2.0 - 1.0, 0.0, 1.0));
     hue *= mix(0.62, 1.0, furrow);
+    float grey = dot(hue, vec3(0.30, 0.59, 0.11));
+    if (bare) hue = mix(hue, grey * vec3(1.55, 1.57, 1.56), 0.93);
+    else if (pale) hue = grey * vec3(1.42, 1.44, 1.30);
+    else if (red) hue = grey * vec3(1.62, 0.86, 0.60);
+    else if (deep) hue = mix(hue, vec3(grey), 0.35) * vec3(0.72, 0.66, 0.62);
+    else if (olive) hue = grey * vec3(1.12, 1.06, 0.72);
+#ifndef FULL
+    if (bare) hue *= 0.58;  // On the page of plants pale wood would shine later, when the light of the room comes to that of its picture.
+#endif
     hue = mix(hue, Wood[5] * (0.80 + 0.4 * fine.z), lichen * 0.75);
     // Moss is yellow green where light falls on it, blue green in the shade, and brown between its cushions.
     vec3 green = Wood[3] * mix(vec3(0.48, 0.64, 1.25), vec3(1.0), clamp(facing.w * (0.25 + 0.95 * fine.z), 0.0, 1.0)) * (0.80 + 0.70 * (fine.w - 0.5) + 0.40 * (seen.w - 0.5));
@@ -158,7 +207,8 @@ void show_wood() {
     // there, so they fade, and nothing is read for them.
     float size = Canvas.z * 460.0 / length(toward), far = min(Low * 4.0, 1.0) * clamp(4.0 - size, 0.0, 1.0);
     float shows = clamp((size - 0.9 - 0.8 * far) * 3.0, 0.0, 1.0) * clamp(1.0 - far * (3.4 - 8.0 * facing.w), 0.0, 1.0);
-    find_wood(even, eye, Night.z, size - 1.4 * far, shows);
+    float soaked = Night.z + Soaked.x;  // in the storm, or by a shower of the village
+    find_wood(even, eye, soaked, size - 1.4 * far, shows);
     if (whole < 0.004) {
         gl_FragColor = vec4(0.0);
         return;
@@ -171,11 +221,12 @@ void show_wood() {
 #endif
     sunned = 1.0 - SunFall.w * (1.0 - reach * (1.0 - Shaded.x));
     find_sky(0.8, 1.0);
+    find_whole(even);
     // What is turned up has most of the light of the sky, so that each root stands out from the dark between two of them.
-    dull = around(open * Strength.z * (0.62 + 0.62 * grain.z + 0.96 * max(even.z, 0.0))) + Key * (by_key(grain) * key) + warm * ((max((dot(grain, way) + 0.12) / 1.12, 0.0) * 0.94 + 0.06) * mix(open, 1.0, 0.30)) + Least * cleft;
+    dull = around(open * Strength.z * (0.62 + 0.62 * grain.z + 0.96 * max(even.z, 0.0))) + key_there() * (by_key(grain) * key) + warm * ((max((dot(grain, way) + 0.12) / 1.12, 0.0) * 0.94 + 0.06) * mix(open, 1.0, 0.30)) + Least.a * cleft;
     // Wet bark glints in small spots. A broad light on it would make it brass.
-    shine = Key * (narrow(dot(back, KeyShine), 22.0) * key * sunned) + warm * (mix(0.6, 0.22, Night.z) * narrow(dot(back, way), 14.0) * mix(open, 1.0, 0.3));
-    if (Night.z > 0.0) shine += (Key * (2.2 * narrow(dot(back, KeyShine), 200.0) * key) + warm * (1.7 * narrow(dot(back, way), 140.0))) * (Night.z * cleft);
+    shine = Key * (narrow(dot(back, KeyShine), 22.0) * key * sunned * on_whole()) + warm * (mix(0.6, 0.22, soaked) * narrow(dot(back, way), 14.0) * mix(open, 1.0, 0.3));
+    if (soaked > 0.0) shine += (Key * (2.2 * narrow(dot(back, KeyShine), 200.0) * key) + warm * (1.7 * narrow(dot(back, way), 140.0))) * (soaked * cleft);
     vec3 lit = finished(hue, grain, polish, 0.0);
     gl_FragColor = shown(lit * (1.0 - Shaded.y), whole * There);
 }

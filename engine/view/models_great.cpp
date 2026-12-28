@@ -5,6 +5,7 @@
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -73,6 +74,7 @@ void add_wings(Modeller& to) {
 
 // The face of a boar, with small eyes, a broad snout and tusks. Its ears hang from the stones above it.
 void add_boar(Modeller& to) {
+    if (Sculpture::show(Sculpture::kBoar, to)) return;
     const Paint pale{0, 0, Matter::kStone, 0.72}, stone{3, 0, Matter::kStone}, shade{13, 5, Matter::kStone}, dark{3, 9, Matter::kStone}, black{12, 7, Matter::kStone}, bright{22, 13, Matter::kStone, 0.8},
         red{18, 13, Matter::kStone, 0.9}, deep{15, 13, Matter::kStone}, fold{13, 13, Matter::kStone}, eye{22, 13, Matter::kCrystal}, tusk{30, 13, Matter::kBone, 0.86};
     add_gate(to, stone, shade, dark);

@@ -31,6 +31,7 @@ public:
 
 private:
     void add(Atlas::Place place, const Corner* quad, float from_u, float from_v, double beside);
+    void add_edge(Atlas::Place place, const Corner* quad);
 
     int columns_ = 0, rows_ = 0;
     double left_ = 0, top_ = 0;

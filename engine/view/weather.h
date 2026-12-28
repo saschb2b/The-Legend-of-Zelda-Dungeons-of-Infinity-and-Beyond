@@ -12,6 +12,7 @@
 #include "view/quality.h"
 #include "view/rain.h"
 #include "view/rings.h"
+#include "view/season.h"
 #include "view/valley.h"
 
 namespace beyond {
@@ -31,6 +32,7 @@ public:
         bool still = false;              // the moment of a flash of lightning, in which the drops seem to stand still
         double hero_x = 0, hero_y = 0;   // where his feet are
         const Lamps* lamps = nullptr;    // embers rise from their flames
+        Season season = {};              // of the year. In autumn the wind brings golden leaves
     };
     void step(const Now& now);
 

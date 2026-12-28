@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "view/behind_doors.h"
+#include "view/chest.h"
 #include "view/door_motion.h"
 #include "view/happenings.h"
 #include "view/lamps.h"
@@ -25,7 +27,7 @@ class World;
 
 class Staging {
 public:
-    Staging(World& world, const RoomModels& rooms);
+    Staging(World& world, const RoomModels& rooms, const Lighting& lighting);
 
     // Before a picture. After a jump of the camera nothing goes on that belongs to the place before. On a slow device several steps of the game
     // lie between two pictures: what is counted here goes on for each of them, or its light would come too late for what it belongs to.
@@ -37,23 +39,31 @@ public:
     // The view's clock: the steps of the game, and as many sixtieths of a second as it has waited.
     int64_t now() const;
     Linger linger;
+    float to_roof() const { return roof_; }
     bool shows_around = false;  // the window shows more of the place than the game's picture does (HdView::goes_on)
+    std::vector<Shine> asked_for;  // lights of the scripts, until they say something else
+    static constexpr Vector kLean{0, -0.829, 0.559};
+    Vector lean = kLean;        // so far from its foot the eye sees every row of a drawing (TiltedCamera::lean)
 
     // Whom it knows: the hero, what plays his death and his return, the night in front of the castle, the frog there, a message, the place
     // where the castle's wall can be blown open, chests, whatever he can pick up, what keeps him in a room, what else a switch can show, a
     // curse, a fairy over her water, the first boss with all that belongs to it, what bosses leave behind, a tent, its fire and
     // the page that comes when he has saved there, the queen of the fairies, what changes the whole picture, the other bosses, what opens the
-    // last gate and ends the game, a gem that is thrown into a pond with who lives in there, all who talk to him, machines with a game, and
-    // what follows him through the rooms.
+    // last gate and ends the game, a gem that is thrown into a pond with who lives in there, all who talk to him, machines with a game,
+    // what follows him through the rooms, what comes through a wall beside which he stands, and a small fairy.
     enum Actor {
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
-        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kActors
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kActors
     };
 
 private:
     void go_on(bool jumped);            // by one step
+    void look_around();
+    template <typename Moment>
+    void of_one(Moment&& moment);
+    void let_glow();
     void let_smoke(const Lamps& lamps, const std::vector<Vector>& flames);
 
     // --- What the game says ------------------------------------------------------------------------------------------
@@ -64,6 +74,8 @@ private:
     Place place_of(Instance& thing) const;
     int floor() const;                  // the game's number of it
     bool saves() const;                 // whether this is a room between two floors
+    bool moves_smoothly() const;  // or he has switched that off
+    Hour hour() const;                  // what time it is in the village, and noon everywhere else. On its last evening of the year all stays as it was made for that
     // The edges of the picture, in the colours of this area and a little of that light. It can be another time of the day there.
     void dissolve(float much, const Colour& shine, const Colour& light = {1, 1, 1});
     // Light that goes up behind somebody. Before him it would take his colours away. If he is not there it is before everything.
@@ -72,6 +84,7 @@ private:
     // --- The ways: staging.cpp ---------------------------------------------------------------------------------------
     void go_down();
     void close_circle();
+    void add_shines();
     // --- The first minutes: staging_beginning.cpp --------------------------------------------------------------------
     bool is_flash() const;              // a lightning, for as long as the game's
     void begin_adventure();
@@ -88,13 +101,15 @@ private:
         DoorMotion motion;              // of its leaf, as it is drawn
         Goes goes;                      // what it did last,
         int age;                        // and for how many pictures
-        Ease shines = {};               // the light that falls in through it
+        Ease shines = {};               // the light that falls in through it,
+        Ease tells = {};                // and what it tells of the room behind it
         bool seen = true;               // in this picture
     };
     void watch_doors();
     void turn(Way& way, const Door& door);
     void hold_breath();
-    void shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far);
+    void shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far, bool burns = true);
+    void tell_of_next(const Door& door, const WallFrame& frame, const BehindDoors::Light& behind, float part);
     void let_in(const Place& room, const Colour& light, float far);
     void add_dust(const WallFrame& frame, int count, float much, float wide = 1);
     void add_crumbs(const WallFrame& frame, int count);
@@ -103,6 +118,10 @@ private:
     void watch_hidden();
     void settle();
     void show_hidden();
+    // --- What comes through the walls: staging_draught.cpp -----------------------------------------------------------
+    void feel_draught();
+    void shine_under(const Door& door, const WallFrame& frame, Instance& gap);
+    int crumbs_ = 0;                    // that somebody who sleeps has shaken out of the wall
     // --- What he finds: staging_finds.cpp ----------------------------------------------------------------------------
     void find_something();
     static Colour light_of_find(int kind, int number);
@@ -111,11 +130,13 @@ private:
     void take_up(Instance& item);
     void give();
     void show_chest(bool is_full);
+    void let_cold_out();
     void show_find(bool is_there, bool waits);
     void add_glint(float aside, float size);
     // --- What becomes of the hero: staging_states.cpp ----------------------------------------------------------------
     void die();
     void heal();
+    void float_over_pool();
     void curse();
     void add_wisp(const Place& from, float over, float goes);
     void sink_in();
@@ -182,6 +203,7 @@ private:
     void step_out();
     void dazzle(float part, float hides);
     void darken(float part, float hides);
+    void light_edges();
     void greet();
     void bargain();
     void splash(const Place& at, int count, float much, const Colour& colour);
@@ -198,10 +220,16 @@ private:
     const RoomModels& rooms_;
     int objects_[kActors] = {};
     Stage stage_;
+    std::vector<float> burnt_;          // how far its fires burnt in the last steps (Stage::burnt)
     Place hero_;                        // where he stands
+    int busy_ = 0;                      // which of two heroes in the picture is busy with something that is shown (world/party.h),
+    bool shares_ = false;               // and whether the other one plays on meanwhile
     int64_t time_ = 0;                  // counts the steps
     int64_t last_ = -1;                 // now(), at the last picture. None after a break
 
+    bool last_stair_ = false, seen_roof_ = false;
+    int64_t roof_start_ = 0, roof_step_ = 0;
+    float roof_ = -1;
     Ease arrives_;                      // he comes down the stairs
     float walked_ = 0;                  // how far he has walked between two floors
     Ease opens_{1};                     // the night, after the beginning of an adventure
@@ -217,6 +245,7 @@ private:
     float leads_ = -1;                  // which way that hole leads in: to the north
     struct {
         int instance = 0, kind = -1;    // the game's numbers of the thing and of its class. 0: there is none
+        int chest = 0;                  // out of which it comes, if it does
         int age = 0;                    // in steps
         float much = 1;                 // how much it matters, from 0 to 1
         Colour colour;                  // of its light
@@ -228,12 +257,17 @@ private:
         int instance = 0;
         Place at;                       // the middle of its opening,
         float wide = 7;                 // half as wide as that is
+        int kind = 0, opened = 0;       // which one of kChestTable, and so many steps ago the game has opened it
+        float front = 0;                // the row of the floor on which that stands,
+        bool stands = false, low = false;  // if it does, and is not in his hands, and whether it is the lower floor
         Ease shines;
     } chest_;
+    int chests_[kChestKinds] = {};      // the pictures of those kinds
     bool opens_chest_ = false;
     Ease near_;
     static constexpr int kThreads = 3;
-    std::vector<Way> ways_;             // those of the rooms that are awake
+    std::vector<Way> ways_;             // those of the rooms that are awake,
+    BehindDoors behind_;                // and what is behind them
     int landed_ = 1000;                 // pictures since a door hit the floor
     std::vector<Happening> slams_;      // of those that have done so for this picture
     Ease held_, relief_;                // the room holds its breath, and breathes out

@@ -19,7 +19,7 @@ constexpr Colour kBlades[] = {{1.05f, 1.00f, 0.72f}, {0.82f, 0.94f, 1.12f}, {0.4
                               {0.48f, 1.20f, 0.78f}, {1.25f, 0.56f, 0.20f}, {1.25f, 1.00f, 0.42f}};
 constexpr Colour kSpark{1.25f, 0.95f, 0.45f}, kStarBlue{0.42f, 0.82f, 1.25f}, kSparkle{0.52f, 0.86f, 1.25f}, kStarGold{1.25f, 0.77f, 0.14f};
 constexpr Colour kGrass{0.34f, 0.66f, 0.27f}, kGlowing{1.25f, 0.46f, 0.08f};
-constexpr float kBlossom = 4.7f, kTilted = 1.4f;  // a plump star stands a little askew
+constexpr float kBlossom = 5.2f, kTilted = 1.4f, kPlump = 0.5f;  // a plump star stands a little askew
 
 // Where the tip is in the four pictures of a short and of a long sword, from the origin of the sprite.
 constexpr float kShortTips[][2] = {{0, -13.5f}, {3.5f, -13.5f}, {6.5f, -10.5f}, {6.5f, -7.5f}};
@@ -87,6 +87,18 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
             const float part = static_cast<float>(i) / static_cast<float>(parts), where = last_way + by * part;
             band.go_on(at_turn(where, far * kInside), at_turn(where, far), std::fabs(by) * far / static_cast<float>(parts), (1 - part) * static_cast<float>(passed_));
         }
+        // It goes through the air at his knees. On the ground that is a little further to the south.
+        constexpr float kSouth = 4;
+        Stir cut;
+        cut.kind = Stir::kCuts;
+        cut.x = middle_x;
+        cut.y = middle_y + kSouth;
+        cut.near = spins ? 4.0f : 6.0f;
+        cut.far = far + 4;
+        cut.from = last_way;
+        cut.to = last_way + by;
+        cut.strength = spins ? 3.2f : 2.6f;
+        if (std::fabs(by) > 0.01f) stirs_.push_back(cut);
         if (std::fabs(by) > 0.05f) {
             Happening& stroke = tell(Happening::kStroke, at_turn(way, far * 0.8f), far);
             stroke.across = -std::sin(way) * by * far / static_cast<float>(passed_);
@@ -228,7 +240,7 @@ bool Effects::watch_spin_spark(Sight& sight) {
 
 // The small star that the game puts wherever something is magical, cold or healed.
 bool Effects::watch_sparkle(Sight& sight) {
-    if (sight.age > 0) return false;
+    if (follow_gleam(sight) || sight.age > 0) return false;
     Particle star = on(sight, sight.instance->x, sight.instance->y);
     star.depth.row = std::max(static_cast<float>(sight.order - sight.row) + 1, 14.0f);  // in front of whom it belongs to
     lift(sight, sight.instance->x, sight.instance->y, star, kIsFrozen);
@@ -250,7 +262,7 @@ bool Effects::watch_charge_spark(Sight& sight) {
     Particle star = on(sight, sight.instance->x, sight.instance->y);
     star.depth.row = 5;
     Particle blossom = sign_of(Particle::kStar, star, kBlossom, kPicture + 1, kStarGold);
-    blossom.torn = 1;
+    blossom.torn = kPlump;
     blossom.turn = kTilted;
     blossom.fades = 0;
     add(blossom, kTells);
@@ -302,7 +314,7 @@ bool Effects::watch_sword_beam(Sight& sight) {
     }
     for (int i = 0; i < static_cast<int>(std::size(kSizes)); i++) {
         Particle star = sign_of(Particle::kStar, star_at(i), kSizes[i], 1, colour);
-        star.torn = i == 0 ? 1.0f : 0.0f;
+        star.torn = i == 0 ? kPlump : 0.0f;
         star.turn = i == 0 ? kTilted : 0.0f;
         show(star);
     }

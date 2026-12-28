@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/root_fires.h"
 #include "view/wall_frame.h"
 
 namespace beyond {
@@ -25,6 +26,7 @@ struct RootLook {
     double out;   // so much further in front of the wall, in pixels
     bool fine;    // with grooves in their bark, and thin ones between them
     RootFall fall = {};
+    RootFires fires = {};
 };
 // Four corners for each face, in the order of solids.h, and the faces in that in which they have to be drawn. The colours are those of the
 // game's picture, which is 32 pixels wide and high.

@@ -16,6 +16,8 @@ namespace beyond {
 
 namespace {
 
+constexpr float kOut = 1.5f;  // of the wall each stands
+
 // The flame gets small when a gust arrives, and it takes a while until it burns as before.
 float left_of(float x, float y, float time) { return 1 - 0.34f * std::max(Wind::gust(x, y, time), Wind::gust(x, y, time - 40) * 0.7f); }
 
@@ -35,7 +37,7 @@ void Torches::update(bool there, float time, const Burning& burning) {
         if (!rooms_.find_spot(x, y, false, wall) || !wall.wall) continue;
         Torch torch;
         torch.x = static_cast<float>(x);
-        torch.y = static_cast<float>(wall.y) + 1.5f;
+        torch.y = static_cast<float>(wall.y) + kOut;
         torch.z = static_cast<float>(wall.z + (wall.foot - y) * kPropRise + kUp);
         torch.blow = Wind::gust(torch.x, torch.y, time);
         torch.own = Burning::own_at(x, y);
@@ -74,6 +76,7 @@ void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCam
     if (torches_.empty()) return;
     constexpr double kLeft = 21, kRight = 15, kAbove = 32, kBelow = 10;
     constexpr float kTall = 17, kLeast = 0.52f;
+    constexpr double kWide = 9, kStones = 2.5;  // half of the flame, and so far the stones around it stand out of the wall
     graphics.set_blend_factors(2, 6, 1, 2);
     graphics.set_shader(shaders[ShaderSet::kTorch]);
     put_texture(graphics, "Noise", shaders.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
@@ -82,7 +85,7 @@ void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCam
         spot.y = torch.y;
         spot.z = torch.z;
         spot.foot = torch.y;
-        graphics.set_matrix(Graphics::kView, camera.standing(spot));
+        graphics.set_matrix(Graphics::kView, camera.standing(spot, torch.x, camera.clear_of_wall(kWide, static_cast<double>(kOut) - kStones, 0, 1)));
         graphics.set_matrix(Graphics::kProjection, camera.projection());
         graphics.set_matrix(Graphics::kWorld, {});
         // In a gust it lies over the rim, and its tip is torn away to the side. But it stays half as high at least: nobody shall think that these two go out.

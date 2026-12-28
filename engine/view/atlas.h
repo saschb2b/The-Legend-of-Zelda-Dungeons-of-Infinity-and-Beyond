@@ -32,6 +32,15 @@ struct Atlas {
     int left = kLeft, top = kTop, columns = kColumns;
     TiltedCamera::Sides beyond;                         // so much more of the floor than the game's picture is seen there,
     void show_beside(const TiltedCamera::Sides& more);  // by a camera that shows so much more on its sides
+    // An eye that goes around the player sees more of a floor at once. So the pictures are as large as that needs, up to this in a full quality and in a
+    // light one.
+    static constexpr int around(bool is_full) { return is_full ? 1120 : 704; }
+    void show_around(const Size& size);
+    bool is_around = false;  // whether they are for such an eye
+    // Most of that lies behind it or beside its picture. Only this part of each of them is drawn, in its pixels.
+    Area drawn{0, 0, kWidth, kHeight};
+    void see(const Rectangle& in_room);
+    void see_all() { drawn = {0, 0, part.width, part.height}; }
     // Below the pictures lie the stones of the walls of every room, side by side (roofs.h).
     static constexpr int kRoofsTop = kRows * kHeight, kRoofs = kColumns * kWidth / WallStones::kWidth;
     // At its right end lie those of the castle's outer wall. Under the open sky there are no others (rampart.h).
@@ -64,8 +73,16 @@ struct Atlas {
     float rows_of_light() const { return (above.bottom - above.top) / static_cast<float>(light.height); }  // of the room for each of theirs
 
     void look_at(double camera_x, double camera_y);
+    // For that eye, and who is there: all of this part of the room if it fits, or as much of it around him.
+    void show(const Rectangle& room, double at_x, double at_y);
     // Draw into one of the pictures from now on, in the coordinates of the room. The canvas is set as target.
     void use(Graphics& graphics, Place place) const {
+        if (!is_around) return use_all(graphics, place);
+        const Area to = area(place);
+        graphics.set_view(x + static_cast<float>(drawn.x), y + static_cast<float>(drawn.y), static_cast<float>(drawn.width), static_cast<float>(drawn.height),
+                          {to.x + drawn.x, to.y + drawn.y, drawn.width, drawn.height});
+    }
+    void use_all(Graphics& graphics, Place place) const {  // for what is kept
         const Area to = area(place);
         graphics.set_view(x, y, static_cast<float>(to.width), static_cast<float>(to.height), to);
     }
@@ -94,6 +111,8 @@ struct FloorPair {
         graphics.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
                           {upper ? (atlas.floors() - 1) * width : 0, 0, width, atlas.light.height / coarse});
     }
+    // Where an eye that goes around the player sees one of them, and so much more of the room around that, on a canvas with several: `there` is what shows `all` of it.
+    static Area seen(const TiltedCamera& camera, const Rectangle& all, const Area& there, float more);
     // A place in the room times the last two plus the first two is its place on the canvas, from 0 to 1.
     struct Mapping {
         float numbers[4];

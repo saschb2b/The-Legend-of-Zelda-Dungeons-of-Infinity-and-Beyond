@@ -6,7 +6,7 @@ namespace beyond {
 
 // Where a corner of a net lies in the picture of its plant.
 constexpr const char* kPlantNet = R"(
-uniform vec4 Cells[11];  // of every kind: the first variant and the size of one on the canvas, from 0 to 1
+uniform vec4 Cells[19];  // of every kind: the first variant and the size of one on the canvas, from 0 to 1
 vec2 seen_at() {
     vec4 cell = Cells[int(colours + 0.5)];
     return cell.xy + vec2(floor(own * 64.0 + 0.5) + across * 0.5 + 0.5, along) * cell.zw;
@@ -15,7 +15,6 @@ vec2 seen_at() {
 
 constexpr const char* kPlantNetVertex = R"(
 uniform vec3 Lean;       // what a pixel of height adds to the place of what stands like a card
-uniform float Least;     // light that is there even in the dark
 uniform vec2 Shaded;     // how much of the main light walls keep from a thing, and how dark the way is that it stands in
 uniform vec4 Drawn;      // the main light in the picture, and that of the surroundings
 uniform vec4 Cards[2];   // of the meadow: the first picture and the way to the next one, the size of one, how many are side by side, and the flowers
@@ -33,7 +32,7 @@ void show_card() {
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     float which = floor((-1.0 - in_TextureCoord.y) * 0.5), open = in_Colour.g * Strength.z;
     // In the rain flowers are half closed.
-    if (kind > 0.5 && kind < 1.5 && Rain > 0.5) which += Cards[1].w;
+    if (kind > 0.5 && kind < 1.5 && Rain > 0.5 && count < 1.5) which += Cards[1].w;
     float row = floor((which + 0.5) / Cards[1].z);
     on = Cards[0].xy + vec2(which - row * Cards[1].z, row) * Cards[0].zw + vec2(corner.x * 0.5 + 0.5, 1.0 - corner.y) * Cards[1].xy;
     // All pictures of grass have the same green, also those of dry grass.
@@ -45,7 +44,8 @@ void show_card() {
     shed = tint * (2.5 * open);
     if (ground.z > 0.5) return;
 #endif
-    shed = tint * 1.25 * limited(dull_light(root, vec3(0.0, 0.30, 0.954), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root));
+    leveled = 1.0;
+    shed = tint * 1.25 * limited(dull_light(root, mix(vec3(0.0, 0.30, 0.954), vec3(0.0, 0.86, 0.51), hangs), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root));
     // The mushrooms of the mines keep their colour, and shine a little (kMeadowShape).
     if (kind > 3.5 && kind < 4.5 && count > 1.5) shed = mix(shed, vec3(dot(shed, vec3(0.30, 0.59, 0.11))), 0.8) + 0.20;
 }
@@ -62,7 +62,8 @@ void main() {
     // The picture has its own light already, which is that of a day. Too little of it is left between its leaves at night. A gust that turns
     // them over makes them pale.
     float known = (Drawn.w + max(dot(normal, Drawn.xyz), 0.0)) * (1.0 - 0.22 * Night.z);
-    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + Least) * ((1.0 - Shaded.y) * left * (1.0 + 0.45 * turned) / known);
+    leveled = 0.72;  // as in kPlantFull
+    shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + least_on(normal)) * ((1.0 - Shaded.y) * left * (1.0 + 0.45 * turned) / known);
 #ifndef SMALL
     ground = vec3(0.0);
 #endif

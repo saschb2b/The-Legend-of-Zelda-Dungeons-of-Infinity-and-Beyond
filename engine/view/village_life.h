@@ -6,6 +6,7 @@
 
 #include "view/camera.h"
 #include "view/chance.h"
+#include "view/heroes.h"
 #include "view/lighting.h"
 #include "view/particle_drawing.h"
 #include "view/particles.h"
@@ -23,8 +24,7 @@ public:
     struct Now {
         const TiltedCamera& camera;
         const Lighting& lighting;
-        bool has_link = false;
-        float link_x = 0, link_y = 0;
+        Heroes heroes = {};
         float much = 1;  // of everything, in this quality
     };
     void enter(const RoomModel& room, const Now& now);       // another room, and who is there
@@ -52,7 +52,12 @@ private:
     };
 
     bool is_quiet(const Now& now, float x, float y, float far) const;  // whether nobody is there
+    struct Way {
+        float across = 0, down = 0;
+    };
+    static Way away(const Now& now, float x, float y);
     static bool is_out(const Now& now, const Particle& place);         // of the picture
+    static bool is_hidden(const Now& now, const Sparrow& one);         // at night, and from the rain
     bool is_water(float x, float y) const;
     void bring_sparrows(const RoomModel& room, const Now& now);
     void bring_fish(const RoomModel& room);

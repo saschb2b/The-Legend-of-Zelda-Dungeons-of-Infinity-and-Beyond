@@ -15,16 +15,25 @@ namespace beyond {
 namespace {
 
 // More in the row of a colour: it says where on its wood it is. That is a number of steps along the fibres, with 5 bits before the 11 of the pixel and
-// 6 behind the point, and one across them, with 4 and 7. The highest of those is 1 for a cut end.
+// 6 behind the point, and one across them, with 4 and 7. The highest of those is 1 for a cut end and for bark.
 constexpr float kTold = 32768, kCanvas = 65536;  // and so much there is between the canvases, and between the parts of what moves
 constexpr int kPixels = 2048, kLowAlong = 64, kLowAcross = 128, kMostAlong = 2047, kMostAcross = 1023, kCut = 1024;
 constexpr double kAlong = 4, kAcross = 8, kMiddleAlong = 128, kMiddleAcross = 64;  // steps for a pixel. Both of a cut end have kAcross, and it lies around this place
+constexpr int kMostBark = 639;  // No cut end reaches so far to the left of its middle. What lies there is bark, with the steps of a side.
 
 float left_of(float pixel) { return pixel - std::floor(pixel / kPixels) * kPixels; }
 // The paint box is the only thing on a canvas of the view that has colours of wood. It may lie further down than that.
 static_assert(PaintBox::kColours * PaintBox::kField <= kPixels);
 float in_paint_box(float left) { return Atlas::kPaints + left_of(left - Atlas::kPaints); }
-int steps_of(double pixels, double steps, int most) { return std::clamp(static_cast<int>(std::lround(pixels * steps)), 0, most); }
+int steps_of(double pixels, double steps, int least, int most) { return std::clamp(static_cast<int>(std::lround(pixels * steps)), least, most); }
+
+struct Steps {
+    int along, across;
+};
+Steps steps_in(const Corner& corner) {
+    const float column = std::fmod(corner.u, kCanvas), row = std::fmod(corner.v, kCanvas) - kTold;
+    return {static_cast<int>(column) / kPixels * kLowAlong + static_cast<int>((column - std::floor(column)) * kLowAlong), static_cast<int>(row) / kPixels * kLowAcross + static_cast<int>((row - std::floor(row)) * kLowAcross)};
+}
 
 double part_of(const Vector& at, int way) { return way == 0 ? at.x : way == 1 ? at.y : at.z; }
 int longest_way(const Vector& of) {
@@ -37,20 +46,26 @@ int longest_way(const Vector& of) {
 
 }  // namespace
 
-void WoodGrain::tell(Corner* corners, const WoodPlace (&places)[4], bool cut) {
+void WoodGrain::tell(Corner* corners, const WoodPlace (&places)[4], bool cut, bool bark) {
     WoodPlace least = places[0];
     for (const WoodPlace& place : places) least = {std::min(least.along, place.along), std::min(least.across, place.across)};
     const WoodPlace less = cut ? WoodPlace{-kMiddleAlong, -kMiddleAcross} : WoodPlace{std::floor(least.along / kPeriod) * kPeriod, std::floor(least.across / kPeriod) * kPeriod};
     // The rows of what moves are larger numbers, which have two bits less behind the point.
     const int step = corners[0].v < 2 * kCanvas ? 1 : 4;
     for (int i = 0; i < 4; i++) {
-        const int along = steps_of(places[i].along - less.along, cut ? kAcross : kAlong, kMostAlong);
-        const int across = steps_of(places[i].across - less.across, kAcross / step, kMostAcross / step) * step + (cut ? kCut : 0);
+        const int along = cut ? steps_of(places[i].along - less.along, kAcross, kMostBark + 1, kMostAlong) : steps_of(places[i].along - less.along, kAlong, 0, bark ? kMostBark : kMostAlong);
+        const int across = steps_of(places[i].across - less.across, kAcross / step, 0, kMostAcross / step) * step + (cut || bark ? kCut : 0);
         Corner& corner = corners[i];
         const float column = std::floor(corner.u), row = std::floor(corner.v), canvas = std::floor(column / kCanvas) * kCanvas, part = std::floor(row / kCanvas) * kCanvas;
         corner.u = canvas + left_of(column - canvas) + static_cast<float>(along / kLowAlong * kPixels) + static_cast<float>(along % kLowAlong) / kLowAlong;
         corner.v = part + kTold + left_of(row - part) + static_cast<float>(across / kLowAcross * kPixels) + static_cast<float>(across % kLowAcross) / kLowAcross;
     }
+}
+
+bool WoodGrain::is_bark(const Corner& corner) {
+    if (!is_told(corner)) return false;
+    const auto [along, across] = steps_in(corner);
+    return across >= kCut && along <= kMostBark;
 }
 
 bool WoodGrain::is_told(const Corner& corner) { return corner.v >= static_cast<float>(Modeller::kPlain) && std::fmod(corner.v, kCanvas) >= kTold; }
@@ -67,12 +82,10 @@ void WoodGrain::move(Corner& corner, double right, double down) {
 }
 
 WoodPlace WoodGrain::place_of(const Corner& corner, bool& cut) {
-    const float column = std::fmod(corner.u, kCanvas), row = std::fmod(corner.v, kCanvas) - kTold;
-    const int along = static_cast<int>(column) / kPixels * kLowAlong + static_cast<int>((column - std::floor(column)) * kLowAlong);
-    const int across = static_cast<int>(row) / kPixels * kLowAcross + static_cast<int>((row - std::floor(row)) * kLowAcross);
-    cut = across >= kCut;
+    const auto [along, across] = steps_in(corner);
+    cut = across >= kCut && along > kMostBark;
     if (cut) return {along / kAcross - kMiddleAlong, (across - kCut) / kAcross - kMiddleAcross};
-    return {along / kAlong, across / kAcross};
+    return {along / kAlong, across % kCut / kAcross};
 }
 
 Corner WoodGrain::without(Corner corner) {
@@ -184,6 +197,14 @@ void Modeller::grow_grid(const Paint& paint) {
             edge.cut = true;
         }
         return;
+    }
+    if (paint.fibres == Fibres::kHewn) {
+        Vector least = grid_.front().at, most = least;
+        for (const Edge& edge : grid_) {
+            least = {std::min(least.x, edge.at.x), std::min(least.y, edge.at.y), std::min(least.z, edge.at.z)};
+            most = {std::max(most.x, edge.at.x), std::max(most.y, edge.at.y), std::max(most.z, edge.at.z)};
+        }
+        return cut_timber(least, most, paint);
     }
     // How long the lines for the first and for the second number are up to there. Where it gets narrow they lie closer together.
     std::vector<double> far[2] = {std::vector<double>(static_cast<size_t>(columns_ + 1)), std::vector<double>(static_cast<size_t>(rows_ + 1))};

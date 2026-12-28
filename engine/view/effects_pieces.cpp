@@ -128,6 +128,7 @@ void Effects::add_glint(const Particle& from, float size, int life, const Colour
     glint.life = life;
     glint.opens = static_cast<float>(life) * 0.25f;
     glint.fades = 0.6f;
+    glint.seed = Particle::turned(around(0, 0.2f));
     glint.colour = glint.last = colour;
     add(glint);
 }
@@ -143,29 +144,6 @@ void Effects::add_ring(const Particle& from, float size, int life, const Colour&
     ring.colour = ring.last = colour;
     ring.strength = strength;
     add(ring);
-}
-
-// No larger than the floor there is.
-void Effects::add_stain(const Particle& from, float size, int life, const Colour& colour, float strength, float matters) {
-    constexpr float kAround[4][2] = {{-0.7f, 0}, {0.7f, 0}, {0, -0.7f}, {0, 0.7f}}, kSmallest = 3;
-    const auto fits = [&](const float (&way)[2]) {
-        const double x = from.x + way[0] * size, y = from.y + way[1] * size;
-        return rooms_.has_floor(x, y) && !is_water(x, y);
-    };
-    while (size > kSmallest && !std::all_of(std::begin(kAround), std::end(kAround), fits)) size *= 0.8f;
-    if (size <= kSmallest) return;
-    Particle stain = from;
-    stain.shape = Particle::kSoot;
-    stain.depth.level = stain.depth.on_floor();
-    stain.seed = static_cast<uint8_t>(between(0, 63));
-    stain.z += 0.3f;
-    stain.size = size;
-    stain.life = life;
-    stain.opens = 3;
-    stain.fades = 0.6f;
-    stain.strength = strength;
-    stain.colour = stain.last = colour;
-    add(stain, matters);
 }
 
 void Effects::add_chips(const Particle& from, int count, float speed, float rise, float size, const Colour& colour, float matters) {

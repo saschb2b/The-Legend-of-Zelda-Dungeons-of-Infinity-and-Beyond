@@ -101,6 +101,8 @@ uniform vec4 Shape, Flow;
 uniform vec3 Bent;
 uniform vec4 Bed;       // half the size of what it stands on, how square that is, and how far over the foot of the flame it lies
 uniform vec4 Level;     // what a pixel to the right and one up are on that
+uniform vec4 Lumps;     // where in the noise its coals are, and how much of the flame is there
+uniform float Gone;     // and how much of all that has dissolved (Thinning)
 void main() {
     vec2 at = vec2(Quad.x + place.x * Quad.z, Quad.y - place.y * Quad.w);
     vec4 made = vec4(0.0);
@@ -108,10 +110,12 @@ void main() {
         vec2 there = at.x * Level.xy + (at.y - Bed.w) * Level.zw, part = there / Bed.xy;
         part *= part;
         float far = sqrt(mix(part.x + part.y, sqrt(part.x * part.x + part.y * part.y), Bed.z));
-        made = vec4(coals(there + Flow.xz * 40.0, (1.0 - far) * (0.4 + 0.6 * How.y), How.w) * (0.5 + 0.5 * How.y), 1.0) * ((1.0 - smoothstep(0.90, 1.0, far)) * min(How.y * 3.0, 1.0));
+        // Coals that go out get red and then dark, from their edge to the middle.
+        float near = (1.0 - far) * (0.4 + 0.6 * How.y) - 0.7 * (1.0 - How.y);
+        made = vec4(coals(there + Lumps.xy, near, How.w) * (0.5 + 0.5 * How.y), 1.0) * ((1.0 - smoothstep(0.90, 1.0, far)) * min(How.y * 3.0, 1.0));
     }
-    vec2 fire = fire_at(at / How.x, Shape, Bent, Flow);
-    gl_FragColor = vec4(mix(made.rgb, burning(fire.x, vec3(1.0, 0.55, 0.14)), fire.y), made.a + (1.0 - made.a) * fire.y) * vec4(vec3(How.z), 1.0);
+    vec2 fire = fire_at(at / How.x, Shape, Bent, Flow) * Lumps.z;
+    gl_FragColor = vec4(mix(made.rgb, burning(fire.x, vec3(1.0, 0.55, 0.14)), fire.y), made.a + (1.0 - made.a) * fire.y) * vec4(vec3(How.z), 1.0) * (1.0 - Gone);
 }
 )";
 

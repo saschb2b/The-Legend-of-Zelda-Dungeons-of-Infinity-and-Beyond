@@ -18,7 +18,8 @@ struct CounterTile {
     enum Part : uint8_t { kNothing, kTop, kFront };
     Part part = kNothing;
     uint8_t ends = 0;    // the sides at which the cloth ends, or the chest,
-    uint8_t corner = 0;  // or the two between which a corner of the floor reaches up to it
+    uint8_t corner = 0;  // or the two between which a corner of the floor reaches up to it,
+    uint8_t seam = 0;    // and the one at which its leaf begins (counter_leaf.h)
 };
 CounterTile counter_tile(int tile);  // of the sheet
 

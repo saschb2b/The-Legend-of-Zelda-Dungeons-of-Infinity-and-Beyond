@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/furniture.h"
@@ -34,32 +35,31 @@ bool begins(const Props& props, int plane, int column, int row) {
 using Paint = Modeller::Paint;
 
 constexpr int kMines = 9;  // of the paint box
-constexpr double kHigh = 7, kBed = 2;
+constexpr double kHigh = 7, kBed = 3.2;
 
 // The game's lamp burns right over it and is stronger than all other light. So everything here has a much darker colour than it is seen in.
-Paint iron(int tone) { return painted(Box::of_wall(kMines, tone), Matter::kIron, 0.6); }
-Paint sooty() { return painted(Box::kSootyStone, Matter::kIron, 0.5); }
+Paint stone(int tone) { return painted(Box::of_wall(kMines, tone), Matter::kStone, 0.6); }
+Paint sooty() { return painted(Box::kSootyStone, Matter::kStone, 0.5); }
 Paint cold() { return painted(Box::kCoal, Matter::kRough, 0.6); }
 Paint embers(Box::Colour colour) { return painted(colour, Matter::kFire); }
 
 // It has eight corners. This is its plan so far inside of its outermost edge, as the hands of a clock go, from the left end of its north side on.
 Outline eight_corners(double wide, double deep, double inside) {
-    constexpr double kCorner = 7.4, kLess = 0.586;  // that a corner is cut off by, for each pixel further inside
-    const double left = 0.4 + inside, right = wide - left, back = kHigh + inside, front = deep - 2.2 - inside, cut = kCorner - kLess * inside;
+    constexpr double kCorner = 5, kLess = 0.586;  // that a corner is cut off by, for each pixel further inside
+    const double left = 0.4 + inside, right = wide - left, back = 5 + inside, front = deep - 2 - inside, cut = kCorner - kLess * inside;
     return {{left + cut, back}, {right - cut, back}, {right, back + cut}, {right, front - cut}, {right - cut, front}, {left + cut, front}, {left, front - cut}, {left, back + cut}};
 }
 
-// Its sides by the corners where they begin, what is further away first: all of them, and those whose outer side one sees
-constexpr size_t kAround[] = {0, 7, 1, 6, 2, 5, 3, 4}, kInView[] = {6, 2, 5, 3, 4};
+// Its sides by the corners where they begin, what is further away first.
+constexpr size_t kAround[] = {0, 7, 1, 6, 2, 5, 3, 4};
 struct Edge {
     double inside, z;
 };
 // One face for each of these sides, from an edge to another one further inside
-template <size_t kCount>
-void add_strip(Modeller& to, double wide, double deep, const Edge& from, const Edge& till, const Paint& paint, const size_t (&sides)[kCount]) {
+void add_strip(Modeller& to, double wide, double deep, const Edge& from, const Edge& till, const Paint& paint) {
     const Outline outer = eight_corners(wide, deep, from.inside), inner = eight_corners(wide, deep, till.inside);
-    for (const size_t side : sides) {
-        to.surface(1, 1, paint, [&](double across, double below) {
+    for (const size_t side : kAround) {
+        to.grounded().shell(1, 1, paint, [&](double across, double below) {
             const Dot& at = (below < 0.5 ? outer : inner)[across < 0.5 ? side : (side + 1) % outer.size()];
             return Vector{at.x, at.y, below < 0.5 ? from.z : till.z};
         });
@@ -87,13 +87,12 @@ void lay_coals(Modeller& to, double wide, double deep, int seed) {
     int number = 0;
     for (int heap = 0; heap < across * below; heap++) {
         const double x = wide / 2 + (heap % across - (across - 1) / 2.0) * kHeapWide, y = (bed[0].y + bed[4].y) / 2 - 0.4 + (heap / across - (below - 1) / 2.0) * kHeapDeep;
-        to.plate(oval({x, y}, 7.4, 10.6, to.is_fine() ? 16 : 8), {x, y}, kBed, kBed + 0.3, 0.1, embers(Box::kDullGlow));
         for (const Coal& one : kHeap) {
             const int own = seed + 11 * number++;
             if (!to.is_fine() && one.heat == 1 && number % 2) continue;
             const auto roll = [&](int which) { return chance(own, which, 264); };
             const Vector at{x + one.x + 0.5 * (roll(0) - 0.5), y + one.y + 0.5 * (roll(1) - 0.5), kBed};
-            const double size = 1.06 + 0.16 * roll(2), high = (1.6 + 0.35 * one.heat) * (0.9 + 0.3 * roll(3));
+            const double size = 1.04 + 0.21 * roll(2), high = (1.6 + 0.35 * one.heat) * (0.9 + 0.3 * roll(3));
             // It is hottest above, where one looks into it.
             constexpr Box::Colour kAbove[] = {Box::kDullGlow, Box::kGlow, Box::kHotGlow};
             const Paint side = one.heat == 1 ? cold() : embers(kAbove[one.heat - 2]);
@@ -122,26 +121,37 @@ std::vector<CoalPit> find_coal_pits(const Props& props, int plane) {
 
 void add_coal_pit(Modeller& to, double wide, double deep, int seed) {
     // What one sees of its inside: from the glowing edge down to the bed.
-    const Edge lip{3.4, kHigh}, bed{5.4, kBed};
-    add_strip(to, wide, deep, lip, bed, sooty(), kAround);
-    to.plate(eight_corners(wide, deep, bed.inside), {wide / 2, deep / 2}, kBed - 0.6, kBed, 0.2, cold());
+    const Edge lip{3.4, kHigh}, bed{4, kBed};
+    add_strip(to, wide, deep, lip, bed, sooty());
+    const auto fill = [&](const Edge& edge, const Paint& paint, bool underside) {
+        const Outline corners = eight_corners(wide, deep, edge.inside);
+        for (size_t i = 0; i < 3; i++) {
+            to.surface(1, 1, paint, [&](double a, double b) {
+                const size_t j = i + (b > 0);
+                const Dot& p = corners[(a > 0) != underside ? j + 1 : (8 - j) % 8];
+                return Vector{p.x, p.y, edge.z};
+            });
+        }
+    };
+    // Soot blackens the ash between the lumps. Even this dark bed catches the light of the forge.
+    fill(bed, painted(Box::kSootyStone, Matter::kRough, 0.5), false);
     lay_coals(to, wide, deep, seed);
-    // The tub is of iron as brown as the rock there. Its foot is a little narrower than its brim, and that overhangs it.
-    const Edge foot{2, 0}, neck{1.3, 4.6}, below{0, 4.4}, above{0, 6.4}, worn{0.6, kHigh}, inner{3.6, kHigh};
-    add_strip(to, wide, deep, foot, neck, sooty(), kInView);
+    // The wall stone of the forge, cut back at the corners. The inside edge catches the glow.
+    const Edge foot{0.6, 0}, neck{0, 5.9}, worn{0.6, kHigh}, inner{2.6, kHigh};
+    add_strip(to, wide, deep, foot, neck, stone(1));
+    add_strip(to, wide, deep, neck, worn, stone(2));
+    add_strip(to, wide, deep, worn, inner, stone(1));
+    add_strip(to, wide, deep, inner, lip, embers(Box::kGlow));
+    if (AllAround::is_on()) fill(foot, sooty(), true);
     const double front = eight_corners(wide, deep, 0)[4].y;
-    for (const double x : {7.6, wide / 2, wide - 7.6}) to.tapered({x - 2.6, front - 4, x + 2.6, front + 0.2, 0}, {x - 1.8, front - 4, x + 1.8, front - 0.6, 3.6}, 0.7, iron(1));
-    add_strip(to, wide, deep, below, above, iron(1), kInView);
-    add_strip(to, wide, deep, above, worn, iron(2), kAround);
-    add_strip(to, wide, deep, worn, inner, iron(1), kAround);
-    // It is red hot where the coals lie next to it.
-    to.cord(eight_corners(wide, deep, lip.inside), kHigh + 0.1, 0.62, embers(Box::kGlow));
-    // Straps hold it together, where the game has drawn its joints.
-    for (double y = 12 + kHigh; y < deep - 10; y += kTile) {
-        for (const double x : {0.0, wide - 4.4}) to.block({x, y - 1, 3.4}, {x + 4.4, y + 1, kHigh + 0.9}, 0.6, iron(2));
+    Modeller rim = to.grounded().mounted();
+    for (double y = 16; y <= deep - 12; y += kTile) {
+        for (const double x : {1.0, wide - 3.8}) rim.block({x, y - 1.5, kHigh}, {x + 2.8, y + 1.5, kHigh + 1.15}, 0.4, stone(2));
     }
-    for (double x = 2 * kTile; x < wide; x += 2 * kTile) {
-        for (const double side : {-5.0, 5.0}) to.block({x + side - 1, front - 4.4, 3.4}, {x + side + 1, front + 0.4, kHigh + 0.9}, 0.6, iron(2));
+    // A smith rests the iron here. The lip widens towards the top, with a stud to either side.
+    for (double x = 2 * kTile; x + 8 < wide; x += 4 * kTile) {
+        to.grounded().tapered({x - 3, front - 0.9, x + 3, front + 0.5, 0}, {x - 5, front - 0.9, x + 5, front + 1, kHigh + 0.35}, 0.5, stone(2));
+        for (const double side : {-6.6, 6.6}) rim.block({x + side - 1.4, front - 3.2, kHigh}, {x + side + 1.4, front - 0.6, kHigh + 1.25}, 0.5, stone(2));
     }
 }
 
@@ -157,7 +167,7 @@ void build_coal_pits(PropBuilder& builder, Props& props, bool fine) {
             std::vector<Corner> corners;
             Modeller to(space_on_floor(x, y, z, 0, 0), fine, corners);
             add_coal_pit(to, wide, deep, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 263) * 4096));
-            // The iron and the ground around it have some of its light.
+            // The stone and the ground around it have some of its light.
             add_gleam(corners, {x + wide / 2, y + deep / 2, z + 3}, {wide * 0.8, 0, 0}, {0, -deep * 0.85, 0}, PaintBox::kHotGlow, 0.16);
             builder.add_body({plane == Props::kLower ? Props::kOnLower : Props::kOnUpper, foot, PropBuilder::kBodyTurn, y + deep, x}, corners);
             builder.add_foot(foot, x + wide / 2, y + deep / 2, z, wide / 2 + 3, deep / 2 + 1, 200, false);

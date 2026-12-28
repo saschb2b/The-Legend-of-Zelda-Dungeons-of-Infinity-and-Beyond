@@ -30,6 +30,9 @@ void each_square(size_t width, size_t from, size_t till, Visit&& visit) {
     }
 }
 
+constexpr int kSquare = 8;  // pixels, of those in which something is dark
+constexpr int squares_in(int length) { return (length - 1) / kSquare + 1; }
+
 constexpr int16_t narrow(int value) { return static_cast<int16_t>(value); }
 
 // `value` times kPart / kOf, down to a whole number, or to the nearest one.
@@ -77,16 +80,19 @@ struct WayDown {
 }  // namespace
 
 RoomShadeBuilder::RoomShadeBuilder(const HeightMap& heights, const Slant& fall, int beside) : heights_(heights), fall_(fall), beside_(beside) {}
+RoomShadeBuilder::RoomShadeBuilder(const HeightMap& heights, const Slant& fall, int beside, const RoomShade& known)
+    : heights_(heights), fall_(fall), beside_(beside), known_(&known), pixels_(kFewPixels), rays_(kRays) {}
 
 bool RoomShadeBuilder::step() {
     constexpr int kBegins = 13, kRows = 64;
     if (heights_.rises.empty()) return false;
-    const int ray = done_ - kBegins, first = (ray - kRays - kRaysAround) * kRows;
+    const int ray = done_ - kBegins, first = (ray - rays_) * kRows;
+    if (known_ && first >= 0) return finish_known(ray - rays_) && ++done_;
     if (first >= heights_.height + kRows) return false;
     if (ray >= 0 && first < 0 && cast(ray)) return true;
     if (first >= heights_.height && lay_feet()) return true;
     if (ray < 0) begin(done_);
-    else if (first >= heights_.height) cut_off(), find_parts();
+    else if (first >= heights_.height) cut_off(), find_dark(0, shade_.height), find_parts();
     else if (first >= 0) finish(first, std::min(first + kRows, heights_.height));
     done_++;
     return true;
@@ -98,14 +104,15 @@ void RoomShadeBuilder::begin(int part) {
         // Memory that nobody has touched yet takes longer than all else.
         Found& found = found_[part / 5];
         if (part % 5 == 0) found.dark.assign(size, 0);
-        if (part % 5 == 1) found.around.assign(size, 0);
+        if (part % 5 == 1 && !known_) found.around.assign(size, 0);
         if (part % 5 == 2) found.above.assign(size, 0);
         if (part % 5 == 3) found.first.assign(size, std::numeric_limits<int16_t>::max());
         if (part % 5 == 4) found.last.assign(size, 0);
         return;
     }
     if (part == 10) {
-        shade_ = {heights_.width, heights_.height, heights_.x, heights_.y, std::vector<uint8_t>(size * 4), {}};
+        if (known_) shade_ = {known_->width, known_->height, known_->x, known_->y, std::vector<uint8_t>(static_cast<size_t>(known_->width) * static_cast<size_t>(known_->height) * 4), {}};
+        else shade_ = {heights_.width, heights_.height, heights_.x, heights_.y, std::vector<uint8_t>(size * 4), {}};
         return;
     }
     const std::vector<int16_t>& from = part == 11 ? heights_.rises : heights_.under;
@@ -149,7 +156,7 @@ bool RoomShadeBuilder::sweep(float across, float down, float phase, bool main) {
         carried_.assign(static_cast<size_t>(width + 2 * margin), kNothing);
         if (kHangs) passed_.assign(carried_.size(), HeightMap::kOpen);
     }
-    const int begins = std::max(row_, 1), ends = std::min(begins + std::max(kPixels / width, 1), height);
+    const int begins = std::max(row_, 1), ends = std::min(begins + std::max(pixels_ / width, 1), height);
     row_ = ends < height ? ends : 0;
     const auto shift_of = [&](int row) { return static_cast<int>(std::floor(static_cast<float>(row) * slant + phase)); };
     for (int row = begins; row < ends; row++) {
@@ -193,24 +200,44 @@ void RoomShadeBuilder::finish(int from, int till) {
     each_square(width, begin, end, [&](size_t row, size_t column) {
         const size_t at = row * width + column, other = column * height + row;
         found.dark[at] = static_cast<uint16_t>(found.dark[at] + turned.dark[other]);
-        found.around[at] = static_cast<uint16_t>(found.around[at] + turned.around[other]);
+        if (!known_) found.around[at] = static_cast<uint16_t>(found.around[at] + turned.around[other]);
         found.above[at] = static_cast<uint16_t>(found.above[at] + turned.above[other]);
         found.first[at] = std::min(found.first[at], turned.first[other]);
         found.last[at] = std::max(found.last[at], turned.last[other]);
     });
     // All of it with numbers of 16 bits again. What means 1 there is 255 here, and the greatest height is 128 in the lower half of red.
     constexpr int kAll = kRays * kWhole, kAllAround = kRaysAround * kWhole, kMost = static_cast<int>(RoomShade::kRange) * HeightMap::kSteps;
-    const uint16_t *const dark = found.dark.data(), *const around = found.around.data(), *const above = found.above.data();
-    const int16_t *const first = found.first.data(), *const last = found.last.data();
-    uint8_t* const to = shade_.points.data();
-    for (size_t i = begin * width; i < end * width; i++) {
-        const uint16_t begins = static_cast<uint16_t>(std::clamp<int16_t>(first[i], 0, kMost)), ends = static_cast<uint16_t>(std::clamp<int16_t>(last[i], 0, kMost));
-        const uint16_t lit = static_cast<uint16_t>(255 - scaled<255, 2 * kAll>(dark[i])), unlit = static_cast<uint16_t>(127 - times<255, 2 * kMost>(begins));
-        to[i * 4] = static_cast<uint8_t>(first[i] > 0 && static_cast<int16_t>(dark[i]) > kAll - kAll / 200 ? unlit : lit);
-        to[i * 4 + 1] = static_cast<uint8_t>(scaled<255, kMost>(ends));
-        to[i * 4 + 2] = static_cast<uint8_t>(255 - scaled<255, kAllAround>(around[i]));
-        to[i * 4 + 3] = static_cast<uint8_t>(255 - scaled<255, kAll>(above[i]));
+    const size_t cut = known_ ? static_cast<size_t>(beside_) : 0, wide = width - 2 * cut;  // Otherwise the rest is cut off later.
+    for (size_t row = begin; row < end; row++) {
+        const size_t left = row * width + cut, line = (row - cut) * wide * 4;
+        const uint16_t *const dark = found.dark.data() + left, *const above = found.above.data() + left;
+        const int16_t *const first = found.first.data() + left, *const last = found.last.data() + left;
+        uint8_t* const to = shade_.points.data() + line;
+        for (size_t i = 0; i < wide; i++) {
+            const uint16_t begins = static_cast<uint16_t>(std::clamp<int16_t>(first[i], 0, kMost)), ends = static_cast<uint16_t>(std::clamp<int16_t>(last[i], 0, kMost));
+            const uint16_t lit = static_cast<uint16_t>(255 - scaled<255, 2 * kAll>(dark[i])), unlit = static_cast<uint16_t>(127 - times<255, 2 * kMost>(begins));
+            to[i * 4] = static_cast<uint8_t>(first[i] > 0 && static_cast<int16_t>(dark[i]) > kAll - kAll / 200 ? unlit : lit);
+            to[i * 4 + 1] = static_cast<uint8_t>(scaled<255, kMost>(ends));
+            to[i * 4 + 3] = static_cast<uint8_t>(255 - scaled<255, kAll>(above[i]));
+        }
+        if (known_) {
+            for (size_t i = 0; i < wide; i++) to[i * 4 + 2] = known_->points[line + i * 4 + 2];
+        } else {
+            const uint16_t* const around = found.around.data() + left;
+            for (size_t i = 0; i < wide; i++) to[i * 4 + 2] = static_cast<uint8_t>(255 - scaled<255, kAllAround>(around[i]));
+        }
     }
+}
+
+// All that is left once the rays are done. False if that is nothing.
+bool RoomShadeBuilder::finish_known(int piece) {
+    constexpr int kRows = 16;
+    const int pieces = (shade_.height + kRows - 1) / kRows, first = piece % pieces * kRows, last = std::min(first + kRows, shade_.height);
+    if (piece < pieces) finish(beside_ + first, beside_ + last);
+    else if (piece < 2 * pieces) find_dark(first, last);
+    else if (piece == 2 * pieces) find_parts();
+    else return false;
+    return true;
 }
 
 // A barrel is too low to keep much of the light from everywhere, and beside a pot that can be carried it would float.
@@ -256,23 +283,27 @@ void RoomShadeBuilder::cut_off() {
     }
 }
 
-// The squares in which something is dark, or right beside them, put together to a few rectangles.
-void RoomShadeBuilder::find_parts() {
-    constexpr int kSquare = 8, kLight = 253;
-    const int width = shade_.width, height = shade_.height, across = (width - 1) / kSquare + 1, down = (height - 1) / kSquare + 1;
-    std::vector<uint8_t> dark(static_cast<size_t>(across) * static_cast<size_t>(down));
-    const uint8_t* point = shade_.points.data();
-    for (int row = 0; row < height; row++) {
-        uint8_t* const above = &dark[static_cast<size_t>(std::max(row - 1, 0) / kSquare) * static_cast<size_t>(across)];
-        uint8_t* const below = &dark[static_cast<size_t>(std::min(row + 1, height - 1) / kSquare) * static_cast<size_t>(across)];
+void RoomShadeBuilder::find_dark(int first, int last) {
+    constexpr int kLight = 253;
+    const int width = shade_.width, height = shade_.height, across = squares_in(width);
+    squares_.resize(static_cast<size_t>(across) * static_cast<size_t>(squares_in(height)));
+    const uint8_t* point = shade_.points.data() + static_cast<size_t>(first) * static_cast<size_t>(width) * 4;
+    for (int row = first; row < last; row++) {
+        uint8_t* const above = &squares_[static_cast<size_t>(std::max(row - 1, 0) / kSquare) * static_cast<size_t>(across)];
+        uint8_t* const below = &squares_[static_cast<size_t>(std::min(row + 1, height - 1) / kSquare) * static_cast<size_t>(across)];
         for (int column = 0; column < width; column++, point += 4) {
             if (point[2] >= kLight && point[3] >= kLight) continue;
             const int left = std::max(column - 1, 0) / kSquare, right = std::min(column + 1, width - 1) / kSquare;
             above[left] = above[right] = below[left] = below[right] = 1;
         }
     }
+}
+
+// The squares in which something is dark, or right beside them, put together to a few rectangles.
+void RoomShadeBuilder::find_parts() {
+    const int width = shade_.width, height = shade_.height, across = squares_in(width), down = squares_in(height);
     for (int row = 0; row < down; row++) {
-        const uint8_t* const here = &dark[static_cast<size_t>(row) * static_cast<size_t>(across)];
+        const uint8_t* const here = &squares_[static_cast<size_t>(row) * static_cast<size_t>(across)];
         for (int first = 0; first < across; first++) {
             if (!here[first]) continue;
             int last = first;
@@ -288,13 +319,12 @@ void RoomShadeBuilder::find_parts() {
 
 // --- Questions -------------------------------------------------------------------------------------------------------
 
-const uint8_t* RoomShade::point(int column, int row) const {
-    return &points[(static_cast<size_t>(std::clamp(row, 0, height - 1)) * static_cast<size_t>(width) + static_cast<size_t>(std::clamp(column, 0, width - 1))) * 4];
-}
+float RoomShade::light_at(double at_x, double at_y, float high) const { return points.empty() ? 1 : arrives(points.data(), at_x, at_y, high); }
+float RoomShade::comes_in(double at_x, double at_y, float high) const { return has_panes() ? arrives(points.data() + pixels() * 4, at_x, at_y, high) : 1; }
 
-float RoomShade::light_at(double at_x, double at_y, float high) const {
-    if (points.empty()) return 1;
-    const uint8_t* const here = point(static_cast<int>(std::floor(at_x - static_cast<double>(x))), static_cast<int>(std::floor(at_y - static_cast<double>(y))));
+float RoomShade::arrives(const uint8_t* from, double at_x, double at_y, float high) const {
+    const int column = std::clamp(static_cast<int>(std::floor(at_x - static_cast<double>(x))), 0, width - 1), row = std::clamp(static_cast<int>(std::floor(at_y - static_cast<double>(y))), 0, height - 1);
+    const uint8_t* const here = from + (static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column)) * 4;
     const float level = static_cast<float>(here[0]) / 127.5f - 1, lit = std::max(level, 0.0f), begins = std::max(-level, 0.0f) * kRange, ends = static_cast<float>(here[1]) / 255 * kRange;
     return lit + (1 - lit) * std::clamp((high - begins) / std::max(ends - begins, 1.0f), 0.0f, 1.0f);
 }

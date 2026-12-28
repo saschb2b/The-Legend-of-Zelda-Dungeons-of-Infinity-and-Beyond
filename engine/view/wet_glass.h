@@ -8,7 +8,7 @@
 namespace beyond {
 
 constexpr const char* kWetGlass = R"(
-uniform vec4 Falling;   // the time, from 0 to 1 until it begins anew, and how much of the light the water breaks. Then how much softer and how much weaker that light gets for every pixel that it falls
+uniform vec4 Falling;   // the time, from 0 to 1 until it begins anew, and how much of the light the water breaks (below 0: that of a lake). Then how much softer and how much weaker that light gets for every pixel that it falls
 vec4 dice_of(vec2 cell) { return fract(sin(vec4(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)), dot(cell, vec2(73.1, 52.2)), dot(cell, vec2(27.1, 61.7))) + 1.0) * 437.5); }
 // Water gathers light in the middle of a thread and takes it from both sides of that. How much of either, and how wet the glass is, so far `away` from the middle and
 // so far `behind` the drop. `stays`: how long and how much of it is there after that.
@@ -57,8 +57,24 @@ float drops_on(vec2 at, float soft) {
     return (1.1 * exp(-3.3 * far) - 0.75 * exp(-far)) * large * large / seen;
 }
 #endif
+// What the waves of a lake make of the light that falls through them: bright lines that meet in knots, part again and wander. They are where two slow swells cancel out.
+float net_on(vec2 at, float soft) {
+    float turn = Falling.x * 6.2832;
+    at += 2.2 * sin(at.yx * vec2(0.127, 0.109) + vec2(139.0, -157.0) * turn);
+    vec4 swell = vec4(0.27 * at.x + 0.11 * at.y, 0.25 * at.y - 0.09 * at.x, 0.47 * at.x - 0.19 * at.y, 0.41 * at.y + 0.23 * at.x);
+    swell += vec4(1.2, 1.4, 1.3, 1.1) * sin(at.yxyx * vec4(0.17, 0.15, 0.21, 0.23) + vec4(113.0, -127.0, -181.0, 163.0) * turn);
+    vec2 far = abs(sin(swell.xz) + sin(swell.yw)), wide = vec2(0.42, 0.55) + 0.16 * min(soft, 2.0);
+    vec2 lines = exp(-far * far / (wide * wide));
+    return 0.50 + 1.05 * lines.x + 0.40 * lines.y;
+}
 // How much light comes through the water, where 1 is what dry glass lets through: at a place along its wall and down the window from its middle, and as soft as that is there.
 float through_water(vec2 at, float soft) {
+    if (Pane.x > 17.5) {
+        float wind = Falling.x * 628.3185;
+        float mist = sin(at.x*0.068+wind*3.0)+0.48*sin(at.x*0.17+at.y*0.053+wind*7.0);
+        return 1.0-0.60*smoothstep(0.21,1.44,mist);
+    }
+    if (Falling.y < 0.0) return mix(1.0, net_on(at, soft), -Falling.y);
     if (Falling.y <= 0.0) return 1.0;
     vec3 thread = threads_on(at, soft, 7.6, 0.0, 1.6, 1.0);
     float much = sheets_on(at);

@@ -77,10 +77,22 @@ void VillageLife::breathe(const std::vector<Stand>& stands, Particles& particles
 
 bool VillageLife::is_out(const Now& now, const Particle& place) {
     const float seen = place.y - (place.z - place.under) * 0.674f;
-    return place.x < static_cast<float>(now.camera.x) - kBeside || place.x > static_cast<float>(now.camera.x + now.camera.width()) + kBeside ||
+    return place.x < static_cast<float>(now.camera.west()) - kBeside || place.x > static_cast<float>(now.camera.east()) + kBeside ||
            seen < static_cast<float>(now.camera.north()) - kBeside || seen > static_cast<float>(now.camera.south()) + kBeside;
 }
-bool VillageLife::is_quiet(const Now& now, float x, float y, float far) const { return !now.has_link || std::hypot(x - now.link_x, y - now.link_y) > far; }
+bool VillageLife::is_quiet(const Now& now, float x, float y, float far) const {
+    return !now.heroes.is_near(static_cast<double>(x), static_cast<double>(y), static_cast<double>(far));
+}
+// The way from whoever is next to there
+VillageLife::Way VillageLife::away(const Now& now, float x, float y) {
+    const Heroes::Place* const hero = now.heroes.nearest(static_cast<double>(x), static_cast<double>(y));
+    return hero ? Way{x - static_cast<float>(hero->x), y - static_cast<float>(hero->y)} : Way{};
+}
+bool VillageLife::is_hidden(const Now& now, const Sparrow& one) {
+    const Hour& hour = now.lighting.hour();
+    const float brave = one.brown - 0.8f;  // not all of them at once
+    return hour.dark > 0.4f + 0.6f * brave || hour.rain > 0.3f * brave;
+}
 
 // --- Sparrows --------------------------------------------------------------------------------------------------------
 
@@ -116,13 +128,15 @@ void VillageLife::bring_sparrows(const RoomModel& room, const Now& now) {
         one.left = static_cast<int>(dice_.between(20, 140));
         one.beat = dice_.between(0, kRound);
         one.brown = dice_.between(0.86f, 1.12f);
+        if (is_hidden(now, one)) one.does = Sparrow::kAway;
         sparrows_.push_back(one);
     }
 }
 
 void VillageLife::fly_up(Sparrow& one, const Now& now) {
-    const float away_x = one.place.x - now.link_x, away_y = one.place.y - now.link_y, far = std::max(std::hypot(away_x, away_y), 1.0f);
-    const float turned = dice_.around(0, 0.5f), across = away_x / far, down = away_y / far, fast = dice_.between(1.5f, 2.1f);
+    const Way way = away(now, one.place.x, one.place.y);
+    const float far = std::max(std::hypot(way.across, way.down), 1.0f);
+    const float turned = dice_.around(0, 0.5f), across = way.across / far, down = way.down / far, fast = dice_.between(1.5f, 2.1f);
     one.does = Sparrow::kFlies;
     one.across = (across * std::cos(turned) - down * std::sin(turned)) * fast;
     one.down = (across * std::sin(turned) + down * std::cos(turned)) * fast * 0.8f;
@@ -136,7 +150,7 @@ void VillageLife::move(Sparrow& one, const Now& now) {
     one.left--;
     const bool sits = one.does == Sparrow::kPicks || one.does == Sparrow::kHops;
     // Whoever is the first takes the others along, one after the other.
-    if (sits && !is_quiet(now, place.x, place.y, kNear + 14 * one.brown)) fly_up(one, now);
+    if (sits && (is_hidden(now, one) || !is_quiet(now, place.x, place.y, kNear + 14 * one.brown))) fly_up(one, now);
     switch (one.does) {
         case Sparrow::kPicks:
             one.beat += 0.05f;
@@ -183,9 +197,9 @@ void VillageLife::move(Sparrow& one, const Now& now) {
             break;
         }
         case Sparrow::kAway: {
-            if (one.left > 0 || !is_quiet(now, one.home_x, one.home_y, kCalm)) return;
+            if (one.left > 0 || is_hidden(now, one) || !is_quiet(now, one.home_x, one.home_y, kCalm)) return;
             // From beside the picture, on the shorter way
-            const float left = static_cast<float>(now.camera.x) - kBeside, right = static_cast<float>(now.camera.x + now.camera.width()) + kBeside;
+            const float left = static_cast<float>(now.camera.west()) - kBeside, right = static_cast<float>(now.camera.east()) + kBeside;
             const bool from_west = one.home_x - left < right - one.home_x;
             const float fast = dice_.between(1.1f, 1.5f), steps = std::max(from_west ? one.home_x - left : right - one.home_x, 60.0f) / fast;
             one.across = from_west ? fast : -fast;
@@ -273,7 +287,8 @@ void VillageLife::swim(Fish& one, const Now& now, Particles& particles) {
     constexpr float kNear = 34, kAhead = 9;
     if (one.flees > 0) one.flees--;
     if (one.flees < 10 && !is_quiet(now, one.x, one.y, kNear)) {
-        one.wish = std::atan2(one.y - now.link_y, one.x - now.link_x) + dice_.around(0, 0.5f);
+        const Way way = away(now, one.x, one.y);
+        one.wish = std::atan2(way.down, way.across) + dice_.around(0, 0.5f);
         one.flees = 50;
     }
     const bool is_free = is_water(one.x + std::cos(one.way) * kAhead, one.y + std::sin(one.way) * kAhead);

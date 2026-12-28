@@ -120,7 +120,7 @@ void build_rail(Modeller& to, const RailTile& tile) {
     const int number = std::clamp(tile.kind, 0, kFloorKinds - 1);
     const Kind& kind = kRailKinds[number];
     Tones tones = tones_of(tile.form, kind, kQuiet[number]);
-    if (kOfTheWall[number]) tones = {wall_paint(number, 0, 0.6), wall_paint(number, 2, 0.6), wall_paint(number, 3, 0.62), wall_paint(number, tile.form == RailTile::kPost ? 4 : 3, 0.74)};
+    if (kOfTheWall[number]) tones = {wall_paint(number, 0, 0.6), own_paint(number, 0.72), own_paint(number, 0.85), own_paint(number, 0.92)};
     if (tile.form == RailTile::kPost) {
         Tones own = tones;
         if (kind.matter == Matter::kIron) own.shade.matter = own.mid.matter = own.light.matter = Matter::kStone;

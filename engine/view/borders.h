@@ -4,15 +4,19 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <cstdint>
+
 #include "view/modeller.h"
 
 namespace beyond {
 
 struct BorderTile {
     static constexpr int kColumns = 3, kRows = 4;
+    enum Side : uint8_t { kNone, kNorth, kSouth, kWest, kEast };
     int kind = 0;               // of dungeon
     int place = 0;              // which of the 3 x 4 tiles of its drawing it is, row by row
     bool north = false, south = false, west = false, east = false;  // where it goes on
+    int notch = kNone;          // the side at which there is one, through which a liquid runs out (outlets.h)
 };
 
 // In the space of its tile on the floor (models.h), whose drawing has its colours.

@@ -11,22 +11,26 @@ namespace beyond {
 
 // After kGrowing
 constexpr const char* kMeadowCorner = R"(
-uniform vec3 Walker;     // where the player walks
+uniform vec3 Walkers[2]; // where the heroes walk, and 1 for each who is there (heroes.h)
 #ifdef FULL
-uniform vec3 Steps[12];  // where he has walked, the last place first, and how much the grass still lies there (trail.h)
+uniform vec3 Steps[12];  // where they have walked, the last place first, and how much the grass still lies there (trail.h)
 #endif
 vec4 spread = vec4(0.0); // across a card and up, both in its own measure, and its colour from 0 to 1 and number
 vec4 sizes = vec4(0.0);  // half its width and its length in pixels, how far its tip is aside, and its kind with its count of blades
 float kind = 0.0, count = 0.0, number = 0.0, sheen = 0.0;
+float hangs = 0.0;       // 1 for ivy on a wall
 vec2 corner = vec2(0.0); // from -1 to 1 across, and from 0 to 1 up
 // How far its tip is from the place above its root
 vec2 bent(float lean) {
-    vec2 root = in_Position.xy, way = root - Walker.xy;
-    float time = Wind.x, tall = high / 9.0, blow = gust(root, time) * Wind.y;
-    float beat = sin(time * 0.085 + root.x * 0.12 + number * 4.0);
-    vec2 to = kDownwind * (tall * sqrt(tall) * (Wind.y * 0.5 + 2.2 * blow + 0.8 * beat * (0.3 * Wind.y + blow)));
-    to.x += lean;
-    sheen = blow;
+    vec2 root = in_Position.xy;
+    vec2 to = vec2(lean, 0.0);
+    sheen = 0.0;
+    if (Wind.y > 0.0) {
+        float time = Wind.x, tall = high / 9.0, blow = gust(root, time) * Wind.y;
+        float beat = sin(time * 0.085 + root.x * 0.12 + number * 4.0);
+        to += kDownwind * (tall * sqrt(tall) * (Wind.y * 0.5 + 2.2 * blow + 0.8 * beat * (0.3 * Wind.y + blow)) * (1.0 - 0.7 * hangs));
+        sheen = blow;
+    }
 #ifdef FULL
     float lies = 0.0;
     vec2 along = vec2(0.0);
@@ -39,12 +43,16 @@ vec2 bent(float lean) {
             along = step / max(length(step), 0.01);
         }
     }
+    lies *= 1.0 - hangs;
     to = mix(to, (along + vec2((number - 0.5) * 0.9, 0.0)) * high * 0.85, lies * 0.9);
     sheen += lies * 1.2;
 #endif
-    // Those beside him give way.
-    float near = (1.0 - smoothstep(5.0, 13.0, length(way * vec2(1.0, 1.7)))) * Walker.z;
-    to += vec2(clamp(way.x * 0.4, -1.0, 1.0) * 0.5, 0.17) * (high * near);
+    // Those beside somebody give way.
+    for (int i = 0; i < 2; i++) {
+        vec2 way = root - Walkers[i].xy;
+        float near = (1.0 - smoothstep(5.0, 13.0, length(way * vec2(1.0, 1.7)))) * (Walkers[i].z * (1.0 - hangs));
+        to += vec2(clamp(way.x * 0.4, -1.0, 1.0) * 0.5, 0.17) * (high * near);
+    }
     float far = length(to), most = high * 0.93;
     return far > most ? to * (most / far) : to;
 }
@@ -80,6 +88,10 @@ vec3 unfold(vec3 up) {
         // Whoever steps on a stump comes after it.
         return at + vec3(corner.x * wide, kind > 5.5 ? 7.0 : 0.0, 0.0) + up * (corner.y * high);
     }
+    if (kind > 2.5 && count > 1.5) {
+        hangs = 1.0;
+        up = -up;
+    }
     float lean = (floor(in_Colour.b * 255.0 + 0.5) - 128.0) / 16.0;
     vec2 to = bent(lean);
     float stands = sqrt(max(high * high - dot(to, to), 0.0));
@@ -111,16 +123,16 @@ varying vec2 reach;      // what still_at says of its root
 uniform float Level;
 #endif
 const vec3 kUp = vec3(0.0, 0.30, 0.954);  // as blades have it, more or less
-float comes(vec4 lamp, vec3 root) {
+float comes(vec4 lamp, vec3 root, vec3 normal) {
     vec3 way = lamp.xyz - root;
     float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
-    return part * part * (max((dot(kUp, way) / far + 0.35) / 1.35, 0.0) * 0.8 + 0.2);
+    return part * part * (max((dot(normal, way) / far + 0.35) / 1.35, 0.0) * 0.8 + 0.2);
 }
 void main() {
     vec3 at = unfold(Lean);
     // Whoever looks along the ground from low down sees the tufts behind the player around his head, dark before the light path. They are short then.
-    float behind = 1.0 - smoothstep(20.0, 36.0, length((in_Position.xy - Walker.xy) * vec2(1.0, 0.7) + vec2(0.0, 42.0)));
-    at = mix(at, in_Position, vec3(0.25, 0.62, 0.62) * (behind * Low * Walker.z * (1.0 - smoothstep(130.0, 230.0, EyeAt.z))));
+    float behind = 1.0 - smoothstep(20.0, 36.0, length((in_Position.xy - Walkers[0].xy) * vec2(1.0, 0.7) + vec2(0.0, 42.0)));
+    at = mix(at, in_Position, vec3(0.25, 0.62, 0.62) * (behind * Low * Walkers[0].z * (1.0 - smoothstep(130.0, 230.0, EyeAt.z))));
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     on = spread;
     card = sizes;
@@ -128,24 +140,26 @@ void main() {
     float open = in_Colour.g;
     air = vec4(open * Strength.z, sheen, root.xy);  // in a dark room there is only the light of lamps
 #ifdef CORNERS_READ
-    reach = still_at(root.xy, 34.0 - 34.0 * Level);
+    float level = Level * (1.0 - hangs);
+    reach = still_over(root.xy, 34.0 - 34.0 * level, (1.5 - 1.5 * level) * LowSun.x);
 #endif
     ground = vec4(OnFloor.xy + root.xy * OnFloor.zw, 0.0, 0.0);
+    vec3 normal = mix(kUp, vec3(0.0, 0.86, 0.51), hangs);
     find_kept(ground.xy, 0.0);
     vec3 sum = vec3(0.0);
     vec2 share = vec2(0.0);
     for (int i = 0; i < 4; i++) {
-        vec3 there = LampColour[i].rgb * (comes(LampAt[i], root) * (1.0 - kept_first[i]));
+        vec3 there = LampColour[i].rgb * (comes(LampAt[i], root, normal) * (1.0 - kept_first[i]));
         sum += there;
         // In the storm two lamps share a channel of the shadows.
         float much = dot(there, vec3(0.35, 0.5, 0.15));
         if (i == 0 || i == 2) share.x += much;
         else share.y += much;
     }
-    for (int i = 0; i < 4; i++) sum += LampColour[i + 4].rgb * (comes(LampAt[i + 4], root) * (1.0 - kept_second[i]));
+    for (int i = 0; i < 4; i++) sum += LampColour[i + 4].rgb * (comes(LampAt[i + 4], root, normal) * (1.0 - kept_second[i]));
     ground.zw = share / max(dot(sum, vec3(0.35, 0.5, 0.15)), 0.001);
     sum += sun_on(root) * mix(open, 1.0, 0.6);
-    shed = vec4(sum, mix(KeyFrom.z * 1.03, dot(kUp, KeyFrom), Rain) * mix(open, 1.0, 0.4));  // by day as much as the ground
+    shed = vec4(sum, mix(KeyFrom.z * 1.03, dot(normal, KeyFrom), Rain) * mix(open, 1.0, 0.4));  // by day as much as the ground
 }
 )";
 
@@ -158,7 +172,8 @@ uniform float Rain;
 float glint = 0.0;       // where a wet blade shows the sky
 float glows = 0.0;       // light of its own
 float keeps = 0.0;       // how much of its colour it keeps in any light
-float random(float which) { return fract(sin(which * 12.9898 + on.w * 78.233) * 437.5453); }
+// The number of a card is a whole one of 63, and some chips change it by a hair on its way from the corners. Then every pixel would show another blade.
+float random(float which) { return fract(sin(which * 12.9898 + floor(on.w * 63.0 + 0.5) / 63.0 * 78.233) * 437.5453); }
 // One of the blades of a card. `seen` says where on it that is: along it, across it from -1 to 1, and its own number.
 float blade(float which, float count, out vec3 seen) {
     float own = random(which), other = fract(own * 57.31), many = step(1.5, count), up = on.y;
@@ -212,6 +227,27 @@ vec4 petals() {
     colour = mix(colour * (0.70 + 0.36 * far), vec3(0.98, 0.78, 0.24), 1.0 - smoothstep(0.22, 0.32, length(at + vec2(0.0, close * 0.5))));
     return vec4(colour, clamp((petal - far) * card.x * Canvas.z + 0.5, 0.0, 1.0));
 }
+// Those of a season: corn poppies (2), cornflowers (3) and primroses (4)
+vec4 bloom(float which) {
+    float far = length(on.xy), turn = atan(on.y, on.x + 0.0001) + on.w * 6.28, size = card.x * Canvas.z;
+    if (which < 2.5) {
+        // Four broad petals like thin paper around a dark heart
+        float petal = abs(cos(turn * 2.0)), edge = 0.78 + 0.18 * sqrt(petal) + 0.03 * sin(turn * 11.0);
+        vec3 red = mix(vec3(0.58, 0.05, 0.05), vec3(0.97, 0.27, 0.15), smoothstep(0.10, 0.90, far)) * (0.74 + 0.30 * smoothstep(0.0, 0.45, petal)) * (1.0 + 0.12 * on.y);
+        red = mix(red, vec3(0.42, 0.44, 0.24), smoothstep(0.16, 0.10, far));
+        return vec4(mix(red, vec3(0.09, 0.05, 0.09), smoothstep(0.38, 0.28, far) * smoothstep(0.10, 0.17, far)), clamp((edge - far) * size + 0.5, 0.0, 1.0));
+    }
+    if (which < 3.5) {
+        // Rays with teeth at their ends, and smaller ones in the middle
+        float ray = abs(cos(turn * 3.5)), edge = 0.44 + 0.54 * smoothstep(0.05, 0.75, ray) - 0.10 * smoothstep(0.93, 1.0, ray);
+        vec3 blue = mix(vec3(0.17, 0.17, 0.60), vec3(0.36, 0.52, 1.00), smoothstep(0.25, 0.85, far)) * (0.74 + 0.32 * ray) * (1.0 + 0.12 * on.y);
+        return vec4(mix(blue, vec3(0.42, 0.18, 0.56), smoothstep(0.36, 0.22, far)), clamp((edge - far) * size + 0.5, 0.0, 1.0));
+    }
+    // Five petals, each with a notch, and a deeper star between them
+    float petal = abs(cos(turn * 2.5)), edge = 0.52 + 0.44 * sqrt(petal) - 0.13 * smoothstep(0.90, 1.0, petal);
+    vec3 pale = vec3(0.98, 0.93, 0.60) * (0.80 + 0.22 * smoothstep(0.1, 0.5, petal)) * (1.0 + 0.08 * on.y);
+    return vec4(mix(pale, vec3(0.93, 0.64, 0.16), smoothstep(0.42, 0.22, far + 0.10 * petal)), clamp((edge - far) * size + 0.5, 0.0, 1.0));
+}
 vec4 clover() {
     float far = length(on.xy), turn = atan(on.y, on.x), size = card.x * Canvas.z;
     if (on.z > 0.91) {
@@ -225,7 +261,40 @@ vec4 clover() {
     colour = mix(colour, vec3(0.64, 0.86, 0.58), 0.7 * smoothstep(0.10, 0.0, abs(far - 0.42 * edge - 0.08)) * smoothstep(0.35, 0.7, lobe));
     return vec4(colour, clamp((edge - far) * size + 0.5, 0.0, 1.0));
 }
+// Ivy that hangs down, wet and dark: two stems with leaves of five points at both sides, the upper ones over the lower ones. The first of them are
+// whole, so that the edge which it hangs over is no line.
+const vec2 kToLight = vec2(-0.56, -0.83);
+vec4 ivy() {
+    const float kEvery = 1.75;
+    float down = on.y * card.y - kEvery, aside = on.x - card.z * (on.y * on.y - on.y), cell = floor(down / kEvery), there = 0.0;
+    vec3 colour = vec3(0.02, 0.07, 0.06);
+    for (int i = 0; i < 2; i++) {
+        float strand = float(i), one = random(strand + 3.0), ends = (card.y - kEvery) * (1.0 - 0.45 * strand * one);
+        float beside = aside - (strand - 0.5) * card.x * (0.55 + 0.6 * one) - 0.45 * sin(down * 0.6 + one * 6.28);
+        there = max(there, 0.42 * (1.0 - smoothstep(0.6, 2.4, abs(beside))) * smoothstep(-0.8, 0.8, down) * (1.0 - smoothstep(0.6, 1.0, down / ends)));
+        for (int j = 0; j < 3; j++) {
+            float number = cell + 1.0 - float(j), own = random(number + 17.0 * strand), other = fract(own * 57.31), far_down = (number + 0.5) * kEvery / ends;
+            if (number < 0.0 || far_down > 0.99) continue;
+            float size = mix(2.05, 1.10, far_down) * (0.82 + 0.30 * other), side = mod(number, 2.0) * 2.0 - 1.0, way = side * (0.25 + 0.55 * own);
+            vec2 from = vec2(beside - side * size * 0.50, down - (number + 0.35) * kEvery) / size;
+            vec2 at = vec2(from.y * cos(way) + from.x * sin(way), from.x * cos(way) - from.y * sin(way));
+            float far = length(at), turn = atan(at.y, at.x + 0.0001) * 2.77;
+            float edge = (0.50 + 0.50 * pow(abs(cos(turn)), 1.3)) * (0.82 + 0.20 * at.x / max(far, 0.01)) - far, covers = clamp(edge * size * Canvas.z + 0.5, 0.0, 1.0);
+            // The one above lies over it, and its own two halves lean to its middle.
+            colour *= 1.0 - 0.55 * smoothstep(-0.35, 0.0, edge) * (1.0 - covers);
+            if (covers <= 0.0) continue;
+            float lit = 0.60 + 0.50 * own + 0.26 * dot(from, kToLight) + 0.12 * clamp(at.y * 6.0, -1.0, 1.0) * side;
+            vec3 leaf = mix(vec3(0.07, 0.27, 0.17), vec3(0.22, 0.48, 0.21), clamp(on.z * 0.6 + other * 0.4, 0.0, 1.0)) * lit;
+            leaf = mix(leaf, vec3(0.44, 0.63, 0.42), 0.55 * smoothstep(0.20, 0.06, abs(sin(turn)) * far) * step(-0.2, at.x) * smoothstep(0.95, 0.3, far));
+            colour = mix(colour, leaf, covers);
+            there = max(there, covers);
+            glint = mix(glint, 0.7 * step(0.55, other) * smoothstep(0.40, 0.14, length((from - 0.36 * kToLight) * vec2(1.0, 1.7))), covers);
+        }
+    }
+    return vec4(colour, there);
+}
 vec4 frond() {
+    if (card.w > 24.5) return ivy();
     float up = on.y, aside = on.x - card.z * (up * up - up), wide = card.x * sin(3.14 * pow(up * 0.9 + 0.1, 0.75));
     float tooth = abs(fract(up * 7.0 - abs(aside) * 0.55) - 0.5) * 2.0;
     vec3 colour = mix(mix(vec3(0.05, 0.24, 0.14), vec3(0.10, 0.34, 0.14), on.z), mix(vec3(0.22, 0.56, 0.28), vec3(0.42, 0.70, 0.28), on.z), up);
@@ -298,8 +367,62 @@ vec4 moss() {
     colour += vec3(0.22, 0.28, 0.20) * (slimy * smoothstep(0.24, 0.10, length((on.xy - vec2(-0.24, -0.30)) * vec2(0.8, 1.6))));
     return vec4(colour, clamp((edge - far + 0.10 * tufts) * size + 0.5, 0.0, 1.0));
 }
+// Leaves close to the ground, lit from the upper left as well. Where rain stands on one it shows the sky.
+// A few broad leaves around one point: a ring of large ones, and smaller ones over the gaps between them
+vec4 rosette() {
+    float size = card.x * Canvas.z, far = length(on.xy), turn = atan(on.y, on.x + 0.0001) / 6.2831853, there = 0.5 * (1.0 - smoothstep(0.45, 0.95, far));
+    vec3 colour = vec3(0.02, 0.07, 0.05);
+    for (int i = 0; i < 2; i++) {
+        float inner = float(i), count = 7.0 - 2.0 * inner, place = (turn + on.w * 3.0) * count + 0.5 * inner, which = mod(floor(place), count), own = random(which + 9.0 * inner);
+        float bend = (own - 0.5) * 0.5, aside = (fract(place) - 0.5) * 6.2831853 / count, reaches = (0.97 - 0.36 * inner) * (0.80 + 0.20 * fract(own * 7.3)), along = far * cos(aside) / reaches;
+        if (along >= 1.0 || along <= 0.0) continue;
+        float round = sin(3.14159 * pow(along, 0.72)), wide = reaches * 0.42 * pow(round, 0.62), across = far * sin(aside) - bend * reaches * along * (along - 1.0), edge = wide - abs(across);
+        float middle = (floor(place) + 0.5 - 0.5 * inner) / count - on.w * 3.0, side = clamp(across / max(wide, 0.01) * 5.0, -1.0, 1.0);
+        vec2 beside = vec2(-sin(middle * 6.2831853), cos(middle * 6.2831853));
+        // Each half of it leans to the middle, and one looks to the light.
+        float lit = 0.80 + 0.26 * inner - 0.30 * side * dot(beside, kToLight) - 0.26 * smoothstep(0.78, 1.0, along);
+        lit += 0.10 * sin(along * 24.0 - abs(across) * 34.0) * smoothstep(0.1, 0.4, along);
+        vec3 leaf = mix(mix(vec3(0.07, 0.25, 0.15), vec3(0.13, 0.32, 0.12), on.z), mix(vec3(0.18, 0.48, 0.28), vec3(0.36, 0.60, 0.26), on.z), smoothstep(0.05, 0.60, along)) * lit;
+        leaf = mix(leaf, vec3(0.46, 0.68, 0.42), 0.6 * smoothstep(0.045, 0.012, abs(across)) * (1.0 - along));
+        colour *= 1.0 - 0.5 * inner * smoothstep(-0.12, 0.0, edge) * step(0.02, along);
+        float covers = clamp(edge * size + 0.5, 0.0, 1.0);
+        colour = mix(colour, leaf, covers);
+        there = max(there, covers);
+        glint = mix(glint, 0.55 * smoothstep(0.42, 0.66, along) * (1.0 - smoothstep(0.70, 0.92, along)) * smoothstep(0.1, 0.8, -side * dot(beside, kToLight)) * step(0.4, own), covers);
+    }
+    return vec4(colour, there);
+}
+// Many small round leaves over each other, each tilted its own way, and fewer of them at the rim
+vec4 mat() {
+    const float kCell = 2.5;
+    vec2 begins = vec2(on.w * 40.0, on.w * 23.0), scale = vec2(card.x, card.y * 0.5) / kCell, at = on.xy * scale + begins, cell = floor(at);
+    float size = kCell * Canvas.z, highest = -1.0, there = 0.5 * (1.0 - smoothstep(0.40, 0.90, length(on.xy)));
+    vec3 colour = vec3(0.02, 0.08, 0.06);
+    for (int i = 0; i < 9; i++) {
+        float column = mod(float(i), 3.0);
+        vec2 here = cell + vec2(column, (float(i) - column) / 3.0) - 1.0;
+        vec3 own = fract(sin(vec3(dot(here, vec2(12.71, 31.17)), dot(here, vec2(26.95, 18.33)), dot(here, vec2(41.35, 7.19)))) * 4375.85);
+        vec2 middle = here + 0.1 + 0.8 * own.xy, aside = at - middle, stalk = vec2(cos(own.x * 6.2831853), sin(own.x * 6.2831853));
+        float rim = length((middle - begins) / scale), round = 0.42 + 0.30 * own.z - 0.18 * smoothstep(0.4, 0.8, rim), far = length(aside) / round;
+        if (own.z <= highest || far >= 1.1 || rim > 0.66 + 0.18 * own.y) continue;
+        // It has a notch where its stalk is, and a pale vein from there.
+        float along = dot(aside, stalk) / round, across = abs(dot(aside, vec2(-stalk.y, stalk.x))) / round;
+        float edge = 1.0 - 0.42 * smoothstep(0.35, 0.0, across) * step(0.0, along) - far, covers = clamp(edge * round * size + 0.5, 0.0, 1.0);
+        if (covers <= 0.0) continue;
+        float lit = 0.62 + 0.50 * own.z + 0.20 * dot(vec2(own.y, own.x) * 2.0 - 1.0, kToLight) + 0.10 * dot(aside / round, kToLight) - 0.20 * smoothstep(0.78, 0.98, far);
+        vec3 leaf = mix(vec3(0.10, 0.34, 0.21), vec3(0.33, 0.58, 0.25), clamp(on.z * 0.5 + own.y * 0.5, 0.0, 1.0)) * lit;
+        leaf = mix(leaf, vec3(0.52, 0.72, 0.48), 0.45 * smoothstep(0.14, 0.04, across) * smoothstep(-0.8, 0.2, along));
+        colour = mix(colour, leaf, covers);
+        there = max(there, covers);
+        glint = mix(glint, 0.8 * step(0.60, own.y) * smoothstep(0.34, 0.12, length((aside / round - 0.45 * kToLight) * vec2(1.0, 1.8))), covers);
+        if (covers > 0.5) highest = own.z;
+    }
+    return vec4(colour, there);
+}
 vec4 lying() {
     float size = card.x * Canvas.z, along = on.y;
+    if (card.w > 46.5) return mat();
+    if (card.w > 45.5) return rosette();
     if (card.w > 44.5) return moss();
     if (card.w > 43.5) return pebble();
     if (card.w > 41.5) {
@@ -336,7 +459,7 @@ vec4 drawn() {
     glows = 0.0;
     keeps = 0.0;
     if (kind < 0.5) return blades(floor(count + 0.5));
-    if (kind < 1.5) return petals();
+    if (kind < 1.5) return count > 1.5 ? bloom(count) : petals();
     if (kind < 2.5) return clover();
     if (kind < 3.5) return frond();
     if (kind < 4.5) return mushroom();
@@ -368,18 +491,22 @@ void main() {
     }
     float up = clamp(on.y, 0.0, 1.0);
     vec3 colour = toned(seen.rgb, vec3(1.0 - 0.75 * keeps, 1.0, 1.0)) * (1.0 + 0.20 * air.y * up);
-    vec4 dark = texture2D(Shadow, ground.xy) * Level;
+    float level = card.w > 24.5 && card.w < 31.5 ? 0.0 : Level;  // ivy has its root in the wall
+    vec4 dark = texture2D(Shadow, ground.xy) * level;
 #ifndef CORNERS_READ
-    vec2 reach = still_at(air.zw, 34.0 - 34.0 * Level);
+    vec2 reach = still_over(air.zw, 34.0 - 34.0 * level, (1.5 - 1.5 * level) * LowSun.x);
 #endif
     dark.a = 1.0 - reach.x * (1.0 - dark.a);
     sunned = 1.0 - SunFall.w * dark.a;
     find_sky(1.0, reach.y);
-    vec3 key = Key * (let_through(shed.a, air.zw, Time) * moonlight(air.zw)), sky = Ambient * (air.x * (1.0 - 0.30 * Rain * dark.a)), lamps = shed.rgb * (1.0 - dot(ground.zw, dark.gb));
-    vec3 much = limited(as_dark(sky * (skyed * reach.y) + key * sunned + lamps, sky + key + lamps)) * (1.0 - 0.45 * dark.r);
+    vec3 key = key_there() * (let_through(shed.a, air.zw, Time) * moonlight(air.zw)), sky = Ambient * (air.x * (1.0 - 0.30 * Rain * dark.a)), lamps = shed.rgb * (1.0 - dot(ground.zw, dark.gb));
+    vec3 much = sky * (skyed * reach.y) + key * sunned;
+    vec3 dark_there = as_dark(much + lamps, sky + key + lamps);
+    much = Night.z > 0.0 ? dappled(mix(much + lamps, dark_there, 0.5), Key * shed.a, air.zw, sunned, through_crowns(air.zw, 0.5 * up - 0.2)) : dark_there;
+    much = limited(much) * (1.0 - 0.45 * dark.r);
     much = mix(much, vec3(dot(much, vec3(0.30, 0.59, 0.11))), 0.8 * keeps);
     // Wet blades show the sky, most of all while they lean.
-    colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * Rain * min(0.35 + 0.5 * air.y, 1.0));
+    colour += (vec3(0.34, 0.48, 0.56) * 0.5 + colour * 0.5) * (glint * (Rain + 0.8 * Soaked.x) * min(0.35 + 0.5 * air.y, 1.0));
     gl_FragColor = shown(shoulder(colour * (much + glows)), seen.a);
 }
 )";

@@ -6,6 +6,7 @@
 #include <iterator>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/houses.h"
 #include "view/paint_box.h"
@@ -24,6 +25,7 @@ constexpr double kRimWide = 2.8, kRimRound = 6.2;          // half of the rim, a
 constexpr double kRimAt = kEaves + 1.6;                    // the height of its middle
 constexpr double kNorthern = 0.62;                         // that in the north is thinner, for it hides what lies behind it
 constexpr double kFieldUp = 0.9;                           // so far the field lies above the upper edges of the slopes
+constexpr double kBoardOver = 1.0;                         // so far a board of a roof of boards lies over the next one
 
 double mix(double a, double b, double part) { return a + (b - a) * part; }
 
@@ -64,7 +66,7 @@ public:
             const double x = std::cos(angle), y = std::sin(angle), back = std::max(far - way, 0.0);
             // Before the corner it goes straight on: south, east, north, west.
             const double ahead_x = side == kSouth ? 1 : side == kNorth ? -1 : 0, ahead_y = side == kWest ? 1 : side == kEast ? -1 : 0;
-            return {middle_x + x * round_ - ahead_x * back, middle_y + y * round_ - ahead_y * back, x, y, mix(1, kNorthern, std::max(-y, 0.0))};
+            return {middle_x + x * round_ - ahead_x * back, middle_y + y * round_ - ahead_y * back, x, y, AllAround::is_on() ? 1 : mix(1, kNorthern, std::max(-y, 0.0))};
         }
     }
 
@@ -110,7 +112,14 @@ private:
     void add_rim();
     void add_wood(const Around& way, std::initializer_list<Around::Stretch> stretches);
     void add_teeth(const Around& way, const Around::Stretch& stretch);
+    void add_beams(const Around& way);
+    void add_underside(double z);
     void add_boards();
+    void add_gables();
+    // One of the boards lies on top of the next one to the south: where each begins, and how high.
+    int boards() const { return std::max(static_cast<int>(std::lround((whole_.front - whole_.back) / kTile)), 2); }
+    double board_at(int number) const { return mix(whole_.back, whole_.front, static_cast<double>(number) / boards()); }
+    double board_high(int number) const { return kEaves + whole_.rise(whole_.left + 1, (board_at(number) + board_at(number + 1) + kBoardOver) / 2) + 1.3; }
     void add_grain(int board, double left, double back, double right, double front, double high);
     void add_shade_below_rim();
 
@@ -167,7 +176,7 @@ Vector RoofMaker::on(double x, double y, double over) const { return {x, y, kEav
 
 void RoofMaker::add_shade(const Vector& a, const Vector& b, const Vector& ends_a, const Vector& ends_b, double much_a, double much_b) {
     const auto put = [&](const Vector& at, double part, double much) {
-        shades_.push_back({static_cast<float>(at.x + house_.x), static_cast<float>(at.y + house_.y), static_cast<float>(at.z + house_.z), body_colour(0, part, 255 * much, Matter::kShade), 0, 0});
+        shades_.push_back({static_cast<float>(at.x + house_.x), static_cast<float>(at.y + house_.y), static_cast<float>(at.z * House::tall() + house_.z), body_colour(0, part, 255 * much, Matter::kShade), 0, 0});
     };
     put(a, 0, much_a);
     put(b, 0, much_b);
@@ -215,11 +224,13 @@ void RoofMaker::add_field() {
 
 // What the wind has blown from the trees beside the house stays behind the rim.
 void RoofMaker::add_fallen() {
-    constexpr struct { PaintBox::Colour colour; double light; } kFrom[House::kFallenKinds] = {{Box::kLeaf, 0.9}, {Box::kPink, 1}, {Box::kRuby, 0.9}, {Box::kGold, 1}};
+    constexpr struct { PaintBox::Colour colour; double light; } kFrom[House::kFallenKinds] = {{Box::kLeaf, 0.9}, {Box::kPink, 1}, {Box::kRuby, 0.9}, {Box::kGold, 1}, {Box::kLinen, 0.95},
+                                                                                              {Box::kPalePumpkin, 0.88}, {Box::kPumpkin, 0.80}, {Box::kDeepPumpkin, 0.72}, {Box::kEmber, 0.80}};
     for (size_t i = 0; i < house_.fallen.size(); i++) {
         const House::Fallen& one = house_.fallen[i];
-        const double turn = roll(80 + static_cast<int>(i)) * 2 * kPi, half = one.from ? 0.75 : 1.15, wide = one.from ? 0.6 : 0.5, bent = 0.3 + 0.3 * roll(90 + static_cast<int>(i));
-        const auto& [colour, light] = kFrom[one.from];
+        const bool petal = one.kind >= House::kPinkPetal && one.kind <= House::kWhitePetal;
+        const double turn = roll(80 + static_cast<int>(i)) * 2 * kPi, half = petal ? 0.75 : 1.15, wide = petal ? 0.6 : 0.5, bent = 0.3 + 0.3 * roll(90 + static_cast<int>(i));
+        const auto& [colour, light] = kFrom[one.kind];
         to_.surface(2, 1, painted(colour, Matter::kCloth, light, 1), [&](double across, double below) {
             const double along = (across * 2 - 1) * half, aside = (below * 2 - 1) * wide * (1 - 0.45 * std::fabs(across * 2 - 1));
             return on(one.x + std::cos(turn) * along - std::sin(turn) * aside, one.y + std::sin(turn) * along + std::cos(turn) * aside, 0.35 + bent * std::fabs(across * 2 - 1));
@@ -229,7 +240,12 @@ void RoofMaker::add_fallen() {
 
 // What others hide comes first. In the north the teeth lie before the rim, and everywhere else behind it.
 void RoofMaker::add_rim() {
-    const Around way(whole_.left + kRimWide, whole_.back + kRimWide * kNorthern, whole_.right - kRimWide, whole_.front - kRimWide, kRimRound - kRimWide);
+    const bool around = AllAround::is_on();
+    const Around way(whole_.left + kRimWide, whole_.back + kRimWide * (around ? 1 : kNorthern), whole_.right - kRimWide, whole_.front - kRimWide, kRimRound - kRimWide);
+    if (around) {
+        for (const Around::Side side : {Around::kNorth, Around::kWest, Around::kEast, Around::kSouth}) add_teeth(way, way.side(side));
+        return add_beams(way);
+    }
     add_wood(way, {way.corner_after(Around::kEast), way.side(Around::kNorth), way.corner_after(Around::kNorth)});
     for (const Around::Side side : {Around::kNorth, Around::kWest, Around::kEast}) add_teeth(way, way.side(side));
     add_wood(way, {way.side(Around::kWest), way.side(Around::kEast)});
@@ -267,6 +283,58 @@ void RoofMaker::add_wood(const Around& way, std::initializer_list<Around::Stretc
     strip(kInner, covering_.rim_front, 0.8, 0.8);
     strip(kOuter, covering_.rim_front, 0.92, 0.8);
     strip(kUpper, covering_.rim, 1.0, 0.95);
+}
+
+// The rim for an eye that stands below it (AllAround): beams that are round all around, with a bent one at each corner and a dark joint wherever two of them meet. A golden one
+// is of one piece.
+void RoofMaker::add_beams(const Around& way) {
+    constexpr double kWide = 2.8, kHigh = 2.7, kSquare = 0.52, kLongest = 46, kJoint = 0.17, kDegree = kPi / 180;
+    const bool fine = to_.is_fine(), golden = house_.cover == House::Cover::kGolden;
+    // One goes around it from its inner side over its top to its outer one and back below it.
+    const auto section = [&](double degrees, double over) {
+        const double across = std::cos(degrees * kDegree), up = std::sin(degrees * kDegree);
+        return Dot{std::copysign(std::pow(std::fabs(across), kSquare), across) * kWide + across * over, std::copysign(std::pow(std::fabs(up), kSquare), up) * kHigh + up * over};
+    };
+    const auto put = [&](double from, double to, int columns, double first, double last, int rows, double over, const Paint& paint) {
+        to_.surface(columns, rows, paint, [&](double across, double below) {
+            const Around::Spot spot = way.at(mix(from, to, across));
+            const Dot dot = section(mix(first, last, below), over);
+            return Vector{spot.x + spot.out_x * dot.x, spot.y + spot.out_y * dot.x, kRimAt + dot.y};
+        });
+    };
+    struct Strip { double first, last; int rows; PaintBox::Colour colour; double light; };
+    const Strip strips[] = {{236, 148, 4, covering_.rim_front, 0.80}, {148, 40, 6, covering_.rim, 1.0}, {40, -40, 5, covering_.rim_front, 0.92}, {-40, -124, 4, Box::kDark, 0.86}};
+    int number = 0;
+    const auto beam = [&](double from, double to, bool bent, bool upright) {
+        const double tone = golden ? 1 : 0.95 + 0.08 * roll(700 + number++);
+        for (const Strip& strip : strips) {
+            Paint paint = wood(strip.colour, strip.light * tone, 0.95);
+            if (upright) paint.flags |= kGrownUp;
+            paint.fibres = Modeller::kAlongFirst;
+            put(from, to, bent ? (fine ? 10 : 4) : std::max(static_cast<int>((to - from) / 24), 1), strip.first, strip.last, fine ? strip.rows : (strip.rows + 1) / 2, 0, paint);
+        }
+        if (fine && !golden) put(to - kJoint, to + kJoint, 1, 236, -124, 16, 0.05, wood(covering_.rim_front, 0.46, 0.9));
+    };
+    for (int side = 0; side < 4; side++) {
+        const Around::Stretch straight = way.side(side), bent = way.corner_after(side);
+        const int count = std::max(static_cast<int>(std::ceil((straight.to - straight.from) / kLongest)), 1);
+        for (int i = 0; i < count; i++) {
+            const double own = count > 1 ? 0.16 * (roll(720 + side * 8 + i) - 0.5) : 0, next = count > 1 ? 0.16 * (roll(721 + side * 8 + i) - 0.5) : 0;
+            beam(mix(straight.from, straight.to, i ? (i + own) / count : 0), mix(straight.from, straight.to, i + 1 < count ? (i + 1 + next) / count : 1), false, straight.upright);
+        }
+        beam(bent.from, bent.to, true, false);
+    }
+}
+
+// Whoever stands below a roof without a rim sees its boards from below.
+void RoofMaker::add_underside(double z) {
+    constexpr double kBoard = 6;
+    const double left = whole_.left + 0.3, right = whole_.right - 0.3, back = whole_.back + 0.3, front = whole_.front;
+    const int boards = to_.is_fine() ? std::max(static_cast<int>(std::lround((front - back) / kBoard)), 1) : 1;
+    for (int i = 0; i < boards; i++) {
+        const double from = mix(back, front, static_cast<double>(i) / boards) + (i ? 0.15 : 0), till = mix(back, front, (i + 1.0) / boards);
+        to_.surface(1, 1, wood(Box::kDark, 0.50 + 0.10 * roll(740 + i), 1), [&](double across, double below) { return Vector{mix(left, right, across), mix(till, from, below), z}; });
+    }
 }
 
 // Small and square, on the inner side of the rim. They lie on the roof.
@@ -308,12 +376,10 @@ void RoofMaker::add_shade_below_rim() {
 // which there is a dark line right below it.
 void RoofMaker::add_boards() {
     constexpr double kLight = 0.79;
-    const double deep = whole_.front - whole_.back;
-    const int count = std::max(static_cast<int>(std::lround(deep / kTile)), 2);
+    const int count = boards();
     for (int i = 0; i < count; i++) {
         const bool last = i + 1 == count;
-        const double back = mix(whole_.back, whole_.front, static_cast<double>(i) / count), front = mix(whole_.back, whole_.front, (i + 1.0) / count) + 1.0;
-        const double top = kEaves + whole_.rise(whole_.left + 1, (back + front) / 2) + 1.3, left = whole_.left + 0.9 * roll(20 + i), right = whole_.right - 0.9 * roll(40 + i);
+        const double back = board_at(i), front = board_at(i + 1) + kBoardOver, top = board_high(i), left = whole_.left + 0.9 * roll(20 + i), right = whole_.right - 0.9 * roll(40 + i);
         const double light = kLight * (0.94 + 0.06 * roll(60 + i));
         to_.tapered({left, back, right, front, top - (last ? 4.4 : 2.0)}, {left, back, right, front - 0.2, top}, 0.6, wood(Box::kDark, 0.80, 0.9));
         to_.surface(1, 1, wood(Box::kDarkRope, light, 1), [&](double across, double below) { return Vector{mix(left + 0.2, right - 0.2, across), mix(back, front - 0.9, below), top + 0.05}; });
@@ -328,6 +394,30 @@ void RoofMaker::add_boards() {
     for (const double x : {whole_.left + kPole, whole_.right - kPole}) {
         const auto end = [&](double y) { return Vector{x, y, kEaves + whole_.rise(x, y) + kOnBoards}; };
         to_.rod({{end(whole_.back), kPole}, {end(whole_.front), kPole}}, wood(Box::kDark, 0.72, 0.9));
+    }
+}
+
+// It rises to the back. Boards that stand on the walls close what is open below it on the three sides that only an eye behind him sees.
+void RoofMaker::add_gables() {
+    constexpr double kIn = 2.25, kFoot = kEaves - 0.7, kInto = 0.9, kWide = 5.4;  // just before the wall, whose top has an edge that catches light
+    const double left = whole_.left + kIn, right = whole_.right - kIn, north = whole_.back + kIn, south = whole_.front - kIn;
+    const auto stand = [&](int which, const Vector& from, const Vector& to, double top) {
+        const int pieces = to_.is_fine() ? std::max(static_cast<int>(std::lround(length(to - from) / kWide)), 1) : 1;
+        for (int i = 0; i < pieces; i++) {
+            Paint paint = wood(Box::kDarkRope, 0.52 + 0.12 * roll(800 + 16 * which + i), 0.9);
+            paint.fibres = Modeller::kAlongSecond;
+            to_.surface(1, 1, paint, [&](double across, double below) {
+                Vector at = from + (to - from) * ((i + across) / pieces);
+                at.z = mix(top, kFoot, below);
+                return at;
+            });
+        }
+    };
+    stand(0, {right, north, 0}, {left, north, 0}, board_high(0) - kInto);
+    for (int i = 0; i + 1 < boards(); i++) {
+        const double from = std::max(board_at(i), north), to = std::min(board_at(i + 1), south), top = board_high(i) - kInto;
+        stand(2 * i + 1, {left, from, 0}, {left, to, 0}, top);
+        stand(2 * i + 2, {right, to, 0}, {right, from, 0}, top);
     }
 }
 
@@ -364,6 +454,8 @@ void RoofMaker::add_grain(int board, double left, double back, double right, dou
 }
 
 void RoofMaker::make() {
+    if (AllAround::is_on() && house_.overgrown()) add_underside(kEaves - 0.4);
+    if (AllAround::is_on() && whole_.boards) add_gables();
     if (house_.overgrown()) return;  // the leaves of a vine lie over it (hedges.h)
     if (whole_.boards) return add_boards();
     add_gutter();

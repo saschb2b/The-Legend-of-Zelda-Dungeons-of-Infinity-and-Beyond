@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/door.h"
 #include "view/relief.h"
 #include "view/wall_courses.h"
 #include "view/wall_faces.h"
@@ -21,6 +22,7 @@ public:
         relief_.forms[upper] = std::move(form);
         leans_ = leans;
     }
+    void set_doors(std::vector<Door> doors) { doors_ = std::move(doors); }  // through which one sees its walls open
     void stand_in_stone() { in_stone_ = true; }  // The room has solid stone around it, as high as its low walls (wall_mass.h)
     bool step();  // false if nothing was left to do
     Relief take() { return std::move(relief_); }
@@ -49,10 +51,14 @@ private:
     void begin_pass(Relief::Pass pass, Tiles only, Tiles over);
     bool add_rows();
     void end_pass();
+    void close();
+    void close_ends();
+    void add_ground_below();
     void run_out(std::vector<Corner>& corners) const;
     Relief::Side side_of(const Corner* quad) const;
     void raise(std::vector<Corner>& level, size_t first, std::vector<Corner>& steep, CellGrid::Storey storey) const;
     static void add_blades(const Corner& floor, float left, float top, std::vector<Corner>& to);
+    static void add_land(const GroundForm::Land& land, const Corner* quad, float left, float top, int column, int row, std::vector<Corner>& to);
     void add_quad(const Corner* quad, CellGrid::Storey storey);
     static CellGrid::Storey storey_of(Relief::Pass pass);
     uint8_t matter_at(CellGrid::Storey storey, double x, double y) const;
@@ -70,6 +76,7 @@ private:
     Relief relief_;
     CellGrid given_;
     CellGrid closed_;                 // with the doorways as walls
+    std::vector<Door> doors_;
     Tiles ground_[2];
     bool leans_ = false, in_stone_ = false;
     std::unique_ptr<WallCourses> courses_;

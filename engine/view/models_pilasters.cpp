@@ -14,15 +14,15 @@ using Paint = Modeller::Paint;
 using Slice = Modeller::Slice;
 
 constexpr double kMiddle = 8, kPi = 3.14159265358979323846;
-// Below the stones that lie on the wall's top, and with them. Those stand out a little.
-constexpr double kTop = 28.8, kRim = 34.8, kBehind = 1.4;
+constexpr double kTop = Pilaster::kHead, kSlope = 16;  // walls lean by less than that
 
 struct Tone { double column, row; };
 struct Tones {
     Paint dark, shade, mid, light, bright;
-    Paint edge, panel;  // of its head,
-    Paint line;         // and of the line around that
-    Paint rim;  // of what lies as high as the top of the wall. No light gets there
+    Paint edge;   // of its head: the ledge of the wall, which goes around it,
+    Paint rim;    // the top of that, as pale as the line that the game draws around it,
+    Paint field;  // and in that what the game cuts open there: the top of the wall. No light gets there
+    Paint back;   // of a shaft behind a carving
 };
 
 // --- Plans -----------------------------------------------------------------------------------------------------------
@@ -52,7 +52,7 @@ Outline edged_plan(bool fine, bool whole) {
 
 // Hollows all around, with sharp edges between them
 Outline fluted_plan(bool fine, int flutes, double deep, bool whole) {
-    const int pieces = fine ? 3 : 1;
+    const int pieces = fine ? 3 : 2;
     Outline plan;
     for (int i = 0; i <= flutes * pieces * (1 + whole); i++) {
         const double angle = kPi * i / (flutes * pieces), out = 1 - deep * std::sin(kPi * (i % pieces) / pieces);
@@ -68,17 +68,26 @@ struct Builder {
     Modeller& to;
     const Tones& tones;
     const PilasterPlace& place;
-    const bool smooth, pale;  // as the walls that it stands before. The other has a pale line around its head
     const bool whole = place.stand == PilasterPlace::kUpright;
     // So far is its middle before the foot of the wall. Where one walks along that, it stands further back, and its foot ends where the floor begins.
-    const double size = whole ? 0.80 : 1, before = whole ? -6.2 : 0;
+    // Where rock falls away in a slope it stands in that, halfway up, and only what is above `foot` looks out.
+    const bool sunk = whole && place.lean > kSlope;
+    const double size = whole ? 0.80 : 1, before = sunk ? -place.lean * 0.6 : whole ? -6.2 : 0, foot = sunk ? kTop * (-before - 6) / place.lean : 0;
     const Outline round = round_plan(to.is_fine() ? 12 : 6, whole), edged = edged_plan(to.is_fine(), whole);
 
     Vector at(double aside, double out, double z) const { return {kMiddle + aside * size, before + out * size, z}; }
     void body(const Outline& plan, std::initializer_list<Slice> slices, const Paint& paint) const {
-        std::vector<Slice> all(slices);
-        for (Slice& slice : all) slice.wide *= size, slice.deep *= size;
-        to.pillar(kMiddle, before, plan, all, paint);
+        std::vector<Slice> all;
+        for (Slice slice : slices) {
+            slice.wide *= size, slice.deep *= size;
+            if (!all.empty() && all.back().z < foot) {
+                const Slice& below = all.back();
+                const double part = std::clamp((foot - below.z) / std::max(slice.z - below.z, 1e-6), 0.0, 1.0);
+                all.back() = {std::min(foot, slice.z), below.wide + (slice.wide - below.wide) * part, below.deep + (slice.deep - below.deep) * part};
+            }
+            if (all.empty() || slice.z > foot) all.push_back(slice);
+        }
+        if (all.back().z > foot) to.pillar(kMiddle, before, plan, all, paint);
     }
     // A ring with round edges, from one height to another
     void ring(double low, double high, double wide, const Paint& paint) const {
@@ -89,57 +98,53 @@ struct Builder {
             body(round, {{low, wide, wide - 0.2}, {high - soft, wide, wide - 0.2}, {high, wide - 3, wide - 3.2}}, paint);
         }
     }
-    // What it carries: a slab before the wall's rim, with a panel that lies in a border, or a stone that goes on from that rim.
-    // `out`: how far a free one stands out before the pillar's middle
-    void head(double low, double wide, double deep, double out = 6) const {
-        const Paint &border = tones.edge, &panel = tones.panel;
-        if (!whole) {
-            to.pillar(kMiddle, kBehind, edged, {{low - 1.2, wide - 1.4, deep - 1.4}, {low, wide - 0.2, deep - 0.2}, {low + 0.5, wide, deep}, {kTop - 1, wide, deep}}, border);
-            to.pillar(kMiddle, kBehind, edged, {{kTop - 1.1, wide + 0.1, deep + 0.1}, {kTop - 0.5, wide + 0.1, deep + 0.1}, {kTop, wide - 0.6, deep - 0.6}, {kTop, 0.1, 0.1}}, tones.line);
-            const double less = pale ? 0.6 : 0;
-            to.pillar(kMiddle, kBehind, edged, {{kTop - 0.1, wide - 2 + less, deep - 1.8 + less}, {kTop + 0.25, wide - 2.3 + less, deep - 2.1 + less}, {kTop + 0.25, 0.1, 0.1}}, panel);
-            return;
-        }
-        // It is as long as it is wide. If the crown of the wall is further back, a stone goes from here into that.
-        const double half = out < 6 ? 4.8 : 5.8, front = before + std::min(out, half), rear = front - 2 * half, left = kMiddle - half, right = kMiddle + half;
-        const auto back = [&](double z) { return -place.lean * z / kRim; };
-        if (back(kTop) < rear) to.block({left + 0.9, back(kTop) - 1, low + 0.6}, {right - 0.9, rear + 4, kTop - 1.2}, 0.9, tones.mid);
-        const auto slab = [&](double from, double till, double less, double soft, const Paint& paint) {
-            const double west = left + less, east = right - less, north = rear + less, south = front - less, cut = (half - less) * (smooth || pale ? 0.58 : 0.2);
-            const Outline outline{{east, north + cut}, {east, south - cut}, {east - cut, south}, {west + cut, south}, {west, south - cut}, {west, north + cut}, {west + cut, north}, {east - cut, north}};
-            to.plate(to.is_fine() ? softened(outline, 1) : outline, {kMiddle, front - half}, from, till, soft, paint);
+    // What it carries is the crown of the wall, which comes forward over it: as high, with the ledge around it on three sides, and open at the back. The
+    // column goes on above that, and where the building is cut open one sees that from above. `wide`: half of it. `out`: so far does it stand out before the pillar's middle.
+    void head(double low, double wide, double out) const {
+        constexpr double kLedge = 2, kCut = 0.45, kLies = 0.3, kInto = 0.8;
+        const double half = wide * size, front = before + out * size, cut = half * kCut, back = whole ? -place.lean : 0;
+        // From the ledge of the wall over its front and back to the ledge, so much smaller on all sides. Its corners are cut.
+        const auto around = [&](double less) {
+            const double side = half - less, first = front - less, corner = cut - less * (2 - std::sqrt(2.0));
+            return Outline{{-side, back}, {-side, first - corner}, {-side + corner, first}, {side - corner, first}, {side, first - corner}, {side, back}};
         };
-        slab(low - 0.4, kTop - 2, 1.1, 0.7, smooth || pale ? panel : border);
-        slab(kTop - 2.4, kTop + 0.6, 0, 0.9, border);
-        if (pale) slab(kTop - 0.7, kTop + 0.7, -0.2, 0.5, tones.line);
-        slab(kTop, kTop + 0.9, 1.4, 0.3, panel);
-    }
-    // Two eyes and a mouth, which the drawing has on some of these slabs
-    void face(double y) const {
-        if (whole) return;
-        for (const double side : {-1.0, 1.0}) to.ball({kMiddle + side * 2.6, y, kTop + 0.3}, {0.85, 0.75, 0.2}, tones.dark);
-        to.ball({kMiddle, y + 2, kTop + 0.3}, {1.3, 0.5, 0.2}, tones.dark);
+        struct Line { double z, less; };
+        const auto band = [&](std::initializer_list<Line> lines, const Paint& paint) {
+            const std::vector<Line> all(lines);
+            to.mantle(5, static_cast<int>(all.size()) - 1, paint, [&](double across, double above) {
+                const Line& line = all[static_cast<size_t>(std::lround(above * static_cast<double>(all.size() - 1)))];
+                const Dot dot = around(line.less)[static_cast<size_t>(std::lround(across * 5))];
+                return Vector{kMiddle + dot.x, dot.y, line.z};
+            });
+        };
+        const Outline inner = around(kLedge);
+        to.surface(3, 1, tones.field, [&](double across, double below) {
+            const Dot& dot = inner[static_cast<size_t>(1 + std::lround(across * 3))];
+            return Vector{kMiddle + dot.x, below < 0.5 ? back - kInto : dot.y, kTop};
+        });
+        if (to.is_fine()) {
+            band({{low - 1.2, 1.4}, {low, 0.3}, {low + 0.8, 0}, {kTop - 0.9, 0}, {kTop - 0.2, 0.35}}, tones.edge);
+            band({{kTop - 0.2, 0.35}, {kTop + kLies, 0.9}, {kTop + kLies, kLedge - 0.4}, {kTop, kLedge}}, tones.rim);
+        } else {
+            band({{low - 1.2, 1.4}, {low + 0.3, 0}, {kTop - 0.6, 0}}, tones.edge);
+            band({{kTop - 0.6, 0}, {kTop + kLies, 0.8}, {kTop, kLedge}}, tones.rim);
+        }
     }
 };
 
 // --- Forms -----------------------------------------------------------------------------------------------------------
 
-// A fluted shaft between two rings, and dark notches in its neck
+// A fluted shaft from its foot to its head, with a ring around its upper third. The flutes above that are the same ones, in the shade of the head.
 void add_column(const Builder& with) {
     const Tones& tones = with.tones;
-    Modeller& to = with.to;
     with.body(with.edged, {{0, 7.9, 7.6}, {2.2, 7.9, 7.6}, {3, 7.2, 6.9}, {3, 4.5, 4.3}}, tones.shade);
     with.ring(2.9, 4.9, 6.9, tones.mid);
-    with.body(fluted_plan(to.is_fine(), 7, 0.13, with.whole), {{4.8, 5.6, 5.5}, {16.6, 5.8, 5.7}}, tones.mid);
+    const Outline fluted = fluted_plan(with.to.is_fine(), 7, 0.13, with.whole);
+    with.body(fluted, {{4.8, 5.6, 5.5}, {16.6, 5.8, 5.7}}, tones.mid);
     with.ring(16.2, 18.4, 7.0, tones.mid);
-    with.body(with.round, {{18.2, 5.6, 5.5}, {23.6, 6.4, 6.3}}, tones.dark);
-    const int notches = with.whole ? 9 : 4;
-    for (int i = 0; i < notches; i++) {
-        const double angle = with.whole ? i * 2 * kPi / notches : -1.35 + i * 0.9, x = std::sin(angle), y = std::cos(angle);
-        if (with.whole && y < -0.6) continue;
-        to.rod({{with.at(x * 5.7, y * 5.6, 18.6), 0.9 * with.size}, {with.at(x * 6.7, y * 6.6, 23.6), 1.2 * with.size}}, tones.mid);
-    }
-    with.head(24.4, 8, 6.7);
+    with.body(fluted, {{18.2, 5.8, 5.7}, {21.4, 5.9, 5.8}}, tones.mid);
+    with.body(fluted, {{21.4, 5.9, 5.8}, {23.4, 6.7, 6.6}}, tones.shade);
+    with.head(24.4, 8, 8);
 }
 
 // The skull of an animal with horns, above a foot that has lost its shaft
@@ -150,7 +155,7 @@ void add_beast(const Builder& with) {
     const double foremost = with.before - (with.whole ? 1.6 : 0);  // the skull is as large before a slim one
     with.body(with.round, {{0, 7.6, 7.4}, {1.8, 7.8, 7.6}, {3, 7, 6.8}, {3, 3, 3}}, tones.shade);
     with.ring(2.8, 4.4, 6.2, tones.shade);
-    with.body(with.edged, {{4.2, 4.4, 3.6}, {13, 5, 4}, {24, 7, 5}}, tones.shade);
+    with.body(with.edged, {{4.2, 4.4, 3.6}, {13, 5, 4}, {24, 7, 5}}, tones.back);
     // From its snout to its forehead
     to.pillar(kMiddle, foremost + 2.6, front, {{6.4, 0.9, 2.6}, {7.4, 1.9, 3.6}, {11, 2.6, 4.2}, {14.4, 3.4, 4.6}, {17.2, 5.2, 4.4}, {20.4, 6, 4}, {23.4, 5.6, 3.4}, {25, 4.4, 2.4}}, tones.light);
     for (const double side : {-1.0, 1.0}) {
@@ -158,7 +163,7 @@ void add_beast(const Builder& with) {
         to.ball({kMiddle + side * 0.8, foremost + 6.4, 9}, {0.45, 0.5, 1.1}, tones.dark);
         to.rod({{{kMiddle + side * 1.4, foremost + 6.8, 18.6}, 0.6}, {{kMiddle + side * 3.6, foremost + 6.2, 20}, 1}, {{kMiddle + side * 5.8, foremost + 4.6, 20.2}, 0.6}}, tones.light);
     }
-    with.head(25.6, 7.2, 5.2, 2.4);  // it hides nothing of the skull
+    with.head(25.6, 7.2, with.whole ? 2.4 : 6.6);  // it hides nothing of the skull
     for (const double side : {-1.0, 1.0}) {
         to.rod({{{kMiddle + side * 4, foremost + 4.4, 22.8}, 2}, {{kMiddle + side * 7.2, foremost + 5, 23}, 1.7}, {{kMiddle + side * 9.2, foremost + 6.2, 25.6}, 1.1},
                 {{kMiddle + side * 8.8, foremost + 7.2, 28.8}, 0.35}}, tones.bright);
@@ -180,21 +185,20 @@ void add_leaves(const Builder& with) {
         to.rod({{with.at(x * 6, y * 5.6, 13), 1.3 * with.size}, {with.at(x * 6.4, y * 6, 18.5), 1.7 * with.size}, {with.at(x * 7.2, y * 6.6, 25), 2.2 * with.size}}, tones.mid);
     }
     to.rod({{with.at(0, 6.4, 13.4), 0.35}, {with.at(0, 6, 18.5), 1.5 * with.size}, {with.at(0, 6, 25), 2.7 * with.size}}, tones.light);
-    with.head(24.8, 8, 6.7);
-    with.face(3.4);
+    with.head(24.8, 8, 8);
 }
 
-// Drums that get wider from its foot to its top
+// Drums that get wider from its foot to its top. They have flat sides, so no edge of them is worn round.
 void add_drums(const Builder& with) {
     const Tones& tones = with.tones;
+    const Outline plan = edged_plan(false, with.whole);
     struct Drum { double low, high, wide; };
     for (const Drum& drum : {Drum{0, 6.6, 5.9}, {6.4, 13.4, 6.6}, {13.2, 22.4, 7.3}}) {
-        with.body(with.edged, {{drum.low, drum.wide - 0.7, drum.wide - 0.9}, {drum.low + 0.9, drum.wide, drum.wide - 0.2}, {drum.high - 1.5, drum.wide, drum.wide - 0.2}}, tones.shade);
-        with.body(with.edged, {{drum.high - 1.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high - 0.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high, drum.wide - 0.6, drum.wide - 0.8}, {drum.high, 3.5, 3.3}},
+        with.body(plan, {{drum.low, drum.wide - 0.7, drum.wide - 0.9}, {drum.low + 0.9, drum.wide, drum.wide - 0.2}, {drum.high - 1.5, drum.wide, drum.wide - 0.2}}, tones.shade);
+        with.body(plan, {{drum.high - 1.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high - 0.7, drum.wide + 0.1, drum.wide - 0.1}, {drum.high, drum.wide - 0.6, drum.wide - 0.8}, {drum.high, 3.5, 3.3}},
                   tones.mid);
     }
-    with.head(23, 8, 6.7);
-    with.face(3.2);
+    with.head(23.6, 8, 8);
 }
 
 // A smooth shaft with a broad light rib, and dark lines that meet on it below its collar
@@ -215,7 +219,7 @@ void add_smooth(const Builder& with, const Paint& rib) {
         }
     }
     with.ring(20.8, 23, 7.7, tones.dark);
-    with.head(24, 8, 6.7);
+    with.head(24, 8, 8);
 }
 
 // --- What each kind has ----------------------------------------------------------------------------------------------
@@ -240,22 +244,36 @@ constexpr Look kLooks[kFloorKinds] = {
 }  // namespace
 
 void build_pilaster(Modeller& to, int kind, const PilasterPlace& place) {
-    constexpr double kLess = 0.72, kUnlit = 0.34;  // of the light on it, so that it is no lighter than the wall behind it
+    constexpr double kLess = 0.72, kField = 0.8;  // of the light on it. No shaft is lighter than the wall behind it. Its end is lit from above like the ledge that lies on it, and the field there is as light as the shaft: a dark one within a pale rim looks like a hole
     const int number = std::clamp(kind, 0, kFloorKinds - 1);
     const Look& look = kLooks[number];
     const auto paint = [&](int tone, double light) { return Paint{look.tones[tone].column, look.tones[tone].row, look.matter, kQuiet[number] * light}; };
-    const Paint rim = painted(static_cast<PaintBox::Colour>(PaintBox::kTops + number), Matter::kStone, kUnlit);
-    Tones tones{paint(0, kLess), paint(1, kLess), paint(2, kLess), paint(3, kLess), paint(4, kLess), paint(2, kLess), paint(1, kLess), paint(2, kLess), rim};
+    const Paint field = painted(static_cast<PaintBox::Colour>(PaintBox::kTops + number), Matter::kStone, 1);
+    const bool is_cut = !place.goes_on && place.stand != PilasterPlace::kLying;  // the end of one that lies looks away from the room
+    Tones tones{paint(0, kLess), paint(1, kLess), paint(2, kLess), paint(3, kLess), paint(4, kLess), paint(3, kLess), is_cut ? paint(4, 1) : paint(3, kLess), is_cut ? field : paint(2, kLess), paint(1, kLess)};
     if (kOfTheWall[number]) {
-        // The palest tone is that of the wall's upper edge. It goes around the heads of pillars, but smooth ones have a head of their own.
-        const int edge = look.form == kColumn ? 4 : 3, drums = look.form == kDrums;
-        tones = {wall_paint(number, 0, 0.8), wall_paint(number, 1 + drums, 0.9), wall_paint(number, 2 + drums, 0.95 - 0.1 * drums), wall_paint(number, 3, 0.85), wall_paint(number, 3, 0.95), wall_paint(number, edge, 0.8),
-                 wall_paint(number, edge - 1, 0.85), wall_paint(number, look.form == kSmooth ? 3 : 4, 0.8), place.stand == PilasterPlace::kUpright ? wall_paint(number, 2, 0.7) : rim};
+        // They are of the wall's own stone. A smooth shaft is polished, and what is pale on its drawing is a light in it.
+        Paint stone = own_paint(number, 0.95, place.stand == PilasterPlace::kLying);
+        if (look.form == kSmooth) stone.matter = Matter::kMarble;
+        const auto less = [&](double light) {
+            Paint further_back = stone;
+            further_back.light = light;
+            return further_back;
+        };
+        // What is cut is lit from above. In the castle all of its head stands out into the light that falls from the windows over it, and one knows by that where the wall ends.
+        constexpr int kCastle = 0;
+        const bool is_open = number == kCastle && place.stand != PilasterPlace::kLying, is_lit = is_open || is_cut;
+        const auto above = [&](double light) {
+            Paint from_above = is_open ? open_paint(number, light) : own_paint(number, light);
+            from_above.matter = stone.matter;
+            return from_above;
+        };
+        tones = {wall_paint(number, 0, 0.8), less(0.84), stone, stone, stone, is_open ? above(1) : stone, is_lit ? above(1) : stone, is_lit ? above(kField) : less(0.9), wall_paint(number, 1, 0.9)};
     }
     // It is half sunk into the steps of a low wall.
     constexpr double kAlong = 0.95, kOut = 0.75;
     Modeller lying = laid_on_steps(to, kAlong, kOut);
-    const Builder with{place.stand == PilasterPlace::kLying ? lying : to, tones, place, look.form == kSmooth, kOfTheWall[number] && look.form != kSmooth && look.form != kColumn};
+    const Builder with{place.stand == PilasterPlace::kLying ? lying : to, tones, place};
     switch (look.form) {
         case kColumn: add_column(with); break;
         case kBeast: add_beast(with); break;

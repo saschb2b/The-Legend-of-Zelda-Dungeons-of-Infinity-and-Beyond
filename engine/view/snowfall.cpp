@@ -20,6 +20,8 @@ struct Flakes {
 constexpr Flakes kInTheAir[] = {{96, 0.42f, 0.22f, 0.27f, 3.5f, 3, 80, 0.85f}, {40, 0.62f, 0.34f, 0.36f, 5, 26, 170, 0.95f}};
 constexpr Flakes kAtTheLens = {7, 4.0f, 4.0f, 0.75f, 9, 0, 0, 0.15f};
 constexpr float kMuch[kQualities] = {0.6f, 0.8f, 1, 1};
+constexpr float kFlurry = 1.9f;                 // so many more there are in a shower of snow (hours.h), whose numbers begin here:
+constexpr int kOfFlurry = 1000;
 constexpr float kDrift = 0.07f;                 // to the west in a step, as all wind there
 constexpr float kBeside = 30, kKeptApart = 1.7f;  // what is close to the lens passes that much faster while the camera moves
 constexpr Colour kFlake{0.93f, 0.95f, 1.0f};
@@ -43,23 +45,39 @@ void Snowfall::draw(const Frame& frame) {
     graphics_.set_view(0, 0, wide, high, graphics_.port());
     graphics_.set_blend_factors(2, 6, 1, 2);
     graphics_.set_shader(shaders_[ShaderSet::kRain]);
-    const double time = static_cast<double>(frame.time), left = camera.x - kBeside, top = camera.north() - kBeside;
-    int number = 0;
+    // An eye that goes around the player has them on all sides of him.
+    constexpr double kAround = 300, kMore = 4.5;
+    const bool is_around = camera.is_around();
+    const double time = static_cast<double>(frame.time), left = is_around ? middle_x - kAround : camera.x - kBeside;
+    const double top = is_around ? camera.y + camera.height() / 2 - kAround : camera.north() - kBeside;
+    const float usual = is_around ? static_cast<float>(camera.focal() / camera.away()) : 1;
+    afloat_.clear();
+    int first = 0;
     for (const Flakes& kind : kInTheAir) {
         // What is high in the air stands further south than what one sees behind it.
-        const double across = camera.width() + 2 * kBeside, down = camera.south() - camera.north() + 2 * kBeside + static_cast<double>(kind.high) * 0.7;
-        for (int i = 0; i < static_cast<int>(static_cast<float>(kind.many) * much); i++, number++) {
+        const double across = is_around ? 2 * kAround : camera.width() + 2 * kBeside, down = is_around ? 2 * kAround : camera.south() - camera.north() + 2 * kBeside + static_cast<double>(kind.high) * 0.7;
+        const int always = static_cast<int>(static_cast<double>(kind.many) * static_cast<double>(much) * (is_around ? kMore : 1));
+        const float many = static_cast<float>(always) * (1 + kFlurry * frame.lighting.hour().rain);
+        for (int i = 0; static_cast<float>(i) < many; i++) {
+            const int number = i < always ? first + i : kOfFlurry + first + i;
             const auto own = [&](int which) { return chance(number, which, 650); };
             const double pace = static_cast<double>(kind.fall) * (0.75 + 0.5 * own(0)), length = static_cast<double>(kind.high - kind.low);
             const float fallen = within(time * pace / length + own(1), 1), turn = static_cast<float>(time * (0.012 + 0.012 * own(2)) + 40 * own(3));
             const float x = within(own(4) * across - time * static_cast<double>(kDrift) - left, across) + static_cast<float>(left) + kind.sways * std::sin(turn);
             const float y = within(own(5) * down - top, down) + static_cast<float>(top) + 0.5f * kind.sways * std::cos(turn * 0.8f);
             if (!frame.lighting.room_at(static_cast<double>(x), static_cast<double>(y)).snows) continue;
-            const TiltedCamera::Point at = camera.project(static_cast<double>(x), static_cast<double>(y), static_cast<double>(kind.high) - length * static_cast<double>(fallen) + kLowerFloor);
-            const float size = static_cast<float>(at.size) * (kind.size + kind.sizes * static_cast<float>(own(6)));
-            add(frame, static_cast<float>(at.x), static_cast<float>(at.y), size, kind.strength * ease(fallen * 6) * ease((1 - fallen) * 8));
+            const double z = static_cast<double>(kind.high) - length * static_cast<double>(fallen) + kLowerFloor;
+            const TiltedCamera::Point at = camera.project(static_cast<double>(x), static_cast<double>(y), z);
+            const float size = static_cast<float>(at.size) / std::sqrt(usual) * (kind.size + kind.sizes * static_cast<float>(own(6)));
+            far_ = is_around ? camera.far_of(static_cast<double>(x), static_cast<double>(y), z) : 0;
+            if (is_around && far_ < Afloat::kNearest) continue;
+            add(frame, static_cast<float>(at.x), static_cast<float>(at.y), size, kind.strength * std::min(many - static_cast<float>(i), 1.0f) * ease(fallen * 6) * ease((1 - fallen) * 8) * (is_around ? Afloat::there(far_) : 1));
         }
+        first += always;
     }
+    afloat_.draw(graphics_, plain_.texture);
+    far_ = 0;
+    if (is_around) Afloat::put(graphics_, Afloat::kNearest);
     for (int i = 0; i < static_cast<int>(static_cast<float>(kAtTheLens.many) * much); i++) {
         if (!frame.lighting.room_at(middle_x, middle_y).snows) break;
         const auto own = [&](int which) { return chance(i, which, 651); };
@@ -78,7 +96,7 @@ void Snowfall::add(const Frame& frame, float x, float y, float half, float stren
     if (half < finest) strength *= half / finest, half = finest;
     const auto part = [](float value) { return static_cast<uint32_t>(std::lround(std::clamp(value * kShown, 0.0f, 1.0f) * 255)); };
     const uint32_t colour = part(kFlake.red * light_.red) | part(kFlake.green * light_.green) << 8 | part(kFlake.blue * light_.blue) << 16 | static_cast<uint32_t>(std::lround(strength * 255)) << 24;
-    Vertex* const to = graphics_.quads(1, plain_.texture);
+    Vertex* const to = far_ > 0 ? afloat_.add(far_) : graphics_.quads(1, plain_.texture);
     const float u = 2 * kDot;
     to[0] = {x - half, y - half, colour, u, 0};
     to[1] = {x + half, y - half, colour, u + 1, 0};

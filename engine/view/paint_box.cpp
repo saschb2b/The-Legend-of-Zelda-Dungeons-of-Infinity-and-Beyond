@@ -1,10 +1,13 @@
 #include "view/paint_box.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
 #include "view/atlas.h"
+#include "view/corner_light.h"
+#include "view/model_files.h"
 #include "view/props.h"
 #include "view/shader_tools.h"
 #include "view/snow.h"
@@ -36,9 +39,13 @@ constexpr uint32_t kColoursThere[] = {
     0xC81E2C, 0xFF6270, 0xFF9CA8,
     0xA0E0C6, 0x7CC4A0, 0x7A3A2A, 0xB87A4A, 0x5C587A, 0x7C809C,
     kSnowColour, kIceColour,
+    0xE4781C, 0xC8501A, 0xECA038, 0x6E2C12, 0xF6CE7C, 0x6C7A38, 0xD89A2A,
+    0xC27A30, 0xFCB624,
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
-constexpr int kWidth = PaintBox::kColours * PaintBox::kField, kHeight = PaintBox::kField;
+constexpr uint32_t kColoursOfWood[] = {0x302E20, 0x445C34, 0x564C62, 0x928A38, 0x17271A, 0x0C160E};
+static_assert(std::size(kColoursOfWood) == PaintBox::kColours - PaintBox::kOfWood);
+constexpr int kWidth = PaintBox::kPerRow * PaintBox::kField, kHeight = PaintBox::kRows * PaintBox::kField;
 // No light but that of lamps gets to the tops of walls, and what a room's relief shows there is darker than its colour (relief_shaders.h).
 constexpr double kOfTops = 0.48;
 // The tone of a wall's top, with some of what grows on it or lies there (wall_styles.h)
@@ -52,18 +59,34 @@ uint32_t top_of(int kind) {
     }
     return colour;
 }
+// So far does each tint go in the two ways in which stones differ.
+constexpr float kInOneWay[PaintBox::kTints] = {-0.85f, 0.80f, -0.35f, 0.40f}, kInTheOther[PaintBox::kTints] = {0.45f, 0.35f, -0.85f, -0.60f};
+uint32_t tint_of(int kind, int tint) {
+    const StoneVariety variety = stone_variety(kind);
+    const uint32_t own = wall_colour(kind, own_tone(kind, kTones / 2));
+    uint32_t colour = 0;
+    for (int i = 0; i < 3; i++) {
+        const int shift = 16 - 8 * i;
+        const float part = 1 + variety.one[i] * kInOneWay[tint] + variety.other[i] * kInTheOther[tint];
+        colour |= static_cast<uint32_t>(std::clamp(static_cast<float>(own >> shift & 255) * part + 0.5f, 0.0f, 255.0f)) << shift;
+    }
+    return colour;
+}
+uint32_t of_house(int house, int which) { return which < kTones ? wall_colour(kHouseWalls + house, which) : tint_of(kHouseWalls + house, which - kTones); }
 static_assert(kWidth <= Atlas::kCanvasWidth && kHeight <= Atlas::kPaintsHeight);
 
 }  // namespace
 
 Pixels PaintBox::picture() {
+    uint32_t colours[kTops];
+    for (int i = 0; i < kTops; i++) colours[i] = ModelFiles::swatch(i, kColoursThere[i]);
     Pixels picture;
     picture.width = kWidth;
     picture.height = kHeight;
     for (int at = 0; at < kWidth * kHeight; at++) {
-        const int which = at % kWidth / kField;
-        const int tone = which - kWalls;
-        const uint32_t colour = tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : kColoursThere[which];
+        const int which = at % kWidth / kField + at / kWidth / kField * kPerRow;
+        const int tone = which - kWalls, tint = which - kOfOneStone, house = which - kOfHouses;
+        const uint32_t colour = which >= kColours ? 0 : which >= kOfWood ? kColoursOfWood[which - kOfWood] : house >= 0 ? of_house(house / (kTones + kTints), house % (kTones + kTints)) : tint >= 0 ? tint_of(tint / kTints, tint % kTints) : tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : colours[which];
         for (const int shift : {16, 8, 0}) picture.rgba.push_back(static_cast<uint8_t>(colour >> shift & 255));
         picture.rgba.push_back(255);
     }
@@ -84,7 +107,21 @@ void PaintBox::lay() const {
 
 Modeller::Paint painted(PaintBox::Colour colour, Matter::Kind matter, double light, double foot, uint8_t flags) {
     constexpr double kMiddle = PaintBox::kField / 2 + 0.5;
-    return {static_cast<double>(Props::kOnCanvas) + colour * PaintBox::kField + kMiddle, Atlas::kPaints + kMiddle, matter, light, foot, flags};
+    return {static_cast<double>(Props::kOnCanvas) + (colour % PaintBox::kPerRow) * PaintBox::kField + kMiddle,
+            Atlas::kPaints + (colour / PaintBox::kPerRow) * PaintBox::kField + kMiddle, matter, light, foot, flags};
+}
+
+int first_haze() { return Atlas::kPaints + PaintBox::kField; }
+
+ShadePaint haze_of(PaintBox::Colour colour) {
+    const Modeller::Paint paint = painted(colour, Matter::kShade);
+    return {static_cast<float>(paint.column), static_cast<float>(paint.row + Modeller::kPlain)};
+}
+
+Modeller::Paint of_window(Modeller::Paint paint, double sleeps, bool only_at_night) {
+    paint.column += std::clamp(sleeps, 0.0, 1.0) - 1;
+    paint.row -= only_at_night ? 2 : 1;
+    return paint;
 }
 
 Modeller::Paint wall_paint(int kind, int tone, double light) {
@@ -92,6 +129,35 @@ Modeller::Paint wall_paint(int kind, int tone, double light) {
     Modeller::Paint paint = painted(PaintBox::of_wall(kind, tone), Matter::kStone, light);
     if (wall_roughness(kind) < 1) paint.row -= kSmooth;
     return paint;
+}
+
+constexpr double kLitFromAbove = 0.25, kInTheOpen = 0.75;
+Modeller::Paint own_paint(int kind, double light, bool lies) {
+    constexpr int kMiddle = 2;
+    Modeller::Paint paint = wall_paint(kind, own_tone(kind, kMiddle), light);
+    if (!lies) paint.column -= kLitFromAbove;
+    return paint;
+}
+
+Modeller::Paint tinted(int kind, const Modeller::Paint& own, double dice) {
+    const int which = static_cast<int>(dice * (PaintBox::kTints + 1)) - 1, colour = PaintBox::of_wall(kind, own_tone(kind, kTones / 2));
+    const bool is_own = static_cast<int>(own.column - static_cast<double>(Props::kOnCanvas)) / PaintBox::kField == colour;
+    if (which < 0 || !is_own || stone_variety(kind).is_even()) return own;
+    Modeller::Paint paint = own;
+    paint.column += (PaintBox::of_one_stone(kind, std::min(which, PaintBox::kTints - 1)) - colour) * PaintBox::kField;
+    return paint;
+}
+
+Modeller::Paint open_paint(int kind, double light) {
+    Modeller::Paint paint = own_paint(kind, light, true);
+    paint.column -= kInTheOpen;
+    return paint;
+}
+
+bool is_lit_from_above(double column) { return column - std::floor(column) == kLitFromAbove; }
+double column_by_light(double column, double much) {
+    constexpr double kNone = 2.6, kAll = 3.4;  // of the pixels of its field, one of which all others show in the middle
+    return std::floor(column / PaintBox::kField) * PaintBox::kField + kNone + (kAll - kNone) * much;
 }
 
 }  // namespace beyond

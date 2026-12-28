@@ -27,8 +27,8 @@ public:
     void add_land(Relief& relief) const;
     // After its own scenery: a portion of what stands there. False if nothing was left to do.
     bool step(PropBuilder& builder, Props& props);
-    // And after its own meadow, which reaches so much further south then
-    void add_meadow(Planter& planter, bool is_fine) const;
+    // And after its own meadow, which reaches so much further south then. `land` is the ground of the room.
+    void add_meadow(Planter& planter, const GroundForm::Land& land, bool is_fine) const;
     double further() const;
     bool is_south() const { return room_ == kSouth; }
 
@@ -45,8 +45,10 @@ public:
     static std::vector<Props::Trunk> trunks_of_rooms();
 
 private:
+    class PathEnds;
+
     bool is_seen(const GroveTree& tree) const;
-    void grow_at(Planter& planter, double x, double y, int number, int series) const;
+    void grow_at(Planter& planter, const PathEnds& path, double x, double y, int number, int series) const;
     void add_tree(PropBuilder& builder, const GroveTree& tree, bool later);
     const std::vector<Corner>& leaves(LobeKind kind, int variant, bool later);
 
@@ -57,7 +59,7 @@ private:
     std::unique_ptr<WoodsBuilder> woods_;                // while the trees grow
     std::vector<GroveTree> trees_;                       // all of them
     std::vector<const GroveTree*> models_;               // and those that have every leaf
-    std::vector<Corner> leaves_[2][3][kLobeVariants], stem_[3];  // of which they are made (StemKind). The second leaves are for the game's camera
+    std::vector<Corner> leaves_[2][kLobeKinds][kLobeVariants], stem_[3];  // of which they are made (StemKind). The second leaves are for the game's camera
 };
 
 }  // namespace beyond

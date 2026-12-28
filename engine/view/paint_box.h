@@ -14,8 +14,9 @@ namespace beyond {
 
 class PaintBox {
 public:
+    static constexpr int kTints = 4;  // that a stone may have beside the colour of its wall (StoneVariety)
     // Of each material from the one in the light to that in the shade
-    enum Colour : uint8_t {
+    enum Colour : uint16_t {
         kPaleStone, kLightStone, kStone, kDarkStone, kHollow,       // what is cut from stone in the village, and the dark inside of everything
         kCream, kTan, kBrown, kDark, kBark, kStraw, kOlive,         // plaster and wood
         kSlate, kDarkSlate, kRed, kDarkRed, kGreen, kDarkGreen,     // roofs
@@ -37,15 +38,25 @@ public:
         kPaleMintStone, kMintStone, kOldCopper, kWornCopper,        // the gate and the weathercock of the square, and the iron of its shop. The sun
         kSlateViolet, kPaleSlateViolet,                             // is golden there, so these are a little bluer than drawn
         kSnow, kIce,                                                // snow.h
+        kPumpkin, kDeepPumpkin, kPalePumpkin, kPumpkinShade, kFlesh, kStalk, kCandle,  // pumpkins.h
+        kCrust, kYolk,                                              // food.h. The canvas has no room for more.
         kTops,                                                      // of walls, one for every kind of dungeon (wall_stones.h)
         kWalls = kTops + WallStones::kKinds,                        // and the tones of their stones, five for each, from the dark of the joints to the light
-        kColours = kWalls + WallStones::kKinds * kTones
+        kOfOneStone = kWalls + WallStones::kKinds * kTones,         // and the tints that single stones of a wall have, in the tone that all of them are in
+        kOfHouses = kOfOneStone + WallStones::kKinds * kTints,      // the same tones and tints for each kind of house (house_walls.h)
+        kOfWood = kOfHouses + kHouseKinds * (kTones + kTints),         // the wood around the ancient ruins (wood_floor.h), its haze and what stands in that
+        kWoodEarth = kOfWood, kWoodMoss, kVioletBark, kLeafLight, kGreenHaze, kGreenDusk,
+        kColours
     };
     // The slates of the houses and the ropes of wood around them have the colours of their tiles.
     static constexpr Colour kSteelBlue = kSlate, kDarkSteelBlue = kDarkSlate, kWineRed = kRed, kDarkWineRed = kDarkRed, kLeafGreen = kGreen, kDarkLeafGreen = kDarkGreen,
                             kRope = kTan, kDarkRope = kBrown;
-    static Colour of_wall(int kind, int tone) { return static_cast<Colour>(kWalls + kind * kTones + tone); }
+    static Colour of_wall(int kind, int tone) { return static_cast<Colour>(is_house_kind(kind) ? kOfHouses + (kind - kHouseWalls) * (kTones + kTints) + tone : kWalls + kind * kTones + tone); }
+    static Colour of_one_stone(int kind, int tint) { return static_cast<Colour>(is_house_kind(kind) ? of_wall(kind, kTones) + tint : kOfOneStone + kind * kTints + tint); }
     static constexpr int kField = 4;  // pixels of each, across and down
+
+    static constexpr int kPerRow = kOfWood;  // the wood has the second row to itself
+    static constexpr int kRows = (kColours + kPerRow - 1) / kPerRow;
 
     explicit PaintBox(Graphics& graphics) : graphics_(graphics) {}
     void open();
@@ -59,7 +70,23 @@ private:
 };
 
 Modeller::Paint painted(PaintBox::Colour colour, Matter::Kind matter, double light = 1, double foot = 0.75, uint8_t flags = 0);
+struct ShadePaint;
+ShadePaint haze_of(PaintBox::Colour colour);  // for a shade that hides things with that (corner_light.h)
+// The same for a window of a house or for the light around it. By its place in the field of its colour a shader knows which one that is (hour_shaders.h), and
+// `sleeps` is House::sleeps. What is `only_at_night` cannot be seen by day.
+Modeller::Paint of_window(Modeller::Paint paint, double sleeps, bool only_at_night = false);
 // Stone in a tone of a wall, and as smooth as that is (wall_roughness). The shader knows it by the quarter of a pixel that it shows (body_shaders.h).
 Modeller::Paint wall_paint(int kind, int tone, double light = 1);
+// The one stone that a floor's walls are of (own_tone), for whatever is cut from the same. Its edges are bright only where light finds them, and it is lighter where it looks up
+// (from_above, stone_shaders.h). The shader knows it by the quarter of a pixel in its column. What `lies` on the steps of a low wall looks up with all of its front. That is
+// no edge, so it has none of that light.
+Modeller::Paint own_paint(int kind, double light = 1, bool lies = false);
+// The same where it stands out into the light that falls from the windows of a hall. What looks up there is lighter still.
+Modeller::Paint open_paint(int kind, double light = 1);
+// The same in one of the tints that single stones have (StoneVariety), for what is laid from many. `dice` says in which, from 0 to 1.
+Modeller::Paint tinted(int kind, const Modeller::Paint& own, double dice);
+bool is_lit_from_above(double column);  // of its paint
+// The same column where a flame burns right before it, with so much of its light, from 0 to 1 (own_stone, stone_shaders.h). It is another one at every corner of a face.
+double column_by_light(double column, double much);
 
 }  // namespace beyond
