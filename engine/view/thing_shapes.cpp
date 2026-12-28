@@ -152,8 +152,8 @@ void add_plate(ShapeMaker& make) {
     using Vector = ShapeMaker::Vector;
     constexpr double kX = 8, kY = -8, kWide = 7.7, kDeep = 7.7, kHigh = kPlateHigh, kRound = 0.65, kCut = 0.85, kBeside = 0.6, kDark = 1.5;
     constexpr double kGroove = 2.75, kHalf = 0.44, kDim = 0.34;                // how far from the corner it begins, half its width, and the light in its middle
-    constexpr double kStood = 4.15, kInside = 3.65, kPlace = kHigh + 0.02, kLit = 0.96;
-    constexpr int kSides = 16;
+    constexpr double kStood = 4.15, kInside = 3.55, kLit = 0.96;
+    constexpr int kSides = 12;  // three for each quarter: so the round place and the eight corners of the field around it go together
     constexpr double kSmooth = 0.25;                                           // It has less of a mason's marks than a wall (body_shaders.h).
     const auto smooth = [&](PaintBox::Colour colour) {
         const Spot spot = in_colour(make, colour);
@@ -190,9 +190,25 @@ void add_plate(ShapeMaker& make) {
         face(at(a), at(b), at(c), at(d), stone);
     };
     constexpr double kIn = kWide - kRound, kInDeep = kDeep - kRound, kFrom = kGroove + kHalf, kTo = kGroove - kHalf;
-    level({-kIn, -kInDeep + kFrom}, {kIn, -kInDeep + kFrom}, {kIn, kInDeep - kFrom}, {-kIn, kInDeep - kFrom});
-    level({-kIn + kFrom, -kInDeep}, {kIn - kFrom, -kInDeep}, {kIn, -kInDeep + kFrom}, {-kIn, -kInDeep + kFrom});
-    level({-kIn, kInDeep - kFrom}, {kIn, kInDeep - kFrom}, {kIn - kFrom, kInDeep}, {-kIn + kFrom, kInDeep});
+    // Where it stood the stone is worn: a round place whose edge goes down. Its points go around it from the front on, to the right first.
+    const auto way = [](int number) { return Dot{std::sin(2 * kPi * number / kSides), std::cos(2 * kPi * number / kSides)}; };
+    const auto seat = [&](double wide, int number) { return Dot{wide * way(number).x, kPlateY - kY + wide * way(number).y}; };
+    const auto rim = [&](double wide, int number, double light) {
+        const Dot dot = seat(wide, number), out = way(number);
+        return Point{{kX + dot.x, kY + dot.y, kHigh}, {-0.45 * out.x, -0.45 * out.y, 0.89}, light};
+    };
+    for (int i = 0; i < kSides; i++) face(rim(kInside, i, kLit), rim(kInside, i + 1, kLit), rim(kStood, i + 1, 0.62), rim(kStood, i, 0.62), stone);
+    for (int i = 0; i < kSides / 2 - 1; i++) level(seat(kInside, kSides - 2 - i), seat(kInside, i + 1), seat(kInside, i), seat(kInside, kSides - 1 - i));
+    // And the field around that, as far as the grooves and the edge. Everything of the top lies in one plane and nothing of it on anything else.
+    const Dot field[] = {{kIn - kFrom, kInDeep}, {kIn, kInDeep - kFrom}, {kIn, -kInDeep + kFrom}, {kIn - kFrom, -kInDeep},
+                         {-kIn + kFrom, -kInDeep}, {-kIn, -kInDeep + kFrom}, {-kIn, kInDeep - kFrom}, {-kIn + kFrom, kInDeep}};
+    for (int quarter = 0; quarter < 4; quarter++) {
+        const int first = 3 * quarter;
+        const Dot &from = field[2 * quarter], &to = field[2 * quarter + 1], &next = field[(2 * quarter + 2) % 8];
+        level(seat(kStood, first + 1), seat(kStood, first + 2), to, from);
+        level(seat(kStood, first + 2), seat(kStood, first + 3), next, to);
+        level(seat(kStood, first + 3), seat(kStood, first + 4), next, next);
+    }
     for (const int to_front : {-1, 1}) {
         for (const int to_right : {-1, 1}) {
             // In a mirror they go around the other way.
@@ -219,15 +235,6 @@ void add_plate(ShapeMaker& make) {
             if (turns) level(a, d, c, b);
             else level(a, b, c, d);
         }
-    }
-    // Where it stood the stone is worn: a round place whose edge goes down.
-    make.begin_layer();
-    for (int i = 0; i < kSides; i++) {
-        const auto on = [&](double wide, int at, double light) {
-            const double x = std::sin(2 * kPi * at / kSides), y = std::cos(2 * kPi * at / kSides);
-            return Point{{kX + wide * x, kPlateY + wide * y, kPlace}, {-0.45 * x, -0.45 * y, 0.89}, light};
-        };
-        face(on(kInside, i, kLit), on(kInside, i + 1, kLit), on(kStood, i + 1, 0.62), on(kStood, i, 0.62), stone);
     }
     // Around it, for it would lie in the shade of its own foot
     for (const int side : {-1, 1}) {
