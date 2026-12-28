@@ -307,16 +307,17 @@ std::vector<GroundForm::Pebble> Planter::pebbles(Meadow::Layer layer, double lef
 }
 
 void Planter::raise(Meadow::Layer layer, const GroundForm::Near& near, double left) {
-    constexpr double kEdge = 0.7;  // of half its width
+    constexpr double kEdge = 0.7, kCorner = 0.6;  // of half its width
     for (Placed& placed : cards_) {
         MeadowCard& card = placed.card;
         if (placed.slot / rows_ != layer || has_body(card)) continue;
         const double x = card.x - left, y = card.y - top_;
         float high = near.at(x, y);
-        // A leaf or a mat lies on the edge of a stone and not half in it. Only a pebble lies beside that.
-        for (int way = 0; way < 4 && card.kind == MeadowCard::kLying && card.count != MeadowCard::kPebble; way++) {
-            const double off = (way % 2 ? 1 : -1) * kEdge * card.wide;
-            high = std::max(high, near.at(x + (way < 2 ? off : 0), y + (way < 2 ? 0 : off)));
+        // A leaf or a mat lies on the edge of a stone and not half in it. Only a pebble lies beside that. Below a timber it goes on.
+        for (int way = 0; way < 9 && card.kind == MeadowCard::kLying && card.count != MeadowCard::kPebble; way++) {
+            const int right = way % 3 - 1, down = way / 3 - 1;
+            const double off = (right && down ? kCorner : kEdge) * card.wide;
+            high = std::max(high, near.beside_timbers(x + right * off, y + down * off));
         }
         card.z += static_cast<double>(high);
     }

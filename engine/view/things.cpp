@@ -9,6 +9,7 @@
 #include "view/arcade_fair.h"
 #include "view/arcade_machines.h"
 #include "view/chest_motion.h"
+#include "view/pumpkin_form.h"
 #include "view/read.h"
 #include "view/screen_light.h"
 #include "view/solid_things.h"
@@ -455,6 +456,14 @@ const WallPicture* Things::hung_as(const Instance& instance) const {
 }
 
 // The numbers are those of the game's own lists of states (EnemyState in __Enemies.gml, LinkState in __Link.gml).
+bool Stand::breaks(Breaks& what, int& which) const {
+    const bool is_tree = form && form->shape == ThingShape::kTreeGlobe, is_globe = is_tree || (form && form->shape == ThingShape::kSnowmanGlobe);
+    if (!pot && pumpkin < 0 && !is_globe && !(form && form->shape == ThingShape::kSkull)) return false;
+    what = pot ? Breaks::kClayPot : pumpkin >= 0 ? Breaks::kPumpkin : is_globe ? Breaks::kGlobe : Breaks::kSkull;
+    which = pumpkin >= 0 ? pumpkin : is_globe ? BodyCuts::globe_of(is_tree, AllAround::is_on()) : instance;
+    return true;
+}
+
 Stand::Condition Things::condition_of(Instance& instance) const {
     if (type_of(instance).hero) {
         enum { kShocked = 20, kStar = 21 };
@@ -574,7 +583,10 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         pieces_.back().mirrored = true;
         stand.form = &pieces_.back();
     }
-    if (stand.form && stand.form->shape == ThingShape::kPot && !rooms_.level().has_pumpkins()) stand.pot = &pot_from(stand.start.x, stand.start.y);
+    if (stand.form && (stand.form->shape == ThingShape::kPot || stand.form->shape == ThingShape::kSkull)) {
+        if (rooms_.level().has_pumpkins()) stand.pumpkin = stand.instance % PumpkinForm::kKinds;
+        else if (stand.form->shape == ThingShape::kPot) stand.pot = &pot_from(stand.start.x, stand.start.y);
+    }
     // The game's Draw event gives stopping time, stone and a blow precedence over the warning.
     if (stand.form && stand.form->shape == ThingShape::kBeamos && read(instance, known_.flashes) > 0.5 && read(instance, known_.stopped) < 0.5 &&
         read(instance, known_.stoned) < 0.5 && read_whole(instance.find(known_.state), -1) != kBlow) {

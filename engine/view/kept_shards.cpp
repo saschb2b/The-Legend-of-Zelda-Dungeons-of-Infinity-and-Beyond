@@ -10,7 +10,7 @@ namespace beyond {
 
 namespace {
 
-constexpr int kLeastOld = 30;  // steps. Before that they still change how they look (look_of_clay)
+constexpr int kLeastOld = 30;  // steps. Before that they still change how they look (look_of)
 
 double across_floor(const Vector& way) { return std::hypot(way.x, way.y); }
 
@@ -136,7 +136,7 @@ bool KeptShards::leave_the_others(Breakage& broken) const {
 
 void KeptShards::lie_down(FlyingShard& piece) {
     Lying& one = lying_.emplace_back();
-    add_lying(piece, look_of_clay(piece.old, piece.soot), one.corners);
+    add_lying(piece, look_of(piece), one.corners);
     one.shade = shade_of(piece, {piece.at, piece.turn});
     one.piece = std::move(piece);
     one.piece.was = {one.piece.at, one.piece.turn};
@@ -145,19 +145,21 @@ void KeptShards::lie_down(FlyingShard& piece) {
 void KeptShards::look_again() {
     for (Lying& one : lying_) {
         one.corners.clear();
-        add_lying(one.piece, look_of_clay(one.piece.old, one.piece.soot), one.corners);
+        add_lying(one.piece, look_of(one.piece), one.corners);
     }
     version_++;
 }
 
 void KeptShards::step(const Breakage::Ground& ground) {
     landing_ = {};
+    sunk_.clear();
     bool may_lie = true;  // Only those of one thing in a step: that takes longer than all else, and nobody sees a difference.
     const auto go_on = [&](Breakage& broken) {
         broken.step(ground);
         for (const FlyingShard& piece : broken.pieces) {
-            const double hard = piece.meets * std::cbrt(piece.body.weight);
-            if (hard > landing_.hard) landing_ = {hard, piece.body.weight};
+            const double hard = piece.rings > 0 ? piece.meets * std::cbrt(piece.body.weight) : 0;
+            if (hard > landing_.hard) landing_ = {hard, piece.body.weight, piece.rings};
+            if (piece.under == 1) sunk_.push_back({{piece.at.x, piece.at.y, piece.floor}, piece.body.weight, piece.is_low});
         }
         if (leave_the_others(broken)) broken.stay_out(ground);
         broken.pieces.erase(std::remove_if(broken.pieces.begin(), broken.pieces.end(), [](const FlyingShard& piece) { return piece.is_gone; }), broken.pieces.end());

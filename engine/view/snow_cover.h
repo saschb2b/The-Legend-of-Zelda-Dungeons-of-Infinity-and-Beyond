@@ -13,6 +13,8 @@
 
 namespace beyond {
 
+struct GroundStyle;
+
 class SnowCover {
 public:
     // Both have to stay until it is done. There is a number every `cell` pixels, `columns` in a row.
@@ -21,6 +23,8 @@ public:
     std::vector<float> take() { return std::move(high_); }  // in pixels over the floor. Where that is lower than what lies there is no snow.
     // As high as earth is what has no body of its own there, a kerb for example. From this height on nothing of it is to be seen.
     static constexpr float kFlat = 0.5f, kHides = kFlat + 0.25f;
+    // How high what one walks on lies there: the tops of stones, or earth as it is in the middle between its lumps. The snow is so much higher as level_at() says.
+    static float walked_at(const GroundStyle& style);
 
 private:
     enum Stage { kBlotch, kWarp, kPaved, kLevel, kSoften, kDone };

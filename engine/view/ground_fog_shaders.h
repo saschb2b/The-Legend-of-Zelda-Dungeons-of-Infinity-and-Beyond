@@ -81,16 +81,17 @@ void main() {
     }
     // Where there is little of it the meadow shines through.
     vec3 thin = mix(vec3(0.82, 0.92, 1.0), vec3(0.66, 1.0, 0.84), step(0.001, Night.z));
-    fog = vec4(0.74 * limited(light * mix(thin, vec3(0.82, 0.92, 1.0), smoothstep(0.10, 0.60, lies.y)) + pours), 0.35 + 0.65 * moon * (0.7 + 0.8 * broad));
+    fog = vec4(0.74 * limited(light * mix(thin, vec3(0.82, 0.92, 1.0), smoothstep(0.10, 0.60, lies.y))), 0.35 + 0.65 * moon * (0.7 + 0.8 * broad));
 #ifdef AROUND
 #ifndef SMALL
     // Flat before an eye its blue would be that of water.
     fog.rgb *= vec3(1.12, 1.03, 0.86);
 #endif
 #endif
+    fog.rgb += pours * (Strength.x * (0.25 + 0.75 * Strength.z));  // In the dark little of it is left, or that would be a lamp itself.
     float much = dot(lamps, vec3(0.30, 0.59, 0.11));
     // Fog in the very colour of a flame looks like sand on the meadow. More yellow than that it is light.
-    lamp = vec4(limited(gold) * vec3(0.95, 0.96, 0.55), 1.0 - exp(-1.6 * much));
+    lamp = vec4(limited(gold) * vec3(0.95, 0.96, 0.55) * min(Torn.y * 1.2, 1.0), 1.0 - exp(-1.6 * much));
     away = vec3(aside / max(much, 0.05), 1.0 - Torn.y * lamp.a);
 #ifdef SMALL
     // It has no folds there. So all that a pixel does not have to know is worked out here, as far as the picture (shown). No fold keeps light from it

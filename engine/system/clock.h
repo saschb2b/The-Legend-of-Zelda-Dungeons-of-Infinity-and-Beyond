@@ -39,7 +39,19 @@ public:
     void interrupt() { last_ = -1; }  // The time until the next call does not count.
     double rest() const { return rest_; }
     // Whether the picture that belongs to these steps may have to be shown again.
-    bool repeats() const { return !called_ && (trying_ || steps_per_refresh() < 0.99); }
+    bool repeats() const { return !called_ && (trying_ || (pace_ > 0 && !by_time_) || steps_per_refresh() < 0.99); }
+
+    // --- Fewer pictures, for a cooler and quieter device -------------------------------------------------------------------------
+    // From now on there are at most so many of them a second, 0 for as many as the display shows. A picture still comes only at a refresh, the first one at
+    // which it is due, and until the next one it is shown again. So the display goes on setting the pace, and the program waits for it as always.
+    void set_limit(double pictures) { limit_ = pictures; }
+    double limit() const { return limit_; }
+    // As close as they may follow each other: in steps, and for so many seconds a picture stays at least. A refresh where the limit changes nothing.
+    double steps_per_picture() const;
+    double least_time() const;
+    // Whether a picture for each step or for several of them stays now for more refreshes and now for fewer, because the display's rate is no multiple of the
+    // limit. Then motion is only even if each one shows the moment at which it comes (set_every(1)).
+    bool is_uneven() const;
 
     // --- Pictures between two steps (view/between.h) -------------------------------------------------------------------------
     // Whether there can be any: the display is faster than the game, and sets the pace.
@@ -47,6 +59,7 @@ public:
     double steps_per_refresh() const;
     double refresh() const { return period_; }  // seconds
     // From now on there is a picture after every so many refreshes, and steps come only with one of them. 0: a picture belongs to its steps, as always.
+    // With a limit it is so many times the distance that this allows.
     void set_every(int refreshes);
     int every() const { return every_; }
     // After steps() gave 0 and there is nothing to wait for: whether a new picture is due, or the last one has to be shown again.
@@ -55,7 +68,13 @@ public:
     // so all pictures have the same distance from each other.
     double part() const;
     // Whether the next picture is due before the next step.
-    bool goes_on() const { return every_ > 0 && due_ + every_ * steps_per_refresh() < 1 - 1e-6; }
+    bool goes_on() const;
+    // Whether every refresh has a picture of its own.
+    bool is_full() const { return every_ == 1 && pace_ == 0; }
+    // For so many seconds a picture stays at least, and at most. And as long it may take until one brings a new step.
+    double shortest() const { return refreshes_for(true) * period_; }
+    double longest() const { return refreshes_for(false) * period_; }
+    double step_stays() const;
     // So many refreshes went by before the last call of steps() in which there should have been a picture.
     int missed() const { return missed_; }
 
@@ -83,6 +102,10 @@ private:
     static constexpr int kIntervals = 15;
     static constexpr int kFirstTry = 120;
 
+    double pace() const;
+    void keep_pace();
+    double between() const;
+    double refreshes_for(bool least) const;
     int parts() const;
     void count_refreshes(double period);
     void go_by_time();
@@ -107,6 +130,9 @@ private:
     double late_ = 0;           // refreshes that have passed but are not counted yet. Below 0 when pictures came early
     double due_ = 0;            // steps
     int every_ = 0, waited_ = 0, missed_ = 0;  // refreshes: between two pictures, since the last one, and too many before it
+    double limit_ = 0;          // pictures a second
+    double pace_ = 0;           // steps from one of them to the next, as the limit wants it. 0 where that changes nothing
+    double next_ = 0;           // when the next one is due then. It counts from where due_ does
     double rest_ = 0;
     double intervals_[kIntervals] = {};
     int interval_count_ = 0;

@@ -80,6 +80,7 @@ uniform sampler2D Soft;
 uniform vec4 HaloAt[8];     // the place in the picture, 1 / its size and its strength
 uniform vec4 LampColour[8];
 uniform vec4 Pillars[2];    // the columns that stand before a hall: their left and their right edge in the first row of the picture, and both in its last one
+uniform float HasPillars;
 uniform vec4 Beams;         // colour and strength
 uniform vec4 Drift;         // the corner of the picture in the room, in pictures, the time, and how strong the glow is
 uniform float Aspect;       // how much wider than high the picture is
@@ -100,34 +101,49 @@ float wave(float at) { return 0.5 + 0.5 * sin(at); }
 void main() {
     vec3 around = vec3(0.0);
     for (int i = 0; i < 8; i++) {
-        if (LampColour[i].a <= 0.0) continue;
+        if (LampColour[i].a <= 0.0) break;
         float near = max(1.0 - length((place - HaloAt[i].xy) * vec2(Aspect, 1.0)) * HaloAt[i].z, 0.0);
 #ifdef AROUND
         if (near > 0.0) near *= sqrt(seen(HaloAt[i].xy, LampColour[i].a));
 #endif
         around += LampColour[i].rgb * (near * near * near * HaloAt[i].w);
     }
-    for (int i = 0; i < 2; i++) {
-        vec2 edges = mix(Pillars[i].xy, Pillars[i].zw, place.y), inside = clamp(vec2(place.x - edges.x, edges.y - place.x) * 110.0 + 0.5, 0.0, 1.0);
-        around *= 1.0 - inside.x * inside.y;
+    if (HasPillars > 0.0) {
+        for (int i = 0; i < 2; i++) {
+            vec2 edges = mix(Pillars[i].xy, Pillars[i].zw, place.y), inside = clamp(vec2(place.x - edges.x, edges.y - place.x) * 110.0 + 0.5, 0.0, 1.0);
+            around *= 1.0 - inside.x * inside.y;
+        }
     }
-    vec3 glow = spread().rgb * Drift.w + around;
-    vec3 missing = exp(-glow), behind = texture2D(Soft, place).rgb;
-    float bright = max(behind.r, max(behind.g, behind.b));
+    vec3 glow = (Drift.w > 0.0 ? spread().rgb * Drift.w : vec3(0.0)) + around;
+    vec3 missing = exp(-glow);
+    float thick = 0.0;
+#ifdef FULL
+    if (Beams.a > 0.0 || Mist > 0.0) {
+        vec3 behind = texture2D(Soft, place).rgb;
+        float bright = max(behind.r, max(behind.g, behind.b));
+        if (Beams.a > 0.0) {
+            float slant = (place.x + Drift.x) * 2.2 - (place.y + Drift.y) * 1.1;
+            float beam = 0.55 * smoothstep(0.35, 1.0, wave(slant * 6.2832 - 1.2 + 0.3 * sin(Drift.z * 0.004)));
+            beam += 0.45 * smoothstep(0.45, 1.0, wave(slant * 15.1 + 0.8 + 0.4 * sin(Drift.z * 0.0057)));
+            beam *= (0.25 + 0.75 * smoothstep(0.02, 0.13, bright)) * smoothstep(-0.05, 0.15, place.y) * (1.0 - smoothstep(0.25, 0.85, place.y));
+            missing *= 1.0 - Beams.rgb * (beam * Beams.a);
+        }
+        if (Mist > 0.0) {
+            vec2 at = (place + Drift.xy) * vec2(Aspect, 1.6);
+            float drift = 0.62 * texture2D(Noise, at * 0.39 + Drift.z * vec2(0.00026, 0.00008)).r +
+                          0.38 * texture2D(Noise, at * 0.91 - Drift.z * vec2(0.00021, -0.00011)).g;
+            thick = Mist * smoothstep(0.38, 0.86, drift) * smoothstep(0.02, 0.20, bright) * (1.0 - 0.45 * smoothstep(0.0, 0.45, place.y));
+        }
+    }
+#else
     if (Beams.a > 0.0) {
+        vec3 behind = texture2D(Soft, place).rgb;
+        float bright = max(behind.r, max(behind.g, behind.b));
         float slant = (place.x + Drift.x) * 2.2 - (place.y + Drift.y) * 1.1;
         float beam = 0.55 * smoothstep(0.35, 1.0, wave(slant * 6.2832 - 1.2 + 0.3 * sin(Drift.z * 0.004)));
         beam += 0.45 * smoothstep(0.45, 1.0, wave(slant * 15.1 + 0.8 + 0.4 * sin(Drift.z * 0.0057)));
         beam *= (0.25 + 0.75 * smoothstep(0.02, 0.13, bright)) * smoothstep(-0.05, 0.15, place.y) * (1.0 - smoothstep(0.25, 0.85, place.y));
         missing *= 1.0 - Beams.rgb * (beam * Beams.a);
-    }
-    float thick = 0.0;
-#ifdef FULL
-    if (Mist > 0.0) {
-        vec2 at = (place + Drift.xy) * vec2(Aspect, 1.6);
-        float drift = 0.62 * texture2D(Noise, at * 0.39 + Drift.z * vec2(0.00026, 0.00008)).r +
-                      0.38 * texture2D(Noise, at * 0.91 - Drift.z * vec2(0.00021, -0.00011)).g;
-        thick = Mist * smoothstep(0.38, 0.86, drift) * smoothstep(0.02, 0.20, bright) * (1.0 - 0.45 * smoothstep(0.0, 0.45, place.y));
     }
 #endif
     gl_FragColor = vec4(1.0 - missing, thick);
@@ -269,8 +285,11 @@ void main() {
     if (blur > 0.0) light = mix(light, texture2D(Light, at).rgb, softly);
 #endif
 #ifdef STAGED
-    float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
-    colour = mix(mix(colour, soft * 1.25, min(much, 1.0)), texture2D(Softer, at).rgb * 1.25, max(much - 1.0, 0.0));
+    if (Beside.x > 0.0 || Squares.w > 0.0) {
+        float much = max(Beside.x * away * 2.0, falls * Gone.z);  // a large square has the colour of all that lies in it
+        colour = mix(colour, soft * 1.25, min(much, 1.0));
+        if (Beside.x > 0.5 && much > 1.0) colour = mix(colour, texture2D(Softer, at).rgb * 1.25, much - 1.0);
+    }
 #endif
     // The cold air of an area does not lie before the warm one around a flame.
     float cold = 1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85);

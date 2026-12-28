@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/passed.h"
+#include "view/solids.h"
 #include "view/valley.h"
 #include "world/world.h"
 
@@ -12,6 +13,8 @@ namespace beyond {
 namespace {
 constexpr float kRate[kQualities] = {18, 32, 96, 104};        // drops in a step where it pours
 constexpr float kAnswers[kQualities] = {0.6f, 0.8f, 1, 1};
+constexpr float kShed[kQualities] = {10, 18, 32, 32};        // places in a step where a crown that a gust has shaken may let go of a drop
+constexpr float kGlints = 1;                                 // how much of the sky one sees in it
 constexpr float kWind = 1.7f;                                // where the mood has none, because nothing else moves in the smallest quality
 constexpr float kRound = 8;                                  // so far beside the picture it rains, too
 constexpr float kAbove = 14;                                 // rows of the flat picture that are seen above the camera's
@@ -132,7 +135,7 @@ void Storm::step(const Now& now) {
         for (int left = steps - 1; left >= 0; left--) {
             sky.time = now.time - static_cast<float>(left);
             rain_.step(sky);
-            if (storms) drip_from_crowns(sky);
+            if (storms) drip_from_crowns(sky, static_cast<float>(much), now.camera.is_around());
             else drip_from_eaves(sky, now.lighting.hour().wet);
             if (!falls_) continue;
             for (int hero = 0; hero < std::min(now.heroes, Heroes::kMost); hero++) wet(bodies_[static_cast<size_t>(hero)], now.facing[static_cast<size_t>(hero)]);
@@ -196,24 +199,51 @@ void Storm::send_to_rings(const Rain::Sky& sky) {
     });
 }
 
-// Water gathers at the lower rim of a crown. When a gust has passed, the tree shakes it off.
-void Storm::drip_from_crowns(const Rain::Sky& sky) {
-    constexpr int kTries = 6, kFurthest = 12, kRow = 4;
-    constexpr float kLate = 26, kLeast = 14, kBefore = 4;
-    for (int i = 0; i < kTries; i++) {
+// Water gathers on the leaves of a crown and runs to its lower rim. A gust shakes it off, and for as long as the wind rests after it the tree goes on dripping, first
+// much and then less. By then hardly any rain falls, so one sees that.
+float Storm::shaken_at(float x, float y, float time) {
+    constexpr struct {
+        float ago, left;
+    } kAfter[] = {{26, 1}, {62, 0.95f}, {105, 0.72f}};
+    float most = 0;
+    for (const auto& after : kAfter) most = std::max(most, after.left * Wind::gust(x, y, time - after.ago));
+    return std::max(most - Wind::gust(x, y, time), 0.0f);
+}
+
+void Storm::drip_from_crowns(const Rain::Sky& sky, float much, bool is_around) {
+    constexpr float kBelow = 15, kTall = 26;  // rows of the flat picture between the foot of a tree and the rim of its crown, and more than any bush has
+    constexpr float kFurthest = 16, kNext = 4, kAlways = 0.04f, kShaken = 1.8f, kUp = static_cast<float>(kSolidRise);
+    constexpr float kHangs = 1.5f;            // so much higher for an eye among the trees (stature.h)
+    // In most steps no gust has shaken anything, so it is not asked for every place.
+    constexpr int kAsked = 4;
+    float most = 0;
+    for (int i = 0; i <= kAsked; i++) most = std::max(most, shaken_at(sky.left + sky.wide * static_cast<float>(i) / kAsked, sky.top + sky.high * 0.5f, sky.time));
+    const float often = std::min(kAlways + 1.2f * kShaken * most, 1.0f);
+    const int tries = static_cast<int>(kShed[static_cast<int>(quality_)] * much * often + dice_.roll());
+    for (int i = 0; i < tries; i++) {
         const float x = sky.left + sky.wide * dice_.roll(), y = sky.top + sky.high * dice_.roll();
-        const float shaken = std::max(Wind::gust(x, y, sky.time - kLate) - Wind::gust(x, y, sky.time), 0.0f);
-        if (dice_.roll() > 0.10f + 3 * shaken) continue;
-        Cover rim = find_cover(this, x, y);
-        if (rim.on != Cover::kLeaves) continue;
-        for (int row = 1; row <= kFurthest; row++) {
-            const Cover next = find_cover(this, x, y + static_cast<float>(row * kRow));
-            if (next.on != Cover::kLeaves || next.y != rim.y) break;
-            rim = next;
+        const Cover leaf = find_cover(this, x, y);
+        if (leaf.on != Cover::kLeaves || leaf.level) continue;
+        // Its crown reaches out over what lies before its foot. Where another one stands there, nobody would see the drop.
+        const float over = (leaf.z - leaf.foot) / kUp, before = dice_.between(3, 18);
+        const Cover ground = find_cover(this, leaf.x, y + over + before);
+        if (ground.on == Cover::kNothing || !ground.level || ground.on == Cover::kLeaves) continue;
+        const float shaken = shaken_at(x, y, sky.time);
+        if (dice_.roll() * often > kAlways + kShaken * shaken) continue;
+        const auto has_leaves = [&](float row) {
+            const Cover there = find_cover(this, x, y + over - row);
+            return there.on == Cover::kLeaves && there.y == leaf.y;
+        };
+        if (over < kTall && !has_leaves(kTall)) continue;
+        // Down to the rim. Many trees have leaves in the flat picture as far as their foot. There it hangs no lower than on the others.
+        float rim = std::max(over, kBelow);
+        for (float step = kFurthest; step >= kNext;) {
+            if (rim - step >= kBelow && has_leaves(rim - step)) rim -= step;
+            else step /= 2;
         }
-        const Cover ground = find_cover(this, rim.x, rim.y + kBefore);
-        if (rim.z - ground.z < kLeast || ground.on == Cover::kNothing) continue;
-        rain_.drip(rim.x, rim.y + kBefore, rim.z, ground.z, ground.on, dice_.between(0.4f, 0.75f));
+        // It comes out of the leaves where one sees their rim. What a gust tears off are the large ones.
+        const float high = (rim + before) * kUp * (is_around ? kHangs : 1.0f), wide = dice_.between(0.4f, 0.75f) + 0.35f * std::min(2 * shaken, 1.0f);
+        rain_.drip(ground.x, ground.y, ground.z + high, ground.z, ground.on, wide, kGlints);
     }
 }
 

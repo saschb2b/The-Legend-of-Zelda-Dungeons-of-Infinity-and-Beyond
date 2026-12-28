@@ -171,8 +171,9 @@ void GroundUse::find_doors(const GroundPlan& ground) {
         doors_.push_back(found[found.size() / 2]);
     }
     only_doors_ = doors_.size();
-    for (const int goal : ground.goals) {
-        if (std::find(doors_.begin(), doors_.end(), goal) == doors_.end()) doors_.push_back(goal);
+    treads_.assign(only_doors_, 1.0f);
+    for (const GroundPlan::Goal& goal : ground.goals) {
+        if (std::find(doors_.begin(), doors_.end(), goal.tile) == doors_.end()) doors_.push_back(goal.tile), treads_.push_back(goal.treads);
     }
 }
 
@@ -206,7 +207,12 @@ void GroundUse::walk_from(size_t door, const GroundPlan& ground) {
         }
     }
     for (size_t to = door + 1; to < doors_.size(); to++) {
-        for (int at = doors_[to]; at >= 0; at = before[static_cast<size_t>(at)]) marks_[static_cast<size_t>(at)] += 1;
+        const float treads = treads_[to];
+        for (int at = doors_[to]; at >= 0; at = before[static_cast<size_t>(at)]) {
+            // Where several quiet ways meet they stay as quiet as one.
+            float& marks = marks_[static_cast<size_t>(at)];
+            marks = treads < 1 ? std::max(marks, treads) : marks + 1;
+        }
     }
 }
 
