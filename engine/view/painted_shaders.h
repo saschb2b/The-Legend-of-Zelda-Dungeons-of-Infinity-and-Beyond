@@ -89,16 +89,15 @@ void main() {
     vec3 of_key = room_is_lit() > 0.0 ? key_there() * (0.95 * by_key(kDrawn)) : vec3(0.0), air = around(0.92 * max(Own, 1.0));
     float of_air = dot(air, kGrey), by_sun = dot(of_key, kGrey), of_lamps = 0.86 * dot(lamps, kGrey);
     way = normalize(way + kDrawn * (0.10 + 0.8 * (of_air + by_sun)));
-    // What one can use never drowns: the shade of a wall takes a fifth of its light at most, and nothing of its colour.
+    // What one can use never drowns: the shade of a wall takes a fifth of its light at most, and nothing of its colour. But a room that the game keeps dark hides it, too.
     float reaches = of_air * (1.0 - 0.25 * Shaded.x) + by_sun * ((1.0 - 0.75 * Shaded.x) * moonlight(middle.xy)) + of_lamps;
-    float unshaded = max(reaches / max(of_air + by_sun + of_lamps, 0.01) * (1.0 - Shaded.y), 0.8);
-    // In the darkest corner one still sees what it is.
-    const float kLeastThere = 0.17;
-    vec3 there = max(shown_high(middle, vec3(0.0, 0.0, 1.0)), vec3(kLeastThere));
+    float unshaded = max(reaches / max(of_air + by_sun + of_lamps, 0.01) * (1.0 - Shaded.y), 0.8 * room_is_lit());
+    vec3 there = shown_high(middle, vec3(0.0, 0.0, 1.0));
     light = limited(with_lamps(air + of_key, lamps * 0.86, lamps) + FromGround * 0.10 + least_on(kDrawn));
-    // It has the light of its room, but only a fifth of its colour and a little more of it than a wall: so gold is gold everywhere, and one sees it first.
-    light = mix(light, vec3(dot(light, kGrey)), 0.8) * (unshaded * 1.3 * there);
-    white = mix(light, vec3(brightest(light)), 0.5) * 1.05 + 0.10;
+    // It has the light of its room, but only a fifth of its colour and a little more of it than a wall: so gold is gold everywhere, and one sees it first. Beyond all lamps
+    // of a dark room it has less of it than a wall, and one only guesses the round of its lip.
+    light = mix(light, vec3(dot(light, kGrey)), 0.8) * (unshaded * mix(0.7, 1.3, smoothstep(0.05, 0.30, brightest(there))) * there);
+    white = mix(light, vec3(brightest(light)), 0.5) * 1.05 + 0.10 * brightest(there);
     // A little to the left of its middle, as the game draws it
     const float kEighths = 1.2732395, kAside = 0.44;
     float eighth = atan(own_eye.x, own_eye.y + 0.0001) * kEighths - kAside;
@@ -139,6 +138,7 @@ void main() {
     colour = mix(colour, kGold, beyond(high - LIP_BEGINS, pixel));
     float inside = beyond(high - LIP_ENDS, pixel);
     colour = mix(colour, kInside * (1.0 - beyond(high - HOLE_BEGINS, pixel)), inside);
+    gleams *= smoothstep(0.08, 0.32, white.g);  // It is light, and there is none of it in the dark.
     if (on.w < 0.0) colour = kRaw, gleams = 0.0;
     colour = mix(colour * light * 1.08, kGleam * white, gleams);
     colour = mix(kLine * light, colour, max(beyond(faces.y, A_PIXEL(faces.y)), max(inside, step(on.w, 0.0))));

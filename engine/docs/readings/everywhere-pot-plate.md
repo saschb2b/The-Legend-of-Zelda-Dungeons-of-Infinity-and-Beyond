@@ -10,7 +10,7 @@
 
 **Colours**
 
-- middle grey `#909090`: all of it, with a third of the hue that the walls of its floor have: a little violet in the basement, a little golden in the castle. So it was cut there. It is as light on every floor, a step paler than most floors, and never as light as the pot, also below a window.
+- middle grey `#909090`: all of it, with a third of the hue that the walls of its floor have: a little violet in the basement, a little golden in the castle. So it was cut there. It is a step paler than most floors and never as light as the pot, also below a window. It is as light on every floor, only between blue walls a tenth darker: beside gold a blue stone looks lighter than any other.
 - paler `#aaaaaa` in the same hue: its worn edge, two thirds of a pixel wide.
 - Whatever is darker is shade: its front, its grooves, and a round worn place in the middle, as wide as the foot of the pot. There it stood. One sees that only when the pot is gone.
 

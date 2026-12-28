@@ -1,6 +1,6 @@
 # everywhere/pot
 
-**Is:** a small squat clay pot with a thick golden lip, empty, the pot of every dungeon. He lifts and throws it, and it breaks. So it is a sign as well: whoever comes into a room has to see at once, in the dark and on a small screen, that he can take it.
+**Is:** a small squat clay pot with a thick golden lip, empty, the pot of every dungeon. He lifts and throws it, and it breaks. So it is a sign as well: whoever comes into a room has to see at once, wherever there is light and on a small screen, that he can take it.
 
 **Form:** a ball 12.5 wide, a little flat, widest at a good third of its height, on a foot of 7. Over it a deep neck, 6.5 wide, and a thick rolled lip 9.5 wide with a hole of 4.6. 10.4 high.
 
@@ -12,9 +12,9 @@
 - red brown `#84393a`: the belly below.
 - in its mouth brown `#4c302c`, then black.
 
-**One white gleam** `#f6ecd8`, a square of 2 by 1.2 on the belt, a little left of the middle, always towards whoever looks. It is the white of the drawing and no mirror: a lamp that goes around the pot does not move it.
+**One white gleam** `#f6ecd8`, a square of 2 by 1.2 on the belt, a little left of the middle, always towards whoever looks. It is the white of the drawing and no mirror: a lamp that goes around the pot does not move it. But it is light: where none falls there is no gleam.
 
-**Light** in three steps (0.60, 0.87, 1.08 of the colour), from the side from which most of it comes, on the lip as well: from above its upper left is brighter than its lower right. It has only a fifth of the colour of its room, and shade takes a fifth of it at most, so the gold is as warm as that of a chest everywhere. **A thin dark line** `#1c1214` just outside of all of it, 1.4 pixels of a large screen and never under one.
+**Light** in three steps (0.60, 0.87, 1.08 of the colour), from the side from which most of it comes, on the lip as well: from above its upper left is brighter than its lower right. It has only a fifth of the colour of its room, and shade takes a fifth of it at most, so the gold is as warm as that of a chest everywhere. **In a room that the game keeps dark** it has what the lamps give and no more. Beyond them it is about as dark as the floor beside it, never more than 1.6 times as light, and one only guesses the round of its lip. **A thin dark line** `#1c1214` just outside of all of it, 1.4 pixels of a large screen and never under one.
 
 **Always the same.** No chip, no moss, no smoke, no other glaze on another floor: only a sign that never changes is read in a tenth of a second. A pot's own is which tooth is in front, by the place where it stood at first.
 
