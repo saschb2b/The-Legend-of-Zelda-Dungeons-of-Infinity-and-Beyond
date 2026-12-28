@@ -67,6 +67,7 @@ constexpr struct {
 } kHangs[] = {{"cap_l", "hand_l", 1.6F, true, false}, {"plait1", "plait5", 0.8F, false, false}, {"plait2", "plait5", 0.7F, false, false}, {"plait3", "plait5", 0.5F, false, true}, {"plait4", "plait5", 0.25F, false, true},
               {"coat_l", "hem_l", 0.7F, false, false}, {"coat_r", "hem_r", 0.7F, false, false}, {"hem_l", "hem_l", 0.6F, false, true}, {"hem_r", "hem_r", 0.6F, false, true}, {"wick", "flame", 0.4F, false, true}};
 constexpr int kLoaded = 1;  // the picture of standing in which he carries something
+constexpr int kSoonest = 270, kLatest = 520;  // so many steps from one habit to the next
 constexpr double kSettles = 40;  // steps for the rest of a fall, when the game has its last picture of it
 
 // A turn as its axis times its angle, the short way round
@@ -94,9 +95,10 @@ const HeroBody::Movement* find_for(const HeroBody& body, const std::string& name
     return own ? own : body.movement(name);
 }
 
-const HeroBody::Movement* movement_of(const HeroBody& body, const HeroMoment& moment) {
+const HeroBody::Movement* movement_of(const HeroBody& body, const HeroMoment& moment, bool is_wary) {
+    const bool stands = moment.act == HeroMoment::kStand && !moment.sits;
     // Of his last blow the game shows nothing but that it hurts, and then he stands and turns.
-    const char* const other = is_loaded(moment) ? "carry" : !moment.dies ? nullptr : moment.act == HeroMoment::kHurt ? "doomed" : moment.act == HeroMoment::kStand ? "swoon" : nullptr;
+    const char* const other = is_loaded(moment) ? "carry" : moment.dies ? (moment.act == HeroMoment::kHurt ? "doomed" : stands ? "swoon" : nullptr) : !stands ? nullptr : is_wary ? "wary" : moment.is_weak ? "weary" : nullptr;
     if (const auto* const found = other ? body.movement(other) : nullptr) return found;
     const auto* const found = find_for(body, kPlans[moment.act].movement, moment.way);
     return found ? found : body.movement("stand");
@@ -201,29 +203,57 @@ void HeroMotion::begin(const HeroBody& body) {
     for (int i = 0; i < kArm; i++) arm_[i] = body.bone(kNames[i]);
     constexpr const char* kStrikes[kBladeArm] = {"collar_l", "cap_l", "arm_l", "fore_l", "hand_l", "finger_l", "tip_l", "thumb_l"};
     for (int i = 0; i < kBladeArm; i++) blade_arm_[i] = body.bone(kStrikes[i]);
-    knife_ = body.bone("knife"), flame_ = body.bone("flame");
+    knife_ = body.bone("knife"), flame_ = body.bone("flame"), root_ = body.bone("root"), chest_ = body.bone("chest"), head_ = body.bone("head");
+    collars_[0] = body.bone("collar_l"), collars_[1] = body.bone("collar_r");
+    for (const HeroBody::Movement& movement : body.movements) {
+        if (movement.name.rfind("habit_", 0) == 0) habits_.push_back(&movement);
+    }
+    waits_ = by_chance(kSoonest, kLatest);
+}
+
+int HeroMotion::by_chance(int least, int most) {
+    chance_ = chance_ * 1103515245u + 12345u;
+    return least + static_cast<int>((chance_ >> 16) % static_cast<uint32_t>(most - least + 1));
+}
+
+// Never the same one twice, and whatever happens breaks it off.
+const HeroBody::Movement* HeroMotion::habit_of(const HeroMoment& moment, bool rests, int passed) {
+    constexpr double kFresh = 0.3;
+    const bool has_time = rests && fears_ == 0 && tired_ < kFresh && !moment.is_weak && !moment.listens && !moment.sits && moment.way == last_.way;
+    if (once_) {
+        rests_ = 0;
+        return has_time || std::find(habits_.begin(), habits_.end(), once_) == habits_.end() ? once_ : nullptr;
+    }
+    rests_ = has_time ? rests_ + passed : 0;
+    if (rests_ < waits_ || habits_.empty()) return nullptr;
+    const int count = static_cast<int>(habits_.size());
+    habit_ = (habit_ + 1 + (count > 1 ? by_chance(0, count - 2) : 0)) % count;
+    waits_ = by_chance(kSoonest, kLatest);
+    return habits_[static_cast<size_t>(habit_)];
 }
 
 // The game goes from a blow to standing in no time, and nobody waits for him: he comes out of it in a movement of its own (NAME_after), and whatever the player does next breaks that off.
 // In the same way he gets into something that lasts (NAME_first).
-const HeroBody::Movement* HeroMotion::next_of(const HeroBody& body, const HeroMoment& moment) {
-    const bool is_other = has_begun_ && moment.act != last_.act;
+const HeroBody::Movement* HeroMotion::next_of(const HeroBody& body, const HeroMoment& moment, int passed) {
+    constexpr int kMinds = 50;
+    const bool is_other = has_begun_ && moment.act != last_.act, rests = moment.act == HeroMoment::kStand && !is_loaded(moment);
+    fears_ = moment.sight.kind == HeroMoment::Sight::kDanger ? kMinds : std::max(fears_ - passed, 0);
     if (moment.dies) {
         once_ = nullptr;
     } else if (is_other) {
-        const bool rests = moment.act == HeroMoment::kStand && !is_loaded(moment);
         const char* const name = kPlans[rests ? last_.act : moment.act].movement;
         once_ = find_for(body, std::string(name) + (rests ? "_after" : "_first"), moment.way);
     } else if (once_ && now_ == once_ && part_ >= 1) {
         once_ = nullptr;
     }
-    return once_ ? once_ : movement_of(body, moment);
+    once_ = habit_of(moment, rests && !moment.dies, passed);
+    return once_ ? once_ : movement_of(body, moment, fears_ > 0);
 }
 
 void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed) {
     if (moment.act == HeroMoment::kNone || (passed == 0 && has_begun_)) return;
     const Plan& plan = kPlans[moment.act];
-    const HeroBody::Movement* const next = next_of(body, moment);
+    const HeroBody::Movement* const next = next_of(body, moment, passed);
     if (!next) return;
     constexpr double kFar = 24;  // Nobody goes so far in a picture: he is somewhere else now.
     const double gone = std::hypot(moment.x - last_.x, moment.y - last_.y);
@@ -265,6 +295,14 @@ void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed
     const double turning = is_new ? 0 : nearest(turned_ - before);
     if (is_new) near_ = light_ = {};
     near_.go(turning, 0.05, 0.17, std::max(passed, 1)), light_.go(turning, 0.026, 0.11, std::max(passed, 1));
+    // Who turns looks there first: his head is there before his shoulders, and those are before his hips.
+    constexpr double kAhead = 0.6, kMostAhead = 44, kLeads = 0.55;
+    const bool is_free = (moment.act == HeroMoment::kStand || moment.act == HeroMoment::kWalk) && !is_loaded(moment) && !moment.dies && !moment.sits;
+    const double leading = is_free && !is_new ? std::clamp(nearest(wanted - turned_) * kAhead, -kMostAhead, kMostAhead) : 0;
+    leads_ = is_new ? 0 : leads_ + (leading - leads_) * (1 - std::pow(1 - kLeads, std::max(passed, 1)));
+    if (is_new) goes_ = used_ = leans_ = swings_ = {};
+    else lean((moment.x - last_.x) / std::max(passed, 1), (moment.y - last_.y) / std::max(passed, 1), is_free, std::max(passed, 1));
+    breathe(moment, has_begun_ && moment.act != last_.act, std::max(passed, 1));
     looks_ = is_new ? static_cast<double>(next->looks) : looks_ + std::clamp(static_cast<double>(next->looks) - looks_, -0.12 * passed, 0.12 * passed);
     wear(body, moment, is_new ? 100 : passed);
     last_ = moment;
@@ -346,6 +384,32 @@ void HeroMotion::Behind::go(double turned, double stiff, double damped, int pass
     }
 }
 
+// `x`, `y`: so far he goes in a step. A body leans to where it gets faster: forward when it starts, back when it stops, into a curve.
+void HeroMotion::lean(double x, double y, bool can, int passed) {
+    constexpr double kGoes = 0.35, kUsed = 0.08, kEach = 13, kMost = 11, kStiff = 0.045, kDamped = 0.27, kLets = 5;
+    can_lean_ = std::clamp(can_lean_ + (can ? passed : -passed) / kLets, 0.0, 1.0);
+    for (int i = 0; i < passed; i++) {
+        goes_.x += (x - goes_.x) * kGoes, goes_.y += (y - goes_.y) * kGoes;
+        used_.x += (goes_.x - used_.x) * kUsed, used_.y += (goes_.y - used_.y) * kUsed;
+        const Flat faster{(goes_.x - used_.x) * kEach, (goes_.y - used_.y) * kEach};
+        const double far = std::hypot(faster.x, faster.y), much = far > 0 ? kMost * std::tanh(far / kMost) / far : 0;
+        swings_.x += (faster.x * much - leans_.x) * kStiff - swings_.x * kDamped, swings_.y += (faster.y * much - leans_.y) * kStiff - swings_.y * kDamped;
+        leans_.x += swings_.x, leans_.y += swings_.y;
+    }
+}
+
+// A long way and every blow cost him breath, and he gets it back while he stands.
+void HeroMotion::breathe(const HeroMoment& moment, bool begins, int passed) {
+    constexpr double kRound = 2 * 3.14159265358979323846, kWay = 700, kBlow = 0.09, kRests = 330, kCalm = 96, kQuick = 46, kSeen = 14;
+    const bool stands = moment.act == HeroMoment::kStand && !is_loaded(moment) && !moment.dies && !moment.sits;
+    tired_ += stands ? -passed / kRests : std::hypot(goes_.x, goes_.y) * passed / kWay + (begins && kPlans[moment.act].blade ? kBlow : 0);
+    tired_ = std::clamp(tired_, 0.0, 1.0);
+    breath_ = std::fmod(breath_ + kRound * passed / (kCalm + (kQuick - kCalm) * tired_), kRound);
+    pants_ = std::clamp(pants_ + (stands ? passed : -passed) / kSeen, 0.0, 1.0);
+}
+
+bool HeroMotion::gasps() const { return tired_ * pants_ > 0.4 && std::sin(breath_) < 0; }
+
 void HeroMotion::sway() {
     constexpr double kMost = 55, kStill = 0.05;
     if (std::fabs(near_.far) + std::fabs(light_.far) < kStill) return;
@@ -379,6 +443,20 @@ void HeroMotion::wear(const HeroBody& body, const HeroMoment& moment, int passed
     constexpr double kLets = 4;
     free_ = nearer(free_, !plan.exact && !is_loaded(moment) && !moment.dies, kLets);
     sway();
+    const auto turn = [&](int bone, double x, double y, double z) {
+        const float axis[3] = {static_cast<float>(x * kDegree), static_cast<float>(y * kDegree), static_cast<float>(z * kDegree)};
+        if (bone >= 0) shown_.bones[static_cast<size_t>(bone)].turn = turn_of(axis) * shown_.bones[static_cast<size_t>(bone)].turn;
+    };
+    // His shoulders have a part of what his head is ahead.
+    constexpr double kShoulders = 0.4;
+    turn(chest_, 0, leads_ * kShoulders, 0);
+    // Breath fills the chest and lifts the shoulders, and the head stays where it was.
+    const double in = std::sin(breath_) * tired_ * pants_, late = std::sin(breath_ - 0.8) * tired_ * pants_;
+    turn(chest_, -6 * in, 0, 0), turn(head_, 4.4 * late, 0, 0), turn(collars_[0], 0, 0, 12 * in), turn(collars_[1], 0, 0, -12 * in);
+    if (chest_ >= 0) shown_.bones[static_cast<size_t>(chest_)].at[1] += static_cast<float>(0.8 * in);
+    // All of him leans, about where he stands: ahead of him, and to his left.
+    const double way = turned_ * kDegree, ahead = (leans_.x * std::sin(way) + leans_.y * std::cos(way)) * can_lean_, aside = (leans_.x * std::cos(way) - leans_.y * std::sin(way)) * can_lean_;
+    turn(root_, ahead, 0, -aside);
     const auto much = static_cast<float>(guards_ * guards_ * (3 - 2 * guards_));
     for (const int bone : arm_) {
         if (bone >= 0 && much > 0) shown_.bones[static_cast<size_t>(bone)].turn = between(shown_.bones[static_cast<size_t>(bone)].turn, guard_.bones[static_cast<size_t>(bone)].turn, much);

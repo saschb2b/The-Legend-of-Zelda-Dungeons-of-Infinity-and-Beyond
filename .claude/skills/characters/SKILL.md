@@ -8,7 +8,7 @@ description: Design, model, polish or judge a stylized 3D character, from the bl
 A character does not have to be lifelike. It has to be **believable**: one body with weight, joints where joints are, cloth that hangs from something, things that are held by something, and one person who would dress and stand like that.
 
 Read this page before each figure. Look up the part you are about to build or judge:
-[head](references/head.md) · [a living face](references/face-life.md) · [ears](references/ears.md) · [neck and shoulders](references/neck-shoulders.md) · [torso](references/torso.md) · [hips](references/hips.md) · [arms and hands](references/arms-hands.md) · [legs and feet](references/legs-feet.md) · [clothes](references/clothes.md) · [things worn](references/things.md) · [colour and value](references/colour-value.md) · [pose and motion](references/motion.md) · [skeleton and joints](references/skeleton.md)
+[head](references/head.md) · [a living face](references/face-life.md) · [alive while nothing happens](references/alive.md) · [ears](references/ears.md) · [neck and shoulders](references/neck-shoulders.md) · [torso](references/torso.md) · [hips](references/hips.md) · [arms and hands](references/arms-hands.md) · [legs and feet](references/legs-feet.md) · [clothes](references/clothes.md) · [things worn](references/things.md) · [colour and value](references/colour-value.md) · [pose and motion](references/motion.md) · [skeleton and joints](references/skeleton.md)
 **Before you design:** [what the game does with a character](references/game-states.md). **To hand it on:** [character sheet and master](references/sheet.md). **To play it:** [from the figure into the game](references/into-the-game.md).
 This game's actions, gear, numbers, tools and past mistakes: [this-game.md](references/this-game.md). Where the rules come from and how far each source was read: [sources.md](references/sources.md).
 
@@ -89,6 +89,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "looks like a giraffe" | more visible neck than a third of the face |
 | "it doesn't sit fully on her head" | the hat rested on the hair, not around the skull |
 | "her face is very static and cold" | brows and eyes in a V from the game's camera, shade over both, and one face for everything: no blinking, no glance, no feelings |
+| "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
 | "her shoulder and arm joints still seem a bit stiff" | arms hung on the ribs instead of on collarbones, elbows locked, and everything started and stopped in the same picture |
 | "from above it's a triangle" | the sections of the lower face got narrower, but not shorter |
 | "too big" | 4.5 heads where the game has 3 |
@@ -103,6 +104,7 @@ When the whole is right it gets better by many small things, not by one large on
 - [ ] Neck, shoulders, waist and hips read as one body, also under the clothes
 - [ ] Both feet carry it, or one clearly does; nothing sinks into the floor or floats
 - [ ] In a blow the sharp edge leads, in every picture of it
+- [ ] Standing it breathes, changes the leg it stands on, and has habits that nobody else would have; each is broken off at once ([alive](references/alive.md))
 - [ ] The shoulders go along with the arms and breathe; joints move one after the other; nothing stops dead when the movement changes
 - [ ] Empty hands hang open, and every movement says how far each hand is closed; `audit.py` names nothing but the blows
 - [ ] Hands hold what they hold: fingers round it, thumb across, no gap, no arm through a shield

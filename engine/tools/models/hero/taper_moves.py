@@ -18,18 +18,38 @@ def keys(rows, how=soft):
     return through(rows, how, lambda p: hero_pose(taper, worn(taper, p)))
 
 
+def bump(t, start, end):
+    """0, up to 1 and 0 again between two moments."""
+    return math.sin(math.pi * min(max((t - start) / (end - start), 0), 1))
+
+
+def leaves(t, start, end, back, home):
+    """0, from `start` to `end` up to 1, and from `back` to `home` down to 0."""
+    return soft(min(max((t - start) / (end - start), 0), 1)) - soft(min(max((t - back) / (home - back), 0), 1))
+
+
+# Her weight on the other leg: hips over that, the shoulders against them, the free knee comes in
+SHIFTED = dict(REST, hips=(1.0, .1, -.75), below=(-8, -3, 12), above=(6, -6, -11), head=(-3, -13, 9), feet=((2.0, .5, 0), (-2.7, -1.7, 0)), toes=((.62, -1, 0), (-.50, -1, 0)), knees=((.35, -1, 0), (-.15, -1, 0)), wind=(-1.2, 1.5, .7))
+
+
 def idle(t):
-    """She breathes, shifts her weight a little and looks up once."""
-    b, slow = math.sin(two * t * 2), math.sin(two * t)
-    p = dict(REST)
-    x, y, z = REST['hips']
-    p['hips'] = (x + .10 * slow, y, z - .05 + .06 * b)
-    p['above'] = (REST['above'][0] + 1.6 * slow, REST['above'][1] - 2.2 * b, REST['above'][2] + 1.2 * slow)
-    p['head'] = (REST['head'][0] - 3 * slow, REST['head'][1] + 1.4 * b - 1.5 * slow, REST['head'][2] - 1.0 * slow)
-    at, *how = REST['right']
-    p['right'] = ((at[0] - .12 * b, at[1] + .22 * slow, at[2] + .30 * b), *how)
-    p['shrug'] = {-1: (5.0 * b - .6, 3.0 * b + 3.0 * slow), 1: (4.2 * b - .4, 2.4 * b - 3.0 * slow)}
-    p['wind'] = (.25 * slow, .3 + .25 * b, .1 * b)
+    """She breathes six times, changes the leg that she stands on, looks round once, and settles again. Nobody stands still for ten seconds."""
+    b, late = math.sin(two * t * 6), math.sin(two * t * 6 - .9)
+    there = leaves(t, .30, .37, .78, .86)
+    p = mix(REST, SHIFTED, there)
+    x, y, z = p['hips']
+    step, home = bump(t, .295, .365), bump(t, .775, .85)  # the foot that is free lifts and is set down elsewhere, and the hips dip between the two
+    p['hips'] = (x, y, z - .05 + .10 * b - .45 * (step + home))
+    (lx, ly, lz), (rx, ry, rz) = p['feet']
+    p['feet'] = (lx, ly, lz + .75 * step), (rx, ry, rz + .75 * home)
+    looks = leaves(t, .50, .55, .64, .70)
+    p['above'] = (p['above'][0] - 6 * looks, p['above'][1] - 3.2 * b, p['above'][2])
+    p['head'] = (p['head'][0] - 20 * looks, p['head'][1] + 2.0 * late, p['head'][2] + 3 * looks)
+    at, *how = p['right']
+    p['right'] = ((at[0] - .15 * b + .5 * there, at[1] + .2 * there, at[2] + .42 * b + .15 * there), *how)
+    p['shrug'] = {-1: (6.5 * b - .6, 3.4 * b), 1: (5.4 * b - .4, 2.6 * b)}
+    p['wind'] = tuple(w * .16 + q for w, q in zip(p['wind'], (.9 * (step - home), .25 + .25 * late, .1 * late)))
+    p['wick'] = (1.4 * (step - home) - 1.6 * bump(t, .52, .66), .3 * late, .2 * late)
     return p
 
 
@@ -355,8 +375,16 @@ BOUNCES = dict(LIES, shrug={-1: (8, -4), 1: (8, -4)}, loose=dict(right=1.0, left
 TIPS = dict(mix(KNEELS, SITS, .45), hips=(0, 1.0, -4.6), feet=((3.5, .4, .6), (-3.4, .6, .6)), toes=((.6, -.8, -.1), (-.6, -.8, -.1)), knees=((.8, -1, .5), (-.8, -1, .5)))  # the feet come out from under her at her sides
 REACHES = dict(LIES, fingers={-1: 0, 1: .3}, shrug={-1: (8, 16), 1: (6, -8)}, loose=dict(right=1.0, left=1.0), right=((-3.4, -3.6, 6.4), (.1, -.6, .8), (-.8, .1, .3), (-1, .1, .3)), head=(-10, 4, 6))  # once more, and then the hand falls
 # The game has three pictures for it, and the last one stays from two thirds on: from there the time goes on by itself (kSettles, forty steps).
-dead = keys(((0, dict(swoon(0), turned=0)), (.26, mix(swoon(0), KNEELS, .5), straight), (.56, KNEELS, fast_in), (.74, dict(KNEELS, hips=(0, .9, -5.3), above=(8, -12, 8), head=(-10, -30, -14))), (.775, TIPS), (.81, SITS), (.845, LIES, fast_in), (.875, BOUNCES, fast_out), (.905, LIES, fast_in),
+falls = keys(((0, dict(swoon(0), turned=0)), (.26, mix(swoon(0), KNEELS, .5), straight), (.56, KNEELS, fast_in), (.74, dict(KNEELS, hips=(0, .9, -5.3), above=(8, -12, 8), head=(-10, -30, -14))), (.775, TIPS), (.81, SITS), (.845, LIES, fast_in), (.875, BOUNCES, fast_out), (.905, LIES, fast_in),
              (.945, REACHES), (.965, REACHES), (1, LIES, fast_in)))
+
+
+def dead(t):
+    """She falls on her coat and her hat, not into the floor: both have to lie under her."""
+    p, under = falls(t), 1.0 * leaves(t, .72, .77, 2, 3)
+    x, y, z = p['hips']
+    return dict(p, hips=(x, y, z + under), head=(p['head'][0], p['head'][1] + 5 * leaves(t, .84, .87, 2, 3), p['head'][2]))
+
 
 
 def fall(t):
@@ -410,6 +438,88 @@ def stairs(t):
 steps = lambda rounds: lambda t: stairs(t * rounds % 1)
 
 
+# Small habits for when nobody gives her anything to do: hero_motion.cpp plays one now and then, and whatever happens breaks it off. Each of them is hers and nobody else's. `faces`: from which moment on her
+# right eye, her left one and her mouth show what (hero_face.h), as the game has her.
+
+# Her light hangs behind her hat, so she has never seen it. She turns after it like a dog after its tail, one way, the other way, quickly once more, and gives up.
+def looks_behind(s, much=1.0):
+    return dict(REST, hips=(-.6 + .5 * s, .1, -.8), below=(14 + 18 * s * much, 0, -6), above=(50 * s * much, 2, 5 * s), head=(47 * s * much, -12, -9 * s), right=('worn', (-5.0, -.9 + .8 * s, 14.9), (.10, -1, -.10), (-.35, .02, -1), (-1, .9, -.1)),
+                shrug={-1: (3, 6 * s), 1: (0, -4 * s)}, loose=dict(right=1.0, left=0.0), wind=(-2.2 * s * much, .6, .5))
+
+
+NOTICES = dict(REST, hips=(-.9, .1, -.5), above=(-10, -9, 10), head=(4, -22, 12), shrug={-1: (4, 0), 1: (4, 0)})
+GIVES_UP = dict(REST, hips=(-.6, .1, -.6), below=(8, -2, -8), above=(-4, -8, 6), head=(-6, -16, 15), shrug={-1: (17, 4), 1: (17, 4)}, right=((-6.6, -2.4, 9.6), (.3, -.8, .4), (-.9, -.2, .1), (-.8, 1, -.5)), fingers={-1: -.2}, loose=dict(right=.4, left=0.0))
+seeks_light = keys(((0, REST), (.09, NOTICES), (.13, NOTICES), (.25, looks_behind(-1)), (.29, looks_behind(-1, 1.10)), (.37, looks_behind(-1, .92)), (.49, looks_behind(1)), (.53, looks_behind(1, 1.10)), (.60, looks_behind(1, .92)),
+                    (.69, looks_behind(-1, 1.12)), (.78, looks_behind(1, 1.0)), (.86, GIVES_UP), (.92, GIVES_UP), (1, REST)))
+
+
+def after_light(t):
+    p, before = seeks_light(t), seeks_light(max(t - .02, 0))
+    whole = lambda q: q['above'][0] + q['head'][0]
+    quick = whole(p) - whole(before)  # what hangs on the hat comes after it
+    x, y, z = p['hips']
+    return dict(p, hips=(x, y, z - .035 * abs(quick)), wick=(-.16 * quick, .05 * abs(quick), .06 * abs(quick)))
+
+
+# She holds her blade up beside her face, one eye shut, and looks along it, as who grinds knives does, and turns it so that the light runs over it.
+def upright(turned, high=0.0, near=0.0):
+    a = math.radians(turned)
+    return dict(REST, hips=(-.9, .1, -.75), below=(6, -2, -12), above=(-9, -5, 10), head=(-3 - near * .6, -15 + near / 2, 9 + near), shrug={-1: (4, 12), 1: (0, -4)}, right=((-4.3, -5.3, 12.6 + high), (-.16, -.24, .96), (math.sin(a), -math.cos(a), 0), (-1, .5, -.6)),
+                left='grip', knife='hand', fingers={-1: 1}, wind=(.4, .8, .3))
+
+
+HALF_OUT = at_home(SEEKS, 6.4, *LAID)
+tries_edge = keys(((0, numbers(REST)), (.09, dict(IN, knife='hip')), (.091, IN), (.13, IN), (.20, HALF_OUT, fast_out), (.29, numbers(upright(20))), (.35, numbers(upright(26, .1, 4))), (.44, numbers(upright(-42, .3, 8))), (.54, numbers(upright(66, .5, 10))), (.62, numbers(upright(30, .4, 4))),
+                   (.68, numbers(upright(24, .1))), (.79, HALF_OUT), (.87, IN, fast_in), (.91, IN), (.911, dict(IN, knife='hip')), (1, CALM)))
+
+# A yawn from her heels to her finger tips, then all of it drops, and she shakes her head awake
+GATHERS = dict(REST, hips=(-.2, .3, -1.7), below=(4, 9, -3), above=(-2, 17, 3), head=(2, -6, 0), shrug={-1: (8, 16), 1: (8, 16)}, fingers={-1: .8, 1: .8}, loose=dict(right=0.0, left=0.0), right=((-3.0, -4.8, 12.6), (.2, -.3, .9), (.7, -.7, .1), (-1, .5, -.8)), left=((3.0, -4.8, 12.6), (-.2, -.3, .9), (-.7, -.7, .1), (1, .5, -.8)))
+REACHES_UP = dict(REST, hips=(.2, -.8, .55), below=(0, -7, 2), above=(3, -20, -3), head=(-3, -5, 6), feet=((1.9, -.9, 1.1), (-1.9, .7, 1.1)), toes=((.3, -1, -.75), (-.3, -1, -.75)), knees=((.2, -1, 0), (-.2, -1, 0)), shrug={-1: (17, -4), 1: (17, -4)}, fingers={-1: -.2, 1: .9}, loose=dict(right=0.0, left=0.0),
+                  right=((-6.7, .2, 18.0), (.3, -.7, .5), (-.5, .1, .85), (-1, .4, -.5)), left=((6.5, .5, 17.4), (-.3, -.7, .5), (.5, .1, .85), (1, .4, -.5)), wind=(0, -.8, .4), wick=(0, -.8, .4))
+DROPS = dict(REST, hips=(-.2, .3, -2.1), below=(4, 13, -4), above=(-4, 27, 5), head=(2, -14, -5), shrug={-1: (-9, 14), 1: (-9, 14)}, fingers={-1: .1, 1: .1}, loose=dict(right=1.0, left=1.0), right=((-4.7, -3.4, 6.2), (.2, -1, 0), (-.1, 0, -1), (-1, .8, .1)), left=((4.7, -3.4, 6.2), (-.2, -1, 0), (.1, 0, -1), (1, .8, .1)),
+             wind=(0, 1.6, .8), wick=(0, 1.6, 1.2))
+yawns_so = keys(((0, REST), (.13, GATHERS), (.28, REACHES_UP, soft), (.40, dict(REACHES_UP, hips=(-.1, -1.0, .7), above=(-3, -24, 3), head=(3, -7, -4))), (.55, REACHES_UP), (.655, DROPS, fast_in), (.75, dict(DROPS, hips=(-.3, .3, -1.7), above=(-5, 21, 5))), (1, REST)))
+
+
+def yawns(t):
+    p, k = yawns_so(t), min(max((t - .70) / .22, 0), 1)
+    shakes = 24 * math.sin(two * 2 * k) * (1 - .45 * k) * (0 < k < 1)
+    trembles = .10 * math.sin(two * 26 * t) * leaves(t, .28, .33, .52, .56)
+    x, y, z = p['hips']
+    return dict(p, hips=(x + trembles, y, z), head=(p['head'][0] + shakes, *p['head'][1:]), wick=(p.get('wick', (0, 0, 0))[0] - .09 * shakes, *p.get('wick', (0, 0, 0))[1:]))
+
+
+# Well? A fist on her hip, all her weight on one leg, and the toes of the other boot say what she thinks of waiting.
+WAITS = dict(SHIFTED, hips=(1.7, .3, -1.0), below=(-16, -5, 18), above=(-4, -11, -15), head=(8, -15, 14), feet=((1.9, .7, 0), (-3.5, -4.1, 0)), toes=((.62, -1, 0), (-.55, -1, 0)), knees=((.35, -1, 0), (-.25, -1, .1)), shrug={-1: (8, -12), 1: (0, 0)}, fingers={-1: .72}, loose=dict(right=0.0, left=0.0),
+             right=palm(-1, (-3.3, -.7, 10.6), (1, .2, .1), (.45, -.8, -.4), (-1, .25, .25)))
+SIGHS = dict(WAITS, hips=(1.2, .1, -.5), above=(2, -15, -10), head=(-10, -10, -10), shrug={-1: (13, -4), 1: (11, -2)})
+SINKS = dict(REST, hips=(-.6, .1, -1.1), above=(-8, 1, 9), head=(6, -9, -6), shrug={-1: (-8, 6), 1: (-7, 4)})
+waits_so = keys(((0, REST), (.13, WAITS), (.42, dict(WAITS, above=(4, -7, -12), head=(-20, -13, 6))), (.52, dict(WAITS, above=(4, -7, -12), head=(-22, -13, 6))), (.62, WAITS), (.76, WAITS), (.84, SIGHS), (.92, SINKS), (1, REST)))
+
+
+def waits(t):
+    p, k = waits_so(t), min(max((t - .20) / .54, 0), .9999) * 7
+    part = k % 1 if .20 < t < .74 and int(k) != 3 else 0  # after the third one she gives him a last chance
+    up = soft(min(part / .5, 1)) if part < .62 else max(1 - (part - .62) / .2, 0)
+    left, (x, y, z) = p['toes']
+    return dict(p, toes=(left, (x, y, z + 1.05 * up)), head=(p['head'][0], p['head'][1] - 3.0 * up, p['head'][2]), wick=(0, .6 * up, .5 * up))
+
+
+# Somebody is near who means her harm: low, sideways, her hand already on the grip and the blade a thumb's width out. Her blow begins from there.
+def wary(t):
+    a, b = math.sin(two * t), math.sin(two * 2 * t)
+    p = dict(REST, hips=(.5 + .45 * a, -.2, -2.0 + .12 * b), below=(27, 9, 2 + 1.5 * a), above=(47, 17, -5 + 1.5 * a), head=(-43, -29, 3 - 1.5 * a), feet=((2.6, 2.9, 0), (-1.8, -3.5, 0)), toes=((.75, -.8, 0), (-.12, -1, 0)), knees=((.6, -.8, 0), (-.15, -1, .1)),
+             shrug={-1: (3 + 1.5 * b, 14), 1: (0, -6)}, wind=(-.8, 1.2 + .3 * b, .4), wick=(-.5 * a, .8, .3))
+    return at_home(p, .55, (.40, .82, -.41), (-.82, .40, 0), (-.8, -.5, .3))
+
+
+# Hardly a heart left: bent, a hand on each knee, and her breath goes hard. She still looks up.
+def weary(t):
+    b, late = math.sin(two * t * 2), math.sin(two * t * 2 - 1.0)
+    return dict(REST, hips=(-.5 + .15 * math.sin(two * t), .9, -2.1 + .16 * b), below=(5, 17, -4), above=(-4, 31 - 4.5 * b, 5), head=(2, -37 + 4.0 * late, -5), feet=((2.5, -1.5, 0), (-2.4, .5, 0)), toes=((.5, -1, 0), (-.5, -1, 0)), knees=((.5, -1, 0), (-.5, -1, 0)),
+                shrug={-1: (7 + 6 * b, 8), 1: (7 + 6 * b, 8)}, loose=dict(right=0.0, left=0.0), fingers={-1: .35, 1: .35}, right=palm(-1, (-3.0, -4.0, 6.0), (.2, .5, -1), (.5, -.7, -.5), (-1, .4, .1)), left=palm(1, (3.0, -5.2, 6.0), (-.2, .5, -1), (-.5, -.7, -.5), (1, .4, .1)), wind=(0, .9 + .3 * late, .4), wick=(0, .8 + .4 * late, .5))
+
+
 # How the arm with her shield is held: the game takes only that arm from these two. Ahead of her, and to her side while the blade is out
 # The back of her hand looks where the shield does, so her fist stays behind it.
 GUARD = dict(REST, fingers={1: .95}, left=('worn', (1.5, -4.3, 17.0), (-.43, .57, .70), (-.80, -.60, 0), (1, .6, -.5)))
@@ -417,7 +527,13 @@ GUARD_SIDE = dict(REST, fingers={1: .95}, left=('worn', (4.4, -2.6, 17.2), (-.69
 
 # ahead: pixels in a second that she goes in it. look: how far she may turn her face to who plays (0 to 1; the hat would hide it from the side).
 MOVES = {
-    'stand': dict(pose=idle, seconds=3.2, loop=True),
+    'stand': dict(pose=idle, seconds=9.6, loop=True),
+    'habit_light': dict(pose=after_light, seconds=3.7, look=.15, faces=((0, 'open', 'open', 'small'), (.08, 'raised', 'open', 'oh'), (.20, 'right', 'right', 'oh'), (.40, 'left', 'left', 'oh'), (.62, 'firm', 'firm', 'pressed'), (.83, 'half', 'half', 'small'), (.93, 'open', 'glad', 'smirk'))),
+    'habit_edge': dict(pose=tries_edge, seconds=4.4, look=.5, faces=((0, 'open', 'open', 'smile'), (.10, 'half', 'half', 'small'), (.29, 'shut', 'left', 'pressed'), (.40, 'shut', 'squint', 'tongue'), (.60, 'open', 'raised', 'small'), (.68, 'open', 'open', 'smirk'))),
+    'habit_yawn': dict(pose=yawns, seconds=3.6, look=.7, faces=((0, 'half', 'half', 'small'), (.13, 'shut', 'half', 'oh'), (.24, 'shut', 'shut', 'shout'), (.52, 'hurt', 'shut', 'oh'), (.64, 'half', 'half', 'small'), (.72, 'shut', 'shut', 'pressed'), (.90, 'wide', 'wide', 'small'), (.97, 'open', 'open', 'smile'))),
+    'habit_wait': dict(pose=waits, seconds=3.9, look=1, faces=((0, 'open', 'open', 'small'), (.10, 'squint', 'raised', 'pressed'), (.36, 'right', 'right', 'pressed'), (.56, 'raised', 'squint', 'small'), (.77, 'half', 'half', 'oh'), (.90, 'half', 'open', 'smirk'))),
+    'wary': dict(pose=wary, seconds=1.7, loop=True, look=.8),
+    'weary': dict(pose=weary, seconds=2.6, loop=True),
     'walk': dict(pose=run, seconds=.32, loop=True, ahead=90),
     'blow': dict(pose=led(blow, 14), seconds=14 / 60),
     'blow_right': dict(pose=led(blow_right, 14), seconds=14 / 60),

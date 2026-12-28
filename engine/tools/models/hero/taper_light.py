@@ -21,8 +21,8 @@ from ways import unit, vec
 BAND, LIPS = (68, .315, .695, 7, 7), (35, .070, .255, 7, 4)
 AXIS = .02  # so far behind the middle of the head stands the line that the masks go around
 # What changes its colour with what she has got: her coat with each tunic after the first, her glove with each pair of gloves. `of`: these colours of the master.
-DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((112, 104, 190), (148, 36, 46), (204, 150, 52))),
-        dict(of=('glove', 'glove2'), base='glove', to=((128, 74, 46), (158, 154, 168), (214, 160, 56)))]
+DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((112, 88, 206), (172, 28, 44), (222, 158, 40))),
+        dict(of=('glove', 'glove2'), base='glove', to=((52, 104, 96), (158, 154, 168), (214, 160, 56)))]
 
 
 def boot(side):

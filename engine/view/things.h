@@ -339,7 +339,7 @@ private:
     const Known known_;
     const SwitchRing low_walls_;
     const ArcadeScenes& games_;           // on the screens of the arcade
-    int link_ = -1, sword_ = -1, cane_ = -1, hookshot_ = -1, boomerang_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
+    int link_ = -1, sword_ = -1, cane_ = -1, hookshot_ = -1, boomerang_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, talk_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
         house_door_ = -1, turn_ = -1, pot_ = -1, floor_switch_ = -1, waterfall_ = -1, charger_ = -1;
     int across_[2] = {}, forward_ = -1;   // the sprites of a cart that rolls to the left, to the right and to the front,
     int turns_[kCartTurns] = {};          // those of a cart at a switch,

@@ -505,6 +505,7 @@ HeroMoment Things::moment_of(Instance& hero) {
     moment.gear.is_lit = is_lit_;
     moment.is_hidden = read_whole(hero.find(known_.cape), 0) != 0;
     moment.dies = death_ >= 0 && world_.first(death_);
+    moment.listens = talk_ >= 0 && world_.first(talk_);
     moment.sits = read(hero, known_.up) > 0 && read(hero, known_.sits) > 0;
     if (InDoorway::is_one(moment.act)) moment.turned = InDoorway::of(moment, AllAround::is_on()).turned;
     if (on_stair_ != 0) {

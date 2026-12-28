@@ -240,6 +240,11 @@ bool HeroBody::read(Bytes file, std::string& error) {
         movement.loops = read_number(field(more, "loop"), 0) > 0.5;
         movement.ahead = static_cast<float>(read_number(field(more, "ahead"), 0));
         movement.looks = static_cast<float>(read_number(field(more, "look"), 1));
+        const Value* const faces = field(more, "faces");
+        for (int k = 0; k < read_length(faces); k++) {
+            const Value* const face = read_item(faces, k);
+            movement.faces.push_back({static_cast<float>(read_number(read_item(face, 0), 0)), text_of(read_item(face, 1)), text_of(read_item(face, 2)), text_of(read_item(face, 3))});
+        }
         for (int k = 0; k < read_length(channels); k++) {
             const Value* const target = field(read_item(channels, k), "target");
             const Value* const sampler = read_item(samplers, read_whole(field(read_item(channels, k), "sampler"), -1));
@@ -255,6 +260,9 @@ bool HeroBody::read(Bytes file, std::string& error) {
                 return fails("a movement is not as it should be");
             movement.moments = static_cast<int>(times.size());
             movement.seconds = times.back();
+            if (movement.when.empty()) {
+                for (const float time : times) movement.when.push_back(movement.seconds > 0 ? time / movement.seconds : 0);
+            }
             movement.tracks.push_back(std::move(track));
         }
         movements.push_back(std::move(movement));
@@ -279,11 +287,21 @@ HeroPose HeroBody::at_rest() const {
     return pose;
 }
 
+const HeroBody::Movement::Shown* HeroBody::Movement::face(float part) const {
+    const Shown* now = nullptr;
+    for (const Shown& one : faces) {
+        if (one.from <= part) now = &one;
+    }
+    return now;
+}
+
 void HeroBody::pose(const Movement& movement, float part, HeroPose& to) const {
     to = at_rest();
-    const float moment = std::clamp(part, 0.0f, 1.0f) * static_cast<float>(movement.moments - 1);
-    const size_t first = std::min(static_cast<size_t>(moment), static_cast<size_t>(std::max(movement.moments - 2, 0))), second = std::min(first + 1, static_cast<size_t>(movement.moments - 1));
-    const float rest = moment - static_cast<float>(first);
+    if (movement.when.empty()) return;
+    const float moment = std::clamp(part, 0.0f, 1.0f);
+    const auto after = std::upper_bound(movement.when.begin(), movement.when.end() - 1, moment);
+    const size_t second = static_cast<size_t>(after - movement.when.begin()), first = second > 0 ? second - 1 : 0;
+    const float far = movement.when[second] - movement.when[first], rest = far > 0 ? std::min((moment - movement.when[first]) / far, 1.0f) : 0;
     for (const Movement::Track& track : movement.tracks) {
         HeroPose::Bone& bone = to.bones[static_cast<size_t>(track.bone)];
         const float* const numbers = track.numbers.data();

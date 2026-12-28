@@ -53,7 +53,15 @@ public:
         float ahead = 0;     // so far he goes in one round of it, 0 for one that he does not go in
         float looks = 1;     // how far he may turn his face to who plays, from 0 to 1
         bool loops = false;
-        int moments = 0;     // that it knows, at equal distances from the first to the last
+        int moments = 0;     // that it knows,
+        std::vector<float> when;  // and which ones, from 0 to 1. The quicker he is, the closer they are.
+        // What his face shows in it from a moment on (hero_face.h), if it says so
+        struct Shown {
+            float from = 0;
+            std::string right, left, mouth;
+        };
+        std::vector<Shown> faces;
+        const Shown* face(float part) const;  // or nullptr
         struct Track {
             int bone;
             enum What : uint8_t { kTurn, kAt, kSize } what;

@@ -23,11 +23,11 @@ MATTERS = {
     **taper_gear.MATTERS,
     'lip line': (104, 40, 40), 'teeth': (250, 240, 224), 'mouth': (96, 26, 34), 'tongue in mouth': (216, 94, 84),
     'skin': (184, 118, 80), 'shade': (130, 74, 56), 'shade2': (142, 84, 60), 'blush': (196, 112, 82), 'lip': (188, 88, 74), 'white': (250, 244, 230), 'iris': (246, 178, 44), 'iris dark': (164, 84, 22), 'iris light': (255, 216, 112), 'sheen': (226, 164, 122), 'pupil': (22, 16, 20), 'glint': (255, 255, 250, 0, 1), 'spark': (255, 178, 70, 0, 1), 'scar': (216, 152, 118), 'brow': (36, 26, 32), 'line': (24, 16, 20),
-    'hair': (46, 38, 56), 'hair2': (60, 50, 74), 'hair3': (36, 29, 44), 'hair light': (92, 79, 114), 'streak': (232, 226, 218), 'hat': (232, 219, 186), 'pan': (186, 164, 124), 'under': (120, 82, 76), 'under2': (158, 110, 86), 'char': (50, 38, 38), 'scorch': (166, 128, 88), 'seam': (204, 188, 152), 'wax2': (188, 132, 70), 'binding': (122, 88, 62), 'hole': (26, 20, 24), 'dull': (134, 144, 160, 0.8), 'warm': (255, 208, 120, 0, 1), 'deep': (92, 100, 116, 0.8), 'straw': (190, 172, 146, 0.8), 'burnt': (116, 122, 158, 0.8), 'gold': (250, 206, 126, 0.6), 'gold2': (214, 188, 150, 0.8), 'tin': (150, 156, 160, 0.7), 'ember': (255, 128, 38, 0, 1), 'band': (214, 98, 34),
-    'wax': (238, 194, 112), 'coat': (70, 82, 122), 'coat2': (52, 60, 94), 'coat3': (92, 106, 150), 'mended': (98, 104, 128), 'stitch2': (122, 138, 184), 'lining': (232, 104, 30), 'lining2': (178, 72, 24), 'trousers': (80, 67, 90), 'trousers2': (48, 38, 56), 'boots': (104, 66, 46), 'cuff': (154, 106, 66), 'sole': (50, 38, 38), 'welt': (206, 166, 110), 'tongue': (62, 40, 34), 'lace': (240, 208, 142), 'stitch': (214, 180, 128),
-    'glove': (170, 118, 70), 'glove2': (112, 72, 44), 'brass2': (166, 114, 52), 'belt': (92, 58, 40), 'brass': (214, 164, 76, 0.7), 'iron': (84, 86, 96, 0.5), 'steel': (176, 186, 198, 0.9), 'edge': (232, 238, 244, 0.9), 'grip': (196, 178, 140),
+    'hair': (46, 38, 56), 'hair2': (60, 50, 74), 'hair3': (36, 29, 44), 'hair light': (92, 79, 114), 'streak': (232, 226, 218), 'hat': (243, 230, 192), 'pan': (208, 182, 134), 'under': (120, 82, 76), 'under2': (158, 110, 86), 'char': (50, 38, 38), 'scorch': (166, 128, 88), 'seam': (204, 188, 152), 'wax2': (188, 132, 70), 'binding': (224, 88, 20), 'hole': (26, 20, 24), 'dull': (134, 144, 160, 0.8), 'warm': (255, 208, 120, 0, 1), 'deep': (92, 100, 116, 0.8), 'straw': (190, 172, 146, 0.8), 'burnt': (116, 122, 158, 0.8), 'gold': (250, 206, 126, 0.6), 'gold2': (214, 188, 150, 0.8), 'tin': (150, 156, 160, 0.7), 'ember': (255, 128, 38, 0, 1), 'band': (240, 98, 18),
+    'wax': (238, 194, 112), 'coat': (46, 88, 176), 'coat2': (34, 58, 126), 'coat3': (82, 130, 220), 'mended': (92, 116, 172), 'stitch2': (142, 174, 232), 'lining': (246, 106, 18), 'lining2': (194, 72, 18), 'trousers': (68, 52, 94), 'trousers2': (42, 32, 60), 'boots': (76, 44, 32), 'cuff': (100, 60, 40), 'sole': (50, 38, 38), 'welt': (156, 114, 72), 'tongue': (62, 40, 34), 'lace': (240, 208, 142), 'stitch': (214, 180, 128),
+    'glove': (166, 58, 34), 'glove2': (108, 38, 28), 'brass2': (166, 114, 52), 'belt': (92, 58, 40), 'brass': (214, 164, 76, 0.7), 'iron': (84, 86, 96, 0.5), 'steel': (176, 186, 198, 0.9), 'edge': (232, 238, 244, 0.9), 'grip': (196, 178, 140),
     'mirror': (188, 158, 116, 0.6), 'glow': (244, 186, 98, 0.5), 'solder': (128, 98, 72), 'soot': (92, 74, 66), 'recess': (56, 38, 38),
-    'flame': (255, 226, 120, 0, 1), 'glass': (255, 176, 66, 0, 1), 'pouch': (124, 82, 52), 'shirt': (222, 208, 182), 'shirt2': (238, 228, 206), 'linen': (206, 192, 166)}
+    'flame': (255, 226, 120, 0, 1), 'glass': (255, 176, 66, 0, 1), 'pouch': (124, 82, 52), 'shirt': (238, 228, 206), 'shirt2': (248, 240, 222), 'linen': (206, 192, 166)}
 
 STANDS = dict(hips=(-1.0, .1, -.70), below=(14, -3, -14), above=(-12, -7, 13), head=(8, -13, -8), feet=((2.6, -2.1, 0), (-2.2, .9, 0)), toes=((.50, -1, 0), (-.62, -1, 0)), knees=((.45, -1, 0), (-.35, -1, 0)),
               wind=(1.6, 1.7, .9), plait=((.4, 3.0, 14.4), (-.6, 4.4, 11.8), (-1.2, 4.6, 8.8), (-1.0, 5.4, 6.2), (-2.6, 6.8, 4.6), (-4.2, 8.0, 5.0)), shield=(.66, -.74, .12), locks=(0, 0, 0),
@@ -149,8 +149,8 @@ def hat(cut, w, wind=(0, 0, 0)):
     cut.later.append((cut.part, made_crown))
     # Her wick is the band. What is left over hangs down behind and glows.
     cut.begin('wick')
-    winds = 4.45
-    line = [there(172 + 360 * k, 3.63, 1.28 - .36 * k) for k in np.linspace(0, winds, 200)]
+    winds = 6.0
+    line = [there(172 + 360 * k, 3.63, 1.84 - .36 * k) for k in np.linspace(0, winds, 260)]
     cut.tube(line, .215, 'band', 8)
     cut.begin('wick end')
     blow = ways.T @ np.asarray(wind, float)
@@ -221,7 +221,7 @@ def tail(cut, w, turned, wind, long=8.8):
 
 
 def lapel(cut, w, turned, form, half):
-    """What is turned back of the coat: its loud lining, wide at the chest, with a point and a notch, standing off a little. `half`: how much the coat opens for each unit of height."""
+    """What is turned back of the coat, wide at the chest, with a point and a notch, standing off a little, bound in its loud lining. All of it in that colour made her chest one with her skin from far away. `half`: how much the coat opens for each unit of height."""
     chest, place = w.ways(18.0), lambda x, z: w.wear(vec(0, -1.0, 16.2)) + w.ways(18.0) @ vec(x, 0, z)
     into = chest @ unit(vec(-turned * .34, 1, -.10))
     high = np.concatenate([np.linspace(.0, 2.62, 17), np.linspace(2.70, 4.0, 8)])
@@ -240,7 +240,7 @@ def lapel(cut, w, turned, form, half):
         grid[i] = on[good[np.abs(np.arange(10)[:, None] - good).argmin(axis=1)]] - into * lift[:, None]
     grid = grid[::-1] if turned > 0 else grid[::-1, ::-1]  # from above, to the right
     cut.begin('lapels')
-    cut.cloth(grid, .15, lambda i, j: 'lining2' if j == (7 if turned > 0 else 1) else 'lining', 'lining', 'lining')
+    cut.cloth(grid, .15, lambda i, j: 'lining' if (j if turned > 0 else 8 - j) >= 7 else 'coat3', 'lining', 'lining')
     edge = [place(turned * (z * half + .10 + much), z + .1 * min(z / 2.6, 1)) for z, much in zip(high[1:17:2], wide[1:17:2])]
     stroke(cut, 'lapel shade', form, edge, into, (.02, .10, .13, .10), 'coat2', .02, 16, reach=9)
 
@@ -420,7 +420,7 @@ def build(pose='rest'):
     chest = w.frames[-1]
     spine = np.array(w.places)
     head_and_hat(cut, w, p, pose)
-    # Neck and shoulders are free. A shirt, and over it a coat whose sleeves she has torn off, because they caught fire once too often. Its lapels show the lining.
+    # Neck and shoulders are free. A shirt, and over it a coat whose sleeves she has torn off, because they caught fire once too often. Its lapels are bound in the lining.
     trunk, two = w.trunk(), (1, -1)
     place = lambda x, y, z: w.wear(vec(x, y, z))
     arms = {s: w.arm(s) for s in two}

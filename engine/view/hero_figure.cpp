@@ -176,7 +176,7 @@ void HeroFigure::close() {
 
 void HeroFigure::step(const HeroMoment& moment, int passed) {
     motion_.step(body_, moment, passed);
-    feels_.step(moment, aside_, passed);
+    feels_.step(moment, aside_, passed, &motion_);
     if (moment.act == HeroMoment::kNone) return;
     shown_ = moment;
     const int worn[] = {moment.gear.tunic, moment.gear.gloves + 1};
@@ -194,7 +194,7 @@ HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, con
     const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * kTurns * steep / 2, around), lift = kLifts * (std::cos(around) > 0 ? 1 : std::abs(std::sin(around))) * steep / 2;
     const auto part = [](double number) { return static_cast<float>(number); };
     aside_ = -half * 360 / kPi;
-    const double after = half + feels_.turned() * kPi / 360, leans = feels_.tilted() * kPi / 360;
+    const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * kPi / 360;
     const Quaternion turn{0, part(std::sin(after)), 0, part(std::cos(after))}, lean{0, 0, part(std::sin(leans)), part(std::cos(leans))}, back{part(-right.x * std::sin(lift)), part(-right.y * std::sin(lift)), part(-right.z * std::sin(lift)), part(std::cos(lift))};
     return {head_, back * turn * lean};
 }
