@@ -1,8 +1,8 @@
 // What there is to know about heroes who share one picture, in the corner of each: who he is, his hearts and magic, the thing in his hand, what he
 // carries, and his sword, clothes and shield. Where the picture has room beside it that is a card as long as what stands on it, and otherwise it stands in the
 // corners of the picture.
-// The first one is on the left with one stone in his colour, the second one on the right with two. The third one and the fourth one stand below them, and then every card is half as high. So
-// it is not the colour alone that says who is who. On a device of his own each of them is on the left, and his friends on the right, one below the other.
+// Each has a line in his colour with as many stones in it as his place says, so it is not the colour alone that says who is who. Two stand to the left and to the right, and of three and four
+// the last ones below them. Then every card is half as high. On a device of his own each of them is on the left, and his friends on the right, one below the other.
 // As soon as each of them has a picture of his own, that has the usual display (NovaStatus.gml). What both show is kept by oRender's `Status`.
 // Functions of oRender, in the moment of the hero whose card it is.
 
@@ -10,9 +10,9 @@
 #macro NovaPartyHeartsSmall 7 // and on a card that is only half as high
 #macro NovaPartyCorner 92     // units that all of it takes in a corner
 
-// `side`, `row`: where it stands, and `rows` how many there are at most on one side
-function NovaPartyStatus_Draw(layout, who, there, rows = 1, side = who mod 2, row = who div 2) {
-    var status = Status, half = status.halves[0];
+// `corner`: where it stands (NovaPartySight_Corner)
+function NovaPartyStatus_Draw(layout, who, there, corner) {
+    var status = Status, half = status.halves[0], side = corner.side, row = corner.row, rows = corner.rows;
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
     status.time = current_time;
     if (there <= 0 || !instance_exists(oHUD)) {
@@ -208,8 +208,8 @@ function NovaPartyStatus_DotOnMap(x, y, who) {
     NovaUI_Fill(x - 1.4, y - 1.4, 2.8, 2.8, NovaPartyLook_Colour(who), 1, 1.4);
 }
 
-// On the large one his head with his stones over it
+// On the large one his head with his stones over it. The middle of the head is 11.5 pixels above y
 function NovaPartyStatus_HeadOnMap(x, y, size, who) {
     NovaUI_Sprite(NovaPartyLook_Head(who), 0, x, y, size, 0.8, c_white, 0.9);
-    NovaPartyStatus_Stones(x, y - 11 * size, who, 1);
+    NovaPartyStatus_Stones(x, y - 18.5 * size - 4.5, who, 1);
 }

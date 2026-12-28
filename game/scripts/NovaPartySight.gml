@@ -104,6 +104,7 @@ function NovaPartySight_Look() {
     if (beyond_party_only() >= 0) return NovaPartySight_LookAlone(sight, beyond_party_only());
     var heroes = NovaPartySight_Ask();
     NovaPartySight_Divide(sight, heroes, NovaPartySight_Group(sight, heroes, passed), last);
+    if (!sight.moves && array_length(beyond_party_left_over()) == 0) NovaPartyMap_Free();
     NovaPartySight_MoveEyes(sight, heroes, passed);
     NovaPartyLight_Share();
     NovaPartyLight_Shine();
@@ -454,21 +455,22 @@ function NovaPartySight_Place(layout) {
     layout.world_y = part.stage[3] / 224;
 }
 
-// Words stand in the middle of his side: that is a half of a picture for several, and on the way from there all of his own. `who` is whose side of a common one it is. If somebody else
-// there speaks as well, his `shares` it: each of them has his upper or lower half of it
-function NovaPartySight_DrawWords(layout, who = -1, shares = false) {
+// Words stand in the middle of his side: that is a half of a picture for several, and on the way from there all of his own. `who` is whose side it is in the picture that `bits` share.
+// If somebody else there speaks as well they share it, and each of them has the upper or the lower half
+function NovaPartySight_DrawWords(layout, who = -1, bits = 0) {
     if (!NovaParty_IsOn() || NovaPartySight_IsHome() || (who >= 0 && NovaPartyScene_IsTold())) return NovaMessage_Draw(layout); // those that are for all of them have all of it
     var left = layout.stage_left, top = layout.stage_top, width = layout.stage_width, height = layout.stage_height, sight = global.NovaSight;
     var part = who < 0 && sight != undefined && sight.moves ? NovaPartySight_PartOf(beyond_party_now()) : undefined;
     if (who >= 0) {
+        var corner = NovaPartySight_Corner(bits, who);
         layout.stage_width = width / 2;
-        layout.stage_left = left + (who mod 2) * width / 2;
-        if (shares) {
+        layout.stage_left = left + corner.side * width / 2;
+        if (NovaPartySight_SpeaksBeside(bits, who)) {
             layout.stage_height = height / 2;
-            layout.stage_top = top + (who div 2) * height / 2;
+            layout.stage_top = top + corner.row * height / 2;
         }
     } else if (part != undefined) {
-        var goes = NovaPartySight_IsShared(part.before) ? 1 - sight.done : 0, side = beyond_party_now() mod 2;
+        var goes = NovaPartySight_IsShared(part.before) ? 1 - sight.done : 0, side = NovaPartySight_Corner(NovaPartySight_IsShared(part.before) ? part.before : part.after, beyond_party_now()).side;
         if (NovaPartySight_IsShared(part.after)) goes = max(goes, sight.done);
         layout.stage_width = layout.world_width * (1 - goes / 2);
         layout.stage_left = layout.world_left + side * layout.world_width * goes / 2;
@@ -484,7 +486,11 @@ function NovaPartySight_DrawWords(layout, who = -1, shares = false) {
 
 // Below all parts, in pixels of the whole window
 function NovaPartySight_Under() {
-    draw_clear_alpha(c_black, 1);
+    var maps = beyond_party_left_over();
+    NovaUI_Begin(0, 0, 1);
+    NovaUI_Fill(0, 0, display_get_gui_width(), display_get_gui_height(), c_black);
+    NovaUI_End();
+    for (var i = 0; i < array_length(maps); i++) NovaPartyMap_Draw(maps[i]);
 }
 
 // In each part, in its own pixels and in the moment of whoever it is drawn for: what stands there for each of those who share it
@@ -493,12 +499,12 @@ function NovaPartySight_OverPart() {
     var sight = global.NovaSight, before = beyond_party_now(), part = NovaPartySight_PartOf(before);
     if (part == undefined || !NovaPartySight_IsShared(part.heroes)) return;
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), who = NovaPartySight_Of(part.heroes), free = 1 - NovaPartySight_Covered();
-    var shown = NovaEnd_Comes() || NovaBench_Runs() || (sight.moves && !part.still) ? 0 : free, rows = NovaPartySight_Rows(part.heroes);
+    var shown = NovaEnd_Comes() || NovaBench_Runs() || (sight.moves && !part.still) ? 0 : free;
     NovaPartySight_Place(layout);
     for (var n = 0; n < array_length(who); n++) {
         beyond_party_turn(who[n]);
         with (oRender) {
-            if (!sight.moves || part.still) NovaPartyStatus_Draw(layout, who[n], shown, rows);
+            if (!sight.moves || part.still) NovaPartyStatus_Draw(layout, who[n], shown, NovaPartySight_Corner(part.heroes, who[n]));
             NovaPartySight_DrawSign(layout, sight, who[n]);
             if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free);
         }
@@ -511,19 +517,24 @@ function NovaPartySight_OverPart() {
             NovaPrompt_DrawAction(layout, scale);
             NovaUI_End();
             if (who[n] != before) NovaAlert_Draw(layout, !instance_exists(oDialogueBox));
-            NovaPartySight_DrawWords(layout, who[n], NovaPartySight_SpeaksBeside(part.heroes, who[n]));
+            NovaPartySight_DrawWords(layout, who[n], part.heroes);
         }
     }
     beyond_party_turn(before);
 }
 
-// How many cards stand below each other on one side of a picture for these
-function NovaPartySight_Rows(bits) { return bits >= 4 ? 2 : 1; }
+// The corner of somebody in a picture that these share: 1 as `side` is the right one, `row` counts from above, and a side has so many `rows`. Two of them stand to the left and to the
+// right, whoever they are. Of three and of four the first and the third are on the left, below each other
+function NovaPartySight_Corner(bits, who) {
+    var mine = NovaPartySight_Of(bits);
+    if (array_length(mine) < 3) return {side: who == mine[0] ? 0 : 1, row: 0, rows: 1};
+    return {side: who mod 2, row: who >= 2 && ((bits >> (who - 2)) & 1) ? 1 : 0, rows: 2};
+}
 
 // Whether somebody else has words on the same side of the picture that these share
 function NovaPartySight_SpeaksBeside(bits, who) {
     var friend = (who + 2) mod 4;
-    if (((bits >> friend) & 1) == 0 || !NovaParty_Has(friend)) return false;
+    if (NovaPartySight_Corner(bits, who).rows < 2 || ((bits >> friend) & 1) == 0 || !NovaParty_Has(friend)) return false;
     var before = beyond_party_turn(friend), speaks = instance_exists(oDialogueBox);
     beyond_party_turn(before);
     return speaks;
@@ -551,7 +562,7 @@ function NovaPartySight_DrawCards(sight, pictures, others, shown) {
         var layout = NovaHUDLayout(place[3], place[4]), who = NovaPartySight_Of(place[0]);
         for (var n = 0; n < array_length(who); n++) if (NovaParty_Has(who[n])) {
             beyond_party_turn(who[n]);
-            with (oRender) NovaPartyStatus_Draw(layout, who[n], shown, NovaPartySight_Rows(place[0]));
+            with (oRender) NovaPartyStatus_Draw(layout, who[n], shown, NovaPartySight_Corner(place[0], who[n]));
         }
         beyond_party_draw_in();
     }
@@ -567,7 +578,7 @@ function NovaPartySight_OverAlone(only) {
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         with (oRender) {
-            NovaPartyStatus_Draw(layout, i, shown, i == only ? 1 : rows, i == only ? 0 : 1, i == only ? 0 : row);
+            NovaPartyStatus_Draw(layout, i, shown, i == only ? {side: 0, row: 0, rows: 1} : {side: 1, row: row, rows: rows});
             if (i != only) row++;
             if (shown > 0 && ((sight.groups[0] >> i) & 1)) NovaPartySight_DrawSign(layout, sight, i, feet[i]);
             if (i == only) NovaPartySight_DrawWaits(layout, sight, shown);
