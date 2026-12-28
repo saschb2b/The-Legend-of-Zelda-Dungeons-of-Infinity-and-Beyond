@@ -32,6 +32,9 @@ function NovaPartyFriends_Begin(hero) {
         NovaBehind = 0;        // so many pixels behind his friend he goes through the door of a boss
         NovaAway = false;      // nobody plays him
         NovaRaises = 0;        // for so many steps he has been helping his friend up (NovaPartyLight.gml)
+        NovaHelps = noone;     // the friend he chose when he pressed, even if somebody else comes nearer
+        NovaHelper = noone;    // who is helping him
+        NovaGlow = 0;          // how much of his crystal shines, also while the light sinks back
         NovaFallen = false;    // he has lost his last heart
         NovaWakes = 0;         // his pendant brings him back in so many steps
         NovaHeart = undefined; // the heart that his friend gives him is on its way: how much of one, for how many steps still, and from where
@@ -46,7 +49,7 @@ function NovaPartyFriends_Begin(hero) {
 
 // His friend goes, and whatever he does only with him is over: from here on he stands on his own feet. Whoever has fallen gets one last heart from him
 function NovaPartyFriends_End(friend, gift) {
-    if (friend.NovaHeart != undefined) HealthAdd(friend.NovaHeart.gift); // it comes back to him
+    if (friend.NovaHeart != undefined && friend.NovaHeart.cost > 0) HealthAdd(friend.NovaHeart.cost); // it comes back to him
     if (ItemHolding == friend) {
         ItemHolding = noone;
         UpdateState(LinkState.Standing);

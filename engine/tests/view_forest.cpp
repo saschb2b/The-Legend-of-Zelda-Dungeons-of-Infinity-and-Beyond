@@ -21,6 +21,7 @@
 #include "view/wood.h"
 #include "view/wood_stock.h"
 #include "view/woods.h"
+#include "view/young_wood.h"
 
 using namespace beyond;
 
@@ -48,6 +49,44 @@ std::vector<Props::Trunk> all_trunks() {
     props.y = tiles.y;
     props.cells = cells.props;
     return PropBuilder::find_trunks(props);
+}
+
+// Grow each one by itself so the next tree cannot fill in for it.
+void test_roots() {
+    int empty = 0, places = 0, over = 0;
+    for (const Props::Trunk& trunk : all_trunks()) {
+        for (bool fine : {false, true}) {
+            Props props;
+            props.width = 8;
+            props.height = 10;
+            props.x = trunk.x - 32;
+            props.y = trunk.y - 63;
+            props.cells.resize(static_cast<size_t>(props.width * props.height * Props::kPlanes));
+            props.trunks.push_back(trunk);
+            PropBuilder builder(props, {true, fine});
+            AllAround::set(true);
+            build_young_wood(builder, props, fine);
+            builder.finish();
+            AllAround::set(false);
+            if (forest_kind_at(trunk.x, trunk.y) == ForestKind::kAncient) {
+                check(props.corners.empty(), "the oldest tree keeps its own roots");
+                continue;
+            }
+            const auto wood = props.between(Props::kOnUpper, -1e6, 1e6, Props::kWood);
+            for (double across = -24; across <= 24; across++) {
+                places++;
+                bool near = false;
+                for (const Corner& corner : props.corners) {
+                    if (corner.z >= 4 && std::hypot(corner.x - trunk.x - across, corner.y - trunk.y + 55) <= 8) near = true;
+                }
+                if (!near) empty++;
+            }
+            over += wood.count > (fine ? 70u : 32u);
+        }
+    }
+    check(places > 5000, "trees of both forest rooms");
+    check_same(empty, 0, "a root or shoot close to every rear stop");
+    check_same(over, 0, "at most 70 faces of wood per tree, 32 in Low");
 }
 
 void test_places() {
@@ -242,6 +281,7 @@ void test_fallen_bough(bool around, bool fine) {
 
 int main() {
     test_places();
+    test_roots();
     test_outlines();
     test_tones();
     test_statures();

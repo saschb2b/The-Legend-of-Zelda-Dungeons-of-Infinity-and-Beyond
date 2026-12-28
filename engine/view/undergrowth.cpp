@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
+#include "view/forest_trees.h"
 #include "view/meadow_builder.h"
 #include "view/own_chance.h"
 #include "view/wood.h"
@@ -187,6 +189,16 @@ void MeadowBuilder::grow_verge(double left, double top) {
 void MeadowBuilder::grow_roots(const Props::Trunk& trunk) {
     const Own own(trunk.x, trunk.y);
     planter_.go_to(Meadow::kOnUpper, 0);
+    // Beneath the crown, only seen from behind the player. Cover the places where the long roots go underground.
+    if (AllAround::is_on() && trunk.of_forest && forest_kind_at(trunk.x, trunk.y) != ForestKind::kAncient) {
+        for (int i = 0; i < 6; i++) {
+            const double side = i % 2 ? 1 : -1;
+            const double x = trunk.x + side * own.between(500 + i, 9, 18);
+            const double y = trunk.y - 14 * (1 + i / 2) + own.between(510 + i, -4, 3);
+            planter_.add_fern(x, y, own.between(520 + i, 9, 15));
+            planter_.add_sprout(x + 2 * side, y + 3, 4, own.between(530 + i, 6, 10));
+        }
+    }
     // The first place from there outwards where no root lies
     const auto beside_roots = [&](double& x, double& y) {
         constexpr double kStep = 1.5, kLow = 0.3;

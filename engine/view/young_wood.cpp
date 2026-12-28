@@ -7,6 +7,7 @@
 #include "view/chance.h"
 #include "view/forest_crowns.h"
 #include "view/forest_trees.h"
+#include "view/leaves.h"
 #include "view/limbs.h"
 #include "view/stature.h"
 #include "view/wood_plans.h"
@@ -46,6 +47,14 @@ public:
     void build() {
         // What is known of the first two rooms. It is beside the way, but does not show one.
         constexpr struct { double x, y; bool is_stump; } kKnown[] = {{792, 1103, false}, {856, 1295, true}};
+        for (const Props::Trunk& trunk : props_.trunks) {
+            if (!trunk.of_forest) continue;
+            const ForestKind kind = forest_kind_at(trunk.x, trunk.y);
+            if (kind == ForestKind::kAncient) continue;
+            at_x_ = static_cast<int>(trunk.x);
+            at_y_ = static_cast<int>(trunk.y);
+            add_roots({trunk.x, trunk.y, trunk.lower ? kLowerFloor : 0}, forest_tree(kind).bark);
+        }
         for (const Pair& pair : find_pairs(props_)) {
             const Vector middle = pair.middle();
             at_x_ = static_cast<int>(std::lround(middle.x)), at_y_ = static_cast<int>(std::lround(middle.y));
@@ -71,6 +80,67 @@ private:
     void finish(const Vector& foot) {
         builder_.add_whole(order_of(foot), leaves_, wood_);
         leaves_.clear(), wood_.clear();
+    }
+
+    // The young leaves lean out from a common stem.
+    void shoot(Leaves& green, Vector at, int seed, double tall) {
+        const int count = fine_ ? 9 : 6;
+        for (int i = 0; i < count; i++) {
+            const Vector way = out_to(360 * own(seed) + 137.5 * i);
+            const double reach = 0.3 + 1.2 * own(seed + 1 + i);
+            Leaves::Leaf leaf;
+            leaf.root = at + way * 0.45;
+            leaf.normal = unit(Vector{0, 0, reach} - way);
+            leaf.down = unit(Vector{0, 0, 1} + way * reach);
+            leaf.long_by = tall * (0.72 + 0.38 * own(seed + 11 + i));
+            leaf.wide = 0.30;
+            leaf.like.form = LeafForm::kPointed;
+            leaf.like.colours = kBushColours;
+            leaf.like.own = own(seed + 21 + i);
+            leaf.like.light = 0.4 + 0.22 * leaf.like.own;
+            leaf.like.flex = 0.12;
+            green.add(leaf);
+        }
+    }
+
+    // A broad root leaves each side of the trunk in one bend and tapers into the turf.
+    // The shoots reach the back of the tree's ground, 55 pixels behind the trunk.
+    void add_roots(const Vector& foot, BarkSort bark) {
+        Leaves green;
+        const double drift = 9 * own(1) - 4.5;
+        const int longest = own(2) < 0.5 ? -1 : 1;
+        for (int side : {-1, 1}) {
+            const int seed = side < 0 ? 20 : 240;
+            const auto at = [&](double x, double back, double high) { return foot + Vector{x * side, -back, high}; };
+            const Vector start = at(3, 2, 5), bend = at(16 + 6 * own(seed), 6 + 4 * own(seed + 1), 2);
+            const Vector end = at(12 + 8 * own(seed + 2), (side == longest ? 36 : 20) + 10 * own(seed + 3), -1.5);
+            Limb root;
+            root.is_on_ground = true;
+            root.bark = bark;
+            root.sides = fine_ ? 5 : 4;
+            root.steps = 1;
+            root.moss = 0.6 + 0.4 * own(seed + 4);
+            root.around = 32 * own(seed + 5);
+            const int steps = fine_ ? 7 : 4;
+            for (int i = 0; i <= steps; i++) {
+                const double t = static_cast<double>(i) / steps, back = 1 - t;
+                const Vector centre = start * (back * back) + bend * (2 * back * t) + end * (t * t);
+                root.bends.push_back({centre, 0.6 + 5.3 * back, 0.78});
+            }
+            add(root);
+            shoot(green, at(17, 33 + 4 * own(seed + 8), 0), seed + 50, 11 + 3 * own(seed + 9));
+            shoot(green, at(17.5, 50 + own(seed + 6), 0), seed + 90, 9 + 3 * own(seed + 7));
+            shoot(green, at(8, 48 + 2 * own(seed + 10), 0), seed + 130, 10 + 3 * own(seed + 11));
+        }
+        shoot(green, foot + Vector{drift, -49, 0}, 520, 12);
+        shoot(green, foot + Vector{-drift, -23, 0}, 560, 12 + 5 * own(4));
+        const auto tips = green.take();
+        leaves_.insert(leaves_.end(), tips.begin(), tips.end());
+        auto order = order_of(foot);
+        order.stays = true;
+        builder_.add_whole(order, leaves_, wood_);
+        leaves_.clear();
+        wood_.clear();
     }
 
     // As its elders are, but slim, and it leans to where there is more light.
