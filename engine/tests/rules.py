@@ -234,6 +234,13 @@ def hurt(lab):
     yield 'somebody who is frozen stays so for at least 500 steps', frozen.count('oEnemy.State', lambda state: state == 15) >= 500
 
 
+def starry(it, lies):
+    """Steps after it lies there: until the room goes on for him, and until he or his friend has the star"""
+    goes_on = next((step - lies for step, waits in enumerate(it.of('global.Paused')) if step > lies and waits == 0), 'never')
+    has_it = min((step - lies for name in it.names if name.endswith('oLink.State') for step, state in enumerate(it.of(name)) if state == STAR), default='never')
+    return f'{goes_on}, {has_it}'
+
+
 def move(lab):
     see = 'oLink.x oLink.y oLink.Facing oLink.State'
     eight = {'up': (0, -1), 'up and right': (1, -1), 'right': (1, 0), 'down and right': (1, 1), 'down': (0, 1), 'down and left': (-1, 1), 'left': (-1, 0), 'up and left': (-1, -1)}
@@ -271,6 +278,7 @@ def move(lab):
     # Something throws him back beside stairs, and later he stands there once more and goes to them
     back = {what: lab.trial(222, '0 rules stairs 4 -4 2 8', *lines, '1 let oLink LinkBounceBack 180 2.5 10 0', '159 place 256 128', '160 rules hold right', sees=see) for what, lines in (
         ('nothing else', ()), ('he falls into a pit', ('0 rules ground hole -9 -4 7 8',)), ('he looks into his bag', ('3 rules hold START', '5 rules hold none', '80 rules hold START', '82 rules hold none')))}
+    star = lab.trial(200, '0 rules through 40 none', '90 rules hold none', '93 rules thing Star 0 0 1', sees='oLink.State global.Paused')
     yield
 
     def moved(it, begin, end):
@@ -304,6 +312,7 @@ def move(lab):
         paces = [(bool(passage[step - 1]), short(abs(xs[step] - xs[step - 1]) + abs(ys[step] - ys[step - 1]))) for step in range(3, len(xs))]
         before, within = ([pace for inside, pace in paces if inside == wanted] for wanted in (False, True))
         yield f'he {"runs" if button == "A" else "walks"} to a door: pixels of a step before it and in the doorway', f'{before[0] if before else "-"}, {within[0] if within else "-"}'
+    yield 'a star lies where he still walks in through a door: steps until the room goes on, and until he has the star', starry(star, 93)
 
 
 def foes(lab):
@@ -640,9 +649,7 @@ def together(lab):
     yield 'fifteen enemies with a key fall one after the other while the friend comes in through the door: keys that lie there afterwards, and that somebody has', ' '.join(short(value) for value in clouds.told[290])
     out = caught.of('friend:oLink.x')
     yield 'something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes', f'{next(step for step, x in enumerate(out) if x == out[-1]) - 10}, {short(out[-1] - out[0])}'
-    goes_on = next((step - 105 for step, waits in enumerate(star.of('global.Paused')) if step > 105 and waits == 0), 'never')
-    has_it = min((step - 105 for name in ('oLink.State', 'friend:oLink.State') for step, state in enumerate(star.of(name)) if state == STAR), default='never')
-    yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', f'{goes_on}, {has_it}'
+    yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', starry(star, 105)
 
 
 def hands(lab):

@@ -143,10 +143,8 @@ function NovaPartyBags_Take(item_class, item_index, amount) {
 // From the first time that somebody has come in nothing gets lost any more, also while the first one plays on alone: his friend may come back for it
 function NovaPartyBags_KeepsAll() { return variable_struct_exists(global.Inventory.ItemData[ItemClass.Sword], "NovaUnder"); }
 
-// What he walks over without taking it: something that one of them has put down and that he has already, so it is there for his friend. And a star as long as he still
-// comes in through a door. It would end that walk, and then the room would wait for him for good
+// Something that one of them has put down. Whoever has one already walks over it, so it is there for his friend
 function NovaPartyBags_LetsLie(thing) {
-    if (thing.Class == ItemClass.Star) return State == LinkState.AutoMove;
     var type = global.ItemData[thing.Class].Type;
     if (type != ItemType.Inv_Bool && type != ItemType.Inv_Chrg) return false;
     return variable_instance_exists(thing, "From") && thing.From == ItemFrom.Inventory && Inventory_ItemExists(thing.Class, thing.Index); // a key on the floor doesn't say where it comes from

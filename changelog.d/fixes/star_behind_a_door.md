@@ -1,1 +1,1 @@
-- **A star right behind a door no longer stops one of two players for good.** Whoever stepped on it while still coming in could not move any more. Now it is taken as soon as that player stands.
+- **A star right behind a door no longer stops the room.** Whoever stepped on it while still coming in met enemies that stood still and that no sword could hit, until they left again. Now you take it as soon as you stand.
