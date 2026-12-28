@@ -165,6 +165,7 @@ public:
 private:
     bool turned() const { return turn_ == 90 || turn_ == 270; }
     bool open_with(int kind, unsigned flags, bool may_bend);
+    void* make_context();
     void straighten();
     void watch_context(bool on);
     void take_context();
@@ -182,7 +183,8 @@ private:
     SDL_Window* window_ = nullptr;
     void* context_ = nullptr;
     bool has_context_ = true, waits_ = true;
-    int contexts_ = 1;
+    int contexts_ = 1, kind_ = 0;      // of OpenGL, that it has or falls back to
+    bool may_change_ = false;          // to an ordinary OpenGL, for HDR on Windows
     WindowCurve curve_;
     WindowSettings settings_;
     int pixel_width_ = 0, pixel_height_ = 0;

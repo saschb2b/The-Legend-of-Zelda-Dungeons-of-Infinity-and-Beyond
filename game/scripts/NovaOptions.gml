@@ -100,7 +100,7 @@ function NovaOptions_State(context) {
     if (context == "title") array_push(tabs, "about");
     return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
-        device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined};
+        device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
 }
 
 // The rows of a tab. Those that would change nothing at the moment are left out, unless `complete` is true. `title`: also those that leave the game
@@ -167,7 +167,7 @@ function NovaOption_Info(row) {
         case "full_screen": return {label: Say("options.full_screen"), kind: "toggle", fallback: 1, help: Say("options.full_screen.help")};
         case "smooth_motion": return {label: Say("options.smooth_motion"), kind: "choice", names: SayAll("options.smooth_motion"), fallback: 0, help: Say("options.smooth_motion.help")};
         case "hdr": return NovaHDR_Info();
-        case "hdr_white": return {label: Say("options.hdr_white"), kind: "choice", names: NovaHDR_WhiteNames(), fallback: 0, help: Say("options.hdr_white.help")};
+        case "hdr_white": return {label: Say("options.hdr_white"), kind: "link", fallback: 0, help: Say("options.hdr_white.help")};
         case "frame_rate": return {label: Say("options.frame_rate"), kind: "choice", names: SayAll("options.frame_rate"), fallback: 0, help: Say("options.frame_rate.help")};
         case "benchmark": return {label: Say("options.benchmark"), kind: "link", fallback: 0, help: Say("options.benchmark.help")};
         case "music": return {label: Say("options.music"), kind: "volume", fallback: 7, help: Say("options.music.help")};
@@ -210,7 +210,6 @@ function NovaOption_Get(row) {
         case "full_screen": return window_get_fullscreen() ? 1 : 0;
         case "smooth_motion": return global.NovaSmooth.wish;
         case "hdr": return NovaHDR_Get();
-        case "hdr_white": return array_get_index(NovaHDR_Whites(), global.NovaHDR.white);
         case "frame_rate": return global.NovaFrameRate;
         // Muted music keeps its volume for later
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
@@ -287,7 +286,6 @@ function NovaOption_Set(row, value) {
             break;
         case "smooth_motion": NovaSmooth_Choose(value); break;
         case "hdr": NovaHDR_Set(value); break;
-        case "hdr_white": NovaHDR_Choose(global.NovaHDR.wanted, NovaHDR_Whites()[value]); break;
         case "frame_rate":
             NovaPace_Set(value);
             NovaOption_Write("Display", "FrameRate", value);
@@ -352,6 +350,7 @@ function NovaOptions_Reset(state) {
         NovaRemap_Reset(Input_Index.Keyboard);
         NovaTouch_ForgetLayouts();
     }
+    if (tab == "display") NovaHDRPage_Defaults();
     var rows = NovaOption_Rows(tab, true);
     for (var i = 0; i < array_length(rows); i++) {
         var info = NovaOption_Info(rows[i]);
@@ -418,6 +417,10 @@ function NovaOptions_Step(state, close) {
         if (NovaTouchPage_Step(close)) state.page = "list";
         return "";
     }
+    if (state.page == "hdr") {
+        if (NovaHDRPage_Step(state.hdr, close, way, defaults)) state.page = "list";
+        return "";
+    }
     if (state.page == "device") {
         if (!NovaRemap_Step(state, close, confirm, way, defaults)) return "";
         state.page = "list";
@@ -475,6 +478,9 @@ function NovaOptions_Step(state, close) {
     else if (row == "statistics") {
         state.statistics = NovaStatistics_New(false);
         state.page = "statistics";
+    } else if (row == "hdr_white") {
+        state.hdr = NovaHDRPage_New();
+        state.page = "hdr";
     } else if (row == "touch_layout") {
         NovaTouchPage_Open();
         state.page = "layout";
@@ -500,6 +506,7 @@ function NovaOptions_Layout(low = 106) {
 function NovaOptions_Trail(state) {
     if (state.page == "device" || (state.page == "confirm" && state.confirm == "device"))
         return [state.origin == "controls" ? Say("menus.paused") : Say("menus.options"), state.device == Input_Index.Gamepad ? Say("options.gamepad") : Say("options.keyboard")];
+    if (state.page == "hdr") return [Say("menus.options"), Say("options.hdr_white")];
     return state.context == "pause" ? [Say("menus.paused"), Say("menus.options")] : [Say("menus.options")];
 }
 
@@ -512,6 +519,10 @@ function NovaOptions_DrawHints(state) {
         else if (beyond_device().copies) array_push(prompts, NovaHint_Item(Say("options.hint.copy")));
         if (info.kind == "link") array_push(prompts, NovaHint_Select());
         NovaMenu_Hints(prompts);
+        return;
+    }
+    if (state.page == "hdr") {
+        NovaMenu_Hints([NovaHint_Item(Say("options.hint.defaults"))]);
         return;
     }
     if (state.page == "device") {
@@ -579,6 +590,10 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
             var said = "";
             var custom = false;
             if (row == "updates") said = global.NovaVersion;
+            if (row == "hdr_white") {
+                custom = NovaHDR_HasNumbers();
+                said = custom ? Say("options.hdr_white.custom") : Say("options.hdr_white.automatic");
+            }
             if (row == "statistics") said = global.NovaStatistics == true ? Say("options.toggle.2") : Say("options.toggle.1");
             if (row == "gamepad" || row == "keyboard" || row == "touch_layout") {
                 custom = row == "touch_layout" ? NovaTouch_HasLayouts() : NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
@@ -690,7 +705,7 @@ function NovaOptions_Draw(state, alpha = 1) {
     NovaUI_Keep();
     NovaMenu_Grow(NovaMenuList);
     var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
-    NovaMenu_Appear(device ? "options device" : "options", alpha);
+    NovaMenu_Appear(device ? "options device" : state.page == "hdr" ? "options hdr" : "options", alpha);
     var moves = state.page == "layout", look = global.NovaOptionsLook, whole = global.NovaUI.alpha;
     if (moves) NovaOptions_Look("touch_layout", 100);
     var looks = moves || (state.page == "list" && current_time < look.until);
@@ -698,6 +713,7 @@ function NovaOptions_Draw(state, alpha = 1) {
     global.NovaUI.alpha = whole * (1 - NovaOptions_Away());
     NovaMenu_Heading(NovaOptions_Trail(state));
     if (device) NovaRemap_Draw(state);
+    else if (state.page == "hdr") NovaHDRPage_Draw(state.hdr);
     else {
         NovaMenu_Tabs(NovaOptions_TabNames(state), state.tab, NovaOptions_Layout().tabs_y);
         NovaOptions_DrawList(state);

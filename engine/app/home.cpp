@@ -37,6 +37,7 @@ static void read_choices(Options& options, bool leaves_hdr) {
     options.window = options.window || number("Display", "FullScreen", 1) != 1;
     options.hdr.wanted = number("Display", "HDR", HdrChoice::kAtFirst ? 1 : 0) == 1;
     options.hdr.white = static_cast<float>(number("Display", "HDRWhite", 0));
+    options.hdr.light = static_cast<float>(number("Display", "HDRLight", 0));
     options.app_list = number("Preferences", "AppList", 1) == 1;
 }
 

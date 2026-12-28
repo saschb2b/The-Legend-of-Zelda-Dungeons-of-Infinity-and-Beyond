@@ -600,7 +600,7 @@ void App::show_screen() {
     }
     spent_.add(TimeSpent::kShowing, Clock::now() - begin);
     if (renewed_ == 0) return;
-    log_line("There is a new OpenGL context. The first picture in it came after %.0f ms", (Clock::now() - renewed_) * 1000);
+    log_line("There is a new OpenGL context, %s. The first picture in it came after %.0f ms", screen_.driver().c_str(), (Clock::now() - renewed_) * 1000);
     renewed_ = 0;
     sound_.pause(false);
 }

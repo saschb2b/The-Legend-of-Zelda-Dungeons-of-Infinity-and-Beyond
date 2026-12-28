@@ -131,6 +131,7 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
         for (const size_t slot : surfaces) textures_[slot].framebuffer = 1;  // any number: the next context has to know that these are surfaces
         return false;
     }
+    keep_only_its_own();
     told_lost_ = false;
     for (const size_t slot : surfaces) {
         Texture& texture = textures_[slot];
@@ -422,16 +423,29 @@ static bool is_kept_by_system([[maybe_unused]] const std::string& maker) {
 #endif
 }
 
-Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway) {
+// Whose translated programs these are: the driver, its version and ours
+std::string Graphics::maker() const {
     std::string maker;
     for (const uint32_t what : {gl::kVendor, gl::kRenderer, gl::kVersion}) {
         const uint8_t* const text = gl_.GetString(what);
         maker.append(text ? reinterpret_cast<const char*>(text) : "").append(", ");
     }
-    if (!anyway && is_kept_by_system(maker)) return Keeping::kBySystem;
+    return maker + version_;
+}
+
+Graphics::Keeping Graphics::keep_programs(std::vector<uint8_t> file, std::string_view version, bool anyway) {
+    version_ = version;
+    if (!anyway && is_kept_by_system(maker())) return Keeping::kBySystem;
     if (!gl_.ProgramBinary) return Keeping::kNowhere;
-    programs_.open(std::move(file), maker.append(version));
+    programs_.open(std::move(file), maker());
     return keeps_programs() ? Keeping::kHere : Keeping::kBySystem;
+}
+
+// The other kind of OpenGL cannot take back what this one has translated (Window::make_context), so it begins with none.
+void Graphics::keep_only_its_own() {
+    if (!keeps_programs() || programs_.is_of(maker())) return;
+    programs_.close();
+    if (gl_.ProgramBinary) programs_.open({}, maker());
 }
 
 void Graphics::take_over(Graphics& other) {
