@@ -1,1 +1,0 @@
-- **From behind Link, the doors of the dungeons are as high as doors should be.** Each keeps the face that it has from above, only larger, and behind it a vaulted passage leads into the next room. Banners and chains make room for them. (HD-2D view)

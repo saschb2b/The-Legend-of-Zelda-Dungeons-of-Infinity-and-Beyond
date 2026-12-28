@@ -1,1 +1,0 @@
-- **Stop for a moment now and then, and listen.**

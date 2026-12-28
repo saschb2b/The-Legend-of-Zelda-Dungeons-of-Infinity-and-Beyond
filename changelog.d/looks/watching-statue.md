@@ -1,1 +1,0 @@
-- **The watching statue stands on a carved stone base.** A polished stone glints between its bowed legs as one walks around it.

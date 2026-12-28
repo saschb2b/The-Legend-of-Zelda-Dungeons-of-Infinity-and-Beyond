@@ -1,1 +1,0 @@
-- **The forest is an old wood now, with more than one kind of tree.** There are oaks with boughs between their clouds of leaves, limes, dark firs at its edges, a willow beside the water whose long strands swing in the wind, and somewhere one very old tree. You meet the same ones on the title, on the way down to Link and wherever you walk.

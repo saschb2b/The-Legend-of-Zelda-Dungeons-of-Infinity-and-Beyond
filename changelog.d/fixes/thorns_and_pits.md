@@ -1,1 +1,0 @@
-- **Walls and pits of the next room have their colours from the first moment.** On the way through a door thorns were yellow for a moment, and pits beside a room with lava turned red.

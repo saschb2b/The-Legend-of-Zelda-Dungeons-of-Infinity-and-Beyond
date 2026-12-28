@@ -1,1 +1,0 @@
-- **By the falls, Doris grows herbs for tea on her windowsill.** From behind Link you can see her shawl on a wooden peg, light through the lattice and the heart in the door and snow on the woven awnings.

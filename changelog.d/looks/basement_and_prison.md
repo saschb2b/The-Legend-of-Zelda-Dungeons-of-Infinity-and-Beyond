@@ -1,1 +1,0 @@
-- **The walls of the basement and the prison are built the way they are drawn.** Their steps and ledges are cut from the stone of the wall and only their worn edges are light, ten rows of small bricks go down to the lower floor, and a low passage is a dark hole in them with a thin frame. The prison has a grating only where the game shows one, and over its cells the wall goes on.

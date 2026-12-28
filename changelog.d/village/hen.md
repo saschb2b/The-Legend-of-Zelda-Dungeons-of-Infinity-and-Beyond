@@ -1,1 +1,0 @@
-- **Somebody else has the farmer's bed.** One of the cuccos sits in it, in a nest of straw, and is fast asleep. Nearly.

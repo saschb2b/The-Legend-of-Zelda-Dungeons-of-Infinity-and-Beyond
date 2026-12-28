@@ -1,1 +1,0 @@
-- **The low walls that a crystal switch raises get dark where the floor around them does.** In the qualities Low and Medium of the HD-2D view a long one glowed all the way through a dark room.

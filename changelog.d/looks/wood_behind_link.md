@@ -1,1 +1,0 @@
-- **Walk through the forest behind Link, and no two trees beside each other are the same.** Slim ones stand beside stout ones, low ones beside tall ones. Some lean, some fork, and an old oak stretches a heavy bough. You can tell each kind by its bark: dark clefts on the oaks, pale limes, red scales on the firs, and the oldest tree is silver.

@@ -1,1 +1,0 @@
-- **Look along the street from behind Link.** The potter leaves bowls upside down on her sill, Billy hangs his rope below the ivy and Merv dries flowers beside a violet lamp. Each home and shop has a detail of its own.

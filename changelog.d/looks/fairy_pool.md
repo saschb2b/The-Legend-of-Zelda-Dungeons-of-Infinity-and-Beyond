@@ -1,1 +1,0 @@
-- **The fairies have a pool that somebody has built for them.** Old stones laid by hand, the clearest water of the game, and two fountains that feed it. The great fairy's light lies in the water and on the walls. When she has healed you and goes, it goes with her.

@@ -1,1 +1,0 @@
-- **The barriers of a crystal switch are smooth enamel.** Violet and red ones look the same on every floor, up or down, and the bright line along their edge is the light of your lamp.

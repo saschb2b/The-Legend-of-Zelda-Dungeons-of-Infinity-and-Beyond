@@ -1,1 +1,0 @@
-- **The Kinstone on its pedestal floats again.** In the new view the shadow below its tip was missing, and it seemed to stand on the table.

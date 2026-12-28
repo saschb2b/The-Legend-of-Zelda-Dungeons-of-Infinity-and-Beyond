@@ -1,1 +1,0 @@
-- **You can now reshape a treasure chest in Blender.** The [model workshop](docs/MODELS.md) shows your changes in the room as you save. You can also try presents, village furniture and shop signs.

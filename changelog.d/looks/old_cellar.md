@@ -1,1 +1,0 @@
-- **The basement goes on above its walls.** Low arches of small old bricks stand on the ledges there and go up into the dark. One of them is open to the castle's yard, and the storm has got in.

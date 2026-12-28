@@ -1,1 +1,0 @@
-- **Cracks in walls south of a lower floor lie on their wall.** Some of them hung in the air beside it, or a part of them did.

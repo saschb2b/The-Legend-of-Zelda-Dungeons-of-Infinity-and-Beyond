@@ -1,1 +1,0 @@
-- **In the village, the window bars sit clear of the stone and the ivy hugs the corners.** The clay bottles hang by their necks, a blue ribbon circles the philosopher's straw hat, and the smith's sword and shield stand clear of the eaves. The elder's reed mat meets the beam beneath it.

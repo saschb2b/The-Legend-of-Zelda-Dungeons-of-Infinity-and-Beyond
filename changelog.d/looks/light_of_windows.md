@@ -1,2 +1,0 @@
-- **Whatever stands in the light of a window takes its piece out of it.** The bright panes on the floor of a hall end behind a throne, a jar or a step, and a soft shadow walks through them with Link.
-- **In the halls nobody throws the shadow of a far away fire in the light of a window any more.** Each shadow takes only what its own light gives at that place. Right before a hearth Link throws a clear one, and it ends where the window's light begins. The light in the houses stays as it is.

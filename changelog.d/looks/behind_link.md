@@ -1,1 +1,0 @@
-- **Look over Link's shoulder.** `Options > Display > Camera` puts the camera behind him, and he walks where you look. The right stick, the mouse or a finger on the right half of the screen turns it, ZL holds on to an enemy, and it follows him through every door. It is an experiment: from above you see more of a room. *Above* stays as it was. (HD-2D view)

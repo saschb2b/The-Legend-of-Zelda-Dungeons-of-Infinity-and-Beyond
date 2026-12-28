@@ -1,1 +1,0 @@
-- **A clearer view of the square.** Behind Link the gate and each stretch of fence fade with their posts. The sign rests on a wooden brace, the snowman stands on his ledge, and the Christmas globes catch just enough light to show the little firs inside.

@@ -1,1 +1,0 @@
-- **The pale edge of a wall in the fortress runs through.** In one room it broke off in its middle, with a small bright triangle beside it.

@@ -1,1 +1,0 @@
-- **A turning bar of fire lights the sand in one soft circle.** In the lair of Lanmola its light lay there in pale tongues with hard edges.

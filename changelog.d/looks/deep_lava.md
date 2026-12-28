@@ -1,1 +1,0 @@
-- **The lava of the mines lies deep between boulders.** They fall away to it from the floor, large and small ones as they have come to rest, and the deeper they lie the redder it lights them.

@@ -1,2 +1,0 @@
-- **By the river.** Behind Link, timber beams carry the planks across the water. Each riverbank stake has a slanted cut that follows its bark. In autumn the rake and its smoking heap of leaves sit on the ledge above the square.
-- **A walk through the village.** From behind Link you can see through the small arches in the cemetery wall. The three clay bottles cast shadows on the brickwork, and seven worn plates rise from the desert boulder.

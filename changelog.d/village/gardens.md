@@ -1,1 +1,0 @@
-- **The village gardens have grown.** Cacti carry their thorns on the ribs, with young plants at their feet and short arms in the sand. The clipped bushes sit snugly in their wooden tubs, and green shoots peek through the red and yellow blossoms.
