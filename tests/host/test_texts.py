@@ -252,6 +252,8 @@ class MadeUpTests(Case):
         wrong = ['5: over one another: "«Ýés»" and "«Nó»"']
         self.assertEqual(seen_texts.judge(told, {}, (640, 480), states={5: 'menu pause row 1 asks 0'}), wrong)
         self.assertGreater(len(seen_texts.judge(told, {}, (640, 480), states={5: 'menu pause row 1'})), len(wrong))
+        self.assertEqual(seen_texts.judge(told, {}, (640, 480), presses=[(2, 'CLOSE', 3), (6, 'B', 7)]), wrong)
+        self.assertGreater(len(seen_texts.judge(told, {}, (640, 480), presses=[(2, 'CLOSE', 3), (4, 'B', 5)])), len(wrong))
 
 
 class WidthTests(unittest.TestCase):

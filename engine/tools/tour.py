@@ -1033,7 +1033,7 @@ def walk(given, name, folder):
                 return walk(with_all(given), name, folder)
             mistakes = listen(given, server, TOLD[name], group)
         mistakes += ['something still waits for the server'] if (saves / 'statistics.txt').exists() else []
-        return judge(given, folder, code, told, answers, pictures, commands) + mistakes, steps
+        return judge(given, folder, code, told, answers, pictures, commands, presses) + mistakes, steps
     if name.startswith('statistics'):
         call = [*HEARD, 'BEYOND_STATISTICS=http://127.0.0.1:9', *call]  # where nobody is
     call = ['timeout', '900', 'nice', *call]
@@ -1043,7 +1043,7 @@ def walk(given, name, folder):
         code, told, _ = play_and_listen(call, given.data)
     if needs_all(given, code):
         return walk(with_all(given), name, folder)
-    return judge(given, folder, code, told, answers, pictures, commands) + (listed(folder, told) if name == 'app-list' else []), steps
+    return judge(given, folder, code, told, answers, pictures, commands, presses) + (listed(folder, told) if name == 'app-list' else []), steps
 
 
 def can_send():
@@ -1067,7 +1067,7 @@ def fits(text, said):
     return text in said or ('the panels stand there' in said and without in said)
 
 
-def judge(given, folder, code, told, answers, pictures, commands):
+def judge(given, folder, code, told, answers, pictures, commands, presses):
     """The mistakes that the log tells of, and the sheet with the pictures."""
     (folder / 'log.txt').write_text(told)
     mistakes = [line for line in told.splitlines() if re.match(r'\[stage\] \d+ error', line)]
@@ -1081,7 +1081,7 @@ def judge(given, folder, code, told, answers, pictures, commands):
         chip = re.findall(re.escape(os.environ['DEVICE_NAME']) + ' +(.*)', told)  # its name stands behind that of the device
         written = [AS_IT_IS, os.environ['CFW_NAME'], os.environ['DEVICE_NAME'], *chip, *translators, *(word for command in commands for word in command.split() if '_' in word)]
         known = set(re.split(r'[\W\d_]+', ' '.join(written)))
-        mistakes += seen_texts.judge(told, {step: name for name, step in pictures.items()}, tuple(map(int, given.size.split('x'))), given.language == 'xx', known, said)
+        mistakes += seen_texts.judge(told, {step: name for name, step in pictures.items()}, tuple(map(int, given.size.split('x'))), given.language == 'xx', known, said, presses)
     if given.pictures:
         made = []
         for picture, step in pictures.items():
