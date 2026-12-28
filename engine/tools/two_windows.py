@@ -64,7 +64,7 @@ def start(given, folder, wish, through, steps):
     return [game, maker]
 
 
-def play(given, folder):
+def play(given, folder, guest=None):
     first, last = map(int, given.film.split(':')) if given.film else (0, 0)
     steps = list(range(first, last)) if given.film else sorted(map(int, given.shots.split(',')))
     if steps[0] <= 361:
@@ -79,7 +79,7 @@ def play(given, folder):
             if running[0].poll() is not None or time.monotonic() > until:
                 sys.exit('Nobody has invited\n' + log.read_text(errors='replace')[-2000:])
             time.sleep(0.05)
-        running += start(given, folder / 'guest', 'join:' + code[1], through, steps)
+        running += start(guest or given, folder / 'guest', 'join:' + code[1], through, steps)
         while given.lose and running[-1].poll() is None:
             told = SUM.findall((folder / 'guest/log.txt').read_text(errors='replace'))
             if told and int(told[-1][0]) + 361 >= given.lose:
