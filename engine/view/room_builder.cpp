@@ -518,8 +518,9 @@ bool RoomBuilder::read_floor(bool upper, const RoomModel* old) {
     reader_.reset();
     if (upper) Woodland::lay_way(land_, ground, Rampart::is_there(model_->props));
     if (upper && is_house_kind(model_->grid.wall_kind)) {
-        for (const HouseRoom::Goal& goal : house_room(model_->index).goals) {
-            if (goal.x > 0) ground.goals.push_back(goal.y / kTile * ground.columns + goal.x / kTile);
+        const HouseRoom& house = house_room(model_->index);
+        for (const HouseRoom::Goal& goal : house.goals) {
+            if (goal.x > 0) ground.goals.push_back({goal.y / kTile * ground.columns + goal.x / kTile, house.treads});
         }
     }
     if (!ground.empty()) find_ground(upper, std::move(ground), old);

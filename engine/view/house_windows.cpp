@@ -40,6 +40,12 @@ public:
     void herbs(double middle);
 
 private:
+    double edge(double round) const { return fine_ ? round : 0; }  // On a small screen it would be narrower than a point of that.
+    // A small round thing. In the lighter qualities it has corners.
+    void knob(const Vector& at, const Vector& size, const Paint& paint) {
+        if (fine_) to_.ball(at, size, paint);
+        else to_.block(at - size, at + size, 0, paint);
+    }
     double roll(int which, int more) const { return chance(which, dice_, more); }
     // What stands before a wall takes light from it.
     void shade(double left, double top, double right, double bottom, double dark) {
@@ -124,9 +130,9 @@ void Trim::cloth(int side, PaintBox::Colour colour, PaintBox::Colour stripe) {
     const double high = -tall_ - kFrame - kRod, wide = half_ + kFrame + 1.0, low = tall_ + kFrame - 1.8;
     const double outer = side * (wide - 0.4), inner = side * (half_ - 4.6);
     shade(std::min(outer, inner) - (side < 0 ? 2 : 0), high + 8, std::max(outer, inner) + (side < 0 ? 0 : 3), low, 0.45);
-    for (const int end : {-1, 1}) to_.block({end * (wide - 1.4) - 0.7, high - 1.0, 0}, {end * (wide - 1.4) + 0.7, high + 1.0, kOut + 0.3}, 0.25, oak(PaintBox::kUmber, 1));
+    for (const int end : {-1, 1}) to_.block({end * (wide - 1.4) - 0.7, high - 1.0, 0}, {end * (wide - 1.4) + 0.7, high + 1.0, kOut + 0.3}, edge(0.25), oak(PaintBox::kUmber, 1));
     to_.rod({{{-wide - 0.6, high, kOut}, 0.62}, {{0, high + 0.12, kOut}, 0.6}, {{wide + 0.6, high, kOut}, 0.62}}, oak(PaintBox::kHoney, 0.62));
-    for (const int end : {-1, 1}) to_.ball({end * (wide + 1.0), high, kOut}, {1.0, 0.95, 0.95}, oak(PaintBox::kUmber, 1));
+    for (const int end : {-1, 1}) knob({end * (wide + 1.0), high, kOut}, {1.0, 0.95, 0.95}, oak(PaintBox::kUmber, 1));
     // It is narrow where it is tied, and falls open again below that.
     constexpr double kTied = 0.56;
     const auto reach = [](double below) { return 0.96 - 0.44 * std::exp(-(below - kTied) * (below - kTied) / (below < kTied ? 0.075 : 0.022)) - 0.06 * below; };
@@ -140,13 +146,13 @@ void Trim::cloth(int side, PaintBox::Colour colour, PaintBox::Colour stripe) {
         });
     };
     const Paint linen = painted(colour, Matter::kCloth, 0.66, 0.9), band = painted(stripe, Matter::kCloth, 0.74, 0.9);
-    part(0, 0.80, 5, linen);
+    part(0, 0.80, fine_ ? 5 : 3, linen);
     part(0.80, 0.885, 1, band);
     part(0.885, 1, 1, linen);
     // What ties it is a strip of the same stuff as its band, from a peg beside the window.
     const double tied = high + 0.3 + (low - high) * kTied, till = outer + (inner - outer) * reach(kTied);
-    to_.ball({outer - side * 0.2, tied - 0.5, 1.2}, {0.8, 0.8, 1.0}, oak(PaintBox::kUmber, 1));
-    to_.surface(fine_ ? 10 : 5, 2, painted(stripe, Matter::kCloth, 0.80, 1), [&](double across, double below) {
+    knob({outer - side * 0.2, tied - 0.5, 1.2}, {0.8, 0.8, 1.0}, oak(PaintBox::kUmber, 1));
+    to_.surface(fine_ ? 10 : 4, fine_ ? 2 : 1, painted(stripe, Matter::kCloth, 0.80, 1), [&](double across, double below) {
         const double at = side > 0 ? 1 - across : across;
         return Vector{outer + (till - outer) * (at * 1.10 - 0.05), tied - 0.9 + 1.7 * below + 0.8 * std::sin(kPi * at), kOut - 0.4 + 1.15 * std::sin(kPi * at) + 0.2 * std::sin(kPi * below)};
     });
@@ -157,7 +163,7 @@ void Trim::herbs(double middle) {
     constexpr double kWide = 6.8, kHigh = 3.4, kFront = 4.6, kBack = 1.4;
     const double foot = tall_ + kFrame - 0.9;
     const Paint earth = painted(PaintBox::kBark, Matter::kEarth, 0.8, 1);
-    to_.block({middle - kWide + 0.4, foot - kHigh + 0.5, kBack}, {middle + kWide - 0.4, foot, kFront - 0.4}, 0.2, earth);
+    to_.block({middle - kWide + 0.4, foot - kHigh + 0.5, kBack}, {middle + kWide - 0.4, foot, kFront - 0.4}, edge(0.2), earth);
     const int plants = fine_ ? 26 : 12;
     const auto grow = [&](int i, bool in_front) {
         const double across = (i + 0.5) / plants, x = middle + (across * 2 - 1) * (kWide - 1.1), z = in_front ? kFront - 1.2 : kBack + 0.6 + 0.8 * roll(i, 31);
@@ -166,18 +172,26 @@ void Trim::herbs(double middle) {
         const bool is_thyme = across < 0.52;
         const PaintBox::Colour colour = is_thyme ? PaintBox::kForest : roll(i, 38) < 0.5 ? PaintBox::kLeaf : PaintBox::kForest;
         const auto leaf = [&](double light) { return painted(colour, Matter::kLeaves, light * (0.8 + 0.3 * roll(i, 34)), 0.8); };
+        if (!fine_) {
+            // From so far away three small faces that look into the room are a plant. Whole leaves would cost more than all else at this wall.
+            for (int j = 0; j < 3; j++) {
+                const double up = (j + 0.7) / 3, size = is_thyme ? 1.0 : 1.3, at = x + leans * up + (j % 2 ? 0.7 : -0.7) * (1.1 - up), high = foot - kHigh + 0.6 - (tall + 0.6) * up;
+                to_.surface(1, 1, leaf(0.55 + 0.5 * up), [&](double wide, double below) { return Vector{at + (wide * 2 - 1) * size * (below > 0 ? 0.55 : 1), high + (below * 2 - 1) * size * 0.8, z + 0.3 + 0.2 * j}; });
+            }
+            return;
+        }
         to_.rod({{{x, foot - kHigh + 0.6, z}, 0.2}, {{x + leans, top + 0.4, z + 0.3}, 0.14}}, leaf(0.6));
         // Small leaves all along its stalk, the lower ones in the shade of the others
-        const int leaves = fine_ ? 6 : 2;
-        for (int j = 0; j < leaves; j++) {
-            const double up = (j + 0.8) / leaves, size = (is_thyme ? 0.42 : 0.62) * (1.15 - 0.4 * up), way = j % 2 ? 1 : -1, off = way * (is_thyme ? 0.6 : 0.85) * (1.2 - 0.6 * up);
+        constexpr int kLeaves = 6;
+        for (int j = 0; j < kLeaves; j++) {
+            const double up = (j + 0.8) / kLeaves, size = (is_thyme ? 0.42 : 0.62) * (1.15 - 0.4 * up), way = j % 2 ? 1 : -1, off = way * (is_thyme ? 0.6 : 0.85) * (1.2 - 0.6 * up);
             to_.ball({x + leans * up + off, foot - kHigh + 0.6 - (tall + 0.4) * up, z + 0.3 + 0.7 * (roll(i * 7 + j, 36) - 0.4)}, {size * 1.4, size * 0.75, size}, leaf(0.55 + 0.5 * up));
         }
         if (is_thyme && roll(i, 37) < 0.5) to_.ball({x + leans, top - 0.1, z + 0.5}, {0.42, 0.42, 0.42}, painted(PaintBox::kPaleMauve, Matter::kLeaves, 0.85, 1));
     };
     for (int i = 0; i < plants; i++) grow(i, false);
-    to_.block({middle - kWide, foot - kHigh, kFront - 0.7}, {middle + kWide, foot, kFront}, 0.25, oak(PaintBox::kHoney, 0.62));
-    for (const int end : {-1, 1}) to_.block({middle + end * kWide - 0.4, foot - kHigh - 0.4, kBack - 0.4}, {middle + end * kWide + 0.4, foot, kFront + 0.25}, 0.2, oak(PaintBox::kHoney, 0.52));
+    to_.block({middle - kWide, foot - kHigh, kFront - 0.7}, {middle + kWide, foot, kFront}, edge(0.25), oak(PaintBox::kHoney, 0.62));
+    for (const int end : {-1, 1}) to_.block({middle + end * kWide - 0.4, foot - kHigh - 0.4, kBack - 0.4}, {middle + end * kWide + 0.4, foot, kFront + 0.25}, edge(0.2), oak(PaintBox::kHoney, 0.52));
     for (int i = 0; i < plants; i++) grow(i, true);
 }
 

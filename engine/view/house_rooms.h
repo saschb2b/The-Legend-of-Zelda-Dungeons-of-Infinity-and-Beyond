@@ -16,7 +16,11 @@ struct HouseRoom {
         bool herbs = false;
     };
     // What hangs on a wall (house_things.h)
-    enum Kind : uint8_t { kNothing, kCloak, kSocks, kWeaving, kBoard, kMugs, kKinds };
+    enum Kind : uint8_t {
+        kNothing, kCloak, kSocks, kWeaving, kBoard,
+        kLeatherApron, kTackle, kNet, kSlate, kPointedHat, kHorseshoes, kMugs,  // house_trades.h
+        kKinds
+    };
     // Where one stands before it, in pixels of the room, and on which side the wall is: what counts along that wall is the middle of the thing.
     struct Thing {
         Kind kind = kNothing;
@@ -43,6 +47,7 @@ struct HouseRoom {
     Store stores[kStores] = {};
     Goal goals[kGoals] = {};
     OnMantel mantel = kBare;
+    float treads = 0.2f;  // How much their feet have worn the floor (GroundPlan::Goal). More of it makes the whole middle of a room lighter.
 };
 
 // `room` is its number in the village.
