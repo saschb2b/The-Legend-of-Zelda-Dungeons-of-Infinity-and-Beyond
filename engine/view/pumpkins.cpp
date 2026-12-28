@@ -12,6 +12,7 @@
 #include "view/gleams.h"
 #include "view/models.h"
 #include "view/paint_box.h"
+#include "view/pumpkin_form.h"
 #include "view/turn.h"
 
 namespace beyond {
@@ -20,86 +21,16 @@ namespace {
 
 using Paint = Modeller::Paint;
 using Box = PaintBox;
+using Cut = PumpkinForm::Cut;
+using Hole = PumpkinForm::Hole;
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kLeansBack = 0.30;  // so that one sees its face from above
-constexpr double kFaceHigh = 0.42;   // the middle of that over the widest part, as an angle
-constexpr double kLowest = -0.40;    // where it ends below, of half a circle
 constexpr Matter::Kind kSkin = Matter::kBone;  // It is as dull as that.
-
-struct Kind {
-    double wide, high;               // half its size
-    int ribs;
-    Box::Colour skin, groove;
-    double light;
-    double bends;                    // where its stalk leans to
-};
-constexpr Kind kKinds[kPumpkins] = {
-    {6.15, 4.9, 8, Box::kPumpkin, Box::kDeepPumpkin, 1.0, 0.7},
-    {5.55, 5.5, 7, Box::kDeepPumpkin, Box::kPumpkinShade, 1.12, -0.6},
-    {6.45, 4.35, 9, Box::kPalePumpkin, Box::kPumpkin, 1.0, -0.9},
-    {5.95, 4.75, 8, Box::kPumpkin, Box::kPumpkinShade, 0.90, 0.3},
-};
-
-// --- What is cut out -------------------------------------------------------------------------------------------------
-
-// From its left end to its right one: where that place is, and its upper and its lower edge. In pixels from the middle of the face, up and to the right
-struct Cut {
-    double at, top, foot;
-};
-using Hole = std::vector<Cut>;
-
-Hole mirror(const Hole& hole) {
-    Hole other;
-    for (auto cut = hole.rbegin(); cut != hole.rend(); ++cut) other.push_back({-cut->at, cut->top, cut->foot});
-    return other;
-}
-Hole round_hole(double x, double y, double wide, double high, int parts) {
-    Hole hole;
-    for (int i = 0; i <= parts; i++) {
-        const double angle = kPi * (1 - static_cast<double>(i) / parts), up = std::sin(angle) * high;
-        hole.push_back({x + std::cos(angle) * wide, y + up, y - up});
-    }
-    return hole;
-}
-
-std::vector<Hole> face_of(int which, bool fine) {
-    std::vector<Hole> face;
-    const auto both = [&](const Hole& hole) { face.push_back(hole), face.push_back(mirror(hole)); };
-    switch (which) {
-        case 0:
-            // Three corners each, and a wide grin with two teeth
-            both({{-3.5, 0.55, 0.45}, {-2.3, 2.75, 0.35}, {-1.05, 0.55, 0.45}});
-            face.push_back({{-0.62, -0.55, -0.65}, {0, 0.45, -0.70}, {0.62, -0.55, -0.65}});
-            face.push_back({{-4.2, -0.35, -0.50}, {-3.2, -1.15, -2.10}, {-2.05, -1.55, -2.75}, {-2.0, -2.20, -2.78}, {-1.0, -2.40, -3.08}, {-0.95, -1.72, -3.08}, {0.55, -1.75, -3.10}, {0.6, -1.75, -2.45},
-                            {1.6, -1.65, -2.32}, {1.65, -1.62, -2.90}, {3.2, -1.15, -2.10}, {4.2, -0.35, -0.50}});
-            break;
-        case 1:
-            // One that is up to something: its eyes come down to the middle, and its mouth goes up and down
-            both({{-3.7, 2.7, 2.45}, {-2.9, 2.15, 0.85}, {-1.9, 1.45, 0.45}, {-0.85, 0.65, 0.35}});
-            face.push_back({{-4.1, -0.25, -0.40}, {-3.2, -1.75, -2.35}, {-2.3, -1.05, -2.0}, {-1.4, -2.05, -2.95}, {-0.45, -1.30, -2.4}, {0.45, -2.1, -3.1}, {1.4, -1.25, -2.3}, {2.3, -1.85, -2.75}, {3.2, -0.85, -1.65},
-                            {4.1, -0.25, -0.40}});
-            break;
-        case 2:
-            // One that is surprised
-            both(round_hole(-2.3, 1.45, 1.0, 1.1, fine ? 5 : 3));
-            face.push_back({{-0.5, -0.10, -0.20}, {0, 0.50, -0.25}, {0.5, -0.10, -0.20}});
-            face.push_back(round_hole(0, -1.55, 1.35, 0.95, fine ? 6 : 4));
-            break;
-        default:
-            // And one that has just woken up, with a tooth
-            both({{-3.6, 2.05, 1.85}, {-3.05, 2.15, 0.75}, {-2.2, 2.10, 0.25}, {-1.35, 1.95, 0.65}, {-0.8, 1.80, 1.60}});
-            face.push_back({{-0.62, -0.72, -0.82}, {0, 0.02, -0.86}, {0.62, -0.72, -0.82}});
-            face.push_back({{-3.7, -1.35, -1.55}, {-2.6, -1.60, -2.35}, {-0.55, -1.75, -2.70}, {-0.5, -1.75, -2.10}, {0.6, -1.75, -2.10}, {0.65, -1.75, -2.70}, {2.6, -1.60, -2.35}, {3.7, -1.35, -1.55}});
-            break;
-    }
-    return face;
-}
 
 // --- The body --------------------------------------------------------------------------------------------------------
 
 class Body {
 public:
-    Body(Modeller& to, const Kind& kind, double turned) : to_(to), kind_(kind), turned_(turned) {}
+    Body(Modeller& to, const PumpkinForm& kind, double turned) : to_(to), kind_(kind), turned_(turned) {}
 
     // Its ribs, and the dark grooves between them: they share their edges, and those in the north come first. It begins below its stalk and ends just above the ground.
     void skin() {
@@ -121,7 +52,7 @@ public:
     // What it stands on. One sees that when it flies.
     void foot() {
         const Paint dark = painted(kind_.groove, kSkin, kind_.light * 0.90, 0.62);
-        cover(kind_.ribs / 2, 1, dark, [&](double across, double below) { return on(kPi * (below < 0.5 ? 2 - across : across), kPi * kLowest, 0); });
+        cover(kind_.ribs / 2, 1, dark, [&](double across, double below) { return on(kPi * (below < 0.5 ? 2 - across : across), kPi * PumpkinForm::kLowest, 0); });
     }
     // Where it has grown on it spreads to five sides, and its end is dry.
     void stalk() {
@@ -155,7 +86,7 @@ public:
             const double middle = kPi / 2 + turned_ + kPi * 2 * i / kind_.ribs, aside = std::remainder(kPi / 2 + turned_ - middle, 2 * kPi) * kind_.wide;
             if (std::fabs(aside) > kWide) continue;
             const auto up = [&](double below) { return kHigh * (0.95 - 1.9 * below); };
-            to_.glow(to_.is_fine() ? 2 : 1, to_.is_fine() ? 3 : 2, light, [&](double across, double below) { return on(middle + half * (1 - 2 * across), kFaceHigh + up(below) / kind_.high * 0.95, 0.06); },
+            to_.glow(to_.is_fine() ? 2 : 1, to_.is_fine() ? 3 : 2, light, [&](double across, double below) { return on(middle + half * (1 - 2 * across), kind_.up_of(up(below)), 0.06); },
                      [&](double across, double below) { return Vector{(aside - half * (1 - 2 * across) * kind_.wide) / kWide, -up(below) / kHigh, std::fabs(across - 0.5) > 0.4 ? kLess : 1}; });
         }
     }
@@ -164,7 +95,7 @@ public:
         const Paint line = painted(Box::kPumpkinShade, Matter::kClay, 0.45);
         const Paint bright = of_window(painted(Box::kCandle, Matter::kFire, 1, 1), Burning::last_with(which));  // brighter as soon as it is dark
         constexpr Rim kOver{0.40, 0.36}, kEdge{0, 0}, kUnder{0.40, 0.30};
-        for (const Hole& hole : face_of(which, to_.is_fine())) {
+        for (const Hole& hole : PumpkinForm::face_of(which, to_.is_fine())) {
             lay(hole, true, kOver, true, kEdge, line);
             lay(hole, true, kEdge, false, kEdge, bright);
             if (to_.is_fine()) lay(hole, false, kEdge, false, kUnder, line);
@@ -172,17 +103,8 @@ public:
     }
 
 private:
-    // The heights of its rows of faces, as parts of half a circle. One is where it is widest, and one where its outline is below, as it leans back.
-    static std::vector<double> rows_of(bool fine) { return fine ? std::vector<double>{0.455, 0.31, 0.16, 0, -0.15, -0.285, kLowest} : std::vector<double>{0.455, 0.24, 0, -0.285, kLowest}; }
-    // So far around it from the south (half of pi) and so far up from its widest part, `over` its skin
-    Vector on(double around, double up, double over) const {
-        const double rib = std::fabs(std::cos((around - kPi / 2 - turned_) * kind_.ribs / 2)), shoulder = std::pow(std::max(std::cos(up), 0.0), 0.82);
-        const double far = kind_.wide * shoulder * (1 - 0.11 * (1 - rib) * (1 - rib)) + over * std::cos(up);
-        // Where its stalk is, and below it, it goes in.
-        const double hollow = 0.30 * std::exp(-square(far / (0.34 * kind_.wide))), high = kind_.high * std::sin(up) * (1 - hollow) + over * std::sin(up);
-        return {std::cos(around) * far, std::sin(around) * far * 0.96, kind_.high * 0.96 + high};
-    }
-    static double square(double number) { return number * number; }
+    Vector on(double around, double up, double over) const { return kind_.on(around, up, over, turned_); }
+    static std::vector<double> rows_of(bool fine) { return PumpkinForm::rows_of(fine); }
     // Only what is turned to us, or all of it for an eye that goes around it
     template <typename Place>
     void cover(int columns, int rows, const Paint& paint, Place&& place) {
@@ -195,10 +117,9 @@ private:
     };
     // What lies between two of them, from one side of a tooth to the next: there the hole begins and ends at once
     void lay(const Hole& hole, bool is_upper, const Rim& from, bool to_upper, const Rim& to, const Paint& paint) {
-        constexpr double kAtOnce = 0.06;
         for (size_t first = 0, last = 1; first + 1 < hole.size(); first = last + 1) {
             last = first + 1;
-            while (last + 1 < hole.size() && hole[last + 1].at - hole[last].at > kAtOnce) last++;
+            while (last + 1 < hole.size() && hole[last + 1].at - hole[last].at > PumpkinForm::kAtOnce) last++;
             lay(hole, first, last, is_upper, from, to_upper, to, paint);
         }
     }
@@ -211,18 +132,18 @@ private:
             const Rim& rim = below < 0.5 ? from : to;
             const double side = i == 0 ? -rim.aside : i + 1 == hole.size() ? rim.aside : 0, out = std::max(rim.out, (cut.foot - cut.top) / 2);
             const double at = cut.at + side, high = upper ? cut.top + out : cut.foot - out;
-            return on(kPi / 2 + turned_ - at / kind_.wide, kFaceHigh + high / kind_.high * 0.95, 0.06);
+            return on(kPi / 2 + turned_ - at / kind_.wide, kind_.up_of(high), 0.06);
         });
     }
 
     Modeller& to_;
-    const Kind& kind_;
+    const PumpkinForm& kind_;
     const double turned_;
 };
 
 // Where one has its own space: it lies on its foot, and leans back around its middle.
-Modeller lean_back(const Modeller& to, const Kind& kind) {
-    const double low = std::sin(kLeansBack), high = std::cos(kLeansBack), middle = kind.high * 0.96;
+Modeller lean_back(const Modeller& to, const PumpkinForm& kind) {
+    const double low = std::sin(PumpkinForm::kLeansBack), high = std::cos(PumpkinForm::kLeansBack), middle = kind.middle();
     return to.set({0, low * middle, middle - high * middle}, {1, 0, 0}, {0, high, low}, {0, -low, high});
 }
 
@@ -247,7 +168,7 @@ void add_turned(int which, double turned_left, const Vector& foot, const Vector&
     constexpr Vector kViewer{0, 0.559, 0.829};
     const Vector axis = cross(eye, kViewer);
     const Turn there = turn_around(length(axis) > 1e-6 ? unit(axis) : Vector{1, 0, 0}, std::atan2(length(axis), dot(eye, kViewer))), back{-there.x, -there.y, -there.z, there.w};
-    const Kind& kind = kKinds[which % kPumpkins];
+    const PumpkinForm& kind = PumpkinForm::of(which);
     std::vector<Corner> corners, seen;
     Modeller room(space_on_floor(foot.x, foot.y, foot.z, 0, 0), fine, corners);
     Modeller at = lean_back(room.laid({0, 0, 0}, {0, 1, 0}, {0, 0, 1}).set({0, 0, 0}, turned(Vector{1, 0, 0}, there), turned(Vector{0, 1, 0}, there), turned(Vector{0, 0, 1}, there)), kind);
@@ -289,7 +210,7 @@ void add_turned(int which, double turned_left, const Vector& foot, const Vector&
 }  // namespace
 
 void build_pumpkin(Modeller& to, int which, double turned, bool glows) {
-    const Kind& kind = kKinds[which % kPumpkins];
+    const PumpkinForm& kind = PumpkinForm::of(which);
     Modeller at = lean_back(to, kind);
     Body pumpkin(at, kind, turned);
     pumpkin.skin();
@@ -308,13 +229,14 @@ void add_candle_light(std::vector<Corner>& corners, double floor) {
 }
 
 void add_pumpkin(int which, const SolidPlace& place, bool fine, ShapeFaces& to) {
-    constexpr double kX = 8, kY = -3.9, kTurned[kPumpkins] = {0.10, -0.16, 0.05, -0.08};
+    constexpr double kX = PumpkinForm::kX, kY = PumpkinForm::kY;
+    const double turned = PumpkinForm::turned_of(which);
     const Vector middle{place.x + kX, place.y + kY, place.z};
-    if (const Vector eye{place.eye[0], place.eye[1], place.eye[2]}; length(eye) > 0) return add_turned(which, kTurned[which % kPumpkins], middle, unit(eye), fine, to);
+    if (const Vector eye{place.eye[0], place.eye[1], place.eye[2]}; length(eye) > 0) return add_turned(which, turned, middle, unit(eye), fine, to);
     const auto build = [&](bool is_fine, bool glows, std::vector<Corner>& corners) {
         Modeller room(space_on_floor(place.x, place.y, place.z, place.u, place.v), is_fine, corners);
         Modeller at = room.laid({kX, kY, 0}, {0, 1, 0}, {0, 0, 1});
-        build_pumpkin(at, which, kTurned[which % kPumpkins], glows);
+        build_pumpkin(at, which, turned, glows);
     };
     // Its light on the ground, brightest at its foot, and in the air around it: with that in its skin all of this is one light.
     add_gleam(to.seen, middle + Vector{0, 4.6, 0.3}, {13, 0, 0}, {0, -9.5, 0}, Box::kHotGlow, 0.40, true);

@@ -87,6 +87,7 @@ int App::start(int count, char** arguments) {
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
     display_.set_rate(options_.display);
+    window_.limit = options_.limit;
     if (kCalledByDisplay) clock_.set_called_by_display();
     if (options_.scripted) input_.controllers.add_script(options_.input, options_.controller, options_.is_small_controller);
     if (!options_.sticks.empty()) input_.controllers.push_sticks(options_.sticks);
@@ -495,9 +496,12 @@ bool App::linger(int steps) {
         play_.stop_lingering();
         return false;
     }
-    clock_.stand_still(Clock::now());
+    const double now = Clock::now();
+    clock_.stand_still(now);
     timings_.wait();
-    play_.linger(steps);
+    const bool sample = options_.hidden && options_.film.file.empty() &&
+                        std::find(options_.shots.begin(), options_.shots.end(), steps_ - 1) == options_.shots.end() && files_.exists("nova-stage.txt");
+    play_.linger(steps, options_.counted() || options_.saves_pictures() ? -1 : now - last_game_picture_, sample);
     return true;
 }
 
@@ -529,13 +533,14 @@ void App::settle() {
 
 // It need not be kept where every refresh has a picture of its own.
 void App::begin_picture() {
-    screen_.keep(!options_.fast && (play_.online() || (clock_.repeats() && !(clock_.every() == 1 && play_.glides()))));
+    screen_.keep(!options_.fast && (play_.online() || (clock_.repeats() && !(clock_.is_full() && play_.glides()))));
     screen_.begin();
 }
 
 // Draws the picture that belongs to the last step and shows it.
 void App::show() {
     const double begin = Clock::now();
+    if (!waits_) last_game_picture_ = begin;
     begin_picture();
     const int count = options_.counted() ? options_.between + 1 : 1;  // of pictures for this step
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());

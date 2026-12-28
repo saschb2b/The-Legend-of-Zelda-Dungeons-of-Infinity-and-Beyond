@@ -1012,8 +1012,17 @@ void test_bridges() {
     room.put(Props::kLower, 1, 21, 113, 35);
     for (const bool fine : {true, false}) {
         AllAround::set(true);
-        const auto behind = bodies(room.build(fine), Props::kOnLower);
+        const Props around = room.build(fine);
+        const auto behind = bodies(around, Props::kOnLower);
         AllAround::set(false);
+        // The boards stay when a rail goes that is in the way of the eye.
+        int decks = 0, rails = 0;
+        for (const Props::Whole& one : around.wholes) {
+            const bool is_low = one.high < kLowerFloor + 4 && one.low < kLowerFloor - 7;
+            if (one.is_deck) decks += is_low && std::max(one.place.right - one.place.left, one.place.bottom - one.place.top) > 78;
+            else rails += one.high > kLowerFloor + 10;
+        }
+        check(decks == 2 && rails >= 4, "one walks on the boards of both, and each has its rails apart: " + std::to_string(decks) + " and " + std::to_string(rails));
         std::vector<Corner> across, along;
         for (const Corner& at : behind) {
             if (at.z < kLowerFloor - 7) (at.x < kLeft + 150 ? across : along).push_back(at);

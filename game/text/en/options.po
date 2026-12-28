@@ -333,6 +333,16 @@ msgid "Off"
 msgctxt "options.smooth_motion.help"
 msgid "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
 
+msgctxt "options.frame_limit"
+msgid "Frame limit"
+
+#. What stands there if nobody knows how many pictures a second the display shows. Otherwise it is that number
+msgctxt "options.frame_limit.display"
+msgid "Display"
+
+msgctxt "options.frame_limit.help"
+msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
+
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white"
 msgid "HDR brightness"

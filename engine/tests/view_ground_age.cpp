@@ -498,7 +498,7 @@ void test_rubble() {
         Room room = prison();
         for (int i = 0; i < 16; i++) room.at(Map::kFloor, 5 + i % 4, 14 + i / 4) = 0;  // a hole
         GroundPlan plan = read_ground(Sheet(), pictures(), room.tiles(), room.cells, true, number);
-        plan.goals.push_back(5 * kRoom + 16);
+        plan.goals.push_back({5 * kRoom + 16});
         const GroundUse use(plan);
         const float bright = style_of(Style::kPrison).tint.colour.light();
         for (const GroundPiece& piece : scatter(plan, use)) {

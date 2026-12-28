@@ -19,6 +19,7 @@
 #include "view/hen.h"
 #include "view/houses.h"
 #include "view/jails.h"
+#include "view/kerb_boards.h"
 #include "view/lanterns.h"
 #include "view/meals.h"
 #include "view/models.h"
@@ -75,7 +76,7 @@ bool is_thin(const std::vector<Corner>& corners) {
 bool PropBuilder::step() {
     // Each of them looks for its own kind of scenery in the whole room. Of some there is so much that they build one part after the other, until none is left.
     constexpr bool (*kBuilders[])(PropBuilder&, Props&, int, bool) = {build_house, build_at_once<build_huts>, build_at_once<build_palisades>, build_bridges, build_at_once<build_tracks>,
-                                                                             build_at_once<build_coal_pits>};
+                                                                             build_at_once<build_coal_pits>, build_kerb_boards};
     constexpr bool (PropBuilder::*kParts[])(int) = {&PropBuilder::at_once<&PropBuilder::find_trees>, &PropBuilder::add_pieces, &PropBuilder::at_once<&PropBuilder::add_jails>,
         &PropBuilder::at_once<&PropBuilder::add_upons>, &PropBuilder::at_once<&PropBuilder::add_counters>, &PropBuilder::at_once<&PropBuilder::add_rampart>, &PropBuilder::at_once<&PropBuilder::add_season>,
         &PropBuilder::at_once<&PropBuilder::add_young_wood>};
@@ -393,15 +394,16 @@ PropBuilder::Fence PropBuilder::fence_at(int plane, int column, int row) const {
 void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, Order order, double x, double y, double z, bool mirrored, Fence fence) {
     const double top = y - (piece.height + piece.under) * kTile, wide = piece.width * kTile;
     const auto place = [&](double across) { return x + (mirrored ? wide - across : across); };
-    const auto build = [&](VillageModel model) {
+    const auto build = [&](VillageModel model, double over = 0) {
         std::vector<Corner> corners;
-        Modeller to(space_on_floor(x, top, z, 0, 0), fine_, corners);
+        Modeller to(space_on_floor(x, top, z + over, 0, 0), fine_, corners);
         model(to, static_cast<int>(chance(static_cast<int>(x), static_cast<int>(y), 151) * 4096));
         if (model == body.carved) add_candle_light(corners, z);
         if (mirrored) turn(x + wide / 2, corners);
         return corners;
     };
-    if (body.around) add_body({order.group, row_of(top)}, build(body.around));
+    constexpr double kOnSand = 0.4;  // For an eye behind the player the ground has a body (ground_bodies.h), and what lies loose there lies on that.
+    if (body.around) add_body({order.group, row_of(top)}, build(body.around, AllAround::is_on() ? kOnSand : 0));
     order.row -= body.early;
     const VillageModel winter = body.snowed ? body.snowed : body.frozen;
     VillageModel model = props_.snows && winter ? winter : props_.pumpkins && body.carved ? body.carved : body.model;

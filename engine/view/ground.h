@@ -81,7 +81,12 @@ struct GroundPlan {
     // Of every tile and of those around the room, `columns` + 2 in a row:
     std::vector<uint8_t> walls;          // whether a wall stands there. Doors are none
     std::vector<uint8_t> ways;           // whether one comes in there
-    std::vector<int> goals;              // Tiles to which one goes from there: before a chest
+    // Tiles to which one goes from there, as before a chest, and how much feet have worn the floor on the way: 1 is as much as from door to door
+    struct Goal {
+        int tile = 0;
+        float treads = 1;
+    };
+    std::vector<Goal> goals;
 
     int width() const { return columns * 8; }
     int height() const { return rows * 8; }

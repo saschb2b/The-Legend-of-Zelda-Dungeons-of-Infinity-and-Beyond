@@ -35,6 +35,8 @@ Scene::Scene(Graphics& graphics, ShaderSet& shaders, const RoomModels& rooms)
       glows_(graphics, shaders), sunbeams_(graphics, shaders, rooms), shafts_(graphics, shaders, rooms), windows_(graphics, shaders, rooms), tall_windows_(graphics, shaders, rooms), distant_view_(graphics, shaders, rooms), rain_(graphics, shaders), snowfall_(graphics, shaders), doors_(graphics, shaders, rooms), hung_things_(graphics, rooms), hung_(graphics, shaders, rooms, hung_things_), soot_(graphics, shaders, rooms),
       ground_fog_(graphics, shaders, rooms), standing_(graphics, shaders, rooms, air_, broken_, doors_, hung_, hung_things_, glows_, ground_fog_) {}
 
+Scene::~Scene() = default;
+
 void Scene::open(Quality quality) {
     quality_ = quality;
     stars_ = 0;
@@ -97,6 +99,8 @@ void Scene::set_size(const Size& size, bool around) {
 }
 
 void Scene::close() {
+    last_roof_.reset();
+    crown_.reset();
     if (flat_) graphics_.remove_texture(flat_);
     if (canvas_) graphics_.remove_texture(canvas_);
     flat_ = canvas_ = depths_ = 0;
@@ -155,6 +159,21 @@ void Scene::fit_flat() {
     light_map_.close();
     light_map_.open(quality_, FloorPair::size(atlas));
     structure_.resize(atlas);
+}
+
+void Scene::prepare_roof(bool flight, bool behind) {
+    // Prepare the next skyline a tower at a time, before the eye turns towards it.
+    const int floor = rooms_.floor();
+    if (floor == 12) {
+        if (!last_roof_) last_roof_ = std::make_unique<LastRoof>(camera, false);
+        last_roof_->build();
+    } else if (floor == 13 && !flight && rooms_.current() && rooms_.current()->index == 0 && (quality_ != Quality::kSmallest || behind)) {
+        if (!crown_) crown_ = std::make_unique<LastRoof>(camera, true);
+        crown_->build();
+    } else if (floor != 13 && stars_ == 0) {
+        last_roof_.reset();
+        crown_.reset();
+    }
 }
 
 void Scene::begin_all(int passed) {
@@ -423,7 +442,13 @@ void Scene::draw_back(const Frame& frame, const Contents& contents) {
         put_texture(graphics_, "Banks", texture ? texture : shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
         put(graphics_, "Cover", texture ? banks->strength() : 0.0f);
         put(graphics_, "RoofScreen", {1.0f / static_cast<float>(size_.width), 1.0f / static_cast<float>(size_.height)});
-        LastRoof::draw(graphics_, frame, rooms_, all, stars_, quality_);
+        if (const auto* room = rooms_.current()) {
+            const bool boss = room->index == 1;
+            auto& roof = boss ? crown_ : last_roof_;
+            if (!roof || !roof->fits(room->place)) roof = std::make_unique<LastRoof>(camera, boss);
+            roof->place(room->place);
+            roof->draw(graphics_, frame, all, stars_, quality_);
+        }
     }
     graphics_.set_shader(-1);
 }

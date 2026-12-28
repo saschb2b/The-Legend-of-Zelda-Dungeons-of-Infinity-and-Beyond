@@ -124,6 +124,21 @@ void check_short() {
     check(player.pace.latest()->name == "Floor 2" && player.pace.latest()->speed() == 0, "a single picture has none");
 }
 
+// Where the player wanted fewer pictures than the game has steps nobody can tell how fast the device is.
+void check_limit() {
+    Player player;
+    player.see("Floor 1", 2, 1.0 / 60);
+    check(!player.pace.stay().is_limited, "at first there is no limit");
+    player.pace.limit(true);
+    player.see("Floor 1", 2, 1.0 / 30);
+    player.pace.limit(false);
+    player.see("Floor 1", 2, 1.0 / 60);
+    check(player.pace.stay().is_limited && find(player.pace, "Floor 1")->is_limited, "a while with one counts for the whole place");
+    player.pace.take_stay();
+    player.see("Floor 2", 2, 1.0 / 60);
+    check(!player.pace.stay().is_limited && !find(player.pace, "Floor 2")->is_limited, "but not for the next one");
+}
+
 }  // namespace
 
 int main() {
@@ -132,5 +147,6 @@ int main() {
     check_ways();
     check_reasons();
     check_short();
+    check_limit();
     return result();
 }
