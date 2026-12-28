@@ -10,9 +10,9 @@ permissions:
   contents: read
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # main's run goes on to its end, and only the newest of those that came since follows
 env:
-  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units and one compiler
+  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units, and from a fork one compiler
 jobs:
   unit:
     runs-on: ubuntu-24.04
@@ -42,8 +42,10 @@ jobs:
           done
 
   # Our own engine with the scripts of game/. On other pull requests only the two online programs run.
+  # A draft of our own is built where it is made: GitHub has twenty machines at once for us, and they are for what is finished. One from a fork gets one compiler.
   engine:
     runs-on: ubuntu-24.04
+    if: ${{ !github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository }}
     timeout-minutes: 90
     strategy:
       matrix:
