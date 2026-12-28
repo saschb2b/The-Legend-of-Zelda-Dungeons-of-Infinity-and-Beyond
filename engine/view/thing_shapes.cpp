@@ -145,28 +145,57 @@ void add_key_block(ShapeMaker& make, int frame) {
     make.add_foot(kX, kY, kWide + 2, kDeep + 2, false);
 }
 
-// A pale slab with a dark edge and a low dome, on which a pot stands. The lowest rows of its picture are its front.
+// The plate on which a pot stands: a clean square slab of pale stone with a dark edge, a mark across each of its corners and a darker front, as the game draws it, and the same on
+// every floor. So one sees where the next one begins. Whoever lifts the pot finds the round place where it stood.
 void add_plate(ShapeMaker& make) {
-    // Where a pot stands on it no dust has come. Whoever lifts that finds the place.
-    constexpr double kX = 8, kY = -7.5, kWide = 7.4, kDeep = 7, kHigh = kSolidRise, kBeside = 0.6, kDark = 1.5, kClean = 3.45, kDust = 0.88;
-    constexpr Matter::Kind kStone = Matter::kStone;
-    constexpr ShapeMaker::Ring kRings[] = {
-        {kWide, kDeep, 1.2, 0, 0.20, kStone, kSoft, {1.05, 1.05, 14.95, 14.95}},
-        {kWide, kDeep, 1.2, kHigh - 0.6, 0.30, kStone, kSharp, {1.05, 1.05, 14.95, 14.2}},
-        {kWide - 0.8, kDeep - 0.8, 1.0, kHigh, kDust, kStone, kSoft, {1.3, 1.3, 14.7, 13.7}},
-        {4.7, 4.7, kAll, kHigh, kDust - 0.05, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
-        {4.3, 4.3, kAll, kHigh + 0.5, kDust, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
-        {kClean + 0.15, kClean + 0.15, kAll, kHigh + 0.72, kDust, kStone, kSoft, {4.4, 3.9, 11.6, 11.1}},
-        {kClean, kClean, kAll, kHigh + 0.74, 1, kStone, kSoft, {4.5, 4.0, 11.5, 11.0}},
-        {0, 0, kAll, kHigh + 0.9, 1, kStone, kSoft, {8, 7.5, 8, 7.5}},
+    constexpr double kX = 8, kY = -7.4, kWide = 7.95, kDeep = 7.2, kHigh = 1.9, kEdge = 0.5, kFrom = 1.75, kTo = 2.8, kBeside = 0.6, kDark = 1.5;
+    constexpr double kPlaceY = -9.0, kRound = 4.2, kRing = 3.6, kPlace = kHigh + 0.02;
+    constexpr int kSides = 12;
+    constexpr Matter::Kind kSmooth = Matter::kClay;  // Stone would have the tone of its floor and a grain.
+    const Spot stone = in_colour(make, PaintBox::kPlateStone), mark = in_colour(make, PaintBox::kPlateMark), edge = in_colour(make, PaintBox::kPlateEdge);
+    using Vector = ShapeMaker::Vector;
+    const auto face = [&](const Vector (&at)[4], const Vector& out, const Spot& shows, double light, double foot) {
+        make.panel({{at[0], shows, light}, {at[1], shows, light}, {at[2], shows, foot}, {at[3], shows, foot}}, {out, out, out, out}, kSmooth);
     };
-    // From far away the edge of that place is soft: the narrow ring that makes it sharp would be thinner than a pixel there.
-    constexpr int kSharpEdge = 5;
-    std::vector<ShapeMaker::Ring> rings(std::begin(kRings), std::end(kRings));
-    if (make.detail() < kFineShapes) rings.erase(rings.begin() + kSharpEdge);
     make.lie();
-    make.turn(rings.data(), static_cast<int>(rings.size()), kX, kY);
-    // Around it, for it would lie in the shade of its own foot.
+    // Its sides
+    const double left = kX - kWide, right = kX + kWide, back = kY - kDeep, front = kY + kDeep;
+    face({{left, front, kHigh}, {right, front, kHigh}, {right, front, 0}, {left, front, 0}}, {0, 1, 0}, mark, 0.95, 0.75);
+    face({{left, back, kHigh}, {left, front, kHigh}, {left, front, 0}, {left, back, 0}}, {-1, 0, 0}, mark, 0.85, 0.6);
+    face({{right, front, kHigh}, {right, back, kHigh}, {right, back, 0}, {right, front, 0}}, {1, 0, 0}, mark, 0.85, 0.6);
+    face({{right, back, kHigh}, {left, back, kHigh}, {left, back, 0}, {right, back, 0}}, {0, -1, 0}, mark, 0.8, 0.5);
+    // What lies level: from its middle to the right and to the front, and the same on the other sides
+    const auto level = [&](double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, const Spot& shows) {
+        face({{kX + x1, kY + y1, kHigh}, {kX + x2, kY + y2, kHigh}, {kX + x3, kY + y3, kHigh}, {kX + x4, kY + y4, kHigh}}, {0, 0, 1}, shows, 1, 1);
+    };
+    constexpr double kIn = kWide - kEdge, kInDeep = kDeep - kEdge;
+    level(-kWide, -kDeep, kWide, -kDeep, kIn, -kInDeep, -kIn, -kInDeep, edge);
+    level(-kIn, kInDeep, kIn, kInDeep, kWide, kDeep, -kWide, kDeep, edge);
+    level(-kWide, -kDeep, -kIn, -kInDeep, -kIn, kInDeep, -kWide, kDeep, edge);
+    level(kIn, -kInDeep, kWide, -kDeep, kWide, kDeep, kIn, kInDeep, edge);
+    level(-kIn, -kInDeep + kTo, kIn, -kInDeep + kTo, kIn, kInDeep - kTo, -kIn, kInDeep - kTo, stone);
+    level(-kIn + kTo, -kInDeep, kIn - kTo, -kInDeep, kIn, -kInDeep + kTo, -kIn, -kInDeep + kTo, stone);
+    level(-kIn, kInDeep - kTo, kIn, kInDeep - kTo, kIn - kTo, kInDeep, -kIn + kTo, kInDeep, stone);
+    for (const int to_front : {-1, 1}) {
+        for (const int to_right : {-1, 1}) {
+            // The mark, and the corner beyond it. In a mirror they go around the other way.
+            const auto corner = [&](double from, double to, const Spot& shows) {
+                const double x = to_right * kIn, y = to_front * kInDeep;
+                const double points[4][2] = {{x - to_right * to, y}, {x, y - to_front * to}, {x, y - to_front * from}, {x - to_right * from, y}};
+                if (to_front * to_right < 0) level(points[0][0], points[0][1], points[3][0], points[3][1], points[2][0], points[2][1], points[1][0], points[1][1], shows);
+                else level(points[0][0], points[0][1], points[1][0], points[1][1], points[2][0], points[2][1], points[3][0], points[3][1], shows);
+            };
+            corner(kFrom, kTo, mark);
+            corner(0, kFrom, stone);
+        }
+    }
+    // Where it stood
+    make.begin_layer();
+    for (int i = 0; i < kSides; i++) {
+        const auto on = [&](double wide, int at) { return Vector{kX + wide * std::sin(2 * kPi * at / kSides), kPlaceY + wide * std::cos(2 * kPi * at / kSides), kPlace}; };
+        face({on(kRing, i), on(kRing, i + 1), on(kRound, i + 1), on(kRound, i)}, {0, 0, 1}, mark, 0.95, 0.95);
+    }
+    // Around it, for it would lie in the shade of its own foot
     for (const int side : {-1, 1}) {
         make.add_foot(kX + side * (kWide + kBeside), kY, kDark, kDeep + kDark, false);
         make.add_foot(kX, kY + side * (kDeep + kBeside), kWide + kDark, kDark, false);

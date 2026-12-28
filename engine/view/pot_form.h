@@ -1,5 +1,5 @@
-// What one clay pot is like. All of them were thrown on the same wheel: a small foot, a ball that is widest above its middle, a narrow neck and a thick
-// rolled lip, with a wall that one sees at the mouth. But no two are quite the same, as no two of a potter's are.
+// What one clay pot is like. All of them are the same one, or nobody would know it for a sign: a small foot, a ball that is widest at a good third of its height, a
+// deep neck and a thick rolled lip. Only which tooth of its belt is in front is a pot's own.
 //
 // What is a pot's own comes from the place on its floor where it stood at first. So it is the same one in his hands, in the air, in pieces and when he
 // comes back. The game knows nothing of it, and it has nothing to do with what is in the pot.
@@ -33,9 +33,13 @@ struct PotKind {
 // The line that one sees of it from its side. It runs from the edge of its foot up its outside, over its lip and down into it, and places on it count in
 // pixels of that way.
 struct PotLine {
-    static constexpr double kFoot = 0, kWaist = 0.76, kWidest = 6.83, kNeck = 11.15, kLip = 12.92, kGold = 13.20, kTop = 14.36, kMouth = 15.74, kAll = 29.7;
+    static constexpr double kFoot = 0, kWidest = 4.50, kNeck = 9.95, kTop = 13.60, kAll = 28.59;
     static constexpr double kWall = 0.8;  // how thick it is
-    static constexpr double kEdge = 6.90;  // where the slip ends between its tongues, and the glaze with it
+    // Where its painted fields end: the teeth of its belt and what is between them, the belt, and the dark of its neck and the gold of its lip. In its mouth it is brown and
+    // then black.
+    static constexpr double kTeeth = 4.95, kGaps = 6.78, kBelt = 8.63, kLip = 10.35, kMouth = 14.50, kBlack = 17.0;
+    static constexpr double kGleam = 7.55;  // and the middle of its white gleam
+    static constexpr double kWaist = 0.76, kGold = 13.20, kEdge = 6.90;  // TODO goes with pot_paint
     struct Spot {
         double wide = 0, high = 0;        // from its axis and over the floor
         double out = 1, up = 0;           // the way that it faces there

@@ -47,6 +47,8 @@ public:
         kOfWood = kOfHouses + kHouseKinds * (kTones + kTints),         // the wood around the ancient ruins (wood_floor.h), its haze and what stands in that
         kWoodEarth = kOfWood, kWoodMoss, kVioletBark, kLeafLight, kGreenHaze, kGreenDusk,
         kGlobeSnow, kGlobeFoot,                                     // Beside them in that row: a globe of glass that has broken (globe_shards.h) keeps the colours of its drawing.
+        kPotGold, kPotNeck, kPotBelt, kPotBelly, kPotInside,        // The fields of a clay pot (painted_shaders.h) for those shaders that do not paint them,
+        kPlateStone, kPlateMark, kPlateEdge,                        // and the plate on which it stands
         kColours
     };
     // The slates of the houses and the ropes of wood around them have the colours of their tiles.

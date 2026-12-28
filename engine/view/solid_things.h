@@ -79,7 +79,7 @@ private:
         ChestPieces::Eye eye = ChestPieces::kOver;  // for an eye there (chest.h)
         std::array<ChestPieces::Block, ChestPieces::kPieces> pieces[3];  // Of that: the blocks of faces that move by themselves, in the ranges below,
         std::array<Vector, ChestPieces::kPieces> hinges{};               // and what each turns around (chest.h)
-        PotForm pot;                            // and which clay pot
+        bool is_painted = false;                // or a clay pot (painted_shaders.h)
         bool lit = false;                       // of a door: whether one sees through its heart that a lamp burns behind it
         int pumpkin = -1;                       // which one of them (pumpkins.h)
         int mesh = 0;
@@ -108,7 +108,7 @@ private:
     static bool is_in_air(const Stand& stand, const Model& model) { return !stand.turn.is_none() || (stand.borne && model.pumpkin >= 0); }
     bool is_one_sided(int chest) const;
     Model make_chest(const Stand& stand, int lid, ChestPieces::Eye eye) const;
-    Model make_pot(const Form& form, const PotForm& pot);
+    Model make_pot(const Form& form) const;
     enum Range { kForSeen, kForSoft, kForMirror };
     void draw_chest(const Model& model, const Stand& stand, const Vector& at, int flat, Range range) const;
     // `shade` is a coarser shape of it, if that is enough for its shadow.
@@ -129,7 +129,6 @@ private:
     int height_ = 0;
     int paint_ = 0;              // the picture of what chests are painted with
     PotPictures pots_;
-    Hull hull_of_pots_;          // which are nearly the same
 };
 
 }  // namespace beyond
