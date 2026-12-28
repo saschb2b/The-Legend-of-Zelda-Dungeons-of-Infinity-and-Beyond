@@ -134,8 +134,9 @@ public:
     // what it does at both ends, so that no other canvases are needed until it rests.
     struct Travel {
         Placing now, from, to;
+        Size kept;  // so many pixels its picture has all the time
     };
-    void travel(const std::optional<Travel>& travel) { travel_ = travel; }
+    void travel(const std::optional<Travel>& travel);
     // Its window has another shape from the next picture on, and keeps that: nobody pulls at the edges. The scripts have said already how large the game's picture
     // is in this one.
     void settle() {
@@ -357,7 +358,8 @@ private:
     bool shows_around_ = false;         // whether there is time for that,
     bool is_drawn_around_ = false;      // whether a script has drawn it,
     Size window_size_;                  // and how large that is
-    std::optional<Travel> travel_;      // where in it the game's picture is, if it moves
+    std::optional<Travel> travel_;      // where in it the game's picture is, if it moves,
+    Placing all_the_way_;               // and one that shows as much as both ends of that way
     TiltedCamera::Sides reserved_;      // what it may show beside that in a moment
     bool is_settled_ = false;           // It keeps its shape from now on
     bool shows_water_ = false;          // whether there is some in the last picture

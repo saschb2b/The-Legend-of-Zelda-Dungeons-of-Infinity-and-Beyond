@@ -36,7 +36,7 @@ public:
         const Lighting& lighting;
         const std::vector<Stand>& stands;
         int hero = -1;        // the object of the heroes,
-        int heroes = 1;       // how many of them there are,
+        int heroes = 1;       // how many places they have (world/party.h),
         std::array<int, Heroes::kMost> facing = {};  // and where each of them looks, as the game counts it
     };
     void step(const Now& now);

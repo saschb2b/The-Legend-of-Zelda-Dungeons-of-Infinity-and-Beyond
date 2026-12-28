@@ -62,7 +62,7 @@ struct Options {
     std::vector<ScriptedPress> input;
     ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input
     bool is_small_controller = false;  // with neither sticks nor lower shoulders
-    std::vector<ScriptedPress> second;  // on another controller, one for the Xbox. Empty without one
+    std::vector<ScriptedPress> second, third, fourth;  // on other controllers. Empty without one
     std::vector<ScriptedPress> keys;
     std::vector<ScriptedMouse> mouse;
     bool touched = false;              // whether there is --touch

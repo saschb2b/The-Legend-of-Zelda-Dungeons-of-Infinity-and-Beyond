@@ -1,5 +1,6 @@
 // Several heroes in one world: whose moment it is, what is there once for each of them, and whom somebody new belongs to (world/party.h). It needs neither
 // the game nor the recordings.
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -81,12 +82,15 @@ struct Place {
         party.own_tool(kSword);
         party.set_hero(0, *heroes[0]);
     }
-    void join() {
-        const int number = party.join();
+    int join(int place = -1) {
+        const int number = party.join(place);
+        if (number < 0) return number;
         party.turn_to(number);
-        heroes.push_back(&make(kHero, 120, 100));
-        party.set_hero(number, *heroes.back());
+        heroes.resize(std::max(heroes.size(), static_cast<size_t>(number) + 1));
+        heroes[static_cast<size_t>(number)] = &make(kHero, 120, 100);
+        party.set_hero(number, *heroes[static_cast<size_t>(number)]);
         party.turn_to(0);
+        return number;
     }
     // Whose moment it is in an event of this one, and whatever else happens there.
     template <typename Run>
@@ -121,14 +125,16 @@ void check_own() {
     party.turn_to(-1);
     check_same(party.now(), 0, "there are no such heroes");
 
-    // One of them goes. Whoever stays keeps what is his.
-    party.turn_to(0);
+    // The other one goes, in his own moment. The first one stays with what is his: it is his adventure.
     Instance& sword = place.make(kSword, 0, 0);
     party.give(sword, 1);
+    party.turn_to(1);
     party.leave(0);
-    check(!party.on() && party.now() == 0, "one is left");
-    check_same(place.get("Rupees"), 3, "with his own things");
-    check(sword.bearer == -1 && place.heroes[1]->bearer == -1, "and nothing belongs to anybody any more");
+    check(party.on(), "the first one never goes");
+    party.leave(1);
+    check(!party.on() && party.now() == 0 && party.next(0) == -1, "one is left");
+    check_same(place.get("Rupees"), 9, "with his own things");
+    check(sword.bearer == -1 && place.heroes[0]->bearer == -1, "and nothing belongs to anybody any more");
 }
 
 void check_moments() {
@@ -275,28 +281,69 @@ void check_things() {
     check(!party.sees(pot), "and nobody else can take it");
 }
 
+// Each has his place until he goes, and whoever comes after that takes the first one that is empty.
 void check_four() {
     Place place;
     Party& party = place.party;
     place.begin();
-    for (int i = 0; i < 3; i++) place.join();
-    check_same(party.size(), 4, "four of them");
+    for (int i = 1; i < 4; i++) check_same(place.join(), i, "the next place");
+    check(party.size() == 4 && party.join() == -1 && party.size() == 4, "four of them, and no fifth");
     for (int hero = 0; hero < 4; hero++) party.turn_to(hero), place.all.set("Rupees", 10 + hero);
-    Instance& sword = place.make(kSword, 0, 0);
-    party.give(sword, 3);
+    Instance &sword = place.make(kSword, 0, 0), &other = place.make(kSword, 0, 0);
+    party.give(sword, 3), party.give(other, 1);
     party.turn_to(3);
     party.leave(1);
-    check(party.size() == 3 && party.now() == 2 && sword.bearer == 2, "those after him move up, also in their own moment");
+    check(party.size() == 3 && party.places() == 4 && !party.has(1) && party.now() == 3 && sword.bearer == 3, "the others stay where they are, also in their own moment");
+    check_same(other.bearer, 0, "and what he leaves is the first one's");
+    check(party.next(0) == 2 && party.next(2) == 3 && party.next(3) == -1, "nobody is asked at the empty place");
     check_same(place.get("Rupees"), 13, "with what is theirs");
     party.turn_to(1);
+    check_same(party.now(), 3, "and it is nobody's moment");
+    party.turn_to(2);
     check_same(place.get("Rupees"), 12, "each of them");
     party.turn_to(0);
-    check_same(place.get("Rupees"), 10, "and those before him stay");
-    int turns = 0;
+    check_same(place.get("Rupees"), 10, "and those before him, too");
+
     party.take_turns(kFoe);
     const Instance& foe = place.make(kFoe, 100, 100);
-    if (party.has_turns(foe)) party.each_turn([&] { turns += place.moment_of(foe) == turns; });
-    check_same(turns, 3, "one whose steps run once for each");
+    std::vector<int> turns;
+    if (party.has_turns(foe)) party.each_turn([&] { turns.push_back(place.moment_of(foe)); });
+    check(turns == std::vector<int>{0, 2, 3}, "one whose steps run once for each");
+
+    party.turn_to(0);
+    check_same(place.join(), 1, "somebody new has the empty place");
+    party.turn_to(1);
+    check_same(place.get("Rupees"), 10, "and begins with what the first one has");
+    party.turn_to(0);
+    party.leave(3);
+    check(party.places() == 3 && place.join(3) == 3 && place.join(3) == -1, "or the one that he had before, if nobody else has it");
+    party.leave(1), party.leave(2);
+    check(party.on() && party.size() == 2 && party.next(0) == 3, "two of them, far from each other");
+    party.leave(3);
+    check(!party.on() && party.places() == 1, "and nobody is left but the first one");
+}
+
+// Who sees what in a picture that several share, while others have their own.
+void check_pictures() {
+    Place place;
+    Party& party = place.party;
+    place.begin();
+    for (int i = 1; i < 4; i++) place.join();
+    place.put(0, 0, 60, 100), place.put(1, 0, 200, 100), place.put(2, 1, 300, 100), place.put(3, 0, 120, 200);
+    party.turn_to(0);
+    Instance &near = place.make(kFoe, 190, 100), &far = place.make(kFoe, 400, 100), &last = place.make(kFoe, 120, 190);
+    std::vector<int> whose;
+    party.draw_for(0, 1u << 1 | 1u << 3);
+    party.each_shown([&](int hero) { whose.push_back(hero); });
+    check(whose == std::vector<int>{0, 1, 3} && party.now() == 0, "a picture of three, without the one next door");
+    check_same(party.drawn_for(near), 1, "what stands beside one of them is drawn in his moment");
+    check_same(party.drawn_for(last), 3, "each of them");
+    party.draw_for(2);
+    whose.clear();
+    party.each_shown([&](int hero) { whose.push_back(hero); });
+    check(whose == std::vector<int>{2} && party.now() == 2 && party.drawn_for(far) == 2, "and the fourth one has his own");
+    party.draw_for(-1);
+    check_same(party.now(), 0, "afterwards it is the first one's moment again");
 }
 
 }  // namespace
@@ -307,6 +354,7 @@ int main() {
     check_grudges();
     check_things();
     check_four();
+    check_pictures();
     printf("%d checks, %d mistakes\n", checks, mistakes);
     return mistakes != 0;
 }

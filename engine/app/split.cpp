@@ -44,7 +44,9 @@ void Split::rest() {
     engine_.hd_view.set_shines({});
 }
 
-void Split::call(const char* script) {
+// In the moment of this hero
+void Split::call(const char* script, int hero) {
+    engine_.world.party.turn_to(hero);
     Scripts& scripts = engine_.scripts;
     const int number = scripts.find_function(script);
     if (number < 0) return;
@@ -54,16 +56,17 @@ void Split::call(const char* script) {
     if (scripts.failed()) engine_.world.report_error();
 }
 
-// The eye is beside the camera of its hero while the picture is one for all, and on the way from there. Everything that is drawn counts from the camera, so
+// The eye is beside the camera of its hero while he shares a picture, and on the way from there. Everything that is drawn counts from the camera, so
 // for so long that is there, too. The view asks how far the camera still has to go between two rooms, so the end of that way has a place of its own.
 void Split::move_eyes() {
     World& world = engine_.world;
     const int object = find_object(world.game, "oCamera");
     eyes_.clear();
-    for (int hero = 0; hero < world.party.size(); hero++) {
+    for (int hero = 0; hero >= 0; hero = world.party.next(hero)) {
         world.party.turn_to(hero);
         const Sight::Look& look = engine_.sight.looks[static_cast<size_t>(hero)];
         Eye eye;
+        eye.hero = hero;
         eye.camera = world.first(object);
         for (size_t n = 0; eye.camera && n < eye.kept.size(); n++) {
             Value* const corner = eye.camera->find(kCorners[n]);
@@ -83,9 +86,8 @@ void Split::move_eyes() {
 
 void Split::move_back() {
     World& world = engine_.world;
-    for (size_t hero = 0; hero < eyes_.size(); hero++) {
-        const Eye& eye = eyes_[hero];
-        world.party.turn_to(static_cast<int>(hero));
+    for (const Eye& eye : eyes_) {
+        world.party.turn_to(eye.hero);
         for (size_t n = 0; eye.camera && n < eye.kept.size(); n++) {
             if (Value* const corner = eye.camera->find(kCorners[n])) *corner = eye.kept[n];
         }
@@ -106,18 +108,17 @@ void Split::turn_to(int hero) {
     view(hero).take_up_shaders();
 }
 
-// From here on the window is this place of all that are shown, from left to right, and the picture is that of this hero
-void Split::enter(int hero, int place) {
+// From here on the window is this part of it, and the picture is that of its hero
+void Split::enter(const Shown& one) {
     Picture& picture = engine_.picture;
     Window& window = engine_.window;
-    const int parts = static_cast<int>(shown_.size()), left = whole_.width * place / parts, right = whole_.width * (place + 1) / parts;
-    const TouchControls::Part part{whole_.x + left, whole_.y, right - left, whole_.height};
+    const TouchControls::Part part{whole_.x + one.pane.left, whole_.y + one.pane.top, std::max(one.pane.width(), 1), std::max(one.pane.height(), 1)};
     window.show_game_in(part);
     engine_.drawing.graphics.set_window_place(part.x, window.whole_height() - part.y - part.height);
     picture.set_window(part.width, part.height);
-    if (parts == 1) picture.set_whole(around_);
-    picture.other = others_[static_cast<size_t>(hero)];
-    view(hero).take_up_shaders();
+    if (shown_.size() == 1) picture.set_whole(around_);
+    picture.other = others_[static_cast<size_t>(one.hero)];
+    view(one.hero).take_up_shaders();
 }
 
 // All of the window is there again
@@ -134,46 +135,60 @@ void Split::leave() {
     graphics.set_view(0, 0, static_cast<float>(whole_.width), static_cast<float>(whole_.height), {0, 0, whole_.width, whole_.height});
 }
 
-// The picture of this hero at this place
-void Split::show(int hero, int place, const ShownPart& part) {
-    enter(hero, place);
-    HdView& view = this->view(hero);
+// One picture in its part of the window
+void Split::show(const Shown& one, const WindowPart& place, const ShownPart& part) {
+    enter(one);
+    const WindowParts& parts = engine_.sight.parts;
+    HdView& view = this->view(one.hero);
     shown_view = &view;
-    if (hero > 0) view.go_with(engine_.hd_view);
+    if (one.hero > 0) view.go_with(engine_.hd_view);
     view.set_shines(engine_.sight.shines);
     view.show_part(part);
-    const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
-    view.travel(way && way->moves() ? std::optional(HdView::Travel{way->now(), way->from, way->to}) : std::nullopt);
-    engine_.world.party.draw_for(hero, shown_.size() == 1 && engine_.sight.only < 0);
+    view.travel(parts.moves() ? std::optional(HdView::Travel{parts.placing(place), parts.at_begin(place), parts.at_end(place), parts.kept(place)}) : std::nullopt);
+    engine_.world.party.draw_for(one.hero, one.heroes);
+}
+
+// Below all pictures: the map where no picture is, and black for the moment in which one is not there yet
+void Split::draw_under(bool is_kept) {
+    const WindowParts& parts = engine_.sight.parts;
+    under_ = -1;
+    if (!parts.moves() && parts.left_over().empty()) return;
+    Graphics& graphics = engine_.drawing.graphics;
+    leave();
+    if (is_kept) under_ = graphics.keep_rest();
+    call("NovaPartySight_Under");
+    graphics.submit();
+    graphics.end_rest();
 }
 
 // The most that any of them shows beside the game's picture, at both ends of all ways. Each view rounds that for its own pixels, so it is a little more.
 TiltedCamera::Sides Split::most_beside() const {
-    constexpr Size kGame{Scene::kWidth, Scene::kHeight};
-    TiltedCamera::Sides most;
-    for (int hero = 0; hero < engine_.world.party.size(); hero++) {
-        const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
-        if (way) most = most.with(sides_of(way->from, kGame)).with(sides_of(way->to, kGame));
-    }
+    const TiltedCamera::Sides most = engine_.sight.parts.most_beside(engine_.world.party.size());
     const auto more = [](double side) { return side > 0 ? side + 1 : 0; };
     return {more(most.left), more(most.top), more(most.right), more(most.bottom)};
 }
 
 // What has come to lie on a floor in one of these pictures lies there for all of them (view/remembered.h).
 void Split::tell_each_other() {
-    for (int hero = 0; hero < engine_.world.party.size(); hero++) {
-        for (const int other : shown_) {
-            if (other != hero) view(hero).hear_from(view(other), is_shown(hero));
+    for (int hero = 0; hero >= 0; hero = engine_.world.party.next(hero)) {
+        for (const Shown& other : shown_) {
+            if (other.hero != hero) view(hero).hear_from(view(other.hero), is_in(shown_, hero));
         }
     }
 }
 
-// Whoever is seen again begins where the last picture ends. And when two halves become one picture, all that both have left on the ground belongs into it.
-void Split::go_on_from(const std::vector<int>& before) {
-    for (const int hero : shown_) {
-        if (std::find(before.begin(), before.end(), hero) == before.end()) view(hero).come_back(view(before.front()));
-        for (const int other : before) {
-            if (shown_.size() < before.size() && other != hero) view(hero).take_ways(view(other), other);
+// In whose picture somebody is
+const Split::Shown& Split::picture_of(const Pictures& pictures, int hero) {
+    const auto found = std::find_if(pictures.begin(), pictures.end(), [hero](const Shown& one) { return (one.heroes >> hero & 1) != 0; });
+    return found == pictures.end() ? pictures.front() : *found;
+}
+
+// Whoever is seen again begins where the picture ends in which he has been. And when several pictures become one, all that they have left on the ground belongs into it.
+void Split::go_on_from(const Pictures& before) {
+    for (const Shown& one : shown_) {
+        if (!is_in(before, one.hero)) view(one.hero).come_back(view(picture_of(before, one.hero).hero));
+        for (const Shown& other : before) {
+            if (other.hero != one.hero && (one.heroes >> other.hero & 1) != 0) view(one.hero).take_ways(view(other.hero), other.hero);
         }
     }
 }
@@ -182,43 +197,45 @@ void Split::draw(int64_t time, const ShownPart& part) {
     Picture& picture = engine_.picture;
     Party& party = engine_.world.party;
     Graphics& graphics = engine_.drawing.graphics;
+    const WindowParts& parts = engine_.sight.parts;
     begin();
     engine_.sight.shines.clear();
     call("NovaPartySight_Look");
-    for (int hero = 1; hero < party.size(); hero++) prepare(hero);
-    const int parts = std::min(engine_.sight.parts, party.size());
+    for (int hero = party.next(0); hero >= 0; hero = party.next(hero)) prepare(hero);
     QualityChoice& choice = engine_.hd_view.choice;
     if (!choice_) choice_ = choice;
     std::swap(choice, *choice_);
-    choice.share(parts);
-    std::vector<int> before = std::exchange(shown_, {});
-    if (before.empty()) before = {0};  // He has been alone until now.
-    for (int place = 0; place < parts; place++) shown_.push_back(parts == 1 ? std::min(engine_.sight.lead, party.size() - 1) : place);
-    const bool is_shared_anew = shown_.size() != before.size();
+    choice.share(static_cast<int>(parts.all().size()));
+    Pictures before = std::exchange(shown_, {});
+    if (before.empty()) before.emplace_back();  // He has been alone until now.
+    for (const WindowPart& one : parts.all()) shown_.push_back({party.has(one.lead) ? one.lead : 0, one.heroes, parts.now(one)});
+    const bool is_shared_anew = std::exchange(changes_, parts.changes()) != parts.changes();
     go_on_from(before);
-    // All of them glide, or none: the window is drawn as a whole. While the halves open or close the scripts move them, and those run once for a step.
-    const bool can_glide = std::all_of(shown_.begin(), shown_.end(), [&](int hero) {
-        const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
-        return view(hero).shows_rooms() && !(way && way->moves());
-    });
+    // All of them glide, or none: the window is drawn as a whole. While pictures open or close the scripts move them, and those run once for a step.
+    const bool can_glide = !parts.moves() && std::all_of(shown_.begin(), shown_.end(), [&](const Shown& one) { return view(one.hero).shows_rooms(); });
     const TiltedCamera::Sides most = most_beside();
-    for (int hero = 0; hero < party.size(); hero++) view(hero).reserve(most);
+    for (int hero = 0; hero >= 0; hero = party.next(hero)) view(hero).reserve(most);
     move_eyes();
-    for (int place = 0; place < parts; place++) {
-        const int hero = shown_[static_cast<size_t>(place)];
-        if (is_shared_anew) view(hero).settle();
-        show(hero, place, can_glide ? part : ShownPart{});
+    draw_under(part.goes_on && can_glide);
+    for (size_t place = 0; place < shown_.size(); place++) {
+        const Shown& one = shown_[place];
+        if (is_shared_anew) view(one.hero).settle();
+        show(one, parts.all()[place], can_glide ? part : ShownPart{});
         picture.draw(time);
-        if (parts > 1) graphics.end_rest();
-        if (hero > 0) engine_.hd_view.workshop().add(view(hero).workshop());
+        // What stands in it for each of those who share it
+        party.draw_for(-1);
+        graphics.set_view(0, 0, static_cast<float>(picture.window_width()), static_cast<float>(picture.window_height()), {0, 0, picture.window_width(), picture.window_height()});
+        call("NovaPartySight_OverPart", one.hero);
+        graphics.submit();
+        if (shown_.size() > 1) graphics.end_rest();
+        if (one.hero > 0) engine_.hd_view.workshop().add(view(one.hero).workshop());
     }
-    party.draw_for(-1);
     tell_each_other();
     std::swap(choice, *choice_);
-    if (std::none_of(shown_.begin(), shown_.end(), [&](int hero) { return view(hero).shows_water(); })) engine_.hd_view.shaders().lay_beds();
+    if (std::none_of(shown_.begin(), shown_.end(), [&](const Shown& one) { return view(one.hero).shows_water(); })) engine_.hd_view.shaders().lay_beds();
     leave();
-    over_ = parts > 1 && part.goes_on && glides() ? graphics.keep_rest() : -1;
-    shown_view = parts == 1 ? &view(shown_.front()) : nullptr;
+    over_ = shown_.size() > 1 && part.goes_on && glides() ? graphics.keep_rest() : -1;
+    shown_view = shown_.size() == 1 ? &view(shown_.front().hero) : nullptr;
     call("NovaPartySight_Over");
     graphics.submit();
     shown_view = nullptr;
@@ -232,18 +249,19 @@ void Split::get_ready() {
     Party& party = engine_.world.party;
     Graphics& graphics = engine_.drawing.graphics;
     Workshop& all = engine_.hd_view.workshop();
-    const HdView& first = view(shown_.front());
+    const WindowParts& parts = engine_.sight.parts;
     const Graphics::Settings before = graphics.settings();
     std::swap(engine_.hd_view.choice, *choice_);
-    for (int hero = 0; hero < party.size(); hero++) {
-        const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
+    for (int hero = 0; hero >= 0; hero = party.next(hero)) {
+        WindowPart way;
+        if (is_in(shown_, hero) || engine_.sight.only >= 0 || !parts.ahead(hero, way)) continue;
+        const HdView& first = this->view(picture_of(shown_, hero).hero);
         HdView& view = this->view(hero);
-        if (is_shown(hero) || !way) continue;
         turn_to(hero);
         if (hero > 0) view.go_with(engine_.hd_view);
         view.workshop().go_with(first.workshop(), all.last_portion());
-        view.travel(HdView::Travel{way->now(), way->from, way->to});
-        view.get_ready(first, way->to.shown);
+        view.travel(HdView::Travel{parts.at_begin(way), parts.at_begin(way), parts.at_end(way), parts.kept(way)});
+        view.get_ready(first, parts.at_end(way).shown);
         if (hero > 0) all.add(view.workshop());
     }
     turn_to(0);
@@ -254,18 +272,21 @@ void Split::get_ready() {
 // --- Pictures between two steps --------------------------------------------------------------------------------------
 
 bool Split::glides() const {
-    return !shown_.empty() && std::all_of(shown_.begin(), shown_.end(), [&](int hero) { return view(hero).can_glide(); });
+    return !shown_.empty() && std::all_of(shown_.begin(), shown_.end(), [&](const Shown& one) { return view(one.hero).can_glide(); });
 }
 
 bool Split::draw_again(double much) {
     if (!glides() || (shown_.size() > 1 && over_ < 0)) return false;
     bool is_drawn = true;
     begin();
-    for (size_t place = 0; place < shown_.size(); place++) {
-        const int hero = shown_[place];
-        enter(hero, static_cast<int>(place));
+    if (under_ >= 0) {
+        leave();
+        engine_.drawing.graphics.draw_rest(under_);
+    }
+    for (const Shown& one : shown_) {
+        enter(one);
         engine_.picture.begin_again();
-        if (!view(hero).draw_again(much)) is_drawn = false;
+        if (!view(one.hero).draw_again(much)) is_drawn = false;
     }
     leave();
     if (over_ >= 0) engine_.drawing.graphics.draw_rest(over_);
@@ -278,13 +299,13 @@ void Split::work_ahead(double seconds) {
     const double until = Stopwatch::now() + seconds;
     const auto work = [&](int hero, size_t others) {
         const double left = until - Stopwatch::now();
-        if (hero != shown_.front() && left < SpareTime::kLeast) return;
+        if (hero != shown_.front().hero && left < SpareTime::kLeast) return;
         turn_to(hero);
         view(hero).work_ahead(left / static_cast<double>(others + 1));
     };
-    for (size_t place = 0; place < shown_.size(); place++) work(shown_[place], shown_.size() - 1 - place);
-    for (int hero = 0; hero < party.size(); hero++) {
-        if (!is_shown(hero) && engine_.sight.only < 0) work(hero, 0);
+    for (size_t place = 0; place < shown_.size(); place++) work(shown_[place].hero, shown_.size() - 1 - place);
+    for (int hero = 0; hero >= 0; hero = party.next(hero)) {
+        if (!is_in(shown_, hero) && engine_.sight.only < 0) work(hero, 0);
     }
     turn_to(0);
 }
@@ -299,7 +320,7 @@ std::vector<std::string> Split::reports() const {
 
 size_t Split::between_memory() const {
     size_t bytes = 0;
-    for (const int hero : shown_) bytes += view(hero).between_memory();
+    for (const Shown& one : shown_) bytes += view(one.hero).between_memory();
     return bytes;
 }
 

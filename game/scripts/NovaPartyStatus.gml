@@ -1,15 +1,17 @@
-// What there is to know about two heroes who share one picture, on the side of each: who he is, his hearts and magic, the thing in his hand, what he
+// What there is to know about heroes who share one picture, in the corner of each: who he is, his hearts and magic, the thing in his hand, what he
 // carries, and his sword, clothes and shield. Where the picture has room beside it that is a card as long as what stands on it, and otherwise it stands in the
-// upper corners.
-// The first one is on the left with one stone in his colour, the second one on the right with two. So it is not the colour alone that says who is who. On a device
-// of his own each of them is on the left, and his friend on the right (`side`).
+// corners of the picture.
+// The first one is on the left with one stone in his colour, the second one on the right with two. The third one and the fourth one stand below them, and then every card is half as high. So
+// it is not the colour alone that says who is who. On a device of his own each of them is on the left, and his friends on the right, one below the other.
 // As soon as each of them has a picture of his own, that has the usual display (NovaStatus.gml). What both show is kept by oRender's `Status`.
 // Functions of oRender, in the moment of the hero whose card it is.
 
-#macro NovaPartyHearts 5      // in a row
+#macro NovaPartyHearts 5      // in a row,
+#macro NovaPartyHeartsSmall 7 // and on a card that is only half as high
 #macro NovaPartyCorner 92     // units that all of it takes in a corner
 
-function NovaPartyStatus_Draw(layout, who, there, side = who) {
+// `side`, `row`: where it stands, and `rows` how many there are at most on one side
+function NovaPartyStatus_Draw(layout, who, there, rows = 1, side = who mod 2, row = who div 2) {
     var status = Status, half = status.halves[0];
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
     status.time = current_time;
@@ -21,21 +23,21 @@ function NovaPartyStatus_Draw(layout, who, there, side = who) {
     var scale = NovaStatus_Scale(layout), beside = NovaSides_Fit(layout) == NovaSidesHeight, width = layout.stage_width / scale;
     NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     NovaPartyStatus_MakeFigure(status);
-    var card = {who: who, x: 0, y: 0};
+    var card = {who: who, x: 0, y: 0, small: rows - 1}, height = layout.stage_height / scale;
     if (beside) {
         var bar = layout.beside / scale, free = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
         card.x = side == 0 ? free - bar : width + bar - free - NovaSidesWidth;
-        card.y = (layout.stage_height / scale - NovaSidesHeight) / 2;
+        card.y = rows == 1 ? (height - NovaSidesHeight) / 2 : height * row / rows + 4;
         half.clear = 0; // nobody stands behind it
         half.waits = 0;
     } else {
         card.x = side == 0 ? NovaStatusLeft : width - NovaStatusLeft - NovaPartyCorner;
-        card.y = 12;
-        status.places = [[card.x - 6, 0, NovaPartyCorner + 12, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+        card.y = row == 0 ? 12 : (rows > 2 ? 12 + 46 * row : height - 14 - NovaPartyStatus_CornerHigh());
+        status.places = [[card.x - 6, card.y - 12, NovaPartyCorner + 12, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
         NovaStatus_LookBehind(status, layout, scale);
     }
-    var box = beside ? [card.x - NovaSidesMargin, card.y - NovaSidesMargin, NovaSidesWidth + 2 * NovaSidesMargin, NovaSidesHeight + 2 * NovaSidesMargin]
-        : [card.x - 44, -64, NovaPartyCorner + 88, 160];
+    var box = beside ? [card.x - NovaSidesMargin, card.y - NovaSidesMargin, NovaSidesWidth + 2 * NovaSidesMargin, (rows == 1 ? NovaSidesHeight : height / rows) + 2 * NovaSidesMargin]
+        : [card.x - 44, card.y - 76, NovaPartyCorner + 88, 160];
     NovaStatus_DrawHalf(half, layout, NovaPartyStatus_Shown(status, card), box, there * oHUD.MainAlpha, beside ? NovaPartyStatus_PaintCard : NovaPartyStatus_PaintCorner, card);
     NovaUI_End();
     status.seen = true;
@@ -45,10 +47,32 @@ function NovaPartyStatus_Draw(layout, who, there, side = who) {
 function NovaPartyStatus_Shown(status, card) {
     var items = global.Inventory.ItemData, capacity = items[ItemClass.HeartPiece].Amount;
     return array_concat(NovaStatus_Things(status, {gap: 4, raised: false, folded: false, first: card.x, from: card.x}), [card.y, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0,
-        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, global.LinkCharacterIndex, global.NovaPartyDress, oLink.NovaDoes]);
+        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, global.LinkCharacterIndex, global.NovaPartyDress, oLink.NovaDoes, card.small]);
+}
+
+// Half as high, or a third: he stands beside what he has in his hand, with smaller hearts below. On the smallest there are no counters
+function NovaPartyStatus_PaintSmall(status, card) {
+    var x = card.x, y = card.y, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, colour = NovaPartyLook_Colour(card.who), counters = NovaStatus_ReadCounters(status, 0);
+    var upper = y + 46 + ceil(capacity / NovaPartyHeartsSmall) * 7.2, has = card.small < 2 ? 1 : 0;
+    var lower = upper + 14 * has * NovaStatus_Room(max(counters[0].part, counters[3].part)), last = lower + 14 * has * NovaStatus_Room(max(counters[1].part, counters[2].part));
+    NovaUI_Panel(x, y, NovaSidesWidth, last + 3 - y);
+    NovaUI_Shade(x + 8, y + 14, 10, 14, 15, 0.34, colour);
+    NovaPartyStatus_Figure(status, x + 13.5, y + 34, NovaPartyLight_IsOne(oLink.id) ? 0.32 : 1);
+    NovaPartyStatus_Line(x + 5, y + 39.5, 48, card.who);
+    var moves = NovaStatus_Hearts(status, x + 4.2, y + 44, 7.2, capacity, status.passed, NovaPartyHeartsSmall);
+    moves = NovaPartyStatus_Things(status, x + 22, y + 3, 32) || moves;
+    var lefts = [4, 4, 33, 38.5], rows = [upper, lower, lower, upper], alpha = global.NovaUI.alpha;
+    for (var i = 0; i < 4 && has; i++) {
+        global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
+        if (counters[i].part > 0) NovaStatus_Counter(counters[i], x + lefts[i], rows[i] + 7);
+        moves = moves || counters[i].moves > 0 || counters[i].goes;
+    }
+    global.NovaUI.alpha = alpha;
+    return moves;
 }
 
 function NovaPartyStatus_PaintCard(status, card) {
+    if (card.small > 0) return NovaPartyStatus_PaintSmall(status, card);
     var x = card.x, y = card.y, parts = status.parts, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, colour = NovaPartyLook_Colour(card.who);
     // Below the hearts: the bar and the slot, then two rows of counters, as soon as there is something in them
     var counters = NovaStatus_ReadCounters(status, 0), things = y + 48 + ceil(capacity / NovaPartyHearts) * 9.8;
@@ -73,14 +97,15 @@ function NovaPartyStatus_PaintCard(status, card) {
 }
 
 // The same without glass, on a soft shade: the bar and the slot, and beside them hearts and rupees
+function NovaPartyStatus_CornerHigh() { return max(ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6 + 28, 42); }
 function NovaPartyStatus_PaintCorner(status, card) {
     var x = card.x, y = card.y, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, high = ceil(capacity / NovaPartyHearts) * 8.6;
-    NovaUI_Shade(x - 6, -30, NovaPartyCorner + 12, 40 + max(high + 16, 34), 34, 0.4);
+    NovaUI_Shade(x - 6, y - 42, NovaPartyCorner + 12, 40 + max(high + 16, 34) + (y > 12 ? 30 : 0), 34, 0.4);
     NovaPartyStatus_Line(x + 43, y - 4, 43, card.who);
     var counters = NovaStatus_ReadCounters(status, 0), moves = NovaPartyStatus_Things(status, x, y, 38); // the slot counts bombs like one of them
     moves = NovaStatus_Hearts(status, x + 43, y + 1, 8.6, capacity, status.passed, NovaPartyHearts) || moves;
     var alpha = global.NovaUI.alpha, lefts = [43, 43, 71, 78], rows = [0, 14, 14, 0];
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 4 && card.small < 2; i++) {
         global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
         if (counters[i].part > 0) NovaStatus_Counter(counters[i], x + lefts[i], y + high + 10 + rows[i]);
         moves = moves || counters[i].moves > 0 || counters[i].goes;
@@ -114,19 +139,20 @@ function NovaPartyStatus_Worn(x, y) {
 
 // ---- Who it is
 
-// A line in his colour with a stone in it, or with two
+// A line in his colour with a stone in it, or with as many as his place says
 function NovaPartyStatus_Line(x, y, width, who) {
     for (var i = 0; i <= who; i++) NovaUI_Line(x + i * width / (who + 1), y, width / (who + 1), 1, NovaPartyLook_Colour(who));
 }
 
-// The stones alone, around x
+// The stones alone, around x: one, two beside each other, three as a triangle and four as a square, like the points of a die
 function NovaPartyStatus_Stones(x, y, who, alpha) {
-    var colour = NovaPartyLook_Colour(who);
-    for (var i = 0; i <= who; i++) {
-        var left = x + (i - who / 2) * 7.5;
-        NovaUI_Shade(left - 1, y - 1, 2, 2, 7, 0.55 * alpha, c_black);
-        NovaUI_Arrow(left, y - 1.6, 6.4, 2, alpha, colour);
-        NovaUI_Arrow(left, y + 1.6, 6.4, 1, alpha, colour);
+    static places = [[[0, 0]], [[-0.5, 0], [0.5, 0]], [[0, -0.88], [-0.5, 0], [0.5, 0]], [[-0.5, -1], [0.5, -1], [-0.5, 0], [0.5, 0]]];
+    var colour = NovaPartyLook_Colour(who), mine = places[who];
+    for (var i = 0; i < array_length(mine); i++) {
+        var left = x + mine[i][0] * 7.5, top = y + mine[i][1] * 7.5;
+        NovaUI_Shade(left - 1, top - 1, 2, 2, 7, 0.55 * alpha, c_black);
+        NovaUI_Arrow(left, top - 1.6, 6.4, 2, alpha, colour);
+        NovaUI_Arrow(left, top + 1.6, 6.4, 1, alpha, colour);
     }
 }
 
@@ -153,30 +179,37 @@ function NovaPartyStatus_Figure(status, x, y, there) {
 
 // ---- Rupees
 
-// Each of them has his own. As soon as one has some both see how many they have, so nobody has to ask whose they are
+// Each of them has his own. As soon as one has some all see how many they have, so nobody has to ask whose they are
 function NovaPartyStatus_FriendIsRich() {
-    if (!NovaParty_IsOn()) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), rupees = global.Inventory.ItemData[ItemClass.Rupee].Amount;
+    var before = beyond_party_now(), rich = false;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        rich = rich || global.Inventory.ItemData[ItemClass.Rupee].Amount > 0;
+    }
     beyond_party_turn(before);
-    return rupees > 0;
+    return rich;
 }
 
-// ---- The friend on the maps
+// ---- The friends on the maps
 
-// Where he is, as NovaMap_Link says it of the hero of this moment
-function NovaPartyStatus_FriendOnMap() {
-    var friend = NovaParty_Other();
-    return friend.House_Inside ? {x: friend.House_OldX / 8, y: friend.House_OldY / 8} : {x: friend.x / 8, y: friend.y / 8};
+// Where each of them is, as NovaMap_Link says it of the hero of this moment, and who
+function NovaPartyStatus_FriendsOnMap() {
+    var others = NovaParty_Others(), places = [];
+    for (var i = 0; i < array_length(others); i++) {
+        var friend = others[i], who = NovaParty_PlaceOf(friend);
+        array_push(places, friend.House_Inside ? {who: who, x: friend.House_OldX / 8, y: friend.House_OldY / 8} : {who: who, x: friend.x / 8, y: friend.y / 8});
+    }
+    return places;
 }
 
 // On the small one a dot in his colour
-function NovaPartyStatus_DotOnMap(x, y) {
+function NovaPartyStatus_DotOnMap(x, y, who) {
     NovaUI_Fill(x - 2.1, y - 2.1, 4.2, 4.2, NovaSepia, 1, 2.1);
-    NovaUI_Fill(x - 1.4, y - 1.4, 2.8, 2.8, NovaPartyLook_Colour(1 - beyond_party_now()), 1, 1.4);
+    NovaUI_Fill(x - 1.4, y - 1.4, 2.8, 2.8, NovaPartyLook_Colour(who), 1, 1.4);
 }
 
 // On the large one his head with his stones over it
-function NovaPartyStatus_HeadOnMap(x, y, size) {
-    NovaUI_Sprite(NovaPartyLook_Head(1 - beyond_party_now()), 0, x, y, size, 0.8, c_white, 0.9);
-    NovaPartyStatus_Stones(x, y - 11 * size, 1 - beyond_party_now(), 1);
+function NovaPartyStatus_HeadOnMap(x, y, size, who) {
+    NovaUI_Sprite(NovaPartyLook_Head(who), 0, x, y, size, 0.8, c_white, 0.9);
+    NovaPartyStatus_Stones(x, y - 11 * size, who, 1);
 }

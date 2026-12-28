@@ -1,23 +1,23 @@
-// A game of chance for engine/tests/rules.py: two heroes give each other what they have, put it down, take it up, find more of it, buy, fall, get up, step back and come
-// in again, with bags that are full most of the time. After each hand all is counted that both have and that lies there. Nothing may be gone, and nothing there twice.
+// A game of chance for engine/tests/rules.py: two heroes or more give each other what they have, put it down, take it up, find more of it, buy, fall, get up, step back and come
+// in again, with bags that are full most of the time. After each hand all is counted that they have and that lies there. Nothing may be gone, and nothing there twice.
 // A sword, a shield and clothes of the first level are left out, because whoever comes in brings them along.
-//   rules hands N        so many hands, each in the first step in which both have theirs free. What came of it is told as two rules, and the program ends
+//   rules hands N [HEROES]     so many hands, each in the first step in which all have theirs free. What came of it is told as two rules, and the program ends
 
 #macro NovaHandsLying 14     // nothing new is found while more than this lies there
 #macro NovaHandsPrice 50
 #macro NovaHandsLeast 10     // of each kind
 #macro NovaHandsAtOnce 6     // in one step
 #macro NovaHandsPatience 600 // steps
-#macro NovaHandsApart 14     // pixels between the two
+#macro NovaHandsApart 14     // pixels between two of them
 
 enum NovaHand { Gives, Drops, Takes, Finds, Buys, Falls, Helps, Catches, Leaves, Comes, All }
 
 global.NovaHands = undefined;
 
-// `things`: what there has to be. `helps`: for so many steps somebody may still hold the button for a friend who has fallen. `buys`: who stands at which counter.
+// `heroes`: so many there are at most. `things`: what there has to be. `helps`: for so many steps somebody may still hold the button for `helped`, who has fallen. `buys`: who stands at which counter.
 // `waits`: for so many steps one of them has been in the middle of something, and `stuck`: how often that had no end. `words`: what the last hand was about
-function NovaRulesHands_Begin(most) {
-    global.NovaHands = {most: most, left: most, last: "the beginning", words: "", done: array_create(NovaHand.All, 0), things: NovaRulesHands_Count(), gone: 0, twice: 0, torn: 0, stuck: 0,
+function NovaRulesHands_Begin(most, heroes) {
+    global.NovaHands = {heroes: heroes, helped: noone, most: most, left: most, last: "the beginning", words: "", done: array_create(NovaHand.All, 0), things: NovaRulesHands_Count(), gone: 0, twice: 0, torn: 0, stuck: 0,
         helps: 0, buys: undefined, waits: 0, x: oLink.x, y: oLink.y};
     return string(most) + " hands";
 }
@@ -26,14 +26,14 @@ function NovaRulesHands_Begin(most) {
 function NovaRulesHands_Step() {
     var hands = global.NovaHands;
     if (hands == undefined || hands.left <= 0) return;
-    beyond_party_turn(0);
+    var before = beyond_party_turn(0);
     if (hands.buys == undefined) NovaRulesHands_Check(hands);
     if (hands.buys != undefined) NovaRulesHands_GoOnBuying(hands);
     else if (hands.helps > 0) NovaRulesHands_GoOnHelping(hands);
     else if (NovaRulesHands_AllRest()) NovaRulesHands_PlaySome(hands);
     else if (++hands.waits > NovaHandsPatience) NovaRulesHands_Free(hands);
     if (hands.left <= 0) NovaRulesHands_Tell(hands);
-    beyond_party_turn(beyond_party_size() - 1);
+    beyond_party_turn(NovaParty_Has(before) ? before : 0);
 }
 
 // What is over at once is counted at once, and so many of these fit into one step
@@ -51,9 +51,9 @@ function NovaRulesHands_PlaySome(hands) {
     }
 }
 
-// Both stand beside each other where they began, and what lies there is out of their way. So nobody gets into a wall or another room, and the button is never for a bomb
+// All stand beside each other where they began, and what lies there is out of their way. So nobody gets into a wall or another room, and the button is never for a bomb
 function NovaRulesHands_Tidy(hands) {
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         var px = hands.x + who * NovaHandsApart;
         with (oLink) {
@@ -81,8 +81,8 @@ function NovaRulesHands_Played(hands, hand) {
 // One of them has been in the middle of something for too long. That is a fault as well, and the game goes on where it began
 function NovaRulesHands_Free(hands) {
     hands.waits = 0;
-    if (++hands.stuck < 10) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: it doesn't go on. {NovaRulesHands_Both()}");
-    for (var who = 0; who < beyond_party_size(); who++) {
+    if (++hands.stuck < 10) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: it doesn't go on. {NovaRulesHands_All()}");
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (oLink) {
             ItemHolding = noone;
@@ -92,10 +92,10 @@ function NovaRulesHands_Free(hands) {
     beyond_party_turn(0);
 }
 
-// How the two of them are
-function NovaRulesHands_Both() {
+// How all of them are
+function NovaRulesHands_All() {
     var text = "", before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (oLink) {
             text += $"Hero {who} at {round(x)} {round(y)}: state {State}, {LinkHealth} hearts, holds {ItemHolding == noone ? "nothing" : (instance_exists(ItemHolding) ? object_get_name(ItemHolding.object_index) : "what is gone")}";
@@ -111,7 +111,7 @@ function NovaRulesHands_Tell(hands) {
     var least = hands.done[0];
     for (var i = 1; i < NovaHand.All; i++) least = min(least, hands.done[i]);
     show_debug_message("[hands] " + string(hands.done));
-    NovaRules_Tell("two play " + string(hands.most) + " hands with all that they have, how often something is gone, is there twice, does not fit to what its owner can do, or does not go on",
+    NovaRules_Tell(["two", "three", "four"][hands.heroes - 2] + " play " + string(hands.most) + " hands with all that they have, how often something is gone, is there twice, does not fit to what its owner can do, or does not go on",
         string(hands.gone) + ", " + string(hands.twice) + ", " + string(hands.torn) + ", " + string(hands.stuck));
     NovaRules_Tell("they give, drop, take, find, buy, fall, help each other up, catch a fairy, step back and come in, each at least " + string(NovaHandsLeast) + " times", least >= NovaHandsLeast ? "yes" : "no");
     game_end();
@@ -122,7 +122,7 @@ function NovaRulesHands_Tell(hands) {
 // How many there are of each thing and where, by its name and the number of its kind
 function NovaRulesHands_Count() {
     var things = {}, before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         var bags = global.Inventory.Bags, data = global.Inventory.ItemData;
         for (var i = 0; i < Inventory_Bags; i++) for (var j = 0; j < bags[i].SlotCount; j++) {
@@ -164,10 +164,10 @@ function NovaRulesHands_Check(hands) {
         if (has.count == had.count) continue;
         if (has.count < had.count) hands.gone++;
         else hands.twice++;
-        if (hands.gone + hands.twice < 30) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: of {names[i]} there were {had.count} ({had.where}), and there are {has.count} ({has.where}). {NovaRulesHands_Both()}");
+        if (hands.gone + hands.twice < 30) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: of {names[i]} there were {had.count} ({had.where}), and there are {has.count} ({has.where}). {NovaRulesHands_All()}");
     }
     hands.things = now;
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         var why = NovaRulesHands_IsTorn();
         if (why != "" && ++hands.torn < 10) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: hero {who} {why}");
@@ -195,7 +195,7 @@ function NovaRulesHands_IsTorn() {
 // Nobody is in the middle of something
 function NovaRulesHands_AllRest() {
     var rest = true;
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (oLink) {
             if (NovaParty_IsOn() && NovaDoes == NovaPartyDoes.Floats) rest = rest && NovaHeart == undefined && NovaLeaves == 0;
@@ -209,16 +209,16 @@ function NovaRulesHands_AllRest() {
 // One hand by chance, and its number. -1: that is not possible now
 function NovaRulesHands_Play(hands) {
     static often = [10, 8, 12, 6, 1, 1, 8, 4, 1, 20];
-    var two = NovaParty_IsOn(), who = two ? irandom(1) : 0, fallen = -1, chance = irandom(70), hand = 0;
-    if (two) for (var i = 0; i < 2; i++) if (NovaPartyLight_IsOne(global.NovaParty.heroes[i])) fallen = i;
-    if (fallen >= 0) who = 1 - fallen;
+    var count = beyond_party_size(), stands = [], fallen = [], chance = irandom(70), hand = 0;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) array_push(NovaPartyLight_IsOne(global.NovaParty.heroes[i]) ? fallen : stands, i);
+    var who = stands[irandom(array_length(stands) - 1)];
     while (chance >= often[hand]) chance -= often[hand++];
     var can = true;
     switch (hand) {
-        case NovaHand.Gives: case NovaHand.Falls: can = two && fallen < 0; break;
-        case NovaHand.Helps: case NovaHand.Catches: can = fallen >= 0; break;
-        case NovaHand.Leaves: can = two; break;
-        case NovaHand.Comes: can = !two; break;
+        case NovaHand.Gives: case NovaHand.Falls: can = array_length(stands) > 1; break;
+        case NovaHand.Helps: case NovaHand.Catches: can = array_length(fallen) > 0; break;
+        case NovaHand.Leaves: can = count > 1; break;
+        case NovaHand.Comes: can = count < hands.heroes; break;
     }
     if (!can) return -1;
     beyond_party_turn(who);
@@ -241,16 +241,21 @@ function NovaRulesHands_Play(hands) {
             HealthAdd(-99);
             break;
         case NovaHand.Helps:
-            NovaRulesHands_Help(hands, who);
+            NovaRulesHands_Help(hands, who, global.NovaParty.heroes[fallen[irandom(array_length(fallen) - 1)]]);
             can = false;
             break;
         case NovaHand.Catches: Item_Get(ItemClass.Fairy); break;
         case NovaHand.Leaves:
             beyond_party_turn(0);
-            NovaParty_Part();
-            global.NovaBots = false;
+            var gone = beyond_party_next(0);
+            repeat (irandom(count - 2)) gone = beyond_party_next(gone);
+            NovaParty_TakeBack(gone);
+            global.NovaBots &= ~(1 << gone);
             break;
-        case NovaHand.Comes: can = NovaBot_Party(global.NovaBot); break;
+        case NovaHand.Comes:
+            beyond_party_turn(0);
+            can = NovaBot_Party(global.NovaBot, count + 1);
+            break;
     }
     beyond_party_turn(0);
     return can ? hand : -1;
@@ -315,19 +320,24 @@ function NovaRulesHands_Find(hands) {
 }
 
 // He holds the button beside the friend who has fallen until that one stands
-function NovaRulesHands_Help(hands, who) {
+function NovaRulesHands_Help(hands, who, friend) {
     HealthAdd(16);
+    hands.helped = friend;
+    if (beyond_party_size() > 2) {
+        friend.x = oLink.x + 10;
+        friend.y = oLink.y;
+    }
     global.NovaRules.held[who] = ["A"];
     hands.helps = 160;
     hands.words = $"hero {who}";
 }
 function NovaRulesHands_GoOnHelping(hands) {
-    var heroes = global.NovaParty.heroes, over = !NovaPartyLight_IsOne(heroes[0]) && !NovaPartyLight_IsOne(heroes[1]);
+    var over = !NovaPartyLight_IsOne(hands.helped);
     if (!over && --hands.helps > 0) return;
-    global.NovaRules.held = [[], []];
+    global.NovaRules.held = [[], [], [], []];
     hands.helps = 0;
     if (over) NovaRulesHands_Played(hands, NovaHand.Helps);
-    else if (++hands.stuck < 10) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: he cannot help him up. {NovaRulesHands_Both()}");
+    else if (++hands.stuck < 10) show_debug_message($"[hands] {hands.most - hands.left} {hands.last}: he cannot help him up. {NovaRulesHands_All()}");
 }
 
 // With his own buttons at a counter before him. He gets the money for it first
