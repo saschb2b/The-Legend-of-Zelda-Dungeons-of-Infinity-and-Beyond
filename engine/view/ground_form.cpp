@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/cells.h"
+#include "view/kerb_boards.h"
 #include "view/soft_noise.h"
 
 namespace beyond {
@@ -57,6 +58,11 @@ GroundForm::Land::Point GroundForm::Land::at(double x, double y) const {
 }
 
 float GroundForm::Near::at(double x, double y) const {
+    const auto is_there = [&](const Rectangle& timber) { return x >= timber.left && x < timber.right && y >= timber.top && y < timber.bottom; };
+    return std::any_of(timbers.begin(), timbers.end(), is_there) ? KerbBoard::kHigh : beside_timbers(x, y);
+}
+
+float GroundForm::Near::beside_timbers(double x, double y) const {
     const double across = std::clamp(x / step, 0.0, columns - 1.001), down = std::clamp(y / step, 0.0, rows - 1.001);
     const int column = static_cast<int>(across), row = static_cast<int>(down);
     const auto high_at = [&](int right, int below) { return static_cast<float>(high[static_cast<size_t>((row + below) * columns + column + right)]) / kParts; };

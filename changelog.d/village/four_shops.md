@@ -1,0 +1,1 @@
+- **One sees who keeps each shop of the village.** Hank has hung up his leather apron and three horseshoes, Pete the net and the tackle of his ship, Merv the pointed hat, and the Food Mart a slate that somebody has wiped clean. Hams, onions, dried flowers, fish and tongs hang from the beams.

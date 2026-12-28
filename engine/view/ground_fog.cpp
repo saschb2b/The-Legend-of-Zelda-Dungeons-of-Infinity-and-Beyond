@@ -29,6 +29,7 @@ constexpr double kComes = 0.3;     // It comes while the title's camera has that
 constexpr int kArrives = 90;        // or in so many steps for an eye that goes around the player.
 constexpr float kAhead = 130, kReach = 190;  // That one has it so far to all sides of a place so far before it: a little behind it as well, for when it turns.
 constexpr float kFades = 64;       // There it ends softly.
+constexpr float kGone = 0.03f;     // Where less of it lies nobody sees any.
 constexpr int kRowsAtOnce = 8;     // of its cells to begin with. All of them would hold up the picture in which one comes into the forest
 
 float smooth(float from, float to, float x) {
@@ -40,7 +41,7 @@ float smooth(float from, float to, float x) {
 constexpr float kBroad[2] = {300, 170}, kFine[2] = {210, 116};
 constexpr float kFineBegins = 0.5f;
 constexpr float kPlain = 0.75f;    // as in fog_form without any structure
-constexpr float kFiner = 2.2f, kTorn = 0.85f;      // what pours is less than in the forest, and one sees it from its beginning to its end
+constexpr float kFiner = 2.8f, kTorn = 0.85f;      // what pours is less than in the forest, and one sees it from its beginning to its end
 constexpr float kAcross = 6, kAlong = 2.4f;        // where it falls it is finer still
 
 // The same as in the shader (kFogForm).
@@ -388,6 +389,8 @@ void GroundFog::let_fall(const std::vector<Pour>& pours, int passed) {
         }
         fall.age += passed;
     }
+    // Its light stays in what it has left on the floor. That would be darker than the floor without it.
+    if (!lies_here_ && !flow_.is_empty() && flow_.thickest() >= kGone) return;
     falls_.erase(std::remove_if(falls_.begin(), falls_.end(), [](const Fall& fall) { return fall.is_dry(); }), falls_.end());
 }
 
@@ -410,7 +413,6 @@ Rectangle GroundFog::part_of_floor(const Frame& frame) {
 }
 
 void GroundFog::step(const Frame& frame, int64_t time, int passed, const std::vector<Stir>& stirs) {
-    constexpr float kGone = 0.03f;
     constexpr double kNear = kComes + 0.1;  // a little before one sees it
     const bool lies_here = frame.lighting.rain() && frame.lighting.mood().mist > 0;
     const bool is_near = frame.camera.low() < kNear && shaders_.has(ShaderSet::kGroundFog), is_around = frame.camera.is_around();
@@ -450,10 +452,12 @@ void GroundFog::step(const Frame& frame, int64_t time, int passed, const std::ve
     for (Fall& fall : falls_) {
         // As fast as the air is there, now that what lies before it holds it up.
         constexpr float kBefore = 6, kFurthest = 800;
+        // Its structure does so much more slowly: it is drawn out on the way to all sides, and would lie there in rings.
+        constexpr float kSlower = 0.15f;
         const Pour& pour = fall.pour;
         const float fast = std::max(std::hypot(pour.across, pour.down), 0.01f);
         const FogFlow::Air air = flow_.at(pour.x + pour.across / fast * kBefore, pour.y + pour.down / fast * kBefore);
-        fall.gone = std::min(fall.gone + static_cast<float>(passed) * std::max((air.across * pour.across + air.down * pour.down) / fast, 0.1f * fast), kFurthest);
+        fall.gone = std::min(fall.gone + kSlower * static_cast<float>(passed) * std::max((air.across * pour.across + air.down * pour.down) / fast, 0.1f * fast), kFurthest);
         if (fall.seen) sources_.push_back({fall.pour, fall.gone});
     }
     const Rectangle part = part_of_floor(frame);
@@ -737,7 +741,7 @@ void GroundFog::draw(const Frame& frame) {
         }
     }
     for (const Fall& fall : falls_) {
-        if (fall.pour.high > 0 && fall.pour.y >= from && fall.pour.y < to) draw_fall(frame, fall);
+        if (fall.pour.high > 0 && fall.pour.y >= from && fall.pour.y < to && !fall.is_dry()) draw_fall(frame, fall);
     }
     graphics_.set_shader(-1);
 }
@@ -783,7 +787,7 @@ void GroundFog::draw_around(const Frame& frame) {
     }
     put(graphics_, "Skin", {1, 1});
     for (const Fall& fall : falls_) {
-        if (fall.pour.high > 0) draw_fall(frame, fall);
+        if (fall.pour.high > 0 && !fall.is_dry()) draw_fall(frame, fall);
     }
     graphics_.set_shader(-1);
 }
@@ -809,12 +813,13 @@ void GroundFog::draw_fall(const Frame& frame, const Fall& fall) {
     constexpr float kSpeed = 0.55f, kApart = 2.5f, kThick = 1.3f, kLongest = 2400;  // pixels in a step, and for so many steps something new comes
     const Pour& pour = fall.pour;
     const float fast = std::max(std::hypot(pour.across, pour.down), 0.01f), to_x = pour.across / fast, to_y = pour.down / fast, falls = pour.high / kSpeed;
-    const Point points[] = {{-pour.deep, 1, 0, 0}, {-pour.deep * 0.55f, 1.04f, 0, 0.8f}, {-0.5f, 1.06f, 1, 1}, {1.2f, 0.92f, 0.12f * falls + 2, 1}, {2.2f, 0.66f, 0.36f * falls + 2, 0.92f},
+    const Point points[] = {{-pour.deep, 1, 0, 0}, {-pour.deep * 0.78f, 1.02f, 0, 0.45f}, {-pour.deep * 0.55f, 1.04f, 0, 0.8f}, {-pour.deep * 0.28f, 1.05f, 0, 0.95f}, {-0.5f, 1.06f, 1, 1}, {1.2f, 0.92f, 0.12f * falls + 2, 1}, {2.2f, 0.66f, 0.36f * falls + 2, 0.92f},
                             {2.9f, 0.36f, 0.66f * falls + 2, 0.86f}, {4.0f, 0.10f, falls + 2, 0.8f}, {7.5f, 0, falls + 7, 0.55f}, {12, 0, falls + 14, 0}};
     constexpr int kPoints = sizeof points / sizeof *points;
     const int columns = std::max(static_cast<int>(std::ceil(2 * pour.wide / kApart)), 2) + 1;
-    // What rises out of there is as wide as a thing.
-    constexpr float kThing = 8.5f, kGrows = 2.6f;
+    constexpr float kGrows = 2.6f;
+    // Where only its corners say how thick it lies, its structure is no finer than they can show, and there is less of it: a gap would be as wide as the edge.
+    const float finer_across = is_plain_ ? 1.7f : kAcross, finer_along = is_plain_ ? 1.5f : kAlong, torn = is_plain_ ? 0.5f : torn_;
     const float gone = fall.fallen + std::min(static_cast<float>(fall.age) - early_, kLongest) * kSpeed;
     std::vector<Vertex>& corners = fall_corners_;
     corners.clear();
@@ -823,15 +828,15 @@ void GroundFog::draw_fall(const Frame& frame, const Fall& fall) {
         const Point& point = points[row];
         if (row > 0) along += std::hypot(point.out - points[row - 1].out, (point.up - points[row - 1].up) * pour.high);
         const float late = std::min(point.late, static_cast<float>(Fall::kSteps - 1)), much = fall.much[static_cast<int>(late)];
-        const float spares = pour.spares > 0 ? mix(std::max(pour.spares, kThing), pour.spares, smooth(-2.5f, 1, point.out)) : 0;
+        const float spares = mix(pour.clears, pour.spares, smooth(-2.5f, 1, point.out));
         for (int column = 0; column < columns; column++) {
             const float part = static_cast<float>(column) / static_cast<float>(columns - 1) * 2 - 1, spreads = 1 + 0.02f * std::max(point.out, 0.0f), aside = part * pour.wide * spreads;
             const float tongue = noise_at((pour.x + aside) / 52, (along - gone) / 90), wide = (1 - smooth(0.80f, 1, std::fabs(part))) * (spares > 0 ? smooth(spares, spares + kGrows, std::fabs(aside)) : 1);
             const float thick = std::min(kThick * much * point.there * wide * (0.6f + 0.8f * smooth(0.25f, 0.75f, tongue)), FogFlow::kMost);
-            const float home_x = grain_ * pour.x + kAcross * aside, home_y = grain_ * pour.y + kAlong * (along - gone), lies = thick * form_at(home_x, home_y, torn_);
+            const float home_x = grain_ * pour.x + finer_across * aside, home_y = grain_ * pour.y + finer_along * (along - gone), lies = thick * form_at(home_x, home_y, torn);
             const float skin = 4.5f * std::min(lies, 1.1f), up = std::max(point.up * pour.high - 1 - 0.7f * skin * std::min(point.up, 1.0f), 0.0f);
             const float x = pour.x + to_x * point.out - to_y * aside, y = pour.y + to_y * point.out + to_x * aside;
-            corners.push_back({x, y, byte_of(thick / FogFlow::kMost) | byte_of(lies / FogFlow::kMost) << 8 | byte_of(0.62f) << 16, home_x - from_x_ + 4096 * std::round(4 * (floor_ + up)), home_y - from_y_ + 8 * 8192});
+            corners.push_back({x, y, byte_of((is_plain_ ? lies / kPlain : thick) / FogFlow::kMost) | byte_of(lies / FogFlow::kMost) << 8 | byte_of(0.62f) << 16, home_x - from_x_ + 4096 * std::round(4 * (floor_ + up)), home_y - from_y_ + 8 * 8192});
         }
     }
     const auto [north, south] = std::minmax_element(corners.begin(), corners.end(), [](const Vertex& a, const Vertex& b) { return a.y < b.y; });

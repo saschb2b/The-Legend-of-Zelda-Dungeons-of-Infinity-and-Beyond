@@ -165,8 +165,10 @@ void RainDrawing::add_bead(const Rain::Bead& bead) {
     const TiltedCamera::Point before = frame_->camera.project(bead.x - bead.across, bead.y - bead.down, bead.z - bead.up);
     if (!is_seen(now) || is_too_near(bead.x, bead.y, bead.z)) return;
     const float gone = std::clamp((static_cast<float>(bead.age) - early_) / static_cast<float>(bead.life), 0.0f, 1.0f);
-    add_line(kDot, {static_cast<float>(before.x), static_cast<float>(before.y)}, {static_cast<float>(now.x), static_cast<float>(now.y)}, bead.wide,
-             times(light_at(bead.x, bead.y, bead.z, 0.5f), (bead.muddy ? kMud : kWater) * 1.25f), bead.strength * (1 - gone * gone));
+    // What drips from a tree far behind him is smaller for an eye there, and what falls right before that is a blur, as with rain.
+    const float size = bead.on != Cover::kNothing && frame_->camera.is_around() ? static_cast<float>(now.size) / usual_ : 1, near = std::max(size - kSharp, 0.0f);
+    add_line(kDot, {static_cast<float>(before.x), static_cast<float>(before.y)}, {static_cast<float>(now.x), static_cast<float>(now.y)}, bead.wide * size + near * 1.3f,
+             times(light_at(bead.x, bead.y, bead.z, 0.5f), (bead.muddy ? kMud : kWater) * 1.25f) + kSkyInWater * bead.sky, bead.strength * (1 - gone * gone) / (1 + 3.5f * near));
 }
 
 // It starts and stops on its way, as water does on rough stone.

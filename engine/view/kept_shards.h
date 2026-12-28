@@ -41,9 +41,16 @@ public:
 
     // How hard something has met the floor in the last step, and its size in pixels: the one that one hears best. For BrokenThings::hear
     struct Landing {
-        double hard = 0, large = 0;
+        double hard = 0, large = 0, rings = 1;
     };
     const Landing& landing() const { return landing_; }
+    // One of them has fallen into water in the last step: where it went through the surface, and its size in pixels.
+    struct Sunk {
+        Vector at;
+        double weight = 0;
+        bool is_low = false;
+    };
+    const std::vector<Sunk>& sunk() const { return sunk_; }
 
 private:
     void wake(size_t number);
@@ -56,6 +63,7 @@ private:
     std::vector<Lying> lying_;
     uint32_t version_ = 0;
     Landing landing_;
+    std::vector<Sunk> sunk_;
 };
 
 }  // namespace beyond

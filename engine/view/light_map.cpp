@@ -118,12 +118,17 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
     put_walls(shadows, upper);
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
     put(graphics_, "Low", static_cast<float>(frame.camera.low()));
-    rooms_.each([&](const RoomModel& room) {
-        // In Low blades have their own light. An empty upper floor over a village road has no one to read its canvas.
-        if (upper && !room.around && room.coarse && room.floor == 6 && room.relief.meadow && !room.fairy_pool.picture &&
-            std::none_of(room.relief.parts.begin(), room.relief.parts.end(), [](const Relief::Part& part) {
-                return part.pass >= Relief::kUpperRim && part.layer == Relief::kLevel && part.count > 0;
-            })) return;
+    const auto needs_light = [upper](const RoomModel& room) {
+        if (!upper) return true;
+        // In Low blades have their own light. A road needs no upper canvas unless a tile or a fairy pool reads it.
+        const bool road = !room.around && room.coarse && room.floor == 6 && room.relief.meadow && !room.fairy_pool.picture;
+        const bool tall = room.relief.tall && !room.meadow_mesh && room.props.plants == kNoPlants;
+        if (!road && !tall) return true;
+        return std::any_of(room.relief.parts.begin(), room.relief.parts.end(), [road](const Relief::Part& part) {
+            return part.layer == Relief::kLevel && part.pass > Relief::kLower && (!road || part.count > 0);
+        });
+    };
+    const auto draw = [&](const RoomModel& room) {
         // Around the floor of the title the land goes on (valley.h). In the temple a floor may be only a small
         // part of the room, or missing altogether (trim_floors).
         Rectangle area = frame.camera.is_low() ? seen : room.with_land();
@@ -136,6 +141,22 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
         look.put_polish(room, upper);
         put_covered(water, room, upper);
         put_picture(graphics_, graphics_.plain().texture, area);
+    };
+    if (frame.camera.is_low()) {
+        bool any_trimmed = false;
+        const RoomModel* last = nullptr;
+        rooms_.each([&](const RoomModel& room) {
+            any_trimmed = any_trimmed || (!room.around && room.hall && room.hall->windows == RoomWindow::kLake);
+            // A room with no upper light must not hide the last one that uses it.
+            if (needs_light(room)) last = &room;
+        });
+        if (!any_trimmed) {
+            if (last) draw(*last);
+            return;
+        }
+    }
+    rooms_.each([&](const RoomModel& room) {
+        if (needs_light(room)) draw(room);
     });
 }
 

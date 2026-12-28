@@ -38,8 +38,7 @@ bool is_plate(uint32_t tile) {
 }  // namespace
 
 double StoreySite::foot_of(const Run& run) const {
-    const bool north = run.side == WallFrame::kNorth;
-    return run.at + (run.side == WallFrame::kEast ? -1 : 1) * ((north ? walls.lean() : walls.lean_aside()) * kTile + UpperStorey::kBehind);
+    return run.at + run.out() * ((run.is_across() ? walls.lean() : walls.lean_aside()) * kTile + UpperStorey::kBehind);
 }
 
 const Run* StoreySite::find_same(const StoreySite& other, const Run& run) const {
@@ -104,6 +103,17 @@ std::vector<double> StoreySite::draw_lots(const Run& run, const std::vector<doub
 
 // In every column the first row on which somebody can stand has the wall behind it. Behind a pier that juts into the room the wall goes on, because one sees more of it
 // past the end of what rises on that. A side has it beyond the row that reaches out furthest so far: a wall further in would hide what lies behind that in the picture.
+namespace {
+
+// One that begins further south stands before the others, at a side as well. In a corner that in the north comes first.
+std::vector<Run> in_order(std::vector<Run> runs) {
+    const auto begins = [](const Run& run) { return run.is_across() ? run.at : run.from + 0.5; };
+    std::stable_sort(runs.begin(), runs.end(), [&](const Run& a, const Run& b) { return begins(a) < begins(b); });
+    return runs;
+}
+
+}  // namespace
+
 std::vector<Run> find_upper_runs(const Walls& walls) {
     const FloorEdges edges(walls);
     constexpr int kNone = FloorEdges::kNone;
@@ -160,10 +170,38 @@ std::vector<Run> find_upper_runs(const Walls& walls) {
             runs.push_back({east ? WallFrame::kEast : WallFrame::kWest, east ? x_of(width - edge) + aside : x_of(edge) - aside, from, y_of(last + 1) + UpperStorey::kFades, 1, 0});
         }
     }
-    // One that begins further south stands before the others, at a side as well. In a corner that in the north comes first.
-    const auto begins = [](const Run& run) { return run.side == WallFrame::kNorth ? run.at : run.from + 0.5; };
-    std::stable_sort(runs.begin(), runs.end(), [&](const Run& a, const Run& b) { return begins(a) < begins(b); });
-    return runs;
+    return in_order(std::move(runs));
+}
+
+std::vector<Run> find_runs_around(const Walls& walls) {
+    const auto is_solid = [&](int column, int row) { return !walls.tile(column, row).inner || walls.tile(column, row).firm; };
+    std::vector<Run> runs;
+    for (const WallFrame::Side side : {WallFrame::kNorth, WallFrame::kWest, WallFrame::kEast, WallFrame::kSouth}) {
+        Run run;
+        run.side = side;
+        const bool across = run.is_across();
+        const int out = run.out(), lines = across ? walls.height() : walls.width(), length = across ? walls.width() : walls.height();
+        const double first_line = across ? walls.y() : walls.x(), start = across ? walls.x() : walls.y();
+        const double back = (across ? walls.lean() : walls.lean_aside()) * kTile + UpperStorey::kBehind, aside = (across ? walls.lean_aside() : walls.lean()) * kTile + UpperStorey::kBehind;
+        const auto stands = [&](int line, int at) { return across ? is_solid(at, line) : is_solid(line, at); };
+        const auto has_face = [&](int line, int at) { return stands(line, at) && !stands(line + out, at); };
+        for (int line = 0; line < lines; line++) {
+            for (int at = 0; at < length; at++) {
+                if (!has_face(line, at)) continue;
+                run.begins = stands(line, at - 1) ? 1 : -1;
+                run.from = start + at * kTile - run.begins * aside;
+                run.between = false;
+                for (; at < length && has_face(line, at); at++) {
+                    for (int behind = line - out; behind >= 0 && behind < lines && !run.between; behind -= out) run.between = !stands(behind, at);
+                }
+                run.ends = stands(line, at) ? 1 : -1;
+                run.to = start + at * kTile + run.ends * aside;
+                run.at = first_line + (line + (out > 0 ? 1 : 0)) * kTile - out * back;
+                runs.push_back(run);
+            }
+        }
+    }
+    return in_order(std::move(runs));
 }
 
 // What hangs at a wall has something over it even where it is close to its neighbour or to a corner: that is as narrow as it has to be, and two of them share what
@@ -201,7 +239,7 @@ std::vector<Bay> lay_bays(const Run& run, const std::vector<Mark>& marks, const 
         if ((mark.what == Mark::kLamp && !rhythm.over_lamps) || (mark.what == Mark::kCurtain && !rhythm.over_curtains)) continue;
         if (mark.side == run.side && std::fabs(mark.across - run.at) < (mark.what == Mark::kCurtain ? kHung : kNear) && is_there(mark)) on.push_back(mark);
     }
-    const WallFrame::Side opposite = run.side == WallFrame::kWest ? WallFrame::kEast : WallFrame::kWest;
+    const WallFrame::Side opposite = run.side == WallFrame::kSouth ? WallFrame::kNorth : run.side == WallFrame::kWest ? WallFrame::kEast : WallFrame::kWest;
     if (run.side != WallFrame::kNorth && on.empty()) {
         for (const Mark& mark : marks) {
             if (mark.side == opposite && mark.what == Mark::kPillar && is_there(mark)) on.push_back(mark);
@@ -297,9 +335,9 @@ size_t run_of(const std::vector<Run>& runs, const Corner* around) {
     double x = 0, y = 0;
     for (int i = 0; i < 4; i++) x += static_cast<double>(around[i].x) / 4, y += static_cast<double>(around[i].y) / 4;
     const auto way_to = [&](const Run& run) {
-        const bool north = run.side == WallFrame::kNorth;
-        const double along = north ? x : y;
-        return std::fabs((north ? y : x) - run.at) + kPast * std::max({run.from - along, along - run.to, 0.0});
+        const bool across = run.is_across();
+        const double along = across ? x : y;
+        return std::fabs((across ? y : x) - run.at) + kPast * std::max({run.from - along, along - run.to, 0.0});
     };
     return static_cast<size_t>(std::min_element(runs.begin(), runs.end(), [&](const Run& a, const Run& b) { return way_to(a) < way_to(b); }) - runs.begin());
 }
@@ -359,7 +397,7 @@ int sink(UpperStorey& storey, int from, std::vector<size_t>& of_face) {
         const Corner* const around = face(i);
         const auto [lowest, highest] = std::minmax({around[0].z, around[1].z, around[2].z, around[3].z});
         const Run& run = storey.runs[of_face[i]];
-        if (highest > crown + kLevel || lowest > crown - kDeep || run.side == WallFrame::kNorth) return false;
+        if (highest > crown + kLevel || lowest > crown - kDeep || run.is_across()) return false;
         const double middle = static_cast<double>(around[0].x + around[1].x + around[2].x + around[3].x) / 4, inside = run.side == WallFrame::kWest ? middle - run.at : run.at - middle;
         return inside <= UpperStorey::kBehind + 0.1;
     };
@@ -449,8 +487,9 @@ void find_pillars(UpperStorey& storey) {
 
 }  // namespace
 
-// The walls at the sides go on a little behind the low one in the south.
+// The walls at the sides go on a little behind the low one in the south. But where they end in a corner with another one there is no dark.
 void StoreyBuilder::lose_in_the_dark(size_t from) {
+    if (std::any_of(storey_.runs.begin(), storey_.runs.end(), [](const Run& run) { return run.side == WallFrame::kSouth; })) return;
     const double south = WallMass(site_.walls).south();
     darken(storey_.corners, from, [&](const Corner& corner) { return 1 - eased((corner.y - south) / UpperStorey::kFades); });
 }

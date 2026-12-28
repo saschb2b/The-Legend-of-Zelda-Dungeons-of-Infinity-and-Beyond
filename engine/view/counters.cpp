@@ -265,7 +265,9 @@ void build_counters(PropBuilder& builder, Props& props, bool fine) {
                     std::vector<Corner> corners;
                     Modeller to(space_on_floor(x, y, low ? kLowerFloor : 0, 0, 0), fine, corners);
                     add(to, tile);
-                    builder.add_body({group, foot, turn, y, x}, corners);
+                    PropBuilder::Order order{group, foot, turn, y, x};
+                    order.is_part = true;
+                    builder.add_body(order, corners);
                 };
                 if (is_top) {
                     build(add_counter_top, row + 2, PropBuilder::kTopTurn);
