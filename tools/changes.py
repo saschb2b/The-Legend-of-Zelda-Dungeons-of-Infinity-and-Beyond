@@ -110,6 +110,11 @@ def tests_there(names=()):
     return [sorted(filter(begins, group)) for group in (alone, WITH_GAME, {*every} - {*alone, *WITH_GAME})]
 
 
+def small_ones(targets):
+    """Those of these targets of CMake that are small tests and need nothing. The others need words of their own."""
+    return [name for name in tests_there()[0] if f'test_{name}' in targets]
+
+
 def small_tests(names=()):
     """The small tests of the engine, and those that need only the original game. Gives back whether all are right, and what they said."""
     alone, chosen, _ = tests_there(names)
@@ -148,7 +153,7 @@ def check_strict(since, targets=()):
     if made.returncode:
         raise LeftOut('the image of tools/strict.Dockerfile cannot be made: ' + ' '.join(last(made.stderr, 2)))
     cache, wrong, said = shared() / 'strict-cache', [], ''
-    names = [target.removeprefix('test_') for target in targets if target.startswith('test_')]
+    names = small_ones(targets)
     for name, compiler, folder in GITHUB:
         out = BUILD / folder
         for place in (out, cache):
