@@ -245,6 +245,8 @@ void Play::resume() {
 bool Play::renew(std::string& error) {
     if (room_programs_) engine_->hd_view.prepare_in_forest(false);
     room_programs_.reset();
+    changes_light_ = false;
+    aside_ = 0;
     if (drawing_.graphics.largest_texture() == 0) return true;
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
@@ -252,13 +254,6 @@ bool Play::renew(std::string& error) {
     if (is_there) suspend();
     resume();
     return is_there;
-}
-
-bool Play::prepare_again() {
-    resume();
-    const bool goes_on = drawing_.graphics.prepare_again();
-    suspend();
-    return goes_on;
 }
 
 void Play::leave() {
@@ -442,7 +437,7 @@ bool Play::draw(const ShownPart& part) {
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
-    if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
+    if (++pictures_ % kEvery == 0 && !aside_) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
     if (split_->is_on()) split_->get_ready();
     drawing_.graphics.suspend();

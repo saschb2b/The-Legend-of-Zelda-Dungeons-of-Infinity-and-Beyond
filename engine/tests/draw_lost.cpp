@@ -204,6 +204,13 @@ int main() {
     failures.check(parts > 2 && graphics.is_prepared(tester.shader) && graphics.is_prepared(tester.variant), "shaders are prepared again");
     tester.all();
     failures.check(graphics.late_shaders().size() == late, "nobody waits for them");
+    // But for those that nobody draws with any more. What a variant was made from always comes with it, so this one is the variant.
+    failures.check(tester.renew(), "a fourth context");
+    graphics.not_again({tester.variant, 12345});
+    while (graphics.prepare_again()) {}
+    failures.check(graphics.is_prepared(tester.shader) && !graphics.is_prepared(tester.variant), "one is left out");
+    tester.all();
+    failures.check(graphics.is_prepared(tester.variant), "and comes when somebody needs it after all");
     // One that was half filled goes on.
     graphics.fill_texture(tester.strips, 3, kSide - 3, std::vector<uint32_t>(static_cast<size_t>(kSide * (kSide - 3)), kGreen).data());
     const std::vector<uint32_t> after = tester.all();

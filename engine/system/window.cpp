@@ -143,6 +143,8 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     may_change_ = !hdr.never && !is_ready && can && is_there;
     hdr.never = hdr.never || (!is_ready && !may_change_);
     log_line("HDR: %s", !can ? "this driver shares no pictures with Direct3D, so there is none" : is_there ? "a display has it switched on" : "no display has it switched on");
+#else
+    may_change_ = is_wanted("hdr") && !hdr.wanted;
 #endif
     set_waiting(true);
     watch_context(true);
@@ -199,16 +201,23 @@ bool Window::open_with(int kind, unsigned flags, bool may_bend) {
 // Of the kind that the window was opened for. On Windows an OpenGL ES can bring no light to a display that is brighter than white (hdr_windows.h), so whoever wants
 // that and has such a display gets an ordinary one. Nothing changes for all others.
 void* Window::make_context() {
-#if defined(_WIN32)
-    if (hdr.wanted && !hdr.never && kind_ != kNormal && look_at_hdr_display(window_).on) {
+    if (needs_normal_one()) {
         ask_for(kNormal, settings_.has_alpha);
         if (void* const context = SDL_GL_CreateContext(window_)) return context;
         log_line("HDR: there is no ordinary OpenGL for it (%s)", SDL_GetError());
         hdr.never = true;
     }
-#endif
     ask_for(kind_, settings_.has_alpha);
     return SDL_GL_CreateContext(window_);
+}
+
+bool Window::needs_normal_one() const {
+    if (!hdr.wanted || hdr.never || kind_ == kNormal) return false;
+#if defined(_WIN32)
+    return look_at_hdr_display(window_).on;
+#else
+    return is_wanted("hdr");
+#endif
 }
 
 // Each new context begins by bending what is drawn, if its window is one that does.

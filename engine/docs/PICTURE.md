@@ -105,6 +105,14 @@ The shaders of the last pictures are translated before the game goes on, all oth
 
 **The new context can also be of the other kind**, an ordinary OpenGL after an OpenGL ES: on Windows [HDR needs that](HDR.md#windows). Then `OpenGL::load` asks everything anew, and the translated programs that are kept for the next start begin again, because neither kind can take those of the other. `BEYOND_OPENGL=changes python3 engine/tools/lost.py` tries the whole game with it on Linux.
 
+### A context for HDR
+
+When the player switches [HDR](HDR.md) on for the first time, the program asks for a new context itself (`app/new_context.cpp`). Then it is not only the same again. The view has other shaders for light that is brighter than white, and a driver that has never seen them needs up to 20 seconds for them. So `Play::change_light` leaves those for ordinary light out, `Play::prepare_again` makes the others in portions of 25 ms, and `Play::draw_aside` sends the first picture in portions as well, to a canvas that nobody sees, because some drivers end their work on a shader only there.
+
+The player sees the last picture with "Preparing HDR" on it, and after 0.7 seconds the light that waits before the title, with a line that grows. So where the driver knows the shaders nobody sees the light. No step of the game runs meanwhile. The window answers between any two portions, and `log.txt` says how long it did not at most. That is as long as the driver needs for its slowest shader.
+
+`BEYOND_OPENGL=hdr` goes this way on Linux: OpenGL ES at first, and an ordinary one when HDR is wanted. `tests/first_hdr.py` does it by the clock.
+
 ## Speed
 
 The game was slow on handhelds. The lighting shader (`shd_PixelRender`) adds up the lights in use, up to 48, for every pixel of every layer, and the script calls set about 20 uniforms for each. So:

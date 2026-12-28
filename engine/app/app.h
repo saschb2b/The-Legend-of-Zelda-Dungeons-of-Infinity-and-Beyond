@@ -22,6 +22,7 @@
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
+#include "app/waiting_light.h"
 #include "library/languages.h"
 #include "library/time_spent.h"
 #include "system/clock.h"
@@ -60,8 +61,11 @@ private:
     bool wait_for_page();
     bool begin();
     void go_on();
+    // app/new_context.cpp
     bool waits_for_context();
     bool renew();
+    void show_light();
+    void note_silence();
     int steps_due();
     void prepare(int steps);
     void step();
@@ -146,6 +150,11 @@ private:
     int context_ = 1;
     bool is_whole_ = true;
     double renewed_ = 0;
+    bool is_for_hdr_ = false;     // The player has switched that on, and it needs one of another kind.
+    WaitingLight light_;          // Until that is ready it waits in the dark,
+    double lit_ = 0;              // since its last picture,
+    double asked_ = 0;            // and that is when it last asked the window what the player does,
+    double longest_silence_ = 0;  // which has waited for so many seconds at most.
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
     double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened

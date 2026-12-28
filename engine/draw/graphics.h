@@ -81,6 +81,7 @@ public:
     bool save_pictures(size_t bytes);
     // Goes on preparing the shaders that the last pictures before the loss were drawn with. False if all of them are there.
     bool prepare_again();
+    void not_again(const std::vector<int>& shaders);  // The next pictures have others in place of these.
 
     // -----------------------------------------------------------------------------------------------------------------
     void set_window(int width, int height);  // its size in pixels, whenever it changes

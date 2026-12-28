@@ -1,0 +1,1 @@
+- **Switching HDR on no longer looks like a crash.** The first time can take 20 seconds, because the graphics driver has to get ready for that light. Now a small light with a growing line says "Preparing HDR", and the window goes on answering.

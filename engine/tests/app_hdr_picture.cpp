@@ -538,6 +538,44 @@ void check_way() {
     check(!seen.is_open, "nothing is left of it");
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)  // many computers have only one kind of OpenGL there
+// As on Windows: HDR needs an ordinary OpenGL, and the game only takes one when the player wants it.
+void check_change() {
+    SDL_setenv("BEYOND_OPENGL", "hdr", 1);
+    HdrChoice before;
+    before.wanted = false;
+    Rig rig("0", kWidth, kHeight, before);
+    if (!rig.ready) return;
+    HdrChoice& choice = rig.window.hdr;
+    HdrDisplay display;
+    display.on = display.measured = true;
+    display.white = 230;
+    rig.screen.pretend(display);
+    const auto expect = [&](bool bright, bool needs, HdrChoice::State state, const std::string& what) {
+        rig.screen.begin();
+        rig.draw();
+        check_same(rig.screen.is_bright(), bright, what);
+        check_same(choice.needs_context, needs, what + ", whether it takes another OpenGL");
+        check_same<int>(choice.state, state, what + ", what the window says");
+        const bool is_embedded = rig.screen.driver().rfind("OpenGL ES", 0) == 0;
+        check_same(is_embedded, !choice.may_come, what + ", which one it is: " + rig.screen.driver());
+        rig.screen.show();
+    };
+    check(rig.window.can_lose_context(), "copies are kept for it");
+    expect(false, false, HdrChoice::kPossible, "the player does not want it");
+    choice.wanted = true;
+    expect(false, true, HdrChoice::kPossible, "the player wants it");
+    std::string error;
+    rig.window.lose_context();
+    check(rig.screen.renew(error) && !rig.gl.load(Window::find_function), "the other OpenGL: " + error);
+    expect(true, false, HdrChoice::kShown, "in the other OpenGL");
+    choice.wanted = false;
+    expect(false, false, HdrChoice::kPossible, "the player does not want it any more");
+    choice.wanted = true;
+    expect(true, false, HdrChoice::kShown, "and now again");
+}
+#endif
+
 }  // namespace
 
 int main() {
@@ -547,6 +585,10 @@ int main() {
     for (const float headroom : {1.0f, 1.3f, 2.0f, 4.0f, 8.0f}) check_phone(headroom);
     check_headroom();
     check_way();
+#if !defined(_WIN32) && !defined(__APPLE__)
+    check_change();
+    SDL_setenv("BEYOND_OPENGL", "", 1);
+#endif
     for (const float brightest : {5000.0f, 1000.0f, 500.0f, 200.0f}) check_windows(brightest);
     check_moving();
     check_missing();

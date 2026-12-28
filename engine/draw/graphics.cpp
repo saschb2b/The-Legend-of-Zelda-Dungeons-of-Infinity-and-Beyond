@@ -159,6 +159,11 @@ bool Graphics::prepare_again() {
     return !again_.empty();
 }
 
+void Graphics::not_again(const std::vector<int>& shaders) {
+    const auto is_one = [&](int shader) { return std::find(shaders.begin(), shaders.end(), shader) != shaders.end(); };
+    again_.erase(std::remove_if(again_.begin(), again_.end(), is_one), again_.end());
+}
+
 void Graphics::stop() {
     if (!own_program_) return;
     forget_programs();

@@ -51,4 +51,6 @@ function NovaLoading_DrawLight(x, y, alpha, says = 0) {
     }
     NovaUI_DrawLight(x - 3 - grown, y - 3, 6 + 2 * grown, 6, 0, grown > 0 ? 0.7 : 0, NovaGold, NovaGold, 0.6, alpha);
 }
-function NovaLoading_DrawWord(x, y, alpha) { if (alpha > 0) NovaUI_Text(x, y + 14, Say("start.wait"), 0.95, NovaQuiet, 0.5, 0.8 * alpha); }
+function NovaLoading_DrawWord(x, y, alpha) {
+    if (alpha > 0) NovaUI_Text(x, y + 14, NovaHDR_Comes() ? Say("start.hdr") : Say("start.wait"), 0.95, NovaQuiet, 0.5, 0.8 * alpha);
+}

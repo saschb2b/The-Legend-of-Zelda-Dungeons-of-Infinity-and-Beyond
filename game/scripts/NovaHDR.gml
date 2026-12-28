@@ -65,6 +65,9 @@ function NovaHDR_Set(value) {
     NovaHDR_Choose(wanted);
 }
 
+// Whether the player has just switched it on, and no picture has it yet
+function NovaHDR_Comes() { return global.NovaHDR.tries > 0 && global.NovaHDR.there < 2; }
+
 // In every step of the options: whether it is time for the question
 function NovaHDR_Asks() {
     var hdr = global.NovaHDR;
