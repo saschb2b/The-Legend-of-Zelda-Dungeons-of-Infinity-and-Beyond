@@ -18,7 +18,7 @@ A character has to be **believable**, not lifelike: one body with weight and joi
 
 ## The order of work
 
-Each step ends with a picture that proves it: [the whole table](references/order.md).
+Each ends with a picture that proves it: [the whole table](references/order.md).
 
 1. Who, and what they do: [all actions and all gear](references/game-states.md)
 2. Black shapes with empty hands, from the game's camera
@@ -40,20 +40,21 @@ This game's numbers, tools and past mistakes: [this-game](references/this-game.m
 
 ## Before anybody sees it
 
-Look from the game's camera (towards you, away from you), from the front, side and back, in black and in grey, in the game's size: [what each view shows](references/order.md#look-at-it-properly). Then [the whole list](references/order.md#before-you-call-it-done). What failed most often:
+Look from the game's camera (towards you, away from you), front, side and back, in black and grey, at the game's size: [what each view shows](references/order.md#look-at-it-properly). Then [the whole list](references/order.md#before-you-call-it-done). What failed most often:
 
 - [ ] No wedge, dent or drawn-on feature in the face from above
 - [ ] Neck, shoulders, waist and hips are one body, also under the clothes
 - [ ] The resting face is friendly from above
 - [ ] Empty hands hang open; hands that hold have fingers round it
 - [ ] Every thing has one place, is fastened, and is this character's own
-- [ ] Good with nothing earned yet, and with everything at its highest level
+- [ ] Nobody could pat the hat down; from behind it is still a hat
+- [ ] Good with nothing earned yet, and with everything
 
 ## When somebody says "it looks off"
 
 1. Look from the view in which they saw it.
-2. Name the cause as a form, not as a feeling: "the lower face gets narrower, but not shorter", not "the chin is weird". [What was said, and what it was](references/order.md#what-was-said-and-what-it-was)
-3. Change that one thing. Compare from the same camera, and check the other views.
+2. Name the cause as a form: "the lower face gets narrower, but not shorter", not "the chin is weird". [What was said, and what it was](references/order.md#what-was-said-and-what-it-was)
+3. Change that one thing. Compare from the same camera, then check the other views.
 4. Add it to the page of that part, with the view that shows it.
 
-When the whole is right: [many small mends](references/order.md#many-small-mends).
+Then: [many small mends](references/order.md#many-small-mends).

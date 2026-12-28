@@ -63,8 +63,10 @@ When the whole is right it gets better by many small things, not by one large on
 | "the neck is just a tube", "shoulders are not present" | a cylinder between two finished parts |
 | "chin too far out" | the profile ran forward below the lips |
 | "looks like a giraffe" | more visible neck than a third of the face |
-| "it doesn't sit fully on her head" | the hat rested on the hair, not around the skull |
+| "it doesn't sit fully on her head", "so much air, you could still pat it down" | the hat rested on the hair, not around the skull; mended once by eye and still an eighth of a head too high, until it was measured against the bald skull ([hats](things.md#hats-and-what-sits-on-a-head)) |
+| nobody said it, the view from behind did | the brim was cut open for the face with a point left at each side: horns |
 | "her face is very static and cold" | brows and eyes in a V from the game's camera, shade over both, and one face for everything: no blinking, no glance, no feelings |
+| "all of the heroes are sharing a cohesive cloth" | she had an open blue coat; the nine others all have a closed green tunic with a light collar and a gold belt |
 | "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
 | "her shoulder and arm joints still seem a bit stiff" | arms hung on the ribs instead of on collarbones, elbows locked, and everything started and stopped in the same picture |
 | "from above it's a triangle" | the sections of the lower face got narrower, but not shorter |
@@ -90,5 +92,6 @@ When the whole is right it gets better by many small things, not by one large on
 - [ ] Darker below, lighter above, the strongest contrast at face, chest and hands
 - [ ] Large calm areas; the details that are left still say who this is
 - [ ] Two quiet colours, one loud one, none of them the colour of the floors
+- [ ] In one row with all who are there already it belongs to them: same garment, same colours of what is earned, and still told apart in black
 - [ ] Seen in the game: every floor, day, dark, lamp, fire, beside an old figure
 - [ ] The people who will play it have seen it from the game's camera, not only from the front

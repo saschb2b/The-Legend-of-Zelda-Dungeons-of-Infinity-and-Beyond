@@ -10,10 +10,29 @@
 
 ## Hats and what sits on a head
 
-- The skull is inside. Lay a plane through the head where the band sits (here .70 of its height, tilted back 17 degrees), cut the skull off above it, and make the crown high enough for what is left.
-- The band is a ring around the head **and** the hair.
+- **It goes round the skull, it does not lie on it.** Begin with the bald head and lay the rim round it: in front above the ridge of the brows, at the sides above where the ears begin ([Clip Studio](https://www.clipstudio.net/oekaki/archives/169959)), behind below the widest part of the head, so that it holds. Ours lay an eighth of a head too high, with a quarter of the skull's radius of air in front and at both sides: "one could still pat it down".
+- **Only a little larger than the head** ([ATAM Academy](https://atam-academy.com/blog/45366/)): 5 to 15 % of the skull's radius, which is the hair, pressed flat. `hat_fit.py` measures it.
+- The crown is as high as what is left of the skull above the rim. A hat that sinks in gets a taller crown, or the skull comes through.
+- Hair above the rim is cut away. Below it comes out *fuller* than without a hat: a fringe over the brow, a lock at each temple. That is what tells the eye that the hat presses.
+- **A large hat and a free face**, as witches in anime have it: worn on the back of the head, the rim at the hairline in front and low behind (ours leans back 25 degrees). The brim then stands behind the face like a plate and frames it, instead of being a roof over it. Turn it up behind, where it would knock at the back.
 - A crown needs planes: a top, an edge, a side. From above a dome looks like an egg, and a drum that is open inside like a pot (here, both). A flat top with one pressed crease around it, as real hats have, reads at once.
-- A brim is a roof: test both eyes from the game's camera in every pose.
+- **The outline has to say "hat" from every side**, above all from behind and above, where the player sees it most. If the brim is cut open for the face, cut it straight across, from temple to temple, and round the corners. Ours had a deep bite instead: from the front it was a frame, from behind its two points were the horns of a bull.
+- Test both eyes from the game's camera in every pose. If one of them is cut by band or brim, lean the hat further back before you lift it.
+
+**In this order**, each step with one quick picture of the head alone (`head_show.py`):
+
+1. The bald head and the rim as one line around it: at the hairline, above the ears, below the back of the head. Lean the line, 20 to 25 degrees back for a large hat.
+2. The crown over it: as wide as the skull and a finger of hair, as high as the skull that is left and a little more.
+3. Measure (`hat_fit.py`). Ours went from this to that, and only the second one sat:
+
+| | Rim, seen from the middle of the skull | Room around the skull |
+| --- | --- | --- |
+| Before | in front .83 of the skull's radius up | about .25 in front and at both sides |
+| After | in front .78, at the sides .5 to .6, behind .39 | .13 to .21 |
+
+4. The brim, first as a black shape from behind and above, then from the front.
+5. Hair: gone above the rim, fuller below it, one lock at each temple.
+6. What is stuck on it, last. Then both eyes and both ears in every pose, and in the smallest picture the game draws.
 
 ## Weapons and shields
 
@@ -36,5 +55,7 @@
 | --- | --- |
 | Black shape | Does it still say who this is without the things? With only one of them? |
 | The game's camera | Do things cover the face, the hands or the way they look? |
+| Front and side, `hat_fit.py` | Could one still pat the hat down? No side has more than about .2 of room |
+| Behind and above, in black | Is it a hat? Two points read as horns, two round lobes as the ears of a bear |
 | Side | What holds it? Point at it |
 | In the swing | **Does the sharp edge lead?** Write down which way the blade moves at this moment, then look which side is ground. What swings, what stays, what gets in the way? |

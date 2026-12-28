@@ -292,6 +292,12 @@ def weights(skeleton, light):
         first, second, thumb = hands.shares(hands.KINDS[side], (q[who] - rest['palm' + e][0]) @ ways / rest['palm' + e][1])
         give(who, 'finger' + e, first), give(who, 'tip' + e, second), give(who, 'thumb' + e, thumb)
         limb(who, ['fore' + e, 'hand' + e], 1 - first - second - thumb, (soft,))
+    who = group('skirt')  # short and close to her thighs: it goes with them
+    if len(who):
+        down = .9 * smooth(.3, 3.0, joint('leg_l')[2] + 1.0 - q[who, 2])
+        give(who, 'hips', 1 - down)
+        for side in (-1, 1):
+            give(who, 'leg' + SIDE[side], down * smooth(-1.1, 1.1, q[who, 0] * side))
     for side in (-1, 1):
         e = SIDE[side]
         who = group('legs')

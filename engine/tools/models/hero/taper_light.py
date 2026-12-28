@@ -20,8 +20,8 @@ from ways import unit, vec
 # head to each side in degrees, from which height to which, and in how many cells. Each eye has a mask of its own, up to the middle of the nose
 BAND, LIPS = (68, .315, .695, 7, 7), (35, .070, .255, 7, 4)
 AXIS = .02  # so far behind the middle of the head stands the line that the masks go around
-# What changes its colour with what she has got: her coat with each tunic after the first, her glove with each pair of gloves. `of`: these colours of the master.
-DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((112, 88, 206), (172, 28, 44), (222, 158, 40))),
+# What changes its colour with what she has got: her tunic with each better one, in the colours that the game's nine heroes wear, her glove with each pair of gloves. `of`: these colours of the master.
+DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((0, 99, 214), (189, 16, 33), (171, 160, 0))),
         dict(of=('glove', 'glove2'), base='glove', to=((52, 104, 96), (158, 154, 168), (214, 160, 56)))]
 
 
@@ -114,11 +114,12 @@ GROUPS = [
     dict(name='hat', parts=['brim', 'crown', 'wick', 'hold', 'badge'], how='skin', fine=.06, faces=1500, sharp=1.25, out=.35),
     dict(name='tapers', parts=['taper*'], how='plain', closed=True, faces=150),
     dict(name='wick end', parts=['wick end'], how='plain', faces=60),
-    dict(name='body', parts=['chest', 'shirt', 'shirt hem', 'coat', 'torn', 'lapels', 'collar', 'belt', 'belt edge', 'buckle', 'ring*', 'linen*'],
+    dict(name='body', parts=['chest', 'shirt', 'shirt hem', 'coat', 'wrap', 'torn', 'lapels', 'collar', 'belt', 'belt edge', 'buckle', 'ring*', 'linen*'],
          bake=['lapel shade', 'coat seams', 'coat folds', 'button*'], how='skin', fine=.08, faces=1300, sharp=1.2, out=.3, until=[float(v) for q in wrist(1.45) for v in q]),
     dict(name='hand', parts=['chest', 'linen*'], where=lambda p: beyond_wrist(p, 1.60), how='plain', faces=680, out=.10),
     dict(name='legs', parts=['trousers', 'patch'], bake=['fold lines', 'seams', 'patch thread'], how='skin', fine=.09, faces=420),
     boot(1), boot(-1),
+    dict(name='skirt', parts=['skirt*'], how='plain', faces=200, out=.12),
     dict(name='tail1', parts=['tail1'], how='plain', faces=230, out=.12),
     dict(name='tail-1', parts=['tail-1'], how='plain', faces=230, out=.12),
     dict(name='glove', parts=['glove', 'glove plate', 'flare', 'hem', 'gloveband', 'glove buckle'], bake=['glove thread', 'glove seams'], how='plain', closed=True, faces=1000, out=.10),
