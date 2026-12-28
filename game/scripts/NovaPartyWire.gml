@@ -12,9 +12,10 @@
 
 // `here`: the library's sheet for this device, as long as they play like that, and `mine` that of the first hero. `device`: what whoever sits here plays with.
 // `down`: what each of them holds, and `before` what he held in the last step. `gone`: whoever came over it goes home, and for so many steps something has kept him from it
+// `copied`: this game has begun on another device, and so have the sounds that go on and on
 global.NovaPartyWire = NovaPartyWire_New();
 
-function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false}; }
+function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false, copied: false}; }
 
 // Whatever can be pressed, a bit for each. It has to be the same list on both devices
 function NovaPartyWire_Verbs() {
@@ -184,6 +185,18 @@ function NovaPartyWire_Restore(away) {
             _Music_SetGain(Mute ? 0 : SongPlaying_Gain);
         }
     }
+    global.NovaPartyWire.copied = away;
+    // The storm of the first night (oIntro), which is still heard on the first floor of the castle
+    if (instance_exists(oIntro) || (away && global.Level.Index == DungeonLevel.Castle && global.RainSound != noone)) global.RainSound = audio_play_sound(Sound_Rain, 1, true, 0.3);
+    NovaCatacombs_Tell();
+}
+
+// For a waterfall that is awake, in a copy: its sound begins with the floor, so it would be silent until the next one. Where nobody is everything sleeps, so each looks for itself
+function NovaPartyWire_Falls() {
+    if (self[$ "NovaSounds"] == true) return;
+    NovaSounds = true;
+    SoundID = audio_play_sound(Sound_Waterfall, 1, true, 0);
+    if (SoundFadeIn) audio_sound_gain(SoundID, 0.6, 600);
 }
 
 // The friend's game has come to this device, with all that its player had chosen there (engine/app/online.cpp). What decides something in the adventure stays like that.

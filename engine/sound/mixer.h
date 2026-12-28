@@ -8,6 +8,7 @@
 // Something that does not exist, or a voice that has ended, is ignored. To ask for it gives 0 or false.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -42,6 +43,9 @@ public:
     void pause(int what);
     void resume(int what);
     bool is_playing(int what);  // also while it is paused
+    // Which number the next voice gets. A game that has come from another device knows the numbers of voices that play there, and no voice of here may have one of them.
+    int next_voice() const { return next_voice_; }
+    void begin_voices_at(int number) { next_voice_ = std::max(next_voice_, number); }
 
     double length(int what);  // in seconds
     double position(int voice);

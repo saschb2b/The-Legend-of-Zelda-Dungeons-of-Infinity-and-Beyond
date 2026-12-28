@@ -16,6 +16,7 @@ void App::tell_graphics() {
     log_line("Graphics: %s, %s, %s, shaders in %s, window of %d x %d pixels, density %.3g, display with %.0f Hz", screen_.maker().c_str(),
              screen_.chip().c_str(), screen_.driver().c_str(), screen_.language(), window_.whole_width(), window_.whole_height(),
              static_cast<double>(window_.touch_screen().density), window_.refresh_rate());
+    log_line("%s", window_.curve().describe().c_str());
 }
 
 // The game shows itself. How long that took, for the log and for what a player sends us.

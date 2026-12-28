@@ -12,6 +12,7 @@
 
 #include "system/hdr_display.h"
 #include "system/touch_controls.h"
+#include "system/window_curve.h"
 
 struct SDL_Window;
 union SDL_Event;
@@ -52,7 +53,8 @@ class Window {
 public:
     // Starts SDL's video part, opens the window and makes its OpenGL context current: OpenGL ES 2 if there is one, otherwise a
     // normal OpenGL that has the same functions. False with a reason if that is not possible. With the environment variable
-    // BEYOND_OPENGL=normal, or =old (draw/gl.h), it does not even try the first, for drivers that have errors there.
+    // BEYOND_OPENGL=normal, or =old (draw/gl.h), it does not even try the first, for drivers that have errors there. With =srgb it asks for a window that bends
+    // what is drawn (window_curve.h), as some drivers give one unasked.
     bool open(const WindowSettings& settings, std::string& error);
     // Has to be called at the end, nothing else does it. Afterwards open() may be called again.
     void close();
@@ -75,6 +77,8 @@ public:
     bool has_context() const { return has_context_; }
     bool can_lose_context() const;
     void lose_context();  // now, for tests, and when everything has to be made anew for another reason (HdrChoice::needs_context)
+    // Whether the numbers of our shaders stand in the window as they are, and what was done for that.
+    const WindowCurve& curve() const { return curve_; }
 
     int width() const { return game_.width; }
     int height() const { return game_.height; }
@@ -160,7 +164,8 @@ public:
 
 private:
     bool turned() const { return turn_ == 90 || turn_ == 270; }
-    bool open_with(int kind, unsigned flags);
+    bool open_with(int kind, unsigned flags, bool may_bend);
+    void straighten();
     void watch_context(bool on);
     void take_context();
     static int watch(void* self, SDL_Event* event);
@@ -178,6 +183,7 @@ private:
     void* context_ = nullptr;
     bool has_context_ = true, waits_ = true;
     int contexts_ = 1;
+    WindowCurve curve_;
     WindowSettings settings_;
     int pixel_width_ = 0, pixel_height_ = 0;
     float scale_x_ = 1, scale_y_ = 1;  // pixels for each of SDL's units
