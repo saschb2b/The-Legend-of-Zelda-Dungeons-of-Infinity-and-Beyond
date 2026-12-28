@@ -4745,11 +4745,11 @@ msgstr "*フックショット*を手に入れた！"
 
 msgctxt "options.skip_title"
 msgid "Skip title intro"
-msgstr "タイトル演出のスキップ"
+msgstr "タイトルを飛ばす"
 
 msgctxt "options.skip_title.help"
 msgid "Lets you skip the opening of the title with a press."
-msgstr "ボタンを押してタイトルの演出を飛ばせるようにします。"
+msgstr "ボタンを押すとタイトルを飛ばせます。"
 
 msgctxt "options.seasons"
 msgid "Seasonal look"
