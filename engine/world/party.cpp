@@ -164,12 +164,12 @@ int Party::nearest(const Instance& instance) const {
 
 // Everything that has been struck in this adventure would be too much: whoever was struck last counts.
 void Party::struck(const Instance& foe) {
-    constexpr size_t kMost = 64;
+    constexpr size_t kMany = 64;
     constexpr int kEnough = 3;
     if (!on()) return;
     auto found = std::find_if(grudges_.begin(), grudges_.end(), [&](const Grudge& one) { return one.foe == foe.id; });
     if (found == grudges_.end()) {
-        if (grudges_.size() >= kMost) grudges_.erase(grudges_.begin());
+        if (grudges_.size() >= kMany) grudges_.erase(grudges_.begin());
         found = grudges_.insert(grudges_.end(), {foe.id});
     }
     found->strikes = found->last == now_ ? found->strikes + 1 : 1;
