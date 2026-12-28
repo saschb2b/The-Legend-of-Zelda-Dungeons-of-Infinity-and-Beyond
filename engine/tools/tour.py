@@ -213,6 +213,9 @@ WALKS = {
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
+    'accessibility-pause': (None, play(0, 1), '''
+        [clear] [call NovaAccessibilityCheck] SELECT +12 =pause_row_0 down A =pause_options_Game L =options_Accessibility_row_0_at_0 @still
+        down =row_1_at_10 left*5 =at_5 @half B =pause_row_1 B +12 =playing'''),
     'accessibility': ('book', MENU, """
         up up A R*4 =options_Accessibility_row_0_at_10 @shaking
         left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
@@ -301,7 +304,7 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Accessibility_row_0_at_10 60,120 =Accessibility_row_2_at_0 210,120 =Accessibility_row_2_at_1 @hearts-on 210,147 =Accessibility_row_3_at_0 210,147 =Accessibility_row_3_at_1 210,147 =Accessibility_row_3_at_0
+        278,13 =options_Accessibility_row_0_at_10 170,74 =row_0_at_10 130,56 =row_0_at_0 60,120 =Accessibility_row_2_at_0 210,120 =Accessibility_row_2_at_1 @hearts-on 210,147 =Accessibility_row_3_at_0 210,147 =Accessibility_row_3_at_1 210,147 =Accessibility_row_3_at_0
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4
