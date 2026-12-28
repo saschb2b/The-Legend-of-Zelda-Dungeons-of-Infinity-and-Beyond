@@ -250,6 +250,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             return true;
         case kReliefMesh:
             model.heights.begin(model.relief, model.grid, {static_cast<float>(model.left), static_cast<float>(model.top), static_cast<float>(model.right), static_cast<float>(model.bottom)});
+            model.relief.hidden = {};
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
             if (!model.around && fine_.coarse && ((model.floor == 6 && model.relief.meadow) || (model.hall && model.hall->windows == RoomWindow::kLake))) {
@@ -496,6 +497,7 @@ void RoomBuilder::read_tiles() {
     relief_->set_doors(std::move(doors));
     const Hall* const hall = find_hall();
     if (hall && hall->surround) relief_->stand_in_stone();
+    if (!model_->around && fine_.coarse) relief_->spare_hidden();
 }
 
 // Whether the next room of the village lies all along that side

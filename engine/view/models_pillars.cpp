@@ -7,34 +7,65 @@
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
+#include "view/props.h"
 
 namespace beyond {
 
 namespace {
 
 using Paint = Modeller::Paint;
-constexpr double kMiddle = 8, kPi = 3.14159265358979323846;
+constexpr double kMiddle = 8;
 
 // Its tiles take the place of the floor, so its foot hides all that lies under them.
 void add_footing(Modeller& to, double high, const Paint& paint) { to.block({-0.5, 15.5, 0}, {16.5, 32.5, high}, 0.7, paint); }
 
-// Four leaves around a knob, carved into the slab of a square pillar
-void add_rosette(Modeller& to, double z, const Paint& pale, const Paint& shade) {
-    const Dot middle{kMiddle, 24.2};
-    to.plate(rounded(2.9, 19, 13.1, 29.4, 1), middle, z - 0.4, z + 0.12, 0.1, shade);
-    for (int i = 0; i < 4; i++) {
-        const double turn = (i + 0.5) * kPi / 2, x = std::cos(turn), y = std::sin(turn);
-        const auto at = [&](double far, double aside) { return Dot{middle.x + x * far - y * aside, middle.y + y * far + x * aside}; };
-        to.plate(softened({at(0.9, -0.7), at(3.2, -2), at(5.6, 0), at(3.2, 2), at(0.9, 0.7)}, 1), at(3, 0), z, z + 0.8, 0.4, pale, 0.3);
-        to.rod({{{at(1.4, 0).x, at(1.4, 0).y, z + 1}, 0.15}, {{at(4.6, 0).x, at(4.6, 0).y, z + 0.9}, 0.22}}, shade);
-    }
-    to.ball({middle.x, middle.y, z + 0.4}, {1.5, 1.5, 1}, pale);
+// The worn rim is the outside edge of the stone. The pale sign and its field share one face.
+void add_cap(Modeller& to, double z, const Paint& mid) {
+    const Paint rim{7, 1, Matter::kStone, 1, 0.94}, field{2, 3, Matter::kStone, 0.8, 1}, bone{5, 4, Matter::kStone, 1, 1};
+    const Outline edge{{-1, -0.9}, {-1, 0.9}, {-0.9, 1}, {0.9, 1}, {1, 0.9}, {1, -0.9}, {0.9, -1}, {-0.9, -1}, {-1, -0.9}};
+    constexpr double kInner = 6.8, kCorner = kInner * 0.9;
+    to.pillar(kMiddle, 24.2, edge, {{22.8, 8, 8}, {z - 0.45, 8, 8}}, mid);
+    to.pillar(kMiddle, 24.2, edge, {{z - 0.45, 8, 8}, {z, kInner, kInner}}, rim);
+
+    // From the centre out, each pair gives the distance at the back and front of a cut.
+    // Change stone at each cut. The two halves meet along the middle tooth.
+    const auto band = [&](double back, double front, bool pale, std::initializer_list<Dot> cuts) {
+        const auto strip = [&](Dot left, Dot right) {
+            to.surface(1, 1, pale ? bone : field, [&](double across, double below) {
+                const Dot at = across > 0 ? right : left;
+                return Vector{kMiddle + (below > 0 ? at.y : at.x), 24.2 + (below > 0 ? front : back), z};
+            });
+        };
+        Dot from{};
+        for (const Dot& cut : cuts) {
+            const Dot opposite{-cut.x, -cut.y};
+            if (from.x == 0) strip(opposite, cut);
+            else {
+                strip(opposite, {-from.x, -from.y});
+                strip(from, cut);
+            }
+            pale = !pale;
+            from = cut;
+        }
+    };
+    constexpr Dot end{kInner, kInner};
+    band(-kInner, -kCorner, false, {{kCorner, kInner}});
+    band(-kCorner, -4.5, false, {end});
+    band(-4.5, -3.2, false, {{1.1, 0.8}, {3.8, 5}, end});
+    band(-3.2, -2.1, true, {{5, 5.2}, end});
+    band(-2.1, 0.2, true, {{1.7, 2.1}, {4.1, 3.1}, {5.2, 4.9}, end});
+    band(0.2, 1.2, true, {{4.9, 4}, end});
+    band(1.2, 2.6, true, {{5, 5}, end});
+    band(2.6, 4.6, true, {{1.1, 0.9}, {2.9, 3.1}, {5, 4.3}, end});
+    band(4.6, kCorner, false, {end});
+    band(kCorner, kInner, false, {{kInner, kCorner}});
 }
 
 // On two steps, with an urn in a niche on its front. Small blocks carry the slab on its top.
-void add_square_pillar(Modeller& to) {
+void add_square_pillar(Modeller& hall) {
     const Paint dark{0, 18}, shade{4, 16, Matter::kStone, 0.9}, mid{1, 20, Matter::kStone, 0.8}, pale{7, 18, Matter::kStone, 0.68};
     constexpr double kHigh = 25.4;
+    Modeller to = hall.laid({}, {0, 1, 0}, {0, 0, 19 * kPropRise / kHigh});
     add_footing(to, 2.4, mid);
     to.block({1, 17.4, 2.2}, {15, 31.2, 3.8}, 0.6, shade);
     to.tapered({1.9, 18, 14.1, 30.2, 3.6}, {2.2, 18.2, 13.8, 30, 18.6}, 0.7, shade);
@@ -47,7 +78,7 @@ void add_square_pillar(Modeller& to) {
     to.turned(kMiddle, 30.1, {{1.6, 5.4}, {1.8, 6}, {1, 7}, {1.9, 8.6}, {2.9, 11}, {3, 13.4}, {2.3, 15}, {2.2, 15.8}, {3.3, 16.8}, {3.3, 17.6}, {0.1, 17.8}}, pale, 0.62);
     for (const double turn : {-0.75, 0.0, 0.75}) {
         const auto at = [&](double far, double z) { return Vector{kMiddle + std::sin(turn) * far, 30.1 + std::cos(turn) * far * 0.62, z}; };
-        to.rod({{at(1.9, 8.4), 0.2}, {at(2.95, 11), 0.32}, {at(3.05, 13.2), 0.3}, {at(2.35, 14.9), 0.2}}, shade);
+        to.mounted().rod({{at(1.9, 8.4), 0.2}, {at(2.95, 11), 0.32}, {at(3.05, 13.2), 0.3}, {at(2.35, 14.9), 0.2}}, shade);
     }
     to.block({1.2, 17.4, 18.3}, {14.8, 31, 19.6}, 0.5, pale);
     to.block({2.4, 18.4, 19.4}, {13.6, 29.8, 21.8}, 0.3, dark);
@@ -56,9 +87,7 @@ void add_square_pillar(Modeller& to) {
         to.block({x, 28.6, 19.5}, {x + 1.35, 30.9, 21.8}, 0.3, mid);
     }
     to.tapered({1.2, 17.4, 14.8, 31.2, 21.6}, {0.2, 16.4, 15.8, 32, 23}, 0.4, shade);
-    to.block({0, 16.2, 22.8}, {16, 32.2, kHigh}, 0.9, mid);
-    to.cord(rounded(1.4, 17.6, 14.6, 30.8, 0.7), kHigh, 0.45, pale);
-    add_rosette(to, kHigh, pale, shade);
+    add_cap(to, kHigh, mid);
 }
 
 // One in full armour who rests his hand on his sword. His helmet has wings. He is as pale as in the drawing only where his edges are, and stands on

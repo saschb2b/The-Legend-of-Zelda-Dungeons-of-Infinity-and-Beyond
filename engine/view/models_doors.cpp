@@ -54,11 +54,11 @@ void add_jewels(Modeller& to, const Tones& tones, bool lies) {
     const auto cut = [](double more) {
         return Outline{{12.6, 3.4 - more}, {19.4, 3.4 - more}, {20.9 + more, 4.9}, {20.9 + more, 6.7}, {19.4, 8.2 + more}, {12.6, 8.2 + more}, {11.1 - more, 6.7}, {11.1 - more, 4.9}};
     };
-    to.plate(cut(1.5), {kMiddle, 5.8}, 1, 3.9, 0.6, tones.mid);
+    to.inlaid().plate(cut(1.5), {kMiddle, 5.8}, 1, 3.9, 0.6, tones.mid);
     to.cord(cut(0.9), 4, 0.75, tones.edge, AllAround::is_on());
     // Seat the shoulder of the stone inside the cord even at the bevel of the octagon.
     const bool around = AllAround::is_on();
-    to.plate(cut(around ? 0.4 : 0.8), {kMiddle, 5.8}, 3.4, around ? 4.05 : 4.2, 0.25, gem, 1.3);
+    to.inlaid().plate(cut(around ? 0.4 : 0.8), {kMiddle, 5.8}, 3.4, around ? 4.05 : 4.2, 0.25, gem, 1.3);
     add_ledge(to, tones.light);
 }
 
@@ -68,7 +68,8 @@ void add_grille(Modeller& to, const Tones& tones) {
     const auto plate = [](double less) {
         return Outline{{6, 2.6 + less}, {26, 2.6 + less}, {30.6 - less * 1.4, 5.1}, {30.6 - less * 1.4, 6.9}, {26, 9.4 - less}, {6, 9.4 - less}, {1.4 + less * 1.4, 6.9}, {1.4 + less * 1.4, 5.1}};
     };
-    to.plate(plate(0), {kMiddle, 6}, 2.6, 4, 0.7, tones.light);
+    to.inlaid().plate(plate(0), {kMiddle, 6}, 2.6, 4, 0.7, tones.light);
+    // The thin dark recess catches light through the bars. Keep its back and its original diagonals.
     to.plate(plate(1.2), {kMiddle, 6}, 3.8, 4.05, 0.2, tones.dark);
     for (int i = 0; i < 9; i++) {
         const double x = 5.6 + i * 2.6, half = i == 0 || i == 8 ? 1.2 : 2;
@@ -118,11 +119,11 @@ void add_eyes(Modeller& to, const Tones& tones) {
     to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown, kGround}, 0.8, tones.shade);
     for (const double x : {kBlock * 0.5, kBlock * 1.5}) {
         for (const double side : {-1.0, 1.0}) {
-            to.block({x + side * 4.9 - 0.9, 4.6, 0}, {x + side * 4.9 + 0.9, 8, kGround + 1}, 0.4, tones.mid);
-            to.block({x + side * 7 - 0.9, 1.6, 0}, {x + side * 7 + 0.9, kDown, kGround + 1.6}, 0.5, tones.edge);
+            to.mounted().block({x + side * 4.9 - 0.9, 4.6, 0}, {x + side * 4.9 + 0.9, 8, kGround + 1}, 0.4, tones.mid);
+            to.mounted().block({x + side * 7 - 0.9, 1.6, 0}, {x + side * 7 + 0.9, kDown, kGround + 1.6}, 0.5, tones.edge);
         }
-        to.plate(rounded(x - 3, 3.5, x + 3, 9, 1.2), {x, 6.25}, 0, kGround + 1.7, 0.6, tones.edge);
-        to.plate(rounded(x - 1.4, 5, x + 1.4, 7.5, 0.4), {x, 6.25}, kGround + 1.5, kGround + 1.75, 0.1, tones.dark);
+        to.inlaid().plate(rounded(x - 3, 3.5, x + 3, 9, 1.2), {x, 6.25}, 0, kGround + 1.7, 0.6, tones.edge);
+        to.inlaid().plate(rounded(x - 1.4, 5, x + 1.4, 7.5, 0.4), {x, 6.25}, kGround + 1.5, kGround + 1.75, 0.1, tones.dark);
     }
     to.block({-1.2, -0.5, -kOut}, {kWide + 1.2, 2, kOut + 1.4}, 0.7, tones.light);
 }
@@ -132,14 +133,14 @@ void add_claws(Modeller& to, const Tones& tones) {
     Paint gem = tones.gem;
     gem.matter = Matter::kCrystal;
     add_stone(to, tones.mid);
-    to.plate({{7.6, 1.6}, {24.4, 1.6}, {28.4, 5.6}, {28.8, 10}, {3.2, 10}, {3.6, 5.6}}, {kMiddle, 6.4}, 2.6, 3.05, 0.2, tones.dark);
+    to.inlaid().plate({{7.6, 1.6}, {24.4, 1.6}, {28.4, 5.6}, {28.8, 10}, {3.2, 10}, {3.6, 5.6}}, {kMiddle, 6.4}, 2.6, 3.05, 0.2, tones.dark);
     add_ledge(to, tones.light);
     for (const double side : {-1.0, 1.0}) {
         const auto at = [&](double x, double y, double z) { return Vector{kMiddle + side * x, y, z}; };
         to.rod({{at(5.4, 9.6, 3), 1.7}, {at(7.6, 7.8, 4), 2}, {at(8.7, 4.8, 4.8), 1.5}, {at(7.6, 1.8, 5.2), 0.35}}, tones.mid);
         to.rod({{at(6.8, 7.6, 5.7), 0.4}, {at(7.8, 5.2, 6.1), 0.65}, {at(7.5, 2.6, 5.7), 0.3}}, tones.light);
     }
-    to.plate(oval({kMiddle, 4}, 4, 4.2, 18), {kMiddle, 4}, 2.6, 4.7, 0.5, tones.dark);
+    to.inlaid().plate(oval({kMiddle, 4}, 4, 4.2, 18), {kMiddle, 4}, 2.6, 4.7, 0.5, tones.dark);
     to.cord(oval({kMiddle, 4}, 3.7, 3.9, 18), 4.8, 0.9, tones.light);
     to.ball({kMiddle, 4, 4.4}, {2.9, 3, 2.2}, gem);
 }
@@ -229,13 +230,13 @@ void add_sign(Modeller& to, const Tones& tones) {
     const auto half = [](double less) {
         return Outline{{0.6 + less, 9.4 - less}, {0.6 + less, 4.2 + less * 0.4}, {4 + less * 0.6, 0.8 + less}, {kMiddle, 0.8 + less}};
     };
-    to.plate(mirrored(half(0), kMiddle), {kMiddle, 5.4}, 2.6, 4, 0.8, tones.edge);
-    to.plate(mirrored(half(1), kMiddle), {kMiddle, 5.4}, 3.8, 4.1, 0.2, tones.dark);
+    to.inlaid().plate(mirrored(half(0), kMiddle), {kMiddle, 5.4}, 2.6, 4, 0.8, tones.edge);
+    to.inlaid().plate(mirrored(half(1), kMiddle), {kMiddle, 5.4}, 3.8, 4.1, 0.2, tones.dark);
     for (const double side : {-1.0, 1.0}) {
         const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
         Outline outline{at(13.2, 8), at(13.2, 5.2), at(10.8, 2.9), at(4.6, 2.9), at(4.6, 8)};
         if (side > 0) std::reverse(outline.begin(), outline.end());
-        to.plate(outline, at(8.8, 5.6), 3.9, 4.5, 0.4, panel, 0.2);
+        to.inlaid().plate(outline, at(8.8, 5.6), 3.9, 4.5, 0.4, panel, 0.2);
     }
     to.plate({{12.4, -0.6}, {19.6, -0.6}, {19.6, 4.2}, {21.4, 4.8}, {17.2, 10.4}, {14.8, 10.4}, {10.6, 4.8}, {12.4, 4.2}}, {kMiddle, 4.4}, 2.6, 5.6, 1.1, wedge, 0.4);
 }
@@ -276,7 +277,7 @@ void add_pile(Modeller& to, const Tones& tones, double middle) {
     struct Stone { double low, high, half, out; };
     constexpr Stone kStones[] = {{0, 5.2, 4.3, 4.2}, {5.2, 10.8, 3.8, 3.4}, {10.8, 16.6, 4.1, 3.8}, {16.6, 22.8, 4.4, 4.3}};
     for (const Stone& stone : kStones) {
-        to.block({middle - stone.half, kBehind, stone.low}, {middle + stone.half, stone.out, stone.high - 0.8}, 0.8, stone.low > 0 ? tones.mid : tones.shade);
+        to.capped_block({middle - stone.half, kBehind, stone.low}, {middle + stone.half, stone.out, stone.high - 0.8}, 0.8, stone.low > 0 ? tones.mid : tones.shade);
         to.block({middle - stone.half + 0.2, kBehind, stone.high - 1.7}, {middle + stone.half - 0.2, stone.out + 0.1, stone.high}, 0.8, tones.edge);
     }
 }
@@ -292,7 +293,7 @@ void add_quoins(Modeller& to, const Tones& tones, double middle) {
     for (const Quoin& stone : kQuoins) {
         const double way = middle + side * kToWay, back = middle - side * stone.reach, left = std::min(way, back), right = std::max(way, back);
         const bool wide = stone.reach > 2;
-        to.block({left, kBehind, stone.low}, {right, stone.out, stone.high - 0.7}, 0.8, wide ? tones.mid : narrow);
+        to.capped_block({left, kBehind, stone.low}, {right, stone.out, stone.high - 0.7}, 0.8, wide ? tones.mid : narrow);
         to.block({left + 0.2, kBehind, stone.high - 1.7}, {right - 0.2, stone.out + 0.1, stone.high}, 0.8, wide ? tones.light : tones.edge);
     }
 }
@@ -310,7 +311,8 @@ void add_rubble(Modeller& to, const Tones& tones, double middle, int seed) {
         const double joint = middle + way * (row % 2 ? 1.1 : -0.7) + by(1) * 0.6, end = inner ? middle + way * kHalf : middle - way * kHalf;
         const double left = std::min(joint, end) + 0.15, right = std::max(joint, end) - 0.15, wide = right - left;
         const double low = kEnds[row] + (inner ? 0 : 0.9 + by(2)), high = kEnds[row + 1] - 0.3 + (inner ? 0 : 0.7 + by(3) * 0.6), tall = high - low, out = (inner ? 3 : 3.8) + by(4) * 0.8;
-        Modeller front = to.upright({0, 0, high});
+        // In the far model the wall closes the stones. Up close their backs still shade the joints.
+        Modeller front = to.is_fine() ? to.upright({0, 0, high}) : to.upright({0, 0, high}).mounted();
         front.rock({{left + 0.5, 0}, {right - 0.6 + by(5) * 0.5, 0.2}, {right, tall * 0.25}, {right, tall - 0.8}, {right - 0.5, tall}, {left + 0.5, tall}, {left, tall - 0.9}, {left, tall * 0.35}},
                    {left + wide * (0.45 + by(6) * 0.3), tall * (0.36 + by(7) * 0.2), out + 0.7}, kBehind, out - 0.5, inner ? tones.mid : i % 4 == 1 ? tones.light : tones.edge);
     }

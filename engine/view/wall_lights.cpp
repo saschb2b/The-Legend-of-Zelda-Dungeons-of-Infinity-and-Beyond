@@ -106,7 +106,7 @@ void add_plate(Modeller& flat, Modeller& front, const Tones& tones, double first
         stone(2.9, 2.2, 11.4, 22.6);
     };
     front.plate(rounded(7.6, -22.4, kWide - 7.6, -2, 0.6), {kMiddle, -12}, -0.6, 0.2, 0.2, tones.dark);
-    front.plate(rounded(9.4, -20.2, kWide - 9.4, -7, 0.6), {kMiddle, -14}, 0, 0.6, 0.3, tones.back);
+    front.inlaid().plate(rounded(9.4, -20.2, kWide - 9.4, -7, 0.6), {kMiddle, -14}, 0, 0.6, 0.3, tones.back);
     beside(first);
     flat.block({7.4, -3, 21.8}, {kWide - 7.4, 2.6, 23.4}, 0.6, tones.front);
     beside(-first);

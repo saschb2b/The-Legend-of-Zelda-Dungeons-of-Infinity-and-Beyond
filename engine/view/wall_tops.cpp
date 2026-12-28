@@ -12,6 +12,11 @@ namespace {
 constexpr double kCut = 5;       // pixels less at the outer edge of a top (wall_faces.cpp has the rest of it)
 constexpr double kBevel = 1.5;   // and how much of that edge is broken
 constexpr double kLit = 0.985;   // The lightest stones of a course (wall_courses.cpp). Whole ones are at 1.
+
+// The outer faces of dungeon masonry. Cliffs, the last passage and the houses have their own tops.
+bool is_masonry(const WallCourses* courses, int kind) {
+    return courses && kind < kLastWalls && !courses->is_rock(WallPart::kUpper);
+}
 }  // namespace
 
 double WallFaces::rise_of(int column, int row) const {
@@ -335,7 +340,9 @@ void WallFaces::add_top(int column, int row) {
     const double inner = cut + kEdge, from = corners[0] || corners[1] ? upper + inner : upper, to = corners[2] ||
         corners[3] ? lower - inner : lower;
     add_top_piece(top, left + (corners[0] ? inner : 0), right - (corners[1] ? inner : 0), upper, from, 0, 0, kFlat);
-    add_top_piece(top, left, right, from, to, 0, 0, kFlat);
+    // Where the pale edge turns onto the level it covers the whole width of a narrow top.
+    const bool turns = north && !top.is_rock && !ridges_.has(column, row);
+    if (!turns || to > upper + kEdge || !is_masonry(courses_, kind_)) add_top_piece(top, left, right, from, to, 0, 0, kFlat);
     add_top_piece(top, left + (corners[2] ? inner : 0), right - (corners[3] ? inner : 0), to, lower, 0, 0, kFlat);
     for (int i = 0; i < 4; i++) {
         if (!corners[i]) continue;
@@ -355,7 +362,7 @@ void WallFaces::add_top(int column, int row) {
     }
     // One hardly sees the edge that falls away from us, so it goes on a little on the level, but not where it would look out from between two stones.
     if (north) add_top_piece(across, left, right, top.top, upper, 0, -0.7, kNorthern);
-    if (north && !ridges_.has(column, row)) add_top_piece(across, left, right, upper, upper + kEdge, 0, -0.5, kFlat);
+    if (turns) add_top_piece(across, left, right, upper, upper + kEdge, 0, -0.5, kFlat);
     if (west) add_top_piece(down, top.left, left, upper, lower, -0.7, 0, kWestern);
     if (east) add_top_piece(down, right, top.right, upper, lower, 0.7, 0, kEastern);
     if (south) {

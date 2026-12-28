@@ -107,15 +107,21 @@ void test_furniture() {
 void test_pillars() {
     constexpr int kFirstPillar = 136, kOther = 140, kLine = 4;
     Verdict all;
-    bool every = true, own = true, covered = true;
+    bool every = true, own = true, covered = true, upright = true;
     for (int kind = 0; kind < kFloorKinds; kind++) {
         for (const int column : {kFirstPillar, kOther}) {
             const Model model = find_piece_model(column, kFirstRow + kind * kRowsOfKind + kLine);
             every = every && model;
             if (!model) continue;
             const Corners fine = build(true, model);
+            const Corners coarse = build(false, model);
+            if (column == kFirstPillar) {
+                for (const Corners* body : {&fine, &coarse}) {
+                    for (const double x : {3.5, 8.0, 12.5}) upright = upright && std::abs(height_at(*body, x, 24.2) - 19 * kPropRise) < 0.01;
+                }
+            }
             // The horns of knights end a little below the tops of walls.
-            all.add(fine, build(false, model), {{-1.2, 15, -0.1}, {17.2, 33, 33}});
+            all.add(fine, coarse, {{-1.2, 15, -0.1}, {17.2, 33, 33}});
             own = own && shows_own(fine, 16, 32, kind);
             for (const double x : {0.2, 15.8}) {
                 for (const double y : {16.2, 31.8}) covered = covered && height_at(fine, x, y) > 0;
@@ -125,6 +131,7 @@ void test_pillars() {
     all.tell("the pillars of halls", 1600);
     check(every, "every kind of floor has two of them");
     check(own, "in the colours of their own drawing");
+    check(upright, "both levels keep the flat sign nineteen upright rows above the floor");
     check(covered, "and each hides the tiles that it stands on");
     check(!find_piece_model(137, 8) && !find_piece_model(136, 9) && !find_piece_model(136, 80), "and other tiles have none");
 }

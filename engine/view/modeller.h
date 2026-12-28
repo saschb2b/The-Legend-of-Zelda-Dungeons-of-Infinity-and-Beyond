@@ -94,11 +94,13 @@ public:
 
     // From one corner to the opposite one. Its edges are round, and its top may bulge like a cushion.
     void block(const Vector& from, const Vector& to, double round, const Paint& paint, double bulge = 0);
+    // A block under a cap that covers its whole flat top, up to the worn edge.
+    void capped_block(const Vector& from, const Vector& to, double round, const Paint& paint);
     // The same with a foot and a top of different sizes.
     struct Level {
         double left, top, right, bottom, z;
     };
-    void tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge = 0);
+    void tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge = 0, bool capped = false);
     // Gives the last top a part of the drawing.
     void show(const Picture& picture) { picture_ = picture; has_picture_ = true; is_moved_ = false; }
     // A plate has the places of the drawing, so it shows what is drawn there. With this it shows that part of it, laid over `where`.
