@@ -60,6 +60,11 @@ Value leave(Call& call) {
     return {};
 }
 Value size(Call& call) { return party(call).size(); }
+// So many can be there at once. With a number that is so from then on: only for the staging of tests (tools/stage)
+Value most(Call& call) {
+    if (call.count() > 0) party(call).most = std::clamp(call.whole(0), Party::kOpen, Party::kMost);
+    return party(call).most;
+}
 Value now(Call& call) { return party(call).now(); }
 // The moment of this one begins. Gives whose it was
 Value turn(Call& call) {
@@ -223,6 +228,7 @@ const Function party_functions[] = {
     {"beyond_party_join", 0, 0, join},
     {"beyond_party_leave", 1, 1, leave},
     {"beyond_party_size", 0, 0, size},
+    {"beyond_party_most", 0, 1, most},
     {"beyond_party_now", 0, 0, now},
     {"beyond_party_turn", 1, 1, turn},
     {"beyond_party_hero", 2, 2, set_hero},

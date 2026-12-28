@@ -147,8 +147,7 @@ WALKS = {
         RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_2"""),
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
-        +24 down A +48 =playing SELECT +12 down =pause_row_10 A =pause_together_code_together @again B =pause_row_10 A =pause_together_code_together A +14 =playing
-        SELECT +12 up =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+        +24 down A +48 =playing SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
     # Robin knocks while the host is alone. Iris and Finn knock during play. The middle place is empty after Iris goes.
     'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +34 =host_open A +209 =knock_knocking_answer_0 @alone
         down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =playing @visitor
@@ -979,6 +978,8 @@ def with_all(given):
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
     presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at, rest_of(given.more))
+    if name in ('together-four', 'together-four-guest'):
+        commands.insert(0, '2 most 4')
     if given.change:
         code = Path(given.language).stem
         commands += [f'{step + after} call NovaLanguage_Speak {spoken}' for step in pictures.values() for after, spoken in ((-12, code), (1, 'en'))]

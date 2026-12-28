@@ -7073,6 +7073,11 @@ msgctxt "together.silent"
 msgid "Waiting for a connection"
 msgstr "En attente de connexion"
 
+#. Pause heading, one line. Your friend's name has up to twelve letters
+msgctxt "together.friend"
+msgid "Friend: {name}"
+msgstr "À deux avec {name}"
+
 #. Host's pause menu and page heading, one word for the four pictures friends enter
 msgctxt "together.code"
 msgid "Code"
