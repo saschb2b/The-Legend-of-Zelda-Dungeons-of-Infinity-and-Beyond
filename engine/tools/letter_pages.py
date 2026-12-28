@@ -1,0 +1,63 @@
+"""Pack only the signs of each language, including the ones still being tried with --language.
+
+The source picture is an eight-bit grey PNG. Each scan line holds one sign, unfiltered, in three hands.
+The order is in the text file beside it. Only making a new drawing needs Pillow and the original fonts.
+"""
+import struct
+import zlib
+from functools import lru_cache
+from pathlib import Path
+
+import po
+
+HERE = Path(__file__).resolve().parent
+NAMES = {'ja': '日本語'}
+PIXELS, SMOOTH = 20 * 20 * 2, 40 * 40
+ROW = PIXELS + 2 * SMOOTH
+
+
+def signs(language):
+    return {c for entry in language.entries if not entry.key.startswith('site.') for text in entry.texts for c in text if ord(c) >= 0x3000}
+
+
+def save(code, rows):
+    def chunk(name, data):
+        return struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+    order = ''.join(sorted(rows))
+    grey = b''.join(b'\0' + rows[c] for c in order)
+    header = struct.pack('>IIBBBBB', ROW, len(order), 8, 0, 0, 0, 0)
+    base = HERE / f'letters_{code}'
+    base.with_suffix('.png').write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + chunk(b'IDAT', zlib.compress(grey, 9)) + chunk(b'IEND', b''))
+    base.with_suffix('.txt').write_text(order + '\n', encoding='utf-8')
+
+
+@lru_cache(maxsize=None)
+def drawings(code):
+    base = HERE / f'letters_{code}'
+    order = base.with_suffix('.txt').read_text(encoding='utf-8').rstrip('\n')
+    picture = base.with_suffix('.png').read_bytes()
+    raw = zlib.decompress(picture[41:-16])  # one IDAT after IHDR
+    if len(raw) != len(order) * (1 + ROW) or any(raw[::ROW + 1]):
+        raise ValueError(f'Bad rows in {base}.png')
+    return {c: raw[i + 1:i + 1 + ROW] for c, i in zip(order, range(0, len(raw), ROW + 1))}
+
+
+def pages(folder):
+    files = {}
+    for code, name in NAMES.items():
+        path = folder / 'text' / (code + '.po')
+        language = po.read(path) if path.exists() else None
+        wanted = signs(language) - set(name) if language else set()
+        rows = drawings(code)
+        missing = (wanted | set(name)) - rows.keys()
+        if missing:
+            from letters import make_rows
+            rows = {**rows, **make_rows(code, missing)}
+        for part, letters in [('names', name), (code, ''.join(sorted(wanted)))]:
+            if not letters:
+                continue
+            prefix = f'letters/{part}/'
+            files[prefix + 'signs'] = letters.encode()
+            for face, start, end in [('pixels', 0, PIXELS), ('heading', PIXELS, PIXELS + SMOOTH), ('world', PIXELS + SMOOTH, ROW)]:
+                files[prefix + face] = b''.join(rows[c][start:end] for c in letters)
+    return files

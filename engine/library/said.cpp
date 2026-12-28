@@ -206,6 +206,7 @@ Value beyond_languages(Call& call) {
 Value beyond_speak(Call& call) {
     Engine& engine = call.engine();
     if (!engine.languages.speak(std::string(call.text(0)))) return false;
+    engine.drawing.use_letters(engine.files.pack(), engine.texts.language());
     say_again(engine);
     return true;
 }

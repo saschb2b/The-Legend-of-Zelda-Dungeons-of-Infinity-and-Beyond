@@ -10,6 +10,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import letter_pages
 import po
 import translations
 from gamefile import GameFile
@@ -223,6 +224,7 @@ def main():
         checker = Checker(Path(words[0]), original)
         checker.check()
         checker.languages = languages(checker.folder)
+        checker.languages.update(letter_pages.pages(checker.folder))
     except (Mistake, po.Mistake) as mistake:
         sys.exit(str(mistake))
     pack(checker, words[1])

@@ -473,7 +473,59 @@ def all_but_sans(serif_file):
             *add_to_small(), *distance_sheet(serif_font(serif_file))]
 
 
+def make_rows(code, signs):
+    """The game's ink and shade, then two small distance fields. Keep the outlines outside the pack."""
+    global SIZE, FINER
+    folder = HERE.parents[1] / 'build/fonts'
+    faces = {'ja': ('fusion12/fusion-pixel-12px-monospaced-ja.ttf', 'zenantique/ZenAntique-Regular.ttf', 'zenkakugothicnew/ZenKakuGothicNew-Medium.ttf')}
+    body, title, screen = [folder / file for file in faces[code]]
+    if not all(path.exists() for path in (body, title, screen)):
+        raise ValueError(f'New letters for {code} need the fonts in build/fonts. See engine/docs/TEXT.md. Missing signs: {"".join(sorted(signs))}')
+    pixel = ImageFont.truetype(str(body), 12)
+    latin = Letters(is_ink(Image.open(PICTURES / 'sFont_Grey.png'), (255, 255, 255, 255)))
+    fonts = [Font(path.stem, str(path), None, None, '', {}, '') for path in (title, screen)]
+    old = SIZE, FINER
+    SIZE, FINER = 50, 2
+    rows = {}
+    try:
+        for c in sorted(signs):
+            if c == '　':
+                rows[c] = bytes(4000)
+                continue
+            for face in [pixel, *(open_font(f, SIZE) for f in fonts)]:
+                if not face.getmask(c).getbbox() or bytes(face.getmask(c)) == bytes(face.getmask(chr(0xffff))):
+                    raise ValueError(f'{face.getname()} has no {c}')
+            tile = Image.new('L', (CELL, CELL))
+            if c in '！？':
+                points = latin.get(unicodedata.normalize('NFKC', c))
+                left = MARGIN + (12 - width_of(points)) // 2
+                for x, y in points:
+                    tile.putpixel((x + left, y + 2), 255)
+            else:
+                ImageDraw.Draw(tile).text((MARGIN, 13), c, anchor='ls', font=pixel, fill=255)
+                tile = tile.point(lambda n: 255 if n >= 128 else 0)
+            row = tile.tobytes() + shade_of(tile).tobytes()
+            for font in fonts:
+                _, field, _ = letter_cell((font, c, SIZE, 0, -43 * FINER))
+                field = field.crop((0, 0, 70, 74)).resize((40, 40), Image.Resampling.LANCZOS)
+                row += field.point(lambda n: round(n / 8) * 8).tobytes()
+            rows[c] = row
+    finally:
+        SIZE, FINER = old
+    return rows
+
+
 def main():
+    if sys.argv[1:2] == ['--pages']:
+        import letter_pages
+        import po
+        path = Path(sys.argv[2])
+        code = path.stem
+        wanted = letter_pages.signs(po.read(path)) | set(letter_pages.NAMES[code])
+        source = HERE / f'letters_{code}.png'
+        old = letter_pages.drawings(code) if source.exists() else {}
+        letter_pages.save(code, {**old, **make_rows(code, wanted - old.keys())})
+        return
     if len(sys.argv) > 2 or sys.argv[1:] in (['-h'], ['--help']):
         sys.exit(__doc__)
     file = PICTURES / 'letters.txt'
