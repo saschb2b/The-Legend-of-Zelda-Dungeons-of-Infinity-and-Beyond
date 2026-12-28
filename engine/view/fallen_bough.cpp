@@ -20,7 +20,7 @@ constexpr double kPi = 3.14159265358979;
 // From the north-west corner of the ground that the old tree takes up. The trunk stands at 24,55.
 class FallenBough {
 public:
-    explicit FallenBough(bool fine) : fine_(fine) {}
+    FallenBough(bool fine, bool leaves) : fine_(fine), simple_(!leaves) {}
 
     void grow() {
         // The break faces the standing tree. Two of the forks are buried in the turf.
@@ -40,7 +40,8 @@ public:
         shelf({41.7, 11, 4.5}, {1, 0, 0}, 2.4);
 
         // Roots rise and disappear again, one through the fork on the west, another under the broken end.
-        limb({{{23, 54, 4}, 5.3}, {{14, 49, 4.8}, 4.9}, {{6, 43, 3.5}, 3.6}, {{4, 33, 4.3}, 2.9}, {{5, 26, 3.4}, 2.2}, {{2, 23, -2}, 0.5}}, 0.87);
+        limb({{{23, 54, 4}, 5.3}, {{14, 49, 4.8}, 4.9}, {{9, 46, 4}, 4.25}, {{6, 43, 3.5}, 3.6},
+              {{4.6, 39, 3.7}, 3.2}, {{4, 33, 4.3}, 2.9}, {{5, 26, 3.4}, 2.2}, {{2, 23, -2}, 0.5}}, 0.87);
         limb({{{11, 48, 4}, 3.2}, {{6, 51, 4.4}, 3.4}, {{3.5, 61, 3.9}, 1.9}, {{2, 64, -1}, 0.4}}, 0.56);
         limb({{{26, 54, 5}, 5.4}, {{35, 45, 4.4}, 4.1}, {{41, 41, 4}, 4}, {{43, 32, 4.3}, 3.6}, {{43, 25, 3.8}, 3.1}, {{43, 19, 3.4}, 2.4}, {{38, 13, -1}, 0.6}}, 0.86);
         limb({{{41, 39, 3.7}, 3.1}, {{44, 46, 3.5}, 2.5}, {{42.5, 55, 3.9}, 2.8}, {{45, 61, 3.8}, 1.7}, {{42, 64, -1}, 0.4}}, 0.62);
@@ -68,12 +69,14 @@ private:
     void shelf(Vector base, Vector out, double wide);
     void bramble(Vector root, Vector joint, Vector tip);
     Leaves green_;
-    bool fine_;
+    bool fine_, simple_;
     std::vector<Face> faces_;
     std::vector<Corner> shadow_;
 };
 
 void FallenBough::limb(std::initializer_list<Limb::Bend> bends, double moss, bool broken) {
+    // Seen through the crown in the small views, the fine twigs are thinner than a pixel.
+    if (simple_ && !broken && bends.begin()->thick < 2) return;
     Limb log;
     log.bends = bends;
     log.bark = BarkSort::kBare;
@@ -110,7 +113,7 @@ void FallenBough::limb(std::initializer_list<Limb::Bend> bends, double moss, boo
         };
         for (int i = 0; i < log.sides; i += 2) faces_.push_back({cut(-1), cut(i), cut(i + 1), cut(i + 2)});
     }
-    if (log.bends.front().thick < 2 && !broken) return;
+    if (simple_ || (log.bends.front().thick < 2 && !broken)) return;
     log.kind = WoodKind::kPlain;
     log.sides = 4;
     log.steps = 1;
@@ -118,6 +121,7 @@ void FallenBough::limb(std::initializer_list<Limb::Bend> bends, double moss, boo
 }
 
 void FallenBough::bramble(Vector root, Vector joint, Vector tip) {
+    if (simple_) return;
     limb({{root, 0.8}, {joint, 0.52}, {tip, 0.16}}, 0);
     for (int i = 0; i < 12; i++) {
         const double turn = i * 2.5 + joint.x;
@@ -139,6 +143,7 @@ void FallenBough::bramble(Vector root, Vector joint, Vector tip) {
 
 // Half discs growing from the side of damp wood, with a pale rim.
 void FallenBough::shelf(Vector base, Vector out, double wide) {
+    if (simple_ && wide < 2.5) return;
     const Vector side{-out.y, out.x, 0};
     const int count = fine_ ? 6 : 4;
     const auto at = [&](int i, int row) {
@@ -208,7 +213,7 @@ void FallenBough::put(PropBuilder& builder, const Vector& origin, bool leaves) {
 }  // namespace
 
 void add_fallen_bough(PropBuilder& builder, const Props::Trunk& trunk, bool leaves) {
-    FallenBough bough(builder.is_fine());
+    FallenBough bough(builder.is_fine(), leaves);
     bough.grow();
     bough.put(builder, {trunk.x - 24, trunk.y - 55, trunk.lower ? kLowerFloor : 0}, leaves);
 }
