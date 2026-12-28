@@ -58,8 +58,10 @@ void main() {
     // In the darkest corner one still sees what it is.
     const float kLeastThere = 0.17;
     vec3 there = max(shown_high(middle, vec3(0.0, 0.0, 1.0)), vec3(kLeastThere));
-    light = limited(with_lamps(air + of_key, of_lamps, lamps) + FromGround * 0.10 + least_on(kDrawn)) * ((1.0 - Shaded.y) * there);
-    white = mix(light, vec3(brightest(light)), 0.5) * 1.15 + 0.10;
+    light = limited(with_lamps(air + of_key, of_lamps, lamps) + FromGround * 0.10 + least_on(kDrawn));
+    // It has the light of its room, but half of its colour and a little more of it than a wall: so gold is gold everywhere, and one sees it first.
+    light = mix(light, vec3(dot(light, kGrey)), 0.5) * ((1.0 - Shaded.y) * 1.22 * there);
+    white = mix(light, vec3(brightest(light)), 0.5) * 1.05 + 0.10;
     vec3 to_eye = EyeAt - middle, own_eye = turned_over(vec4(-Tumbled.xyz, Tumbled.w), to_eye);
     float part = floor(in_Colour.a * 255.0 + 0.5), left = floor(part / 4.0) / 63.0;
     // A little to the left of its middle, as the game draws it
@@ -67,7 +69,10 @@ void main() {
     float eighth = atan(own_eye.x, own_eye.y + 0.0001) * kEighths - kAside;
     on = vec4(in_TextureCoord.x - Phase, in_TextureCoord.y, in_TextureCoord.x - eighth, part - 4.0 * floor(part / 4.0) > 0.5 ? -max(left, 0.01) : left);
     float many = length(vec3(gm_Matrices[4][0][0], gm_Matrices[4][1][0], gm_Matrices[4][2][0])) * Pixels.x / max(gl_Position.w, 1.0);
-    faces = vec3(dot(facing, way), dot(facing, normalize(to_eye)), max(min(Pixels.y / many, 0.35), Pixels.z / many));
+    // The hole begins on the inner half of its lip, and nearer to the eye than its middle. There is no line.
+    float at_hole = step(NECK_AT, in_TextureCoord.y) * smoothstep(0.0, 0.5, in_Colour.b * 2.0 - 1.0) * smoothstep(-0.1, 0.35, dot(in_Colour.rg * 2.0 - 1.0, normalize(own_eye.xy + vec2(0.0001))));
+    at_hole = max(at_hole, smoothstep(LIP_TOP - 0.3, LIP_TOP + 0.4, in_TextureCoord.y));
+    faces = vec3(dot(facing, way), dot(facing, normalize(to_eye)), max(min(Pixels.y / many, 0.35), Pixels.z / many) * (1.0 - 3.0 * at_hole));
 }
 )";
 
@@ -105,7 +110,7 @@ void main() {
     if (on.w < 0.0) colour = kRaw, gleams = 0.0;
     colour = mix(colour * lit, kGleam * white, gleams);
     // Where it turns away from the eye is its line. So round is the ball, and so round the ring of its lip.
-    float turns = max(faces.y, 0.0), round = high > NECK_AT ? 1.25 : 5.4, rim = round * (1.0 - sqrt(1.0 - min(turns * turns, 1.0)));
+    float turns = max(faces.y, 0.0), round = high > NECK_AT ? 1.3 : 5.6, rim = round * (1.0 - sqrt(1.0 - min(turns * turns, 1.0)));
     colour = mix(kLine * light, colour, max(beyond(rim - faces.z, A_PIXEL(rim)), max(inside, step(on.w, 0.0))));
     gl_FragColor = shown(shoulder(colour * abs(on.w)), 1.0);
 }

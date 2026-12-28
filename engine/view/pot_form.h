@@ -33,12 +33,12 @@ struct PotKind {
 // The line that one sees of it from its side. It runs from the edge of its foot up its outside, over its lip and down into it, and places on it count in
 // pixels of that way.
 struct PotLine {
-    static constexpr double kFoot = 0, kWidest = 4.50, kNeck = 9.95, kTop = 13.60, kAll = 28.59;
+    static constexpr double kFoot = 0, kWidest = 4.72, kNeck = 10.38, kTop = 14.25, kAll = 29.85;
     static constexpr double kWall = 0.8;  // how thick it is
     // Where its painted fields end: the teeth of its belt and what is between them, the belt, and the dark of its neck and the gold of its lip. In its mouth it is brown and
     // then black.
-    static constexpr double kTeeth = 4.95, kGaps = 6.78, kBelt = 8.63, kLip = 10.35, kMouth = 14.50, kBlack = 17.0;
-    static constexpr double kGleam = 7.55;  // and the middle of its white gleam
+    static constexpr double kTeeth = 5.15, kGaps = 7.10, kBelt = 9.00, kLip = 10.80, kMouth = 15.80, kBlack = 17.70;
+    static constexpr double kGleam = 7.90;  // and the middle of its white gleam
     static constexpr double kWaist = 0.76, kGold = 13.20, kEdge = 6.90;  // TODO goes with pot_paint
     struct Spot {
         double wide = 0, high = 0;        // from its axis and over the floor
@@ -56,10 +56,6 @@ struct PotForm {
     int floor = 1, number = 0;            // the picture that it shows
     int name = 0;                         // of the pots of its floor no other has this one
     int turned = 0;                       // the picture begins at this side. The first one looks to the south, and the next ones follow to the east
-    double wide = 1, high = 1;            // than the middle of all of them
-    double belly = 0;                     // Its widest place is so much higher.
-    double rises_x = 0, rises_y = 0;      // Its lip is not quite level.
-    double oval = 0, oval_at = 0;         // and it is not quite round
 
     // The pot that stood at this place of a floor at first
     static PotForm of(int floor, double x, double y);

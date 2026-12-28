@@ -16,8 +16,8 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 
 // The rows of its faces, as places on its line. A field that has an end between two of them has the colour of the middle.
-constexpr double kFine[] = {0, 1.8, 3.4, PotLine::kTeeth, PotLine::kGaps, PotLine::kBelt, PotLine::kLip, 11.4, 12.5, PotLine::kTop, PotLine::kMouth, 16.6, PotLine::kBlack, 20.5, 24.3};
-constexpr double kCoarse[] = {0, 3.4, 5.9, PotLine::kBelt, PotLine::kLip, 12.2, PotLine::kMouth, PotLine::kBlack};
+constexpr double kFine[] = {0, 1.9, 3.55, PotLine::kTeeth, PotLine::kGaps, PotLine::kBelt, PotLine::kLip, 11.9, 13.1, PotLine::kTop, PotLine::kMouth, 16.8, PotLine::kBlack, 21.4, 25.4};
+constexpr double kCoarse[] = {0, 3.6, 6.2, PotLine::kBelt, PotLine::kLip, 12.8, PotLine::kMouth, PotLine::kBlack};
 
 PaintBox::Colour colour_at(double way) {
     return way < (PotLine::kTeeth + PotLine::kGaps) / 2 ? PaintBox::kPotBelly : way < PotLine::kBelt ? PaintBox::kPotBelt : way < PotLine::kLip ? PaintBox::kPotNeck : way < PotLine::kMouth ? PaintBox::kPotGold : PaintBox::kPotInside;
@@ -75,8 +75,8 @@ void add_pot(const SolidPlace& place, const PotForm& form, bool fine, ShapeFaces
 
 std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     // Its rows: up its ball to its neck, over its lip, and down into its mouth. There it is a straight hole, as one sees no more of it anyway.
-    constexpr double kBallFine[] = {0, 2.1, 4.1, 6.1, 8.0, 9.55}, kLipFine[] = {9.55, 10.65, 11.60, 12.55, 13.55, 14.72};
-    constexpr double kBallCoarse[] = {0, 3.0, 5.9, 8.63}, kLipCoarse[] = {8.63, 11.75, 14.3};
+    constexpr double kBallFine[] = {0, 2.2, 4.3, 6.4, 8.4, 9.96}, kLipFine[] = {9.96, 11.16, 12.20, 13.15, PotLine::kTop, 15.10, 15.84};
+    constexpr double kBallCoarse[] = {0, 3.2, 6.2, PotLine::kBelt}, kLipCoarse[] = {PotLine::kBelt, 12.46, PotLine::kTop, 15.84};
     struct Rung {
         double wide, high, out, up, way;
     };
@@ -119,7 +119,7 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
         }
         faces.clear();
     };
-    const int sides = fine ? 32 : 13, inside = fine ? 16 : 7;
+    const int sides = fine ? 28 : 12, inside = fine ? 14 : 7;
     const auto add_ball = [&] {
         const double* const ways = fine ? kBallFine : kBallCoarse;
         const size_t count = fine ? std::size(kBallFine) : std::size(kBallCoarse);
@@ -128,7 +128,7 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     };
     const auto add_lip = [&] {
         // Its upper end is hidden below the gold, which has more corners.
-        const Rung from{fine ? 2.55 : 3.0, fine ? 9.72 : 9.5, -0.95, 0.31, PotLine::kMouth + 0.3}, to{2.35, 6.10, -1, 0, PotLine::kBlack};
+        const Rung from{fine ? 2.40 : 2.7, 9.60, -1, 0, PotLine::kMouth + 0.3}, to{2.35, 6.10, -1, 0, PotLine::kBlack};
         band(from, to, inside);
         const Rung bottom{to.wide, to.high, 0, 1, PotLine::kBlack + 3}, middle{0, to.high, 0, 1, PotLine::kBlack + 3};
         for (int side = 0; side < inside; side += 2) {

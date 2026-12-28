@@ -144,7 +144,7 @@ private:
     static void turn(double x, std::vector<Corner>& corners);
     // A model (models.h) that stands there, whose picture begins at `u` and `v`
     void place_model(void (*model)(Modeller&), const Vector& at, double u, double v, std::vector<Corner>& to);
-    void add_faces(const SolidFaces& faces, const Order& order);
+    void add_faces(const SolidFaces& faces, const Order& order, bool is_clean = false);  // where snow never stays
     void note_neighbour(double left, double right, double back, double front);
     void place_neighbours();
 

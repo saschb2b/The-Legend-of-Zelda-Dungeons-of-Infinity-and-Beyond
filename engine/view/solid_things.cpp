@@ -276,7 +276,7 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     for (size_t i = 0; one_sided && i + 3 < corners.size(); i += 4) std::swap(corners[i + 1], corners[i + 3]);
     model.mesh = graphics_.add_mesh(corners.data(), quads, one_sided);  // Its two triangles go around it the same way.
     // Of a machine with other faces for its shadow the first ones are only a part of it: too little for whoever goes around it (Thinning).
-    model.hull = hull_of(corners, around_ ? model.solid_from : 0, model.solid, false);
+    model.hull = hull_of(corners, around_ || model.is_painted ? model.solid_from : 0, model.solid, false);
 }
 
 // Around everything that is higher than a doormat. Its corners say whether it is round, and most of it lies as high as the top.

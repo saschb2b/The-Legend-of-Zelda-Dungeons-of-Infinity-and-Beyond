@@ -166,7 +166,7 @@ void BrokenThings::find_scenery(Room& kept, const RoomModel& room, const FlyingS
 
 // The plate on this tile. It lies in the shadows, so the map of heights knows nothing of it.
 void BrokenThings::find_plate(const RoomModel& room, double left, double top, Room::Tile& tile) const {
-    constexpr struct { ThingShape shape; float high; } kPlates[] = {{ThingShape::kPlate, 1.9f}, {ThingShape::kGlobeStand, 2.1f}};
+    constexpr struct { ThingShape shape; float high; } kPlates[] = {{ThingShape::kPlate, static_cast<float>(kPlateHigh)}, {ThingShape::kGlobeStand, 2.1f}};
     for (int i = 0; i < 4 && !tile.foot; i++) {
         for (const auto& plate : kPlates) {
             if (!room.props.has_shape(plate.shape, left - i % 2 * kTile, top + (1 + i / 2) * kTile, tile.is_low)) continue;

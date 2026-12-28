@@ -148,8 +148,8 @@ void add_key_block(ShapeMaker& make, int frame) {
 // The plate on which a pot stands: a clean square slab of pale stone with a dark edge, a mark across each of its corners and a darker front, as the game draws it, and the same on
 // every floor. So one sees where the next one begins. Whoever lifts the pot finds the round place where it stood.
 void add_plate(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.4, kWide = 7.95, kDeep = 7.2, kHigh = 1.9, kEdge = 0.5, kFrom = 1.75, kTo = 2.8, kBeside = 0.6, kDark = 1.5;
-    constexpr double kPlaceY = -9.0, kRound = 4.2, kRing = 3.6, kPlace = kHigh + 0.02;
+    constexpr double kX = 8, kY = -8, kWide = 7.95, kDeep = 7.9, kHigh = kPlateHigh, kEdge = 0.5, kFrom = 1.75, kTo = 2.8, kBeside = 0.6, kDark = 1.5;
+    constexpr double kRound = 4.2, kRing = 3.6, kPlace = kHigh + 0.02, kLit = 0.92;
     constexpr int kSides = 12;
     constexpr Matter::Kind kSmooth = Matter::kClay;  // Stone would have the tone of its floor and a grain.
     const Spot stone = in_colour(make, PaintBox::kPlateStone), mark = in_colour(make, PaintBox::kPlateMark), edge = in_colour(make, PaintBox::kPlateEdge);
@@ -166,7 +166,7 @@ void add_plate(ShapeMaker& make) {
     face({{right, back, kHigh}, {left, back, kHigh}, {left, back, 0}, {right, back, 0}}, {0, -1, 0}, mark, 0.8, 0.5);
     // What lies level: from its middle to the right and to the front, and the same on the other sides
     const auto level = [&](double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, const Spot& shows) {
-        face({{kX + x1, kY + y1, kHigh}, {kX + x2, kY + y2, kHigh}, {kX + x3, kY + y3, kHigh}, {kX + x4, kY + y4, kHigh}}, {0, 0, 1}, shows, 1, 1);
+        face({{kX + x1, kY + y1, kHigh}, {kX + x2, kY + y2, kHigh}, {kX + x3, kY + y3, kHigh}, {kX + x4, kY + y4, kHigh}}, {0, 0, 1}, shows, kLit, kLit);
     };
     constexpr double kIn = kWide - kEdge, kInDeep = kDeep - kEdge;
     level(-kWide, -kDeep, kWide, -kDeep, kIn, -kInDeep, -kIn, -kInDeep, edge);
@@ -192,8 +192,8 @@ void add_plate(ShapeMaker& make) {
     // Where it stood
     make.begin_layer();
     for (int i = 0; i < kSides; i++) {
-        const auto on = [&](double wide, int at) { return Vector{kX + wide * std::sin(2 * kPi * at / kSides), kPlaceY + wide * std::cos(2 * kPi * at / kSides), kPlace}; };
-        face({on(kRing, i), on(kRing, i + 1), on(kRound, i + 1), on(kRound, i)}, {0, 0, 1}, mark, 0.95, 0.95);
+        const auto on = [&](double wide, int at) { return Vector{kX + wide * std::sin(2 * kPi * at / kSides), kPlateY + wide * std::cos(2 * kPi * at / kSides), kPlace}; };
+        face({on(kRing, i), on(kRing, i + 1), on(kRound, i + 1), on(kRound, i)}, {0, 0, 1}, mark, kLit, kLit);
     }
     // Around it, for it would lie in the shade of its own foot
     for (const int side : {-1, 1}) {
