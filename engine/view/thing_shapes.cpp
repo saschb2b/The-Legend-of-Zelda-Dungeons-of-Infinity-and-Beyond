@@ -150,7 +150,7 @@ void add_key_block(ShapeMaker& make, int frame) {
 // draws it. So one sees where it is and where the next one begins, and looks at the pot. Whoever lifts that finds the round place where it stood.
 void add_plate(ShapeMaker& make) {
     using Vector = ShapeMaker::Vector;
-    constexpr double kX = 8, kY = -8, kWide = 7.7, kDeep = 7.7, kHigh = kPlateHigh, kRound = 0.65, kCut = 0.85, kBeside = 0.6, kDark = 1.5;
+    constexpr double kX = 8, kY = -8, kWide = 7.7, kDeep = 7.7, kHigh = kPlateHigh, kRound = 0.65, kCut = 0.95, kBeside = 0.6, kDark = 1.5;
     constexpr double kGroove = 2.75, kHalf = 0.44, kDim = 0.34;                // how far from the corner it begins, half its width, and the light in its middle
     constexpr double kStood = 4.15, kInside = 3.55, kLit = 0.96;
     constexpr int kSides = 12;  // three for each quarter: so the round place and the eight corners of the field around it go together
