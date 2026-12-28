@@ -14,9 +14,7 @@ namespace {
 constexpr uint8_t kReceived = 2, kButtons = 3, kHello = 4;
 constexpr size_t kHead = 6, kCheck = 4;
 
-void put(std::vector<uint8_t>& packet, uint32_t value) {
-    for (int i = 0; i < 4; i++) packet.push_back(static_cast<uint8_t>(value >> (8 * i)));
-}
+using sets::put;
 
 std::vector<uint8_t> header(uint8_t kind, uint32_t round) {
     std::vector<uint8_t> result{kind, kWireVersion};
@@ -129,12 +127,7 @@ void Packets::send_buttons() {
     const uint32_t first = frame_ > 8 ? frame_ - 8 : 0;
     put(packet, first);
     put(packet, here_.end);
-    for (uint32_t i = first; i < here_.end; i++) {
-        const Buttons& b = here_.buttons[i % kHistory];
-        put(packet, b.down);
-        put(packet, static_cast<uint16_t>(b.x) | static_cast<uint32_t>(static_cast<uint16_t>(b.y)) << 16);
-        put(packet, static_cast<uint16_t>(b.right_x) | static_cast<uint32_t>(static_cast<uint16_t>(b.right_y)) << 16);
-    }
+    sets::write(packet, here_.end - first, [&](unsigned i) { return here_.buttons[(first + i) % kHistory]; });
     send(packet);
 }
 
@@ -178,16 +171,18 @@ bool Packets::read(Bytes packet) {
     if (kind != kButtons || packet.size < 34 || (!host_ && !playing_)) return false;
     const uint32_t frame = packet.u32(14), first = packet.u32(26), end = packet.u32(30);
     if (frame > 0x7fffffffu || frame > frame_ + 10 || first > frame || end < frame || end > frame + 8 ||
-        end - first > kHistory || packet.size != 34 + (end - first) * 12) return false;
+        end - first > kHistory) return false;
     if (frame < theirs_) return true;
     if (first > there_.end) return false;
-    for (uint32_t i = first; i < end; i++) {
-        const size_t at = 34 + (i - first) * 12;
-        Buttons b{packet.u32(at), packet.i16(at + 4), packet.i16(at + 6), packet.i16(at + 8), packet.i16(at + 10)};
+    size_t at = 34;
+    bool same = true;
+    const auto store = [&](unsigned offset, const Buttons& b) {
+        const auto i = first + offset;
         Buttons& before = there_.buttons[i % kHistory];
-        if (i < there_.end && !(before == b)) return false;
+        if (i < there_.end && !(before == b)) same = false;
         before = b;
-    }
+    };
+    if (!sets::read(packet, at, end - first, store) || !same || at != packet.size) return false;
     there_.end = std::max(there_.end, end);
     theirs_ = frame;
     playing_ = true;

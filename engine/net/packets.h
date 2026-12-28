@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-#include "core/bytes.h"
+#include "net/sets.h"
 #include "net/wire.h"
 
 namespace beyond {
@@ -15,11 +15,7 @@ namespace beyond {
 class Packets {
 public:
     using Block = std::vector<uint8_t>;
-    struct Buttons {
-        uint32_t down = 0;
-        int16_t x = 0, y = 0, right_x = 0, right_y = 0;
-        bool operator==(const Buttons& b) const { return down == b.down && x == b.x && y == b.y && right_x == b.right_x && right_y == b.right_y; }
-    };
+    using Buttons = Hands;
     static constexpr size_t kLimit = 32 * 1024 * 1024;
 
     Packets(std::unique_ptr<Wire> wire, bool host, double now);
