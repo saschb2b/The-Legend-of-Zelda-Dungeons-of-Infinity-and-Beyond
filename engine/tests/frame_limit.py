@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory, options  # noqa: E402
 
-FIRST, LAST = 300, 960     # steps: from the first one on it is counted, and before the last one somebody closes the window
+FIRST, LAST = 300, 900     # steps: between them it is counted what the machine has to do
 WALK = ','.join(f'{at}:{15 if at // 60 % 2 else 14}:{at + 60}' for at in range(FIRST - 60, LAST, 60))  # to the right and to the left
 UNEVEN = 0.0012            # seconds that a picture may stay too long or too short, in the middle
 A, R, UP, LEFT, RIGHT = 1, 5, 12, 14, 15  # buttons of --input
@@ -46,14 +46,14 @@ def spent(game):
     return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK'), chip
 
 
-def play(given, saves, limit, commands, presses, last, start=None, look_at=()):
-    """One game whose window is closed before the step `last`, and once more if it asks. Gives what it said, and at each step of `look_at` the time and what
-    `spent` says"""
+def play(given, saves, limit, commands, presses, start=None, last=None, look_at=()):
+    """One game. Its window is closed before the step `last`, and once more if it asks, or else the program is ended after the last step of `look_at`. Gives
+    what it said, and at each of these steps the time and what `spent` says"""
     saves.mkdir(parents=True)
     (saves / 'nova-stage.txt').write_text(commands)
     (saves / 'options.ini').write_text(options(given.quality, 0) + f'SmoothMotion="1"\r\nFrameLimit="{limit}"\r\n')
     call = [given.program, '--additions', given.pack, *(start or ['--saves', str(saves), given.original]), '--hidden', '--time', '--seed', '6',
-            '--screen', given.screen, '--display', str(given.display), '--input', presses, '--close', f'{last},{last + 80}']
+            '--screen', given.screen, '--display', str(given.display), '--input', presses, *(['--close', f'{last},{last + 80}'] if last else [])]
     said, seen = saves / 'said.txt', []
     with said.open('w') as out, subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=dict(os.environ, DO_NOT_TRACK='1')) as game:
         for step in look_at:
@@ -61,6 +61,8 @@ def play(given, saves, limit, commands, presses, last, start=None, look_at=()):
                 time.sleep(0.01)
             if game.poll() is None:
                 seen.append((time.monotonic(), *spent(game)))
+        if not last:
+            game.terminate()
         code = game.wait(timeout=120)
     text = said.read_text(errors='replace')
     told = re.search(r'The pretended display: ([\d.]+) new pictures a second and ([\d.]+) shown again.*? They stay ([\d.]+) ms too', text)
@@ -75,11 +77,12 @@ def play(given, saves, limit, commands, presses, last, start=None, look_at=()):
 
 def walk(given, folder, limit):
     """What is wrong in a room with this limit"""
-    commands = f'1 day 12 25\n2 play 0\n16 floor 1\n199 safe\n206 bare\n{FIRST} here\n{LAST - 20} here\n'
-    text, (new, again, uneven), seen = play(given, folder, limit, commands, WALK, LAST, look_at=(FIRST, LAST - 20))
+    commands = f'1 day 12 25\n2 play 0\n16 floor 1\n199 safe\n206 bare\n{FIRST} here\n{LAST} here\n'
+    text, (new, again, uneven), seen = play(given, folder, limit, commands, WALK, look_at=(FIRST, LAST))
     (begin, worked, drawn), (end, worked_then, drawn_then) = seen
-    wanted, speed = min(limit or given.display, given.display), (LAST - 20 - FIRST) / (end - begin)
-    wrong = [what for what, is_wrong in (('another number of pictures', abs(new - wanted) > 0.03 * wanted), ('uneven', uneven > 1000 * UNEVEN),
+    # In the title, where each of them begins, there are only 60 at most.
+    wanted, speed = min(limit or given.display, given.display), (LAST - FIRST) / (end - begin)
+    wrong = [what for what, is_wrong in (('another number of pictures', not 0.965 * wanted < new < 1.01 * wanted), ('uneven', uneven > 1000 * UNEVEN),
                                          ('another speed', abs(speed - 60) > 0.6)) if is_wrong]
     parts = [(busy - drawn[part][0]) / (whole - drawn[part][1]) for part, (busy, whole) in drawn_then.items() if whole > drawn.get(part, (0, whole))[1]]
     chip = f'{sum(parts) * 100:.0f} %' if parts else 'unknown'
@@ -96,7 +99,7 @@ def open_as_player(given, folder, limit):
     (folder / 'zeldadoi.port').symlink_to((Path(given.original) / 'zeldadoi.port').resolve())
     presses = ','.join(f'{at}:{A}:{at + 4}' for at in range(100, 1500, 70))
     start = ['--data', str(folder), '--from', 'http://127.0.0.1:9']
-    text, (new, again, _), _ = play(given, folder / 'savedata', limit, '1 state\n1100 state\n', presses, 1600, start)
+    text, (new, again, _), _ = play(given, folder / 'savedata', limit, '1 state\n1100 state\n', presses, start, 1600)
     taken, states = re.findall(TAKEN, text, re.M), re.findall(STATE, text, re.M)
     wrong = [what for what, is_wrong in ((f'{states} instead of a game', not states or 'playing' not in states[-1]), ('more pictures', new > limit + 0.5),
                                          (f'the limits {taken}', taken != [('0', str(limit))])) if is_wrong]
@@ -112,7 +115,7 @@ def choose(given, folder):
     # The program counts its steps from its own beginning, the stage from that of the game: a look comes long after a press, and long before the next one.
     presses = ','.join(f'{60 * at}:{button}:{60 * at + 4}' for at, button in enumerate(buttons, 1))
     looks = [60 * at + 15 for at in range(len(buttons) - len(way), len(buttons) + 1)]
-    text, _, _ = play(given, folder, 0, '2 menu\n' + ''.join(f'{at} state\n' for at in looks), presses, looks[-1] + 60)
+    text, _, _ = play(given, folder, 0, '2 menu\n' + ''.join(f'{at} state\n' for at in looks), presses, last=looks[-1] + 60)
     states, taken = re.findall(STATE, text, re.M), [int(taken) for _, taken in re.findall(TAKEN, text, re.M)]
     row = states[0].rsplit(' at ', 1)[0] if states else ''
     expected = [f'{row} at {place}' for place in (*range(len(limits) + 1), len(limits) - 1)]

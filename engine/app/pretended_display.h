@@ -27,7 +27,8 @@ private:
     int64_t first_ = 0;
     int64_t new_at_ = -1;       // that of the last new picture,
     double moment_ = 0;         // and what it shows
-    int again_ = 0;
+    int again_ = 0, stands_ = 0;
+    int64_t stood_ = 0;         // refreshes in which the game stood still
     std::vector<double> uneven_;  // seconds: how much longer or shorter each of them stayed than the game went on in the next one
 };
 
