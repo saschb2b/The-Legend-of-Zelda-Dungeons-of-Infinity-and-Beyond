@@ -169,7 +169,7 @@ function NovaBot_Step(frame) {
         show_debug_message("[press] " + NovaBot_Who() + string(frame) + " " + names);
         bot.held = names;
     }
-    if (beyond_party_apart() && !global.NovaNetDirect) return NovaBot_Send(bot);
+    if (NovaBot_IsApart()) return NovaBot_Send(bot);
     // The library that reads the controller has a state for each verb. Nothing that this game has left of it lets a script press one, so this writes
     // into the state, after the library has done so in this step
     var players = variable_struct_get(__input_global(), "__players"), states = variable_struct_get(players[0], "__verb_state_dict"), pressed = {};
@@ -200,9 +200,10 @@ function NovaBot_Step(frame) {
     for (var i = 0; i < array_length(names_now); i++) if (!variable_struct_exists(bot.pressed, names_now[i])) array_push(bot.fresh, names_now[i]);
     bot.pressed = pressed;
 }
-// If each hero has a program of his own (NovaPartyWire.gml), what he presses goes out like the buttons of whoever sits there
+// If each hero has a program of his own (NovaPartyWire.gml), what he presses goes out like the buttons of whoever sits there, and only from there
 function NovaBot_Send(bot) {
-    if (array_length(bot.keys) == 0) return; // the player has already sent what he holds
+    if (beyond_party_now() != beyond_party_only()) return;
+    if (array_length(bot.keys) == 0 && bot.task == undefined) return; // he has nothing to do, and the player has already sent what he holds
     var every = NovaPartyWire_Verbs(), down = 0, holds = function(down, place) { return (down >> place) & 1; };
     for (var i = 0; i < array_length(bot.keys); i++) {
         var verbs = NovaBot_Verbs(bot.keys[i]);
@@ -212,7 +213,7 @@ function NovaBot_Send(bot) {
 }
 // oGame looks for the buttons of the bag, the map and the pause before he has his turn, so it finds them one step later
 function NovaBot_Early() {
-    if (beyond_party_apart() && !global.NovaNetDirect) return;
+    if (NovaBot_IsApart()) return;
     var bot = global.NovaBot, verbs = ["inventory", "map", "menu_access", "hud"];
     if (array_length(bot.fresh) == 0) return;
     var players = variable_struct_get(__input_global(), "__players"), states = variable_struct_get(players[0], "__verb_state_dict");
