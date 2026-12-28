@@ -363,7 +363,7 @@ msgstr "弁護士さんですか？　呼んでくれるって言うんですけ
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.lawyer.2"
 msgid "I've been wrongfully accused. The justice system is corrupt in Hyrule."
-msgstr "ぬれぎぬですよ。ハイラルの裁判なんて、くさりきってる！"
+msgstr "ぬれぎぬですよ。ハイラルの裁判はくさってる！"
 
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.hungry.1"
@@ -419,9 +419,9 @@ msgstr "あっち行きな！"
 msgctxt "dungeon.prisoner.thief.3"
 msgid "If these bars weren't here, I would sooo bump into you, causing your possessions to fly all over. Then I would take them."
 msgstr ""
-"この鉄格子さえなきゃ、思いっきりぶつかってやるのによ。\n"
+"この鉄格子さえなきゃ、ドカンとぶつかるのにな。\n"
 "\n"
-"あんたの荷物がそこらじゅうに飛び散るだろ？　そいつをおれがいただくのさ。"
+"あんたの荷物がそこらじゅうに飛び散るだろ？　そこをおれがいただく。"
 
 #. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
 msgctxt "dungeon.prisoner.justin.1"
@@ -434,7 +434,7 @@ msgstr ""
 #. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
 msgctxt "dungeon.prisoner.justin.2"
 msgid "I hid many secrets in the rebel village. I hope you will find them all."
-msgstr "反乱軍の村には、秘密をたくさん隠しておいたよ。全部見つけてくれるといいな。"
+msgstr "反乱軍の村には、秘密をたくさん隠しておいたよ。全部見つけてほしいな。"
 
 #. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
 msgctxt "dungeon.prisoner.justin.3"
@@ -467,7 +467,7 @@ msgstr "情熱の炎を燃やしなさい。遠くの村からも、あなたが
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.5"
 msgid "To truly find yourself you should play hide and seek alone."
-msgstr "本当の自分を見つけたいなら、ひとりでかくれんぼをなさい。"
+msgstr "本当の自分をお探しなら、ひとりでかくれんぼを。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.6"
@@ -482,7 +482,7 @@ msgstr "まもなく、財布が身軽になるでしょう。"
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.8"
 msgid "When working towards the solution of a problem, it always helps if you know the answer."
-msgstr "難問を解くコツをお教えします。先に答えを知っておくのです。"
+msgstr "難問を解くコツですか？　先に答えを知っておくのです。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.9"
@@ -500,7 +500,7 @@ msgstr "お見事です。どこから見ても、ちゃんとした大人に化
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.11"
 msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
-msgstr "クマより速く走る必要はありません。いっしょに逃げるうちの一番遅い人に勝てばいいのです。"
+msgstr "クマより速く走る必要はありません。逃げる仲間のうち、一番遅い人に勝てば十分。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.12"
@@ -568,7 +568,7 @@ msgstr "デス・スターをのぞきこむなよ。命がいくつあっても
 #. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
 msgctxt "dungeon.games.3"
 msgid "All your base are belong to us!"
-msgstr "きみたちの基地は、ぜんぶ我々のものになりましたです！"
+msgstr "きみたちの基地は、ぜんぶ我々のものになったです！"
 
 #. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
 msgctxt "dungeon.games.4"
@@ -597,7 +597,7 @@ msgid ""
 "\n"
 "(Harry) You're sick, Marv."
 msgstr ""
-"マーヴ、おまえまたやったな？　水を出しっぱなしにしたろ。あれほどやめろって言ったのに！\n"
+"マーヴ、またやったな？　水を出しっぱなしだぞ。あれほどやめろって言ったのに！\n"
 "\n"
 "(マーヴ) ハリー、あれがおれたちの名刺だろ？\n"
 "\n"
@@ -735,12 +735,12 @@ msgstr "何も見つからなかった。"
 #. A fairy in a fountain
 msgctxt "dungeon.fairy.heals"
 msgid "I will soothe your wounds and comfort your weariness...Close your eyes and relax..."
-msgstr "傷も疲れも、わたしがいやしましょう…目を閉じて、力を抜いて…"
+msgstr "傷も疲れもいやしましょう…目を閉じて、力を抜いて…"
 
 #. Link's wish, when he has thrown the wishing stone into the pond
 msgctxt "dungeon.fairy_queen.wish"
 msgid "I wish for some new items."
-msgstr "新しい道具がいくつかほしいです。"
+msgstr "新しい道具をいくつか。"
 
 #. The great fairy, before she gives two things to Link
 msgctxt "dungeon.fairy_queen.grants"
@@ -748,7 +748,7 @@ msgid ""
 "Young traveller, you have risked your life to bring me that stone, your wish is now granted.\n"
 "May these help you along your path."
 msgstr ""
-"若き旅人よ。命がけでその石を届けてくれましたね。あなたの願いをかなえましょう。\n"
+"若き旅人よ。命がけでその石を届けてくれましたね。願いをかなえましょう。\n"
 "\n"
 "どうか、これが旅の助けとなりますように。"
 
@@ -767,7 +767,7 @@ msgid "Well well, if it isn't my old friend Link. You are foolish to have come h
 msgstr ""
 "おやおや、わがなつかしの友、リンクではないか。ここまで来るとは、おろかな。\n"
 "\n"
-"前に会ったときより、わが力は増しておる。今度ばかりは勝ち目などないぞ。\n"
+"前に会ったときより、わが力は増しておる。今度は勝ち目などないぞ。\n"
 "\n"
 "大事な道具に別れを告げるがいい。フハハハハ！"
 
@@ -801,7 +801,7 @@ msgstr ""
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.hearts.short"
 msgid "Hi, I'm looking to buy health from someone. Looks like you don't have enough to spare. Come back when you have more."
-msgstr "体力を買いたいんだが、あんたも余裕がなさそうだね。もっと増えたらまた来てよ。"
+msgstr "体力を買いたいんだが、あんたも余裕がないね。もっと増えたらまた来てよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.magic"
@@ -818,7 +818,7 @@ msgstr ""
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.magic.short"
 msgid "Hi, I'm looking to buy magic from someone. Looks like you don't have enough to spare. Come back when you have more."
-msgstr "魔力を買いたいんだが、あんたも余裕がなさそうだね。もっと増えたらまた来てよ。"
+msgstr "魔力を買いたいんだが、あんたも余裕がないね。もっと増えたらまた来てよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.thanks"
@@ -965,7 +965,7 @@ msgstr ""
 "\n"
 "次元Xに移動するとき、位相のずれで不具合が起きないように細胞をそろえるんだ。\n"
 "\n"
-"まだちょっとクセがあるけど、いけそうだよ。"
+"まだクセはあるけど、いけそうだよ。"
 
 #. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
 msgctxt "dungeon.turtles.game"
@@ -3742,7 +3742,7 @@ msgstr "接続が切れました"
 #. The pause menu.
 msgctxt "menus.pause.unwritten.quit"
 msgid "Your last save could not be written. It is lost when you quit."
-msgstr "直前のセーブに失敗しました。終了するとその分は失われます。"
+msgstr "直前のセーブに失敗。終了するとその分を失います。"
 
 #. The pause menu.
 msgctxt "menus.pause.unwritten.title"
@@ -4078,7 +4078,7 @@ msgstr "灯りなし"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.help"
 msgid "More dark rooms. Higher settings force darkness and limit lights."
-msgstr "暗い部屋が増えます。さらに上げると暗くなり、灯りも減ります。"
+msgstr "暗い部屋が増え、やがて全室が暗く、最後は灯りなし。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.start_slots"
@@ -4148,7 +4148,7 @@ msgstr "2.5倍"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.prices.help"
 msgid "Multiplies shop prices. Standard: normal prices."
-msgstr "お店の値段が何倍になるかを選びます。標準は通常価格です。"
+msgstr "店の値段を何倍にするか。標準は元の値段です。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.enemies"
@@ -4238,7 +4238,7 @@ msgstr "フォールマスター"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.wall_master.help"
 msgid "A Wall Master follows you through the dungeon and attacks."
-msgstr "フォールマスターがダンジョンを追ってきて、襲いかかります。"
+msgstr "ダンジョンでフォールマスターが追って襲います。"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
@@ -5691,7 +5691,7 @@ msgstr "もうこれ以上*カギ*は持てないよ。"
 #. What a shopkeeper says
 msgctxt "play.shop.max_hearts"
 msgid "You already have maximum *heart containers*."
-msgstr "*ハートの器*はもういっぱいだよ。"
+msgstr "*ハートの器*はもう上限だよ。"
 
 #. What a shopkeeper says
 msgctxt "play.shop.max_slots"
@@ -6047,7 +6047,7 @@ msgstr "剣なしの冒険が始まった！　この先、剣は一本も出て
 #. At a tent between two dungeons. Answers: Yes and No
 msgctxt "play.save"
 msgid "Take a break and save?"
-msgstr "ひと休みしてセーブしますか？"
+msgstr "休んでセーブしますか？"
 
 #. When Link wants to leave the castle again right at the beginning
 msgctxt "play.wrong_way"
@@ -7442,7 +7442,7 @@ msgstr "石を投げたら、湖がいくつも輪を描いた。ぼくはひと
 #. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
 msgctxt "village.philosopher.8"
 msgid "{text}"
-msgstr "魚に釣り糸の先をたどられたら、釣られてるのはぼくのほうかな。"
+msgstr "ぼくが魚を釣ったら、魚のほうもぼくを釣ったことになるのかな。"
 
 #. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
 msgctxt "village.philosopher.9"
@@ -7492,7 +7492,7 @@ msgstr "ピザの油ですべっても、当ハイラルゲームセンターは
 #. The manager of the arcade, who calls out the rules of the house
 msgctxt "village.manager.3"
 msgid "No hogging the machines!"
-msgstr "ゲーム機をひとりじめしない！"
+msgstr "ゲーム機のひとりじめ禁止！"
 
 #. The manager of the arcade, who calls out the rules of the house
 msgctxt "village.manager.4"
@@ -7608,7 +7608,7 @@ msgstr "料理にワインは欠かせんよ。|たまには鍋にも入れる�
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.8"
 msgid "I drink wine because my doctor said I shouldn't keep things bottled up."
-msgstr "医者が言うんだ。ためこむな、あけてしまえって。だから今夜もワインを一本。"
+msgstr "医者が言うんだ。ためこむな、あけろって。だから今夜もワインを一本。"
 
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.9"
@@ -7673,7 +7673,7 @@ msgstr "おや、ここで飲むにはちょいと若すぎやしないかい？
 #. The bartender. Link is not old enough for his pub
 msgctxt "village.bartender.arcade"
 msgid "There's an arcade next door,| why don't you hang out there instead."
-msgstr "となりはゲームセンターだよ。|そっちで遊んできたらどうだい？"
+msgstr "となりのゲームセンターで|遊んできたらどうだい？"
 
 #. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
 msgctxt "village.zelda.meets"
@@ -7771,7 +7771,7 @@ msgid "Oh! Where did you find this book? It was missing for some time. Thanks fo
 msgstr ""
 "まあ！　この本、どこにありました？　ずっと行方不明だったんです。\n"
 "\n"
-"お返しいただいたお礼に、落とし物の中からこちらをどうぞ。"
+"お返しいただいたお礼に、落とし物からひとつどうぞ。"
 
 #. He misses a book, and gives a mirror for it
 msgctxt "village.librarian.thanks"
@@ -7857,12 +7857,12 @@ msgstr "*鏡*をなくしてしまったの。|もし見つけたら届けてく
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.asks"
 msgid "My *mirror*! It was at the library? Can I have it back?"
-msgstr "あたしの*鏡*！　図書館にあったの？　返してもらえるかしら？"
+msgstr "あたしの*鏡*！　図書館に？　返してもらえるかしら？"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.thanks"
 msgid "Thank you for finding my *mirror*."
-msgstr "*鏡*を見つけてくれてありがとう。"
+msgstr "*鏡*を見つけてくれたのね。ありがとう。"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.gives"
@@ -7887,7 +7887,7 @@ msgstr "ちょっと、この部屋が回るのを止めてくれんかあ？"
 #. He lies in his house and has drunk too much
 msgctxt "village.farmer.3"
 msgid "Is Josie still here? I told her I loved her. Or was her name Fiona?"
-msgstr "ジョシーはまだいるかい？　好きだって言っちまったよ。…フィオナって名前だったかなあ？"
+msgstr "ジョシーはまだいるかい？　好きだって言っちまった。…フィオナだったかなあ？"
 
 #. He lies in his house and has drunk too much
 msgctxt "village.farmer.4"
@@ -7897,7 +7897,7 @@ msgstr "一杯くれえ。"
 #. He lies in his house and has drunk too much
 msgctxt "village.farmer.5"
 msgid "I'm all wet and smelly. I think I peed myself."
-msgstr "びしょぬれで、くさいなあ。どうも、もらしちまったらしい。"
+msgstr "びしょぬれで、くさいなあ。こりゃ、もらしちまったな。"
 
 #. He lies in his house and has drunk too much
 msgctxt "village.farmer.6"
