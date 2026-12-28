@@ -1,16 +1,18 @@
-// Two who play by themselves (NovaBot.gml). "party": somebody comes in beside the first one, without a controller, and does from there on what still
-// stands in his list. Each of them has a head of his own. Without that order whoever comes in with a second controller is left alone.
+// Up to four who play by themselves (NovaBot.gml). "party", or "party 4": so many are there from then on, without a controller, and do what still stands in the list of the first
+// one. Each of them has a head of his own. Without that order whoever comes in with a further controller is left alone.
 
-global.NovaBots = false; // whether each hero has one
-global.NovaBotReturns = false; // the second one has stepped back into his friend, and comes in again beside him
+global.NovaBots = 0;       // which of them have one, a bit for each. The first one always has
+global.NovaBotReturns = 0; // so many there were before one of them stepped back into his friend. He comes in again beside him
+
+function NovaBot_HasHead(who) { return who == 0 || ((global.NovaBots >> who) & 1) != 0; }
 
 function NovaBot_StepAll(frame) {
     NovaMinds_Step(frame);
-    if (global.NovaBots && !NovaParty_IsOn()) global.NovaBots = false;
-    if (global.NovaBotReturns && !NovaParty_IsOn() && NovaBot_Party(global.NovaBot)) global.NovaBotReturns = false;
-    if (!global.NovaBots) return NovaBot_Step(frame);
+    for (var who = 1; who < NovaPartyMost; who++) if (!NovaParty_Has(who)) global.NovaBots &= ~(1 << who);
+    if (global.NovaBotReturns > beyond_party_size() && NovaBot_Party(global.NovaBot, global.NovaBotReturns)) global.NovaBotReturns = 0;
+    if (global.NovaBots == 0) return NovaBot_Step(frame);
     var before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) if (NovaBot_HasHead(who)) {
         beyond_party_turn(who);
         NovaBot_Step(frame);
     }
@@ -21,14 +23,20 @@ function NovaBot_StepAll(frame) {
 // world changes which wall is hit first (docs/WORLD.md), so nobody may do that in one of them only. After `net direct` both programs press for both as well
 function NovaBot_IsApart() { return beyond_party_apart() && !global.NovaNetDirect; }
 
-// Whether both are there, and each has a head of his own. Whoever comes from a saved adventure plays by himself as well. Only the first one ends the program
-function NovaBot_Party(bot) {
-    if (!NovaBot_IsFreeToWalk() || global.NovaParty.saved != undefined) return false;
-    if (!NovaParty_IsOn() && NovaParty_Come(-1) < 0) return false;
-    if (global.NovaBots) return true;
-    beyond_party_own("NovaBot", "NovaBotKeys", "NovaBotSword");
-    global.NovaBots = true;
-    var before = beyond_party_turn(1);
+// Whether so many are there, each with a head of his own. Whoever comes from a saved adventure plays by himself as well
+function NovaBot_Party(bot, count = 2) {
+    if (!NovaBot_IsFreeToWalk() || array_length(global.NovaParty.saved) > 0) return false;
+    var are_there = true;
+    while (are_there && beyond_party_size() < count) are_there = NovaParty_Come(-1) >= 0;
+    for (var who = beyond_party_next(0); who >= 0; who = beyond_party_next(who)) if (!NovaBot_HasHead(who)) NovaBot_GiveHead(bot, who);
+    return are_there;
+}
+
+// Only the first one ends the program
+function NovaBot_GiveHead(bot, who) {
+    if (global.NovaBots == 0) beyond_party_own("NovaBot", "NovaBotKeys", "NovaBotSword");
+    global.NovaBots |= 1 << who;
+    var before = beyond_party_turn(who);
     with (oLink) NovaAway = false;
     global.NovaBot = NovaBot_New();
     global.NovaBot.frame = bot.frame;
@@ -41,15 +49,18 @@ function NovaBot_Party(bot) {
         variable_struct_set(states[$ names[i]], "__inactive", false);
     }
     beyond_party_turn(before);
-    return true;
 }
 
-// What his friend goes for right now, or noone
-function NovaBot_FriendsFoe() {
-    if (!global.NovaBots) return noone;
-    var before = beyond_party_turn(1 - beyond_party_now()), foe = global.NovaBot.target;
+// What the others go for right now
+function NovaBot_FriendsFoes() {
+    var foes = [], before = beyond_party_now();
+    if (global.NovaBots == 0) return foes;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before && NovaBot_HasHead(i)) {
+        beyond_party_turn(i);
+        array_push(foes, global.NovaBot.target);
+    }
     beyond_party_turn(before);
-    return foe;
+    return foes;
 }
 
 // He stood still beside his friend, and that one has lifted him because he only wanted to run. Then he gets off before he does anything else
@@ -62,7 +73,7 @@ function NovaBot_IsCarried(bot) {
 // He has fallen, and floats at his friend's side until that one has a moment for him. Then he begins anew, wherever he is
 function NovaBot_Floats(bot) {
     if (!global.NovaBots || !instance_exists(oLink) || oLink.NovaDoes != NovaPartyDoes.Floats) return false;
-    var friend = NovaParty_Other();
+    var friend = global.NovaParty.heroes[max(oLink.NovaLed, 0)];
     if (abs(friend.x - oLink.x) > 9) NovaBot_Press(friend.x > oLink.x ? "right" : "left");
     if (abs(friend.y - oLink.y) > 9) NovaBot_Press(friend.y > oLink.y ? "down" : "up");
     bot.inside = undefined;
@@ -74,21 +85,34 @@ function NovaBot_Floats(bot) {
     return true;
 }
 
-// Nobody is there who fights with him, and he has hearts enough for two
+// Whom he gets up: nobody is there who fights with him, and he has hearts enough for two
 function NovaBot_CanRaise(bot) {
     if (!global.NovaBots || LinkHealth < 2 || bot.frame - bot.helped < 300) return false;
     var foe = NovaBot_Foe();
     if (foe != noone && foe.FloorLevel == oLink.FloorLevel && point_distance(foe.x, foe.y, oLink.x, oLink.y) < 110) return false;
-    with (oLink) return NovaPartyLight_CanRaise();
-    return false;
+    with (oLink) bot.raises = NovaPartyLight_Fallen();
+    return bot.raises != noone;
 }
 function NovaBot_Raises(bot) {
-    if (!NovaPartyLight_IsOne(NovaParty_Other()) || bot.age - bot.begins > 200) {
-        NovaBot_Say((NovaPartyLight_IsOne(NovaParty_Other()) ? "does not get his friend up, " : "has got his friend up, ") + NovaBot_Where());
+    if (bot.raises == noone) bot.raises = NovaBot_NearestLight();
+    var is_down = NovaParty_PlaceOf(bot.raises) >= 0 && NovaPartyLight_IsOne(bot.raises);
+    if (!is_down || bot.age - bot.begins > 200) {
+        NovaBot_Say((is_down ? "does not get his friend up, " : "has got his friend up, ") + NovaBot_Where());
+        bot.raises = noone;
         return true;
     }
     if (NovaBot_IsFreeToWalk() && bot.age - bot.begins > 4) NovaBot_Press("A");
     return false;
+}
+function NovaBot_NearestLight() {
+    var others = NovaParty_Others(), found = noone, nearest = infinity;
+    for (var i = 0; i < array_length(others); i++) {
+        var far = point_distance(oLink.x, oLink.y, others[i].x, others[i].y);
+        if (!NovaPartyLight_IsOne(others[i]) || far >= nearest) continue;
+        found = others[i];
+        nearest = far;
+    }
+    return found;
 }
 
 // He only wants to run, and his friend stands right before him. The same button would lift him, and whoever is lifted by accident gets off where the other one can't follow
@@ -99,15 +123,18 @@ function NovaBot_WouldLift(bot) {
     return false;
 }
 
-// Two people tell each other which doors are open. One that opens for two torches does so for whoever has the lamp, and the other one has only seen it shut.
+// People tell each other which doors are open. One that opens for two torches does so for whoever has the lamp, and the other one has only seen it shut.
 // True if there is such a door
 function NovaBot_Asks(map) {
     if (!global.NovaBots || !NovaParty_IsOn()) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), his = global.NovaBot.map, names = variable_struct_get_names(map.spots), news = "";
+    var before = beyond_party_now(), maps = [], names = variable_struct_get_names(map.spots), news = "";
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before && NovaBot_HasHead(i)) {
+        beyond_party_turn(i);
+        if (global.NovaBot.map != undefined && global.NovaBot.map.level == map.level) array_push(maps, global.NovaBot.map);
+    }
     beyond_party_turn(before);
-    if (his == undefined || his.level != map.level) return false;
-    for (var i = 0; i < array_length(names); i++) {
-        var spot = map.spots[$ names[i]], seen = his.spots[$ names[i]];
+    for (var n = 0; n < array_length(maps); n++) for (var i = 0; i < array_length(names); i++) {
+        var spot = map.spots[$ names[i]], seen = maps[n].spots[$ names[i]];
         if (spot.kind != "door" || seen == undefined || seen.status != DoorStatus.Open || NovaBot_Passes(spot.status) || spot.status == DoorStatus.Exit) continue;
         spot.status = DoorStatus.Open;
         news += (news == "" ? "" : ", ") + "the " + spot.where + " of room " + string(spot.room);
@@ -121,7 +148,7 @@ function NovaBot_Asks(map) {
 function NovaBot_LuresOut(bot, foe) {
     if (!global.NovaBots || foe.object_index != oEnemy_Soldier_Mace || !variable_struct_exists(bot.bold, string(real(foe)))) return false;
     var before = beyond_party_now(), room_index = global.CurrentRoomIndex;
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) if (NovaBot_HasHead(who)) {
         beyond_party_turn(who);
         if (global.CurrentRoomIndex != room_index) continue;
         var his = global.NovaBot;
@@ -172,10 +199,13 @@ function NovaBot_LurePlace(bot, foe) {
 // He finds no way to his friend, who stands on the stairs and waits for him: one of them got off the other one's hands beyond a wall. He does what people do then: he
 // steps back into him, and comes in again beside him. Not over the line: only the pages can tell the other program
 function NovaBot_StepsBack() {
-    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || beyond_party_now() == 0 || global.NovaParty.parts || NovaParty_Other().NovaWaits == noone) return false;
+    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || beyond_party_now() == 0 || oLink.NovaParts) return false;
+    var others = NovaParty_Others(), is_waited_for = false;
+    for (var i = 0; i < array_length(others); i++) if (others[i].NovaWaits != noone) is_waited_for = true;
+    if (!is_waited_for) return false;
     NovaBot_Say("steps back and comes in again beside his friend, " + NovaBot_Where());
-    global.NovaParty.parts = true;
-    global.NovaBotReturns = true;
+    global.NovaBotReturns = beyond_party_size();
+    NovaParty_Part(beyond_party_now());
     return true;
 }
 

@@ -185,6 +185,7 @@ bool HdView::take_size(Size& scene) {
 
 // How large the game shows the room. It says so from its second picture on, and once more in the first one of a window that has another size.
 Size HdView::shown_size() const {
+    if (travel_) return travel_->kept;
     Instance* const renderer = world_.first(things_.renderer());
     const auto told = [&](Name name) { return read_whole(renderer ? renderer->find(name) : nullptr, 0); };
     if (is_told() && told(shown_width_) > 0 && told(shown_height_) > 0) return {told(shown_width_), told(shown_height_)};

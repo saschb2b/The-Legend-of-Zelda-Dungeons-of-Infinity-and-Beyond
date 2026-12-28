@@ -1,0 +1,1 @@
+- **Two games over the internet no longer drift apart because your two screens differ.** While one of you had changed over to a chat, had the status panels open over the picture, or saw the village in HD-2D and the other one did not, something could go another way on each device, a soldier for example. Then both games stood still for a second until they were the same again.
