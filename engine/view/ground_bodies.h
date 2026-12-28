@@ -41,7 +41,7 @@ public:
     Made take() { return std::move(made_); }
 
 private:
-    enum Stage { kLay, kTread, kSnow, kStand, kMeasure, kBorder, kFeet, kSides, kRims, kStones, kPebbles, kEarth, kForm, kCrumbs, kSprouts, kSort, kDone };
+    enum Stage { kLay, kTread, kSnow, kStand, kMeasure, kBorder, kFeet, kSides, kRims, kStones, kPainted, kPebbles, kEarth, kForm, kCrumbs, kSprouts, kSort, kDone };
     static constexpr int kSprout = 4;  // In each square of so many pixels there may be one.
     using Point = GroundCast::Point;
     using Crumb = GroundCast::Crumb;
@@ -54,6 +54,7 @@ private:
         float high = 0, across = 0, down = 0;
     };
     static bool is_body(const GroundPlan& ground, uint8_t kind);
+    bool is_timber(uint8_t kind) const { return kind == GroundStyle::kWoodenKerb && !footing_.timbers.empty(); }
     float whole_x(float x) const { return x + static_cast<float>(ground_.left); }  // on the whole floor
     float whole_y(float y) const { return y + static_cast<float>(ground_.top); }
     float noise(float x, float y, float size, int which) const;  // from 0 to 1, soft over so many pixels
@@ -62,19 +63,24 @@ private:
     float top_of(int stone, float x, float y) const;
     float snow_at(float x, float y) const;
     void keep_low(const Rectangle& place);
+    bool is_slab_at(int x, int y) const;
     void stand_at(int row);
     void lean_on(const Footing::Side& side);
     void measure(size_t number);
     float lowest_at(size_t at) const;
     float highest_at(float x, float y, float& outside) const;
+    float drift_at(int column, int row, float wide) const;
     float earth_at(int column, int row, float& looks, float& open);
     void raise(int row);
     void sort_stones();
     void look_around(float left, float top, float right, float bottom);
     void press(const Point& rim);
     void add_stone(size_t number);
+    void find_pebbles(int row);
+    float often_there(float x, float y) const;
     void add_pebble(const GroundForm::Pebble& pebble);
     bool is_buried(const GroundCast::Stone& stone, const GroundCast::Rings& rings) const;
+    bool is_snowed(const Slab& slab, float x, float y) const;
     void lie_on_form(int row);
     void take_row(int row);
     void add_crumb(int column, int row);
@@ -83,7 +89,7 @@ private:
 
     const GroundPlan& ground_;
     const GroundForm* const form_;
-    const std::vector<GroundForm::Pebble> pebbles_;
+    std::vector<GroundForm::Pebble> pebbles_;
     const HeightMap& stands_;
     const Footing& footing_;
     const bool full_;
@@ -107,6 +113,7 @@ private:
     std::vector<float> high_, looks_, open_;         // the earth there
     std::unique_ptr<SnowCover> cover_;
     std::vector<float> snow_;                        // and how high snow lies there. Empty if there is none
+    std::vector<float> blotch_;                      // GroundPlace::blotch
     std::vector<uint8_t> is_buried_;                 // for every stone: whether one sees nothing of it
     std::vector<float> stepped_;                     // and how much higher one stands at a node because of a pebble. Empty if there is none
     Made made_;

@@ -49,6 +49,7 @@ private:
     int across_, down_;
     std::vector<float> near_, walked_, shut_;
     std::vector<int> doors_;                                      // the tile in the middle of each, and then those before chests
+    std::vector<float> treads_;                                   // and how much feet have worn the floor on the way to it (GroundPlan::Goal)
     size_t only_doors_ = 0;                                       // so many are doors
     std::vector<float> marks_;                                    // how often one walks over each tile
     size_t next_ = 0;                                             // the next one of the doors

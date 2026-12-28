@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/kerb_boards.h"
 #include "view/matter.h"
 #include "view/plants.h"
 #include "view/solids.h"
@@ -60,6 +61,13 @@ Footing find_footing(const Props& props, bool upper) {
     Footing footing;
     std::vector<Footing::Side> low;
     const float floor = upper ? 0 : static_cast<float>(kLowerFloor);
+    for (const KerbBoard& board : props.kerb_boards) {
+        if (board.lower == upper) continue;
+        const Rectangle place = board.place(props.x, props.y);
+        footing.timbers.push_back(place);
+        for (const float x : {place.left, place.right}) footing.standing.push_back({x, place.top, x, place.bottom});
+        for (const float y : {place.top, place.bottom}) footing.standing.push_back({place.left, y, place.right, y});
+    }
     for (int group = Props::kOnLower; group < Props::kGroups; group++) {
         const bool lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kFeetLower || group == Props::kHungLower;
         if (lower == upper) continue;
@@ -74,7 +82,10 @@ Footing find_footing(const Props& props, bool upper) {
             if (high.low >= kLeast && high.top <= kFlat) {
                 const auto [left, right] = std::minmax({corners[0].x, corners[1].x, corners[2].x, corners[3].x});
                 const auto [back, front] = std::minmax({corners[0].y, corners[1].y, corners[2].y, corners[3].y});
-                if (right - left > kWide && front - back > kWide) footing.lying.push_back({left, back, right, front});
+                const float x = (left + right) / 2, y = (back + front) / 2;
+                const auto is_there = [&](const Rectangle& timber) { return x > timber.left && x < timber.right && y > timber.top && y < timber.bottom; };
+                if (right - left <= kWide || front - back <= kWide || std::any_of(footing.timbers.begin(), footing.timbers.end(), is_there)) return;
+                footing.lying.push_back({left, back, right, front});
             } else if (high.is_side() && is_solid(corners[0].colour)) {
                 stand(corners, high, high.top > kFlat ? footing.standing : low);
             }

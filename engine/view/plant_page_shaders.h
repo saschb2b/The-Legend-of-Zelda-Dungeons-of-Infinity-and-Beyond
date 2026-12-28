@@ -25,6 +25,7 @@ varying vec3 shed;       // the light on it
 uniform vec4 OnFloor;    // a place in the room times the last two plus the first two is its place on a canvas of both floors, from 0 to 1
 uniform float Level;     // whether a floor is there, and not the top of a wall
 varying vec3 ground;     // of a blade: its root on that canvas, and 1
+varying vec3 moonlit;    // and what falls on it through the crowns, which that canvas does not know
 #endif
 // The picture of a card of the meadow
 void show_card() {
@@ -42,10 +43,22 @@ void show_card() {
     // Where a room is dark, only the picture of a floor knows how far its light reaches. There a card finds that of the lamps itself.
     ground = vec3(OnFloor.xy + root.xy * OnFloor.zw, Level * step(0.5, Strength.z));
     shed = tint * (2.5 * open);
+    moonlit = vec3(0.0);
+    if (Night.z > 0.0) {
+        shed *= dappled_card(vec2(at.x, root.y), Key * open, open, corner.y, moonlit) * mix(0.88, 1.0, corner.y);
+        moonlit *= tint * (1.15 * Strength.x);
+    }
     if (ground.z > 0.5) return;
 #endif
     leveled = 1.0;
-    shed = tint * 1.25 * limited(dull_light(root, mix(vec3(0.0, 0.30, 0.954), vec3(0.0, 0.86, 0.51), hangs), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root));
+    vec3 light = dull_light(root, mix(vec3(0.0, 0.30, 0.954), vec3(0.0, 0.86, 0.51), hangs), open, mix(open, 1.0, 0.4) * moonlight(root.xy), 0.35) + sun_on(root);
+    if (Night.z > 0.0) {
+        // Here the canvas gives it no dark between the blades, so it gets darker towards its root.
+        vec3 more;
+        light *= dappled_card(vec2(at.x, root.y), Key * open, open, corner.y, more) * mix(0.68, 1.0, corner.y);
+        light += more * 2.4;
+    }
+    shed = tint * 1.25 * limited(light);
     // The mushrooms of the mines keep their colour, and shine a little (kMeadowShape).
     if (kind > 3.5 && kind < 4.5 && count > 1.5) shed = mix(shed, vec3(dot(shed, vec3(0.30, 0.59, 0.11))), 0.8) + 0.20;
 }
@@ -65,7 +78,7 @@ void main() {
     leveled = 0.72;  // as in kPlantFull
     shed = limited(dull_light(at, normal, Strength.z, (1.0 - 0.75 * Shaded.x) * moonlight(at.xy), 0.35) + sun_on(at) + least_on(normal)) * ((1.0 - Shaded.y) * left * (1.0 + 0.45 * turned) / known);
 #ifndef SMALL
-    ground = vec3(0.0);
+    ground = moonlit = vec3(0.0);
 #endif
 }
 )";
@@ -78,13 +91,14 @@ uniform float There;     // how much of it one sees
 uniform vec4 Veil;       // the light of the air before it, and how much of it that hides
 #else
 varying vec3 ground;
+varying vec3 moonlit;
 uniform sampler2D Light; // on the floors
 #endif
 void main() {
     vec4 seen = texture2D(gm_BaseTexture, on);
     vec3 much = shed;
 #ifndef SMALL
-    if (ground.z * seen.a > 0.0) much *= texture2D(Light, ground.xy).rgb;
+    if (ground.z * seen.a > 0.0) much = much * texture2D(Light, ground.xy).rgb + moonlit;
 #endif
     gl_FragColor = vec4(shoulder(seen.rgb * much) * 0.8, seen.a);
 #ifdef SMALL

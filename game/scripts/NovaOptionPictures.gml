@@ -6,6 +6,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
+    else if (row == "frame_limit") NovaSmooth_DrawSample(x, y, width, height, NovaLimit_Pictures());
     else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
     else if ((shown && (row != "camera" || global.NovaCamera == 0)) || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);

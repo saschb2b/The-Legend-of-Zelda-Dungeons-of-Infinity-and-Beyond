@@ -31,6 +31,7 @@ function NovaOptions_ReadDevice() {
     global.NovaLookInvert = ini_read_real("Controls", "LookInvert", 0) == 1;
     global.NovaFullScreen = ini_read_real("Display", "FullScreen", 1) == 1;
     NovaSmooth_Load();
+    NovaLimit_Load();
     NovaHDR_Load();
     NovaPace_Set(clamp(round(ini_read_real("Display", "FrameRate", 0)), 0, 2));
     global.NovaButtonPictures = clamp(round(ini_read_real("Controls", "ButtonPictures", 0)), 0, NovaPadFamily.Steam);
@@ -119,7 +120,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (!global.NovaHDView || complete) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore");
             if (NovaWindow_Choice()) array_push(rows, "full_screen");
-            rows = array_concat(rows, NovaSmooth_Rows(complete), NovaHDR_Rows(complete));
+            rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
             if (title) array_push(rows, "benchmark");
             return rows;
@@ -166,6 +167,7 @@ function NovaOption_Info(row) {
         case "gore": return {label: Say("options.gore"), kind: "toggle", fallback: 1, help: Say("options.gore.help")};
         case "full_screen": return {label: Say("options.full_screen"), kind: "toggle", fallback: 1, help: Say("options.full_screen.help")};
         case "smooth_motion": return {label: Say("options.smooth_motion"), kind: "choice", names: SayAll("options.smooth_motion"), fallback: 0, help: Say("options.smooth_motion.help")};
+        case "frame_limit": return {label: Say("options.frame_limit"), kind: "choice", names: NovaLimit_Names(), fallback: 0, help: Say("options.frame_limit.help")};
         case "hdr": return NovaHDR_Info();
         case "hdr_white": return {label: Say("options.hdr_white"), kind: "choice", names: NovaHDR_WhiteNames(), fallback: 0, help: Say("options.hdr_white.help")};
         case "frame_rate": return {label: Say("options.frame_rate"), kind: "choice", names: SayAll("options.frame_rate"), fallback: 0, help: Say("options.frame_rate.help")};
@@ -209,6 +211,7 @@ function NovaOption_Get(row) {
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
         case "full_screen": return window_get_fullscreen() ? 1 : 0;
         case "smooth_motion": return global.NovaSmooth.wish;
+        case "frame_limit": return NovaLimit_Place();
         case "hdr": return NovaHDR_Get();
         case "hdr_white": return array_get_index(NovaHDR_Whites(), global.NovaHDR.white);
         case "frame_rate": return global.NovaFrameRate;
@@ -286,6 +289,7 @@ function NovaOption_Set(row, value) {
             NovaFullScreen_Follow();
             break;
         case "smooth_motion": NovaSmooth_Choose(value); break;
+        case "frame_limit": NovaLimit_Choose(value); break;
         case "hdr": NovaHDR_Set(value); break;
         case "hdr_white": NovaHDR_Choose(global.NovaHDR.wanted, NovaHDR_Whites()[value]); break;
         case "frame_rate":
@@ -442,6 +446,7 @@ function NovaOptions_Step(state, close) {
         return "";
     }
     NovaSmooth_Look();
+    NovaLimit_Look();
     NovaHDR_Look();
     if (NovaHDR_Asks()) {
         NovaOptions_Ask(state, "hdr");

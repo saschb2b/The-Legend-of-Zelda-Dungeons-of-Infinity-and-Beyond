@@ -48,6 +48,7 @@ public:
     };
     static Tip find_tip(int facing, float chance, float side);
     float wind() const { return wind_; }  // how strong it is in the storm
+    static float shaken_at(float x, float y, float time);  // how much water a gust that has passed there still makes the crowns lose, from 0 to 1
 
     const Rain& rain() const { return rain_; }
     void look_back(float early) { rain_.look_back(stands_still_ ? 0 : early); }  // to a picture between two steps
@@ -59,7 +60,7 @@ private:
     void find_bodies(const Now& now);
     void wet(const Rain::Body& hero, int facing);
     void send_to_rings(const Rain::Sky& sky);
-    void drip_from_crowns(const Rain::Sky& sky);
+    void drip_from_crowns(const Rain::Sky& sky, float much, bool is_around);
     void drip_from_eaves(const Rain::Sky& sky, float wet);
     bool is_roof(float x, float y) const;
 

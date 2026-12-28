@@ -70,11 +70,48 @@ double Clock::steps_per_refresh() const {
     return ratio * fast_forward_;
 }
 
+static bool is_whole(double number) { return std::fabs(number - std::round(number)) < 1e-6; }
+
+double Clock::steps_per_picture() const {
+    const double refresh = steps_per_refresh(), least = limit_ > 0 ? speed_ / limit_ * fast_forward_ : 0;
+    return least > 1.01 * refresh ? least : refresh;
+}
+
+double Clock::least_time() const { return std::floor(steps_per_picture() / steps_per_refresh() + 1e-6) * period_; }
+
+bool Clock::is_uneven() const {
+    const double least = steps_per_picture();
+    return least > 0.99 && is_faster() && !is_whole(least / steps_per_refresh());
+}
+
+// Where the pictures belong to their steps there are never more of them than steps.
+double Clock::pace() const {
+    const double least = steps_per_picture();
+    return least > steps_per_refresh() && (every_ > 0 || least > 0.99) ? least * std::max(every_, 1) : 0;
+}
+
+// The first picture after a change is due at once. All of them are due where the steps are, or a simple part of the way between two, so that one of them can
+// show just what the game has.
+void Clock::keep_pace() {
+    const double wanted = pace();
+    if (std::exchange(pace_, wanted) == wanted || wanted == 0) return;
+    if (const int below = parts()) due_ = std::floor(due_ * below + 1e-6) / below;
+    next_ = due_;
+}
+
+// Steps from one picture to the next
+double Clock::between() const { return pace_ > 0 ? pace_ : every_ * steps_per_refresh(); }
+
+double Clock::refreshes_for(bool least) const {
+    const double refreshes = pace_ > 0 ? pace_ / steps_per_refresh() : std::max(every_, 1);
+    return least ? std::floor(refreshes + 1e-6) : std::ceil(refreshes - 1e-6);
+}
+
 // A picture comes after every p/q of a step, in lowest terms. Gives q, or 0 if there is no such simple relation.
 int Clock::parts() const {
-    const double each = every_ * steps_per_refresh();
+    const double each = between();
     for (int below = 1; below <= 6; below++) {
-        if (std::fabs(each * below - std::round(each * below)) < 1e-6) return below;
+        if (is_whole(each * below)) return below;
     }
     return 0;
 }
@@ -85,16 +122,28 @@ void Clock::set_every(int refreshes) {
     waited_ = 0;
 }
 
-// Where the display and the game meet again and again, one of the pictures shows just what the game has. Otherwise none of them must come too early.
+// Where the display and the game meet again and again, one of the pictures shows just what the game has. Otherwise none of them must come too early. With a
+// limit that does not meet the display one comes up to a refresh after it was due.
 double Clock::part() const {
     const int below = parts();
-    return std::min(due_ + (below > 0 ? 1.0 / below : 0), 1.0);
+    const double refresh = steps_per_refresh(), after = pace_ > 0 && !is_whole(pace_ / refresh) ? refresh : 0;
+    return std::min(due_ + (below > 0 ? std::max(1.0 / below - after, 0.0) : 0), 1.0);
+}
+
+bool Clock::goes_on() const {
+    const double refresh = steps_per_refresh();
+    return every_ > 0 && due_ + (pace_ > 0 ? std::ceil((next_ - due_) / refresh - 1e-6) : every_) * refresh < 1 - 1e-6;
+}
+
+double Clock::step_stays() const {
+    const double each = between();
+    return each > 0 ? std::ceil(std::ceil(1 / each - 1e-6) * each / steps_per_refresh() - 1e-6) * period_ : longest();
 }
 
 // With 60 steps a second a display with 144 Hz has two or three refreshes for each picture, and one with 50 Hz always one.
 double Clock::late_after() const {
-    const double rate = refresh_rate() > 0 ? refresh_rate() : speed_;
-    return (std::max(std::ceil(rate / speed_ - 0.05), 1.0) + 0.5) / rate;
+    const double rate = refresh_rate() > 0 ? refresh_rate() : speed_, pictures = limit_ > 0 ? std::min(limit_, speed_) : speed_;
+    return (std::max(std::ceil(rate / pictures - 0.05), 1.0) + 0.5) / rate;
 }
 
 std::string Clock::describe() const {
@@ -153,6 +202,7 @@ int Clock::steps(double now) {
     if (first || passed > kPause) {
         late_ = due_ = 0;
         waited_ = 0;
+        pace_ = next_ = pace();
         return 1;
     }
 
@@ -183,12 +233,26 @@ int Clock::steps(double now) {
     if (!by_time_) period_ = std::clamp(period_ * (1 + 0.05 * forgotten), 0.95 * base_, 1.05 * base_);
 
     waited_ += refreshes;
-    if (waited_ < every_) return 0;
-    missed_ = every_ > 0 ? waited_ - every_ : 0;
-    due_ += std::exchange(waited_, 0) * steps_per_refresh();
+    keep_pace();
+    const double refresh = steps_per_refresh();
+    if (pace_ > 0) {
+        const double over = (due_ + waited_ * refresh - next_) / pace_;
+        if (over < -1e-6) {
+            if (called_) rest_ = period_;
+            else if (by_time_ && !trying_) rest_ = std::max(1 - late_, 0.1) * period_;
+            return 0;
+        }
+        missed_ = every_ > 0 ? static_cast<int>(over * pace_ / refresh + 1e-6) : 0;
+        next_ += pace_ * (std::floor(over + 1e-6) + 1);
+    } else {
+        if (waited_ < every_) return 0;
+        missed_ = every_ > 0 ? waited_ - every_ : 0;
+    }
+    due_ += std::exchange(waited_, 0) * refresh;
     const int steps = static_cast<int>(due_ + 1e-6);
     due_ -= steps;
-    if (const int below = every_ > 0 ? parts() : 0) due_ = std::floor(due_ * below + 1e-6) / below;  // after another pace it may be beside them
+    next_ -= steps;
+    if (const int below = every_ > 0 && pace_ == 0 ? parts() : 0) due_ = std::floor(due_ * below + 1e-6) / below;  // after another pace it may be beside them
     if (steps == 0 && called_) rest_ = period_;  // the browser itself goes on showing the last picture
     return std::min(steps, std::max(kMostSteps, static_cast<int>(2 * steps_per_refresh())));
 }

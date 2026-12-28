@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 
 #include "draw/matrix.h"
 #include "view/leaning.h"
@@ -186,6 +187,17 @@ public:
     // So high over a place of the floor the picture ends, at its top or at a side. What goes up as far as that has no end that one sees.
     double top_over(double at_x, double at_y) const;
 
+    // A group of corners in a model, with the distances needed to clip and order its faces.
+    struct Position { double x, y, z; };
+    struct Projected {
+        double depth;
+        float x, y;
+        unsigned outside;  // left, right, top, bottom and behind the near plane, one bit each
+    };
+    void project_corners(const Position* from, Projected* to, size_t count, double near) const;
+
+    // Whether already projected scenery still has the same screen positions and depths.
+    bool same_projection(const TiltedCamera& other) const;
     // Where the picture shows a point of the room.
     Point project(double at_x, double at_y, double height) const { return project(x, y, at_x, at_y, height); }
     // And where the game's own picture does it, for a camera at another place.
@@ -194,6 +206,7 @@ public:
     bool may_show(const float (&low)[3], const float (&high)[3]) const;
 
 private:
+    Point on_screen(double right, double down, double height) const;
     Point project(double camera_x, double camera_y, double at_x, double at_y, double height) const;
     double axis() const { return y + height_ / 2 * (1 + off_y_); }  // the row that lies in the middle of the lens
     double row_at(double down) const;                               // of the floor, which the picture shows so far below its top edge

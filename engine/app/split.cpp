@@ -207,7 +207,7 @@ void Split::draw(int64_t time, const ShownPart& part) {
     for (int place = 0; place < parts; place++) {
         const int hero = shown_[static_cast<size_t>(place)];
         if (is_shared_anew) view(hero).settle();
-        show(hero, place, can_glide ? part : ShownPart{});
+        show(hero, place, can_glide ? part : ShownPart{false, 1, false, part.waits});
         picture.draw(time);
         if (parts > 1) graphics.end_rest();
         if (hero > 0) engine_.hd_view.workshop().add(view(hero).workshop());

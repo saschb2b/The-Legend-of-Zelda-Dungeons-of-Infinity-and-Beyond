@@ -7,7 +7,7 @@
 namespace beyond {
 
 struct HouseStores {
-    enum Kind { kHerbs, kOnions, kFlowers, kGarlic, kLadles, kSieve, kKinds };
+    enum Kind { kHerbs, kOnions, kFlowers, kGarlic, kLadles, kSieve, kLavender, kDesertHerbs, kHams, kMaize, kTongs, kFish, kKinds };
 };
 // From a peg at that place down. `dice` from 0 to 1: no two of a kind are alike.
 void hang_stores(Modeller model, HouseStores::Kind kind, const Vector& peg, double dice, bool fine);
