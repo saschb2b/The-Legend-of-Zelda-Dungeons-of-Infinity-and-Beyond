@@ -4,14 +4,19 @@
 
 // For the hero's End Step event
 function NovaCatacombs_Step() {
+    static is_told = false;
+    if (!is_told) NovaCatacombs_Tell();
+    is_told = true;
+    NovaSound_Echo(NovaCatacombs_Far(), 0.5);
+}
+
+// Once on every device, which also has to know it for a game that has come from another one (NovaPartyWire_Restore)
+function NovaCatacombs_Tell() {
     static sounds = [
         Sound_Sword1, Sound_Sword2, Sound_Sword3, Sound_Sword4, Sound_SwordBeam, Sound_PotShatter, Sound_ChestOpen, Sound_BombBlow, Sound_Arrow_Hit, Sound_Hookshot, Sound_Shield,
         Sound_Throw, Sound_Bounce, Sound_Push, Sound_Crash, Sound_CrystalHit, Sound_DoorOpen, Sound_DoorClose, Sound_DoorUnlock, Sound_Quake
     ];
-    static is_told = false;
-    if (!is_told) for (var i = 0; i < array_length(sounds); i++) NovaSound_Echoes(sounds[i], true);
-    is_told = true;
-    NovaSound_Echo(NovaCatacombs_Far(), 0.5);
+    for (var i = 0; i < array_length(sounds); i++) NovaSound_Echoes(sounds[i], true);
 }
 
 // So many seconds later it is back. 0 where nothing comes back: on the other floors, and in a menu
