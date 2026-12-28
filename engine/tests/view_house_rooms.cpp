@@ -15,6 +15,7 @@
 #include "view/chance.h"
 #include "view/ground_boards.h"
 #include "view/hall.h"
+#include "view/height_map.h"
 #include "view/house_rooms.h"
 #include "view/house_things.h"
 #include "view/house_windows.h"
@@ -79,6 +80,54 @@ void check_the_walls() {
         check(!is_plaster || (edges > 1 && edges < 9), name + ": and that of plaster is one straight piece, with " + std::to_string(edges) + " edges");
         check(is_plaster ? middle > 0.9 : middle == 0, name + ": and plaster only on a house of plaster, " + std::to_string(middle));
         check(is_plaster ? foot > 0.9 : foot >= 0, name + ": over panels of wood, " + std::to_string(foot));
+    }
+}
+
+// Whether something lies between the middle of a face and an eye
+bool lies_under(const Corner* face, const Relief& relief, const Vector& eye) {
+    const auto place = [](const Corner& corner) { return Vector{static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)}; };
+    const Vector from = (place(face[0]) + place(face[1]) + place(face[2]) + place(face[3])) * 0.25, way = eye - from;
+    const auto meets = [&](const Vector& a, const Vector& b, const Vector& c) {
+        const Vector right = b - a, down = c - a, there = from - a, beside = cross(way, down), over = cross(there, right);
+        const double all = dot(right, beside);
+        if (std::fabs(all) < 1e-9) return false;
+        const double across = dot(there, beside) / all, along = dot(way, over) / all, far = dot(down, over) / all;
+        return across >= 0 && along >= 0 && across + along <= 1 && far > 1e-6;
+    };
+    for (size_t quad = 0; quad + 4 <= relief.corners.size(); quad += 4) {
+        const Vector at[] = {place(relief.corners[quad]), place(relief.corners[quad + 1]), place(relief.corners[quad + 2]), place(relief.corners[quad + 3])};
+        if (meets(at[0], at[1], at[2]) || meets(at[0], at[2], at[3])) return true;
+    }
+    return false;
+}
+
+// In the smallest quality a house goes without the ledges that an eye above never sees. Nothing else is missing, and its shadows know of them.
+void check_the_hidden() {
+    constexpr double kWide = kHallSize * kTile, kHighAbove = 380, kSouthOf = 257;  // the eye of the game's own view, from the middle of the picture
+    for (int kind = kHouseWalls; kind < kHouseWalls + kHouseKinds; kind++) {
+        const std::string name = "house " + std::to_string(kind - kHouseWalls);
+        const Room room = make_hall(kind, false);
+        const CellGrid grid = read_cells(Sheet(), room.tiles()).grid;
+        const auto build = [&](bool spares) {
+            ReliefBuilder builder(grid, {}, false);
+            if (spares) builder.spare_hidden();
+            while (builder.step()) {}
+            return builder.take();
+        };
+        const Relief whole = build(false), spared = build(true);
+        const size_t hidden = spared.hidden.size() / 4;
+        const bool has_beam = kind != kHouseWalls + 1;  // Stones that somebody has broken leave a gap here and there.
+        check(whole.hidden.empty() && (has_beam ? hidden > 100 : hidden == 0), name + ": " + std::to_string(hidden) + " ledges lie under something");
+        check(whole.corners.size() == spared.corners.size() + spared.hidden.size(), name + ": and all other faces are there");
+        size_t seen = 0;
+        for (size_t quad = 0; quad < hidden; quad++) {
+            for (const double middle : {0.25, 0.5, 0.75}) seen += !lies_under(&spared.hidden[quad * 4], spared, {kWide / 2, kWide * middle + kSouthOf, kHighAbove});
+        }
+        check(seen == 0, name + ": an eye above sees " + std::to_string(seen) + " of them");
+        RoomHeights heights[2];
+        const Rectangle place{0, 0, static_cast<float>(kWide), static_cast<float>(kWide)};
+        heights[0].begin(whole, grid, place), heights[1].begin(spared, grid, place);
+        check(heights[0].upper.sum() == heights[1].upper.sum(), name + ": and it is as high everywhere as with them");
     }
 }
 
@@ -417,6 +466,7 @@ void check_the_boards() {
 
 int main() {
     check_the_walls();
+    check_the_hidden();
     check_behind_things();
     check_the_blocks();
     check_the_dust();
