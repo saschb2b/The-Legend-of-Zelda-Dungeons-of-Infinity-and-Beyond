@@ -173,7 +173,10 @@ void FallenBough::put(PropBuilder& builder, const Vector& origin, bool leaves) {
     PropBuilder::Order order{origin.z < 0 ? Props::kOnLower : Props::kOnUpper, builder.row_of(y), PropBuilder::kBodyTurn, y, origin.x + 24};
     order.stays = true;  // A low obstacle never needs to disappear to show the player.
     if (!around) {
-        const auto depth = [](const Face& face) { return dot(face[0].at + face[1].at + face[2].at + face[3].at, kPlantEye); };
+        // Long faces of the coarse roots cross near their ends. Draw the higher root last even if
+        // the centre of its face lies farther north than the one underneath.
+        const Vector order_by = simple_ ? Vector{0, 1, 4} : kPlantEye;
+        const auto depth = [&](const Face& face) { return dot(face[0].at + face[1].at + face[2].at + face[3].at, order_by); };
         std::stable_sort(faces_.begin(), faces_.end(), [&](const Face& a, const Face& b) { return depth(a) < depth(b); });
     }
     std::vector<Corner> wood;
