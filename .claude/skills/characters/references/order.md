@@ -2,6 +2,18 @@
 
 What the short page (`SKILL.md`) only names, in full. Read it before the first figure, and the row of a step before that step.
 
+## Look first, then build
+
+Whoever tries things out first pays for faults that others have already paid for. Before a new part, and before every mend whose cause you do not know for certain:
+
+1. **Say the question as a form or a feeling:** "a wide hat that sits deep and still shows the face", not "better hat".
+2. **Find at least three who solved it:** makers of games and films first, then teachers of drawing in several languages (Japanese pages know more about large heads), then studies. Read the page itself, not what a search says about it.
+3. **Compare them in a table:** who, what they did, why, what we take, what does not fit our camera. Where they disagree is the choice you have to make.
+4. **Write down what you expect**, in numbers where there are some, then build the two or three ideas that lie furthest apart, small and quick, and look at them side by side.
+5. The table goes on the page of that part with its links ([posture](posture.md) and [things worn](things.md) have one each), so that nobody has to look twice.
+
+Rules are taken, never a figure, a costume or a pose. What it would have saved us: a hat mended by eye was still an eighth of a head too high until the numbers of others settled it; eyes set deeper in the model were an evening's detour that the makers of *The Peanuts Movie* had already explained; and that a stance ready to fight does not suit everybody is what Blizzard's animators say themselves.
+
 ## The steps
 
 Each step ends with a picture that proves it. Do not start the next one while the picture of this one has a fault you can name.
@@ -13,7 +25,7 @@ Each step ends with a picture that proves it. Do not start the next one while th
 | 3 Proportions | Heads high, and the height of eyes, chin, shoulders, waist, hips, knees as parts of the whole | a line figure beside one that is already in the game | "too big", "too grown-up", "like a doll" |
 | 4 Clay head | Skull, face, eyes as balls behind lids, nose, lips, ears, neck. No hair, no colour | front, three quarters, profile, from below, **from the game's camera** | a feature is only drawn on; any view shows a corner, a dent or a wedge |
 | 5 Clay body | One form from neck to ankles, without clothes, in the **neutral A-pose** ([sheet](sheet.md)) | the same views, light from one side | tube neck, no shoulders, no waist, a limb without a joint |
-| 6 Poses | Rest, and start, hit and end of an action, as angles on the neutral one | black shape of each | both sides do the same; weight is on no foot; a foot floats |
+| 6 Poses | [How this one stands](posture.md), and start, hit and end of an action, as angles on the neutral one | black shape of each, beside the others of the cast | the stance would suit anybody; both sides do the same; weight is on no foot; a foot floats |
 | 7 Hair, clothes, gear | Big locks, garments with thickness and folds. Every piece of gear is a part of its own with a named place: in the hand, put away, not there | colour without details, in each state | things dangle, hide the face or repeat somebody else's; it looks poor without its weapon |
 | 8 Values, then colours | Grey first: dark feet, light chest and head. Two quiet colours and one loud one | grey at true size on each floor | the eye goes to a boot |
 | 9 Near details | Seams, wear, stitches, marks, each with a cause | near, part by part | it is noise at true size, or equally dense everywhere |
@@ -69,6 +81,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "I still see angles where her face looks somehow off" | front, above and profile had been looked at, but nothing between. From the side the eyes were the outline and the nose was gone ([from all round](head.md#from-all-round-one-face-is-not-enough)) |
 | "all of the heroes are sharing a cohesive cloth" | she had an open blue coat; the nine others all have a closed green tunic with a light collar and a gold belt |
 | "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
+| "her posture is always this lightly bent knees position" | the hips had been lowered to keep both feet on the floor, and nobody had asked who stands like that ([posture](posture.md)) |
 | "her shoulder and arm joints still seem a bit stiff" | arms hung on the ribs instead of on collarbones, elbows locked, and everything started and stopped in the same picture |
 | "from above it's a triangle" | the sections of the lower face got narrower, but not shorter |
 | "too big" | 4.5 heads where the game has 3 |
@@ -82,6 +95,7 @@ When the whole is right it gets better by many small things, not by one large on
 - [ ] Head: no wedge, no dent, no drawn-on feature from any of the six views
 - [ ] The resting face is friendly from the game's camera, and it blinks, looks around and answers to what happens
 - [ ] Neck, shoulders, waist and hips read as one body, also under the clothes
+- [ ] It stands like nobody else ([posture](posture.md)), and only danger, a load or age bends its knees
 - [ ] Both feet carry it, or one clearly does; nothing sinks into the floor or floats
 - [ ] In a blow the sharp edge leads, in every picture of it
 - [ ] Standing it breathes, changes the leg it stands on, and has habits that nobody else would have; each is broken off at once ([alive](alive.md))
