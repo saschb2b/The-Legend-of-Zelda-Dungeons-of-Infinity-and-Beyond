@@ -68,6 +68,7 @@ void add_ground(Modeller& to, const House& house);
 std::vector<Corner> herbs_on_sill(const ModelSpace& space, const House& house, bool fine);
 
 // And what lies and hangs there in winter (house_snow.cpp). Its corners are where they are in the room already.
+SnowCap snow_on_roof(bool fine);
 void lay_snow_on(const House& house, bool fine, std::vector<Corner>& roof);
 
 // What the house of the jeweller has on its roof, its front, and the leaf of its door, which stands upright (golden_shop.cpp)
@@ -90,7 +91,6 @@ struct Hut {
     double x = 0, y = 0, z = 0;                    // in the room, like that of a house
 };
 std::vector<Hut> find_huts(const Props& props);
-void add_hut(Modeller& to, const Hut& hut, bool front);  // one of its two parts: the hero can stand between their pillars
 void add_inside(Modeller& to, const Hut& hut);           // the dark below both, into which he goes between those in the front
 void build_huts(PropBuilder& builder, Props& props, bool fine);
 

@@ -118,6 +118,7 @@ constexpr Named kNames[] = {
     {"rail 11", "fortress/rail"}, {"border 11", "fortress/platform"}, {"steps 11", "fortress/platform-steps"}, {"parapet 11", "fortress/low-wall"},
     {"stairs 11", "fortress/stairs"}, {"rim 4", "sewers/ring-around-hole"}, {"breach 0", "castle/breach"}, {"hut", "village/reed-hut"},
     {"hedge", "village/hedge"}, {"bridge", "village/bridge"}, {"bank stakes", "village/bank-stakes"}, {"palisade", "village/palisade"},
+    {"long roots", "forest/roots"},
     {"track", "mines/rails"}, {"coal pit", "mines/coal-pit"}, {"log", "mines/log-bridge"}, {"crystal", "mines/crystals"}, {"eye", "everywhere/beamos-eye"},
     {"chest sItem_Treasure_Xmas1", "winter/present"}, {"chest sItem_Treasure_Xmas2", "winter/present"}, {"chest sItem_Treasure_XmasKey", "winter/present"},
     {"pumpkin", "autumn/pumpkin"}, {"raked leaves", "autumn/raked-leaves"},
