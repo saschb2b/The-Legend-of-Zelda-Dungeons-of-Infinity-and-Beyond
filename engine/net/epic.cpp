@@ -11,7 +11,7 @@ struct EpicMeeting final : Meeting {
     State current = State::kOff;
 
     void step(double) override {}
-    void invite(const std::string&) override { current = State::kFailed; }
+    void invite(const std::string&, int) override { current = State::kFailed; }
     void join(const Code&, const std::string&) override { current = State::kFailed; }
     void answer(bool) override {}
     void leave() override { current = State::kOff; }
@@ -82,13 +82,16 @@ struct EpicMeeting final : Meeting {
     std::shared_ptr<Room> link;
 
     void step(double now) override { link->step(now); }
-    void invite(const std::string& name) override { link->start(State::kAsking, {}, name); }
+    void invite(const std::string& name, int most) override {
+        link->most = most;
+        link->start(State::kAsking, {}, name);
+    }
     void join(const Code& code, const std::string& name) override { link->start(State::kLooking, code, name); }
     void leave() override { link->stop(); }
     Code code() const override { return link->code; }
 
     Peer* guest(int place) const {
-        return link->host && place > 0 && place < 4 ? &link->peers[static_cast<size_t>(place)] : nullptr;
+        return link->host && place > 0 && place < link->most ? &link->peers[static_cast<size_t>(place)] : nullptr;
     }
     State state(int place) const override {
         const auto* peer = guest(place);

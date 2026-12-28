@@ -126,7 +126,7 @@ void Room::changed(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo& event)
     const auto id = event.TargetUserId;
     if (event.CurrentStatus == Change::EOS_LMS_JOINED) {
         if (!host || !id || id == me || find_peer(id)) return;
-        for (size_t i = 1; i < peers.size(); ++i) {
+        for (size_t i = 1; i < static_cast<size_t>(most); ++i) {
             auto& peer = peers[i];
             if (peer.id || peer.state != State::kOff) continue;
             peer.id = id;

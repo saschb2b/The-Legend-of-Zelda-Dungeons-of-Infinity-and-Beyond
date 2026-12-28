@@ -78,6 +78,7 @@ struct HomePort {
     using State = Meeting::State;
     using Why = Meeting::Why;
     Socket socket = kNone;
+    int most = 0;
     bool host = false;
     uint16_t port = 0;
     double now = 0;
@@ -201,7 +202,7 @@ struct HomePort {
             if (past.number == number && past.address.sin_port == from.sin_port) return send(from, number, kNo);
         }
         int free = 0;
-        for (int place = 1; place <= 3; place++) {
+        for (int place = 1; place < most; place++) {
             auto& peer = peers[place];
             if (!peer) {
                 if (!free) free = place;
@@ -268,8 +269,9 @@ private:
 class HomeMeeting : public Meeting {
 public:
     HomeMeeting(uint16_t port, bool loop) : port_(port), loop_(loop) {}
-    void invite(const std::string& name) override {
+    void invite(const std::string& name, int most) override {
         if (!begin(true, name)) return;
+        line_->most = most;
         auto number = SDL_GetPerformanceCounter();
         for (auto& thing : code_.things) {
             thing = static_cast<uint8_t>(number % 12);

@@ -37,8 +37,7 @@ void Room::create() {
     EOS_Lobby_CreateLobbyOptions options{};
     options.ApiVersion = EOS_LOBBY_CREATELOBBY_API_LATEST;
     options.LocalUserId = me;
-    // Only the new packet format can carry more than two sets of buttons.
-    options.MaxLobbyMembers = kWireVersion == 1 ? 2 : 4;
+    options.MaxLobbyMembers = static_cast<uint32_t>(most);
     options.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY;
     options.BucketId = version.c_str();
     options.LobbyId = id.c_str();

@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
         check(!epic_available("missing-file-for-epic-test.ini"), "unconfigured program");
         game->step(0);
         check(game->state() == State::kOff && !game->take_wire(), "off at start");
-        game->invite("Host");
+        game->invite("Host", 2);
         game->step(1);
         check(game->why() == Why::kNotInThisProgram && !game->take_wire(), "no configuration");
         game->leave();
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     seconds();
     auto game = epic_meeting(argv[2]);
-    if (host) game->invite("Host");
+    if (host) game->invite("Host", 2);
     else game->join(code, "Guest");
     Traffic traffic;
     std::unique_ptr<Wire> wire;

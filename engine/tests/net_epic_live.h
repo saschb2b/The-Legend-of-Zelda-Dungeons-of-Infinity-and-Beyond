@@ -63,7 +63,7 @@ inline int play(Meeting& game, unsigned visitor, Meeting::Code code, void (*pump
         }
         order = -1;
     });
-    if (host) game.invite("Host");
+    if (host) game.invite("Host", 4);
     else game.join(code, "Visitor" + std::to_string(visitor));
     std::array<Line, 4> lines;
     bool opened = false;

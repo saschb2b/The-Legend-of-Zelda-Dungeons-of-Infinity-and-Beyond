@@ -56,6 +56,7 @@ struct Device {
         link->lobby = "test";
         link->code = {{4, 8, 1, 0}};
         link->now = 0;
+        link->most = 4;
         link->host = !host;
         link->state = host ? State::kJoining : State::kOpen;
         if (host) {
@@ -80,6 +81,13 @@ struct Device {
 };
 
 inline void orders() {
+    {
+        Device host("Host"), first("One", &host), second("Two", &host);
+        host.link->most = 2;
+        host.knock(first);
+        host.knock(second);
+        check(!first.kicked && second.kicked == 1, "only one guest when two can play");
+    }
     std::array<size_t, 3> order{0, 1, 2};
     do {
         Device host("Host"), first("One", &host), second("Two", &host), third("Three", &host);

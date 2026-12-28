@@ -10,7 +10,7 @@ Session& session(Call& call) { return call.engine().session; }
 
 Value can(Call& call) { return session(call).can() ? 1 : 0; }
 Value invite(Call& call) {
-    session(call).invite(std::string(call.text(0)));
+    session(call).invite(std::string(call.text(0)), call.engine().world.party.most);
     return {};
 }
 Value join(Call& call) {
@@ -21,7 +21,7 @@ Value join(Call& call) {
         if (number < 0 || number >= 12) return {};
         thing = static_cast<uint8_t>(number);
     }
-    session(call).join(code, std::string(call.text(4)));
+    session(call).join(code, std::string(call.text(4)), call.engine().world.party.most);
     return {};
 }
 Value answer(Call& call) {

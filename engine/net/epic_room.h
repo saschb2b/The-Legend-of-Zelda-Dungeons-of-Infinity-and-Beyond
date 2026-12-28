@@ -38,6 +38,7 @@ struct Room {
     EOS_HLobby lobbies = nullptr;
     EOS_HP2P p2p = nullptr;
     EOS_ProductUserId me = nullptr;
+    int most = 0;
     std::array<Peer, 4> peers;
     std::array<EOS_ProductUserId, 3> early{};
     EOS_HLobbySearch search = nullptr;

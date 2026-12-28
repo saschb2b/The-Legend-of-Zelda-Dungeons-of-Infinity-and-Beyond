@@ -252,6 +252,18 @@ void first_picture() {
     check(one.gone(), "the friend stays away after his first steps");
 }
 
+// Even a complete copy cannot give the guest a place his game has not opened.
+void two_only() {
+    Line line;
+    Packets host(std::make_unique<End>(line, 0), true, 0, 2);
+    Packets guest(std::make_unique<End>(line, 1), false, 0, 1, 2);
+    host.give_game(Block(42, 33));
+    host.step(0);
+    line.tick = 10;
+    guest.step(0);
+    check(guest.gone() && !guest.has_game(), "no third place in a game for two");
+}
+
 void broken() {
     Line line;
     Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
@@ -305,6 +317,7 @@ int main() {
     coming_back();
     slow_start();
     first_picture();
+    two_only();
     broken();
     return result();
 }

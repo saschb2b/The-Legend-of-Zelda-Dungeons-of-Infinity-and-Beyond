@@ -85,6 +85,7 @@ class Adventure:
         folder.mkdir()
         (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
         stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
+        stage = '1 most 4\n' + stage
         if not i and self.args.fault == 'leave':
             stage += '2100 net leave 2\n'
         (folder / 'nova-stage.txt').write_text(stage)

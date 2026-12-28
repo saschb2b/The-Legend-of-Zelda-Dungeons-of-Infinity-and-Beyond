@@ -46,7 +46,7 @@ public:
         default: break;
         }
     }
-    void invite(const std::string&) override {
+    void invite(const std::string&, int) override {
         leave();
         code_ = kCode;
         begin(State::kAsking, 30);
@@ -144,17 +144,19 @@ bool Session::read_code(std::string_view text, Meeting::Code& code) {
 
 void Session::use(std::unique_ptr<Meeting> meeting) { meeting_ = std::move(meeting); }
 
-void Session::invite(const std::string& name) {
+void Session::invite(const std::string& name, int most) {
+    most_ = most;
     failed_ = Meeting::Why::kNothing;
     if (!meeting_) failed_ = Meeting::Why::kNotInThisProgram;
     else {
         host_ = true;
         name_ = name;
-        meeting_->invite(name);
+        meeting_->invite(name, most_);
     }
 }
 
-void Session::join(Meeting::Code code, const std::string& name) {
+void Session::join(Meeting::Code code, const std::string& name, int most) {
+    most_ = most;
     host_ = false;
     name_ = name;
     failed_ = Meeting::Why::kNothing;
@@ -207,11 +209,11 @@ void Session::step(double now) {
         reported_ = true;
     }
     if (host_) {
-        for (int i = 1; i < 4; ++i) {
+        for (int i = 1; i < most_; ++i) {
             if (meeting_->state(i) != Meeting::State::kTogether) continue;
             if (auto wire = meeting_->take_wire(i)) {
                 if (packets_) packets_->add(i, std::move(wire), now);
-                else packets_ = std::make_unique<Packets>(std::move(wire), true, now, i);
+                else packets_ = std::make_unique<Packets>(std::move(wire), true, now, i, most_);
             }
         }
         if (packets_) {
@@ -219,12 +221,12 @@ void Session::step(double now) {
             for (int i = 0; i < 4; ++i) packets_->name(i, friend_name(i));
         }
     } else if (!packets_ && meeting_->state() == Meeting::State::kTogether) {
-        if (auto wire = meeting_->take_wire()) packets_ = std::make_unique<Packets>(std::move(wire), false, now);
+        if (auto wire = meeting_->take_wire()) packets_ = std::make_unique<Packets>(std::move(wire), false, now, 1, most_);
     }
     if (!packets_) return;
     packets_->step(now);
     if (packets_->gone()) return lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
-    if (host_) for (int i = 1; i < 4; ++i) {
+    if (host_) for (int i = 1; i < most_; ++i) {
         const auto state = meeting_->state(i);
         if (!packets_->connected(i) && (state == Meeting::State::kTogether || state == Meeting::State::kFailed)) meeting_->part(i);
     }

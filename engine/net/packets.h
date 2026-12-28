@@ -15,7 +15,7 @@ public:
     using Buttons = Hands;
     static constexpr size_t kLimit = 32 * 1024 * 1024;
 
-    Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest = 1);
+    Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest = 1, int most = 4);
     void add(int guest, std::unique_ptr<Wire> wire, double now);
     void part(int guest);
     bool connected(int guest) const { return lines_[guest].wire != nullptr; }
@@ -60,7 +60,7 @@ private:
     };
     Line lines_[4];  // at a guest only line 0, to the host
     bool host_, gone_ = false, version_ = false, differs_ = false, started_ = false;
-    int place_, delay_ = 2;
+    int place_, most_, delay_ = 2;
     double now_, next_change_ = 0;
     uint32_t frame_ = 0, end_ = 2, slow_until_ = 120, word_ = 0;
     uint8_t places_ = 1, away_ = 0;

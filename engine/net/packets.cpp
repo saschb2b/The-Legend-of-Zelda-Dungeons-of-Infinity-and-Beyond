@@ -27,8 +27,8 @@ uint32_t milliseconds(double seconds) {
 
 }  // namespace
 
-Packets::Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest)
-    : host_(host), place_(host ? 0 : 1), now_(now) {
+Packets::Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest, int most)
+    : host_(host), place_(host ? 0 : 1), most_(most), now_(now) {
     add(host ? guest : 0, std::move(wire), now);
 }
 
@@ -316,7 +316,7 @@ bool Packets::read(int index, Bytes packet) {
         const uint32_t size = packet.u32(6), n = packet.u32(10), start = packet.u32(14);
         const int guest = packet.u8(18);
         if (host_ || !size || size > kLimit || n > (size - 1) / kPiece || packet.size != 19 + std::min(kPiece, size - n * kPiece) ||
-            guest < 1 || guest > 3 || start > 0x7fffffffu) return false;
+            guest < 1 || guest >= most_ || start > 0x7fffffffu) return false;
         if (round > line.round) {
             place_ = guest;
             begin(line, round, start, size);
@@ -359,7 +359,7 @@ bool Packets::read(int index, Bytes packet) {
                 last.word = packet.u32(at + 1);
                 at += 5;
             }
-            if (!(last.places & 1) || (last.away & ~last.places)) return false;
+            if (!(last.places & 1) || (last.places >> most_) || (last.away & ~last.places)) return false;
             read[i] = last;
         }
     }

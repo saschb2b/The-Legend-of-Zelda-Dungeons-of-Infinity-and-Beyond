@@ -10,7 +10,7 @@ using State = Meeting::State;
 void several(bool loop) {
     auto meeting = [loop] { return loop ? loop_meeting() : home_meeting(43879); };
     auto host = meeting();
-    host->invite("Host");
+    host->invite("Host", 4);
     const auto code = host->code();
     std::unique_ptr<Meeting> guests[5];
     std::unique_ptr<Wire> here[4], there[4];
@@ -71,7 +71,7 @@ void several(bool loop) {
 int main() {
     auto host = loop_meeting(), guest = loop_meeting();
     if (!host || !guest) return 0;
-    host->invite("A friend with a long name");
+    host->invite("A friend with a long name", 2);
     check(host->state() == State::kOpen, "invitation");
     auto code = host->code();
     code.things[0] = static_cast<uint8_t>((code.things[0] + 1) % 12);
@@ -96,6 +96,12 @@ int main() {
     auto one = host->take_wire(), two = guest->take_wire();
     check(one && two && !host->take_wire() && !guest->take_wire(), "a wire each, once");
     if (!one || !two) return result();
+    auto third = loop_meeting();
+    third->join(host->code(), "Iris");
+    third->step(11);
+    host->step(11);
+    third->step(11);
+    check(third->why() == Meeting::Why::kFull && host->state(2) == State::kOff, "no third place in a game for two");
     std::vector<uint8_t> sent(1101, 123), got;
     one->send(sent.data(), sent.size());
     check(!two->take(got), "too big");
