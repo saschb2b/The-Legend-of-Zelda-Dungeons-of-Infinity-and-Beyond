@@ -62,4 +62,13 @@ Ctrl-C leaves the meeting. Each end sends 1,000 small packets at 60 per second a
 
 Add `cut5` or `cut40` to both commands to withhold game packets for five or forty seconds after four seconds of play. The SDK keeps ticking. For a crash, give the survivor `gone` and kill the other process after the guest verifies the block. Use `refuse` on the host with `refused` on the guest to test No. A guest can also expect `no_game`, `other_version` or `full`. Either player can use `cancel` to go back during sign-in, or `no_connection` to test a machine without a network.
 
+With wire version 2, test the lobby on Linux with separate device homes under the build directory. These tests contact the real service.
+
+```sh
+python3 engine/tests/epic_four.py build "$SETTINGS"
+python3 engine/tests/epic_four.py build "$SETTINGS" --order 123 --relay
+```
+
+The first command tries all six arrival orders. Order 123 also tries two knocks at once, refusal and a second try, a fifth player, replacing the middle guest and eleven seconds without traffic on that line. The test host then closes that line explicitly. Each guest echoes its own stream of 80-byte reliable packets. Each end prints a sum every 60 packets. The test compares sums after arrivals and departures and checks that all remaining guests see the host go. These are packet sums. The game has its own checks for the state of the adventure.
+
 To test a mounted AppImage offline, run the game with `--hidden` and `BEYOND_TEST_ONLINE_PAGES=1`. After the log says `Online pages ready.`, the test can end the mount process. On the way out the game touches every readable page of the library and logs `Online pages read.` on success.

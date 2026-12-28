@@ -2,6 +2,7 @@
 #include "net/epic.h"
 #include "tests/system_checks.h"
 #ifdef BEYOND_EOS
+#include "tests/net_epic_live.h"
 #include "tests/net_epic_service.h"
 #endif
 
@@ -156,6 +157,13 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && !std::strcmp(argv[1], "--online")) return check_epic();
     if (argc < 4 || std::strcmp(argv[1], "--online")) return 2;
+#ifdef BEYOND_EOS
+    if (!std::strcmp(argv[3], "four")) {
+        Meeting::Code things{};
+        if (argc != 4 && (argc != 6 || argv[4][0] < '1' || argv[4][0] > '4' || argv[4][1] || !read_code(argv[5], things))) return 2;
+        return epic::live::play(*epic_meeting(argv[2]), argc == 4 ? 0u : static_cast<unsigned>(argv[4][0] - '0'), things, pump, seconds);
+    }
+#endif
     const bool host = !std::strcmp(argv[3], "invite");
     Meeting::Code code{};
     if (!host && (argc < 5 || std::strcmp(argv[3], "join") || !read_code(argv[4], code))) return 2;
