@@ -1,0 +1,53 @@
+"""From an empty folder through the title and into the forest. Each row says what each player has in hand."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+PAD = "--input 40:1:46"
+KEYS = "--keys 40:13:46"
+CASES = [
+    ("two controllers", PAD + " --second 300:0:306", 360, "0 1"),
+    ("early", PAD + " --second 90:1:96", 360, "0 1"),
+    ("together", PAD + ",260:15:266,300:15:312 --second 300:0:306", 360, "0 1"),
+    ("mirror", PAD + ",300:15:312 --second 40:1:46,300:15:312", 360, "1"),
+    ("later", PAD + ",300:15:312,330:15:342 --second 0:16:260,370:9:378", 420, "0 1"),
+    ("message", PAD + ",700:1:706 --second 320:0:326", 800, "0 1"),
+    ("walking", KEYS + ",300:87:360 --input 325:0:331", 390, "keys 0"),
+    ("idle", KEYS + " --input 700:9:706", 760, "keys 0"),
+    ("stick", KEYS + " --sticks 300:0:1:326 --input 400:9:406", 460, "keys 0"),
+    ("keys second", PAD + " --keys 700:87:730,810:13:816", 870, "0 keys"),
+    ("touch", "--touch 3 --fingers 40:A:46 --second 300:9:306", 360, "0 1"),
+    ("spare", PAD + ",260:15:266 --second 901:9:907", 360, "0 light 1"),
+    ("keys alone", KEYS, 360, "keys"),
+    ("controller alone", PAD, 360, "0"),
+    ("touch switch", "--touch 3 --fingers 40:A:46 --second 700:15:730,810:9:816", 870, "0 1"),
+    ("alone", KEYS + " --sticks 300:0:1:326", 850, "0"),
+]
+
+
+def check(program, pack, data, *names):
+    failed = 0
+    for name, buttons, step, hands in CASES:
+        if names and name not in names:
+            continue
+        with tempfile.TemporaryDirectory() as folder:
+            message = "270 call MsgBox Hello\n360 seats\n" if name == "message" else ""
+            Path(folder, "nova-stage.txt").write_text(f"{message}{step} seats\n")
+            run = subprocess.run([program, "--additions", pack, "--saves", folder, "--hidden", "--mute", "--fast",
+                                  "--seed", "6", "--screen", "640x480", "--steps", str(step + 2), *buttons.split(), data],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            actual = [line.split("] ", 1)[1] for line in run.stdout.splitlines() if line.startswith("[stage] ") and " seats" in line]
+            if " light " not in hands:
+                hands += " light -1"
+            expected = (["360 seats 0 light -1"] if message else []) + [f"{step} seats {hands}"]
+            if run.returncode or actual != expected:
+                print(name, "expected", expected, "got", actual or run.stdout[-500:])
+                failed += 1
+            else:
+                print(name, "good")
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(check(*sys.argv[1:]))

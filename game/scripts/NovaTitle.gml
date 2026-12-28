@@ -94,6 +94,7 @@ function NovaTitle_Init() {
 }
 
 function NovaTitle_Step() {
+    if (global.NovaFirst) NovaParty_Listen();
     AltTabCheck();
     // Started for the benchmark, which begins in the menu
     if (beyond_bench_asked() && PlaceIsThere) {

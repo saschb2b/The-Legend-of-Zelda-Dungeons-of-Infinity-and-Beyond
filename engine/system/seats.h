@@ -18,9 +18,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "system/controllers.h"
+
 namespace beyond {
 
-class Controllers;
 class Keyboard;
 
 class Seats {
@@ -33,7 +34,11 @@ public:
     // --- For the scripts ---------------------------------------------------------------------------------------------
     // Somebody may come in during the next step, too. Whoever wants that says so in every step: otherwise a further controller is the first one's as well, as
     // in every menu. `in_page`: the first one is alone and has the game waiting. There he may take up what he likes.
-    void open(bool in_page = false) { opens_ = true, opens_page_ = in_page; }
+    void open(bool in_page = false, bool invite = false) { opens_ = true, opens_page_ = in_page, invites_ = invite; }
+    bool accepts_touch() const { return (is_open_ || several()) && !is_apart_; }
+    // START on this device (Enter for the keys) accepts the invitation instead of opening a page.
+    int invitation() const { return shows_ ? offered_ : kNone; }
+    int remaining() const { return left_; }
     // The slot of a controller on which somebody has pressed a button who does not play yet, or kKeys, for one step. kNone if there is nobody.
     int newcomer() const { return newcomer_; }
     void give(int player, int slot);   // kNone: this one has none any more
@@ -55,13 +60,16 @@ private:
     static constexpr int kNever = 1 << 20;  // steps
 
     void follow(const Controllers& controllers, const Keyboard& keyboard, int hand);
+    void invite(const Controllers& controllers, const Keyboard& keyboard);
+    void change_to(const Controllers& controllers, int now);
+    bool accept(const Controllers& controllers, const Keyboard& keyboard);
     bool is_back(int slot) const;
     int calm() const { return is_back(kKeys) ? quiet_ : still_; }  // for so many steps a key may say something
     void come(int slot);
     bool walk_off(const Controllers& controllers, const Keyboard& keyboard);
     void take_up(int slot);
     bool is_further(int slot) const;
-    bool lies_still(int slot) const { return is_further(slot) && (slot != kKeys || plays_); }
+    bool lies_still(int slot) const { return (slot == newcomer_ && slot >= 0) || (is_further(slot) && (slot != kKeys || plays_)); }
     bool is_down(const Controllers& controllers, int button) const;  // on any that somebody has
     template <typename Asks>
     bool any_of_theirs(Asks asks) const;
@@ -77,6 +85,11 @@ private:
     bool are_apart_ = false;                   // the keys are those of a keyboard, and not of a controller
     bool is_apart_ = false;                    // play_apart
     uint32_t beside_keys_ = 0;                 // a bit for each controller that nobody touched when a key was pressed
+    bool invites_ = false, shows_ = false;
+    int touch_ = kNone;
+    int offered_ = kNone, return_to_ = kNone, left_ = 0;
+    uint32_t seen_ = 0;  // which unused controllers have already been shown this adventure
+    std::array<int, Controllers::kSlots> separate_{};  // presses on the first one while this one lay still
     int newcomer_ = kNone, taken_up_ = kNone;
     int quiet_ = 0;                            // for so many steps nobody has begun to press anything on what somebody has,
     int still_ = 0;                            // and no stick there has moved

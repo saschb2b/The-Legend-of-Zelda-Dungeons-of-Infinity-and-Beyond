@@ -48,7 +48,7 @@ bool Seats::is_further(int slot) const {
     if (is_apart_ || slot < 0 || slot == hand_ || slot == taken_up_ || player_of(slot) > 0) return false;
     if (slot != kKeys && several()) return true;
     if (!is_open_ || in_page_ || hand_ == kNone) return false;
-    if (slot != kKeys && hand_ != kKeys) return true;
+    if (slot != kKeys && hand_ != kKeys) return (slot != touch_ && hand_ != touch_) || age_ < kTogether;
     return are_apart_ && age_ < kTogether && (slot == kKeys || (beside_keys_ >> slot & 1) != 0);
 }
 
@@ -64,9 +64,14 @@ void Seats::follow(const Controllers& controllers, const Keyboard& keyboard, int
     in_page_ = std::exchange(opens_page_, false);
     are_apart_ = !controllers.are_built_in() && !controllers.any_types();
     plays_ = keyboard.plays();
+    touch_ = kNone;
+    for (int slot = 0; slot < Controllers::kSlots; slot++) {
+        if (controllers.is_touch(slot)) touch_ = slot;
+    }
     since_ = std::min(since_ + 1, kNever);
     const int now = hand == kKeys || controllers.connected(hand) ? hand : kNone;
     if (now != hand_) {
+        change_to(controllers, now);
         former_ = was_open && age_ < kNever && !in_page_ ? hand_ : kNone;
         hand_ = now;
         age_ = kNever;
@@ -106,19 +111,69 @@ bool Seats::walk_off(const Controllers& controllers, const Keyboard& keyboard) {
     if (several()) return false;
     for (int slot = 0; slot <= Controllers::kSlots; slot++) {
         const int one = slot < Controllers::kSlots ? slot : kKeys;
-        const bool walks = one == kKeys ? keyboard.walks() : hand_ == kKeys && controllers.walks(one);
+        const bool walks = one == kKeys ? keyboard.walks() : (hand_ == kKeys || hand_ == touch_ || one == touch_) && controllers.walks(one);
         if (!walks || !is_further(one) || (age_ < kBusy && !is_back(one))) continue;
         if (is_back(one)) {
             come(one);
             return true;
         }
         const int before = age_ < kNever ? hand_ : kNone;
+        change_to(controllers, one);
         take_up(one);
         former_ = before;
         since_ = 0;
         return true;
     }
     return false;
+}
+
+// A change of hands is still one player. For eight seconds the new hand can say otherwise.
+void Seats::change_to(const Controllers& controllers, int now) {
+    if (hand_ == kNone || now == kNone || !is_open_ || in_page_ || is_apart_ || several()) return;
+    if (hand_ != kKeys && now != kKeys && !controllers.is_touch(hand_) && !controllers.is_touch(now)) return;
+    if ((hand_ == kKeys || now == kKeys) && !are_apart_) return;
+    return_to_ = hand_;
+    offered_ = now;
+    left_ = 8 * 60;
+}
+
+void Seats::invite(const Controllers& controllers, const Keyboard& keyboard) {
+    shows_ = std::exchange(invites_, false) && is_open_ && !in_page_ && !is_apart_ && !several();
+    if (closed_ > kInMenu || several() || is_apart_) {
+        seen_ = 0;
+        offered_ = return_to_ = kNone;
+    }
+    const auto here = [&](int slot) { return slot == kKeys || controllers.connected(slot); };
+    if (!here(offered_) || (return_to_ != kNone && !here(return_to_)) || --left_ <= 0) offered_ = return_to_ = kNone;
+
+    // Two independent presses distinguish a spare controller from a second driver for the first one.
+    const bool begins = hand_ == kKeys ? keyboard.pressed(Keyboard::kAnyKey) : controllers.begun(hand_);
+    for (int slot = 0; slot < Controllers::kSlots; slot++) {
+        const uint32_t bit = 1u << slot;
+        int& presses = separate_[static_cast<size_t>(slot)];
+        if (!controllers.connected(slot) || slot == hand_) {
+            presses = 0;
+            seen_ &= ~bit;
+            continue;
+        }
+        if (quiet_ <= kSame && (controllers.count_down(slot) || controllers.moves(slot))) {
+            presses = 0;
+        } else if (begins && presses < 2) presses++;
+        if (!shows_ || hand_ == kNone || offered_ != kNone || (seen_ & bit) || controllers.is_touch(slot)) continue;
+        if (hand_ == kKeys ? !are_apart_ : !controllers.is_touch(hand_) && (presses < 2 || quiet_ <= kSame)) continue;
+        offered_ = slot;
+        seen_ |= bit;
+        left_ = 12 * 60;
+    }
+}
+
+bool Seats::accept(const Controllers& controllers, const Keyboard& keyboard) {
+    const int slot = invitation();
+    if (slot == kNone || !(slot == kKeys ? keyboard.pressed(13) : controllers.pressed(slot, Controllers::kSelect + 1))) return false;
+    if (return_to_ != kNone) take_up(return_to_);
+    newcomer_ = slot;
+    pressed_.slot = offered_ = return_to_ = kNone;
+    return true;
 }
 
 // Some systems show one controller twice, by its own driver and by that of a store. Then a button comes on both at nearly the same time, and nobody new is
@@ -132,6 +187,13 @@ void Seats::begin_step(const Controllers& controllers, const Keyboard& keyboard,
     const bool moves = any_of_theirs([&](int slot) { return controllers.moves(slot); });
     quiet_ = begins ? 0 : quiet_ + 1;
     still_ = begins || moves ? 0 : still_ + 1;
+    invite(controllers, keyboard);
+    if (accept(controllers, keyboard)) return;
+    // Once both controllers have been seen separately their players can press different buttons in the same step.
+    if (invitation() >= 0 && offered_ != hand_ && hand_ != kKeys && hand_ != touch_ && controllers.anything_pressed(offered_)) {
+        come(offered_);
+        return;
+    }
     if (walk_off(controllers, keyboard)) {
         pressed_.slot = kNone;
         return;

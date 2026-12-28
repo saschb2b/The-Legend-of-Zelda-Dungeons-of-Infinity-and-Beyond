@@ -20,7 +20,7 @@
 // Alone nothing of this happens.
 
 #macro NovaPartyMost 2
-#macro NovaPartyPatience 240 // steps that somebody who has pressed a button waits for a moment in which he can come in
+#macro NovaPartyPatience 1800 // steps that somebody who has pressed a button waits for a moment in which he can come in
 #macro NovaPartySteps 20     // a third of a second: so long he steps out of his friend, and the picture opens and closes
 #macro NovaPartyBeside 18    // pixels to where he stands then
 #macro NovaPartyHome 24      // steps in which the light of whoever steps back flies into his friend, while their picture closes
@@ -61,7 +61,7 @@ function NovaParty_Step() {
         NovaParty_Come(-1);
         return;
     }
-    if (!party.parts && (beyond_party_size() < NovaPartyMost || NovaPartyPads_FindEmpty() >= 0)) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game));
+    if (!party.parts && (beyond_party_size() < NovaPartyMost || NovaPartyPads_FindEmpty() >= 0)) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game), NovaPartyPads_Quiet());
     else party.wish = -1;
     if (party.wish < 0) return;
     var empty = NovaPartyPads_FindEmpty();
@@ -78,10 +78,12 @@ function NovaParty_Step() {
 // In each step in which somebody may press something on a further controller, or on the keys, to come in. That begins on the way into an adventure (NovaFirst, NovaFlight, NovaReturn): there he
 // is too early, but he has pressed it, and whoever began the adventure keeps his own controller. `in_page`: somebody who is alone has the pause page open, where he may take up
 // another one, or go on with keys
-function NovaParty_Listen(in_page = false) {
-    beyond_party_open(in_page);
+function NovaParty_Listen(in_page = false, invite = false) {
+    beyond_party_open(in_page, invite);
+    if (invite && beyond_party_invitation() >= 0) NovaPartyPads_Count(false);
     var slot = beyond_party_newcomer();
     if (slot < 0) return;
+    if (slot != NovaPartyKeys && slot != NovaPartyWire && global.NovaParty.wish != slot) NovaPulse(0.15, 0.4, slot);
     global.NovaParty.wish = slot;
     global.NovaParty.waits = NovaPartyPatience;
 }
@@ -442,6 +444,7 @@ function NovaParty_IsLockedIn() {
 function NovaParty_End() {
     var party = global.NovaParty;
     party.wish = -1;
+    global.NovaInvitation.counted = false;
     party.saved = undefined;
     party.descends = false;
     party.parts = false;

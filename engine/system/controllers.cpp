@@ -223,9 +223,12 @@ bool Controllers::any() const {
 }
 
 void Controllers::set_touch(bool there, const TouchControls::Held& held) {
-    Slot& slot = slots_[0];
     if (pause_ > 0) pause_--;
-    if (there && pause_ == 0 && slot.is_free()) {
+    Slot* place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.touched; });
+    if (place == slots_ + kSlots && there && pause_ == 0) place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.is_free(); });
+    if (place == slots_ + kSlots) return;
+    Slot& slot = *place;
+    if (slot.is_free()) {
         make(slot, "Touch");
         slot.touched = true;
     }
