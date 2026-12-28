@@ -8,6 +8,7 @@
 #include "draw/graphics.h"
 #include "draw_context.h"
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/doorways.h"
 #include "view/prop_builder.h"
 #include "view/props.h"
@@ -84,43 +85,84 @@ void test_ends(Graphics& graphics, Quality quality) {
     for (const int one : {floor, plate, joint, target}) graphics.remove_texture(one);
 }
 
+struct Side { const char* name; int across, down; double goes; };  // the way out there, and how far the eye's line goes on for every pixel down
+constexpr Side kSides[] = {{"to the north", 0, -1, 0.9}, {"to the south", 0, 1, -0.4}, {"to the west", -1, 0, 0.5}, {"to the east", 1, 0, 0.5}};
+
+// One in the middle of a wall. There are four for every kind of dungeon: framed and blown open, with one floor and with two.
+constexpr int kEach = 4;
+struct Way {
+    const Side& side;
+    const bool two;
+    const Room room;
+    const BuiltHall built;
+    Doorway doorway;
+    Props props;
+
+    Way(const Side& its, int which) : side(its), two(which % 2 != 0), room(make_hall(which / kEach, two)), built(room) {
+        const int first = kHallRoof + (two ? kHallWall : 0), last = kHallSize - first - kHallWall, middle = (kHallSize - Doorway::kColumns) / 2;
+        doorway.kind = which / kEach;
+        doorway.look = which % kEach / 2 ? DoorLook::kBlown : DoorLook::kFramed;
+        doorway.door.across = side.across;
+        doorway.door.down = side.down;
+        doorway.door.lower = two;
+        doorway.door.x = (side.across ? side.across < 0 ? first : last : middle) * kTile;
+        doorway.door.y = (side.down ? side.down < 0 ? first : last : middle) * kTile;
+        props.width = room.columns;
+        props.height = room.rows;
+        props.cells = built.cells.props;
+        PropBuilder to(props);
+        add_doorway(to, doorway, built.relief);
+        while (to.step()) {}
+        to.finish();
+    }
+};
+
 // How far one sees into a way depends on what hangs from its lintel. The lit end begins right there, so no kind of dungeon may hide it, and none may have a way that ends at once.
 void test_lintels() {
-    struct Wall { const char* name; int across, down; double goes; };  // the way out there, and how far the eye's line goes on for every pixel down
-    constexpr Wall kWalls[] = {{"to the north", 0, -1, 0.9}, {"to the south", 0, 1, -0.4}, {"to the west", -1, 0, 0.5}, {"to the east", 1, 0, 0.5}};
-    for (const Wall& wall : kWalls) {
+    for (const Side& side : kSides) {
         double least = 1000, most = 0;
-        for (int at = 0; at < kFloorKinds * 4; at++) {
-            const bool two = at % 2 != 0;
-            const Room room = make_hall(at / 4, two);
-            const BuiltHall built(room);
-            const int first = kHallRoof + (two ? kHallWall : 0), last = kHallSize - first - kHallWall, middle = (kHallSize - Doorway::kColumns) / 2;
-            Doorway doorway;
-            doorway.kind = at / 4;
-            doorway.look = at % 4 / 2 ? DoorLook::kBlown : DoorLook::kFramed;
-            doorway.door.across = wall.across;
-            doorway.door.down = wall.down;
-            doorway.door.lower = two;
-            doorway.door.x = (wall.across ? wall.across < 0 ? first : last : middle) * kTile;
-            doorway.door.y = (wall.down ? wall.down < 0 ? first : last : middle) * kTile;
-            Props props;
-            props.width = room.columns;
-            props.height = room.rows;
-            PropBuilder to(props);
-            add_doorway(to, doorway, built.relief);
-            const WallFrame::Place foot = doorway.frame.at(Door::kWide / 2, Door::kDeep, 0);
-            const double deep = doorway.lintel.out - (foot.x * wall.across + foot.y * wall.down) + wall.goes * (doorway.lintel.up - foot.z);
+        for (int which = 0; which < kFloorKinds * kEach; which++) {
+            const Way way(side, which);
+            const WallFrame::Place foot = way.doorway.frame.at(Door::kWide / 2, Door::kDeep, 0);
+            const double deep = way.doorway.lintel.out - (foot.x * side.across + foot.y * side.down) + side.goes * (way.doorway.lintel.up - foot.z);
             least = std::min(least, deep);
             most = std::max(most, deep);
         }
-        check(least > 12 && most < 28, std::string("one looks into the ways ") + wall.name + " from " + std::to_string(least) + " to " + std::to_string(most) + " pixels deep");
+        check(least > 12 && most < 28, std::string("one looks into the ways ") + side.name + " from " + std::to_string(least) + " to " + std::to_string(most) + " pixels deep");
     }
+}
+
+// For an eye that goes around the player a frame gets out of the way in one piece, its posts and the lintel over them, although these are drawn one after the other. Only the shade
+// of the two posts lies flat on the wall and stays there.
+void test_as_one() {
+    constexpr size_t kFlat = 2;
+    AllAround::set(true);
+    for (const Side& side : kSides) {
+        int apart = 0;
+        std::string which_ones;
+        for (int which = 0; which < kFloorKinds * kEach; which++) {
+            const Way way(side, which);
+            size_t all = 0, most = 0;
+            for (int group = 0; group < Props::kGroups; group++) all += way.props.between(static_cast<Props::Group>(group), -1e6, 1e6).count;
+            for (const Props::Whole& whole : way.props.wholes) {
+                size_t faces = 0;
+                for (uint32_t i = whole.first; i < whole.first + whole.count; i++) faces += way.props.quads[i].kind == Props::kBodies ? way.props.quads[i].count : 0;
+                most = std::max(most, faces);
+            }
+            if (most > 0 && most + kFlat == all) continue;
+            apart++;
+            which_ones += " " + std::to_string(which) + ": " + std::to_string(most) + " of " + std::to_string(all);
+        }
+        check(apart == 0, std::string("the frames of ways ") + side.name + " go as one," + which_ones);
+    }
+    AllAround::set(false);
 }
 
 }  // namespace
 
 int main() {
     test_lintels();
+    test_as_one();
     if (!test::open_context(64, 64, false)) return 1;
     {
         Graphics graphics;

@@ -233,7 +233,7 @@ void hang_things(PropBuilder& to, const Walls& walls, const HouseRoom& home, dou
         }
         Modeller model(space, to.is_fine(), corners);
         making->add(model, to.is_fine());
-        to.add_body({Props::kHungUpper, to.row_of(top + thing.y), PropBuilder::kBodyTurn, 0, 0}, corners);
+        to.add_body(PropBuilder::on_house_wall(to.row_of(top + thing.y)), corners);
     }
 }
 

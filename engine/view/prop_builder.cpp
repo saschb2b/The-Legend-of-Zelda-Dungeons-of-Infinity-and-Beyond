@@ -927,7 +927,7 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
         }
         part.is_deck = face.own >= kDecks && face.own < kTrees;
         part.stays = face.own == kStays;
-        part.hangs = group == Props::kHungLower || group == Props::kHungUpper;
+        part.hangs = face.order.hangs;
         if (face.own >= 0) part.own = static_cast<int>(props_.houses.size()) + face.own;
         else if (house != props_.houses.end()) part.own = part.house = static_cast<int>(house - props_.houses.begin());
         if (part.house >= 0 && part.high - part.low <= kFlat) continue;
