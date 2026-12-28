@@ -72,6 +72,11 @@ Value leave(Call& call) {
     return {};
 }
 Value size(Call& call) { return party(call).size(); }
+// So many can be there at once. With a number that is so from then on: only for the staging of tests (tools/stage)
+Value most(Call& call) {
+    if (call.count() > 0) party(call).most = std::clamp(call.whole(0), Party::kOpen, Party::kMost);
+    return party(call).most;
+}
 Value now(Call& call) { return party(call).now(); }
 // Everybody has a place that stays his, so there may be empty ones between them. Who comes after this one, or -1: for (var i = 0; i >= 0; i = beyond_party_next(i))
 Value next(Call& call) { return party(call).next(std::max(call.whole(0), -1)); }
@@ -232,12 +237,14 @@ Value window(Call& call) {
     parts(call).fit({std::max(call.whole(0), 1), std::max(call.whole(1), 1)}, std::move(stages));
     return {};
 }
-// Who is in one picture now: a bit for each of them, for each picture. It is drawn in the moment of the first of `leads` who is in it. True if somebody has to go
-// somewhere for that, and so much of this way is behind them then
+// Who is in one picture now: a bit for each of them, for each picture. It is drawn in the moment of the first of `leads` who is in it. `over` are the bits of those who have walked
+// into what another one of these pictures shows. True if somebody has to go somewhere for all that, and so much of this way is behind them then
 Value divide(Call& call) {
     std::vector<uint32_t> groups;
     for (const int bits : whole_numbers(*call.array(0))) groups.push_back(static_cast<uint32_t>(bits));
-    return groups.empty() ? false : parts(call).divide(groups, whole_numbers(*call.array(1)));
+    double over = 0;
+    if (call.count() > 2) to_real(call[2], over);
+    return groups.empty() ? false : parts(call).divide(groups, whole_numbers(*call.array(1)), static_cast<uint32_t>(over));
 }
 Value way(Call& call) {
     parts(call).go(call.real(0));
@@ -317,6 +324,7 @@ const Function party_functions[] = {
     {"beyond_party_join", 0, 1, join},
     {"beyond_party_leave", 1, 1, leave},
     {"beyond_party_size", 0, 0, size},
+    {"beyond_party_most", 0, 1, most},
     {"beyond_party_now", 0, 0, now},
     {"beyond_party_next", 1, 1, next},
     {"beyond_party_turn", 1, 1, turn},
@@ -343,7 +351,7 @@ const Function party_functions[] = {
     {"beyond_party_hears", 3, 3, hears},
     {"beyond_party_cells", 3, 3, cells},
     {"beyond_party_window", 0, 3, window},
-    {"beyond_party_divide", 2, 2, divide},
+    {"beyond_party_divide", 2, 3, divide},
     {"beyond_party_way", 1, 1, way},
     {"beyond_party_part", 1, 1, part},
     {"beyond_party_seams", 0, 0, seams},

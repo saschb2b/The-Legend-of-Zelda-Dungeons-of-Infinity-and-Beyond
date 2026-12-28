@@ -81,6 +81,7 @@ struct Place {
         party.own_object(kPage);
         party.own_tool(kSword);
         party.set_hero(0, *heroes[0]);
+        party.most = Party::kMost;
     }
     int join(int place = -1) {
         const int number = party.join(place);
@@ -286,7 +287,10 @@ void check_four() {
     Place place;
     Party& party = place.party;
     place.begin();
-    for (int i = 1; i < 4; i++) check_same(place.join(), i, "the next place");
+    party.most = Party::kOpen;
+    check(place.join() == 1 && party.join() == -1 && party.size() == 2, "two are let in as yet, and no third");
+    party.most = Party::kMost;
+    for (int i = 2; i < 4; i++) check_same(place.join(), i, "the next place");
     check(party.size() == 4 && party.join() == -1 && party.size() == 4, "four of them, and no fifth");
     for (int hero = 0; hero < 4; hero++) party.turn_to(hero), place.all.set("Rupees", 10 + hero);
     Instance &sword = place.make(kSword, 0, 0), &other = place.make(kSword, 0, 0);

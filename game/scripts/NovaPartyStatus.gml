@@ -1,18 +1,19 @@
 // What there is to know about heroes who share one picture, in the corner of each: who he is, his hearts and magic, the thing in his hand, what he
 // carries, and his sword, clothes and shield. Where the picture has room beside it that is a card as long as what stands on it, and otherwise it stands in the
 // corners of the picture.
-// The first one is on the left with one stone in his colour, the second one on the right with two. The third one and the fourth one stand below them, and then every card is half as high. So
-// it is not the colour alone that says who is who. On a device of his own each of them is on the left, and his friends on the right, one below the other.
+// Each has a line in his colour with as many stones in it as his place says, so it is not the colour alone that says who is who. Two stand to the left and to the right, and of three and four
+// the last ones below them. Then every card is half as high. On a device of his own each of them is on the left, and his friends on the right, one below the other.
 // As soon as each of them has a picture of his own, that has the usual display (NovaStatus.gml). What both show is kept by oRender's `Status`.
 // Functions of oRender, in the moment of the hero whose card it is.
 
 #macro NovaPartyHearts 5      // in a row,
 #macro NovaPartyHeartsSmall 7 // and on a card that is only half as high
 #macro NovaPartyCorner 92     // units that all of it takes in a corner
+#macro NovaPartyEdge 4        // between a small card and the upper or the lower edge of the picture
 
-// `side`, `row`: where it stands, and `rows` how many there are at most on one side
-function NovaPartyStatus_Draw(layout, who, there, rows = 1, side = who mod 2, row = who div 2) {
-    var status = Status, half = status.halves[0];
+// `corner`: where it stands (NovaPartySight_Corner)
+function NovaPartyStatus_Draw(layout, who, there, corner) {
+    var status = Status, half = status.halves[0], side = corner.side, row = corner.row, rows = corner.rows;
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
     status.time = current_time;
     if (there <= 0 || !instance_exists(oHUD)) {
@@ -27,12 +28,12 @@ function NovaPartyStatus_Draw(layout, who, there, rows = 1, side = who mod 2, ro
     if (beside) {
         var bar = layout.beside / scale, free = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
         card.x = side == 0 ? free - bar : width + bar - free - NovaSidesWidth;
-        card.y = rows == 1 ? (height - NovaSidesHeight) / 2 : height * row / rows + 4;
+        card.y = rows == 1 ? (height - NovaSidesHeight) / 2 : lerp(NovaPartyEdge, height - NovaPartyEdge - NovaPartyStatus_SmallHigh(status, card), row / (rows - 1));
         half.clear = 0; // nobody stands behind it
         half.waits = 0;
     } else {
         card.x = side == 0 ? NovaStatusLeft : width - NovaStatusLeft - NovaPartyCorner;
-        card.y = row == 0 ? 12 : (rows > 2 ? 12 + 46 * row : height - 14 - NovaPartyStatus_CornerHigh());
+        card.y = NovaPartyStatus_CornerTop(status, layout, scale, row, rows);
         status.places = [[card.x - 6, card.y - 12, NovaPartyCorner + 12, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
         NovaStatus_LookBehind(status, layout, scale);
     }
@@ -53,9 +54,8 @@ function NovaPartyStatus_Shown(status, card) {
 // Half as high, or a third: he stands beside what he has in his hand, with smaller hearts below. On the smallest there are no counters
 function NovaPartyStatus_PaintSmall(status, card) {
     var x = card.x, y = card.y, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, colour = NovaPartyLook_Colour(card.who), counters = NovaStatus_ReadCounters(status, 0);
-    var upper = y + 46 + ceil(capacity / NovaPartyHeartsSmall) * 7.2, has = card.small < 2 ? 1 : 0;
-    var lower = upper + 14 * has * NovaStatus_Room(max(counters[0].part, counters[3].part)), last = lower + 14 * has * NovaStatus_Room(max(counters[1].part, counters[2].part));
-    NovaUI_Panel(x, y, NovaSidesWidth, last + 3 - y);
+    var upper = y + 46 + ceil(capacity / NovaPartyHeartsSmall) * 7.2, has = card.small < 2 ? 1 : 0, lower = upper + 14 * has * NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3));
+    NovaUI_Panel(x, y, NovaSidesWidth, NovaPartyStatus_SmallHigh(status, card));
     NovaUI_Shade(x + 8, y + 14, 10, 14, 15, 0.34, colour);
     NovaPartyStatus_Figure(status, x + 13.5, y + 34, NovaPartyLight_IsOne(oLink.id) ? 0.32 : 1);
     NovaPartyStatus_Line(x + 5, y + 39.5, 48, card.who);
@@ -96,15 +96,36 @@ function NovaPartyStatus_PaintCard(status, card) {
     return moves;
 }
 
-// The same without glass, on a soft shade: the bar and the slot, and beside them hearts and rupees
-function NovaPartyStatus_CornerHigh() { return max(ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6 + 28, 42); }
+// The same without glass, on a soft shade: the bar and the slot, and beside them hearts and rupees. A half of the window is higher than the picture of the game in it, and then that stands
+// above and below it, and not on the room
+function NovaPartyStatus_CornerTop(status, layout, scale, row, rows) {
+    var height = layout.stage_height / scale, above = layout.above / scale, below = layout.below / scale, hearts = ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6;
+    if (rows > 2) return 12 + 46 * row;
+    if (row == 0) return above >= hearts + 28 ? max(8 - above, min(-38, -24 - hearts)) : 12;
+    var things = NovaStatus_Room(max(status.parts[NovaStatusPart.Bar], status.parts[NovaStatusPart.Slot])) * 38;
+    var high = max(things, hearts + 3 + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3)) + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 1, 2)));
+    return below >= high + 8 ? min(height + 8, height + below - 8 - high) : height - 10 - high; // whatever stands there stands at the lower edge
+}
+
+// So high such a card is with what stands on it now
+function NovaPartyStatus_SmallHigh(status, card) {
+    var high = 49 + ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHeartsSmall) * 7.2;
+    return card.small < 2 ? high + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3)) + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 1, 2)) : high;
+}
+
+// How far one of these two counters is there
+function NovaPartyStatus_Counts(status, one, other_one) {
+    var parts = status.parts, counters = status.counters;
+    return max(min(parts[NovaStatusPart.Rupees + one], counters[one].there), min(parts[NovaStatusPart.Rupees + other_one], counters[other_one].there));
+}
+
 function NovaPartyStatus_PaintCorner(status, card) {
     var x = card.x, y = card.y, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, high = ceil(capacity / NovaPartyHearts) * 8.6;
     NovaUI_Shade(x - 6, y - 42, NovaPartyCorner + 12, 40 + max(high + 16, 34) + (y > 12 ? 30 : 0), 34, 0.4);
     NovaPartyStatus_Line(x + 43, y - 4, 43, card.who);
     var counters = NovaStatus_ReadCounters(status, 0), moves = NovaPartyStatus_Things(status, x, y, 38); // the slot counts bombs like one of them
     moves = NovaStatus_Hearts(status, x + 43, y + 1, 8.6, capacity, status.passed, NovaPartyHearts) || moves;
-    var alpha = global.NovaUI.alpha, lefts = [43, 43, 71, 78], rows = [0, 14, 14, 0];
+    var alpha = global.NovaUI.alpha, below = 14 * NovaStatus_Room(max(counters[0].part, counters[3].part)), lefts = [43, 43, 71, 78], rows = [0, below, below, 0];
     for (var i = 0; i < 4 && card.small < 2; i++) {
         global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
         if (counters[i].part > 0) NovaStatus_Counter(counters[i], x + lefts[i], y + high + 10 + rows[i]);
@@ -138,6 +159,10 @@ function NovaPartyStatus_Worn(x, y) {
 }
 
 // ---- Who it is
+
+// Whose picture this is if there may be more than two of them, or -1. Then everybody has to find his own among several at one glance, so his stones stand over the hearts of a picture that he
+// has for himself, too
+function NovaPartyStatus_Whose() { return NovaParty_IsOn() && !beyond_party_apart() && beyond_party_size() > 2 ? beyond_party_now() : -1; }
 
 // A line in his colour with a stone in it, or with as many as his place says
 function NovaPartyStatus_Line(x, y, width, who) {
@@ -208,8 +233,8 @@ function NovaPartyStatus_DotOnMap(x, y, who) {
     NovaUI_Fill(x - 1.4, y - 1.4, 2.8, 2.8, NovaPartyLook_Colour(who), 1, 1.4);
 }
 
-// On the large one his head with his stones over it
+// On the large one his head with his stones over it. The middle of the head is 11.5 pixels above y
 function NovaPartyStatus_HeadOnMap(x, y, size, who) {
     NovaUI_Sprite(NovaPartyLook_Head(who), 0, x, y, size, 0.8, c_white, 0.9);
-    NovaPartyStatus_Stones(x, y - 11 * size, who, 1);
+    NovaPartyStatus_Stones(x, y - 18.5 * size - 4.5, who, 1);
 }

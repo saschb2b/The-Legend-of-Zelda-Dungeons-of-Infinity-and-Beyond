@@ -39,6 +39,7 @@ void Party::own_tool(int object) { tools_.push_back(object); }
 void Party::take_turns(int object) { turns_.push_back(object); }
 
 int Party::join(int place) {
+    if (size() >= most) return -1;
     if (place < 0) {
         for (place = 0; has(place);) place++;
     }

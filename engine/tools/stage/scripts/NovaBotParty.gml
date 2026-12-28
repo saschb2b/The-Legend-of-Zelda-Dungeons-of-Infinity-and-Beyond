@@ -27,6 +27,7 @@ function NovaBot_IsApart() { return beyond_party_apart() && !global.NovaNetDirec
 function NovaBot_Party(bot, count = 2) {
     if (!NovaBot_IsFreeToWalk() || array_length(global.NovaParty.saved) > 0) return false;
     var are_there = true;
+    if (count > beyond_party_most()) beyond_party_most(count);
     while (are_there && beyond_party_size() < count) are_there = NovaParty_Come(-1) >= 0;
     for (var who = beyond_party_next(0); who >= 0; who = beyond_party_next(who)) if (!NovaBot_HasHead(who)) NovaBot_GiveHead(bot, who);
     return are_there;

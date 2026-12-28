@@ -69,6 +69,7 @@ function Run(words) {
         case "call": return Call(words);
         case "let": return Let(words);
         case "as": return NovaBot_As(real(words[2]), words, method(self, Run));
+        case "most": return "so many can play: " + string(beyond_party_most(real(words[2])));
         case "set": return Set(words[2], words[3], words[4]);
         case "get": return Get(words[2], words[3]);
         case "chance": return "chance " + string(irandom(999999));
