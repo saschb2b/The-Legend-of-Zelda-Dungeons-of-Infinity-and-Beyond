@@ -50,7 +50,9 @@ private:
         std::array<double, 6> kept = {};
         float x = 0, y = 0;
     };
-    HdView& view(int hero) const { return hero == 0 ? engine_.hd_view : *views_[static_cast<size_t>(hero)]; }
+    // The device's own view also answers between pictures. Only a shared window needs extra views.
+    size_t slot(int hero) const { return online_ ? 0 : static_cast<size_t>(hero); }
+    HdView& view(int hero) const { return slot(hero) == 0 ? engine_.hd_view : *views_[slot(hero)]; }
     struct Shown {                    // a part of the window
         int hero = 0;                 // in whose moment it is drawn
         uint32_t heroes = 1;          // a bit for each whose picture it is
@@ -82,6 +84,7 @@ private:
     Pictures shown_;                                           // all that has lain beside each other last time, in the order in which it was drawn,
     int changes_ = 0;                                          // since that change of the window (WindowParts::changes),
     int under_ = -1, over_ = -1;                               // and what lies below and over all of them, if it is kept (Graphics::keep_rest)
+    bool online_ = false;
     bool is_drawn_ = false;                                    // whether there was one since the last get_ready()
     TouchControls::Part whole_;                                // the window that they share,
     Picture::Whole around_;                                    // and what is around it
