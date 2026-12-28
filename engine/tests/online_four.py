@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 
-from online import CODE, ROOT, SUM
+from online import CODE, ROOT, SUM, fill_memory
 
 
 def port():
@@ -211,6 +211,7 @@ class Adventure:
 
 
 if __name__ == '__main__':
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))

@@ -35,6 +35,7 @@ constexpr double kCellWide = 112, kCellHigh = 128, kBelow = 18, kSmaller = 0.5; 
 constexpr double kRimWide = kRim * kTile;
 constexpr double kLargest = 5;    // of a tree, as its colour says it
 constexpr double kOver = 14;      // so far the land of the forest grows over the edge of the rooms, here more and there less
+constexpr float kInEarth = -0.72f;  // and what lies under one lacks so much of its light, which is 0.8 of all elsewhere
 
 float number(double value) { return static_cast<float>(value); }
 uint32_t part(double value) { return static_cast<uint32_t>(std::lround(std::clamp(value, 0.0, 1.0) * 255)); }
@@ -537,6 +538,31 @@ void Horizon::add_land(const RoomModels& rooms) {
                 for (size_t column = left; column <= right; column++) plot.low = std::min(plot.low, at(column, row).z), plot.high = std::max(plot.high, at(column, row).z);
             }
         }
+    }
+    // Below every room of the village there is earth, up to its rim. An eye inside of a hill that opens for it (Scene::put_cut) looks down into that, and not through the hill into
+    // the sky.
+    const auto index_of = [](const std::vector<double>& of, double line) { return static_cast<size_t>(std::lower_bound(of.begin(), of.end(), line) - of.begin()); };
+    for (const Room& room : rooms_) {
+        if (forest_) break;
+        constexpr double kUnder = static_cast<double>(kLowerFloor) - 12, kSunk = 5;  // Its sides end below the grass, or they were a dark line behind it.
+        const size_t before = corners.size(), left = index_of(columns, room.left), right = index_of(columns, room.right), top = index_of(rows, room.top), bottom = index_of(rows, room.bottom);
+        double high = kUnder;
+        const auto put = [&](double x, double y, double z, double across, double down) {
+            corners.push_back({number(x), number(y), number(z), packed((128 + 127 * across) / 255, (128 + 127 * down) / 255, 1, 0.15), kInEarth, 0});
+            high = std::max(high, z);
+        };
+        const auto side = [&](size_t column, size_t row, size_t next_column, size_t next_row, double across, double down) {
+            const double x = columns[column], y = rows[row], next_x = columns[next_column], next_y = rows[next_row];
+            if (away((x + next_x) / 2 - across, (y + next_y) / 2 - down) <= 0) return;  // The next room begins there.
+            put(x, y, at(column, row).z - kSunk, across, down);
+            put(next_x, next_y, at(next_column, next_row).z - kSunk, across, down);
+            put(next_x, next_y, kUnder, across, down);
+            put(x, y, kUnder, across, down);
+        };
+        put(room.left, room.top, kUnder, 0, 0), put(room.right, room.top, kUnder, 0, 0), put(room.right, room.bottom, kUnder, 0, 0), put(room.left, room.bottom, kUnder, 0, 0);
+        for (size_t column = left; column < right; column++) side(column, top, column + 1, top, 0, 1), side(column, bottom, column + 1, bottom, 0, -1);
+        for (size_t row = top; row < bottom; row++) side(left, row, left, row + 1, 1, 0), side(right, row, right, row + 1, -1, 0);
+        plots_.push_back({static_cast<uint32_t>(before / 4), static_cast<uint32_t>((corners.size() - before) / 4), {number(room.left), number(room.top), number(room.right), number(room.bottom)}, kUnder, high});
     }
     land_ = graphics_.add_mesh(corners.data(), corners.size() / 4);
 }

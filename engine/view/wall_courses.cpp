@@ -214,12 +214,17 @@ void WallCourses::build(const Run& run, int number, bool on_top, double from, do
     const double under = !next || (hangs(next->cut.shape) && !hangs(course.cut.shape)) ? 0 : hangs(next->cut.shape) ? kDeepShade : std::max(next->out - course.out, 0.0);
     double high = 1;
     for (int other = number; other < style.count && grows(style.courses[other].cut.shape); other++) high = style.courses[other].high;
+    // The next course covers a ledge if it stands out further than any two stones differ. What lies level on the wall is there once more with its top.
+    constexpr double kCovers = 0.4;
+    const bool covered = hidden_ && !on_top && course.cut.shape == StoneCut::kHewn && (under > kCovers || (!next && course.cut.seamless && course.low >= 1 && run.far > 0));
     if (run.is_unseen() && !on_top) add_ends(run, course, from, to, corners);
     if (!on_top) add_wedges(run, course, joints, {0, joints.seed, 0, 0, false, false, below, above, under, high, {}}, from, to, corners);
     int first = std::clamp(whole((from - joints.from) / joints.length + joints.shift) - 1, 0, joints.count - 1);
     while (first > 0 && joints.at(first) > from) first--;
     for (int stone = first; stone < joints.count && (stone == 0 || joints.at(stone) < to); stone++) {
-        Place place{stone, joints.seed, joints.at(stone) + joints.half(stone), joints.at(stone + 1) - joints.half(stone + 1), stone == 0, stone + 1 == joints.count, below, above, under, high, {}};
+        Place place{stone, joints.seed, joints.at(stone) + joints.half(stone), joints.at(stone + 1) - joints.half(stone + 1), stone == 0, stone + 1 == joints.count, below, above, under, high, {}, false};
+        // Where the wall ends in the open one looks in below what covers it.
+        place.covered = covered && !(place.first && run.first.kind == End::kUpright) && !(place.last && run.last.kind == End::kUpright);
         if (!place.last && place.to <= from) continue;
         // In a corner between two walls there is no room for a thorn, only for the shade of both.
         if (course.cut.shape == StoneCut::kThorn && ((place.first && run.first.kind == End::kInner) || (place.last && run.last.kind == End::kInner))) continue;
@@ -280,6 +285,7 @@ void WallCourses::add_stone(const Run& run, const WallCourse& course, const Plac
     Stone made = hangs(course.cut.shape) ? hang(run, course, place) : grows(course.cut.shape) ? grow(run, course, place) : shape(run, course, place, on_top, in_stone_);
     settle(made);
     bend(made, run, place);
+    if (place.covered) made.hidden = course.high >= 1 ? kLedge : kBack;
     made.lit = lit(course, place);
     if (on_top && in_stone_ && run.part != WallPart::kLow) made.lit = kOnEdge + 0.3 * (made.lit - 0.855), made.shown = light_in_stone(grid_.wall_kind);
     // The drift above the sandstone roll shades its top along the side walls. Light from a gap can still fall on it.
@@ -547,6 +553,7 @@ void WallCourses::put(const Run& run, const Stone& stone, double from, double to
         if (!stone.rows[row]) continue;
         const int lines[2] = {below, row};
         below = row;
+        std::vector<Corner>& those = hidden_ && row == stone.hidden ? *hidden_ : corners;
         for (int left = 0, column = 1; column < kColumns && lines[0] < kRows; column++) {
             if (!stone.columns[column]) continue;
             const Node (&first)[kRows] = stone.nodes[left], (&second)[kRows] = stone.nodes[column];
@@ -583,7 +590,7 @@ void WallCourses::put(const Run& run, const Stone& stone, double from, double to
                 const bool is_line = is_edge && stone.has_line;
                 if (!is_line) node.open *= stone.shown;
                 else if (run.part == WallPart::kLow) node.open *= kToUs;
-                corners.push_back(corner(run, colour, is_line ? kOnEdge : stone.lit, node, plain));
+                those.push_back(corner(run, colour, is_line ? kOnEdge : stone.lit, node, plain));
             }
         }
     }

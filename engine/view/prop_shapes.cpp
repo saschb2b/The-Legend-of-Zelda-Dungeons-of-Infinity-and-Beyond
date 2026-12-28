@@ -234,17 +234,19 @@ void PropBuilder::add_hedge(const Tile& tile) {
     if (house && AllAround::is_on() && rows.last - tile.row <= 2 && HouseDoor::above(props_, tile.column, rows.last)) hedge.open[HedgeTile::kSouth] = tile.row != rows.last;
     Plant plant = leaves_ ? grow_hedge(hedge) : grow_hedge_net(hedge);
     hedge.open[HedgeTile::kSouth] = south;  // the snow still lies in one piece
-    if (house && AllAround::is_on()) {
-        // The side wall sits in from the edge of its tile. Draw the last sprays in against it.
+    // The side wall sits in from the edge of its tile. The last sprays and their snow turn in together.
+    const auto fit_eaves = [&](std::vector<Corner>& corners) {
+        if (!house || !AllAround::is_on()) return;
         for (const auto side : {HedgeTile::kEast, HedgeTile::kWest}) {
             if (!hedge.open[side]) continue;
             const double edge = side == HedgeTile::kWest ? x : x + kTile, in = side == HedgeTile::kWest ? 1 : -1;
-            for (Corner& leaf : plant.crown) {
-                const double across = (leaf.x - edge) * in;
-                if (across < kTile) leaf.x += static_cast<float>(in * 0.46 * (kTile - across));
+            for (Corner& corner : corners) {
+                const double across = (corner.x - edge) * in;
+                if (across < kTile) corner.x += static_cast<float>(in * 0.46 * (kTile - across));
             }
         }
-    }
+    };
+    fit_eaves(plant.crown);
     if (!leaves_) props_.plants |= only(kHedgePicture);
     const auto put = [&](Turn turn, const std::vector<Corner>& part) {
         std::vector<Corner> corners;
@@ -255,7 +257,8 @@ void PropBuilder::add_hedge(const Tile& tile) {
     put(kBodyTurn, plant.crown);
     if (props_.snows) {
         // It comes after these leaves and the next ones to the south, whose edge it hides.
-        const std::vector<Corner> blanket = cover_hedge(hedge, fine_);
+        std::vector<Corner> blanket = cover_hedge(hedge, fine_);
+        fit_eaves(blanket);
         const int last = order + (tile.is_over || hedge.open[HedgeTile::kSouth] ? 0 : 1);
         keep({tile.group, last + Props::begins_with_bodies(props_.y + last * kTile), kRoofTurn, y, x}, blanket.data(), blanket.size());
     }
