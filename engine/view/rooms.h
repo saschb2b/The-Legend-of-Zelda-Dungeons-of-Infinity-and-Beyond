@@ -231,6 +231,7 @@ public:
     bool find_flames(const RoomModel& room, double x, double y, Vector& between) const;
     // How much of the top edge of a room is a wall, as far as a picture shows it that starts at this place.
     static double closed(const RoomModel& room, double x);
+    static double rim(const RoomModel& room) { return std::clamp(closed(room, room.left) * 2 - 0.5, 0.0, 1.0); }
 
     // --- The tile maps -----------------------------------------------------------------------------------------------
     const TileSet* tile_set() const {

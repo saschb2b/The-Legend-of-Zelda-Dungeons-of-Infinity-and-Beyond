@@ -38,7 +38,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       scene_(drawing.graphics, shaders_, rooms_), workshop_(shaders_, rooms_, scene_.plants(), scene_.shades(), scene_.returned(), scene_.skins(), scene_.near_ground()), remembered_(drawing.graphics, rooms_), broken_(rooms_),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), sides_(world.game),
       horizon_(drawing, shaders_, find_sprite(world.game, "sNovaPlace_Far")), wanted_(world.memory.names.number("NovaHDView")),
-      wanted_quality_(world.memory.names.number("NovaHDQuality")), wanted_eye_(world.memory.names.number("NovaCamera")), blur_(world.memory.names.number("NovaHDBlur")),
+      wanted_quality_(world.memory.names.number("NovaHDQuality")), wanted_eye_(world.memory.names.number("NovaCamera")), motion_(world.memory.names.number("NovaRoomMotion")), blur_(world.memory.names.number("NovaHDBlur")),
       room_(world.memory.names.number("CurrentRoomIndex")), camera_x_(world.memory.names.number("X")),
       camera_y_(world.memory.names.number("Y")), passes_(world.memory.names.number("RoomTransition")),
       end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), frame_(world.memory.names.number("NovaFrame")),
@@ -346,9 +346,13 @@ bool HdView::begin_view() {
     else scene_.begin(x, y, passed_);
     if (link) look_ahead(*link, before);
     // The view begins at the upper edge of a wall. The more of a room's end is open, the less it is lifted there.
-    const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
-    const double rim = here ? closed * std::clamp(1 - (y - here->top - 16) / 48, 0.0, 1.0) : 0;
-    scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
+    if (here && fixed_rooms() && !here->place.is_outdoors) {
+        scene_.camera.aim(RoomModels::rim(*here));
+    } else {
+        const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
+        const double rim = here ? closed * std::clamp(1 - (y - here->top - 16) / 48, 0.0, 1.0) : 0;
+        scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
+    }
     staging_.shows_around = goes_on();
     staging_.lean = from_behind_ && before.is_around() ? SolidThings::leaning(before) : Staging::kLean;
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
