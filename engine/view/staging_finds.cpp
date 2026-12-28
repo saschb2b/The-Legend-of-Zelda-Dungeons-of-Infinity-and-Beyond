@@ -163,6 +163,7 @@ void Staging::find_something() {
     find_.there.go(item != nullptr, 22, is_told ? 300 : 46);
     if (is_told) find_.there.part = std::max(find_.there.part, 0.62f);
     show_chest(item != nullptr);
+    let_cold_out();
     if (find_.there.part > 0) show_find(item != nullptr, opens || is_told);
 }
 
@@ -214,8 +215,7 @@ void Staging::show_chest(bool is_full) {
     sparks_.add(mote);
 }
 
-// Nobody calls it yet (find_something, after show_chest): the flow gets it, but none of it is to be seen in the picture.
-// Whoever wants a calm picture (Options > Display > Smooth motion: Off) has none of it.
+// Cold air wells out of a large one. Whoever wants a calm picture (Options > Display > Smooth motion: Off) has none of it.
 void Staging::let_cold_out() {
     if (!chest_.instance || !chest_.stands || chest_.opened > kColdEnds || !moves_smoothly()) return;
     Pour cold = cold_from(kChestTable[chest_.kind], chest_.opened, chest_.at.x, chest_.front);

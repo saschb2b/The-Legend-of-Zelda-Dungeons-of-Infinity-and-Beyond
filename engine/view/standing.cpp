@@ -299,6 +299,7 @@ void Standing::draw_shades(const Frame& frame) {
         if (stand.is_painted() || stand.blinks || stand.type->kind == ThingType::kCover || !stand.form || stand.cell.width <= 0 || frame.bodies.grows(stand)) continue;
         if (!thins_ || (thins_->of(stand) <= 0 && !thins_->is_beside(static_cast<size_t>(&stand - frame.stands.data())))) draw_body(frame, stand, SolidThings::kSoft);
     }
+    if (broken_.has_glass()) broken_.start(), draw_broken(frame, std::numeric_limits<double>::infinity(), true);
     say(1);
     thins_ = nullptr;
     // The ground around a trunk stays when the tree goes.
@@ -367,7 +368,8 @@ void Standing::draw_on_walls(const Frame& frame) {
 // room goes out with it: the next room would cut that off along a line. Only the pale ledge that goes down the ends of the walls stays, as the edge of the room does.
 void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
     const bool masses = what == kMasses, lies = what == kLyingThere;
-    const double eye = frame.camera.leaning().between(static_cast<double>(frame.camera.eye().x));
+    const TiltedCamera::Way over = frame.camera.eye();
+    const UpperStorey::Eye eye(frame.camera.leaning(), static_cast<double>(over.x), static_cast<double>(over.y), static_cast<double>(over.z));
     rooms_.each([&](const RoomModel& room) {
         const UpperStorey& storey = room.storey;
         const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;
@@ -591,6 +593,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     look.put_lean(what == kPlants && AllAround::is_on());
     look.put_scenery();
     if (what == kScenery) put_weathercock(frame);
+    else if (what == kBodies || what == kStoreys) put(graphics_, "Vane", {0, 0, 0, 0});
     if (frame.kinds && what == kScenery) frame.kinds->put_scenery(frame.camera, rooms_);
     put(graphics_, "Rain", frame.lighting.rain() ? 1.0f : 0.0f);
     constexpr float kLeast = 0.05f;  // Nobody gets lost in the dark.
@@ -605,7 +608,7 @@ void Standing::prepare(const Frame& frame, Using what) {
 void Standing::put_weathercock(const Frame& frame) {
     const Props::Pole* pole = nullptr;
     rooms_.each([&](const RoomModel& room) { if (room.props.pole.there) pole = &room.props.pole; });
-    if (!pole) return;
+    if (!pole) return put(graphics_, "Vane", {0, 0, 0, 0});
     const float x = static_cast<float>(pole->x), y = static_cast<float>(pole->y);
     const Weathercock::Turn turn = Weathercock::turn(x, y, frame.time);
     put(graphics_, "Vane", {x, y, turn.bird, turn.wheel});
@@ -931,10 +934,11 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     if (stand.instance && stand.instance == frame.stage.comes.thing) draw_light_on(frame, stand, flat);
 }
 
-// Pieces of clay, which are in the light of their place like scenery and show the pictures of the pots that they were.
-void Standing::draw_broken(const Frame& frame, double until) {
+// Pieces of clay and bone, which are in the light of their place like scenery and show the pictures of what they were.
+void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
     constexpr float kOwn = 1.2f;  // as the whole ones (thing_types.cpp)
     while (const BrokenDrawing::Run* const run = broken_.take(until)) {
+        if (only_glass && !run->has_glass) continue;
         use(frame, kBodies);
         const Look look(graphics_, shaders_, frame);
         const Lighting::Room& room = frame.lighting.room(run->room->index);
@@ -947,7 +951,7 @@ void Standing::draw_broken(const Frame& frame, double until) {
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
-        broken_.draw(*run, frame.bodies.pots().put(frame.density));
+        broken_.draw(*run, frame.bodies.pots(), look.picture(Props::kBodies), shaders_.have_all(), frame.density);
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();
     }

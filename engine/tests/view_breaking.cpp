@@ -1,9 +1,9 @@
-// Whether what is left of a pot lies where it may in the rooms of the game (view/broken_things.h).
+// Whether what is left of a pot or a golden skull lies where it may in the rooms of the game (view/broken_things.h).
 //
-//   test_view_breaking REFERENCE FOLDER [FLOOR ...]
+//   test_view_breaking REFERENCE FOLDER [FLOOR[@MONTH-DAY] ...]
 //
-// REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through every room of these floors, of all that have pots if none
-// is named. In each of them all pots break at once or every second one, in each of the ways that there are, and nobody but the view gets to know that. After a second and a half
+// REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through every room of these floors, of all that have pots or skulls if none
+// is named, of two at the end of October, when pumpkins stand in their place, and of two on the 25th of December, when globes of glass do. In each of them all of these break at once or every second one, in each of the ways that there are, and nobody but the view gets to know that. After a second and a half
 // all pieces lie still, and none of them in a wall, over a hole or in water, on a stair, in a door or in something that stands there. None is half hidden by a plate that
 // it lies on. Hardly any reaches into a wall or a pot that still stands, lies in the crack between two plates or on what was in the pot: a few find no better place.
 // Whoever stands in that room hears some of them land. It also says how long the longest step took.
@@ -20,24 +20,26 @@
 #include "library_engine.h"
 #include "script/native_code.h"
 #include "system/real_files.h"
+#include "view/body_cuts.h"
 #include "view/broken_things.h"
-#include "view/pots.h"
 #include "view/solid_things.h"
 
 using namespace beyond;
 
 namespace {
 
-constexpr int kFloors[] = {1, 2, 3, 5, 6, 8, 9};            // that have clay pots
+constexpr const char* kFloors[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "11", "3@10-28", "7@10-28", "3@12-25", "7@12-25"};  // Skulls are on 4, 7 and 11, and clay pots on the others.
 constexpr int64_t kFirst = 400, kEach = 24, kSettled = 20;  // steps: where the way through the rooms begins, those in each, and after so many it looks
 constexpr int kRooms = 40;                                  // of a floor at most
 constexpr int kRests = Breakage::kLongest + 20, kLong = Breakage::kLongest + 70;  // Then all of them have come to rest, and what has to go aside once more has done that.
 
 struct Findings {
-    int rooms = 0, pots = 0, pieces = 0, restless = 0, near = 0;
+    int rooms = 0, pots = 0, skulls = 0, pumpkins = 0, globes = 0, pieces = 0, restless = 0, near = 0;
+    int sunk = 0, wettest = 0;  // pieces that fell into water or lava, and the most of one room
+    std::string wettest_where;
     enum Wrong { kWall, kReaches, kHole, kStair, kDoor, kThing, kCrack, kCovered, kOnTreasure, kWrongs };
     int wrong[kWrongs] = {};
-    std::string where[kWrongs], restless_where;
+    std::string where[kWrongs], restless_where, near_where;
     int fewest = 1000, many = 0, wild = 0;  // So often one hears the pieces of a pot at least and at most, and so often one of them right after another, or as no sound at all.
     double longest = 0;        // microseconds of a step,
     int most = 0, which = 0;   // the pots that broke before it, and how many steps before
@@ -68,11 +70,17 @@ double plate_at(const RoomModel& room, bool is_low, double x, double y, bool who
 // Where a pot stands there is none, whatever the room says.
 bool has_wall(const RoomModels& rooms, const RoomModel& room, const FlyingShard& piece, double x, double y) { return rooms.is_wall(x, y) && plate_at(room, piece.is_low, x, y, true) == 0; }
 
+bool breaks(const Stand& stand) {
+    Breaks what = Breaks::kClayPot;
+    int which = 0;
+    return stand.breaks(what, which);
+}
+
 // Whether one of the pots that still stand has this place on the floor
 bool has_pot(const std::vector<Stand>& others, bool is_low, double x, double y) {
     constexpr double kRound = 4.9, kBefore = 3.9;  // half of its width as low as a piece is, because it bulges over that, and so much its middle is before its foot
     return std::any_of(others.begin(), others.end(), [&](const Stand& stand) {
-        return stand.pot && stand.low == is_low && std::hypot(x - stand.middle - stand.spot.aside, y - stand.spot.y + kBefore) < kRound;
+        return breaks(stand) && stand.low == is_low && std::hypot(x - stand.middle - stand.spot.aside, y - stand.spot.y + kBefore) < kRound;
     });
 }
 
@@ -186,14 +194,20 @@ void Tour::break_all(Findings& all) const {
     std::vector<Stand> others, whole;  // whole: and every second pot
     std::vector<BrokenPot> pots, half;
     for (const Stand& stand : parts.stands) {
-        if (!stand.pot || pots.size() % 2) whole.push_back(stand);
-        if (!stand.pot) {
+        Breaks what = Breaks::kClayPot;
+        int which = 0;
+        const bool is_whole = !stand.breaks(what, which);
+        if (is_whole || pots.size() % 2) whole.push_back(stand);
+        if (is_whole) {
             others.push_back(stand);
             continue;
         }
         BrokenPot& pot = pots.emplace_back();
-        pot.form = *stand.pot;
-        pot.foot = SolidThings::seen_at(stand, parts.scene.camera) + Vector{kPotX, kPotY, 0};
+        const Vector middle = turning_point(what, which);
+        pot.what = what, pot.which = which, pot.middle = middle.z;
+        if (what == Breaks::kClayPot) pot.form = *stand.pot;
+        all.skulls += what == Breaks::kSkull, all.pumpkins += what == Breaks::kPumpkin, all.globes += what == Breaks::kGlobe;
+        pot.foot = SolidThings::seen_at(stand, parts.scene.camera) + Vector{middle.x, middle.y, 0};
         pot.floor = stand.spot.z;
         pot.is_low = stand.low;
         pot.order = stand.spot.order;
@@ -221,6 +235,7 @@ void Tour::break_all(Findings& all) const {
     all.rooms++;
     all.pots += static_cast<int>(pots.size());
     const std::string there = name + ":" + std::to_string(here->index);
+    int sunk = 0;
     for (const PotBlow::Kind kind : {PotBlow::kStruck, PotBlow::kDropped, PotBlow::kThrown, PotBlow::kBlown}) {
         for (size_t i = 0; i < pots.size(); i++) {
             const double way = 0.7 + 2.4 * static_cast<double>(i) + kind;
@@ -245,6 +260,7 @@ void Tour::break_all(Findings& all) const {
                     const double before = now();
                     things.step({}, {}, {}, stands, 1);
                     took[static_cast<size_t>(i)] = std::min(took[static_cast<size_t>(i)], now() - before);
+                    if (again == 0) sunk += static_cast<int>(things.sunk().size());
                     if (again == 0 && i == kRests) find_restless(all, things, there);
                 }
                 if (again == 0) look(all, things, is_all ? others : whole, is_all ? treasures : std::vector<Stand>{}, there);
@@ -253,6 +269,8 @@ void Tour::break_all(Findings& all) const {
             if (fine && *longest > all.longest) all.longest = *longest, all.most = static_cast<int>(pots.size()), all.which = static_cast<int>(longest - took.begin()) + 1;
         }
     }
+    all.sunk += sunk;
+    if (sunk > all.wettest) all.wettest = sunk, all.wettest_where = there;
 }
 
 // He stands there, but on the other floor, so his feet do not meet them.
@@ -261,14 +279,17 @@ void Tour::listen(Findings& all, const BrokenPot& pot, const std::vector<Stand>&
     const RoomModel* const room = rooms.room_at(pot.foot.x, pot.foot.y);
     BrokenThings things(rooms);
     int count = 0, last = -kLong;
+    const float high = pot.what == Breaks::kGlobe ? 1.55f : 1;  // Glass sounds higher.
     for (int i = 0; i < kLong; i++) {
         things.step(i == 0 ? std::vector<BrokenPot>{pot} : std::vector<BrokenPot>{}, {}, {{room ? room->index : -1, !pot.is_low, pot.foot.x, pot.foot.y}}, others, 1);
         BrokenThings::Clink clink;
         if (!things.hear(clink)) continue;
-        all.wild += i - last < 2 || clink.which < 0 || clink.which > BrokenThings::Clink::kChip || clink.loud <= 0 || clink.loud > 1 || std::fabs(clink.pitch - 1) > 0.1f;
+        all.wild += i - last < 2 || clink.which < 0 || clink.which > BrokenThings::Clink::kChip || clink.loud <= 0 || clink.loud > 1 || std::fabs(clink.pitch / high - 1) > 0.1f;
         count++, last = i;
     }
-    all.fewest = std::min(all.fewest, count), all.many = std::max(all.many, count);
+    // Nobody hears flesh.
+    if (pot.what == Breaks::kPumpkin) all.wild += count;
+    else all.fewest = std::min(all.fewest, count), all.many = std::max(all.many, count);
 }
 
 void Tour::find_restless(Findings& all, const BrokenThings& things, const std::string& there) {
@@ -305,7 +326,7 @@ void Tour::look(Findings& all, const BrokenThings& things, const std::vector<Sta
             for (const Stand& item : treasures) {
                 const double up = item.spot.y - y;
                 const bool is_near = std::hypot(x - item.middle, up) < Breakage::kFree, is_behind = std::fabs(x - item.middle) < kHalf && up > 0 && up < kUpright;
-                all.near += is_near;
+                if (is_near) all.near++, all.near_where = there + " at " + std::to_string(static_cast<int>(x)) + ", " + std::to_string(static_cast<int>(y));
                 if (is_near || is_behind) tell(Findings::kOnTreasure, piece.order >= item.spot.order + kTurn);
             }
             tell(Findings::kHole, !rooms.has_floor(x, y) || rooms.has_liquid(x, y));
@@ -330,17 +351,19 @@ void Tour::finish() {
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (count < 3) return printf("test_view_breaking REFERENCE FOLDER [FLOOR ...]\n"), 0;
+    if (count < 3) return printf("test_view_breaking REFERENCE FOLDER [FLOOR[@MONTH-DAY] ...]\n"), 0;
     if (!test::open_context(640, 480, false, false)) return 1;
-    std::vector<int> floors;
-    for (int i = 3; i < count; i++) floors.push_back(std::atoi(arguments[i]));
+    std::vector<std::string> floors(arguments + 3, arguments + count);
     if (floors.empty()) floors.assign(std::begin(kFloors), std::end(kFloors));
     Findings all;
-    for (const int floor : floors) {
-        std::string commands = "2 play 0\n16 floor " + std::to_string(floor) + "\n300 safe\n";
+    for (const std::string& floor : floors) {
+        const size_t at = floor.find('@');
+        std::string day = at == floor.npos ? "5 10" : floor.substr(at + 1);
+        std::replace(day.begin(), day.end(), '-', ' ');
+        std::string commands = "1 day " + day + "\n2 play 0\n16 floor " + floor.substr(0, at) + "\n300 safe\n";
         for (int room = 0; room < kRooms; room++) commands += std::to_string(kFirst + room * kEach) + " room " + std::to_string(room) + "\n";
         Tour tour;
-        tour.name = std::to_string(floor);
+        tour.name = floor;
         if (!tour.start(arguments[1], arguments[2], commands)) return 1;
         tour.walk(all);
         tour.finish();
@@ -350,11 +373,13 @@ int main(int count, char** arguments) {
         const bool is_small = i == Findings::kReaches || i == Findings::kCrack || i == Findings::kOnTreasure;
         check(all.wrong[i] <= (is_small ? all.pieces / 1000 : 0), std::to_string(all.wrong[i]) + " of " + std::to_string(all.pieces) + " pieces lie " + kWhere[i] + ", the last one on " + all.where[i]);
     }
-    check(all.near <= all.pieces / 500, std::to_string(all.near) + " lie nearer to that than they may");
+    // One sees what was in them all the same. The pieces of a skull or a pumpkin are larger, and where seven in a row break at once some of them have no other place.
+    check(all.near <= all.pieces / (all.pots > all.skulls + all.pumpkins + all.globes ? 500 : 300), std::to_string(all.near) + " lie nearer to that than they may, the last one on " + all.near_where);
     check(all.restless == 0, std::to_string(all.restless) + " have not come to rest, the last one on " + all.restless_where);
     check(all.pots > 0, "there are pots");
     check(all.fewest > 1 && all.many < 20 && all.wild == 0, "one hears a pot's pieces land " + std::to_string(all.fewest) + " to " + std::to_string(all.many) + " times, " + std::to_string(all.wild) + " of them wrong");
-    printf("%d pots in %d rooms, %d pieces. The longest step took %.0f us, the %dth after %d pots broke.\n", all.pots, all.rooms, all.pieces, all.longest, all.which, all.most);
+    printf("%d pots, %d skulls, %d pumpkins and %d globes in %d rooms, %d pieces. The longest step took %.0f us, the %dth after %d of them broke. %d sank, most of them (%d) on %s.\n", all.pots - all.skulls - all.pumpkins - all.globes, all.skulls, all.pumpkins, all.globes,
+           all.rooms, all.pieces, all.longest, all.which, all.most, all.sunk, all.wettest, all.wettest_where.c_str());
     test::close_context();
     return result();
 }

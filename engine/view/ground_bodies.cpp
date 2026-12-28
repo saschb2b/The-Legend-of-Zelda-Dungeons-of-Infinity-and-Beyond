@@ -6,6 +6,8 @@
 
 #include "view/chance.h"
 #include "view/ground_edges.h"
+#include "view/ground_fields.h"
+#include "view/ground_soft.h"
 
 namespace beyond {
 
@@ -44,6 +46,7 @@ GroundBodies::GroundBodies(const GroundPlan& ground, const Grit& grit, const Hei
       noise_(kField, kField, kSeed + ground.whole), outline_(grit, stands, footing, full), layer_(ground), nodes_(static_cast<size_t>(columns_ * rows_)), is_earth_(nodes_.size()), is_foot_(nodes_.size()), is_covered_(nodes_.size()), is_hidden_(nodes_.size()),
       high_(nodes_.size()), looks_(nodes_.size()), open_(nodes_.size(), 1.0f) {
     for (const Rectangle& place : footing.lying) keep_low(place);
+    for (const Rectangle& place : footing.timbers) made_.near.timbers.push_back({place.left - stands.x, place.top - stands.y, place.right - stands.x, place.bottom - stands.y});
     GroundCast& cast = made_.cast;
     cast.x = stands.x, cast.y = stands.y, cast.floor = stands.floor, cast.snows = !ground.snow.empty();
     cast.width = ground.width(), cast.height = ground.height(), cast.left = ground.left, cast.top = ground.top, cast.whole = ground.whole;
@@ -132,6 +135,7 @@ bool GroundBodies::step() {
         case kSides: return over(static_cast<int>(footing_.standing.size()), kLeaning, [&](int number) { lean_on(footing_.standing[static_cast<size_t>(number)]); });
         case kRims: return over(rows_, rows_of(1000, columns_), [&](int row) { raise(row); });
         case kStones: return over(static_cast<int>(slabs_.size()), kLaid, [&](int number) { add_stone(static_cast<size_t>(number)); });
+        case kPainted: return over(static_cast<int>(static_cast<float>(ground_.height()) / EarthPebble::kSquare), 20, [&](int row) { find_pebbles(row); });
         case kPebbles: return over(static_cast<int>(pebbles_.size()), kLaid, [&](int number) { add_pebble(pebbles_[static_cast<size_t>(number)]); });
         case kForm: return over(made_.cast.wide_rows, rows_of(2000, made_.cast.wide_columns), [&](int row) { lie_on_form(row); });
         case kCrumbs: return over(ground_.height() / Crumb::kStep, rows_of(300, ground_.width() / Crumb::kStep), [&](int row) {
@@ -179,6 +183,18 @@ float GroundBodies::snow_at(float x, float y) const {
     return (snow_[node(column, row)] * (1 - part) + snow_[node(column + 1, row)] * part) * (1 - below) + (snow_[node(column, row + 1)] * (1 - part) + snow_[node(column + 1, row + 1)] * part) * below;
 }
 
+// Whether something flat lies there. The end of a rib or the lower lip of a boulder is as low as a slab, but only a line, and earth lies against it as against the rest.
+bool GroundBodies::is_slab_at(int x, int y) const {
+    const auto is_low = [&](int at_x, int at_y) {
+        const int rise = outline_.rise_at(at_x, at_y);
+        return rise > 0 && rise <= StoneOutline::kHigh && !(rise & HeightMap::kHasFloor);
+    };
+    if (!is_low(x, y)) return false;
+    int low = 0;
+    for (int i = 0; i < 9; i++) low += is_low(x + i % 3 - 1, y + i / 3 - 1);
+    return low >= 4;
+}
+
 // Which nodes of this row are ground, and at which of them something stands
 void GroundBodies::stand_at(int row) {
     if (row == 0) {
@@ -201,13 +217,12 @@ void GroundBodies::stand_at(int row) {
         for (int i = 0; i < 4; i++) {
             const int at_x = x - i % 2, at_y = y - i / 2;
             const uint8_t kind = ground_.ground(std::clamp(at_x, 0, ground_.width() - 1), std::clamp(at_y, 0, ground_.height() - 1));
-            is_earth = is_earth && (is_body(ground_, kind) || (is_deep && kind != GroundStyle::kNothing));
+            is_earth = is_earth && (is_body(ground_, kind) || (is_deep && kind != GroundStyle::kNothing) || is_timber(kind));
             const int rise = outline_.rise_at(at_x, at_y);
             standing += rise > StoneOutline::kHigh && !(rise & HeightMap::kHasFloor), hidden += rise > StoneOutline::kHigh && !(rise & HeightMap::kIsCrown);
             // Somebody has laid something on the earth, slabs for example. What lies between two of them is as low as they are.
             for (const int off : {0, 2}) {
-                const int lies = outline_.rise_at(i % 2 ? at_x - off : at_x + off, i / 2 ? at_y - off : at_y + off);
-                if (lies > 0 && lies <= StoneOutline::kHigh && !(lies & HeightMap::kHasFloor)) is_covered_[node(column, row)] = 1;
+                if (is_slab_at(i % 2 ? at_x - off : at_x + off, i / 2 ? at_y - off : at_y + off)) is_covered_[node(column, row)] = 1;
             }
         }
         const size_t at = node(column, row);
@@ -268,6 +283,17 @@ float GroundBodies::highest_at(float x, float y, float& outside) const {
     return highest;
 }
 
+// The wind has blown sand or snow against whatever stands there, and what is too steep runs down again. So it lies in one soft drift, also around the ribs of a skeleton.
+float GroundBodies::drift_at(int column, int row, float wide) const {
+    static constexpr float kOf[] = {0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f};
+    float all = 0;
+    for (int i = 0; i < 25; i++) {
+        const size_t at = node(std::clamp(column + i % 5 - 2, 0, columns_ - 1), std::clamp(row + i / 5 - 2, 0, rows_ - 1));
+        all += kOf[i % 5] * kOf[i / 5] * soft(wide, 0, std::max(-to_foot_[at], 0.0f));
+    }
+    return all;
+}
+
 // How high it is at a node, how high it looks there, and how much light from above gets there
 float GroundBodies::earth_at(int column, int row, float& looks, float& open) {
     const float x = static_cast<float>(column * cell_), y = static_cast<float>(row * cell_);
@@ -283,7 +309,9 @@ float GroundBodies::earth_at(int column, int row, float& looks, float& open) {
     if (to_border_[at] <= 0) return kBelow;
     const float walked = use_->walked()[use_->node(x, y)];
     const uint8_t kind = ground_.ground(std::min(column * cell_, ground_.width() - 1), std::min(row * cell_, ground_.height() - 1));
-    const float heaps = style_of(kind).near.heaps, lumps = style_of(kind).sort == GroundStyle::kSand ? 0.25f : 1.0f;  // Sand has none.
+    const bool is_sand = style_of(kind).sort == GroundStyle::kSand;
+    const bool drifts = is_sand || !snow_.empty();
+    const float heaps = style_of(kind).near.heaps, lumps = is_sand ? 0.25f : 1.0f;  // Sand has none.
     // Rain and feet have made it uneven, and feet have trodden it flat again where everybody walks.
     const float broad = noise(x, y, 21, 0) * 2 - 1, close = lumps * (noise(x, y, 8.5f, 1) * 2 - 1), small = lumps * (noise(x, y, 4.3f, 2) * 2 - 1);
     // Where another one begins they grow into each other. Beside a stone they must not, or bits of that would lie about, and what is painted elsewhere stays whole.
@@ -305,14 +333,22 @@ float GroundBodies::earth_at(int column, int row, float& looks, float& open) {
     }
     // Rain has washed it against whatever stands there. Whoever goes in and out keeps it low.
     if (const float far = std::max(-to_foot_[at], 0.0f); far < kFurthest - 1) {
-        const float much = 0.85f + 1.25f * noise(x, y, 7, 4), wide = 2.6f + 3.4f * noise(x, y, 11, 5);
+        const float more = noise(x, y, 7, 4), further = noise(x, y, 11, 5);
+        const float beside = drifts ? (0.45f + 0.65f * more) * drift_at(column, row, 5 + 2 * further) : (0.85f + 1.25f * more) * soft(2.6f + 3.4f * further, 0, far);
         // The room beside this one does not know of it, so on the line between them there is none.
         const float inland = soft(0, 10, std::min({x, y, static_cast<float>(ground_.width()) - x, static_cast<float>(ground_.height()) - y}));
-        high += inland * much * (1 - 0.85f * walked) * soft(wide, 0, far) * std::max(1 - std::max(here.inside, 0.0f), 0.0f);
+        high += inland * beside * (1 - 0.85f * walked) * std::max(1 - std::max(here.inside, 0.0f), 0.0f);
         high = std::min(high, outside);
         open *= 1 - 0.45f * std::exp(-far / 2.0f);
     }
     if (is_covered_[at]) high = std::min(high, kUnder);
+    // Below the timbers of a kerb it goes on. It lies against their sides, and never over their edge.
+    if (!footing_.timbers.empty()) {
+        constexpr float kBelowThem = 0.85f, kBesideThem = 1.1f;
+        const auto is_at = [&](int across, int down) { return is_timber(ground_.ground(column * cell_ + across, row * cell_ + down)); };
+        if (is_at(0, 0)) high = std::min(high, kBelowThem);
+        else if (is_at(-cell_, 0) || is_at(cell_, 0) || is_at(0, -cell_) || is_at(0, cell_)) high = std::min(high, kBesideThem);
+    }
     looks = high * soft(0, 4, to_border_[at]) + kBelow * soft(2, 0, to_border_[at]);
     const float earth = std::max(std::min(looks, highest), lowest_at(at));
     if (snow_.empty()) return earth;
@@ -452,7 +488,7 @@ void GroundBodies::add_stone(size_t number) {
     outline_.find(stone, rings, far);
     for (int i = 0; i < rays; i++) cast.rays.push_back(static_cast<uint16_t>(far[i] * GroundCast::kFar));
     cast.find_rings(stone, cast.rays.data() + stone.rays, rings);
-    if (is_buried(stone, rings)) {
+    if (is_buried(stone, rings) || is_snowed(slab, x, y)) {
         stone.is_buried = true, is_buried_[number] = 1;
         return cast.stones.push_back(stone);
     }
@@ -471,13 +507,56 @@ bool GroundBodies::is_buried(const GroundCast::Stone& stone, const GroundCast::R
     return !snow_.empty() && is_below(rings.middle) && std::all_of(top, top + stone.count, is_below);
 }
 
+// On a single stone in the earth the painter lays as much snow as beside it (GroundSnow::lay). So all of it is white, however far it stands out of that.
+bool GroundBodies::is_snowed(const Slab& slab, float x, float y) const {
+    constexpr float kWhite = 0.09f;
+    if (snow_.empty()) return false;
+    const uint8_t kind = ground_.ground(std::clamp(static_cast<int>(x), 0, ground_.width() - 1), std::clamp(static_cast<int>(y), 0, ground_.height() - 1));
+    const GroundStyle& around = style_of(kind);
+    return kind != GroundStyle::kNothing && kind != slab.ground && !GroundFields::is_paved(around) && snow_at(x, y) - SnowCover::walked_at(around) > kWhite;
+}
+
+// How often the painter lays a pebble into the earth there (often_outdoors), as far as one needs to know it
+float GroundBodies::often_there(float x, float y) const {
+    constexpr int kWays = 8;
+    const auto is_path = [&](float at_x, float at_y) {
+        const GroundStyle& style = style_of(ground_.ground(std::clamp(static_cast<int>(at_x), 0, ground_.width() - 1), std::clamp(static_cast<int>(at_y), 0, ground_.height() - 1)));
+        return style.outdoors && style.sort == GroundStyle::kPath;
+    };
+    float path = is_path(x, y) ? 5.0f : -kFurthest * 2;
+    for (float far = 2; path < 0 && far < -path; far += 3) {
+        for (int way = 0; way < kWays && path < -far; way++) path = is_path(x + far * std::cos(0.785f * static_cast<float>(way)), y + far * std::sin(0.785f * static_cast<float>(way))) ? -far : path;
+    }
+    return often_outdoors(path, blotch_[use_->node(x, y)]);
+}
+
+// The larger pebbles that are painted there (pebble_in). From close by they would only be grey spots.
+void GroundBodies::find_pebbles(int row) {
+    constexpr float kSnowed = 0.10f;
+    if (row == 0) blotch_ = GroundFields::find_blotch(ground_, *use_);
+    for (int column = 0; column < static_cast<int>(static_cast<float>(ground_.width()) / EarthPebble::kSquare); column++) {
+        const EarthPebble pebble = pebble_in(column, row, EarthPebble::kMost);
+        if (pebble.wide < GroundForm::Pebble::kLeast || !style_of(ground_.ground(static_cast<int>(pebble.x), static_cast<int>(pebble.y))).outdoors) continue;
+        const size_t at = node(static_cast<int>(pebble.x / static_cast<float>(cell_) + 0.5f), static_cast<int>(pebble.y / static_cast<float>(cell_) + 0.5f));
+        if (nodes_[at].inside > -pebble.wide || to_border_[at] < pebble.wide || to_foot_[at] > -pebble.wide || is_covered_[at] || (!snow_.empty() && snow_[at] > kSnowed)) continue;
+        if (pebble_in(column, row, often_there(pebble.x, pebble.y)).wide > 0) pebbles_.push_back({pebble.x, pebble.y, pebble.wide});
+    }
+}
+
 // One that lies loose on a path, round all over. Its picture lies flat there (Planter::add_pebble), and for an eye close to it that would be a hole.
 void GroundBodies::add_pebble(const GroundForm::Pebble& pebble) {
     constexpr float kDeep = 0.84f, kHigh = 0.44f, kMost = 1.8f, kStep = 0.6f, kBelowSnow = 0.3f, kDark = 0.55f, kShade = 3, kLong = 0.07f, kCornered = 0.05f, kTurn = 6.2832f;
+    constexpr float kCovers = 1.2f;  // Beside the earth its picture would look out from below it.
     const int column = static_cast<int>(pebble.x / static_cast<float>(cell_) + 0.5f), row = static_cast<int>(pebble.y / static_cast<float>(cell_) + 0.5f);
     if (column < 0 || row < 0 || column >= columns_ || row >= rows_ || is_hidden_[node(column, row)] || to_foot_[node(column, row)] > 0) return;
     GroundCast& cast = made_.cast;
-    const float high = std::min(kHigh * pebble.wide, kMost), lies = snow_.empty() ? std::max(high_[node(column, row)], 0.0f) : kBelowSnow;
+    // It lies as deep as the lowest place below it, so none looks out over the edge of the earth like a lid.
+    float lowest = high_[node(column, row)];
+    for (int i = 0; i < 8; i++) {
+        const float turn = kTurn * static_cast<float>(i) / 8, to_x = (pebble.x + std::cos(turn) * pebble.wide) / static_cast<float>(cell_), to_y = (pebble.y + std::sin(turn) * pebble.wide) / static_cast<float>(cell_);
+        lowest = std::min(lowest, high_[node(std::clamp(static_cast<int>(to_x + 0.5f), 0, columns_ - 1), std::clamp(static_cast<int>(to_y + 0.5f), 0, rows_ - 1))]);
+    }
+    const float high = std::min(kHigh * pebble.wide, kMost), lies = snow_.empty() ? std::max(lowest, 0.0f) : kBelowSnow, covers = lowest < 0 ? kCovers : 1;
     GroundCast::Stone stone{pebble.x, pebble.y, pebble.wide, pebble.wide * kDeep, lies + high, 0, 0, static_cast<uint32_t>(cast.rays.size()), 0, ground_.ground(static_cast<int>(pebble.x), static_cast<int>(pebble.y))};
     stone.is_loose = true;
     stone.count = static_cast<uint8_t>(std::clamp(static_cast<int>(kTurn * pebble.wide / (full_ ? 1.2f : 2.2f)) / 2 * 2, full_ ? 14 : 10, full_ ? 24 : 14));
@@ -487,7 +566,7 @@ void GroundBodies::add_pebble(const GroundForm::Pebble& pebble) {
     for (int i = 0; i < stone.count; i++) {
         // A little longer one way than the other, and with three blunt corners
         const float across = rings.way_x[i] / stone.wide, down = rings.way_y[i] / stone.tall, way = std::atan2(down, across);
-        const float own = 1 + kLong * std::cos(2 * way - roll(0) * kTurn) + kCornered * std::cos(3 * way - roll(1) * kTurn);
+        const float own = covers + kLong * std::cos(2 * way - roll(0) * kTurn) + kCornered * std::cos(3 * way - roll(1) * kTurn);
         cast.rays.push_back(static_cast<uint16_t>(own / std::hypot(across, down) * GroundCast::kFar));
     }
     // One that hardly looks out of the snow has snow on it.
@@ -518,7 +597,7 @@ void GroundBodies::add_crumb(int column, int row) {
     const size_t at = node(across, down);
     const Node& here = nodes_[at];
     const float walked = use_->walked()[use_->node(x, y)], far = std::max(-to_foot_[at], 0.0f), inside = here.stone < 0 ? -kFurthest : GroundEdges::inside_of(slabs_[static_cast<size_t>(here.stone)], x, y);
-    if (to_border_[at] < 1.5f || inside > -0.2f || to_foot_[at] > 0 || is_covered_[at] || is_hidden_[at]) return;
+    if (to_border_[at] < 1.5f || inside > -0.2f || to_foot_[at] > 0 || is_covered_[at] || is_hidden_[at] || is_timber(ground_.ground(static_cast<int>(x), static_cast<int>(y)))) return;
     if (!snow_.empty() && snow_[at] > high_[at] - 0.1f) return;
     const bool is_sand = ground_.sort(static_cast<int>(x), static_cast<int>(y)) == GroundStyle::kSand;  // The wind has covered most of them there.
     const float often = 0.10f + 0.34f * soft(4, 0.5f, -inside) + 0.50f * soft(6, 1, far) - 0.45f * walked;

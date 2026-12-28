@@ -43,8 +43,8 @@ constexpr uint32_t kColoursThere[] = {
     0xC27A30, 0xFCB624,
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
-constexpr uint32_t kColoursOfWood[] = {0x302E20, 0x445C34, 0x564C62, 0x928A38, 0x17271A, 0x0C160E};
-static_assert(std::size(kColoursOfWood) == PaintBox::kColours - PaintBox::kOfWood);
+constexpr uint32_t kSecondRow[] = {0x302E20, 0x445C34, 0x564C62, 0x928A38, 0x17271A, 0x0C160E, 0xCFFFFB, 0xA5C9CC};
+static_assert(std::size(kSecondRow) == PaintBox::kColours - PaintBox::kOfWood);
 constexpr int kWidth = PaintBox::kPerRow * PaintBox::kField, kHeight = PaintBox::kRows * PaintBox::kField;
 // No light but that of lamps gets to the tops of walls, and what a room's relief shows there is darker than its colour (relief_shaders.h).
 constexpr double kOfTops = 0.48;
@@ -86,7 +86,7 @@ Pixels PaintBox::picture() {
     for (int at = 0; at < kWidth * kHeight; at++) {
         const int which = at % kWidth / kField + at / kWidth / kField * kPerRow;
         const int tone = which - kWalls, tint = which - kOfOneStone, house = which - kOfHouses;
-        const uint32_t colour = which >= kColours ? 0 : which >= kOfWood ? kColoursOfWood[which - kOfWood] : house >= 0 ? of_house(house / (kTones + kTints), house % (kTones + kTints)) : tint >= 0 ? tint_of(tint / kTints, tint % kTints) : tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : colours[which];
+        const uint32_t colour = which >= kColours ? 0 : which >= kOfWood ? kSecondRow[which - kOfWood] : house >= 0 ? of_house(house / (kTones + kTints), house % (kTones + kTints)) : tint >= 0 ? tint_of(tint / kTints, tint % kTints) : tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : colours[which];
         for (const int shift : {16, 8, 0}) picture.rgba.push_back(static_cast<uint8_t>(colour >> shift & 255));
         picture.rgba.push_back(255);
     }

@@ -57,6 +57,9 @@ void check_lines() {
     see("Floor 1, Hyrule Castle", 200, 1.0 / 60);
     report.refreshes = 59.94;
     check_same(shown(report.parts()[1]), "[1920x1080][High, automatic][60 a second, slowest 17 ms][60 Hz display]", "how it runs");
+    report.limit = 30;
+    check_same(shown(report.parts()[1]), "[1920x1080][High, automatic][60 a second, slowest 17 ms][60 Hz display][limit 30]", "with a frame limit");
+    report.limit = 0;
 
     report.controller = "Xbox Wireless Controller 045e:0b13";
     check_same(shown(report.parts()[0]), "[2.4.0][Android 14][Retroid Pocket Flip 2][Adreno 650][Xbox Wireless Controller 045e:0b13]", "with a controller");

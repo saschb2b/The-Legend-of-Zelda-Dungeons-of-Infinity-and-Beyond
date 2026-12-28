@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/ground_form.h"
 #include "view/matter.h"
 #include "view/meadow_builder.h"
 #include "view/meadow_pictures.h"
@@ -451,6 +452,22 @@ void test_two_ways() {
     check(trails[1].empty() && lain_at(lay_ways(trails, rest), 300, 218).much == 0, "until the grass has got up again");
 }
 
+// For an eye close to the ground a leaf lies on the edges of the stones around it, on whatever side of it they are, and in no stone.
+void test_lying() {
+    GroundForm::Near near;
+    near.columns = near.rows = 33;
+    for (int i = 0; i < 33 * 33; i++) near.high.push_back(i % 33 == 16 || i / 33 == 16 ? 0 : GroundForm::Near::kParts);  // Four of them, with a cross of joints between them
+    Planter planter(0, 32);
+    planter.go_to(Meadow::kOnUpper, 0);
+    planter.add_leaf(16, 16, 0.5);
+    planter.raise(Meadow::kOnUpper, near, 0);
+    const Meadow meadow = planter.take();
+    check(meadow.corners.size() == 4, "there is one leaf");
+    double lowest = 99;
+    for (const Corner& corner : meadow.corners) lowest = std::min(lowest, static_cast<double>(corner.z));
+    check(lowest > 0.4 && lowest < 1.5, "a leaf over the crossing of two joints lies on the stones: " + std::to_string(lowest));
+}
+
 }  // namespace
 
 int main() {
@@ -466,5 +483,6 @@ int main() {
     test_lip();
     test_trail();
     test_two_ways();
+    test_lying();
     return result();
 }

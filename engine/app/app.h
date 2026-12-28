@@ -79,6 +79,7 @@ private:
     // app/between_steps.cpp
     bool wants_between();
     void set_pace_between();
+    void limit_pictures(int limit);
     ShownPart shown_part() const;
     bool show_between();
     bool show_again();
@@ -158,6 +159,7 @@ private:
     double restore_at_ = 0;
     double next_hidden_step_ = 0;  // without the display to set the pace
     int64_t first_ = 0;     // step of the game
+    double last_game_picture_ = 0;  // start of the picture that asked to linger
     bool waits_ = false;    // the game takes none in this turn, but there is a picture
     int exit_code_ = kDone;
     char** arguments_ = nullptr;  // as they came, to start again with them

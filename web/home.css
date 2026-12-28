@@ -39,11 +39,11 @@ h2+p{margin-top:.9em}
 .button:hover{border-color:var(--cream);background-color:#0d222cd9}
 .button.gold{color:#231505;text-shadow:none;border:0;background:linear-gradient(#ffe39a,#f3b548);transition:filter .2s}
 .button.gold:hover{filter:brightness(1.07)}
-.button::after,.shots a::after,.platforms label::after,.choose button::after{
+.button::after,.platforms label::after,.choose button::after{
   content:"";position:absolute;inset:-3px;background:var(--corners);background-repeat:no-repeat;opacity:0;pointer-events:none;transition:inset .18s,opacity .18s
 }
-.button:is(:hover,:focus-visible)::after,.shots a:is(:hover,:focus-visible)::after{inset:-8px;opacity:1}
-.button:focus-visible,.shots a:focus-visible{outline-color:transparent}
+.button:is(:hover,:focus-visible)::after{inset:-8px;opacity:1}
+.button:focus-visible{outline-color:transparent}
 .actions{display:flex;flex-wrap:wrap;gap:16px}
 
 /* The bar at the top. Its ground comes when the header's text runs under it, and name and button when those of the header are gone. */
@@ -136,9 +136,35 @@ figcaption b{color:#fff}
 .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,30px);margin-top:clamp(30px,3.6vw,54px)}
 .maps img{width:100%;height:auto;box-shadow:0 14px 44px #0009}
 
-.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:clamp(26px,3vw,44px)}
-.shots a{position:relative;display:block;cursor:zoom-in}
-.shots img{width:100%;height:auto}
+/* The pictures of the world, twelve squares wide from edge to edge. tools/site_media.py plays each of them in the shape of its place. */
+#world{container-type:inline-size}
+.mosaic{
+  --wide:min(100cqw,230svh);--gap:calc(var(--wide)/144);--unit:calc((var(--wide) - 11*var(--gap))/12);
+  display:grid;grid:auto-flow var(--unit)/repeat(12,var(--unit));justify-content:center;gap:var(--gap);margin-top:clamp(30px,3.6vw,54px)
+}
+.mosaic a{
+  position:relative;overflow:hidden;background:var(--deep);cursor:zoom-in;touch-action:manipulation;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none
+}
+:is(.mosaic a,.large) :is(span,img,canvas,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* The light comes from world.js, which puts each picture into a box. Without it they are all there. */
+:is(.mosaic span,.large):not(.awake) img{visibility:hidden}
+.mosaic video{opacity:0;transition:opacity .6s}
+.mosaic .on{opacity:1}
+.mosaic a::after{content:"";position:absolute;inset:0;border:3px solid var(--gold);opacity:0}
+.mosaic a:focus-visible{outline:0}
+.mosaic a:focus-visible::after{opacity:1}
+a:is(.rain,.street){grid-area:span 5/span 12}
+.lake{grid-area:span 4/span 12}
+.night{grid-area:span 6/span 12}
+.hall{grid-area:span 6/span 5}
+.ruins{grid-area:span 6/span 9}
+.forge{grid-area:span 5/span 9}
+.evening{grid-area:span 4/span 8}
+.snow{grid-area:span 7/span 4}
+:is(.carpet,.sand){grid-area:span 6/span 3}
+.spring{grid-area:span 5/span 3}
+:is(.cellar,.pool,.books,.hearth){grid-area:span 3/span 4}
 
 .get{display:grid;grid-template-columns:minmax(230px,1fr) 2.4fr;gap:clamp(24px,2.6vw,38px) clamp(34px,5vw,78px);padding-bottom:clamp(60px,8vw,120px)}
 .get h2{grid-column:1/-1}
@@ -159,14 +185,23 @@ footer{position:relative;font-size:.92em;color:#a9b6b6;overflow:hidden}
 footer .wrap{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 40px;padding-block:0 34px}
 footer a+a{margin-left:26px}
 
-dialog{padding:0;border:0;background:none;color:var(--cream);max-width:none;max-height:none;margin:auto}
-dialog::backdrop{background:#02070bf0}
-dialog img{width:auto;height:auto;max-width:min(94vw,1280px);max-height:84dvh}
-dialog div{display:flex;align-items:center;gap:6px;padding-top:8px}
-dialog p{flex:1;font-size:.95em;line-height:1.25;padding-inline:8px}
-dialog button{width:46px;height:46px;flex:none;font:400 1.9rem/1 "Alegreya Sans",sans-serif;color:var(--gold)}
-dialog button:hover{color:#fff}
-dialog button:focus-visible{outline-offset:-6px}
+/* One of them, as large as the window */
+dialog{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;overflow:hidden;background:#02060900;color:var(--cream);touch-action:pinch-zoom;transition:background-color .42s}
+dialog[open]{display:grid;place-items:center;background:#020609;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+dialog.leaves{background:#02060900}
+@starting-style{dialog[open]{background:#02060900}}
+dialog::backdrop{background:none}
+:root:has(dialog[open]){scrollbar-color:#020609 #020609}
+.large{position:relative;width:min(100vw,100dvh*var(--shape));aspect-ratio:var(--shape);overflow:hidden;outline:0;cursor:zoom-out}
+dialog button{
+  position:absolute;width:56px;height:56px;font:400 2.3rem/1 "Alegreya Sans",sans-serif;color:var(--cream);text-shadow:0 0 8px #000,0 0 2px #000;opacity:0;transition:opacity .4s,color .2s
+}
+dialog button:hover{color:var(--gold)}
+dialog.stirs:not(.leaves) button,dialog button:focus-visible{opacity:1}
+dialog button:focus-visible{outline-offset:-8px}
+.prev{left:max(6px,env(safe-area-inset-left));top:calc(50% - 28px)}
+.next{right:max(6px,env(safe-area-inset-right));top:calc(50% - 28px)}
+.close{right:max(6px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top))}
 
 @media(max-width:1000px){
   .view{grid-template-columns:1fr}
@@ -174,8 +209,6 @@ dialog button:focus-visible{outline-offset:-6px}
   .board{--unit:calc((100vw - 2*var(--side) - 5*8px)/6);grid-template-columns:repeat(6,1fr);grid-auto-flow:dense}
   .board :is(.rain,.lava,.leaves,.wide){grid-area:span 4/span 6}
   .board .fall{grid-area:span 4/span 3}
-  .shots{grid-template-columns:1fr 1fr}
-  .shots a:first-child{grid-column:1/-1}
   .home span{display:none}
   .runs .text{grid-template-columns:1fr}
 }
@@ -192,6 +225,22 @@ dialog button:focus-visible{outline-offset:-6px}
   .scenes button{padding:8px 0;font-size:.88em}
   .scenes .pause{display:grid;margin:0}
 }
+/* Phones: two of them side by side at most, and those as wide as the page are upright. */
+@media(max-width:700px){
+  .mosaic{--gap:5px;grid:auto-flow auto/1fr 1fr;justify-content:stretch}
+  .mosaic a{grid-area:auto/span 2;aspect-ratio:4/5}
+  .mosaic .lake{aspect-ratio:5/4}
+  .mosaic .hall{aspect-ratio:88/106}
+  .mosaic .ruins{aspect-ratio:140/93}
+  .mosaic .forge{aspect-ratio:140/77}
+  .mosaic .evening{aspect-ratio:130/64}
+  .mosaic :is(.cellar,.pool,.books,.hearth){grid-area:auto;aspect-ratio:4/3}
+  .mosaic :is(.carpet,.sand){grid-area:auto;aspect-ratio:56/114}
+  .mosaic :is(.spring,.snow){grid-area:auto;aspect-ratio:58/100}
+  /* The carpet and the sand are of the same height, so they stand beside each other here. */
+  .mosaic a:nth-child(n+7){order:2}
+  .mosaic .carpet{order:1}
+}
 @media(max-width:640px){
   .bar{min-height:60px;--gap:18px}
   .bar a[href*=github]{display:none}
@@ -202,11 +251,16 @@ dialog button:focus-visible{outline-offset:-6px}
   .board .fall figcaption,.board figure:not(.rain,.lava,.leaves) figcaption{font-size:.8em}
   .maps{grid-template-columns:1fr 1fr}
   .maps img:last-child{display:none}
-  .shots{gap:8px}
   .get{grid-template-columns:1fr}
   .platforms{display:flex;flex-wrap:wrap;gap:2px 18px}
   .actions .button{flex:1 1 auto}
 }
+@media(prefers-reduced-motion:no-preference){
+  /* What does not move by itself comes a little nearer to its light, or goes. */
+  .mosaic .seen:not([data-moves]) span{animation:near 34s ease-in-out infinite alternate}
+  .mosaic .seen:nth-child(even) span{animation-direction:alternate-reverse}
+}
+@keyframes near{to{transform:scale(1.045)}}
 @media(prefers-reduced-motion:reduce){
   :root{scroll-behavior:auto}
   *,::before,::after{transition:none!important}
