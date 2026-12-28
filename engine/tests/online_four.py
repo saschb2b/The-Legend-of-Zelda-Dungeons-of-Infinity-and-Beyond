@@ -75,12 +75,17 @@ class Adventure:
         self.events = selectors.DefaultSelector()
         self.limit = time.monotonic() + args.timeout
         self.code = None
+        self.notices = []
+        self.visits = {}
+        self.left = False
 
     def start(self, i):
         folder = self.folder / str(i)
         folder.mkdir()
         (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
         stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
+        if not i and self.args.fault == 'leave':
+            stage += '2100 net leave 2\n'
         (folder / 'nova-stage.txt').write_text(stage)
         if i:
             self.lines[i] = Link(self.host, self.args.delay, self.args.loss, i)
@@ -115,6 +120,13 @@ class Adventure:
                     line = raw.decode(errors='replace')
                     if match := CODE.search(line):
                         self.code = match[1]
+                    if line.startswith('Together:'):
+                        self.notices.append((i, line))
+                    if 'Together: received step' in line:
+                        self.visits.setdefault(i, []).append(int(line.split()[-1]))
+                    if i == 2 and self.args.fault == 'leave' and 'Together: back home' in line:
+                        self.left = True
+                        break
                     if ' differs,' in line or 'Together: gone' in line or 'Together: back home' in line:
                         raise RuntimeError(f'{i} {line}')
                     if match := SUM.search(line):
@@ -145,6 +157,33 @@ class Adventure:
             self.start(i)
             self.together(self.args.seconds if i >= 2 else 2)
 
+        if self.args.fault == 'silence':
+            before = max(self.sums[0])
+            self.lines[2].until = time.monotonic() + 3
+            self.wait(lambda: (0, 'Together: place 2 away') in self.notices)
+            self.wait(lambda: (0, 'Together: place 2 back') in self.notices)
+            if max(self.sums[0]) <= before + 60:
+                raise RuntimeError('The others waited for the missing guest')
+            self.wait(lambda: len(self.visits[2]) == 2)
+            self.together(5)
+            if self.visits != {i: [i, i] if i == 2 else [i] for i in range(1, self.args.players)}:
+                raise RuntimeError(f'Unexpected copies {self.visits}')
+            print('Only place 2 caught up after three seconds away')
+        if self.args.fault in ('leave', 'kill'):
+            if self.args.fault == 'leave':
+                self.wait(lambda: self.left)
+            game = self.players.pop(2)
+            self.events.unregister(game.stdout)
+            self.sums.pop(2)
+            game.kill()
+            game.wait()
+            self.together(4)
+            self.start(4)
+            self.together(5)
+            if self.visits.get(4) != [2]:
+                raise RuntimeError(f'Unexpected place after replacement {self.visits}')
+            print('The new guest took the empty middle place')
+
     def close(self):
         for game in self.players.values():
             if game.poll() is None:
@@ -165,7 +204,10 @@ if __name__ == '__main__':
     parser.add_argument('--seconds', type=int, default=60)
     parser.add_argument('--timeout', type=int, default=360)
     parser.add_argument('--keep', type=Path)
+    parser.add_argument('--fault', choices=['silence', 'leave', 'kill'])
     args = parser.parse_args()
+    if args.fault == 'leave' and args.seconds > 5:
+        parser.error('Use --seconds 5 or less so all guests arrive before the departure')
     with tempfile.TemporaryDirectory() as work:
         folder = args.keep or Path(work)
         folder.mkdir(exist_ok=True, parents=True)
