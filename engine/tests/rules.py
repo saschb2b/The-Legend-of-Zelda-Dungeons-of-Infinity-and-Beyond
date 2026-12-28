@@ -26,7 +26,7 @@ KEPT = HERE / 'rules'
 WAYS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
 FACING = {None: 'nobody', 1: 'up', 2: 'down', 3: 'left', 4: 'right'}
 SWORDS = ['basic', 'steel', 'long', 'dragon', 'blood', 'master']
-STANDING, WALKING, HIT, PUSHING, SWORD, SPIN, POKE, SHOCKED, FALLING, BAG = 1, 2, 3, 11, 12, 13, 14, 20, 22, 26
+STANDING, WALKING, HIT, PUSHING, SWORD, SPIN, POKE, SHOCKED, STAR, FALLING, BAG = 1, 2, 3, 11, 12, 13, 14, 20, 21, 22, 26
 NAMES = {STANDING: 'stands', WALKING: 'walks', HIT: 'is hurt', SWORD: 'swings', SPIN: 'spins', POKE: 'pokes', SHOCKED: 'is shocked', FALLING: 'falls', BAG: 'looks into the bag'}
 START = 420          # the step in which the hall is ready
 
@@ -567,6 +567,8 @@ def together(lab):
     carried = goes(100, beside, '1 as 1 rules hold A', '3 as 1 rules hold none', '60 call NovaParty_Part', '70 rules hold left')
     helped = goes(100, beside, '1 call HealthAdd -16', '40 call NovaParty_Part', '70 rules hold left')
     home = goes(110, '0 rules friend 48 0 left', '20 call NovaMinds_Parts')
+    hall()
+    star = lab.trial(200, '0 rules through 40 none 0 12', '90 rules hold none', '90 as 1 rules hold none', '105 rules thing Star 0 0 1', sees='oLink.State friend:oLink.State global.Paused')
     both = goes(100, beside, '1 as 1 call HealthAdd -16', '40 call HealthAdd -16', '30 rules read #oLinkDeath', '99 rules read #oLinkDeath')  # nobody comes in after that
     yield
 
@@ -638,6 +640,9 @@ def together(lab):
     yield 'fifteen enemies with a key fall one after the other while the friend comes in through the door: keys that lie there afterwards, and that somebody has', ' '.join(short(value) for value in clouds.told[290])
     out = caught.of('friend:oLink.x')
     yield 'something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes', f'{next(step for step, x in enumerate(out) if x == out[-1]) - 10}, {short(out[-1] - out[0])}'
+    goes_on = next((step - 105 for step, waits in enumerate(star.of('global.Paused')) if step > 105 and waits == 0), 'never')
+    has_it = min((step - 105 for name in ('oLink.State', 'friend:oLink.State') for step, state in enumerate(star.of(name)) if state == STAR), default='never')
+    yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', f'{goes_on}, {has_it}'
 
 
 def hands(lab):
