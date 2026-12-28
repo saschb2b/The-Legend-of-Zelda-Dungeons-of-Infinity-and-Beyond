@@ -146,8 +146,8 @@ void Shard::weigh() {
 }
 
 void Shard::break_edges(const Vector& hit) {
-    constexpr double kReach = 9, kAll = 1.2;
-    for (size_t i = 0; i < breaks.size(); i++) points[i] = points[i] + breaks[i] * std::clamp(kAll - length(points[i] - hit) / kReach, 0.0, 1.0);
+    constexpr double kReach = 9, kWhole = 1.2;
+    for (size_t i = 0; i < breaks.size(); i++) points[i] = points[i] + breaks[i] * std::clamp(kWhole - length(points[i] - hit) / kReach, 0.0, 1.0);
 }
 
 bool Breakage::rests() const {
@@ -168,9 +168,9 @@ void Breakage::fly(FlyingShard& piece, double part) const {
     if (dot(half, half) > 1e-11) piece.turn = turned(piece.turn, even({half.x, half.y, half.z, 1}));
 }
 
-// Whatever of it is below the floor pushes it up: the one that comes down fastest first. Fired clay bounces hard, but not far, and it drags.
+// Whatever of it is below the floor pushes it up: the one that comes down fastest first. It bounces, and it drags.
 void Breakage::meet_floor(FlyingShard& piece, bool is_last) {
-    constexpr double kBounces = 0.30, kHard = 0.45, kDrags = 0.55, kDeep = 0.02, kNear = 0.05;
+    constexpr double kHard = 0.45, kDrags = 0.55, kDeep = 0.02, kNear = 0.05;
     constexpr int kMost = 64, kRounds = 5;
     const double high = piece.at.z - piece.floor;
     if (!is_last && high > piece.body.far) return;
@@ -202,7 +202,7 @@ void Breakage::meet_floor(FlyingShard& piece, bool is_last) {
         const auto whirls_by = [&](const Vector& way) { return eases.turned_by(cross(at, way)); };
         const auto moves_by = [&](const Vector& way, const Vector& whirls) { return 1 + dot(cross(whirls, at), way); };
         const Vector lifts = whirls_by(up_there);
-        const double push = -fastest * (1 + (fastest < -kHard ? kBounces : 0)) / moves_by(up_there, lifts);
+        const double push = -fastest * (1 + (fastest < -kHard ? piece.springs : 0)) / moves_by(up_there, lifts);
         piece.goes.z += push;
         piece.whirls = piece.whirls + lifts * push;
         has_hit = has_hit || fastest < -kHard;
@@ -224,11 +224,17 @@ void Breakage::meet_floor(FlyingShard& piece, bool is_last) {
 
 // A wall stops it, and most of its speed stays there. Where the floor is deeper it falls on.
 bool Breakage::meet_ground(FlyingShard& piece, const Ground& ground) {
-    constexpr double kComesBack = 0.28, kOut = 0.5, kUp = 0.4, kSinks = 6, kQuick = 0.2;
+    constexpr double kComesBack = 0.28, kOut = 0.5, kUp = 0.4, kThrough = 0.3, kSinks = 6, kQuick = 0.2;
     if (piece.is_known()) return true;
     piece.known = 0;
     piece.is_in_wall = false;
     Spot here = ground(piece, piece.at.x, piece.at.y);
+    if (piece.falls && piece.low < -kThrough && here.kind != Spot::kGone) {
+        // It is below the edge already, and does not come up again.
+        piece.at.x = piece.was.at.x, piece.at.y = piece.was.at.y;
+        piece.goes.x = piece.goes.y = 0;
+        here = ground(piece, piece.at.x, piece.at.y);
+    }
     if (here.kind == Spot::kWall) {
         // It was too fast, and starts anew from where it was.
         const Vector& was = piece.was.at;
@@ -242,6 +248,7 @@ bool Breakage::meet_ground(FlyingShard& piece, const Ground& ground) {
         }
     }
     piece.falls = here.kind == Spot::kGone;
+    piece.under = piece.falls && here.is_wet && piece.low < -kThrough ? piece.under + 1 : 0;
     if (piece.falls) {
         piece.is_gone = piece.low < -kSinks;
         return false;
@@ -318,14 +325,34 @@ bool Breakage::leave_free(FlyingShard& piece, const Vector& treasure) {
     return true;
 }
 
+// Between two that lie side by side each of them would send it back to the other. So it goes out across the line between them, at its own side, or at the other one if there is
+// a wall, and keeps to that.
+void Breakage::leave_both(FlyingShard& piece, const Vector& one, const Vector& other) {
+    const Vector along = unit({other.x - one.x, other.y - one.y, 0}), across{-along.y, along.x, 0};
+    if (std::fabs(dot(piece.passes, across)) < 0.5) piece.passes = across * (dot(piece.at - one, across) < 0 ? -1.0 : 1.0);
+    if (length(past_walls(piece, piece.passes)) < 0.5) piece.passes = piece.passes * -1.0;
+    piece.at = piece.at + past_walls(piece, piece.passes) * kAside;
+}
+
 void Breakage::part() {
     constexpr double kLow = 1.6, kEach = 0.16, kWakes = 0.4;
     constexpr int kWakesUntil = 55;  // Later what lies still only slides.
-    const auto is_down = [](const FlyingShard& piece) { return !piece.is_gone && piece.waits <= 0 && piece.low <= kLow; };
+    // The first of them that a piece is too near to, or the first after that one and beside it
+    const auto next_to = [&](const FlyingShard& piece, const Vector* last) -> const Vector* {
+        constexpr double kBeside = 4;
+        for (const Vector* one = last ? last + 1 : treasures.data(); one != treasures.data() + treasures.size(); one++) {
+            const bool is_near = reach_of(piece) - std::hypot(piece.at.x - one->x, piece.at.y - one->y) >= kInside;
+            if (is_near && (!last || std::hypot(one->x - last->x, one->y - last->y) > kBeside)) return one;
+        }
+        return nullptr;
+    };
+    const auto is_down = [](const FlyingShard& piece) { return !piece.is_gone && !piece.falls && piece.waits <= 0 && piece.low <= kLow; };
     for (FlyingShard& piece : pieces) {
         piece.is_leaving = piece.is_in_wall;
         if (!is_down(piece)) continue;
-        for (const Vector& there : treasures) piece.is_leaving = leave_free(piece, there) || piece.is_leaving;
+        const Vector* const first = next_to(piece, nullptr), * const second = first ? next_to(piece, first) : nullptr;
+        if (second) leave_both(piece, *first, *second), piece.is_leaving = true;
+        else if (first) piece.is_leaving = leave_free(piece, *first) || piece.is_leaving;
         if (!piece.is_leaving) piece.passes = {};
         else if (piece.age < kLongest) piece.rests = false, piece.calm = 0;
     }

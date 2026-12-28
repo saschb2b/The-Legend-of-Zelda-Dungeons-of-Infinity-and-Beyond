@@ -128,6 +128,23 @@ void Effects::splash(const Particle& place, float size) {
     for (int i = 0; i < 3; i++) add_wave(place, size * (1.6f + 0.5f * static_cast<float>(i)), 34 + 8 * i, colour, 0.58f - 0.14f * static_cast<float>(i), 2 + i * 10);
 }
 
+// Where a piece of something broken goes in, waves run out and a few drops jump up: as much as such a small thing moves. A crumb only pricks the water.
+void Effects::sink(const std::vector<KeptShards::Sunk>& pieces) {
+    constexpr float kCrumb = 1.6f;
+    for (const KeptShards::Sunk& one : pieces) {
+        Particle place;
+        place.x = static_cast<float>(one.at.x), place.y = static_cast<float>(one.at.y), place.z = static_cast<float>(one.at.z);
+        place.depth.low = one.is_low;
+        place.depth.level = one.is_low ? kLevelLower : kLevelUpper;
+        const Colour colour = water_of(place);
+        const float size = 1.2f * static_cast<float>(std::cbrt(one.weight));
+        const bool is_crumb = size < kCrumb;
+        add_drops(place, is_crumb ? 1 : static_cast<int>(1 + size * 0.7f), size * 1.4f, size * 1.9f, colour * shown_there(place));
+        add_wave(place, size * 2.6f, is_crumb ? 22 : 34, colour, is_crumb ? 0.26f : 0.60f, 0);
+        if (!is_crumb) add_wave(place, size * 1.8f, 30, colour, 0.36f, 9);
+    }
+}
+
 // Whatever is in it up to the knees.
 void Effects::wade(Sight& sight) {
     const bool was = sight.wades;
