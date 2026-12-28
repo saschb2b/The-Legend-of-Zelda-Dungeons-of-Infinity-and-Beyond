@@ -14,10 +14,9 @@ namespace {
 
 constexpr float kMostPaved = 12;  // pixels: the snow asks for no more
 
-// How high what one walks on lies there: the tops of stones, or earth as it is in the middle between its lumps
-float walked_at(const GroundStyle& style) { return style.near.high > 0 ? style.near.high : style.near.heaps > 0 ? 0.62f * style.near.heaps : SnowCover::kFlat; }
-
 }  // namespace
+
+float SnowCover::walked_at(const GroundStyle& style) { return style.near.high > 0 ? style.near.high : style.near.heaps > 0 ? 0.62f * style.near.heaps : kFlat; }
 
 SnowCover::SnowCover(const GroundPlan& ground, const GroundUse& use, int cell, int columns, int rows)
     : ground_(ground), use_(use), cell_(cell), columns_(columns), rows_(rows), high_(static_cast<size_t>(columns * rows)) {}

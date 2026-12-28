@@ -463,7 +463,8 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     }
     put(graphics_, "Stands", {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)});
     put(graphics_, "Flat", {0, 0, static_cast<float>(stand.cell.x), static_cast<float>(stand.cell.y)});
-    if (is_fair(model.form.shape)) {
+    const bool fair = is_fair(model.form.shape);
+    if (fair) {
         const Motion motion = motion_of(model.form.shape, stand.moved);
         put(graphics_, "Vane", {motion.x, motion.z, motion.turned, motion.risen});
     }
@@ -488,6 +489,7 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     else graphics_.draw_mesh(model.mesh, model.mirrored_from, model.mirrored, flat);
     if (graphics_.depth() != depth) graphics_.set_depth(depth);
     if (is_turned) put_turn(graphics_, {}, false);
+    if (fair) put(graphics_, "Vane", {0, 0, 0, 0});
     if (is_long) put(graphics_, "LentFrom", {0, 0});
 }
 

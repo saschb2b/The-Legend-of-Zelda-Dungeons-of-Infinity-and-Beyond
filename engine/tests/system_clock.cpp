@@ -10,6 +10,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "system/clock.h"
@@ -117,6 +118,7 @@ struct Result {
     std::map<int, int> refreshes;      // that it stayed
     double uneven = 0;                 // part of the pictures that came a whole refresh or more too early or too late
     int repeated = 0;                  // pictures that were shown again
+    double pictures = 0;               // new ones a second
 };
 
 Result judge(const std::vector<Picture>& shown, double begin, double end, double rate, double speed) {
@@ -124,9 +126,10 @@ Result judge(const std::vector<Picture>& shown, double begin, double end, double
     const double refreshes_per_step = rate / speed;
     const Picture* first = nullptr;
     const Picture* last = nullptr;
-    int pictures = 0, uneven = 0;
+    int pictures = 0, uneven = 0, before = 0;
     for (const Picture& picture : shown) {
-        if (picture.at < begin || picture.at > end) continue;
+        const bool is_again = std::exchange(before, picture.step) == picture.step;
+        if (picture.at < begin || picture.at > end || (!last && is_again)) continue;
         if (last && picture.step == last->step) {
             result.repeated++;
             continue;
@@ -144,6 +147,7 @@ Result judge(const std::vector<Picture>& shown, double begin, double end, double
     }
     if (pictures == 0) return result;
     result.speed = (last->step - first->step) / (last->at - first->at);
+    result.pictures = pictures / (last->at - first->at);
     result.uneven = static_cast<double>(uneven) / pictures;
     return result;
 }
@@ -201,6 +205,16 @@ void check(const std::string& name, const Display& display, const Work& work, co
     report(within(result, limits, wanted) && !(each_new && result.repeated > 0), name, result, wanted);
 }
 
+// The player wants at most so many pictures a second. The game is as fast as without that.
+void check_limit(double limit, const Display& display, const Work& work, const Limits& limits) {
+    static const char* const kKinds[] = {"", " that nothing waits for", " in a browser"};
+    Clock clock;
+    clock.set_limit(limit);
+    const Result result = judge(play({{122, display, work}}, clock), 102, 222, display.rate, 60);
+    report(within(result, limits, 60) && std::fabs(result.pictures - limit) < 0.006 * limit,
+           "at most " + std::to_string(std::lround(limit)) + " on " + rate_text(display.rate) + kKinds[display.kind] + ", queue " + std::to_string(display.queue), result, 60);
+}
+
 void check_changes(const std::string& name, const std::vector<Phase>& phases, const Limits& limits, int most_in_half_second) {
     Clock clock;
     const std::vector<Picture> shown = play(phases, clock);
@@ -230,9 +244,10 @@ void check_rate(const std::string& name, const std::vector<Phase>& phases, doubl
     if (!good || print_all) printf("%s %-46s told as %s\n", good ? "ok   " : "WRONG", name.c_str(), rate_text(told).c_str());
 }
 
-void check_late(const char* name, double rate, double wanted) {
+void check_late(const char* name, double rate, double wanted, double limit = 0) {
     Clock clock;
     clock.set_display(rate);
+    clock.set_limit(limit);
     const double is = clock.late_after();
     const bool good = std::fabs(is - wanted) < 1e-9;
     cases++;
@@ -352,6 +367,16 @@ int main(int count, char** arguments) {
     check("144 Hz, 30 steps", {144, 144, Display::kWaits, 0}, light, {0.002, 0.002, 0.02}, 30);
     check("60 Hz, 30 steps, nothing waits", {60, 60, Display::kDoesNotWait}, light, {0.002, 0.004, 0.1}, 30);
 
+    title("At most so many pictures a second");
+    for (const double limit : {30.0, 60.0}) {
+        for (const double rate : {59.94, 60.0, 75.0, 90.0, 119.88, 120.0, 143.9, 144.0, 165.0, 240.0}) {
+            if (rate < limit * 1.05) continue;
+            for (const int queue : {0, 1, 2}) check_limit(limit, {rate, std::floor(rate), Display::kWaits, queue}, light, limits_for(rate, 0.002, rate < 100 ? 0 : rate < 200 ? 0.02 : 0.25));
+            check_limit(limit, {rate, 0, Display::kBrowser}, light, limits_for(rate, 0.002, rate < 200 ? 0.02 : 0.25));
+        }
+    }
+    for (const double rate : {60.0, 144.0, 165.0}) check_limit(30, {rate, std::floor(rate), Display::kDoesNotWait}, light, {0.002, 0.005, 0.1});
+
     title("Changes while the program runs");
     for (const double rate : {59.94, 62.0, 90.0, 120.0}) {
         for (const int queue : {0, 1, 2}) {
@@ -398,6 +423,10 @@ int main(int count, char** arguments) {
     check_late("120 Hz", 120, 2.5 / 120);
     check_late("144 Hz", 144, 3.5 / 144);
     check_late("nobody knows", 0, 1.5 / 60);
+    check_late("60 Hz with at most 30", 60, 2.5 / 60, 30);
+    check_late("165 Hz with at most 30", 165, 6.5 / 165, 30);
+    check_late("165 Hz with at most 60", 165, 3.5 / 165, 60);
+    check_late("165 Hz with at most 120", 165, 3.5 / 165, 120);
 
     title("When the game waits");
     check_waiting(false);

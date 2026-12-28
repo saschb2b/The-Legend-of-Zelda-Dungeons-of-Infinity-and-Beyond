@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "view/chance.h"
+#include "view/house_keepsakes.h"
 #include "view/house_trades.h"
 #include "view/prop_builder.h"
 #include "view/room_cells.h"
@@ -19,50 +20,60 @@ using Paint = Modeller::Paint;
 using Box = PaintBox;
 using Kind = HouseRoom::Kind;
 
-constexpr double kPi = 3.14159265358979;
+constexpr double kPi = HandMade::kPi;
 constexpr double kFlat = 0.62;  // as in house_windows.cpp
 
-Paint wood(Box::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 1); }
-Paint cloth(Box::Colour colour, double light = 1) { return painted(colour, Matter::kCloth, light, 0.9); }
-Paint iron() { return painted(Box::kDarkIron, Matter::kIron, 1, 0.9); }
+Paint wood(Box::Colour colour, double light = 1) { return HandMade::wood(colour, light); }
+Paint cloth(Box::Colour colour, double light = 1) { return HandMade::cloth(colour, light); }
+Paint iron() { return HandMade::iron(); }
 
-// Cloth that hangs from one line and moves out to another one below it, in folds that run down. `wide(below)` gives its two ends at each height.
-template <typename Wide>
-void hang_cloth(Modeller& to, bool fine, double high, double low, double out, double deep, double folds, double begins, const Paint& paint, Wide&& wide) {
-    to.surface(fine ? 20 : 9, fine ? 10 : 4, paint, [&](double across, double below) {
-        const Dot ends = wide(below);
-        const double wave = std::sin(begins + across * 2 * kPi * folds + 0.7 * std::sin(below * 4 + begins));
-        return Vector{ends.x + (ends.y - ends.x) * across, high + (low - high) * below + (below > 0.99 ? 0.35 * wave : 0), out + deep * (0.35 + 0.65 * below) * wave};
+// One side of a cloak. It hangs in folds, round in front and narrow where two of them meet, which get deeper on their way down, and little light gets between them.
+// `ends(below)` gives its open edge, which stands out, and at each height the other one, which lies at the wall.
+template <typename Ends>
+void hang_side(Modeller& to, bool fine, double high, double low, const Paint& paint, Ends&& ends) {
+    constexpr double kFolds = 1.5, kOut = 1.0, kDeep = 2.5, kDark = 0.58;
+    const int columns = fine ? 18 : 7, rows = fine ? 9 : 4;
+    to.lit_surface(columns, rows, paint, false, [&](int column, int row) {
+        const double below = static_cast<double>(row) / rows;
+        const Dot here = ends(below);
+        const bool is_left = here.y < here.x;
+        const double across = static_cast<double>(column) / columns, inward = is_left ? 1 - across : across;
+        const double fold = std::fabs(std::sin(kPi * (0.5 + inward * kFolds + (is_left ? 0.07 : -0.05) * (1 - inward) * std::sin(below * 5)))), much = 0.30 + 0.70 * below;
+        return Modeller::Lit{{here.x + (here.y - here.x) * inward, high + (low - high) * below + (row == rows ? 0.5 * (1 - fold) : 0), kOut + kDeep * much * fold}, 1 - kDark * (0.55 + 0.45 * below) * (1 - fold)};
     });
 }
 
 // A board with three pegs. On one hangs a cloak with its hood, on another a hat of straw.
-void add_cloak(Modeller& to, bool fine) {
+void add_cloak(const HandMade& by) {
     constexpr double kBoard = 5.2;
-    to.block({-10.5, kBoard - 1.5, 0}, {10.5, kBoard + 1.5, 1.3}, 0.45, wood(Box::kSpice, 0.62));
-    const auto peg = [&](double x) { to.rod({{{x, kBoard, 1}, 0.62}, {{x, kBoard - 0.9, 3.6}, 0.5}}, wood(Box::kUmber, 1.1)); };
-    peg(0.6);
+    Modeller& to = by.to;
+    const bool fine = by.fine;
+    by.pegs(-10.5, 10.5, kBoard, {0.6});
     // The cloak: narrow where it hangs, then as wide as shoulders, and long
     constexpr double kPeg = -5.2, kHigh = kBoard - 0.6, kLow = 26.5;
     const auto sides = [&](double below) {
         const double shoulder = std::min(below / 0.22, 1.0), wide = 1.2 + 3.7 * std::sin(shoulder * kPi / 2) + 0.9 * below;
         return Dot{kPeg - wide * 1.02, kPeg + wide * 0.94};
     };
-    hang_cloth(to, fine, kHigh, kLow, 2.0, 0.95, 2.6, 0.6, cloth(Box::kMossyStone, 1.25), sides);
     // Its lining shows where it falls open, and its hood lies on it.
-    hang_cloth(to, fine, kHigh + 7, kLow - 0.4, 2.7, 0.25, 0.8, 2.0, cloth(Box::kOchre, 0.55), [&](double below) { return Dot{kPeg + 0.5 - 0.3 * below, kPeg + 1.0 + 1.1 * below}; });
-    to.surface(fine ? 10 : 6, fine ? 8 : 4, cloth(Box::kMossyStone, 1.45), [&](double across, double below) {
-        const double angle = kPi * (across - 0.5), wide = (0.9 + 2.5 * std::sin(std::min(below * 1.25, 1.0) * kPi / 2)) * (1 - 0.35 * below * below);
-        return Vector{kPeg + wide * std::sin(angle), kHigh - 0.3 + 8.2 * below, 2.0 + (1.2 + 1.2 * std::sin(below * kPi)) * std::cos(angle)};
+    to.surface(1, 2, cloth(Box::kOchre, 0.42), [&](double across, double below) { return Vector{kPeg - 2.2 + 4.8 * across, kHigh + 5 + (kLow - kHigh - 6) * below, 1.0}; });
+    const Paint loden = cloth(Box::kMossyStone, 1.30);
+    hang_side(to, fine, kHigh, kLow - 0.5, loden, [&](double below) { return Dot{kPeg - 0.1 - 1.0 * below, sides(below).x}; });
+    hang_side(to, fine, kHigh, kLow, loden, [&](double below) { return Dot{kPeg + 0.2 + 1.3 * below, sides(below).y}; });
+    const int around = fine ? 12 : 6, long_way = fine ? 8 : 4;
+    to.lit_surface(around, long_way, cloth(Box::kMossyStone, 1.45), false, [&](int column, int row) {
+        const double below = static_cast<double>(row) / long_way, angle = kPi * (static_cast<double>(column) / around - 0.5);
+        const double wide = (0.9 + 2.7 * std::sin(std::min(below * 1.25, 1.0) * kPi / 2)) * (1 - 0.45 * below * below);
+        return Modeller::Lit{{kPeg + wide * std::sin(angle), kHigh - 0.3 + 8.6 * below, 1.6 + (1.4 + 2.0 * std::sin(below * kPi)) * std::cos(angle)}, 0.62 + 0.38 * std::cos(angle) - 0.25 * below * below};
     });
-    peg(kPeg);
+    by.peg(kPeg, kBoard);
     // The hat hangs by its crown, so one sees it from above.
-    peg(6.4);
+    by.peg(6.4, kBoard);
     constexpr double kHatX = 6.3, kHatY = kBoard + 4.4;
     const Paint straw = painted(Box::kStrawInside, Matter::kCloth, 0.80, 1);
-    const int around = fine ? 22 : 12;
+    const int brim = fine ? 22 : 12;
     const auto ring = [&](double outer, double z_outer, double inner, double z_inner, const Paint& paint) {
-        to.surface(around, 1, paint, [&](double across, double below) {
+        to.surface(brim, 1, paint, [&](double across, double below) {
             const double angle = 2 * kPi * across, part = below < 0.5 ? inner : outer, z = below < 0.5 ? z_inner : z_outer;
             const double bent = part > 3 ? 0.45 * std::sin(2 * angle + 0.6) : 0;
             return Vector{kHatX - part * std::sin(angle), kHatY + part * 0.96 * std::cos(angle), z + bent};
@@ -75,7 +86,9 @@ void add_cloak(Modeller& to, bool fine) {
 }
 
 // A line between two nails, a pair of socks and a mitten on it
-void add_socks(Modeller& to, bool fine) {
+void add_socks(const HandMade& by) {
+    Modeller& to = by.to;
+    const bool fine = by.fine;
     constexpr double kEnd = 9.5, kLine = 7.0, kSags = 2.2;
     const auto line = [&](double x) { return kLine + kSags * (1 - (x / kEnd) * (x / kEnd)); };
     const auto nail = [&](double x) { to.rod({{{x, kLine, -0.5}, 0.4}, {{x, kLine - 0.3, 2.2}, 0.42}}, iron()); };
@@ -102,7 +115,9 @@ void add_socks(Modeller& to, bool fine) {
 }
 
 // Woven at home: stripes, a row of diamonds, and ends that nobody has cut to one length. It hangs from a stick.
-void add_weaving(Modeller& to, bool fine) {
+void add_weaving(const HandMade& by) {
+    Modeller& to = by.to;
+    const bool fine = by.fine;
     constexpr double kHalf = 7.6, kHigh = 5.6, kLow = 24.5;
     const auto wave = [](double x, double y) { return 1.15 + 0.30 * std::sin(x * 0.62 + 0.9) * (0.3 + (y - kHigh) / (kLow - kHigh)) + 0.12 * std::sin(y * 0.5); };
     const auto stripe = [&](double from, double till, const Paint& paint) {
@@ -142,10 +157,11 @@ void add_weaving(Modeller& to, bool fine) {
 }
 
 // A narrow board on two brackets, with a bird that somebody has carved in winter and what is left of a candle
-void add_board(Modeller& to, bool fine) {
+void add_board(const HandMade& by) {
     constexpr double kBoard = 17.5, kDeep = 4.6;
-    for (const double x : {-5.0, 5.0}) to.rod({{{x, kBoard + 4.2, 0.4}, 0.5}, {{x, kBoard + 1.4, kDeep - 1.2}, 0.45}}, wood(Box::kUmber, 1));
-    to.block({-8, kBoard, 0}, {8, kBoard + 1.4, kDeep}, 0.4, wood(Box::kSpice, 0.74));
+    Modeller& to = by.to;
+    const bool fine = by.fine;
+    by.shelf(8, kBoard, kDeep);
     // The candle has run down on a small dish.
     const Paint wax = painted(Box::kCandle, Matter::kBone, 0.95, 1), clay = painted(Box::kRust, Matter::kClay, 0.9, 1);
     const auto lying = [&](double x, double radius, double low, double high, const Paint& paint) {
@@ -175,15 +191,37 @@ void add_board(Modeller& to, bool fine) {
 struct Making {
     Kind kind;
     double wide;
-    void (*add)(Modeller& to, bool fine);
-    double top, bottom;  // of the shade behind it
+    void (*add)(const HandMade& by);
+    double top, bottom;  // of the shade behind it,
+    double dark = 140;   // and that is so dark, of 255. What is thin throws less
+    double aside = 0;    // so much of its width throws none, on both sides together
 };
 constexpr Making kMakings[] = {
     {HouseRoom::kCloak, 23, add_cloak, 3, 28},
     {HouseRoom::kSocks, 21, add_socks, 6, 17},
     {HouseRoom::kWeaving, 19, add_weaving, 4, 28},
     {HouseRoom::kBoard, 18, add_board, 14, 25},
+    {HouseRoom::kApron, 15, add_apron, 8, 28},
+    {HouseRoom::kLeatherApron, 15, add_leather_apron, 8, 29},
+    {HouseRoom::kBowls, 22, add_bowls, 13, 25},
+    {HouseRoom::kRope, 22, add_rope, 4, 26, 112},
+    {HouseRoom::kTackle, 16, add_tackle, 5, 27, 104},
+    {HouseRoom::kNet, 25, add_net, 6, 25, 96},
+    {HouseRoom::kCrutch, 9, add_crutch, 4, 29, 84},
+    {HouseRoom::kSlate, 18, add_slate, 6, 22},
+    {HouseRoom::kPointedHat, 14, add_pointed_hat, 6, 28},
+    {HouseRoom::kMaps, 22, add_maps, 11, 24},
+    {HouseRoom::kHorseshoes, 22, add_horseshoes, 5, 18, 112},
     {HouseRoom::kMugs, 25, add_mugs, 5, 15},
+    {HouseRoom::kRake, 25, add_rake, 4, 28, 68},
+    {HouseRoom::kFern, 15, add_fern, 6, 23},
+    {HouseRoom::kScarves, 22, add_scarves, 5, 28},
+    {HouseRoom::kStaff, 15, add_staff, 3, 29, 84},
+    {HouseRoom::kShawl, 13, add_shawl, 5, 26},
+    {HouseRoom::kHoop, 13, add_hoop, 6, 21},
+    {HouseRoom::kGardenHat, 23, add_garden_hat, 4, 24},
+    {HouseRoom::kWreath, 14, add_wreath, 6, 23, 112},
+    {HouseRoom::kTowel, 17, add_towel, 6, 24, 112, 8},
 };
 const Making* making_of(Kind kind) {
     const Making* const found = std::find_if(std::begin(kMakings), std::end(kMakings), [&](const Making& one) { return one.kind == kind; });
@@ -209,7 +247,7 @@ double wide_of(Kind kind) {
 }
 
 void add_thing(Modeller& to, Kind kind, bool fine) {
-    if (const Making* const making = making_of(kind)) making->add(to, fine);
+    if (const Making* const making = making_of(kind)) making->add({to, fine});
 }
 
 void hang_things(PropBuilder& to, const Walls& walls, const HouseRoom& home, double left, double top) {
@@ -228,11 +266,11 @@ void hang_things(PropBuilder& to, const Walls& walls, const HouseRoom& home, dou
         space.least = 0.5;
         std::vector<Corner> corners;
         for (int i = 0; i < 4; i++) {
-            const Vector at = space.place({(i % 2 ? 0.5 : -0.5) * (making->wide + 5), i / 2 ? making->bottom + 3 : making->top - 1, 0.2});
-            corners.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), body_colour(i % 2 ? 1 : -1, i / 2 ? 1 : -1, 140, Matter::kShade), 0, 0});
+            const Vector at = space.place({(i % 2 ? 0.5 : -0.5) * (making->wide - making->aside + 5), i / 2 ? making->bottom + 3 : making->top - 1, 0.2});
+            corners.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), body_colour(i % 2 ? 1 : -1, i / 2 ? 1 : -1, making->dark, Matter::kShade), 0, 0});
         }
         Modeller model(space, to.is_fine(), corners);
-        making->add(model, to.is_fine());
+        making->add({model, to.is_fine()});
         to.add_body(PropBuilder::on_house_wall(to.row_of(top + thing.y)), corners);
     }
 }

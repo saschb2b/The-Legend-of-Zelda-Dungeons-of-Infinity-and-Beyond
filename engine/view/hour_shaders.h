@@ -10,9 +10,9 @@ uniform vec4 Homes[2];  // so much brighter than usual burns each of the eight l
 // How bright a window is, or the light around it, beside what it is by day: `most` as long as somebody has a lamp there, and it breathes as that does. One knows by
 // the place in the field of its colour who sleeps behind it, and which light is only there at night (of_window in paint_box.h).
 float lit_there(vec2 at, float most) {
-    vec2 part = vec2(mod(at.x, 4.0), at.y - PAINTS);
-    if (part.y > 2.0 || part.y < 0.0) return 1.0;
-    float day = step(1.0, part.y), sleeps = part.x - 1.5, home = mod(floor(sleeps * 16.0), 8.0);
+    float part_y = at.y - PAINTS;
+    if (part_y > 2.0 || part_y < 0.0) return 1.0;
+    float day = step(1.0, part_y), sleeps = mod(at.x, 4.0) - 1.5, home = mod(floor(sleeps * 16.0), 8.0);
     vec4 which = vec4(1.0) - min(abs(vec4(0.0, 1.0, 2.0, 3.0) - mod(home, 4.0)), 1.0);
     float burns = 1.0 + dot(home < 3.5 ? Homes[0] : Homes[1], which);
     if (Soaked.z + Soaked.w <= 0.0) return day * burns;

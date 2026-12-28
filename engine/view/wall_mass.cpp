@@ -477,9 +477,8 @@ void lay_rough_edge(Modeller& model, const StoreySite& site, double whole, doubl
     }
 }
 
-}  // namespace
-
-void edge_walls(const StoreySite& site, std::vector<Corner>& to) {
+// `beam`: what it is of, if not of the stone of its wall
+void lay_edges(const StoreySite& site, const Modeller::Paint* beam, std::vector<Corner>& to) {
     // As wide as the ledge of the low wall, whose top ends a little before it as well. Along the end of one that is as high as two floors that would be a beam
     // which somebody has leant there, so it is only a narrow edge.
     struct Form {
@@ -489,12 +488,12 @@ void edge_walls(const StoreySite& site, std::vector<Corner>& to) {
     constexpr double kRound = 0.6, kIn = 2.2, kJoint = 0.22, kUnder = 1, kLight = 0.72, kFoot = 0.8;
     const Form& form = site.walls.is_lower() ? kEdge : kLedge;
     constexpr double kPale = 1.5;  // It lies free, so it has more light than the end of the wall below it.
-    constexpr int kStones = 2;
+    const int stones = beam ? 1 : 2;
     const WallMass mass(site.walls);
     const double high = site.walls.high(), lean = kTile * site.walls.lean_aside(), slope = std::hypot(lean, high), up = high / slope, back = lean / slope;
     const double tall = (high - (mass.top() - site.walls.base())) / up + 0.3;  // down to the ledge of the low wall, and a little into that
     const auto paint_of = [&](double light) {
-        Modeller::Paint paint = own_paint(site.kind, light);
+        Modeller::Paint paint = beam ? *beam : own_paint(site.kind, light);
         paint.foot = kFoot;
         return paint;
     };
@@ -527,8 +526,8 @@ void edge_walls(const StoreySite& site, std::vector<Corner>& to) {
                     return Vector{way * (edge.in + (edge.in > form.wide / 2 ? -less : less)), bottom + (top - bottom) * above, edge.out - less};
                 });
             };
-            stone(kUnder, tall, 0.5, paint_of(0.4));  // the dark of its joints, which nobody sees over its upper end
-            for (int i = 0; i < kStones; i++) stone(tall * i / kStones + (i ? kJoint : 0), tall * (i + 1) / kStones - kJoint, 0, paint_of(kPale));
+            if (!beam) stone(kUnder, tall, 0.5, paint_of(0.4));  // the dark of its joints, which nobody sees over its upper end
+            for (int i = 0; i < stones; i++) stone(tall * i / stones + (i ? kJoint : 0), tall * (i + 1) / stones - kJoint, 0, paint_of(kPale));
             // The stone in the corner lies on the crown. Beside a narrow edge it would be the head of that beam.
             if (form.wide < kLedge.wide) continue;
             ModelSpace level = space;
@@ -538,5 +537,10 @@ void edge_walls(const StoreySite& site, std::vector<Corner>& to) {
         }
     }
 }
+
+}  // namespace
+
+void edge_walls(const StoreySite& site, std::vector<Corner>& to) { lay_edges(site, nullptr, to); }
+void edge_with_beams(const StoreySite& site, const Modeller::Paint& beam, std::vector<Corner>& to) { lay_edges(site, &beam, to); }
 
 }  // namespace beyond

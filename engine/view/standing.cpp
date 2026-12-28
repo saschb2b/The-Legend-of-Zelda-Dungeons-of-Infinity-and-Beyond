@@ -369,7 +369,8 @@ void Standing::draw_on_walls(const Frame& frame) {
 // room goes out with it: the next room would cut that off along a line. Only the pale ledge that goes down the ends of the walls stays, as the edge of the room does.
 void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
     const bool masses = what == kMasses, lies = what == kLyingThere;
-    const double eye = frame.camera.leaning().between(static_cast<double>(frame.camera.eye().x));
+    const TiltedCamera::Way over = frame.camera.eye();
+    const UpperStorey::Eye eye(frame.camera.leaning(), static_cast<double>(over.x), static_cast<double>(over.y), static_cast<double>(over.z));
     rooms_.each([&](const RoomModel& room) {
         const UpperStorey& storey = room.storey;
         const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;
@@ -593,6 +594,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     look.put_lean(what == kPlants && AllAround::is_on());
     look.put_scenery();
     if (what == kScenery) put_weathercock(frame);
+    else if (what == kBodies || what == kStoreys) put(graphics_, "Vane", {0, 0, 0, 0});
     if (frame.kinds && what == kScenery) frame.kinds->put_scenery(frame.camera, rooms_);
     put(graphics_, "Rain", frame.lighting.rain() ? 1.0f : 0.0f);
     constexpr float kLeast = 0.05f;  // Nobody gets lost in the dark.
@@ -620,7 +622,7 @@ void Standing::put_kept_lamps(const Frame& frame, const Vector& middle, bool low
 void Standing::put_weathercock(const Frame& frame) {
     const Props::Pole* pole = nullptr;
     rooms_.each([&](const RoomModel& room) { if (room.props.pole.there) pole = &room.props.pole; });
-    if (!pole) return;
+    if (!pole) return put(graphics_, "Vane", {0, 0, 0, 0});
     const float x = static_cast<float>(pole->x), y = static_cast<float>(pole->y);
     const Weathercock::Turn turn = Weathercock::turn(x, y, frame.time);
     put(graphics_, "Vane", {x, y, turn.bird, turn.wheel});

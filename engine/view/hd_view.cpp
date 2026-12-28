@@ -296,7 +296,7 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
     if (!is_expecting_) {
         fitting_ = fit_to(shown, quality, choice.scale(quality));
         look_around(beside(shown));
-        open(quality);
+        open_canvases(quality, false);  // Remember these shaders before Split can take them up on the very first picture.
         is_expecting_ = true;
         learnt_ = 0;
         return true;
@@ -356,6 +356,7 @@ bool HdView::begin_view() {
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
     // Start in the hall below, one row at a time, so that the clouds are there at the first sight of the roof.
     if (rooms_.floor() == 12 || rooms_.floor() == 13) horizon_.clouds().prepare(graphics_);
+    scene_.prepare_roof(staging_.to_roof() >= 0, from_behind_);
     const Stage& stage = staging_.stage();
     scene_.draw_plants_for(lighting_.rains());
     game_view_ = scene_.camera;
@@ -766,7 +767,7 @@ void HdView::end() {
     signs_.begin(passed_, static_cast<double>(shown_size().height) / Scene::kHeight);
 
     const double now = Stopwatch::now();
-    choice.pass(now - last_picture_);
+    choice.pass(now - last_picture_ - part_.waits);
     last_picture_ = now;
     constexpr int kEvery = 15;  // waiting for the graphics processor costs time by itself
     if (SteadyTime* const times = std::exchange(asked_, nullptr)) {

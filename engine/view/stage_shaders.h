@@ -143,13 +143,16 @@ vec2 seen_from(vec2 at) {
     return Spot.xy + mix(way, mix(of_one, of_four, Squares.z), falls);
 }
 vec3 staged(vec3 colour) {
-    colour = mix(colour, vec3(dot(colour, vec3(0.299, 0.587, 0.114))), Beside.y * away);
-    vec3 gone = vec3(mix(away, away * away, Beside.z), away, mix(away, sqrt(away), Beside.z));
+    if (Beside.y > 0.0) colour = mix(colour, vec3(dot(colour, vec3(0.299, 0.587, 0.114))), Beside.y * away);
+    vec3 gone = Beside.z > 0.0 ? vec3(mix(away, away * away, Beside.z), away, mix(away, sqrt(away), Beside.z)) : vec3(away);
     stays = mix(vec3(VeilEdge.z), Outside.rgb, gone) * lit;
     colour *= stays;
     // What is bright anyway gets white first.
-    float veil = Veil.a * (1.0 - smoothstep(VeilEdge.x, VeilEdge.y, spread));
-    return min(colour * (1.0 + 1.4 * veil) + Veil.rgb * (veil * veil), 1.0);
+    if (Veil.a > 0.0) {
+        float veil = Veil.a * (1.0 - smoothstep(VeilEdge.x, VeilEdge.y, spread));
+        return min(colour * (1.0 + 1.4 * veil) + Veil.rgb * (veil * veil), 1.0);
+    }
+    return colour;
 }
 )";
 

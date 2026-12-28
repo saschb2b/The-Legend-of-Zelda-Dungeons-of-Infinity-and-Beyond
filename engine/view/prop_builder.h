@@ -89,6 +89,8 @@ public:
     void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
     int row_of(double y) const;  // that something with its foot there belongs to
     void stay(bool stays) { own_ = stays ? kStays : -1; }  // What is added now is a wall (Props::Whole::stays), or not any more.
+    // What is added now is what one walks on (Props::Whole::is_deck), the one with this number. Below 0: not any more.
+    void deck(int number) { own_ = number < 0 ? -1 : kTrees - 1 - number; }
     bool is_fine() const { return fine_; }
     // Only where the trees stand in a place of which nothing but its cells is known, as if the land went on behind it
     static std::vector<Props::Trunk> find_trunks(Props& props);

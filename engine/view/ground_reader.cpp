@@ -601,7 +601,7 @@ void GroundReader::find_around(const RoomTiles& tiles) {
     for (const Rectangle& chest : tiles.chests) {
         const int column = static_cast<int>(std::floor(((chest.left + chest.right) / 2 - static_cast<float>(tiles.x)) / kTile)), row = static_cast<int>(std::floor((chest.bottom - static_cast<float>(tiles.y)) / kTile));
         const bool is_here = column >= 0 && row >= 0 && column < tiles.columns && row < tiles.rows && !ground_.walls[ground_.around(column, row)];
-        if (is_here && ground_.grounds[static_cast<size_t>((row * tiles.columns * kTile + column) * kTile)] != Style::kNothing) ground_.goals.push_back(row * tiles.columns + column);
+        if (is_here && ground_.grounds[static_cast<size_t>((row * tiles.columns * kTile + column) * kTile)] != Style::kNothing) ground_.goals.push_back({row * tiles.columns + column});
     }
 }
 

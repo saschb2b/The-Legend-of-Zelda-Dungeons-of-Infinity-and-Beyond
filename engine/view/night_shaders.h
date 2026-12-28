@@ -47,6 +47,13 @@ vec3 dappled(vec3 light, vec3 moon, vec2 at, float open, float spot) {
     float clouds = moonlight(at);
     return light * mix(vec3(0.76, 0.90, 1.02), vec3(1.0), max(open * clouds, spot)) + moon * vec3(1.40, 1.20, 0.82) * (spot * (0.30 + 0.70 * clouds) * (1.0 - 0.6 * open * clouds));
 }
+// The same for a card of the meadow, whose corners know only their own place: what its light is multiplied with, and in `more` what comes to that. `up` is 1 at the tips,
+// which catch more of it than on a single blade, because a card shows several.
+vec3 dappled_card(vec2 at, vec3 moon, float open, float up, out vec3 more) {
+    float spot = through_crowns(at, 0.9 * up - 0.4);
+    more = dappled(vec3(0.0), moon, at, open, spot);
+    return dappled(vec3(1.0), vec3(0.0), at, open, spot);
+}
 )";
 
 // What is wet is darker, and it shines more and sharper. `much` is how much of the rain gets there and stays.

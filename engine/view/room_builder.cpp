@@ -459,7 +459,7 @@ void RoomBuilder::read_tiles() {
     model_->grid.is_seen_beside = is_seen_beside_;
     const Hall* const around = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
     if (model_->grid.wall_kind == kLastWalls) model_->grid.over = CellGrid::kSky;  // The last floor hangs among the stars.
-    else if (around && around->raise) model_->grid.over = CellGrid::kStorey;
+    else if (around && around->raise) model_->grid.over = around->closes ? CellGrid::kRoof : CellGrid::kStorey;
     if (model_->around) model_->waters = waters_of(model_->grid);
     find_roof(tiles);
     model_->hangings = std::move(cells_.hangings);
@@ -485,6 +485,7 @@ void RoomBuilder::read_tiles() {
     props.snows = model_->snows;
     props.evening = model_->evening;
     if (model_->place.is_outdoors) props.signs = level_.signs();
+    if (model_->around && model_->place.is_outdoors && !model_->snows) props.kerb_boards = find_kerb_boards(tiles);
     props.season = model_->season;
     if (model_->place.is_house) props.home = {model_->floor, model_->index, model_->mealtime};
     props.pumpkins = model_->place.is_outdoors && level_.has_pumpkins();
@@ -519,8 +520,9 @@ bool RoomBuilder::read_floor(bool upper, const RoomModel* old) {
     reader_.reset();
     if (upper) Woodland::lay_way(land_, ground, Rampart::is_there(model_->props));
     if (upper && is_house_kind(model_->grid.wall_kind)) {
-        for (const HouseRoom::Goal& goal : house_room(model_->index).goals) {
-            if (goal.x > 0) ground.goals.push_back(goal.y / kTile * ground.columns + goal.x / kTile);
+        const HouseRoom& house = house_room(model_->index);
+        for (const HouseRoom::Goal& goal : house.goals) {
+            if (goal.x > 0) ground.goals.push_back({goal.y / kTile * ground.columns + goal.x / kTile, house.treads});
         }
     }
     if (!ground.empty()) find_ground(upper, std::move(ground), old);
@@ -732,8 +734,8 @@ StoreySite RoomBuilder::site_of_storey() const {
     const bool broken = model.hall && model.hall->is_broken;
     std::vector<Mark> marks;
     const auto mark = [&](WallFrame::Side side, double x, double y, Mark::What what) {
-        const bool north = side == WallFrame::kNorth;
-        marks.push_back({side, north ? x : y, north ? y : x, what});
+        const bool across = side == WallFrame::kNorth || (side == WallFrame::kSouth && model.hall && model.hall->closes);
+        marks.push_back({side, across ? x : y, across ? y : x, what});
     };
     for (const RoomWindow& window : model.windows.all) {
         if (window.style == RoomWindow::kBreach) continue;

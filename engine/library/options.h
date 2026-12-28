@@ -47,7 +47,8 @@ struct Options {
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
-    HdrChoice hdr;                     // what the player has chosen before
+    HdrChoice hdr;                     // what the player has chosen before,
+    int limit = 0;                     // and how many pictures a second at most (Window::limit)
     bool seeded = false;
     uint32_t seed = 0;                 // only if seeded
     int64_t steps = -1;                // -1 to go on until the player ends the program

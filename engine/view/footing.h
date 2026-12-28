@@ -17,6 +17,7 @@ struct Footing {
     };
     std::vector<Rectangle> lying;  // Something flat lies on the floor, slabs for example.
     std::vector<Side> standing;    // Something stands on it.
+    std::vector<Rectangle> timbers;  // Those of a kerb lie on it (kerb_boards.h). It lies against them, and somebody may stand on them.
 };
 
 Footing find_footing(const Props& props, bool upper);  // on that floor

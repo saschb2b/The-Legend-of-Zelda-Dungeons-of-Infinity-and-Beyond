@@ -26,7 +26,7 @@ uint32_t byte(double part) { return static_cast<uint32_t>(std::clamp(part, 0.0, 
 }  // namespace
 
 ClosedWalls::ClosedWalls(const Walls& walls, const WallCourses* courses, const WallDrawing* drawing, const std::vector<Door>& doors, CellGrid::Over over)
-    : walls_(walls), courses_(courses), drawing_(drawing), over_(over), storeys_(over == CellGrid::kStorey ? find_upper_runs(walls) : std::vector<UpperStorey::Run>()), openings_(openings_of(walls, doors)) {
+    : walls_(walls), courses_(courses), drawing_(drawing), over_(over), storeys_(over == CellGrid::kStorey ? find_upper_runs(walls) : over == CellGrid::kRoof ? find_runs_around(walls) : std::vector<UpperStorey::Run>()), openings_(openings_of(walls, doors)) {
     for (const Way way : kWays) {
         // Of a cliff wall_faces.h has all the others.
         if (!walls.is_cliff() || way == WallCourses::kNorth) find(way);
@@ -95,24 +95,6 @@ void ClosedWalls::open_cliffs(const Walls& walls, const std::vector<Door>& doors
         rest = further.cut(along, opening.to, true);
     }
     rest.add(to);
-}
-
-void ClosedWalls::cut_out(std::vector<Corner>& quads, double from, double to, double low, double high) {
-    std::vector<Corner> kept;
-    kept.reserve(quads.size());
-    for (size_t quad = 0; quad + 4 <= quads.size(); quad += 4) {
-        const CutFace whole = CutFace::of(&quads[quad]), inside = whole.cut(&Corner::x, from, true).cut(&Corner::x, to, false).cut(&Corner::z, low, true).cut(&Corner::z, high, false);
-        if (inside.count < 3) {
-            kept.insert(kept.end(), quads.begin() + static_cast<std::ptrdiff_t>(quad), quads.begin() + static_cast<std::ptrdiff_t>(quad + 4));
-            continue;
-        }
-        const CutFace beside = whole.cut(&Corner::x, from, true).cut(&Corner::x, to, false);
-        whole.cut(&Corner::x, from, false).add(kept);
-        whole.cut(&Corner::x, to, true).add(kept);
-        beside.cut(&Corner::z, low, false).add(kept);
-        beside.cut(&Corner::z, high, true).add(kept);
-    }
-    quads = std::move(kept);
 }
 
 // Past the room's own tiles there is nothing to see: more stone, or the open sky. Cliffs go on there as they end, and where there are none the next room begins.
@@ -192,7 +174,7 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
             if (courses_ && courses_->has(storey) && run.upper >= 1) courses_->add_top(run, run.from - kPast, run.to + kPast, to);
             continue;
         }
-        if (lower || (over_ == CellGrid::kStorey && has_storey(run))) continue;
+        if (lower || has_storey(run)) continue;
         if (over_ == CellGrid::kSky) {
             const size_t top = to.size();
             if (courses_ && courses_->has(storey)) courses_->add_top(run, run.from - kPast, run.to + kPast, to);
@@ -217,9 +199,8 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
 
 bool ClosedWalls::has_storey(const Run& run) const {
     constexpr double kNear = 1;
-    if (run.way == WallCourses::kNorth) return false;
     const bool across = goes_across(run.way);
-    const WallFrame::Side side = across ? WallFrame::kNorth : run.way == WallCourses::kWest ? WallFrame::kEast : WallFrame::kWest;
+    const WallFrame::Side side = run.way == WallCourses::kSouth ? WallFrame::kNorth : run.way == WallCourses::kNorth ? WallFrame::kSouth : run.way == WallCourses::kWest ? WallFrame::kEast : WallFrame::kWest;
     const double at = run.line + inward(run.way) * ((across ? walls_.lean() : walls_.lean_aside()) * kTile + UpperStorey::kBehind);
     double covered = 0;
     for (const UpperStorey::Run& storey : storeys_) {

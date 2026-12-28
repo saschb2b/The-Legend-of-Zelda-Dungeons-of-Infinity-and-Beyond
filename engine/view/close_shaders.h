@@ -9,7 +9,9 @@ namespace beyond {
 
 constexpr const char* kClose = R"(
 #ifdef AROUND
-uniform vec4 CloseBy;       // how much of it there is here, how steep it is, how much lighter and darker, and 1 for what has a body: that is ground, however steep it is
+// How much of it there is here, how steep it is, how much lighter and darker. The last is 0 but for what has a body: that is ground, however steep it is, and has so many
+// times the light of a painted floor. Its lumps and grains keep some from each other, and the whole room would be darker.
+uniform vec4 CloseBy;
 uniform vec4 CloseHue;      // of what is something else in it. The last: how far its crumbs lie from where they belong, in pixels: so one ground ends in no line where another begins
 const mat2 kAslant = mat2(0.8, 0.6, -0.6, 0.8);  // No row of it lies along a wall.
 // Red and green: how it falls to the right and down. Blue: how much lighter it is, a half for as light as the rest. Alpha: how much is something else. What is
