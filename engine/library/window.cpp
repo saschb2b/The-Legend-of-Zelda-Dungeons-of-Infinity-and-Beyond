@@ -71,8 +71,11 @@ Value rate(Call& call) {
     const Options& options = call.engine().options;
     constexpr int kUsual = 60;
     const double told = !options.counted() ? call.engine().clock.refresh_rate() : options.display > 0 ? options.display : kUsual;
-    const int whole = static_cast<int>(std::lround(told)), next = whole + 1;
-    return next % 5 == 0 || next == 144 ? next : whole;
+    const int whole = static_cast<int>(std::lround(told));
+    for (const int usual : {24, 144}) {
+        if (whole == usual || whole + 1 == usual) return usual;
+    }
+    return (whole + 1) % 5 == 0 ? whole + 1 : whole;
 }
 
 // NovaWindow_SetLimit(pictures): so many a second at most, 0 for as many as the display shows.
