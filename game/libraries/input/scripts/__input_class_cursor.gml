@@ -148,17 +148,9 @@ function __input_class_cursor() constructor
             {
                 __using_mouse = false;
 
-                if (INPUT_CURSOR_EXPONENT != 1)
-                {
-                    var _coeff = power(point_distance(0, 0, _xy.x, _xy.y), INPUT_CURSOR_EXPONENT);
-                    __x += __speed*_coeff*_xy.x;
-                    __y += __speed*_coeff*_xy.y*_y_inverted;
-                }
-                else
-                {
-                    __x += __speed*_xy.x;
-                    __y += __speed*_xy.y*_y_inverted;
-                }
+                // INPUT_CURSOR_EXPONENT is 1 in the game.
+                __x += __speed*_xy.x;
+                __y += __speed*_xy.y*_y_inverted;
             }
         }
 

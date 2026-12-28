@@ -20,10 +20,10 @@ class Asset:
 
 
 class Names:
-    """What the original game file and our additions hold. `known` is what tools/asset_names.py finds in the game file. `libraries` and
-    `leave_out` are patterns for scripts that stay there, those of a library only as long as game/ has none of the same name."""
+    """What the original game file and our additions hold. `known` is what tools/asset_names.py finds in the game file.
+    `leave_out` names scripts to interpret from there for comparison."""
 
-    def __init__(self, known, additions_file=None, libraries=(), leave_out=()):
+    def __init__(self, known, additions_file=None, leave_out=()):
         entries = additions.read(additions_file) if additions_file else []
         for kind, name, _, _ in entries:
             if kind + 's' in THINGS and name not in known[kind + 's']:
@@ -31,14 +31,13 @@ class Names:
         self.assets = {name: Asset(name, THINGS[kind], number) for kind in THINGS for number, name in enumerate(known[kind])}
         self.objects = known['objects']
         self.audio_groups = {name: number for number, name in enumerate(known['audio_groups'])}
-        self.libraries, self.leave_out = libraries, leave_out
+        self.leave_out = leave_out
         self.left_out = {name for name in known['scripts'] if self.is_left_out(name)}
         self.used_outside = set()  # every word in the scripts that are left out. Those of a library can be missing
         self.start_codes = {name: f'gml_GlobalScript_{name}' for name in known['start_codes']}
 
-    def is_left_out(self, name, is_ours=False):
-        patterns = self.leave_out if is_ours else [*self.libraries, *self.leave_out]
-        return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+    def is_left_out(self, name):
+        return any(fnmatch.fnmatchcase(name, pattern) for pattern in self.leave_out)
 
     def instance(self, number):
         """An instance that stands in a room of the original from the start."""

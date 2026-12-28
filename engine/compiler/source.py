@@ -16,12 +16,10 @@ OBJECT_CODE = re.compile(rf'gml_Object_(.+)_((?:{"|".join(EVENTS)})_\w+)$')
 
 
 class Text:
-    """One file. `what` is 'script', 'event' or 'room', `owner` the script, object or room, `event` a name like Step_0. `is_ours` if it comes
-    from a folder like game/, not from the texts of a whole game file."""
+    """One file. `what` is 'script', 'event' or 'room', `owner` the script, object or room, `event` a name like Step_0."""
 
     def __init__(self, path, shown, what, owner, event=''):
         self.shown, self.what, self.owner, self.event = shown, what, owner, event
-        self.is_ours = '/' in shown
         self.text = path.read_text(encoding='utf-8').lstrip('\ufeff')
         self.tree, self.lines = None, None
 
@@ -72,7 +70,7 @@ def read(folder, names, trouble):
         trouble(folder, 'there are no scripts')
     for text in found:
         functions = FUNCTION.findall(text.text)
-        if names.is_left_out(text.owner, text.is_ours):
+        if names.is_left_out(text.owner):
             names.left_out.update(functions)
             names.used_outside.update(WORD.findall(text.text))
         else:
