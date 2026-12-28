@@ -1,1 +1,0 @@
-- **A tap counts, even when the picture comes late.** On a slow phone a row of a menu or an answer sometimes did not take a finger.

@@ -1,1 +1,0 @@
-- **No strip of the ground goes missing when the camera leaves its place behind Link.** It could for a moment, and the game could even stop there.
