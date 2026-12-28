@@ -27,7 +27,7 @@ addEventListener('load', async () => {
   click('to the downloads', '.hero .actions a[href="#downloads"]', 'navigate', {from: 'hero', to: 'downloads'});
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
   click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
-  click('a screenshot', '#screenshots a[href*="shop"]', 'screenshot', {from: 'screenshots', file: 'shot-shop.webp'});
+  click('a picture', '#world a[href*="rain"]', 'screenshot', {from: 'world', file: 'rain.webp'});
   results['no script of the page stops'] = [page.umami.errors, []];
   const files = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
     switch: 'Switch.nro'};
