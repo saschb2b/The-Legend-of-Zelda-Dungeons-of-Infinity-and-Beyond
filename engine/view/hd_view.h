@@ -289,6 +289,8 @@ private:
     bool has_room_for(const TiltedCamera::Sides& more) const;
     void fit_scene(const Size& shown);
     void open_forest(int floor);
+    RoomSlide door_slide() const;
+    TiltedCamera::Point on_stage(double x, double y, double height) const;
     TiltedCamera::Point place_of_camera() const;
     bool fixed_rooms() const { return !from_behind_ && rooms_.level().floor() > 0 && global(motion_, 0) != 2; }
     void set_detail(Graphics::Detail detail);
@@ -334,7 +336,7 @@ private:
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
-    const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
+    const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
         third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, third_holds_, third_side_, third_talks_, third_off_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;

@@ -23,6 +23,38 @@ constexpr double kAbove = 46, kBelow = 40;  // so far beyond the picture a room 
 constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the open sky as if the sun lay on them.
 constexpr float kHalfThere = 0.175f;        // with so much light a corner of a relief is half there (relief_shaders.h)
 
+// The two faces of the wall catch less light where they meet. Keep the rows in alpha for the lens.
+void shade_wall(Graphics& graphics, const TiltedCamera& camera, const RoomSlide& slide, double gone) {
+    constexpr float kReach = 12;
+    const bool across = slide.across != 0;
+    const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height());
+    const float length = across ? wide : high;
+    const float edge = length * static_cast<float>(slide.across + slide.down > 0 ? 1 - gone : gone);
+    const float part = std::min({1.0f, edge / kReach, (length - edge) / kReach});
+    const Graphics::Settings before = graphics.settings();
+    graphics.set_shader(-1);
+    graphics.set_blend_mode(0);
+    graphics.set_colour_writes(true, true, true, false);
+    const Graphics::Plain plain = graphics.plain();
+    Vertex* point = graphics.quads(4, plain.texture);
+    const auto put_edge = [&](float offset, float along, float dark) {
+        const float at = edge + offset * kReach;
+        const uint32_t colour = static_cast<uint32_t>(std::lround(255 * part * dark)) << 24;
+        *point++ = {across ? at : along * wide, across ? along * high : at, colour, plain.u, plain.v};
+    };
+    for (float side : {-1.0f, 1.0f}) {
+        for (int i = 0; i < 2; i++) {
+            const float a = i ? 0.42f : 0, b = i ? 1 : 0.42f;
+            const float first = i ? 0.36f : 0.96f, last = i ? 0 : 0.36f;
+            put_edge(side * a, 0, first);
+            put_edge(side * a, 1, first);
+            put_edge(side * b, 1, last);
+            put_edge(side * b, 0, last);
+        }
+    }
+    graphics.set_settings(before);
+}
+
 // The dark around a closed room (Scene::put_dark). Around one that the game keeps dark there is hardly any light in it.
 float left_around(const Frame& frame, const RoomModel& room) { return 0.12f + 0.88f * std::clamp(frame.lighting.room(room.index).open, 0.0f, 1.0f); }
 Colour dark_around(const Frame& frame, const RoomModel& room) { return frame.lighting.mood().back * (0.16f * left_around(frame, room)); }
@@ -275,8 +307,11 @@ int Scene::draw_rooms(const Contents& contents) {
     const Graphics::Settings before = graphics_.settings();
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blending(true);
-    const Frame frame{camera, atlas, contents.lighting, contents.stage, contents.stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), shadows_.fire_shadows(), shadows_, returned_, flat_,
-                      density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken};
+    const auto make_frame = [&](const std::vector<Stand>& stands) {
+        return Frame{camera, atlas, contents.lighting, contents.stage, stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), shadows_.fire_shadows(), shadows_, returned_, flat_,
+                     density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken};
+    };
+    const Frame frame = make_frame(contents.stands);
     doors_.look_back(contents.early);
     if (contents.again) passed_ = 0, figures_.follow(contents.stands);
     else lay(frame, contents);
@@ -308,10 +343,41 @@ int Scene::draw_rooms(const Contents& contents) {
     } else {
         draw_back(frame, contents);
     }
-    air_.begin(frame, particles, contents.effects.shown(), contents.effects.pieces(), is_full(quality_) ? &water : nullptr);
-    broken_.begin(frame, contents.early);
-    standing_.begin(frame, {&structure_, &shadows_, light_map_.canvas(), contents.grove});
-    draw_floors(frame, contents);
+    const auto show = [&](const Frame& part, const RoomSlide* way, bool arriving) {
+        air_.begin(part, particles, contents.effects.shown(), contents.effects.pieces(), is_full(quality_) ? &water : nullptr, way, arriving);
+        broken_.begin(part, contents.early);
+        standing_.begin(part, {&structure_, &shadows_, light_map_.canvas(), contents.grove});
+        draw_floors(part, contents);
+    };
+    const RoomSlide& slide = contents.slide;
+    if (slide.moves() && rooms_.current() && rooms_.next()) {
+        const TiltedCamera whole = camera;
+        const double at = slide.part(whole.x + whole.sides().left, whole.y + whole.sides().top);
+        const double gone = slide.fades ? std::round(at) : at;
+        std::vector<Stand> local;
+        for (const bool next : {false, true}) {
+            const Area clip = slide.clip(size_.width, size_.height, next, gone);
+            if (!clip.width || !clip.height) continue;
+            const RoomModel* const room = next ? rooms_.next() : rooms_.current();
+            camera = slide.eye(whole, next, gone, RoomModels::rim(*room));
+            rooms_.show_only(room);
+            graphics_.limit_view(clip);
+            local.clear();
+            for (const Stand& stand : contents.stands) {
+                if (slide.enters(stand.x, stand.y) == next) local.push_back(stand);
+            }
+            show(make_frame(local), &slide, next);
+        }
+        graphics_.limit_view({});
+        rooms_.show_only(nullptr);
+        camera = whole;
+        if (!slide.fades && gone > 0 && gone < 1) {
+            look_at_all();
+            shade_wall(graphics_, camera, slide, gone);
+        }
+    } else {
+        show(frame, nullptr, false);
+    }
     rain_.draw(frame, contents.rain ? *contents.rain : contents.effects.storm().rain());
     if (contents.lighting.snows()) snowfall_.draw(frame);
     graphics_.reset_target();

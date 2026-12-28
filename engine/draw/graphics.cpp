@@ -241,8 +241,23 @@ bool Graphics::reset_target() {
     return true;
 }
 
+void Graphics::limit_view(const Area& part) {
+    limited_ = part.width ? state_.target : -1;
+    limit_ = part;
+    set_clip(part);
+}
+
 void Graphics::set_clip(const Area& part) {
     state_.clip = part;
+    if (state_.target == limited_) {
+        if (part.width == 0) state_.clip = limit_;
+        else {
+            const int x = std::max(part.x, limit_.x), y = std::max(part.y, limit_.y);
+            const int right = std::min(part.x + part.width, limit_.x + limit_.width), bottom = std::min(part.y + part.height, limit_.y + limit_.height);
+            // Width zero means no scissor, height zero clips everything.
+            state_.clip = right > x && bottom > y ? Area{x, y, right - x, bottom - y} : Area{0, 0, 1, 0};
+        }
+    }
     changed_ = true;
 }
 
@@ -250,6 +265,7 @@ void Graphics::set_view(float x, float y, float width, float height, const Area&
     Texture& target = textures_[static_cast<size_t>(state_.target)];
     if (port.width < target.width || port.height < target.height) target.port = port;
     use_target({state_.target, port, port, view_matrix(x, y, width, height), projection_matrix(width, height, state_.target == 0)});
+    if (state_.target == limited_) set_clip(port);
     matrix_[kWorld] = {};
 }
 

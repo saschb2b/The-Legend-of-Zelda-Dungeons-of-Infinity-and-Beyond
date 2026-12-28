@@ -91,6 +91,24 @@ void Tester::surfaces() {
     failures.check(graphics.width(two) == 8 && graphics.height(two) == 9, "the new size");
     expect(two, {}, 0, 0, "a resized surface is empty");
 
+    // A slide sets the outside limit. A new view or a narrower clip cannot paint the other room.
+    graphics.set_target(one);
+    graphics.clear(kBlue);
+    graphics.limit_view({0, 0, 10, 10});
+    graphics.set_view(0, 0, 20, 10, {0, 0, 20, 10});
+    box(0, 0, 20, 10, kRed);
+    graphics.set_clip({12, 0, 5, 5});
+    box(0, 0, 20, 10, kGreen);
+    graphics.set_target(two);
+    box(0, 0, 8, 9, kWhite);
+    graphics.reset_target();
+    graphics.set_clip({});
+    box(0, 0, 20, 10, kRed);
+    graphics.limit_view({});
+    graphics.reset_target();
+    expect(one, {0, 0, 10, 10}, kRed, kBlue, "each room on its side of the wall");
+    expect(two, {}, 0, kWhite, "the wall only divides the one target");
+
     // A removed surface has no number any more, but what was drawn with it stays.
     const int three = graphics.add_surface(10, 10);
     graphics.set_target(three);

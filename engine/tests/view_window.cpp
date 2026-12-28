@@ -8,6 +8,7 @@
 #include "draw_context.h"
 #include "system_checks.h"
 #include "view/atlas.h"
+#include "view/room_slide.h"
 #include "view/shader_tools.h"
 
 using namespace beyond;
@@ -29,6 +30,49 @@ constexpr Shape kShapes[] = {
 Placing placed(const Shape& shape, double part = 1) {
     const int high = static_cast<int>(std::min(shape.height, shape.width * 3 / 4) * part), wide = static_cast<int>(std::lround(high * 4 / 3.0));
     return {{shape.width, shape.height}, (shape.width - wide) / 2, shape.top < 0 ? (shape.height - high) / 2 : shape.top, {wide, high}};
+}
+
+// At every tenth of the way, the corners of the floor and the tops of the walls have only moved together.
+// A travelling eye changes even the distances between them.
+void test_door() {
+    for (const Shape& shape : kShapes) {
+        const Placing placing = placed(shape);
+        TiltedCamera window;
+        window.show_beside(sides_of(placing, fit_to(placing.shown, Quality::kFull, steps_in(placing.shown)).scene));
+        for (const auto& step : {Area{256, 0}, Area{-256, 0}, Area{0, 240}, Area{0, -240}}) {
+            constexpr double x = 768, y = 1296;
+            const RoomSlide slide = RoomSlide::through(x, y, x + step.x, y + step.y, false);
+            for (double speed : {4.0, 8.0}) {
+                const auto dark = [&](double step) { return slide.darkness(0.5 + step * speed / std::fabs(slide.across + slide.down), speed, 0); };
+                check(dark(-10) < 1e-6 && dark(-1) > 1 - 1e-6 && dark(0) == 1 && dark(1) > 1 - 1e-6 && dark(13) < 1e-6, "change rooms only in the dark");
+            }
+            double worst = 0;
+            for (int tenth = 0; tenth <= 10; tenth++) {
+                const double t = tenth / 10.0, gone = RoomSlide::ease(t);
+                const Area a = slide.clip(shape.width, shape.height, false, gone), b = slide.clip(shape.width, shape.height, true, gone);
+                check(a.width * a.height + b.width * b.height == shape.width * shape.height &&
+                      (a.x + a.width == b.x || b.x + b.width == a.x || a.y + a.height == b.y || b.y + b.height == a.y), "the two rooms meet");
+                for (const bool next : {false, true}) {
+                    const double left = x + (next ? step.x : 0), top = y + (next ? step.y : 0), rim = next ? 0.3 : 1.0;
+                    TiltedCamera still = window;
+                    still.look_at(left, top);
+                    still.aim(rim);
+                    const TiltedCamera moving = slide.eye(window, next, gone, rim);
+                    if (gone == (next ? 1 : 0)) check(still.same_projection(moving), "the first and last pictures are the standing ones");
+                    const double by = (next ? 1 : 0) - gone;
+                    for (double column : {left, left + 256}) {
+                        for (double row : {top, top + 224}) {
+                            for (double z : {-22.0, 0.0, 34.0, 98.0}) {
+                                const auto before = still.project(column, row, z), now = moving.project(column, row, z);
+                                worst = std::max({worst, std::fabs(now.x - before.x - by * step.x), std::fabs(now.y - before.y - by * step.y * 224 / 240), std::fabs(now.size - before.size)});
+                            }
+                        }
+                    }
+                }
+            }
+            check(worst < 1e-6, std::string(shape.name) + ": a room keeps its shape, off by " + std::to_string(worst));
+        }
+    }
 }
 
 // Every place that the game's picture shows is where it is without a window around it, wherever the camera is and over whatever rim.
@@ -362,6 +406,7 @@ void test_was_turned() {
 
 int main() {
     test_was_turned();
+    test_door();
     test_same_picture();
     test_nothing_beside();
     test_reach();

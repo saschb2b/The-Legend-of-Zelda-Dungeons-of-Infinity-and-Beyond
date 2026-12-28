@@ -15,6 +15,7 @@
 #include "view/broken_things.h"
 #include "view/solid_things.h"
 #include "view/camera.h"
+#include "view/room_slide.h"
 #include "view/door_drawing.h"
 #include "view/fairy_pool.h"
 #include "view/falls.h"
@@ -181,6 +182,7 @@ public:
         Guest screens = {};          // what the screens of the arcade show, on their places of the canvas with the flat pictures
         Horizon* horizon = nullptr;  // and what lies around all rooms, for an eye that goes around the player
         int last = 0;                // the picture before this one, blurred (Lens::blurred)
+        RoomSlide slide = {};
         const BrokenThings* broken = nullptr;  // what has broken in the rooms
     };
     // Draws all of it. Gives the canvas with the scene.

@@ -41,7 +41,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       wanted_quality_(world.memory.names.number("NovaHDQuality")), wanted_eye_(world.memory.names.number("NovaCamera")), motion_(world.memory.names.number("NovaRoomMotion")), blur_(world.memory.names.number("NovaHDBlur")),
       room_(world.memory.names.number("CurrentRoomIndex")), camera_x_(world.memory.names.number("X")),
       camera_y_(world.memory.names.number("Y")), passes_(world.memory.names.number("RoomTransition")),
-      end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), frame_(world.memory.names.number("NovaFrame")),
+      end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), speed_(world.memory.names.number("MoveSpeed")), frame_(world.memory.names.number("NovaFrame")),
       shown_width_(world.memory.names.number("NovaShownWidth")), shown_height_(world.memory.names.number("NovaShownHeight")),
       shown_left_(world.memory.names.number("NovaShownLeft")), shown_top_(world.memory.names.number("NovaShownTop")), around_(world.memory.names.number("NovaAround")), leaves_(world.memory.names.number("OutsideCameraDestroy")),
       curtain_(world.memory.names.number("DarkScreenAlpha")), width_(world.memory.names.number("W")), height_(world.memory.names.number("H")),
@@ -167,6 +167,7 @@ void HdView::get_ready(const HdView& first, const Size& shown) {
     scene_.atlas.look_at(at.x, at.y);
     lighting_.look_at_sky(time_, passed_);
     scene_.draw_plants_for(lighting_.rains());
+    rooms_.slide(door_slide().moves());
     workshop_.begin(at.x, at.y, Workshop::Sight::kElsewhere, lighting_, passed_);
     workshop_.work(laid_out(), Workshop::Sight::kElsewhere);
     find_feet();
@@ -446,6 +447,7 @@ void HdView::begin_picture() {
     things_.hold_off(global(third_off_, 0));
     if (world_.cameras.find(world_.room.views[kView].camera)) {
         const TiltedCamera::Point at = place_of_camera();
+        rooms_.slide(door_slide().moves());
         workshop_.begin(at.x, at.y, staging_.stage().hides_rooms() ? Workshop::Sight::kNothing : Workshop::Sight::kRooms, lighting_, passed_);  // as in the last one
     }
 }
@@ -966,6 +968,7 @@ void HdView::draw_rooms(float early) {
     Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, time_, sky_, heroes_};
     contents.screens = {this, [](void* self) { static_cast<HdView*>(self)->play_games(); }};
     contents.again = again_;
+    if (rooms_.slides()) contents.slide = door_slide();
     contents.early = early;
     for (Heroes::Place& hero : contents.heroes) {
         const Between::Way& left = between_.left_for_player(hero.hero);
@@ -1061,6 +1064,14 @@ void HdView::draw_rooms(float early) {
         const bool has_bars = !window_.is_there(), beside = has_bars && picture_.window_width() - shown.width >= kBars, above = has_bars && picture_.window_height() - shown.height >= kBars;
         fringe_.draw({stage.edges, camera, lighting_, window_, static_cast<float>(time_ % 100000) - early, beside, above, again_ ? 0 : passed_}, static_cast<float>(spot.x / camera.width()),
                      static_cast<float>(spot.y / camera.height()), own);
+    }
+    if (contents.slide.fades) {
+        const TiltedCamera::Point at = game_camera();
+        Instance* const walking = world_.first(things_.camera());
+        const double speed = walking ? read_number(walking->find(speed_), 4) : 4;
+        const double dark = contents.slide.darkness(contents.slide.part(at.x, at.y), speed, early);
+        darken(dark);
+        if (dark > 0) window_.cover(static_cast<uint32_t>(std::lround(255 * dark)) << 24);
     }
     for (const uint32_t colour : covers_) window_.cover(colour);
 }
@@ -1198,10 +1209,28 @@ TiltedCamera::Point HdView::game_camera() const {
     return {read_number(camera ? camera->find(camera_x_) : nullptr, 0), read_number(camera ? camera->find(camera_y_) : nullptr, 0), 1};
 }
 
+RoomSlide HdView::door_slide() const {
+    const Level& level = rooms_.level();
+    if (level.next() < 0 || !fixed_rooms()) return {};
+    Instance* const camera = world_.first(things_.camera());
+    if (!camera || read_number(camera->find(passes_), 0) == 0) return {};
+    Level::Room from, to;
+    if (!level.find_room(level.here(), from) || !level.find_room(level.next(), to) || from.is_outdoors || to.is_outdoors || from.is_house || to.is_house) return {};
+    const TiltedCamera::Point game = game_camera();
+    return RoomSlide::through(game.x, game.y, read_number(camera->find(end_x_), game.x), read_number(camera->find(end_y_), game.y), global(motion_, 0) == 1);
+}
+
 TiltedCamera::Point HdView::ahead() const {
     constexpr double kAcross = 256, kDown = 240;  // from one room to the next
     Instance* const camera = world_.first(things_.camera());
     if (!camera || read_number(camera->find(passes_), 0) == 0) return {0, 0, 1};
+    const RoomSlide slide = door_slide();
+    if (slide.moves()) {
+        const TiltedCamera::Point game = game_camera();
+        const double t = slide.part(game.x, game.y);
+        const double more = (slide.fades ? (t < 0.5 ? 0 : 1) : RoomSlide::ease(t)) - t;
+        return {slide.across * more, slide.down * more, 1};
+    }
     const auto pass = [&](double now, Name end, double whole) {
         const double left = read_number(camera->find(end), now) - now;
         return left - std::copysign(whole, left) * (1 - TiltedCamera::passage(std::clamp(1 - std::fabs(left) / whole, 0.0, 1.0)));
@@ -1219,20 +1248,30 @@ bool HdView::is_low(double x, double y) const {
 TiltedCamera::Point HdView::point(double x, double y) const {
     const TiltedCamera::Point camera = game_camera();
     if (!on_) return {x - camera.x, y - camera.y, 1};
-    const TiltedCamera::Point more = ahead();
+    return on_stage(x, y, is_low(x, y) ? kLowerFloor : 0);
+}
+
+TiltedCamera::Point HdView::on_stage(double x, double y, double height) const {
     if (from_behind_) {
-        const TiltedCamera::Point at = scene_.camera.project(x, y, is_low(x, y) ? kLowerFloor : 0);
+        const TiltedCamera::Point at = scene_.camera.project(x, y, height);
         return {at.x * narrow(), at.y, at.size};
     }
-    return scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, is_low(x, y) ? kLowerFloor : 0);
+    const TiltedCamera::Point camera = game_camera();
+    const RoomSlide slide = door_slide();
+    if (slide.moves() && rooms_.current() && rooms_.next()) {
+        const bool next = slide.enters(x, y);
+        const double gone = RoomSlide::ease(slide.part(camera.x, camera.y));
+        const TiltedCamera eye = slide.eye(scene_.camera, next, gone, RoomModels::rim(next ? *rooms_.next() : *rooms_.current()));
+        return eye.in_game(eye.x + eye.sides().left, eye.y + eye.sides().top, x, y, height);
+    }
+    const TiltedCamera::Point more = ahead();
+    return scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, height);
 }
 
 TiltedCamera::Point HdView::follow(double x, double y) const {
     if (!on_) return {0, 0, 1};
-    const TiltedCamera::Point camera = game_camera(), more = ahead();
-    const double high = rooms_.height_at(x, y, is_low(x, y));
-    TiltedCamera::Point at = from_behind_ ? scene_.camera.project(x, y, high) : scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, high);
-    if (from_behind_) at.x *= narrow();
+    const TiltedCamera::Point camera = game_camera();
+    const TiltedCamera::Point at = on_stage(x, y, rooms_.height_at(x, y, is_low(x, y)));
     return {at.x - (x - camera.x) * at.size, at.y - (y - camera.y) * at.size, at.size};
 }
 

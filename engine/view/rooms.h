@@ -62,10 +62,15 @@ public:
     void reserve(const TiltedCamera::Sides& more) { reserved_ = more; }
     // A model that belongs to no room of the game, which stays until clear().
     void show(std::unique_ptr<RoomModel> model);
+    // While the last pass of a slide draws only one room. Light and shadows have already been drawn for both.
+    void show_only(const RoomModel* room) const { only_ = room; }
+    void slide(bool on) { slides_ = on; }
+    bool slides() const { return slides_; }
     // Calls `visit(room)` for all rooms in the picture. Of two rooms the one further north comes first: the walls of the other hide the
     // way between them.
     template <typename Visit>
     void each(Visit&& visit) const {
+        if (only_) return visit(*only_);
         for (const std::unique_ptr<RoomModel>& room : models_) {
             if (room->present > 0) visit(static_cast<const RoomModel&>(*room));
         }
@@ -371,6 +376,9 @@ private:
     double x_ = 0, y_ = 0;                      // the upper left corner of the picture,
     TiltedCamera::Sides beside_, reach_;        // and what the window shows around it, and how far the floor goes there,
     TiltedCamera::Sides reserved_;              // or what it may show in a moment,
+    mutable const RoomModel* only_ = nullptr;
+    bool slides_ = false;
+    int leaving_ = -1;
     bool is_outside_ = false;                   // whether one is under the open sky, or on the way from there or to there
     std::vector<Level::Room> others_;           // in which other rooms are than those that one is in and goes to
     Mealtime mealtime_;                         // in the houses
