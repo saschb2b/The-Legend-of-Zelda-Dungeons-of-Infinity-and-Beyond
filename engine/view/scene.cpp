@@ -799,7 +799,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             look.put_wind();
             look.put_patterns();
             put_texture(graphics_, "Shadow", shadows_.canvas(), Graphics::kFiltered);
-            shadows_.put_prints();
+            shadows_.put_prints(frame);
             put_texture(graphics_, "Light", light_map_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Mirror", mirror_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Water", water.canvas(), Graphics::kFiltered);
