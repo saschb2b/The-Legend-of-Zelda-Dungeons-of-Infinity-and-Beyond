@@ -35,6 +35,9 @@ public:
     // waits until somebody has taken it, or until the next picture is drawn.
     double take_tap(double x, double y, double width, double height);
     void forget_tap() { tap_waits_ = false; }
+    // How many pictures there have been. The game tells the end of each one.
+    int64_t picture() const { return picture_; }
+    void end_picture() { forget_tap(), picture_++; }
     // The same for a list that can be pulled: the pointer it came from, or -1, so that one can see where that goes. If it stays a tap after all,
     // give_tap() lets it wait once more.
     int catch_tap(double x, double y, double width, double height);
@@ -71,6 +74,7 @@ private:
     double tap_x_ = 0, tap_y_ = 0;
     int tap_pointer_ = 0;
     bool tap_waits_ = false;
+    int64_t picture_ = 0;
 };
 
 }  // namespace beyond

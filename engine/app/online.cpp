@@ -221,6 +221,7 @@ void Play::after_input() {
         packets->compare(sum);
         if (tell) {
             log_line("Together: step %u sum %08x heroes %d delay %d", packets->frame(), sum, engine.world.party.size(), packets->delay());
+            log_line("[order] %u %08x", packets->frame(), WholeState::order(engine));  // friends.py compares it with everything else that both logs say
         }
     }
 }

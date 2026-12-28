@@ -37,7 +37,7 @@ jobs:
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion // .status) \(.name)"' > jobs.txt
           cat jobs.txt
-          wrong=$(grep -v -E '^success |^(failure|cancelled) (start \(.*|mac)$|^[a-z_]+ (mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
+          wrong=$(grep -v -E '^success |^(failure|cancelled) start \(|^[a-z_]+ (mac|mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
           failed=$(grep -E '^(failure|cancelled) (start|mac$|simulator)|^failure mac-arm' jobs.txt | paste -sd ,)
           [ -z "$failed" ] || echo "::warning::Find out why before you publish these files: $failed"
@@ -64,7 +64,10 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,ios,linux,macos,switch,windows}/* release
+          mv packages/{android,handheld,ios,linux,switch,windows}/* release
+          # GitHub's Macs are the slowest machines, and nobody on another system has to wait for one that stands still or has lost its network.
+          if [ -d packages/macos ]; then mv packages/macos/* release
+          else echo '::warning::The file for macOS is not there yet. Put it into the release later, with the checksums that this makes then'; fi
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

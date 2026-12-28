@@ -205,6 +205,9 @@ Value tap_give(Call& call) {
     return {};
 }
 
+// NovaTap_Picture(): the number of the picture that is drawn now, or comes next. A page that was in the one before is still there, however late this one comes.
+Value tap_picture(Call& call) { return static_cast<double>(call.engine().input.pointers.picture()); }
+
 // NovaLook_Take(): how far the mouse has gone since the step before, to the right and down. For as long as somebody asks in every step it is caught in
 // the window (MouseLook).
 Value look_take(Call& call) {
@@ -251,6 +254,7 @@ const Function pointer_functions[] = {
     {"NovaTap_Take", 4, 4, tap_take},
     {"NovaTap_Catch", 4, 4, tap_catch},
     {"NovaTap_Give", 2, 2, tap_give},
+    {"NovaTap_Picture", 0, 0, tap_picture},
 };
 
 const Variable pointer_variables[] = {{"mouse_button", read_mouse_button, nullptr}};

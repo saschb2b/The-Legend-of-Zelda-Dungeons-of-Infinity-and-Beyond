@@ -1,3 +1,5 @@
+if(global.NovaPartyWire.copied) NovaPartyWire_Falls();
+
 if(SoundPaused){
 
 	if( (oCamera.RoomTransition != NONE && global.TransitionRoomIndex == RoomIndex) || LinkLeavingHouse){
