@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <iterator>
 
 #include "view/all_around.h"
 #include "view/arcade_furniture.h"
@@ -51,7 +53,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       third_view_(world.memory.names.number("NovaThirdView")), third_flight_(world.memory.names.number("NovaThirdFlight")),
       third_x_(world.memory.names.number("NovaThirdAtX")), third_y_(world.memory.names.number("NovaThirdAtY")),
       third_through_(world.memory.names.number("NovaThirdThrough")), third_door_(world.memory.names.number("NovaThirdDoor")),
-      third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
+      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
@@ -439,11 +441,26 @@ void HdView::begin_picture() {
                 static_cast<float>(fitting_.finished.height) / (Scene::kHeight * kOwnScale)});
     things_.begin(passed_);
     things_.hold_off(global(third_off_, 0));
+    choose_heroes();
     if (world_.cameras.find(world_.room.views[kView].camera)) {
         const TiltedCamera::Point at = place_of_camera();
         workshop_.begin(at.x, at.y, staging_.stage().hides_rooms() ? Workshop::Sight::kNothing : Workshop::Sight::kRooms, lighting_, passed_);  // as in the last one
     }
 }
+
+void HdView::choose_heroes() {
+    const auto choose = [&](int hero) {
+        if (hero >= 0 && hero < Heroes::kMost) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
+    };
+    if (world_.party.on()) {
+        world_.party.each_hero(choose);
+    } else {
+        choose(0);
+        has_own_[1] = scene_.choose_hero(1, "");
+    }
+}
+
+const char* HdView::own_hero() const { return HeroFigure::file_of(static_cast<int>(global(character_, 0))); }
 
 // A light only floats beside its friend.
 void HdView::find_heroes() {
@@ -590,10 +607,15 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
     if (wanted && (on_stair || from_behind_ || stand.inside <= Stand::kGone) && (!is_below || from_behind_) && !is_sky) {
         stand.mark = mark_;
         if (ripple_.sprite >= 0) things_.set_wading(ripple_.sprite, ripple_.y, stand);
+        const bool is_own = (type.hero || type.held || stand.borne) && has_own_[static_cast<size_t>(std::clamp(world_.party.now(), 0, Heroes::kMost - 1))];
+        things_.follow_hero(is_own && (type.hero || things_.is_dying(instance)), std::any_of(pieces_.begin(), pieces_.end(), [](const Drawn& drawn) { return drawn.piece == Things::kFlame; }), on_stair ? stair() : 0);
+        if (const int who = std::clamp(world_.party.now(), 0, Heroes::kMost - 1); has_own_[static_cast<size_t>(who)]) things_.lay_in_fist(instance, who, stand);
         for (const Drawn& drawn : pieces_) {
             // Who hides draws nothing, and must not be given away by a shadow. The game's own shadow may be there before its owner is.
             if (drawn.drawing.count == 0 && (mark_.half <= 0 || guest_ >= 0 || pieces_.size() > 1)) continue;
             Stand& whose = drawn.piece == Things::kGuest ? guest : stand;
+            const bool is_gear = things_.is_blade(instance) || drawn.piece == Things::kGear || drawn.piece == Things::kLantern || drawn.piece == Things::kFlame;
+            if (is_own && is_gear) continue;  // He has his own.
             whose.drawing = drawn.drawing;
             whose.over = under + static_cast<int>(&drawn - pieces_.data());
             if (drawn.piece == Things::kItself) things_.add(instance, stand, stands_);

@@ -37,7 +37,7 @@ function NovaEnd_Draw(layout) {
     var colour = merge_color(#7078A8, c_white, clamp(strong, 0, 1));
     var aside = NovaParty_IsOn() ? 17 : 0; // both of them hold it, one at each corner
     if (aside > 0) NovaUI_Sprite(NovaPartyLook_Winner(), 0, aside, stands, 2, 1, colour, 0.3);
-    NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
+    if (!NovaOwn_DrawWinner(-aside, stands, 2, colour, 0.3)) NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
     NovaEnd_DrawTriforce(0, stands - 38, 2);
     NovaEnd_DrawMotes(stands + 10, shines, strong);
 

@@ -846,6 +846,20 @@ sprite sNovaLetters
   apart
   pictures 336 pictures/sNovaLetters.png
 
+sprite sNovaTaper
+  size 400 380
+  origin 200 320
+  box 0 0 399 379
+  apart
+  pictures 13 pictures/sNovaTaper.png
+
+sprite sNovaTaperHead
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0
+  pictures 1 pictures/sNovaTaperHead.png
+
 sprite sNovaSerif
   size 78 74
   origin 0 0
@@ -1559,3 +1573,6 @@ file models/tortoise.model
 file models/tusked.model
 file models/watcher.model
 file models/wizard.model
+file models/heroes/taper-shape.png
+file models/heroes/taper-colour.png
+file models/heroes/taper.glb

@@ -7,10 +7,11 @@ enum LinkCharacter{
 	Penguin,
 	Rabbit,
 	Wolf,
-	Mouse
+	Mouse,
+	Taper  // NovaOwn.gml
 }
 
-#macro LinkCharacters 9
+#macro LinkCharacters 10
 
 
 
@@ -25,6 +26,7 @@ function LinkSprites_Load(){
 	global.LinkCharacterSpr[LinkCharacter.Rabbit] = sLinkCharacter_Rabbit;
 	global.LinkCharacterSpr[LinkCharacter.Wolf] = sLinkCharacter_Wolf;
 	global.LinkCharacterSpr[LinkCharacter.Mouse] = sLinkCharacter_Mouse;
+	global.LinkCharacterSpr[LinkCharacter.Taper] = sLinkCharacter_Link;
 
 	global.LinkCharacterPal[LinkCharacter.Link] = (global.Xmas ? sPalette_Link_Xmas : sPalette_Link); ;
 	global.LinkCharacterPal[LinkCharacter.Girl] = sPalette_Girl;
@@ -35,6 +37,7 @@ function LinkSprites_Load(){
 	global.LinkCharacterPal[LinkCharacter.Rabbit] = sPalette_Rabbit;
 	global.LinkCharacterPal[LinkCharacter.Wolf] = sPalette_Wolf;
 	global.LinkCharacterPal[LinkCharacter.Mouse] = sPalette_Mouse;
+	global.LinkCharacterPal[LinkCharacter.Taper] = sPalette_Link;
 
 	for(var i = 0; i < 9; i++){
 
@@ -3280,7 +3283,7 @@ function LinkSprites_Construct(_CharacterIndex){
 		surface_set_target(SprSurface);
 
 		draw_clear_alpha(c_black, 0.0);
-		draw_sprite_part(SpriteSheet, 0,   112, 160,   16, 16,   0, 0);
+		if(!NovaOwn_DrawHead(_CharacterIndex)) draw_sprite_part(SpriteSheet, 0,   112, 160,   16, 16,   0, 0);
 		global.LinkSpr_DungeonIcon = sprite_create_from_surface(SprSurface, 0, 0, SprW, SprH, false, false, 8, 21);
 
 		surface_reset_target();
@@ -3298,7 +3301,7 @@ function LinkSprites_Construct(_CharacterIndex){
 		surface_set_target(SprSurface);
 
 		draw_clear_alpha(c_black, 0.0);
-		draw_sprite_part(SpriteSheet, 0,   16, 0,   16, 16,   0, 0);
+		if(!NovaOwn_DrawHead(_CharacterIndex)) draw_sprite_part(SpriteSheet, 0,   16, 0,   16, 16,   0, 0);
 		global.LinkSpr_MapIcon = sprite_create_from_surface(SprSurface, 0, 0, SprW, SprH, false, false, 8, 21);
 
 		surface_reset_target();

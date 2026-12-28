@@ -213,7 +213,7 @@ if(BEYOND_VERSION)
 endif()
 
 # These read the figures in game/models from this checkout.
-foreach(test view_chest_motion view_chest_order view_closed view_shapes view_houses view_frame catalogue_meshes catalogue_bodies view_sculptures view_model_files)
+foreach(test view_chest_motion view_chest_order view_closed view_shapes view_houses view_frame view_hero catalogue_meshes catalogue_bodies view_sculptures view_model_files)
   if(TARGET test_${test})
     target_compile_definitions(test_${test} PRIVATE "BEYOND_CHECKOUT=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
   endif()

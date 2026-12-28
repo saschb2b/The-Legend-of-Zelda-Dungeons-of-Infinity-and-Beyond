@@ -13,7 +13,7 @@ if(EndGraphics){
 	var _LinkY = oCamera.Y + oCamera.H_2 - 1;
 	var _Aside = NovaParty_IsOn() ? 9 : 0;
 	if(_Aside > 0) draw_sprite(NovaPartyLook_Winner(), 0, _LinkX + _Aside, _LinkY);
-	draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
+	if(!NovaOwn_DrawFlat(_LinkX - _Aside, _LinkY, true, global.LinkSpr_HoldingItem2, 0)) draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
 	draw_sprite(sTriforce, 0, _LinkX, _LinkY - 19);
 
 	draw_set_font(global.MenuFont);

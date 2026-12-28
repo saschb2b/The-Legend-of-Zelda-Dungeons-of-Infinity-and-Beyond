@@ -12,6 +12,8 @@
 #include "view/mood.h"
 #include "view/quality.h"
 #include "view/shader_set.h"
+#include "view/hero_figure.h"
+#include "view/heroes.h"
 #include "view/kept_cells.h"
 #include "view/things.h"
 
@@ -19,15 +21,18 @@ namespace beyond {
 
 class FigurePage {
 public:
-    static constexpr int kWidth = 512, kHeight = 384;
+    static constexpr int kWidth = 512, kHeight = 384;  // without a hero of our own, whose cell lies below that. Two of them lie side by side.
 
-    FigurePage(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
+    FigurePage(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders), own_{HeroFigure(graphics), HeroFigure(graphics)} {}
 
     void open(Quality quality);
     void close();
     // Gives those that can be seen a cell and draws their pictures there. Whoever finds none is drawn by its own Draw event. The light from
     // everywhere gives their black lines its colour.
-    void draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light);
+    // `passed`: steps since the last picture. `dense`: how many pixels of the picture one of the game is wide
+    void draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light, int passed = 1, float dense = 1);
+    // Who is drawn in 3D as this one of the players (hero_figure.h)
+    HeroFigure& own(int hero) { return own_[static_cast<size_t>(hero)]; }
 
     // This hero with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
     // shine through his sword.
@@ -37,8 +42,11 @@ public:
 
     int colours() const { return canvases_[kColours]; }
     int shapes() const { return canvases_[kShapes]; }  // or 0
+    int width() const { return wide_; }  // of both
+    int height() const { return tall_; }
     // The part of the page with this figure, from 0 to 1, and where that lies in the flat picture.
-    static Rectangle part_of(const Stand& stand);
+    Rectangle part_of(const Stand& stand) const { return part_of(stand, wide_, tall_); }
+    static Rectangle part_of(const Stand& stand, int width, int height);  // of a page with this size
     static Rectangle place_of(const Stand& stand);
 
 private:
@@ -51,6 +59,12 @@ private:
     };
     void lay_bearer(int hero, const std::vector<Stand>& stands);
     bool find_cell(Stand& stand, const Graphics::Extent& extent);
+    HeroFigure* own_of(const Stand& stand);  // or nullptr
+    void find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const;
+    static void cut_at_doorway(Stand& stand, bool from_behind);  // once he is painted
+    static void cut_to(Stand& stand, const Area& window);
+    int fine_for(const std::vector<Stand>& stands, const TiltedCamera& camera, float dense);
+    void fit(int fine, int count);
     // Whether something has to be drawn there, or else its picture is there already.
     bool use_cell(const Stand& stand, uint64_t picture);
     uint64_t picture_of(const Stand& stand, const Stand& whose) const;
@@ -63,6 +77,8 @@ private:
     int canvases_[kCanvases] = {};
     int x_ = 0, y_ = 0, high_ = 0;  // where the next cell goes, and how high this row of them is
     KeptCells kept_;                // what lies in them
+    std::array<HeroFigure, Heroes::kMost> own_;
+    int wide_ = kWidth, tall_ = kHeight, fine_ = 0;
     std::vector<Vertex> corners_, changed_;  // of all cells, on the page, and of those with another picture than before
     Colour shade_{-1, -1, -1};      // of the lines, as they are there
     std::vector<Bearer> bearers_;   // each hero
