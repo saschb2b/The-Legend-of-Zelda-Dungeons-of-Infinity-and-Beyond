@@ -24,7 +24,7 @@ constexpr HouseRoom kRooms[] = {
      {{HouseStores::kHerbs, WallFrame::kNorth, 88}, {HouseStores::kFlowers, WallFrame::kNorth, 100}, {HouseStores::kSieve, WallFrame::kNorth, 122}, {HouseStores::kOnions, WallFrame::kWest, 66},
       {HouseStores::kGarlic, WallFrame::kWest, 108}, {HouseStores::kHerbs, WallFrame::kNorth, 196}, {HouseStores::kFlowers, WallFrame::kEast, 178}},
      {{66, 74}, {104, 74}, {84, 140}, {168, 184}}, HouseRoom::kSpoon},
-    {19, Box::kCream, Box::kRust, {{1, false}, {-1, true}, {1, false}, {0, false}}},
+    {19, Box::kCream, Box::kRust, {{1, false}, {-1, true}, {1, false}, {0, false}}, {{HouseRoom::kMugs, WallFrame::kEast, 212, 234}}},
     {20, Box::kGreyLinen, Box::kMauve, {{1, false}, {0, true}, {0, false}, {0, false}}},
     {21, Box::kTan, Box::kOlive, {{-1, true}, {1, false}, {0, false}, {0, false}}},
 };
