@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/models.h"
 #include "view_scenery.h"
 
@@ -78,10 +79,8 @@ void test_bodies() {
 //   #####
 //   #####
 //   -----
-void test_counter() {
-    constexpr int kColumn = 8, kRow = 9, kAll = 5, kArm = 2, kDeep = 4;
-    const auto is_part = [](int column, int row) { return column >= 0 && row >= 0 && row < kDeep && column < (row < kDeep - 2 ? kArm : kAll); };
-    Room room(true);
+constexpr int kColumn = 8, kRow = 9, kAll = 5, kArm = 2, kDeep = 4;
+int put_counter(Room& room) {
     int tiles = 0;
     const auto put = [&](int column, int row, int from_column, int from_row) {
         room.put(Props::kUpper, kColumn + column, kRow + row, kSheetLeft + from_column, kSheetTop + from_row);
@@ -92,6 +91,39 @@ void test_counter() {
     put(0, 2, 1, 1), put(1, 2, 0, 2), put(2, 2, 3, 0), put(3, 2, 3, 0), put(4, 2, 4, 0);
     put(0, 3, 2, 1), put(1, 3, 3, 1), put(2, 3, 3, 1), put(3, 3, 3, 1), put(4, 3, 4, 1);
     put(0, 4, 2, 2), put(1, 4, 3, 2), put(2, 4, 3, 2), put(3, 4, 3, 2), put(4, 4, 4, 2);
+    return tiles;
+}
+
+// For an eye that goes around the player all of it gets out of the way together. Neither its braid stays in the air nor the dark behind its front, and also not the middle of a
+// deep one, which is nothing but cloth.
+void test_as_one() {
+    Room corner(true), deep(true);
+    put_counter(corner);
+    constexpr int kTiles[4][3][2] = {{{2, 0}, {3, 0}, {4, 0}}, {{1, 1}, {5, 0}, {0, 1}}, {{2, 1}, {3, 1}, {4, 1}}, {{2, 2}, {3, 2}, {4, 2}}};
+    for (int row = 0; row < 4; row++) {
+        for (int column = 0; column < 3; column++) deep.put(Props::kUpper, kColumn + column, kRow + row, kSheetLeft + kTiles[row][column][0], kSheetTop + kTiles[row][column][1]);
+    }
+    AllAround::set(true);
+    for (const Room* const room : {&corner, &deep}) {
+        for (const bool fine : {true, false}) {
+            const Props props = room->build(fine);
+            const size_t all = bodies(props, Props::kOnUpper).size() / 4;
+            size_t gone = 0;
+            for (const Props::Whole& whole : props.wholes) {
+                size_t faces = 0;
+                for (uint32_t i = whole.first; i < whole.first + whole.count; i++) faces += props.quads[i].kind == Props::kBodies ? props.quads[i].count : 0;
+                gone = std::max(gone, faces);
+            }
+            check(all > 0 && gone == all, "all of a counter goes together: " + std::to_string(gone) + " of its " + std::to_string(all) + " faces");
+        }
+    }
+    AllAround::set(false);
+}
+
+void test_counter() {
+    const auto is_part = [](int column, int row) { return column >= 0 && row >= 0 && row < kDeep && column < (row < kDeep - 2 ? kArm : kAll); };
+    Room room(true);
+    const int tiles = put_counter(room);
     // It is drawn one row higher up than it stands.
     const double left = kLeft + kColumn * kTile, top = kTop + (kRow + 1) * kTile;
     size_t faces[2] = {};
@@ -163,5 +195,6 @@ int main() {
     test_tiles();
     test_bodies();
     test_counter();
+    test_as_one();
     return result();
 }
