@@ -18,7 +18,7 @@ constexpr int kThingShapes = 54;
 
 // Into how many pieces a quarter of a circle is cut, in the full quality and in the lighter ones.
 constexpr int kFineShapes = 6, kCoarseShapes = 2;
-constexpr double kPlateHigh = 1.9, kPlateY = -8.4;  // the plate of a pot, which stands on that, so far before the plate's foot
+constexpr double kPlateHigh = 2, kPlateY = -8.4;  // the plate of a pot (kPieceTable), and so far behind its foot is the middle of the pot on it
 
 // The book on the pegged table is a separate object in the game.
 void add_library_book(const SolidPlace& place, bool fine, ShapeFaces& to);
