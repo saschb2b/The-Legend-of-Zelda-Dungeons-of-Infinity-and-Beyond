@@ -75,8 +75,10 @@ void add_pot(const SolidPlace& place, const PotForm& form, bool fine, ShapeFaces
 
 std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     // Its rows: up its ball to its neck, over its lip, and down into its mouth. There it is a straight hole, as one sees no more of it anyway.
-    constexpr double kBallFine[] = {0, 2.2, 4.3, 6.4, 8.4, 9.96}, kLipFine[] = {9.96, 11.16, 12.20, 13.15, PotLine::kTop, 15.10, 15.84};
-    constexpr double kBallCoarse[] = {0, 3.2, 6.2, PotLine::kBelt}, kLipCoarse[] = {PotLine::kBelt, 12.46, PotLine::kTop, 15.84};
+    // Near to its outline the shader moves them to it, and there has to be one wherever that is. So from each to the next it turns as much, about 24 and 36 degrees.
+    constexpr double kBallFine[] = {0, 2.65, 4.10, 5.40, 7.05, 8.60, 9.96}, kLipFine[] = {9.96, 11.50, 12.05, 12.65, 13.25, 14.10, 15.10, 15.84};
+    constexpr double kBallCoarse[] = {0, 3.90, 6.65, PotLine::kBelt}, kLipCoarse[] = {PotLine::kBelt, 12.20, 13.35, 15.84};
+    const int whole = fine ? PaintedPart::kWhole : PaintedPart::kFewRows;
     struct Rung {
         double wide, high, out, up, way;
     };
@@ -92,12 +94,12 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     const Vector eye = is_around ? Vector{0, 0, 1} : unit(to_eye);
     std::vector<Corner> all;
     std::vector<Face> faces;
-    const auto corner = [](const Rung& rung, double eighth) {
+    const auto corner = [whole](const Rung& rung, double eighth) {
         const double to = eighth * kPi / 4, across = std::sin(to), down = std::cos(to);
         const auto part = [](double value) { return static_cast<uint32_t>(std::lround(127.5 + 127.5 * value)); };
         const uint32_t faces_there = part(across * rung.out) | part(down * rung.out) << 8 | part(rung.up) << 16;
         return Corner{static_cast<float>(kPotX + across * rung.wide), static_cast<float>(kPotY + down * rung.wide), static_cast<float>(rung.high),
-                      faces_there | static_cast<uint32_t>(PaintedPart::alpha(PaintedPart::kWall)) << 24, static_cast<float>(eighth), static_cast<float>(rung.way)};
+                      faces_there | static_cast<uint32_t>(PaintedPart::alpha(PaintedPart::kWall, whole)) << 24, static_cast<float>(eighth), static_cast<float>(rung.way)};
     };
     // Between two of them, the lower one of the outside first
     const auto band = [&](const Rung& low, const Rung& high, int sides) {
@@ -119,7 +121,7 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
         }
         faces.clear();
     };
-    const int sides = fine ? 28 : 12, inside = fine ? 14 : 7;
+    const int sides = fine ? 24 : 12, inside = fine ? 14 : 5;
     const auto add_ball = [&] {
         const double* const ways = fine ? kBallFine : kBallCoarse;
         const size_t count = fine ? std::size(kBallFine) : std::size(kBallCoarse);
@@ -128,7 +130,7 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     };
     const auto add_lip = [&] {
         // Its upper end is hidden below the gold, which has more corners.
-        const Rung from{fine ? 2.40 : 2.7, 9.60, -1, 0, PotLine::kMouth + 0.3}, to{2.35, 6.10, -1, 0, PotLine::kBlack};
+        const Rung from{fine ? 2.40 : 2.9, 9.60, -1, 0, PotLine::kMouth + 0.3}, to{2.35, 6.10, -1, 0, PotLine::kBlack};
         band(from, to, inside);
         const Rung bottom{to.wide, to.high, 0, 1, PotLine::kBlack + 3}, middle{0, to.high, 0, 1, PotLine::kBlack + 3};
         for (int side = 0; side < inside; side += 2) {
@@ -146,8 +148,7 @@ std::vector<Corner> paint_pot(const Vector& to_eye, double strays, bool fine) {
     else add_ball(), add_lip();
     // Its foot, for whom it shows that
     if (is_around || eye.z < 0) {
-        Rung foot = at(0);
-        foot.out = 0, foot.up = -1;
+        const Rung foot = at(0);  // It faces as the edge of the ball does there, so both move the same way.
         for (int side = 0; side + 2 < sides; side += 2) {
             const double part = 8.0 / sides;
             faces.push_back(Face{{corner(foot, 0), corner(foot, part * (side + 1)), corner(foot, part * std::min(side + 3, sides)), corner(foot, part * (side + 2))}, 0, 1});

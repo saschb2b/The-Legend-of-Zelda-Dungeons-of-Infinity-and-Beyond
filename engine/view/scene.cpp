@@ -349,7 +349,6 @@ void Scene::finish_flat(const Contents& contents) {
         }
         if (upper) {
             bodies_.enter(rooms_.floor(), contents.lighting.snows(), contents.lighting.needs_lamps(), contents.time, contents.lighting.season(), rooms_.level().has_pumpkins());
-            if (contents.broken) contents.broken->each_picture([&](int number) { bodies_.need_pot(number); });
             structure_.lay(contents.stands, bodies_, camera);
             hung_.lay(contents.stands, atlas, structure_);
             roofs.lay();

@@ -84,7 +84,6 @@ void SolidThings::close() {
     models_.clear();
     if (paint_) graphics_.remove_texture(paint_);
     paint_ = 0;
-    pots_.close();
 }
 
 int SolidThings::model_of(const Stand& stand, const TiltedCamera& camera) {
@@ -314,7 +313,6 @@ SolidThings::Hull SolidThings::hull_of(const std::vector<Corner>& corners, uint3
 void SolidThings::enter(int floor, bool snows, float needs_lamps, int64_t pictures, const Season& season, bool pumpkins) {
     if (floor != floor_ || snows != snows_ || season != season_ || pumpkins != pumpkins_ || around_ != AllAround::is_on()) close();
     around_ = AllAround::is_on();
-    pots_.enter(floor);
     floor_ = floor;
     snows_ = snows;
     needs_lamps_ = needs_lamps;
@@ -347,7 +345,6 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
     };
     kept.begin();
     Area paint;  // that all chests share
-    bool has_pots = false;
     for (Stand& stand : stands) {
         stand.cell = {};
         if (!stand.form || !is_seen(stand, camera)) continue;
@@ -356,8 +353,6 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
             stand.cell = {0, Atlas::kCells, 1, 1};
             stand.model = model_of(stand, camera);
             if (!stand.turn.is_none() && !around_) add_order(models_[static_cast<size_t>(stand.model)], stand.turn);
-            pots_.need(pot_of(stand).number);
-            has_pots = true;
             continue;
         }
         const bool is_chest = stand.chest >= 0;
@@ -384,7 +379,6 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
         graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
     }
     height_ = y + high;
-    if (has_pots) pots_.paint_next();
 }
 
 Vector SolidThings::place_as(const Stand& stand, int rows, const TiltedCamera& camera, How how) {
@@ -410,8 +404,13 @@ Vector SolidThings::corner_of(const Stand& stand, const TiltedCamera& camera, Ho
     const Model& model = models_[static_cast<size_t>(stand.model)];
     const Vector at = place_as(stand, model.form.rows(), camera, how) + in_hands(stand, static_cast<double>(model.hull.y), camera);
     if (stand.turn.is_none()) return at;
-    // It turns around its middle.
-    const Vector middle{static_cast<double>(model.hull.x), static_cast<double>(model.hull.y), static_cast<double>(model.hull.tall) / 2};
+    // It turns around its middle. What rocks does so over the edge of its foot to which it leans.
+    Vector middle{static_cast<double>(model.hull.x), static_cast<double>(model.hull.y), static_cast<double>(model.hull.tall) / 2};
+    if (stand.rocks) {
+        const Vector leans = turned(Vector{0, 0, 1}, stand.turn);
+        const double far = std::max(std::hypot(leans.x, leans.y), 1e-6), wide = PotLine::at(0).wide;
+        middle = {kPotX + leans.x / far * wide, kPotY + leans.y / far * wide, 0};
+    }
     return at + middle - turned(middle, stand.turn);
 }
 

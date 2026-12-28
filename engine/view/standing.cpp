@@ -945,21 +945,31 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
 // Pieces of clay and bone, which are in the light of their place like scenery and show the pictures of what they were.
 void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
     constexpr float kOwn = 1.2f;  // as the whole ones (thing_types.cpp)
+    constexpr double kLies = 3;   // so high more or less
     while (const BrokenDrawing::Run* const run = broken_.take(until)) {
         if (only_glass && !run->has_glass) continue;
-        use(frame, kBodies);
+        const bool is_painted = run->shows == FlyingShard::kClay;
+        use(frame, is_painted ? kPaintedThings : kBodies);
         const Look look(graphics_, shaders_, frame);
         const Lighting::Room& room = frame.lighting.room(run->room->index);
         look.put_scenery();
         look.put_room(room, run->room->present);
         canvases_.shadows->put_there(frame, *run->room, !run->is_low, Shadows::kFromBodies);
         // As for a thing. What lies there is spread over the room.
-        if (!run->lies) put(graphics_, "Shaded", {room.rain ? frame.lighting.shade_at(run->x, run->y, run->is_low) : shaders_.have_all() ? 0 : frame.shades.kept_from(run->x, run->y, run->is_low), 0});
+        if (!run->lies || is_painted) {
+            const bool knows = shaders_.have_all() && !is_painted;
+            put(graphics_, "Shaded", {room.rain ? frame.lighting.shade_at(run->x, run->y, run->is_low) : knows ? 0 : frame.shades.kept_from(run->x, run->y, run->is_low), 0});
+        }
+        if (is_painted) {
+            put(graphics_, "Phase", 0.0f);
+            put_kept_lamps(frame, {run->x, run->y, kLies}, run->is_low);
+        }
         marks_.put_on_scenery(graphics_, run->y, run->y, run->is_low);
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
-        broken_.draw(*run, frame.bodies.pots(), look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        broken_.draw(*run, look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        if (is_painted) continue;
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();
     }

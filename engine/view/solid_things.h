@@ -11,7 +11,6 @@
 #include "view/camera.h"
 #include "view/chest.h"
 #include "view/kept_cells.h"
-#include "view/pot_pictures.h"
 #include "view/things.h"
 #include "view/vector.h"
 
@@ -19,9 +18,9 @@ namespace beyond {
 
 class SolidThings {
 public:
-    explicit SolidThings(Graphics& graphics) : graphics_(graphics), pots_(graphics) {}
+    explicit SolidThings(Graphics& graphics) : graphics_(graphics) {}
 
-    void open(bool full) { full_ = full, pots_.open(full); }  // or coarser, and plants without every leaf, but nets that show pictures of them (plants.h)
+    void open(bool full) { full_ = full; }  // or coarser, and plants without every leaf, but nets that show pictures of them (plants.h)
     void close();
     // Each has plants of its own, and in winter and in every other season others. How much one needs lamps there, from 0 to 1, and so many pictures there were
     // up to now. On some days pots are `pumpkins`.
@@ -33,11 +32,8 @@ public:
     // Whether it is a plant (plants.h), which has shaders of its own and needs no picture.
     bool grows(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].variant >= 0; }
     PlantSet plants_of(const Stand& stand) const;  // the pictures that it shows then
-    // Clay pots show pictures of their own. Whoever draws one with a shader that reads its picture calls put() of these before that, and draws with what it gives.
-    // What stands there instead on some days is none.
+    // Clay pots have a shader of their own (painted_shaders.h). What stands there instead on some days is none.
     bool is_pot(const Stand& stand) const { return stand.form && stand.form->shape == ThingShape::kPot && !pumpkins_; }
-    const PotPictures& pots() const { return pots_; }
-    void need_pot(int number) { pots_.need(number); }  // Somebody sees pieces of one with this picture.
 
     // Draws one with the present shader, which gets to know where it stands and where its picture lies. What is carried or thrown is seen as
     // high as in the flat picture. Its shadow lies below it, where it would come down, and a floor mirrors it there.
@@ -128,7 +124,6 @@ private:
     std::vector<Model> models_;  // of all forms that have been seen
     int height_ = 0;
     int paint_ = 0;              // the picture of what chests are painted with
-    PotPictures pots_;
 };
 
 }  // namespace beyond

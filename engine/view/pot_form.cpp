@@ -59,14 +59,6 @@ Place place_on(double way) {
     return {curve(around, &Knot::wide, part), curve(around, &Knot::high, part), mix(around[1].light, around[2].light, part)};
 }
 
-// Whether this one is among the first `count` of its floor's kinds, when they stand in an order of their own for each question.
-bool is_among(int floor, int kind, int which, int count) {
-    int before = 0;
-    const double own = chance(floor, kind, which);
-    for (int other = 0; other < PotKind::kKinds; other++) before += other != kind && chance(floor, other, which) < own;
-    return before < count;
-}
-
 }  // namespace
 
 PotLine::Spot PotLine::at(double way) {
@@ -84,25 +76,6 @@ double PotLine::inside_of(double way) {
     return mix(kPairs[next - 1][1], kPairs[next][1], part);
 }
 
-PotKind PotKind::of(int floor, int kind) {
-    enum { kCarving = 700, kChip, kChipDeep, kCrack, kCrackAt, kBald, kBaldAt, kCloud, kCloudAt, kEdge, kTongues, kChipAt };
-    constexpr int kPrison = 3, kChips = 2, kChipsThere = 4, kCracks = 2, kBalds = 3, kClouds = 1, kWaves = 4, kWithRings = 6;
-    const auto own = [&](int which) { return chance(floor, kind, which); };
-    PotKind made;
-    made.carving = is_among(floor, kind, kCarving, kWithRings) ? PotKind::kRings : is_among(floor, kind, kCarving, kWithRings + kWaves) ? kWave : kTwoLines;
-    if (is_among(floor, kind, kChip, floor == kPrison ? kChipsThere : kChips)) {
-        // Where two sides meet, and the coarse shape has a corner there as well
-        made.chip = std::floor(own(kChipAt) * PotForm::kSides / 2) * 2 / PotForm::kSides;
-        made.chip_deep = mix(0.40, 0.65, own(kChipDeep));
-    }
-    if (is_among(floor, kind, kCrack, kCracks)) made.crack = own(kCrackAt);
-    if (is_among(floor, kind, kBald, kBalds)) made.bald = own(kBaldAt);
-    if (is_among(floor, kind, kCloud, kClouds)) made.cloud = own(kCloudAt);
-    made.edge = mix(-0.35, 0.30, own(kEdge));
-    made.tongues = 7 + std::min(static_cast<int>(own(kTongues) * 4), 3);
-    return made;
-}
-
 namespace {
 
 constexpr double kTile = 16;
@@ -114,16 +87,11 @@ int tile_of(double place) { return static_cast<int>(std::floor(place / kTile)); 
 int PotForm::name_of(double x, double y) { return 1 + (tile_of(x) & (kMostRows - 1)) * kMostRows + (tile_of(y) & (kMostRows - 1)); }
 
 PotForm PotForm::of(int floor, double x, double y) {
-    enum { kFirst = 720, kTurned };
-    const auto own = [&](int which) { return chance(tile_of(x) * 256 + tile_of(y), floor, which); };
+    constexpr int kTurned = 721;
     PotForm form;
     form.floor = floor;
     form.name = name_of(x, y);
-    // Two that stand near each other never show the same picture.
-    const int first = static_cast<int>(chance(floor, 0, kFirst) * PotKind::kKinds);
-    form.number = ((first + tile_of(x) * 5 + tile_of(y) * 3) % PotKind::kKinds + PotKind::kKinds) % PotKind::kKinds;
-    form.kind = PotKind::of(floor, form.number);
-    form.turned = std::min(static_cast<int>(own(kTurned) * kSides), kSides - 1);
+    form.turned = std::min(static_cast<int>(chance(tile_of(x) * 256 + tile_of(y), floor, kTurned) * kSides), kSides - 1);
     return form;
 }
 

@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "view/chance.h"
-#include "view/pot_paint.h"
 
 namespace beyond {
 
@@ -35,13 +34,13 @@ struct Cut {
     double belly_rows[2];          // Two lie between the edges of its belly. 0: anywhere, and so do the columns
     constexpr bool is_even() const { return belly_rows[0] > 0; }
 };
-constexpr double kFineLip[kMostLipRows] = {0, PotLine::kNeck, 12.4, 13.5, PotLine::kTop, 15.6}, kCoarseLip[] = {0, 11.4, 13.2, 15.2};
+constexpr double kFineLip[kMostLipRows] = {0, PotLine::kNeck, 11.9, 13.1, PotLine::kTop, 15.5}, kCoarseLip[] = {0, 12.2, 13.35, 15.4};
 constexpr Cut kFine[] = {
     {16, 4, 5, 2, {{0, 0.9}, {4, -0.7}, {8, 0.8}, {12, 0.5}}, {{2, 0.6}, {6, -0.5}, {9, 0.6}, {12, -0.4}, {15, 0.5}}, {{3, 5}, {8, 11}}, 6, kFineLip, {0, 0}},
     {16, 4, 5, 2, {{0, -0.8}, {3, 0.9}, {8, -0.4}, {12, 0.9}}, {{1, 0.6}, {4, -0.4}, {7, 0.5}, {11, -0.6}, {14, 0.4}}, {{2, 4}, {12, 14}}, 6, kFineLip, {0, 0}},
     {16, 4, 5, 1, {{0, 0.6}, {5, 0.8}, {8, -0.9}, {13, -0.5}}, {{3, -0.4}, {6, 0.5}, {9, -0.5}, {12, 0.4}, {15, 0.3}}, {{4, 7}, {0, 0}}, 6, kFineLip, {0, 0}},
 };
-constexpr Cut kCoarse = {12, 4, 4, 0, {{0, 0.4}, {3, -0.4}, {6, 0.5}, {9, 0.3}}, {{1, 0.3}, {4, -0.2}, {7, 0.3}, {10, 0.1}}, {{0, 0}, {0, 0}}, 4, kCoarseLip, {3.84, 6.9}};
+constexpr Cut kCoarse = {12, 4, 4, 0, {{0, 0.4}, {3, -0.4}, {6, 0.5}, {9, 0.3}}, {{1, 0.3}, {4, -0.2}, {7, 0.3}, {10, 0.1}}, {{0, 0}, {0, 0}}, 4, kCoarseLip, {3.9, 6.0}};
 
 // A place of the wall, or so deep in it
 struct Place {
@@ -111,12 +110,12 @@ private:
                 }
             }
         }
-        for (int k = 0; k < count; k++) upper_[k] = lower_[k] = 8.65 + 0.75 * wild * (2 * own(2, k) - 1);
+        for (int k = 0; k < count; k++) upper_[k] = lower_[k] = 7.6 + 0.70 * wild * (2 * own(2, k) - 1);
         for (int i = 0; i < cut.middle_count; i++) {
             const int from = cut.middle[i][0], to = cut.middle[i][1];
             for (int k = from + 1; k < to; k++) {
-                lower_[k % count] -= mix(1.5, 2.5, own(3, k));
-                upper_[k % count] = std::min(upper_[k % count] + mix(0.6, 1.4, own(4, k)), 10.4);
+                lower_[k % count] -= mix(1.4, 2.3, own(3, k));
+                upper_[k % count] = std::min(upper_[k % count] + mix(0.6, 1.4, own(4, k)), 9.6);
             }
         }
         lay_foot(jagged);
@@ -128,17 +127,17 @@ private:
     }
     // A part of the wall stays on the foot, and next to that a corner of it is gone. With an even rim it would be a bowl that somebody can use.
     void lay_foot(double jagged) {
-        constexpr double kStays = 2.2, kLeast = 1.25, kMost = 5, kEven = 3.4;  // half as wide, and no lower than its floor is thick, nor over the next row of the belly
+        constexpr double kStays = 2.2, kLeast = 1.45, kMost = 4.4, kEven = 3.5;  // half as wide, and no lower than its floor is thick, nor over the next row of the belly
         const double gone = cut_.is_even() ? 2.6 : 1.7;  // where there are fewer corners one would hardly see a narrow notch
         const int count = cut_.columns;
-        const auto is_free = [&](int k) { return lower_[wrapped(k)] > 7.8; };  // no small piece lies over it
+        const auto is_free = [&](int k) { return lower_[wrapped(k)] > 6.8; };  // no small piece lies over it
         int stays = static_cast<int>(own(5, 0) * count);
         for (int i = 0; i < count && !(is_free(stays - 1) && is_free(stays) && is_free(stays + 1)); i++) stays++;
-        const double high = cut_.is_even() ? 1.3 : mix(2.0, 2.8, own(5, 1)), side = own(5, 2) < 0.5 ? -1 : 1;
+        const double high = cut_.is_even() ? 1.8 : mix(2.3, 3.0, own(5, 1)), side = own(5, 2) < 0.5 ? -1 : 1;
         for (int k = 0; k < count; k++) {
             const double aside = side * std::remainder(static_cast<double>(k - stays), static_cast<double>(count)) * kMostColumns / count;
             const auto near = [&](double at, double half) { return std::max(1 - std::fabs(aside - at) / half, 0.0); };
-            const double much = 2.15 + jagged * (0.65 * (2 * own(1, k) - 1) + high * near(0, kStays) - 1.2 * near(4, gone) + 0.8 * near(-6, gone));
+            const double much = 2.05 + jagged * (0.65 * (2 * own(1, k) - 1) + high * near(0, kStays) - 1.2 * near(4, gone) + 0.8 * near(-6, gone));
             foot_[k] = std::clamp(much, kLeast, cut_.is_even() ? kEven : kMost);
         }
     }
@@ -190,7 +189,7 @@ class PieceMaker {
 public:
     static constexpr float kOpenLight = 0.92f, kEdgeLight = 0.96f;  // from above
 
-    PieceMaker(const PotForm& form, int dice) : form_(form), dice_(dice) {}
+    explicit PieceMaker(const PotForm& form) : form_(form) {}
 
     // A place on its outside. Where the pot was hit the edge of a crack breaks off a little: to the side of `aside` and `up`, which are 1, 0 or -1.
     int outside(const Place& place, int aside = 0, int up = 0) {
@@ -216,18 +215,12 @@ public:
     // `flat` is the way that all of it faces. Otherwise it is bent like the wall.
     void face(int a, int b, int c, int d, Side side = kOuter, const Vector* flat = nullptr) {
         const size_t all[] = {static_cast<size_t>(a), static_cast<size_t>(b), static_cast<size_t>(c), static_cast<size_t>(d)};
-        const auto angle = [&](int point) { return places_[static_cast<size_t>(point)].place.angle; };
-        const double round = std::floor(std::min({angle(a), angle(b), angle(c), angle(d)}) + 1e-9);
-        // The widest ones show a little less of what lies across the seam of the picture.
-        const double past = std::max(std::max({angle(a), angle(b), angle(c), angle(d)}) - round - 1 - PotPaint::kMostAround, 0.0);
         Shard::Face& made = shard_.faces.emplace_back();
-        made.is_inner = side == kInner;
+        made.is_raw = side == kInner;
         for (size_t k = 0; k < 4; k++) {
             const auto& [place, spot] = places_[all[k]];
-            const PotPaint::Place shows = PotPaint::wall(form_.number, place.angle - round - past, place.way, side == kInner);
             const Vector faces = flat ? *flat : place.deep > 0 && side == kInner ? spot.faces * -1 : spot.faces;
-            const auto whole = static_cast<float>(spot.light);
-            put(made, k, all[k], side == kInner ? kOpenLight : whole, whole, shows, faces);
+            put(made, k, all[k], side == kInner ? kOpenLight : 1, side == kInner ? static_cast<float>(spot.light) : 1, place, faces);
         }
     }
     // Where it is broken: along its outside, and back along its inside
@@ -235,9 +228,9 @@ public:
         const size_t all[] = {static_cast<size_t>(outer_a), static_cast<size_t>(outer_b), static_cast<size_t>(inner_b), static_cast<size_t>(inner_a)};
         const auto at = [&](int k) { return shard_.points[all[k]]; };
         const Vector faces = unit(cross(at(2) - at(0), at(3) - at(1)));
-        const double long_ = std::min(std::max(length(at(1) - at(0)), length(at(2) - at(3))), 8.0), from = chance(dice_, 4 * static_cast<int>(shard_.faces.size()), 3900) * (30 - long_);
         Shard::Face& made = shard_.faces.emplace_back();
-        for (size_t k = 0; k < 4; k++) put(made, k, all[k], kEdgeLight, kEdgeLight, PotPaint::broken(form_.number, from + (k == 1 || k == 2 ? long_ : 0), k < 2 ? 0 : 1), faces);
+        made.is_raw = true;
+        for (size_t k = 0; k < 4; k++) put(made, k, all[k], kEdgeLight, kEdgeLight, places_[all[k]].place, faces);
     }
     // Something level with many corners
     void plate(const std::vector<int>& around, Side side) {
@@ -255,22 +248,22 @@ private:
         Place place;
         PotForm::Spot spot;
     };
-    static void put(Shard::Face& face, size_t corner, size_t point, float light, float whole, const PotPaint::Place& shows, const Vector& faces) {
+    // What it shows is its place on the pot (painted_shaders.h).
+    static void put(Shard::Face& face, size_t corner, size_t point, float light, float whole, const Place& place, const Vector& faces) {
         face.points[corner] = static_cast<uint16_t>(point);
         face.x[corner] = static_cast<float>(faces.x), face.y[corner] = static_cast<float>(faces.y), face.z[corner] = static_cast<float>(faces.z);
         face.light[corner] = light, face.whole[corner] = whole;
-        face.u[corner] = static_cast<float>(shows.u), face.v[corner] = static_cast<float>(shows.v);
+        face.u[corner] = static_cast<float>(8 * place.angle), face.v[corner] = static_cast<float>(place.way);
     }
 
     const PotForm& form_;
-    const int dice_;
     Shard shard_;
     std::vector<Known> places_;
 };
 
 // A flat bowl
 Shard cut_foot(const Cracks& cracks, int columns, PieceMaker make) {
-    constexpr double kBottom = 27.2;
+    constexpr double kBottom = 26.9;
     std::vector<int> ring, inner, below, bottom;
     for (int k = 0; k <= columns; k++) {
         const Place edge = cracks.belly(0, k % columns);
@@ -341,6 +334,7 @@ Shard cut_middle(const Cracks& cracks, int from, int to, PieceMaker make) {
 // With a part of the lip
 Shard cut_shoulder(const Cracks& cracks, int crack, int from, int to, PieceMaker make) {
     // Its last rows are on its inside, and each lies behind one of the first.
+    constexpr double kInMouth = 16.4;
     const int inner_from = cracks.lip_rows(), count = inner_from + 2;
     const size_t wide = static_cast<size_t>(to - from);
     std::vector<int> rows[kMostLipRows + 2];
@@ -350,7 +344,7 @@ Shard cut_shoulder(const Cracks& cracks, int crack, int from, int to, PieceMaker
             const Place place = cracks.shoulder(row, k, crack);
             rows[row].push_back(row < count / 2 ? make.outside(place, aside, row == 0) : make.add(place));
         }
-        rows[inner_from].push_back(make.add({cracks.shoulder(inner_from - 1, k, crack).angle, PotPaint::kOutsideEnds}));
+        rows[inner_from].push_back(make.add({cracks.shoulder(inner_from - 1, k, crack).angle, kInMouth}));
         rows[inner_from + 1].push_back(make.inside(cracks.shoulder(0, k, crack)));
     }
     for (int row = 0; row + 1 < count; row++) {
@@ -367,7 +361,7 @@ Shard cut_shoulder(const Cracks& cracks, int crack, int from, int to, PieceMaker
 
 // A small one out of the wall itself, where two others meet. Nobody sees it before they part. None shows the dark groove below the lip: it would be a black spot.
 Shard cut_chip(const Cracks& cracks, const Place& at, int number, PieceMaker make) {
-    constexpr double kUnder = 0.20, kThick = 0.36, kHighest = 7.6;
+    constexpr double kUnder = 0.20, kThick = 0.36, kHighest = 7.7;
     const double around = 2 * kPi * PotLine::at(at.way).wide, middle = std::min(at.way, kHighest);
     int outer[4], inner[4];
     for (int k = 0; k < 4; k++) {
@@ -390,7 +384,7 @@ bool cut_next(const PotForm& form, bool fine, std::vector<Shard>& pieces) {
     const Cut& cut = fine ? kFine[form.name % static_cast<int>(std::size(kFine))] : kCoarse;
     const Cracks cracks(form, cut);
     const int number = static_cast<int>(pieces.size());
-    PieceMaker make(form, form.name + 97 * number);
+    PieceMaker make(form);
     const auto add = [&](Shard piece) { return pieces.push_back(std::move(piece)), true; };
     // First its foot, then those of its belly, of its shoulder and of what is between them, and in the end the chips
     int i = number - 1;

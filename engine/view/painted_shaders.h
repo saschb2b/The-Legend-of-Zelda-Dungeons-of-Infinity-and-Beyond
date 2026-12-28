@@ -3,14 +3,17 @@
 //
 // It works out all of that from two numbers for each place: how many eighths around the pot it is, and how far along its line (PotLine). So an edge is as sharp as a pixel
 // of the screen however near somebody stands, and no picture is asked. The light that falls on the pot comes to all of it from one side, and lies on it in three steps.
+//
+// Its dark line needs no body of its own: what of the pot is near to its outline is moved to just outside of that, and all beyond it is the line.
 #pragma once
 
 namespace beyond {
 
 // What a corner says beside its place and the way that it faces: what of a pot it is, and how much of its light is left, from 0 to 63.
 struct PaintedPart {
-    enum Kind : int { kWall, kRaw };  // Raw clay is where it has broken, and the inner side of its pieces.
-    static constexpr int alpha(Kind kind, int light = 63) { return kind + 4 * light; }
+    enum Kind : int { kWall, kRaw, kPiece, kLine };  // Raw clay is where it has broken, and the inner side of its pieces. Those have no gleam, and their line is a body of its own.
+    static constexpr int kWhole = 63, kFewRows = 62;  // A wall has all of its light. Where it has few rows of faces, more of them are moved to its outline.
+    static constexpr int alpha(Kind kind, int light = kWhole) { return kind + 4 * light; }
 };
 
 constexpr const char* kPaintedVertex = R"(
@@ -24,55 +27,83 @@ uniform vec3 Middle;    // of that, from there
 uniform float Phase;    // so many eighths its own first one is turned away from the south
 uniform vec2 Shaded;    // as in kBodyVertex
 uniform float Own;
-uniform vec4 Kept[2];   // how much of the light of each lamp something keeps from it
+uniform vec4 Kept[2];   // how much of the light of each lamp a wall keeps from it
 uniform vec3 Pixels;    // half the width of the picture in pixels, how many of those its dark line is wide, and at least
 varying vec4 on;        // those two numbers, how many eighths it is from the middle of the gleam, and how much light is left. Below 0: that of raw clay
 varying vec3 light;     // all that falls on it
 varying vec3 white;     // and what of it is in the gleam
-varying vec3 faces;     // how much it faces that light, and the eye. How wide the line is there, in pixels of the game
+varying vec2 faces;     // how much it faces that light, and how far inside of its outline it is, in pixels of the game. Below 0 is its line.
 vec3 turned_over(vec4 turn, vec3 way) { return way + 2.0 * cross(turn.xyz, cross(turn.xyz, way) + turn.w * way); }
 const vec3 kGrey = vec3(0.30, 0.59, 0.11);
-vec3 lamps = vec3(0.0), of_lamps = vec3(0.0), way = vec3(0.0);
+vec3 lamps = vec3(0.0), way = vec3(0.0);
 void add_lamp(vec4 lamp, vec4 colour, float kept, vec3 at) {
     if (colour.a <= 0.0) return;
     vec3 to = lamp.xyz - at;
     float far = max(length(to), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0);
-    vec3 gives = colour.rgb * (part * part);
+    vec3 gives = colour.rgb * (part * part * (1.0 - kept));
     lamps += gives;
-    gives *= 1.0 - kept;
-    of_lamps += gives * 0.86;
-    way += to * (dot(gives, kGrey) * step(0.75, colour.a) / far);
+    way += to * (0.86 * dot(gives, kGrey) * step(0.75, colour.a) / far);
+}
+// The way from a corner to its outline as that eye sees it, and the one that leads out of it there. The ball is an egg, and the lip is a ring.
+vec3 to_outline(vec3 from, float high, vec3 eye, out vec3 leads) {
+    if (high > NECK_AT) {
+        vec2 aside = from.xy / max(length(from.xy), 0.01);
+        float away = dot(aside, eye.xy);
+        vec2 over = normalize(vec2(max(abs(eye.z), 0.05), eye.z < 0.0 ? away : -away)), ring = over * POT_RING.zw;
+        ring = POT_RING.xy + ring / sqrt(dot(ring, over));
+        leads = vec3(aside * over.x, over.y);
+        return vec3(aside * ring.x, ring.y) - from;
+    }
+    vec3 as_ball = vec3(1.0, 1.0, POT_BALL.z), along = normalize(eye * as_ball), place = (from - vec3(0.0, 0.0, POT_BALL.x)) * as_ball;
+    vec3 off = place - along * dot(place, along), to = off * (POT_BALL.y / max(length(off), 0.01) - 1.0) / as_ball;
+    leads = normalize(off * as_ball);
+    return to * (from.z + to.z < 0.0 ? from.z / -to.z : 1.0);  // It ends at its foot.
 }
 void main() {
-    vec3 stands = turned_over(Tumbled, in_Position) + Stands, facing = turned_over(Tumbled, in_Colour.rgb * 2.0 - 1.0);
-    vec3 middle = Stands == vec3(0.0) ? stands : Stands + turned_over(Tumbled, Middle);
+    float part = floor(in_Colour.a * 255.0 + 0.5), left = floor(part / 4.0) / 63.0, kind = part - 252.0 * left, high = in_TextureCoord.y;
+    vec3 place = in_Position, front = in_Colour.rgb * 2.0 - 1.0, middle = Stands == vec3(0.0) ? place : Stands + turned_over(Tumbled, Middle);
+    vec3 to_eye = EyeAt - middle, own_eye = normalize(turned_over(vec4(-Tumbled.xyz, Tumbled.w), to_eye));
+    // How many pixels one of the game is wide there, and how wide the line
+    float far = dot(vec4(gm_Matrices[4][0][3], gm_Matrices[4][1][3], gm_Matrices[4][2][3], gm_Matrices[4][3][3]), vec4(middle, 1.0));
+    float many = length(vec3(gm_Matrices[4][0][0], gm_Matrices[4][1][0], gm_Matrices[4][2][0])) * Pixels.x / max(far, 1.0), wide = max(min(Pixels.y / many, 0.35), Pixels.z / many);
+    float inside = 9.0;
+    if (kind < 0.5) {
+        vec3 from = vec3(place.xy - Middle.xy, place.z), leads, to = to_outline(from, high, own_eye, leads);
+        float few = step(left, 0.99), near = smoothstep(0.83 - 0.16 * few, 0.94 - 0.13 * few, dot(front, leads)) * step(0.45, abs(high - NECK_AT + 0.45));
+        vec3 moves = (to + leads * wide) * near;
+        place += moves;
+        inside = dot(to - moves, leads);
+        // The ring of its lip is small. So that one sees from above how round it is, it leans outwards for the light.
+        front = normalize(front + vec3(from.xy * (0.45 * step(NECK_AT, high) / max(length(from.xy), 0.01)), 0.0));
+    }
+    vec3 stands = turned_over(Tumbled, place) + Stands, facing = turned_over(Tumbled, front);
+    if (kind > 2.5) {
+        vec3 towards = normalize(to_eye), aside = facing - towards * dot(facing, towards);
+        stands += aside * (wide / max(length(aside), 0.3));
+    }
     gl_Position = gm_Matrices[4] * vec4(stands, 1.0);
     // From where the game draws the light on everything: above, a little from the left and from before it. A lamp pulls that to its side.
     const vec3 kDrawn = vec3(-0.50, 0.30, 0.81);
-    float open = 0.92 * (1.0 - 0.25 * Shaded.x) * max(Own, 1.0), key = 0.0;
-    if (room_is_lit() > 0.0) key = 0.95 * (1.0 - 0.75 * Shaded.x) * moonlight(middle.xy);
     for (int i = 0; i < 4; i++) add_lamp(LampAt[i], LampColour[i], Kept[0][i], middle);
     for (int i = 0; i < 4; i++) add_lamp(LampAt[i + 4], LampColour[i + 4], Kept[1][i], middle);
-    vec3 of_key = key_there() * (by_key(kDrawn) * key), air = around(open);
-    way = normalize(way + kDrawn * (0.10 + 0.8 * dot(air + of_key, kGrey)));
+    vec3 of_key = room_is_lit() > 0.0 ? key_there() * (0.95 * by_key(kDrawn)) : vec3(0.0), air = around(0.92 * max(Own, 1.0));
+    float of_air = dot(air, kGrey), by_sun = dot(of_key, kGrey), of_lamps = 0.86 * dot(lamps, kGrey);
+    way = normalize(way + kDrawn * (0.10 + 0.8 * (of_air + by_sun)));
+    // What one can use never drowns: the shade of a wall takes a fifth of its light at most, and nothing of its colour.
+    float reaches = of_air * (1.0 - 0.25 * Shaded.x) + by_sun * ((1.0 - 0.75 * Shaded.x) * moonlight(middle.xy)) + of_lamps;
+    float unshaded = max(reaches / max(of_air + by_sun + of_lamps, 0.01) * (1.0 - Shaded.y), 0.8);
     // In the darkest corner one still sees what it is.
     const float kLeastThere = 0.17;
     vec3 there = max(shown_high(middle, vec3(0.0, 0.0, 1.0)), vec3(kLeastThere));
-    light = limited(with_lamps(air + of_key, of_lamps, lamps) + FromGround * 0.10 + least_on(kDrawn));
-    // It has the light of its room, but half of its colour and a little more of it than a wall: so gold is gold everywhere, and one sees it first.
-    light = mix(light, vec3(dot(light, kGrey)), 0.5) * ((1.0 - Shaded.y) * 1.22 * there);
+    light = limited(with_lamps(air + of_key, lamps * 0.86, lamps) + FromGround * 0.10 + least_on(kDrawn));
+    // It has the light of its room, but only a fifth of its colour and a little more of it than a wall: so gold is gold everywhere, and one sees it first.
+    light = mix(light, vec3(dot(light, kGrey)), 0.8) * (unshaded * 1.3 * there);
     white = mix(light, vec3(brightest(light)), 0.5) * 1.05 + 0.10;
-    vec3 to_eye = EyeAt - middle, own_eye = turned_over(vec4(-Tumbled.xyz, Tumbled.w), to_eye);
-    float part = floor(in_Colour.a * 255.0 + 0.5), left = floor(part / 4.0) / 63.0;
     // A little to the left of its middle, as the game draws it
     const float kEighths = 1.2732395, kAside = 0.44;
     float eighth = atan(own_eye.x, own_eye.y + 0.0001) * kEighths - kAside;
-    on = vec4(in_TextureCoord.x - Phase, in_TextureCoord.y, in_TextureCoord.x - eighth, part - 4.0 * floor(part / 4.0) > 0.5 ? -max(left, 0.01) : left);
-    float many = length(vec3(gm_Matrices[4][0][0], gm_Matrices[4][1][0], gm_Matrices[4][2][0])) * Pixels.x / max(gl_Position.w, 1.0);
-    // The hole begins on the inner half of its lip, and nearer to the eye than its middle. There is no line.
-    float at_hole = step(NECK_AT, in_TextureCoord.y) * smoothstep(0.0, 0.5, in_Colour.b * 2.0 - 1.0) * smoothstep(-0.1, 0.35, dot(in_Colour.rg * 2.0 - 1.0, normalize(own_eye.xy + vec2(0.0001))));
-    at_hole = max(at_hole, smoothstep(LIP_TOP - 0.3, LIP_TOP + 0.4, in_TextureCoord.y));
-    faces = vec3(dot(facing, way), dot(facing, normalize(to_eye)), max(min(Pixels.y / many, 0.35), Pixels.z / many) * (1.0 - 3.0 * at_hole));
+    on = vec4(in_TextureCoord.x - Phase, high, kind > 0.5 ? 4.0 : in_TextureCoord.x - eighth, kind > 0.5 && kind < 1.5 ? -max(left, 0.01) : left);
+    faces = vec2(dot(facing, way), inside);
 }
 )";
 
@@ -80,7 +111,7 @@ constexpr const char* kPaintedFragment = R"(
 varying vec4 on;
 varying vec3 light;
 varying vec3 white;
-varying vec3 faces;
+varying vec2 faces;
 #ifdef GL_OES_standard_derivatives
 #define A_PIXEL(value) max(fwidth(value), 0.0001)
 #else
@@ -98,7 +129,8 @@ void main() {
     float belt = max(high - GAPS_END, min((0.3 - abs(fract(on.x) - 0.5)) * kWide, high - TEETH_END)), thin = A_PIXEL(belt);
     vec3 colour = mix(kBelly, kBelt, beyond(belt, thin));
     colour = mix(colour, kLine, line(belt, 0.09, thin));
-    vec3 lit = light * (0.60 + 0.27 * smoothstep(-0.10, 0.02, faces.x) + 0.21 * smoothstep(0.44, 0.54, faces.x));
+    float lip = step(NECK_AT, high);
+    vec3 lit = light * (0.60 + 0.27 * smoothstep(0.02, 0.18, faces.x - 0.10 * lip) + 0.21 * smoothstep(0.44, 0.58, faces.x - 0.06 * lip));
     // The gleam is a sign and no light in a mirror, so it has none of those steps.
     float aside = mod(on.z + 4.0, 8.0) - 4.0;
     vec2 square = vec2(0.27 - abs(aside), 0.80 - abs(high - GLEAM_AT));
@@ -109,10 +141,11 @@ void main() {
     colour = mix(colour, kInside * (1.0 - beyond(high - HOLE_BEGINS, pixel)), inside);
     if (on.w < 0.0) colour = kRaw, gleams = 0.0;
     colour = mix(colour * lit, kGleam * white, gleams);
-    // Where it turns away from the eye is its line. So round is the ball, and so round the ring of its lip.
-    float turns = max(faces.y, 0.0), round = high > NECK_AT ? 1.3 : 5.6, rim = round * (1.0 - sqrt(1.0 - min(turns * turns, 1.0)));
-    colour = mix(kLine * light, colour, max(beyond(rim - faces.z, A_PIXEL(rim)), max(inside, step(on.w, 0.0))));
-    gl_FragColor = shown(shoulder(colour * abs(on.w)), 1.0);
+    colour = mix(kLine * light, colour, max(beyond(faces.y, A_PIXEL(faces.y)), max(inside, step(on.w, 0.0))));
+    // Bright gold stays gold: a limit for each colour alone takes red from it first, and what is left of it is green.
+    colour *= abs(on.w);
+    float most = max(max(colour.r, max(colour.g, colour.b)), 0.001);
+    gl_FragColor = shown(colour * (shoulder(vec3(most)).r / most), 1.0);
 }
 )";
 

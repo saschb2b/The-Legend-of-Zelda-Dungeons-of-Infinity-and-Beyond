@@ -30,6 +30,7 @@
 #include "view/lighting.h"
 #include "view/quality_choice.h"
 #include "view/remembered.h"
+#include "view/rocking.h"
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
@@ -263,6 +264,7 @@ private:
     void find_heroes();
     void find_feet();
     void remember();
+    void rock();
     void focus();
     void show_side();
     void look_from_behind();
@@ -321,6 +323,7 @@ private:
     Remembered remembered_;
     std::vector<Feet> feet_;  // of all who walk on this floor of the game
     BrokenThings broken_;
+    Rocking rocking_;
     Lens lens_;
     Fringe fringe_;
     TiltedCamera game_view_;            // the game's, whichever is shown,

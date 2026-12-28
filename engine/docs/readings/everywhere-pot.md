@@ -1,30 +1,35 @@
 # everywhere/pot
 
-**Is:** a small squat clay pot with a thick lip, empty, the pot of every dungeon. He lifts and throws it.
+**Is:** a small squat clay pot with a thick golden lip, empty, the pot of every dungeon. He lifts and throws it, and it breaks. So it is a sign as well: whoever comes into a room has to see at once, in the dark and on a small screen, that he can take it.
 
-**Colours**
+**Form:** a ball 12.5 wide, a little flat, widest at a good third of its height, on a foot of 7. Over it a deep neck, 6.5 wide, and a thick rolled lip 9.5 wide with a hole of 4.6. 10.4 high.
 
-- red brown: the clay, on the belly's lower half and as shade under the lip.
-- tan, a belt round the shoulder with short tongues hanging from it (one at each flank, two in front): light slip that ran down, or only light on a shoulder shaped by hand. I take the slip, but quiet: the tongues hang at equal distances, and remakes do it so.
-- white, two pixels in front, close under the lip: light on the shoulder where it bulges most.
-- gold: the lip, all round: a yellow glaze. Red brown below it: the lip's own thickness, in shade.
-- dark: outline, the hole, a deep shadow between lip and shoulder.
+**Painted as its drawing is** (`painted_shaders.h`), in clear fields with hard edges, one colour each:
 
-**Form:** a ball, a little flat, widest above its middle (10), narrowing to a foot of 6. On it a ring 6 wide with a hole of 4; the neck under it is narrower and lies in shade.
+- gold `#dca42a`: the lip, all of it.
+- dark `#2f1c1e`: the neck, about 1.2 high. It parts the gold from the belt.
+- tan `#bb8450`: the belt, from the neck to the middle of the ball. It ends in eight square teeth all round, three fifths of each eighth, 2 long, with a dark seam of 0.16 along the edge.
+- red brown `#84393a`: the belly below.
+- in its mouth brown `#4c302c`, then black.
 
-**Made:** thrown on a wheel. Below the belt raw clay, dull; belt and lip under one glaze, the belt shines most.
+**One white gleam** `#f6ecd8`, a square of 2 by 1.2 on the belt, a little left of the middle, always towards whoever looks. It is the white of the drawing and no mirror: a lamp that goes around the pot does not move it.
 
-**Modern:** fine turning rings, a lip not quite even with one chip, glaze that stops in a drop.
+**Light** in three steps (0.60, 0.87, 1.08 of the colour), from the side from which most of it comes, on the lip as well: from above its upper left is brighter than its lower right. It has only a fifth of the colour of its room, and shade takes a fifth of it at most, so the gold is as warm as that of a chest everywhere. **A thin dark line** `#1c1214` just outside of all of it, 1.4 pixels of a large screen and never under one.
 
-**Sure:** form yes; belt fairly.
+**Always the same.** No chip, no moss, no smoke, no other glaze on another floor: only a sign that never changes is read in a tenth of a second. A pot's own is which tooth is in front, by the place where it stood at first.
 
-## Glaze, and what may differ
+**It answers** (`rocking`): when he brushes past, strikes beside it, something falls hard near it or the next one is lifted, it rocks on its foot, three swings, at most 5 degrees, half a second, with a quiet clink. Never because an enemy goes by.
 
-1. **The glaze goes from the lip to the ends of the tongues; the drawing agrees.** Its only white (columns 7 and 8, row 8) lies on the belt, hard beside the tan with no step between: gloss. The gold lip has no white at all, so if one of the two were dull, it would be the lip.
-2. Below the tongues there is one tone, `#784848`, and no light: raw clay.
-3. Tan and red brown meet in one edge, between the tongues too, so slip and glaze end together: no shining red strip below. In front the edge is row 9 and the tongues reach 10; at the flanks 7 and 8.
-4. Gold covers only the upper half of the lip: under its front edge one row is red brown (6), then comes the dark groove (7). The drawing does not say whether the red brown line between groove and belt is glazed; I take it as glazed.
-5. **One knows the pot by:** the closed gold ring, 6 wide (columns 5 to 10, rows 1 to 5), half as wide as the pot, with a black hole of 4; the dark groove under it (row 7, at the sides up to row 4); gold, tan, red brown, each darker than the one above, clay alone in the lowest two rows (10, 11) but for the tongues; a ball 12 wide (2 to 13), widest in rows 4 to 9; one white spot.
-6. **Free by a pixel** (tried one by one at game size): the belt's edges, the height, the foot at each side, the white spot sideways; the tongues in any column, 0 to 2 rows long. 4 % in width is right: a whole pixel more at each side is another pot, for the lip as well.
-7. **Another thing at once:** a pale line near the foot, it is a second belt, so lime, tide line and crust of floors 2, 5 and 9 stay darker than the belt, `#a87850`; a cloud or crack as dark as the outline, it is a hole; a chip of 2 pixels, it opens the ring (1 at most, and not down to the hole); white on the lip or below the belt; a groove filled with light moss.
-8. It is the same pot, pixel for pixel, on floors 1, 2, 3, 5, 6, 8 and 9. On 10 I found neither pot nor plate, not in 43 drawn rooms and not in the library's list.
+**It breaks into itself:** the pieces keep their fields outside, and inside and at every broken edge is raw clay `#a5674a`, paler than the belly.
+
+**Careful:** white anywhere else, a second belt or a second gold makes it another thing. The pots on the shelves of the village are not for him: they stay real clay.
+
+**Sure:** yes. The owner chose it on 28 December 2026 out of three ways, because nobody had seen that the pots of real clay could be taken.
+
+## What the drawing shows
+
+1. Its only white (columns 7 and 8, row 8) lies on the tan, close under the lip. Here it became the square gleam.
+2. The tan ends in short tongues at equal distances, in front row 9 and the tongues to 10, at the flanks 7 and 8. Here they became the teeth, all round.
+3. Gold is a closed ring, 6 wide (columns 5 to 10, rows 1 to 5), half as wide as the pot, with a black hole of 4. The dark groove lies under it (row 7, at the sides up to row 4).
+4. Gold, tan, red brown, each darker than the one above; the lowest two rows are red brown but for the tongues. A ball 12 wide (2 to 13), widest in rows 4 to 9.
+5. It is the same pot, pixel for pixel, on floors 1, 2, 3, 5, 6, 8 and 9. On 10 there is neither pot nor plate.

@@ -202,8 +202,11 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
         const char* name;
         double way;
     } kOfPots[] = {{"TEETH_END", PotLine::kTeeth}, {"GAPS_END", PotLine::kGaps}, {"BELT_ENDS", PotLine::kBelt}, {"NECK_AT", PotLine::kNeck}, {"LIP_BEGINS", PotLine::kLip},
-                   {"LIP_TOP", PotLine::kTop}, {"LIP_ENDS", PotLine::kMouth}, {"HOLE_BEGINS", PotLine::kBlack}, {"GLEAM_AT", PotLine::kGleam}};
+                   {"LIP_ENDS", PotLine::kMouth}, {"HOLE_BEGINS", PotLine::kBlack}, {"GLEAM_AT", PotLine::kGleam}};
     for (const auto& [name, way] : kOfPots) define(name, true, " " + std::to_string(way));
+    constexpr PotLine::Round ball = PotLine::kBall, ring = PotLine::kRing;
+    define("POT_BALL", true, written({ball.high, ball.across, ball.across / ball.up}));
+    define("POT_RING", true, " vec4(" + std::to_string(ring.wide) + ", " + std::to_string(ring.high) + ", " + std::to_string(ring.across * ring.across) + ", " + std::to_string(ring.up * ring.up) + ")");
     define("BEAT_ACROSS", true, " " + std::to_string(StoreyGlow::Beat::kAcross));
     define("BEAT_UP", true, " " + std::to_string(StoreyGlow::Beat::kUp));
     define("BEAT_DOWN", true, " " + std::to_string(StoreyGlow::Beat::kDown));

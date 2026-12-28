@@ -67,19 +67,6 @@ public:
             if (rooms_.is_in_picture(room.index)) visit(room.shards);
         }
     }
-    // The pictures of clay that these show: each number once
-    template <typename Act> void each_picture(Act&& act) const {
-        uint32_t seen = 0;
-        const auto look = [&](const FlyingShard& piece) { seen |= piece.shows == FlyingShard::kClay ? 1u << piece.picture : 0; };
-        each_seen([&](const KeptShards& shards) {
-            for (const Breakage& broken : shards.flying()) std::for_each(broken.pieces.begin(), broken.pieces.end(), look);
-            std::for_each(shards.woken().pieces.begin(), shards.woken().pieces.end(), look);
-            for (const KeptShards::Lying& one : shards.lying()) look(one.piece);
-        });
-        for (int number = 0; seen >> number; number++) {
-            if (seen >> number & 1) act(number);
-        }
-    }
 
 private:
     // Something solid that is no part of the room, or a part of the floor on which nothing may lie
