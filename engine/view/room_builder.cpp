@@ -56,6 +56,12 @@ GroundTrace chips_of(const WallCrack& crack) {
 
 }  // namespace
 
+// In this order: the joined ground has more faces, and a picture asks for the piece of each of them.
+void RoomModel::finish_relief() {
+    if (AllAround::is_on()) join_ground(relief);
+    ground_and_walls.measure(relief.corners, relief.corners.size() / 4);
+}
+
 void RoomModel::remove(Graphics& graphics) const {
     for (const int mesh : {relief_mesh, props_mesh, meadow_mesh, storey.mesh, storey.falls}) {
         if (mesh) graphics.remove_block(mesh);
@@ -247,8 +253,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
             if (!model.around && fine_.coarse && model.hall && model.hall->windows == RoomWindow::kLake) trim_temple(model.relief, tiles_of(level_, model.index, model.place), model.lit_floor);
-            model.ground_and_walls.measure(model.relief.corners, model.relief.corners.size() / 4);
-            if (AllAround::is_on()) join_ground(model.relief);
+            model.finish_relief();
             model.relief_mesh = send(model.relief.corners, model.relief.closed);
             stage_ = kSceneryMesh;
             return true;

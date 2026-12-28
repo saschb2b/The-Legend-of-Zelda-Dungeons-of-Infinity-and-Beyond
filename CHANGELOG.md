@@ -6,6 +6,24 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.7 (2026-12-28)
+
+A small version of mends. On Windows PCs with a Radeon the game was much too bright and pale, and now it has its true colours. Two who play
+over the internet stay together when one of them goes to another window.
+
+### Highlights
+
+- **On Windows the game has its true colours.** With a Radeon, and perhaps with other graphics cards, everything there was much too bright and
+  pale, in both views and in every menu. Now it looks as it does on all other systems. If you have made your display darker for it, you can set
+  it back.
+
+### Fixes
+
+- **A tap counts, even when the picture comes late.** On a slow phone a row of a menu or an answer sometimes did not take a finger.
+- **A friend who joins over the internet hears the rain of the first night.** Before, waterfalls were silent for whoever joined until the next floor, too, and the catacombs had no echo there.
+- **Going to another window no longer lets two games over the internet drift apart.** While one of you had changed over to a chat, or had the status panels open over the picture, an enemy or a throw could take another way on each device. Then both games stood still for a second until they were the same again.
+- **No strip of the ground goes missing when the camera leaves its place behind Link.** It could for a moment, and the game could even stop there.
+
 ## 3.0.0-beta.6 (2026-12-28)
 
 Play with a friend, over the internet or on one screen. The dungeons rise above their walls, the forest is an old wood with fog on its

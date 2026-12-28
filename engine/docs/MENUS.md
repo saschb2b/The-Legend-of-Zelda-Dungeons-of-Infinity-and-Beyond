@@ -115,6 +115,8 @@ engine/tools/tour.py --quality 0          in the flat view, --size 1920x1080 in 
 engine/tools/tour.py --touch 3            with fingers on the buttons of a long phone and on its pages, --size 1080x2400 holds it upright, --touch 2 --size 1280x720 is a short one
 engine/tools/tour.py --touch 3 --glass pad:150     the same with the D-pad instead of the stick, and buttons of 150 %
 engine/tools/tour.py taps-phone --touch 3 with fingers on the pages themselves, as they lie on that phone: high rows, and lists that are pulled and thrown
+engine/tools/tour.py taps-phone-upright --touch 3 --size 1080x2400    the same on that phone held upright
+engine/tools/tour.py taps-phone-late --touch 3     pictures that come late, while a finger lies on a row, a hint and an answer
 engine/tools/tour.py taps-phone-glass --touch 3    somebody makes the buttons larger over the game, takes the D-pad, and goes back with Defaults
 engine/tools/tour.py taps-phone-sign --touch 3     a finger on "Lift" and "Throw", the signs at things in a room
 engine/tools/tour.py taps-phone --touch 3 --more --every 2    with 30 pictures a second, as on a slow phone

@@ -30,7 +30,7 @@ free L: int64/1
 free P: ptr/1
 free M: method/2*
 
-looks R: NovaTouch_Finger/0 NovaTouch_Size/0 NovaHD_Strains/0 NovaHD_Dodge/0 NovaHD_Shown/2 beyond_waited/0 beyond_loaded/0 beyond_frame_rate/0 beyond_longest_frame/0 NovaHD_Stair/0 NovaHD_Quarter/2 NovaHD_Lantern/0 NovaHD_Rain/0 NovaVista_Lantern/0 NovaHD_LightBeside/1 NovaPassage_Stood/0 buffer_get_size/1 buffer_tell/1 place_meeting/3* place_free/2* position_meeting/3* distance_to_point/2* distance_to_object/1*
+looks R: NovaTap_Picture/0 NovaTouch_Finger/0 NovaTouch_Size/0 NovaHD_Strains/0 NovaHD_Dodge/0 NovaHD_Shown/2 beyond_waited/0 beyond_loaded/0 beyond_frame_rate/0 beyond_longest_frame/0 NovaHD_Stair/0 NovaHD_Quarter/2 NovaHD_Lantern/0 NovaHD_Rain/0 NovaVista_Lantern/0 NovaHD_LightBeside/1 NovaPassage_Stood/0 buffer_get_size/1 buffer_tell/1 place_meeting/3* place_free/2* position_meeting/3* distance_to_point/2* distance_to_object/1*
     gamepad_get_device_count/0 gamepad_is_connected/1 gamepad_button_count/1 gamepad_axis_count/1 gamepad_hat_count/1 gamepad_button_check/2
     gamepad_button_check_pressed/2 gamepad_button_check_released/2 gamepad_axis_value/2 gamepad_hat_value/2 gamepad_get_axis_deadzone/1
     date_current_datetime/0 draw_get_color/0 draw_get_alpha/0 draw_get_halign/0 string_width/1 string_height/1 string_width_ext/3 string_height_ext/3
