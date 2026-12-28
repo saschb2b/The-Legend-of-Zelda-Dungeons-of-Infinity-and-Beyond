@@ -54,7 +54,7 @@ function NovaPartyCrystal_Draw(layout, who, place, there = 1) {
     var size = lerp(opens ? 1.4 : 0.6, 1, part);
     y += sin(current_time / 340 + who);
     var wide = NovaPartyCrystalWide * size, high = NovaPartyCrystalHigh * size, cut = NovaPartyCrystalCut * size, left = x - wide / 2, top = y - high / 2;
-    var helped = opens || oLink.NovaHeart != undefined ? 1 : clamp(NovaParty_Other().NovaRaises / NovaPartyHelp, 0, 1), breath = 0.5 + 0.5 * sin(current_time / 420);
+    var helped = opens || oLink.NovaHeart != undefined ? 1 : oLink.NovaGlow, breath = 0.5 + 0.5 * sin(current_time / 420);
     var colour = NovaPartyLook_Colour(who), light = merge_color(colour, c_white, 0.35 + 0.4 * helped), glass = NovaPartyCrystal_Part(colour, 0.2, 0.7), line = NovaPartyCrystal_Part(light, 1, 1);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     if (!opens) NovaPartyStatus_MakeFigure(Status);
