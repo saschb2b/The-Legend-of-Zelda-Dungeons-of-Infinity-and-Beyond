@@ -132,77 +132,6 @@ if (!calm) for (const video of $$('.board video')) {
   }, '80px 0px');
 }
 
-// Twelve floors down. Whoever scrolls goes down: the floor in the middle of the screen is open, the others are the steps above and below it.
-// The page scrolls as always, only this part of it stays in view for a while. When it comes to rest, one whole floor is open.
-// A click or the keyboard leads to a floor. Without movement a click opens it, one at a time.
-{
-  const down = $('.down'), shaft = $('.shaft', down), stairs = $('.stairs', down), floors = $$('details', down), last = floors.length - 1;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    floors.forEach(floor => floor.addEventListener('toggle', () => {  // also in browsers that do not know that details can have a name
-      if (floor.open) floors.forEach(other => { if (other !== floor) other.open = false; });
-    }));
-  } else {
-    const between = (least, value, most) => Math.max(least, Math.min(value, most));
-    let begin, step, shut, wide, head, rest;  // where it begins, how far one scrolls for a floor, how high floors are, and where the open one stands
-    let at = 0, seen = false, before = 0, moved = 0, scrolled = -1;
-    const draw = () => {
-      const floor = Math.min(Math.floor(at), last - 1), part = at - floor;
-      floors.forEach((element, i) => element.style.setProperty('--open', i === floor ? 1 - part : i === floor + 1 ? part : 0));
-      // Where the screen is low, the heading is above the first floor and goes with the first step.
-      stairs.style.transform = `translateY(${rest - head - at * shut + Math.max(0, head + 12 - rest) * Math.max(0, 1 - at)}px)`;
-    };
-    const measure = () => {
-      const {clientWidth: across, clientHeight: high} = shaft, bar = $('.bar').offsetHeight;
-      shut = between(50, high * 0.07, 84);
-      wide = Math.min(high * 0.62, Math.max(across * 0.375, Math.min(across * 0.82, 380)));
-      step = between(180, high * 0.26, 300);
-      rest = bar + Math.max(0, high - bar - wide) * 0.46;
-      head = $('.floors', stairs).offsetTop;
-      down.style.setProperty('--shut', shut + 'px');
-      down.style.setProperty('--wide', wide + 'px');
-      down.style.setProperty('--way', last * step + 'px');
-      down.style.setProperty('--under', Math.max(0, high - rest - wide) + 'px');  // the next part comes up below the last floor
-      begin = down.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(down).paddingTop);
-      draw();
-    };
-    const go = now => {
-      if (!seen) return;
-      if (scrollY !== scrolled) [scrolled, moved] = [scrollY, now];
-      const along = between(0, (scrollY - begin) / step, last), floor = Math.floor(along), part = between(0, (along - floor - 0.2) / 0.6, 1);
-      const goal = now - moved > 140 ? Math.round(along) : floor + part * part * (3 - 2 * part);
-      const next = Math.abs(goal - at) < 0.002 ? goal : at + (goal - at) * (1 - Math.exp((before - now) / 90));
-      before = now;
-      if (next !== at) {
-        at = next;
-        draw();
-      }
-      requestAnimationFrame(go);
-    };
-    const lead = (floor, behavior) => scrollTo({top: begin + floor * step, behavior});
-    floors.forEach((floor, i) => {
-      floor.removeAttribute('name');
-      floor.open = true;
-      const line = $('summary', floor);
-      line.onclick = event => {
-        event.preventDefault();
-        lead(i, 'smooth');
-      };
-      line.onfocus = () => { if (line.matches(':focus-visible')) lead(i, 'instant'); };
-    });
-    $('.lead', down).textContent = 'From the castle to Agahnim. Scroll to go down, or choose a floor.';
-    down.classList.add('going');
-    new ResizeObserver(measure).observe(shaft);
-    document.fonts.ready.then(measure);
-    watch(down, value => {
-      seen = value;
-      if (!seen) return;
-      measure();  // what lies above may have grown
-      before = performance.now();
-      requestAnimationFrame(go);
-    }, '200px 0px');
-  }
-}
-
 // Screenshots in full size
 {
   const frames = $$('.shots a'), modal = $('dialog'), image = $('img', modal);
@@ -243,8 +172,9 @@ function detectPlatform() {
   return 'portmaster';
 }
 const repo = 'saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond';
-const get = $('#get'), guide = $('#guide');
+const get = $('#get'), guide = $('#guide'), also = $('#also');
 const own = name => 'Dungeons-of-Infinity-and-Beyond-' + name;
+const source = encodeURIComponent(new URL('./altstore.json', $('link[rel=canonical]').href));  // what both stores read, from where it is online
 const systems = {
   portmaster: {title: $('#package').textContent, details: $('#details').textContent, file: own('PortMaster.zip'), label: get.textContent, how: 'handhelds'},
   android: {title: 'Android', details: 'Open the file on your phone and allow your browser or file manager to install it. The game can be held upright or across.',
@@ -257,8 +187,9 @@ const systems = {
     file: own('Linux.AppImage'), label: 'Download for Linux', how: 'linux-and-steam-deck'},
   deck: {title: 'Steam Deck', details: 'In Desktop Mode, allow the file in its properties to run as a program and add it to Steam as a non-Steam game. Then it is there in Gaming Mode, too.',
     file: own('Linux.AppImage'), label: 'Download for Steam Deck', how: 'linux-and-steam-deck'},
-  ios: {title: 'iPhone and iPad', details: 'With SideStore or AltStore Classic the game is an app, and they bring each new version. Without them open it in Safari, tap “Share”, then “Add to Home Screen”.', page: 'play/',
-    label: 'Open the game', how: 'iphone-and-ipad'},
+  ios: {title: 'iPhone and iPad', details: 'SideStore or AltStore Classic installs the game as an app and brings each new version. You set one of them up once, with a computer.' +
+      (detectPlatform() === 'ios' ? '' : ' Then open this page on your iPhone or iPad.'),
+    page: `sidestore://source?url=${source}`, label: 'Add to SideStore', others: {'AltStore Classic': `altstore://source?url=${source}`, 'play in Safari': 'play/'}, how: 'iphone-and-ipad'},
   switch: {title: 'Nintendo Switch', details: 'For a console that opens homebrew. Copy the file into the folder switch of your SD card and open it from the Homebrew Menu. So far it has only been tried in an emulator.',
     file: own('Switch.nro'), label: 'Download for Switch', how: 'nintendo-switch'},
 };
@@ -268,7 +199,7 @@ const newest = {};
 const address = file => newest[file] || `https://github.com/${repo}/releases/download/v${named}/${file}`;
 const pickers = $$('[name=platform]');
 function choose() {
-  const {title, details, file, page, label, how} = systems[pickers.find(picker => picker.checked).value];
+  const {title, details, file, page, label, others, how} = systems[pickers.find(picker => picker.checked).value];
   $('#package').textContent = title;
   $('#details').textContent = details;
   get.hidden = !file && !page;
@@ -276,6 +207,8 @@ function choose() {
   get.href = page || address(file);
   guide.hidden = get.hidden;
   guide.href = `https://github.com/${repo}/blob/main/docs/PLATFORMS.md#${how}`;
+  also.hidden = !others;
+  also.replaceChildren(...Object.entries(others || {}).flatMap(([text, href], at) => [at ? ', or ' : 'Also: ', Object.assign(document.createElement('a'), {textContent: text, href})]));
 }
 pickers.find(picker => picker.value === detectPlatform()).checked = true;
 pickers.forEach(picker => picker.onchange = choose);

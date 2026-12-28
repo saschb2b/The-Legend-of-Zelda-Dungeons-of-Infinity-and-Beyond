@@ -43,7 +43,7 @@ The game can be held upright or across, and shows buttons on the screen until a 
 
 An app that is not from Apple's own store needs a helper, which installs it with your own Apple Account: [SideStore](https://sidestore.io/), which you [set up once](https://docs.sidestore.io/docs/installation/install) with a computer, or [AltStore Classic](https://altstore.io/). AltStore PAL cannot install it.
 
-1. In that app open **Sources**, press **+** and enter this address:
+1. Open the [downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) on your iPhone or iPad, choose **iPhone and iPad** and tap **Add to SideStore**, or **AltStore Classic** below it. By hand it is **Sources > +** in that app, with this address:
 
    `https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/altstore.json`
 2. Install **Dungeons of Infinity and Beyond** from there.

@@ -41,13 +41,14 @@
 
   /** The event for a link by where it leads, or nothing if nobody needs to know. */
   function meaning(link) {
-    const {hash, href, hostname, pathname} = link;
+    const {hash, href, hostname, pathname, protocol} = link;
     const file = pathname.split('/').pop();
     if (/\.(zip|apk|exe|dmg|AppImage|nro)$/.test(file) && chosen(link)) {
       return ['download', {file, version: pathname.match(/\/releases\/download\/v([^/]+)/)?.[1] || version}];
     }
     if (pathname.endsWith('/play/')) return ['go-play'];
     if (/\.(png|webp)$/.test(file)) return ['screenshot', {file}];
+    if (protocol.endsWith('store:')) return ['outbound', {to: protocol.slice(0, -1)}];  // it opens SideStore or AltStore on an iPhone
     if (hostname && hostname !== location.hostname) return ['outbound', {to: OUTSIDE.find(([part]) => part.test(href))?.[1] || hostname}];
     if (hash && pathname === location.pathname) return ['navigate', {to: hash.slice(1)}];
     return [];

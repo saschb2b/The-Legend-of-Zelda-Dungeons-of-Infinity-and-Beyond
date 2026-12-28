@@ -26,7 +26,7 @@ Umami has a script of its own for websites. We do not take it, nor any other fro
 | a view | A page is opened | |
 | `go-play` | A link to the game in the browser | `from`, and `platform` if it is the button for one |
 | `download` | A link to a file | `platform`, `file`, `version`, `from` |
-| `outbound` | A link that leads elsewhere | `to`: `github`, `releases`, `issues`, `changelog`, `guide` or the name of the host. `from`, `platform` |
+| `outbound` | A link that leads elsewhere | `to`: `github`, `releases`, `issues`, `changelog`, `guide`, `sidestore`, `altstore` or the name of the host. `from`, `platform` |
 | `navigate` | A link to a part of the same page | `to`, `from` |
 | `screenshot` | A picture is opened | `file`, `from` |
 | `play-start` | A visitor starts the game, or an installed app starts it by itself | `kept`: whether the original is in this browser already. `app`: whether it was opened from the home screen |

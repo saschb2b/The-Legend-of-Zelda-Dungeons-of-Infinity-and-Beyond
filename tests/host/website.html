@@ -39,6 +39,13 @@ addEventListener('load', async () => {
     if (link.hidden) continue;
     link.click();
     const [name, data] = last(), file = files[choice.value] && 'Dungeons-of-Infinity-and-Beyond-' + files[choice.value];
+    if (choice.value === 'ios') {
+      const stores = [link, ...page.document.querySelectorAll('#also a[href*="://"]:not([href^=http])')].map(one => one.href.split('?url='));
+      results['the button for ios'] = [[name, data.from, data.platform, data.to], ['outbound', 'downloads', 'ios', 'sidestore']];
+      results['both stores for ios'] = [stores.map(([store]) => store), ['sidestore://source', 'altstore://source']];
+      results['where they lead for ios'] = [new Set(stores.map(([, source]) => decodeURIComponent(source).split('/').pop())).size === 1 && decodeURIComponent(stores[0][1]), 'https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/altstore.json'];
+      continue;
+    }
     results['the button for ' + choice.value] = [[name, data.from, data.platform, data.file], [file ? 'download' : 'go-play', 'downloads', choice.value, file]];
     results['where it leads for ' + choice.value] = [link.href.split('/').pop(), file || ''];
     if (file) results['the version for ' + choice.value] = [data.version, '1.2.3-beta.4'];

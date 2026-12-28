@@ -3,7 +3,7 @@
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
-  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, floors, maps, shots, title
+  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, maps, shots, title
 
 After the looks of the game have changed all of it runs again, from a build with engine/tools/scene.py --build. BEYOND_ORIGINAL names the folder of the
 original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. Everywhere it is a day in May, whatever the
@@ -51,23 +51,6 @@ SCENES = {
     'year-day': ('340:650', ROOM, SQUARE),
     'year-winter': ('440:740', ROOM, SQUARE + '--do "1 day 12 20"'),
     'year-evening': ('540:1070', ROOM, SQUARE + '--do "1 day 12 31"'),
-    # The floors, from the prologue to Agahnim
-    'floor-0': ('336', ROOM, '--do "110 room 1" --do "112 place 168 126" --do "113 face up"'),
-    'floor-1': ('340', ROOM, '--at 1:5'),
-    'floor-2': ('340', ROOM, '--at 2:1 --do "202 safe" --do "204 place 112 190" --do "206 face up"'),
-    'floor-3': ('560', ROOM, '--at 3:boss --do "202 place 128 196" --do "203 face up"'),
-    'floor-4': ('340', ROOM, '--at 4:0'),
-    'floor-5': ('340', ROOM, '--at 5:7'),
-    'floor-6': ('340', ROOM, '--at 6:1 --do "201 place 330 262"'),
-    'floor-7': ('930', ROOM, '--at 7:boss --do "202 place 128 190" --do "203 face up"'),
-    'floor-8': ('340', ROOM, '--at 8:31 --do "202 place 300 130" --do "204 face left"'),
-    'floor-9': ('300', ROOM, '--at 9:5 --do "202 place 200 100"'),
-    'floor-10': ('340', ROOM, '--at 10:0'),
-    'floor-11': ('760', ROOM, '--at 11:boss --do "202 place 128 190" --do "203 face up" --do "620 set oBoss_Moldorm SpeedIndex 1"'),
-    'floor-12': ('340', ROOM, '--at 12:8'),
-    'floor-13': ('700', ROOM, '--at 13:boss --do "200 set oCrystalEnd Setup 1" --do "200 set oCrystalEnd AttackTurn 3" '
-                 '--do "200 set oCrystalEnd AttackScreenFadeDir -1" --do "202 place 128 170" --do "203 face up" '
-                 '--input 400:1:404,440:1:444,500:1:504,540:1:544,600:1:604,640:1:644'),
     # The same floor in three adventures
     'map-1': ('340', SCREEN, MAP + '2'),
     'map-2': ('340', SCREEN, MAP + '4'),
@@ -103,8 +86,6 @@ YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)
 LOOPS = {'rain': (440, 400, 1180, 700, 1080), 'fall': (880, 130, 1050, 840, 900), 'lava': (660, 330, 1240, 736, 1080), 'fire': (590, 110, 870, 580, 720),
          'leaves': (560, 60, 800, 640, 900)}
 CLOSE = {'metal': (1130, 900, 870, 580), 'stone': (1250, 620, 780, 520), 'cloth': (960, 900, 900, 600)}
-# Where the strip begins that a floor shows
-STRIPS = [170, 250, 440, 470, 200, 330, 400, 340, 100, 330, 380, 480, 240, 260]
 PAPER = (205, 30, 990, 930)  # what of a map has rooms
 
 
@@ -283,14 +264,6 @@ def close():
         save(crop(frame(name), *place), name, (720, 480))
 
 
-def floors():
-    for floor, top in enumerate(STRIPS):
-        if not (KEPT / f'floor-{floor}.png').exists():
-            print(f'floor-{floor} was not played, its picture stays')
-            continue
-        save(crop(frame(f'floor-{floor}'), 0, top, 2048, 768), f'floor-{floor}', (1920, 720), 74)
-
-
 def maps():
     for number in (1, 2, 3):
         left, top, right, bottom = PAPER
@@ -313,7 +286,7 @@ def title():
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
 
 
-PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'floors': floors, 'maps': maps, 'shots': shots,
+PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'maps': maps, 'shots': shots,
          'title': title}
 
 if __name__ == '__main__':
