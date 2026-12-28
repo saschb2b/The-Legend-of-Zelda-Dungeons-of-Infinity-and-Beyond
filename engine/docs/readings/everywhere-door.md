@@ -27,4 +27,6 @@ What the doors of all floors share.
 
 **Modern:** jambs polished at the height of hands, a hollow worn into the threshold, in each side the groove in which the shutter runs.
 
+**Joints:** The pale lip on a dressed jamb covers the flat top beneath it. The rounded shoulders still show on both sides. The rough stones in the catacombs and Moldorm’s tower run back to one wall behind the dark edge. In the far model that wall closes the stones. Up close each stone keeps its back. Behind the prison bars the dark recess keeps its own back at both distances.
+
 **Sure:** yes. What the lit end says is my reading: 72 of 73 doors I measured have just one lit end (7-21 has both), but I do not know the rooms behind them.

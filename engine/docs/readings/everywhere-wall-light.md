@@ -18,4 +18,6 @@
 
 **Modern:** a tongue of soot over each bowl, embers, chipped edges.
 
+**Joints:** The raised panel sits in the wider field of stone. The pale lips of the blocks beside it catch the light. The field behind the bowls takes the light of both flames across its face.
+
 **Sure:** yes. Which metal: a guess.

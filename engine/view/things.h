@@ -11,6 +11,7 @@
 #include "draw/graphics.h"
 #include "script/names.h"
 #include "view/arcade_scenes.h"
+#include "view/body_cuts.h"
 #include "view/cart_turns.h"
 #include "view/chest.h"
 #include "view/floor_pieces.h"
@@ -138,7 +139,10 @@ struct Stand {
     float asleep = 0;          // how much of a statue is still stone. It loses that when it wakes up
     // Something solid. Its picture is drawn into a place of its own on the canvas of the flat pictures.
     const Form* form = nullptr;
-    const PotForm* pot = nullptr;  // which clay pot it is, if it is one
+    const PotForm* pot = nullptr;  // which clay pot it is, if it is one,
+    int pumpkin = -1;          // or which of the pumpkins that stand in the place of all pots and skulls on some days (pumpkins.h)
+    // Whether it breaks into itself when somebody throws or strikes it, and which one of what that is then (body_cuts.h)
+    bool breaks(Breaks& what, int& which) const;
     int screen = -1;           // of a machine in the arcade: what falls out of it (ArcadeScenes::light)
     int chest = -1;            // which of the kinds of chests it is (chest.h),
     double opened = 0;         // and how many steps ago the game has opened it (chest_motion.h), 0 for one that is shut

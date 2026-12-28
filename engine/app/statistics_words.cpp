@@ -136,7 +136,7 @@ std::string describe_arrival(const Arrival::Story& story) {
 
 std::string describe_stay(const Pace::Place& stay) {
     constexpr double kMoment = 5, kLong = 0.1;  // seconds
-    if (stay.seconds < kMoment) return {};
+    if (stay.seconds < kMoment || stay.is_limited) return {};
     const auto milliseconds = [](double seconds) { return std::to_string(rounded_up(seconds * 1000, {20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000})); };
     const auto pictures = [](double speed) { return std::to_string(nearest(speed, {5, 10, 15, 20, 25, 30, 40, 50, 60})); };
     std::string text = "{\"fps\":" + pictures(stay.average()) + ",\"lowest\":" + pictures(stay.lowest()) + ",\"longest\":" + milliseconds(stay.slowest);

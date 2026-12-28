@@ -455,6 +455,17 @@ TiltedCamera::Above TiltedCamera::above(double at_x, double at_y, double height,
     return {middle() + (at_x - middle()) * (far - rise * cosine_) / far, at_y, height + rise};
 }
 
+bool TiltedCamera::same_projection(const TiltedCamera& b) const {
+    const auto& l = leaning_;
+    const auto& r = b.leaning_;
+    return x == b.x && y == b.y && width_ == b.width_ && height_ == b.height_ && away_ == b.away_ &&
+           is_around() == b.is_around() && sine_ == b.sine_ && cosine_ == b.cosine_ &&
+           turned_cosine_ == b.turned_cosine_ && turned_sine_ == b.turned_sine_ &&
+           shift_ == b.shift_ && across_ == b.across_ && down_ == b.down_ && off_x_ == b.off_x_ && off_y_ == b.off_y_ &&
+           near_ == b.near_ && near_x_ == b.near_x_ && near_y_ == b.near_y_ &&
+           (!is_around() || (l.much == r.much && l.west == r.west && l.north == r.north && l.east == r.east && l.south == r.south && l.foot == r.foot));
+}
+
 TiltedCamera::Point TiltedCamera::project(double camera_x, double camera_y, double at_x, double at_y, double height) const {
     double right = at_x - camera_x - width_ / 2 * (1 + off_x_), down = at_y - camera_y - height_ / 2 * (1 + off_y_);
     if (is_around()) {
@@ -464,11 +475,37 @@ TiltedCamera::Point TiltedCamera::project(double camera_x, double camera_y, doub
         down = at.down;
         height = there.z;
     }
+    return on_screen(right, down, height);
+}
+
+TiltedCamera::Point TiltedCamera::on_screen(double right, double down, double height) const {
     // What lies behind the eye is far below the picture.
     const double far = std::max(away_ - down * sine_ - height * cosine_, is_around() ? kBegins : kNearest);
     const double across = off_x_ + right * across_ / far, below = off_y_ + (down * cosine_ - height * sine_ - shift_) * down_ / far;
     return {width_ / 2 * (1 + across * near_ + near_x_ * (1 - near_)), height_ / 2 * (1 + below * near_ + near_y_ * (1 - near_)),
             across_ * near_ * width_ / 2 / far};
+}
+
+void TiltedCamera::project_corners(const Position* from, Projected* to, size_t count, double near) const {
+    const bool around = is_around();
+    for (size_t i = 0; i < count; ++i) {
+        const auto& p = from[i];
+        const double depth = far_of(p.x, p.y, p.z);
+        if (depth < near) {
+            to[i] = {depth, 0, 0, 16};
+            continue;
+        }
+        Point at;
+        // Below the foot of a wall the model never leans. Keep the same rounding
+        // as project() even when the centre is far from the origin of the room.
+        if (around && (leaning_.much <= 0 || p.z <= leaning_.foot)) {
+            const Turned seen = turned(p.x - x + x, p.y - y + y);
+            at = on_screen(seen.across, seen.down, p.z);
+        } else at = project(p.x, p.y, p.z);
+        const float left = static_cast<float>(at.x), top = static_cast<float>(at.y);
+        const unsigned edges = (left < 0 ? 1u : 0u) | (left > width_ ? 2u : 0u) | (top < 0 ? 4u : 0u) | (top > height_ ? 8u : 0u);
+        to[i] = {depth, left, top, edges};
+    }
 }
 
 TiltedCamera::Point TiltedCamera::in_game(double camera_x, double camera_y, double at_x, double at_y, double height) const {

@@ -184,6 +184,9 @@ void check_words() {
     see(1, 0.4), see(1200, 1.0 / 60), see(1, 0.22, slow), see(400, 1.0 / 30);
     check_same(describe_stay(pace.stay()), R"({"fps":50,"lowest":30,"longest":500,"loading":500,"minutes":1,"by":"shader relief"})", "a slow place");
     check(pace.take_stay().seconds > 30 && pace.stay().seconds == 0, "the next stay begins anew");
+    pace.limit(true);
+    see(400, 1.0 / 30);
+    check_same(describe_stay(pace.take_stay()), "", "a place where the player wants fewer pictures");
     pace.shown(now += 1);
     check(pace.shows_page(), "a page");
 }

@@ -1,0 +1,1 @@
+- **From behind Link a counter makes way in one piece.** The edges of its top stayed and hung in the air as thin red lines. What hangs on the wall behind it stays where it is.

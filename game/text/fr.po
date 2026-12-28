@@ -4950,6 +4950,19 @@ msgctxt "options.smooth_motion.help"
 msgid "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
 msgstr "Tous les mouvements sont plus fluides sur votre écran haute fréquence. Cela demande plus de puissance : « Automatique » ne le fait que sur secteur."
 
+msgctxt "options.frame_limit"
+msgid "Frame limit"
+msgstr "Limite d'images"
+
+#. What stands there if nobody knows how many pictures a second the display shows. Otherwise it is that number
+msgctxt "options.frame_limit.display"
+msgid "Display"
+msgstr "Écran"
+
+msgctxt "options.frame_limit.help"
+msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
+msgstr "Le nombre maximal d'images par seconde, au départ celui de votre écran. Avec moins d'images, votre appareil chauffe moins et fait moins de bruit."
+
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white"
 msgid "HDR brightness"

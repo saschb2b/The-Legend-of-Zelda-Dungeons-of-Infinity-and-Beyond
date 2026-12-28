@@ -26,6 +26,7 @@ public:
         double begin = 0;        // seconds until its first picture came. A floor is made in that time. 0 if there was no picture before
         double slowest = 0;      // the longest time from one picture to the next, in seconds
         std::string why_begin, why_slowest;  // what the program did then (TimeSpent::text)
+        bool is_limited = false;  // For some of that time the player wanted fewer pictures than the game has steps. So it says nothing about the device.
 
         // Pictures a second in the last stretch, or in less if there is no more, and the longest time between two of them.
         double speed() const;
@@ -53,6 +54,8 @@ public:
     void shown(double now, const TimeSpent& spent = {});
     // The game stood still, because nobody could see it.
     void interrupt() { last_ = -1; }
+    // From now on, or no more: is_limited is true for whatever is shown.
+    void limit(bool on) { is_limited_ = on; }
 
     // All of them, in the order in which they were seen first.
     const std::deque<Place>& places() const { return places_; }
@@ -79,6 +82,7 @@ private:
     const Place* left_ = nullptr;
     const Place* come_ = nullptr;
     double last_ = -1;               // when a picture came last
+    bool is_limited_ = false;
     std::optional<Place> stay_ = Place("", true);
     bool stay_begins_ = true;        // it has no picture yet
 };

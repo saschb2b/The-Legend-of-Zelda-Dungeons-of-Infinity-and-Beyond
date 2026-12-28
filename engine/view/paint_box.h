@@ -46,6 +46,7 @@ public:
         kOfHouses = kOfOneStone + WallStones::kKinds * kTints,      // the same tones and tints for each kind of house (house_walls.h)
         kOfWood = kOfHouses + kHouseKinds * (kTones + kTints),         // the wood around the ancient ruins (wood_floor.h), its haze and what stands in that
         kWoodEarth = kOfWood, kWoodMoss, kVioletBark, kLeafLight, kGreenHaze, kGreenDusk,
+        kGlobeSnow, kGlobeFoot,                                     // Beside them in that row: a globe of glass that has broken (globe_shards.h) keeps the colours of its drawing.
         kColours
     };
     // The slates of the houses and the ropes of wood around them have the colours of their tiles.
@@ -55,7 +56,7 @@ public:
     static Colour of_one_stone(int kind, int tint) { return static_cast<Colour>(is_house_kind(kind) ? of_wall(kind, kTones) + tint : kOfOneStone + kind * kTints + tint); }
     static constexpr int kField = 4;  // pixels of each, across and down
 
-    static constexpr int kPerRow = kOfWood;  // the wood has the second row to itself
+    static constexpr int kPerRow = kOfWood;  // the second row begins with the wood
     static constexpr int kRows = (kColours + kPerRow - 1) / kPerRow;
 
     explicit PaintBox(Graphics& graphics) : graphics_(graphics) {}

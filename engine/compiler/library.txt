@@ -52,7 +52,7 @@ looks R: NovaTap_Picture/0 NovaTouch_Finger/0 NovaTouch_Size/0 NovaHD_Strains/0 
     sprite_get_bbox_left/1 sprite_get_bbox_top/1 sprite_get_bbox_right/1 sprite_get_bbox_bottom/1 sprite_get_bbox_mode/1 sprite_get_texture/2
     surface_exists/1 surface_get_width/1 surface_get_height/1 surface_get_target/0 surface_getpixel/3 get_timer/0 os_is_paused/0 extension_exists/1
     asset_get_type/1 window_get_width/0 window_get_height/0 window_get_x/0 window_get_y/0 window_get_fullscreen/0 window_has_focus/0
-    display_get_width/0 display_get_height/0 NovaWindow_Density/0 NovaWindow_Hdr/0 NovaWindow_HdrAtFirst/0 NovaWindow_Smooth/0 NovaPad_Kind/0-1 NovaPad_Place/1 NovaPad_Former/0 NovaPad_Lost/0 NovaPad_Locked/0
+    display_get_width/0 display_get_height/0 NovaWindow_Density/0 NovaWindow_Hdr/0 NovaWindow_HdrAtFirst/0 NovaWindow_Smooth/0 NovaWindow_Rate/0 NovaPad_Kind/0-1 NovaPad_Place/1 NovaPad_Former/0 NovaPad_Lost/0 NovaPad_Locked/0
     NovaWay_To/6 NovaKey_Number/1
 looks T: Say/1- beyond_language/0 NovaTouch_Layout/1 buffer_md5/3 buffer_base64_encode/3 gamepad_get_description/1 gamepad_get_guid/1 gamepad_get_mapping/1 font_get_name/1 json_stringify/1-2
     beyond_version/0 beyond_looks/0 NovaSave_Trouble/0 NovaQuiet_Read/1 NovaKey_Written/1 script_get_name/1 ds_list_write/1 object_get_name/1 room_get_name/1 path_get_name/1 audio_get_name/1 sprite_get_name/1 os_get_language/0
@@ -72,7 +72,7 @@ looks AU: NovaTouch_Place/1-2 NovaTouch_Seen/1-2 NovaTouchEdit_FindRoom/5-9
 looks A: NovaDice_State/0 NovaBodies_State/0 NovaTouch_Part/0 NovaWindow_Edges/0 SayAll/1- beyond_languages/0
 looks RILTU: buffer_peek/3
 
-acts U: NovaQuiet_Write/2 NovaQuiet_Remove/1-2 NovaQuiet_Wait/0 NovaWindow_SetHdr/2 NovaWindow_SetSmooth/1 NovaTouch_SetAside/1 NovaTouch_SetFaint/1 NovaTouch_SetSign/5 NovaTouch_UseShoulders/1 NovaTouch_SetThing/2 NovaTouch_LightUp/1 NovaTouch_SetUse/1 NovaTouch_Choose/3 NovaTouch_Fill/1 NovaTouch_SetLayout/2 NovaTouchEdit_Start/0 NovaTouchEdit_Try/0 NovaTouchEdit_Stop/0 NovaTouchEdit_KeepClear/4
+acts U: NovaQuiet_Write/2 NovaQuiet_Remove/1-2 NovaQuiet_Wait/0 NovaWindow_SetHdr/2 NovaWindow_SetSmooth/1 NovaWindow_SetLimit/1 NovaTouch_SetAside/1 NovaTouch_SetFaint/1 NovaTouch_SetSign/5 NovaTouch_UseShoulders/1 NovaTouch_SetThing/2 NovaTouch_LightUp/1 NovaTouch_SetUse/1 NovaTouch_Choose/3 NovaTouch_Fill/1 NovaTouch_SetLayout/2 NovaTouchEdit_Start/0 NovaTouchEdit_Try/0 NovaTouchEdit_Stop/0 NovaTouchEdit_KeepClear/4
     NovaTouchEdit_Undo/0 NovaTouchEdit_SwapSides/0 NovaTouchEdit_Reset/0 NovaTap_Give/2 NovaPad_Choose/2 NovaSound_Echo/2 NovaSound_Echoes/2 NovaPen_Draw/6 NovaHD_Rest/0-1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Tie/6 NovaHD_Untie/0 NovaHD_Strikes/5 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/3 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaVista_Cover/2 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1 gamepad_set_color/2
     draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
     draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1

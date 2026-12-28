@@ -21,6 +21,7 @@ struct DeviceReport {
     int whole_width = 0, whole_height = 0;  // and of the window, which can have room for buttons beside it
     std::string looks;                      // the quality of the view, in the words of the options
     double refreshes = 0;                   // of the display in a second. 0 if nobody knows
+    int limit = 0;                          // so many pictures a second the player wants at most, 0 for no limit
     std::string view, start;                // two sentences: what the view does, and how long the program took to begin
     std::string window;                     // a third: whether it keeps the colours that are drawn
     const Pace* pace = nullptr;
