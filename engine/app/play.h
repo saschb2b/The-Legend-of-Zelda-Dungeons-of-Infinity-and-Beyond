@@ -121,7 +121,7 @@ public:
     // Whether the HD-2D view shows this moment for longer than the game does (view/linger.h). Then the next picture comes without a step, so many
     // sixtieths of a second after the last one. The game stands still, and only what moves by itself in the view and what is heard goes on.
     bool lingers() const;
-    void linger(int sixtieths);
+    void linger(int steps, double seconds, bool sample);
     void stop_lingering();
     // The same once more, but only what everything in it is (view/kinds.h), for --kinds.
     void draw_kinds();

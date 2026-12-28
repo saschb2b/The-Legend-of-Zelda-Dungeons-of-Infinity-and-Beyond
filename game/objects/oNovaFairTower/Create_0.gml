@@ -1,6 +1,7 @@
 // The tower with a bell at its top (NovaArcadeFair.gml)
 visible = false; // oDepthDrawObjs draws it among everybody else
 FloorLevel = UPPER;
+mask_index = sNovaFair_Tower; // Its picture is another one in the HD-2D view (Step), and what touches it hangs on no view
 image_speed = 0;
 State = NovaFairState.Free;
 Timer = 0;

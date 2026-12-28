@@ -129,8 +129,7 @@ GroundLooks::GroundLooks(const GroundPlan& ground, const Grit& grit, int fine) :
     inner_.resize(ground.grounds.size());
     if (const GroundPlan::Kind& woven = ground.kinds[Style::kWoven]; woven.is_there) carving_ = std::make_unique<GroundCarving>(ground, style_of(Style::kWoven), woven.phase, fine);
     if (ground.kinds[Style::kSewers].is_there || ground.kinds[Style::kDrains].is_there) silt_ = std::make_unique<GroundSilt>();
-    constexpr int kHouses = 5;  // among the areas that have a border
-    if (ground.kinds[Style::kKerbs + kHouses].is_there) border_ = std::make_unique<BorderBoards>(ground);
+    if (ground.kinds[Style::kWoodenKerb].is_there) border_ = std::make_unique<BorderBoards>(ground);
     for (int kind = 0; kind < Style::kKinds; kind++) {
         if (ground.kinds[static_cast<size_t>(kind)].is_there && !dusty_ && style_of(kind).dust.any()) dusty_ = &style_of(kind);
     }
@@ -439,7 +438,7 @@ GroundTexel GroundLooks::shade_earth(const GroundPlace& here, float edge) const 
     GroundTexel texel;
     if (in < kReach) texel = beside_->outdoors ? shade_soil(here, *beside_) : beside_->sort == Style::kStones ? shade_joint(here, edge, *beside_) : shade_path(here, *beside_);
     if (in > -kReach) texel.mix(shade_path(here, style_of(Style::kTrodden)), in >= kReach ? 1 : soft_step(-kReach, kReach, in));
-    add_pebbles(here, 0.012f + soft_step(-14, 5, here.path) * (0.03f + 0.07f * std::max(here.blotch, 0.0f)), kDark, kLight, texel);
+    add_pebbles(here, often_outdoors(here.path, here.blotch), kDark, kLight, texel);
     if (on > -kReach) texel.mix(shade_joint(here, edge, pavement), soft_step(-kReach, kReach, on));
     // Around a stone that lies alone it is pressed down and damp.
     const float beside = soft_step(-1.6f, 0, edge) * (1 - soft_step(-kReach, kReach, on)) * (beside_->outdoors ? 1 : soft_step(-kReach, kReach, in));

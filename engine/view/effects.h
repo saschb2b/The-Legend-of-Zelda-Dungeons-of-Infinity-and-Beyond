@@ -17,6 +17,7 @@
 #include "view/ground_marks.h"
 #include "view/happenings.h"
 #include "view/heroes.h"
+#include "view/kept_shards.h"
 #include "view/life.h"
 #include "view/lighting.h"
 #include "view/particle_drawing.h"
@@ -62,7 +63,8 @@ public:
     const std::vector<ParticleDrawing::Piece>& pieces() const { return is_back_ ? back_.pieces : pieces_; }
     // What has happened in this picture, for those who go on with it.
     const std::vector<Happening>& happenings() const { return happened_; }
-    const std::vector<BrokenPot>& broken() const { return broken_; }  // and what has broken into pieces of its own (broken_things.h)
+    const std::vector<BrokenPot>& broken() const { return broken_; }  // and what has broken into pieces of its own (broken_things.h).
+    void sink(const std::vector<KeptShards::Sunk>& pieces);           // Some of those have fallen into water since the last picture.
     const std::vector<Lighting::Guest>& lamps() const { return lamps_; }
     double sand_wave(int room) const { return life_.sand_wave(room); }  // how far the sand on the ledges of that room has come (SandWave)
     const Storm& storm() const { return storm_; }
@@ -264,7 +266,8 @@ private:
     bool watch_large_explosion(Sight& sight);
     bool watch_small_explosion(Sight& sight);
     bool watch_pot(Sight& sight);
-    void break_up(const Sight& sight, const Particle& foot);  // a pot of clay
+    const Tossing::Last* seen_before(const Sight& sight, Breaks what) const;
+    void break_up(const Sight& sight, const Particle& foot, Breaks what);
     PotBlow blow_on(const Vector& at, const Tossing::Last* last, const Vector& slants) const;
     void turn_blows();           // as the blade went that hit it
     void let_snow(const Particle& middle, const Particle& foot);

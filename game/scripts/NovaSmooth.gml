@@ -21,12 +21,12 @@ function NovaSmooth_Choose(wish) {
 function NovaSmooth_Look() { global.NovaSmooth.there = NovaWindow_Smooth(); }
 function NovaSmooth_Rows(complete) { return complete || (global.NovaHDView && global.NovaSmooth.there > 0) ? ["smooth_motion"] : []; }
 
-// A rupee that swings to and fro in slow motion, with the pictures of it that came before: twice as many on the same way while there are more
-function NovaSmooth_DrawSample(x, y, width, height) {
+// A rupee that swings to and fro in slow motion, with the pictures of it that came before: twice as many on the same way while there are more. `pictures`: so
+// many for a step
+function NovaSmooth_DrawSample(x, y, width, height, pictures = global.NovaSmooth.there == 2 ? 2 : 1) {
     var stage = NovaOptions_DrawStage(x, y, width, height);
-    var pictures = global.NovaSmooth.there == 2 ? 2 : 1; // for a step
     var time = floor(current_time / 220 * pictures) / pictures;
-    var scale = 1.5, before = 3 * pictures;
+    var scale = 1.5, before = round(3 * pictures);
     var left = sprite_get_xoffset(sItem_Rupee) - sprite_get_width(sItem_Rupee) / 2, top = sprite_get_yoffset(sItem_Rupee) - sprite_get_height(sItem_Rupee);
     for (var i = before; i >= 0; i--) {
         var way = sin((time - i / pictures) * 0.42);

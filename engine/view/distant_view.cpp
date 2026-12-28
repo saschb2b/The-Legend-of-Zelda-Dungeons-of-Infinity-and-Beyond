@@ -12,6 +12,8 @@ void DistantView::close() {
     mesh_ = 0;
     part_ = {};
     cells_.clear();
+    cover_serial_ = -1;
+    has_cover_ = false;
 }
 
 // Those of a tilted view: what is deep lies further north in the same pixel.
@@ -80,6 +82,74 @@ void DistantView::look_ahead() {
     }
 }
 
+void DistantView::find_cover(const RoomModel& room) {
+    cover_serial_ = room.serial;
+    has_cover_ = false;
+    cover_ = {};
+    cover_z_ = 0;
+    if (!room.relief.walls || room.relief.meadow || !room.relief.indoors) return;
+    const Walls& walls = *room.relief.walls;
+    const Walls* const below = room.relief.below.get();
+    const bool tall = room.relief.tall;
+    const int width = walls.width(), height = walls.height();
+    if (width <= 2 * kRim || height <= 2 * kRim) return;
+    const int inner_w = width - 2 * kRim;
+    std::vector<int> run(static_cast<size_t>(inner_w), 0);
+    std::vector<int> stack;
+    stack.reserve(static_cast<size_t>(inner_w + 1));
+    int best_area = 0, best_left = 0, best_top = 0, best_right = 0, best_bottom = 0;
+    double best_z = 0;
+    const auto search = [&](const Walls& layer, bool lower) {
+        std::fill(run.begin(), run.end(), 0);
+        for (int row = kRim; row < height - kRim; row++) {
+            for (int col = kRim; col < width - kRim; col++) {
+                const Walls::Tile& tile = layer.tile(col, row);
+                const uint16_t cell = room.grid.cell(col, row);
+                bool solid = tile.kind == Walls::kOpen && !tile.door && !tile.deep_door && !tile.steps && !tile.ragged &&
+                             !tile.pit && !tile.shaft && !tile.hole && (cell & kCellInner) != 0 &&
+                             (lower ? (cell & kCellBed) != 0 : (cell & kCellCover) != 0 && (!below || below->kind(col, row) != Walls::kLow));
+                if (solid && !room.relief.stairs.empty()) {
+                    const double sx = (col - kRim + 0.5) * kTile, sy = (row - kRim + 0.5) * kTile;
+                    for (const Stairs& stairs : room.relief.stairs) {
+                        if (stairs.has(sx, sy)) {
+                            solid = false;
+                            break;
+                        }
+                    }
+                }
+                const size_t idx = static_cast<size_t>(col - kRim);
+                run[idx] = solid ? run[idx] + 1 : 0;
+            }
+            stack.clear();
+            for (int i = 0; i <= inner_w; i++) {
+                const int h = i < inner_w ? run[static_cast<size_t>(i)] : 0;
+                while (!stack.empty() && run[static_cast<size_t>(stack.back())] > h) {
+                    const int tall_h = run[static_cast<size_t>(stack.back())];
+                    stack.pop_back();
+                    const int left = stack.empty() ? 0 : stack.back() + 1;
+                    const int area = tall_h * (i - left);
+                    if (area > best_area) {
+                        best_area = area;
+                        best_left = left + kRim;
+                        best_right = i + kRim;
+                        best_bottom = row + 1;
+                        best_top = row + 1 - tall_h;
+                        best_z = lower ? kLowerFloor : 0;
+                    }
+                }
+                stack.push_back(i);
+            }
+        }
+    };
+    search(walls, tall);
+    if (below) search(*below, true);
+    if (best_right - best_left < 4 || best_bottom - best_top < 4) return;
+    cover_ = {static_cast<float>(walls.x() + best_left * kTile), static_cast<float>(walls.y() + best_top * kTile),
+              static_cast<float>(walls.x() + best_right * kTile), static_cast<float>(walls.y() + best_bottom * kTile)};
+    cover_z_ = best_z;
+    has_cover_ = true;
+}
+
 bool DistantView::draw(const Frame& frame, float among_stars) {
     const float walls = among_stars > 0 ? among_stars : frame.lighting.between_walls();
     const Distance place = among_stars > 0 ? Distance::kStars : place_around();
@@ -101,7 +171,56 @@ bool DistantView::draw(const Frame& frame, float among_stars) {
     put(graphics_, "Moves", {frame.time, place == Distance::kClouds ? 16.0f : place == Distance::kStars ? 10.0f : 0.0f, flash});
     put(graphics_, "Seen", {1 / kDeep, walls * open});
     graphics_.set_blend_factors(2, 6, 1, 6);
-    graphics_.draw_mesh(mesh_, 0, patches_, graphics_.plain().texture);
+    bool clipped = false;
+    const Area port = graphics_.port();
+    if (among_stars <= 0 && !frame.camera.is_low() && !frame.camera.is_around() && port.width > 0 && port.height > 0) {
+        const RoomModel* main = nullptr;
+        rooms_.each([&](const RoomModel& room) {
+            if (room.present >= 0.999f && !room.is_old && room.dark <= 0 && room.relief.walls && !room.relief.meadow && room.relief.indoors && !room.hall) {
+                if (!main || (room.right - room.left) * (room.bottom - room.top) > (main->right - main->left) * (main->bottom - main->top)) main = &room;
+            }
+        });
+        if (main) {
+            if (main->serial != cover_serial_) find_cover(*main);
+            if (has_cover_) {
+                const TiltedCamera& cam = frame.camera;
+                const TiltedCamera::Point nw = cam.project(cover_.left, cover_.top, cover_z_), ne = cam.project(cover_.right, cover_.top, cover_z_);
+                const TiltedCamera::Point sw = cam.project(cover_.left, cover_.bottom, cover_z_), se = cam.project(cover_.right, cover_.bottom, cover_z_);
+                if (nw.size > 0 && ne.size > 0 && sw.size > 0 && se.size > 0) {
+                    const double c_left = std::max(nw.x, sw.x), c_right = std::min(ne.x, se.x);
+                    const double c_top = std::max(nw.y, ne.y), c_bottom = std::min(sw.y, se.y);
+                    const double sx = static_cast<double>(port.width) / cam.width(), sy = static_cast<double>(port.height) / cam.height();
+                    constexpr double kPad = 4;
+                    const int pad_x = std::max(4, static_cast<int>(std::ceil(kPad * sx)));
+                    const int pad_y = std::max(4, static_cast<int>(std::ceil(kPad * sy)));
+                    const int x0 = std::clamp(port.x + static_cast<int>(std::ceil(c_left * sx)) + pad_x, port.x, port.x + port.width);
+                    const int x1 = std::clamp(port.x + static_cast<int>(std::floor(c_right * sx)) - pad_x, port.x, port.x + port.width);
+                    const int y0 = std::clamp(port.y + static_cast<int>(std::ceil(c_top * sy)) + pad_y, port.y, port.y + port.height);
+                    const int y1 = std::clamp(port.y + static_cast<int>(std::floor(c_bottom * sy)) - pad_y, port.y, port.y + port.height);
+                    if (x1 > x0 && y1 > y0) {
+                        Area strips[4];
+                        int count = 0;
+                        if (y0 > port.y) strips[count++] = {port.x, port.y, port.width, y0 - port.y};
+                        if (y1 < port.y + port.height) strips[count++] = {port.x, y1, port.width, port.y + port.height - y1};
+                        if (x0 > port.x) strips[count++] = {port.x, y0, x0 - port.x, y1 - y0};
+                        if (x1 < port.x + port.width) strips[count++] = {x1, y0, port.x + port.width - x1, y1 - y0};
+                        const int64_t saved = static_cast<int64_t>(x1 - x0) * (y1 - y0);
+                        const int64_t total = static_cast<int64_t>(port.width) * port.height;
+                        const bool worth = count == 0 || (count <= 2 && saved * 4 >= total) || (place == Distance::kClouds && saved * 5 >= total) || saved * 2 >= total;
+                        if (worth) {
+                            clipped = true;
+                            for (int s = 0; s < count; s++) {
+                                graphics_.set_clip(strips[s]);
+                                graphics_.draw_mesh(mesh_, 0, patches_, graphics_.plain().texture);
+                            }
+                            graphics_.set_clip({});
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!clipped) graphics_.draw_mesh(mesh_, 0, patches_, graphics_.plain().texture);
     graphics_.set_blend_factors(5, 6, 2, 6);
     graphics_.set_shader(-1);
     return true;

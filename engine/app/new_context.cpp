@@ -1,9 +1,9 @@
 // A new OpenGL context in place of one that was lost, and in it everything again that the last picture was drawn with.
 //
 // Phones and browsers take one away. On Windows the program asks for another one itself when the player switches HDR on for the first time
-// (system/hdr_windows.h), and then it is not only the same again (other_light.cpp). With one of the fastest chips that took 21 seconds in which the window did
-// not answer. So all of it is made in portions. The picture from before stays for a moment and says already what goes on, and after that the light waits in the
-// dark, as it does before the title.
+// (system/hdr_windows.h), and then it is not only the same again (other_light.cpp). A driver that has never seen the shaders for that light needs some seconds for
+// them. So all of it is made in portions, and in between the window answers. The picture from before stays for a moment and says already what goes on, and after that
+// the light waits in the dark, as it does before the title.
 #include <algorithm>
 #include <cmath>
 #include <utility>

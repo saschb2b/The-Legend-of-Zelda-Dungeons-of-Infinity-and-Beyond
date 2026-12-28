@@ -83,8 +83,13 @@ void Shadows::close() {
 
 void Shadows::draw(const Frame& frame, const Structure& structure, const AllPrints& prints, double print_size, const Thinning* thinning) {
     has_walls_ = false;
-    rooms_.each([&](const RoomModel& room) { has_walls_ = has_walls_ || room.relief.walls; });
     const bool all_in_one = is_full(quality_), storms = frame.lighting.rain();
+    bool has_lower = all_in_one || rooms_.has_part(Relief::kLowerRim, -1e9, 1e9) || rooms_.has_part(Relief::kLower, -1e9, 1e9);
+    rooms_.each([&](const RoomModel& room) {
+        has_walls_ = has_walls_ || room.relief.walls;
+        has_lower = has_lower || room.relief.tall || room.relief.below || !room.relief.depths.empty() || room.lava.right > room.lava.left;
+    });
+    for (size_t i = 0; !has_lower && i < frame.stands.size(); i++) has_lower = frame.stands[i].low;
     fit_past(frame);
     fires_.draw(frame);
     if (all_in_one) {
@@ -98,6 +103,7 @@ void Shadows::draw(const Frame& frame, const Structure& structure, const AllPrin
     graphics_.set_filter(true);
     if (storms) storm_.draw(frame);
     else FloorPair::each(frame.atlas, [&](bool upper) {
+        if (!upper && !has_lower) return;
         FloorPair::use(graphics_, frame.atlas, upper);
         if (!all_in_one) {
             // An eye behind the player sees a part of it. What the floors throw back (thrown_light.h) takes some more from around that.

@@ -17,9 +17,12 @@
 namespace beyond {
 
 struct Shard {
+    static constexpr int kOwn = -1;
     struct Face {
         std::array<uint16_t, 4> points{};       // the numbers of its corners, around it as seen from outside
+        int16_t matter = kOwn;                  // Of what it is (matter.h) with its flags, if that is something else than the piece
         bool is_inner = false;                  // on the inside of something hollow
+        bool is_narrow = false;                 // Something polished shows a small light there (find_small_light in solids.h).
         // Of each corner: the way that it faces, how much light comes there from above, how much did as long as nothing was broken, which is hardly any on
         // that inside, and what it shows of a picture
         std::array<float, 4> x{}, y{}, z{}, light{}, whole{}, u{}, v{};
@@ -32,6 +35,8 @@ struct Shard {
     double weight = 0, far = 0;      // Its size in pixels, and how far away its furthest point is
     double eases[6] = {};            // how easily it turns, for the weight of 1: the numbers xx, yy, zz, xy, xz and yz
     bool is_large = false, is_chip = false;
+    bool is_soft = false;            // It hardly bounces, and nobody hears it.
+    enum Glass : uint8_t { kNone, kPartly, kWholly } glass = kNone;  // One sees through so much of it.
 
     void weigh();                    // finds all of that out, when its faces are there and its points still lie as in the whole thing
     void break_edges(const Vector& hit);  // near this place, seen from its middle
@@ -40,7 +45,9 @@ struct Shard {
 // One of them on its way
 struct FlyingShard {
     Shard body;
-    int picture = 0;                 // that it shows,
+    int matter = 0;                  // Of what it is (matter.h),
+    enum Shows : uint8_t { kClay, kBone, kPaints } shows = kClay;  // what it shows: the picture of a pot, that of a skull (bone_picture.h), or colours of the paint box,
+    int picture = 0;                 // and which pot that is,
     double soot = 0;                 // and what a bomb has left on it, up to 1. For whoever draws it
     struct Place {
         Vector at;                   // of its middle
@@ -59,8 +66,11 @@ struct FlyingShard {
     double floor = 0;                // how high the floor below it is,
     bool is_low = false;             // and whether that is the lower one
     bool falls = false;              // There is none.
+    int under = 0;                   // So many steps it has been below the surface of water.
     double low = 0;                  // so high over it its lowest point is
     double meets = 0;                // and how fast it has just met it, for whoever wants to hear that
+    double springs = 0.30;           // So much of its speed it has after that. Fired clay bounces hard, but not far.
+    double rings = 1;                // So much higher than clay that sounds. 0: nobody hears it
     // So far around this place it is all the same floor, so nobody has to be asked before the piece leaves that.
     double known_x = 0, known_y = 0, known = 0;
     bool is_known() const { return known > 0 && std::max(std::fabs(at.x - known_x), std::fabs(at.y - known_y)) < known; }
@@ -82,6 +92,7 @@ public:
     // What one of them finds at a place
     struct Spot {
         enum Kind : uint8_t { kFree, kWall, kGone } kind = kFree;  // It can go there, bounces off something, or falls into a hole or into water.
+        bool is_wet = false;         // That is water.
         double floor = 0;            // how high it is there,
         bool is_low = false;         // and whether that is the lower one
         double order = FlyingShard::kAnywhere;  // (FlyingShard::order)
@@ -123,6 +134,7 @@ private:
     static bool meet_ground(FlyingShard& piece, const Ground& ground);  // false where nothing may come to rest
     void part();                     // Those on the floor move out of each other's way.
     static bool leave_free(FlyingShard& piece, const Vector& treasure);  // True if it was too near to that.
+    static void leave_both(FlyingShard& piece, const Vector& one, const Vector& other);
     static void calm_down(FlyingShard& piece, bool may_rest, int longest);
 
     int age_ = 0;

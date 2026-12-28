@@ -21,6 +21,15 @@ void blow_sand_on(const GroundPlace& here, GroundTexel& texel, float less, float
 float loose_at(const GroundStyle& style, const GroundTexel& texel);
 // Small stones. `often` may change slowly from place to place.
 void add_pebbles(const GroundPlace& here, float often, const Paint& dark, const Paint& light, GroundTexel& texel);
+// How often outdoors: a few lie everywhere, and more beside and on a path, which begins `path` pixels from there (GroundPlace)
+float often_outdoors(float path, float blotch);
+// The larger ones of them lie in squares of so many pixels, at most one in each: its middle, and half its width. 0: there is none
+struct EarthPebble {
+    static constexpr float kSquare = 6.3f;
+    static constexpr float kMost = 0.112f;  // of often_outdoors()
+    float x = 0, y = 0, wide = 0;
+};
+EarthPebble pebble_in(int column, int row, float often);
 void add_gravel(const GroundPlace& here, const GroundStyle::Earth& earth, GroundTexel& texel);
 
 }  // namespace beyond
