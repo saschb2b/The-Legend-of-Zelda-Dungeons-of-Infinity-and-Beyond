@@ -2,10 +2,11 @@
 
 GameMaker's own handheld player was run with our test scripts, seeds and buttons, and wrote down what happened. `tools/check.py` runs the same cases in our engine and compares line by line and pixel by pixel. That is the definition of correct.
 
-Whoever does not have the recordings can run the small tests, the ones that need no game. GitHub does it for every change, built with GCC and with Clang. `python3 tools/beyond.py check` in the root of the repository runs them together with everything else that a change needs ([GUIDE.md](../../docs/GUIDE.md)):
+Whoever does not have the recordings can run the small tests, the ones that need no game. GitHub does it for every change, built with GCC, and on `main` with Clang as well. `python3 tools/beyond.py check` in the root of the repository runs them together with everything else that a change needs ([GUIDE.md](../../docs/GUIDE.md)):
 
 ```
 engine/tools/small_tests.py .build/engine
+engine/tools/small_tests.py .build/engine --jobs 4                    several at a time, on a machine that has 16 GB for them
 engine/tools/small_tests.py .build/engine --game .build/reference     then also those that read the recordings, and a few floors
 engine/tools/small_tests.py .build/engine core draw_random            only those whose names begin so. A name that none has is an error
 engine/tools/small_tests.py .build/engine 'view_owners 1 12' --game .build/reference     a single one, with words for itself

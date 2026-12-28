@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs the small tests of a build, the ones that need neither the game nor its recordings (docs/TESTS.md).
 
-small_tests.py BUILD [NAME ...] [--game REFERENCE]    BUILD is the folder that CMake built in. With names only those tests, for example `core draw_random`.
+small_tests.py BUILD [NAME ...] [--game REFERENCE] [--jobs N]    BUILD is the folder that CMake built in. With names only those tests, for example
+`core draw_random`. With --jobs so many go on at a time, up to 6 GB each.
 
 A name may be how several begin. One in quotes with more behind it is a single test and words for this test itself: `'view_owners 1 12'`.
 
@@ -33,6 +34,9 @@ WITH_BUILD = ['network', 'first_start', 'updates']  # these get the folder as an
 # These need the original. Each group of words is a run of its own, three go on at a time: first those of a few floors, then those of the whole game.
 WITH_GAME = {'core_numbers': ('', ''), 'data_game': ('', ''), 'world_shapes': ('', ''), 'world_stage': ('lists probe trace', 'lists probe trace'),
              'view_owners': ('6|1 12|10 13', '6|12|things|11|9|7|8|10|fights|5|4|3|2|1 13')}
+
+LONG = ['view_shaders', 'view_sums', 'native_names', 'catalogue_meshes', 'native_together', 'view_hangings']  # with several at a time these begin
+WAITS = ['network', 'first_start', 'updates', 'online', 'system_clock', 'system_sound_device', 'sound_threads']  # by the clock, so they come last and two at a time
 
 RUNS = {'view_shaders': ('|old', '|old'), **WITH_GAME}  # `old` is the language of macOS. Every other test has one run, without words
 
@@ -89,12 +93,28 @@ def run(name, command, settings):
     return name if code else None
 
 
+def side_by_side(runs, settings, jobs):
+    """Runs these tests, `jobs` at a time. What one program does with several words stays one after the other, because the largest needs most of a machine's memory."""
+    if jobs < 2:
+        return [run(name, command, settings) for _, name, command in runs]
+    rows = {}
+    for test, name, command in runs:
+        rows.setdefault(test, []).append((name, command))
+    failed, early = [], [test for test in LONG if test in rows]
+    for tests, places in ((early + [test for test in rows if test not in LONG + WAITS], jobs), ([test for test in WAITS if test in rows], 2)):
+        with ThreadPoolExecutor(places) as together:
+            failed += [name for row in together.map(lambda test: [run(*one, settings) for one in rows[test]], tests) for name in row]
+    return failed
+
+
 def main():
     fill_memory()
     words = sys.argv[1:]
     game = Path(words[words.index('--game') + 1]).resolve() if '--game' in words[:-1] else None
-    if game:
-        del words[words.index('--game'):words.index('--game') + 2]
+    jobs = int(words[words.index('--jobs') + 1]) if '--jobs' in words[:-1] else 1
+    for option in ('--game', '--jobs'):
+        if option in words[:-1]:
+            del words[words.index(option):words.index(option) + 2]
     if not words:
         sys.exit(__doc__.strip())
     build, only = Path(words[0]).resolve(), words[1:]
@@ -111,7 +131,7 @@ def main():
         lacks = dict.fromkeys(RECORDED, f'the recordings, {game / "cases"}')
     commands |= {name: [str(build / f'test_{name}'), str(game), *([] if name in ONLY_READ else ['{}'])] for name in WITH_GAME if name not in lacks}
     runs = asked(only, commands, lacks)
-    failed = [run(name, command, dict(settings, LIBGL_ALWAYS_SOFTWARE='1')) for test, name, command in runs if test not in WITH_GAME]
+    failed = side_by_side([one for one in runs if one[0] not in WITH_GAME], dict(settings, LIBGL_ALWAYS_SOFTWARE='1'), jobs)
     with ThreadPoolExecutor(3) as together:
         failed += together.map(lambda one: run(*one[1:], settings), [one for one in runs if one[0] in WITH_GAME])
     failed = [name for name in failed if name]

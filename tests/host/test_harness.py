@@ -543,6 +543,14 @@ class CheckTests(unittest.TestCase):
         self.assertLessEqual({*small_tests.programs()}, {name for name, _ in ran})
         self.assertEqual(told, f'All small tests are right, {len(ran)} ran.')
 
+    def test_several_small_tests_at_a_time(self):
+        alone, beside = self.small()[0], self.small('--jobs', '3')[0]
+        self.assertEqual(sorted(alone), sorted(beside))
+        names = [name for name, _ in beside]
+        self.assertLess(names.index('view_shaders'), names.index('view_shaders old'))  # one program after itself: it needs most of the memory
+        self.assertLess(max(names.index(name) for name in names if name.partition(' ')[0] not in small_tests.WAITS), min(map(names.index, small_tests.WAITS)))
+        self.assertLessEqual({*small_tests.LONG, *small_tests.WAITS}, {name.partition(' ')[0] for name in names})
+
     def test_a_small_test_gets_words_of_its_own(self):
         with tempfile.TemporaryDirectory() as reference:
             game, folder = ('--game', reference), [str(Path(reference).resolve()), '{}']

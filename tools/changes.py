@@ -254,7 +254,7 @@ def left_to_github(names):
     """What takes long and GitHub does all the same is not done on a PC that several share. Gives back the others, and what to say."""
     if 'strict' not in names or not git('config', 'beyond.common'):
         return names, []
-    return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds their common branch with both compilers. `check strict` does it here.']
+    return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds with GCC for the request and with both compilers on `main`. `check strict` does it here.']
 
 
 def noted():
