@@ -208,7 +208,7 @@ void trim_windows(PropBuilder& to, const RoomWindows& windows, const HouseRoom& 
         trim.sill();
         if (has.herbs) trim.herbs(has.cloth > 0 ? -4.5 : 4.5);
         if (has.cloth) trim.cloth(has.cloth, home.cloth, home.stripe);
-        to.add_body({Props::kHungUpper, to.row_of(window.middle.y), PropBuilder::kBodyTurn, 0, 0}, corners);
+        to.add_body(PropBuilder::on_house_wall(to.row_of(window.middle.y)), corners);
     }
 }
 

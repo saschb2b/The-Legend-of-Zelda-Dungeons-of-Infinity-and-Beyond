@@ -320,6 +320,40 @@ void check_the_windows() {
     }
 }
 
+// For an eye that goes around him furniture makes way, and what somebody has hung on the wall behind it stays there.
+void check_what_stays() {
+    constexpr float kHalf = 12, kDeep = 9;
+    constexpr int kFaces = 5;  // more than a tile has
+    AllAround::set(true);
+    const Room room = make_hall(kHouseWalls + 2, false);
+    const BuiltHall built(room);
+    const RoomWindows windows = find_windows(room.tiles(), built.relief, {}, RoomWindow::kLattice, 5);
+    Props props;
+    props.width = props.height = kHallSize;
+    props.cells = built.cells.props;
+    PropBuilder builder(props, true);
+    trim_windows(builder, windows, house_room(kRooms[0]));
+    // A board that leans on a window
+    const RoomWindow::Way& at = windows.all.front().middle;
+    const float x = static_cast<float>(at.x), y = static_cast<float>(at.y), high = static_cast<float>(at.z);
+    const uint32_t wood = body_colour(0, 0, 255, Matter::kWood);
+    std::vector<Corner> board;
+    for (int i = 0; i < kFaces; i++) {
+        for (const Corner& corner : {Corner{x - kHalf, y - kDeep, high, wood, 0, 0}, Corner{x + kHalf, y - kDeep, high, wood, 0, 0}, Corner{x + kHalf, y + kDeep, 0, wood, 0, 0}, Corner{x - kHalf, y + kDeep, 0, wood, 0, 0}}) board.push_back(corner);
+    }
+    builder.add_body({Props::kOnUpper, builder.row_of(at.y)}, board);
+    while (builder.step()) {}
+    builder.finish();
+    AllAround::set(false);
+    int with_board = 0, with_window = 0, with_both = 0;
+    for (const Props::Whole& whole : props.wholes) {
+        bool stands = false, hangs = false;
+        for (uint32_t i = whole.first; i < whole.first + whole.count; i++) (props.quads[i].group == Props::kHungUpper ? hangs : stands) = true;
+        with_board += stands, with_window += hangs, with_both += stands && hangs;
+    }
+    check(with_board > 0 && with_window > 0 && with_both == 0, "what leans on a window makes way without it: " + std::to_string(with_board) + ", " + std::to_string(with_window) + ", " + std::to_string(with_both));
+}
+
 // Flat enough to walk along the wall that they hang on, and between its crown and its foot
 void check_the_things() {
     for (int kind = HouseRoom::kNothing + 1; kind < HouseRoom::kKinds; kind++) {
@@ -439,6 +473,7 @@ int main() {
     check_the_storey();
     check_the_chimney();
     check_the_windows();
+    check_what_stays();
     check_the_things();
     check_the_mugs();
     check_the_people();
