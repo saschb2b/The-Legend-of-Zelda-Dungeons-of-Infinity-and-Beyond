@@ -64,10 +64,9 @@ uniform mat3 lies;
 uniform vec4 stands, stood;    // his place in the drawing, and that in the picture
 uniform float front, time;     // how far it has come
 uniform vec3 warm;
-uniform vec2 shape;
+uniform vec2 shape, size;      // of the picture, and of the drawing in pixels
 in vec2 at;
 out vec4 colour;
-const vec2 SIZE = vec2(256.0, 224.0);
 const vec3 DARK = vec3(0.016, 0.043, 0.063);
 float chance(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -84,14 +83,15 @@ void main() {
   vec2 p = at * shape;
   float when = texture(wakes, at).r + cloud(p * 5.0 + vec2(0.0, time * 1.5)) * 0.09 + cloud(p * 16.0 + vec2(time * 0.7, time * 2.6)) * 0.035;
   vec3 place = lies * vec3(at, 1.0);
-  vec2 dots = place.xy / max(place.z, 1e-4), one = max(fwidth(dots), 1e-4);
+  // The original shows 256 x 224 pixels at once. Those are the middle of the drawing.
+  vec2 beside = (size - vec2(256.0, 224.0)) * 0.5, dots = place.xy / max(place.z, 1e-4) + beside, one = max(fwidth(dots), 1e-4);
   // Each pixel of the drawing stays sharp and has a smooth edge.
-  vec2 seam = floor(dots + 0.5), inside = clamp(dots / one + 0.5, 0.0, 1.0) * clamp((SIZE - dots) / one + 0.5, 0.0, 1.0);
-  vec3 drawn = texture(under, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / SIZE).rgb;
+  vec2 seam = floor(dots + 0.5), inside = clamp(dots / one + 0.5, 0.0, 1.0) * clamp((size - dots) / one + 0.5, 0.0, 1.0);
+  vec3 drawn = texture(under, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / size).rgb;
   drawn = mix(DARK, drawn, place.z > 0.0 ? inside.x * inside.y : 0.0);
   vec2 of = (at - stood.xy) / max(stood.zw, 1e-4);
   if (stood.z > 0.0 && all(lessThan(abs(of - 0.5), vec2(0.5)))) {
-    ivec2 one = ivec2(stands.xy + of * stands.zw);
+    ivec2 one = ivec2(beside + stands.xy + of * stands.zw);
     vec3 his = texelFetch(old, one, 0).rgb;
     if (distance(his, texelFetch(under, one, 0).rgb) > 0.02) drawn = his;
   }
@@ -120,7 +120,7 @@ void main() {
     const corner = gl.getAttribLocation(program, 'corner');
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    const at = Object.fromEntries(['wakes', 'under', 'lies', 'stands', 'stood', 'front', 'time', 'warm', 'shape'].map(name => [name, gl.getUniformLocation(program, name)]));
+    const at = Object.fromEntries(['wakes', 'under', 'lies', 'stands', 'stood', 'front', 'time', 'warm', 'shape', 'size'].map(name => [name, gl.getUniformLocation(program, name)]));
     gl.uniform1i(at.wakes, 1);
     gl.uniform1i(at.under, 2);
     const texture = (...picture) => {
@@ -136,7 +136,7 @@ void main() {
       drawing: image => texture(gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image),
       times: ({wide, high, when}) => texture(gl.R16F, wide, high, 0, gl.RED, gl.FLOAT, when),
       drop: textures => textures.forEach(one => gl.deleteTexture(one)),
-      draw(pen, textures, {lies, stands, stood, front, time, warm}) {
+      draw(pen, textures, {size, lies, stands, stood, front, time, warm}) {
         const {width, height} = pen.canvas, most = Math.max(width, height);
         if (canvas.width < width) canvas.width = width;
         if (canvas.height < height) canvas.height = height;
@@ -152,6 +152,7 @@ void main() {
         gl.uniform1f(at.time, time);
         gl.uniform3fv(at.warm, warm);
         gl.uniform2f(at.shape, width / most, height / most);
+        gl.uniform2fv(at.size, size);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         pen.globalCompositeOperation = 'copy';
         pen.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height);
@@ -229,7 +230,8 @@ void main() {
       if (!this.old?.naturalWidth) return;
       this.fit();
       if (canLight()) return this.draw();
-      const {width, height} = this.canvas, wide = Math.min(width, height * 4 / 3), high = wide * 3 / 4;
+      const {width, height} = this.canvas, {naturalWidth, naturalHeight} = this.old, view = Math.min(width, height * 4 / 3);
+      const wide = view * naturalWidth / 256, high = view * 3 / 4 * naturalHeight / 224;
       this.pen.fillStyle = '#040b10';
       this.pen.fillRect(0, 0, width, height);
       this.pen.imageSmoothingEnabled = false;
@@ -252,7 +254,7 @@ void main() {
       const stands = link.dataset.stands?.split(' ').map(Number) ?? [0, 0, 0, 0];
       light.draw(this.pen, this.textures, {
         time: clock, warm: [0, 2, 4].map(at => parseInt(link.dataset.light.slice(at, at + 2), 16) / 255), front: between(-0.42, 1.12, between(part, soft(part), 0.6)) + flickers,
-        lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
+        size: [old.naturalWidth, old.naturalHeight], lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
       });
     }
 

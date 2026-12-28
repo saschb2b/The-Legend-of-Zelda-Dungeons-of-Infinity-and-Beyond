@@ -15,6 +15,7 @@ Everything on the page is the game itself. The first scene of the header is the 
 without the menu (engine/tools/stage/scripts/NovaStill.gml).
 """
 import math
+import re
 import shlex
 import shutil
 import subprocess
@@ -93,6 +94,8 @@ WORLD = {
 # Where Link is in the flat view of a picture whose camera comes down behind him: left, top, width and height. The page also gets that view without him, as he
 # would lie on the ground there while it does. He stands up instead
 STANDS = {'night': (120, 114, 16, 21)}
+OUTDOORS = ('rain', 'snow')  # the world goes on behind the edge of the room there, in our picture as well
+UNLIT = (4, 11, 16)  # what is around a drawing
 FADE = 24
 
 
@@ -180,10 +183,43 @@ def play(names, draft):
             call += ['--do', '201 clear']
         if name.endswith('-under'):
             call += [word for step in (int(steps) - 1, steps) for word in ('--do', f'{step} set oLink sprite_index -1')]
+        if name.startswith('flat-world-'):
+            drawing(name, call, int(steps)).save(KEPT / f'{name}.png')
+            continue
         run(*call)
         made = ROOT / 'build/scenes' / f'site-{name}'
         shutil.copy(made / ('film.mp4' if ':' in steps else f'shot_{steps}.png'), KEPT / f'{name}.{"mp4" if ":" in steps else "png"}')
         shutil.rmtree(made)
+
+
+def drawing(name, call, step):
+    """All the flat view draws of a room. It shows 256 x 224 pixels, our pictures of the world far more. So the same moment is played again with the old camera beside, above and
+    below that place, and what it draws there is put together. The usual view is in the middle, and what does not belong to the room is clear."""
+    made, whole = ROOT / 'build/scenes' / f'site-{name}', Image.new('RGBA', (768, 672))
+
+    def play_part(column, row, *orders):
+        run(*call, *(word for order in orders for word in ('--do', order)))
+        whole.paste(Image.open(made / f'shot_{step}.png').convert('RGB').resize((256, 224), Image.BOX), (256 * column, 224 * row))
+        told = (made / 'log.txt').read_text(errors='replace')
+        shutil.rmtree(made)
+        return told
+
+    told = play_part(1, 1, *(f'{step - 1} get {what}' for what in ('global CurrentRoom', 'oCamera X', 'oCamera Y')))
+    x, y = (float(re.search(rf'oCamera {side} (\S+)', told)[1]) for side in 'XY')
+    room = re.search('CurrentRoom .*', told)[0]
+    left, top, width, height = (float(re.search(rf'\b{word} ?: ?([\d.]+)', room)[1]) for word in ('x', 'y', 'width', 'height'))
+    left, top = round(256 + left - x), round(224 + top - y)
+    box = max(0, left), max(0, top), min(768, left + round(width)), min(672, top + round(height) - 16)  # what is below that the game never shows
+    if name.removeprefix('flat-world-') in OUTDOORS:
+        box = 0, 0, 768, 672
+    for column in range(box[0] // 256, -(-box[2] // 256)):
+        for row in range(box[1] // 224, -(-box[3] // 224)):
+            if (column, row) != (1, 1):
+                there = 'Override 1', f'X {x + 256 * (column - 1)}', f'Y {y + 224 * (row - 1)}'
+                play_part(column, row, *(f'{when} set oCamera {what}' for when in (step - 1, step) for what in there))
+    room = Image.new('RGBA', whole.size)
+    room.paste(whole.crop(box), box)
+    return room
 
 
 def frame(name, number=0):
@@ -360,6 +396,28 @@ def loop_within(name, film, steps, size, limit, codec):
         quality = max(heavy + 1, min(fits - 1, quality - round(math.log(limit * 0.94 / kept) / math.log(1.125))))
 
 
+def drawings(name):
+    """The flat drawing under a picture of the world, as far as the page shows it: `across` and `down` from its middle, and some more while it leans back."""
+    columns, rows = WORLD[name][:2]
+    places = [wide / high * 3 / 4 for wide, high in [shape(columns, rows, *LARGE)] + [upright(name)] * (columns == 12)]
+    across, down, more = 128 * max(1, *places), 112 / min(1, *places), 9 if name in STANDS else 1.35
+    for kind, scene in [('old', '')] + [('under', '-under')] * (name in STANDS):
+        flat = Image.open(KEPT / f'flat-world-{name}{scene}.png')
+        left, top, right, bottom = flat.getbbox()
+        # Where a place shows that the room ends, it gets dark there, tile by tile
+        ends = 384 - left < across - 8, 336 - top < down - 8, right - 384 < across - 8, bottom - 336 < down - 8
+        lit = Image.new('L', flat.size)
+        for tiles, light in enumerate((40, 90, 150, 210, 255)):
+            inner = [side + (8 if i < 2 else -8) * tiles * seen for i, (side, seen) in enumerate(zip((left, top, right - 1, bottom - 1), ends))]
+            ImageDraw.Draw(lit).rectangle(inner, fill=light)
+        ImageDraw.Draw(lit).rectangle((0, 336 + math.ceil(down) if name not in STANDS else 672, 768, 672), fill=0)  # leaning back shows more of the sides and of what is above
+        beside, above = min(across * more, max(384 - left, right - 384)), min(down * more, max(336 - top, bottom - 336))
+        flat = Image.composite(flat.convert('RGB'), Image.new('RGB', flat.size, UNLIT), lit).crop((384 - int(beside), 336 - int(above), 384 + int(beside), 336 + int(above)))
+        if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
+            flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
+        flat.save(OUT / f'world/{name}-{kind}.webp', lossless=True, quality=100, method=6)
+
+
 def world(names=()):
     """The pictures of the world: one that fills a large window, a small one for a place of the mosaic, an upright one for phones, the flat drawing, and the
     films of those that move. Not every browser knows AV1, but the others show a better picture with it."""
@@ -370,11 +428,7 @@ def world(names=()):
         whole, target, wide = frame(f'world-{name}'), f'world/{name}', columns == 12
         save_within(whole, target, shape(columns, rows, *LARGE), 270 if wide else 210 if columns > 5 else 145)
         save_within(whole, f'{target}-small', shape(columns, rows, *SMALL[columns]), 210 if wide else 170 if columns > 5 else 118)
-        for kind, scene in [('old', '')] + [('under', '-under')] * (name in STANDS):
-            flat = frame(f'flat-world-{name}{scene}').resize((256, 224), Image.BOX)
-            if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
-                flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
-            flat.save(OUT / f'{target}-{kind}.webp', lossless=True, quality=100, method=6)
+        drawings(name)
         films = [('', shape(columns, rows, *MOVING))]
         if wide:
             save_within(frame(f'world-{name}-phone'), f'{target}-phone', upright(name), 180)
