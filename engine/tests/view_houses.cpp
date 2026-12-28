@@ -10,12 +10,16 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/arcade_shapes.h"
 #include "view/atlas.h"
 #include "view/bridges.h"
 #include "view/camera.h"
 #include "view/fires.h"
 #include "view/furniture.h"
+#include "view/hours.h"
+#include "view/house_door.h"
+#include "view/household.h"
 #include "view/houses.h"
 #include "view/models.h"
 #include "view/paint_box.h"
@@ -26,6 +30,8 @@
 #include "view/village_signs.h"
 #include "view/weathercock.h"
 #include "view_scenery.h"
+
+#include "tests/model_pack.h"
 
 using namespace beyond;
 
@@ -43,6 +49,12 @@ void test_finding() {
     check(first.cover == House::Cover::kRed && first.front == House::Front::kPlaster && first.lower, "its tiles say what it is made of");
     check(first.door == 40 && first.windows == std::vector<int>{20, 76}, "and where its door and its windows are");
     check(is_near(first.x, kLeft + 48) && is_near(first.y, kTop + 48) && first.z == kLowerFloor, "it stands on the ground below its picture");
+    AllAround::set(true);
+    const Props front = room.look();
+    for (int column = 9; column <= 14; column++) {
+        check(HouseDoor::above(front, column, 9) == (column >= 10 && column <= 13), "only the four shoots above the doorway are cut back");
+    }
+    AllAround::set(false);
     check(first.seed != houses[1].seed, "one differs from the next");
     std::vector<RoomFire> panes;
     light_by_windows(room.look(), panes);
@@ -61,9 +73,107 @@ void test_finding() {
     const std::vector<House> above = find_houses(upper.look());
     check(above.size() == 1 && !above[0].lower && above[0].z == 0, "another stands on the upper floor");
 
+    // A shop has its sign on its roof.
+    Room street;
+    street.house(2, 4, 12, 6);
+    street.house(18, 4, 12, 6);
+    Props shown = street.look();
+    const float across = static_cast<float>(kLeft) + 20 * kTile, down = static_cast<float>(kTop) + 5 * kTile;
+    shown.signs.push_back({across, down, across + 32, down + 24});
+    const std::vector<House> shops = find_houses(shown);
+    check(shops.size() == 2 && !shops[0].open && shops[1].open, "and one of two is a shop");
+
     Room cut;
     cut.house(6, 26, 12, 6);
     check(find_houses(cut.look()).empty(), "one that the end of the room cuts off is not built");
+}
+
+// The two kitchen windows belong to the same house. The herbs and shawl leave the door free.
+void test_kitchen() {
+    Room room;
+    room.house(6, 4, 12, 8);
+    for (int i = 0; i < 96; i++) room.put(Props::kOver, 6 + i % 12, 4 + i / 12, std::min(i % 12, 6), 76 + std::min(i / 12, 5));
+    Props winter = room.look();
+    winter.snows = winter.evening = true;
+    const auto houses = find_houses(winter);
+    check(houses.size() == 1 && houses.front().snows && houses.front().glow == House::kBright, "snow still lies on the awnings when the lamps come on");
+    for (const bool fine : {true, false}) {
+        for (const bool lane : {false, true}) {
+            AllAround::set(lane);
+            const Props front = room.build(fine);
+            AllAround::set(false);
+            bool shawl = false, herbs = false, box = false, in_way = false;
+            for (const Props::Wall& wall : front.walls) {
+                for (uint32_t i = 4 * wall.first; i < 4 * (wall.first + wall.count); i++) {
+                    const Corner& at = front.corners[i];
+                    const double across = at.x - (kLeft + 96), out = at.y - (kTop + 112);
+                    const auto matter = at.colour >> 24 & 31;
+                    if (out < 0 || (matter != Matter::kLeaves && matter != Matter::kClay && matter != Matter::kCloth)) continue;
+                    if (std::fabs(across) < 18 || out > 3.2) in_way = true;
+                    if (across > 18 && matter == Matter::kClay) box = true;
+                    if (across < -18 && matter == Matter::kCloth) shawl = true;
+                }
+            }
+            const Props::Range plants = front.between(Props::kOnLower, kTop + 112, kTop + 120, Props::kPlants);
+            for (uint32_t i = 4 * plants.first; i < 4 * (plants.first + plants.count); i++) {
+                const Corner& at = front.corners[i];
+                if (at.x < kLeft + 96 + 18 || at.y > kTop + 116 || at.z < kLowerFloor + 6) in_way = true;
+                if (at.z > kLowerFloor + 10) herbs = true;
+            }
+            check(box == lane && shawl == lane && herbs == lane, "only from the lane one sees the shawl, herbs and clay box");
+            check(!in_way, "the kitchen herbs leave the path and the doorway clear");
+        }
+    }
+}
+
+// Shop signs, the roof and the courses of the wall distinguish the thirteen houses along the two lanes.
+void test_households() {
+    using Cover = House::Cover;
+    using Front = House::Front;
+    constexpr struct { Cover cover; Front front; int columns, rows; bool shop; Home home; } kLane[] = {
+        {Cover::kBlue, Front::kPlaster, 12, 8, false, Home::kDoris}, {Cover::kPlanks, Front::kRubble, 12, 8, false, Home::kScholar},
+        {Cover::kLeaves, Front::kBlocks, 12, 8, false, Home::kGardener}, {Cover::kRed, Front::kPlaster, 12, 6, false, Home::kPotter},
+        {Cover::kBlue, Front::kPlaster, 12, 9, true, Home::kLibrary}, {Cover::kLeaves, Front::kRubble, 12, 8, false, Home::kBilly},
+        {Cover::kGreen, Front::kPlaster, 12, 9, true, Home::kArcade}, {Cover::kBlue, Front::kPlaster, 14, 18, true, Home::kPub},
+        {Cover::kRed, Front::kPlaster, 14, 6, true, Home::kMarket}, {Cover::kBlue, Front::kRubble, 12, 6, true, Home::kSmith},
+        {Cover::kGolden, Front::kGolden, 12, 6, true, Home::kJeweller}, {Cover::kRed, Front::kBlocks, 12, 6, true, Home::kMerv},
+        {Cover::kBlue, Front::kPlaster, 12, 6, true, Home::kPete},
+    };
+    ModelSpace space;
+    space.right = {1, 0, 0};
+    space.down = {0, 1, 0};
+    space.out = {0, 0, HouseDoor::kScale};
+    AllAround::set(true);
+    for (const auto& there : kLane) {
+        House house;
+        house.columns = there.columns;
+        house.rows = there.rows;
+        house.front = there.front;
+        house.cover = there.cover;
+        house.open = there.shop;
+        check(home_of(house) == Home::kNone, "nothing hung on a side wall");
+        const int middle = house.columns * kTile / 2;
+        house.door = middle - 8;
+        house.windows = {middle - 32, middle + 32};
+        check(home_of(house) == there.home, "the right household");
+        for (const bool fine : {true, false}) {
+            for (const bool snow : {true, false}) {
+                house.snows = snow;
+                house.glow = snow ? House::kBright : House::kFaint;
+                std::vector<Corner> outside;
+                Modeller to(space, fine, outside);
+                add_household(to, house, 0);
+                const std::string where = " on house " + std::to_string(static_cast<int>(there.home));
+                check(std::none_of(outside.begin(), outside.end(), [&](const Corner& at) {
+                    return !is_shade(at) && (at.y > 5.61 || (std::fabs(at.x - middle) < HouseDoor::kHalf * space.out.z && at.z <= HouseDoor::kHigh * space.out.z));
+                }), "the doorway and the lane stay free" + where);
+                const auto plants = herbs_on_sill(space, house, fine);
+                const bool garden = there.home == Home::kGardener || there.home == Home::kDoris || there.home == Home::kMarket;
+                check(!plants.empty() == (there.home == Home::kMerv || (!snow && garden)), "only dried flowers hang through the winter" + where);
+            }
+        }
+    }
+    AllAround::set(false);
 }
 
 void test_building() {
@@ -88,6 +198,7 @@ void test_building() {
         const std::vector<Corner> wall = bodies(props, Props::kOnLower, behind, inside), roof = bodies(props, Props::kOnLower, inside, before);
         check(!wall.empty() && !roof.empty() && wall.size() + roof.size() == all.size(), "who is in the doorway comes between its wall and its roof" + way);
         check(extent_of(roof).low > kLowerFloor + House::kWall - 4, "and the roof lies on the wall" + way);
+        check(props.is_below_roof(left + 48, foot - 17) && !props.is_below_roof(left + 48, foot - 15), "it takes the sun from him as soon as it covers him in the flat picture" + way);
         check(props.walls.size() == 1 && props.walls[0].foot == foot && props.walls[0].count * 4 == wall.size(), "it is known where the wall really stands" + way);
     }
     const Props props = room.build();
@@ -99,6 +210,77 @@ void test_building() {
     const Props::Roof& roof = props.roofs.front();
     check(props.find_roof(kLeft + 96, kTop + 5.5 * kTile, spot) && spot.z > eaves + Props::Roof::kHigh && spot.z < eaves + Props::Roof::kHigh + roof.arch() + 0.1, "what the game shows on its field is as high as that");
     check(props.find_roof(kLeft + 96, kTop + 10 * kTile - 0.01, spot) && is_near(spot.z, eaves + Props::Roof::kLow, 0.1), "and at its eaves it is as low as these");
+    // A house is higher for an eye behind the hero, and so is what stands on its roof.
+    AllAround::set(true);
+    const Props higher = room.build();
+    Spot there;
+    for (const double y : {kTop + 5.5 * kTile, kTop + 10 * kTile - 0.01}) {
+        AllAround::set(false);
+        const bool is_there = props.find_roof(kLeft + 96, y, spot);
+        AllAround::set(true);
+        check(is_there && higher.find_roof(kLeft + 96, y, there) && is_near(there.z - kLowerFloor, (spot.z - kLowerFloor) * House::tall(), 0.1), "a sign stands on the roof from behind him, too");
+    }
+    AllAround::set(false);
+}
+
+// On the rubble wall the lintel is a beam cut across at both ends. On the plaster wall it leaves a strip of plaster under the eaves.
+void test_lintels() {
+    for (const bool fine : {true, false}) {
+        for (const bool plaster : {true, false}) {
+            Room room;
+            room.house(6, 4, 12, 6);
+            if (!plaster) room.put(Props::kLower, 6, 10, 11, 85);
+            AllAround::set(true);
+            const Props front = room.build(fine);
+            AllAround::set(false);
+            bool west = false, east = false, cream = false;
+            for (const Props::Wall& wall : front.walls) {
+                for (uint32_t i = 4 * wall.first; i < 4 * (wall.first + wall.count); i++) {
+                    const Corner& at = front.corners[i];
+                    const double across = at.x - (kLeft + 96), high = at.z - kLowerFloor;
+                    if (at.y < kTop + 96 - 2.4 || high < 16) continue;
+                    const auto matter = at.colour >> 24 & 31;
+                    if (std::fabs(across) < 5 && high > 20 && matter == Matter::kSand) cream = true;
+                    if (std::fabs(across) < 8 || std::fabs(across) > 15 || matter != Matter::kWood) continue;
+                    bool cut = false;
+                    if (WoodGrain::is_told(at)) WoodGrain::place_of(at, cut);
+                    if (fine && !cut) continue;  // only the finer level has grain
+                    if (across < 0) west = true;
+                    else east = true;
+                }
+            }
+            if (plaster) check(cream, "plaster above the low lintel");
+            else check(west && east, "both cut ends of the timber over the door in the rubble wall");
+        }
+    }
+}
+
+// An eye behind the player sees them higher, and so it does what grows and what lies on them.
+// Below the leaves a beam lies over the door only from above. That eye sees another frame there (house_door.h), so the door is not measured.
+void test_tall() {
+    for (const bool overgrown : {false, true}) {
+        Room room;
+        room.house(6, 4, 12, 6);
+        for (int i = 0; i < 12 * 6 && overgrown; i++) room.put(Props::kOver, 6 + i % 12, 4 + i / 12, 7 + i % 4, 84 + std::min(i / 12, 3));
+        check(find_houses(room.look()).front().overgrown() == overgrown, "its roof says what is on it");
+        const auto measure = [&](double& high, Spot& spot) {
+            const Props props = room.build();
+            std::vector<Corner> all = bodies(props, Props::kOnLower);
+            all.erase(std::remove_if(all.begin(), all.end(), [&](const Corner& at) { return overgrown && std::fabs(at.x - (kLeft + 96)) < 24; }), all.end());
+            high = extent_of(all).high - kLowerFloor;
+            check(props.find_roof(kLeft + 96, kTop + 5.5 * kTile, spot), "it has a roof");
+        };
+        double low = 0, high = 0;
+        Spot was, is;
+        measure(low, was);
+        AllAround::set(true);
+        measure(high, is);
+        const std::string way = (overgrown ? ", overgrown, from " : ", from ") + std::to_string(low) + " to " + std::to_string(high);
+        check(House::tall() > 1 && is_near(high / low, House::tall(), 0.05), "all of a house is higher for an eye behind him" + way);
+        check(is_near(is.z - kLowerFloor, (was.z - kLowerFloor) * House::tall(), 0.1), "and so is what lies on its roof" + way);
+        check(overgrown || is.z - kLowerFloor < high, "which is no higher than that");
+        AllAround::set(false);
+    }
 }
 
 // What has fallen from a tree in blossom lies on the side where that stands.
@@ -110,7 +292,7 @@ void test_fallen() {
     const std::vector<House> houses = find_houses(room.look());
     const std::vector<House::Fallen>& fallen = houses.front().fallen;
     check(!fallen.empty() && fallen.size() < 6, "a few petals lie on one beside a tree in blossom");
-    check(std::all_of(fallen.begin(), fallen.end(), [&](const House::Fallen& one) { return one.x > 96 - 14 && one.x < 96 - Props::Roof::kFoot && one.y > 0 && one.y < 64 && one.from < 2; }), "all of them behind the rim on that side");
+    check(std::all_of(fallen.begin(), fallen.end(), [&](const House::Fallen& one) { return one.x > 96 - 14 && one.x < 96 - Props::Roof::kFoot && one.y > 0 && one.y < 64 && (one.kind == House::kLeaf || one.kind == House::kPinkPetal); }), "all of them behind the rim on that side");
 }
 
 // Slopes on all sides, those in the front the longest, and what is arched on top of them
@@ -228,6 +410,7 @@ void test_hut() {
         const auto in_way = [&](const Corner& corner) { return corner.x > left + 32 && corner.x < left + 48 && corner.z < kLowerFloor + Hut::kHigh - 7; };
         check(std::any_of(dark.begin(), dark.end(), in_way) && std::none_of(rest.begin(), rest.end(), in_way), "and whoever goes in is seen before the dark in there" + way);
         check(!is_in_way(all, left + 33, left + 47, before - 8), "one can go in" + way);
+        check(props.is_below_roof(left + 40, kTop + 10 * kTile) && !props.is_below_roof(left + 40, before - 1) && !props.is_below_roof(-1e5, 0), "and has no sun below its mat" + way);
         const Extent mat = extent_of([&] {
             std::vector<Corner> high;
             std::copy_if(all.begin(), all.end(), std::back_inserter(high), [&](const Corner& corner) { return corner.z > kLowerFloor + Hut::kHigh + 1; });
@@ -237,6 +420,44 @@ void test_hut() {
     }
     const Props props = room.look();
     check(props.is_dark(left + 40, kTop + 11 * kTile + 1) && !props.is_dark(left + 8, kTop + 10 * kTile) && !props.is_dark(-1e5, 0), "where its way in is dark there is no door");
+}
+
+// The barrel between the hearth and the crate has a tap. An ordinary cellar barrel does not.
+void test_pub() {
+    Room room(true);
+    room.put_all(Props::kUpper, 6, 8, 2, 3, 76, 90);
+    room.put_all(Props::kUpper, 8, 9, 2, 2, 48, 91);
+    room.put_all(Props::kUpper, 10, 6, 6, 5, 62, 80);
+    room.put_all(Props::kUpper, 18, 8, 2, 3, 76, 90);
+    room.put_all(Props::kUpper, 4, 17, 6, 3, 80, 76);
+    room.put_all(Props::kUpper, 10, 17, 3, 3, 27, 89);
+    room.put_all(Props::kUpper, 18, 17, 6, 3, 80, 76);
+    for (const bool fine : {false, true}) {
+        // What is in a pan depends on who lives there (view/meals.h). Here it is the pub, and then nobody whom one knows.
+        for (const int number : {19, 0}) {
+            Props props = room.look();
+            props.home.floor = 6;
+            props.home.room = number;
+            PropBuilder builder(props, fine);
+            while (builder.step()) {}
+            builder.finish();
+            const auto all = bodies(props, Props::kOnUpper);
+            const auto tapped = [&](int column) {
+                return std::any_of(all.begin(), all.end(), [&](const Corner& c) {
+                    return std::fabs(c.x - kLeft - (column + 1) * kTile) < 2 && c.y > kTop + 11 * kTile + 1 && c.y < kTop + 12 * kTile && c.z > 11;
+                });
+            };
+            check(tapped(6), "the tap reaches over a mug in front of the keg");
+            check(!tapped(18), "the other barrel stays shut");
+            const auto stew = [&](int column) {
+                return std::any_of(all.begin(), all.end(), [&](const Corner& c) {
+                    return std::fabs(c.x - kLeft - (column + 3) * kTile) < 5 && c.y > kTop + 17 * kTile && c.z > 17 &&
+                        static_cast<int>((c.u - Props::kOnCanvas) / PaintBox::kField) == PaintBox::kScarlet;
+                });
+            };
+            check(stew(4) == (number == 19), number ? "the iron pan of the pub has red stew under its rim" : "no other kitchen has that");
+        }
+    }
 }
 
 void test_bodies() {
@@ -258,6 +479,13 @@ void test_bodies() {
             // A rail goes on into the posts beside it, also to the south.
             const bool goes_on = piece.left == 29 && piece.top == 84;
             check(size.left > -4 && size.right < wide + 4 && size.back > -1 && size.front < deep + (goes_on ? 10 : 2.5), name + " stays at its place" + told(size));
+            if (piece.left == 80 && piece.top == 90) {
+                // In the smithy the wall reaches the back of the rack. Both hammers and the crossed blades must stand clear of it.
+                for (double x : {12.5, 24.0, 35.5}) {
+                    const auto in_front = [&](const Corner& c) { return std::fabs(c.x - x) < 3 && c.z > 5 && c.z < 20 && c.y > deep + 1; };
+                    check(std::any_of(corners.begin(), corners.end(), in_front), "the smith's tools stand out from the rack at " + std::to_string(x));
+                }
+            }
             check(size.low > -1.5, name + " does not sink into the ground");
             // As the tilted camera sees it: no higher than the picture of the game, so that nothing disappears behind it.
             double highest = 1e6;
@@ -458,8 +686,57 @@ void test_crowded_rooms() {
         for (const Corner& corner : all) {
             if (is_shade(corner)) plate = std::max<double>(plate, corner.z);
         }
-        check(plate > 10 && table > plate && table < plate + 5, "and a plate lies on it all the same: " + std::to_string(plate) + " and " + std::to_string(table));
+        check(plate > 10 && table > plate && table < plate + 6, "and a dish of stew stands on it all the same: " + std::to_string(plate) + " and " + std::to_string(table));
     }
+}
+
+// Everybody in the village goes to bed at another time (view/hours.h).
+void test_sleep() {
+    House house;
+    house.windows = {10, 26, 70, 86};
+    std::vector<double> all;
+    for (int seed = 0; seed < 40; seed++) {
+        house.seed = seed;
+        for (size_t i = 0; i < house.windows.size(); i++) all.push_back(house.sleeps(i));
+        const std::vector<double> four(all.end() - 4, all.end());
+        for (size_t i = 1; i < 4; i++) check(std::fabs(four[i] - four[i - 1]) > 0.2, "no two beside each other do it together");
+    }
+    std::sort(all.begin(), all.end());
+    check(all.front() >= 0 && all.back() < 1 && all[80] > 0.4 && all[80] < 0.6, "and they are spread over the whole evening");
+    house.open = true;
+    bool lit = true;
+    for (size_t i = 0; i < house.windows.size(); i++) lit = lit && light_behind_window(hour_at(26), static_cast<float>(house.sleeps(i))) == 1;
+    check(lit, "in a shop all lamps burn the whole night");
+    house.cover = House::Cover::kLeaves;
+    check(house.sleeps(0) == 0, "the witch is always awake");
+    // Windows side by side never have the same lamp behind them, or they would breathe together. Nor have the lanterns beside the door, which burn the whole night.
+    int together = 0, alike = 0, early = 0;
+    for (int seed = 0; seed < 400; seed++) {
+        House other;
+        other.windows = house.windows, other.seed = seed, other.open = seed % 4 == 0, other.cover = seed % 5 == 0 ? House::Cover::kLeaves : House::Cover::kBlue;
+        for (size_t i = 1; i < 4; i++) together += Burning::home_of(other.sleeps(i)) == Burning::home_of(other.sleeps(i - 1));
+        const int first = Burning::home_of(other.lantern(0)), second = Burning::home_of(other.lantern(1));
+        for (size_t i = 0; i < other.windows.size(); i++) alike += Burning::home_of(other.sleeps(i)) == first || Burning::home_of(other.sleeps(i)) == second;
+        alike += first == second;
+        early += other.lantern(0) >= 0.4 || other.lantern(1) >= 0.4;  // so many are always awake (hours.cpp)
+    }
+    check_same(together, 0, "neighbours whose lamps breathe together");
+    check_same(alike, 0, "lanterns at a door that breathe as a window does");
+    check_same(early, 0, "lanterns at a door that go out in the night");
+    // A shader finds that by the place in the field of a colour (view/hour_shaders.h). By day nobody sees where in it that is.
+    const Modeller::Paint paint = painted(PaintBox::Colour{3}, Matter::kGlass), pane = of_window(paint, 0.37), shine = of_window(paint, House::kNobody, true);
+    const auto field = [](double at) { return std::floor(at / PaintBox::kField); };
+    check(field(pane.column) == field(paint.column) && field(pane.row) == field(paint.row) && field(shine.column) == field(paint.column) && field(shine.row) == field(paint.row), "it keeps its colour");
+    check(is_near(std::fmod(pane.column, PaintBox::kField) - 1.5, 0.37, 0.001) && std::floor(pane.row - Atlas::kPaints) == 1 && std::floor(shine.row - Atlas::kPaints) == 0, "and carries when it sleeps");
+    // And so it does by which lamp, as the shader finds it (lit_there)
+    int others = 0;
+    for (int i = 0; i <= 500; i++) {
+        const double sleeps = i * 0.0041;
+        const float at = static_cast<float>(of_window(paint, sleeps).column), part = std::fmod(at, 4.0f) - 1.5f;
+        others += static_cast<int>(std::fmod(std::floor(part * 16), 8.0f)) != Burning::home_of(sleeps);
+    }
+    check_same(others, 0, "panes that breathe as another lamp than the one that lights the ground before them");
+    for (int home = 0; home < Burning::kHomes; home++) check(Burning::home_of(Burning::last_with(home)) == home, "one can ask for any of them");
 }
 
 // Fires that light a room burn where one sees them.
@@ -478,7 +755,8 @@ void test_fires() {
         const double left = kLeft + 8 * kTile, top = kTop + 8 * kTile, foot = top + piece.height * kTile;
         check(fire.x > left && fire.x < left + piece.width * kTile && fire.y > top && fire.y < foot + 4 && fire.z > 0 && fire.order == foot && fire.kind < RoomFire::kKinds, "and it burns there");
     }
-    check_same(found, 5, "kinds of furniture with a fire");
+    check(find_hearth(80, 76) == nullptr, "the cast iron pan stands on a cold range");
+    check_same(found, 4, "kinds of furniture with a fire");
 }
 
 // A merchant's rug is light up to its corners, from something that nobody takes for a lamp.
@@ -507,6 +785,36 @@ void test_stalls() {
     }
 }
 
+// Whether something of it is seen there from the front
+bool is_covered(const std::vector<Corner>& faces, double x, double high) {
+    for (size_t i = 0; i + 3 < faces.size(); i += 4) {
+        const auto side = [&](size_t a, size_t b) {
+            const Corner &one = faces[i + a], &other = faces[i + b];
+            return (static_cast<double>(other.x) - static_cast<double>(one.x)) * (high - static_cast<double>(one.z)) - (static_cast<double>(other.z) - static_cast<double>(one.z)) * (x - static_cast<double>(one.x));
+        };
+        const auto within = [](double a, double b, double c) { return (a > 0 && b > 0 && c > 0) || (a < 0 && b < 0 && c < 0); };
+        if (within(side(0, 1), side(1, 2), side(2, 0)) || within(side(1, 2), side(2, 3), side(3, 1))) return true;
+    }
+    return false;
+}
+
+// Nowhere does one see through the boards, and where the heart is only what lies behind them.
+void check_leaf(const std::vector<Corner>& faces, double scale = 1) {
+    const auto covered = [&](const std::vector<Corner>& part, double x, double high) { return is_covered(part, 8 + (x - 8) * scale, high * scale); };
+    std::vector<Corner> boards;
+    for (size_t i = 0; i + 3 < faces.size(); i += 4) {
+        const auto from = faces.begin() + static_cast<std::ptrdiff_t>(i);
+        if (std::any_of(from, from + 4, [scale](const Corner& corner) { return corner.y > (scale == 1 ? -3 : -4.1); })) boards.insert(boards.end(), from, from + 4);
+    }
+    int open = 0;
+    for (double x = 1.03; x < 15; x += 0.41) {
+        for (double high = 0.61; high < 14.2; high += 0.37) open += !covered(faces, x, high);
+    }
+    check_same(open, 0, "places where one sees through the leaf");
+    check(covered(faces, 7.9, 12.5) && !covered(boards, 7.9, 12.5) && !covered(boards, 6.1, 13.4), "the heart goes through all of its boards");
+    check(covered(boards, 8.1, 7) && covered(boards, 8.1, 16.5) && covered(boards, 3.1, 13.4), "and there are boards all around it");
+}
+
 // They have the size of the game's pictures.
 void test_things() {
     for (const bool fine : {true, false}) {
@@ -520,11 +828,40 @@ void test_things() {
             // The slope of the roof below it, whose foot is at 0
             check(size.front < 3 && size.back > -26 && size.high < 32, name + " leans on the slope of a roof");
         }
+        AllAround::set(true);
+        ShapeFaces smith;
+        add_village_thing(ThingShape::kStoreSign, 1, fine, smith);
+        AllAround::set(false);
+        // Only the two iron posts disappear behind the beam.
+        check(std::all_of(smith.seen.begin(), smith.seen.end(), [](const Corner& at) {
+            return (at.colour >> 24 & 31) == Matter::kIron || at.z > 3.5;
+        }), "the whole carving of the sword and shield stands above the beam");
         for (int frame = 0; frame < kHouseDoors; frame++) {
             ShapeFaces door;
             add_village_thing(ThingShape::kHouseDoor, frame, fine, door);
             const Extent size = extent_of(door.seen);
             check(size.left > -0.1 && size.right < 16.1 && size.low > -0.1 && size.high < 22.5 && size.front < 0 && size.back > -6, "a door fits into its opening" + told(size));
+            if (frame == 0) check_leaf(door.seen);
+            ShapeFaces evening;
+            add_village_thing(ThingShape::kHouseDoor, frame, fine, evening, true);
+            const auto heart = [](const ShapeFaces& leaf, bool lit) {
+                const auto light = painted(lit ? PaintBox::kDimGlow : PaintBox::kSootyStone, Matter::kFire);
+                return std::any_of(leaf.seen.begin(), leaf.seen.end(), [&](const Corner& corner) {
+                    return is_near(corner.u, light.column) && (corner.colour >> 24 & 31) == Matter::kFire && ((corner.colour >> 16 & 255) != 0) == lit && corner.z > 7;
+                });
+            };
+            check(heart(door, false) && heart(evening, true), "warm light behind the heart by day and a lamp in the evening");
+
+            AllAround::set(true);
+            ShapeFaces large, open;
+            add_village_thing(ThingShape::kHouseDoor, frame, fine, large, false, HouseDoor::size());
+            add_village_thing(ThingShape::kHouseDoor, kHouseDoors, fine, open, false, HouseDoor::size());
+            AllAround::set(false);
+            check(open.seen.empty(), "the leaf is gone when the door opens");
+            const Extent lane = extent_of(large.seen);
+            const double half = (frame == 0 ? 7.4 : 8) * 1.5;  // the hinges of the jeweller go beyond the rim
+            check(is_near(lane.left, 8 - half) && is_near(lane.right, 8 + half) && is_near(lane.high, (frame == 0 ? 19 : 19.15) * 1.5), "the same door half as large again in both directions" + told(lane));
+            if (frame == 0) check_leaf(large.seen, 1.5);
         }
     }
 }
@@ -540,9 +877,29 @@ void test_fences() {
     int whole = 0;
     for (const PropCell& cell : props.cells) whole += cell.whole;
     check_same(whole, 16, "tiles of four stakes");
-    const Extent size = extent_of(bodies(props, Props::kOnLower));
-    check(size.left > kLeft + 62 && size.right < kLeft + 98 && size.front < kTop + 80.5, "stakes stand side by side");
+    const std::vector<Corner> stakes = bodies(props, Props::kOnLower);
+    const Extent size = extent_of(stakes);
+    std::vector<Corner> feet;
+    std::copy_if(stakes.begin(), stakes.end(), std::back_inserter(feet), [&](const Corner& corner) { return corner.z < static_cast<float>(size.low + 8); });
+    check(size.left > kLeft + 62 && size.right < kLeft + 98 && extent_of(feet).front < kTop + 80.5, "stakes stand side by side, each with its foot on its tile");
+    check(size.front < kTop + 82.5, "and where a branch was cut off they reach a little over it");
     check(size.high > kLowerFloor + 40, "and are higher than a man");
+    // A long run, a corner, and another fence across a gap in the same row
+    Room yard;
+    for (int x = 6; x <= 22; x++) {
+        if (x % 2) yard.put(Props::kLower, x, 6, 27, 84);
+        else yard.put_all(Props::kLower, x, 6, 1, 2, x == 6 ? 29 : 26, 84);
+    }
+    for (int y = 8; y <= 12; y += 2) yard.put_all(Props::kLower, 6, y, 1, 2, y == 12 ? 26 : 29, 84);
+    yard.put_all(Props::kLower, 25, 6, 1, 2, 26, 84);
+    AllAround::set(true);
+    const Props runs = yard.build();
+    AllAround::set(false);
+    check_same(static_cast<int>(runs.wholes.size()), 3, "the two runs of a fence and the post beyond it");
+    for (const Props::Whole& run : runs.wholes) {
+        const double wide = run.place.right - run.place.left, deep = run.place.bottom - run.place.top;
+        check((wide > 120 && wide < 136 && deep < 10) || (wide < 10 && deep > 44 && deep < 52) || (wide < 10 && deep < 10), "the fence never takes in the yard");
+    }
     // Of the hind one of two posts the level has only the upper tile.
     Room posts;
     posts.put(Props::kLower, 10, 6, 26, 84);
@@ -588,6 +945,53 @@ void check_joints(const std::vector<Corner>& lying, const Rectangle& place, bool
 }
 
 // One goes from west to east, and the other from north to south and on into the next room.
+void test_drain() {
+    AllAround::set(true);
+    for (const bool fine : {true, false}) {
+        std::vector<Corner> stone;
+        Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, stone);
+        find_village_body(48, 89)->model(to, 7);
+        bool open = true;
+        int over = 0;
+        for (size_t i = 0; i + 3 < stone.size(); i += 4) {
+            const Extent one = extent_of({stone[i], stone[i + 1], stone[i + 2], stone[i + 3]});
+            if (one.left >= 9 || one.right <= 7) continue;
+            if (one.low < 5.5) open = false;
+            if (one.front - one.back > 7 && one.low > 6 && one.high < 8) over++;
+        }
+        check(open && over >= 2, "the arch has an open passage and stone overhead all the way through");
+    }
+    AllAround::set(false);
+}
+
+void test_bank() {
+    Room room;
+    room.put(Props::kLower, 10, 10, 113, 34);
+    AllAround::set(true);
+    for (const bool fine : {true, false}) {
+        const auto stake = bodies(room.build(fine), Props::kOnLower);
+        const double top = extent_of(stake).high;
+        // A face on the end reaches the centre. The bark falls more than a pixel below it.
+        std::vector<Corner> cut, bark;
+        for (size_t i = 0; i + 3 < stake.size(); i += 4) {
+            if (is_shade(stake[i])) continue;
+            const auto first = stake.begin() + static_cast<std::ptrdiff_t>(i);
+            const bool end = std::all_of(first, first + 4, [&](const Corner& c) { return c.z > top - 0.6; });
+            for (auto c = first; c != first + 4; ++c) {
+                if (c->z < top - 0.6 || c->z > top - 0.1) continue;
+                (end ? cut : bark).push_back(*c);
+            }
+        }
+        const auto joined = [](const std::vector<Corner>& a, const std::vector<Corner>& b) {
+            return std::all_of(a.begin(), a.end(), [&](const Corner& at) {
+                return std::any_of(b.begin(), b.end(), [&](const Corner& c) { return is_near(c.x, at.x) && is_near(c.y, at.y) && is_near(c.z, at.z); });
+            });
+        };
+        check(cut.size() >= 9 && joined(bark, cut) && joined(cut, bark), "every point around the cut end joins the bark");
+    }
+    AllAround::set(false);
+}
+
 void test_bridges() {
     Room room;
     for (int i = 0; i < 12 * 8; i++) {
@@ -607,6 +1011,15 @@ void test_bridges() {
     room.put(Props::kLower, 1, 20, 113, 34);
     room.put(Props::kLower, 1, 21, 113, 35);
     for (const bool fine : {true, false}) {
+        AllAround::set(true);
+        const auto behind = bodies(room.build(fine), Props::kOnLower);
+        AllAround::set(false);
+        std::vector<Corner> across, along;
+        for (const Corner& at : behind) {
+            if (at.z < kLowerFloor - 7) (at.x < kLeft + 150 ? across : along).push_back(at);
+        }
+        const Extent ew = extent_of(across), ns = extent_of(along);
+        check(ew.right - ew.left > 94 && ns.front - ns.back > 78, "the beams under both decks reach from bank to bank");
         const Props props = room.build(fine);
         const auto part = [&](double left, double right, double from = -1e6, double to = 1e6) {
             std::vector<Corner> some;
@@ -701,6 +1114,15 @@ void test_gate() {
     check(size.left > kLeft + 79 && size.right < kLeft + 177 && size.right > kLeft + 170, "it is one stone over the whole way");
     check(size.low > kLowerFloor + 40, "high enough for everybody");
     check(bodies(props, Props::kOnLower, -1e6, 12.9 * kTile).empty() && !all.empty(), "and lies on columns that stand further south than its picture");
+    for (int column : {10, 18}) room.put_all(Props::kLower, column, 9, 4, 4, 30, 89);
+    AllAround::set(true);
+    const Props gate = room.build();
+    AllAround::set(false);
+    check_same(static_cast<int>(gate.wholes.size()), 1, "the posts and their lintel fade together");
+    if (!gate.wholes.empty()) {
+        const Props::Whole& one = gate.wholes.front();
+        check(one.place.right - one.place.left > 94 && one.high - one.low > 60 && one.count >= 3, "the gate includes both feet and the whole lintel");
+    }
 }
 
 void test_paints() {
@@ -710,21 +1132,27 @@ void test_paints() {
         const uint8_t* const at = &picture.rgba[static_cast<size_t>((i * PaintBox::kField + 2) * 4)];
         colours.insert(static_cast<uint32_t>(at[0] << 16 | at[1] << 8 | at[2]));
     }
-    check(static_cast<int>(colours.size()) == PaintBox::kTops && picture.width == PaintBox::kColours * PaintBox::kField, "every paint is there once, and then those of the tops of walls");
+    check(static_cast<int>(colours.size()) == PaintBox::kTops && picture.width == PaintBox::kPerRow * PaintBox::kField && picture.height == PaintBox::kRows * PaintBox::kField, "every paint is there once, and then those of the tops of walls");
     check(picture.width <= Atlas::kCanvasWidth && picture.height <= Atlas::kPaintsHeight, "and all of them fit on the canvas");
 }
 
 }  // namespace
 
 int main() {
+    open_models();
     test_finding();
     test_building();
+    test_lintels();
+    test_kitchen();
+    test_households();
+    test_tall();
     test_roofs();
     test_shop();
     test_porch();
     test_hut();
     test_fallen();
     test_bodies();
+    test_pub();
     test_bones();
     test_weathercock();
     test_tables();
@@ -732,10 +1160,13 @@ int main() {
     test_mirrored_pieces();
     test_mirrored_things();
     test_crowded_rooms();
+    test_sleep();
     test_fires();
     test_stalls();
     test_things();
     test_fences();
+    test_drain();
+    test_bank();
     test_bridges();
     test_bridges_between_rooms();
     test_edges();

@@ -576,6 +576,32 @@ void test_hold() {
     check(QualityChoice::has_time(0.0099, false) && !QualityChoice::has_time(0.0099, true) && QualityChoice::has_time(0.0079, true), "a guess has to fit easily");
 }
 
+// Two who play side by side, each with half of the screen
+void test_share() {
+    QualityChoice one;
+    one.switch_on({4, kHigh, 4, 0});
+    one.begin(4);
+    begin(one, {0.003});
+    check(is(one, kHigh, 4), "there is time for one picture");
+
+    QualityChoice both = one;
+    both.begin(3);
+    both.share(2);
+    show(both, 0.007);
+    check(both.best() == kHigh, "two that each take a little longer are no harm as long as they come in time");
+    come_late(both);
+    show(both, 0.004, 1.0 / 20);
+    check(both.best() == kHigh, "or if it is not they who are late");
+    come_late(both);
+    show(both, 0.007, 1.0 / 20);
+    check(both.best() < kHigh, "but one after the other they may be too slow where one alone would not be");
+    const Quality less = both.best();
+    both.share(1);
+    both.begin(4);
+    check(both.best() == less, "and that stays when there is one picture for both again");
+    check(is(one, kHigh, 4), "whoever plays alone afterwards has what was found for him");
+}
+
 void test_sizes() {
     const auto fits = [](Size shown, Quality quality, Size scene, Size finished) {
         const Fitting fitting = fit_to(shown, quality, steps_in(shown));
@@ -591,6 +617,21 @@ void test_sizes() {
     const Fitting least = fit_to({640, 480}, Quality::kSmallest, kCoarseSteps);
     check(least.scene == Size{256, 224} && least.finished == Size{640, 480}, "at the least it has the pixels of the game, and is finished for the screen all the same");
     check(steps_in({640, 480}) == 2 && steps_in({1280, 960}) == 4 && steps_in({300, 200}) == 2, "which are counted from the window");
+    const auto behind = [](Size shown, bool fine = true) { return fit_to(shown, Quality::kBest, steps_in(shown), true, fine).scene; };
+    check(behind({1920, 1080}) == Size{2880, 1620} && behind({3840, 2160}) == Size{4800, 2700}, "for the eye behind the player the largest screens have some more of it, too");
+    check(behind({1920, 1080}, false) == Size{2880, 1620} && behind({3840, 2160}, false) == Size{3840, 2160}, "as long as there is time for that");
+    const auto plain = [](Size shown) { return fit_to(shown, Quality::kLight, steps_in(shown), true).scene; };
+    const auto has_an_end = [](Size window) {
+        const Size shown = not_too_long(window);
+        for (const Quality quality : {Quality::kSmallest, Quality::kLight, Quality::kFull, Quality::kBest}) {
+            const Size scene = fit_to(shown, quality, steps_in(shown), true).scene;
+            if (std::max(scene.width, scene.height) > 6000) return false;
+        }
+        return true;
+    };
+    check(has_an_end({1600, 1}) && has_an_end({3, 1200}) && has_an_end({1, 1}), "a window that is a pixel high needs no canvas without an end");
+    check(not_too_long({3840, 1080}) == Size{3840, 1080} && not_too_long({720, 1680}) == Size{720, 1680}, "and those that people have stay as they are");
+    check(plain({640, 480}) == Size{597, 448} && plain({1280, 720}) == Size{1195, 672} && plain({720, 720}) == Size{672, 672}, "with less power it has the shape of the screen there, and whole steps");
     const Fitting coarse = fit_to({2560, 1920}, Quality::kFull, 6);
     check(steps_in({2560, 1920}) == 9 && coarse.scene == Size{1707, 1280} && coarse.finished == Size{2560, 1920}, "where time is short the scene is coarser");
 }
@@ -619,6 +660,7 @@ int main() {
     test_leaving();
     test_no_chip();
     test_hold();
+    test_share();
     test_sizes();
     return result();
 }

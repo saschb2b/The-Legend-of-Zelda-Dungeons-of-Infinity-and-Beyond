@@ -87,6 +87,10 @@ void check_colours() {
     display.spread = 0.5f;
     const float half = ordinary_colours(display).rows[0];
     check(full > half && half > 0.63f, "or something in between");
+    // A phone gets the lights of Display P3.
+    display = {};
+    display.headroom = 4;
+    look("a phone", {0.8225, 0.1775, 0, 0.0332, 0.9668, 0, 0.0171, 0.0724, 0.9105});
 }
 
 }  // namespace

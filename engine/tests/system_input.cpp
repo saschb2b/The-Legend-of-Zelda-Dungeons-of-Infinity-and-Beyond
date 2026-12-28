@@ -38,6 +38,26 @@ void check_places(Program& program) {
     check_key(SDL_SCANCODE_1, SDLK_AMPERSAND, '1', kPlaces + '1', "digits lie in the same places everywhere");
     check_key(SDL_SCANCODE_UP, SDLK_UP, 38, kPlaces + 38, "an arrow");
 
+    // From then on SDL says of a key that is held what is written there now.
+    send_key(SDL_SCANCODE_W, SDLK_w, true);
+    program.step();
+    send_key(SDL_SCANCODE_W, SDLK_z, true);
+    program.step();
+    check(keys.down('W') && !keys.down('Z') && keys.down(kPlaces + 'W'), "somebody changes over to a French keyboard while W is held");
+    send_key(SDL_SCANCODE_W, SDLK_z, false);
+    program.step();
+    check(!keys.down('W') && keys.released('W') && !keys.down('Z') && !keys.down(kPlaces + 'W'), "and lets go of it");
+    send_key(SDL_SCANCODE_W, SDLK_z, true);
+    program.step();
+    check(!keys.down('W') && keys.pressed('Z'), "the next time it is Z");
+    program.input.set_focus(false);
+    program.input.set_focus(true);
+    send_key(SDL_SCANCODE_W, SDLK_w, true);
+    program.step();
+    check(keys.pressed('W') && !keys.down('Z'), "and W again when they come back from another window");
+    send_key(SDL_SCANCODE_W, SDLK_w, false);
+    program.step();
+
     keys.set('D', true);
     program.step();
     check(keys.down('D') && keys.down(kPlaces + 'D') && keys.key() == 'D', "a test presses both, too");
@@ -872,6 +892,47 @@ void send_window(SDL_WindowEventID what) {
     SDL_PushEvent(&event);
 }
 
+// The mouse turns the eye behind the player, for as long as a script asks for its way.
+void check_mouse_look(Program& program) {
+    Input& input = program.input;
+    const auto move = [](int right, int down) {
+        SDL_Event event{};
+        event.type = SDL_MOUSEMOTION;
+        event.motion.x = 300, event.motion.y = 200;
+        event.motion.xrel = right, event.motion.yrel = down;
+        SDL_PushEvent(&event);
+    };
+    const auto goes = [&](double right, double down) {
+        const MouseLook::Way way = input.look.take();
+        return way.x == right && way.y == down;
+    };
+    move(5, 7);
+    program.step();
+    check(!input.look.catches() && goes(0, 0) && input.pointers.x(0) == 300, "a mouse that nobody has asked for is a pointer");
+    program.step();
+    check(input.look.catches() && goes(0, 0), "asked once it is caught in the next step, and what it did before does not count");
+    move(5, 7);
+    move(-2, 1);
+    program.step();
+    check(goes(3, 8) && goes(3, 8), "all of its way in a step, for everybody who asks");
+    program.step();
+    check(goes(0, 0), "once");
+    send_window(SDL_WINDOWEVENT_FOCUS_LOST);
+    program.step();
+    check(!input.look.catches(), "it is free when the window loses the focus");
+    send_window(SDL_WINDOWEVENT_FOCUS_GAINED);
+    program.step();
+    input.look.take();
+    program.step();
+    check(input.look.catches(), "and caught again");
+    program.step();
+    move(9, 9);
+    program.step();
+    check(!input.look.catches() && goes(0, 0), "a page does not ask, and has it back at once");
+    program.step();
+    program.step();
+}
+
 void check_focus(Program& program) {
     const Input& input = program.input;
     program.input.touch.show();
@@ -951,7 +1012,7 @@ void check_focus(Program& program) {
     SDL_Event end = make_event(SDL_QUIT);
     SDL_PushEvent(&end);
     program.step();
-    check(program.window.closing(), "the player closes the window");
+    check(program.window.closing(), "the program has to end");
 }
 
 #endif
@@ -1020,6 +1081,52 @@ void check_played_change() {
     }
 }
 
+// Each of two heroes has a device of his own. For ten steps the buttons of both come over a wire: no script of theirs feels this device then, but whoever listens
+// to it feels all of it. Before and after that everything is as it is on one couch.
+void check_apart() {
+    Program program(false);
+    Input& input = program.input;
+    input.controllers.add_script({{2, 0, 40}});
+    input.controllers.add_script({{4, 1, 40}}, ControllerKind::kPlayStation5, false, 1);
+    input.add_keys({{12, 27, 40}});
+    program.steps = 0;
+    const auto held_by = [](int hero, int64_t step) {
+        Input::Held held;
+        held.down = hero == 0 ? 1u << 4 : step < 15 ? 1u << 1 : (1u << 1 | 1u << 5);
+        held.x = static_cast<int16_t>(hero == 0 ? -Input::kMostPush : 100);
+        return held;
+    };
+    for (int64_t step = 0; step < 30; step++) {
+        const std::string name = "step " + std::to_string(step) + " with two devices: ";
+        const bool apart = step >= 10 && step < 20;
+        if (step == 20) input.play_here(1);
+        check(step < 11 || step > 20 || input.plays_apart(), name + "one of them is enough");
+        if (step == 20) input.play_here(0);
+        for (int hero = 0; apart && hero < 2; hero++) input.play(hero, held_by(hero, step));
+        program.step();
+        check(input.plays_apart() == apart && input.is_played(0) == apart && input.is_played(1) == apart && !input.is_played(2), name + "who plays over the wire");
+        check(!input.is_played(-1) && !input.is_played(Seats::kMost), name + "nobody else");
+        for (int hero = 0; hero < 2; hero++) {
+            const bool feels = !apart && hero == 0;
+            check(input.feels(hero, 0) == feels && input.feels(hero, Seats::kKeys) == feels && input.points(hero) == feels, name + "whose this device is");
+            if (!apart) continue;
+            check(input.held(hero) == held_by(hero, step), name + "what each of them holds");
+            check(input.anything_pressed(hero) == (step == 10 || (hero == 1 && step == 15)), name + "what is new");
+            check(input.shows_controller(hero) == input.shows_controller(0) && input.controller_in_hand(hero) == input.controller_in_hand(0), name + "both see the signs of this device");
+        }
+        input.listen(apart);
+        for (int hero = 0; apart && hero < 2; hero++) {
+            check(input.feels(hero, 0) && input.feels(hero, 1) && input.feels(hero, Seats::kKeys) && input.points(hero), name + "whoever listens feels all of it");
+        }
+        input.listen(false);
+        input.hold(held_by(1, step));
+        check(input.held_here() == held_by(1, step), name + "what goes out");
+        check_same(input.seats.newcomer(), Seats::kNone, name + "nobody comes in with something that lies here");
+    }
+    input.play(5, {});
+    check(!input.plays_apart(), "there are not so many");
+}
+
 }  // namespace
 
 int main(int, char**) {
@@ -1028,6 +1135,7 @@ int main(int, char**) {
         Program program(true);
         check_keyboard(program);
         check_any_key(program);
+        check_mouse_look(program);
         check_pointers(program);
         check_taps(program);
         check_touch_controls(program);
@@ -1048,6 +1156,7 @@ int main(int, char**) {
 #endif
     check_phone();
     check_played_change();
+    check_apart();
     SDL_Quit();
     return result();
 }

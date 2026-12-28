@@ -43,7 +43,7 @@ function NovaUI_Widths() {
 function NovaUI_Pages() {
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
-        if (string_count("\\", texts[i]) > 0) continue;
+        if (string_count("\n", texts[i]) > 0) continue;
         var lines = NovaMessage_BreakLines(string_replace(texts[i], "^", " "), global.Font_Blue, 186), said = "";
         if (array_length(lines) <= 3) continue;
         for (var j = 0; j < array_length(lines); j++) said += (j == 0 ? "" : (j mod 3 == 0 ? " || " : " | ")) + lines[j];
@@ -67,7 +67,10 @@ function NovaUI_AllTexts() {
         try { info = Item_Info(i, j); } catch (error) {}
         if (is_string(info)) array_push(texts, info);
     }
-    for (var i = array_length(texts) - 1; i >= 0; i--) if (!is_string(texts[i])) array_delete(texts, i, 1);
+    for (var i = array_length(texts) - 1; i >= 0; i--) {
+        if (is_string(texts[i])) texts[i] = NovaWords_Plain(texts[i]);
+        else array_delete(texts, i, 1);
+    }
     return texts;
 }
 
@@ -76,7 +79,7 @@ function NovaUI_AllLines() {
     var texts = NovaUI_AllTexts();
     var lines = [];
     for (var i = 0; i < array_length(texts); i++) {
-        var parts = string_count("\\", texts[i]) > 0 ? SplitStrToArray(texts[i], "\\") : SplitSentenceToArray(string_replace(texts[i], "^", " "), global.Font_Blue, 186);
+        var parts = NovaWords_Lines(string_replace(texts[i], "^", " "), global.Font_Blue, 186);
         for (var j = 0; j < array_length(parts); j++) array_push(lines, parts[j]);
     }
     return lines;
@@ -84,7 +87,7 @@ function NovaUI_AllLines() {
 
 // "call NovaUI_Passing": the first words of everything that the people of this floor say, as somebody hears them who comes by
 function NovaUI_Passing() {
-    NovaUI_Init();
+    NovaUI_BeginWorld(0, 0, 2); // they have its letters
     instance_activate_object(oNPC);
     with (oNPC) {
         var before = DialogueIndex;
@@ -94,5 +97,29 @@ function NovaUI_Passing() {
             show_debug_message("[passing] " + object_get_name(object_index) + ": " + string_join_ext(" / ", NovaPassing_WordsOf(id)) + " | " + string_copy(Dialogue[DialogueIndex], 1, 90));
         }
         DialogueIndex = before;
+    }
+    NovaUI_End();
+}
+
+// Where the word at the thing before Link stands, all places that it could have there, and what it keeps away from, into the log
+function NovaUI_Places() {
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = NovaStatus_Scale(layout), across = layout.world_x / scale, down = layout.world_y / scale;
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+    with (oRender) if (NovaContext.sign.stand != undefined) {
+        var sign = NovaContext.sign, places = NovaThing_Places(sign.stand, NovaHint_StripSize([NovaPrompt_Hint(NovaContext.shown_label)]), layout, scale), taken = NovaThing_Taken(layout, scale, sign.thing);
+        show_debug_message("[places] scale " + string(scale) + " from " + string(layout.world_left) + "," + string(layout.world_top));
+        show_debug_message("[places] thing " + (instance_exists(sign.thing) ? object_get_name(sign.thing.object_index) : "gone") + " " + string(NovaThing_Box(sign.stand, across, down)));
+        for (var i = 0; i < array_length(places); i++) show_debug_message("[places] " + (i == sign.spot.place ? "word " : "place ") + string(places[i]));
+        for (var i = 0; i < array_length(taken); i++) show_debug_message("[places] away " + string(taken[i]));
+    }
+    NovaUI_End();
+}
+
+// Draws the words at a thing (0) or the prices of a shop (1) so many times in one step. With --time the program says how long the longest step was
+function NovaUI_Costs(part, times) {
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height());
+    with (oRender) repeat (times) {
+        if (part == 0) NovaPrompt_Draw(layout);
+        else NovaPrices_Draw(layout, true);
     }
 }

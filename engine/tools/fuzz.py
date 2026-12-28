@@ -21,7 +21,7 @@ ENGINE = Path(__file__).resolve().parents[1]
 FUZZ, BUILD = ENGINE / 'tests/fuzz', ENGINE.parent / 'build/fuzz'
 # Bytes in a file at most, 4096 for the others.
 LONGEST = {'game': 64, 'additions': 64, 'json': 20000, 'notes': 20000, 'releases': 20000, 'save': 20000, 'archive': 30000, 'picture': 30000, 'sounds': 30000,
-           'unzip': 30000}
+           'unzip': 30000, 'models': 50000}
 SECONDS = {'notes': 2}  # that one file may take, 20 for the others
 MOST_MEMORY = 900  # MB
 

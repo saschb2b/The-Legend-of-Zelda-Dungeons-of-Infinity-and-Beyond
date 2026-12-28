@@ -11,12 +11,12 @@ function NovaUI_Say(who) {
         case "hungry": made = instance_create_layer(x, y, layer_name, oHungryGuy); break;
         case "dead": made = instance_create_layer(x, y, layer_name, oDeadGuy); break;
         case "curse": instance_create_layer(x, y - 6, "ObjsHighest", oCursed); return;
-        case "notice": MsgBox("\\Out of Order",,,,, true); return;
+        case "notice": MsgBox(Say("play.machine.broken"),,,,, true); return;
         case "letter":
             made = instance_create_layer(x, y, layer_name, oNPC_OldLady);
             made.State = 3;
             break;
-        case "resign": instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg: "Resign?"}); return;
+        case "resign": instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg: Say("arcade.chess.asks.resign")}); return;
         case "queen":
             instance_create_layer(x, y - 30, "System", oFairy_Queen, {RoomIndex: oLink.RoomIndex});
             with (oFairy_Queen) {

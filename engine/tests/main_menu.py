@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The main menu's first page in windows of every shape: main_menu.py PROGRAM PACK ORIGINAL [--size WxH[:TOUCH]] [--all]
 
-Name, rows, card, hints and hero are measured in each of SHAPES (tools/stage/scripts/NovaHomeCheck.gml): nothing lies on something else or on a button
-of the glass, all of it can be seen, and a finger meets each row. Somebody pulls the window from one shape to the next, so there is one game for each
-kind of glass. --all writes a line for every shape, also where nothing is wrong.
+Name, rows, card, hints and hero are measured in each of SHAPES (tools/stage/scripts/NovaHomeCheck.gml), with the usual card and with the higher one:
+nothing lies on something else or on a button of the glass, all of it can be seen, and a finger meets each row. Somebody pulls the window from one shape
+to the next, so there is one game for each kind of glass, and another one for a player who has the D-pad on the right. --all writes a line for every
+shape, also where nothing is wrong.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
 """
 import argparse
@@ -28,12 +29,12 @@ SHAPES = {
 FIRST, EACH = 150, 4  # the step of the first question, when the menu is there, and the steps for one
 
 
-def play(given, folder, touch, sizes):
+def play(given, folder, touch, sizes, swapped):
     """What the game says about each of them, and the mistakes before that."""
     folder.mkdir(parents=True)
     steps = [FIRST + EACH * i for i in range(len(sizes))]
-    (folder / 'nova-stage.txt').write_text('\n'.join(['2 menu', *(f'{step + EACH - 1} call NovaHome_Check' for step in steps)]) + '\n')
-    (folder / 'options.ini').write_text('[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n')
+    (folder / 'nova-stage.txt').write_text('\n'.join(['2 menu', *(f'{step + EACH - 1} call NovaHome_Check {higher}' for step in steps for higher in (0, 1))]) + '\n')
+    (folder / 'options.ini').write_text('[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n' + ('[Controls]\r\nTouchLayout="swapped"\r\nTouchLayoutUpright="swapped"\r\n' if swapped else ''))
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '6', '--screen', sizes[0], '--steps', str(steps[-1] + EACH),
             '--pull', ','.join(f'{step}:{size}' for step, size in zip(steps, sizes)), *(['--touch', touch] if touch else []), given.original]
     done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=900)
@@ -46,7 +47,7 @@ def play(given, folder, touch, sizes):
         elif line.startswith('[home]'):
             answers.append((line[7:], wrong))
             wrong = []
-    if [answer.split(':')[0] for answer, _ in answers] != sizes:
+    if [answer.split(':')[0] for answer, _ in answers] != [size for size in sizes for _ in range(2)]:
         sys.exit(f'It has answered for {[answer.split(":")[0] for answer, _ in answers]} and not for {sizes}')
     return answers
 
@@ -64,12 +65,13 @@ def main():
     if given.size:
         size, _, touch = given.size.partition(':')
         shapes = {touch or None: [size]}
+    games = [(touch, sizes, swapped) for touch, sizes in shapes.items() for swapped in ([False, True] if touch else [False])]
     with tempfile.TemporaryDirectory() as passing:
-        for touch, sizes in shapes.items():
-            for answer, wrong in play(given, Path(passing) / (touch or 'none').replace(':', '-'), touch, sizes):
+        for touch, sizes, swapped in games:
+            for answer, wrong in play(given, Path(passing) / f'{touch}-{swapped}'.replace(':', '-'), touch, sizes, swapped):
                 asked, mistakes = asked + int(re.search(r': (\d+) rules', answer)[1]), mistakes + len(wrong)
                 if given.all or wrong:
-                    print(f'{"--touch " + touch if touch else "without buttons"}, {answer}')
+                    print(f'{"--touch " + touch if touch else "without buttons"}{", swapped" if swapped else ""}, {answer}')
                 for text in wrong:
                     print('    ' + text)
     print(f'{sum(map(len, shapes.values()))} shapes, {asked} rules, {mistakes} wrong')

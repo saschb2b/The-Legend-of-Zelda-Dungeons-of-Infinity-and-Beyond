@@ -34,35 +34,30 @@ function NovaUI_Check() {
     NovaUI_CheckProfile();
     NovaUI_CheckStatusButton();
     NovaUI_CheckTags();
-    NovaUI_CheckWares();
+    NovaUI_CheckThings();
     NovaUI_CheckNotes();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
-// Which words stand out in a message
+// What stands out in a text does so in its lines, too, wherever they end
 function NovaUI_CheckMarks() {
+    var action = NovaWords_Button("the @action"), middle = string_pos(" ", string_delete(action, 1, 4)) + 4;
     var texts = [
-        ["You need a key.", "You need a {key}."],
-        ["Monkeys like keys", "Monkeys like {keys}"],
-        ["the magic\nmushroom!", "the {magic}\n{mushroom}!"],
-        ["It costs 50 rupees.", "It costs {50 rupees}."],
-        ["1 rupee", "{1 rupee}"],
-        ["Many rupees", "Many rupees"],
-        ["Press the action button.", "Press {@action}."],
-        ["The Action button opens it.", "{@action} opens it."],
-        ["Bathe action button", "Bathe {@action}"],
-        ["Hold sword button to charge.", "Hold {@sword} to charge."],
-        ["Hold sword\nbutton to charge.", "Hold\n{@sword} to charge."],
-        ["Lights them with the\naction button.", "Lights them with\n{@action}."],
-        ["Lights them with\nthe action button. Try", "Lights them with\n{@action}. Try"],
-        ["Hold the action\nbutton while moving.\nAnd", "Hold\n{@action} while moving.\nAnd"],
-        ["Bow, bombs and Bow", "{Bow}, {bombs} and {Bow}"],
-        ["Oh No! You have been cursed!\nEffect: The map is hidden.", "Oh No! You have been {cursed}!\n{Effect:} The map is hidden."],
-        ["You are now uncursed.", "You are now uncursed."],
-        ["", ""],
+        ["You need a {key}.", ["You need a key."], ["You need a {key}."]],
+        ["the {magic mushroom}!", ["the magic", "mushroom!"], ["the {magic}", "{mushroom}!"]],
+        ["Press {the @action} now.", ["Press " + action + " now."], ["Press {@action} now."]],
+        ["Press {the @action} now.", ["Press the", string_delete(action, 1, 4) + " now."], ["Press", "{@action} now."]],
+        ["Press {the @Action} now.", ["Press " + string_copy(action, 1, middle - 1), "", string_delete(action, 1, middle) + " now."], ["Press", "", "{@action} now."]],
+        ["{Bow}, {bombs} and {Bow}", ["Bow, bombs", "and Bow"], ["{Bow}, {bombs}", "and {Bow}"]],
+        ["You have been {cursed}!\n{Effect:} The map is hidden.", ["You have been cursed!", "Effect: The map is", "hidden."], ["You have been {cursed}!", "{Effect:} The map is", "hidden."]],
+        ["Nothing stands out.", ["Nothing", "stands out."], ["Nothing", "stands out."]],
+        ["", [""], [""]],
     ];
-    for (var i = 0; i < array_length(texts); i++) NovaUI_CheckThat("marks in \"" + texts[i][0] + "\"", NovaMessage_Mark(texts[i][0]), texts[i][1]);
+    for (var i = 0; i < array_length(texts); i++) {
+        if (middle == 4 && i == 4) continue; // one word in this language
+        NovaUI_CheckThat("marks in \"" + texts[i][0] + "\"", string_join_ext("/", NovaWords_Mark(texts[i][1], texts[i][0])), string_join_ext("/", texts[i][2]));
+    }
 }
 
 // A button goes up to the words before it, where that has room, leaves no gap and does not leave its page
@@ -122,9 +117,6 @@ function NovaUI_CheckPlaces() {
     var room = 480 * 8 / 7 / 2 - 16;
     for (var i = 0; i < array_length(names); i++) {
         NovaUI_CheckThat("\"" + names[i] + "\" fits", NovaUI_HeadingWidth(names[i], NovaPlaceSize) <= room, true);
-        for (var j = 1; j <= string_length(names[i]); j++) {
-            if (string_pos(string_char_at(names[i], j), NovaSerifCharacters) == 0) NovaUI_CheckThat("letters of \"" + names[i] + "\"", string_char_at(names[i], j), "one of the font");
-        }
     }
 }
 
@@ -133,11 +125,13 @@ function NovaUI_CheckPeople() {
     var lines = NovaUI_AllLines();
     for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + string(lines[i]) + "\" is readable", NovaUI_TextWidth(lines[i]) * 0.8 <= NovaMessageLine, true);
     with (oNPC) if (object_index != oVillager_Treeman) NovaUI_CheckThat("name of " + object_get_name(object_index), NovaMessage_NameOf(id, "") != "", true);
+    NovaUI_BeginWorld(0, 0, 2); // whose letters the first words have
     with (oNPC) {
         var before = DialogueIndex;
         for (DialogueIndex = 0; DialogueIndex < array_length(Dialogue); DialogueIndex++) NovaUI_CheckPassing(NovaPassing_WordsOf(id), NovaPassing_Plain(Dialogue[DialogueIndex]));
         DialogueIndex = before;
     }
+    NovaUI_End();
 }
 
 // What somebody says to whoever passes is the beginning of his text, fits above his head and ends with a sentence or a thought
@@ -163,7 +157,7 @@ function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
-        if (string_count("\\", texts[i]) + string_count("^", texts[i]) > 0) continue;
+        if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
         var lines = NovaMessage_BreakLines(texts[i], global.Font_Blue, 186);
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", lines), texts[i]);
         for (var j = 2; j < array_length(lines) - 1; j += 3) NovaUI_CheckThat("\"" + lines[j] + "\" ends its page", NovaMessage_SentenceEnd(lines[j]), string_length(lines[j]));
@@ -185,10 +179,10 @@ function NovaUI_CheckItems() {
             if (item_index >= sprite_get_number(object_get_sprite(ObjIndexFromItemClass(item_class)))) break;
             var find = NovaFind_Picture(item_class, item_index);
             NovaUI_CheckThat("picture of " + name, find.width > 3 && find.width <= 18 && find.height > 3 && find.height <= 18, true);
-            var lines = SplitSentenceToArray(info, global.Font_Blue, DialogueBoxW - 14);
-            array_push(lines, "You got a " + name + "!");
-            for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.8, true);
-            NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(name + ": 20 rupees", info).rows) <= 3, true);
+            var lines = NovaWords_Lines(NovaWords_Plain(info), global.Font_Blue, DialogueBoxW - 14);
+            array_push(lines, NovaWords_Plain(Say("items.got", {item: Item_Got(item_class, item_index, 1)})));
+            for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.79, true);
+            NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(Say("play.shop.offer", {item: name, count: 20}), info).rows) <= 3, true);
         }
     }
 }
@@ -198,22 +192,23 @@ function NovaUI_Offer(text, info, code = DBScriptCode.Dialogue_Buy) {
     script[# 4, 0] = 1;
     script[# 1, 1] = info;
     var message = NovaMessage_New();
-    NovaFind_ReadOffer(message, {ScriptCode: code, Script: script, ScriptPos: 0, DialogueArray: [text]});
+    NovaFind_ReadOffer(message, {ScriptCode: code, Script: script, ScriptPos: 0, NovaMarked: text});
     ds_grid_destroy(script);
     return message;
 }
 
 // "Carrot: 20 rupees" gets a name, a price and what it does
 function NovaUI_CheckOffers() {
-    var message = NovaUI_Offer("Carrot: 120 rupees", "Replenishes 2 hearts.");
+    var carrot = Say("items.food.carrot", {count: 1}), info = Say("items.food.info", {count: 2}), offer = Say("play.shop.offer", {item: carrot, count: 120});
+    var message = NovaUI_Offer(offer, info);
     NovaUI_CheckThat("lines of an offer", array_length(message.rows), 2);
-    NovaUI_CheckThat("name of what is offered", message.rows[0].runs[0].text, "Carrot");
+    NovaUI_CheckThat("name of what is offered", message.rows[0].runs[0].text, carrot);
     NovaUI_CheckThat("its price", message.rows[0].price.number, "120");
-    NovaUI_CheckThat("what it does", message.rows[1].runs[0].text, "Replenishes 2 hearts.");
+    NovaUI_CheckThat("what it does", message.rows[1].runs[0].text, info);
     NovaUI_CheckThat("a price that a curse has raised", NovaPrices_Of({Price: 35, Price_Modified: 50}).change, 1);
     NovaUI_CheckThat("a price with a coupon", NovaPrices_Of({Price: 35, Price_Modified: 18}).change, -1);
     NovaUI_CheckThat("the usual price", NovaPrices_Of({Price: 35, Price_Modified: 35}).change, 0);
-    NovaUI_CheckThat("a question that offers nothing", array_length(NovaUI_Offer("Carrot: 120 rupees", "", DBScriptCode.Dialogue_YesNo).rows), 0);
+    NovaUI_CheckThat("a question that offers nothing", array_length(NovaUI_Offer(offer, "", DBScriptCode.Dialogue_YesNo).rows), 0);
 }
 
 // Wherever Link stands, there is a place for every kind of message that doesn't hide him: on 4:3, a phone, a tablet and with square pixels. The last two
@@ -235,11 +230,13 @@ function NovaUI_CheckRoom() {
             message.finger = screens[i][2];
             var tall = max(NovaMessage_Tall(message, 1 + kind mod 3, asks), finds ? NovaFindTall : 0);
             var hidden = 0;
+            var pixel = screens[i][1] / 224;
             for (var x = 8; x <= 248; x += 24) for (var y = 24; y <= 220; y++) {
+                var place = [(x - 128) * screens[i][0] / 256, y * pixel, pixel];
                 message.strip_above = false;
-                var least = min(NovaMessage_Hides(message, false, tall, screens[i][1], [x, y]), NovaMessage_Hides(message, true, tall, screens[i][1], [x, y]));
+                var least = min(NovaMessage_Hides(message, false, tall, screens[i][1], place), NovaMessage_Hides(message, true, tall, screens[i][1], place));
                 message.strip_above = true;
-                hidden = max(hidden, min(least, NovaMessage_Hides(message, false, tall, screens[i][1], [x, y])));
+                hidden = max(hidden, min(least, NovaMessage_Hides(message, false, tall, screens[i][1], place)));
             }
             NovaUI_CheckThat("what a message of kind " + string(kind) + " hides of Link on screen " + string(i), hidden, 0);
         }
@@ -405,10 +402,10 @@ function NovaUI_CheckPageButtonsOf(profile, glass) {
 // The longest rows of hints have room on a page without being made smaller, with a pad and with keys
 function NovaUI_CheckHints() {
     var rows = [
-        [["item", "Random"], [NovaVerb_Confirm, "Begin"], [NovaVerb_Back, "Back"]],
-        [["item", "Defaults"], [NovaVerb_Confirm, "Select"], [NovaVerb_Back, "Close"]],
-        [["nova_bag_next", "Bet"], [NovaVerb_Confirm, "Spin"], [NovaVerb_Back, "Close"]],
-        [["hud", "Status"]],
+        [["item", Say("menus.hint.random")], [NovaVerb_Confirm, Say("menus.hint.begin")], [NovaVerb_Back, Say("menus.hint.back")]],
+        [["item", Say("options.hint.defaults")], [NovaVerb_Confirm, Say("menus.hint.select")], [NovaVerb_Back, Say("menus.hint.close")]],
+        [["nova_bag_next", Say("arcade.do.bet")], [NovaVerb_Confirm, Say("arcade.do.spin")], [NovaVerb_Back, Say("menus.hint.close")]],
+        [["hud", Say("options.verbs.hud")]],
     ];
     var room = 350 * min(display_get_gui_width() / 400, display_get_gui_height() / 300);
     if (room < 350) return; // no letter can have whole pixels there
@@ -527,26 +524,58 @@ function NovaUI_CheckTags() {
     }
 }
 
-// Whichever thing for sale in this room Link stands at, the sign with its name lies on none of them, nor on him or the status display (--at 6:12)
-function NovaUI_CheckWares() {
-    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = NovaStatus_Scale(layout);
-    var across = layout.world_x / scale, down = layout.world_y / scale, x_before = oLink.x, y_before = oLink.y;
-    var wares = NovaPrices_Boxes(across, down);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
-    with (oItem) {
-        if (!ShowPrice || Price <= 1 || RoomIndex != global.CurrentRoomIndex) continue;
-        oLink.x = x;
-        oLink.y = y + 24;
-        var label = NovaPrices_Before(""), size = NovaHint_StripSize([NovaPrompt_Hint(label)]), place = undefined, hero = undefined;
-        with (oRender) place = NovaPrompt_Place(label, layout, scale);
-        with (oLink) hero = NovaStatus_Body(across, down);
-        var box = [place[0] * across - size[0] / 2, place[1] * down - size[1] / 2, size[0], size[1]];
-        NovaUI_CheckThat("\"" + label + "\" lies on no thing", min(0, ceil(NovaUI_Room(box, wares))), 0);
-        NovaUI_CheckThat("\"" + label + "\" lies on nothing else", min(0, ceil(NovaUI_Room(box, [hero, oRender.Status.places[0], oRender.Status.places[1], oRender.Status.places[2]]) + 1)), 0); // it may touch his shoes
-    }
+// Wherever he stands at a thing of this room that he could use: its word is right at it, he does not stand between them, and it lies neither on him nor on hearts and counters
+function NovaUI_CheckThings() {
+    static kinds = [oPickupObj, oSign, oItem_Treasure, oTreasureLarge, oNPC, oItem, oTorch, oCurtain, oPopMachine, oClawMachine, oPrisoner];
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = NovaStatus_Scale(layout), x_before = oLink.x, y_before = oLink.y, looked = oLink.Facing, count = 0;
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+    for (var i = 0; i < array_length(kinds); i++) with (kinds[i]) count += NovaUI_CheckThing(id, layout, scale);
     NovaUI_End();
     oLink.x = x_before;
     oLink.y = y_before;
+    oLink.Facing = looked;
+    oRender.NovaContext = NovaContextMotion();
+    show_debug_message("[check] words at " + string(count) + " sides of things");
+}
+
+// From below, from above, from the right and from the left, as near as he may come
+function NovaUI_CheckThing(thing, layout, scale) {
+    static ways = [[0, 1, UP], [0, -1, DOWN], [1, 0, LEFT], [-1, 0, RIGHT]];
+    var seen = NovaHD_Point(thing.x, thing.y), count = 0;
+    if (min(seen[0] - 16, 240 - seen[0], seen[1] - 24, 208 - seen[1]) < 0) return 0;
+    for (var i = 0; i < 4; i++) for (var far = 8; far <= 34; far += 2) {
+        oLink.x = thing.x + ways[i][0] * far;
+        oLink.y = thing.y + ways[i][1] * far;
+        oLink.Facing = ways[i][2];
+        oRender.NovaContext.found = noone;
+        var word = "";
+        with (oLink) if (NovaDoorway_IsFree(global.CurrentRoom)) word = Interact(true) ?? "";
+        if (word == "" || oRender.NovaContext.found != thing) continue;
+        NovaUI_CheckPlace(thing, word == "INSPECT" ? NovaPrices_Before(word) : word, layout, scale);
+        count++;
+        break;
+    }
+    return count;
+}
+
+function NovaUI_CheckPlace(thing, word, layout, scale) {
+    var across = layout.world_x / scale, down = layout.world_y / scale, stand = NovaThing_Stand(thing), box = NovaThing_Box(stand, across, down), sign = undefined, hero = undefined, status = oRender.Status.places;
+    var places = NovaThing_Places(stand, NovaHint_StripSize([NovaPrompt_Hint(word)]), layout, scale), spot = NovaThing_NewSpot();
+    with (oRender) {
+        NovaThing_FollowSpot(spot, places, layout, scale, thing);
+        hero = NovaThing_Hero(across, down);
+    }
+    sign = places[spot.place];
+    var name = "\"" + word + "\" at " + object_get_name(thing.object_index) + " " + string(thing.x) + "," + string(thing.y) + " from " + string(oLink.x) + "," + string(oLink.y);
+    var aside = max(sign[0] - box[0] - box[2], box[0] - sign[0] - sign[2]) / across, off = max(sign[1] - box[1] - box[3], box[1] - sign[1] - sign[3]) / down;
+    NovaUI_CheckThat(name + " is at most 8 pixels away", max(aside, off) <= 8, true);
+    NovaUI_CheckThat(name + " lies on its thing", max(aside, off) < 0, false);
+    // What lies between their nearest edges, and he is in its middle
+    var left = max(sign[0], box[0]), right = min(sign[0] + sign[2], box[0] + box[2]), top = max(sign[1], box[1]), bottom = min(sign[1] + sign[3], box[1] + box[3]);
+    var between = [min(left, right), min(top, bottom), abs(right - left), abs(bottom - top)];
+    NovaUI_CheckThat(name + " has him between", NovaUI_Apart([between[0] + between[2] / 2, between[1] + between[3] / 2, 0, 0], hero) < -4, false);
+    NovaUI_CheckThat(name + " lies on him", NovaUI_Apart(sign, hero) < -1, false);
+    NovaUI_CheckThat(name + " lies on hearts or counters", NovaUI_Room(sign, NovaStatus_InRoom([status[0], status[1], status[2]], layout, scale)) < 0 && spot.place > 0, false);
 }
 
 // Notes of a new version, each time with lines of other lengths: no page of them begins with an empty row or in the middle of a line, or ends

@@ -7,6 +7,7 @@ scene.py NAME --at 6:1 --shots 240,300    a new adventure, floor 6, room 1, pict
 scene.py NAME --film 240:360              a film of these steps
 scene.py NAME --again                     the same scene as last time, with today's program, beside the old pictures
 scene.py NAME --kinds …                   beside every picture another one that says what everything on it is (kinds.py)
+scene.py NAME --language fr …             in this language of the game, in that of a file as some/fr.po, or in xx, the made-up one (translations.py)
 
 Everything goes to BUILD/scenes/NAME: shot_STEP.png and kinds_STEP.png, sheet.png with all of them, pair.png after --again, film.mp4, log.txt.
 Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
@@ -17,7 +18,8 @@ Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   tiles LEFT TOP COLUMNS ROWS,
   clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY [HOUR MINUTE] (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py),
-  hold FILE (the game stands still until somebody has written it), dice NUMBER (from now on chance is that of this number), quit (back to the title)
+  dice NUMBER (from now on chance is that of this number), chance (a number by chance: two runs that say the same here have drawn the same ones before),
+  hold FILE (the game stands still until somebody has written it), as HERO COMMAND … (0 or 1: in the moment of that one of two heroes), quit (back to the title)
   auto ORDER … (somebody walks, fights and opens things with the buttons: walk X Y, door WHERE, fight, chest, play STEPS …, see tools/stage/scripts/NovaBot.gml)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right,
 16 the controller is switched off."""
@@ -198,6 +200,20 @@ def add_sound(folder, first):
     (folder / 'film.pcm').unlink()
 
 
+def speaks(language, saves):
+    """The options with which the program speaks this language: fr is one that the game has, some/fr.po a file, that then lies beside the saves as that of a
+    translator does, and xx the made-up one"""
+    if language == 'xx' or language.endswith('.po'):
+        (saves / 'texts').mkdir(exist_ok=True)
+        if language == 'xx':
+            import po
+            import translations
+            po.write(translations.made_up(po.english(ROOT / 'game/text/en')), saves / 'texts/xx.po')
+        else:
+            shutil.copy(language, saves / 'texts')
+    return ['--language', Path(language).stem]
+
+
 def play(given, folder):
     commands = [f'2 play {given.character}'] if not given.raw else []
     if given.at:
@@ -224,6 +240,8 @@ def play(given, folder):
     steps = given.steps or max([*shots, *(int(command.split()[0]) for command in commands)]) + 2
     call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
             '--seed', str(given.seed), '--screen', given.size, '--steps', str(steps), *given.more]
+    if given.language:
+        call += speaks(given.language, saves)
     if given.input:
         call += ['--input', given.input]
     few = shots[::max(1, -(-len(shots) // 12))] if given.film else shots  # a film has a sheet with some of its pictures beside it
@@ -287,6 +305,7 @@ def main():
     parser.add_argument('--raw', action='store_true', help='start with the title')
     parser.add_argument('--kinds', action='store_true', help='also what everything on the pictures is')
     parser.add_argument('--saves', type=Path, help='begin with a copy of these saves')
+    parser.add_argument('--language', default='', metavar='CODE|FILE')
     parser.add_argument('--crop', default='', help='X:Y:WIDTH:HEIGHT[:FACTOR] of every picture for the sheet')
     parser.add_argument('--across', type=int, default=0)
     parser.add_argument('--width', type=int, default=0, help='of one picture on the sheet')
@@ -297,7 +316,10 @@ def main():
     parser.add_argument('--data', type=Path, default=os.environ.get('BEYOND_ORIGINAL'), help='the folder with the original game')
     parser.add_argument('--original', type=Path, help='its game file, to check the additions against')
     parser.add_argument('more', nargs='*', help='options for the program, after --')
-    given = parser.parse_args()
+    words = sys.argv[1:]
+    here = words.index('--') if '--' in words else len(words)  # by hand, because Python 3.12 takes no more words after an option
+    given = parser.parse_args(words[:here])
+    given.more += words[here + 1:]
     building = given.build is not None
     given.build = (given.build or ROOT / 'build').resolve()
     given.target = given.target or ['beyond']
@@ -316,7 +338,7 @@ def main():
         folder.rename(before)
         for key, value in last.items():
             setattr(given, key, value)
-    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'sound', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'more')}
+    keep = {key: getattr(given, key) for key in ('at', 'do', 'input', 'shots', 'film', 'sound', 'steps', 'seed', 'character', 'quality', 'blur', 'size', 'bare', 'raw', 'kinds', 'crop', 'across', 'width', 'language', 'more')}
     if not {'--time', '--benchmark'} & {*given.more}:  # it makes the program an eighth slower
         fill_memory()
     code = play(given, folder)

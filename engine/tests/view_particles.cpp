@@ -58,6 +58,13 @@ void test_falling() {
     Particle leaf = stone(20, 20, 30);
     leaf.bounce = 0;
     check(later(leaf, 100).z == 0, "a leaf stays where it falls");
+    for (const int steps : {1, 9, 24}) {
+        Particle crumb = stone(20, 20, 6);
+        crumb.land_at(29.5f, 13.25f, 0, steps, 0.13f);
+        const Particle before = later(crumb, steps - 1), lies = later(crumb, steps), after = later(crumb, 80);
+        check(!before.rests && lies.rests && std::hypot(lies.x - 29.5f, lies.y - 13.25f) < 0.01f && after.x == lies.x && after.y == lies.y && after.z == 0,
+              "what is thrown to a place lies there after " + std::to_string(steps) + " steps, and stays");
+    }
 }
 
 void test_walls() {

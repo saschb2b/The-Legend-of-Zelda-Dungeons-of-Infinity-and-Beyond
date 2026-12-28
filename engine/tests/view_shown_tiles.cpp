@@ -56,6 +56,24 @@ void test_relief() {
     check(!shown.has(Atlas::kUpper, -1, 0) && !shown.has(Atlas::kUpper, 0, kRows), "outside of the room there is nothing");
 }
 
+void test_way() {
+    GroundForm::Land::Edge edge;
+    edge.lawn_x = 1;
+    edge.lawn_y = -3;
+    check(GroundForm::Land::Edge::with_lawn(edge.number()).lawn_x == 1 && GroundForm::Land::Edge::with_lawn(edge.number()).lawn_y == -3 && edge.is_here(), "a number says where the grass is");
+    Relief relief;
+    add(relief.corners, 3, 4, 4, 5, Relief::kTrodden + Relief::kBeside * static_cast<float>(edge.number()), Matter::kEarth * Relief::kMatter);
+    for (size_t i = 0; i < 4; i++) {
+        const bool right = i == 0 || i == 3, below = i > 1;
+        relief.corners[i].x = static_cast<float>(kLeft + (right ? 4 : 3) * kTile);
+        relief.corners[i].y = static_cast<float>(kTop + (below ? 5 : 4) * kTile);
+    }
+    relief.parts.push_back({Relief::kUpper, Relief::kSteep, 0, 1, 0, 0});
+    ShownTiles shown(kColumns, kRows, kLeft, kTop);
+    shown.add(relief);
+    check(shown.has(Atlas::kUpper, 3, 4) && shown.has(Atlas::kUpper, 4, 1), "the edge of a way shows the mud on its own tile and the grass of another one");
+}
+
 void test_scenery() {
     Props props;
     add(props.corners, 0.1, 0.1, 0.9, 0.9, 0, 0);
@@ -95,6 +113,7 @@ void test_hiding() {
 
 int main() {
     test_relief();
+    test_way();
     test_scenery();
     test_hiding();
     return result();

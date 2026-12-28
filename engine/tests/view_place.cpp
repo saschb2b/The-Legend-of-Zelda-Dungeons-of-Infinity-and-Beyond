@@ -10,6 +10,7 @@
 #include "view/kept_floor.h"
 #include "view/lens.h"
 #include "view/made_pictures.h"
+#include "view/planter.h"
 #include "view/prop_builder.h"
 #include "view/relief_builder.h"
 #include "view/room_cells.h"
@@ -138,6 +139,24 @@ void test_arrival() {
         }
         check(worst < 0.001, name + ": the camera ends where the game's stands, " + std::to_string(worst) + " pixels away");
         check(jump < 2.5, name + ": and gets there without a jump: " + std::to_string(jump));
+    }
+}
+
+// While somebody pulls a window it may be a single pixel for a moment. The game's picture has no size there, but the camera still looks somewhere.
+void test_tiny_windows() {
+    for (const Size& screen : {Size{1, 1}, Size{1, 700}, Size{700, 1}, Size{2, 700}}) {
+        Vista::View view;
+        view.play_high = std::min(screen.height, screen.width * 3 / 4);
+        view.play_wide = std::round(view.play_high * 4 / 3);
+        view.play_left = std::floor((screen.width - view.play_wide) / 2);
+        view.play_top = std::floor((screen.height - view.play_high) / 2);
+        TiltedCamera game;
+        game.aim(0);
+        game.look_at(view.play_x, view.play_y);
+        game.show_beside(Vista::around(view, screen));
+        const TiltedCamera there = TiltedCamera::between(camera_for(screen), game, 0.5);
+        const double sum = there.x + there.y + there.width() + there.height() + there.north() + there.south();
+        check(std::isfinite(sum), std::to_string(screen.width) + "x" + std::to_string(screen.height) + ": the camera on its way into the game looks at " + std::to_string(sum));
     }
 }
 
@@ -294,7 +313,7 @@ void test_home() {
     };
     check(is_like(800, 700, 800, 700) && is_like(768, 1300, 768, 1300) && is_like(1024, 1531, 1024, 1531), "a place in the rooms is its own home");
     check(is_like(758, 1000, 778, 1000) && is_like(1034, 1000, 1014, 1000), "beside them the ground is like in a mirror");
-    check(is_like(900, 1540, 900, 1524) && is_like(760, 1540, 776, 1524) && is_like(900, 1580, 900, 1512), "and behind them as the path goes on");
+    check(is_like(900, 1540, 900, 1524) && is_like(760, 1540, 776, 1524) && is_like(900, 1580, 900, 1516), "and behind them as the path goes on");
     float last = 1;
     bool gets_less = true;
     for (float x = 1024; x < 1200; x += 4) {
@@ -303,6 +322,37 @@ void test_home() {
         last = home.part;
     }
     check(gets_less && last == 0, "further aside there is less and less of it, and none where the land rises");
+}
+
+// Grass grows on both sides of the path that goes on south of the rooms, wherever that is wide or narrow there.
+void test_path() {
+    constexpr int kStep = GroundForm::Land::kStep;
+    constexpr double kMiddleOfPath = 898, kPiece = 24;
+    GroundForm::Land land;
+    land.columns = KeptFloor::kColumns * kTile / kStep + 1;
+    land.rows = KeptFloor::kRows * kTile / kStep + 1;
+    for (int i = 0; i < land.columns * land.rows; i++) {
+        GroundForm::Land::Point point;
+        point.lawn = static_cast<float>(std::fabs(KeptFloor::kLeft + i % land.columns * kStep - kMiddleOfPath) - 24 - 5 * std::sin(i / land.columns * 0.8));
+        land.points.push_back(point);
+    }
+    Planter planter(KeptFloor::kTop, Valley::kSouth - KeptFloor::kTop);
+    Surroundings(PlantSight{}).add_meadow(planter, land, true);
+    const Meadow meadow = planter.take();
+    std::vector<int> pieces[2];
+    for (std::vector<int>& side : pieces) side.resize(static_cast<size_t>((Valley::kWoods - KeptFloor::kBottom) / kPiece));
+    int on_it = 0;
+    for (size_t i = 0; i < meadow.corners.size(); i += 4) {
+        const double x = static_cast<double>(meadow.corners[i].x), y = static_cast<double>(meadow.corners[i].y), south = y - KeptFloor::kBottom;
+        if (south < 0 || std::fabs(x - kMiddleOfPath) > 60) continue;
+        const Surroundings::Home home = Surroundings::home_of(meadow.corners[i].x, meadow.corners[i].y);
+        const float lawn = land.at(static_cast<double>(home.x) - KeptFloor::kLeft, static_cast<double>(home.y) - KeptFloor::kTop).lawn;
+        on_it += lawn < -2.5f;
+        std::vector<int>& side = pieces[x > kMiddleOfPath];
+        if (lawn < 5 && static_cast<size_t>(south / kPiece) < side.size()) side[static_cast<size_t>(south / kPiece)]++;
+    }
+    check_same(on_it, 0, "blades that grow on the path");
+    for (const std::vector<int>& side : pieces) check(*std::min_element(side.begin(), side.end()) >= 4, "and at least so many at each piece of its edge: " + std::to_string(*std::min_element(side.begin(), side.end())));
 }
 
 // Whether something round hides a place from the eye
@@ -442,6 +492,7 @@ int main() {
     const Rooms place = make_rooms();
     test_canvas();
     test_arrival();
+    test_tiny_windows();
     test_edges();
     test_ground();
     test_seam();
@@ -449,6 +500,7 @@ int main() {
     test_forest(place);
     test_beside_the_path(place);
     test_home();
+    test_path();
     test_exchange();
     test_sight(place);
     test_cover();

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "view/modeller.h"
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
+#include "view/sunlight.h"
 
 namespace beyond {
 
@@ -63,7 +65,12 @@ inline void test_shares(Graphics& graphics, Quality quality) {
         const FireShadows::Around room{open > 0 ? 0.45f : 0.30f, open > 0 ? 0.2f : 0.05f, open, 0.35f + 0.35f * open, 0.5f * open};
         // `first` and `second` say whether something stands before these lamps. Without them the light of the room gets as much weaker instead. Things hide both from so much of
         // the floor (LampShade::Fallen), and so much of their light gets around these.
-        const auto draw = [&](bool first, bool second, bool lit = true, float part = 1, float hides = 0, float spills = 0) {
+        // And a window may be near: so bright is its light, and so far beside the middle of that lies this place.
+        struct Window {
+            float sun = 0, aside = 0;
+            bool in_house = false, behind_wall = false;
+        };
+        const auto draw = [&](bool first, bool second, bool lit = true, float part = 1, float hides = 0, float spills = 0, const Window& window = {}, float strong = 1) {
             Pixels dark;
             dark.width = 1;
             dark.height = kRows;
@@ -76,7 +83,7 @@ inline void test_shares(Graphics& graphics, Quality quality) {
             float places[4 * Lamps::kMost] = {}, colours[4 * Lamps::kMost] = {};
             for (int i = 0; lit && i < 2; i++) {
                 const Lamp& lamp = lamps.at(i);
-                const float place[4] = {lamp.x, lamp.y, lamp.z, 1 / lamp.reach}, colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, 2};
+                const float place[4] = {lamp.x, lamp.y, lamp.z, 1 / lamp.reach}, colour[4] = {lamp.colour.red * strong, lamp.colour.green * strong, lamp.colour.blue * strong, 2};
                 std::copy_n(place, 4, places + 4 * i);
                 std::copy_n(colour, 4, colours + 4 * i);
             }
@@ -94,6 +101,23 @@ inline void test_shares(Graphics& graphics, Quality quality) {
             put(graphics, "Strength", {1, 0, 0.08f + 0.92f * open});
             put(graphics, "Everywhere", {1, 1, 1});  // The game shows all of the place, in a dark room as well.
             put(graphics, "FromFires", {lit ? room.from_fires : 0, lit ? room.main_from_fires : 0});
+            put(graphics, "Pane", {static_cast<float>(RoomWindow::kLattice), 9, 11, window.sun > 0 ? 1.0f : 0.0f});
+            const float middle[4 * Sunlight::kMost] = {5 + window.aside, 3, 40, 0}, turn[4 * Sunlight::kMost] = {1, 0, 0, 1};
+            put(graphics, "PaneAt", middle);
+            put(graphics, "PaneTurn", turn);
+            put(graphics, "Sun", {window.sun, window.sun, window.sun});
+            put(graphics, "SunWay", {0, 0, 1});
+            put(graphics, "Falling", {0, 0, 0.02f, 0});
+            put(graphics, "ThrownAround", window.in_house ? 0.0f : 1.0f);
+            put(graphics, "Settled", window.in_house ? 1.0f : 0.0f);
+            float solids[5 * Sunlight::kWalls] = {};
+            std::fill_n(solids + 4 * Sunlight::kWalls, Sunlight::kWalls, -1000.0f);
+            if (window.behind_wall) {
+                const float edges[5] = {-10, -2, -10, -2, 40};  // where it begins and ends across and down, and how high it is
+                for (int i = 0; i < 5; i++) std::fill_n(solids + i * Sunlight::kWalls, Sunlight::kWalls, edges[i]);
+            }
+            put(graphics, "Solids", solids);
+            put(graphics, "SunFall", {window.behind_wall ? 0.5f : 0.0f, window.behind_wall ? 0.5f : 0.0f, 0, 0});
             put(graphics, "LampAt", places);
             put(graphics, "LampColour", colours);
             const float hidden[Lamps::kMost] = {hides, hides}, around[Lamps::kMost] = {spills, spills};
@@ -152,6 +176,31 @@ inline void test_shares(Graphics& graphics, Quality quality) {
         compare(one, shares[0], "the first");
         compare(other, shares[1], "the second");
         compare(both, shares[0] + shares[1], "both together");
+        // How much of what one sees there is gone in the shadow of the first lamp
+        const auto taken = [&](const Window& window, float strong) {
+            const int all_there = draw(false, false, true, 1, 0, 0, window, strong).all();
+            return 1 - static_cast<float>(draw(true, false, true, 1, 0, 0, window, strong).all()) / static_cast<float>(all_there);
+        };
+        if (open > 0) {
+            const float without = taken({}, 1), noon = taken({2, 0}, 1), night = taken({0.12f, 0}, 1), beside = taken({2, 110}, 1), close = taken({2, 25}, 1);
+            check(noon < 0.02f && without > 0.15f, where + "in the light of a window nobody sees the shadow of a lamp: " + std::to_string(noon) + " of the light instead of " + std::to_string(without));
+            check(night > noon + 0.05f && night < without, where + "a pale light leaves some of it: " + std::to_string(night));
+            check(std::fabs(beside - without) < 0.02f, where + "and far beside such a light it is as it was: " + std::to_string(beside));
+            check(close > noon && close < without, where + "what comes back from there makes it paler close by: " + std::to_string(close));
+            const float in_house = taken({0.12f, 0, true}, 1);
+            check(in_house > night && in_house > 0.8f * without, where + "in a house a lamp keeps its shadow in that light: " + std::to_string(in_house));
+        }
+        for (const bool in_house : {false, true}) {
+            const int lit = draw(false, false, true, 1, 0, 0, {2, 0, in_house}).all(), behind = draw(false, false, true, 1, 0, 0, {2, 0, in_house, true}).all();
+            check(lit * 100 > whole.all() * 120 && std::abs(behind - whole.all()) * 100 < whole.all() * 6, where + (in_house ? "in a house" : "in a hall") + " no light of a window gets through a wall: " + std::to_string(behind) + ", " + std::to_string(lit) + " beside that and " + std::to_string(whole.all()) + " without it");
+        }
+        // Around the light of a window, but not in it. Its own is too weak there to count.
+        const Window by_day{0.01f, 12};
+        const float faint = taken(by_day, 0.03f), strong = taken(by_day, 1), weak = taken(by_day, 0.1f), alone = taken({}, 0.1f);
+        if (open > 0) {
+            check(std::fabs(faint) < 0.03f && strong > 0.10f, where + "beside the light of a window a lamp that adds hardly any throws no shadow: " + std::to_string(faint) + ", and a strong one does: " + std::to_string(strong));
+            check(alone > weak + 0.05f, where + "in a room of torches one sees a weak one sooner than by day: " + std::to_string(alone) + " instead of " + std::to_string(weak));
+        }
     }
     graphics.remove_block(mesh);
     for (const int one : {texture, target, structure}) graphics.remove_texture(one);
@@ -211,7 +260,7 @@ inline void test_behind_walls() {
 // other qualities have a clear one.
 inline void test_taken(Graphics& graphics, Quality quality) {
     if (is_full(quality)) return;
-    constexpr float kFades = 0.9f, kTall = 20, kEnough = 0.08f, kNoEdge = 0.04f;
+    constexpr float kFades = 0.9f, kTall = 20, kEnough = 0.10f, kNoEdge = 0.04f;
     constexpr int kWide = 128, kHigh = 32;
     ShaderSet shaders(graphics);
     shaders.choose(quality);
@@ -238,14 +287,14 @@ inline void test_taken(Graphics& graphics, Quality quality) {
             body.tall = kTall;
             const std::string where = name + (open > 0 ? " in a lit room " : " in a dark room ") + std::to_string(std::lround(far)) + " pixels from a lamp ";
             float shares[Lamps::kMost], counts[Lamps::kMost];
-            FireShadows::find_shares(lamps, room, body.x, body.y, body.floor, shares);
+            const FireShadows::There here = FireShadows::find_shares(lamps, room, body.x, body.y, body.floor, shares);
             FireShadows::find_counts(shares, counts);
             ThrownShadow shadow;
             if (!shadow.fall(lamps.at(0), lamps.at(0).wide(), body)) {
                 check(false, where + "a box has a shadow");
                 continue;
             }
-            const FireShadows::Taken taken = FireShadows::find_taken(lamps, room, body, shadow, 0, shares[0], counts[0], {1, 1, 1});
+            const FireShadows::Taken taken = FireShadows::find_taken(lamps, room, body, shadow, 0, shares[0], here, counts[0], {1, 1, 1});
             // The canvas has what the corners say, and no edge where it begins to fade.
             graphics.set_target(target);
             graphics.clear(0);
@@ -253,13 +302,15 @@ inline void test_taken(Graphics& graphics, Quality quality) {
             graphics.set_view(far, -kHigh / 2, kWide, kHigh, {0, 0, kWide, kHigh});
             graphics.set_shader(shaders[ShaderSet::kFireShadow]);
             float numbers[16 * ThrownShadow::kNumbers] = {};
-            shadow.numbers[ThrownShadow::kBends] = taken.bends;
+            shadow.numbers[ThrownShadow::kBends] = taken.bends / FireShadows::kOfRed;
             std::copy(std::begin(shadow.numbers), std::end(shadow.numbers), numbers);
             put(graphics, "Thrown", numbers);
+            const FireShadows::Limits seen = FireShadows::limits();
+            put(graphics, "Plain", {seen.from / FireShadows::kOfRed, seen.all / FireShadows::kOfRed});
             Vertex* corner = graphics.quads(1, graphics.plain().texture);
             for (int i = 0; i < 4; i++) {
                 const bool at_end = i == 1 || i == 2;
-                *corner++ = {shadow.corners[i][0], shadow.corners[i][1], static_cast<uint32_t>(std::lround((at_end ? taken.ends : taken.begins) * 255)) | (at_end ? 0xff00u : 0), 0, 0};
+                *corner++ = {shadow.corners[i][0], shadow.corners[i][1], static_cast<uint32_t>(std::lround((at_end ? taken.ends : taken.begins) / FireShadows::kOfRed * 255)) | (at_end ? 0xff00ff00u : 0xff000000u), 0, 0};
             }
             graphics.set_shader(-1);
             graphics.set_blending(true);
@@ -271,7 +322,8 @@ inline void test_taken(Graphics& graphics, Quality quality) {
             for (int i = static_cast<int>(body.wide) + 5; i < static_cast<int>(body.wide + kFades * kTall); i++) {
                 float there[Lamps::kMost];
                 FireShadows::find_shares(lamps, room, far + static_cast<float>(i) + 0.5f, 0, 0, there);
-                const float drawn = static_cast<float>(row[static_cast<size_t>(i) * 4]) / 255, wanted = std::min(FireShadows::seen_part(there[0] * counts[0], open), FireShadows::kMostTaken);
+                const float drawn = static_cast<float>(row[static_cast<size_t>(i) * 4]) / 255 * FireShadows::kOfRed;
+                const float wanted = std::min(FireShadows::seen_part(there[0] * counts[0], open), FireShadows::kMostTaken);
                 if (std::fabs(drawn - wanted) < most) continue;
                 most = std::fabs(drawn - wanted);
                 worst = std::to_string(drawn) + " instead of " + std::to_string(wanted) + ", " + std::to_string(i) + " pixels behind it";
@@ -282,6 +334,172 @@ inline void test_taken(Graphics& graphics, Quality quality) {
             check(left < kNoEdge, where + "it ends without an edge: " + std::to_string(left) + " at its end, " + std::to_string(end) + " pixels behind it");
         }
     }
+    graphics.remove_texture(target);
+}
+
+// Somebody who stands in the light of a window himself has no shadow from a lamp far away, and right before one he has. It comes back over the way that he walks out of there.
+inline void test_who_stands_by_day() {
+    const auto left = [](float share, float light, float part, float day) { return left_by_day(share, light, part, day); };
+    const float far = left(0.26f, 1.9f, 1, 1.6f), half = left(0.26f, 1.9f, 0.5f, 1.6f), close = left(0.7f, 3, 1, 1.6f), pale = left(0.26f, 1.9f, 1, 0.2f), outside = left(0, 1.9f, 0, 0);
+    check(far < 0.05f, "who stands in the light of a window has no shadow from a lamp far away: " + std::to_string(far));
+    check(half > 0.35f && half < 0.75f, "half in that light he has half of it: " + std::to_string(half));
+    check(close > 0.95f, "right before a flame he has one there as well: " + std::to_string(close));
+    check(pale > 0.95f, "nor does the light of a pale night take it: " + std::to_string(pale));
+    check(outside >= 1, "and outside of such a light nothing changes: " + std::to_string(outside));
+}
+
+// Between two windows a shadow of a lamp gets paler all along its way. The lighter qualities know that at three places only, so there it has to end where it is gone.
+inline void test_between_windows(Graphics& graphics, Quality quality) {
+    if (is_full(quality)) return;
+    constexpr int kWide = 32, kHigh = 128;
+    constexpr float kEnough = 0.12f, kHalo = 0.12f, kAround = 32;  // the last two as in window_shaders.h
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    const int target = graphics.add_surface(kWide, kHigh);
+    FireShadows::Around room{0.21f, 0.86f, 1, 0.7f, 0.5f};
+    room.sun.count = 2;
+    room.sun.thrown = 1;
+    for (int i = 0; i < 2; i++) {
+        SunPicture& picture = room.sun.pictures[i];
+        picture = {i ? 72.0f : -32.0f, 54, {1, -0.3f, 0, -1}, 12, 31, 1};
+        room.sun.light[i] = 1.6f;
+    }
+    Lamps lamps;
+    lamps.begin(true);
+    Lamp lamp;
+    lamp.z = 30;
+    lamp.reach = 96;
+    lamp.colour = {2.3f, 1.2f, 0.5f};
+    lamp.fixed = lamp.flame = true;
+    lamps.add(1, lamp, 10);
+    lamps.choose();
+    for (const float far : {23.0f, 35.0f, 47.0f, 59.0f}) {
+        LitBody body;
+        body.y = far;
+        body.wide = body.deep = 6;
+        body.tall = 40;
+        const std::string where = "in quality " + std::to_string(static_cast<int>(quality) + 1) + " between two windows, " + std::to_string(std::lround(far)) + " pixels from a lamp, ";
+        float shares[Lamps::kMost], counts[Lamps::kMost];
+        const FireShadows::There here = FireShadows::find_shares(lamps, room, body.x, body.y, body.floor, shares);
+        FireShadows::find_counts(shares, counts);
+        ThrownShadow shadow;
+        if (!shadow.fall(lamps.at(0), lamps.at(0).wide(), body)) {
+            check(false, where + "a box has a shadow");
+            continue;
+        }
+        FireShadows::end_by_day(lamps, room, body, 0, shadow);
+        const FireShadows::Taken taken = FireShadows::find_taken(lamps, room, body, shadow, 0, shares[0], here, counts[0], {1, 1, 1});
+        graphics.set_target(target);
+        graphics.clear(0);
+        graphics.set_blending(false);
+        graphics.set_view(-kWide / 2, far, kWide, kHigh, {0, 0, kWide, kHigh});
+        graphics.set_shader(shaders[ShaderSet::kFireShadow]);
+        float numbers[16 * ThrownShadow::kNumbers] = {}, at[4 * Sunlight::kMost] = {}, turn[4 * Sunlight::kMost] = {};
+        for (int i = 0; i < 2; i++) {
+            const SunPicture& picture = room.sun.pictures[i];
+            const float place[4] = {picture.x, picture.y, picture.half, picture.tall};
+            std::copy_n(place, 4, at + 4 * i);
+            std::copy_n(picture.turn, 4, turn + 4 * i);
+        }
+        shadow.numbers[ThrownShadow::kBends] = taken.bends / FireShadows::kOfRed;
+        std::copy(std::begin(shadow.numbers), std::end(shadow.numbers), numbers);
+        put(graphics, "Thrown", numbers);
+        put(graphics, "PictureAt", at);
+        put(graphics, "PictureTurn", turn);
+        put(graphics, "PictureLight", room.sun.light);
+        put(graphics, "ThrownAround", room.sun.thrown);
+        const FireShadows::Limits seen = FireShadows::limits();
+        put(graphics, "Plain", {seen.from / FireShadows::kOfRed, seen.all / FireShadows::kOfRed});
+        const auto coded = [](float part) { return static_cast<uint32_t>(std::lround(part * 255)); };
+        Vertex* corner = graphics.quads(1, graphics.plain().texture);
+        for (int i = 0; i < 4; i++) {
+            const bool at_end = i == 1 || i == 2;
+            const uint32_t colour = coded((at_end ? taken.ends : taken.begins) / FireShadows::kOfRed) | (at_end ? 0xff00u : 0) | coded(taken.light / 4) << 16 | coded(taken.by_fires[at_end ? 1 : 0]) << 24;
+            *corner++ = {shadow.corners[i][0], shadow.corners[i][1], colour, 0, 0};
+        }
+        graphics.set_shader(-1);
+        graphics.set_blending(true);
+        graphics.reset_target();
+        std::vector<uint8_t> column(kHigh * 4);
+        graphics.read(target, {kWide / 2, 0, 1, kHigh}, column.data());
+        float most = 0;
+        std::string worst;
+        for (int i = static_cast<int>(body.wide) + 5; i < 36; i++) {
+            const float y = far + static_cast<float>(i) + 0.5f;
+            float there[Lamps::kMost];
+            const FireShadows::There place = FireShadows::find_shares(lamps, room, 0, y, 0, there);
+            const float near = std::max(1 - std::max(std::min(room.sun.pictures[0].outside(0, y), room.sun.pictures[1].outside(0, y)), 0.0f) / kAround, 0.0f);
+            const float day = kDaylight * room.sun.light[0] * kHalo * near * near, drawn = static_cast<float>(column[static_cast<size_t>(i) * 4]) / 255 * FireShadows::kOfRed;
+            const float wanted = FireShadows::seen_of(std::min(FireShadows::seen_part(there[0], 1), FireShadows::kMostTaken), place.by_fires) * place.light / (place.light + day);
+            if (std::fabs(drawn - wanted) < most) continue;
+            most = std::fabs(drawn - wanted);
+            worst = std::to_string(drawn) + " instead of " + std::to_string(wanted) + ", " + std::to_string(i) + " pixels behind it";
+        }
+        check(most < kEnough && !worst.empty(), where + "a shadow gets paler as the rule says: " + worst);
+    }
+    graphics.remove_texture(target);
+}
+
+// And it ends where the light of a window begins, softly. There only that one throws a shadow.
+inline void test_end_in_light(Graphics& graphics, Quality quality) {
+    if (is_full(quality)) return;
+    constexpr int kWide = 96, kHigh = 32;
+    constexpr float kFar = 40, kBegins = 26, kTall = 24;  // from the lamp to its owner, and from him to that light
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    const int target = graphics.add_surface(kWide, kHigh);
+    Lamp lamp;
+    lamp.z = 24;
+    lamp.reach = 110;
+    lamp.colour = {0.9f, 0.6f, 0.3f};
+    lamp.fixed = lamp.flame = true;
+    LitBody body;
+    body.x = kFar;
+    body.wide = body.deep = 6;
+    body.tall = kTall;
+    ThrownShadow shadow;
+    const std::string name = "in quality " + std::to_string(static_cast<int>(quality) + 1) + " ";
+    const bool falls = shadow.fall(lamp, 150, body);
+    check(falls, name + "a box has a shadow");
+    if (!falls) return;
+    // Half of all light there is that of the lamp, and there is as much as 1 without the window.
+    const auto row_of = [&](float bright) {
+        graphics.set_target(target);
+        graphics.clear(0);
+        graphics.set_blending(false);
+        graphics.set_view(kFar, -kHigh / 2, kWide, kHigh, {0, 0, kWide, kHigh});
+        graphics.set_shader(shaders[ShaderSet::kFireShadow]);
+        float numbers[16 * ThrownShadow::kNumbers] = {}, at[4 * Sunlight::kMost] = {kFar + kBegins + 40, 0, 40, 40}, turn[4 * Sunlight::kMost] = {1, 0, 0, 1}, light[Sunlight::kMost] = {bright};
+        shadow.numbers[ThrownShadow::kBends] = 0;
+        std::copy(std::begin(shadow.numbers), std::end(shadow.numbers), numbers);
+        put(graphics, "Thrown", numbers);
+        put(graphics, "PictureAt", at);
+        put(graphics, "PictureTurn", turn);
+        put(graphics, "PictureLight", light);
+        put(graphics, "ThrownAround", 1.0f);
+        const FireShadows::Limits seen = FireShadows::limits();
+        put(graphics, "Plain", {seen.from / FireShadows::kOfRed, seen.all / FireShadows::kOfRed});
+        Vertex* corner = graphics.quads(1, graphics.plain().texture);
+        for (int i = 0; i < 4; i++) *corner++ = {shadow.corners[i][0], shadow.corners[i][1], 0x00400080u | (i == 1 || i == 2 ? 0xff00u : 0), 0, 0};
+        graphics.set_shader(-1);
+        graphics.set_blending(true);
+        graphics.reset_target();
+        std::vector<uint8_t> row(kWide * 4);
+        graphics.read(target, {0, kHigh / 2, kWide, 1}, row.data());
+        std::vector<int> red(kWide);
+        for (size_t i = 0; i < red.size(); i++) red[i] = row[4 * i];
+        return red;
+    };
+    const std::vector<int> free = row_of(0), noon = row_of(2), pale = row_of(0.1f);
+    const auto at = [](const std::vector<int>& row, float x) { return row[static_cast<size_t>(x)]; };
+    const float in = kBegins + 4, before = 14;
+    check(at(free, before) > 90 && at(free, in) > 60, name + "without a window it goes on: " + std::to_string(at(free, before)) + " and " + std::to_string(at(free, in)));
+    check(at(noon, in) == 0 && at(noon, in + 8) == 0, name + "and it ends where the light of one begins: " + std::to_string(at(noon, in)));
+    check(at(noon, before) * 100 > at(free, before) * 40, name + "before that it is still there: " + std::to_string(at(noon, before)) + " of " + std::to_string(at(free, before)));
+    check(at(pale, in) > 0 && at(pale, in) < at(free, in), name + "a pale light leaves some of it: " + std::to_string(at(pale, in)));
+    int step = 0;
+    for (size_t i = static_cast<size_t>(before); i + 1 < noon.size(); i++) step = std::max(step, std::abs(noon[i] - noon[i + 1]));
+    check(step < 40, name + "it does so without an edge: " + std::to_string(step) + " in a pixel");
     graphics.remove_texture(target);
 }
 

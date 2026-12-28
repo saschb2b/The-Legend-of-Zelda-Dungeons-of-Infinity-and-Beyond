@@ -23,9 +23,10 @@ NO_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.S)
 
 # Functions of scripts that only draw, or only play a sound.
 FOR_EYES_AND_EARS = set('''NovaArcade_DrawScreen NovaArcade_FeelPlates NovaArcade_Loudness NovaArcade_PlayTune NovaArcadeFront_Follow NovaDraught_Blow
-NovaFair_StepTower NovaFlight_Row NovaFlight_View NovaItems_DrawHand NovaItems_DrawHero NovaList_Move NovaMessage_DrawBox NovaOptions_DrawBars
+NovaFair_StepTower NovaFlight_Row NovaFlight_View NovaItems_DrawHand NovaItems_DrawHero NovaList_Move NovaLoading_Follow NovaMessage_DrawBox NovaOptions_DrawBars
 NovaOptions_DrawModel NovaOptions_DrawOnStage NovaOptions_DrawScene NovaPlayers_Scroll NovaPrices_Draw NovaRemap_Draw NovaReturn_View
-NovaSetup_DrawHeroes NovaStatus_Magic NovaTitle_Closer NovaTitle_DrawSparks NovaTitle_Swing NovaTitle_View NovaUI_Cursor NovaVista_Raised'''.split())
+NovaSetup_DrawHeroes NovaStatus_Magic NovaTitle_Closer NovaTitle_DrawSparks NovaTitle_Swing NovaTitle_View NovaTouchPage_Glide NovaUI_Cursor
+NovaVista_Raised'''.split())
 NEVER_CALLED = {'dec_to_hex'}
 
 # The parts of the engine that the rules are made of, and what their last digit does not matter to.

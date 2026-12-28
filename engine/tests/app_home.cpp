@@ -108,10 +108,14 @@ void check_privacy() {
     set_environment(variable, before);
 }
 
+void write(const std::string& name, const std::string& text) {
+    std::string error;
+    check(write_file(kFolder + "/" + name, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), name + " is there: " + error);
+}
+
 // What the game has kept of the player's choices for the window counts from the first picture on.
 void check_choices(const std::string& text, bool window, bool hdr, float white) {
-    std::string error;
-    check(write_file(kFolder + "/savedata/options.ini", {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), "the options are there: " + error);
+    write("savedata/options.ini", text);
     Options options;
     options.data = kFolder;
     options.saves = kFolder + "/savedata";
@@ -119,6 +123,21 @@ void check_choices(const std::string& text, bool window, bool hdr, float white) 
     home.open(options);
     check(options.window == window && options.hdr.wanted == hdr && options.hdr.white == white,
           "chosen with " + text + " are: " + (options.window ? "a window" : "the whole display") + (options.hdr.wanted ? ", HDR, " : ", no HDR, ") + std::to_string(options.hdr.white));
+}
+
+// Whoever has HDR and gets a program that ends in its first pictures starts the next one without, and all others until HDR is chosen again.
+void check_hdr(const std::string& said, bool stays) {
+    const std::string wanted = "[Display]\r\nHDR=\"1.000000\"\r\nFullScreen=\"0\"\r\n";
+    const std::string off = "[Display]\r\nHDR=\"0.000000\"\r\nFullScreen=\"0\"\r\n";
+    write("savedata/options.ini", wanted);
+    write("log.txt", "The start before.\n" + said);
+    Options options;
+    options.data = kFolder;
+    options.saves = kFolder + "/savedata";
+    Home home;
+    home.open(options);
+    check(options.hdr.wanted == stays && options.window, "HDR " + std::string(stays ? "stays" : "is off") + " after: " + said);
+    check_same(read("savedata/options.ini"), stays ? wanted : off, "and is kept so after: " + said);
 }
 
 }  // namespace
@@ -144,6 +163,23 @@ int main() {
     check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, true, 0);
     check_choices("[Display]\r\nFullScreen=\"1.000000\"\r\nHDR=\"0.000000\"\r\nHDRWhite=\"150.000000\"\r\n", false, false, 150);
     check_choices("[Audio]\r\nHDR=\"0\"\r\n", false, true, 0);
+    const std::string begins = std::string(kHdrBegins) + "\n", holds = std::string(kHdrHolds) + "\n";
+    const std::string crashes = std::string(kCrashes) + " with signal 11\n";
+    check_hdr(begins, false);
+    check_hdr(begins + crashes, false);
+    check_hdr(begins + holds + begins + crashes, false);
+    check_hdr(begins + holds + crashes, true);
+    check_hdr(begins + ends + "\n", true);
+    check_hdr(begins + rests + "\n", true);
+    check_hdr(crashes, true);
+    // Where it is on as delivered there may be no such file yet.
+    std::filesystem::remove(kFolder + "/savedata/options.ini", unknown);
+    write("log.txt", "The start before.\n" + begins);
+    Options first;
+    first.data = kFolder;
+    first.saves = kFolder + "/savedata";
+    check(Home().open(first) && !first.hdr.wanted, "HDR is off after a first start that ended with it");
+    check_same(read("savedata/options.ini"), "[Display]\r\nHDR=\"0.000000\"\r\n", "and that is kept");
     std::filesystem::remove_all(kFolder, unknown);
     return result();
 }

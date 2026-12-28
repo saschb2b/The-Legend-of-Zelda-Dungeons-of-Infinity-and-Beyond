@@ -3,7 +3,7 @@
 
 SCENES are played in a pitch-dark room, once in the flat view and in ours, with the same dice. Whoever burns there, freezes or is beaten shows it with
 spots of a bright colour and with nothing else. For every such spot of the flat picture ours needs one of that colour at its place that has at least
-KEPT of its size. PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. Other options, like --pixels 1, go to
+KEPT of its size, a star of ice KEPT_IN_ICE. PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. Other options, like --pixels 1, go to
 the program. This needs Pillow.
 """
 import argparse
@@ -21,6 +21,7 @@ from scene import fill_memory  # noqa: E402
 ROOM = ['2 play 0', '16 floor 10', '199 safe', '200 room 7', '206 bare', '212 clear', '217 place 60 50']  # there Link stands with his lamp, far from all of it
 BELOW = 110
 KEPT = 0.4
+KEPT_IN_ICE = 0.15          # the game's star of ice is a cross with thick arms, ours is white with thin rays (docs/VIEW.md, "A spark is a light")
 ASIDE = 8                   # pixels of the game. Our camera looks down at a slant, so in the lower half of the picture both nearly agree
 LEAST = 6                   # so many of them are a spot
 MANY = [(x, y) for y in (14, 48) for x in (-60, -36, -12, 12, 36, 60)]
@@ -101,6 +102,7 @@ def main():
     with tempfile.TemporaryDirectory() as passing:
         base = Path(given.keep or passing)
         for name, (commands, is_sign, steps) in SCENES.items():
+            kept = KEPT_IN_ICE if name == 'frozen' else KEPT
             flat = [[spot for spot in spots(bright(picture, is_sign)) if spot[1] > BELOW] for picture in play(given, base / name / 'flat', 0, commands, steps)]
             for quality in map(int, given.quality.split(',')):
                 least, count = 1, 0
@@ -109,7 +111,7 @@ def main():
                     for left, top, right, bottom, size in wanted:
                         there = sum(much for (x, y), much in ours.items() if left - ASIDE <= x <= right + ASIDE and top - ASIDE <= y <= bottom + ASIDE) / size
                         least, count = min(least, there), count + 1
-                        if there < KEPT:
+                        if there < kept:
                             wrong += 1
                             print(f'  wrong: step {step}, the spot at {(left + right) // 2},{(top + bottom) // 2} has {there:.0%} of its size')
                 print(f'{name}, quality {quality}: {count} spots, all of them with {least:.0%} of their size or more')

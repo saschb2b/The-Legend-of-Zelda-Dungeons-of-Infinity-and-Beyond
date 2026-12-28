@@ -4,10 +4,11 @@
 lost.py [PLACE …] [--quality 0,1,2,3,4]   plays each place twice, once with --lose (docs/SYSTEM.md), and compares the pictures after the loss
 
 It has to say `same` everywhere: no colour is more than 3 of 255 apart. That much is rounding, because what stays on a canvas for several pictures
-is drawn anew with the camera somewhere else. Behind a page it may be 8, because the still picture there is one of a later moment. In the two best
+is drawn anew with the camera somewhere else. Behind a page it may be more, because the still picture there is one of a later moment. In the two best
 qualities the first picture has no walls in water and in polished floors yet, because they are taken from the picture before it. Then it says so.
 Pictures and logs lie in BUILD/scenes/lost_PLACE_QUALITY and …_again. A place is one of those below, or FLOOR:ROOM."""
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,8 @@ NEW_GAME = '700:9:704,790:1:794,880:1:884'
 PLACES = {
     'title': ('640', '640,641,700', ['--raw']),
     'menu': ('760', '760,761,800', ['--raw', '--input', '700:9:704']),
+    # Once the camera of the title has come to rest, and the small room beside the rows is finished
+    'options': ('930', '990', ['--raw', '--input', '700:9:704,830:13:834,845:13:849,860:1:864,900:5:904']),
     'flight': ('930', '930,931,960,1100', ['--raw', '--input', NEW_GAME]),
     'storm': ('300', '300,301,360', ['--at', '0']),
     'room': ('270,271', '270,271,330', ['--at', '1:4']),  # again before all of it is back
@@ -29,13 +32,14 @@ PLACES = {
     'talk': ('300', '300,301,340', ['--at', '6:0', '--do', '240 beside oNPC 0 16', '--do', '242 face up', '--input', '270:1:274']),
     'arcade': ('270', '270,271,330', ['--at', '6:7']),
     'round': ('420', '420,421,480', ['--at', '6:7', '--do', '215 give Rupee 0 9', '--do', '240 beside oArcade_Zerberk 0 6', '--do', '242 face up',
-                                     '--input', '290:0:294,320:9:324']),
+                                     '--do', '419 state', '--input', '290:1:294,330:1:334']),
     'lava': ('270', '270,271,330', ['--at', '10:0']),
     'bag': ('320', '320,321,350,420', ['--at', '3:4', '--input', '270:9:274,360:9:364']),
     'map': ('320', '320,321,350,420', ['--at', '3:4', '--input', '270:3:274,360:3:364']),
     'pause': ('320', '320,321,350,420', ['--at', '3:4', '--input', '270:8:274,360:8:364']),
 }
-PAGES = ('bag', 'map', 'pause')
+PAGES = {'options': 15, 'bag': 8, 'map': 8, 'pause': 8}  # with the torches of the castle behind the first one
+RUNS = {'round': r' 419 playing;.* state 28;'}  # in the log, or its pictures show something else
 WALLS = 0.3  # so much is missing without them, of 255 and on average
 
 
@@ -72,11 +76,13 @@ def main():
     wrong = 0
     for place in given.places:
         steps, shots, options = PLACES.get(place) or ('270', '270,271,330', ['--at', place])
-        allowed = 8 if place in PAGES else 3
+        allowed = PAGES.get(place, 3)
         for quality in given.quality.split(','):
             name = f'lost_{place.replace(":", "-")}_{quality}'
             options_here = [*options, '--shots', shots, '--quality', quality, '--size', given.size, '--program', given.program]
             before, log = play(name, options_here, given.more.split())
+            if place in RUNS and not re.search(RUNS[place], '\n'.join(log)):
+                sys.exit(f'{place} in quality {quality}: that does not run any more, look at build/scenes/{name}')
             after, log_after = play(name + '_again', options_here, [*given.more.split(), '--lose', steps])
             new = [line for line in log_after if line not in log and 'There is a new OpenGL context' not in line]
             found, first = [], []

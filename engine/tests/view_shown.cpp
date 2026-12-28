@@ -1,6 +1,6 @@
 // How much the game shows of a place in a room that it keeps dark, as the shaders work it out (kGameLight in view/body_shaders.h): the same as
 // Lighting::Patch, and less for what the flat picture has further away from its lamps than it stands here, like the tops of walls and the heads of
-// doors. A small light in an open door must not make them shine.
+// doors. A small light in an open door must not make them shine. But what hangs on a wall beside a lamp has all of its light.
 //
 //   test_view_shown
 #include <algorithm>
@@ -37,7 +37,8 @@ void main() {
 constexpr const char* kShownThere = R"(
 varying vec2 place;
 uniform float High, Further;
-void main() { gl_FragColor = vec4(High > 0.0 ? shown_high(vec3(place, High), vec3(0.0, 0.0, 1.0)) : shown_further(place, Further, vec3(0.0, 0.0, 1.0)), 1.0); }
+uniform vec3 Faces;
+void main() { gl_FragColor = vec4(High > 0.0 ? shown_high(vec3(place, High), Faces) : shown_further(place, Further, Faces), 1.0); }
 )";
 
 class Tester {
@@ -56,13 +57,13 @@ public:
         test::close_context();
     }
 
-    // How much is shown along a row of the room, from 0 to 1, with these lamps.
-    std::vector<float> row(const std::vector<Lighting::Patch>& lamps, float further, float high = 0) {
+    // How much is shown along a row of the room, from 0 to 1, with these lamps, of what looks up or to the east.
+    std::vector<float> row(const std::vector<Lighting::Patch>& lamps, float further, float high = 0, bool looks_east = false) {
         float places[4 * Lighting::kPatches] = {}, hues[3 * Lighting::kPatches] = {};
         for (size_t i = 0; i < lamps.size(); i++) {
-            const float values[] = {static_cast<float>(lamps[i].x), static_cast<float>(lamps[i].y), static_cast<float>(1 / lamps[i].reach), static_cast<float>(lamps[i].bright)};
+            const float values[] = {static_cast<float>(lamps[i].x), static_cast<float>(lamps[i].y), static_cast<float>(1 / lamps[i].reach), static_cast<float>(lamps[i].hangs)};
             std::copy(std::begin(values), std::end(values), places + 4 * i);
-            std::fill_n(hues + 3 * i, 3, 1.0f);
+            std::fill_n(hues + 3 * i, 3, static_cast<float>(lamps[i].bright));
         }
         graphics_.set_target(canvas_);
         graphics_.clear(0);
@@ -70,9 +71,10 @@ public:
         put(graphics_, "Patches", places);
         put(graphics_, "PatchHues", hues);
         put(graphics_, "Everywhere", {0, 0, 0});
-        put(graphics_, "Strength", {1, 1, 0.08f});  // the last is that of a room without any light of its own
+        put(graphics_, "Strength", {1, 1, 0.08f, 0});  // the last is that of a room without any light of its own
         put(graphics_, "Further", further);
         put(graphics_, "High", high);
+        put(graphics_, "Faces", {looks_east ? 1.0f : 0.0f, 0, looks_east ? 0.0f : 1.0f});
         put_part(graphics_, graphics_.plain().texture, {0, 0, kFar, 1}, {});
         graphics_.set_shader(-1);
         graphics_.reset_target();
@@ -117,6 +119,23 @@ void test_further(Tester& tester) {
     check(over[along] > beside[along] * 0.6f, "and so it is further along the wall: " + std::to_string(over[along]) + " of " + std::to_string(beside[along]));
 }
 
+// The flat picture has the lamp in the middle of a wall, and that of this view hangs before it. `kFace` is where that wall stands there.
+void test_on_wall(Tester& tester) {
+    constexpr int kFace = 36, kLampBefore = 6;
+    constexpr double kDrawnAt = 20.5;
+    constexpr float kLampHigh = 20, kPotHigh = 10;
+    std::vector<Lighting::Patch> on_wall = {{kDrawnAt, 0.5, 64, 2.2}}, elsewhere = on_wall;
+    on_wall[0].hangs = 1000 + kFace + kLampBefore - kDrawnAt;
+    const std::vector<float> beside = tester.row(on_wall, 0, kLampHigh, true), before = tester.row(elsewhere, 0, kLampHigh, true);
+    check(beside[kFace] > 0.95f, "what hangs on a wall beside a lamp has all of its light: " + std::to_string(beside[kFace]) + ", and not " + std::to_string(before[kFace]));
+    const std::vector<float> floor = tester.row(on_wall, 0), same = tester.row(elsewhere, 0);
+    check(floor == same, "the floor before it is as light as in the flat picture");
+    const std::vector<float> pots = tester.row(on_wall, 0, kPotHigh), are = tester.row(elsewhere, 0, kPotHigh);
+    double most = 0;
+    for (size_t x = kFace + 20; x < kFar; x++) most = std::max(most, static_cast<double>(std::fabs(pots[x] - are[x])));
+    check(most < 0.02, "and so is what stands on that: " + std::to_string(most));
+}
+
 }  // namespace
 
 int main() {
@@ -124,6 +143,7 @@ int main() {
     if (!tester.start()) return 1;
     test_same(tester);
     test_further(tester);
+    test_on_wall(tester);
     tester.stop();
     return result();
 }

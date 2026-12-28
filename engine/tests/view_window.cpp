@@ -8,6 +8,7 @@
 #include "draw_context.h"
 #include "system_checks.h"
 #include "view/atlas.h"
+#include "view/shader_tools.h"
 
 using namespace beyond;
 
@@ -229,7 +230,7 @@ void test_pieces(Graphics& graphics) {
             graphics.set_target(copy);
             graphics.clear(0);
             graphics.set_blending(false);
-            window.show({0, 0, 100, 90});
+            window.show({0, 0, 100, 90}, placing);
             graphics.set_blending(true);
             graphics.reset_target();
             return Canvas{graphics}.pixels(copy);
@@ -245,7 +246,7 @@ void test_pieces(Graphics& graphics) {
         }
         check(wrong == 0, "what covers it lies over every pixel around the game's picture once");
         window.begin();
-        darken_beside(graphics, placing, window.all());
+        darken_beside(graphics, placing, Placing::most(), window.all());
         window.end();
         const std::vector<uint32_t> dark = shown();
         check(std::all_of(dark.begin(), dark.end(), [](uint32_t pixel) { return pixel >> 24 == 255; }), "it stays opaque, so nothing below it comes through");
@@ -258,28 +259,69 @@ void test_pieces(Graphics& graphics) {
     graphics.remove_texture(copy);
 }
 
+// A phone is turned, and the script lays the game's picture somewhere else than the view has expected. What is around it goes along.
+void test_turn(Graphics& graphics) {
+    constexpr uint32_t kWhite = 0xffffffff, kBlack = 0xff000000, kRed = 0xff0000ff;
+    const Placing expected{{60, 120}, 0, 40, {60, 45}}, told{{60, 120}, 0, 10, {60, 45}}, smaller{{60, 120}, 10, 10, {40, 30}};
+    const int copy = graphics.add_surface(60, 120);
+    WindowPicture window(graphics);
+    window.fit(expected, expected.shown, true, false);
+    window.begin();
+    graphics.clear(kWhite);
+    put_part(graphics, graphics.plain().texture, {0, 85, 60, 95}, {0, 0, 0, 0}, kRed);  // right below the game's picture
+    window.end();
+    const auto shown = [&](const Placing& now) {
+        graphics.set_target(copy);
+        graphics.clear(kRed);
+        window.show({0, 0, 60, 120}, now);
+        graphics.reset_target();
+        return Canvas{graphics}.pixels(copy);
+    };
+    const auto at = [](const std::vector<uint32_t>& pixels, int x, int y) { return pixels[static_cast<size_t>(y * 60 + x)]; };
+    const std::vector<uint32_t> before = shown(expected), after = shown(told), less = shown(smaller);
+    check(at(before, 30, 87) == kRed && at(before, 30, 93) == kRed && at(before, 30, 100) == kWhite, "what is around the picture lies where it was drawn");
+    check(at(after, 30, 5) == kWhite && at(after, 30, 57) == kRed && at(after, 30, 63) == kRed && at(after, 30, 75) == kWhite, "and goes along with the picture");
+    check(at(after, 30, 95) == kBlack, "where it has nothing it is black, whatever was there before");
+    check(at(less, 5, 60) == kBlack && at(less, 30, 43) == kRed && at(less, 30, 55) == kWhite, "it also becomes smaller with it");
+    window.close();
+    graphics.remove_texture(copy);
+}
+
 // Where the camera shows no more all is black, and it gets there softly.
 void test_end(Graphics& graphics) {
-    const Placing placing{{64, 600}, 0, 252, {64, 48}};
-    const int copy = graphics.add_surface(64, 600);
+    constexpr double kEach = 48 / TiltedCamera::kHeight;
+    constexpr int kHighest = 600;
+    const int copy = graphics.add_surface(64, kHighest);
     WindowPicture window(graphics);
-    window.fit(placing, placing.shown, true, false);
-    window.begin();
-    graphics.clear(0xffffffff);
-    darken_beside(graphics, placing, window.all());
-    window.end();
-    graphics.set_target(copy);
-    graphics.set_blending(false);
-    window.show({0, 0, 64, 600});
-    graphics.set_blending(true);
-    graphics.reset_target();
-    const std::vector<uint32_t> pixels = Canvas{graphics}.pixels(copy);
-    const auto light = [&](double beside) {  // so many pixels of the game above its picture, or below it
-        const double each = 48 / TiltedCamera::kHeight, row = beside > 0 ? 252 - beside * each : 300 - beside * each;
-        return static_cast<int>(pixels[static_cast<size_t>(row) * 64 + 32] & 255);
+    const auto lights = [&](const Placing& placing, const TiltedCamera::Sides& sides) {
+        window.fit(placing, placing.shown, true, false);
+        window.begin();
+        graphics.clear(0xffffffff);
+        darken_beside(graphics, placing, sides, window.all());
+        window.end();
+        graphics.set_target(copy);
+        graphics.set_blending(false);
+        window.show({0, 0, 64, static_cast<float>(placing.window.height)}, placing);
+        graphics.set_blending(true);
+        graphics.reset_target();
+        return [pixels = Canvas{graphics}.pixels(copy), top = placing.top](double beside) {  // so many pixels of the game above its picture, or below it
+            const double row = (beside > 0 ? top : top + 48) - beside * kEach;
+            return static_cast<int>(pixels[static_cast<size_t>(row) * 64 + 32] & 255);
+        };
     };
+    const Placing high{{64, kHighest}, 0, 252, {64, 48}};
+    const auto light = lights(high, Placing::most());
     check(light(290) == 0 && light(1000) == 0 && light(-530) == 0, "nothing is seen where the camera ends");
     check(light(230) > 40 && light(-470) > 40 && light(262) > 5 && light(262) < 40, "and it does not end at an edge");
+    // The camera has not looked as far as the window has become, or it was turned and shows nothing there.
+    const auto pulled = lights(high, {0, 100, 0, 0});
+    check(pulled(110) == 0 && pulled(290) == 0 && pulled(80) > 5 && pulled(80) < light(80) - 20 && pulled(50) == light(50), "nor where it has not looked yet");
+    check(pulled(-1) > 150 && pulled(-16) == 0 && pulled(-400) == 0, "all is black where it shows nothing at all, but for a soft edge");
+    const Placing lower{{64, 248}, 0, 100, {64, 48}};
+    const double all = 100 / kEach;  // on both sides
+    const auto whole = lights(lower, {0, all, 0, all}), nearly = lights(lower, {0, all - 0.5, 0, all - 3});
+    check(whole(all - 5) > 40 && whole(5 - all) > 40 && nearly(all - 5) == whole(all - 5), "and a picture that reaches the edge of the window stays as it is there");
+    check(nearly(5 - all) < whole(5 - all) && nearly(20 - all) == whole(20 - all), "the light only goes out over a few pixels where a few are missing");
     window.close();
     graphics.remove_texture(copy);
 }
@@ -313,7 +355,13 @@ void test_covers(Graphics& graphics) {
 
 }  // namespace
 
+void test_was_turned() {
+    check(was_turned({540, 1200}, {1200, 540}) && was_turned({1160, 480}, {540, 1010}), "a phone is turned, also in a browser, where its window is another one then");
+    check(!was_turned({800, 600}, {1067, 600}) && !was_turned({540, 1010}, {540, 1100}), "a window that somebody pulls is not, nor one that a bar gives more room");
+}
+
 int main() {
+    test_was_turned();
     test_same_picture();
     test_nothing_beside();
     test_reach();
@@ -329,6 +377,7 @@ int main() {
     const int white = graphics.add_texture({1, 1, std::vector<uint8_t>(4, 255)});
     graphics.set_white(white, 0, 0);
     test_pieces(graphics);
+    test_turn(graphics);
     test_end(graphics);
     test_covers(graphics);
     graphics.stop();

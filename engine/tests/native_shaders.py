@@ -30,6 +30,8 @@ def check(text):
             found = DECLARED.match(code) if depth == 0 else None
             for part in parts(found[1]) if found else []:
                 name, _, value = (piece.strip() for piece in part.partition('='))
+                if '(' in name:
+                    continue  # a function that comes later
                 if not value:
                     yield number, f'{name} has no value'
                 elif set(re.findall(r'[A-Za-z_]\w*', value)) - constants:

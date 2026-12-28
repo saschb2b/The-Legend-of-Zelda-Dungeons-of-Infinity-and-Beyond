@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""A game that goes on for hours needs no more memory than after its first round: long_game.py PROGRAM PACK ORIGINAL [--quality 1,3] [--rounds 5]
+"""A game that goes on for hours needs no more memory than after its first round: long_game.py PROGRAM PACK ORIGINAL [--quality 1,3] [--behind] [--rounds 5]
 
 One game goes from the title through all floors and back to the title, again and again, with four doors on each floor, while somebody without a plan
 presses buttons and opens pages. Every round begins with the same dice and lists and has the same buttons, so in the same step of two rounds he sees
 the same, and the program has to be as large as before. It is never quite so: what is made in the background is ready a little earlier or later. So the
 middle of all these differences counts. In the first two rounds the view makes what it needs for every kind of floor, and the game opens its rooms. From
-the third on the program may not grow by more than MORE in each. OpenGL draws with the processor here, so pictures, meshes and shaders lie in the memory
+the third on the program may not grow by more than MORE in each. A machine that is slower than its game is late with something now and then, and one round
+of a sound program is larger by some MB then. What is never given back makes every round larger. So of all rounds the one in the middle counts, and a slow
+machine needs more of them (`--rounds 8`). OpenGL draws with the processor here, so pictures, meshes and shaders lie in the memory
 of the program and count as well. What is large goes back to the system as soon as nobody needs it (LARGE), or the program would keep some of it from
 round to round, a little more each time, only because something small lies above it. That needs Linux. With less than four rounds nothing is left to
 compare, and it only plays: what a program with the sanitizers has given back stays with it for a while, so its size says nothing.
@@ -54,7 +56,7 @@ class Game:
                 if floor != FLOORS - 1:  # the gate of the last one is closed
                     lines += [(at + 60 * door, 'free leave') for door in range(1, DOORS + 1)]
         (folder / 'nova-stage.txt').write_text('\n'.join(f'{step} {line}' for step, line in sorted(lines, key=lambda each: each[0])) + '\n')
-        (folder / 'options.ini').write_text(options(int(quality), 0))
+        (folder / 'options.ini').write_text(options(int(quality), 0) + ('Camera="1"\r\n' if given.behind else ''))
         call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', *every_picture(given.program), '--every', str(EVERY),
                 '--seed', '5', '--screen', given.screen, '--steps', str(steps), '--input', ','.join(keys), given.original]
         with self.log.open('wb') as log:
@@ -89,7 +91,7 @@ class Game:
             return f'ended with {self.process.returncode}:\n' + '\n'.join(last_words(self.log.read_text(errors='replace').splitlines(), 6))
         if len(self.sizes) < rounds:
             return f'seen in {len(self.sizes)} of {rounds} rounds only'
-        grown = self.grown(2, rounds - 1) / (rounds - 3) if rounds > 3 else 0
+        grown = statistics.median(self.grown(turn, turn + 1) for turn in range(2, rounds - 1)) if rounds > 3 else 0
         return f'it has grown by {grown:.1f} MB in each round since its third one' if grown > MORE else ''
 
 
@@ -98,6 +100,7 @@ def main():
     for name in ('program', 'pack', 'original'):
         parser.add_argument(name)
     parser.add_argument('--quality', default='1,3', help='of the HD-2D view, 0 is the flat one')
+    parser.add_argument('--behind', action='store_true', help='from behind the player')
     parser.add_argument('--rounds', type=int, default=5)
     parser.add_argument('--screen', default='640x480')
     parser.add_argument('--keep', help='a folder that is not there yet, for what the games were told and what they said')

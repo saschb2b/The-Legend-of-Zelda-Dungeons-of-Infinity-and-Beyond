@@ -183,7 +183,7 @@ def try_sending(loader, server, able=True):
     if sys.platform == 'linux' and isinstance(loader, Loader):
         expect('and the program ends at once', f'{https}/answer', None, None, True, 'last')
         expect('and the server says nothing then', f'{https}/silent/answer', None, None, True, 'last')
-        waiting = [line for line in command_lines() if line.startswith(('curl', 'wget')) and f'{https}/silent/answer' in line]
+        waiting = [line for line in command_lines() if line.startswith(loader.name) and f'{https}/silent/answer' in line]  # the one before may still wait, too
         check(len(waiting) == 1 and '"number"' not in waiting[0], f'{loader.name}, sending: what is sent stands in the command line: {str(waiting)[:300]}')
     return None
 

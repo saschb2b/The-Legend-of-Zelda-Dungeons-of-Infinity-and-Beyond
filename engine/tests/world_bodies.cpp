@@ -1,6 +1,6 @@
 // The boxes of instances: do questions find everybody whom looking at each single instance finds, whatever has happened to them?
-// And who comes first in the few cases that a page of paper can hold (docs/WORLD.md, "Which one is hit first")? It needs neither
-// the game nor the recordings.
+// And who comes first in the few cases that a page of paper can hold (docs/WORLD.md, "Which one is hit first")? Is everybody hit in
+// the same order in a room that is filled once more after a new start? It needs neither the game nor the recordings.
 //
 //     test_world_bodies [SEED]
 #include <algorithm>
@@ -67,6 +67,7 @@ public:
     void destroy(Instance& instance) {
         lists.leave(instance);
         bodies.take_out(instance);
+        instance.destroyed = true;
     }
     void change_object(Instance& instance, int object) {
         lists.change_object(instance, object);
@@ -228,12 +229,93 @@ void test_order(const Game& game) {
     same(kAll, "1 3 2", "a distance puts in who asks, and one was destroyed");
 }
 
+// --- Once more -------------------------------------------------------------------------------------------------------
+
+// A floor is full of things and then empty again, but for two that go on and a few that were forgotten. The next one is filled in the
+// same way, once there and once in a new room, in which only the first two are.
+void test_put_back(const Game& game, uint32_t seed) {
+    Random dice(seed * 77);
+    size_t compared = 0, others = 0;
+    for (int round = 0; round < 150; round++) {
+        const auto anywhere = [&] { return static_cast<float>(dice.below(400)); };
+        const auto area = [&] {
+            const float x = anywhere(), y = anywhere();
+            return Box{x, y, x + anywhere() / 2, y + anywhere() / 2};
+        };
+        Place old(game), fresh(game), without(game);
+        Instance* const goes_on[] = {&old.make(4, anywhere(), anywhere()), &old.make(4, anywhere(), anywhere())};
+        const int64_t things = 20 + dice.below(300), forgotten = dice.below(20);
+        for (int64_t n = 0; n < things; n++) {
+            old.make(static_cast<int>(dice.below(3)), anywhere(), anywhere());
+            if (n < forgotten) old.make(4, anywhere(), anywhere());
+            old.move(*goes_on[dice.below(2)], anywhere(), anywhere());
+            if (dice.below(3) == 0) old.ask(dice.below(2) ? kAll : 4, area());
+        }
+        for (const Ref<Instance>& instance : old.everybody) {
+            if (instance->object != 4) old.destroy(*instance);
+        }
+        if (dice.below(2)) old.move(*goes_on[0], anywhere(), anywhere());
+
+        const std::vector<int32_t> told = old.bodies.told();
+        check(old.bodies.told() == told, "to tell it changes something");
+        for (Place* const place : {&fresh, &without}) {
+            place->make(4, 7, 7);
+            place->make(4, 9, 9);
+            for (size_t n = 0; n < 2; n++) place->move(*place->everybody[n], goes_on[n]->x, goes_on[n]->y);
+            if (dice.below(2)) place->ask(kAll, area());
+        }
+        check(fresh.bodies.put_back(told), "it does not take what the other one has told");
+
+        // From here on the same happens in all of them. Nobody asks for those who were forgotten, as in the game
+        const size_t before = old.everybody.size();
+        const auto numbers = [](const std::vector<int>& found, size_t first) {
+            std::vector<int> moved;
+            for (const int number : found) moved.push_back(number - static_cast<int>(first));
+            return moved;
+        };
+        for (int step = 0; step < 300; step++) {
+            const auto object = static_cast<int>(dice.below(3));
+            const float x = anywhere(), y = anywhere(), depth = static_cast<float>(dice.below(3));
+            const auto who = static_cast<size_t>(dice.below(step + 1));
+            const int64_t what = dice.below(5);
+            const Box where = area();
+            for (Place* const place : {&old, &fresh, &without}) {
+                place->make(object, x, y, depth);
+                const size_t first = place == &old ? before : 2;
+                if (what == 0) place->move(*place->everybody[first + who], y, x);
+            }
+            const std::vector<int> right = numbers(old.ask(object, where), before);
+            check(numbers(fresh.ask(object, where), 2) == right, "round " + std::to_string(round) + ", step " + std::to_string(step) + ": another order after a new start");
+            others += numbers(without.ask(object, where), 2) != right;
+            compared++;
+        }
+        check(fresh.ask(4, {-1000, -1000, 1000, 1000}).size() == 2, "somebody is found who is not there");
+        fresh.ask(kAll, {-1000, -1000, 1000, 1000});
+    }
+    check(others > 0, "without it nothing is in another order, so this proves nothing");
+    printf("%zu answers in the same order, %zu of them would be in another one\n", compared, others);
+
+    Place place(game);
+    place.make(1, 5, 5), place.make(1, 6, 6), place.make(2, 7, 7);
+    place.ask(kAll, {0, 0, 50, 50});
+    const std::vector<int32_t> right = place.bodies.told();
+    for (int round = 0; round < 3000; round++) {
+        std::vector<int32_t> strange = right;
+        strange[static_cast<size_t>(dice.below(static_cast<int64_t>(strange.size())))] = static_cast<int32_t>(dice.below(2) ? dice.below(9) - 3 : dice.below(4000000000) - 2000000000);
+        if (dice.below(4) == 0) strange.resize(static_cast<size_t>(dice.below(static_cast<int64_t>(strange.size()))));
+        place.bodies.put_back(strange);
+        check(place.ask(kAll, {-1000, -1000, 1000, 1000}).size() == 3 && place.ask(1, {-1000, -1000, 1000, 1000}).size() == 2, "somebody is lost after strange numbers");
+    }
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
     const Game game = small_game();
-    test_finding(game, count > 1 ? static_cast<uint32_t>(std::atoi(arguments[1])) : 1);
+    const uint32_t seed = count > 1 ? static_cast<uint32_t>(std::atoi(arguments[1])) : 1;
+    test_finding(game, seed);
     test_order(game);
+    test_put_back(game, seed);
     printf("%s\n", mistakes ? "There are mistakes" : "everything is right");
     return mistakes > 0;
 }

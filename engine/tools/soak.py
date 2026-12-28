@@ -9,7 +9,7 @@
 Link walks through whole rooms and through doors, fights, uses, lifts, throws and drops things, gets items and enemies, opens the map,
 the status, the pause and whatever is in them, dies in one game out of four, and is somewhere else on the floor every ten seconds. Each game
 has another hero, another quality and another size of the picture, and in some of them no lantern hangs at his belt. The day is another one, too: one in
-May, one with snow, Christmas, the last minute of the year and the first morning of the next (NovaSeasons.gml).
+May, one with snow, Christmas, the last minute of the year and the first morning of the next (NovaSeasons.gml). One game of three has the camera behind Link.
 
 The other tests count steps, so the camera is at the same few places in all of them, and what goes wrong between these places stays unseen.
 Here time is real, and the program is held again and again for a moment, as on a device that has something else to do. Some games are played
@@ -80,6 +80,15 @@ def buttons(dice, steps, lifts):
     return ','.join(f'{down}:{button}:{up}' for down, button, up in sorted(found))
 
 
+def sticks(dice, steps):
+    """Both sticks, for the eye behind him: he walks every way there and looks around, and with ZL held he does not turn from an enemy."""
+    found, at = [], FIRST
+    while at < steps:
+        found.append(f'{at}:{dice.randrange(4)}:{dice.choice((-1, -0.6, 0.3, 1))}:{at + dice.choice((5, 30, 90, 200))}')
+        at += dice.choice((3, 15, 40, 120))
+    return ','.join(found)
+
+
 def glass(dice, screen):
     """The display of a phone: how fine it is, and in some games what a notch covers at two of its edges."""
     least = min(map(int, screen.split('x')))
@@ -118,8 +127,8 @@ def commands(dice, floor, steps, items, enemies, is_safe, lifts, day):
     return '\n'.join(f'{step} {command}' for step, command in sorted(lines, key=lambda line: line[0])) + '\n'
 
 
-def run(given, call, log, clock):
-    """Runs the program until it ends, but holds it again and again for a moment. Gives its exit code and what went wrong."""
+def run(given, call, log, clock, ends):
+    """Runs the program until it ends or its time is up, but holds it again and again for a moment. Gives its exit code and what went wrong."""
     wrong, size, heard = [], 0, time.monotonic()
     with log.open('ab') as text, subprocess.Popen(['nice', *call], stdin=subprocess.DEVNULL, stdout=text, stderr=text, **LETS_GDB_IN) as process:
         while process.poll() is None:
@@ -137,7 +146,7 @@ def run(given, call, log, clock):
             if taken > given.most:  # before the whole computer suffers from it
                 process.send_signal(signal.SIGSTOP)
                 wrong += [f'it took {taken} MB, it is in', *where(process)]
-            if wrong or given.stop.is_set():
+            if wrong or given.stop.is_set() or now > ends:
                 process.kill()
                 break
     return process.returncode, wrong
@@ -172,24 +181,28 @@ def play(given, game, items, enemies):
     device = device if dice.random() < 0.5 and '--turn' not in device else ['--touch', glass(dice, screen), *device]
     has_controller = '--touch' not in device or dice.random() < 0.2  # it takes the buttons off the glass
     lantern = dice.choice(('', '', '', '[Preferences]\r\nLantern="0"\r\n'))
-    (folder / 'saves/options.ini').write_text(options(quality, dice.choice((0, 5, 10))) + lantern)
+    behind = 'Camera="1"\r\n' if given.behind or (floor + seed) % 3 == 0 else ''  # it follows [Display]
+    (folder / 'saves/options.ini').write_text(options(quality, dice.choice((0, 5, 10))) + behind + lantern)
     log, clock = folder / 'log.txt', random.Random()  # not the dice of the game: every time the pictures come at other moments
     began, played, starts, wrong = time.monotonic(), 0, 0, []
-    while played < steps - FIRST and not wrong and not given.stop.is_set():  # "Quit to desktop" ends the program, and the player comes back
+    ends = began + given.longest * 60
+    while played < steps - FIRST and not wrong and not given.stop.is_set() and time.monotonic() < ends:  # "Quit to desktop" ends the program, and the player comes back
         lifts = grips(dice, steps - played)
         (folder / 'saves/nova-stage.txt').write_text(commands(dice, floor, steps - played, items, enemies, seed % 4 != 0, lifts, day))
         presses = buttons(dice, steps - played, lifts)
         how = ['--input', presses] if has_controller else ['--fingers', fingers(dice, steps - played, presses, screen, '--turn' in device)]
+        how += ['--sticks', sticks(dice, steps - played)] if has_controller and behind else []
         call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(folder / 'saves'), '--hidden', '--every-picture',
                 '--seed', str(seed + starts), '--screen', screen, *device, '--steps', str(steps - played), *how, str(given.data)]
         with (folder / 'commands.txt').open('a') as text:
             text.write(' '.join(call) + '\n')
         shutil.copy(folder / 'saves/nova-stage.txt', folder / f'stage-{starts}.txt')
         before = log.stat().st_size if log.exists() else 0
-        code, wrong = run(given, call, log, clock)
+        code, wrong = run(given, call, log, clock, ends)
+        is_over = code == -signal.SIGKILL and time.monotonic() > ends  # as far as it came it was right
         lines = log.read_bytes()[before:].decode(errors='replace').splitlines()
         alive = [int(line.split()[1]) for line in lines if line.startswith('[stage] ')]
-        if code and not wrong and not given.stop.is_set():
+        if code and not wrong and not given.stop.is_set() and not is_over:
             wrong = [f'it ended with {code} after step {alive[-1] if alive else 0}', *last_words(lines)]
         elif max(alive, default=0) < 2:  # in the first one it hears which day it is
             wrong = wrong or ['it did not get to the first step']
@@ -197,8 +210,9 @@ def play(given, game, items, enemies):
     # Some of them do no harm that anybody would see. But behind a harmless one he stood outside the walls, so none may stay
     errors = script_errors(log.read_text(errors='replace').splitlines())
     wrong = [*wrong, *(line for error in errors[:4] for line in error[:6])]
-    how = ' '.join([f'quality {quality}', screen, f'day {day}', *device, *([] if has_controller else ['fingers']), *(['no lantern'] if lantern else [])])
-    return f'floor {floor}, seed {seed}, {how}: {played} steps, {starts} starts, {time.monotonic() - began:.0f} s', wrong, [error[0] for error in errors]
+    how = ' '.join([f'quality {quality}', screen, f'day {day}', *device, *([] if has_controller else ['fingers']), *(['no lantern'] if lantern else []), *(['behind him'] if behind else [])])
+    far = f'{played} steps' if played >= steps - FIRST or wrong or time.monotonic() < ends else f'its time was up after {played} of {steps} steps'
+    return f'floor {floor}, seed {seed}, {how}: {far}, {starts} starts, {time.monotonic() - began:.0f} s', wrong, [error[0] for error in errors]
 
 
 def main():
@@ -210,8 +224,10 @@ def main():
     parser.add_argument('--quality', default='', help='1 smallest to 4 best, or some of them by turns, such as 1,4. Otherwise another one in every game')
     parser.add_argument('--screens', default='', help=f'sizes of the window by turns, such as 2400x1080,1024x1024. Otherwise one of {", ".join(SCREENS)}')
     parser.add_argument('--days', default='', metavar='MONTH-DAY-HOUR-MINUTE', help=f'by turns, such as 12-31-23-59.7,1-1. Otherwise {", ".join(DAYS)}')
+    parser.add_argument('--behind', action='store_true', help='all games with the camera behind Link, and not only one of three')
     parser.add_argument('--patience', type=int, default=30, metavar='SECONDS', help='after which a program without a word hangs. One with the sanitizers needs more')
     parser.add_argument('--most', type=int, default=3000, metavar='MB', help='of memory. A game that takes more is ended. One with the sanitizers needs more')
+    parser.add_argument('--longest', type=float, default=float('inf'), metavar='MINUTES', help='of real time for each game. Then it ends, and counts as far as it came')
     parser.add_argument('--jobs', type=int, default=max(2, (os.cpu_count() or 4) // 2), help='games at once')
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--program', type=Path)

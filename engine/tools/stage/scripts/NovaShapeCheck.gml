@@ -5,7 +5,7 @@
 
 function NovaShape_Check() {
     NovaUI_Init();
-    global.NovaChecks = {count: 0, wrong: 0, places: ""};
+    global.NovaChecks = {count: 0, wrong: 0, places: "", covered: 0, hidden: 0};
     with (oRender) {
         var sizes = NovaTouch_There() ? [1, 0.8, 1.3, 1.5] : [1];
         NovaTouch_SetUse(NovaTouchUse.Play);
@@ -18,6 +18,8 @@ function NovaShape_Check() {
     }
     show_debug_message("[places]" + global.NovaChecks.places);
     show_debug_message("[shape] " + string(global.NovaChecks.count) + " rules, " + string(global.NovaChecks.wrong) + " wrong");
+    if (global.NovaChecks.covered > 0) show_debug_message("[shape] hearts have no room beside the buttons in " + string(global.NovaChecks.covered) + " sizes of these");
+    if (global.NovaChecks.hidden > 0) show_debug_message("[shape] item or counters lie under a button that nobody has moved, " + string(global.NovaChecks.hidden) + " times");
 }
 
 function NovaShape_CheckWith(size, check) {
@@ -32,12 +34,13 @@ function NovaShape_CheckWith(size, check) {
     if (layout.touch && global.NovaChecks.wrong > wrong) show_debug_message("[check] All of these with buttons of " + string(round(100 * size)) + " %");
 }
 
-// Those that are there now. A round one has nothing in its corners
-function NovaShape_Buttons(layout) {
+// Those that are there now. A round one has nothing in its corners. One that the player has moved lies on whatever they have put it on, and all others stay free. Or all of them (`with_moved`),
+// or what one sees of all of them while nobody touches them (`at_rest`)
+function NovaShape_Buttons(layout, with_moved = false, at_rest = false) {
     var places = [];
     if (NovaTouch_There()) for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
-        if (NovaTouch_IsAway(button) || (button == NovaTouch.Status && layout.sides != 0)) continue;
-        var place = NovaTouch_Place(button);
+        if (NovaTouch_IsAway(button) || (!with_moved && NovaTouch_IsMoved(button)) || (button == NovaTouch.Status && layout.sides != 0)) continue;
+        var place = at_rest ? NovaTouch_Seen(button, NovaTouchUse.Play) : NovaTouch_Place(button);
         if (place == undefined) continue;
         var corner = button <= NovaTouch.Y || button == NovaTouch.Pad ? place[2] * 0.12 : 0;
         array_push(places, [place[0] + corner, place[1] + corner, place[2] - 2 * corner, place[3] - 2 * corner]);
@@ -81,12 +84,20 @@ function NovaShape_CheckStatus(shape) {
     NovaUI_End();
     shape.status = [NovaShape_Pixels([first, share.top, counters - first - 9, share.raised ? 27 : 46], left, top, scale),
         NovaShape_Pixels([counters, (share.raised ? NovaStatusMiddle : 18) - 8, share.wide, share.folded ? 33 : 16], left, top, scale)];
+    // Hearts lie on none of all buttons as long as five of them, and so four rows, have room anywhere beside each other, with room for the rest on one side
+    var wide = 5 * (layout.stage_width / scale < 300 ? 8.6 : 9.8), buttons = shape.buttons;
+    if (share.raised || !NovaTouch_IsMoved() || NovaShape_HasRow(shape, wide)) buttons = NovaShape_Buttons(layout, true);
+    else if (NovaShape_HasRow(shape, wide, true)) buttons = NovaShape_Buttons(layout, true, true);
+    else global.NovaChecks.covered++;
     for (var hearts = 3; hearts <= 16; hearts++) {
+        NovaUI_Begin(left, top, scale);
+        share = NovaStatus_Share(layout, scale, hearts);
+        NovaUI_End();
         var rows = ceil(hearts / share.columns), across = min(hearts, share.columns) * share.step, high = rows * share.step;
-        var box = NovaShape_Pixels([share.edge - across, share.raised ? NovaStatusMiddle - high / 2 : 12, across, high], left, top, scale), what = string(hearts) + " hearts";
+        var box = NovaShape_Pixels([NovaStatus_HeartsLeft(share, hearts), share.raised ? NovaStatusMiddle - high / 2 : 12, across, high], left, top, scale), what = string(hearts) + " hearts";
         NovaShape_CheckIn(what, box, shape);
         NovaShape_CheckFree(what + " and the counters", box, shape.status);
-        NovaShape_CheckFree(what + " and the buttons", box, shape.buttons);
+        NovaShape_CheckFree(what + " and the buttons", box, buttons);
         if (share.raised) NovaShape_CheckFree(what + " and the picture", box, [shape.picture]);
         if (hearts == 16) array_push(shape.status, box);
     }
@@ -96,9 +107,30 @@ function NovaShape_CheckStatus(shape) {
     for (var i = 0; i < 2; i++) {
         var what = i == 0 ? "the item in hand" : "the counters";
         NovaShape_CheckIn(what, shape.status[i], shape);
-        NovaShape_CheckFree(what + " and the buttons", shape.status[i], shape.buttons);
+        // When buttons have been moved, the hearts have the first choice
+        if (NovaTouch_IsMoved() && NovaUI_Room(shape.status[i], shape.buttons) < -1) global.NovaChecks.hidden++;
+        else NovaShape_CheckFree(what + " and the buttons", shape.status[i], shape.buttons);
         if (share.raised) NovaShape_CheckFree(what + " and the picture", shape.status[i], [shape.picture]);
     }
+}
+
+// Whether so many units beside each other are free somewhere in the row of hearts and counters, with a little air beside each button. A button has more than one place, and
+// nothing moves when a page or a message comes
+function NovaShape_HasRow(shape, wide, at_rest = false) {
+    var layout = shape.layout, scale = shape.scale, till = layout.stage_width / scale - NovaStatusLeft, rest = NovaStatus_Wide(true) + 8, taken = [];
+    for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
+        if (button == NovaTouch.Status && layout.sides != 0) continue;
+        for (var use = NovaTouchUse.Page; use <= NovaTouchUse.Play; use++) {
+            var place = at_rest ? NovaTouch_Seen(button, use) : NovaTouch_Place(button, use);
+            if (place != undefined) array_push(taken, place);
+        }
+    }
+    for (var x = NovaStatusLeft; x + wide <= till; x++) {
+        if (x - rest < NovaStatusLeft && x + wide + rest > till) continue;
+        var box = NovaShape_Pixels([x, 10, wide, NovaStatusTall - 10], layout.stage_left, layout.stage_top, scale);
+        if (NovaUI_Room([box[0] - 4 * scale, box[1], box[2] + 8 * scale, box[3]], taken) >= 0) return true;
+    }
+    return false;
 }
 
 // Those that stand there by themselves, and those that somebody asks for
@@ -129,7 +161,7 @@ function NovaShape_CheckCorner(shape) {
     for (var i = 0; i < 2; i++) {
         Sides.lies_low = i == 1;
         if (i == 1 && layout.low == undefined) break;
-        NovaUI_Begin(layout.stage_left, layout.stage_top, shape.scale);
+        NovaUI_BeginWorld(layout.stage_left, layout.stage_top, shape.scale);
         var corner = NovaPrompt_Corner(layout, shape.scale), size = NovaHint_StripSize([{binding: NovaBinding("hud"), label: "Status"}]);
         NovaUI_End();
         var box = NovaShape_Pixels([corner[0] - size[0], corner[1] - size[1] / 2, size[0], size[1]], layout.stage_left, layout.stage_top, shape.scale), what = "a hint" + (i == 1 ? " beside the low panels" : "");

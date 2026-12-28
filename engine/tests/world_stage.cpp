@@ -166,7 +166,8 @@ bool run(const std::string& reference, const std::string& saves, const Case& wan
     clock.start(0);
     if (!wanted.presses.empty()) input.controllers.add_script(wanted.presses);
     input.start(false);
-    const auto engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, options);
+    Languages languages;
+    const auto engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, languages, options);
     if (!drawing.start(engine->game, blind::find, error, false)) {
         printf("the drawing does not start: %s\n", error.c_str());
         return false;

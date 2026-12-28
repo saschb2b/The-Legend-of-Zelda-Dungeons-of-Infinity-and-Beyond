@@ -3,10 +3,12 @@
 //   - What all corners of a face have in common gets to its pixels a hair smaller or greater. Whoever takes it there for a whole number is wrong on some of them.
 //   - Nobody says what the root of a number below 0 is, where a way without a length leads, or where a place lies between two ends that are the same.
 // So everything here is drawn four times: as it is, with all those numbers a hair smaller and greater, and with a mark on every pixel that has such a sum (shader_sums.h).
+// And blocks are drawn once more, because nobody shall see which of them can be pushed. All of it holds for the shaders of the view from behind Link as well.
 //
 //   test_view_sums
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <string>
@@ -21,6 +23,8 @@
 #include "view/roofs.h"
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
+#include "view/solids.h"
+#include "view/thing_shapes.h"
 #include "view/wall_courses.h"
 #include "view/wall_stones.h"
 
@@ -64,7 +68,8 @@ void put_matter(Graphics& graphics) {
     for (const Surface& surface : kSurfaces) {
         for (const float value : {surface.gloss, surface.sharp, surface.metal, surface.bump}) *to++ = value;
         to = std::copy(std::begin(surface.grain), std::end(surface.grain), to);
-        *last++ = surface.gloss * std::min(8 - 8 * surface.sharp, 1.0f) / 4;
+        if (surface.small > 0) to[-1] = -surface.small;
+        *last++ = surface.gloss * std::min(8 - 8 * surface.sharp, 1.0f) / 4 + std::round(100 * surface.small);
         *last++ = 3 + 110 * surface.sharp * surface.sharp * surface.sharp;
         for (const float value : {0.7f, 1.0f, 1.1f, 0.3f}) *next++ = value;
     }
@@ -96,6 +101,10 @@ void put_room(Graphics& graphics, const Room& room, const ShaderSet& shaders, co
     put(graphics, "Wet", {0, 0.17f, 0, open});
     put(graphics, "Growth", {0.5f, 0.7f, 0.3f, 0.6f});
     put(graphics, "OnFloor", {0, 0, 1.0f / kWide, 1.0f / kTall});
+    if (shaders.is_around()) {
+        put(graphics, "Sides", 1.0f);
+        put(graphics, "Vault", {0, 0, 0, room.dark || room.day == 0 ? 1.0f : 0.0f});
+    }
     // The lamp hangs right over the middle of a pixel, or lies in it.
     float places[4 * 8] = {}, colours[4 * 8] = {}, patches[4 * 12] = {}, hues[3 * 12] = {};
     const float x = kEach * 15 + 1.5f, y = kEach * 9 + 1.5f;
@@ -107,7 +116,7 @@ void put_room(Graphics& graphics, const Room& room, const ShaderSet& shaders, co
         patches[0] = x, patches[1] = y, patches[2] = 0.01f;
         hues[0] = hues[1] = hues[2] = 2.2f;
         put(graphics, "Everywhere", {0.04f, 0.04f, 0.04f});
-        put(graphics, "FromFires", {0.35f, 0});
+        put(graphics, "FromFires", {0.35f, 0, 1});
     }
     put(graphics, "LampAt", places);
     put(graphics, "LampColour", colours);
@@ -149,13 +158,13 @@ struct Scene {
     size_t rooms = std::size(kRooms);  // so many of them
 };
 
-void test_scene(Graphics& graphics, const ShaderSet& shaders, const Copies& copies, const Scene& scene, const Room& room, const Textures& textures) {
+std::vector<Corner> corners_of(const Faces& faces) {
     std::vector<Corner> corners;
     for (int row = 0; row < kDown; row++) {
         const auto& way = kWays[static_cast<size_t>(row) % std::size(kWays)];
         const uint8_t open = kOpen[static_cast<size_t>(row) / std::size(kWays)];
         for (int column = 0; column < kAcross; column++) {
-            const Face face = scene.faces(column);
+            const Face face = faces(column);
             const auto part = [](float value) { return static_cast<uint32_t>(128 + 127 * value + 0.5f); };
             const uint32_t colour = part(way[0]) | part(way[1]) << 8 | static_cast<uint32_t>(open) << 16 | static_cast<uint32_t>(face.last) << 24;
             for (const auto& [x, y] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 1}}) {
@@ -163,21 +172,47 @@ void test_scene(Graphics& graphics, const ShaderSet& shaders, const Copies& copi
             }
         }
     }
-    const int mesh = graphics.add_mesh(corners.data(), corners.size() / 4);
-    const auto draw = [&](int shader) {
-        graphics.set_target(textures.target);
-        graphics.clear(0);
-        graphics.set_view(0, 0, kWide, kTall, {0, 0, kWide, kTall});
-        graphics.set_shader(shader);
-        put_room(graphics, room, shaders, textures);
-        for (const auto& [name, value] : scene.values) put(graphics, name, {value[0], value[1], value[2], value[3]});
-        graphics.draw_mesh(mesh, 0, static_cast<uint32_t>(corners.size() / 4), textures.canvas);
-        graphics.set_shader(-1);
-        graphics.reset_target();
-        std::vector<uint8_t> seen(static_cast<size_t>(kWide * kTall * 4));
-        graphics.read(textures.target, {0, 0, kWide, kTall}, seen.data());
-        return seen;
-    };
+    return corners;
+}
+
+using Seen = std::vector<uint8_t>;
+
+// The part of the room that is seen
+struct Part {
+    float left = 0, top = 0, wide = kWide, tall = kTall;
+};
+
+Seen draw(Graphics& graphics, const ShaderSet& shaders, int shader, const std::vector<Corner>& corners, const Values& values, const Room& room, const Textures& textures, const Part& part = {}) {
+    const auto faces = static_cast<uint32_t>(corners.size() / 4);
+    const int mesh = graphics.add_mesh(corners.data(), faces);
+    graphics.set_target(textures.target);
+    graphics.clear(0);
+    graphics.set_view(part.left, part.top, part.wide, part.tall, {0, 0, kWide, kTall});
+    graphics.set_shader(shader);
+    put_room(graphics, room, shaders, textures);
+    for (const auto& [name, value] : values) put(graphics, name, {value[0], value[1], value[2], value[3]});
+    graphics.draw_mesh(mesh, 0, faces, textures.canvas);
+    graphics.set_shader(-1);
+    graphics.reset_target();
+    Seen seen(static_cast<size_t>(kWide * kTall * 4));
+    graphics.read(textures.target, {0, 0, kWide, kTall}, seen.data());
+    graphics.remove_block(mesh);
+    return seen;
+}
+
+std::string where(const ShaderSet& shaders, const Room& room) {
+    return "in quality " + std::to_string(static_cast<int>(shaders.quality()) + 1) + (shaders.is_around() ? " behind Link " : " ") + room.name + ", ";
+}
+
+int how_far(const uint8_t* one, const uint8_t* other) {
+    int far = 0;
+    for (int i = 0; i < 3; i++) far = std::max(far, std::abs(one[i] - other[i]));
+    return far;
+}
+
+void test_scene(Graphics& graphics, const ShaderSet& shaders, const Copies& copies, const Scene& scene, const Room& room, const Textures& textures) {
+    const std::vector<Corner> corners = corners_of(scene.faces);
+    const auto seen_by = [&](int shader) { return draw(graphics, shaders, shader, corners, scene.values, room, textures); };
     // The faces for which more than half of the pixels say yes
     const auto find = [&](const std::vector<uint8_t>& seen, int most, auto&& is_wrong) {
         std::string found;
@@ -193,20 +228,52 @@ void test_scene(Graphics& graphics, const ShaderSet& shaders, const Copies& copi
         }
         return all ? std::to_string(all) + " faces:" + found : std::string();
     };
-    const std::string name = "in quality " + std::to_string(static_cast<int>(shaders.quality()) + 1) + " " + room.name + ", " + scene.name;
-    const std::vector<uint8_t> first = draw(copies.as_it_is);
+    const std::string name = where(shaders, room) + scene.name;
+    const Seen first = seen_by(copies.as_it_is);
     check(room.day == 0 || std::any_of(first.begin(), first.end(), [](uint8_t part) { return part > 40 && part < 250; }), name + ": something is seen");
     for (const auto& [shader, how] : {std::pair{copies.less, "smaller"}, {copies.more, "greater"}}) {
-        const std::string other = find(draw(shader), kFace * kFace / 2, [&](const uint8_t* pixel, size_t at) {
-            int far = 0;
-            for (size_t i = 0; i < 3; i++) far = std::max(far, std::abs(pixel[i] - first[at + i]));
-            return far > 6;
-        });
+        const std::string other = find(seen_by(shader), kFace * kFace / 2, [&](const uint8_t* pixel, size_t at) { return how_far(pixel, &first[at]) > 6; });
         check(other.empty(), name + ": what the corners send is a hair " + how + ", and that changes " + other);
     }
-    const std::string open = find(draw(copies.marked), 0, [](const uint8_t* pixel, size_t) { return pixel[0] > 200 && pixel[1] < 3 && pixel[2] > 200; });
+    const std::string open = find(seen_by(copies.marked), 0, [](const uint8_t* pixel, size_t) { return pixel[0] > 200 && pixel[1] < 3 && pixel[2] > 200; });
     check(open.empty(), name + ": a sum has no result that OpenGL promises, for " + open);
-    graphics.remove_block(mesh);
+}
+
+// Most blocks are scenery, on a grid of 8 pixels. One that can be pushed is a thing, whose corners begin at 0.
+std::vector<Corner> block_at(double x, double y) {
+    ShapeFaces shape;
+    SolidPlace place;
+    place.x = x, place.y = y, place.rows = 16;
+    add_shape(ThingShape::kBlock, place, kFineShapes, shape);
+    for (size_t at = 0; at + 4 <= shape.seen.size(); at += 4) std::swap(shape.seen[at + 2], shape.seen[at + 3]);  // around the face
+    return std::move(shape.seen);
+}
+
+void test_blocks(Graphics& graphics, const ShaderSet& shaders, const Room& room, const Textures& textures) {
+    const std::string name = where(shaders, room);
+    const auto seen_at = [&](const std::vector<Corner>& corners, float left, float top, const Part& part) {
+        return draw(graphics, shaders, shaders[ShaderSet::kBody], corners, {{"Stands", {left, top, 0, 0}}}, room, textures, part);
+    };
+    const auto farthest = [](const Seen& one, const Seen& other) {
+        int far = 0;
+        for (size_t at = 0; at < one.size(); at += 4) far = std::max(far, how_far(&one[at], &other[at]));
+        return far;
+    };
+    const std::vector<Corner> loose = block_at(0, 0);
+    constexpr int kUnseen = 4;  // so far apart both may be, because wet stone makes much of a hair in a slope. With marks at another place it is 15 and more
+    // Beside the lamp, five times as large as in the game
+    const auto around = [](float left, float foot) { return Part{left - 4, foot - 16, kWide / 5.0f, kTall / 5.0f}; };
+    Seen first;
+    for (const auto& [left, foot] : {std::pair{64.0f, 32.0f}, {72.0f, 32.0f}, {64.0f, 40.0f}, {72.0f, 40.0f}}) {
+        const Seen fixed = seen_at(block_at(static_cast<double>(left), static_cast<double>(foot)), 0, 0, around(left, foot));
+        const int other = farthest(fixed, seen_at(loose, left, foot, around(left, foot)));
+        check(other <= kUnseen, name + "nobody sees which block can be pushed, but by " + std::to_string(other) + " at " + std::to_string(static_cast<int>(left)) + ", " + std::to_string(static_cast<int>(foot)));
+        if (first.empty()) first = fixed;
+    }
+    // A lamp would shine on it from another side then.
+    if (room.lamp_high >= 0) return;
+    const int slid = farthest(first, seen_at(loose, 67, 32, around(67, 32)));
+    check(slid <= kUnseen, name + "the marks of a block go with it when somebody pushes it: " + std::to_string(slid));
 }
 
 // Scenery and things of every matter, in one colour each, on the canvas and from the picture, and those that are special (Modeller::kSpecial).
@@ -232,8 +299,9 @@ std::vector<Scene> scenes_of_walls() {
     };
     const auto of_stone = [](float add, float high) {
         return [add, high](int column) {
-            constexpr uint8_t kStones[] = {255, 230, 200, 160, 140, static_cast<uint8_t>(WallCourses::kOnEdge * 255 + 0.5), 60, 20};
-            return Face{WallCourses::kPlain + add + 0.5f + static_cast<float>(column % 8), 1.25f, high, kStones[column / 8 % 8]};
+            // Each of the eight colours of a wall's stone in full light, as its pale edge, in half and in hardly any light
+            constexpr uint8_t kStones[] = {255, static_cast<uint8_t>(WallCourses::kOnEdge * 255 + 0.5), 160, 20};
+            return Face{WallCourses::kPlain + add + 0.5f + static_cast<float>(column % 8), 1.25f, high, kStones[column / 8]};
         };
     };
     const float inside = WallStones::kMargin;
@@ -252,8 +320,9 @@ std::vector<Scene> scenes_of_walls() {
     return scenes;
 }
 
-void test_quality(Graphics& graphics, Quality quality, const Textures& textures) {
+void test_quality(Graphics& graphics, Quality quality, bool around, const Textures& textures) {
     ShaderSet shaders(graphics);
+    shaders.go_around(around);
     shaders.choose(quality);
     std::vector<std::string> texts;
     texts.reserve(16);
@@ -264,6 +333,7 @@ void test_quality(Graphics& graphics, Quality quality, const Textures& textures)
             for (size_t room = 0; room < scene.rooms; room++) test_scene(graphics, shaders, copies, scene, kRooms[room], textures);
         }
     }
+    for (const Room& room : kRooms) test_blocks(graphics, shaders, room, textures);
 }
 
 }  // namespace
@@ -284,7 +354,9 @@ int main() {
         canvas.width = canvas.height = 4;
         for (int i = 0; i < 16; i++) canvas.rgba.insert(canvas.rgba.end(), {static_cast<uint8_t>(90 + 6 * i), static_cast<uint8_t>(150 - 5 * i), 80, 255});
         const Textures textures{graphics.add_texture(canvas), one({132, 130, 132, 128}), one({0, 0, 0, 0}), one({96, 84, 70, 60}), graphics.add_surface(kWide, kTall)};
-        for (int quality = 0; quality < kQualities; quality++) test_quality(graphics, static_cast<Quality>(quality), textures);
+        for (int quality = 0; quality < kQualities; quality++) {
+            for (const bool around : {false, true}) test_quality(graphics, static_cast<Quality>(quality), around, textures);
+        }
         graphics.stop();
     }
     test::close_context();

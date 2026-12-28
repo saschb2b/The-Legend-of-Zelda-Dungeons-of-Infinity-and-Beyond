@@ -3,8 +3,9 @@
 
 PLACES lists rooms with the place behind their door and those before their things, in pixels from the corner of the room. The game says where one
 bumps into something (`walls`, tools/stage/), this looks for a way that keeps away from it, and then holds the buttons down for as long as that
-takes. Link has to arrive every time. At a machine with a screen that has to open, and close when he goes. Where somebody strolls about, he may
-stand in the way: what went wrong is tried again, at another time, before it counts. --view does it in the HD-2D view.
+takes. Link has to arrive every time. At a machine with a screen that has to open, and close when he goes. Where somebody strolls about he crosses
+that way and does not go along it. Still they may meet, so what went wrong is tried again, at another time, before it counts. --view does it in the
+HD-2D view.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
 """
 import argparse
@@ -26,12 +27,14 @@ WIDE = 32                   # so wide a way has to be everywhere, for two who me
 SLOW = 7                    # seconds that a way may take
 TRIES = 3
 
-# floor, room: the door, and what there is: name, the place before it, which way he looks there, whether a screen opens
+# floor, room: the door, where somebody strolls (left, top, wide, high), and what there is: name, the place before it, which way he looks there, whether a
+# screen opens
 PLACES = {
-    (6, 7): ((256, 452), [
+    (6, 7): ((256, 452), [(111, 271, 288, 12), (169, 125, 178, 8)], [
         ('the claw machine', (62, 416), UP, False), ('the pop machine', (98, 416), UP, False), ('Pitfall', (170, 416), UP, True), ('Zerberk', (196, 416), UP, True),
         ('the plates of the stage', (275, 383), UP, False), ('the manager', (380, 456), UP, False), ('the pinball machines', (84, 119), UP, False), ('the rain of balls', (256, 106), UP, False),
-        ('the race', (390, 150), UP, False), ('the round table', (256, 238), UP, False), ('the machines in the corner', (400, 231), UP, False), ('a small table', (80, 214), UP, False)]),
+        ('the race', (390, 150), UP, False), ('the round table', (136, 246), UP, False), ('the machines in the corner', (400, 231), UP, False), ('a small table', (70, 182), UP, False),
+        ('the tower with the bell', (256, 230), UP, False), ('the cucco to ride', (450, 280), UP, False)]),
 }
 
 
@@ -51,9 +54,9 @@ def play(program, pack, original, folder, commands, buttons, steps, view):
 class Floor:
     """Where the middle of somebody may be."""
 
-    def __init__(self, answer, side=512):
+    def __init__(self, answer, strolls=(), side=512):
         own, walls = re.search(r'walls (\S+):(.*)', answer).groups()
-        self.own, self.side = [round(float(number)) for number in own.split(',')], side
+        self.own, self.strolls, self.side = [round(float(number)) for number in own.split(',')], strolls, side
         solid = [[0] * side for _ in range(side)]
         for wall in walls.split():
             left, top, wide, high = [round(float(number)) for number in wall.split(',')]
@@ -72,8 +75,12 @@ class Floor:
             return False
         return self.sums[y2][x2] - self.sums[y1][x2] - self.sums[y2][x1] + self.sums[y1][x1] == 0
 
+    def is_walked(self, x, y):
+        left, top, wide, high = self.own
+        return any(x + left < s_left + s_wide and x + left + wide > s_left and y + top < s_top + s_high and y + top + high > s_top for s_left, s_top, s_wide, s_high in self.strolls)
+
     def find_way(self, start, end, more=0):
-        """Which way for how many steps. It would rather keep away from everything, and rarely turn."""
+        """Which way for how many steps. It would rather keep away from everything and everybody, and rarely turn."""
         goal = min(((abs(x - end[0]) + abs(y - end[1]), x, y) for x in range(start[0] % GRID, self.side, GRID) for y in range(start[1] % GRID, self.side, GRID)
                     if self.is_free(x, y)), default=None)
         if goal is None or goal[0] > 14:
@@ -97,7 +104,7 @@ class Floor:
                 if (there, turned) in far or not self.is_free(*there, 0 if before_it or at == start else more):
                     continue
                 close = sum(not self.is_free(*there, near) for near in (2, 4, 7))
-                heapq.heappush(heap, (cost + 1 + close * 0.8 + 4 * (way not in (0, turned)), there, turned, (at, way)))
+                heapq.heappush(heap, (cost + 1 + close * 0.8 + 3 * self.is_walked(*there) + 4 * (way not in (0, turned)), there, turned, (at, way)))
         return None
 
 
@@ -150,9 +157,9 @@ def main():
     wrong = []
     with tempfile.TemporaryDirectory() as passing:
         base = Path(given.keep or passing)
-        for (floor, room), (door, places) in PLACES.items():
+        for (floor, room), (door, strolls, places) in PLACES.items():
             begin = ['2 play 0', f'16 floor {floor}', '199 safe', f'200 room {room}', f'206 place {door[0]} {door[1]}']
-            ground = Floor(play(given.program, given.pack, given.original, base / f'{floor}_{room}_walls', begin + ['212 walls'], [], 216, False))
+            ground = Floor(play(given.program, given.pack, given.original, base / f'{floor}_{room}_walls', begin + ['212 walls'], [], 216, False), strolls)
             left = []
             for name, place, looks, opens in places:
                 there = ground.find_way(door, place)

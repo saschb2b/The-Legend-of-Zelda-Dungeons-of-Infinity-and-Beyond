@@ -336,6 +336,29 @@ void try_sides() {
         }
 }
 
+// What is heard from a place beside him: the ear that is away from it hears less, and the other one no more than before.
+void try_places() {
+    constexpr int kFrames = 5000;
+    const std::vector<uint8_t> file = wav_file(tone(441, 22000, 0.5));
+    const auto loudness = [&](double side) {
+        Sounds sounds;
+        sounds.mixer.play(sounds.add(file), 1, true, 1, 0, 1, side);
+        std::vector<float> stereo(2 * kFrames);
+        sounds.mixer.mix(stereo.data(), kFrames);
+        double left = 0, right = 0;
+        for (size_t i = 0; i < stereo.size(); i += 2) left += std::fabs(stereo[i]), right += std::fabs(stereo[i + 1]);
+        return std::pair(left, right);
+    };
+    const auto [left, right] = loudness(0);
+    check(left > 1000 && left == right, "the middle is not in the middle");
+    for (double side : {-1.0, -0.5, 0.25, 1.0}) {
+        const auto [here, there] = loudness(side);
+        near(here / left, side > 0 ? 1 - side : 1, 1e-3, "the left ear");
+        near(there / right, side < 0 ? 1 + side : 1, 1e-3, "the right ear");
+    }
+    check(loudness(-7) == loudness(-1), "further than the side");
+}
+
 // Wherever a stream jumps to, it goes on as if it had come there by itself.
 void try_jumps(const std::vector<uint8_t>& ogg) {
     VorbisFile file;
@@ -440,7 +463,7 @@ std::vector<float> play_anything(uint32_t seed, const std::vector<uint8_t>& ogg)
         switch (dice.below(12)) {
             case 0: case 1: {
                 const int sound = int(dice.below(5));
-                voices.push_back(mixer.play(sound, value(), dice.below(2), value(), value(), value()));
+                voices.push_back(mixer.play(sound, value(), dice.below(2), value(), value(), value(), value()));
                 break;
             }
             case 2: mixer.stop(what); break;
@@ -484,6 +507,7 @@ int main() {
     try_clicks(ogg, "Ogg");
     try_edges();
     try_sides();
+    try_places();
     try_jumps(ogg);
     try_rates(wav, "WAV", 0);
     try_rates(ogg, "Ogg", 0.0088);

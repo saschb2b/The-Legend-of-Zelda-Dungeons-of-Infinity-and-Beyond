@@ -29,9 +29,9 @@ SHAPES = {
 ABOVE = '720x720 480x480 1280x1440 2560x2880 720x1280 240x320 1080x1920 1080x2400 720x1600 1170x2532 2176x1812 2048x1536'.split()
 # On 4:3 and 16:9 everything stands where it stood before there were other shapes, to the pixel.
 PLACES = {
-    '640x480': 'item 28,24,80,92; counters 126,20,264,32; hearts 416,24,196,39; left 10,116,110,356; right 520,116,110,356; hint 466,428,134,36; lower 126,233,388,190; strip 384,428,216,36; upper 126,10,388,190;',
-    '1280x960': 'item 45,39,129,148; counters 202,32,424,51; hearts 920,39,315,63; left 16,186,186,601; right 1078,186,186,601; hint 1020,866,180,54; lower 252,475,776,380; strip 896,865,304,54; upper 252,20,776,380;',
-    '1280x720': 'item 194,29,96,111; counters 312,24,318,39; hearts 850,29,236,47; left 10,135,140,451; right 1130,135,140,451; hint 926,652,134,36; lower 349,359,582,285; strip 844,651,216,36; upper 349,15,582,285;',
+    '640x480': 'item 28,24,80,92; counters 126,20,264,32; hearts 416,24,196,39; left 10,116,110,356; right 520,116,110,356; hint 504,435,96,23; lower 126,233,388,190; strip 380,428,220,36; upper 126,10,388,190;',
+    '1280x960': 'item 45,39,129,148; counters 202,32,424,51; hearts 920,39,315,63; left 16,186,186,601; right 1078,186,186,601; hint 1040,875,160,36; lower 252,475,776,380; strip 890,865,310,54; upper 252,20,776,380;',
+    '1280x720': 'item 194,29,96,111; counters 312,24,318,39; hearts 850,29,236,47; left 10,135,140,451; right 1130,135,140,451; hint 954,657,106,26; lower 349,359,582,285; strip 840,651,220,36; upper 349,15,582,285;',
 }
 PICTURES = {'': (0, 0), ' with square pixels': (1, 0), ' with whole steps': (0, 1)}
 FIRST, EACH = 215, 4  # the step of the first question, when the room is there, and the steps for one

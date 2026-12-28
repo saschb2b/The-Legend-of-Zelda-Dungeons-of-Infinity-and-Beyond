@@ -76,7 +76,8 @@ struct Rooms {
         for (size_t i = 0; i < stands.size(); i++) {
             const Spot &a = stands[i].spot, &b = newest[i].spot;
             is_back = is_back && a.y == b.y && a.z == b.z && a.aside == b.aside && a.foot == b.foot;
-            is_back = is_back && stands[i].touch.y == newest[i].touch.y && stands[i].touch.air == newest[i].touch.air;
+            const Stand::Touch &is = stands[i].touch, &was = newest[i].touch;
+            is_back = is_back && is.y == was.y && is.air == was.air && is.to_come == 0 && is.parted == was.parted && stands[i].in_hands == newest[i].in_hands;
         }
         check(is_back, "after that everything is where the game has it");
         stands.clear();
@@ -128,6 +129,8 @@ void glide(Graphics& graphics) {
     rooms.camera.x = 105.4;
     rooms.camera.y = 2;
     rooms.put(rooms.enemy, 2, 90, 61, {0, -8, -20});
+    rooms.stands.back().touch.air = 6;
+    rooms.stands.back().touch.parted = 0.5;  // his shadows are not so fast (leaps.h)
     rooms.put(rooms.link, 1, 51.25, 79.5, {1, -9, -15});
     rooms.put(rooms.shot, 3, 129.4, 70, {}, 3);
     rooms.put(rooms.chain, 4, 31, 30);
@@ -138,6 +141,8 @@ void glide(Graphics& graphics) {
     rooms.put(rooms.held, 1, 51.25, 79.5, {2, -3, -8});
     rooms.step(1, [&](double early, const std::vector<Stand>& newest) {
         rooms.expect(0, newest, {0, -early, -6 * early}, "an enemy who jumps");
+        const Stand::Touch& touch = rooms.stands[0].touch;
+        check(is_same(touch.air - touch.to_come, 6 - 6 * early) && is_same(touch.parted, 0.5 - 0.5 * early), "and as high above the floor as for his shadows");
         rooms.expect(1, newest, {-1.25 * early, 0.5 * early, 0}, "the player, whatever he looks like");
         rooms.expect(2, newest, {-9.4 * early, 0, -3 * early}, "an arrow");
         rooms.expect(3, newest, {-early, 0, 0}, "the first piece of a chain");
@@ -219,6 +224,31 @@ void jump(Graphics& graphics) {
     });
 }
 
+// Two heroes in one picture, who change places in the order from one step to the next
+void walk_together(Graphics& graphics) {
+    Rooms rooms(graphics);
+    const auto put_hero = [&](int hero, double x, double y) {
+        rooms.put(rooms.link, 10 + hero, x, y);
+        rooms.stands.back().hero = static_cast<int8_t>(hero);
+    };
+    put_hero(0, 50, 80);
+    put_hero(1, 120, 82);
+    rooms.step();
+    rooms.camera.x += 2;
+    put_hero(1, 121.5, 82);
+    put_hero(0, 50, 83);
+    rooms.step(1, [&](double early, const std::vector<Stand>& newest) {
+        rooms.expect(0, newest, {-1.5 * early, 0, 0}, "the second one");
+        rooms.expect(1, newest, {0, -3 * early, 0}, "and the first one");
+        const Between::Way &first = rooms.between.left_for_player(0), &second = rooms.between.left_for_player(1);
+        check(is_same(first.down, 3 * early) && is_same(first.across, 0) && is_same(second.across, 1.5 * early) && is_same(second.down, 0), "each of them has his own way before him");
+    });
+    check(rooms.travelled, "the camera goes with both");
+    put_hero(0, 50, 86);
+    rooms.step();
+    check(!rooms.travelled, "but not where one of them is gone");
+}
+
 // What the player heaves up comes higher over its place on the floor, from behind him to over his head, and so fast that anything else would have jumped. Its
 // shadow stays below it.
 void rise(Graphics& graphics) {
@@ -232,6 +262,7 @@ void rise(Graphics& graphics) {
         pot.spot.y = y;
         pot.spot.foot = pot.touch.y = 70 + air;
         pot.touch.air = air;
+        pot.in_hands = air / 18;
     };
     lift(50, 74, 3, kLevelUpper);
     rooms.step();
@@ -241,6 +272,7 @@ void rise(Graphics& graphics) {
         const Stand &now = rooms.stands[1], &there = newest[1];
         check(is_same(now.spot.foot, there.spot.foot - 15 * early) && is_same(now.touch.air, 18 - 15 * early), "and how high it is over that");
         check(is_same(now.touch.y - now.touch.air, there.touch.y - there.touch.air), "its shadow lies there");
+        check(is_same(now.in_hands, 1 - 15.0 / 18 * early), "and it comes into his hands on the way");
     });
     lift(82, 80, 18, kLevelAboveUpper);
     rooms.step(1, [&](double, const std::vector<Stand>& newest) { rooms.expect(1, newest, {0, 0, 0}, "but it does not glide through half of the room"); });
@@ -361,6 +393,7 @@ int main() {
     graphics.set_window(16, 16);
     glide(graphics);
     jump(graphics);
+    walk_together(graphics);
     rise(graphics);
     shine(graphics);
     fly();

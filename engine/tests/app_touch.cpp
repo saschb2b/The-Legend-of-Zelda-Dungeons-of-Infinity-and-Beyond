@@ -3,6 +3,7 @@
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -50,7 +51,9 @@ struct Rig {
     Window window;
     Screen screen;
     OpenGL gl;
+    Graphics graphics;
     Controls touch;
+    TouchEditor editor{touch};
     TouchPicture picture;
     bool ready = false;
 
@@ -73,6 +76,7 @@ struct Rig {
     }
     ~Rig() {
         picture.stop();
+        graphics.stop();
         screen.stop();
         window.close();
         SDL_setenv("BEYOND_TURN", "", 1);
@@ -89,7 +93,7 @@ struct Rig {
         gl.Scissor(part.x, window.whole_height() - part.y - part.height, part.width, part.height);
         gl.ClearColor(kGame.red / 255.0f, kGame.green / 255.0f, kGame.blue / 255.0f, 1);
         gl.Clear(gl::kColourBuffer);
-        picture.draw(touch, window, time, is_full, true);
+        picture.draw(touch, editor, graphics, window, time, is_full, true);
         return screen.read();
     }
 };
@@ -196,6 +200,108 @@ void check_filled() {
     check(same(corner(12), {0, 0, 0}, 1), "after that it is dark again");
 }
 
+// What X does lies on it: a surface that a script has painted, with something in each of its quarters.
+void check_thing() {
+    Rig rig({900, 400, 1.5f, 40, 0, 30, 20}, "0");
+    if (!rig.ready) return;
+    std::string error;
+    const std::vector<uint8_t> file = make_picture();
+    check(rig.picture.start({file.data(), file.size()}, error), error);
+    check(rig.graphics.start(Window::find_function, error), "for the surface: " + error);
+    const int surface = rig.graphics.add_surface(40, 40);
+    constexpr Colour kQuarters[] = {{250, 0, 0}, {0, 250, 0}, {0, 0, 250}, {240, 240, 240}};
+    rig.graphics.set_target(surface);
+    rig.graphics.clear(0);
+    for (int i = 0; i < 4; i++) {
+        rig.graphics.set_clip({8 + 12 * (i % 2), 8 + 12 * (i / 2), 12, 12});
+        const Colour& one = kQuarters[i];
+        rig.graphics.clear(0xFF000000u | static_cast<uint32_t>(one.blue << 16 | one.green << 8 | one.red));
+    }
+    rig.graphics.reset_target();
+    rig.graphics.suspend();
+
+    const Controls::Shape x = rig.touch.shape(Controls::kX);
+    const float middle_x = x.x + x.width / 2, middle_y = x.y + x.height / 2;
+    const auto draw = [&](double time, bool with_thing) {
+        rig.touch.set_use(Controls::kPlay);
+        if (with_thing) rig.touch.set_thing(Controls::kX, surface);
+        return rig.draw(time);
+    };
+    const auto look = [&](const Pixels& pixels, const std::string& when) {
+        for (int i = 0; i < 4; i++) {
+            const float right = i % 2 ? 0.15f : -0.15f, down = i / 2 ? 0.15f : -0.15f;
+            const Colour is = at(pixels, middle_x + right * x.width, middle_y + down * x.height), &quarter = kQuarters[i];
+            const auto most = [](const Colour& one) { return std::max({one.red, one.green, one.blue}); };
+            const auto stands_out = [&](int own, int one) { return one < 200 || own > most(is) - 40; };
+            check(stands_out(is.red, quarter.red) && stands_out(is.green, quarter.green) && stands_out(is.blue, quarter.blue) && most(is) > 100, when + ", quarter " + std::to_string(i) + ": " + text(is));
+        }
+    };
+    draw(0, false);
+    check(same(at(draw(1, false), middle_x, middle_y), mix(kGame, colour_of(Controls::kX), 0.48f), 6), "at first X has its letter");
+    draw(2, true);
+    const Pixels there = draw(3, true);
+    look(there, "the thing lies on it");
+    // The button around it looks as the others do, and nothing lies beside it.
+    const Colour edge = at(there, middle_x, x.y + 0.09f * x.height), beside = at(there, middle_x, x.y - 0.12f * x.height);
+    check(edge.red < kGame.red - 60 && edge.green < kGame.green - 20, "on a dark disc: " + text(edge));
+    check(same(beside, kGame, 1), "and beside it is the game: " + text(beside));
+    rig.touch.light_up(Controls::kX);
+    draw(4, true);
+    int lit = 0;
+    for (int i = 0; i < 20; i++) lit += !same(at(draw(4.25 + 0.08 * i, true), middle_x, x.y - 0.12f * x.height), kGame, 12);
+    check(lit > 2 && lit < 18, "a light goes out from it: " + std::to_string(lit));
+    check(same(at(draw(8, true), middle_x, x.y - 0.12f * x.height), kGame, 1), "and is gone again");
+
+    rig.touch.down(1, middle_x, middle_y);
+    draw(9, true);
+    look(draw(10, true), "pressed");
+    rig.touch.up(1);
+    draw(11, false);
+    check(same(at(draw(12, false), middle_x, middle_y), mix(kGame, colour_of(Controls::kX), 0.48f), 6), "without it the letter is back");
+    rig.graphics.remove_texture(surface);
+    draw(13, true);
+    const Colour nothing = at(draw(14, true), middle_x, middle_y);
+    check(nothing.red < kGame.red - 60 && nothing.red < 130, "a surface that is gone leaves the disc: " + text(nothing));
+}
+
+// While the player moves them, each has a frame, and what is picked a golden one with a handle.
+void check_editor() {
+    Rig rig({900, 400, 1.5f, 40, 0, 30, 20}, "0");
+    if (!rig.ready) return;
+    std::string error;
+    const std::vector<uint8_t> file = make_picture();
+    check(rig.picture.start({file.data(), file.size()}, error), error);
+    const auto draw = [&](double time) {
+        rig.touch.set_use(Controls::kPlay);
+        return rig.draw(time);
+    };
+    rig.touch.use_shoulders(false);
+    draw(0);
+    const Pixels before = draw(1);
+    rig.editor.start();
+    draw(2);
+    const Pixels framed = draw(3);
+    const auto below = [&](Controls::Control control, float beside) {
+        const Controls::Shape& shape = rig.touch.shape(control);
+        return at(framed, shape.x + shape.width / 2, shape.y + shape.height + beside * 1.5f);
+    };
+    const auto light = [](const Colour& one) { return one.red + one.green + one.blue; };
+    check(light(below(Controls::kStatus, 3)) > light(kGame) + 60, "a light frame below STATUS: " + text(below(Controls::kStatus, 3)));
+    check(light(below(Controls::kStatus, 12)) == light(kGame), "and nothing further down");
+    const Controls::Shape bag = rig.touch.shape(Controls::kStart);
+    rig.editor.down(1, bag.x + bag.width / 2, bag.y + bag.height / 2);
+    rig.editor.up(1);
+    const Pixels picked = draw(4);
+    const Colour gold = at(picked, bag.x + bag.width / 2, bag.y + bag.height + 5 * 1.5f);
+    check(gold.red > 200 && gold.green > 160 && gold.blue < 140, "a golden one around what is picked: " + text(gold));
+    const Controls::Shape handle = rig.editor.handle();
+    const Colour disc = at(picked, handle.x + handle.width / 2, handle.y + handle.height / 2 - 7 * 1.5f);
+    check(disc.red > 200 && disc.blue < 140, "with a handle: " + text(disc));
+    rig.editor.stop();
+    draw(5);
+    check(draw(6).rgba == before.rgba, "afterwards all is as it was");
+}
+
 void check_broken() {
     Rig rig({640, 480, 1, 0, 0, 0, 0}, "0");
     if (!rig.ready) return;
@@ -224,6 +330,8 @@ int main(int, char**) {
     check_picture({360, 640, 1, 0, 20, 0, 20}, "0");
     check_picture({540, 960, 1.5f, 0, 0, 0, 0}, "0");
     check_filled();
+    check_thing();
+    check_editor();
     check_broken();
     SDL_Quit();
     return result();

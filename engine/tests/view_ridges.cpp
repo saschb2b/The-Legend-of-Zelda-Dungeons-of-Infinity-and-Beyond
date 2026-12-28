@@ -1,5 +1,5 @@
 // The tops of walls that stand between two floors (wall_ridges.h), in a hall of every kind of dungeon: they are closed, and what closes them lies in
-// the middle. And the crowns of low ones.
+// the middle, or plain stone where stones are laid smoothly. And the crowns of low ones.
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -19,6 +19,8 @@ constexpr double kHigh = static_cast<double>(kWallHeight);
 
 // Whether the walls of a kind have such tops: caves and mines are of rock.
 bool has_ridges(int kind) { return wall_style(kind, WallPart::kUpper).count > 0 && !is_crag(kind); }
+// Whether nothing rises over the crowns. No floor of the castle has a bar between two of them, and in the middle of a thick wall lies nothing where no line goes around the room.
+bool is_level(int kind, bool thick) { return has_plain_tops(kind) || (thick ? !has_outer_line(kind) : kind == 0 || kind == 11 || kind == kLastWalls); }
 
 // How high the highest thing is that stands on the upper floor there
 double highest_at(const Relief& relief, double x, double y) {
@@ -60,11 +62,11 @@ Profile across(const Relief& relief, const InnerWall& wall, double y) {
 }
 
 void test_tops() {
-    constexpr double kRises = 2.5, kMost = 6.5, kEven = 0.1;
-    struct Wall { InnerWall wall; const char* name; };
+    constexpr double kRises = 2.5, kMost = 6.5, kEven = 0.1, kCrown = 1.2, kHeads = 1.8;  // the last: so much a crown may stand out, and the heads of rocks
+    struct Wall { InnerWall wall; const char* name; bool is_thick; };
     for (int kind = 0; kind < kWallKinds; kind++) {
         if (!has_ridges(kind)) continue;
-        for (const Wall& one : {Wall{{6, 12, InnerWall::kNorth}, "a wall between two floors"}, Wall{{9, 12, InnerWall::kNorth}, "a thick one"}, Wall{{12, 12, InnerWall::kNowhere}, "a block in the middle of a hall"}}) {
+        for (const Wall& one : {Wall{{6, 12, InnerWall::kNorth}, "a wall between two floors", false}, Wall{{9, 12, InnerWall::kNorth}, "a thick one", true}, Wall{{12, 12, InnerWall::kNowhere}, "a block in the middle of a hall", true}}) {
             Room room = make_hall(kind, false);
             add_wall(room, kind, one.wall);
             const BuiltHall built(room);
@@ -72,6 +74,10 @@ void test_tops() {
             for (const double part : {0.45, 0.55, 0.65}) {
                 const Profile top = across(built.relief, one.wall, (one.wall.top() + one.wall.tall * part) * kTile + 0.4);
                 check(top.lowest > kHigh - kEven, name + ": it is closed, its lowest place is " + std::to_string(top.lowest) + " high");
+                if (is_level(kind, one.is_thick)) {
+                    check(top.middle > kHigh && top.highest < kHigh + (kind == 10 ? kHeads : kCrown), name + ": its middle is level with its crowns, at " + std::to_string(top.middle) + ", and nothing rises over " + std::to_string(top.highest));
+                    continue;
+                }
                 check(top.middle > kHigh + kRises && top.highest < kHigh + kMost, name + ": its middle rises over its crowns, to " + std::to_string(top.middle) + " and at most " + std::to_string(top.highest));
             }
         }
@@ -99,6 +105,47 @@ void test_rims() {
         const std::string found = "kind " + std::to_string(kind) + ": the northern edge of a top is " + std::to_string(lowest) + " to " + std::to_string(highest) + " high";
         check(lowest > kHigh + kLedge - kEven && highest < kHigh + kLedge + kEven, found);
         check(highest_at(built.relief, east + kOutside, y) < kHigh, "kind " + std::to_string(kind) + ": and ends with it");
+    }
+}
+
+// So it is where a wall comes out of the corner of a wider one, whose level row reaches further to the south. There it goes on up to the outer side of that.
+void test_long_rims() {
+    constexpr double kAlong = 1, kOnIt = 0.8, kLedge = 1, kEven = 0.05, kOutside = 4, kBroken = 1.5;
+    constexpr InnerWall kCorner{12, kHallSize - InnerWall::kInside, InnerWall::kWest}, kWall{20, 2 * kHallWall, InnerWall::kWest};
+    for (int kind = 0; kind < kWallKinds; kind++) {
+        if (!has_ridges(kind)) continue;
+        Room room = make_hall(kind, false);
+        add_wall(room, kind, kWall);
+        add_wall(room, kind, kCorner);
+        const BuiltHall built(room);
+        const WallLedge ledge = wall_ledge(kind, Walls::kAside);
+        const int row = kWall.top() + kHallWall, first = kCorner.left() + kCorner.wide - kHallWall, last = kWall.left() + kWall.wide - kHallWall;
+        const double west = first * kTile + Walls::kCut + kBroken, east = (kWall.left() + kWall.wide) * kTile - ledge.from, y = row * kTile + kOnIt;
+        double lowest = 1000, highest = 0;
+        for (double x = west + 0.1; x < east - 3 * kAlong; x += kAlong) {
+            const double here = highest_at(built.relief, x, y);
+            lowest = std::min(lowest, here);
+            highest = std::max(highest, here);
+        }
+        const std::string name = "kind " + std::to_string(kind) + ": ";
+        check(lowest > kHigh + kLedge - kEven && highest < kHigh + kLedge + kEven, name + "the edge that goes on over a corner is " + std::to_string(lowest) + " to " + std::to_string(highest) + " high");
+        check(highest_at(built.relief, first * kTile - kOutside, y) < kHigh / 2, name + "and what lies beside that is low");
+        // What closes the top behind it lies a little lower, and one looks at it from the south.
+        if (ledge.course || (has_outer_line(kind) && !has_plain_tops(kind))) continue;
+        const Walls& walls = *built.relief.walls;
+        const int beside = static_cast<int>(-walls.x() / kTile), above = static_cast<int>(-walls.y() / kTile);  // They have some tiles more around the room.
+        WallRidges ridges;
+        ridges.find(walls, kind);
+        double under = 1000;
+        for (int column = first; column < last; column++) {
+            double edge = 0, begins = 1000, ends = 0;
+            for (const WallRidges::Face& face : ridges.faces(column + beside, row + above)) {
+                if (face.sort == WallRidges::kFilling) begins = std::min(begins, face.at[0].y), ends = std::max(ends, face.at[3].y);
+                else edge = std::max(edge, face.at[3].y);
+            }
+            under = std::min({under, edge - begins, ends - Walls::kCut});
+        }
+        check(under > 0.5, name + "nowhere one sees into the wall between that edge and the crown, what closes it reaches " + std::to_string(under) + " under both");
     }
 }
 
@@ -192,6 +239,7 @@ int main() {
     test_pieces();
     test_tops();
     test_rims();
+    test_long_rims();
     test_light();
     test_low_corners();
     test_outer_walls();

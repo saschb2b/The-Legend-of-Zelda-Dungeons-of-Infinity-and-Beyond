@@ -9,6 +9,7 @@ PACK has to have the staging commands: `tools/scene.py --build` makes one in its
 """
 import argparse
 import itertools
+import math
 import re
 import subprocess
 import sys
@@ -267,6 +268,9 @@ def move(lab):
     held = lab.trial(60, '0 rules ground hole -4 -5 8 3', '0 rules hold up', '16 rules hold right', sees=see)
     ice = lab.trial(40, '0 rules hold right', '20 rules hold none', sees=see)
     doors = {button: lab.trial(23 if button == 'none' else 18, f'0 rules through 40 {button}', sees=see + ' oLink.InDoorPassage') for button in ('none', 'A')}
+    # Something throws him back beside stairs, and later he stands there once more and goes to them
+    back = {what: lab.trial(222, '0 rules stairs 4 -4 2 8', *lines, '1 let oLink LinkBounceBack 180 2.5 10 0', '159 place 256 128', '160 rules hold right', sees=see) for what, lines in (
+        ('nothing else', ()), ('he falls into a pit', ('0 rules ground hole -9 -4 7 8',)), ('he looks into his bag', ('3 rules hold START', '5 rules hold none', '80 rules hold START', '82 rules hold none')))}
     yield
 
     def moved(it, begin, end):
@@ -292,6 +296,9 @@ def move(lab):
         fell = it.first('oLink.State', lambda state: state == FALLING)
         yield f'he falls and holds {name}: pixels right and down while he falls', moved(it, fell, fell + 10)
     yield 'he lets go of the button: pixels until he stands', moved(ice, 20, 40)
+    for what, it in back.items():
+        states = [short(state) for state in (FALLING, BAG) if it.count('oLink.State', lambda now, state=state: now == state)]
+        yield f'he is thrown back, {what}, and later he goes to stairs: pixels right and down in 60 steps, and what he did before', f'{moved(it, 161, 221)}, {" ".join(NAMES[int(state)] for state in states) or "nothing"}'
     for button, it in doors.items():
         xs, ys, passage = it.of('oLink.x'), it.of('oLink.y'), it.of('oLink.InDoorPassage')
         paces = [(bool(passage[step - 1]), short(abs(xs[step] - xs[step - 1]) + abs(ys[step] - ys[step - 1]))) for step in range(3, len(xs))]
@@ -478,7 +485,153 @@ def chances(lab):
     yield
 
 
-GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans)}
+def together(lab):
+    """Two on one couch: how the second one comes in, what they do with each other, and how one helps the other up."""
+    himself, rides, flies, floats = range(4)  # NovaPartyDoes
+    see = 'oLink.x oLink.y oLink.State bag.Heart friend:oLink.x friend:oLink.y friend:oLink.State friend:oLink.NovaDoes friend:bag.Heart'
+    beside, lift, throw = '0 rules friend 14 0 left', ('1 rules hold A', '3 rules hold none'), ('60 rules hold A', '62 rules hold none')
+
+    def goes(steps, *lines, hearts=16):
+        return lab.trial(steps, f'0 give Heart 0 {hearts - 16}', *lines, way='right', at=(-60, 0), sees=see)
+
+    comes = {hearts: goes(60, '1 rules friend', '50 rules read friend:bag.HeartPiece friend:bag.Sword friend:bag.Shield friend:bag.Tunic friend:bag.Lamp', hearts=hearts) for hearts in (16, 5.5, 1)}
+    pushed = goes(70, '0 rules friend 20 0 left', '1 rules hold right', '61 rules hold none')
+    stopped = goes(70, '0 rules friend 20 0 left', '0 rules wall 0 -4 2 8', '1 rules hold right', '61 rules hold none')
+    thrown = goes(130, beside, *lift, *throw)
+    off = goes(100, beside, *lift, '60 as 1 rules hold A', '62 as 1 rules hold none')
+    over = goes(130, beside, '0 rules ground hole -4 -3 5 6', *lift, *throw)
+    into = goes(260, beside, '0 rules ground hole -4 -3 14 6', *lift, *throw)
+    struck = goes(60, beside, '1 as 1 let oLink LinkBounceBack 180 0 30', '2 rules hold A', '4 rules hold none')
+    falls = goes(120, beside, '1 as 1 call HealthAdd -16')
+    raised = {hearts: goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '200 rules hold none', hearts=hearts) for hearts in (16, 1, 0.5)}
+    early = goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '150 rules hold none')
+    gives = goes(120, '0 give Bombs 0 5', beside, '1 rules hold START', '3 rules hold none', '50 rules hold Y', '52 rules hold none', '110 rules read bag.Bombs friend:bag.Bombs')
+
+    wear = 'bag.Sword bag.Tunic bag.Gloves bag.Lamp friend:bag.Sword friend:bag.Tunic friend:bag.Gloves friend:bag.Lamp'
+    worn = goes(80, '0 give Sword 2', '0 give Tunic 1', '0 give Gloves 1', '0 give Lamp 0', beside, *(f'{step} rules gives {thing}' for step, thing in enumerate(('Sword', 'Tunic', 'Gloves', 'Lamp', 'Sword'), 5)),
+                f'20 rules read {wear}', '25 as 1 rules gives Sword', f'30 rules read {wear}', '40 call NovaParty_Part', '60 rules read bag.Sword bag.Tunic bag.Gloves bag.Lamp')
+    bags = goes(40, '0 give BombBag 0', '0 give Bombs 0 12', beside, '1 as 1 give Bombs 0 3', '5 rules gives BombBag', '20 rules read bag.Bombs friend:bag.Bombs')
+    hurt = beside, '1 call HealthAdd -6', '1 as 1 call HealthAdd -16'
+    apart = '10 as 1 rules hold right', '34 as 1 rules hold none'
+    caught_her = goes(140, *hurt, *apart, '40 rules thing Fairy 0 0 1')
+    flew_to_her = goes(140, *hurt, *apart, '40 as 1 rules thing Fairy 0 0 1')
+    both_well = goes(120, beside, '1 call HealthAdd -10', '30 rules thing Fairy 0 0 1')
+    sung = lab.trial(420, *hurt, '10 rules hold A', '100 rules hold none', way='right', at=(-60, 0), sees='friend:oLink.NovaDoes ~Music_Fairy_Intro ~Music_Fairy_Main')
+
+    pages = goes(130, '0 rules friend 48 0 left', '10 rules hold START', '10 as 1 rules hold SELECT', '13 rules hold none', '13 as 1 rules hold none', '40 as 1 rules hold down', '43 as 1 rules hold none',
+                 '59 rules read friend:oMenu_Game.Focus oInventory.Cell', '60 rules hold down', '63 rules hold none', '79 rules read friend:oMenu_Game.Focus', '80 rules hold right', '83 rules hold none',
+                 '99 rules read oInventory.Cell', '100 rules hold START', '100 as 1 rules hold down', '103 rules hold none', '103 as 1 rules hold none', '129 rules read friend:oMenu_Game.Focus #oInventory')
+
+    def hall():
+        lab.commands.append(f'{lab.at} rules hall')
+        lab.at += 2
+
+    def through(beside, behind):  # out of this hall, and the room there is the next one
+        hall()
+        return lab.trial(200, f'0 rules through 40 none {beside} {behind}', '95 rules hold none', '95 as 1 rules hold none', sees=see)
+
+    doors = {'half beside each other': through(6, 0), 'one a step behind the other': through(0, 12), 'one far behind the other': through(0, 30)}
+
+    def late(steps):
+        hall()
+        return lab.trial(300, '0 rules through 40 none 0 30 shuts', '1 as 1 rules hold none', f'{steps} as 1 rules hold on', '180 rules hold none', '180 as 1 rules hold none', sees=see)
+
+    shuts = {steps: late(steps) for steps in range(60, 91, 5)}
+    hall()
+    parts = lab.trial(200, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 rules read #oDoor', '151 call NovaParty_Part', '153 rules read #oDoor', sees=see)
+    hall()
+    leaves = lab.trial(260, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 as 1 call HealthAdd -16', sees=see)
+    hall()
+    opens = lab.trial(300, '0 rules through 40 none 0 30 shuts', '1 as 1 rules hold none', '60 as 1 rules hold on', '150 call Switch_Activate 1 -4', '180 rules hold none', '180 as 1 rules hold none', '299 rules read oDoor.Status', sees=see)
+    hall()
+    locked = lab.trial(240, '0 give Key 0 2', '0 rules through 40 none 10 0', '1 doors 2', '120 rules hold none', '120 as 1 rules hold none', '230 rules read bag.Key', sees=see)
+    hall()
+    ball = lab.trial(260, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 rules probe oEnemy_Soldier_Mace 0 14', '151 let oSoldierWeapon_Mace NovaRules_Circles',
+                     *(f'{step} as 1 rules leaves' for step in range(160, 196)), '196 rooms oSoldierWeapon_Mace', '198 rules read #oSoldierWeapon_Mace', '199 as 1 rules read #oSoldierWeapon_Mace', '200 let oEnemy_Soldier_Mace Enemy_Destroy',
+                     '202 rooms oSoldierWeapon_Mace', '204 rules read #oSoldierWeapon_Mace', '205 as 1 rules read #oSoldierWeapon_Mace', sees='oSoldierWeapon_Mace.y')
+    hall()
+    clouds = lab.trial(300, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '110 as 1 rules hold on',
+                       *(f'{150 + 6 * n} rules falls {-90 + 45 * (n % 5)} {-60 - 30 * (n // 5)}' for n in range(15)), '215 as 1 rules hold none', '290 rules read #oItem_Key bag.Key', sees=see)
+    hall()
+    caught = goes(60, '0 rules friend 30 0 left', '10 rules wall -4 -1 2 2')
+    alone = [lab.trial(60, '0 rules friend 48 0 left', *walls, '20 call NovaParty_Part', way='right', at=(-60, 0), sees='oLink.x oLink.y oLink.FallSpawnX oLink.FallSpawnY')
+             for walls in ((), [f'0 rules wall {wall}' for wall in ('-12 -5 2 10', '-5 -5 2 10', '-10 -5 5 2', '-10 3 5 2')])]
+    carried = goes(100, beside, '1 as 1 rules hold A', '3 as 1 rules hold none', '60 call NovaParty_Part', '70 rules hold left')
+    helped = goes(100, beside, '1 call HealthAdd -16', '40 call NovaParty_Part', '70 rules hold left')
+    home = goes(110, '0 rules friend 48 0 left', '20 call NovaMinds_Parts')
+    both = goes(100, beside, '1 as 1 call HealthAdd -16', '40 call HealthAdd -16', '30 rules read #oLinkDeath', '99 rules read #oLinkDeath')  # nobody comes in after that
+    yield
+
+    away = lambda it, step=-1: it.of('friend:oLink.x')[step] - it.of('oLink.x')[step]
+    flight = lambda it: (it.count('friend:oLink.NovaDoes', lambda does: does == flies), it.of('friend:oLink.x')[-1] - it.of('oLink.x')[-1])
+    first = comes[16]
+    begins, ready = first.first('friend:oLink.x', lambda x: x is not None), first.first('friend:oLink.State', lambda state: state == STANDING)
+    yield 'a second one steps out of him: so many steps, so far to the right and down', f'{ready - begins}, {short(away(first))} {short(first.last("friend:oLink.y") - first.last("oLink.y"))}'
+    for hearts, it in comes.items():
+        yield f'a second one comes in beside somebody with {short(hearts)} hearts: his hearts, how many he can have, and those of the first one', f'{short(it.last("friend:bag.Heart"))}, {short(it.told[50][0])}, {short(it.last("bag.Heart"))}'
+    yield 'he brings a sword, a shield, clothes and no lamp', ' '.join(short(value) for value in first.told[50][1:])
+    for name, it in (('', pushed), (' before a wall', stopped)):
+        yield f'somebody walks 60 steps against his friend{name}: how far both go', f'{short(it.last("oLink.x") - it.of("oLink.x")[0])}, {short(it.last("friend:oLink.x") - it.of("friend:oLink.x")[0])}'
+    lifted = thrown.first('friend:oLink.NovaDoes', lambda does: does == rides)
+    yield 'he lifts his friend: steps until that one is on his hands', lifted - 1
+    way = list(zip(thrown.of('friend:oLink.x'), thrown.of('friend:oLink.y')))[lifted - 1:lifted + 30]
+    yield 'he lifts his friend: how high over him that one is then, and how far he goes in one step at most', f'{short(thrown.of("oLink.y")[lifted + 29] - way[-1][1])}, {short(max(math.dist(before, now) for before, now in zip(way, way[1:])))}'
+    for name, it in (('he throws his friend', thrown), ('the friend gets off by himself', off), ('he throws his friend over a pit', over), ('he throws his friend into a pit', into)):
+        steps, far = flight(it)
+        yield f'{name}: steps in the air, how far away he is at the end, hearts that this takes from him', f'{steps}, {short(far)}, {short(16 - it.last("friend:bag.Heart"))}'
+    states = [state for does, state in zip(struck.of('friend:oLink.NovaDoes'), struck.of('friend:oLink.State')) if does == rides]
+    yield 'he lifts his friend whom something throws back right now: steps on his hands, and in how many of them he does something else', f'{len(states)}, {sum(state != 0 for state in states)}'
+    yield 'thrown into a pit he falls', into.count('friend:oLink.State', lambda state: state == FALLING) > 0
+    yield 'he loses his last heart: steps until he is a small light', falls.first('friend:oLink.NovaDoes', lambda does: does == floats) - 1
+    yield 'the small light stays near his friend', f'{short(away(falls))} {short(falls.last("friend:oLink.y") - falls.last("oLink.y"))}'
+    for hearts, it in raised.items():
+        up = next((step for step, does in enumerate(it.of('friend:oLink.NovaDoes')) if step > 100 and does == himself), None)
+        yield f'somebody with {short(hearts)} hearts helps him up: steps, hearts of both then', 'never' if up is None else f'{up - 100}, {short(it.last("bag.Heart"))} {short(it.last("friend:bag.Heart"))}'
+    yield 'he lets go after 50 steps: the friend stays a light, and nobody has lost a heart', f'{short(early.last("friend:oLink.NovaDoes") == floats)}, {short(early.last("bag.Heart"))}'
+    yield 'the adventure is over when one has fallen, and when both have', f'{short(both.told[30][0] > 0)}, {short(both.told[99][0] > 0)}'
+    yield 'he gives from five bombs: what both have then', ' '.join(short(value) for value in gives.told[110])
+    dressed = lambda told: ' '.join(short(value) for value in told)
+    yield 'he gives his sword, clothes, gloves and lamp, and once more his sword: what both wear then', f'{dressed(worn.told[20][:4])}, {dressed(worn.told[20][4:])}'
+    yield 'the friend gives the sword back: what both wear then', f'{dressed(worn.told[30][:4])}, {dressed(worn.told[30][4:])}'
+    yield 'and steps back: what the first one wears then', dressed(worn.told[60])
+    yield 'he gives his bag with twelve bombs to a friend who has three: what both have then', dressed(bags.told[20])
+    for how, it in (('he catches a small fairy while his friend has fallen', caught_her), ('a light floats to a small fairy', flew_to_her)):
+        up = next((step for step, does in enumerate(it.of('friend:oLink.NovaDoes')) if step > 5 and does == himself), None)
+        yield f'{how}: steps until both stand, hearts of both then', f'{short(up and up - 40)}, {short(it.last("bag.Heart"))} {short(it.last("friend:bag.Heart"))}'
+    yield 'he catches one while both stand: hearts of both then', f'{short(both_well.last("bag.Heart"))} {short(both_well.last("friend:bag.Heart"))}'
+    up = next(step for step, does in enumerate(sung.of('friend:oLink.NovaDoes')) if step > 5 and does == himself)
+    yield 'he gets up: steps in which the beginning of the song of the fairies is there, and in which the rest of it is', ', '.join(str(sung.count(name, bool)) for name in sung.names[1:])
+    yield 'both have a page open: the chosen row of the second one after he has pressed down, after the first one has, and after he has done so in the step in which the first one closes his bag', f'{short(pages.told[59][0])}, {short(pages.told[79][0])}, {short(pages.told[129][0])}'
+    yield 'the place in the bag of the first one before and after he has pressed right, and whether it is closed in the end', f'{short(pages.told[59][1])}, {short(pages.told[99][0])}, {short(pages.told[129][1] == 0)}'
+    for how, it in doors.items():
+        stand = max(it.first(name, lambda x, last=it.last(name): x == last) for name in ('oLink.x', 'oLink.y', 'friend:oLink.x', 'friend:oLink.y'))
+        yield f'two go through a door {how}: steps until both stand behind it, and how far apart', f'{stand}, {short(away(it))} {short(it.last("friend:oLink.y") - it.last("oLink.y"))}'
+    yield 'a friend comes 60 to 90 steps later through a door that shuts behind the first one: how far behind him he stands in the end', ' '.join(short(abs(it.last('friend:oLink.y') - it.last('oLink.y'))) for it in shuts.values())
+    yield 'the second one steps back while he is in another room: doors that are awake for the first one before and after', ' '.join(short(parts.told[step][0]) for step in (150, 153))
+    apart = [math.dist(places[:2], places[2:]) for places in zip(*(leaves.of(name) for name in ('oLink.x', 'oLink.y', 'friend:oLink.x', 'friend:oLink.y')))]
+    yield 'the second one loses his last heart in another room: how far from his friend he is then, steps until his light is there, and how far away it is in the end', f'{short(apart[149])}, {next(step for step, far in enumerate(apart) if step > 150 and far < 90) - 150}, {short(apart[-1])}'
+    yield 'the room opens while the friend is still on his way into it: the door behind him stays open', opens.told[299][0] == 0
+    yield 'two who walk side by side touch a locked door in the same step: how many of their two keys are left', short(locked.told[230][0])
+    yield 'the friend goes home while the first one stands in a hall: pixels that this moves him', short(max(abs(alone[0].last(name) - alone[0].of(name)[0]) for name in ('oLink.x', 'oLink.y')))
+    yield 'and between four walls over which he was thrown: he stands where he came into the room', alone[1].last('oLink.x') == alone[1].last('oLink.FallSpawnX') and alone[1].last('oLink.y') == alone[1].last('oLink.FallSpawnY')
+    yield 'the friend goes home while he holds the first one on his hands: that one walks on by himself, and so far in 30 steps', short(carried.of('oLink.x')[69] - carried.last('oLink.x'))
+    yield 'and while the first one has fallen: hearts that he has then, and how far he walks', f'{short(helped.last("bag.Heart"))}, {short(helped.of("oLink.x")[69] - helped.last("oLink.x"))}'
+    light, gone = home.first('friend:oLink.NovaDoes', lambda does: does == floats), max(step for step, x in enumerate(home.of('friend:oLink.x')) if x is not None) + 1
+    yield 'the second one steps back: steps until he is a small light and until he is gone, and how far from his friend it was then', f'{light - 20}, {gone - 20}, {short(away(home, gone - 1))}'
+    beyond = [y is None for y in ball.of('oSoldierWeapon_Mace.y')[160:196]]
+    yield 'the ball of a soldier flies over the border of a room that falls asleep behind the friend: in how many of 36 steps it is there, and how many balls are gone with him', f'{sum(beyond)}, {short(sum(ball.told[step][0] for step in (198, 199)) - sum(ball.told[step][0] for step in (204, 205)))}'
+    yield 'fifteen enemies with a key fall one after the other while the friend comes in through the door: keys that lie there afterwards, and that somebody has', ' '.join(short(value) for value in clouds.told[290])
+    out = caught.of('friend:oLink.x')
+    yield 'something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes', f'{next(step for step, x in enumerate(out) if x == out[-1]) - 10}, {short(out[-1] - out[0])}'
+
+
+def hands(lab):
+    """A game of chance with all that two of them have (NovaRulesHands.gml). It ends the program as soon as it is over."""
+    lab.trial(60000, '0 rules friend 14 0 left', '1 rules hands 3000', way='right', at=(-60, 0))
+    yield
+
+
+GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, hands)}
 
 
 def play(given, name):

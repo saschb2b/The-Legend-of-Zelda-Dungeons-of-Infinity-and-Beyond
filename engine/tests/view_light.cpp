@@ -238,6 +238,30 @@ void test_no_lamps() {
     check(dark, "a room without lamps has none");
 }
 
+// What has light of its own, as the storey over a wall, gets that in the places of the weakest, and all others stay.
+void test_others() {
+    Lamps lamps;
+    const std::vector<Lamp> others{lamp_at(101), lamp_at(102)};
+    const auto count = [&] {
+        int own = 0, kept = 0;
+        for (const Lamp* const lamp : lamps.with(others)) {
+            own += lamp == &others[0] || lamp == &others[1];
+            kept += lamp->sum() > 0 && lamp->x < 100;
+        }
+        return own * 100 + kept;
+    };
+    show(lamps, {{1, 9}, {2, 8}, {3, 7}}, true);
+    check(count() == 203, "lights of its own take empty places as long as there are some");
+    std::vector<Given> many;
+    for (int i = 1; i <= Lamps::kMost; i++) many.push_back({i, static_cast<float>(20 - i)});
+    show(lamps, many, true);
+    check(count() == 200 + Lamps::kMost - 2, "and those of two lamps when there are none");
+    const std::array<const Lamp*, Lamps::kMost> same = lamps.with({});
+    bool are_same = true;
+    for (int i = 0; i < Lamps::kMost; i++) are_same = are_same && same[static_cast<size_t>(i)] == &lamps.at(i);
+    check(are_same, "without any nothing changes");
+}
+
 // --- The camera ------------------------------------------------------------------------------------------------------
 
 // Where a matrix and the lens put a point, in pixels of the flat picture.
@@ -279,7 +303,7 @@ void test_one_place() {
                 spot.y = spot.order = y;
                 spot.z = height;
                 spot.foot = y;
-                const TiltedCamera::Point standing = through(camera.standing(spot), camera.projection(), x, y, 0);
+                const TiltedCamera::Point standing = through(camera.standing(spot, x), camera.projection(), x, y, 0);
                 for (const TiltedCamera::Point& other : {raised, spread, standing}) {
                     same = same && is_near(other.x, asked.x, 0.01) && is_near(other.y, asked.y, 0.01);
                 }
@@ -304,7 +328,7 @@ void test_above() {
                 spot.z = height;
                 for (const double up : {-3.0, 12.0, 40.0}) {
                     const TiltedCamera::Above above = camera.above(x, y, height, up);
-                    const TiltedCamera::Point found = camera.project(above.x, y, above.z), pixel = through(camera.standing(spot), camera.projection(), x, y - up, 0);
+                    const TiltedCamera::Point found = camera.project(above.x, y, above.z), pixel = through(camera.standing(spot, x), camera.projection(), x, y - up, 0);
                     same = same && is_near(found.x, pixel.x, 0.01) && is_near(found.y, pixel.y, 0.01);
                 }
             }
@@ -333,11 +357,11 @@ void test_what_stands() {
     camera.aim(1);
     Spot spot;
     spot.y = spot.foot = spot.order = 120;
-    const Matrix view = camera.standing(spot), lens = camera.projection();
+    const Matrix view = camera.standing(spot, 100), lens = camera.projection();
     const TiltedCamera::Point foot = through(view, lens, 100, 120, 0), head = through(view, lens, 100, 100, 0), side = through(view, lens, 120, 120, 0);
     check(is_near(foot.x, head.x), "what stands is upright");
     check(is_near(foot.y - head.y, side.x - foot.x, 0.01), "and keeps its shape");
-    const TiltedCamera::Point mirrored = through(camera.mirrored(spot, 0), lens, 100, 100, 0);
+    const TiltedCamera::Point mirrored = through(camera.mirrored(spot, 100, 0), lens, 100, 100, 0);
     check(is_near(mirrored.y - foot.y, foot.y - head.y, 0.01) && is_near(mirrored.x, foot.x), "the floor mirrors it under its feet");
 }
 
@@ -390,8 +414,8 @@ void test_shot() {
         const auto at = [&](int column) { return x * whole.at[column] + y * whole.at[4 + column] + z * whole.at[8 + column] + whole.at[12 + column]; };
         return TiltedCamera::Point{(at(0) / at(3) + 1) * 200, (at(1) / at(3) + 1) * 150, 1};
     };
-    const TiltedCamera::Point foot = shown(camera.standing(spot), 300, 200, 0), head = shown(camera.standing(spot), 300, 176, 0),
-                              beside = shown(camera.standing(spot), 324, 200, 0), floor = camera.project(300, 200, 0), raised = shown(camera.ground(), 300, 200, 20);
+    const TiltedCamera::Point foot = shown(camera.standing(spot, 300), 300, 200, 0), head = shown(camera.standing(spot, 300), 300, 176, 0),
+                              beside = shown(camera.standing(spot, 300), 324, 200, 0), floor = camera.project(300, 200, 0), raised = shown(camera.ground(), 300, 200, 20);
     check(is_near(foot.x, floor.x, 0.01) && is_near(foot.y, floor.y, 0.01), "what stands meets the floor in it");
     check(is_near(foot.y - head.y, beside.x - foot.x, 0.01), "and keeps its shape");
     check(is_near(raised.y, camera.project(300, 200, 20).y, 0.01), "raised faces are where the camera says");
@@ -430,6 +454,7 @@ int main() {
     test_shadows();
     test_colours_of_shadows();
     test_no_lamps();
+    test_others();
     test_floor();
     test_one_place();
     test_above();

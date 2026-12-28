@@ -7,6 +7,7 @@
 #include "view/figure_light.h"
 #include "view/figure_matter.h"
 #include "view/figure_page.h"
+#include "view/figures.h"
 #include "view/kept_cells.h"
 
 using namespace beyond;
@@ -248,6 +249,42 @@ void test_order() {
     check(go(kLevelLower, RoomModels::kTall) == std::vector<int>{5}, "and those in rooms that have only that one can be asked for alone");
 }
 
+// --- For an eye that goes around -------------------------------------------------------------------------------------
+
+// Where the picture has a point of a card, and how far away the canvas takes that for, from -1 to 1
+struct InPicture {
+    double x, y, far;
+};
+InPicture place_of(const TiltedCamera& camera, const Matrix& view, double x, double y) {
+    const Matrix all = view * camera.projection();
+    const auto row = [&](int at) { return static_cast<double>(all.at[at]) * x + static_cast<double>(all.at[4 + at]) * y + static_cast<double>(all.at[12 + at]); };
+    return {(row(0) / row(3) + 1) * camera.width() / 2, (row(1) / row(3) + 1) * camera.height() / 2, row(2) / row(3)};
+}
+
+// The hero, his shield and his lantern stand at the same place, one drawn over the other.
+void test_pieces() {
+    constexpr double kStep = 1.0 / 32768;  // of a canvas with 16 bits for the depths
+    bool are_apart = true, are_together = true;
+    for (const double turn : {0.0, 77.0, 180.0, 290.0}) {
+        for (const double away : {46.0, 88.0, 160.0}) {
+            TiltedCamera camera;
+            camera.take(TiltedCamera::Follow{128, 100, 30, away, 12, turn});
+            Stand below, above;
+            below.spot = above.spot = {100, 0, 130};
+            above.over = 1;
+            for (const double x : {120.0, 136.0}) {
+                for (const double y : {106.0, 130.0}) {
+                    const InPicture one = place_of(camera, camera.standing(below.spot, 128, Figures::before_of(below)), x, y), other = place_of(camera, camera.standing(above.spot, 128, Figures::before_of(above)), x, y);
+                    are_apart = are_apart && one.far - other.far > 2 * kStep;
+                    are_together = are_together && is_near(one.x, other.x, 0.01) && is_near(one.y, other.y, 0.01);
+                }
+            }
+        }
+    }
+    check(are_apart, "what is drawn over somebody is nearer than he is, from every side");
+    check(are_together, "and stays where it is in the picture");
+}
+
 }  // namespace
 
 int main() {
@@ -259,5 +296,6 @@ int main() {
     test_cells();
     test_kept_cells();
     test_order();
+    test_pieces();
     return result();
 }

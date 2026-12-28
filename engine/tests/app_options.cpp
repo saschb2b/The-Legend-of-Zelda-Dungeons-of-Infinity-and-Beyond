@@ -49,6 +49,8 @@ void check_right() {
     check(options.game_file == "oracle.droid" && options.folder == "folder with spaces", "game");
     check(options.additions == "our.pack" && options.install == "zeldadoi.zip", "additions and package");
     check(options.fast && options.hidden && options.mute && options.strict && options.time && options.count, "switches");
+    check(options.language.empty() && !options.texts, "the language of the player, and no words in the log");
+    check(read({"--language", "pt-BR", "--texts", "game"}, options, error) && options.language == "pt-BR" && options.texts && options.folder == "game", "a language: " + error);
 
     check(options.film.file.empty() && options.film.sound.empty(), "no film");
     check(read({"--film", "3:3", "one.rgba", "game"}, options, error) && options.film.first == 3 && options.film.last == 3, "a film: " + error);
@@ -56,11 +58,27 @@ void check_right() {
     check(read({"--film", "10:600:4", "-", "game"}, options, error) && options.film.last == 600 && options.film.every == 4, "with gaps: " + error);
     check(options.film.file == "-" && options.folder == "game", "on the standard output");
     check(read({"--film-sound", "one.pcm", "game"}, options, error) && options.film.sound == "one.pcm", "its sound: " + error);
+    check(read({"--through", "home:42301", "--together", "join:3-7-0-11", "--online", "settings", "game"}, options, error) &&
+              options.through == "home:42301" && options.together == "join:3-7-0-11" && options.online == "settings", "join a friend: " + error);
+    check(read({"--through", "loop", "--together", "invite", "game"}, options, error) && options.together == "invite", "invite a friend: " + error);
+    check(!read({"--through", "home:65536", "game"}, options, error), "too high a port");
+    check(!read({"--through", "home:0", "game"}, options, error), "no port");
+    check(!read({"--together", "join:0-0-12-0", "game"}, options, error), "unknown thing");
     check(read({"--input", "", "game"}, options, error) && options.scripted && options.input.empty(), "a controller that does nothing");
+    check(read({"--sticks", "10:0:0.5:20,30:3:-1:31", "game"}, options, error) && options.scripted && options.input.empty(), "the sticks of a controller: " + error);
+    check(options.sticks.size() == 2 && options.sticks[0].value == 0.5 && options.sticks[1].begin == 30 && options.sticks[1].axis == 3 && options.sticks[1].value == -1 &&
+              options.sticks[1].end == 31, "where they are");
     check(read({"--second", "3:1:4", "--keys", "5:27:6,7:162:9", "game"}, options, error) && !options.scripted, "another controller and keys: " + error);
     check(options.second.size() == 1 && options.second[0].button == 1 && options.keys.size() == 2 && options.keys[1].button == 162 && options.keys[1].end == 9,
           "what they press");
-    check(!options.touched && options.fingers.empty(), "no touch screen");
+    check(!options.touched && options.fingers.empty() && options.mouse.empty(), "no touch screen, and no mouse");
+    check(read({"--mouse", "240:6:-2:300,310:left:314,320:right:350", "game"}, options, error) && options.mouse.size() == 3, "a mouse: " + error);
+    if (options.mouse.size() == 3) {
+        const ScriptedMouse &goes = options.mouse[0], &strikes = options.mouse[1];
+        check(goes.begin == 240 && goes.x == 6 && goes.y == -2 && goes.button == 0 && goes.end == 300, "how far it goes");
+        check(strikes.begin == 310 && strikes.button == 1 && strikes.end == 314 && options.mouse[2].button == 2, "its buttons");
+    }
+    for (const char* wrong : {"240:6:300", "240:other:300", "-1:6:2:300", "240:6:2"}) check(!read({"--mouse", wrong, "game"}, options, error), std::string("no mouse goes like ") + wrong);
     check(read({"--touch", "2.625:90:0:80:63", "--turn", "30,90", "--fingers", "5:10:20:6,7:-3:4:9", "game"}, options, error) && options.touched, "a phone: " + error);
     check(options.turns == std::vector<int64_t>{30, 90}, "when it is turned");
     const TouchScreen& touch = options.touch;
@@ -75,10 +93,14 @@ void check_right() {
           options.fingers[0].end_y == -40, "one that slides: " + error);
     check(read({"--fingers", "5:10:20:9:30:-40:12:50:60:20:70:80", "game"}, options, error) && options.fingers.size() == 1 && options.fingers[0].more.size() == 2 &&
           options.fingers[0].more[1].step == 20 && options.fingers[0].more[1].y == 80 && options.fingers[0].control == -1, "one that goes on from there: " + error);
+    check(read({"--fingers", "5:PAD:20:30:-40", "game"}, options, error) && options.fingers.size() == 1 && options.fingers[0].control == TouchControls::kPad &&
+          options.fingers[0].end_x == 30 && options.fingers[0].end_y == -40 && options.fingers[0].right == 0, "one that slides from a button: " + error);
+    check(!read({"--fingers", "5:A:20:30", "game"}, options, error), "and only with both");
     check(read({"--fingers", "5:B:9,6:START:7,8:left:20", "game"}, options, error) && options.fingers.size() == 3 && options.fingers[0].control == TouchControls::kB &&
           options.fingers[0].end == 9 && options.fingers[1].control == TouchControls::kStart && options.fingers[2].control == TouchControls::kPad &&
           options.fingers[2].right == -1 && options.fingers[2].down == 0, "fingers on buttons: " + error);
     check(read({"--lose", "200", "game"}, options, error) && options.losses == std::vector<int64_t>{200}, "a lost context: " + error);
+    check(read({"--close", "90,120", "game"}, options, error) && options.closings == std::vector<int64_t>{90, 120}, "a window that is closed: " + error);
     check(read({"--pull", "30:1280x1440,90:640x480", "game"}, options, error) && options.pulls.size() == 2 && options.pulls[1].step == 90 && options.pulls[1].width == 640 &&
           options.pulls[1].height == 480, "a window that is pulled: " + error);
     check(read({"--touch", "3", "game"}, options, error) && options.touch.density == 3 && options.touch.left == 0, "without edges");
@@ -97,6 +119,28 @@ void check_right() {
     check(read({"--help"}, options, error) && options.help, "help needs no folder");
 }
 
+// Whoever tests has to say where the program may write.
+void check_folder() {
+    Options options;
+    std::string error;
+    const std::initializer_list<const char*> free[] = {
+        {}, {"--window", "--mute"}, {"--benchmark"}, {"--install", "a.zip"}, {"--touch", "2"}, {"--head-start", "none"}, {"--saves", "s"}, {"game", "--hidden"},
+        {"--data", "d", "--hidden"}, {"--controllers", "report.txt", "--hidden"},
+    };
+    for (const auto& words : free) {
+        check(read(words, options, error) && !options.lacks_folder(), std::string("a player's start, or one that says where it may write: ") + (words.size() ? *words.begin() : ""));
+    }
+    const std::initializer_list<const char*> lost[] = {
+        {"--steps", "5"}, {"--hidden"}, {"--fast"}, {"--seed", "1"}, {"--screen", "640x480"}, {"--input", "1:2:3"}, {"--second", "1:2:3"}, {"--keys", "1:2:3"}, {"--fingers", "1:A:3"},
+        {"--turn", "3"}, {"--pull", "3:640x480"}, {"--close", "3"}, {"--lose", "3"}, {"--shots", "3"}, {"--film", "1:2", "f"}, {"--film-sound", "f"}, {"--set", "oLink.x=1@2"},
+        {"--game", "other.droid"},
+    };
+    for (const auto& words : lost) {
+        check(read(words, options, error) && options.lacks_folder() && options.of_test == *words.begin(), std::string("a test that does not: ") + *words.begin());
+    }
+    check(read({"--mute", "--fast", "--hidden", "--saves", "s"}, options, error) && options.lacks_folder() && options.of_test == "--fast", "the log does not lie with the saves");
+}
+
 void check_wrong() {
     struct Case {
         std::initializer_list<const char*> arguments;
@@ -113,7 +157,8 @@ void check_wrong() {
         {{"--fingers", "1:2:3", "game"}, "DOWN:X:Y:UP"}, {{"--fingers", "1:2:3:4:5", "game"}, "1:2:3:4:5"}, {{"--fingers", "1:2:3:4:5:6:7", "game"}, "1:2:3:4:5:6:7"}, {{"--fingers", "-1:2:3:4", "game"}, "-1"},
         {{"--fingers", "1:C:3", "game"}, "1:C:3"}, {{"--fingers", "1:A", "game"}, "1:A"}, {{"--fingers", "1:up:3:4", "game"}, "1:up:3:4"}, {{"--fingers", "1:2:3:4:5:6:7:8", "game"}, "1:2:3:4:5:6:7:8"},
         {{"--steps", "10a", "game"}, "10a"}, {{"--input", "1:2", "game"}, "DOWN:BUTTON:UP"}, {{"--input", "1:17:2", "game"}, "16"},
-        {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--second", "1:17:2", "game"}, "--second"},
+        {{"--input", "1:-1:2", "game"}, "1:-1:2"}, {{"--input", "1:2:3:4", "game"}, "1:2:3:4"}, {{"--sticks", "1:0:2", "game"}, "DOWN:AXIS:PLACE:UP"}, {{"--sticks", "1:4:1:2", "game"}, "axes from 0 to 3"},
+        {{"--sticks", "1:0:1.5:2", "game"}, "from -1 to 1"}, {{"--second", "1:17:2", "game"}, "--second"},
         {{"--pull", "5", "game"}, "STEP:WIDTHxHEIGHT"}, {{"--pull", "5:640", "game"}, "5:640"}, {{"--pull", "5:0x480", "game"}, "5:0x480"}, {{"--pull", "-1:640x480", "game"}, "-1"},
         {{"--keys", "1:256:2", "game"}, "255"}, {{"--shots", "1,,2", "game"}, "1,,2"},
         {{"--film", "5", "a", "game"}, "FIRST:LAST"}, {{"--film", "5:4", "a", "game"}, "5:4"}, {{"--film", "5:6:0", "a", "game"}, "5:6:0"},
@@ -150,6 +195,7 @@ void check_file() {
 
 int main() {
     check_right();
+    check_folder();
     check_wrong();
     check_file();
     return result();

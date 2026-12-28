@@ -17,6 +17,7 @@ void fuzz_controllers(Bytes file);
 void fuzz_devices(Bytes file);
 void fuzz_game(Bytes file);
 void fuzz_json(Bytes file);
+void fuzz_models(Bytes file);
 void fuzz_notes(Bytes file);
 void fuzz_options(Bytes file);
 void fuzz_picture(Bytes file);

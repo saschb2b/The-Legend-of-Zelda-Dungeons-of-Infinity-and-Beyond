@@ -26,12 +26,15 @@ VILLAGERS = {
     'Lady': 'f36c4f 6a50b0  00a651 a43448  7cc576 e4848c',                                          # violet hair and a red dress
     'Farmer': '867815 7c341c  b8aa38 c46438  089c39 2a56a4  8cde31 6aa0e8  f7de42 e4e4ec',           # red hair and a blue shirt
     'Baker': '4252c6 94283a  848cf7 dc6474  e7b5ef e8d090  bd6bd6 b48a40',                            # a red cap over fair hair
-    'Smith': '5070c8 b04c20  b090f8 ea9450  d86060 4a5c9c',                                         # orange hair
+    'Smith': '5070c8 7c4a28  b090f8 b47c44  b0b830 2f8a68  f8f8f8 dcd0b0',                          # a black beard, a green shirt and brown trousers
     'Sister': 'a85820 a82c26  988818 24609c  d0c040 58a4dc  c83010 f0f0ff',                         # red hair and a blue dress
     'Aunt': 'f36c4f 2c8c94  ffffff c8f0ec  7cc576 f0a050  00a651 b05a24',                           # a turquoise scarf and an orange dress
     'Sailor': 'b5bd31 d8dce8  00a651 24508c  7cc576 5c94d0',                                        # white and blue
     'Weaver': 'a85820 5c3420  988818 2c7450  d0c040 74bc88  c83010 e8c060',                         # brown hair and a green dress
     'Cook': 'b0b830 e8ecf4  b84048 943044  f07880 d46870',                                          # a white shirt, he brings the pizza
+    'Maid': 'a85820 2c2c50  988818 a4343c  d0c040 f07c64  c83010 f4e4b0',                           # black hair and a red dress
+    'Cousin': '84634a a43c78  663300 5c3420  ffffff 90dcc4  ff3100 a43c78',                         # a pink cap and a mint green shirt
+    'Nephew': 'b84048 34387c  f07880 7484d4  8cde31 f08c64  009c39 a4403c',                         # a blue cap and an orange shirt
 }
 PLAYERS = {
     'Reader': 'ffffff d4384c  b594ff f0847c  5273ce 383850  635a7b 7c5c3c',                         # a red shirt

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "app/update_steps.h"
+#include "language/keys.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -14,7 +15,7 @@ using Problem = Download::Problem;
 
 const UpdateSteps::Platform kPc = {Way::kReplaces, "PC.zip", "Game"}, kHandheld = {Way::kReplaces, "Handheld.zip", "folder/game"},
                             kPhone = {Way::kOpensPage, "game.apk", ""}, kWebsite = {Way::kReloads, "", ""},
-                            kLaunched = {Way::kLauncher, "PC.zip", "Game"};
+                            kLaunched = {Way::kLauncher, "PC.zip", "Game"}, kStore = {Way::kOpensPage, "game.apk", "", text::menus_updates_says_side_store};
 
 std::string release(const std::string& tag, const std::vector<std::string>& files, const std::string& more = {}) {
     std::string text = R"({"tag_name":")" + tag + R"(","html_url":"https://a.b/)" + tag + R"(","body":"- What is new in )" + tag + "\"" + more + R"(,"assets":[)";
@@ -31,7 +32,7 @@ const std::string kList = "[" + release("v2.5.0", {"game.apk", "PC.zip", "Handhe
 
 void check_state(const UpdateSteps& steps, const std::string& state, const std::string& message, const std::string& when) {
     check_same(steps.state().state, state, when);
-    check_same(steps.state().message, message, when);
+    check_same(Texts::english(steps.state().message), message, when);
 }
 
 // Asked and answered.
@@ -62,6 +63,8 @@ void check_choice() {
     check(phone.next(0) == UpdateSteps::kOpenPage, "it opens the page");
     check_same(phone.page(), "https://a.b/v2.4.1", "of that version");
     check_same(phone.state().state, "available", "and stays");
+
+    check_state(checked("2.3.0", kStore), "available", "SideStore or AltStore brings it.", "a system on which somebody else brings it");
 
     UpdateSteps website = checked("2.3.0", kWebsite);
     check_state(website, "available", "", "a website has everything of a release");
@@ -237,8 +240,8 @@ void check_problems() {
     steps.broke_off(Problem::kBrokenOff, 0);
     steps.ask("cancel");
     check(steps.next(0) == UpdateSteps::kStop && steps.next(100) == UpdateSteps::kNothing, "cancelled in a pause");
-    steps.failed("The disk is full.");
-    check_state(steps, "error", "The disk is full.", "what others say");
+    steps.failed({text::menus_updates_says_no_space, {{value::folder, "/data"}}});
+    check_state(steps, "error", "There is not enough space for the new version in /data.", "what others say");
 }
 
 }  // namespace

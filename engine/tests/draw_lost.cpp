@@ -1,5 +1,6 @@
 // Takes the OpenGL context away and goes on in a new one, twice: everything has to look as before, under the same numbers.
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,9 @@
 using namespace beyond;
 
 namespace {
+
+void BEYOND_GL_CALL no_answer(uint32_t, int*) {}
+void* without_limit(const char* name) { return std::strcmp(name, "glGetIntegerv") == 0 ? reinterpret_cast<void*>(no_answer) : test::find(name); }
 
 constexpr uint32_t kRed = 0xff0000ff, kGreen = 0xff00ff00, kBlue = 0xffff0000, kWhite = 0xffffffff;
 constexpr int kWindow = 64, kSide = 8;
@@ -109,6 +113,8 @@ struct Tester {
         test::close_context();
         std::string error;
         if (!test::open_context(kWindow, kWindow)) return false;
+        // The first try may fail, and must not cost anything.
+        failures.check(!graphics.renew(without_limit, error) && !error.empty() && graphics.largest_texture() > 0, "a driver that does not answer");
         return failures.check(graphics.renew(test::find, error), "a new context: " + error);
     }
 
@@ -185,6 +191,23 @@ int main() {
     graphics.fill_texture(tester.strips, 3, kSide - 3, std::vector<uint32_t>(static_cast<size_t>(kSide * (kSide - 3)), kGreen).data());
     const std::vector<uint32_t> after = tester.all();
     failures.check(after[30] == before[30] && after[30 + 2 * kWindow] == before[30 + 2 * kWindow] && after[30 + 3 * kWindow] == kGreen, "a picture that comes in strips");
+    // A copy in memory belongs to the old canvas, even when the new one has its place or its number.
+    const int old = graphics.add_surface(7, 7), larger = graphics.add_surface(6, 6);
+    for (const int surface : {old, larger}) {
+        graphics.set_fate(surface, Graphics::Fate::kSaved);
+        graphics.set_target(surface);
+        graphics.clear(kRed);
+        graphics.reset_target();
+    }
+    graphics.save_pictures(SIZE_MAX);
+    graphics.remove_texture(old);
+    const int fresh = graphics.add_surface(7, 7);
+    graphics.set_fate(fresh, Graphics::Fate::kSaved);
+    graphics.resize_surface(larger, 8, 8);
+    if (tester.renew()) {
+        failures.check(tester.pixels(fresh, 7, 7) == std::vector<uint32_t>(49), "a new canvas has no picture of the previous one");
+        failures.check(tester.pixels(larger, 8, 8) == std::vector<uint32_t>(64), "a larger canvas has no picture of the smaller one");
+    }
     graphics.stop();
     test::close_context();
     printf("%s, %d wrong\n", failures.count ? "FAILED" : "good", failures.count);

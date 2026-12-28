@@ -10,8 +10,11 @@
 #include "ground_room.h"
 #include "system_checks.h"
 #include "view/ground_edges.h"
+#include "view/ground_leaves.h"
 #include "view/ground_snow.h"
+#include "view/ground_soft.h"
 #include "view/ground_use.h"
+#include "view/leaf_fall.h"
 #include "view/relief_builder.h"
 
 using namespace beyond;
@@ -185,7 +188,7 @@ void test_litter() {
             all_there = all_there && plan.ground(static_cast<int>(x), static_cast<int>(y)) == Style::kPrison;
         }
         const float beside = std::min({piece.x, piece.y, static_cast<float>(plan.width()) - piece.x, static_cast<float>(plan.height()) - piece.y}) - kTile;
-        all_aside = all_aside && beside < 30 && use.walked()[static_cast<size_t>(static_cast<int>(piece.y) / GroundUse::kStep * use.across() + static_cast<int>(piece.x) / GroundUse::kStep)] < 0.95f;
+        all_aside = all_aside && (beside < 30 || piece.what == Style::kChip) && use.walked()[static_cast<size_t>(static_cast<int>(piece.y) / GroundUse::kStep * use.across() + static_cast<int>(piece.x) / GroundUse::kStep)] < 0.95f;
         GroundPlace here;
         GroundTexel texel;
         const GroundTouch middle = touch(piece, piece.x - piece.bend * piece.down, piece.y + piece.bend * piece.across);
@@ -194,7 +197,7 @@ void test_litter() {
     }
     check(pieces.size() > 8 && pieces.size() < 600, "straw has gathered in a cell");
     check(all_there, "no straw lies over a carpet or a wall");
-    check(all_aside, "nor in the middle of the room");
+    check(all_aside, "nor in the middle of the room, where only a chip of the stone may lie");
     check(all_low, "and all of it is flat");
 
     Room ruins(40, 30);
@@ -330,6 +333,10 @@ void test_lava() {
     const Painted carpet = paint(dunes.read());
     const auto loose = [&](int column, int row) { return (0.6f - static_cast<float>(carpet.skin.rgba[static_cast<size_t>(((row * kTile + 4) * 3 * carpet.skin.width + (column * kTile + 4) * 3) * 4)]) / 255) / 0.14f; };
     check(loose(2, 2) > 0.95f && loose(6, 5) > 0.25f && loose(6, 5) < 0.5f, "and less deep into a carpet that lies on it");
+    GroundTexel slab, sand;
+    slab.gloss = 0.08f, sand.gloss = 0.05f, sand.bare = 0;
+    const Style &tiles = style_of(Style::kTiles), &dune = style_of(Style::kDunes);
+    check(loose_at(tiles, slab) == 0 && loose_at(tiles, sand) > 0.9f && loose_at(dune, slab) > 0.9f, "a slab is not loose, however dull it is, and the sand on it is: " + std::to_string(loose_at(tiles, slab)));
 }
 
 void test_rails() {
@@ -487,6 +494,69 @@ void test_snow() {
     check(std::abs(brightness(after, way_in - 4, foot + 6) - brightness(before, way_in - 4, foot + 6)) < 30, "and what is before the door looks as on other days");
 }
 
+// Autumn in the village (view/leaf_fall.h, view/ground_leaves.h)
+void test_leaves() {
+    constexpr int kSide = 40, kHouseLeft = 6, kHouseTop = 6, kHouseWide = 12, kHouseDeep = 6, kDoor = 40;
+    constexpr double kLeft = 768, kTop = 512;  // of the room
+    Room village(kSide, kSide);
+    village.lay(Map::kFloor, 1, 1, kSide - 2, kSide - 2, 44, 4 + 6 * 5);
+    village.lay(Map::kWater, 24, 1, 6, kSide - 2, 37, 78, 1, 1);
+    const GroundPlan open = village.read(true);
+    // A wall in the middle of the garden
+    for (int i = 0; i < 8; i++) village.cells.grid.cell(12 + i + kRim, 26 + kRim) = kCellWall | kCellCover;
+    GroundPlan plan = village.read(true);
+    Props props;
+    props.width = props.height = kSide;
+    props.x = kLeft, props.y = kTop;
+    props.cells.resize(static_cast<size_t>(Props::kPlanes * kSide * kSide));
+    House house;
+    house.x = kLeft + kHouseLeft * kTile, house.y = kTop + kHouseTop * kTile;
+    house.columns = kHouseWide, house.rows = kHouseDeep, house.door = kDoor;
+    const Rectangle rug = {static_cast<float>(kLeft) + 60, static_cast<float>(kTop) + 220, static_cast<float>(kLeft) + 124, static_cast<float>(kTop) + 284};
+    check(find_leaf_fall(plan, {house}, {rug}, props, kLeft, kTop).much.empty(), "on other days no leaves lie there");
+    props.season = {Season::kAutumn, 0.5f};
+    const LeafFall fall = find_leaf_fall(plan, {house}, {rug}, props, kLeft, kTop);
+    const auto level_of = [](const LeafFall& all, double left, double top, double right, double bottom) {
+        float sum = 0;
+        int count = 0;
+        for (double y = top; y < bottom; y += 4) {
+            for (double x = left; x < right; x += 4) sum += all.at(static_cast<float>(x), static_cast<float>(y)), count++;
+        }
+        return sum / static_cast<float>(count);
+    };
+    const auto level = [&](double left, double top, double right, double bottom) { return level_of(fall, left, top, right, bottom); };
+    const double foot = (kHouseTop + kHouseDeep) * kTile, way_in = kHouseLeft * kTile + kDoor + kTile;
+    const float garden = level(130, 240, 180, 300), path = level(196, 60, 236, 300), wall = level(12 * kTile, 27 * kTile, 20 * kTile, 28 * kTile);
+    const float without = level_of(find_leaf_fall(open, {house}, {rug}, props, kLeft, kTop), 12 * kTile, 27 * kTile, 20 * kTile, 28 * kTile);
+    check(garden > 0.02f && garden < 0.6f && path > 0 && path < garden, "a few lie in a garden, and fewer on a path: " + std::to_string(garden) + " and " + std::to_string(path));
+    check(wall > without + 0.05f, "the wind carries them to the foot of a wall: " + std::to_string(wall) + ", and without it " + std::to_string(without));
+    check(level(way_in - 6, foot + 2, way_in + 6, foot + 14) < 0.02f && level(70, 230, 114, 274) < 0.02f, "somebody sweeps before a door, and nobody wants them on a rug");
+    props.season.far = 0.02f;
+    const LeafFall early = find_leaf_fall(plan, {house}, {rug}, props, kLeft, kTop);
+    check(early.at(160, 280) <= fall.at(160, 280), "at the beginning of October there are fewer");
+
+    const Painted before = paint(plan);
+    plan.fall = std::make_shared<LeafFall>(fall);
+    const Painted after = paint(plan), again = paint(plan);
+    const auto count_changed = [&](int left, int top, int right, int bottom) {
+        const int fine = before.picture.width / (kSide * kTile);
+        int changed = 0;
+        for (int at = 0; at < (right - left) * (bottom - top) * fine * fine; at++) {
+            const size_t place = static_cast<size_t>(((top * fine + at / ((right - left) * fine)) * before.picture.width + left * fine + at % ((right - left) * fine)) * 4);
+            for (size_t k = 0; k < 3; k++) {
+                if (before.picture.rgba[place + k] == after.picture.rgba[place + k]) continue;
+                changed++;
+                break;
+            }
+        }
+        return static_cast<double>(changed) / ((right - left) * (bottom - top) * fine * fine);
+    };
+    const double in_garden = count_changed(130, 240, 180, 300), at_door = count_changed(static_cast<int>(way_in) - 6, static_cast<int>(foot) + 2, static_cast<int>(way_in) + 6, static_cast<int>(foot) + 12);
+    check(in_garden > 0.02 && in_garden < 0.9, "one sees them on the ground, and the ground between them: " + std::to_string(in_garden));
+    check(at_door < 0.02, "before the door it looks as on other days: " + std::to_string(at_door));
+    check(after.picture.rgba == again.picture.rgba, "and each lies at the same place whenever one comes there");
+}
+
 int main() {
     test_tiles();
     test_reading();
@@ -504,5 +574,6 @@ int main() {
     test_distances();
     test_steps();
     test_snow();
+    test_leaves();
     return result();
 }

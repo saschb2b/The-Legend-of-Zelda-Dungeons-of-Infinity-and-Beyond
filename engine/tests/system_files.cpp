@@ -11,10 +11,15 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <csignal>
 #include <sys/resource.h>
 #include <unistd.h>
+#endif
+#if !defined(__EMSCRIPTEN__)
+#include <thread>
 #endif
 
 #include "system/files.h"
@@ -262,6 +267,29 @@ void check_renames(const fs::path& root) {
     end_renames((root / "nowhere").string(), true);
 }
 
+// The same for the players on a card where the system does it, and not this program.
+void check_power(const fs::path& root) {
+    make(root / "game7/game.droid", "");
+    const fs::path saves = root / "saves7";
+    make(saves / "Users.new", "all of them");
+    std::string error;
+    for (const char* fresh : {"", "half"}) {
+        Files files;
+        check(files.open((root / "game7").string(), saves.string(), error) && error.empty(), "open");
+        check_same(read(files, "Users"), "all of them", "the players of the last save");
+        if (*fresh) check_same(text_of(saves / "Users.new"), "half", "what was not finished takes no place");
+        make(saves / "Users.new", "half");
+    }
+}
+
+void check_files_in(const fs::path& root) {
+    const fs::path texts = root / "texts";
+    for (const char* name : {"it.po", "fr.po", "fr.po.old", ".po", "notes.txt", "below/es.po"}) make(texts / name, "a file");
+    fs::create_directories(texts / "folder.po");
+    check(list(files_in(texts.u8string(), ".po")) == "fr.po it.po ", "the files with one ending");
+    check(files_in((root / "nowhere").u8string(), ".po").empty() && files_in("", ".po").empty(), "no folder");
+}
+
 // As in an Android app, where only the names in a list are known.
 void check_listed(const fs::path& root) {
     const fs::path game = root / "assets";
@@ -342,6 +370,126 @@ void check_failures(const fs::path& root) {
 }
 #endif
 
+// As long as this is there nobody can read the file, as if another program had it.
+class Held {
+public:
+#if defined(_WIN32)
+    explicit Held(const fs::path& path) : file_(CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr)) {}
+    ~Held() { CloseHandle(file_); }
+    static bool can() { return true; }
+
+private:
+    const HANDLE file_;
+#else
+    explicit Held(const fs::path& path) : path_(path) { fs::permissions(path_, fs::perms::none); }
+    ~Held() {
+        std::error_code unknown;  // it may have another name by now
+        fs::permissions(path_, fs::perms::owner_read | fs::perms::owner_write, unknown);
+    }
+    static bool can() { return geteuid() != 0; }
+
+private:
+    const fs::path path_;
+#endif
+public:
+    Held(const Held&) = delete;
+    Held& operator=(const Held&) = delete;
+};
+
+// "Game saved" is only true if it is, and no players are lost because their file has gone or nobody can read it for a moment.
+void check_players(const fs::path& root) {
+    make(root / "game6/game.droid", "");
+    const fs::path saves = root / "saves6";
+    std::string error;
+    const auto open = [&](Files& files) { check(files.open((root / "game6").string(), saves.string(), error), "open " + error); };
+    // As the game does it (User_Save). Whether it is told that all is well
+    const auto save = [&](Files& files, const char* players) {
+        if (files.exists("Users") && files.copy("Users", "Users_Temp", error) && files.write("Users_Temp", bytes_of(players), error)) files.rename("Users_Temp", "Users", error);
+        files.settle(error);
+        return files.trouble() == Files::Trouble::kNone;
+    };
+    const auto are_saved = [&](Files& files, const char* players, const std::string& what) {
+        check(save(files, players), what + ": saved");
+        check_same(text_of(saves / "Users"), players, what + ": what is on the disk");
+    };
+    make(saves / "Users", "0");
+    {
+        Files files;
+        open(files);
+        check_same(read(files, "Users"), "0", "the players");
+        fs::remove(saves / "Users");
+        are_saved(files, "1", "the file goes after it was read");
+        fs::remove(saves / "Users");
+        are_saved(files, "2", "after it was written");
+        fs::remove_all(saves);
+        are_saved(files, "3", "with its folder");
+        fs::remove_all(saves);
+        make(saves, "no folder");
+        check(!save(files, "4") && files.trouble() == Files::Trouble::kRefused, "where there can be no folder the game hears that it is not saved");
+        fs::remove(saves);
+        files.try_again();
+        check(files.settle(error) && files.trouble() == Files::Trouble::kNone && text_of(saves / "Users") == "4", "and later it is");
+        make(saves / "Users", "of another device");
+        check_same(read(files, "Users"), "of another device", "whoever puts another file there plays with that one");
+        check(files.remove("Users", error) && !files.exists("Users") && files.settle(error) && !files.exists("Users") && !fs::exists(saves / "Users"), "what the game removes is gone");
+    }
+    if (!Held::can()) return;
+    make(saves / "Users", "good");
+    make(saves / "options.ini", "all options");
+    {
+        Files files;
+        open(files);
+        std::vector<uint8_t> contents;
+        {
+            const Held players(saves / "Users"), options(saves / "options.ini");
+            check(!files.read("Users", contents) && files.exists("Users") && !files.read("options.ini", contents), "another program has the files");
+        }
+        // The game takes them for broken and begins with new ones, and only then they can be read again.
+        check(files.write("Users", bytes_of("new"), error) && !files.write("options.ini", bytes_of("one option"), error) && files.settle(error), "the game writes both");
+        check(text_of(saves / "Users") == "new" && text_of(saves / "Users_Unreadable") == "good", "the players of before are still there");
+        check(text_of(saves / "options.ini") == "all options", "and so are the options");
+        check(read(files, "options.ini") == "all options" && files.write("options.ini", bytes_of("more options"), error) && files.settle(error), "after that it is as always");
+        check_same(text_of(saves / "options.ini"), "more options", "the options");
+        {
+            const Held players(saves / "Users");
+            save(files, "newer");
+        }
+        files.try_again();
+        check(files.settle(error) && text_of(saves / "Users") == "newer" && !fs::exists(saves / "Users_Unreadable_2"), "what the game knows needs no other name");
+    }
+#if defined(_WIN32)
+    // Whoever looks for viruses opens a file as soon as it is written, and as long as it is open it gets no other name.
+    {
+        Files files;
+        open(files);
+        make(saves / "Users.new", "");
+        const HANDLE looked = CreateFileW((saves / "Users.new").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        std::thread other([looked] {
+            Sleep(100);
+            CloseHandle(looked);
+        });
+        are_saved(files, "looked at", "a new file that is held for a moment");
+        other.join();
+        check_same(last_name(fs::path(L"a/half \xd83d.txt")), "half \xef\xbf\xbd.txt", "a name that is no text");
+    }
+#endif
+#if !defined(__EMSCRIPTEN__)
+    make(saves / "Users", "good");
+    Files files;
+    open(files);
+    for (const bool writes : {false, true}) {
+        auto held = std::make_unique<Held>(saves / "Users");
+        std::thread other([&held] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            held.reset();
+        });
+        if (writes) are_saved(files, "better", "a file that is held for a moment");
+        else check_same(read(files, "Users"), "good", "a file that is held for a moment");
+        other.join();
+    }
+#endif
+}
+
 void check_full_disk(const fs::path& root) {
     make(root / "game/game.droid", "");
     Files files;
@@ -375,7 +523,13 @@ void check_seal(const fs::path& root) {
     check(files.write("kept.txt", bytes_of("another"), error) && files.write("new.txt", bytes_of("new"), error), "whoever writes hears that all is well");
     check(files.rename("kept.txt", "moved.txt", error) && files.remove("kept.txt", error) && files.make_folder("folder", error), "also who does something else");
     check(read(files, "kept.txt") == "as before" && count_files(root / "sealed") == 1 && !fs::exists(root / "sealed/folder"), "but nothing changes");
+    files.set_guest(true);
     files.seal(false);
+    check(files.write("kept.txt", bytes_of("another"), error) && files.copy("kept.txt", "copy", error) &&
+              files.rename("kept.txt", "other", error) && files.remove("kept.txt", error) && files.make_folder("folder", error), "a guest can do the same");
+    check(files.settle(error) && read(files, "kept.txt") == "as before" && count_files(root / "sealed") == 1 && !fs::exists(root / "sealed/folder"),
+          "the end of the benchmark cannot let the guest write");
+    files.set_guest(false);
     check(files.write("kept.txt", bytes_of("another"), error) && read(files, "kept.txt") == "another", "until it is open again");
 }
 
@@ -393,8 +547,11 @@ int main(int count, char** arguments) {
         check_changes(root);
         check_pieces(root);
         check_renames(root);
+        check_power(root);
+        check_files_in(root);
         check_listed(root);
         check_seal(root);
+        check_players(root);
 #if !defined(_WIN32)
         check_failures(root);
 #endif

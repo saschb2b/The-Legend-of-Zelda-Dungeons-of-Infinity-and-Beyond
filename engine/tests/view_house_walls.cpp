@@ -1,11 +1,12 @@
-// The walls of houses show the game's drawing: every piece of a face is the one that belongs there, also where a wall is too short to have it
-// (wall_drawing.h), and the top of a wall between two floors is a timber (wall_beams.h).
+// The walls of the arcade show the game's drawing of a house: every piece of a face is the one that belongs there, also where a wall is too short to have it
+// (wall_drawing.h), and the top of a wall between two floors is a timber (wall_beams.h). Those of all other houses are built (view_house_rooms.cpp).
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
 
 #include "system_checks.h"
+#include "view/height_map.h"
 #include "view/wall_beams.h"
 #include "view/wall_faces.h"
 #include "view/wall_stones.h"
@@ -89,6 +90,7 @@ void test_faces() {
     for (int kind = kWallKinds; kind < kWallKinds + kHouseKinds; kind++) {
         for (const Case& one : kCases) {
             Room room = make_hall(kind, false);
+            room.arcade = true;
             add_wall(room, kind, one.wall);
             const std::string name = "house " + std::to_string(kind - kWallKinds) + ", " + one.name;
             // Something stands before it, near its end.
@@ -126,12 +128,29 @@ void test_faces() {
     }
 }
 
+// South of a floor one looks down on the wall. What is as low as the floor there counts as one for the shadows (room_shade.h), so no joint is.
+void test_low_walls() {
+    constexpr int kFoot = (kHallSize - kHallRoof - kHallWall) * kTile, kBeside = (kHallRoof + 2 * kHallWall) * kTile;
+    constexpr float kLow = 1;
+    for (int kind = kWallKinds; kind < kWallKinds + kHouseKinds; kind++) {
+        const BuiltHall built(make_hall(kind, false));
+        RoomHeights heights;
+        heights.begin(built.relief, built.cells.grid, {0, 0, kHallSize * kTile, kHallSize * kTile});
+        int places = 0, low = 0;
+        for (int y = kFoot + 1; y < kFoot + kHallWall * kTile; y++) {
+            for (int x = kBeside; x < kHallSize * kTile - kBeside; x++, places++) low += heights.upper.at(x + 0.5, y + 0.5) <= kLow;
+        }
+        check(low == 0, "house " + std::to_string(kind - kWallKinds) + ": no joint south of a floor is as low as that, but for " + std::to_string(low) + " places of " + std::to_string(places));
+    }
+}
+
 // From one end to the other, and to the crown of the wall that it meets, whose pale edge goes on there
 void test_beams() {
     constexpr double kFace = Walls::kAside, kStep = 0.93;
     for (int kind = kWallKinds; kind < kWallKinds + kHouseKinds; kind++) {
         for (const Case& one : kCases) {
             Room room = make_hall(kind, false);
+            room.arcade = true;
             add_wall(room, kind, one.wall);
             const BuiltHall built(room);
             const std::string name = "house " + std::to_string(kind - kWallKinds) + ", " + one.name;
@@ -198,6 +217,7 @@ void test_picture() {
 
 int main() {
     test_faces();
+    test_low_walls();
     test_beams();
     test_picture();
     return result();

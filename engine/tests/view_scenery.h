@@ -103,7 +103,7 @@ inline bool is_shade(const Corner& corner) { return (corner.colour >> 24 & 31) =
 inline bool is_painted(const Corner& told) {
     const Corner corner = WoodGrain::without(told);
     const double u = corner.u - Props::kOnCanvas, v = corner.v < Modeller::kPlain ? -1 : std::fmod(corner.v, Modeller::kPlain);  // more of that says what turns
-    return u > 0 && u < PaintBox::kColours * PaintBox::kField && v > Atlas::kPaints && v < Atlas::kPaints + PaintBox::kField;
+    return u > 0 && u < (v < Atlas::kPaints + PaintBox::kField ? PaintBox::kPerRow : PaintBox::kColours - PaintBox::kPerRow) * PaintBox::kField && v > Atlas::kPaints && v < Atlas::kPaints + PaintBox::kRows * PaintBox::kField;
 }
 
 struct Extent {

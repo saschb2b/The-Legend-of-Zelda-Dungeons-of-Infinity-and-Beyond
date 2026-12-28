@@ -3,8 +3,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 #include "draw/tiles.h"
+#include "view/relief_builder.h"
 #include "view/wall_styles.h"
 #include "view_test_room.h"
 
@@ -14,7 +17,6 @@ constexpr int kHallSize = 32, kHallRoof = 2, kHallWall = 3;  // tiles: all of it
 
 inline uint32_t sheet_tile(int column, int row, uint32_t turned = 0) { return static_cast<uint32_t>(row * Sheet::kColumns + column) | turned; }
 // Where the sheet has the walls of a kind. Those of the last floor lie apart from the others, and so do those of houses, which have three more.
-constexpr int kHouseKinds = 3;
 inline int top_of(int kind) { return kind >= kWallKinds ? 76 + 6 * (kind - kWallKinds) : kind == kLastWalls ? 88 : 4 + 6 * kind; }
 inline int left_of(int kind) { return kind >= kWallKinds ? 101 : kind == kLastWalls ? 118 : 0; }
 
@@ -72,10 +74,30 @@ inline void add_wall(Room& room, int kind, const InnerWall& wall) {
     }
 }
 
+// As a room of the game is built: its walls know of the doors that one sees, and of these.
 struct BuiltHall {
     RoomCells cells;
     Relief relief;
-    explicit BuiltHall(const Room& room) : cells(read_cells(Sheet(), room.tiles())), relief(build_relief(cells.grid, {}, false)) {}
+    // `is_wide`: in a window that shows more beside the room than the game's picture does
+    explicit BuiltHall(const Room& room, std::vector<Door> doors = {}, CellGrid::Over over = CellGrid::kDark, bool is_wide = false)
+        : cells(read(room, is_wide)), relief(built(cells, std::move(doors), over)) {}
+
+private:
+    static RoomCells read(const Room& room, bool is_wide) {
+        RoomCells cells = read_cells(Sheet(), room.tiles());
+        cells.grid.is_seen_beside = is_wide;
+        return cells;
+    }
+
+    static Relief built(const RoomCells& cells, std::vector<Door> doors, CellGrid::Over over) {
+        CellGrid grid = cells.grid;
+        grid.over = over;
+        ReliefBuilder builder(grid, {}, false);
+        for (const Doorway& doorway : cells.doorways) doors.push_back(doorway.door);
+        builder.set_doors(std::move(doors));
+        while (builder.step()) {}
+        return builder.take();
+    }
 };
 
 }  // namespace beyond

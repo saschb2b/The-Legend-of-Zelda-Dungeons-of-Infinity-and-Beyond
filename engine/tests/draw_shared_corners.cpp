@@ -15,8 +15,9 @@ using namespace beyond;
 
 namespace {
 
-constexpr int kSide = 64;
+constexpr int kSide = 64, kCells = 8;
 constexpr size_t kOrder[] = {0, 1, 2, 3, 2, 0};
+constexpr size_t kOneSided[] = {0, 1, 2, 2, 3, 0};  // both triangles go around the same way
 
 struct Tester {
     Failures failures;
@@ -49,8 +50,9 @@ struct Tester {
     }
 
     // As a drawing of `stretch` quads at most finds them
-    void compare(const std::vector<Corner>& all, size_t stretch, const std::string& what) {
-        const SharedCorners shared = share_corners(all.data(), all.size() / 4, stretch);
+    void compare(const std::vector<Corner>& all, size_t stretch, const std::string& what, bool one_sided = false) {
+        const SharedCorners shared = share_corners(all.data(), all.size() / 4, stretch, one_sided);
+        const size_t* const order = one_sided ? kOneSided : kOrder;
         if (!failures.check(shared.order.size() == all.size() / 4 * 6 && shared.firsts.size() == (all.size() / 4 + stretch - 1) / stretch, what + ": all quads are there")) return;
         bool same = true, near = true;
         for (size_t quad = 0; quad < all.size() / 4; quad++) {
@@ -58,7 +60,7 @@ struct Tester {
             uint32_t least = 0xffffffff, most = 0;
             for (size_t i = 0; i < 6; i++) {
                 const uint32_t number = first + shared.order[6 * quad + i];
-                same = same && number < shared.corners.size() && std::memcmp(&shared.corners[number], &all[4 * quad + kOrder[i]], sizeof(Corner)) == 0;
+                same = same && number < shared.corners.size() && std::memcmp(&shared.corners[number], &all[4 * quad + order[i]], sizeof(Corner)) == 0;
                 least = std::min(least, number), most = std::max(most, number);
             }
             near = near && most - least <= kFarthestShared + 4;
@@ -80,6 +82,7 @@ int main() {
     }
     tester.compare(plants, 16384, "many nets");
     tester.compare(plants, 100, "many nets in many pieces");
+    tester.compare(plants, 16384, "many nets that have one side", true);
     std::vector<Corner> floor;
     tester.add_net(floor, 700, 9, 0, 0, 1);  // whose rows are longer than what one looks back
     tester.compare(floor, 16384, "a wide net");
@@ -129,6 +132,32 @@ int main() {
     failures.check(picture([&] { graphics.draw_mesh(mesh, 0, quads, texture); }) == expected, "after another one is gone");
     graphics.remove_block(mesh);
     for (const int one : alone) graphics.remove_block(one);
+    // What has one side is seen from there, both triangles of every quad, and from the other side nothing of it.
+    std::vector<Corner> level, turned;
+    for (int quad = 0; quad < kCells * kCells; quad++) {
+        constexpr float kCell = static_cast<float>(kSide) / kCells;
+        const float left = static_cast<float>(quad % kCells) * kCell, top = static_cast<float>(quad / kCells) * kCell;
+        const Corner corners[] = {{left, top, 0, 0xffffffff, 0, 0}, {left + kCell, top, 0, 0xffffffff, 0, 0}, {left + kCell, top + kCell, 0, 0xffffffff, 0, 0}, {left, top + kCell, 0, 0xffffffff, 0, 0}};
+        for (const size_t corner : {0, 1, 2, 3}) level.push_back(corners[corner]), turned.push_back(corners[3 - corner]);
+    }
+    const int surface = graphics.add_surface(kSide, kSide);
+    const auto seen = [&](const std::vector<Corner>& corners, uint32_t depth) {
+        const uint32_t count = static_cast<uint32_t>(corners.size() / 4);
+        const int one = graphics.add_mesh(corners.data(), count, true);
+        graphics.set_target(surface);
+        graphics.set_depth(depth);
+        picture([&] { graphics.draw_mesh(one, 0, count, texture); });
+        std::vector<uint32_t> pixels(static_cast<size_t>(kSide * kSide));
+        graphics.read(surface, {0, 0, kSide, kSide}, reinterpret_cast<uint8_t*>(pixels.data()));
+        graphics.set_depth(0);
+        graphics.reset_target();
+        graphics.remove_block(one);
+        return std::count(pixels.begin(), pixels.end(), 0xffffffff);
+    };
+    failures.check(!share_corners(level.data(), level.size() / 4, 16384, true).order.empty(), "a level net has its knots in common");
+    const auto front = seen(level, Graphics::kOneSided), back = seen(turned, Graphics::kOneSided);
+    failures.check(std::max(front, back) == kSide * kSide && std::min(front, back) == 0, "all of it from one side and nothing from the other: " + std::to_string(front) + ", " + std::to_string(back));
+    failures.check(seen(level, 0) == kSide * kSide && seen(turned, 0) == kSide * kSide, "and from both where nobody asks for one");
     graphics.stop();
     test::close_context();
     printf("%s, %d wrong\n", failures.count ? "FAILED" : "good", failures.count);

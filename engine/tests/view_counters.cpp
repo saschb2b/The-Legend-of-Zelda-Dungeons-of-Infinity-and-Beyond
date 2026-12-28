@@ -124,12 +124,26 @@ void test_counter() {
         }
         check(open == 0 && beside == 0, "its cloth is closed and ends where the drawing has it: " + std::to_string(open) + " places are open, and " + std::to_string(beside) + " beside it covered");
 
+        // Its other end has a leaf (counter_leaf.h): a dark seam from its top to its foot, and two hinges of brass across that.
+        constexpr double kSeam = (kAll - 2) * kTile + 1.4;
+        std::vector<Corner> dark, brass;
+        for (const Corner& corner : all) {
+            if (has_colour(corner, PaintBox::kWine)) dark.push_back(corner);
+            if (has_colour(corner, PaintBox::kDullGold)) brass.push_back(corner);
+        }
+        const Extent seam = extent_of(dark), hinges = extent_of(brass);
+        const bool are_two = std::none_of(brass.begin(), brass.end(), [&](const Corner& corner) { return std::fabs(static_cast<double>(corner.y) - top - 2 * kTile - 7.5) < 1.5; });
+        check(std::fabs((seam.left + seam.right) / 2 - left - kSeam) < 0.1 && seam.right - seam.left < 1, "the seam of its leaf stands where one can go behind it" + told(seam));
+        check(seam.low < 1.5 && seam.high > kCounterHigh - 0.5 && seam.back < top + 2 * kTile + 1 && seam.front > top + kDeep * kTile, "it goes over all of its top and down to the lower rail" + told(seam));
+        check(hinges.left < left + kSeam - 1.2 && hinges.right > left + kSeam + 1.2 && hinges.back > top + 2 * kTile + 2 && hinges.front < top + kDeep * kTile - 2 && are_two && hinges.high > kCounterHigh + 0.1,
+              "and two hinges lie across it, between both braids" + told(hinges));
+
         // The braid stands out over the cloth, so it comes after that of all tiles beside it.
         const double foot = (kRow + 1 + kDeep) * kTile;
         const std::vector<Corner> last = bodies(props, Props::kOnUpper, foot - 1, foot + 1);
         size_t cloth = 0, braid = last.size();
         for (size_t i = 0; i < last.size(); i++) {
-            if (last[i].z < kCounterHigh - 1.1) continue;
+            if (last[i].z < kCounterHigh - 1.1 || std::fabs(static_cast<double>(last[i].x) - left - kSeam) < 1.1) continue;
             if (has_colour(last[i], PaintBox::kRust)) cloth = i;
             if (has_colour(last[i], PaintBox::kRose)) braid = std::min(braid, i);
         }

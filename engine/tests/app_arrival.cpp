@@ -25,7 +25,8 @@ int main(int count, char** arguments) {
     int presses = count > 7 ? atoi(arguments[7]) : 0;
     if (count > 8) request.beside_program = arguments[8];
 
-    Arrival arrival(request);
+    const Texts texts;
+    Arrival arrival(texts, request);
     std::string shown;
     double longest = 0, stands_since = 0;
     const double begin = Clock::now();
@@ -35,7 +36,7 @@ int main(int count, char** arguments) {
         there = !arrival.work(0.008);
         longest = std::max(longest, Clock::now() - before);
         const FirstStart::Page page = arrival.page();
-        const std::string text = page.line + " | " + page.detail;
+        const std::string text = page.line + " | " + page.detail + (page.detail.empty() || page.does.empty() ? "" : " ") + page.does;
         if (text != shown) {
             printf("%6.2f %5.3f %s\n", before - begin, page.progress, text.c_str());
             fflush(stdout);

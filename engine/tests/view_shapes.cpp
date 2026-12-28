@@ -8,18 +8,24 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
+#include "view/arcade_fair.h"
 #include "view/arcade_scenes.h"
 #include "view/atlas.h"
 #include "view/chest.h"
 #include "view/forms.h"
+#include "view/matter.h"
 #include "view/mine_carts.h"
 #include "view/paint_box.h"
 #include "view/props.h"
 #include "view/snow_globes.h"
+#include "view/solids.h"
 #include "view/still_things.h"
 #include "view/switch_walls.h"
 #include "view/thing_shapes.h"
 #include "view/wood_grain.h"
+
+#include "tests/model_pack.h"
 
 using namespace beyond;
 
@@ -34,7 +40,8 @@ const char* name_of(ThingShape shape) {
         "a pop machine", "a pool table", "a roller", "a sign over a door", "a door", "a sign on a post", "a block with a lock", "a rock with gems", "a pinball table",
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
         "a television", "a ring for rods", "a globe with a snowman", "a globe with a tree", "the stand of a globe", "the face of Medusa", "a cannon", "a statue that watches",
-        "its eye", "a post of the last gate", "a rod in its ring", "the knob of a switch", "a wall that sinks",
+        "its eye", "a post of the last gate", "a rod in its ring", "the knob of a switch", "a wall that sinks", "a tower with a bell", "its bell", "its puck",
+        "a cucco to ride", "its wing", "a bound book",
     };
     return kNames[static_cast<int>(shape)];
 }
@@ -77,7 +84,7 @@ ShapeFaces make(const Form& form, int detail) {
 // A part of some pictures is drawn again on the canvas (arcade_scenes.h).
 bool is_on_front(const Corner& corner) {
     constexpr double kNear = 0.05;
-    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle}) {
+    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle, ArcadeScenes::kWord}) {
         const Area& all = ArcadeScenes::all_of(front);
         const Modeller::Picture there = ArcadeScenes::front(front, {static_cast<double>(all.x), static_cast<double>(all.y), static_cast<double>(all.x + all.width), static_cast<double>(all.y + all.height)});
         if (corner.u > there.left - kNear && corner.u < there.right + kNear && corner.v > there.top - kNear && corner.v < there.bottom + kNear) return true;
@@ -88,7 +95,7 @@ bool is_on_front(const Corner& corner) {
 // It shows its picture, or has the colour of one pixel of that or of the paint box (modeller.h, paint_box.h).
 bool is_on(const Corner& corner, const Form& form) {
     const double row = corner.v >= Modeller::kPlain ? corner.v - Modeller::kPlain : corner.v, column = corner.u - Props::kOnCanvas;
-    if (column >= 0) return is_on_front(corner) || (column < PaintBox::kColours * PaintBox::kField && row > Atlas::kPaints && row < Atlas::kPaints + PaintBox::kField);
+    if (column >= 0) return is_on_front(corner) || (column < (row < Atlas::kPaints + PaintBox::kField ? PaintBox::kPerRow : PaintBox::kColours - PaintBox::kPerRow) * PaintBox::kField && row > Atlas::kPaints && row < Atlas::kPaints + PaintBox::kRows * PaintBox::kField);
     return corner.u > 0 && corner.u < form.width && row > 0 && row < form.rows();
 }
 
@@ -191,12 +198,13 @@ void test_body(const Form& form, int detail) {
         }
         turned = turned && most > -0.1;
     }
-    check(inside, who + "it shows its picture and nothing beside it");
+    check(inside || form.shape == ThingShape::kPot, who + "it shows its picture and nothing beside it");  // a pot has some of its own (pots.h)
     check(turned, who + "what the camera sees turns to it");
-    const double thin = form.shape == ThingShape::kSign ? 2 : 0;  // the camera sees less of what is thin and high
+    const bool has_kettle = form.shape == ThingShape::kFirewood;  // on a stick over the fire, which is wider and higher than the drawing of the wood (view/camp.h)
+    const double thin = form.shape == ThingShape::kSign ? 2 : has_kettle ? 3 : 0;  // the camera sees less of what is thin and high
     const bool is_knob = form.shape == ThingShape::kKnob;         // low, and only the middle of its picture: the plate around it is there already
     check(std::fabs(lowest) < 0.01 && highest > (is_knob ? 1 : form.shape == ThingShape::kEye ? 3 : 6) && highest < form.rows() + 2 + thin, who + "it stands on the floor and is as high as it looks");
-    const double aside = form.shape == ThingShape::kRoller ? 2.5 : 0.5;  // its spikes
+    const double aside = form.shape == ThingShape::kRoller || has_kettle ? 2.8 : 0.5;  // its spikes
     check(left > -aside && right < form.width + aside && front < 2.5 && back > -form.rows() - aside, who + "and it stays on its place");
     const Picture picture(faces.seen);
     check(picture.covered() > form.width * form.rows() * 25 * (is_knob ? 1 : 2) / 5, who + "it fills its picture");
@@ -215,8 +223,8 @@ void test_forms() {
             continue;
         }
         shaped++;
-        // Those have a test of their own (view_houses.cpp), or only show what a house looks like behind them.
-        if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor || form.shape == ThingShape::kArcadePorch) continue;
+        // Those have a test of their own (view_houses.cpp, view_fair.cpp), or only show what a house looks like behind them.
+        if (form.shape == ThingShape::kStoreSign || form.shape == ThingShape::kHouseDoor || form.shape == ThingShape::kArcadePorch || is_fair(form.shape)) continue;
         check(form.count_parts() == 0 && form.rows() > 0 && form.rows() <= form.height, std::string(form.object) + " has a foot in its picture");
         for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form, detail);
         const Form sold = form_with_price(form);
@@ -392,7 +400,9 @@ void test_chests() {
             for (const std::vector<Corner>* const list : {&faces.seen, &faces.behind, &faces.mirrored}) {
                 on_picture = on_picture && list->size() % 4 == 0;
                 for (const Corner& corner : *list) {
-                    on_picture = on_picture && corner.u > 0 && corner.u < kChestPaintWide && corner.v > 0 && corner.v < kChestPaintTall;
+                    const Corner paint = WoodGrain::without(corner);  // of its boards it says how they have grown, too
+                    const double row = std::fmod(static_cast<double>(paint.v), Modeller::kPlain);
+                    on_picture = on_picture && paint.u > 0 && paint.u < kChestPaintWide && row > 0 && row < kChestPaintTall;
                     stands = stands && corner.z > -0.01 && corner.x > -1 && corner.x < kind.wide + 1.0 && corner.y < 2 && corner.y > -kind.deep - kind.high;
                     highest = std::max<double>(highest, corner.z);
                 }
@@ -432,6 +442,19 @@ void test_place() {
     check(nothing.seen.empty() && nothing.feet.empty(), "what has no shape has no body");
 }
 
+void test_sign() {
+    for (const Form& form : kFormTable) {
+        if (form.shape != ThingShape::kSign) continue;
+        AllAround::set(true);
+        const ShapeFaces faces = make(form, kFineShapes);
+        AllAround::set(false);
+        for (const float x : {1.3f, 14.7f}) {
+            const auto touches = [=](const Corner& at) { return std::fabs(at.x - x) < 0.01f && at.y < -4.6f && at.y > -5.9f && at.z >= 14.4f && at.z < 15; };
+            check(std::any_of(faces.seen.begin(), faces.seen.end(), touches), "the back of the sign meets the post just under the beam");
+        }
+    }
+}
+
 // The glass of a globe is nothing but light and shade. In it is snow, and a few flakes sink down to that.
 void test_globes() {
     const auto kind = [](const Corner& corner) { return static_cast<int>(corner.colour >> 24 & 31); };
@@ -450,6 +473,24 @@ void test_globes() {
             check(in_mirror, who + "a mirror below it has no light and shade");
             check(clear + solid < 1000, who + "it has " + std::to_string(clear + solid) + " faces");
 
+            AllAround::set(true);
+            const ShapeFaces around = make(form, detail);
+            AllAround::set(false);
+            size_t glints = 0, glass = 0;
+            bool folded = false;
+            for (size_t i = 0; i + 3 < around.seen.size(); i += 4) {
+                const Corner* const at = &around.seen[i];
+                if (kind(*at) != Matter::kShade) continue;
+                if ((at->colour >> 24 & kGleams) != 0) glints++;
+                else if (at[0].z != at[2].z) {
+                    glass++;
+                    const double along = (at[1].x - at[0].x) * (at[3].x - at[2].x) + (at[1].y - at[0].y) * (at[3].y - at[2].y);
+                    if (along < -0.001) folded = true;
+                }
+            }
+            check(glass >= 128 && !folded, who + "the glass curves around the figure without folds");
+            check(glints == 0, who + "the ball itself gives no light");
+
             constexpr size_t kStep = 4 * kFlakes;
             check(faces.flakes.size() == kStep * kFlakeSteps, who + "snow sinks in it in every step");
             const auto row_of = [&](size_t step, size_t flake) { return faces.flakes[step * kStep + 4 * flake].y * kTowardsZ - faces.flakes[step * kStep + 4 * flake].z * kTowardsY; };
@@ -466,6 +507,18 @@ void test_globes() {
             }
             check(sinks && begins == kFlakes, who + "each flake sinks slowly, and once in a round it begins anew");
             check(fades, who + "which nobody sees");
+
+            // For an eye that goes around, light on the glass follows. All of that is on the near half of the ball, but for the empty corners of a round spot.
+            bool is_light = around.flakes.size() > faces.flakes.size() + 4 * 60, is_near = true;
+            for (size_t i = faces.flakes.size(); i < around.flakes.size(); i++) {
+                const Corner& corner = around.flakes[i];
+                const Vector from = Vector{corner.x, corner.y, corner.z} - kGlobeMiddle;
+                is_light = is_light && kind(corner) == Matter::kShade;
+                if ((corner.colour >> 24 & kGleams) != 0 && i % 4 == 0) glints++;
+                is_near = is_near && length(from) < 7.0 && from.y * kTowardsY + from.z * kTowardsZ > -0.05;
+            }
+            check(glints > 0 && glints < glass / 2, who + "only a small part of the glass catches the light");
+            check(is_light && is_near, who + "for an eye that goes around, the light on its glass faces that");
         }
     }
 }
@@ -486,9 +539,42 @@ void test_rollers() {
     check(most == 1, "and does not jump");
 }
 
+// What is polished has a small light where it is round or narrow. On a broad flat face that would be everywhere or nowhere, and dull things have none.
+void test_small_light() {
+    constexpr double kThin = 1.0, kWide = 4.0;
+    const auto has_it = [](Matter::Kind matter, double wide, double turned, bool alone = true, double end = 1, double tall = 6, bool meant = false, bool lies = false) {
+        Corner face[4];
+        for (int i = 0; i < 4; i++) {
+            const double way = i % 2 ? turned : 0;
+            const auto across = static_cast<float>(i % 2 ? wide * (i / 2 ? end : 1) : 0), up = static_cast<float>(i / 2 ? 0 : -tall);
+            face[i] = Corner{lies ? up : across, lies ? across : up, 0, lies ? body_colour(0, way, 201, matter) : body_colour(way, 0, 201, matter), 0, 0};
+        }
+        find_small_light(face, alone, meant);
+        const auto last = [](const Corner& corner) { return (corner.colour >> 16 & 1) != 0; };
+        check(last(face[0]) == last(face[1]) && last(face[0]) == last(face[2]) && last(face[0]) == last(face[3]) && std::abs(static_cast<int>(face[0].colour >> 16 & 255) - 201) <= 1,
+              "all of a face has it or nothing of it, and it is as light as before");
+        return last(face[0]);
+    };
+    for (const Matter::Kind matter : {Matter::kGold, Matter::kSteel, Matter::kBone, Matter::kVarnish, Matter::kLacquer, Matter::kGlaze, Matter::kMarble, Matter::kWet, Matter::kIron}) {
+        const std::string who = "matter " + std::to_string(matter) + ": ";
+        check(has_it(matter, kWide, 0.3), who + "what is round has a small light");
+        check(has_it(matter, kThin, 0), who + "a narrow edge, too");
+        check(!has_it(matter, kWide, 0), who + "a broad flat face has none");
+        check(has_it(matter, kWide, 0, true, 1, 6, true), who + "but if it is meant to catch the light");
+        check(!has_it(matter, kThin, 0, false) && has_it(matter, kThin, 0.3, false), who + "nor has one of the many that a broad one is laid of, if it is not bent");
+        check(!has_it(matter, kThin, 0, true, 0), who + "nor what ends in the middle of a round plate");
+        check(has_it(matter, 0.3, 0.9, true, 1, 6, false, true), who + "a round edge across the picture has a line of it");
+        const bool sparkles = kSurfaces[matter].metal > 0;
+        check(has_it(matter, 0.3, 0.9) == sparkles && has_it(matter, 0.3, 0.9, true, 1, 1) == sparkles, who + "one up the picture would have a row of dots, a tight rim crumbs, and both suit only metal");
+    }
+    for (const Matter::Kind matter : {Matter::kStone, Matter::kRough, Matter::kPlaster, Matter::kWood, Matter::kClay, Matter::kCloth}) check(kSurfaces[matter].small <= 0, "matter " + std::to_string(matter) + " is too dull for that");
+}
+
 }  // namespace
 
 int main() {
+    open_models();
+    test_small_light();
     test_forms();
     test_chests();
     test_spike_block();
@@ -498,6 +584,7 @@ int main() {
     test_rods();
     for (const int detail : {kCoarseShapes, kFineShapes}) test_body(form_of_gate_post(), detail);
     test_rollers();
+    test_sign();
     test_globes();
     test_place();
     return result();

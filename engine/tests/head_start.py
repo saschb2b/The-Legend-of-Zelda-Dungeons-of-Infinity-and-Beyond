@@ -113,7 +113,9 @@ GAME, SHOWN = '/slow=3500000/zip', 'now drawn in quality'  # The original takes 
 
 def between_the_pictures(one):
     one.start('here', GAME, until=SHOWN, after=2)
-    all_ready(one, 'between the pictures')
+    if all_ready(one, 'between the pictures'):
+        drew = re.search(r'They drew for the first time in (\d+) ways', one.said)
+        one.check(drew and (int(drew[1]) > 80 or not one.has_chip()), f'they did not all draw while the original came, but {drew and drew[0]}')
 
 
 def in_a_thread(one):

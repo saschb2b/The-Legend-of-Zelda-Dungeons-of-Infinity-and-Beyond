@@ -1,6 +1,7 @@
 // A room as tiles and a sheet that is no picture of the game, for the tests of what one walks on (view_ground.cpp, view_floors.cpp).
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -99,6 +100,25 @@ inline Painted paint(const GroundPlan& plan, int fine = 3, bool is_lit = false) 
     GroundPainter painter(plan, grit, fine, is_lit);
     while (painter.step()) {}
     return {painter.ground(), painter.take_picture(), painter.take_skin()};
+}
+
+// How light places of a floor are that lie alike on all of its stones
+struct Light {
+    double sum = 0;
+    int count = 0;
+    void add(const Painted& floor, float x, float y) {
+        const int fine = floor.skin.width / floor.plan.width(), column = static_cast<int>(x * static_cast<float>(fine)), row = static_cast<int>(y * static_cast<float>(fine));
+        const uint8_t* const pixel = &floor.picture.rgba[static_cast<size_t>((row / fine * floor.picture.width + column / fine) * 4)];
+        sum += (pixel[0] + pixel[1] + pixel[2]) * static_cast<double>(floor.skin.texel(column, row) >> 24);
+        count++;
+    }
+    double mean() const { return sum / std::max(count, 1); }
+};
+
+// Whether all of a stone lies in a room that is so many tiles wide and tall, and not below its walls
+inline bool lies_inside(const Slab& slab, int side) {
+    const float last = static_cast<float>((side - 1) * kTile);
+    return slab.left > kTile && slab.top > kTile && slab.right < last && slab.bottom < last;
 }
 
 }  // namespace beyond

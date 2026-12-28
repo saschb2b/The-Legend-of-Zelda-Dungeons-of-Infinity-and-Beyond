@@ -1,9 +1,12 @@
 // What the benchmark counts, and what it says about that: library/benchmark.h with pictures at made up times.
 #include "library/benchmark.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
+#include "language/keys.h"
+#include "language/texts.h"
 #include "library/time_spent.h"
 #include "tests/system_checks.h"
 
@@ -126,8 +129,11 @@ Verdict judge_with(double drawing, int late, const Drawn& drawn, double work = k
 
 void check_verdicts() {
     const Drawn flat, low = {true, Quality::kSmallest, 2, 4}, medium = {true, Quality::kLight, 4, 4}, high = {true, Quality::kFull, 4, 4}, best = {true, Quality::kBest, 4, 4};
-    const auto is = [](const Verdict& verdict, const char* text, int better, const std::string& what) {
-        check_same(verdict.text, text, what);
+    const Texts english;
+    const auto is = [&](const Verdict& verdict, const char* text, int better, const std::string& what) {
+        const auto name = [&](int quality) { return english.say(Texts::find_key("options.hd2d_quality." + std::to_string(quality + 1))); };
+        const std::string quality = name(static_cast<int>(verdict.quality) + 1), other = name(std::max(verdict.better, 0));
+        check_same(english.say(verdict.text, {{value::quality, quality}, {value::better, other}}), text, what);
         check_same(verdict.better, better, what);
     };
     is(judge_with(0.0030, 0, high), "High runs smoothly here. Best would, too.", 4, "time for more");

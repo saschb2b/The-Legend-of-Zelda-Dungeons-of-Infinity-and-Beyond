@@ -10,6 +10,7 @@
 
 #include "shade_by_rays.h"
 #include "system_checks.h"
+#include "view/brinks.h"
 #include "view/fire_shade.h"
 #include "view/jails.h"
 #include "view/lighting.h"
@@ -239,6 +240,68 @@ void test_furniture() {
     check(found > 70, "there are many of them: " + std::to_string(found));
 }
 
+// The light of the village turns while one plays. Its next map only gets the main light and is as if it had been made anew.
+void test_turned() {
+    constexpr int kBeside = 24;
+    const HeightMap heights = room_of({{60, 50, 76, 60, 40}, {4, 30, 20, 40, 30}, {110, 80, 118, 90, 12}});
+    const auto shade_beside = [&](const Slant& fall, const RoomShade* known) {
+        RoomShadeBuilder builder = known ? RoomShadeBuilder(heights, fall, kBeside, *known) : RoomShadeBuilder(heights, fall, kBeside);
+        while (builder.step()) {}
+        return builder.take();
+    };
+    RoomShade shade = shade_beside(Lighting::kEvening.fall, nullptr);
+    for (const Slant& fall : {Slant{0.60f, 0.30f, 0.06f}, Slant{1.30f, 0.28f, 0.08f}, Slant{-0.95f, 0.32f, 0.06f}}) {
+        const RoomShade anew = shade_beside(fall, nullptr);
+        shade = shade_beside(fall, &shade);
+        check(shade.points == anew.points && shade.width == kWide - 2 * kBeside && shade.x == anew.x && shade.y == anew.y, "light that has turned throws the same shadows as a new one");
+        check(shade.parts.size() == anew.parts.size() && !shade.parts.empty() && std::equal(shade.parts.begin(), shade.parts.end(), anew.parts.begin(), [](const RoomShade::Part& a, const RoomShade::Part& b) {
+            return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+        }), "and they lie in the same parts of it");
+    }
+}
+
+// The edge of a cliff in the west: only a low light that comes over it shows that boulders lie there.
+void test_brinks() {
+    constexpr int kTop = 30, kFoot = 42, kHigh = 34, kRest = 12;
+    constexpr Slant kNoon = Lighting::kDay.fall, kLate{1.4f, 0.4f, 0.05f}, kEarly{-1.4f, 0.4f, 0.05f};
+    HeightMap heights({kX, kY, kX + kWide, kY + kTall}, 0);
+    heights.any = true;
+    for (int row = 0; row < kTall; row++) {
+        for (int column = kTop; column < kFoot; column++) {
+            heights.rises[static_cast<size_t>(row * kWide + column)] = static_cast<int16_t>(kHigh * HeightMap::kSteps * (kFoot - column) / (kFoot - kTop) & ~HeightMap::kBits);
+        }
+    }
+    const uint64_t straight = heights.sum();
+    const auto edges = [&](const Slant& fall) {
+        const RoomShade shade = shade_of(heights, fall);
+        std::vector<int> all;
+        for (int row = 40; row < kTall - 8; row++) {
+            int column = kFoot + 2;
+            while (column < kWide - 1 && light(shade, column, row) < 0.5f) column++;
+            all.push_back(column);
+        }
+        return all;
+    };
+    const std::vector<int> before = edges(kLate);
+    Brinks brinks;
+    brinks.find(heights, kHigh);
+    brinks.raise(heights, kNoon, kNoon);
+    check(heights.sum() == straight, "at noon it is a straight edge");
+    brinks.raise(heights, kEarly, kNoon);
+    check(heights.sum() == straight, "and also when the light comes from the other side");
+    brinks.raise(heights, kLate, kNoon);
+    const std::vector<int> after = edges(kLate);
+    const auto [least, most] = std::minmax_element(after.begin(), after.end());
+    check(*std::max_element(before.begin(), before.end()) - *std::min_element(before.begin(), before.end()) <= 1, "its shadow was straight");
+    check(*most - *least >= 5 && *most - *least <= kRest, "a low light throws the shadows of boulders: they differ by " + std::to_string(*most - *least));
+    check(*least >= before.front() - 1, "none of them is shorter than that of the edge");
+    int turns = 0;
+    for (size_t i = 1; i < after.size(); i++) turns += after[i] != after[i - 1];
+    check(turns > 10, "and they are as wide as such are: " + std::to_string(turns));
+    brinks.raise(heights, kNoon, kNoon);
+    check(heights.sum() == straight, "and at noon it is as it was");
+}
+
 // --- Lamps -----------------------------------------------------------------------------------------------------------
 
 // With places as far apart as in the smaller qualities, and as in the others
@@ -370,6 +433,14 @@ void test_wall_light(int apart) {
     }
 }
 
+// The stones of a rough wall have gaps, and a light that hangs in one of them begins before the whole wall.
+void test_rough_wall() {
+    const auto over = [](float x, float y) { return y > 1 ? -30.0f : x > -2.5f && x < 3 ? 27.0f : x > -3.5f && x <= -2.5f ? -1.0f : 1.0f; };
+    float x = 0, y = 0;
+    come_out(x, y, over);
+    check(over(x, y) <= 0 && y > 4 && std::fabs(x) < 0.1f, "a light on a rough wall begins before its stones and not beside a gap between them");
+}
+
 // The same on a wall in the west or in the east, however deep in there its flames are, and with stones on both sides that stand out a little.
 void test_side_light(int apart, bool east) {
     constexpr int kRow = 64, kThick = 12;
@@ -419,11 +490,37 @@ void test_bars() {
     HeightMap for_lamps = level;
     for_lamps.rises = level.for_lamps();
     check(level.at(static_cast<double>(x), sill) > 30 && for_lamps.at(static_cast<double>(x), sill) > 5 && for_lamps.at(static_cast<double>(x), sill) < bars.low, "which stand on a sill: " + std::to_string(for_lamps.at(static_cast<double>(x), sill)));
+    const auto way = static_cast<size_t>(static_cast<int>(sill) - kTop) * static_cast<size_t>(level.width) + static_cast<size_t>((bars.left + bars.right) / 2) - static_cast<size_t>(kLeft);
+    check(!level.under.empty() && level.under[way] > 25 * HeightMap::kSteps && level.under[way] < level.rises[way], "light gets below the wall over the way between them");
     FireRays rays;
     const auto until = [&](float down) { return rays.shine(level, x, behind, 30, 120, 2).until(static_cast<double>(x), static_cast<double>(down)); };
     check(until(before) < 1 && until(bars.front + 3) > 1, "a lamp behind them lights the floor before the shadow of the sill: " + std::to_string(until(before)));
     level.through.clear();
     check(until(before) > 20, "and would not if they were a wall: " + std::to_string(until(before)));
+}
+
+// She who stands in a basin of the fairies leans out over its water. A lamp beside her shines past her, onto the rim on the other side.
+void test_statue() {
+    const Sheet sheet;
+    const auto piece = std::find_if(std::begin(kPieceTable), std::end(kPieceTable), [](const Piece& one) { return one.left == 28 && one.top == 0; });
+    constexpr int kColumn = 12, kRow = 8;
+    Room room;
+    for (int at = 0; at < piece->width * piece->height; at++) room.at(Props::kUpper, kColumn + at % piece->width, kRow + at / piece->width).prop = sheet.prop(static_cast<uint32_t>(piece->tile(at)), Sheet::kWall);
+    const Props props = room.build();
+    check(props.bars.size() == 1, "a statue in a basin is slender");
+    if (props.bars.empty()) return;
+    const Props::Beam& over = props.bars[0];
+    RoomHeights heights;
+    heights.upper = HeightMap({static_cast<float>(kLeft), static_cast<float>(kTop), static_cast<float>(kLeft + kColumns * kTile), static_cast<float>(kTop + kRows * kTile)}, 0);
+    heights.add(props);
+    HeightMap& level = heights.upper;
+    const float row = (over.back + over.front) / 2;
+    FireRays rays;
+    const auto on_rim = [&] { return rays.shine(level, over.left - 28, row, 36, 150, 2).until(static_cast<double>(over.right) - 2.5, static_cast<double>(row)); };
+    const float past = on_rim();
+    check(past < 7, "and a lamp lights the rim behind her: " + std::to_string(past));
+    level.through.clear();
+    check(on_rim() > 10, "which it would not if she were a wall: " + std::to_string(on_rim()));
 }
 
 }  // namespace
@@ -436,6 +533,8 @@ int main() {
     test_two_rooms();
     test_feet();
     test_furniture();
+    test_turned();
+    test_brinks();
     test_fire(2);
     test_fire(4);
     test_stand(2);
@@ -450,6 +549,8 @@ int main() {
     test_wall_light(2);
     test_wall_light(4);
     for (const bool east : {false, true}) test_side_light(2, east), test_side_light(4, east);
+    test_rough_wall();
     test_bars();
+    test_statue();
     return result();
 }

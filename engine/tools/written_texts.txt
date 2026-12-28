@@ -1,0 +1,197 @@
+# Words in scripts and in the program that are right there, because nobody reads them, or because they are the same in every language
+# (engine/tools/written_texts.py).
+# This list only gets shorter: new words belong into game/text/en.
+
+# Machines and what stands on their screens: English all over the world
+scripts/NovaArcadeFair.gml
+  CHICKEN
+  SOLDIER
+  KNIGHT
+  ALMOST!
+  MY HERO!
+  STRONG?
+  FOR FUN
+  0123456789ACDEFGHIKLMNOPRSTUWY?!
+scripts/NovaArcadeFront.gml
+  PITFALL
+  ZERBERK
+  MOTHULA'S MONEY
+  VIDEO POKER
+  CUCCOVISION
+
+scripts/NovaBench.gml
+  Link
+
+scripts/NovaContext.gml
+  LIFT
+
+# Names
+scripts/NovaCredits.gml
+  The Legend of Zelda:
+  A Link to the Past
+  Hiroshi Yamauchi,
+  Shigeru Miyamoto,
+  Takashi Tezuka, Koji Kondo,
+  Dungeons of Infinity
+  Justin Bohemier
+  Nintendo
+  Calico Stonewolf
+  Gamemaker Studio 2
+  Tiled Editor
+  & Alynne Keith
+  ALTTP Randomizer
+   Community
+  Riley O'Neail
+  Errors
+  Triston Tracy
+  Glasus
+  Castle
+  Void42
+  DJvenom
+  ChaosMiles07
+  IvyIvee
+  Jamie Brownhill
+  MalibuDarby
+  Sascha Naderer
+  Valenberg
+  Havi Averilla Xavier
+  Cheyenne Lysohirka
+  Kyrise
+  Deon
+  Derekfcc
+  Shallow
+  Nikose
+  Charade
+  Murder Who
+  Xeonon
+  Kim09
+  TacoPete
+  MATrethewey
+  Mothula
+  Lostflake
+  ToDeleteAGeek
+  Haru Zulux
+  Brody Nekwinda
+  Stephane Normandeau
+  Dan Joseph
+  Justin Bohemier 2024
+
+scripts/NovaData.gml
+  Arcade
+
+scripts/NovaFigures.gml
+  Link
+  Girl
+  Monkey
+  Frog
+  Fox
+  Penguin
+  Rabbit
+  Wolf
+  Mouse
+
+scripts/NovaKnown.gml
+   on glass
+
+# What stands out in sentences of the author's data that no text of ours is known for
+
+scripts/NovaPace.gml
+   ms
+
+scripts/NovaPause.gml
+  Link
+
+scripts/NovaRepair.gml
+  Link
+
+scripts/NovaSaved.gml
+  Link
+
+scripts/NovaSetup.gml
+  Link
+
+scripts/_Poker.gml
+  Jacks or Better
+  3 of a Kind
+  Full House
+  Four of a Kind
+  Straight Flush
+  Royal Flush
+
+scripts/__Dungeon.gml
+  Exit
+  FinalBossHall
+  FinalBoss
+  TreasureRoom
+  WishRoom
+  TMNT
+  Zora
+
+scripts/__Rods.gml
+  ObjsDoors_
+  ObjsHigher_
+
+objects/oArcade_Mothula/Draw_73.gml
+  BALANCE:
+  MOTHULA'S MONEY
+  GOOD LUCK
+  YOU WIN
+  GAME OVER
+
+objects/oArcade_Pitfall/Draw_73.gml
+  PITFALL
+  HI-SCORE
+  CREDITS
+  INSERT RUPEE
+  PRESS START
+  GAME OVER
+  NEW HI-SCORE
+
+objects/oArcade_Poker/Draw_73.gml
+  BALANCE:
+  VIDEO POKER
+  HELD
+  ! YOU WIN
+  GAME OVER
+
+objects/oArcade_Zerberk/Draw_73.gml
+  ZERBERK
+  HI-SCORE
+  CREDITS
+  INSERT RUPEE
+  PRESS START
+  GAME OVER
+
+# For those who make the game
+objects/oNonDuplicatableList/Draw_0.gml
+  ITEMS:
+
+objects/oProbStats/Draw_0.gml
+  TOTAL:
+
+objects/oVillager_Walking_0/Create_0.gml
+  Test 123
+  Test 456
+  Test 789
+
+objects/oZerberk_MiniArcade_Game/Draw_73.gml
+  SPORK INVADERS
+  INVADERS
+  HI-SCORE:
+  PRESS START
+  LEVEL
+  GAME OVER
+
+# The name of the game, and what the log says about a start
+engine/app/app.cpp
+  Dungeons of Infinity and Beyond
+  reading the game
+  At the end
+
+# A tool for whoever helps us with a controller that we do not have: --controllers FILE
+engine/app/controller_tour.cpp
+  *
+
+# The file in the package
+engine/app/updates.cpp
+  Dungeons of Infinity and Beyond.exe

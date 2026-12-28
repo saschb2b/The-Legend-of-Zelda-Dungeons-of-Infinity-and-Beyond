@@ -1156,6 +1156,19 @@ void check_light() {
             }
         }
     }
+    // Somebody steers while the system makes the window a single pixel wide or high.
+    for (const TouchScreen& screen : {TouchScreen{1, 3000, 3, 0, 0, 0, 0}, TouchScreen{3000, 1, 3, 0, 0, 0, 0}}) {
+        for (int way = 0; way < 8; way++) {
+            Rig rig({true, 1, 0.5f}, Controls::kPlay, screen);
+            const Place home = rig.middle(Controls::kPad), thumb = {std::min(home.x, static_cast<float>(screen.width)), std::max(home.y, 0.5f)};
+            rig.down(1, thumb);
+            rig.move(1, beside(thumb, 45 * way, 0.3 * rig.shape(Controls::kPad).width));
+            rig.draw(0.5);
+            const Controls::Piece* light = find(rig.draw(0.5), 31);
+            check(light != nullptr, "a light in a window of one pixel");
+            if (light) check(middle_of(*light).x >= 0 && middle_of(*light).y >= 0, "it does not leave a window of one pixel to the left or upwards");
+        }
+    }
 }
 
 // --- A million steps -------------------------------------------------------------------------------------------------
@@ -1193,6 +1206,16 @@ void check_random_fingers(int steps) {
             } else if (what < 992) {
                 screen = screens[chance.number(4)];
                 rig.touch.set_screen(screen);
+            } else if (what < 994) {
+                rig.touch.use_shoulders(chance.number(2) == 0);
+            } else if (what < 995) {
+                TouchLayout layout;
+                layout.is_swapped = chance.number(4) == 0;
+                for (TouchLayout::Place& one : layout.places) {
+                    const auto length = [&](double least, double most) { return static_cast<float>(chance.between(least, most)); };
+                    if (chance.number(3) == 0) one = {true, chance.number(2) == 0, chance.number(2) == 0, length(0, 400), length(0, 300), length(40, 200)};
+                }
+                rig.touch.put(chance.number(2) == 0, layout);
             }
         }
         const Controls::Held held = rig.touch.take();

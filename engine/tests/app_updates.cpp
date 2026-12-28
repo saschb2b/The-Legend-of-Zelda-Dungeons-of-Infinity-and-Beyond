@@ -60,7 +60,7 @@ int main(int count, char** arguments) {
         const double before = Clock::now();
         updates.work(about, 0.006);
         longest = std::max(longest, Clock::now() - before);
-        const std::string now = about.update.state + " | " + about.update.message + " | " + about.update.available;
+        const std::string now = about.update.state + " | " + Texts::english(about.update.message) + " | " + about.update.available;
         if (now != last) printf("%s\n", now.c_str());
         fflush(stdout);
         last = now;

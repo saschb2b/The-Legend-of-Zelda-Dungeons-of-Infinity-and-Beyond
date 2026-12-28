@@ -134,6 +134,54 @@ void test_walls() {
     check(relief.walls->find_foot(pixels(16), pixels(4), place) && is_near(place.y, pixels(6)) && place.z == 0, "and one can ask where it stands");
 }
 
+// The nearest floor to every place in a wall, once more by asking all tiles around it. The walls themselves look only as far as they have to.
+void test_nearest_floor() {
+    constexpr int kFar = 9;
+    constexpr double kSame = 1e-9;
+    Rows rows = hall();
+    for (size_t row = 10; row < 15; row++) rows[row].replace(14, 5, "#####");
+    rows[12].replace(8, 2, "##");
+    add(rows, 8, kSolid);
+    const Relief relief = build(rows);
+    const Walls& walls = *relief.walls;
+    int found = 0, none = 0, wrong = 0;
+    for (int i = 0; i < 4 * walls.width() * walls.height(); i++) {
+        const double column = i / 4 % walls.width() + 0.25 * (i % 4) + 0.02 * (i % 11), row = i / 4 / walls.width() + 0.09 * (i % 7) + 0.03 * (i % 13);
+        const auto beside = [](int tile, double at) { return tile > at ? tile - at : tile + 1 < at ? tile + 1 - at : 0; };
+        const int here = static_cast<int>(column), there = static_cast<int>(row);
+        const Walls::Tile& tile = walls.tile(here, there);
+        double nearest = 99, side = 0, ahead = 0;
+        for (int k = 0; k < (2 * kFar + 1) * (2 * kFar + 1) && tile.firm && !tile.door && !tile.beneath; k++) {
+            const int a = here - kFar + k % (2 * kFar + 1), b = there - kFar + k / (2 * kFar + 1);
+            if (!walls.has(a, b) || walls.tile(a, b).firm) continue;
+            const double one = beside(a, column), other = beside(b, row), far = std::max(std::fabs(one), std::fabs(other)) + (std::fabs(one) + std::fabs(other)) * 0.001;
+            if (far < nearest) nearest = far, side = one, ahead = other;
+        }
+        Walls::Place foot{};
+        const double x = walls.x() + column * kTile, y = walls.y() + row * kTile;
+        const bool is_there = walls.find_foot(x, y, foot);
+        (is_there ? found : none)++;
+        wrong += is_there != (nearest < 90) || (is_there && (std::fabs(foot.x - x - side * kTile) > kSame || std::fabs(foot.y - y - ahead * kTile) > kSame));
+    }
+    check(found > 1500 && none > 1000 && wrong == 0, "every place in a wall finds the floor that is nearest to it, or none if that is too far: " + std::to_string(wrong) + " of " + std::to_string(found) + " do not");
+}
+
+// An eye beside him sees how deep his picture stands in a wall, so he is drawn a little off it (RoomModels::stand_off).
+void test_room_beside() {
+    constexpr double kFar = 7;
+    const Relief relief = build(hall());
+    const auto off = [&](double x, double y, double to_x, double to_y) {
+        Walls::Place place{x, y, 0};
+        const bool is_other = relief.walls->find_room(x, y, kFar, place);
+        return is_other == (x != to_x || y != to_y) && is_near(place.x, to_x) && is_near(place.y, to_y);
+    };
+    const double west = pixels(6), north = pixels(6), east = pixels(26), south = pixels(22), x = pixels(16), y = pixels(14);
+    check(off(x, y, x, y) && off(west + kFar + 1, y, west + kFar + 1, y), "nobody is moved who has room around him");
+    check(off(west + 3, y, west + kFar, y) && off(east - 1, y, east - kFar, y) && off(x, south - 2, x, south - kFar) && off(x, north + 5, x, north + kFar), "beside a wall he is drawn so far from it");
+    check(off(west + 2, south - 1, west + kFar, south - kFar) && off(east - 4, north + 3, east - kFar, north + kFar), "and in a corner from both");
+    check(off(west - 4, y, west + kFar, y), "also when he is in it");
+}
+
 void test_floor() {
     const Relief relief = build(hall());
     check(tiles(relief, Relief::kUpper) == once(6, 6, 26, 22), "every tile of the floor is drawn once, and nothing else is level");
@@ -511,6 +559,8 @@ void test_matter() {
 
 int main() {
     test_walls();
+    test_nearest_floor();
+    test_room_beside();
     test_floor();
     test_faces();
     test_tops();

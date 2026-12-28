@@ -89,6 +89,13 @@ class Seeds:
             rows = bytes(self.dice.choice((0, 1, 2, 3, 4, 200)) for _ in range(600))
             self.put('picture', f'type {kind}', bytes([1, 7, 9, kind, 30]) + bytes(range(30)) + bytes([6, 1, 2, 3, 4, 5, 6, 1]) + rows)
 
+    def models(self):
+        """Half a figure in two grades and two orders, and the small ones that the program makes itself of what follows an odd number."""
+        for file in sorted((GAME / 'models').glob('*.model')):
+            self.put('models', file.name, b'\0' + file.read_bytes())
+        for number in range(6):
+            self.put('models', f'small {number}', bytes([1, number, number // 2, number // 3]) + self.dice.randbytes(400))
+
     def sounds(self):
         for file in sorted(GAME.rglob('*.ogg'), key=lambda file: file.stat().st_size)[:4]:
             self.put('sounds', file.name, b'\1' + file.read_bytes())
@@ -126,7 +133,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__.strip())
     seeds = Seeds(Path(sys.argv[1]))
-    for make in (seeds.saves, seeds.texts, seeds.statistics, seeds.packed, seeds.pictures, seeds.sounds, seeds.devices, seeds.kept, seeds.original):
+    for make in (seeds.saves, seeds.texts, seeds.statistics, seeds.packed, seeds.pictures, seeds.models, seeds.sounds, seeds.devices, seeds.kept, seeds.original):
         make()
 
 

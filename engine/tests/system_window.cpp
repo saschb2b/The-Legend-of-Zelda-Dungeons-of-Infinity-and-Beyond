@@ -208,9 +208,51 @@ void check_events() {
 
     send(SDL_QUIT);
     take(window);
-    check(window.closing(), "the player closes it");
+    check(window.closing(), "the program has to end");
     window.close();
     check(!window.closing() && window.width() == 0, "closed");
+}
+
+// Whoever closes the window may be asked first. A system that ends the program does not wait for an answer.
+void check_end() {
+    Window window;
+    WindowSettings settings = settings_for(800, 600);
+    settings.hidden = false;
+    if (!open(window, settings, "open")) return;
+    take(window);
+    const auto ends = [&](bool by_player) { return window.closing() && window.closed_by_player() == by_player; };
+#if defined(__APPLE__)
+    constexpr bool kCommandQ = true;
+#else
+    constexpr bool kCommandQ = false;
+#endif
+    const auto click_cross = [&] {
+        send(SDL_WINDOWEVENT, SDL_WINDOWEVENT_CLOSE);
+        send(SDL_QUIT);  // SDL says that by itself right after the last window
+        take(window);
+    };
+    click_cross();
+    check(ends(true), "the player closes the window");
+    window.stay();
+    take(window);
+    check(!window.closing() && window.visible() && window.focused(), "and stays");
+    click_cross();
+    check(ends(true), "once more");
+    window.stay();
+
+    SDL_Delay(150);
+    send(SDL_QUIT);
+    take(window);
+    check(ends(kCommandQ), "the system ends the program while the question stands");
+    window.stay();
+    send(SDL_APP_TERMINATING);
+    click_cross();
+    check(ends(false), "nobody is asked any more, whatever they click");
+    window.close();
+    if (!open(window, settings, "open again")) return;
+    take(window);
+    check(!window.closing(), "it knows nothing of the last time");
+    window.close();
 }
 
 void check_fixed() {
@@ -291,6 +333,7 @@ int main(int, char**) {
     for (const int degrees : {0, 90, 180, 270}) check_part(degrees);
     check_turned_phone();
     check_events();
+    check_end();
     check_fixed();
     check_switch();
     check_messages();

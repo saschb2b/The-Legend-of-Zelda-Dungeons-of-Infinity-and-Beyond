@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A window of a few pixels neither ends the game nor fills the memory: smallest_windows.py PROGRAM PACK ORIGINAL [PLACE …] [--quality 1,3] [--most 1500]
+"""A window of a few pixels neither ends the game nor fills the memory: smallest_windows.py PROGRAM PACK ORIGINAL [PLACE …] [--quality 1,3] [--behind] [--most 1500]
 
 While somebody pulls a window it may be a single pixel wide for a moment, and a system that lays windows side by side makes long and narrow ones that stay.
 In each of PLACES the window takes every size of SIZES in turn, and is large again after each, without buttons on the glass and with them. No script and no
@@ -39,7 +39,7 @@ def play(given, folder, place, quality, touch):
     steps = first + EACH * len(sizes) + 40
     folder.mkdir(parents=True)
     (folder / 'nova-stage.txt').write_text('\n'.join([*lines, f'{steps - 10} here']) + '\n')
-    (folder / 'options.ini').write_text(options(quality, 0))
+    (folder / 'options.ini').write_text(options(quality, 0) + ('Camera="1"\r\n' if given.behind else ''))
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', *every_picture(given.program), '--every', str(EVERY),
             '--seed', '6', '--screen', LARGE, '--steps', str(steps), '--pull', ','.join(f'{first + EACH * i}:{size}' for i, size in enumerate(sizes)), *(['--touch', '2'] if touch else []),
             *(['--input', keys] if keys else []), given.original]
@@ -66,6 +66,7 @@ def main():
         parser.add_argument(name)
     parser.add_argument('places', nargs='*', default=[], help=' '.join(PLACES))
     parser.add_argument('--quality', default='1,3', help='of the HD-2D view, 0 is the flat one')
+    parser.add_argument('--behind', action='store_true', help='from behind the player, whose picture is as wide as the window')
     parser.add_argument('--most', type=int, default=1500, help='MB. A program with the sanitizers needs several times as much')
     parser.add_argument('--keep', help='a folder that is not there yet, for what the games were told and what they said')
     given = parser.parse_args()

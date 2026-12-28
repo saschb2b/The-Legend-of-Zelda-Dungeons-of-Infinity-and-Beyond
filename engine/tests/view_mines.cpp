@@ -86,6 +86,40 @@ void test_tracks() {
     check(faces[true] > faces[false], "and it has fewer faces for the lighter qualities");
 }
 
+// A track of 22 tiles over a pool of lava that is nine wide and lies in a pit. Its posts stand on the rock of that, none in the lava, and braces go from each to the next.
+void test_a_track_over_lava() {
+    constexpr int kFrom = 4, kLong = 22, kRow = 12;
+    constexpr double kEdge = 8;  // so far from the lava a post stands at least
+    const LavaPit pit{kLeft + 11 * kTile, kTop + 8 * kTile, kLeft + 20 * kTile, kTop + 20 * kTile};
+    for (const bool along : {false, true}) {
+        Room room;
+        for (int i = 0; i < kLong * 2; i++) {
+            const int way = kFrom + i % kLong, beside = kRow + i / kLong;
+            PropCell& cell = along ? room.at(Props::kUpper, beside, way) : room.at(Props::kUpper, way, beside);
+            cell.prop.shape = Prop::kBuilt;
+            cell.tile = static_cast<uint16_t>(along ? 76 * Sheet::kColumns + 122 + i / kLong : (77 + i / kLong) * Sheet::kColumns + 122);
+        }
+        Props props = room.look();
+        props.pits.push_back(pit);
+        PropBuilder builder(props);
+        while (builder.step()) {}
+        builder.finish();
+        const std::vector<Corner> all = bodies(props, Props::kOnUpper);
+        int hanging = 0, in_lava = 0, on_rock = 0;
+        for (const Corner& corner : all) {
+            const double x = static_cast<double>(corner.x), y = static_cast<double>(corner.y), z = static_cast<double>(corner.z);
+            if (z > static_cast<double>(kLowerFloor) + 1) continue;
+            // The foot of a post is as wide as that. One that leans stands further out.
+            in_lava += pit.from_lava(x, y) < kEdge - 3;
+            hanging += std::fabs(z - pit.height_at(x, y)) > 8;
+            on_rock += pit.has(x, y);
+        }
+        const std::string name = along ? "to the south" : "to the east";
+        check(!all.empty() && on_rock > 0 && hanging == 0, name + ": posts over the pit stand on its rock, " + std::to_string(hanging) + " corners do not");
+        check(in_lava == 0, name + ": and none in the lava, but " + std::to_string(in_lava) + " corners");
+    }
+}
+
 // Two on a wall whose place nobody knows, so they stand on the floor.
 void test_grown_crystals() {
     const auto small = std::find_if(std::begin(kSmallTable), std::end(kSmallTable), [](const Small& one) { return !one.is_mushroom(); });
@@ -161,6 +195,7 @@ int main() {
     test_crystals();
     test_grown_crystals();
     test_tracks();
+    test_a_track_over_lava();
     test_logs();
     test_coal_pits();
     return result();

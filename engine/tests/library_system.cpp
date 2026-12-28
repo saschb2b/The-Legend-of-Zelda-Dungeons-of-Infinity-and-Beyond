@@ -12,6 +12,7 @@
 #include "system/app_folder.h"
 #include "system/platform.h"
 #include "system/real_files.h"
+#include "tests/blind_gl.h"
 #include "tests/library_engine.h"
 
 using namespace beyond;
@@ -27,6 +28,11 @@ std::string show(const Value& value) {
     return text;
 }
 void check_value(const Value& is, const Value& should_be, const std::string& what) { check_same(show(is), show(should_be), what); }
+
+Value part(const Value& whole, const char* name) {
+    const Value* const there = whole.structure() ? whole.structure()->find(name) : nullptr;
+    return there ? *there : Value();
+}
 
 void try_sound(TestEngine& test) {
     const Value sound = test.call("asset_get_index", {"Sound_Sword_Hit"});
@@ -179,12 +185,42 @@ void try_keys_and_pointer(TestEngine& test) {
     test.call("NovaTouch_SetUse", {2});
     test.input.touch.pieces(-2);
     check(width_of("NovaTouch_Seen", TouchControls::kPad) < 1.3 * usual && width_of("NovaTouch_Seen", TouchControls::kPad) > usual, "NovaTouch_Seen knows the ring of the stick");
+    check(std::fabs(width_of("NovaTouch_Seen", TouchControls::kPad, 2) - 0.76 * 1.5 * usual) < 0.01 && std::fabs(width_of("NovaTouch_Seen", TouchControls::kPad, 0) - 0.76 * usual) < 0.01,
+          "in the game, and on a page");
     check_value(test.call("NovaTouch_Size"), 1.5, "NovaTouch_Size is what the player has chosen");
     test.call("NovaTouch_Choose", {true, 0, 0.5});
     check_value(test.call("NovaTouch_Size"), 1, "while nobody has chosen one they are as large as on a page");
     test.input.touch.set_screen({1080, 2340, 3});
     check(std::fabs(test.call("NovaTouch_Size").real() - 1.3) < 0.001, "and larger on an upright phone");
     test.input.touch.set_screen({2340, 1080, 3});
+    // Where the game has no use for L and R they have no place, and X has the picture of what it does.
+    check(!test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kL), 2}).is_undefined(), "L has a place in the game");
+    test.call("NovaTouch_UseShoulders", {false});
+    check(test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kL), 2}).is_undefined(), "NovaTouch_UseShoulders takes it away");
+    test.call("NovaTouch_SetUse", {2});
+    check(test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kR)}).is_undefined(), "that of R, too");
+    check_value(test.call("NovaTouch_IsAway", {static_cast<int>(TouchControls::kR)}), true, "so it is away");
+    check(!test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kL), 0}).is_undefined(), "but not on a page");
+    const Value surface = test.call("surface_create", {40, 40});
+    for (const double time : {-1.9, -1.0}) {  // X was away in the last picture, and comes back
+        test.call("NovaTouch_SetUse", {2});
+        test.call("NovaTouch_SetThing", {static_cast<int>(TouchControls::kX), surface});
+        test.call("NovaTouch_SetThing", {static_cast<int>(TouchControls::kY), 100000});
+        test.call("NovaTouch_SetThing", {static_cast<int>(TouchControls::kPad), surface});
+        test.call("NovaTouch_SetThing", {-1, surface});
+        test.call("NovaTouch_LightUp", {static_cast<int>(TouchControls::kX)});
+        test.call("NovaTouch_LightUp", {40});
+        test.input.touch.pieces(time);
+    }
+    check_same(static_cast<int>(test.input.touch.discs().size()), 1, "NovaTouch_SetThing puts it on X alone");
+    if (!test.input.touch.discs().empty()) check_value(test.input.touch.discs().front().thing, surface, "all of the surface");
+    for (const double time : {-0.9, -0.5}) {
+        test.call("NovaTouch_SetUse", {2});
+        test.input.touch.pieces(time);
+    }
+    check(test.input.touch.discs().empty(), "and it goes when nobody says so any more");
+    test.call("surface_free", {surface});
+    test.call("NovaTouch_UseShoulders", {true});
     test.call("NovaTouch_Choose", {false, 1, 0.5});
     test.input.touch.hide();
     test.input.touch.show();
@@ -233,6 +269,80 @@ void try_keys_and_pointer(TestEngine& test) {
     test.input.touch.hide();
 }
 
+// The layout of those buttons, and the editor for it.
+void try_layouts(TestEngine& test) {
+    test.input.touch.set_screen({2340, 1080, 3});
+    test.input.touch.show();
+    check_value(test.call("NovaTouch_Layout", {false}), "", "nobody has moved anything");
+    check_value(test.call("NovaTouch_IsMoved"), false, "so all of them lie where they always do");
+    test.call("NovaTouch_SetLayout", {false, "Pad left lower 200 150; nonsense"});
+    check_value(test.call("NovaTouch_Layout", {false}), "Pad left lower 200 150", "NovaTouch_SetLayout");
+    check_value(test.call("NovaTouch_Layout", {true}), "", "an upright window has its own");
+    check_value(test.call("NovaTouch_IsMoved"), true, "NovaTouch_IsMoved");
+    check_value(test.call("NovaTouch_IsMoved", {static_cast<int>(TouchControls::kPad)}), true, "it is this one");
+    check_value(test.call("NovaTouch_IsMoved", {static_cast<int>(TouchControls::kA)}), false, "and not that one");
+    const auto pad = [&] {
+        const Value place = test.call("NovaTouch_Place", {static_cast<int>(TouchControls::kPad), 2});
+        return place.array() ? place.array()->values[0].real() + place.array()->values[2].real() / 2 + test.input.touch.game().x : 0;
+    };
+    check(std::fabs(pad() - 600) < 1, "and there it lies: " + std::to_string(pad()));
+
+    const auto state = [&](const char* name) {
+        const Value given = test.call("NovaTouchEdit_State");
+        return given.structure() ? given.structure()->get(name) : Value();
+    };
+    test.call("NovaTouchEdit_Start");
+    check_value(state("can_undo"), false, "there is nothing to take back");
+    test.call("NovaTouchEdit_Reset");
+    check_value(test.call("NovaTouch_Layout", {false}), "", "NovaTouchEdit_Reset brings everything back");
+    check_value(state("can_undo"), true, "and that can be taken back");
+    test.call("NovaTouchEdit_Undo");
+    check_value(test.call("NovaTouch_Layout", {false}), "Pad left lower 200 150", "NovaTouchEdit_Undo");
+    test.call("NovaTouchEdit_SwapSides");
+    check(std::fabs(pad() - 1740) < 1, "NovaTouchEdit_SwapSides: " + std::to_string(pad()));
+    test.call("NovaTouchEdit_SwapSides");
+    // A finger picks it and carries it. On the panel of the page it does not.
+    const float y = 1080 - 450;
+    const auto fingers = [&](float x) { return test.input.editor.down(7, x, y); };
+    check(fingers(600), "a finger on the D-pad");
+    check_value(state("busy"), true, "NovaTouchEdit_State knows that");
+    check_value(state("carried"), false, "it only lies there");
+    test.input.editor.move(7, 640, y);
+    test.input.editor.move(7, 700, y);
+    check_value(state("carried"), true, "now it goes");
+    test.input.editor.up(7);
+    const Value picked = state("picked");
+    check(picked.array() && picked.array()->values.size() == 1, "one is picked");
+    if (picked.array() && picked.array()->values.size() == 1) check_value(picked.array()->values[0], static_cast<int>(TouchControls::kPad), "the D-pad");
+    check_value(state("size"), 100, "as large as always");
+    check(pad() > 620, "and lies further to the right: " + std::to_string(pad()));
+    const TouchControls::Part game = test.input.touch.game();
+    test.call("NovaTouchEdit_KeepClear", {600 - game.x, y - 200, 400, 400});
+    check(!fingers(700), "a panel lies there");
+    test.call("NovaTouchEdit_KeepClear", {0, 0, 0, 0});
+    const Value room = test.call("NovaTouchEdit_FindRoom", {pad() - game.x - 150, y - 60, 300, 120, 10});
+    check(room.array() && room.array()->values.size() == 4, "NovaTouchEdit_FindRoom finds a place beside the buttons");
+    // The middle of the picture is free, and somebody stands there.
+    const double middle_x = game.width / 2.0, middle_y = game.height / 2.0;
+    const auto place_beside = [&](std::initializer_list<Value> values) {
+        const Value there = test.call("NovaTouchEdit_FindRoom", values);
+        return there.array() && there.array()->values.size() == 4 ? there.array()->values[1].real() : -1.0;
+    };
+    check(std::fabs(place_beside({middle_x - 100, middle_y - 50, 200, 100, 10}) - middle_y + 50) < 1, "it stays where nothing is");
+    const double above = place_beside({middle_x - 100, middle_y - 50, 200, 100, 10, middle_x - 20, middle_y - 20, 40, 80});
+    check(above >= 0 && above <= middle_y - 129, "but goes away from somebody who stands there: " + std::to_string(above));
+    check(test.call("NovaTouchEdit_FindRoom", {0, 0, 3000, 1000, 10}).is_undefined(), "but none for what is too large");
+    test.call("NovaTouchEdit_Try");
+    test.call("NovaTouch_SetUse", {2});
+    test.input.touch.pieces(20);
+    check(fingers(static_cast<float>(pad())) && test.input.touch.take().now == 0, "NovaTouchEdit_Try: the fingers press them again");
+    test.input.editor.up(7);
+    test.call("NovaTouchEdit_Stop");
+    test.call("NovaTouch_SetLayout", {false, ""});
+    check_value(test.call("NovaTouch_IsMoved"), false, "nothing is left of it");
+    test.input.touch.hide();
+}
+
 void try_window(TestEngine& test) {
     for (const char* name : {"window_get_width", "window_get_height", "window_get_x", "window_get_y", "window_get_fullscreen",
                              "display_get_width", "display_get_height"}) {
@@ -249,6 +359,9 @@ void try_window(TestEngine& test) {
     check_value(test.call("NovaWindow_Hdr"), 1, "NovaWindow_Hdr where there is one");
     hdr.state = HdrChoice::kShown;
     check_value(test.call("NovaWindow_Hdr"), 2, "NovaWindow_Hdr while it is used");
+    hdr.state = HdrChoice::kShownOnPhone;
+    check_value(test.call("NovaWindow_Hdr"), 3, "NovaWindow_Hdr on a phone");
+    check_value(test.call("NovaWindow_HdrAtFirst"), hdr.wanted, "NovaWindow_HdrAtFirst is what is wanted as long as nobody has chosen");
     test.call("NovaWindow_SetHdr", {false, 150});
     check(!hdr.wanted && hdr.white == 150, "NovaWindow_SetHdr takes both");
     test.call("NovaWindow_SetHdr", {true, 0});
@@ -305,6 +418,10 @@ void try_system(TestEngine& test) {
     check_value(test.call("asset_get_index", {"show_message"}), -1, "a function of GameMaker is no asset");
 
     // The game makes `show_error` end it only when it says so.
+    check_value(test.call("beyond_can_quit"), true, "the game may end the program");
+    set_environment("BEYOND_CAN_QUIT", "0");
+    check_value(test.call("beyond_can_quit"), false, "and as on an iPhone it does not");
+    set_environment("BEYOND_CAN_QUIT", "");
     test.call("show_error", {"an error that is only shown", false});
     check(!test.engine->world.ended(), "show_error goes on");
     test.call("show_error", {"an error that ends the game", true});
@@ -356,7 +473,7 @@ void try_device(TestEngine& test, const std::string& folder) {
     const std::string copied = clipboard();
     check(copied.rfind("2.4.0, Android 14, Retroid Pocket Flip 2, Adreno 650\n", 0) == 0, "it begins with the device: " + copied.substr(0, 100));
     check(copied.find("The forest: 50 pictures a second, the slowest took 20 ms") != copied.npos, "it has the places");
-    check(copied.size() < 51000 && copied.find("log.txt:\n") != copied.npos, "only the end of a long log: " + std::to_string(copied.size()));
+    check(copied.size() < 26000 && copied.find("log.txt:\n") != copied.npos, "only the end of a long log: " + std::to_string(copied.size()));
     if (!name.empty()) check(copied.find("in /media/~/stick\n??\n") != copied.npos, "nobody's name is in it: " + copied.substr(copied.size() - 60));
 
     // The start before did not end by itself
@@ -373,6 +490,13 @@ void try_device(TestEngine& test, const std::string& folder) {
     check_value(test.call("beyond_copy_device"), true, "both are copied");
     const std::string both = clipboard(), title = "\nThe start before did not end by itself. Its log, log-before.txt:\n";
     check(both == copied + title + last, "the newer one first: " + both.substr(copied.size()));
+
+    std::string many;
+    for (int line = 0; line < 600; line++) many += std::string(99, 'y') + '\n';
+    for (const std::string& path : {log, before}) check(write_quickly(path, {reinterpret_cast<const uint8_t*>(many.data()), many.size()}, error), "a long log: " + error);
+    check_value(test.call("beyond_copy_device"), true, "two long ones are copied");
+    const size_t letters = clipboard().size();
+    check(letters > 45000 && letters < 60000, "with both it still fits into an issue on GitHub, which takes 65,536 letters: " + std::to_string(letters));
     test.options.log_before.clear();
     SDL_VideoQuit();
 }
@@ -408,10 +532,6 @@ void try_benchmark(TestEngine& test, const std::string& folder) {
     test.call("beyond_bench_end", {true});
     check(!journey.is_on && engine.random.draw() == next, "the dice lie as before");
     const Value result = test.call("beyond_bench_result");
-    const auto part = [](const Value& whole, const char* name) {
-        const Value* const there = whole.structure() ? whole.structure()->find(name) : nullptr;
-        return there ? *there : Value();
-    };
     check_value(part(result, "rate"), 50, "pictures a second");
     check_value(part(result, "drawing"), 4, "the milliseconds for one");
     check_value(part(result, "verdict"), "The flat view runs smoothly here.", "the verdict");
@@ -432,6 +552,117 @@ void try_benchmark(TestEngine& test, const std::string& folder) {
     check(test.call("beyond_bench_result").is_undefined(), "and nothing else can end");
     test.call("file_text_close", {test.call("file_text_open_write", {"bench.txt"})});
     check(engine.files.settle(error) && read_file(file, ignored), "the folder is open again" + error);
+}
+
+// The words of the game: the file of a translator beside the saves, and the change to it while the scripts keep texts everywhere.
+void try_words(TestEngine& test, const std::string& folder) {
+    Engine& engine = *test.engine;
+    const std::string mine = "msgid \"\"\nmsgstr \"\"\n\"X-Language-Name: Mine\\n\"\n\"X-Translators: Somebody\\n\"\n\n"
+                             "msgctxt \"options.language\"\nmsgid \"Language\"\nmsgstr \"My *words*\"\n\n"
+                             "msgctxt \"system.form.titled\"\nmsgid \"\"\nmsgstr \"{text}: {title}\"\n\n"
+                             "msgctxt \"system.decimal_sign\"\nmsgid \".\"\nmsgstr \",\"\n";
+    std::string error;
+    check(make_folder(folder + "/texts", error), "the folder of a translator: " + error);
+    for (const char* const name : {"mine.po", "no code.po", "notes.txt"}) {
+        check(write_quickly(folder + "/texts/" + name, {reinterpret_cast<const uint8_t*>(mine.data()), mine.size()}, error), name + error);
+    }
+    test.languages.open({}, folder);
+    test.languages.begin("", false);
+
+    const int label = Texts::find_key("options.language"), titled = Texts::find_key("system.form.titled");
+    const int title = Texts::find_value("title"), text = Texts::find_value("text");
+    const Value plain = test.call("Say", {label}), whole = test.call("Say", {titled, title, plain, text, 2.5});
+    check_value(plain, "Language", "a text");
+    check_value(whole, "Language^2.50", "a text with another one and a number in it");
+    check_value(test.call("beyond_key", {plain}), "options.language", "its key");
+    check_value(test.call("beyond_key", {"Language"}), "", "the key of what no Say has made");
+    check_value(test.call("beyond_value", {whole, "text"}), 2.5, "a value of it");
+    check_value(test.call("beyond_key", {test.call("beyond_value", {whole, "title"})}), "options.language", "a value that is a text");
+    check(test.call("beyond_value", {whole, "count"}).is_undefined() && test.call("beyond_value", {"Language", "text"}).is_undefined(), "values that are not there");
+    check_value(test.call("beyond_authors", {"Nobody says this."}), "Nobody says this.", "a sentence that is not the author's");
+    check_value(test.call("beyond_pick", {1, 7, 8}), 8, "one of a list of texts");
+    test.call("beyond_pick", {2, 7, 8}, true);
+    test.call("Say", {-1}, true);
+    test.call("Say", {Texts::count()}, true);
+
+    // Everywhere that a script can keep it
+    const Ref<Array> array = engine.memory.make_array();
+    array->values = {plain, 7, whole, "Language"};
+    const Ref<Struct> structure = engine.memory.make_struct();
+    structure->set("inside", array);
+    structure->set("word", plain);
+    engine.scripts.globals().set("TestWords", Value(structure));
+    const Value list = test.call("ds_list_create"), map = test.call("ds_map_create"), grid = test.call("ds_grid_create", {2, 2}), queue = test.call("ds_queue_create"),
+                order = test.call("ds_priority_create");
+    test.call("ds_list_add", {list, whole});
+    test.call("ds_map_set", {map, "word", plain});
+    test.call("ds_grid_set", {grid, 1, 1, plain});
+    test.call("ds_queue_enqueue", {queue, plain});
+    test.call("ds_priority_add", {order, plain, 1});
+    engine.scripts.globals().set("TestHis", plain);
+    test.call("beyond_party_own", {"TestHis"});
+    test.call("beyond_party_join");
+
+    const Value all = test.call("beyond_languages");
+    check(all.array() && all.array()->values.size() == 2, "two languages");
+    if (all.array() && all.array()->values.size() == 2) {
+        const Value& second = all.array()->values[1];
+        check_value(part(second, "code"), "mine", "the name of its file");
+        check_value(part(second, "name"), "Mine", "the name that it gives itself");
+        check_value(part(second, "by"), "Somebody", "who has translated it");
+        check_value(part(second, "ours"), false, "it is somebody's own");
+        check_value(part(all.array()->values[0], "ours"), true, "and English is ours");
+    }
+    check_value(test.call("beyond_speak", {"no code"}), false, "a language that is not there");
+    check_value(test.call("beyond_language"), "en", "the first language");
+    check_value(test.call("beyond_speak", {"mine"}), true, "a language that is there");
+    check_value(test.call("beyond_language"), "mine", "the second language");
+    const std::string now = "My {words}", now_whole = "2,50: My {words}";
+    check_value(array->values[0], now, "a text in an array");
+    check_value(array->values[1], 7, "a number beside it");
+    check_value(array->values[2], now_whole, "one with values");
+    check_value(array->values[3], "Language", "the same word that no Say has made");
+    check_value(part(structure, "word"), now, "in a struct");
+    check_value(test.call("ds_list_find_value", {list, 0}), now_whole, "in a list");
+    check_value(test.call("ds_map_find_value", {map, "word"}), now, "in a map");
+    check_value(test.call("ds_grid_get", {grid, 1, 1}), now, "in a grid");
+    check_value(test.call("ds_queue_head", {queue}), now, "in a queue");
+    check_value(test.call("ds_priority_find_min", {order}), now, "in a priority queue");
+    for (const int hero : {1, 0}) {
+        test.call("beyond_party_turn", {hero});
+        check_value(engine.scripts.globals().get("TestHis"), now, hero ? "what the second of two heroes has for himself" : "and the first one");
+    }
+    test.call("beyond_party_leave", {1});
+    check_value(test.call("Say", {label}), now, "a new one");
+    check_value(test.call("beyond_in_english", {array->values[2]}), "Language^2.50", "for the log");
+
+    // The journey says its places in the language of now, and to the log in English
+    test.call("beyond_bench_begin");
+    test.call("beyond_bench_place", {test.call("Say", {label})});
+    TimeSpent spent;
+    spent.add(TimeSpent::kDrawing, 0.004);
+    for (int picture = 0; picture <= 50; picture++) engine.about.journey.benchmark.shown(1 + picture / 50.0, 0.025, spent);
+    test.call("beyond_bench_end", {true});
+    const Value places = part(test.call("beyond_bench_result"), "places");
+    check_value(places.array() && !places.array()->values.empty() ? part(places.array()->values[0], "name") : Value(), now, "a place of the journey");
+    std::string lines;
+    for (const std::string& line : engine.about.journey.lines(engine)) lines += line + "\n";
+    check(lines.find("Language   ") != lines.npos && lines.find("My ") == lines.npos, "its place in the log:\n" + lines);
+
+    // What the player has chosen is there at the next start, but not if somebody asks for another one
+    test.call("ini_open", {Languages::kSettings});
+    test.call("ini_write_string", {Languages::kSection, Languages::kKey, "mine"});
+    test.call("ini_close");
+    check(engine.files.settle(error), "the options are written" + error);
+    test.languages.begin("en", false);
+    check_value(test.call("beyond_language"), "en", "somebody asks for English");
+    test.languages.begin("", false);
+    check_value(test.call("beyond_language"), "mine", "what was chosen the last time");
+    check_value(test.call("beyond_speak", {"en"}), true, "back to English");
+    check_value(array->values[2], "Language^2.50", "and all of it is English again");
+
+    check_value(test.call("beyond_capitals", {"\u00c9t\u00e9, stra\u00dfe \u0153uf \u00ff"}), "\u00c9T\u00c9, STRASSE \u0152UF \u0178", "capitals");
+    check_value(test.call("beyond_plain", {"\u00c9t\u00e9 \u201cno\u201d"}), "Ete \"no\"", "letters without accents");
 }
 
 // Everything that the game names is there, except for the functions that are missing in GameMaker's own player, too.
@@ -462,14 +693,18 @@ int main(int count, char** arguments) {
     test.input.controllers.add_script({{1, 0, 4}});
     test.input.start(false);
     if (!test.open(arguments[1], arguments[2])) return 1;
+    std::string error;  // Without a chip surfaces can be made all the same, and nobody sees them.
+    if (!test.drawing.start(test.engine->game, blind::find, error, false)) return printf("the drawing does not start: %s\n", error.c_str()), 1;
     try_names(test);
     try_sound(test);
     try_controllers(test);
     try_keys_and_pointer(test);
+    try_layouts(test);
     try_window(test);
     try_frame_rate(test);
     try_device(test, arguments[2]);
     try_benchmark(test, arguments[2]);
+    try_words(test, arguments[2]);
     try_system(test);
     test.input.stop();
     return result();

@@ -3,8 +3,8 @@
 
 A wall answers the sword (game/scripts/NovaKnock.gml). This goes through all floors with these dice and puts Link to every place at every wall from which
 he could tap it. The doors that a bomb would open there have to be hollow over their own width and on both sides, walls that he can walk through must not
-answer, and no other wall is hollow. Then he goes to each of these doors and strikes for real, before it, beside it and before it when it is open, and what
-is heard has to be right.
+answer, and no other wall is hollow. Then he goes to each of these doors and strikes for real, before it, beside it and before it when it is open, shoots an
+arrow and throws the boomerang and the hookshot at some of them, and what is heard has to be right.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
 """
 import argparse
@@ -19,15 +19,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
 
 FLOORS = 13
-LONGEST = 60000  # steps
+LONGEST = 120000  # steps
 SOUNDS = {'nothing': None, 'stone': 'Sound_NovaKnock', 'hollow': 'Sound_NovaKnock_Hollow'}
+HITS = {'arrow': 'Sound_Arrow_Hit', 'boomerang': 'Sound_Hookshot', 'hookshot': 'Sound_Hookshot'}  # what one hears of the game itself then, at every wall
 
 
 def play(given, folder, seed):
     """All floors with these dice, one after the other. What the game has written."""
     shutil.rmtree(folder, ignore_errors=True)  # An adventure that is saved there would be another one
     folder.mkdir(parents=True)
-    lines = ['1 day 5 10', '2 play 0', '3 safe', '10 auto hears', '16 floor 1', '246 call NovaKnock_Wake', '248 call NovaKnock_TryAll']
+    lines = ['1 day 5 10', '2 play 0', '3 safe', '10 auto hears', '16 floor 1', *(f'240 give {thing} 0' for thing in ('Bow', 'Boomerang', 'Hookshot')), '246 call NovaKnock_Wake', '248 call NovaKnock_TryAll']
     (folder / 'nova-stage.txt').write_text('\n'.join(lines) + '\n')
     (folder / 'options.ini').write_text('[Display]\r\nHD2D="0"\r\n')
     command = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', str(seed), '--screen', '320x240', '--steps', str(LONGEST), given.original]
@@ -50,18 +51,24 @@ def places(text, seed):
 
 
 def strokes(text, seed):
-    """What was heard after each real stroke"""
-    wrong = count = 0
-    for right, name, after in re.findall(r'^\[bot\] \d+ say stroke (\w+) at (.*)\n((?:(?!\[bot\] \d+ say ).*\n)*)', text, re.M):
+    """What was heard after each real stroke, and after each shot"""
+    wrong, hurt, count = 0, 0, dict.fromkeys(('stroke', *HITS), 0)
+    for what, right, name, after in re.findall(r'^\[bot\] \d+ say (stroke|arrow|boomerang|hookshot) (\w+) at (.*)\n((?:(?!\[bot\] \d+ say ).*\n)*)', text, re.M):
         sounds = re.findall(r'^\[hear\] \d+ (\w+)', after, re.M)
         taps = [sound.rstrip('123') for sound in sounds if sound.startswith('Sound_NovaKnock')]
-        count += 1
-        if any(sound.startswith('Sound_Sword') for sound in sounds) and taps == ([SOUNDS[right]] if SOUNDS[right] else []):
-            continue
-        wrong += 1
-        print(f'dice {seed}, {name}: heard {" ".join(sounds) or "nothing"} instead of {right}')
-    left_out = len(re.findall(r'^\[bot\] \d+ say no place', text, re.M))
-    print(f'dice {seed}: {count} strokes at hidden doors, {wrong} wrong, {left_out} left out because something is in the way')
+        count[what] += 1
+        if what == 'stroke':
+            is_right = any(sound.startswith('Sound_Sword') for sound in sounds) and taps == ([SOUNDS[right]] if SOUNDS[right] else [])
+        else:  # Stone sounds as it always did. Where a wall is none they fly on, and may meet stone behind it
+            is_right = taps == ([SOUNDS[right]] if right == 'hollow' else []) and (HITS[what] in sounds or right == 'nothing')
+        if not is_right and 'Sound_Hurt' in sounds:  # Something has thrown him aside before he shot
+            count[what] -= 1
+            hurt += 1
+        elif not is_right:
+            wrong += 1
+            print(f'dice {seed}, {what}, {name}: heard {" ".join(sounds) or "nothing"} instead of {right}')
+    left_out = hurt + len(re.findall(r'^\[bot\] \d+ say no place', text, re.M))
+    print(f'dice {seed}: at hidden doors ' + ', '.join(f'{number} times the {what}' for what, number in count.items()) + f', {wrong} wrong, {left_out} left out because something is in the way')
     return wrong
 
 

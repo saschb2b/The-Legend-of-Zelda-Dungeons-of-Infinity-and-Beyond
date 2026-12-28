@@ -1,7 +1,9 @@
 // The meadow of the HD-2D view (view/meadow.h), where it grows (view/growth.h), and the way of the player through it (view/trail.h).
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "system_checks.h"
 #include "view/matter.h"
@@ -11,6 +13,7 @@
 #include "view/plants.h"
 #include "view/prop_builder.h"
 #include "view/trail.h"
+#include "view/wood.h"
 
 using namespace beyond;
 
@@ -78,8 +81,9 @@ void test_packing() {
             card.add_to(corners);
             const Unpacked found = unpack(corners[1]);
             below = below && corners[1].v < 0;  // plants have none like that
-            // The last ones are what the shader shows in the rain instead of those before them.
-            known = known && found.mirrored == mirrored && found.picture == (number < MeadowPictures::kCount - MeadowPictures::kFlowers ? number : number - MeadowPictures::kFlowers);
+            // Some are what the shader shows in the rain instead of those before them.
+            const bool wet = number >= MeadowPictures::kWet && number < MeadowPictures::kWet + MeadowPictures::kFlowers;
+            known = known && found.mirrored == mirrored && found.picture == (wet ? number - MeadowPictures::kFlowers : number);
         }
     }
     check(below, "nothing else that grows looks like a card");
@@ -196,6 +200,73 @@ void test_meadow() {
     check(all.count * 4 == meadow.corners.size() && all.first == 0, "all of them lie on the upper floor");
     check(upper.count + lower.count == all.count && lower.first == upper.count, "a part of them follows on the other");
     check(meadow.between(Meadow::kOnLower, -1e9, 1e9).count == 0 && Meadow().between(Meadow::kOnUpper, 0, 100).count == 0, "and there may be none");
+}
+
+// The ground of a forest without any way
+GroundForm::Land lawn() {
+    GroundForm::Land land;
+    land.columns = land.rows = Room::kSize * kTile / GroundForm::Land::kStep + 1;
+    GroundForm::Land::Point meadow;
+    meadow.lawn = 20;
+    land.points.assign(static_cast<size_t>(land.columns * land.rows), meadow);
+    land.edges.resize(static_cast<size_t>(Room::kSize * Room::kSize));
+    return land;
+}
+
+// In the forest moss, ferns and mushrooms stand between the roots of a tree and not in them, and fallen leaves lie there.
+void test_roots() {
+    Room room;
+    const Tree& tree = large_tree();
+    room.props.trunks.clear();
+    for (int i = 0; i < kTreeVariants; i++) room.props.trunks.push_back({512 + 40 + 56.0 * (i % 3), 512 + 50 + 80.0 * (i / 3), tree.trunk, false, i, i % 2 == 1});
+    const GroundForm::Land land = lawn();
+    MeadowBuilder builder(room.grid, room.props, {}, {}, {}, {}, 0, &land);
+    while (builder.step()) {}
+    const Meadow grown = builder.take();
+    int around = 0, inside = 0;
+    for (size_t i = 0; i < grown.corners.size(); i += 4) {
+        const Corner& corner = grown.corners[i];
+        const Unpacked card = unpack(corner);
+        if (card.kind != MeadowCard::kFrond && card.kind != MeadowCard::kMushroom && card.kind != MeadowCard::kLying) continue;
+        for (const Props::Trunk& trunk : room.props.trunks) {
+            const double x = static_cast<double>(corner.x) - trunk.x, y = static_cast<double>(corner.y) - trunk.y;
+            if (std::hypot(x, y) > 26) continue;
+            around++;
+            inside += wood_over(trunk.wood, trunk.turned, x, y) > 1.2;  // the edge of a root is hardly higher than the soil
+        }
+    }
+    check(around > 40 && inside == 0, "of " + std::to_string(around) + " things that grow around the trees " + std::to_string(inside) + " stand in their roots");
+}
+
+// Where somebody else plants further south it gets thinner behind the last row, and what grows in the room stays the same.
+void test_end() {
+    constexpr int kFurther = 160, kBand = 2 * kTile;
+    Room room;
+    room.props.trunks.clear();
+    const double bottom = 512 + Room::kSize * kTile;
+    const GroundForm::Land land = lawn();
+    const auto grow = [&](double further) {
+        MeadowBuilder builder(room.grid, room.props, {}, {}, {}, {}, further, &land);
+        while (builder.step()) {}
+        return builder.take();
+    };
+    const Meadow alone = grow(0), goes_on = grow(kFurther);
+    const auto in_room = [&](const Meadow& meadow) {
+        std::vector<std::pair<float, float>> places;
+        for (size_t i = 0; i < meadow.corners.size(); i += 4) {
+            if (static_cast<double>(meadow.corners[i].y) < bottom) places.emplace_back(meadow.corners[i].x, meadow.corners[i].y);
+        }
+        return places;
+    };
+    check(in_room(alone) == in_room(goes_on) && in_room(alone).size() > 1000, "the room itself has the same meadow");
+    int bands[kFurther / kBand] = {}, before = 0;
+    for (size_t i = 0; i < goes_on.corners.size(); i += 4) {
+        const double south = static_cast<double>(goes_on.corners[i].y) - bottom;
+        if (south >= 0) bands[static_cast<int>(south) / kBand]++;
+        else if (south >= -kBand) before++;
+    }
+    check(before > 40 && bands[0] > before / 2 && bands[2] < bands[0] && bands[4] < before / 10 && bands[5] == 0,
+          "south of it there is less and less: " + std::to_string(before) + ", then " + std::to_string(bands[0]) + ", " + std::to_string(bands[2]) + " and " + std::to_string(bands[4]));
 }
 
 // Below each bush lies its stump, two by two tiles. What stood there as well would come out between the leaves.
@@ -333,6 +404,53 @@ void test_trail() {
     check(trail.at(1).x == 1000 && trail.at(2).lies == 0, "a jump leaves none");
 }
 
+// How flat the grass lies at a place, and along which way: as the shader works it out.
+struct Lain {
+    float much = 0, across = 0, down = 0;
+};
+Lain lain_at(const Ways& ways, float x, float y) {
+    Lain found;
+    for (size_t i = 0; i + 1 < ways.size(); i++) {
+        const float across = ways[i].x - ways[i + 1].x, down = ways[i].y - ways[i + 1].y, from_x = x - ways[i + 1].x, from_y = y - ways[i + 1].y;
+        const float part = std::clamp((from_x * across + from_y * down) / std::max(across * across + down * down, 0.01f), 0.0f, 1.0f);
+        const float far = std::hypot(from_x - across * part, (from_y - down * part) * 1.3f), close = std::clamp((far - 3.5f) / 5.5f, 0.0f, 1.0f);
+        const float here = (ways[i + 1].lies + (ways[i].lies - ways[i + 1].lies) * part) * (1 - close * close * (3 - 2 * close)), way = std::max(std::hypot(across, down), 0.01f);
+        if (here > found.much) found = {here, across / way, down / way};
+    }
+    return found;
+}
+
+// Two who walk through the same picture, one to the east and one to the south
+void test_two_ways() {
+    Trails trails;
+    Heroes heroes;
+    check(lain_at(lay_ways(trails, heroes), 0, 0).much == 0, "where nobody is no grass lies");
+    for (int i = 0; i < 80; i++) trails[0].follow(100 + i * 1.5, 200, i);
+    heroes.add(0, 218.5, 200);
+    const Ways alone = lay_ways(trails, heroes);
+    bool is_his = true;
+    for (int i = 0; i < Trail::kPoints; i++) is_his = is_his && alone[static_cast<size_t>(i)].x == trails[0].at(i).x && alone[static_cast<size_t>(i)].lies == trails[0].at(i).lies;
+    check(is_his, "alone he has all places");
+    for (int i = 0; i < 80; i++) trails[1].follow(300, 100 + i * 1.5, i);
+    heroes.add(1, 300, 218.5);
+    const Ways both = lay_ways(trails, heroes);
+    const Lain first = lain_at(both, 218, 201), second = lain_at(both, 301, 218), first_before = lain_at(both, 190, 200), second_before = lain_at(both, 300, 190);
+    check(first.much > 0.95f && first.across > 0.95f && second.much > 0.95f && second.down > 0.95f, "of two each lies on his own");
+    check(first_before.much > 0.5f && first_before.across > 0.95f && second_before.much > 0.5f && second_before.down > 0.95f, "as far as there are places");
+    float most = 0;
+    for (int i = 2; i < 9; i++) most = std::max(most, lain_at(both, 218.5f + 81.5f * static_cast<float>(i) / 10, 200 + 18.5f * static_cast<float>(i) / 10).much);
+    check(most == 0, "and between them the grass stands: " + std::to_string(most));
+
+    // The second one goes on in a picture of his own.
+    Heroes rest;
+    rest.add(0, 218.5, 200);
+    trails[0].follow(218.5, 200, 80), trails[1].go_on(80);
+    const Ways left = lay_ways(trails, rest);
+    check(lain_at(left, 218, 201).much > 0.95f && lain_at(left, 300, 190).much > 0.5f, "his way still lies there in the picture of the first one");
+    for (int i = 81; i <= 80 + Trail::kLies; i++) trails[0].follow(218.5, 200, i), trails[1].go_on(i);
+    check(trails[1].empty() && lain_at(lay_ways(trails, rest), 300, 218).much == 0, "until the grass has got up again");
+}
+
 }  // namespace
 
 int main() {
@@ -340,10 +458,13 @@ int main() {
     test_order();
     test_lines();
     test_meadow();
+    test_roots();
+    test_end();
     test_hedge();
     test_petals();
     test_doors();
     test_lip();
     test_trail();
+    test_two_ways();
     return result();
 }

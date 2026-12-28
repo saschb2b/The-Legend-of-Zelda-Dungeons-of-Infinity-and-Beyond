@@ -11,6 +11,7 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/cells.h"
 #include "view/forms.h"
 #include "view/modeller.h"
@@ -76,6 +77,13 @@ public:
     void house(int column, int row, int width, int height) {
         all(Props::kOver, column, row, width, height, make(Prop::kRoof, 2));
         front(Props::kLower, column, row + height, width, 2);
+    }
+    // One that has a body of its own, as its tiles say (view/houses.h): a blue roof over plaster
+    void built_house(int column, int row, int width, int height) {
+        house(column, row, width, height);
+        for (int y = 0; y < height + 2; y++) {
+            for (int x = 0; x < width; x++) at(y < height ? Props::kOver : Props::kLower, column + x, row + y).tile = static_cast<uint16_t>((76 + y) * Sheet::kColumns + std::min(x, 6));
+        }
     }
     // What the sheet has there.
     void copy(const Sheet& sheet, int plane, int column, int row, int width, int height, int from_column, int from_row) {
@@ -623,7 +631,7 @@ void test_rows() {
     room.copy(Sheet(), Props::kUpper, 2, 12, 8, 10, 93, 76);
     const Props props = room.build();
     size_t sum = 0;
-    bool whole = true, near = true;
+    bool whole = true, near = true, known = true;
     for (const Props::Kind kind : {Props::kPlants, Props::kBodies, Props::kWood}) {
         for (int group = 0; group < Props::kGroups; group++) {
             const Props::Group own = static_cast<Props::Group>(group);
@@ -632,7 +640,12 @@ void test_rows() {
             for (int from = -20; from < 400; from += 5) {
                 const std::vector<Quad> some = quads(props, own, from, from + 5, kind);
                 pieces += some.size();
-                for (const Quad& quad : some) near = near && ends(quad, &Corner::y).second - kTop - from <= Props::kDeepest;
+                for (const Quad& quad : some) {
+                    const auto [north, south] = ends(quad, &Corner::y);
+                    const Props::Spread& spread = props.spreads[group];
+                    near = near && south - kTop - from <= Props::kDeepest;
+                    known = known && (kind == Props::kBodies || (north - kTop + spread.north >= static_cast<float>(from) && south - kTop - spread.south <= static_cast<float>(from + 5)));
+                }
             }
             whole = whole && pieces == all;
             sum += all;
@@ -658,6 +671,39 @@ void test_rows() {
     check(whole, "rows split the scenery without gaps");
     check(sum * 4 == props.corners.size() && sum > 500, "and nothing is outside of all groups");
     check(near, "nothing reaches so far south of its row that it would be missing in the picture");
+    check(known && props.spreads[Props::kOnUpper].north > 10, "and it is known how far from its row anything grows");
+}
+
+// For an eye that goes around the player the shades come after all bodies.
+void test_shades() {
+    Room room(0);
+    room.built_house(2, 1, 8, 6);
+    room.copy(Sheet(), Props::kUpper, 2, 12, 8, 10, 93, 76);
+    const Props above = room.build();
+    AllAround::set(true);
+    const Props around = room.build();
+    AllAround::set(false);
+    size_t sum = 0, shades = 0;
+    bool apart = true, mixed = false;
+    for (const Props::Kind kind : {Props::kPlants, Props::kBodies, Props::kWood, Props::kShades}) {
+        for (int group = 0; group < Props::kGroups; group++) {
+            const std::vector<Quad> all = quads(around, static_cast<Props::Group>(group), -kEverything, kEverything, kind);
+            sum += all.size();
+            if (kind == Props::kShades) shades += all.size();
+            if (kind != Props::kBodies && kind != Props::kShades) continue;
+            for (const Quad& quad : all) apart = apart && is_soft(quad[0]) == (kind == Props::kShades);
+            if (kind != Props::kBodies) continue;
+            for (const Quad& quad : quads(above, static_cast<Props::Group>(group))) mixed = mixed || is_soft(quad[0]);
+        }
+    }
+    check(shades > 0 && apart, "from behind no shade is among the bodies, and only shades are among those: " + std::to_string(shades));
+    check(sum * 4 == around.corners.size(), "and nothing is outside of all of them");
+    check(mixed && !above.has_shades() && above.between(Props::kOnUpper, -kEverything, kEverything, Props::kShades).count == 0, "from above they stay where they are");
+    size_t of_houses = 0;
+    for (const Props::Whole& whole : around.wholes) {
+        for (uint32_t at = whole.first; at < whole.first + whole.count; at++) of_houses += whole.house >= 0 && around.quads[at].kind == Props::kShades ? around.quads[at].count : 0;
+    }
+    check(of_houses > 0, "those of a house go with it: " + std::to_string(of_houses));
 }
 
 }  // namespace
@@ -681,5 +727,6 @@ int main() {
     test_logs();
     test_rail_below_a_bridge();
     test_rows();
+    test_shades();
     return result();
 }
