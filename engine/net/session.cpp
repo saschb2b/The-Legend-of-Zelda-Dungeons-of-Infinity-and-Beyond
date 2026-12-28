@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <utility>
 
 #include <SDL_stdinc.h>
@@ -53,7 +54,7 @@ public:
     void join(const Code& code, const std::string& name) override {
         leave();
         code_ = code;
-        names_ = friends_;
+        std::copy(std::begin(friends_), std::end(friends_), names_);
         names_[0] = "Robin";
         names_[1] = "Iris";
         names_[last_ == 3 ? 2 : 1] = name;
@@ -73,12 +74,12 @@ public:
         names_[guest].clear();
         if (guest != visitor_ && state_ != State::kTogether) return;
         if (last_ == 1) next_ = 1;
-        const bool any = std::find(places_.begin(), places_.end(), State::kTogether) != places_.end();
+        const bool any = std::find(std::begin(places_), std::end(places_), State::kTogether) != std::end(places_);
         begin(any ? State::kTogether : State::kOpen, next_ <= last_ ? 180 : 0);
     }
     void leave() override {
-        places_ = {};
-        names_ = {};
+        for (auto& place : places_) place = State::kOff;
+        for (auto& name : names_) name.clear();
         next_ = 1;
         visitor_ = 0;
         begin(State::kOff);
@@ -100,10 +101,10 @@ public:
 
 private:
     static constexpr Code kCode{{3, 7, 0, 11}};
-    const std::array<std::string, 4> friends_{{"", "Robin", "Iris", "Finn"}};
-    std::array<std::string, 4> names_;
-    std::array<State, 4> places_{};
-    std::array<unsigned, 4> visits_{};
+    static constexpr const char* friends_[] = {"", "Robin", "Iris", "Finn"};
+    std::string names_[4];
+    State places_[4]{};
+    unsigned visits_[4]{};
     const int last_;
     int visitor_ = 0, next_ = 1, wait_ = 0;
     State state_ = State::kOff;
