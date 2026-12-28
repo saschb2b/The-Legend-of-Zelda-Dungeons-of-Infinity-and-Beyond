@@ -1,0 +1,43 @@
+{
+  "id": 39980,
+  "type": "Gem",
+  "x": 1792,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":40000, "gid":42, "x":96, "y":64, "width":64, "height":64},
+    {"id":40001, "gid":266, "x":108, "y":72, "width":16, "height":16},
+    {"id":40002, "gid":266, "x":132, "y":72, "width":16, "height":16},
+    {"id":40003, "gid":41, "x":64, "y":64, "width":32, "height":32},
+    {"id":40004, "gid":41, "x":160, "y":64, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":39989, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39990, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39991, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39992, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39993, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":39994, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39995, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39996, "gid":32, "x":40, "y":16, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39997, "gid":1, "type":"Lower", "x":112, "y":192, "width":32, "height":24, "Position":18, "Location":"Bottom"},
+    {"id":39998, "gid":2, "type":"Lower", "x":40, "y":112, "width":24, "height":32, "Position":21, "Location":"Left"},
+    {"id":39999, "gid":3, "type":"Lower", "x":192, "y":112, "width":24, "height":32, "Position":15, "Location":"Right"}
+  ],
+  "WallsLower": [
+    {"id":39981, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":39982, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":39983, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":39984, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":39985, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":39986, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":39987, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":39988, "gid":28, "x":64, "y":40, "width":128, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":32125, "x":40, "y":40, "width":176, "height":176}
+  ]
+}
