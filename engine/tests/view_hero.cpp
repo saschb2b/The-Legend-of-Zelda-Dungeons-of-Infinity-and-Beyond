@@ -82,6 +82,25 @@ Place wrapped(const std::vector<float>& turns, const std::vector<std::pair<size_
 }
 
 // The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
+// What slides in his face when one sees it from the side (HeroFigure::slid)
+void test_aside(const HeroBody& body) {
+    const HeroBody::Movement* const aside = body.movement("aside");
+    check(aside, "his file says what slides in his face when one sees it from the side");
+    const auto way = [&](const char* name) {
+        const int bone = body.bone(name);
+        const auto moves = std::count_if(body.movements.begin(), body.movements.end(), [&](const auto& movement) {
+            return std::any_of(movement.tracks.begin(), movement.tracks.end(), [&](const auto& track) { return track.bone == bone; });
+        });
+        check(moves == 1, std::string("and nothing else moves his ") + name);
+        check(bone >= 0 && body.bones[static_cast<size_t>(bone)].parent == body.bone("head"), std::string("his ") + name + " go with his head");
+        const auto track = std::find_if(aside->tracks.begin(), aside->tracks.end(), [&](const auto& one) { return one.bone == bone && one.what == HeroBody::Movement::Track::kAt; });
+        return track == aside->tracks.end() ? 0.0f : track->numbers.back() - track->numbers[2];
+    };
+    const float eyes = aside ? way("eyes") : 0, nose = aside ? way("nose") : 0;
+    check(eyes < -0.2f && eyes > -0.6f, "his eyes go back: " + std::to_string(eyes));
+    check(nose > 0.1f && nose < 0.4f, "and his nose comes forward: " + std::to_string(nose));
+}
+
 void test_skin(const HeroBody& body) {
     double worst = 0, least = 1, thinnest = 1;
     std::string who;
@@ -458,6 +477,7 @@ int main() {
     const HeroBody taper = read_hero("taper");
     if (taper.bones.empty()) return result();
     test_movements(taper);
+    test_aside(taper);
     test_skin(taper);
     test_face(taper);
     test_after(taper);

@@ -62,6 +62,7 @@ Read from the game's own scripts (`game/scripts/__Link.gml`, `__LinkSprites.gml`
 | Some parts alone, quick | `python part_show.py OUT.png HERO POSE boot,sole,lace front,above 40` |
 | **Feelings of a face side by side**; `was` is the one of the last commit, `light` shows the model that the game draws | `python face_show.py OUT.png HERO was,rest,glad front,game 40 [light]` |
 | The head alone, with hat and hair or `bare` | `python head_show.py OUT.png HERO POSE above,front,profile 60` |
+| **The face from all round, every 15 degrees**, above as it was made and below as the game draws it for each angle | `python around.py OUT.png HERO [EYES [MOUTH [DOWN [ANGLE…]]]]` |
 | How a hat lies round the bald skull: height of its rim and room on each side | `python hat_fit.py HERO` |
 | Outline of a face by numbers, before building | `python outline.py OUT.png her` |
 | Clay with real light, in Blender without a window | `statue.py`, then `clay.py` |

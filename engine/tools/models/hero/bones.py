@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import hands
+from faces import FACES
 from body import Person
 from ways import frame, off_floor, quaternion, smooth, unit, vec
 
@@ -19,7 +20,7 @@ BONES = [('root', None), ('hips', 'root'), ('waist', 'hips'), ('chest', 'waist')
          ('leg_l', 'hips'), ('shin_l', 'leg_l'), ('foot_l', 'shin_l'), ('leg_r', 'hips'), ('shin_r', 'leg_r'), ('foot_r', 'shin_r'),
          *[(f'plait{i + 1}', f'plait{i}' if i else 'head') for i in range(PLAITS)],
          ('coat_l', 'hips'), ('hem_l', 'coat_l'), ('coat_r', 'hips'), ('hem_r', 'coat_r'), ('wick', 'head'), ('sheath', 'hips'), ('knife', 'root'), ('shield', 'fore_r'),
-         ('string', 'root'), ('flame', 'wick')]  # The shader has room for 44
+         ('string', 'root'), ('flame', 'wick'), ('eyes', 'head'), ('nose', 'head')]  # The shader has room for 44
 NAMES = [name for name, _ in BONES]
 PARENTS = [NAMES.index(p) if p else -1 for _, p in BONES]
 SIDE = {-1: '_l', 1: '_r'}  # of a pose, after it is turned over
@@ -62,6 +63,10 @@ class Skeleton:
         hero, p = self.hero, hero_pose(self.hero, p)
         w = Person(p, hero.BUILD)
         out = {'root': (vec(0, 0, 0), np.eye(3)), 'hips': (w.places[0], w.frames[0]), 'waist': (w.places[12], w.frames[12]), 'chest': (w.places[24], w.frames[24]), 'head': (w.head_at, w.head_ways)}
+        # What slides in a face that is seen from the side (`aside`, 0 to 1), see `in_face`
+        back, ahead = getattr(hero, 'ASIDE', (0, 0))
+        for name, place, way in (('eyes', (0, -.20, .44), back), ('nose', (0, -.36, .285), -ahead)):
+            out[name] = w.head_at + w.head_ways @ (vec(*place) + vec(0, way * p.get('aside', 0), 0)) * w.b['head'], w.head_ways
         for s in (-1, 1):
             a, l, e = w.arms[s], w.legs[s], SIDE[s]
             u, f = unit(a['elbow'] - a['shoulder']), unit(a['wrist'] - a['elbow'])
@@ -209,6 +214,25 @@ def hero_pose(hero, p):
 
 # Which bones carry a corner
 
+def in_face(skeleton, q):
+    """How much of each place in a face goes with the eyes and how much with the nose, softly towards brows, cheeks and temples. From above her eyes have to lie as far ahead as the ridge of
+    her nose, or the brows hide them. From the side that is a flat face with an eye on its outline. So no one shape is right: they lie deeper there, and the nose stands out."""
+    at, ways = skeleton.rest['head']
+    x, y, z = ((q - at) @ ways / skeleton.hero.BUILD['head']).T
+    x, front = np.abs(x), y < 0
+    across, _, high = FACES[skeleton.hero.__name__]['eye'] if skeleton.hero.__name__ in FACES else (.170, 0, .448)
+    eyes = (1 - smooth(.75, 1.35, np.hypot((x - across) / .165, (z - high - .012) / .135))) * smooth(.020, .075, x) * front
+    nose = np.exp(-(x / .046) ** 2) * np.interp(z, (.215, .250, .285, .33, .38, .44, .52, .60), (0, .75, 1, .80, .56, .46, .22, 0)) * front
+    return eyes, np.minimum(nose, 1 - eyes)
+
+
+def in_locks(skeleton, q):
+    """How much of the hair at her temples goes with the eyes. If it stayed where it is, it would hide them."""
+    at, ways = skeleton.rest['head']
+    x, y, z = ((q - at) @ ways / skeleton.hero.BUILD['head']).T
+    return smooth(.05, .13, np.abs(x)) * smooth(.12, -.06, y) * np.interp(z, (-.45, .05, .54, .70), (0, 1, 1, 0))
+
+
 def weights(skeleton, light):
     """Of each corner how much every bone has of it. `light`: light_show.Light."""
     q = light.places * OVER  # as the poses have it
@@ -243,7 +267,8 @@ def weights(skeleton, light):
     who = group('face', 'right eye *', 'left eye *', 'mouth *')
     chin = joint('head')[2]
     on = smooth(chin - .95, chin - .05, q[who, 2])
-    give(who, 'head', on), give(who, 'chest', 1 - on)
+    eyes, nose = in_face(skeleton, q[who])
+    give(who, 'head', on * (1 - eyes - nose)), give(who, 'eyes', on * eyes), give(who, 'nose', on * nose), give(who, 'chest', 1 - on)
     give(group('hat', 'tapers', 'ear', 'ear drop'), 'head', 1.0)
     who = group('hair')
     line = np.array(skeleton.hero.POSES['neutral']['plait'], float)
@@ -251,7 +276,8 @@ def weights(skeleton, light):
     far = np.linalg.norm(q[who][:, None] - fine[None], axis=2)
     s = far.argmin(axis=1) / 24
     plaited = ((far.min(axis=1) < 1.6) | (q[who, 2] < 9)) & (q[who, 1] > 1.7) & (q[who, 2] < line[0][2] - .2)
-    give(who[~plaited], 'head', 1.0)
+    beside = in_locks(skeleton, q[who[~plaited]])
+    give(who[~plaited], 'head', 1 - beside), give(who[~plaited], 'eyes', beside)
     s, who = s[plaited], who[plaited]
     for i in range(PLAITS):  # half a bone before and behind each joint
         much = np.clip(1.0 - np.abs(s - (i + .5)), 0, 1)

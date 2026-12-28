@@ -67,6 +67,10 @@ def keys(rows, how=soft, found=None):
                         (here, *ways), (there, *others) = (found(dict(p, **{name: hold}))[name] for hold in (one, two))
                         near = shoulders(p)[name]
                         p[name] = (arc(s, here, there, near, near, k), *mix(tuple(map(tuple, ways)), tuple(map(tuple, others)), k))
+                    elif found and one is not None and two is not None and one != two:
+                        (here, *ways), (there, *others) = (found(dict(p, **{name: hold}))[name] for hold in (one, two))
+                        near = shoulders(p)[name]
+                        p[name] = (arc(s, here, there, near, near, k), *mix(tuple(map(tuple, ways)), tuple(map(tuple, others)), k))
                 return p
         return rows[-1][1]
     return at

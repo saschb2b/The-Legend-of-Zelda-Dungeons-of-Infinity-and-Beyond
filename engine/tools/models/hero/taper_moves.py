@@ -575,6 +575,7 @@ MOVES = {
     'down_4': dict(pose=steps(2), seconds=12 / 12),
     'guard': dict(pose=lambda t: GUARD, seconds=1 / 60),
     'guard_side': dict(pose=lambda t: GUARD_SIDE, seconds=1 / 60),
+    'aside': dict(pose=lambda t: dict(POSES['neutral'], aside=t), seconds=.1),  # no movement: her face as it is seen from the side
 }
 for name, much in dict(blow=.6, blow_right=.6, poke=.6, spin=0, spin_after=.4, star=0, doomed=1, swoon=0, dead=0, fall=0, shock=0, down_1=0, down_2=0, down_3=0, down_4=0, guard=0, guard_side=0).items():
     MOVES[name]['look'] = much

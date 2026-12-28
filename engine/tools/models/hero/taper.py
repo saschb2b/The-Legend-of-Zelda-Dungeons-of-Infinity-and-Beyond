@@ -56,6 +56,7 @@ for of in POSES.values():
 
 # Lean and long-legged, the shoulders of somebody who pulls herself up on posts
 BUILD = dict(HERS, hand_left=1.04, hand_right=1.46)
+ASIDE = .060, .036  # seen from the side her eyes lie so much deeper and the tip of her nose so much further ahead, in heights of her head
 
 
 def hat_at(w):

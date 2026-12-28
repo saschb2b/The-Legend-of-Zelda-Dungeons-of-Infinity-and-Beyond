@@ -66,6 +66,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "it doesn't sit fully on her head", "so much air, you could still pat it down" | the hat rested on the hair, not around the skull; mended once by eye and still an eighth of a head too high, until it was measured against the bald skull ([hats](things.md#hats-and-what-sits-on-a-head)) |
 | nobody said it, the view from behind did | the brim was cut open for the face with a point left at each side: horns |
 | "her face is very static and cold" | brows and eyes in a V from the game's camera, shade over both, and one face for everything: no blinking, no glance, no feelings |
+| "I still see angles where her face looks somehow off" | front, above and profile had been looked at, but nothing between. From the side the eyes were the outline and the nose was gone ([from all round](head.md#from-all-round-one-face-is-not-enough)) |
 | "all of the heroes are sharing a cohesive cloth" | she had an open blue coat; the nine others all have a closed green tunic with a light collar and a gold belt |
 | "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
 | "her shoulder and arm joints still seem a bit stiff" | arms hung on the ribs instead of on collarbones, elbows locked, and everything started and stopped in the same picture |

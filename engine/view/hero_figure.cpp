@@ -107,7 +107,7 @@ bool HeroFigure::choose(const std::string& name, int rows) {
         body_.corners = {};
         motion_.begin(body_);
         feels_.begin();
-        head_ = body_.bone("head"), shield_ = body_.bone("shield"), hand_ = body_.bone("hand_l");
+        head_ = body_.bone("head"), shield_ = body_.bone("shield"), hand_ = body_.bone("hand_l"), sideways_ = body_.movement("aside");
         return true;
     }
     log_line("The hero %s cannot be drawn: %s", name.c_str(), error.c_str());
@@ -170,6 +170,7 @@ void HeroFigure::close() {
     }
     if (mesh_) graphics_.remove_block(mesh_);
     mesh_ = side_ = 0;
+    sideways_ = nullptr;
     body_ = {};
     name_.clear();
 }
@@ -199,6 +200,26 @@ HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, con
     return {head_, back * turn * lean};
 }
 
+// No one shape of such a face is right from everywhere. From above the brows would hide eyes that lie as deep as they have to for who sees him from the side. So they slide back there, and his
+// nose comes forward. His file says how far, as the first and the last moment of the movement "aside". `right`, `eye`: the ways of the picture. His bones have to be there already.
+const HeroPose& HeroFigure::slid(const TiltedCamera& camera, const Vector& right, const Vector& eye) {
+    constexpr double kFrom = 28, kTo = 58, kLow = 0.5, kHigh = 0.8;  // degrees, and as in `face`
+    if (!sideways_ || head_ < 0) return motion_.pose();
+    const float* const row = &rows_[12 * static_cast<size_t>(head_)];
+    const Vector ahead{static_cast<double>(row[2]), static_cast<double>(row[6]), static_cast<double>(row[10])};
+    const double turned = std::atan2(std::abs(dot(ahead, right)), dot(ahead, eye)) * 180 / 3.14159265358979, part = std::clamp((turned - kFrom) / (kTo - kFrom), 0.0, 1.0);
+    const auto much = static_cast<float>(part * part * (3 - 2 * part) * (1 - std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0)));
+    if (much <= 0) return motion_.pose();
+    posed_ = motion_.pose();
+    for (const HeroBody::Movement::Track& track : sideways_->tracks) {
+        if (track.what != HeroBody::Movement::Track::kAt) continue;
+        const float* const first = track.numbers.data();
+        const float* const last = first + track.numbers.size() - 3;
+        for (int k = 0; k < 3; k++) posed_.bones[static_cast<size_t>(track.bone)].at[k] += (last[k] - first[k]) * much;
+    }
+    return posed_;
+}
+
 // Of what he has several of, only the one that he has now is there.
 bool HeroFigure::is_worn(const HeroBody::Part& part) const {
     const auto is_one = [&](const char* kind, int level) { return part.name.rfind(kind, 0) != 0 || part.name == kind + std::to_string(level + 1); };
@@ -225,7 +246,7 @@ void HeroFigure::look(const TiltedCamera& camera, const TiltedCamera::Point&, in
     fine_ = fine;
     const HeroBody::Turned looks = face(turned, camera, right);
     body_.bend(motion_.pose(), rows_, looks);
-    sizes_ = body_.turns(motion_.pose(), looks, turns_);
+    sizes_ = body_.turns(slid(camera, right, eye), looks, turns_);
     // A place in the box around what hangs on a bone, each of them from 0 to 1
     const auto seen = [&](size_t which, float x, float y, float z) {
         const HeroBody::Bone& bone = body_.bones[which];

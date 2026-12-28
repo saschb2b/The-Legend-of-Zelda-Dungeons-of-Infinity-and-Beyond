@@ -65,6 +65,7 @@ private:
     bool is_struck() const;
     std::array<float, 8> eyes_on_page() const;
     HeroBody::Turned face(double around, const TiltedCamera& camera, const Vector& right);
+    const HeroPose& slid(const TiltedCamera& camera, const Vector& right, const Vector& eye);
     void finish(int to, Shader shader, const Area& cell, int painted);
 
     Graphics& graphics_;
@@ -75,6 +76,8 @@ private:
     double aside_ = 0;  // so far his face is turned from where he looks, in degrees
     HeroMoment shown_;
     int head_ = -1, shield_ = -1, hand_ = -1;  // bones
+    const HeroBody::Movement* sideways_ = nullptr;  // what slides in his face when one sees it from the side,
+    HeroPose posed_;                                // and all of him with that
     int shaders_[kShaders] = {-1, -1, -1, -1, -1, -1};  // Nobody else has them, so they are only made for him.
     std::vector<std::string> texts_;
     int mesh_ = 0, colour_ = 0, shape_ = 0, skin_ = 0;  // the textures of his skin, and how wide they are

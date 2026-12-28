@@ -40,6 +40,20 @@ Eyes in the middle of the skull or lower, large, but not too far apart, ears low
 - What hangs over the brow (brim, fringe, hood) hides both eyes sooner than one thinks. Cut it open where the eyes are.
 - **It makes every face scowl**, because temples lie further back than the nose and rise in the picture. Eyes and brows that are level from the front are a V from above ([why, and what to do](face-life.md)).
 
+## From all round: one face is not enough
+
+Large flat eyes that are right from the front and from above lie so far ahead that in profile they are the outline, with hardly a nose before them. Build them deeper and the brows hide them from above: she scowls (tried here, taken back). Whoever drew such faces by hand cheated, and films and games in that style build the cheat in:
+
+- *The Peanuts Movie* had a face posed by hand for each way of looking (front, three quarters, profile, up), with features that slide over a head whose shape stays ([Blue Sky at SIGGRAPH](https://history.siggraph.org/learning/its-a-uvn-face-rig-charlie-brown-facial-techniques-for-peanuts-by-burr-gressak-doble-haniszewski-barrios-et-al)). The three-quarter view held for about seven degrees ([fxguide](https://www.fxguide.com/?p=183586)).
+- A form that depends on the view is an old idea ([Rademacher 1999](https://www.cs.princeton.edu/courses/archive/fall00/cs597b/papers/rademacher99.pdf)); today it is a shape key driven by the camera's angle ([Digital Production](https://digitalproduction.com/2025/11/28/shapekeys-the-angle-on-your-mesh/)).
+- To turn a 3D head into a drawn profile: eyes and brows back into the head, lips off the outline, of the far eye only the lashes ([Clip Studio Tips](https://tips.clip-studio.com/ja-jp/articles/8029?org=1)).
+
+What a drawn profile has ([Clip Studio](https://www.clipstudio.net/oekaki/archives/151365)): the eye a third of the head's radius behind the outline and as high as the ear; the outline deepest at the height of the eye, where the nose begins; the lips midway between nose and chin.
+
+**Here:** two bones, `eyes` and `nose`. Between 28 and 58 degrees the eyes slide back by .060 of the head's height and the nose comes forward by .036; its root stays, so that the outline gets a hollow. The locks at the temples go with the eyes, or they hide them. A steep camera takes all of it away again, so from above nothing changes.
+
+Look at the whole circle, a picture every 15 degrees, with two or three feelings: `around.py`. A fault between front and profile is the one that nobody checks.
+
 ## Light and lines on a face
 
 - Arc System Works gives each character a light of its own to keep the face clear, and sets the shades on a face by hand like drawn ones, not as the scene's light falls ([Game Watch](https://game.watch.impress.co.jp/docs/news/20150307_691725.html), [Famitsu](https://www.famitsu.com/news/201503/08073525.html)). Here: one clean shade under the hat that ends above the brows, no computed patches.
@@ -67,7 +81,7 @@ Eyes in the middle of the skull or lower, large, but not too far apart, ears low
 | --- | --- |
 | The game's camera | Is the lower face a bow? Are both eyes, the mouth and some chin free? |
 | Front | Are the eyes level, the jaw even, the mouth no wider than it should be? |
-| Profile | Forehead, nose, lips, chin: does the line step back below the nose? Is there a skull behind the ear? |
-| Three quarters | Does the far cheek make one clean line from brow to chin? Does the far eye sit on the round? |
+| Profile | Forehead, nose, lips, chin: does the line step back below the nose? Is the eye behind the outline, with skin before it, and no lock over it? Is there a skull behind the ear? |
+| Three quarters, 30 to 75 degrees in steps | Does the far cheek make one clean line from brow to chin? Does the far eye sit on the round, and go behind the nose before it reaches the outline? |
 | From below | One edge of the jaw from ear to ear, a neck that starts behind it |
 | Bald, in clay | Is it a good head without hair, hat and colour? |
