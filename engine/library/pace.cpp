@@ -47,6 +47,7 @@ void Pace::shown(double now, const TimeSpent& spent) {
     } else if (drawn_ && drawn_ == before_ && passed > 0) {
         drawn_->add(passed, spent);
         if (!stay_begins_) stay_->add(passed, spent);
+        for (Place* const place : {drawn_, &*stay_}) place->is_limited = place->is_limited || is_limited_;
     }
     if (drawn_ && std::exchange(stay_begins_, false)) stay_->begin = passed;
     before_ = drawn_;

@@ -47,13 +47,15 @@ public:
     StoreyMason(const StoreySite& site, const UpperStorey::Run& run, std::vector<Corner>& to, const Dusk& dusk);
 
     bool is_north() const { return run_.side == WallFrame::kNorth; }
-    double right_of(double place) const { return run_.side == WallFrame::kWest ? -place : place; }  // of a place in the room
+    // Whether one sees the places along it from the last one to the first, from the left to the right
+    bool is_turned() const { return run_.side == WallFrame::kWest || run_.side == WallFrame::kSouth; }
+    double right_of(double place) const { return is_turned() ? -place : place; }  // of a place in the room
     // The same place, but a little into the other wall where that is a corner between two. What lies back a little ends there, so that no gap is left.
     double into_corner(double place) const {
         constexpr double kInto = 1.5;
         return place == run_.from && run_.begins > 0 ? place - kInto : place == run_.to && run_.ends > 0 ? place + kInto : place;
     }
-    double left_end(double from, double to) const { return right_of(run_.side == WallFrame::kWest ? to : from); }  // of what goes from one to the other
+    double left_end(double from, double to) const { return right_of(is_turned() ? to : from); }  // of what goes from one to the other
     double top() const { return UpperStorey::kHigh - crown_; }  // where nobody looks any more
     double floor() const { return floor_ - crown_; }            // of the room
     Modeller at(double light) const;

@@ -130,6 +130,19 @@ void test_feet() {
     };
     check(without.goals.empty() && with.goals.size() == 1, "a chest is a place to which one goes");
     check(walked(with, kY + kTile) > 0.4f && walked(without, kY + kTile) < 0.1f, "a worn way leads there: " + std::to_string(walked(with, kY + kTile)) + ", without it " + std::to_string(walked(without, kY + kTile)));
+    // Where somebody lives it is only a trace, and where several of these ways meet no more than one.
+    const auto beside_door = [&](const GroundPlan& plan) {
+        const GroundUse use(plan);
+        float most = 0;
+        for (int row = 0; row < kSide; row++) most = std::max(most, use.walked()[use.node(4 * kTile, static_cast<float>(row * kTile))]);
+        return most;
+    };
+    GroundPlan home = without;
+    home.goals = {{with.goals[0].tile, 0.2f}};
+    const float once = beside_door(home);
+    home.goals.push_back({with.goals[0].tile + home.columns * 8, 0.2f});
+    check(beside_door(with) > 0.9f && once > 0.1f && once < 0.25f && beside_door(home) < 1.2f * once,
+          "a quiet way is a trace: " + std::to_string(once) + ", and with another one " + std::to_string(beside_door(home)) + ", against " + std::to_string(beside_door(with)));
     tiles.chests[0] = {kX - kTile, -kTile, kX + kTile, kTile - 1.0f};
     check(read().goals.empty(), "but not into a wall");
     Room cellar(kSide, kSide);
