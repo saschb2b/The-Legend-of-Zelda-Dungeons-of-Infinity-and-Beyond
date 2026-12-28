@@ -14,6 +14,7 @@
 #include "view/chance.h"
 #include "view/coal_pits.h"
 #include "view/counters.h"
+#include "view/fallen_bough.h"
 #include "view/forest_trees.h"
 #include "view/furniture.h"
 #include "view/hen.h"
@@ -103,7 +104,12 @@ void PropBuilder::add_season() {
     hang_lanterns(*this, props_, fine_);
 }
 
-void PropBuilder::add_young_wood() { build_young_wood(*this, props_, fine_); }
+void PropBuilder::add_young_wood() {
+    for (const Props::Trunk& trunk : props_.trunks) {
+        if (trunk.of_forest && forest_kind_at(trunk.x, trunk.y) == ForestKind::kAncient) add_fallen_bough(*this, trunk, leaves_);
+    }
+    build_young_wood(*this, props_, fine_);
+}
 
 void PropBuilder::add_rampart() {
     if (Rampart::is_there(props_)) Rampart(*this, props_, fine_).build();

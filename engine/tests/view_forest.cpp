@@ -7,9 +7,12 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
+#include "view/fallen_bough.h"
 #include "view/flora.h"
 #include "view/forest_trees.h"
 #include "view/grove_looks.h"
+#include "view/height_map.h"
 #include "view/kept_floor.h"
 #include "view/prop_builder.h"
 #include "view/room_cells.h"
@@ -198,6 +201,43 @@ void test_statures() {
     check(furthest < 20, "and nothing reaches out beside them where he walks: " + std::to_string(furthest));
 }
 
+// Keep the trunk and crown out of this height map. Only what fell can explain the stop behind the tree.
+void test_fallen_bough(bool around, bool fine) {
+    AllAround::set(around);
+    const bool leaves = around || fine;
+    Props props;
+    props.width = 8;
+    props.height = 10;
+    props.cells.resize(static_cast<size_t>(props.width * props.height * Props::kPlanes));
+    PropBuilder builder(props, {leaves, fine});
+    Props::Trunk trunk;
+    trunk.x = 32;
+    trunk.y = 63;
+    add_fallen_bough(builder, trunk, leaves);
+    builder.finish();
+    AllAround::set(false);
+
+    if (around) check(props.wholes.empty(), "the low bough stays visible when the camera looks past the player");
+    HeightMap high({0, 0, 64, 80}, 0);
+    const Props::Range range = props.between(Props::kOnUpper, -1e6, 1e6, leaves ? Props::kWood : Props::kBodies);
+    if (range.count) high.add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, leaves ? HeightMap::kPlants : HeightMap::kBodies);
+    // His tree takes up 48 by 64 pixels. Look six pixels into that ground from every point along the edge.
+    int gaps = 0;
+    for (int y = 8; y <= 72; y++) {
+        for (int x = 8; x <= 56; x++) {
+            if (x != 8 && x != 56 && y != 8 && y != 72) continue;
+            bool found = false;
+            for (double v = std::max(y - 6, 8) + 0.5; v < std::min(y + 6, 72) && !found; v++) {
+                for (double u = std::max(x - 6, 8) + 0.5; u < std::min(x + 6, 56); u++) {
+                    if (std::hypot(u - x, v - y) <= 6 && high.at(u, v) >= 4) found = true;
+                }
+            }
+            if (!found) gaps++;
+        }
+    }
+    check_same(gaps, 0, std::string("oldest tree, no bare ground at the stop ") + (around ? "from behind" : "from above") + (fine ? ", fine" : ", coarse"));
+}
+
 }  // namespace
 
 int main() {
@@ -205,5 +245,8 @@ int main() {
     test_outlines();
     test_tones();
     test_statures();
+    for (bool around : {false, true}) {
+        for (bool fine : {false, true}) test_fallen_bough(around, fine);
+    }
     return result();
 }
