@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from scene import options  # noqa: E402
+from scene import fill_memory, options  # noqa: E402
 
 WIDTH, HEIGHT = 640, 480
 LOOK, LAST = 200, 320  # the step after which somebody looks at the screen, and the last one that may be there by then
@@ -79,6 +79,7 @@ def seen(folder, display, kind, more):
 def main():
     if len(sys.argv) != 4:
         raise SystemExit(__doc__)
+    fill_memory()
     wrong = 0
     with tempfile.TemporaryDirectory() as place:
         folder = Path(place)
