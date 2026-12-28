@@ -278,6 +278,7 @@ void RoomHeights::begin(const Relief& relief, const CellGrid& grid, const Rectan
         add_walls(lower, corners, part.count);
         if (!is_lower) add_walls(upper, corners, part.count);
     }
+    for (HeightMap* const map : {&lower, &upper}) add_walls(*map, relief.hidden.data(), relief.hidden.size() / 4);
     for (const Walls* const walls : {relief.below.get(), relief.walls.get()}) {
         if (!relief.closed || !walls) continue;
         lower.add_walls(*walls);
