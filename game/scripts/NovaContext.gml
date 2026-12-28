@@ -7,8 +7,9 @@ function NovaStatusCovers() {
     return !layout.docked || (layout.sides == NovaSidesLow && layout.low.y < layout.world_top + layout.world_height);
 }
 
+// Who has gone to another window has left only his own device: of two who play over the net the other one still plays, and both games go on
 function NovaContextBlocked() {
-    return !instance_exists(oLink) || !instance_exists(oCamera) || global.Paused || global.AltTab || global.ArcadeVP_Show
+    return !instance_exists(oLink) || !instance_exists(oCamera) || global.Paused || (global.AltTab && !beyond_party_apart()) || global.ArcadeVP_Show
         || instance_exists(oInventory) || instance_exists(oMap) || instance_exists(oMenu_Game) || instance_exists(oDialogueBox)
         || oCamera.RoomTransition != NONE || oLink.StairsAutoMove || oLink.BounceBack;
 }
@@ -63,17 +64,24 @@ function NovaContextAdvance(motion, label, seconds) {
     }
 }
 
+// It has to know what lies before him, and which wall is hit first hangs on every such question (engine/docs/PARTY.md). So of two who play over the net both devices ask
+// the same, also where the word is not seen: below the panels, or without its price in the flat view
 function NovaContextUpdate(seconds) {
-    if (NovaContextBlocked() || !instance_exists(oHUD) || NovaStatusCovers()) {
+    var apart = beyond_party_apart();
+    if (NovaContextBlocked() || !instance_exists(oHUD) || (!apart && NovaStatusCovers())) {
         oRender.NovaContext = NovaContextMotion();
         return;
     }
     var motion = oRender.NovaContext;
     motion.found = noone;
-    var label = NovaContextAction();
+    var label = NovaContextAction(), is_ware = NovaHD_On() && label == "INSPECT", ware = is_ware || (apart && label != "") ? NovaPrices_Before(label) : label;
+    if (apart && NovaStatusCovers()) {
+        oRender.NovaContext = NovaContextMotion();
+        return;
+    }
     if (NovaHD_On()) {
         // The thing in a shop has its name and its price there
-        NovaThing_Follow(motion, label == "INSPECT" ? NovaPrices_Before(label) : label, seconds * 60);
+        NovaThing_Follow(motion, is_ware ? ware : label, seconds * 60);
         return;
     }
     // Link finishes lifting before the button can throw.

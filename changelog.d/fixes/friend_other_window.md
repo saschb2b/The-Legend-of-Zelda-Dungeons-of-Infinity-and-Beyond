@@ -1,0 +1,1 @@
+- **Going to another window no longer lets two games over the internet drift apart.** While one of you had changed over to a chat, or had the status panels open over the picture, an enemy or a throw could take another way on each device. Then both games stood still for a second until they were the same again.
