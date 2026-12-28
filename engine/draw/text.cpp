@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/line_words.h"
 #include "core/text.h"
 #include "draw/drawing.h"
 
@@ -122,12 +123,13 @@ const Drawing::Font* Drawing::find_font(int font) const {
 
 // --- Lines -----------------------------------------------------------------------------------------------------------
 
-// Lines end at a line break, and at the last space before they would become wider than `most`. That space is dropped. A word that
+// Lines end at a line break, and before the last word that would make them too wide. Only a real space is dropped. A word that
 // is wider than that stays whole.
 void Drawing::break_lines(const Font& font, std::string_view text, float most) {
     lines_.clear();
     Line line;
-    size_t gap = 0;  // the last space of this line, if it is not at the line's beginning
+    const auto words = most < 0 ? std::vector<std::string_view>() : line_words(text);
+    size_t word = 1, gap = 0;
     float gap_width = 0;
     const auto next = [&](size_t begin) {
         lines_.push_back(line);
@@ -142,7 +144,9 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
             next(at);
             continue;
         }
-        if (character == ' ') {
+        const bool boundary = word < words.size() && words[word].data() == text.data() + here;
+        if (boundary) word++;
+        if (words.empty() ? character == ' ' : boundary) {
             gap = here;
             gap_width = line.width;
         }
@@ -150,7 +154,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         if (most >= 0 && line.width + advance > most && gap > line.begin) {
             line.end = gap;
             line.width = gap_width;
-            at = gap + 1;
+            at = gap + (text[gap] == ' ' ? 1 : 0);
             next(at);
             continue;
         }
