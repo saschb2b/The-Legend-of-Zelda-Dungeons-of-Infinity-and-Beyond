@@ -28,6 +28,7 @@ struct Around {
 
 bool touch(const WholePart& one, const WholePart& other) {
     constexpr float kNear = 0.5f;
+    if (one.hangs != other.hangs) return false;
     const Rectangle &a = one.place, &b = other.place;
     return a.left < b.right + kNear && b.left < a.right + kNear && a.top < b.bottom + kNear && b.top < a.bottom + kNear && one.low < other.high + kNear && other.low < one.high + kNear;
 }
@@ -70,7 +71,7 @@ void find_wholes(const std::vector<WholePart>& parts, Props& to) {
         const size_t its = one.is_body ? find(part) : 0;
         const bool is_whole = one.is_body && !bodies[its].is_long(), is_large = std::max(one.place.right - one.place.left, one.place.bottom - one.place.top) > static_cast<float>(2 * kBlock);
         if (is_whole || (one.is_body && is_large)) wholes[{is_whole ? 0 : 1, {static_cast<int>(is_whole ? its : part), 0}}].push_back(part);
-        else wholes[{one.stays ? 3 : 2, {block_of((one.place.top + one.place.bottom) / 2), block_of((one.place.left + one.place.right) / 2)}}].push_back(part);
+        else wholes[{one.stays ? 4 : one.hangs ? 3 : 2, {block_of((one.place.top + one.place.bottom) / 2), block_of((one.place.left + one.place.right) / 2)}}].push_back(part);
     }
     for (const auto& [key, its] : wholes) {
         Around all;

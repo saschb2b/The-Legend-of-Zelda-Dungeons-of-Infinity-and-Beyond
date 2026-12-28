@@ -46,6 +46,7 @@ bool ReliefBuilder::step() {
         relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
         if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_, in_stone_);
         else if (given_.beam) drawing_ = std::make_unique<const WallDrawing>(given_);
+        if (spares_ && is_house_kind(given_.wall_kind)) courses_->set_hidden(&relief_.hidden);
         relief_.closed = AllAround::is_on() && !relief_.meadow;
         if (relief_.closed) {
             AllAround::set(false);
@@ -156,8 +157,21 @@ void ReliefBuilder::look_around() {
 void ReliefBuilder::add_slopes() {
     Slopes slopes(relief_, closed_);
     if (deep_ && !relief_.tall && !relief_.below) {
+        const auto is_covered = [&](int column, int row) {
+            for (int y = std::max(row - 2, 0); y <= std::min(row + 4, given_.height - 1); y++) {
+                for (int x = std::max(column - 2, 0); x <= std::min(column + 2, given_.width - 1); x++) {
+                    const unsigned cell = closed_.cell(x, y);
+                    if (!(cell & kCellCover) || (cell & kCellRagged)) return false;
+                    const double at_x = (x - kRim + 0.5) * kTile, at_y = (y - kRim + 0.5) * kTile;
+                    for (const Stairs& stairs : relief_.stairs) {
+                        if (stairs.has(at_x, at_y)) return false;
+                    }
+                }
+            }
+            return true;
+        };
         slopes.add_lower(mark([&](int column, int row) { return (closed_.cell(column, row) & kCellInner) &&
-                                                        !(relief_.indoors && is_buried(column, row)); }));
+                                                        !(relief_.indoors ? is_buried(column, row) : is_covered(column, row)); }));
     }
     if (!relief_.indoors) slopes.add_upper();
     const std::vector<Corner> plain = std::move(relief_.corners);

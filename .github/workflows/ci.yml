@@ -10,9 +10,9 @@ permissions:
   contents: read
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # main's run goes on to its end, and only the newest of those that came since follows
 env:
-  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units and one compiler
+  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units, and from a fork one compiler
 jobs:
   unit:
     runs-on: ubuntu-24.04
@@ -22,6 +22,7 @@ jobs:
         python: ['3.11', '3.14']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -41,14 +42,17 @@ jobs:
           done
 
   # Our own engine with the scripts of game/. On other pull requests only the two online programs run.
+  # A draft of our own is built where it is made: GitHub has twenty machines at once for us, and they are for what is finished. One from a fork gets one compiler.
   engine:
     runs-on: ubuntu-24.04
+    if: ${{ !github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository }}
     timeout-minutes: 90
     strategy:
       matrix:
         compiler: [g++, clang++]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
           fetch-depth: 2 # the first parent of a merge is what it is merged into
@@ -101,8 +105,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       number: ${{ steps.version.outputs.number }}
+      apple: ${{ steps.version.outputs.apple }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -116,6 +122,10 @@ jobs:
           elif [ "$DRAFT" != true ] && ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/actions .github/workflows/ci.yml \
               ':!engine/docs' ':!tests/platforms/test_site.py' ':!tests/platforms/website.mjs'; then # those are for the website, which has no package
             echo number=0.0.0 >> "$GITHUB_OUTPUT"
+          fi
+          # A Mac takes up to an hour and GitHub gives us five at once. A request asks for them only where it changes what is Apple's, `main` and a release always do.
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^ -- platforms/ios platforms/macos 'platforms/*.py' '*ios*' '*.mm' '*CMakeLists.txt' .github/workflows/ci.yml; then
+            echo apple=true >> "$GITHUB_OUTPUT"
           fi
         env:
           RELEASE: ${{ github.event.created && github.ref_type == 'tag' }}
@@ -131,6 +141,7 @@ jobs:
         target: [android, handheld, linux, switch, web, windows]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -176,6 +187,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -232,13 +244,14 @@ jobs:
   # needs it. If there was none, it can be started again for a week.
   mac:
     needs: version
-    if: needs.version.outputs.number
+    if: needs.version.outputs.number && needs.version.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -291,6 +304,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -318,13 +332,14 @@ jobs:
   # Its Xcode has to be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
   iphone:
     needs: version
-    if: needs.version.outputs.number
+    if: needs.version.outputs.number && needs.version.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -344,7 +359,7 @@ jobs:
   # does this: GitHub gives us five Macs at once, and `mac` and `iphone` of a release need theirs.
   simulator:
     needs: version
-    if: needs.version.outputs.number
+    if: needs.version.outputs.number && needs.version.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 90
     concurrency:
@@ -358,6 +373,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -383,7 +399,7 @@ jobs:
   # as ready would otherwise merge with the quick checks alone.
   gate:
     name: ${{ github.event.pull_request.draft && 'Quick checks' || 'CI gate' }}
-    if: always()
+    if: ${{ always() && !(cancelled() && github.event.pull_request.draft) }} # "CI gate" always speaks, a draft whose run was replaced leaves no red mark
     needs: [unit, engine, version, packages, start]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -53,11 +53,14 @@ struct Coat {
     double worn;                    // how wide that is,
     double lowest;                  // and on which edges it is: 1 is above the middle of a face, -1 below it
     const Fireside* fire;
+    const Vector* wall = nullptr;
 };
 
 void add_faces(Modeller& to, const Vector& foot, const Vector& half, const std::vector<Cut>& cuts, const Coat& coat, int seed) {
     const Fireside* const fire = coat.fire;
-    for (size_t i = 0; i + 1 < cuts.size(); i++) {
+    // The last cut is the foot. The floor normally closes it.
+    const size_t count = coat.wall ? cuts.size() : cuts.size() - 1;
+    for (size_t i = 0; i < count; i++) {
         const Vector& way = cuts[i].way;
         const Vector faces = unit(Vector{way.x / half.x, way.y / half.y, way.z / half.z});
         if (faces.y * kTowardsY + faces.z * kTowardsZ < 0.02 && !AllAround::is_on()) continue;
@@ -81,11 +84,13 @@ void add_faces(Modeller& to, const Vector& foot, const Vector& half, const std::
         own.foot = 1;
         const Vector first = place(face[0]);
         for (size_t k = 1; k + 1 < face.size(); k += 2) {
-            // Two corners more at a time. The last one may be alone. Then its side is not quite nothing, or it would face nowhere there.
-            const Vector here = place(face[k]), next = place(face[k + 1]), last = k + 2 < face.size() ? place(face[k + 2]) : first + (next - here) * 0.002;
+            // Pair the corners. With one left on a hanging rock, split the last edge to keep the cut closed.
+            const Vector here = place(face[k]), next = place(face[k + 1]);
+            const Vector last = k + 2 < face.size() ? place(face[k + 2]) : coat.wall ? (first + next) * 0.5 : first + (next - here) * 0.002;
             to.surface(1, 1, own, [&](double across, double below) { return below < 0.5 ? (across < 0.5 ? first : here) : (across < 0.5 ? last : next); });
         }
-        if (!coat.edge) continue;
+        // There is no worn stripe on a cut facing back into the wall.
+        if (!coat.edge || i + 1 == cuts.size() || (coat.wall && along(faces, *coat.wall) < -0.8)) continue;
         // Worn light along the edges that lie above
         const double light = std::min(own.light * 1.2, 1.0) / std::max(coat.paints[coat.same ? 0 : i].light, 0.01) * coat.edge->light;
         own = *coat.edge;
@@ -107,6 +112,14 @@ void add_faces(Modeller& to, const Vector& foot, const Vector& half, const std::
 
 void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed, bool is_small, const Fireside* fire) {
     add_faces(to, foot, half, cuts_of(is_small ? 8 : to.is_fine() ? 17 : 9, seed), {&paint, true, to.is_fine() && !is_small ? &paint : nullptr, 0.34, 0.25, fire}, seed);
+}
+
+void add_wall_rock(Modeller& to, const Vector& facing, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed) {
+    const Vector* wall = AllAround::is_on() ? &facing : nullptr;
+    auto cuts = cuts_of(to.is_fine() ? 17 : 9, seed);
+    // Cut the underside with the sides. The projecting lip hangs a little lower than the wall end.
+    if (wall) cuts.back().way = unit(Vector{-0.25 * facing.x * half.x, -0.25 * facing.y * half.y, -half.z});
+    add_faces(to, foot, half, cuts, {&paint, true, to.is_fine() ? &paint : nullptr, 0.34, 0.25, nullptr, wall}, seed);
 }
 
 void add_rock(Modeller& to, const Vector& foot, const Vector& half, const std::vector<RockFace>& faces, const Modeller::Paint& edge, int seed) {

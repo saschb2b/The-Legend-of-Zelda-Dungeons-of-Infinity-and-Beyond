@@ -25,6 +25,7 @@ struct GroundStyle {
         kPieces, kUpward = kPieces, kDownward, kLeftward, kRightward, kSwitch, kSwitchDown, kSunk, kWarp,
         kCloths,                       // carpets, one kind for each area, and so on
         kHems = kCloths + kAreas, kKerbs = kHems + kAreas, kKinds = kKerbs + kAreas,
+        kWoodenKerb = kKerbs + 5,      // the one of houses, which also runs around the village
     };
     // Whether somebody has laid such a stone on top of whatever is there.
     static constexpr bool is_laid(uint8_t kind) { return kind == kSteps || kind == kDoorstep; }

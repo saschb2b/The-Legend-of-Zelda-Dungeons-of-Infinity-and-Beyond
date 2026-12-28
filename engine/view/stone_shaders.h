@@ -96,7 +96,7 @@ vec3 hue_of_stone() {
     return (1.0 + WholeHue) * (1.0 + OneHue * dice.x + OtherHue.rgb * dice.y);
 }
 // How much wider the joint at this end of it is
-float loose_there(float along) { return OtherHue.w * fract(dice_of_stone().x * 5.0 + 0.37 * step(0.5, along)) * is_a_stone(); }
+float loose_there(float along) { return OtherHue.w > 0.0 ? OtherHue.w * fract(dice_of_stone().x * 5.0 + 0.37 * step(0.5, along)) * is_a_stone() : 0.0; }
 vec4 on_stone(bool crown) {
     vec2 on = (fract(drawn.xy) - 0.04) / 0.92;
     float side = (0.5 - abs(on.x - 0.5)) * 16.0;
@@ -250,16 +250,18 @@ float worked_stone(bool crown) {
         on.w = max(on.z - 1.0, 0.0);
     }
     // Slow and uneven waves along a joint: what comes back at every pixel would look like the teeth of a saw.
-    float chipped;
+    float chipped = 0.0;
+    if (Rough > 0.0) {
 #ifdef SMALL
-    // On smooth stone the nicks are narrower than a pixel. One wave keeps the joints uneven.
-    if (Rough < 0.5) chipped = Rough * (0.5 + 0.27 * sin(on.y * 0.9 + on.x * 13.0 + shade.y * 900.0));
-    else
+        // On smooth stone the nicks are narrower than a pixel. One wave keeps the joints uneven.
+        if (Rough < 0.5) chipped = Rough * (0.5 + 0.27 * sin(on.y * 0.9 + on.x * 13.0 + shade.y * 900.0));
+        else
 #endif
-    chipped = (0.5 + 0.27 * sin(on.y * 0.9 + 1.6 * sin(on.y * 0.43 + shade.y * 500.0) + shade.y * 900.0) + 0.23 * sin(on.x * 13.0 + 1.6 * sin(on.x * 7.0) + shade.y * 1700.0)) * Rough;
+        chipped = (0.5 + 0.27 * sin(on.y * 0.9 + 1.6 * sin(on.y * 0.43 + shade.y * 500.0) + shade.y * 900.0) + 0.23 * sin(on.x * 13.0 + 1.6 * sin(on.x * 7.0) + shade.y * 1700.0)) * Rough;
+    }
     float edge = 1.0 - smoothstep(0.2, 1.6, on.w), stone = 0.36 + 0.64 * smoothstep(-0.1, 0.5 + 0.4 * Rough, on.z - 0.8 * chipped - loose_there(on.x));
     // Only along its upper edge, or a rough stone would look like a cushion of silk.
-    rubbed = aside ? 0.0 : (1.0 - smoothstep(0.2, 1.1, abs(on.y))) * Rough * (1.0 - smoothstep(0.35, 0.60, chipped));
+    rubbed = !aside && Rough > 0.0 ? (1.0 - smoothstep(0.2, 1.1, abs(on.y))) * Rough * (1.0 - smoothstep(0.35, 0.60, chipped)) : 0.0;
     if (is_hewn()) stone *= 1.0 - 0.24 * stroke(on.y, 0.50);
     return stone * soft * (1.0 + 0.22 * mix(edge, rubbed, Rough)) * light_of_bricks(crown) * clamp(Crag, 1.0, crown ? kLying : 2.0);
 }

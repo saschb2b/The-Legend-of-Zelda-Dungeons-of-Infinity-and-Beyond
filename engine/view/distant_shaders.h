@@ -59,6 +59,12 @@ void main() {
     else if (kind < 4.5) edge = vec3(0.0, place.z * (kind < 3.5 ? 0.70 : 1.0), 0.0);
     else edge = vec3(least, kind < 5.5 ? 0.50 * least : least, 0.0);
     if (kind > 2.5 && kind < 4.5) place.w += 500.0;  // a band has no ends
+#ifdef SMALL
+    float taper = edge.z * place.z * 0.5;
+    edge.z = taper / max(place.w, 0.001);
+    place.z = place.z - taper - edge.x;
+    place.w -= edge.x;
+#endif
     if (kind > 5.5) at.x += Moves.y * sin(Moves.x * 0.0021 + at.z * 0.05);
     gl_Position = gm_Matrices[4] * vec4(at, 1.0);
     float near = exp(at.z * Seen.x);
@@ -77,9 +83,15 @@ varying vec4 colour;
 varying vec4 place;
 varying vec3 edge;
 void main() {
+#ifdef SMALL
+    vec2 beyond = abs(place.xy) - vec2(place.z - edge.z * place.y, place.w);
+    float far = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - edge.x;
+    gl_FragColor = colour * clamp(-far / edge.y, 0.0, 1.0);
+#else
     vec2 beyond = abs(place.xy) - vec2(place.z * (1.0 - edge.z * (0.5 + 0.5 * place.y / place.w)), place.w) + edge.x;
     float far = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - edge.x;
     gl_FragColor = colour * (1.0 - smoothstep(-edge.y, 0.0, far));
+#endif
 }
 )";
 

@@ -76,6 +76,9 @@ public:
 
     explicit WallCourses(const CellGrid& grid, bool in_stone = false);  // `in_stone`: there is such stone
 
+    // An eye above sees nothing of a ledge that lies under something. Those of houses go there instead of among the other faces.
+    void set_hidden(std::vector<Corner>* hidden) { hidden_ = hidden; }
+
     // Whether the walls in these pictures have stones of their own.
     bool has(CellGrid::Storey storey) const { return tones_[storey][kTones / 2].found; }
     int count(WallPart part) const { return wall_style(grid_.wall_kind, part).count; }
@@ -135,6 +138,7 @@ private:
         bool is_lip = false;                // the last course of a hall's wall: its ledge is as pale as the edge around other rooms
         double flat = 0;                    // so much does the light on a face know only that face, and nothing of those around it,
         double turned = 0, nods = 0;        // and so much further does that turn there than its outline shows (Lay)
+        int hidden = kRows;                 // the face that ends at this row lies under something
     };
     // How a hand has laid a stone (StoneVariety)
     struct Lay {
@@ -151,6 +155,7 @@ private:
         double under = 0;                   // so many pixels does the course above stand out over it
         double highest = 1;                 // where the uppermost of the rows of lumps ends that it belongs to
         Lay lay;
+        bool covered = false;               // its ledge lies under something
     };
     struct Tone { bool found = false; double u = 0, v = 0; };
     // Those between the stones of a course.
@@ -232,6 +237,7 @@ private:
 
     const CellGrid& grid_;
     const bool in_stone_;
+    std::vector<Corner>* hidden_ = nullptr;
     Tone tones_[CellGrid::kTops][kTones];   // one place for each, for walls that have none of their own. Without any drawing their u is the number of the tone
 };
 

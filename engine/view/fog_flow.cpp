@@ -17,11 +17,11 @@ constexpr float kRemembers = 170;              // steps in which it forgets from
 constexpr float kTakes = 0.030f;               // so much of the wind it takes on in a step
 constexpr float kCalm = 0.07f, kBlown = 0.60f; // how far the wind drives it in a step, always and in the strongest gusts
 constexpr float kFastest = 4;                  // pixels in a step
-constexpr float kFarthest = 72, kEver = 900;   // that its structure comes from, in the forest and between walls, where it is gone before that tears
+constexpr float kFarthest = 72;                // that its structure comes from
 constexpr int kRounds = 10;                    // until the pressure is known well enough
 constexpr float kCurls = 0.06f;                // how much of its curls it gets back
 constexpr float kMixes = 0.06f;                // so much of its structure each cell takes over from those around it in a step, or that would be drawn out into stripes
-constexpr float kDries = 80;                   // steps in which most of it is gone between walls
+constexpr float kDries = 62, kForgets = 25;    // steps in which most of it is gone between walls, and in which it forgets there from where it has come
 
 float smooth(float from, float to, float x) {
     const float part = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
@@ -399,7 +399,7 @@ void FogFlow::stir(const Stir& stir) {
 
 // It lands a little before the edge, and runs on from there, to both sides as well.
 void FogFlow::let_in(const Source& source) {
-    constexpr float kLands = 3, kLong = 9, kSideways = 0.8f, kHeld = 0.5f, kThick = 1.5f, kComes = 0.24f;
+    constexpr float kLands = 3, kLong = 9, kSideways = 0.8f, kHeld = 0.5f, kThick = 1.35f, kComes = 0.24f, kLobes = 0.5f;
     const Pour& pour = source.pour;
     const float fast = std::max(std::hypot(pour.across, pour.down), 0.01f), to_x = pour.across / fast, to_y = pour.down / fast, reach = pour.wide + kLands + kLong;
     const int from_column = std::max(cell_of(pour.x - reach, cell_) - left_, 1), to_column = std::min(cell_of(pour.x + reach, cell_) - left_, columns_ - 2);
@@ -412,10 +412,12 @@ void FogFlow::let_in(const Source& source) {
             const float there = smooth(-4, 1, along) * (1 - smooth(kLong * 0.4f, kLong, along)) * (1 - smooth(pour.wide - 3, pour.wide + 2, std::fabs(aside))) * ground_[at].open;
             if (there <= 0) continue;
             const float part = std::clamp(aside / pour.wide, -1.0f, 1.0f) * kSideways * fast;
-            across_[at] += (pour.across - to_y * part - across_[at]) * there * kHeld;
-            down_[at] += (pour.down + to_x * part - down_[at]) * there * kHeld;
+            // It comes in tongues, which run ahead of what lies between them.
+            const float tongue = 1 + kLobes * std::sin(0.55f * aside + 1.3f * std::sin(0.9f * source.gone + 0.21f * aside));
+            across_[at] += (pour.across * tongue - to_y * part - across_[at]) * there * kHeld;
+            down_[at] += (pour.down * tongue + to_x * part - down_[at]) * there * kHeld;
             Air& air = now_[at];
-            air.much += std::max(kThick * pour.much - air.much, 0.0f) * there * comes;
+            air.much += std::max(kThick * pour.much * tongue - air.much, 0.0f) * there * comes;
             air.came_across += (-to_x * source.gone - air.came_across) * there * kHeld;
             air.came_down += (-to_y * source.gone - air.came_down) * there * kHeld;
         }
@@ -500,9 +502,9 @@ void FogFlow::carry() {
         now_[at].across = std::clamp(across_[at], -kFastest, kFastest) * open;
         now_[at].down = std::clamp(down_[at], -kFastest, kFastest) * open;
     }
-    const float steps = static_cast<float>(every_), pace = steps / static_cast<float>(cell_), comes = steps / (is_inside_ ? kDries : kRemembers), forgets = is_inside_ ? 0 : comes, farthest = is_inside_ ? kEver : kFarthest;
+    const float steps = static_cast<float>(every_), pace = steps / static_cast<float>(cell_), comes = steps / (is_inside_ ? kDries : kRemembers), forgets = is_inside_ ? steps / kForgets : comes, farthest = kFarthest;
     const float last_column = static_cast<float>(columns_) - 1.001f, last_row = static_cast<float>(rows_) - 1.001f;
-    const float keeps = 1 - forgets, mixes = is_inside_ ? 0 : 1 - std::pow(1 - kMixes, steps);
+    const float keeps = 1 - forgets, mixes = 1 - std::pow(1 - kMixes, steps);
     for (int row = 0; row < rows_; row++) {
         const size_t begins = static_cast<size_t>(row * wide), up = row > 0 ? static_cast<size_t>(wide) : 0, down = row + 1 < rows_ ? static_cast<size_t>(wide) : 0;
         for (int column = 0; column < wide; column++) {

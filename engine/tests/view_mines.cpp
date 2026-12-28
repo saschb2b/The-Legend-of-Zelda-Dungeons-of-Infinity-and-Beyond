@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/bridges.h"
 #include "view/coal_pits.h"
 #include "view/crystals.h"
@@ -120,6 +121,33 @@ void test_a_track_over_lava() {
     }
 }
 
+// From below, the foot of every crystal and the lowest cut of each supporting rock face down.
+void test_undersides() {
+    const auto small = std::find_if(std::begin(kSmallTable), std::end(kSmallTable), [](const Small& one) { return !one.is_mushroom(); });
+    for (const bool fine : {true, false}) {
+        for (const bool around : {false, true}) {
+            std::vector<Corner> corners;
+            Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, corners);
+            AllAround::set(around);
+            add_grown_crystals(to, *small, {1, 0, 0}, {0, 1, 0}, 11);
+            AllAround::set(false);
+            int bases = 0, stones = 0;
+            for (size_t i = 0; i + 3 < corners.size(); i += 4) {
+                const auto point = [&](size_t n) {
+                    const Corner& at = corners[i + n];
+                    return Vector{at.x, at.y, at.z};
+                };
+                const Vector way = unit(cross(point(3) - point(0), point(2) - point(1)));
+                if (way.z > -0.85 || point(0).z >= 0) continue;
+                if ((corners[i].colour >> 24 & 31) == Matter::kCrystal) bases += way.y > 0.1;
+                else stones += way.y < -0.1;
+            }
+            check(around ? (bases == 4 || (fine && bases == 6)) : bases == 0, "two faces close each hanging crystal only for an eye below it");
+            check(around ? stones >= (fine ? 3 : 2) : stones == 0, "the rocks carrying the vein slope back towards the wall");
+        }
+    }
+}
+
 // Two on a wall whose place nobody knows, so they stand on the floor.
 void test_grown_crystals() {
     const auto small = std::find_if(std::begin(kSmallTable), std::end(kSmallTable), [](const Small& one) { return !one.is_mushroom(); });
@@ -194,6 +222,7 @@ int main() {
     test_rocks();
     test_crystals();
     test_grown_crystals();
+    test_undersides();
     test_tracks();
     test_a_track_over_lava();
     test_logs();

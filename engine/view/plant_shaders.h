@@ -90,8 +90,11 @@ vec3 place() {
         turned = 0.25 * stir + max(wave(time * 0.026 - dot(at.xy, kDownwind) * 0.017 + own * 0.55 + bough * 0.4), 0.0) * gusts;
         if (shape < 0.5) {
             // Where a drop hits one, it nods.
-            float drops = time / 90.0 + own * 29.0 + bough * 13.0, hit = fract(drops) * 90.0;
-            float nod = Rain * step(fract(sin(floor(drops) * 12.9898 + own * 78.233) * 437.5453), 0.35) * exp(hit * -0.10) * sin(hit * 0.42);
+            float nod = 0.0;
+            if (Rain > 0.0) {
+                float drops = time / 90.0 + own * 29.0 + bough * 13.0, hit = fract(drops) * 90.0;
+                nod = Rain * step(fract(sin(floor(drops) * 12.9898 + own * 78.233) * 437.5453), 0.35) * exp(hit * -0.10) * sin(hit * 0.42);
+            }
             at.z += along * (0.55 * stir + 0.60 * turned - 2.0 * nod);
             turned += 0.5 * max(nod, 0.0);
         }

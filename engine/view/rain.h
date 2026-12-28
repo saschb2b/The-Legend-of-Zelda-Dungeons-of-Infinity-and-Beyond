@@ -34,6 +34,7 @@ public:
         float floor = -100;                   // below this it is gone,
         Cover::On on = Cover::kNothing;       // and if it drips it hits this there
         float wide = 0.3f, strength = 1;
+        float sky = 0;                        // how much of the sky one sees in it, as in a large drop
         int age = 0, life = 12;
         bool muddy = false;
     };
@@ -78,7 +79,7 @@ public:
     // A drop for a certain place and time, large or small.
     void aim(const Sky& sky, const Cover& place, float left, float part);
     // One that falls from the edge of something onto what is below it.
-    void drip(float x, float y, float z, float floor, Cover::On on, float wide);
+    void drip(float x, float y, float z, float floor, Cover::On on, float wide, float sky = 0);
     // A drop bursts on somebody, so many pixels aside of their middle and over their foot.
     void spray(const Body& body, float aside, float up);
 

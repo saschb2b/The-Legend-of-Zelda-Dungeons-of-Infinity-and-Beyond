@@ -1,0 +1,1 @@
+- **A frame limit for a cooler and quieter computer.** `Options > Display > Frame limit` stops at 120, 90, 60 or 30 pictures a second instead of drawing as many as your display can show. Movement stays even with each of them, also on a display with 144 or 165 Hz.

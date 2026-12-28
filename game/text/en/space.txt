@@ -16,8 +16,8 @@
 options.*.help = 365 2, 127 7
 options.toggle.* = 24
 options.camera + options.camera.slower = 110
-options.camera.1, options.camera.2, options.hd2d_quality.*, options.smooth_motion.*, options.hdr.*, options.frame_rate.*, options.touch_way.*, options.button_layout.*, options.button_pictures.*, options.hdr_white.* = 57
-options.language, options.hd2d_quality, options.smooth_motion, options.hdr, options.hdr_white, options.frame_rate, options.touch_way, options.button_layout, options.button_pictures = 117
+options.camera.1, options.camera.2, options.hd2d_quality.*, options.smooth_motion.*, options.frame_limit.*, options.hdr.*, options.frame_rate.*, options.touch_way.*, options.button_layout.*, options.button_pictures.*, options.hdr_white.* = 57
+options.language, options.hd2d_quality, options.smooth_motion, options.frame_limit, options.hdr, options.hdr_white, options.frame_rate, options.touch_way, options.button_layout, options.button_pictures = 117
 options.hd2d_blur, options.music, options.sfx, options.vibration, options.touch_size, options.touch_clear, options.look_speed = 95
 options.item_messages, options.skip_title, options.seasons, options.lantern, options.app_list, options.hd2d, options.crt, options.square_pixels, options.integer_scale, options.gore, options.full_screen, options.assist_hearts, options.assist_rupees, options.look_invert = 140
 options.touch_layout, options.gamepad, options.keyboard, options.updates, options.statistics, options.credits, options.benchmark = 113

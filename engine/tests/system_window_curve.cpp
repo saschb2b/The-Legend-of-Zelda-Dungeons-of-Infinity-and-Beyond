@@ -161,12 +161,18 @@ struct Gl {
     unsigned(GL_CALL* error)() = find<unsigned(GL_CALL*)()>("glGetError");
 };
 
-// What `window` has stored of a grey that is drawn. -1 if this computer cannot copy it.
+// What `window` has stored of a grey that is drawn. -1 if this computer cannot copy it. A picture of our own in place of the window is read as it is: Radeons under
+// Windows take the curve out of a copy of such a picture, which they do not do with a window.
 int stored(const Gl& gl, unsigned window, int grey) {
     const float light = static_cast<float>(grey) / 255;
     gl.bind_framebuffer(kFramebuffer, window);
     gl.clear_colour(light, light, light, 1);
     gl.clear(kColourBuffer);
+    uint8_t pixel[4] = {};
+    if (window != 0) {
+        gl.read(3, 3, 1, 1, kRgba, kBytes, pixel);
+        return pixel[1];
+    }
     unsigned texture = 0, framebuffer = 0;
     gl.make_textures(1, &texture);
     gl.bind_texture(kTexture, texture);
@@ -181,7 +187,6 @@ int stored(const Gl& gl, unsigned window, int grey) {
         gl.bind_framebuffer(kFramebuffer, framebuffer);
         gl.attach(kFramebuffer, kColours, kTexture, texture, 0);
         if (gl.is_complete(kFramebuffer) != 0x8CD5) continue;
-        uint8_t pixel[4] = {};
         gl.read(0, 0, 1, 1, kRgba, kBytes, pixel);
         seen = pixel[1];
         break;
@@ -232,8 +237,8 @@ void check_window(const char* kind) {
         gl.enable(kBends);  // a normal OpenGL does not do it by itself
         while (gl.error()) continue;
         check(std::abs(stored(gl, framebuffer, 105) - 172) <= 1, name + ", it bends: a grey of 105 is " + std::to_string(stored(gl, framebuffer, 105)));
-        const WindowCurve curve = WindowCurve::switch_off(Window::find_function, false, false);
-        check_same(curve.describe(), "The window is sRGB, and that is switched off. A grey of 105 was 172 in it and is 105 now.", name + ", a picture that bends");
+        const WindowCurve curve = WindowCurve::switch_off(Window::find_function, false, false);  // It asks a copy, so its numbers are only right for a window.
+        check_same(static_cast<int>(curve.state), static_cast<int>(WindowCurve::kOff), name + ", a picture that bends. " + curve.describe());
         check_greys(gl, framebuffer, name + ", a picture that bends no more");
     }
     window.close();

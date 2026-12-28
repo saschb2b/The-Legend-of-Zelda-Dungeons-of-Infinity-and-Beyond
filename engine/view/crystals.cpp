@@ -32,14 +32,16 @@ PaintBox::Colour colour_of(const Small& small) {
     }
 }
 
-}  // namespace
-
-void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
+void add_point(Modeller& to, const Vector& foot, const Crystal& crystal, const Vector& slope) {
+    const bool exposed = slope.x != 0 || slope.y != 0;
+    // Where several points share a ledge their feet narrow into the rock.
+    const double taper = exposed ? 0.40 : 0.14;
     const double radius = crystal.radius, shoulder = crystal.high * crystal.shoulder;
     const auto lean = [&](double z) { return Vector{foot.x + crystal.lean_x * z / crystal.high, foot.y + crystal.lean_y * z / crystal.high, foot.z + z}; };
     const auto around = [&](double angle, double z, double wide) {
         const Vector middle = lean(z);
-        return Vector{middle.x + std::cos(angle) * wide, middle.y + std::sin(angle) * wide * 0.9, middle.z};
+        const Vector out{std::cos(angle) * wide, std::sin(angle) * wide * 0.9, 0};
+        return Vector{middle.x + out.x, middle.y + out.y, middle.z + (exposed ? (1 - z / shoulder) * (dot(out, slope) - radius * 0.15) : 0)};
     };
     // Its point does not lie over its middle.
     Vector point = lean(crystal.high);
@@ -49,17 +51,32 @@ void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
         if (std::abs(side) > 1 && !AllAround::is_on()) continue;
         const double from = kPi * (0.5 - side / 3.0) + kPi / 6 + crystal.turned, till = from - kPi / 3;
         const Modeller::Paint paint = painted(crystal.colour, Matter::kCrystal, side ? (side < 0 ? 0.92 : 0.34) : 0.60, 0.5);
-        to.surface(1, to.is_fine() ? 2 : 1, paint, [&](double across, double below) { return around(across < 0.5 ? from : till, shoulder * (1 - below), radius * (1 - 0.14 * below)); });
+        to.surface(1, to.is_fine() && !exposed ? 2 : 1, paint, [&](double across, double below) { return around(across < 0.5 ? from : till, shoulder * (1 - below), radius * (1 - taper * below)); });
         const Modeller::Paint tip = painted(side < 0 ? crystal.tip : crystal.colour, Matter::kCrystal, side ? (side < 0 ? 1.0 : 0.50) : 0.82, 0.8);
         to.surface(1, 1, tip, [&](double across, double below) { return below < 0.5 ? point : around(across < 0.5 ? from : till, shoulder, radius); });
+    }
+    if (exposed) {
+        // The rock covers only part of the hexagon. Join opposite corners to close it in two faces.
+        const auto base = [&](int corner) { return around(kPi * (2 - corner) / 3 + crystal.turned, 0, radius * (1 - taper)); };
+        for (const int first : {0, 3}) {
+            to.surface(1, 1, painted(crystal.colour, Matter::kCrystal, 0.34), [&](double across, double below) {
+                return base(first + (below == 0 ? (across == 0 ? 0 : 1) : (across == 0 ? 3 : 2)));
+            });
+        }
     }
     if (!to.is_fine() || radius < 1.3) return;
     // The edge between its light side and the middle one. It is as narrow as a cut one, so a lamp shows on it.
     const double edge = kPi * (0.5 + 1 / 6.0) + crystal.turned;
     to.surface(1, 1, painted(crystal.colour, Matter::kCrystal, 0.92, 0.3), [&](double across, double below) {
-        const Vector at = around(edge, shoulder * (1 - 0.8 * below), radius * (1.02 - 0.11 * below));
+        const Vector at = around(edge, shoulder * (1 - 0.8 * below), radius * (1.02 - (exposed ? taper * 0.8 : 0.11) * below));
         return Vector{at.x + (across - 0.5) * 0.34, at.y + 0.05, at.z};
     });
+}
+
+}  // namespace
+
+void add_crystal(Modeller& to, const Vector& foot, const Crystal& crystal) {
+    add_point(to, foot, crystal, {});
 }
 
 void add_small_crystal(Modeller& to, const Small& small, int seed) {
@@ -91,13 +108,14 @@ void add_grown_crystals(Modeller& to, const Small& small, const Vector& along, c
     // Seen from above, one that came towards the viewer would show nothing but its point, so all of them go up more than out.
     const auto grow = [&](double aside, double out, double size, double thick, double lean) {
         const Vector from = along * (aside * radius) + facing * out, to_point = along * (lean * high * size) + facing * (0.10 * high * size);
-        add_crystal(to, {from.x, from.y, from.z - 1.5}, {radius * thick, high * size + 1.5, to_point.x, to_point.y, colour, 0.5 * (own(static_cast<int>(aside * 7) + 20) - 0.5)});
+        const Vector slope = AllAround::is_on() ? facing * 0.25 + along * (0.18 * aside) : Vector{};
+        add_point(to, {from.x, from.y, from.z - 1.5}, {radius * thick, high * size + 1.5, to_point.x, to_point.y, colour, 0.5 * (own(static_cast<int>(aside * 7) + 20) - 0.5)}, slope);
     };
     // The rock that holds them stands out a little.
     const auto bump = [&](double aside, double out, double down, double size, int which) {
         const Vector middle = along * aside + facing * out;
-        add_rock(to, {middle.x, middle.y, middle.z - down}, {size * (0.5 + 0.7 * std::fabs(along.x)), size * (0.5 + 0.7 * std::fabs(along.y)), size * 1.3},
-                 painted(Box::kUmber, Matter::kRough, 0.95, 0.6), seed + which);
+        add_wall_rock(to, facing, {middle.x, middle.y, middle.z - down}, {size * (0.5 + 0.7 * std::fabs(along.x)), size * (0.5 + 0.7 * std::fabs(along.y)), size * 1.3},
+                      painted(Box::kUmber, Matter::kRough, 0.95, 0.6), seed + which);
     };
     // One is by far the tallest. A few small ones lean away from it, so that the game's three stones are still three.
     const double hand = own(5) < 0.5 ? -1 : 1;

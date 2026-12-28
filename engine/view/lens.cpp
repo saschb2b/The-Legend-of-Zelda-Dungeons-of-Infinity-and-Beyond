@@ -93,7 +93,7 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
         source = soften(source, static_cast<Canvas>(i), static_cast<ShaderSet::Kind>(shader), i >= kWideAcross ? 4 / static_cast<float>(wide_) : 1.2f, &from);
     }
     int softer = canvases_[kSoft];
-    if (is_staged && from.stage.spot.blur > 0) {
+    if (is_staged && from.stage.spot.blur > 0.5f) {
         softer = soften(soften(canvases_[kSoft], kSofterAcross, ShaderSet::kSoftDown, 1.4f), kSofter, ShaderSet::kSoftDown, 1.4f);
     }
     if (shaders_.are_bright()) {
@@ -112,8 +112,8 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
     put(graphics_, "Darker", mood.darker);
     put(graphics_, "Brighter", mood.brighter + mood.darker * -1);
-    // Without fog between the trees a little of it lies over all of them.
-    const float fog = shaders_.has(ShaderSet::kFog) ? 0 : from.lighting.rain() ? 0.20f * mood.mist : 0.10f * from.lighting.mist(), haze = mood.haze_strength + fog;
+    // Without fog between the trees a little of it lies over all of them. The game's own camera sees what lies on the ground instead (ground_fog.h), and the crowns are clear.
+    const float fog = shaders_.has(ShaderSet::kFog) ? 0 : from.lighting.rain() ? 0.20f * mood.mist * static_cast<float>(from.camera.low()) : 0.10f * from.lighting.mist(), haze = mood.haze_strength + fog;
     const Colour colour = haze > 0 ? (mood.haze * mood.haze_strength + mood.ambient * fog) * (1 / haze) : mood.haze;
     put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
     if (is_around && from.far.most > 0) put(graphics_, "Haze", {from.air.red, from.air.green, from.air.blue, from.far.most});
@@ -338,25 +338,33 @@ void Lens::put_pillars(const Sources& from) {
 void Lens::use_air(const Sources& from) {
     const float per_width = 1 / static_cast<float>(from.camera.width()), per_height = 1 / static_cast<float>(from.camera.height());
     const Mood& mood = from.lighting.mood();
-    float halos[4 * Lamps::kMost], colours[4 * Lamps::kMost];
+    float halos[4 * Lamps::kMost] = {}, colours[4 * Lamps::kMost] = {};
+    int count = 0;
     for (int i = 0; i < Lamps::kMost; i++) {
         const Lamp& lamp = from.lighting.lamps().at(i);
+        const float sum = lamp.sum();
+        if (sum <= 0) continue;
         const TiltedCamera::Point at = from.camera.project(lamp.x, lamp.y, lamp.z);
         // From far away one sees how it lights the mist around it, and close by not so much.
         const float low = lamp.flame ? static_cast<float>(from.camera.low()) * (1 - 0.7f * part_of(static_cast<float>(at.size), 0.5f, 1.5f)) : 0, size = 0.75f + 0.75f * low;
-        const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height, 1 / (lamp.reach * size * static_cast<float>(at.size) * per_height),
-                               lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1) * from.camera.before(lamp.x, lamp.y, lamp.z)};
+        const float strength = lamp.halo * mood.halo * (1 + 0.5f * low) * (lamp.y < from.behind ? from.glow : 1) * from.camera.before(lamp.x, lamp.y, lamp.z);
+        if (strength <= 0) continue;
         // For an eye that goes around the player the shader finds out whether something hides it. It hangs in something that does not. Those that are behind
         // that eye it leaves out.
         constexpr double kBefore = 9;
-        const bool is_seen = lamp.sum() > 0 && halo[3] > 0;
-        const float depth = !from.depths ? lamp.sum() : is_seen ? static_cast<float>(TiltedCamera::depth_at(from.camera.far_of(lamp.x, lamp.y, lamp.z) - kBefore)) : 0;
+        const float depth = !from.depths ? sum : static_cast<float>(TiltedCamera::depth_at(from.camera.far_of(lamp.x, lamp.y, lamp.z) - kBefore));
+        if (depth <= 0) continue;
+        const float halo[4] = {static_cast<float>(at.x) * per_width, static_cast<float>(at.y) * per_height, 1 / (lamp.reach * size * static_cast<float>(at.size) * per_height), strength};
         const float colour[4] = {lamp.colour.red, lamp.colour.green, lamp.colour.blue, depth};
-        std::copy_n(halo, 4, halos + 4 * i);
-        std::copy_n(colour, 4, colours + 4 * i);
+        std::copy_n(halo, 4, halos + 4 * count);
+        std::copy_n(colour, 4, colours + 4 * count);
+        count++;
     }
+    bool any_pillar = false;
+    for (const UpperStorey::Pillar& pillar : from.pillars) any_pillar = any_pillar || pillar.high > pillar.low;
     put(graphics_, "Aspect", per_height / per_width);
     put_pillars(from);
+    put(graphics_, "HasPillars", any_pillar && count > 0 ? 1.0f : 0.0f);
     put(graphics_, "HaloAt", halos);
     put(graphics_, "LampColour", colours);
     // Between walls they come from the windows (sunbeams.h).
