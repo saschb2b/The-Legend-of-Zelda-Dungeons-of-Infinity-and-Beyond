@@ -1,18 +1,30 @@
 // Heroes of our own. The rooms have them as bodies in 3D (engine/view/hero_figure.h), which move by what the game's own hero does. So the game needs nothing else of
 // them than a sheet for all that it counts and measures, which is Link's. For the menus there are pictures of them (engine/tools/models/hero/menu.py).
 
+// Whether this copy of the game has them. Until they are whole only that for tests does (game/later.txt), and the menus know nine heroes
+global.NovaOwnIsHere = file_exists("models/heroes/taper.glb");
+
 function NovaOwn_Is(character) { return character >= LinkCharacter.Taper; }
 
-function NovaOwn_Pictures(character) { return sNovaTaper; }
+// They are read when somebody looks at them for the first time
+function NovaOwn_Pictures(character) {
+    static pictures = sprite_add("models/heroes/taper-menu.png", 13, false, false, 20 * NovaOwnFine, 32 * NovaOwnFine);
+    return pictures;
+}
+
+function NovaOwn_Head(character) {
+    static head = sprite_add("models/heroes/taper-head.png", 1, false, false, 0, 0);
+    return head;
+}
 
 // On the map and in the list of floors, where the game takes a head out of the sheet
 function NovaOwn_DrawHead(character) {
     if (!NovaOwn_Is(character)) return false;
-    draw_sprite(sNovaTaperHead, 0, 0, 0);
+    draw_sprite(NovaOwn_Head(character), 0, 0, 0);
     return true;
 }
 
-#macro NovaOwnFine 10
+#macro NovaOwnFine 7  // so all of them side by side are no wider than any graphics chip takes
 
 // As NovaFigure_Draw. The poses are those of NovaPose.
 function NovaOwn_Draw(character, pose, px, py, scale, alpha, colour, shade) {

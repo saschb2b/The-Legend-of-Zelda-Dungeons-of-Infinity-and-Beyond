@@ -11,7 +11,7 @@ enum LinkCharacter{
 	Taper  // NovaOwn.gml
 }
 
-#macro LinkCharacters 10
+#macro LinkCharacters (LinkCharacter.Taper + global.NovaOwnIsHere)  // NovaOwn.gml
 
 
 
