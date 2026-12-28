@@ -46,6 +46,7 @@ bool ReliefBuilder::step() {
         relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
         if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_, in_stone_);
         else if (given_.beam) drawing_ = std::make_unique<const WallDrawing>(given_);
+        if (spares_ && is_house_kind(given_.wall_kind)) courses_->set_hidden(&relief_.hidden);
         relief_.closed = AllAround::is_on() && !relief_.meadow;
         if (relief_.closed) {
             AllAround::set(false);

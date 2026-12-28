@@ -20,6 +20,7 @@ struct WholePart {
     bool is_deck = false, stays = false;  // see Props::Whole
     int house = -1;        // of Props::houses
     float leaves = 0;      // see Props::Whole
+    bool hangs = false;    // on the wall of a house. That one stays, so it never goes with what stands before it
     Props::Quads shades{};  // what lies on it, if there is any
 };
 

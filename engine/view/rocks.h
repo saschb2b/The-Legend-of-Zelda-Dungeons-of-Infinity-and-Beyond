@@ -17,6 +17,9 @@ struct Fireside {
 // It stands on `foot`, `half` is half as wide and as deep as it is, and all of its height. One that `is_small` has fewer faces.
 void add_rock(Modeller& to, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed, bool is_small = false, const Fireside* fire = nullptr);
 
+// A rock projecting from a wall has a visible underside.
+void add_wall_rock(Modeller& to, const Vector& facing, const Vector& foot, const Vector& half, const Modeller::Paint& paint, int seed);
+
 // One whose faces somebody has chosen: what lies before a plane, so far from its middle, is broken off. `edge` is on the edges that lie above.
 struct RockFace {
     Vector way;
