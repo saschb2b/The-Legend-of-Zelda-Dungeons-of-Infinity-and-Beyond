@@ -2,8 +2,8 @@
 //
 // A light floats, sees, and cannot be hurt, and it stays near a friend, through every door. Of several who stand in one room it follows the nearest one, so it can go over from one to
 // another. If he falls in a room where nobody else is a circle closes around him there, as before the
-// stairs of a house, and opens at his friend's side. Any of them gets him up: he stands beside him, holds the button for
-// a second, and gives him one of his hearts. It flies over to him, his light grows, and the first tones of the fairies' song are there while everything goes on. A small
+// stairs of a house, and opens at his friend's side. Any of them gets him up: one press beside the crystal begins a second of help.
+// That one gives him one of his hearts, or part of one. It flies over to him, his light grows, and the first tones of the fairies' song are there while everything goes on. A small
 // fairy that one of them touches gets up the nearest, the great one and a night in the tent all of them. When everybody has fallen the adventure is over, as it is for one alone.
 //
 // The lights are lamps of the picture (beyond_party_shine), so they fall on floors and walls. In the flat picture they are drawn here.
@@ -78,7 +78,8 @@ function NovaPartyLight_Become() {
     NovaPartyDoors_LeaveLine();
     NovaTent = noone;
     NovaFollows = 0;
-    NovaRaises = 0;
+    NovaPartyLight_StopHelping();
+    NovaGlow = 0;
     global.Paused = false;
     UpdateState(LinkState.Idle);
     NovaPartyFriends_Spare();
@@ -154,6 +155,8 @@ function NovaPartyLight_Float() {
         if (--NovaWakes == 0) return NovaPartyLight_Wake();
     }
     if (NovaPartyLight_FindsFairy()) return;
+    if (NovaHelper != noone || NovaHeart != undefined) return;
+    NovaGlow = max(0, NovaGlow - 1 / 14);
     if (away) {
         if (NovaPartyLight_IsOne(friend)) return;
         var far = 15 + 11 * NovaPartyLight_Beside(), beside = NovaParts ? 0 : (friend.Facing == LEFT ? far : -far), haste = NovaParts ? 0.16 : 0.08; // home, or only to his side
@@ -234,6 +237,7 @@ function NovaPartyLight_Rise(hearts) {
         NovaRose = current_time;
     }
     NovaHeart = undefined;
+    NovaHelper = noone;
     NovaFallen = false;
     NovaWakes = 0;
     NovaPartyFriends_Stand(to[0], to[1]);
@@ -246,47 +250,64 @@ function NovaPartyLight_Rise(hearts) {
 
 // ---- The friend helps
 
-// Whether he stands beside this one, who has fallen, and whom neither a heart nor his pendant is about to get up
-function NovaPartyLight_CanRaise(friend) {
-    return NovaPartyLight_IsOne(friend) && friend.NovaFallen && friend.NovaHeart == undefined && friend.NovaWakes == 0 && ItemHolding == noone && point_distance(x, y - 6, friend.x, friend.y) < NovaPartyReach
-        && NovaPartyLight_Gift() > 0;
-}
-
-// The nearest of those whom he could get up now, or noone
-function NovaPartyLight_Fallen() {
-    var others = NovaParty_Others(), found = noone, nearest = infinity;
+// The nearest of those whom he could get up now, or noone. From foot to foot so it reaches as far from each side. Once he has begun, he finishes with the same friend.
+function NovaPartyLight_Near() {
+    if (ItemHolding != noone || LinkHealth <= 0) return noone;
+    if (NovaHelps != noone) return NovaHelps;
+    var others = NovaParty_Others(), nearest = noone, reach = NovaPartyReach;
     for (var i = 0; i < array_length(others); i++) {
-        var far = point_distance(x, y - 6, others[i].x, others[i].y);
-        if (far >= nearest || !NovaPartyLight_CanRaise(others[i]) || (array_length(others) > 1 && NovaParty_RoomOf(NovaParty_PlaceOf(others[i])) != global.CurrentRoomIndex)) continue;
-        found = others[i];
-        nearest = far;
+        var friend = others[i];
+        if (!NovaPartyLight_IsOne(friend) || !friend.NovaFallen || friend.NovaLeaves > 0 || friend.NovaHeart != undefined || friend.NovaWakes > 0 || friend.NovaHelper != noone) continue;
+        if (array_length(others) > 1 && NovaParty_RoomOf(NovaParty_PlaceOf(friend)) != global.CurrentRoomIndex) continue;
+        var far = point_distance(x, y, friend.x, friend.y);
+        if (far <= reach) {
+            nearest = friend;
+            reach = far;
+        }
     }
-    return found;
+    return nearest;
 }
 
-// One heart. Whoever has no more than one himself gives half of it, in whole quarters
+// One heart, or half of what he still has, in whole quarters. His last quarter stays with him.
 function NovaPartyLight_Gift() { return LinkHealth > 1 ? 1 : floor(LinkHealth * 2) / 4; }
 
-// As long as he holds the button and stands still
-function NovaPartyLight_Raise() {
-    if (NovaRaises <= 0) return;
-    if (State != LinkState.Standing || !input_check("action") || NovaParty_PlaceOf(NovaRaised) < 0 || !NovaPartyLight_CanRaise(NovaRaised)) {
-        NovaRaises = 0;
-        return;
-    }
-    if (++NovaRaises < NovaPartyHelp) return;
-    NovaRaises = 0;
-    var gift = NovaPartyLight_Gift();
-    HealthAdd(-gift);
-    NovaRaised.NovaHeart = {gift: gift, left: NovaPartyHeartFlies, x: x, y: y, from: beyond_party_now()};
-    NovaRaised.NovaLed = beyond_party_now();
+function NovaPartyLight_BeginHelp(friend) {
+    if (NovaRaises > 0) return;
+    var dx = friend.x - x, dy = friend.y - y;
+    Facing = abs(dx) > abs(dy) ? (dx < 0 ? LEFT : RIGHT) : (dy < 0 ? UP : DOWN);
+    UpdateSprites();
+    NovaHelps = friend;
+    friend.NovaHelper = id;
+    NovaRaises = 1;
+    NovaPartyLight_Grow();
 }
 
-// For how many steps somebody has been helping this one, the longest of all who do
-function NovaPartyLight_Helped(friend) {
-    var others = NovaParty_Others(), most = 0;
-    for (var i = 0; i < array_length(others); i++) if (others[i].NovaRaises > most && others[i].NovaRaised == friend) most = others[i].NovaRaises;
-    return most;
+function NovaPartyLight_StopHelping() {
+    if (NovaHelps != noone) NovaHelps.NovaHelper = noone;
+    NovaHelps = noone;
+    NovaRaises = 0;
+}
+
+// A little light and the first sound in the very step of the press.
+function NovaPartyLight_Grow() {
+    var part = NovaRaises / NovaPartyHelp;
+    NovaHelps.NovaGlow = max(NovaHelps.NovaGlow, 0.25 + 0.75 * part);
+    if ((NovaRaises - 1) mod 15 == 0) audio_play_sound(Sound_NovaFair_Note, 1, false, 0.35, 0, 0.8 + part * 0.75);
+}
+
+function NovaPartyLight_Raise() {
+    if (NovaRaises <= 0) return;
+    var friend = NovaHelps;
+    if (!NovaPartyLight_IsOne(friend) || friend.NovaHelper != id || State == LinkState.Hit || State == LinkState.Falling || ItemHolding != noone
+        || LinkHealth <= 0 || point_distance(x, y, friend.x, friend.y) > NovaPartyReach) return NovaPartyLight_StopHelping();
+    NovaRaises++;
+    NovaPartyLight_Grow();
+    if (NovaRaises < NovaPartyHelp) return;
+    NovaPartyLight_StopHelping();
+    var cost = NovaPartyLight_Gift();
+    if (cost > 0) HealthAdd(-cost);
+    friend.NovaHeart = {gift: cost > 0 ? cost : 1, cost: cost, left: NovaPartyHeartFlies, x: x, y: y, from: beyond_party_now()};
+    friend.NovaLed = beyond_party_now();
 }
 
 // How far such a heart has come, from 0 to 1, and how high over the straight way it is
@@ -394,7 +415,7 @@ function NovaPartyLight_Shine() {
         beyond_party_turn(i);
         var colour = NovaPartyLook_Colour(i), hero = oLink.id;
         if (hero.NovaDoes == NovaPartyDoes.Floats && hero.NovaHome < NovaPartyHome) {
-            var over = 15 + 2 * sin(current_time / 340 + i), raised = hero.NovaHeart != undefined ? 1 : NovaPartyLight_Helped(hero) / NovaPartyHelp, flares = 0;
+            var over = 15 + 2 * sin(current_time / 340 + i), raised = hero.NovaHeart != undefined ? 1 : hero.NovaGlow, flares = 0;
             with (hero) flares = NovaPartyLight_Flares();
             beyond_party_shine(NovaPartyShine.Hero + i, hero.x, hero.y, hero.FloorLevel == LOWER, over, 52 + 30 * raised + 40 * flares, merge_color(colour, c_white, max(0.6 * raised, 0.4 * flares)),
                 1.1 + 0.9 * raised + 1.3 * flares, 3.6 + 2.5 * raised + 5 * flares);

@@ -123,6 +123,7 @@ function NovaPrompt_DrawAction(layout, scale) {
 
 // "Carrot|20|0" has a price
 function NovaPrompt_Hint(label) {
+    if (label == "RAISE") return {binding: NovaBinding("action"), label: NovaPrompt_Word(label), heart: NovaPartyLight_Gift()};
     var parts = string_split(label, "|");
     var price = array_length(parts) > 1 ? {number: parts[1], change: real(parts[2])} : undefined;
     return {binding: NovaBinding("action"), label: price == undefined ? NovaPrompt_Word(parts[0]) : parts[0], price: price};

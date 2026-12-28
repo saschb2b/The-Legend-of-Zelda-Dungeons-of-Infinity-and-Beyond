@@ -91,7 +91,7 @@ function NovaBot_CanRaise(bot) {
     if (!global.NovaBots || LinkHealth < 2 || bot.frame - bot.helped < 300) return false;
     var foe = NovaBot_Foe();
     if (foe != noone && foe.FloorLevel == oLink.FloorLevel && point_distance(foe.x, foe.y, oLink.x, oLink.y) < 110) return false;
-    with (oLink) bot.raises = NovaPartyLight_Fallen();
+    with (oLink) bot.raises = NovaPartyLight_Near();
     return bot.raises != noone;
 }
 function NovaBot_Raises(bot) {
