@@ -22,7 +22,7 @@ OWN = {
     'switch': ('platforms/switch/',),
     'web': ('platforms/browser/', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/',),
-    'apple': ('platforms/macos/', 'platforms/ios/', 'engine/ios/'),
+    'apple': ('platforms/macos/', 'platforms/ios/', 'tests/platforms/simulator.py'),
 }
 SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.

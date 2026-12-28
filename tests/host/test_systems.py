@@ -18,7 +18,7 @@ class SystemsTests(unittest.TestCase):
     def test_a_request_makes_what_it_changes_and_no_more(self):
         for files, found in ((['engine/view/room.cpp', 'game/scripts/NovaHUD.gml', 'README.md'], []), (['platforms/browser/page.js'], ['web']),
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
-                             (['engine/ios/screen.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], [*systems.OWN])):
+                             (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], [*systems.OWN])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)
 
@@ -42,7 +42,7 @@ class SystemsTests(unittest.TestCase):
     def test_every_file_of_a_package_has_its_systems(self):
         """A new folder in platforms/ whose package nobody makes before the night would go unseen."""
         others = ('platforms/site.py', 'platforms/serve.py', 'platforms/icons.py', 'platforms/sign.svg', 'platforms/recomplauncher.json', 'platforms/licenses/')  # the website, the pictures and the lists
-        files = subprocess.run(['git', 'ls-files', 'platforms'], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
+        files = subprocess.run(['git', '-c', 'core.quotepath=off', 'ls-files', 'platforms'], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
         self.assertGreater(len(files), 40)
         self.assertEqual([name for name in files if not systems.of([name]) and not name.startswith(others)], [])
         gone = [own for system in systems.OWN.values() for own in (*system, *systems.SHARED) if not (ROOT / own).exists()]
