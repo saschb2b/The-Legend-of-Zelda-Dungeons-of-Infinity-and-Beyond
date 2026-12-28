@@ -10,7 +10,7 @@ msgstr ""
 msgctxt "start.wait"
 msgid "Loading"
 
-#. The same small line under the light. The player has just switched HDR on in the options, and the game gets its pictures ready for it. "HDR" is a name and stays
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
 msgctxt "start.hdr"
 msgid "Preparing HDR"
 

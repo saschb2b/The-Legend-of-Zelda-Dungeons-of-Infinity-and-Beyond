@@ -415,7 +415,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
-    if (holds || window.hdr.needs_context) draw_sign();
+    if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     engine_->overlay.draw(window.width(), window.height());
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
@@ -533,8 +533,8 @@ void Play::linger(int sixtieths) {
 }
 
 // Over the picture of a game that stands still
-void Play::draw_sign() {
-    const int script = engine_->scripts.find_function("NovaLoading_Over");
+void Play::draw_sign(const char* name) {
+    const int script = engine_->scripts.find_function(name);
     if (script >= 0) engine_->passage.cover(Value::reference(Thing::kScript, script), program_->window.width(), program_->window.height());
 }
 

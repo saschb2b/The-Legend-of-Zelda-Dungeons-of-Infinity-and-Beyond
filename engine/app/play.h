@@ -155,7 +155,7 @@ private:
     bool work_on_shaders();
     void keep_shaders();
     void draw_rooms();
-    void draw_sign();
+    void draw_sign(const char* name);  // The game stands still, and this script says over its picture why.
     bool draw_aside();
     void change_variables(int64_t step);
     void tidy_memory();

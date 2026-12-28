@@ -94,6 +94,18 @@ function NovaHDR_DrawQuestion(focus) {
     NovaMenu_Dialog(Say("options.hdr_keep"), Say("options.hdr_keep.wait", {count: NovaHDR_SecondsLeft()}), focus, Say("options.hdr_keep.yes"), Say("options.hdr_keep.no"));
 }
 
+// The window of that question while no picture has HDR yet
+function NovaHDR_DrawComing() { NovaMenu_DialogWaits(Say("start.hdr"), Say("options.hdr_keep.wait", {count: NovaHDRAnswer div 1000})); }
+
+// HDR needs another OpenGL, and this is the last picture before the game stands still for that (app/new_context.cpp). Whoever has just switched it on sees the
+// window over the options already. Otherwise the display has been switched to HDR in the middle of a game
+function NovaHDR_Over() {
+    if (NovaHDR_Comes()) return;
+    NovaUI_BeginPage(0, 0, window_get_width(), window_get_height());
+    NovaHDR_DrawComing();
+    NovaUI_End();
+}
+
 // ---- The picture beside them: a word as white as any other, and a flame that goes as far above it as one in a room
 
 function NovaHDR_DrawSample(x, y, width, height) {

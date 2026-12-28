@@ -41,16 +41,15 @@ function NovaLoading_Follow(says) {
     return line;
 }
 
-// It still waits in the first steps of the title, until the spark comes out of it. `says` from 0 to 1 is how much of the word is there, and with that the line
-function NovaLoading_DrawLight(x, y, alpha, says = 0) {
+// It still waits in the first steps of the title, until the spark comes out of it. `says` from 0 to 1 is how much of the word is there, and with that the line,
+// which gets this long to both sides
+function NovaLoading_DrawLight(x, y, alpha, says = 0, long = 72) {
     var grown = 0;
     if (says > 0) {
-        var line = NovaLoading_Follow(says), wide = 72 * line.there;
+        var line = NovaLoading_Follow(says), wide = long * line.there;
         grown = wide * line.part;
         NovaUI_DrawLight(x - wide, y - 0.4, 2 * wide, 0.8, 0, 0.45, NovaQuiet, NovaQuiet, 0, 0.30 * line.there);
     }
     NovaUI_DrawLight(x - 3 - grown, y - 3, 6 + 2 * grown, 6, 0, grown > 0 ? 0.7 : 0, NovaGold, NovaGold, 0.6, alpha);
 }
-function NovaLoading_DrawWord(x, y, alpha) {
-    if (alpha > 0) NovaUI_Text(x, y + 14, NovaHDR_Comes() ? Say("start.hdr") : Say("start.wait"), 0.95, NovaQuiet, 0.5, 0.8 * alpha);
-}
+function NovaLoading_DrawWord(x, y, alpha) { if (alpha > 0) NovaUI_Text(x, y + 14, Say("start.wait"), 0.95, NovaQuiet, 0.5, 0.8 * alpha); }

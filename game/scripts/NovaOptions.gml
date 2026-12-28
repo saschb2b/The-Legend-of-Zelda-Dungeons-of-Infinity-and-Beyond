@@ -450,6 +450,7 @@ function NovaOptions_Step(state, close) {
         NovaOptions_Ask(state, "hdr");
         return "";
     }
+    if (NovaHDR_Comes()) return "";
     var rows = NovaOptions_Rows(state);
     var count = array_length(rows);
     state.focus = min(state.focus, count - 1);
@@ -719,6 +720,7 @@ function NovaOptions_Draw(state, alpha = 1) {
         NovaOptions_DrawList(state);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
+    else if (NovaHDR_Comes()) NovaHDR_DrawComing();
     NovaOptions_DrawHints(state);
     if (moves) NovaTouchPage_Draw(whole * NovaOptions_Away());
     else {
