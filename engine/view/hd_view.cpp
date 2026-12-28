@@ -295,7 +295,7 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
     if (!is_expecting_) {
         fitting_ = fit_to(shown, quality, choice.scale(quality));
         look_around(beside(shown));
-        open(quality);
+        open_canvases(quality, false);  // Remember these shaders before Split can take them up on the very first picture.
         is_expecting_ = true;
         learnt_ = 0;
         return true;
