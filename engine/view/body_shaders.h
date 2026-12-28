@@ -93,6 +93,7 @@ uniform vec4 Tumbled;   // how it is turned (turn.h). 0 for whatever stands. Its
 vec3 tumbled(vec3 way) { return Tumbled.xyz == vec3(0.0) ? way : way + 2.0 * cross(Tumbled.xyz, cross(Tumbled.xyz, way) + Tumbled.w * way); }
 uniform vec4 Vane;      // the pole of the weathercock (weathercock.h), how far the bird has turned on that, and its wheel around the axle. Or how something
                         // in the arcade moves (Motion): around which place and height it rocks, how far it has, and how much it has risen
+bool vane_moves() { return Vane.x > 0.0 || Vane.x < 0.0 || Vane.y > 0.0 || Vane.y < 0.0 || Vane.z > 0.0 || Vane.z < 0.0 || Vane.w > 0.0 || Vane.w < 0.0; }
 varying vec2 at;        // its picture on the canvas, in pixels
 float flags = 0.0, kind = 0.0, card = 0.0, rise = 0.0, blow = 0.0, plain = 0.0, lies = 0.0;
 vec2 taken = vec2(0.0); // the place in the room that its colour is from
@@ -120,9 +121,11 @@ vec3 place() {
     turns = floor(drawn.y / 65536.0);
     if (turns > 0.5) {
         drawn.y -= turns * 65536.0;
-        vec3 pole = vec3(Vane.xy, 0.0), middle = pole + (turns > 1.5 ? WHEEL_AT : vec3(0.0));
-        if (turns > 2.5) middle = Stands + vec3(Vane.x, 0.0, Vane.y);
-        foot = turns > 2.5 ? middle + turned_with(foot - middle) + vec3(0.0, 0.0, Vane.w) : pole + turned_with(foot - middle) + turned_by(Vane.z, vec3(0.0, 0.0, 1.0), middle - pole);
+        if (vane_moves()) {
+            vec3 pole = vec3(Vane.xy, 0.0), middle = pole + (turns > 1.5 ? WHEEL_AT : vec3(0.0));
+            if (turns > 2.5) middle = Stands + vec3(Vane.x, 0.0, Vane.y);
+            foot = turns > 2.5 ? middle + turned_with(foot - middle) + vec3(0.0, 0.0, Vane.w) : pole + turned_with(foot - middle) + turned_by(Vane.z, vec3(0.0, 0.0, 1.0), middle - pole);
+        }
     }
     if (plain > 0.5 && drawn.y >= 32768.0) {
         vec2 canvas = vec2(floor(drawn.x / 65536.0) * 65536.0, 32768.0), pixel = drawn - canvas, high = floor(pixel / 2048.0);
@@ -217,7 +220,7 @@ void main() {
     // A card leans back towards the eye.
     vec3 normal = card > 0.5 ? vec3(aside.x, 0.829 * aside.y + 0.559 * up, 0.829 * up - 0.559 * aside.y) : vec3(aside, up);
     normal = tumbled(Tumbled.w < 0.0 ? vec3(normal.xy, -normal.z) : normal);
-    if (turns > 0.5) {
+    if (vane_moves() && turns > 0.5) {
         normal = turned_with(normal);
         if (turns > 1.5 && turns < 2.5 && dot(normal, vec3(0.0, 0.559, 0.829)) < 0.0) normal = -normal;  // a blade is thin, and one sees both of its sides
     }
@@ -288,20 +291,22 @@ void main() {
         return;
     }
     vec3 there = vec3(1.0);
-    if (!pool && painted > 0.5) there = shown_high(foot, normal);
-    else if (!pool && has_lent_colour()) lighter = beside(shown_where_taken(), foot.xy, normal);
-    if (!pool && room_is_lit() > 0.0) {
-        // The gloss of the better qualities, but without that of lamps
-        key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * moonlight(foot.xy);
-        vec2 shines = Shining[int(kind + 0.5)];
-        shines = vec2(fract(shines.x) * 4.0 * much + 0.50 * wet, mix(shines.y, max(shines.y, 27.0), wet));
-        vec3 back = reflect(normalize(foot - EyeAt), normal);
-        float sun = max(dot(back, KeyShine), 0.0);
-        gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
-        gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
+    if (!pool) {
+        if (painted > 0.5) there = shown_high(foot, normal);
+        else if (has_lent_colour()) lighter = beside(shown_where_taken(), foot.xy, normal);
+        if (room_is_lit() > 0.0) {
+            // The gloss of the better qualities, but without that of lamps
+            key = mix(open, 1.0, 0.5) * (1.0 - 0.75 * Shaded.x) * moonlight(foot.xy);
+            vec2 shines = Shining[int(kind + 0.5)];
+            shines = vec2(fract(shines.x) * 4.0 * much + 0.50 * wet, mix(shines.y, max(shines.y, 27.0), wet));
+            vec3 back = reflect(normalize(foot - EyeAt), normal);
+            float sun = max(dot(back, KeyShine), 0.0);
+            gleam = Key * (key * sun / (shines.y - shines.y * sun + sun)) + Ambient * (0.16 * Strength.z * open * smoothstep(0.2, 1.0, back.z));
+            gleam = (1.0 - exp(gleam * (shines.x * -Strength.y))) * ((1.0 - Shaded.y) * there);
+        }
+        find_whole(normal);
     }
     // Water and solid faces share the lamp loop. The open water has no key light.
-    if (!pool) find_whole(normal);
     vec3 dull = dull_light(foot, normal, pool ? open : world.w, key, 0.35);
     if (pool) {
         light = (limited(dull) * 0.4 + FROM_STORM * (open * (1.0 + Flares))) * (1.0 - Shaded.y);
@@ -1127,7 +1132,7 @@ void main() {
     if (Pane.w > 0.0) lit += 0.6 * on_warm(sun_past(OnFloor.xy + (world.xy + SunFall.xy * (world.z - Floor)) * OnFloor.zw, world.z - Floor), colour) * max(dot(facing, SunWay) / SunWay.z, 0.0);
 #ifdef SMALL
     // The light of a torch comes through it.
-    float veil = Veil.a * (1.0 - min(2.4 * max(lit.r - lit.b, 0.0), 0.85));
+    float veil = Veil.a > 0.0 ? Veil.a * (1.0 - min(2.4 * max(lit.r - lit.b, 0.0), 0.85)) : 0.0;
 #endif
     float spared = spare(lit, family.w);
     lit *= spared;
@@ -1159,7 +1164,7 @@ void main() {
     if (special > 4.5) gl_FragColor = shown(pixel.rgb * (light.r / max(pixel.a, 0.004)), pixel.a);
     else gl_FragColor = shown(mix(lit, brighter(colour * (shining(special, colour) * Present), 1.45, 1.0 - step(3.5, special)), fire), pixel.a);
 #ifdef SMALL
-    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
+    if (Veil.a > 0.0) gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + Veil.rgb * (veil * gl_FragColor.a);
 #endif
 }
 )";
