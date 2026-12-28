@@ -509,7 +509,7 @@ msgid "Shaking"
 
 #. Help below the option, two lines.
 msgctxt "options.shaking.help"
-msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
+msgid "How much the camera shakes. At 0 it stays still."
 
 #. A row in Accessibility, one line.
 msgctxt "options.flashes"

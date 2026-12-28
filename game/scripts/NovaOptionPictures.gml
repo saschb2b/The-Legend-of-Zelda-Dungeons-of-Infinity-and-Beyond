@@ -274,8 +274,8 @@ function NovaOptions_DrawBars(px, py, value, beats) {
 }
 
 // Things hover a little over the stage
-function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white) {
-    var lift = 5 + 1.5 * sin(current_time / 600);
+function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white, hover = true) {
+    var lift = hover ? 5 + 1.5 * sin(current_time / 600) : 5;
     var wide = sprite_get_width(sprite) * scale;
     var high = sprite_get_height(sprite) * scale;
     NovaStage_Shade(px, py, wide * 0.9, 0.7);
@@ -352,7 +352,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
         case "shaking":
             // Show the travel beside a still pot. Choosing a calmer picture should never shake the page.
-            NovaOptions_DrawThing(sPot, 0, px, py, 2.4);
+            NovaOptions_DrawThing(sPot, 0, px, py, 2.4, c_white, false);
             for (var side = -1; side <= 1; side += 2) {
                 for (var i = 0; i < ceil(value / 3); i++) {
                     NovaPen_Stroke([0, -10, 4, -4, 0, 3, 4, 10], px + side * (21 + i * 5), py - 23, 1, side, 1.5, NovaGold, 0.9 - i * 0.15);

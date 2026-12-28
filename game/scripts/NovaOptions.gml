@@ -44,6 +44,15 @@ function NovaOptions_ReadDevice() {
     global.NovaLantern = ini_read_real("Preferences", "Lantern", 1) == 1;
 }
 
+// The flat picture shows the blast itself. In HD the effect has its own sparks and light.
+function NovaFlash_DrawExplosion() {
+    if (global.NovaFlashes == 10 || NovaHD_On()) draw_self();
+    else {
+        var tint = merge_color(#A88E7A, c_white, global.NovaFlashes / 10);
+        draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, image_angle, tint, image_alpha);
+    }
+}
+
 // A blast casts light in the flat view, too. Only the copy sent to the shader changes.
 function NovaFlash_Lights(index, colours) {
     if (global.NovaFlashes == 10 || !instance_exists(oExplosionLight)) return colours;

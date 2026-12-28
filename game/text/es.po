@@ -5193,8 +5193,8 @@ msgstr "Sacudidas"
 
 #. Help below the option, two lines.
 msgctxt "options.shaking.help"
-msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
-msgstr "Cuánto se sacude la imagen cuando tiembla el suelo. Con 0, la cámara queda fija."
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Cuánto tiembla la cámara. Con 0, se queda quieta."
 
 #. A row in Accessibility, one line.
 msgctxt "options.flashes"

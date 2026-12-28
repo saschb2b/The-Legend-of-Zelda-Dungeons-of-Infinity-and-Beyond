@@ -5178,8 +5178,8 @@ msgstr "Secousses"
 
 #. Help below the option, two lines.
 msgctxt "options.shaking.help"
-msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
-msgstr "Intensité des secousses quand le sol tremble. À 0, la caméra reste fixe."
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Intensité des secousses. À 0, la caméra reste fixe."
 
 #. A row in Accessibility, one line.
 msgctxt "options.flashes"

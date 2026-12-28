@@ -5192,8 +5192,8 @@ msgstr "Tremores"
 
 #. Help below the option, two lines.
 msgctxt "options.shaking.help"
-msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
-msgstr "Quanto a imagem treme quando o chão se move. Em 0, a câmera fica parada."
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Quanto a câmera treme. Em 0, ela fica parada."
 
 #. A row in Accessibility, one line.
 msgctxt "options.flashes"

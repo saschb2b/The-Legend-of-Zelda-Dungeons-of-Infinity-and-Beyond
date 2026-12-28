@@ -5184,12 +5184,12 @@ msgstr "Spielen"
 #. A row in Accessibility, one line.
 msgctxt "options.shaking"
 msgid "Shaking"
-msgstr "Beben"
+msgstr "Wackeln"
 
 #. Help below the option, two lines.
 msgctxt "options.shaking.help"
-msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
-msgstr "Wie stark das Bild bei einem Beben wackelt. Bei 0 bleibt die Kamera ruhig."
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Wie stark das Bild wackelt. Bei 0 bleibt es ruhig."
 
 #. A row in Accessibility, one line.
 msgctxt "options.flashes"
