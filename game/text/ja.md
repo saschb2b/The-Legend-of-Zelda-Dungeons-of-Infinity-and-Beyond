@@ -32,6 +32,7 @@ The links give spellings. Use only what a speaker knows. The king calls his meda
 | Link, Princess Zelda, Agahnim, Hyrule Castle | リンク、ゼルダ姫、アグニム、ハイラル城 | [Nintendo, 神々のトライフォース](https://www.nintendo.co.jp/n08/azlj/kamigami/index.html) |
 | Hyrule, Triforce | ハイラル、トライフォース | [Nintendo, トライフォース](https://www.nintendo.com/jp/character/zelda/triforce/index.html) |
 | Master Sword | マスターソード | [Nintendo, History](https://www.nintendo.com/jp/character/zelda/history/index.html) |
+| Spare Key | 小さなカギ | [Nintendo, 神々のトライフォース manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=14), p. 14 |
 | Spin Attack, Power Gloves, Super-Duper Gloves, Moon Pearl, Heart Container | 回転斬り、パワーグラブ、パワフルグラブ、ムーンパール、ハートの器 | [Nintendo, 神々のトライフォース manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=21), pp. 21, 28, 32 |
 | Mushroom, Magic Powder, Ice Rod, Fire Rod, Magic Cape, Bombos | キノコ、魔法の粉、アイスロッド、ファイアロッド、マジックマント、ボンバー | [Same manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=43), pp. 43, 45–46 |
 | Rupee, Hookshot, Boomerang, Lon Lon Milk, Cucco, Zora | ルピー、フックショット、ブーメラン、ロンロン牛乳、コッコ、ゾーラ | [Nintendo, 時のオカリナ 3D](https://www.nintendo.co.jp/3ds/aqej/heart/) |
@@ -50,10 +51,10 @@ The links give spellings. Use only what a speaker knows. The king calls his meda
 | player, records, floor | プレイヤー、記録、{number}階 |
 | Rebel Village, treasure room, arcade | 反乱軍の村、宝物庫、ゲームセンター |
 | Save Tent, save data | セーブテント、セーブデータ |
-| bag, gear, items, inventory slot | バッグ、装備、道具、持ち物の枠 |
+| bag, gear, items, inventory slot | バッグ、装備、道具、持ち物枠 |
 | pendant, ring, orb | ペンダント、指輪、玉 |
 | wishing stone, wishing pond | 願いの石、願いの泉 |
-| spare key, master key | 合いカギ、マスターキー |
+| master key | マスターキー |
 | health, magic, curse | 体力、魔力、のろい |
 | flat view, HD-2D view | 2D表示、HD-2D表示 |
 | button, keyboard key, controller | ボタン、キー、コントローラー |

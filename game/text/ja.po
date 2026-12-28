@@ -117,7 +117,7 @@ msgid ""
 "Good game!"
 msgstr ""
 "チェックメイト\n"
-"いい勝負だ！"
+"好勝負だった！"
 
 #. Link has won
 msgctxt "arcade.chess.lost"
@@ -131,7 +131,7 @@ msgid ""
 "Good Game!"
 msgstr ""
 "引き分け！\n"
-"いい勝負だ！"
+"好勝負だった！"
 
 #. The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
 msgctxt "arcade.chess.begins"
@@ -140,7 +140,7 @@ msgid ""
 "Good luck!"
 msgstr ""
 "君の番だ。\n"
-"幸運を！"
+"健闘を祈る！"
 
 #. A question at the chessboard, before the game ends or begins again. Answers: Yes and No
 msgctxt "arcade.chess.asks.resign"
@@ -200,7 +200,7 @@ msgstr "ダンジョンを開いています…"
 #. When somebody has begun the game in another tab as well. A button to load the page again stands below
 msgctxt "browser.elsewhere"
 msgid "The game goes on in another tab."
-msgstr "別のタブでゲームが続いています。"
+msgstr "別のタブでゲームが起動しています。"
 
 #. On the button
 msgctxt "browser.load_again"
@@ -275,7 +275,7 @@ msgstr "通信が途切れました。接続を確かめて、もう一度お試
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
-msgstr "ダウンロードしたファイルが正しいものと違います。もう一度お試しください。"
+msgstr "ダウンロードしたファイルが正しくありません。もう一度お試しください。"
 
 #. Something went wrong
 msgctxt "browser.no_program"
@@ -295,7 +295,7 @@ msgstr "ゲームが停止しました。ページを再読み込みすると再
 #. Something went wrong. The reason comes from the browser, most often in English
 msgctxt "browser.other_trouble"
 msgid "That did not work: {reason}"
-msgstr "うまくいきませんでした（{reason}）"
+msgstr "エラーが発生しました（{reason}）"
 
 #. Only for those who test the game. What it wrote stands below
 msgctxt "browser.ended"
@@ -457,7 +457,7 @@ msgstr ""
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.3"
 msgid "A wise person never tries to get even. A wise person gets odder."
-msgstr "賢い人は仕返しをしません。お返しがまた来ますから。"
+msgstr "賢い人はやり返しません。ひとひねり、ふたひねり…そのうち、ひねくれます。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.4"
@@ -477,7 +477,7 @@ msgstr "あさってになれば、明日はきのうです。"
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.7"
 msgid "You will soon have an out-of-money experience."
-msgstr "まもなく、財布が身軽になるでしょう。"
+msgstr "まもなく、あなたは世にもふしぎな体験をします。幽体離脱ならぬ、所持金離脱です。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.8"
@@ -528,7 +528,7 @@ msgstr "生きていてもだれも気にかけてくれない？　車のロー
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.16"
 msgid "The early bird gets the worm but the second mouse gets the cheese."
-msgstr "早起きの鳥は虫を得ます。ネズミがチーズを得るのは二匹目です。"
+msgstr "早起きの鳥は虫を得ます。チーズを得るのは二匹目のネズミです。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.17"
@@ -618,7 +618,7 @@ msgstr "おれはアイロンで顔をぺちゃんこにして、足の裏にク
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.asks"
 msgid "Hello young lad, my name is Pezo, could I ask you for a favor?"
-msgstr "やあ、若いの。わしはペゾというんだが、ひとつ頼まれてくれんかね？"
+msgstr "やあ、若いの。わしはペゾというんだが、ひとつ頼みを聞いてくれんかね？"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.refused"
@@ -629,7 +629,7 @@ msgstr "そうかい。まあ、聞いてくれてありがとう。じゃあ、
 msgctxt "dungeon.pezo.tells"
 msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 msgstr ""
-"ありがたい！　反乱軍の村に、わしの大事な友だちがいてな。\n"
+"ありがたい！　反乱軍の村に、わしの大事な女友だちがいてな。\n"
 "\n"
 "病気で、もう長くないんじゃないかと思うんだ。あの人に*手紙*を届けてくれんかね？"
 
@@ -644,7 +644,7 @@ msgstr ""
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.waits"
 msgid "Please deliver my *letter* to my friend. You will find her in the rebel village. Thank you."
-msgstr "友だちに*手紙*を届けておくれ。反乱軍の村にいるからね。よろしく頼んだよ。"
+msgstr "女友だちに*手紙*を届けておくれ。反乱軍の村にいるからね。よろしく頼んだよ。"
 
 #. On gravestones in the catacombs
 msgctxt "dungeon.grave.1"
@@ -779,7 +779,7 @@ msgstr "さあ、死を覚悟せよ！"
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.beaten"
 msgid "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
-msgstr "ぐああっ！　ばかな、なぜだ！？　次こそは覚えておれ、リンク…次こそは！"
+msgstr "ぐああっ！　ばかな、なぜだ！？　覚えておれよ、リンク…次こそは！"
 
 #. Should never be seen
 msgctxt "dungeon.wrong"
@@ -843,7 +843,7 @@ msgstr "腹が減って、もう動けないんだ。食べ物が見つかった
 #. A man who asks for food
 msgctxt "dungeon.hungry_man.thanks"
 msgid "Thank you kind traveller! Here is some money."
-msgstr "ありがとう、親切な旅人さん！　少ないけど、とっておくれ。"
+msgstr "ありがとう、親切な旅人さん！　少ないけど、このお金をとっておくれ。"
 
 #. A man who asks for food
 msgctxt "dungeon.hungry_man.refused"
@@ -995,7 +995,7 @@ msgstr "ペンダントを3つ入れられる専用の袋。"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bag_slot.info"
 msgid "Unlocks an extra *inventory slot*."
-msgstr "*持ち物の枠*がひとつ増える。"
+msgstr "*持ち物枠*がひとつ増える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.boomerang.info"
@@ -1028,12 +1028,12 @@ msgstr "*弓*"
 
 msgctxt "items.bow.spread"
 msgid "Spread Bow"
-msgstr "三つ又の弓"
+msgstr "三連の弓"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bow.spread.got"
 msgid "a *Spread Bow*"
-msgstr "*三つ又の弓*"
+msgstr "*三連の弓*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.hookshot.info"
@@ -1351,7 +1351,7 @@ msgstr "何が入っているかは運次第。当たりか、はずれか。開
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.key.info"
 msgid "*Spare key* to unlock a door."
-msgstr "扉を開けるための*合いカギ*。"
+msgstr "扉を開けるための*小さなカギ*。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.master_key.info"
@@ -1662,7 +1662,7 @@ msgstr "体力と魔力が全回復する。"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.antidote.info"
 msgid "Cancels the effect of curses."
-msgstr "のろいの効果を消す。"
+msgstr "のろいを解く。"
 
 msgctxt "items.potion.health"
 msgid "Health Potion"
@@ -1749,7 +1749,7 @@ msgstr "王さまの宝物庫の*カギ*！"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.unknown.info"
 msgid "No Info Available"
-msgstr "説明がありません"
+msgstr "説明なし"
 
 msgctxt "items.arrow_quiver"
 msgid "Arrow Quiver"
@@ -1763,7 +1763,7 @@ msgstr "*矢筒*"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.arrow_quiver.info"
 msgid "Increases your arrow capacity to {number}. *Arrows* no longer take up an *inventory slot*."
-msgstr "矢を{number}本まで持てる。*矢*が*持ち物の枠*を使わなくなる。"
+msgstr "矢を{number}本まで持てる。*矢*が*持ち物枠*を使わなくなる。"
 
 msgctxt "items.arrows"
 msgid "Arrows"
@@ -1771,12 +1771,12 @@ msgstr "矢"
 
 msgctxt "items.bag_slot"
 msgid "Extra Inventory Slot"
-msgstr "追加の持ち物の枠"
+msgstr "追加の持ち物枠"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bag_slot.got"
 msgid "an Extra *Inventory Slot*"
-msgstr "追加の*持ち物の枠*"
+msgstr "追加の*持ち物枠*"
 
 msgctxt "items.bomb_bag"
 msgid "Bomb Bag"
@@ -1790,7 +1790,7 @@ msgstr "*爆弾袋*"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bomb_bag.info"
 msgid "Increases your bomb capacity to {number}. *Bombs* no longer take up an *inventory slot*."
-msgstr "爆弾を{number}個まで持てる。*爆弾*が*持ち物の枠*を使わなくなる。"
+msgstr "爆弾を{number}個まで持てる。*爆弾*が*持ち物枠*を使わなくなる。"
 
 msgctxt "items.gem_bag"
 msgid "Treasure Bag"
@@ -1874,7 +1874,7 @@ msgstr "*フックショット*"
 
 msgctxt "items.key"
 msgid "Spare Key"
-msgstr "合いカギ"
+msgstr "小さなカギ"
 
 msgctxt "items.master_key"
 msgid "Master Key"
@@ -1914,7 +1914,7 @@ msgstr "三食ドーナツ減量法"
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.book.got"
 msgid "The All-Donut *Diet Book*"
-msgstr "三食ドーナツ*減量法*"
+msgstr "*三食ドーナツ減量法*"
 
 msgctxt "items.mirror"
 msgid "Mirror"
@@ -2000,14 +2000,14 @@ msgstr[0] "キウイ"
 msgctxt "items.food.candy"
 msgid "Candy"
 msgid_plural "Candies"
-msgstr[0] "あめ"
+msgstr[0] "あめ玉"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.candy.got"
 msgid "some Candy"
 msgid_plural "some Candies"
-msgstr[0] "あめ"
+msgstr[0] "あめ玉"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.lollypop"
@@ -2442,14 +2442,14 @@ msgstr[0] "サンドイッチ"
 msgctxt "items.food.broth"
 msgid "Broth"
 msgid_plural "Broths"
-msgstr[0] "コンソメ"
+msgstr[0] "コンソメスープ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.broth.got"
 msgid "some Broth"
 msgid_plural "some Broths"
-msgstr[0] "コンソメ"
+msgstr[0] "コンソメスープ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.soup"
@@ -2520,14 +2520,14 @@ msgstr[0] "ピザ"
 msgctxt "items.food.hero_sandwich"
 msgid "Hero Sandwich"
 msgid_plural "Hero Sandwiches"
-msgstr[0] "勇者のサンド"
+msgstr[0] "ロングサンド"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.hero_sandwich.got"
 msgid "a Hero Sandwich"
 msgid_plural "some Hero Sandwiches"
-msgstr[0] "勇者のサンド"
+msgstr[0] "ロングサンド"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.burger"
@@ -2669,7 +2669,7 @@ msgstr "ミラーシールド"
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.shield.mirror.got"
 msgid "a *Mirror* Shield"
-msgstr "*ミラー*シールド"
+msgstr "*ミラーシールド*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.shield.mirror.info"
@@ -2939,7 +2939,7 @@ msgstr "防御力＋{number}"
 #. Only for a thing that the game does not know. Nobody should ever see it
 msgctxt "items.unknown"
 msgid "Item Name Unavailable"
-msgstr "名前がわかりません"
+msgstr "名前不明"
 
 #. The first line of the message about a find. {item} is one of the texts whose key ends in .got
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
@@ -2965,7 +2965,7 @@ msgstr "いいえ"
 #. On the page of the updates. RecompLauncher is a program that starts games and keeps them up to date
 msgctxt "menus.updates.says.launcher"
 msgid "RecompLauncher keeps this game up to date."
-msgstr "RecompLauncherが最新版に更新します。"
+msgstr "更新はRecompLauncherが行います。"
 
 #. On the page of the updates, while it asks
 msgctxt "menus.updates.says.looks"
@@ -2985,7 +2985,7 @@ msgstr "新しいバージョンで再起動します。"
 #. On the page of the updates, where the program cannot load it by itself. "Its" is the version's
 msgctxt "menus.updates.says.opens_page"
 msgid "Its page opens in your browser."
-msgstr "ブラウザーで新版のページを開きます。"
+msgstr "ブラウザーで新しいバージョンのページを開きます。"
 
 #. On the page of the updates, on an iPhone or iPad: who brings the new version there. Their names stay
 msgctxt "menus.updates.says.side_store"
@@ -3005,7 +3005,7 @@ msgstr "今はバージョンの一覧を読み込めません。しばらくし
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.does_not_start"
 msgid "The new version does not start on this device, so this one stays."
-msgstr "この端末では新版が起動しないため、今のバージョンを残します。"
+msgstr "この端末では新しいバージョンが起動しないため、今のバージョンのままにします。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.no_network"
@@ -3035,47 +3035,47 @@ msgstr "この端末では自動で更新を確認できません。"
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.not_there"
 msgid "The server does not have the new version at the moment. Please try again later."
-msgstr "今はサーバーに新版がありません。しばらくしてからお試しください。"
+msgstr "今はサーバーに新しいバージョンがありません。しばらくしてからお試しください。"
 
 #. On the page of the updates, in a copy that somebody has built without an address to ask
 msgctxt "menus.updates.says.not_here"
 msgid "This copy of the game does not look for new versions."
-msgstr "このゲームでは更新を確認できません。"
+msgstr "この版では更新を確認しません。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.cannot_replace"
 msgid "This program cannot replace itself. The new version is on the page of the game."
-msgstr "自動で更新できません。ゲームのウェブサイトから新版を入手できます。"
+msgstr "自動で更新できません。ゲームのウェブサイトから最新版を入手できます。"
 
 #. On the page of the updates, when the game is open twice
 msgctxt "menus.updates.says.busy"
 msgid "Another window is loading the new version."
-msgstr "別のウィンドウで新版をダウンロード中です。"
+msgstr "別のウィンドウで新しいバージョンをダウンロード中です。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.too_much"
 msgid "The server says too much. Please try again later."
-msgstr "サーバーからの応答が長すぎます。しばらくしてからお試しください。"
+msgstr "サーバーからの応答が大きすぎます。しばらくしてからお試しください。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.unproven"
 msgid "This device cannot check who sends a new version, so it does not take any."
-msgstr "この端末では配信元を確認できないため、更新を受け付けません。"
+msgstr "この端末では配信元を確認できないため、更新できません。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.wrong_file"
 msgid "What came is not the right file. Please try again."
-msgstr "届いたファイルが違います。もう一度お試しください。"
+msgstr "ダウンロードしたファイルが正しくありません。もう一度お試しください。"
 
 #. On the page of the updates, when it does not work. The reason comes from the system, most often in English
 msgctxt "menus.updates.says.cannot_store"
 msgid "The new version cannot be stored in {folder}: {reason}."
-msgstr "新版を{folder}に保存できません（{reason}）"
+msgstr "新しいバージョンを{folder}に保存できません（{reason}）"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.no_space"
 msgid "There is not enough space for the new version in {folder}."
-msgstr "{folder}に新版を保存する空き容量がありません。"
+msgstr "{folder}に新しいバージョンを保存する空き容量がありません。"
 
 #. On the page of the updates, when it does not work
 msgctxt "menus.updates.says.no_program"
@@ -3347,7 +3347,7 @@ msgstr "セーブせずに終了しますか？"
 #. The question before the game is left while the last save could not be written.
 msgctxt "menus.lost.detail"
 msgid "Your last save could not be written. It is lost when you quit now."
-msgstr "直前のセーブに失敗しました。今終了すると、その進み具合は失われます。"
+msgstr "直前のセーブに失敗しました。今終了すると、その分は失われます。"
 
 #. The question before a new adventure takes the place of the saved one.
 msgctxt "menus.replace"
@@ -3522,7 +3522,7 @@ msgstr "挑戦する条件の組み合わせです。「変更」でひとつず
 #. The page on which a new adventure is put together.
 msgctxt "menus.setup.help.replaces"
 msgid "Starts on floor 1. You confirm before your saved adventure is replaced."
-msgstr "1階から始めます。前の冒険に上書きする前に確認します。"
+msgstr "1階から始めます。前の冒険を上書きする前に確認します。"
 
 #. The page on which a new adventure is put together.
 msgctxt "menus.setup.help.begins"
@@ -3552,7 +3552,7 @@ msgstr "冒険を始める"
 #. The page on which a new adventure is put together.
 msgctxt "menus.setup.tabs.1"
 msgid "Survival"
-msgstr "生き残り"
+msgstr "サバイバル"
 
 #. The page on which a new adventure is put together.
 msgctxt "menus.setup.tabs.2"
@@ -3712,7 +3712,7 @@ msgstr "まだセーブテントに着いていないので、この冒険は消
 #. The pause menu.
 msgctxt "menus.pause.last_tent"
 msgid "Next time you continue from your last Save Tent. What came after it is lost."
-msgstr "次は最後のセーブテントからです。その後の進み具合は失われます。"
+msgstr "次は最後のセーブテントからです。その後に進んだ分は失われます。"
 
 #. The pause menu.
 msgctxt "menus.pause.to_title"
@@ -3737,7 +3737,7 @@ msgstr "ボス"
 #. The pause menu.
 msgctxt "menus.pause.controller_lost"
 msgid "Controller lost"
-msgstr "接続が切れました"
+msgstr "パッドの接続切れ"
 
 #. The pause menu.
 msgctxt "menus.pause.unwritten.quit"
@@ -3908,7 +3908,7 @@ msgstr "Steamのライブラリに追加します。いったん終了し、Stea
 #. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
 msgctxt "menus.steam_pad.stay"
 msgid "Stay here"
-msgstr "ここで続ける"
+msgstr "このまま続ける"
 
 #. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
 msgctxt "menus.steam_pad.add"
@@ -3943,12 +3943,12 @@ msgstr "お店で使える100ルピーを持って始めます。"
 #. What a new adventure begins with, on the page "New adventure".
 msgctxt "menus.gear.slot"
 msgid "+1 Inventory slot"
-msgstr "持ち物の枠＋1"
+msgstr "持ち物枠＋1"
 
 #. What a new adventure begins with, on the page "New adventure".
 msgctxt "menus.gear.slot.help"
 msgid "Start with one more inventory slot."
-msgstr "持ち物の枠がひとつ多い状態で始めます。"
+msgstr "持ち物枠がひとつ多い状態で始めます。"
 
 #. What a new adventure begins with, on the page "New adventure".
 msgctxt "menus.gear.heart"
@@ -4028,7 +4028,7 @@ msgstr "防御力の上限"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.max_defense.1"
 msgid "Normal"
-msgstr "ふつう"
+msgstr "制限なし"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.max_defense.2"
@@ -4048,7 +4048,7 @@ msgstr "2"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.max_defense.help"
 msgid "Caps how much armor protects you. Standard: no cap."
-msgstr "防具の効き目に上限を設けます。標準では制限なしです。"
+msgstr "防具の防御力に上限を設けます。標準は制限なし。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness"
@@ -4063,7 +4063,7 @@ msgstr "ふつう"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.2"
 msgid "More"
-msgstr "暗め"
+msgstr "多め"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.3"
@@ -4088,7 +4088,7 @@ msgstr "最初の枠数"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.start_slots.help"
 msgid "Inventory slots at the start. Standard: 5."
-msgstr "冒険の始めの持ち物の枠数。標準は5枠です。"
+msgstr "冒険開始時の持ち物枠の数。標準は5枠です。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.max_rupees"
@@ -4148,7 +4148,7 @@ msgstr "2.5倍"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.prices.help"
 msgid "Multiplies shop prices. Standard: normal prices."
-msgstr "店の値段を何倍にするか。標準は元の値段です。"
+msgstr "店の値段が何倍になるか。標準は「ふつう」です。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.enemies"
@@ -4303,7 +4303,7 @@ msgstr "送信先"
 #. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
 msgctxt "menus.statistics.where_to.text"
 msgid "Our own server. It guesses country and city, and forgets your IP address. You can change this in Options at any time."
-msgstr "私たちのサーバーで国と市を推定し、IPアドレスを破棄。設定はいつでもオプションで変更できます。"
+msgstr "私たちのサーバーで国と都市を推定し、IPアドレスを破棄。設定はいつでもオプションで変更できます。"
 
 #. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
 msgctxt "menus.statistics.sent"
@@ -4333,7 +4333,7 @@ msgstr "起動時"
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.start.text"
 msgid "How long the game took to open, how fast it draws, and how the last start ended. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, mouse, touch with stick or D-pad, or which controller, also when an adventure begins."
-msgstr "起動にかかった時間、描画速度、前回の起動結果。最後に遊んだ時期と冒険の回数の目安。画面と振動の設定。キー、マウス、タッチ操作（スティックか十字キー）、コントローラーの種類。操作方法は冒険の開始時にも送ります。"
+msgstr "起動にかかった時間、描画速度、前回どのように終了したか。最後に遊んだ時期と冒険の回数の目安。画面と振動の設定。キー、マウス、タッチ操作（スティックか十字キー）、コントローラーの種類。操作方法は冒険の開始時にも送ります。"
 
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.way"
@@ -4353,7 +4353,7 @@ msgstr "インストール時"
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.installing.text"
 msgid "Whether the original and updates arrived, or one word for what went wrong."
-msgstr "オリジナル版や更新データが届いたかどうか。失敗した場合は原因をひとことで送ります。"
+msgstr "オリジナル版や更新データを取得できたかどうか。失敗した場合は短いエラー内容を送ります。"
 
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.never"
@@ -4363,7 +4363,7 @@ msgstr "送らないもの"
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.never.text"
 msgid "Your name, an ID of you, of this copy or of your device, anything you type, your files and saves, logs, and the model of your device."
-msgstr "名前、本人・ゲームのコピー・端末を識別するID、入力内容、ファイル、セーブデータ、ログ、端末の機種名。"
+msgstr "名前、本人・このゲーム・端末を識別するID、入力内容、ファイル、セーブデータ、ログ、端末の機種名。"
 
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.server"
@@ -4373,7 +4373,7 @@ msgstr "サーバーでの処理"
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.server.text"
 msgid "It is our own, umami.saschb2b.com. From your IP address it guesses country and city and makes a number that changes every month, to count players. It does not keep the address."
-msgstr "私たちのサーバー（umami.saschb2b.com）で、IPアドレスから国と市を推定し、人数を数えるために月ごとに変わる番号を作ります。アドレスは保存しません。"
+msgstr "私たちのサーバー（umami.saschb2b.com）で、IPアドレスから国と都市を推定し、人数を数えるために月ごとに変わる番号を作ります。アドレスは保存しません。"
 
 #. The two pages of the list of all that is sent. Each part has a name and a text.
 msgctxt "menus.statistics.list.waits"
@@ -4492,7 +4492,7 @@ msgstr "2D表示ならなめらかに動きます。"
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.flat_struggles"
 msgid "The flat view is the fastest one, but it is not quite smooth here."
-msgstr "2D表示が最速ですが、少し動きがぎこちなくなります。"
+msgstr "2D表示が最速ですが、それでも少しカクつきます。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.runs"
@@ -4833,11 +4833,11 @@ msgstr "整数倍で拡大し、すべての画素を同じ大きさにします
 
 msgctxt "options.gore"
 msgid "Blood and remains"
-msgstr "血や亡がら"
+msgstr "血や死体"
 
 msgctxt "options.gore.help"
 msgid "Show blood and remains in dungeons. Takes effect on the next floor."
-msgstr "ダンジョンに血や亡がらを表示します。次の階から反映されます。"
+msgstr "ダンジョンに血や死体を表示します。次の階から反映されます。"
 
 msgctxt "options.full_screen"
 msgid "Full screen"
@@ -4865,7 +4865,7 @@ msgstr "オフ"
 
 msgctxt "options.smooth_motion.help"
 msgid "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
-msgstr "高速な画面で動きをなめらかにします。電力を多く使うので、「自動」では電源接続中だけ有効です。"
+msgstr "高リフレッシュレートの画面で動きをなめらかにします。電力を多く使うので、「自動」では電源接続中だけ有効です。"
 
 msgctxt "options.frame_limit"
 msgid "Frame limit"
@@ -4874,7 +4874,7 @@ msgstr "フレーム数上限"
 #. What stands there if nobody knows how many pictures a second the display shows. Otherwise it is that number
 msgctxt "options.frame_limit.display"
 msgid "Display"
-msgstr "画面同期"
+msgstr "画面準拠"
 
 msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
@@ -4931,7 +4931,7 @@ msgstr "音楽"
 
 msgctxt "options.music.help"
 msgid "Volume of the background music."
-msgstr "背景で流れる音楽の音量です。"
+msgstr "BGMの音量です。"
 
 msgctxt "options.sfx"
 msgid "Sound effects"
@@ -4947,7 +4947,7 @@ msgstr "振動"
 
 msgctxt "options.vibration.help"
 msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
-msgstr "攻撃が当たったときや盾で防いだとき、大きなごほうびを得たときに振動します。0でオフになります。"
+msgstr "攻撃が当たったときや盾で防いだとき、大きな報酬を手に入れたときに振動します。0でオフになります。"
 
 msgctxt "options.touch_way"
 msgid "Move with"
@@ -5071,7 +5071,7 @@ msgstr "Steam"
 
 msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
-msgstr "案内に使うボタンの絵を選びます。通常は「自動」で判別します。文字が合わなければ変更してください。"
+msgstr "案内に使うボタンの絵を選びます。通常は「自動」で判別します。表示が合わなければ変更してください。"
 
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
@@ -5095,7 +5095,7 @@ msgstr "アップデート"
 
 msgctxt "options.updates.help"
 msgid "Check for a newer version and read what changed."
-msgstr "新しいバージョンがあるか確かめ、更新内容を読みます。"
+msgstr "新しいバージョンがあるか確かめ、更新内容を確認します。"
 
 msgctxt "options.credits"
 msgid "Credits"
@@ -5292,7 +5292,7 @@ msgstr "取り消しました。"
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.press"
 msgid "Press..."
-msgstr "押す…"
+msgstr "入力待ち"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.reset"
@@ -5312,7 +5312,7 @@ msgstr "もうひとつキーを選んでください。使用中のキーはこ
 #. The picture of a button or the name of a key stands behind it.
 msgctxt "options.remap.default_is"
 msgid "Changed. Its default is"
-msgstr "変更しました。初期設定は"
+msgstr "変更しました。初期設定："
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.keeps"
@@ -5447,7 +5447,7 @@ msgstr "TAB"
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.backspace"
 msgid "BSPC"
-msgstr "BSPC"
+msgstr "BS"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.delete"
@@ -5498,7 +5498,7 @@ msgstr "オフ"
 
 msgctxt "options.hdr.help"
 msgid "Flames, lamps and lightning are brighter than white. Automatic does that whenever your display is switched to HDR."
-msgstr "炎やランプ、いなずまが白より明るく輝きます。「自動」では画面がHDRのときだけ有効です。"
+msgstr "炎やランプ、いなずまが白より明るく輝きます。「自動」では画面がHDR表示のときだけ有効です。"
 
 msgctxt "options.hdr_phone.help"
 msgid "Flames, lamps and lightning are brighter than white. Nothing else changes. Uses more battery."
@@ -5537,7 +5537,7 @@ msgstr "好きなボタンを押してみてください。"
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.tries.waits"
 msgid "The game waits."
-msgstr "ゲームは止まっています。"
+msgstr "ゲームは一時停止中です。"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.drag"
@@ -5599,8 +5599,8 @@ msgid ""
 "Based on Dungeons of Infinity {version}\n"
 "by Justin Bohemier"
 msgstr ""
-"Justin Bohemier 作\n"
-"Dungeons of Infinity {version} が原作"
+"原作：Dungeons of Infinity {version}\n"
+"（Justin Bohemier 作）"
 
 #. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
@@ -5656,7 +5656,7 @@ msgstr "終了"
 #. The answers below a question. In the box of the flat view all of one question stand side by side in one line
 msgctxt "play.answers.new_game"
 msgid "New Game"
-msgstr "やり直す"
+msgstr "新しい冒険"
 
 #. The board at the counter of a shop that has nothing more, in very small letters. Capitals, and the shortest word that says it. In English it is a picture of the original
 msgctxt "play.shop.sold_out"
@@ -5686,7 +5686,7 @@ msgstr "帰った帰った！"
 #. What a shopkeeper says
 msgctxt "play.shop.max_keys"
 msgid "You can't hold any more *keys*."
-msgstr "もうこれ以上*カギ*は持てないよ。"
+msgstr "*小さなカギ*はもう持てないよ。"
 
 #. What a shopkeeper says
 msgctxt "play.shop.max_hearts"
@@ -5696,7 +5696,7 @@ msgstr "*ハートの器*はもう上限だよ。"
 #. What a shopkeeper says
 msgctxt "play.shop.max_slots"
 msgid "You already have maximum *inventory slots*."
-msgstr "*持ち物の枠*はこれ以上増やせないよ。"
+msgstr "*持ち物枠*はこれ以上増やせないよ。"
 
 #. In the message about a thing for sale, in the flat view only. Over the other view name and price stand apart from each other
 msgctxt "play.shop.offer"
@@ -5758,7 +5758,7 @@ msgstr "故障中"
 #. Machines for soda and for prizes
 msgctxt "play.machine.pop"
 msgid "Pop"
-msgstr "ジュース"
+msgstr "ソーダ"
 
 #. The same on the small sign at the machine, with the price behind it
 msgctxt "play.machine.play"
@@ -6148,7 +6148,7 @@ msgstr "盾なし"
 #. An empty place in the bag: the thing that would lie there is missing
 msgctxt "play.bag.no.tunic"
 msgid "No tunic"
-msgstr "服なし"
+msgstr "防具なし"
 
 #. An empty place in the bag: the thing that would lie there is missing
 msgctxt "play.bag.no.gloves"
@@ -6203,7 +6203,7 @@ msgstr "水晶"
 #. The map of a floor, and what its signs mean
 msgctxt "play.map.locked"
 msgid "Locked"
-msgstr "カギ"
+msgstr "鍵つき扉"
 
 #. The map of a floor, and what its signs mean
 msgctxt "play.map.way_on"
@@ -6223,7 +6223,7 @@ msgstr "カケラ"
 #. The map of a floor, and what its signs mean
 msgctxt "play.map.charger"
 msgid "Charger"
-msgstr "充てん器"
+msgstr "補充機"
 
 #. The map of a floor, and what its signs mean
 msgctxt "play.map.fairy"
@@ -6343,7 +6343,7 @@ msgstr "近くに隠し扉がある！"
 #. Below "Inventory full" in the flat view: whether Link shall eat or drink the thing at once
 msgctxt "play.alert.consume"
 msgid "Consume?"
-msgstr "今すぐ口にする？"
+msgstr "今すぐ使う？"
 
 #. Below "Inventory full" in the flat view: whether Link shall take the thing for another one
 msgctxt "play.alert.pick_up"
@@ -6440,7 +6440,7 @@ msgstr "ブラッド"
 #. Who speaks: the tag at the edge of a message
 msgctxt "play.names.chess_player"
 msgid "Chess player"
-msgstr "チェスの名手"
+msgstr "チェスの相手"
 
 #. Who speaks: the tag at the edge of a message
 msgctxt "play.names.billy"
@@ -6630,7 +6630,7 @@ msgstr "遊ぶたびにダンジョンが変わるアクションアドベンチ
 #. The installer waits until the player has closed the game
 msgctxt "setup.still_open"
 msgid "The game is still open. As soon as you have closed it, this goes on."
-msgstr "まだゲームが開いています。閉じると自動で先に進みます。"
+msgstr "まだゲームが起動しています。終了すると自動で先に進みます。"
 
 #. The installer, while it works
 msgctxt "setup.starts"
@@ -6640,7 +6640,7 @@ msgstr "まもなくゲームが自動で始まります。"
 #. A question when somebody takes the game off the computer. The answers are Yes, No and Cancel
 msgctxt "setup.deletes_saves"
 msgid "Do you also want to delete your saved adventures and the original game that was loaded?"
-msgstr "セーブした冒険と、ダウンロードしたオリジナル版も削除しますか？"
+msgstr "セーブした冒険や、ダウンロードしたオリジナル版も削除しますか？"
 
 #. After a Yes. savedata is the name of a folder
 msgctxt "setup.other_things"
@@ -6710,7 +6710,7 @@ msgstr "サーバーから応答がありません。"
 #. The large line
 msgctxt "start.not_there"
 msgid "The server does not have the game at the moment."
-msgstr "今はサーバーにゲームがありません。"
+msgstr "今はサーバーにゲームが見つかりません。"
 
 #. The large line
 msgctxt "start.broke_off"
@@ -6760,7 +6760,7 @@ msgstr "終わり次第、こちらも先に進みます。"
 #. The large line
 msgctxt "start.wrong_file"
 msgid "What came is not the right file."
-msgstr "ダウンロードしたファイルが違います。"
+msgstr "ダウンロードしたファイルが正しくありません。"
 
 #. The large line, when that file lies there but is not the one it should be
 msgctxt "start.wrong_package"
@@ -6916,7 +6916,7 @@ msgstr "インターネットで遊びますか？"
 #. First internet game, three lines. Keep Epic Online Services
 msgctxt "together.privacy"
 msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
-msgstr "通信にはEpic Online Servicesを使います。Epicにネットワークアドレスと、この端末用に無作為に作った番号が送られます。"
+msgstr "通信にはEpic Online Servicesを使います。Epicにネットワークアドレスと、この端末用のランダムな識別番号が送られます。"
 
 #. First internet game, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
@@ -7031,7 +7031,7 @@ msgstr "定員に達しています。"
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"
 msgid "Your friend said no."
-msgstr "友だちが参加を断りました。"
+msgstr "友だちに断られました。"
 
 #. Together, one line when a connection fails
 msgctxt "together.error.gone"
@@ -7305,7 +7305,7 @@ msgstr "【ここに墓石の見出しを入力】"
 #. It stands to the left of the one whose letters say who won in holding his breath. The arrow points there
 msgctxt "village.grave.stupid"
 msgid "I'm with Stupid ->"
-msgstr "となりはバカです ->"
+msgstr "となりはバカです →"
 
 #. On a gravestone. Most of them are jokes
 msgctxt "village.grave.breath"
@@ -7427,7 +7427,7 @@ msgstr "昨日ここに座ってたぼくと、今日ここに座ってるぼく
 #. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
 msgctxt "village.philosopher.5"
 msgid "{text}"
-msgstr "水たまりに映った月をよけて歩いた。あの足で空を踏むのは、なんだか悪くてね。"
+msgstr "水たまりに映った月をよけて歩いた。この足で空を踏むのは、なんだか悪くてね。"
 
 #. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
 msgctxt "village.philosopher.6"
@@ -7527,7 +7527,7 @@ msgstr "この子、もう何時間もひとりじめだよ。|でも、待っ�
 #. The first words of a shopkeeper
 msgctxt "village.shop.foods"
 msgid "Welcome to the Food Mart"
-msgstr "いらっしゃい！　食べ物ならうちだよ！"
+msgstr "いらっしゃい！　フードマートへようこそ！"
 
 #. The first words of a shopkeeper
 msgctxt "village.shop.weapons"
@@ -7593,7 +7593,7 @@ msgstr "仕事のあとの一杯はうまい。|だが、仕事そのものを�
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.5"
 msgid "The problem with some people is that when they aren't drunk, they're sober."
-msgstr "あいつの悪いところはな、酔ってないときはいつもしらふなんだ。"
+msgstr "困った連中がいるもんだ。酔ってないときは、決まってしらふなんだ。"
 
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.6"
@@ -7658,7 +7658,7 @@ msgstr ""
 #. The stranger beside the barmaid, full of himself. Binaca is a spray for the breath
 msgctxt "village.stranger.3"
 msgid "Hey do you have some Binaca?"
-msgstr "なあ、口臭スプレーのBinaca、持ってない？"
+msgstr "なあ、口臭スプレーのビナカ、持ってない？"
 
 #. The bartender. Link is not old enough for his pub
 msgctxt "village.bartender.order"
