@@ -909,7 +909,7 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
         const Corner* const corners = &corners_[face.first];
         const bool is_plant = face.own >= kTrees && face.order.kind == Props::kPlants;
         const auto height_of = [&](const Corner& corner) { return corner.z + (is_plant ? static_cast<float>(high_of(corner)) : 0.0f); };  // The shader lifts a crown to its place.
-        WholePart part{{begins[i], face.count / 4, static_cast<Props::Group>(group), face.order.kind}, {corners->x, corners->y, corners->x, corners->y}, height_of(*corners), height_of(*corners), face.count / 4 > kFew};
+        WholePart part{{begins[i], face.count / 4, static_cast<Props::Group>(group), face.order.kind}, {corners->x, corners->y, corners->x, corners->y}, height_of(*corners), height_of(*corners), face.count / 4 > kFew || face.order.is_part};
         for (uint32_t at = 1; at < face.count; at++) {
             const Corner& corner = corners[at];
             part.place = {std::min(part.place.left, corner.x), std::min(part.place.top, corner.y), std::max(part.place.right, corner.x), std::max(part.place.bottom, corner.y)};
@@ -927,6 +927,7 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
         }
         part.is_deck = face.own >= kDecks && face.own < kTrees;
         part.stays = face.own == kStays;
+        part.hangs = face.order.hangs;
         if (face.own >= 0) part.own = static_cast<int>(props_.houses.size()) + face.own;
         else if (house != props_.houses.end()) part.own = part.house = static_cast<int>(house - props_.houses.begin());
         if (part.house >= 0 && part.high - part.low <= kFlat) continue;

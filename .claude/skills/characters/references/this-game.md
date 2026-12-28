@@ -68,6 +68,7 @@ Read from the game's own scripts (`game/scripts/__Link.gml`, `__LinkSprites.gml`
 | Movements as strips, with the most stretched edge | `python strips.py OUT.png HERO walk,blow above`, `MOVE@aboveW` from another side; poses are in `HERO_moves.py` |
 | The one file for the game, after every change of the two above | `python pack.py HERO`, writes `game/models/heroes/HERO.glb` and two pictures |
 | Pictures for the menus, and the head on the map (16 x 16, set by hand) | `python menu.py HERO`, `python icon.py HERO` |
+| **Who can choose the figure** | its files stand in `game/later.txt`: only the copy for tests has them, there with `--character 9`. In `game/additions.txt` they are for everybody |
 | **What is wrong in any step of any movement**: something below the floor, both boots over it, a joint that jumps, a loop that does not come round | `python audit.py [MOVE…]`, a minute |
 | **What shoulders, elbows and wrists do in every movement**, and which of it no arm does | `python joints.py [MOVE…]` ([skeleton](skeleton.md)) |
 | How far a hand is from where the game draws a rod, a hookshot, a boomerang, a find | `python grips.py HERO`: under 4 pixels in each way, the thing follows the fist for the rest (`HeroFigure::off`) |

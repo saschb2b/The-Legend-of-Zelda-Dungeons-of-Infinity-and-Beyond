@@ -1,5 +1,5 @@
 """Pictures of a hero of our own for the menus, where the others are small bodies out of their sheets: python menu.py HERO
-game/pictures/sNovaTaper.png and its like: looking down, right, up, left, eight pictures of walking on the spot, and with something held up in both hands, side by side. NovaOwn.gml draws them."""
+game/models/heroes/HERO-menu.png: looking down, right, up, left, eight pictures of walking on the spot, and with something held up in both hands, side by side. NovaOwn.gml draws them."""
 import pathlib
 import sys
 
@@ -10,10 +10,10 @@ from bones import corners, weights
 from light_show import Light
 from moves import Moves
 
-FINE, WIDE, HIGH = 10, 40, 38  # pixels for one of the game, and how large a picture is. The middle of the feet lies 6 above its lower edge.
+FINE, WIDE, HIGH = 7, 40, 38   # pixels for one of the game, and how large a picture is. The middle of the feet lies 6 above its lower edge.
 DOWN = 24                      # from the camera of the menus, which looks at them from a little above
 FRAME = (-WIDE / 2, -(HIGH - 6), WIDE / 2, 6)
-TO = pathlib.Path(__file__).parents[4] / 'game/pictures'
+TO = pathlib.Path(__file__).parents[4] / 'game/models/heroes'
 
 
 def main(hero):
@@ -29,7 +29,7 @@ def main(hero):
         p = light.seen((turned, DOWN), FINE, moved, bent, frame=FRAME, over=3)
         p = np.concatenate([p[..., :3] / np.maximum(p[..., 3:], 1e-3), p[..., 3:]], axis=2)
         pictures.append(np.round(np.clip(p, 0, 1) * 255).astype(np.uint8))
-    out = TO / f'sNova{hero.capitalize()}.png'
+    out = TO / f'{hero}-menu.png'
     cv2.imwrite(str(out), np.hstack(pictures)[..., [2, 1, 0, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 9])
     print(out.name, pictures[0].shape, out.stat().st_size // 1024, 'KB')
 
