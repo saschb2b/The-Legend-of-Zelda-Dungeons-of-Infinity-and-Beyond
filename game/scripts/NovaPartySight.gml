@@ -639,7 +639,7 @@ function NovaPartySight_OverPart() {
         with (oRender) {
             if ((!sight.moves || part.still) && turned[1] > 0) NovaPartyStatus_Draw(layout, who[n], shown * turned[1], NovaPartySight_Corner(part.heroes, who[n]));
             NovaPartySight_DrawSign(layout, sight, who[n]);
-            if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free);
+            if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free, true);
         }
     }
     var boxes = [];
