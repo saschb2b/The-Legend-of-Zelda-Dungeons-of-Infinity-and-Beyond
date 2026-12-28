@@ -156,7 +156,30 @@ void Shadows::put_there(const Frame& frame, const RoomModel& room, bool upper, f
     put_kept(kept);
 }
 
-void Shadows::put_prints() const {
+// An eye behind the player is so close to them that it would see the points of that canvas. It has only those around him, which lie closer together. Each stays where it is in the
+// room, or the edges of the prints would crawl while he walks.
+Shadows::Part Shadows::printed(const Frame& frame) const {
+    const Atlas& atlas = frame.atlas;
+    Part there{atlas.x, atlas.y, static_cast<float>(atlas.part.width), static_cast<float>(atlas.part.height)};
+    if (!frame.camera.is_around() || frame.heroes.empty()) return there;
+    const auto around = [](double at, float& from, float& size, int points) {
+        constexpr float kFiner = 2, kLeast = 384;
+        const float first = from, whole = size;
+        size = std::min(std::max(whole / kFiner, kLeast), whole);
+        const float point = size / static_cast<float>(points);
+        from = std::clamp(std::floor((static_cast<float>(at) - size / 2) / point) * point, first, first + whole - size);
+    };
+    around(frame.heroes.first().x, there.left, there.width, size_.width);
+    around(frame.heroes.first().y, there.top, there.height, prints_);
+    return there;
+}
+
+void Shadows::put_prints(const Frame& frame) const {
+    if (frame.camera.is_around()) {
+        const Atlas& atlas = frame.atlas;
+        const Part there = printed(frame);
+        put(graphics_, "Printed", {(atlas.x - there.left) / there.width, (atlas.y - there.top) / there.height, static_cast<float>(atlas.part.width) / there.width, static_cast<float>(atlas.part.height) / there.height});
+    }
     const float all = static_cast<float>(size_.height + below_);
     if (below_ > kNoPrints) put(graphics_, "OnPrints", {static_cast<float>(size_.height + below_ - prints_) / all, static_cast<float>(prints_) / all});
     else put(graphics_, "OnPrints", {static_cast<float>(size_.height + below_ / 2) / all, 0});
@@ -460,22 +483,28 @@ void Shadows::mark(const Prints& prints, double size) {
 // At the bottom, for the upper floor: the prints of feet, each so much of what it is in mud. Without any the ground there is level, if somebody asks.
 void Shadows::press(const Frame& frame, const AllPrints& all, double size) {
     constexpr double kSide = 4, kAhead = 6;  // half of what a print needs
+    constexpr float kSoft = 0.11f;            // its edge, as a part of its half width
+    constexpr double kFades = 24;             // so many pixels before the end of what is there it begins to be gone
     bool is_soft = frame.lighting.rain();
     rooms_.each([&](const RoomModel& room) { is_soft = is_soft || room.keeps() > 0; });
     if (!is_soft) return;
     const int rows = std::min(below_, prints_);
-    graphics_.set_view(frame.atlas.x, frame.atlas.y, static_cast<float>(frame.atlas.part.width), static_cast<float>(frame.atlas.part.height), {0, size_.height + below_ - rows, size_.width, rows});
+    const Part there = printed(frame);
+    graphics_.set_view(there.left, there.top, there.width, there.height, {0, size_.height + below_ - rows, size_.width, rows});
     graphics_.clear(0xff008080);
     int count = 0;
     for (const Prints& prints : all) count += prints.count();
     if (count == 0 || rows < prints_) return;
     graphics_.set_shader(shaders_[ShaderSet::kPrint]);
+    put(graphics_, "Soft", frame.camera.is_around() ? kSoft : 0);
     graphics_.set_blend_factors(9, 3, 1, 6);  // what is one half changes nothing
     Vertex* corner = graphics_.quads(count, graphics_.plain().texture);
     const auto byte_of = [](double part) { return static_cast<uint32_t>(std::lround(std::clamp(part, 0.0, 1.0) * 255)); };
     for (const Prints& prints : all) for (int i = 0; i < prints.count(); i++) {
         const Prints::Print print = prints.at(i);
-        const uint32_t colour = byte_of(print.deep) | byte_of(print.water) << 8 | byte_of(print.across * 0.5 + 0.5) << 16 | byte_of(print.down * 0.5 + 0.5) << 24;
+        const double inside = std::min({print.x - there.left, there.left + there.width - print.x, print.y - there.top, there.top + there.height - print.y});
+        const double deep = frame.camera.is_around() ? print.deep * std::clamp((inside - 8) / kFades, 0.0, 1.0) : print.deep;
+        const uint32_t colour = byte_of(deep) | byte_of(print.water) << 8 | byte_of(print.across * 0.5 + 0.5) << 16 | byte_of(print.down * 0.5 + 0.5) << 24;
         for (const auto& [side, end] : {std::pair(-1, -1), {1, -1}, {1, 1}, {-1, 1}}) {
             const double u_there = side * kSide, v_there = end * kAhead;
             *corner++ = {static_cast<float>(print.x + (print.across * v_there - print.down * u_there) * size), static_cast<float>(print.y + (print.across * u_there + print.down * v_there) * size),

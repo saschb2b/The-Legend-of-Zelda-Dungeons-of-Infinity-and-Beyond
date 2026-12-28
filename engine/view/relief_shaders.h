@@ -407,7 +407,16 @@ float faint_there(vec2 place) {
 #endif
 // The prints of feet (mud_shaders.h) lie on that canvas, too: from this row on, and in so many.
 uniform vec2 OnPrints;
+#ifdef AROUND
+// An eye behind the player has only those around it, but finer.
+uniform vec4 Printed;
+vec4 print_at(vec2 on) {
+    on = clamp(on * Printed.zw + Printed.xy, 0.001, 0.999);
+    return texture2D(Shadow, vec2(on.x, OnPrints.x + on.y * OnPrints.y));
+}
+#else
 vec4 print_at(vec2 on) { return texture2D(Shadow, vec2(on.x, OnPrints.x + clamp(on.y, 0.001, 0.999) * OnPrints.y)); }
+#endif
 uniform float Parapet;
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
