@@ -180,16 +180,16 @@ function NovaPartySight_IsUnderDoor() { return oCamera.RoomTransition != NONE ||
 // The pictures that there should be now, as a bit for each hero in them. In one everybody is with everybody else. Those who have shared one do so as long as they can, a light is
 // always with its friend, and somebody whose light has gone home is in none
 function NovaPartySight_Group(sight, heroes, passed) {
-    var apart = [], stands = [], lights = [], all = 0;
+    var apart = [], stands = [], lights = [], everybody = 0;
     sight.over = 0;
     sight.calm = max(sight.calm - passed, 0);
     repeat (NovaPartyMost) array_push(apart, array_create(NovaPartyMost, false));
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         if (NovaPartySight_HasGoneHome(i)) continue;
         array_push(heroes[i].floats && NovaParty_Has(heroes[i].friend) && !heroes[heroes[i].friend].floats ? lights : stands, i);
-        all |= 1 << i;
+        everybody |= 1 << i;
     }
-    if (global.NovaParty.sleeps) return [all]; // the page about it is for all of them
+    if (global.NovaParty.sleeps) return [everybody]; // the page about it is for all of them
     for (var n = 0; n < array_length(stands); n++) for (var m = 0; m < n; m++) {
         var is_apart = NovaPartySight_RestApart(sight, heroes, stands[m], stands[n], passed, NovaPartySight_AreApart(heroes[stands[m]], heroes[stands[n]], NovaPartySight_WereApart(sight, stands[m], stands[n])));
         apart[stands[n]][stands[m]] = is_apart;
@@ -268,15 +268,15 @@ function NovaPartySight_End(hero) {
 }
 
 function NovaPartySight_IsUnderWay(heroes, who) {
-    var all = NovaPartySight_Of(who);
-    for (var n = 0; n < array_length(all); n++) if (heroes[all[n]].way == undefined || heroes[all[n]].way.steps <= NovaPartySteps) return false;
+    var there = NovaPartySight_Of(who);
+    for (var n = 0; n < array_length(there); n++) if (heroes[there[n]].way == undefined || heroes[there[n]].way.steps <= NovaPartySteps) return false;
     return true;
 }
 
 // Whoever goes home closes his picture at once, and so does what is told to all of them
 function NovaPartySight_CannotWait(heroes, who) {
-    var all = NovaPartySight_Of(who);
-    for (var n = 0; n < array_length(all); n++) if (heroes[all[n]].parts || heroes[all[n]].told) return true;
+    var there = NovaPartySight_Of(who);
+    for (var n = 0; n < array_length(there); n++) if (heroes[there[n]].parts || heroes[there[n]].told) return true;
     return false;
 }
 
