@@ -900,65 +900,65 @@ msgstr ""
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.arrows.info"
 msgid "Use with a *bow* to shoot enemies."
-msgstr ""
+msgstr "*弓*につがえて敵を射る。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.gem_bag.info"
 msgid "A separate bag to hold your *gems* and *kinstones*."
-msgstr ""
+msgstr "*宝石*と*しあわせのカケラ*をしまう専用の袋。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.food_bag.info"
 msgid "A separate bag to hold 3 food items."
-msgstr ""
+msgstr "食べ物を3つ入れられる専用の袋。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant_bag.info"
 msgid "A separate bag to hold 3 pendants."
-msgstr ""
+msgstr "ペンダントを3つ入れられる専用の袋。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bag_slot.info"
 msgid "Unlocks an extra *inventory slot*."
-msgstr ""
+msgstr "*持ち物の枠*がひとつ増える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.boomerang.info"
 msgid "Stuns enemies, kills small ones, shoots in 8 directions."
-msgstr ""
+msgstr "8方向に投げられる。敵の動きを止め、小さな敵なら倒せる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bombs.info"
 msgid "Blow stuff up!"
-msgstr ""
+msgstr "あれこれ吹き飛ばそう！"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bow.normal.info"
 msgid "Shoots *arrows*."
-msgstr ""
+msgstr "*矢*を放つ。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bow.spread.info"
 msgid "Shoots 3 *arrows* at the cost of 1 arrow."
-msgstr ""
+msgstr "*矢*を1本使って、一度に3本放つ。"
 
 msgctxt "items.bow.normal"
 msgid "Bow"
-msgstr ""
+msgstr "弓"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bow.normal.got"
 msgid "a *Bow*"
-msgstr ""
+msgstr "*弓*"
 
 msgctxt "items.bow.spread"
 msgid "Spread Bow"
-msgstr ""
+msgstr "三つ又の弓"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bow.spread.got"
 msgid "a *Spread Bow*"
-msgstr ""
+msgstr "*三つ又の弓*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.hookshot.info"
@@ -968,692 +968,692 @@ msgstr "敵の動きを止める。小さな敵なら倒せる。道具も引き
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.map.info"
 msgid "Reveals all unexplored rooms on the dungeon map."
-msgstr ""
+msgstr "まだ入っていない部屋もすべて地図に映る。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.compass.info"
 msgid "Reveals doors and important locations on the dungeon map."
-msgstr ""
+msgstr "扉や大切な場所が地図に映る。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.blue.info"
 msgid "15% off any shop item. Equip to apply."
-msgstr ""
+msgstr "装備すると、お店のどの商品も15%引き。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.silver.info"
 msgid "30% off any shop item. Equip to apply."
-msgstr ""
+msgstr "装備すると、お店のどの商品も30%引き。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.gold.info"
 msgid "50% off any shop item. Equip to apply."
-msgstr ""
+msgstr "装備すると、お店のどの商品も半額。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.green.info"
 msgid "Good for 1 free magic refill item at any shop. Equip to apply."
-msgstr ""
+msgstr "装備すると、どの店でも魔力を回復する品が1つ無料。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.red.info"
 msgid "Good for 1 free health item at any shop. Equip to apply."
-msgstr ""
+msgstr "装備すると、どの店でも体力を回復する品が1つ無料。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.coupon.pink.info"
 msgid "Good for 1 free *treasure chest* at any shop. Equip to apply."
-msgstr ""
+msgstr "装備すると、どの店でも*宝箱*が1つ無料。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.ring.health.info"
 msgid "Converts magic from your magic meter into hearts."
-msgstr ""
+msgstr "魔力をハートに変える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.ring.rupees.info"
 msgid "Converts magic from your magic meter into rupees."
-msgstr ""
+msgstr "魔力をルピーに変える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.ring.bombs.info"
 msgid "Converts magic from your magic meter into *bombs*."
-msgstr ""
+msgstr "魔力を*爆弾*に変える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.ring.arrows.info"
 msgid "Converts magic from your magic meter into *arrows*."
-msgstr ""
+msgstr "魔力を*矢*に変える。"
 
 msgctxt "items.ring.health"
 msgid "Ring of Health"
-msgstr ""
+msgstr "ハートの指輪"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.ring.health.got"
 msgid "a Ring of Health"
-msgstr ""
+msgstr "ハートの指輪"
 
 msgctxt "items.ring.rupees"
 msgid "Ring of Rupees"
-msgstr ""
+msgstr "ルピーの指輪"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.ring.rupees.got"
 msgid "a Ring of Rupees"
-msgstr ""
+msgstr "ルピーの指輪"
 
 msgctxt "items.ring.bombs"
 msgid "Ring of Bombs"
-msgstr ""
+msgstr "爆弾の指輪"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.ring.bombs.got"
 msgid "a Ring of *Bombs*"
-msgstr ""
+msgstr "*爆弾*の指輪"
 
 msgctxt "items.ring.arrows"
 msgid "Ring of Arrows"
-msgstr ""
+msgstr "矢の指輪"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.ring.arrows.got"
 msgid "a Ring of *Arrows*"
-msgstr ""
+msgstr "*矢*の指輪"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.stone.info"
 msgid "Shoot a beam that turns enemies into stone. Needs to be charged."
-msgstr ""
+msgstr "敵を石に変える光を放つ。魔力をためて使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.ice.info"
 msgid "Shoot a beam that turns enemies into ice. Needs to be charged."
-msgstr ""
+msgstr "敵を氷に変える光を放つ。魔力をためて使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.fire.info"
 msgid "Shoot a beam that ignites enemies on fire. Needs to be charged."
-msgstr ""
+msgstr "敵に火をつける光を放つ。魔力をためて使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.bomb.info"
 msgid "Shoot a beam that turns enemies into ignited *bombs*. Needs to be charged."
-msgstr ""
+msgstr "敵を火のついた*爆弾*に変える光を放つ。魔力をためて使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.heart.info"
 msgid "Shoot a beam that turns enemies into hearts. Needs to be charged."
-msgstr ""
+msgstr "敵をハートに変える光を放つ。魔力をためて使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.rod.wealth.info"
 msgid "Shoot a beam that turns enemies into rupees. Needs to be charged."
-msgstr ""
+msgstr "敵をルピーに変える光を放つ。魔力をためて使う。"
 
 msgctxt "items.rod.stone"
 msgid "Rod of Stone"
-msgstr ""
+msgstr "石化のロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.stone.got"
 msgid "a Rod of Stone"
-msgstr ""
+msgstr "石化のロッド"
 
 msgctxt "items.rod.ice"
 msgid "Rod of Ice"
-msgstr ""
+msgstr "アイスロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.ice.got"
 msgid "a Rod of Ice"
-msgstr ""
+msgstr "アイスロッド"
 
 msgctxt "items.rod.fire"
 msgid "Rod of Fire"
-msgstr ""
+msgstr "ファイアロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.fire.got"
 msgid "a Rod of Fire"
-msgstr ""
+msgstr "ファイアロッド"
 
 msgctxt "items.rod.bomb"
 msgid "Rod of Bombs"
-msgstr ""
+msgstr "爆弾のロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.bomb.got"
 msgid "a Rod of *Bombs*"
-msgstr ""
+msgstr "*爆弾*のロッド"
 
 msgctxt "items.rod.heart"
 msgid "Rod of Hearts"
-msgstr ""
+msgstr "ハートのロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.heart.got"
 msgid "a Rod of Hearts"
-msgstr ""
+msgstr "ハートのロッド"
 
 msgctxt "items.rod.wealth"
 msgid "Rod of Wealth"
-msgstr ""
+msgstr "富のロッド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.rod.wealth.got"
 msgid "a Rod of Wealth"
-msgstr ""
+msgstr "富のロッド"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.cape.info"
 msgid "You are invisible when you wear it. Uses magic."
-msgstr ""
+msgstr "身につけると姿が消える。魔力を使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.gem.info"
 msgid "Find one of Zora's ponds to trade *gems* for items."
-msgstr ""
+msgstr "ゾーラの泉で*宝石*を道具と交換できる。"
 
 msgctxt "items.gem.quartz"
 msgid "Quartz Gemstone"
-msgstr ""
+msgstr "水晶"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.quartz.got"
 msgid "a Quartz Gemstone"
-msgstr ""
+msgstr "水晶"
 
 msgctxt "items.gem.topaz"
 msgid "Topaz Gemstone"
-msgstr ""
+msgstr "トパーズ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.topaz.got"
 msgid "a Topaz Gemstone"
-msgstr ""
+msgstr "トパーズ"
 
 msgctxt "items.gem.turquoise"
 msgid "Turquoise Gemstone"
-msgstr ""
+msgstr "トルコ石"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.turquoise.got"
 msgid "a Turquoise Gemstone"
-msgstr ""
+msgstr "トルコ石"
 
 msgctxt "items.gem.citrine"
 msgid "Citrine Gemstone"
-msgstr ""
+msgstr "シトリン"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.citrine.got"
 msgid "a Citrine Gemstone"
-msgstr ""
+msgstr "シトリン"
 
 msgctxt "items.gem.amethyst"
 msgid "Amethyst Gemstone"
-msgstr ""
+msgstr "アメジスト"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.amethyst.got"
 msgid "an Amethyst Gemstone"
-msgstr ""
+msgstr "アメジスト"
 
 msgctxt "items.gem.jade"
 msgid "Jade Gemstone"
-msgstr ""
+msgstr "ヒスイ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.jade.got"
 msgid "a Jade Gemstone"
-msgstr ""
+msgstr "ヒスイ"
 
 msgctxt "items.gem.diamond"
 msgid "Diamond Gemstone"
-msgstr ""
+msgstr "ダイヤモンド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.diamond.got"
 msgid "a Diamond Gemstone"
-msgstr ""
+msgstr "ダイヤモンド"
 
 msgctxt "items.gem.ruby"
 msgid "Ruby Gemstone"
-msgstr ""
+msgstr "ルビー"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.ruby.got"
 msgid "a Ruby Gemstone"
-msgstr ""
+msgstr "ルビー"
 
 msgctxt "items.gem.sapphire"
 msgid "Sapphire Gemstone"
-msgstr ""
+msgstr "サファイア"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.sapphire.got"
 msgid "a Sapphire Gemstone"
-msgstr ""
+msgstr "サファイア"
 
 msgctxt "items.gem.opal"
 msgid "Opal Gemstone"
-msgstr ""
+msgstr "オパール"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem.opal.got"
 msgid "an Opal Gemstone"
-msgstr ""
+msgstr "オパール"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.magic.large.info"
 msgid "Fills up 50% of your magic meter."
-msgstr ""
+msgstr "魔力が50%回復する。"
 
 msgctxt "items.magic.small"
 msgid "Small Magic Refill"
-msgstr ""
+msgstr "魔力回復（小）"
 
 msgctxt "items.magic.large"
 msgid "Large Magic Refill"
-msgstr ""
+msgstr "魔力回復（大）"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.magic.large.got"
 msgid "a Large Magic Refill"
-msgstr ""
+msgstr "魔力回復（大）"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.heart_container.info"
 msgid "Increases your max health by 1."
-msgstr ""
+msgstr "ハートの上限が1つ増える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.treasure.info"
 msgid "Contains a random item inside. Could be good, could be bad. Take a risk and find out."
-msgstr ""
+msgstr "何が入っているかは運次第。当たりか、はずれか。開けてみる？"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.key.info"
 msgid "*Spare key* to unlock a door."
-msgstr ""
+msgstr "扉を開けるための*合いカギ*。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.master_key.info"
 msgid "Unlocks all regular locked doors."
-msgstr ""
+msgstr "ふつうのカギがかかった扉なら、どれでも開けられる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.moon_pearl.info"
 msgid "Colored gates will automatically lower when you walk up to them. No need to activate the crystal switches."
-msgstr ""
+msgstr "色のついた柵は近づくだけで下がる。クリスタルの操作はいらない。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.gloves.leather.info"
 msgid "+1 Defense"
-msgstr ""
+msgstr "防御力＋1"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.gloves.power.info"
 msgid "+1 Attack, +1 Defense"
-msgstr ""
+msgstr "攻撃力＋1　防御力＋1"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.gloves.super.info"
 msgid "+2 Attack, +1 Defense"
-msgstr ""
+msgstr "攻撃力＋2　防御力＋1"
 
 msgctxt "items.gloves.leather"
 msgid "Leather Gloves"
-msgstr ""
+msgstr "革のグラブ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gloves.leather.got"
 msgid "*Leather Gloves*"
-msgstr ""
+msgstr "*革のグラブ*"
 
 msgctxt "items.gloves.power"
 msgid "Power Gloves"
-msgstr ""
+msgstr "パワーグラブ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gloves.power.got"
 msgid "*Power Gloves*"
-msgstr ""
+msgstr "*パワーグラブ*"
 
 msgctxt "items.gloves.super"
 msgid "Super-Duper Gloves"
-msgstr ""
+msgstr "パワフルグラブ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gloves.super.got"
 msgid "Super-Duper Gloves"
-msgstr ""
+msgstr "パワフルグラブ"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.kinstone.info"
 msgid "Find the other half of this *kinstone* and fuse them together."
-msgstr ""
+msgstr "もう片方の*しあわせのカケラ*を見つけて、カケラあわせをしよう。"
 
 msgctxt "items.kinstone.green"
 msgid "Green Kinstone Piece"
-msgstr ""
+msgstr "緑のしあわせのカケラ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.kinstone.green.got"
 msgid "a Green *Kinstone* Piece"
-msgstr ""
+msgstr "緑の*しあわせのカケラ*"
 
 msgctxt "items.kinstone.blue"
 msgid "Blue Kinstone Piece"
-msgstr ""
+msgstr "青のしあわせのカケラ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.kinstone.blue.got"
 msgid "a Blue *Kinstone* Piece"
-msgstr ""
+msgstr "青の*しあわせのカケラ*"
 
 msgctxt "items.kinstone.red"
 msgid "Red Kinstone Piece"
-msgstr ""
+msgstr "赤のしあわせのカケラ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.kinstone.red.got"
 msgid "a Red *Kinstone* Piece"
-msgstr ""
+msgstr "赤の*しあわせのカケラ*"
 
 msgctxt "items.kinstone.gold"
 msgid "Gold Kinstone Piece"
-msgstr ""
+msgstr "金のしあわせのカケラ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.kinstone.gold.got"
 msgid "a Gold *Kinstone* Piece"
-msgstr ""
+msgstr "金の*しあわせのカケラ*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.letter.info"
 msgid "Deliver this to his friend who lives in the rebel village."
-msgstr ""
+msgstr "反乱軍の村に住むペゾの友だちに届けよう。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.wish_stone.info"
 msgid "Throw this stone into a wishing pond and make a wish."
-msgstr ""
+msgstr "願いの泉に投げ入れて、願いごとをしよう。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.lamp.candle.info"
 msgid "Helps you see in the dark. Lights *torches* with {the @action}."
-msgstr ""
+msgstr "暗い所を照らす。{@action}で*たいまつ*に火をつけられる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.lamp.oil.info"
 msgid "Shines brighter than the candle."
-msgstr ""
+msgstr "ろうそくより明るく照らす。"
 
 msgctxt "items.lamp.candle"
 msgid "Candle"
-msgstr ""
+msgstr "ろうそく"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.lamp.candle.got"
 msgid "a Candle"
-msgstr ""
+msgstr "ろうそく"
 
 msgctxt "items.lamp.oil"
 msgid "Oil Lamp"
-msgstr ""
+msgstr "カンテラ"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.lamp.oil.got"
 msgid "an *Oil Lamp*"
-msgstr ""
+msgstr "*カンテラ*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.orb.fire.info"
 msgid "Break to unleash a fire storm."
-msgstr ""
+msgstr "割ると炎の嵐が巻き起こる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.orb.ice.info"
 msgid "Break to unleash an ice storm."
-msgstr ""
+msgstr "割ると氷の嵐が巻き起こる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.orb.fairy.info"
 msgid "Break to reveal 1 or more fairies inside."
-msgstr ""
+msgstr "割ると妖精が出てくる。何人もいることがある。"
 
 msgctxt "items.orb.fire"
 msgid "Fire Orb"
 msgid_plural "Fire Orbs"
-msgstr[0] ""
+msgstr[0] "炎の玉"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.orb.fire.got"
 msgid "a Fire Orb"
 msgid_plural "some Fire Orbs"
-msgstr[0] ""
+msgstr[0] "炎の玉"
 
 msgctxt "items.orb.ice"
 msgid "Ice Orb"
 msgid_plural "Ice Orbs"
-msgstr[0] ""
+msgstr[0] "氷の玉"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.orb.ice.got"
 msgid "an Ice Orb"
 msgid_plural "some Ice Orbs"
-msgstr[0] ""
+msgstr[0] "氷の玉"
 
 msgctxt "items.orb.fairy"
 msgid "Fairy Orb"
 msgid_plural "Fairy Orbs"
-msgstr[0] ""
+msgstr[0] "妖精の玉"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.orb.fairy.got"
 msgid "a Fairy Orb"
 msgid_plural "some Fairy Orbs"
-msgstr[0] ""
+msgstr[0] "妖精の玉"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.health.info"
 msgid "+25% bonus for items that replenish your health."
-msgstr ""
+msgstr "道具で回復する体力が25%増える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.magic.info"
 msgid "Items that use magic will use 25% less."
-msgstr ""
+msgstr "道具で使う魔力が25%減る。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.protection.info"
 msgid "Protects you against floor spikes and explosion blasts."
-msgstr ""
+msgstr "床のトゲや爆風から身を守る。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.secrets.info"
 msgid "You will be alerted when a hidden door is in the room."
-msgstr ""
+msgstr "部屋に隠し扉があると知らせてくれる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.direction.info"
 msgid "Gives you a permanent map and *compass*, revealing all dungeon rooms and special locations."
-msgstr ""
+msgstr "いつでも地図と*コンパス*が使え、全部屋と特別な場所がわかる。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.immunity.info"
 msgid "Blocks all curses."
-msgstr ""
+msgstr "あらゆるのろいを防ぐ。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.revival.info"
 msgid "You will be revived if you die. You will lose this pendant afterwards."
-msgstr ""
+msgstr "倒れても生き返る。一度使うとなくなる。"
 
 msgctxt "items.pendant.health"
 msgid "Pendant of Health"
-msgstr ""
+msgstr "いやしのペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.health.got"
 msgid "a Pendant of Health"
-msgstr ""
+msgstr "いやしのペンダント"
 
 msgctxt "items.pendant.magic"
 msgid "Pendant of Magic"
-msgstr ""
+msgstr "魔力のペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.magic.got"
 msgid "a Pendant of Magic"
-msgstr ""
+msgstr "魔力のペンダント"
 
 msgctxt "items.pendant.protection"
 msgid "Pendant of Protection"
-msgstr ""
+msgstr "守りのペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.protection.got"
 msgid "a Pendant of Protection"
-msgstr ""
+msgstr "守りのペンダント"
 
 msgctxt "items.pendant.revival"
 msgid "Pendant of Revival"
-msgstr ""
+msgstr "復活のペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.revival.got"
 msgid "a Pendant of Revival"
-msgstr ""
+msgstr "復活のペンダント"
 
 msgctxt "items.pendant.direction"
 msgid "Pendant of Direction"
-msgstr ""
+msgstr "道しるべのペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.direction.got"
 msgid "a Pendant of Direction"
-msgstr ""
+msgstr "道しるべのペンダント"
 
 msgctxt "items.pendant.secrets"
 msgid "Pendant of Secrets"
-msgstr ""
+msgstr "秘密のペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.secrets.got"
 msgid "a Pendant of Secrets"
-msgstr ""
+msgstr "秘密のペンダント"
 
 msgctxt "items.pendant.immunity"
 msgid "Pendant of Immunity"
-msgstr ""
+msgstr "魔よけのペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.immunity.got"
 msgid "a *Pendant of Immunity*"
-msgstr ""
+msgstr "*魔よけのペンダント*"
 
 msgctxt "items.pendant.wealth"
 msgid "Pendant of Wealth"
-msgstr ""
+msgstr "富のペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.wealth.got"
 msgid "a Pendant of Wealth"
-msgstr ""
+msgstr "富のペンダント"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.pendant.wealth.info"
 msgid "+{number}% bonus added to all collected rupees."
-msgstr ""
+msgstr "拾ったルピーが{number}%増える。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.health.info"
 msgid "Restores all your health."
-msgstr ""
+msgstr "体力が全回復する。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.magic.info"
 msgid "Restores all your magic."
-msgstr ""
+msgstr "魔力が全回復する。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.health_magic.info"
 msgid "Restores all your health and magic."
-msgstr ""
+msgstr "体力と魔力が全回復する。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.antidote.info"
 msgid "Cancels the effect of curses."
-msgstr ""
+msgstr "のろいの効果を消す。"
 
 msgctxt "items.potion.health"
 msgid "Health Potion"
-msgstr ""
+msgstr "体力の薬"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.potion.health.got"
 msgid "a Health Potion"
-msgstr ""
+msgstr "体力の薬"
 
 msgctxt "items.potion.magic"
 msgid "Magic Potion"
-msgstr ""
+msgstr "魔力の薬"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.potion.magic.got"
 msgid "a Magic Potion"
-msgstr ""
+msgstr "魔力の薬"
 
 msgctxt "items.potion.health_magic"
 msgid "Health & Magic Potion"
-msgstr ""
+msgstr "体力と魔力の薬"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.potion.health_magic.got"
 msgid "a Health & Magic Potion"
-msgstr ""
+msgstr "体力と魔力の薬"
 
 msgctxt "items.potion.antidote"
 msgid "Antidote Potion"
-msgstr ""
+msgstr "のろい消し"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.potion.antidote.got"
 msgid "an Antidote Potion"
-msgstr ""
+msgstr "のろい消し"
 
 msgctxt "items.potion.milk"
 msgid "Lon Lon Milk"
-msgstr ""
+msgstr "ロンロン牛乳"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.potion.milk.got"
 msgid "some Lon Lon Milk"
-msgstr ""
+msgstr "ロンロン牛乳"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.potion.milk.info"
 msgid "Restores {count} heart."
 msgid_plural "Restores {count} hearts."
-msgstr[0] ""
+msgstr[0] "ハートが{count}個回復する。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.book.info"
 msgid "Probably belongs to the library."
-msgstr ""
+msgstr "たぶん図書館の本だ。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.mirror.info"
 msgid "Someone is probably looking for this."
-msgstr ""
+msgstr "だれかが探していそうだ。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.mushroom.info"
 msgid "Sweet and magical smelling."
-msgstr ""
+msgstr "甘くて、どこか魔法めいた香りがする。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.powder.info"
@@ -1663,130 +1663,130 @@ msgstr "何かにふりかけたら、何が起こるかな？　魔力を使う
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.medallion.info"
 msgid "Wreak havoc! Uses magic."
-msgstr ""
+msgstr "思いっきり暴れよう！　魔力を使う。"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.treasure_key.info"
 msgid "*Key* to the King's treasure room!"
-msgstr ""
+msgstr "王さまの宝物庫の*カギ*！"
 
 #. Only for a thing that the game does not know. Nobody should ever see it
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.unknown.info"
 msgid "No Info Available"
-msgstr ""
+msgstr "説明がありません"
 
 msgctxt "items.arrow_quiver"
 msgid "Arrow Quiver"
-msgstr ""
+msgstr "矢筒"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.arrow_quiver.got"
 msgid "an *Arrow Quiver*"
-msgstr ""
+msgstr "*矢筒*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.arrow_quiver.info"
 msgid "Increases your arrow capacity to {number}. *Arrows* no longer take up an *inventory slot*."
-msgstr ""
+msgstr "矢を{number}本まで持てる。*矢*が*持ち物の枠*を使わなくなる。"
 
 msgctxt "items.arrows"
 msgid "Arrows"
-msgstr ""
+msgstr "矢"
 
 msgctxt "items.bag_slot"
 msgid "Extra Inventory Slot"
-msgstr ""
+msgstr "追加の持ち物の枠"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bag_slot.got"
 msgid "an Extra *Inventory Slot*"
-msgstr ""
+msgstr "追加の*持ち物の枠*"
 
 msgctxt "items.bomb_bag"
 msgid "Bomb Bag"
-msgstr ""
+msgstr "爆弾袋"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.bomb_bag.got"
 msgid "a *Bomb Bag*"
-msgstr ""
+msgstr "*爆弾袋*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.bomb_bag.info"
 msgid "Increases your bomb capacity to {number}. *Bombs* no longer take up an *inventory slot*."
-msgstr ""
+msgstr "爆弾を{number}個まで持てる。*爆弾*が*持ち物の枠*を使わなくなる。"
 
 msgctxt "items.gem_bag"
 msgid "Treasure Bag"
-msgstr ""
+msgstr "宝袋"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.gem_bag.got"
 msgid "a Treasure Bag"
-msgstr ""
+msgstr "宝袋"
 
 msgctxt "items.food_bag"
 msgid "Food Bag"
-msgstr ""
+msgstr "食べ物袋"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food_bag.got"
 msgid "a *Food Bag*"
-msgstr ""
+msgstr "*食べ物袋*"
 
 msgctxt "items.pendant_bag"
 msgid "Pendant Bag"
-msgstr ""
+msgstr "ペンダント袋"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant_bag.got"
 msgid "a *Pendant Bag*"
-msgstr ""
+msgstr "*ペンダント袋*"
 
 msgctxt "items.bombs"
 msgid "Bombs"
-msgstr ""
+msgstr "爆弾"
 
 msgctxt "items.boomerang"
 msgid "Boomerang"
-msgstr ""
+msgstr "ブーメラン"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.boomerang.got"
 msgid "a *Boomerang*"
-msgstr ""
+msgstr "*ブーメラン*"
 
 msgctxt "items.cape"
 msgid "Magic Cape"
-msgstr ""
+msgstr "マジックマント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.cape.got"
 msgid "a *Magic Cape*"
-msgstr ""
+msgstr "*マジックマント*"
 
 msgctxt "items.compass"
 msgid "Compass"
-msgstr ""
+msgstr "コンパス"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.compass.got"
 msgid "a *Compass*"
-msgstr ""
+msgstr "*コンパス*"
 
 msgctxt "items.coupon"
 msgid "Coupon"
-msgstr ""
+msgstr "クーポン"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.coupon.got"
 msgid "a *Coupon*"
-msgstr ""
+msgstr "*クーポン*"
 
 msgctxt "items.heart_container"
 msgid "Heart Container"
-msgstr ""
+msgstr "ハートの器"
 
 msgctxt "items.hookshot"
 msgid "Hookshot"
@@ -1795,909 +1795,909 @@ msgstr "フックショット"
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.hookshot.got"
 msgid "a *Hookshot*"
-msgstr ""
+msgstr "*フックショット*"
 
 msgctxt "items.key"
 msgid "Spare Key"
-msgstr ""
+msgstr "合いカギ"
 
 msgctxt "items.master_key"
 msgid "Master Key"
-msgstr ""
+msgstr "マスターキー"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.master_key.got"
 msgid "the *Master Key*"
-msgstr ""
+msgstr "*マスターキー*"
 
 msgctxt "items.map"
 msgid "Map"
-msgstr ""
+msgstr "地図"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.map.got"
 msgid "a Map"
-msgstr ""
+msgstr "地図"
 
 msgctxt "items.moon_pearl"
 msgid "Moon Pearl"
-msgstr ""
+msgstr "ムーンパール"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.moon_pearl.got"
 msgid "the *Moon Pearl*"
-msgstr ""
+msgstr "*ムーンパール*"
 
 msgctxt "items.treasure"
 msgid "Treasure Chest"
-msgstr ""
+msgstr "宝箱"
 
 msgctxt "items.book"
 msgid "The All-Donut Diet Book"
-msgstr ""
+msgstr "ドーナツだけでやせる本"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.book.got"
 msgid "The All-Donut *Diet Book*"
-msgstr ""
+msgstr "ドーナツだけで*やせる本*"
 
 msgctxt "items.mirror"
 msgid "Mirror"
-msgstr ""
+msgstr "鏡"
 
 msgctxt "items.mushroom"
 msgid "Mushroom"
-msgstr ""
+msgstr "キノコ"
 
 msgctxt "items.powder"
 msgid "Magic Powder"
-msgstr ""
+msgstr "魔法の粉"
 
 msgctxt "items.medallion"
 msgid "Bombos Medallion"
-msgstr ""
+msgstr "ボンバー"
 
 msgctxt "items.treasure_key"
 msgid "Treasure Room Key"
-msgstr ""
+msgstr "宝物庫のカギ"
 
 msgctxt "items.letter"
 msgid "Pezo's Letter"
-msgstr ""
+msgstr "ペゾの手紙"
 
 msgctxt "items.wish_stone"
 msgid "Wishing Stone"
-msgstr ""
+msgstr "願いの石"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cherries"
 msgid "Cherries"
 msgid_plural "Cherries"
-msgstr[0] ""
+msgstr[0] "さくらんぼ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cherries.got"
 msgid "some Cherries"
 msgid_plural "some Cherries"
-msgstr[0] ""
+msgstr[0] "さくらんぼ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.blueberries"
 msgid "Blueberries"
 msgid_plural "Blueberries"
-msgstr[0] ""
+msgstr[0] "ブルーベリー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.blueberries.got"
 msgid "some Blueberries"
 msgid_plural "some Blueberries"
-msgstr[0] ""
+msgstr[0] "ブルーベリー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.strawberry"
 msgid "Strawberry"
 msgid_plural "Strawberries"
-msgstr[0] ""
+msgstr[0] "いちご"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.strawberry.got"
 msgid "a Strawberry"
 msgid_plural "some Strawberries"
-msgstr[0] ""
+msgstr[0] "いちご"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.kiwi"
 msgid "Kiwi"
 msgid_plural "Kiwis"
-msgstr[0] ""
+msgstr[0] "キウイ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.kiwi.got"
 msgid "a Kiwi"
 msgid_plural "some Kiwis"
-msgstr[0] ""
+msgstr[0] "キウイ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.candy"
 msgid "Candy"
 msgid_plural "Candies"
-msgstr[0] ""
+msgstr[0] "あめ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.candy.got"
 msgid "some Candy"
 msgid_plural "some Candies"
-msgstr[0] ""
+msgstr[0] "あめ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.lollypop"
 msgid "Lollypop"
 msgid_plural "Lollypops"
-msgstr[0] ""
+msgstr[0] "棒つきあめ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.lollypop.got"
 msgid "a Lollypop"
 msgid_plural "some Lollypops"
-msgstr[0] ""
+msgstr[0] "棒つきあめ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.mushroom"
 msgid "Mushroom"
 msgid_plural "Mushrooms"
-msgstr[0] ""
+msgstr[0] "キノコ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.mushroom.got"
 msgid "a *Mushroom*"
 msgid_plural "some Mushrooms"
-msgstr[0] ""
+msgstr[0] "*キノコ*"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.apple"
 msgid "Apple"
 msgid_plural "Apples"
-msgstr[0] ""
+msgstr[0] "りんご"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.apple.got"
 msgid "an Apple"
 msgid_plural "some Apples"
-msgstr[0] ""
+msgstr[0] "りんご"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.orange"
 msgid "Orange"
 msgid_plural "Oranges"
-msgstr[0] ""
+msgstr[0] "オレンジ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.orange.got"
 msgid "an Orange"
 msgid_plural "some Oranges"
-msgstr[0] ""
+msgstr[0] "オレンジ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.pear"
 msgid "Pear"
 msgid_plural "Pears"
-msgstr[0] ""
+msgstr[0] "ナシ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.pear.got"
 msgid "a Pear"
 msgid_plural "some Pears"
-msgstr[0] ""
+msgstr[0] "ナシ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.banana"
 msgid "Banana"
 msgid_plural "Bananas"
-msgstr[0] ""
+msgstr[0] "バナナ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.banana.got"
 msgid "a Banana"
 msgid_plural "some Bananas"
-msgstr[0] ""
+msgstr[0] "バナナ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.carrot"
 msgid "Carrot"
 msgid_plural "Carrots"
-msgstr[0] ""
+msgstr[0] "にんじん"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.carrot.got"
 msgid "a Carrot"
 msgid_plural "some Carrots"
-msgstr[0] ""
+msgstr[0] "にんじん"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.potato"
 msgid "Potato"
 msgid_plural "Potatoes"
-msgstr[0] ""
+msgstr[0] "じゃがいも"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.potato.got"
 msgid "a Potato"
 msgid_plural "some Potatoes"
-msgstr[0] ""
+msgstr[0] "じゃがいも"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.avocado"
 msgid "Avocado"
 msgid_plural "Avocados"
-msgstr[0] ""
+msgstr[0] "アボカド"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.avocado.got"
 msgid "an Avocado"
 msgid_plural "some Avocados"
-msgstr[0] ""
+msgstr[0] "アボカド"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.corn"
 msgid "Corn"
 msgid_plural "Corns"
-msgstr[0] ""
+msgstr[0] "とうもろこし"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.corn.got"
 msgid "some Corn"
 msgid_plural "some Corns"
-msgstr[0] ""
+msgstr[0] "とうもろこし"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.watermelon"
 msgid "Watermelon"
 msgid_plural "Watermelons"
-msgstr[0] ""
+msgstr[0] "スイカ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.watermelon.got"
 msgid "a Watermelon"
 msgid_plural "some Watermelons"
-msgstr[0] ""
+msgstr[0] "スイカ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.bananas"
 msgid "Bananas"
 msgid_plural "Bananas"
-msgstr[0] ""
+msgstr[0] "バナナの房"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.bananas.got"
 msgid "some Bananas"
 msgid_plural "some Bananas"
-msgstr[0] ""
+msgstr[0] "バナナの房"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.nuts"
 msgid "Nuts"
 msgid_plural "Nuts"
-msgstr[0] ""
+msgstr[0] "ナッツ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.nuts.got"
 msgid "some Nuts"
 msgid_plural "some Nuts"
-msgstr[0] ""
+msgstr[0] "ナッツ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.egg"
 msgid "Egg"
 msgid_plural "Eggs"
-msgstr[0] ""
+msgstr[0] "たまご"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.egg.got"
 msgid "an Egg"
 msgid_plural "some Eggs"
-msgstr[0] ""
+msgstr[0] "たまご"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cookie"
 msgid "Cookie"
 msgid_plural "Cookies"
-msgstr[0] ""
+msgstr[0] "クッキー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cookie.got"
 msgid "a Cookie"
 msgid_plural "some Cookies"
-msgstr[0] ""
+msgstr[0] "クッキー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.milk"
 msgid "Milk"
 msgid_plural "Milks"
-msgstr[0] ""
+msgstr[0] "牛乳"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.milk.got"
 msgid "some Milk"
 msgid_plural "some Milks"
-msgstr[0] ""
+msgstr[0] "牛乳"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.chocolate_milk"
 msgid "Chocolate Milk"
 msgid_plural "Chocolate Milks"
-msgstr[0] ""
+msgstr[0] "チョコ牛乳"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.chocolate_milk.got"
 msgid "some Chocolate Milk"
 msgid_plural "some Chocolate Milks"
-msgstr[0] ""
+msgstr[0] "チョコ牛乳"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.muffin"
 msgid "Muffin"
 msgid_plural "Muffins"
-msgstr[0] ""
+msgstr[0] "マフィン"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.muffin.got"
 msgid "a Muffin"
 msgid_plural "some Muffins"
-msgstr[0] ""
+msgstr[0] "マフィン"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.croissant"
 msgid "Croissant"
 msgid_plural "Croissants"
-msgstr[0] ""
+msgstr[0] "クロワッサン"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.croissant.got"
 msgid "a Croissant"
 msgid_plural "some Croissants"
-msgstr[0] ""
+msgstr[0] "クロワッサン"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cheese"
 msgid "Cheese"
 msgid_plural "Cheeses"
-msgstr[0] ""
+msgstr[0] "チーズ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cheese.got"
 msgid "some Cheese"
 msgid_plural "some Cheeses"
-msgstr[0] ""
+msgstr[0] "チーズ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.drumstick"
 msgid "Drumstick"
 msgid_plural "Drumsticks"
-msgstr[0] ""
+msgstr[0] "骨つき肉"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.drumstick.got"
 msgid "a Drumstick"
 msgid_plural "some Drumsticks"
-msgstr[0] ""
+msgstr[0] "骨つき肉"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.donut_pink"
 msgid "Pink Donut"
 msgid_plural "Pink Donuts"
-msgstr[0] ""
+msgstr[0] "ピンクのドーナツ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.donut_pink.got"
 msgid "a Pink Donut"
 msgid_plural "some Pink Donuts"
-msgstr[0] ""
+msgstr[0] "ピンクのドーナツ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.donut_brown"
 msgid "Chocolate Donut"
 msgid_plural "Chocolate Donuts"
-msgstr[0] ""
+msgstr[0] "チョコドーナツ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.donut_brown.got"
 msgid "a Chocolate Donut"
 msgid_plural "some Chocolate Donuts"
-msgstr[0] ""
+msgstr[0] "チョコドーナツ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.popsicle"
 msgid "Popsicle"
 msgid_plural "Popsicles"
-msgstr[0] ""
+msgstr[0] "アイスキャンディー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.popsicle.got"
 msgid "a Popsicle"
 msgid_plural "some Popsicles"
-msgstr[0] ""
+msgstr[0] "アイスキャンディー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.ice_cream_bar"
 msgid "Ice Cream Bar"
 msgid_plural "Ice Cream Bars"
-msgstr[0] ""
+msgstr[0] "アイスバー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.ice_cream_bar.got"
 msgid "an Ice Cream Bar"
 msgid_plural "some Ice Cream Bars"
-msgstr[0] ""
+msgstr[0] "アイスバー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.energy_bar"
 msgid "Energy Bar"
 msgid_plural "Energy Bars"
-msgstr[0] ""
+msgstr[0] "栄養バー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.energy_bar.got"
 msgid "an Energy Bar"
 msgid_plural "some Energy Bars"
-msgstr[0] ""
+msgstr[0] "栄養バー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.lemon_tart"
 msgid "Lemon Tart"
 msgid_plural "Lemon Tarts"
-msgstr[0] ""
+msgstr[0] "レモンタルト"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.lemon_tart.got"
 msgid "a Lemon Tart"
 msgid_plural "some Lemon Tarts"
-msgstr[0] ""
+msgstr[0] "レモンタルト"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cake_slice_pink"
 msgid "Strawberry Cake Slice"
 msgid_plural "Strawberry Cake Slices"
-msgstr[0] ""
+msgstr[0] "いちごケーキひと切れ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_slice_pink.got"
 msgid "a Strawberry Cake Slice"
 msgid_plural "some Strawberry Cake Slices"
-msgstr[0] ""
+msgstr[0] "いちごケーキひと切れ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cake_slice_brown"
 msgid "Chocolate Cake Slice"
 msgid_plural "Chocolate Cake Slices"
-msgstr[0] ""
+msgstr[0] "チョコケーキひと切れ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_slice_brown.got"
 msgid "a Chocolate Cake Slice"
 msgid_plural "some Chocolate Cake Slices"
-msgstr[0] ""
+msgstr[0] "チョコケーキひと切れ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.bacon_eggs"
 msgid "Bacon & Eggs"
 msgid_plural "Bacon & Eggs"
-msgstr[0] ""
+msgstr[0] "ベーコンエッグ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.bacon_eggs.got"
 msgid "some Bacon & Eggs"
 msgid_plural "some Bacon & Eggs"
-msgstr[0] ""
+msgstr[0] "ベーコンエッグ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.sushi"
 msgid "Sushi"
 msgid_plural "Sushi"
-msgstr[0] ""
+msgstr[0] "すし"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.sushi.got"
 msgid "some Sushi"
 msgid_plural "some Sushi"
-msgstr[0] ""
+msgstr[0] "すし"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.fish"
 msgid "Fish"
 msgid_plural "Fish"
-msgstr[0] ""
+msgstr[0] "魚"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.fish.got"
 msgid "a Fish"
 msgid_plural "some Fish"
-msgstr[0] ""
+msgstr[0] "魚"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.sandwich"
 msgid "Sandwich"
 msgid_plural "Sandwiches"
-msgstr[0] ""
+msgstr[0] "サンドイッチ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.sandwich.got"
 msgid "a Sandwich"
 msgid_plural "some Sandwiches"
-msgstr[0] ""
+msgstr[0] "サンドイッチ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.broth"
 msgid "Broth"
 msgid_plural "Broths"
-msgstr[0] ""
+msgstr[0] "コンソメ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.broth.got"
 msgid "some Broth"
 msgid_plural "some Broths"
-msgstr[0] ""
+msgstr[0] "コンソメ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.soup"
 msgid "Tomato Soup"
 msgid_plural "Tomato Soups"
-msgstr[0] ""
+msgstr[0] "トマトスープ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.soup.got"
 msgid "some Tomato Soup"
 msgid_plural "some Tomato Soups"
-msgstr[0] ""
+msgstr[0] "トマトスープ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.salad"
 msgid "Salad"
 msgid_plural "Salads"
-msgstr[0] ""
+msgstr[0] "サラダ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.salad.got"
 msgid "a Salad"
 msgid_plural "some Salads"
-msgstr[0] ""
+msgstr[0] "サラダ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.ramen"
 msgid "Ramen"
 msgid_plural "Ramen"
-msgstr[0] ""
+msgstr[0] "ラーメン"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.ramen.got"
 msgid "some Ramen"
 msgid_plural "some Ramen"
-msgstr[0] ""
+msgstr[0] "ラーメン"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.chili"
 msgid "Chili"
 msgid_plural "Chili"
-msgstr[0] ""
+msgstr[0] "チリコンカン"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.chili.got"
 msgid "some Chili"
 msgid_plural "some Chili"
-msgstr[0] ""
+msgstr[0] "チリコンカン"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.pizza"
 msgid "Pizza"
 msgid_plural "Pizzas"
-msgstr[0] ""
+msgstr[0] "ピザ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.pizza.got"
 msgid "a Pizza"
 msgid_plural "some Pizzas"
-msgstr[0] ""
+msgstr[0] "ピザ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.hero_sandwich"
 msgid "Hero Sandwich"
 msgid_plural "Hero Sandwiches"
-msgstr[0] ""
+msgstr[0] "勇者のサンド"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.hero_sandwich.got"
 msgid "a Hero Sandwich"
 msgid_plural "some Hero Sandwiches"
-msgstr[0] ""
+msgstr[0] "勇者のサンド"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.burger"
 msgid "Burger"
 msgid_plural "Burgers"
-msgstr[0] ""
+msgstr[0] "ハンバーガー"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.burger.got"
 msgid "a Burger"
 msgid_plural "some Burgers"
-msgstr[0] ""
+msgstr[0] "ハンバーガー"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.spaghetti"
 msgid "Spaghetti"
 msgid_plural "Spaghetti"
-msgstr[0] ""
+msgstr[0] "スパゲッティ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.spaghetti.got"
 msgid "some Spaghetti"
 msgid_plural "some Spaghetti"
-msgstr[0] ""
+msgstr[0] "スパゲッティ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.ham"
 msgid "Ham"
 msgid_plural "Hams"
-msgstr[0] ""
+msgstr[0] "ハム"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.ham.got"
 msgid "a Ham"
 msgid_plural "some Hams"
-msgstr[0] ""
+msgstr[0] "ハム"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cake_pink"
 msgid "Strawberry Cake"
 msgid_plural "Strawberry Cakes"
-msgstr[0] ""
+msgstr[0] "いちごケーキ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_pink.got"
 msgid "a Strawberry Cake"
 msgid_plural "some Strawberry Cakes"
-msgstr[0] ""
+msgstr[0] "いちごケーキ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cake_brown"
 msgid "Chocolate Cake"
 msgid_plural "Chocolate Cakes"
-msgstr[0] ""
+msgstr[0] "チョコケーキ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_brown.got"
 msgid "a Chocolate Cake"
 msgid_plural "some Chocolate Cakes"
-msgstr[0] ""
+msgstr[0] "チョコケーキ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.chicken"
 msgid "Chicken"
 msgid_plural "Chickens"
-msgstr[0] ""
+msgstr[0] "とりの丸焼き"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.chicken.got"
 msgid "a Chicken"
 msgid_plural "some Chickens"
-msgstr[0] ""
+msgstr[0] "とりの丸焼き"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.golden_egg"
 msgid "Golden Egg"
 msgid_plural "Golden Eggs"
-msgstr[0] ""
+msgstr[0] "金のたまご"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.golden_egg.got"
 msgid "a Golden Egg"
 msgid_plural "some Golden Eggs"
-msgstr[0] ""
+msgstr[0] "金のたまご"
 
 #. Something to eat. Each one gives back some hearts
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.food.golden_egg.info"
 msgid "Replenishes all of your health and gives you *{count} rupee*."
 msgid_plural "Replenishes all of your health and gives you *{count} rupees*."
-msgstr[0] ""
+msgstr[0] "体力が全回復し、*{count}ルピー*も手に入る。"
 
 #. Something to eat. Each one gives back some hearts
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.food.info"
 msgid "Replenishes {count} heart."
 msgid_plural "Replenishes {count} hearts."
-msgstr[0] ""
+msgstr[0] "ハートが{count}個回復する。"
 
 msgctxt "items.shield.wooden"
 msgid "Wooden Shield"
-msgstr ""
+msgstr "木の盾"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.shield.wooden.got"
 msgid "a Wooden Shield"
-msgstr ""
+msgstr "木の盾"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.shield.wooden.info"
 msgid "+1 Defense. Blocks small projectiles."
-msgstr ""
+msgstr "防御力＋1。小さな飛び道具を防ぐ。"
 
 msgctxt "items.shield.triforce"
 msgid "Triforce Shield"
-msgstr ""
+msgstr "トライフォースの盾"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.shield.triforce.got"
 msgid "a Triforce Shield"
-msgstr ""
+msgstr "トライフォースの盾"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.shield.triforce.info"
 msgid "+2 Defense. Blocks larger projectiles and small fireballs."
-msgstr ""
+msgstr "防御力＋2。大きめの飛び道具や小さな火の玉を防ぐ。"
 
 msgctxt "items.shield.mirror"
 msgid "Mirror Shield"
-msgstr ""
+msgstr "ミラーシールド"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.shield.mirror.got"
 msgid "a *Mirror* Shield"
-msgstr ""
+msgstr "*ミラー*シールド"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.shield.mirror.info"
 msgid "+3 Defense. Blocks larger projectiles, large fireballs, and magic beams."
-msgstr ""
+msgstr "防御力＋3。大きめの飛び道具、大きな火の玉、魔法の光線を防ぐ。"
 
 msgctxt "items.shield.golden"
 msgid "Golden Shield"
-msgstr ""
+msgstr "黄金の盾"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.shield.golden.got"
 msgid "a Golden Shield"
-msgstr ""
+msgstr "黄金の盾"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.shield.golden.info"
 msgid "+4 Defense. Blocks all projectiles, magic beams, and lasers."
-msgstr ""
+msgstr "防御力＋4。飛び道具も魔法の光線もレーザーもすべて防ぐ。"
 
 msgctxt "items.sword.basic"
 msgid "Basic Sword"
-msgstr ""
+msgstr "はじまりの剣"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.basic.got"
 msgid "a Basic Sword"
-msgstr ""
+msgstr "はじまりの剣"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.basic.info"
 msgid "+1 Attack"
-msgstr ""
+msgstr "攻撃力＋1"
 
 msgctxt "items.sword.steel"
 msgid "Steel Sword"
-msgstr ""
+msgstr "鋼の剣"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.steel.got"
 msgid "a Steel Sword"
-msgstr ""
+msgstr "鋼の剣"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.steel.info"
 msgid "+2 Attack. Break pots with your sword."
-msgstr ""
+msgstr "攻撃力＋2。剣でツボを割れる。"
 
 msgctxt "items.sword.long"
 msgid "Long Sword"
-msgstr ""
+msgstr "長剣"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.long.got"
 msgid "a Long Sword"
-msgstr ""
+msgstr "長剣"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.long.info"
 msgid "+3 Attack. *Spin Attack*. Hold {@sword} to charge."
-msgstr ""
+msgstr "攻撃力＋3。{@sword}を押し続けて力をためると*回転斬り*ができる。"
 
 msgctxt "items.sword.dragon"
 msgid "Dragon Sword"
-msgstr ""
+msgstr "竜の剣"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.dragon.got"
 msgid "a Dragon Sword"
-msgstr ""
+msgstr "竜の剣"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.dragon.info"
 msgid "+4 Attack. Shock resistant."
-msgstr ""
+msgstr "攻撃力＋4。電撃に強い。"
 
 msgctxt "items.sword.blood"
 msgid "Blood Sword"
-msgstr ""
+msgstr "血の剣"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.blood.got"
 msgid "a Blood Sword"
-msgstr ""
+msgstr "血の剣"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.blood.info"
 msgid "+5 Attack. Destroy more enemy types."
-msgstr ""
+msgstr "攻撃力＋5。倒せる敵の種類が増える。"
 
 msgctxt "items.sword.master"
 msgid "Master Sword"
-msgstr ""
+msgstr "マスターソード"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.sword.master.got"
 msgid "the *Master Sword*"
-msgstr ""
+msgstr "*マスターソード*"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.sword.master.info"
 msgid "+6 Attack. Shoot a beam when at max health."
-msgstr ""
+msgstr "攻撃力＋6。体力が満タンのとき、ビームを放つ。"
 
 #. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
 msgctxt "items.pop.popsi"
@@ -2838,7 +2838,7 @@ msgstr "Minish Mix"
 msgctxt "items.pop"
 msgid "Can of {flavor}"
 msgid_plural "Cans of {flavor}"
-msgstr[0] ""
+msgstr[0] "缶入り{flavor}"
 
 #. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
@@ -2849,33 +2849,33 @@ msgstr[0] "缶入り{flavor}"
 
 msgctxt "items.tunic"
 msgid "Level {number} Tunic"
-msgstr ""
+msgstr "レベル{number}の服"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.tunic.got"
 msgid "a Level {number} Tunic"
-msgstr ""
+msgstr "レベル{number}の服"
 
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.tunic.info"
 msgid "+{number} Defense"
-msgstr ""
+msgstr "防御力＋{number}"
 
 #. Only for a thing that the game does not know. Nobody should ever see it
 msgctxt "items.unknown"
 msgid "Item Name Unavailable"
-msgstr ""
+msgstr "名前がわかりません"
 
 #. The first line of the message about a find. {item} is one of the texts whose key ends in .got
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.got"
 msgid "You got {item}!"
-msgstr ""
+msgstr "{item}を手に入れた！"
 
 #. The first line of what the bag tells about a thing in the flat view, above what it is for
 msgctxt "items.title"
 msgid "{item}:"
-msgstr ""
+msgstr "{item}"
 
 #. An answer, below a question
 msgctxt "menus.yes"

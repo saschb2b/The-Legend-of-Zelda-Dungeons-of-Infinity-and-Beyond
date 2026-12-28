@@ -32,10 +32,12 @@ The links give spellings. Use only what a speaker knows. The king calls his meda
 | Link, Princess Zelda, Agahnim, Hyrule Castle | リンク、ゼルダ姫、アグニム、ハイラル城 | [Nintendo, 神々のトライフォース](https://www.nintendo.co.jp/n08/azlj/kamigami/index.html) |
 | Hyrule, Triforce | ハイラル、トライフォース | [Nintendo, トライフォース](https://www.nintendo.com/jp/character/zelda/triforce/index.html) |
 | Master Sword | マスターソード | [Nintendo, History](https://www.nintendo.com/jp/character/zelda/history/index.html) |
-| Spin Attack, Power Gloves, Moon Pearl, Heart Container | 回転斬り、パワーグラブ、ムーンパール、ハートの器 | [Nintendo, 神々のトライフォース manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=21), pp. 21, 28, 32 |
+| Spin Attack, Power Gloves, Super-Duper Gloves, Moon Pearl, Heart Container | 回転斬り、パワーグラブ、パワフルグラブ、ムーンパール、ハートの器 | [Nintendo, 神々のトライフォース manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=21), pp. 21, 28, 32 |
 | Mushroom, Magic Powder, Ice Rod, Fire Rod, Magic Cape, Bombos | キノコ、魔法の粉、アイスロッド、ファイアロッド、マジックマント、ボンバー | [Same manual](https://www.nintendo.co.jp/clvs/manuals/ja/pdf/CLV-P-VAAEJ.pdf#page=43), pp. 43, 45–46 |
 | Rupee, Hookshot, Boomerang, Lon Lon Milk, Cucco, Zora | ルピー、フックショット、ブーメラン、ロンロン牛乳、コッコ、ゾーラ | [Nintendo, 時のオカリナ 3D](https://www.nintendo.co.jp/3ds/aqej/heart/) |
 | Kinstone, fusion | しあわせのカケラ、カケラあわせ | [Nintendo, ふしぎのぼうし manual](https://www.nintendo.co.jp/3ds/ambassador/pdf/man_pakj.pdf#page=22), §13 |
+| Mirror Shield, Quiver | ミラーシールド、矢筒 | Zelda Wiki, [Mirror Shield](https://zeldawiki.wiki/wiki/Mirror_Shield) and [Quiver](https://zeldawiki.wiki/wiki/Quiver) |
+| Water Temple | 水の神殿 | [Nintendo, 時のオカリナ 3D](https://www.nintendo.co.jp/3ds/interview/aqej/vol3/index4.html) |
 | Lamp, Wall Master, Sahasrahla | カンテラ、フォールマスター、サハスラーラ | [Zelda Wiki, A Link to the Past names](https://zeldawiki.wiki/wiki/The_Legend_of_Zelda%3A_A_Link_to_the_Past_Translations) |
 | Lanmola, Moldorm (boss) | ラネモーラ、デグテール | [Lanmola](https://zeldawiki.wiki/wiki/Lanmola), [Moldorm](https://zeldawiki.wiki/wiki/Moldorm_%28Boss%29) on Zelda Wiki |
 
