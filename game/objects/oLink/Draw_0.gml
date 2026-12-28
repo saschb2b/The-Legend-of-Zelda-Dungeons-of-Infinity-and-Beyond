@@ -6,6 +6,11 @@ if(global.MosaicDo) exit;
 
 if(HitFlashingStatus) exit;
 
+if(NovaParty_IsOn() && NovaDoes == NovaPartyDoes.Floats){
+	NovaPartyLight_Draw();
+	exit;
+}
+
 //In the HD-2D view the room stays when he dies, and oLinkDeath draws him in it
 if(NovaHD_On() && instance_exists(oLinkDeath)){
 	if(!oLinkDeath.StartFade && oLinkDeath.alarm[0] < 0 && !oLinkDeath.FadeToGame) exit;
@@ -14,6 +19,18 @@ if(NovaHD_On() && instance_exists(oLinkDeath)){
 
 //Between two floors the HD-2D view shows him on a stair
 if(NovaHD_DrawOnStair()) exit;
+
+//In the arcade he rides a cucco
+if(NovaFair_DrawRider()) exit;
+
+//For an eye behind him he shows another side than for the game's own
+var NovaOwn = NovaThird_Turn();
+// The last steps open onto the terrace. The usual exit picture has part of him
+// cut away for a lintel. Use the same whole figure from above, until TurnBack.
+if(is_undefined(NovaOwn) && State == LinkState.Descending && DescendingPhase == 2
+   && NovaHD_On() && global.Level.Index == DungeonLevel.Aghanim2){
+    NovaOwn = NovaThird_TurnOnStairs();
+}
 
 
 //Use surface if descending so we can dim the sprite, something we can't do because of the shader
@@ -28,7 +45,7 @@ Link_PixelRender();
 
 
 if(State != LinkState.Descending && State != LinkState.Falling && !InWater){
-	draw_sprite(sShadow_Large, 0, x, y);
+	draw_sprite(sShadow_Large, 0, x, NovaParty_IsOn() ? y_base ?? y : y); //below him if he flies
 }
 
 //From the front his lantern hangs behind him
@@ -59,7 +76,7 @@ if(State == LinkState.Descending)
 	draw_sprite(sprite_index, image_index, sprite_xoffset, sprite_yoffset);
 else{
 
-	if(!Cape) draw_sprite(sprite_index, image_index, x, y);
+	if(!Cape) NovaDraught_DrawHero();
 
 }
 draw_set_alpha(1);
@@ -138,17 +155,21 @@ if(Facing != UP){
 if(State == LinkState.Descending){
 	//progressively dim the sprite when going down
 	surface_reset_target();
-	if(DescendingPhase == 1) var c = 255 - (image_index * 10);
-	else var c = 80 + (image_index * 10);
+	NovaThird_DrawLantern(NovaOwn, true);
+	var NovaImage = is_undefined(NovaOwn) ? image_index : NovaOwn.image;
+	if(DescendingPhase == 1) var c = 255 - (NovaImage * 10);
+	else var c = 80 + (NovaImage * 10);
 	//For some reason, the surface is pushed 1 pixel when DescendingPhase == 1 && DescendingLocation == BOTTOM, so subtract 1 if that's the case
-	draw_surface_ext(LinkSpr, x - sprite_xoffset, y - sprite_yoffset - (DescendingPhase == 1 && DescendingLocation == BOTTOM ? 1 : 0), 1, 1, 0, make_color_rgb(c, c, c), 1);
+	draw_surface_ext(LinkSpr, x - sprite_xoffset, y - sprite_yoffset - (DescendingPhase == 1 && DescendingLocation == BOTTOM ? 1 : 0) + NovaThird_Sinks(NovaOwn), 1, 1, 0, make_color_rgb(c, c, c), 1);
 	surface_free(LinkSpr);
 	shader_reset();
-	NovaLantern_Draw(false);
+	if(!NovaThird_DrawLantern(NovaOwn, false)) NovaLantern_Draw(false);
 }
 
 
 shader_reset();
+
+NovaThird_TurnBack(NovaOwn);
 
 if(DEBUG){
 

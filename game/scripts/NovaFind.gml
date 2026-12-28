@@ -8,13 +8,13 @@
 
 global.NovaFinds = {};
 
-function NovaFind_Note(text, item_class, item_index) { global.NovaFinds[$ text] = [item_class, item_index]; }
+function NovaFind_Note(text, item_class, item_index) { global.NovaFinds[$ beyond_in_english(text)] = [item_class, item_index]; }
 
 // The picture for a message, or undefined. It stays the same as long as the thing does
 function NovaFind_Of(box, speaker, old) {
     var item = undefined;
     var text = box.Script[# 1, box.ScriptPos];
-    if (is_string(text)) item = global.NovaFinds[$ text];
+    if (is_string(text)) item = global.NovaFinds[$ beyond_in_english(text)];
     if (item == undefined && instance_exists(speaker)) {
         if (speaker.object_index == oPopMachine) item = [ItemClass.Pop, 0];
         else if (speaker.object_index == oShop && instance_exists(oLink.ShopItemLook)) {
@@ -57,14 +57,12 @@ function NovaFind_Draw(find, x, y, alpha, there = true) {
 // after "Info". Answers whether this text is one of these
 function NovaFind_ReadOffer(message, box) {
     if (box.ScriptCode != DBScriptCode.Dialogue_Buy) return false;
-    var text = "";
-    for (var i = 0; i < array_length(box.DialogueArray); i++) text += (i > 0 ? " " : "") + box.DialogueArray[i];
-    var cut = string_pos(": ", text);
-    if (cut == 0) return false;
-    var price = {number: string_digits(string_delete(text, 1, cut)), change: 0};
+    var name = beyond_value(box.NovaMarked, "item");
+    if (name == undefined) return false;
+    var price = {number: string(beyond_value(box.NovaMarked, "count")), change: 0};
     if (instance_exists(message.speaker) && message.speaker.object_index == oShop && instance_exists(oLink.ShopItemLook)) price.change = NovaPrices_Of(oLink.ShopItemLook).change;
     var info = box.Script[# 1, box.Script[# 4, box.ScriptPos]];
-    if (is_method(info)) info = info();
+    info = NovaWords_Plain(is_method(info) ? info() : info);
 
     // In two lines at most: if the glass were higher, Link could stand where it hides him above and below. So it gets wider, and where
     // it cannot, the letters get smaller
@@ -75,7 +73,6 @@ function NovaFind_ReadOffer(message, box) {
         else letters -= 0.03;
         lines = NovaUI_Lines(info, message.line, letters);
     }
-    var name = string_copy(text, 1, cut - 1);
     var size = min(1, (message.line - NovaPrices_Width(price, 1) - 8) / NovaUI_TextWidth(name));
     message.rows = [{runs: NovaUI_SplitRuns(name), width: message.line, size: size, colour: NovaGold, middle: false, line: 0, price: price, shown: 0}];
     for (var i = 0; i < array_length(lines); i++) {
@@ -83,6 +80,6 @@ function NovaFind_ReadOffer(message, box) {
     }
     message.most_rows = array_length(message.rows);
     message.per_page = message.most_rows;
-    message.names = [NovaMessage_NameOf(message.speaker, text)];
+    message.names = [NovaMessage_NameOf(message.speaker, beyond_key(box.NovaMarked))];
     return true;
 }

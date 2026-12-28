@@ -1,4 +1,4 @@
-if(State == ArcadeState.UnUsed) exit;
+if(!NovaPartyScene_DrawsGame()) exit;
 
 
 surface_set_target(GameSurface);

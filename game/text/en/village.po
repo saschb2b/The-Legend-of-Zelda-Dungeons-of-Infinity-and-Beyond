@@ -1,0 +1,567 @@
+# What the people of the village say, and what is written there. A message has three lines of about 30 letters on a page, longer texts have more pages
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
+msgctxt "village.old_lady.wakes"
+msgid "Cough, cough...I don't feel very good. I only wish I knew how my friend Pezo was doing. I haven't seen him in 8 years. He was captured during the rebellion. They would have sent him to jail."
+
+#. Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
+msgctxt "village.old_lady.letter"
+msgid "Oh! You have a *letter* from Pezo?! Thank you very much! Here, take this reward for your troubles, it is all that I own."
+
+#. Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
+msgctxt "village.old_lady.no_letter"
+msgid "If you see him, please tell him that Doris misses him."
+
+#. The first page is what she says. Behind the empty line begins Pezo's letter, which Link reads to her
+msgctxt "village.old_lady.reads"
+msgid ""
+"Cough...Cough...Now please\n"
+"read me his *letter*...\n"
+"\n"
+"'My dearest Doris,\n"
+"I lay here in my cold cell, thinking about you.\n"
+"Jail is lonely at night and my heart aches living without you.\n"
+"Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+"I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
+"\n"
+"I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+"Though distance may keep us apart\n"
+"for the moment, you are embedded deep within my heart.\n"
+"Love always,\n"
+"Pezo.'"
+
+#. Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
+msgctxt "village.old_lady.thanks"
+msgid "Thank you, that is what I needed to hear."
+
+#. Her last words. An empty line begins a new page each time
+msgctxt "village.old_lady.farewell"
+msgid ""
+"Farewell...\n"
+"\n"
+"my...\n"
+"\n"
+"friend..."
+
+#. The man in the village who plays chess
+msgctxt "village.chess.asks"
+msgid "Want to play a game of chess with me?"
+
+#. The guard at the entrance of the village
+msgctxt "village.guard.welcome"
+msgid "Welcome to the Rebel Village! No shenanigans or you'll be sent to the Sarlacc pit."
+
+#. Link looks at a tree with a face
+msgctxt "village.tree.looks"
+msgid "What an unusual looking tree!"
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.wakes"
+msgid "What happened? All I remember is being chased by a wizard. He cornered me, zapped me with his wand, and then I blacked out. And what's this? Looks like I have some sort of *medallion*. I don't remember what it's for, but I'll trade it to you for that bag of magic."
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.asks"
+msgid "Wanna trade your magic bag for my *medallion*?"
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.thanks"
+msgid "Thank you, here is the *medallion*. Hope it brings you luck."
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.refused"
+msgid "Ok, let me know if you change your mind. I need to rest for a bit."
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.rests"
+msgid "I need to rest for a bit."
+
+#. The tree was a man, whom magic powder has turned back
+msgctxt "village.traveller.waits"
+msgid "Bring me the *magic powder* if you wish to trade it for my *medallion*."
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.wakes"
+msgid ""
+"What's all this ruckus!?\n"
+"Can't a dead king get any peace and quiet around here?\n"
+"My *Medallion*!\n"
+"Where on earth did you find it?\n"
+"Some guy stole it from me before\n"
+"I died, so I had my wizard turn\n"
+"him into a tree."
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.asks"
+msgid "Can I have my *medallion*? I'll give you the *key* to my treasure room."
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.thanks"
+msgid "Thank you for my *medallion*"
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.gives"
+msgid "Thank you, I can rest in peace now. Here is the *key* to my treasure! Farewell!"
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.refused"
+msgid "Ok, I understand. Let me know if you change your mind."
+
+#. The ghost of the king, when Link has brought his medallion to his grave
+msgctxt "village.king.waits"
+msgid "Bring me my *medallion* and I will give you the *key* to my treasure room."
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.chain_letter"
+msgid "Broke the chain *letter*"
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.sick"
+msgid "I told you I was sick"
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.heading"
+msgid "[Insert Tombstone Heading]"
+
+#. It stands to the left of the one whose letters say who won in holding his breath. The arrow points there
+msgctxt "village.grave.stupid"
+msgid "I'm with Stupid ->"
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.breath"
+msgid "Winner of breath-holding contest"
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.laughter"
+msgid "Died of laughter"
+
+#. It has to rhyme. Name and work may be others
+msgctxt "village.grave.fred"
+msgid ""
+"Here lies Fred.\n"
+"He used to bake bread.\n"
+"But now he's dead."
+
+#. On a gravestone. Most of them are jokes
+msgctxt "village.grave.king"
+msgid "Here lies the great King of Hyrule"
+
+#. A man in the desert behind the village
+msgctxt "village.treasure_hunter.lens"
+msgid "I'm looking for my contact lens,| let me know if you find it."
+
+#. A man in the desert behind the village
+msgctxt "village.treasure_hunter.rumour"
+msgid "I lost my lens looking for treasure. I heard a rumor there's some hidden in this desert."
+
+#. A woman who walks around
+msgctxt "village.woman.tree"
+msgid "Have you seen the weird tree by the bridge? Rumor has it that it used to be a person."
+
+#. A woman who walks around
+msgctxt "village.woman.magic"
+msgid "I hear only magic can revive him. But I don't believe in such things."
+
+#. At the house of the farmer who has drunk too much
+msgctxt "village.sign.farmer"
+msgid "Please check up on me once in a while."
+
+#. On a sign. A single line stands in the middle of it
+msgctxt "village.sign.gaming"
+msgid ""
+"Gaming Lounge:\n"
+"Nobody under 18 allowed!"
+
+#. The sign with the "instructions" in the library
+msgctxt "village.sign.quiet"
+msgid "Shhh!"
+
+#. Where the village ends and the way down to Lanmola begins
+msgctxt "village.sign.warning"
+msgid ""
+"!Warning!\n"
+"Beyond this point lies great danger! Make sure you equip\n"
+"yourself before proceeding."
+
+#. A boy beside the locked door of the king's treasure room
+msgctxt "village.boy.locked"
+msgid "Before the king died, he hid his fortune behind that locked door. I hear he buried himself with the *key*. I wonder how much treasure is behind there?"
+
+#. A boy beside the locked door of the king's treasure room
+msgctxt "village.boy.found"
+msgid "You found the *key* to the King's treasure! What are you going to spend the money on? I would live in the arcade if I had that kind of money. Don't spend it all in one place!"
+
+#. A boy beside the locked door of the king's treasure room
+msgctxt "village.boy.asks"
+msgid "So how much money was in there?"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.1"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.2"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.3"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.4"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.5"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.6"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.7"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.8"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.9"
+msgid "{text}"
+
+#. He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+msgctxt "village.philosopher.10"
+msgid "{text}"
+
+#. Cowpoke Billy, a boy on crutches in a cowboy hat
+msgctxt "village.billy.name"
+msgid "The name's Cowpoke Billy,| fastest kid in town."
+
+#. Cowpoke Billy, a boy on crutches in a cowboy hat
+msgctxt "village.billy.leg"
+msgid "Well, I used to be fastest. I broke my leg trying to outrun someone."
+
+#. He tries out his sword
+msgctxt "village.swordsman.sword"
+msgid "Check out my new sword,| I bought it at the weapons shop."
+
+#. He tries out his sword
+msgctxt "village.swordsman.frogs"
+msgid "I'm gonna use it to hack frogs by the lake."
+
+#. On a statue of a bird. The English words are from the song "Surfin' Bird" and only in the original game, so here is just {text}. Write what fits a bird that everybody talks about
+msgctxt "village.bird"
+msgid "{text}"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.1"
+msgid "No Loitering!"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.2"
+msgid "Hyrule Arcade will not be responsible if you slip on pizza grease!"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.3"
+msgid "No hogging the machines!"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.4"
+msgid "Rupees that get stuck in the machines are the property of Hyrule Arcade!"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.5"
+msgid "Washrooms are for paying customers only!"
+
+#. The manager of the arcade, who calls out the rules of the house
+msgctxt "village.manager.6"
+msgid "Hyrule Arcade will not be responsible if you become possessed while playing Polybius!"
+
+#. Two kids in the arcade. Polybius is an arcade machine from a legend: it is said to have made people addicted
+msgctxt "village.kid.pitfall"
+msgid "Have you seen the new Pitfall game? The graphics are so realistic!"
+
+#. Two kids in the arcade. Polybius is an arcade machine from a legend: it is said to have made people addicted
+msgctxt "village.kid.polybius"
+msgid "I can't wait to play this game,| it's called Polybius. I hear it's addictive."
+
+#. Two kids in the arcade. Polybius is an arcade machine from a legend: it is said to have made people addicted
+msgctxt "village.kid.waits"
+msgid "This kid's been hogging the machine for hours,| it'll be worth the wait though."
+
+#. The first words of a shopkeeper
+msgctxt "village.shop.foods"
+msgid "Welcome to the Food Mart"
+
+#. The first words of a shopkeeper
+msgctxt "village.shop.weapons"
+msgid "Welcome to Hank's Weapon Shop"
+
+#. Pete talks like a pirate
+msgctxt "village.shop.treasures"
+msgid "Arh matey, welcome to Pete's Treasure Trove!"
+
+#. The first words of a shopkeeper
+msgctxt "village.shop.magic"
+msgid "Welcome to Merv's Magic Shop"
+
+#. He sleeps in the pub
+msgctxt "village.sleeper.sleeps"
+msgid "Zzzz..."
+
+#. He sits at a slot machine in the pub
+msgctxt "village.gambler.1"
+msgid "I'm down *1300 rupees*,| but if I keep playing I'm bound to win it back."
+
+#. He sits at a slot machine in the pub
+msgctxt "village.gambler.2"
+msgid "People don't know but slots is a skill game. If you're an expert like me, you make a lot of money."
+
+#. He sits at a slot machine in the pub
+msgctxt "village.gambler.3"
+msgid "My wife and kids left me,| she said it was either them or the slots. Easiest decision of my life."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.1"
+msgid "If life gives you lemons, add vodka."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.2"
+msgid "Always buy a bigger bottle than you think you'll need. Better to be safe than sober."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.3"
+msgid "Alcohol does not make you fat,| it makes you lean...against tables, walls, floors, and ugly people."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.4"
+msgid "Drinking after work is fine,| but if you really want to enjoy working then drink before work."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.5"
+msgid "The problem with some people is that when they aren't drunk, they're sober."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.6"
+msgid "Everybody's got to believe in something. I believe I'll have another beer."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.7"
+msgid "I cook with wine,| sometimes I even add it to the food."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.8"
+msgid "I drink wine because my doctor said I shouldn't keep things bottled up."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.9"
+msgid "I drink alcohol to drown my problems,| unfortunately my problems are damn good swimmers."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.10"
+msgid "Let's have a beer together,| you can open it and I will drink it."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.11"
+msgid "I only take a drink on two occasions,| when I'm thirsty and when I'm not."
+
+#. He sits in the pub and says one of these after the other, each a joke about drinking
+msgctxt "village.drinker.12"
+msgid "Drunkenness is nothing but voluntary madness."
+
+#. She stands in the pub beside the stranger who talks to her
+msgctxt "village.barmaid.creep"
+msgid "This creep's been bothering me,| can you ask him to leave me alone?"
+
+#. She stands in the pub beside the stranger who talks to her
+msgctxt "village.barmaid.smell"
+msgid "He has B.O. and his breath smells like a septic tank."
+
+#. The stranger beside the barmaid, full of himself. Binaca is a spray for the breath
+msgctxt "village.stranger.1"
+msgid "I'm trying to pick up this chick,| it's going well I think."
+
+#. The stranger beside the barmaid, full of himself. Binaca is a spray for the breath
+msgctxt "village.stranger.2"
+msgid "What do you think of my pick-up line? \"You must be made of cheese, because you're looking Gouda!\" I know, good right? I'm such a stud!"
+
+#. The stranger beside the barmaid, full of himself. Binaca is a spray for the breath
+msgctxt "village.stranger.3"
+msgid "Hey do you have some Binaca?"
+
+#. The bartender. Link is not old enough for his pub
+msgctxt "village.bartender.order"
+msgid "What'll it be, stranger?"
+
+#. The bartender. Link is not old enough for his pub
+msgctxt "village.bartender.young"
+msgid "Hey, aren't you a bit young to be in here?"
+
+#. The bartender. Link is not old enough for his pub
+msgctxt "village.bartender.arcade"
+msgid "There's an arcade next door,| why don't you hang out there instead."
+
+#. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
+msgctxt "village.zelda.meets"
+msgid ""
+"Link! How nice to bump into you!\n"
+"This is my boyfriend, Brad.\n"
+"\n"
+"(Brad) Who's this clown?\n"
+"\n"
+"(Zelda) Oh, he's just...a friend.\n"
+"\n"
+"(Link) Just a friend?!!\n"
+"\n"
+"(Zelda) I told you Link, I moved on.\n"
+"I'm with Brad now.\n"
+"\n"
+"(Brad) You hear that clown?\n"
+"She's with me, now buzz off!\n"
+"\n"
+"So babe, where was I? Oh ya,\n"
+"I was telling you about my pecs.\n"
+"\n"
+"(Zelda) Maybe it's best you leave\n"
+"Link. It was good seeing you."
+
+#. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
+msgctxt "village.zelda.told"
+msgid "I told you Link, I'm with Brad now."
+
+#. A guest in the pub, who warns of the lair of Lanmola
+msgctxt "village.guest.lair"
+msgid "Beware of *Lanmola's Lair* below the village,| many who travelled there never returned."
+
+#. A guest in the pub, who warns of the lair of Lanmola
+msgctxt "village.guest.snakes"
+msgid "They say there's snake creatures as large as...| well... they're big."
+
+#. A guest in the pub, who warns of the lair of Lanmola
+msgctxt "village.guest.shops"
+msgid "If you travel down there, make sure you equip yourself first by visiting our local shops."
+
+#. Zelda's boyfriend, who thinks a lot of himself
+msgctxt "village.brad.buzz_off"
+msgid "Buzz off clown, she's with me!"
+
+#. The shopkeeper with the potions, who misses a magic mushroom
+msgctxt "village.potions.waits"
+msgid "I'm making a potion that cures baldness,| all I'm missing is a *magic mushroom*."
+
+#. The shopkeeper with the potions, who misses a magic mushroom
+msgctxt "village.potions.asks"
+msgid "Oh you have a *mushroom*, I need it to finish my potion, can I have it?"
+
+#. The shopkeeper with the potions, who misses a magic mushroom
+msgctxt "village.potions.thanks"
+msgid "Thank you for the *mushroom*"
+
+#. The shopkeeper with the potions, who misses a magic mushroom
+msgctxt "village.potions.gives"
+msgid "Thank you, here's a bag of *magic powder* in exchange. Sprinkle it on stuff, maybe something will happen."
+
+#. He misses a book, and gives a mirror for it
+msgctxt "village.librarian.welcome"
+msgid "Welcome to the library,| instructions are located on the sign."
+
+#. He misses a book, and gives a mirror for it
+msgctxt "village.librarian.gives"
+msgid "Oh! Where did you find this book? It was missing for some time. Thanks for returning it, here's an item from our lost & found."
+
+#. He misses a book, and gives a mirror for it
+msgctxt "village.librarian.thanks"
+msgid "Thank you for delivering the book."
+
+#. A book that lies open
+msgctxt "village.book.gems"
+msgid ""
+"Book of *Gems*\n"
+"\n"
+"There are 10 known gem types, here's a list ordered from least valuable to most valuable:\n"
+"Quartz (Pink)\n"
+"Topaz (Orange)\n"
+"Turquoise (Cyan)\n"
+"Citrine (Yellow)\n"
+"Amethyst (Purple)\n"
+"Jade (Green)\n"
+"Diamond (Silver)\n"
+"Ruby (Red)\n"
+"Sapphire (Blue)\n"
+"Opal (Black)\n"
+"Find one of Zora's ponds to\n"
+"trade *gems* for items."
+
+#. A book that lies open
+msgctxt "village.book.codex"
+msgid ""
+"Codex Seraphinianus\n"
+"\n"
+"What a strange-looking book!"
+
+#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+msgctxt "village.elder.gives"
+msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+
+#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+msgctxt "village.elder.pond"
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
+
+#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+msgctxt "village.elder.luck"
+msgid "Good luck to you Link."
+
+#. She misses her mirror, and gives a mushroom for it
+msgctxt "village.lady.waits"
+msgid "I lost my *mirror*,| please bring it to me if you ever find it."
+
+#. She misses her mirror, and gives a mushroom for it
+msgctxt "village.lady.asks"
+msgid "My *mirror*! It was at the library? Can I have it back?"
+
+#. She misses her mirror, and gives a mushroom for it
+msgctxt "village.lady.thanks"
+msgid "Thank you for finding my *mirror*."
+
+#. She misses her mirror, and gives a mushroom for it
+msgctxt "village.lady.gives"
+msgid "Thank you, here's a *mushroom* from my garden, it has magical properties."
+
+#. Two people say this when Link has said no to a trade: the lady who misses her mirror and the shopkeeper with the potions
+msgctxt "village.refused"
+msgid "Ok, let me know if you change your mind."
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.1"
+msgid "ugh...where am I?"
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.2"
+msgid "Can you make the room stop spinning?"
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.3"
+msgid "Is Josie still here? I told her I loved her. Or was her name Fiona?"
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.4"
+msgid "I need a drink."
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.5"
+msgid "I'm all wet and smelly. I think I peed myself."
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.6"
+msgid "Do you mind emptying my barf bowl? I might need it soon."
+
+#. He lies in his house and has drunk too much
+msgctxt "village.farmer.7"
+msgid "I'm lonely, hold me."

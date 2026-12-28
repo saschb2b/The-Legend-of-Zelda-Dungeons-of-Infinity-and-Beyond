@@ -12,7 +12,7 @@ for(var ObjTypeIndex = 0; ObjTypeIndex < ObjTypes; ObjTypeIndex++){
 			other.ObjectCount++;
 			ds_grid_resize(other.ObjGrid, 2, other.ObjectCount);
 			ds_grid_add(other.ObjGrid, 0, other.ObjectCount-1, self);
-			ds_grid_add(other.ObjGrid, 1, other.ObjectCount-1, variable_instance_exists(self, "y_base") ? y_base : y);
+			ds_grid_add(other.ObjGrid, 1, other.ObjectCount-1, variable_instance_exists(self, "y_base") ? y_base ?? y : y);
 
 		}
 

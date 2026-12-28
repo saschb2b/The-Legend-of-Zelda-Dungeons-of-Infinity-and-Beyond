@@ -34,28 +34,14 @@ if(ScriptNext){
 			case DBScriptCode.Dialogue_NoSound:
 			case DBScriptCode.Dialogue:
 
-				var DialogueStr = is_method(Script[# 1, ScriptPos]) ? Script[# 1, ScriptPos]() : Script[# 1, ScriptPos];
-
-				//if dialogue string has "\\" in it, then use SplitStrToArray which splits the lines at every \\.
-				//Otherwise use SplitSentenceToArray which splits it automatically based on the width of the container
-				//^ splits only the first line, then the rest gets split using SplitSentenceToArray.
-
-				if(string_count("\\", DialogueStr) > 0){
-					DialogueArray = SplitStrToArray(DialogueStr, "\\");
-				}else if(string_count("^", DialogueStr) > 0){
-					Title = SplitStrToArray(DialogueStr, "^");
-					DialogueArray = NovaMessage_BreakLines(Title[1], global.Font_Blue, SurfaceW, 2);
-					array_insert(DialogueArray, 0, Title[0]);
-				}else DialogueArray = NovaMessage_BreakLines(DialogueStr, global.Font_Blue, SurfaceW);
-
-				NovaTitle = string_count("\\", DialogueStr) == 0 && string_count("^", DialogueStr) > 0;
-				var _Asks = ScriptCode != DBScriptCode.Dialogue && ScriptCode != DBScriptCode.Dialogue_NoSound;
-				NovaMessage_KeepTogether(DialogueArray, _Asks);
+				//as the translators have written it, with marks for what stands out (NovaWords.gml)
+				NovaMarked = is_method(Script[# 1, ScriptPos]) ? Script[# 1, ScriptPos]() : Script[# 1, ScriptPos];
+				NovaMessage_Break(); //gives DialogueArray, the lines of it
 				LinesLeft = array_length(DialogueArray);
 				SurfaceH = 0;
 				SurfaceY = 0;
 				SurfaceShiftDelay = 4;
-				if(_Asks) InputChoice = NovaMessage_FirstAnswer(id);
+				if(array_length(NovaAnswer_Words(ScriptCode)) > 0) InputChoice = NovaMessage_FirstAnswer(id);
 				if(ScriptCode == DBScriptCode.Dialogue_Buy) NovaOffers = true;
 				Status = DialogueBoxStatus.InitFirstLines;
 				break;

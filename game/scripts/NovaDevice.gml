@@ -9,7 +9,7 @@
 function NovaDevice_ShowPlace() {
     if (!is_struct(global.Level) || NovaBench_Runs()) return;
     var index = global.Level.Index;
-    beyond_place((index > 0 ? "Floor " + string(index) + ", " : "") + NovaFloor_Name(index), true);
+    beyond_place((index > 0 ? "Floor " + string(index) + ", " : "") + beyond_in_english(NovaFloor_Name(index)), true); // for the log
 }
 
 // A line for what it is and one for how it runs. What belongs together never breaks, so a long name may bring a third one
@@ -48,7 +48,7 @@ function NovaDevice_Copy(state) {
     var device = beyond_device();
     if (!device.copies) return;
     var copied = beyond_copy_device();
-    NovaRemap_Notice(state, !copied ? "Nothing could be copied." : (device.log_before ? "Copied, with the log of the last start." : "Copied, for a message to us."));
+    NovaRemap_Notice(state, !copied ? Say("options.device.notice.failed") : (device.log_before ? Say("options.device.notice.with_log") : Say("options.device.notice.copied")));
     audio_play_sound(copied ? Sound_TextDone : Sound_Error, 1, false);
 }
 

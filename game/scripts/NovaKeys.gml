@@ -39,6 +39,7 @@ function NovaKeys_Named(verb) {
 
 // In every step, before the input library looks at the keys
 function NovaKeys_Step() {
+    NovaPartyWire_Listen();
     if (!keyboard_check(vk_anykey) || global.NovaRemapping || input_profile_get() != "keyboard") return;
     if (keyboard_check(vk_space) && NovaKeys_SpaceActs()) {
         input_verb_set("action", 1);

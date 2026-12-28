@@ -64,18 +64,18 @@ function NovaChess_View(more) {
 
 // Who plays against Link, and one sentence below the other
 function NovaChess_DrawOpponent(top, more) {
-    var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|"), count = array_length(sentences);
+    var sentences = string_split(StockfishStr, "\n"), count = array_length(sentences), below = top + 64;
     if (more > 0) {
         NovaUI_Panel(25, more + 196, 212, 54);
         NovaStage_Shade(57, more + 244, 46, 0.7, 0.3);
         NovaUI_Icon(sChess_AI_Icon, 0, 57 - 24, more + 198, 48);
-        for (var i = 0; i < count; i++) NovaUI_Text(92, more + 215 + (i - (count - 1) / 2) * 16, sentences[i], 0.95, NovaCream);
+        for (var i = 0; i < count; i++) NovaUI_Text(92, more + 215 + (i - (count - 1) / 2) * 16, sentences[i], NovaUI_Fitting(sentences[i], 138, 0.95), NovaCream);
         return;
     }
     NovaUI_Panel(288, top - 4, 98, 118);
     NovaStage_Shade(337, top + 52, 46, 0.7, 0.3);
     NovaUI_Icon(sChess_AI_Icon, 0, 337 - 24, top + 6, 48);
-    for (var i = 0; i < count; i++) NovaUI_Paragraph(296, top + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+    for (var i = 0; i < count; i++) below += max(16, NovaUI_Paragraph(296, below, sentences[i], 82, 0.95, NovaCream, 0.5));
 }
 
 function NovaChess_DrawOver() {
@@ -92,8 +92,8 @@ function NovaChess_DrawOver() {
     if (instance_exists(oDialogueBox)) NovaMenu_Dim(0.5);
     else {
         var over = Status == ChessStatus.GameOver;
-        var prompts = [{binding: NovaBinding("item"), label: over ? "Again" : "Resign"}];
-        if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? "Move" : "Select", reserve: "Select", verb: "action"});
+        var prompts = [{binding: NovaBinding("item"), label: over ? Say("arcade.chess.do.again") : Say("arcade.chess.do.resign")}];
+        if (!over) array_push(prompts, {binding: NovaBinding("action"), label: array_length(piece_selected) > 0 ? Say("arcade.chess.do.move") : Say("arcade.chess.do.select"), reserve: Say("arcade.chess.do.select"), verb: "action"});
         // Beside the board there is only room for one in a row
         var place = NovaMenu_Layout(), apart = max((NovaHintHeight + 4) * NovaHint_Pixels() / pixels, NovaMenu_Finger());
         if (more > 0) NovaHint_DrawStrip(prompts, place.hints_right, place.hints_y, 130, 1, true);

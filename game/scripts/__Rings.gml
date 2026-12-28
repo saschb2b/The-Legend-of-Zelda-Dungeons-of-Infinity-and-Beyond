@@ -1,8 +1,5 @@
 enum Ring{Health, Rupees, Bombs, Arrows}
-global.RingNames = [ "Health",   //red
-					 "Rupees",   //green
-					 "Bombs",	//blue
-					 "Arrows"]	//yellow
+// Red, green, blue, yellow
 #macro Rings 4
 
 #macro Ring_HealthAmount 1

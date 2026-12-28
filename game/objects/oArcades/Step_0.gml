@@ -5,7 +5,7 @@ if(!GameAllowed && !LinkInFront) GameAllowed = true; //To make sure Link steps a
 switch(State){
 
 	case ArcadeState.UnUsed:
-		if(LinkInFront && GameAllowed){
+		if(LinkInFront && GameAllowed && NovaPartyScene_IsFree(id)){
 			global.ArcadeVP_Show = true;
 			State = ArcadeState.Reset;
 		}

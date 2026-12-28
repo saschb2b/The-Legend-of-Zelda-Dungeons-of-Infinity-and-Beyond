@@ -10,3 +10,7 @@ NearTop = -infinity;
 NearRight = infinity;
 NearEnd = infinity;
 Under = -1; // the plate on which the hero stands
+Strikes = false; // whether somebody plays at the tower,
+Puck = 0;        // how high its puck is,
+Cheer = 0;       // for how many steps they clap because its bell has rung,
+Rides = false;   // and whether somebody rides the cucco (NovaArcadeFair.gml)

@@ -15,14 +15,16 @@ if(Close){
 
 if(QuitTo > 0) exit;
 
+var _Count = array_length(NovaSaved_Answers());
+if(SelectorPos >= _Count) SelectorPos = 0; // the friend arrived while Quit was chosen
 if(input_check_pressed("up")){
 	SelectorPos--;
-	if(SelectorPos < 0) SelectorPos = MenuItems - 1;
+	if(SelectorPos < 0) SelectorPos = _Count - 1;
 	audio_play_sound(Sound_Text, 1, false);
 }
 if(input_check_pressed("down")){
 	SelectorPos++;
-	if(SelectorPos >= MenuItems) SelectorPos = 0;
+	if(SelectorPos >= _Count) SelectorPos = 0;
 	audio_play_sound(Sound_Text, 1, false);
 }
 
@@ -34,7 +36,7 @@ if(NovaBackPressed()){
 
 if(NovaConfirmPressed()){
 
-	switch(Trouble == "" ? SelectorPos : SelectorPos - 1){
+	switch(NovaSaved_OffersAgain() ? SelectorPos - 1 : SelectorPos){
 
 		case -1:
 			NovaSaved_TryAgain();

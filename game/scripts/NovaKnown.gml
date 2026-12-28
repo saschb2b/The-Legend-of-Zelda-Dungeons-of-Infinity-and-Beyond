@@ -5,7 +5,7 @@
 
 #macro NovaKnownUses 2     // of a button until it is known
 #macro NovaKnownSeen 18000 // steps in the corner that teach as much as one use, five minutes. Who never wants it isn't shown it for ever
-#macro NovaKnownLook 42    // steps that he stands still until the word at a thing comes
+#macro NovaKnownLook 90    // steps that he stands still until the word at a thing comes
 #macro NovaKnownRest 240   // and until all hints do
 #macro NovaKnownNews 480   // steps that "Status" stays when it has something new to show
 #macro NovaKnownItem 240   // and the button of the item in hand when that is another one
@@ -29,7 +29,7 @@ function NovaKnown_Key(word, verb) { return word + (NovaTouch_There() ? " on gla
 
 // Of oLink, right before Interact() does it. A finger on the sign itself has not found the button, and the sign stays for it
 function NovaKnown_CountAction() {
-    var word = Interact(true) ?? "";
+    var word = beyond_in_english(Interact(true) ?? ""); // this is kept beside the saves, so it never is the word of another language
     if (word != "" && !NovaTouch_IsOnSign()) NovaKnown_Count(word, "action");
 }
 
@@ -50,7 +50,7 @@ function NovaKnown_Uses() {
 // Whenever something is written about the players anyway
 function NovaKnown_Keep() {
     var known = global.NovaKnown;
-    if (!known.changed) return;
+    if (!known.changed || beyond_party_now() > 0) return; // whoever plays along keeps nothing
     known.changed = false;
     ini_open("nova-menu.ini");
     ini_write_string("Known", NovaPlayed_Key(known.player), NovaKnown_Text(known.uses));
@@ -92,7 +92,7 @@ function NovaKnown_New() {
 // Once in a step, after NovaContextUpdate
 function NovaKnown_Step() {
     if (!instance_exists(oLink) || !instance_exists(oHUD)) return;
-    var known = Known, plays = !NovaContextBlocked(), open = global.Users[global.UserIndex].Prefs[Pref.HUD];
+    var known = Known, plays = !NovaContextBlocked(), open = NovaSides_AreOpen();
     if (plays) NovaKnown_LookForNews(known, open);
     // Who has just opened or closed the panels isn't looking for their button
     var calm = plays && open == known.open && !NovaStatusCovers() && (oLink.State == LinkState.Standing || oLink.State == LinkState.Walking || oLink.State == LinkState.Pushing);
@@ -105,7 +105,8 @@ function NovaKnown_Step() {
     var can_press = NovaHint_CanPress(NovaBinding("hud"));
     known.corner = NovaKnown_Move(known.corner, can_press && (rests || (!open && NovaKnown_NeedsStatus(known, plays))), 30);
     known.time = known.corner > 0 ? known.time + 1 : 0;
-    known.item_button = NovaKnown_Move(known.item_button, rests || known.item_news > 0 || !NovaKnown_Is("ITEM", "item"), 30);
+    // The button on the glass that shows the thing itself needs no letter beside that
+    known.item_button = NovaKnown_Move(known.item_button, !NovaTouch_ShowsThing() && (rests || known.item_news > 0 || !NovaKnown_Is("ITEM", "item")), 30);
     var word = NovaContext.label;
     if (word != "") {
         // "Carrot|20|0" is a price, and nobody knows that by heart

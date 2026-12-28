@@ -7,8 +7,14 @@ function NovaHD_On(){ return false; }
 //Whether the view gives threads in a carpet light of their own
 function NovaHD_Shines(){ return false; }
 
-//Where the picture shows a point of the room, in pixels of the game
-function NovaHD_Point(X, Y){ return [X - oCamera.X, Y - oCamera.Y]; }
+//Whether the view can also be seen from behind Link on this device
+function NovaHD_Follows(){ return false; }
+
+//Whether that would be less than 60 pictures a second in the second lowest quality, as far as this device has been measured
+function NovaHD_Strains(){ return 0; }
+
+//Where the picture shows a point of the room, in pixels of the game, and how large something is there
+function NovaHD_Point(X, Y){ return [X - oCamera.X, Y - oCamera.Y, 1]; }
 
 //Moves Link in a screen effect to where the view shows him
 function NovaHD_Follow(X, Y){ return matrix_build_identity(); }
@@ -28,6 +34,32 @@ function NovaHD_Beside(X, Y){ return [X, Y]; }
 //What has come over the forest since the last step of the fireworks at New Year: the number of a sound, how loud and how high it is, or undefined. `Time` is
 //the clock of the title's place, undefined in the game
 function NovaHD_Heard(Time){ return undefined; }
+
+//Whether a piece of something broken has met the floor in this step: the number of a sound, how loud and how high it is, or undefined
+function NovaHD_Lands(){ return undefined; }
+
+//From which side the eye sees somebody at a place of the room who calls this: 0 from the south, as the game draws everybody, 1 from the west, 2 from the
+//north, 3 from the east
+function NovaHD_Quarter(X, Y){ return 0; }
+
+//How far the eye behind Link should turn to the right to see him better, or to the left below 0, in degrees: something hides him from there, or will soon do so
+function NovaHD_Dodge(){ return 0; }
+
+//Whether a wall of the room or a house stands between the eye behind Link and what is at a place. The game's own eye looks over all of them
+function NovaHD_Hides(X, Y){ return false; }
+
+//How much one sees of a place on the floor, from 0 to 1: in a dark room only what a light reaches
+function NovaHD_Shown(X, Y){ return 1; }
+
+//Something comes at Link from there, and is so near by now, from 0 to 1. If the eye behind him does not see it, its shadow falls into the picture on that side, or
+//its light if it burns
+function NovaHD_Strikes(Whose, X, Y, Near, Burns){}
+
+//How hard one hears it rain where Link is, from 0 to 1. The first night has rain of its own, and this is that of the village (NovaShower.gml)
+function NovaHD_Rain(){ return 0; }
+
+//Whether the water of the storm begins to come down into the sewers just now, or undefined where nobody hears it: on every other floor, and beside a boss
+function NovaHD_Roars(){ return undefined; }
 
 //How far Link has walked on the stair between two floors, which only the view shows. Below 0 if it leads down to the left, 0 if he is not there
 function NovaHD_Stair(){ return 0; }
@@ -64,10 +96,11 @@ function NovaHD_Fit(Surface){}
 function NovaHD_DrawOnStair(){
 	var Walked = NovaHD_Stair();
 	if(Walked == 0) return false;
+	var Picture = floor(abs(Walked) / 3.6) + 3 * beyond_party_now(); //two of them don't walk in step
 	Link_PixelRender();
-	draw_sprite(Walked > 0 ? global.LinkSpr_Walk_Right : global.LinkSpr_Walk_Left, abs(Walked) / 3.6, x, y);
+	draw_sprite(Walked > 0 ? global.LinkSpr_Walk_Right : global.LinkSpr_Walk_Left, Picture, x, y);
 	shader_reset();
-	NovaLantern_Draw(false, LinkState.Walking, Walked > 0 ? RIGHT : LEFT, floor(abs(Walked) / 3.6));
+	NovaLantern_Draw(false, LinkState.Walking, Walked > 0 ? RIGHT : LEFT, Picture);
 	return true;
 }
 
@@ -92,7 +125,7 @@ function NovaHD_DrawInMosaic(){
 	NovaLantern_Draw(true);
 	if(HasSword && Facing == UP) draw_sprite(Sword, Image, x, y - 16);
 	if(HasShield && Facing == UP) draw_sprite(ShieldSprite[ShieldIndex][UP], 0, ShieldX, ShieldY);
-	if(IsShock) PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0), image_index > 1, KB_In);
+	if(IsShock) PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, NovaPartyLook_Column(), image_index > 1, KB_In);
 	else Link_PixelRender();
 	draw_sprite(sprite_index, image_index, x, y);
 	shader_reset();

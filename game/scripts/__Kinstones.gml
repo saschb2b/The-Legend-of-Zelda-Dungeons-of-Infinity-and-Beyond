@@ -1,12 +1,7 @@
 enum KinstoneState{Idle, DBStarted, Fuse, FuseMerge, TreasureDrop, TreasurePoof, FuseDone, TreasureLight}
 
 enum KinstoneColor{Green, Blue, Red, Gold};
-global.KinstoneColorNames[KinstoneColor.Green] = "Green";
-global.KinstoneColorNames[KinstoneColor.Blue] = "Blue";
-global.KinstoneColorNames[KinstoneColor.Red] = "Red";
-global.KinstoneColorNames[KinstoneColor.Gold] = "Gold";
-
-global.KinstoneSignText = "Bring me the other half of this kinstone piece and I shall grant you a reward.";
+global.KinstoneSignText = Say("dungeon.kinstone.sign");
 
 function KinstoneMain_SetIndex(_Index){
 

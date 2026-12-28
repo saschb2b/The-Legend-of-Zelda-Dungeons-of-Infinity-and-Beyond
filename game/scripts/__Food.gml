@@ -5,26 +5,7 @@ enum Food{Cherries, Blueberries, Strawberry, Kiwi, Candy, Lollypop, Mushroom, Ap
 		  Sandwich, Broth, Soup, Salad, Ramen, Chili, Pizza, HeroSandwich,
 		  Burger, Spaghetti, Ham, CakePink, CakeBrown, Chicken, GoldenEgg}
 
-global.FoodNames = ["Cherries", "Blueberries", "Strawberry", "Kiwi", "Candy", "Lollypop", "Mushroom", "Apple", "Orange", "Pear", "Banana",
-					"Carrot", "Potato", "Avocado", "Corn", "Watermelon", "Bananas", "Nuts", "Egg", "Cookie", "Milk",
-					"Chocolate Milk", "Muffin", "Croissant", "Cheese", "Drumstick", "Pink Donut", "Chocolate Donut", "Popsicle", "Ice Cream Bar",
-					"Energy Bar", "Lemon Tart", "Strawberry Cake Slice", "Chocolate Cake Slice", "Bacon & Eggs", "Sushi", "Fish",
-					"Sandwich", "Broth", "Tomato Soup", "Salad", "Ramen", "Chili", "Pizza", "Hero Sandwich",
-					"Burger", "Spaghetti", "Ham", "Strawberry Cake", "Chocolate Cake", "Chicken", "Golden Egg"];
-
-global.FoodNames_Plural =	["Cherries", "Blueberries", "Strawberries", "Kiwis", "Candies", "Lollypops", "Mushrooms", "Apples", "Oranges", "Pears", "Bananas",
-							"Carrots", "Potatoes", "Avocados", "Corns", "Watermelons", "Bananas", "Nuts", "Eggs", "Cookies", "Milks",
-							"Chocolate Milks", "Muffins", "Croissants", "Cheeses", "Drumsticks", "Pink Donuts", "Chocolate Donuts", "Popsicles", "Ice Cream Bars",
-							"Energy Bars", "Lemon Tarts", "Strawberry Cake Slices", "Chocolate Cake Slices", "Bacon & Eggs", "Sushi", "Fish",
-							"Sandwiches", "Broths", "Tomato Soups", "Salads", "Ramen", "Chili", "Pizzas", "Hero Sandwiches",
-							"Burgers", "Spaghetti", "Hams", "Strawberry Cakes", "Chocolate Cakes", "Chickens", "Golden Eggs"];
-
-global.PopNames = ["Popsi", "Kitty Cola", "Gator Gush", "Grape Rush", "Alien NRG", "Mangoba", "Pinky Drinky",
-					"Blue Goo", "Power Thirst", "Crantastic", "Omega Juice", "Berry Blast", "Brute Beer",
-					"Orange Burst", "Tropic Sip", "Creamy Crush", "Dr.Drank", "Island Fizz", "Melon Slurp",
-					"Bug Chug", "Kwench", "Burple", "Brite", "Quick Buzz", "Buzz Ale", "Korok Delight", "Minish Mix"];
-
-global.PopFlavors = array_length(global.PopNames);
+global.PopFlavors = 27; // items.pop.* in game/text
 
 
 #macro PopHearts 3

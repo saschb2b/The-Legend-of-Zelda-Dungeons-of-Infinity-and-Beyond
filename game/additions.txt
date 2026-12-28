@@ -330,35 +330,35 @@ sprite sFont_Black
   origin 0 0
   box 0 0 15 15
   speed 0
-  pictures 110 pictures/sFont_Black.png
+  pictures 336 pictures/sFont_Black.png
 
 sprite sFont_Blue
   size 16 16
   origin 0 0
   box 0 0 15 15
   speed 0
-  pictures 110 pictures/sFont_Blue.png
+  pictures 336 pictures/sFont_Blue.png
 
 sprite sFont_Green
   size 16 16
   origin 0 0
   box 0 0 15 15
   speed 0
-  pictures 110 pictures/sFont_Green.png
+  pictures 336 pictures/sFont_Green.png
 
 sprite sFont_Grey
   size 16 16
   origin 0 0
   box 0 0 15 15
   speed 0
-  pictures 110 pictures/sFont_Grey.png
+  pictures 336 pictures/sFont_Grey.png
 
 sprite sFont_Small
   size 5 5
   origin 0 0
   box 0 0 4 4
   speed 0
-  pictures 57 pictures/sFont_Small.png
+  pictures 110 pictures/sFont_Small.png
 
 sprite sHUD_Window_Inventory_Pal
   size 6 3
@@ -573,6 +573,33 @@ sound Sound_NovaFirework_Crackle
   volume 0.3
   group audiogroup_SFX
 
+# engine/tools/shard_sounds.py makes these.
+sound Sound_NovaShard1
+  file sounds/Sound_NovaShard1.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaShard2
+  file sounds/Sound_NovaShard2.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaShard3
+  file sounds/Sound_NovaShard3.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaShard4
+  file sounds/Sound_NovaShard4.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+# engine/tools/sewer_sounds.py makes this.
+sound Sound_NovaStormDrain
+  file sounds/Sound_NovaStormDrain.ogg
+  volume 0.25
+  group audiogroup_SFX
+
 # engine/tools/knock_sounds.py makes these.
 sound Sound_NovaKnock1
   file sounds/Sound_NovaKnock1.ogg
@@ -602,6 +629,113 @@ sound Sound_NovaKnock_Hollow2
 sound Sound_NovaKnock_Hollow3
   file sounds/Sound_NovaKnock_Hollow3.ogg
   volume 0.6
+  group audiogroup_SFX
+
+# engine/tools/arcade_sounds.py makes these.
+sound Sound_NovaFair_Bell
+  file sounds/Sound_NovaFair_Bell.ogg
+  volume 0.8
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Blow
+  file sounds/Sound_NovaFair_Blow.ogg
+  volume 0.7
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Tick
+  file sounds/Sound_NovaFair_Tick.ogg
+  volume 0.5
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Note
+  file sounds/Sound_NovaFair_Note.ogg
+  volume 0.5
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Landing
+  file sounds/Sound_NovaFair_Landing.ogg
+  volume 0.5
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Clap
+  file sounds/Sound_NovaFair_Clap.ogg
+  volume 0.5
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Creak
+  file sounds/Sound_NovaFair_Creak.ogg
+  volume 0.35
+  group audiogroup_SFX
+
+sound Sound_NovaFair_Song
+  file sounds/Sound_NovaFair_Song.ogg
+  volume 0.8
+  group audiogroup_SFX
+
+# engine/tools/draught_sounds.py makes these.
+sound Sound_NovaWater
+  file sounds/Sound_NovaWater.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaWater_Notes
+  file sounds/Sound_NovaWater_Notes.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaWater_Drops
+  file sounds/Sound_NovaWater_Drops.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaParty
+  file sounds/Sound_NovaParty.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaSleep_Stone
+  file sounds/Sound_NovaSleep_Stone.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaSleep_Sand
+  file sounds/Sound_NovaSleep_Sand.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaSleep_Breath
+  file sounds/Sound_NovaSleep_Breath.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaStep
+  file sounds/Sound_NovaStep.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaPatter
+  file sounds/Sound_NovaPatter.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaPlop
+  file sounds/Sound_NovaPlop.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaSlither
+  file sounds/Sound_NovaSlither.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaFlutter
+  file sounds/Sound_NovaFlutter.ogg
+  volume 0.9
+  group audiogroup_SFX
+
+sound Sound_NovaGlint
+  file sounds/Sound_NovaGlint.ogg
+  volume 0.9
   group audiogroup_SFX
 
 sprite sNovaButtons
@@ -704,20 +838,27 @@ sprite sNovaButtons
   picture 92 buttons/playstation_button_square_outline.png
   picture 93 buttons/playstation_button_triangle_outline.png
 
-# The interface over the HD-2D view: tools/interface.py makes these pictures, scripts/NovaUI.gml draws with them
+# The interface over the HD-2D view: tools/letters.py and tools/interface.py make these pictures, scripts/NovaUI.gml draws with them
 sprite sNovaLetters
   size 20 20
   origin 0 0
   box 0 0 19 19
   apart
-  pictures 110 pictures/sNovaLetters.png
+  pictures 336 pictures/sNovaLetters.png
 
 sprite sNovaSerif
   size 78 74
   origin 0 0
   box 0 0 77 73
   apart
-  pictures 78 pictures/sNovaSerif.png
+  pictures 149 pictures/sNovaSerif.png
+
+sprite sNovaSans
+  size 78 74
+  origin 0 0
+  box 0 0 77 73
+  apart
+  pictures 155 pictures/sNovaSans.png
 
 # Signs and gravestones are read from one of these: tools/written_pictures.py paints them, scripts/NovaWritten.gml draws with them
 sprite sNovaWritten
@@ -903,11 +1044,127 @@ sprite sNovaArcade_Post_Light
   box 0 0 13 27
   pictures 8 pictures/sNovaArcade_Post_Light.png
 
+# The tower with a bell and the cucco to ride: tools/arcade_fair.py paints them, scripts/NovaArcadeFair.gml has their rules
+sprite sNovaFair_Tower
+  size 44 94
+  origin 22 94
+  box 0 0 43 93
+  pictures 1 pictures/sNovaFair_Tower.png
+
+sprite sNovaFair_Field
+  size 44 11
+  origin 0 0
+  box 0 0 43 10
+  speed 0
+  pictures 4 pictures/sNovaFair_Field.png
+
+sprite sNovaFair_Lamp
+  size 4 2
+  origin 0 0
+  box 0 0 3 1
+  speed 0
+  pictures 10 pictures/sNovaFair_Lamp.png
+
+sprite sNovaFair_Letters
+  size 5 5
+  origin 0 0
+  box 0 0 4 4
+  speed 0
+  pictures 32 pictures/sNovaFair_Letters.png
+
+sprite sNovaFair_Puck
+  size 8 6
+  origin 4 6
+  box 0 0 7 5
+  pictures 1 pictures/sNovaFair_Puck.png
+
+sprite sNovaFair_Board
+  size 136 28
+  origin 0 0
+  box 0 0 135 27
+  pictures 1 pictures/sNovaFair_Board.png
+
+sprite sNovaFair_Shining
+  size 20 20
+  origin 0 0
+  box 0 0 19 19
+  speed 0
+  pictures 32 pictures/sNovaFair_Shining.png
+
+sprite sNovaFair_Bell
+  size 16 11
+  origin 8 11
+  box 0 0 15 10
+  speed 0
+  pictures 8 pictures/sNovaFair_Bell.png
+
+sprite sNovaFair_Shine
+  size 44 24
+  origin 0 0
+  box 0 0 43 23
+  speed 0
+  pictures 2 pictures/sNovaFair_Shine.png
+
+sprite sNovaFair_Star
+  size 17 11
+  origin 8 6
+  box 0 0 16 10
+  speed 0
+  pictures 3 pictures/sNovaFair_Star.png
+
+sprite sNovaFair_Tray
+  size 48 52
+  origin 24 52
+  box 0 0 47 51
+  pictures 1 pictures/sNovaFair_Tray.png
+
+sprite sNovaFair_Paints
+  size 24 2
+  origin 0 0
+  box 0 0 23 1
+  speed 0
+  pictures 4 pictures/sNovaFair_Paints.png
+
+sprite sNovaFair_Ride
+  size 44 42
+  origin 22 42
+  box 0 0 43 41
+  speed 0
+  pictures 7 pictures/sNovaFair_Ride.png
+
+sprite sNovaFair_Wing
+  size 44 45
+  origin 22 45
+  box 0 0 43 44
+  speed 0
+  pictures 7 pictures/sNovaFair_Wing.png
+
+sprite sNovaFair_Bulb
+  size 2 2
+  origin 0 0
+  box 0 0 1 1
+  speed 0
+  pictures 6 pictures/sNovaFair_Bulb.png
+
+sprite sNovaFair_Feather
+  size 7 6
+  origin 3 5
+  box 0 0 6 5
+  speed 0
+  pictures 12 pictures/sNovaFair_Feather.png
+
+sprite sNovaFair_Hands
+  size 15 9
+  origin 7 6
+  box 0 0 14 8
+  speed 0
+  pictures 6 pictures/sNovaFair_Hands.png
+
 # The clothes of the guests, as palettes: tools/arcade_people.py
 sprite sNovaArcade_Dress
-  size 16 32
+  size 19 32
   origin 0 0
-  box 0 0 15 31
+  box 0 0 18 31
   picture 0 pictures/sNovaArcade_Dress.png
 
 sprite sNovaArcade_Dress_Players
@@ -1220,6 +1477,26 @@ object oNovaArcadePerson
   sprite sVillager_Woman_Down
   parent oNovaArcade
 
+object oNovaFairTower
+  sprite sNovaFair_Tower
+  parent oNovaArcade
+
+object oNovaFairCucco
+  sprite sNovaFair_Ride
+  parent oNovaArcade
+
+object oNovaFairPart
+  sprite sNovaFair_Puck
+  parent oNovaArcade
+
+object oNovaFairStar
+  sprite sNovaFair_Star
+  parent oNovaArcade
+
+object oNovaFairFeather
+  sprite sNovaFair_Feather
+  parent oNovaArcade
+
 object oNovaArcadeFloor
 
 object oNovaArcadeWalls
@@ -1237,6 +1514,9 @@ object oNovaArcadePorch
 object oNovaKnock
   parent oEffects
 
+object oNovaDraught
+  parent oEffects
+
 room Room_Title
   height 300
   view 0 0 -38 400 300 1600 1200
@@ -1246,7 +1526,36 @@ room Room_Menu
   view 0 0 -38 400 300 1600 1200
 
 file touch/controls.png
+file touch/letters.txt
+# Which letters the pictures of the fonts have (tools/letters.py)
+file pictures/letters.txt
 # The first page, while the original is loading
 file setup/scene.png
 file setup/title.png
 file setup/letters.png
+
+# Editable bodies
+file models/palette.json
+file models/everywhere/chest.glb
+file models/everywhere/golden-chest.glb
+file models/everywhere/green-present.glb
+file models/everywhere/large-chest.glb
+file models/everywhere/red-present.glb
+file models/everywhere/ribbon-chest.glb
+file models/village/pegged-table.glb
+file models/village/shop-sign.glb
+file models/village/three-legged-stool.glb
+file models/village/waved-table.glb
+
+# Figures that are carved or grown: the scripts in engine/tools/models make them
+file models/boar.model
+file models/demon.model
+file models/fairy.model
+file models/horned.model
+file models/idol.model
+file models/knight.model
+file models/owl.model
+file models/tortoise.model
+file models/tusked.model
+file models/watcher.model
+file models/wizard.model

@@ -43,7 +43,7 @@ DB_Started = false;
 					var _FortuneIndex = DialogueCycle(global.Dialogue_Prisoner[Prisoner.FortuneTeller], global.Users[global.UserIndex].UsedFortuneTellerReadings);
 
 					GotFortune = true;
-					return "Here is your fortune: " + global.Dialogue_Prisoner[Prisoner.FortuneTeller][_FortuneIndex];
+					return Say("system.form.then", {first: Say("dungeon.fortune.here"), second: global.Dialogue_Prisoner[Prisoner.FortuneTeller][_FortuneIndex]});
 					break;
 
 				default:

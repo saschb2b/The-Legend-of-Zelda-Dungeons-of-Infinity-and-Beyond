@@ -161,7 +161,7 @@ function Dungeon_Clear(){
 	global.TorchGroupIndex = 0; //When adding torches to Rooms, set them all to the same group index, and increment this index for each Room. This way when checking to see if all torches are lit in the same Room, we can check only those that have the same group index
 	global.LinkDead = false;
 	Dungeon_DestroyLevel();
-	NovaSeasons_Apply();
+	NovaSeasons_Continue();
 
 	gc_collect();
 
@@ -646,6 +646,7 @@ function Dungeon_CreateStruct_Door() constructor{
 function Dungeon_InitLevel(_LevelIndex){
 
 	Dungeon_Clear();
+	NovaStairs_Note(_LevelIndex, false);
 
 	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 
@@ -1034,6 +1035,7 @@ function Dungeon_InitLevel(_LevelIndex){
 function Dungeon_InitSaveLevel(_LevelIndex){
 
 	Dungeon_Clear();
+	NovaStairs_Note(_LevelIndex, true);
 
 	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 
@@ -1176,11 +1178,14 @@ function Dungeon_RoomActivate(_RoomIndex){
 
 function Dungeon_RoomDeActivate(_RoomIndex){
 
+	if(beyond_party_others_in(_RoomIndex)) exit;
+
 	if(DEBUG){
 		if(!global.DeactivateObjs) exit;
 	}
 
 	Dungeon_DestroyUnimportantObjs();
+	NovaDraught_Remember(_RoomIndex);
 
 	instance_deactivate_region(Room.x + 0.25, Room.y + 0.25, Room.width - 0.5, Room.height - 0.5, true, true);
 
@@ -1193,15 +1198,21 @@ function Dungeon_RoomDeActivate(_RoomIndex){
 	if(instance_exists(oLink)){
 		if(oLink.ItemHolding != noone) instance_activate_object(oLink.ItemHolding);
 	}
+	if(NovaParty_IsOn()) NovaParty_KeepAwake();
 
 }
 
 function Dungeon_DestroyUnimportantObjs(_RoomIndex = -1){
 
+	if(beyond_party_others_in(global.CurrentRoomIndex)) exit;
+
+	var _Theirs = NovaParty_FriendsRooms();
 
 	with(oPickupObj){
 
 		if(id == oLink.ItemHolding) continue;
+
+		if(NovaParty_IsFriends(id, _Theirs)) continue;
 
 		if(_RoomIndex != -1 && RoomIndex != _RoomIndex) continue;
 
@@ -1230,10 +1241,12 @@ function Dungeon_DestroyUnimportantObjs(_RoomIndex = -1){
 	}
 
 	with(oProjectile){
+		if(NovaParty_IsFriends(id, _Theirs)) continue;
 		instance_destroy(id);
 	}
 
 	with(oEffects){
+		if(NovaParty_IsFriends(id, _Theirs)) continue;
 		instance_destroy(id);
 	}
 
@@ -1241,6 +1254,7 @@ function Dungeon_DestroyUnimportantObjs(_RoomIndex = -1){
 	//destroy enemies that are on fire, but also make sure to spawn any item they're carrying
 	with(oEnemy){
 		if(_RoomIndex != -1 && RoomIndex != _RoomIndex) continue;
+		if(NovaParty_IsFriends(id, _Theirs)) continue;
 		if(State == EnemyState.OnFire){
 			Enemy_Destroy();
 			if(ItemHolding != -1) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.None, false);

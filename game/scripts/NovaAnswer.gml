@@ -15,7 +15,7 @@ function NovaAnswer_IsPage() { return IsMenu && instance_exists(oInventory); }
 // What goes on through a text. Where goods are sold B leaves, so there it is not the button of the sword
 function NovaAnswer_GoesOn() {
     if (!NovaAnswer_IsPage() && input_check_pressed("action")) return true;
-    return input_check_pressed(IsMenu ? NovaVerb_Confirm : "sword");
+    return input_check_pressed(IsMenu ? NovaVerb_Confirm : "sword") || NovaPartyScene_FriendGoesOn();
 }
 
 // Whoever goes on through the text does not mean an answer that has just come, also not with an ALT or a finger that leaves only now
@@ -41,15 +41,46 @@ function NovaAnswer_Declines() {
 function NovaAnswer_Hints() {
     var act = NovaBinding("action"), back = NovaBinding(NovaVerb_Back);
     if (act.__type == undefined) act = NovaBinding(NovaVerb_Confirm);
-    var hints = [{binding: act, label: "Select", verb: NovaVerb_Confirm, answers: true}];
-    if (NovaRemap_Key(act) != NovaRemap_Key(back)) array_push(hints, {binding: back, label: "Back", verb: NovaVerb_Back, answers: true});
+    var hints = [{binding: act, label: Say("menus.hint.select"), verb: NovaVerb_Confirm, answers: true}];
+    if (NovaRemap_Key(act) != NovaRemap_Key(back)) array_push(hints, {binding: back, label: Say("menus.hint.back"), verb: NovaVerb_Back, answers: true});
     return hints;
 }
 
 // The offer over the HD-2D picture says itself what the thing does (NovaFind_ReadOffer), so nobody has to ask for it
-function NovaAnswer_HasInfo() { return !NovaMessage_Shows(); }
+function NovaAnswer_HasInfo() { return NovaMessage_IsFlat(); }
 
 function NovaAnswer_Counts() { return Status == DialogueBoxStatus.Input && InputDelay <= NovaAnswerComes; }
+
+// ---- The answers
+
+// To a text that ends so (DBScriptCode), in their order. None if it is no question
+function NovaAnswer_Words(code) {
+    switch (code) {
+        case DBScriptCode.Dialogue_YesNo: return [Say("menus.yes"), Say("menus.no")];
+        case DBScriptCode.Dialogue_ChessEnd: return [Say("play.answers.cancel"), Say("play.answers.quit"), Say("play.answers.new_game")];
+        case DBScriptCode.Dialogue_Buy:
+            var words = [Say("play.answers.buy"), Say("play.answers.cancel")];
+            if (NovaAnswer_HasInfo()) array_push(words, Say("play.answers.info"));
+            return words;
+    }
+    return [];
+}
+
+// In the box of the flat view they stand side by side, with so many spaces in between, or fewer where long words would not have room. From the middle of
+// that row: where the arrow of each one stands, and from where to where a finger finds it
+function NovaAnswer_FlatRow(words, spaces) {
+    draw_set_font(global.Font_Blue);
+    while (spaces > 2 && string_width(string_join_ext(string_repeat(" ", spaces), words)) > SurfaceW - 16) spaces--;
+    var apart = string_repeat(" ", spaces), row = string_join_ext(apart, words), half = string_width(row) / 2, gap = string_width(apart);
+    var left = -half, outer = min(half + 23, BoxCenter), arrows = [], edges = [];
+    for (var i = 0; i < array_length(words); i++) {
+        array_push(arrows, left + 1 - gap * 0.375);
+        array_push(edges, i == 0 ? -outer : arrows[i] - 5);
+        left += string_width(words[i]) + gap;
+    }
+    array_push(edges, outer);
+    return {text: row, arrows: arrows, edges: edges};
+}
 
 // ---- The strip, at the place that it has on a page, or right below the box where that goes below the picture
 

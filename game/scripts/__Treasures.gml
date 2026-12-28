@@ -134,7 +134,7 @@ function Treasure_Open(Inst){
 			audio_play_sound(Sound_ChestOpen, 1, false);
 		}else{
 			audio_play_sound(Sound_Arrow_Hit, 1, false);
-			MsgBox("Nothing inside");
+			MsgBox(Say("play.do.empty"));
 		}
 
 	}
@@ -155,7 +155,7 @@ function TreasureLarge_Open(Inst){
 		NovaPulse(0.45, 0.55);
 	}else{
 		audio_play_sound(Sound_Arrow_Hit, 1, false);
-		MsgBox("Nothing inside");
+		MsgBox(Say("play.do.empty"));
 	}
 
 	Inst.image_index = 1;

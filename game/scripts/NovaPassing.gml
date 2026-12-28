@@ -7,9 +7,8 @@
 #macro NovaPassingNear 80     // pixels of the game. Whoever keeps a shop sees him at the door
 #macro NovaPassingTime 2000   // in thousandths of a second: so long one line stands there. Two of them half as long again
 #macro NovaPassingPause 1500  // and so long everybody is silent afterwards
-#macro NovaPassingSize 0.72   // of the letters
-#macro NovaPassingLine 130    // the longest one in units
-#macro NovaPassingRow 10.5    // from one to the next
+#macro NovaPassingLine 240    // the longest one, in letters of size 1
+#macro NovaPassingRow 14.5    // from one to the next
 #macro NovaPassingMost 60     // letters. Nobody reads more of them while he walks
 
 function NovaPassing_New() {
@@ -34,7 +33,7 @@ function NovaPassing_Draw(layout, there) {
         return;
     }
     var calm = NovaPassing_IsCalm();
-    NovaUI_Begin(layout.world_left, layout.world_top, NovaStatus_Scale(layout));
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, NovaStatus_Scale(layout));
     if (passing.person == noone && calm && NovaContext.label == "") {
         passing.pause -= passed;
         if (passing.pause <= 0) NovaPassing_Look(passing, layout);
@@ -54,18 +53,10 @@ function NovaPassing_Draw(layout, there) {
 }
 
 function NovaPassing_DrawWords(passing, alpha) {
-    static pill = {glass: [0.078, 0.059, 0.102, 0.76], line: [0.85, 0.78, 0.90, 0.16], shape: [4.6, 1, 0.35, 4], shade: [0.45, 1, 0, 0], sheen: 0.04};
-    var box = passing.box;
+    var box = passing.box, letters = NovaHint_LetterSize(), rows = array_length(passing.lines);
     NovaUI_BeginSign(passing.person, 0, box[0], box[1], box[2], box[3]);
-    NovaUI_DrawGlass(pill, box[0], box[1], box[2], box[3], alpha);
-    for (var i = 0; i < array_length(passing.lines); i++) {
-        NovaUI_Text(box[0] + box[2] / 2 + 0.3, box[1] + 1.4 + i * NovaPassingRow, passing.lines[i], NovaPassingSize, NovaCream, 0.5, alpha);
-    }
-    NovaUI_EndSign();
-    // Its tip shows whose words these are, and goes on with him where the edge of the picture holds the glass back
-    var tip = clamp(passing.head_x, box[0] + 8, box[0] + box[2] - 8) - 3;
-    NovaUI_BeginSign(passing.person, 1, tip, box[1], 6, box[3]);
-    NovaUI_DrawLight(tip, box[1] + box[3], 6, 3.2, -1, 1, NovaShade, NovaShade, 0, alpha * 0.7);
+    NovaUI_Breath(box[0] + 4, box[1] + box[3] / 2, box[2] - 8, letters, alpha, rows);
+    for (var i = 0; i < rows; i++) NovaUI_Text(box[0] + box[2] / 2, box[1] + i * NovaPassingRow * letters, passing.lines[i], letters, NovaCream, 0.5, alpha);
     NovaUI_EndSign();
 }
 
@@ -154,11 +145,14 @@ function NovaPassing_FindPlace(passing, layout) {
     var wide = layout.world_x / scale;
     var high = layout.world_y / scale;
     var feet = NovaHD_Point(passing.person.x, passing.person.y);
+    // An eye behind the hero sees who is near him larger
+    var size = NovaThird_On() ? NovaHD_Follow(passing.person.x, passing.person.y)[0] : 1;
     var width = 0;
-    for (var i = 0; i < array_length(passing.lines); i++) width = max(width, NovaUI_TextWidth(passing.lines[i], NovaPassingSize) + 13);
-    var height = 3 + array_length(passing.lines) * NovaPassingRow;
+    var letters = NovaHint_LetterSize();
+    for (var i = 0; i < array_length(passing.lines); i++) width = max(width, NovaUI_TextWidth(passing.lines[i], letters) + 8);
+    var height = (array_length(passing.lines) * NovaPassingRow + 1) * letters;
     var x = clamp(feet[0] * wide - width / 2 + passing.aside, 6, 256 * wide - 6 - width);
-    var y = (feet[1] - passing.tall) * high - height - 4.5;
+    var y = (feet[1] - passing.tall * size) * high - height - 2;
     var box = [x, y, width, height];
     passing.box = box;
     passing.head_x = feet[0] * wide;
@@ -166,13 +160,16 @@ function NovaPassing_FindPlace(passing, layout) {
     // The last row of the picture belongs to what the buttons do
     var room = min(y - 2, 224 * high - 24 - y - height, passing.head_x - x, x + width - passing.head_x);
     var hero = NovaHD_Point(oLink.x, oLink.y);
-    room = min(room, NovaUI_Apart(box, [(hero[0] - 8) * wide, (hero[1] - 25) * high, 16 * wide, 28 * high]));
+    var his = NovaThird_On() ? NovaHD_Follow(oLink.x, oLink.y)[0] : 1;
+    room = min(room, NovaUI_Apart(box, [(hero[0] - 8 * his) * wide, (hero[1] - 25 * his) * high, 16 * his * wide, 28 * his * high]));
     if (oRender.PromptBox != undefined) room = min(room, NovaUI_Apart(box, oRender.PromptBox));
     room = min(room, NovaUI_Room(box, NovaStatus_InRoom(oRender.Status.places, layout, scale)));
     if (layout.touch) for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
         var place = NovaTouch_Place(button);
         if (place != undefined) room = min(room, NovaUI_Apart(box, [(place[0] - layout.world_left) / scale, (place[1] - layout.world_top) / scale, place[2] / scale, place[3] / scale]));
     }
+    // Whom a wall or a house hides from the eye behind the hero does not begin, and his words go when he gets there
+    if (NovaHD_Hides(passing.person.x, passing.person.y)) room = min(room, 1);
     return room;
 }
 
@@ -200,26 +197,29 @@ function NovaPassing_WordsOf(person) {
     return NovaPassing_Begin(person.Dialogue[person.DialogueIndex]);
 }
 
-// A text of the game as one line: "\" breaks its lines, "^" is a space and "?" in front marks a question
+// A text of the game as one line, without the marks in it (NovaWords.gml). "?" in front makes a question of it
 function NovaPassing_Plain(text) {
-    text = string_replace_all(string_replace_all(text, "\\", " "), "^", " ");
+    text = string_replace_all(NovaWords_Plain(text), "\n", " ");
     if (string_char_at(text, 1) == "?") text = string_delete(text, 1, 1);
     while (string_pos("  ", text) > 0) text = string_replace_all(text, "  ", " ");
     return string_trim(text);
 }
 
-// Nobody breaks off in the middle of a thought. So this is the first sentence, or its beginning if that says something by itself: the one
-// of them that needs only one line, or else two. If both are too long he says nothing
+// Nobody breaks off in the middle of a thought. So this is the first sentence, or its beginning if that says something by itself, which has a "|"
+// behind it: the one of them that needs only one line, or else two. If both are too long he says nothing
 function NovaPassing_Begin(text) {
     var words = string_split(NovaPassing_Plain(text), " ");
     // The first sentence, but more than a call
     var count = 1;
     while (count < array_length(words) && !(NovaPassing_Ends(words, count) && string_length(NovaPassing_Join(words, 0, count)) >= 10)) count++;
     var sentence = NovaPassing_Break(words, count);
-    if (array_length(sentence) == 1) return sentence;
-    var thought = NovaPassing_ThoughtOf(words, count);
-    if (array_length(thought) == 1 || array_length(sentence) == 0) return thought;
-    return sentence;
+    var stop = string_pos("|", text);
+    if (array_length(sentence) == 1 || stop == 0) return sentence;
+    var thought = NovaPassing_Plain(string_copy(text, 1, stop - 1));
+    if (string_ends_with(thought, ",")) thought = string_copy(thought, 1, string_length(thought) - 1) + "...";
+    words = string_split(thought, " ");
+    thought = NovaPassing_Break(words, array_length(words));
+    return array_length(thought) == 1 || array_length(sentence) == 0 ? thought : sentence;
 }
 
 function NovaPassing_Join(words, from, to) {
@@ -230,26 +230,8 @@ function NovaPassing_Join(words, from, to) {
 
 // Whether a sentence ends after so many words: not in the middle of "B.O. and"
 function NovaPassing_Ends(words, count) {
-    var last = words[count - 1];
-    if (string_pos(string_char_at(last, string_length(last)), ".!?") == 0) return false;
     var next = string_char_at(words[count], 1);
-    return next != string_lower(next) || next == "\"" || next == "(";
-}
-
-// Up to the first comma or to where he falters himself. What begins with "if" or "when" waits for the other half
-function NovaPassing_ThoughtOf(words, count) {
-    static waits = ["if", "when", "as", "while", "before", "after", "since", "to"];
-    if (array_contains(waits, string_lower(words[0])) || (words[0] == "I" && words[1] == "guess")) return [];
-    for (var i = 3; i < count; i++) {
-        var last = words[i - 1];
-        var falters = string_pos("...", last) > 0;
-        if (!falters && string_char_at(last, string_length(last)) != ",") continue;
-        var thought = [];
-        array_copy(thought, 0, words, 0, i);
-        if (!falters) thought[i - 1] = string_copy(last, 1, string_length(last) - 1) + "...";
-        return NovaPassing_Break(thought, i);
-    }
-    return [];
+    return NovaWords_EndsSentence(words[count - 1]) && beyond_capitals(next) == next;
 }
 
 // So many words in one line, or in two that are about equally long, at a comma if there is one. None if that is too much
@@ -273,4 +255,4 @@ function NovaPassing_InTwo(words, count) {
     return best;
 }
 
-function NovaPassing_Fits(text) { return NovaUI_TextWidth(text, NovaPassingSize) <= NovaPassingLine; }
+function NovaPassing_Fits(text) { return NovaUI_TextWidth(text) <= NovaPassingLine; }

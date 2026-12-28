@@ -17,48 +17,48 @@ function NovaMessage_SpeakerOf(box) {
 function NovaMessage_Speaks(speaker) { if (instance_exists(global.DB_Inst)) global.DB_Inst.NovaSpeaker = speaker; }
 
 // "" for signs, machines and what the game itself says
-function NovaMessage_NameOf(speaker, text) {
+function NovaMessage_NameOf(speaker, key) {
     if (!instance_exists(speaker)) return "";
     switch (object_get_name(speaker.object_index)) {
-        case "oFrog": return "Frog";
-        case "oVillager_ArcadeKid1": case "oVillager_ArcadeKid2": return "Kid";
-        case "oVillager_ArcadeManager": return "Manager";
-        case "oVillager_BarGirl": return "Barmaid";
-        case "oVillager_Bartender": return "Bartender";
-        case "oVillager_Brad": return "Brad";
-        case "oVillager_ChessPlayer": return "Chess player";
-        case "oVillager_Cowboy": return "Billy";
-        case "oVillager_Creep": return "Stranger";
-        case "oVillager_DesertMan": return "Treasure hunter";
-        case "oVillager_Elder": return "Elder";
-        case "oVillager_Farmer": return "Farmer";
-        case "oVillager_Gambler": return "Gambler";
-        case "oVillager_Guard": return "Guard";
-        case "oVillager_King": return "King";
-        case "oVillager_Librarian": return "Librarian";
-        case "oVillager_MirrorLady": return "Lady";
-        case "oVillager_Philosopher": return "Philosopher";
-        case "oVillager_PubMan1": case "oVillager_PubMan2": return "Guest";
-        case "oVillager_RedMan": return "Merv";
-        case "oVillager_ShopKeeper_Foods": case "oVillager_ShopKeeper_Potions": return "Shopkeeper";
-        case "oVillager_ShopKeeper_Treasures": return "Pete";
-        case "oVillager_ShopKeeper_Weapons": return "Hank";
-        case "oVillager_SleepingMan": return "Sleeper";
-        case "oVillager_SwordMan": return "Swordsman";
-        case "oVillager_TreasureBoy": return "Boy";
-        case "oVillager_Treeman": return speaker.Transformed ? "Traveller" : "";
-        case "oVillager_Woman": return "Woman";
-        case "oVillager_Zelda": return "Zelda";
-        case "oNPC_OldLady": return "Old lady";
-        case "oFairy_Health": return "Fairy";
-        case "oFairy_Queen": return string_pos("I wish", text) == 1 ? "" : "Fairy queen";
-        case "oHeartGuy": return "Stranger";
-        case "oHungryGuy": return "Hungry man";
-        case "oTMNT_Don": return "Don";
-        case "oTMNT_Mic": return "Mic";
-        case "oZora": return "Zora";
-        case "oBoss_Aghanim": return "Agahnim";
-        case "oShop": case "oMiner_ShopKeeper": return "Shopkeeper";
+        case "oFrog": return Say("play.names.frog");
+        case "oVillager_ArcadeKid1": case "oVillager_ArcadeKid2": return Say("play.names.kid");
+        case "oVillager_ArcadeManager": return Say("play.names.manager");
+        case "oVillager_BarGirl": return Say("play.names.barmaid");
+        case "oVillager_Bartender": return Say("play.names.bartender");
+        case "oVillager_Brad": return Say("play.names.brad");
+        case "oVillager_ChessPlayer": return Say("play.names.chess_player");
+        case "oVillager_Cowboy": return Say("play.names.billy");
+        case "oVillager_Creep": return Say("play.names.stranger");
+        case "oVillager_DesertMan": return Say("play.names.treasure_hunter");
+        case "oVillager_Elder": return Say("play.names.elder");
+        case "oVillager_Farmer": return Say("play.names.farmer");
+        case "oVillager_Gambler": return Say("play.names.gambler");
+        case "oVillager_Guard": return Say("play.names.guard");
+        case "oVillager_King": return Say("play.names.king");
+        case "oVillager_Librarian": return Say("play.names.librarian");
+        case "oVillager_MirrorLady": return Say("play.names.lady");
+        case "oVillager_Philosopher": return Say("play.names.philosopher");
+        case "oVillager_PubMan1": case "oVillager_PubMan2": return Say("play.names.guest");
+        case "oVillager_RedMan": return Say("play.names.merv");
+        case "oVillager_ShopKeeper_Foods": case "oVillager_ShopKeeper_Potions": return Say("play.names.shopkeeper");
+        case "oVillager_ShopKeeper_Treasures": return Say("play.names.pete");
+        case "oVillager_ShopKeeper_Weapons": return Say("play.names.hank");
+        case "oVillager_SleepingMan": return Say("play.names.sleeper");
+        case "oVillager_SwordMan": return Say("play.names.swordsman");
+        case "oVillager_TreasureBoy": return Say("play.names.boy");
+        case "oVillager_Treeman": return speaker.Transformed ? Say("play.names.traveller") : "";
+        case "oVillager_Woman": return Say("play.names.woman");
+        case "oVillager_Zelda": return Say("play.names.zelda");
+        case "oNPC_OldLady": return Say("play.names.old_lady");
+        case "oFairy_Health": return Say("play.names.fairy");
+        case "oFairy_Queen": return key == "dungeon.fairy_queen.wish" ? "" : Say("play.names.fairy_queen");
+        case "oHeartGuy": return Say("play.names.stranger");
+        case "oHungryGuy": return Say("play.names.hungry_man");
+        case "oTMNT_Don": return Say("play.names.don");
+        case "oTMNT_Mic": return Say("play.names.mic");
+        case "oZora": return Say("play.names.zora");
+        case "oBoss_Aghanim": return Say("play.names.agahnim");
+        case "oShop": case "oMiner_ShopKeeper": return Say("play.names.shopkeeper");
         case "oPrisoner": return NovaMessage_PrisonerName(speaker.Index);
     }
     return "";
@@ -66,16 +66,37 @@ function NovaMessage_NameOf(speaker, text) {
 
 function NovaMessage_PrisonerName(index) {
     switch (index) {
-        case Prisoner.Letter: return "Pezo";
-        case Prisoner.Justin: return "Justin";
-        case Prisoner.FortuneTeller: return "Fortune teller";
-        case Prisoner.WetBandits: return "Harry";
+        case Prisoner.Letter: return Say("play.names.pezo");
+        case Prisoner.Justin: return Say("play.names.justin");
+        case Prisoner.FortuneTeller: return Say("play.names.fortune_teller");
+        case Prisoner.WetBandits: return Say("play.names.harry");
         case Prisoner.Dead1: case Prisoner.Dead2: case Prisoner.Dead3: return "";
     }
-    return "Prisoner";
+    return Say("play.names.prisoner");
 }
 
 // ---- Lines
+
+// The lines of the open text as the box of the game has them, three on a page, without the marks in it. Both views show them. "^" ends a title, which has its
+// lines for itself. A function of oDialogueBox
+function NovaMessage_Break() {
+    var words = NovaWords_Plain(NovaMarked), title = string_pos("^", words);
+    NovaTitle = title == 0 ? 0 : array_length(NovaWords_Lines(string_copy(words, 1, title - 1), global.Font_Blue, SurfaceW));
+    DialogueArray = NovaWords_Lines(string_replace(words, "^", "\n"), global.Font_Blue, SurfaceW, CenterText);
+    NovaMessage_KeepTogether(DialogueArray, array_length(NovaAnswer_Words(ScriptCode)) > 0);
+}
+
+// In another language the open text goes on with the same page, or with its last one if it has fewer. An answer is always below the last one
+function NovaMessage_BreakAgain() {
+    if (!is_array(DialogueArray) || NovaMarked == "") return;
+    var page = -SurfaceY div 48, asks = Status == DialogueBoxStatus.Input;
+    NovaMessage_Break();
+    var last = (array_length(DialogueArray) - 1) div 3;
+    page = asks ? last : min(page, last);
+    SurfaceY = -48 * page;
+    LinesLeft = array_length(DialogueArray) - 3 * page;
+    if (Status == DialogueBoxStatus.ShiftLine || (Status == DialogueBoxStatus.ShiftDelay && SurfaceShiftDelayLastState == DialogueBoxStatus.ShiftLine)) Status = DialogueBoxStatus.NextLineWait;
+}
 
 // The lines of a text without breaks of its own. A page ends with a sentence if one ends in its last line, and what follows begins the next page, in
 // both views. `room` is how many lines the first page has left
@@ -96,14 +117,19 @@ function NovaMessage_BreakLines(text, font, width, room = 3) {
 // Where the last sentence in a line ends, or the line if none does
 function NovaMessage_SentenceEnd(line) {
     var length = string_length(line);
-    for (var i = length; i > 0; i--) if ((i == length || string_char_at(line, i + 1) == " ") && string_pos(string_char_at(line, i), ".!?") > 0) return i;
+    for (var i = length; i > 0; i--) {
+        if (i < length && string_char_at(line, i + 1) != " ") continue;
+        if (NovaWords_EndsSentence(string_copy(line, 1, i))) return i;
+    }
     return length;
 }
 
 // A question stands together with its answers: if only its last line would come to their page, the one before goes there too, and so it does where a
-// text would end with a page for a single word. What the author has set apart by an empty line stays so. Both views break their pages after three
+// text would end with a page for a single word. What the author has set apart by an empty line stays so. Both views break their pages after three, but in the
+// box of the flat view the answers take the third line
 function NovaMessage_KeepTogether(lines, asks) {
     var last = array_length(lines) - 1;
+    if (asks && last mod 3 == 2 && NovaMessage_IsFlat()) array_insert(lines, last - 1, "", "");
     if (last < 3 || last mod 3 != 0 || lines[last - 1] == "") return;
     if (asks || string_pos(" ", lines[last]) == 0) array_insert(lines, last - 1, "");
 }
@@ -111,12 +137,10 @@ function NovaMessage_KeepTogether(lines, asks) {
 function NovaMessage_ReadRows(message, box) {
     // The game breaks lines at spaces and at \\, never in a word
     var lines = [];
-    var all_lines = "";
-    for (var i = 0; i < array_length(box.DialogueArray); i++) {
-        lines[i] = string_replace_all(box.DialogueArray[i], chr(8217), "'");
-        all_lines += (i > 0 ? "\n" : "") + lines[i];
-    }
-    var name = NovaMessage_NameOf(message.speaker, all_lines);
+    for (var i = 0; i < array_length(box.DialogueArray); i++) lines[i] = string_replace_all(box.DialogueArray[i], chr(8217), "'");
+    var key = beyond_key(box.NovaMarked), name = NovaMessage_NameOf(message.speaker, key), marked = NovaWords_Mark(lines, box.NovaMarked);
+    // Letters that are a twentieth smaller look the same
+    marked = NovaMessage_LiftButtons(marked, NovaMessageLine * 1.05, box.NovaTitle);
     var count = array_length(lines);
     var pages = max(1, ceil(count / 3));
     // "(Zelda) …" at the start of a page changes who speaks
@@ -124,23 +148,20 @@ function NovaMessage_ReadRows(message, box) {
     for (var page = 0; page < pages; page++) {
         var line = lines[page * 3];
         var close = string_pos(") ", line);
-        if (string_char_at(line, 1) == "(" && close > 2 && close < 12 && string_pos(" ", line) == close + 1) {
+        if (string_char_at(line, 1) == "(" && close > 2 && close < 40) {
             name = string_copy(line, 2, close - 2);
             lines[page * 3] = string_delete(line, 1, close + 1);
+            marked[page * 3] = string_delete(marked[page * 3], 1, close + 1);
         }
         // The old lady has Link read out what a prisoner wrote
-        if (name == "Old lady" && string_char_at(line, 1) == "'") name = "Pezo's letter";
+        if (key == "village.old_lady.reads" && page > 0) name = Say("play.names.letter");
         message.names[page] = name;
     }
-    all_lines = "";
-    for (var i = 0; i < count; i++) all_lines += (i > 0 ? "\n" : "") + lines[i];
-    // Letters that are a twentieth smaller look the same
-    var marked = NovaMessage_LiftButtons(string_split(NovaMessage_Mark(all_lines), "\n"), NovaMessageLine * 1.05, box.NovaTitle ? 1 : 0);
 
     message.rows = [];
     message.per_page = 3;
     for (var i = 0; i < count; i++) {
-        var title = box.NovaTitle && i == 0;
+        var title = i < box.NovaTitle;
         var runs = NovaUI_SplitRuns(title ? lines[i] : marked[i]);
         var width = NovaUI_RunsWidth(runs, 1);
         // The name of a key may be longer than the word that stood there
@@ -190,9 +211,8 @@ function NovaMessage_CanAsk(box) {
 // it comes to it may need all three
 function NovaMessage_LinesOf(text, box) {
     if (!is_string(text)) return 3;
-    if (string_pos("\\", text) > 0) return min(3, string_count("\\", text) + 1);
-    var title = string_pos("^", text), font = draw_get_font();
-    var lines = array_length(SplitSentenceToArray(string_delete(text, 1, title), global.Font_Blue, box.SurfaceW)) + (title > 0 ? 1 : 0);
+    text = NovaWords_Plain(text);
+    var font = draw_get_font(), lines = array_length(NovaWords_Lines(string_replace(text, "^", "\n"), global.Font_Blue, box.SurfaceW));
     draw_set_font(font);
     return min(3, lines);
 }
@@ -219,77 +239,6 @@ function NovaMessage_FirstAnswer(box) {
     return 0;
 }
 
-// ---- Words that stand out
-
-// Names of items and what the people of the village look for
-function NovaMessage_KeyWords() {
-    static words = undefined;
-    if (words != undefined) return words;
-    words = ["magic mushroom", "mushroom", "magic powder", "magic cape", "medallion", "mirror", "moon pearl", "wishing stone",
-        "master key", "treasure room key", "spare key", "keys", "key", "kinstones", "kinstone", "2 gems", "3 gems", "gems",
-        "hookshot", "boomerang", "bombs", "bomb bag", "spread bow", "bow", "arrows", "arrow quiver", "oil lamp", "lamp", "compass",
-        "power gloves", "leather gloves", "heart container", "heart containers", "inventory slot", "inventory slots", "coupon",
-        "master sword", "diet book", "gem bag", "food bag", "pendant bag", "treasure chest", "letter", "pendant of immunity",
-        "spin attack", "lanmola's lair", "curse", "cursed", "effect:", "task:", "torches"];
-    // The longer of two that begin alike comes first
-    array_sort(words, function(a, b) { return string_length(b) - string_length(a); });
-    return words;
-}
-
-// Puts {…} around them. Lines are divided by \n, and a name may go on in the next one
-function NovaMessage_Mark(text) {
-    var plain = " " + string_replace_all(string_lower(text), "\n", " ") + " ";
-    var found = [];
-    var words = NovaMessage_KeyWords();
-    for (var i = 0; i < array_length(words); i++) {
-        var word = words[i];
-        var at = string_pos(word, plain);
-        while (at > 0) {
-            var to = at + string_length(word);
-            if (!NovaMessage_IsLetter(string_char_at(plain, at - 1)) && !NovaMessage_IsLetter(string_char_at(plain, to))) NovaMessage_AddMark(found, at - 1, to - 1);
-            at = string_pos_ext(word, plain, to);
-        }
-    }
-    // 50 rupees
-    var at = string_pos(" rupee", plain);
-    while (at > 0) {
-        var from = at;
-        while (from > 1 && NovaMessage_IsDigit(string_char_at(plain, from - 1))) from--;
-        if (from < at) NovaMessage_AddMark(found, from - 1, at + (string_char_at(plain, at + 6) == "s" ? 6 : 5));
-        at = string_pos_ext(" rupee", plain, at + 6);
-    }
-    // The buttons themselves instead of their names
-    NovaMessage_MarkButton(found, text, plain, "action");
-    NovaMessage_MarkButton(found, text, plain, "sword");
-
-    array_sort(found, function(a, b) { return a.from - b.from; });
-    var result = "";
-    var done = 1;
-    for (var i = 0; i < array_length(found); i++) {
-        var mark = found[i];
-        if (mark.from < done) continue;
-        result += string_copy(text, done, mark.from - done);
-        result += mark.instead != "" ? mark.instead : "{" + string_replace_all(string_copy(text, mark.from, mark.to - mark.from), "\n", "}\n{") + "}";
-        done = mark.to;
-    }
-    return result + string_delete(text, 1, done - 1);
-}
-
-// One sees that it is a button, so the word goes, and so does "the" before it. Where a line ended within these words the next one begins with the
-// picture
-function NovaMessage_MarkButton(found, text, plain, verb) {
-    var words = " " + verb + " button";
-    var at = string_pos(words, plain);
-    while (at > 0) {
-        var to = at + string_length(words) - 1;
-        var from = at > 4 && string_copy(plain, at - 4, 4) == " the" ? at - 4 : at;
-        var ends = string_pos("\n", string_copy(text, from, to - from)) > 0;
-        if (ends && string_char_at(text, from - 1) == " ") from--;
-        array_push(found, {from: from, to: to, instead: (ends ? "\n" : "") + "{@" + verb + "}"});
-        at = string_pos_ext(words, plain, to);
-    }
-}
-
 // A button belongs to the words before it, "pressing" and the picture. So it goes up to the end of their line if that has room, with what stands right
 // behind it, and a line in which it was alone is empty then. `first` is the first line that may take one
 function NovaMessage_LiftButtons(lines, room, first = 0) {
@@ -307,10 +256,3 @@ function NovaMessage_LiftButtons(lines, room, first = 0) {
     return lines;
 }
 
-function NovaMessage_AddMark(found, from, to) {
-    for (var i = 0; i < array_length(found); i++) if (from < found[i].to && to > found[i].from) return;
-    array_push(found, {from: from, to: to, instead: ""});
-}
-
-function NovaMessage_IsLetter(character) { return character != "" && string_lower(character) != string_upper(character); }
-function NovaMessage_IsDigit(character) { return character != "" && string_pos(character, "0123456789") > 0; }

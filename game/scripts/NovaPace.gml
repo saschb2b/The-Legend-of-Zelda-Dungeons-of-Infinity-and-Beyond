@@ -32,7 +32,7 @@ function NovaPace_Draw() {
     var width = part[2], height = part[3], high = min(height, width * 3 / 4), fit = high / 224, scale = max(min(fit, 2), fit * 0.75);
     var wait = details ? beyond_longest_frame() : 0, looks = details ? beyond_looks() : "";
     // Between two rooms there is no picture of one
-    if (details && looks == "") looks = global.NovaHDView ? pace.looks : "Flat";
+    if (details && looks == "") looks = global.NovaHDView ? pace.looks : Say("options.frame_rate.flat");
     if (rate != pace.rate || wait != pace.wait || looks != pace.looks || scale != pace.scale || !surface_exists(pace.surface)) {
         pace.rate = rate;
         pace.wait = wait;
@@ -89,7 +89,7 @@ function NovaPace_WaitWidth(cell, size = NovaPaceSize) { return 3 * cell + NovaU
 function NovaPace_DrawWait(x, y, wait, cell, size = NovaPaceSize) {
     var is_long = wait >= 999.5;
     if (!is_long) NovaPace_DrawDigits(x + 3 * cell, y, string(round(wait)), cell, size);
-    NovaUI_Text(x + NovaPace_WaitWidth(cell, size), y - 2 * size, is_long ? string_format(wait / 1000, 1, 1) + " s" : " ms", size, NovaCream, 1);
+    NovaUI_Text(x + NovaPace_WaitWidth(cell, size), y - 2 * size, is_long ? NovaWords_Decimal(wait / 1000) + " s" : " ms", size, NovaCream, 1);
 }
 
 // Beside the option: the same in large, over the small room

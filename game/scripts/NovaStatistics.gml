@@ -48,27 +48,56 @@ function NovaStatistics_Shown(state) { return state.open ? "list" + string(state
 
 function NovaStatistics_Reasons() {
     return [
-        {icon: -1, frame: 0, name: "What for", text: "They show on which devices the game runs well, how far adventures get and what ends them."},
-        {icon: sItem_Shield, frame: 2, name: "Never sent", text: "Your name, an ID, your saves or anything you type."},
-        {icon: sItem_Letter, frame: 0, name: "Where to", text: "Our own server. It guesses country and city, and forgets your IP address. You can change this in Options at any time."}
+        {icon: -1, frame: 0, name: Say("menus.statistics.what_for"), text: Say("menus.statistics.what_for.text")},
+        {icon: sItem_Shield, frame: 2, name: Say("menus.statistics.never"), text: Say("menus.statistics.never.text")},
+        {icon: sItem_Letter, frame: 0, name: Say("menus.statistics.where_to"), text: Say("menus.statistics.where_to.text")}
     ];
 }
 
 // Every page of the list: its name and what stands on it. The words have to say all of the table in docs/STATISTICS.md
 function NovaStatistics_List() {
     return [
-        {name: "What is sent", parts: [
-            {name: "Always", text: "The version of the game, your language, the size of the screen, the quality of the picture, the names of the graphics chip and of the system, and the time."},
-            {name: "At the start", text: "How long the game took to open, how fast it draws, and how the last start ended. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, mouse, touch with stick or D-pad, or which controller, also when an adventure begins."},
-            {name: "On the way", text: "Which floors and houses you visit, how smoothly they run and for how long. Hero, bonus, challenges, bosses, tents, shops, machines, and what ended it."},
-            {name: "Installing", text: "Whether the original and updates arrived, or one word for what went wrong."}
+        {name: Say("menus.statistics.sent"), parts: [
+            {name: Say("menus.statistics.list.always"), text: Say("menus.statistics.list.always.text")},
+            {name: Say("menus.statistics.list.start"), text: Say("menus.statistics.list.start.text")},
+            {name: Say("menus.statistics.list.way"), text: Say("menus.statistics.list.way.text")},
+            {name: Say("menus.statistics.list.installing"), text: Say("menus.statistics.list.installing.text")}
         ]},
-        {name: "What is not sent", parts: [
-            {name: "Never", text: "Your name, an ID of you, of this copy or of your device, anything you type, your files and saves, logs, and the model of your device."},
-            {name: "What the server does", text: "It is our own, umami.saschb2b.com. From your IP address it guesses country and city and makes a number that changes every month, to count players. It does not keep the address."},
-            {name: "Until it is sent", text: "What waits for your answer or for a network lies in a file beside your saves, the last 60 entries. If you say No, it is deleted."}
+        {name: Say("menus.statistics.not_sent"), parts: [
+            {name: Say("menus.statistics.list.never"), text: Say("menus.statistics.list.never.text")},
+            {name: Say("menus.statistics.list.server"), text: Say("menus.statistics.list.server.text")},
+            {name: Say("menus.statistics.list.waits"), text: Say("menus.statistics.list.waits.text")}
         ]}
     ];
+}
+
+// The list on as many pages as it needs: in a language with longer words the rest of one has a page of its own. That only changes with the language and
+// with the room on a page
+global.NovaStatisticsPages = {of: "", pages: []};
+
+function NovaStatistics_Pages() {
+    var menu = NovaMenu_Layout(), of = beyond_language() + string(menu.height);
+    if (global.NovaStatisticsPages.of == of) return global.NovaStatisticsPages.pages;
+    var list = NovaStatistics_List(), pages = [];
+    for (var i = 0; i < array_length(list); i++) {
+        var parts = [], high = 0, first = array_length(pages);
+        for (var j = 0; j < array_length(list[i].parts); j++) {
+            var part = list[i].parts[j], needs = 15 + array_length(NovaUI_Lines(part.text, menu.width - 32, 0.88)) * 14.2 * 0.88;
+            if (j > 0 && high + needs > menu.height - 11) {
+                array_push(pages, {name: list[i].name, parts: parts});
+                parts = [];
+                high = 0;
+            }
+            array_push(parts, part);
+            high += needs + 6;
+        }
+        // Nobody turns a page for one part alone, so the one before comes along
+        var last = array_length(pages);
+        if (last > first && array_length(parts) == 1 && array_length(pages[last - 1].parts) > 2) array_insert(parts, 0, array_pop(pages[last - 1].parts));
+        array_push(pages, {name: list[i].name, parts: parts});
+    }
+    global.NovaStatisticsPages = {of: of, pages: pages};
+    return pages;
 }
 
 // ---- What the player does there
@@ -78,7 +107,7 @@ function NovaStatistics_Step(state, close) {
     if (NovaStatistics_Waits(state)) return false;
     var confirm = NovaConfirmPressed();
     if (state.open) {
-        var pages = array_length(NovaStatistics_List());
+        var pages = array_length(NovaStatistics_Pages());
         var turn = (NovaPage_Pressed("nova_bag_next") || input_check_pressed("right") || input_check_pressed("down"))
             - (NovaPage_Pressed("nova_bag_previous") || input_check_pressed("left") || input_check_pressed("up"));
         if (close) state.open = false;
@@ -143,22 +172,22 @@ function NovaStatistics_DrawChart(x, y, step, high, colour, shade = 0) {
 
 // The two answers and below them the list of all that is sent. On the glass of a touch screen they stand in one row, as high as a finger
 function NovaStatistics_Buttons(x, bottom, width) {
-    var wide = (width - 10) / 2, y = bottom - 45, high = 22, list = {name: "What is sent", x: x, y: bottom - 18, width: width, height: 18, size: 0.95};
+    var wide = (width - 10) / 2, y = bottom - 45, high = 22, list = {name: Say("menus.statistics.sent"), x: x, y: bottom - 18, width: width, height: 18, size: 0.95};
     if (NovaTouch_There()) {
         wide = (width - 20) / 3;
         high = max(22, NovaMenu_Finger());
         y = bottom - high;
         list = {name: list.name, x: x + 2 * (wide + 10), y: y, width: wide, height: high, size: 1};
     }
-    return [{name: "No", x: x, y: y, width: wide, height: high, size: 1.1}, {name: "Yes", x: x + wide + 10, y: y, width: wide, height: high, size: 1.1}, list];
+    return [{name: Say("menus.no"), x: x, y: y, width: wide, height: high, size: 1.1}, {name: Say("menus.yes"), x: x + wide + 10, y: y, width: wide, height: high, size: 1.1}, list];
 }
 
 function NovaStatistics_DrawQuestion(state) {
-    NovaMenu_Heading(state.first ? ["Statistics"] : ["Options", "Statistics"]);
+    NovaMenu_Heading(state.first ? [Say("options.statistics")] : [Say("menus.options"), Say("options.statistics")]);
     var menu = NovaMenu_Layout();
     var left = menu.left, width = menu.width;
     NovaUI_Panel(left, menu.top, width, menu.height);
-    NovaUI_Text(200, menu.top + 7, "May the game send anonymous statistics?", 1.15, c_white, 0.5);
+    NovaUI_Text(200, menu.top + 7, Say("menus.statistics"), 1.15, c_white, 0.5);
     NovaUI_Line(left + 34, menu.top + 29, width - 68, 0.8, NovaGold);
 
     var reasons = NovaStatistics_Reasons();
@@ -182,13 +211,13 @@ function NovaStatistics_DrawQuestion(state) {
     }
     var chosen = buttons[state.focus];
     NovaMenu_Cursor(chosen.x, chosen.y, chosen.width, chosen.height, ready);
-    NovaMenu_Hints([NovaHint_Select()], state.first ? "No" : "Back");
+    NovaMenu_Hints([NovaHint_Select()], state.first ? Say("menus.no") : Say("menus.hint.back"));
 }
 
 function NovaStatistics_DrawList(state) {
-    var list = NovaStatistics_List();
-    var page = list[state.page];
-    NovaMenu_Heading(["Statistics", page.name]);
+    var list = NovaStatistics_Pages();
+    var page = list[min(state.page, array_length(list) - 1)];
+    NovaMenu_Heading([Say("options.statistics"), page.name]);
     var menu = NovaMenu_Layout();
     NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
     var py = menu.top + 9;

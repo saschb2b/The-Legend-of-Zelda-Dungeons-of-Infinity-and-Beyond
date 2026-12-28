@@ -17,8 +17,9 @@ if(RoomTransition != NONE){
 		}
 
 		//poe may be outside room if was hit multiple times and nudged off path. So deactivate & reset poes that are outside room before camera starts moving
+		var _Theirs = NovaParty_FriendsRooms(); //not one with which somebody else fights
 		with(oEnemy_Poe){
-			if(RoomIndex != Dungeon_GetRoomIndex(x, y)){
+			if(RoomIndex != Dungeon_GetRoomIndex(x, y) && !array_contains(_Theirs, RoomIndex)){
 				x = Reset_StartX;
 				y = Reset_StartY;
 				instance_deactivate_object(id);
@@ -76,6 +77,8 @@ if(RoomTransition != NONE){
 						oLink.AutoMoveDirY = 1;
 						break;
 				}
+
+				if(NovaParty_IsOn()) NovaPartyDoors_WalkIn();
 
 				FallSpawnX = x + (AutoMoveFrames * WalkSpeed * AutoMoveDirX);
 				FallSpawnY = y + (AutoMoveFrames * WalkSpeed * AutoMoveDirY);

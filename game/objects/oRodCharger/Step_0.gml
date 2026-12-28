@@ -33,7 +33,7 @@ if(RodInserted){
 
 			if(Inventory_EquipedItem.Amount >= global.MaxRodCharge[RodIndex]){
 				if(!FillError){
-					MsgBox("Maximum charge reached!",,Sound_Error);
+					MsgBox(Say("dungeon.charger.full"),,Sound_Error);
 					FillError = true;
 				}
 			}else if(MagicUse(MagicCost) > 0){
@@ -43,7 +43,7 @@ if(RodInserted){
 				alarm[0] = ChargeDelay;
 			}else{
 				if(!FillError){
-					MsgBox("Not enough magic to add a charge!",,Sound_Error);
+					MsgBox(Say("dungeon.charger.no_magic"),,Sound_Error);
 					FillError = true;
 				}
 

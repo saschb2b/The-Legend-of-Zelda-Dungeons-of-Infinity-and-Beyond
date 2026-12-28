@@ -15,7 +15,7 @@
 #macro NovaSidesButtons [NovaTouch.L, NovaTouch.R, NovaTouch.Select, NovaTouch.Start, NovaTouch.Pad, NovaTouch.Y]  // of a touch screen, above and below them
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, lies_low: false, form: undefined};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, lies_low: false, form: undefined, open: false};
 }
 
 function NovaSides_Free() {
@@ -136,22 +136,30 @@ function NovaSides_Fit(layout) {
 // Where they stand by themselves they are open, and over the picture only when somebody asks for them. So they open and close as that room comes and goes: an
 // adventure begins, somebody pulls the window to another shape, a phone is turned. Beside or below the picture nobody has to ask for them, so STATUS leaves the glass
 function NovaSides_Follow(layout) {
+    if (NovaThird_On()) return; // there they would lie on the picture, and only come when somebody asks for them
     var form = layout.sides != 0 ? layout.sides : layout.docked;
-    if (Sides.form != form && !NovaBench_Runs()) global.Users[global.UserIndex].Prefs[Pref.HUD] = layout.docked;
+    if (Sides.form != form && !NovaBench_Runs()) NovaSides_Open(layout.docked);
     Sides.form = form;
-    if (layout.sides != 0 || layout.docked) NovaTouch_SetAside(NovaTouch.Status);
+    if ((layout.sides != 0 || layout.docked) && !NovaTouchPage_Moves()) NovaTouch_SetAside(NovaTouch.Status);
 }
 
-// Beside the picture, between the buttons of a touch screen
+// Whether the player has them open. The game keeps that with his other choices, and of two who share a screen each has his own
+function NovaSides_AreOpen() { return NovaParty_IsOn() ? oRender.Sides.open : global.Users[global.UserIndex].Prefs[Pref.HUD]; }
+
+function NovaSides_Open(open) {
+    if (NovaParty_IsOn()) oRender.Sides.open = open;
+    else global.Users[global.UserIndex].Prefs[Pref.HUD] = open;
+}
+
+// Beside the picture, between the buttons of a touch screen, wherever the player has put them
 function NovaSides_FreeRows(layout) {
-    var free = NovaTouch_Free(NovaSidesButtons, layout.screen_height, NovaTouchUse.Play);
-    return [max(free[0], layout.stage_top), min(free[1], layout.stage_top + layout.stage_height)];
+    return NovaTouch_FreeBeside(NovaSidesButtons, layout.stage_left, layout.stage_top, layout.stage_top + layout.stage_height, layout.screen_width, layout.screen_height);
 }
 
 // `open` is whether the player wants to see them
 function NovaSides_Draw(layout, open, there) {
     var sides = Sides;
-    var wanted = open ? (layout.sides == NovaSidesLow ? NovaSidesLow : NovaSidesHeight) : (layout.sides == NovaSidesShort ? NovaSidesShort : 0);
+    var wanted = open ? (layout.sides == NovaSidesLow ? NovaSidesLow : NovaSidesHeight) : (layout.sides == NovaSidesShort && !NovaThird_On() ? NovaSidesShort : 0);
     there = there && wanted > 0 && instance_exists(oHUD);
     // One form goes before the other comes
     if (there && sides.height != wanted) {
@@ -205,12 +213,11 @@ function NovaSides_FindPlace(sides, layout, part) {
     var bar = layout.beside / scale, width = (layout.stage_width + 2 * layout.beside) / scale;
     var x = 0, y = 0;
     if (sides.height == layout.sides) {
-        var free = NovaSides_FreeRows(layout), fits = min(1, (free[1] - free[0]) / scale / (sides.height + 4));
-        scale *= fits;
-        width /= fits;
-        bar /= fits;
-        x = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
-        y = ((free[0] + free[1]) / scale - sides.height) / 2;
+        var place = NovaSides_PlaceBeside(layout);
+        width *= scale / place.scale;
+        scale = place.scale;
+        x = place.x;
+        y = place.y;
     } else {
         // Below the magic and the hearts, and above the buttons that lie over the picture
         var top = layout.stage_top / scale + (layout.raised ? 6 : 58);
@@ -220,10 +227,18 @@ function NovaSides_FindPlace(sides, layout, part) {
         width /= fits;
         x = max(5, bar / fits - NovaSidesWidth + 34);
         if (layout.touch) x = max(x, 2 + ((layout.screen_width - NovaTouch_FreeWidth(layout.screen_width, bottom, NovaTouchUse.Play)) / 2 - from) / scale);
-        x -= 24 * (1 - part);
+        x = min(x, width / 2 - NovaSidesWidth - 1) - 24 * (1 - part); // both have room, whatever lies there
         y = max(top / fits, ((layout.stage_top + bottom) / scale - NovaSidesHeight) / 2);
     }
     return {scale: scale, from: from, x: x, right: width - x - NovaSidesWidth, y: y};
+}
+
+// Where the left one stands beside the picture
+function NovaSides_PlaceBeside(layout) {
+    var free = NovaSides_FreeRows(layout), scale = NovaStatus_Scale(layout);
+    scale *= min(1, (free[1] - free[0]) / scale / (layout.sides + 4));
+    var bar = layout.beside / scale;
+    return {scale: scale, x: max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2), y: ((free[0] + free[1]) / scale - layout.sides) / 2};
 }
 
 function NovaSides_Paint(surface, scale, width, paint) {
@@ -421,6 +436,10 @@ function NovaSides_Hero(x, y) {
     var size = NovaSidesMapSize / 256;
     var hero_x = x + NovaSidesMapX + link.x * size;
     var hero_y = y + 4 + link.y * size;
+    if (NovaParty_IsOn()) {
+        var friend = NovaPartyStatus_FriendOnMap();
+        NovaPartyStatus_DotOnMap(x + NovaSidesMapX + friend.x * size, y + 4 + friend.y * size);
+    }
     if (!oLink.House_Inside) {
         NovaMap_DrawArrow(hero_x, hero_y, 0, 4.4, #FFFFF0, NovaSepia);
         return;

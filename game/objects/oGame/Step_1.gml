@@ -1,12 +1,16 @@
+NovaParty_Step();
+// A guest who has left steps back into the host. Do not stop that with a connection notice.
+if (global.NovaParty.parts && beyond_net_state() == "failed" && beyond_net_why() == "gone") beyond_net_leave();
 AltTabCheck();
 NovaPulseTick();
 NovaTell_Step();
+NovaStairs_Step();
 
 
 //only while playing, menus have hints of their own at this place
-if(NovaStatusPressed() && !global.Paused && !instance_exists(oInventory) && !instance_exists(oMap) && !instance_exists(oMenu_Game) && !instance_exists(oDialogueBox)){
-	global.Users[global.UserIndex].Prefs[Pref.HUD] = !global.Users[global.UserIndex].Prefs[Pref.HUD];
-	if(global.Users[global.UserIndex].Prefs[Pref.HUD]) NovaKnown_Count("STATUS", "hud");
+if(NovaStatusPressed() && !global.Paused && !instance_exists(oInventory) && !instance_exists(oMap) && !instance_exists(oMenu_Game) && !instance_exists(oDialogueBox) && !NovaPartySight_IsCommon()){
+	NovaSides_Open(!NovaSides_AreOpen());
+	if(NovaSides_AreOpen()) NovaKnown_Count("STATUS", "hud");
 	User_Save();
 }
 
@@ -59,7 +63,7 @@ if(NormalLinkState){// && !global.FinalBoss){
 var ControllerLost = NovaLost_Step(NormalLinkState);
 
 if(NormalLinkState){
-	if(input_check_pressed("menu_access") || global.AltTab || ControllerLost){
+	if(input_check_pressed("menu_access") || (global.AltTab && !beyond_party_apart()) || ControllerLost || NovaTogether_Pause()){
 		if(!instance_exists(oDialogueBox) && !instance_exists(oInventory) && !instance_exists(oMap) && oCamera.RoomTransition == NONE){
 			if(!instance_exists(oMenu_Game)){
 				global.MenuInst = instance_create_layer(0, 0, layer, oMenu_Game);

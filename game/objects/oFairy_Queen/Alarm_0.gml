@@ -1,2 +1,2 @@
-MsgBox("I wish for some new items.");
+MsgBox(Say("dungeon.fairy_queen.wish"));
 Start = true;

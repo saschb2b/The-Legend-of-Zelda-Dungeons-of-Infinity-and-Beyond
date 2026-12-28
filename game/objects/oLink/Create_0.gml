@@ -184,6 +184,8 @@ BounceBack = false;
 
 global.Cursed = false;
 
+NovaThirdGoes = undefined; //the way he walks for an eye behind him (NovaThird_Steer), which looks for that before he has walked at all
+
 Link_SetStartingItems();
 
 UpdateState(LinkState.Standing);

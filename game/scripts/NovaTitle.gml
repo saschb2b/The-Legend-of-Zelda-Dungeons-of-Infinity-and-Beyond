@@ -20,6 +20,8 @@
 // Who starts the game for the first time has looked at the finished title for a minute already: it stands on the page that fetches the original. For them
 // it goes on where that page ends. The name is there from the beginning, alone in the dark until the place is, and one hears the rain. Then the main
 // theme begins, and the light comes up over a place that lives now. A second later stands there what to press.
+//
+// And who comes back from the menu finds it as it was: camera and name go the way that they have come, and the main theme begins again.
 
 #macro NovaTitle_Spark 45
 #macro NovaTitle_Intro 195
@@ -30,17 +32,22 @@
 #macro NovaTitle_Chime 673
 
 // The steps of its course: before `opens` it waits until the place is there. What stands in pairs goes on from the first one to the second. `keeps` is how
-// long the windows behind the letters lose their light, `beyond` when the last line of the name comes, `leaves` when something that is pressed leads into
+// long the windows behind the letters lose their light, `theme` when the music begins, `beyond` when the last line of the name comes, `leaves` when something that is pressed leads into
 // the menu for sure, and `skips` whether the options may allow that sooner. `far` is how much further away the camera stands when the light comes
 global.NovaTitle_Film = {opens: NovaTitle_Spark, light: [NovaTitle_Intro, NovaTitle_Rain], rain: NovaTitle_Rain, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620],
-    beyond: 660, words: 764, leaves: NovaTitle_Start, skips: true, far: 0};
+    theme: NovaTitle_Theme, beyond: 660, words: 764, leaves: NovaTitle_Start, skips: true, far: 0};
 // At the very first start. The page needs as many steps to go as the small light has before the spark
 global.NovaTitle_First = {opens: NovaTitle_Theme, light: [NovaTitle_Theme, NovaTitle_Theme + 60], rain: NovaTitle_Theme - 43, bolt: NovaTitle_Theme + 14, keeps: [0, 1],
-    beyond: 0, words: NovaTitle_Theme + 30, leaves: NovaTitle_Theme + 20, skips: false, far: 0.11};
+    theme: NovaTitle_Theme, beyond: 0, words: NovaTitle_Theme + 30, leaves: NovaTitle_Theme + 20, skips: false, far: 0.11};
 global.NovaTitle_Course = global.NovaTitle_Film;
 
 // The step at which the title was left for the menu, undefined when that has another beginning
 global.NovaTitle_Left = undefined;
+
+// What the way back from there begins with, undefined without that: the step, where the camera is, x, y and width of the logo, and the music of the menu
+global.NovaTitle_Back = undefined;
+#macro NovaTitle_Stands 800     // from this step on all of the title is there
+#macro NovaTitle_Rests 12       // so long camera and logo stay where they are until the page of the menu has faded, or one would see the name twice
 
 // From 0 to 1 between two steps: soft at both ends, or quick at first and slower and slower
 function NovaTitle_Smooth(from, to, at) {
@@ -61,11 +68,20 @@ function NovaTitle_Swing(part) {
 function NovaTitle_Flash(from, length, at) { return at < from ? 0 : max(0, 1 - (at - from) / length); }
 
 function NovaTitle_Init() {
-    global.NovaTitle_Course = beyond_title_stood() ? global.NovaTitle_First : global.NovaTitle_Film;
-    Time = global.NovaTitle_Course.opens - NovaTitle_Spark;
+    var back = global.NovaTitle_Back;
+    if (back != undefined && back.used) back = undefined;
+    if (back == undefined) {
+        global.NovaTitle_Back = undefined;
+        global.NovaTitle_Course = beyond_title_stood() ? global.NovaTitle_First : global.NovaTitle_Film;
+        Time = global.NovaTitle_Course.opens - NovaTitle_Spark;
+        NovaVista_Remember();
+    } else {
+        back.used = true;
+        Time = back.time;
+        global.NovaTitle_Course = {opens: 0, light: [0, 1], rain: 0, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620], theme: Time + 1, beyond: 660, words: Time + 50, leaves: 0, skips: true, far: 0};
+    }
     Waits = beyond_waited();
     PlaceIsThere = false;
-    NovaVista_Remember();
     Music = noone;
     NovaTitleWords_Begin();
     application_surface_draw_enable(true);
@@ -91,7 +107,8 @@ function NovaTitle_Step() {
     if (Time == NovaTitle_Spark) audio_play_sound(Sound_RupeeGet, 1, false);
     if (Time == NovaTitle_Intro) Music = audio_play_sound(Music_Title_Intro, 1, false);
     if (Time == course.rain) NovaTitleRain_Begin(105);
-    if (Time == NovaTitle_Theme) Music = audio_play_sound(Music_Title_Main, 1, false);
+    if (Time == course.theme) Music = audio_play_sound(Music_Title_Main, 1, false);
+    if (global.NovaTitle_Back != undefined && Time == global.NovaTitle_Back.time + 24) audio_stop_sound(global.NovaTitle_Back.music);
     if (Time == NovaTitle_Chime) audio_play_sound(Sound_KinstoneConnect, 1, false);
     NovaFireworks_Listen(Time);
     NovaTitleWords_Step();
@@ -102,6 +119,7 @@ function NovaTitle_Step() {
         global.NovaTitle_Left = Time;
         NovaTitleWords_Answer(Time);
         if (audio_is_playing(Music)) audio_sound_gain(Music, 0, 350);
+        if (global.NovaTitle_Back != undefined) audio_stop_sound(global.NovaTitle_Back.music);
         input_clear_momentary(true);
         NovaTap_Rest();
         room_goto_next();
@@ -122,6 +140,8 @@ function NovaTitle_View(time) {
     var z = lerp(lerp(600, 96, sink), 330, back) + 3 * drift * sin(turn / 11.1);
     var far = course.far * (1 - NovaTitle_Ease(course.light[0], course.light[0] + 240, time));
     var view = NovaVista_Look(x, y, z, lerp(lerp(88, 83, sink), 75.17 + NovaVista_Raised(), back), lerp(1.6, 1.69, back) + far);
+    var goes = global.NovaTitle_Back;
+    if (goes != undefined && time < goes.time + NovaTitle_Rests + NovaMenuPlace_Swing) view = NovaVista_Between(goes.view, view, NovaTitle_Swing((time - goes.time - NovaTitle_Rests) / NovaMenuPlace_Swing));
     view.time = time;
     view.clouds = 1 - NovaTitle_Smooth(250, 380, time);
     view.veil = 0.94 * exp(-sqr((time - 282) / 26));
@@ -200,7 +220,11 @@ function NovaTitle_LogoPlace() {
 // The logo at a step of the title: where it is and how far its parts have come. Line 0 of the letters is DUNGEONS OF, 1 INFINITY, 2 AND BEYOND
 function NovaTitle_Logo(time) {
     var seen = global.NovaScreen, course = global.NovaTitle_Course;
-    var there = NovaTitle_LogoPlace();
+    var there = NovaTitle_LogoPlace(), goes = global.NovaTitle_Back;
+    if (goes != undefined) {
+        var part = NovaTitle_Swing((time - goes.time - NovaTitle_Rests) / 40);
+        there = {x: lerp(goes.x, there.x, part), y: lerp(goes.y, there.y, part), width: lerp(goes.width, there.width, part)};
+    }
     // The light burns in the middle of the dark, near us. While the wall comes we move away from it, then it all goes to its place
     var move = NovaTitle_Smooth(222, 335, time);
     var size = lerp(lerp(6.2, 4.4, NovaTitle_Smooth(60, 172, time)), 1.5, NovaTitle_Smooth(164, 240, time));
@@ -265,8 +289,9 @@ function NovaTitle_Draw() {
         NovaUI_BeginMenu();
         gpu_set_colorwriteenable(true, true, true, false); // the picture stays opaque
         var x = (seen.left + seen.right) / 2, y = (seen.top + seen.bottom) / 2, breath = 0.75 + 0.25 * cos(Waits * 2 * pi / 170);
-        NovaLoading_DrawLight(x, y, breath * (1 - NovaTitle_Smooth(NovaTitle_Spark + 5, NovaTitle_Spark + 11, Time)));
-        NovaLoading_DrawWord(x, y, NovaTitle_Smooth(60, 120, Waits) * (1 - NovaTitle_Smooth(NovaTitle_Spark - 1, NovaTitle_Spark + 9, Time)));
+        var says = NovaTitle_Smooth(60, 120, Waits) * (1 - NovaTitle_Smooth(NovaTitle_Spark - 1, NovaTitle_Spark + 9, Time));
+        NovaLoading_DrawLight(x, y, breath * (1 - NovaTitle_Smooth(NovaTitle_Spark + 5, NovaTitle_Spark + 11, Time)), says);
+        NovaLoading_DrawWord(x, y, says);
         gpu_set_colorwriteenable(true, true, true, true);
         NovaUI_End();
     }

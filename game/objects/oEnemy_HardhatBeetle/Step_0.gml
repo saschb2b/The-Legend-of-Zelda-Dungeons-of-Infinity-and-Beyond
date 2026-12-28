@@ -8,12 +8,14 @@ if(KnockBackDone || StunDone){
 if(Hit_Started){
 
 	if(Hit_LinkWeaponClass == LinkWeaponClass.Sword){
+		var _Before = NovaPartyFoes_TurnToStriker(); //he is thrown back
 		if(!SwordLevel(Swords.Master) && !StopWatch && State != EnemyState.Frozen){
 			var D = point_direction(x, y, oLink.x, oLink.y);
 			with(oLink){
 				if(State != LinkState.Star) LinkBounceBack(D, 2.5, 8);
 			}
 		}
+		beyond_party_turn(_Before);
 	}
 
 

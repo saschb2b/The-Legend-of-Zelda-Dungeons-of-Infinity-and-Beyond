@@ -1,3 +1,5 @@
+if(NovaParty_IsOn() && NovaPartyFriends_Step()) exit; //on his friend's hands, in the air, or a small light
+
 //States that exit right away
 
 var _Exit = false;
@@ -148,6 +150,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 	keyDown = input_check("down");
 	keyLeft = input_check("left");
 	keyRight = input_check("right");
+	NovaThird_Steer();
 
 
 	Action[ActionKey.Up] = keyUp || MoveAssistDir == UP;
@@ -158,7 +161,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 	if(!global.ArcadeVP_Show && State != LinkState.Star){
 
-		Action[ActionKey.Sword] = input_check_pressed("sword");
+		Action[ActionKey.Sword] = input_check_pressed("sword") || NovaThird_Strikes(true);
 
 
 		Action[ActionKey.Interact] = input_check_pressed("action");
@@ -201,6 +204,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 	vx = ( (Action[ActionKey.Left] ? -1 : 0) + (Action[ActionKey.Right] ? 1 : 0) ) * S;
 	vy = ( (Action[ActionKey.Up] ? -1 : 0) + (Action[ActionKey.Down] ? 1 : 0) ) * S;
+	NovaThird_Walk();
 
 	vx_extra = 0;
 	vy_extra = 0;
@@ -258,12 +262,13 @@ if(Castle_Entering && oLink.State != LinkState.AutoMove && global.DB_Inst == noo
 	oIntro.alarm[1] = -1; //turn off lightning, it looks glitchy as screen is fading
 	oIntro.alarm[2] = -1;
 	global.GlobalLighting = true;
+	NovaPartyDoors_EnterWall();
 
 }
 
 if(SwordCharge > 0){
 
-	if(input_check("sword")){
+	if(input_check("sword") || NovaThird_Strikes()){
 
 		SwordCharge += SwordChargeSpeed;
 
@@ -320,7 +325,9 @@ switch(State){
 
 				instance_destroy(oIntro);
 
+				NovaParty_Leaves();
 				Dungeon_InitLevel(DungeonLevel.Castle);
+				NovaParty_Arrives();
 
 				break;
 			}
@@ -388,8 +395,13 @@ switch(State){
 
 			if(AutoMoveFrames == 0){
 
-				if(GoingThruClosedDoor){
+				if(GoingThruClosedDoor && (NovaParty_OnTheWay(LastDoorID) || NovaPartyDoors_StaysOpen(LastDoorID))){ //the last one of us shuts it
+					GoingThruClosedDoor = false;
+					global.Paused = false;
+					UpdateState(LinkState.Standing);
+				}else if(GoingThruClosedDoor){
 					LastDoorID.Close = true;
+					LastDoorID.NovaShutBy = beyond_party_now();
 					GoingThruClosedDoor = false;
 					UpdateState(LinkState.Idle); //after door close, it will set back to standing state
 
@@ -416,6 +428,7 @@ switch(State){
 					global.Paused = false;
 					UpdateState(LinkState.Standing);
 				}
+				NovaPartyDoors_StepAside();
 
 			}
 
@@ -449,7 +462,7 @@ switch(State){
 
 		if(img_index >= image_number - 1){
 			UpdateState(LinkState.Standing);
-			ItemHolding.mask_index = sEmptyMask;
+			if(ItemHolding.object_index != oLink) ItemHolding.mask_index = sEmptyMask;
 		}
 		break;
 
@@ -660,6 +673,7 @@ if(global.Inventory.ItemData[ItemClass.MoonPearl].Owns[0]){
 						}
 					}
 				}
+				if(NovaParty_IsOn()) NovaParty_MoveBlocks();
 				break;
 			}
 		}

@@ -416,265 +416,310 @@ function Items_InitData(){
 
 function Item_Name(_ItemClass, _ItemIndex, _Amount = 1){
 
+	var _Count = max(1, _Amount);
+
 	switch(_ItemClass){
 
-		case ItemClass.ArrowQuiver: return "Arrow Quiver";
-		case ItemClass.Arrows: return "Arrows";
-		case ItemClass.BagSlot: return "Extra Inventory Slot";
-		case ItemClass.BombBag: return "Bomb Bag";
-		case ItemClass.GemBag: return "Treasure Bag";
-		case ItemClass.FoodBag: return "Food Bag";
-		case ItemClass.PendantBag: return "Pendant Bag";
-		case ItemClass.Bombs: return "Bombs";
-		case ItemClass.Boomerang: return "Boomerang";
-		case ItemClass.Bow:
-			switch(_ItemIndex){
-				case Bow.Normal:	return "Bow";
-				case Bow.Spread:	return "Spread Bow";
-			}
-			break;
-		//case ItemClass.Cane: return "Cane of " + global.CaneNames[_ItemIndex]; break;
-		case ItemClass.Cape: return "Magic Cape";
-		case ItemClass.Compass: return "Compass";
-		case ItemClass.Coupon: return "Coupon";
-		case ItemClass.Food: return _ItemIndex == -1 ? "Invalid name" : (_Amount > 1 ? global.FoodNames_Plural[_ItemIndex] : global.FoodNames[_ItemIndex]);
-		case ItemClass.Gem: return _ItemIndex == -1 ? "Invalid name" : (global.GemNames[_ItemIndex] + " Gemstone");
-		case ItemClass.Gloves:
-			switch(_ItemIndex){
-				case 0:	return "Leather Gloves";
-				case 1:	return "Power Gloves";
-				case 2:	return "Super-Duper Gloves";
-			}
-			break;
-		case ItemClass.HeartPiece: return "Heart Container";
-		case ItemClass.Hookshot: return "Hookshot";
-		case ItemClass.Key: return "Spare Key";
-		case ItemClass.MasterKey: return "Master Key";
-		case ItemClass.Kinstone:
-			switch(_ItemIndex){
-				case 0:	return "Green Kinstone Piece";
-				case 1:	return "Blue Kinstone Piece";
-				case 2:	return "Red Kinstone Piece";
-				case 3:	return "Gold Kinstone Piece";
-			}
-			break;
-		case ItemClass.Lamp:
-			switch(_ItemIndex){
-				case 0:	return "Candle";
-				case 1:	return "Oil Lamp";
-			}
-			break;
-		case ItemClass.Magic: return "Small Magic Refill";
-		case ItemClass.MagicLarge: return "Large Magic Refill";
-		case ItemClass.Map: return "Map";
-		case ItemClass.MoonPearl: return "Moon Pearl";
-		case ItemClass.Orb: return _ItemIndex == -1 ? "Invalid name" : (global.OrbNames[_ItemIndex] + " Orb" + (_Amount > 1 ? "s" : ""));
-		case ItemClass.Pendant: return _ItemIndex == -1 ? "Invalid name" : ("Pendant of " + global.PendantNames[_ItemIndex]);
-		case ItemClass.Pop: return _ItemIndex == -1 ? "Invalid name" : ("Can" + (_Amount > 1 ? "s" : "") + " of " + global.PopNames[_ItemIndex]);
-		case ItemClass.Potion: return _ItemIndex == -1 ? "Invalid name" : global.PotionNames[_ItemIndex];
-		case ItemClass.Ring: return _ItemIndex == -1 ? "Invalid name" : ("Ring of " + global.RingNames[_ItemIndex]);
-		case ItemClass.Rod: return _ItemIndex == -1 ? "Invalid name" : ("Rod of " + global.RodNames[_ItemIndex]);
-		case ItemClass.Shield: return _ItemIndex == -1 ? "Invalid name" : (global.ShieldNames[_ItemIndex] + " Shield");
-		case ItemClass.Sword: return _ItemIndex == -1 ? "Invalid name" : (global.SwordName[_ItemIndex] + " Sword");
-
-		case ItemClass.Treasure: return "Treasure Chest";
-		case ItemClass.Tunic: return _ItemIndex == -1 ? "Invalid name" : ("Level " + string(_ItemIndex + 1) + " Tunic");
-
-		//village items
-		case ItemClass.Book: return "The All-Donut Diet Book";
-		case ItemClass.Mirror: return "Mirror";
-		case ItemClass.Mushroom: return "Mushroom";
-		case ItemClass.Powder: return "Magic Powder";
-		case ItemClass.Medallion: return "Bombos Medallion";
-		case ItemClass.SpecialKey: return "Treasure Room Key";
-		case ItemClass.Letter: return "Pezo's Letter";
-		case ItemClass.WishStone: return "Wishing Stone";
-
+		case ItemClass.ArrowQuiver: return Say("items.arrow_quiver");
+		case ItemClass.Arrows: return Say("items.arrows");
+		case ItemClass.BagSlot: return Say("items.bag_slot");
+		case ItemClass.BombBag: return Say("items.bomb_bag");
+		case ItemClass.GemBag: return Say("items.gem_bag");
+		case ItemClass.FoodBag: return Say("items.food_bag");
+		case ItemClass.PendantBag: return Say("items.pendant_bag");
+		case ItemClass.Bombs: return Say("items.bombs");
+		case ItemClass.Boomerang: return Say("items.boomerang");
+		case ItemClass.Cape: return Say("items.cape");
+		case ItemClass.Compass: return Say("items.compass");
+		case ItemClass.Coupon: return Say("items.coupon");
+		case ItemClass.HeartPiece: return Say("items.heart_container");
+		case ItemClass.Hookshot: return Say("items.hookshot");
+		case ItemClass.Key: return Say("items.key");
+		case ItemClass.MasterKey: return Say("items.master_key");
+		case ItemClass.Magic: return Say("items.magic.small");
+		case ItemClass.MagicLarge: return Say("items.magic.large");
+		case ItemClass.Map: return Say("items.map");
+		case ItemClass.MoonPearl: return Say("items.moon_pearl");
+		case ItemClass.Treasure: return Say("items.treasure");
+		case ItemClass.Book: return Say("items.book");
+		case ItemClass.Mirror: return Say("items.mirror");
+		case ItemClass.Mushroom: return Say("items.mushroom");
+		case ItemClass.Powder: return Say("items.powder");
+		case ItemClass.Medallion: return Say("items.medallion");
+		case ItemClass.SpecialKey: return Say("items.treasure_key");
+		case ItemClass.Letter: return Say("items.letter");
+		case ItemClass.WishStone: return Say("items.wish_stone");
 
 	}
 
-	return "Item Name Unavailable";
+	if(_ItemIndex == -1) return Say("items.unknown");
 
+	switch(_ItemClass){
+
+		case ItemClass.Bow: return Say(["items.bow.normal", "items.bow.spread"][_ItemIndex]);
+		case ItemClass.Gloves: return Say(["items.gloves.leather", "items.gloves.power", "items.gloves.super"][_ItemIndex]);
+		case ItemClass.Kinstone: return Say(["items.kinstone.green", "items.kinstone.blue", "items.kinstone.red", "items.kinstone.gold"][_ItemIndex]);
+		case ItemClass.Lamp: return Say(["items.lamp.candle", "items.lamp.oil"][_ItemIndex]);
+		case ItemClass.Food: return Say(["items.food.cherries", "items.food.blueberries", "items.food.strawberry", "items.food.kiwi", "items.food.candy", "items.food.lollypop",
+			"items.food.mushroom", "items.food.apple", "items.food.orange", "items.food.pear", "items.food.banana", "items.food.carrot",
+			"items.food.potato", "items.food.avocado", "items.food.corn", "items.food.watermelon", "items.food.bananas", "items.food.nuts",
+			"items.food.egg", "items.food.cookie", "items.food.milk", "items.food.chocolate_milk", "items.food.muffin", "items.food.croissant",
+			"items.food.cheese", "items.food.drumstick", "items.food.donut_pink", "items.food.donut_brown", "items.food.popsicle", "items.food.ice_cream_bar",
+			"items.food.energy_bar", "items.food.lemon_tart", "items.food.cake_slice_pink", "items.food.cake_slice_brown", "items.food.bacon_eggs", "items.food.sushi",
+			"items.food.fish", "items.food.sandwich", "items.food.broth", "items.food.soup", "items.food.salad", "items.food.ramen",
+			"items.food.chili", "items.food.pizza", "items.food.hero_sandwich", "items.food.burger", "items.food.spaghetti", "items.food.ham",
+			"items.food.cake_pink", "items.food.cake_brown", "items.food.chicken", "items.food.golden_egg"][_ItemIndex], {count: _Count});
+		case ItemClass.Gem: return Say(["items.gem.quartz", "items.gem.topaz", "items.gem.turquoise", "items.gem.citrine", "items.gem.amethyst", "items.gem.jade",
+			"items.gem.diamond", "items.gem.ruby", "items.gem.sapphire", "items.gem.opal"][_ItemIndex]);
+		case ItemClass.Orb: return Say(["items.orb.fire", "items.orb.ice", "items.orb.fairy"][_ItemIndex], {count: _Count});
+		case ItemClass.Pendant: return Say(["items.pendant.health", "items.pendant.magic", "items.pendant.protection", "items.pendant.revival", "items.pendant.direction", "items.pendant.secrets",
+			"items.pendant.immunity", "items.pendant.wealth"][_ItemIndex]);
+		case ItemClass.Potion: return Say(["items.potion.health", "items.potion.magic", "items.potion.health_magic", "items.potion.antidote", "items.potion.milk"][_ItemIndex]);
+		case ItemClass.Ring: return Say(["items.ring.health", "items.ring.rupees", "items.ring.bombs", "items.ring.arrows"][_ItemIndex]);
+		case ItemClass.Rod: return Say(["items.rod.stone", "items.rod.ice", "items.rod.fire", "items.rod.bomb", "items.rod.heart", "items.rod.wealth"][_ItemIndex]);
+		case ItemClass.Shield: return Say(["items.shield.wooden", "items.shield.triforce", "items.shield.mirror", "items.shield.golden"][_ItemIndex]);
+		case ItemClass.Sword: return Say(["items.sword.basic", "items.sword.steel", "items.sword.long", "items.sword.dragon", "items.sword.blood", "items.sword.master"][_ItemIndex]);
+		case ItemClass.Pop: return Say("items.pop", {count: _Count, flavor: Pop_Flavor(_ItemIndex)});
+		case ItemClass.Tunic: return Say("items.tunic", {number: _ItemIndex + 1});
+
+	}
+
+	return Say("items.unknown");
+
+}
+
+//The same as it stands in "You got an Apple!", for all that Item_GetDialogueClass speaks of
+function Item_Got(_ItemClass, _ItemIndex, _Amount = 1){
+
+	var _Count = max(1, _Amount);
+
+	switch(_ItemClass){
+
+		case ItemClass.ArrowQuiver: return Say("items.arrow_quiver.got");
+		case ItemClass.BagSlot: return Say("items.bag_slot.got");
+		case ItemClass.BombBag: return Say("items.bomb_bag.got");
+		case ItemClass.GemBag: return Say("items.gem_bag.got");
+		case ItemClass.FoodBag: return Say("items.food_bag.got");
+		case ItemClass.PendantBag: return Say("items.pendant_bag.got");
+		case ItemClass.Boomerang: return Say("items.boomerang.got");
+		case ItemClass.Cape: return Say("items.cape.got");
+		case ItemClass.Compass: return Say("items.compass.got");
+		case ItemClass.Coupon: return Say("items.coupon.got");
+		case ItemClass.Hookshot: return Say("items.hookshot.got");
+		case ItemClass.MasterKey: return Say("items.master_key.got");
+		case ItemClass.MagicLarge: return Say("items.magic.large.got");
+		case ItemClass.Map: return Say("items.map.got");
+		case ItemClass.MoonPearl: return Say("items.moon_pearl.got");
+		case ItemClass.Book: return Say("items.book.got");
+
+	}
+
+	if(_ItemIndex == -1) return Say("items.unknown");
+
+	switch(_ItemClass){
+
+		case ItemClass.Bow: return Say(["items.bow.normal.got", "items.bow.spread.got"][_ItemIndex]);
+		case ItemClass.Gloves: return Say(["items.gloves.leather.got", "items.gloves.power.got", "items.gloves.super.got"][_ItemIndex]);
+		case ItemClass.Kinstone: return Say(["items.kinstone.green.got", "items.kinstone.blue.got", "items.kinstone.red.got", "items.kinstone.gold.got"][_ItemIndex]);
+		case ItemClass.Lamp: return Say(["items.lamp.candle.got", "items.lamp.oil.got"][_ItemIndex]);
+		case ItemClass.Food: return Say(["items.food.cherries.got", "items.food.blueberries.got", "items.food.strawberry.got", "items.food.kiwi.got", "items.food.candy.got", "items.food.lollypop.got",
+			"items.food.mushroom.got", "items.food.apple.got", "items.food.orange.got", "items.food.pear.got", "items.food.banana.got", "items.food.carrot.got",
+			"items.food.potato.got", "items.food.avocado.got", "items.food.corn.got", "items.food.watermelon.got", "items.food.bananas.got", "items.food.nuts.got",
+			"items.food.egg.got", "items.food.cookie.got", "items.food.milk.got", "items.food.chocolate_milk.got", "items.food.muffin.got", "items.food.croissant.got",
+			"items.food.cheese.got", "items.food.drumstick.got", "items.food.donut_pink.got", "items.food.donut_brown.got", "items.food.popsicle.got", "items.food.ice_cream_bar.got",
+			"items.food.energy_bar.got", "items.food.lemon_tart.got", "items.food.cake_slice_pink.got", "items.food.cake_slice_brown.got", "items.food.bacon_eggs.got", "items.food.sushi.got",
+			"items.food.fish.got", "items.food.sandwich.got", "items.food.broth.got", "items.food.soup.got", "items.food.salad.got", "items.food.ramen.got",
+			"items.food.chili.got", "items.food.pizza.got", "items.food.hero_sandwich.got", "items.food.burger.got", "items.food.spaghetti.got", "items.food.ham.got",
+			"items.food.cake_pink.got", "items.food.cake_brown.got", "items.food.chicken.got", "items.food.golden_egg.got"][_ItemIndex], {count: _Count});
+		case ItemClass.Gem: return Say(["items.gem.quartz.got", "items.gem.topaz.got", "items.gem.turquoise.got", "items.gem.citrine.got", "items.gem.amethyst.got", "items.gem.jade.got",
+			"items.gem.diamond.got", "items.gem.ruby.got", "items.gem.sapphire.got", "items.gem.opal.got"][_ItemIndex]);
+		case ItemClass.Orb: return Say(["items.orb.fire.got", "items.orb.ice.got", "items.orb.fairy.got"][_ItemIndex], {count: _Count});
+		case ItemClass.Pendant: return Say(["items.pendant.health.got", "items.pendant.magic.got", "items.pendant.protection.got", "items.pendant.revival.got", "items.pendant.direction.got", "items.pendant.secrets.got",
+			"items.pendant.immunity.got", "items.pendant.wealth.got"][_ItemIndex]);
+		case ItemClass.Potion: return Say(["items.potion.health.got", "items.potion.magic.got", "items.potion.health_magic.got", "items.potion.antidote.got", "items.potion.milk.got"][_ItemIndex]);
+		case ItemClass.Ring: return Say(["items.ring.health.got", "items.ring.rupees.got", "items.ring.bombs.got", "items.ring.arrows.got"][_ItemIndex]);
+		case ItemClass.Rod: return Say(["items.rod.stone.got", "items.rod.ice.got", "items.rod.fire.got", "items.rod.bomb.got", "items.rod.heart.got", "items.rod.wealth.got"][_ItemIndex]);
+		case ItemClass.Shield: return Say(["items.shield.wooden.got", "items.shield.triforce.got", "items.shield.mirror.got", "items.shield.golden.got"][_ItemIndex]);
+		case ItemClass.Sword: return Say(["items.sword.basic.got", "items.sword.steel.got", "items.sword.long.got", "items.sword.dragon.got", "items.sword.blood.got", "items.sword.master.got"][_ItemIndex]);
+		case ItemClass.Pop: return Say("items.pop.got", {count: _Count, flavor: Pop_Flavor(_ItemIndex)});
+		case ItemClass.Tunic: return Say("items.tunic.got", {number: _ItemIndex + 1});
+
+	}
+
+	return Item_Name(_ItemClass, _ItemIndex, _Amount);
+
+}
+
+function Pop_Flavor(_ItemIndex){
+	return Say(["items.pop.popsi", "items.pop.kitty_cola", "items.pop.gator_gush", "items.pop.grape_rush", "items.pop.alien_nrg", "items.pop.mangoba",
+			"items.pop.pinky_drinky", "items.pop.blue_goo", "items.pop.power_thirst", "items.pop.crantastic", "items.pop.omega_juice", "items.pop.berry_blast",
+			"items.pop.brute_beer", "items.pop.orange_burst", "items.pop.tropic_sip", "items.pop.creamy_crush", "items.pop.dr_drank", "items.pop.island_fizz",
+			"items.pop.melon_slurp", "items.pop.bug_chug", "items.pop.kwench", "items.pop.burple", "items.pop.brite", "items.pop.quick_buzz",
+			"items.pop.buzz_ale", "items.pop.korok_delight", "items.pop.minish_mix"][_ItemIndex]);
 }
 
 function Item_Info(_ItemClass, _ItemIndex){
 
 	switch(_ItemClass){
 
-		case ItemClass.Arrows: return "Use with a bow to shoot enemies.";
+		case ItemClass.Arrows: return Say("items.arrows.info");
 
-		case ItemClass.ArrowQuiver: return "Increases your arrow capacity to " + string(MaxArrowsQuiver) + ". Arrows no longer take up an inventory slot.";
+		case ItemClass.ArrowQuiver: return Say("items.arrow_quiver.info", {number: MaxArrowsQuiver});
 
-		case ItemClass.BombBag: return "Increases your bomb capacity to " + string(MaxBombsBag) + ". Bombs no longer take up an inventory slot.";
+		case ItemClass.BombBag: return Say("items.bomb_bag.info", {number: MaxBombsBag});
 
-		case ItemClass.GemBag: return "A separate bag to hold your gems and kinstones.";
+		case ItemClass.GemBag: return Say("items.gem_bag.info");
 
-		case ItemClass.FoodBag: return "A separate bag to hold 3 food items.";
+		case ItemClass.FoodBag: return Say("items.food_bag.info");
 
-		case ItemClass.PendantBag: return "A separate bag to hold 3 pendants.";
+		case ItemClass.PendantBag: return Say("items.pendant_bag.info");
 
-		case ItemClass.BagSlot: return "Unlocks an extra inventory slot.";
+		case ItemClass.BagSlot: return Say("items.bag_slot.info");
 
-		case ItemClass.Boomerang: return "Stuns enemies, kills small ones, shoots in 8 directions.";
+		case ItemClass.Boomerang: return Say("items.boomerang.info");
 
-		case ItemClass.Bombs: return "Blow stuff up!";
+		case ItemClass.Bombs: return Say("items.bombs.info");
 
 		case ItemClass.Bow:
 			switch(_ItemIndex){
-				case Bow.Normal:	return "Shoots arrows.";
-				case Bow.Spread:	return "Shoots 3 arrows at the cost of 1 arrow.";
+				case Bow.Normal:	return Say("items.bow.normal.info");
+				case Bow.Spread:	return Say("items.bow.spread.info");
 			}
 			break;
 
-		case ItemClass.Hookshot: return "Stuns enemies, kills small ones, can pick up items.";
+		case ItemClass.Hookshot: return Say("items.hookshot.info");
 
-		case ItemClass.Map: return "Reveals all unexplored rooms on the dungeon map.";
+		case ItemClass.Map: return Say("items.map.info");
 
-		case ItemClass.Compass: return "Reveals doors and important locations on the dungeon map.";
+		case ItemClass.Compass: return Say("items.compass.info");
 
 		case ItemClass.Coupon:
 			switch(_ItemIndex){
-				case Coupon.Blue:	return "15% off any shop item. Equip to apply.";
-				case Coupon.Silver:	return "30% off any shop item. Equip to apply.";
-				case Coupon.Gold:	return "50% off any shop item. Equip to apply.";
-				case Coupon.Green:	return "Good for 1 free magic refill item at any shop. Equip to apply.";
-				case Coupon.Red:	return "Good for 1 free health item at any shop. Equip to apply.";
-				case Coupon.Pink:	return "Good for 1 free treasure chest at any shop. Equip to apply.";
+				case Coupon.Blue:	return Say("items.coupon.blue.info");
+				case Coupon.Silver:	return Say("items.coupon.silver.info");
+				case Coupon.Gold:	return Say("items.coupon.gold.info");
+				case Coupon.Green:	return Say("items.coupon.green.info");
+				case Coupon.Red:	return Say("items.coupon.red.info");
+				case Coupon.Pink:	return Say("items.coupon.pink.info");
 			}
 			break;
 
 		case ItemClass.Ring:
 			switch(_ItemIndex){
-				case Ring.Health: return "Converts magic from your magic meter into hearts.";
-				case Ring.Rupees: return "Converts magic from your magic meter into rupees.";
-				case Ring.Bombs:  return "Converts magic from your magic meter into bombs.";
-				case Ring.Arrows:  return "Converts magic from your magic meter into arrows.";
+				case Ring.Health: return Say("items.ring.health.info");
+				case Ring.Rupees: return Say("items.ring.rupees.info");
+				case Ring.Bombs:  return Say("items.ring.bombs.info");
+				case Ring.Arrows:  return Say("items.ring.arrows.info");
 			}
 			break;
 
 		case ItemClass.Rod:
 			switch(_ItemIndex){
-				case Rod.Stone: return "Shoot a beam that turns enemies into stone. Needs to be charged.";
-				case Rod.Ice: return "Shoot a beam that turns enemies into ice. Needs to be charged.";
-				case Rod.Fire:  return "Shoot a beam that ignites enemies on fire. Needs to be charged.";
-				case Rod.Bomb:  return "Shoot a beam that turns enemies into ignited bombs. Needs to be charged.";
-				case Rod.Heart:  return "Shoot a beam that turns enemies into hearts. Needs to be charged.";
-				case Rod.Wealth:  return "Shoot a beam that turns enemies into rupees. Needs to be charged.";
+				case Rod.Stone: return Say("items.rod.stone.info");
+				case Rod.Ice: return Say("items.rod.ice.info");
+				case Rod.Fire:  return Say("items.rod.fire.info");
+				case Rod.Bomb:  return Say("items.rod.bomb.info");
+				case Rod.Heart:  return Say("items.rod.heart.info");
+				case Rod.Wealth:  return Say("items.rod.wealth.info");
 			}
 			break;
 
-		case ItemClass.Cape: return "You are invisible when you wear it. Uses magic.";
+		case ItemClass.Cape: return Say("items.cape.info");
 
-		case ItemClass.Gem: return "Find one of Zora's ponds to trade gems for items."
+		case ItemClass.Gem: return Say("items.gem.info")
 
 		case ItemClass.Food:
 			switch(_ItemIndex){
 				default:
-					var _FoodHearts = FoodHearts(_ItemIndex);
-					return "Replenishes " + string(_FoodHearts) + " hearts.";
+					return Say("items.food.info", {count: FoodHearts(_ItemIndex)});
 				case Food.GoldenEgg:
-					return "Replenishes all of your health and gives you " + string(GoldenEggRupees) + " rupees."
+					return Say("items.food.golden_egg.info", {count: GoldenEggRupees});
 			}
 
-		case ItemClass.Pop: return "Replenishes " + string(PopHearts) + " hearts.";
+		case ItemClass.Pop: return Say("items.food.info", {count: PopHearts});
 
-		case ItemClass.MagicLarge: return "Fills up 50% of your magic meter.";
+		case ItemClass.MagicLarge: return Say("items.magic.large.info");
 
-		case ItemClass.HeartPiece: return "Increases your max health by 1.";
+		case ItemClass.HeartPiece: return Say("items.heart_container.info");
 
-		case ItemClass.Treasure: return "Contains a random item inside. Could be good, could be bad. Take a risk and find out.";
+		case ItemClass.Treasure: return Say("items.treasure.info");
 
-		case ItemClass.Key: return "Spare key to unlock a door.";
-		case ItemClass.MasterKey: return "Unlocks all regular locked doors.";
+		case ItemClass.Key: return Say("items.key.info");
+		case ItemClass.MasterKey: return Say("items.master_key.info");
 
-		case ItemClass.MoonPearl: return "Colored gates will automatically lower when you walk up to them. No need to activate the crystal switches.";
+		case ItemClass.MoonPearl: return Say("items.moon_pearl.info");
 
 		case ItemClass.Sword:
-			var _Str = "+" + string(_ItemIndex + 1) + " Attack";
-			switch(_ItemIndex){
-				case Swords.Steel: _Str += ". Break pots with your sword."; break;
-				case Swords.Long: _Str += ". Spin Attack. Hold sword button to charge."; break;
-				case Swords.Dragon: _Str += ". Shock resistant."; break;
-				case Swords.Blood: _Str += ". Destroy more enemy types."; break;
-				case Swords.Master: _Str += ". Shoot a beam when at max health."; break;
+			return _ItemIndex < 0 ? Say("items.unknown.info") : Say(["items.sword.basic.info", "items.sword.steel.info", "items.sword.long.info", "items.sword.dragon.info", "items.sword.blood.info", "items.sword.master.info"][_ItemIndex]);
 
-			}
-			return _Str;
-
-		case ItemClass.Tunic: return "+" + string(_ItemIndex) + " Defense";
+		case ItemClass.Tunic: return Say("items.tunic.info", {number: _ItemIndex});
 		case ItemClass.Shield:
-			switch(_ItemIndex){
-				case 0: return "+" + string(_ItemIndex + 1) + " Defense. Blocks small projectiles."; break;
-				case 1: return "+" + string(_ItemIndex + 1) + " Defense. Blocks larger projectiles and small fireballs."; break;
-				case 2: return "+" + string(_ItemIndex + 1) + " Defense. Blocks larger projectiles, large fireballs, and magic beams."; break;
-				case 3: return "+" + string(_ItemIndex + 1) + " Defense. Blocks all projectiles, magic beams, and lasers."; break;
-			}
-			break;
+			return _ItemIndex < 0 ? Say("items.unknown.info") : Say(["items.shield.wooden.info", "items.shield.triforce.info", "items.shield.mirror.info", "items.shield.golden.info"][_ItemIndex]);
 
 		case ItemClass.Gloves:
 			switch(_ItemIndex){
-				case 0:	return "+1 Defense";
-				case 1:	return "+1 Attack, +1 Defense";
-				case 2:	return "+2 Attack, +1 Defense";
+				case 0:	return Say("items.gloves.leather.info");
+				case 1:	return Say("items.gloves.power.info");
+				case 2:	return Say("items.gloves.super.info");
 			}
 			break;
 
-		case ItemClass.Kinstone: return "Find the other half of this kinstone and fuse them together."
-		case ItemClass.Letter: return "Deliver this to his friend who lives in the rebel village."
-		case ItemClass.WishStone: return "Throw this stone into a wishing pond and make a wish."
+		case ItemClass.Kinstone: return Say("items.kinstone.info")
+		case ItemClass.Letter: return Say("items.letter.info")
+		case ItemClass.WishStone: return Say("items.wish_stone.info")
 
 		case ItemClass.Lamp:
 			switch(_ItemIndex){
-				case 0: return "Helps you see in the dark. Lights torches with the action button."
-				case 1:	return "Shines brighter than the candle.";
+				case 0: return Say("items.lamp.candle.info")
+				case 1:	return Say("items.lamp.oil.info");
 			}
 			break;
 
 
 		case ItemClass.Orb:
 			switch(_ItemIndex){
-				case Orb.Fire:		return "Break to unleash a fire storm.";
-				case Orb.Ice:		return "Break to unleash an ice storm.";
-				case Orb.Fairy:		return "Break to reveal 1 or more fairies inside.";
+				case Orb.Fire:		return Say("items.orb.fire.info");
+				case Orb.Ice:		return Say("items.orb.ice.info");
+				case Orb.Fairy:		return Say("items.orb.fairy.info");
 			}
 			break;
 
 		case ItemClass.Pendant:
 			switch(_ItemIndex){
-				case Pendant.Health:	 return "+25% bonus for items that replenish your health.";
-				case Pendant.Magic:		 return "Items that use magic will use 25% less.";
-				case Pendant.Protection: return "Protects you against floor spikes and explosion blasts.";
-				case Pendant.Secrets:	 return "You will be alerted when a hidden door is in the room.";
-				case Pendant.Direction:	 return "Gives you a permanent map and compass, revealing all dungeon rooms and special locations.";
-				case Pendant.Immunity:	 return "Blocks all curses.";
-				case Pendant.Wealth:	 return "+" + string(round((WEALTHMULTIPLIER - 1) * 100)) + "% bonus added to all collected rupees.";
-				case Pendant.Revival:	 return "You will be revived if you die. You will lose this pendant afterwards.";
+				case Pendant.Health:	 return Say("items.pendant.health.info");
+				case Pendant.Magic:		 return Say("items.pendant.magic.info");
+				case Pendant.Protection: return Say("items.pendant.protection.info");
+				case Pendant.Secrets:	 return Say("items.pendant.secrets.info");
+				case Pendant.Direction:	 return Say("items.pendant.direction.info");
+				case Pendant.Immunity:	 return Say("items.pendant.immunity.info");
+				case Pendant.Wealth:	 return Say("items.pendant.wealth.info", {number: round((WEALTHMULTIPLIER - 1) * 100)});
+				case Pendant.Revival:	 return Say("items.pendant.revival.info");
 
 			}
 			break;
 
 		case ItemClass.Potion:
 			switch(_ItemIndex){
-				case Potion.Health:			return "Restores all your health.";
-				case Potion.Magic:			return "Restores all your magic.";
-				case Potion.HealthMagic:	return "Restores all your health and magic.";
-				case Potion.Antidote:		return "Cancels the effect of curses.";
-				case Potion.Milk:			return "Restores " + string(MILKHEARTS) + " hearts.";
+				case Potion.Health:			return Say("items.potion.health.info");
+				case Potion.Magic:			return Say("items.potion.magic.info");
+				case Potion.HealthMagic:	return Say("items.potion.health_magic.info");
+				case Potion.Antidote:		return Say("items.potion.antidote.info");
+				case Potion.Milk:			return Say("items.potion.milk.info", {count: MILKHEARTS});
 			}
 			break;
 
 		//village items
-		case ItemClass.Book: return "Probably belongs to the library.";
-		case ItemClass.Mirror: return "Someone is probably looking for this.";
-		case ItemClass.Mushroom: return "Sweet and magical smelling.";
-		case ItemClass.Powder: return "Sprinkle it on things, who knows what might happen. Uses magic.";
-		case ItemClass.Medallion: return "Wreak havoc! Uses magic.";
-		case ItemClass.SpecialKey: return "Key to the King's treasure room!";
+		case ItemClass.Book: return Say("items.book.info");
+		case ItemClass.Mirror: return Say("items.mirror.info");
+		case ItemClass.Mushroom: return Say("items.mushroom.info");
+		case ItemClass.Powder: return Say("items.powder.info");
+		case ItemClass.Medallion: return Say("items.medallion.info");
+		case ItemClass.SpecialKey: return Say("items.treasure_key.info");
 
 
 	}
 
-	return "No Info Available";
+	return Say("items.unknown.info");
 
 }
 
@@ -1093,118 +1138,8 @@ function Item_GetDialogue(_ItemClass, _ItemIndex = 0, _Amount = 1){
 
 	if(!Item_GetDialogueClass(_ItemClass) || !global.Users[global.UserIndex].Prefs[Pref.ItemMsg]) exit;
 
-	var _Suffix = "a ";
-
-	switch(_ItemClass){
-		case ItemClass.ArrowQuiver:
-		case ItemClass.BagSlot: //Extra Inventory Slot
-			_Suffix = "an "
-			break;
-
-		case ItemClass.Lamp:
-			if(_ItemIndex == 1) _Suffix = "an " //Oil Lamp, the other one is a Candle
-			break;
-
-		case ItemClass.Orb:
-			if(_Amount == 1){
-				switch(_ItemIndex){
-					case Orb.Ice:
-						_Suffix = "an ";
-						break;
-				}
-			}else{
-				_Suffix = "some ";
-			}
-
-			break;
-
-		case ItemClass.Pop:
-			if(_Amount != 1){
-				_Suffix = "";
-			}
-			break;
-
-		case ItemClass.Food:
-
-			if(_Amount == 1){
-
-				switch(_ItemIndex){
-					case Food.Apple:
-					case Food.Avocado:
-					case Food.Egg:
-					case Food.EnergyBar:
-					case Food.IceCreamBar:
-					case Food.Orange:
-						_Suffix = "an "
-						break;
-
-					case Food.BaconEggs:
-					case Food.Bananas:
-					case Food.Blueberries:
-					case Food.Broth:
-					case Food.Candy:
-					case Food.Cheese:
-					case Food.Cherries:
-					case Food.Chili:
-					case Food.ChocolateMilk:
-					case Food.Corn:
-					case Food.Milk:
-					case Food.Nuts:
-					case Food.Ramen:
-					case Food.Soup:
-					case Food.Spaghetti:
-					case Food.Sushi:
-						_Suffix = "some "
-						break;
-				}
-
-			}else{
-				_Suffix = "some ";
-			}
-			break;
-
-		case ItemClass.Gem:
-			switch(_ItemIndex){
-				case Gem.Amethyst:
-				case Gem.Opal:
-					_Suffix = "an ";
-					break;
-			}
-			break;
-
-		case ItemClass.Potion:
-			switch(_ItemIndex){
-				case Potion.Milk:
-					_Suffix = "some "
-					break;
-
-				case Potion.Antidote:
-					_Suffix = "an "
-					break;
-			}
-			break;
-
-		case ItemClass.Gloves:
-		case ItemClass.Book:
-			_Suffix = ""
-			break;
-
-		case ItemClass.Sword:
-			switch(_ItemIndex){
-				case Swords.Master:
-					_Suffix = "the "
-					break;
-			}
-			break;
-
-		case ItemClass.MasterKey:
-		case ItemClass.MoonPearl:
-			_Suffix = "the "
-			break;
-
-	}
-
-	var _Str = "You got " + _Suffix + Item_Name(_ItemClass, _ItemIndex, _Amount) + "!^" + Item_Info(_ItemClass, _ItemIndex);
+	var _Title = Say("items.got", {item: Item_Got(_ItemClass, _ItemIndex, _Amount)});
+	var _Str = Say("system.form.titled", {title: _Title, text: Item_Info(_ItemClass, _ItemIndex)});
 
 	NovaFind_Note(_Str, _ItemClass, _ItemIndex); //which picture the message shows
 
@@ -1292,7 +1227,7 @@ function Item_Consume(_ItemClass, _ItemIndex = 0, _Amount = 1){
 			break;
 
 		case ItemClass.Fairy:
-			HealthAdd(8);
+			if(!NovaPartyLight_RaiseWith(8)) HealthAdd(8); //a friend who has fallen needs her more
 			audio_play_sound_stopall(Sound_FairyGet);
 			break;
 
@@ -1354,7 +1289,7 @@ function Item_Consume(_ItemClass, _ItemIndex = 0, _Amount = 1){
 					HealthAdd(MILKHEARTS);
 					break;
 				case Potion.Antidote:
-					MsgBox("Oof, tastes awful! You are now uncursed!",,Sound_Antidote, Curse_Done);
+					MsgBox(Say("play.curse.antidote"),,Sound_Antidote, Curse_Done);
 					break;
 
 			}
@@ -1596,6 +1531,7 @@ function ItemSpawn(_ItemClass, _x, _y, _From, _SpawnType, _FloorLevel, _ValidChe
 		case ItemSpawnType.Float:
 			//These are on highest layer which don't get drawn oDepthDrawObjs, so set inst.visible to true
 			Inst.visible = true;
+			NovaPartyScene_Begin(Inst); //it comes out for whoever has opened the chest
 			break;
 
 		case ItemSpawnType.Appear:
@@ -1865,7 +1801,7 @@ function HealthAdd(Amount, Checks = true){
 
 	if(LinkHealth <= 0){
 		with(oLink){
-			UpdateState(LinkState.Dead);
+			if(!NovaPartyLight_Falls()) UpdateState(LinkState.Dead);
 		}
 	}
 
@@ -2114,11 +2050,7 @@ function FromAnyKinstone(_From){
 	return (_From == ItemFrom.KinstoneGreen || _From == ItemFrom.KinstoneBlue || _From == ItemFrom.KinstoneRed || _From == ItemFrom.KinstoneGold)
 }
 
-function Item_HealthBonusStr(_OriginalAmount){//, _AddNextLine = true){
-	//returns a string that says how many bonus hearts you get because of the pendant of health. Used in Item Info dialogues
-	var BonusAmount = _OriginalAmount * 0.25;
-	return Pendant_Check(Pendant.Health) ? " (+" + string_format(BonusAmount, 1, frac(BonusAmount) != 0 ? 1 : 0) + " bonus)" : "";
-}
+
 
 function ItemClassFromObjIndex(_ObjIndex){
 	//returns the item ID based on the object index

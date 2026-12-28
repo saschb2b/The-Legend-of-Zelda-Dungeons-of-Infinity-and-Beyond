@@ -42,7 +42,7 @@ if(DB_Started){
 
 				}
 
-				if(ItemHolding == -1) MsgBox("Nothing was found.");
+				if(ItemHolding == -1) MsgBox(Say("dungeon.explorer.nothing"));
 
 			}
 

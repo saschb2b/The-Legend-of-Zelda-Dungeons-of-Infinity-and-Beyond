@@ -103,5 +103,5 @@ switch(PrizeClass){
 
 }
 
-MsgBox("Thank you for the gems.\\Here's an item.");
+MsgBox(Say("dungeon.zora.thanks"));
 NovaMessage_Speaks(id);

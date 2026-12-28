@@ -1,5 +1,3 @@
-global.ShieldNames = ["Wooden", "Triforce", "Mirror", "Golden"];
-
 function Shield_InitData(){
 
 	ShieldSprite[0][UP] = sShield0_Up; ShieldSprite[0][DOWN] = sShield0_Down; ShieldSprite[0][LEFT] = sShield0_Left; ShieldSprite[0][RIGHT] = sShield0_Right;

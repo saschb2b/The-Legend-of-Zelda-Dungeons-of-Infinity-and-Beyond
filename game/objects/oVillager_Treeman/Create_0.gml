@@ -10,6 +10,7 @@ TransformSoundID = 0;
 
 BeamSoundDelay = 14;
 PlaySound = true;
+Response[5] = Say("village.traveller.waits"); //without the powder
 ItemHolding = ItemClass.Medallion;
 
 ObjSetImageSpeed(0);

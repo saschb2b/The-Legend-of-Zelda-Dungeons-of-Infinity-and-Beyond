@@ -1,7 +1,5 @@
 enum Cane{Rupees, Bombs, Hearts}
 
-global.CaneNames = ["Rupees", "Bombs", "Hearts"];
-
 //function Rod_InitPos(_Inst){
 //	with(_Inst){
 //		Dir = oLink.Facing;

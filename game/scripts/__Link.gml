@@ -304,6 +304,55 @@ function Link_SetStartingItems(){
 
 }
 
+//out of the stairs, on a floor that has just been made
+function Link_ComeDown(){
+
+	if(global.Level.StartDir == UP)
+		sprite_index = global.LinkSpr_Descending_Bottom2;
+	else
+		sprite_index = global.LinkSpr_Descending_Top2;
+
+	with(oDoor){
+
+		if(!Entrance) continue;
+
+		var _LinkPosY = y + (global.Level.StartDir == UP ? 15 : 23);
+		other.y = _LinkPosY;
+
+		//manually draw the Down2 tiles since otherwise it can only draw the next frame using the oDoor updating code, so it flashes for a frame if done that way
+		var TMID = (FloorLevel == UPPER ? global.TMID_Decor_Upper : global.TMID_Decor_Lower);
+		switch(Location){
+			case "Top":
+				//Sides
+				DrawTileBlock(TMID, x, y + 8, 70, LevelTilesY, 1, 2);
+				DrawTileBlock(TMID, x + 24, y + 8, 71, LevelTilesY, 1, 2);
+
+				DrawTileBlock(TMID, x + 8, y + 8, 58, LevelTilesY + 2, 2, 2);
+				break;
+
+			case "Bottom":
+
+				var _TilesY = (global.Level.Index == DungeonLevel.Aghanim2 ? LevelTilesY_Aghanim2 : LevelTilesY);
+
+				//Sides
+				DrawTileBlock(TMID, x, y, 72, _TilesY + 2, 1, 2);
+				DrawTileBlock(TMID, x + 24, y, 73, _TilesY + 2, 1, 2);
+
+				DrawTileBlock(TMID, x + 8, y, 60, _TilesY + 4, 2, 2);
+				break;
+
+		}
+
+
+
+	}
+
+	if(DescendingPhase == 2){
+		alarm[9] = 4; //play sound delayed as it's not in sync
+	}
+
+}
+
 function Link_SetStartingPos(){
 
 	oCamera.SetCurrentRoom(global.Level.RoomIndex_Entrance);
@@ -459,6 +508,8 @@ function UpdateState(NewState, var1 = undefined){
 
 	if(StarActive) exit;
 
+	NovaPartyScene_Holds(NewState, other);
+
 	State = NewState;
 
 	image_index = 0;
@@ -503,7 +554,7 @@ function UpdateState(NewState, var1 = undefined){
 			image_index = (ItemHolding != noone && instance_exists(ItemHolding) ? 1 : 0);
 			if(UncurseAfterStar){
 				UncurseAfterStar = false;
-				MsgBox("Task completed!\\You are now uncursed.",,, Curse_Done);
+				MsgBox(Say("play.curse.done"),,, Curse_Done);
 			}
 			break;
 
@@ -647,6 +698,11 @@ function UpdateState(NewState, var1 = undefined){
 					}
 					ItemHolding = _Inst;
 
+				case oLink:
+					if(ItemHolding.object_index == oLink){
+						NovaPartyFriends_Lift(ItemHolding);
+						break;
+					}
 
 				default:
 
@@ -710,10 +766,12 @@ function UpdateState(NewState, var1 = undefined){
 
 		case LinkState.FallingOverEdge:
 			alarm[2] = -1;
+			NovaRoomStairs_Open();
 			break;
 
 		case LinkState.Falling:
 			alarm[2] = -1;
+			NovaRoomStairs_Open();
 			audio_play_sound(Sound_LinkFall, 1, false);
 			break;
 
@@ -932,7 +990,7 @@ function UpdateSprites(){
 
 function Facing_Check(){
 
-	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe]) exit;
+	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe] || NovaThird_Faces()) exit;
 
 	//As on the SNES: Link keeps facing a direction that is part of the diagonal, otherwise the vertical one wins
 	if((Facing == UP && vy < 0) || (Facing == DOWN && vy > 0) || (Facing == LEFT && vx < 0) || (Facing == RIGHT && vx > 0)) exit;
@@ -1096,6 +1154,7 @@ function CheckRoomTransition(){
 					Link_SetAutoMove(0, 1, 0.4);
 					//HouseDoorInst.alarm[0] = 70;
 					//HouseDoorInst.Warp = true;
+					House_Leaving = true;
 					var NextRoomSongIndex = global.Level.Rooms[House_OldRoomIndex].RoomSongIndex;
 					if(oMusic.SongPlaying_Index != NextRoomSongIndex){
 						Music_Fade(0, SongFadeLen_House, NextRoomSongIndex);
@@ -1103,13 +1162,13 @@ function CheckRoomTransition(){
 						Music_Fade(1, SongFadeLen_House);
 					}
 
-					House_Leaving = true;
 					oRender.FadeOut();
 
 				}
 			}else{
 
 				AutoMoveSpeed = (FloorLevel == UPPER ? 0.5 : 1.25);
+				if(NovaPartyDoors_WaitsForBoss(DoorInst)) exit;
 				if(vx < 0 && x < global.CurrentRoom.x + 40 - (FloorLevel * 24)) oCamera.Cam_InitTransitionRoom(LEFT);
 				else if (vx > 0 && x > global.CurrentRoom.x + global.CurrentRoom.width - 40 + (FloorLevel * 24)) oCamera.Cam_InitTransitionRoom(RIGHT);
 				else if (vy < 0 && y < global.CurrentRoom.y + 52 - (FloorLevel * 24)){
@@ -1149,7 +1208,7 @@ function CheckRoomTransition(){
 		}
 
 		if(!oCamera.OpenTransition){
-			if(LastDoorID.LinkedDoor.Status = DoorStatus.Closed){
+			if(LastDoorID.LinkedDoor.Status = DoorStatus.Closed || NovaParty_OnTheWay(LastDoorID.LinkedDoor) || NovaPartyDoors_HoldsOpen(LastDoorID.LinkedDoor)){
 				GoingThruClosedDoor = true;
 				GoingThruClosedDoorID = LastDoorID.LinkedDoor;
 				LastDoorID.LinkedDoor.Status = DoorStatus.Open;
@@ -1190,12 +1249,14 @@ function CheckDoors(){
 		}
 
 		if(DoorInst.Status == DoorStatus.Exit){
-			if(DoorInst.Location == "Top" && y < DoorInst.y + 24){
+			if(DoorInst.Location == "Top" && y < DoorInst.y + 24 + NovaPartyDoors_Queue(DoorInst)){
+				if(NovaPartyDoors_Waits(DoorInst, TOP)) return 0;
 				DescendingLocation = TOP;
 				UpdateState(LinkState.Descending);
 				return 1;
 			}
-			else if(DoorInst.Location == "Bottom" && y > DoorInst.y + 4){
+			else if(DoorInst.Location == "Bottom" && y > DoorInst.y + 4 - NovaPartyDoors_Queue(DoorInst)){
+				if(NovaPartyDoors_Waits(DoorInst, BOTTOM)) return 0;
 				DescendingLocation = BOTTOM;
 				UpdateState(LinkState.Descending);
 				return 1;
@@ -1276,20 +1337,23 @@ function CheckDoors(){
 	//Check for Castle Wall doors
 	if(!Castle_Entering){
 
-		var CastleWallDoorInst = instance_place(x, y + 6, oCastleWallDoor);
+		var Before = NovaPartyDoors_BeforeWall(); //two friends wait before the hole. In it nobody can be seen
+		var CastleWallDoorInst = instance_place(x, y + 6 - Before, oCastleWallDoor);
 		if(CastleWallDoorInst != noone){
 
 			DoorPassage = CastleWallDoorInst.PassageArea;
 			InDoorPassage = rectangle_in_rectangle(bbox_left, bbox_top, bbox_right, bbox_bottom, DoorPassage[0], DoorPassage[1], DoorPassage[2], DoorPassage[3]);
 
-			if(y <= CastleWallDoorInst.y + 4){
+			if(y - Before <= CastleWallDoorInst.y + 4){
+
+				if(NovaPartyDoors_Waits(CastleWallDoorInst)) exit; //whoever comes last opens it, and takes the other one along
 
 				Castle_Entering = true;
 
 				//swordless quest enabled if entering without a sword
 				if(!global.Swordless){
-					if(!Inventory_ItemExists(ItemClass.Sword)){
-						MsgBox("Swordless quest enabled! No swords will be generated during the game. Good Luck!");
+					if(!NovaPartyBags_AnyHas(ItemClass.Sword)){
+						MsgBox(Say("play.swordless"));
 						global.Swordless = true;
 						exit;
 					}
@@ -1304,6 +1368,8 @@ function CheckDoors(){
 }
 
 function UnlockDoor(_DoorInst, _KeyItemClass = ItemClass.Key){
+
+	if(NovaParty_IsOn() && _DoorInst.Unlock) exit; //his friend has touched it in the same step, and one key is enough
 
 	_DoorInst.Unlock = true;
 
@@ -1525,9 +1591,10 @@ function Interact(_Look = false){
 		if(oLink.Facing == RIGHT){
 			var SaveTentInst = instance_position(bbox_right, y, oSaveTent);
 			if(SaveTentInst != noone){
-				if(_Look) return "SAVE";
-				MsgBox("Take a break and save?", true);
-				SaveTentInst.DB_Started = true;
+				if(_Look) return NovaThing_Found(SaveTentInst, "SAVE");
+				if(NovaPartyDoors_JoinsTent(SaveTentInst)) exit;
+				MsgBox(Say("play.save"), true);
+				if(!NovaPartyDoors_AsksTent(SaveTentInst)) SaveTentInst.DB_Started = true;
 			}
 		}
 	}
@@ -1535,7 +1602,7 @@ function Interact(_Look = false){
 	var _HoldingItem = (ItemHolding != noone && instance_exists(ItemHolding));
 
 	if(_HoldingItem && !InDoor_Facing && InDoor_Aligned){
-		if(_Look) return "THROW";
+		if(_Look) return NovaThing_Found(ItemHolding, "THROW");
 		UpdateState(LinkState.Throwing);
 		exit;
 	}
@@ -1543,7 +1610,7 @@ function Interact(_Look = false){
 	//Treasure Small
 	var TreasureInst = instance_position(x, bbox_top - 3, oItem_Treasure);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.sprite_index != sItem_TreasureBlock && TreasureInst.image_index == 0){
-		if(_Look) return "OPEN";
+		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		UpdateState(LinkState.TreasureOpening);
 		Treasure_Open(TreasureInst);
 		exit;
@@ -1552,7 +1619,7 @@ function Interact(_Look = false){
 	//Treasure Large
 	var TreasureInst = instance_position(x, bbox_top - 3, oTreasureLarge);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.image_index == 0){
-		if(_Look) return "OPEN";
+		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		UpdateState(LinkState.TreasureOpening);
 		TreasureLarge_Open(TreasureInst);
 		exit;
@@ -1577,8 +1644,8 @@ function Interact(_Look = false){
 					for(var i = 0; i < _ShopItems; i++){
 						var _ShopItem = CollidedShopItemList[| i];
 						if(_ShopItem != noone){
-							if(_ShopItem.ShopItem && FromAnyStore(_ShopItem.From)){
-								if(_Look) return "INSPECT";
+							if(_ShopItem.ShopItem && FromAnyStore(_ShopItem.From) && NovaPartyScene_IsFree(ShopInst, _Look)){
+								if(_Look) return NovaThing_Found(_ShopItem, "INSPECT");
 								ShopItemLook = _ShopItem;
 								UpdateState(LinkState.Standing);
 								ShopInst.DB_Init = true;
@@ -1599,8 +1666,8 @@ function Interact(_Look = false){
 		var KinstoneInst = instance_position(x, bbox_bottom - 9, oItem_Kinstone_Main);
 
 		if(KinstoneInst != noone){
-			if(KinstoneInst.State == KinstoneState.Idle){
-				if(_Look) return "FUSE";
+			if(KinstoneInst.State == KinstoneState.Idle && NovaPartyScene_IsFree(KinstoneInst, _Look)){
+				if(_Look) return NovaThing_Found(KinstoneInst, "FUSE");
 				KinstoneInst.DB_Init = true;
 				exit;
 			}
@@ -1612,7 +1679,7 @@ function Interact(_Look = false){
 	//Rod charger, it listens to the button by itself
 	if(_Look){
 		with(oRodCharger){
-			if(RodInserted && Inventory_EquipedItem.Amount < global.MaxRodCharge[RodIndex]) return "CHARGE";
+			if(RodInserted && Inventory_EquipedItem.Amount < global.MaxRodCharge[RodIndex]) return NovaThing_Found(id, "CHARGE");
 		}
 	}
 
@@ -1620,8 +1687,8 @@ function Interact(_Look = false){
 	if(Facing == UP){
 		var SignInst = instance_position(x, bbox_top - 3, oSign);
 		if(SignInst != noone){
-			if(SignInst.Active){
-				if(_Look) return "READ";
+			if(SignInst.Active && NovaPartyScene_IsFree(SignInst, _Look)){
+				if(_Look) return NovaThing_Found(SignInst, "READ");
 				SignInst.DB_Init = true;
 				exit;
 			}
@@ -1630,12 +1697,20 @@ function Interact(_Look = false){
 
 
 
+	//A friend who has fallen needs him more than what lies there
+	if(NovaParty_IsOn() && NovaPartyLight_CanRaise()){
+		if(_Look) return NovaThing_Found(NovaParty_Other(), "RAISE");
+		NovaRaises = 1;
+		exit;
+	}
+
+
 	//consume/pickup inventory full item
 
 	var CanPickupInst = noone;
 	if(instance_exists(InventoryFullInst)){
 		if(InventoryFullInst.CanConsume){
-			if(_Look) return "USE";
+			if(_Look) return NovaThing_Found(InventoryFullInst.ItemInst, "USE");
 			var _ItemInst = InventoryFullInst.ItemInst;
 			Item_Consume(_ItemInst.Class, _ItemInst.Index);
 			if(_ItemInst.Class == ItemClass.Potion && _ItemInst.Index == Potion.Antidote) _ItemInst.Get_Sound = noone;
@@ -1688,7 +1763,7 @@ function Interact(_Look = false){
 		}
 
 		if(_Pickup){
-			if(_Look) return "LIFT";
+			if(_Look) return NovaThing_Found(Inst, "LIFT");
 			UpdateState(LinkState.PickUp, Inst);
 			if(Inst.object_index == oBomb){
 				if(global.Level.Index != DungeonLevel.Aghanim2 && !Inst.Red){ //for Aghanim fight, bombs must ignite even when picking up
@@ -1698,6 +1773,17 @@ function Interact(_Look = false){
 			exit;
 		}
 
+	}
+
+
+	//A friend who stands still
+	if(NovaParty_IsOn()){
+		var Friend = NovaPartyFriends_Before(2, 22);
+		if(Friend != noone){
+			if(_Look) return NovaThing_Found(Friend, "LIFT");
+			UpdateState(LinkState.PickUp, Friend);
+			exit;
+		}
 	}
 
 
@@ -1713,7 +1799,7 @@ function Interact(_Look = false){
 		}
 		if(Inst != noone){
 			if(!Inst.Lit){
-				if(_Look) return "LIGHT";
+				if(_Look) return NovaThing_Found(Inst, "LIGHT");
 				Inst.Lighting = true;
 				exit;
 			}
@@ -1729,8 +1815,8 @@ function Interact(_Look = false){
 		case UP: var DeadGuyInst = instance_position(x, bbox_top - 3, oDeadHungryGuy); break;
 		case DOWN: var DeadGuyInst = instance_position(x, bbox_bottom + 3, oDeadHungryGuy); break
 	}
-	if(DeadGuyInst != noone){
-		if(_Look) return (DeadGuyInst.object_index == oDeadGuy ? "SEARCH" : "TALK");
+	if(DeadGuyInst != noone && NovaPartyScene_IsFree(DeadGuyInst, _Look)){
+		if(_Look) return NovaThing_Found(DeadGuyInst, DeadGuyInst.object_index == oDeadGuy ? "SEARCH" : "TALK");
 		DeadGuyInst.DB_Init = true;
 		exit;
 	}
@@ -1742,8 +1828,8 @@ function Interact(_Look = false){
 		case UP: var HeartGuyInst = instance_position(x, bbox_top - 3, oHeartGuy); break;
 		case DOWN: var HeartGuyInst = instance_position(x, bbox_bottom + 3, oHeartGuy); break
 	}
-	if(HeartGuyInst != noone){
-		if(_Look) return "TALK";
+	if(HeartGuyInst != noone && NovaPartyScene_IsFree(HeartGuyInst, _Look)){
+		if(_Look) return NovaThing_Found(HeartGuyInst, "TALK");
 		HeartGuyInst.DB_Init = true;
 		exit;
 	}
@@ -1756,8 +1842,8 @@ function Interact(_Look = false){
 		case DOWN: var NPCInst = instance_position(x, bbox_bottom + 5, oNPC); break
 	}
 
-	if(NPCInst != noone){
-		if(_Look) return (NPCInst.DialogueIgnore || NPCInst.DB_Delay ? undefined : "TALK");
+	if(NPCInst != noone && NovaPartyScene_IsFree(NPCInst, _Look)){
+		if(_Look) return (NPCInst.DialogueIgnore || NPCInst.DB_Delay ? undefined : NovaThing_Found(NPCInst, "TALK"));
 		NPCInst.DB_Init = true;
 		exit;
 	}
@@ -1772,7 +1858,7 @@ function Interact(_Look = false){
 	}
 	if(Inst != noone){
 		if(!Inst.Revealed && Inst.FloorLevel == FloorLevel && Door_LocationToDir(Inst.Location) == Facing){
-			if(_Look) return "OPEN";
+			if(_Look) return NovaThing_Found(Inst, "OPEN");
 			Curtain_Reveal(Inst);
 			exit;
 		}
@@ -1786,8 +1872,8 @@ function Interact(_Look = false){
 		if(Facing == LEFT){
 			var OldLadyInst = instance_position(bbox_left - 9, y - 6, oNPC_OldLady);
 			if(OldLadyInst != noone){
-				if(OldLadyInst.State == NPCState_OldLady.Sleeping){
-					if(_Look) return "TALK";
+				if(OldLadyInst.State == NPCState_OldLady.Sleeping && NovaPartyScene_IsFree(OldLadyInst, _Look)){
+					if(_Look) return NovaThing_Found(OldLadyInst, "TALK");
 					OldLadyInst.Wake_Init = true;
 					global.Paused = true;
 					UpdateState(LinkState.Idle);
@@ -1804,7 +1890,7 @@ function Interact(_Look = false){
 		}
 		if(Inst != noone){
 			if(Inst.State != EnemyState.OnFire && Inst.State != EnemyState.Stone && Inst.State != EnemyState.Frozen && !oLink.InDoor && !oLink.InDoor_House){
-				if(_Look) return "LIFT";
+				if(_Look) return NovaThing_Found(Inst, "LIFT");
 				UpdateState(LinkState.PickUp, Inst);
 				exit;
 			}
@@ -1822,21 +1908,28 @@ function Interact(_Look = false){
 		//if(global.Level.Rooms[global.CurrentRoomIndex].TemplateName == "Arcade"){
 			if(oLink.Facing == UP){
 				var PopMachineInst = instance_position(x, bbox_top + 6, oPopMachine);
-				if(PopMachineInst != noone){
-					if(_Look) return "INSPECT";
+				if(PopMachineInst != noone && NovaPartyScene_IsFree(PopMachineInst, _Look)){
+					if(_Look) return NovaThing_Found(PopMachineInst, "INSPECT");
 					if(global.Challenges[Challenges.NoFood]){
-						MsgBox("\\Out of Order",,,,,true);
+						MsgBox(Say("play.machine.broken"),,,,,true);
 					}else{
 						PopMachineInst.DB_Init = true;
 					}
 					exit;
 				}
 				var ClawMachineInst = instance_position(x, bbox_top + 6, oClawMachine);
-				if(ClawMachineInst != noone){
-					if(_Look) return "INSPECT";
+				if(ClawMachineInst != noone && NovaPartyScene_IsFree(ClawMachineInst, _Look)){
+					if(_Look) return NovaThing_Found(ClawMachineInst, "INSPECT");
 					ClawMachineInst.DB_Init = true;
 					exit;
 				}
+			}
+			//The tower with the bell and the cucco to ride in the arcade's hall
+			var FairInst = NovaFair_Before();
+			if(FairInst != noone){
+				if(_Look) return NovaThing_Found(FairInst, NovaFair_Word());
+				with(FairInst) NovaFair_Begin();
+				exit;
 			}
 		//}
 
@@ -1845,7 +1938,7 @@ function Interact(_Look = false){
 			var Inst = instance_place(x, bbox_top - 5, oSimonFrogs);
 			if(Inst != noone){
 				if(!Inst.PlayNote){
-					if(_Look) return "PLAY";
+					if(_Look) return NovaThing_Found(Inst, "PLAY");
 					Inst.Index = floor((x - Inst.x) / 18);
 					Inst.PlayNoteInit = true;
 				}
@@ -1857,8 +1950,8 @@ function Interact(_Look = false){
 	if(global.Level.Index == DungeonLevel.CastleJails){
 		if(Facing == UP){
 			var PrisonerInst = collision_rectangle(x - 16, y - 48, x + 16, y, oPrisoner, false, true);
-			if(PrisonerInst != noone){
-				if(_Look) return "TALK";
+			if(PrisonerInst != noone && NovaPartyScene_IsFree(PrisonerInst, _Look)){
+				if(_Look) return NovaThing_Found(PrisonerInst, "TALK");
 				PrisonerInst.DB_Init = true;
 				exit;
 			}
@@ -1888,7 +1981,7 @@ function CheckPickupItem(_ItemObj, _Inst = noone, _Look = false){
 }
 
 function CheckPickupItem_Label(_Inst){
-	return (_Inst.ShopItem || _Inst.FloorLevel != FloorLevel ? undefined : "LIFT");
+	return (_Inst.ShopItem || _Inst.FloorLevel != FloorLevel ? undefined : NovaThing_Found(_Inst, "LIFT"));
 }
 
 function CheckGravityBall(){
@@ -1922,6 +2015,10 @@ function LinkThrow(){
 
 			break;
 
+		case oLink:
+			NovaPartyFriends_Throw(ItemHolding);
+			break;
+
 		case oBomb:
 			if(InDoor){
 				ItemHolding.CheckWallCollide = false; //it'll collide with the door so wait to check, alarm will reset the check
@@ -1938,6 +2035,8 @@ function LinkThrow(){
 
 function LinkBounceBack(_BounceDir, _Speed, _Time, _Sound = true){
 
+	if(NovaParty_IsOn() && NovaDoes != NovaPartyDoes.Himself) exit; //he is on his friend's hands, in the air or a small light
+
 	BounceBack = true;
 
 	alarm[2] = _Time;
@@ -1945,7 +2044,7 @@ function LinkBounceBack(_BounceDir, _Speed, _Time, _Sound = true){
 	if(_Sound) audio_play_sound_stopall(Sound_Bounce);
 
 	with(oWall){
-		if(IsStairs){
+		if(IsStairs && NovaParty_IsHere(id)){
 			//if link is standing on a stair wall, exit and don't bounce back
 			if(place_meeting(x, y, oLink)){
 				exit;
@@ -2176,7 +2275,7 @@ function CheckItems(){
 		StandingOnMap = (ItemInst.Class == ItemClass.Map);
 		StandingOnCompass = (ItemInst.Class == ItemClass.Compass);
 
-		if((!ItemInst.Spawning || ItemInst.Get_Allowed) && !ItemInst.ShopItem && ItemInst.Get_WhenLinkCollides){
+		if((!ItemInst.Spawning || ItemInst.Get_Allowed) && !ItemInst.ShopItem && ItemInst.Get_WhenLinkCollides && !(NovaPartyBags_KeepsAll() && NovaPartyBags_LetsLie(ItemInst))){
 
 			switch(ItemInst.object_index){
 
@@ -2188,7 +2287,7 @@ function CheckItems(){
 					var _Amount = global.ItemData[ItemInst.Class].Type == ItemType.Inv_Chrg ? ItemInst.Amount : max(ItemInst.Amount, 1);
 					var _GetDialogue = ItemInst.Get_ShowDialogue && Item_GetDialogueClass(ItemInst.Class) && ItemInst.From != ItemFrom.Inventory && State != LinkState.Star && State != LinkState.SwordSpin;
 
-					var ItemGot = Item_Get(ItemInst.Class, ItemInst.Index, _Amount);
+					var ItemGot = NovaPartyBags_KeepsAll() ? NovaPartyBags_PickUp(ItemInst, _Amount) : Item_Get(ItemInst.Class, ItemInst.Index, _Amount);
 
 					if(ItemGot){
 
@@ -2247,6 +2346,7 @@ function CheckItems(){
 				case oItem_Crystal:
 					ItemInst.SpawnAnimation = false;
 					ItemInst.SpawnAnimationFinish = true;
+					if(NovaPartyFriends_Carries()) NovaPartyFriends_LetGo();
 					if(instance_exists(ItemHolding)){
 						var _DropPos = Item_DropPos();
 						var _Class = ItemClassFromObjIndex(ItemFromObj(ItemHolding.object_index));
@@ -2263,7 +2363,7 @@ function CheckItems(){
 					HoldUpItem(ItemInst,, false, false);
 					HoldBossCrystal = true;
 					var _MusicLen = audio_sound_length(Music_Boss_Defeated);
-					alarm[10] = global.Users[global.UserIndex].Prefs[Pref.Music] && _MusicLen != -1 ? _MusicLen * 60 : 180; //hold delay
+					alarm[10] = (beyond_party_apart() || global.Users[global.UserIndex].Prefs[Pref.Music]) && _MusicLen != -1 ? _MusicLen * 60 : 180; //hold delay, the same on two devices
 					break;
 			}
 
@@ -2288,7 +2388,7 @@ function CheckSpecialItems(){
 			var EntranceWallInst = instance_position(x, y + 4, Castle_EntranceWallInst);
 			if(EntranceWallInst != noone){
 				AllowCastleEntranceWallCollide = false;
-				MsgBox("Where are you going? The action is the other way!");
+				MsgBox(Say("play.wrong_way"));
 			}
 		}else{
 			if(!instance_position(x, y + 4, Castle_EntranceWallInst)) AllowCastleEntranceWallCollide = true;
@@ -2305,7 +2405,7 @@ function CheckSpecialItems(){
 		var FairyInst = collision_circle(x, y, 50, oFairy_Health, false, true);
 
 		if(FairyInst != noone){
-			if(AllowFairy){
+			if(AllowFairy && NovaPartyScene_IsFree(FairyInst)){
 				FairyInst.DB_Init = true;
 				AllowFairy = false;
 			}
@@ -2331,13 +2431,13 @@ function CheckSpecialItems(){
 			Warp_RoomIndex_From = global.CurrentRoomIndex;
 			Warp_RoomIndex_To = global.Level.Rooms[WarpInst.RoomIndex].Warp_DestRoomIndex;
 
-			//the song of the star ends here too
-			var NextRoomSongIndex = global.Level.Rooms[Warp_RoomIndex_To].RoomSongIndex;
-			if(oMusic.SongPlaying_Index != NextRoomSongIndex) Music_Fade(0, SongFadeLen_House, NextRoomSongIndex);
-
 			Mosaic(MosaicType.Warp);
 
 			UpdateState(LinkState.Warping);
+
+			//the song of the star ends here too
+			var NextRoomSongIndex = global.Level.Rooms[Warp_RoomIndex_To].RoomSongIndex;
+			if(oMusic.SongPlaying_Index != NextRoomSongIndex) Music_Fade(0, SongFadeLen_House, NextRoomSongIndex);
 
 			Dungeon_RoomActivate(Warp_RoomIndex_To);
 
@@ -2369,6 +2469,7 @@ function UpdateCarryItem(){
 			break;
 	}
 
+	if(ItemHolding.object_index == oLink) ItemHolding.y_base = y + 0.5;
 
 }
 
@@ -2555,6 +2656,8 @@ function InFrontOfLink(_x, _y){
 
 function Link_PickupObjPos(img_index){
 
+	if(ItemHolding.object_index == oLink) return NovaPartyFriends_GoUp();
+
 	switch(Facing){
 		case LEFT:
 			if(img_index >= 0 && img_index <= 2) { ItemHolding.x = x - 13; ItemHolding.y = y - 10;}
@@ -2601,13 +2704,13 @@ function Link_PixelRender(){
 		}
 	}
 
-	var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
+	var _TunicIndex = NovaPartyLook_Column();
 	if (State == LinkState.Star)
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, StarColors[StarColorIndex]);
+		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, StarColors[StarColorIndex], NovaPartyLight_Least());
 	else if(global.Cursed)
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, KB_Gr);
+		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, KB_Gr, NovaPartyLight_Least());
 	else
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, false, []);
+		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, false, [], NovaPartyLight_Least());
 
 }
 
@@ -2669,43 +2772,10 @@ function Link_GetInWaterSprite(){
 
 }
 
-function GetStateName(State){ //temp, only used for debug text in Render obj
 
-	switch(State){
-		case LinkState.Idle: return "Idle";
-		case LinkState.Standing: return "Standing";
-		case LinkState.Walking: return "Walking";
-		case LinkState.Hit: return "Hit";
-		case LinkState.Dead: return "Dead";
-		case LinkState.AutoMove: return "AutoMove";
-		case LinkState.Sword: return "Sword";
-		case LinkState.SwordSpin: return "Sword Spin";
-		case LinkState.Bow: return "Bow";
-		case LinkState.PickUp: return "PickUp";
-		case LinkState.PutDown: return "PutDown";
-		case LinkState.TreasureOpening: return "TreasureOpening";
-		case LinkState.HoldingItem: return "HoldingItem";
-		case LinkState.Throwing: return "Throwing";
-		case LinkState.Pushing: return "Pushing";
-		case LinkState.Boomerang: return "Boomerang";
-		case LinkState.Hookshot: return "Hookshot";
-		case LinkState.Rod: return "Rod";
-		case LinkState.Powder: return "Powder";
-		case LinkState.Shocked: return "Shocked";
-		case LinkState.Warping: return "Warping";
-		case LinkState.Falling: return "Falling";
-		case LinkState.FallingOverEdge: return "FallingOverEdge";
-		case LinkState.Descending: return "Descending";
-		case LinkState.Inventory: return "Inventory";
-		case LinkState.Dialogue: return "Dialogue";
-		case LinkState.VideoGame: return "VideoGame";
-	}
-
-	return "unknown"
-}
 
 function Link_LoadCharacterIndex(){
 	if(!variable_global_exists("LinkCharacterIndex")) global.LinkCharacterIndex = 0;
 	PaletteSpr = global.LinkCharacterPal[global.LinkCharacterIndex];
-	LinkSprites_Construct(global.LinkCharacterIndex);
+	if(!NovaParty_IsOn() || !sprite_exists(global.LinkSpr_Stand_Down)) LinkSprites_Construct(global.LinkCharacterIndex); //both of them wear the same ones
 }

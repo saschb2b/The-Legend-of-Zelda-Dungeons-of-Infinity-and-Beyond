@@ -25,23 +25,6 @@ enum CurseTasks{
 
 #macro Curse_AttDefReduction 3
 
-global.CurseEffectStrArray = [
-	"Collected rupees are\\worth nothing.",
-	"Items that replenish\\magic won't work.",
-	"Items that replenish\\health won't work.",
-	"Picking up hearts reduces\\your health.",
-	"Items that use magic use\\twice as much.",
-	"Your health keeps draining\\down to 2 hearts.",
-	"Shops refuse to sell you\\anything.",
-	"Shops will only sell at\\the highest prices.",
-	"Pendants no longer\\work.",
-	"Attack points are\\reduced by " + string(Curse_AttDefReduction) + ".",
-	"Defense points are\\reduced by " + string(Curse_AttDefReduction) + ".",
-	"The map is hidden.",
-	"Enemies are tougher."
-]
-
-
 global.Cursed = false;
 
 global.CurseEffect = 0;
@@ -66,6 +49,26 @@ global.CurseTreasure_Rupees = false;
 
 //when getting a curse, set this to a random value which counts down each treasure opened. If this value is not 0 you can't get a curse. Thise is to prevent multiple curses in a row after being blocked
 global.CurseLimiter = 0;
+
+function Curse_EffectText(_Effect){
+	return Say(["play.curse.effect.rupees", "play.curse.effect.magic", "play.curse.effect.health", "play.curse.effect.hearts", "play.curse.effect.double_magic",
+		"play.curse.effect.drain", "play.curse.effect.no_shops", "play.curse.effect.dear_shops", "play.curse.effect.pendants", "play.curse.effect.attack",
+		"play.curse.effect.defense", "play.curse.effect.map", "play.curse.effect.enemies"][_Effect], {count: Curse_AttDefReduction});
+}
+
+//Without the full stop, because more may follow it. _Count is what had to be done in the beginning
+function Curse_TaskText(_Task, _Item, _Count){
+	switch(_Task){
+		case CurseTasks.Kill: return Say("play.curse.kill", {count: _Count});
+		case CurseTasks.Treasures: return Say("play.curse.open", {count: _Count});
+		case CurseTasks.Buy: return Say("play.curse.buy", {count: _Count});
+	}
+	switch(_Item){
+		case ItemClass.Rupee: return Say("play.curse.rupees", {count: _Count});
+		case ItemClass.Heart: return Say("play.curse.hearts", {count: _Count});
+	}
+	return Say("play.curse.heart_container", {count: _Count});
+}
 
 function GenerateCurse(){
 
@@ -109,7 +112,7 @@ function GenerateCurse(){
 	}else{
 		global.CurseEffect = _CurseEffectList[| 0];
 	}
-	global.CurseEffectStr = global.CurseEffectStrArray[global.CurseEffect];
+	global.CurseEffectStr = Curse_EffectText(global.CurseEffect);
 	global.CurseLastEffect = global.CurseEffect;
 
 
@@ -146,17 +149,14 @@ function GenerateCurse(){
 	switch(global.CurseTask){
 		case CurseTasks.Kill:
 			global.CurseTaskCount = choose(15, 20, 25, 30, 35, 40, 45, 50);
-			global.CurseTaskStr = "Kill " + string(global.CurseTaskCount) + " enemies.";
 			break;
 
 		case CurseTasks.Treasures:
 			global.CurseTaskCount = choose(2, 3, 3, 3, 4, 4, 5);
-			global.CurseTaskStr = "Open " + string(global.CurseTaskCount) + " treasures.";
 			break;
 
 		case CurseTasks.Buy:
 			global.CurseTaskCount = choose(1, 1, 1, 1, 2, 2, 3);
-			global.CurseTaskStr = "Buy " + string(global.CurseTaskCount) + " shop" + (global.CurseTaskCount == 1 ? " item." : " items.");
 			break;
 
 		case CurseTasks.Collect:
@@ -191,16 +191,15 @@ function GenerateCurse(){
 			ds_list_destroy(ItemList)
 
 			switch(global.CurseTaskItem){
-				case ItemClass.Rupee: global.CurseTaskCount = irandom_range(2, 5) * 20; var ItemStr = " rupees."; break;
-				case ItemClass.Heart: global.CurseTaskCount = irandom_range(5, 10); var ItemStr = " hearts."; break;
-				case ItemClass.HeartPiece: global.CurseTaskCount = 1; var ItemStr = " heart container."; break;
+				case ItemClass.Rupee: global.CurseTaskCount = irandom_range(2, 5) * 20; break;
+				case ItemClass.Heart: global.CurseTaskCount = irandom_range(5, 10); break;
+				case ItemClass.HeartPiece: global.CurseTaskCount = 1; break;
 			}
-
-			global.CurseTaskStr = "Collect " + string(global.CurseTaskCount) + ItemStr;
 			break;
 
 
 	}
+	global.CurseTaskStr = Curse_TaskText(global.CurseTask, global.CurseTaskItem, global.CurseTaskCount);
 
 	Link_UpdateAttackDefence();
 
@@ -226,7 +225,7 @@ function Curse_CheckTask(_Task, _ItemClass = -1, _Amount = 1){
 					oLink.UncurseAfterStar = true;
 					return false
 				}else{
-					MsgBox("Task completed!\\You are now uncursed.",,, Curse_Done);
+					MsgBox(Say("play.curse.done"),,, Curse_Done);
 				}
 
 				return true;
@@ -269,7 +268,7 @@ function Curse_GetItemUncurseMsg(_ItemClass, _ItemIndex){
 
 	if(global.Cursed){
 		if(_ItemClass == ItemClass.Pendant && _ItemIndex == Pendant.Immunity && global.CurseEffect != CurseEffects.PendantsNoWork){
-			MsgBox("You are now uncursed!",,Sound_Antidote, method(self, Curse_Done));
+			MsgBox(Say("play.curse.lifted"),,Sound_Antidote, method(self, Curse_Done));
 			global.Cursed = false; //add a curse false here even though Curse_Done will be called, if your task is done by getting the pendant of immunity, the MsgBox in Curse_Check will also be called. So prevent that by cancelling the curse early
 		}
 	}

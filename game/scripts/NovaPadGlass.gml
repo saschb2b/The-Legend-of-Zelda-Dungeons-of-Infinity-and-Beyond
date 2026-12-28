@@ -1,5 +1,5 @@
 // The glass of a touch screen for the page of the controls. Whoever plays on it has no controller that could be drawn (NovaPad.gml), but the screen
-// itself: each button lies where it lies under the player's thumbs, and the one of the chosen action shines in gold.
+// itself: each button lies where it lies under the player's thumbs in the game, and the one of the chosen action shines in gold.
 
 // In the middle of this part of the page, as large as it can be there
 function NovaPadGlass_Draw(state, chosen, x, y, width, height) {
@@ -7,12 +7,13 @@ function NovaPadGlass_Draw(state, chosen, x, y, width, height) {
     var left = game[0], top = game[1], right = left + game[2], bottom = game_bottom;
     var places = [];
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
-        var place = NovaTouch_Place(button);
+        var place = NovaTouch_Place(button, NovaTouchUse.Play);
+        array_push(places, place);
+        if (place == undefined) continue;
         left = min(left, place[0]);
         top = min(top, place[1]);
         right = max(right, place[0] + place[2]);
         bottom = max(bottom, place[1] + place[3]);
-        array_push(places, place);
     }
     var edge = 0.02 * (right - left + bottom - top);
     var size = min(width / (right - left + 2 * edge), height / (bottom - top + 2 * edge));
@@ -22,27 +23,28 @@ function NovaPadGlass_Draw(state, chosen, x, y, width, height) {
     var here = chosen == undefined ? -1 : NovaTouch_Of(chosen);
     for (var button = NovaTouch.A; button <= NovaTouch.Pad; button++) {
         var place = places[button];
-        NovaPadGlass_DrawButton(button, x + (place[0] + place[2] / 2 - middle_x) * size, y + (place[1] + place[3] / 2 - middle_y) * size, place[2] * size, place[3] * size, button == here);
+        if (place != undefined) NovaPadGlass_DrawButton(button, x + (place[0] + place[2] / 2 - middle_x) * size, y + (place[1] + place[3] / 2 - middle_y) * size, place[2] * size, place[3] * size, button == here);
     }
 
     // What it does, where the picture of the game is free: between them if they lie over it, or all of it above them
-    var status = places[NovaTouch.Status], start = places[NovaTouch.Start], pad = places[NovaTouch.Pad];
-    var is_over = pad[1] < game_bottom, middle = game[0] + game[2] / 2;
-    var from_y = is_over ? status[1] + status[3] : game[1], to_y = is_over ? start[1] : game_bottom;
-    var room = is_over ? 2 * min(middle - pad[0] - pad[2], places[NovaTouch.X][0] - middle) : game[2];
-    NovaPad_DrawScreen(state, chosen, x + (middle - middle_x) * size, y + ((from_y + to_y) / 2 - middle_y) * size, room * size - 8, (to_y - from_y) * size - 8);
+    var is_over = places[NovaTouch.Pad][1] < game_bottom, middle = game[0] + game[2] / 2, room = game[2], rows = [game[1], game_bottom];
+    if (is_over) {
+        room = NovaTouch_FreeWidth(2 * middle, game_bottom, NovaTouchUse.Play);
+        rows = NovaTouch_Free([NovaTouch.Select, NovaTouch.Start, NovaTouch.Status], game_bottom, NovaTouchUse.Play);
+    }
+    NovaPad_DrawScreen(state, chosen, x + (middle - middle_x) * size, y + ((rows[0] + rows[1]) / 2 - middle_y) * size, room * size - 8, (rows[1] - rows[0]) * size - 8);
 }
 
 // The D-pad, or the ring and the knob of the stick. `size` is how far it goes from its middle
 function NovaPadGlass_DrawWay(x, y, size, stick, colour, line, alpha) {
     static cross = NovaPen_Cross(0, 0, 1);
-    static circle = NovaPen_Circle(0, 0, 1);
+    static circle = NovaPen_Circle(0, 0, 10); // a small one has so few corners that a large ring shows them
     if (!stick) {
         NovaPen_Stroke(cross, x, y, size, 1, line, colour, alpha);
         return;
     }
-    NovaPen_Stroke(circle, x, y, 0.9 * size, 1, line, colour, 0.7 * alpha);
-    NovaPen_Stroke(circle, x, y, 0.4 * size, 1, line, colour, alpha);
+    NovaPen_Stroke(circle, x, y, 0.09 * size, 1, line, colour, 0.7 * alpha);
+    NovaPen_Stroke(circle, x, y, 0.04 * size, 1, line, colour, alpha);
 }
 
 // What Options > Controls says about them, in units of the page around (x, y): so large and so clear they are over the hero

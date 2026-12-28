@@ -14,8 +14,8 @@ DB_Started = false;
 
 	function DBScriptFunction_DeadGuy_CheckLoot(){ return ItemHolding != -1;}
 
-	Dialogue_DeadGuy_Intro = "Looks like a dead explorer! Search his body for loot?"
-	Dialogue_DeadGuy_NoLoot = "Nothing was found."
+	Dialogue_DeadGuy_Intro = Say("dungeon.explorer.search")
+	Dialogue_DeadGuy_NoLoot = Say("dungeon.explorer.nothing")
 
 	DB_Script = ds_grid_create(5, 5); var i = 0;
 

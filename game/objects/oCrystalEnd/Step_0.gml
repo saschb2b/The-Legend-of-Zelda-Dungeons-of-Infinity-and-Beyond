@@ -1,6 +1,6 @@
 if(!Setup){
 
-	if(oLink.y <= 1156){
+	if(oLink.y <= 1156 && NovaPartyScene_IsEverybodyHere()){
 		oLink.Facing = UP;
 		var _X = oCamera.X + oCamera.W_2;
 		Cx[0] = _X - 4;	Cy[0] = oLink.y - 16;	Cz[0] = 8;

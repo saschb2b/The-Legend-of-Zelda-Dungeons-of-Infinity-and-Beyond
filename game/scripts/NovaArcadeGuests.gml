@@ -2,20 +2,20 @@
 // machines is not here as well. So these have other hair, hats and clothes than the drawings that they share.
 
 // The columns of the two palettes, one after the other (engine/tools/arcade_people.py)
-enum NovaDress { Dancer, Rider, Traveller, Kid, Player, Boy, Lady, Farmer, Baker, Smith, Sister, Aunt, Sailor, Weaver, Cook, Reader, Mole, Racer, Flower, None }
-#macro NovaArcadeVillagers 15  // of them are in the first palette
+enum NovaDress { Dancer, Rider, Traveller, Kid, Player, Boy, Lady, Farmer, Baker, Smith, Sister, Aunt, Sailor, Weaver, Cook, Maid, Cousin, Nephew, Reader, Mole, Racer, Flower, None }
+#macro NovaArcadeVillagers 18  // of them are in the first palette
 
-// What somebody does: stand there, dance on the plates, play and hop when it went well, or walk to and fro
-enum NovaAct { Stand, Dance, Play, Stroll }
+// What somebody does: stand there, dance on the plates, play and hop when it went well, walk to and fro, or watch the tower or the cucco
+enum NovaAct { Stand, Dance, Play, Stroll, Watch }
 
 // Clothes, what they do, the pictures that follow each other and how many frames each stays, the place and how high above the floor somebody sits.
-// Who walks has pictures for up, down, left and right, and at the end the places between which that is
+// Who walks has pictures for up, down, left and right, and at the end the places between which that is. Who watches has what NovaFair_Watch wants to know there
 function NovaArcade_Guests() {
     var players = global.Arcade_UsedPlayers;  // who is left of the author's
     var one = ds_list_size(players) > 0 ? players[| 0] : 2;
     var other = ds_list_size(players) > 1 ? players[| 1] : 9;
     var player = function(number) { return [asset_get_index("sArcadePlayer" + string(number))]; };
-    var stand = NovaAct.Stand, play = NovaAct.Play, stroll = NovaAct.Stroll;
+    var stand = NovaAct.Stand, play = NovaAct.Play, stroll = NovaAct.Stroll, watch = NovaAct.Watch;
     var dancer = [sVillager_Woman_Up, sVillager_Woman_Down, sVillager_Woman_Left, sVillager_Woman_Right];
     var sister = [sVillager_Woman_Up, sVillager_Woman_Down, sVillager_Woman_Left, sVillager_Woman_Right];
     var boy = [sVillager_TreasureBoy_Left, sVillager_TreasureBoy_Down, sVillager_TreasureBoy_Left, sVillager_TreasureBoy_Right];
@@ -32,13 +32,16 @@ function NovaArcade_Guests() {
         [NovaDress.Flower, play, player(11), 11, 304, 107, 4],
         [NovaDress.Mole, stand, player(5), 13, 356, 125, 0],
         [NovaDress.Racer, stand, player(8), 12, 424, 125, 0],
-        [NovaDress.Weaver, stand, [sVillager_Woman_Down], 40, 256, 176, 0],
-        [NovaDress.Aunt, stand, [sVillager_Walking_0_Right], 60, 226, 200, 0],
-        [NovaDress.Baker, stand, [sVillager_Brad_Left], 60, 286, 200, 0],
-        [NovaDress.Kid, stand, [sVillager_ArcadeKid1_Up], 30, 256, 220, 0],
-        [NovaDress.Farmer, stand, [sVillager_PubMan1_Right], 60, 58, 197, 4],
-        [NovaDress.Sailor, stand, [sVillager_Gambler_Left], 46, 102, 197, 4],
-        [NovaDress.Smith, stand, [sVillager_PubMan2_Left], 60, 158, 233, 4],
+        [NovaDress.Weaver, stand, [sVillager_Woman_Down], 40, 136, 186, 0],
+        [NovaDress.Aunt, stand, [sVillager_Walking_0_Right], 60, 106, 210, 0],
+        [NovaDress.Baker, stand, [sVillager_Brad_Left], 60, 166, 210, 0],
+        [NovaDress.Kid, stand, [sVillager_ArcadeKid1_Up], 30, 136, 230, 0],
+        [NovaDress.Farmer, stand, [sVillager_PubMan1_Right], 60, 48, 167, 4],
+        [NovaDress.Sailor, stand, [sVillager_Gambler_Left], 46, 92, 167, 4],
+        [NovaDress.Smith, watch, [sVillager_Creep_Right, sVillager_Creep_Left], 60, 294, 226, 0, [0, 5, 1]],
+        [NovaDress.Maid, watch, [sVillager_Woman_Left, sVillager_Woman_Right], 40, 217, 224, 0, [0, 12, 2]],
+        [NovaDress.Cousin, watch, [sVillager_ArcadeKid1_Left, sVillager_ArcadeKid1_Right], 30, 424, 252, 0, [1, 0, 2]],
+        [NovaDress.Nephew, watch, [sVillager_TreasureBoy_Down, sVillager_TreasureBoy_Right], 30, 435, 304, 0, [1, 30, 2]],
         [NovaDress.Sister, stroll, sister, 10, 136, 280, 0, [[136, 280], [392, 280]]],
         [NovaDress.Boy, stroll, boy, 7, 118, 283, 0, [[118, 283], [374, 283]]],
         [NovaDress.Cook, stroll, cook, 9, 340, 134, 0, [[340, 134], [176, 134]]],
@@ -52,7 +55,7 @@ function NovaArcade_Invite(_RoomIndex, floor) {
         var body = noone;
         if (guest[6] == 0) body = WallObj_Create("Objs_Upper", Room.x + guest[4] - 7, Room.y + guest[5] - 9, 1.75, 1);
         instance_create_layer(Room.x + guest[4], Room.y + guest[5], "Objs_Upper", oNovaArcadePerson, {RoomIndex: _RoomIndex, Dress: guest[0], Act: guest[1], Poses: guest[2],
-            Pace: guest[3], Lift: guest[6], Body: body, Way: guest[1] == NovaAct.Stroll ? guest[7] : [], Left: Room.x, Top: Room.y, Floor: floor});
+            Pace: guest[3], Lift: guest[6], Body: body, Way: array_length(guest) > 7 ? guest[7] : [], Left: Room.x, Top: Room.y, Floor: floor});
     }
 }
 

@@ -140,7 +140,7 @@ function NovaMap_PlaceSigns(width) {
     }
 }
 
-function NovaMap_Hint() { return {binding: NovaBinding(NovaVerb_Back), label: "Close"}; }
+function NovaMap_Hint() { return {binding: NovaBinding(NovaVerb_Back), label: Say("menus.hint.close")}; }
 
 // They may lie on the parchment, but not on the rooms
 function NovaMap_FreeRows(view, buttons) {
@@ -164,7 +164,7 @@ function NovaMap_PaintSheet(view) {
     NovaParchment_Draw(view.sheet_x, view.sheet_y, view.sheet_w, view.sheet_h, global.Level.Index + 1, {folds_x: 3, folds_y: SheetMore > 0 ? 2 : 1, shade: 9});
     if (global.Level.Index > 0) NovaMap_PaintTab(view, global.Level.Index);
     if (!global.MapHidden) NovaMap_PaintRooms(view);
-    else NovaUI_Text(view.x + view.w / 2, view.y + view.h * 0.36, "The map is hidden.", 1.2, NovaSepia, 0.5);
+    else NovaUI_Text(view.x + view.w / 2, view.y + view.h * 0.36, Say("play.map.hidden"), 1.2, NovaSepia, 0.5);
     if (view.signs == undefined) NovaMap_PaintSide(view);
     else NovaMap_PaintAround(view);
     NovaParchment_EndInk();
@@ -230,7 +230,7 @@ function NovaMap_PaintSign(frame, x, y, here, past) {
 
 function NovaMap_PaintSide(view) {
     var px = view.side_x + view.side_w / 2;
-    var words = string_split(NovaFloor_Name(global.Level.Index), " ", true);
+    var words = string_split(string_replace_all(NovaFloor_Name(global.Level.Index), chr($AD), "- "), " ", true);  // a long word goes on below where it may break
     var size = 13;
     for (var i = 0; i < array_length(words); i++) size = min(size, view.side_w / NovaUI_HeadingWidth(words[i], 1));
     var py = -23;
@@ -239,29 +239,29 @@ function NovaMap_PaintSide(view) {
         py += size;
     }
     NovaUI_Line(view.side_x + 2, py + 3, view.side_w - 4, 0.8, NovaSepia);
-    if (global.Level.Index > 0) NovaUI_Text(px, py + 9, "Floor " + string(global.Level.Index), 0.95, NovaSepia, 0.5);
+    if (global.Level.Index > 0) NovaUI_Text(px, py + 9, Say("menus.floor", {number: global.Level.Index}), 0.95, NovaSepia, 0.5);
     py += 34;
     for (var i = 0; i < array_length(Legend); i++) {
-        NovaMap_PaintMeaning(Legend[i], view.side_x, py);
+        NovaMap_PaintMeaning(Legend[i], view.side_x, py, NovaUI_Fitting(Legend[i].label, 45, 0.9));
         py += NovaMapSignStep;
     }
     // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
     var hint = NovaMap_Hint();
-    if (NovaTouch_There()) NovaHint_DrawAlone(hint, view.side_x + NovaHint_AloneWidth(hint), py + 8, NovaSepia);
+    if (NovaTouch_There()) NovaHint_DrawAlone(hint, view.side_x + min(NovaHint_AloneWidth(hint), view.side_w), py + 8, NovaSepia, 1, view.side_w);
     else NovaHint_DrawAlone(hint, NovaHintRight, NovaHintMiddle + SheetMore, NovaSepia);
 }
 
-function NovaMap_PaintMeaning(sign, x, y) {
+function NovaMap_PaintMeaning(sign, x, y, size = 0.9) {
     NovaUI_Icon(sign.sprite, sign.frame, x - 3, y - 1, 15);
-    NovaUI_Text(x + 15, y, sign.label, 0.9, NovaSepia);
+    NovaUI_Text(x + 15, y, sign.label, size, NovaSepia);
 }
 
 // The same words where the rooms have all of the sheet from left to right
 function NovaMap_PaintAround(view) {
-    var middle = view.x + view.w / 2;
-    NovaUI_Heading(middle, -25, NovaFloor_Name(global.Level.Index), 17, 0.5, 1, NovaSepiaRed);
+    var middle = view.x + view.w / 2, name = NovaFloor_Name(global.Level.Index);
+    NovaUI_Heading(middle, -25, name, min(17, 240 / NovaUI_HeadingWidth(name, 1)), 0.5, 1, NovaSepiaRed);
     NovaUI_Line(middle - 85, -3, 170, 0.8, NovaSepia);
-    if (global.Level.Index > 0) NovaUI_Text(view.x + view.w - 5, -24.5, "Floor " + string(global.Level.Index), 0.95, NovaSepia, 1);
+    if (global.Level.Index > 0) NovaUI_Text(view.x + view.w - 5, -24.5, Say("menus.floor", {number: global.Level.Index}), 0.95, NovaSepia, 1);
     for (var i = 0; i < array_length(Legend); i++) {
         var place = view.signs.places[i];
         NovaMap_PaintMeaning(Legend[i], view.x + 6 + place.x, view.y + view.h + 1 + place.row * NovaMapSignStep);
@@ -274,8 +274,12 @@ function NovaMap_DrawLink(view, lift) {
     var x = view.left + (link.x - Area.x) * view.zoom;
     var y = view.top + (link.y - Area.y + 10) * view.zoom + lift;
     var size = max(1.25, view.zoom);
+    if (NovaParty_IsOn()) {
+        var friend = NovaPartyStatus_FriendOnMap();
+        NovaPartyStatus_HeadOnMap(view.left + (friend.x - Area.x) * view.zoom, view.top + (friend.y - Area.y + 10) * view.zoom + lift, size);
+    }
     if (!oLink.House_Inside) NovaMap_DrawArrow(x, y - 11.5 * size, 11 * size, 5 * size, NovaSepia, #FFF4D8);
-    NovaUI_Sprite(global.LinkSpr_MapIcon, 0, x, y, size, 1, c_white, 0.9);
+    NovaUI_Sprite(NovaPartyLook_Head(beyond_party_now()), 0, x, y, size, 1, c_white, 0.9);
 }
 
 // Over the finished picture, in pixels of the window. The sheet is held up from below
@@ -284,7 +288,7 @@ function NovaMap_DrawOver() {
     var lift = 16 * (1 - part);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginOver();
-    // PAUSE closes the map too, but there it would lie on the rooms, and B does the same
+    // PAUSE closes the map too, but on the lower edge it would lie on the rooms, and B does the same
     var buttons = NovaTouch_Need([NovaVerb_Back, "map"]);
     NovaMenu_Fit([[1, -28, 42, 250], [49, -28, 323, 252], [328, -26, 394, 100]], array_length(buttons) > 0);
     NovaMenu_Grow(NovaMapHigher);

@@ -151,19 +151,36 @@ function NovaTell_Start() {
         control: NovaTell_Control(),
         picture: global.NovaHDView ? ["auto", "low", "medium", "high", "best"][global.NovaHDQuality] : "flat",
         blur: global.NovaHDBlur,
-        vibration: global.NovaVibration
+        vibration: global.NovaVibration,
+        speaks: NovaTell_Speaks(),
+        instead: NovaTell_Instead()
     });
+}
+
+// The language of the game. One that somebody has put into the folder `texts` has the name of their file, and that is nobody's business
+function NovaTell_Speaks() {
+    var there = beyond_languages();
+    for (var i = 0; i < array_length(there); i++) if (there[i].ours && there[i].code == beyond_language()) return there[i].code;
+    return "own";
+}
+
+// The language of the device, if the game speaks another one. "pt" and "pt-BR" are the same here
+function NovaTell_Instead() {
+    var device = os_get_language(), game = beyond_language();
+    return device == "" || device == string_copy(game, 1, string_pos("-", game + "-") - 1) ? "none" : device;
 }
 
 function NovaTell_Adventure(draft) {
     if (!NovaTell_On()) return;
     var gear = ["none", "rupees", "slot", "heart", "shield", "rod", "orbs", "antidote"];
-    NovaTell_Event("adventure", {hero: NovaTell_Word(NovaCharacter_Name(draft.character)), bonus: gear[draft.bonus],
+    NovaTell_Event("adventure", {hero: NovaTell_Word(global.NovaCharacterNames[draft.character]), bonus: gear[draft.bonus],
         challenges: NovaTell_Preset(draft.challenges), level: NovaChallenges_Level(draft.challenges), control: NovaTell_Control()});
 }
 
 function NovaTell_Continue() {
-    if (NovaTell_On()) NovaTell_Event("continue", {days: NovaTell_Days(NovaTell_DaysSince(global.UserIndex)), floor: NovaSave_Summary(global.UserIndex).floor});
+    if (!NovaTell_On()) return;
+    var run = NovaSave_Summary(global.UserIndex);
+    NovaTell_Event("continue", {days: NovaTell_Days(NovaTell_DaysSince(global.UserIndex)), floor: run.floor, from: run.of_stairs ? "stairs" : "tent"});
 }
 
 // ---- What happens in an adventure
@@ -259,7 +276,7 @@ function NovaTell_Death() {
 function NovaTell_Victory() {
     if (!NovaTell_On()) return;
     var values = NovaChallenges_Join(global.ChallengeOptions, global.Challenges);
-    NovaTell_Event("victory", {hero: NovaTell_Word(NovaCharacter_Name(global.LinkCharacterIndex)), challenges: NovaTell_Preset(values), level: NovaChallenges_Level(values),
+    NovaTell_Event("victory", {hero: NovaTell_Word(global.NovaCharacterNames[global.LinkCharacterIndex]), challenges: NovaTell_Preset(values), level: NovaChallenges_Level(values),
         minutes: NovaTell_Minutes(global.Time_PlayingTotalEnd), helped: NovaAssist_On(NovaAssist.Hearts) || NovaAssist_On(NovaAssist.Rupees)});
 }
 

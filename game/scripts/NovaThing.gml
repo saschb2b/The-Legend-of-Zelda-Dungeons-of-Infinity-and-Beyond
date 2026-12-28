@@ -1,0 +1,161 @@
+// Over the HD-2D picture the word for what the action button would do stands at the thing that it is about, right over that, so that nobody has to look for it.
+// Interact(true) says which thing it is (NovaThing_Found), so word and thing always belong together. The word goes at the one and comes at the next. It never slides from
+// here to there, and the hero never stands between it and its thing. Functions of oRender.
+
+#macro NovaThingApart 3.5 // pixels of the game between a thing and its word
+#macro NovaThingComes 14  // steps, as calm as a breath
+#macro NovaThingGoes 8
+#macro NovaThingLeaves 6  // from one thing to the next: at the one
+#macro NovaThingArrives 8 // and at the other
+
+// Of oLink, as an answer of Interact(true)
+function NovaThing_Found(thing, word) {
+    oRender.NovaContext.found = thing;
+    return word;
+}
+
+function NovaThing_NewSign() { return {thing: noone, stand: undefined, hops: false, spot: NovaThing_NewSpot()}; }
+
+// In every step. `word` is what the button would do now, "" for nothing
+function NovaThing_Follow(motion, word, steps) {
+    var sign = motion.sign;
+    if (motion.visibility <= 0 && word != "") {
+        motion.shown_label = word;
+        sign.thing = motion.found;
+        sign.spot = NovaThing_NewSpot();
+    }
+    if (word != "" && word == motion.shown_label && motion.found == sign.thing) {
+        sign.stand = NovaThing_Stand(sign.thing);
+        motion.visibility = min(1, motion.visibility + steps / (sign.hops ? NovaThingArrives : NovaThingComes));
+        if (motion.visibility >= 1) sign.hops = false;
+    } else {
+        // It goes where it was, though the thing may be in his hands by now
+        sign.hops = word != "";
+        motion.visibility = max(0, motion.visibility - steps / (sign.hops ? NovaThingLeaves : NovaThingGoes));
+        if (motion.visibility <= 0 && word == "") motion.shown_label = "";
+    }
+    motion.label = word == "" ? motion.shown_label : word;
+    motion.alpha = NovaUI_Ease(motion.visibility);
+}
+
+// ---- Where one sees a thing
+
+// How it stands in the room: the middle and the foot of its picture, how wide and high that is, and from where he looks at it. What he carries, or what lies under his feet,
+// has him as its lower part
+function NovaThing_Stand(thing) {
+    if (NovaParty_IsOn() && thing == NovaParty_Other()) return NovaPartyFriends_BelowWord(thing);
+    var picture = thing.sprite_index, part = sprite_get_uvs(picture, 0), wide = sprite_get_width(picture) * part[6], high = sprite_get_height(picture) * part[7];
+    var left = part[4] - sprite_get_xoffset(picture), x = thing.x + (thing.image_xscale < 0 ? -left - wide : left) + wide / 2, top = part[5] - sprite_get_yoffset(picture);
+    var carried = thing == oLink.ItemHolding, at_feet = instance_exists(oInventoryFull) && oInventoryFull.ItemInst == thing, foot = thing.y + top + high;
+    if (thing.object_index == oSimonFrogs) { // several of them are one thing
+        wide = 18;
+        x = thing.x + (floor((oLink.x - thing.x) / 18) + 0.5) * 18;
+    }
+    if (thing.object_index == oSign && thing.Hidden) { // the text on something larger: a grave, a machine, the stone of the weathercock
+        wide = 32;
+        high = 32;
+    }
+    if (carried) { // it goes up and down while he walks, and the word does not
+        foot = oLink.y + 2;
+        high = 20 - top;
+    } else if (at_feet) {
+        x = oLink.x;
+        foot = oLink.y + 2;
+        high = 26;
+    }
+    return {x: x, foot: foot, wide: wide, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: at_feet};
+}
+
+// [x, y, width, height] of that in the units of the layer. What stands upright has the size in the picture that it has in the flat one, times how near it is
+function NovaThing_Box(stand, across, down) {
+    var at = NovaHD_Point(stand.x, stand.foot), wide = stand.wide * at[2], high = stand.high * at[2];
+    return [(at[0] - wide / 2) * across, (at[1] - high) * down, wide * across, high * down];
+}
+
+// ---- Where a word of this size stands at it
+
+// The best place first: over the thing, or under it if he looks down on it. Then the other one of the two, and then its side, away from him
+function NovaThing_Places(stand, size, layout, scale) {
+    var across = layout.world_x / scale, down = layout.world_y / scale, box = NovaThing_Box(stand, across, down), wide = size[0], high = size[1];
+    var x = box[0] + (box[2] - wide) / 2, beside = box[1] + (box[3] - high) / 2;
+    // A long word goes so far aside that it does not lie on his face
+    if (stand.looks == LEFT || stand.looks == RIGHT) {
+        var hero = NovaThing_Hero(across, down);
+        if (!stand.carried && !stand.at_feet) x = stand.looks == RIGHT ? max(x, hero[0] + hero[2]) : min(x, hero[0] - wide);
+    }
+    var over = [x, box[1] - NovaThingApart * down - high, wide, high], under = [x, box[1] + box[3] + NovaThingApart * down, wide, high];
+    var right = [box[0] + box[2] + NovaThingApart * across, beside, wide, high], left = [box[0] - NovaThingApart * across - wide, beside, wide, high];
+    if (stand.carried) return [under, over]; // over a pot above his head it would go away at every door that he passes
+    if (stand.at_feet) return [under, over, right, left];
+    switch (stand.looks) {
+        case DOWN: return [under, over, right, left];
+        case LEFT: return [over, under, left, over];
+        case RIGHT: return [over, under, right, over];
+    }
+    return [over, under, right, left];
+}
+
+function NovaThing_NewSpot() { return {place: -1, next: -1, look: 0, waits: 0, motion: NovaUI_NewMotion()}; }
+
+// Which of its places a word has, in `spot.place`. What only goes by behind it moves nothing. Answers how much of it is there now.
+// If none is free it has the first. `box` is one more that it keeps away from, or undefined
+function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, box = undefined) {
+    if (spot.place < 0 || --spot.look <= 0) {
+        spot.look = 6;
+        var taken = NovaThing_Taken(layout, scale, thing), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
+        if (box != undefined) array_push(taken, box);
+        while (best < array_length(places) && !NovaThing_IsFree(places[best], taken, wide, high)) best++;
+        if (best == array_length(places)) best = 0;
+        if (spot.place < 0) {
+            spot.place = best;
+            spot.next = best;
+            spot.motion.part = 1;
+        } else if (best == spot.next) spot.waits = 0;
+        else if (++spot.waits > (NovaThing_IsFree(places[spot.next], taken, wide, high) ? 10 : 1)) {
+            // Away as soon as something is there, and back to the better place when that has been free for a second
+            spot.next = best;
+            spot.waits = 0;
+        }
+    }
+    var stays = spot.next == spot.place, there = NovaUI_Move(spot.motion, stays, stays ? NovaThingArrives : NovaThingLeaves);
+    if (there <= 0) spot.place = spot.next;
+    return there;
+}
+
+function NovaThing_IsFree(place, taken, wide, high) {
+    return NovaUI_Room(place, taken) > -0.5 && min(place[0], wide - place[0] - place[2], place[1], high - place[1] - place[3]) >= 4;
+}
+
+// What a word must not cover: ways out, hearts and counters, the name of the place, the hero, others and their faces, enemies and flames. Of other things that he could mean only
+// the middle, as in a row of pots a word is wider than its own
+function NovaThing_Taken(layout, scale, thing = noone) {
+    static bodies = [oNPC, oShopKeeper, oPrisoner];
+    static things = [oSign, oItem_Treasure, oTreasureLarge];
+    static fires = [oTorch, oMineFire, oSaveTentFire, oFireTower, oFireIceTower];
+    var across = layout.world_x / scale, down = layout.world_y / scale;
+    var taken = array_concat(NovaWays_Here(across, down), NovaStatus_InRoom(Status.places, layout, scale), [NovaThing_Hero(across, down)]);
+    if (oHUD.ShowLevelName && oHUD.ShowLevelName_Alpha > -0.9 && PlaceAbove != undefined) array_push(taken, [58 * across, (PlaceAbove ? 50 : 153) * down, 140 * across, 34 * down]);
+    for (var i = 0; i < array_length(bodies); i++) with (bodies[i]) if (id != thing && NovaThing_IsNear()) array_push(taken, NovaThing_Body(across, down));
+    with (oEnemy) if (id != thing && CanHurtLink && NovaThing_IsNear()) array_push(taken, NovaThing_Body(across, down));
+    for (var i = 0; i < array_length(fires); i++) with (fires[i]) if (id != thing && NovaThing_IsNear()) array_push(taken, NovaThing_Body(across, down));
+    with (oPickupObj) if (id != thing && id != oLink.ItemHolding && !Hidden && NovaThing_IsNear()) array_push(taken, NovaThing_Middle(NovaThing_Box(NovaThing_Stand(id), across, down)));
+    for (var i = 0; i < array_length(things); i++) with (things[i]) if (id != thing && NovaThing_IsNear()) array_push(taken, NovaThing_Middle(NovaThing_Box(NovaThing_Stand(id), across, down)));
+    if (global.Level.Index == DungeonLevel.Village) with (oSign) if (Hidden) { // the bird above the stone of the weathercock
+        var stone = NovaThing_Box(NovaThing_Stand(id), across, down);
+        array_push(taken, [stone[0], stone[1] - 34 * down, stone[2], 34 * down]);
+    }
+    with (oItem) if (id != thing && ShowPrice && Price > 1 && RoomIndex == global.CurrentRoomIndex) array_push(taken, NovaThing_Middle(NovaPrices_Box(id, across, down)));
+    return taken;
+}
+
+// A helmet or a flame is higher than the box that the display has for everybody
+function NovaThing_Body(across, down) {
+    var box = NovaStatus_Body(across, down);
+    return [box[0], box[1] - 8 * down, box[2], box[3] + 8 * down];
+}
+
+function NovaThing_Middle(box) { return [box[0] + box[2] * 0.35, box[1] + box[3] * 0.35, box[2] * 0.3, box[3] * 0.3]; }
+
+function NovaThing_IsNear() { return point_distance(x, y, oLink.x, oLink.y) < 80; }
+
+function NovaThing_Hero(across, down) { with (oLink) return NovaStatus_Body(across, down); }

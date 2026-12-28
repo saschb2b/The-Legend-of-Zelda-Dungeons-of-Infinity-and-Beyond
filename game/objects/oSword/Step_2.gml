@@ -1,3 +1,5 @@
+NovaThird_PlaceSword();
+
 FloorLevel = oLink.FloorLevel;
 layer = (FloorLevel == LOWER ? global.LayerID_Objs_Lower : global.LayerID_Objs_Upper);
 DepthBehindLink = oLink.depth + 5;
@@ -570,7 +572,7 @@ switch(oLink.State){
 
 		}
 
-		switch(img_index){ //events that happen at certain frames
+		if(!NovaThird_IsPlacing()) switch(img_index){ //events that happen at certain frames
 			case 1:
 				if(!instance_exists(oSwordSpinSpark)) instance_create_depth(oLink.x + 22, oLink.y - 14, DepthInFrontOfLink, oSwordSpinSpark);
 				break;
@@ -661,6 +663,10 @@ switch(oLink.State){
 		break;
 
 }
+
+//For an eye behind him this only finds out how he would hold it on another side
+if(NovaThird_IsPlacing()) exit;
+NovaThird_LaySword();
 
 if(CheckCollision){
 

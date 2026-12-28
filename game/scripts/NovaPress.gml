@@ -21,7 +21,7 @@ function NovaPress_Forget() { global.NovaPressed.pointer = -1; }
 
 function NovaPress_On(place) {
     var held = global.NovaPressed;
-    if (place == undefined) return NovaPress.None;
+    if (place == undefined || NovaClose_Covers()) return NovaPress.None;
     if (current_time - held.time > 500) NovaPress_Forget(); // what it lay on is not there any more
     if (held.pointer < 0) {
         held.pointer = NovaTap_Catch(place[0], place[1], place[2], place[3]);
@@ -51,7 +51,7 @@ function NovaPress_IsIn(place, x, y, beside = 0) {
 function NovaPress_Chosen(index, now, press) {
     var held = global.NovaPressed;
     if (press == NovaPress.None) return now;
-    if (press == NovaPress.Away) return held.before;
+    if (press == NovaPress.Away) return held.before ?? now;
     held.before = held.before ?? now;
     return index;
 }

@@ -1,5 +1,5 @@
-// What the things in a shop cost, over the HD-2D picture: a small tag with a rupee before each of them, and how many it is at its side.
-// A tag goes away while the prompt or an offer says the name and the price of its thing. The others move out of Link's way and stay. The flat
+// What the things in a shop cost, over the HD-2D picture: a rupee and a number before each of them, as large as the words of a prompt, and how many it is at its side.
+// Such a tag goes away while the prompt or an offer says the name and the price of its thing. The others move out of Link's way and stay. The flat
 // picture has the numbers of the game (oItem/Draw_0).
 
 #macro NovaTagHeight 12
@@ -15,22 +15,54 @@ function NovaPrices_Seen(x, y) {
 }
 function NovaPrices_HasNumber() { return (ShowAmount && Amount > 1) || global.ItemData[Class].Type == ItemType.Inv_Chrg; }
 
+// Where the picture shows a place on the floor that is so far to the right of a point of the room and so far before it. For the eye behind Link that is its own
+// right, and what lies nearer to it
+function NovaPrices_Point(x, y, right, before) {
+    if (!global.NovaThird) return NovaHD_Point(x + right, y + before);
+    var across = dcos(global.NovaThirdTurn), down = dsin(global.NovaThirdTurn);
+    return NovaHD_Point(x + right * across - before * down, y + right * down + before * across);
+}
+
+// How large the picture shows somebody or something. For the eye behind Link that is the larger the nearer it is
+function NovaPrices_Size(thing) { return global.NovaThird ? NovaHD_Follow(thing.x, thing.y)[0] : 1; }
+
+// Whether one of these boxes (NovaPrices_Boxes) is before the thing with its tag there, as that eye sees them: the one with the lower end. The tag would lie at
+// the foot of the nearer one, as if that were its price
+function NovaPrices_IsBehind(place, boxes) {
+    for (var i = 0; i < array_length(boxes); i++) {
+        var box = boxes[i], bottom = box[1] + box[3];
+        if (bottom > place[1] + NovaTagHeight / 2 + 1 && place[0] > box[0] && place[0] < box[0] + box[2] && place[1] > box[1] && place[1] < bottom) return true;
+    }
+    return false;
+}
+
+// Whether it comes out of a chest that Link has bought and holds over his head
+function NovaPrices_IsInHands(thing) {
+    var chest = oLink.ItemHolding;
+    return oLink.State == LinkState.HoldingItem && instance_exists(chest) && chest.object_index == oItem_Treasure && thing.id != chest.id && abs(thing.x - chest.x) < 4;
+}
+
 // How many it is that comes out of a chest or that Link holds up
 function NovaPrices_DrawFound(layout) {
     var scale = NovaStatus_Scale(layout);
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+    var letters = NovaHint_LetterSize();
     with (oItem) {
         if (ShowPrice || !NovaPrices_HasNumber() || !NovaPrices_Counts()) continue;
-        var foot = oLink.ItemHolding == id ? oLink.y : y_base;
+        // For the eye behind Link that chest is over him, too, and what is higher in the picture of the game is so by as much more as it is larger
+        var is_held = oLink.ItemHolding == id, foot = is_held || (global.NovaThird && NovaPrices_IsInHands(id)) ? oLink.y : y_base;
+        // Out of a chest it comes with its thing, which the view shows later than the game: only when the lid has gone by
+        var alpha = is_held ? Alpha : Alpha * clamp((z - 5.5) / 2, 0, 1);
+        if (alpha <= 0) continue;
         global.NovaUI.alpha = NovaPrices_Seen(x, foot);
         if (global.NovaUI.alpha <= 0) continue;
-        var place = NovaHD_Point(x + AmountOffsetX, foot);
+        var place = NovaPrices_Point(x, foot, AmountOffsetX, 0);
         var left = place[0] * layout.world_x / scale + 3;
-        var top = (place[1] - foot + y) * layout.world_y / scale - 11;
-        var width = NovaUI_TextWidth(string(Amount));
-        NovaUI_BeginSign(id, 0, left, top, width, 14);
-        NovaUI_Shade(left + 1, top + 5, width - 2, 4, 8, 0.6 * Alpha);
-        NovaUI_Text(left, top, string(Amount), 1, c_white, 0, Alpha);
+        var middle = (place[1] + (y - foot) * (global.NovaThird ? NovaHD_Follow(x, foot)[0] : 1)) * layout.world_y / scale - 3.5;
+        var width = NovaUI_TextWidth(string(Amount), letters);
+        NovaUI_BeginSign(id, 0, left, middle - NovaTagHeight / 2, width, NovaTagHeight);
+        NovaUI_Breath(left, middle, width, letters, alpha);
+        NovaUI_Text(left, middle - 7.5 * letters, string(Amount), letters, NovaCream, 0, alpha);
         NovaUI_EndSign();
     }
     NovaUI_End();
@@ -47,48 +79,56 @@ function NovaPrices_Draw(layout, there) {
     var wide = layout.world_x / scale;
     var high = layout.world_y / scale;
     var link = NovaHD_Point(oLink.x, oLink.y);
+    var size = NovaPrices_Size(oLink.id);
+    var wares = global.NovaThird ? NovaPrices_Boxes(1, 1) : [];
     // "Carrot|20|0" is a price. While something is offered there is no prompt, and he stands where he stood
     if (string_pos("|", NovaContext.label) > 0) Prices.named = NovaPrices_At();
     else if (!NovaContextBlocked()) Prices.named = noone;
     var named = Prices.named;
-    NovaUI_Begin(layout.world_left, layout.world_top, scale);
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+    var letters = NovaHint_LetterSize();
     with (oItem) {
         if (!ShowPrice || Price <= 1 || RoomIndex != global.CurrentRoomIndex) continue;
         if (!variable_instance_exists(id, "NovaTag")) {
             NovaTag = 1;
             NovaTagAside = [0, 0];
+            NovaTagSeen = 1;
         }
-        global.NovaUI.alpha = shown * NovaPrices_Seen(x, y);
+        var place = NovaPrices_Point(x, y, 0, 9);
+        // Behind Link a wall can stand before a thing, or another one that is for sale, and then it has no tag
+        NovaTagSeen = clamp(NovaTagSeen + (NovaHD_Hides(x, y) || NovaPrices_IsBehind(place, wares) ? -passed : passed) / 8, 0, 1);
+        global.NovaUI.alpha = shown * NovaTagSeen * NovaPrices_Seen(x, y);
         if (global.NovaUI.alpha <= 0) continue;
         if (NovaPrices_HasNumber()) {
-            var side = NovaHD_Point(x + AmountOffsetX, y - 3);
-            var from = side[0] * wide + 1, row = side[1] * high - 6;
-            NovaUI_BeginSign(id, 0, from, row, NovaUI_TextWidth(string(Amount), 0.7), 10);
-            NovaUI_Text(from, row, string(Amount), 0.7);
+            var side = NovaPrices_Point(x, y, AmountOffsetX, -3);
+            var from = side[0] * wide + 1, row = side[1] * high - 0.75 - 7.5 * letters;
+            NovaUI_BeginSign(id, 0, from, row, NovaUI_TextWidth(string(Amount), letters), 15 * letters);
+            NovaUI_Text(from, row, string(Amount), letters);
             NovaUI_EndSign();
         }
-        var place = NovaHD_Point(x, y + 9);
         var price = NovaPrices_Of(id);
-        var width = NovaPrices_Width(price, 0.7) + 6;
-        var aside = oLink.y > y ? NovaPrices_Aside(place[0] - link[0], place[1] - link[1] + 13, width / wide) : [0, 0];
+        var width = NovaPrices_Width(price, letters) + 6;
+        var is_before = global.NovaThird ? link[1] > NovaHD_Point(x, y)[1] : oLink.y > y;
+        var aside = is_before ? NovaPrices_Aside(place[0] - link[0], place[1] - link[1] + 13 * size, width / wide, size) : [0, 0];
         for (var i = 0; i < 2; i++) NovaTagAside[i] = lerp(aside[i], NovaTagAside[i], power(0.85, passed));
         NovaTag = clamp(NovaTag + (id == named ? -passed : passed) / 6, 0, 1);
         if (NovaTag <= 0) continue;
         var left = (place[0] + NovaTagAside[0]) * wide - width / 2;
         var top = (place[1] + NovaTagAside[1]) * high - NovaTagHeight / 2;
         NovaUI_BeginSign(id, 1, left, top, width, NovaTagHeight);
-        NovaUI_Glass(NovaGlass.Tag, left, top, width, NovaTagHeight, NovaUI_Ease(NovaTag));
-        NovaPrices_DrawPrice(left + 3, top + NovaTagHeight / 2, price, 0.7, NovaUI_Ease(NovaTag));
+        NovaUI_Breath(left + 3, top + NovaTagHeight / 2, width - 6, letters, NovaUI_Ease(NovaTag));
+        NovaPrices_DrawPrice(left + 3, top + NovaTagHeight / 2, price, letters, NovaUI_Ease(NovaTag));
         NovaUI_EndSign();
     }
     NovaUI_End();
 }
 
 // How far a tag moves aside so that it does not lie on Link's figure, in pixels of the game. It goes around him as around an egg, to the
-// side on which its thing is, and over his head while he passes. `across` and `down` lead from the middle of his figure to the tag
-function NovaPrices_Aside(across, down, width) {
-    var wide = 9 + width / 2;
-    var high = 17;
+// side on which its thing is, and over his head while he passes. `across` and `down` lead from the middle of his figure to the tag, and
+// `size` is how large he is
+function NovaPrices_Aside(across, down, width, size = 1) {
+    var wide = 9 * size + width / 2;
+    var high = 17 * size;
     var inside = sqrt(sqr(across / wide) + sqr(down / high));
     if (inside < 0.05) return [0, -high];
     return inside < 1 ? [across / inside - across, down / inside - down] : [0, 0];
@@ -115,9 +155,10 @@ function NovaPrices_Boxes(across, down) {
     return boxes;
 }
 function NovaPrices_Box(item, across, down) {
-    var picture = item.sprite_index, foot = NovaHD_Point(item.x, item.y);
-    var left = min(-9, sprite_get_bbox_left(picture) - sprite_get_xoffset(picture)), right = max(9, sprite_get_bbox_right(picture) + 1 - sprite_get_xoffset(picture));
-    var top = sprite_get_bbox_top(picture) - sprite_get_yoffset(picture), bottom = NovaHD_Point(item.x, item.y + 9)[1] + NovaTagHeight / 2 / down;
+    var picture = item.sprite_index, foot = NovaHD_Point(item.x, item.y), size = NovaPrices_Size(item);
+    var left = min(-9, sprite_get_bbox_left(picture) - sprite_get_xoffset(picture)) * size;
+    var right = max(9, sprite_get_bbox_right(picture) + 1 - sprite_get_xoffset(picture)) * size;
+    var top = (sprite_get_bbox_top(picture) - sprite_get_yoffset(picture)) * size, bottom = NovaPrices_Point(item.x, item.y, 0, 9)[1] + NovaTagHeight / 2 / down;
     return [(foot[0] + left) * across, (foot[1] + top) * down, (right - left) * across, (bottom - foot[1] - top) * down];
 }
 
@@ -139,7 +180,10 @@ function NovaPrices_Before(word) {
         return Item_Name(item.Class, item.Index, item.Amount) + "|" + price.number + "|" + string(price.change);
     }
     var x = oLink.x;
-    if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return "Pop|" + string(PopMachineCost) + "|0";
-    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return "Play|" + string(ClawMachineCost) + "|0";
+    if (instance_position(x, oLink.bbox_top + 6, oPopMachine) != noone && !global.Challenges[Challenges.NoFood]) return Say("play.machine.pop") + "|" + string(PopMachineCost) + "|0";
+    if (instance_position(x, oLink.bbox_top + 6, oClawMachine) != noone) return Say("play.machine.play") + "|" + string(ClawMachineCost) + "|0";
+    var fair = noone;
+    with (oLink) fair = NovaFair_Before();
+    if (fair != noone) return (fair.object_index == oNovaFairCucco ? Say("play.machine.ride") : Say("play.machine.play")) + "|" + string(NovaFairPrice) + "|0";
     return word;
 }

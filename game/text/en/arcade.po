@@ -1,0 +1,128 @@
+# The arcade, its machines and the game of chess
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. At the machine with the claw
+msgctxt "arcade.do.grab"
+msgid "Grab"
+
+#. One goes away from the machine
+msgctxt "arcade.do.leave"
+msgid "Leave"
+
+#. At a slot machine and at the poker machine: how many rupees one bets
+msgctxt "arcade.do.bet"
+msgid "Bet"
+
+#. At the poker machine: new cards
+msgctxt "arcade.do.deal"
+msgid "Deal"
+
+#. At the slot machine: its reels turn
+msgctxt "arcade.do.spin"
+msgid "Spin"
+
+#. At the poker machine: this card stays
+msgctxt "arcade.do.hold"
+msgid "Hold"
+
+#. At the poker machine: new cards for all that do not stay
+msgctxt "arcade.do.draw"
+msgid "Draw"
+
+#. What a button does at a machine: one word, as short as it can be. The flat view writes it in capitals
+msgctxt "arcade.do.jump"
+msgid "Jump"
+
+#. What a button does at a machine: one word, as short as it can be. The flat view writes it in capitals
+msgctxt "arcade.do.shoot"
+msgid "Shoot"
+
+#. The game on the screen ends
+msgctxt "arcade.do.quit"
+msgid "Quit"
+
+#. Another game
+msgctxt "arcade.do.again"
+msgid "Again"
+
+#. What a button does at a machine: one word, as short as it can be. The flat view writes it in capitals
+msgctxt "arcade.do.start"
+msgid "Start"
+
+#. At a machine without credits: a rupee goes in
+msgctxt "arcade.do.insert"
+msgid "Insert"
+
+#. At the tower with the bell: the hero strikes with his sword
+msgctxt "arcade.do.strike"
+msgid "Strike"
+
+#. On the cucco: it calls
+msgctxt "arcade.do.cluck"
+msgid "Cluck"
+
+#. What a button does at the chessboard
+msgctxt "arcade.chess.do.again"
+msgid "Again"
+
+#. What a button does at the chessboard
+msgctxt "arcade.chess.do.resign"
+msgid "Resign"
+
+#. What a button does at the chessboard
+msgctxt "arcade.chess.do.move"
+msgid "Move"
+
+#. What a button does at the chessboard
+msgctxt "arcade.chess.do.select"
+msgid "Select"
+
+#. The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
+msgctxt "arcade.chess.check"
+msgid "Check!"
+
+#. The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
+msgctxt "arcade.chess.won"
+msgid ""
+"Checkmate!\n"
+"Good game!"
+
+#. Link has won
+msgctxt "arcade.chess.lost"
+msgid "You are a chess master!"
+
+#. The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
+msgctxt "arcade.chess.draw"
+msgid ""
+"It's a draw!\n"
+"Good Game!"
+
+#. The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
+msgctxt "arcade.chess.begins"
+msgid ""
+"Your move.\n"
+"Good luck!"
+
+#. A question at the chessboard, before the game ends or begins again. Answers: Yes and No
+msgctxt "arcade.chess.asks.resign"
+msgid "Resign?"
+
+#. A question at the chessboard, before the game ends or begins again. Answers: Yes and No
+msgctxt "arcade.chess.asks.again"
+msgid "New Game?"
+
+#. The hall of the arcade: a tower with a bell, on which one strikes with the sword, and a cucco to ride
+msgctxt "arcade.fair.no_sword"
+msgid ""
+"You need a sword to strike with.\n"
+"The cucco takes everybody!"
+
+#. On the button in the flat view, in capitals: what one try costs
+msgctxt "arcade.fair.price"
+msgid "{count} rupee"
+msgid_plural "{count} rupees"

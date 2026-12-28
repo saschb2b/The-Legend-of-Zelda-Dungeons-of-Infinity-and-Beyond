@@ -1,0 +1,20 @@
+// The cucco that one can ride (NovaArcadeFair.gml)
+visible = false;
+FloorLevel = UPPER;
+image_speed = 0;
+image_index = 3;   // upright
+State = NovaFairState.Free;
+Timer = 0;
+Time = 0;
+Up = 0;        // how far he is on his way into the saddle, from 0 to 1
+FromX = 0;     // where he climbed on
+FromY = 0;
+Rode = 0;      // steps in the saddle
+Leaves = false;
+Strong = 0;    // how much it rocks,
+Phase = 0;     // the clock of that,
+Kick = 0;      // more of it for a moment,
+NovaMoved = 0; // and how far it leans right now, from -1 in the west to 1
+Shed = 0;      // feathers up to now
+Song = -1;
+Wing = NovaFair_AddPart(sNovaFair_Wing, 3);

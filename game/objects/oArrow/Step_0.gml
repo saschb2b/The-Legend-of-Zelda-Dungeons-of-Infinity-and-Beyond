@@ -13,11 +13,11 @@ if(vx == 0 && vy < 0){ //shooting up only
 
 if(WallCollided){
 	 //Once obj is done colliding with wall after delay. See alarm0 in oProjectile
+	if(!NovaKnock_Hits(Sound_Arrow_Hit)) audio_play_sound_stopall(Sound_Arrow_Hit);
 	vx = 0;
 	vy = 0;
 	image_index = 2;
 	ObjSetImageSpeed(1);
-	audio_play_sound_stopall(Sound_Arrow_Hit);
 
 	WallCollided = false;
 

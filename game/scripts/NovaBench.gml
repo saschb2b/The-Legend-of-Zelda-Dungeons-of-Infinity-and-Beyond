@@ -9,7 +9,7 @@
 //
 // The program has these functions (library/journey.cpp):
 //   beyond_bench_asked()       whether it was started for this: --benchmark
-//   beyond_bench_begin()       nothing is written from now on, and the quality stays. Gives its name
+//   beyond_bench_begin()       nothing is written from now on, and the quality stays. Gives it, 1 to 4 as in the options
 //   beyond_bench_place(name)   the pictures from now on show this place, "" for one that does not count
 //   beyond_bench_measure()     finds out how long the last picture takes to draw, while the game stands still and nobody sees it. Gives whether that goes on
 //   beyond_bench_ready()       whether all is there that the next pictures need
@@ -57,7 +57,7 @@ function NovaBench_Begin() {
         quality: "",
         kept: NovaBench_Keep(),
     };
-    run.quality = beyond_bench_begin();
+    run.quality = NovaOption_Info("hd2d_quality").names[beyond_bench_begin()];
     global.NovaBench = run;
     NovaBench_Dress();
     PlaceStays = true;
@@ -74,7 +74,7 @@ function NovaBench_Begin() {
 function NovaBench_Keep() {
     return {
         users: global.Users, user: global.UserIndex, to_add: global.StatsToAdd, known: global.NovaKnown,
-        vibration: global.NovaVibration, pauses: global.AltTabPause, stairs: global.StairPause, day: global.NovaSeasonDay, gore: global.Gore, lights: global.GlobalLighting,
+        vibration: global.NovaVibration, pauses: global.AltTabPause, stairs: global.StairPause, day: global.NovaSeasonDay, hour: global.NovaHourSet, gore: global.Gore, lights: global.GlobalLighting,
         hero: global.LinkCharacterIndex, bonus: global.StartingGear, options: global.ChallengeOptions, challenges: global.Challenges,
         continues: global.Continue, saves: global.SaveLevel, lists: NovaBench_KeepLists(), stands: global.NovaVista_Who, noted: global.NovaVista_Noted, flown: global.NovaFlown
     };
@@ -105,6 +105,7 @@ function NovaBench_PutBack(kept) {
     global.NovaVista_Noted = kept.noted;
     global.NovaFlown = kept.flown;
     global.NovaSeasonDay = kept.day;
+    global.NovaHourSet = kept.hour;
     NovaSeasons_Apply();
     User_UpdateMusicSFX();
 }
@@ -126,6 +127,7 @@ function NovaBench_Dress() {
     global.NovaVibration = 0;
     global.AltTabPause = false;
     global.NovaSeasonDay = NovaSeasons_On(6, 1);  // a day like most others
+    global.NovaHourSet = 12;
     NovaSeasons_Apply();
     global.Gore = true;
     global.GlobalLighting = true;
@@ -365,13 +367,13 @@ function NovaBench_DrawFirst(run) {
     NovaUI_BeginOver();
     var alpha = run.part == NovaBenchPart.Page ? NovaTitle_Smooth(4, 24, run.time) : 1 - NovaTitle_Smooth(0, 10, run.time);
     global.NovaUI.alpha = alpha;
-    NovaUI_Heading(200, 50, "Benchmark", 24, 0.5);
+    NovaUI_Heading(200, 50, Say("options.benchmark"), 24, 0.5);
     NovaUI_Line(120, 80, 160, 1, NovaGold);
-    NovaUI_Text(200, 92, "A journey of about a minute through the game.", 1, NovaCream, 0.5);
-    NovaUI_Text(200, 108, global.NovaHDView ? "It is drawn in {" + run.quality + "}" + (global.NovaHDQuality == 0 ? ", as Automatic has it here." : ".") : "It shows the {flat view}.", 1, NovaCream, 0.5);
+    NovaUI_Text(200, 92, Say("options.benchmark.intro"), 1, NovaCream, 0.5);
+    NovaUI_Text(200, 108, !global.NovaHDView ? Say("options.benchmark.drawn_flat") : (global.NovaHDQuality == 0 ? Say("options.benchmark.drawn_automatic", {quality: run.quality}) : Say("options.benchmark.drawn", {quality: run.quality})), 1, NovaCream, 0.5);
     var y = 150;
     NovaLoading_DrawLight(200, y, 0.75 + 0.25 * cos(run.time * 2 * pi / 170));
-    NovaUI_Text(200, y + 24, "Everything it needs is made ready first.", 0.9, NovaQuiet, 0.5);
+    NovaUI_Text(200, y + 24, Say("options.benchmark.ready_first"), 0.9, NovaQuiet, 0.5);
     NovaUI_End();
 }
 
@@ -401,7 +403,7 @@ function NovaBench_DrawQuestion(run) {
     NovaTouch_Only(NovaBinding(NovaVerb_Back));
     NovaUI_BeginOver();
     global.NovaUI.alpha = alpha;
-    var hint = {binding: NovaBinding(NovaVerb_Back), label: is_page ? "Back" : "Stop"};
+    var hint = {binding: NovaBinding(NovaVerb_Back), label: is_page ? Say("menus.hint.back") : Say("options.benchmark.stop")};
     NovaHint_DrawStrip([hint], NovaHintRight, NovaHintMiddle, 350);
     NovaUI_End();
 }

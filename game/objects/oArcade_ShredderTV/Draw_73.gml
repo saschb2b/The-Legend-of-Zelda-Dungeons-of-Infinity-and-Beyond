@@ -1,4 +1,4 @@
-if(State != ArcadeState.UnUsed){
+if(NovaPartyScene_DrawsGame()){
 
 	//First copy the game surface on the arcade VP, then switch surface to arcade VP to draw anything that's an over-lay.
 

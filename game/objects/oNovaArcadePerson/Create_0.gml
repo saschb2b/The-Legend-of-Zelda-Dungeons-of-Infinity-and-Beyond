@@ -7,3 +7,5 @@ sprite_index = Poses[0];
 Next = 1;
 Rest = 0;
 Hop = 0; // how high he is above the floor for a moment
+Claps = -1; // the picture of his hands, while he claps
+Looks = 0; // how far he has put his head back

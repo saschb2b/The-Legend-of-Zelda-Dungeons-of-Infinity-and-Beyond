@@ -4,6 +4,8 @@ if(global.Paused) exit; //this might still activate if paused after this alarm w
 
 if(State == LinkState.Star) exit;
 
+if(NovaParty_IsOn() && NovaDoes != NovaPartyDoes.Himself) exit; //a light pushes nothing, and he may have become one since this alarm was set
+
 UpdateState(LinkState.Pushing);
 
 var Walls = ds_list_size(CollidedWallList);

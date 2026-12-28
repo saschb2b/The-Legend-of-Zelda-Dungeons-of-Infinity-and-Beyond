@@ -3,6 +3,7 @@
 if(InitNewDungeon){
 
 	Time_PauseStart();
+	NovaParty_Leaves();
 
 	if(Dungeon_IsSaveLevel(global.Level.Index + 1) && !global.SaveLevel){
 		global.SaveLevel = true;
@@ -12,50 +13,9 @@ if(InitNewDungeon){
 		Dungeon_InitLevel(++global.Level.Index);
 	}
 
-	if(global.Level.StartDir == UP)
-		sprite_index = global.LinkSpr_Descending_Bottom2;
-	else
-		sprite_index = global.LinkSpr_Descending_Top2;
+	Link_ComeDown();
 
-	with(oDoor){
-
-		if(!Entrance) continue;
-
-		var _LinkPosY = y + (global.Level.StartDir == UP ? 15 : 23);
-		other.y = _LinkPosY;
-
-		//manually draw the Down2 tiles since otherwise it can only draw the next frame using the oDoor updating code, so it flashes for a frame if done that way
-		var TMID = (FloorLevel == UPPER ? global.TMID_Decor_Upper : global.TMID_Decor_Lower);
-		switch(Location){
-			case "Top":
-				//Sides
-				DrawTileBlock(TMID, x, y + 8, 70, LevelTilesY, 1, 2);
-				DrawTileBlock(TMID, x + 24, y + 8, 71, LevelTilesY, 1, 2);
-
-				DrawTileBlock(TMID, x + 8, y + 8, 58, LevelTilesY + 2, 2, 2);
-				break;
-
-			case "Bottom":
-
-				var _TilesY = (global.Level.Index == DungeonLevel.Aghanim2 ? LevelTilesY_Aghanim2 : LevelTilesY);
-
-				//Sides
-				DrawTileBlock(TMID, x, y, 72, _TilesY + 2, 1, 2);
-				DrawTileBlock(TMID, x + 24, y, 73, _TilesY + 2, 1, 2);
-
-				DrawTileBlock(TMID, x + 8, y, 60, _TilesY + 4, 2, 2);
-				break;
-
-		}
-
-
-
-	}
-
-	if(DescendingPhase == 2){
-		alarm[9] = 4; //play sound delayed as it's not in sync
-	}
-
+	NovaParty_Arrives();
 	Time_PauseEnd();
 
 	InitNewDungeon = false;
@@ -72,7 +32,9 @@ if(AghanimTakingItems && Cape){
 	instance_destroy(oCape);
 }
 
+NovaDraught_Step();
 NovaLantern_Step();
+NovaCatacombs_Step();
 
 //Lighting
 
@@ -152,7 +114,9 @@ if(InDoorPassage != 0){
 			break;
 	}
 
-	Lighting_UpdateLinkLight([_LightX, _LightY]);
+	//An eye behind him goes through the passage with him, and his light as well
+	if(global.NovaThird) DoorFadeFactor = 1;
+	else Lighting_UpdateLinkLight([_LightX, _LightY]);
 
 	LinkLampStrength *= DoorFadeFactor;
 

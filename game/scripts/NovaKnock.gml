@@ -1,6 +1,6 @@
-// What a wall answers when the hero taps it with his sword. Stone rings, and a wall that a bomb would open sounds hollow. Where it only looks like a wall
-// there is no answer at all. The game says nowhere what that means (docs/DIRECTION.md, key discovery), and nothing else changes by it: not the stroke, not
-// the charge, not the dice.
+// What a wall answers when the hero taps it with his sword. Stone rings, and a wall that a bomb would open sounds hollow, also when he shoots or throws something
+// at it. Where it only looks like a wall there is no answer at all. The game says nowhere what that means (docs/DIRECTION.md, key discovery), and nothing else
+// changes by it: not the stroke, not the charge, not the dice.
 
 enum NovaWall {
     None,   // nothing that rings: a door, a thing, too far away
@@ -125,13 +125,10 @@ function NovaKnock_Way(thing) {
 }
 
 function NovaKnock_Answer() {
-    static stone = [Sound_NovaKnock1, Sound_NovaKnock2, Sound_NovaKnock3], hollow = [Sound_NovaKnock_Hollow1, Sound_NovaKnock_Hollow2, Sound_NovaKnock_Hollow3];
-    static order = [0, 1, 2, 1, 0, 2, 0, 1, 0, 2, 1, 2], next = 0;  // Never the same one twice
     if (Meets != NovaWall.Stone && Meets != NovaWall.Hollow) return;
     KnockWait = NovaKnockEvery;
-    var is_hollow = Meets == NovaWall.Hollow, loud = !NovaKnock_IsFight() ? 1 : (is_hollow ? 0.7 : 0.45);
-    audio_play_sound((is_hollow ? hollow : stone)[order[next]], 1, false, loud);
-    next = (next + 1) mod array_length(order);
+    var is_hollow = Meets == NovaWall.Hollow;
+    NovaKnock_Sound(is_hollow);
     if (is_hollow) NovaPulse(0.2, 0.3);
     // The tip of the blade
     var blade = global.Inventory.ItemData[ItemClass.Sword].Index < Swords.Dragon ? 13 : 17, tip_x = x, tip_y = y;
@@ -143,6 +140,43 @@ function NovaKnock_Answer() {
     }
     instance_create_layer(floor(tip_x), floor(tip_y), "ObjsHigher_" + GetFloorLevelString(FloorLevel), oNovaKnock,
         {FloorLevel: FloorLevel, y_base: oLink.y, Hollow: is_hollow, Facing: oLink.Facing, Struck: oLink.State == LinkState.Sword});
+}
+
+function NovaKnock_Sound(is_hollow, loud = 1) {
+    static stone = [Sound_NovaKnock1, Sound_NovaKnock2, Sound_NovaKnock3], hollow = [Sound_NovaKnock_Hollow1, Sound_NovaKnock_Hollow2, Sound_NovaKnock_Hollow3];
+    static order = [0, 1, 2, 1, 0, 2, 0, 1, 0, 2, 1, 2], next = 0;  // Never the same one twice
+    audio_play_sound((is_hollow ? hollow : stone)[order[next]], 1, false, loud * (!NovaKnock_IsFight() ? 1 : (is_hollow ? 0.7 : 0.45)));
+    next = (next + 1) mod array_length(order);
+}
+
+// For an arrow, the boomerang and the hookshot, in the step in which they have met a wall and before they turn back. True if it is hollow. Then it answers here,
+// and `own`, which one hears at every other wall, is softer
+function NovaKnock_Hits(own) {
+    static found = ds_list_create();
+    var facing = 0;
+    ds_list_clear(found);
+    var count = collision_rectangle_list(x - 4, y_base - 4, x + 4, y_base + 4, oDoor, false, true, found, false);
+    for (var i = 0; i < count && facing == 0; i++) {
+        var door = found[| i];
+        if (door.FloorLevel != FloorLevel || door.Status != DoorStatus.Secret_Closed || door.SecretType == SecretDoor.Illusion) continue;
+        switch (door.Location) {
+            case "Top": if (vy < 0) facing = UP; break;
+            case "Bottom": if (vy > 0) facing = DOWN; break;
+            case "Left": if (vx < 0) facing = LEFT; break;
+            case "Right": if (vx > 0) facing = RIGHT; break;
+        }
+    }
+    if (facing == 0 && vy < 0 && global.Level.Index == DungeonLevel.Start) {
+        var crack = collision_rectangle(x - 4, y_base - 4, x + 4, y_base + 4, oCastleWallDoor, false, true);
+        if (crack != noone && crack.Closed) facing = UP;
+    }
+    if (facing == 0) return false;
+    NovaKnock_Sound(true, 1.6);
+    audio_play_sound(own, 1, false, 0.25);
+    // As if he stood there with his sword
+    instance_create_layer(floor(x), floor(y_base), "ObjsHigher_" + GetFloorLevelString(FloorLevel), oNovaKnock,
+        {FloorLevel: FloorLevel, y_base: y_base + (facing == UP ? 17 : (facing == DOWN ? -13 : 5)), Hollow: true, Facing: facing, Struck: false});
+    return true;
 }
 
 // For the Draw event of oNovaKnock, which is the place where the blade has met the wall. Only the flat view shows this, in the HD-2D view the program lets

@@ -1,0 +1,490 @@
+# What people and things in the dungeons say. A message has three lines of about 30 letters on a page, longer texts have more pages
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.dead.she"
+msgid ""
+"...\n"
+"\n"
+"Looks like she's dead..."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.dead.he"
+msgid ""
+"...\n"
+"\n"
+"Looks like he's dead..."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.mother.1"
+msgid "I have 13 sons at home, I hope they are ok."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.mother.2"
+msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+
+#. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
+msgctxt "dungeon.prisoner.bottle.1"
+msgid "I used to live under a bridge."
+
+#. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
+msgctxt "dungeon.prisoner.bottle.2"
+msgid "Hey, I remember you, didn't I give you a bottle once?"
+
+#. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
+msgctxt "dungeon.prisoner.bottle.3"
+msgid "Ya, that was my old pee bottle, I hope you were able to make use of it."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.lawyer.1"
+msgid "Are you my lawyer? They said they would send for him. I don't think they will."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.lawyer.2"
+msgid "I've been wrongfully accused. The justice system is corrupt in Hyrule."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.hungry.1"
+msgid "They don't feed us enough here."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.hungry.2"
+msgid "I'm craving burgers and fries."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.hungry.3"
+msgid "I could use a glass of Lon-Lon milk."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.witch.1"
+msgid "They locked me up because they think I'm a witch. How absurd!"
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.witch.2"
+msgid "Just because I have a black cat and I eat toad stew doesn't mean I'm a witch."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.witch.3"
+msgid "Ok, I also own a magical broom, so I can see why they might think that."
+
+#. Somebody in a prison cell, who says one of these sentences after the other
+msgctxt "dungeon.prisoner.witch.4"
+msgid "Ok fine, I'm a witch."
+
+#. A call centre, as everybody gets such calls
+msgctxt "dungeon.prisoner.warranty"
+msgid "Hi, I've been trying to reach you about your car's extended warranty."
+
+#. The pickpocket from A Link to the Past, who bumps into Link so that his things fall on the ground
+msgctxt "dungeon.prisoner.thief.1"
+msgid "What are you looking at?!"
+
+#. The pickpocket from A Link to the Past, who bumps into Link so that his things fall on the ground
+msgctxt "dungeon.prisoner.thief.2"
+msgid "Beat it kid!"
+
+#. The pickpocket from A Link to the Past, who bumps into Link so that his things fall on the ground
+msgctxt "dungeon.prisoner.thief.3"
+msgid "If these bars weren't here, I would sooo bump into you, causing your possessions to fly all over. Then I would take them."
+
+#. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
+msgctxt "dungeon.prisoner.justin.1"
+msgid "Hi, I'm Justin, the game's creator. Nintendo put me in jail because they don't like people making games using their assets."
+
+#. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
+msgctxt "dungeon.prisoner.justin.2"
+msgid "I hid many secrets in the rebel village. I hope you will find them all."
+
+#. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
+msgctxt "dungeon.prisoner.justin.3"
+msgid "It’s dangerous to go alone, take this!"
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.1"
+msgid "The older you get, the better you were."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.2"
+msgid "Some days you are the pigeon, some days you are the statue. Today, bring an umbrella."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.3"
+msgid "A wise person never tries to get even. A wise person gets odder."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.4"
+msgid "Catch on fire with enthusiasm and people will come for miles to watch you burn."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.5"
+msgid "To truly find yourself you should play hide and seek alone."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.6"
+msgid "Two days from now, tomorrow will be yesterday."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.7"
+msgid "You will soon have an out-of-money experience."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.8"
+msgid "When working towards the solution of a problem, it always helps if you know the answer."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.9"
+msgid "Your inferiority complex is not good enough. Try harder."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.10"
+msgid "You are cleverly disguised as a responsible adult."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.11"
+msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.12"
+msgid "I see money in your future...it is not yours though."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.13"
+msgid "Hard work pays off in the future. Laziness pays off now."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.14"
+msgid "If at first you don’t succeed, skydiving is not for you."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.15"
+msgid "If you think nobody cares you are alive, try missing a couple of car payments."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.16"
+msgid "The early bird gets the worm but the second mouse gets the cheese."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.17"
+msgid "He who laughs at himself never runs out of things to laugh at."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.18"
+msgid "The easiest way to find a lost object is to buy a replacement."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.says.19"
+msgid "The wise man is the one that makes you think he is dumb."
+
+#. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+msgctxt "dungeon.fortune.one"
+msgid "Only 1 fortune allowed, good luck to you."
+
+#. Before one of the sayings
+msgctxt "dungeon.fortune.here"
+msgid "Here is your fortune:"
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.1"
+msgid "I am Error."
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.2"
+msgid "Don't look into the death star, or you will die!"
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.3"
+msgid "All your base are belong to us!"
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.4"
+msgid "You have dysentery."
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.5"
+msgid "Our princess is in another castle."
+
+#. Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+msgctxt "dungeon.games.6"
+msgid "What is a man? A miserable little pile of secrets."
+
+#. The two burglars from the film "Home Alone". Harry speaks first
+msgctxt "dungeon.bandits.1"
+msgid ""
+"Marv, you did it again didn't you?\n"
+"You left the water running.\n"
+"What's wrong with you, I told you not to do it!\n"
+"\n"
+"(Marv) Harry, it's our calling card!\n"
+"All the great ones leave their mark. We're the wet bandits!\n"
+"\n"
+"(Harry) You're sick, Marv."
+
+#. The two burglars from the film "Home Alone". Harry speaks first
+msgctxt "dungeon.bandits.2"
+msgid "What are you staring at, kid? I'll snap off your cojones and boil them in motor oil!"
+
+#. The two burglars from the film "Home Alone". Harry speaks first
+msgctxt "dungeon.bandits.3"
+msgid "Yeah kid, I'm gonna smash your face with an iron, and shove a nail through your foot!"
+
+#. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+msgctxt "dungeon.pezo.asks"
+msgid "Hello young lad, my name is Pezo, could I ask you for a favor?"
+
+#. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+msgctxt "dungeon.pezo.refused"
+msgid "Ok, thanks anyways, goodbye my friend."
+
+#. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+msgctxt "dungeon.pezo.tells"
+msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
+
+#. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+msgctxt "dungeon.pezo.gives"
+msgid "Thank you! Here is the *letter*. You will find the rebel village through the catacombs and below the sewers. Stay safe and farewell!"
+
+#. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+msgctxt "dungeon.pezo.waits"
+msgid "Please deliver my *letter* to my friend. You will find her in the rebel village. Thank you."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.1"
+msgid "My body below, rests cold and still, and some day too, yours surely will."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.2"
+msgid ""
+"Death is a debt to nature due,\n"
+"which I have paid...\n"
+"and now must you!"
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.3"
+msgid "Weep not for me, for soon I will be back for thee."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.4"
+msgid "If this stone you stop to read, the corpse below on you will feed."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.5"
+msgid "As you are, I once was. As I am, you will be."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.6"
+msgid "I'm watching you."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.7"
+msgid "I see dead people."
+
+#. On gravestones in the catacombs
+msgctxt "dungeon.grave.8"
+msgid "I know what you did."
+
+#. Two halves of a stone that fit together, as in The Minish Cap
+msgctxt "dungeon.kinstone.sign"
+msgid "Bring me the other half of this *kinstone* piece and I shall grant you a reward."
+
+#. Two halves of a stone that fit together, as in The Minish Cap
+msgctxt "dungeon.kinstone.match"
+msgid "Match found! Fuse *kinstone*?"
+
+#. Two halves of a stone that fit together, as in The Minish Cap
+msgctxt "dungeon.kinstone.no_match"
+msgid "No matching *kinstones* found."
+
+#. A machine that fills magic rods
+msgctxt "dungeon.charger.sign"
+msgid "Place a rod into the slot to charge it from your magic meter."
+
+#. A machine that fills magic rods
+msgctxt "dungeon.charger.full"
+msgid "Maximum charge reached!"
+
+#. A machine that fills magic rods
+msgctxt "dungeon.charger.no_magic"
+msgid "Not enough magic to add a charge!"
+
+#. The body of an explorer, which Link can search
+msgctxt "dungeon.explorer.search"
+msgid "Looks like a dead explorer! Search his body for loot?"
+
+#. The body of an explorer, which Link can search
+msgctxt "dungeon.explorer.nothing"
+msgid "Nothing was found."
+
+#. A fairy in a fountain
+msgctxt "dungeon.fairy.heals"
+msgid "I will soothe your wounds and comfort your weariness...Close your eyes and relax..."
+
+#. Link's wish, when he has thrown the wishing stone into the pond
+msgctxt "dungeon.fairy_queen.wish"
+msgid "I wish for some new items."
+
+#. The great fairy, before she gives two things to Link
+msgctxt "dungeon.fairy_queen.grants"
+msgid ""
+"Young traveller, you have risked your life to bring me that stone, your wish is now granted.\n"
+"May these help you along your path."
+
+#. A Zora, to whom Link has thrown two gems into the pond
+msgctxt "dungeon.zora.thanks"
+msgid ""
+"Thank you for the *gems*.\n"
+"Here's an item."
+
+#. The wizard Agahnim, the last enemy
+msgctxt "dungeon.agahnim.greets"
+msgid "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
+
+#. The wizard Agahnim, the last enemy
+msgctxt "dungeon.agahnim.fights"
+msgid "Now, prepare to meet your demise!"
+
+#. The wizard Agahnim, the last enemy
+msgctxt "dungeon.agahnim.beaten"
+msgid "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
+
+#. Should never be seen
+msgctxt "dungeon.wrong"
+msgid "Something went wrong, report bug to dev: code 1"
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.hearts"
+msgid ""
+"Hi, I'm feeling weak, can you\n"
+"spare me 3/4 of your health?\n"
+"I'll give you all of my rupees\n"
+"in exchange."
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.hearts.short"
+msgid "Hi, I'm looking to buy health from someone. Looks like you don't have enough to spare. Come back when you have more."
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.magic"
+msgid ""
+"Hi, I'm feeling weak, can you\n"
+"spare me all of your magic?\n"
+"I'll give you all of my rupees\n"
+"in exchange."
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.magic.short"
+msgid "Hi, I'm looking to buy magic from someone. Looks like you don't have enough to spare. Come back when you have more."
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.thanks"
+msgid "Haha, thanks sucker!"
+
+#. A strange man who buys Link's hearts or his magic
+msgctxt "dungeon.stranger.refused"
+msgid "Fine, beat it kid"
+
+#. A man who asks for food
+msgctxt "dungeon.hungry_man.asks"
+msgid "I'm very hungry and weak, will you spare me some of your food?"
+
+#. A man who asks for food
+msgctxt "dungeon.hungry_man.waits"
+msgid "I'm very hungry and weak. Please bring me some food if you find any."
+
+#. A man who asks for food
+msgctxt "dungeon.hungry_man.thanks"
+msgid "Thank you kind traveller! Here is some money."
+
+#. A man who asks for food
+msgctxt "dungeon.hungry_man.refused"
+msgid "Very well, hopefully I will survive the night."
+
+#. A man who asks for food
+msgctxt "dungeon.hungry_man.full"
+msgid "I am full now, thank you for your generosity."
+
+#. Before the castle, if there is no bomb left to open its wall
+msgctxt "dungeon.no_bombs"
+msgid "What!? You ran out of *bombs*? Your one job was to get into the castle using all these free *bombs*. If you couldn't figure that out, how will you defeat Agahnim? Well I guess you're stuck now, start a new game and try again Einstein."
+
+#. On a sign
+msgctxt "dungeon.sign.gem_pond"
+msgid "-Zora's Gem Pond-^Throw in *2 gems* to receive an item. No refunds!"
+
+#. On a sign
+msgctxt "dungeon.sign.wish_pond"
+msgid "-Wishing Pond-^Throw in a *wishing stone* and make a wish."
+
+#. On a sign
+msgctxt "dungeon.sign.moldorm"
+msgid ""
+"-BEWARE-\n"
+"Moldorm's Lair->\n"
+"Turn back now!"
+
+#. The numbers are a riddle of the original game and stay as they are
+msgctxt "dungeon.sign.treasure_map"
+msgid ""
+"-Treasure Map-\n"
+"10, 7, 9, 5, 3,\n"
+"3, 4, 1, 8, 12"
+
+#. A miner whom nobody understands. These words mean nothing in English either
+msgctxt "dungeon.miner.1"
+msgid "Gib Gub Blib"
+
+#. A miner whom nobody understands. These words mean nothing in English either
+msgctxt "dungeon.miner.2"
+msgid "Gluck Buck Gorp"
+
+#. A miner whom nobody understands. These words mean nothing in English either
+msgctxt "dungeon.miner.3"
+msgid "Minga minga mac oh ho!"
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.1"
+msgid "Ribbit, ribbit...hello young traveller, I can give you some tips if you need some."
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.2"
+msgid "You can light up *torches* by walking up to them and pressing {the @Action}."
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.3"
+msgid "You can run by holding {the @Action} while moving."
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.4"
+msgid "Lighting certain *torches* may help you progress."
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.5"
+msgid "Some walls are not what they seem."
+
+#. A frog in the first dungeon, who explains the game
+msgctxt "dungeon.frog.6"
+msgid "What, you want more? The rest is for you to find out, ribbit."
+
+#. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+msgctxt "dungeon.turtles.mic.1"
+msgid "Cowabunga dude! Where did you come from?"
+
+#. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+msgctxt "dungeon.turtles.mic.2"
+msgid "Were you expecting maybe the Addams Family?"
+
+#. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+msgctxt "dungeon.turtles.mic.3"
+msgid "My favourite pizza flavors are marshmallow anchovy, or chocolate fudge garlic!"
+
+#. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+msgctxt "dungeon.turtles.don"
+msgid "This is my new mutagen phase-disruptor. It aligns our cells to fix any cross-over phase issues when travelling to Dimension-X. It still has a few kinks, but it's looking promising."
+
+#. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+msgctxt "dungeon.turtles.game"
+msgid "Damn! I can't get past this level in Double Dragon!"

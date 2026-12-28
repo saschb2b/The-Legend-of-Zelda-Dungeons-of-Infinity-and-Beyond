@@ -1,6 +1,6 @@
-global.MenuFont = font_add_sprite(sFont_Green, ord(" "), true, 0);
-global.MenuFont_Innactive = font_add_sprite(sFont_Grey, ord(" "), true, 0);
-global.MenuFont_Innactive2 = font_add_sprite(sFont_Black, ord(" "), true, 0);
+global.MenuFont = font_add_letters(sFont_Green, 0);
+global.MenuFont_Innactive = font_add_letters(sFont_Grey, 0);
+global.MenuFont_Innactive2 = font_add_letters(sFont_Black, 0);
 
 function Menu_StartGame(){
 	audio_stop_all();

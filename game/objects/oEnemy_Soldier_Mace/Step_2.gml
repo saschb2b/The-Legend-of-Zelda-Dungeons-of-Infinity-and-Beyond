@@ -1,4 +1,4 @@
-if(instance_exists(WeaponInst)){
+if(instance_exists(WeaponInst) || NovaParty_IsOn()){ //with a friend next door it is in his room while it is over the border, and comes back
 
 	switch(Dir){
 		case UP:

@@ -44,19 +44,21 @@ function NovaLantern_Step() {
         LanternWas = undefined;
         return;
     }
-    var was = LanternWas, now = {x: x, y: y, across: 0, down: 0, side: Facing, doing: State, lights: instance_exists(oLampFlame)};
+    var side = NovaThird_Seen(Facing);  // as he is drawn
+    var was = LanternWas, now = {x: x, y: y, across: 0, down: 0, side: side, doing: State, lights: instance_exists(oLampFlame)};
     LanternWas = now;
     if (was == undefined) return;
-    var out = NovaLantern_Out(Facing), kick = 0;
+    var out = NovaLantern_Out(side), kick = 0;
     if (abs(x - was.x) < 8 && abs(y - was.y) < 8) {  // else he was put somewhere else
-        now.across = lerp(was.across, x - was.x, 0.5);  // He goes by whole pixels, not by the same number in every step
-        now.down = lerp(was.down, y - was.y, 0.5);
+        var went = NovaThird_SeenWay(x - was.x, y - was.y);
+        now.across = lerp(was.across, went[0], 0.5);  // He goes by whole pixels, not by the same number in every step
+        now.down = lerp(was.down, went[1], 0.5);
         kick = (was.across - now.across) * 0.42 + abs(was.down - now.down) * 0.37 * out;
     }
-    if (Facing != was.side) kick += 0.55 * out;
+    if (side != was.side) kick += 0.55 * out;
     if (State != was.doing && NovaLantern_IsSudden(State)) kick += 0.6 * out;
     if (State == LinkState.SwordSpin) kick += 0.17 * out;
-    if (now.lights && !was.lights) kick += 0.6 * (Facing == LEFT ? -1 : (Facing == RIGHT ? 1 : -out));  // towards the torch, over to which a flame jumps
+    if (now.lights && !was.lights) kick += 0.6 * (side == LEFT ? -1 : (side == RIGHT ? 1 : -out));  // towards the torch, over to which a flame jumps
     LanternSpeed = (LanternSpeed + kick - LanternSwing * 0.07) * 0.945;
     LanternSwing = clamp(LanternSwing + LanternSpeed, -2.4, 2.4);
 }
@@ -140,7 +142,7 @@ function NovaLantern_Draw(is_first, doing = State, side = Facing, picture = floo
     else if (walks && ItemHolding != noone) doing = NovaLanternCarries;
     var hip = hips[doing], low = hip[side == UP ? 0 : (side == DOWN ? 1 : 2)], ahead = hip[3], narrow = hip[4];
     var pictures = array_length(low), high = low[picture % pictures];
-    var across = beside[side], down = high - 5, swing = round(LanternSwing);
+    var across = beside[side], down = high - 5, swing = clamp(round(LanternSwing) + NovaDraught_Lantern(), -2, 2);
     if (InWater) down -= 2;
     if (side == DOWN) {
         // Behind him, where his hip holds its lower end a pixel further out: so far that the lower side of his arm leaves its light free (Figures::draw_card).

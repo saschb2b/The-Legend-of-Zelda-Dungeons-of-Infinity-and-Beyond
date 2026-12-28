@@ -53,7 +53,7 @@ function NovaClaw_Close() {
 // A function of oRender, which keeps `Claw`
 function NovaClaw_DrawWindow(layout) {
     var playing = noone;
-    with (oClawMachine) if (State != ClawMachineState.Reset) playing = id;
+    with (oClawMachine) if (State != ClawMachineState.Reset && NovaPartyScene_IsMine(id)) playing = id;
     if (playing != noone) Claw.machine = playing;
     var part = NovaUI_Move(Claw.motion, playing != noone, 8);
     if (part <= 0 || !instance_exists(Claw.machine)) return;
@@ -187,11 +187,12 @@ function NovaArcade_Prompts(layout) {
     if (NovaHD_On() && global.ArcadeVP_Show) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back, "item", "menu_access"]); // neither bag nor status there
     var prompts = [];
     with (oClawMachine) {
-        if (State == ClawMachineState.Reset) continue;
-        if (State == ClawMachineState.MoveClaw && ClawX > 6) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, "GRAB");
-        NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
+        if (State == ClawMachineState.Reset || !NovaPartyScene_IsMine(id)) continue;
+        if (State == ClawMachineState.MoveClaw && ClawX > 6) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, Say("arcade.do.grab"));
+        NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
     }
-    with (oArcades) NovaArcade_AddPrompts(prompts);
+    with (oArcades) if (NovaPartyScene_DrawsGame()) NovaArcade_AddPrompts(prompts);
+    NovaFair_AddPrompts(prompts);
     if (array_length(prompts) == 0) return;
     if (NovaHD_On()) NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
     else NovaHint_DrawFlat(prompts, layout);
@@ -207,27 +208,27 @@ function NovaArcade_AddPrompts(prompts) {
         case oArcade_Mothula:
         case oArcade_Poker:
             if (rests && GameReady) {
-                NovaArcade_AddPrompt(prompts, "item", "BET");
-                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Poker ? "DEAL" : "SPIN");
+                NovaArcade_AddPrompt(prompts, "item", Say("arcade.do.bet"));
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Poker ? Say("arcade.do.deal") : Say("arcade.do.spin"));
             }
             if (object_index == oArcade_Poker && plays && GameState == PokerState.Hold) {
-                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, "HOLD");
-                if (GameReady) NovaArcade_AddPrompt(prompts, "item", "DRAW");
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, Say("arcade.do.hold"));
+                if (GameReady) NovaArcade_AddPrompt(prompts, "item", Say("arcade.do.draw"));
             }
             break;
 
         case oArcade_Pitfall:
         case oArcade_Zerberk:
             if (plays) {
-                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Pitfall ? "JUMP" : "SHOOT");
-                NovaArcade_AddPrompt(prompts, "menu_access", "QUIT");
-            } else if (rests) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == ArcadeState.GameOver ? "AGAIN" : (Credits > 0 ? "START" : "INSERT"));
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, object_index == oArcade_Pitfall ? Say("arcade.do.jump") : Say("arcade.do.shoot"));
+                NovaArcade_AddPrompt(prompts, "menu_access", Say("arcade.do.quit"));
+            } else if (rests) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == ArcadeState.GameOver ? Say("arcade.do.again") : (Credits > 0 ? Say("arcade.do.start") : Say("arcade.do.insert")));
             if (object_index == oArcade_Zerberk) with (oZerberk_MiniArcade_Game) { // the little machine in one of its rooms
-                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == MiniArcadeState.Start ? "SHOOT" : (State == MiniArcadeState.GameOver ? "AGAIN" : "START"));
-                if (State == MiniArcadeState.Start) NovaArcade_AddPrompt(prompts, "menu_access", "QUIT");
-                else NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
+                NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, State == MiniArcadeState.Start ? Say("arcade.do.shoot") : (State == MiniArcadeState.GameOver ? Say("arcade.do.again") : Say("arcade.do.start")));
+                if (State == MiniArcadeState.Start) NovaArcade_AddPrompt(prompts, "menu_access", Say("arcade.do.quit"));
+                else NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
             }
             break;
     }
-    if (rests || (plays && object_index == oArcade_Mothula)) NovaArcade_AddPrompt(prompts, NovaVerb_Back, "LEAVE");
+    if (rests || (plays && object_index == oArcade_Mothula)) NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
 }

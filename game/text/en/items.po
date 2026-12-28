@@ -1,0 +1,1608 @@
+# Things that Link finds, buys and carries. Their names stand in the bag, in shops and in the message about a find
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.arrows.info"
+msgid "Use with a *bow* to shoot enemies."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.gem_bag.info"
+msgid "A separate bag to hold your *gems* and *kinstones*."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.food_bag.info"
+msgid "A separate bag to hold 3 food items."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant_bag.info"
+msgid "A separate bag to hold 3 pendants."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.bag_slot.info"
+msgid "Unlocks an extra *inventory slot*."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.boomerang.info"
+msgid "Stuns enemies, kills small ones, shoots in 8 directions."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.bombs.info"
+msgid "Blow stuff up!"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.bow.normal.info"
+msgid "Shoots *arrows*."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.bow.spread.info"
+msgid "Shoots 3 *arrows* at the cost of 1 arrow."
+
+msgctxt "items.bow.normal"
+msgid "Bow"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.bow.normal.got"
+msgid "a *Bow*"
+
+msgctxt "items.bow.spread"
+msgid "Spread Bow"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.bow.spread.got"
+msgid "a *Spread Bow*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.hookshot.info"
+msgid "Stuns enemies, kills small ones, can pick up items."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.map.info"
+msgid "Reveals all unexplored rooms on the dungeon map."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.compass.info"
+msgid "Reveals doors and important locations on the dungeon map."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.blue.info"
+msgid "15% off any shop item. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.silver.info"
+msgid "30% off any shop item. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.gold.info"
+msgid "50% off any shop item. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.green.info"
+msgid "Good for 1 free magic refill item at any shop. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.red.info"
+msgid "Good for 1 free health item at any shop. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.coupon.pink.info"
+msgid "Good for 1 free *treasure chest* at any shop. Equip to apply."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.ring.health.info"
+msgid "Converts magic from your magic meter into hearts."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.ring.rupees.info"
+msgid "Converts magic from your magic meter into rupees."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.ring.bombs.info"
+msgid "Converts magic from your magic meter into *bombs*."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.ring.arrows.info"
+msgid "Converts magic from your magic meter into *arrows*."
+
+msgctxt "items.ring.health"
+msgid "Ring of Health"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.ring.health.got"
+msgid "a Ring of Health"
+
+msgctxt "items.ring.rupees"
+msgid "Ring of Rupees"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.ring.rupees.got"
+msgid "a Ring of Rupees"
+
+msgctxt "items.ring.bombs"
+msgid "Ring of Bombs"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.ring.bombs.got"
+msgid "a Ring of *Bombs*"
+
+msgctxt "items.ring.arrows"
+msgid "Ring of Arrows"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.ring.arrows.got"
+msgid "a Ring of *Arrows*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.stone.info"
+msgid "Shoot a beam that turns enemies into stone. Needs to be charged."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.ice.info"
+msgid "Shoot a beam that turns enemies into ice. Needs to be charged."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.fire.info"
+msgid "Shoot a beam that ignites enemies on fire. Needs to be charged."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.bomb.info"
+msgid "Shoot a beam that turns enemies into ignited *bombs*. Needs to be charged."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.heart.info"
+msgid "Shoot a beam that turns enemies into hearts. Needs to be charged."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.rod.wealth.info"
+msgid "Shoot a beam that turns enemies into rupees. Needs to be charged."
+
+msgctxt "items.rod.stone"
+msgid "Rod of Stone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.stone.got"
+msgid "a Rod of Stone"
+
+msgctxt "items.rod.ice"
+msgid "Rod of Ice"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.ice.got"
+msgid "a Rod of Ice"
+
+msgctxt "items.rod.fire"
+msgid "Rod of Fire"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.fire.got"
+msgid "a Rod of Fire"
+
+msgctxt "items.rod.bomb"
+msgid "Rod of Bombs"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.bomb.got"
+msgid "a Rod of *Bombs*"
+
+msgctxt "items.rod.heart"
+msgid "Rod of Hearts"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.heart.got"
+msgid "a Rod of Hearts"
+
+msgctxt "items.rod.wealth"
+msgid "Rod of Wealth"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.rod.wealth.got"
+msgid "a Rod of Wealth"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.cape.info"
+msgid "You are invisible when you wear it. Uses magic."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.gem.info"
+msgid "Find one of Zora's ponds to trade *gems* for items."
+
+msgctxt "items.gem.quartz"
+msgid "Quartz Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.quartz.got"
+msgid "a Quartz Gemstone"
+
+msgctxt "items.gem.topaz"
+msgid "Topaz Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.topaz.got"
+msgid "a Topaz Gemstone"
+
+msgctxt "items.gem.turquoise"
+msgid "Turquoise Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.turquoise.got"
+msgid "a Turquoise Gemstone"
+
+msgctxt "items.gem.citrine"
+msgid "Citrine Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.citrine.got"
+msgid "a Citrine Gemstone"
+
+msgctxt "items.gem.amethyst"
+msgid "Amethyst Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.amethyst.got"
+msgid "an Amethyst Gemstone"
+
+msgctxt "items.gem.jade"
+msgid "Jade Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.jade.got"
+msgid "a Jade Gemstone"
+
+msgctxt "items.gem.diamond"
+msgid "Diamond Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.diamond.got"
+msgid "a Diamond Gemstone"
+
+msgctxt "items.gem.ruby"
+msgid "Ruby Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.ruby.got"
+msgid "a Ruby Gemstone"
+
+msgctxt "items.gem.sapphire"
+msgid "Sapphire Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.sapphire.got"
+msgid "a Sapphire Gemstone"
+
+msgctxt "items.gem.opal"
+msgid "Opal Gemstone"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem.opal.got"
+msgid "an Opal Gemstone"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.magic.large.info"
+msgid "Fills up 50% of your magic meter."
+
+msgctxt "items.magic.small"
+msgid "Small Magic Refill"
+
+msgctxt "items.magic.large"
+msgid "Large Magic Refill"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.magic.large.got"
+msgid "a Large Magic Refill"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.heart_container.info"
+msgid "Increases your max health by 1."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.treasure.info"
+msgid "Contains a random item inside. Could be good, could be bad. Take a risk and find out."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.key.info"
+msgid "*Spare key* to unlock a door."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.master_key.info"
+msgid "Unlocks all regular locked doors."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.moon_pearl.info"
+msgid "Colored gates will automatically lower when you walk up to them. No need to activate the crystal switches."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.gloves.leather.info"
+msgid "+1 Defense"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.gloves.power.info"
+msgid "+1 Attack, +1 Defense"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.gloves.super.info"
+msgid "+2 Attack, +1 Defense"
+
+msgctxt "items.gloves.leather"
+msgid "Leather Gloves"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gloves.leather.got"
+msgid "*Leather Gloves*"
+
+msgctxt "items.gloves.power"
+msgid "Power Gloves"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gloves.power.got"
+msgid "*Power Gloves*"
+
+msgctxt "items.gloves.super"
+msgid "Super-Duper Gloves"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gloves.super.got"
+msgid "Super-Duper Gloves"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.kinstone.info"
+msgid "Find the other half of this *kinstone* and fuse them together."
+
+msgctxt "items.kinstone.green"
+msgid "Green Kinstone Piece"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.kinstone.green.got"
+msgid "a Green *Kinstone* Piece"
+
+msgctxt "items.kinstone.blue"
+msgid "Blue Kinstone Piece"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.kinstone.blue.got"
+msgid "a Blue *Kinstone* Piece"
+
+msgctxt "items.kinstone.red"
+msgid "Red Kinstone Piece"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.kinstone.red.got"
+msgid "a Red *Kinstone* Piece"
+
+msgctxt "items.kinstone.gold"
+msgid "Gold Kinstone Piece"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.kinstone.gold.got"
+msgid "a Gold *Kinstone* Piece"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.letter.info"
+msgid "Deliver this to his friend who lives in the rebel village."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.wish_stone.info"
+msgid "Throw this stone into a wishing pond and make a wish."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.lamp.candle.info"
+msgid "Helps you see in the dark. Lights *torches* with {the @action}."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.lamp.oil.info"
+msgid "Shines brighter than the candle."
+
+msgctxt "items.lamp.candle"
+msgid "Candle"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.lamp.candle.got"
+msgid "a Candle"
+
+msgctxt "items.lamp.oil"
+msgid "Oil Lamp"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.lamp.oil.got"
+msgid "an *Oil Lamp*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.orb.fire.info"
+msgid "Break to unleash a fire storm."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.orb.ice.info"
+msgid "Break to unleash an ice storm."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.orb.fairy.info"
+msgid "Break to reveal 1 or more fairies inside."
+
+msgctxt "items.orb.fire"
+msgid "Fire Orb"
+msgid_plural "Fire Orbs"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.orb.fire.got"
+msgid "a Fire Orb"
+msgid_plural "some Fire Orbs"
+
+msgctxt "items.orb.ice"
+msgid "Ice Orb"
+msgid_plural "Ice Orbs"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.orb.ice.got"
+msgid "an Ice Orb"
+msgid_plural "some Ice Orbs"
+
+msgctxt "items.orb.fairy"
+msgid "Fairy Orb"
+msgid_plural "Fairy Orbs"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.orb.fairy.got"
+msgid "a Fairy Orb"
+msgid_plural "some Fairy Orbs"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.health.info"
+msgid "+25% bonus for items that replenish your health."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.magic.info"
+msgid "Items that use magic will use 25% less."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.protection.info"
+msgid "Protects you against floor spikes and explosion blasts."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.secrets.info"
+msgid "You will be alerted when a hidden door is in the room."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.direction.info"
+msgid "Gives you a permanent map and *compass*, revealing all dungeon rooms and special locations."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.immunity.info"
+msgid "Blocks all curses."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.revival.info"
+msgid "You will be revived if you die. You will lose this pendant afterwards."
+
+msgctxt "items.pendant.health"
+msgid "Pendant of Health"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.health.got"
+msgid "a Pendant of Health"
+
+msgctxt "items.pendant.magic"
+msgid "Pendant of Magic"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.magic.got"
+msgid "a Pendant of Magic"
+
+msgctxt "items.pendant.protection"
+msgid "Pendant of Protection"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.protection.got"
+msgid "a Pendant of Protection"
+
+msgctxt "items.pendant.revival"
+msgid "Pendant of Revival"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.revival.got"
+msgid "a Pendant of Revival"
+
+msgctxt "items.pendant.direction"
+msgid "Pendant of Direction"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.direction.got"
+msgid "a Pendant of Direction"
+
+msgctxt "items.pendant.secrets"
+msgid "Pendant of Secrets"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.secrets.got"
+msgid "a Pendant of Secrets"
+
+msgctxt "items.pendant.immunity"
+msgid "Pendant of Immunity"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.immunity.got"
+msgid "a *Pendant of Immunity*"
+
+msgctxt "items.pendant.wealth"
+msgid "Pendant of Wealth"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant.wealth.got"
+msgid "a Pendant of Wealth"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.pendant.wealth.info"
+msgid "+{number}% bonus added to all collected rupees."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.potion.health.info"
+msgid "Restores all your health."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.potion.magic.info"
+msgid "Restores all your magic."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.potion.health_magic.info"
+msgid "Restores all your health and magic."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.potion.antidote.info"
+msgid "Cancels the effect of curses."
+
+msgctxt "items.potion.health"
+msgid "Health Potion"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.potion.health.got"
+msgid "a Health Potion"
+
+msgctxt "items.potion.magic"
+msgid "Magic Potion"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.potion.magic.got"
+msgid "a Magic Potion"
+
+msgctxt "items.potion.health_magic"
+msgid "Health & Magic Potion"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.potion.health_magic.got"
+msgid "a Health & Magic Potion"
+
+msgctxt "items.potion.antidote"
+msgid "Antidote Potion"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.potion.antidote.got"
+msgid "an Antidote Potion"
+
+msgctxt "items.potion.milk"
+msgid "Lon Lon Milk"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.potion.milk.got"
+msgid "some Lon Lon Milk"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.potion.milk.info"
+msgid "Restores {count} heart."
+msgid_plural "Restores {count} hearts."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.book.info"
+msgid "Probably belongs to the library."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.mirror.info"
+msgid "Someone is probably looking for this."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.mushroom.info"
+msgid "Sweet and magical smelling."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.powder.info"
+msgid "Sprinkle it on things, who knows what might happen. Uses magic."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.medallion.info"
+msgid "Wreak havoc! Uses magic."
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.treasure_key.info"
+msgid "*Key* to the King's treasure room!"
+
+#. Only for a thing that the game does not know. Nobody should ever see it
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.unknown.info"
+msgid "No Info Available"
+
+msgctxt "items.arrow_quiver"
+msgid "Arrow Quiver"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.arrow_quiver.got"
+msgid "an *Arrow Quiver*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.arrow_quiver.info"
+msgid "Increases your arrow capacity to {number}. *Arrows* no longer take up an *inventory slot*."
+
+msgctxt "items.arrows"
+msgid "Arrows"
+
+msgctxt "items.bag_slot"
+msgid "Extra Inventory Slot"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.bag_slot.got"
+msgid "an Extra *Inventory Slot*"
+
+msgctxt "items.bomb_bag"
+msgid "Bomb Bag"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.bomb_bag.got"
+msgid "a *Bomb Bag*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.bomb_bag.info"
+msgid "Increases your bomb capacity to {number}. *Bombs* no longer take up an *inventory slot*."
+
+msgctxt "items.gem_bag"
+msgid "Treasure Bag"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.gem_bag.got"
+msgid "a Treasure Bag"
+
+msgctxt "items.food_bag"
+msgid "Food Bag"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food_bag.got"
+msgid "a *Food Bag*"
+
+msgctxt "items.pendant_bag"
+msgid "Pendant Bag"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pendant_bag.got"
+msgid "a *Pendant Bag*"
+
+msgctxt "items.bombs"
+msgid "Bombs"
+
+msgctxt "items.boomerang"
+msgid "Boomerang"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.boomerang.got"
+msgid "a *Boomerang*"
+
+msgctxt "items.cape"
+msgid "Magic Cape"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.cape.got"
+msgid "a *Magic Cape*"
+
+msgctxt "items.compass"
+msgid "Compass"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.compass.got"
+msgid "a *Compass*"
+
+msgctxt "items.coupon"
+msgid "Coupon"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.coupon.got"
+msgid "a *Coupon*"
+
+msgctxt "items.heart_container"
+msgid "Heart Container"
+
+msgctxt "items.hookshot"
+msgid "Hookshot"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.hookshot.got"
+msgid "a *Hookshot*"
+
+msgctxt "items.key"
+msgid "Spare Key"
+
+msgctxt "items.master_key"
+msgid "Master Key"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.master_key.got"
+msgid "the *Master Key*"
+
+msgctxt "items.map"
+msgid "Map"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.map.got"
+msgid "a Map"
+
+msgctxt "items.moon_pearl"
+msgid "Moon Pearl"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.moon_pearl.got"
+msgid "the *Moon Pearl*"
+
+msgctxt "items.treasure"
+msgid "Treasure Chest"
+
+msgctxt "items.book"
+msgid "The All-Donut Diet Book"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.book.got"
+msgid "The All-Donut *Diet Book*"
+
+msgctxt "items.mirror"
+msgid "Mirror"
+
+msgctxt "items.mushroom"
+msgid "Mushroom"
+
+msgctxt "items.powder"
+msgid "Magic Powder"
+
+msgctxt "items.medallion"
+msgid "Bombos Medallion"
+
+msgctxt "items.treasure_key"
+msgid "Treasure Room Key"
+
+msgctxt "items.letter"
+msgid "Pezo's Letter"
+
+msgctxt "items.wish_stone"
+msgid "Wishing Stone"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cherries"
+msgid "Cherries"
+msgid_plural "Cherries"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cherries.got"
+msgid "some Cherries"
+msgid_plural "some Cherries"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.blueberries"
+msgid "Blueberries"
+msgid_plural "Blueberries"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.blueberries.got"
+msgid "some Blueberries"
+msgid_plural "some Blueberries"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.strawberry"
+msgid "Strawberry"
+msgid_plural "Strawberries"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.strawberry.got"
+msgid "a Strawberry"
+msgid_plural "some Strawberries"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.kiwi"
+msgid "Kiwi"
+msgid_plural "Kiwis"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.kiwi.got"
+msgid "a Kiwi"
+msgid_plural "some Kiwis"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.candy"
+msgid "Candy"
+msgid_plural "Candies"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.candy.got"
+msgid "some Candy"
+msgid_plural "some Candies"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.lollypop"
+msgid "Lollypop"
+msgid_plural "Lollypops"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.lollypop.got"
+msgid "a Lollypop"
+msgid_plural "some Lollypops"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.mushroom"
+msgid "Mushroom"
+msgid_plural "Mushrooms"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.mushroom.got"
+msgid "a *Mushroom*"
+msgid_plural "some Mushrooms"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.apple"
+msgid "Apple"
+msgid_plural "Apples"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.apple.got"
+msgid "an Apple"
+msgid_plural "some Apples"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.orange"
+msgid "Orange"
+msgid_plural "Oranges"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.orange.got"
+msgid "an Orange"
+msgid_plural "some Oranges"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.pear"
+msgid "Pear"
+msgid_plural "Pears"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.pear.got"
+msgid "a Pear"
+msgid_plural "some Pears"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.banana"
+msgid "Banana"
+msgid_plural "Bananas"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.banana.got"
+msgid "a Banana"
+msgid_plural "some Bananas"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.carrot"
+msgid "Carrot"
+msgid_plural "Carrots"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.carrot.got"
+msgid "a Carrot"
+msgid_plural "some Carrots"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.potato"
+msgid "Potato"
+msgid_plural "Potatoes"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.potato.got"
+msgid "a Potato"
+msgid_plural "some Potatoes"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.avocado"
+msgid "Avocado"
+msgid_plural "Avocados"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.avocado.got"
+msgid "an Avocado"
+msgid_plural "some Avocados"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.corn"
+msgid "Corn"
+msgid_plural "Corns"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.corn.got"
+msgid "some Corn"
+msgid_plural "some Corns"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.watermelon"
+msgid "Watermelon"
+msgid_plural "Watermelons"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.watermelon.got"
+msgid "a Watermelon"
+msgid_plural "some Watermelons"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.bananas"
+msgid "Bananas"
+msgid_plural "Bananas"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.bananas.got"
+msgid "some Bananas"
+msgid_plural "some Bananas"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.nuts"
+msgid "Nuts"
+msgid_plural "Nuts"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.nuts.got"
+msgid "some Nuts"
+msgid_plural "some Nuts"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.egg"
+msgid "Egg"
+msgid_plural "Eggs"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.egg.got"
+msgid "an Egg"
+msgid_plural "some Eggs"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cookie"
+msgid "Cookie"
+msgid_plural "Cookies"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cookie.got"
+msgid "a Cookie"
+msgid_plural "some Cookies"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.milk"
+msgid "Milk"
+msgid_plural "Milks"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.milk.got"
+msgid "some Milk"
+msgid_plural "some Milks"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.chocolate_milk"
+msgid "Chocolate Milk"
+msgid_plural "Chocolate Milks"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.chocolate_milk.got"
+msgid "some Chocolate Milk"
+msgid_plural "some Chocolate Milks"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.muffin"
+msgid "Muffin"
+msgid_plural "Muffins"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.muffin.got"
+msgid "a Muffin"
+msgid_plural "some Muffins"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.croissant"
+msgid "Croissant"
+msgid_plural "Croissants"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.croissant.got"
+msgid "a Croissant"
+msgid_plural "some Croissants"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cheese"
+msgid "Cheese"
+msgid_plural "Cheeses"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cheese.got"
+msgid "some Cheese"
+msgid_plural "some Cheeses"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.drumstick"
+msgid "Drumstick"
+msgid_plural "Drumsticks"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.drumstick.got"
+msgid "a Drumstick"
+msgid_plural "some Drumsticks"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.donut_pink"
+msgid "Pink Donut"
+msgid_plural "Pink Donuts"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.donut_pink.got"
+msgid "a Pink Donut"
+msgid_plural "some Pink Donuts"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.donut_brown"
+msgid "Chocolate Donut"
+msgid_plural "Chocolate Donuts"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.donut_brown.got"
+msgid "a Chocolate Donut"
+msgid_plural "some Chocolate Donuts"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.popsicle"
+msgid "Popsicle"
+msgid_plural "Popsicles"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.popsicle.got"
+msgid "a Popsicle"
+msgid_plural "some Popsicles"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.ice_cream_bar"
+msgid "Ice Cream Bar"
+msgid_plural "Ice Cream Bars"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.ice_cream_bar.got"
+msgid "an Ice Cream Bar"
+msgid_plural "some Ice Cream Bars"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.energy_bar"
+msgid "Energy Bar"
+msgid_plural "Energy Bars"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.energy_bar.got"
+msgid "an Energy Bar"
+msgid_plural "some Energy Bars"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.lemon_tart"
+msgid "Lemon Tart"
+msgid_plural "Lemon Tarts"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.lemon_tart.got"
+msgid "a Lemon Tart"
+msgid_plural "some Lemon Tarts"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cake_slice_pink"
+msgid "Strawberry Cake Slice"
+msgid_plural "Strawberry Cake Slices"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cake_slice_pink.got"
+msgid "a Strawberry Cake Slice"
+msgid_plural "some Strawberry Cake Slices"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cake_slice_brown"
+msgid "Chocolate Cake Slice"
+msgid_plural "Chocolate Cake Slices"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cake_slice_brown.got"
+msgid "a Chocolate Cake Slice"
+msgid_plural "some Chocolate Cake Slices"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.bacon_eggs"
+msgid "Bacon & Eggs"
+msgid_plural "Bacon & Eggs"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.bacon_eggs.got"
+msgid "some Bacon & Eggs"
+msgid_plural "some Bacon & Eggs"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.sushi"
+msgid "Sushi"
+msgid_plural "Sushi"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.sushi.got"
+msgid "some Sushi"
+msgid_plural "some Sushi"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.fish"
+msgid "Fish"
+msgid_plural "Fish"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.fish.got"
+msgid "a Fish"
+msgid_plural "some Fish"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.sandwich"
+msgid "Sandwich"
+msgid_plural "Sandwiches"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.sandwich.got"
+msgid "a Sandwich"
+msgid_plural "some Sandwiches"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.broth"
+msgid "Broth"
+msgid_plural "Broths"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.broth.got"
+msgid "some Broth"
+msgid_plural "some Broths"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.soup"
+msgid "Tomato Soup"
+msgid_plural "Tomato Soups"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.soup.got"
+msgid "some Tomato Soup"
+msgid_plural "some Tomato Soups"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.salad"
+msgid "Salad"
+msgid_plural "Salads"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.salad.got"
+msgid "a Salad"
+msgid_plural "some Salads"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.ramen"
+msgid "Ramen"
+msgid_plural "Ramen"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.ramen.got"
+msgid "some Ramen"
+msgid_plural "some Ramen"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.chili"
+msgid "Chili"
+msgid_plural "Chili"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.chili.got"
+msgid "some Chili"
+msgid_plural "some Chili"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.pizza"
+msgid "Pizza"
+msgid_plural "Pizzas"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.pizza.got"
+msgid "a Pizza"
+msgid_plural "some Pizzas"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.hero_sandwich"
+msgid "Hero Sandwich"
+msgid_plural "Hero Sandwiches"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.hero_sandwich.got"
+msgid "a Hero Sandwich"
+msgid_plural "some Hero Sandwiches"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.burger"
+msgid "Burger"
+msgid_plural "Burgers"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.burger.got"
+msgid "a Burger"
+msgid_plural "some Burgers"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.spaghetti"
+msgid "Spaghetti"
+msgid_plural "Spaghetti"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.spaghetti.got"
+msgid "some Spaghetti"
+msgid_plural "some Spaghetti"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.ham"
+msgid "Ham"
+msgid_plural "Hams"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.ham.got"
+msgid "a Ham"
+msgid_plural "some Hams"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cake_pink"
+msgid "Strawberry Cake"
+msgid_plural "Strawberry Cakes"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cake_pink.got"
+msgid "a Strawberry Cake"
+msgid_plural "some Strawberry Cakes"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.cake_brown"
+msgid "Chocolate Cake"
+msgid_plural "Chocolate Cakes"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.cake_brown.got"
+msgid "a Chocolate Cake"
+msgid_plural "some Chocolate Cakes"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.chicken"
+msgid "Chicken"
+msgid_plural "Chickens"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.chicken.got"
+msgid "a Chicken"
+msgid_plural "some Chickens"
+
+#. Something to eat. Each one gives back some hearts
+msgctxt "items.food.golden_egg"
+msgid "Golden Egg"
+msgid_plural "Golden Eggs"
+
+#. Something to eat. Each one gives back some hearts
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.food.golden_egg.got"
+msgid "a Golden Egg"
+msgid_plural "some Golden Eggs"
+
+#. Something to eat. Each one gives back some hearts
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.food.golden_egg.info"
+msgid "Replenishes all of your health and gives you *{count} rupee*."
+msgid_plural "Replenishes all of your health and gives you *{count} rupees*."
+
+#. Something to eat. Each one gives back some hearts
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.food.info"
+msgid "Replenishes {count} heart."
+msgid_plural "Replenishes {count} hearts."
+
+msgctxt "items.shield.wooden"
+msgid "Wooden Shield"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.shield.wooden.got"
+msgid "a Wooden Shield"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.shield.wooden.info"
+msgid "+1 Defense. Blocks small projectiles."
+
+msgctxt "items.shield.triforce"
+msgid "Triforce Shield"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.shield.triforce.got"
+msgid "a Triforce Shield"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.shield.triforce.info"
+msgid "+2 Defense. Blocks larger projectiles and small fireballs."
+
+msgctxt "items.shield.mirror"
+msgid "Mirror Shield"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.shield.mirror.got"
+msgid "a *Mirror* Shield"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.shield.mirror.info"
+msgid "+3 Defense. Blocks larger projectiles, large fireballs, and magic beams."
+
+msgctxt "items.shield.golden"
+msgid "Golden Shield"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.shield.golden.got"
+msgid "a Golden Shield"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.shield.golden.info"
+msgid "+4 Defense. Blocks all projectiles, magic beams, and lasers."
+
+msgctxt "items.sword.basic"
+msgid "Basic Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.basic.got"
+msgid "a Basic Sword"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.basic.info"
+msgid "+1 Attack"
+
+msgctxt "items.sword.steel"
+msgid "Steel Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.steel.got"
+msgid "a Steel Sword"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.steel.info"
+msgid "+2 Attack. Break pots with your sword."
+
+msgctxt "items.sword.long"
+msgid "Long Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.long.got"
+msgid "a Long Sword"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.long.info"
+msgid "+3 Attack. *Spin Attack*. Hold {@sword} to charge."
+
+msgctxt "items.sword.dragon"
+msgid "Dragon Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.dragon.got"
+msgid "a Dragon Sword"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.dragon.info"
+msgid "+4 Attack. Shock resistant."
+
+msgctxt "items.sword.blood"
+msgid "Blood Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.blood.got"
+msgid "a Blood Sword"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.blood.info"
+msgid "+5 Attack. Destroy more enemy types."
+
+msgctxt "items.sword.master"
+msgid "Master Sword"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.sword.master.got"
+msgid "the *Master Sword*"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.sword.master.info"
+msgid "+6 Attack. Shoot a beam when at max health."
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.popsi"
+msgid "Popsi"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.kitty_cola"
+msgid "Kitty Cola"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.gator_gush"
+msgid "Gator Gush"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.grape_rush"
+msgid "Grape Rush"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.alien_nrg"
+msgid "Alien NRG"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.mangoba"
+msgid "Mangoba"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.pinky_drinky"
+msgid "Pinky Drinky"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.blue_goo"
+msgid "Blue Goo"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.power_thirst"
+msgid "Power Thirst"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.crantastic"
+msgid "Crantastic"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.omega_juice"
+msgid "Omega Juice"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.berry_blast"
+msgid "Berry Blast"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.brute_beer"
+msgid "Brute Beer"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.orange_burst"
+msgid "Orange Burst"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.tropic_sip"
+msgid "Tropic Sip"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.creamy_crush"
+msgid "Creamy Crush"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.dr_drank"
+msgid "Dr.Drank"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.island_fizz"
+msgid "Island Fizz"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.melon_slurp"
+msgid "Melon Slurp"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.bug_chug"
+msgid "Bug Chug"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.kwench"
+msgid "Kwench"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.burple"
+msgid "Burple"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.brite"
+msgid "Brite"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.quick_buzz"
+msgid "Quick Buzz"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.buzz_ale"
+msgid "Buzz Ale"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.korok_delight"
+msgid "Korok Delight"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop.minish_mix"
+msgid "Minish Mix"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+msgctxt "items.pop"
+msgid "Can of {flavor}"
+msgid_plural "Cans of {flavor}"
+
+#. Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.pop.got"
+msgid "a Can of {flavor}"
+msgid_plural "Cans of {flavor}"
+
+msgctxt "items.tunic"
+msgid "Level {number} Tunic"
+
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.tunic.got"
+msgid "a Level {number} Tunic"
+
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "items.tunic.info"
+msgid "+{number} Defense"
+
+#. Only for a thing that the game does not know. Nobody should ever see it
+msgctxt "items.unknown"
+msgid "Item Name Unavailable"
+
+#. The first line of the message about a find. {item} is one of the texts whose key ends in .got
+#. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+msgctxt "items.got"
+msgid "You got {item}!"
+
+#. The first line of what the bag tells about a thing in the flat view, above what it is for
+msgctxt "items.title"
+msgid "{item}:"

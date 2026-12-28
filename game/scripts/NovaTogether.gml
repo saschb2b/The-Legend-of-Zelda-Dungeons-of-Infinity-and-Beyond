@@ -1,0 +1,216 @@
+// The same invitation from home and during play. A guest stays in the main menu until the engine brings in the adventure.
+// A host opens the invitation in the adventure, when the pause page can first be shown.
+
+global.NovaTogetherInvite = false;
+
+function NovaTogether_New(paused) {
+    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: ""};
+}
+
+function NovaTogether_Name() {
+    var name = global.Users[global.UserIndex].Name;
+    return name == "" ? "Link" : name;
+}
+
+function NovaTogether_Go(page) {
+    Together.page = page;
+    Together.delay = 20;
+    Together.answer = 0;
+    input_clear_momentary(true);
+}
+
+function NovaTogether_Request() {
+    if (!beyond_net_can()) {
+        Together.parent = "choose";
+        Together.why = "not_here";
+        NovaTogether_Go("failed");
+        return;
+    }
+    ini_open("options.ini");
+    var allowed = ini_read_real("Together", "Internet", 0) == 1;
+    ini_close();
+    if (allowed) NovaTogether_Start();
+    else NovaTogether_Go("internet");
+}
+
+function NovaTogether_Start() {
+    if (Together.choice == 1) {
+        ini_open("nova-menu.ini");
+        Together.code = [];
+        for (var i = 0; i < 4; i++) array_push(Together.code, clamp(floor(ini_read_real("Together", string(i), i)), 0, 11));
+        ini_close();
+        Together.wheel = 0;
+        NovaTogether_Go("wheels");
+    } else if (Together.paused) {
+        beyond_net_invite(NovaTogether_Name());
+        NovaTogether_Go("host");
+    } else {
+        if (is_struct(NovaSave_Of(global.UserIndex))) {
+            NovaMenu_Continue();
+            if (Page == "save-error") return;
+        } else {
+            Draft = NovaSetup_Load(global.UserIndex);
+            NovaSetup_Begin();
+        }
+        global.NovaTogetherInvite = true;
+    }
+}
+
+function NovaTogether_KeepCode() {
+    var code = Together.code;
+    ini_open("nova-menu.ini");
+    for (var i = 0; i < 4; i++) ini_write_real("Together", string(i), code[i]);
+    ini_close();
+}
+
+function NovaTogether_Join() {
+    NovaTogether_KeepCode();
+    var code = Together.code;
+    beyond_net_join(code[0], code[1], code[2], code[3], NovaTogether_Name());
+    NovaTogether_Go("guest");
+}
+
+// Called where the game would let the player pause. A knock may also arrive while a different page is open.
+function NovaTogether_Pause() {
+    if (beyond_party_apart()) return false;
+    if (global.NovaTogetherInvite) return true;
+    var state = beyond_net_state();
+    return state == "failed" || state == "knocking";
+}
+
+// A failed search keeps the code ready to correct. If the host left, the engine brings the guest back to the menu.
+function NovaTogether_Failed() {
+    Together.why = beyond_net_why();
+    beyond_net_leave();
+    if (!Together.paused) {
+        Together.parent = Together.page == "guest" && Together.why != "gone" ? "wheels" : "home";
+        if (Page == "home") NovaMenu_Go("together", 0);
+    }
+    NovaTogether_Go("failed");
+}
+
+function NovaTogether_Listen() {
+    if (beyond_party_apart()) return;
+    if (global.NovaTogetherInvite) {
+        global.NovaTogetherInvite = false;
+        NovaTogether_Start();
+    }
+    var state = beyond_net_state();
+    if (state == "failed") NovaTogether_Failed();
+    else if (state == "knocking") {
+        if (Together.page != "knock" || Together.visitor != beyond_net_friend()) {
+            Together.parent = Together.page == "host" ? "host" : "";
+            Together.visitor = beyond_net_friend();
+            NovaTogether_Go("knock");
+            audio_play_sound(Sound_TextDone, 1, false);
+        }
+    } else if (Together.page == "knock") NovaTogether_Go(Together.parent);
+    else if (Together.page == "host" && state == "together") NovaPause_Close();
+}
+
+function NovaTogether_Home() {
+    Together = NovaTogether_New(false);
+    NovaMenu_Go("home");
+}
+
+function NovaTogether_Back() {
+    var page = Together.page;
+    if (page == "wheels") NovaTogether_KeepCode();
+    if (page == "guest" || page == "host") beyond_net_leave();
+    if (Together.paused) {
+        NovaTogether_Go("");
+        Rows = NovaPause_RowsNow();
+        if (array_get_index(Rows, Focus) < 0) Focus = NovaPauseRow.Resume;
+    } else if (page == "choose" || (page == "couch" && !beyond_net_can()) || (page == "failed" && Together.parent == "home")) {
+        NovaTogether_Home();
+    } else if (page == "guest" || (page == "failed" && Together.parent == "wheels")) {
+        // Keep the four things and the chosen wheel. Only a fresh visit reads the file again.
+        Together.why = "";
+        NovaTogether_Go("wheels");
+    } else NovaTogether_Go("choose");
+}
+
+function NovaTogether_Question(close) {
+    var knock = Together.page == "knock";
+    if (Together.delay > 0 && !close) {
+        NovaTap_AnswerOr(0);
+        return;
+    }
+    if (!close && NovaTogether_Diagonal()) return;
+    var answer = NovaMenu_DialogStep(Together.answer, close);
+    Together.answer = answer.focus;
+    if (answer.result == "") return;
+    var yes = answer.result == "confirm";
+    if (knock) {
+        beyond_net_answer(yes);
+        if (yes) NovaPause_Close();
+        else NovaTogether_Go(Together.parent);
+    } else {
+        if (!close) NovaOption_Write("Together", "Internet", yes ? "1" : "0");
+        if (yes) NovaTogether_Start();
+        else NovaTogether_Back();
+    }
+}
+
+// Use the same 30 degree cone as PageWay. In the middle between two directions neither should turn a wheel.
+function NovaTogether_Diagonal() {
+    var thumb = input_xy("left", "right", "up", "down", 0, true);
+    return min(abs(thumb.x), abs(thumb.y)) * 2 >= max(0.3, point_distance(0, 0, thumb.x, thumb.y));
+}
+
+function NovaTogether_Step(close) {
+    if (Together.delay > 0) Together.delay--;
+    var page = Together.page;
+    // Leaving the adventure restores the guest's menu as it was while joining, with the connection now closed.
+    if (page == "guest" && beyond_net_state() == "off") {
+        NovaTogether_Home();
+        return;
+    }
+    if (page == "internet" || page == "knock") {
+        NovaTogether_Question(close);
+        return;
+    }
+    if (close) {
+        NovaTogether_Back();
+        audio_play_sound(Sound_Throw, 1, false);
+        return;
+    }
+    if (page == "couch") return;
+    var way = NovaWay();
+    if (NovaTogether_Diagonal()) return;
+    if (page == "choose") {
+        if (way.y != 0) {
+            Focus = (Focus + way.y + 3) mod 3;
+            audio_play_sound(Sound_Text, 1, false);
+        }
+        Together.choice = Focus;
+    } else if (page == "wheels") {
+        if (way.x != 0) Together.wheel = (Together.wheel + way.x + 4) mod 4;
+        if (way.y != 0) {
+            var i = Together.wheel;
+            Together.code[i] = (Together.code[i] + way.y + 12) mod 12;
+        }
+        if (way.x != 0 || way.y != 0) audio_play_sound(Sound_Text, 1, false);
+    } else if (page == "guest") {
+        if (beyond_net_state() == "failed") NovaTogether_Failed();
+        return;
+    }
+    if (!NovaConfirmPressed()) return;
+    audio_play_sound(Sound_TextDone, 1, false);
+    input_clear_momentary(true);
+    switch (page) {
+        case "choose":
+            if (Focus == 2) NovaTogether_Go("couch");
+            else NovaTogether_Request();
+            break;
+        case "host": NovaPause_Close(); break;
+        case "wheels": NovaTogether_Join(); break;
+        case "failed": NovaTogether_Back(); break;
+    }
+}
+
+function NovaTogether_Paired() {
+    if (beyond_party_apart()) return true;
+    var state = beyond_net_state();
+    return state == "together" || state == "silent" || state == "joining";
+}

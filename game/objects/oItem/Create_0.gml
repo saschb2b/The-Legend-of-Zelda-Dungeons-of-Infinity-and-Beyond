@@ -7,7 +7,7 @@ FloorLevelStr = GetFloorLevelString(FloorLevel);
 RoomIndex = Dungeon_GetRoomIndex(x, y);
 
 Name = "";
-Info = "No Info Available";
+Info = Say("items.unknown.info");
 Index = 0;
 
 //From = ItemFrom.Pot;

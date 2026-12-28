@@ -1,12 +1,12 @@
 // A Steam Controller that this program may not read (NovaPad_Locked, system/steam_pads.h): then only what it types gets here, which is its cross and
 // two of its buttons. The main menu says once what helps, and the page of the controls always does.
 
-#macro NovaPadHelpName "Your Steam Controller"
+#macro NovaPadHelpName Say("menus.steam_pad")
 
 // 2 is one of which the system has made a gamepad that sleeps. Its menu button, START for the game, may wake it up, but nobody has seen that yet.
 function NovaPadHelp_Text() {
-    if (NovaPad_Locked() == 1) return "Only its cross works here. Start the game from Steam, then all its buttons do.";
-    return "Start the game from Steam, then all its buttons work. It may also help to hold its menu button.";
+    if (NovaPad_Locked() == 1) return Say("menus.steam_pad.cross");
+    return Say("menus.steam_pad.sleeps");
 }
 
 // ---- On the first page of oMenu
@@ -42,6 +42,6 @@ function NovaPadHelp_Step(close) {
 
 function NovaPadHelp_Draw() {
     if (!Dialog) return;
-    if (SteamAsked) NovaMenu_Dialog("Now in Steam", "Steam takes the game into its library. Quit here, and start it there.", DialogFocus, "Quit game", "Stay here");
-    else NovaMenu_Dialog(NovaPadHelpName, NovaPadHelp_Text(), DialogFocus, NovaSteam_There() ? "Add it to Steam" : "Quit game", "Go on");
+    if (SteamAsked) NovaMenu_Dialog(Say("menus.steam_pad.added"), Say("menus.steam_pad.added.detail"), DialogFocus, Say("menus.home.quit"), Say("menus.steam_pad.stay"));
+    else NovaMenu_Dialog(NovaPadHelpName, NovaPadHelp_Text(), DialogFocus, NovaSteam_There() ? Say("menus.steam_pad.add") : Say("menus.home.quit"), Say("menus.steam_pad.go_on"));
 }

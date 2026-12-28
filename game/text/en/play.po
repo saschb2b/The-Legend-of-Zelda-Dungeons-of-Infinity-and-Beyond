@@ -1,0 +1,803 @@
+# What one sees and reads while one plays: messages, answers, the words beside buttons, names of places and of those who speak.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. The button that Link does everything with, in the message box of the flat view, in the middle of a sentence: "Lights torches with the action button". Over the HD-2D view one sees the button itself. Its article stands in the sentences, {the @action}
+msgctxt "play.action_button"
+msgid "action button"
+
+#. The same for the button of the sword: "Hold sword button to charge"
+msgctxt "play.sword_button"
+msgid "sword button"
+
+#. The answers below a question. In the box of the flat view all of one question stand side by side in one line
+msgctxt "play.answers.buy"
+msgid "Buy"
+
+#. The answers below a question. In the box of the flat view all of one question stand side by side in one line
+msgctxt "play.answers.cancel"
+msgid "Cancel"
+
+#. The answers below a question. In the box of the flat view all of one question stand side by side in one line
+msgctxt "play.answers.info"
+msgid "Info"
+
+#. The answers below a question. In the box of the flat view all of one question stand side by side in one line
+msgctxt "play.answers.quit"
+msgid "Quit"
+
+#. The answers below a question. In the box of the flat view all of one question stand side by side in one line
+msgctxt "play.answers.new_game"
+msgid "New Game"
+
+#. The board at the counter of a shop that has nothing more, in very small letters. Capitals, and the shortest word that says it. In English it is a picture of the original
+msgctxt "play.shop.sold_out"
+msgid "SOLD OUT"
+
+#. What a shopkeeper says
+msgctxt "play.shop.too_poor"
+msgid "Sorry kid, you don't have enough rupees. Come back when you have more."
+
+#. What a shopkeeper says
+msgctxt "play.shop.has_it"
+msgid "You already own that item."
+
+#. What a shopkeeper says
+msgctxt "play.shop.has_better"
+msgid "You can't downgrade your item."
+
+#. What a shopkeeper says
+msgctxt "play.shop.cursed"
+msgid "Beat it kid!"
+
+#. What a shopkeeper says
+msgctxt "play.shop.max_keys"
+msgid "You can't hold any more *keys*."
+
+#. What a shopkeeper says
+msgctxt "play.shop.max_hearts"
+msgid "You already have maximum *heart containers*."
+
+#. What a shopkeeper says
+msgctxt "play.shop.max_slots"
+msgid "You already have maximum *inventory slots*."
+
+#. In the message about a thing for sale, in the flat view only. Over the other view name and price stand apart from each other
+msgctxt "play.shop.offer"
+msgid "{item}: *{count} rupee*"
+msgid_plural "{item}: *{count} rupees*"
+
+#. Over the hearts of the flat view, between two dashes. Capitals, five letters at most. In English it is a picture of the original
+msgctxt "play.hearts.life"
+msgid "LIFE"
+
+#. On the button of a phone's glass that opens the pause page, in capitals. As short as the other two, or its letters get smaller
+msgctxt "play.glass.pause"
+msgid "Pause"
+
+#. On the button of a phone's glass that opens the bag, in capitals. A short word
+msgctxt "play.glass.bag"
+msgid "Bag"
+
+#. On the button of a phone's glass that shows hearts and counters, in capitals. A short word
+msgctxt "play.glass.status"
+msgid "Status"
+
+#. Machines for soda and for prizes
+msgctxt "play.machine.too_poor"
+msgid "You don't have enough rupees."
+
+#. Machines for soda and for prizes
+msgctxt "play.machine.no_cans"
+msgid "No more cans left."
+
+#. The offer of the machine with the claw: one game for so many rupees
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "play.machine.claw.info"
+msgid "Move the claw left or right. Grab a prize when the claw is over the pile."
+
+#. Machines for soda and for prizes
+msgctxt "play.machine.no_prizes"
+msgid "No more prizes left."
+
+#. On the small sign at the cucco of the arcade, with the price behind it: the hero may ride it
+msgctxt "play.machine.ride"
+msgid "Ride"
+
+#. A sign on a vending machine
+msgctxt "play.machine.broken"
+msgid "Out of Order"
+
+#. Machines for soda and for prizes
+msgctxt "play.machine.pop"
+msgid "Pop"
+
+#. The same on the small sign at the machine, with the price behind it
+msgctxt "play.machine.play"
+msgid "Play"
+
+#. The offer of the machine with the claw: one game for so many rupees
+msgctxt "play.machine.claw"
+msgid "1 Play"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.done"
+msgid ""
+"Task completed!\n"
+"You are now uncursed."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.done.short"
+msgid "{task}."
+
+#. Link has drunk the antidote
+msgctxt "play.curse.antidote"
+msgid "Oof, tastes awful! You are now uncursed!"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.lifted"
+msgid "You are now uncursed!"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.blocked"
+msgid "*Curse* blocked by the *Pendant of Immunity*!"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.cursed"
+msgid "Cursed: {effect}"
+
+#. The same in the bag of the flat view, where it stands in capitals
+msgctxt "play.curse.flat"
+msgid "{task}. ({count})"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.rupees"
+msgid ""
+"Collected rupees are\n"
+"worth nothing."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.magic"
+msgid ""
+"Items that replenish\n"
+"magic won't work."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.health"
+msgid ""
+"Items that replenish\n"
+"health won't work."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.hearts"
+msgid ""
+"Picking up hearts reduces\n"
+"your health."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.double_magic"
+msgid ""
+"Items that use magic use\n"
+"twice as much."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.drain"
+msgid ""
+"Your health keeps draining\n"
+"down to 2 hearts."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.no_shops"
+msgid ""
+"Shops refuse to sell you\n"
+"anything."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.dear_shops"
+msgid ""
+"Shops will only sell at\n"
+"the highest prices."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.pendants"
+msgid ""
+"Pendants no longer\n"
+"work."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.attack"
+msgid ""
+"Attack points are\n"
+"reduced by {count}."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.defense"
+msgid ""
+"Defense points are\n"
+"reduced by {count}."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.map"
+msgid "The map is hidden."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.effect.enemies"
+msgid "Enemies are tougher."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.kill"
+msgid "Kill {count} enemy"
+msgid_plural "Kill {count} enemies"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.open"
+msgid "Open {count} treasure"
+msgid_plural "Open {count} treasures"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.buy"
+msgid "Buy {count} shop item"
+msgid_plural "Buy {count} shop items"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.rupees"
+msgid "Collect *{count} rupee*"
+msgid_plural "Collect *{count} rupees*"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.hearts"
+msgid "Collect {count} heart"
+msgid_plural "Collect {count} hearts"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.heart_container"
+msgid "Collect {count} *heart container*"
+msgid_plural "Collect {count} *heart containers*"
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.message"
+msgid ""
+"Oh No! You have been *cursed*!\n"
+"*Effect:* {effect}\n"
+"*Task:* {task} to\n"
+"remove the *curse*."
+
+#. A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+msgctxt "play.curse.short"
+msgid "Curse: {effect}"
+
+#. The task, in the bag and in the pause, with how much of it is left
+msgctxt "play.curse.left"
+msgid "{task} ({count} left)"
+msgid_plural "{task} ({count} left)"
+
+#. In a chest
+msgctxt "play.do.empty"
+msgid "Nothing inside"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.status"
+msgid "Status"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.save"
+msgid "Save"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.throw"
+msgid "Throw"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.open"
+msgid "Open"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.inspect"
+msgid "Inspect"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.fuse"
+msgid "Fuse"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.charge"
+msgid "Charge"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.read"
+msgid "Read"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.use"
+msgid "Use"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.lift"
+msgid "Lift"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.light"
+msgid "Light"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.search"
+msgid "Search"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.talk"
+msgid "Talk"
+
+#. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+msgctxt "play.do.play"
+msgid "Play"
+
+#. What the action button does beside a friend who has fallen: he gets up again. It stands over the friend
+msgctxt "play.do.help_up"
+msgid "Help up"
+
+#. When Link goes into the castle without having taken the sword
+msgctxt "play.swordless"
+msgid "Swordless quest enabled! No swords will be generated during the game. Good Luck!"
+
+#. At a tent between two dungeons. Answers: Yes and No
+msgctxt "play.save"
+msgid "Take a break and save?"
+
+#. When Link wants to leave the castle again right at the beginning
+msgctxt "play.wrong_way"
+msgid "Where are you going? The action is the other way!"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.equip"
+msgid "Equip"
+
+#. The bag: what lies in it goes to the friend who stands beside the hero
+msgctxt "play.bag.give"
+msgid "Give"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.use"
+msgid "Use"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.drop"
+msgid "Drop"
+
+#. The bag: what lies in it, and what can be done with that
+#. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+msgctxt "play.bag.info"
+msgid "Info"
+
+#. The heading of what the bag tells about a thing, in the flat view only
+msgctxt "play.bag.info.title"
+msgid "Item info"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.equipped"
+msgid "Equipped"
+
+#. The first answer at a thing that can be used up. It does nothing but close the list
+msgctxt "play.bag.keep"
+msgid "Keep"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.1"
+msgid "Gear"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.2"
+msgid "Items"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.3"
+msgid "Bags"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.4"
+msgid "Treasure"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.5"
+msgid "Food"
+
+#. The pages of the bag, as headings
+msgctxt "play.bag.pages.6"
+msgid "Pendants"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.empty"
+msgid "Empty"
+
+#. The bag: what lies in it, and what can be done with that
+msgctxt "play.bag.actions"
+msgid "Actions"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.sword"
+msgid "No sword"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.shield"
+msgid "No shield"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.tunic"
+msgid "No tunic"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.gloves"
+msgid "No gloves"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.lamp"
+msgid "No lamp"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.arrow_quiver"
+msgid "No arrow quiver"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.bomb_bag"
+msgid "No bomb bag"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.gem_bag"
+msgid "No treasure bag"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.food_bag"
+msgid "No food bag"
+
+#. An empty place in the bag: the thing that would lie there is missing
+msgctxt "play.bag.no.pendant_bag"
+msgid "No pendant bag"
+
+#. In a shop, in front of the number of rupees that one has
+msgctxt "play.purse"
+msgid "You have"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.boss"
+msgid "Boss"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.crystal"
+msgid "Crystal"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.locked"
+msgid "Locked"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.way_on"
+msgid "Way on"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.shop"
+msgid "Shop"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.kinstone"
+msgid "Kinstone"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.charger"
+msgid "Charger"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.fairy"
+msgid "Fairy"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.gem_pond"
+msgid "Gem pond"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.warp"
+msgid "Warp"
+
+#. The map of a floor, and what its signs mean
+msgctxt "play.map.hidden"
+msgid "The map is hidden."
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.forest"
+msgid "The forest"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.1"
+msgid "Destroy Agahnim"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.2"
+msgid "Hyrule Castle"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.3"
+msgid "Castle Basement"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.4"
+msgid "Castle Prison"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.5"
+msgid "Catacombs"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.6"
+msgid "Sewers"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.7"
+msgid "Rebel Village"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.8"
+msgid "Lanmola's Lair"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.9"
+msgid "Ancient Ruins"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.10"
+msgid "Water Temple"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.11"
+msgid "Dwarven Mining Town"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.12"
+msgid "Moldorm's Lair"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.13"
+msgid "Agahnim's Fortress"
+
+#. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+msgctxt "play.places.14"
+msgid "Agahnim"
+
+#. Words that show for a moment
+msgctxt "play.alert.maxed_out"
+msgid "Maxed out"
+
+#. Words that show for a moment
+msgctxt "play.alert.full"
+msgid "Inventory full"
+
+#. Beside the hero of somebody who plays with a friend over the internet: the stairs, the door of a boss and the tent wait until both are there. One line
+msgctxt "play.alert.waits"
+msgid "Waiting for your friend"
+
+#. Words that show for a moment
+msgctxt "play.alert.secret_door"
+msgid "A secret door is near!"
+
+#. Below "Inventory full" in the flat view: whether Link shall eat or drink the thing at once
+msgctxt "play.alert.consume"
+msgid "Consume?"
+
+#. Below "Inventory full" in the flat view: whether Link shall take the thing for another one
+msgctxt "play.alert.pick_up"
+msgid "Pickup?"
+
+#. After the last fight
+msgctxt "play.end.the_end"
+msgid "The End"
+
+#. After the last fight
+msgctxt "play.end.go_on"
+msgid "Continue"
+
+#. After the last fight
+msgctxt "play.end.thanks"
+msgid ""
+"Thanks Link, you're\n"
+"the hero of Hyrule."
+
+#. After the last fight, when two have played together
+msgctxt "play.end.thanks_both"
+msgid ""
+"Thanks to both of you,\n"
+"the heroes of Hyrule."
+
+#. After the last fight
+msgctxt "play.end.peace"
+msgid ""
+"Finally,\n"
+"peace returns to Hyrule."
+
+#. After the last fight
+msgctxt "play.end.time"
+msgid "Total time: {time}"
+
+#. The same in the flat view
+msgctxt "play.end.the_end_flat"
+msgid "The End."
+
+#. The end of an adventure in the flat view
+msgctxt "play.over.to_title"
+msgid "Quit to Title"
+
+#. The end of an adventure in the flat view
+msgctxt "play.over.to_desktop"
+msgid "Quit to Desktop"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.frog"
+msgid "Frog"
+
+#. Two kids in the arcade
+msgctxt "play.names.kid"
+msgid "Kid"
+
+#. The manager of the arcade
+msgctxt "play.names.manager"
+msgid "Manager"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.barmaid"
+msgid "Barmaid"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.bartender"
+msgid "Bartender"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.brad"
+msgid "Brad"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.chess_player"
+msgid "Chess player"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.billy"
+msgid "Billy"
+
+#. Two of them: a strange man who buys hearts, and the man in the pub who talks to the barmaid
+msgctxt "play.names.stranger"
+msgid "Stranger"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.treasure_hunter"
+msgid "Treasure hunter"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.elder"
+msgid "Elder"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.farmer"
+msgid "Farmer"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.gambler"
+msgid "Gambler"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.guard"
+msgid "Guard"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.king"
+msgid "King"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.librarian"
+msgid "Librarian"
+
+#. She misses her mirror
+msgctxt "play.names.lady"
+msgid "Lady"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.philosopher"
+msgid "Philosopher"
+
+#. Two men who drink in the pub
+msgctxt "play.names.guest"
+msgid "Guest"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.merv"
+msgid "Merv"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.shopkeeper"
+msgid "Shopkeeper"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.pete"
+msgid "Pete"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.hank"
+msgid "Hank"
+
+#. Somebody who sleeps in the pub
+msgctxt "play.names.sleeper"
+msgid "Sleeper"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.swordsman"
+msgid "Swordsman"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.boy"
+msgid "Boy"
+
+#. The man who was a tree
+msgctxt "play.names.traveller"
+msgid "Traveller"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.woman"
+msgid "Woman"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.zelda"
+msgid "Zelda"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.old_lady"
+msgid "Old lady"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.fairy"
+msgid "Fairy"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.fairy_queen"
+msgid "Fairy queen"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.hungry_man"
+msgid "Hungry man"
+
+#. Donatello, a turtle
+msgctxt "play.names.don"
+msgid "Don"
+
+#. Michelangelo, a turtle
+msgctxt "play.names.mic"
+msgid "Mic"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.zora"
+msgid "Zora"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.agahnim"
+msgid "Agahnim"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.pezo"
+msgid "Pezo"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.justin"
+msgid "Justin"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.fortune_teller"
+msgid "Fortune teller"
+
+#. The burglar from "Home Alone"
+msgctxt "play.names.harry"
+msgid "Harry"
+
+#. Who speaks: the tag at the edge of a message
+msgctxt "play.names.prisoner"
+msgid "Prisoner"
+
+#. Over the letter that Pezo has written to the old lady
+msgctxt "play.names.letter"
+msgid "Pezo's letter"

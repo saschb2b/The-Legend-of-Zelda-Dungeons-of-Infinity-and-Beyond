@@ -7,8 +7,10 @@
 
 global.NovaLost = {calm: 0, seen: 0}; // steps in which the game could have stopped, and the loss for which it has done so already
 
-// In each step of the game: whether it stops now. `free` says that Link stands or walks
+// In each step of the game: whether it stops now. `free` says that Link stands or walks. Of two who play together it is a small light
+// instead whose controller has gone (NovaPartyLight.gml), and it only stops if the other one can't go on either
 function NovaLost_Step(free) {
+    if (beyond_party_now() > 0 || NovaParty_PlaysOn()) return false;
     var state = global.NovaLost, lost = NovaPad_Lost();
     state.calm = free && !NovaContextBlocked() ? state.calm + 1 : 0;
     if (lost == 0 || lost == state.seen || state.calm < NovaLostCalm || NovaBench_Runs()) return false;

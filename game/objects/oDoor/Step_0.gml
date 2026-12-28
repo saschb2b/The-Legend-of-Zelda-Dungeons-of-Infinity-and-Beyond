@@ -34,6 +34,9 @@ if(Close){
 
 		UpdateStatus = true;
 
+		var _Before = beyond_party_now();
+		if(variable_instance_exists(id, "NovaShutBy")) beyond_party_turn(NovaShutBy); //he waits for it
+
 		if( !(global.Level.Index == DungeonLevel.Aghanim2 && TemplateCheck(RoomIndex, RoomTemplateClass.Other, RoomTemplateClass_Other.Unique, "FinalBoss")) ){
 			with(oLink){
 				UpdateState(LinkState.Standing);
@@ -41,6 +44,7 @@ if(Close){
 		}
 
 		global.Paused = false;
+		beyond_party_turn(_Before);
 
 	}
 

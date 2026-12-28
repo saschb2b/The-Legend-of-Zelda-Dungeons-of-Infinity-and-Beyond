@@ -27,17 +27,17 @@ Override = false;
 
 ResetEnemies = false;
 
-function SetToRoomIndex(_RoomIndex, _ActivateRoom = false, EnemyReset = true, _X = undefined, _Y = undefined){
+function SetToRoomIndex(_RoomIndex, _ActivateRoom = false, _EnemyReset = true, _PlaceX = undefined, _PlaceY = undefined){
 
 	if(_ActivateRoom) Dungeon_RoomActivate(_RoomIndex);
 
-	//optional: set the camera at that location
-	if(_X != undefined && _Y != undefined){
-		X = _X;
-		Y = _Y;
+	//a caller that names a spot gets the camera there at once, otherwise it stays put
+	if(_PlaceX != undefined && _PlaceY != undefined){
+		X = _PlaceX;
+		Y = _PlaceY;
 	}
 
-	if(EnemyReset) Enemy_Reset(_RoomIndex);
+	if(_EnemyReset) Enemy_Reset(_RoomIndex);
 
 	if(global.Level.Index != DungeonLevel.Start) Dungeon_RoomDeActivate(global.CurrentRoomIndex);
 

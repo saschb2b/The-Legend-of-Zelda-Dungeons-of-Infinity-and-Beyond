@@ -7,6 +7,7 @@
 //   NovaUI_BeginPage(x, y, w, h)      a page of 400 x 300 units in this part of the screen
 //   NovaUI_BeginOver()                the same page over the game, on a phone in the part that its buttons leave to that
 //   NovaUI_BeginMenu()                the same page in the Draw events of the title and the main menu
+//   NovaUI_BeginWorld(x, y, scale)    as NovaUI_Begin, for what stands in the room itself: its letters are smooth until the End
 //   NovaUI_BeginPixels(x, y, pixels)  units of whole pixels of the screen, from a place in the units of now on
 //   NovaUI_End()                      back to what was before
 //   global.NovaUI.alpha               opacity of everything that follows, 1 after every Begin
@@ -17,6 +18,7 @@
 //   NovaUI_Panel(x, y, w, h)          dark glass with a line of gold. NovaUI_Glass draws it in one of the other kinds
 //   NovaUI_Button, _Slot, _Tab, _Bar  as their names say. What is chosen gets NovaUI_Cursor on top, whose corners glide there
 //   NovaUI_Shade(x, y, w, h, reach)   a soft dark place, so that something can be read without a panel. In another colour it is light
+//   NovaUI_Breath(x, y, w, size)      so little of it that nobody sees it, behind words that stand alone
 //   NovaUI_Line(x, y, w)              a line with a diamond in its middle. NovaUI_LineDown(x, y, h) goes from above down
 //   NovaUI_Arrow(x, y, size)          a triangle: something goes on there
 //   NovaUI_Hearts, _Heart             hearts of glass
@@ -46,7 +48,7 @@ enum NovaGlass {
     Chosen,  // the button or slot under the cursor
     Pressed, // the button under a finger
     Slot,
-    Tag,     // small things over the picture
+    Tag,     // around the thing in hand
     Name,    // of who speaks, on the edge of a panel
     Track,   // below a bar
     Meter,   // around one that has to be seen when it is empty
@@ -57,10 +59,13 @@ global.NovaUI = undefined;
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, stack: [], backdrop: -1, backdrop_ends: false};
-    ui.letters = font_add_sprite_ext(sNovaLetters, NovaUI_Characters(), true, -5);
-    ui.serif = font_add_sprite_ext(sNovaSerif, NovaSerifCharacters, true, -20);
-    ui.kerning = NovaUI_Kerning();
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, smooth: false, stack: [], backdrop: -1, backdrop_ends: false};
+    ui.letters = font_add_letters(sNovaLetters, -5);
+    ui.serif = font_add_letters(sNovaSerif, -20);
+    ui.kerning = NovaUI_Kerning(NovaUI_SerifPairs());
+    ui.heading = {letters: ui.serif, kerning: ui.kerning, bold: 0.12, shades: 1, drop: 0.03, known: {}};
+    // Thin letters get lost over a picture. So these are a little bolder, and the shade lies all round them
+    ui.smooth_letters = {letters: font_add_letters(sNovaSans, -20), kerning: NovaUI_Kerning(NovaUI_SansPairs()), bold: 0.3, shades: 2, drop: 0, known: {}};
     ui.letters_u = {size: shader_get_uniform(shd_NovaLetters, "u_Size"), pixel: shader_get_uniform(shd_NovaLetters, "u_Pixel"),
         written: shader_get_uniform(shd_NovaLetters, "u_Written")};
     ui.sprite_u = {size: shader_get_uniform(shd_NovaSprite, "u_Size"), pixel: shader_get_uniform(shd_NovaSprite, "u_Pixel"),
@@ -106,16 +111,23 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
     ui.pixels = pixels;
     ui.more = 0;
     ui.alpha = 1;
+    ui.smooth = false;
     matrix_set(matrix_world, matrix_build(x, y, 0, 0, 0, 0, scale, scale, 1));
     gpu_set_texfilter(true);
     draw_set_alpha(1);
     draw_set_color(c_white);
 }
 
+// What stands in the room has no page's letters, but small, smooth ones, as the names of the places do
+function NovaUI_BeginWorld(x, y, scale) {
+    NovaUI_Begin(x, y, scale);
+    global.NovaUI.smooth = true;
+}
+
 // What follows until its End may be moved without a trace
 function NovaUI_Keep() {
     var ui = global.NovaUI;
-    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, more: ui.more, alpha: ui.alpha});
+    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, more: ui.more, alpha: ui.alpha, smooth: ui.smooth});
 }
 
 // From here on a page begins at (x, y) of what it was, and is smaller by this `part`
@@ -139,6 +151,7 @@ function NovaUI_End() {
     ui.pixels = before.pixels;
     ui.more = before.more;
     ui.alpha = before.alpha;
+    ui.smooth = before.smooth;
     draw_set_alpha(1);
     draw_set_color(c_white);
     draw_set_halign(fa_left);
@@ -170,11 +183,12 @@ function NovaUI_BeginPixels(x, y, pixels) {
     var world = matrix_get(matrix_world);
     x = NovaUI_SnapX(x);
     y = NovaUI_SnapY(y);
-    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha;
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, smooth = ui.smooth;
     NovaUI_Begin(world[12] + x * ui.scale, world[13] + y * ui.scale, pixels * ui.scale / ui.pixels, pixels);
     ui.x = left;
     ui.y = top;
     ui.alpha = alpha;
+    ui.smooth = smooth;
 }
 
 // Around what is written beside something in the room and fills this box. All of it stands on whole pixels as one piece, however far the picture has
@@ -182,7 +196,7 @@ function NovaUI_BeginPixels(x, y, pixels) {
 function NovaUI_BeginSign(whose, which, x, y, width, height) {
     var ui = global.NovaUI;
     var world = matrix_get(matrix_world);
-    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha;
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, smooth = ui.smooth;
     var right = round(left) - left, down = round(top) - top, unit = ui.scale / ui.pixels;
     var from_x = ui.x + right, from_y = ui.y + down;
     NovaHD_Tie(whose, which, left, top, width * ui.pixels, height * ui.pixels);
@@ -190,6 +204,7 @@ function NovaUI_BeginSign(whose, which, x, y, width, height) {
     ui.x = from_x;
     ui.y = from_y;
     ui.alpha = alpha;
+    ui.smooth = smooth;
 }
 function NovaUI_EndSign() {
     NovaUI_End();
@@ -258,6 +273,12 @@ function NovaUI_Shade(x, y, width, height, reach, alpha = 0.4, colour = NovaShad
     shader_reset();
 }
 
+// Behind words of this size, y is their middle. It has no edge that one could point at. `rows`: there are so many lines
+function NovaUI_Breath(x, y, width, size = 1, alpha = 1, rows = 1) {
+    var reach = 6.6 * size, high = (9 + 14.5 * (rows - 1)) * size, inside = min(width / 2 - 0.5 * size, 3 * size);
+    NovaUI_Shade(x + inside, y - high / 2, width - 2 * inside, high, reach, 0.25 * alpha);
+}
+
 function NovaUI_DrawGlass(look, x, y, width, height, alpha) {
     var ui = global.NovaUI;
     var u = ui.panel;
@@ -285,6 +306,7 @@ function NovaUI_Button(x, y, width, height, label, chosen = false, size = 1.25, 
     var down = press == NovaPress.Down;
     if (down) y += 0.8;
     NovaUI_Glass(down ? NovaGlass.Pressed : (chosen ? NovaGlass.Chosen : NovaGlass.Button), x, y, width, height, alpha);
+    size = NovaUI_Fitting(label, width - 5, size);
     NovaUI_Text(x + width / 2, y + (height - 11 * size) / 2 - 2 * size, label, size, chosen ? c_white : NovaQuiet, 0.5, alpha);
 }
 
@@ -450,6 +472,8 @@ function NovaUI_Icon(sprite, frame, x, y, size, alpha = 1, shade = 0.5) {
 // What is drawn between these two gets into a surface of this many pixels, whose colours are multiplied by their opacity then. (x, y)
 // is where the units begin in it. It is made if it is not there or has another size: surface = NovaUI_BeginSurface(surface, …)
 function NovaUI_BeginSurface(surface, width, height, x, y, scale) {
+    width = max(width, 1);  // in a window of a few pixels nothing is left of it, and a surface has at least one
+    height = max(height, 1);
     if (surface_exists(surface) && (surface_get_width(surface) != width || surface_get_height(surface) != height)) surface_free(surface);
     if (!surface_exists(surface)) surface = surface_create(width, height);
     surface_set_target(surface);

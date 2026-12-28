@@ -75,8 +75,8 @@ function NovaUser_MendOrder(user, fresh) {
     }
 }
 
-// Whether this version can go on with it
-function NovaRun_Fits(save) {
+// Whether this version can go on with it. `last` is the last floor on which one can be saved: only the stairs do that behind the last tent (NovaStairs.gml)
+function NovaRun_Fits(save, last = DungeonLevel.Aghanim1) {
     var run = new User_SaveDataStruct();
     run.ItemData = global.ItemData;
     // Arrows are another kind of thing as long as somebody has a quiver. A run always begins without one
@@ -88,7 +88,7 @@ function NovaRun_Fits(save) {
     run.Challenges = array_create(ChallengeCount, false);
     if (!NovaShape_Fits(save, run)) return false;
 
-    if (!NovaShape_IsWhole(save.Level, DungeonLevel.Castle, DungeonLevel.Aghanim1) || !NovaShape_IsWhole(save.LinkCharacterIndex, 0, LinkCharacters - 1)
+    if (!NovaShape_IsWhole(save.Level, DungeonLevel.Castle, last) || !NovaShape_IsWhole(save.LinkCharacterIndex, 0, LinkCharacters - 1)
         || !NovaShape_IsWhole(save.BonusItem, 0, GearItems - 1) || !NovaShape_IsList(save.ChallengeOptions, 0, 3)
         || !NovaShape_IsWhole(save.CurseEffect, 0, EnumCount_CurseEffects - 1) || !NovaShape_IsWhole(save.CurseTask, 0, EnumCount_CurseTasks - 1)
         || !NovaShape_IsWhole(save.CurseTaskItem, -1, ItemClasses - 1)) return false;

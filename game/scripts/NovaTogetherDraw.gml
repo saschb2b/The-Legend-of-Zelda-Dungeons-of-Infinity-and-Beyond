@@ -1,0 +1,148 @@
+// The order of the pictures is also the order of the numbers on the wire. The names come from together.things.
+function NovaTogether_Icon(thing, x, y, size) {
+    static pictures = [sItem_Sword_Inventory, sItem_Shield, sItem_Bow, sItem_Bombs, sItem_Boomerang, sItem_Hookshot,
+        sItem_Lamp, sItem_Gloves, sItem_Key, sItem_Heart, sItem_Rupee, sItem_Potion];
+    static frames = [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+    if (thing >= 0 && thing < 12) NovaUI_Icon(pictures[thing], frames[thing], x - size / 2, y - size / 2, size);
+}
+
+function NovaTogether_Error(why) {
+    switch (why) {
+        case "runtime": return Say("together.error.runtime");
+        case "not_here": return Say("together.error.not_here");
+        case "no_connection": return Say("together.error.no_connection");
+        case "no_answer": return Say("together.error.no_answer");
+        case "no_game": return Say("together.error.no_game");
+        case "other_version": return Say("together.error.other_version");
+        case "full": return Say("together.error.full");
+        case "refused": return Say("together.error.refused");
+    }
+    return Say("together.error.gone");
+}
+
+function NovaTogether_DrawChoice() {
+    var step = max(34, NovaMenu_Finger()), first = 112 - 1.5 * step;
+    var words = [Say("together.invite"), Say("together.join"), Say("together.couch")];
+    NovaUI_Panel(85, first - 12, 230, 3 * step + 24);
+    for (var i = 0; i < 3; i++) {
+        var top = first + i * step;
+        NovaUI_Row(111, top + 2, 178, step - 4, words[i], Focus == i, "", NovaUI_Fitting(words[i], 178, 1.25));
+        NovaTap_Row(i, 95, top, 210, step);
+    }
+    NovaMenu_Cursor(97, first + 2 + Focus * step, 206, step - 4);
+    NovaMenu_Hints([NovaHint_Select()]);
+}
+
+function NovaTogether_DrawQuestion() {
+    var knock = Together.page == "knock";
+    var step = max(29, NovaMenu_Finger()), first = knock ? 108 : 212 - 2 * step;
+    var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: Together.visitor}) : Say("together.internet");
+    var side = knock ? 63 : 25;
+    NovaUI_Panel(side, top, 400 - 2 * side, first + step * 2 + 6 - top);
+    NovaUI_Text(200, top + 10, question, NovaUI_Fitting(question, 376 - 2 * side, 1.25), NovaWhite, 0.5);
+    NovaUI_Line(side + 28, top + 34, 344 - 2 * side, 0.8, NovaGold);
+    if (!knock) {
+        var size = 0.95, privacy = Say("together.privacy"), terms = Say("together.terms");
+        while (size > 0.81 && 15 * size * (array_length(NovaUI_Lines(privacy, 316, size)) + array_length(NovaUI_Lines(terms, 316, size))) > first - 61) size -= 0.05;
+        var below = 50 + NovaUI_Paragraph(42, 50, privacy, 316, size, NovaCream, 0.5);
+        NovaUI_Paragraph(42, below + 6, terms, 316, size, NovaQuiet, 0.5);
+    }
+    var answers = [Say("menus.no"), Say("menus.yes")];
+    for (var i = 0; i < 2; i++) {
+        var py = first + i * step;
+        var press = Together.delay > 0 ? NovaPress.None : NovaTap_Answer(i, Together.answer, 110, py, 180, step);
+        NovaUI_Button(110, py + 3, 180, step - 6, answers[i], Together.answer == i, 1.05, 1, press);
+    }
+    NovaMenu_Cursor(110, first + 3 + Together.answer * step, 180, step - 6);
+    NovaMenu_Hints(Together.delay > 0 ? [] : [NovaHint_Select()]);
+}
+
+// Passage::cover calls this over the last picture while the game waits for packets from the other player.
+function NovaTogether_Wait() {
+    NovaUI_BeginOver();
+    var words = Say("together.silent");
+    var width = min(320, NovaUI_TextWidth(words, 1.1) + 40);
+    NovaUI_Panel(200 - width / 2, 91, width, 42);
+    NovaUI_Text(200, 104, words, NovaUI_Fitting(words, width - 24, 1.1), NovaCream, 0.5);
+    NovaUI_End();
+}
+
+// A pulse of three diamonds below the word that says what is happening.
+function NovaTogether_DrawWait(text, y) {
+    NovaUI_Text(200, y, text, NovaUI_Fitting(text, 310, 1.1), NovaCream, 0.5);
+    for (var i = 0; i < 3; i++) {
+        var light = 0.5 + 0.5 * cos(current_time / 220 - i * 1.3);
+        NovaUI_Fill(186 + i * 12, y + 24, 4, 4, NovaGold, 0.25 + 0.75 * light, 2);
+    }
+}
+
+function NovaTogether_DrawCode() {
+    var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
+    var names = SayAll("together.things"), middle = wheels ? 112 : 87;
+    NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
+    if (state == "asking") {
+        NovaUI_Panel(60, 75, 280, 74);
+        NovaTogether_DrawWait(Say("together.connecting"), 97);
+    } else {
+        NovaUI_Panel(25, wheels ? 31 : 26, 350, wheels ? 162 : 178);
+        for (var i = 0; i < 4; i++) {
+            var px = 74 + 84 * i, chosen = wheels && i == Together.wheel;
+            var thing = wheels || guest ? Together.code[i] : beyond_net_code(i);
+            if (thing < 0 || thing >= 12) continue;
+            if (i > 0) NovaUI_LineDown(px - 42, middle - 43, 86, 0.4, NovaGold);
+            if (wheels) {
+                var shade = chosen ? 1 : 0.48;
+                NovaUI_Arrow(px, middle - 55, 10, 2, shade);
+                NovaUI_Arrow(px, middle + 55, 10, 1, shade);
+                if (NovaTap_On(px - 42, middle - 73, 84, 73)) {
+                    Together.wheel = i;
+                    NovaTap_Press("up");
+                } else if (NovaTap_On(px - 42, middle, 84, 73)) {
+                    Together.wheel = i;
+                    NovaTap_Press("down");
+                }
+            }
+            NovaTogether_Icon(thing, px, middle - 10, 48);
+            var label = names[thing];
+            NovaUI_Text(px, middle + 22, label, NovaUI_Fitting(label, 77, 1), chosen ? NovaGold : NovaCream, 0.5);
+        }
+        if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
+        else {
+            NovaUI_Line(50, 141, 300, 0.65, NovaGold);
+            var words = guest ? Say("together.looking") : Say("together.waiting");
+            if (state == "joining" || state == "together") words = Say("together.joining");
+            if (state == "silent") words = Say("together.silent");
+            NovaTogether_DrawWait(words, 156);
+        }
+    }
+    if (guest) NovaMenu_Hints([]);
+    else NovaMenu_Hints([NovaHint_Select(wheels ? Say("together.hint.join") : Say("together.hint.play"))]);
+}
+
+function NovaTogether_Draw() {
+    switch (Together.page) {
+        case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
+    }
+    NovaMenu_Heading(Say("together.title"));
+    switch (Together.page) {
+        case "choose": NovaTogether_DrawChoice(); break;
+        case "couch":
+            var detail = Say("together.couch_detail");
+            var high = array_length(NovaUI_Lines(detail, 290, 1.05)) * 16 * 1.05;
+            var top = 112 - (high + 66) / 2;
+            NovaUI_Panel(38, top, 324, high + 66);
+            var title = Say("together.couch");
+            NovaUI_Text(200, top + 11, title, NovaUI_Fitting(title, 290, 1.25), NovaWhite, 0.5);
+            NovaUI_Line(66, top + 35, 268, 0.8, NovaGold);
+            NovaUI_Paragraph(55, top + 48, detail, 290, 1.05, NovaCream, 0.5, 1, 16);
+            NovaMenu_Hints([]);
+            break;
+        case "internet": case "knock": NovaTogether_DrawQuestion(); break;
+        case "failed":
+            var words = NovaTogether_Error(Together.why);
+            NovaUI_Panel(32, 83, 336, 58);
+            NovaUI_Text(200, 104, words, NovaUI_Fitting(words, 310, 1.1), NovaCream, 0.5);
+            NovaMenu_Hints([]);
+            break;
+    }
+}

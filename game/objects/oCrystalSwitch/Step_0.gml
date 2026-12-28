@@ -6,6 +6,7 @@ if(Hit && !visible){
 if(Hit && !HitPause){
 	global.Level.SwitchBlock_ActiveColor = global.Level.SwitchBlock_ActiveColor xor 1;
 	with(oSwitchBlock) Toggle = true;
+	if(NovaParty_IsOn()) NovaParty_MoveBlocks();
 	Hit = false;
 	HitPause = true;
 	alarm[0] = 25;

@@ -31,6 +31,7 @@ function NovaReturn_Begin() {
 }
 
 function NovaReturn_Step() {
+    NovaParty_Listen();
     var way = global.NovaReturn;
     if (way.steps == 0) Time_PauseStart();
     way.steps++;

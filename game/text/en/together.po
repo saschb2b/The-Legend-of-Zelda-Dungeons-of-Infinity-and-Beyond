@@ -1,0 +1,183 @@
+# Two friends meet over the internet.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Main menu row and page heading
+msgctxt "together.title"
+msgid "Together"
+
+#. Together and Pause, one row
+msgctxt "together.invite"
+msgid "Invite a friend"
+
+#. Together, one row
+msgctxt "together.join"
+msgid "Join a friend"
+
+#. Together, one row and a heading
+msgctxt "together.couch"
+msgid "On one screen"
+
+#. The whole page for two players with two controllers
+msgctxt "together.couch_detail"
+msgid "While you play, press a button on a second controller."
+
+#. First visit to Together, question above No and Yes
+msgctxt "together.internet"
+msgid "Play over the internet?"
+
+#. First internet game, three lines. Keep Epic Online Services
+msgctxt "together.privacy"
+msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
+
+#. First internet game, two lines. Keep licenses/EULA.txt
+msgctxt "together.terms"
+msgid "Terms in licenses/EULA.txt and on the game's website."
+
+#. Question for the host, one line. The visitor's name has up to twelve letters
+msgctxt "together.knock"
+msgid "{name} wants to join."
+
+#. Button below the four wheels, one word
+msgctxt "together.hint.join"
+msgid "Join"
+
+#. Button to play while waiting, one word
+msgctxt "together.hint.play"
+msgid "Play"
+
+#. Opening an invitation, one line
+msgctxt "together.connecting"
+msgid "Connecting"
+
+#. Below the invitation code, one line
+msgctxt "together.waiting"
+msgid "Waiting for your friend"
+
+#. Looking up a code, one line
+msgctxt "together.looking"
+msgid "Looking for your friend"
+
+#. The adventure is being sent, one line
+msgctxt "together.joining"
+msgid "Joining"
+
+#. While the connection is interrupted, one line
+msgctxt "together.silent"
+msgid "Waiting for a connection"
+
+#. Pause heading, one line. Your friend's name has up to twelve letters
+msgctxt "together.friend"
+msgid "Friend: {name}"
+
+#. Guest's pause menu, one row
+msgctxt "together.leave"
+msgid "Leave the game"
+
+#. Host's pause menu, one row
+msgctxt "together.goodbye"
+msgid "Say goodbye"
+
+#. Guest's pause menu, one line
+msgctxt "together.leave_question"
+msgid "Leave the game?"
+
+#. Host's pause menu, one line. Your friend's name has up to twelve letters
+msgctxt "together.goodbye_question"
+msgid "Say goodbye to {name}?"
+
+#. Below the question about leaving the game, two lines
+msgctxt "together.leave_detail"
+msgid "Your friend can play on."
+
+#. Below the question about parting, two lines
+msgctxt "together.goodbye_detail"
+msgid "You can play on alone."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.not_here"
+msgid "Internet play is unavailable here."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.no_connection"
+msgid "No connection."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.no_answer"
+msgid "Epic does not answer."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.no_game"
+msgid "No game with this code."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.other_version"
+msgid "Your friend has another version."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.full"
+msgid "This game is full."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.refused"
+msgid "Your friend said no."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.gone"
+msgid "You are no longer connected."
+
+#. Windows needs this package to start Epic Online Services
+msgctxt "together.error.runtime"
+msgid "Install the Microsoft Visual C++ Redistributable."
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.1"
+msgid "Sword"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.2"
+msgid "Shield"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.3"
+msgid "Bow"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.4"
+msgid "Bomb"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.5"
+msgid "Boomerang"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.6"
+msgid "Hookshot"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.7"
+msgid "Lamp"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.8"
+msgid "Gloves"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.9"
+msgid "Key"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.10"
+msgid "Heart"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.11"
+msgid "Rupee"
+
+#. One of the four pictures in a code, one short word below it
+msgctxt "together.things.12"
+msgid "Bottle"

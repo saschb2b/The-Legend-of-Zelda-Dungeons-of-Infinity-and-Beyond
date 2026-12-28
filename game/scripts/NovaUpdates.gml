@@ -52,7 +52,7 @@ function NovaUpdate_Step(close) {
 // Breaks the release notes into pages of lines
 function NovaUpdate_WrapNotes() {
     var notes = Update.now.notes;
-    if (notes == "") notes = "No release notes were provided.";
+    if (notes == "") notes = Say("menus.updates.no_notes");
     if (notes == Update.notes) return;
     NovaUI_Init();
     Update.notes = notes;
@@ -142,20 +142,20 @@ function NovaUpdate_Draw() {
     var menu = NovaMenu_Layout();
     var left = menu.left + 16;
     var right = menu.right - 16;
-    NovaMenu_Heading("Updates");
+    NovaMenu_Heading(Say("menus.updates.title"));
     NovaUI_Panel(menu.left, menu.top, menu.width, 40);
     var available = Update.now.available;
     var py = menu.top + (available == "" ? 13 : 6);
-    NovaUpdate_DrawVersion(left, py, "Installed", Update.now.installed, string_pos("-", Update.now.installed) > 0, c_white);
-    if (available != "") NovaUpdate_DrawVersion(left, py + 15, "Available", available, Update.now.preview, NovaGold);
+    NovaUpdate_DrawVersion(left, py, Say("menus.updates.installed"), Update.now.installed, string_pos("-", Update.now.installed) > 0, c_white);
+    if (available != "") NovaUpdate_DrawVersion(left, py + 15, Say("menus.updates.available"), available, Update.now.preview, NovaGold);
     // The program says something here where it cannot install a version by itself
     var opens_page = state == "available" && Update.now.message != "";
     if (opens_page) {
         var said = NovaUI_Lines(Update.now.message, 130, 0.9);
         for (var i = 0; i < min(2, array_length(said)); i++) NovaUI_Text(right, menu.top + 6 + i * 15, said[i], 0.9, NovaCream, 1);
     } else if (state == "available") {
-        NovaUI_Text(right, menu.top + 6, "Restarts to install.", 0.9, NovaCream, 1);
-        NovaUI_Text(right, menu.top + 21, "Your saves stay.", 0.9, NovaCream, 1);
+        NovaUI_Text(right, menu.top + 6, Say("menus.updates.restarts"), 0.9, NovaCream, 1);
+        NovaUI_Text(right, menu.top + 21, Say("menus.updates.saves"), 0.9, NovaCream, 1);
     }
 
     var top = menu.top + 48;
@@ -164,21 +164,22 @@ function NovaUpdate_Draw() {
     else NovaUpdate_DrawState(left, right, top);
 
     var prompts = [];
-    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? "Open" : "Install"));
-    else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select(state == "error" ? "Retry" : "Check"));
+    if (state == "available") array_push(prompts, NovaHint_Select(opens_page ? Say("menus.updates.do.open") : Say("menus.updates.do.install")));
+    else if (state == "current" || state == "error") array_push(prompts, NovaHint_Select(state == "error" ? Say("menus.updates.do.retry") : Say("menus.updates.do.check")));
     NovaMenu_Hints(prompts);
 }
 
 // One on the way to a release says so behind its number
 function NovaUpdate_DrawVersion(px, py, name, number, preview, color) {
     NovaUI_Text(px, py, name, 0.9, NovaQuiet);
-    NovaUI_Text(px + 56, py - 1, number, 1, color);
-    if (preview) NovaUI_Text(px + 56 + NovaUI_TextWidth(number) + 8, py, "Pre-release", 0.9, NovaQuiet);
+    px += max(56, 6 + 0.9 * max(NovaUI_TextWidth(Say("menus.updates.installed")), NovaUI_TextWidth(Say("menus.updates.available"))));
+    NovaUI_Text(px, py - 1, number, 1, color);
+    if (preview) NovaUI_Text(px + NovaUI_TextWidth(number) + 8, py, Say("menus.updates.preview"), 0.9, NovaQuiet);
 }
 
 function NovaUpdate_DrawNotes(left, right, py) {
     NovaUpdate_WrapNotes();
-    NovaUI_Text(left, py, "What's new", 1.1, NovaGold);
+    NovaUI_Text(left, py, Say("menus.updates.news"), 1.1, NovaGold);
     var pages = NovaUpdate_Pages();
     if (pages > 1) {
         var next = NovaPage_Binding("nova_bag_next");
@@ -217,7 +218,7 @@ function NovaUpdate_DrawState(left, right, top) {
     py += array_length(lines) * 18 + 10;
     if (percent >= 0) {
         NovaUI_Bar(90, py, 220, 8, percent / 100);
-        NovaUI_Text(200, py + 13, string(percent) + "%", 1, NovaGold, 0.5);
+        NovaUI_Text(200, py + 13, Say("system.form.percent", {number: percent}), 1, NovaGold, 0.5);
     } else if (busy) {
         // Three small lights, one after the other
         for (var i = 0; i < 3; i++) NovaUI_Fill(200 + (i - 1) * 14 - 3, py + 2, 6, 6, NovaGold, 0.25 + 0.75 * max(0, sin(current_time / 260 - i * 0.9)), 3);

@@ -3,10 +3,10 @@ with(oLink){
 }
 
 StockfishProcess = 0;
-StockfishStr_Win = "Checkmate! Good game!"
-StockfishStr_Lose = "You are a chess master!"
-StockfishStr_Draw = "It's a draw! Good Game!"
-StockfishStr_Start = "Your move. Good luck!"
+StockfishStr_Win = Say("arcade.chess.won")
+StockfishStr_Lose = Say("arcade.chess.lost")
+StockfishStr_Draw = Say("arcade.chess.draw")
+StockfishStr_Start = Say("arcade.chess.begins")
 
 AllowAIMove = true;
 

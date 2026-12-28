@@ -1,0 +1,179 @@
+# How much space a text has where it stands, for texts that cannot simply go on in the next line. `tools/beyond.py text` says which ones need more.
+#
+#   KEYS = WIDTH [LINES] [serif]     in pixels of our letters: a place of 90 units with letters of 0.9 is 100 wide. Without LINES it is one.
+#                                    "serif" are headings, in units of a page. After a comma another place where the same text stands
+#   KEYS = flows                     a text that goes on in the next line, however long it is
+#   KEYS = message                   a text in the box of the game, with three lines on a page and as many pages as it needs
+#   KEY + KEY = …                    one behind the other in the same line or paragraph
+#   KEY / KEY = …                    one below the other: so many lines together
+#   KEYS in KEY = …                  each of them as the value of another text, like a thing in "You got {item}!"
+#
+# The first line that has a key counts. Many places make their letters a little smaller for a long word (NovaUI_Fitting). Then the width is the one at
+# which they are as small as they should ever get. Whoever moves something on a page looks here, too. For what is not here the tool only knows that a text
+# may be as long as the made-up language has it, with which somebody has looked at all pages.
+
+# Options: NovaOptions.gml. A row has a name and a switch, a value between two arrows, a bar, or a page behind it
+options.*.help = 365 2, 127 7
+options.toggle.* = 24
+options.camera + options.camera.slower = 110
+options.camera.1, options.camera.2, options.hd2d_quality.*, options.smooth_motion.*, options.hdr.*, options.frame_rate.*, options.touch_way.*, options.button_layout.*, options.button_pictures.*, options.hdr_white.* = 57
+options.language, options.hd2d_quality, options.smooth_motion, options.hdr, options.hdr_white, options.frame_rate, options.touch_way, options.button_layout, options.button_pictures = 117
+options.hd2d_blur, options.music, options.sfx, options.vibration, options.touch_size, options.touch_clear, options.look_speed = 95
+options.item_messages, options.skip_title, options.seasons, options.lantern, options.app_list, options.hd2d, options.crt, options.square_pixels, options.integer_scale, options.gore, options.full_screen, options.assist_hearts, options.assist_rupees, options.look_invert = 140
+options.touch_layout, options.gamepad, options.keyboard, options.updates, options.statistics, options.credits, options.benchmark = 113
+options.device.default, options.device.custom = 60
+options.item_messages.sample = 132
+options.restore.yes = 194
+options.restore.*.detail, options.restore.*.touch, options.restore.others_stay, options.hdr_keep.wait = 253 3
+options.hdr_keep.yes, options.hdr_keep.no = 194
+options.restore.*, options.hdr_keep = 232
+options.device.notice.* = 365 2, 127 7
+options.about.device = 320, 108
+options.about = 200 2
+options.hint.*, menus.hint.* = 92
+options.tabs.1 + options.tabs.2 + options.tabs.3 + options.tabs.4 + options.tabs.5 + options.tabs.6 = 340
+
+# The page that moves the touch buttons: NovaTouchPage.gml. Its panel grows with its words, and on an upright phone it has three rows of two buttons
+options.layout.undo, options.layout.swap, options.layout.try, options.layout.change, options.layout.done = 120
+options.layout.* = flows
+system.form.percent = 28
+
+# Controls: NovaRemap.gml
+options.verbs.groups.*, options.verbs.fixed = 140
+options.verbs.* = 76
+options.keys.* = 50
+options.remap.press = 58
+options.remap.restore_all = 140
+options.remap.default_is = 300
+options.remap.press_button + options.remap.time_left = 365 2, 127 7
+options.remap.press_key + options.remap.time_left = 365 2, 127 7
+options.remap.* = 365 2, 127 7
+
+# Benchmark: NovaBenchPage.gml
+options.benchmark.pictures_a_second = 116
+options.benchmark.slowest, options.benchmark.to_draw = 66 2
+options.benchmark.a_second = 100
+options.benchmark.longest = 38
+play.places.* = 126, 244 serif
+options.benchmark.places.*, menus.home.floor_start = 126
+options.benchmark.verdict.*, options.benchmark.flat_is_set, options.benchmark.is_set = 378
+options.benchmark.use, options.benchmark.use_flat, options.benchmark.again = 116
+options.benchmark.intro, options.benchmark.drawn, options.benchmark.drawn_* = 390
+options.benchmark.ready_first = 430
+
+# Title and new adventure: NovaMainMenu.gml, NovaSetup.gml
+menus.title.* = 300
+menus.home.new, menus.home.quit, menus.options = 102
+menus.home.player = 84
+menus.home.continue = 66
+menus.setup.gear, menus.setup.challenges = 98
+menus.gear.*.help, menus.presets.*.help, menus.setup.help.* = 386 2, 202 4
+menus.gear.*, menus.presets.* = 98
+menus.setup.no_challenges = 185
+menus.setup.begin = 147
+menus.setup.heroes.* = 150 serif
+menus.challenges.*.help = 365 2, 127 3
+menus.challenges.*.* = 54
+menus.challenges.* = 99
+menus.replace = 208
+menus.replace.detail = 266
+menus.replace.answers.* = 184
+menus.broken.what = 260
+menus.broken.version, menus.broken.missing = 278
+menus.broken.kept = 296
+menus.lost, menus.setup.restore = 232
+menus.lost.detail, menus.setup.restore.detail = 253 3
+
+# Players: NovaPlayers.gml
+menus.players.records.* = 100
+menus.players.actions.* = 116
+menus.players.help.* = 388
+menus.players.delete.* = 253 3
+menus.players.delete = 232
+
+# Pause, save, over: NovaPause.gml, NovaSaved.gml, NovaOver.gml
+menus.pause.rows.* = 106
+menus.pause.help.quit + menus.pause.no_tent = 159 4
+menus.pause.help.quit + menus.pause.last_tent = 159 4
+menus.pause.help.quit + menus.pause.unwritten.quit = 159 4
+menus.pause.no_tent, menus.pause.last_tent, menus.pause.unwritten.* = 253 3, 159 4
+menus.pause.help.* = 159 4
+menus.pause.start_over.* = 253 3
+menus.pause.quit.yes = 194
+menus.pause.part, menus.pause.alone = 139
+menus.pause.*.ask = 232
+menus.pause.*.detail = 253 3, 159 4
+menus.pause.start_over, menus.pause.to_title, menus.pause.quit = 232
+menus.pause.bosses = 49
+menus.pause.controller_lost = 100
+menus.saved.if_you_die = 175
+menus.saved.full / menus.saved.lost = 150 5
+menus.saved.unwritten / menus.saved.lost = 150 5
+menus.saved.answers.*, menus.saved.again.* = 161
+menus.saved, menus.saved.not = 242 serif
+menus.over.answers.* = 127
+menus.steam_pad.added, menus.steam_pad = 232
+menus.time.* = 70
+
+# Statistics and updates: NovaStatistics.gml, NovaUpdates.gml
+menus.statistics = 234
+menus.statistics.what_for.text / menus.statistics.never.text / menus.statistics.where_to.text = 291 5
+menus.statistics.sent = 290, 90
+menus.yes, menus.no = 90
+menus.updates.says.* = 270 3
+menus.updates.restarts, menus.updates.saves = 185
+menus.updates.title = 340 serif
+
+# Two friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
+together.title = 102
+together.invite, together.join, together.couch, together.leave, together.goodbye = 139
+together.couch_detail = 310
+together.internet = 326
+together.knock = 250
+together.privacy = 332 3
+together.terms = 332 2
+together.hint.* = 92
+together.friend = 170
+together.leave_question, together.goodbye_question = 232
+together.leave_detail, together.goodbye_detail = 253 3, 159 4
+together.error.* = 310
+together.things.* = 85
+together.* = 282
+
+# The bag and the map: NovaItems.gml, NovaMapSheet.gml
+play.bag.pages.* = 316 serif
+play.bag.equip, play.bag.use, play.bag.drop, play.bag.info, play.bag.give = 60
+play.bag.no.* = 290
+play.curse.effect.* = 215 2
+play.map.hidden = 220
+play.map.* = 50
+items.*.info = 350 2
+items.*.got = flows
+items.*.got in items.got = 202
+items.pop.* in items.pop.got in items.got = 202
+items.* = 157
+
+# The first page, while the original loads: app/first_page.cpp
+start.* = 300 3
+
+# Who speaks, on the tag above a message. It grows with the name, and beside it a shop says what he can spend: NovaMessage.gml
+play.names.* = 110
+
+# The word at a thing that somebody can do something with, which has a button before it: NovaPrompt.gml
+play.do.* = 90
+
+# What the buttons on the glass of a phone say. A word that is longer than STATUS gets smaller letters: engine/system/touch_controls.h
+play.glass.* = 36
+
+# The answers below a message in the flat view: oDialogueBox
+play.answers.buy + play.answers.cancel + play.answers.info = 135
+play.answers.cancel + play.answers.quit + play.answers.new_game = 135
+
+# What the man at the chessboard says: NovaChess.gml, and in the flat view all of it in one line, in a window that grows with it: oChessBoard
+arcade.chess.check, arcade.chess.won, arcade.chess.lost, arcade.chess.draw, arcade.chess.begins = 86 2
+
+# What people say, and what stands on signs and in books
+village.*, dungeon.*, arcade.*, play.shop.*, play.curse.*, play.machine.*, play.save, play.swordless, play.wrong_way = message
+
+# The page in the browser and the boxes of the installer. The board in an empty shop grows with its word
+menus.saves_were_broken, browser.*, setup.* = flows

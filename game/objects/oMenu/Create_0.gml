@@ -11,7 +11,7 @@ if(!_CreateNewFile){
 
 	if(!is_array(global.Users)){
 
-		ErrorMsgInst = MsgBox("Your saves could not be read. The old file was kept, and a new one was made.",,,,80);
+		ErrorMsgInst = MsgBox(Say("menus.saves_were_broken"),,,,80);
 
 		//somebody may still save it, and the one of an earlier start too
 		var _KeptFile = "Users_Unreadable";
@@ -42,6 +42,15 @@ if(_CreateNewFile){
 
 }
 
+//In a browser it may be known from the beginning that this visit cannot save (system/files.cpp). Whoever plays hears it once, before an adventure begins
+if(!global.NovaMenuWasThere && ErrorMsgInst == noone && NovaSave_Trouble() != ""){
+	ErrorMsgInst = MsgBox(Say("menus.saved.unwritten") + " " + Say("menus.saved.lost"),,,,80);
+	global.NovaFirst = false;
+}
+global.NovaMenuWasThere = true;
+
+NovaStairs_Read();
+
 global.LinkCharacterIndex = 0;
 
 NovaChallenges_Apply(NovaChallenges_None());
@@ -52,7 +61,7 @@ depth = -100;
 
 //The very first adventure begins without a menu
 if(Page != "first"){
-	var MenuMusic = audio_play_sound(Music_Fairy_Main, 1, true);
+	MenuMusic = audio_play_sound(Music_Fairy_Main, 1, true);
 	audio_sound_gain(MenuMusic, 0, 0);
 	audio_sound_gain(MenuMusic, 0.5, 350);
 }

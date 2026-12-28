@@ -63,5 +63,5 @@ if(global.FadeOut){ //circle starting large and getting smaller, full reveal to 
 }
 
 
-global.InWaterFrame = (global.InWaterFrame + 1) mod 24;
+if(beyond_party_now() == 0) global.InWaterFrame = (global.InWaterFrame + 1) mod 24; //once for all heroes
 global.InWaterImgIndex = floor(global.InWaterFrame / 8);

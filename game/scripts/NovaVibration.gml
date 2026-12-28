@@ -6,7 +6,7 @@ global.NovaPulseEnd = 0;
 
 function NovaPulse(Strong, Weak){
 
-	if(global.NovaVibration <= 0 || !window_has_focus()) exit;
+	if(global.NovaVibration <= 0 || !window_has_focus() || !NovaPartyWire_IsHere()) exit;
 
 	var _Pad = input_player_get_gamepad(0);
 	if(_Pad == undefined || _Pad < 0 || !gamepad_is_connected(_Pad)) exit;
