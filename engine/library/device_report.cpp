@@ -50,7 +50,7 @@ std::vector<std::vector<std::string>> DeviceReport::parts() const {
 std::vector<std::string> DeviceReport::lines() const {
     std::vector<std::string> lines;
     for (const std::vector<std::string>& line : parts()) lines.push_back(joined(line));
-    for (const std::string& sentence : {view, start}) {
+    for (const std::string& sentence : {view, start, window}) {
         if (!sentence.empty()) lines.push_back(sentence);
     }
     if (!pace) return lines;
@@ -74,6 +74,7 @@ DeviceReport report_of(const Engine& engine) {
     if (!engine.options.counted()) report.refreshes = engine.clock.refresh_rate();  // a test does not live by the clock
     report.view = engine.hd_view.report();
     report.start = about.start;
+    report.window = window.curve().describe();
     report.pace = &about.pace;
     return report;
 }
