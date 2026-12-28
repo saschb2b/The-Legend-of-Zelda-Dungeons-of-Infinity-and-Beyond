@@ -64,18 +64,21 @@ def is_measured(key):
 
 def filled(text, said):
     """The text without its marks, and with something in the place of its values. `said` are the texts of this language by their keys."""
+    keep = measure.without_spaces(text)
+
     def one(match):
         sign, name, _ = match.groups()
         if sign or not name:
-            return '' if sign == '-' else sign or ''
+            return '*' if keep and match[3] == '*' else '' if sign == '-' else sign or ''
         if '@' in name:
             article, verb = name.split('@')
             word = said.get(f'play.{verb.lower()}_button')  # in the box of the game the lines end as they do with the name of the button
-            return article + word[0] if word else 'MM'
+            name = article + word[0] if word else 'MM'
+            return '{' + name + '}' if keep else name
         if name in ONE_OF:
             return max((form for key, forms in said.items() if fnmatchcase(key, ONE_OF[name]) for form in forms), key=measure_letters, default='')
         return OFTEN.get(name, '88')
-    return po.MARKS.sub(one, text)
+    return measure.marked(po.MARKS.sub(one, text))
 
 
 def measure_letters(text):
@@ -84,17 +87,7 @@ def measure_letters(text):
 
 def lines(text, width):
     """NovaUI_Lines: a line ends before the word that would be too wide."""
-    found = []
-    for part in text.split('\n'):
-        line, *words = part.split(' ')
-        for word in words:
-            if measure_letters(f'{line} {word}') <= width:
-                line = f'{line} {word}'
-            else:
-                found.append(line)
-                line = word
-        found.append(line)
-    return found
+    return [line for part in text.split('\n') for line in measure.split(part, LETTERS, width + 1)]
 
 
 def lacks(text, spaces):
@@ -126,19 +119,43 @@ def inside(place, said):
                 yield key, text
 
 
+def space_for(key, form, spaces):
+    if not measure.without_spaces(form):
+        return spaces
+    if key == 'options.item_messages.sample':
+        return [Space(107, 2, False)]  # NovaOptions_DrawOnStage, at 0.8
+    # Five square signs. NovaOptions_DrawValue fits them at 95%, the key cap grows with
+    # its name (NovaKeyWidth), and the glass fits five 0.9 em signs into 4.4 em.
+    if key.startswith(('options.keys.', 'play.glass.')) or fnmatchcase(key, 'options.touch_way.[0-9]'):
+        return [Space(60, 1, False)]
+    return spaces
+
+
 def lacking(said):
     """(keys, text, what it lacks) for every text of a language that needs more space than it has, alone or together with others. `said` has the forms of
     each text by its key."""
     for key, forms in said.items():
         spaces = spaces_of(key)
         for form in forms if spaces else ():
-            if missing := lacks(filled(form, said), spaces):
+            room = space_for(key, form, spaces)
+            if missing := lacks(filled(form, said), room):
                 yield [key], form, missing
     for place in places():
         if place.between == INSIDE:
             for key, text in inside(place, said):
-                if missing := lacks(filled(text, said), place.spaces):
-                    yield [key], text, missing
+                content = filled(text, said)
+                if place.keys[-1] == 'items.got' and measure.without_spaces(content):
+                    # NovaTitle counts the wrapped title. Leave the third line for the description.
+                    rows = measure.split(content, measure.MESSAGE_FONT, measure.MESSAGE_WIDTH)
+                    if len(rows) > 2:
+                        yield [key], text, f'needs {len(rows)} lines for a title, and there are 2'
+                        continue
+                else:
+                    rows = [content]
+                for line in rows:
+                    if missing := lacks(line, place.spaces):
+                        yield [key], text, missing
+                        break
         elif place.between and all(key in said for key in place.keys):
             together = place.between.join(max(said[key], key=measure_letters) for key in place.keys)
             if missing := lacks(filled(together, said), place.spaces):

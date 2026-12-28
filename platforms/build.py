@@ -307,7 +307,7 @@ def windows(version, program=None, out=DIST):
 
 # The languages that NSIS has its own words for, as it calls them. In others the installer speaks English.
 OF_INSTALLER = {'en': 'English', 'ca': 'Catalan', 'cs': 'Czech', 'cy': 'Welsh', 'da': 'Danish', 'de': 'German', 'es': 'Spanish', 'et': 'Estonian', 'eu': 'Basque',
-                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'lt': 'Lithuanian',
+                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
                 'lv': 'Latvian', 'nb': 'Norwegian', 'nl': 'Dutch', 'pl': 'Polish', 'pt': 'Portuguese', 'pt-BR': 'PortugueseBR', 'ro': 'Romanian', 'sk': 'Slovak',
                 'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish'}
 

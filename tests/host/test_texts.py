@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / 'engine/tools'))
 
 import additions  # noqa: E402
+import letter_pages  # noqa: E402
 import measure  # noqa: E402
 import po  # noqa: E402
 import seen_texts  # noqa: E402
@@ -251,6 +252,8 @@ class MadeUpTests(Case):
         wrong = ['5: over one another: "«Ýés»" and "«Nó»"']
         self.assertEqual(seen_texts.judge(told, {}, (640, 480), states={5: 'menu pause row 1 asks 0'}), wrong)
         self.assertGreater(len(seen_texts.judge(told, {}, (640, 480), states={5: 'menu pause row 1'})), len(wrong))
+        self.assertEqual(seen_texts.judge(told, {}, (640, 480), presses=[(2, 'CLOSE', 3), (6, 'B', 7)]), wrong)
+        self.assertGreater(len(seen_texts.judge(told, {}, (640, 480), presses=[(2, 'CLOSE', 3), (4, 'B', 5)])), len(wrong))
 
 
 class WidthTests(unittest.TestCase):
@@ -260,6 +263,46 @@ class WidthTests(unittest.TestCase):
         self.assertTrue(all(measure.width(line) < measure.MESSAGE_WIDTH for line in lines))
         self.assertEqual(measure.width('\u00a0'), measure.width(' '))
         self.assertLess(measure.width('\u202f'), measure.width(' '))
+
+    def test_lines_without_spaces(self):
+        self.assertEqual(text_space.filled('赤い*石*を{@action}で', {'play.action_button': ['ボタン']}), '赤い{石}を{ボタン}で')
+        self.assertEqual(list(measure.line_words('キーをギュッと')), ['キー', 'を', 'ギュッ', 'と'])
+        self.assertEqual(measure.split('a  b', 'sNovaLetters', 100), ['a  b'])
+        self.assertEqual(measure.width('　', 'sNovaLetters'), 6)
+        self.assertEqual(measure.width('　', 'sNovaSans'), 17)
+        self.assertEqual(text_space.lines('何？　村だ！', 36), ['何？', '村だ！'])
+        self.assertEqual(text_space.lines('何？　村だ！', 66), ['何？　村だ！'])
+        # Ten pixels for each sign, including those that do not have a drawing yet.
+        with patch.object(measure, 'width', lambda text, font: 10 * len(text)):
+            self.assertEqual(text_space.lines('行く。「行こう！」', 30), ['行く。', '「行こ', 'う！」'])
+            self.assertEqual(text_space.lines('門のABC123を開く', 60), ['門の', 'ABC123', 'を開く'])
+            self.assertEqual(text_space.lines('村の１２３４階', 40), ['村の', '１２３４', '階'])
+            self.assertEqual(text_space.lines('鍵を{action button}で使う', 160), ['鍵を', '{action button}で', '使う'])
+            self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を', '取る'])
+            self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
+                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十', '三十四'])
+            self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七', '八九十'])
+
+    def test_japanese_phrases(self):
+        self.assertEqual(measure.message('反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！'),
+                         ['反乱軍の村へようこそ！', '悪さをしたら、サルラックの', '穴行きだぞ！'])
+        self.assertEqual(text_space.lines('道具を拾ったときにメッセージを表示します。', 127),
+                         ['道具を拾ったときに', 'メッセージを', '表示します。'])
+        self.assertEqual(text_space.lines('入手メッセージの表示を切り替える。', 127), ['入手メッセージの', '表示を切り替える。'])
+        for word in ('お守り', 'ご用', '切り替え', '引き返す', '思い出', '持ち主'):
+            self.assertEqual(text_space.lines('話、' + word + 'あいうえお', 48)[0], '話、', word)
+        self.assertEqual(text_space.lines('あいうえおかきくけこ', 96), ['あいうえおかき', 'くけこ'])
+        info = '敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。'
+        self.assertEqual(text_space.lines(info, int(322 / 0.92)), [info])
+
+    def test_square_labels_and_titles(self):
+        for key in ('options.touch_way.2', 'options.keys.status', 'play.glass.status'):
+            self.assertEqual(text_space.too_long({key: ['ステータス']}), [])
+            self.assertTrue(text_space.too_long({key: ['ステータスス']}))
+        title = {'items.got': ['{item}を手に入れた！'], 'items.kinstone.red.got': ['赤の*しあわせのカケラ*']}
+        self.assertEqual(text_space.too_long(title), [])
+        title['items.kinstone.red.got'] = ['赤' * 30]
+        self.assertTrue(text_space.too_long(title))
 
     def test_a_page_leaves_a_word_or_two(self):
         joke = "You must be made of cheese, because you're looking Gouda! I know, good right? I'm such a stud!"
@@ -282,6 +325,37 @@ class GameTests(unittest.TestCase):
 
     def test_english_has_space_everywhere(self):
         self.assertEqual(text_space.too_long({entry.key: entry.english for entry in po.english(translations.TEXT / 'en')}), [])
+
+    def test_the_drawings_of_each_catalogue(self):
+        for code, name in letter_pages.NAMES.items():
+            path = translations.TEXT / f'{code}.po'
+            rows = letter_pages.drawings(code)
+            signs = letter_pages.signs(po.read(path)) if path.exists() else set(rows)
+            for c in sorted(signs | set(name)):
+                self.assertIn(c, rows)
+                if c == '　':
+                    continue
+                ink = rows[c][:400]
+                self.assertTrue(any(ink), c)
+                self.assertTrue(any(ink[20 * y + x] for y in range(4, 16) for x in range(3, 15)), c)
+                self.assertGreater(max(rows[c][800:2400]), 127, c)
+                self.assertGreater(max(rows[c][2400:]), 127, c)
+
+    def test_only_the_needed_letters_are_packed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'text').mkdir()
+            (root / 'touch').mkdir()
+            language = po.File(header='Language: ja\nX-In-The-Game: no\n', entries=[po.Entry('play.glass.bag', 'Bag', texts=['バッグ'])])
+            language.entries.append(po.Entry('village.grave.stupid', 'Arrow', texts=['A1\n→']))
+            po.write(language, root / 'text/ja.po')
+            files = letter_pages.pages(root)
+            self.assertEqual(files['letters/names/signs'].decode(), '日本語')
+            self.assertEqual(set(files['letters/ja/signs'].decode()), set('バッグ→'))
+            self.assertEqual(len(files['letters/ja/pixels']), 4 * 800)
+            self.assertEqual(len(files['letters/ja/heading']), 4 * 1600)
+            self.assertEqual(len(files['letters/ja/world']), 4 * 1600)
+            self.assertIn('グ 900'.encode(), files['touch/ja/glass'])
 
     def test_the_glass_has_all_capitals(self):
         there = {line.split(' ')[0] for line in (ROOT / 'game/touch/letters.txt').read_text(encoding='utf-8').splitlines()}

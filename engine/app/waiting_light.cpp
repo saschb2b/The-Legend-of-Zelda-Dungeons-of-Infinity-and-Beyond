@@ -22,7 +22,8 @@ float smooth(float from, float to, float at) {
 
 }  // namespace
 
-bool WaitingLight::start(Bytes pack, std::string& error, bool can_lose_context) {
+bool WaitingLight::start(Bytes pack, std::string& error, bool can_lose_context, const std::string& language) {
+    language_ = language;
     if (can_lose_context) graphics_.keep_copies();
     started_ = archive_.open(pack, error) && graphics_.start(Window::find_function, error);
     if (!started_) return false;
@@ -89,7 +90,7 @@ void WaitingLight::draw_light(float opacity) {
 void WaitingLight::draw_word(std::string_view word, float opacity) {
     if (letters_are_ == kUnknown) {
         std::string error;
-        letters_are_ = letters_.start(graphics_, archive_, error) ? kThere : kMissing;
+        letters_are_ = letters_.start(graphics_, archive_, error, language_) ? kThere : kMissing;
         if (letters_are_ == kMissing) log_line("beyond: the first page has no text: %s", error.c_str());
     }
     if (letters_are_ == kMissing) return;

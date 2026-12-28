@@ -561,7 +561,7 @@ function NovaOptions_DrawSlider(right, middle, info, value, focused) {
 function NovaOptions_NameWidth(info) {
     var layout = NovaOptions_Layout(), left = layout.row_x + 7;
     switch (info.kind) {
-        case "toggle": return layout.value_right - 30 - max(24, NovaOptions_SwitchWidth()) - left;
+        case "toggle": return layout.value_right - (beyond_line_words(info.label) == undefined ? 30 : 35) - max(24, NovaOptions_SwitchWidth()) - left;
         case "volume": return NovaOptions_Bar(info).left - 5 - left;
         case "choice": return layout.value_center - 38 - left;
         default: return layout.value_right - 78 - left;

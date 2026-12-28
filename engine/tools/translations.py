@@ -32,6 +32,7 @@ KNOWN = {
     'ca': ('Català', NOT_ONE), 'cs': ('Čeština', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'), 'da': ('Dansk', NOT_ONE), 'de': ('Deutsch', NOT_ONE),
     'es': ('Español', NOT_ONE), 'et': ('Eesti', NOT_ONE), 'eu': ('Euskara', NOT_ONE), 'fi': ('Suomi', NOT_ONE), 'fr': ('Français', ABOVE_ONE), 'gl': ('Galego', NOT_ONE),
     'hr': ('Hrvatski', f'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : {SLAVIC});'), 'hu': ('Magyar', NOT_ONE), 'it': ('Italiano', NOT_ONE),
+    'ja': ('日本語', 'nplurals=1; plural=0;'),
     'nb': ('Norsk bokmål', NOT_ONE), 'nl': ('Nederlands', NOT_ONE), 'pl': ('Polski', f'nplurals=3; plural=(n==1 ? 0 : {SLAVIC});'), 'pt': ('Português', NOT_ONE),
     'pt-BR': ('Português (BR)', ABOVE_ONE), 'ro': ('Română', 'nplurals=3; plural=(n==1 ? 0 : n==0 || (n%100>0 && n%100<20) ? 1 : 2);'),
     'sk': ('Slovenčina', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'), 'sv': ('Svenska', NOT_ONE), 'tr': ('Türkçe', NOT_ONE),
@@ -100,7 +101,8 @@ def count_of_speakers(text):
 
 def pages(text):
     """How many pages it fills in the box, as far as that can be told without its values."""
-    lines = measure.message(re.sub(r'(^|\n\n)\([^()]+\) ', r'\1', po.MARKS.sub('', text)).replace('^', '\n').replace('|', ''))
+    plain = text_space.filled(text, {}) if measure.without_spaces(text) else po.MARKS.sub('', text)
+    lines = measure.message(re.sub(r'(^|\n\n)\([^()]+\) ', r'\1', plain).replace('^', '\n').replace('|', ''))
     return -(-len(lines) // 3)
 
 
@@ -124,7 +126,7 @@ def compare_text(text, english):
         wrong.append('"^" ends a title and "|" what is said in passing. They stand where the English text has them')
     elif text.count('|') < english.count('|'):
         hints.append('it lacks a "|". So all of it is said in passing')
-    elif re.search(r'[^.!?,]\|', text):
+    elif re.search(r'[^.!?,。！？，、]\|', text):
         hints.append('what stands before "|" is read by itself, so it ends with a sentence or a comma')
     if count_of_speakers(text) != count_of_speakers(english):
         wrong.append('a page that begins with (Somebody) in English has to begin so here')

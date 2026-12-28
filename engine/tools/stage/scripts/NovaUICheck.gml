@@ -10,13 +10,7 @@ function NovaUI_CheckThat(what, got, wanted) {
 }
 
 function NovaUI_Check() {
-    NovaUI_Init();
-    global.NovaChecks = {count: 0, wrong: 0};
-    NovaUI_CheckMarks();
-    NovaUI_CheckLiftedButtons();
-    NovaUI_CheckLines();
-    NovaUI_CheckPages();
-    NovaUI_CheckBreaks();
+    NovaUI_CheckText();
     NovaUI_CheckPlaces();
     NovaUI_CheckPeople();
     NovaUI_CheckItems();
@@ -38,6 +32,18 @@ function NovaUI_Check() {
     NovaUI_CheckNotes();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
+}
+
+// "call NovaUI_CheckText" runs just the tests of messages, without any of the other pages.
+function NovaUI_CheckText() {
+    NovaUI_Init();
+    global.NovaChecks = {count: 0, wrong: 0};
+    NovaUI_CheckMarks();
+    NovaUI_CheckLiftedButtons();
+    NovaUI_CheckLines();
+    NovaUI_CheckPages();
+    NovaUI_CheckBreaks();
+    show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of messages, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
 // What stands out in a text does so in its lines, too, wherever they end
@@ -138,7 +144,10 @@ function NovaUI_CheckPeople() {
 function NovaUI_CheckPassing(lines, text) {
     if (array_length(lines) == 0) return;
     var words = lines[0];
-    if (array_length(lines) > 1) words += " " + lines[1];
+    if (array_length(lines) > 1) {
+        var gap = string_char_at(text, string_length(words) + 1);
+        words += (gap == " " || gap == "　" ? gap : "") + lines[1];
+    }
     var last = lines[array_length(lines) - 1];
     NovaUI_CheckThat("\"" + words + "\" fits above a head", array_length(lines) < 3 && NovaPassing_Fits(lines[0]) && NovaPassing_Fits(last), true);
     var count = string_length(words);
@@ -146,19 +155,45 @@ function NovaUI_CheckPassing(lines, text) {
     if (!falters) count -= 3; // "..." stands for a comma
     NovaUI_CheckThat("\"" + words + "\" is said later too", string_copy(words, 1, count) == string_copy(text, 1, count), true);
     var after = string_char_at(text, falters ? count : count + 1);
-    NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?" : ",") > 0, true);
+    NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?。！？" : ",、") > 0, true);
 }
 
 // A page ends with a sentence where one ends in its last line, and no word is lost
 function NovaUI_CheckBreaks() {
+    NovaUI_CheckThat("no space after a sentence", string_join_ext("/", beyond_line_words("行く。「キー」を")), "行/く。/「キー」/を");
+    NovaUI_CheckThat("a mark and its particle", string_join_ext("/", beyond_line_words("この{石}を取る")), "こ/の/{石}を/取/る");
+    NovaUI_CheckThat("no space lost or added", NovaPassing_Join(NovaPassing_Words("村の門"), 0, 3), "村の門");
     NovaUI_CheckThat("a sentence that ends in a line", NovaMessage_SentenceEnd("is lost. We have"), 8);
     NovaUI_CheckThat("the last of two", NovaMessage_SentenceEnd("No! Is it lost? We"), 15);
     NovaUI_CheckThat("one that ends with the line", NovaMessage_SentenceEnd("Go. It is lost."), 15);
     NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
+    draw_set_font(global.Font_Blue);
+    var mixed = "AA村AA村AA村AA村", wide = string_width("AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA村");
+    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA村");
+    if (beyond_language() == "ja") {
+        var guard = "反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！";
+        NovaUI_CheckThat("the gate", string_join_ext("/", NovaMessage_BreakLines(guard, global.Font_Blue, 186)),
+            "反乱軍の村へようこそ！/悪さをしたら、サルラックの/穴行きだぞ！");
+        NovaUI_CheckThat("help on a phone", string_join_ext("/", NovaUI_Lines("道具を拾ったときにメッセージを表示します。", 127)),
+            "道具を拾ったときに/メッセージを/表示します。");
+        var bag = "敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。";
+        NovaUI_CheckThat("the bag", string_join_ext("/", NovaUI_Lines(bag, 322, 0.92)), bag);
+    }
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
         var lines = NovaMessage_BreakLines(texts[i], global.Font_Blue, 186);
+        if (beyond_line_words(texts[i]) != undefined) {
+            // Only a space at an actual break may have disappeared.
+            var joined = lines[0];
+            for (var j = 1; j < array_length(lines); j++) {
+                var gap = string_char_at(texts[i], string_length(joined) + 1);
+                joined += (gap == " " || gap == "　" ? gap : "") + lines[j];
+            }
+            NovaUI_CheckThat("the signs of a message", joined, texts[i]);
+            continue;
+        }
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", lines), texts[i]);
         for (var j = 2; j < array_length(lines) - 1; j += 3) NovaUI_CheckThat("\"" + lines[j] + "\" ends its page", NovaMessage_SentenceEnd(lines[j]), string_length(lines[j]));
     }
@@ -180,7 +215,9 @@ function NovaUI_CheckItems() {
             var find = NovaFind_Picture(item_class, item_index);
             NovaUI_CheckThat("picture of " + name, find.width > 3 && find.width <= 18 && find.height > 3 && find.height <= 18, true);
             var lines = NovaWords_Lines(NovaWords_Plain(info), global.Font_Blue, DialogueBoxW - 14);
-            array_push(lines, NovaWords_Plain(Say("items.got", {item: Item_Got(item_class, item_index, 1)})));
+            var title = Say("items.got", {item: Item_Got(item_class, item_index, 1)});
+            if (beyond_line_words(title) == undefined) array_push(lines, NovaWords_Plain(title));
+            else lines = array_concat(lines, NovaWords_Lines(title, global.Font_Blue, DialogueBoxW - 14));
             for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.79, true);
             NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(Say("play.shop.offer", {item: name, count: 20}), info).rows) <= 3, true);
         }

@@ -108,7 +108,7 @@ function NovaPassing_Take(passing, layout, person) {
 // lie over what stands on that side. If they find no room there, all stays as it was
 function NovaPassing_GoAside(passing, layout) {
     var lines = passing.lines;
-    var words = string_split(lines[0], " ");
+    var words = NovaPassing_Words(lines[0]);
     var ways = array_length(lines) == 1 ? [NovaPassing_InTwo(words, array_length(words)), lines] : [lines];
     for (var i = 0; i < array_length(ways); i++) for (var side = -1; side <= 1 && array_length(ways[i]) > 0; side += 2) {
         passing.lines = ways[i];
@@ -208,7 +208,7 @@ function NovaPassing_Plain(text) {
 // Nobody breaks off in the middle of a thought. So this is the first sentence, or its beginning if that says something by itself, which has a "|"
 // behind it: the one of them that needs only one line, or else two. If both are too long he says nothing
 function NovaPassing_Begin(text) {
-    var words = string_split(NovaPassing_Plain(text), " ");
+    var words = NovaPassing_Words(NovaPassing_Plain(text));
     // The first sentence, but more than a call
     var count = 1;
     while (count < array_length(words) && !(NovaPassing_Ends(words, count) && string_length(NovaPassing_Join(words, 0, count)) >= 10)) count++;
@@ -216,21 +216,31 @@ function NovaPassing_Begin(text) {
     var stop = string_pos("|", text);
     if (array_length(sentence) == 1 || stop == 0) return sentence;
     var thought = NovaPassing_Plain(string_copy(text, 1, stop - 1));
-    if (string_ends_with(thought, ",")) thought = string_copy(thought, 1, string_length(thought) - 1) + "...";
-    words = string_split(thought, " ");
+    if (string_ends_with(thought, ",") || string_ends_with(thought, "、")) thought = string_copy(thought, 1, string_length(thought) - 1) + "...";
+    words = NovaPassing_Words(thought);
     thought = NovaPassing_Break(words, array_length(words));
     return array_length(thought) == 1 || array_length(sentence) == 0 ? thought : sentence;
 }
 
+// Keep a real space on the following word until we know which one begins a line.
+function NovaPassing_Words(text) {
+    var words = beyond_line_words(text);
+    if (words != undefined) return words;
+    words = string_split(text, " ");
+    for (var i = 1; i < array_length(words); i++) words[i] = " " + words[i];
+    return words;
+}
+
 function NovaPassing_Join(words, from, to) {
-    var text = words[from];
-    for (var i = from + 1; i < to; i++) text += " " + words[i];
+    var text = string_trim(words[from]);
+    if (string_char_at(text, 1) == "　") text = string_delete(text, 1, 1);
+    for (var i = from + 1; i < to; i++) text += words[i];
     return text;
 }
 
 // Whether a sentence ends after so many words: not in the middle of "B.O. and"
 function NovaPassing_Ends(words, count) {
-    var next = string_char_at(words[count], 1);
+    var next = string_char_at(NovaPassing_Join(words, count, count + 1), 1);
     return NovaWords_EndsSentence(words[count - 1]) && beyond_capitals(next) == next;
 }
 
@@ -247,7 +257,7 @@ function NovaPassing_InTwo(words, count) {
     for (var i = 1; i < count; i++) {
         var lines = [NovaPassing_Join(words, 0, i), NovaPassing_Join(words, i, count)];
         if (!NovaPassing_Fits(lines[0]) || !NovaPassing_Fits(lines[1])) continue;
-        var width = max(NovaUI_TextWidth(lines[0]), NovaUI_TextWidth(lines[1])) * (string_ends_with(lines[0], ",") ? 0.8 : 1);
+        var width = max(NovaUI_TextWidth(lines[0]), NovaUI_TextWidth(lines[1])) * ((string_ends_with(lines[0], ",") || string_ends_with(lines[0], "、")) ? 0.8 : 1);
         if (width >= shortest) continue;
         shortest = width;
         best = lines;
