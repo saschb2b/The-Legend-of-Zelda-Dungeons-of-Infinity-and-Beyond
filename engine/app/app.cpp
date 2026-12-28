@@ -361,7 +361,8 @@ bool App::frame() {
     const double stepped = Clock::now();
     const bool holds = window_.visible() && play_.holds();
     waits_ = window_.visible() && !holds && steps > 0 && linger(steps);
-    for (int i = 0; i < steps && !holds && !waits_ && goes_on(); i++) {
+    // Keep serving the window between short runs of steps that the host has already taken.
+    for (int i = 0; (i < steps || (i > 0 && i < 32 && play_.catching_up())) && !holds && !waits_ && goes_on(); i++) {
         if (i > 0) {
             take_events(window_, input_);
             if (!window_.visible()) break;
@@ -393,7 +394,7 @@ bool App::frame() {
         const double long_one = std::min(Clock::now() - stepped, 2 * step_takes_ + 0.001);
         step_takes_ += (long_one - step_takes_) * (long_one > step_takes_ ? 0.2 : 0.05);
     }
-    if (steps > 0 && steps_ > first_ && window_.visible()) show();
+    if (steps > 0 && steps_ > first_ && window_.visible() && !play_.catching_up()) show();
     if (steps > 0 && (holds || waits_)) play_.keep_line();
     if (steps > 0 && holds) interrupt();
     return goes_on();

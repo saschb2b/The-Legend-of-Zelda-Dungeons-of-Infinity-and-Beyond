@@ -174,6 +174,50 @@ void delays(int a, int b, int c, int host, int first, int second, int third) {
     }
 }
 
+void coming_back() {
+    Line lines[4];
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
+    int copies[4]{};
+    bool was_away = false, returned = false, caught = false;
+    uint32_t first = 0;
+    for (int tick = 0; tick < 2400; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        const double now = tick / 60.0;
+        for (int i = 1; i < 4; ++i) if (tick == (i - 1) * 170) {
+            if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), now);
+            side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, now);
+        }
+        if (tick == 900) first = side[0]->frame();
+        if (tick == 1100) check(side[0]->frame() > first + 70, "the others did not wait for the missing guest");
+        lines[2].quiet = (tick >= 900 && tick < 1100) || tick >= 1600;
+        for (int i = 0; i < 4; ++i) {
+            if (!side[i]) continue;
+            auto& game = *side[i];
+            game.step(now);
+            if (game.gone()) {
+                if (i == 2 && tick >= 2100) continue;
+                return check(false, "early departure at " + std::to_string(tick) + " place " + std::to_string(i));
+            }
+            if (game.wants_game()) game.give_game(Block(280000, 11));
+            if (game.has_game()) {
+                game.take_game();
+                copies[i]++;
+            }
+            do {
+                if (!game.ready()) break;
+                if (!i && tick >= 900 && tick < 1100 && game.away(2)) was_away = true;
+                if (!i && tick >= 1100 && game.plays(2) && !game.away(2)) returned = true;
+                if (i == 2 && game.catching_up()) caught = true;
+                game.finish({static_cast<uint32_t>(tick)});
+            } while (game.catching_up());
+        }
+    }
+    check(was_away && returned && caught, "away, caught up and back");
+    check(copies[1] == 1 && copies[2] == 2 && copies[3] == 1, "only the guest who came back got a second copy");
+    check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");
+}
+
 void slow_start() {
     Line line;
     line.quiet = true;
@@ -258,6 +302,7 @@ int main() {
     delays(75, 75, 75, 6, 10, 10, 10);
     delays(20, 40, 75, 6, 7, 8, 8);
     delays(130, 130, 130, 9, 12, 12, 12);
+    coming_back();
     slow_start();
     first_picture();
     broken();

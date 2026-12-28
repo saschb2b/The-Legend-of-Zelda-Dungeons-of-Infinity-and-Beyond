@@ -34,6 +34,7 @@ public:
     void tell(uint32_t word) { word_ = word; }
     uint32_t told() const { return current().word; }
     bool ready() const;
+    bool catching_up() const { return !host_ && lines_[0].playing && frame_ + 1 < lines_[0].frame && (!plays(place_) || away(place_)); }
     bool plays(int i) const { return (current().places & (1u << i)) != 0; }
     bool away(int i) const { return (current().away & (1u << i)) != 0; }
     Buttons held(int i) const { return current().hands[i]; }
@@ -54,7 +55,7 @@ private:
         std::shared_ptr<Block> game;
         std::vector<double> pieces;  // last sent in seconds, or 0 if known
         size_t first = 0;
-        bool needs = false, playing = false;
+        bool needs = false, playing = false, sleeping = false;
         Sum other;
     };
     Line lines_[4];  // at a guest only line 0, to the host
@@ -62,7 +63,7 @@ private:
     int place_, delay_ = 2;
     double now_, next_change_ = 0;
     uint32_t frame_ = 0, end_ = 2, slow_until_ = 120, word_ = 0;
-    uint8_t places_ = 1;
+    uint8_t places_ = 1, away_ = 0;
     std::string names_[4];
     uint32_t names_version_ = 1;
     std::vector<StepSet> steps_{kHistory};
@@ -76,6 +77,7 @@ private:
     void send_buttons(int index);
     bool available(uint32_t frame, int except) const;
     void plan(uint32_t frame);
+    void withdraw(int index, bool gone);
     double farthest(int except) const;
     void adapt(double trip);
     void check(Line& line);

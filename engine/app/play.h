@@ -85,6 +85,7 @@ public:
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     bool meeting() const;  // already while the code is open
+    bool catching_up() const;
     bool online() const { return online_; }
     bool tells_silence() const { return tell_silence_; }
     void tell_silence(uint32_t canvas);

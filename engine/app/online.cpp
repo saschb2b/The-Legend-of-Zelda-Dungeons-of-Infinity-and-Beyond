@@ -51,6 +51,11 @@ static void stop_shaking(Controllers& controllers) {
     for (int slot = 0; slot < Controllers::kSlots; slot++) controllers.rumble(slot, 0, 0);
 }
 
+bool Play::catching_up() const {
+    const auto* packets = engine_->session.packets();
+    return packets && packets->catching_up();
+}
+
 bool Play::meeting() const { return engine_->session.active(); }
 
 // The first room after a new version can need all its shaders, and that takes longer than a line may be silent.
@@ -157,7 +162,7 @@ bool Play::before_input(int64_t number) {
         }
         room_ = engine.world.room.number;
         unsettled_ = engine.memory.unsettled();
-        log_line("Together: received step %lld", static_cast<long long>(engine.world.steps_taken));
+        log_line("Together: received step %lld as place %d", static_cast<long long>(engine.world.steps_taken), session.place());
     }
     const double now = Clock::now();
     if (!packets->ready()) {
