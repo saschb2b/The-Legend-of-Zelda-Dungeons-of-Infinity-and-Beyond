@@ -143,13 +143,13 @@ function NovaPartyFriends_Before(near, far) {
 
 // ---- Push
 
-// He walks half as fast as long as his friend can still be pushed, and past him otherwise
+// He walks half as fast as long as his friend can still be pushed, and past him otherwise. Whoever waits at a door keeps his place there
 function NovaPartyFriends_Push() {
     if (State != LinkState.Walking || InDoor) return;
     var friend = NovaPartyFriends_Before(-2, 13);
     if (friend == noone) return;
     var way = NovaPartyFriends_Ahead(Facing), moved = false;
-    with (friend) if (NovaPartyFriends_CanMove(x + way[0] * 2, y + way[1] * 2)) {
+    with (friend) if (NovaWaits == noone && NovaPartyFriends_CanMove(x + way[0] * 2, y + way[1] * 2)) {
         x += way[0] * NovaPartyPush;
         y += way[1] * NovaPartyPush;
         moved = true;
@@ -180,6 +180,7 @@ function NovaPartyFriends_MakeRoomFor(friend) {
     if (friend.InDoor || mine == 0 || his == 0 || mine + his == 3) return; // one walks past the other
     if (abs(friend.x - x) >= NovaPartyApart || abs(friend.y - y) >= 6) return;
     var side = friend.x == x ? (beyond_party_now() < NovaParty_PlaceOf(friend) ? -1 : 1) : sign(x - friend.x);
+    if (NovaWaits != noone && (friend.NovaWaits != NovaWaits || abs(x + side - NovaWaitsAt[0]) > 6)) return; // at a door he makes room for those who wait there as well, and only a little
     if (NovaPartyFriends_CanMove(x + side * 2, y)) x += side * (mine + his == 2 ? NovaPartyPush : NovaPartyDrift);
 }
 
