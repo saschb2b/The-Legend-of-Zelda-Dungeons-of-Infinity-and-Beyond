@@ -1,0 +1,1 @@
+- **From behind Link one no longer looks through a hill of the village into the sky.** Whoever stood right at its foot behind the statues saw a white hole. There is dark earth now.
