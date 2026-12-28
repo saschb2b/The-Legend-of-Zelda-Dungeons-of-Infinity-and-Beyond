@@ -10,13 +10,7 @@ function NovaUI_CheckThat(what, got, wanted) {
 }
 
 function NovaUI_Check() {
-    NovaUI_Init();
-    global.NovaChecks = {count: 0, wrong: 0};
-    NovaUI_CheckMarks();
-    NovaUI_CheckLiftedButtons();
-    NovaUI_CheckLines();
-    NovaUI_CheckPages();
-    NovaUI_CheckBreaks();
+    NovaUI_CheckText();
     NovaUI_CheckPlaces();
     NovaUI_CheckPeople();
     NovaUI_CheckItems();
@@ -38,6 +32,18 @@ function NovaUI_Check() {
     NovaUI_CheckNotes();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
+}
+
+// "call NovaUI_CheckText" runs just the tests of messages, without any of the other pages.
+function NovaUI_CheckText() {
+    NovaUI_Init();
+    global.NovaChecks = {count: 0, wrong: 0};
+    NovaUI_CheckMarks();
+    NovaUI_CheckLiftedButtons();
+    NovaUI_CheckLines();
+    NovaUI_CheckPages();
+    NovaUI_CheckBreaks();
+    show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of messages, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
 // What stands out in a text does so in its lines, too, wherever they end
@@ -158,6 +164,10 @@ function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("the last of two", NovaMessage_SentenceEnd("No! Is it lost? We"), 15);
     NovaUI_CheckThat("one that ends with the line", NovaMessage_SentenceEnd("Go. It is lost."), 15);
     NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
+    draw_set_font(global.Font_Blue);
+    var mixed = "AA村AA村AA村AA", wide = string_width("AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA");
+    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA");
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
