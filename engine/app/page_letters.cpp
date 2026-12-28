@@ -1,6 +1,8 @@
 #include "app/page_letters.h"
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 #include "core/line_words.h"
 #include "core/text.h"
@@ -58,8 +60,22 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
         LetterPages extra;
         extra.read(pack, language, true);
         const int cells = count + static_cast<int>(extra.signs.size());
-        picture_.height = pixels.height = (cells + columns_ - 1) / columns_ * kCell;
-        pixels.rgba.resize(static_cast<size_t>(pixels.height * pixels.width * 4));
+        // The narrow Latin sheet would grow taller than a handheld's 2048-pixel texture limit.
+        const int old_columns = columns_;
+        columns_ = std::max(columns_, static_cast<int>(std::ceil(std::sqrt(cells))));
+        picture_ = {columns_ * kCell, (cells + columns_ - 1) / columns_ * kCell};
+        if (std::max(picture_.width, picture_.height) > graphics.largest_texture()) {
+            error = "too many letters for the first page";
+            return false;
+        }
+        Pixels wider{picture_.width, picture_.height, std::vector<uint8_t>(static_cast<size_t>(picture_.width * picture_.height * 4))};
+        for (int cell = 0; cell < count; cell++) {
+            for (int y = 0; y < kCell; y++) {
+                const auto offset = [=](int columns, int width) { return 4 * ((cell / columns * kCell + y) * width + cell % columns * kCell); };
+                std::copy_n(pixels.rgba.data() + offset(old_columns, pixels.width), kCell * 4, wider.rgba.data() + offset(columns_, wider.width));
+            }
+        }
+        pixels = std::move(wider);
         for (size_t i = 0; i < extra.signs.size(); i++) {
             const int cell = count + static_cast<int>(i);
             extra.paint(pixels, cell % columns_ * kCell, cell / columns_ * kCell, i, "sNovaLetters");

@@ -225,9 +225,10 @@ def main():
     try:
         checker = Checker(Path(words[0]), original)
         checker.check()
+        pages = letter_pages.pages(checker.folder)
         checker.languages = languages(checker.folder)
-        checker.languages.update(letter_pages.pages(checker.folder))
-    except (Mistake, po.Mistake) as mistake:
+        checker.languages.update(pages)
+    except (Mistake, po.Mistake, ValueError) as mistake:
         sys.exit(str(mistake))
     pack(checker, words[1])
     kinds = [kind for kind, *_ in checker.entries]

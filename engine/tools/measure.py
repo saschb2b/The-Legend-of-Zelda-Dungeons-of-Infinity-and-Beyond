@@ -1,6 +1,5 @@
 """How wide a text is in the letters of the game, and how the game breaks its lines. For tools that ask whether something fits."""
 import re
-
 from functools import lru_cache
 from pathlib import Path
 

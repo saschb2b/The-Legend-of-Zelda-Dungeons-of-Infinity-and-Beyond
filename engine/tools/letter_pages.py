@@ -61,23 +61,26 @@ def glass(language, rows):
 
 
 def pages(folder):
-    files = {}
+    files, shared = {}, set()
     for code, name in NAMES.items():
         path = folder / 'text' / (code + '.po')
         language = po.read(path) if path.exists() else None
-        wanted = signs(language) - set(name) if language else set()
+        wanted = signs(language) - set(''.join(NAMES.values())) if language else set()
         rows = drawings(code)
         missing = (wanted | set(name)) - rows.keys()
         if missing:
             from letters import make_rows
-            rows = {**rows, **make_rows(code, missing)}
-        if language and (labels := glass(language, rows)):
-            files[f'letters/{code}/glass'] = labels
-        for part, letters in [('names', name), (code, ''.join(sorted(wanted)))]:
+            rows.update(make_rows(code, missing))
+            import measure
+            measure.widths.cache_clear()
+        if language and (folder / 'touch').exists() and (labels := glass(language, rows)):
+            files[f'touch/{code}/glass'] = labels
+        for part, letters in [('names', ''.join(c for c in name if c not in shared)), (code, ''.join(sorted(wanted)))]:
             if not letters:
                 continue
             prefix = f'letters/{part}/'
-            files[prefix + 'signs'] = letters.encode()
+            files[prefix + 'signs'] = files.get(prefix + 'signs', b'') + letters.encode()
             for face, start, end in [('pixels', 0, PIXELS), ('heading', PIXELS, PIXELS + SMOOTH), ('world', PIXELS + SMOOTH, ROW)]:
-                files[prefix + face] = b''.join(rows[c][start:end] for c in letters)
+                files[prefix + face] = files.get(prefix + face, b'') + b''.join(rows[c][start:end] for c in letters)
+        shared.update(name)
     return files

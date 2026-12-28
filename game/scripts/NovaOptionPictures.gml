@@ -307,8 +307,8 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
                 var sample = Say("options.item_messages.sample");
                 if (beyond_line_words(sample) != undefined) {
                     var lines = NovaUI_Lines(sample, 86, 0.8);
-                    var top = y + 8 - (array_length(lines) - 1) * 12;
-                    NovaUI_Glass(NovaGlass.Tag, px - 47, top, 94, y + 28 - top);
+                    var top = y + 8 - (array_length(lines) - 1) * 8;
+                    NovaUI_Glass(NovaGlass.Tag, px - 47, top, 94, 8 + array_length(lines) * 12);
                     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, top + 2 + i * 12, lines[i], 0.8, NovaCream, 0.5);
                 } else {
                     NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);

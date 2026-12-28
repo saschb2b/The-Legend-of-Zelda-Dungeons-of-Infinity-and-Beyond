@@ -281,6 +281,15 @@ class WidthTests(unittest.TestCase):
                              ['一二三', '四五六', '七。', '八九十', '十一十', '二十三', '十四'])
             self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七八九', '十'])
 
+    def test_square_labels_and_titles(self):
+        for key in ('options.touch_way.2', 'options.keys.status', 'play.glass.status'):
+            self.assertEqual(text_space.too_long({key: ['ステータス']}), [])
+            self.assertTrue(text_space.too_long({key: ['ステータスス']}))
+        title = {'items.got': ['{item}を手に入れた！'], 'items.kinstone.red.got': ['赤の*しあわせのカケラ*']}
+        self.assertEqual(text_space.too_long(title), [])
+        title['items.kinstone.red.got'] = ['赤' * 30]
+        self.assertTrue(text_space.too_long(title))
+
     def test_a_page_leaves_a_word_or_two(self):
         joke = "You must be made of cheese, because you're looking Gouda! I know, good right? I'm such a stud!"
         self.assertEqual(measure.left_alone(f'What do you think of my pick-up line? "{joke}'), 'Gouda!')
@@ -322,6 +331,7 @@ class GameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / 'text').mkdir()
+            (root / 'touch').mkdir()
             language = po.File(header='Language: ja\nX-In-The-Game: no\n', entries=[po.Entry('play.glass.bag', 'Bag', texts=['バッグ'])])
             po.write(language, root / 'text/ja.po')
             files = letter_pages.pages(root)
@@ -330,7 +340,7 @@ class GameTests(unittest.TestCase):
             self.assertEqual(len(files['letters/ja/pixels']), 3 * 800)
             self.assertEqual(len(files['letters/ja/heading']), 3 * 1600)
             self.assertEqual(len(files['letters/ja/world']), 3 * 1600)
-            self.assertIn('グ 900'.encode(), files['letters/ja/glass'])
+            self.assertIn('グ 900'.encode(), files['touch/ja/glass'])
 
     def test_the_glass_has_all_capitals(self):
         there = {line.split(' ')[0] for line in (ROOT / 'game/touch/letters.txt').read_text(encoding='utf-8').splitlines()}

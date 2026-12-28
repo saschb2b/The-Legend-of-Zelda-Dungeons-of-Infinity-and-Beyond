@@ -620,9 +620,9 @@ void App::note_picture(double ahead) {
 // The buttons on a touch screen, and what is around the game's picture then.
 void App::draw_touch(bool is_new) {
     if (!input_.touch.shown()) return touch_picture_.stop();
-    const std::string labels = "letters/" + languages_.texts.language() + "/glass";
+    const std::string labels = "touch/" + languages_.texts.language() + "/glass";
     if (touch_picture_.started() && touch_picture_.language() != languages_.texts.language() &&
-        (files_.pack().find(labels) || files_.pack().find("letters/" + touch_picture_.language() + "/glass"))) touch_picture_.stop();
+        (files_.pack().find(labels) || files_.pack().find("touch/" + touch_picture_.language() + "/glass"))) touch_picture_.stop();
     if (!touch_picture_.started()) {
         std::vector<uint8_t> file;
         std::string error;

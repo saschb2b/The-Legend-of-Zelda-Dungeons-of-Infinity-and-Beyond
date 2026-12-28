@@ -21,7 +21,6 @@ constexpr LineRule kLineRules[] = {
     {'s', "", U" 　"},
     {'i', "iopmws", U"　-ヿ㐀-鿿가-힣豈-﫿𠀀-𲎯"},  // punctuation, kana, Han and Hangul
     {'m', "iomws", U"{"},
-
     {'f', "", U"\u00a0\u202f"},
     {'w', "iops", U""},  // Latin letters and numbers, including full-width digits
 };

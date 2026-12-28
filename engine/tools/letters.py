@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes the sheets of letters in game/pictures/, with those that other languages need.
 
+  engine/tools/letters.py --pages game/text/ja.po    add new signs used in Japanese
   engine/tools/letters.py SERIF_FONT     all of them
   engine/tools/letters.py                only sNovaSans
 
@@ -475,6 +476,7 @@ def all_but_sans(serif_file):
 
 def make_rows(code, signs):
     """The game's ink and shade, then two small distance fields. Keep the outlines outside the pack."""
+    import letter_pages
     global SIZE, FINER
     folder = HERE.parents[1] / 'build/fonts'
     faces = {'ja': ('fusion12/fusion-pixel-12px-monospaced-ja.ttf', 'zenantique/ZenAntique-Regular.ttf', 'zenkakugothicnew/ZenKakuGothicNew-Medium.ttf')}
@@ -488,11 +490,12 @@ def make_rows(code, signs):
     SIZE, FINER = 50, 2
     rows = {}
     try:
+        opened = [pixel, *(open_font(f, SIZE) for f in fonts)]
         for c in sorted(signs):
             if c == '　':
-                rows[c] = bytes(4000)
+                rows[c] = bytes(letter_pages.ROW)
                 continue
-            for face in [pixel, *(open_font(f, SIZE) for f in fonts)]:
+            for face in opened:
                 if not face.getmask(c).getbbox() or bytes(face.getmask(c)) == bytes(face.getmask(chr(0xffff))):
                     raise ValueError(f'{face.getname()} has no {c}')
             tile = Image.new('L', (CELL, CELL))
@@ -516,7 +519,7 @@ def make_rows(code, signs):
 
 
 def main():
-    if sys.argv[1:2] == ['--pages']:
+    if len(sys.argv) == 3 and sys.argv[1] == '--pages':
         import letter_pages
         import po
         path = Path(sys.argv[2])

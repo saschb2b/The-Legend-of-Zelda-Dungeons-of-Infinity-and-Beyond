@@ -197,7 +197,9 @@ function NovaUI_CheckItems() {
             var find = NovaFind_Picture(item_class, item_index);
             NovaUI_CheckThat("picture of " + name, find.width > 3 && find.width <= 18 && find.height > 3 && find.height <= 18, true);
             var lines = NovaWords_Lines(NovaWords_Plain(info), global.Font_Blue, DialogueBoxW - 14);
-            array_push(lines, NovaWords_Plain(Say("items.got", {item: Item_Got(item_class, item_index, 1)})));
+            var title = Say("items.got", {item: Item_Got(item_class, item_index, 1)});
+            if (beyond_line_words(title) == undefined) array_push(lines, NovaWords_Plain(title));
+            else lines = array_concat(lines, NovaWords_Lines(title, global.Font_Blue, DialogueBoxW - 14));
             for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.79, true);
             NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(Say("play.shop.offer", {item: name, count: 20}), info).rows) <= 3, true);
         }

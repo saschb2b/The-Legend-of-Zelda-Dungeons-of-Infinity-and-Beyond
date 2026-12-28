@@ -1,7 +1,7 @@
 // Looks at the first page.
 //
 //   test_app_first_page                                     where everything lies in windows of all sizes, without a window
-//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW]
+//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW [LANGUAGE]]
 //
 // The second draws it into a picture as it looks after some seconds. LEFT to BOTTOM are pixels that a notch covers. HOW is `stands`
 // when nothing goes on without the player, `done` when the game is there, or a number for how dark it is behind the name already.

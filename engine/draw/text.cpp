@@ -120,8 +120,10 @@ int Drawing::add_letters(int sprite, const LetterSheet& sheet, int separation, s
 
 // Only the selected language needs its extra pages. The font numbers that scripts keep do not change.
 void Drawing::use_letters(const Archive& pack, const std::string& code) {
-    if (language_ == code) return;
-    language_ = code;
+    // A switch between languages with the same sheets keeps their textures.
+    const std::string chosen = pack.find("letters/" + code + "/signs") ? code : "names";
+    if (language_ == chosen) return;
+    language_ = chosen;
     letters_.read(pack, code);
     for (Font& font : fonts_) {
         if (font.sheet.empty()) continue;
