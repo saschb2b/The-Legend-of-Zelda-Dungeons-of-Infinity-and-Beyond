@@ -99,7 +99,7 @@ What else can happen:
 | New pictures a second in a room full of lava | 52.0 with HDR, 52.2 without |
 | Memory of the game | 865 MB before, 1177 with HDR, and 1221 to 1269 after switching it off and on five more times |
 | HDR switched off and on again | 2 to 3 ms, in the same context |
-| The first time that it is switched on | half a second. In a new folder 21 seconds, because the driver has never seen those shaders, and for most of them the window does not answer |
+| The first time that it is switched on | half a second, when the driver knows the shaders |
 
 At 1920 x 1044 OpenGL waits 0.7 ms for the shared texture and gives it back in 0.9, and Windows takes it in 0.3.
 
@@ -237,7 +237,7 @@ The view draws on canvases that need twice the memory, and blurs one small canva
 ## Known and left
 
 - Seen by a person on one display so far, a television at a Radeon RX 9060 XT. On a Steam Deck OLED nobody has tried it yet. Its chip should need less than half a millisecond for the way to the display at 1280 x 800, which is an estimate.
-- **The first time that HDR is switched on in a new folder on Windows the game stands still**, for 21 seconds with the fastest Radeon. The shaders for it have to be made in portions as at a [start](SYSTEM.md).
+- **The first time that HDR is switched on, a driver has to make some 70 shaders.** With `--steps`, where all of them are made in one go, that took 21 seconds on the fastest Radeon. By the clock, as a player has it, nobody has measured it yet.
 - **On Windows nobody has looked at it yet.** What can be measured there was measured with one Radeon. For the chips of NVIDIA and Intel the log of a player has to say whether it works. When it is right `HdrChoice::kAtFirst` can be true there, too.
 - Other systems: SDL2 has no way for HDR, and each system has one of its own. A Mac needs one that does not disturb what the desktop shows.
 - **No phone has shown it yet**, only an emulated one with Android 16. When one does it well `HdrChoice::kAtFirst` can be true there, too.
