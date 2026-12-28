@@ -112,8 +112,8 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
     put(graphics_, "Darker", mood.darker);
     put(graphics_, "Brighter", mood.brighter + mood.darker * -1);
-    // Without fog between the trees a little of it lies over all of them.
-    const float fog = shaders_.has(ShaderSet::kFog) ? 0 : from.lighting.rain() ? 0.20f * mood.mist : 0.10f * from.lighting.mist(), haze = mood.haze_strength + fog;
+    // Without fog between the trees a little of it lies over all of them. The game's own camera sees what lies on the ground instead (ground_fog.h), and the crowns are clear.
+    const float fog = shaders_.has(ShaderSet::kFog) ? 0 : from.lighting.rain() ? 0.20f * mood.mist * static_cast<float>(from.camera.low()) : 0.10f * from.lighting.mist(), haze = mood.haze_strength + fog;
     const Colour colour = haze > 0 ? (mood.haze * mood.haze_strength + mood.ambient * fog) * (1 / haze) : mood.haze;
     put(graphics_, "Haze", {colour.red, colour.green, colour.blue, haze});
     if (is_around && from.far.most > 0) put(graphics_, "Haze", {from.air.red, from.air.green, from.air.blue, from.far.most});

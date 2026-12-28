@@ -7,6 +7,7 @@
 #include "view/made_pictures.h"
 #include "view/rain.h"
 #include "view/rings.h"
+#include "view/storm.h"
 #include "view/wind.h"
 
 using namespace beyond;
@@ -239,6 +240,32 @@ void test_showers() {
     check(landed[0] > 0 && rain.beads().empty(), "a drop from the eaves lands on what is below them");
 }
 
+// A gust shakes the water out of the crowns, and they go on dripping while the wind rests after it.
+void test_crowns() {
+    constexpr int kLonger = 110;  // than that no gust is remembered
+    int rests = 0, drips = 0, too_soon = 0, too_long = 0;
+    float most = 0, first = 0, last = 0;
+    for (int step = 200; step < 6000; step++) {
+        const float time = static_cast<float>(step), now = Wind::gust(100, 100, time), shaken = Storm::shaken_at(100, 100, time);
+        float before = 0;
+        for (int ago = 1; ago <= kLonger; ago++) before = std::max(before, Wind::gust(100, 100, time - static_cast<float>(ago)));
+        too_soon += now >= before && shaken > 0;
+        too_long += before < 0.02f && shaken > 0.02f;
+        most = std::max(most, shaken);
+        if (now > 0.02f || Wind::gust(100, 100, time - 1) <= 0.02f) continue;
+        // The wind has just gone to rest.
+        rests++;
+        drips += shaken > 0.1f;
+        first += shaken;
+        last += Storm::shaken_at(100, 100, time + 70);
+    }
+    check_same(too_soon, 0, "so often one drips while its gust still grows");
+    check_same(too_long, 0, "so often one drips long after it");
+    check(most > 0.5f && most <= 1, "a strong gust shakes off much of what they hold: " + std::to_string(most));
+    check(rests > 2 && drips == rests, "they drip on when the wind rests: " + std::to_string(drips) + " of " + std::to_string(rests));
+    check(last < first * 0.6f, "and less and less: " + std::to_string(last) + " after " + std::to_string(first));
+}
+
 void test_rings() {
     const Pixels noise = make_noise();
     Rings rings;
@@ -295,6 +322,7 @@ int main() {
     test_feet();
     test_towers();
     test_showers();
+    test_crowns();
     test_rings();
     return result();
 }
