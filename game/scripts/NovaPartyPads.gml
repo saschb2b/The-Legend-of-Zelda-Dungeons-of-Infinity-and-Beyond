@@ -103,11 +103,12 @@ function NovaPartyPads_FindEmpty() {
 }
 
 // A hint of this device, outside the adventure. Once for each of the first three adventures in which it was seen.
-global.NovaInvitation = {times: -1, counted: false};
+global.NovaInvitation = {times: -1, counted: false, quiet: false, age: 0, spot: undefined};
 
 function NovaPartyPads_Count(joined) {
     var light = global.NovaInvitation;
-    if (light.times >= 3 || (!joined && light.counted)) return;
+    if (joined) light.counted = false;
+    if (light.times >= 3 || light.counted) return;
     light.times = joined ? 3 : light.times + 1;
     light.counted = !joined;
     ini_open("nova-menu.ini");

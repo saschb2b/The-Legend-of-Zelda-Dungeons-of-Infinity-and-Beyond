@@ -44,6 +44,7 @@ function NovaGlyph_Line(place) { return (NovaPad_Family() == NovaPadFamily.PlayS
 // a key (NovaKeyLabel)
 function NovaGlyph(binding) {
     var part = NovaGlyph_Part(binding);
+    if (part == NovaGlyphPart.Start && binding[$ "nova_join"] != undefined) return global.NovaGlyphs[NovaPad_Kind(binding.nova_join)][part];
     if (part == NovaGlyphPart.StickR && NovaTouch_There()) return -1;
     return part < 0 ? -1 : global.NovaGlyphs[NovaPad_Kind()][part];
 }

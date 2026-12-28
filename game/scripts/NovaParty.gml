@@ -65,8 +65,7 @@ function NovaParty_Step() {
     else party.wish = -1;
     if (party.wish < 0) return;
     var empty = NovaPartyPads_FindEmpty();
-    if (--party.waits < 0) party.wish = -1;
-    else if (empty >= 0) {
+    if (empty >= 0) {
         var before = beyond_party_turn(empty);
         NovaPartyPads_Take(party.wish);
         with (oLink) NovaAway = false;
@@ -80,7 +79,13 @@ function NovaParty_Step() {
 // another one, or go on with keys
 function NovaParty_Listen(in_page = false, invite = false) {
     beyond_party_open(in_page, invite);
-    if (invite && beyond_party_invitation() >= 0) NovaPartyPads_Count(false);
+    var light = global.NovaInvitation;
+    light.quiet = invite && beyond_party_invitation() >= 0;
+    if (light.quiet) {
+        if (light.age++ == 0) light.spot = NovaThing_NewSpot();
+        NovaPartyPads_Count(false);
+    } else light.age = 0;
+    if (global.NovaParty.wish >= 0 && --global.NovaParty.waits <= 0) global.NovaParty.wish = -1;
     var slot = beyond_party_newcomer();
     if (slot < 0) return;
     if (slot != NovaPartyKeys && slot != NovaPartyWire && global.NovaParty.wish != slot) NovaPulse(0.15, 0.4, slot);

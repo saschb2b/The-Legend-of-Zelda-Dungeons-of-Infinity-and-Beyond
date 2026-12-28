@@ -7002,8 +7002,8 @@ msgstr "Sur le même écran"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Pendant la partie, appuyez sur un bouton d'une deuxième manette."
+msgid "While you play, press {@join} on another controller."
+msgstr "Pendant la partie, appuyez sur {@join} sur une autre manette."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"

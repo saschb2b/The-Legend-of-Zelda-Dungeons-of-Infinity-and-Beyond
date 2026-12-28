@@ -22,6 +22,8 @@ CASES = [
     ("keys alone", KEYS, 360, "keys"),
     ("controller alone", PAD, 360, "0"),
     ("touch switch", "--touch 3 --fingers 40:A:46 --second 700:15:730,810:9:816", 870, "0 1"),
+    ("spare after idle", KEYS + " --input 1300:9:1306", 750, "keys light 0"),
+    ("after the light", KEYS + " --sticks 300:0:1:326 --input 850:9:856", 890, "0"),
     ("alone", KEYS + " --sticks 300:0:1:326", 850, "0"),
 ]
 
@@ -34,7 +36,7 @@ def check(program, pack, data, *names):
         with tempfile.TemporaryDirectory() as folder:
             message = "270 call MsgBox Hello\n360 seats\n" if name == "message" else ""
             Path(folder, "nova-stage.txt").write_text(f"{message}{step} seats\n")
-            run = subprocess.run([program, "--additions", pack, "--saves", folder, "--hidden", "--mute", "--fast",
+            run = subprocess.run([program, "--additions", pack, "--saves", folder, "--hidden", "--mute", "--fast", "--strict",
                                   "--seed", "6", "--screen", "640x480", "--steps", str(step + 2), *buttons.split(), data],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             actual = [line.split("] ", 1)[1] for line in run.stdout.splitlines() if line.startswith("[stage] ") and " seats" in line]

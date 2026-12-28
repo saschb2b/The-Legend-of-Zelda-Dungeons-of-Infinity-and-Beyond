@@ -198,6 +198,7 @@ function NovaPicture_Draw() {
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
     }
+    if (prompts) NovaPartyLight_Invite(layout);
     NovaArcade_Prompts(layout);
     if (!common) {
         if (NovaParty_IsOn() && !modal) NovaPartyCrystal_DrawHere(layout);
