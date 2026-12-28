@@ -55,6 +55,7 @@ Steps 4 and 5 are where characters are won or lost. If a face is off, no hat, ha
 - When a form is wrong, draw its outline from the camera by numbers, try several, build the best one.
 - After your own rounds ask somebody else for ten weaknesses, ranked, and for what must *not* be touched.
 - Show before and after from the same camera at the same size, and say the cause in one sentence.
+- Show only what the game will draw. A picture of the model alone had a face that nobody sees there, and cost a round of its own.
 
 ## Many small mends
 
@@ -79,6 +80,9 @@ When the whole is right it gets better by many small things, not by one large on
 | nobody said it, the view from behind did | the brim was cut open for the face with a point left at each side: horns |
 | "her face is very static and cold" | brows and eyes in a V from the game's camera, shade over both, and one face for everything: no blinking, no glance, no feelings |
 | "I still see angles where her face looks somehow off" | front, above and profile had been looked at, but nothing between. From the side the eyes were the outline and the nose was gone ([from all round](head.md#from-all-round-one-face-is-not-enough)) |
+| "her front part looks like it got punched in", then "now she looks like Pinocchio" | one fault, twice: mouth and chin lay too far back, so a small nose looked flat and a larger one was a peg ([a nose has a bone](head.md#a-nose-has-a-bone)) |
+| "the neck goes further into the back" | its foot lay before its upper end, and a collar in a colour near the skin was taken for a part of it ([neck](neck-shoulders.md)) |
+| "the sheath looks like it's floating, really wobbly" | held at one point, 42 degrees off the body, with 8 pixels of air under it ([sheaths](things.md#sheaths-and-whatever-hangs-on-a-body)) |
 | "all of the heroes are sharing a cohesive cloth" | she had an open blue coat; the nine others all have a closed green tunic with a light collar and a gold belt |
 | "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
 | "her posture is always this lightly bent knees position" | the hips had been lowered to keep both feet on the floor, and nobody had asked who stands like that ([posture](posture.md)) |

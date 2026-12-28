@@ -50,7 +50,20 @@ Large flat eyes that are right from the front and from above lie so far ahead th
 
 What a drawn profile has ([Clip Studio](https://www.clipstudio.net/oekaki/archives/151365)): the eye a third of the head's radius behind the outline and as high as the ear; the outline deepest at the height of the eye, where the nose begins; the lips midway between nose and chin.
 
-**Here:** two bones, `eyes` and `nose`. Between 28 and 58 degrees the eyes slide back by .060 of the head's height and the nose comes forward by .036; its root stays, so that the outline gets a hollow. The locks at the temples go with the eyes, or they hide them. A steep camera takes all of it away again, so from above nothing changes.
+**Here:** two bones, `eyes` and `nose`. Between 28 and 58 degrees the eyes slide back by .060 of the head's height, and the line from brow to chin comes forward, each height by its own amount (`ASIDE` in `taper.py`). The locks at the temples go with the eyes, or they hide them. A steep camera takes all of it away again, so from above nothing changes.
+
+### A nose has a bone
+
+First only the nose slid forward, by .036. "Her front part looks like it got punched in." Then a little further: "Now she looks like Pinocchio." Both were the same fault, and it was not the nose. What makes a peg is **the way back from its tip to the lips**, and that was .11 of the head while the ridge rose by only .04. Mouth and chin lay too far back.
+
+| What a natural profile has | Who says so | Ours |
+| --- | --- | --- |
+| The ridge begins between the eyes, in a soft hollow, and goes on out of the forehead without a corner. A pointed triangle is the usual mistake | [Clip Studio](https://www.clipstudio.net/oekaki/archives/176083), [Pose Maniacs](https://www.posemaniacs.com/articles/anatomy-for-better-character-drawing-4-1) | hollow at .44, .02 behind the brow |
+| It stands about 30 degrees off the line of the face. Between 21 and 42 people find it right | [a study with drawn profiles](https://researchinnovation.kingston.ac.uk/en/publications/nasofacial-angle-and-nasal-prominence-a-quantitative-investigatio-2/) (excerpt) | 27 |
+| Tip, lips and chin touch one straight line. Only a high nose keeps the lips off it | Pose Maniacs, Clip Studio | .015 behind it |
+| The way back to the lip is short | measured here | .42 of the length of the ridge; as a peg it was .68 |
+
+So the lips come forward most (.042), then the ridge from nothing between the eyes to .026 at the tip, and the chin (.030). `side_fit.py` measures all of it.
 
 Look at the whole circle, a picture every 15 degrees, with two or three feelings: `around.py`. A fault between front and profile is the one that nobody checks.
 
@@ -81,7 +94,7 @@ Look at the whole circle, a picture every 15 degrees, with two or three feelings
 | --- | --- |
 | The game's camera | Is the lower face a bow? Are both eyes, the mouth and some chin free? |
 | Front | Are the eyes level, the jaw even, the mouth no wider than it should be? |
-| Profile | Forehead, nose, lips, chin: does the line step back below the nose? Is the eye behind the outline, with skin before it, and no lock over it? Is there a skull behind the ear? |
+| Profile, `side_fit.py` | Forehead, nose, lips, chin: does the ridge begin between the eyes, and do tip, lips and chin touch one line? Is the eye behind the outline, with skin before it, and no lock over it? Is there a skull behind the ear? |
 | Three quarters, 30 to 75 degrees in steps | Does the far cheek make one clean line from brow to chin? Does the far eye sit on the round, and go behind the nose before it reaches the outline? |
 | From below | One edge of the jaw from ear to ear, a neck that starts behind it |
 | Bald, in clay | Is it a good head without hair, hat and colour? |

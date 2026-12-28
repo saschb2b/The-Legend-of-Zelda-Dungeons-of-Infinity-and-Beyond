@@ -64,6 +64,7 @@ Read from the game's own scripts (`game/scripts/__Link.gml`, `__LinkSprites.gml`
 | The head alone, with hat and hair or `bare` | `python head_show.py OUT.png HERO POSE above,front,profile 60` |
 | **The face from all round, every 15 degrees**, above as it was made and below as the game draws it for each angle | `python around.py OUT.png HERO [EYES [MOUTH [DOWN [ANGLE…]]]]` |
 | How a hat lies round the bald skull: height of its rim and room on each side | `python hat_fit.py HERO` |
+| **Nose, lips, neck and sheath from the side, in numbers**: a peg, a mouth that is pushed in, a neck that leans back, air under a sheath | `python side_fit.py HERO [MOVE]` |
 | Outline of a face by numbers, before building | `python outline.py OUT.png her` |
 | Clay with real light, in Blender without a window | `statue.py`, then `clay.py` |
 | Light model with its pictures (Blender, some minutes: in the line) | `python light.py HERO`; the groups are in `HERO_light.py` |
@@ -96,7 +97,7 @@ How it is made: masses as distance functions that run into each other (`sculpt.p
 ## Limits
 
 - Planned were about 3,000 triangles near, 1,000 far and 20 bones. Taper has 15,400 and 42 (the engine has room for 44): two for each shoulder, three for each hand, five for the plait, four for the coat. In a room she costs the weakest chip 2 to 4 million steps on average, 5 at most (4 are allowed): nearly all of it for her corners, so a light version for small pictures comes next. The weakest device decides whether that stays.
-- Bones go to the shader as dual quaternions, eight numbers each, and the size of one of them beside that (`hero_body.cpp`, `turns`; `hero_shaders.h`). A corner hangs on three at most.
+- Bones go to the shader as dual quaternions, eight numbers each, and the sizes of two of them beside that, for her blade and the flame on her wick (`hero_body.cpp`, `turns`; `hero_shaders.h`). A corner hangs on three at most.
 - Own characters only: no figure, costume, weapon, sign or pose of another game, film or book, and not the hero of the old one.
 - Ears are round: the hero of the old game has pointed ones. Taper shows one, her other one lies under her long hair and is left out (`ears.py`, `FACES['taper']['ears']`).
 - A new figure enters the game only when it is agreed.
