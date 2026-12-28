@@ -849,7 +849,7 @@ class BaseTests(RepositoryTests):
 
 
 class FreshTests(RepositoryTests):
-    """Whether a checkout is on the newest state of the common branch."""
+    """Whether a checkout is on the newest main."""
 
     def setUp(self):
         super().setUp()
@@ -873,9 +873,8 @@ class FreshTests(RepositoryTests):
         self.git('commit', '-qm', title)
         self.git('checkout', '-q', mine)
 
-    def test_nobody_has_named_a_common_branch(self):
-        with self.assertRaisesRegex(shared.Problem, 'beyond.common'):
-            fresh.main()
+    def test_it_is_main_unless_another_state_is_named(self):
+        self.assertIn('on the newest state of origin/main', self.say()[1])
         self.git('config', 'beyond.common', 'gone')
         with self.assertRaisesRegex(shared.Problem, 'git knows no gone'):
             fresh.main()
