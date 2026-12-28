@@ -1,8 +1,10 @@
 // The houses of the village from inside: walls that are built of what the game draws there (house_walls.h), what somebody has put around the windows (house_windows.h),
 // what hangs on the walls (house_things.h) and from the beams over them (storey_house.h), and the boards of the floor (ground_boards.h).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -345,6 +347,52 @@ void check_the_things() {
     }
 }
 
+// The mugs of the pub hang from their hooks by the handles. So each handle lies in its hook, and nothing else of the mug is as high.
+void check_the_mugs() {
+    for (const bool fine : {false, true}) {
+        ModelSpace space;
+        space.right = {1, 0, 0}, space.down = {0, 0, -1}, space.out = {0, 1, 0};
+        std::vector<Corner> corners;
+        Modeller model(space, fine, corners);
+        add_thing(model, HouseRoom::kMugs, fine);
+        // What hangs together from corner to corner, and how far it goes to the left, to the right, down and up
+        struct Part {
+            float left = 1e6f, right = -1e6f, low = 1e6f, high = -1e6f;
+        };
+        std::vector<size_t> part(corners.size() / 4);
+        const auto first_of = [&](size_t face) {
+            while (part[face] != face) face = part[face];
+            return face;
+        };
+        std::map<std::array<long, 3>, size_t> known;
+        for (size_t at = 0; at < corners.size(); at++) {
+            const Corner& corner = corners[at];
+            if (at % 4 == 0) part[at / 4] = at / 4;
+            const auto [found, is_new] = known.insert({{std::lround(corner.x * 50), std::lround(corner.y * 50), std::lround(corner.z * 50)}, at / 4});
+            if (!is_new) part[first_of(at / 4)] = first_of(found->second);
+        }
+        std::map<size_t, Part> parts;
+        for (size_t at = 0; at < corners.size(); at++) {
+            Part& its = parts[first_of(at / 4)];
+            its = {std::min(its.left, corners[at].x), std::max(its.right, corners[at].x), std::min(its.low, corners[at].z), std::max(its.high, corners[at].z)};
+        }
+        std::map<long, std::pair<float, float>> hooks;  // where each is, how low it goes, and how high the mug below it
+        for (const auto& [face, its] : parts) {
+            if (its.right - its.left > 1) continue;
+            auto& [low, high] = hooks.insert({std::lround((its.left + its.right) * 5), {0.0f, -1e6f}}).first->second;
+            low = std::min(low, its.low);
+            for (const auto& [other, mug] : parts) {
+                if (mug.right - mug.left > 1 && mug.right - mug.left < 8 && mug.left < its.left && mug.right > its.right) high = std::max(high, mug.high);
+            }
+        }
+        check(hooks.size() == 4, "the pub has four hooks for its mugs, " + std::to_string(hooks.size()));
+        for (const auto& [place, hook] : hooks) {
+            const float over = hook.second - hook.first;  // the two are so thick, one upon the other
+            check(over > 0.6f && over < 1.5f, "the mug at " + std::to_string(place / 10) + " hangs in its hook by the handle, " + std::to_string(over));
+        }
+    }
+}
+
 void check_the_people() {
     const auto same = [](const HouseRoom& a, const HouseRoom& b) {
         int things = 0, both = 0;
@@ -392,6 +440,7 @@ int main() {
     check_the_chimney();
     check_the_windows();
     check_the_things();
+    check_the_mugs();
     check_the_people();
     check_the_boards();
     return result();

@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "view/chance.h"
+#include "view/house_trades.h"
 #include "view/prop_builder.h"
 #include "view/room_cells.h"
 #include "view/solids.h"
@@ -182,6 +183,7 @@ constexpr Making kMakings[] = {
     {HouseRoom::kSocks, 21, add_socks, 6, 17},
     {HouseRoom::kWeaving, 19, add_weaving, 4, 28},
     {HouseRoom::kBoard, 18, add_board, 14, 25},
+    {HouseRoom::kMugs, 25, add_mugs, 5, 15},
 };
 const Making* making_of(Kind kind) {
     const Making* const found = std::find_if(std::begin(kMakings), std::end(kMakings), [&](const Making& one) { return one.kind == kind; });
