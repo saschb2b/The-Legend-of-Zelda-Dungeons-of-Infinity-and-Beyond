@@ -9,7 +9,7 @@ namespace beyond {
 
 class Heroes {
 public:
-    static constexpr int kMost = 2;     // in one picture (NovaParty.gml)
+    static constexpr int kMost = 4;     // in one picture (world/party.h)
     struct Place {
         int hero = 0;                   // which one of them (world/party.h)
         double x = 0, y = 0;            // where he walks,

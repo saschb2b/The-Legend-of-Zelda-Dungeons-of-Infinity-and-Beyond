@@ -1,5 +1,5 @@
-// Whose bag has what. Every thing exists once: whoever opens a chest or buys something has it, and can hand it to his friend, also what he wears and a bag with all
-// that is in it. What opens the floor belongs to both, the keys, the map and the compass. The bag of the second one is saved with the adventure.
+// Whose bag has what. Every thing exists once: whoever opens a chest or buys something has it, and can hand it to a friend, also what he wears and a bag with all
+// that is in it. What opens the floor belongs to all, the keys, the map and the compass. The bags of all who play along are saved with the adventure.
 //
 // Of swords, clothes, shields, gloves, lamps and bows each of them wears his best one. The others lie under it (`NovaUnder` in his ItemData, the best one last), so
 // whoever gives his away has the one before it again, and whoever gets a better one keeps his own for later.
@@ -74,7 +74,7 @@ function NovaPartyBags_LeaveFloor() {
 // How many bombs there are in all bags. Without one the castle stays closed
 function NovaPartyBags_CountBombs() {
     var count = 0, before = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         count += global.Inventory.ItemData[ItemClass.Bombs].Amount[0];
     }
@@ -82,10 +82,10 @@ function NovaPartyBags_CountBombs() {
     return count;
 }
 
-// Whether one of us has it. An adventure without swords is one for both
+// Whether one of us has it. An adventure without swords is one for all
 function NovaPartyBags_AnyHas(item_class) {
     var found = false, before = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         found = found || Inventory_ItemExists(item_class);
     }
@@ -95,16 +95,33 @@ function NovaPartyBags_AnyHas(item_class) {
 
 // ---- In the saved adventure
 
-// The rest of it is the first one's. `NovaCame`: how many hearts and slots he had when he came
+// The rest of it is the first one's. `Came`: how many hearts and slots he had when he came. That of the second one has the name that it had when there were only two, the others lie in a
+// list with their places
 function NovaPartyBags_Keep(data) {
-    if (!NovaParty_IsOn()) return;
-    var before = beyond_party_turn(1);
-    data.NovaFriend = {Inventory: StructCopy(global.Inventory), Arrows: global.ItemData[ItemClass.Arrows].Type, Came: oLink.NovaCame};
+    var before = beyond_party_now(), more = [];
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        var friend = {Inventory: StructCopy(global.Inventory), Arrows: global.ItemData[ItemClass.Arrows].Type, Came: oLink.NovaCame};
+        if (i == 1) data.NovaFriend = friend;
+        else {
+            friend.Place = i;
+            array_push(more, friend);
+        }
+    }
     beyond_party_turn(before);
+    if (array_length(more) > 0) data.NovaFriends = more;
 }
 
-// He is there again as soon as the first one is, as a small light until somebody plays him (NovaParty_Step)
-function NovaPartyBags_Remember(data) { global.NovaParty.saved = variable_struct_exists(data, "NovaFriend") ? StructCopy(data.NovaFriend) : undefined; }
+// They are there again as soon as the first one is, each as a small light until somebody plays him (NovaParty_Step)
+function NovaPartyBags_Remember(data) {
+    var saved = [];
+    if (variable_struct_exists(data, "NovaFriend")) {
+        array_push(saved, StructCopy(data.NovaFriend));
+        saved[0].Place = 1;
+    }
+    if (variable_struct_exists(data, "NovaFriends")) for (var i = 0; i < array_length(data.NovaFriends); i++) array_push(saved, StructCopy(data.NovaFriends[i]));
+    global.NovaParty.saved = saved;
+}
 
 function NovaPartyBags_Unpack(saved) {
     global.Inventory = StructCopy(saved.Inventory);
@@ -214,25 +231,33 @@ function NovaPartyBags_TakeOver(bag, hearts, slots) {
     oHUD.AddRupees += bag.ItemData[ItemClass.Rupee].Amount;
 }
 
-// ---- He gives his friend something
+// ---- He gives a friend something
 
-// What his friend gets of the thing in this slot, as [class, index, amount]. Undefined if he is not beside him, has it already, or wears something as good. Half of a pile
+// What the nearest friend beside him who can use it gets of the thing in this slot: `to` whom, and what. Undefined if there is none, because they are too far away, have it already, or wear something
+// as good. Half of a pile
 function NovaPartyBags_Gift(slot) {
-    var friend = NovaParty_Other(), item = global.Inventory.Bags[slot[0]].Slots[slot[1]], item_class = item.ItemClass;
-    if (friend == noone || item_class == -1 || item_class == ItemClass.Crystal || NovaPartyLight_IsOne(friend) || friend.FloorLevel != oLink.FloorLevel) return undefined;
-    if (point_distance(oLink.x, oLink.y, friend.x, friend.y) > NovaPartyHandOver) return undefined;
-    var type = global.ItemData[item_class].Type, before = beyond_party_turn(1 - beyond_party_now()), has = false;
-    if (type == ItemType.Inv_Upg) has = global.Inventory.ItemData[item_class].Index >= item.ItemIndex;
-    else if (type == ItemType.Inv_Bool || type == ItemType.Inv_Chrg) has = Inventory_ItemExists(item_class, item.ItemIndex);
-    beyond_party_turn(before);
-    if (has) return undefined;
+    var item = global.Inventory.Bags[slot[0]].Slots[slot[1]], item_class = item.ItemClass, others = NovaParty_Others(), to = -1, nearest = NovaPartyHandOver;
+    if (item_class == -1 || item_class == ItemClass.Crystal) return undefined;
+    var type = global.ItemData[item_class].Type;
+    for (var i = 0; i < array_length(others); i++) {
+        var friend = others[i], far = point_distance(oLink.x, oLink.y, friend.x, friend.y);
+        if (NovaPartyLight_IsOne(friend) || friend.FloorLevel != oLink.FloorLevel || far > nearest || (to >= 0 && far == nearest)) continue;
+        var place = NovaParty_PlaceOf(friend), before = beyond_party_turn(place), has = false;
+        if (type == ItemType.Inv_Upg) has = global.Inventory.ItemData[item_class].Index >= item.ItemIndex;
+        else if (type == ItemType.Inv_Bool || type == ItemType.Inv_Chrg) has = Inventory_ItemExists(item_class, item.ItemIndex);
+        beyond_party_turn(before);
+        if (has) continue;
+        to = place;
+        nearest = far;
+    }
+    if (to < 0) return undefined;
     var amount = type == ItemType.Inv_Chrg ? item.Amount : max(1, item.Amount);
-    return {item_class: item_class, item_index: item.ItemIndex, amount: type == ItemType.Inv_Stk ? max(1, amount div 2) : amount};
+    return {to: to, item_class: item_class, item_index: item.ItemIndex, amount: type == ItemType.Inv_Stk ? max(1, amount div 2) : amount};
 }
 
-// True if his friend has room for it
+// True if that friend has room for it
 function NovaPartyBags_Give(slot, gift) {
-    var item = global.Inventory.Bags[slot[0]].Slots[slot[1]], friend = NovaParty_Other(), before = beyond_party_turn(1 - beyond_party_now());
+    var item = global.Inventory.Bags[slot[0]].Slots[slot[1]], friend = global.NovaParty.heroes[gift.to], before = beyond_party_turn(gift.to);
     var took = NovaPartyBags_Put(gift.item_class, gift.item_index, gift.amount);
     if (took >= 0) NovaPulse(0.4, 0.15);
     beyond_party_turn(before);
@@ -248,13 +273,13 @@ function NovaPartyBags_Give(slot, gift) {
     // What is in a bag goes with it, and what his friend has no room for stays here
     for (var i = 0; i < array_length(inside); i++) {
         var thing = inside[i];
-        beyond_party_turn(1 - before);
+        beyond_party_turn(gift.to);
         took = NovaPartyBags_Put(thing[0], thing[1], thing[2]);
         beyond_party_turn(before);
         if (took < 0) NovaPartyBags_Take(thing[0], thing[1], thing[2]);
         else if (took < thing[2]) NovaPartyBags_Take(thing[0], thing[1], thing[2] - took);
     }
     audio_play_sound(Sound_ItemGet, 1, false);
-    global.NovaParty.comes = [friend.x, friend.y, current_time];
+    global.NovaParty.comes[gift.to] = [friend.x, friend.y, current_time];
     return true;
 }
