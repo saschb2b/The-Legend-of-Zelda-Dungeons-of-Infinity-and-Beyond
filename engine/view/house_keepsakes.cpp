@@ -24,6 +24,29 @@ void add_fringes(const HandMade& by, int count, double length, const Paint& yarn
 
 }  // namespace
 
+void add_fern(const HandMade& by) {
+    constexpr double kHalf = 5.6, kTop = 7, kBottom = 21;
+    by.to.rod({{{-3, kTop - 1, 0.8}, 0.18}, {{0, kTop - 3.2, 1.2}, 0.18}, {{3, kTop - 1, 0.8}, 0.18}}, HandMade::cloth(Box::kStraw, 0.8));
+    by.nail(0, kTop - 3.1);
+    by.piece(-kHalf - 0.3, kTop - 0.3, kHalf + 0.3, kBottom + 0.3, 0.6, HandMade::cloth(Box::kPaper, 0.70));
+    by.frame(-kHalf, kTop, kHalf, kBottom, 1.2, HandMade::wood(Box::kUmber, 1.05));
+    // It bows a little, and its leaves get shorter to the top.
+    const Paint leaf = painted(Box::kMossyStone, Matter::kLeaves, 0.72, 1);
+    const auto stalk = [&](double part) { return Dot{-1.2 + 2.6 * part * part, kBottom - 1.6 - 11.0 * part}; };
+    by.cord(6, 0.16, leaf, [&](double part) { return Vector{stalk(part).x, stalk(part).y, 0.8}; });
+    const int leaves = by.fine ? 9 : 5;
+    for (int i = 0; i < leaves; i++) {
+        const double part = 0.16 + 0.80 * i / leaves, longest = 3.4 * std::sin(kPi * (0.24 + 0.72 * part));
+        const Dot from = stalk(part);
+        for (const int side : {-1, 1}) {
+            by.to.surface(1, 1, leaf, [&](double across, double below) {
+                const double far = side > 0 ? across : 1 - across, wide = 0.95 * (1 - 0.8 * far);
+                return Vector{from.x + side * longest * far, from.y - longest * 0.42 * far + wide * (below - 0.5), 0.85};
+            });
+        }
+    }
+}
+
 void add_scarves(const HandMade& by) {
     constexpr double kPole = 5.4;
     // One in the colours of the sand, the other one in those of the evening, each with its stripes
@@ -101,6 +124,71 @@ void add_hoop(const HandMade& by) {
     by.to.ball({0.9, kY + 1.4, 1.35}, {1.1, 0.45, 0.25}, green);
     by.to.ball({-1.6, kY + 2.4, 1.35}, {1.1, 0.45, 0.25}, green);
     by.to.rod({{{2.0, kY + 0.8, 1.3}, 0.14}, {{3.0, kY + 5.4, 2.0}, 0.14}, {{2.6, kY + 8.8, 1.6}, 0.12}}, rose);
+}
+
+void add_garden_hat(const HandMade& by) {
+    constexpr double kPegs = 4.8, kHat = -4.6, kBasket = 6.2;
+    by.pegs(-10.5, 10.5, kPegs, {kHat});
+    const Paint straw = HandMade::cloth(Box::kStrawInside, 0.86), ribbon = HandMade::cloth(Box::kRosy, 0.76);
+    const double y = kPegs + 5.6;
+    by.ring(kHat, y, 6.2, 1.8, 2.7, 2.7, straw, 0.96, [](double angle) { return 0.6 * std::sin(3 * angle + 0.4); });
+    by.ring(kHat, y, 2.8, 2.7, 2.6, 3.6, ribbon, 0.96, [](double) { return 0.0; });
+    by.ring(kHat, y, 2.6, 3.6, 2.0, 4.7, straw, 0.96, [](double) { return 0.0; });
+    by.ring(kHat, y, 2.0, 4.7, 0, 5.1, straw, 0.96, [](double) { return 0.0; });
+    // The ends of the ribbon, and two dried flowers in it
+    by.to.surface(1, by.fine ? 4 : 2, ribbon, [&](double across, double below) { return Vector{kHat + 2.0 + 1.0 * across + 0.7 * std::sin(below * 5), y + 1.6 + 8.6 * below, 3.4 - 1.6 * below}; });
+    by.to.surface(1, by.fine ? 4 : 2, ribbon, [&](double across, double below) { return Vector{kHat + 2.7 + 1.0 * across + 0.5 * std::sin(below * 4 + 1), y + 1.2 + 6.6 * below, 3.2 - 1.2 * below}; });
+    by.to.ball({kHat - 2.3, y - 1.2, 3.8}, {0.9, 0.9, 0.7}, HandMade::cloth(Box::kPaleMauve, 0.9));
+    by.to.ball({kHat - 2.7, y + 0.4, 3.7}, {0.75, 0.75, 0.6}, HandMade::cloth(Box::kOchre, 0.95));
+    // The basket hangs by its handle.
+    const Paint reed = HandMade::wood(Box::kReed, 0.92), dark = HandMade::wood(Box::kDarkReed, 0.95);
+    const double foot = kPegs + 17.5;
+    by.cord(8, 0.42, dark, [&](double part) { return Vector{kBasket - 3.6 * std::cos(kPi * part), foot - 5.2 - 7.0 * std::sin(kPi * part), 2.6}; });
+    by.turned(kBasket, foot, 2.9, {{3.9, 5.6}, {4.0, 4.9}, {3.7, 4.6}}, dark, 0.6);
+    by.turned(kBasket, foot, 2.9, {{3.7, 4.6}, {3.5, 3.1}}, reed, 0.6);
+    by.turned(kBasket, foot, 2.9, {{3.55, 3.1}, {3.2, 1.6}}, dark, 0.6);
+    by.turned(kBasket, foot, 2.9, {{3.2, 1.6}, {2.7, 0}, {0, -0.1}}, reed, 0.6);
+    by.turned(kBasket, foot, 2.9, {{0, 5.0}, {3.8, 5.6}}, HandMade::wood(Box::kUmber, 0.7), 0.6);
+    by.peg(kBasket, kPegs);
+}
+
+void add_wreath(const HandMade& by) {
+    constexpr double kY = 13.2, kWide = 4.9;
+    by.to.rod({{{0, kY - kWide, 1.2}, 0.2}, {{0, kY - kWide - 3.0, 1.4}, 0.2}}, HandMade::cloth(Box::kStraw, 0.8));
+    by.nail(0, kY - kWide - 3.0);
+    by.cord(16, 0.7, HandMade::wood(Box::kUmber, 1), [](double part) { return Vector{kWide * std::sin(2 * kPi * part), kY - kWide * std::cos(2 * kPi * part), 1.4}; });
+    const int leaves = by.fine ? 26 : 12;
+    for (int i = 0; i < leaves; i++) {
+        const double angle = 2 * kPi * (i + 0.5 * chance(i, 5, 1)) / leaves, far = kWide + 1.5 * (chance(i, 5, 2) - 0.5);
+        const bool is_rose = i % 4 == 1;
+        const double size = is_rose ? 1.05 : 1.25;
+        by.to.ball({far * std::sin(angle), kY - far * std::cos(angle), 2.1 + 0.5 * chance(i, 5, 3)}, {size, is_rose ? size : 0.75, is_rose ? 0.9 : 0.6},
+                   is_rose ? HandMade::cloth(i % 8 == 1 ? Box::kRosy : Box::kDarkRosy, 0.84) : painted(i % 3 ? Box::kOlive : Box::kMossyStone, Matter::kLeaves, 0.84, 1));
+    }
+    // A bow at its foot
+    const Paint band = HandMade::cloth(Box::kPaleMauve, 0.74);
+    for (const int side : {-1, 1}) {
+        by.to.ball({side * 1.5, kY + kWide + 0.5, 2.7}, {1.4, 0.8, 0.6}, band);
+        by.to.rod({{{side * 0.4, kY + kWide + 0.7, 2.6}, 0.45}, {{side * 1.5, kY + kWide + 4.6, 1.8}, 0.4}}, band);
+    }
+    by.to.ball({0, kY + kWide + 0.5, 3.0}, {0.6, 0.65, 0.6}, band);
+}
+
+void add_towel(const HandMade& by) {
+    constexpr double kRail = 6.2;
+    for (const double x : {-6.6, 6.6}) by.to.rod({{{x, kRail, 0}, 0.6}, {{x, kRail, 2.4}, 0.5}}, HandMade::wood(Box::kUmber, 1.1));
+    by.to.rod({{{-7.6, kRail, 2.3}, 0.5}, {{7.6, kRail, 2.3}, 0.5}}, HandMade::wood(Box::kSpice, 0.8));
+    const auto sides = [](double below) { return Dot{-4.6 + 0.4 * below, 3.4 - 0.2 * below}; };
+    // It goes over the rail, so in front of that there is cloth and no wood.
+    constexpr double kBefore = 3.1;
+    by.to.rod({{{sides(0).x + 0.05, kRail - 0.05, 2.3}, 0.82}, {{sides(0).y - 0.05, kRail - 0.05, 2.3}, 0.82}}, HandMade::cloth(Box::kWarmCream, 0.7));
+    by.hanging(kRail - 0.3, 22.5, 1.5, 1.5, HandMade::cloth(Box::kWarmCream, 0.66), sides, kBefore);
+    for (const double at : {0.70, 0.82}) {
+        by.to.surface(by.fine ? 9 : 4, 1, HandMade::cloth(Box::kRust, 0.78), [&](double across, double below) {
+            const double down = at + 0.06 * below, fold = std::fabs(std::sin(kPi * (0.5 + across * 1.5 + 0.06 * std::sin(down * 5 + 1))));
+            return Vector{sides(down).x + (sides(down).y - sides(down).x) * across, kRail - 0.3 + (22.5 - kRail + 0.3) * down, kBefore + 0.14 + 1.5 * (0.25 + 0.75 * down) * fold};
+        });
+    }
 }
 
 }  // namespace beyond

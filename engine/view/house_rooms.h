@@ -18,8 +18,8 @@ struct HouseRoom {
     // What hangs on a wall (house_things.h)
     enum Kind : uint8_t {
         kNothing, kCloak, kSocks, kWeaving, kBoard,
-        kApron, kLeatherApron, kBowls, kRope, kTackle, kNet, kCrutch, kSlate, kPointedHat, kHorseshoes, kMugs,  // house_trades.h
-        kScarves, kStaff, kShawl, kHoop,  // house_keepsakes.h
+        kApron, kLeatherApron, kBowls, kRope, kTackle, kNet, kCrutch, kSlate, kPointedHat, kMaps, kHorseshoes, kMugs, kRake,  // house_trades.h
+        kFern, kScarves, kStaff, kShawl, kHoop, kGardenHat, kWreath, kTowel,                                                  // house_keepsakes.h
         kKinds
     };
     // Where one stands before it, in pixels of the room, and on which side the wall is: what counts along that wall is the middle of the thing.
@@ -36,7 +36,7 @@ struct HouseRoom {
         bool between = false;  // on the wall between two halves of the house. One sees it only from in there
     };
     // What lies on the mantel of their hearth, before the hood (storey_house.cpp)
-    enum OnMantel : uint8_t { kBare, kSpoon, kPots };
+    enum OnMantel : uint8_t { kBare, kSpoon, kPots, kMug };
     // Where these people go every day: to their hearth, their table and their bed. Feet have worn a way from the door to each (ground_use.h).
     struct Goal { int16_t x = 0, y = 0; };
     static constexpr int kWindows = 4, kThings = 5, kStores = 7, kGoals = 4;

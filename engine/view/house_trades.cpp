@@ -190,6 +190,28 @@ void add_pointed_hat(const HandMade& by) {
     by.to.rod({{{0, kPeg - 3.6, 3.3}, 1.75}, {{0.6, kPeg - 6.0, 3.3}, 1.2}, {{2.4, kPeg - 7.8, 3.4}, 0.8}, {{4.8, kPeg - 7.4, 3.5}, 0.34}}, felt);
 }
 
+void add_maps(const HandMade& by) {
+    constexpr double kFoot = 19;
+    for (const double x : {-6.4, 6.4}) {
+        by.to.block({x - 0.7, 9.5, 0}, {x + 0.7, kFoot + 1.6, 1.3}, 0.35, HandMade::wood(Box::kSpice, 0.62));
+        by.to.rod({{{x, kFoot, 0.8}, 0.7}, {{x, kFoot + 0.4, 4.6}, 0.62}, {{x, kFoot - 1.4, 5.6}, 0.5}}, HandMade::wood(Box::kUmber, 1.1));
+    }
+    // Three of them lie on that, and a fourth on these. Each has its ribbon.
+    struct Roll {
+        double left, right, y, z, thick;
+        Box::Colour paper, ribbon;
+        double light;
+    };
+    constexpr Roll kRolls[] = {{-9.6, 9.0, kFoot - 2.1, 2.0, 1.45, Box::kPaper, Box::kWine, 0.76}, {-8.2, 10.2, kFoot - 1.9, 4.5, 1.25, Box::kCream, Box::kSea, 0.80}, {-10.2, 7.4, kFoot - 4.4, 3.2, 1.35, Box::kPaper, Box::kOlive, 0.86}};
+    for (const Roll& roll : kRolls) {
+        by.to.rod({{{roll.left, roll.y, roll.z}, roll.thick}, {{roll.right, roll.y + 0.2, roll.z}, roll.thick}}, HandMade::cloth(roll.paper, roll.light));
+        const double at = roll.left + 0.62 * (roll.right - roll.left);
+        by.to.rod({{{at, roll.y + 0.1, roll.z}, roll.thick + 0.16}, {{at + 1.1, roll.y + 0.1, roll.z}, roll.thick + 0.16}}, HandMade::cloth(roll.ribbon, 0.8));
+        // What one sees at their ends: the hollow in the middle
+        for (const double end : {roll.left - 0.1, roll.right + 0.1}) by.to.ball({end, roll.y + 0.1, roll.z}, {0.35, roll.thick * 0.5, roll.thick * 0.5}, HandMade::cloth(Box::kUmber, 0.7));
+    }
+}
+
 void add_horseshoes(const HandMade& by) {
     by.to.block({-10, 5.4, 0}, {10, 8.4, 1.2}, 0.45, HandMade::wood(Box::kUmber, 0.92));
     // They hang on two nails each, the oldest one on one of them only.
@@ -243,6 +265,31 @@ void add_mugs(const HandMade& by) {
         its.cord(6, kThick, paint, [&](double part) { return Vector{-mug.wide * 0.96 - (kHandle - kThick) * std::sin(kPi * part), -mug.high * (0.80 - 0.60 * part), 0}; });
         by.to.rod({{{mug.x, kGrip + 0.65, kOut}, 0.32}, {{mug.x, kGrip + 0.1, 3.5}, 0.30}, {end, 0.24}}, HandMade::iron());
     }
+}
+
+void add_rake(const HandMade& by) {
+    const Paint ash = HandMade::wood(Box::kHoney, 0.62), grey = HandMade::wood(Box::kGreyWood, 0.9);
+    // The scythe hangs with its blade above. That is as old as he is, and as sharp.
+    by.to.rod({{{9.4, 28.2, 1.6}, 0.82}, {{4.8, 19, 1.7}, 0.84}, {{-0.4, 9.6, 1.6}, 0.82}, {{-3.0, 4.4, 1.6}, 0.76}}, grey);
+    by.to.rod({{{4.4, 18.4, 1.8}, 0.52}, {{2.0, 19.5, 3.4}, 0.58}, {{1.2, 19.5, 3.6}, 0.58}}, grey);
+    by.to.surface(by.fine ? 10 : 5, 1, painted(Box::kPaleSteel, Matter::kIron, 0.62, 0.9), [](double across, double below) {
+        const double bow = std::sin(kPi * 0.5 * across), wide = 3.0 * (1 - 0.94 * across * across);
+        return Vector{-3.4 + 14.6 * across, 2.8 + 5.6 * bow * bow * across + wide * below, 2.4 + 0.6 * below};
+    });
+    by.to.rod({{{-3.6, 3.2, 2.0}, 0.95}, {{-2.2, 5.4, 2.0}, 0.9}}, HandMade::iron());
+    // The rake over it, with one tooth less than it once had
+    by.to.rod({{{-9.4, 28.4, 3.4}, 0.78}, {{-4.2, 17, 3.3}, 0.8}, {{-0.2, 8.8, 3.2}, 0.76}}, ash);
+    constexpr double kAcross = 0.9, kDown = 0.42;  // the way of its head
+    const Vector head{-0.2, 8.6, 3.2};
+    const auto along = [&](double far) { return Vector{head.x + far * kAcross, head.y + far * kDown, head.z}; };
+    by.to.rod({{along(-7.2), 0.85}, {along(7.2), 0.85}}, ash);
+    for (int i = 0; i < 7; i++) {
+        if (i == 4) continue;
+        const Vector at = along(-6.3 + 2.1 * i);
+        by.to.rod({{at, 0.48}, {{at.x + kDown * 3.0, at.y - kAcross * 3.0, at.z + 0.5}, 0.26}}, ash);
+    }
+    by.nail(-3.0, 14.2);
+    by.nail(1.2, 14.6);
 }
 
 }  // namespace beyond

@@ -285,6 +285,10 @@ void HouseWall::mantel(const Vector& fire) const {
         vessel(-10.2, 1.7, 3.6, painted(PaintBox::kRust, Matter::kClay, 0.86, 1), soot);
         vessel(-6.2, 1.3, 2.5, painted(PaintBox::kSandStone, Matter::kClay, 0.84, 1), soot);
         vessel(9.8, 1.5, 4.4, painted(PaintBox::kRust, Matter::kClay, 0.74, 1), soot);
+    } else if (what == HouseRoom::kMug) {  // and what is left of a candle
+        vessel(-9.6, 1.45, 3.4, painted(PaintBox::kDullSteel, Matter::kIron, 0.72, 1), soot);
+        model.ball({x + 9.6, y + 3.6, z + 0.3}, {1.9, 1.7, 0.4}, painted(PaintBox::kRust, Matter::kClay, 0.9, 1));
+        model.rod({{{x + 9.6, y + 3.6, z + 0.3}, 0.95}, {{x + 9.6, y + 3.6, z + 2.2}, 0.85}}, painted(PaintBox::kCandle, Matter::kBone, 0.95, 1));
     }
     if (what != HouseRoom::kSpoon) return;
     // A cloth, folded once, and the spoon for the kettle

@@ -210,12 +210,18 @@ constexpr Making kMakings[] = {
     {HouseRoom::kCrutch, 9, add_crutch, 4, 29, 84},
     {HouseRoom::kSlate, 18, add_slate, 6, 22},
     {HouseRoom::kPointedHat, 14, add_pointed_hat, 6, 28},
+    {HouseRoom::kMaps, 22, add_maps, 11, 24},
     {HouseRoom::kHorseshoes, 22, add_horseshoes, 5, 18, 112},
     {HouseRoom::kMugs, 25, add_mugs, 5, 15},
+    {HouseRoom::kRake, 25, add_rake, 4, 28, 68},
+    {HouseRoom::kFern, 15, add_fern, 6, 23},
     {HouseRoom::kScarves, 22, add_scarves, 5, 28},
     {HouseRoom::kStaff, 15, add_staff, 3, 29, 84},
     {HouseRoom::kShawl, 13, add_shawl, 5, 26},
     {HouseRoom::kHoop, 13, add_hoop, 6, 21},
+    {HouseRoom::kGardenHat, 23, add_garden_hat, 4, 24},
+    {HouseRoom::kWreath, 14, add_wreath, 6, 23, 112},
+    {HouseRoom::kTowel, 17, add_towel, 6, 24, 112, 8},
 };
 const Making* making_of(Kind kind) {
     const Making* const found = std::find_if(std::begin(kMakings), std::end(kMakings), [&](const Making& one) { return one.kind == kind; });

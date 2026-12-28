@@ -44,7 +44,11 @@ constexpr HouseRoom kRooms[] = {
      {{Home::kNet, kWest, 44, 122}, {Home::kTackle, kEast, 212, 68}},
      {{In::kFish, kNorth, 108}, {In::kGarlic, kNorth, 164}, {In::kFish, kEast, 132}, {In::kLadles, kEast, 172}},
      {{164, 104}, {144, 152}, {108, 92}}},
-    {15, Box::kGreyLinen, Box::kDarkSlate, {{1, false}, {-1, false}, {0, false}, {0, false}}},
+    // The librarian. Lavender keeps the moths away
+    {15, Box::kGreyLinen, Box::kDarkSlate, {{1, false}, {-1, false}, {0, false}, {0, false}},
+     {{Home::kMaps, kWest, 44, 116}, {Home::kFern, kNorth, 152, 52}},
+     {{In::kLavender, kNorth, 102}},
+     {{128, 72}, {104, 100}, {88, 180}, {152, 124}}},
     // The elder from the desert
     {16, Box::kLinen, Box::kTeal, {{-1, false}, {1, true}, {1, false}, {-1, false}},
      {{Home::kScarves, kWest, 44, 108}, {Home::kStaff, kEast, 212, 168}},
@@ -60,10 +64,21 @@ constexpr HouseRoom kRooms[] = {
      {{Home::kSocks, kWest, 44, 54}, {Home::kCloak, kWest, 44, 134}, {Home::kWeaving, kNorth, 161, 140}, {Home::kBoard, kEast, 212, 164}},
      {{In::kHerbs, kNorth, 88}, {In::kFlowers, kNorth, 100}, {In::kSieve, kNorth, 122}, {In::kOnions, kWest, 66}, {In::kGarlic, kWest, 108}, {In::kHerbs, kNorth, 196}, {In::kFlowers, kEast, 178}},
      {{66, 74}, {104, 74}, {84, 140}, {168, 184}}, Home::kSpoon, 1},
+    // The pub
     {19, Box::kCream, Box::kRust, {{1, false}, {-1, true}, {1, false}, {0, false}},
-     {{Home::kMugs, kEast, 212, 234}}},
-    {20, Box::kGreyLinen, Box::kMauve, {{1, false}, {0, true}, {0, false}, {0, false}}},
-    {21, Box::kTan, Box::kOlive, {{-1, true}, {1, false}, {0, false}, {0, false}}},
+     {{Home::kMugs, kEast, 212, 234}, {Home::kTowel, kEast, 212, 264}},
+     {{In::kHams, kNorth, 146, true}, {In::kLadles, kNorth, 84, true}, {In::kHams, kNorth, 186, true}, {In::kGarlic, kEast, 318}, {In::kOnions, kWest, 344}, {In::kHerbs, kEast, 384}},
+     {{128, 316}, {56, 220}, {92, 404}, {176, 392}}},
+    // The lady with the garden
+    {20, Box::kGreyLinen, Box::kMauve, {{1, false}, {0, true}, {0, false}, {0, false}},
+     {{Home::kGardenHat, kEast, 212, 86}, {Home::kWreath, kEast, 212, 176}},
+     {{In::kFlowers, kNorth, 124}, {In::kLavender, kNorth, 150}, {In::kFlowers, kNorth, 174}, {In::kHerbs, kNorth, 202}, {In::kFlowers, kNorth, 66}, {In::kLavender, kEast, 128}},
+     {{160, 80}, {168, 136}, {96, 156}}},
+    // The farmer
+    {21, Box::kTan, Box::kOlive, {{-1, true}, {1, false}, {0, false}, {0, false}},
+     {{Home::kRake, kEast, 212, 118}},
+     {{In::kMaize, kNorth, 74}, {In::kGarlic, kNorth, 104}, {In::kMaize, kNorth, 138}, {In::kOnions, kNorth, 200}, {In::kHerbs, kWest, 118}, {In::kMaize, kEast, 160}},
+     {{176, 60}, {64, 92}, {92, 180}}, Home::kMug},
 };
 constexpr HouseRoom kOther;
 
