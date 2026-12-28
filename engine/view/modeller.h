@@ -94,11 +94,13 @@ public:
 
     // From one corner to the opposite one. Its edges are round, and its top may bulge like a cushion.
     void block(const Vector& from, const Vector& to, double round, const Paint& paint, double bulge = 0);
+    // A block under a cap that covers its whole flat top, up to the worn edge.
+    void capped_block(const Vector& from, const Vector& to, double round, const Paint& paint);
     // The same with a foot and a top of different sizes.
     struct Level {
         double left, top, right, bottom, z;
     };
-    void tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge = 0);
+    void tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge = 0, bool capped = false);
     // Gives the last top a part of the drawing.
     void show(const Picture& picture) { picture_ = picture; has_picture_ = true; is_moved_ = false; }
     // A plate has the places of the drawing, so it shows what is drawn there. With this it shows that part of it, laid over `where`.
@@ -240,6 +242,7 @@ public:
     Modeller grounded() const;
     // Keep an upright carving in the light of its old pose, in the main view only.
     Modeller lit_as(const Modeller& pose) const;
+    Modeller inlaid() const;   // As mounted for the closed model. Keep the main view's tessellation.
     Modeller mounted() const;  // A plate or block let into another surface, with no back of its own.
     bool is_fine() const { return fine_; }
     // For whoever brings faces of his own (sculptures.h)
