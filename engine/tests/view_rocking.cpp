@@ -85,7 +85,7 @@ void test_past() {
     for (int step = 0; step < 90; step++) {
         hall.walk(1.5, 0);
         hall.step();
-        heard += hall.rocking.heard() > 0;
+        heard += hall.rocking.heard().hard > 0;
         for (size_t i = 0; i < 4; i++) {
             const double tips = hall.tips(i);
             most = std::max(most, tips);

@@ -151,7 +151,7 @@ public:
     // Light that the scripts want in its rooms from the next picture on.
     void set_shines(const std::vector<Shine>& shines) { staging_.asked_for = shines; }
     // A piece of something broken that has just met the floor (broken_things.h)
-    bool hear(BrokenThings::Clink& clink) { return on_ && broken_.hear(clink); }
+    bool hear(BrokenThings::Clink& clink);
     double heard_rain() const { return on_ ? static_cast<double>(lighting_.heard_rain()) : 0; }  // of a shower in the village (hours.h), from 0 to 1
     // Whether one hears the water that the storm brings into the sewers (storm_drain.h), and whether it has begun to come since the last question.
     bool hears_storm() const { return on_ && lighting_.hears_storm(); }

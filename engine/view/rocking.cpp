@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-#include "view/pots.h"
+#include "view/chance.h"
 
 namespace beyond {
 
@@ -68,6 +68,7 @@ void Rocking::step(std::vector<Stand>& stands, const std::vector<Feet>& feet, co
     constexpr double kBeside = 17.5, kNods = 0.45;   // pixels to the pot on the next tile, and so far it tips when that is lifted
     constexpr double kBlade = 15, kBlast = 80;       // so far a blade is felt, and a bomb
     const int room = feet.empty() ? -1 : feet[0].room;
+    quiet_ += passed;
     here_ = room == room_ ? std::min(here_ + passed, kJustCome) : 0;
     room_ = room;
     for (Pot& pot : pots_) pot.seen = false, pot.since = std::min(pot.since + passed, static_cast<double>(kEvery));
@@ -86,7 +87,7 @@ void Rocking::step(std::vector<Stand>& stands, const std::vector<Feet>& feet, co
     touch(feet, passed);
     if (here_ < kJustCome) {
         for (Pot& pot : pots_) pot.since = kEvery;
-        heard_ = 0;
+        heard_ = {};
         return;
     }
     const auto shake = [&](double x, double y, bool low, double reach) {
@@ -117,7 +118,8 @@ void Rocking::step(std::vector<Stand>& stands, const std::vector<Feet>& feet, co
         double end = 0;
         for (int i = 0; i < pot.swings; i++) {
             end += kLong[i];
-            if (pot.since >= end && pot.since - passed < end) heard_ = std::max(heard_, pot.much * kFar[i]);
+            const double hard = pot.much * kFar[i];
+            if (pot.since >= end && pot.since - passed < end && hard > heard_.hard) heard_ = {hard, 0.94 + 0.12 * chance(pot.instance, 0, 4400)};
         }
     }
     for (Stand& stand : stands) {
@@ -130,6 +132,12 @@ void Rocking::step(std::vector<Stand>& stands, const std::vector<Feet>& feet, co
     }
 }
 
-double Rocking::heard() { return std::exchange(heard_, 0); }
+Rocking::Knock Rocking::heard() {
+    constexpr int kApart = 5;  // steps. So no more than two of them sound at the same time.
+    const Knock knock = std::exchange(heard_, {});
+    if (knock.hard <= 0 || quiet_ < kApart) return {};
+    quiet_ = 0;
+    return knock;
+}
 
 }  // namespace beyond

@@ -863,6 +863,19 @@ void HdView::find_feet() {
     });
 }
 
+// The pieces of what has broken, and a pot that comes down on its foot
+bool HdView::hear(BrokenThings::Clink& clink) {
+    constexpr double kLoud = 0.5;  // softer than nearly all pieces
+    if (!on_) return false;
+    const Rocking::Knock knock = rocking_.heard();
+    if (broken_.hear(clink)) return true;
+    if (knock.hard <= 0) return false;
+    clink.which = BrokenThings::Clink::kWholePot;
+    clink.loud = static_cast<float>(kLoud * (0.35 + 0.65 * knock.hard));
+    clink.pitch = static_cast<float>(knock.rings);
+    return true;
+}
+
 // The pots that stand there answer to what touches and shakes them.
 void HdView::rock() {
     constexpr double kOfPot = 40, kOfDoor = 56;  // pixels: so far around it one feels that something falls there

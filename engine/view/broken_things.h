@@ -35,7 +35,7 @@ public:
     // What one hears of them: the number of a sound, how loud and how high it is. False if there is nothing in this step. Few of all that land are heard: what is loud
     // hides what is softer for a moment, and the game's own crash hides nearly all in the beginning.
     struct Clink {
-        enum Which { kLargest, kLarge, kSmall, kChip };
+        enum Which { kLargest, kLarge, kSmall, kChip, kWholePot };  // The last one rocks on its foot (rocking.h).
         int which = kLargest;
         float loud = 0, pitch = 1;
     };

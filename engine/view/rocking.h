@@ -31,8 +31,12 @@ public:
     void clear() { pots_.clear(), heroes_.clear(), room_ = -1; }
     // So many steps after the last picture, with where the players walk, what has happened and what has fallen since. Every pot that stands there is then turned as it is seen now.
     void step(std::vector<Stand>& stands, const std::vector<Feet>& feet, const std::vector<Happening>& happenings, const std::vector<Fall>& falls, int passed);
-    // How hard one of them has come down on its foot since somebody has asked, from 0 to 1. 0: nobody hears anything.
-    double heard();
+    // How hard one of them has come down on its foot since somebody has asked, from 0 to 1, and how high that one rings. 0: nobody hears anything. Of many at once one
+    // hears the hardest, and the next one a little later.
+    struct Knock {
+        double hard = 0, rings = 1;
+    };
+    Knock heard();
 
     // So far it is tipped so many steps after something has pushed it, as a part of the furthest, for one that swings so often. Below 0: to the other side
     static double swing(double step, int swings);
@@ -60,7 +64,8 @@ private:
     std::vector<Pot> pots_;
     std::vector<Hero> heroes_;
     int room_ = -1, here_ = 0;    // the room of the first player, and so many steps he is in there
-    double heard_ = 0;
+    Knock heard_;
+    int quiet_ = 0;               // so many steps nobody has heard one
 };
 
 }  // namespace beyond
