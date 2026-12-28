@@ -396,6 +396,8 @@ Floors, walls and doors of a new set of tiles are found by `is_wall` and `is_doo
 
 **A crown** (`crowns`) is not one ball: some boughs bulge and leave dark gaps between them, each has a time of its own in the wind, and its leaves have three sizes. There are `kTreeVariants` of every tree, and a place in the room chooses one. A gust pushes the crown away, it stays there and swings back. The wood below it never moves.
 
+**Behind the living trees** (`young_wood`, `undergrowth`). From behind Link one sees the ground that the crowns hide from above. Two roots bend out of each trunk and taper into that ground. The one that reaches farther changes sides from tree to tree. Ferns and young shoots mark the rest of the way to the back edge. In Low each root has five rings. The oldest tree stands apart from these.
+
 **The kinds of trees** (`forest_trees`, `forest_crowns`). The forest is an old wood of a few kinds. One tells them apart by outline, leaf and tone, in Low as well, and all of them are so dark and so close to one green that the wood still reads as one mass around a light path.
 - *What a tree is comes from its place alone* (`forest_kind_at`), from a table for the trees of both rooms and in groups for all others. So the title, the flight down to him, the walk and "Continue" show the same one. About two in five are the game's own tree. Oaks and limes stand in groups on both sides of the way, firs in the back and at the edges, a willow by itself beside each of the two large puddles.
 - *The oldest tree* stands there once, in the middle of the northern room and far from the wall, for nothing may show where bombs lie or where the wall is cracked. Before that wall all trees are the game's own.
