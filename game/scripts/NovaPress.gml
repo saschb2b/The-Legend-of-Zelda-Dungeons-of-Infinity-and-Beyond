@@ -15,14 +15,14 @@ enum NovaPress {
     Up    // it has left on it: this counts
 }
 
-global.NovaPressed = {pointer: -1, x: 0, y: 0, there: false, before: undefined, time: 0};
+global.NovaPressed = {pointer: -1, x: 0, y: 0, there: false, before: undefined, time: 0, picture: 0};
 
 function NovaPress_Forget() { global.NovaPressed.pointer = -1; }
 
 function NovaPress_On(place) {
     var held = global.NovaPressed;
     if (place == undefined || NovaClose_Covers()) return NovaPress.None;
-    if (current_time - held.time > 500) NovaPress_Forget(); // what it lay on is not there any more
+    if (NovaTap_WasAway(held, 500)) NovaPress_Forget(); // what it lay on is not there any more
     if (held.pointer < 0) {
         held.pointer = NovaTap_Catch(place[0], place[1], place[2], place[3]);
         if (held.pointer < 0) return NovaPress.None;
@@ -32,7 +32,7 @@ function NovaPress_On(place) {
     // By its middle it is known again in the next picture, also if it moves
     held.x = place[0] + place[2] / 2;
     held.y = place[1] + place[3] / 2;
-    held.time = current_time;
+    NovaTap_Mark(held);
     var was = held.there, down = device_mouse_check_button(held.pointer, mb_left);
     held.there = NovaPress_IsIn(place, device_mouse_x_to_gui(held.pointer), device_mouse_y_to_gui(held.pointer), NovaPress_Slip());
     if (!down) NovaPress_Forget();

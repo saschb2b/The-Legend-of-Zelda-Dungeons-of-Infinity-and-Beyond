@@ -77,7 +77,8 @@ def play(character, floor):
 # Walks that are another one in the flat view, or none. Chance builds other floors there
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
         'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None,
-        'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat'}
+        'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
+        'taps-phone-layout-title': None}
 # And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
 HIGH = {'items': 'items-high', 'items-early': None}
 # Walks that are nothing for a finger: "Status" is on the glass itself, so no hint names it, and "Pause" is not there while the bag is open.
@@ -151,7 +152,7 @@ WALKS = {
         110,146 =together_choose 200,146 =together_couch 365,241 =together_choose 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
         295,241 =guest_looking 365,241 =wheels_off 365,241 =together_choose 200,112 =wheels_off =wheel_0_code_3-7-0-11
-        365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,151 +50 =playing
+        365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,163 +50 =playing
         SELECT +16 110,141 =asks_row_0 200,149 +18 =playing"""),
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
@@ -313,7 +314,7 @@ WALKS = {
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
         365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
-    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. These seven are only played when one asks for them
+    # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
         +20 @home 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_1 @below
         60,190>60,60~8 +40 =Display_row_6_at_1 @thrown 60,196 =Display_row_9_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_9_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
@@ -326,6 +327,21 @@ WALKS = {
         80,101 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
         262,150 =setup_row_2_with_0-1-1101 @second-quest 45,150 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
         365,241 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_3_with_0-1-1201'''),
+    # The same pages on that phone held upright. A page is as wide as the phone there, so its rows are higher still, and four by three, so it begins at -38
+    'taps-phone-upright': ('book', MENU, '''
+        +20 @home 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
+        60,167>60,60~24 +20 =Display_row_3_at_5 @pulled 60,190>60,0~8 +40 =Display_row_3_at_5 @thrown 218,0>218,205~8 +40 218,0>218,205~8 +40 @first
+        169,-38 =options_Audio_row_0_at_0 137,4>202,8~30 =Audio_row_0_at_10 @dragged 202,4>130,4~30 =Audio_row_0_at_0 222,-38 =options_Controls_row_0_at_1 @controls 151,6 =Controls_row_0_at_0 @pad 218,6 =Controls_row_0_at_1
+        60,60 =Controls_row_1 @size 60,113 =Controls_row_2_at_5 60,220 =Controls_row_4 @controller 60,220 =Controls_buttons_row_1 @buttons 60,55 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled
+        350,241 =options_Controls_row_4 278,-38 =options_Assist_row_0_at_0 @assist 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
+        60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_choose @choose 200,161 =together_couch @couch 350,241 =together_choose
+        350,241 =menu_home_row_3
+        60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests
+        262,146 =setup_row_2_with_0-1-1101 45,146 =menu_challenges_row_0_with_0-1-1101 @challenges 45,104 =challenges_row_1_with_0-1-1101 218,104 =challenges_row_1_with_0-1-1201 @hearts
+        350,241 =menu_setup_row_2_with_0-1-1201 300,206 =menu_replace_row_0 @replace 200,141 =menu_setup_row_3_with_0-1-1201 350,241 =menu_home'''),
+    # Pictures come late, less than two in a second, and each time a finger lies on something meanwhile: a row, a hint, an answer
+    'taps-phone-late': ('book', MENU, '''
+        +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_4'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
         SELECT +12 @pause 110,164 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,198 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
@@ -379,7 +395,7 @@ WALKS = {
         [spawn oChessBoard -64 -60] +20 256,107 =chess_on_e2_holds_e2 @chosen 256,64 =holds_none_moved_e2-e4 X +60 =dialogue_asks_0 @resign 188,207 +20 =playing
         A +60 =dialogue_asks_0 178,207 +90 =saved_row_0 200,147 +40 =playing [call HealthAdd -30] +800 =over_row_0 @over 181,187>330,187~20 =over_row_0 181,165 +120 =Room'''),
     'taps-items-flat': (None, play(0, 6), MANY_THINGS + '''
-        START +8 =inventory_page_1_cell_0 159,99 =cell_1 159,99 =cell_1_action_0 @actions 254,176 +60 =cell_1_info @info 200,120 +20 =cell_1_in_hand 234,243 =cell_1_in_hand_6 @equipped 295,243 =cell_1_action_0 159,131 =cell_6_in_hand
+        START +8 =inventory_page_1_cell_0 159,99 =cell_1 159,99 =cell_1_action_0 @actions 254,176 +60 =cell_1_info @info 200,120 +20 =cell_1_in_hand 188,243 =cell_1_in_hand_6 @equipped 249,243 =cell_1_action_0 159,131 =cell_6_in_hand
         249,66 =page_2 252,100 =cell_3 252,100 =page_5_cell_0 @pendants 150,66 =page_4 355,243 +12 =playing Y +20 =map @map 200,100 +20 =playing'''),
     # The pause menu over a game
     'pause': (None, play(1, 6), THINGS + '''[give Bow] [set oHUD BossesDefeated 2] [set global Time_PlayingTotalSaved 2520000000] [set global StartingGear 4] [room 3] [clear] +20
@@ -889,7 +905,7 @@ def say_what_came(server, saves, program):
 def fingers(given, folder):
     """Where a finger beside all buttons lies on this touch screen, in pixels of the window (`TAP`), and a page, and how large its units are (`page`). The
     game's part of it has 16:9 and lies in its middle. An upright window gives it 4:3, the buttons are below it, and both together lie there, or below a
-    notch. The program itself finds the buttons."""
+    notch and the hearts. The program itself finds the buttons."""
     code, told, _ = play_and_listen(start(given, folder / 'saves', 40, ['30 touch']), given.data)
     page = re.search(r'\[stage\] 30 .*page ([-\d.]+) ([-\d.]+) ([-\d.]+)', told)
     if not page:
@@ -898,10 +914,13 @@ def fingers(given, folder):
     width, height = map(int, given.size.split('x'))
     left, top = max(0, (width - height * 16 / 9) / 2), max(0, (height - width * 9 / 16) / 2)
     if height >= width:
-        density, _, notch = [*map(float, given.touch.split(':')), 0, 0][:3]
+        density, _, notch, _, below = [*map(float, given.touch.split(':')), 0, 0, 0, 0][:5]
         buttons = min(height * 0.52, density * 430)
         high = min(width * 3 / 4, height - buttons)
-        left, top = (width - high * 4 / 3) / 2, max(notch, (height - high - buttons) / 2)
+        hearts = notch + 37 * max(min(high / 224, 2), high / 224 * 0.75) + 1  # They have a row above, where the buttons can spare it (system/touch_places.cpp)
+        if hearts + high + 0.044 * height + min(365 * density, buttons - 0.05 * height - below) + below > height:
+            hearts = 0
+        left, top = (width - high * 4 / 3) / 2, max(notch, (height - high - buttons) / 2, hearts)
     return {'page': (left + x, top + y, unit), 'TAP': f'{round(width / 2)}:{round(height / 3)}'}
 
 
@@ -994,8 +1013,10 @@ def walk(given, name, folder):
     if given.pictures or given.language:
         call += ['--shots', ','.join(map(str, pictures.values()))] + (['--shots-to', str(folder)] if given.pictures else [])
     # Pause has the Invite row on these walks even in builds without internet play.
-    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game'):
+    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name == 'taps-phone-late':
+        call += ['--every', '40']
     if name == 'updates':
         call = offer_versions(call, given.program, folder)
     if name == 'app-list':
@@ -1073,9 +1094,9 @@ def judge(given, folder, code, told, answers, pictures, commands):
 
 
 def on_that_phone(name, given):
-    """Whether a walk by finger is written for the phone that this tour plays on."""
-    size = '1080x2400' if name.endswith('-upright') else '2400x1080'
-    return name.startswith(PHONE) and given.touch == '3' and given.size == size and not given.glass and not given.language
+    """Whether a walk by finger is written for the phone that this tour plays on. The page Together has the same places on it both ways."""
+    sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith('-upright') else '2400x1080'}
+    return name.startswith((PHONE, 'taps-together')) and given.touch == '3' and given.size in sizes and not given.glass and not given.language
 
 
 def main():

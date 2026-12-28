@@ -12,7 +12,7 @@
 //   NovaTap_InRoom(x, y, width, height) like NovaTap_At, for what the flat view draws into the room itself
 
 global.NovaTapRests = 0;
-global.NovaTapped = {verb: "", time: 0};
+global.NovaTapped = {verb: "", time: 0, picture: 0};
 global.NovaTapLeap = 1;    // how many leaves the next press of L or R turns
 global.NovaTapAnswer = -1; // to a question, for its next step
 
@@ -20,6 +20,18 @@ global.NovaTapAnswer = -1; // to a question, for its next step
 function NovaTap_Rest() {
     global.NovaTapRests = current_time + 250;
     NovaPress_Forget();
+}
+
+// Whether something was not drawn for longer than this, in milliseconds: then it is another one now, or nobody can mean it any more. A picture that takes so
+// long is no reason, because a finger lies there all the while. Whoever draws it marks it each time
+function NovaTap_WasAway(thing, most) {
+    var passed = current_time - thing.time;
+    return passed > 2000 || (passed > most && NovaTap_Picture() > thing.picture + 1);
+}
+
+function NovaTap_Mark(thing) {
+    thing.time = current_time;
+    thing.picture = NovaTap_Picture();
 }
 
 // Where that lies in the picture, [x, y, width, height] in its pixels. Nobody means what he cannot see yet, or not any more: then it is undefined
@@ -35,7 +47,8 @@ function NovaTap_TakePlace(place) { return place == undefined || NovaClose_Cover
 function NovaTap_Reaches() {
     var question = global.NovaMenuDialog;
     if (NovaClose_Covers()) return false;
-    return global.NovaUI.alpha >= 0.99 && current_time >= global.NovaTapRests && !instance_exists(oDialogueBox) && (question == undefined || current_time - question.time >= 250);
+    if (question != undefined && (current_time - question.time < 250 || NovaTap_Picture() <= question.picture + 1)) return false;
+    return global.NovaUI.alpha >= 0.99 && current_time >= global.NovaTapRests && !instance_exists(oDialogueBox);
 }
 
 function NovaTap_At(x, y, width, height) { return NovaTap_Reaches() ? NovaTap_TakePlace(NovaTap_Place(x, y, width, height)) : -1; }
@@ -66,7 +79,7 @@ function NovaTap_RoomFinger() {
 
 function NovaTap_Press(verb) {
     if (!input_player_connected()) NovaTap_FindDevice();
-    global.NovaTapped = {verb: verb, time: current_time};
+    global.NovaTapped = {verb: verb, time: current_time, picture: NovaTap_Picture()};
     input_verb_set(verb, 1);
 }
 
@@ -85,7 +98,7 @@ function NovaTap_Confirm() {
 }
 
 // For a page that does not listen to the verb itself, because its button means something else there (NovaPage_Pressed)
-function NovaTap_Pressed(verb) { return global.NovaTapped.verb == verb && current_time - global.NovaTapped.time < 500 && input_check_pressed(verb); }
+function NovaTap_Pressed(verb) { return global.NovaTapped.verb == verb && !NovaTap_WasAway(global.NovaTapped, 500) && input_check_pressed(verb); }
 
 function NovaTap_Row(index, x, y, width, height) {
     if (!NovaTap_On(x, y, width, height)) return;
