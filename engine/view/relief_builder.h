@@ -24,6 +24,7 @@ public:
     }
     void set_doors(std::vector<Door> doors) { doors_ = std::move(doors); }  // through which one sees its walls open
     void stand_in_stone() { in_stone_ = true; }  // The room has solid stone around it, as high as its low walls (wall_mass.h)
+    void spare_hidden() { spares_ = true; }      // What an eye above never sees of the walls of a house goes into Relief::hidden.
     bool step();  // false if nothing was left to do
     Relief take() { return std::move(relief_); }
 
@@ -78,7 +79,7 @@ private:
     CellGrid closed_;                 // with the doorways as walls
     std::vector<Door> doors_;
     Tiles ground_[2];
-    bool leans_ = false, in_stone_ = false;
+    bool leans_ = false, in_stone_ = false, spares_ = false;
     std::unique_ptr<WallCourses> courses_;
     std::unique_ptr<const WallDrawing> drawing_;  // of a house, which has no such stones
     std::unique_ptr<Rows> rows_;      // of the pass in hand
