@@ -102,7 +102,9 @@ function NovaTogether_DrawPlayers(layout) {
     var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 10;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
     var count = NovaTogether_Count(Together.places);
-    var high = layout.help_y - 10 - top, step = min(47, high / max(1, count));
+    // Three and four stones take two lines. Use the extra room at the ends when all four places are taken.
+    if (count == 4) top -= 6;
+    var high = layout.help_y - (count == 4 ? 4 : 10) - top, step = min(47, high / max(1, count));
     var py = top + (high - step * count) / 2 + step / 2 + 4;
     for (var i = 0; i < 4; i++) {
         if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
@@ -153,7 +155,7 @@ function NovaTogether_DrawCode() {
             var at = 200 - (NovaTogether_Count(Together.places) - 1) * 42;
             for (var i = 0; i < 4; i++) {
                 if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
-                NovaTogether_DrawPlayer(i, at, 166, 77, false);
+                NovaTogether_DrawPlayer(i, at, 168, 77, false);
                 at += 84;
             }
         } else {

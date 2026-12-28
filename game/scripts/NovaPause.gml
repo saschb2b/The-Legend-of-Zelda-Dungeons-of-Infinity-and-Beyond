@@ -388,7 +388,10 @@ function NovaPause_DrawRows(layout) {
         var label = NovaPause_Name(Rows[i]);
         var person = Rows[i] >= NovaPauseRow.PartFirst;
         NovaUI_Row(layout.rows_x + 9, py + 2, layout.rows_w, step - 4, label, Rows[i] == Focus, "", NovaUI_Fitting(label, layout.rows_w - (person ? 50 : 16), 1.25));
-        if (person) NovaPartyStatus_Stones(layout.rows_x + layout.rows_w - 23, py + step / 2, Rows[i] - NovaPauseRow.PartFirst + 1, 1);
+        if (person) {
+            var who = Rows[i] - NovaPauseRow.PartFirst + 1;
+            NovaPartyStatus_Stones(layout.rows_x + layout.rows_w - 23, py + step / 2 + (who >= 2 ? 3.75 : 0), who, 1);
+        }
         // What ends the run stands below a line, away from Resume
         if (Rows[i] == NovaPauseRow.StartOver) NovaUI_Line(layout.rows_x + 6, py - layout.apart / 2, layout.rows_w - 12, 0.55, NovaGold);
         ui.alpha = before;
