@@ -13,6 +13,9 @@ be as before.
   lines     two who press anything, by the clock, over lines from good to very bad: 80, 150 and 250 ms for there and back, 1 and 5 of a hundred packets
             lost, some before their turn, and nothing at all for 5 and for 40 seconds
   comings   the guest comes in every kind of moment, goes, comes back, is killed. Both fall. The host saves, goes, is killed, and plays on alone tomorrow
+  devices   a controller or only keys, on both sides, and every hero has to walk
+  first     both start this version for the first time, and their steps are not counted: only then the pages are there that wait for shaders. The guest joins
+            on floor 3 as soon as he can, and while his program makes the shaders of that room, the line has to stay
 With --online FILE and --through epic the packets go through Epic, and there is no Line of ours.
 """
 import argparse
@@ -46,6 +49,7 @@ OWN = ('Together:', 'Shaders:', 'beyond:', '[time]', 'Quality', 'HD-2D', 'Input:
 BOTS = ('[bot] ', '[hurt] ', '[press] ', '[play] ', '[gear] ')  # and what a hero does who plays by himself, if each program has its own one
 ORDER = re.compile(r'\[stage\] \d+ hero \d+: (auto|in the other program)')  # what a bot is told that only one program has
 A, B, X, Y, L, R, ZR, SELECT, START, UP, DOWN, LEFT, RIGHT = 1, 0, 2, 3, 4, 5, 7, 8, 9, 12, 13, 14, 15
+KEYS = {UP: 38, DOWN: 40, LEFT: 37, RIGHT: 39, A: 162}  # the arrows and the left control key, which says yes on every page
 # As whole_game.py: the title and a new adventure, the bushes, the bomb at the castle's wall
 BUTTONS = '430:1:434,640:1:644,1120:1:1124'
 BUSH = ['hands', 'beside oBush below', 'press A', 'wait 40', 'press A', 'wait 50', 'take oItem_Bombs']
@@ -126,7 +130,7 @@ class Game:
         self.log = open(folder.parent / (name + '.txt'), 'w', buffering=1, encoding='utf-8')
         self.log.write('# ' + ' '.join(call).replace(given.online or '\0', 'ONLINE') + '\n')
         self.process = subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                                        env=dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / '.local/share')))
+                                        env={**{key: value for key, value in os.environ.items() if key != 'XDG_CACHE_HOME'}, 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share')})
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
 
@@ -164,6 +168,14 @@ class Game:
         self.reader.join(5)
 
 
+def pressed(buttons, has_keys=False):
+    """The option that presses them. With `has_keys` no controller is there at all, and he has only the keys of his computer."""
+    buttons = buttons or f'9:{UP}:10'
+    if not has_keys:
+        return ['--input', buttons]
+    return ['--keys', ','.join(f'{down}:{KEYS[int(button)]}:{up}' for down, button, up in (one.split(':') for one in buttons.split(',')))]
+
+
 def where(part):
     """Up to which step its longest second went, if that was a pause that somebody notices."""
     return f' before step {part["longest_at"]}' if part['longest'] > 3 else ''
@@ -199,13 +211,19 @@ def presses(seed, begin, end):
     return ','.join(f'{down}:{button}:{up}' for down, button, up in sorted(found))
 
 
+def counted(steps):
+    """Without a number the program runs as for somebody who plays."""
+    return ['--steps', steps] if steps else []
+
+
 class Pair:
     """A host in a folder, and one guest after the other."""
 
-    def __init__(self, given, name, port, commands, *, host='', steps=1000000, fast=True, seed=2, line=None, view=None, guest_view=None):
+    def __init__(self, given, name, port, commands, *, host='', steps=1000000, fast=True, seed=2, line=None, view=None, guest_view=None, keys=(False, False)):
         self.given, self.name, self.port, self.fast, self.seed, self.steps = given, name, port, fast, seed, steps
         traces = [f'{int(line.split()[0]) + 1} net trace' for line in commands if line.endswith('net invite')] * given.trace
         commands = sorted([*commands, *traces, *given.do], key=lambda line: int(line.split()[0]))
+        self.keys = keys
         self.view = given.view if view is None else view
         self.guest_view = self.view if guest_view is None else guest_view
         if given.guest_view >= 0:
@@ -227,7 +245,7 @@ class Pair:
         direct = any(' net direct' in line for line in commands)
         asked = [int(line.split()[0]) for line in commands if line.endswith('net invite') and not direct]
         host = ','.join(filter(None, (host, *(f'{step + 50}:{UP}:{step + 54},{step + 70}:{A}:{step + 74}' for step in asked))))
-        self.host = Game(given, 'host', self.folder / 'host', [*self.way(port), *(['--together', 'invite'] if given.old else []), '--input', host or '9:12:10', '--steps', steps, *self.drawn(self.view)],
+        self.host = Game(given, 'host', self.folder / 'host', [*self.way(port), *(['--together', 'invite'] if given.old else []), *pressed(host, keys[0]), *counted(steps), *self.drawn(self.view)],
                          '\n'.join(commands) + '\n', fast, seed)
         self.asked, self.commands = 0, commands
 
@@ -237,7 +255,7 @@ class Pair:
     def drawn(self, quality):
         return ['--every-picture', '--every', str(self.given.pictures)] if quality and self.fast or self.given.pictures != 30 else []
 
-    def guest(self, buttons='', steps=1000000, wait=300, folder='guest'):
+    def guest(self, buttons='', steps=1000000, wait=300, folder='guest', does=''):
         """The next one who comes, as soon as the host has a code. He has played before, and nothing of that may change."""
         place = self.host.wait_for(CODE, wait, self.asked)
         self.asked = place + 1
@@ -246,11 +264,11 @@ class Pair:
             home.mkdir()
             (home / 'options.ini').write_text(looks(self.guest_view, self.given.apart == 'guest'))
             (home / 'records.ini').write_text('[Previous]\nScore="123"\n')
-        commands = '1 day 7 3\n230 state\n320 state\n400 net tell\n'  # what he has at home, and what he has there again
+        commands = '1 day 7 3\n' + does + '230 state\n320 state\n400 net tell\n'  # what he has at home, and what he has there again
         (home / 'nova-stage.txt').write_text(commands)
         before = files_of(home)
-        one = Game(self.given, f'guest_{len(self.guests) + 1}', home, [*self.way(self.port + 1), '--together', 'join:' + CODE.search(self.host.lines[place][1])[1], '--input', buttons or '9:12:10',
-                                                                        '--steps', steps, *self.drawn(self.guest_view)], commands, self.fast, self.seed + 40)
+        one = Game(self.given, f'guest_{len(self.guests) + 1}', home, [*self.way(self.port + 1), '--together', 'join:' + CODE.search(self.host.lines[place][1])[1], *pressed(buttons, self.keys[1]),
+                                                                        *counted(steps), *self.drawn(self.guest_view)], commands, self.fast, self.seed + 40)
         one.before, one.asked = before, place
         self.guests.append(one)
         one.wait_for(TAKES, 90)
@@ -440,9 +458,10 @@ def alike(given, port, floor, seed):
         guest = pair.guest()
         pair.end(given.limit * 60)
         ours, theirs, told = likes_of(pair.host), likes_of(guest), {}
+        both = {step for step, *_ in theirs}
         for key in sorted(ours.keys() | theirs.keys()):
             step, whose, which, name = key
-            if step in {step for step, *_ in theirs} and ours.get(key) != theirs.get(key):
+            if step in both and ours.get(key) != theirs.get(key):
                 told.setdefault((whose, name), []).append((step, which, ours.get(key, 'nothing'), theirs.get(key, 'nothing')))
         lines = [f'{len(ours)} values of the host and {len(theirs)} of the guest, {len(told)} variables differ']
         for (whose, name), cases in sorted(told.items()):
@@ -506,6 +525,8 @@ def one_line(given, port, name, seed):
 BEGIN = ['1 day 5 10', '2 play 0']
 SCENES = {
     'he comes in the forest': (['690 state', '700 net invite'], '', {}),
+    'he comes while Link walks into the forest': (['1180 net invite', '1700 state', '1710 as 1 state'], BUTTONS, {'still': True, 'title': True}),
+    'one goes on in the forest and the other stays behind': (['300 net invite', '1500 state', '1510 as 1 state'], f'700:{UP}:1300,900:{RIGHT}:935', {'still': True}),
     'he comes in the middle of floor 3': (['60 floor 3', '121 dice 5', '300 room 5', '600 net invite'], '', {}),
     'he comes in a shop': (['60 floor 3', '121 dice 5', '300 room {shop}', '500 state', '600 net invite'], '', {}),
     'he comes while they fight with the boss of floor 3': (['60 floor 3', '121 dice 5', '300 room boss', '620 net invite'], '', {}),
@@ -551,7 +572,8 @@ def one_scene(given, port, name):
             print('WRONG  no floor has a shop', flush=True)
             return False
         commands = [re.sub(r'floor \d+', f'floor {floor}', line).replace('{shop}', shop) for line in commands]
-    commands = sorted([*BEGIN, *([] if 'fall' in name else ['120 safe']), *commands], key=lambda line: int(line.split()[0]))
+    from_title = how.get('title')  # with the film that leads into the adventure
+    commands = sorted([*BEGIN[:1 if from_title else 2], *([] if 'fall' in name or from_title else ['120 safe']), *commands], key=lambda line: int(line.split()[0]))
     begin = max(int(line.split()[0]) for line in commands if 'net invite' in line and not line.startswith('1700'))
     steps = 100000 if how.get('kill') else 3000
     anything = '' if how.get('still') else presses(len(name), begin + 60, 6000)
@@ -593,6 +615,47 @@ def one_scene(given, port, name):
     return played(Pair(given, name + (f' quality {given.view}' if given.view else ''), port, commands, host=','.join(filter(None, (buttons, anything))), steps=steps, seed=11), play)
 
 
+def first_start(given, port, seed):
+    # Whenever he knocks. The page takes nothing in its first 20 steps: were A much later than the way to "Yes", it could be the first press that counts, and say no
+    yes = ','.join(f'{step}:{UP}:{step + 4},{step + 5}:{A}:{step + 9}' for step in range(650, 60 * 60 * int(given.limit), 120))
+
+    def play(pair):
+        guest = pair.guest(steps=None)
+        at = guest.lines[guest.find(TAKES)][0]
+        end = at + 60 * given.limit
+        while time.monotonic() < end and guest.find('Together: step 600 sum') is None and all(game.find('Together: gone') is None and game.process.poll() is None for game in (pair.host, guest)):
+            time.sleep(0.1)
+        pair.needs(guest, 'Together: step 600 sum', 'they have not played for ten seconds together')
+        for game in (pair.host, guest):
+            for what in (DIFFERS, 'Together: gone'):
+                if game.find(what) is not None:
+                    pair.wrong.append(f'{game.name}: {game.lines[game.find(what)][1][:200]}')
+        begun = guest.find('Together: step 60 sum')
+        pair.stop()
+        return f'the first second together was over {guest.lines[begun][0] - at:.1f} s after he had the game' if begun is not None else ''
+    return played(Pair(given, f'first start {seed}' + (f' quality {given.view}' if given.view else ''), port, ['1 day 5 10', '2 play 0', '60 floor 3', f'121 dice {seed}', '300 room 5', '600 net invite',
+                       *(f'{step} safe' for step in range(610, 60 * 60 * int(given.limit), 300))], host=yes, steps=None, fast=False, seed=seed), play)
+
+
+def with_devices(given, port, host_has, guest_has):
+    """Each walks to and fro with what he has at home. Whatever the other one plays with, both heroes have to move."""
+    def walk(begin):
+        # He has pressed something before they meet, as everybody has who comes through the menu: from then on the library knows whose device it is
+        return f'100:{DOWN}:104,130:{UP}:134,' + ','.join(f'{step}:{RIGHT if step // 100 % 2 else LEFT}:{step + 60}' for step in range(begin, 3000, 100))
+
+    def play(pair):
+        pair.guest(walk(500), steps=8000, does='2 menu\n')  # its pages ask whose the devices are, and none of that may come along into the adventure
+        pair.end(given.limit * 60)
+        said = '\n'.join(text for _, text in pair.host.lines)
+        for hero, where_he_is in (('host', r'^\[state\] \d+ playing; .*Link at (\d+,\d+)'), ('guest', r'^\[stage\] \d+ hero 1: playing; .*Link at (\d+,\d+)')):
+            places = set(re.findall(where_he_is, said, re.M))
+            if len(places) < 3:
+                pair.wrong.append(f'the {hero} does not walk: {" ".join(sorted(places)) or "nowhere told"}')
+    looks_at = [line for step in range(900, 2500, 130) for line in (f'{step} state', f'{step + 1} as 1 state')]
+    return played(Pair(given, f'{host_has} and {guest_has}' + (f' quality {given.view}' if given.view else ''), port, [*BEGIN, '60 floor 3', '120 safe', '121 dice 5', '300 net invite', *looks_at],
+                       host=walk(700), steps=2600, seed=11, keys=(host_has == 'keys', guest_has == 'keys')), play)
+
+
 def own_play(given, port):
     """The smallest one that shows something: `play --do "60 floor 3" --do "300 net invite" --press "400:13:460" --press-too "400:12:460"`."""
     def play(pair):
@@ -608,7 +671,7 @@ def main():
     parser.add_argument('program')
     parser.add_argument('pack', help='beyond.pack, or - for the one inside a release')
     parser.add_argument('original')
-    parser.add_argument('kinds', nargs='+', choices=('floors', 'whole', 'direct', 'alike', 'lines', 'comings', 'play'))
+    parser.add_argument('kinds', nargs='+', choices=('floors', 'whole', 'direct', 'alike', 'lines', 'comings', 'devices', 'first', 'play'))
     parser.add_argument('--seeds', default='2,6,9')
     parser.add_argument('--floors', default='1,2,3,4,5,6,7,8,9,10,11,12,13')
     parser.add_argument('--only', default='', help='of the lines and comings those whose names have this')
@@ -620,7 +683,7 @@ def main():
     parser.add_argument('--seconds', type=int, default=90, help='for one of the lines')
     parser.add_argument('--limit', type=float, default=8, metavar='MINUTES', help='for one play')
     parser.add_argument('--jobs', type=int, default=2)
-    parser.add_argument('--port', type=int, default=45400, help='the first of those that are used')
+    parser.add_argument('--port', type=int, default=21400, help='the first of those that are used. From 32768 on Linux gives them to other programs')
     parser.add_argument('--online', metavar='FILE', help='through Epic, with these settings')
     parser.add_argument('--do', action='append', default=[], metavar='COMMAND', help='for the stage, beside what the play tells it')
     parser.add_argument('--press', default='', help='what the host presses in it')
@@ -639,6 +702,8 @@ def main():
         'alike': [(alike, floor, seed) for seed in seeds for floor in floors],
         'lines': [(one_line, name, seeds[i % len(seeds)]) for i, name in enumerate(LINES) if given.only in name],
         'comings': [(one_scene, name) for name in SCENES if given.only in name],
+        'devices': [(with_devices, host, guest) for host in ('controller', 'keys') for guest in ('controller', 'keys') if given.only in f'{host} and {guest}'],
+        'first': [(first_start, seed) for seed in seeds],
         'play': [(own_play,)],
     }
     works = [work for kind in given.kinds for work in all_works[kind]]  # in the order in which they were named
