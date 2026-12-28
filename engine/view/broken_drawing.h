@@ -4,6 +4,7 @@
 // around the player has depths, so there all of them come at once.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -28,12 +29,15 @@ public:
     void start(int level, RoomModels::Which which);
     void start() { at_ = 0, end_ = runs_.size(); }  // or all of them
     double next() const;
+    bool has_glass() const { return std::any_of(runs_.begin(), runs_.end(), [](const Run& run) { return run.has_glass; }); }
 
     struct Run {
         int part = 0;                    // of the picture, see part_of
         double row = 0;                  // where its turn is
         const RoomModel* room = nullptr;
-        bool is_low = false, lies = false, is_bone = false;
+        bool is_low = false, lies = false;
+        bool has_glass = false;          // An eye behind him sees that after all that is solid.
+        FlyingShard::Shows shows = FlyingShard::kClay;
         double x = 0, y = 0;             // where it is, more or less,
         double from = 0;                 // and the y of its first piece
         int mesh = 0;
@@ -41,7 +45,11 @@ public:
     };
     const Run* take(double until);       // The next one whose row is not further south. nullptr: there is none
     // With the picture that its pieces show. Then the present shader has to be told of the game's pictures again (PotPictures::put).
-    void draw(const Run& run, const PotPictures& pots, bool full, const Density& density) { graphics_.draw_mesh(run.mesh, run.first, run.count, run.is_bone ? bone_.put(full, density) : pots.put(density)); }
+    // `paints` is the picture of all things that are painted, and the shader knows that one already.
+    void draw(const Run& run, const PotPictures& pots, int paints, bool full, const Density& density) {
+        const int picture = run.shows == FlyingShard::kPaints ? paints : run.shows == FlyingShard::kBone ? bone_.put(full, density) : pots.put(density);
+        graphics_.draw_mesh(run.mesh, run.first, run.count, picture);
+    }
 
 private:
     enum Part { kLower, kLowerTall, kUpper, kParts };

@@ -39,9 +39,10 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
     broken.order = pot.order;
     broken.maker = pot.maker;
     broken.from = foot;
+    const bool is_clay = pot.what == Breaks::kClayPot, is_skull = pot.what == Breaks::kSkull, is_glass = pot.what == Breaks::kGlobe;
     int number = 0;
     const auto roll = [&](int which) { return chance(form.name + 31 * number, form.floor, 4100 + which); };
-    // Golden skulls lie in rows beside a wall. What flies against that, or onto the next plate, would stay there, so most of it bounces off to where the floor is free.
+    // Golden skulls and pumpkins stand in rows beside a wall. What flies against that, or onto the next plate, would stay there, so most of it bounces off to where the floor is free.
     const auto bounce_off = [&](FlyingShard& piece, const Vector& level, const Vector& whirled) {
         constexpr double kStays = 0.08, kSpreads = 0.4;
         if (!(pot.blocked >> number_of_way(piece.goes) & 1) || !pot.free || roll(7) < kStays) return;
@@ -63,16 +64,19 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
         piece.at = foot + around + turned(body.middle - around, turn);
         piece.turn = turn;
         piece.was = {piece.at, turn};
-        piece.matter = pot.is_skull ? Matter::kBone : Matter::kClay;
-        piece.picture = pot.is_skull ? 0 : form.number;
+        piece.matter = is_clay ? Matter::kClay : Matter::kBone;
+        piece.shows = is_clay ? FlyingShard::kClay : is_skull ? FlyingShard::kBone : FlyingShard::kPaints;
+        piece.picture = is_clay ? form.number : 0;
+        if (is_glass) piece.rings = 1.55;
+        if (pot.what == Breaks::kPumpkin || body.is_soft) piece.springs = 0.10, piece.rings = 0;
         piece.floor = pot.floor;
         piece.is_low = pot.is_low;
         piece.leans = pot.leans;
         piece.low = std::max(piece.at.z - body.far - pot.floor, 0.0);
         piece.body = std::move(body);
         const Vector from = piece.at - (foot + around), out = unit(from), level{out.x, out.y, 0};
-        const double far = length(piece.at - there), near = std::exp(-far * far / (2 * kReach * kReach)), light = piece.body.is_chip ? 1.35 : 1;
-        const double heavy = pot.is_skull && !piece.body.is_chip ? 0.4 : 1;  // Bone is thick and turns slower, so more of it falls as it lay.
+        const double far = length(piece.at - there), near = std::exp(-far * far / (2 * kReach * kReach)), light = piece.body.is_chip ? 1.35 : piece.body.glass == Shard::kWholly ? 1.15 : 1;
+        const double heavy = !is_clay && !piece.body.is_chip ? 0.4 : 1;  // What is thick turns slower, so more of it falls as it lay.
         const Vector whirled = Vector{2 * roll(0) - 1, 2 * roll(1) - 1, 2 * roll(2) - 1} * heavy;
         const bool is_foot = number == 0 && !pot.on_button;  // or the face of a skull
         switch (blow.kind) {
@@ -80,7 +84,7 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
                 piece.waits = static_cast<int>(far / 6);
                 piece.goes = (way * (0.34 + 0.90 * near + 0.24 * roll(3)) + level * (0.46 + 0.40 * roll(4)) + up * (0.34 + 0.55 * roll(5) + 0.45 * std::max(out.z, 0.0))) * (blow.strong * light);
                 piece.whirls = cross(up, way) * ((0.05 + 0.06 * roll(6)) * heavy) + whirled * 0.085;
-                if (is_foot) piece.goes = (way * 0.26 + up * 0.20) * blow.strong, piece.whirls = cross(up, way) * (pot.is_skull ? 0.012 : 0.05) + whirled * 0.02;
+                if (is_foot) piece.goes = (way * 0.26 + up * 0.20) * blow.strong, piece.whirls = cross(up, way) * (is_clay ? 0.05 : 0.012) + whirled * 0.02;
                 break;
             case PotBlow::kDropped:
                 piece.goes = Vector{blow.went.x, blow.went.y, 0} * (0.40 + 0.22 * roll(3)) + level * ((0.30 + 0.36 * roll(4)) * light) + up * ((0.30 + 0.55 * roll(5)) * (0.65 + 0.35 * out.z) * light);
@@ -99,7 +103,7 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
                 if (is_foot) piece.goes = piece.goes * 0.7;
                 break;
         }
-        if (pot.is_skull && !is_foot) bounce_off(piece, level, whirled);
+        if (!is_clay && !is_foot) bounce_off(piece, level, whirled);
         broken.pieces.push_back(std::move(piece));
         number++;
     }
@@ -108,12 +112,11 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
 
 ShardLook look_of(const FlyingShard& piece) {
     constexpr double kOpens = 7, kFirst = 0.08, kClean = 6, kDusty = 30, kDust = 0.18, kSoot = 0.72;  // steps, and how much of the light dust and soot take
-    const bool is_bone = piece.matter == Matter::kBone;
     const double part = std::clamp(piece.old / kOpens, 0.0, 1.0);
     ShardLook look;
     look.matter = piece.matter;
-    look.u = Props::kOnCanvas;
-    look.opened = is_bone ? 0 : static_cast<float>(PotPaint::kOpened);  // The inner side of bone has the same colour in its light.
+    look.u = piece.shows == FlyingShard::kPaints ? 0 : Props::kOnCanvas;  // Those say where they lie.
+    look.opened = piece.shows == FlyingShard::kClay ? static_cast<float>(PotPaint::kOpened) : 0;  // The inner side of all others has the same colour in its light.
     look.open = piece.old > 0 ? kFirst + (1 - kFirst) * part * part * (3 - 2 * part) : 0;
     look.light = (1 - kDust * std::clamp((piece.old - kClean) / (kDusty - kClean), 0.0, 1.0)) * (1 - kSoot * piece.soot * part);
     return look;

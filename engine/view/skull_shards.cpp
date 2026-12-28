@@ -1,7 +1,9 @@
 #include "view/skull_shards.h"
 
-#include <algorithm>
+#include <utility>
+#include <vector>
 
+#include "view/body_cuts.h"
 #include "view/bone_picture.h"
 #include "view/skull.h"
 #include "view/solids.h"
@@ -16,8 +18,10 @@ Vector on_face(double x, double y, double z) {
     return Vector{0, 0, kHigh} + Vector{kWide, 0, 0} * x + Vector{0, -kTowardsZ, kTowardsY} * (y * kTall) + Vector{0, kTowardsY, kTowardsZ} * z;
 }
 
+}  // namespace
+
 // A few large pieces that anybody can name, as thick as bone is, and some crumbs between them
-ShellCut cut_of(int way, bool fine) {
+ShellCut skull_cut(int way, bool fine) {
     constexpr double kFace = -2;
     ShellCut cut;
     cut.dice = way + 1;
@@ -41,7 +45,7 @@ ShellCut cut_of(int way, bool fine) {
 }
 
 // Its form for the lighter qualities is enough for something that flies apart. It shows gold and dark places of its drawing (skull.cpp), and these are the same two.
-Shell make_shell() {
+Shell skull_wall() {
     constexpr float kDarkRow = 5;
     ShapeFaces shape;
     ShapeMaker make(SolidPlace{}, kCoarseShapes, shape);
@@ -55,47 +59,6 @@ Shell make_shell() {
         corner.v = static_cast<float>(BonePicture::kDown);
     }
     return Shell(wall);
-}
-
-}  // namespace
-
-void SkullCuts::open(bool fine) {
-    if (fine != fine_) clear();
-    fine_ = fine;
-}
-
-void SkullCuts::clear() {
-    shell_ = {};
-    ways_ = {};
-}
-
-void SkullCuts::cut_next(int number) {
-    Way& way = ways_[static_cast<size_t>(number)];
-    const ShellCut cut = cut_of(number, fine_);
-    Shard made = cut_shell(shell_, cut, way.next++);
-    if (!made.faces.empty()) way.pieces.push_back(std::move(made));
-    way.is_done = way.next == cut.seeds.size();
-}
-
-bool SkullCuts::go_on() {
-    if (!is_expected_) return false;
-    is_expected_ = false;
-    const auto next = std::find_if(ways_.begin(), ways_.end(), [](const Way& way) { return !way.is_done; });
-    if (next == ways_.end()) {
-        if (shell_.faces.empty()) return false;
-        shell_ = {};
-        return true;
-    }
-    if (shell_.faces.empty()) shell_ = make_shell();
-    else cut_next(static_cast<int>(next - ways_.begin()));
-    return true;
-}
-
-std::vector<Shard> SkullCuts::take(int number) {
-    const Way& way = ways_[static_cast<size_t>(number)];
-    if (!way.is_done && shell_.faces.empty()) shell_ = make_shell();
-    while (!way.is_done) cut_next(number);
-    return way.pieces;
 }
 
 }  // namespace beyond

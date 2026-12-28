@@ -72,6 +72,7 @@ public:
     Shard make() {
         for (size_t i = 0; i < wall_.faces.size(); i++) {
             const Shell::Face& face = wall_.faces[i];
+            if (face.whole_of >= 0) continue;
             const int name = -2 - 2 * static_cast<int>(i);
             if (!face.is_bent || is_whole(face)) {
                 add(face, part_of(face, name));
@@ -79,14 +80,19 @@ public:
             }
             // What is drawn as two triangles is cut as two.
             for (const size_t second : {size_t{1}, size_t{2}}) {
-                const Shell::Face half{{face.points[0], face.points[second], face.points[second + 1], {}}, 3, false};
+                const Shell::Face half{{face.points[0], face.points[second], face.points[second + 1], {}}, 3, false, -1};
                 add(half, part_of(half, name - static_cast<int>(second) + 1));
             }
         }
         outer_ = shard_.faces.size();
         close();
+        for (const Shell::Face& face : wall_.faces) {
+            if (face.whole_of == static_cast<int>(number_)) add(face, all_of(face));
+        }
+        if (!shard_.breaks.empty()) shard_.breaks.resize(shard_.points.size());
         shard_.weigh();
         shard_.is_large = own_.is_large, shard_.is_chip = own_.is_chip;
+        if (cut_.is_clear) shard_.glass = Shard::kWholly;
         return std::move(shard_);
     }
 
@@ -115,7 +121,7 @@ private:
         return true;
     }
 
-    std::vector<Part> part_of(const Shell::Face& face, int name) const {
+    std::vector<Part> all_of(const Shell::Face& face) const {
         std::vector<Part> parts(face.count);
         for (size_t k = 0; k < face.count; k++) {
             const size_t place = face.points[k].place;
@@ -124,6 +130,10 @@ private:
             parts[k].name = {static_cast<int>(place), -1, -1};
             parts[k].at = wall_.places[place];
         }
+        return parts;
+    }
+    std::vector<Part> part_of(const Shell::Face& face, int name) const {
+        std::vector<Part> parts = all_of(face);
         for (size_t other = 0; other < cut_.seeds.size() && !parts.empty(); other++) {
             if (other != number_) clip(face, name, other, parts);
         }
@@ -170,7 +180,7 @@ private:
 
     size_t point_of(const Part& part) {
         const auto [found, is_new] = names_.try_emplace(part.name, shard_.points.size());
-        if (is_new) shard_.points.push_back(part.at), faces_.emplace_back();
+        if (is_new) shard_.points.push_back(part.at), faces_.resize(shard_.points.size());
         return found->second;
     }
 
@@ -201,6 +211,7 @@ private:
         for (size_t i = 1; i + 1 < count; i += 2) {
             Shard::Face& made = shard_.faces.emplace_back();
             made.is_narrow = face.is_narrow && !own_.is_chip;  // On a crumb it would be a dot.
+            made.matter = static_cast<int16_t>(cut_.matter);
             put_corner(made, 0, 0), put_corner(made, 1, i), put_corner(made, 2, i + 1), put_corner(made, 3, std::min(i + 2, count - 1));
         }
         for (size_t k = 0; k < count; k++) sides_.insert({points[k], points[(k + 1) % count]});
@@ -244,15 +255,15 @@ private:
         return inside_;
     }
     void add_inner(const std::array<size_t, 4>& points, const std::array<Vector, 4>& faces) {
-        constexpr float kOpenLight = 0.92f;  // as soon as light falls into it
         constexpr double kLeast = 0.2;       // More than so far aside no corner faces, however much the wall bends there.
         const auto at = [&](size_t k) { return shard_.points[points[k]]; };
         const Vector own = unit(cross(at(2) - at(0), at(3) - at(1)));
         Shard::Face& made = shard_.faces.emplace_back();
         made.is_inner = true;
+        made.matter = static_cast<int16_t>(cut_.inner_matter);
         for (size_t k = 0; k < 4; k++) {
-            put(made, k, points[k], unit(faces[k] + own * std::max(kLeast - dot(faces[k], own), 0.0)), kOpenLight, cut_.inner_u, cut_.inner_v);
-            made.whole[k] = 0;
+            put(made, k, points[k], unit(faces[k] + own * std::max(kLeast - dot(faces[k], own), 0.0)), cut_.inner_light, cut_.inner_u, cut_.inner_v);
+            made.whole[k] = cut_.is_clear ? cut_.inner_light : 0;
         }
     }
     // From a crack to the corners of the inner side, of which the first one has this number
@@ -264,7 +275,6 @@ private:
         for (size_t i = 0; i < count; i++) add_edge(loop[i], loop[(i + 1) % count], first + loop[i], first + loop[(i + 1) % count], middle);
     }
     void add_edge(size_t here, size_t next, size_t below, size_t below_next, const Vector& middle) {
-        constexpr float kEdgeLight = 0.96f;
         constexpr double kBroken = 0.21;
         const auto at = [&](size_t point) { return shard_.points[point]; };
         const Vector faces = unit(faces_[here]), to = middle - at(here);
@@ -272,7 +282,8 @@ private:
         const size_t around[] = {next, here, below, below_next};
         const Vector way = unit(cross(at(around[2]) - at(around[0]), at(around[3]) - at(around[1])));
         Shard::Face& made = shard_.faces.emplace_back();
-        for (size_t k = 0; k < 4; k++) put(made, k, around[k], way, kEdgeLight, cut_.edge_u, cut_.edge_v);
+        made.matter = static_cast<int16_t>(cut_.edge_matter);
+        for (size_t k = 0; k < 4; k++) put(made, k, around[k], way, cut_.edge_light, cut_.edge_u, cut_.edge_v);
     }
     // A plain shell
     void close(const std::vector<size_t>& loop) {

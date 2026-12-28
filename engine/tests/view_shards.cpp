@@ -19,8 +19,11 @@
 #include "view/pot_paint.h"
 #include "view/pot_shards.h"
 #include "view/pots.h"
+#include "view/pumpkin_shards.h"
+#include "view/pumpkins.h"
 #include "view/skull.h"
 #include "view/skull_shards.h"
+#include "view/snow_globes.h"
 #include "view/solids.h"
 
 using namespace beyond;
@@ -173,7 +176,7 @@ void check_closed(const Shard& piece, const std::string& who) {
     int open = 0;
     for (const auto& [edge, count] : edges) {
         const auto back = edges.find({edge.second, edge.first});
-        open += count != 1 || back == edges.end() || back->second != 1;
+        open += back == edges.end() || back->second != count;  // Where a crack goes through the corner of a hole a piece may hold together at that corner alone: two each way.
     }
     check(open == 0, who + "a piece is closed, but " + std::to_string(open) + " edges are not");
     check(against == 0, who + "all of its faces look out of it, but for " + std::to_string(against));
@@ -531,30 +534,37 @@ void test_shades() {
 
 Breakage break_skull(PotBlow::Kind kind, int number, bool fine, const Vector& foot = {100, 100, 0}) {
     BrokenPot pot = pot_that_breaks(kind, number, foot);
-    pot.is_skull = true;
+    pot.what = Breaks::kSkull;
+    pot.which = number;
     pot.middle = kSkullMiddle;
-    SkullCuts cuts;
+    BodyCuts cuts;
     cuts.open(fine);
-    return break_pot(pot, cuts.take(number % SkullCuts::kWays));
+    return break_pot(pot, cuts.take(pot.what, number));
 }
 
-// How large the part of the skull's wall is that this piece has
-double wall_of(const Shard& piece) {
+// How large a face is, as the two triangles that are drawn for it
+template <typename At>
+double size_of(At&& at) { return (length(cross(at(1) - at(0), at(2) - at(0))) + length(cross(at(2) - at(0), at(3) - at(0)))) / 2; }
+
+// How large the part of the wall is that this piece has, without its inner side and its edges. Glass has the same colour on both sides.
+double part_of_wall(const Shard& piece, const ShellCut& cut) {
     double wall = 0;
     for (const Shard::Face& face : piece.faces) {
-        const auto shows = [&](BonePicture::Shows what) { return face.u[0] == static_cast<float>(BonePicture::across_of(what)); };
         const auto at = [&](size_t k) { return piece.points[face.points[k]]; };
-        if (!shows(BonePicture::kRaw) && !shows(BonePicture::kBroken)) wall += length(cross(at(2) - at(0), at(3) - at(1))) / 2;
+        const bool is_wall = face.matter == cut.matter && (cut.matter == Shard::kOwn ? face.u[0] != cut.inner_u && face.u[0] != cut.edge_u : !face.is_inner);
+        if (is_wall) wall += size_of(at);
     }
     return wall;
 }
 
-// Its plate is free again soon, but for its face: most of the others come to rest beside that. In the open they fly on past it, and in a row of them beside a wall they come back
+const char* name_of(Breaks what) { return what == Breaks::kSkull ? "skull " : what == Breaks::kPumpkin ? "pumpkin " : "globe "; }
+
+// Its plate is free again soon, but for its face or the foot of a pumpkin: most of the others come to rest beside that. In the open they fly on past it, and in a row of them beside a wall they come back
 // from that and from the next plates to where the floor is free.
-void test_spread() {
+void test_spread(Breaks what) {
     constexpr double kPlate = 7.4, kHigh = 1.65, kWall = 91;  // half its width, how high it is, and the wall in the west
     const Vector foot{100, 100, kHigh};
-    SkullCuts cuts;
+    BodyCuts cuts;
     cuts.open(true);
     for (int which = 0; which < 6; which++) {
         const auto kind = static_cast<PotBlow::Kind>(which % 3);
@@ -563,12 +573,12 @@ void test_spread() {
         std::vector<double> ways;
         for (int number = 0; number < 36; number++) {
             BrokenPot pot = pot_that_breaks(kind, number, foot);
-            pot.is_skull = true, pot.middle = kSkullMiddle;
+            pot.what = what, pot.which = number, pot.middle = turning_point(what, number).z;
             if (is_row) {
                 pot.blow.way = {-1, 0, 0}, pot.blow.went = Vector{-length(pot.blow.went), 0, 0};
                 pot.free = 0b10000011, pot.blocked = 0b01111100;  // the east and what is beside it, and the rest
             }
-            Breakage broken = break_pot(pot, cuts.take(number % SkullCuts::kWays));
+            Breakage broken = break_pot(pot, cuts.take(what, number));
             const auto is_plate = [&](double x, double y) { return std::fabs(x - foot.x) < kPlate && (is_row || std::fabs(y - foot.y) < kPlate); };
             for (int i = 0; i < Breakage::kLongest; i++) {
                 broken.step([&](const FlyingShard&, double x, double y) {
@@ -588,69 +598,120 @@ void test_spread() {
             }
         }
         std::sort(ways.begin(), ways.end());
-        const std::string who = std::string("skull, ") + (is_row ? "in a row, " : "in the open, ") + (kind == PotBlow::kStruck ? "struck: " : kind == PotBlow::kDropped ? "dropped: " : "thrown: ");
-        printf("%s%d of %d large pieces leave the plate, half of them come %.1f far and one in ten %.1f, and %d of 36 faces stay\n", who.c_str(), away, all, ways[ways.size() / 2], ways[ways.size() * 9 / 10], faces);
+        const std::string who = std::string(name_of(what)) + (is_row ? "in a row, " : "in the open, ") + (kind == PotBlow::kStruck ? "struck: " : kind == PotBlow::kDropped ? "dropped: " : "thrown: ");
+        printf("%s%d of %d large pieces leave the plate, half of them come %.1f far and one in ten %.1f, and %d of 36 first ones stay\n", who.c_str(), away, all, ways[ways.size() / 2], ways[ways.size() * 9 / 10], faces);
         // What was thrown against a wall has lost most of its speed there.
-        check(away * 100 >= all * (!is_row ? 60 : kind == PotBlow::kThrown ? 35 : 65), who + "most of the large pieces leave its plate");
-        check(kind != PotBlow::kStruck || faces >= 30, who + "its face stays there");
+        check(away * 100 >= all * (!is_row ? 60 : kind == PotBlow::kThrown ? 35 : what == Breaks::kSkull ? 65 : 50), who + "most of the large pieces leave its plate");
+        check(kind != PotBlow::kStruck || faces >= 30, who + "its face or its foot stays there");
     }
 }
 
 // A button below it is free after that.
 void test_button() {
-    for (int number = 0; number < 40; number++) {
+    BodyCuts bodies;
+    PotCuts pots;
+    for (int number = 0; number < 80; number++) {
         const Vector foot{100, 100, 1.65};
         BrokenPot pot = pot_that_breaks(PotBlow::kStruck, number, foot);
-        pot.is_skull = number % 2 != 0, pot.on_button = true;
-        PotCuts pots;
-        SkullCuts skulls;
-        Breakage broken = break_pot(pot, pot.is_skull ? skulls.take(number % SkullCuts::kWays) : pots.take(pot.form));
+        pot.what = std::array{Breaks::kClayPot, Breaks::kSkull, Breaks::kPumpkin, Breaks::kGlobe}[static_cast<size_t>(number % 4)];
+        pot.which = number / 4, pot.on_button = true;
+        const bool is_clay = pot.what == Breaks::kClayPot;
+        Breakage broken = break_pot(pot, is_clay ? pots.take(pot.form) : bodies.take(pot.what, pot.which));
         broken.treasures = {foot};
         for (int i = 0; i < Breakage::kLongest; i++) broken.step([](const FlyingShard&, double, double) { return Breakage::Spot{}; });
         for (const FlyingShard& piece : broken.pieces) {
             const double far = std::hypot(piece.at.x - foot.x, piece.at.y - foot.y);
-            check(far > Breakage::reach_of(piece) - 0.6, (pot.is_skull ? "skull " : "pot ") + std::to_string(number) + ": a piece that reaches " + say(piece.body.far) + " lies " + say(far) + " beside the button");
+            check(far > Breakage::reach_of(piece) - 0.6, (is_clay ? "pot " : name_of(pot.what)) + std::to_string(number) + ": a piece that reaches " + say(piece.body.far) + " lies " + say(far) + " beside the button");
         }
     }
 }
 
-void test_skull_cuts() {
+// Two of them side by side below a wall, and what was in each lies free after that.
+void test_two_treasures() {
+    BodyCuts bodies;
+    PotCuts pots;
+    const auto ground = [](const FlyingShard&, double, double y) {
+        Breakage::Spot spot;
+        if (y < 92) spot.kind = Breakage::Spot::kWall;
+        return spot;
+    };
+    int all = 0, near = 0;
+    for (int number = 0; number < 120; number++) {
+        const Vector foot{100, 100, 0}, beside{116, 100, 0};
+        BrokenPot pot = pot_that_breaks(number % 8 < 4 ? PotBlow::kStruck : PotBlow::kDropped, number, foot);
+        pot.what = std::array{Breaks::kClayPot, Breaks::kSkull, Breaks::kPumpkin, Breaks::kGlobe}[static_cast<size_t>(number % 4)];
+        pot.which = number / 4;
+        Breakage broken = break_pot(pot, pot.what == Breaks::kClayPot ? pots.take(pot.form) : bodies.take(pot.what, pot.which));
+        broken.treasures = {foot, beside};
+        for (int i = 0; i < Breakage::kLongest + 40; i++) broken.step(ground);
+        for (const FlyingShard& piece : broken.pieces) {
+            const double far = std::min(std::hypot(piece.at.x - foot.x, piece.at.y - foot.y), std::hypot(piece.at.x - beside.x, piece.at.y - beside.y));
+            all++, near += far < Breakage::kFree;
+        }
+    }
+    check(near * 200 <= all, std::to_string(near) + " of " + std::to_string(all) + " pieces lie too near to what was in two that stood side by side");
+}
+
+void test_body_cuts(Breaks what) {
+    const bool is_skull = what == Breaks::kSkull;
     for (const bool fine : {true, false}) {
-        SkullCuts cuts, at_once;
+        BodyCuts cuts, at_once;
         cuts.open(fine), at_once.open(fine);
-        check(!cuts.go_on(), "nobody cuts a skull that is not there");
+        check(!cuts.go_on(), "nobody cuts what is not there");
         int steps = 0;
-        for (bool goes_on = true; goes_on && steps < 200; steps++) cuts.expect(), goes_on = cuts.go_on();
-        check(steps < 60, "a second after one came into sight all pieces are ready, but it took " + std::to_string(steps) + " steps");
+        for (bool goes_on = true; goes_on && steps < 200; steps++) {
+            for (int which = 0; which < BodyCuts::count_of(what); which++) cuts.expect(what, which);
+            goes_on = cuts.go_on();
+        }
+        check(steps < 65, "a second after all of them came into sight their pieces are ready, but it took " + std::to_string(steps) + " steps");
         double least = 1e9, most = 0;
-        for (int way = 0; way < SkullCuts::kWays; way++) {
-            const std::vector<Shard> pieces = cuts.take(way), others = at_once.take(way);
-            const std::string who = "skull " + std::to_string(way) + (fine ? ": " : ", coarse: ");
-            check(pieces.size() == static_cast<size_t>((fine ? 9 : 5) + (way > 0)) && others.size() == pieces.size(), who + std::to_string(pieces.size()) + " pieces");
-            double wall = 0;
+        for (int which = 0; which < BodyCuts::count_of(what); which++) {
+            const std::vector<Shard> pieces = cuts.take(what, which), others = at_once.take(what, which);
+            const std::string who = name_of(what) + std::to_string(which) + (fine ? ": " : ", coarse: ");
+            // What falls out of it is whole: a candle, a snowman in two pieces, or a tree.
+            const int whole_ones = what == Breaks::kPumpkin ? 1 : what == Breaks::kGlobe ? 2 - which % 2 : 0;
+            const size_t wanted = static_cast<size_t>(whole_ones + (is_skull ? (fine ? 9 : 5) + (which > 0) : what == Breaks::kGlobe ? (fine ? 11 : 7) : fine ? 12 : 8));
+            check(pieces.size() == wanted && others.size() == pieces.size(), who + std::to_string(pieces.size()) + " pieces");
+            const ShellCut how = cut_of(what, which, fine);
+            double wall = 0, whole = 0;
+            const Shell shell = wall_of(what, which);
+            for (const Shell::Face& face : shell.faces) {
+                const auto at = [&](size_t k) { return shell.places[face.points[std::min(k, face.count - 1)].place]; };
+                whole += size_of(at);
+            }
             size_t faces = 0;
             for (size_t i = 0; i < pieces.size(); i++) {
                 const Shard& piece = pieces[i];
-                check_closed(piece, who);
-                check(piece.weight > 0.2 && piece.far < 7.5, who + "it weighs something, and fits into the skull: " + say(piece.weight) + ", " + say(piece.far));
+                check_closed(piece, who + std::to_string(i) + ": ");
+                check(piece.weight > 0.2 && piece.far < 7.5, who + "it weighs something, and fits into it: " + say(piece.weight) + ", " + say(piece.far));
                 check(piece.points.size() <= 224 && piece.faces.size() <= 224, who + "it has " + std::to_string(piece.faces.size()) + " faces and " + std::to_string(piece.points.size()) + " corners");
                 check(i < others.size() && piece.weight == others[i].weight && piece.points.size() == others[i].points.size(), who + "whoever breaks it at once gets the same pieces");
-                wall += wall_of(piece), faces += piece.faces.size();
+                const bool is_whole = i + static_cast<size_t>(whole_ones) >= pieces.size();
+                wall += is_whole ? 0 : part_of_wall(piece, how), faces += piece.faces.size();
             }
-            check(2 * faces < 1500, who + std::to_string(2 * faces) + " triangles");
+            check(2 * faces < 1700, who + std::to_string(2 * faces) + " triangles");
+            check(std::fabs(wall / whole - 1) < 0.01, who + "all pieces are the whole of it: " + say(wall) + " of " + say(whole));
             least = std::min(least, wall), most = std::max(most, wall);
         }
-        check(most / least < 1.01, "however it is cut, all pieces are the whole skull: " + say(least) + " to " + say(most));
+        check(!is_skull || most / least < 1.01, "however it is cut, all pieces are the whole skull: " + say(least) + " to " + say(most));
     }
 }
 
 // One that is thrown turns around the middle of what is not flat of it (SolidThings::hull_of), so the pieces have to begin around the same place.
-void test_skull_middle() {
+void test_middle(Breaks what, int which) {
     constexpr float kLow = 1.2f;
     ShapeFaces shape;
-    ShapeMaker make(SolidPlace{}, kFineShapes, shape);
-    add_skull(make);
-    make.finish();
+    if (what == Breaks::kPumpkin) {
+        add_pumpkin(which, {}, true, shape);
+    } else if (what == Breaks::kGlobe) {
+        AllAround::set(which >= 2);
+        add_snow_globe(which % 2 ? ThingShape::kTreeGlobe : ThingShape::kSnowmanGlobe, {}, true, shape);
+        AllAround::set(false);
+    } else {
+        ShapeMaker make(SolidPlace{}, kFineShapes, shape);
+        add_skull(make);
+        make.finish();
+    }
     HeightMap heights({-32, -32, 64, 48}, 0);
     heights.add(shape.seen.data(), shape.seen.size() / 4, HeightMap::kBodies);
     heights.add(shape.behind.data(), shape.behind.size() / 4, HeightMap::kBodies);
@@ -667,7 +728,9 @@ void test_skull_middle() {
     std::sort(all.begin(), all.end());
     const double x = static_cast<double>(heights.x) + (left + right) / 2.0, y = static_cast<double>(heights.y) + (top + bottom) / 2.0;
     const double middle = all.empty() ? 0 : static_cast<double>(all[all.size() * 4 / 5]) / 2;
-    check(std::fabs(x - kSkullX) < 0.6 && std::fabs(y - kSkullY) < 0.6 && std::fabs(middle - kSkullMiddle) < 0.6, "a skull is thrown around the place where it breaks: " + say(x) + ", " + say(y) + ", " + say(middle));
+    const Vector there = turning_point(what, which);
+    check(std::fabs(x - there.x) < 0.6 && std::fabs(y - there.y) < 0.6 && std::fabs(middle - there.z) < 0.6,
+          name_of(what) + std::to_string(which) + " is thrown around the place where it breaks: " + say(x) + ", " + say(y) + ", " + say(middle));
 }
 
 void test_skull_first_step() {
@@ -727,6 +790,33 @@ int until_quiet(KeptShards& shards, const Breakage::Ground& ground = kEverywhere
     int steps = 0;
     while (shards.is_busy() && steps < 400) shards.step(ground), steps++;
     return steps;
+}
+
+// Whatever falls into water makes a splash there, once, and nothing does over a hole.
+void test_water() {
+    for (const bool is_wet : {true, false}) {
+        size_t splashes = 0, gone = 0;
+        int beside = 0;
+        for (int number = 0; number < 24; number++) {
+            KeptShards shards;
+            Breakage broken = break_pot(pot_that_breaks(PotBlow::kStruck, number, {112.0 + number % 5 * 6 - 12, 66, 0}), true);
+            const size_t all = broken.pieces.size();
+            shards.add(std::move(broken), true);
+            const auto pool = [is_wet](const FlyingShard& piece, double x, double y) {
+                Breakage::Spot spot = Hall::at(piece, x, y);
+                spot.is_wet = is_wet && spot.kind == Breakage::Spot::kGone;
+                return spot;
+            };
+            for (int i = 0; i < 400 && shards.is_busy(); i++) {
+                shards.step(pool);
+                splashes += shards.sunk().size();
+                for (const KeptShards::Sunk& one : shards.sunk()) beside += !Hall::is_hole(one.at.x, one.at.y) || one.at.z != 0 || one.weight <= 0;
+            }
+            gone += all - static_cast<size_t>(shards.count());
+        }
+        check(gone > 20, "of pots beside a pool some pieces fall into that: " + std::to_string(gone));
+        check(splashes == (is_wet ? gone : 0) && beside == 0, std::to_string(splashes) + " of " + std::to_string(gone) + " make a splash" + (is_wet ? "" : " in a hole") + ", " + std::to_string(beside) + " beside it");
+    }
 }
 
 std::vector<Vector> places_of(const KeptShards& shards) {
@@ -854,14 +944,17 @@ int main() {
     test_all_around();
     test_leaning();
     test_shades();
-    test_skull_cuts();
-    test_spread();
+    for (const Breaks what : {Breaks::kSkull, Breaks::kPumpkin, Breaks::kGlobe}) test_body_cuts(what), test_spread(what);
+    test_middle(Breaks::kSkull, 0);
+    for (int which = 0; which < BodyCuts::kPumpkins; which++) test_middle(Breaks::kPumpkin, which);
+    for (int which = 0; which < BodyCuts::kGlobes; which++) test_middle(Breaks::kGlobe, which);
     test_button();
-    test_skull_middle();
+    test_two_treasures();
     test_skull_first_step();
     test_skull_ways();
     test_kept();
     test_landing();
+    test_water();
     test_many();
     return result();
 }

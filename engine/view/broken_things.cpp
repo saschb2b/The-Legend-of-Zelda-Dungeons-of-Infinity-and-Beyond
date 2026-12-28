@@ -270,6 +270,7 @@ Breakage::Spot BrokenThings::answer(Room& kept, const RoomModel& room, const Fly
         if (tile.kind == Room::Tile::kFloor) spot.around = find_room(kept, room, x, y);
     } else if (rooms_.has_liquid(x, y) || !rooms_.has_floor(x, y)) {
         spot.kind = Breakage::Spot::kGone;
+        spot.is_wet = rooms_.has_liquid(x, y);
         return spot;
     } else {
         spot.floor = rooms_.height_at(x, y, spot.is_low) + rooms_.ground_at(x, y, spot.is_low);
@@ -356,6 +357,7 @@ void BrokenThings::find_ways_out(Room& kept, const RoomModel& room, BrokenPot& p
 void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Happening>& happenings, const std::vector<Feet>& feet, const std::vector<Stand>& stands, int passed) {
     if (rooms_.floor() != floor_) clear();
     floor_ = rooms_.floor();
+    sunk_.clear();
     if (around_ != AllAround::is_on()) {
         around_ = AllAround::is_on();
         for (Room& room : kept_) room.shards.look_again();
@@ -382,6 +384,7 @@ void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Ha
             is_ready = true;
             room.shards.step([&, model](const FlyingShard& piece, double x, double y) { return answer(room, *model, piece, x, y); });
             if (is_his && room.shards.landing().hard > landing_.hard) landing_ = room.shards.landing();
+            sunk_.insert(sunk_.end(), room.shards.sunk().begin(), room.shards.sunk().end());
         }
     }
     constexpr double kCrash = 3, kFades = 0.82;
@@ -392,23 +395,25 @@ void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Ha
         const RoomModel* const model = rooms_.room_at(pot.foot.x, pot.foot.y);
         if (!model) continue;
         Room& kept = room_of(model->index);
+        const bool is_clay = pot.what == Breaks::kClayPot;
         find_obstacles(*model, stands);
         pot.on_button = std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& one) { return one.rises > 0 && one.is_low == pot.is_low && one.has(pot.foot.x, pot.foot.y); });
-        if (pot.is_skull) find_ways_out(kept, *model, pot);
-        kept.shards.add(break_pot(pot, pot.is_skull ? skulls_.take(pot.form.name % SkullCuts::kWays) : cuts_.take(pot.form)), fine_);
+        if (!is_clay) find_ways_out(kept, *model, pot);
+        kept.shards.add(break_pot(pot, is_clay ? cuts_.take(pot.form) : bodies_.take(pot.what, pot.which)), fine_);
     }
     if (!feet.empty() && passed > 0) {
         constexpr double kReach = 130;  // so far he throws a bomb
         for (const Stand& stand : stands) {
-            const bool is_skull = stand.form && stand.form->shape == ThingShape::kSkull;
-            if (!stand.pot && !is_skull) continue;
+            Breaks what;
+            int which = 0;
+            if (!stand.breaks(what, which)) continue;
             double far = kReach;
             for (const Feet& one : feet) far = std::min(far, std::hypot(stand.middle + stand.spot.aside - one.x, stand.spot.y - one.y));
             if (far >= kReach) continue;
-            if (is_skull) skulls_.expect();
-            else cuts_.expect(*stand.pot, far);
+            if (what == Breaks::kClayPot) cuts_.expect(*stand.pot, far);
+            else bodies_.expect(what, which);
         }
-        if (!skulls_.go_on()) cuts_.go_on();
+        if (!bodies_.go_on()) cuts_.go_on();
     }
     moving_.clear();
 }
@@ -422,7 +427,7 @@ bool BrokenThings::hear(Clink& clink) {
     if (one.hard < kLeast + loud_ || since_ < kEvery) return false;
     clink.which = static_cast<int>(std::count_if(std::begin(kSizes), std::end(kSizes), [&](double size) { return one.large < size; }));
     clink.loud = static_cast<float>(kSoftest + (1 - kSoftest) * std::min((one.hard - kLeast) / (kLoudest - kLeast), 1.0));
-    clink.pitch = 0.93f + 0.14f * static_cast<float>(chance(heard_++, clink.which, 4300));
+    clink.pitch = (0.93f + 0.14f * static_cast<float>(chance(heard_++, clink.which, 4300))) * static_cast<float>(one.rings);
     loud_ = one.hard;
     since_ = 0;
     return true;

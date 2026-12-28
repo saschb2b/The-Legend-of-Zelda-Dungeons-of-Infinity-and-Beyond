@@ -868,6 +868,7 @@ void HdView::remember() {
     remembered_.look_after(is_alone ? -1 : rooms_.level().here(), is_alone ? -1 : rooms_.level().next());
     remembered_.step(effects_.happenings(), feet_, effects_.passed());
     broken_.step(effects_.broken(), effects_.happenings(), feet_, stands_, effects_.passed());
+    effects_.sink(broken_.sunk());
     if (const RoomModel* const here = rooms_.current()) {
         const Rectangle room{static_cast<float>(here->left), static_cast<float>(here->top), static_cast<float>(here->right), static_cast<float>(here->bottom)};
         for (const Happening& one : effects_.happenings()) draughts_.add(one, room);

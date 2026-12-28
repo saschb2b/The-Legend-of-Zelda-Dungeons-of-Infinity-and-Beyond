@@ -7,14 +7,14 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/body_cuts.h"
 #include "view/pot_cuts.h"
 #include "view/pot_form.h"
+#include "view/pots.h"
 #include "view/shard_faces.h"
 #include "view/shards.h"
 
 namespace beyond {
-
-constexpr double kPotMiddle = 5.8;
 
 // What breaks it
 struct PotBlow {
@@ -30,7 +30,8 @@ struct PotBlow {
 // One that breaks now, as somebody has seen it (Effects::break_up)
 struct BrokenPot {
     PotForm form;
-    bool is_skull = false;         // It is a golden skull instead, and from its place comes only how that breaks (skull_shards.h).
+    Breaks what = Breaks::kClayPot;  // Or it is something else, and from its place comes only how that breaks,
+    int which = 0;                 // and this one of its kind (body_cuts.h)
     PotBlow blow;
     Vector foot;                   // The middle of its foot was there if it was not turned,
     Turn turn;

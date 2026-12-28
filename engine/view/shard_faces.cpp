@@ -35,6 +35,16 @@ struct Seen {
 };
 using AllSeen = std::array<Seen, kMostFaces>;
 
+bool is_soft(int matter) { return matter >= 0 && matter % 32 == Matter::kShade; }
+
+// Glass is only its light: a little of it everywhere, and much of it where it turns to a window at its upper left (snow_globes.h). Such a face has no normal in its colour.
+uint32_t colour_of_glass(const Vector& way, double light, int matter) {
+    constexpr Vector kShines{-0.36, 0.26, 0.90};
+    constexpr double kMuch = 0.6, kSharp = 60;
+    const double shines = (matter & kGleams) ? kMuch * std::pow(std::fabs(dot(way, kShines)), kSharp) : 0;
+    return body_colour(0, 0, 255 * std::clamp(light + shines, 0.0, 1.0), matter);
+}
+
 // Those of its faces, from the back to the front. They come nearly in that order, and are few.
 void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t count, std::vector<Corner>& to) {
     for (size_t i = 1; i < count; i++) {
@@ -61,6 +71,15 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
     for (size_t i = 0; i < count; i++, next += 4) {
         const Shard::Face& face = placed.body.faces[seen[i].face];
         const uint32_t shines = face.is_narrow ? narrow : 0;
+        if (is_soft(face.matter)) {
+            for (size_t k = 0; k < 4; k++) {
+                const Point& at = points[face.points[k]];
+                const Vector way = placed.way({static_cast<double>(face.x[k]), static_cast<double>(face.y[k]), static_cast<double>(face.z[k])});
+                next[k] = {at.x, at.y, at.z, colour_of_glass(way, look.light * static_cast<double>(face.light[k]), face.matter), look.u + face.u[k], face.v[k]};
+            }
+            continue;
+        }
+        const uint32_t own = face.matter < 0 ? kept : body_colour(1, 1, 255, face.matter);
         std::array<float, 4> x, y;
         std::array<int, 4> colour;
         for (size_t k = 0; k < 4; k++) {
@@ -80,7 +99,7 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
         const float down = face.is_inner ? opened : 0;
         for (size_t k = 0; k < 4; k++) {
             const Point& at = points[face.points[k]];
-            next[k] = {at.x, at.y, at.z, (kept & (static_cast<uint32_t>(colour[k]) | 0xff000000u)) | shines, look.u + face.u[k], face.v[k] + down};
+            next[k] = {at.x, at.y, at.z, (own & (static_cast<uint32_t>(colour[k]) | 0xff000000u)) | shines, look.u + face.u[k], face.v[k] + down};
         }
     }
 }
@@ -125,8 +144,9 @@ ShardShade shade_of(const FlyingShard& piece, const FlyingShard::Place& place) {
         const Vector at = placed.way(point);
         left = std::min(left, at.x), right = std::max(right, at.x), back = std::min(back, at.y), front = std::max(front, at.y);
     }
-    const double near = 1 - high / kFar;
-    return {place.at.x + (left + right) / 2 + high * kSlant, place.at.y + (back + front) / 2, ((right - left) / 2 + kMore) * kWide + high * 0.05, ((front - back) / 2 + kMore) * kWide + high * 0.05, near * near};
+    constexpr double kThroughGlass = 0.3;
+    const double near = 1 - high / kFar, dark = piece.body.glass == Shard::kWholly ? kThroughGlass : 1;
+    return {place.at.x + (left + right) / 2 + high * kSlant, place.at.y + (back + front) / 2, ((right - left) / 2 + kMore) * kWide + high * 0.05, ((front - back) / 2 + kMore) * kWide + high * 0.05, near * near * dark};
 }
 
 }  // namespace beyond

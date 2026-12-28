@@ -313,8 +313,7 @@ void Tossing::remember(const std::vector<Stand>& stands, const TiltedCamera& cam
         one.above = std::max(stand.spot.foot - lowest_of(stand), 0.0);
         one.turn = stand.turn;
         one.borne = stand.borne;
-        one.is_skull = stand.form->shape == ThingShape::kSkull;
-        one.is_pot = stand.pot != nullptr;
+        one.breaks = stand.breaks(one.what, one.which);
         if (stand.pot) one.pot = *stand.pot;
         one.order = stand.spot.order;
         one.low = stand.low;

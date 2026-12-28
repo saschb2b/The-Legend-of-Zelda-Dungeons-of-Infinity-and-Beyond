@@ -1,5 +1,6 @@
 // Cuts something hollow into the pieces that it breaks into, whatever its form is. Its wall is given as it is drawn: closed, and every face as one sees it from outside. To
 // each piece belongs what is nearest to a place of its own. It gets a raw inner side, and edges as thick as the wall. As long as nothing has moved they are the whole thing.
+// Where the wall has a hole its edge is as thick.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -25,6 +26,7 @@ struct Shell {
         std::array<Point, 4> points;  // around it
         size_t count = 0;
         bool is_bent = false;         // along the line from its first point to its third one
+        int whole_of = -1;            // It is no wall but something that has grown on this piece, with a back of its own. -1: it is cut
         bool is_narrow = false;       // Something polished shows a small light there (find_small_light in solids.h).
     };
     std::vector<Face> faces;
@@ -51,6 +53,10 @@ struct ShellCut {
     int dice = 0;                     // and it does so in another way for each number
     float inner_u = 0, inner_v = 0;   // the place of its picture that all of its inner side shows,
     float edge_u = 0, edge_v = 0;     // and the one where it is broken
+    // Of what its three sides are (Shard::Face::matter), and how much light the last two have once it is open
+    int matter = Shard::kOwn, inner_matter = Shard::kOwn, edge_matter = Shard::kOwn;
+    float inner_light = 0.92f, edge_light = 0.96f;
+    bool is_clear = false;            // One sees through it, so its inner side has that light before it breaks, too.
 };
 // The piece around one of these. It has no faces if nothing of the wall belongs to it.
 Shard cut_shell(const Shell& wall, const ShellCut& cut, size_t number);

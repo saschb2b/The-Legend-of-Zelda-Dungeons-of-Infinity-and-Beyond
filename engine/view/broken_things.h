@@ -9,13 +9,13 @@
 #include <cstdint>
 #include <vector>
 
+#include "view/body_cuts.h"
 #include "view/feet.h"
 #include "view/happenings.h"
 #include "view/kept_shards.h"
 #include "view/pot_shards.h"
 #include "view/matter.h"
 #include "view/rooms.h"
-#include "view/skull_shards.h"
 #include "view/things.h"
 
 namespace beyond {
@@ -24,7 +24,7 @@ class BrokenThings {
 public:
     explicit BrokenThings(const RoomModels& rooms) : rooms_(rooms) {}
 
-    void open(bool fine) { fine_ = fine, cuts_.open(fine), skulls_.open(fine); }  // so many pieces a pot breaks into from now on, and those that lie there stay
+    void open(bool fine) { fine_ = fine, cuts_.open(fine), bodies_.open(fine); }  // so many pieces a pot breaks into from now on, and those that lie there stay
     void clear() { kept_.clear(), cuts_.clear(); }                                // All rooms are clean again.
 
     // A part of the floor that moves or does something. For the next step
@@ -40,6 +40,7 @@ public:
         float loud = 0, pitch = 1;
     };
     bool hear(Clink& clink);
+    const std::vector<KeptShards::Sunk>& sunk() const { return sunk_; }  // and what has fallen into water in the last call of `step`
 
     struct Room {
         int index = -1;                     // the game's number for it
@@ -69,7 +70,7 @@ public:
     // The pictures of clay that these show: each number once
     template <typename Act> void each_picture(Act&& act) const {
         uint32_t seen = 0;
-        const auto look = [&](const FlyingShard& piece) { seen |= piece.matter == Matter::kBone ? 0 : 1u << piece.picture; };
+        const auto look = [&](const FlyingShard& piece) { seen |= piece.shows == FlyingShard::kClay ? 1u << piece.picture : 0; };
         each_seen([&](const KeptShards& shards) {
             for (const Breakage& broken : shards.flying()) std::for_each(broken.pieces.begin(), broken.pieces.end(), look);
             std::for_each(shards.woken().pieces.begin(), shards.woken().pieces.end(), look);
@@ -108,10 +109,11 @@ private:
     int floor_ = -1;                        // of the game, that all of this is about
     std::vector<Room> kept_;
     PotCuts cuts_;                          // of pots that are whole,
-    SkullCuts skulls_;                      // and of golden skulls
+    BodyCuts bodies_;                       // and of all else that breaks into itself
     std::vector<Rectangle> moving_;
     std::vector<Obstacle> obstacles_;       // of one room, while its pieces move
     KeptShards::Landing landing_;           // in his room since somebody has listened
+    std::vector<KeptShards::Sunk> sunk_;
     double loud_ = 0;                       // What is not as hard as that is not heard at the moment.
     int since_ = 0, heard_ = 0;             // so many steps since the last one, and how many there have been
 };

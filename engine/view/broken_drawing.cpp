@@ -41,9 +41,10 @@ void BrokenDrawing::add_to(std::vector<Run>& runs, const Run& next) {
     constexpr double kAlike = 24;
     if (!runs.empty()) {
         Run& last = runs.back();
-        const bool follows = last.part == next.part && last.row == next.row && last.room == next.room && last.is_bone == next.is_bone && last.mesh == next.mesh && last.first + last.count == next.first;
+        const bool follows = last.part == next.part && last.row == next.row && last.room == next.room && last.shows == next.shows && last.mesh == next.mesh && last.first + last.count == next.first;
         if (follows && std::fabs(next.y - last.from) < kAlike) {
             last.count += next.count;
+            last.has_glass = last.has_glass || next.has_glass;
             last.y = (last.from + next.y) / 2;
             return;
         }
@@ -140,7 +141,7 @@ void BrokenDrawing::lay(const BrokenThings& things) {
         const std::vector<Corner>& corners = lies.one->corners;
         Run run;
         run.part = lies.part, run.row = lies.row, run.room = lies.room, run.mesh = lying_mesh_;
-        run.is_low = lies.one->piece.is_low, run.lies = true, run.is_bone = lies.one->piece.matter == Matter::kBone;
+        run.is_low = lies.one->piece.is_low, run.lies = true, run.shows = lies.one->piece.shows, run.has_glass = lies.one->piece.body.glass != Shard::kNone;
         run.x = lies.one->piece.at.x, run.y = lies.one->piece.at.y;
         run.first = static_cast<uint32_t>(corners_.size() / 4), run.count = static_cast<uint32_t>(corners.size() / 4);
         corners_.insert(corners_.end(), corners.begin(), corners.end());
@@ -187,7 +188,7 @@ void BrokenDrawing::let_fly(const Frame& frame, const BrokenThings& things, floa
     for (const Flying& one : flying_) {
         Run run;
         run.part = one.part, run.row = one.row, run.room = one.room, run.mesh = flying_mesh_;
-        run.is_low = one.piece->is_low, run.is_bone = one.piece->matter == Matter::kBone;
+        run.is_low = one.piece->is_low, run.shows = one.piece->shows, run.has_glass = one.piece->body.glass != Shard::kNone;
         run.x = one.place.at.x, run.y = one.place.at.y;
         run.first = static_cast<uint32_t>(corners_.size() / 4);
         add_flying(one.piece->body, one.place, look_of(*one.piece), eye, corners_);
