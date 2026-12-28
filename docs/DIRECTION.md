@@ -362,7 +362,7 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **It belongs to the picture.** Behind a page stands the place or the game, out of focus. A message never covers the hero or who speaks. A hint stands at the thing that it is about. Hearts are polished glass and answer when something happens, low ones beat calmly.
 
-**Japanese.** Fusion Pixel at twelve pixels for conversations, lists and the first page, Zen Antique for headings and Zen Kaku Gothic New Medium above heads and on touch buttons. Latin letters and numbers keep their narrow shapes. The game's own upright ! and ? stand in a full cell for ！ and ？.
+[Japanese](../engine/docs/TEXT.md#japanese-letters) keeps narrow Latin letters and numbers, with upright ！ and ？ in full cells.
 
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 
