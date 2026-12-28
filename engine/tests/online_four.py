@@ -78,6 +78,7 @@ class Adventure:
         self.notices = []
         self.visits = {}
         self.left = False
+        self.bad_sum = False
 
     def start(self, i):
         folder = self.folder / str(i)
@@ -95,6 +96,8 @@ class Adventure:
         command = [self.args.build / 'beyond', '--hidden', '--fast', '--strict', '--screen', '320x240', '--seed', str(2 + i),
                    '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', buttons,
                    '--through', through, '--steps', '90000', '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
+        if self.args.fault == 'resync' and i == self.args.players - 1:
+            command[-1:-1] = ['--set', 'oLink.x=12345@359']
         env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1')
         game = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         self.events.register(game.stdout, selectors.EVENT_READ, i)
@@ -127,11 +130,16 @@ class Adventure:
                     if i == 2 and self.args.fault == 'leave' and 'Together: back home' in line:
                         self.left = True
                         break
+                    if self.args.fault == 'resync' and ' differs,' in line and i in (0, self.args.players - 1):
+                        self.bad_sum = True
+                        continue
                     if ' differs,' in line or 'Together: gone' in line or 'Together: back home' in line:
                         raise RuntimeError(f'{i} {line}')
                     if match := SUM.search(line):
                         frame, value, heroes, delay = match.groups()
                         entry = value, int(heroes)
+                        if self.args.fault == 'resync' and i == self.args.players - 1 and len(self.visits[i]) < 2:
+                            continue
                         for other in self.sums.values():
                             if other.get(int(frame), entry) != entry:
                                 raise RuntimeError(f'{i} disagrees at {frame}')
@@ -155,7 +163,15 @@ class Adventure:
         self.wait(lambda: self.code)
         for i in range(1, self.args.players):
             self.start(i)
+            if self.args.fault == 'resync' and i == self.args.players - 1:
+                self.wait(lambda: len(self.visits.get(i, [])) == 2)
+                if not self.bad_sum:
+                    raise RuntimeError('No difference before replacement')
             self.together(self.args.seconds if i >= 2 else 2)
+        if self.args.fault == 'resync':
+            if self.visits != {i: [i, i] if i == self.args.players - 1 else [i] for i in range(1, self.args.players)}:
+                raise RuntimeError(f'Unexpected copies {self.visits}')
+            print('Only the guest with a bad sum got another copy')
 
         if self.args.fault == 'silence':
             before = max(self.sums[0])
@@ -204,7 +220,7 @@ if __name__ == '__main__':
     parser.add_argument('--seconds', type=int, default=60)
     parser.add_argument('--timeout', type=int, default=360)
     parser.add_argument('--keep', type=Path)
-    parser.add_argument('--fault', choices=['silence', 'leave', 'kill'])
+    parser.add_argument('--fault', choices=['silence', 'leave', 'kill', 'resync'])
     args = parser.parse_args()
     if args.fault == 'leave' and args.seconds > 5:
         parser.error('Use --seconds 5 or less so all guests arrive before the departure')
