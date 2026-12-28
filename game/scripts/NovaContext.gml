@@ -87,6 +87,12 @@ function NovaContextUpdate(seconds) {
     // Link finishes lifting before the button can throw.
     if (label == "" && oLink.State == LinkState.PickUp && instance_exists(oLink.ItemHolding) && motion.label == "LIFT") label = "LIFT";
     NovaContextAdvance(motion, label, seconds);
+    // In one shared picture there is no footer for each player. The word belongs to the crystal there, just as in HD.
+    if (motion.shown_label != "RAISE") motion.sign.stand = undefined;
+    else if (label == "RAISE") {
+        motion.sign.thing = motion.found;
+        motion.sign.stand = NovaPartyCrystal_Stand(motion.found);
+    }
 }
 
 function NovaContextDraw(layout, status_left) {
@@ -96,7 +102,17 @@ function NovaContextDraw(layout, status_left) {
     var alpha = draw_get_alpha();
     draw_set_alpha(alpha * motion.alpha * motion.text_alpha);
     var word = beyond_capitals(NovaPrompt_Word(motion.shown_label));
-    var text_x = prompt.icon_x - prompt.size / 4 - string_width(word) * prompt.scale_x;
+    var right = prompt.icon_x - prompt.size / 4;
+    var cost = motion.shown_label == "RAISE" ? NovaPartyLight_Gift() : 0;
+    if (cost > 0) {
+        var opacity = draw_get_alpha();
+        NovaUI_Begin(0, 0, 1);
+        NovaUI_Heart(right - 8 * prompt.scale_x, prompt.y - 4 * prompt.scale_y, 8 * prompt.scale_x, cost, opacity);
+        NovaUI_End();
+        draw_set_alpha(opacity);
+        right -= 10 * prompt.scale_x;
+    }
+    var text_x = right - string_width(word) * prompt.scale_x;
     NovaPromptLabelDraw(word, text_x, prompt.y, prompt.scale_x, prompt.scale_y);
     draw_set_alpha(alpha * motion.alpha);
     NovaPromptDraw(prompt.binding, "", prompt.icon_x, prompt.y, prompt.scale_x, prompt.scale_y, prompt.size);
