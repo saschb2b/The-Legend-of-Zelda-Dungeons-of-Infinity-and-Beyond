@@ -17,8 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
 
 FIRST = 900  # The step at which the menu is opened. The driver may still be making shaders for the title before that.
-DOWN, CONFIRM, START, RIGHT_SHOULDER = 13, 1, 9, 5
-WAY = [START, DOWN, DOWN, DOWN, CONFIRM, RIGHT_SHOULDER, *[DOWN] * 8, CONFIRM]  # to `Options > Display > HDR`
+UP, DOWN, CONFIRM, START, RIGHT_SHOULDER = 12, 13, 1, 9, 5
+# To `Options > Display > HDR`. It is the third row from below, and how many are above it depends on the display.
+WAY = [START, DOWN, DOWN, DOWN, CONFIRM, RIGHT_SHOULDER, UP, UP, UP, CONFIRM]
 SILENT, KNOWN = 5000, 3000  # milliseconds at most without an answer, and until the first picture when the driver knows the shaders
 SAID = re.compile(r'There is a new OpenGL context, (.*)\. The first picture in it came after (\d+) ms, and until then the window answered at least every (\d+) ms')
 mistakes = []
@@ -42,7 +43,7 @@ def play(program, pack, folder, size, name):
                    env=settings, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=300, check=False)
     said = (folder / 'log.txt').read_text(errors='replace')
     found = SAID.search(said)
-    check(found, f'{name}: HDR was never switched on. It said:\n{said}')
+    check(found, f'{name}: HDR was never switched on. Is it still the third row from below? It said:\n{said}')
     if not found:
         return 0, 0
     print(f'{name}: {found[0]}', flush=True)
