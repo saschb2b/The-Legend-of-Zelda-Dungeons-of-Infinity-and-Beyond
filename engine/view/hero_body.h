@@ -95,11 +95,14 @@ public:
     void bend(const HeroPose& pose, std::vector<float>& rows, const Turned& turned) const;
     // The same for the shader, as dual quaternions: for every bone how it turns, and half of the way that it goes after that. A mixture of matrices shrinks towards the joint, which wrings an arm
     // like a wet cloth and flattens a shoulder. A mixture of these keeps its distance (Kavan and others, Skinning with Dual Quaternions, 2007). Sizes are no part of them: there is one
-    // for all of him and one for what hangs on one bone.
+    // for all of him and one for what hangs on each of two bones, for a blade in its sheath and a flame that flickers are never as large as they were made.
     struct Sizes {
+        struct Grown {
+            int bone = 0;
+            float more = 0;  // 0.1: a tenth larger
+        };
         float all = 1;
-        int bone = 0;
-        float more = 0;  // 0.1: a tenth larger
+        std::array<Grown, 2> grown;
     };
     Sizes turns(const HeroPose& pose, const Turned& turned, std::vector<float>& to) const;
 

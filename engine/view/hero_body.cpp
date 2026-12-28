@@ -350,6 +350,7 @@ void HeroBody::bend(const HeroPose& pose, std::vector<float>& rows, const Turned
 HeroBody::Sizes HeroBody::turns(const HeroPose& pose, const Turned& more, std::vector<float>& to) const {
     to.resize(8 * bones.size());
     Sizes sizes;
+    size_t grown = 0;
     std::array<Quaternion, kMostBones> turn;
     std::array<Way, kMostBones> joint;
     for (size_t i = 0; i < bones.size(); i++) {
@@ -369,7 +370,7 @@ HeroBody::Sizes HeroBody::turns(const HeroPose& pose, const Turned& more, std::v
         const float numbers[8] = {q.x, q.y, q.z, q.w, way.x, way.y, way.z, way.w};
         std::copy(std::begin(numbers), std::end(numbers), to.begin() + static_cast<std::ptrdiff_t>(8 * i));
         if (i == 0) sizes.all = bone.size;
-        else if (bone.size != 1) sizes.bone = static_cast<int>(i), sizes.more = bone.size - 1;
+        else if (bone.size != 1 && grown < sizes.grown.size()) sizes.grown[grown++] = {static_cast<int>(i), bone.size - 1};
     }
     return sizes;
 }

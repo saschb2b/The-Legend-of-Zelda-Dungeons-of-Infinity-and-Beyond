@@ -292,10 +292,17 @@ void HeroFigure::draw_body(int surface, Shader shader, int texture, const Area& 
     as_large("Right", right_);
     as_large("Up", up_);
     as_large("Eye", eye_);
-    const float(&joint)[3] = body_.bones[static_cast<size_t>(sizes_.bone)].at;
-    const float grown = static_cast<float>(sizes_.bone);
-    put(graphics_, "Grows", {joint[0], joint[1], joint[2], sizes_.more});
-    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grown"), &grown, 1);
+    std::array<float, 8> grows{};
+    std::array<float, 2> grown{};
+    for (size_t i = 0; i < grown.size(); i++) {
+        const HeroBody::Sizes::Grown& one = sizes_.grown[i];
+        const float(&joint)[3] = body_.bones[static_cast<size_t>(one.bone)].at;
+        for (size_t k = 0; k < 3; k++) grows[4 * i + k] = joint[k];
+        grows[4 * i + 3] = one.more;
+        grown[i] = static_cast<float>(one.bone);
+    }
+    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grows"), grows.data(), grows.size());
+    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grown"), grown.data(), grown.size());
     graphics_.set_filter(true);
     uint32_t first = 0, last = 0;  // what lies side by side at once
     for (const HeroBody::Part& one : body_.parts) {

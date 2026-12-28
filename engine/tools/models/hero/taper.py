@@ -36,7 +36,9 @@ STANDS = dict(hips=(-1.05, .1, -.16), below=(8, -2, -12), above=(-9, -9, 11), he
               shrug={-1: (0, 0), 1: (0, 0)}, loose=dict(right=.7, left=0.0))
 FIST = (-2.25, -.37, 14.97), (.78, -.61, .16), (-.68, .20, -.71), (-.64, .19, .74)  # on her hip, as the body has it: where, what it would hold, its back, its elbow
 OPENS, CLOSED, SKIRT = .50, 1.75, 3.7  # her tunic: how wide its neckline goes for each unit of height, how far above the belt it begins, and how long it is in front
-HANGS = (3.0, -.75, 15.25), (.20, .78, -.59), (-.86, -.2, -.44)  # her sheath: its mouth as the body has it, where it goes, and where the back of the blade looks
+# Her sheath lies along her hip and thigh, its broad side to her, edge up, over the cloth and in two straps: its mouth as the body has it, where it goes, and where the back of the blade looks. In there the
+# blade is so much smaller than in her hand, or it would stand out behind her like an oar.
+HANGS, STOWED = ((3.10, -.80, 15.2), (.10, .50, -.86), (.05, -.86, -.50)), .80
 POSES = {
     # Nothing in her hands: how the game shows her nearly always
     'rest': dict(STANDS, right='waist', left='grip', knife='hip', fingers={-1: .75}),
@@ -59,7 +61,11 @@ for of in POSES.values():
 
 # Lean and long-legged, the shoulders of somebody who pulls herself up on posts
 BUILD = dict(HERS, hand_left=1.04, hand_right=1.46)
-ASIDE = .060, .036  # seen from the side her eyes lie so much deeper and the tip of her nose so much further ahead, in heights of her head
+# Seen from the side her eyes lie so much deeper, in heights of her head, and her line from chin to brow comes ahead: (height, how far, how far to each side, how square). A nose alone that came ahead was a peg:
+# what makes it one is the way back to the lips. So the lips come most, up to the line from tip to chin, the chin a little, and the ridge rises evenly from between her eyes, 27 degrees off the face.
+ASIDE = .060, ((.02, 0, .11, 4), (.05, .020, .11, 4), (.07, .030, .11, 4), (.09, .033, .11, 4), (.13, .034, .10, 4), (.15, .036, .095, 4), (.17, .040, .09, 4), (.19, .042, .085, 4), (.205, .038, .08, 3.6),
+               (.225, .032, .07, 3), (.245, .029, .062, 2.4), (.265, .028, .06, 2.4), (.285, .026, .056, 2.4), (.31, .023, .05, 2.3), (.34, .017, .046, 2.3), (.38, .012, .044, 2.2), (.42, .008, .042, 2.2),
+               (.46, .004, .04, 2.1), (.50, .002, .04, 2), (.54, 0, .04, 2))
 
 
 def hat_at(w):
@@ -215,7 +221,9 @@ def tail(cut, w, turned, wind, long=8.8):
             t = t_ * (1 - bite[j])
             angle = 56 + 116 * u[j]
             a, back = math.radians(angle), angle / 170
-            r = 1.74 + (2.3 + 1.0 * back) * t ** .80 + (.62 * v[j] ** 1.4 - .22) * t ** .7
+            beside = angle - 80 - 42 * t  # Her sheath holds it down there, and before it, or a corner stands out like a wing.
+            pressed = (turned > 0) * .64 * math.exp(-(beside / (27 if beside > 0 else 70)) ** 2)
+            r = 1.74 + ((2.3 + 1.0 * back) * t ** .80 + (.62 * v[j] ** 1.4 - .22) * t ** .7) * (1 - pressed)
             p = vec(turned * math.sin(a) * r * 1.10, -math.cos(a) * r * .92 + .05, 15.5 - long * (.72 + .42 * back ** 2) * t)
             push = wind * t ** 1.5 * (.35 + .75 * back)
             grid[i, j] = w.wear(p) + (push * (.55, 1, .8) if turned * wind[0] < 0 else push)
@@ -459,8 +467,13 @@ def sheath_of(p):
     held = {side_: ((side__ * 5, 0, 8), (0, -1, 0), (0, 0, -1), (side__, 1, 0)) for side_, side__ in (('right', -1), ('left', 1))}
     w = Person(dict(p, **held), BUILD)
     hips = w.ways(15.2)
-    mouth, way, back = HANGS
-    return w.wear(vec(*mouth)), hips @ unit(vec(*way)), hips @ unit(vec(*back))
+    # Its weight keeps it upright while her hips tilt a little, and its mouth goes with them. If she lies down, so does all of it.
+    turned = math.atan2(hips[1, 0], hips[0, 0])
+    level = np.array(((math.cos(turned), -math.sin(turned), 0), (math.sin(turned), math.cos(turned), 0), (0, 0, 1)))
+    heavy = .55 * (1 - smooth(18, 50, math.degrees(math.acos(min(hips[2, 2], 1)))))
+    mouth, way, back = (vec(*v) for v in HANGS)
+    ways = [unit(hips @ unit(v) * (1 - heavy) + level @ unit(v) * heavy) for v in (way, back)]
+    return w.wear(mouth), *ways
 
 
 def on_hip(p):
@@ -531,12 +544,17 @@ def build(pose='rest'):
         face_ = frame(out, w.ways(z)[:, 2])
         cut.begin(f'button{i}')
         cut.lathe([[on + face_ @ vec(math.cos(a) * r_, math.sin(a) * r_, d) for a in np.linspace(0, 2 * math.pi, 15)[:-1]] for r_, d in ((.23, .0), (.23, .10), (.14, .17), (.01, .18))], 'brass')
-    around = [place(math.sin(math.radians(a)) * 1.42, -math.cos(math.radians(a)) * 1.06 + .20, 24.5) for a in np.linspace(50, 310, 27)]  # the collar lies low, so that her neck stays free
-    down = np.vstack([first(trunk, q, -chest[:, 2], 6, 80)[0] for q in around])
-    for _ in range(4):
-        down[1:-1] = down[1:-1] * .5 + (down[:-2] + down[2:]) * .25
-    roll = chain(between([q + chest[:, 2] * .16 for q in down[::2]], 40), np.interp(np.linspace(0, 1, 40), (0, .10, .5, .90, 1), (.06, .24, .32, .24, .06)), .04)
-    put(cut, 'collar', roll, down, .8, 'lining', .09)
+    # The band of the neckline goes on around her neck, as a kimono has it: low beside the throat, high behind, and it stands off so that her nape is free. In the colour of the lining it was taken for her neck.
+    round_ = np.linspace(50, 310, 41)
+    foot = np.array([place(math.sin(math.radians(a)) * 1.40, -math.cos(math.radians(a)) * 1.22 + .42, 24.5) for a in round_])
+    foot = np.vstack([first(trunk, q, -chest[:, 2], 7, 90)[0] for q in foot])
+    for _ in range(5):
+        foot[1:-1] = foot[1:-1] * .5 + (foot[:-2] + foot[2:]) * .25
+    behind = np.sin(np.radians(round_ - 50) * 180 / 260)[:, None]
+    out = np.array([chest @ vec(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0) for a in round_])
+    stands = [foot + chest[:, 2] * (up * (.26 + .30 * behind) - .10) + out * off for up, off in ((1.25, .13), (.85, .15), (.45, .12), (0, .05))]
+    cut.begin('collar')
+    cut.cloth(np.array(stands), .15, 'coat3', 'lining', 'lining')
     trousers_and_boots(cut, w, trunk)
     # The wide belt in which she hangs when she works on a post, with an iron ring on each side. Nothing else is on it: all she needs is in her hat.
     girth = lambda q: ((q - place(0, 0, 15.75)) @ w.ways(15.75))
@@ -577,13 +595,19 @@ def build(pose='rest'):
             glove(cut, w, a, lower)
             if p['knife'] == 'hand':
                 taper_gear.knife(cut, a['at'], p[name][1], p['back'], wind=p['wind'], size=p.get('large', 1.0))
-    taper_gear.saya(cut, mouth, along, spine_way)
+    there = taper_gear.saya(cut, mouth, along, spine_way, STOWED)
     if p['knife'] == 'hip':
-        taper_gear.knife(cut, mouth - along * 2.9, along, spine_way, drawn=False, wind=np.asarray(p['wind']) * .2)
-    on = first(thicker(trunk, .36), place(4, -.6, 15.75), w.ways(15.7) @ vec(-1, 0, 0), 4)[0]
-    cut.begin('hanger')  # one strap of leather around it, sewn to the belt
-    over = mouth + along * 1.0
-    cut.cloth([[on + vec(0, y, .55), (on + over) / 2 + vec(.1, y, .75), over + vec(.15, y, .62), over + vec(1.0, y, .1), over + vec(.9, y, -.55)] for y in (-.42, 0, .42)], .16, 'belt', 'cuff', 'cuff')
+        taper_gear.knife(cut, mouth - along * 2.9 * STOWED, along, spine_way, drawn=False, wind=np.asarray(p['wind']) * .2, size=STOWED)
+    # Two straps from her belt hold it, one at its mouth and one lower down behind. With one alone a sheath swings at every step.
+    for y, at, wide in ((3.95, -.75, .50), (7.4, 1.35, .36)):
+        cut.begin('hanger')
+        low, high = taper_gear.sides(y)
+        ring = lambda y, more=.13: [there((low + high) / 2 + math.copysign(abs(math.cos(a)) ** .35, math.cos(a)) * ((high - low) / 2 + more), y, math.copysign(abs(math.sin(a)) ** .35, math.sin(a)) * (.46 + more)) for a in np.linspace(0, 2 * math.pi, 25)]
+        cut.cloth([ring(y - wide), ring(y), ring(y + wide)], .14, 'belt', 'cuff', 'cuff')
+        on = first(thicker(trunk, .36), place(4, at, 15.75), w.ways(15.7) @ vec(-1, 0, 0), 4)[0]
+        near = min(ring(y), key=lambda q: np.linalg.norm(q - on))
+        side_ = unit(np.cross(near - on, w.ways(15.7) @ vec(1, 0, 0))) * wide * .8
+        cut.cloth([[on + k * side_ + vec(-.1, 0, .35), on + k * side_ + vec(.16, 0, .1), (on + near) / 2 + k * side_ + vec(.26, 0, 0), near + k * side_ + vec(.10, 0, 0)] for k in (-1, 0, 1)], .14, 'belt', 'cuff', 'cuff')
     if earned is not None:
         a = w.arms[1]
         behind, out = w.on_arm(1, .62)[0], unit(p['shield'])  # nothing of her arm comes through it

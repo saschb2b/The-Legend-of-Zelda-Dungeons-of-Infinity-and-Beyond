@@ -145,7 +145,7 @@ def things():
     mouth, along, back = taper.sheath_of(neutral)
     for stage in range(6):
         cut = Cut(taper.MATTERS)
-        taper_gear.knife(cut, mouth - along * 2.9, along, back, stage=stage)
+        taper_gear.knife(cut, mouth - along * 2.9 * taper.STOWED, along, back, stage=stage)
         out[f'knife{stage + 1}'] = whole(cut)
     at, ways = shield_on(Person(neutral, taper.BUILD))
     for level in range(4):

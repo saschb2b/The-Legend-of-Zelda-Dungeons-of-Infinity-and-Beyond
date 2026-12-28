@@ -64,7 +64,7 @@ class Skeleton:
         w = Person(p, hero.BUILD)
         out = {'root': (vec(0, 0, 0), np.eye(3)), 'hips': (w.places[0], w.frames[0]), 'waist': (w.places[12], w.frames[12]), 'chest': (w.places[24], w.frames[24]), 'head': (w.head_at, w.head_ways)}
         # What slides in a face that is seen from the side (`aside`, 0 to 1), see `in_face`
-        back, ahead = getattr(hero, 'ASIDE', (0, 0))
+        back, ahead, _ = aside(hero)
         for name, place, way in (('eyes', (0, -.20, .44), back), ('nose', (0, -.36, .285), -ahead)):
             out[name] = w.head_at + w.head_ways @ (vec(*place) + vec(0, way * p.get('aside', 0), 0)) * w.b['head'], w.head_ways
         for s in (-1, 1):
@@ -110,8 +110,8 @@ class Skeleton:
             out['knife'] = a['at'], frame(z, unit(x - z * (x @ z)) * -1)
             out['large'] = p.get('large', 1.0)
         else:
-            out['knife'] = mouth - along * 2.9, frame(along, back)
-            out['large'] = 1.0
+            out['large'] = getattr(hero, 'STOWED', 1.0)  # smaller than in the hand
+            out['knife'] = mouth - along * 2.9 * out['large'], frame(along, back)
         out['small'] = p.get('small', 1.0)
         if p.get('turned'):  # all of her, around where she stands
             all_of = about((0, 0, 1), -math.radians(p['turned']))  # as a blade turns, from her knife's side to the front
@@ -204,7 +204,7 @@ def hero_pose(hero, p):
             along, back = (unit(np.asarray(v, float)) for v in p['sheath'])
         p['sheath'] = mouth, along, back
     mouth, along, back = (np.asarray(v, float) for v in p['sheath'])
-    p['sheath'] = mouth, unit(off_floor(mouth, mouth + unit(along) * SHEATH, 1.0) - mouth), unit(back)
+    p['sheath'] = mouth, unit(off_floor(mouth, mouth + unit(along) * SHEATH * getattr(hero, 'STOWED', 1.0), 1.0) - mouth), unit(back)
     if p['right'] == 'waist':
         p['right'] = hero.on_hip(p)
     if p['left'] == 'grip':
@@ -216,22 +216,29 @@ def hero_pose(hero, p):
 
 # Which bones carry a corner
 
-def in_face(skeleton, q):
-    """How much of each place in a face goes with the eyes and how much with the nose, softly towards brows, cheeks and temples. From above her eyes have to lie as far ahead as the ridge of
-    her nose, or the brows hide them. From the side that is a flat face with an eye on its outline. So no one shape is right: they lie deeper there, and the nose stands out."""
-    at, ways = skeleton.rest['head']
-    x, y, z = ((q - at) @ ways / skeleton.hero.BUILD['head']).T
+def aside(hero):
+    """What moves in a face that is seen from the side: how far the eyes go back, how far the line from brow to chin comes ahead at most, and that line (see `taper.ASIDE`)."""
+    back, line = getattr(hero, 'ASIDE', (0, ((0, 0, 1, 2), (1, 0, 1, 2))))
+    line = np.array(line, float).T
+    return back, line[1].max(), line
+
+
+def in_face(hero, q):
+    """How much of each place in a face goes with the eyes and how much with the line from brow to chin, softly towards cheeks and temples. From above her eyes have to lie as far ahead as the
+    ridge of her nose, or the brows hide them, and lips and chin must stay back. From the side that is a flat face with an eye on its outline and a mouth that is pushed in. So no one shape is
+    right: there her eyes lie deeper, and nose, lips and chin come ahead. `q`: in the head's own measures."""
+    x, y, z = q.T
     x, front = np.abs(x), y < 0
-    across, _, high = FACES[skeleton.hero.__name__]['eye'] if skeleton.hero.__name__ in FACES else (.170, 0, .448)
+    across, _, high = FACES[hero.__name__]['eye'] if hero.__name__ in FACES else (.170, 0, .448)
     eyes = (1 - smooth(.75, 1.35, np.hypot((x - across) / .165, (z - high - .012) / .135))) * smooth(.020, .075, x) * front
-    nose = np.exp(-(x / .046) ** 2) * np.interp(z, (.215, .250, .285, .33, .38, .44, .52, .60), (0, .75, 1, .80, .56, .46, .22, 0)) * front
+    _, most, (at, ahead, wide, square) = aside(hero)
+    nose = np.interp(z, at, ahead) / max(most, 1e-9) * np.exp(-(x / np.interp(z, at, wide)) ** np.interp(z, at, square)) * front
     return eyes, np.minimum(nose, 1 - eyes)
 
 
-def in_locks(skeleton, q):
-    """How much of the hair at her temples goes with the eyes. If it stayed where it is, it would hide them."""
-    at, ways = skeleton.rest['head']
-    x, y, z = ((q - at) @ ways / skeleton.hero.BUILD['head']).T
+def in_locks(q):
+    """How much of the hair at her temples goes with the eyes. If it stayed where it is, it would hide them. `q` as above."""
+    x, y, z = q.T
     return smooth(.05, .13, np.abs(x)) * smooth(.12, -.06, y) * np.interp(z, (-.45, .05, .54, .70), (0, 1, 1, 0))
 
 
@@ -267,9 +274,10 @@ def weights(skeleton, light):
 
     group = lambda *names: np.flatnonzero(np.isin(of, [i for i, n in enumerate(light.names) if any(n == one or one.endswith('*') and n.startswith(one[:-1]) for one in names)]))
     who = group('face', 'right eye *', 'left eye *', 'mouth *')
+    in_head = lambda who: (q[who] - rest['head'][0]) @ rest['head'][1] / skeleton.hero.BUILD['head']
     chin = joint('head')[2]
     on = smooth(chin - .95, chin - .05, q[who, 2])
-    eyes, nose = in_face(skeleton, q[who])
+    eyes, nose = in_face(skeleton.hero, in_head(who))
     give(who, 'head', on * (1 - eyes - nose)), give(who, 'eyes', on * eyes), give(who, 'nose', on * nose), give(who, 'chest', 1 - on)
     give(group('hat', 'tapers', 'ear', 'ear drop'), 'head', 1.0)
     who = group('hair')
@@ -278,7 +286,7 @@ def weights(skeleton, light):
     far = np.linalg.norm(q[who][:, None] - fine[None], axis=2)
     s = far.argmin(axis=1) / 24
     plaited = ((far.min(axis=1) < 1.6) | (q[who, 2] < 9)) & (q[who, 1] > 1.7) & (q[who, 2] < line[0][2] - .2)
-    beside = in_locks(skeleton, q[who[~plaited]])
+    beside = in_locks(in_head(who[~plaited]))
     give(who[~plaited], 'head', 1 - beside), give(who[~plaited], 'eyes', beside)
     s, who = s[plaited], who[plaited]
     for i in range(PLAITS):  # half a bone before and behind each joint
@@ -343,9 +351,13 @@ def weights(skeleton, light):
         for n in ('tail1', 'tail-1'):
             who = group(n)
             if len(who) and (q[who, 0].mean() * side > 0):
+                # What the sheath holds down stays with the hips
+                mouth, along = joint('sheath'), rest['sheath'][1][:, 2]
+                line = mouth + np.clip((q[who] - mouth) @ along, 0, SHEATH)[:, None] * along
+                held = .85 * np.exp(-(np.linalg.norm(q[who] - line, axis=1) / 1.7) ** 4) * (joint('sheath')[0] * side > 0)
                 top, middle, end = joint('coat' + e)[2], joint('hem' + e)[2], q[who, 2].min()
                 t = np.where(q[who, 2] > middle, (top - q[who, 2]) / (top - middle), 1 + (middle - q[who, 2]) / (middle - end))
-                stays = 1 - smooth(.0, .35, t)
+                stays = np.maximum(1 - smooth(.0, .35, t), held)
                 lower = smooth(.65, 1.45, t)
                 front = smooth(.2, -1.4, q[who, 1]) * smooth(.2, 1.4, t) * .55  # what lies before the leg goes with it
                 give(who, 'hips', stays)

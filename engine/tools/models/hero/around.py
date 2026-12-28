@@ -4,7 +4,7 @@ import sys
 
 import numpy as np
 
-from bones import NAMES, Skeleton, weights
+from bones import NAMES, Skeleton, aside, weights
 from light_show import Light, on, save
 from ways import smooth
 
@@ -19,7 +19,7 @@ def main():
     skeleton = Skeleton(hero)
     light = Light(hero)
     # What slides in a face that is seen from the side: so far to the back, for each corner
-    carried, (back, ahead) = weights(skeleton, light), getattr(skeleton.hero, 'ASIDE', (0, 0))
+    carried, (back, ahead) = weights(skeleton, light), aside(skeleton.hero)[:2]
     slides = (carried[:, NAMES.index('eyes')] * back - carried[:, NAMES.index('nose')] * ahead)[:, None] * skeleton.rest['head'][1][:, 1] * skeleton.hero.BUILD['head']
     light.wear(shield=0, eyes=eyes, mouth=mouth)
     middle = skeleton.rest['head'][0][2] + skeleton.hero.BUILD['head'] * .5

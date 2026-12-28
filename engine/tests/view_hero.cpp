@@ -81,7 +81,6 @@ Place wrapped(const std::vector<float>& turns, const std::vector<std::pair<size_
     return {p.x + 2 * (two.x + q[3] * d[0] - d[3] * q[0]), p.y + 2 * (two.y + q[3] * d[1] - d[3] * q[1]), p.z + 2 * (two.z + q[3] * d[2] - d[3] * q[2])};
 }
 
-// The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
 // What slides in his face when one sees it from the side (HeroFigure::slid)
 void test_aside(const HeroBody& body) {
     const HeroBody::Movement* const aside = body.movement("aside");
@@ -101,6 +100,23 @@ void test_aside(const HeroBody& body) {
     check(nose > 0.1f && nose < 0.4f, "and his nose comes forward: " + std::to_string(nose));
 }
 
+// A blade is smaller while it is put away, and the flame on her wick never keeps its size. Once only the last of them got to the shader, and the blade came out below its sheath.
+void test_sizes(const HeroBody& body) {
+    HeroPose pose = body.at_rest();
+    const int blade = body.bone("knife"), flame = body.bone("flame");
+    check(blade >= 0 && flame >= 0, "he has a blade and a flame");
+    if (blade < 0 || flame < 0) return;
+    pose.bones[static_cast<size_t>(blade)].size = 0.8f, pose.bones[static_cast<size_t>(flame)].size = 1.3f;
+    std::vector<float> turns;
+    const HeroBody::Sizes sizes = body.turns(pose, {}, turns);
+    const auto more = [&](int bone) {
+        const auto one = std::find_if(sizes.grown.begin(), sizes.grown.end(), [&](const auto& grown) { return grown.bone == bone; });
+        return one == sizes.grown.end() ? 0.0f : one->more;
+    };
+    check(std::fabs(more(blade) + 0.2f) < 1e-4f && std::fabs(more(flame) - 0.3f) < 1e-4f, "both have the size that they should have at the same time");
+}
+
+// The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
 void test_skin(const HeroBody& body) {
     double worst = 0, least = 1, thinnest = 1;
     std::string who;
@@ -478,6 +494,7 @@ int main() {
     if (taper.bones.empty()) return result();
     test_movements(taper);
     test_aside(taper);
+    test_sizes(taper);
     test_skin(taper);
     test_face(taper);
     test_after(taper);

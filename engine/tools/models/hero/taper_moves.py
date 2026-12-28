@@ -158,9 +158,10 @@ def led(move, steps, hips=2, chest=1):
 
 def at_home(p, out, along, back, elbow=(-.9, -.3, .2)):
     """Her hand on the knife that is so far out of its sheath."""
-    p = dict(p, left='sheath', sheath=(along, back), knife='hand', large=1.0)
+    large = taper.STOWED + (1 - taper.STOWED) * min(out / 5, 1)  # It grows while it comes out, and that no one sees
+    p = dict(p, left='sheath', sheath=(along, back), knife='hand', large=large)
     mouth, along, back = numbers(p)['sheath']
-    return numbers(dict(p, right=(tuple(mouth - along * (2.9 + out)), tuple(along), tuple(-back), elbow)))
+    return numbers(dict(p, right=(tuple(mouth - along * (2.9 * large + out)), tuple(along), tuple(-back), elbow)))
 
 
 FLICK = dict(REST, shrug={-1: (-4, -8), 1: (0, 4)}, hips=(-.5, .3, -.9), below=(-6, 2, -3), above=(-32, 2, 5), head=(30, -20, -6), feet=((2.3, -2.9, 0), (-2.4, 2.0, 0)), toes=((.35, -1, 0), (-.6, -1, 0)), knees=((.3, -1, 0), (-.4, -1, 0)),
