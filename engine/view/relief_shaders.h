@@ -248,7 +248,6 @@ bool is_afar(vec2 from) {
 // Indoors the second number of Roof is a place on the canvas.
 bool in_snow() { return Roof.x < 0.0 && Roof.y > 1.5 && Roof.y < 2.5; }
 vec4 picture(bool roof, vec2 from) {
-    vec4 pixel = texture2D(gm_BaseTexture, (roof ? from : flat_place(from)) * Canvas.xy);
 #ifdef AROUND
     if (!roof && drawn.w > 1.5 && is_afar(from)) return vec4(Afar * (0.70 + 0.65 * fract(dot(floor(drawn.xy), vec2(0.37, 0.61)))), 1.0);
 #endif
@@ -259,7 +258,7 @@ vec4 picture(bool roof, vec2 from) {
         if (Roof.y > 2.5) turf = mix(turf, Roof.y > 3.99 ? vec3(0.19, 0.37, 0.17) : vec3(0.245, 0.270, 0.110), fract(Roof.y));
         return vec4(mix(vec3(0.30, 0.22, 0.16), turf, smoothstep(0.2, 0.4, face.z)), 1.0);
     }
-    return pixel;
+    return texture2D(gm_BaseTexture, (roof ? from : flat_place(from)) * Canvas.xy);
 }
 // How much of it lies on a stone: where that faces up, and on those of walls also where they lean back.
 float snow_on(bool roof, float uneven) {
@@ -991,7 +990,7 @@ void main() {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone)) * edge_shade(off);
+    vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone)) * (off < 90.0 ? edge_shade(off) : 1.0);
     // The better qualities also find more of the sky over the uppermost ledge of a wall. Here that of smooth stone has all of the light from above instead, though something stands
     // behind it: by that line one sees where a wall goes on further up. The pale edge of a rough one shows them no lamps for it, and here it never does. With all of that light
     // it would be a line of chalk around the whole room.
@@ -1078,7 +1077,7 @@ void main() {
     if (lies > 0.5) much.a *= 1.0 + 0.2 * lay_damp(1.0, 0.0, colour);
     // The edge of a rough stone shows what falls on it, as far as it has not chipped and looks up: the lower rim of one that hangs over does not. Where the game shows nothing of
     // a dark room it shines no more than the floor there.
-    if (plain) much.a += 0.30 * rubbed * smoothstep(0.35, 0.70, face.z) * clamp(max(much.r, max(much.g, much.b)) - 0.5, 0.0, 1.0) * smoothstep(0.02, 0.14, max(pixel.r, max(pixel.g, pixel.b)));
+    if (plain && Rough > 0.0) much.a += 0.30 * rubbed * smoothstep(0.35, 0.70, face.z) * clamp(max(much.r, max(much.g, much.b)) - 0.5, 0.0, 1.0) * smoothstep(0.02, 0.14, max(pixel.r, max(pixel.g, pixel.b)));
     if (water > 0.01) {
         vec3 sea = pour(shore, colour);
         float seen = 1.0, covers = water, thick = step(Ground.a, -0.5);
@@ -1268,7 +1267,7 @@ void main() {
     float wet = max(Night.z, Soaked.x), flash = clamp(Night.x - 4.0, 0.0, 1.0);
     leveled = 1.0;
     light_up(world, vec3(0.0, 0.0, 1.0), 1.0, moonlight(world.xy), vec2(0.0), mix(0.40, 0.60, wet), 0.2);
-    vec3 lines = Low > 0.0 ? light_lines(world, vec2(0.0)) * (0.42 * Low * wet) : vec3(0.0);
+    vec3 lines = Low > 0.0 && (Night.z > 0.0 || Soaked.x > 0.0) ? light_lines(world, vec2(0.0)) * (0.42 * Low * wet) : vec3(0.0);
     float carried = Polish.y > 0.0 ? lies_in_floor(world).a : 0.0;  // its colour comes from light_in_floor
     // No tree stands in the way of lightning here, so with all of its shine everything would be white.
     gl_FragColor = vec4(limited(dull) * (0.5 - wet * (0.19 - 0.12 * flash)) + lines * 0.20,

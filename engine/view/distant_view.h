@@ -39,6 +39,7 @@ private:
     const Cell& cell_at(int column, int row);
     void build(const Part& part);
     void look_ahead();
+    void find_cover(const RoomModel& room);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
@@ -48,6 +49,10 @@ private:
     Part part_;
     int mesh_ = 0;          // of all cells
     uint32_t patches_ = 0;  // so many it has
+    int cover_serial_ = -1;
+    Rectangle cover_;
+    double cover_z_ = 0;
+    bool has_cover_ = false;
 };
 
 }  // namespace beyond
