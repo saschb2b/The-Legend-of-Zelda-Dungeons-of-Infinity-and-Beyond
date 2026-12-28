@@ -144,7 +144,10 @@ function NovaUI_CheckPeople() {
 function NovaUI_CheckPassing(lines, text) {
     if (array_length(lines) == 0) return;
     var words = lines[0];
-    if (array_length(lines) > 1) words += (string_char_at(text, string_length(words) + 1) == " " ? " " : "") + lines[1];
+    if (array_length(lines) > 1) {
+        var gap = string_char_at(text, string_length(words) + 1);
+        words += (gap == " " || gap == "　" ? gap : "") + lines[1];
+    }
     var last = lines[array_length(lines) - 1];
     NovaUI_CheckThat("\"" + words + "\" fits above a head", array_length(lines) < 3 && NovaPassing_Fits(lines[0]) && NovaPassing_Fits(last), true);
     var count = string_length(words);
@@ -182,7 +185,13 @@ function NovaUI_CheckBreaks() {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
         var lines = NovaMessage_BreakLines(texts[i], global.Font_Blue, 186);
         if (beyond_line_words(texts[i]) != undefined) {
-            NovaUI_CheckThat("the signs of a message", string_replace_all(string_join_ext("", lines), " ", ""), string_replace_all(texts[i], " ", ""));
+            // Only a space at an actual break may have disappeared.
+            var joined = lines[0];
+            for (var j = 1; j < array_length(lines); j++) {
+                var gap = string_char_at(texts[i], string_length(joined) + 1);
+                joined += (gap == " " || gap == "　" ? gap : "") + lines[j];
+            }
+            NovaUI_CheckThat("the signs of a message", joined, texts[i]);
             continue;
         }
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", lines), texts[i]);

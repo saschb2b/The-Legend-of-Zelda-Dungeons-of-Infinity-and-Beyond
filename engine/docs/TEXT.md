@@ -102,6 +102,8 @@ The game breaks a line at a space, or between signs in kana, Han or Hangul. `cor
 
 `line_words` gives the pieces of one paragraph. It keeps a real space at the beginning of the next piece, so joining them gives the original text. Drop that space only at the beginning of a new line. The first page and the drawing of text ask it directly. Scripts ask `beyond_line_words(text)`, which gives `undefined` when the old split at spaces suffices. A button or a word in gold stays whole, with a following particle if there is one. A word too wide for a line stays whole too, so that the tools can name it.
 
+Of these breaks, `line_end` prefers punctuation, a space and the change from hiragana to the next word. An お or ご stays with its noun, and 切り替え stays in one piece. If no such break fills half a line, any permitted break will do. Leave at least three signs for the last line when possible. The scripts measure their own coloured words and buttons, then ask `beyond_line_end` which break to use.
+
 The box of a message keeps one pixel free on a line it breaks itself. Where a sentence ends in the last line of a page, the next sentence begins on the next page. Words said in passing use the same breaks, but balance the two lines above a head.
 
 A space before `!` in French is narrow, and no line ends there. Translators write a plain one, and `text update` makes the right one of it.
