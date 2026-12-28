@@ -3,15 +3,18 @@
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
-  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, maps, shots, title
+  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, maps, world, shots, title
+
+Both know the pictures of the world one by one as well: play world-rain, cut world-rain. Without a name of one, world means all of them.
 
 After the looks of the game have changed all of it runs again, from a build with engine/tools/scene.py --build. BEYOND_ORIGINAL names the folder of the
 original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. Everywhere it is a day in May, whatever the
-calendar says: snow, fireworks and parcels belong to other days. Only the film of the year has those.
+calendar says: snow, fireworks and parcels belong to other days. Only the film of the year has those, and one picture of the world.
 
 Everything on the page is the game itself. The first scene of the header is the way from the title into a new adventure, without the name and
 without the menu (engine/tools/stage/scripts/NovaStill.gml).
 """
+import math
 import shlex
 import shutil
 import subprocess
@@ -55,31 +58,76 @@ SCENES = {
     'map-1': ('340', SCREEN, MAP + '2'),
     'map-2': ('340', SCREEN, MAP + '4'),
     'map-3': ('340', SCREEN, MAP + '5'),
-    # As a player sees it, with hearts and messages
+    # As a player sees it, with hearts and messages. The page does not show them: they are for README.md and for platforms/site.py
     # Right after the lid has opened. From step 385 on mist hides everything but the chest
     'shot-chest': ('380', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
                    '--input 352:12:366,372:1:376 ' + KNOWN),
-    'shot-zelda': ('300', SCREEN, '--at 6 --do "200 room 19" --do "202 beside oVillager_Zelda 20 0" --do "203 face left" --input 215:1:219 ' + KNOWN),
     'shot-arcade': ('300', SCREEN, '--at 6:7 --do "203 place 278 408" --do "204 face up" ' + KNOWN),
     'shot-shop': ('262', SCREEN, '--at 6:14 ' + KNOWN),
-    'shot-fairy': ('480', SCREEN, '--at 5 --do "200 room 19" --do "204 call HealthAdd -2.5" --input 206:12:300,420:1:424,520:1:524 ' + KNOWN),
     'shot-armos': ('546', SCREEN, '--at 3:boss --do "199 give Sword 1" --do "202 place 128 170" --do "203 face up" '
                    f'--input {SEEN}480:12:500,508:0:512,540:0:544,570:0:574 ' + KNOWN),
-    'shot-ruins': ('262', SCREEN, '--at 8:5 --do "202 place 150 185" --do "203 face up" ' + KNOWN),
     'shot-temple': ('300', SCREEN, '--at 9:6 --do "202 place 100 150" ' + KNOWN),
-    'shot-fortress': ('328', SCREEN, '--at 12:8 --do "199 give Sword 2" --do "202 place 128 130" --do "203 face right" '
-                      f'--input {SEEN}260:0:264,292:0:296,324:0:328 ' + KNOWN),
 }
+# The world in the order of one day, from a rainy midnight to the next night. Each picture is a whole one of the game in the shape of its place, so many
+# columns and rows of a mosaic with twelve columns. One step is a picture. Two are a film that can be repeated, and its first picture stands on the page
+# before it moves. Beside each of them lies the same moment in the flat view, and an upright one for phones if it is as wide as the page
+WORLD = {
+    'rain': (12, 5, '540:780', '--do "62 place 128 376" --do "64 face up" --do "66 set oIntro alarm.1 4000"'),  # no lightning, a film would repeat it
+    'hall': (5, 6, '320', '--at 1:4 --do "203 place 128 132" --do "204 face up"'),
+    'carpet': (3, 6, '320', '--at 1:1 --seed 12'),
+    'cellar': (4, 3, '320', '--at 2:9'),
+    'pool': (4, 3, '320', '--at 5:11 --seed 12'),
+    'street': (12, 5, '420', '--at 6:1 --do "203 near 256 250"'),
+    'sand': (3, 6, '320', '--at 7:2 --do "203 near 128 300" --do "204 face up"'),
+    'ruins': (9, 6, '320', '--at 8:31 --do "202 place 300 130" --do "204 face left"'),
+    'lake': (12, 4, '1110:1350', '--at 9:15 --seed 31'),  # what swam by behind its windows is gone by then
+    'forge': (9, 5, '810:1260', '--at 10:0'),  # one round of the miners. The first one comes a little early
+    'spring': (3, 5, '560', '--at 9:30 --input 300:1:304,360:1:364'),
+    'snow': (4, 7, '500:740', '--at 6:4 --do "1 day 12 20"'),
+    'evening': (8, 4, '420', '--at 6:0 --do "1 day 5 10" --do "2 hour 21 0"'),
+    'books': (4, 3, '320', '--at 6:15 --do "1 day 5 10" --do "2 hour 22 0"'),
+    'hearth': (4, 3, '320', '--at 6:8 --do "1 day 5 10" --do "2 hour 22 0"'),
+    'night': (12, 6, '1700:1940', '--at 6:0 --do "1 day 5 10" --do "1 set global NovaCamera 1" --do "2 hour 23 0" --do "203 near 290 204" '
+              '--do "300 set global NovaThirdTurn 108"'),
+}
+FADE = 24
+
+
+def shape(columns, rows, wide, high):
+    """The largest picture for this place that is no wider and no higher. The gaps of the mosaic are a 144th of the page, also those around it."""
+    width, height = columns * 143 / 12 - 1, rows * 143 / 12 - 1
+    part = min(wide / width, high / height)
+    return round(width * part / 2) * 2, round(height * part / 2) * 2
+
+
+# The largest sizes of a picture that fills a window, of one in its place by its columns, and of a film
+LARGE, MOVING = (2548, 1436), (1600, 1280)
+FILMS = {'rain': (650, 330), 'lake': (400, 170), 'forge': (560,), 'snow': (330,), 'night': (380, 160)}  # how many KB each may have, the upright one last
+SMALL = {12: (1600, 900), 9: (1400, 940), 8: (1300, 900), 5: (1000, 1210), 4: (960, 1240), 3: (720, 1240)}
+
+
+def upright(name):
+    """How a phone shows what is as wide as the page. The lake has only dark water above and below its hall."""
+    return (1080, 864) if name == 'lake' else (1080, 1350)
+
+
+for name, (columns, rows, steps, how) in WORLD.items():
+    first, _, last = steps.partition(':')
+    # Everything twice as large as the page shows it
+    for kind, of_page, of_film in [('', shape(columns, rows, *LARGE), shape(columns, rows, *MOVING))] + [
+            ('-phone', upright(name), tuple(side * 2 // 3 for side in upright(name)))] * (columns == 12):
+        SCENES[f'world-{name}{kind}'] = (first, '{}x{}'.format(*(2 * side for side in of_page)), how)
+        if last:
+            SCENES[f'world-{name}{kind}-film'] = (f'{int(first) - FADE}:{last}', '{}x{}'.format(*(2 * side for side in of_film)), how)
 PAIRS = ('forest', 'village', 'mines')
 # Two programs side by side, each with its own hero (engine/tools/two_windows.py). Nothing else heavy should run meanwhile, they talk to each other
 TOGETHER = ('392:762', '960x720', '--at 1:8 --seed 1 --do "1 day 5 10" --do "1 safe" --do "372 place 96 90" --do "372 as 1 place 128 90" --do "373 face right" '
             '--do "373 as 1 face down" --do "374 clear" --input 400:15:421,440:1:444,470:15:482,502:1:506,541:13:564,541:1:558,565:14:634,565:1:608 '
             '--friend 610:13:634,650:15:656')
-EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), 'title', 'together']
+EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), *(f'flat-world-{name}' for name in WORLD), 'title', 'together']
 
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
 HEADER = [('journey', 480, 0, 0, 0), ('sewers', 240, 230, 640, 1130), ('village', 240, 230, 1024, 1200), ('mines', 240, 190, 1024, 1180)]
-FADE = 24
 # The year: from which picture of a scene on, and how many
 YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)]
 # Pieces of a scene: left, top, width and height in it, width on the page
@@ -98,6 +146,8 @@ def play(names, draft):
     flat_saves = KEPT / 'flat-saves'
     flat_saves.mkdir(exist_ok=True)
     (flat_saves / 'options.ini').write_text('[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="0"\r\nSquarePixels="1"\r\n')
+    if names:
+        names = [one for name in names for one in ([known for known in EVERYTHING if known.removeprefix('flat-').startswith('world-')] if name == 'world' else [name])]
     for name in names or EVERYTHING:
         if name == 'title':
             run(sys.executable, ROOT / 'engine/tools/title_pictures.py', 'wide', KEPT)
@@ -123,6 +173,8 @@ def play(names, draft):
             call += ['--do', '1 day 5 10']
         if '--raw' not in how:
             call += ['--do', '1 safe', *([] if name.startswith(('shot-', 'map-')) else ['--bare'])]
+        if 'world-' in name:
+            call += ['--do', '201 clear']
         run(*call)
         made = ROOT / 'build/scenes' / f'site-{name}'
         shutil.copy(made / ('film.mp4' if ':' in steps else f'shot_{steps}.png'), KEPT / f'{name}.{"mp4" if ":" in steps else "png"}')
@@ -163,6 +215,10 @@ def crop(image, left, top, width, height, full=2048):
     return image.crop(tuple(round(value * part) for value in (left, top, left + width, top + height)))
 
 
+H264 = ('-c:v', 'libx264', '-preset', 'slower', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-g', 240, '-sc_threshold', 0)
+AV1 = ('-c:v', 'libsvtav1', '-preset', 4, '-svtav1-params', 'tune=0:keyint=600', '-pix_fmt', 'yuv420p10le')
+
+
 def save(image, name, size=None, quality=80):
     OUT.mkdir(parents=True, exist_ok=True)
     if size and image.size != size:
@@ -171,20 +227,20 @@ def save(image, name, size=None, quality=80):
     print(f'{name}.webp {(OUT / f"{name}.webp").stat().st_size // 1024} KB')
 
 
-def make_film(name, inputs, parts, quality, keys):
+def make_film(name, inputs, parts, quality, keys, codec=H264, rate=60):
     """Writes one film for the page out of the [out] of these filters, with a whole picture in it at each of the seconds in `keys`."""
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / f'{name}.mp4'
     run('ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *(word for path in inputs for word in ('-i', path)), '-filter_complex', ';'.join(parts), '-map', '[out]',
-        '-r', 60, '-c:v', 'libx264', '-preset', 'slower', '-crf', quality, '-tune', 'animation', '-pix_fmt', 'yuv420p', '-g', 240, '-sc_threshold', 0,
-        '-force_key_frames', ','.join(map(str, keys)), '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv',
-        '-an', '-movflags', '+faststart', target)
+        '-r', rate, *codec, '-crf', quality, '-force_key_frames', ','.join(map(str, keys)),
+        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-an', '-movflags', '+faststart', target)
     print(f'{name}.mp4 {target.stat().st_size / 1e6:.2f} MB')
     return target
 
 
 def piece(first, frames, shape):
-    return f'trim=start_frame={first}:end_frame={first + frames},setpts=PTS-STARTPTS,fps=60,{shape},format=yuv420p,setsar=1,settb=1/60'
+    """These pictures of a scene in this shape. A fade of 8 bits rounds down, so each repeat would begin with a small jump in the light. One of 16 does not."""
+    return f'trim=start_frame={first}:end_frame={first + frames},setpts=PTS-STARTPTS,fps=60,{shape},format=yuv420p16le,setsar=1,settb=1/60'
 
 
 def chain(name, scenes, fade, quality):
@@ -270,6 +326,58 @@ def maps():
         save(crop(frame(f'map-{number}'), left, top, right - left, bottom - top, 1280), f'map-{number}', (right - left, bottom - top), 82)
 
 
+def save_within(image, name, size, limit):
+    """As good as so many KB allow it"""
+    image = image.resize(size, Image.LANCZOS)
+    target = OUT / f'{name}.webp'
+    for quality in range(84, 50, -4):
+        image.save(target, quality=quality, method=6)
+        if target.stat().st_size <= limit * 1000:
+            break
+    print(f'{target.name} {size[0]}x{size[1]} {target.stat().st_size // 1000} KB, quality {quality}')
+
+
+def loop_within(name, film, steps, size, limit, codec):
+    """A film that can be repeated, as good as so many KB allow it. Thirty pictures a second are enough for rain and weeds, and each of them is twice as good."""
+    parts = [f'[0:v]{piece(0, steps + FADE, "scale={}:{}:flags=lanczos".format(*size))},split[a][b]', *repeat(steps, FADE)]
+    parts[-1] = parts[-1].replace('[out]', ',framestep=2[out]')
+    heavy, fits, quality = (27, 64, 46) if codec is AV1 else (18, 52, 30)
+    while True:
+        kept = make_film(name, [film], parts, quality, [0], codec, 30).stat().st_size / 1000
+        if kept > limit:
+            heavy = quality
+        elif kept > 0.88 * limit or quality == heavy + 1:
+            break
+        else:
+            fits = quality
+        # One step better takes an eighth more or so
+        quality = max(heavy + 1, min(fits - 1, quality - round(math.log(limit * 0.94 / kept) / math.log(1.125))))
+
+
+def world(names=()):
+    """The pictures of the world: one that fills a large window, a small one for a place of the mosaic, an upright one for phones, the flat drawing, and the
+    films of those that move. Not every browser knows AV1, but the others show a better picture with it."""
+    (OUT / 'world').mkdir(parents=True, exist_ok=True)
+    for name, (columns, rows, steps, _) in WORLD.items():
+        if names and name not in names:
+            continue
+        whole, target, wide = frame(f'world-{name}'), f'world/{name}', columns == 12
+        save_within(whole, target, shape(columns, rows, *LARGE), 270 if wide else 210 if columns > 5 else 145)
+        save_within(whole, f'{target}-small', shape(columns, rows, *SMALL[columns]), 210 if wide else 170 if columns > 5 else 118)
+        flat = frame(f'flat-world-{name}').resize((256, 224), Image.BOX)
+        if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
+            flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
+        flat.save(OUT / f'{target}-old.webp', lossless=True, quality=100, method=6)
+        films = [('', shape(columns, rows, *MOVING))]
+        if wide:
+            save_within(frame(f'world-{name}-phone'), f'{target}-phone', upright(name), 180)
+            films.append(('-phone', tuple(side * 2 // 3 for side in upright(name))))
+        first, _, last = steps.partition(':')
+        for (kind, size), limit in zip(films, FILMS[name]) if last else []:
+            for codec, ending in ((H264, ''), (AV1, '-av1')):
+                loop_within(f'{target}{kind}{ending}', KEPT / f'world-{name}{kind}-film.mp4', int(last) - int(first), size, limit, codec)
+
+
 def shots():
     for name in SCENES:
         if name.startswith('shot-'):
@@ -286,8 +394,8 @@ def title():
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
 
 
-PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'maps': maps, 'shots': shots,
-         'title': title}
+PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'maps': maps, 'world': world,
+         'shots': shots, 'title': title}
 
 if __name__ == '__main__':
     words = [word for word in sys.argv[1:] if word != '--draft']
@@ -297,6 +405,6 @@ if __name__ == '__main__':
         sheet()
     elif words[:1] == ['cut']:
         for part in words[1:] or PARTS:
-            PARTS[part]()
+            world([part.removeprefix('world-')]) if part.startswith('world-') else PARTS[part]()
     else:
         sys.exit(__doc__)

@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="home.css">
   <script defer src="statistics.js" data-version="@@VERSION@@"></script>
   <script defer src="home.js"></script>
+  <script defer src="world.js"></script>
 </head>
 <body>
 <nav class="bar" aria-label="Main">
@@ -127,18 +128,25 @@
     </div>
   </section>
 
-  <section class="wrap" id="screenshots" aria-labelledby="screens-title">
-    <h2 id="screens-title">Screenshots</h2>
-    <div class="shots">
-      <a href="media/shot-chest.webp"><img src="media/shot-chest.webp" alt="A heart rises out of a chest in the castle" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-arcade.webp"><img src="media/shot-arcade.webp" alt="Link before the dance floor of the arcade" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-fortress.webp"><img src="media/shot-fortress.webp" alt="Link between fire and lava in Agahnim's Fortress" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-zelda.webp"><img src="media/shot-zelda.webp" alt="Zelda introduces her boyfriend in the village pub" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-fairy.webp"><img src="media/shot-fairy.webp" alt="A fairy heals Link at her fountain" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-armos.webp"><img src="media/shot-armos.webp" alt="Link between six Armos Knights on floor 3" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-shop.webp"><img src="media/shot-shop.webp" alt="Masks, charms and a chest for sale in a village shop" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-temple.webp"><img src="media/shot-temple.webp" alt="A spiked roller comes closer in the Water Temple" width="1280" height="960" loading="lazy"></a>
-      <a href="media/shot-ruins.webp"><img src="media/shot-ruins.webp" alt="A trader behind a hidden door of the Ancient Ruins" width="1280" height="960" loading="lazy"></a>
+  <section id="world" aria-labelledby="world-title">
+    <h2 class="wrap" id="world-title">An old world in a new light.</h2>
+    <div class="mosaic">
+      <a class="rain" href="media/world/rain.webp" data-light="ffb765 50,48" data-light-phone="50,46" data-lies="0 0" data-moves><picture><source media="(max-width:700px)" srcset="media/world/rain-phone.webp" width="1080" height="1350"><img src="media/world/rain-small.webp" srcset="media/world/rain-small.webp 1600w, media/world/rain.webp 2548w" sizes="100vw" alt="Link on a path through a forest at night, rain falls and his lamp lights the puddles" width="1600" height="660" loading="lazy"></picture></a>
+      <a class="hall" href="media/world/hall.webp" data-light="ffd9a0 50,40 28,25 72,25" data-lies="1 0"><img src="media/world/hall-small.webp" srcset="media/world/hall-small.webp 1000w, media/world/hall.webp 1194w" sizes="(max-width:700px) 80vw, 42vw" alt="Moonlight falls through two windows into a hall, Link stands before the fire between them" width="1000" height="1204" loading="lazy"></a>
+      <a class="carpet" href="media/world/carpet.webp" data-light="bcd8ff 4,30 4,42 4,55 38,20" data-lies="0 0"><img src="media/world/carpet-small.webp" srcset="media/world/carpet-small.webp 612w, media/world/carpet.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="Light falls from tall windows across a red carpet" width="612" height="1240" loading="lazy"></a>
+      <a class="cellar" href="media/world/cellar.webp" data-light="ffc27a 29,48 82,83 55,14" data-lies="1 -16"><img src="media/world/cellar-small.webp" srcset="media/world/cellar-small.webp 960w, media/world/cellar.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A cellar of blue stone, water runs down its wall between two fires" width="960" height="714" loading="lazy"></a>
+      <a class="pool" href="media/world/pool.webp" data-light="ffc27a 19,34 81,35 41,15" data-lies="1 0"><img src="media/world/pool-small.webp" srcset="media/world/pool-small.webp 960w, media/world/pool.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="Link stands in a pool below ground, some daylight comes through a grate" width="960" height="714" loading="lazy"></a>
+      <a class="street" href="media/world/street.webp" data-light="fff0cc 100,0" data-light-phone="100,0" data-lies="0 -16"><picture><source media="(max-width:700px)" srcset="media/world/street-phone.webp" width="1080" height="1350"><img src="media/world/street-small.webp" srcset="media/world/street-small.webp 1600w, media/world/street.webp 2548w" sizes="100vw" alt="A village street by day, with hedges, flowers and the blue roof of the pub" width="1600" height="660" loading="lazy"></picture></a>
+      <a class="sand" href="media/world/sand.webp" data-light="ffdd9a 88,28 95,50" data-lies="0 -16"><img src="media/world/sand-small.webp" srcset="media/world/sand-small.webp 612w, media/world/sand.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="Two beams of sun cross a long hall full of sand" width="612" height="1240" loading="lazy"></a>
+      <a class="ruins" href="media/world/ruins.webp" data-light="fff2b8 48,45 53,20" data-lies="0.9 0"><img src="media/world/ruins-small.webp" srcset="media/world/ruins-small.webp 1400w, media/world/ruins.webp 2164w" sizes="(max-width:700px) 80vw, 75vw" alt="Link in a patch of sun, between two birds of stone and old roots" width="1400" height="928" loading="lazy"></a>
+      <a class="lake" href="media/world/lake.webp" data-light="9ff0ea 12,17 24,17 37,17 50,17 63,17 75,17 87,17" data-light-phone="9,20 21,20 35,20 48,20 62,20 75,20 88,20" data-lies="1 -16" data-moves><picture><source media="(max-width:700px)" srcset="media/world/lake-phone.webp" width="1080" height="864"><img src="media/world/lake-small.webp" srcset="media/world/lake-small.webp 1600w, media/world/lake.webp 2548w" sizes="100vw" alt="A hall below a lake, weeds sway behind all of its windows" width="1600" height="526" loading="lazy"></picture></a>
+      <a class="forge" href="media/world/forge.webp" data-light="ff7a3a 66,90 90,47" data-lies="0 -16" data-moves><img src="media/world/forge-small.webp" srcset="media/world/forge-small.webp 1400w, media/world/forge.webp 2548w" sizes="(max-width:700px) 80vw, 75vw" alt="A smith at his fire, rails, crystals and a pool of lava" width="1400" height="772" loading="lazy"></a>
+      <a class="spring" href="media/world/spring.webp" data-light="9ff0ea 21,25 40,25 60,25 79,25" data-lies="1 0"><img src="media/world/spring-small.webp" srcset="media/world/spring-small.webp 720w, media/world/spring.webp 852w" sizes="(max-width:700px) 50vw, 25vw" alt="A fountain with two golden birds, below four windows into the lake" width="720" height="1214" loading="lazy"></a>
+      <a class="snow" href="media/world/snow.webp" data-light="eef4ff 0,0" data-lies="0 -16" data-moves><img src="media/world/snow-small.webp" srcset="media/world/snow-small.webp 702w, media/world/snow.webp 814w" sizes="(max-width:700px) 50vw, 34vw" alt="Snow on graves, on flowers and on the way to a wooden bridge" width="702" height="1240" loading="lazy"></a>
+      <a class="evening" href="media/world/evening.webp" data-light="ffc678 22,69 35,62 27,13 82,13" data-lies="0 -16"><img src="media/world/evening-small.webp" srcset="media/world/evening-small.webp 1300w, media/world/evening.webp 2548w" sizes="(max-width:700px) 80vw, 67vw" alt="Houses beside a river in the evening, light in their windows" width="1300" height="644" loading="lazy"></a>
+      <a class="books" href="media/world/books.webp" data-light="ffcf8c 50,23 90,60" data-lies="1 0"><img src="media/world/books-small.webp" srcset="media/world/books-small.webp 960w, media/world/books.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A room with four shelves of books, somebody reads behind a desk" width="960" height="714" loading="lazy"></a>
+      <a class="hearth" href="media/world/hearth.webp" data-light="ffb765 63,30" data-lies="1 0"><img src="media/world/hearth-small.webp" srcset="media/world/hearth-small.webp 960w, media/world/hearth.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A fire in a kitchen, Link throws a long shadow on the rug" width="960" height="714" loading="lazy"></a>
+      <a class="night" href="media/world/night.webp" data-light="dfe8ff 60,12 3,76 37,44 56,43 74,47 94,48" data-light-phone="71,20 24,45 62,45 85,44" data-lies="behind 128.1 133.7 76.9 8.7 108 53" data-moves><picture><source media="(max-width:700px)" srcset="media/world/night-phone.webp" width="1080" height="1350"><img src="media/world/night-small.webp" srcset="media/world/night-small.webp 1600w, media/world/night.webp 2548w" sizes="100vw" alt="The village under the moon, Link stands at a hedge with his lamp" width="1600" height="794" loading="lazy"></picture></a>
     </div>
   </section>
 
@@ -176,14 +184,11 @@
   </div>
 </footer>
 
-<dialog aria-label="Screenshot">
-  <img alt="">
-  <div>
-    <button type="button" class="prev" aria-label="Previous screenshot">‹</button>
-    <p aria-live="polite"></p>
-    <button type="button" class="next" aria-label="Next screenshot">›</button>
-    <button type="button" class="close" aria-label="Close">×</button>
-  </div>
+<dialog aria-label="A picture of the world, large">
+  <div class="large" tabindex="-1" autofocus></div>
+  <button type="button" class="prev" aria-label="Previous picture">‹</button>
+  <button type="button" class="next" aria-label="Next picture">›</button>
+  <button type="button" class="close" aria-label="Close">×</button>
 </dialog>
 </body>
 </html>
