@@ -47,5 +47,5 @@ Several times a day: small merges hurt nobody. The common branch always builds, 
 2. `git log --no-merges --format='%h %s' origin/main..look` says what is there. Group it by what a player notices.
 3. `world --base origin/main` lays every changed room beside itself, and all areas on one sheet. `tell` with the same base names what one sees worse. Look at each room yourself and film what moves: no number finds all. Nothing may be worse than on `main` or stand out from its area. What does goes back to its part, or you mend it or take it out: one commit each, in the common branch.
 4. A portion is the common branch as it is at a good moment: `git worktree add .build/ship -b NAME look`. There `check --base origin/main` has to be right.
-5. Then `pull` in the guide. Say what is open and who has accepted what.
+5. Then the skill `pr-description`. Say what is open and who has accepted what.
 6. After the merge do the first step again at once, and tell the parts.

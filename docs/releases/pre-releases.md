@@ -18,7 +18,7 @@ The one for the Nintendo Switch has only been tried in an emulator so far. If yo
 
 ## If something is wrong
 
-Tell us in an [issue](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues). A picture or a short film says more than a sentence. If the game was slow, stood still or ended by itself, send what it has written down, too. Before that, leave it through its menu if you can, because only then it says how fast each place was.
+Tell us [with this form](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml). A picture or a short film says more than a sentence. If the game was slow, stood still or ended by itself, send what it has written down, too. Before that, leave it through its menu if you can, because only then it says how fast each place was.
 
 - **Android and browser:** **Options > About**, then **Copy**.
 - **Everywhere else** the files `log.txt` and `log-before.txt` in the [folder of the game](../PLATFORMS.md#where-your-saves-lie). The second one is from the start before. If the game on a handheld does not even start, send `start.txt`.
