@@ -345,6 +345,9 @@ bool HdView::begin_view() {
     const Instance* const link = from_behind_ ? world_.first(things_.link()) : nullptr;
     if (link) scene_.begin_around(rooms_.seen(), rooms_.laid_around(Atlas::around(is_full(quality_))), x, y, link->x, link->y, passed_);
     else scene_.begin(x, y, passed_);
+    const RoomSlide slide = rooms_.slides() ? door_slide() : RoomSlide{};
+    const double gone = slide.across != 0 ? slide.part(x, y) : 0;
+    scene_.atlas.trim_sides = quality_ == Quality::kLight && !slide.fades && gone > 0 && gone < 1 && scene_.camera.sides() == TiltedCamera::Sides();
     if (link) look_ahead(*link, before);
     // The view begins at the upper edge of a wall. The more of a room's end is open, the less it is lifted there.
     if (here && fixed_rooms() && !here->place.is_outdoors) {
