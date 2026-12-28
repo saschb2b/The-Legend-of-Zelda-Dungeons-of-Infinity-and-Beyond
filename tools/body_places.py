@@ -109,6 +109,24 @@ def whole(across, tiles, spots):
     return [(x, y) for x, y in corners if all(not tile or (x + at % across, y + at // across) in places[tile] for at, tile in enumerate(tiles))]
 
 
+def laid(body, floors):
+    """Where a room has most tiles of a drawing beside each other as the drawing does: (how many, of how many, floor, room). The library lays the drawing of a
+    house or a hedge itself, so it can be wrong, and whoever reads it would build that mistake. Tiles that no room has do not count: the game draws them later."""
+    across, *tiles = body['tiles'][0]
+    cells = [(at % across, at // across, tile & NUMBER) for at, tile in enumerate(tiles) if tile & NUMBER]
+    wanted, best, met = {tile for *_, tile in cells}, (0, None, None), set()
+    for seed, floor, day in JOBS:
+        if str(floor) not in floors or best[0] == len(cells):
+            continue
+        for number, room in read(said((seed, floor, day))).items():
+            spots = collections.defaultdict(set)
+            for at, tile in ((at, tile & NUMBER) for tiles in room['maps'] for at, tile in enumerate(tiles) if tile & NUMBER in wanted):
+                spots[tile].add((at % room['wide'], at // room['wide']))
+            corners = collections.Counter((x - column, y - row) for column, row, tile in cells for x, y in spots.get(tile, ()))
+            best, met = max(best, (max(corners.values(), default=0), floor, number), key=lambda one: one[0]), met | {*spots}
+    return best[0], sum(tile in met for *_, tile in cells), *best[1:]
+
+
 def fits(body, thing):
     """Whether a thing is drawn as this body, as Things::form_of has it."""
     names, sprite, wide, tall, picture, _, _, which = thing

@@ -3,26 +3,22 @@
 //
 // bodies GAME PACK FOLDER LIST SALT: what is known of all goes to the file LIST. What a file shows is in its name, so nothing is drawn twice, and two programs
 // that have built the same body have the same pictures of it. SALT is another word whenever the pictures are drawn in another way.
+//
+// bodies GAME PACK FOLDER LIST SALT BEFORE NAME...: only those with such a name, in larger pictures, and each beside what it was before (round.cpp). In the
+// file BEFORE are lines for them: a key, a state, the scripts of the two shapes that it had, and of the two that the game drew, with a tab between them. A state
+// may have several.
 #include <algorithm>
-#include <atomic>
 #include <cmath>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
-#include <map>
-#include <mutex>
-#include <set>
-#include <string>
+#include <sstream>
 #include <thread>
-#include <vector>
 
-#include "catalogue/bodies.h"
 #include "catalogue/judge.h"
-#include "catalogue/portraits.h"
-#include "catalogue/sources.h"
+#include "catalogue/outline.h"
+#include "catalogue/program/work.h"
+#include "catalogue/shapes.h"
 #include "catalogue/traces.h"
-#include "core/base64.h"
-#include "core/sha256.h"
 #include "system/real_files.h"
 #include "view/flora.h"
 #include "view/matter.h"
@@ -30,11 +26,7 @@
 #include "view/plants.h"
 #include "view/props.h"
 
-using namespace beyond;
-
-namespace {
-
-constexpr int kSide = 144;  // of one picture
+namespace beyond {
 
 std::string quoted(const std::string& text) {
     std::string out = "\"";
@@ -50,6 +42,45 @@ std::string number(double value) {
     return text;
 }
 
+bool write(Work& work, const std::string& path, const std::vector<uint8_t>& contents) {
+    std::string error;
+    if (write_soon(path, {contents.data(), contents.size()}, error)) return true;
+    fprintf(stderr, "%s: %s\n", path.c_str(), error.c_str());
+    work.failed++;
+    return false;
+}
+
+const std::vector<int> kSightsOf[kLevels] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, kBeside, kBesideDrawn, kBehindHim}, {1, kAround}};
+
+double scale_of(const Work& work, const Extent& size) { return std::min(work.side * 0.86 / std::max(length(size.size()), 6.0), work.side * 7 / 144.0); }
+
+Pixels strip_of(const Work& work, const Body& body, const Built& built, const Built& drawn, bool in_order, const Extent& size, const Paints& paints, const Pixels& drawing, Level level) {
+    const std::vector<int>& sights = kSightsOf[static_cast<size_t>(level)];
+    const int side = work.side;
+    Portrait how;
+    how.side = side;
+    how.scale = scale_of(work, size);
+    how.left = body.drawing.x, how.top = body.drawing.y;
+    how.right = how.left + (body.drawing.wide ? body.drawing.wide : drawing.width), how.bottom = how.top + (body.drawing.tall ? body.drawing.tall : drawing.height);
+    const int count = static_cast<int>(sights.size());
+    Pixels strip{side * count, side, std::vector<uint8_t>(static_cast<size_t>(side * side * count) * 4)};
+    for (int i = 0; i < count; i++) {
+        const int sight = sights[static_cast<size_t>(i)];
+        const Built& shown = sight == kAround || sight == kBesideDrawn ? drawn : built;
+        how.in_order = sight == kAround && in_order && drawn.plants.empty();
+        how.middle = (sight == kBesideDrawn ? extent_of(shown) : size).middle();
+        take_portrait(shown, paints, how, sight_of(sight == kBesideDrawn ? kBeside : sight, body, built), strip, i * side, 0);
+    }
+    return strip;
+}
+
+std::vector<uint8_t> file_of(Pixels strip) {
+    for (size_t i = 0; i < strip.rgba.size(); i++) strip.rgba[i] = i % 4 == 3 ? 255 : static_cast<uint8_t>(std::min((strip.rgba[i] + 2) / 4 * 4, 255));  // Colours that nobody can tell apart make the file larger.
+    return write_png(strip);
+}
+
+namespace {
+
 // The four colours of a plant, one number after the other
 std::string shades(int colours, const Flora* flora) {
     const float(*const four)[3] = shades_of(colours, flora);
@@ -58,33 +89,6 @@ std::string shades(int colours, const Flora* flora) {
     return all + "]";
 }
 
-Bytes bytes(const std::vector<uint8_t>& all) { return {all.data(), all.size()}; }
-
-// A name for whatever has gone into it. Two of a few thousand never have the same 16 letters.
-class Name {
-public:
-    template <typename T>
-    Name& add(const std::vector<T>& all) {
-        sum_.add({reinterpret_cast<const uint8_t*>(all.data()), all.size() * sizeof(T)});
-        return add(std::to_string(all.size()));
-    }
-    Name& add(const std::string& text) {
-        sum_.add({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
-        return *this;
-    }
-    Name& add(const Pixels& picture) { return add(picture.rgba).add(std::to_string(picture.width)); }
-    std::string finish() { return sum_.finish().substr(0, 16); }
-
-private:
-    Sha256 sum_;
-};
-
-// A drawing without its colours: of each pixel the how manieth of them it has, 0 where there is none
-struct Lines {
-    int width = 0;
-    size_t colours = 0;
-    std::vector<uint8_t> at;
-};
 Lines lines_of(const Pixels& drawing) {
     std::vector<uint32_t> colours;
     Lines out;
@@ -110,121 +114,6 @@ bool same_lines(const Lines& one, const Lines& other) {
         if (one.at[i] && pairs.insert({one.at[i], other.at[i]}).second && pairs.size() > most) return false;
     }
     return true;
-}
-
-// The corners for the viewer: place, normal, light, colours, matter and the function that has built them, 20 bytes for each
-std::vector<uint8_t> shape_of(const Built& built, const std::vector<int>& makers) {
-    std::vector<uint8_t> out;
-    const auto put16 = [&](double value) {
-        const auto whole = static_cast<int>(std::lround(std::clamp(value, -32768.0, 32767.0)));
-        out.push_back(static_cast<uint8_t>(whole & 255)), out.push_back(static_cast<uint8_t>(whole >> 8 & 255));
-    };
-    size_t face = 0;
-    const auto add = [&](const std::vector<Corner>& corners, bool grows) {
-        for (size_t first = 0; first + 4 <= corners.size(); first += 4, face++) {
-            const int maker = face < makers.size() ? makers[face] : -1;
-            for (const size_t which : {size_t{0}, size_t{1}, size_t{grows ? 3u : 2u}, size_t{grows ? 2u : 3u}}) {
-                const Corner& corner = corners[first + which];
-                const Vector at = spot_of(corner, grows);
-                constexpr double kPlace = 64, kPixel = 16;
-                put16(at.x * kPlace), put16(at.y * kPlace), put16(at.z * kPlace);
-                out.push_back(static_cast<uint8_t>(corner.colour)), out.push_back(static_cast<uint8_t>(corner.colour >> 8));
-                const bool card = !grows && corner.colour >> 24 & kIsCard;
-                out.push_back(card ? uint8_t{255} : static_cast<uint8_t>(corner.colour >> 16));
-                out.push_back(static_cast<uint8_t>(corner.colour >> 24));
-                if (grows) {
-                    const auto numbers = static_cast<uint32_t>(corner.u);
-                    put16(numbers & 8191), put16(0);  // where it is on its leaf, and what tells that from others
-                } else {
-                    double u = 0, v = 0;
-                    const bool painted = Paints::place(corner.u, corner.v, u, v);
-                    put16(std::clamp(u, 0.0, 2000.0) * kPixel), put16(std::clamp(v, 0.0, 2000.0) * kPixel);
-                    if (painted) out.back() = static_cast<uint8_t>(out.back() | 128);
-                }
-                put16(maker);
-                out.push_back(grows), out.push_back(card);
-                put16(0);
-            }
-        }
-    };
-    add(built.seen, false);
-    add(built.behind, false);
-    add(built.plants, true);
-    return out;
-}
-
-// The game builds with one thread, and what it has made once it may keep for all that comes later. So the threads here take turns, in the order of the list:
-// then a body is always the same, and the same functions have built it.
-class Turns {
-public:
-    template <typename Make>
-    void take(size_t number, Make&& make) {
-        std::unique_lock<std::mutex> lock(mutex_);
-        done_.wait(lock, [&] { return next_ == number; });
-        make();
-        next_++;
-        done_.notify_all();
-    }
-
-private:
-    std::mutex mutex_;
-    std::condition_variable done_;
-    size_t next_ = 0;
-};
-
-struct Work {
-    std::vector<Body> bodies;
-    std::vector<std::string> told;
-    Sources sources;
-    std::string folder;
-    std::string salt;     // of the names of all pictures
-    std::string colours;  // that everything is made of
-    std::atomic<size_t> next{0};
-    Turns turns;
-    std::atomic<int> failed{0};
-    std::mutex reads;  // of the game's pages
-    std::mutex names;
-    std::set<std::string> written;
-    std::map<std::string, Lines> lines;  // of all drawings by their names
-};
-
-bool write(Work& work, const std::string& path, const std::vector<uint8_t>& contents) {
-    std::string error;
-    if (write_soon(path, bytes(contents), error)) return true;
-    fprintf(stderr, "%s: %s\n", path.c_str(), error.c_str());
-    work.failed++;
-    return false;
-}
-// Unless it is there, or somebody else is about to
-template <typename Make>
-void write_once(Work& work, const std::string& name, Make&& make) {
-    {
-        const std::lock_guard<std::mutex> lock(work.names);
-        if (!work.written.insert(name).second) return;
-    }
-    const std::string path = work.folder + "/" + name;
-    if (!file_size(path)) write(work, path, make());
-}
-
-// All sides of a body beside each other, or two of it as it is in the smallest quality. What the game itself shows is `plain`.
-std::vector<uint8_t> strip_of(const Body& body, const Built& built, const Built& plain, const Built& all, const Paints& paints, const Pixels& drawing, const std::vector<int>& sights) {
-    const Extent size = extent_of(all);
-    Portrait how;
-    how.side = kSide;
-    how.middle = size.middle();
-    how.scale = std::min(kSide * 0.86 / std::max(length(size.size()), 6.0), 7.0);
-    how.left = body.drawing.x, how.top = body.drawing.y;
-    how.right = how.left + (body.drawing.wide ? body.drawing.wide : drawing.width), how.bottom = how.top + (body.drawing.tall ? body.drawing.tall : drawing.height);
-    const int count = static_cast<int>(sights.size());
-    Pixels strip{kSide * count, kSide, std::vector<uint8_t>(static_cast<size_t>(kSide * kSide * count) * 4)};
-    for (int i = 0; i < count; i++) {
-        const int sight = sights[static_cast<size_t>(i)];
-        take_portrait(sight == kAround ? plain : built, paints, how, sight_of(sight, body, all), strip, i * kSide, 0);
-    }
-    for (size_t i = 0; i < strip.rgba.size(); i++) {  // Colours that nobody can tell apart make the file larger.
-        if (i % 4 != 3) strip.rgba[i] = static_cast<uint8_t>(std::min((strip.rgba[i] + 2) / 4 * 4, 255));
-    }
-    return write_png(strip);
 }
 
 std::string tell(Work& work, size_t at) {
@@ -256,7 +145,7 @@ std::string tell(Work& work, size_t at) {
             quoted(body.drawing.name) + "," + std::to_string(body.drawing.frame) + "]";
     // How the game is asked where it stands: by its tiles, those of each drawing behind their number of columns, or by an object or a sprite
     std::string tiles;
-    const auto add_tiles = [&tiles](const Drawing& one) {
+    const auto add_tiles = [&tiles](const GameDrawing& one) {
         if (one.tiles.empty()) return;
         tiles += (tiles.empty() ? "[" : ",[") + std::to_string(one.wide / kTile);
         for (const int tile : one.tiles) tiles += "," + std::to_string(tile);
@@ -289,30 +178,41 @@ std::string tell(Work& work, size_t at) {
         work.lines[name] = std::move(lines);
     }
     if (faces) {
+        told += ",\"sights\":" + std::to_string(kSightsOf[0].size()) + ",\"front\":" + number(side_of_front(body, built));
         told += ",\"least\":[" + number(size.least.x) + "," + number(size.least.y) + "," + number(size.least.z) + "],\"most\":[" + number(size.most.x) + "," + number(size.most.y) + "," + number(size.most.z) + "]";
+        Extent room = size;  // with what the camera of the game gets, which may be higher
+        if (plain.faces()) {
+            const Extent shown = extent_of(plain);
+            room.add(shown.least), room.add(shown.most);
+        }
+        told += ",\"scale\":" + number(scale_of(work, room));
         const Judgement seen = judge(body, built, plain);
         told += ",\"judged\":[";
         for (const Rule& rule : kRuleTable) told += (&rule == kRuleTable ? "" : ",") + number(seen.*rule.number);
-        // A page on the disk may load nothing but scripts and pictures, and what such a picture shows is closed to its viewer. So a shape is a script with both.
-        const auto keep = [&](const Built& one, const std::vector<int>& by) {
-            const std::vector<uint8_t> shape = shape_of(one, by);
+        const Mesh near = measure(body, built, &plain, Level::kNear), far = measure(body, simple, &rough, Level::kFar);
+        told += "],\"meshes\":[" + told_of(near, Level::kNear) + "," + told_of(far, Level::kFar) + "],\"fit\":" + number(fit_of(body, plain, drawing));
+        const auto keep = [&](const Built& one, const std::vector<int>& by, const std::vector<uint16_t>& marks) {
+            const std::vector<uint8_t> shape = shape_of(one, by, marks);
             const std::string form = Name().add(shape).add(paints).finish();
-            write_once(work, "shapes/" + form + ".js", [&] {
-                const std::string packed = to_base64(bytes(zip(bytes(shape)))), picture = paints.width ? "data:image/png;base64," + to_base64(bytes(write_png(paints))) : "";
-                const std::string script = "gotShape(\"" + form + "\",\"" + packed + "\",\"" + picture + "\")\n";
-                return std::vector<uint8_t>(script.begin(), script.end());
-            });
+            write_once(work, "shapes/" + form + ".js", [&] { return script_of(form, shape, paints); });
             return form;
         };
+        const bool in_order = knows_order(work, body);
         Name look_name;
-        look_name.add(work.salt).add(work.colours).add(place).add(tints).add(paints);
+        look_name.add(work.salt).add(work.colours).add(place).add(tints).add(paints).add(in_order ? "in order" : "by depth");
         for (const Built* const one : {&built, &simple, &plain, &rough}) look_name.add(one->seen).add(one->behind).add(one->plants);
         const std::string look = look_name.finish();
-        told += "],\"look\":\"" + look + "\",\"shape\":\"" + keep(built, makers) + "\"";
-        if (simple.faces()) told += ",\"low\":\"" + keep(simple, {}) + "\"";  // the same in the smallest quality, whose calls nobody has watched
+        told += ",\"look\":" + quoted(look) + ",\"shape\":" + quoted(keep(built, makers, near.marks));
+        if (simple.faces()) told += ",\"low\":" + quoted(keep(simple, {}, far.marks));  // the same in the smallest quality, whose calls nobody has watched
+        told += ",\"drawn\":[" + quoted(keep(plain, {}, {})) + "," + quoted(keep(rough, {}, {})) + "]";
         const Paints shown(paints);
-        write_once(work, "pictures/" + look + ".png", [&] { return strip_of(body, built, plain, built, shown, drawing, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}); });
-        write_once(work, "pictures/" + look + "-low.png", [&] { return strip_of(body, simple, rough, built, shown, drawing, {1, kAround}); });
+        write_once(work, "pictures/" + look + ".png", [&] { return file_of(strip_of(work, body, built, plain, in_order, room, shown, drawing, Level::kNear)); });
+        write_once(work, "pictures/" + look + "-low.png", [&] { return file_of(strip_of(work, body, simple, rough, in_order, room, shown, drawing, Level::kFar)); });
+        if (work.is_round) {
+            const Levels levels{built, simple, near, far, plain, rough, in_order, room};
+            told += ",\"drafts\":" + drafts_of(work, levels);
+            told += before_of(work, body, levels, shown, drawing);
+        }
     }
     // Which matters it is made of, and how many faces of each
     std::vector<int> matters(32);
@@ -330,12 +230,53 @@ std::string tell(Work& work, size_t at) {
     return told + "]}";
 }
 
+// Only those with one of these names. The area may be left out, and if none is called so, a part of the name will do. False if a word fits none.
+bool pick(std::vector<Body>& bodies, const std::vector<std::string>& words) {
+    std::set<std::string> picked;
+    const auto name_of = [](const Body& body) { return body.name.empty() ? body.key : body.name; };
+    for (const std::string& word : words) {
+        const auto take = [&](auto&& fits) {
+            bool any = false;
+            for (const Body& body : bodies) {
+                if (fits(name_of(body))) picked.insert(name_of(body)), any = true;
+            }
+            return any;
+        };
+        if (take([&](const std::string& name) { return name == word || name.substr(name.find('/') + 1) == word; })) continue;
+        if (take([&](const std::string& name) { return name.find(word) != std::string::npos; })) continue;
+        fprintf(stderr, "no body has \"%s\" in its name\n", word.c_str());
+        return false;
+    }
+    bodies.erase(std::remove_if(bodies.begin(), bodies.end(), [&](const Body& body) { return !picked.count(name_of(body)); }), bodies.end());
+    return true;
+}
+
+// What each body was before: a line with its key, its state and two files, near and far, and two more with what the game drew of it
+bool read_before(Work& work, const char* path) {
+    std::vector<uint8_t> contents;
+    if (!read_file(path, contents)) return fprintf(stderr, "%s cannot be read\n", path), false;
+    std::istringstream lines(std::string(contents.begin(), contents.end()));
+    for (std::string line; std::getline(lines, line);) {
+        std::array<std::string, 2 + kLevels * 2> words;
+        std::istringstream parts(line);
+        for (std::string& word : words) std::getline(parts, word, '\t');
+        work.before[words[0] + "\t" + words[1]].push_back({words[2], words[3], words[4], words[5]});
+    }
+    return true;
+}
+
 }  // namespace
 
+}  // namespace beyond
+
+using namespace beyond;
+
 int main(int count, char** words) {
-    if (count != 6) return fprintf(stderr, "bodies GAME PACK FOLDER LIST SALT\n"), 2;
+    if (count != 6 && count < 8) return fprintf(stderr, "bodies GAME PACK FOLDER LIST SALT [BEFORE NAME...]\n"), 2;
     Work work;
-    work.folder = words[3], work.salt = words[5];
+    work.folder = words[3], work.salt = words[5], work.is_round = count > 6;
+    if (work.is_round && !read_before(work, words[6])) return 1;
+    if (work.is_round) work.side = 288, work.salt += " in a round";
     std::string error;
     if (!work.sources.open(words[1], words[2], error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
     for (const char* const folder : {"", "/pictures", "/shapes", "/drawings"}) {
@@ -351,6 +292,7 @@ int main(int count, char** words) {
     colours += "],\"paints\":\"" + canvas + "\"";
     write_once(work, "drawings/" + canvas + ".png", [] { return write_png(painted_canvas()); });
     work.bodies = all_bodies();
+    if (work.is_round && !pick(work.bodies, {words + 7, words + count})) return 3;
     work.told.resize(work.bodies.size());
     std::vector<std::thread> threads;
     const unsigned helpers = std::max(std::thread::hardware_concurrency() / 2, 1u);
@@ -364,7 +306,9 @@ int main(int count, char** words) {
     constexpr std::pair<const char*, PlantShape> kShapes[] = {{"BARK", PlantShape::kBark}, {"HOLLOW", PlantShape::kHollow}, {"BLOSSOM", PlantShape::kBlossom}, {"DAISY", PlantShape::kDaisy}, {"RIB", PlantShape::kRib}, {"STAVE", PlantShape::kStave}};
     for (const auto& [name, shape] : kShapes) all += (shape == kShapes[0].second ? "" : ",") + quoted(name) + ":" + std::to_string(static_cast<int>(shape));
     all += "},\"rules\":[";
-    for (const Rule& rule : kRuleTable) all += (&rule == kRuleTable ? "[" : ",[") + quoted(rule.wrong) + "," + number(rule.most) + "]";
+    for (const Rule& rule : kRuleTable) all += (&rule == kRuleTable ? "[" : ",[") + quoted(rule.wrong) + "," + number(rule.most) + "," + number(rule.most * (1 - kClose)) + "]";
+    all += "],\"limits\":[";
+    for (const MeshLimit& limit : kMeshLimits) all += (&limit == kMeshLimits ? "[" : ",[") + quoted(limit.name) + "," + quoted(limit.wrong) + "," + (limit.is_plain ? "true]" : "false]");
     // Of each drawing whose lines another one has, too, the first with these
     std::map<std::string, std::string> firsts;
     for (auto one = work.lines.begin(); one != work.lines.end(); ++one) {

@@ -23,9 +23,14 @@ Check a change
   cost 1 6                             what a picture asks of a weak graphics chip, beside the limits
   strict                               the compilers of GitHub, Clang 18 and GCC 13 in Docker
 
+The words of the game
+  text                                 its languages: what is missing, old or wrong. `text new it` begins one, `text find bombs` finds a text
+
 Other work
   build                                build/beyond, or the targets that are named
   run COMMAND …                        something else that is heavy, in its turn
+  release plan 3.0.0                   the steps from a state of the game to a version that its players find, --help names them
+  fresh                                is this checkout on the newest state of all who work on it? merge brings it in
   clean                                what of earlier work can go, --remove removes it
 
 Results are in build/ of this checkout. What all checkouts share is in .build/shared of the main one."""
@@ -225,13 +230,31 @@ def find(given):
 
 def tour(words):
     script = ROOT / 'engine/tools/tour.py'
-    if {'-h', '--help'} & set(words):
-        return subprocess.run([sys.executable, '-B', str(script), '--help']).returncode
+    if only_says := {'-h', '--help', '--list'} & {*words}:
+        return subprocess.run([sys.executable, '-B', str(script), *only_says]).returncode
     shared.build()
     code = shared.heavy([sys.executable, '-B', script, *words], limit=7200, kind='long').returncode
     if '--pictures' in words:
         print(*sorted((BUILD / 'tour').glob('*/sheet.png')), sep='\n')
     return code
+
+
+def text(words):
+    sys.path.append(str(ROOT / 'engine/tools'))
+    if words[:1] == ['move']:
+        sys.path.append(str(ROOT / 'tools/words'))
+        import move
+        import written_texts
+        print(*move.main('--try' not in words), sep='\n')
+        still = written_texts.look()  # what no table knows: a text that is new on this branch
+        print(*still, sep='\n', end='\n' if still else '')
+        return bool(still)
+    import po
+    import translations
+    try:
+        return translations.main(words)
+    except po.Mistake as mistake:
+        raise Problem(str(mistake)) from None
 
 
 def play(given):
@@ -304,7 +327,7 @@ def cost(given):
 def strict(given):
     import changes
     try:
-        return told(*changes.check_strict(None, given.targets, tests=not given.targets))
+        return told(*changes.check_strict(None, given.targets))
     except changes.LeftOut as reason:
         raise Problem(f'This cannot run here: {reason}.') from None
 
@@ -319,9 +342,19 @@ def build(given):
             print('Clang refuses this, and so will GitHub:', *lines, sep='\n  ')
 
 
+def fresh(given):
+    import fresh as newest
+    return newest.main(given.what)
+
+
 def clean(given):
     import clean as cleaning
     return cleaning.main(given.remove)
+
+
+def release(given):
+    import release as releasing
+    return releasing.main(given)
 
 
 def run(words):
@@ -347,6 +380,7 @@ def parser():
             one.add_argument(f'--{option}', **settings)
 
     from bodies import HELP as BODIES
+    from release import HELP as RELEASING
     from tell import HELP as TELLING
     from world import HELP
     floors = ('floors', {'nargs': '*', 'type': int, 'help': '0 to 13, all if left out. 0 is the night before the castle, 6 the village'})
@@ -368,8 +402,20 @@ def parser():
         ('words', {'nargs': '*'}), rooms={**yes, 'help': 'takes new pictures of them in their rooms, or of those that the WORDS name: flat, as it is today, and in the smallest quality'},
         films={**yes, 'help': 'also two seconds of what the WORDS name, as it moves in its room'},
         count={**yes, 'help': 'goes through the rooms of three adventures again to count them. It has done that once'},
-        mended={**yes, 'help': 'takes those that are right now off the lists of known faults, engine/tests/known_bodies.h'},
-        base={'metavar': 'COMMIT', 'help': 'only those that are not as they were in this commit, now and before beside each other, on build/bodies/changed.html'})
+        mended={**yes, 'help': 'takes what is right now off the lists of known faults, engine/tests/known_bodies.h and known_meshes.h'},
+        renew={**yes, 'help': 'for whoever has merged the work of several people: writes both lists as the bodies are now, and says what has risen. Each of these needs a reason'},
+        base={'metavar': 'COMMIT', 'help': 'only those that are not as they were in this commit, now and before beside each other, on build/bodies/changed.html'},
+        # Work on one of them, in the order in which it goes: engine/docs/BODIES.md
+        order={'type': int, 'nargs': '?', 'const': 40, 'metavar': 'N', 'help': 'work on a body, engine/docs/BODIES.md: which ones first: those of which parts are missing behind Link, and then the heavy ones, each by how often one meets it'},
+        leaning={**yes, 'help': 'those that do not stand upright, or those of them that the WORDS name, the worst first, with pictures from the side. NAME --because "why": it slopes by nature, like a stair'},
+        learned={**yes, 'help': 'what others have found out'}, plan={**yes, 'help': 'NAME: the sheet with which work on it begins, build/mesh/plans/NAME.md'},
+        mesh={**yes, 'help': 'NAME: one round of it. Compiles, measures both levels, and shows on build/mesh/NAME.png what it was (before, or in the COMMIT of --base) and what it is'},
+        form={**yes, 'help': 'NAME --today: its form was right and is given, only its surface is made anew. If it was wrong, --because "what" measures what one sees against this one from now on'},
+        today={**yes, 'help': argparse.SUPPRESS},
+        blind={**yes, 'help': 'NAME: a sheet for somebody else, who compares and does not know which one is new'},
+        answer={**yes, 'help': 'NAME A|B|same A|B|same "why" --by WHO: what they say, of the game and of the view from behind Link'}, by={'default': '', 'help': argparse.SUPPRESS},
+        done={**yes, 'help': 'NAME "what the next one should know": what is still missing, or an entry in engine/tests/bodies_learned.jsonl. With --because "why" also if something is'},
+        because={'default': '', 'help': argparse.SUPPRESS}, score={**yes, 'help': 'seven bodies that stand for all, before and now: how good a model or a rule makes them'})
     add('find', find, 'The rooms that have an object of the game, and how many of them, or that are of a kind. --at FLOOR:ROOM of `shot` goes there.',
         ('object', {'help': 'its name, like oPot (game/names.json has all), or a kind of room: dark, shop, fairy, gem, treasure, rupees, boss, start, exit, locked, hidden'}),
         floors, seed=seed)
@@ -387,14 +433,23 @@ def parser():
         quality={'type': int, 'default': 3})
     add('cost', cost, 'What a picture asks of a graphics chip at 640x480, on the mean of every room of a floor, and whether that is below the limits.', ('floors', {'nargs': '*', 'help': 'title, 0, 1, 6 and 10 if left out'}),
         shaders={**yes, 'help': 'a line for every canvas and shader'}, before={**yes, 'help': 'and how much of it the changes of this checkout have added'}, base=since)
-    add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, without the tests'}))
+    add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, like test_core. Those that are small tests run, too'}))
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
+    add('fresh', fresh, 'What the common branch (`git config beyond.common`) has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',
+        ('what', {'nargs': '?', 'default': '', 'choices': ['', 'merge', 'stamp']}))
     add('clean', clean, 'What earlier work has left that a command makes again: old scenes, programs before a change, checkouts whose work is in origin/main and in which nothing else lies.\n'
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})
+    folder = {'default': '', 'metavar': 'FOLDER'}
+    add('release', release, RELEASING, ('step', {'help': 'one of these, or several with commas'}), ('version', {'help': 'like 3.0.0 or 3.0.0-beta.6'}),
+        ('names', {'nargs': '*', 'help': 'for pictures and try'}), publish={**yes, 'help': 'does also what others can see'},
+        state={'default': '', 'metavar': 'COMMIT', 'help': 'the state of the game, or what `tag` tags. What is checked out here if left out'},
+        before={**folder, 'help': 'the files of the version before. They come from GitHub if left out'}, media={**folder, 'help': 'a checkout of the branch pr-media, .build/pr-media if left out'},
+        saves={**folder, 'help': 'a folder savedata to go on with. The version before begins an adventure if there is none'},
+        switch={**folder, 'help': 'the emulator Ryubing, .build/release/switch if left out'})
     return whole, [*commands.choices]
 
 
-WORDS = {'shot': shot, 'film': film, 'tour': tour, 'run': run}  # these pass their words on
+WORDS = {'shot': shot, 'film': film, 'tour': tour, 'text': text, 'run': run}  # these pass their words on
 
 
 def main(words):

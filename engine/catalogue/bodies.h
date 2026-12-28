@@ -23,6 +23,7 @@ struct Built {
     // What it stands on, or the wall that it hangs on: a place there, and the ways that its drawing goes.
     struct Ground {
         Vector at, across{1, 0, 0}, along{0, 1, 0};
+        Vector up{0, 0, 1};  // the way up of a wall that it stands in or before
     };
     Ground ground;
 
@@ -36,13 +37,14 @@ struct Built {
 };
 
 // Where the game has its own drawing of it. Its upper left corner is so far from the place of the ground above.
-struct Drawing {
+struct GameDrawing {
     enum Kind : uint8_t {
         kNone,
         kTiles,    // of the sheet
         kSprite,   // `name` is that of the sprite,
         kObject,   // or of the object that has it
-        kPainted,  // by this view, for all chests
+        kPainted,  // by this view, for all chests,
+        kPots,     // or for the pots of the floor `frame`, whose drawing that of the object is
     };
     Kind kind = kNone;
     int wide = 0, tall = 0;  // pixels
@@ -62,8 +64,8 @@ struct Body {
     std::string name;   // where one meets it and what it is, which never changes: "castle/blue-throne"
     std::string state;  // if it has several: "open", "in winter"
     std::string object;  // of the game, that looks so
-    Drawing drawing;
-    std::vector<Drawing> also;  // more drawings of the game that show it, like those on other walls
+    GameDrawing drawing;
+    std::vector<GameDrawing> also;  // more drawings of the game that show it, like those on other walls
     enum Place : uint8_t {
         kStands,       // on the floor,
         kOnFurniture,  // on furniture,

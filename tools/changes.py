@@ -139,7 +139,8 @@ def check_names(since):
     return done.returncode == 0, last(done.stdout, 12) if done.returncode else ['no name in a script is in the way of another'], done.stdout
 
 
-def check_strict(since, targets=(), tests=True):
+def check_strict(since, targets=()):
+    """Everything and all small tests, or only these targets of CMake. Those that are small tests run, too."""
     if not shutil.which('docker') or subprocess.run(['docker', 'info'], capture_output=True).returncode:
         raise LeftOut('no Docker here. GitHub builds with Clang 18 and GCC 13, which refuse things that other compilers take')
     file = ROOT / 'tools/strict.Dockerfile'
@@ -147,6 +148,7 @@ def check_strict(since, targets=(), tests=True):
     if made.returncode:
         raise LeftOut('the image of tools/strict.Dockerfile cannot be made: ' + ' '.join(last(made.stderr, 2)))
     cache, wrong, said = shared() / 'strict-cache', [], ''
+    names = [target.removeprefix('test_') for target in targets if target.startswith('test_')]
     for name, compiler, folder in GITHUB:
         out = BUILD / folder
         for place in (out, cache):
@@ -154,7 +156,7 @@ def check_strict(since, targets=(), tests=True):
         # When this process ends, whatever ends it, the pipe does too. Then everything in the container is killed, or it would go on by itself.
         script = (f'exec 3<&0; (cat <&3 > /dev/null; kill -9 -1) & cmake -S engine -B /work -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER={compiler} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache '
                   f'-DCMAKE_C_COMPILER_LAUNCHER=ccache && ninja -C /work -j4 -k 0 {" ".join(targets)}'
-                  + (' && python3 -B engine/tools/small_tests.py /work' if tests else ''))
+                  + (f' && python3 -B engine/tools/small_tests.py /work {" ".join(names)}' if names or not targets else ''))
         ours, here = os.pipe()
         with lock('folder', folder=out), slot('build'), open(here, 'w'), open(ours) as pipe:
             done = subprocess.run(['timeout', '3600', 'docker', 'run', '--rm', '--interactive', '--cpus', '4', '--memory', '5g', '--user', f'{os.getuid()}:{os.getgid()}',
@@ -250,13 +252,23 @@ def left_to_github(names):
     return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds their common branch with both compilers. `check strict` does it here.']
 
 
+def noted():
+    """The checks that were right, each with the number of the files that it saw"""
+    notes = OUT / 'done.json'
+    return json.loads(notes.read_text()) if notes.exists() else {}
+
+
+def unseen(since):
+    """The checks that the changes since then need, and that were not right on exactly these files"""
+    names, known = left_to_github(needed(changed(since))[0])[0], noted()
+    now = {folders: fingerprint(folders) for folders in {CHECKS[name][1] for name in names}}
+    return [name for name in names if known.get(name) != now[CHECKS[name][1]]]
+
+
 def run(names, since, again):
     """Runs these checks. True if none is wrong. What was right and has not changed since then is not done once more."""
     OUT.mkdir(parents=True, exist_ok=True)
-    notes, done, speak = OUT / 'done.json', {}, threading.Lock()
-
-    def noted():
-        return json.loads(notes.read_text()) if notes.exists() else {}
+    done, speak = {}, threading.Lock()
 
     def tell(name, verdict, seconds, lines):
         with speak:
@@ -281,7 +293,7 @@ def run(names, since, again):
         done[name] = 'left out' if right is None else 'right' if right else 'wrong'
         same = right and fingerprint(folders) == now
         with speak:  # read again, because another `check` may run beside this one
-            note_down(notes, json.dumps({**noted(), name: now if same else ''}))
+            note_down(OUT / 'done.json', json.dumps({**noted(), name: now if same else ''}))
         tell(name, done[name], time.monotonic() - start, lines)
 
     for name in FIRST:

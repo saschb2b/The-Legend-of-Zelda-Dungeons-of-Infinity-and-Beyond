@@ -15,9 +15,9 @@ public:
     // False with a reason if the game cannot be read.
     bool open(const std::string& game_file, const std::string& pack_file, std::string& error);
     // Nothing if the game has no such drawing.
-    Pixels picture(const Drawing& drawing);
+    Pixels picture(const GameDrawing& drawing);
     // What the corners of that body show: its drawing, or what the view has painted instead
-    Pixels paints(const Drawing& drawing);
+    Pixels paints(const GameDrawing& drawing);
 
 private:
     const Pixels& page(int number);

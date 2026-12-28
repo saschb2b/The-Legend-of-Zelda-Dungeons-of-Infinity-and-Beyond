@@ -7,10 +7,7 @@
 #include "view/all_around.h"
 #include "view/carvings.h"
 #include "view/sheet.h"
-#if __has_include("view/wood_grain.h")
 #include "view/wood_grain.h"
-#define HAS_WOOD_GRAIN
-#endif
 
 namespace beyond {
 
@@ -26,11 +23,9 @@ void Built::gather() {
         feet.insert(feet.end(), from->begin(), from->end());
         from->clear();
     }
-#ifdef HAS_WOOD_GRAIN
     for (std::vector<Corner>* const corners : {&seen, &behind}) {
         for (Corner& corner : *corners) corner = WoodGrain::without(corner);  // of wood it says how it has grown, too
     }
-#endif
 }
 
 const char* area_of(int kind) {
@@ -38,16 +33,16 @@ const char* area_of(int kind) {
     return kind >= 0 && kind <= kFloorKinds ? kAreas[kind] : "everywhere";
 }
 
-Drawing drawing_of(std::vector<int> tiles, int columns) {
-    Drawing drawing;
-    drawing.kind = Drawing::kTiles;
+GameDrawing drawing_of(std::vector<int> tiles, int columns) {
+    GameDrawing drawing;
+    drawing.kind = GameDrawing::kTiles;
     drawing.wide = columns * kTile;
     drawing.tall = static_cast<int>(tiles.size()) / columns * kTile;
     drawing.tiles = std::move(tiles);
     return drawing;
 }
 
-Drawing drawing_of(int left, int top, int columns, int rows) {
+GameDrawing drawing_of(int left, int top, int columns, int rows) {
     std::vector<int> tiles;
     for (int at = 0; at < columns * rows; at++) tiles.push_back((top + at / columns) * Sheet::kColumns + left + at % columns);
     return drawing_of(std::move(tiles), columns);
@@ -82,21 +77,37 @@ void Plot::build(bool fine, Built& to, bool snows) const {
     take_faces(props, to, [](int, const Corner*) { return true; });
 }
 
-Drawing Plot::drawing() const {
-    std::vector<int> tiles;
+GameDrawing Plot::drawing() const {
+    std::vector<int> tiles, over;
     for (int row = 0; row < rows_; row++) {
         for (int column = 0; column < columns_; column++) {
-            int tile = 0;
+            int lowest = 0, highest = 0;
             for (int plane = 0; plane < Props::kPlanes; plane++) {
                 const PropCell& cell = cells_[static_cast<size_t>((plane * all_rows() + row + kEdge) * all_columns() + column + kEdge)];
-                if (!cell.tile) continue;
-                tile = cell.tile | (cell.prop.mirrored ? static_cast<int>(kTileMirrored) : 0);
-                if (cell.decor) tile = cell.decor;
+                for (const int tile : {cell.tile | (cell.prop.mirrored ? static_cast<int>(kTileMirrored) : 0), static_cast<int>(cell.decor)}) {
+                    if (tile & static_cast<int>(kTileNumber)) (lowest ? highest : lowest) = tile;
+                }
             }
-            tiles.push_back(tile);
+            tiles.push_back(lowest);
+            over.push_back(highest);
         }
     }
-    return drawing_of(std::move(tiles), columns_);
+    GameDrawing drawing = drawing_of(std::move(tiles), columns_);
+    if (std::any_of(over.begin(), over.end(), [](int tile) { return tile != 0; })) drawing.over = std::move(over);
+    return drawing;
+}
+
+void add_land(Bodies& to, const std::string& key, const std::string& state, const std::shared_ptr<Plot>& land, bool snows) {
+    Body body;
+    body.key = key;
+    body.state = state;
+    body.drawing = land->drawing();
+    body.build = [land](bool fine, Built& built) { land->build(fine, built); };
+    to.push_back(body);
+    if (!snows) return;
+    body.state = state.empty() ? "in winter" : state + ", in winter";
+    body.build = [land](bool fine, Built& built) { land->build(fine, built, true); };
+    to.push_back(std::move(body));
 }
 
 void build_whole(const Body& body, bool fine, Built& to) {
@@ -109,6 +120,7 @@ std::vector<Body> all_bodies() {
     Bodies all;
     add_furniture(all);
     add_things(all);
+    add_meals(all);
     add_hangings(all);
     add_chambers(all);
     add_stonework(all);

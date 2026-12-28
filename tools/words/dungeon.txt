@@ -1,0 +1,234 @@
+# What is said in the dungeons, and what is written there
+
+note dungeon What people and things in the dungeons say. A message has three lines of about 30 letters on a page, longer texts have more pages
+note dungeon.prisoner Somebody in a prison cell, who says one of these sentences after the other
+note dungeon.fortune A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+note dungeon.games Quotations from old video games, said by a prisoner: Zelda II, Star Wars, Zero Wing, The Oregon Trail, Super Mario Bros., Castlevania
+note dungeon.bandits The two burglars from the film "Home Alone". Harry speaks first
+note dungeon.pezo Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+note dungeon.grave On gravestones in the catacombs
+note dungeon.stranger A strange man who buys Link's hearts or his magic
+note dungeon.explorer The body of an explorer, which Link can search
+note dungeon.hungry_man A man who asks for food
+note dungeon.charger A machine that fills magic rods
+note dungeon.kinstone Two halves of a stone that fit together, as in The Minish Cap
+note dungeon.agahnim The wizard Agahnim, the last enemy
+note dungeon.sign On a sign
+
+== scripts/__Prisoners.gml
+--
+dungeon.prisoner.dead.she #all "...\\\\\\Looks like she's dead..." => "...\n\nLooks like she's dead..."
+dungeon.prisoner.dead.he "...\\\\\\Looks like he's dead..." => "...\n\nLooks like he's dead..."
+dungeon.prisoner.mother.1 "I have 13 sons at home, I hope they are ok."
+dungeon.prisoner.mother.2 "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+dungeon.fortune.says.1 "The older you get, the better you were."
+dungeon.fortune.says.2 "Some days you are the pigeon, some days you are the statue. Today, bring an umbrella."
+dungeon.fortune.says.3 "A wise person never tries to get even. A wise person gets odder."
+dungeon.fortune.says.4 "Catch on fire with enthusiasm and people will come for miles to watch you burn."
+dungeon.fortune.says.5 "To truly find yourself you should play hide and seek alone."
+dungeon.fortune.says.6 "Two days from now, tomorrow will be yesterday."
+dungeon.fortune.says.7 "You will soon have an out-of-money experience."
+dungeon.fortune.says.8 "When working towards the solution of a problem, it always helps if you know the answer."
+dungeon.fortune.says.9 "Your inferiority complex is not good enough. Try harder."
+dungeon.fortune.says.10 "You are cleverly disguised as a responsible adult."
+dungeon.fortune.says.11 "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+dungeon.fortune.says.12 "I see money in your future...it is not yours though."
+dungeon.fortune.says.13 "Hard work pays off in the future. Laziness pays off now."
+dungeon.fortune.says.14 "If at first you don’t succeed, skydiving is not for you."
+dungeon.fortune.says.15 "If you think nobody cares you are alive, try missing a couple of car payments."
+dungeon.fortune.says.16 "The early bird gets the worm but the second mouse gets the cheese."
+dungeon.fortune.says.17 "He who laughs at himself never runs out of things to laugh at."
+dungeon.fortune.says.18 "The easiest way to find a lost object is to buy a replacement."
+dungeon.fortune.says.19 "The wise man is the one that makes you think he is dumb."
+dungeon.prisoner.bottle.1 "I used to live under a bridge."
+dungeon.prisoner.bottle.2 "Hey, I remember you, didn't I give you a bottle once?"
+dungeon.prisoner.bottle.3 "Ya, that was my old pee bottle, I hope you were able to make use of it."
+note dungeon.prisoner.bottle The man who lived under the bridge in A Link to the Past and gave Link a bottle there
+dungeon.prisoner.lawyer.1 "Are you my lawyer? They said they would send for him. I don't think they will."
+dungeon.prisoner.lawyer.2 "I've been wrongfully accused. The justice system is corrupt in Hyrule."
+dungeon.prisoner.hungry.1 "They don't feed us enough here."
+dungeon.prisoner.hungry.2 "I'm craving burgers and fries."
+dungeon.prisoner.hungry.3 "I could use a glass of Lon-Lon milk."
+dungeon.prisoner.witch.1 "They locked me up because they think I'm a witch. How absurd!"
+dungeon.prisoner.witch.2 "Just because I have a black cat and I eat toad stew doesn't mean I'm a witch."
+dungeon.prisoner.witch.3 "Ok, I also own a magical broom, so I can see why they might think that."
+dungeon.prisoner.witch.4 "Ok fine, I'm a witch."
+dungeon.prisoner.warranty "Hi, I've been trying to reach you about your car's extended warranty."
+note dungeon.prisoner.warranty A call centre, as everybody gets such calls
+dungeon.prisoner.thief.1 "What are you looking at?!"
+dungeon.prisoner.thief.2 "Beat it kid!"
+dungeon.prisoner.thief.3 "If these bars weren't here, I would sooo bump into you, causing your possessions to fly all over. Then I would take them."
+note dungeon.prisoner.thief The pickpocket from A Link to the Past, who bumps into Link so that his things fall on the ground
+dungeon.games.1 "I am Error."
+dungeon.games.2 "Don't look into the death star, or you will die!"
+dungeon.games.3 "All your base are belong to us!"
+dungeon.games.4 "You have dysentery."
+dungeon.games.5 "Our princess is in another castle."
+dungeon.games.6 "What is a man? A miserable little pile of secrets."
+dungeon.prisoner.justin.1 "Hi, I'm Justin, the game's creator. Nintendo put me in jail because they don't like people making games using their assets."
+dungeon.prisoner.justin.2 "I hid many secrets in the rebel village. I hope you will find them all."
+dungeon.prisoner.justin.3 "It’s dangerous to go alone, take this!"
+note dungeon.prisoner.justin Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
+dungeon.bandits.1 "Marv, you did it again didn't you?\\You left the water running.\\What's wrong with you, I told you\\not to do it!\\\\\\(Marv) Harry, it's our calling card!\\All the great ones leave their\\mark. We're the wet bandits!\\(Harry) You're sick, Marv." => "Marv, you did it again didn't you?\nYou left the water running.\nWhat's wrong with you, I told you not to do it!\n\n(Marv) Harry, it's our calling card!\nAll the great ones leave their mark. We're the wet bandits!\n\n(Harry) You're sick, Marv."
+dungeon.bandits.2 "What are you staring at, kid? I'll snap off your cojones and boil them in motor oil!"
+dungeon.bandits.3 "Yeah kid, I'm gonna smash your face with an iron, and shove a nail through your foot!"
+dungeon.pezo.asks "Hello young lad, my name is Pezo, could I ask you for a favor?"
+dungeon.pezo.refused "Ok, thanks anyways, goodbye my friend."
+dungeon.pezo.tells "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a letter to her?"
+dungeon.pezo.gives "Thank you! Here is the letter. You will find the rebel village through the catacombs and below the sewers. Stay safe and farewell!"
+dungeon.pezo.waits "Please deliver my letter to my friend. You will find her in the rebel village. Thank you."
+dungeon.fortune.one "Only 1 fortune allowed, good luck to you."
+
+== objects/oPrisoner/Create_0.gml
+<<<
+"Here is your fortune: " + global.Dialogue_Prisoner[Prisoner.FortuneTeller][_FortuneIndex]
+===
+Say("system.form.then", {first: Say("dungeon.fortune.here"), second: global.Dialogue_Prisoner[Prisoner.FortuneTeller][_FortuneIndex]})
+>>>
+dungeon.fortune.here + "Here is your fortune:"
+note dungeon.fortune.here Before one of the sayings
+
+== scripts/__Sign.gml
+--
+dungeon.grave.1 "My body below, rests cold and still, and some day too, yours surely will."
+dungeon.grave.2 "Death is a debt to nature due,\\which I have paid...\\and now must you!" => "Death is a debt to nature due,\nwhich I have paid...\nand now must you!"
+dungeon.grave.3 "Weep not for me, for soon I will be back for thee."
+dungeon.grave.4 "If this stone you stop to read, the corpse below on you will feed."
+dungeon.grave.5 "As you are, I once was. As I am, you will be."
+dungeon.grave.6 "^I'm watching you." => "I'm watching you."
+dungeon.grave.7 "^I see dead people." => "I see dead people."
+dungeon.grave.8 "^I know what you did." => "I know what you did."
+
+== scripts/__Kinstones.gml
+--
+dungeon.kinstone.sign "Bring me the other half of this kinstone piece and I shall grant you a reward."
+
+== objects/oItem_Kinstone_Main/Create_0.gml
+--
+dungeon.kinstone.match "Match found! Fuse kinstone?"
+dungeon.kinstone.no_match "No matching kinstones found."
+
+== scripts/__Rods.gml
+--
+dungeon.charger.sign "Place a rod into the slot to charge it from your magic meter."
+
+== objects/oRodCharger/Step_0.gml
+--
+dungeon.charger.full "Maximum charge reached!"
+dungeon.charger.no_magic "Not enough magic to add a charge!"
+
+== scripts/__Dungeon_Draw_SpecialObjs_Forced.gml
+-- Dungeon_DrawSpecialObjs_Forced
+<<<
+"-Zora's Gem Pond-^Throw in 2 gems to receive an item. No refunds!"
+===
+Say("dungeon.sign.gem_pond")
+>>>
+<<<
+"-Wishing Pond-^Throw in a wishing stone and make a wish."
+===
+Say("dungeon.sign.wish_pond")
+>>>
+dungeon.sign.gem_pond + "-Zora's Gem Pond-^Throw in 2 gems to receive an item. No refunds!"
+dungeon.sign.wish_pond + "-Wishing Pond-^Throw in a wishing stone and make a wish."
+
+== objects/oDeadGuy/Create_0.gml
+--
+dungeon.explorer.search "Looks like a dead explorer! Search his body for loot?"
+dungeon.explorer.nothing "Nothing was found."
+
+== objects/oDeadGuy/Step_0.gml
+--
+dungeon.explorer.nothing "Nothing was found."
+
+== objects/oFairy_Health/Create_0.gml
+--
+dungeon.fairy.heals "I will soothe your wounds and comfort your weariness...Close your eyes and relax..."
+note dungeon.fairy A fairy in a fountain
+
+== objects/oFairy_Queen/Alarm_0.gml
+--
+dungeon.fairy_queen.wish "I wish for some new items."
+note dungeon.fairy_queen.wish Link's wish, when he has thrown the wishing stone into the pond
+
+== objects/oFairy_Queen/Alarm_2.gml
+--
+dungeon.fairy_queen.grants "Young traveller, you have risked\\your life to bring me that stone,\\your wish is now granted.\\May these help you along your\\path." => "Young traveller, you have risked your life to bring me that stone, your wish is now granted.\nMay these help you along your path."
+note dungeon.fairy_queen.grants The great fairy, before she gives two things to Link
+
+== objects/oZora/Alarm_3.gml
+--
+dungeon.zora.thanks "Thank you for the gems.\\Here's an item." => "Thank you for the gems.\nHere's an item."
+note dungeon.zora A Zora, to whom Link has thrown two gems into the pond
+
+== objects/oBoss_Aghanim/Create_0.gml
+--
+dungeon.agahnim.greets "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
+dungeon.agahnim.fights "Now, prepare to meet your demise!"
+
+== objects/oBoss_Aghanim/Alarm_4.gml
+--
+dungeon.agahnim.beaten "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
+
+== objects/oBoss_Armos_C/Step_1.gml
+--
+dungeon.wrong "Something went wrong, report bug to dev: code 1"
+note dungeon.wrong Should never be seen
+
+== objects/oHeartGuy/Create_0.gml
+--
+dungeon.stranger.hearts "Hi, I'm feeling weak, can you\\spare me 3/4 of your health?\\I'll give you all of my rupees\\in exchange." => "Hi, I'm feeling weak, can you\nspare me 3/4 of your health?\nI'll give you all of my rupees\nin exchange."
+dungeon.stranger.hearts.short "Hi, I'm looking to buy health from someone. Looks like you don't have enough to spare. Come back when you have more."
+dungeon.stranger.magic "Hi, I'm feeling weak, can you\\spare me all of your magic?\\I'll give you all of my rupees\\in exchange." => "Hi, I'm feeling weak, can you\nspare me all of your magic?\nI'll give you all of my rupees\nin exchange."
+dungeon.stranger.magic.short "Hi, I'm looking to buy magic from someone. Looks like you don't have enough to spare. Come back when you have more."
+dungeon.stranger.thanks "Haha, thanks sucker!"
+dungeon.stranger.refused "Fine, beat it kid"
+
+== objects/oHungryGuy/Create_0.gml
+--
+dungeon.hungry_man.asks "I'm very hungry and weak, will you spare me some of your food?"
+dungeon.hungry_man.waits "I'm very hungry and weak. Please bring me some food if you find any."
+dungeon.hungry_man.thanks "Thank you kind traveller! Here is some money."
+dungeon.hungry_man.refused "Very well, hopefully I will survive the night."
+dungeon.hungry_man.full "I am full now, thank you for your generosity."
+
+== objects/oIntro/Create_0.gml
+--
+dungeon.no_bombs "What!? You ran out of bombs? Your one job was to get into the castle using all these free bombs. If you couldn't figure that out, how will you defeat Agahnim? Well I guess you're stuck now, start a new game and try again Einstein."
+note dungeon.no_bombs Before the castle, if there is no bomb left to open its wall
+
+# --- Things
+
+== objects/oLink/Alarm_8.gml
+--
+play.curse.done "Task completed!\\You are now uncursed." => "Task completed!\nYou are now uncursed."
+
+== scripts/__Items.gml
+-- Item_Consume
+play.curse.antidote "Oof, tastes awful! You are now uncursed!"
+note play.curse.antidote Link has drunk the antidote
+
+== scripts/__Treasures.gml
+-- Treasure_Open
+play.do.empty "Nothing inside"
+-- TreasureLarge_Open
+play.do.empty "Nothing inside"
+note play.do.empty In a chest
+
+== scripts/__Link.gml
+-- CheckDoors
+play.swordless "Swordless quest enabled! No swords will be generated during the game. Good Luck!"
+note play.swordless When Link goes into the castle without having taken the sword
+-- Interact
+play.save "Take a break and save?"
+note play.save At a tent between two dungeons. Answers: Yes and No
+<<<
+MsgBox("\\Out of Order",,,,,true);
+===
+MsgBox(Say("play.machine.broken"),,,,,true);
+>>>
+play.machine.broken + "Out of Order"
+note play.machine.broken A sign on a vending machine
+-- CheckSpecialItems
+play.wrong_way "Where are you going? The action is the other way!"
+note play.wrong_way When Link wants to leave the castle again right at the beginning

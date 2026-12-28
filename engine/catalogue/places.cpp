@@ -3,16 +3,17 @@
 #include <utility>
 
 #include "catalogue/gather.h"
+#include "view/all_around.h"
 
 namespace beyond {
 
 namespace {
 
-Props with(std::vector<PropCell> cells, int columns, int rows, bool snows, bool evening, bool is_square, bool fine) {
+Props with(std::vector<PropCell> cells, int columns, int rows, bool snows, bool evening, bool is_square, bool fine, const Season& season = {}) {
     Props props;
     props.width = columns, props.height = rows;
     props.cells = std::move(cells);
-    props.snows = snows, props.evening = evening, props.pole.there = is_square;
+    props.snows = snows, props.evening = evening, props.pole.there = is_square, props.season = season;
     PropBuilder builder(props, fine);
     while (builder.step()) {}
     builder.finish();
@@ -56,12 +57,19 @@ void add_rampart(Bodies& to) {
     }
 }
 
+constexpr int kSquare = 60;  // tiles. Snowman, lanterns and raked leaves have their places in the room of the square.
+
+// The heap and the snowman share a ledge. From above the game draws its top at floor height.
+void take_ledge(const Props& square, Built& built) {
+    built.ground.at.z = AllAround::is_on() ? kWallHeight : 0;
+    take_faces(square, built, [](int, const Corner*) { return true; });
+}
+
 void add_winter(Bodies& to) {
-    constexpr int kSquare = 60;  // tiles. Snowman and lanterns have their places in the room of the square
     const auto square = [](bool evening, bool fine) { return with(std::vector<PropCell>(static_cast<size_t>(kSquare * kSquare * Props::kPlanes)), kSquare, kSquare, true, evening, true, fine); };
     Body snowman;
     snowman.key = "snowman";
-    snowman.build = [square](bool fine, Built& built) { take_faces(square(false, fine), built, [](int, const Corner*) { return true; }); };
+    snowman.build = [square](bool fine, Built& built) { take_ledge(square(false, fine), built); };
     to.push_back(std::move(snowman));
     Body lanterns;
     lanterns.key = "lanterns";
@@ -75,11 +83,22 @@ void add_winter(Bodies& to) {
     to.push_back(std::move(lanterns));
 }
 
+void add_autumn(Bodies& to) {
+    Body heap;
+    heap.key = "raked leaves";
+    heap.build = [](bool fine, Built& built) {
+        const std::vector<PropCell> cells(static_cast<size_t>(kSquare * kSquare * Props::kPlanes));
+        take_ledge(with(cells, kSquare, kSquare, false, false, true, fine, {Season::kAutumn, 0.5f}), built);
+    };
+    to.push_back(std::move(heap));
+}
+
 }  // namespace
 
 void add_places(Bodies& to) {
     add_rampart(to);
     add_winter(to);
+    add_autumn(to);
 }
 
 }  // namespace beyond

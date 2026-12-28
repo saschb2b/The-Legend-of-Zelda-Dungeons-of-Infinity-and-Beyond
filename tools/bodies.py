@@ -10,13 +10,14 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import body_faults
 import body_places
 import body_rooms
 import body_twins
-from shared import BUILD, ROOT, Problem, fingerprint, free_place, git, lock, needs, note_down, original, say, slot
+from shared import BUILD, ROOT, Problem, fingerprint, free_place, git, lock, mark_of, needs, note_down, original, say, slot
 
 OUT = BUILD / 'bodies'
 NOTES = BUILD / 'bodies-notes'  # no tool makes it, so it is not among what can be thrown away
@@ -25,8 +26,12 @@ where it stands and how often, and what a machine finds wrong with it. WORDS are
 listed here, too, and shown from all sides on build/bodies/found.png. Without WORDS all of them are on one picture as well, build/bodies/all.png."""
 AREAS = ('everywhere', 'forest', 'castle', 'basement', 'prison', 'catacombs', 'sewers', 'village', 'lanmola', 'ruins', 'temple', 'mines', 'moldorm', 'fortress', 'last-floor', 'arcade', 'winter')
 FEW = 10  # so many states fit in their full size on a sheet
-OF_GAME = 8  # which picture of a strip is what the game's camera sees
+# Which pictures of a strip are what the game's camera sees, the body from the side, the same of what the game draws, and from behind Link, and how many it has
+OF_GAME, FROM_SIDE, SIDE_DRAWN, BEHIND_LINK, SIGHTS = 8, 10, 11, 12, 13
+WIDE = 1560  # of a sheet: whoever looks at a larger one gets it smaller
 AT_ONCE = 6  # so many files are compiled without a place in the line of the builds
+UNKNOWN = 3  # what the program gives back if a body is not known
+STAYS = 6 * 3600  # so many seconds the pictures of an older page stay, because somebody may still have it open
 # What the pictures depend on besides the bodies themselves
 DRAWS = ('engine/catalogue/portraits.*', 'engine/catalogue/judge.*', 'engine/catalogue/sources.*', 'engine/catalogue/program')
 
@@ -38,8 +43,9 @@ def make_program(tree, now, jobs=5):
     from the cache: no path in it names the checkout. If a few files are left, that does not wait behind whole builds."""
     out = tree / 'build/bodies'
     folder, notes, log = out / 'program', out / 'built.txt', out / 'build.txt'
-    if notes.exists() and notes.read_text() == now and (folder / 'bodies').exists():
-        return folder / 'bodies'
+    program = folder / 'bodies'
+    if notes.exists() and notes.read_text() == f'{now} {mark_of(program)}':
+        return program
     from scene import forget_blind
     cache = ['-DCMAKE_CXX_COMPILER_LAUNCHER=ccache'] if shutil.which('ccache') else []
     settings = dict(os.environ, CCACHE_BASEDIR=str(tree), CCACHE_NOHASHDIR='1')
@@ -67,41 +73,60 @@ def make_program(tree, now, jobs=5):
     if not done:
         wrong = [line for line in log.read_text(errors='replace').splitlines() if re.search('error|undefined reference', line, re.I)]
         raise Problem('\n'.join([f'The build failed, see {log}', *wrong[:20]]))
-    notes.write_text(now)
-    return folder / 'bodies'
+    notes.write_text(f'{now} {mark_of(program)}')
+    if tree != ROOT:  # An older state never changes, so nobody compiles it again: 90 MB.
+        shutil.rmtree(folder / 'CMakeFiles', ignore_errors=True)
+        for part in folder.glob('*.a'):
+            part.unlink()
+    return program
 
 
 def make_pack(tree, now):
     """Our additions to the game. Some drawings are there. The one of build/stage belongs to the game that somebody may be playing."""
     stage, notes = tree / 'build/bodies/stage', tree / 'build/bodies/packed.txt'
-    if notes.exists() and notes.read_text() == now and (stage / 'beyond.pack').exists():
-        return stage / 'beyond.pack'
+    pack = stage / 'beyond.pack'
+    if notes.exists() and notes.read_text() == f'{now} {mark_of(pack)}':
+        return pack
     done = subprocess.run([sys.executable, '-B', str(tree / 'engine/tools/stage.py'), str(tree / 'game'), str(stage), '--original', str(original() / 'game.droid')], capture_output=True, text=True)
     if done.returncode:
         raise Problem(f'The additions cannot be packed: {(done.stdout + done.stderr).strip()[-2000:]}')
-    notes.write_text(now)
-    return stage / 'beyond.pack'
+    notes.write_text(f'{now} {mark_of(pack)}')
+    return pack
+
+
+def state_of(tree):
+    """What the answers of its program depend on"""
+    return [fingerprint(('engine', ':!engine/tests', ':!engine/app', ':!engine/library', ':!engine/tools', ':!*.md'), tree), fingerprint(('game',), tree), fingerprint(DRAWS)]
+
+
+def run(tree, to, *more):
+    """Asks the program of a checkout, once it is up to date. What it says goes to this file, and what it draws beside that. Gives back what that depends on."""
+    needs('cmake', 'ninja', 'c++', why='The page of all bodies')
+    out = tree / 'build/bodies'
+    for folder in (out, to.parent):
+        folder.mkdir(parents=True, exist_ok=True)
+    with lock('bodies', folder=out):
+        built, packed, draws = now = state_of(tree)
+        call = make_program(tree, built), original() / 'game.droid', make_pack(tree, packed), to.parent, to, draws, *more
+        done = subprocess.run(['nice', '-n', '5', *map(str, call)], capture_output=True, text=True)
+    if done.returncode:
+        raise Problem(done.stderr.strip() if done.returncode == UNKNOWN else f'The program behind the page failed ({done.returncode}): {done.stderr.strip()[-2000:]}')
+    return now
+
+
+def listed(tree=ROOT, to=OUT / 'bodies.json'):
+    """What the program of a checkout says of all bodies. It draws what is not drawn yet. If nothing has changed, what it said the last time is still right,
+    unless another commit with the same bodies has said it: then this one still has no program, and that knows the names of the functions."""
+    notes = to.with_suffix('.txt')
+    if not (notes.exists() and notes.read_text() == ' '.join(state_of(tree)) and are_drawn(to) and (tree / 'build/bodies/program/bodies').exists()):
+        notes.write_text(' '.join(run(tree, to)))
+    return json.loads(to.read_text())
 
 
 def ask(tree=ROOT, name='bodies'):
-    """What the program of a checkout says of all bodies. It draws what is not drawn yet. If nothing has changed, what it said the last time is still right.
-    Then the names of the functions that have built them."""
-    needs('cmake', 'ninja', 'c++', 'addr2line', why='The page of all bodies')
-    out, told, notes = tree / 'build/bodies', OUT / f'{name}.json', OUT / f'{name}.txt'
-
-    def state():
-        return fingerprint(('engine', ':!engine/tests', ':!engine/app', ':!engine/library', ':!engine/tools', ':!*.md'), tree), fingerprint(('game',), tree), fingerprint(DRAWS)
-    if not (notes.exists() and notes.read_text() == ' '.join(state()) and are_drawn(told)):
-        for folder in (out, OUT):
-            folder.mkdir(parents=True, exist_ok=True)
-        with lock('bodies', folder=out):
-            built, packed, draws = state()  # it may have changed while this has waited
-            call = make_program(tree, built), original() / 'game.droid', make_pack(tree, packed), OUT, told, draws
-            done = subprocess.run(['nice', '-n', '5', *map(str, call)], capture_output=True, text=True)
-        if done.returncode:
-            raise Problem(f'The program behind the page failed ({done.returncode}): {done.stderr.strip()[-2000:]}')
-        notes.write_text(f'{built} {packed} {draws}')
-    program, told = out / 'program/bodies', json.loads(told.read_text())
+    """The same with the names of the functions that have built them"""
+    needs('addr2line', why='The page of all bodies')
+    told, program = listed(tree, OUT / f'{name}.json'), tree / 'build/bodies/program/bodies'
     told['functions'] = name_functions(program, told['bodies'], tree)
     told['twins'], told['copies'] = body_twins.twins(told['functions'], tree), body_twins.copies(tree)
     boxes, users = of_boxes(told['functions'], tree), collections.defaultdict(set)
@@ -117,10 +142,11 @@ def are_drawn(told):
     """Whether all pictures and shapes that the program has told of are there"""
     if not told.exists():
         return False
-    told, there = json.loads(told.read_text()), {path.name for folder in ('pictures', 'shapes', 'drawings') for path in (OUT / folder).glob('*')}
+    there = {path.name for folder in ('pictures', 'shapes', 'drawings') for path in (told.parent / folder).glob('*')}
+    told = json.loads(told.read_text())
     needed = {f'{told["paints"]}.png'}
     for body in told['bodies']:
-        needed |= {f'{body[name]}{end}' for name, end in (('look', '.png'), ('look', '-low.png'), ('shape', '.js'), ('low', '.js')) if name in body}
+        needed |= {f'{body[name]}{end}' for name, end in (('look', '.png'), ('look', '-low.png'), ('shape', '.js'), ('low', '.js')) if name in body} | {f'{name}.js' for name in body.get('drawn', ())}
     return needed <= there
 
 
@@ -285,8 +311,12 @@ def make_page(told, again=False, take=lambda kind: False, looks=()):
 def write_page(told, counts, best, seeds=body_places.SEEDS):
     notes = NOTES / 'notes.json'  # what somebody has written of them: {name: {"today": …, "around": …, "notes": […], "films": […]}}
     notes, seen, kinds = json.loads(notes.read_text()) if notes.exists() else {}, body_rooms.known(), []
-    for name, states in by_name(told['bodies']):
-        kind = {'name': name, 'states': states, 'floors': counts.get(name, {}), 'at': best.get(name), 'endless': bool(body_places.ENDLESS.match(states[0]['key'])), **notes.get(name, {})}
+    from body_work import slopes  # which asks this file
+    groups = by_name(told['bodies'])
+    may = slopes([name for name, _ in groups])
+    for name, states in groups:
+        kind = {'name': name, 'states': states, 'floors': counts.get(name, {}), 'at': best.get(name), 'endless': bool(body_places.ENDLESS.match(states[0]['key'])), **notes.get(name, {}),
+                **({'slopes': may[name]} if name in may else {})}
         kinds.append(kind | body_rooms.of(kind, seen))
     save_page('index', 'data', told, {'kinds': kinds, 'seeds': seeds, 'days': body_places.DAYS, 'tent': body_places.TENT})
     return kinds
@@ -307,7 +337,7 @@ def by_name(bodies):
 def save_page(page, data, told, more):
     matters = re.findall(r'\bk([A-Z]\w*)', re.search(r'enum Kind[^{]*\{(.*?)\}', (ROOT / 'engine/view/matter.h').read_text(), re.S)[1])
     paints = OUT / f'drawings/{told["paints"]}.png'
-    whole = {**{name: told[name] for name in ('functions', 'twins', 'copies', 'lines', 'surfaces', 'plants', 'shapes', 'rules')}, 'areas': AREAS, 'matters': matters, 'paints': data_url(paints), 'seeds': (), **more}
+    whole = {**{name: told[name] for name in ('functions', 'twins', 'copies', 'lines', 'surfaces', 'plants', 'shapes', 'rules', 'limits')}, 'shown': shown(), 'areas': AREAS, 'matters': matters, 'paints': data_url(paints), 'seeds': (), **more}
     note_down(OUT / f'{data}.js', 'const DATA=' + json.dumps(whole, separators=(',', ':')) + '\n')
     note_down(OUT / f'{page}.html', (ROOT / 'tools/bodies.html').read_text().replace('src="data.js"', f'src="{data}.js"'))
 
@@ -316,27 +346,43 @@ def data_url(path):
     return 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode()
 
 
+def shown():
+    """What the page says of itself at its top, so that nobody takes an old one for a new one: when it was made, and the newest state in it of the branch that this one
+    follows (fresh.py)"""
+    branch = git('branch', '--show-current')
+    follows = branch and git('config', f'branch.{branch}.follows'), git('config', 'beyond.common'), 'origin/main', 'main'
+    names = [name for name in follows if name and git('rev-parse', '--verify', '--quiet', name)]
+    commit = git('merge-base', 'HEAD', names[0]) if names else ''
+    said = {'made': int(time.time()), 'own': len(set(git('diff', '--name-only', commit or 'HEAD', '--', 'engine/view', 'game').splitlines()))}
+    return said | ({'branch': names[0], 'commit': commit[:9], 'at': int(git('show', '-s', '--format=%ct', commit))} if commit else {})
+
+
 def forget():
-    """Pictures and shapes that no body has any more go, and with them the page of another comparison. If somebody draws new ones just now, they do that."""
+    """Pictures and shapes that no page of the last hours has shown go, because one may still be open, and with them the page of another comparison. If somebody
+    draws new ones just now, they do that."""
     if not (free := free_place([OUT / 'bodies1'])):
         return
     with free:
         told = json.loads((OUT / 'bodies.json').read_text())
-        used = {told['paints']} | {body.get(part) for body in told['bodies'] for part in ('look', 'shape', 'low', 'picture')}
+        used = {told['paints']} | {body.get(part) for body in told['bodies'] for part in ('look', 'shape', 'low', 'picture')} | {name for body in told['bodies'] for name in body.get('drawn', ())}
         for name in ('changed.html', 'changed.js', 'before.json', 'before.txt'):
             (OUT / name).unlink(missing_ok=True)
         for folder in ('pictures', 'shapes', 'drawings'):
             for path in (OUT / folder).iterdir():
-                if path.stem.removesuffix('-low') not in used:
+                if path.stem.removesuffix('-low') in used:
+                    os.utime(path)
+                elif time.time() - path.stat().st_mtime > STAYS:
                     path.unlink()
 
 
-def make_sheets(cells, columns=1):
-    """Strips of pictures, each below its line, for whoever cannot turn the page. In two columns they have half their size. Gives back the files."""
+def make_sheets(cells, columns=1, which=range(SIGHTS)):
+    """Strips, or only some of their pictures, each below its line, for whoever cannot turn the page. In two columns they have half their size. Gives back the
+    files."""
     from PIL import Image, ImageDraw
     for old in OUT.glob('found*.png'):
         old.unlink()
-    wide, high, made = 1440 // columns, 144 // columns + 16, []
+    side, made = WIDE // columns // len(which), []
+    wide, high = side * len(which), side + 16
     many = 1700 // high * columns
     for first in range(0, len(cells), many):
         part = cells[first:first + many]
@@ -345,8 +391,11 @@ def make_sheets(cells, columns=1):
             cell = Image.new('RGB', (wide, high), (28, 29, 32))
             ImageDraw.Draw(cell).text((6, 2), line.replace('–', '-'), fill=(235, 235, 235))
             if state:
-                with Image.open(OUT / f'pictures/{state["look"]}.png') as strip:
-                    cell.paste(strip.convert('RGB').reduce(columns), (0, 16))
+                with Image.open(OUT / f'pictures/{state["look"]}.png') as file:
+                    strip, size = file.convert('RGB'), file.height
+                for across, one in enumerate(which):
+                    if one * size < strip.width:  # Older commits have fewer.
+                        cell.paste(strip.crop((one * size, 0, (one + 1) * size, size)).resize((side, side)), (across * side, 16))
             sheet.paste(cell, (at % columns * wide, at // columns * high))
         made.append(OUT / f'found{f"-{len(made) + 1}" * bool(made)}.png')
         sheet.save(made[-1])
@@ -412,7 +461,7 @@ def wrongs(kind, rules):
     """What a machine finds wrong with one of its states (engine/catalogue/judge.h)"""
     judged = [state['judged'] for state in kind['states'] if state['faces']]
     worst = [max(numbers) for numbers in zip(*judged)]
-    return [f'{wrong} ({number:.1f})' for number, (wrong, most) in zip(worst, rules) if number > most]
+    return [f'{wrong} ({number:.1f})' for number, (wrong, most, _) in zip(worst, rules) if number > most]
 
 
 def usual(kind):
@@ -439,12 +488,28 @@ def seen_on(kind):
 
 # --- What has changed -----------------------------------------------------------------------------------------------------
 
+def looks_alike(one, other):
+    """Whether two bodies do from all sides, near and far. An older library has fewer pictures of each, and drew what the game's camera sees in another order:
+    then only the others count."""
+    strips = [[OUT / f'pictures/{body["look"]}{end}.png' for body in (one, other)] for end in ('', '-low')]
+    if one.get('sights') == other.get('sights'):
+        return all(first.read_bytes() == second.read_bytes() for first, second in strips)
+    from PIL import Image, ImageChops
+    for files, of_game in zip(strips, (OF_GAME, 1)):
+        first, second = (Image.open(path).convert('RGB') for path in files)
+        side = first.height
+        for at in range(min(first.width, second.width) // side):
+            box = at * side, 0, (at + 1) * side, side
+            if at != of_game and ImageChops.difference(first.crop(box), second.crop(box)).getbbox():
+                return False
+    return True
+
+
 def differs(one, other):
     """Whether a body looks different from any side, or has another number of faces. Its corners may have moved so little that nobody sees it."""
     if one['look'] == other['look']:
         return False
-    return any(one[number] != other[number] for number in ('faces', 'simple', 'around') if number in one and number in other) or any(
-        len({(OUT / f'pictures/{body["look"]}{end}.png').read_bytes() for body in (one, other)}) == 2 for end in ('', '-low'))
+    return any(one[number] != other[number] for number in ('faces', 'simple', 'around') if number in one and number in other) or not looks_alike(one, other)
 
 
 def compare(base, asked):
@@ -477,14 +542,17 @@ def compare(base, asked):
 # --------------------------------------------------------------------------------------------------------------------------
 
 def bodies(given):
+    import body_work  # which asks this file
+    if (done := body_work.main(given)) is not None:
+        return done
     words = [word.lower() for word in given.words]
 
     def asked(kind, told):
         texts = [kind['name'], *(state['key'] for state in kind['states']), *(told['functions'][call[1]][part] for state in kind['states'] for call in state['calls'] for part in ('name', 'file'))]
         return all(any(word in text.lower() for text in texts) for word in words)
 
-    if given.mended:
-        return body_faults.mended()
+    if given.mended or given.renew:
+        return body_faults.mended(given.renew)
     if given.base:
         return compare(given.base, asked)
     if given.films and not words:

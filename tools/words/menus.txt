@@ -1,0 +1,517 @@
+# The main menu and what all pages have in common
+note menus The main menu, the pause menu, and what all pages have in common.
+note menus.hint The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+note menus.home The rows of the first page of the main menu.
+note menus.replace The question before a new adventure takes the place of the saved one.
+note menus.lost The question before the game is left while the last save could not be written.
+note menus.broken The page that says that a saved adventure cannot be opened.
+
+== scripts/NovaMenuUI.gml
+-- NovaHint_Select
+menus.hint.select "Select"
+-- NovaMenu_Hints
+menus.hint.back "Back"
+-- NovaMenu_Dialog
+options.restore.yes "Restore defaults"
+menus.hint.cancel "Cancel"
+
+== scripts/NovaMainMenu.gml
+-- NovaMenu_HomeRows
+<<<
+var rows = ["New adventure", "Change player", "Options"];
+    if (beyond_can_quit()) array_push(rows, "Quit game");
+    if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "Continue");
+===
+var rows = ["new", "player", "options"];
+    if (beyond_can_quit()) array_push(rows, "quit");
+    if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
+>>>
+
+-- NovaMenu_Confirm
+id "Continue" => "continue"
+id "New adventure" => "new"
+id "Change player" => "player"
+id "Options" => "options"
+id "Quit game" => "quit"
+
+-- NovaHome_DrawCard
+<<<
+"Level " + string(summary.level)
+===
+Say("menus.level", {number: summary.level})
+>>>
+menus.level + "Level {number}"
+menus.home.floor_start "Start of this floor"
+
+-- NovaMenu_DrawHome
+menus.hint.updates "Updates"
+menus.lost "Quit without saving?"
+menus.lost.detail "Your last save could not be written. It is lost when you quit now."
+menus.home.quit "Quit game"
+
+-- NovaHome_DrawRows
+<<<
+var goes_on = rows[i] == "Continue", told = goes_on ? "Floor " + string(summary.floor) : (rows[i] == "Change player" ? summary.name : "");
+===
+var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : (rows[i] == "player" ? summary.name : "");
+>>>
+<<<
+step - 3, rows[i], i == Focus, "", NovaUI_Fitting(rows[i], wide, 1.25));
+===
+step - 3, name, i == Focus, "", NovaUI_Fitting(name, wide, 1.25));
+>>>
+<<<
+function NovaHome_DrawRows(summary, fit) {
+===
+function NovaHome_RowName(row) {
+    switch (row) {
+        case "continue": return Say("menus.home.continue");
+        case "new": return Say("menus.home.new");
+        case "player": return Say("menus.home.player");
+        case "options": return Say("menus.options");
+        case "quit": return Say("menus.home.quit");
+    }
+}
+
+function NovaHome_DrawRows(summary, fit) {
+>>>
+menus.floor + "Floor {number}"
+menus.home.continue + "Continue"
+menus.home.new + "New adventure"
+menus.home.player + "Change player"
+menus.options + "Options"
+menus.home.quit + "Quit game"
+
+-- NovaMenu_DrawReplace
+menus.home.new "New adventure"
+menus.replace "Replace your saved adventure?"
+menus.replace.detail "Your player and records stay."
+menus.replace.answers.* ["Keep save", "Begin adventure"]
+<<<
+"Floor " + string(summary.floor) + "   " + NovaPlayTime(summary.time)
+===
+Say("menus.floor", {number: summary.floor}) + "   " + NovaPlayTime(summary.time)
+>>>
+
+-- NovaMenu_DrawSaveError
+menus.broken "Saved adventure"
+menus.broken.what "This adventure cannot go on."
+menus.broken.version "Another version of the game has saved it."
+menus.broken.missing "A part of what was saved is missing."
+menus.broken.kept "It is kept until you begin a new one."
+
+note menus.players The page with all players, and that of one of them.
+note menus.players.records The records of a player, each beside its number.
+note menus.time How long somebody has played, as short as it can be.
+note menus.setup The page on which a new adventure is put together.
+note menus.pause The pause menu.
+note menus.pause.rows Its rows.
+note menus.pause.help Below the picture of the hero stands what the row does.
+note menus.saved The page in a Save Tent, after the game has been saved, or could not be.
+note menus.saving In the corner, while the hero goes into the tent.
+note menus.over After the hero has fallen. "Game Over" stands above him in large letters.
+note menus.steam_pad Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+
+== scripts/NovaPlayers.gml
+-- NovaPlayers_DrawCard
+menus.players.new "+  New player"
+menus.players.no_adventure "No saved adventure"
+<<<
+right - 12, py + 40, "Level " + string(summary.level)
+===
+right - 12, py + 40, Say("menus.level", {number: summary.level})
+>>>
+-- NovaPlayers_Draw
+menus.players.who #all "Who is playing?"
+menus.hint.create "Create"
+menus.hint.edit "Edit"
+--
+menus.players.records.played "Adventures played"
+menus.players.records.won "Adventures won"
+menus.players.records.deaths "Deaths"
+menus.players.records.enemies "Enemies defeated"
+menus.players.records.rupees "Rupees collected"
+menus.players.records.treasures "Treasures opened"
+menus.players.records.best_time "Best time"
+-- NovaPlayer_DrawRun
+menus.players.no_adventure "No saved adventure"
+<<<
+"Floor " + string(summary.floor), 0.9, NovaQuiet, 1);
+===
+Say("menus.floor", {number: summary.floor}), 0.9, NovaQuiet, 1);
+>>>
+<<<
+"   Bosses " + string(summary.bosses) + bonus
+===
+"   " + Say("menus.players.bosses", {number: summary.bosses}) + bonus
+>>>
+menus.players.bosses + "Bosses {number}"
+<<<
+"   Level " + string(summary.level), 0.9, NovaGold);
+===
+"   " + Say("menus.level", {number: summary.level}), 0.9, NovaGold);
+>>>
+-- NovaPlayer_Draw
+menus.players "Players"
+menus.players.actions.* ["Play", "Rename", "Delete player"]
+<<<
+["Play as " + summary.name + ".", "Change this player's name.", "Erase this player with the saved adventure and all records."]
+===
+[Say("menus.players.help.play", {name: summary.name}), Say("menus.players.help.rename"), Say("menus.players.help.delete")]
+>>>
+menus.players.help.play + "Play as {name}."
+menus.players.help.rename + "Change this player's name."
+menus.players.help.delete + "Erase this player with the saved adventure and all records."
+<<<
+NovaMenu_Dialog("Delete " + summary.name + "?", summary.saved ? "The adventure on floor " + string(summary.floor) + " and all records are erased." : "All of this player's records are erased.", DialogFocus, "Delete player");
+===
+NovaMenu_Dialog(Say("menus.players.delete", {name: summary.name}), summary.saved ? Say("menus.players.delete.adventure", {number: summary.floor}) : Say("menus.players.delete.records"), DialogFocus, Say("menus.players.actions.3"));
+>>>
+menus.players.delete + "Delete {name}?"
+menus.players.delete.adventure + "The adventure on floor {number} and all records are erased."
+menus.players.delete.records + "All of this player's records are erased."
+-- NovaRename_Confirm
+menus.players.empty_name "Enter at least one letter."
+-- NovaRename_Draw
+menus.players "Players"
+menus.players.actions.2 "Rename"
+menus.players.save_name "Save name"
+
+== scripts/NovaSaves.gml
+-- NovaPlayTime
+<<<
+return string(minutes div 60) + "h " + string(minutes mod 60) + "m";
+    return string(max(minutes, time > 0 ? 1 : 0)) + "m";
+===
+return Say("menus.time.hours", {hours: minutes div 60, minutes: minutes mod 60});
+    return Say("menus.time.minutes", {minutes: max(minutes, time > 0 ? 1 : 0)});
+>>>
+menus.time.hours + "{hours}h {minutes}m"
+menus.time.minutes + "{minutes}m"
+
+== scripts/NovaSetup.gml
+-- NovaSetup_Help
+menus.setup.help.hero "Your hero's look for this adventure. Random picks another."
+menus.setup.help.challenges "Your own mix of challenges. Customize changes each one."
+menus.setup.help.replaces "Starts on floor 1. You confirm before your saved adventure is replaced."
+menus.setup.help.begins "Starts on floor 1."
+-- NovaSetup_DrawRows
+menus.setup.gear "Starting gear"
+menus.setup.challenges "Challenges"
+<<<
+"Level " + string(level), 0.95
+===
+Say("menus.level", {number: level}), 0.95
+>>>
+menus.setup.no_challenges "No extra challenges"
+-- NovaSetup_Draw
+menus.home.new "New adventure"
+menus.setup.begin "Begin adventure"
+menus.hint.random "Random"
+menus.hint.customize "Customize"
+menus.hint.begin "Begin"
+note menus.setup.help.hero "Random" is the word beside its button (menus.hint.random)
+note menus.setup.help.challenges "Customize" is the word beside its button (menus.hint.customize)
+-- NovaSetup_DrawChallenges
+menus.home.new "New adventure"
+menus.setup.challenges "Challenges"
+menus.setup.tabs.* ["Survival", "Dungeon", "Restrictions"]
+<<<
+"Level " + string(level), 0.85
+===
+Say("menus.level", {number: level}), 0.85
+>>>
+options.hint.defaults "Defaults"
+menus.setup.restore "Restore standard challenges?"
+menus.setup.restore.detail "Every challenge returns to Hero's Path."
+
+== scripts/NovaPause.gml
+--
+menus.pause.rows.* ["Resume", "Options", "Controls", "Start over", "Quit to title"]
+menus.home.quit "Quit game"
+-- NovaPause_Play
+id "Controls" => "controls"
+-- NovaPause_Help
+menus.pause.help.resume "Return to the adventure."
+menus.pause.help.options "Game, display, audio and control settings."
+<<<
+"Check or change your " + (input_profile_get() == "keyboard" ? "keys." : "buttons.")
+===
+input_profile_get() == "keyboard" ? Say("menus.pause.help.keys") : Say("menus.pause.help.buttons")
+>>>
+menus.pause.help.keys + "Check or change your keys."
+menus.pause.help.buttons + "Check or change your buttons."
+menus.pause.help.start_over "Begin again on floor 1 with the same hero, gear and challenges. This adventure ends."
+<<<
+"Close the game. " + NovaPause_WhatIsLost(true)
+===
+NovaWords_Then(Say("menus.pause.help.quit"), NovaPause_WhatIsLost(true))
+>>>
+menus.pause.help.quit + "Close the game."
+-- NovaPause_WhatIsLost
+menus.pause.no_tent "You have not reached a Save Tent yet, so this adventure is lost."
+<<<
+"Your last save could not be written. It is lost when you " + (quits ? "quit." : "close the game.")
+===
+quits ? Say("menus.pause.unwritten.quit") : Say("menus.pause.unwritten.title")
+>>>
+menus.pause.unwritten.quit + "Your last save could not be written. It is lost when you quit."
+menus.pause.unwritten.title + "Your last save could not be written. It is lost when you close the game."
+menus.pause.last_tent "Next time you continue from your last Save Tent. What came after it is lost."
+-- NovaPause_DrawQuestion
+<<<
+NovaMenu_Dialog("Start over?", (NovaPause_IsSaved() ? "This adventure ends, together with its save." : "This adventure ends.") + " You begin again on floor 1.", DialogFocus, "Start over");
+===
+NovaMenu_Dialog(Say("menus.pause.start_over"), NovaPause_IsSaved() ? Say("menus.pause.start_over.saved") : Say("menus.pause.start_over.detail"), DialogFocus, Say("menus.pause.rows.4"));
+>>>
+menus.pause.start_over + "Start over?"
+menus.pause.start_over.saved + "This adventure ends, together with its save. You begin again on floor 1."
+menus.pause.start_over.detail + "This adventure ends. You begin again on floor 1."
+menus.pause.to_title "Quit to title?"
+menus.pause.quit "Quit game?"
+menus.pause.quit.yes "Quit"
+-- NovaPause_DrawRun
+<<<
+"Floor " + string(floor_index), 0.85
+===
+Say("menus.floor", {number: floor_index}), 0.85
+>>>
+menus.pause.bosses "Bosses"
+menus.custom_challenges "Custom challenges"
+<<<
+"Level " + string(level), 0.9
+===
+Say("menus.level", {number: level}), 0.9
+>>>
+-- NovaPause_DrawLost
+menus.pause.controller_lost "Controller lost"
+-- NovaPause_Draw
+menus.paused "Paused"
+menus.hint.back "Back"
+menus.hint.resume "Resume"
+
+== scripts/NovaSaved.gml
+-- NovaSaved_Answers
+menus.saved.again.* ["Try again", "Keep playing", "Quit to title"]
+<<<
+["Keep playing", "Quit to title", "Quit game"] : ["Keep playing", "Quit to title"]
+===
+SayAll("menus.saved.answers") : [Say("menus.saved.answers.1"), Say("menus.saved.answers.2")]
+>>>
+menus.saved.answers.1 + "Keep playing"
+menus.saved.answers.2 + "Quit to title"
+menus.saved.answers.3 + "Quit game"
+-- NovaSaved_Draw
+menus.saved "Game saved"
+menus.saved.not "Not saved"
+menus.hint.resume "Resume"
+-- NovaSaved_DrawRun
+<<<
+"Floor " + string(Summary.floor)
+===
+Say("menus.floor", {number: Summary.floor})
+>>>
+menus.saved.if_you_die "If you die, this save is lost."
+-- NovaSaved_DrawTrouble
+menus.saved.full "The storage is full. Make some room and try again."
+menus.saved.unwritten "Your saves cannot be written."
+menus.saved.lost "Your adventure is lost when you close the game."
+-- NovaSaved_DrawSaving
+menus.saving #all "Saving"
+menus.saving.done "Saved"
+menus.saving.not "Not saved"
+
+== scripts/NovaOver.gml
+-- NovaOver_New
+menus.over.answers.* ["Start over", "Quit to title"]
+menus.home.quit "Quit game"
+-- NovaOver_Told
+<<<
+var minutes = max(1, floor(Time_PlayingTotal() / 60000000)), hours = minutes div 60, words = [];
+    if (hours > 0) array_push(words, string(hours) + (hours == 1 ? " hour" : " hours"));
+    if (minutes mod 60 > 0) array_push(words, string(minutes mod 60) + (minutes mod 60 == 1 ? " minute" : " minutes"));
+    return NovaFloor_Name(global.Level.Index) + ", " + string_join_ext(" ", words);
+===
+var minutes = max(1, floor(Time_PlayingTotal() / 60000000)), hours = minutes div 60, time = Say("menus.over.minutes", {count: minutes mod 60});
+    if (hours > 0) {
+        var whole = Say("menus.over.hours", {count: hours});
+        time = minutes mod 60 == 0 ? whole : Say("menus.over.time", {hours: whole, minutes: time});
+    }
+    return Say("menus.over.told", {place: NovaFloor_Name(global.Level.Index), time: time});
+>>>
+menus.over.minutes + "{count} minute" / "{count} minutes"
+menus.over.hours + "{count} hour" / "{count} hours"
+menus.over.time + "{hours} {minutes}"
+menus.over.told + "{place}, {time}"
+note menus.over.time Hours and minutes together: "1 hour 20 minutes".
+note menus.over.told Where the hero has fallen, and how long the adventure was.
+-- NovaOver_Draw
+menus.over "Game Over"
+-- NovaOver_DrawHint
+menus.hint.select "Select"
+
+== scripts/NovaPadHelp.gml
+<<<
+#macro NovaPadHelpName "Your Steam Controller"
+===
+#macro NovaPadHelpName Say("menus.steam_pad")
+>>>
+menus.steam_pad + "Your Steam Controller"
+-- NovaPadHelp_Text
+menus.steam_pad.cross "Only its cross works here. Start the game from Steam, then all its buttons do."
+menus.steam_pad.sleeps "Start the game from Steam, then all its buttons work. It may also help to hold its menu button."
+-- NovaPadHelp_Draw
+menus.steam_pad.added "Now in Steam"
+menus.steam_pad.added.detail "Steam takes the game into its library. Quit here, and start it there."
+menus.home.quit #all "Quit game"
+menus.steam_pad.stay "Stay here"
+menus.steam_pad.add "Add it to Steam"
+menus.steam_pad.go_on "Go on"
+
+# What a new adventure can be put together from
+note menus.gear What a new adventure begins with, on the page "New adventure".
+note menus.challenges What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+note menus.presets The challenges that belong together. The names are those of the harder second rounds of the series.
+
+== scripts/NovaChallenges.gml
+--
+menus.gear.none "None"
+menus.gear.none.help "Start with the standard gear."
+menus.gear.rupees "100 Rupees"
+menus.gear.rupees.help "Start with 100 rupees to spend in shops."
+menus.gear.slot "+1 Inventory slot"
+menus.gear.slot.help "Start with one more inventory slot."
+menus.gear.heart "+1 Heart"
+menus.gear.heart.help "Start with an extra heart container."
+menus.gear.shield "Wooden Shield"
+menus.gear.shield.help "Start with a Wooden Shield that blocks weak projectiles."
+menus.gear.rod "Rod of Stone"
+menus.gear.rod.help "Start with the Rod of Stone."
+menus.gear.orbs "10 Fire Orbs"
+menus.gear.orbs.help "Start with 10 Fire Orbs."
+menus.gear.antidote "Antidote"
+menus.gear.antidote.help "Start with an Antidote."
+menus.challenges.start_hearts "Start hearts"
+menus.challenges.start_hearts.help "Hearts at the start. Standard: 4."
+menus.challenges.max_hearts "Max hearts"
+menus.challenges.max_hearts.help "The most heart containers you can hold. Standard: 16."
+menus.challenges.max_defense "Max defense"
+menus.challenges.max_defense.* ["Normal", "4", "3", "2"]
+menus.challenges.max_defense.help "Caps how much armor protects you. Standard: no cap."
+menus.challenges.darkness "Darkness"
+menus.challenges.darkness.* ["Normal", "More", "All dark", "No lights"]
+menus.challenges.darkness.help "More dark rooms. Higher settings force darkness and limit lights."
+menus.challenges.start_slots "Start slots"
+menus.challenges.start_slots.help "Inventory slots at the start. Standard: 5."
+menus.challenges.max_rupees "Max rupees"
+menus.challenges.max_rupees.* ["No limit", "400", "300", "200"]
+menus.challenges.max_rupees.help "The most rupees your wallet holds. Standard: no limit."
+menus.challenges.prices "Shop prices"
+menus.challenges.prices.* ["Normal", "1.5x", "2x", "2.5x"]
+menus.challenges.prices.help "Multiplies shop prices. Standard: normal prices."
+menus.challenges.enemies "Enemies"
+menus.challenges.enemies.* ["Normal", "More", "Many", "Most"]
+menus.challenges.enemies.help "More enemies in each room. Standard: normal."
+menus.challenges.curses "Curses"
+menus.challenges.curses.* ["Normal", "2x", "4x", "6x"]
+menus.challenges.curses.help "Multiplies the chance of curses. Standard: normal."
+menus.challenges.no_map "No map"
+menus.challenges.no_map.help "Dungeon maps are unavailable."
+menus.challenges.no_food "No food"
+menus.challenges.no_food.help "No food appears, and food shops stay empty."
+menus.challenges.wall_master "Wall Master"
+menus.challenges.wall_master.help "A Wall Master follows you through the dungeon and attacks."
+options.toggle.* #all ["Off", "On"]
+menus.presets.hero "Hero's Path"
+menus.presets.hero.help "The standard adventure, with no extra challenges."
+menus.presets.second "Second Quest"
+menus.presets.second.help "Fewer hearts, more enemies and curses, darker rooms and higher prices."
+menus.presets.master "Master Quest"
+menus.presets.master.help "For veterans: few hearts, dark rooms, crowds of enemies and the Wall Master."
+-- NovaChallenges_Label
+menus.presets.custom "Custom"
+-- NovaChallenges_Badge
+<<<
+"Level " + string(level), size
+===
+Say("menus.level", {number: level}), size
+>>>
+
+# The question about the statistics, and the list of what is sent
+note menus.statistics The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+note menus.statistics.list The two pages of the list of all that is sent. Each part has a name and a text.
+
+== scripts/NovaClose.gml
+-- NovaClose_Draw
+menus.pause.quit "Quit game?"
+menus.pause.quit.yes "Quit"
+
+== scripts/NovaStatistics.gml
+-- NovaStatistics_Reasons
+menus.statistics.what_for "What for"
+menus.statistics.what_for.text "They show on which devices the game runs well, how far adventures get and what ends them."
+menus.statistics.never "Never sent"
+menus.statistics.never.text "Your name, an ID, your saves or anything you type."
+menus.statistics.where_to "Where to"
+menus.statistics.where_to.text "Our own server. It guesses country and city, and forgets your IP address. You can change this in Options at any time."
+-- NovaStatistics_List
+menus.statistics.sent "What is sent"
+menus.statistics.not_sent "What is not sent"
+menus.statistics.list.always "Always"
+menus.statistics.list.always.text "The version of the game, your language and that of the game, the screen size, the picture quality, the names of graphics chip and system, and the time."
+menus.statistics.list.start "At the start"
+menus.statistics.list.start.text "How long the game took to open, how fast it draws, and how the last start ended. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, mouse, touch with stick or D-pad, or which controller, also when an adventure begins."
+menus.statistics.list.way "On the way"
+menus.statistics.list.way.text "Which floors and houses you visit, how smoothly they run and for how long. Hero, bonus, challenges, bosses, tents, shops, machines, what ended it, and whether it went on from a tent or from the stairs."
+menus.statistics.list.installing "Installing"
+menus.statistics.list.installing.text "Whether the original and updates arrived, or one word for what went wrong."
+menus.statistics.list.never "Never"
+menus.statistics.list.never.text "Your name, an ID of you, of this copy or of your device, anything you type, your files and saves, logs, and the model of your device."
+menus.statistics.list.server "What the server does"
+menus.statistics.list.server.text "It is our own, umami.saschb2b.com. From your IP address it guesses country and city and makes a number that changes every month, to count players. It does not keep the address."
+menus.statistics.list.waits "Until it is sent"
+menus.statistics.list.waits.text "What waits for your answer or for a network lies in a file beside your saves, the last 60 entries. If you say No, it is deleted."
+-- NovaStatistics_Buttons
+menus.statistics.sent "What is sent"
+menus.no "No"
+menus.yes "Yes"
+-- NovaStatistics_DrawQuestion
+options.statistics #all "Statistics"
+menus.options "Options"
+menus.statistics "May the game send anonymous statistics?"
+menus.no "No"
+menus.hint.back "Back"
+-- NovaStatistics_DrawList
+options.statistics "Statistics"
+
+== scripts/NovaFigures.gml
+-- NovaCharacter_Name
+<<<
+return global.NovaCharacterNames[character];
+===
+return Say(["menus.setup.heroes.1", "menus.setup.heroes.2", "menus.setup.heroes.3", "menus.setup.heroes.4", "menus.setup.heroes.5", "menus.setup.heroes.6", "menus.setup.heroes.7", "menus.setup.heroes.8", "menus.setup.heroes.9"][character]);
+>>>
+menus.setup.heroes.1 + "Link"
+menus.setup.heroes.2 + "Girl"
+menus.setup.heroes.3 + "Monkey"
+menus.setup.heroes.4 + "Frog"
+menus.setup.heroes.5 + "Fox"
+menus.setup.heroes.6 + "Penguin"
+menus.setup.heroes.7 + "Rabbit"
+menus.setup.heroes.8 + "Wolf"
+menus.setup.heroes.9 + "Mouse"
+note menus.setup.heroes The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+
+== scripts/NovaTell.gml
+-- NovaTell_Adventure
+<<<
+NovaCharacter_Name(draft.character)
+===
+global.NovaCharacterNames[draft.character]
+>>>
+-- NovaTell_Victory
+<<<
+NovaCharacter_Name(global.LinkCharacterIndex)
+===
+global.NovaCharacterNames[global.LinkCharacterIndex]
+>>>

@@ -3,7 +3,7 @@
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
-  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, close, year, floors, maps, shots, title
+  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, floors, maps, shots, title
 
 After the looks of the game have changed all of it runs again, from a build with engine/tools/scene.py --build. BEYOND_ORIGINAL names the folder of the
 original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. Everywhere it is a day in May, whatever the
@@ -60,7 +60,7 @@ SCENES = {
     'floor-5': ('340', ROOM, '--at 5:7'),
     'floor-6': ('340', ROOM, '--at 6:1 --do "201 place 330 262"'),
     'floor-7': ('930', ROOM, '--at 7:boss --do "202 place 128 190" --do "203 face up"'),
-    'floor-8': ('340', ROOM, '--at 8:5'),
+    'floor-8': ('340', ROOM, '--at 8:31 --do "202 place 300 130" --do "204 face left"'),
     'floor-9': ('300', ROOM, '--at 9:5 --do "202 place 200 100"'),
     'floor-10': ('340', ROOM, '--at 10:0'),
     'floor-11': ('760', ROOM, '--at 11:boss --do "202 place 128 190" --do "203 face up" --do "620 set oBoss_Moldorm SpeedIndex 1"'),
@@ -88,7 +88,11 @@ SCENES = {
                       f'--input {SEEN}260:0:264,292:0:296,324:0:328 ' + KNOWN),
 }
 PAIRS = ('forest', 'village', 'mines')
-EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), 'title']
+# Two programs side by side, each with its own hero (engine/tools/two_windows.py). Nothing else heavy should run meanwhile, they talk to each other
+TOGETHER = ('392:762', '960x720', '--at 1:8 --seed 1 --do "1 day 5 10" --do "1 safe" --do "372 place 96 90" --do "372 as 1 place 128 90" --do "373 face right" '
+            '--do "373 as 1 face down" --do "374 clear" --input 400:15:421,440:1:444,470:15:482,502:1:506,541:13:564,541:1:558,565:14:634,565:1:608 '
+            '--friend 610:13:634,650:15:656')
+EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), 'title', 'together']
 
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
 HEADER = [('journey', 480, 0, 0, 0), ('sewers', 240, 230, 640, 1130), ('village', 240, 230, 1024, 1200), ('mines', 240, 190, 1024, 1180)]
@@ -100,7 +104,7 @@ LOOPS = {'rain': (440, 400, 1180, 700, 1080), 'fall': (880, 130, 1050, 840, 900)
          'leaves': (560, 60, 800, 640, 900)}
 CLOSE = {'metal': (1130, 900, 870, 580), 'stone': (1250, 620, 780, 520), 'cloth': (960, 900, 900, 600)}
 # Where the strip begins that a floor shows
-STRIPS = [170, 300, 480, 400, 200, 330, 400, 280, 300, 330, 380, 480, 240, 260]
+STRIPS = [170, 250, 440, 470, 200, 330, 400, 340, 100, 330, 380, 480, 240, 260]
 PAPER = (205, 30, 990, 930)  # what of a map has rooms
 
 
@@ -116,6 +120,12 @@ def play(names, draft):
     for name in names or EVERYTHING:
         if name == 'title':
             run(sys.executable, ROOT / 'engine/tools/title_pictures.py', 'wide', KEPT)
+            continue
+        if name == 'together':
+            steps, size, how = TOGETHER
+            run(sys.executable, ROOT / 'engine/tools/two_windows.py', 'site-together', *shlex.split(how), '--size', size, '--quality', 4, '--film', steps)
+            shutil.copy(ROOT / 'build/scenes/site-together/film.mp4', KEPT / 'together.mp4')
+            shutil.rmtree(ROOT / 'build/scenes/site-together')
             continue
         flat = name.startswith('flat-')
         steps, size, how = SCENES[name.removeprefix('flat-')]
@@ -262,6 +272,12 @@ def loops():
         save(still(film, 0), name, quality=78)
 
 
+def together():
+    """Two windows side by side, with the narrow gap that is between them."""
+    film = make_film('together', [KEPT / 'together.mp4'], [f'[0:v]{piece(0, 366, "scale=1440:540:flags=lanczos")},split[a][b]', *repeat(336, 30)], 27, [0])
+    save(still(film, 110), 'together', quality=80)
+
+
 def close():
     for name, place in CLOSE.items():
         save(crop(frame(name), *place), name, (720, 480))
@@ -269,6 +285,9 @@ def close():
 
 def floors():
     for floor, top in enumerate(STRIPS):
+        if not (KEPT / f'floor-{floor}.png').exists():
+            print(f'floor-{floor} was not played, its picture stays')
+            continue
         save(crop(frame(f'floor-{floor}'), 0, top, 2048, 768), f'floor-{floor}', (1920, 720), 74)
 
 
@@ -294,7 +313,7 @@ def title():
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
 
 
-PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'close': close, 'year': year, 'floors': floors, 'maps': maps, 'shots': shots,
+PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'floors': floors, 'maps': maps, 'shots': shots,
          'title': title}
 
 if __name__ == '__main__':

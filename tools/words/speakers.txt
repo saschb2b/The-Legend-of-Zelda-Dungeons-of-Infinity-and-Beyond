@@ -1,0 +1,266 @@
+# Who speaks: the tag at the edge of a message
+
+note play.names Who speaks: the tag at the edge of a message
+note play.names.stranger Two of them: a strange man who buys hearts, and the man in the pub who talks to the barmaid
+note play.names.lady She misses her mirror
+note play.names.guest Two men who drink in the pub
+note play.names.sleeper Somebody who sleeps in the pub
+note play.names.traveller The man who was a tree
+note play.names.kid Two kids in the arcade
+note play.names.manager The manager of the arcade
+note play.names.don Donatello, a turtle
+note play.names.mic Michelangelo, a turtle
+note play.names.harry The burglar from "Home Alone"
+note play.names.letter Over the letter that Pezo has written to the old lady
+
+== scripts/NovaMessageText.gml
+-- NovaMessage_NameOf
+whole 9068ec86
+function NovaMessage_NameOf(speaker, key) {
+    if (!instance_exists(speaker)) return "";
+    switch (object_get_name(speaker.object_index)) {
+        case "oFrog": return Say("play.names.frog");
+        case "oVillager_ArcadeKid1": case "oVillager_ArcadeKid2": return Say("play.names.kid");
+        case "oVillager_ArcadeManager": return Say("play.names.manager");
+        case "oVillager_BarGirl": return Say("play.names.barmaid");
+        case "oVillager_Bartender": return Say("play.names.bartender");
+        case "oVillager_Brad": return Say("play.names.brad");
+        case "oVillager_ChessPlayer": return Say("play.names.chess_player");
+        case "oVillager_Cowboy": return Say("play.names.billy");
+        case "oVillager_Creep": return Say("play.names.stranger");
+        case "oVillager_DesertMan": return Say("play.names.treasure_hunter");
+        case "oVillager_Elder": return Say("play.names.elder");
+        case "oVillager_Farmer": return Say("play.names.farmer");
+        case "oVillager_Gambler": return Say("play.names.gambler");
+        case "oVillager_Guard": return Say("play.names.guard");
+        case "oVillager_King": return Say("play.names.king");
+        case "oVillager_Librarian": return Say("play.names.librarian");
+        case "oVillager_MirrorLady": return Say("play.names.lady");
+        case "oVillager_Philosopher": return Say("play.names.philosopher");
+        case "oVillager_PubMan1": case "oVillager_PubMan2": return Say("play.names.guest");
+        case "oVillager_RedMan": return Say("play.names.merv");
+        case "oVillager_ShopKeeper_Foods": case "oVillager_ShopKeeper_Potions": return Say("play.names.shopkeeper");
+        case "oVillager_ShopKeeper_Treasures": return Say("play.names.pete");
+        case "oVillager_ShopKeeper_Weapons": return Say("play.names.hank");
+        case "oVillager_SleepingMan": return Say("play.names.sleeper");
+        case "oVillager_SwordMan": return Say("play.names.swordsman");
+        case "oVillager_TreasureBoy": return Say("play.names.boy");
+        case "oVillager_Treeman": return speaker.Transformed ? Say("play.names.traveller") : "";
+        case "oVillager_Woman": return Say("play.names.woman");
+        case "oVillager_Zelda": return Say("play.names.zelda");
+        case "oNPC_OldLady": return Say("play.names.old_lady");
+        case "oFairy_Health": return Say("play.names.fairy");
+        case "oFairy_Queen": return key == "dungeon.fairy_queen.wish" ? "" : Say("play.names.fairy_queen");
+        case "oHeartGuy": return Say("play.names.stranger");
+        case "oHungryGuy": return Say("play.names.hungry_man");
+        case "oTMNT_Don": return Say("play.names.don");
+        case "oTMNT_Mic": return Say("play.names.mic");
+        case "oZora": return Say("play.names.zora");
+        case "oBoss_Aghanim": return Say("play.names.agahnim");
+        case "oShop": case "oMiner_ShopKeeper": return Say("play.names.shopkeeper");
+        case "oPrisoner": return NovaMessage_PrisonerName(speaker.Index);
+    }
+    return "";
+}
+>>>
+-- NovaMessage_PrisonerName
+whole ea88e090
+function NovaMessage_PrisonerName(index) {
+    switch (index) {
+        case Prisoner.Letter: return Say("play.names.pezo");
+        case Prisoner.Justin: return Say("play.names.justin");
+        case Prisoner.FortuneTeller: return Say("play.names.fortune_teller");
+        case Prisoner.WetBandits: return Say("play.names.harry");
+        case Prisoner.Dead1: case Prisoner.Dead2: case Prisoner.Dead3: return "";
+    }
+    return Say("play.names.prisoner");
+}
+>>>
+-- NovaMessage_ReadRows
+<<<
+    var all_lines = "";
+    for (var i = 0; i < array_length(box.DialogueArray); i++) {
+        lines[i] = string_replace_all(box.DialogueArray[i], chr(8217), "'");
+        all_lines += (i > 0 ? "\n" : "") + lines[i];
+    }
+    var name = NovaMessage_NameOf(message.speaker, all_lines);
+    var marked = beyond_key(box.NovaMarked) == "" ? string_split(NovaMessage_Mark(all_lines), "\n") : NovaWords_Mark(lines, box.NovaMarked);
+===
+    for (var i = 0; i < array_length(box.DialogueArray); i++) lines[i] = string_replace_all(box.DialogueArray[i], chr(8217), "'");
+    var key = beyond_key(box.NovaMarked), name = NovaMessage_NameOf(message.speaker, key), marked = NovaWords_Mark(lines, box.NovaMarked);
+>>>
+<<<
+// ---- Words that stand out
+
+// Names of items and what the people of the village look for
+function NovaMessage_KeyWords() {
+    static words = undefined;
+    if (words != undefined) return words;
+    words = ["magic mushroom", "mushroom", "magic powder", "magic cape", "medallion", "mirror", "moon pearl", "wishing stone",
+        "master key", "treasure room key", "spare key", "keys", "key", "kinstones", "kinstone", "2 gems", "3 gems", "gems",
+        "hookshot", "boomerang", "bombs", "bomb bag", "spread bow", "bow", "arrows", "arrow quiver", "oil lamp", "lamp", "compass",
+        "power gloves", "leather gloves", "heart container", "heart containers", "inventory slot", "inventory slots", "coupon",
+        "master sword", "diet book", "gem bag", "food bag", "pendant bag", "treasure chest", "letter", "pendant of immunity",
+        "spin attack", "lanmola's lair", "curse", "cursed", "effect:", "task:", "torches"];
+    // The longer of two that begin alike comes first
+    array_sort(words, function(a, b) { return string_length(b) - string_length(a); });
+    return words;
+}
+
+// Puts {…} around them. Lines are divided by \n, and a name may go on in the next one
+function NovaMessage_Mark(text) {
+    var plain = " " + string_replace_all(string_lower(text), "\n", " ") + " ";
+    var found = [];
+    var words = NovaMessage_KeyWords();
+    for (var i = 0; i < array_length(words); i++) {
+        var word = words[i];
+        var at = string_pos(word, plain);
+        while (at > 0) {
+            var to = at + string_length(word);
+            if (!NovaMessage_IsLetter(string_char_at(plain, at - 1)) && !NovaMessage_IsLetter(string_char_at(plain, to))) NovaMessage_AddMark(found, at - 1, to - 1);
+            at = string_pos_ext(word, plain, to);
+        }
+    }
+    // 50 rupees
+    var at = string_pos(" rupee", plain);
+    while (at > 0) {
+        var from = at;
+        while (from > 1 && NovaMessage_IsDigit(string_char_at(plain, from - 1))) from--;
+        if (from < at) NovaMessage_AddMark(found, from - 1, at + (string_char_at(plain, at + 6) == "s" ? 6 : 5));
+        at = string_pos_ext(" rupee", plain, at + 6);
+    }
+    // The buttons themselves instead of their names
+    NovaMessage_MarkButton(found, text, plain, "action");
+    NovaMessage_MarkButton(found, text, plain, "sword");
+
+    array_sort(found, function(a, b) { return a.from - b.from; });
+    var result = "";
+    var done = 1;
+    for (var i = 0; i < array_length(found); i++) {
+        var mark = found[i];
+        if (mark.from < done) continue;
+        result += string_copy(text, done, mark.from - done);
+        result += mark.instead != "" ? mark.instead : "{" + string_replace_all(string_copy(text, mark.from, mark.to - mark.from), "\n", "}\n{") + "}";
+        done = mark.to;
+    }
+    return result + string_delete(text, 1, done - 1);
+}
+
+// One sees that it is a button, so the word goes, and so does "the" before it. Where a line ended within these words the next one begins with the
+// picture
+function NovaMessage_MarkButton(found, text, plain, verb) {
+    var words = " " + verb + " button";
+    var at = string_pos(words, plain);
+    while (at > 0) {
+        var to = at + string_length(words) - 1;
+        var from = at > 4 && string_copy(plain, at - 4, 4) == " the" ? at - 4 : at;
+        var ends = string_pos("\n", string_copy(text, from, to - from)) > 0;
+        if (ends && string_char_at(text, from - 1) == " ") from--;
+        array_push(found, {from: from, to: to, instead: (ends ? "\n" : "") + "{@" + verb + "}"});
+        at = string_pos_ext(words, plain, to);
+    }
+}
+===
+>>>
+<<<
+function NovaMessage_AddMark(found, from, to) {
+    for (var i = 0; i < array_length(found); i++) if (from < found[i].to && to > found[i].from) return;
+    array_push(found, {from: from, to: to, instead: ""});
+}
+
+function NovaMessage_IsLetter(character) { return character != "" && string_lower(character) != string_upper(character); }
+function NovaMessage_IsDigit(character) { return character != "" && string_pos(character, "0123456789") > 0; }
+===
+>>>
+<<<
+if (string_char_at(line, 1) == "(" && close > 2 && close < 12 && string_pos(" ", line) == close + 1) {
+===
+if (string_char_at(line, 1) == "(" && close > 2 && close < 40) {
+>>>
+<<<
+// The old lady has Link read out what a prisoner wrote
+if (name == "Old lady" && string_char_at(line, 1) == "'") name = "Pezo's letter";
+===
+// The old lady has Link read out what a prisoner wrote
+if (key == "village.old_lady.reads" && page > 0) name = Say("play.names.letter");
+>>>
+play.names.frog + "Frog"
+play.names.kid + "Kid"
+play.names.manager + "Manager"
+play.names.barmaid + "Barmaid"
+play.names.bartender + "Bartender"
+play.names.brad + "Brad"
+play.names.chess_player + "Chess player"
+play.names.billy + "Billy"
+play.names.stranger + "Stranger"
+play.names.treasure_hunter + "Treasure hunter"
+play.names.elder + "Elder"
+play.names.farmer + "Farmer"
+play.names.gambler + "Gambler"
+play.names.guard + "Guard"
+play.names.king + "King"
+play.names.librarian + "Librarian"
+play.names.lady + "Lady"
+play.names.philosopher + "Philosopher"
+play.names.guest + "Guest"
+play.names.merv + "Merv"
+play.names.shopkeeper + "Shopkeeper"
+play.names.pete + "Pete"
+play.names.hank + "Hank"
+play.names.sleeper + "Sleeper"
+play.names.swordsman + "Swordsman"
+play.names.boy + "Boy"
+play.names.traveller + "Traveller"
+play.names.woman + "Woman"
+play.names.zelda + "Zelda"
+play.names.old_lady + "Old lady"
+play.names.fairy + "Fairy"
+play.names.fairy_queen + "Fairy queen"
+play.names.hungry_man + "Hungry man"
+play.names.don + "Don"
+play.names.mic + "Mic"
+play.names.zora + "Zora"
+play.names.agahnim + "Agahnim"
+play.names.pezo + "Pezo"
+play.names.justin + "Justin"
+play.names.fortune_teller + "Fortune teller"
+play.names.harry + "Harry"
+play.names.prisoner + "Prisoner"
+play.names.letter + "Pezo's letter"
+
+== scripts/NovaWritten.gml
+-- NovaWritten_On
+<<<
+if (name == "Pezo's letter") return NovaWritten.Paper;
+===
+if (beyond_key(name) == "play.names.letter") return NovaWritten.Paper;
+>>>
+<<<
+return string_pos("Book of", speaker.Dialogue) > 0 || string_pos("Codex", speaker.Dialogue) > 0 ? NovaWritten.Paper : NovaWritten.Stone;
+===
+return string_pos("village.book.", beyond_key(speaker.Dialogue)) > 0 ? NovaWritten.Paper : NovaWritten.Stone;
+>>>
+
+# --- No text has a "\\" any more
+
+== scripts/NovaMessageText.gml
+<<<
+// The lines of the open text as the box of the game has them, three on a page, without the marks in it. Both views show them. "^" ends a title, which has its
+// lines for itself. A text with "\\" in it has a line end at each of them and no others. A function of oDialogueBox
+function NovaMessage_Break() {
+    var words = NovaWords_Plain(NovaMarked), is_broken = string_pos("\\", words) > 0, title = is_broken ? 0 : string_pos("^", words);
+===
+// The lines of the open text as the box of the game has them, three on a page, without the marks in it. Both views show them. "^" ends a title, which has its
+// lines for itself. A function of oDialogueBox
+function NovaMessage_Break() {
+    var words = NovaWords_Plain(NovaMarked), title = string_pos("^", words);
+>>>
+<<<
+    DialogueArray = is_broken ? SplitStrToArray(words, "\\") : NovaWords_Lines(
+===
+    DialogueArray = NovaWords_Lines(
+>>>
+<<<
+    if (string_pos("\\", text) > 0) return min(3, string_count("\\", text) + 1);
+===
+>>>

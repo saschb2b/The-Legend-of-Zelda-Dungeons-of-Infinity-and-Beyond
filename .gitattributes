@@ -1,0 +1,2 @@
+# Whoever is done with a body adds a line at the end (tools/body_work.py), so those of two branches both stay.
+engine/tests/bodies_learned.jsonl merge=union

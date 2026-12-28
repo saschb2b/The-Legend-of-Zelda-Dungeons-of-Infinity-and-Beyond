@@ -19,7 +19,7 @@ namespace {
 
 constexpr int kThick = Walls::kDeep, kCeiling = 2;  // tiles, from the edge of the room on
 
-constexpr int kHouseKinds = 3, kOfVillage = 5;  // The walls of houses come after those of all areas. Their tops have the stones of the village
+constexpr int kOfVillage = 5;  // The tops of the walls of houses have the stones of the village.
 
 // Where the sheet has the walls of a kind, and beside them those around its lower floor
 struct Block {
@@ -95,11 +95,11 @@ struct Chamber {
         const Block walls = block_of(kind, false);
         return static_cast<uint32_t>((walls.row + 2) * Sheet::kColumns + walls.column + 8);
     }
-    Drawing drawing() const;
+    GameDrawing drawing() const;
     void build(Built& to) const;
 };
 
-Drawing Chamber::drawing() const {
+GameDrawing Chamber::drawing() const {
     std::vector<int> tiles, over;
     for (int row = 0; row < rows(); row++) {
         for (int column = 0; column < columns(); column++) {
@@ -108,7 +108,7 @@ Drawing Chamber::drawing() const {
             over.push_back(static_cast<int>(crack(column, row)));
         }
     }
-    Drawing drawing = drawing_of(std::move(tiles), columns());
+    GameDrawing drawing = drawing_of(std::move(tiles), columns());
     drawing.over = std::move(over);
     drawing.stones = is_house() ? kOfVillage : kind;
     if (is_house()) drawing.beam = static_cast<int>(Sheet::beam_of(ceiling()));

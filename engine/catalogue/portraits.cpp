@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "catalogue/mesh.h"
 #include "view/atlas.h"
 #include "view/modeller.h"
 #include "view/paint_box.h"
@@ -66,7 +67,9 @@ public:
     template <typename Paint>
     void fill(const Point& a, const Point& b, const Point& c, bool is_solid, bool inside, Paint&& paint);
     void cover(const Point& a, const Point& b, const Point& c, bool inside);  // without any colour
+    void line(const Point& from, const Point& to, const Tone& tone);          // over everything, as strong as its alpha
     Seen seen() const;
+    double differs_from(const Canvas& nearest) const;
     Seen put_into(Pixels& to, int left, int top) const;
 
 private:
@@ -97,8 +100,8 @@ void Canvas::fill(const Point& a, const Point& b, const Point& c, bool is_solid,
             if (first < -1e-6 || second < -1e-6 || third < -1e-6) continue;
             const double near = a.near * first + b.near * second + c.near * third;
             const size_t there = at(x, y);
-            if (near < static_cast<double>(nears_[there]) - kNearer) continue;
-            Point here;
+            if (near < static_cast<double>(nears_[there]) - kNearer && !how_.in_order) continue;
+            Point here{px, py, near, 0, 0, {}, 1};
             here.u = static_cast<float>(a.u * first + b.u * second + c.u * third);
             here.v = static_cast<float>(a.v * first + b.v * second + c.v * third);
             here.normal = a.normal * first + b.normal * second + c.normal * third;
@@ -108,7 +111,7 @@ void Canvas::fill(const Point& a, const Point& b, const Point& c, bool is_solid,
             if (is_solid) {
                 if (tone.alpha < 0.5f) continue;
                 colour = {tone.red, tone.green, tone.blue, 1};
-                nears_[there] = static_cast<float>(std::max(near, static_cast<double>(nears_[there])));
+                nears_[there] = static_cast<float>(how_.in_order ? near : std::max(near, static_cast<double>(nears_[there])));
                 insides_[there] = inside ? 2 : 1;
             } else {
                 const float left_over = 1 - tone.alpha;
@@ -133,6 +136,17 @@ void Canvas::cover(const Point& a, const Point& b, const Point& c, bool inside) 
             nearest = static_cast<float>(std::max(near, static_cast<double>(nearest)));
             insides_[at(x, y)] = inside ? 2 : 1;
         }
+    }
+}
+
+void Canvas::line(const Point& from, const Point& to, const Tone& tone) {
+    const int steps = static_cast<int>(std::max(std::fabs(to.x - from.x), std::fabs(to.y - from.y))) + 1;
+    for (int i = 0; i < steps; i++) {
+        const int x = static_cast<int>(from.x + (to.x - from.x) * i / steps), y = static_cast<int>(from.y + (to.y - from.y) * i / steps);
+        if (x < 0 || y < 0 || x >= side_ || y >= side_) continue;
+        Tone& colour = colours_[at(x, y)];
+        const auto mixed = [&](float here, float there) { return here + (there - here) * tone.alpha; };
+        colour = {mixed(colour.red, tone.red), mixed(colour.green, tone.green), mixed(colour.blue, tone.blue), 1};
     }
 }
 
@@ -210,17 +224,29 @@ Seen Canvas::seen() const {
     return {any ? static_cast<double>(inner) / static_cast<double>(any) : 0, static_cast<double>(any) / static_cast<double>(insides_.size())};
 }
 
+double Canvas::differs_from(const Canvas& nearest) const {
+    constexpr float kBehindIt = 0.4f, kEyeSees = 0.05f;  // pixels of the game, and a part of the brightest colour
+    size_t any = 0, wrong = 0;
+    for (size_t i = 0; i < size_; i++) {
+        if (!nearest.insides_[i]) continue;
+        const Tone &is = colours_[i], &should = nearest.colours_[i];
+        any++, wrong += nearest.nears_[i] - nears_[i] > kBehindIt && std::max({std::fabs(is.red - should.red), std::fabs(is.green - should.green), std::fabs(is.blue - should.blue)}) > kEyeSees;
+    }
+    return any ? static_cast<double>(wrong) * 100 / static_cast<double>(any) : 0;
+}
+
 Seen Canvas::put_into(Pixels& to, int left, int top) const {
     for (int y = 0; y < how_.side; y++) {
         for (int x = 0; x < how_.side; x++) {
             Tone all;
             for (int i = 0; i < kFine * kFine; i++) {
-                const Tone& one = colours_[at(x * kFine + i % kFine, y * kFine + i / kFine)];
-                all.red += one.red, all.green += one.green, all.blue += one.blue;
+                const size_t there = at(x * kFine + i % kFine, y * kFine + i / kFine);
+                const Tone& one = colours_[there];
+                all.red += one.red, all.green += one.green, all.blue += one.blue, all.alpha += insides_[there] ? 1.0f : 0.0f;
             }
             uint8_t* const pixel = &to.rgba[(static_cast<size_t>(top + y) * static_cast<size_t>(to.width) + static_cast<size_t>(left + x)) * 4];
             const auto byte = [](float value) { return static_cast<uint8_t>(std::lround(std::clamp(value / (kFine * kFine), 0.0f, 1.0f) * 255)); };
-            pixel[0] = byte(all.red), pixel[1] = byte(all.green), pixel[2] = byte(all.blue), pixel[3] = 255;
+            pixel[0] = byte(all.red), pixel[1] = byte(all.green), pixel[2] = byte(all.blue), pixel[3] = byte(all.alpha);
         }
     }
     return seen();
@@ -373,6 +399,23 @@ void draw_body(Canvas& canvas, const Corner* corners, const Paints& paints, bool
     canvas.fill(points[1], points[3], points[2], true, face.inside, paint);
 }
 
+// All of it for a depth buffer, with what is soft last
+void draw_all(Canvas& canvas, const Built& body, const Paints& paints) {
+    for (const bool soft : {false, true}) {
+        for (const std::vector<Corner>* const corners : {&body.behind, &body.seen}) {
+            for (size_t first = 0; first + 4 <= corners->size(); first += 4) draw_body(canvas, &(*corners)[first], paints, soft);
+        }
+        for (size_t first = 0; first + 4 <= body.plants.size() && !soft; first += 4) draw_plant(canvas, &body.plants[first], body.flora);
+    }
+}
+// What the camera of the game sees, one face after the other
+void draw_seen(Canvas& canvas, const Built& body, const Paints& paints) {
+    for (size_t first = 0; first + 4 <= body.seen.size(); first += 4) {
+        for (const bool soft : {false, true}) draw_body(canvas, &body.seen[first], paints, soft);
+    }
+    for (size_t first = 0; first + 4 <= body.plants.size(); first += 4) draw_plant(canvas, &body.plants[first], body.flora);
+}
+
 }  // namespace
 
 Vector spot_of(const Corner& corner, bool grows) {
@@ -440,13 +483,62 @@ Tone Paints::at(float u, float v) const {
 Seen take_portrait(const Built& body, const Paints& paints, const Portrait& how, const Sight& sight, Pixels& to, int left, int top) {
     Canvas canvas(how, sight);
     canvas.lay_ground(body);
-    for (const bool soft : {false, true}) {
-        for (const std::vector<Corner>* const corners : {&body.behind, &body.seen}) {
-            for (size_t first = 0; first + 4 <= corners->size(); first += 4) draw_body(canvas, &(*corners)[first], paints, soft);
-        }
-        for (size_t first = 0; first + 4 <= body.plants.size() && !soft; first += 4) draw_plant(canvas, &body.plants[first], body.flora);
-    }
+    how.in_order ? draw_seen(canvas, body, paints) : draw_all(canvas, body, paints);
     return canvas.put_into(to, left, top);
+}
+
+double disorder(const Built& body, const Paints& paints, Portrait how, const Sight& sight) {
+    if (!body.plants.empty()) return 0;
+    how.in_order = false;
+    Portrait game = how;
+    game.in_order = true;
+    Canvas nearest(how, sight), drawn(game, sight);
+    draw_seen(nearest, body, paints), draw_seen(drawn, body, paints);
+    return drawn.differs_from(nearest);
+}
+
+void take_draft(const Built& body, const std::vector<uint16_t>& marks, const Portrait& how, const Sight& sight, Pixels& to, int left, int top) {
+    constexpr std::pair<int, Tone> kColours[] = {{Mesh::kIsHidden, {0.95f, 0.25f, 0.25f, 1}}, {Mesh::kIsFloating, {0.76f, 0.45f, 0.95f, 1}}, {Mesh::kIsThrough, {0.98f, 0.58f, 0.25f, 1}},
+                                                 {Mesh::kIsTwice, {0.42f, 0.62f, 1.00f, 1}}, {Mesh::kHangs, {0.42f, 0.84f, 0.45f, 1}}, {Mesh::kIsSpare, {0.98f, 0.86f, 0.35f, 1}}};
+    constexpr Tone kPlain{0.84f, 0.83f, 0.80f, 1}, kThrough{0.95f, 0.20f, 0.20f, 0.45f};
+    constexpr int kRing[] = {0, 1, 3, 2};
+    Canvas canvas(how, sight);
+    std::vector<std::array<Point, 4>> hidden;
+    size_t number = 0;
+    for (const std::vector<Corner>* const corners : {&body.seen, &body.behind}) {
+        for (size_t first = 0; first + 4 <= corners->size(); first += 4, number++) {
+            const Corner* const face = &(*corners)[first];
+            if (matter_of(face[0]) == Matter::kShade || is_card(face[0])) continue;
+            Vector places[4], says;
+            std::array<Point, 4> points;
+            for (size_t i = 0; i < 4; i++) places[i] = spot_of(face[i], false), points[i] = canvas.see(places[i]), says = says + facing_of(face[i].colour);
+            const Vector way = way_of(places, says);
+            if (dot(way, way) < 0.5) continue;
+            const int wrong = number < marks.size() ? marks[number] : 0;
+            const auto* const colour = std::find_if(std::begin(kColours), std::end(kColours), [&](const auto& one) { return wrong & one.first; });
+            if (wrong & Mesh::kIsHidden) hidden.push_back(points);
+            const bool inside = is_inner(way, canvas);
+            const Tone& own = inside ? kInside : colour == std::end(kColours) ? kPlain : colour->second;
+            const auto lit = static_cast<float>(0.55 + 0.45 * std::max(dot(way, canvas.to_light()), 0.0));
+            // How dark it is there: how near to one of its edges, or to the line between its two triangles
+            const auto away = [&](const Point& here, const Point& from, const Point& end) {
+                const double x = end.x - from.x, y = end.y - from.y, size = std::hypot(x, y);
+                return size < 1e-6 ? 1e9 : std::fabs((here.x - from.x) * y - (here.y - from.y) * x) / size;
+            };
+            const auto paint = [&](const Point& here) -> Tone {
+                double edge = 1e9;
+                for (size_t i = 0; i < 4; i++) edge = std::min(edge, away(here, points[static_cast<size_t>(kRing[i])], points[static_cast<size_t>(kRing[(i + 1) % 4])]));
+                const float much = lit * (edge < 0.8 ? 0.22f : away(here, points[1], points[2]) < 0.6 ? 0.62f : 1.0f);
+                return {own.red * much, own.green * much, own.blue * much, 1};
+            };
+            canvas.fill(points[0], points[1], points[2], true, inside, paint);
+            canvas.fill(points[1], points[3], points[2], true, inside, paint);
+        }
+    }
+    for (const std::array<Point, 4>& points : hidden) {
+        for (size_t i = 0; i < 4; i++) canvas.line(points[static_cast<size_t>(kRing[i])], points[static_cast<size_t>(kRing[(i + 1) % 4])], kThrough);
+    }
+    canvas.put_into(to, left, top);
 }
 
 Seen look_at(const Built& body, const Portrait& how, const Sight& sight) {

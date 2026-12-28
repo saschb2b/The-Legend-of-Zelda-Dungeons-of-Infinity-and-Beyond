@@ -66,8 +66,9 @@ void add_pictures(Bodies& to) {
             for (const char* const one : {more, neon ? "" : kSideNames[picture.side]}) {
                 if (*one) body.state += (body.state.empty() ? "" : ", ") + std::string(one);
             }
-            body.drawing.kind = Drawing::kSprite;
+            body.drawing.kind = GameDrawing::kSprite;
             body.drawing.name = picture.sprite;
+            if (picture.is_curtain()) body.drawing.frame = 2;  // The first two are of cloth, and no floor of the game has them. The roots of the ruins are the fourth.
             body.build = [&picture, shape, light, neon](bool fine, Built& built) {
                 const NeonSize size = neon ? size_of_neon(picture.sprite) : NeonSize{};
                 Dot at = middle_of(picture.side, neon ? size.wide : 32);

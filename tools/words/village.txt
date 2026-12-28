@@ -1,0 +1,341 @@
+# What is said and written in the village and by a few others. The author's sentences are in the data of his game, which keeps them. The ones here
+# are shown instead: game/text/authors.txt says which is which
+
+note village What the people of the village say, and what is written there. A message has three lines of about 30 letters on a page, longer texts have more pages
+note village.sign On a sign. A single line stands in the middle of it
+note village.book A book that lies open
+note village.grave On a gravestone. Most of them are jokes
+note village.guard The guard at the entrance of the village
+note village.tree Link looks at a tree with a face
+note village.traveller The tree was a man, whom magic powder has turned back
+note village.king The ghost of the king, when Link has brought his medallion to his grave
+note village.treasure_hunter A man in the desert behind the village
+note village.woman A woman who walks around
+note village.boy A boy beside the locked door of the king's treasure room
+note village.philosopher He sits by the lake and says one odd thought after the other. The English ones are quotations that only the original game has, so here is just {text}. Write one of your own, as odd as you like: it need not say what the English one says
+note village.billy Cowpoke Billy, a boy on crutches in a cowboy hat
+note village.swordsman He tries out his sword
+note village.bird On a statue of a bird. The English words are from the song "Surfin' Bird" and only in the original game, so here is just {text}. Write what fits a bird that everybody talks about
+note village.manager The manager of the arcade, who calls out the rules of the house
+note village.kid Two kids in the arcade. Polybius is an arcade machine from a legend: it is said to have made people addicted
+note village.shop The first words of a shopkeeper
+note village.sleeper He sleeps in the pub
+note village.gambler He sits at a slot machine in the pub
+note village.drinker He sits in the pub and says one of these after the other, each a joke about drinking
+note village.barmaid She stands in the pub beside the stranger who talks to her
+note village.stranger The stranger beside the barmaid, full of himself. Binaca is a spray for the breath
+note village.bartender The bartender. Link is not old enough for his pub
+note village.zelda Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
+note village.guest A guest in the pub, who warns of the lair of Lanmola
+note village.brad Zelda's boyfriend, who thinks a lot of himself
+note village.potions The shopkeeper with the potions, who misses a magic mushroom
+note village.librarian He misses a book, and gives a mirror for it
+note village.elder The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+note village.lady She misses her mirror, and gives a mushroom for it
+note village.farmer He lies in his house and has drunk too much
+note village.old_lady Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
+note village.chess The man in the village who plays chess
+
+# --- The author's
+
+village.guard.welcome + "Welcome to the Rebel Village! No shenanigans or you'll be sent to the Sarlacc pit."
+village.tree.looks + "What an unusual looking tree!"
+village.traveller.wakes + "What happened? All I remember is being chased by a wizard. He cornered me, zapped me with his wand, and then I blacked out. And what's this? Looks like I have some sort of medallion. I don't remember what it's for, but I'll trade it to you for that bag of magic."
+village.traveller.asks + "Wanna trade your magic bag for my medallion?"
+village.traveller.thanks + "Thank you, here is the medallion. Hope it brings you luck."
+village.traveller.refused + "Ok, let me know if you change your mind. I need to rest for a bit."
+village.traveller.rests + "I need to rest for a bit."
+village.traveller.waits + "Bring me the magic powder if you wish to trade it for my medallion."
+village.king.wakes + "What's all this ruckus!?\nCan't a dead king get any peace and quiet around here?\nMy Medallion!\nWhere on earth did you find it?\nSome guy stole it from me before\nI died, so I had my wizard turn\nhim into a tree."
+village.king.asks + "Can I have my medallion? I'll give you the key to my treasure room."
+village.king.thanks + "Thank you for my medallion"
+village.king.gives + "Thank you, I can rest in peace now. Here is the key to my treasure! Farewell!"
+village.king.refused + "Ok, I understand. Let me know if you change your mind."
+village.king.waits + "Bring me my medallion and I will give you the key to my treasure room."
+village.grave.chain_letter + "Broke the chain letter"
+village.grave.sick + "I told you I was sick"
+village.grave.heading + "[Insert Tombstone Heading]"
+village.grave.stupid + "I'm with Stupid ->"
+note village.grave.stupid It stands to the left of the one whose letters say who won in holding his breath. The arrow points there
+village.grave.breath + "Winner of breath-holding contest"
+village.grave.laughter + "Died of laughter"
+village.grave.fred + "Here lies Fred.\nHe used to bake bread.\nBut now he's dead."
+note village.grave.fred It has to rhyme. Name and work may be others
+village.grave.king + "Here lies the great King of Hyrule"
+village.treasure_hunter.lens + "I'm looking for my contact lens,| let me know if you find it."
+village.treasure_hunter.rumour + "I lost my lens looking for treasure. I heard a rumor there's some hidden in this desert."
+village.woman.tree + "Have you seen the weird tree by the bridge? Rumor has it that it used to be a person."
+village.woman.magic + "I hear only magic can revive him. But I don't believe in such things."
+village.sign.farmer + "Please check up on me once in a while."
+note village.sign.farmer At the house of the farmer who has drunk too much
+village.boy.locked + "Before the king died, he hid his fortune behind that locked door. I hear he buried himself with the key. I wonder how much treasure is behind there?"
+village.boy.found + "You found the key to the King's treasure! What are you going to spend the money on? I would live in the arcade if I had that kind of money. Don't spend it all in one place!"
+village.boy.asks + "So how much money was in there?"
+village.philosopher.1 + "{text}"
+village.philosopher.2 + "{text}"
+village.philosopher.3 + "{text}"
+village.philosopher.4 + "{text}"
+village.philosopher.5 + "{text}"
+village.philosopher.6 + "{text}"
+village.philosopher.7 + "{text}"
+village.philosopher.8 + "{text}"
+village.philosopher.9 + "{text}"
+village.philosopher.10 + "{text}"
+village.billy.name + "The name's Cowpoke Billy,| fastest kid in town."
+village.billy.leg + "Well, I used to be fastest. I broke my leg trying to outrun someone."
+village.swordsman.sword + "Check out my new sword,| I bought it at the weapons shop."
+village.swordsman.frogs + "I'm gonna use it to hack frogs by the lake."
+village.bird + "{text}"
+village.manager.1 + "No Loitering!"
+village.manager.2 + "Hyrule Arcade will not be responsible if you slip on pizza grease!"
+village.manager.3 + "No hogging the machines!"
+village.manager.4 + "Rupees that get stuck in the machines are the property of Hyrule Arcade!"
+village.manager.5 + "Washrooms are for paying customers only!"
+village.manager.6 + "Hyrule Arcade will not be responsible if you become possessed while playing Polybius!"
+village.kid.pitfall + "Have you seen the new Pitfall game? The graphics are so realistic!"
+village.kid.polybius + "I can't wait to play this game,| it's called Polybius. I hear it's addictive."
+village.kid.waits + "This kid's been hogging the machine for hours,| it'll be worth the wait though."
+village.shop.foods + "Welcome to the Food Mart"
+village.shop.weapons + "Welcome to Hank's Weapon Shop"
+village.shop.treasures + "Arh matey, welcome to Pete's Treasure Trove!"
+note village.shop.treasures Pete talks like a pirate
+village.shop.magic + "Welcome to Merv's Magic Shop"
+village.sign.gaming + "Gaming Lounge:\nNobody under 18 allowed!"
+village.sleeper.sleeps + "Zzzz..."
+village.gambler.1 + "I'm down 1300 rupees,| but if I keep playing I'm bound to win it back."
+village.gambler.2 + "People don't know but slots is a skill game. If you're an expert like me, you make a lot of money."
+village.gambler.3 + "My wife and kids left me,| she said it was either them or the slots. Easiest decision of my life."
+village.drinker.1 + "If life gives you lemons, add vodka."
+village.drinker.2 + "Always buy a bigger bottle than you think you'll need. Better to be safe than sober."
+village.drinker.3 + "Alcohol does not make you fat,| it makes you lean...against tables, walls, floors, and ugly people."
+village.drinker.4 + "Drinking after work is fine,| but if you really want to enjoy working then drink before work."
+village.drinker.5 + "The problem with some people is that when they aren't drunk, they're sober."
+village.drinker.6 + "Everybody's got to believe in something. I believe I'll have another beer."
+village.drinker.7 + "I cook with wine,| sometimes I even add it to the food."
+village.drinker.8 + "I drink wine because my doctor said I shouldn't keep things bottled up."
+village.drinker.9 + "I drink alcohol to drown my problems,| unfortunately my problems are damn good swimmers."
+village.drinker.10 + "Let's have a beer together,| you can open it and I will drink it."
+village.drinker.11 + "I only take a drink on two occasions,| when I'm thirsty and when I'm not."
+village.drinker.12 + "Drunkenness is nothing but voluntary madness."
+village.barmaid.creep + "This creep's been bothering me,| can you ask him to leave me alone?"
+village.barmaid.smell + "He has B.O. and his breath smells like a septic tank."
+village.stranger.1 + "I'm trying to pick up this chick,| it's going well I think."
+village.stranger.2 + "What do you think of my pick-up line? \"You must be made of cheese, because you're looking Gouda!\" I know, good right? I'm such a stud!"
+village.stranger.3 + "Hey do you have some Binaca?"
+village.bartender.order + "What'll it be, stranger?"
+village.bartender.young + "Hey, aren't you a bit young to be in here?"
+village.bartender.arcade + "There's an arcade next door,| why don't you hang out there instead."
+village.zelda.meets + "Link! How nice to bump into you!\nThis is my boyfriend, Brad.\n\n(Brad) Who's this clown?\n\n(Zelda) Oh, he's just...a friend.\n\n(Link) Just a friend?!!\n\n(Zelda) I told you Link, I moved on.\nI'm with Brad now.\n\n(Brad) You hear that clown?\nShe's with me, now buzz off!\n\nSo babe, where was I? Oh ya,\nI was telling you about my pecs.\n\n(Zelda) Maybe it's best you leave\nLink. It was good seeing you."
+village.zelda.told + "I told you Link, I'm with Brad now."
+village.guest.lair + "Beware of Lanmola's Lair below the village,| many who travelled there never returned."
+village.guest.snakes + "They say there's snake creatures as large as...| well... they're big."
+village.guest.shops + "If you travel down there, make sure you equip yourself first by visiting our local shops."
+village.brad.buzz_off + "Buzz off clown, she's with me!"
+village.potions.waits + "I'm making a potion that cures baldness,| all I'm missing is a magic mushroom."
+village.potions.asks + "Oh you have a mushroom, I need it to finish my potion, can I have it?"
+village.potions.thanks + "Thank you for the mushroom"
+village.potions.gives + "Thank you, here's a bag of magic powder in exchange. Sprinkle it on stuff, maybe something will happen."
+village.librarian.welcome + "Welcome to the library,| instructions are located on the sign."
+village.librarian.gives + "Oh! Where did you find this book? It was missing for some time. Thanks for returning it, here's an item from our lost & found."
+village.librarian.thanks + "Thank you for delivering the book."
+village.sign.quiet + "Shhh!"
+note village.sign.quiet The sign with the "instructions" in the library
+village.book.gems + "Book of Gems\n\nThere are 10 known gem types, here's a list ordered from least valuable to most valuable:\nQuartz (Pink)\nTopaz (Orange)\nTurquoise (Cyan)\nCitrine (Yellow)\nAmethyst (Purple)\nJade (Green)\nDiamond (Silver)\nRuby (Red)\nSapphire (Blue)\nOpal (Black)\nFind one of Zora's ponds to\ntrade gems for items."
+village.book.codex + "Codex Seraphinianus\n\nWhat a strange-looking book!"
+village.elder.gives + "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare wishing stone."
+village.elder.pond + "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
+village.elder.luck + "Good luck to you Link."
+village.lady.waits + "I lost my mirror,| please bring it to me if you ever find it."
+village.lady.asks + "My mirror! It was at the library? Can I have it back?"
+village.lady.thanks + "Thank you for finding my mirror."
+village.lady.gives + "Thank you, here's a mushroom from my garden, it has magical properties."
+village.refused + "Ok, let me know if you change your mind."
+note village.refused Two people say this when Link has said no to a trade: the lady who misses her mirror and the shopkeeper with the potions
+village.farmer.1 + "ugh...where am I?"
+village.farmer.2 + "Can you make the room stop spinning?"
+village.farmer.3 + "Is Josie still here? I told her I loved her. Or was her name Fiona?"
+village.farmer.4 + "I need a drink."
+village.farmer.5 + "I'm all wet and smelly. I think I peed myself."
+village.farmer.6 + "Do you mind emptying my barf bowl? I might need it soon."
+village.farmer.7 + "I'm lonely, hold me."
+village.sign.warning + "!Warning!\nBeyond this point lies great danger! Make sure you equip\nyourself before proceeding."
+note village.sign.warning Where the village ends and the way down to Lanmola begins
+dungeon.sign.moldorm + "-BEWARE-\nMoldorm's Lair->\nTurn back now!"
+dungeon.sign.treasure_map + "-Treasure Map-\n10, 7, 9, 5, 3,\n3, 4, 1, 8, 12"
+note dungeon.sign.treasure_map The numbers are a riddle of the original game and stay as they are
+dungeon.miner.1 + "Gib Gub Blib"
+dungeon.miner.2 + "Gluck Buck Gorp"
+dungeon.miner.3 + "Minga minga mac oh ho!"
+note dungeon.miner A miner whom nobody understands. These words mean nothing in English either
+dungeon.frog.1 + "Ribbit, ribbit...hello young traveller, I can give you some tips if you need some."
+dungeon.frog.2 + "You can light up torches by walking up to them and pressing {the @Action}."
+dungeon.frog.3 + "You can run by holding {the @Action} while moving."
+dungeon.frog.4 + "Lighting certain torches may help you progress."
+dungeon.frog.5 + "Some walls are not what they seem."
+dungeon.frog.6 + "What, you want more? The rest is for you to find out, ribbit."
+note dungeon.frog A frog in the first dungeon, who explains the game
+dungeon.turtles.mic.1 + "Cowabunga dude! Where did you come from?"
+dungeon.turtles.mic.2 + "Were you expecting maybe the Addams Family?"
+dungeon.turtles.mic.3 + "My favourite pizza flavors are marshmallow anchovy, or chocolate fudge garlic!"
+dungeon.turtles.don + "This is my new mutagen phase-disruptor. It aligns our cells to fix any cross-over phase issues when travelling to Dimension-X. It still has a few kinks, but it's looking promising."
+dungeon.turtles.game + "Damn! I can't get past this level in Double Dragon!"
+note dungeon.turtles Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
+
+# --- The program's own way to them
+
+== scripts/__Dungeon_Draw_SpecialObjs_Forced.gml
+-- Dungeon_DrawSpecialObjs_Forced
+<<<
+Dialogue : SplitStrToArray(GetPropertyValue(PropertiesArray, "Dialogue"), "\n"),
+Response : SplitStrToArray(GetPropertyValue(PropertiesArray, "Response"), "\n"),
+===
+Dialogue : NovaWords_Authors(GetPropertyValue(PropertiesArray, "Dialogue")),
+Response : NovaWords_Authors(GetPropertyValue(PropertiesArray, "Response")),
+>>>
+<<<
+SignCreate(ObjX + 8, ObjY + 16, GetPropertyValue(PropertiesArray, "Text"), GetPropertyValue(PropertiesArray, "Hidden") != -1);
+===
+SignCreate(ObjX + 8, ObjY + 16, beyond_authors(GetPropertyValue(PropertiesArray, "Text")), GetPropertyValue(PropertiesArray, "Hidden") != -1);
+>>>
+
+# --- Those of the village who have other words in the scripts
+
+== objects/oNPC_OldLady/Create_0.gml
+--
+village.old_lady.wakes "Cough, cough...I don't feel very good. I only wish I knew how my friend Pezo was doing. I haven't seen him in 8 years. He was captured during the rebellion. They would have sent him to jail. " => "Cough, cough...I don't feel very good. I only wish I knew how my friend Pezo was doing. I haven't seen him in 8 years. He was captured during the rebellion. They would have sent him to jail."
+village.old_lady.letter "Oh! You have a letter from Pezo?! Thank you very much! Here, take this reward for your troubles, it is all that I own."
+village.old_lady.no_letter "If you see him, please tell him that Doris misses him."
+village.old_lady.reads "Cough...Cough...Now please\\read me his letter...\\\\'My dearest Doris,\\I lay here in my cold cell, thinking\\about you.\\Jail is lonely at night and my\\heart aches living without you.\\Sleeping alone between these cold\\walls, I cry. I have thought about\\us under warm blankets, caressing\\you, as moonbeams guide us\\through our dreams.\\I sense you're not feeling well, my\\heart aches thinking of you in\\pain. I wish I could take it away\\from you, carry your burden.\\\\I will always be with you, in our\\dreams riding the clouds, holding\\hands, laughing and smiling, as we\\once did.\\Though distance may keep us apart\\for the moment, you are embedded\\deep within my heart.\\Love always,\\Pezo.'" => "Cough...Cough...Now please\nread me his letter...\n\n'My dearest Doris,\nI lay here in my cold cell, thinking about you.\nJail is lonely at night and my heart aches living without you.\nSleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\nI sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n\nI will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\nThough distance may keep us apart\nfor the moment, you are embedded deep within my heart.\nLove always,\nPezo.'"
+note village.old_lady.reads The first page is what she says. Behind the empty line begins Pezo's letter, which Link reads to her
+village.old_lady.thanks "Thank you, that is what I needed\\to hear.\\\\" => "Thank you, that is what I needed to hear."
+village.old_lady.farewell "Farewell...\\\\\\my...\\\\\\friend..." => "Farewell...\n\nmy...\n\nfriend..."
+note village.old_lady.farewell Her last words. An empty line begins a new page each time
+<<<
+return Dialogue_Intro + (ScriptFunction_OldLady_Letter() ? Dialogue_Letter : Dialogue_NoLetter);
+===
+return Say("system.form.then", {first: Dialogue_Intro, second: ScriptFunction_OldLady_Letter() ? Dialogue_Letter : Dialogue_NoLetter});
+>>>
+<<<
+return (ScriptFunction_OldLady_Letter() ? Dialogue_ThankYou + Dialogue_Farewell: Dialogue_Farewell);
+===
+return ScriptFunction_OldLady_Letter() ? Say("system.form.pages", {first: Dialogue_ThankYou, second: Dialogue_Farewell}) : Dialogue_Farewell;
+>>>
+
+== objects/oVillager_ChessPlayer/Step_0.gml
+--
+village.chess.asks "Want to play a game of chess with me?"
+
+# Its data is corrected no more: the texts of the author are read from game/text
+
+== scripts/NovaData.gml
+-- NovaData_Rooms
+<<<
+    // The book with the ten gems, and what the man who was a tree says without the powder
+    SetPropertyValue(houses[8].Objs[14].properties, "Text", @"\Book of Gems\\There are 10 known gem types,\here's a list ordered from least\valuable to most valuable:\Quartz (Pink)\Topaz (Orange)\Turquoise (Cyan)\Citrine (Yellow)\Amethyst (Purple)\Jade (Green)\Diamond (Silver)\Ruby (Red)\Sapphire (Blue)\Opal (Black)\Find one of Zora's ponds to\trade gems for items.");
+    var man = templates[RoomTemplateClass.Village][RoomTemplateClass_Village.Main][0].Objs[23].properties;
+    SetPropertyValue(man, "Response", GetPropertyValue(man, "Response") + "Bring me the magic powder if you wish to trade it for my medallion.\n");
+    NovaData_Spelling(templates[RoomTemplateClass.Village]);
+    NovaData_Spelling(templates[RoomTemplateClass.Other]);
+===
+>>>
+<<<
+// Slips of the pen in what people say, in the village and in the rooms that exist once, and what is not true any more
+function NovaData_Spelling(village) {
+    var slips = [
+        ["What'll be stranger?", "What'll it be, stranger?"],
+        ["I lost my lense ", "I lost my lens "],
+        ["Welcome to the Merv's Magic Shop", "Welcome to Merv's Magic Shop"],
+        ["get passed", "get past"],
+        ["The game comes with a manual with more help.", "The rest is for you to find out, ribbit."]  // there is no manual
+    ];
+    for (var i = 0; i < array_length(village); i++) for (var j = 0; j < array_length(village[i]); j++) {
+        var things = village[i][j].Objs;
+        for (var k = 0; k < array_length(things); k++) {
+            var said = things[k].properties;
+            for (var m = 0; m < array_length(said); m++) if (is_string(said[m].value)) {
+                for (var n = 0; n < array_length(slips); n++) said[m].value = string_replace(said[m].value, slips[n][0], slips[n][1]);
+            }
+        }
+    }
+}
+===
+>>>
+
+== objects/oVillager_Treeman/Create_0.gml
+<<<
+PlaySound = true;
+ItemHolding = ItemClass.Medallion;
+===
+PlaySound = true;
+Response[5] = Say("village.traveller.waits"); //without the powder
+ItemHolding = ItemClass.Medallion;
+>>>
+
+# --- What they say to somebody who only passes by
+
+== scripts/NovaPassing.gml
+<<<
+// A text of the game as one line: "\" breaks its lines, "^" is a space and "?" in front marks a question
+function NovaPassing_Plain(text) {
+    text = string_replace_all(string_replace_all(text, "\\", " "), "^", " ");
+===
+// A text of the game as one line, without the marks in it (NovaWords.gml). "?" in front makes a question of it
+function NovaPassing_Plain(text) {
+    text = string_replace_all(NovaWords_Plain(text), "\n", " ");
+>>>
+<<<
+// Nobody breaks off in the middle of a thought. So this is the first sentence, or its beginning if that says something by itself: the one
+// of them that needs only one line, or else two. If both are too long he says nothing
+===
+// Nobody breaks off in the middle of a thought. So this is the first sentence, or its beginning if that says something by itself, which has a "|"
+// behind it: the one of them that needs only one line, or else two. If both are too long he says nothing
+>>>
+<<<
+    if (array_length(sentence) == 1) return sentence;
+    var thought = NovaPassing_ThoughtOf(words, count);
+    if (array_length(thought) == 1 || array_length(sentence) == 0) return thought;
+    return sentence;
+}
+===
+    var stop = string_pos("|", text);
+    if (array_length(sentence) == 1 || stop == 0) return sentence;
+    var thought = NovaPassing_Plain(string_copy(text, 1, stop - 1));
+    if (string_ends_with(thought, ",")) thought = string_copy(thought, 1, string_length(thought) - 1) + "...";
+    words = string_split(thought, " ");
+    thought = NovaPassing_Break(words, array_length(words));
+    return array_length(thought) == 1 || array_length(sentence) == 0 ? thought : sentence;
+}
+>>>
+<<<
+// Whether a sentence ends after so many words: not in the middle of "B.O. and"
+function NovaPassing_Ends(words, count) {
+    var last = words[count - 1];
+    if (string_pos(string_char_at(last, string_length(last)), ".!?") == 0) return false;
+    var next = string_char_at(words[count], 1);
+    return next != string_lower(next) || next == "\"" || next == "(";
+}
+===
+// Whether a sentence ends after so many words: not in the middle of "B.O. and"
+function NovaPassing_Ends(words, count) {
+    var next = string_char_at(words[count], 1);
+    return NovaWords_EndsSentence(words[count - 1]) && beyond_capitals(next) == next;
+}
+>>>
+<<<
+// Up to the first comma or to where he falters himself. What begins with "if" or "when" waits for the other half
+function NovaPassing_ThoughtOf(words, count) {
+    static waits = ["if", "when", "as", "while", "before", "after", "since", "to"];
+    if (array_contains(waits, string_lower(words[0])) || (words[0] == "I" && words[1] == "guess")) return [];
+    for (var i = 3; i < count; i++) {
+        var last = words[i - 1];
+        var falters = string_pos("...", last) > 0;
+        if (!falters && string_char_at(last, string_length(last)) != ",") continue;
+        var thought = [];
+        array_copy(thought, 0, words, 0, i);
+        if (!falters) thought[i - 1] = string_copy(last, 1, string_length(last) - 1) + "...";
+        return NovaPassing_Break(thought, i);
+    }
+    return [];
+}
+===
+>>>

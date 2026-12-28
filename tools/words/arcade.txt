@@ -1,0 +1,93 @@
+# The arcade and chess. The machines themselves speak English, as they did all over the world: their screens stay as they are
+
+note arcade The arcade, its machines and the game of chess
+note arcade.do What a button does at a machine: one word, as short as it can be. The flat view writes it in capitals
+note arcade.do.grab At the machine with the claw
+note arcade.do.bet At a slot machine and at the poker machine: how many rupees one bets
+note arcade.do.deal At the poker machine: new cards
+note arcade.do.spin At the slot machine: its reels turn
+note arcade.do.hold At the poker machine: this card stays
+note arcade.do.draw At the poker machine: new cards for all that do not stay
+note arcade.do.insert At a machine without credits: a rupee goes in
+note arcade.do.leave One goes away from the machine
+note arcade.do.quit The game on the screen ends
+note arcade.do.again Another game
+note arcade.chess The words of the man who plays chess with Link, on a small panel beside the board. Each line is a sentence
+note arcade.chess.do What a button does at the chessboard
+
+== scripts/NovaArcade.gml
+-- NovaArcade_Prompts
+arcade.do.grab "GRAB" => "Grab"
+arcade.do.leave "LEAVE" => "Leave"
+-- NovaArcade_AddPrompts
+arcade.do.bet "BET" => "Bet"
+arcade.do.deal "DEAL" => "Deal"
+arcade.do.spin "SPIN" => "Spin"
+arcade.do.hold "HOLD" => "Hold"
+arcade.do.draw "DRAW" => "Draw"
+arcade.do.jump "JUMP" => "Jump"
+arcade.do.shoot #all "SHOOT" => "Shoot"
+arcade.do.quit #all "QUIT" => "Quit"
+arcade.do.again #all "AGAIN" => "Again"
+arcade.do.start #all "START" => "Start"
+arcade.do.insert "INSERT" => "Insert"
+arcade.do.leave #all "LEAVE" => "Leave"
+
+== scripts/NovaChess.gml
+-- NovaChess_DrawOver
+arcade.chess.do.again "Again"
+arcade.chess.do.resign "Resign"
+arcade.chess.do.move "Move"
+arcade.chess.do.select #all "Select"
+-- NovaChess_DrawOpponent
+<<<
+var sentences = string_split(string_replace(string_replace(StockfishStr, ". ", ".|"), "! ", "!|"), "|"), count = array_length(sentences);
+===
+var sentences = string_split(StockfishStr, "\n"), count = array_length(sentences), below = top + 64;
+>>>
+<<<
+NovaUI_Text(92, more + 215 + (i - (count - 1) / 2) * 16, sentences[i], 0.95, NovaCream);
+===
+NovaUI_Text(92, more + 215 + (i - (count - 1) / 2) * 16, sentences[i], NovaUI_Fitting(sentences[i], 138, 0.95), NovaCream);
+>>>
+<<<
+for (var i = 0; i < count; i++) NovaUI_Paragraph(296, top + 64 + i * 16, sentences[i], 82, 0.95, NovaCream, 0.5);
+===
+for (var i = 0; i < count; i++) below += max(16, NovaUI_Paragraph(296, below, sentences[i], 82, 0.95, NovaCream, 0.5));
+>>>
+
+== scripts/__Chess.gml
+-- VerifyChecks
+arcade.chess.check "Check!"
+
+== objects/oChessBoard/Create_0.gml
+--
+arcade.chess.won "Checkmate! Good game!" => "Checkmate!\nGood game!"
+arcade.chess.lost "You are a chess master!"
+arcade.chess.draw "It's a draw! Good Game!" => "It's a draw!\nGood Game!"
+arcade.chess.begins "Your move. Good luck!" => "Your move.\nGood luck!"
+note arcade.chess.lost Link has won
+
+== objects/oChessBoard/Draw_0.gml
+<<<
+draw_sprite_stretched(sHUD_Window_DialogueBox, 0, AIWindowX, AIWindowY, AIWindowW, 32);
+draw_sprite(sChess_AI_Icon, 0, AIWindowX + 8, AIWindowY + 8);
+draw_set_font(global.Font_Blue);
+draw_set_halign(fa_left);
+draw_text(AIWindowX + 28, AIWindowY + 10, StockfishStr);
+===
+// As wide as his words need, but it stays in the picture
+draw_set_font(global.Font_Blue);
+draw_set_halign(fa_left);
+var said = string_replace(StockfishStr, "\n", " "), wide = max(AIWindowW, string_width(said) + 35), window_x = AIWindowX;
+if (wide > AIWindowW) window_x = clamp(AIWindowX - (wide - AIWindowW) div 2, oCamera.X, oCamera.X + CAM_W - wide);
+draw_sprite_stretched(sHUD_Window_DialogueBox, 0, window_x, AIWindowY, wide, 32);
+draw_sprite(sChess_AI_Icon, 0, window_x + 8, AIWindowY + 8);
+draw_text(window_x + 28, AIWindowY + 10, said);
+>>>
+
+== objects/oChessBoard/Step_0.gml
+--
+arcade.chess.asks.resign "Resign?"
+arcade.chess.asks.again "New Game?"
+note arcade.chess.asks A question at the chessboard, before the game ends or begins again. Answers: Yes and No

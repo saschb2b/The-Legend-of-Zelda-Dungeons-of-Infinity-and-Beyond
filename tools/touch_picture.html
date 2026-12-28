@@ -25,7 +25,8 @@
   .l { --glyph: url(switch_button_l.png); border-radius: 55% 12px 12px 12px }
   .r { --glyph: url(switch_button_r.png); border-radius: 12px 55% 12px 12px }
 
-  .word { width: auto; height: 52px; padding-inline: .85em 1em; border-radius: 24px }
+  /* The word is not there to be seen, it only makes room: the game writes its own there, with the letters below */
+  .word { width: auto; height: 52px; padding-inline: .85em 1em; border-radius: 24px; color: transparent }
   .word::before { width: 2em; height: 2em; margin-left: -.3em }
   .select { --glyph: url(switch_button_minus.png) }
   .start { --glyph: url(switch_button_plus.png) }
@@ -88,4 +89,28 @@
     cross.setProperty('--right', right + '%');
   }
   for (const name of ['knob', 'knob pressed', 'light']) put('div', name);
+
+  /* The letters lie where no button is: 64 in a row, each in the middle of a cell of its own. Rows of cells begin at these heights */
+  const rows = [10, 204, 244], cell = [32, 40], size = 28, baseline = 30, face = 'system-ui, sans-serif';
+  const letters = [];
+  for (let code = 0x41; code < 0x180; code++) letters.push(String.fromCharCode(code));
+  const capitals = [...letters, ...'ȘȚẞ'].filter(letter => letter.toLowerCase() !== letter), all = [...capitals, ..."0123456789-–'’.,:!?&+/«»¡¿"];
+  const canvas = document.body.appendChild(document.createElement('canvas')), pen = canvas.getContext('2d');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  canvas.style = 'position: absolute; left: 0; top: 0';
+  pen.font = `700 1000px ${face}`;
+  pen.textRendering = 'geometricPrecision';
+  const width = text => pen.measureText(text).width, plain = all.filter(letter => letter >= 'A' && letter <= 'Z');
+  const lines = all.map(letter => {
+    const closer = plain.includes(letter) ? plain.map(next => [next, Math.round(width(letter + next) - width(letter) - width(next))]).filter(([, by]) => by) : [];
+    return [letter, Math.round(width(letter)), ...closer.map(([next, by]) => next + by)].join(' ');
+  });
+  const widths = all.map(letter => width(letter) / 1000 * size);
+  pen.font = `700 ${size}px ${face}`;
+  pen.fillStyle = '#f0d3ab';  // so much brighter than the glass below it a word is, which adds that to it (TouchControls::Piece::light): together #fff5d8
+  all.forEach((letter, i) => pen.fillText(letter, i % 64 * cell[0] + (cell[0] - widths[i]) / 2, rows[Math.floor(i / 64)] + baseline));
+  const list = document.body.appendChild(document.createElement('pre'));
+  list.hidden = true;
+  list.textContent = lines.join('\n');
 </script>

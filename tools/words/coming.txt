@@ -1,0 +1,43 @@
+# Texts that not every branch has yet. Nothing here is missed where it is not there
+
+note options.camera.slower Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
+note arcade.fair The hall of the arcade: a tower with a bell, on which one strikes with the sword, and a cucco to ride
+note arcade.fair.price On the button in the flat view, in capitals: what one try costs
+note arcade.do.strike At the tower with the bell: the hero strikes with his sword
+note arcade.do.cluck On the cucco: it calls
+note play.machine.ride On the small sign at the cucco of the arcade, with the price behind it: the hero may ride it
+
+== scripts/NovaOptions.gml
+-- NovaOption_Info
+maybe options.camera "Camera"
+maybe options.camera.* ["Above", "Behind"]
+maybe options.camera.help "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
+maybe options.camera.slower "runs slower"
+maybe options.look_speed "Look speed"
+maybe options.look_speed.help "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
+maybe options.look_invert "Invert look"
+maybe options.look_invert.help "Up looks down and down looks up while the camera is behind Link."
+
+== scripts/NovaArcadeFair.gml
+-- NovaFair_Word
+maybe <<<
+"INSPECT" : string(NovaFairPrice) + (NovaFairPrice == 1 ? " RUPEE" : " RUPEES");
+===
+"INSPECT" : Say("arcade.fair.price", {count: NovaFairPrice});
+>>>
+maybe arcade.fair.price + "{count} rupee" / "{count} rupees"
+-- NovaFair_Begin
+maybe arcade.fair.no_sword "You need a sword to strike with.\\The cucco takes everybody!" => "You need a sword to strike with.\nThe cucco takes everybody!"
+maybe play.machine.too_poor "You don't have enough rupees."
+-- NovaFair_AddPrompts
+maybe arcade.do.strike "STRIKE" => "Strike"
+maybe arcade.do.cluck "CLUCK" => "Cluck"
+maybe arcade.do.leave #all "LEAVE" => "Leave"
+== scripts/NovaPrices.gml
+-- NovaPrices_Before
+maybe <<<
+(fair.object_index == oNovaFairCucco ? "Ride|" : "Play|") + string(NovaFairPrice)
+===
+(fair.object_index == oNovaFairCucco ? Say("play.machine.ride") : Say("play.machine.play")) + "|" + string(NovaFairPrice)
+>>>
+maybe play.machine.ride + "Ride"

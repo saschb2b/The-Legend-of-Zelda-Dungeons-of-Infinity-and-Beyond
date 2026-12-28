@@ -1,0 +1,382 @@
+# The options, the same pages in the main menu and in the pause menu
+note options The options. A row has a name (as short as it can be), below the list stands what it does.
+note options.tabs The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+note options.toggle What stands beside a switch.
+note options.restore The question before the defaults come back, and below it what happens then.
+
+== scripts/NovaOptions.gml
+-- NovaOption_Says
+<<<
+string(info.first + value * info.step) + "%"
+===
+Say("system.form.percent", {number: info.first + value * info.step})
+>>>
+system.form.percent + "{number}%"
+note system.form.percent So much of a hundred, beside a bar
+
+-- NovaOption_Names
+options.toggle.* ["Off", "On"]
+
+-- NovaOptions_State
+id "Game" => "game"
+id "Display" => "display"
+id "Audio" => "audio"
+id "Controls" => "controls"
+id "Assist" => "assist"
+id "About" => "about"
+options.tabs.1 + "Game"
+options.tabs.2 + "Display"
+options.tabs.3 + "Audio"
+options.tabs.4 + "Controls"
+options.tabs.5 + "Assist"
+options.tabs.6 + "About"
+
+-- NovaOption_Rows
+id "Game" => "game"
+id "Display" => "display"
+id "Audio" => "audio"
+id "Controls" => "controls"
+id "Assist" => "assist"
+id "About" => "about"
+
+-- NovaOption_Info
+options.item_messages "Item messages"
+options.item_messages.help "Show a message when you pick up an item."
+options.skip_title "Skip title intro"
+options.skip_title.help "Lets you skip the opening of the title with a press."
+options.seasons "Seasonal look"
+# Half of the world has its summer in December: the row says when one sees what, not in which season
+maybe options.seasons.help "Snow in the village in winter, fireworks at New Year, and snow globes, parcels and a red cap on 25 December. Takes effect on the next floor." => "Snow in the village from December on, fireworks at New Year, and snow globes, parcels and a red cap on 25 December. Takes effect on the next floor."
+maybe options.seasons.help "The village changes with the year, from blossoms to snow, and a few days have surprises of their own. Takes effect on the next floor." => "The village has blossoms from 20 March, falling leaves from October, snow from December, and surprises on a few days. Takes effect on the next floor."
+options.lantern "Lantern on belt"
+options.lantern.help "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
+options.app_list "App list"
+options.app_list.help "Show the game among the apps of your desktop."
+options.statistics "Statistics"
+options.statistics.help "Whether the game may send anonymous statistics, and all that is in them."
+options.hd2d "HD-2D view"
+options.hd2d.help "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."
+options.hd2d_quality "HD-2D quality"
+options.hd2d_quality.* ["Automatic", "Low", "Medium", "High", "Best"]
+options.hd2d_quality.help "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power, Best is for fast computers."
+options.hd2d_blur "HD-2D blur"
+options.hd2d_blur.help "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
+options.crt "CRT effect"
+options.crt.help "The look of an old television: fine lines, a grille and a soft glow. Hearts and numbers stay sharp. Saved for this player."
+options.square_pixels "Square pixels"
+options.square_pixels.help "Square pixels instead of the slightly wide ones of the SNES. Makes the picture narrower."
+options.integer_scale "Integer scaling"
+options.integer_scale.help "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
+options.gore "Blood and remains"
+options.gore.help "Show blood and remains in dungeons. Takes effect on the next floor."
+options.full_screen "Full screen"
+options.full_screen.help "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
+options.smooth_motion "Smooth motion"
+options.smooth_motion.* ["Automatic", "On", "Off"]
+options.smooth_motion.help "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
+options.hdr_white "HDR brightness"
+options.hdr_white.help "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
+options.frame_rate "Frame rate"
+options.frame_rate.* ["Off", "On", "Details"]
+options.frame_rate.help "How many pictures a second the game shows you, in the upper left corner. Details adds the longest wait for one of them, and the quality."
+options.benchmark "Benchmark"
+options.benchmark.help "A journey of about a minute through the game that shows how fast it runs on this device."
+options.music "Music"
+options.music.help "Volume of the background music."
+options.sfx "Sound effects"
+options.sfx.help "Volume of combat, item and menu sounds."
+options.vibration "Vibration"
+options.vibration.help "Feel hits, shield blocks and big rewards. Set to zero to turn off."
+options.touch_way "Move with"
+options.touch_way.* ["D-pad", "Stick"]
+options.touch_way.help "The D-pad has its place. The stick is wherever your thumb touches the lower left of the screen."
+options.touch_size "Button size"
+maybe options.touch_size.help "How large the buttons under your thumbs are while you play. In menus they stay as they are."
+maybe options.touch_size.help "How large the buttons under your thumbs are while you play."
+options.touch_clear "Button opacity"
+options.touch_clear.help "How well you see the buttons on the screen while you play, from hardly there to solid."
+options.touch_layout "Layout"
+options.touch_layout.help "Put the buttons where your thumbs want them, and make each as large as you like. Held upright, a phone has a layout of its own."
+options.gamepad "Controller"
+options.gamepad.help "Remap controller buttons. Saved for this player."
+options.keyboard "Keyboard"
+options.keyboard.help "Remap keyboard keys. Saved for this player."
+options.button_layout "Buttons go by"
+options.button_layout.* ["Letters", "Places"]
+options.button_layout.help "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."
+options.button_pictures "Button hints"
+options.button_pictures.* ["Automatic", "Nintendo", "Xbox", "PlayStation", "Steam"]
+options.button_pictures.help "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
+options.assist_hearts "Infinite hearts"
+options.assist_hearts.help "You lose no hearts, so you cannot be defeated. Hits still knock you back. Saved for this player."
+options.assist_rupees "Infinite rupees"
+options.assist_rupees.help "Your wallet stays full. Turning this off keeps the rupees. Saved for this player."
+options.updates "Updates"
+options.updates.help "Check for a newer version and read what changed."
+options.credits "Credits"
+options.credits.help "The people behind Dungeons of Infinity."
+
+-- NovaOptions_Reset
+options.device.restored "Every action uses its default again."
+id "Controls" => "controls"
+
+-- NovaOptions_Step
+id "About" => "about"
+
+-- NovaOptions_Trail
+menus.paused #all "Paused"
+menus.options #all "Options"
+options.gamepad "Controller"
+options.keyboard "Keyboard"
+
+-- NovaOptions_DrawHints
+id "About" => "about"
+options.hint.defaults "Defaults"
+options.hint.copy "Copy"
+menus.hint.cancel "Cancel"
+options.hint.reset "Reset"
+<<<
+NovaHint_Select(item.kind == "reset" ? "Select" : "Remap")
+===
+NovaHint_Select(item.kind == "reset" ? undefined : Say("options.hint.remap"))
+>>>
+options.hint.remap + "Remap"
+
+-- NovaOptions_DrawSwitch
+options.toggle.2 "On"
+options.toggle.1 "Off"
+
+-- NovaOptions_SwitchWidth
+options.toggle.2 "On"
+options.toggle.1 "Off"
+
+-- NovaOptions_DrawValue
+options.toggle.2 "On"
+options.toggle.1 "Off"
+options.device.custom "Custom"
+options.device.default "Default"
+
+-- NovaOptions_DrawList
+id "About" => "about"
+<<<
+"Based on Dungeons of Infinity " + VERSION + "\nby Justin Bohemier"
+===
+Say("options.about", {version: VERSION})
+>>>
+options.about + "Based on Dungeons of Infinity {version}\nby Justin Bohemier"
+options.about.device "This device"
+
+-- NovaOptions_DrawQuestion
+<<<
+    var subject, detail;
+    if (state.confirm == "hdr") return NovaHDR_DrawQuestion(state.confirm_focus);
+    if (state.confirm == "device") {
+        subject = NovaRemap_Noun(state.device) + "s";
+        detail = "Your own " + subject + " are replaced.";
+    } else if (state.tabs[state.tab] == "Controls") {
+        subject = "controls";
+        detail = NovaTouch_There() ? "Your own buttons and keys are replaced. All that lies on the screen is reset, too." : "Your own buttons and keys are both replaced.";
+    } else {
+        subject = string_lower(state.tabs[state.tab]) + " settings";
+        detail = "Other tabs keep their settings.";
+    }
+    NovaMenu_Dialog("Restore default " + subject + "?", detail, state.confirm_focus);
+===
+    if (state.confirm == "hdr") return NovaHDR_DrawQuestion(state.confirm_focus);
+    var question, detail = Say("options.restore.others_stay");
+    switch (state.confirm == "device" ? (state.device == Input_Index.Gamepad ? "buttons" : "keys") : state.tabs[state.tab]) {
+        case "buttons":
+            question = Say("options.restore.buttons");
+            detail = Say("options.restore.buttons.detail");
+            break;
+        case "keys":
+            question = Say("options.restore.keys");
+            detail = Say("options.restore.keys.detail");
+            break;
+        case "controls":
+            question = Say("options.restore.controls");
+            detail = NovaTouch_There() ? Say("options.restore.controls.touch") : Say("options.restore.controls.detail");
+            break;
+        case "game": question = Say("options.restore.game"); break;
+        case "display": question = Say("options.restore.display"); break;
+        case "audio": question = Say("options.restore.audio"); break;
+        case "assist": question = Say("options.restore.assist"); break;
+    }
+    NovaMenu_Dialog(question, detail, state.confirm_focus);
+>>>
+options.restore.game + "Restore default game settings?"
+options.restore.display + "Restore default display settings?"
+options.restore.audio + "Restore default audio settings?"
+options.restore.assist + "Restore default assist settings?"
+options.restore.others_stay + "Other tabs keep their settings."
+options.restore.controls + "Restore default controls?"
+options.restore.controls.detail + "Your own buttons and keys are both replaced."
+options.restore.controls.touch + "Your own buttons and keys are replaced. All that lies on the screen is reset, too."
+options.restore.buttons + "Restore default buttons?"
+options.restore.buttons.detail + "Your own buttons are replaced."
+options.restore.keys + "Restore default keys?"
+options.restore.keys.detail + "Your own keys are replaced."
+
+-- NovaOptions_Draw
+<<<
+NovaMenu_Tabs(state.tabs, state.tab, NovaOptions_Layout().tabs_y);
+===
+NovaMenu_Tabs(NovaOptions_TabNames(state), state.tab, NovaOptions_Layout().tabs_y);
+>>>
+<<<
+// Those of the open tab
+function NovaOptions_Rows(state) {
+===
+// Its names, in their order
+function NovaOptions_TabNames(state) {
+    var names = SayAll("options.tabs");
+    array_resize(names, array_length(state.tabs));
+    return names;
+}
+
+// Those of the open tab
+function NovaOptions_Rows(state) {
+>>>
+
+# The page of the buttons, and that of the keys
+note options.verbs What a button or a key does, in the list of the page "Controller" or "Keyboard".
+note options.verbs.groups The headings between them.
+note options.verbs.fixed Those that nobody can change.
+note options.remap What stands below the list of the buttons. {action} is one of the names of options.verbs.
+note options.gamepad The page with the buttons of the controller, and its row in the options.
+note options.keyboard The page with the keys, and its row in the options.
+note options.device Beside the row of the controller or of the keyboard: whether the player has changed anything there.
+
+== scripts/NovaRemap.gml
+-- NovaRemap_List
+options.verbs.groups.movement "Movement"
+options.verbs.up "Up"
+options.verbs.down "Down"
+options.verbs.left "Left"
+options.verbs.right "Right"
+options.verbs.groups.combat "Combat"
+options.verbs.sword "Sword"
+options.verbs.item "Item"
+options.verbs.strafe "Strafe"
+options.verbs.groups.world "World"
+options.verbs.action "Interact"
+options.verbs.map "Map"
+options.verbs.hud "Status"
+options.verbs.groups.menus "Menus"
+options.verbs.inventory "Inventory"
+options.verbs.previous_bag "Previous bag"
+options.verbs.next_bag "Next bag"
+options.remap.restore_all "Restore all defaults"
+options.verbs.fixed "Fixed"
+options.verbs.fixed.confirm "Confirm"
+options.verbs.fixed.back "Back"
+options.verbs.fixed.pause "Pause"
+-- NovaRemap_Swap
+<<<
+moved = user.item.label + (empty ? " keeps its other " : " took its old ") + NovaRemap_Noun(device) + ".";
+===
+var other = user.item.label;
+            if (empty) moved = Say("options.remap.keeps", {action: other});
+            else moved = device == Input_Index.Gamepad ? Say("options.remap.took_button", {action: other}) : Say("options.remap.took_key", {action: other});
+>>>
+options.remap.keeps + "{action} keeps its other key."
+options.remap.took_button + "{action} took its old button."
+options.remap.took_key + "{action} took its old key."
+-- NovaRemap_Restore
+<<<
+item.label + " restored."
+===
+Say("options.remap.restored", {action: item.label})
+>>>
+options.remap.restored + "{action} restored."
+<<<
+function NovaRemap_Only(binding, device) { return NovaKeyLabel(binding) + " is the only " + NovaRemap_Noun(device) + " for " + NovaRemap_Find(binding, device).item.label + "."; }
+===
+function NovaRemap_Only(binding, device) {
+    var button = NovaKeyLabel(binding), action = NovaRemap_Find(binding, device).item.label;
+    return device == Input_Index.Gamepad ? Say("options.remap.only_button", {button: button, action: action}) : Say("options.remap.only_key", {button: button, action: action});
+}
+>>>
+options.remap.only_button + "{button} is the only button for {action}."
+options.remap.only_key + "{button} is the only key for {action}."
+-- NovaRemap_Success
+<<<
+item.label + " changed."
+===
+Say("options.remap.changed", {action: item.label})
+>>>
+options.remap.changed + "{action} changed."
+-- NovaRemap_Failure
+<<<
+(code == NovaScanEnd.TimedOut ? "Nothing pressed. " : "Stopped. ") + item.label + " is unchanged."
+===
+code == NovaScanEnd.TimedOut ? Say("options.remap.nothing_pressed", {action: item.label}) : Say("options.remap.stopped", {action: item.label})
+>>>
+options.remap.nothing_pressed + "Nothing pressed. {action} is unchanged."
+options.remap.stopped + "Stopped. {action} is unchanged."
+-- NovaRemap_Cancel
+options.remap.cancelled "Cancelled."
+-- NovaRemap_DrawKeys
+options.remap.press "Press..."
+-- NovaRemap_DrawRow
+options.remap.press "Press..."
+-- NovaRemap_DrawHelp
+<<<
+var noun = NovaRemap_Noun(state.device);
+    var custom
+===
+var is_pad = state.device == Input_Index.Gamepad;
+    var custom
+>>>
+<<<
+var text = "Choose a new " + noun + " for this. One already in use swaps with it.", usual = undefined;
+    if (state.device == Input_Index.Gamepad && NovaPad_Locked()) {
+===
+var text = is_pad ? Say("options.remap.choose_button") : Say("options.remap.choose_key"), usual = undefined;
+    if (is_pad && NovaPad_Locked()) {
+>>>
+options.remap.choose_button + "Choose a new button for this. One already in use swaps with it."
+options.remap.choose_key + "Choose a new key for this. One already in use swaps with it."
+<<<
+text = "Press the new " + noun + " for " + item.label + "." + (seconds > 0 ? " Time left: " + string(seconds) : "");
+===
+text = is_pad ? Say("options.remap.press_button", {action: item.label}) : Say("options.remap.press_key", {action: item.label});
+        if (seconds > 0) text = NovaWords_Then(text, Say("options.remap.time_left", {seconds: seconds}));
+>>>
+options.remap.press_button + "Press the new button for {action}."
+options.remap.press_key + "Press the new key for {action}."
+options.remap.time_left + "Time left: {seconds}"
+options.remap.reset "Return every action on this page to its default."
+options.remap.all_default "Every action already uses its default."
+options.remap.second_key "Choose another key for this. One already in use moves here."
+<<<
+(NovaTouch_There() ? "Its button is not on this screen." : "This controller doesn't have that button.") + " Choose another one."
+===
+NovaTouch_There() ? Say("options.remap.not_on_glass") : Say("options.remap.not_on_pad")
+>>>
+options.remap.not_on_glass + "Its button is not on this screen. Choose another one."
+options.remap.not_on_pad + "This controller doesn't have that button. Choose another one."
+options.remap.default_is "Changed. Its default is"
+note options.remap.default_is The picture of a button or the name of a key stands behind it.
+<<<
+function NovaRemap_Noun(device) { return device == Input_Index.Gamepad ? "button" : "key"; }
+
+===
+
+>>>
+
+== scripts/NovaOptionPictures.gml
+-- NovaOptions_DrawOnStage
+options.item_messages.sample "You got the {Hookshot}!"
+note options.item_messages.sample The message as the picture of this option shows it, small and in one line
+-- NovaOptions_DrawLetters
+<<<
+static words = ["Sword", "Act", "Item", "Map"];
+===
+var words = SayAll("options.button_layout.does");
+>>>
+options.button_layout.does.1 + "Sword"
+options.button_layout.does.2 + "Act"
+options.button_layout.does.3 + "Item"
+options.button_layout.does.4 + "Map"
+note options.button_layout.does What the four buttons of a controller do, small below each of them in the picture of this option

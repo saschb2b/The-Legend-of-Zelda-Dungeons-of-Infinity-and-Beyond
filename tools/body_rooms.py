@@ -22,7 +22,7 @@ SIZE, SIDE = (1280, 960), 288                       # of a picture of the game, 
 AROUND, LARGEST = 44, 100                           # so many pixels of the game to all sides of the middle, or more for a large body, but not for more of it than that
 GONE = 12                                           # pixels of the game that something must have moved before the picture follows it
 # What a picture shows at once, and how many of them a room has at most: chests that only come when somebody has solved it, and the switches, which are below pots
-SHOWN = {'chest ': (6, 'oItem_Treasure:visible=0 visible 1'), 'thing oFloorSwitch': (40, 'oPot:visible=1 visible 0')}
+SHOWN = {'chest ': (6, ['oItem_Treasure:visible=0 visible 1']), 'thing oFloorSwitch': (40, ['oPot:visible=1 x -999', 'oPot:visible=1 visible 0'])}
 
 NOTING = threading.Lock()
 
@@ -60,7 +60,7 @@ def visit(job):
             commands.append(f'{step + 1} clear')
             calm = True
         for many, what in shown_at_once(kind):
-            commands += [f'{step + 2} set {what}'] * many
+            commands += [f'{step + 2} set {one}' for one in what] * many
         commands += [f'{step + 2} near {x} {y} {20 + size_of(kind) // 2}', f'{step + rooms.SHOT} seen']
         shots.append([step + rooms.SHOT + frame * EVERY for frame in range(frames)])
     every = [step for steps in shots for step in steps]
