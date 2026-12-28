@@ -21,9 +21,9 @@ constexpr int kInMenu = 60;         // after so many without an adventure anothe
 void Seats::give(int player, int slot) {
     if (player <= 0 || player >= kMost) return;
     int& his = slots_[static_cast<size_t>(player)];
-    // He has gone, and whoever is alone now may have been alone all the time.
-    if (slot == kNone && his != kNone) age_ = kNever, former_ = kNone;
+    const bool goes = slot == kNone && his != kNone;
     his = slot;
+    if (goes && !several()) age_ = kNever, former_ = kNone;  // whoever is alone now may have been alone all the time
     pressed_.slot = newcomer_ = kNone;
 }
 

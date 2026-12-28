@@ -591,7 +591,7 @@ struct WholeState::Packing {
                       i.sprite, i.mask, i.image_index, i.image_speed, i.image_xscale, i.image_yscale, i.image_angle, i.image_alpha, i.image_blend,
                       i.depth, i.layer, i.visible, i.solid, i.persistent, i.alarm, i.active, i.listed, i.changed, i.destroyed, i.places, i.joined,
                       i.lies_on, i.element, i.body, i.bearer);
-                if (i.object != object || i.id < kFirstInstance || i.id > 1000000000 || i.bearer < -1 || i.bearer >= engine.world.party.size() ||
+                if (i.object != object || i.id < kFirstInstance || i.id > 1000000000 || i.bearer < -1 || i.bearer >= engine.world.party.places() ||
                     i.body < -1 || i.body >= static_cast<int>(engine.world.bodies.known_.size()) ||
                     i.sprite >= static_cast<int>(engine.world.sprites.sprites_.size()) || i.mask >= static_cast<int>(engine.world.sprites.sprites_.size()))
                     return fail("bad instance");

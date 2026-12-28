@@ -142,7 +142,7 @@ void SoundOutput::add_voices(int count) {
     for (Voice& voice : voices_) {
         if (!voice.sound || voice.paused) continue;
         const Glide &sound = voice.sound->heard_gain, &group = groups_[voice.sound->group];
-        const float gain = voice.volume.at(time_) * sound.at(time_) * group.at(time_) * master;
+        const float gain = voice.volume.at(time_) * voice.share.at(time_) * sound.at(time_) * group.at(time_) * master;
         const bool comes_back = delay > count && voice.sound->echoes.load(std::memory_order_relaxed);
         if (!(comes_back ? add_twice(voice, count, gain, delay) : voice.add_to(left_ + held_, right_ + held_, count, gain))) end(voice);
     }

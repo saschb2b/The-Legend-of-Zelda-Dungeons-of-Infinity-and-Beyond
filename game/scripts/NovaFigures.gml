@@ -18,11 +18,11 @@ enum NovaPose {
 }
 
 global.NovaFigures = -1;
-// Which of them wears another tunic than the green one, and which, and whether it is the second one's (NovaPartyLook.gml)
+// Which of them wears another tunic than the green one, and which, and the place of whoever has clothes of his own (NovaPartyLook.gml)
 global.NovaFiguresDress = [-1, 0, 0];
 
 function NovaFigures_Dress(character, tunic) {
-    var friend = character >= 0 && beyond_party_now() > 0 && NovaPartyLook_HasDress() ? 1 : 0;
+    var friend = character >= 0 && NovaPartyLook_HasDress() ? beyond_party_now() : 0;
     var dress = tunic + friend > 0 ? [character, tunic, friend] : [-1, 0, 0];
     if (array_equals(dress, global.NovaFiguresDress)) return;
     global.NovaFiguresDress = dress;
@@ -59,7 +59,7 @@ function NovaFigures_Make() {
     draw_clear_alpha(c_black, 0);
     for (var character = 0; character < LinkCharacters; character++) {
         var dressed = character == global.NovaFiguresDress[0];
-        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + global.NovaFiguresDress[2], false, []);
+        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + min(global.NovaFiguresDress[2], 1), false, []);
         for (var pose = 0; pose < NovaPose.Count; pose++) {
             var sheet = global.LinkCharacterSpr[character];
             var parts = global.NovaFigureParts[pose];
