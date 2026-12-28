@@ -119,8 +119,13 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
     put(graphics_, "Floor", upper ? 0 : kLowerFloor);
     put(graphics_, "Low", static_cast<float>(frame.camera.low()));
     rooms_.each([&](const RoomModel& room) {
+        // In Low blades have their own light. An empty upper floor over a village road has no one to read its canvas.
+        if (upper && !room.around && room.coarse && room.floor == 6 && room.relief.meadow && !room.fairy_pool.picture &&
+            std::none_of(room.relief.parts.begin(), room.relief.parts.end(), [](const Relief::Part& part) {
+                return part.pass >= Relief::kUpperRim && part.layer == Relief::kLevel && part.count > 0;
+            })) return;
         // Around the floor of the title the land goes on (valley.h). In the temple a floor may be only a small
-        // part of the room, or missing altogether (trim_temple).
+        // part of the room, or missing altogether (trim_floors).
         Rectangle area = frame.camera.is_low() ? seen : room.with_land();
         if (!room.around && room.hall && room.hall->windows == RoomWindow::kLake) {
             const Rectangle& lit = room.lit_floor[upper];

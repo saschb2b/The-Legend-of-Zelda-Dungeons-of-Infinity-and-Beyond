@@ -429,11 +429,25 @@ void WallFaces::add_side(int column, int row, Side way, double rise) {
     // It reaches over the ends of its tile, so its stones are never the first or the last ones of their picture.
     const WallStones::Spot stones = WallStones::side(2 + (south ? column : row) % 4);
     const double start = south ? room_x(column) : room_y(row);
+    // Keep the cuts where the wall meets solid stone. They also affect the light through the windows.
+    const bool straight = !in_stone_ && !low && !both[0].leans && !both[1].leans && courses_ && kind_ < kLastWalls;
+    const auto light_at = [&](double z) {
+        const double down = (top - z) / full;
+        return on_stone ? kInStone * (1 - kLostThere * down) : 0.85 * (1 - down);
+    };
     double lower = 0;
     for (double upper = slope ? top : top - kBevel; upper > bottom; upper = lower) {
-        lower = std::max(upper - kTile, bottom);
-        for (const double stop : {both[0].meets, both[1].meets, base}) {
-            if (stop < upper && stop > lower) lower = stop;
+        double stop = bottom;
+        for (const double at_height : {both[0].meets, both[1].meets, base}) {
+            if (at_height < upper) stop = std::max(stop, at_height);
+        }
+        lower = std::max(upper - kTile, stop);
+        // Keep one face while the picture continues and the light changes by the same number of steps in each tile.
+        if (straight && lower - kTile >= stop) {
+            const auto shade = [&](double z) { return std::lround(255 * light_at(z)); };
+            const long change = shade(upper) - shade(lower);
+            while (lower - kTile >= stop && WallStones::higher(top - lower) == WallStones::higher(top - lower + kTile) &&
+                   shade(lower) - shade(lower - kTile) == change) lower -= kTile;
         }
         const double higher = WallStones::higher(top - lower);
         Corner quad[4];
@@ -442,7 +456,7 @@ void WallFaces::add_side(int column, int row, Side way, double rise) {
             const int side = i % 2 ? 1 : -1;
             double z = i / 2 ? lower : upper;
             if (slope) z = std::min(z, base + low_rise(column + i % 2, row + 1));
-            const double down = (top - z) / full, light = on_stone ? kInStone * (1 - kLostThere * down) : 0.85 * (1 - down), lit = on_stone ? WallCourses::kOnEdge : light;
+            const double light = light_at(z), lit = on_stone ? WallCourses::kOnEdge : light;
             double along = end.at + side *
                 ((upper <= end.meets ? kCut : 0) - (end.leans ? kTile * (south ? walls_.lean_aside() : walls_.lean()) * std::clamp((z - base) / rise, 0.0, 1.0) : 0));
             if (south && low) along += side * leaning(column + side, row, z - base);

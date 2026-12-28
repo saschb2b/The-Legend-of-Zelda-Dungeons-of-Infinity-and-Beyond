@@ -217,6 +217,12 @@ Modeller Modeller::grounded() const {
     return {space, fine_, to_};
 }
 
+Modeller Modeller::inlaid() const {
+    // The main view already omits the back. Keep its original front triangles:
+    // depending on the slope, pairing them can change the diagonal that gets drawn.
+    return AllAround::is_on() ? mounted() : Modeller(space_, fine_, to_);
+}
+
 Modeller Modeller::mounted() const {
     ModelSpace space = space_;
     space.mounted = true;
@@ -534,7 +540,7 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
     for (int piece = 0; piece < top; piece++) add_piece(piece);
 }
 
-void Modeller::ball(const Vector& middle, const Vector& size, const Paint& paint) {
+void Modeller::ball(const Vector& middle, const Vector& size, const Paint& paint, Ball part) {
     light_from(middle.z - size.z, middle.z + size.z, paint);
     cut_timber(middle - size, middle + size, paint);
     const bool small = std::max({size.x, size.y, size.z}) < kSmall;
@@ -547,7 +553,9 @@ void Modeller::ball(const Vector& middle, const Vector& size, const Paint& paint
         edge.facing = facing_of({way.x / size.x, way.y / size.y, way.z / size.z});
         return edge;
     };
-    for (int row = 0; row < rows; row++) {
+    // Keep the original latitudes and normals, including the strip across the equator for odd row counts.
+    const int shown = part == kStud && AllAround::is_on() ? (rows + 1) / 2 : rows;
+    for (int row = 0; row < shown; row++) {
         for (int column = 0; column < 2 * half; column++) keep({edge_of(column + 1, row), edge_of(column, row), edge_of(column, row + 1), edge_of(column + 1, row + 1)});
     }
     put_kept(paint);
@@ -592,10 +600,10 @@ void Modeller::cord(const Outline& outline, double z, double thick, const Paint&
     for (const Dot& dot : outline) all.push_back({{dot.x, dot.y, z}, thick});
     if (all.empty()) return;
     all.push_back(all.front());
-    bend_rod(all, paint, joined);
+    bend_rod(all, paint, joined, space_.mounted);
 }
 
-void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint, bool joined) {
+void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint, bool joined, bool in_surface) {
     double low = 1e9, high = -1e9;
     for (const Knot& knot : all) {
         low = std::min(low, knot.at.z - knot.thick);
@@ -634,8 +642,10 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint, bool j
         edge.wood.across = begins.across + 2 * kPi * side / sides * thickest;
         return edge;
     };
+    // A level cord starts at its outer edge and runs under the surface for the first half turn.
+    const int first = in_surface ? sides / 2 : 0;
     for (size_t i = 0; i + 1 < all.size(); i++) {
-        for (int side = 0; side < sides; side++) keep({ring(i, side), ring(i, side + 1), ring(i + 1, side + 1), ring(i + 1, side)});
+        for (int side = first; side < sides; side++) keep({ring(i, side), ring(i, side + 1), ring(i + 1, side + 1), ring(i + 1, side)});
         put_kept(paint);
     }
 }
