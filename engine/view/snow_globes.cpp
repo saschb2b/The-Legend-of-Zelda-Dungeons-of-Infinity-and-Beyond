@@ -234,13 +234,13 @@ void add_stand(Modeller& to) {
     Modeller front = to.upright({0, -0.75, kTop});
     if (to.is_fine()) front.block({2.2, 0.75, 0}, {13.8, 1.75, 0.35}, 0.15, wood);
     front.block({6, 0.6, 0.1}, {10, 1.7, 0.6}, 0.2, gold);
-    for (const double x : {3.4, 12.6}) front.ball({x, 1.3, 0.35}, {0.4, 0.4, 0.25}, gold);
-    to.plate(rounded(1.2, -14.8, 14.8, -1.5, 2.2), middle, kTop - 0.6, kTop - 0.1, 0.4, edge);
-    to.plate(rounded(1.6, -14.4, 14.4, -1.9, 2.0), middle, kTop - 0.3, kTop + 0.1, 0.35, frame);
-    to.plate(rounded(3.3, -13, 12.7, -3.4, 1.8), middle, kTop, kTop + 0.12, 0.12, dark);
-    to.plate(rounded(3.6, -12.7, 12.4, -3.7, 1.6), middle, kTop, kTop + 0.2, 0.2, wood);
+    for (const double x : {3.4, 12.6}) front.ball({x, 1.3, 0.35}, {0.4, 0.4, 0.25}, gold, to.is_fine() ? Modeller::kStud : Modeller::kWhole);
+    to.inlaid().plate(rounded(1.2, -14.8, 14.8, -1.5, 2.2), middle, kTop - 0.6, kTop - 0.1, 0.4, edge);
+    to.inlaid().plate(rounded(1.6, -14.4, 14.4, -1.9, 2.0), middle, kTop - 0.3, kTop + 0.1, 0.35, frame);
+    to.inlaid().plate(rounded(3.3, -13, 12.7, -3.4, 1.8), middle, kTop, kTop + 0.12, 0.12, dark);
+    to.inlaid().plate(rounded(3.6, -12.7, 12.4, -3.7, 1.6), middle, kTop, kTop + 0.2, 0.2, wood);
     for (const double x : {5.5, 10.5}) to.turned(x, -10.5, {{0.7, kTop + 0.1}, {0.65, kTop + 0.4}, {0.4, kTop + 0.6}, {0.01, kTop + 0.65}}, gold);
-    to.plate({{7, -6.2}, {9, -6.2}, {10, -3.9}, {6, -3.9}}, {8, -5}, kTop, kTop + 0.45, 0.2, gold);
+    to.inlaid().plate({{7, -6.2}, {9, -6.2}, {10, -3.9}, {6, -3.9}}, {8, -5}, kTop, kTop + 0.45, 0.2, gold);
 }
 
 }  // namespace

@@ -253,7 +253,9 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.relief.hidden = {};
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
-            if (!model.around && fine_.coarse && model.hall && model.hall->windows == RoomWindow::kLake) trim_temple(model.relief, tiles_of(level_, model.index, model.place), model.lit_floor);
+            if (!model.around && fine_.coarse && ((model.floor == 6 && model.relief.meadow) || (model.hall && model.hall->windows == RoomWindow::kLake))) {
+                trim_floors(model.relief, tiles_of(level_, model.index, model.place), model.lit_floor);
+            }
             model.finish_relief();
             model.relief_mesh = send(model.relief.corners, model.relief.closed);
             stage_ = kSceneryMesh;
