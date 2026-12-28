@@ -1,4 +1,4 @@
-// How two find each other. Only after both say yes can the game take the wire, once.
+// How friends find each other. Only after both say yes can the game take the wire, once.
 #pragma once
 
 #include <array>
@@ -24,6 +24,20 @@ struct Meeting {
     virtual Code code() const = 0;
     virtual std::string friend_name() const = 0;  // at most 12 letters that the font has
     virtual std::unique_ptr<Wire> take_wire() = 0;
+
+    // At the host, places 1 to 3 keep their numbers. A free place is off. A broken line stays failed until part().
+    // A meeting for just two has one guest, at place 1.
+    virtual State state(int guest) const {
+        if (guest != 1) return State::kOff;
+        const State one = state();
+        return one == State::kKnocking || one == State::kJoining || one == State::kTogether ? one : State::kOff;
+    }
+    // Increment once on a new knock, even if the name is the same. A late Yes must not admit another guest.
+    virtual unsigned visit(int) const { return 0; }
+    virtual std::string friend_name(int guest) const { return guest == 1 ? friend_name() : ""; }
+    virtual void answer(int guest, bool yes) { if (guest == 1) answer(yes); }
+    virtual std::unique_ptr<Wire> take_wire(int guest) { return guest == 1 ? take_wire() : nullptr; }
+    virtual void part(int guest) { if (guest == 1) leave(); }
 };
 
 }  // namespace beyond
