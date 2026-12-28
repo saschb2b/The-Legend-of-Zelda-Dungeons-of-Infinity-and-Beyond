@@ -32,7 +32,7 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
         half.waits = 0;
     } else {
         card.x = side == 0 ? NovaStatusLeft : width - NovaStatusLeft - NovaPartyCorner;
-        card.y = row == 0 ? 12 : (rows > 2 ? 12 + 46 * row : height - 14 - NovaPartyStatus_CornerHigh());
+        card.y = NovaPartyStatus_CornerTop(status, layout, scale, row, rows);
         status.places = [[card.x - 6, card.y - 12, NovaPartyCorner + 12, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
         NovaStatus_LookBehind(status, layout, scale);
     }
@@ -96,15 +96,30 @@ function NovaPartyStatus_PaintCard(status, card) {
     return moves;
 }
 
-// The same without glass, on a soft shade: the bar and the slot, and beside them hearts and rupees
-function NovaPartyStatus_CornerHigh() { return max(ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6 + 28, 42); }
+// The same without glass, on a soft shade: the bar and the slot, and beside them hearts and rupees. A half of the window is higher than the picture of the game in it, and then that stands
+// above and below it, and not on the room
+function NovaPartyStatus_CornerTop(status, layout, scale, row, rows) {
+    var height = layout.stage_height / scale, above = layout.above / scale, below = layout.below / scale, hearts = ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6;
+    if (rows > 2) return 12 + 46 * row;
+    if (row == 0) return above >= hearts + 28 ? max(8 - above, min(-38, -24 - hearts)) : 12;
+    var things = NovaStatus_Room(max(status.parts[NovaStatusPart.Bar], status.parts[NovaStatusPart.Slot])) * 38;
+    var high = max(things, hearts + 3 + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3)) + 14 * NovaStatus_Room(NovaPartyStatus_Counts(status, 1, 2)));
+    return below >= high + 8 ? min(height + 8, height + below - 8 - high) : height - 10 - high; // whatever stands there stands at the lower edge
+}
+
+// How far one of these two counters is there
+function NovaPartyStatus_Counts(status, one, other_one) {
+    var parts = status.parts, counters = status.counters;
+    return max(min(parts[NovaStatusPart.Rupees + one], counters[one].there), min(parts[NovaStatusPart.Rupees + other_one], counters[other_one].there));
+}
+
 function NovaPartyStatus_PaintCorner(status, card) {
     var x = card.x, y = card.y, capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount, high = ceil(capacity / NovaPartyHearts) * 8.6;
     NovaUI_Shade(x - 6, y - 42, NovaPartyCorner + 12, 40 + max(high + 16, 34) + (y > 12 ? 30 : 0), 34, 0.4);
     NovaPartyStatus_Line(x + 43, y - 4, 43, card.who);
     var counters = NovaStatus_ReadCounters(status, 0), moves = NovaPartyStatus_Things(status, x, y, 38); // the slot counts bombs like one of them
     moves = NovaStatus_Hearts(status, x + 43, y + 1, 8.6, capacity, status.passed, NovaPartyHearts) || moves;
-    var alpha = global.NovaUI.alpha, lefts = [43, 43, 71, 78], rows = [0, 14, 14, 0];
+    var alpha = global.NovaUI.alpha, below = 14 * NovaStatus_Room(max(counters[0].part, counters[3].part)), lefts = [43, 43, 71, 78], rows = [0, below, below, 0];
     for (var i = 0; i < 4 && card.small < 2; i++) {
         global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
         if (counters[i].part > 0) NovaStatus_Counter(counters[i], x + lefts[i], y + high + 10 + rows[i]);
