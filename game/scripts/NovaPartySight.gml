@@ -641,13 +641,18 @@ function NovaPartySight_OverPart() {
             if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free);
         }
     }
+    var boxes = [];
     for (var n = 0; n < array_length(who); n++) { // words over all of that
         beyond_party_turn(who[n]);
         with (oRender) {
-            var scale = NovaStatus_Scale(layout);
-            NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
-            NovaPrompt_DrawAction(layout, scale);
-            NovaUI_End();
+            var scale = NovaStatus_Scale(layout), others = NovaPartyWords_With(who);
+            PromptBox = undefined;
+            if (others != undefined) {
+                NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+                NovaPrompt_DrawAction(layout, scale, others, boxes);
+                NovaUI_End();
+            }
+            if (PromptBox != undefined) array_push(boxes, PromptBox);
             if (who[n] != before) NovaAlert_Draw(layout, !instance_exists(oDialogueBox));
             NovaPartySight_DrawWords(layout, who[n], part.heroes);
         }

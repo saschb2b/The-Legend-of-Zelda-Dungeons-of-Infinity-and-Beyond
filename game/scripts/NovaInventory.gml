@@ -520,10 +520,11 @@ function NovaInventory_Pager(layout) {
 function NovaInventory_Footer(layout) {
     var info = NovaInventory_Info();
     var action = beyond_capitals(info ? Say("menus.hint.more") : NovaInventory_Action());
+    var gift = info || MenuEnable ? undefined : NovaPartyBags_Gift(Cells[Cell]), whom = gift == undefined ? undefined : NovaPartyBags_Whom(gift), give = beyond_capitals(Say("play.bag.give"));
     var prompts = [
         {binding: NovaPage_Binding("item"), label: beyond_capitals(Say("play.bag.equip")), visible: !info && !MenuEnable && NovaInventory_CanEquip()},
         {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: beyond_capitals(Say("play.bag.actions")), visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
-        {binding: NovaBinding("map"), label: beyond_capitals(Say("play.bag.give")), visible: !info && !MenuEnable && NovaPartyBags_Gift(Cells[Cell]) != undefined},
+        {binding: NovaBinding("map"), label: give, reserve: give + (whom == undefined ? "" : "    "), visible: gift != undefined, who: whom},
         {binding: NovaBinding(NovaVerb_Back), label: beyond_capitals(Say("menus.hint.close")), visible: true}
     ];
     var font = draw_get_font();
@@ -550,6 +551,14 @@ function NovaInventory_Prompts(layout) {
     }
     var prompts = array_filter(NovaInventory_Footer(layout), function(prompt) { return prompt.visible; });
     NovaTap_FlatHints(prompts);
-    for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);
+    for (var i = 0; i < array_length(prompts); i++) {
+        NovaHintDraw(prompts[i]);
+        if (prompts[i][$ "who"] == undefined) continue;
+        var scale = prompts[i].scale_x, alpha = draw_get_alpha(); // before the word: here a button stands behind it
+        NovaUI_Begin(0, 0, scale);
+        NovaPartyStatus_Stones(prompts[i].x / scale - 11, prompts[i].y / scale + (prompts[i].who > 1 ? 3.5 : 0), prompts[i].who, alpha);
+        NovaUI_End();
+        draw_set_alpha(alpha);
+    }
     draw_set_alpha(1);
 }

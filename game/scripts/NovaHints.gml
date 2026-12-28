@@ -9,6 +9,8 @@
 //   reserve     the longest label it can have there, so that the others stay where they are when it changes
 //   price       what the thing costs whose name the label is (NovaPrices_Of)
 //   pressed     whether a stick is down now that shows by moving how it is pressed (NovaUI_DrawGlyph)
+//   also        the buttons of others for whom it is there as well, as [whose, binding] (NovaPartyWords_Buttons)
+//   who         the friend whom it is about: his stones stand behind the word
 //
 //   NovaHint_DrawStrip(…)      several hints on one strip, with the middle of its right end at a place of the page
 //   NovaHint_DrawAlone(…)      one of them without a strip, on something that has a ground of its own
@@ -18,6 +20,8 @@
 #macro NovaHintEdge 6    // from the end of the strip to the first button
 #macro NovaHintBeside 3  // from a button to its word
 #macro NovaHintApart 7   // from a word to the next button
+#macro NovaHintAlso 1.5  // from a button to that of somebody else for the same
+#macro NovaHintStones 20 // of a friend, behind a word
 #macro NovaHintRight 375 // where the strip of a page ends, below the edge of its panels,
 #macro NovaHintMiddle 241
 #macro NovaHintSmall 0.6 // in the room one of a letter has so much of a unit of a page: capitals are 2.2 % as high as a window of 4:3
@@ -57,6 +61,13 @@ function NovaHint_Width(hint, label = undefined) {
     var width = NovaUI_GlyphWidth(hint.binding, NovaHint_Size(global.NovaUI.pixels)), price = hint[$ "price"];
     if (label != "") width += NovaHintBeside + NovaUI_TextWidth(label);
     if ((hint[$ "heart"] ?? 0) > 0) width += 17;
+    if (hint[$ "who"] != undefined) width += NovaHintStones;
+    var also = hint[$ "also"] ?? [];
+    for (var i = 0; i < array_length(also); i++) {
+        var before = beyond_party_turn(also[i][0]);
+        width += NovaHintAlso + NovaUI_GlyphWidth(also[i][1], NovaHint_Size(global.NovaUI.pixels));
+        beyond_party_turn(before);
+    }
     return price == undefined ? width : width + 5 + NovaPrices_Width(price, 1);
 }
 
@@ -64,10 +75,20 @@ function NovaHint_Width(hint, label = undefined) {
 function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
     var size = NovaHint_Size(global.NovaUI.pixels), price = hint[$ "price"];
     if (global.NovaUI.ink == undefined) NovaHint_ShadeButton(x, y, size, NovaUI_GlyphWidth(hint.binding, size), alpha);
-    x += NovaUI_Glyph(hint.binding, x, y, size, alpha, hint[$ "pressed"]) + NovaHintBeside;
+    x += NovaUI_Glyph(hint.binding, x, y, size, alpha, hint[$ "pressed"]);
+    var also = hint[$ "also"] ?? [];
+    for (var i = 0; i < array_length(also); i++) {
+        var before = beyond_party_turn(also[i][0]);
+        x += NovaHintAlso;
+        if (global.NovaUI.ink == undefined) NovaHint_ShadeButton(x, y, size, NovaUI_GlyphWidth(also[i][1], size), alpha);
+        x += NovaUI_Glyph(also[i][1], x, y, size, alpha);
+        beyond_party_turn(before);
+    }
+    x += NovaHintBeside;
     if (hint.label != "") x = NovaUI_Text(x, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
     if ((hint[$ "heart"] ?? 0) > 0) NovaUI_Heart(x + 4, y - 6.5, 13, hint.heart, alpha * words);
     if (price != undefined) NovaPrices_DrawPrice(x + 5, y, price, 1, alpha * words);
+    if (hint[$ "who"] != undefined) NovaPartyStatus_Stones(x + NovaHintStones / 2 + 2, y + (hint.who > 1 ? 3.5 : 0), hint.who, alpha * words);
 }
 
 // The letter is a hole in the picture of a button, and light ground would shine through it
