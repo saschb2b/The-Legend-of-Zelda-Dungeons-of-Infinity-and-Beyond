@@ -185,6 +185,7 @@ bool RoomBuilder::step(const RoomModel* old) {
                 Crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())}).add_to(model.relief);
             }
             props_ = std::make_unique<PropBuilder>(model.props, fine_, sight_);
+            props_->stand_among(model.relief.wall_kind);
             if (around_ && around_->is_south()) props_->show_feet();
             if (model.is_house) props_->look_from((model.place.x + model.place.right()) / 2);
             if (model.is_house && model.relief.closed) {

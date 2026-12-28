@@ -30,6 +30,7 @@
 #include "view/lighting.h"
 #include "view/quality_choice.h"
 #include "view/remembered.h"
+#include "view/rocking.h"
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
@@ -151,7 +152,7 @@ public:
     // Light that the scripts want in its rooms from the next picture on.
     void set_shines(const std::vector<Shine>& shines) { staging_.asked_for = shines; }
     // A piece of something broken that has just met the floor (broken_things.h)
-    bool hear(BrokenThings::Clink& clink) { return on_ && broken_.hear(clink); }
+    bool hear(BrokenThings::Clink& clink);
     double heard_rain() const { return on_ ? static_cast<double>(lighting_.heard_rain()) : 0; }  // of a shower in the village (hours.h), from 0 to 1
     // Whether one hears the water that the storm brings into the sewers (storm_drain.h), and whether it has begun to come since the last question.
     bool hears_storm() const { return on_ && lighting_.hears_storm(); }
@@ -264,6 +265,7 @@ private:
     void find_heroes();
     void find_feet();
     void remember();
+    void rock();
     void focus();
     void show_side();
     void look_from_behind();
@@ -322,6 +324,7 @@ private:
     Remembered remembered_;
     std::vector<Feet> feet_;  // of all who walk on this floor of the game
     BrokenThings broken_;
+    Rocking rocking_;
     Lens lens_;
     Fringe fringe_;
     TiltedCamera game_view_;            // the game's, whichever is shown,
