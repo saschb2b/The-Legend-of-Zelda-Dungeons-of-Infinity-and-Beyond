@@ -122,6 +122,8 @@ def start(args, folder, request, through, first_start=False):
     if args.moment:
         # Choose the controller before joining. Once home, acknowledge a lost host with B.
         buttons = moments.buttons(args.moment) if host else ('60:14:63' if args.leave else '60:14:63,910:0:913')
+        if not host and args.moment == moments.MOMENTS['help']:
+            buttons += ',600:1:606'
         steps = (args.moment.invite if host else 240) + 1090
     if args.leave and not host and not args.moment and not args.pictures:
         # Open the guest's pause page, choose Leave, then confirm.
@@ -234,6 +236,8 @@ def run(args, work):
             if args.through == 'epic' and os.environ.get('BEYOND_TEST_ONLINE_RELAY') == '1' and 'Internet connection relayed' not in out:
                 raise RuntimeError('No relay on ' + folder.name)
             if args.moment:
+                if args.moment == moments.MOMENTS['help']:
+                    moments.check_help(out)
                 if args.moment == moments.MOMENTS['fairy'] and '[stage] 350 oFairy_Health WaitForSoundEnd\n' not in out:
                     raise RuntimeError('Still waiting for the fairy on ' + folder.name)
                 if args.moment == moments.MOMENTS['tent'] and '[state] 455 saved row 0;' not in out:

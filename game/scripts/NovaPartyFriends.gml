@@ -34,8 +34,10 @@ function NovaPartyFriends_Begin(hero) {
         NovaLate = 0;          // and in so many he comes out of them, on the next floor
         NovaBehind = 0;        // so many pixels behind the first one he goes through the door of a boss
         NovaAway = false;      // nobody plays him
-        NovaRaises = 0;        // for so many steps he has been helping this one up (NovaPartyLight.gml)
-        NovaRaised = noone;
+        NovaRaises = 0;        // for so many steps he has been helping a friend up (NovaPartyLight.gml),
+        NovaHelps = noone;     // the one he chose when he pressed, even if somebody else comes nearer
+        NovaHelper = noone;    // who is helping him
+        NovaGlow = 0;          // how much of his crystal shines, also while the light sinks back
         NovaHeldBy = noone;    // who has lifted him last
         NovaFallen = false;    // he has lost his last heart
         NovaWakes = 0;         // his pendant brings him back in so many steps
@@ -55,7 +57,9 @@ function NovaPartyFriends_Begin(hero) {
 // This friend goes, and whatever he does only with him is over. If that was the last one he stands on his own feet from here on, and if he has fallen he gets one last heart from him. The first
 // one gets it as well if nobody else stands who could get him up
 function NovaPartyFriends_End(friend, gift) {
-    if (friend.NovaHeart != undefined && friend.NovaHeart.from == beyond_party_now()) HealthAdd(friend.NovaHeart.gift); // it comes back to him
+    if (friend.NovaHeart != undefined && friend.NovaHeart.from == beyond_party_now() && friend.NovaHeart.cost > 0) HealthAdd(friend.NovaHeart.cost); // it comes back to him
+    if (NovaHelps == friend) NovaPartyLight_StopHelping();
+    if (NovaHelper == friend) NovaHelper = noone; // so that another one can
     if (ItemHolding == friend) {
         ItemHolding = noone;
         UpdateState(LinkState.Standing);
@@ -125,14 +129,14 @@ function NovaPartyFriends_Ahead(facing) {
     return [0, 1];
 }
 
-// The friend who stands right before him, or noone. `near` and `far`: so many pixels away. Of several the nearest, and nobody who has another one on his hands
+// The friend who stands right before him, or noone. `near` and `far`: so many pixels away. Of several the nearest, and nobody who has another one on his hands or gets one up
 function NovaPartyFriends_Before(near, far) {
     if (ItemHolding != noone) return noone;
     var others = NovaParty_Others(), way = NovaPartyFriends_Ahead(Facing), found = noone, nearest = far;
     for (var i = 0; i < array_length(others); i++) {
         var friend = others[i];
         if (friend.NovaDoes != NovaPartyDoes.Himself || friend.State != LinkState.Standing || friend.FloorLevel != FloorLevel || friend.InDoor) continue;
-        if (friend.ItemHolding != noone && NovaParty_PlaceOf(friend.ItemHolding) >= 0) continue;
+        if (friend.NovaRaises > 0 || (friend.ItemHolding != noone && NovaParty_PlaceOf(friend.ItemHolding) >= 0)) continue;
         var across = friend.x - x, down = friend.y - y, ahead = across * way[0] + down * way[1], aside = abs(across * way[1]) + abs(down * way[0]);
         if (ahead <= near || ahead >= nearest || aside >= 10) continue;
         found = friend;

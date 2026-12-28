@@ -503,8 +503,16 @@ def together(lab):
     into = goes(260, beside, '0 rules ground hole -4 -3 14 6', *lift, *throw)
     struck = goes(60, beside, '1 as 1 let oLink LinkBounceBack 180 0 30', '2 rules hold A', '4 rules hold none')
     falls = goes(120, beside, '1 as 1 call HealthAdd -16')
-    raised = {hearts: goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '200 rules hold none', hearts=hearts) for hearts in (16, 1, 0.5)}
-    early = goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '150 rules hold none')
+    raised = {hearts: goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '200 rules hold none', hearts=hearts) for hearts in (16, 1, 0.5, 0.25)}
+    def help_up(*more, place=beside):
+        return goes(220, place, '1 as 1 call HealthAdd -16', '100 rules hold A', '106 rules hold none', *more)
+
+    tapped = help_up('101 rules read oLink.NovaRaises', '110 as 1 rules hold right', '158 as 1 rules hold none')
+    walking = help_up('95 rules hold right', '100 rules hold right&A', '104 rules hold none')
+    walks_off = help_up('150 rules hold left', '170 rules hold none')
+    interrupted = help_up('130 let oLink LinkHit 180 0 12 1')
+    both_press = help_up('100 as 1 rules hold A', '106 as 1 rules hold none', '128 rules hold A', '134 rules hold none')
+    approaches = [help_up('101 rules read oLink.Facing', place=f'0 rules friend {dx * 26} {dy * 26} left') for dx, dy in WAYS.values()]
     gives = goes(120, '0 give Bombs 0 5', beside, '1 rules hold START', '3 rules hold none', '50 rules hold Y', '52 rules hold none', '110 rules read bag.Bombs friend:bag.Bombs')
 
     wear = 'bag.Sword bag.Tunic bag.Gloves bag.Lamp friend:bag.Sword friend:bag.Tunic friend:bag.Gloves friend:bag.Lamp'
@@ -587,7 +595,14 @@ def together(lab):
     for hearts, it in raised.items():
         up = next((step for step, does in enumerate(it.of('friend:oLink.NovaDoes')) if step > 100 and does == himself), None)
         yield f'somebody with {short(hearts)} hearts helps him up: steps, hearts of both then', 'never' if up is None else f'{up - 100}, {short(it.last("bag.Heart"))} {short(it.last("friend:bag.Heart"))}'
-    yield 'he lets go after 50 steps: the friend stays a light, and nobody has lost a heart', f'{short(early.last("friend:oLink.NovaDoes") == floats)}, {short(early.last("bag.Heart"))}'
+    yield 'six steps on the button: progress on the first step, drift of the crystal and hearts afterwards', ', '.join(short(v) for v in (
+        tapped.told[101][0], tapped.of('friend:oLink.x')[170] - tapped.of('friend:oLink.x')[100], tapped.last('bag.Heart'), tapped.last('friend:bag.Heart')))
+    yield 'he presses while walking: the friend stands again', walking.last('friend:oLink.NovaDoes') == himself
+    yield 'he walks away after 50 steps: his friend stays down and he keeps his hearts', walks_off.last('friend:oLink.NovaDoes') == floats and walks_off.last('bag.Heart') == 16
+    yield 'a hit interrupts him even without knocking him away', interrupted.last('friend:oLink.NovaDoes') == floats and interrupted.count('oLink.State', lambda state: state == HIT) > 0
+    yield 'both press and he presses again: steps until his friend stands, hearts given', f'{both_press.first("friend:bag.Heart", lambda v: v == 1) - 100}, {short(16 - both_press.last("bag.Heart"))}'
+    yield 'he helps from 26 pixels above, below, left and right', ' '.join(short(it.last('friend:oLink.NovaDoes') == himself) for it in approaches)
+    yield 'the first step turns him towards the crystal', ' '.join(FACING[it.told[101][0]] for it in approaches)
     yield 'the adventure is over when one has fallen, and when both have', f'{short(both.told[30][0] > 0)}, {short(both.told[99][0] > 0)}'
     yield 'he gives from five bombs: what both have then', ' '.join(short(value) for value in gives.told[110])
     dressed = lambda told: ' '.join(short(value) for value in told)
