@@ -698,15 +698,23 @@ function NovaPartySight_Over() {
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
 }
 
-// Whoever presses a button and finds no place reads why, below in the middle of the window
+// Whoever presses a button and finds no place reads why. Below in the middle of the one picture, and of several on the line between them, where no other word stands
 function NovaPartySight_DrawFull() {
     var age = (current_time - global.NovaParty.knocked) / NovaPartyKnock, shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4);
     if (age < 0 || age >= 1) return;
-    var width = display_get_gui_width(), height = display_get_gui_height(), scale = NovaStatus_Scale(NovaHUDLayout(width, height));
+    var width = display_get_gui_width(), height = display_get_gui_height(), scale = NovaStatus_Scale(NovaHUDLayout(width, height)), seams = beyond_party_seams();
+    var x = width / 2, y = height - 16 * scale, least = infinity;
+    for (var i = 0; i < array_length(seams); i++) {
+        var seam = seams[i], middle = [(seam[0] + seam[2]) / 2, (seam[1] + seam[3]) / 2], far = point_distance(middle[0], middle[1], width / 2, height / 2);
+        if (far >= least) continue;
+        least = far;
+        x = middle[0];
+        y = middle[1];
+    }
     NovaUI_BeginWorld(0, 0, scale);
-    var letters = NovaHint_LetterSize(), words = Say("play.alert.places", {number: beyond_party_most()}), wide = NovaUI_TextWidth(words, letters), x = (width / scale - wide) / 2, y = height / scale - 16;
-    NovaUI_Breath(x, y, wide, letters, shown);
-    NovaUI_Text(x, y - 7.5 * letters, words, letters, NovaCream, 0, shown);
+    var places = beyond_party_most(), words = places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places}), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
+    NovaUI_Breath(x / scale - wide / 2, y / scale, wide, letters, shown);
+    NovaUI_Text(x / scale, y / scale - 7.5 * letters, words, letters, NovaCream, 0.5, shown);
     NovaUI_End();
 }
 
