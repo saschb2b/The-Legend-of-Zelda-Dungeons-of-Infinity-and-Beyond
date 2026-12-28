@@ -28,6 +28,7 @@ struct HouseRoom {
         HouseStores::Kind kind = HouseStores::kHerbs;
         WallFrame::Side side = WallFrame::kNorth;
         int16_t at = 0;
+        bool between = false;  // on the wall between two halves of the house. One sees it only from in there
     };
     // What lies on the mantel of their hearth, before the hood (storey_house.cpp)
     enum OnMantel : uint8_t { kBare, kSpoon };

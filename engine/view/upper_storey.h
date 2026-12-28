@@ -6,7 +6,7 @@
 //
 // It is only where nothing lies behind it that one has to see: in the north and at both sides, and never in the south. There the solid stone around the room
 // goes on instead (wall_mass.h), and that is also what one sees where a floor ends further in than those at both sides stand. All that rises is drawn over the
-// walls and hides nothing of the room.
+// walls and hides nothing of the room. Only a house has all four walls for an eye behind the player (Hall::closes): that stands in the room as he does.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -19,6 +19,7 @@
 
 #include "draw/graphics.h"
 #include "view/lamps.h"
+#include "view/leaning.h"
 #include "view/model_pieces.h"
 #include "view/vector.h"
 #include "view/wall_frame.h"
@@ -44,6 +45,9 @@ struct UpperStorey {
         double at = 0;                             // its face: a row of the room, or a column for one at a side
         double from = 0, to = 0;                   // along it, to the east or to the south
         double begins = 0, ends = 0;               // 1 in a corner where another one meets it, -1 around one, and 0 where it just ends
+        bool between = false;                      // The floor goes on behind its wall. So an eye can be there, too.
+        bool is_across() const { return side == WallFrame::kNorth || side == WallFrame::kSouth; }  // It goes from the west to the east.
+        int out() const { return side == WallFrame::kNorth || side == WallFrame::kWest ? 1 : -1; }  // the way from it into the room, down or to the east
     };
     // Where it stands if a floor does not build on all runs as they are (Hall::stands): its own ones, in the order in which they are drawn, and to which of them each part of
     // what rises belongs as a whole, and each of what stands before whatever goes by. The faces of a part that is not named belong to the run that they are nearest to.
@@ -132,9 +136,27 @@ struct UpperStorey {
     static bool is_seen(WallFrame::Side side, double at, double eye, bool passes) {
         return side == WallFrame::kNorth || (side == WallFrame::kWest ? eye - at : at - eye) > (passes ? kOver : 0);
     }
-    // Calls `draw(first, last)` for all quads from one to another that an eye over this column of the room sees.
+    // Over which column and row of the room an eye is, and how high. Only one behind the player has to tell more than the column: for no other one a wall stands in the south, or between two
+    // halves of a room. It comes over them on its way to him and where he stands right before one. That leans back before it then, but the timbers of a roof stand out from there: whoever is
+    // between them sees nothing else.
+    struct Eye {
+        double column, row, up = 0;  // over the floor
+        Leaning leaning;
+        Eye(double x, double y = -1e9) : column(x), row(y) {}
+        Eye(const Leaning& leans, double x, double y, double z) : column(leans.between(x)), row(y), up(std::max(z - leans.foot, 0.0)), leaning(leans) {}
+        // Whether it is before one that goes across, and what stands out from that
+        bool is_before(const Run& run) const {
+            constexpr double kPosts = 5, kRoof = 36, kRafters = 8, kSlope = 0.11;  // so far that is, up to the roof and from there on (storey_house.cpp)
+            const double in_roof = up - leaning.high() - kRoof, stands_out = column < run.from || column > run.to ? 0 : in_roof < 0 ? kPosts : kRafters + kSlope * in_roof;
+            return run.out() * (row - run.at - leaning.goes_down(run.at) * leaning.reach(leaning.much, up)) > stands_out;
+        }
+    };
+    static bool is_seen(const Run& run, const Eye& eye, bool passes) {
+        return run.side == WallFrame::kSouth || (run.is_across() && run.between) ? eye.is_before(run) : is_seen(run.side, run.at, eye.column, passes);
+    }
+    // Calls `draw(first, last)` for all quads from one to another that such an eye sees.
     template <typename Draw>
-    void each_seen(int from, int to, double eye, bool passes, Draw&& draw) const {
+    void each_seen(int from, int to, const Eye& eye, bool passes, Draw&& draw) const {
         each_of(parts, from, to, eye, passes, draw);
     }
     // The same for those that lie on something as a shade or a light does (`soft`), or for all others. Where nobody has told them apart all are others.
@@ -150,15 +172,15 @@ struct UpperStorey {
         if (!lies && from < to) draw(from, to);
     }
     template <typename Draw>
-    void each_pour(double eye, bool passes, Draw&& draw) const {
+    void each_pour(const Eye& eye, bool passes, Draw&& draw) const {
         each_of(pours, 0, drops, eye, passes, draw);
     }
 
 private:
     template <typename Draw>
-    void each_of(const std::vector<Part>& all, int from, int to, double eye, bool passes, Draw&& draw) const {
+    void each_of(const std::vector<Part>& all, int from, int to, const Eye& eye, bool passes, Draw&& draw) const {
         for (const Part& part : all) {
-            if (part.last <= from || is_seen(runs[part.run].side, runs[part.run].at, eye, passes)) continue;
+            if (part.last <= from || is_seen(runs[part.run], eye, passes)) continue;
             if (part.first >= to) break;
             if (part.first > from) draw(from, part.first);
             from = part.last;
@@ -199,6 +221,8 @@ struct StoreySite {
 
 // Where it can stand.
 std::vector<UpperStorey::Run> find_upper_runs(const Walls& walls);
+// The same for an eye behind the player, that stands on the floor: a wall on every side of that, wherever the lower ones have a face (ClosedWalls::find), also between two halves of a room.
+std::vector<UpperStorey::Run> find_runs_around(const Walls& walls);
 // What lies between the columns along one of them, and none of these closer to its ends than a corner wants. A wall at a side that has nothing of its own has
 // what is opposite.
 std::vector<UpperStorey::Bay> lay_bays(const UpperStorey::Run& run, const std::vector<UpperStorey::Mark>& marks, const UpperStorey::Rhythm& rhythm);

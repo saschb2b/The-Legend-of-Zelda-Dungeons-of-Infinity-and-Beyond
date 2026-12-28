@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "view/house_rooms.h"
 #include "view/house_things.h"
 #include "view/house_windows.h"
+#include "view/leaning.h"
 #include "view/prop_builder.h"
 #include "view/storey_house.h"
 #include "view/wall_faces.h"
@@ -181,6 +183,179 @@ void check_the_storey() {
     }
 }
 
+// Three houses have a wall between two halves, with a way around its end. It goes up to the roof as the others do, for the eye behind him: one sees only the side of it that one is on, and
+// what hangs from the beams of the walls around the house does not hang there a second time.
+void check_between_two_halves() {
+    using Run = UpperStorey::Run;
+    constexpr int kKind = kHouseWalls + 2, kFirst = 14, kLast = 19;  // rows of that wall
+    constexpr double kNorth = kFirst * kTile, kSouth = (kLast + 1) * kTile, kInMiddle = 23 * kTile, kInPassage = 11 * kTile;
+    const Room room = make_recess_hall(kFirst, kLast);
+    AllAround::set(true);
+    const BuiltHall built(room, {}, CellGrid::kRoof);
+    AllAround::set(false);
+    double highest = -1e6;
+    for (const Relief::Part& part : built.relief.parts) {
+        for (uint32_t at = part.first * 4; at < (part.first + part.count) * 4; at++) highest = std::max(highest, static_cast<double>(built.relief.corners[at].z));
+    }
+    check(highest < built.relief.walls->base() + built.relief.walls->high() + 3, "a wall between two halves ends below its timbers: " + std::to_string(highest));
+
+    const Hall& hall = hall_of_the_houses();
+    StoreySite site(*built.relief.walls, {}, kKind);
+    const UpperStorey storey = build_upper_storey(site, hall);
+    std::map<std::pair<long, long>, int> ends;
+    const Run *north = nullptr, *south = nullptr;  // its two sides, that which one sees from the north and that from the south
+    for (const Run& run : storey.runs) {
+        for (const double end : {run.from, run.to}) ends[run.is_across() ? std::pair{std::lround(end), std::lround(run.at)} : std::pair{std::lround(run.at), std::lround(end)}]++;
+        if (run.between) (run.side == WallFrame::kSouth ? north : south) = &run;
+    }
+    check(storey.runs.size() == 8 && std::all_of(ends.begin(), ends.end(), [](const auto& end) { return end.second == 2; }), "around both halves one wall begins where the other one ends");
+    check(north && south && std::fabs(north->at - kNorth - 5) < 0.01 && std::fabs(south->at - kSouth + 5) < 0.01, "that between them has two sides, each right behind the lower wall");
+    if (!north || !south) return;
+
+    const auto faces_of = [](const UpperStorey& of, const Run* which) {
+        int count = 0;
+        for (const UpperStorey::Part& part : of.parts) count += part.first >= of.mass && of.runs[part.run].between && of.runs[part.run].side == which->side ? part.last - part.first : 0;
+        return count;
+    };
+    const auto seen = [&](const UpperStorey::Eye& eye, const Run* which) { return UpperStorey::is_seen(*which, eye, false); };
+    check(faces_of(storey, north) > 100 && faces_of(storey, south) > 100, "with timbers on both");
+    check(seen({kInMiddle, kNorth - 40}, north) && !seen({kInMiddle, kNorth - 40}, south) && !seen({kInMiddle, kSouth + 40}, north) && seen({kInMiddle, kSouth + 40}, south), "one sees that side of it on which one is");
+    check(!seen({kInMiddle, (kNorth + kSouth) / 2}, north) && !seen({kInMiddle, (kNorth + kSouth) / 2}, south) && seen({kInPassage, south->at + 1}, south), "neither from within it, and beside its end each one as soon as it looks at the eye");
+
+    // He stands right before it, and the eye comes over it from there: it leans back, and never is the eye between its timbers.
+    for (const Run* which : {north, south}) {
+        const int away = which == south ? 1 : -1;  // from the wall to him
+        const double face = which == south ? kSouth : kNorth;
+        Leaning walls;
+        walls.west = (kHallRoof + kHallWall) * kTile, walls.east = (kHallSize - kHallRoof - kHallWall) * kTile, walls.there = true;
+        walls.north = which == south ? kSouth : walls.west, walls.south = which == south ? walls.east : kNorth;
+        int among = 0;
+        bool is_last = false;
+        for (double part = 0; part <= 2; part += 0.02) {  // once so close to it that it would touch them, and once not
+            const double goes = std::fmod(part, 1), y = face + away * (40 - 60 * goes), z = 50 + 60 * goes;
+            walls.much = walls.needed(walls.beyond(kInMiddle, y) + (part < 1 ? 4 : 14), z);
+            const UpperStorey::Eye eye(walls, kInMiddle, y, z);
+            if (part > 1.5) is_last = seen(eye, which) && !seen(eye, which == south ? north : south);
+            for (const UpperStorey::Part& one : storey.parts) {
+                const Run& run = storey.runs[one.run];
+                if (one.first < storey.mass || !run.between || !seen(eye, &run)) continue;
+                for (size_t at = static_cast<size_t>(one.first) * 4; at < static_cast<size_t>(one.last) * 4; at++) {
+                    const Leaning::Point there = walls.at(static_cast<double>(storey.corners[at].x), static_cast<double>(storey.corners[at].y), static_cast<double>(storey.corners[at].z));
+                    among += away * (there.y - y) > 0 && std::fabs(there.z - z) < 12;
+                }
+            }
+        }
+        check(is_last && among == 0, std::string("an eye over it is never between its timbers, from the ") + (which == south ? "south: " : "north: ") + std::to_string(among) + (is_last ? "" : ", and it is not there"));
+    }
+
+    site.room = 18;
+    const UpperStorey lived_in = build_upper_storey(site, hall);
+    check(lived_in.quads > storey.quads && faces_of(lived_in, north) == faces_of(storey, north) && faces_of(lived_in, south) == faces_of(storey, south), "what hangs on the walls around the house does not hang on that one, too");
+    site.room = -1;
+    site.hearths = {{kInMiddle, kSouth + 13, 13}};
+    const UpperStorey with_hearth = build_upper_storey(site, hall);
+    check(faces_of(with_hearth, south) > faces_of(storey, south) + 100 && faces_of(with_hearth, north) == faces_of(storey, north), "the smoke of a hearth that stands there goes up on its own side");
+}
+
+// Whoever stands in a house with the eye behind him has walls on all four sides. Over each of them the timbers rise, all around without a gap, and nowhere does the wall below stand
+// on itself a second time. Whatever is behind that eye is not there.
+void check_all_four_sides() {
+    using Run = UpperStorey::Run;
+    constexpr int kKind = kHouseWalls + 2;
+    const Hall& hall = hall_of_the_houses();
+    for (const bool is_stepped : {false, true}) {
+        const std::string name = is_stepped ? "a house whose floor ends in two lines: " : "a house: ";
+        const Room room = is_stepped ? make_corner_hall(false) : make_hall(kKind, false);
+        AllAround::set(true);
+        const BuiltHall built(room, {}, CellGrid::kRoof), other(room, {}, CellGrid::kStorey);
+        const auto over_south = [](const Relief& relief) {  // so far its wall in the south goes on over the crown
+            double highest = -1e6;
+            for (const Relief::Part& part : relief.parts) {
+                for (uint32_t at = part.first * 4; part.down < 0 && at < (part.first + part.count) * 4; at++) highest = std::max(highest, static_cast<double>(relief.corners[at].z));
+            }
+            return highest - relief.walls->base() - relief.walls->high();
+        };
+        check(over_south(built.relief) < 3 && over_south(other.relief) > 40, name + "in the south its wall ends below the timbers, not as in a dungeon: " + std::to_string(over_south(built.relief)) + ", " + std::to_string(over_south(other.relief)));
+        const StoreySite site(*built.relief.walls, {}, kKind);  // where nobody has hung anything
+        const UpperStorey storey = build_upper_storey(site, hall);
+        std::map<std::pair<long, long>, int> ends;
+        size_t south = 0;
+        bool are_closed = true;
+        for (const Run& run : storey.runs) {
+            for (const double end : {run.from, run.to}) ends[run.is_across() ? std::pair{std::lround(end), std::lround(run.at)} : std::pair{std::lround(run.at), std::lround(end)}]++;
+            are_closed = are_closed && run.begins != 0 && run.ends != 0 && run.to > run.from;
+            south += run.side == WallFrame::kSouth;
+        }
+        check(are_closed && south == (is_stepped ? 2 : 1) && std::all_of(ends.begin(), ends.end(), [](const auto& end) { return end.second == 2; }), name + "where one of its walls ends the next one begins, all around it");
+        // Of each side: its faces, how many of them look into the room, and how bright those over the crown are
+        struct Side {
+            int faces = 0, outside = 0, inward = 0;
+            double light = 0;
+        } sides[4];
+        for (const UpperStorey::Part& part : storey.parts) {
+            if (part.first < storey.mass) continue;
+            const Run& run = storey.runs[part.run];
+            Side& side = sides[run.side];
+            side.faces += part.last - part.first;
+            for (size_t at = static_cast<size_t>(part.first) * 4; at < static_cast<size_t>(part.last) * 4; at++) {
+                const Corner& corner = storey.corners[at];
+                const double up = static_cast<double>(corner.z) - storey.crown, out = run.out() * (static_cast<double>(run.is_across() ? corner.y : corner.x) - run.at);
+                side.outside += up < -0.5 || out < -3 || out > 8 + 0.27 * up;
+                if (up > 32 || run.out() * (static_cast<int>(corner.colour >> (run.is_across() ? 8 : 0) & 255) - 128) < 90) continue;
+                side.light += static_cast<double>(corner.colour >> 16 & 255), side.inward++;
+            }
+        }
+        for (const WallFrame::Side one : {WallFrame::kNorth, WallFrame::kSouth, WallFrame::kWest, WallFrame::kEast}) {
+            const Side &side = sides[one], &north = sides[WallFrame::kNorth];
+            const std::string which = name + "side " + std::to_string(one) + " ";
+            check(side.faces > 100 && side.outside == 0, which + "has timbers that stand on their wall and not in the room, " + std::to_string(side.faces) + ", " + std::to_string(side.outside));
+            check(side.inward > 200 && std::fabs(side.light / side.inward - north.light / north.inward) < 0.06 * 255, which + "looks into the room and is as bright as that in the north: " + std::to_string(side.inward) + ", " + std::to_string(side.light / side.inward));
+        }
+        const auto seen = [&](const UpperStorey::Eye& eye) {
+            int count = 0;
+            storey.each_seen(storey.mass, storey.quads, eye, false, [&](int first, int last) { count += last - first; });
+            return count;
+        };
+        const double middle = (kHallRoof + kHallWall + 6) * kTile;
+        const auto last = std::max_element(storey.runs.begin(), storey.runs.end(), [](const Run& a, const Run& b) { return (a.is_across() ? a.at : -1e6) < (b.is_across() ? b.at : -1e6); });
+        // On its way from the game's own view to him the eye comes in over that wall, and never is it between its timbers.
+        Leaning walls;
+        walls.west = walls.north = (kHallRoof + kHallWall) * kTile, walls.east = walls.south = (kHallSize - kHallRoof - kHallWall) * kTile, walls.there = true;
+        int among = 0;
+        bool is_seen = false;
+        for (double part = 0; part <= 1; part += 0.01) {
+            const double y = 385 + (110 - 385) * part, z = 381 + (62 - 381) * part;
+            walls.much = walls.needed(walls.beyond(middle, y) + 4 * (1 - part), z);
+            is_seen = seen(UpperStorey::Eye(walls, middle, y, z)) == storey.quads - storey.mass;
+            for (const UpperStorey::Part& one : storey.parts) {
+                if (!is_seen || one.first < storey.mass || storey.runs[one.run].side != WallFrame::kSouth || storey.runs[one.run].at < last->at) continue;
+                for (size_t at = static_cast<size_t>(one.first) * 4; at < static_cast<size_t>(one.last) * 4; at++) {
+                    const Leaning::Point there = walls.at(static_cast<double>(storey.corners[at].x), static_cast<double>(storey.corners[at].y), static_cast<double>(storey.corners[at].z));
+                    among += there.y < y && std::fabs(there.z - z) < 12;
+                }
+            }
+        }
+        check(is_seen && among == 0, name + "an eye that comes in over the wall in the south is never between its timbers, " + std::to_string(among));
+        check(seen({middle, middle}) == storey.quads - storey.mass, name + "in the room one sees all of it");
+        check(seen({middle, last->at + 20}) == storey.quads - storey.mass - sides[WallFrame::kSouth].faces, name + "and from behind the wall in the south nothing of that one");
+        AllAround::set(false);
+        const BuiltHall from_above(room);
+        const UpperStorey same = build_upper_storey(StoreySite(*from_above.relief.walls, {}, kKind), hall);
+        check(std::none_of(same.runs.begin(), same.runs.end(), [](const Run& run) { return run.side == WallFrame::kSouth; }), name + "from above one looks into it over that wall");
+    }
+}
+
+// The sill of its walls goes down along their ends in the south, where one looks into it from above. Rough stones have none.
+void check_the_ends() {
+    for (int kind = kHouseWalls; kind < kHouseWalls + kHouseKinds; kind++) {
+        const BuiltHall built(make_hall(kind, false));
+        const UpperStorey storey = build_upper_storey(StoreySite(*built.relief.walls, {}, kind), hall_of_the_houses());
+        int faces = 0, wood = 0;
+        for (size_t at = static_cast<size_t>(storey.walls) * 4; at < static_cast<size_t>(storey.rear) * 4; at += 4) faces++, wood += matter_of_body(storey.corners[at]) == kWood;
+        check(faces > 0 && wood == (kind == kHouseWalls + 2 ? 0 : faces), "house " + std::to_string(kind - kHouseWalls) + ": its walls end in a beam of oak, or in their own rough stones, " + std::to_string(wood) + " of " + std::to_string(faces));
+    }
+}
+
 // Over a hearth at a wall a chimney goes up, for its smoke. It stands on the mantel, so nothing of it is before what stands below, and one that stands free in the room has none.
 void check_the_chimney() {
     constexpr double kMantel = 44.6, kFromNorth = 18.4, kFromWest = 60, kEyeSouth = 257, kEyeHigh = 381;
@@ -231,6 +406,7 @@ void check_the_chimney() {
 }
 
 void check_the_windows() {
+    constexpr double kSill = 2.1;  // so far below the opening its board begins
     const Room room = make_hall(kHouseWalls + 2, false);
     const BuiltHall built(room);
     const RoomWindows windows = find_windows(room.tiles(), built.relief, {}, RoomWindow::kLattice, 5);
@@ -247,6 +423,7 @@ void check_the_windows() {
             const Props::Range range = props.between(Props::kHungUpper, -1e6, 1e6);
             faces[fine] = range.count;
             int before_glass = 0, far_out = 0;
+            double hangs = -1e6;  // so far below the upper side of the sill the cloth goes
             for (size_t at = range.first * 4; at < (range.first + range.count) * 4; at++) {
                 const Corner& corner = props.corners[at];
                 if (matter_of_body(corner) == Matter::kShade) continue;
@@ -261,9 +438,11 @@ void check_the_windows() {
                 const double right = along(near->along), down = along(near->down), out = along(near->out);
                 before_glass += std::fabs(right) < 0.6 * static_cast<double>(shape.half) && std::fabs(down + 0.3 * static_cast<double>(shape.tall)) < 0.45 * static_cast<double>(shape.tall);
                 far_out += out > 7;
+                if (matter_of_body(corner) == Matter::kCloth) hangs = std::max(hangs, down - static_cast<double>(shape.tall) - kSill);
             }
             check(before_glass == 0, "room " + std::to_string(number) + ": nothing is before the upper panes of its windows");
             check(far_out == 0, "room " + std::to_string(number) + ": and nobody would walk against its sill");
+            check(hangs < 0, "room " + std::to_string(number) + ": and its cloth ends on that, " + std::to_string(hangs));
         }
         check(faces[true] > faces[false] && faces[false] > 40, "room " + std::to_string(number) + ": its windows have frames, simpler ones in the lighter qualities");
     }
@@ -282,7 +461,9 @@ void check_the_things() {
             add_thing(model, static_cast<HouseRoom::Kind>(kind), fine);
             faces[fine] = corners.size() / 4;
             double wide = 0, highest = -1e6, lowest = 1e6, out = 0;
+            std::set<long> folds;  // how far out the cloth of a cloak is at its lower end
             for (const Corner& corner : corners) {
+                if (matter_of_body(corner) == Matter::kCloth && static_cast<double>(corner.z) < -25) folds.insert(std::lround(static_cast<double>(corner.y) * 10));
                 wide = std::max(wide, std::fabs(static_cast<double>(corner.x)));
                 highest = std::max(highest, static_cast<double>(corner.z));
                 lowest = std::min(lowest, static_cast<double>(corner.z));
@@ -291,6 +472,7 @@ void check_the_things() {
             check(wide <= wide_of(static_cast<HouseRoom::Kind>(kind)) / 2 + 0.5, name + ": it is as wide as it says, " + std::to_string(wide));
             check(highest <= 0 && lowest >= -30, name + ": it hangs between the beam and the skirting, " + std::to_string(highest) + " to " + std::to_string(lowest));
             check(out < 7, name + ": it is flat, " + std::to_string(out));
+            check(kind != HouseRoom::kCloak || *folds.rbegin() - *folds.begin() > 15, name + ": and yet a cloak hangs in folds that one sees");
         }
         check(faces[true] > faces[false] && faces[false] > 5, name + ": with fewer faces for the lighter qualities");
     }
@@ -339,6 +521,9 @@ int main() {
     check_the_blocks();
     check_the_dust();
     check_the_storey();
+    check_all_four_sides();
+    check_between_two_halves();
+    check_the_ends();
     check_the_chimney();
     check_the_windows();
     check_the_things();
