@@ -4,7 +4,7 @@
 global.NovaTogetherInvite = false;
 
 function NovaTogether_New(paused) {
-    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: ""};
+    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: "", places: 0};
 }
 
 function NovaTogether_Name() {
@@ -203,7 +203,7 @@ function NovaTogether_Step(close) {
             if (Focus == 2) NovaTogether_Go("couch");
             else NovaTogether_Request();
             break;
-        case "host": NovaPause_Close(); break;
+        case "code": case "host": NovaPause_Close(); break;
         case "wheels": NovaTogether_Join(); break;
         case "failed": NovaTogether_Back(); break;
     }
@@ -213,4 +213,23 @@ function NovaTogether_Paired() {
     if (beyond_party_apart()) return true;
     var state = beyond_net_state();
     return state == "together" || state == "silent" || state == "joining";
+}
+
+// One byte per place, host first. Its low two bits say who is there, its other six distinguish visits to the same place.
+enum NovaTogetherPlace {
+    Free,
+    Knocking,
+    Joining,
+    Playing
+}
+
+function NovaTogether_At(places, place) { return (places >> (8 * place)) & 3; }
+
+// In a pair the places are always 0 and 1. Only a picture asks which of the names is ours.
+function NovaTogether_Places() {
+    return NovaTogether_Paired() ? NovaTogetherPlace.Playing | (NovaTogetherPlace.Playing << 8) : 0;
+}
+
+function NovaTogether_PlaceName(place) {
+    return (place == 0) == (beyond_net_host() == 1) ? NovaTogether_Name() : beyond_net_friend();
 }

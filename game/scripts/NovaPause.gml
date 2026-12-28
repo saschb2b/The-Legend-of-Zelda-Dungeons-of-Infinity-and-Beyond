@@ -13,7 +13,8 @@ enum NovaPauseRow {
     Part, // of two who play together
     Invite,
     Goodbye,
-    Leave
+    Leave,
+    Code
 }
 global.NovaPauseRows = SayAll("menus.pause.rows");
 if (beyond_can_quit()) array_push(global.NovaPauseRows, Say("menus.home.quit"));
@@ -34,10 +35,11 @@ function NovaPause_Init() {
 // With two, what ends the run is the affair of the first one. The second one can step back, and a friend whom nobody plays can be sent home
 function NovaPause_RowsNow() {
     var rows = [NovaPauseRow.Resume, NovaPauseRow.Options, NovaPauseRow.Controls], friend = NovaParty_Other(), parts = beyond_party_now() > 0;
-    if (NovaTogether_Paired()) {
+    Together.places = NovaTogether_Places();
+    if (Together.places != 0) {
         // Both machines run both pages. While they share one adventure neither can change the other's settings.
         var host = beyond_party_apart() ? beyond_party_now() == 0 : beyond_net_host(); // a test friend plays without a second seat
-        return [NovaPauseRow.Resume, host ? NovaPauseRow.Goodbye : NovaPauseRow.Leave];
+        return host ? [NovaPauseRow.Resume, NovaPauseRow.Goodbye, NovaPauseRow.Code] : [NovaPauseRow.Resume, NovaPauseRow.Leave];
     }
     if (!NovaParty_IsOn() && beyond_net_can()) array_push(rows, NovaPauseRow.Invite);
     else if (friend != noone && !parts) with (friend) parts = NovaPartyLight_IsAway();
@@ -50,6 +52,7 @@ function NovaPause_RowsNow() {
 function NovaPause_Name(row) {
     switch (row) {
         case NovaPauseRow.Invite: return Say("together.invite");
+        case NovaPauseRow.Code: return Say("together.code");
         case NovaPauseRow.Leave: return Say("together.leave");
         case NovaPauseRow.Goodbye: return Say("together.goodbye");
     }
@@ -126,7 +129,7 @@ function NovaPause_Play(close) {
             NovaTogether_Step(close);
             return;
         }
-        if (NovaTogether_Paired() != (array_get_index(Rows, NovaPauseRow.Goodbye) >= 0 || array_get_index(Rows, NovaPauseRow.Leave) >= 0)) {
+        if (Together.places != NovaTogether_Places()) {
             Rows = NovaPause_RowsNow();
             Focus = NovaPauseRow.Resume;
         }
@@ -170,6 +173,7 @@ function NovaPause_Play(close) {
     audio_play_sound(Sound_TextDone, 1, false);
     switch (Focus) {
         case NovaPauseRow.Resume: NovaPause_Close(); break;
+        case NovaPauseRow.Code: NovaTogether_Go("code"); break;
         case NovaPauseRow.Invite:
             if (beyond_net_host()) NovaTogether_Go("host");
             else NovaTogether_Request();
@@ -206,9 +210,9 @@ function NovaPause_Layout() {
         layout.run_y = -5;
         layout.help_y += layout.run_y;
     } else layout.step += 6 * layout.air;
-    if (count == 2) {
-        layout.rows_y = layout.top + layout.height / 2 + 12 - layout.step;
-        layout.rows_h = layout.step * 2;
+    if (Together.places != 0) {
+        layout.rows_h = min(layout.rows_h, layout.step * count);
+        layout.rows_y = layout.top + (layout.height - layout.rows_h) / 2 + min(12, (layout.height - layout.rows_h) / 4);
         return layout;
     }
     if (more <= 0) return layout;
@@ -233,7 +237,7 @@ function NovaPause_Help() {
         case NovaPauseRow.StartOver: return Say("menus.pause.help.start_over");
         case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost(false);
         case NovaPauseRow.QuitDesktop: return NovaWords_Then(Say("menus.pause.help.quit"), NovaPause_WhatIsLost(true));
-        case NovaPauseRow.Invite: return "";
+        case NovaPauseRow.Code: case NovaPauseRow.Invite: return "";
         case NovaPauseRow.Goodbye: return Say("together.goodbye_detail");
         case NovaPauseRow.Leave: return Say("together.leave_detail");
         case NovaPauseRow.Part: return NovaPause_WhoParts();
@@ -341,15 +345,12 @@ function NovaPause_Draw() {
     var layout = NovaPause_Layout();
     NovaMenu_Heading(Say("menus.paused"));
     NovaUI_Panel(NovaMenu_Layout().left, layout.top, 175, layout.height);
-    if (NovaTogether_Paired()) {
-        var label = Say("together.friend", {name: beyond_net_friend()});
-        NovaUI_Text(112.5, layout.rows_y - 34, label, NovaUI_Fitting(label, 150, 1.15), NovaGold, 0.5);
-        NovaUI_Line(50, layout.rows_y - 9, 125, 0.55, NovaGold);
-    } else if (beyond_net_host()) {
+    if (beyond_net_host() && !NovaMenu_Layout().crowded) {
         for (var i = 0; i < 4; i++) NovaTogether_Icon(beyond_net_code(i), 282 + i * 25, -13, 19);
     }
     NovaPause_DrawRows(layout);
-    NovaPause_DrawRun();
+    if (Together.places != 0) NovaTogether_DrawPlayers(layout);
+    else NovaPause_DrawRun();
     if (Dialog) NovaPause_DrawQuestion();
     NovaMenu_Hints([NovaHint_Select()], Dialog ? Say("menus.hint.back") : Say("menus.hint.resume"));
 }

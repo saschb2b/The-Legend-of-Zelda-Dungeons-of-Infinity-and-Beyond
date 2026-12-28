@@ -7074,10 +7074,10 @@ msgctxt "together.silent"
 msgid "Waiting for a connection"
 msgstr "Esperando a conexão"
 
-#. Pause heading, one line. Your friend's name has up to twelve letters
-msgctxt "together.friend"
-msgid "Friend: {name}"
-msgstr "Em dupla com {name}"
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Código"
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"

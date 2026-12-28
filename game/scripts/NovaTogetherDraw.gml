@@ -76,10 +76,39 @@ function NovaTogether_DrawWait(text, y) {
     }
 }
 
+// Keep the same head, colour and number of stones as in the room. When a friend goes nobody changes places.
+function NovaTogether_DrawPlayer(place, x, y, width, beside) {
+    var name = NovaTogether_PlaceName(place);
+    NovaUI_Sprite(NovaPartyLook_Head(place), 0, x, y, 1.25, 1, c_white, 0.9);
+    NovaPartyStatus_Stones(x, y - 14, place, 1);
+    var size = NovaUI_Fitting(name, width, beside ? 1.2 : 1);
+    NovaUI_Text(beside ? x + 23 : x, beside ? y - 4 - 7 * size : y + 10, name, size, NovaPartyLook_Colour(place), beside ? 0 : 0.5);
+}
+
+function NovaTogether_DrawPlayers(layout) {
+    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 10;
+    NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
+    var count = 0;
+    for (var i = 0; i < 4; i++) if (NovaTogether_At(Together.places, i) == NovaTogetherPlace.Playing) count++;
+    var high = layout.help_y - 10 - top, step = min(47, high / max(1, count));
+    var py = top + (high - step * count) / 2 + step / 2 + 4;
+    for (var i = 0; i < 4; i++) {
+        if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
+        NovaTogether_DrawPlayer(i, left + 14, py, width - 37, true);
+        py += step;
+    }
+    if (NovaPad_Lost() > 0) NovaPause_DrawLost(left, left + width, layout.help_y);
+    else {
+        NovaUI_Line(left, layout.help_y - 6, width, 0.55, NovaGold);
+        NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), width, 0.85, NovaCream, 0, 1, 14);
+    }
+}
+
 function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
-    NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
+    var shared = Together.page == "code";
+    NovaMenu_Heading([Say("together.title"), shared ? Say("together.code") : (wheels || guest ? Say("together.join") : Say("together.invite"))]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
         NovaTogether_DrawWait(Say("together.connecting"), 97);
@@ -107,7 +136,12 @@ function NovaTogether_DrawCode() {
             NovaUI_Text(px, middle + 22, label, NovaUI_Fitting(label, 77, 1), chosen ? NovaGold : NovaCream, 0.5);
         }
         if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
-        else {
+        else if (shared) {
+            NovaUI_Line(50, 137, 300, 0.65, NovaGold);
+            for (var i = 0; i < 4; i++) {
+                if (NovaTogether_At(Together.places, i) == NovaTogetherPlace.Playing) NovaTogether_DrawPlayer(i, 74 + 84 * i, 166, 77, false);
+            }
+        } else {
             NovaUI_Line(50, 141, 300, 0.65, NovaGold);
             var words = guest ? Say("together.looking") : Say("together.waiting");
             if (state == "joining" || state == "together") words = Say("together.joining");
@@ -121,7 +155,7 @@ function NovaTogether_DrawCode() {
 
 function NovaTogether_Draw() {
     switch (Together.page) {
-        case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
+        case "code": case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
     }
     NovaMenu_Heading(Say("together.title"));
     switch (Together.page) {
