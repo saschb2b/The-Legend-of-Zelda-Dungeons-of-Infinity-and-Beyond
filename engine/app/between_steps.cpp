@@ -42,9 +42,10 @@ void App::set_pace_between() {
     if (begun_) play_.about().pace.limit(clock_.limit() > 0 && clock_.limit() < clock_.speed());
     const double steps = clock_.steps_per_picture(), time = clock_.least_time();
     // In a test the display is only faster if it asks for that, and then the options know of it. How many pictures come is something else there (--between).
-    const bool is_faster = clock_.is_faster() && steps < 0.99 && (options_.display > 0 || !options_.counted()), wants = is_faster && wants_between();
+    const bool is_there = clock_.is_faster() && (options_.display > 0 || !options_.counted());
+    const bool is_faster = is_there && steps < 0.99, wants = is_faster && wants_between();
     if (wants && window_.smooth.state == SmoothChoice::kPossible) extra_ = {};  // whoever switches it on begins anew
-    window_.smooth.state = wants ? SmoothChoice::kShown : is_faster ? SmoothChoice::kPossible : SmoothChoice::kNowhere;
+    window_.smooth.state = wants ? SmoothChoice::kShown : is_there ? SmoothChoice::kPossible : SmoothChoice::kNowhere;
     const bool has_rooms = is_free && begun_ && !prepares_ && play_.has_rooms(), can = wants && has_rooms;
     const double picture = has_rooms ? play_.picture_takes() : 0;
     const auto choose = [&] { return can ? extra_.every(Clock::now(), time, steps, step_takes_, picture) : 0; };
