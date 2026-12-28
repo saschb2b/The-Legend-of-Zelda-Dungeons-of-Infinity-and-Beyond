@@ -80,7 +80,21 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 `engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Without the file of a font it only makes the smooth letters of what stands in the room, `sNovaSans`, from the font of our website. That has those of Western Europe. A text with others, like a Polish or a Turkish one, is written there in the game's letters, too (`NovaUI_IsSmooth`). The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
 
-A language with another alphabet needs its letters drawn there first. Nothing else asks which letters there are: a text is read by whole characters everywhere, and `text` names the ones that a font lacks.
+### Japanese letters
+
+Each build reads the texts of the game in `game/text/ja.po`, even while the language is being tried. `tools/letter_pages.py` takes just those signs from `game/pictures/letters_ja.png`, in the order of the file beside it. One grey row holds the ink and shade at 20 × 20 each, then the distances for headings and words in the world at 40 × 40 each. The four colours, the small letters and the first page use the same ink. Touch labels use the last of the three drawings. Everybody gets 日本語 for the language list. The rest is read only when the player chooses Japanese.
+
+Ordinary builds need no font files. For new signs, put the following three fonts under `build/fonts/`. Their [licences](../../platforms/licenses/japanese-letters.txt) travel with the game.
+
+| Font | File under `build/fonts/` |
+| --- | --- |
+| [Fusion Pixel 12](https://github.com/TakWolf/fusion-pixel-font/releases/download/2026.11.10/fusion-pixel-font-12px-monospaced-ttf-v2026.11.10.zip) | `fusion12/fusion-pixel-12px-monospaced-ja.ttf` |
+| [Zen Antique](https://raw.githubusercontent.com/google/fonts/main/ofl/zenantique/ZenAntique-Regular.ttf) | `zenantique/ZenAntique-Regular.ttf` |
+| [Zen Kaku Gothic New](https://raw.githubusercontent.com/google/fonts/main/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf) | `zenkakugothicnew/ZenKakuGothicNew-Medium.ttf` |
+
+With Pillow installed, run `python3 engine/tools/letters.py --pages game/text/ja.po` and commit the two changed files in `game/pictures/` with the words. To draw them all again, move both files aside first. With the fonts at hand the packer can draw a missing sign for a trial build. A build without them names what is missing. The host tests check the saved drawings of every sign.
+
+For another language with square signs, add its name to `NAMES` in `letter_pages.py` and its fonts to `make_rows` in `letters.py`, then make its drawings the same way.
 
 ### Where lines end
 
