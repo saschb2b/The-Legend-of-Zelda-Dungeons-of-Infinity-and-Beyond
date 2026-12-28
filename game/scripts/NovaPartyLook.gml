@@ -103,8 +103,8 @@ function NovaPartyLook_Clothes(who) {
     static all_clothes = [
         {cap: #54BE4A, shade: #1F7038, seam: #9BE27A, tunic: #4FB844, below: #1F7038},
         {cap: #E8483C, shade: #A81818, seam: #FF6A50, tunic: #E8483C, below: #A01418},
-        {cap: #3C86F0, shade: #1A47A8, seam: #6AB0FF, tunic: #3C86F0, below: #1A47A8},
-        {cap: #A864EC, shade: #6A2CB0, seam: #D29CFF, tunic: #A864EC, below: #6A2CB0}
+        {cap: #4AACFF, shade: #1F6CD0, seam: #84CAFF, tunic: #3C92F0, below: #1A52A8},
+        {cap: #C07AFF, shade: #7F3CCC, seam: #DFAEFF, tunic: #A864EC, below: #6A2CB0}
     ];
     return all_clothes[who];
 }
