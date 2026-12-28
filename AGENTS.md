@@ -51,4 +51,4 @@ GitHub then merges it as soon as `CI gate` passes, and deletes the branch. No co
 
 **In a fork** [CONTRIBUTING.md](CONTRIBUTING.md) comes first: it says what needs a word before. Open the pull request and stop there, only we arm it. Requests of others: skill `review-pr`.
 
-When handing off, link the pull request and say what changed, what ran, what is unverified and whether anything was published.
+When handing off, link the pull request and say what changed, what ran and what is unverified.
