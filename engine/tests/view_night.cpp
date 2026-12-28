@@ -142,12 +142,33 @@ void test_far_lightning() {
     check(swells.size() == 2 && Night::far(swells[0]) < 0.7f * Night::far(swells[1]), "the later one is the stronger one");
 }
 
+void test_reduced_lightning() {
+    Night full, reduced, quiet;
+    float previous = 0, peak = 0;
+    for (int step = -60; step <= 100; step++) {
+        const int wait = step < 0 ? -step : -1;
+        const bool strikes = step >= 0 && step < 3;
+        full.update(wait, strikes);
+        reduced.update(wait, strikes, 1, 0.5f);
+        quiet.update(wait, strikes, 1, 0);
+        check(quiet.strikes() == strikes && quiet.strokes() == full.strokes(), "the storm keeps its time");
+        check(quiet.flash() == 0 && quiet.eye() == 1 && quiet.calm() == 1, "no flash, dimming or missing moon at zero");
+        check(reduced.flash() == 0.5f * full.flash(), "half the light of a stroke at five");
+        check(std::fabs(quiet.glow() - previous) < 0.006f, "a slow change in the clouds");
+        check(step <= 0 ? quiet.glow() >= previous : quiet.glow() <= previous, "only one glow");
+        previous = quiet.glow();
+        peak = std::max(peak, previous);
+    }
+    check(peak > 0 && peak <= 0.1f && previous == 0, "a little light, then gone");
+}
+
 }  // namespace
 
 int main() {
     test_clouds();
     test_moon();
     test_lightning();
+    test_reduced_lightning();
     test_slow_pictures();
     test_far_lightning();
     return result();

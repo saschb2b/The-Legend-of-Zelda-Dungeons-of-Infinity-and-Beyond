@@ -213,13 +213,18 @@ WALKS = {
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
+    'accessibility': ('book', MENU, """
+        up up A R*4 =options_Accessibility_row_0_at_10 @shaking
+        left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
+        down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
+        X =asks_row_0 @restore down A =at_0 up*2 =at_10 up =at_10 B =menu_home"""),
     'options': ('book', MENU, '''
         up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
         down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
         up @display-limit A @display-limit-30 A up @display-window A @display-full A down*4 =Display_row_0 down @display-quality right @display-quality-low left
         down @display-blur left left right right down @display-pixels down @display-integer down @display-gore
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
-        R =options_Assist @hearts A @hearts-on A down @rupees R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
+        R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
         R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''),
     # The camera behind the hero, and the two rows of Options > Controls that are only there with it
@@ -296,7 +301,7 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Assist_row_0_at_0 60,45 =Assist_row_0_at_0 210,45 =Assist_row_0_at_1 @hearts-on 210,71 =Assist_row_1_at_0 210,71 =Assist_row_1_at_1 210,71 =Assist_row_1_at_0
+        278,13 =options_Accessibility_row_0_at_10 60,120 =Accessibility_row_2_at_0 210,120 =Accessibility_row_2_at_1 @hearts-on 210,147 =Accessibility_row_3_at_0 210,147 =Accessibility_row_3_at_1 210,147 =Accessibility_row_3_at_0
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4
@@ -333,7 +338,7 @@ WALKS = {
         60,167>60,60~24 +20 =Display_row_3_at_5 @pulled 60,190>60,0~8 +40 =Display_row_3_at_5 @thrown 218,0>218,205~8 +40 218,0>218,205~8 +40 @first
         169,-38 =options_Audio_row_0_at_0 137,4>202,8~30 =Audio_row_0_at_10 @dragged 202,4>130,4~30 =Audio_row_0_at_0 222,-38 =options_Controls_row_0_at_1 @controls 151,6 =Controls_row_0_at_0 @pad 218,6 =Controls_row_0_at_1
         60,60 =Controls_row_1 @size 60,113 =Controls_row_2_at_5 60,220 =Controls_row_4 @controller 60,220 =Controls_buttons_row_1 @buttons 60,55 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled
-        350,241 =options_Controls_row_4 278,-38 =options_Assist_row_0_at_0 @assist 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
+        350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_10 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
         60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_choose @choose 200,161 =together_couch @couch 350,241 =together_choose
         350,241 =menu_home_row_3
         60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests

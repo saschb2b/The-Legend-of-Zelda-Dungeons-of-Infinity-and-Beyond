@@ -43,26 +43,32 @@ float fading(float since) {
 
 }  // namespace
 
-void Night::update(int wait, bool strikes, int passed) {
+void Night::update(int wait, bool strikes, int passed, float strength) {
     if (strikes) {
         if (since_ != 0) strokes_++;
         since_ = 0;
         flash_ = glow_ = eye_ = 1;
         calm_ = 0;
-        return;
-    }
-    if (since_ < 0) {
+    } else if (since_ < 0) {
         glow_ = flicker(wait);
-        return;
+    } else {
+        since_ = std::min(since_ + passed, 1000);
+        const float since = static_cast<float>(since_);
+        flash_ = fading(since);
+        glow_ = std::max({0.85f * std::exp(since / -20) * (0.85f + 0.15f * std::cos(since * 0.7f)), 0.8f * flash_, flicker(wait)});
+        // When the light is gone the eye still has it in it, and everything is darker than it was before.
+        constexpr float kDarkest = 18;
+        eye_ = 1 - 0.25f * smooth(3, kDarkest, since) * std::exp(std::max(since - kDarkest, 0.0f) / -20);
+        calm_ = smooth(kFades, kFades + 40, since);
     }
-    since_ = std::min(since_ + passed, 1000);
-    const float since = static_cast<float>(since_);
-    flash_ = fading(since);
-    glow_ = std::max({0.85f * std::exp(since / -20) * (0.85f + 0.15f * std::cos(since * 0.7f)), 0.8f * flash_, flicker(wait)});
-    // When the light is gone the eye still has it in it, and everything is darker than it was before.
-    constexpr float kDarkest = 18;
-    eye_ = 1 - 0.25f * smooth(3, kDarkest, since) * std::exp(std::max(since - kDarkest, 0.0f) / -20);
-    calm_ = smooth(kFades, kFades + 40, since);
+    // With no flashes the clouds brighten once, slowly, without a stroke or the dark after it.
+    if (strength == 1) return;
+    const float before = wait < 0 ? 0 : 1 - smooth(0, 30, static_cast<float>(wait));
+    const float after = since_ < 0 ? 0 : 1 - smooth(0, 42, static_cast<float>(since_));
+    flash_ *= strength;
+    glow_ = glow_ * strength + 0.10f * std::max(before, after) * (1 - strength);
+    eye_ = 1 - (1 - eye_) * strength;
+    calm_ = 1 - (1 - calm_) * strength;
 }
 
 float Night::aside_of(int stroke) { return static_cast<float>(2 * chance(stroke, 1, 471) - 1); }

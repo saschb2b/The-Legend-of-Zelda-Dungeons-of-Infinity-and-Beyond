@@ -112,7 +112,9 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 	shader_set_uniform_f(global.uAlpha, _Alpha);
 
 	//Lighting
-	shader_set_uniform_i(global.uLighting_Status, global.GlobalLighting && _DoLighting, _DoLighting_Lights);
+	// During lightning the game turns its lighting off. Keep the shading under a reduced flash.
+	var _Lit = global.GlobalLighting || (global.NovaFlashes < 10 && instance_exists(oIntro));
+	shader_set_uniform_i(global.uLighting_Status, _Lit && _DoLighting, _DoLighting_Lights);
 
 	shader_set_uniform_f(global.uLighting_Link_Pos, global.LinkLight_Pos[0], global.LinkLight_Pos[1], global.LinkLight_Pos[2]);
 	shader_set_uniform_f(global.uLighting_Link_RGB, global.LinkLight_RGB[0], global.LinkLight_RGB[1], global.LinkLight_RGB[2]);
@@ -124,7 +126,7 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 
 	if(_DoLighting_Lights && _Room0.Lights_LastIndex >= 0){
 		shader_set_uniform_f_array(global.uLighting_LightArray_Pos[0], _Room0.Lights_Pos);
-		shader_set_uniform_f_array(global.uLighting_LightArray_RGB[0], _Room0.Lights_RGB);
+		shader_set_uniform_f_array(global.uLighting_LightArray_RGB[0], NovaFlash_Lights(global.CurrentRoomIndex, _Room0.Lights_RGB));
 	}
 
 	var _DoRoom1Lights = false;
@@ -142,7 +144,7 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 
 		if(_DoLighting_Lights && _Room1.Lights_LastIndex >= 0){
 			shader_set_uniform_f_array(global.uLighting_LightArray_Pos[1], _Room1.Lights_Pos);
-			shader_set_uniform_f_array(global.uLighting_LightArray_RGB[1], _Room1.Lights_RGB);
+			shader_set_uniform_f_array(global.uLighting_LightArray_RGB[1], NovaFlash_Lights(global.TransitionRoomIndex, _Room1.Lights_RGB));
 		}
 
 	}

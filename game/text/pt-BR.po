@@ -5170,6 +5170,41 @@ msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "Que botões aparecem nas dicas. “Automático” reconhece a maioria dos controles. Escolha um se o seu tem outras letras."
 
+#. Small heading above a group of options.
+msgctxt "options.motion"
+msgid "Motion"
+msgstr "Movimento"
+
+#. Small heading above a group of options.
+msgctxt "options.light"
+msgid "Light"
+msgstr "Luz"
+
+#. Small heading above a group of options.
+msgctxt "options.play"
+msgid "Play"
+msgstr "Partida"
+
+#. A row in Accessibility, one line.
+msgctxt "options.shaking"
+msgid "Shaking"
+msgstr "Tremores"
+
+#. Help below the option, two lines.
+msgctxt "options.shaking.help"
+msgid "How much the picture shakes when the ground moves. At 0 the camera stays still."
+msgstr "Quanto a imagem treme quando o chão se move. Em 0, a câmera fica parada."
+
+#. A row in Accessibility, one line.
+msgctxt "options.flashes"
+msgid "Flashes"
+msgstr "Clarões"
+
+#. Help below the option, two lines.
+msgctxt "options.flashes.help"
+msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
+msgstr "Brilho de raios e explosões. Em 0, só há uma luz suave nas nuvens."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Corações infinitos"
@@ -5227,9 +5262,9 @@ msgid "Restore default audio settings?"
 msgstr "Restaurar o padrão do áudio?"
 
 #. The question before the defaults come back, and below it what happens then.
-msgctxt "options.restore.assist"
-msgid "Restore default assist settings?"
-msgstr "Restaurar o padrão da assistência?"
+msgctxt "options.restore.accessibility"
+msgid "Reset accessibility settings?"
+msgstr "Restaurar a acessibilidade?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5683,8 +5718,8 @@ msgstr "Controles"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.5"
-msgid "Assist"
-msgstr "Assistência"
+msgid "Accessibility"
+msgstr "Acessibilidade"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.6"

@@ -350,6 +350,21 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
         case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
+        case "shaking":
+            // Show the travel beside a still pot. Choosing a calmer picture should never shake the page.
+            NovaOptions_DrawThing(sPot, 0, px, py, 2.4);
+            for (var side = -1; side <= 1; side += 2) {
+                for (var i = 0; i < ceil(value / 3); i++) {
+                    NovaPen_Stroke([0, -10, 4, -4, 0, 3, 4, 10], px + side * (21 + i * 5), py - 23, 1, side, 1.5, NovaGold, 0.9 - i * 0.15);
+                }
+            }
+            break;
+        case "flashes":
+            // A steady pool of light, never a flashing sample.
+            NovaSoft_Draw(NovaSoft.Pool, px - 46, py - 69, 92, 80, #9ACBFF, 0.12 + value * 0.065);
+            NovaStage_Shade(px, py, 36, 0.7);
+            NovaPen_Stroke([8, -54, -10, -29, 9, -32, -8, -8], px, py, 1, 1, 5, merge_color(#675C78, #FFFADE, value / 10), 1);
+            break;
         case "assist_hearts":
             var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
             NovaStage_Shade(px, py, 34, 0.7);
