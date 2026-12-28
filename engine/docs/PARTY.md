@@ -149,7 +149,7 @@ Whoever stands still beside a wall feels for himself whether air comes through i
 python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310,420 -- --second 300:1:306
 ```
 
-`--input` is the controller in the first slot, `--second` behind `--` that in the second one, a PlayStation's. `--third` and `--fourth` are two more. The first one has to press something before, otherwise the second one's button makes that controller his. Commands of the stage run in the moment of the first one, `as 1 COMMAND …` in that of the second one, up to `as 3`: `--do "400 as 1 give Bow"`. `auto party` lets two bots play the adventure from here on, and `as 1 auto …` gives orders to the second one. `tests/whole_game.py … --two` lets them win the whole of it.
+`--input` is the controller in the first slot, `--second` behind `--` that in the second one, a PlayStation's. `--third` and `--fourth` are two more. The first one has to press something before, otherwise the second one's button makes that controller his. Commands of the stage run in the moment of the first one, `as 1 COMMAND …` in that of the second one, up to `as 3`: `--do "400 as 1 give Bow"`. `auto party` lets two bots play the adventure from here on, and `as 1 auto …` gives orders to the second one. `tests/whole_game.py … --heroes 2` lets them win the whole of it, and 3 or 4 as well.
 
 Three and four need the word of the stage: `most 4` before anybody comes (`--do "2 most 4"`), and `auto party 4` says it by itself.
 

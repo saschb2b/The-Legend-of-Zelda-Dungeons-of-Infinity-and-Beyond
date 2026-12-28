@@ -1,5 +1,5 @@
 // "auto minds": looks in every step whether several heroes are as they should be, whoever plays them. What has been wrong for longer than it may be stands in the log
-// once each time: "[wrong] HERO 1 1234 stands in a wall, floor 1 room 3 at …". For whole adventures (tests/whole_game.py --two) and for hands that press anything
+// once each time: "[wrong] HERO 1 1234 stands in a wall, floor 1 room 3 at …". For whole adventures (tests/whole_game.py --heroes 2) and for hands that press anything
 // (tests/wild_hands.py).
 
 // For each place: for how many steps something has been so, since when he does what he does, how many steps he has done what (NovaPartyDoes), and whether somebody was there
