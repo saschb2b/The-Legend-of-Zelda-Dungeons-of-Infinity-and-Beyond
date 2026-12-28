@@ -39,6 +39,16 @@
       turn: turn * part * DEGREE, x: between(128, x, part), y: between(112, y, part), height});
   }
 
+  // Where a figure of the drawing is in the picture: upright on its feet, while the drawing below it leans back and turns. So many dots from the left, from the
+  // top, wide and high.
+  function standing([a, b, c, d, e, f, g, h, i], shape, [left, top, wide, high], part, turn) {
+    const at = (x, y) => [(e * i - f * h) * x + (f * g - d * i) * y + d * h - e * g, (c * h - b * i) * x + (a * i - c * g) * y + b * g - a * h]
+      .map(value => value / ((b * f - c * e) * x + (c * d - a * f) * y + a * e - b * d));  // the way back from the drawing to the picture
+    const x = left + wide / 2, y = top + high, right = wide / 2 * Math.cos(turn), down = wide / 2 * Math.sin(turn), [across, ground] = at(x, y);
+    const width = at(x + right, y + down)[0] - at(x - right, y - down)[0], height = width * shape * high / wide / between(7 / 6, 1, part);
+    return [across - width / 2, ground - height, width, height];
+  }
+
   const PLACES = `#version 300 es
 in vec2 corner;
 out vec2 at;
@@ -49,8 +59,9 @@ void main() {
   // What the light has not reached yet: the old drawing, over our picture
   const LIGHT = `#version 300 es
 precision highp float;
-uniform sampler2D old, wakes;  // when the light comes to each place, from 0 to 1
+uniform sampler2D old, under, wakes;  // the drawing without him, and when the light comes to each place, from 0 to 1
 uniform mat3 lies;
+uniform vec4 stands, stood;    // his place in the drawing, and that in the picture
 uniform float front, time;     // how far it has come
 uniform vec3 warm;
 uniform vec2 shape;
@@ -76,8 +87,14 @@ void main() {
   vec2 dots = place.xy / max(place.z, 1e-4), one = max(fwidth(dots), 1e-4);
   // Each pixel of the drawing stays sharp and has a smooth edge.
   vec2 seam = floor(dots + 0.5), inside = clamp(dots / one + 0.5, 0.0, 1.0) * clamp((SIZE - dots) / one + 0.5, 0.0, 1.0);
-  vec3 drawn = texture(old, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / SIZE).rgb;
+  vec3 drawn = texture(under, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / SIZE).rgb;
   drawn = mix(DARK, drawn, place.z > 0.0 ? inside.x * inside.y : 0.0);
+  vec2 of = (at - stood.xy) / max(stood.zw, 1e-4);
+  if (stood.z > 0.0 && all(lessThan(abs(of - 0.5), vec2(0.5)))) {
+    ivec2 one = ivec2(stands.xy + of * stands.zw);
+    vec3 his = texelFetch(old, one, 0).rgb;
+    if (distance(his, texelFetch(under, one, 0).rgb) > 0.02) drawn = his;
+  }
   float dark = smoothstep(front - 0.09, front + 0.09, when), warmed = 1.0 - smoothstep(front + 0.02, front + 0.4, when);
   float edge = exp(-pow((when - front) / 0.07, 2.0)) * smoothstep(-0.12, 0.05, front) * (1.0 - smoothstep(0.8, 1.08, front));
   drawn *= mix(vec3(1.0), 0.95 + 0.3 * warm, warmed);
@@ -103,8 +120,9 @@ void main() {
     const corner = gl.getAttribLocation(program, 'corner');
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    const at = Object.fromEntries(['wakes', 'lies', 'front', 'time', 'warm', 'shape'].map(name => [name, gl.getUniformLocation(program, name)]));
+    const at = Object.fromEntries(['wakes', 'under', 'lies', 'stands', 'stood', 'front', 'time', 'warm', 'shape'].map(name => [name, gl.getUniformLocation(program, name)]));
     gl.uniform1i(at.wakes, 1);
+    gl.uniform1i(at.under, 2);
     const texture = (...picture) => {
       const made = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, made);
@@ -118,7 +136,7 @@ void main() {
       drawing: image => texture(gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image),
       times: ({wide, high, when}) => texture(gl.R16F, wide, high, 0, gl.RED, gl.FLOAT, when),
       drop: textures => textures.forEach(one => gl.deleteTexture(one)),
-      draw(pen, textures, {lies, front, time, warm}) {
+      draw(pen, textures, {lies, stands, stood, front, time, warm}) {
         const {width, height} = pen.canvas, most = Math.max(width, height);
         if (canvas.width < width) canvas.width = width;
         if (canvas.height < height) canvas.height = height;
@@ -128,6 +146,8 @@ void main() {
           gl.bindTexture(gl.TEXTURE_2D, one);
         });
         gl.uniformMatrix3fv(at.lies, false, lies);
+        gl.uniform4fv(at.stands, stands);
+        gl.uniform4fv(at.stood, stood);
         gl.uniform1f(at.front, front);
         gl.uniform1f(at.time, time);
         gl.uniform3fv(at.warm, warm);
@@ -197,9 +217,10 @@ void main() {
     }
 
     async load() {
-      const {name} = this;
+      const {name, link} = this;
       this.old ??= Object.assign(new Image(), {src: `media/world/${name}-old.webp`});
-      await loaded(this.old);
+      if (link.dataset.stands) this.under ??= Object.assign(new Image(), {src: `media/world/${name}-under.webp`});
+      await Promise.all([this.old, this.under].filter(Boolean).map(loaded));
       if (!this.awake) this.rest();
     }
 
@@ -221,12 +242,17 @@ void main() {
     }
 
     draw() {
-      const {part, clock, link} = this, [first, ...numbers] = link.dataset.lies.split(' ').map(word => word === 'behind' ? behind : Number(word));
-      this.textures ??= [light.drawing(this.old), light.times(this.wakes ?? {wide: 1, high: 1, when: new Float32Array([0.5])})];
+      const {part, clock, link, shape, old, under} = this, [kind, ...numbers] = link.dataset.lies.split(' '), values = numbers.map(Number);
+      if (!this.textures) {
+        const drawing = light.drawing(old);
+        this.textures = [drawing, light.times(this.wakes ?? {wide: 1, high: 1, when: new Float32Array([0.5])}), under ? light.drawing(under) : drawing];
+      }
       const flickers = 0.05 * Math.sin(clock * 13) * Math.sin(clock * 7.3) * (1 - part) * Math.min(1, part * 4), lean = soft(within(part / 0.55, 0, 1));
+      const lies = kind === 'behind' ? behind(lean, shape, values) : tilted(lean, shape, [Number(kind), ...values]);
+      const stands = link.dataset.stands?.split(' ').map(Number) ?? [0, 0, 0, 0];
       light.draw(this.pen, this.textures, {
         time: clock, warm: [0, 2, 4].map(at => parseInt(link.dataset.light.slice(at, at + 2), 16) / 255), front: between(-0.42, 1.12, between(part, soft(part), 0.6)) + flickers,
-        lies: first === behind ? behind(lean, this.shape, numbers) : tilted(lean, this.shape, [first, ...numbers]),
+        lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
       });
     }
 

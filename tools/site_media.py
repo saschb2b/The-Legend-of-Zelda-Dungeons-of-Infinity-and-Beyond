@@ -87,9 +87,12 @@ WORLD = {
     'evening': (8, 4, '420', '--at 6:0 --do "1 day 5 10" --do "2 hour 21 0"'),
     'books': (4, 3, '320', '--at 6:15 --do "1 day 5 10" --do "2 hour 22 0"'),
     'hearth': (4, 3, '320', '--at 6:8 --do "1 day 5 10" --do "2 hour 22 0"'),
-    'night': (12, 6, '1700:1940', '--at 6:0 --do "1 day 5 10" --do "1 set global NovaCamera 1" --do "2 hour 23 0" --do "203 near 290 204" '
+    'night': (12, 6, '2100:2340', '--at 6:0 --do "1 day 5 10" --do "1 set global NovaCamera 1" --do "2 hour 23 0" --do "203 near 290 204" '
               '--do "300 set global NovaThirdTurn 108"'),
 }
+# Where Link is in the flat view of a picture whose camera comes down behind him: left, top, width and height. The page also gets that view without him, as he
+# would lie on the ground there while it does. He stands up instead
+STANDS = {'night': (120, 114, 16, 21)}
 FADE = 24
 
 
@@ -124,7 +127,7 @@ PAIRS = ('forest', 'village', 'mines')
 TOGETHER = ('392:762', '960x720', '--at 1:8 --seed 1 --do "1 day 5 10" --do "1 safe" --do "372 place 96 90" --do "372 as 1 place 128 90" --do "373 face right" '
             '--do "373 as 1 face down" --do "374 clear" --input 400:15:421,440:1:444,470:15:482,502:1:506,541:13:564,541:1:558,565:14:634,565:1:608 '
             '--friend 610:13:634,650:15:656')
-EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), *(f'flat-world-{name}' for name in WORLD), 'title', 'together']
+EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), *(f'flat-world-{name}' for name in WORLD), *(f'flat-world-{name}-under' for name in STANDS), 'title', 'together']
 
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
 HEADER = [('journey', 480, 0, 0, 0), ('sewers', 240, 230, 640, 1130), ('village', 240, 230, 1024, 1200), ('mines', 240, 190, 1024, 1180)]
@@ -159,7 +162,7 @@ def play(names, draft):
             shutil.rmtree(ROOT / 'build/scenes/site-together')
             continue
         flat = name.startswith('flat-')
-        steps, size, how = SCENES[name.removeprefix('flat-')]
+        steps, size, how = SCENES[name.removeprefix('flat-').removesuffix('-under')]
         width, height = map(int, size.split('x'))
         if flat:
             width, height = 256 * 4, 224 * 4
@@ -175,6 +178,8 @@ def play(names, draft):
             call += ['--do', '1 safe', *([] if name.startswith(('shot-', 'map-')) else ['--bare'])]
         if 'world-' in name:
             call += ['--do', '201 clear']
+        if name.endswith('-under'):
+            call += [word for step in (int(steps) - 1, steps) for word in ('--do', f'{step} set oLink sprite_index -1')]
         run(*call)
         made = ROOT / 'build/scenes' / f'site-{name}'
         shutil.copy(made / ('film.mp4' if ':' in steps else f'shot_{steps}.png'), KEPT / f'{name}.{"mp4" if ":" in steps else "png"}')
@@ -364,10 +369,11 @@ def world(names=()):
         whole, target, wide = frame(f'world-{name}'), f'world/{name}', columns == 12
         save_within(whole, target, shape(columns, rows, *LARGE), 270 if wide else 210 if columns > 5 else 145)
         save_within(whole, f'{target}-small', shape(columns, rows, *SMALL[columns]), 210 if wide else 170 if columns > 5 else 118)
-        flat = frame(f'flat-world-{name}').resize((256, 224), Image.BOX)
-        if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
-            flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
-        flat.save(OUT / f'{target}-old.webp', lossless=True, quality=100, method=6)
+        for kind, scene in [('old', '')] + [('under', '-under')] * (name in STANDS):
+            flat = frame(f'flat-world-{name}{scene}').resize((256, 224), Image.BOX)
+            if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
+                flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
+            flat.save(OUT / f'{target}-{kind}.webp', lossless=True, quality=100, method=6)
         films = [('', shape(columns, rows, *MOVING))]
         if wide:
             save_within(frame(f'world-{name}-phone'), f'{target}-phone', upright(name), 180)
