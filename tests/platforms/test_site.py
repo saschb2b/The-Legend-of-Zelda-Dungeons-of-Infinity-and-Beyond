@@ -66,23 +66,25 @@ class SiteTest(unittest.TestCase):
 
     def test_everything_that_the_pages_show_is_there(self):
         site.stage(self.site, '3.0.0', self.game)
-        for name in ('index.html', 'home.css', 'home.js', 'play/switch.html', 'texts/index.html'):
+        for name in ('index.html', 'home.css', 'home.js', 'world.js', 'play/switch.html', 'texts/index.html'):
             text = (self.site / name).read_text()
             self.assertNotIn('@@', text)
-            for reference in set(HERE.findall(text)):
+            # One place may have several sizes of a picture, each with its width.
+            for reference in {part.split()[0] for found in HERE.findall(text) for part in found.split(', ')}:
                 with self.subTest(file=name, reference=reference):
                     folder = (self.site / name).parent
                     while reference.startswith('../'):
                         folder, reference = folder.parent, reference[3:]
-                    self.assertTrue(any(folder.glob(re.sub(r'\$\{\w+\}', '*', reference))))
+                    self.assertTrue(any(folder.glob(re.sub(r'(\$\{\w+\})+', '*', reference))))
 
     def test_everything_in_media_is_shown(self):
-        text = ''.join((site.ROOT / 'web' / name).read_text() for name in ('index.html', 'home.js'))
-        shown = [re.escape(name) for name in re.findall(r'media/([^"\'`\s]+)', text)]
-        shown = [re.compile(re.sub(r'\\\$\\\{\w+\\\}', r'\\w+', name)) for name in shown]
-        for file in (site.ROOT / 'web/media').iterdir():
-            with self.subTest(file=file.name):
-                self.assertTrue(any(name.fullmatch(file.name) for name in shown))
+        text = ''.join((site.ROOT / name).read_text() for name in ('web/index.html', 'web/home.js', 'web/world.js', 'README.md'))
+        shown = [re.escape(name) for name in re.findall(r'media/([^"\'`\s]+)', text)] + [f'{shot}\\.webp' for shot in site.SHOTS]
+        shown = [re.compile(re.sub(r'\\\$\\\{\w+\\\}', r'[\\w-]*', name)) for name in shown]
+        media = site.ROOT / 'web/media'
+        for file in (str(file.relative_to(media)) for file in media.rglob('*') if file.is_file()):
+            with self.subTest(file=file):
+                self.assertTrue(any(name.fullmatch(file) for name in shown))
 
 
 if __name__ == '__main__':
