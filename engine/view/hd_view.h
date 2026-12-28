@@ -272,7 +272,7 @@ private:
     float early() const;
     void draw_rooms(float early);
     void look_back(float early);
-    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early = 0);
+    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early = 0, float light = 1);
     void play_games();
     double draw_timed();
     struct Step {

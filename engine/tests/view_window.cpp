@@ -49,7 +49,11 @@ void test_door() {
             double worst = 0;
             for (int tenth = 0; tenth <= 10; tenth++) {
                 const double t = tenth / 10.0, gone = RoomSlide::ease(t);
-                const Area a = slide.clip(shape.width, shape.height, false, gone), b = slide.clip(shape.width, shape.height, true, gone);
+                const Area a = slide.clip(window, shape.width, shape.height, false, gone), b = slide.clip(window, shape.width, shape.height, true, gone);
+                if (tenth == 5) {
+                    const double middle = step.x ? (window.sides().left + 128) / window.width() : (window.sides().top + 112) / window.height();
+                    check(std::fabs(slide.edge(window, gone) - middle) < 1e-6, "the middle of the stage, even over the buttons");
+                }
                 check(a.width * a.height + b.width * b.height == shape.width * shape.height &&
                       (a.x + a.width == b.x || b.x + b.width == a.x || a.y + a.height == b.y || b.y + b.height == a.y), "the two rooms meet");
                 for (const bool next : {false, true}) {

@@ -924,7 +924,7 @@ void HdView::play_games() {
     walker_.lay(drawing_, lighting_.moment());
 }
 
-void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early) {
+void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early, float light) {
     // The lighter qualities blur the rows that are far away from above. From behind him rows say nothing of that, and all of the picture is sharp.
     const double rows_tell = from_behind_ && !is_full(quality_) ? 1 - flown_ : 1;
     Lens::Sources from{scene, camera, lighting, stage, time_, global(blur_, 5) / 10 * rows_tell};
@@ -935,6 +935,7 @@ void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& light
         from.far = {air.begins, air.thicker, air.most};
     }
     from.early = early;
+    from.light = light;
     if (is_coarse()) {
         from.enlarged = {static_cast<float>(fitting_.finished.width) / static_cast<float>(fitting_.scene.width),
                          static_cast<float>(fitting_.finished.height) / static_cast<float>(fitting_.scene.height)};
@@ -988,7 +989,14 @@ void HdView::draw_rooms(float early) {
         kinds_->end();
         return;
     }
-    if (stage.is_black() || is_hidden_) {  // the end of the adventure, and the moment between two circles
+    double dark = 0;
+    if (contents.slide.fades) {
+        const TiltedCamera::Point at = game_camera();
+        Instance* const walking = world_.first(things_.camera());
+        const double speed = walking ? read_number(walking->find(speed_), 4) : 4;
+        dark = contents.slide.darkness(contents.slide.part(at.x, at.y), speed, early);
+    }
+    if (stage.is_black() || is_hidden_ || dark >= 1 - 0.5 / 255) {
         darken(1);
         window_.cover(kBlack);
         return;
@@ -1053,7 +1061,7 @@ void HdView::draw_rooms(float early) {
         // The two flights use depth even for a player who normally looks straight down.
         const bool flight = !from_behind_ && camera.is_around() && rooms_.floor() == 13;
         if (flight) shaders_.go_around(true);
-        finish(scene_.draw(contents), camera, lighting_, stage, own, early);
+        finish(scene_.draw(contents), camera, lighting_, stage, own, early, static_cast<float>(1 - dark));
         if (flight) shaders_.go_around(false);
         if (!saved.empty()) stands_.swap(saved);
         scene_.camera = game;
@@ -1064,14 +1072,6 @@ void HdView::draw_rooms(float early) {
         const bool has_bars = !window_.is_there(), beside = has_bars && picture_.window_width() - shown.width >= kBars, above = has_bars && picture_.window_height() - shown.height >= kBars;
         fringe_.draw({stage.edges, camera, lighting_, window_, static_cast<float>(time_ % 100000) - early, beside, above, again_ ? 0 : passed_}, static_cast<float>(spot.x / camera.width()),
                      static_cast<float>(spot.y / camera.height()), own);
-    }
-    if (contents.slide.fades) {
-        const TiltedCamera::Point at = game_camera();
-        Instance* const walking = world_.first(things_.camera());
-        const double speed = walking ? read_number(walking->find(speed_), 4) : 4;
-        const double dark = contents.slide.darkness(contents.slide.part(at.x, at.y), speed, early);
-        darken(dark);
-        if (dark > 0) window_.cover(static_cast<uint32_t>(std::lround(255 * dark)) << 24);
     }
     for (const uint32_t colour : covers_) window_.cover(colour);
 }

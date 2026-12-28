@@ -23,33 +23,33 @@ constexpr double kAbove = 46, kBelow = 40;  // so far beyond the picture a room 
 constexpr float kSunnyRock = 1.55f;         // The game draws cliffs under the open sky as if the sun lay on them.
 constexpr float kHalfThere = 0.175f;        // with so much light a corner of a relief is half there (relief_shaders.h)
 
-// The two faces of the wall catch less light where they meet. Keep the rows in alpha for the lens.
+// The two faces of the wall catch less light where they meet. Behind the solid middle neither room needs drawing.
+constexpr float kStone = 3.5f;
 void shade_wall(Graphics& graphics, const TiltedCamera& camera, const RoomSlide& slide, double gone) {
     constexpr float kReach = 12;
     const bool across = slide.across != 0;
     const float wide = static_cast<float>(camera.width()), high = static_cast<float>(camera.height());
     const float length = across ? wide : high;
-    const float edge = length * static_cast<float>(slide.across + slide.down > 0 ? 1 - gone : gone);
+    const float edge = length * static_cast<float>(slide.edge(camera, gone));
     const float part = std::min({1.0f, edge / kReach, (length - edge) / kReach});
     const Graphics::Settings before = graphics.settings();
     graphics.set_shader(-1);
     graphics.set_blend_mode(0);
     graphics.set_colour_writes(true, true, true, false);
     const Graphics::Plain plain = graphics.plain();
-    Vertex* point = graphics.quads(4, plain.texture);
+    Vertex* point = graphics.quads(6, plain.texture);
     const auto put_edge = [&](float offset, float along, float dark) {
-        const float at = edge + offset * kReach;
-        const uint32_t colour = static_cast<uint32_t>(std::lround(255 * part * dark)) << 24;
+        const float at = edge + offset;
+        const uint32_t colour = (static_cast<uint32_t>(std::lround(255 * part * dark)) << 24) | (offset == 0 ? 0x080809u : 0x0b0c0fu);
         *point++ = {across ? at : along * wide, across ? along * high : at, colour, plain.u, plain.v};
     };
     for (float side : {-1.0f, 1.0f}) {
-        for (int i = 0; i < 2; i++) {
-            const float a = i ? 0.42f : 0, b = i ? 1 : 0.42f;
-            const float first = i ? 0.36f : 0.96f, last = i ? 0 : 0.36f;
-            put_edge(side * a, 0, first);
-            put_edge(side * a, 1, first);
-            put_edge(side * b, 1, last);
-            put_edge(side * b, 0, last);
+        constexpr float offsets[] = {0, kStone, 7, kReach}, shades[] = {1, 1, 0.32f, 0};
+        for (int i = 0; i < 3; i++) {
+            put_edge(side * offsets[i], 0, shades[i]);
+            put_edge(side * offsets[i], 1, shades[i]);
+            put_edge(side * offsets[i + 1], 1, shades[i + 1]);
+            put_edge(side * offsets[i + 1], 0, shades[i + 1]);
         }
     }
     graphics.set_settings(before);
@@ -356,7 +356,7 @@ int Scene::draw_rooms(const Contents& contents) {
         const double gone = slide.fades ? std::round(at) : at;
         std::vector<Stand> local;
         for (const bool next : {false, true}) {
-            const Area clip = slide.clip(size_.width, size_.height, next, gone);
+            const Area clip = slide.clip(whole, size_.width, size_.height, next, gone, kStone);
             if (!clip.width || !clip.height) continue;
             const RoomModel* const room = next ? rooms_.next() : rooms_.current();
             camera = slide.eye(whole, next, gone, RoomModels::rim(*room));

@@ -51,11 +51,22 @@ struct RoomSlide {
         return camera;
     }
 
-    // The wall crosses the whole window, even where it shows more than the stage.
-    Area clip(int width, int height, bool next, double gone) const {
+    // Cross the extra space at either end of the walk. While both rooms are in view the cut must stay at the
+    // wall, even on a phone where most of the window lies below the stage, behind the buttons.
+    double edge(const TiltedCamera& camera, double gone) const {
+        const double t = across + down > 0 ? 1 - gone : gone;
+        const auto extra = [](double part) { return ease(std::min(1.0, part * 4)); };
+        const auto& sides = camera.sides();
+        if (across != 0) return (sides.left * extra(t) + TiltedCamera::kWidth * t + sides.right * (1 - extra(1 - t))) / camera.width();
+        return (sides.top * extra(t) + TiltedCamera::kHeight * t + sides.bottom * (1 - extra(1 - t))) / camera.height();
+    }
+
+    Area clip(const TiltedCamera& camera, int width, int height, bool next, double gone, double stone = 0) const {
         const bool first = (across + down > 0) != next;
-        const double edge = across + down > 0 ? 1 - gone : gone;
-        const int length = across != 0 ? width : height, cut = static_cast<int>(std::lround(length * edge));
+        const int length = across != 0 ? width : height;
+        const double pixels = length / (across != 0 ? camera.width() : camera.height());
+        const int under = gone > 0.1 && gone < 0.9 ? static_cast<int>(stone * pixels) : 0;
+        const int cut = static_cast<int>(std::lround(length * edge(camera, gone))) + (first ? -under : under);
         const int start = first ? 0 : cut, size = first ? cut : length - cut;
         return across != 0 ? Area{start, 0, size, height} : Area{0, start, width, size};
     }
