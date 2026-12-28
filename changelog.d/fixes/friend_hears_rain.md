@@ -1,0 +1,1 @@
+- **A friend who joins over the internet hears the rain of the first night.** Before, waterfalls were silent for whoever joined until the next floor, too, and the catacombs had no echo there.

@@ -191,6 +191,10 @@ void WholeState::Packing::rest_of_world() {
     plain(world.steps_per_second, world.ended_);
     if (world.steps_per_second != 60 || world.ended_ || world.next_room_ != -1 || world.next_id_ < kFirstInstance ||
         world.next_id_ > 1000000000 || world.steps_taken < 0 || world.steps_taken > INT32_MAX) return fail("bad step");
+    int voice = engine.mixer.next_voice();
+    whole(voice);
+    if (voice < Mixer::kFirstVoice || voice > 2000000000) return fail("bad voice");
+    if (reads) engine.mixer.begin_voices_at(voice);
     auto& cameras = world.cameras.cameras_;
     const size_t size = count(cameras, 1024);
     if (reads) cameras.clear(), cameras.resize(size);
