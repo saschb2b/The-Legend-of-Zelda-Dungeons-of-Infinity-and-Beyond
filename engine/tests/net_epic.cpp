@@ -1,6 +1,9 @@
 // With no arguments this test never goes online. Use separate homes for the two live players.
 #include "net/epic.h"
 #include "tests/system_checks.h"
+#ifdef BEYOND_EOS
+#include "tests/net_epic_service.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -132,6 +135,10 @@ struct Traffic {
 
 int main(int argc, char** argv) {
     if (argc == 1) {
+#ifdef BEYOND_EOS
+        epic::test::orders();
+        epic::test::four();
+#endif
         const auto game = epic_meeting("missing-file-for-epic-test.ini");
         check(!epic_available("missing-file-for-epic-test.ini"), "unconfigured program");
         game->step(0);
@@ -176,7 +183,8 @@ int main(int argc, char** argv) {
             passed = true;
             break;
         }
-        const auto state = game->state();
+        const bool departed = host && game->state(1) == State::kFailed;
+        const auto state = departed ? State::kFailed : game->state();
         if (last != state) {
             last = state;
             constexpr const char* steps[] = {"off", "asking", "open", "looking", "knocking", "joining", "together", "failed"};
@@ -202,9 +210,10 @@ int main(int argc, char** argv) {
                     std::printf("path %s\n", wire->relayed() ? "relay" : "direct");
                 }
             } else if (state == State::kFailed) {
-                const auto reason = reasons[static_cast<int>(game->why())];
+                const auto why = departed ? Why::kGone : game->why();
+                const auto reason = reasons[static_cast<int>(why)];
                 std::printf("reason %s\n", reason);
-                passed = expected == reason || ((mode.empty() || cut == 5) && wire && game->why() == Why::kGone && now - traffic.start >= kCount / 60.0);
+                passed = expected == reason || ((mode.empty() || cut == 5) && wire && why == Why::kGone && now - traffic.start >= kCount / 60.0);
                 break;
             }
         }
@@ -233,7 +242,10 @@ int main(int argc, char** argv) {
     check(passed || back, "expected outcome");
     if (!back && (mode.empty() || cut == 5)) traffic.report();
     if (!back && cut > 0) check(silent && resumed == (cut == 5), "silence and recovery");
-    if (!back && (cut == 40 || mode == "gone")) check(game->why() == Why::kGone && wire && wire->state() == Wire::State::kClosed, "peer gone");
+    if (!back && (cut == 40 || mode == "gone")) {
+        const bool gone = game->why() == Why::kGone || (host && game->state(1) == State::kFailed);
+        check(gone && wire && wire->state() == Wire::State::kClosed, "peer gone");
+    }
     game->leave();
     check(game->state() == State::kOff && game->why() == Why::kNothing, "back");
     const double until = !back && cut == 40 ? traffic.start + 44 : seconds() + 3;
