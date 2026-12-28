@@ -258,10 +258,10 @@ function NovaTogether_First(places, kind) {
     return 0;
 }
 
-function NovaTogether_Many(places) {
+function NovaTogether_Count(places) {
     var count = 0;
-    for (var i = 1; i < 4; i++) if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) count++;
-    return count > 1;
+    for (var i = 0; i < 4; i++) if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) count++;
+    return count;
 }
 
 // Every device runs the same page. Only the device of the player who answered sends anything.
@@ -272,14 +272,13 @@ function NovaTogether_Rows(places) {
     for (var i = 1; i < 4; i++) {
         if (NovaTogether_At(places, i) == NovaTogetherPlace.Knocking) array_push(rows, NovaPauseRow.LetFirst + i - 1);
     }
-    array_push(rows, NovaPauseRow.Resume);
-    if (NovaTogether_Many(places)) {
+    array_push(rows, NovaPauseRow.Resume, NovaPauseRow.Code);
+    if (NovaTogether_Count(places) > 2) {
         for (var i = 1; i < 4; i++) {
             if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) array_push(rows, NovaPauseRow.PartFirst + i - 1);
         }
     }
     if (NovaTogether_First(places, NovaTogetherPlace.Playing) > 0) array_push(rows, NovaPauseRow.Goodbye);
-    array_push(rows, NovaPauseRow.Code);
     return rows;
 }
 

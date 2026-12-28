@@ -7090,15 +7090,10 @@ msgctxt "together.let_question"
 msgid "Let {name} in?"
 msgstr "¿Dejar entrar a {name}?"
 
-#. Host's pause row for one of several friends, one short line
-msgctxt "together.part"
-msgid "Goodbye, {name}"
-msgstr "Adiós, {name}"
-
-#. Host's pause row for all friends, one line
+#. Last row under Say goodbye, for all friends at once
 msgctxt "together.all"
-msgid "Goodbye, everyone"
-msgstr "Adiós a todos"
+msgid "Everyone"
+msgstr "Todos"
 
 #. Host's question about ending the game for all guests, one line
 msgctxt "together.all_question"

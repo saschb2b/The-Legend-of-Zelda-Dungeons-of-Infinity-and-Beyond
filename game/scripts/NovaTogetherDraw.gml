@@ -91,17 +91,17 @@ function NovaTogether_DrawWait(text, y) {
 // Keep the same head, colour and number of stones as in the room. When a friend goes nobody changes places.
 function NovaTogether_DrawPlayer(place, x, y, width, beside) {
     var name = NovaTogether_PlaceName(place);
-    NovaUI_Sprite(NovaPartyLook_Head(place), 0, x, y, 1.25, 1, c_white, 0.9);
+    // The map sprite is anchored at the hero's feet.
+    NovaUI_Sprite(NovaPartyLook_Head(place), 0, x, y + 16, 1.25, 1, c_white, 0.9);
     NovaPartyStatus_Stones(x, y - 14, place, 1);
     var size = NovaUI_Fitting(name, width, beside ? 1.2 : 1);
-    NovaUI_Text(beside ? x + 23 : x, beside ? y - 4 - 7 * size : y + 10, name, size, NovaPartyLook_Colour(place), beside ? 0 : 0.5);
+    NovaUI_Text(beside ? x + 23 : x, beside ? y - 4 - 7 * size : y + 11, name, size, NovaPartyLook_Colour(place), beside ? 0 : 0.5);
 }
 
 function NovaTogether_DrawPlayers(layout) {
     var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 10;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
-    var count = 0;
-    for (var i = 0; i < 4; i++) if (NovaTogether_At(Together.places, i) == NovaTogetherPlace.Playing) count++;
+    var count = NovaTogether_Count(Together.places);
     var high = layout.help_y - 10 - top, step = min(47, high / max(1, count));
     var py = top + (high - step * count) / 2 + step / 2 + 4;
     for (var i = 0; i < 4; i++) {
@@ -150,8 +150,11 @@ function NovaTogether_DrawCode() {
         if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
         else if (shared) {
             NovaUI_Line(50, 137, 300, 0.65, NovaGold);
+            var at = 200 - (NovaTogether_Count(Together.places) - 1) * 42;
             for (var i = 0; i < 4; i++) {
-                if (NovaTogether_At(Together.places, i) == NovaTogetherPlace.Playing) NovaTogether_DrawPlayer(i, 74 + 84 * i, 166, 77, false);
+                if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
+                NovaTogether_DrawPlayer(i, at, 166, 77, false);
+                at += 84;
             }
         } else {
             NovaUI_Line(50, 141, 300, 0.65, NovaGold);
