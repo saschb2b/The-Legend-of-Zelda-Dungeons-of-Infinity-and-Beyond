@@ -274,16 +274,16 @@ function NovaMenu_Dialog(question, detail, focus, confirm = Say("options.restore
     var lines = NovaMenu_DialogLines(detail, 228);
     var more = array_length(lines) > 1 ? 14 * array_length(lines) - 18 : 0, step = max(28, NovaMenu_Finger());
     var box = {x: 70, y: 68 + (global.NovaUI.more - more) / 2 - step, width: 260, height: 76 + more + 2 * step};
-    if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
+    if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: -3000, picture: 0};
     var dialog = global.NovaMenuDialog;
     // One that was not drawn for a moment is another one
-    if (current_time - dialog.time > 100) {
+    if (NovaTap_WasAway(dialog, 100)) {
         dialog.motion = NovaUI_NewMotion();
         dialog.light = NovaUI_NewCursor();
         NovaTap_Rest();
         if (NovaMenu_Fades()) dialog.motion.part = 1;
     }
-    dialog.time = current_time;
+    NovaTap_Mark(dialog);
     var ui = global.NovaUI;
     var before = ui.alpha;
     ui.alpha *= NovaUI_Move(dialog.motion, true, 6);

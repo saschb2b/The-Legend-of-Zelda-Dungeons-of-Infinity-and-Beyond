@@ -111,6 +111,7 @@ struct RoomModel {
     std::vector<Taken> taken;                          // Where a tuft or a stone is on a floor without a lawn, or the foot of a pillar: nothing runs down onto them
     RoomHeights heights;                               // of all that stands still in it, for its shadows (shade_maps.h)
 
+    void finish_relief();                              // joins its ground for an eye that goes around in it (joined_ground.h), and measures all pieces
     void remove(Graphics& graphics) const;             // what the graphics processor has of it
     size_t bytes() const;                              // about so many does all of this take
     // Whether its hall covers the ways to this side with something else than their tops (Hall::bury)

@@ -22,6 +22,7 @@ struct DeviceReport {
     std::string looks;                      // the quality of the view, in the words of the options
     double refreshes = 0;                   // of the display in a second. 0 if nobody knows
     std::string view, start;                // two sentences: what the view does, and how long the program took to begin
+    std::string window;                     // a third: whether it keeps the colours that are drawn
     const Pace* pace = nullptr;
 
     // For a page: two lines, in parts that nobody should break. The first says what it runs on, the second how.

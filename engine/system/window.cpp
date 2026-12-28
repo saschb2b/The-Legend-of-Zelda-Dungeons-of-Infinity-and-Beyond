@@ -26,6 +26,12 @@ namespace {
 // The kinds of OpenGL to ask for, one after the other.
 enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
 
+// BEYOND_OPENGL, for tests and to look for errors in drivers
+bool is_wanted(const char* word) {
+    const char* const wanted = SDL_getenv("BEYOND_OPENGL");
+    return wanted && std::strcmp(wanted, word) == 0;
+}
+
 void ask_for(int kind, bool has_alpha) {
     SDL_GL_ResetAttributes();
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
@@ -36,6 +42,7 @@ void ask_for(int kind, bool has_alpha) {
         for (const SDL_GLattr colour : {SDL_GL_RED_SIZE, SDL_GL_GREEN_SIZE, SDL_GL_BLUE_SIZE}) SDL_GL_SetAttribute(colour, 8);
     }
     if (has_alpha) SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+    if (is_wanted("srgb")) SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, kind == kNormal ? 0 : SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kind == kNormal ? 1 : 0);
@@ -113,10 +120,14 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     if (settings_.full_screen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #endif
     turn_ = find_turn(false);  // measure() asks again when the window's form is known
-    const char* wanted = SDL_getenv("BEYOND_OPENGL");
-    int kind = wanted && (std::strcmp(wanted, "normal") == 0 || std::strcmp(wanted, "old") == 0) ? kNormal : kEmbedded;
-    while (kind < kKinds && !open_with(kind, flags)) kind++;
-    if (kind == kKinds) {
+    const int first = is_wanted("normal") || is_wanted("old") ? kNormal : kEmbedded;
+    // Whether there is a window. The first that keeps the numbers of our shaders, and if every one bends them (window_curve.h) the first of all.
+    const auto open_any = [&](bool may_bend) {
+        int kind = first;
+        while (kind < kKinds && !open_with(kind, flags, may_bend)) kind++;
+        return kind < kKinds;
+    };
+    if (!open_any(false) && (curve_.state != WindowCurve::kOn || !open_any(true))) {
         error = std::string("there is no window with OpenGL ES 2: ") + SDL_GetError();
         close();
         return false;
@@ -140,7 +151,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     return true;
 }
 
-bool Window::open_with(int kind, unsigned flags) {
+bool Window::open_with(int kind, unsigned flags, bool may_bend) {
     ask_for(kind, settings_.has_alpha);
     int across = settings_.width, down = settings_.height;
 #if defined(__SWITCH__)
@@ -165,12 +176,29 @@ bool Window::open_with(int kind, unsigned flags) {
     if (!window_) return false;
     context_ = SDL_GL_CreateContext(window_);
     // A normal OpenGL may be too old to draw on surfaces.
-    if (context_ && find_function("glGenFramebuffers")) return true;
+    if (context_ && find_function("glGenFramebuffers")) {
+        straighten();
+        if (may_bend || curve_.state != WindowCurve::kOn) return true;
+    }
     if (context_) SDL_GL_DeleteContext(context_);
     SDL_DestroyWindow(window_);
     context_ = nullptr;
     window_ = nullptr;
     return false;
+}
+
+// Each new context begins by bending what is drawn, if its window is one that does.
+void Window::straighten() {
+#if !defined(__EMSCRIPTEN__)  // no browser has such a window, and each would write into its console that it does not know the question
+    int is_curved = 0;
+    SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &is_curved);  // on Windows what the driver has chosen, elsewhere what we have asked for
+#if defined(_WIN32)
+    constexpr bool kLooks = true;
+#else
+    constexpr bool kLooks = false;  // nobody gets there what nobody has asked for
+#endif
+    curve_ = WindowCurve::switch_off(find_function, is_curved != 0, kLooks);
+#endif
 }
 
 void Window::close() {
@@ -219,6 +247,7 @@ void Window::lose_context() {
 void Window::take_context() {
     has_context_ = true;
     contexts_++;
+    if (SDL_GL_GetCurrentContext()) straighten();
     set_waiting(waits_);
 }
 

@@ -38,8 +38,8 @@ def check(good, what):
     return good
 
 
-def run(program, *arguments):
-    done = subprocess.run([program, *map(str, arguments)], stdout=subprocess.PIPE, text=True, timeout=600)
+def run(program, *arguments, seconds=600):
+    done = subprocess.run([program, *map(str, arguments)], stdout=subprocess.PIPE, text=True, timeout=seconds)
     check(done.returncode == 0, f'{program.name} {" ".join(map(str, arguments))} ended with {done.returncode}')
     return done.stdout
 
@@ -265,7 +265,7 @@ def compare_additions(build, reference):
     for name, added in (('old', reference / 'additions'), ('new', source)):
         done = subprocess.run([sys.executable, ENGINE / 'tools/additions.py', added, folder / f'{name}.pack', '--original', original], timeout=600)
         if not check(done.returncode == 0, f'the pack of {added}'): return
-    print(run(build / 'test_data_additions', reference, folder / 'old.pack', folder / 'new.pack'), end='')
+    print(run(build / 'test_data_additions', reference, folder / 'old.pack', folder / 'new.pack', seconds=1200), end='')  # it took 805
 
     run(build / 'test_data_game', 'json', original, folder / 'game.json', folder / 'new.pack')
     run(build / 'test_data_game', 'pages', original, folder, folder / 'new.pack')

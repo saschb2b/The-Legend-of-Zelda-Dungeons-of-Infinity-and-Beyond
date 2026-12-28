@@ -10,6 +10,7 @@
 #include "view/all_around.h"
 #include "view/joined_ground.h"
 #include "view/relief_builder.h"
+#include "view/room_builder.h"
 
 using namespace beyond;
 
@@ -78,6 +79,28 @@ void check_pieces(const Relief& before, const Relief& after, const std::string& 
     check(steep, name + ": what stands on the ground is as it was");
 }
 
+// A picture leaves out what it does not show, and finds that by the number of a face (model_pieces.h): also those that were added lie in their piece.
+void check_measured(const CellGrid& grid, const GroundForm& form, bool meadow, const std::string& name) {
+    for (const bool around : {false, true}) {
+        AllAround::set(around);
+        RoomModel room;
+        room.relief = build(grid, form, meadow);
+        room.finish_relief();
+        AllAround::set(false);
+        const std::vector<ModelPieces::Box>& boxes = room.ground_and_walls.boxes();
+        const std::vector<Corner>& corners = room.relief.corners;
+        constexpr size_t kCorners = ModelPieces::kFaces * 4;
+        size_t lost = 0;
+        for (size_t i = 0; i < corners.size(); i++) {
+            const float at[3] = {corners[i].x, corners[i].y, corners[i].z};
+            bool is_in = i / kCorners < boxes.size();
+            for (int way = 0; way < 3 && is_in; way++) is_in = at[way] >= boxes[i / kCorners].low[way] && at[way] <= boxes[i / kCorners].high[way];
+            lost += !is_in;
+        }
+        check(lost == 0, name + (around ? ", for an eye that goes around: " : ": ") + std::to_string(lost) + " of " + std::to_string(corners.size()) + " corners do not lie in their piece");
+    }
+}
+
 void check_ground(const CellGrid& grid, const GroundForm& form, bool meadow, const std::string& name) {
     AllAround::set(true);
     const Relief before = build(grid, form, meadow);
@@ -95,6 +118,7 @@ void check_ground(const CellGrid& grid, const GroundForm& form, bool meadow, con
     const size_t once = again.corners.size();
     join_ground(again);
     check(again.corners.size() == once, name + ": whoever does it twice does nothing the second time");
+    check_measured(grid, form, meadow, name);
 }
 
 // Patches of what the pictures show, as they lie in a room with rubble, puddles and grass
