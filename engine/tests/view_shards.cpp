@@ -398,6 +398,7 @@ void test_walls() {
 }
 
 void test_ways() {
+    constexpr double kStands = 0.78 * PotLine::kBall.across;  // higher than any piece is that lies flat
     for (const PotBlow::Kind kind : {PotBlow::kStruck, PotBlow::kDropped, PotBlow::kThrown, PotBlow::kBlown}) {
         const char* const kNames[] = {"struck: ", "dropped: ", "thrown: ", "blown: "};
         const std::string who = kNames[kind];
@@ -425,7 +426,7 @@ void test_ways() {
                 check(!Hall::is_hole(piece.at.x, piece.at.y, 0.5), who + "nor over a hole");
                 const double floor = Hall::is_plate(piece.at.x, piece.at.y) ? 1.65 : 0;
                 check(std::fabs(piece.floor - floor) < 1.7 && piece.low == 0, who + "it lies on its floor");
-                upright += top_of(piece) - piece.floor > 4.6;
+                upright += top_of(piece) - piece.floor > kStands;
                 near += has_treasure && std::hypot(piece.at.x - foot.x, piece.at.y - foot.y) <= Breakage::kFree;
                 far = std::max(far, std::hypot(piece.at.x - foot.x, piece.at.y - foot.y));
             }

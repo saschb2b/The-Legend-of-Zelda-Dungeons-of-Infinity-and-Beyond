@@ -39,7 +39,7 @@ void Rocking::push(Pot& pot, const Vector& way, double much, int swings, double 
 
 // He is a box, and so is the tile of a pot, for he cannot walk into that.
 void Rocking::touch(const std::vector<Feet>& feet, int passed) {
-    constexpr double kNearX = 16.5, kNearY = 14.5, kHisMiddle = 1;       // from the middle of one box to that of the other when they nearly touch
+    constexpr double kNear = 17.5, kHisMiddle = -6;                      // from the middle of one box to that of the other when they nearly touch, and where his is
     constexpr double kWalks = 0.3, kJumps = 12, kRuns = 2.4;             // pixels in a step
     constexpr int kStill = 30;                                           // Who has stood beside it so long and goes on brushes it again.
     heroes_.resize(std::max(feet.size(), heroes_.size()));
@@ -54,7 +54,7 @@ void Rocking::touch(const std::vector<Feet>& feet, int passed) {
         const uint32_t bit = uint32_t{1} << i;
         for (Pot& pot : pots_) {
             const Vector to{pot.middle.x - now.x, pot.middle.y - now.y - kHisMiddle, 0};
-            const bool is_at = pot.low == now.low && std::fabs(to.x) < kNearX && std::fabs(to.y) < kNearY, was_at = pot.touches & bit;
+            const bool is_at = pot.low == now.low && std::fabs(to.x) < kNear && std::fabs(to.y) < kNear, was_at = pot.touches & bit;
             pot.touches = is_at ? pot.touches | bit : pot.touches & ~bit;
             if (!is_at || !goes || (was_at && !was_still) || dot(went, to) < -0.2 * far * length(to)) continue;
             push(pot, unit(to) + unit(went) * 0.6, 0.6 + 0.4 * std::min(far / (kRuns * std::max(passed, 1)), 1.0), kSwings);

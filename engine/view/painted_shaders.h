@@ -130,7 +130,7 @@ void main() {
     vec3 colour = mix(kBelly, kBelt, beyond(belt, thin));
     colour = mix(colour, kLine, line(belt, 0.09, thin));
     float lip = step(NECK_AT, high);
-    vec3 lit = light * (0.60 + 0.27 * smoothstep(0.02, 0.18, faces.x - 0.10 * lip) + 0.21 * smoothstep(0.44, 0.58, faces.x - 0.06 * lip));
+    float lit = 0.555 + 0.25 * smoothstep(0.02, 0.18, faces.x - 0.10 * lip) + 0.195 * smoothstep(0.44, 0.58, faces.x - 0.06 * lip);
     // The gleam is a sign and no light in a mirror, so it has none of those steps.
     float aside = mod(on.z + 4.0, 8.0) - 4.0;
     vec2 square = vec2(0.27 - abs(aside), 0.80 - abs(high - GLEAM_AT));
@@ -140,12 +140,15 @@ void main() {
     float inside = beyond(high - LIP_ENDS, pixel);
     colour = mix(colour, kInside * (1.0 - beyond(high - HOLE_BEGINS, pixel)), inside);
     if (on.w < 0.0) colour = kRaw, gleams = 0.0;
-    colour = mix(colour * lit, kGleam * white, gleams);
+    colour = mix(colour * light * 1.08, kGleam * white, gleams);
     colour = mix(kLine * light, colour, max(beyond(faces.y, A_PIXEL(faces.y)), max(inside, step(on.w, 0.0))));
-    // Bright gold stays gold: a limit for each colour alone takes red from it first, and what is left of it is green.
+    // Bright gold stays gold: a limit for each colour alone takes red from it first, and what is left of it is green. One for all of them leaves it as orange as a fruit.
+    // The steps come after that, or they would be nearly the same where it is bright.
     colour *= abs(on.w);
     float most = max(max(colour.r, max(colour.g, colour.b)), 0.001);
-    gl_FragColor = shown(colour * (shoulder(vec3(most)).r / most), 1.0);
+    lit = mix(lit, 1.0, gleams);
+    // What has less light is a little warmer, as a painter does it. Gold would be as green as olives there.
+    gl_FragColor = shown(mix(shoulder(colour), colour * (shoulder(vec3(most)).r / most), 0.65) * lit * mix(vec3(1.0, 0.86, 0.74), vec3(1.0), lit), 1.0);
 }
 )";
 

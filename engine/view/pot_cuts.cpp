@@ -34,13 +34,13 @@ struct Cut {
     double belly_rows[2];          // Two lie between the edges of its belly. 0: anywhere, and so do the columns
     constexpr bool is_even() const { return belly_rows[0] > 0; }
 };
-constexpr double kFineLip[kMostLipRows] = {0, PotLine::kNeck, 11.9, 13.1, PotLine::kTop, 15.5}, kCoarseLip[] = {0, 12.2, 13.35, 15.4};
+constexpr double kFineLip[kMostLipRows] = {0, PotLine::kNeck, 11.9, 13.1, PotLine::kTop, 15.5}, kCoarseLip[] = {0, PotLine::kBelt, 12.2, 13.35, 15.4};
 constexpr Cut kFine[] = {
     {16, 4, 5, 2, {{0, 0.9}, {4, -0.7}, {8, 0.8}, {12, 0.5}}, {{2, 0.6}, {6, -0.5}, {9, 0.6}, {12, -0.4}, {15, 0.5}}, {{3, 5}, {8, 11}}, 6, kFineLip, {0, 0}},
     {16, 4, 5, 2, {{0, -0.8}, {3, 0.9}, {8, -0.4}, {12, 0.9}}, {{1, 0.6}, {4, -0.4}, {7, 0.5}, {11, -0.6}, {14, 0.4}}, {{2, 4}, {12, 14}}, 6, kFineLip, {0, 0}},
     {16, 4, 5, 1, {{0, 0.6}, {5, 0.8}, {8, -0.9}, {13, -0.5}}, {{3, -0.4}, {6, 0.5}, {9, -0.5}, {12, 0.4}, {15, 0.3}}, {{4, 7}, {0, 0}}, 6, kFineLip, {0, 0}},
 };
-constexpr Cut kCoarse = {12, 4, 4, 0, {{0, 0.4}, {3, -0.4}, {6, 0.5}, {9, 0.3}}, {{1, 0.3}, {4, -0.2}, {7, 0.3}, {10, 0.1}}, {{0, 0}, {0, 0}}, 4, kCoarseLip, {3.9, 6.0}};
+constexpr Cut kCoarse = {12, 4, 4, 0, {{0, 0.4}, {3, -0.4}, {6, 0.5}, {9, 0.3}}, {{1, 0.3}, {4, -0.2}, {7, 0.3}, {10, 0.1}}, {{0, 0}, {0, 0}}, 5, kCoarseLip, {3.9, 6.0}};
 
 // A place of the wall, or so deep in it
 struct Place {
@@ -76,6 +76,7 @@ public:
     Place upper(int column) const { return {angle_of(at_line(column)), upper_[wrapped(column)]}; }
     // Between two cracks of the shoulder, from its lower edge up to the lip and down again on its inner side
     int lip_rows() const { return cut_.lip_rows; }
+    bool is_even() const { return cut_.is_even(); }
     Place shoulder(int row, int column, int crack) const {
         const int from = cut_.shoulder[crack].at, to = end_of(cut_.shoulder, cut_.shoulder_count, crack);
         const Place lies = upper(column);
@@ -333,9 +334,9 @@ Shard cut_middle(const Cracks& cracks, int from, int to, PieceMaker make) {
 
 // With a part of the lip
 Shard cut_shoulder(const Cracks& cracks, int crack, int from, int to, PieceMaker make) {
-    // Its last rows are on its inside, and each lies behind one of the first.
+    // Its last rows are on its inside, and each lies behind one of the first. The coarse one goes straight on from its lip to the crack.
     constexpr double kInMouth = 16.4;
-    const int inner_from = cracks.lip_rows(), count = inner_from + 2;
+    const int inner_from = cracks.lip_rows(), count = inner_from + (cracks.is_even() ? 1 : 2);
     const size_t wide = static_cast<size_t>(to - from);
     std::vector<int> rows[kMostLipRows + 2];
     for (int k = from; k <= to; k++) {
@@ -344,11 +345,11 @@ Shard cut_shoulder(const Cracks& cracks, int crack, int from, int to, PieceMaker
             const Place place = cracks.shoulder(row, k, crack);
             rows[row].push_back(row < count / 2 ? make.outside(place, aside, row == 0) : make.add(place));
         }
-        rows[inner_from].push_back(make.add({cracks.shoulder(inner_from - 1, k, crack).angle, kInMouth}));
-        rows[inner_from + 1].push_back(make.inside(cracks.shoulder(0, k, crack)));
+        if (!cracks.is_even()) rows[inner_from].push_back(make.add({cracks.shoulder(inner_from - 1, k, crack).angle, kInMouth}));
+        rows[count - 1].push_back(make.inside(cracks.shoulder(0, k, crack)));
     }
     for (int row = 0; row + 1 < count; row++) {
-        for (size_t i = 0; i < wide; i++) make.face(rows[row + 1][i], rows[row + 1][i + 1], rows[row][i + 1], rows[row][i], row >= inner_from ? PieceMaker::kInner : PieceMaker::kOuter);
+        for (size_t i = 0; i < wide; i++) make.face(rows[row + 1][i], rows[row + 1][i + 1], rows[row][i + 1], rows[row][i], row == count - 2 ? PieceMaker::kInner : PieceMaker::kOuter);
     }
     for (size_t i = 0; i < wide; i++) make.edge(rows[0][i], rows[0][i + 1], rows[count - 1][i + 1], rows[count - 1][i]);
     for (int row = 0; row < count / 2 - 1; row++) {
