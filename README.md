@@ -8,7 +8,7 @@ adventure has other rooms, other finds and only one life.
 **[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
 **[Download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
 [What is new](CHANGELOG.md) &nbsp;·&nbsp;
-[Report a bug](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues)
+[Report a bug](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new/choose)
 
 It is based on [Dungeons of Infinity](https://justinbohemier.wixsite.com/portfolio/game-design) by Justin Bohemier, with his
 permission, and an unofficial fan project that has nothing to do with Nintendo. It is free, and it stays free. If you like it, a ★ on this
@@ -84,6 +84,12 @@ the few that came after version 1.1.6. The program gets the original from PortMa
 - [What the website counts](docs/STATISTICS.md), and what for
 
 Version 2.2.4 and everything before it was a patch for the original with GameMaker's runtime. Its source is in its [tag](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/tree/v2.2.4).
+
+## Take part
+
+You need not be a programmer. A report from a device that we do not have, a clearer sentence or a good question all help, and there is a short form for [a bug or an idea](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new/choose).
+If you want to change something yourself, [Taking part](CONTRIBUTING.md) says what is welcome at once, what needs a word before, and how you get from a
+fresh copy to a picture of the game. You can bring an agent of your own.
 
 ## Credits
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How do I install it, and where are my saves?
+    url: https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md
+    about: Which file is yours, the first start, updates and saves on every system.
+  - name: What do you know already?
+    url: https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases
+    about: The page of the newest version ends with what is missing and what does not work yet.

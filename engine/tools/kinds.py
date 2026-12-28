@@ -98,7 +98,10 @@ def total(image, mask):
 def lab_of(picture):
     """Lightness from 0 to 255, and how full the colours are."""
     lightness, a, b = ImageCms.applyTransform(picture, lab_of.change).split()
-    chroma = ImageMath.lambda_eval(lambda at: at['convert'](((at['float'](at['a']) - 128) ** 2 + (at['float'](at['b']) - 128) ** 2) ** 0.5, 'L'), a=a, b=b)
+    if hasattr(ImageMath, 'lambda_eval'):
+        chroma = ImageMath.lambda_eval(lambda at: at['convert'](((at['float'](at['a']) - 128) ** 2 + (at['float'](at['b']) - 128) ** 2) ** 0.5, 'L'), a=a, b=b)
+    else:  # the Pillow of Ubuntu 24.04 is older
+        chroma = ImageMath.eval("convert(((float(a) - 128) ** 2 + (float(b) - 128) ** 2) ** 0.5, 'L')", a=a, b=b)
     return lightness, chroma
 
 

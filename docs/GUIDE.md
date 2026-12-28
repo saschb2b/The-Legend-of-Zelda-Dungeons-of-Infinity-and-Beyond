@@ -10,7 +10,7 @@ Times and costs were measured on 23 December 2026, on a PC with 16 cores.
 
 `tools/beyond.py` is the one door to all tools of the game. Without a word it lists its commands, `COMMAND --help` explains one. As the MCP server `beyond` it has `shot`, `gallery` and `world`, which answer with the picture.
 
-A wish can need several rows of this table. The three skills, `look`, `engine` and `parts`, are files in `.claude/skills/`, for agents that do not load them by themselves.
+A wish can need several rows of this table. The skills `look`, `engine`, `parts`, `pr-description` and `review-pr` are files in `.claude/skills/`, for agents that do not load them by themselves.
 
 | The wish is about | Keys | Then |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ A wish can need several rows of this table. The three skills, `look`, `engine` a
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
 | A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
-| Bringing finished work to `main` | `checks` `pull` | |
+| Bringing finished work to `main` | `checks` `pull` | The skill `pr-description` |
+| The pull request of somebody else | `checks` | The skill `review-pr` |
 | Several agents at once, and the next pull request from what they have finished | `checks` `pull` | The skill `parts` |
 | A release | `release` | |
 
@@ -198,7 +199,7 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 | Texts, prices and names over the picture | `engine/tools/stage/scripts/NovaUICheck.gml` | `shot … --do "215 call NovaUI_Check"` |
 | What stands at the picture, in windows of other shapes | `engine/tools/stage/scripts/NovaShapeCheck.gml` | `engine/tests/every_window.py build/beyond build/stage/beyond.pack ORIGINAL`, with `--size 1280x1440` for one |
 
-How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it into the pull request.
+How something looks has no test. Keep the line of `shot` or `film` that shows it, and put it under **Proof** in the pull request.
 
 ## Cost: what a picture may ask of a handheld
 
@@ -233,23 +234,7 @@ GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It see
 
 ## Pull: the request that brings work to main
 
-When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.md#pull-requests-and-merging). This is how it is made.
-
-1. **One topic, finished.** A stranger understands it in two minutes. Large work goes in portions that each leave the game better and whole, in the order in which a player meets them.
-2. **Title and description:** what a player notices, in a few words like the titles of `git log --first-parent origin/main`, then in two or three sentences. **See it** for everything visible. **Checked** with what really ran and its result. **Open** with what is left or could not be tried. `Fixes #17` closes an issue. No list of files.
-3. **See it** shows whole frames, before and after, taken with `shot --before` or `film --before`: at 1280x960 and 1920x1080 where they differ, at 640x480 where it is about reading. Two or three pictures that say it, and the command that makes them. What is seen in more than one area shows the sheet of `world --before` as well.
-4. **Pictures** lie on the orphan branch `pr-media` and are linked by commit, so that they never change:
-
-   ```sh
-   git fetch origin pr-media && git worktree add --detach .build/pr-media FETCH_HEAD
-   mkdir -p .build/pr-media/prs/BRANCH && ffmpeg -v error -i build/pairs/pots.png -q:v 3 .build/pr-media/prs/BRANCH/pots.jpg   # a tenth of the size
-   git -C .build/pr-media add prs && git -C .build/pr-media commit -m "Pictures for BRANCH" && git -C .build/pr-media push origin HEAD:pr-media
-   git -C .build/pr-media rev-parse HEAD   # for ![What one sees](https://raw.githubusercontent.com/OWNER/REPOSITORY/COMMIT/prs/BRANCH/pots.jpg)
-   git worktree remove .build/pr-media
-   ```
-
-   A film goes there as a GIF of at most 5 MB or as its strip. Never a picture of somebody else's game, a map of the tile sheet or a file of the original.
-5. **Commit messages** are one line of plain English that says what is better now, and below it, if needed, why.
+[PULL-REQUESTS.md](PULL-REQUESTS.md) has all of it: the one shape of every request with an example, how its pictures are made and where they lie, commit messages, and what happens until it is merged. The skill `pr-description` leads through it, and its script says what is still missing in a text. When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.md#pull-requests-and-merging).
 
 ## Decisions: what the owner has settled about controls and pages
 

@@ -1,0 +1,84 @@
+name: Something is wrong
+description: The game stops, is slow, looks wrong or does something odd. Two sentences and a picture are often enough.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. Short answers in simple English are fine.
+
+        **Please never add files of the original game.** We ask for a save when we need one.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It stands at the lower left of the main menu. On a phone you find it under **Updates**.
+      placeholder: v3.0.0-beta.5
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: What do you play on?
+      options:
+        - Handheld with PortMaster
+        - Android
+        - Windows
+        - Linux
+        - Steam Deck
+        - Mac
+        - Browser
+        - iPhone or iPad
+        - Nintendo Switch
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Which device is it?
+      description: Its name is enough.
+      placeholder: Retroid Pocket Flip 2
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: I opened a chest and the game stood still. I had to close it.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where was it?
+      description: The floor, the room or the page.
+      placeholder: Floor 5, a dark room with one chest
+    validations:
+      required: true
+  - type: upload
+    id: picture
+    attributes:
+      label: A picture or a film
+      description: It often says more than words. A photo of the screen is fine.
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"
+  - type: textarea
+    id: report
+    attributes:
+      label: What the game says about itself
+      description: |
+        If the game starts: choose **Options > About** in its first menu, press **Copy** and paste it here. That tells us your version, your device and its chips, how fast the game ran in each place, and the notes that it wrote while it ran. So you need not look any of that up.
+
+        Nothing in it is meant to say who you are. On a PC a note can name a folder, though, and with it the name of your account. Look through it and take out what you want to keep to yourself. If GitHub says that it is too long, the first half is enough.
+      render: text
+  - type: upload
+    id: notes
+    attributes:
+      label: The notes as files
+      description: |
+        Handhelds cannot copy. There the files `log.txt` and `log-before.txt` are in [the folder of the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#where-your-saves-lie). If the game does not even start, it is `start.txt`.
+    validations:
+      required: false
+      accept: ".txt,.log,.zip"

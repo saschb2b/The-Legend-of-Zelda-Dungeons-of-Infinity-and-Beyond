@@ -38,4 +38,4 @@ If you can start an agent, give a fresh one the pictures at full size, a strip a
 - `cost` where it is most expensive, then `check` in the background.
 - A rule that a program can test gets a small test (`tests`). How it works and how one adds to it goes into the document of the engine.
 - `docs/DIRECTION.md` changes only when a floor has got something of its own, or when the owner has decided something.
-- The pull request (`pull`) shows before and after, with the sheet of `world --before` for what more than one area has, and names the place where the work is weakest.
+- The pull request (skill `pr-description`) shows before and after, with the sheet of `world --before` for what more than one area has, and names under **Open** where the work is weakest.

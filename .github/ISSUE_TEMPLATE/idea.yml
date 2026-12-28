@@ -1,0 +1,44 @@
+name: An idea
+description: Something that the game cannot do yet, or could do better. Half an idea is welcome, too.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for thinking along. Is something broken or does it look wrong? Then take [the other form](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml).
+
+        Would you like to make it yourself? Say so here, and wait for an answer before you begin. [Taking part](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CONTRIBUTING.md#what-needs-a-word-before) says why.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What do you want to do?
+      description: As a player, and what stops you today.
+      placeholder: When I play in bed, I want to see on which floor I am without opening the map.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+      description: What one would see, press and get. A sketch of your own helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: play
+    attributes:
+      label: Would the game play differently?
+      description: Rules, balance and controls are the owner's to decide, so it helps to know.
+      options:
+        - No, it plays as it does now
+        - "Yes: rules, items, enemies, prices or chances"
+        - "Yes: the controls"
+        - I am not sure
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Is there something like it already?
+      description: In the original Dungeons of Infinity, or in a Zelda game. Describe it in words, please without files or pictures from it.
+    validations:
+      required: false

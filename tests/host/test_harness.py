@@ -35,7 +35,7 @@ import world
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = sorted((ROOT / '.claude/skills').glob('*/SKILL.md'))
-DOCUMENTS = [ROOT / 'AGENTS.md', ROOT / 'docs/GUIDE.md', ROOT / 'docs/DIRECTION.md', *SKILLS]
+DOCUMENTS = [ROOT / 'AGENTS.md', ROOT / 'CONTRIBUTING.md', ROOT / 'docs/GUIDE.md', ROOT / 'docs/DIRECTION.md', ROOT / 'docs/PULL-REQUESTS.md', *SKILLS]
 MADE = ('build/', '.build/')  # what tools make is not in the repository
 STAGE = (ROOT / 'engine/tools/stage/Create_0.gml').read_text(encoding='utf-8')
 
@@ -402,7 +402,7 @@ class SkillTests(unittest.TestCase):
     def test_skills_that_are_named_are_there(self):
         known = {skill.parent.name for skill in SKILLS}
         for path in DOCUMENTS:
-            for name in re.findall(r'\bskill `(\w+)`', text(path)):
+            for name in re.findall(r'\bskill `([\w-]+)`', text(path)):
                 with self.subTest(document=path.name, skill=name):
                     self.assertIn(name, known)
 
