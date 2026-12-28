@@ -16,6 +16,7 @@ struct Line {
     struct Letter { int due; Block bytes; };
     std::deque<Letter> to[2];
     int tick = 0, count = 0;
+    int latency = 0;
     bool quiet = false;
 };
 
@@ -26,11 +27,11 @@ struct End final : Wire {
     void step(double) override {}
     void send(const uint8_t* bytes, size_t size) override {
         if (line.quiet || ++line.count % 20 == 0) return;
-        const int time = line.tick + (line.tick < 800 ? 5 : 1);
+        const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
         auto& queue = line.to[1 - me];
         queue.push_back({time, Block(bytes, bytes + size)});
         if (line.count % 7 == 0) queue.push_back(queue.back());
-        if (line.count % 3 == 0 && queue.size() >= 2) std::iter_swap(queue.end() - 1, queue.end() - 2);
+        if (!line.latency && line.count % 3 == 0 && queue.size() >= 2) std::iter_swap(queue.end() - 1, queue.end() - 2);
     }
     bool take(Block& packet) override {
         auto& queue = line.to[me];
@@ -146,6 +147,33 @@ void several(int guests) {
     }
 }
 
+void delays(int a, int b, int c, int host, int first, int second, int third) {
+    Line lines[4];
+    lines[1].latency = a;
+    lines[2].latency = b;
+    lines[3].latency = c;
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
+    for (int i = 1; i < 4; ++i) {
+        if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), 0);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0);
+    }
+    for (int tick = 0; tick < 6000; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        for (auto& game : side) {
+            game->step(tick / 1000.0);
+            if (game->wants_game()) game->give_game(Block(42, 0));
+            if (game->has_game()) game->take_game();
+            if (tick % 16 == 0 && game->ready()) game->finish({});
+        }
+    }
+    const int want[] = {host, first, second, third};
+    for (int i = 0; i < 4; ++i) {
+        check(!side[i]->gone() && side[i]->frame() >= 30, "playing despite delay");
+        check_same(side[i]->delay(), want[i], "delay for " + std::to_string(i) + " at " + std::to_string(a * 2) + " ms");
+    }
+}
+
 void slow_start() {
     Line line;
     line.quiet = true;
@@ -225,6 +253,11 @@ int main() {
     game();
     several(2);
     several(3);
+    delays(20, 20, 20, 2, 3, 3, 3);
+    delays(40, 40, 40, 3, 6, 6, 6);
+    delays(75, 75, 75, 6, 10, 10, 10);
+    delays(20, 40, 75, 6, 7, 8, 8);
+    delays(130, 130, 130, 9, 12, 12, 12);
     slow_start();
     first_picture();
     broken();

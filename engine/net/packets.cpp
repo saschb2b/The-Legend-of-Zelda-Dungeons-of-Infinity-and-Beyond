@@ -22,7 +22,7 @@ std::vector<uint8_t> header(uint8_t kind, uint32_t round) {
 }
 
 uint32_t milliseconds(double seconds) {
-    return static_cast<uint32_t>(static_cast<uint64_t>(seconds * 1000));
+    return static_cast<uint32_t>(static_cast<uint64_t>(seconds * 1000 + 0.5));
 }
 
 }  // namespace
@@ -250,6 +250,12 @@ void Packets::send_buttons(int index) {
             return !host_ || (set.places & (1u << i)) ? set.hands[i] : Hands{};
         });
     }
+    // His buttons travel to this device, then to the farthest of the others.
+    if (host_) {
+        const auto trip = static_cast<unsigned>(std::round(farthest(index)));
+        packet.push_back(static_cast<uint8_t>(trip));
+        packet.push_back(static_cast<uint8_t>(trip >> 8));
+    }
     put(packet, names_version_);
     if (host_ && line.names != names_version_) for (const auto& name : names_) {
         packet.push_back(static_cast<uint8_t>(name.size()));
@@ -326,7 +332,9 @@ bool Packets::read(int index, Bytes packet) {
     for (int i = 0; i < 4; i++) if (host_ ? i == index : i != place_) {
         if (!sets::read(packet, at, count, [&](unsigned offset, Hands b) { read[offset].hands[i] = b; })) return false;
     }
-    if (!packet.has(at, 4)) return false;
+    const auto onward = host_ ? 0 : packet.u16(at);
+    if (!host_) at += 2;
+    if (onward > 1000 || !packet.has(at, 4)) return false;
     line.names = packet.u32(at);
     at += 4;
     if (!host_ && at < packet.size) {
@@ -351,6 +359,9 @@ bool Packets::read(int index, Bytes packet) {
             step = sent;
         }
     }
+    if (host_ && (end > line.end || !line.playing)) {
+        for (auto& other : lines_) if (&other != &line) other.sent = -1;
+    }
     line.end = std::max(line.end, end);
     line.frame = frame;
     line.playing = true;
@@ -366,17 +377,28 @@ bool Packets::read(int index, Bytes packet) {
         if (trip < 1000) {
             if (line.measured == 0) line.measured = trip;
             else line.measured += (trip - line.measured) / 16;
-            const int want = std::clamp(static_cast<int>(std::round(line.measured * 0.03)) + 1, 2, 8);
-            if (want > delay_ || (want < delay_ && now_ >= next_change_)) {
-                delay_ += want > delay_ ? 1 : -1;
-                next_change_ = now_ + 1;
-            }
+            adapt(host_ ? farthest(0) : line.measured + onward);
         }
     }
     line.other = {packet.u32(18), packet.u32(22)};
     if (line.other.frame > frame || line.other.frame % 60) return false;
     check(line);
     return true;
+}
+
+double Packets::farthest(int except) const {
+    double trip = 0;
+    for (int i = 1; i < 4; ++i) if (i != except && lines_[i].playing) trip = std::max(trip, lines_[i].measured);
+    return trip;
+}
+
+void Packets::adapt(double trip) {
+    // Half a round trip, in sixtieths of a second. Leave a step for a missed packet.
+    const int want = std::clamp(static_cast<int>(std::round(trip * 0.03)) + 1, 2, 12);
+    if (want > delay_ || (want < delay_ && now_ >= next_change_)) {
+        delay_ += want > delay_ ? 1 : -1;
+        next_change_ = now_ + 1;
+    }
 }
 
 bool Packets::ready() const {

@@ -76,6 +76,8 @@ private:
     void send_buttons(int index);
     bool available(uint32_t frame, int except) const;
     void plan(uint32_t frame);
+    double farthest(int except) const;
+    void adapt(double trip);
     void check(Line& line);
 };
 
