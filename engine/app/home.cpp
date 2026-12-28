@@ -1,5 +1,6 @@
 #include "app/home.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -37,6 +38,7 @@ static void read_choices(Options& options, bool leaves_hdr) {
     options.window = options.window || number("Display", "FullScreen", 1) != 1;
     options.hdr.wanted = number("Display", "HDR", HdrChoice::kAtFirst ? 1 : 0) == 1;
     options.hdr.white = static_cast<float>(number("Display", "HDRWhite", 0));
+    options.limit = static_cast<int>(std::clamp(number("Display", "FrameLimit", 0), 0.0, 1000.0));
     options.app_list = number("Preferences", "AppList", 1) == 1;
 }
 

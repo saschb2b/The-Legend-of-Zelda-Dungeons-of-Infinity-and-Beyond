@@ -43,7 +43,14 @@ public:
         double trunk = 0;  // the middle of a tree, for Props::grown
         int hung = -1;     // and the number of what hangs on a wall and may swing, for Props::hung
         bool stays = false;  // a low fixture in use right at his feet
+        bool is_part = false;  // of a body that is built of several ones (wholes.h), however few faces it has
+        bool hangs = false;    // on the wall of a house, where furniture may touch it. That makes way without it.
     };
+    static Order on_house_wall(int row) {
+        Order order{Props::kHungUpper, row};
+        order.hangs = true;
+        return order;
+    }
     // How a face looks: its normal, its light from above, what it is made of and which half of the canvas has its picture.
     struct Look {
         double across = 0, down = 0, light = 1;
@@ -81,6 +88,8 @@ public:
     void add_foot(int row, double x, double y, double z, double wide, double deep, int dark, bool round);
     int row_of(double y) const;  // that something with its foot there belongs to
     void stay(bool stays) { own_ = stays ? kStays : -1; }  // What is added now is a wall (Props::Whole::stays), or not any more.
+    // What is added now is what one walks on (Props::Whole::is_deck), the one with this number. Below 0: not any more.
+    void deck(int number) { own_ = number < 0 ? -1 : kTrees - 1 - number; }
     bool is_fine() const { return fine_; }
     // Only where the trees stand in a place of which nothing but its cells is known, as if the land went on behind it
     static std::vector<Props::Trunk> find_trunks(Props& props);

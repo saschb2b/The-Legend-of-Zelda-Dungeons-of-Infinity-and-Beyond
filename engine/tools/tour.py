@@ -216,7 +216,7 @@ WALKS = {
     'options': ('book', MENU, '''
         up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
         down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
-        up @display-window A @display-full A down*3 =Display_row_0 down @display-quality right @display-quality-low left
+        up @display-limit A @display-limit-30 A up @display-window A @display-full A down*4 =Display_row_0 down @display-quality right @display-quality-low left
         down @display-blur left left right right down @display-pixels down @display-integer down @display-gore
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
         R =options_Assist @hearts A @hearts-on A down @rupees R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
@@ -317,7 +317,7 @@ WALKS = {
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
         +20 @home 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_1 @below
-        60,190>60,60~8 +40 =Display_row_6_at_1 @thrown 60,196 =Display_row_9_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_9_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
+        60,190>60,60~8 +40 =Display_row_6_at_1 @thrown 60,196 =Display_row_10_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_10_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
         218,167>218,120~20 +20 =Display_row_2_at_4 down =Display_row_3_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
         151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4

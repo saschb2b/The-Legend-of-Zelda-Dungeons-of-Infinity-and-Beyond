@@ -264,7 +264,10 @@ void BridgeMaker::add_rail(const Bridge& bridge, double from, double to_end, dou
 
 Rectangle BridgeMaker::make(const Bridge& bridge) {
     const double wide = bridge.columns * kTile, deep = bridge.rows * kTile, x = props_.x + bridge.left * kTile, y = props_.y + bridge.top * kTile;
+    // Its boards are not one with the rails: they stay where one of those is in the way of the eye behind the player, or he would walk on the air.
+    builder_.deck(((low_ ? 0 : props_.height) + bridge.top) * props_.width + bridge.left);
     const Rectangle boards = add_boards(bridge);
+    builder_.deck(-1);
     if (bridge.along) {
         const double from = bridge.begins ? 9 : 4, to = bridge.ends ? deep - 4 : deep - 4;
         add_rail(bridge, from, to, 6, 0);

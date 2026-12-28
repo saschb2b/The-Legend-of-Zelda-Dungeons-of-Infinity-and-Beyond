@@ -220,7 +220,7 @@ void Split::draw(int64_t time, const ShownPart& part) {
     for (size_t place = 0; place < shown_.size(); place++) {
         const Shown& one = shown_[place];
         if (is_shared_anew) view(one.hero).settle();
-        show(one, parts.all()[place], can_glide ? part : ShownPart{});
+        show(one, parts.all()[place], can_glide ? part : ShownPart{false, 1, false, part.waits});
         picture.draw(time);
         // What stands in it for each of those who share it
         party.draw_for(-1);

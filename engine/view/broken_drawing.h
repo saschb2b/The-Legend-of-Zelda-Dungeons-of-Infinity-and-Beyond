@@ -4,12 +4,14 @@
 // around the player has depths, so there all of them come at once.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/bone_picture.h"
 #include "view/broken_things.h"
 #include "view/look.h"
 #include "view/rooms.h"
@@ -18,7 +20,7 @@ namespace beyond {
 
 class BrokenDrawing {
 public:
-    BrokenDrawing(Graphics& graphics, const RoomModels& rooms) : graphics_(graphics), rooms_(rooms) {}
+    BrokenDrawing(Graphics& graphics, const RoomModels& rooms) : graphics_(graphics), rooms_(rooms), bone_(graphics) {}
     void close();
 
     // Before a picture, `early` steps before the last one
@@ -27,19 +29,27 @@ public:
     void start(int level, RoomModels::Which which);
     void start() { at_ = 0, end_ = runs_.size(); }  // or all of them
     double next() const;
+    bool has_glass() const { return std::any_of(runs_.begin(), runs_.end(), [](const Run& run) { return run.has_glass; }); }
 
     struct Run {
         int part = 0;                    // of the picture, see part_of
         double row = 0;                  // where its turn is
         const RoomModel* room = nullptr;
         bool is_low = false, lies = false;
+        bool has_glass = false;          // An eye behind him sees that after all that is solid.
+        FlyingShard::Shows shows = FlyingShard::kClay;
         double x = 0, y = 0;             // where it is, more or less,
         double from = 0;                 // and the y of its first piece
         int mesh = 0;
         uint32_t first = 0, count = 0;   // quads
     };
     const Run* take(double until);       // The next one whose row is not further south. nullptr: there is none
-    void draw(const Run& run, int texture) const { graphics_.draw_mesh(run.mesh, run.first, run.count, texture); }
+    // With the picture that its pieces show. Then the present shader has to be told of the game's pictures again (PotPictures::put).
+    // `paints` is the picture of all things that are painted, and the shader knows that one already.
+    void draw(const Run& run, const PotPictures& pots, int paints, bool full, const Density& density) {
+        const int picture = run.shows == FlyingShard::kPaints ? paints : run.shows == FlyingShard::kBone ? bone_.put(full, density) : pots.put(density);
+        graphics_.draw_mesh(run.mesh, run.first, run.count, picture);
+    }
 
 private:
     enum Part { kLower, kLowerTall, kUpper, kParts };
@@ -80,6 +90,7 @@ private:
     std::vector<Corner> corners_;
     int lying_mesh_ = 0, flying_mesh_ = 0;  // in Graphics, and nothing before something breaks
     bool around_ = false;                // the eye of this picture goes around the player
+    BonePicture bone_;
     size_t at_ = 0, end_ = 0;            // the present part in runs_
 };
 

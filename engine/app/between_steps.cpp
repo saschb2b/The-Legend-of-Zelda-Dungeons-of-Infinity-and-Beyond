@@ -24,16 +24,31 @@ bool App::wants_between() {
     return !on_battery_;
 }
 
-// After how many refreshes there is a picture from now on.
+// So many pictures a second at most from now on (NovaLimit.gml). What was found out about the time for them is about others then.
+void App::limit_pictures(int limit) {
+    if (limit == clock_.limit()) return;
+    clock_.set_limit(limit);
+    extra_ = {};
+    if (!options_.reports()) return;
+    if (limit > 0) log_line("Step %lld, at most %d pictures a second", static_cast<long long>(steps_), limit);
+    else log_line("Step %lld, as many pictures as the display shows", static_cast<long long>(steps_));
+}
+
+// After how many refreshes there is a picture from now on, or after how many of the distances that the player's limit allows.
 void App::set_pace_between() {
-    // In a test the display is only faster if it asks for that, and then the options know of it. How many pictures come is something else there (--between).
-    const bool is_faster = clock_.is_faster() && (options_.display > 0 || !options_.counted()), wants = is_faster && wants_between();
-    if (wants && window_.smooth.state == SmoothChoice::kPossible) extra_ = {};  // whoever switches it on begins anew
-    window_.smooth.state = wants ? SmoothChoice::kShown : is_faster ? SmoothChoice::kPossible : SmoothChoice::kNowhere;
     // The benchmark says how fast a device is, so it has the same to do everywhere.
-    const bool can = wants && !options_.counted() && begun_ && !prepares_ && play_.has_rooms() && !play_.about().journey.is_on;
-    const double refresh = clock_.refresh(), picture = can ? play_.picture_takes() : 0;
-    const auto choose = [&] { return can ? extra_.every(Clock::now(), refresh, clock_.steps_per_refresh(), step_takes_, picture) : 0; };
+    const bool is_free = !options_.counted() && !(begun_ && play_.about().journey.is_on);
+    limit_pictures(is_free ? window_.limit : 0);
+    if (begun_) play_.about().pace.limit(clock_.limit() > 0 && clock_.limit() < clock_.speed());
+    const double steps = clock_.steps_per_picture(), time = clock_.least_time();
+    // In a test the display is only faster if it asks for that, and then the options know of it. How many pictures come is something else there (--between).
+    const bool is_there = clock_.is_faster() && (options_.display > 0 || !options_.counted());
+    const bool is_faster = is_there && steps < 0.99, wants = is_faster && wants_between();
+    if (wants && window_.smooth.state == SmoothChoice::kPossible) extra_ = {};  // whoever switches it on begins anew
+    window_.smooth.state = wants ? SmoothChoice::kShown : is_there ? SmoothChoice::kPossible : SmoothChoice::kNowhere;
+    const bool has_rooms = is_free && begun_ && !prepares_ && play_.has_rooms(), can = wants && has_rooms;
+    const double picture = has_rooms ? play_.picture_takes() : 0;
+    const auto choose = [&] { return can ? extra_.every(Clock::now(), time, steps, step_takes_, picture) : 0; };
     const int before = clock_.every();
     int every = choose();
     if (can && every != 1 && play_.draw_less()) {
@@ -41,21 +56,25 @@ void App::set_pace_between() {
         every = choose();
         if (options_.reports()) log_line("Step %lld, smooth motion: the picture has fewer pixels now", static_cast<long long>(steps_));
     }
+    // A limit may leave no more pictures than steps, and yet they stay for now more and now fewer refreshes. Then each shows the moment at which it comes. That
+    // needs no more power than without it.
+    if (has_rooms && window_.smooth.wish != SmoothChoice::kOff && clock_.is_uneven()) every = 1;
     clock_.set_every(every);
     if (every == before || !options_.reports()) return;
     constexpr int kLines = 60;
     if (between_.changes++ >= kLines) return;
-    const char* why = !is_faster ? "the display does not come more often" : window_.smooth.wish == SmoothChoice::kOff ? "the player does not want it" :
+    const char* why = !is_faster ? steps > clock_.steps_per_refresh() ? "the player wants fewer pictures" : "the display does not come more often" : window_.smooth.wish == SmoothChoice::kOff ? "the player does not want it" :
                       !wants ? "the device runs on its battery" : !can ? "nothing glides here" : "there is no time for more pictures";
     if (every == 0) log_line("Step %lld, smooth motion: off, %s", static_cast<long long>(steps_), why);
-    else log_line("Step %lld, smooth motion: %.4g pictures a second. One takes %.1f ms, a refresh %.2f", static_cast<long long>(steps_), 1 / (every * refresh), (step_takes_ + picture) * 1000, refresh * 1000);
+    else log_line("Step %lld, smooth motion: %.4g pictures a second. One takes %.1f ms, a refresh %.2f", static_cast<long long>(steps_), clock_.speed() / (every * steps), (step_takes_ + picture) * 1000, clock_.refresh() * 1000);
 }
 
 // What the first picture of a step shows
 ShownPart App::shown_part() const {
     if (options_.counted()) return {options_.between > 0, 1.0 / (options_.between + 1), options_.between > 0};
-    if (clock_.every() == 0) return {};
-    return {true, clock_.part(), clock_.goes_on()};
+    const double waits = clock_.limit() > 0 ? std::max(clock_.step_stays() - 1 / clock_.speed(), 0.0) : 0;
+    if (clock_.every() == 0) return {false, 1, false, waits};
+    return {true, clock_.part(), clock_.goes_on(), waits};
 }
 
 // Another picture of the same step. False if there is none.
@@ -70,7 +89,7 @@ bool App::show_between() {
     double ahead = 0;
     if (!clock_.goes_on()) {
         constexpr double kUsed = 0.7;  // of the time until the next one
-        const double left = std::max(clock_.every() * clock_.refresh() * kUsed - (drawn - begin), 0.0);
+        const double left = std::max(clock_.shortest() * kUsed - (drawn - begin), 0.0);
         screen_.start_chip();
         play_.work_ahead(left);
         ahead = std::min(Clock::now() - drawn, left);
@@ -78,7 +97,7 @@ bool App::show_between() {
     spent_.add(TimeSpent::kDrawing, Clock::now() - begin);
     shows_ = static_cast<double>(steps_) - 1 + clock_.part();
     show_screen();
-    play_.about().frame_rate.shown(Clock::now(), (clock_.every() + 0.5) * clock_.refresh());
+    play_.about().frame_rate.shown(Clock::now(), clock_.longest() + 0.5 * clock_.refresh());
     note_picture(ahead);
     between_.pictures++;
     between_.seconds += drawn - begin;

@@ -217,6 +217,12 @@ Modeller Modeller::grounded() const {
     return {space, fine_, to_};
 }
 
+Modeller Modeller::inlaid() const {
+    // The main view already omits the back. Keep its original front triangles:
+    // depending on the slope, pairing them can change the diagonal that gets drawn.
+    return AllAround::is_on() ? mounted() : Modeller(space_, fine_, to_);
+}
+
 Modeller Modeller::mounted() const {
     ModelSpace space = space_;
     space.mounted = true;
@@ -388,7 +394,11 @@ void Modeller::block(const Vector& from, const Vector& to, double round, const P
     tapered({from.x, from.y, to.x, to.y, from.z}, {from.x, from.y, to.x, to.y, to.z}, round, paint, bulge);
 }
 
-void Modeller::tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge) {
+void Modeller::capped_block(const Vector& from, const Vector& to, double round, const Paint& paint) {
+    tapered({from.x, from.y, to.x, to.y, from.z}, {from.x, from.y, to.x, to.y, to.z}, round, paint, 0, true);
+}
+
+void Modeller::tapered(const Level& foot, const Level& top, double round, const Paint& paint, double bulge, bool capped) {
     const double high = top.z - foot.z, half = std::min(top.right - top.left, top.bottom - top.top) / 2;
     round = std::min({round, half, high});
     light_from(foot.z, top.z, paint);
@@ -435,6 +445,12 @@ void Modeller::tapered(const Level& foot, const Level& top, double round, const 
         put_back(back, {(foot.left + foot.right) / 2, (foot.top + foot.bottom) / 2, foot.z}, paint);
     }
     // Its top
+    // The main view draws the top before the cap. A few of its pixels can show
+    // through the worn edge there. The closed model has depth and needs no such fill.
+    if (capped && AllAround::is_on()) {
+        has_picture_ = false;
+        return;
+    }
     const int pieces = bulge > 0 ? (fine_ ? 4 : 2) : 1;
     begin_grid(pieces, pieces);
     for (int row = 0; row <= pieces; row++) {
