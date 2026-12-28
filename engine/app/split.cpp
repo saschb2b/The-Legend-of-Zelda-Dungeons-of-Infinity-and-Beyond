@@ -34,6 +34,7 @@ void Split::prepare(int hero) {
 void Split::rest() {
     if (!engine_.input.plays_apart()) engine_.sight.only = -1;
     if (!choice_) return;
+    online_ = false;
     shown_.clear();
     for (std::unique_ptr<HdView>& view : views_) view.reset();
     choice_.reset();
@@ -116,7 +117,7 @@ void Split::enter(int hero, int place) {
     engine_.drawing.graphics.set_window_place(part.x, window.whole_height() - part.y - part.height);
     picture.set_window(part.width, part.height);
     if (parts == 1) picture.set_whole(around_);
-    picture.other = others_[static_cast<size_t>(hero)];
+    picture.other = others_[slot(hero)];
     view(hero).take_up_shaders();
 }
 
@@ -139,7 +140,7 @@ void Split::show(int hero, int place, const ShownPart& part) {
     enter(hero, place);
     HdView& view = this->view(hero);
     shown_view = &view;
-    if (hero > 0) view.go_with(engine_.hd_view);
+    if (slot(hero)) view.go_with(engine_.hd_view);
     view.set_shines(engine_.sight.shines);
     view.show_part(part);
     const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
@@ -185,7 +186,9 @@ void Split::draw(int64_t time, const ShownPart& part) {
     begin();
     engine_.sight.shines.clear();
     call("NovaPartySight_Look");
-    for (int hero = 1; hero < party.size(); hero++) prepare(hero);
+    online_ = engine_.sight.only >= 0;
+    const int views = online_ ? 1 : party.size();
+    for (int hero = 1; hero < views; hero++) prepare(hero);
     const int parts = std::min(engine_.sight.parts, party.size());
     QualityChoice& choice = engine_.hd_view.choice;
     if (!choice_) choice_ = choice;
@@ -195,14 +198,14 @@ void Split::draw(int64_t time, const ShownPart& part) {
     if (before.empty()) before = {0};  // He has been alone until now.
     for (int place = 0; place < parts; place++) shown_.push_back(parts == 1 ? std::min(engine_.sight.lead, party.size() - 1) : place);
     const bool is_shared_anew = shown_.size() != before.size();
-    go_on_from(before);
+    if (!online_) go_on_from(before);
     // All of them glide, or none: the window is drawn as a whole. While the halves open or close the scripts move them, and those run once for a step.
     const bool can_glide = std::all_of(shown_.begin(), shown_.end(), [&](int hero) {
         const std::optional<Slide>& way = engine_.sight.looks[static_cast<size_t>(hero)].way;
         return view(hero).shows_rooms() && !(way && way->moves());
     });
     const TiltedCamera::Sides most = most_beside();
-    for (int hero = 0; hero < party.size(); hero++) view(hero).reserve(most);
+    for (int hero = 0; hero < views; hero++) view(hero).reserve(most);
     move_eyes();
     for (int place = 0; place < parts; place++) {
         const int hero = shown_[static_cast<size_t>(place)];
@@ -210,10 +213,10 @@ void Split::draw(int64_t time, const ShownPart& part) {
         show(hero, place, can_glide ? part : ShownPart{false, 1, false, part.waits});
         picture.draw(time);
         if (parts > 1) graphics.end_rest();
-        if (hero > 0) engine_.hd_view.workshop().add(view(hero).workshop());
+        if (slot(hero)) engine_.hd_view.workshop().add(view(hero).workshop());
     }
     party.draw_for(-1);
-    tell_each_other();
+    if (!online_) tell_each_other();
     std::swap(choice, *choice_);
     if (std::none_of(shown_.begin(), shown_.end(), [&](int hero) { return view(hero).shows_water(); })) engine_.hd_view.shaders().lay_beds();
     leave();
@@ -228,7 +231,7 @@ void Split::draw(int64_t time, const ShownPart& part) {
 
 // The time before the next picture belongs to whoever is seen. The others take what is left of it.
 void Split::get_ready() {
-    if (!std::exchange(is_drawn_, false)) return;
+    if (!std::exchange(is_drawn_, false) || online_) return;
     Party& party = engine_.world.party;
     Graphics& graphics = engine_.drawing.graphics;
     Workshop& all = engine_.hd_view.workshop();
