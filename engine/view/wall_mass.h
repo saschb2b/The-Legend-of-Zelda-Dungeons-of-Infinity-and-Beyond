@@ -12,6 +12,7 @@
 
 #include "draw/graphics.h"
 #include "view/floor_edges.h"
+#include "view/modeller.h"
 #include "view/upper_storey.h"
 #include "view/walls.h"
 
@@ -29,6 +30,7 @@ void back_walls(const StoreySite& site, std::vector<Corner>& to);
 // The ledge of that wall, which goes down along its end to the one of the low wall there. It is as broad as both and of the same stone, so one line runs around the
 // whole room. A rough wall has none: there each of its courses ends in one more stone. This comes after the walls.
 void edge_walls(const StoreySite& site, std::vector<Corner>& to);
+void edge_with_beams(const StoreySite& site, const Modeller::Paint& beam, std::vector<Corner>& to);  // the same where that is no ledge of stone. Rough stones stay as they are
 
 class WallMass {
 public:

@@ -69,6 +69,10 @@ void BrokenThings::find_obstacles(const RoomModel& room, const std::vector<Stand
         one.y = stand.spot.y - (one.is_round ? kBefore : one.deep - 0.5);
         const double tall = stand.form->rows() - 2 * one.deep * TiltedCamera::kCosine;  // Its picture shows its front above the floor that it stands on.
         one.high = one.is_round ? kTall : shape == ThingShape::kSwitch || tall < kFlat ? 0 : 64;
+        if (shape == ThingShape::kKnob) {
+            constexpr double kButton = 4.4, kMiddle = 4.5, kRises = 2.9;  // (add_knob)
+            one.is_round = true, one.wide = one.deep = kButton, one.y = stand.spot.y - kMiddle, one.high = 0, one.rises = kRises;
+        }
         obstacles_.push_back(one);
     }
     for (const Rectangle& part : moving_) {
@@ -78,7 +82,7 @@ void BrokenThings::find_obstacles(const RoomModel& room, const std::vector<Stand
     }
 }
 
-// What was in the pots has a place of its own. The game puts it there in the same step, so it has nearly the same number as what the game shows of the break.
+// A button has to lie free, and so has what was in the pots. That has a place of its own. The game puts it there in the same step, so it has nearly the same number as what the game shows of the break.
 void BrokenThings::find_treasures(Room& kept, const std::vector<Stand>& stands) const {
     constexpr double kHere = 15;  // What goes further away is somebody.
     constexpr int kNear = 12;
@@ -95,6 +99,9 @@ void BrokenThings::find_treasures(Room& kept, const std::vector<Stand>& stands) 
         if (std::hypot(at.x - stand.start.x, at.y - stand.start.y) > kHere) continue;
         there.push_back(stand.instance);
         places.push_back(at);
+    }
+    for (const Obstacle& one : obstacles_) {
+        if (one.rises > 0) places.push_back({one.x, one.y, 0});
     }
     kept.treasures = std::move(there);
     kept.shards.keep_free(places);
@@ -263,6 +270,7 @@ Breakage::Spot BrokenThings::answer(Room& kept, const RoomModel& room, const Fly
         if (tile.kind == Room::Tile::kFloor) spot.around = find_room(kept, room, x, y);
     } else if (rooms_.has_liquid(x, y) || !rooms_.has_floor(x, y)) {
         spot.kind = Breakage::Spot::kGone;
+        spot.is_wet = rooms_.has_liquid(x, y);
         return spot;
     } else {
         spot.floor = rooms_.height_at(x, y, spot.is_low) + rooms_.ground_at(x, y, spot.is_low);
@@ -287,6 +295,13 @@ Breakage::Spot BrokenThings::answer(Room& kept, const RoomModel& room, const Fly
         if (one.is_low != spot.is_low) continue;
         spot.around = std::min(spot.around, std::max({std::fabs(x - one.x) - one.wide, std::fabs(y - one.y) - one.deep, 0.0}));
         if (!one.has(x, y)) continue;
+        if (one.rises > 0) {
+            if (!one.has(piece.was.at.x, piece.was.at.y) && piece.at.z + kStep < spot.floor + one.rises) {
+                spot.kind = Breakage::Spot::kWall;
+                return spot;
+            }
+            spot.floor += one.rises;
+        }
         if (one.high > 0 && !one.has(piece.was.at.x, piece.was.at.y) && piece.at.z < spot.floor + one.high) {
             spot.kind = Breakage::Spot::kWall;
             if (y < piece.at.y) spot.order = piece.at.y;
@@ -324,9 +339,25 @@ void BrokenThings::go_on(BrokenPot& pot) const {
     }
 }
 
+// A step away from its plate, where its pieces come to rest if nothing is there
+void BrokenThings::find_ways_out(Room& kept, const RoomModel& room, BrokenPot& pot) const {
+    constexpr double kAway = 17;
+    FlyingShard piece;
+    piece.is_low = pot.is_low;
+    piece.at = piece.was.at = {pot.foot.x, pot.foot.y, pot.floor};
+    for (int i = 0; i < 8; i++) {
+        const Vector there = pot.foot + BrokenPot::way_out(i) * kAway;
+        const Breakage::Spot spot = answer(kept, room, piece, there.x, there.y);
+        if (spot.kind == Breakage::Spot::kGone) continue;  // What flies there falls, but nothing is sent there.
+        const bool is_free = spot.kind == Breakage::Spot::kFree && !spot.pushes() && spot.floor < rooms_.height_at(there.x, there.y, spot.is_low) + rooms_.ground_at(there.x, there.y, spot.is_low) + kThin;
+        (is_free ? pot.free : pot.blocked) |= static_cast<uint8_t>(1 << i);
+    }
+}
+
 void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Happening>& happenings, const std::vector<Feet>& feet, const std::vector<Stand>& stands, int passed) {
     if (rooms_.floor() != floor_) clear();
     floor_ = rooms_.floor();
+    sunk_.clear();
     if (around_ != AllAround::is_on()) {
         around_ = AllAround::is_on();
         for (Room& room : kept_) room.shards.look_again();
@@ -353,6 +384,7 @@ void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Ha
             is_ready = true;
             room.shards.step([&, model](const FlyingShard& piece, double x, double y) { return answer(room, *model, piece, x, y); });
             if (is_his && room.shards.landing().hard > landing_.hard) landing_ = room.shards.landing();
+            sunk_.insert(sunk_.end(), room.shards.sunk().begin(), room.shards.sunk().end());
         }
     }
     constexpr double kCrash = 3, kFades = 0.82;
@@ -360,17 +392,28 @@ void BrokenThings::step(const std::vector<BrokenPot>& pots, const std::vector<Ha
     since_ += passed;
     for (BrokenPot pot : pots) {
         go_on(pot);
-        if (const RoomModel* const model = rooms_.room_at(pot.foot.x, pot.foot.y)) room_of(model->index).shards.add(break_pot(pot, cuts_.take(pot.form)), fine_);
+        const RoomModel* const model = rooms_.room_at(pot.foot.x, pot.foot.y);
+        if (!model) continue;
+        Room& kept = room_of(model->index);
+        const bool is_clay = pot.what == Breaks::kClayPot;
+        find_obstacles(*model, stands);
+        pot.on_button = std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& one) { return one.rises > 0 && one.is_low == pot.is_low && one.has(pot.foot.x, pot.foot.y); });
+        if (!is_clay) find_ways_out(kept, *model, pot);
+        kept.shards.add(break_pot(pot, is_clay ? cuts_.take(pot.form) : bodies_.take(pot.what, pot.which)), fine_);
     }
     if (!feet.empty() && passed > 0) {
         constexpr double kReach = 130;  // so far he throws a bomb
         for (const Stand& stand : stands) {
-            if (!stand.pot) continue;
+            Breaks what;
+            int which = 0;
+            if (!stand.breaks(what, which)) continue;
             double far = kReach;
             for (const Feet& one : feet) far = std::min(far, std::hypot(stand.middle + stand.spot.aside - one.x, stand.spot.y - one.y));
-            if (far < kReach) cuts_.expect(*stand.pot, far);
+            if (far >= kReach) continue;
+            if (what == Breaks::kClayPot) cuts_.expect(*stand.pot, far);
+            else bodies_.expect(what, which);
         }
-        cuts_.go_on();
+        if (!bodies_.go_on()) cuts_.go_on();
     }
     moving_.clear();
 }
@@ -384,7 +427,7 @@ bool BrokenThings::hear(Clink& clink) {
     if (one.hard < kLeast + loud_ || since_ < kEvery) return false;
     clink.which = static_cast<int>(std::count_if(std::begin(kSizes), std::end(kSizes), [&](double size) { return one.large < size; }));
     clink.loud = static_cast<float>(kSoftest + (1 - kSoftest) * std::min((one.hard - kLeast) / (kLoudest - kLeast), 1.0));
-    clink.pitch = 0.93f + 0.14f * static_cast<float>(chance(heard_++, clink.which, 4300));
+    clink.pitch = (0.93f + 0.14f * static_cast<float>(chance(heard_++, clink.which, 4300))) * static_cast<float>(one.rings);
     loud_ = one.hard;
     since_ = 0;
     return true;

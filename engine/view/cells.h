@@ -76,8 +76,8 @@ struct CellGrid {
     uint32_t beam = 0;                  // of a house: the first tile of the sheet that shows the beam on its walls (Sheet::beam_of)
     std::vector<WallCrack> cracks;      // in these walls
     // What stands on them where a room is seen from all around (closed_walls.h): more of them, until it is dark, or nothing but the sky, also beside the floor,
-    // or a storey of the building on the outer ones, but not in the south (upper_storey.h)
-    enum Over : uint8_t { kDark, kSky, kStorey };
+    // or a storey of the building on the outer ones, but not in the south (upper_storey.h), or one on all four sides, as under the roof of a house
+    enum Over : uint8_t { kDark, kSky, kStorey, kRoof };
     Over over = kDark;
     std::vector<LavaPit> pits;
     bool is_seen_beside = false;        // a window shows more of the room than the game's picture, and so more of its ways out

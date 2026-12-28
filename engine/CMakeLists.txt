@@ -86,7 +86,7 @@ function(folder name)
   # Each tests/FOLDER_NAME.cpp is a program of its own, test_FOLDER_NAME. test_FOLDER builds all of the folder.
   file(GLOB tests CONFIGURE_DEPENDS tests/${name}_*.cpp)
   if(WIN32 OR APPLE)  # no EGL there, with which tests/draw_context.h draws without a window
-    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(between|breaking|first_uses|frame|growth|owners|pots|shaders|shown|small_light|sums|thing_skins|window|workshop))\\.cpp$")
+    list(FILTER tests EXCLUDE REGEX "/(draw_[a-z]+|library_frame|view_(between|breaking|first_uses|frame|growth|join|owners|pots|shaders|shown|small_light|sums|thing_skins|window|workshop))\\.cpp$")
   endif()
   if(tests)
     add_custom_target(test_${name})

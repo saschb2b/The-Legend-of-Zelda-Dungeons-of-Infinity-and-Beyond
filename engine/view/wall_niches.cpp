@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "view/closed_walls.h"
+#include "view/cut_faces.h"
 
 namespace beyond {
 
@@ -20,6 +20,24 @@ bool looks_south(const Corner* quad) {
     int down = 0;
     for (int i = 0; i < 4; i++) down += static_cast<int>(quad[i].colour >> 8 & 0xff) - 128;
     return down > 4 * 2;
+}
+constexpr double kBack = static_cast<double>(kDeep) + 1;  // of a niche behind such a body
+
+struct Span {
+    double from, to;
+};
+// What of it none of the others covers
+std::vector<Span> uncovered(Span rest, std::vector<Span> others) {
+    constexpr double kLittle = 0.5;
+    std::sort(others.begin(), others.end(), [](const Span& a, const Span& b) { return a.from < b.from; });
+    others.push_back({rest.to, rest.to});
+    std::vector<Span> open;
+    for (const Span& other : others) {
+        const double until = std::min(other.from, rest.to);
+        if (until > rest.from + kLittle) open.push_back({rest.from, until});
+        rest.from = std::max(rest.from, other.to);
+    }
+    return open;
 }
 }  // namespace
 
@@ -92,7 +110,7 @@ bool WallNiches::Front::covers(int from, int to, int up) const {
     return from > to;
 }
 
-std::vector<WallNiches::Front::Hole> WallNiches::Front::hidden_by(const Front& wall) const {
+std::vector<WallNiches::Hole> WallNiches::Front::hidden_by(const Front& wall) const {
     int first = width_, last = -1;
     count([&](int x, int up) {
         const bool hidden = is_hidden(wall, x - left_, up, -kBehind);
@@ -172,6 +190,80 @@ int WallNiches::count_open(const Relief& before, const Relief& after) const {
     return pixels;
 }
 
+// Moves what lies within a hole from the wall to `inside`.
+void WallNiches::cut(std::vector<Corner>& wall, const Hole& hole, std::vector<Corner>& inside) {
+    std::vector<Corner> kept;
+    kept.reserve(wall.size());
+    for (size_t quad = 0; quad + 4 <= wall.size(); quad += 4) {
+        const CutFace whole = CutFace::of(&wall[quad]), beside = whole.cut(&Corner::x, hole.from, true).cut(&Corner::x, hole.to, false), within = beside.cut(&Corner::z, hole.low, true).cut(&Corner::z, hole.high, false);
+        if (within.count < 3) {
+            kept.insert(kept.end(), wall.begin() + static_cast<std::ptrdiff_t>(quad), wall.begin() + static_cast<std::ptrdiff_t>(quad + 4));
+            continue;
+        }
+        within.add(inside);
+        whole.cut(&Corner::x, hole.from, false).add(kept);
+        whole.cut(&Corner::x, hole.to, true).add(kept);
+        beside.cut(&Corner::z, hole.low, false).add(kept);
+        beside.cut(&Corner::z, hole.high, true).add(kept);
+    }
+    wall = std::move(kept);
+}
+
+// An eye over the wall looks into it from above. So it has sides there, too, wherever no other hole goes on.
+void WallNiches::add_sides(const std::vector<Hole>& holes, size_t which, const Corner& stone, double face, double foot, std::vector<Corner>& sides) {
+    constexpr double kPast = 0.5;
+    const Hole& hole = holes[which];
+    const auto add = [&](double x0, double z0, double x1, double z1, uint32_t looks) {
+        const double places[][3] = {{x0, face, z0}, {x1, face, z1}, {x1, face - kBack, z1}, {x0, face - kBack, z0}};
+        for (const auto& place : places) {
+            Corner corner = stone;
+            corner.x = static_cast<float>(place[0]), corner.y = static_cast<float>(place[1]), corner.z = static_cast<float>(place[2]);
+            corner.colour = (corner.colour & 0xffff0000u) | looks;
+            sides.push_back(corner);
+        }
+    };
+    // The others that go on past a line, from which place on it to which
+    const auto beyond = [&](double line, double Hole::*low, double Hole::*high, double Hole::*from, double Hole::*to) {
+        std::vector<Span> spans;
+        for (const Hole& other : holes) {
+            if (&other != &hole && other.*low < line && other.*high > line) spans.push_back({other.*from, other.*to});
+        }
+        return spans;
+    };
+    const double low = std::max(hole.low, foot);
+    for (const Span& open : uncovered({hole.from, hole.to}, beyond(low - kPast, &Hole::low, &Hole::high, &Hole::from, &Hole::to))) add(open.to, low, open.from, low, 0x8080u);
+    for (const Span& open : uncovered({hole.from, hole.to}, beyond(hole.high + kPast, &Hole::low, &Hole::high, &Hole::from, &Hole::to))) add(open.from, hole.high, open.to, hole.high, 0x8080u);
+    for (const Span& open : uncovered({low, hole.high}, beyond(hole.from - kPast, &Hole::from, &Hole::to, &Hole::low, &Hole::high))) add(hole.from, open.from, hole.from, open.to, 0x80ffu);
+    for (const Span& open : uncovered({low, hole.high}, beyond(hole.to + kPast, &Hole::from, &Hole::to, &Hole::low, &Hole::high))) add(hole.to, open.to, hole.to, open.from, 0x8000u);
+}
+
+void WallNiches::push_back(std::vector<Corner>& wall, const std::vector<Hole>& holes) {
+    constexpr uint32_t kShade = 42;  // percent of its light are left in there
+    std::vector<Corner> inside, sides;
+    double turns = 0;  // which way the corners of a face go around it
+    for (size_t which = 0; which < holes.size(); which++) {
+        const size_t first = inside.size();
+        cut(wall, holes[which], inside);
+        if (inside.size() == first) continue;
+        float face = inside[first].y, foot = inside[first].z;  // where its stones stand out furthest, and the lowest place
+        for (size_t i = first; i < inside.size(); i++) face = std::max(face, inside[i].y), foot = std::min(foot, inside[i].z);
+        add_sides(holes, which, inside[first], static_cast<double>(face), static_cast<double>(foot), sides);
+        for (size_t quad = first; quad < inside.size(); quad += 4) {
+            const Corner* const at = &inside[quad];
+            turns += static_cast<double>((at[1].z - at[0].z) * (at[2].x - at[0].x) - (at[1].x - at[0].x) * (at[2].z - at[0].z));
+        }
+    }
+    for (Corner& corner : inside) corner.y -= static_cast<float>(kBack);
+    // All of them go around the same way, seen from the room.
+    for (size_t quad = 0; turns < 0 && quad < sides.size(); quad += 4) std::swap(sides[quad + 1], sides[quad + 3]);
+    for (const std::vector<Corner>* const more : {&inside, &sides}) {
+        for (Corner corner : *more) {
+            corner.colour = (corner.colour & 0xff00ffffu) | (corner.colour >> 16 & 0xff) * kShade / 100 << 16;
+            wall.push_back(corner);
+        }
+    }
+}
+
 void WallNiches::open(Relief& relief) const {
     std::vector<Corner> all;
     all.reserve(relief.corners.size());
@@ -186,9 +278,12 @@ void WallNiches::open(Relief& relief) const {
         const uint32_t begins = static_cast<uint32_t>(all.size() / 4);
         if (is_northern(part)) {
             std::vector<Corner> wall(relief.corners.begin() + static_cast<std::ptrdiff_t>(first), relief.corners.begin() + static_cast<std::ptrdiff_t>(end));
+            std::vector<Hole> holes;
             for (const Front& front : fronts_) {
-                for (const Front::Hole& hole : front.hidden_by(front_of(relief, part, front))) ClosedWalls::cut_out(wall, hole.from, hole.to, hole.low, hole.high);
+                const std::vector<Hole> more = front.hidden_by(front_of(relief, part, front));
+                holes.insert(holes.end(), more.begin(), more.end());
             }
+            push_back(wall, holes);
             all.insert(all.end(), wall.begin(), wall.end());
             part.count = static_cast<uint32_t>(wall.size() / 4);
             done = end;
