@@ -1,4 +1,5 @@
 """The rules, the guide, the direction and the skills name files, commands, keys and tools. Here all of them have to be there."""
+import argparse
 import cmath
 import contextlib
 import hashlib
@@ -552,6 +553,11 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.small('view_shaders old')[0], [('view_shaders old', ['old'])])
         self.assertEqual([name for name, _ in self.small('view_shaders', 'view_shaders')[0]], ['view_shaders', 'view_shaders old'])
         self.assertEqual(changes.small_ones(['beyond', 'test_view_frame', 'test_core_zip']), ['core_zip'])  # `strict` with only these targets
+
+    def test_a_wrong_name_beside_a_right_one_is_told(self):
+        with patch.object(shared, 'build') as build, self.assertRaisesRegex(shared.Problem, '^No test begins with nothing_like_it.$'):
+            beyond.tests(argparse.Namespace(names=['core_zip', 'nothing_like_it']))
+        build.assert_not_called()
 
 
 class ToolTests(unittest.TestCase):
