@@ -168,6 +168,11 @@ Value quiet(Call& call) {
     call.engine().sight.quiet = call.whole(0);
     return {};
 }
+// Whether anybody hears this voice here, from now on or after so many milliseconds
+Value hears(Call& call) {
+    call.engine().mixer.set_heard(call.whole(0), call.yes(1), call.real(2));
+    return {};
+}
 
 // --- Their picture ---------------------------------------------------------------------------------------------------
 
@@ -245,6 +250,7 @@ const Function party_functions[] = {
     {"beyond_party_held", 1, 1, held},
     {"beyond_party_only", 0, 0, only},
     {"beyond_party_quiet", 1, 1, quiet},
+    {"beyond_party_hears", 3, 3, hears},
     {"beyond_party_sight", 1, 2, sight},
     {"beyond_party_eye", 4, 4, eye},
     {"beyond_party_way", 11, 11, way},

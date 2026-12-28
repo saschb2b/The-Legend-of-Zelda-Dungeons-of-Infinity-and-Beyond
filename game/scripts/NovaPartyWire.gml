@@ -12,10 +12,10 @@
 
 // `here`: the library's sheet for this device, as long as they play like that, and `mine` that of the first hero. `device`: what whoever sits here plays with.
 // `down`: what each of them holds, and `before` what he held in the last step. `gone`: whoever came over it goes home, and for so many steps something has kept him from it
-// `copied`: this game has begun on another device, and so have the sounds that go on and on
+// `copied`: this game has begun on another device, and so have the sounds that go on and on. `near`: the friend is in the same room and has no page open
 global.NovaPartyWire = NovaPartyWire_New();
 
-function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false, copied: false}; }
+function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false, copied: false, near: true}; }
 
 // Whatever can be pressed, a bit for each. It has to be the same list on both devices
 function NovaPartyWire_Verbs() {
@@ -142,7 +142,8 @@ function NovaPartyWire_Hears() {
     if (!NovaParty_IsOn() || beyond_party_only() < 0) return;
     var before = beyond_party_turn(beyond_party_only()), here = global.CurrentRoomIndex;
     beyond_party_turn(1 - beyond_party_now());
-    beyond_party_quiet(global.CurrentRoomIndex == here && !global.Paused ? -1 : audiogroup_SFX);
+    global.NovaPartyWire.near = global.CurrentRoomIndex == here && !global.Paused;
+    beyond_party_quiet(global.NovaPartyWire.near ? -1 : audiogroup_SFX);
     beyond_party_turn(before);
 }
 
@@ -191,12 +192,16 @@ function NovaPartyWire_Restore(away) {
     NovaCatacombs_Tell();
 }
 
-// For a waterfall that is awake, in a copy: its sound begins with the floor, so it would be silent until the next one. Where nobody is everything sleeps, so each looks for itself
+// For a waterfall that is awake. In a copy its sound has never begun: that comes with the floor, so it would be silent until the next one. Where nobody is everything sleeps, so each
+// looks for itself. It is as loud as it has to be for whoever is nearest, and where that is only the friend, nobody hears it here
 function NovaPartyWire_Falls() {
-    if (self[$ "NovaSounds"] == true) return;
-    NovaSounds = true;
-    SoundID = audio_play_sound(Sound_Waterfall, 1, true, 0);
-    if (SoundFadeIn) audio_sound_gain(SoundID, 0.6, 600);
+    if (global.NovaPartyWire.copied && self[$ "NovaSounds"] != true) {
+        NovaSounds = true;
+        SoundID = audio_play_sound(Sound_Waterfall, 1, true, 0);
+        if (SoundFadeIn) audio_sound_gain(SoundID, 0.6, 600);
+    }
+    // As slowly as it does it itself when its hero comes or goes, but at once while there is nothing to hear yet
+    beyond_party_hears(SoundID, NovaPartyWire_IsHere() || global.NovaPartyWire.near, audio_sound_get_gain(SoundID) > 0 ? 600 : 0);
 }
 
 // The friend's game has come to this device, with all that its player had chosen there (engine/app/online.cpp). What decides something in the adventure stays like that.

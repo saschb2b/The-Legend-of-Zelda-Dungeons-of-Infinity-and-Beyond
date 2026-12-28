@@ -131,7 +131,7 @@ runs U: beyond_party_own/1- beyond_party_own_in/2- beyond_party_object/1- beyond
 runs R: beyond_party_join/0 beyond_party_turn/1
 looks R: beyond_party_size/0 beyond_party_now/0 beyond_party_whose/1 beyond_party_engaged/1 beyond_party_newcomer/0 beyond_party_slot/0 beyond_party_only/0 beyond_party_held/1
 looks B: beyond_party_others_in/1 beyond_party_here/0 beyond_party_apart/0
-acts U: beyond_party_listen/1 beyond_party_quiet/1 beyond_party_hold/5 beyond_party_light/1 beyond_party_engage/1 beyond_party_struck/1 beyond_party_open/0-1 beyond_party_seat/1 beyond_party_sight/1-2 beyond_party_eye/4 beyond_party_shine/9
+acts U: beyond_party_listen/1 beyond_party_quiet/1 beyond_party_hears/3 beyond_party_hold/5 beyond_party_light/1 beyond_party_engage/1 beyond_party_struck/1 beyond_party_open/0-1 beyond_party_seat/1 beyond_party_sight/1-2 beyond_party_eye/4 beyond_party_shine/9
 acts AU: beyond_party_way/11
 
 acts U: beyond_net_invite/1 beyond_net_join/5 beyond_net_answer/1 beyond_net_leave/0

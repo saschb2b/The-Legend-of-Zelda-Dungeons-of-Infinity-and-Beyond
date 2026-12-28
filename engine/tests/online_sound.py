@@ -3,8 +3,9 @@
 
 Behind another window the game is mute. In the first play the friend's adventure arrives while the guest is away, in the second one the friend goes meanwhile, and
 the guest is in his own menu again. In the others nobody goes away: what has sounded without an end since before the guest came, the rain of the first night and a
-waterfall, he hears as loud as his friend, and so does the catacombs' echo of a stroke. All programs run at their real pace, because --fast takes no step while it
-waits for a friend. It takes half a minute."""
+waterfall, he hears as loud as his friend, and so does the catacombs' echo of a stroke. While he is in another room he does not hear the waterfall at which his friend
+stands, and his open bag does not take the echo from his friend. All programs run at their real pace, because --fast takes no step while it waits for a friend. It
+takes half a minute."""
 import argparse
 import array
 import os
@@ -29,7 +30,9 @@ GUEST = '1 day 5 10\n2 menu\n'
 # As if he had come through the door of that room, where the waterfall begins to be heard
 FALLS = '1 day 5 10\n2 play 0\n60 floor 6\n120 safe\n200 room 0\n225 beside oWaterfall 8 70\n230 set oWaterfall SoundPaused 0\n231 set oWaterfall SoundPlaying 1\n'
 RAINS = '1 day 5 10\n2 play 0\n'
-STRIKES = '1 day 5 10\n2 play 0\n60 floor 4\n120 safe\n121 clear\n' + ''.join(f'{step} auto press B 4\n' for step in range(700, 1000, 60))
+GOES = FALLS.replace('8 70', '8 110') + '900 as 1 room 5\n'
+STRIKES = '1 day 5 10\n2 play 0\n60 floor 4\n120 safe\n121 clear\n' + ''.join(f'{step} auto press B 4\n' for step in range(900, 1200, 60))
+BAG = STRIKES.replace('900 ', '880 auto party\n890 as 1 auto press START 4\n900 ', 1)
 
 
 def free_port():
@@ -112,17 +115,25 @@ def comes_back(heard):
     return after[len(after) // 2] if after else 0
 
 
-def listen(given, work, stage, measure):
-    """How the guest hears it, and how the host does"""
+def is_same(guest, host):
+    return 0.5 < guest / max(host, 1) < 2
+
+
+def is_mine(guest, host):
+    return guest < 0.05 * host
+
+
+def listen(given, work, stage, steps, measure, _):
+    """How the guest hears it, who stays for so many steps of his own program, and how the host does"""
     work.mkdir()
     folders, through, programs = (work / 'guest', work / 'host'), f'home:{free_port()}', []
     try:
-        programs.append(begin(given, folders[1], 'invite', through, 1500, stage, listens=True))
+        programs.append(begin(given, folders[1], 'invite', through, 60000, stage, listens=True))
         code = wait_for(CODE, folders[1], programs[0])[1]
-        programs.append(begin(given, folders[0], 'join:' + code, through, 700, GUEST, listens=True))
-        for program, folder in zip(reversed(programs), folders):
-            if program.wait(timeout=90):
-                raise RuntimeError(f'{folder.name} ended with {program.returncode}:\n' + said(folder)[-1500:])
+        programs.append(begin(given, folders[0], 'join:' + code, through, steps, GUEST, listens=True))
+        if programs[1].wait(timeout=90) or programs[0].poll() is not None:
+            raise RuntimeError(f'They ended with {programs[1].returncode} and {programs[0].returncode}:\n' + said(folders[0])[-1000:] + said(folders[1])[-1000:])
+        programs[0].kill()  # so what both have heard ends at the same time, however long the guest has needed to come
         if 'Together: received' not in said(folders[0]):
             raise RuntimeError('The guest has never got the game:\n' + said(folders[0])[-1500:])
         return tuple(measure(array.array('h', (folder / 'sound').read_bytes())) for folder in folders)
@@ -139,8 +150,10 @@ def main():
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))
     given = parser.parse_args()
-    plays = {'the game arrives meanwhile': (900, '241:6', True), 'the friend goes meanwhile': (1100, '400:18', False), 'it rains in the first night': (RAINS, lasts),
-             'a waterfall': (FALLS, lasts), 'the echo of a stroke in the catacombs': (STRIKES, comes_back)}
+    plays = {'the game arrives meanwhile': (900, '241:6', True), 'the friend goes meanwhile': (1100, '400:18', False), 'it rains in the first night': (RAINS, 700, lasts, is_same),
+             'a waterfall': (FALLS, 700, lasts, is_same), 'the echo of a stroke in the catacombs': (STRIKES, 1100, comes_back, is_same),
+             'a waterfall, and the guest is in another room': (GOES, 1150, lasts, is_mine), 'a waterfall, and the guest comes back to it': (GOES + '1000 as 1 room 0\n', 1250, lasts, is_same),
+             'the echo, and the guest has his bag open': (BAG, 1100, comes_back, is_mine)}
     results = {}
     with tempfile.TemporaryDirectory(prefix='beyond-sound-') as work:
         def one(name, number):
@@ -156,10 +169,10 @@ def main():
     wrong = 0
     for name in plays:
         result = results[name]
-        if callable(plays[name][-1]):
-            is_same = isinstance(result, tuple) and 0.5 < result[0] / max(result[1], 1) < 2
-            wrong += not is_same
-            print(f'{name}: ' + (f'{"heard" if is_same else "WRONG"} by both, {result[0]} here and {result[1]} at the friend' if isinstance(result, tuple) else f'{result}'))
+        if callable(judge := plays[name][-1]):
+            is_right = isinstance(result, tuple) and judge(*result)
+            wrong += not is_right
+            print(f'{name}: ' + (f'{"right" if is_right else "WRONG"}, {result[0]} here and {result[1]} at the friend' if isinstance(result, tuple) else f'{result}'))
             continue
         is_heard = isinstance(result, tuple) and result[0] > 0 and result[1] > 0
         wrong += not is_heard
