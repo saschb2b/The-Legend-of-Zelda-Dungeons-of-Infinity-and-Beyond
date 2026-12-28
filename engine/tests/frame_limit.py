@@ -27,6 +27,7 @@ FIRST, LAST = 300, 900     # steps: between them it is counted what the machine 
 WALK = ','.join(f'{at}:{15 if at // 60 % 2 else 14}:{at + 60}' for at in range(FIRST - 60, LAST, 60))  # to the right and to the left
 UNEVEN = 0.0012            # seconds that a picture may stay too long or too short, in the middle
 A, R, UP, LEFT, RIGHT = 1, 5, 12, 14, 15  # buttons of --input
+SHOWN = r'([\d.]+) new pictures a second, (\d+) in the fullest one, and ([\d.]+) shown again. They stay ([\d.]+) ms too long'
 STATE, TAKEN = r'^\[state\] \d+ ([^;\n]*)', r'^Step (\d+), at most (\d+) pictures a second'
 
 
@@ -65,7 +66,7 @@ def play(given, saves, limit, commands, presses, start=None, last=None, look_at=
             game.terminate()
         code = game.wait(timeout=120)
     text = said.read_text(errors='replace')
-    told = re.search(r'The pretended display: ([\d.]+) new pictures a second and ([\d.]+) shown again.*? They stay ([\d.]+) ms too', text)
+    told = re.search(rf'The pretended display: {SHOWN}.* In the last ten seconds {SHOWN}', text)
     if code or not told or len(seen) < len(look_at):
         sys.exit(f'The game ended with {code} and did not tell enough: {text[-600:]}')
     drawn_by = next(iter(re.findall(r'^Graphics: .*$', text, re.M)), 'Nobody knows what draws')
@@ -78,12 +79,11 @@ def play(given, saves, limit, commands, presses, start=None, last=None, look_at=
 def walk(given, folder, limit):
     """What is wrong in a room with this limit"""
     commands = f'1 day 12 25\n2 play 0\n16 floor 1\n199 safe\n206 bare\n{FIRST} here\n{LAST} here\n'
-    text, (new, again, uneven), seen = play(given, folder, limit, commands, WALK, look_at=(FIRST, LAST))
+    text, (*_, new, most, again, uneven), seen = play(given, folder, limit, commands, WALK, look_at=(FIRST, LAST))
     (begin, worked, drawn), (end, worked_then, drawn_then) = seen
-    # In the title, where each of them begins, there are only 60 at most.
     wanted, speed = min(limit or given.display, given.display), (LAST - FIRST) / (end - begin)
-    wrong = [what for what, is_wrong in (('another number of pictures', not 0.965 * wanted < new < 1.01 * wanted), ('uneven', uneven > 1000 * UNEVEN),
-                                         ('another speed', abs(speed - 60) > 0.6)) if is_wrong]
+    wrong = [what for what, is_wrong in (('another number of pictures', not 0.98 * wanted < new < 1.01 * wanted or most > wanted + 1),
+                                         ('uneven', uneven > 1000 * UNEVEN), ('another speed', abs(speed - 60) > 0.6)) if is_wrong]
     parts = [(busy - drawn[part][0]) / (whole - drawn[part][1]) for part, (busy, whole) in drawn_then.items() if whole > drawn.get(part, (0, whole))[1]]
     chip = f'{sum(parts) * 100:.0f} %' if parts else 'unknown'
     print(f'{given.display} Hz, limit {limit or "none"}: {new:.1f} new pictures a second, {again:.1f} shown again, {uneven:.2f} ms uneven, '
@@ -99,11 +99,12 @@ def open_as_player(given, folder, limit):
     (folder / 'zeldadoi.port').symlink_to((Path(given.original) / 'zeldadoi.port').resolve())
     presses = ','.join(f'{at}:{A}:{at + 4}' for at in range(100, 1500, 70))
     start = ['--data', str(folder), '--from', 'http://127.0.0.1:9']
-    text, (new, again, _), _ = play(given, folder / 'savedata', limit, '1 state\n1100 state\n', presses, start, 1600)
+    text, (new, most, again, *_), _ = play(given, folder / 'savedata', limit, '1 state\n1100 state\n', presses, start, 1600)
     taken, states = re.findall(TAKEN, text, re.M), re.findall(STATE, text, re.M)
-    wrong = [what for what, is_wrong in ((f'{states} instead of a game', not states or 'playing' not in states[-1]), ('more pictures', new > limit + 0.5),
+    wrong = [what for what, is_wrong in ((f'{states} instead of a game', not states or 'playing' not in states[-1]), ('more pictures', most > limit + 1),
                                          (f'the limits {taken}', taken != [('0', str(limit))])) if is_wrong]
-    print(f'From the first page into a game with {limit}: {new:.1f} new pictures a second, {again:.1f} shown again. {", ".join(wrong) or "right"}', flush=True)
+    print(f'From the first page into a game with {limit}: {new:.1f} new pictures a second, {most:.0f} in the fullest one, {again:.1f} shown again. '
+          f'{", ".join(wrong) or "right"}', flush=True)
     return wrong
 
 
