@@ -659,4 +659,9 @@ uint32_t WholeState::sum(Engine& engine, std::string* parts) {
     return result;
 }
 
+uint32_t WholeState::order(Engine& engine) {
+    const auto entries = engine.world.bodies.tree_.told();
+    return crc32({reinterpret_cast<const uint8_t*>(entries.data()), entries.size() * sizeof(SearchTree::Told)});
+}
+
 }  // namespace beyond
