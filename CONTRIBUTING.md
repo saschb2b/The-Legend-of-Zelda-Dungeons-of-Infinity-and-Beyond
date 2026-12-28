@@ -50,7 +50,7 @@ cd The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond
 python3 tools/beyond.py shot village --at 6:2
 ```
 
-The last line gets the original game from PortMaster, builds the engine and leaves a picture of the village in `build/scenes/village/sheet.png`. That takes some minutes the first time and seconds afterwards.
+The last line gets the original game from PortMaster, builds the engine and leaves a picture of the village in `build/scenes/village/sheet.png`. That takes about ten minutes the first time and seconds afterwards.
 
 ```sh
 python3 tools/beyond.py play 6:2      # the same place to walk around in
