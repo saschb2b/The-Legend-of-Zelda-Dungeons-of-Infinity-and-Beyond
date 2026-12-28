@@ -74,13 +74,13 @@ void add_idol(Modeller& to, int seed) {
     // Between its fists there is a dark panel with a star, and below that a row of small teeth.
     Modeller belly = to.upright({16, 40.4, 19});
     belly.plate(rounded(-5.6, -6, 5.6, 5.6, 1.4), {0, 0}, -3, 0.4, 0.6, body);
-    belly.plate(rounded(-4.2, -4.8, 4.2, 3.2, 1), {0, -0.8}, 0.2, 0.7, 0.1, dark);
+    belly.inlaid().plate(rounded(-4.2, -4.8, 4.2, 3.2, 1), {0, -0.8}, 0.2, 0.7, 0.1, dark);
     belly.rock({{0, -4.6}, {1.2, -2}, {3.8, -0.8}, {1.2, 0.4}, {0, 3}, {-1.2, 0.4}, {-3.8, -0.8}, {-1.2, -2}}, {0, -0.8, 2.4}, 0.5, 0.9, pale);
-    for (int i = 0; i < 5; i++) belly.block({-4.9 + i * 2, 3.6, 0}, {-3.4 + i * 2, 5.4, 1.3}, 0.3, i % 2 ? body : light);
+    for (int i = 0; i < 5; i++) belly.inlaid().block({-4.9 + i * 2, 3.6, 0}, {-3.4 + i * 2, 5.4, 1.3}, 0.3, i % 2 ? body : light);
     for (const double side : kSide) {
         to.block({16 + side * 8.8 - 2.8, 37.6, 14}, {16 + side * 8.8 + 2.8, 42.4, 23}, 1.7, body);
         Modeller fist = to.upright({16 + side * 8.8, 42.4, 18.6});
-        fist.plate(rounded(-1.5, -2.8, 1.5, -0.2, 0.6), {0, -1.5}, -0.3, 0.25, 0.05, hollow);
+        fist.inlaid().plate(rounded(-1.5, -2.8, 1.5, -0.2, 0.6), {0, -1.5}, -0.3, 0.25, 0.05, hollow);
         fist.rod({{{-2.2, 0.6, 0}, 0.8}, {{-1.2, 1.9, 0.3}, 1}, {{1.2, 1.9, 0.3}, 1}, {{2.2, 0.6, 0}, 0.8}}, light);
     }
     to.turned(16, 33.4, {{6, 25}, {8, 29}, {10.4, 34}}, dark, 0.8);
@@ -98,12 +98,12 @@ void add_idol(Modeller& to, int seed) {
     head.plate(oval({0, 0}, 7, 6.8, 18), {0, 0}, 0, 0.8, 0.1, hollow);
     head.plate(oval({0, 0.1}, 6.2, 6, 18), {0, 0}, 0.4, 1.1, 0.4, dark);
     for (const double side : kSide) {
-        head.block({side * 3 - 1.9, -4, 0.8}, {side * 3 + 1.9, -0.4, 2.1}, 0.5, pale);
-        head.block({side * 2.9 - 0.85, -3, 1.6}, {side * 2.9 + 0.85, -1.3, 2.35}, 0.2, hollow);
+        head.inlaid().block({side * 3 - 1.9, -4, 0.8}, {side * 3 + 1.9, -0.4, 2.1}, 0.5, pale);
+        head.inlaid().block({side * 2.9 - 0.85, -3, 1.6}, {side * 2.9 + 0.85, -1.3, 2.35}, 0.2, hollow);
     }
     for (int i = 0; i < 4; i++) {
         const double x = -4.6 + i * 2.4, high = i == seed % 4 ? 1.8 : 2.6;  // one of them is broken
-        head.block({x, 1.5, 1}, {x + 1.9, 1.5 + high, 2.1}, 0.4, pale);
+        head.inlaid().block({x, 1.5, 1}, {x + 1.9, 1.5 + high, 2.1}, 0.4, pale);
     }
 }
 
