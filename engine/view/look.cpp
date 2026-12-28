@@ -384,17 +384,21 @@ void Look::put_patterns() const {
 }
 
 void Look::put_close(ClosePicture::Matter matter, bool snows) const {
-    // How steep and how lively it is, how far its crumbs lie, and what is something else in it: grey pebbles in earth, pale lichen on stone, crystals in snow, dark grains in sand
-    struct Close { float steep, tone, frays; Colour other; };
-    constexpr Close kClose[] = {{0.85f, 1.10f, 3.5f, {0.98f, 1.06f, 1.16f}}, {0.60f, 0.55f, 0.6f, {1.07f, 1.06f, 0.90f}}, {0.60f, 0.55f, 0.8f, {1.22f, 1.25f, 1.32f}}, {0.62f, 0.80f, 3.5f, {0.86f, 0.90f, 1.02f}}};
+    // How steep and how lively it is, how far its crumbs lie, what is something else in it: grey pebbles in earth, pale lichen on stone, crystals in snow, dark grains in sand.
+    // And how much lighter it is than it is drawn, in the lighter qualities and in the full ones
+    struct Close { float steep, tone, frays; Colour other; float light, full; };
+    constexpr Close kClose[] = {
+        {0.85f, 1.10f, 3.5f, {0.98f, 1.06f, 1.16f}, 1.13f, 1.08f}, {0.60f, 0.55f, 0.6f, {1.07f, 1.06f, 0.90f}, 1, 1},
+        {0.60f, 0.55f, 0.8f, {1.22f, 1.25f, 1.32f}, 1.06f, 1.02f}, {0.62f, 0.80f, 3.5f, {0.86f, 0.90f, 1.02f}, 1, 1},
+    };
     constexpr Colour kFrost{1.05f, 1.07f, 1.10f};  // and in winter on stone, where no lichen may show on the snow
     const bool is_body = matter != ClosePicture::kMatters;
     const float shown = is_body ? shaders_.close_shown() : 0;
     const int picture = shown > 0 ? shaders_.close(matter) : 0;
     put_texture(graphics_, "Grain", picture ? picture : shaders_.pattern(ShaderSet::kGrain), Graphics::kFiltered | Graphics::kRepeated);
-    Close close = picture ? kClose[matter] : Close{0, 0, 0, {1, 1, 1}};
+    Close close = picture ? kClose[matter] : Close{0, 0, 0, {1, 1, 1}, 1, 1};
     if (picture && snows && matter == ClosePicture::kStone) close.other = kFrost;
-    put(graphics_, "CloseBy", {shown, close.steep * ClosePicture::kSteep, close.tone * 2 * ClosePicture::kTone, is_body ? 1.0f : 0.0f});
+    put(graphics_, "CloseBy", {shown, close.steep * ClosePicture::kSteep, close.tone * 2 * ClosePicture::kTone, is_body ? 1 + ((shaders_.have_all() ? close.full : close.light) - 1) * shown : 0.0f});
     put(graphics_, "CloseHue", {close.other.red, close.other.green, close.other.blue, close.frays});
 }
 

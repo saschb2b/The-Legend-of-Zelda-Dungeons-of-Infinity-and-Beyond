@@ -149,8 +149,10 @@ void test_between() {
 // The camera comes near to a place in the picture. That stays where it is, and everything else goes away from it evenly.
 void test_coming_near() {
     TiltedCamera camera;
+    const TiltedCamera original = camera;
     const TiltedCamera::Point place = camera.project(100, 60, 5), other = camera.project(180, 170, 0);
     camera.come_near(place, 1.25);
+    check(!camera.same_projection(original), "coming near moves the roof even with the eye in the same place");
     const TiltedCamera::Point after = camera.project(100, 60, 5), moved = camera.project(180, 170, 0);
     check(is_near(after.x, place.x) && is_near(after.y, place.y), "what the camera comes near to stays in its place");
     check(is_near(moved.x - place.x, (other.x - place.x) * 1.25) && is_near(moved.y - place.y, (other.y - place.y) * 1.25), "the rest gets larger around it");
@@ -164,6 +166,33 @@ void test_coming_near() {
     camera.come_near({place.x, camera.height(), 1}, 1.25);
     const TiltedCamera::Point higher = camera.project(100, 60, 5), risen = camera.project(180, 170, 0);
     check(higher.y < place.y && risen.y < other.y && place.y - higher.y > other.y - risen.y, "around the lower edge everything rises, the more the higher it is");
+}
+
+void test_roof_corners() {
+    TiltedCamera camera;
+    TiltedCamera::Follow eye;
+    camera.take(eye);
+    const TiltedCamera first = camera;
+    check(camera.same_projection(first), "a steady eye keeps its picture of the roof");
+    eye.turn += 0.1;
+    camera.take(eye);
+    check(!camera.same_projection(first), "even a slight turn moves the roof");
+    const auto straight = camera;
+    Leaning lean;
+    lean.much = 0.25;
+    camera.lean(lean);
+    check(!camera.same_projection(straight), "a leaning wall moves the corners");
+    const TiltedCamera::Position points[] = {{0, 0, 0}, {-500, 0, 0}, {500, 0, 0}, {0, 500, 0}};
+    TiltedCamera::Projected shown[4];
+    camera.project_corners(points, shown, 4, 8);
+    check(shown[0].outside == 0 && (shown[1].outside & 1) && (shown[2].outside & 2) && shown[3].outside == 16,
+          "each edge and the near plane clip only their own side");
+    for (int i = 0; i < 3; ++i) {
+        const auto p = points[i];
+        const auto at = camera.project(p.x, p.y, p.z);
+        check(shown[i].x == static_cast<float>(at.x) && shown[i].y == static_cast<float>(at.y) && shown[i].depth == camera.far_of(p.x, p.y, p.z),
+              "a group of corners projects as its members do separately");
+    }
 }
 
 // The castle's outer wall ends at its foot. A hole there is as deep as a door, only without a frame.
@@ -224,6 +253,23 @@ void test_linger() {
     linger.ask(5);
     linger.stop();
     check(!linger.goes_on() && linger.passed() == 6, "whoever has seen enough goes on");
+    for (int rate : {10, 30, 60}) {
+        Linger flight;
+        flight.fly(370);
+        int pictures = 0;
+        while (flight.goes_on() && pictures < 400) {
+            const double seconds = static_cast<double>(++pictures) / rate;
+            flight.pass(flight.advance(std::min(4, 60 / rate), seconds, false));
+        }
+        check(flight.passed() == 370 && pictures == (370 * rate + 59) / 60, "the roof flight lasts 370 sixtieths at " + std::to_string(rate));
+    }
+    Linger sampled;
+    sampled.fly(370);
+    check(sampled.advance(1, -1, false) == 1, "a recording keeps every picture of the flight");
+    for (int i = 0; i < 3; ++i) sampled.pass(sampled.advance(1, -1, true));
+    check(!sampled.goes_on() && sampled.passed() == 370, "hidden samples leave the same clock for the next picture");
+    sampled.ask(9);
+    check(sampled.advance(1, 0.25, true) == 1, "the stair after a flight keeps its own pace");
     linger.switch_off();
     linger.ask(5);
     check(!linger.goes_on(), "and whoever never wants to see it does not");
@@ -280,6 +326,7 @@ int main() {
     test_beside();
     test_between();
     test_coming_near();
+    test_roof_corners();
     test_hole();
     test_castle();
     test_linger();

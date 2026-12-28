@@ -7,6 +7,7 @@ grass beside him, the way lies wet and cold between the meadows, and the flight 
 takes over: whoever builds it again makes a weak device do its longest work twice, and flowers come and go beside him, because the game throws them with dice.
 On 28 December 2026 a merge dropped the two lines that light the title. It stood in broad daylight, in every quality, and no other test looked there. Another one of the same day
 had Low build the room twice.
+A friend joins during the flight or once the hero stands there. The first player must see the same forest either way, also on the very first start.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. This needs no graphics chip and no other package.
 """
 import argparse
@@ -93,6 +94,28 @@ def play(given, folder, quality, last, first):
     return [Picture(folder / f'shot_{step}.png') for step in steps], alone[-1], over[0] + 1, int(re.search(r'(\d+) were built', done.stdout)[1])
 
 
+def friends(given, folder, quality, menu):
+    """Press on the second controller during the flight or after it. Compare the same moment once both heroes are there."""
+    early = 950 if menu else 90
+    shot = early + 370
+    pictures = []
+    for press in (early, early + 260):
+        home = folder / f'friend-{press}'
+        home.mkdir()
+        # Even one choice in options.ini takes a new player to the title. Choose the quality after NovaFirst_Load instead.
+        if menu:
+            (home / 'options.ini').write_text(f'[Display]\r\nHD2D="1"\r\nHD2DQuality="{quality}"\r\n')
+        (home / 'nova-stage.txt').write_text(f'1 day 5 10\n2 set global NovaHDQuality {quality}\n')
+        call = [given.program, '--additions', given.pack, '--saves', str(home), '--hidden', '--fast', '--strict', '--time', '--seed', '6', '--screen', '640x480',
+                '--steps', str(shot + 5), '--input', BUTTONS if menu else '40:1:44', '--second', f'{press}:1:{press + 6}', '--shots', str(shot), '--shots-to', str(home), given.original]
+        done = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=900)
+        (home / 'log.txt').write_text(done.stdout)
+        if done.returncode or 'Hero 2, the HD-2D view:' not in done.stdout:
+            sys.exit(f'No picture with a friend at {home}:\n' + '\n'.join(done.stdout.splitlines()[-12:]))
+        pictures.append(Picture(home / f'shot_{shot}.png'))
+    return pictures[0].apart(pictures[1], WHOLE)
+
+
 def measure(quality, built, title, last, first, later):
     """What is measured, how much it is, and between what it has to be. Behind it: how much it was in Low and in High when this was written, and with the fault"""
     # A low eye sees the water on the way shine (Lighting::see_from). Without that it was 1.23 and 1.52
@@ -130,7 +153,11 @@ def main():
             if not (last - 3 <= LAST <= last and first <= FIRST <= first + 10):  # Something had to be made first, so the flight has waited
                 pictures, last, first, built = play(given, folder.with_name(f'{quality}-again'), quality, last, first)
             print(f'quality {quality}: the flight ends at step {last}, and at step {first} the picture is the game\'s alone')
-            for name, much, least, most in measure(quality, built, *pictures):
+            checks = measure(quality, built, *pictures)
+            if quality in (1, 3):
+                for menu, start in ((False, 'first start'), (True, 'main menu')):
+                    checks.append((f'{start}, difference when a friend joins during the flight or later', friends(given, folder, quality, menu), 0, 20))
+            for name, much, least, most in checks:
                 right = least <= much <= most
                 wrong += not right
                 print(f'  {"" if right else "WRONG "}{name}: {much:.2f}' + ('' if right else f', and not between {least} and {most}'))

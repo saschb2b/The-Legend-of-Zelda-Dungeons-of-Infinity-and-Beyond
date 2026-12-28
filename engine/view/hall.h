@@ -37,6 +37,7 @@ struct Hall {
     Build outside = nullptr;   // and the outer sides of those that stand beside it, before the walls. nullptr: their own stones, too (back_walls)
     Build bury = nullptr;      // and what lies over the ways out at both sides, in place of their tops of stone
     BuildPart raise = nullptr;     // what rises over the walls,
+    bool closes = false;           // For an eye behind him it stands in the south, too (find_runs_around): a house has four walls.
     UpperStorey::Stand (*stands)(const StoreySite& site) = nullptr;  // where, if not on every run as it is. Without that each face belongs to the run that it is nearest to
     BuildPart before = nullptr;  // and what of that stands before whatever goes by up there (StoreyMoment::Habit::body), and has none of its light
     Build edges = nullptr;       // what goes down along the ends of its walls to the low ones in the south. nullptr: their pale ledge does (edge_walls)

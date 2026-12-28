@@ -132,32 +132,6 @@ if (!calm) for (const video of $$('.board video')) {
   }, '80px 0px');
 }
 
-// Screenshots in full size
-{
-  const frames = $$('.shots a'), modal = $('dialog'), image = $('img', modal);
-  let index = 0;
-  const show = i => {
-    index = (i + frames.length) % frames.length;
-    image.src = frames[index].href;
-    image.alt = $('img', frames[index]).alt;
-    $('p', modal).textContent = image.alt;
-    if (!modal.open) modal.showModal();
-  };
-  frames.forEach((frame, i) => frame.addEventListener('click', event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    show(i);
-  }));
-  $('.close', modal).onclick = () => modal.close();
-  $('.prev', modal).onclick = () => show(index - 1);
-  $('.next', modal).onclick = () => show(index + 1);
-  modal.onclick = event => { if (event.target === modal) modal.close(); };
-  modal.onkeydown = event => {
-    if (event.key === 'ArrowLeft') show(index - 1);
-    if (event.key === 'ArrowRight') show(index + 1);
-  };
-}
-
 // The file for the visitor's own device comes first.
 function detectPlatform() {
   const ua = navigator.userAgent;

@@ -108,8 +108,8 @@ bool is_calm(const GroundPlan& ground, const GroundUse& use, float x, float y) {
         const Style::Sort sort = ground.sort(column, row);
         if (ground.ways[tile] || sort == Style::kPiece || sort == Style::kTeeth || (sort == Style::kNone && !ground.walls[tile])) return false;
     }
-    return std::none_of(ground.goals.begin(), ground.goals.end(), [&](int goal) {
-        const float right = x - static_cast<float>(goal % ground.columns * kTile + kTile / 2), below = y - static_cast<float>(goal / ground.columns * kTile + kTile / 2);
+    return std::none_of(ground.goals.begin(), ground.goals.end(), [&](const GroundPlan::Goal& goal) {
+        const float right = x - static_cast<float>(goal.tile % ground.columns * kTile + kTile / 2), below = y - static_cast<float>(goal.tile / ground.columns * kTile + kTile / 2);
         return std::hypot(right, below) < kFree + kTile;
     });
 }

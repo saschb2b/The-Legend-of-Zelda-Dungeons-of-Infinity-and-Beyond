@@ -413,7 +413,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->picture.set_window(window.width(), window.height());
     engine_->picture.set_whole({window.whole_width(), window.whole_height(), window.game().x, window.game().y});
     const bool holds = this->holds(), waits = engine_->vista.waits();
-    part_ = holds ? ShownPart{} : part;
+    part_ = holds ? ShownPart{false, 1, false, part.waits} : part;
     engine_->hd_view.show_part(part_);
     const bool is_still = program_->window.touch_screen().still;
     engine_->hd_view.keep_still(is_still);
@@ -532,9 +532,11 @@ bool Play::lingers() const { return whole_ && engine_->hd_view.linger().goes_on(
 void Play::stop_lingering() { engine_->hd_view.linger().stop(); }
 
 // Where nothing plays the voices' time is that of the steps, so there it stands still.
-void Play::linger(int sixtieths) {
+void Play::linger(int steps, double seconds, bool sample) {
     waits_ = true;
-    engine_->hd_view.linger().pass(sixtieths);
+    auto& moment = engine_->hd_view.linger();
+    const int sixtieths = moment.advance(steps, seconds, sample);
+    moment.pass(sixtieths);
     if (track_.is_on()) track_.add(mixer_, sixtieths / program_->clock.speed());
     else program_->sound.update();
 }

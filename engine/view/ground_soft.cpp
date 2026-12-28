@@ -7,6 +7,11 @@
 
 namespace beyond {
 
+namespace {
+constexpr int kLarge = 100;          // the numbers of the larger pebbles in earth,
+constexpr float kLargeOnes = 0.7f;   // and how many of all are such
+}  // namespace
+
 // Its surface in ripples, whose crests run as the game has drawn them, and lie flat where one walks.
 GroundTexel shade_sand(const GroundPlace& here) {
     constexpr float kAcross = 0.4472f, kDown = 0.8944f, kLong = 7.6f;
@@ -109,7 +114,18 @@ void add_pebbles(const GroundPlace& here, float often, const Paint& dark, const 
         texel.gloss = 0.12f;
     };
     add(3.1f, often * 1.4f, 0.26f, 90);
-    add(6.3f, often * 0.7f, 0.46f, 100);
+    add(EarthPebble::kSquare, often * kLargeOnes, 0.46f, kLarge);
+}
+
+float often_outdoors(float path, float blotch) { return 0.012f + soft_step(-14, 5, path) * (0.03f + 0.07f * std::max(blotch, 0.0f)); }
+
+EarthPebble pebble_in(int column, int row, float often) {
+    const auto roll = [&](int other) { return static_cast<float>(chance(column, row, kLarge + other)); };
+    if (roll(0) >= often * kLargeOnes) return {};
+    // As find_lump() lays it
+    const float radius = 0.20f + 0.24f * roll(1), reach = radius * 1.12f;
+    const auto middle = [&](int at, int which) { return (static_cast<float>(at) + reach + (1 - 2 * reach) * roll(which)) * EarthPebble::kSquare; };
+    return {middle(column, 2), middle(row, 3), radius * EarthPebble::kSquare};
 }
 
 // Chips of rock in heaps and hollows, the small ones in between, with a piece of coal here and there. Feet push them aside.

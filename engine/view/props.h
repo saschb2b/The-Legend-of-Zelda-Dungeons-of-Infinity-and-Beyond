@@ -12,6 +12,7 @@
 
 #include "draw/graphics.h"
 #include "view/cells.h"
+#include "view/kerb_boards.h"
 #include "view/mealtime.h"
 #include "view/plants.h"
 #include "view/sheet.h"
@@ -95,6 +96,7 @@ struct Props {
     bool snows = false;            // snow lies on them (snow_caps.h),
     bool evening = false;          // and lanterns light them (lanterns.h)
     std::vector<Rectangle> signs;  // of the shops, on their roofs in the flat picture
+    std::vector<KerbBoard> kerb_boards;  // along the walls around the village, for an eye that sees them from the side
     Season season;                 // or it is another time of the year there (season.h)
     bool pumpkins = false;         // Somebody has carved some (pumpkins.h).
     // Four for each quad, with the colours of solids.h. u and v are the place in the flat room, and `kOverhead` more in u says that the

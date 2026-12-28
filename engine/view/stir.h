@@ -27,7 +27,8 @@ struct Pour {
     float high = 0;              // how far above the floor it is,
     float deep = 0;              // and so far behind it the cold air already lies at that height, as in a chest that is full of it
     float much = 1;              // how thick it comes, from 0 to 1. It begins and ends slowly if this does
-    float spares = 0;            // so far to both sides of its middle none comes over the edge, because a lock is there. Behind that edge it leaves out a little more
+    float spares = 0;            // so far to both sides of its middle none comes over the edge, because a lock is there,
+    float clears = 0;            // and none lies so far behind that edge, while something rises out of there
     Colour light;                // that shines in it at the edge, more than there is in the room,
     float reach = 48;            // and up to there one sees that
     bool low = false;            // it is on the lower floor (cells.h), as in most rooms of the castle

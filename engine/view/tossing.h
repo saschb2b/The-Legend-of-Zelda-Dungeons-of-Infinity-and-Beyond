@@ -46,8 +46,10 @@ public:
         Vector axis{0, 1, 0};  // and in the air it turned around this way
         double whirls = 0;    // so far, in radians. It would have gone on like that.
         bool borne = false, flies = false;  // in his hands, or in the air
-        bool is_pot = false;  // of clay,
-        PotForm pot;          // and this one
+        bool breaks = false;    // It breaks into itself,
+        Breaks what = Breaks::kClayPot;  // and is this one of what does,
+        int which = 0;
+        PotForm pot;            // or this pot
         double order = 0;     // the row by which it was drawn
         bool low = false;     // over the lower floor
     };

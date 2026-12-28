@@ -18,10 +18,11 @@ StoreyMason::StoreyMason(const StoreySite& site, const Run& run, std::vector<Cor
 
 Modeller StoreyMason::at(double light) const {
     ModelSpace space{};
-    const bool north = is_north(), west = run_.side == WallFrame::kWest;
-    space.corner = north ? Vector{0, run_.at, crown_} : Vector{run_.at, 0, crown_};
-    space.right = north ? Vector{1, 0, 0} : Vector{0, west ? -1.0 : 1.0, 0};
-    space.down = north ? Vector{0, 1, 0} : Vector{west ? 1.0 : -1.0, 0, 0};
+    const bool across = run_.is_across();
+    const double right = right_of(1), out = run_.out();
+    space.corner = across ? Vector{0, run_.at, crown_} : Vector{run_.at, 0, crown_};
+    space.right = across ? Vector{right, 0, 0} : Vector{0, right, 0};
+    space.down = across ? Vector{0, out, 0} : Vector{out, 0, 0};
     space.out = {0, 0, 1};
     space.light = light;
     space.light_out = -dusk_.up;
@@ -46,15 +47,13 @@ StoreyMason::Paint StoreyMason::own_stone(double light, double dice) const {
 
 Vector StoreyMason::place_of(const Corner& corner) const {
     const double x = static_cast<double>(corner.x), y = static_cast<double>(corner.y), up = static_cast<double>(corner.z) - crown_;
-    if (is_north()) return {x, y - run_.at, up};
-    return run_.side == WallFrame::kWest ? Vector{-y, x - run_.at, up} : Vector{y, run_.at - x, up};
+    return run_.is_across() ? Vector{right_of(x), run_.out() * (y - run_.at), up} : Vector{right_of(y), run_.out() * (x - run_.at), up};
 }
 
 Vector StoreyMason::facing_of(const Corner& corner) const {
     const auto way = [&](int shift) { return ((corner.colour >> shift & 255) - 128.0) / 127; };
     const double x = way(0), y = way(8), up = std::sqrt(std::max(1 - x * x - y * y, 0.0));
-    if (is_north()) return {x, y, up};
-    return run_.side == WallFrame::kWest ? Vector{-y, x, up} : Vector{y, -x, up};
+    return run_.is_across() ? Vector{right_of(x), run_.out() * y, up} : Vector{right_of(y), run_.out() * x, up};
 }
 
 // Four corners of one face
@@ -93,7 +92,7 @@ void StoreyMason::courses(double from, double to, double low, double high, doubl
     const double left = std::min(right_of(meets(from, out)), right_of(meets(to, out))), right = std::max(right_of(meets(from, out)), right_of(meets(to, out))), wide = right - left, tall = (high - low) / rows;
     const int whole = std::max(static_cast<int>(std::lround(wide / blocks.wide)), 1);
     // One looks along a wall at the side. A level joint and a worn edge would be thinner there than a pixel, so each row is darker at its foot, and no more.
-    const bool has_lines = is_north(), is_worn = site_.fine && has_lines;
+    const bool has_lines = run_.is_across(), is_worn = site_.fine && has_lines;
     // In the lighter qualities an upright one is as short as a pixel there. In the dark of the whole wall that would be a black dot, and a wall is full of them.
     const double joint = has_lines ? blocks.joint : 0, between = has_lines || site_.fine ? blocks.joint : 0;
     const size_t first = to_.size();
@@ -119,18 +118,17 @@ void StoreyMason::courses(double from, double to, double low, double high, doubl
     }
     const double begin = std::min(from, to), end = std::max(from, to);
     darken(to_, first, [&](const Corner& corner) {
-        const double along = is_north() ? corner.x : corner.y, up = corner.z - crown_;
+        const double along = run_.is_across() ? corner.x : corner.y, up = corner.z - crown_;
         return (0.60 + 0.40 * eased(std::min(along - begin, end - along) / 11)) * (0.68 + 0.32 * eased((high - up) / tall));
     });
 }
 
 void StoreyMason::moulding(const std::vector<Point>& points, const std::vector<double>& places, const Paint& paint) const {
     const int count = static_cast<int>(places.size()) - 1;
-    const bool west = run_.side == WallFrame::kWest;
     at(0.82).mantle(count, static_cast<int>(points.size()) - 1, paint, [&](double across, double above) {
         const int column = static_cast<int>(std::lround(across * count));
         const Point& point = points[static_cast<size_t>(std::lround(above * static_cast<double>(points.size() - 1)))];
-        const size_t index = static_cast<size_t>(west ? count - column : column);
+        const size_t index = static_cast<size_t>(is_turned() ? count - column : column);
         double place = places[index];
         if (index == 0 || index + 1 == places.size()) place = meets(place, point.out);
         return Vector{right_of(place), point.out, point.high};
@@ -159,7 +157,7 @@ std::vector<StoreyMason::Stretch> StoreyMason::gaps() const {
 bool StoreyMason::stands_on(const WallFill::Place& stone) const {
     constexpr double kSame = 0.01;
     const double middle = (stone.top + stone.bottom) / 2, line = run_.side == WallFrame::kWest ? stone.left - UpperStorey::kBehind : stone.right + UpperStorey::kBehind;
-    return !is_north() && std::fabs(line - run_.at) < kSame && middle > run_.from && middle < run_.to;
+    return !run_.is_across() && std::fabs(line - run_.at) < kSame && middle > run_.from && middle < run_.to;
 }
 
 // It stands on the stone that is level with the crown there (wall_fill.h), and between both lies a narrow ledge.
@@ -188,7 +186,7 @@ void StoreyMason::foot(const Stretch& gap) const {
 }
 
 void StoreyMason::finish(double light) const {
-    if (is_north()) return;
+    if (run_.is_across()) return;
     const std::vector<Stretch> open = gaps();
     for (const Stretch& gap : open) foot(gap);
     for (const WallFill::Place& place : fill_.places()) {
@@ -215,7 +213,7 @@ void StoreyMason::finish(double light) const {
 
 void StoreyMason::lose_in_gaps(size_t first) const {
     constexpr double kLost = 26, kSame = 0.01;
-    if (is_north()) return;
+    if (run_.is_across()) return;
     const std::vector<Stretch> all = gaps();
     if (all.empty()) return;
     // Another wall in the north is as good as one below it.

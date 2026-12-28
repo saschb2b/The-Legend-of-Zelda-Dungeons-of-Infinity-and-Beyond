@@ -1,6 +1,6 @@
 // When there are pictures between two steps, and when they stay away (app/extra_pictures.h, system/clock.h), on displays and devices that are not there. It
 // looks at what a player would see: whether the picture of a whole step is later because of them, whether all of them keep an even distance, and whether they
-// come and go. Prints one line for each device.
+// come and go. And how many there are in a second where the player has set a limit. Prints one line for each device.
 #include "app/extra_pictures.h"
 
 #include <algorithm>
@@ -34,6 +34,7 @@ struct Device {
     double slow_from = 0, slow_to = 0, slower = 1;  // for a while a picture takes so many times as long
     double hiccups = 0;      // how often something else keeps the computer busy for some milliseconds
     int queue = 1;           // finished pictures that may wait in front of the display
+    double limit = 0;        // so many pictures a second the player wants at most
 };
 
 struct Seen {
@@ -41,6 +42,7 @@ struct Seen {
     std::vector<double> delays;  // of each step, in seconds from there until its first picture came
     double uneven = 0;          // seconds: how much sooner or later one of them came than what it shows, after the one before
     std::vector<double> more, fewer;  // when they came or went. The first two are there from the start
+    int least = 1000, most = 0;  // pictures within one of the seconds
 };
 
 constexpr double kStart = 100;  // seconds
@@ -52,13 +54,16 @@ Seen play(const Device& device, bool between) {
     ExtraPictures extra;
     Chance chance;
     clock.set_display(device.rate);
+    clock.set_limit(device.limit);
     const double refresh = 1 / device.rate, end = kStart + device.seconds;
     double time = kStart, chip = 0, last_game = 0, last_new = 0, game = 0, taken = 0;
-    std::vector<double> shown;
+    std::vector<double> shown, came;
     int step = 0, pictures = 0;
     while (time < end) {
         const double told = device.told >= 0 ? device.told : device.picture;
-        const int before = clock.every(), every = between && clock.is_faster() ? extra.every(time, clock.refresh(), clock.steps_per_refresh(), device.step, told) : 0;
+        const double least = clock.steps_per_picture();
+        const bool can = between && clock.is_faster() && least < 0.99;
+        const int before = clock.every(), every = can ? extra.every(time, clock.least_time(), least, device.step, told) : between && clock.is_uneven() ? 1 : 0;
         clock.set_every(every);
         if (every != before) (before == 0 || (every > 0 && every < before) ? seen.more : seen.fewer).push_back(time - kStart);
         const int steps = clock.steps(time);
@@ -84,12 +89,18 @@ Seen play(const Device& device, bool between) {
         if (!is_new) continue;
         seen.delays.resize(static_cast<size_t>(step), at - taken);
         constexpr double kFirst = 2;  // seconds, for the clock to find its way
-        if (at > kStart + kFirst) seen.uneven = std::max(seen.uneven, std::fabs(at - last_new - (game - last_game) / 60)), pictures++;
+        if (at > kStart + kFirst) seen.uneven = std::max(seen.uneven, std::fabs(at - last_new - (game - last_game) / 60)), pictures++, came.push_back(at);
         last_new = at;
         last_game = game;
         if (at < kStart + kFirst) seen.rate = at;
     }
     seen.rate = pictures / (last_new - seen.rate);
+    size_t end_of_second = 0;
+    for (size_t i = 0; i < came.size() && came[i] + 1 < came.back(); i++) {
+        while (came[end_of_second] < came[i] + 1 - 1e-6) end_of_second++;
+        seen.least = std::min(seen.least, static_cast<int>(end_of_second - i));
+        seen.most = std::max(seen.most, static_cast<int>(end_of_second - i));
+    }
     return seen;
 }
 
@@ -140,6 +151,51 @@ void have_none(const char* name, const Device& device) {
         check(more[i] - fewer[i - 1] > away, of + "and the next one comes later than the last");
         away = std::min((more[i] - fewer[i - 1]) * 1.9, 110.0);
     }
+}
+
+// So many as the player wants, in every second. Each is on the display when that shows what it shows, whether the limit meets the display's rate or not, and
+// no step is seen later than the next picture allows.
+void have_limit(Device device, double limit) {
+    device.limit = limit;
+    const Seen seen = play(device, true), without = play(device, false);
+    const std::string of = std::to_string(std::lround(limit)) + " pictures on " + std::to_string(std::lround(device.rate)) + " Hz, " + std::to_string(device.queue) + " may wait: ";
+    const double latest = *std::max_element(seen.delays.begin(), seen.delays.end());
+    printf("%-34s %3.0f Hz, %d may wait: %5.1f pictures a second, %d to %d in one, uneven by %4.1f ms (%4.1f without any that glide), a step is seen after %4.1f ms\n",
+           ("at most " + std::to_string(std::lround(limit))).c_str(), device.rate, device.queue, seen.rate, seen.least, seen.most, seen.uneven * 1000, without.uneven * 1000, latest * 1000);
+    check(std::fabs(seen.rate - limit) < 0.002 * limit, of + "there are as many as that");
+    check(seen.least >= limit - 1 && seen.most <= limit + 1, of + "in every second");
+    check(seen.uneven < 0.001, of + "motion is even");
+    check(static_cast<double>(seen.delays.size()) > 59.7 * device.seconds, of + "the game is as fast as always");
+    check(latest < (1.5 + device.queue) / device.rate + device.step + device.picture, of + "a picture is drawn when its step is due, and not before the last one goes");
+    check(seen.more.size() <= 1 && seen.fewer.empty(), of + "nothing comes and goes");
+}
+
+// A limit that comes and goes while somebody plays loses no time, and one that is not below the display's rate changes nothing.
+void change_limit() {
+    Clock clock;
+    clock.set_display(165);
+    double now = 0;
+    int steps = 0, pictures = 0;
+    const auto play_for = [&](double limit, int every, double seconds) {
+        clock.set_limit(limit);
+        clock.set_every(every);
+        pictures = 0;
+        for (const double end = now + seconds; now < end; now += 1.0 / 165) {
+            const int due = clock.steps(now);
+            steps += due;
+            pictures += due > 0 || clock.wants_picture();
+        }
+        return pictures / seconds;
+    };
+    check(std::fabs(play_for(0, 1, 10) - 165) < 0.5, "at first there is a picture for each refresh");
+    check(std::fabs(play_for(30, 1, 10) - 30) < 0.5, "then thirty a second");
+    check(std::fabs(play_for(90, 1, 10) - 90) < 0.5, "then ninety");
+    check(std::fabs(play_for(60, 0, 10) - 60) < 0.5, "sixty that belong to their steps");
+    check(std::fabs(play_for(90, 0, 10) - 60) < 0.5, "and of those there are never more");
+    check(std::fabs(play_for(165, 1, 10) - 165) < 0.5 && std::fabs(play_for(240, 1, 10) - 165) < 0.5, "what the display does not reach is no limit");
+    const int whole = steps;
+    for (int i = 0; i < 100; i++) play_for(i % 2 == 0 ? 30 : 0, 1, 0.1);
+    check(std::fabs(whole - 7 * 600) < 8 && std::fabs(steps - whole - 600) < 60, "and no change takes more than a part of a step from the game");
 }
 
 // With plain numbers: what was tried with one quality says nothing about another one.
@@ -227,7 +283,14 @@ int main() {
         device.hiccups = 0.003;
         both = compare("something else now and then", device);
         check(both.with.more.size() == 1 && both.with.fewer.empty() && both.late < 5, "a few that are missing do no harm");
+
+        for (const double rate : {60.0, 75.0, 90.0, 120.0, 144.0, 165.0, 240.0}) {
+            for (const double limit : {120.0, 90.0, 60.0, 30.0}) {
+                if (limit < rate) have_limit(of(rate, rate > 200 ? 0.002 : 0.0035), limit);
+            }
+        }
     }
+    change_limit();
     begin_anew();
     check(after_three_misses(0.004) == 1, "where a picture is known to be quick enough the beginning is no try");
     check(after_three_misses(0) == 0, "and where nobody knows it is one");

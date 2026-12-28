@@ -1,4 +1,4 @@
-// Two moments are over in the game before one has seen them: the way down a stair, and the night in the tent. The view lingers there. It asks for
+// The view lingers on the stair, in the tent and over the last roof. It asks for
 // pictures between two steps, and the program draws them (App::linger): the game stands still and never knows, while all that the view moves by itself
 // goes on. Whoever presses anything has seen enough.
 //
@@ -13,7 +13,23 @@ namespace beyond {
 class Linger {
 public:
     // While a picture is made: this moment takes so many sixtieths of a second more than the game gives it.
-    void ask(int sixtieths) { left_ = is_on_ ? sixtieths : 0; }
+    void ask(int sixtieths) { left_ = is_on_ ? sixtieths : 0, flight_ = 0; }
+
+    void fly(int sixtieths) {
+        ask(sixtieths);
+        flight_ = left_;
+    }
+
+    // Only the flight has a camera on an absolute timeline. The game caps catch-up at
+    // four steps, but the camera can go straight to the right point even at ten pictures/s.
+    // Recordings use their own step count. Unrecorded tests sample the turn in thirds.
+    int advance(int steps, double seconds, bool sample) const {
+        if (!flight_) return steps;
+        if (sample) return std::min(left_, (flight_ + 2) / 3);
+        if (seconds < 0) return steps;
+        const double elapsed = std::min(seconds * 60, static_cast<double>(flight_));
+        return std::max(0, static_cast<int>(elapsed + 0.5) - (flight_ - left_));
+    }
 
     // Before the next picture: whether the game still waits. Then so many of them have passed until there.
     bool goes_on() const { return left_ > 0; }
@@ -30,7 +46,7 @@ public:
 
 private:
     bool is_on_ = true;
-    int left_ = 0;
+    int left_ = 0, flight_ = 0;
     int64_t passed_ = 0;
 };
 

@@ -179,7 +179,7 @@ void Rain::spray(const Body& body, float aside, float up) {
     add_beads(at, 3, 0.36f, 0.66f, 0.24f, 0.85f);
 }
 
-void Rain::drip(float x, float y, float z, float floor, Cover::On on, float wide) {
+void Rain::drip(float x, float y, float z, float floor, Cover::On on, float wide, float sky) {
     Bead& bead = beads_.emplace_back();
     bead.x = x;
     bead.y = y;
@@ -187,6 +187,7 @@ void Rain::drip(float x, float y, float z, float floor, Cover::On on, float wide
     bead.floor = floor;
     bead.on = on;
     bead.wide = wide;
+    bead.sky = sky;
     bead.life = 60;
 }
 

@@ -53,6 +53,8 @@ void work_board(const GroundPlace& here, const Grit& grit, bool is_fine, const S
 // The broad boards along the walls of a house, which hold the ends of all the others. Where two walls meet they are cut slantwise.
 class BorderBoards {
 public:
+    static constexpr int kLong = 46;                   // of one, in pixels
+    static int shift(int line) { return line * 29 % kLong; }  // In each row and column of tiles they begin somewhere else.
     explicit BorderBoards(const GroundPlan& ground);  // It has to stay.
     ~BorderBoards();
     // What the drawing has there is painted already (shade_kerb).

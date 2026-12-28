@@ -99,7 +99,11 @@ vec4 sum = vec4(0.0);
 float outside = 0.0;
 void look(vec2 aside, float weight) {
     vec4 next = at(aside);
+#ifdef SMALL
+    sum += vec4(next.rgb, 1.0) * (smoothstep(0.24, 0.32, brightest(next)) * weight);
+#else
     sum += vec4(next.rgb, 1.0) * (is_solid(aside) * weight);
+#endif
     outside = max(outside, 1.0 - next.a);
 }
 void main() {
@@ -107,6 +111,15 @@ void main() {
     vec4 here = at(vec2(0.0));
     if (here.a < 0.02) {
         gl_FragColor = vec4(0.0);
+        return;
+    }
+#ifdef SMALL
+    float solid = smoothstep(0.24, 0.32, brightest(here));
+#else
+    float solid = is_solid(vec2(0.0));
+#endif
+    if (solid >= 1.0) {
+        gl_FragColor = here;
         return;
     }
     sum = vec4(0.0);
@@ -133,7 +146,7 @@ void main() {
     vec3 beside = sum.rgb / max(sum.a, 0.01);
     vec3 line = mix(max(here.rgb * 0.80, beside * 0.21), max(here.rgb * 0.55, beside * 0.32), outside);
     line = mix(line, Shade * brightest(vec4(line, 0.0)), 0.6);
-    gl_FragColor = vec4(mix(here.rgb, line, (1.0 - is_solid(vec2(0.0))) * min(sum.a, 1.0)), here.a);
+    gl_FragColor = vec4(mix(here.rgb, line, (1.0 - solid) * min(sum.a, 1.0)), here.a);
 }
 )";
 

@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "draw/graphics.h"
@@ -66,16 +67,20 @@
 
 namespace beyond {
 
+class LastRoof;
+
 class Scene {
 public:
     static constexpr int kWidth = 256, kHeight = 224;  // what the game's camera shows of the room
 
     Scene(Graphics& graphics, ShaderSet& shaders, const RoomModels& rooms);
+    ~Scene();
 
     // The canvases, and with them all that is painted for the rooms. As soon as the atlas shows more of the room or less only those have to be others that are
     // as large as it: fit_flat() makes them, and every picture asks for that by itself.
     void open(Quality quality);
     void fit_flat();
+    void prepare_roof(bool flight, bool behind);
     void close();
     // The flat pictures belong to one picture. The title keeps them
     void lay_anew() {
@@ -259,6 +264,7 @@ private:
     bool lays_anew_ = false;
     bool is_cut_ = false;  // the shaders know put_cut()
     bool has_cut_ = false;  // and have done so in the picture before
+    std::unique_ptr<LastRoof> last_roof_, crown_;
     float stars_ = 0;  // how bright they are
     int passed_ = 1;   // steps since the last picture
 };
