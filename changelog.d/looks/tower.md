@@ -1,0 +1,1 @@
+- **The mountain has a pulse.** In the HD-2D view of Moldorm's tower, layers of broken rock rise into the dark. Beyond the walls, torchlight catches the edges of rocky shelves. Every seven seconds a glow travels along thin seams in the stone and brushes the wall below. Cold daylight falls through a cleft in the rock and breaks on the ripples in the pool.

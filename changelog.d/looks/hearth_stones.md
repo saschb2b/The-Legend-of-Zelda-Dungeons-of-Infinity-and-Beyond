@@ -1,0 +1,1 @@
+- **Seven bright coals glow in the smith’s hearth.** The iron table stands on two broad feet, here and in the prison. Look for the same round stone posts at the graveyard gate and under the pearls in the temple.

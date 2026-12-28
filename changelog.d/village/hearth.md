@@ -1,0 +1,1 @@
+- **Firelight warms the houses of Rebel Village.** It falls across the floorboards and reaches the beams above. The windows still cast patches of sunlight across the room by day.

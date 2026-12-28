@@ -24,7 +24,7 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
    | Speed or memory | A table with the numbers before and after, on which device or PC, and the command that measures them |
    | Everything else | Three to five lines of what a test says |
    | A file of the view, but nothing looks different | `**Looks the same:**` and why, with numbers or the lines of a test |
-   | Only words in documents | The heading can go |
+   | Only words in documents, or a translation | The heading can go |
 
 5. **`## Checked`** has a ticked line for everything that really ran, with what came out.
 6. **`**Adventures and saves:**`** unchanged, or what happens to those of older versions.

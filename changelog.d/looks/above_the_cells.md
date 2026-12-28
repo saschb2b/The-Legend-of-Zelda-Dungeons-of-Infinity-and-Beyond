@@ -1,0 +1,1 @@
+- **There is a passage above the cells of the prison.** It runs behind the wall, all around the room, and one sees into it through low openings with bars. In some rooms a little grey light falls through one of them. It is not always empty.

@@ -1,0 +1,1 @@
+- **Whoever goes into a house takes their shadow along.** In the new view it lay on the roof over them for a moment.

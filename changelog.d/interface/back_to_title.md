@@ -1,0 +1,1 @@
+- **B in the main menu leads back to the title as you left it.** The camera and the name go back the way they came, the main theme begins again, and a moment later the hint stands there. Until now the whole beginning played once more.

@@ -4,7 +4,7 @@ Each release has a page here, `docs/releases/TAG.md`. It is the text of the rele
 
 ## How a page is written
 
-`python3 tools/changelog.py release VERSION` moves the entries into `CHANGELOG.md`. Write one paragraph with the news below the new heading, move the 5 to 12 entries that a player would try first under `### Highlights`, the first heading of the version, and make one entry of several about the same thing. `python3 tools/changelog.py notes VERSION` then drafts the page, with a TODO for whatever it cannot know. Its parts:
+`python3 tools/beyond.py release plan VERSION` drafts it out of the entries in `changelog.d/`, with a TODO for whatever it cannot know, and says what is still missing. Choose the 5 to 12 entries that a player would try first, and make one highlight of several about the same thing. `CHANGELOG.md` gets the same paragraph with the news and the same highlights from it. The parts of a page:
 
 - **One picture of the game**, a title in one line (`<h2 align="center">`) and one paragraph: what is new for the player, nothing else. Below it one line on where bugs go.
 - **`## ✨ Highlights`:** each a `###` with its sentence, a picture and its text.

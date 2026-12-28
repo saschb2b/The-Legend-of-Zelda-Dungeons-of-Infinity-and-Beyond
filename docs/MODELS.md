@@ -1,0 +1,50 @@
+# Change a model in Blender
+
+For a quick look, open **Blender 4.2 or newer**, choose **File → Import → glTF 2.0** and pick a file in [game/models/](../game/models/).
+
+| Folder | Files |
+| --- | --- |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb` |
+| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb` (takes the waved table's place in the preview) |
+
+## Try a taller lid
+
+**1. Open the room.** Live preview needs a **workshop build** of the game. The regular download lacks this room. Run commands from the repository root. On Linux, [install the build tools](../CONTRIBUTING.md#from-a-fresh-copy-to-a-picture) first.
+
+```sh
+python3 tools/beyond.py build
+build/beyond --additions build/stage/beyond.pack --workshop build/edit chest .build/shared/original
+```
+
+On macOS or Windows, ask for a workshop build. Put `beyond` (Windows `beyond.exe`) and its matching `beyond.pack` in `build/`. Copy your `zeldadoi.port` into `build/original/`.
+
+```text
+# macOS
+build/beyond --additions build/beyond.pack --workshop build/edit chest build/original
+# Windows PowerShell
+.\build\beyond.exe --additions build/beyond.pack --workshop build/edit chest build/original
+```
+
+**2. Leave the game running.** Once `build/edit/chest.glb` appears, open a second terminal at the repository root. Adjust Blender’s path as needed.
+
+```text
+# Linux
+blender --factory-startup --disable-autoexec --python engine/tools/blender/workshop.py -- build/edit/chest.glb
+# macOS
+/Applications/Blender.app/Contents/MacOS/Blender --factory-startup --disable-autoexec --python engine/tools/blender/workshop.py -- build/edit/chest.glb
+# Windows PowerShell
+& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --factory-startup --disable-autoexec --python engine/tools/blender/workshop.py -- build/edit/chest.glb
+```
+
+For another model, change `chest` in both commands. The game keeps your edits in `build/edit/`.
+
+**3. Select `lid` in Object Mode.** Press **S**, **Z**, type **1.2** and press **Enter**. Click **Save to the game** at the top left of the 3D Viewport. The game checks every second. **← / →** turn the model. **F6** changes the camera, **F7** the detail and **F8** the hour.
+
+## What to keep
+
+- Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening. None of these models uses a separate `flame` or `grip` marker.
+- Edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
+- Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.
+- Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.
+
+[Discuss a new look first](../CONTRIBUTING.md#what-needs-a-word-before). Copy the edited GLB back into `game/models/` at its original path and commit it. Attach before and after pictures to the pull request. Keep the drawing and `.blend` private. No copies from other games, other people’s models or generated pictures.

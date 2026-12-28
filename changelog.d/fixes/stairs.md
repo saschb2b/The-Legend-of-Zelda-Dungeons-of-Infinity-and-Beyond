@@ -1,0 +1,1 @@
+- **The stairs inside of a room always let you up and down again.** If something threw you back and you fell into a pit, or you looked into your bag just then, they could stay closed as if there were a wall, and you stood in front of them.

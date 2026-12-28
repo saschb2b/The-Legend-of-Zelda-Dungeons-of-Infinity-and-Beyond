@@ -1,0 +1,1 @@
+- **The temple stands at the bottom of a lake, and now one sees it.** Over the walls rise tall arches of glass, and behind them are weed, small fish and the light from far above. In the dark rooms weed and silt press against the panes. Something large lives out in the lake.

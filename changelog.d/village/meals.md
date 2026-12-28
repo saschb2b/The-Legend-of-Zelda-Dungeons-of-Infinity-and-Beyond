@@ -1,0 +1,2 @@
+- **The food in Rebel Village looks good enough to eat.** Every house has its own meal in the kettle, in the pan and on the table, from the potter's porridge to the sausages of the pub. A few people have laid a place for themselves, and what is hot steams.
+- **The lady in the garden house bakes a cake every morning.** It gets smaller all day, and what is in it goes with the season.

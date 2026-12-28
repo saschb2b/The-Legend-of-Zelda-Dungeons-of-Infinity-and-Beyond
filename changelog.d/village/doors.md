@@ -1,0 +1,1 @@
+- **The doors of Rebel Village fill their frames when you look from behind Link.** The lintels follow the round tops of the doors, and the vine hangs clear of the doorway.

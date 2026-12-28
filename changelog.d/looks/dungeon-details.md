@@ -1,0 +1,1 @@
+- **Behind the hero, the flames over the pit sit in their brass bowls again.** The watching statue turns its eye, the rod stays in its charger and the smith’s tools hang on their board. Beside the tent, the logs lean together over cold ashes.

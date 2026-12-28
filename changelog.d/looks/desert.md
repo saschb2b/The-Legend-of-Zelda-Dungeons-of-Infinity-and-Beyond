@@ -1,0 +1,1 @@
+- **Something is under the sand in Lanmola’s Lair.** Morning light slips through gaps in the eastern wall. Watch the sand spill over the ledge, first at one end and then all the way across.

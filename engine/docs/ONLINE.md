@@ -1,0 +1,63 @@
+# Internet play
+
+The Together page asks *Play over the internet?* before the first invitation or search. No is selected first. The page names Epic Online Services, the network address and a random number for this device. It points to the terms in `licenses/EULA.txt` and on the game's website. The game remembers Yes under `[Together]` in `options.ini`.
+
+## Build
+
+A normal build needs no Epic files. To include internet play, unpack the Epic Online Services C SDK 1.19.2.1 outside the repository. Point CMake at the directory containing `Include` and `Bin`.
+
+```sh
+cmake -S engine -B build -G Ninja -DBEYOND_EOS="$SDK"
+cmake --build build --target beyond
+```
+
+Set `-DBEYOND_EOS=` to turn it off again. Only the net library sees the SDK headers. The executable starts even when the runtime library is missing. The menu uses `epic_compiled()` to show the internet choices in every SDK build. The first invitation or search checks the settings, loads the library and starts the service. Missing files are reported then.
+
+| Platform | Runtime library |
+| --- | --- |
+| Linux x86-64 | `libEOSSDK-Linux-Shipping.so` beside the program or in its `lib/` folder |
+| Windows x64 | `EOSSDK-Win64-Shipping.dll` beside the executable |
+| macOS | `Contents/Frameworks/libEOSSDK-Mac-Shipping.dylib` |
+
+In a mounted AppImage the game copies the library's pages into its own memory before starting Epic. Steam can then remove the mount while the game is still saving and leaving the lobby.
+
+On Windows the program loads the DLL by its full UTF-16 path. It first loads `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` and `MSVCP140.dll` by their full paths if they are beside it. Windows looks in its system directory for dependencies.
+
+For a package, supply `EOS_PRODUCT_ID`, `EOS_SANDBOX_ID`, `EOS_DEPLOYMENT_ID`, `EOS_CLIENT_ID` and `EOS_CLIENT_SECRET` in the environment when configuring CMake. If any is missing or empty, none go into the program. CMake generates a private header in the build folder. No settings file ships with the game. A player can extract the values from the binary, so use a player client with only the permissions for lobbies. Keep the settings, SDK and device store out of git and logs.
+
+Run `beyond --online` alone to check a package. It loads the library and looks up every function the game needs, then checks the built-in settings. It prints one line and exits with 0 for success or 1 for failure. It opens no window, does not initialize Epic and makes no network requests.
+
+For a local test, `--online FILE` replaces the built-in settings. Give each key one line with an equals sign and its value without quotes. This also works when the build has SDK support but no settings.
+
+## Who sees what
+
+Epic sees the network address, the device login and the product user ID it assigns. The SDK keeps a random identity on the device. No account is needed. The game uses no overlay, social presence or voice chat.
+
+The host opens a public lobby with two places. Its ID reserves the code of four things. The code is a public search attribute and the bucket gives the wire version. Other players using this service can find the lobby. A guest searches for the code and version, then tries without the version to explain a mismatch. Anyone who finds the code can knock. The code and the name are no proof of identity.
+
+The guest opens the Beyond socket. The host checks membership before accepting and replies to the guest’s greeting. They exchange short names there. The names are not public lobby attributes. A direct connection can reveal each player's network address to the other, even before the host answers. If a direct connection fails, Epic can relay the traffic. The SDK handles transport encryption.
+
+The host can refuse the guest. Only after Yes and its receipt does the host send the adventure. The guest receives the running game, including the host's game settings. Only the host owns the save. Packed state travels in reliable ordered pieces. Button packets may arrive out of order or go missing. Each carries recent button history too.
+
+## Lifetime
+
+Use one meeting for the life of the program. Step it every picture with time in seconds, even after leaving. The meeting and its wire share a single SDK tick for that time. A canceled operation may still finish. If it made a lobby or joined one, the meeting first destroys or leaves it. A new request waits for this cleanup. The guest cannot inherit the lobby when the host disappears.
+
+During play the session closes after ten seconds without packets. While a new copy of the game is arriving, and in its first two seconds of play, the wire allows up to thirty seconds of silence. A page that waits for shaders takes no steps, but it steps the meeting, so the line stays. Whoever waits for such a program reads the same as when the line is silent. After two minutes the other one counts as gone. The host can play on alone. The guest returns to the main menu. An earlier notice from the service that the other player has left can end the wait sooner.
+
+## Try it
+
+Build `test_net_epic` and put the runtime library in the same layout as for the game. With no arguments the test checks the offline path. For a live check, run the following in separate terminals. On Linux use a separate writable `HOME` and `XDG_DATA_HOME` for each process so they have different device IDs. The second command takes the four numbers printed by the first, separated by hyphens.
+
+```sh
+build/test_net_epic --online "$SETTINGS" invite
+build/test_net_epic --online "$SETTINGS" join "$CODE"
+```
+
+Set `BEYOND_TEST_ONLINE_RELAY=1` for both processes to test without a direct connection. Check that both report `Internet connection relayed`.
+
+Ctrl-C leaves the meeting. Each end sends 1,000 small packets at 60 per second and echoes the other end's packets. The guest also checks every byte of 768 KiB of reliable data. Times are seconds since that process started. The report gives missing and repeated packets, round trip times and the path in use. On Mac the test pumps the native run loop that SDL normally services with window events.
+
+Add `cut5` or `cut40` to both commands to withhold game packets for five or forty seconds after four seconds of play. The SDK keeps ticking. For a crash, give the survivor `gone` and kill the other process after the guest verifies the block. Use `refuse` on the host with `refused` on the guest to test No. A guest can also expect `no_game`, `other_version` or `full`. Either player can use `cancel` to go back during sign-in, or `no_connection` to test a machine without a network.
+
+To test a mounted AppImage offline, run the game with `--hidden` and `BEYOND_TEST_ONLINE_PAGES=1`. After the log says `Online pages ready.`, the test can end the mount process. On the way out the game touches every readable page of the library and logs `Online pages read.` on success.

@@ -1,0 +1,2 @@
+- **Whoever leaps keeps his shadow a moment longer.** In the light of a torch it slides out from under him as he goes up and fades, instead of being gone at once, and it comes back just as softly when he has landed.
+- **Arrows, boomerangs and bones have a mark of their own shape on the floor below them.** Until now all of them flew over a round spot.

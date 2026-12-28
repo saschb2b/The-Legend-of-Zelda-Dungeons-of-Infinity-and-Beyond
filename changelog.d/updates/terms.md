@@ -1,0 +1,1 @@
+- **Setup for Windows shows the terms of playing over the internet.** It does so once, and an update does not ask again. The same text is on the game's website.

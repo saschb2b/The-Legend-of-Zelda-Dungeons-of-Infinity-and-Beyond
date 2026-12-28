@@ -1,0 +1,1 @@
+- **Gold stays gold beside a flame.** In the qualities Low and Medium of the HD-2D view it turned green there.

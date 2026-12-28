@@ -1,0 +1,2 @@
+- **A call, an empty battery or a crash takes no adventure away any more.** The game writes down every floor as you reach it. If something ends it from outside, *Continue* leads you back to the beginning of that floor, with all that you had there. Whoever quits or dies gives it up as before, and Save Tents stay what they are.
+- **Closing the window asks first**, if a part of your adventure would be lost.

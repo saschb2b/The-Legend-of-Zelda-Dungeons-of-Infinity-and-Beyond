@@ -1,0 +1,1 @@
+- **The stone owl in the fortress folds its wings over its knees.** The wizard, the boar and the horned mask there have new carvings, too, and the watching statue flashes in the dark before it shoots.

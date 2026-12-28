@@ -1,0 +1,1 @@
+- **The drains in the walls of the sewers are open.** Behind a riveted grating of rusty iron it is black, where a wooden rack hung before the wall.

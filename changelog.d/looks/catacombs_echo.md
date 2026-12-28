@@ -1,0 +1,1 @@
+- **The catacombs answer.** What you do there comes back from high above, once and softly: the blade on stone, a pot that breaks, a bomb.

@@ -1,0 +1,1 @@
+- **Treasure chests have handles and a hinged catch.** The bands bend around five boards. Open the lid and the catch hangs from its edge above the blue lining.

@@ -1,0 +1,1 @@
+- **Blocks that a crystal switch raises are of one colour on all their sides.** In the HD-2D view one saw white and grey blotches on them from the left.

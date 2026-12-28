@@ -1,0 +1,1 @@
+- **Coals go on glowing.** When the fires of a room go out one after another, what they burnt on stays red for a moment and gets dark from its edge.

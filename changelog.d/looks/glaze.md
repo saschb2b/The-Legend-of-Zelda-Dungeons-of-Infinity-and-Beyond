@@ -1,0 +1,1 @@
+- **The light on a pot is soft around a small bright heart.** It looked like a white patch that somebody had stuck on it.

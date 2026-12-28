@@ -117,6 +117,8 @@ Who goes in when:
 
 With this all recordings are equal. They leave open whether a question about a single instance puts that one in, and whether sleeping ones go in or wait until they wake. We do what costs least.
 
+So what a floor is like hangs on everything that was in the tree before, also on what is long gone: the things of a new floor look for a free place, and which of two walls they hit first decides where they look next. Of 45,000 questions in rooms that were filled in the same way (`world_bodies`), 19,000 gave another order in a new tree than in one that had been full and empty again. A floor that is made once more after a new start of the program ([Saved at the stairs](MENUS.md#saved-at-the-stairs)) therefore gets the old tree: `NovaBodies_State` tells it with who waits, and `NovaBodies_PutBack` makes one like it. Whoever was in it and is not there any more, like a shopkeeper of the village, whom the game never takes away, keeps a place that no question finds.
+
 The game asks for collisions thousands of times in a step, mostly against walls. Keep the boxes ready, close together in memory, and look at the numbers before anything else.
 
 ## Paths, curves, sequences

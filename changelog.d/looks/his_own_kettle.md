@@ -1,0 +1,1 @@
+- **Link cooks at his tent.** A small kettle of soup hangs over the wood of every save tent. Once he lights the fire, the flames go up around it and it begins to steam.

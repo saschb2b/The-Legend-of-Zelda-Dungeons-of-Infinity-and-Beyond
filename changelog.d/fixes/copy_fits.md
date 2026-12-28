@@ -1,0 +1,1 @@
+- **What Options > About > Copy puts together fits into a report on GitHub now.** With two long logs it was too long, and GitHub refused it.

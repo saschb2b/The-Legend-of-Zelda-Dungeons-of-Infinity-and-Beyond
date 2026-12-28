@@ -11,10 +11,12 @@ Each folder is a library of its own in the build. A folder may only use those le
 | Folder | What it does | May use |
 | --- | --- | --- |
 | `core/` | Texts, numbers, random numbers, trigonometry, zlib, ZIP files, base64, PNG, checksums, reading bytes, log. No knowledge of the game | |
+| `language/` | The words of the game: reads a language's file, counts by its rule, says a text, and chooses the language ([TEXT.md](TEXT.md)) | core |
 | `data/` | The game file as plain structs: sprites, sounds, objects, rooms, code … Puts [our additions](ADDITIONS.md) into them | core |
 | `script/` | Values and their memory, what the scripts' C++ code calls, translation of the bytecode, the interpreter, errors, the table of functions | core, data |
 | `sound/` | Mixer, WAV and Ogg Vorbis | core |
 | `draw/` | OpenGL: textures, surfaces, shaders, batches. Then sprites, text, shapes and tiles on top of them | core, data |
+| `net/` | Invitations and the wire between two players | core, sdl, system (Linux AppImage with Epic) |
 | `system/` | SDL: window, input, sound device, files, clock, loading from the network, the program's own file, platform differences | core |
 | `world/` | Instances, lists, events, rooms, layers, cameras, collisions, sequences, and how a whole frame is put together (`picture.h`) | core, data, script, draw |
 | `view/` | The HD-2D view: rooms as models, scenery, lamps, shadows, the lens ([VIEW.md](VIEW.md)) | core, data, script, draw, world |
@@ -68,7 +70,7 @@ The game names 439 functions, the test scripts some more. `functions.json` in th
 - C++17, `namespace beyond`. No exceptions, no RTTI, no iostreams, no `std::function` in code that runs in every step. The standard containers are fine.
 - Files stay under about 600 lines and hold one subject. Headers say in a comment what a caller must know, with units and who owns what. Code comments say why, not what.
 - Names are plain English words, written out: `picture_count`, not `picCnt`. Types `LikeThis`, functions and variables `like_this`, constants `kLikeThis`.
-- Warnings are errors: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` for GCC and Clang. The code must build with GCC 10, Clang 14, MinGW and Emscripten, for 32 and 64 bits.
+- Warnings are errors: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` for GCC and Clang. The code must build with GCC 10, Clang 14, Apple's Clang, MinGW and Emscripten, for 32 and 64 bits.
 - Every number of the game file is little-endian and may be unaligned. Read it through `core`.
 - Nothing is written that is not needed yet. No abstract base classes with one implementation.
 

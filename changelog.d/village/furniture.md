@@ -1,0 +1,10 @@
+- **The village beds have a softer pillow and a folded blanket.** Books and glazed pots sit on deep shelves, the wardrobe has panelled doors, and the kettle hangs above the fire.
+- **The green stone hearth has a soot-darkened recess and an iron rail.** A short hook holds the kettle above the logs. Iron hoops bind the worn red staves of the village barrels.
+- **The low bed has a soft rose pillow and a curly sheepskin.** Beside it, four brown jugs with rose handles stand between two candle stubs. The wardrobe has a wooden panel behind the arch of its doors.
+- **The two blue cupboard doors catch the light from the window.** A black iron pan rests on a cream and olive brick range. The window glints on the curved sides of the jugs. The wool on the low bed curls over the edge in one piece.
+- **The smith hangs his tools on an iron rack.** His hammer rests beside the forge and the blue water of the quenching tub. The shops have counters with recessed wooden panels and the larder holds glass jars of preserves.
+- **The cook has a stew on the olive brick stove.** The fire rises around the hanging kettle, the green stones have narrow joints, and the blue glass doors share a softer window reflection.
+- **The village pub takes less work to light on Low.** The lamps share one reflection on a dull surface, and the walls skip the light and wear of paths outside.
+- **The library has deep shelves of leather bindings and rolled maps.** A ribbon marks a page in the great orange book on the oak table. In the pub the keg has a tap, the mugs have open mouths and the bottles catch a streak of amber light.
+- **The library shelves have honey-coloured frames and pale inset tops.** Cream, wine and brown books stand up to the shelf above. The publican serves red stew beside the green hearth with its toothed lintel.
+- **Billy’s chests have finger holds cut into each drawer.** The farmer’s cabinet stands on four splayed feet. Bark wraps around the stump tables, and the round stools have bevelled staves.

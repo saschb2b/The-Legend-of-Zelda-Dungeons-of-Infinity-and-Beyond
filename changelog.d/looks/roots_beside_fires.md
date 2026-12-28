@@ -1,0 +1,1 @@
+- **Roots keep away from fire.** Where a bowl burns before a curtain of roots in the sewers or in the ruins, they have grown around it, and a strip of the wall is free.

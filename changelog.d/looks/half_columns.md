@@ -1,0 +1,1 @@
+- **The half columns on the walls carry them.** On eleven floors they ended below the ledge like tins with a lid, and on four of them three dark dots on top looked at you like a face. Now they reach up to the ledge, and it runs around their heads.
