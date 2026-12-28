@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 
+#include "core/line_words.h"
 #include "core/text.h"
 #include "language/keys.h"
 #include "library/engine.h"
@@ -225,7 +226,17 @@ Value beyond_plain(Call& call) {
     return plain;
 }
 
+// Undefined where the ordinary split at spaces suffices.
+Value beyond_line_words(Call& call) {
+    const auto words = line_words(call.text(0));
+    if (words.empty()) return {};
+    const Ref<Array> parts = call.memory().make_array();
+    for (const auto word : words) parts->values.push_back(word);
+    return parts;
+}
+
 const Function said_functions[] = {
+    {"beyond_line_words", 1, 1, beyond_line_words},
     {"Say", 1, kAnyNumber, say_one},
     {"SayAll", 1, kAnyNumber, say_all},
     {"beyond_pick", 2, kAnyNumber, beyond_pick},
