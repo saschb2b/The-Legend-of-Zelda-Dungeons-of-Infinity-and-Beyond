@@ -16,7 +16,7 @@ struct HouseRoom {
         bool herbs = false;
     };
     // What hangs on a wall (house_things.h)
-    enum Kind : uint8_t { kNothing, kCloak, kSocks, kWeaving, kBoard, kKinds };
+    enum Kind : uint8_t { kNothing, kCloak, kSocks, kWeaving, kBoard, kMugs, kKinds };
     // Where one stands before it, in pixels of the room, and on which side the wall is: what counts along that wall is the middle of the thing.
     struct Thing {
         Kind kind = kNothing;

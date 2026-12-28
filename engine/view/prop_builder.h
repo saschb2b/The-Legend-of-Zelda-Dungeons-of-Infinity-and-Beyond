@@ -43,7 +43,14 @@ public:
         double trunk = 0;  // the middle of a tree, for Props::grown
         int hung = -1;     // and the number of what hangs on a wall and may swing, for Props::hung
         bool stays = false;  // a low fixture in use right at his feet
+        bool is_part = false;  // of a body that is built of several ones (wholes.h), however few faces it has
+        bool hangs = false;    // on the wall of a house, where furniture may touch it. That makes way without it.
     };
+    static Order on_house_wall(int row) {
+        Order order{Props::kHungUpper, row};
+        order.hangs = true;
+        return order;
+    }
     // How a face looks: its normal, its light from above, what it is made of and which half of the canvas has its picture.
     struct Look {
         double across = 0, down = 0, light = 1;
