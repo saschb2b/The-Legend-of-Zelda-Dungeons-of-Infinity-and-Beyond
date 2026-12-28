@@ -347,13 +347,14 @@ class GameTests(unittest.TestCase):
             (root / 'text').mkdir()
             (root / 'touch').mkdir()
             language = po.File(header='Language: ja\nX-In-The-Game: no\n', entries=[po.Entry('play.glass.bag', 'Bag', texts=['バッグ'])])
+            language.entries.append(po.Entry('village.grave.stupid', 'Arrow', texts=['A1\n→']))
             po.write(language, root / 'text/ja.po')
             files = letter_pages.pages(root)
             self.assertEqual(files['letters/names/signs'].decode(), '日本語')
-            self.assertEqual(set(files['letters/ja/signs'].decode()), set('バッグ'))
-            self.assertEqual(len(files['letters/ja/pixels']), 3 * 800)
-            self.assertEqual(len(files['letters/ja/heading']), 3 * 1600)
-            self.assertEqual(len(files['letters/ja/world']), 3 * 1600)
+            self.assertEqual(set(files['letters/ja/signs'].decode()), set('バッグ→'))
+            self.assertEqual(len(files['letters/ja/pixels']), 4 * 800)
+            self.assertEqual(len(files['letters/ja/heading']), 4 * 1600)
+            self.assertEqual(len(files['letters/ja/world']), 4 * 1600)
             self.assertIn('グ 900'.encode(), files['touch/ja/glass'])
 
     def test_the_glass_has_all_capitals(self):

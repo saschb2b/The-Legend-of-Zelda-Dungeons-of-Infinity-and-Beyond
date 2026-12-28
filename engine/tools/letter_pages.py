@@ -17,7 +17,10 @@ ROW = PIXELS + 2 * SMOOTH
 
 
 def signs(language):
-    return {c for entry in language.entries if not entry.key.startswith('site.') for text in entry.texts for c in text if ord(c) >= 0x3000}
+    # A sign may be outside the ranges for Japanese writing, as the arrow on a grave is.
+    from measure import base_widths
+    used = {c for entry in language.entries if not entry.key.startswith('site.') for text in entry.texts for c in text}
+    return used - base_widths('sNovaLetters').keys() - {'\n'}
 
 
 def save(code, rows):

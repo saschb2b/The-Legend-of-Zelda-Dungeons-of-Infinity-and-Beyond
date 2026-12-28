@@ -10,7 +10,7 @@ MESSAGE_FONT, MESSAGE_WIDTH = 'sFont_Blue', 186  # the box of the game: Dialogue
 
 
 @lru_cache(maxsize=None)
-def widths(font):
+def base_widths(font):
     found, here = {}, False
     for line in (Path(__file__).resolve().parent / 'letter_widths.txt').read_text(encoding='utf-8').splitlines():
         if line.startswith('font '):
@@ -21,6 +21,12 @@ def widths(font):
     found[FIRM_SPACE] = found[' ']
     found[NARROW_SPACE] = -(-found[' '] // 2)
     found[SOFT_HYPHEN] = 0
+    return found
+
+
+@lru_cache(maxsize=None)
+def widths(font):
+    found = base_widths(font).copy()
     smooth = font in ('sNovaSerif', 'sNovaSans')
     advance = 50 if smooth else 12 if font == 'sNovaLetters' else 13 if font == 'sFont_Small' else 14
     for code in letter_pages.NAMES:
