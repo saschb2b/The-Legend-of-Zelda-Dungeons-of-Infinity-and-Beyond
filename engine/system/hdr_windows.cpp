@@ -126,7 +126,7 @@ struct HdrWindows::Parts {
     int width = 0, height = 0;          // of the window
     bool is_drawn = false;              // there is a picture for it
     int shown = 0;
-    double spent = 0;                   // seconds, on giving pictures from one to the other
+    double taken = 0, returned = 0, given = 0;  // seconds: until OpenGL has the picture, until Direct3D has it again, and until Windows has it
 
     ~Parts() {
         shut();
@@ -145,7 +145,7 @@ struct HdrWindows::Parts {
         if (inside) DestroyWindow(std::exchange(inside, nullptr));
         unheard = shown = 0;
         is_drawn = false;
-        spent = 0;
+        taken = returned = given = 0;
     }
 
     bool fail(const char* what, unsigned long number = 0) {
@@ -345,8 +345,9 @@ struct HdrWindows::Parts {
                                 : news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_COMPOSED ? "Windows puts them together with other windows"
                                 : news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_OVERLAY  ? "the display takes them as they are"
                                                                                                   : "Windows has another way for them";
-        log_line("HDR: of %u pictures the display has shown number %u, and %s. OpenGL gives one to Direct3D in %.2f ms", last, news.PresentCount, how,
-                 spent / shown * 1000);
+        const auto each = [this](double seconds) { return seconds / shown * 1000; };
+        log_line("HDR: of %u pictures the display has shown number %u, and %s. OpenGL waits %.2f ms for one and gives it back in %.2f, Windows takes it in %.2f", last,
+                 news.PresentCount, how, each(taken), each(returned), each(given));
     }
 };
 
@@ -396,7 +397,7 @@ uint32_t HdrWindows::begin() {
     if (!is_open()) return 0;
     const double begun = Stopwatch::now();
     const bool good = finish(parts_->follow_window() && parts_->take());
-    parts_->spent += Stopwatch::now() - begun;
+    parts_->taken += Stopwatch::now() - begun;
     return good ? parts_->texture : 0;
 }
 
@@ -406,10 +407,12 @@ bool HdrWindows::show() {
     Parts& parts = *parts_;
     const bool is_first = parts.shown == 0;
     if (!finish(parts.give_back())) return false;
+    const double back = Stopwatch::now();
+    parts.returned += back - begun;
     parts.is_drawn = true;
     if (is_first) ShowWindow(parts.inside, SW_SHOWNA);
     if (!finish(parts.give())) return false;
-    parts.spent += Stopwatch::now() - begun;
+    parts.given += Stopwatch::now() - back;
     // If the game has all of the display, OpenGL's driver may bring its pictures there past Windows. With one more it notices that something lies over it.
     if (is_first) SDL_GL_SwapWindow(parts.games);
     parts.wait();

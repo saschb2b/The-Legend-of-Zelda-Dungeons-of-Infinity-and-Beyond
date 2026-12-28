@@ -519,6 +519,7 @@ void check_way() {
     expect(false, HdrChoice::kPossible, "the player wants no HDR again");
     choice.wanted = true;
     expect(true, HdrChoice::kShownOnPhone, "the player wants it");
+    check(!choice.needs_context, "and whoever switches it on once more needs no other context");
 
     // A phone can be busy, so it is tried three times.
     for (int i = 0; i < 3; i++) {

@@ -80,7 +80,8 @@ What was measured on a Radeon RX 7900 XTX (driver 26.11.2, Windows 11) decides t
 
 - **Only an ordinary OpenGL can do it.** In an OpenGL ES the driver has the functions, but nothing can be drawn into such a texture. So the game asks for OpenGL ES as before and has an ordinary one only while the player wants HDR *and* the display has it (`Window::make_context`). Nothing changes for all others. Whoever switches it on sees "Loading", while everything is made again as after a [lost context](PICTURE.md). That needs copies of all pictures, so the game keeps them if a display with HDR is there at its start and HDR is off. Everything but the display can be [tried on Linux](PICTURE.md#a-lost-context). If the player switches the display to HDR while the game runs and did not choose HDR before, the row in the options is there from the next start on.
 - **A window takes its pictures from one of the two only.** Direct3D is refused in a window that OpenGL has shown pictures in, therefore the one inside. When it goes, one sees the game's window again.
-- **One shared texture for the whole run, as large as the display.** The driver never gives back the memory of one ([a known fault](https://github.com/GPUOpen-Drivers/AMD-Gfx-Drivers/issues/114)): twelve sizes of a window had taken 272 MB for good. Now a new size, HDR switched off and on, and another display cost nothing.
+- **One shared texture for the whole run, as large as the display.** The driver never gives back the memory of one ([a known fault](https://github.com/GPUOpen-Drivers/AMD-Gfx-Drivers/issues/114)): twelve sizes of a window had taken 272 MB for good. Now a new size, HDR switched off and on, and another display cost nothing: 274 MB after the first time that the way was open, 274 MB after the twelfth.
+- **One context more for the whole run.** The driver keeps 60 to 95 MB for each context that has shared something. The game needs a new one the first time that HDR is switched on, and stays in it from then on, whatever the player or the display does.
 - **Only DXGI's colour space says that a display shows HDR.** An older function of Windows says it of one with "wide colours" and 8 bits, too, and that has no light above white.
 
 What else can happen:
@@ -91,7 +92,7 @@ What else can happen:
 - A laptop with two chips: Direct3D takes the one that OpenGL draws with, or nothing can be shared.
 - **If anything is missing or fails, the game goes on in the window as without HDR**, and `log.txt` says why. Its first line about HDR stands there on every PC: whether a display has it switched on, and whether the driver can do this.
 
-**Trying it without looking.** `test_system_hdr_windows` does all of it in a window that nobody sees, on a PC with a real driver: other sizes, 700 pictures one after the other, each compared with what was drawn, the way opened twelve times, HDR switched off and on, every display asked. Built with `-mwindows` it writes `hdr-test.txt` beside itself. Machines for tests have no such driver, and Wine has none either. There it only says so.
+**Trying it without looking.** `test_system_hdr_windows` does all of it in a window that nobody sees, on a PC with a real driver: other sizes, 700 pictures one after the other, each compared with what was drawn, the way opened twelve times, HDR switched off and on, every display asked. On the Radeon its 325 checks are right, and the pictures come at the display's own 165 a second. Built with `-mwindows` it writes `hdr-test.txt` beside itself. Machines for tests have no such driver, and Wine has none either. There it only says so.
 
 ## Phones and tablets
 
