@@ -28,28 +28,32 @@ def leaves(t, start, end, back, home):
     return soft(min(max((t - start) / (end - start), 0), 1)) - soft(min(max((t - back) / (home - back), 0), 1))
 
 
-# Her weight on the other leg: hips over that, the shoulders against them, the free knee comes in
-SHIFTED = dict(REST, hips=(1.0, .1, -.75), below=(-8, -3, 12), above=(6, -6, -11), head=(-3, -13, 9), feet=((2.0, .5, 0), (-2.7, -1.7, 0)), toes=((.62, -1, 0), (-.50, -1, 0)), knees=((.35, -1, 0), (-.15, -1, 0)), wind=(-1.2, 1.5, .7))
+# Her weight on the other leg, and both hands at her tool: she looks after her things
+CARES = dict(REST, hips=(.85, .1, -.18), below=(-4, -2, 9), above=(8, -2, -8), head=(8, -11, 9), feet=((1.2, .35, 0), (-1.55, -1.0, 0)), toes=((.25, -1, 0), (-.50, -1, 0)), knees=((.12, -1, 0), (-.30, -1, 0)), wind=(-1.2, 1.5, .7),
+             right=((1.6, -3.2, 9.0), (.7, -.6, .35), (.1, -.9, .3), (-1, .2, -.3)), fingers={-1: .55})
 
 
 def idle(t):
-    """She breathes six times, changes the leg that she stands on, looks round once, and settles again. Nobody stands still for ten seconds."""
+    """She breathes six times, changes the leg that she stands on, lays both hands on her tool and looks it over, looks round once, and settles again. Nobody stands still for ten seconds."""
     b, late = math.sin(two * t * 6), math.sin(two * t * 6 - .9)
     there = leaves(t, .30, .37, .78, .86)
-    p = mix(REST, SHIFTED, there)
+    p = mix(REST, CARES, there)
     x, y, z = p['hips']
     step, home = bump(t, .295, .365), bump(t, .775, .85)  # the foot that is free lifts and is set down elsewhere, and the hips dip between the two
-    p['hips'] = (x, y, z - .05 + .10 * b - .45 * (step + home))
+    p['hips'] = (x, y, z - .05 + .07 * b - .30 * (step + home))
     (lx, ly, lz), (rx, ry, rz) = p['feet']
     p['feet'] = (lx, ly, lz + .75 * step), (rx, ry, rz + .75 * home)
-    looks = leaves(t, .50, .55, .64, .70)
-    p['above'] = (p['above'][0] - 6 * looks, p['above'][1] - 3.2 * b, p['above'][2])
-    p['head'] = (p['head'][0] - 20 * looks, p['head'][1] + 2.0 * late, p['head'][2] + 3 * looks)
-    at, *how = p['right']
-    p['right'] = ((at[0] - .15 * b + .5 * there, at[1] + .2 * there, at[2] + .42 * b + .15 * there), *how)
-    p['shrug'] = {-1: (6.5 * b - .6, 3.4 * b), 1: (5.4 * b - .4, 2.6 * b)}
+    checks, looks = leaves(t, .36, .42, .50, .55), leaves(t, .55, .60, .68, .74)
+    p['above'] = (p['above'][0] - 6 * looks, p['above'][1] - 3.2 * b + 3 * checks, p['above'][2])
+    p['head'] = (p['head'][0] + 4 * checks - 24 * looks, p['head'][1] + 2.0 * late + 14 * checks, p['head'][2] + 3 * looks)
+    # Her fist leaves the hip, goes round her belly and not through it, and comes back
+    at = leaves(t, .31, .39, .77, .85)
+    (here, *ways), (tool, *others) = taper.on_hip(p), CARES['right']
+    out = vec(.0, -1.5, .1) * 4 * at * (1 - at) + vec(0, .06 * b, .10 * b) * at + vec(.35, -.10, .12) * checks * math.sin(two * t * 9)
+    p['right'] = (tuple(np.asarray(mix(tuple(here), tool, at)) + out), *mix(tuple(map(tuple, ways)), tuple(others), at))
+    p['shrug'] = {-1: (5.0 * b - .6, 2.6 * b), 1: (5.4 * b - .4, 2.6 * b)}
     p['wind'] = tuple(w * .16 + q for w, q in zip(p['wind'], (.9 * (step - home), .25 + .25 * late, .1 * late)))
-    p['wick'] = (1.4 * (step - home) - 1.6 * bump(t, .52, .66), .3 * late, .2 * late)
+    p['wick'] = (1.4 * (step - home) - 1.6 * bump(t, .56, .70), .3 * late, .2 * late)
     return p
 
 
@@ -490,7 +494,7 @@ def yawns(t):
 
 
 # Well? A fist on her hip, all her weight on one leg, and the toes of the other boot say what she thinks of waiting.
-WAITS = dict(SHIFTED, hips=(1.7, .3, -1.0), below=(-16, -5, 18), above=(-4, -11, -15), head=(8, -15, 14), feet=((1.9, .7, 0), (-3.5, -4.1, 0)), toes=((.62, -1, 0), (-.55, -1, 0)), knees=((.35, -1, 0), (-.25, -1, .1)), shrug={-1: (8, -12), 1: (0, 0)}, fingers={-1: .72}, loose=dict(right=0.0, left=0.0),
+WAITS = dict(CARES, hips=(1.7, .3, -1.0), below=(-16, -5, 18), above=(-4, -11, -15), head=(8, -15, 14), feet=((1.9, .7, 0), (-3.5, -4.1, 0)), toes=((.62, -1, 0), (-.55, -1, 0)), knees=((.35, -1, 0), (-.25, -1, .1)), shrug={-1: (8, -12), 1: (0, 0)}, fingers={-1: .72}, loose=dict(right=0.0, left=0.0),
              right=palm(-1, (-3.3, -.7, 10.6), (1, .2, .1), (.45, -.8, -.4), (-1, .25, .25)))
 SIGHS = dict(WAITS, hips=(1.2, .1, -.5), above=(2, -15, -10), head=(-10, -10, -10), shrug={-1: (13, -4), 1: (11, -2)})
 SINKS = dict(REST, hips=(-.6, .1, -1.1), above=(-8, 1, 9), head=(6, -9, -6), shrug={-1: (-8, 6), 1: (-7, 4)})

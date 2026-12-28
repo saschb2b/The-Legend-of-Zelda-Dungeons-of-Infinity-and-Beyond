@@ -205,6 +205,8 @@ def hero_pose(hero, p):
         p['sheath'] = mouth, along, back
     mouth, along, back = (np.asarray(v, float) for v in p['sheath'])
     p['sheath'] = mouth, unit(off_floor(mouth, mouth + unit(along) * SHEATH, 1.0) - mouth), unit(back)
+    if p['right'] == 'waist':
+        p['right'] = hero.on_hip(p)
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (.6, 1, -.9))
     if p['left'] == 'sheath':

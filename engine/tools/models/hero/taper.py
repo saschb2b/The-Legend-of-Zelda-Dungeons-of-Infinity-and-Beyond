@@ -29,14 +29,17 @@ MATTERS = {
     'mirror': (188, 158, 116, 0.6), 'glow': (244, 186, 98, 0.5), 'solder': (128, 98, 72), 'soot': (92, 74, 66), 'recess': (56, 38, 38),
     'flame': (255, 226, 120, 0, 1), 'glass': (255, 176, 66, 0, 1), 'pouch': (124, 82, 52), 'shirt': (238, 228, 206), 'shirt2': (248, 240, 222), 'linen': (206, 192, 166)}
 
-STANDS = dict(hips=(-1.0, .1, -.70), below=(14, -3, -14), above=(-12, -7, 13), head=(8, -13, -8), feet=((2.6, -2.1, 0), (-2.2, .9, 0)), toes=((.50, -1, 0), (-.62, -1, 0)), knees=((.45, -1, 0), (-.35, -1, 0)),
+# How she stands is who she is: upright on one straight leg, the feet close together, one hand on her tool and a fist on her hip, her head a little to one side as if she looked something over. Bent knees belong
+# to danger (`wary`).
+STANDS = dict(hips=(-1.05, .1, -.16), below=(8, -2, -12), above=(-9, -9, 11), head=(10, -11, -10), feet=((1.75, -1.25, 0), (-1.15, .35, 0)), toes=((.62, -1, 0), (-.22, -1, 0)), knees=((.40, -1, 0), (-.10, -1, 0)),
               wind=(1.6, 1.7, .9), plait=((.4, 3.0, 14.4), (-.6, 4.4, 11.8), (-1.2, 4.6, 8.8), (-1.0, 5.4, 6.2), (-2.6, 6.8, 4.6), (-4.2, 8.0, 5.0)), shield=(.66, -.74, .12), locks=(0, 0, 0),
               shrug={-1: (0, 0), 1: (0, 0)}, loose=dict(right=.7, left=0.0))
+FIST = (-2.25, -.37, 14.97), (.78, -.61, .16), (-.68, .20, -.71), (-.64, .19, .74)  # on her hip, as the body has it: where, what it would hold, its back, its elbow
 OPENS, CLOSED, SKIRT = .50, 1.75, 3.7  # her tunic: how wide its neckline goes for each unit of height, how far above the belt it begins, and how long it is in front
 HANGS = (3.0, -.75, 15.25), (.20, .78, -.59), (-.86, -.2, -.44)  # her sheath: its mouth as the body has it, where it goes, and where the back of the blade looks
 POSES = {
-    # Nothing in her hands: how the game shows her nearly always. One hand lies on the grip
-    'rest': dict(STANDS, right=((-5.0, -.6, 6.75), (.10, -1, -.10), (-.24, .02, -1), (-1, .9, -.1)), left='grip', knife='hip', fingers={-1: .42}),
+    # Nothing in her hands: how the game shows her nearly always
+    'rest': dict(STANDS, right='waist', left='grip', knife='hip', fingers={-1: .75}),
     # The blade held out while she walks on
     'stand': dict(STANDS, right=((-5.8, -2.6, 7.15), (-.66, -.56, -.35), (-.35, .1, -1), (-1, .8, -.1)), left=((4.9, .5, 7.2), (.1, -1, -.1), (.24, .02, -1), (1, .9, -.1)), back=(0, 0, 1), knife='hand', fingers={1: .42}),
     # The blow, which is also how she draws: the other hand pulls the sheath back
@@ -460,6 +463,13 @@ def sheath_of(p):
     return w.wear(vec(*mouth)), hips @ unit(vec(*way)), hips @ unit(vec(*back))
 
 
+def on_hip(p):
+    """Her fist there, wherever her hips are."""
+    held = {side_: ((side__ * 5, 0, 8), (0, -1, 0), (0, 0, -1), (side__, 1, 0)) for side_, side__ in (('right', -1), ('left', 1))}
+    w = Person(dict(p, **held), BUILD)
+    return w.wear(vec(*FIST[0])), *(w.ways(15.0) @ unit(vec(*way)) for way in FIST[1:])
+
+
 def build(pose='rest'):
     """`pose`: one of POSES, with '+s0' to '+s3' for the shield she has earned."""
     pose, *more = pose.split('+')
@@ -468,6 +478,8 @@ def build(pose='rest'):
     mouth, along, spine_way = sheath_of(p)
     if pose == 'swing':  # pulled out of the way, so that it is seen beside the hat and not above it. It lies as the blade has left it: broad side up, the back behind
         along, spine_way = unit(vec(.74, .56, -.37)), unit(vec(-.56, .74, 0))
+    if p['right'] == 'waist':
+        p['right'] = on_hip(p)
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (1, .75, -.35))
     if p['left'] == 'sheath':
