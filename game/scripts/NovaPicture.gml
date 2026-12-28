@@ -92,7 +92,14 @@ function NovaPicture_Draw() {
     var whole = NovaHD_On();
     gpu_set_blendenable(!whole);
     gpu_set_colorwriteenable(true, true, true, !whole);
+    // In hot rooms the air shimmers: every place is taken from a little further left. Where that would lie beside the room, in the dark, it stands still
+    if (whole && HeatDo) {
+        shader_set(shd_mosaic);
+        shader_set_uniform_f(uMosaic_Size, HeatIndex);
+        shader_set_uniform_f(uMosaic_First, 289 / 1600);
+    }
     draw_surface_part(application_surface, 288, 0, 1024, 896, 0, 0);
+    if (whole && HeatDo) shader_reset();
     gpu_set_colorwriteenable(true, true, true, true);
     gpu_set_blendenable(true);
     if (status && !modal && !layout.docked && !NovaHD_On() && own > 0) NovaPicture_DrawPanels(layout);
