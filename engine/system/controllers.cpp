@@ -232,7 +232,6 @@ void Controllers::set_touch(bool there, const TouchControls::Held& held) {
         make(slot, "Touch");
         slot.touched = true;
     }
-    if (!slot.touched) return;
     if (!there) {
         slot.touched = false;
         stop_pulse();
