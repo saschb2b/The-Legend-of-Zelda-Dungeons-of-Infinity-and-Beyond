@@ -10,6 +10,12 @@
     image.addEventListener('load', done, {once: true});
     image.addEventListener('error', failed, {once: true});
   });
+  // A drawing is unpacked beside the page, which would halt for an image.
+  const unpacked = src => fetch(src).then(file => file.blob()).then(file => createImageBitmap(file)).catch(async () => {
+    const image = Object.assign(new Image(), {src});
+    await loaded(image);
+    return image;
+  });
   // Whoever wants no movement sees the finished pictures, and still sees the old ones while holding them.
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -190,6 +196,8 @@ void main() {
     return {wide, high, when};
   }
 
+  const UNKNOWN = {wide: 1, high: 1, when: new Float32Array([0.5])};  // as long as our picture is not there
+
   const lit = new Set();
   function go(now) {
     for (const scene of lit) if (!scene.step(now)) lit.delete(scene);
@@ -219,19 +227,17 @@ void main() {
 
     async load() {
       const {name, link} = this;
-      this.old ??= Object.assign(new Image(), {src: `media/world/${name}-old.webp`});
-      if (link.dataset.stands) this.under ??= Object.assign(new Image(), {src: `media/world/${name}-under.webp`});
-      await Promise.all([this.old, this.under].filter(Boolean).map(loaded));
+      this.drawings ??= Promise.all([unpacked(`media/world/${name}-old.webp`), link.dataset.stands && unpacked(`media/world/${name}-under.webp`)]);
+      [this.old, this.under] = await this.drawings;
       if (!this.awake) this.rest();
     }
 
     /** The old drawing, as it was */
     rest() {
-      if (!this.old?.naturalWidth) return;
+      if (!this.old) return;
       this.fit();
       if (canLight()) return this.draw();
-      const {width, height} = this.canvas, {naturalWidth, naturalHeight} = this.old, view = Math.min(width, height * 4 / 3);
-      const wide = view * naturalWidth / 256, high = view * 3 / 4 * naturalHeight / 224;
+      const {width, height} = this.canvas, view = Math.min(width, height * 4 / 3), wide = view * this.old.width / 256, high = view * 3 / 4 * this.old.height / 224;
       this.pen.fillStyle = '#040b10';
       this.pen.fillRect(0, 0, width, height);
       this.pen.imageSmoothingEnabled = false;
@@ -247,14 +253,14 @@ void main() {
       const {part, clock, link, shape, old, under} = this, [kind, ...numbers] = link.dataset.lies.split(' '), values = numbers.map(Number);
       if (!this.textures) {
         const drawing = light.drawing(old);
-        this.textures = [drawing, light.times(this.wakes ?? {wide: 1, high: 1, when: new Float32Array([0.5])}), under ? light.drawing(under) : drawing];
+        this.textures = [drawing, light.times(this.wakes ?? UNKNOWN), under ? light.drawing(under) : drawing];
       }
       const flickers = 0.05 * Math.sin(clock * 13) * Math.sin(clock * 7.3) * (1 - part) * Math.min(1, part * 4), lean = soft(within(part / 0.55, 0, 1));
       const lies = kind === 'behind' ? behind(lean, shape, values) : tilted(lean, shape, [Number(kind), ...values]);
       const stands = link.dataset.stands?.split(' ').map(Number) ?? [0, 0, 0, 0];
       light.draw(this.pen, this.textures, {
         time: clock, warm: [0, 2, 4].map(at => parseInt(link.dataset.light.slice(at, at + 2), 16) / 255), front: between(-0.42, 1.12, between(part, soft(part), 0.6)) + flickers,
-        size: [old.naturalWidth, old.naturalHeight], lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
+        size: [old.width, old.height], lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
       });
     }
 
@@ -267,8 +273,8 @@ void main() {
       await this.look();
       if (this.ended) return;
       this.box.classList.add('awake');
-      if (!canLight() || !this.old.naturalWidth) return this.finish();
-      this.forget();  // that did not know our picture yet
+      if (!canLight() || !this.old) return this.finish();
+      if (this.textures) light.drop(this.textures.splice(1, 1, light.times(this.wakes ?? UNKNOWN)));
       this.fit();
       this.draw();
       this.start();
@@ -310,7 +316,7 @@ void main() {
       this.held = on;
       await this.load().catch(() => {});
       await this.look();
-      if (this.held !== on || this.ended || !this.old.naturalWidth) return;
+      if (this.held !== on || this.ended || !this.old) return;
       if (!canLight()) return on ? this.rest() : this.finish();
       this.fit();
       this.start();
