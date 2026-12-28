@@ -354,6 +354,7 @@ bool HdView::begin_view() {
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
     // Start in the hall below, one row at a time, so that the clouds are there at the first sight of the roof.
     if (rooms_.floor() == 12 || rooms_.floor() == 13) horizon_.clouds().prepare(graphics_);
+    scene_.prepare_roof(staging_.to_roof() >= 0, from_behind_);
     const Stage& stage = staging_.stage();
     scene_.draw_plants_for(lighting_.rains());
     game_view_ = scene_.camera;
