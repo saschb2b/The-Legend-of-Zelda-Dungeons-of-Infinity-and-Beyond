@@ -522,7 +522,7 @@ def main():
         path = Path(sys.argv[2])
         code = path.stem
         wanted = letter_pages.signs(po.read(path)) | set(letter_pages.NAMES[code])
-        source = HERE / f'letters_{code}.png'
+        source = PICTURES / f'letters_{code}.png'
         old = letter_pages.drawings(code) if source.exists() else {}
         letter_pages.save(code, {**old, **make_rows(code, wanted - old.keys())})
         return

@@ -169,6 +169,8 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
+            if name in {f'pictures/letters_{code}.png' for code in letter_pages.NAMES}:
+                continue  # source of the sheets chosen below for each language
             if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.model', '.glb') and name not in self.files:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 

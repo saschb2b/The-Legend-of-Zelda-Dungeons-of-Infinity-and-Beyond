@@ -10,7 +10,7 @@ from pathlib import Path
 
 import po
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[2] / 'game/pictures'
 NAMES = {'ja': '日本語'}
 PIXELS, SMOOTH = 20 * 20 * 2, 40 * 40
 ROW = PIXELS + 2 * SMOOTH
