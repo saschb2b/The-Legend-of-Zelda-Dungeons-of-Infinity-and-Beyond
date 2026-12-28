@@ -261,6 +261,9 @@ void try_keys_and_pointer(TestEngine& test) {
     test.call("NovaTap_Give", {x, y});
     check_value(test.call("NovaTap_Catch", {x + 1, y, 100, 100}), -1, "NovaTap_Catch: nobody has come there");
     check_value(test.call("NovaTap_Catch", {x - 50, y, 100, 1}), 0, "NovaTap_Catch says which pointer it is, also of one that was given back");
+    const Value picture = test.call("NovaTap_Picture");
+    test.input.pointers.end_picture();
+    check_value(test.call("NovaTap_Picture"), picture.real() + 1, "NovaTap_Picture counts them");
     check_value(test.call("NovaTouch_Finger"), 132, "NovaTouch_Finger is as large on a screen as a finger needs it");
     test.input.add_fingers({});
     test.input.begin_step(2);

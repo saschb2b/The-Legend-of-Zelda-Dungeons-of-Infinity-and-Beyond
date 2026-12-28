@@ -67,13 +67,15 @@ void check_lines() {
 
     report.view = "What the view does.";
     report.start = "How it began.";
+    report.window = "What the window makes of colours.";
     const std::vector<std::string> lines = report.lines();
-    check(lines.size() == 6, "six lines: " + std::to_string(lines.size()));
-    if (lines.size() != 6) return;
+    check(lines.size() == 7, "seven lines: " + std::to_string(lines.size()));
+    if (lines.size() != 7) return;
     check_same(lines[0], "2.4.0, Android 14, Retroid Pocket Flip 2, Adreno 650", "the first line");
     check_same(lines[3], "How it began.", "a sentence");
-    check_same(lines[4], "The forest: 50 pictures a second in its slowest 10 seconds, the slowest took 20 ms, seen for 30 seconds", "a place");
-    check_same(lines[5], "Floor 1, Hyrule Castle: 60 pictures a second in its slowest 10 seconds, the slowest took 17 ms, the first 17 ms, seen for 3 minutes",
+    check_same(lines[4], "What the window makes of colours.", "another sentence");
+    check_same(lines[5], "The forest: 50 pictures a second in its slowest 10 seconds, the slowest took 20 ms, seen for 30 seconds", "a place");
+    check_same(lines[6], "Floor 1, Hyrule Castle: 60 pictures a second in its slowest 10 seconds, the slowest took 17 ms, the first 17 ms, seen for 3 minutes",
                "another one");
     see("Floor 2, Castle Basement", 1, 0.1);
     check_same(describe(*pace.latest()), "Floor 2, Castle Basement: 10 pictures a second, the slowest took 100 ms (elsewhere 100), the first 100 ms (elsewhere 100), "

@@ -15,7 +15,7 @@
 //   NovaList_Begin(list)                                   it holds something else now
 
 function NovaList_New() {
-    return {at: 0, shown: 0, total: 0, most: 0, time: -1000, ease: 0.7, y: 0, height: 0, from: -1, high: 0, tapped: false, hears: false, x: 0, width: 0,
+    return {at: 0, shown: 0, total: 0, most: 0, time: -3000, picture: 0, ease: 0.7, y: 0, height: 0, from: -1, high: 0, tapped: false, hears: false, x: 0, width: 0,
         pointer: -1, pulled: false, slides: false, leaves: false, still: false, start: 0, finger_x: 0, finger_y: 0, speed: 0};
 }
 
@@ -28,15 +28,15 @@ function NovaList_RowHeight(count, height) {
     return finger > 0 && cut < least * 1.12 ? cut : least;
 }
 
-function NovaList_Begin(list) { list.time = -1000; }
+function NovaList_Begin(list) { list.time = -3000; }
 
 function NovaList_Return(list) { if (list.from < list.at || list.from + list.high > list.at + list.height) list.from = -1; }
 
 // `above` and `below` are how much beside the chosen row should be seen, too, when a button leads there. What a finger chooses stays where it is
 function NovaList_Move(list, x, y, width, height, total, from, high, above = high, below = high) {
     var passed = current_time - list.time;
-    var comes = passed > 250; // or it was not drawn for a while
-    list.time = current_time;
+    var comes = NovaTap_WasAway(list, 250); // or it is new
+    NovaTap_Mark(list);
     list.x = x;
     list.y = y;
     list.width = width;

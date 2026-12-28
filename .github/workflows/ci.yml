@@ -4,12 +4,15 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
+env:
+  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units and one compiler
 jobs:
   unit:
     runs-on: ubuntu-24.04
@@ -51,21 +54,39 @@ jobs:
           fetch-depth: 2 # the first parent of a merge is what it is merged into
       - id: engine
         run: |
-          git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml || echo changed=true >> "$GITHUB_OUTPUT"
+          [ "$DRAFT $COMPILER" = 'true clang++' ] || git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml ':!engine/docs' ||
+            echo changed=true >> "$GITHUB_OUTPUT"
+        env:
+          COMPILER: ${{ matrix.compiler }}
+      # What main has compiled already is taken from there, so a small change is not a build of everything
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.engine.outputs.changed
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.compiler }}-
       - name: Build
         if: steps.engine.outputs.changed || (github.event_name == 'pull_request' && matrix.compiler == 'g++')
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
-          cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER"
+          sudo apt-get install -y --no-install-recommends ccache ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
+          cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER" -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ccache --zero-stats
           if [ "$FULL" = true ]; then
             cmake --build .build/engine
           else
             cmake --build .build/engine --target test_library_online
           fi
+          ccache --show-stats
         env:
           FULL: ${{ steps.engine.outputs.changed }}
           COMPILER: ${{ matrix.compiler }}
+          CCACHE_MAXSIZE: 600M
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.engine.outputs.changed && github.ref == 'refs/heads/main'
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
       - name: Run the tests that need no game
         if: steps.engine.outputs.changed
         run: python3 engine/tools/small_tests.py .build/engine
@@ -92,7 +113,8 @@ jobs:
             version=${GITHUB_REF_NAME#v}
             grep -qF -e "## $version (" -e "## [$version](" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
             echo "number=$version" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/actions .github/workflows/ci.yml; then
+          elif [ "$DRAFT" != true ] && ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/actions .github/workflows/ci.yml \
+              ':!engine/docs' ':!tests/platforms/test_site.py' ':!tests/platforms/website.mjs'; then # those are for the website, which has no package
             echo number=0.0.0 >> "$GITHUB_OUTPUT"
           fi
         env:
@@ -357,9 +379,10 @@ jobs:
           retention-days: 7
 
   # The one check main's ruleset requires, so an armed pull request waits for all of these jobs. It always runs, because GitHub counts
-  # a skipped check as passed. Here only jobs are skipped for which there is nothing to do.
+  # a skipped check as passed. Here only jobs are skipped for which there is nothing to do. In a draft it has another name: what is marked
+  # as ready would otherwise merge with the quick checks alone.
   gate:
-    name: CI gate
+    name: ${{ github.event.pull_request.draft && 'Quick checks' || 'CI gate' }}
     if: always()
     needs: [unit, engine, version, packages, start]
     runs-on: ubuntu-24.04

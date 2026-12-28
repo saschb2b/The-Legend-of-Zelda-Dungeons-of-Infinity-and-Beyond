@@ -435,7 +435,7 @@ def parser():
         shaders={**yes, 'help': 'a line for every canvas and shader'}, before={**yes, 'help': 'and how much of it the changes of this checkout have added'}, base=since)
     add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, like test_core. Those that are small tests run, too'}))
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
-    add('fresh', fresh, 'What the common branch (`git config beyond.common`) has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',
+    add('fresh', fresh, 'What the newest main on GitHub has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',
         ('what', {'nargs': '?', 'default': '', 'choices': ['', 'merge', 'stamp']}))
     add('clean', clean, 'What earlier work has left that a command makes again: old scenes, programs before a change, checkouts whose work is in origin/main and in which nothing else lies.\n'
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})

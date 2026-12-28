@@ -112,6 +112,7 @@ Nobody has all the handhelds, phones and computers on which this runs. So the pr
 
 ```
 Graphics: Qualcomm, Adreno (TM) 650, OpenGL ES 3.2 V@0502.0, shaders in GLSL ES 1.00, window of 1920 x 1080 pixels, density 2.63, display with 60 Hz
+The window is linear.
 The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
 Shaders: 0 of 69 were kept from the last start, 4.3 seconds of waiting
 Step 260, the HD-2D view: Low quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 3.4 milliseconds for a picture. Chosen: Medium, automatic, at most 4 pixels for one of the game
@@ -122,9 +123,12 @@ After a minute of play:
   1920x1080, Medium, automatic, 58 a second, slowest 34 ms, 60 Hz display
   the HD-2D view: Medium quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 9.1 milliseconds for a picture
   The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
+  The window is linear.
   Title: 60 pictures a second in its slowest 10 seconds, the slowest took 35 ms, the first 212 ms (steps 160: Create of oMenu 122; drawing 45), seen for 14 seconds
   Floor 1, Hyrule Castle: 51 pictures a second in its slowest 10 seconds, the slowest took 58 ms (drawing 52: late shader window 49), the first 410 ms (steps 376: End Step of oLink 375), seen for 66 seconds
 ```
+
+The window is linear if it keeps the numbers of the shaders. Otherwise it is sRGB, and the line says whether [the bending of all colours](SYSTEM.md#platforms) could be switched off. On Windows it also has what became of a grey: `The window is sRGB, and that is switched off. A grey of 105 was 172 in it and is 105 now.` If it says that a grey of 105 is 172 in it, the player sees everything too bright.
 
 Each controller that comes or goes has a line of its own: its name, maker and product, its type for SDL, where the order of its buttons comes from (SDL's list, the system, one of SDL's own drivers, the list of a handheld or a guess), and [what stands on it](SYSTEM.md#controllers). So has what the system lists with them though it is none. Numbers of a single device are left out:
 

@@ -546,7 +546,7 @@ void App::show() {
     if (!drawn && is_saved) play_.draw_last();
     if (tells_texts) play_.tell_texts(steps_ - 1);
     shows_ = static_cast<double>(steps_) - 1 + (play_.glides() ? part.much : 1);
-    if (drawn) input_.pointers.forget_tap();
+    if (drawn) input_.pointers.end_picture();
     if (drawn) draw_touch();
     if (drawn && opening_.covers()) {
         screen_.begin();

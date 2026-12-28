@@ -1,10 +1,11 @@
-"""Is this checkout on the newest state of those who work on the game together? What is judged or shown on an older one is wrong from the start.
+"""Is this checkout on the newest main? What is judged or shown on an older one is wrong from the start.
 
-  fresh            what the common branch has that is missing here, since when, and in which files both sides have written
+  fresh            what main has that is missing here, since when, and in which files both sides have written
   fresh merge      brings it in. What git cannot join stays open in those files, for whoever works here to solve
   fresh stamp      one line for below a picture: which commit made it, and whether that was the newest state
 
-The common branch is that of `git config beyond.common`. A branch can follow another one: `git config branch.NAME.follows look-next`."""
+It is main as it is on GitHub, fetched if there is a network. `git config beyond.common NAME` names another state for a while, for one branch it is
+`git config branch.NAME.follows NAME`."""
 import subprocess
 import time
 
@@ -13,9 +14,9 @@ from shared import ROOT, Problem, git
 
 def common(branch):
     """The name and the commit of what this branch follows."""
-    name = branch and git('config', f'branch.{branch}.follows') or git('config', 'beyond.common')
-    if not name:
-        raise Problem('Nobody has named a common branch here. `git config beyond.common NAME` does it for all checkouts.')
+    name = branch and git('config', f'branch.{branch}.follows') or git('config', 'beyond.common') or 'origin/main'
+    if name.startswith('origin/'):
+        git('fetch', '--quiet', 'origin', name.removeprefix('origin/'))  # without a network it is what was here last
     commit = git('rev-parse', '--verify', '--quiet', f'{name}^{{commit}}')
     if not commit:
         raise Problem(f'git knows no {name}.')
