@@ -44,7 +44,7 @@ Buttons, rows and hints have little space, so look for the shorter word first. `
 - **Say no more than the English does.** The game wants to be discovered. Where the English only hints, you only hint.
 - **Things have the names that the series gives them** in your language, if it has any. The page of a thing in [Zelda Wiki](https://zeldawiki.wiki) has them in a table at its end.
 - **Where the English is nothing but `{text}`,** somebody is quoted whose words we do not publish. Write something of your own there, as odd as its note says.
-- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md). Read it before you change something there, and begin one for a new language.
+- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md), [Japanese](../game/text/ja.md) (in progress). Read it before you change something there, and begin one for a new language.
 - The screens of the old machines, the names of the drinks and of people, and the logo stay as they are.
 
 The game has all letters of the Latin alphabet with their accents, from Portuguese to Polish and Turkish. Another alphabet needs letters first: open an issue, and we draw them.
