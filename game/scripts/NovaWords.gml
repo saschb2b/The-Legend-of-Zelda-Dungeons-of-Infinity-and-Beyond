@@ -35,7 +35,7 @@ function NovaWords_Wrap(words, width, size, room) {
         var line = "", past = first, sentence = first, thought = "";
         while (past < array_length(words)) {
             var word = words[past];
-            if (past == first && first > 0 && string_char_at(word, 1) == " ") word = string_delete(word, 1, 1);
+            if (past == first && first > 0 && string_pos(string_char_at(word, 1), " 　") > 0) word = string_delete(word, 1, 1);
             var longer = line + (message ? NovaWords_Plain(word) : word);
             if (past > first && (message ? string_width(longer) >= width : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size) > width)) break;
             line = longer;
@@ -82,7 +82,7 @@ function NovaWords_EndsSentence(text) {
     return string_pos(string_char_at(text, last), ".!?…。！？") > 0;
 }
 
-function NovaWords_Letters(text) { return string_length(string_replace_all(text, " ", "")); }
+function NovaWords_Letters(text) { return string_length(string_replace_all(string_replace_all(text, " ", ""), "　", "")); }
 
 // What the author has written for somebody, a sentence in each line. A "?" in front of one makes a question of it, to which one can say yes or no
 function NovaWords_Authors(text) {
@@ -108,7 +108,7 @@ function NovaWords_Mark(lines, text) {
             repeat (length) array_push(kinds, array_length(buttons) + 1);
             i += string_length(mark) + 1;
         } else if (sign == "{" || sign == "}") out = sign == "{" ? 1 : 0;
-        else if (string_pos(sign, " \n|^") == 0) array_push(kinds, out);
+        else if (string_pos(sign, " 　\n|^") == 0) array_push(kinds, out);
     }
     var marked = [], letter = 0, last = 0, waits = "";
     for (var i = 0; i < array_length(lines); i++) {
@@ -117,7 +117,7 @@ function NovaWords_Mark(lines, text) {
         out = 0;
         for (var j = 1; j <= string_length(lines[i]); j++) {
             var sign = string_char_at(lines[i], j);
-            if (sign == " ") {
+            if (sign == " " || sign == "　") {
                 spaces += sign;
                 continue;
             }

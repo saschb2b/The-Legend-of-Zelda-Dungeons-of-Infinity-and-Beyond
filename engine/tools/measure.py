@@ -1,7 +1,10 @@
 """How wide a text is in the letters of the game, and how the game breaks its lines. For tools that ask whether something fits."""
 import re
+
 from functools import lru_cache
 from pathlib import Path
+
+import letter_pages
 
 FIRM_SPACE, NARROW_SPACE, SOFT_HYPHEN = '\u00a0', '\u202f', '\u00ad'
 MESSAGE_FONT, MESSAGE_WIDTH = 'sFont_Blue', 186  # the box of the game: DialogueBoxW - 14
@@ -19,6 +22,11 @@ def widths(font):
     found[FIRM_SPACE] = found[' ']
     found[NARROW_SPACE] = -(-found[' '] // 2)
     found[SOFT_HYPHEN] = 0
+    smooth = font in ('sNovaSerif', 'sNovaSans')
+    advance = 50 if smooth else 12 if font == 'sNovaLetters' else 13 if font == 'sFont_Small' else 14
+    for code in letter_pages.NAMES:
+        found.update(dict.fromkeys(letter_pages.drawings(code), advance))
+    found['　'] = 17 if smooth else 6
     return found
 
 
@@ -74,7 +82,7 @@ def split(sentence, font, room):
         for word in line_words(sentence):
             if line and width(line + word, font) >= room:
                 lines.append(line)
-                line = word.removeprefix(' ')
+                line = word.removeprefix(' ').removeprefix('　')
             else:
                 line += word
         return lines + [line]
@@ -115,7 +123,7 @@ def break_lines(text, font=MESSAGE_FONT, room=MESSAGE_WIDTH, left=3):
         rest[left - 1] = rest[left - 1][:sentence_end(rest[left - 1])]
         for line in rest[:left]:
             lines.append(line)
-            text = text[len(line):].removeprefix(' ')
+            text = text[len(line):].removeprefix(' ').removeprefix('　')
         left = 3
 
 

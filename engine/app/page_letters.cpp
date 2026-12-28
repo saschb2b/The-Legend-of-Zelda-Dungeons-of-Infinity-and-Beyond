@@ -28,7 +28,7 @@ std::string read_shader(const Archive& pack, const std::string& name, bool verte
     return std::string(vertex ? kBeforeVertexShader : kBeforeFragmentShader).append(text.begin(), text.end());
 }
 
-bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& error) {
+bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& error, const std::string& language) {
     const std::string name = "pictures/sNovaLetters.png";
     const ArchiveEntry *const entry = pack.find(name), *const list = pack.find(LetterSheet::kFile);
     std::vector<uint8_t> file, signs;
@@ -53,6 +53,18 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
         int width = 0;
         while (width < kCell && pixels.rgba[at + 4 * static_cast<size_t>(width)] != 0) width++;
         letters_.push_back({sheet.letters[static_cast<size_t>(cell)], cell, width});
+    }
+    if (!language.empty() && pack.find("letters/" + language + "/pixels")) {
+        LetterPages extra;
+        extra.read(pack, language, true);
+        const int cells = count + static_cast<int>(extra.signs.size());
+        picture_.height = pixels.height = (cells + columns_ - 1) / columns_ * kCell;
+        pixels.rgba.resize(static_cast<size_t>(pixels.height * pixels.width * 4));
+        for (size_t i = 0; i < extra.signs.size(); i++) {
+            const int cell = count + static_cast<int>(i);
+            extra.paint(pixels, cell % columns_ * kCell, cell / columns_ * kCell, i, "sNovaLetters");
+            letters_.push_back({extra.signs[i], cell, (extra.signs[i] == 0x3000 ? 6 : 12) + kOverlap});
+        }
     }
     std::stable_sort(letters_.begin(), letters_.end(), [](const Letter& a, const Letter& b) { return a.character < b.character; });
     vertex_ = read_shader(pack, "shd_NovaLetters", true);
@@ -95,7 +107,7 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
         if (!line.empty() && width(line) + width(word) > most) {
             lines.push_back(line);
             line.clear();
-            if (word.front() == ' ') word.remove_prefix(1);
+            word.remove_prefix(line_space(word));
         }
         line += word;
     }

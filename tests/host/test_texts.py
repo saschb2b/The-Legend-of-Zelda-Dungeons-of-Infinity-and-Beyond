@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / 'engine/tools'))
 
 import additions  # noqa: E402
+import letter_pages  # noqa: E402
 import measure  # noqa: E402
 import po  # noqa: E402
 import seen_texts  # noqa: E402
@@ -265,6 +266,10 @@ class WidthTests(unittest.TestCase):
         self.assertEqual(text_space.filled('赤い*石*を{@action}で', {'play.action_button': ['ボタン']}), '赤い{石}を{ボタン}で')
         self.assertEqual(list(measure.line_words('キーをギュッと')), ['キー', 'を', 'ギュッ', 'と'])
         self.assertEqual(measure.split('a  b', 'sNovaLetters', 100), ['a  b'])
+        self.assertEqual(measure.width('　', 'sNovaLetters'), 6)
+        self.assertEqual(measure.width('　', 'sNovaSans'), 17)
+        self.assertEqual(text_space.lines('何？　村だ！', 36), ['何？', '村だ！'])
+        self.assertEqual(text_space.lines('何？　村だ！', 66), ['何？　村だ！'])
         # Ten pixels for each sign, including those that do not have a drawing yet.
         with patch.object(measure, 'width', lambda text, font: 10 * len(text)):
             self.assertEqual(text_space.lines('行く。「行こう！」', 30), ['行く。', '「行こ', 'う！」'])
@@ -297,6 +302,35 @@ class GameTests(unittest.TestCase):
 
     def test_english_has_space_everywhere(self):
         self.assertEqual(text_space.too_long({entry.key: entry.english for entry in po.english(translations.TEXT / 'en')}), [])
+
+    def test_the_drawings_of_each_catalogue(self):
+        for code, name in letter_pages.NAMES.items():
+            path = translations.TEXT / f'{code}.po'
+            rows = letter_pages.drawings(code)
+            signs = letter_pages.signs(po.read(path)) if path.exists() else set(rows)
+            for c in sorted(signs | set(name)):
+                self.assertIn(c, rows)
+                if c == '　':
+                    continue
+                ink = rows[c][:400]
+                self.assertTrue(any(ink), c)
+                self.assertTrue(any(ink[20 * y + x] for y in range(4, 16) for x in range(3, 15)), c)
+                self.assertGreater(max(rows[c][800:2400]), 127, c)
+                self.assertGreater(max(rows[c][2400:]), 127, c)
+
+    def test_only_the_needed_letters_are_packed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'text').mkdir()
+            language = po.File(header='Language: ja\nX-In-The-Game: no\n', entries=[po.Entry('play.glass.bag', 'Bag', texts=['バッグ'])])
+            po.write(language, root / 'text/ja.po')
+            files = letter_pages.pages(root)
+            self.assertEqual(files['letters/names/signs'].decode(), '日本語')
+            self.assertEqual(set(files['letters/ja/signs'].decode()), set('バッグ'))
+            self.assertEqual(len(files['letters/ja/pixels']), 3 * 800)
+            self.assertEqual(len(files['letters/ja/heading']), 3 * 1600)
+            self.assertEqual(len(files['letters/ja/world']), 3 * 1600)
+            self.assertIn('グ 900'.encode(), files['letters/ja/glass'])
 
     def test_the_glass_has_all_capitals(self):
         there = {line.split(' ')[0] for line in (ROOT / 'game/touch/letters.txt').read_text(encoding='utf-8').splitlines()}

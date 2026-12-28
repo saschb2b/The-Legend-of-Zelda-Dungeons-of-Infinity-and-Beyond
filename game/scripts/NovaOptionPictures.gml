@@ -304,8 +304,16 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "item_messages":
             NovaOptions_DrawThing(sItem_Hookshot, 0, px, py, 2.2);
             if (value) {
-                NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
-                NovaUI_Text(px, y + 10, Say("options.item_messages.sample"), 0.8, NovaCream, 0.5);
+                var sample = Say("options.item_messages.sample");
+                if (beyond_line_words(sample) != undefined) {
+                    var lines = NovaUI_Lines(sample, 86, 0.8);
+                    var top = y + 8 - (array_length(lines) - 1) * 12;
+                    NovaUI_Glass(NovaGlass.Tag, px - 47, top, 94, y + 28 - top);
+                    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, top + 2 + i * 12, lines[i], 0.8, NovaCream, 0.5);
+                } else {
+                    NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
+                    NovaUI_Text(px, y + 10, sample, 0.8, NovaCream, 0.5);
+                }
             }
             break;
         case "skip_title":

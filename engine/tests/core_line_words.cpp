@@ -13,5 +13,7 @@ int main() {
     check(line_words("村の{the @action}で 開く") == Parts{"村", "の", "{the @action}で", " 開", "く"}, "a button and a real space");
     check(line_words("A村") == Parts{"A", "村"}, "only the last sign");
     check(line_words("門앞𠀀") == Parts{"門", "앞", "𠀀"}, "Hangul and supplementary Han");
+    check(line_words("何？　村だ！") == Parts{"何？", "　村", "だ！"}, "a Japanese space travels with the following sign");
+    check(line_space("　村") == 3 && line_space(" 村") == 1 && line_space("村") == 0, "bytes dropped at a break");
     return result();
 }

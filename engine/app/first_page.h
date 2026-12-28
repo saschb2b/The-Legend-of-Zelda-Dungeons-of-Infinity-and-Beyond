@@ -27,7 +27,7 @@ public:
     // Needs the window's OpenGL context, and the framebuffer that stands for the window has to be bound. The bytes of the pack have to
     // stay until stop(). False with a reason if something is wrong with them or with OpenGL.
     // `can_lose_context`: renew() may follow.
-    bool start(Bytes pack, std::string& error, bool can_lose_context = false);
+    bool start(Bytes pack, std::string& error, bool can_lose_context = false, const std::string& language = {});
     void stop();
     bool started() const { return started_; }
     // With a new context in place of one that was lost
@@ -67,6 +67,7 @@ private:
 
     bool started_ = false, has_text_ = false;  // the second: whether letters and shaders are there
     Archive archive_;
+    std::string language_;
     Graphics graphics_;
     Picture scene_, title_;
     int light_ = 0;                            // a texture: white, softer and softer from its middle

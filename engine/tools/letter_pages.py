@@ -42,6 +42,24 @@ def drawings(code):
     return {c: raw[i + 1:i + 1 + ROW] for c, i in zip(order, range(0, len(raw), ROW + 1))}
 
 
+def glass(language, rows):
+    """The last empty cells of touch/controls.png, in the same hand as greetings above a head."""
+    used = sorted({c for entry in language.entries if entry.key.startswith('play.glass.') for text in entry.texts for c in text if c in rows})
+    if len(used) > 44:
+        raise ValueError('The touch labels no longer fit in the last row of controls.png')
+    result = bytearray()
+    for c in used:
+        field = rows[c][-SMOOTH:]
+        result.extend(c.encode() + b' 900\n')
+        # The 70 by 74 field has its baseline at 53. Half that size on the glass.
+        for y in range(40):
+            for x in range(32):
+                u, v = round((x + 1.5) * 40 / 35), round((y - 1) * 40 / 37)
+                sample = field[40 * v + u] if 0 <= v < 40 else 0
+                result.append(max(0, min(255, 128 + (sample - 128) * 7)))
+    return result
+
+
 def pages(folder):
     files = {}
     for code, name in NAMES.items():
@@ -53,6 +71,8 @@ def pages(folder):
         if missing:
             from letters import make_rows
             rows = {**rows, **make_rows(code, missing)}
+        if language and (labels := glass(language, rows)):
+            files[f'letters/{code}/glass'] = labels
         for part, letters in [('names', name), (code, ''.join(sorted(wanted)))]:
             if not letters:
                 continue

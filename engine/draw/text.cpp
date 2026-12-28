@@ -210,7 +210,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         if (most >= 0 && line.width + advance > most && gap > line.begin) {
             line.end = gap;
             line.width = gap_width;
-            at = gap + (text[gap] == ' ' ? 1 : 0);
+            at = gap + line_space(text.substr(gap));
             next(at);
             continue;
         }

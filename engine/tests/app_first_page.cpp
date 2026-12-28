@@ -90,7 +90,7 @@ int draw(char** arguments, int count) {
                       sscanf(arguments[3], "%d:%d:%d:%d", &left, &top, &right, &bottom) == 4 && read_file(arguments[0], pack) &&
                       window.open(settings, error) && screen.start(window, error);
     const double begin = now();
-    if (!good || !page.start({pack.data(), pack.size()}, error)) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
+    if (!good || !page.start({pack.data(), pack.size()}, error, false, count > 9 ? arguments[9] : "")) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
     const double started = now();
     const std::string how = count > 8 ? arguments[8] : "";
     const FirstStart::Page text = {arguments[6], arguments[7], atof(arguments[4]), how == "stands"};

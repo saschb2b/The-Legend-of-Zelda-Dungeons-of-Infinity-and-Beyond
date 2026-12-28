@@ -18,12 +18,18 @@ constexpr LineRule kLineRules[] = {
     {'o', "", U"（「『【〈《"},
     {'c', "iopmws", U"、。，．・：；？！ー）」』】〉》々ゝゞヽヾぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿ゙゚"},
     {'p', "iopmws", U"がをはにへとのもでやかねよぞさな"},
+    {'s', "", U" 　"},
     {'i', "iopmws", U"　-ヿ㐀-鿿가-힣豈-﫿𠀀-𲎯"},  // punctuation, kana, Han and Hangul
     {'m', "iomws", U"{"},
-    {'s', "", U" "},
+
     {'f', "", U"\u00a0\u202f"},
     {'w', "iops", U""},  // Latin letters and numbers, including full-width digits
 };
+
+inline size_t line_space(std::string_view word) {
+    if (word.substr(0, 3) == "　") return 3;
+    return !word.empty() && word.front() == ' ' ? 1 : 0;
+}
 
 // Empty for text that only breaks at spaces. Otherwise each part starts at a possible line break and includes
 // its leading space, if any. The parts refer to the caller's text. Pass a single paragraph.

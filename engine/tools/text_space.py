@@ -125,7 +125,9 @@ def lacking(said):
     for key, forms in said.items():
         spaces = spaces_of(key)
         for form in forms if spaces else ():
-            if missing := lacks(filled(form, said), spaces):
+            # NovaOptions_DrawOnStage gives an unspaced example two lines at 0.8 scale.
+            room = [Space(107, 2, False)] if key == 'options.item_messages.sample' and measure.without_spaces(form) else spaces
+            if missing := lacks(filled(form, said), room):
                 yield [key], form, missing
     for place in places():
         if place.between == INSIDE:
