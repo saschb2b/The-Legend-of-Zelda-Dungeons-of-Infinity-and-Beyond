@@ -20,6 +20,7 @@ constexpr float kFloor = static_cast<float>(kLowerFloor);
 // All that stands on the lower floor of a room, in one row
 struct Scenery {
     std::vector<Corner> of[Props::kKinds];
+    std::vector<KerbBoard> timbers;
 
     // Upright from one place to another
     void side(float x, float y, float to_x, float to_y, float low, float high, uint8_t flags = 0) {
@@ -58,6 +59,7 @@ struct Scenery {
     Footing footing(bool upper) const {
         Props props;
         props.rows = 1;
+        props.kerb_boards = timbers;
         for (const std::vector<Corner>& corners : of) {
             for (int group = 0; group < Props::kGroups; group++) {
                 props.starts.push_back(static_cast<uint32_t>(props.corners.size() / 4));
@@ -101,6 +103,20 @@ void test_low() {
     check_same(static_cast<int>(footing.standing.size()), 1, "nothing else stands there");
 }
 
+// The timbers of a kerb are as low as slabs, and the ground lies against them all the same.
+void test_timbers() {
+    Scenery scenery;
+    KerbBoard board;
+    board.from = 8, board.until = 54, board.beside = 20, board.lower = true;
+    scenery.timbers.push_back(board);
+    const Rectangle place = board.place(0, 0);
+    scenery.top(place, KerbBoard::kHigh);
+    const Footing footing = scenery.footing(false);
+    check(footing.timbers.size() == 1 && footing.lying.empty(), "one lies along a wall, and is no slab");
+    check(footing.standing.size() == 4 && stands_at(footing, place.left, place.bottom, place.right, place.bottom), "the ground knows of all its sides");
+    check(scenery.footing(true).timbers.empty(), "there is none on the upper floor");
+}
+
 void test_soft() {
     Scenery scenery;
     scenery.side(10, 10, 30, 10, 0, 12, kLies);
@@ -124,6 +140,7 @@ void test_plants() {
 int main() {
     test_bodies();
     test_low();
+    test_timbers();
     test_soft();
     test_plants();
     return result();

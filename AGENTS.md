@@ -40,14 +40,14 @@ GitHub then merges it as soon as `CI gate` passes, and deletes the branch. No co
 - Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits until publication is authorized. That of the [pre-releases of 3.0](docs/TESTING.md#pre-releases) is.
 - **One topic, one branch, one pull request, from the first commit on.** Branch `AREA/topic` from `origin/main`, push, and open it as a draft at once. The list of requests says what is worked on, what waits and [what is stuck](docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge).
 - **Nothing lives only on a PC.** Push after every step. No common branch beside `main`, neither for several agents (skill `parts`) nor for a release. Close what nobody wants, with a reason.
-- It stays a draft while work remains: armed, it merges on its first green run.
+- **Whoever opens it brings it in.** A draft only while work remains, then ready and armed in the same step. A red check is yours until it has merged.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Every description has the one shape of [docs/PULL-REQUESTS.md](docs/PULL-REQUESTS.md), with pictures from the branch `pr-media`. The skill `pr-description` writes and checks it.
 - What a player notices gets an entry of its own in [changelog.d/](changelog.d/README.md), never in `CHANGELOG.md`.
-- A later push keeps it armed and waits for new checks. Fix a failed check on the branch.
+- A later push keeps it armed and waits for new checks.
 - Bring in `main` for a conflict and before the last proof: `python3 tools/beyond.py fresh merge`. Never rebase or force-push.
 - Merging puts nothing on the website. A release does, by hand.
-- Watch the pull request until it merges, then delete the local branch. If the merge breaks `main`, fix it forward at once.
+- After the merge delete the local branch. If it breaks `main`, fix it forward at once.
 
 **In a fork** [CONTRIBUTING.md](CONTRIBUTING.md) comes first: it says what needs a word before. Open the pull request and stop there, only we arm it. Requests of others: skill `review-pr`.
 

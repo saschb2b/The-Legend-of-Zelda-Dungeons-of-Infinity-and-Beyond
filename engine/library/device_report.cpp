@@ -37,7 +37,7 @@ std::vector<std::vector<std::string>> DeviceReport::parts() const {
     std::vector<std::vector<std::string>> lines = {
         {version, device.system, device.name, short_name_of_chip(chip), controller},
         {size_of(width, height) + (has_buttons ? " of " + size_of(whole_width, whole_height) : ""), looks, speed,
-         refreshes > 0 ? whole(refreshes) + " Hz display" : ""},
+         refreshes > 0 ? whole(refreshes) + " Hz display" : "", limit > 0 ? "limit " + std::to_string(limit) : ""},
     };
     for (std::vector<std::string>& line : lines) {
         for (size_t i = line.size(); i-- > 0;) {
@@ -72,6 +72,7 @@ DeviceReport report_of(const Engine& engine) {
     report.whole_height = window.whole_height();
     report.looks = engine.hd_view.looks();
     if (!engine.options.counted()) report.refreshes = engine.clock.refresh_rate();  // a test does not live by the clock
+    report.limit = window.limit;
     report.view = engine.hd_view.report();
     report.start = about.start;
     report.window = window.curve().describe();
@@ -85,7 +86,7 @@ std::string describe(const Pace::Place& place) {
     const std::string first = place.begin > 0 ? ", the first " + milliseconds(place.begin) + because(place.why_begin) : "";
     const bool is_long = place.seconds >= 90;
     const std::string time = whole(is_long ? place.seconds / 60 : place.seconds);
-    return place.name + ": " + speed_of(place.lowest()) + " pictures a second" + when + ", the slowest took " + milliseconds(place.slowest) + because(place.why_slowest) + first +
+    return place.name + ": " + speed_of(place.lowest()) + " pictures a second" + when + (place.is_limited ? " with a frame limit" : "") + ", the slowest took " + milliseconds(place.slowest) + because(place.why_slowest) + first +
            ", seen for " + time + (is_long ? " minute" : " second") + (time == "1" ? "" : "s");
 }
 

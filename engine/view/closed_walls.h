@@ -35,8 +35,6 @@ public:
     static void open_gates(const StoreySite& site, const UpperStorey::Run& run, size_t first, std::vector<Corner>& to);
     // A face of a cliff that wall_faces.h has built, without what stands in the way of who goes through one of these doors
     static void open_cliffs(const Walls& walls, const std::vector<Door>& doors, const Corner* quad, std::vector<Corner>& to);
-    // Takes away what of the quads of a wall in the north lies between two places along it and two heights (wall_niches.h).
-    static void cut_out(std::vector<Corner>& quads, double from, double to, double low, double high);
 
 private:
     using Run = WallCourses::Run;
@@ -49,7 +47,7 @@ private:
     static std::vector<Opening> openings_of(const Walls& walls, const std::vector<Door>& doors);
     bool is_solid(int column, int row) const;
     bool has_face(Way way, int line, int at) const;
-    bool has_storey(const Run& run) const;  // of the building (upper_storey.h). A wall in the south has none, and one that juts into the room neither.
+    bool has_storey(const Run& run) const;  // of the building (upper_storey.h). A wall that juts into the room has none, and one in the south only in a house.
     int thickness(Way way, int line, int at) const;
     void find(Way way);
     void add_run(const Run& run, CellGrid::Storey storey, std::vector<Corner>& to) const;

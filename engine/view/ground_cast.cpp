@@ -71,7 +71,7 @@ float GroundCast::roll(const Stone& stone, int which) const {
 
 GroundCast::Making GroundCast::begin(int part) const {
     const Part& one = parts[static_cast<size_t>(part)];
-    return {part, 0, one.stones, one.crumbs, {}, {}};
+    return {part, 0, one.stones, one.stones, one.crumbs, {}, {}};
 }
 
 bool GroundCast::step(Making& making) const {
@@ -79,19 +79,31 @@ bool GroundCast::step(Making& making) const {
     constexpr size_t kCorners = 2000;  // and so many corners of stones, about
     const int first = making.part % across() * kSquares, line = making.part / across() * kSquares;
     const Part& next = parts[static_cast<size_t>(making.part) + 1];
-    const auto end = [&](Layer layer) { making.until[layer] = static_cast<uint32_t>(making.corners.size() / 4); };
+    const size_t until = making.corners.size() + kCorners;
+    const auto end = [&](int first_one) {
+        for (int layer = first_one; layer < kLayers; layer++) making.until[layer] = static_cast<uint32_t>(making.corners.size() / 4);
+    };
+    // Snow over a stone is the same snow as that beside it.
+    if (snows && making.row == kSquares && making.pillow < next.stones) {
+        while (making.pillow < next.stones && making.corners.size() < until) {
+            if (const Stone& stone = stones[making.pillow++]; stone.is_buried) put_pillow(making, stone);
+        }
+        end(kEarth);
+        return true;
+    }
     // Once for earth, and where there is sand once more for that
     if (const int layer = making.row / kSquares; layer < (has_sand ? kStony : kSandy)) {
         for (int i = 0; i < kRows; i++, making.row++) {
             const int row = line + making.row % kSquares;
             for (int column = first; row < wide_rows - 1 && column < std::min(first + kSquares, wide_columns - 1); column++) put_square(making, column, row, layer == kSandy);
         }
-        for (int after = layer; after < kLayers; after++) end(static_cast<Layer>(after));
+        end(layer);
         return true;
     }
     if (making.stone == next.stones && making.crumb == next.crumbs) return false;
-    const size_t until = making.corners.size() + kCorners;
-    while (making.stone < next.stones && making.corners.size() < until) put_stone(making, stones[making.stone++]);
+    while (making.stone < next.stones && making.corners.size() < until) {
+        if (const Stone& stone = stones[making.stone++]; !stone.is_buried) put_stone(making, stone);
+    }
     while (making.crumb < next.crumbs && making.corners.size() < until) put_crumb(making, crumbs[making.crumb++]);
     end(kStony);
     return true;
@@ -207,36 +219,40 @@ GroundCast::Point GroundCast::normal_at(float at_x, float at_y) const {
     return {falls_x / length, falls_y / length, 1 / length};
 }
 
-// Snow over a stone is a little higher than beside it, the less the deeper that lies.
+// Snow over a stone is a little higher than beside it, the less the deeper that lies. Over one that stands out of the snow it is a cushion with a round rim.
 void GroundCast::put_pillow(Making& making, const Stone& stone) const {
-    constexpr float kMore = 0.5f, kHides = 0.04f, kRound = 2.0f, kHigh = 0.26f, kDeep = 0.9f, kSteep = 1.4f;
+    constexpr float kHides = 0.04f, kHigh = 0.26f, kDeep = 0.9f, kTall = 0.15f;
+    struct Ring { float off, high, leans; };  // so far from its edge, so much of its height, and so steep for that
+    constexpr Ring kLow[] = {{0.5f, 0, 0}, {-2.0f, 1, 0.70f}, {-kPart, 1.15f, 0}}, kCushion[] = {{0.9f, 0, 0.12f}, {-0.6f, 0.62f, 0.42f}, {-2.6f, 0.96f, 0.16f}, {-kPart, 1.05f, 0}};
     Rings rings;
     find_ways(stone, rings);
-    const int count = stone.count;
-    const float rises = kHigh * std::exp(-std::max(high_at(stone.x, stone.y) - stone.high, 0.0f) / kDeep), leans = kSteep * rises / kRound;
+    const float snow = high_at(stone.x, stone.y), over = std::max(stone.high - snow, 0.0f), rises = kHigh * std::exp(-std::max(snow - stone.high, 0.0f) / kDeep) + over;
+    const Ring* const all = over > kTall ? kCushion : kLow;
+    const int count = stone.count, last = static_cast<int>(over > kTall ? std::size(kCushion) : std::size(kLow)) - 1;
     const auto put = [&](int ring, int at) {
         const int i = at % count;
-        const float edge = ring == 2 ? 0 : static_cast<float>(rays[stone.rays + static_cast<size_t>(i)]) / kFar, far = ring == 0 ? edge + kMore : std::max(edge - kRound, 0.4f * edge);
-        const float across = ring == 2 ? 0 : rings.way_x[i], down = ring == 2 ? 0 : rings.way_y[i], lean = ring == 1 ? leans : 0;
+        const float edge = ring == last ? 0 : static_cast<float>(rays[stone.rays + static_cast<size_t>(i)]) / kFar, far = ring == last ? 0 : std::max(edge + all[ring].off, 0.4f * edge);
+        const float across = rings.way_x[i], down = rings.way_y[i], lean = ring == last ? 0 : all[ring].leans * rises;
         const Point point{stone.x + across * far, stone.y + down * far, 0}, net = normal_at(point.x, point.y);  // Its rim takes the light as the snow does in which it ends.
         const float falls_x = net.x / net.z + across * lean, falls_y = net.y / net.z + down * lean, up = 1 / std::sqrt(1 + falls_x * falls_x + falls_y * falls_y);
-        const float lies = high_at(point.x, point.y) + (ring == 0 ? -kHides : ring == 1 ? rises : 1.15f * rises);
+        const float lies = high_at(point.x, point.y) + (ring == 0 ? -kHides : all[ring].high * rises);
         add(making, {point.x, point.y, lies}, {falls_x * up, falls_y * up, up}, kInSnow, 1, point.x, point.y);
     };
     const auto is_mine = [&](int i, float part) {
         const float far = part * static_cast<float>(rays[stone.rays + static_cast<size_t>(i % count)]) / kFar;
         return is_here(stone.x + rings.way_x[i % count] * far, stone.y + rings.way_y[i % count] * far);  // Two rooms know a stone on the line between them.
     };
-    for (int i = 0; i < count; i++) {
-        if (is_mine(i, 0.8f)) put(0, i + 1), put(0, i), put(1, i), put(1, i + 1);
+    for (int ring = 0; ring + 1 < last; ring++) {
+        for (int i = 0; i < count; i++) {
+            if (is_mine(i, 0.8f)) put(ring, i + 1), put(ring, i), put(ring + 1, i), put(ring + 1, i + 1);
+        }
     }
     for (int i = 0; i < count; i += 2) {
-        if (is_mine(i + 1, 0.4f)) put(1, i + 2), put(1, i + 1), put(1, i), put(2, 0);
+        if (is_mine(i + 1, 0.4f)) put(last - 1, i + 2), put(last - 1, i + 1), put(last - 1, i), put(last, 0);
     }
 }
 
 void GroundCast::put_stone(Making& making, const Stone& stone) const {
-    if (stone.is_buried) return put_pillow(making, stone);
     Rings rings;
     find_rings(stone, rays.data() + stone.rays, rings);
     const int count = stone.count, last = rings.count;
@@ -244,6 +260,7 @@ void GroundCast::put_stone(Making& making, const Stone& stone) const {
     // Little light gets down to its foot, and there it shows the painted joint: seen from the side that is the dark line around every stone. Its rim shows
     // what lies a little further in, for the light along its edge is painted, too.
     constexpr float kOpen[] = {0.40f, 0.62f, 0.90f, 1}, kLit[] = {0.36f, 0.80f, 1, 1}, kJoint = 0.25f, kPicture = 0.7f, kDusty = 0.78f, kMiddle = 0.35f;
+    constexpr float kBare = 0.80f, kSnowy = 0.94f, kBright = 0.92f;  // light from above on bare earth beside a stone and on snow there, and what is left of it at the side of that
     const float dull = stone.is_loose ? kDusty : 1;  // It is of one colour, that of the floor below its middle.
     const auto put = [&](int ring, int i) {
         if (ring == last && rings.is_middle_white) return add(making, rings.middle, normal_at(stone.x, stone.y), kInSnow, 1, stone.x, stone.y);
@@ -259,7 +276,17 @@ void GroundCast::put_stone(Making& making, const Stone& stone) const {
         const float far = std::hypot(here.x - stone.x, here.y - stone.y);
         const float shown = stone.is_loose ? kMiddle * far : ring == 0 ? rings.far[i] + kJoint : std::min(far, std::max(rings.far[i] - kPicture, 0.45f * rings.far[i]));
         const int like = is_full() || ring == 0 ? ring : ring + 1;
-        add(making, here, normal, kOpen[like], kLit[like] * dull, stone.x + rings.way_x[i] * shown, stone.y + rings.way_y[i] * shown);
+        float light = kOpen[like], lit = kLit[like] * dull;
+        // Snow that lies around it fills the joint and leans against its side. That ends in it, and in no dark line.
+        if (const float white = snows && like < 2 ? soft(kBare, kSnowy, open_at(here.x, here.y)) : 0; white > 0) {
+            const Point net = normal_at(here.x, here.y);
+            const float leans = white * (like == 0 ? 0.75f : 0.35f);
+            normal = {normal.x + (net.x - normal.x) * leans, normal.y + (net.y - normal.y) * leans, normal.z + (net.z - normal.z) * leans};
+            const float size = std::max(std::sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z), 0.01f);
+            normal = {normal.x / size, normal.y / size, normal.z / size};
+            light += (kBright - light) * white, lit += (kBright * dull - lit) * white;
+        }
+        add(making, here, normal, light, lit, stone.x + rings.way_x[i] * shown, stone.y + rings.way_y[i] * shown);
     };
     const auto put_all = [&](const int (&at)[4][2]) {
         // Two rooms know a stone on the line between them. Each has what lies on its own side.

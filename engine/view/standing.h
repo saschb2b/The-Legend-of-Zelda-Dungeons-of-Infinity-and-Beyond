@@ -101,7 +101,7 @@ private:
     void draw_thing(const Frame& frame, const Stand& stand);
     static Matrix room_of(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand, SolidThings::How how = SolidThings::kSeen);
-    void draw_broken(const Frame& frame, double until);
+    void draw_broken(const Frame& frame, double until, bool only_glass = false);
     void draw_glaze(const Frame& frame, const Stand& stand);
     void draw_light_on(const Frame& frame, const Stand& stand, int flat);
     void draw_flame(const Frame& frame, const Stand& stand, float left = 1);

@@ -121,7 +121,7 @@ void WallFaces::add_row(int row, Part part, const std::vector<uint8_t>& only) {
     if (part == (lower ? kLowerPart : kPlain) && row % kPartRows == 0) {
         for (int at = row; at < std::min(row + kPartRows, walls_.height()); at++) add_sides(at);
     }
-    if (!tops && !between) add_floors(row, part, only);
+    if (!tops && !between && !(lower && part == kPlain)) add_floors(row, part, only);
     if (walls_.is_around() && !walls_.is_cliff()) {
         // The rest of them is in closed_walls.h, but not the sides of pits.
         for (int column = 0; column < width && storey && part == kLowerPart; column++) {

@@ -72,7 +72,7 @@ struct GroundCast {
     enum Layer { kEarth, kSandy, kStony, kLayers };
     struct Making {
         int part = 0, row = 0;
-        uint32_t stone = 0, crumb = 0;
+        uint32_t pillow = 0, stone = 0, crumb = 0;  // the next ones
         uint32_t until[kLayers] = {};            // so many quads there are with each layer
         std::vector<Corner> corners;
     };

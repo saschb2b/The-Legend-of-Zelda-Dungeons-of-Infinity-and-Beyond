@@ -99,7 +99,7 @@ void work_board(const GroundPlace& here, const Grit& grit, bool is_fine, const S
 
 namespace {
 
-constexpr float kBorderLong = 46;  // of a board of the border
+constexpr float kBorderLong = BorderBoards::kLong;
 constexpr int kBorderBoards = 13;  // so many different ones there are
 
 }  // namespace
@@ -128,7 +128,7 @@ void BorderBoards::work(const GroundPlace& here, const Grit& grit, bool is_fine,
     const bool runs_down = beside < above;
     if (runs_down) std::swap(on.at_x, on.at_y), std::swap(on.x, on.y);
     const int line = runs_down ? column : row;
-    const float along = on.at_x + static_cast<float>(line * 29 % 46), number = std::floor(along / kBorderLong);
+    const float along = on.at_x + static_cast<float>(shift(line)), number = std::floor(along / kBorderLong);
     const Slab& slab = boards_[static_cast<size_t>((static_cast<int>(number) * 5 + line * 3) % kBorderBoards)];
     on.at_x = along - (number + 0.5f) * kBorderLong;
     on.at_y -= (static_cast<float>(line) + 0.5f) * kSize;

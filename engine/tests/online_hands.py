@@ -87,7 +87,7 @@ def main():
     parser.add_argument('program')
     parser.add_argument('pack')
     parser.add_argument('original')
-    parser.add_argument('--port', type=int, default=43930, help='the first of five on this computer')
+    parser.add_argument('--port', type=int, default=21930, help='the first of five on this computer')
     given = parser.parse_args()
     bad = 0
     with ThreadPoolExecutor(2) as pool:

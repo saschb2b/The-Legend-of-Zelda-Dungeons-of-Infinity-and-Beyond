@@ -1,6 +1,7 @@
 // What stands at the wall of a house reaches into it, as the game draws it: the back of a shelf, and a hearth with its hollow. Its own view draws walls
 // first, so they hide nothing of that. An eye that goes around the player (all_around.h) would see the wall in there, instead of soot and boards. So for it
-// the wall is open behind such a body, just as far as it would hide something of that, and only where the body itself closes the hole.
+// the wall goes back into the shade behind such a body, just as far as it would hide something of that, and only where the body itself closes the hole. Where he
+// stands before that and the eye comes over the wall, the body gives way, and one looks into a niche.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -17,7 +18,7 @@ class WallNiches {
 public:
     // A body that stands in the room, with four corners for each quad
     void add(const std::vector<Corner>& body);
-    // Opens the walls in the north of a room that is closed on all sides. What stands before the other ones turns its side or its back to them.
+    // Lets the walls in the north go back in a room that is closed on all sides. What stands before the other ones turns its side or its back to them.
     void open(Relief& relief) const;
     // So many pixels of all those bodies do these walls hide. At its outline a body may go into a wall.
     int count_hidden(const Relief& relief) const;
@@ -25,6 +26,7 @@ public:
     int count_open(const Relief& before, const Relief& after) const;
 
 private:
+    struct Hole { double from, to, low, high; };  // of a wall: along it, and how high
     // What one sees of something from the south, pixel by pixel: how far to the south its nearest face there is
     class Front {
     public:
@@ -36,7 +38,6 @@ private:
         void close_joints();
         bool reaches(const Corner* quad) const;
         // A wall hides something of this in there, or is so close behind it that one would see both.
-        struct Hole { double from, to, low, high; };
         std::vector<Hole> hidden_by(const Front& wall) const;
         int count_before(const Front& wall) const;  // so many pixels of this does it really hide
         bool is_at(int x, int up) const { return x >= left_ && x < left_ + width_ && up >= 0 && up < height_ && seen(x - left_, up) != kNothing; }
@@ -60,6 +61,9 @@ private:
     };
     // Whether one sees a part of the walls from the south
     static bool is_northern(const Relief::Part& part) { return part.across == 0 && part.down == 1; }
+    static void cut(std::vector<Corner>& wall, const Hole& hole, std::vector<Corner>& inside);
+    static void add_sides(const std::vector<Hole>& holes, size_t which, const Corner& stone, double face, double foot, std::vector<Corner>& sides);
+    static void push_back(std::vector<Corner>& wall, const std::vector<Hole>& holes);  // The wall goes back there.
     static Front front_of(const Relief& relief, const Relief::Part& part, const Front& as);
     std::vector<Front> fronts_;
 };
