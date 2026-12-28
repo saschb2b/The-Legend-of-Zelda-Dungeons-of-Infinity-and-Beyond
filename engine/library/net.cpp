@@ -25,29 +25,42 @@ Value join(Call& call) {
     return {};
 }
 Value answer(Call& call) {
-    session(call).answer(call.yes(0));
+    if (call.count() == 2) session(call).answer(call.whole(0), call.yes(1));
+    else session(call).answer(call.yes(0));
     return {};
 }
 Value leave(Call& call) {
-    session(call).leave();
+    if (call.count()) session(call).part(call.whole(0));
+    else session(call).leave();
     return {};
 }
-Value state(Call& call) { return session(call).state(); }
+Value tell(Call& call) {
+    session(call).tell(static_cast<uint32_t>(call.int64(0)));
+    return {};
+}
+Value local_place(Call& call) { return session(call).place(); }
+Value visit(Call& call) { return session(call).visit(call.whole(0)); }
+Value told(Call& call) { return static_cast<double>(session(call).told()); }
+Value state(Call& call) { return call.count() ? session(call).state(call.whole(0)) : session(call).state(); }
 Value why(Call& call) { return session(call).why(); }
 Value code(Call& call) { return session(call).code(call.whole(0)); }
-Value friend_name(Call& call) { return session(call).friend_name(); }
+Value friend_name(Call& call) { return call.count() ? session(call).friend_name(call.whole(0)) : session(call).friend_name(); }
 Value host(Call& call) { return session(call).host() ? 1 : 0; }
 
 const Function net_functions[] = {
     {"beyond_net_can", 0, 0, can},
     {"beyond_net_invite", 1, 1, invite},
     {"beyond_net_join", 5, 5, join},
-    {"beyond_net_answer", 1, 1, answer},
-    {"beyond_net_leave", 0, 0, leave},
-    {"beyond_net_state", 0, 0, state},
+    {"beyond_net_answer", 1, 2, answer},
+    {"beyond_net_leave", 0, 1, leave},
+    {"beyond_net_state", 0, 1, state},
     {"beyond_net_why", 0, 0, why},
     {"beyond_net_code", 1, 1, code},
-    {"beyond_net_friend", 0, 0, friend_name},
+    {"beyond_net_friend", 0, 1, friend_name},
+    {"beyond_net_tell", 1, 1, tell},
+    {"beyond_net_place", 0, 0, local_place},
+    {"beyond_net_visit", 1, 1, visit},
+    {"beyond_net_told", 0, 0, told},
     {"beyond_net_host", 0, 0, host},
 };
 

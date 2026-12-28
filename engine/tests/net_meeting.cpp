@@ -1,3 +1,5 @@
+#include <SDL_stdinc.h>
+
 #include "net/session.h"
 #include "tests/system_checks.h"
 
@@ -16,6 +18,7 @@ int main() {
     alone.leave();
     check_same(alone.state(), "off", "back");
 
+    SDL_setenv("BEYOND_TEST_FOUR", "0", 1);
     Session game(true);
     int step = 0;
     const auto pass = [&](int steps) {
@@ -30,13 +33,24 @@ int main() {
     pass(180);
     check_same(game.state(), "knocking", "a visitor");
     check_same(game.friend_name(), "Robin", "his name");
-    game.answer(false);
+    check(game.friend_name(0) == "Me" && game.friend_name(1) == "Robin" && game.friend_name(2).empty(), "names by place");
+    check_same(game.state(1), "knocking", "visitor in the first free place");
+    check_same(game.state(2), "off", "still room");
+    const int first = game.visit(1);
+    game.answer(3, true);
+    check_same(game.state(1), "knocking", "an answer belongs to one place");
+    game.answer(1, false);
     check_same(game.state(), "open", "still findable");
     pass(180);
+    check(game.visit(1) != first, "another visit under the same name");
     game.answer(true);
     check_same(game.state(), "joining", "coming in");
     pass(30);
     check_same(game.state(), "together", "here");
+    game.tell(0xffffffffu);
+    check(game.told() == 0xffffffffu, "all 32 bits");
+    game.part(1);
+    check_same(game.state(), "open", "the invitation stays");
     game.leave();
     check(!game.host() && !game.active() && game.friend_name().empty() && game.code(0) == -1, "alone again");
 
@@ -49,6 +63,25 @@ int main() {
     check(game.active(), "looking for the host");
     pass(90);
     check_same(game.state(), "together", "found");
-    check(!game.host(), "the guest");
+    game.tell(17);
+    check(!game.host() && !game.told(), "the guest cannot change the word");
+    SDL_setenv("BEYOND_TEST_FOUR", "1", 1);
+    Session four(true);
+    four.invite("Host");
+    for (int i = 1; i <= 3; i++) {
+        for (int n = 0; n < 210; n++) four.step(++step / 60.0);
+        check_same(four.state(i), "knocking", "another visitor");
+        check(four.visit(i) == 1, "first visit in this place");
+        four.answer(i, true);
+    }
+    for (int n = 0; n < 30; n++) four.step(++step / 60.0);
+    check(four.friend_name(1) == "Robin" && four.friend_name(2) == "Iris" && four.friend_name(3) == "Finn", "three friends");
+    four.part(2);
+    check_same(four.state(2), "off", "an empty place");
+    check_same(four.state(3), "together", "the third stays");
+    four.leave();
+    four.join({{3, 7, 0, 11}}, "Me");
+    for (int n = 0; n < 90; n++) four.step(++step / 60.0);
+    check(four.place() == 2 && four.friend_name(2) == "Me" && four.told() == 0x07070703u, "second of three guests");
     return result();
 }

@@ -20,19 +20,29 @@ public:
     void invite(const std::string& name);
     void join(Meeting::Code code, const std::string& name);
     void answer(bool yes);
+    void answer(int guest, bool yes);
+    void part(int guest);
     void leave();
     void step(double now);
     const char* state() const;
+    const char* state(int guest) const;
+    int visit(int guest) const;
     const char* why() const;
     int code(int place) const;
     std::string friend_name() const;
+    std::string friend_name(int place) const;
+    void tell(uint32_t word) { if (host_) word_ = word; }
+    uint32_t told() const;
+    int place() const;
     bool host() const { return host_; }
 
 private:
     std::unique_ptr<Meeting> meeting_;
     std::unique_ptr<Packets> packets_;
     Meeting::Why failed_ = Meeting::Why::kNothing;
-    bool host_ = false, reported_ = false;
+    std::string name_;
+    uint32_t word_ = 0;
+    bool host_ = false, reported_ = false, pretend_four_ = false;
 };
 
 }  // namespace beyond
