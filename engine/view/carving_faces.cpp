@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/solids.h"
 
 namespace beyond {
@@ -254,7 +255,7 @@ void CarvingFaces::add_side(const Point& from, const Point& to, const Shape& sha
     const double aside = from.aside + to.aside, under = from.under + to.under, size = std::max(std::hypot(aside, under), 0.001);
     const WallFrame::Place way = frame_.way(aside / size, under / size, 0.25);
     // What faces down or away from the camera is never seen.
-    if (way.y * kTowardsY + way.z * kTowardsZ < 0.02 || std::max(from.out, to.out) < 0.2) return;
+    if ((way.y * kTowardsY + way.z * kTowardsZ < 0.02 && !AllAround::is_on()) || std::max(from.out, to.out) < 0.2) return;
     const double wall = under / size < -0.5 ? -kBehind : -0.3;
     const int matter = matter_of(shape);
     for (const Point* const at : {&from, &to}) to_.push_back(corner(*at, at->out, frame_.way(at->turned, at->sunk, 1), at->light, matter, line_of(*at, shape)));
@@ -341,12 +342,14 @@ std::vector<uint32_t> add_carving(const Carving& carving, const WallFrame& frame
 
 void add_wall_shade(const WallShade& shade, const WallFrame& frame, std::vector<Corner>& to) {
     constexpr double kOut = 0.2;
-    const double middle = (shade.top + shade.bottom) / 2, left = std::max(shade.left, frame.first(middle)), right = std::min(shade.right, frame.last(middle));
+    // Whoever stands before the wall sees how it ends. So there it is wider and softer.
+    const double more = AllAround::is_on() ? 4 : 0;
+    const double middle = (shade.top + shade.bottom) / 2, left = std::max(shade.left - more, frame.first(middle)), right = std::min(shade.right + more, frame.last(middle));
     if (right <= left) return;
     for (int i = 0; i < 4; i++) {
-        const WallFrame::Place at = frame.at(i % 2 ? right : left, i / 2 ? shade.bottom : shade.top, kOut);
+        const WallFrame::Place at = frame.at(i % 2 ? right : left, i / 2 ? shade.bottom + more / 2 : shade.top - more, kOut);
         to.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
-                      body_colour(i % 2 ? 1 : -1, i / 2 ? 1 : -1, 255 * shade.dark, Matter::kShade), 0, 0});
+                      body_colour(i % 2 ? 1 : -1, i / 2 ? 1 : -1, 255 * shade.dark * (more > 0 ? 0.7 : 1), Matter::kShade), 0, 0});
     }
 }
 

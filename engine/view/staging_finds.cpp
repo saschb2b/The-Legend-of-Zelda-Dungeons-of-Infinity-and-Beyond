@@ -5,6 +5,9 @@
 #include <iterator>
 
 #include "script/instance.h"
+#include "view/all_around.h"
+#include "view/chest_cold.h"
+#include "view/chest_motion.h"
 #include "view/staging.h"
 #include "view/things.h"
 #include "world/world.h"
@@ -120,10 +123,18 @@ void Staging::look_for_chest() {
             if (one.image_index < 1 || far >= nearest) return;
             nearest = far;
             chest_.instance = one.id;
+            chest_.kind = static_cast<int>(std::find(chests_, chests_ + kChestKinds - 1, one.sprite) - chests_);
             chest_.wide = is_large ? 15.0f : 7.0f;
-            chest_.at = {x, y - (is_large ? 7.0f : 5.0f), place_of(one).z + kOpening[is_large]};
+            const Place floor = place_of(one);
+            chest_.at = {x, y - (is_large ? 7.0f : 5.0f), floor.z + kOpening[is_large]};
+            chest_.front = y;
+            chest_.low = floor.z < kLowerFloor / 2;
+            chest_.stands = true;
             // One that he has bought opens in his hands.
-            if (y < hero_.y - 17 && static_cast<int>(read(find(kLink), "ItemHolding", kNoone)) == one.id) chest_.at = {x, hero_.y, hero_.z + 26};
+            if (y < hero_.y - 17 && static_cast<int>(read(find(kLink), "ItemHolding", kNoone)) == one.id) {
+                chest_.at = {x, hero_.y, hero_.z + 26};
+                chest_.stands = false;
+            }
         });
     }
 }
@@ -138,8 +149,9 @@ void Staging::find_something() {
     Instance* const item = look_for_find(opens, holds);
     if (item) {
         if (find_.instance != item->id) take_up(*item);
-        // Its place in the flat picture, and that of the floor below it.
-        const float foot = static_cast<float>(read(item, "y_base", item->y));
+        // Its place in the flat picture, and that of the floor below it. What he holds up is over him, though the game keeps the place where it lay: an eye that goes
+        // around him sees the difference.
+        const float foot = holds && AllAround::is_on() ? hero_.y : static_cast<float>(read(item, "y_base", item->y));
         find_.at = {static_cast<float>(item->x), foot, hero_.z};
         find_.over = foot - static_cast<float>(item->y) + 8;
         find_.age++;
@@ -159,6 +171,7 @@ void Staging::take_up(Instance& item) {
     const int kind = static_cast<int>(read(&item, "Class", -1)), number = static_cast<int>(read(&item, "Index"));
     find_.instance = item.id;
     find_.kind = kind;
+    find_.chest = opens_chest_ ? chest_.instance : 0;
     find_.age = 0;
     find_.much = kRanks[kind >= 0 && kind < static_cast<int>(std::size(kRanks)) ? kind : kRupees].much;
     if (kind == kRupees) find_.much += 0.13f * static_cast<float>(std::clamp(number, 0, 5));
@@ -167,9 +180,10 @@ void Staging::take_up(Instance& item) {
 
 // Light comes out of the chest as long as there is something in it, and falls on who stands before it.
 void Staging::show_chest(bool is_full) {
-    constexpr float kLidOpens = 16;
     Ease& shines = chest_.shines;
-    shines.go(is_full && opens_chest_, kLidOpens, 50);
+    const double lid = pose_of(kChestTable[chest_.kind], ++chest_.opened).lid / open_of(kChestTable[chest_.kind]);
+    if (is_full && opens_chest_) shines.part = std::max(shines.part, static_cast<float>(lid));  // as wide as the lid is open
+    else shines.go(false, 1, 50);
     if (!chest_.instance || shines.part <= 0) return;
     const float time = static_cast<float>(time_ % 100000), breath = 1 + 0.05f * std::sin(time * 0.083f) + 0.03f * std::sin(time * 0.137f + 1);
     const float strong = shines.soft() * breath * mix(0.62f, 1, find_.much);
@@ -177,6 +191,7 @@ void Staging::show_chest(bool is_full) {
     stage_.add(kChestLight, chest_.at, 7, mix(46, 70, find_.much), light * (1.5f * strong), 0, Stage::kShadesOfThings);
     Glow rise{Glow::kRise, chest_.at, chest_.wide * 2.1f, mix(26, 48, find_.much), light * (0.50f * strong)};
     rise.on = chest_.instance;
+    rise.soft = 0.06f;
     stage_.glows.push_back(rise);
     // Dust of gold goes up in it.
     if (!is_full || time_ % (find_.much > 0.5f ? 4 : 8) != 0) return;
@@ -197,6 +212,15 @@ void Staging::show_chest(bool is_full) {
     mote.colour = mote.last = mix(light, {1, 1, 1}, 0.35f);
     mote.strength = 0.9f;
     sparks_.add(mote);
+}
+
+// Nobody calls it yet (find_something, after show_chest): the flow gets it, but none of it is to be seen in the picture.
+// Whoever wants a calm picture (Options > Display > Smooth motion: Off) has none of it.
+void Staging::let_cold_out() {
+    if (!chest_.instance || !chest_.stands || chest_.opened > kColdEnds || !moves_smoothly()) return;
+    Pour cold = cold_from(kChestTable[chest_.kind], chest_.opened, chest_.at.x, chest_.front);
+    cold.low = chest_.low;
+    if (cold.much > 0) stage_.pours.push_back(cold);
 }
 
 // The light on him, the rays behind what he has, and the room, which steps back. While enemies go on it does that only a little, and the
@@ -235,6 +259,7 @@ void Staging::show_find(bool is_there, bool waits) {
     behind.over = find_.over;
     behind.on = find_.instance;
     behind.behind = true;
+    behind.chest = find_.chest;
     stage_.glows.push_back(behind);
     if (!is_there) return;
     stage_.found = find_.instance;
@@ -267,9 +292,9 @@ void Staging::add_glint(float aside, float size) {
     glint.shape = Particle::kGlint;
     glint.light = Particle::kShines;
     glint.depth.level = kLevelHighest;
-    glint.x = find_.at.x + aside;
-    glint.y = find_.at.y - 0.829f * (find_.over + aside);
-    glint.z = find_.at.z + 0.559f * (find_.over + aside);
+    glint.x = find_.at.x + aside + static_cast<float>(lean.x) * (find_.over + aside);
+    glint.y = find_.at.y + static_cast<float>(lean.y) * (find_.over + aside);
+    glint.z = find_.at.z + static_cast<float>(lean.z) * (find_.over + aside);
     glint.size = size;
     glint.life = 26;
     glint.opens = 6;
@@ -289,9 +314,9 @@ void Staging::give() {
         mote.light = Particle::kShines;
         mote.depth.level = kLevelHighest;
         const float over = find_.over + std::sin(turn) * far, life = sparks_.between(18, 30);
-        mote.x = find_.at.x + std::cos(turn) * far;
-        mote.y = find_.at.y - 0.829f * over;
-        mote.z = find_.at.z + 0.559f * over;
+        mote.x = find_.at.x + std::cos(turn) * far + static_cast<float>(lean.x) * over;
+        mote.y = find_.at.y + static_cast<float>(lean.y) * over;
+        mote.z = find_.at.z + static_cast<float>(lean.z) * over;
         mote.across = (hero_.x - mote.x) / life;
         mote.down = (hero_.y - 6 - mote.y) / life;
         mote.up = (hero_.z + 6 - mote.z) / life;

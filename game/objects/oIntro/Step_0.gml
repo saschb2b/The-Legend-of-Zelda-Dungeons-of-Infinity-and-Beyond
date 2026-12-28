@@ -31,8 +31,9 @@ switch(State){
 		}
 
 		//check to see if you ran out of bombs
-		if(!oCastleWallDoor.Opened){
-			if(!NoMoreBombs && instance_number(oBush) == 0 && instance_number(oBush_Destroy) == 0 && instance_number(oItem_Bombs) == 0 && instance_number(oBomb) == 0 && instance_number(oBombExplosion) == 0 && global.Inventory.ItemData[ItemClass.Bombs].Amount[0] == 0){
+		//the forest has two rooms, and with two heroes one of them may still be in the first, where the wall and its door are asleep
+		if(instance_exists(oCastleWallDoor) && !oCastleWallDoor.Opened){
+			if(!NoMoreBombs && instance_number(oBush) == 0 && instance_number(oBush_Destroy) == 0 && instance_number(oItem_Bombs) == 0 && instance_number(oBomb) == 0 && instance_number(oBombExplosion) == 0 && NovaPartyBags_CountBombs() == 0){
 				MsgBox(NoMoreBombsText);
 				NoMoreBombs = true;
 			}

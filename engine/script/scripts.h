@@ -129,6 +129,7 @@ public:
     OwnVariables own_variables;
 
 private:
+    friend struct WholeState;
     friend class Interpreter;
     struct Inside;
 

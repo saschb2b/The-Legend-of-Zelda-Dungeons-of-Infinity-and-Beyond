@@ -4,6 +4,7 @@
 #pragma once
 
 #include "draw/graphics.h"
+#include "view/afloat.h"
 #include "view/look.h"
 #include "view/quality.h"
 #include "view/shader_set.h"
@@ -24,6 +25,8 @@ private:
     Quality quality_ = Quality::kFull;
     Graphics::Plain plain_{};
     Colour light_;  // on every one of them
+    double far_ = 0;    // how far away the next one is from an eye that goes around the player. 0: it lies over everything
+    Afloat afloat_;
 };
 
 }  // namespace beyond

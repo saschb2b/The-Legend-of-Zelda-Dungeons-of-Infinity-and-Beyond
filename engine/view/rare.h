@@ -14,6 +14,7 @@ public:
     struct Kind {
         int lasts;        // so many steps. From where it begins to where it comes again there are
         int apart, more;  // at least so many, and up to so many more
+        int visits = 0;   // If set, only once a visit and only on this many visits on the floor.
     };
     enum Place { kNowhere, kAnywhere, kBest };  // It must not come there, it may, or that is the room it is made for.
 
@@ -22,6 +23,7 @@ public:
     void end() { age_ = -1, shown_ = 0; }  // for whoever knows only on the way how long it lasts
     int age() const { return age_; }      // so many steps ago it has begun, or -1 while there is none
     float shown() const { return shown_; }  // how much of it is there: 1, less while it fades, and 0 while there is none
+    int since() const { return times_ > 0 ? since_ : -1; }  // the last one has begun, or -1 if there was none on this floor
     int times() const { return times_; }  // So often it has come on this floor. Whoever wants every one to be another throws the dice with it (chance.h).
     int where() const { return where_; }  // the room where he was when it began
 
@@ -31,6 +33,7 @@ private:
     int since_ = 0, next_ = 0;  // and so many since the last one has begun, which have to be this many until it comes again
     int age_ = -1, times_ = 0;
     float shown_ = 0;
+    bool met_here_ = false;  // during this visit
     bool met_ = false;         // where it shows best
 };
 

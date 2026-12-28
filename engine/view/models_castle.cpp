@@ -14,9 +14,9 @@ using Paint = Modeller::Paint;
 
 // A cushion like a shell between wings of gold that end in five pale points. All of it is set with drops of the colour of the cushion.
 void add_shell(Modeller& back, const ThroneTones& tones) {
-    const Outline wings = softened(mirrored({{7, 18}, {3.2, 15.8}, {1.2, 13}, {1, 10.8}, {2.5, 8.9}, {2.1, 7.2}, {0.3, 5.7}, {1.6, 3.6}, {0.2, 0.8}, {2, 0}, {4.8, 2.6}, {8.5, -0.6}, {12.2, 1.6}, {16, -0.8}}, 16));
-    back.plate(wings, {16, 8}, panel_back(), 0.6, 0.8, tones.olive);
-    if (AllAround::is_on()) add_panel_back(back, wings, {16, 8}, -panel_back(), {tones.gold, tones.olive, tones.dark});
+    const Outline wings = softened(mirrored({{7, AllAround::is_on() ? 18.0 : 16.2}, {3.2, 15.8}, {1.2, 13}, {1, 10.8}, {2.5, 8.9}, {2.1, 7.2}, {0.3, 5.7}, {1.6, 3.6}, {0.2, 0.8}, {2, 0}, {4.8, 2.6}, {8.5, -0.6}, {12.2, 1.6}, {16, -0.8}}, 16));
+    if (AllAround::is_on()) add_panel_back(back, wings, {16, 8}, 2.4, {tones.gold, tones.olive, tones.dark});
+    back.plate(wings, {16, 8}, -2.4, 0.6, 0.8, tones.olive);
     const auto inner = [](double x, double y, double part) { return Dot{16 + (x - 16) * part, 8 + (y - 8) * part}; };
     Outline smaller;
     for (const Dot& dot : wings) smaller.push_back(inner(dot.x, dot.y, 0.92));

@@ -15,14 +15,14 @@ button:hover, button.on { border-color: var(--gold); color: var(--gold); }
 header { position: sticky; top: 0; z-index: 2; background: var(--back); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 h1 { font-size: 16px; margin: 0 8px 0 0; }
 header input { flex: 1 1 200px; max-width: 420px; } header select:not(#which) { max-width: 160px; }
-#count { color: var(--quiet); margin-left: auto; }
+#count { color: var(--quiet); margin-left: auto; } #made { flex-basis: 100%; margin: 0; color: var(--quiet); font-size: 12px; }
 #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; padding: 14px 16px 60px; }
 #grid h2 { grid-column: 1 / -1; font-size: 15px; margin: 14px 0 0; color: var(--gold); font-weight: 600; }
 .card { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; overflow: hidden; border-radius: 8px; }
 .card b, .card span { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card b { padding-top: 7px; color: var(--text); font-weight: 600; }
 .card span { color: var(--quiet); font-size: 12px; } .card .where { white-space: normal; }
-.turn { width: 100%; aspect-ratio: 1; background-size: 1000% 100%; background-color: #666a70; touch-action: pan-y; }
+.turn { width: 100%; aspect-ratio: 1; background-color: #666a70; touch-action: pan-y; }
 .both { display: flex; gap: 2px; aspect-ratio: 2; justify-content: center; background: #666a70; } .both .turn, .both .stands { width: 50%; }
 .stands { aspect-ratio: 1; background: #666a70 center / cover; }
 .none { display: grid; place-items: center; color: #222; }
@@ -51,6 +51,8 @@ code { font: 12.5px ui-monospace, monospace; }
 .users { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; } .users .turn { width: 88px; cursor: pointer; border-radius: 6px; border: 0; padding: 0; }
 .function pre { margin: 0; overflow: auto; font: 12.5px/1.5 ui-monospace, monospace; }
 .wrongs { margin: 0; padding-left: 18px; }
+.mesh { width: 100%; border-collapse: collapse; } .mesh td, .mesh th { padding: 1px 10px 1px 0; text-align: right; white-space: nowrap; } .mesh th { color: var(--quiet); font-weight: 400; } .mesh :last-child { text-align: left; width: 100%; padding: 0; white-space: normal; }
+#view #marks { inset: 10px 10px auto; gap: 4px 14px; background: #1b1c1fcc; border-radius: 6px; padding: 5px 10px; pointer-events: none; } #marks[hidden] { display: none !important; }
 @media (max-width: 900px) { #one { grid-template-columns: 1fr; grid-template-rows: 50vh auto; overflow: auto; } #facts { overflow: visible; } }
 </style>
 <header>
@@ -58,14 +60,15 @@ code { font: 12.5px ui-monospace, monospace; }
   <button id="bodies" class="on">Bodies</button><button id="parts">Parts</button>
   <input id="search" type="search" placeholder="Name, key, file, function, matter, state" aria-label="Search">
   <select id="area" aria-label="Area"><option value="">All areas</option></select>
-  <select id="sort" aria-label="Order"><option value="area">By area</option><option value="faces">Most triangles first</option><option value="often">Most often first</option><option value="grade">Weakest first</option></select>
-  <select id="as" aria-label="Shown as"><option value="">Alone</option><option value="today">In its room</option><option value="original today">Original and today</option><option value="today smallest">Best and smallest quality</option></select>
+  <select id="sort" aria-label="Order"><option value="area">By area</option><option value="faces">Most triangles first</option><option value="often">Most often first</option><option value="waste">Most to spare first</option><option value="grade">Weakest first</option></select>
+  <select id="as" aria-label="Shown as"><option value="">Alone</option><option value="side">From the side</option><option value="today">In its room</option><option value="original today">Original and today</option><option value="today smallest">Best and smallest quality</option></select>
   <select id="rule" aria-label="What is wrong"><option value="">Right and wrong</option></select>
   <select id="which" aria-label="Which parts" hidden><option value="">All parts</option><option value="alike">Much like another one</option><option value="drawn">Two for the same drawing</option><option value="twins">The same name in several files</option><option value="copies">The same words in several files</option><option value="unused">In no body that is here</option></select>
   <span id="count"></span>
+  <p id="made"></p>
 </header>
 <main id="grid"></main>
-<dialog id="dialog"><div id="one"><div id="view"><canvas tabindex="0" aria-label="The body. Drag to turn it"></canvas><div></div></div><section id="facts"></section></div></dialog>
+<dialog id="dialog"><div id="one"><div id="view"><canvas tabindex="0" aria-label="The body. Drag to turn it"></canvas><div id="marks" hidden></div><div id="bar"></div></div><section id="facts"></section></div></dialog>
 <script src="data.js"></script>
 <script>
 'use strict'
@@ -87,6 +90,19 @@ const colour = (kind) => Object.keys(poor).find((name) => poor[name][1](kind)) |
 const place_of = (kind) => [graded(kind.today), graded(kind.around)].reduce((sum, one) => sum * 9 + (one < 0 ? 8 : one), 0)  // the worst ones first
 const breaks = (state, rule) => state.judged && state.judged[rule] > DATA.rules[rule][1]  // a rule of engine/catalogue/judge.h
 const worst = (kind, rule) => Math.max(...kind.states.map((state) => state.judged?.[rule] || 0))
+// How clean its form is, near and far (engine/catalogue/mesh.h). Of a state from an older commit nobody may know that.
+const [HIDDEN, SPARE, DENSE, LEANS] = ['hidden', 'spare', 'dense', 'leans'].map((name) => DATA.limits.findIndex((limit) => limit[0] === name))
+const short = (number) => `${+number.toFixed(1)}`
+const enough = (mesh) => mesh.most[DENSE] * mesh.covered  // triangles that the camera of the game may see
+const overs = (kind, at) => [0, 1].map((level) => Math.max(...kind.states.map((state) => { const mesh = state.meshes?.[level]; return mesh && mesh.numbers[at] > mesh.most[at] ? mesh.numbers[at] : 0 })))
+// How many degrees a state leans back, or below 0 forward, in the worse of its levels. `form` is 1 if only what the game draws for its own camera does that,
+// and 0 if an eye that goes around it sees it, too.
+const most_of = (all) => all.reduce((a, b) => (Math.abs(b.degrees) > Math.abs(a.degrees) ? b : a))
+const leanOf = (state) => most_of([{state, degrees: 0, form: 0}, ...(state.meshes || []).flatMap((mesh) => (mesh.leans || []).map((degrees, form) => ({state, degrees, form})))])
+const leaning = (kind) => most_of(kind.states.map(leanOf))
+const inDegrees = ({degrees, form}) => (degrees ? `leans ${Math.abs(degrees)}° ${degrees > 0 ? 'back' : 'forward'}${form ? ' as the game draws it' : ''}` : 'upright')
+// So many triangles nobody would miss, in both levels: they are never seen, could be merged, or are more than are allowed. tools/body_work.py counts them alike.
+const waste = (state) => (state.meshes || []).reduce((sum, mesh) => sum + mesh.counts[HIDDEN] + mesh.counts[SPARE] + Math.max(mesh.seen - enough(mesh), 0), 0)
 // Everything that one may search for
 for (const kind of kinds) {
   const words = new Set([kind.name])
@@ -103,7 +119,7 @@ for (const kind of kinds) for (const state of kind.states) for (const call of st
 
 // --- All of them ---------------------------------------------------------------------------------------------------------
 const order = {
-  area: null, faces: (a, b) => largest(b).faces - largest(a).faces, often: (a, b) => often(b) - often(a), grade: (a, b) => place_of(a) - place_of(b),
+  area: null, faces: (a, b) => largest(b).faces - largest(a).faces, often: (a, b) => often(b) - often(a), waste: (a, b) => often(b) * waste(first(b)) - often(a) * waste(first(a)), grade: (a, b) => place_of(a) - place_of(b),
 }
 const floorsOf = (kind) => {
   const all = Object.keys(kind.floors).map(Number).sort((a, b) => a - b), runs = []
@@ -113,15 +129,21 @@ const floorsOf = (kind) => {
 const lazy = new IntersectionObserver((seen) => {
   for (const one of seen) if (one.isIntersecting) { one.target.style.backgroundImage = `url(${one.target.dataset.file})`; lazy.unobserve(one.target) }
 }, {rootMargin: '400px'})
-const show = (at, which) => (at.style.backgroundPosition = `${(which / 9) * 100}% 0`)
+const show = (at, which) => (at.style.backgroundPosition = `${(which / (at.dataset.sights - 1)) * 100}% 0`)
+// The picture of a strip that one sees without the mouse: as the game's camera sees it, or from beside, in the form that leans. Older commits have none of these.
+const fromBeside = () => shown === 'bodies' && $('as').value === 'side'
+const rest = (state) => (!fromBeside() ? 8 : state.sights > 11 ? 10 + leanOf(state).form : 2)  // an older library has no picture right from the side
+const shownOf = (kind) => (fromBeside() && leaning(kind).degrees ? leaning(kind).state : first(kind))
 // A strip of pictures that turns below the mouse
 function strip(tag, state, more) {
   const turn = make(tag, state.faces ? '' : 'nothing', {className: 'turn' + (state.faces ? '' : ' none'), ...more})
   if (!state.faces) return turn
   turn.dataset.file = `pictures/${state.look}.png`
-  show(turn, 8)
+  turn.dataset.sights = state.sights || 10
+  turn.style.backgroundSize = `${turn.dataset.sights * 100}% 100%`
+  show(turn, rest(state))
   turn.onpointermove = (event) => show(turn, Math.min(Math.floor((event.offsetX / turn.clientWidth) * 8), 7))
-  turn.onpointerleave = () => show(turn, 8)
+  turn.onpointerleave = () => show(turn, rest(state))
   lazy.observe(turn)
   return turn
 }
@@ -134,16 +156,16 @@ function pairOf(kind) {
 }
 // Both turn together
 function both(kind) {
-  const all = make('div', '', {className: 'both'}), strips = pairOf(kind).map((state) => strip('div', state))
+  const all = make('div', '', {className: 'both'}), pair = pairOf(kind), strips = pair.map((state) => strip('div', state))
   all.append(...strips)
-  const turn = (event) => strips.forEach((one) => one.dataset.file && show(one, event ? Math.min(Math.floor(((event.offsetX % one.clientWidth) / one.clientWidth) * 8), 7) : 8))
+  const turn = (event) => strips.forEach((one, at) => one.dataset.file && show(one, event ? Math.min(Math.floor(((event.offsetX % one.clientWidth) / one.clientWidth) * 8), 7) : rest(pair[at])))
   all.onpointermove = turn, all.onpointerleave = () => turn()
   return all
 }
 // Where it stands, as somebody took it with --rooms: one picture, or two beside each other. It is alone if it stands nowhere, or if nobody asks for that.
 function inRooms(kind) {
   const looks = $('as').value.split(' '), files = looks.map((look) => kind.rooms?.[look]).filter(Boolean)
-  const all = files.length ? files.map((file) => make('div', '', {className: 'stands'})) : [strip('div', first(kind))]
+  const all = files.length ? files.map((file) => make('div', '', {className: 'stands'})) : [strip('div', shownOf(kind))]
   files.forEach((file, at) => { all[at].dataset.file = file; lazy.observe(all[at]) })
   if (looks.length < 2) return all[0]
   const two = make('div', '', {className: 'both'})
@@ -154,8 +176,9 @@ const compared = ([one, other]) => (other ? `before: ${whole(other.faces * 2)}` 
 function card(kind, whole_name) {
   const state = first(kind), one = make('button', '', {className: 'card', title: kind.name}), turn = DATA.base ? both(kind) : inRooms(kind)
   const by = functions[state.by[0]], floors = floorsOf(kind)
+  const [, at] = $('rule').value.split('mesh '), more = fromBeside() || at === `${LEANS}` ? ` · ${inDegrees(leaning(kind))}${kind.slopes ? ', by nature' : ''}` : at ? ` · ${overs(kind, at).map((value, level) => `${short(value)} ${['near', 'far'][level]}`).join(', ')}` : $('sort').value === 'waste' ? ` · ${whole(Math.round(waste(state)))} to spare` : kind.states.length > 1 ? ` · ${kind.states.length} states` : ''
   one.append(turn, make('b', whole_name ? kind.name : kind.name.split('/').slice(1).join('/') || kind.name, {className: colour(kind)}),
-    make('span', `${whole(largest(kind).faces * 2)} triangles${kind.states.length > 1 ? ` · ${kind.states.length} states` : ''}`),
+    make('span', `${whole(largest(kind).faces * 2)} triangles${more}`, {className: 'where'}),
     make('span', DATA.base ? compared(pairOf(kind)) : floors ? `${floors === 'the tent' ? '' : /\D/.test(floors) ? 'floors ' : 'floor '}${floors} · ${seldom(kind)}` : seeds.length ? `nowhere in ${seeds.length} games` : '', {className: 'where'}),
     make('span', `${by.file.replace('view/', '')}:${by.line}`))
   one.onclick = () => open(kind)
@@ -235,10 +258,10 @@ function list() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), grid = $('grid')
   grid.replaceChildren()
   if (shown === 'parts') return grid.append(...parts(words))
-  const rule = $('rule').value, judged = poor[rule]  // what a machine has found, or what somebody has said of it
-  const has = (kind) => !rule || (judged ? judged[1](kind) : kind.states.some((state) => breaks(state, rule)))
+  const rule = $('rule').value, judged = poor[rule], [, mesh] = rule.split('mesh ')  // what a machine has found, or what somebody has said of it
+  const has = (kind) => !rule || (judged ? judged[1](kind) : mesh ? overs(kind, mesh).some(Boolean) && !(mesh === `${LEANS}` && kind.slopes) : kind.states.some((state) => breaks(state, rule)))
   const found = kinds.filter((kind) => (!$('area').value || kind.name.startsWith($('area').value + '/')) && words.every((word) => kind.words.includes(word)) && has(kind))
-  const by = rule && !judged ? (a, b) => worst(b, rule) - worst(a, rule) : order[$('sort').value]
+  const by = mesh ? (a, b) => Math.max(...overs(b, mesh)) - Math.max(...overs(a, mesh)) : rule && !judged ? (a, b) => worst(b, rule) - worst(a, rule) : order[$('sort').value]
   if (by) found.sort(by)
   listed = found
   let area = ''
@@ -266,18 +289,18 @@ async function unpack(text) {
   return new DataView(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
 }
 const vertex = `#version 300 es
-in vec3 place; in vec3 facing; in vec4 shown; in vec4 made; in vec3 outward; in vec2 corner; in float picked;
+in vec3 place; in vec3 facing; in vec4 shown; in vec4 made; in vec3 outward; in vec2 corner; in float picked; in float marks;
 uniform vec3 right, up, eye, middle; uniform vec2 scale; uniform float nearest, step_;
-out vec3 facing_, at_; out vec2 corner_; out vec2 shown_; out float light_; flat out vec4 made_; flat out vec3 outward_; flat out float painted_, picked_;
+out vec3 facing_, at_; out vec2 corner_; out vec2 shown_; out float light_; flat out vec4 made_; flat out vec3 outward_; flat out float painted_, picked_, marks_;
 void main() {
   vec3 from = place - middle;
   gl_Position = vec4(dot(from, right) * scale.x, dot(from, up) * scale.y, -dot(from, eye) / nearest - float(gl_VertexID / 4) * step_, 1);
-  facing_ = facing; at_ = place; corner_ = corner; shown_ = shown.xy; painted_ = shown.z; light_ = shown.w; made_ = made; outward_ = outward; picked_ = picked;
+  facing_ = facing; at_ = place; corner_ = corner; shown_ = shown.xy; painted_ = shown.z; light_ = shown.w; made_ = made; outward_ = outward; picked_ = picked; marks_ = marks;
 }`
 const fragment = `#version 300 es
 precision highp float;
-in vec3 facing_, at_; in vec2 corner_; in vec2 shown_; in float light_; flat in vec4 made_; flat in vec3 outward_; flat in float painted_, picked_;
-uniform sampler2D drawing, paints; uniform vec3 eye, sun, surfaces[32], plants[60]; uniform float soft, plain, lines, any;
+in vec3 facing_, at_; in vec2 corner_; in vec2 shown_; in float light_; flat in vec4 made_; flat in vec3 outward_; flat in float painted_, picked_, marks_;
+uniform sampler2D drawing, paints; uniform vec3 eye, sun, surfaces[32], plants[60]; uniform float soft, plain, lines, any, mesh;
 out vec4 colour;
 float between(float low, float high, float value) { return smoothstep(low, high, value); }
 vec4 grown(float shape, int own, float each, float across, float along, float light) {
@@ -305,11 +328,28 @@ vec4 other(float shape, int own, float each, float across, float along, float li
   if (shape == STAVE) return vec4(mix(a, b, each) * (1.06 - .34 * across * across), 1);
   return vec4(mix(a, b, .6), far < .9 ? 1. : 0.);
 }
+// Every edge of it, and what is wrong with a face in its colour. In the second turn the edges of what is never seen lie over all others.
+vec4 bare(vec3 normal, bool inside) {
+  int marks = int(marks_);
+  vec2 edge = min(corner_, 1. - corner_) / max(fwidth(corner_), 1e-5);
+  float side = min(edge.x, edge.y), across = abs(corner_.x + corner_.y - 1.) / max(fwidth(corner_.x + corner_.y), 1e-5);
+  if (soft > .5) return (marks & 1) > 0 && side < 1. ? vec4(.43, .09, .09, .45) : vec4(0);
+  vec3 tone = PLAIN;
+  MARKS
+  if (inside) tone = vec3(.42, .09, .12);
+  if (picked_ > .5) tone = mix(tone, vec3(1., .74, .2), .55);
+  return vec4(tone * (.55 + .45 * max(dot(normal, sun), 0.)) * (side < 1. ? .22 : across < .7 ? .62 : 1.), 1);
+}
 vec3 below_white(vec3 value) { return mix(value, 1. - .0625 / max(value - .5, .25), step(.75, value)); }
 void main() {
   float matter = made_.x, flags = made_.y, grows = made_.z;
-  bool shade = grows < .5 && matter == SHADE;
-  if (shade != (soft > .5)) discard;
+  bool shade = grows < .5 && matter == SHADE, inside = grows < .5 && made_.w < .5 && dot(outward_, eye) < -.05;
+  if (mesh > .5) {
+    if (grows > .5 || shade || made_.w > .5) discard;
+    colour = bare(outward_, inside);
+    return;
+  }
+  if (soft < 1.5 && shade != (soft > .5)) discard;
   vec4 tone;
   if (grows > .5) tone = made_.x < .5 ? grown(0., int(made_.y), made_.w, shown_.x, shown_.y, light_) : other(made_.x, int(made_.y), made_.w, shown_.x, shown_.y, light_);
   else tone = painted_ > .5 ? texelFetch(paints, clamp(ivec2(floor(shown_)), ivec2(0), textureSize(paints, 0) - 1), 0) : any < .5 ? vec4(.62, .6, .58, 1) : texelFetch(drawing, clamp(ivec2(floor(shown_)), ivec2(0), textureSize(drawing, 0) - 1), 0);
@@ -321,7 +361,6 @@ void main() {
   }
   if (tone.a < .5) discard;
   if (plain > .5) tone.rgb = vec3(.66, .65, .63);
-  bool inside = grows < .5 && made_.w < .5 && dot(outward_, eye) < -.05;
   vec3 normal = outward_.z < -.3 && grows < .5 ? outward_ : normalize(facing_);
   vec3 surface = grows > .5 ? vec3(.1, .3, 0) : surfaces[int(matter)];
   if (plain > .5) surface = vec3(.15, .3, 0);
@@ -349,11 +388,14 @@ void main() {
 }`
 const shapesOfPlants = {BARK: 0, HOLLOW: 0, BLOSSOM: 0, DAISY: 0, RIB: 0, STAVE: 0, ...DATA.shapes}
 const named = {SHADE: matters.indexOf('Shade'), FIRE: matters.indexOf('Fire'), LAMP: matters.indexOf('Lamp'), ...shapesOfPlants}
+// The colours of take_draft() (engine/catalogue/portraits.cpp), the worst fault first, and what each says
+const faults = [[1, [.95, .25, .25], 'never seen'], [64, [.76, .45, .95], 'in the air'], [2, [.98, .58, .25], 'runs through others'], [4, [.42, .62, 1], 'lies on others'], [32, [.42, .84, .45], 'nothing below it'], [8, [.98, .86, .35], 'could be merged']]
+const inWords = {PLAIN: 'vec3(.84, .83, .8)', MARKS: [...faults].reverse().map(([mark, tone]) => `if ((marks & ${mark}) > 0) tone = vec3(${tone.map((part) => part.toFixed(2))});`).join(' ')}
 function program(over, under) {
   const made = gl.createProgram()
   for (const [kind, text] of [[gl.VERTEX_SHADER, over], [gl.FRAGMENT_SHADER, under]]) {
     const shader = gl.createShader(kind)
-    gl.shaderSource(shader, text.replace('precision highp float;', 'precision highp float;\n' + Object.entries(named).map(([name, value]) => `#define ${name} ${value}.0\n`).join('')))
+    gl.shaderSource(shader, text.replace('precision highp float;', 'precision highp float;\n' + [...Object.entries(named).map(([name, value]) => [name, `${value}.0`]), ...Object.entries(inWords)].map(([name, value]) => `#define ${name} ${value}\n`).join('')))
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader))
     gl.attachShader(made, shader)
@@ -364,7 +406,7 @@ function program(over, under) {
     if (where) all.length > 4 || name === 'surfaces' ? gl.uniform3fv(where, all) : gl[`uniform${all.length}f`](where, ...all)
   }}
 }
-const viewer = gl && {body: program(vertex, fragment), floor: program(floorVertex, floorFragment), around: 0, above: 56, zoom: 1, plain: 0, lines: 0, ground: 1, draws: 0, before: 0}
+const viewer = gl && {body: program(vertex, fragment), floor: program(floorVertex, floorFragment), around: 0, above: 56, zoom: 1, plain: 0, mesh: 0, far: 0, order: 1, drawn: 0, ground: 1, draws: 0, before: 0}
 function texture(picture) {
   const one = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, one)
@@ -392,7 +434,7 @@ function corners(view, moved) {
       all.set(grows ? [(u & 7) / 3 - 1, ((u >> 3) & 15) / 15, 0, light] : [u / 16, (v & 32767) / 16, v >> 15, light], to + 6)
       all.set(grows ? [flags & 7, flags >> 3, 1, ((u >> 7) & 63) / 64] : [matter, flags, 0, card], to + 10)
       all.set([i % 2, i >> 1], to + 17)
-      all[to + 20] = moved[view.getInt16(from + 14, true)] ?? -1
+      all[to + 20] = moved[view.getInt16(from + 14, true)] ?? -1, all[to + 21] = view.getUint16(from + 18, true)
     }
     const one = cross(minus(places[1], places[0]), minus(places[2], places[0])), two = cross(minus(places[3], places[2]), minus(places[1], places[3]))
     let way = [one[0] - two[0], one[1] - two[1], one[2] - two[2]]
@@ -404,16 +446,16 @@ function corners(view, moved) {
   }
   return all
 }
-// `made` has four numbers from 10 on, `outward` three from 14, `corner` two from 17, `picked` one at 19, and at 20 is the call that has built it.
+// `made` has four numbers from 10 on, `outward` three from 14, `corner` two from 17, `picked` one at 19, at 20 is the call that has built it, and at 21 what is wrong with it.
+const BEHIND = 0x8000  // among what is wrong with a face: the camera of the game does not see it, it only throws a shadow
 function prepare(state, all, picture) {
-  const count = all.length / LONG, index = new Uint32Array((count / 4) * 6)
-  for (let face = 0; face < count / 4; face++) index.set([0, 1, 2, 1, 3, 2].map((at) => face * 4 + at), face * 6)
+  const index = new Uint32Array(Array.from({length: all.length / LONG / 4}, (_, face) => face * 4).filter((first) => !viewer.sorted || all[first * LONG + 21] < BEHIND).flatMap((first) => [0, 1, 2, 1, 3, 2].map((at) => first + at)))
   viewer.array && (gl.deleteVertexArray(viewer.array), gl.deleteBuffer(viewer.buffer), gl.deleteBuffer(viewer.index), gl.deleteTexture(viewer.drawing))
   viewer.array = gl.createVertexArray(), viewer.buffer = gl.createBuffer(), viewer.index = gl.createBuffer()
   gl.bindVertexArray(viewer.array)
   gl.bindBuffer(gl.ARRAY_BUFFER, viewer.buffer)
   gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW)
-  for (const [name, size, from] of [['place', 3, 0], ['facing', 3, 3], ['shown', 4, 6], ['made', 4, 10], ['outward', 3, 14], ['corner', 2, 17], ['picked', 1, 19]]) {
+  for (const [name, size, from] of [['place', 3, 0], ['facing', 3, 3], ['shown', 4, 6], ['made', 4, 10], ['outward', 3, 14], ['corner', 2, 17], ['picked', 1, 19], ['marks', 1, 21]]) {
     const where = viewer.body.at(name)
     if (where < 0) continue
     gl.enableVertexAttribArray(where)
@@ -423,10 +465,13 @@ function prepare(state, all, picture) {
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
   gl.bindVertexArray(null)
   Object.assign(viewer, {state, all, count: index.length, drawing: texture(picture), any: picture ? 1 : 0})
-  draw()
+  viewer.call >= 0 && !viewer.order ? pick(viewer.call) : draw()
 }
 function pick(call) {
   if (!viewer?.all) return
+  viewer.call = call
+  if (viewer.drawn && call >= 0) return flip('drawn', 0), flip('order', 0), put(viewer.shown)  // which marks the part as soon as it is there
+  if (viewer.order && call >= 0) return whole_body()
   const calls = viewer.state.calls, inside = new Set(call < 0 ? [] : [call])
   calls.forEach((one, at) => inside.has(one[0]) && inside.add(at))
   for (let at = 0; at < viewer.all.length; at += LONG) viewer.all[at + 19] = inside.has(viewer.all[at + 20]) ? 1 : 0
@@ -464,15 +509,17 @@ function draw() {
   gl.useProgram(body.made)
   for (const [name, value] of Object.entries(each)) body.put(name, value)
   body.put('sun', sun.map((value) => value / length)), body.put('step_', Math.max(0.07 / nearest / (viewer.count / 6), 2.4e-7))
-  body.put('plain', viewer.plain), body.put('lines', viewer.lines), body.put('any', viewer.any)
+  body.put('plain', viewer.plain), body.put('mesh', viewer.mesh), body.put('any', viewer.any)
   body.put('surfaces', DATA.surfaces.flat())
   body.put('plants', DATA.plants.map((four, at) => state.tints?.[at] || four).flat())
   gl.uniform1i(gl.getUniformLocation(body.made, 'drawing'), 0), gl.uniform1i(gl.getUniformLocation(body.made, 'paints'), 1)
-  gl.enable(gl.DEPTH_TEST), gl.depthFunc(gl.LEQUAL), gl.depthMask(true), gl.disable(gl.BLEND)
+  gl.enable(gl.DEPTH_TEST), gl.depthFunc(viewer.sorted ? gl.ALWAYS : gl.LEQUAL), gl.depthMask(true), gl.disable(gl.BLEND)
   gl.bindVertexArray(viewer.array)
-  body.put('soft', 0), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
+  const at_once = viewer.sorted && !viewer.mesh  // each face when it is its turn, also the soft ones
+  if (!at_once) body.put('soft', 0), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
   gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false)
-  body.put('soft', 1), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
+  if (viewer.mesh) gl.disable(gl.DEPTH_TEST)
+  body.put('soft', at_once ? 2 : 1), gl.drawElements(gl.TRIANGLES, viewer.count, gl.UNSIGNED_INT, 0)
   gl.depthMask(true)
 }
 if (viewer) {
@@ -486,6 +533,7 @@ if (viewer) {
   canvas.onpointerdown = (event) => canvas.setPointerCapture(event.pointerId)
   canvas.onpointermove = (event) => {
     if (!event.buttons) return
+    whole_body()
     viewer.around -= event.movementX * 0.5
     viewer.above = Math.min(Math.max(viewer.above + event.movementY * 0.5, -89), 89)
     draw()
@@ -495,19 +543,66 @@ if (viewer) {
     const way = {ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10]}[event.key]
     if (!way) return
     event.preventDefault()
+    whole_body()
     viewer.around += way[0], viewer.above = Math.min(Math.max(viewer.above + way[1], -89), 89)
     draw()
   }
-  const bar = document.querySelector('#view div')
-  for (const [text, around, above] of [['Game', 0, 56], ['Front', 0, 12], ['West', 90, 12], ['Back', 180, 12], ['East', 270, 12], ['Above', 0, 88], ['Below', 0, -60]]) {
-    bar.append(make('button', text, {onclick: () => { Object.assign(viewer, {around: around + viewer.before, above, zoom: 1}); draw() }}))
+  const bar = $('bar')
+  for (const [text, around, above] of [['Game', 0, 56], ['Front', 0, 12], ['West', 90, 12], ['Back', 180, 12], ['East', 270, 12], ['Side', 90, 0], ['Above', 0, 88], ['Below', 0, -60]]) {
+    bar.append(make('button', text, {title: text === 'Side' ? 'At the height of the floor: here one sees whether it stands upright' : '', onclick: () => {
+      const game = text === 'Game'
+      Object.assign(viewer, {around: game ? 0 : around + viewer.before, above, zoom: 1}), draw()
+      game && !viewer.mesh ? whole_body(0) : whole_body()
+    }}))
   }
-  for (const [text, what] of [['Without colours', 'plain'], ['Faces', 'lines'], ['Ground', 'ground'], ['Drawing below it', 'draws']]) {
-    bar.append(make('button', text, {className: viewer[what] ? 'on' : '', onclick: (event) => { viewer[what] = 1 - viewer[what]; event.target.className = viewer[what] ? 'on' : ''; draw() }}))
+  const titles = {
+    order: 'As the game draws it: what comes later lies above, also if it is further away. That is only right for its own camera',
+    drawn: 'What the game draws for its own camera, from every side. Some bodies have another form there than for an eye that goes around them',
   }
+  for (const [text, what] of [['Mesh', 'mesh'], ['Far level', 'far'], ['In its order', 'order'], ['Form for the game', 'drawn'], ['Without colours', 'plain'], ['Ground', 'ground'], ['Drawing below it', 'draws']]) {
+    bar.append(make('button', text, {id: `switch-${what}`, title: titles[what] || '', className: viewer[what] ? 'on' : '', onclick: () => {
+      if (what === 'order') return whole_body(viewer.order)
+      flip(what, 1 - viewer[what]), $('marks').hidden = !viewer.mesh
+      if (viewer.mesh) whole_body()
+      viewer.shown && ['far', 'drawn'].includes(what) ? put(viewer.shown) : draw()
+    }}))
+  }
+  for (const [, tone, text] of faults) $('marks').append(make('span', text, {style: `color: rgb(${tone.map((part) => part * 255)})`}))
   new ResizeObserver(draw).observe(canvas)
 }
-async function choice(kind, state) {
+// Loads the shape of a state, in the level that somebody wants to see, or only what the game draws of it
+async function put(state) {
+  const far = viewer.far && state.low ? 1 : 0, sorted = Boolean(viewer.order && state.drawn), file = state.drawn && (sorted || viewer.drawn) ? state.drawn[far] : far ? state.low : state.shape
+  if (viewer.shown !== state) viewer.all = null, viewer.call = -1, gl.clear(gl.COLOR_BUFFER_BIT)
+  viewer.shown = state, viewer.wanted = file + sorted
+  if (!state.faces) return
+  const [packed, picture] = await load(file), drawing = picture && (await image(picture)), all = corners(await unpack(packed), state.moved)
+  if (viewer.shown !== state || viewer.wanted !== file + sorted) return  // somebody has gone on meanwhile
+  viewer.sorted = sorted
+  prepare(state, all, drawing)
+}
+// The game sorts a body for its own camera. From any other place, and to see its edges or its parts, all of it is there and the nearest is seen
+function whole_body(is_whole = 1) {
+  if (viewer.order === 1 - is_whole) return
+  flip('order', 1 - is_whole)
+  if (viewer.shown) put(viewer.shown)
+}
+function flip(what, on) { viewer[what] = on, $(`switch-${what}`).className = on ? 'on' : '' }
+// The numbers of its form with their limits, near and far. What is above one is marked.
+function meshOf(state) {
+  const table = make('table', '', {className: 'mesh'}), said = (one, two = one) => (one === two ? `${one}` : `${one} | ${two}`)
+  const row = (tag, ...cells) => { const one = make('tr'); one.append(...cells.map((cell) => (cell.nodeType ? cell : make(tag, cell)))); table.append(one) }
+  const [near, far] = state.meshes, count = (what) => [whole(near[what]), whole(far[what])]
+  row('th', 'near', 'far', 'at most', '')
+  row('td', ...count('triangles'), '', 'triangles')
+  row('td', ...[near, far].map((mesh) => make('td', whole(mesh.seen), {className: mesh.seen > enough(mesh) ? 'weak' : ''})), said(...[near, far].map((mesh) => whole(Math.round(enough(mesh))))), 'of them the camera of the game sees')
+  row('td', ...count('parts'), '', 'parts that share no corner')
+  row('td', ...[near, far].map((mesh) => whole(Math.round(mesh.hanging))), '', 'square pixels of undersides with nothing below them')
+  DATA.limits.forEach(([, wrong], at) => at !== DENSE && row('td', ...[near, far].map((mesh) => make('td', short(mesh.numbers[at]), {className: mesh.numbers[at] > mesh.most[at] ? 'weak' : ''})),
+    near.most[at] < 100 ? said(near.most[at], far.most[at]) : '', at === LEANS && leanOf(state).degrees ? `${wrong}: it ${inDegrees(leanOf(state))}` : wrong))
+  return table
+}
+async function choice(kind, state, beside = false) {
   const facts = $('facts'), ways = make('div', '', {id: 'ways'}), pairs = make('dl')
   for (const [text, key, way] of [['Previous', 'p', -1], ['Next', 'n', 1]]) {
     const other = listed[listed.indexOf(kind) + way]
@@ -547,6 +642,7 @@ async function choice(kind, state) {
     add('One is at', floor === DATA.tent ? 'the tent between two floors: tools/beyond.py shot NAME --at s4' :
       `floor ${floor}, room ${room} of adventure ${seed} ${day}`.trim() + `: tools/beyond.py shot NAME --seed ${seed} --at ${floor}:${room}${day && ` --do "${DATA.days[day]}"`}`)
   }
+  add('It slopes', kind.slopes)
   add('Today', kind.today), add('From all sides', kind.around), add('Notes', (kind.notes || []).join('\n'))
   facts.append(pairs)
   const wrongs = DATA.rules.map(([wrong, most], at) => breaks(state, at) && `${wrong} (${state.judged[at].toFixed(1)}, at most ${most})`).filter(Boolean)
@@ -555,6 +651,7 @@ async function choice(kind, state) {
     for (const wrong of wrongs) all.append(make('li', wrong))
     facts.append(make('h3', 'What a machine finds wrong'), all)
   }
+  if (state.meshes?.[0].counts) facts.append(make('h3', 'Its mesh, engine/docs/BODIES.md'), meshOf(state))
   for (const film of kind.films || []) facts.append(make('h3', `Its motion: ${film}`), make('video', '', {src: `../bodies-notes/films/${film}.mp4`, controls: true, loop: true, muted: true, preload: 'metadata'}))
   if (state.faces) {
     const both = make('div', '', {className: 'low'})
@@ -589,19 +686,16 @@ async function choice(kind, state) {
   state.calls.forEach((one, at) => one[0] < 0 && builds(at) && add_part(at, 0))
   if (parts.children.length) facts.append(make('h3', 'Its parts, and in how many bodies each is. A click shows them all'), parts)
   if (!viewer) return
-  viewer.all = null
   const out = turned(state.ground || [0, 1, 0, 0, 0, 1, 0])
-  viewer.before = state.place === 2 ? (Math.atan2(-out[0], out[1]) * 180) / Math.PI : 0  // Nobody sees the back of what hangs on a wall.
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  if (!state.faces) return
-  const [packed, picture] = await load(state.shape)
-  prepare(state, corners(await unpack(packed), state.moved), picture && (await image(picture)))
+  viewer.before = state.place === 2 ? (Math.atan2(-out[0], out[1]) * 180) / Math.PI : state.front || 0  // Nobody sees the back of what hangs on a wall.
+  if (beside) Object.assign(viewer, {around: 90 + viewer.before, above: 0}), flip('order', 0), flip('drawn', leanOf(state).form)
+  await put(state)
 }
-function open(kind, state = first(kind)) {
+function open(kind, state = shownOf(kind)) {
   if (!$('dialog').open) $('dialog').showModal()
   $('facts').scrollTop = 0
-  if (viewer) Object.assign(viewer, {around: 0, above: 56, zoom: 1})
-  choice(kind, state)
+  if (viewer) Object.assign(viewer, {around: 0, above: 56, zoom: 1}), flip('order', viewer.mesh ? 0 : 1), flip('drawn', 0)
+  choice(kind, state, fromBeside())
 }
 $('dialog').onclose = () => (location.hash = '')
 $('dialog').onkeydown = (event) => event.ctrlKey || event.metaKey || document.querySelector(`#ways [accesskey="${event.key}"]`)?.click()
@@ -610,16 +704,27 @@ $('dialog').onclick = (event) => event.target === $('dialog') && $('dialog').clo
 if (DATA.base) {
   document.title = 'What has changed'
   document.querySelector('h1').textContent = `Not as in ${DATA.base}`
-  $('grid').style.gridTemplateColumns = 'repeat(auto-fill, minmax(380px, 1fr))'
 }
 for (const area of areas) $('area').append(make('option', area, {value: area}))
 for (const name of ['bodies', 'parts']) $(name).onclick = () => { choose(name); list() }
 DATA.rules.forEach(([wrong], at) => $('rule').append(make('option', `${wrong[0].toUpperCase()}${wrong.slice(1)}`, {value: at})))
+DATA.limits.forEach(([, wrong], at) => $('rule').append(make('option', `Its mesh: ${wrong.replace('in a hundred ', '')}`, {value: `mesh ${at}`})))
 for (const [name, [text, is]] of Object.entries(poor)) if (kinds.some(is)) $('rule').append(make('option', `Judged by eye: ${text}`, {value: name}))
-$('search').oninput = $('area').onchange = $('sort').onchange = $('rule').onchange = $('which').onchange = list
-$('as').hidden = Boolean(DATA.base) || !kinds.some((kind) => kind.rooms)
-$('as').onchange = () => { $('grid').style.gridTemplateColumns = $('as').value.includes(' ') ? 'repeat(auto-fill, minmax(380px, 1fr))' : ''; list() }
-list()
+$('search').oninput = $('area').onchange = $('sort').onchange = $('which').onchange = list
+$('rule').onchange = () => { if ($('rule').value === `mesh ${LEANS}`) $('as').value = 'side'; spread() }
+if (DATA.base || !kinds.some((kind) => kind.rooms)) for (const one of [...$('as').options].slice(2)) one.remove()
+// A card with two pictures needs more room.
+function spread() { $('grid').style.gridTemplateColumns = DATA.base || $('as').value.includes(' ') ? 'repeat(auto-fill, minmax(380px, 1fr))' : ''; list() }
+$('as').onchange = spread
+spread()
+{ // How old the page is, and what it shows
+  const {made, branch, commit, at, own} = DATA.shown, minutes = Math.max(Math.round((Date.now() / 1000 - made) / 60), 0)
+  const day = (seconds) => new Date(seconds * 1000).toLocaleString('en-GB', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}).replace(' at ', ', ')
+  const many = (count, what) => `${count} ${what}${count === 1 ? '' : 's'}`
+  const ago = minutes < 1 ? 'just now' : `${minutes < 60 ? many(minutes, 'minute') : minutes < 2880 ? many(Math.round(minutes / 60), 'hour') : many(Math.round(minutes / 1440), 'day')} ago`
+  const more = own ? `, and what this checkout has changed since in ${many(own, 'file')} of the view` : ''
+  $('made').textContent = `Made on ${day(made)}, ${ago}.` + (commit ? ` It shows the branch ${branch.replace('origin/', '')} as it was on ${day(at)} (${commit})${more}.` : '')
+}
 const [asked, which] = decodeURIComponent(location.hash.slice(1)).split(' ')
 if (asked) {
   const kind = kinds.find((one) => one.name === asked)

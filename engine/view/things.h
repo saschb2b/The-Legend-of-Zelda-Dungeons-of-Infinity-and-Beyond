@@ -1,6 +1,7 @@
 // The game's things in the view: which of them it shows by itself, and where they stand.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <deque>
@@ -15,6 +16,7 @@
 #include "view/floor_pieces.h"
 #include "view/forms.h"
 #include "view/matter.h"
+#include "view/pot_form.h"
 #include "view/rooms.h"
 #include "view/switch_rings.h"
 #include "view/switch_walls.h"
@@ -54,6 +56,7 @@ struct ThingType {
     bool stays = false;   // never goes through a door
     bool statue = false;  // looks like one until it wakes up
     bool falls = false;   // rain and leaves, which nothing lights by itself
+    bool seal = false;    // the light between the posts of the last gate faces down the way
     bool hero = false;    // the player
     bool strung = false;  // a chain: each of its pictures is somewhere else over the floor,
     bool hovers = false;  // and that over the game's own shadow, which it draws first
@@ -91,12 +94,16 @@ struct Stand {
     bool flat = false;       // and that is as low as the plate under a pot or the logs of a bridge: the light there and the shadows on it are those of a floor
     static constexpr double kFlat = 4;
     bool borne = false;      // the player wears, holds or carries it
+    int8_t hero = -1;        // which one of them this is, or who has it on him (world/party.h). -1: neither
     Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h)
+    double in_hands = 0;     // How much of its place is one in his drawing: 1 as long as he has it, less on its way there and from there.
+    bool behind_him = false;  // And that drawing hides it.
     // What the player does with his hands right now: he lifts something or puts it down.
     struct Lifting {
         float picture = -1;  // of his drawing, from 0 up when he lifts it and down to 0 when he puts it down. Less: neither
         bool puts_down = false;
-        int8_t x = 0, y = 0;  // the way he looks
+        int8_t x = 0, y = 0;  // The way he looks in that drawing. What he lifts has the one in which he looks in the room, and only an eye behind him sees
+                              // another one (NovaThird_Turn).
     } lifting;
     // In the way through a wall, how deep in there, and through which door.
     double inside = 0;
@@ -110,7 +117,11 @@ struct Stand {
     // Where it touches the floor, or would if it came down: the middle in the flat picture, half its width, and how far below it that is.
     struct Touch {
         double x = 0, y = 0, half = 7, air = 0;
+        double to_come = 0;     // of that in a picture between two steps (between.h)
+        double parted = 0;      // and how high it is for its shadows, which leave it slowly (leaps.h)
         bool on_own = true, on_other = false;  // of the two floors: which show the mark of what is in the air
+        // So high it is for where they lie: at most twice that, or they would be far away before anybody has seen them go.
+        double apart() const { return std::min(air - to_come, 2 * parted); }
     } touch;
     bool casts = false;        // a shadow there, or if it shines at least a mark while it is in the air
     // It stands in water or in sand, which reaches so high above its foot. Its middle is there, and half as wide as this is the hole that it
@@ -127,13 +138,28 @@ struct Stand {
     float asleep = 0;          // how much of a statue is still stone. It loses that when it wakes up
     // Something solid. Its picture is drawn into a place of its own on the canvas of the flat pictures.
     const Form* form = nullptr;
+    const PotForm* pot = nullptr;  // which clay pot it is, if it is one
     int screen = -1;           // of a machine in the arcade: what falls out of it (ArcadeScenes::light)
     int chest = -1;            // which of the kinds of chests it is (chest.h),
-    float open = 0;            // and how far its lid is on its way
+    double opened = 0;         // and how many steps ago the game has opened it (chest_motion.h), 0 for one that is shut
+    int find = 0;              // what comes out of it, by the game's number (chest_finds.h)
+    enum Shows : uint8_t { kWhole, kBox, kLid } shows = kWhole;  // of that, as long as something is between its box and its lid (chest_finds.h)
+    double rises = -1;         // How high the game has what comes out of a chest. Below 0: it does not come out of one
+    double rows = 0;           // of that, those of its picture that have pixels
+    double ends = std::numeric_limits<double>::infinity();  // the row of its picture below which nothing of it is seen
+    // An eye that goes around sees the chest from all sides, and what is drawn may be wider than that is deep. So far to each side of its middle there is room for it: above
+    // that row, where the lid is at first, and below it in the box. 0: it is in none
+    struct Room {
+        static constexpr double kNearer = 1;  // than its middle it is drawn, or it would be in one plane with the light in the chest
+        double above = 0, below = 0;
+    } room;
+    double nearer = 0;         // And if he holds that chest up, it is nearer by so many pixels, for its depth alone, as the chest is (SolidThings::nearer_in_hands).
     bool priced = false;       // for sale: its price stands at it
     bool twin = false;         // a piece of the room that looks the same is at the same place, and it has a shadow already
+    int over = 0;              // so many pictures at the same place are drawn before it: an eye behind the player has them in one plane
     double left = 0, top = 0;  // the upper left corner of its picture, in the room
     bool burns = false;        // a flame stands on it
+    float moved = 0;           // how far a part of an attraction in the arcade is on its way (arcade_fair.h), and how many fields of the tower are lit
     const WallPicture* hung = nullptr;  // has a body on a wall (wall_things.h)
     Area cell;                 // that place. Empty as long as nobody can see it
     int model = -1;            // in SolidThings
@@ -152,14 +178,20 @@ struct Stand {
     bool is_over_floor() const { return casts && !is_up() && inside < kDeepInside; }
     // and whether it keeps light from there.
     bool has_shadow() const { return is_over_floor() && (type->casts || !type->shines()); }
-    // The player, and whatever goes with him
-    bool is_his() const { return borne || type->hero; }
+    // Which one of the players it is, or goes with. -1: none of them. A test doesn't say which one, then it is the first
+    int whom() const { return borne || type->hero ? std::max<int>(hero, 0) : -1; }
+    bool is_his(int player) const { return player >= 0 && whom() == player; }
     // Wall lights and pieces of the floor belong to the picture that is draped over the room.
     bool is_painted() const { return type->kind == ThingType::kPainted && level < kLevelAboveUpper && !raised; }
     bool is_in(RoomModels::Which which) const {
         return which == RoomModels::kEvery || level > kLevelAboveLower || tall == (which == RoomModels::kTall);
     }
 };
+
+// This hero, or the first one there if it is all the same. nullptr if he isn't to be seen.
+const Stand* find_hero(const std::vector<Stand>& stands, int hero = -1);
+// The one who holds this, or else the one nearest to it.
+const Stand* find_hero_of(const std::vector<Stand>& stands, const Stand& thing);
 
 // Goes through what stands on a level, which is in order, from the back to the front. Calls `thing` for each and before that `scenery` for
 // the rows that lie further back.
@@ -199,7 +231,10 @@ public:
 
     // Before a picture, so many steps after the last one: looks up the layers of the present room.
     void begin(int passed = 1);
-    const ThingType& type_of(const Instance& instance) const { return types_[static_cast<size_t>(instance.object)]; }
+    // For an eye behind the player: how far north of his place he is drawn, before something solid (NovaThird_StandsOff).
+    void hold_off(double off) { off_ = off; }
+    const ThingType& type_of(int object) const { return types_[static_cast<size_t>(object)]; }
+    const ThingType& type_of(const Instance& instance) const { return type_of(instance.object); }
     // An instance's sprite as it is drawn, with its origin from the upper left corner. All 0 without one.
     struct Size {
         double width = 0, height = 0, left = 0, top = 0;
@@ -208,6 +243,7 @@ public:
     // Whether the game's tiles or one of its waterfalls hide an item in a layer completely. It has put some behind statues and shelves for whoever looks
     // there, and those of this view have another outline.
     bool is_out_of_sight(const Instance& instance, const Layer& layer) const;
+    bool is_on_lower(Instance& instance) const;  // of the two floors, also where a bridge leads over it
     // Finds out where a thing stands. False if it belongs into the flat picture.
     bool find_stand(Instance& instance, const Layer& layer, Stand& stand);
     // Adds it to those that stand, in one or many pieces. What it draws is known by now.
@@ -258,12 +294,14 @@ private:
     Instance* holder_of(Instance& instance) const;
     bool is_under_pot(const Instance& instance) const;
     bool is_in_hands(Instance& instance) const;
+    int find_held_up() const;  // its number, 0 for nothing
     Rectangle drawn_part(const Instance& instance) const;
     int floor_of(Instance& instance, int level) const;
     enum Slow { kHeight, kStone, kLid };
     double glide(const Instance& instance, Slow what, double to);
     int raised(const Instance& ring, double picture);
     double order_over(const Instance& instance, bool lower) const;
+    bool stand_off(const ThingType& type, double foot, double end, Stand& stand, Walls::Place& off) const;
     void place(const ThingType& type, double foot, double end, Stand& stand) const;
     const Form* form_of(Instance& instance, const Size& size) const;
     const WallPicture* hung_as(const Instance& instance) const;
@@ -273,6 +311,7 @@ private:
     Stand::Lifting lifting_of(Instance& hero) const;
     bool is_asleep(Instance& instance) const;
     int inside_of(Instance& instance, ThingShape shape) const;
+    const PotForm& pot_from(double x, double y);  // the one that stood there at first
     static int screen_of(const Instance& instance, ThingShape shape, int inside);
     double read(Instance& instance, Name name, double otherwise = 0) const;
 
@@ -281,7 +320,7 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, which, shows_price, price, player, player_foot, pusher, leaves, load, ring,
-            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up;
+            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned;
     };
     const Known known_;
     const SwitchRing low_walls_;
@@ -310,6 +349,7 @@ private:
     ThingType gear_types_[3];             // the player's shield and bow, his lantern, and its flame
     std::vector<int> gear_;               // the sprites of the first,
     int lantern_ = -1, flame_ = -1;       // and of the others
+    std::deque<PotForm> pots_;            // of this floor, as many as have been seen
     std::deque<Form> pieces_;             // of rings and rollers in this picture, and with a price
     const Layer* levels_[kLevels] = {};
     const Layer* floors_[2] = {};         // of what lies on the lower and the upper floor,
@@ -322,6 +362,7 @@ private:
         bool seen;  // in this picture
     };
     std::vector<Gliding> gliding_;
+    double off_ = 0;
     struct Ring {
         int instance;
         SwitchWall::Rising rising;
@@ -329,6 +370,7 @@ private:
     };
     std::vector<Ring> rings_;
     int passed_ = 1;  // steps since the last picture
+    int held_up_ = 0;
     double beats_ = 0;
     Value hidden_[2];                     // between unhide() and hide()
 };

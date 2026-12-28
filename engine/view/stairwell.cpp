@@ -144,11 +144,15 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     camera_.widen({more.left * kPart, more.top * kPart, more.right * kPart, more.bottom * kPart});
 
     stands_.clear();
+    Place lit = hero_;
     float ahead = 4;  // His light goes before him,
     for (const Stand& one : stands) {
         if (!one.type->hero && !one.type->held) continue;
-        if (one.type->lantern) ahead = -6;  // or it hangs at his belt, on the side that one sees from behind
-        constexpr double kFeet = 2;  // so far below his place his picture ends
+        constexpr double kFeet = 2;    // so far below his place his picture ends
+        constexpr float kBehind = 32;  // and so far the other one is behind him
+        const bool is_first = std::max<int>(one.hero, 0) == stair_.first;
+        const Place at = is_first ? hero_ : place_of(stair_.walked - kBehind, stair_.side);
+        if (one.type->lantern && (is_first || ahead > 0)) lit = at, ahead = -6;  // or it hangs at a belt, on the side that one sees from behind
         Stand stand = one;
         stand.level = kLevelUpper;
         stand.low = stand.tall = stand.raised = false;
@@ -156,12 +160,13 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
         stand.gate = nullptr;
         stand.wading = {};
         stand.middle = stand.x;
-        stand.spot.aside = static_cast<double>(hero_.x) - stand.x;
-        stand.spot.y = stand.spot.order = hero_.y;
-        stand.spot.z = hero_.z;
+        stand.spot.aside = static_cast<double>(at.x) - stand.x;
+        stand.spot.y = stand.spot.order = at.y;
+        stand.spot.z = at.z;
         stand.spot.foot = stand.y + kFeet;
         stands_.push_back(stand);
     }
+    std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& one, const Stand& other) { return one.spot.order < other.spot.order; });
 
     const float next = stair_.next, beat = static_cast<float>(time % 100000), around = light_around(stair_.light), burns = light_on_him(stair_.light);
     Mood mood = mix(mood_of(stair_.from), mood_of(stair_.to), next);
@@ -188,13 +193,16 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     Place from = on_stair(-7.5f, 84, 108);
     from.x *= -stair_.side;
     const std::vector<Lamp> lamps = {lamp(from, 250, above, 0),
-                                     lamp({hero_.x + stair_.side * ahead, hero_.y + 6, hero_.z + 14}, 104, Colour{1.45f, 1.10f, 0.74f} * (flicker * burns), 0),
+                                     lamp({lit.x + stair_.side * ahead, lit.y + 6, lit.z + 14}, 104, Colour{1.45f, 1.10f, 0.74f} * (flicker * burns), 0),
                                      lamp({0, -20, hero_.z - 210}, 330, below, 0)};
     lighting_.set(mood, 0, lamps, time, burns);
 
     stage_.clear();
     stage_.spot.at = hero_;
-    stage_.tint = Colour{1, 1, 1} * part_of(stair_.light, 0, 0.12f);
+    if (stair_.from == 12 && stair_.to == 13) {
+        stage_.spot.inside = softly(stair_.light);
+        stage_.spot.outside = Colour{1, 1, 1} * stage_.spot.inside;
+    } else stage_.tint = Colour{1, 1, 1} * part_of(stair_.light, 0, 0.12f);
 }
 
 void Stairwell::draw(const Frame& frame) {
@@ -226,7 +234,8 @@ void Stairwell::draw(const Frame& frame) {
     put(graphics_, "Below", {deep.red, deep.green, deep.blue, 620});
     put(graphics_, "StoneAbove", {upper.red, upper.green, upper.blue});
     put(graphics_, "StoneBelow", {lower.red, lower.green, lower.blue});
-    put(graphics_, "Time", frame.time);
+    const auto eye = frame.camera.eye();
+    put(graphics_, "LastStair", {eye.x,eye.y,eye.z,stair_.from == 12 && stair_.to == 13 ? stair_.walked : -1.0f});
     put_texture(graphics_, "Noise", shaders_.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
     graphics_.draw_mesh(mesh_, 0, quads_, graphics_.plain().texture);
     graphics_.set_shader(-1);

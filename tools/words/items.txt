@@ -1,0 +1,637 @@
+# Written by a tool out of the arrays that the scripts had until December 2026
+note items Things that Link finds, buys and carries. Their names stand in the bag, in shops and in the message about a find
+note *.got The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
+note *.info What the thing does or is for: below its name in the bag, in a shop and in the message about a find
+note items.got The first line of the message about a find. {item} is one of the texts whose key ends in .got
+note items.title The first line of what the bag tells about a thing in the flat view, above what it is for
+note items.food Something to eat. Each one gives back some hearts
+note items.pop Soda from a machine. {flavor} is one of the brands below, which do not exist: if your language needs "de" or "d'" before them, write it there
+note items.unknown Only for a thing that the game does not know. Nobody should ever see it
+== scripts/__Items.gml
+-- Item_Name
+whole bd0171a3
+function Item_Name(_ItemClass, _ItemIndex, _Amount = 1){
+
+	var _Count = max(1, _Amount);
+
+	switch(_ItemClass){
+
+		case ItemClass.ArrowQuiver: return Say("items.arrow_quiver");
+		case ItemClass.Arrows: return Say("items.arrows");
+		case ItemClass.BagSlot: return Say("items.bag_slot");
+		case ItemClass.BombBag: return Say("items.bomb_bag");
+		case ItemClass.GemBag: return Say("items.gem_bag");
+		case ItemClass.FoodBag: return Say("items.food_bag");
+		case ItemClass.PendantBag: return Say("items.pendant_bag");
+		case ItemClass.Bombs: return Say("items.bombs");
+		case ItemClass.Boomerang: return Say("items.boomerang");
+		case ItemClass.Cape: return Say("items.cape");
+		case ItemClass.Compass: return Say("items.compass");
+		case ItemClass.Coupon: return Say("items.coupon");
+		case ItemClass.HeartPiece: return Say("items.heart_container");
+		case ItemClass.Hookshot: return Say("items.hookshot");
+		case ItemClass.Key: return Say("items.key");
+		case ItemClass.MasterKey: return Say("items.master_key");
+		case ItemClass.Magic: return Say("items.magic.small");
+		case ItemClass.MagicLarge: return Say("items.magic.large");
+		case ItemClass.Map: return Say("items.map");
+		case ItemClass.MoonPearl: return Say("items.moon_pearl");
+		case ItemClass.Treasure: return Say("items.treasure");
+		case ItemClass.Book: return Say("items.book");
+		case ItemClass.Mirror: return Say("items.mirror");
+		case ItemClass.Mushroom: return Say("items.mushroom");
+		case ItemClass.Powder: return Say("items.powder");
+		case ItemClass.Medallion: return Say("items.medallion");
+		case ItemClass.SpecialKey: return Say("items.treasure_key");
+		case ItemClass.Letter: return Say("items.letter");
+		case ItemClass.WishStone: return Say("items.wish_stone");
+
+	}
+
+	if(_ItemIndex == -1) return Say("items.unknown");
+
+	switch(_ItemClass){
+
+		case ItemClass.Bow: return Say(["items.bow.normal", "items.bow.spread"][_ItemIndex]);
+		case ItemClass.Gloves: return Say(["items.gloves.leather", "items.gloves.power", "items.gloves.super"][_ItemIndex]);
+		case ItemClass.Kinstone: return Say(["items.kinstone.green", "items.kinstone.blue", "items.kinstone.red", "items.kinstone.gold"][_ItemIndex]);
+		case ItemClass.Lamp: return Say(["items.lamp.candle", "items.lamp.oil"][_ItemIndex]);
+		case ItemClass.Food: return Say(["items.food.cherries", "items.food.blueberries", "items.food.strawberry", "items.food.kiwi", "items.food.candy", "items.food.lollypop",
+			"items.food.mushroom", "items.food.apple", "items.food.orange", "items.food.pear", "items.food.banana", "items.food.carrot",
+			"items.food.potato", "items.food.avocado", "items.food.corn", "items.food.watermelon", "items.food.bananas", "items.food.nuts",
+			"items.food.egg", "items.food.cookie", "items.food.milk", "items.food.chocolate_milk", "items.food.muffin", "items.food.croissant",
+			"items.food.cheese", "items.food.drumstick", "items.food.donut_pink", "items.food.donut_brown", "items.food.popsicle", "items.food.ice_cream_bar",
+			"items.food.energy_bar", "items.food.lemon_tart", "items.food.cake_slice_pink", "items.food.cake_slice_brown", "items.food.bacon_eggs", "items.food.sushi",
+			"items.food.fish", "items.food.sandwich", "items.food.broth", "items.food.soup", "items.food.salad", "items.food.ramen",
+			"items.food.chili", "items.food.pizza", "items.food.hero_sandwich", "items.food.burger", "items.food.spaghetti", "items.food.ham",
+			"items.food.cake_pink", "items.food.cake_brown", "items.food.chicken", "items.food.golden_egg"][_ItemIndex], {count: _Count});
+		case ItemClass.Gem: return Say(["items.gem.quartz", "items.gem.topaz", "items.gem.turquoise", "items.gem.citrine", "items.gem.amethyst", "items.gem.jade",
+			"items.gem.diamond", "items.gem.ruby", "items.gem.sapphire", "items.gem.opal"][_ItemIndex]);
+		case ItemClass.Orb: return Say(["items.orb.fire", "items.orb.ice", "items.orb.fairy"][_ItemIndex], {count: _Count});
+		case ItemClass.Pendant: return Say(["items.pendant.health", "items.pendant.magic", "items.pendant.protection", "items.pendant.revival", "items.pendant.direction", "items.pendant.secrets",
+			"items.pendant.immunity", "items.pendant.wealth"][_ItemIndex]);
+		case ItemClass.Potion: return Say(["items.potion.health", "items.potion.magic", "items.potion.health_magic", "items.potion.antidote", "items.potion.milk"][_ItemIndex]);
+		case ItemClass.Ring: return Say(["items.ring.health", "items.ring.rupees", "items.ring.bombs", "items.ring.arrows"][_ItemIndex]);
+		case ItemClass.Rod: return Say(["items.rod.stone", "items.rod.ice", "items.rod.fire", "items.rod.bomb", "items.rod.heart", "items.rod.wealth"][_ItemIndex]);
+		case ItemClass.Shield: return Say(["items.shield.wooden", "items.shield.triforce", "items.shield.mirror", "items.shield.golden"][_ItemIndex]);
+		case ItemClass.Sword: return Say(["items.sword.basic", "items.sword.steel", "items.sword.long", "items.sword.dragon", "items.sword.blood", "items.sword.master"][_ItemIndex]);
+		case ItemClass.Pop: return Say("items.pop", {count: _Count, flavor: Pop_Flavor(_ItemIndex)});
+		case ItemClass.Tunic: return Say("items.tunic", {number: _ItemIndex + 1});
+
+	}
+
+	return Say("items.unknown");
+
+}
+
+//The same as it stands in "You got an Apple!", for all that Item_GetDialogueClass speaks of
+function Item_Got(_ItemClass, _ItemIndex, _Amount = 1){
+
+	var _Count = max(1, _Amount);
+
+	switch(_ItemClass){
+
+		case ItemClass.ArrowQuiver: return Say("items.arrow_quiver.got");
+		case ItemClass.BagSlot: return Say("items.bag_slot.got");
+		case ItemClass.BombBag: return Say("items.bomb_bag.got");
+		case ItemClass.GemBag: return Say("items.gem_bag.got");
+		case ItemClass.FoodBag: return Say("items.food_bag.got");
+		case ItemClass.PendantBag: return Say("items.pendant_bag.got");
+		case ItemClass.Boomerang: return Say("items.boomerang.got");
+		case ItemClass.Cape: return Say("items.cape.got");
+		case ItemClass.Compass: return Say("items.compass.got");
+		case ItemClass.Coupon: return Say("items.coupon.got");
+		case ItemClass.Hookshot: return Say("items.hookshot.got");
+		case ItemClass.MasterKey: return Say("items.master_key.got");
+		case ItemClass.MagicLarge: return Say("items.magic.large.got");
+		case ItemClass.Map: return Say("items.map.got");
+		case ItemClass.MoonPearl: return Say("items.moon_pearl.got");
+		case ItemClass.Book: return Say("items.book.got");
+
+	}
+
+	if(_ItemIndex == -1) return Say("items.unknown");
+
+	switch(_ItemClass){
+
+		case ItemClass.Bow: return Say(["items.bow.normal.got", "items.bow.spread.got"][_ItemIndex]);
+		case ItemClass.Gloves: return Say(["items.gloves.leather.got", "items.gloves.power.got", "items.gloves.super.got"][_ItemIndex]);
+		case ItemClass.Kinstone: return Say(["items.kinstone.green.got", "items.kinstone.blue.got", "items.kinstone.red.got", "items.kinstone.gold.got"][_ItemIndex]);
+		case ItemClass.Lamp: return Say(["items.lamp.candle.got", "items.lamp.oil.got"][_ItemIndex]);
+		case ItemClass.Food: return Say(["items.food.cherries.got", "items.food.blueberries.got", "items.food.strawberry.got", "items.food.kiwi.got", "items.food.candy.got", "items.food.lollypop.got",
+			"items.food.mushroom.got", "items.food.apple.got", "items.food.orange.got", "items.food.pear.got", "items.food.banana.got", "items.food.carrot.got",
+			"items.food.potato.got", "items.food.avocado.got", "items.food.corn.got", "items.food.watermelon.got", "items.food.bananas.got", "items.food.nuts.got",
+			"items.food.egg.got", "items.food.cookie.got", "items.food.milk.got", "items.food.chocolate_milk.got", "items.food.muffin.got", "items.food.croissant.got",
+			"items.food.cheese.got", "items.food.drumstick.got", "items.food.donut_pink.got", "items.food.donut_brown.got", "items.food.popsicle.got", "items.food.ice_cream_bar.got",
+			"items.food.energy_bar.got", "items.food.lemon_tart.got", "items.food.cake_slice_pink.got", "items.food.cake_slice_brown.got", "items.food.bacon_eggs.got", "items.food.sushi.got",
+			"items.food.fish.got", "items.food.sandwich.got", "items.food.broth.got", "items.food.soup.got", "items.food.salad.got", "items.food.ramen.got",
+			"items.food.chili.got", "items.food.pizza.got", "items.food.hero_sandwich.got", "items.food.burger.got", "items.food.spaghetti.got", "items.food.ham.got",
+			"items.food.cake_pink.got", "items.food.cake_brown.got", "items.food.chicken.got", "items.food.golden_egg.got"][_ItemIndex], {count: _Count});
+		case ItemClass.Gem: return Say(["items.gem.quartz.got", "items.gem.topaz.got", "items.gem.turquoise.got", "items.gem.citrine.got", "items.gem.amethyst.got", "items.gem.jade.got",
+			"items.gem.diamond.got", "items.gem.ruby.got", "items.gem.sapphire.got", "items.gem.opal.got"][_ItemIndex]);
+		case ItemClass.Orb: return Say(["items.orb.fire.got", "items.orb.ice.got", "items.orb.fairy.got"][_ItemIndex], {count: _Count});
+		case ItemClass.Pendant: return Say(["items.pendant.health.got", "items.pendant.magic.got", "items.pendant.protection.got", "items.pendant.revival.got", "items.pendant.direction.got", "items.pendant.secrets.got",
+			"items.pendant.immunity.got", "items.pendant.wealth.got"][_ItemIndex]);
+		case ItemClass.Potion: return Say(["items.potion.health.got", "items.potion.magic.got", "items.potion.health_magic.got", "items.potion.antidote.got", "items.potion.milk.got"][_ItemIndex]);
+		case ItemClass.Ring: return Say(["items.ring.health.got", "items.ring.rupees.got", "items.ring.bombs.got", "items.ring.arrows.got"][_ItemIndex]);
+		case ItemClass.Rod: return Say(["items.rod.stone.got", "items.rod.ice.got", "items.rod.fire.got", "items.rod.bomb.got", "items.rod.heart.got", "items.rod.wealth.got"][_ItemIndex]);
+		case ItemClass.Shield: return Say(["items.shield.wooden.got", "items.shield.triforce.got", "items.shield.mirror.got", "items.shield.golden.got"][_ItemIndex]);
+		case ItemClass.Sword: return Say(["items.sword.basic.got", "items.sword.steel.got", "items.sword.long.got", "items.sword.dragon.got", "items.sword.blood.got", "items.sword.master.got"][_ItemIndex]);
+		case ItemClass.Pop: return Say("items.pop.got", {count: _Count, flavor: Pop_Flavor(_ItemIndex)});
+		case ItemClass.Tunic: return Say("items.tunic.got", {number: _ItemIndex + 1});
+
+	}
+
+	return Item_Name(_ItemClass, _ItemIndex, _Amount);
+
+}
+
+function Pop_Flavor(_ItemIndex){
+	return Say(["items.pop.popsi", "items.pop.kitty_cola", "items.pop.gator_gush", "items.pop.grape_rush", "items.pop.alien_nrg", "items.pop.mangoba",
+			"items.pop.pinky_drinky", "items.pop.blue_goo", "items.pop.power_thirst", "items.pop.crantastic", "items.pop.omega_juice", "items.pop.berry_blast",
+			"items.pop.brute_beer", "items.pop.orange_burst", "items.pop.tropic_sip", "items.pop.creamy_crush", "items.pop.dr_drank", "items.pop.island_fizz",
+			"items.pop.melon_slurp", "items.pop.bug_chug", "items.pop.kwench", "items.pop.burple", "items.pop.brite", "items.pop.quick_buzz",
+			"items.pop.buzz_ale", "items.pop.korok_delight", "items.pop.minish_mix"][_ItemIndex]);
+}
+>>>
+items.arrow_quiver + "Arrow Quiver"
+items.arrows + "Arrows"
+items.bag_slot + "Extra Inventory Slot"
+items.bomb_bag + "Bomb Bag"
+items.gem_bag + "Treasure Bag"
+items.food_bag + "Food Bag"
+items.pendant_bag + "Pendant Bag"
+items.bombs + "Bombs"
+items.boomerang + "Boomerang"
+items.bow.normal + "Bow"
+items.bow.spread + "Spread Bow"
+items.cape + "Magic Cape"
+items.compass + "Compass"
+items.coupon + "Coupon"
+items.gloves.leather + "Leather Gloves"
+items.gloves.power + "Power Gloves"
+items.gloves.super + "Super-Duper Gloves"
+items.heart_container + "Heart Container"
+items.hookshot + "Hookshot"
+items.key + "Spare Key"
+items.master_key + "Master Key"
+items.kinstone.green + "Green Kinstone Piece"
+items.kinstone.blue + "Blue Kinstone Piece"
+items.kinstone.red + "Red Kinstone Piece"
+items.kinstone.gold + "Gold Kinstone Piece"
+items.lamp.candle + "Candle"
+items.lamp.oil + "Oil Lamp"
+items.magic.small + "Small Magic Refill"
+items.magic.large + "Large Magic Refill"
+items.map + "Map"
+items.moon_pearl + "Moon Pearl"
+items.treasure + "Treasure Chest"
+items.book + "The All-Donut Diet Book"
+items.mirror + "Mirror"
+items.mushroom + "Mushroom"
+items.powder + "Magic Powder"
+items.medallion + "Bombos Medallion"
+items.treasure_key + "Treasure Room Key"
+items.letter + "Pezo's Letter"
+items.wish_stone + "Wishing Stone"
+items.arrow_quiver.got + "an Arrow Quiver"
+items.bag_slot.got + "an Extra Inventory Slot"
+items.bomb_bag.got + "a Bomb Bag"
+items.gem_bag.got + "a Treasure Bag"
+items.food_bag.got + "a Food Bag"
+items.pendant_bag.got + "a Pendant Bag"
+items.boomerang.got + "a Boomerang"
+items.bow.normal.got + "a Bow"
+items.bow.spread.got + "a Spread Bow"
+items.cape.got + "a Magic Cape"
+items.compass.got + "a Compass"
+items.coupon.got + "a Coupon"
+items.gloves.leather.got + "Leather Gloves"
+items.gloves.power.got + "Power Gloves"
+items.gloves.super.got + "Super-Duper Gloves"
+items.hookshot.got + "a Hookshot"
+items.master_key.got + "the Master Key"
+items.kinstone.green.got + "a Green Kinstone Piece"
+items.kinstone.blue.got + "a Blue Kinstone Piece"
+items.kinstone.red.got + "a Red Kinstone Piece"
+items.kinstone.gold.got + "a Gold Kinstone Piece"
+items.lamp.candle.got + "a Candle"
+items.lamp.oil.got + "an Oil Lamp"
+items.magic.large.got + "a Large Magic Refill"
+items.map.got + "a Map"
+items.moon_pearl.got + "the Moon Pearl"
+items.book.got + "The All-Donut Diet Book"
+items.food.cherries + "Cherries" / "Cherries"
+items.food.blueberries + "Blueberries" / "Blueberries"
+items.food.strawberry + "Strawberry" / "Strawberries"
+items.food.kiwi + "Kiwi" / "Kiwis"
+items.food.candy + "Candy" / "Candies"
+items.food.lollypop + "Lollypop" / "Lollypops"
+items.food.mushroom + "Mushroom" / "Mushrooms"
+items.food.apple + "Apple" / "Apples"
+items.food.orange + "Orange" / "Oranges"
+items.food.pear + "Pear" / "Pears"
+items.food.banana + "Banana" / "Bananas"
+items.food.carrot + "Carrot" / "Carrots"
+items.food.potato + "Potato" / "Potatoes"
+items.food.avocado + "Avocado" / "Avocados"
+items.food.corn + "Corn" / "Corns"
+items.food.watermelon + "Watermelon" / "Watermelons"
+items.food.bananas + "Bananas" / "Bananas"
+items.food.nuts + "Nuts" / "Nuts"
+items.food.egg + "Egg" / "Eggs"
+items.food.cookie + "Cookie" / "Cookies"
+items.food.milk + "Milk" / "Milks"
+items.food.chocolate_milk + "Chocolate Milk" / "Chocolate Milks"
+items.food.muffin + "Muffin" / "Muffins"
+items.food.croissant + "Croissant" / "Croissants"
+items.food.cheese + "Cheese" / "Cheeses"
+items.food.drumstick + "Drumstick" / "Drumsticks"
+items.food.donut_pink + "Pink Donut" / "Pink Donuts"
+items.food.donut_brown + "Chocolate Donut" / "Chocolate Donuts"
+items.food.popsicle + "Popsicle" / "Popsicles"
+items.food.ice_cream_bar + "Ice Cream Bar" / "Ice Cream Bars"
+items.food.energy_bar + "Energy Bar" / "Energy Bars"
+items.food.lemon_tart + "Lemon Tart" / "Lemon Tarts"
+items.food.cake_slice_pink + "Strawberry Cake Slice" / "Strawberry Cake Slices"
+items.food.cake_slice_brown + "Chocolate Cake Slice" / "Chocolate Cake Slices"
+items.food.bacon_eggs + "Bacon & Eggs" / "Bacon & Eggs"
+items.food.sushi + "Sushi" / "Sushi"
+items.food.fish + "Fish" / "Fish"
+items.food.sandwich + "Sandwich" / "Sandwiches"
+items.food.broth + "Broth" / "Broths"
+items.food.soup + "Tomato Soup" / "Tomato Soups"
+items.food.salad + "Salad" / "Salads"
+items.food.ramen + "Ramen" / "Ramen"
+items.food.chili + "Chili" / "Chili"
+items.food.pizza + "Pizza" / "Pizzas"
+items.food.hero_sandwich + "Hero Sandwich" / "Hero Sandwiches"
+items.food.burger + "Burger" / "Burgers"
+items.food.spaghetti + "Spaghetti" / "Spaghetti"
+items.food.ham + "Ham" / "Hams"
+items.food.cake_pink + "Strawberry Cake" / "Strawberry Cakes"
+items.food.cake_brown + "Chocolate Cake" / "Chocolate Cakes"
+items.food.chicken + "Chicken" / "Chickens"
+items.food.golden_egg + "Golden Egg" / "Golden Eggs"
+items.food.cherries.got + "some Cherries" / "some Cherries"
+items.food.blueberries.got + "some Blueberries" / "some Blueberries"
+items.food.strawberry.got + "a Strawberry" / "some Strawberries"
+items.food.kiwi.got + "a Kiwi" / "some Kiwis"
+items.food.candy.got + "some Candy" / "some Candies"
+items.food.lollypop.got + "a Lollypop" / "some Lollypops"
+items.food.mushroom.got + "a Mushroom" / "some Mushrooms"
+items.food.apple.got + "an Apple" / "some Apples"
+items.food.orange.got + "an Orange" / "some Oranges"
+items.food.pear.got + "a Pear" / "some Pears"
+items.food.banana.got + "a Banana" / "some Bananas"
+items.food.carrot.got + "a Carrot" / "some Carrots"
+items.food.potato.got + "a Potato" / "some Potatoes"
+items.food.avocado.got + "an Avocado" / "some Avocados"
+items.food.corn.got + "some Corn" / "some Corns"
+items.food.watermelon.got + "a Watermelon" / "some Watermelons"
+items.food.bananas.got + "some Bananas" / "some Bananas"
+items.food.nuts.got + "some Nuts" / "some Nuts"
+items.food.egg.got + "an Egg" / "some Eggs"
+items.food.cookie.got + "a Cookie" / "some Cookies"
+items.food.milk.got + "some Milk" / "some Milks"
+items.food.chocolate_milk.got + "some Chocolate Milk" / "some Chocolate Milks"
+items.food.muffin.got + "a Muffin" / "some Muffins"
+items.food.croissant.got + "a Croissant" / "some Croissants"
+items.food.cheese.got + "some Cheese" / "some Cheeses"
+items.food.drumstick.got + "a Drumstick" / "some Drumsticks"
+items.food.donut_pink.got + "a Pink Donut" / "some Pink Donuts"
+items.food.donut_brown.got + "a Chocolate Donut" / "some Chocolate Donuts"
+items.food.popsicle.got + "a Popsicle" / "some Popsicles"
+items.food.ice_cream_bar.got + "an Ice Cream Bar" / "some Ice Cream Bars"
+items.food.energy_bar.got + "an Energy Bar" / "some Energy Bars"
+items.food.lemon_tart.got + "a Lemon Tart" / "some Lemon Tarts"
+items.food.cake_slice_pink.got + "a Strawberry Cake Slice" / "some Strawberry Cake Slices"
+items.food.cake_slice_brown.got + "a Chocolate Cake Slice" / "some Chocolate Cake Slices"
+items.food.bacon_eggs.got + "some Bacon & Eggs" / "some Bacon & Eggs"
+items.food.sushi.got + "some Sushi" / "some Sushi"
+items.food.fish.got + "a Fish" / "some Fish"
+items.food.sandwich.got + "a Sandwich" / "some Sandwiches"
+items.food.broth.got + "some Broth" / "some Broths"
+items.food.soup.got + "some Tomato Soup" / "some Tomato Soups"
+items.food.salad.got + "a Salad" / "some Salads"
+items.food.ramen.got + "some Ramen" / "some Ramen"
+items.food.chili.got + "some Chili" / "some Chili"
+items.food.pizza.got + "a Pizza" / "some Pizzas"
+items.food.hero_sandwich.got + "a Hero Sandwich" / "some Hero Sandwiches"
+items.food.burger.got + "a Burger" / "some Burgers"
+items.food.spaghetti.got + "some Spaghetti" / "some Spaghetti"
+items.food.ham.got + "a Ham" / "some Hams"
+items.food.cake_pink.got + "a Strawberry Cake" / "some Strawberry Cakes"
+items.food.cake_brown.got + "a Chocolate Cake" / "some Chocolate Cakes"
+items.food.chicken.got + "a Chicken" / "some Chickens"
+items.food.golden_egg.got + "a Golden Egg" / "some Golden Eggs"
+items.gem.quartz + "Quartz Gemstone"
+items.gem.topaz + "Topaz Gemstone"
+items.gem.turquoise + "Turquoise Gemstone"
+items.gem.citrine + "Citrine Gemstone"
+items.gem.amethyst + "Amethyst Gemstone"
+items.gem.jade + "Jade Gemstone"
+items.gem.diamond + "Diamond Gemstone"
+items.gem.ruby + "Ruby Gemstone"
+items.gem.sapphire + "Sapphire Gemstone"
+items.gem.opal + "Opal Gemstone"
+items.gem.quartz.got + "a Quartz Gemstone"
+items.gem.topaz.got + "a Topaz Gemstone"
+items.gem.turquoise.got + "a Turquoise Gemstone"
+items.gem.citrine.got + "a Citrine Gemstone"
+items.gem.amethyst.got + "an Amethyst Gemstone"
+items.gem.jade.got + "a Jade Gemstone"
+items.gem.diamond.got + "a Diamond Gemstone"
+items.gem.ruby.got + "a Ruby Gemstone"
+items.gem.sapphire.got + "a Sapphire Gemstone"
+items.gem.opal.got + "an Opal Gemstone"
+items.orb.fire + "Fire Orb" / "Fire Orbs"
+items.orb.ice + "Ice Orb" / "Ice Orbs"
+items.orb.fairy + "Fairy Orb" / "Fairy Orbs"
+items.orb.fire.got + "a Fire Orb" / "some Fire Orbs"
+items.orb.ice.got + "an Ice Orb" / "some Ice Orbs"
+items.orb.fairy.got + "a Fairy Orb" / "some Fairy Orbs"
+items.pendant.health + "Pendant of Health"
+items.pendant.magic + "Pendant of Magic"
+items.pendant.protection + "Pendant of Protection"
+items.pendant.revival + "Pendant of Revival"
+items.pendant.direction + "Pendant of Direction"
+items.pendant.secrets + "Pendant of Secrets"
+items.pendant.immunity + "Pendant of Immunity"
+items.pendant.wealth + "Pendant of Wealth"
+items.pendant.health.got + "a Pendant of Health"
+items.pendant.magic.got + "a Pendant of Magic"
+items.pendant.protection.got + "a Pendant of Protection"
+items.pendant.revival.got + "a Pendant of Revival"
+items.pendant.direction.got + "a Pendant of Direction"
+items.pendant.secrets.got + "a Pendant of Secrets"
+items.pendant.immunity.got + "a Pendant of Immunity"
+items.pendant.wealth.got + "a Pendant of Wealth"
+items.potion.health + "Health Potion"
+items.potion.magic + "Magic Potion"
+items.potion.health_magic + "Health & Magic Potion"
+items.potion.antidote + "Antidote Potion"
+items.potion.milk + "Lon Lon Milk"
+items.potion.health.got + "a Health Potion"
+items.potion.magic.got + "a Magic Potion"
+items.potion.health_magic.got + "a Health & Magic Potion"
+items.potion.antidote.got + "an Antidote Potion"
+items.potion.milk.got + "some Lon Lon Milk"
+items.ring.health + "Ring of Health"
+items.ring.rupees + "Ring of Rupees"
+items.ring.bombs + "Ring of Bombs"
+items.ring.arrows + "Ring of Arrows"
+items.ring.health.got + "a Ring of Health"
+items.ring.rupees.got + "a Ring of Rupees"
+items.ring.bombs.got + "a Ring of Bombs"
+items.ring.arrows.got + "a Ring of Arrows"
+items.rod.stone + "Rod of Stone"
+items.rod.ice + "Rod of Ice"
+items.rod.fire + "Rod of Fire"
+items.rod.bomb + "Rod of Bombs"
+items.rod.heart + "Rod of Hearts"
+items.rod.wealth + "Rod of Wealth"
+items.rod.stone.got + "a Rod of Stone"
+items.rod.ice.got + "a Rod of Ice"
+items.rod.fire.got + "a Rod of Fire"
+items.rod.bomb.got + "a Rod of Bombs"
+items.rod.heart.got + "a Rod of Hearts"
+items.rod.wealth.got + "a Rod of Wealth"
+items.shield.wooden + "Wooden Shield"
+items.shield.triforce + "Triforce Shield"
+items.shield.mirror + "Mirror Shield"
+items.shield.golden + "Golden Shield"
+items.shield.wooden.got + "a Wooden Shield"
+items.shield.triforce.got + "a Triforce Shield"
+items.shield.mirror.got + "a Mirror Shield"
+items.shield.golden.got + "a Golden Shield"
+items.sword.basic + "Basic Sword"
+items.sword.steel + "Steel Sword"
+items.sword.long + "Long Sword"
+items.sword.dragon + "Dragon Sword"
+items.sword.blood + "Blood Sword"
+items.sword.master + "Master Sword"
+items.sword.basic.got + "a Basic Sword"
+items.sword.steel.got + "a Steel Sword"
+items.sword.long.got + "a Long Sword"
+items.sword.dragon.got + "a Dragon Sword"
+items.sword.blood.got + "a Blood Sword"
+items.sword.master.got + "the Master Sword"
+items.pop.popsi + "Popsi"
+items.pop.kitty_cola + "Kitty Cola"
+items.pop.gator_gush + "Gator Gush"
+items.pop.grape_rush + "Grape Rush"
+items.pop.alien_nrg + "Alien NRG"
+items.pop.mangoba + "Mangoba"
+items.pop.pinky_drinky + "Pinky Drinky"
+items.pop.blue_goo + "Blue Goo"
+items.pop.power_thirst + "Power Thirst"
+items.pop.crantastic + "Crantastic"
+items.pop.omega_juice + "Omega Juice"
+items.pop.berry_blast + "Berry Blast"
+items.pop.brute_beer + "Brute Beer"
+items.pop.orange_burst + "Orange Burst"
+items.pop.tropic_sip + "Tropic Sip"
+items.pop.creamy_crush + "Creamy Crush"
+items.pop.dr_drank + "Dr.Drank"
+items.pop.island_fizz + "Island Fizz"
+items.pop.melon_slurp + "Melon Slurp"
+items.pop.bug_chug + "Bug Chug"
+items.pop.kwench + "Kwench"
+items.pop.burple + "Burple"
+items.pop.brite + "Brite"
+items.pop.quick_buzz + "Quick Buzz"
+items.pop.buzz_ale + "Buzz Ale"
+items.pop.korok_delight + "Korok Delight"
+items.pop.minish_mix + "Minish Mix"
+items.pop + "Can of {flavor}" / "Cans of {flavor}"
+items.pop.got + "a Can of {flavor}" / "Cans of {flavor}"
+items.tunic + "Level {number} Tunic"
+items.tunic.got + "a Level {number} Tunic"
+items.unknown + "Item Name Unavailable"
+items.got + "You got {item}!"
+-- Item_GetDialogue
+whole 00cf9290
+function Item_GetDialogue(_ItemClass, _ItemIndex = 0, _Amount = 1){
+
+	if(!Item_GetDialogueClass(_ItemClass) || !global.Users[global.UserIndex].Prefs[Pref.ItemMsg]) exit;
+
+	var _Title = Say("items.got", {item: Item_Got(_ItemClass, _ItemIndex, _Amount)});
+	var _Str = Say("system.form.titled", {title: _Title, text: Item_Info(_ItemClass, _ItemIndex)});
+
+	NovaFind_Note(_Str, _ItemClass, _ItemIndex); //which picture the message shows
+
+	MsgBox(_Str)
+
+}
+>>>
+-- Item_Info
+items.arrows.info "Use with a bow to shoot enemies."
+items.gem_bag.info "A separate bag to hold your gems and kinstones."
+items.food_bag.info "A separate bag to hold 3 food items."
+items.pendant_bag.info "A separate bag to hold 3 pendants."
+items.bag_slot.info "Unlocks an extra inventory slot."
+items.boomerang.info "Stuns enemies, kills small ones, shoots in 8 directions."
+items.bombs.info "Blow stuff up!"
+items.bow.normal.info "Shoots arrows."
+items.bow.spread.info "Shoots 3 arrows at the cost of 1 arrow."
+items.hookshot.info "Stuns enemies, kills small ones, can pick up items."
+items.map.info "Reveals all unexplored rooms on the dungeon map."
+items.compass.info "Reveals doors and important locations on the dungeon map."
+items.coupon.blue.info "15% off any shop item. Equip to apply."
+items.coupon.silver.info "30% off any shop item. Equip to apply."
+items.coupon.gold.info "50% off any shop item. Equip to apply."
+items.coupon.green.info "Good for 1 free magic refill item at any shop. Equip to apply."
+items.coupon.red.info "Good for 1 free health item at any shop. Equip to apply."
+items.coupon.pink.info "Good for 1 free treasure chest at any shop. Equip to apply."
+items.ring.health.info "Converts magic from your magic meter into hearts."
+items.ring.rupees.info "Converts magic from your magic meter into rupees."
+items.ring.bombs.info "Converts magic from your magic meter into bombs."
+items.ring.arrows.info "Converts magic from your magic meter into arrows."
+items.rod.stone.info "Shoot a beam that turns enemies into stone. Needs to be charged."
+items.rod.ice.info "Shoot a beam that turns enemies into ice. Needs to be charged."
+items.rod.fire.info "Shoot a beam that ignites enemies on fire. Needs to be charged."
+items.rod.bomb.info "Shoot a beam that turns enemies into ignited bombs. Needs to be charged."
+items.rod.heart.info "Shoot a beam that turns enemies into hearts. Needs to be charged."
+items.rod.wealth.info "Shoot a beam that turns enemies into rupees. Needs to be charged."
+items.cape.info "You are invisible when you wear it. Uses magic."
+items.gem.info "Find one of Zora's ponds to trade gems for items."
+items.magic.large.info "Fills up 50% of your magic meter."
+items.heart_container.info "Increases your max health by 1."
+items.treasure.info "Contains a random item inside. Could be good, could be bad. Take a risk and find out."
+items.key.info "Spare key to unlock a door."
+items.master_key.info "Unlocks all regular locked doors."
+items.moon_pearl.info "Colored gates will automatically lower when you walk up to them. No need to activate the crystal switches."
+items.gloves.leather.info "+1 Defense"
+items.gloves.power.info "+1 Attack, +1 Defense"
+items.gloves.super.info "+2 Attack, +1 Defense"
+items.kinstone.info "Find the other half of this kinstone and fuse them together."
+items.letter.info "Deliver this to his friend who lives in the rebel village."
+items.wish_stone.info "Throw this stone into a wishing pond and make a wish."
+items.lamp.candle.info "Helps you see in the dark. Lights torches with the action button."
+items.lamp.oil.info "Shines brighter than the candle."
+items.orb.fire.info "Break to unleash a fire storm."
+items.orb.ice.info "Break to unleash an ice storm."
+items.orb.fairy.info "Break to reveal 1 or more fairies inside."
+items.pendant.health.info "+25% bonus for items that replenish your health."
+items.pendant.magic.info "Items that use magic will use 25% less."
+items.pendant.protection.info "Protects you against floor spikes and explosion blasts."
+items.pendant.secrets.info "You will be alerted when a hidden door is in the room."
+items.pendant.direction.info "Gives you a permanent map and compass, revealing all dungeon rooms and special locations."
+items.pendant.immunity.info "Blocks all curses."
+items.pendant.revival.info "You will be revived if you die. You will lose this pendant afterwards."
+items.potion.health.info "Restores all your health."
+items.potion.magic.info "Restores all your magic."
+items.potion.health_magic.info "Restores all your health and magic."
+items.potion.antidote.info "Cancels the effect of curses."
+items.book.info "Probably belongs to the library."
+items.mirror.info "Someone is probably looking for this."
+items.mushroom.info "Sweet and magical smelling."
+items.powder.info "Sprinkle it on things, who knows what might happen. Uses magic."
+items.medallion.info "Wreak havoc! Uses magic."
+items.treasure_key.info "Key to the King's treasure room!"
+items.unknown.info "No Info Available"
+<<<
+"Increases your arrow capacity to " + string(MaxArrowsQuiver) + ". Arrows no longer take up an inventory slot."
+===
+Say("items.arrow_quiver.info", {number: MaxArrowsQuiver})
+>>>
+items.arrow_quiver.info + "Increases your arrow capacity to {number}. Arrows no longer take up an inventory slot."
+<<<
+"Increases your bomb capacity to " + string(MaxBombsBag) + ". Bombs no longer take up an inventory slot."
+===
+Say("items.bomb_bag.info", {number: MaxBombsBag})
+>>>
+items.bomb_bag.info + "Increases your bomb capacity to {number}. Bombs no longer take up an inventory slot."
+<<<
+var _FoodHearts = FoodHearts(_ItemIndex);
+return "Replenishes " + string(_FoodHearts) + " hearts.";
+===
+return Say("items.food.info", {count: FoodHearts(_ItemIndex)});
+>>>
+items.food.info + "Replenishes {count} heart." / "Replenishes {count} hearts."
+<<<
+"Replenishes all of your health and gives you " + string(GoldenEggRupees) + " rupees."
+===
+Say("items.food.golden_egg.info", {count: GoldenEggRupees});
+>>>
+items.food.golden_egg.info + "Replenishes all of your health and gives you {count} rupee." / "Replenishes all of your health and gives you {count} rupees."
+<<<
+"Replenishes " + string(PopHearts) + " hearts."
+===
+Say("items.food.info", {count: PopHearts})
+>>>
+<<<
+var _Str = "+" + string(_ItemIndex + 1) + " Attack";
+switch(_ItemIndex){
+	case Swords.Steel: _Str += ". Break pots with your sword."; break;
+	case Swords.Long: _Str += ". Spin Attack. Hold sword button to charge."; break;
+	case Swords.Dragon: _Str += ". Shock resistant."; break;
+	case Swords.Blood: _Str += ". Destroy more enemy types."; break;
+	case Swords.Master: _Str += ". Shoot a beam when at max health."; break;
+
+}
+return _Str;
+===
+return _ItemIndex < 0 ? Say("items.unknown.info") : Say(["items.sword.basic.info", "items.sword.steel.info", "items.sword.long.info", "items.sword.dragon.info", "items.sword.blood.info", "items.sword.master.info"][_ItemIndex]);
+>>>
+items.sword.basic.info + "+1 Attack"
+items.sword.steel.info + "+2 Attack. Break pots with your sword."
+items.sword.long.info + "+3 Attack. Spin Attack. Hold sword button to charge."
+items.sword.dragon.info + "+4 Attack. Shock resistant."
+items.sword.blood.info + "+5 Attack. Destroy more enemy types."
+items.sword.master.info + "+6 Attack. Shoot a beam when at max health."
+<<<
+"+" + string(_ItemIndex) + " Defense";
+===
+Say("items.tunic.info", {number: _ItemIndex});
+>>>
+items.tunic.info + "+{number} Defense"
+<<<
+switch(_ItemIndex){
+	case 0: return "+" + string(_ItemIndex + 1) + " Defense. Blocks small projectiles."; break;
+	case 1: return "+" + string(_ItemIndex + 1) + " Defense. Blocks larger projectiles and small fireballs."; break;
+	case 2: return "+" + string(_ItemIndex + 1) + " Defense. Blocks larger projectiles, large fireballs, and magic beams."; break;
+	case 3: return "+" + string(_ItemIndex + 1) + " Defense. Blocks all projectiles, magic beams, and lasers."; break;
+}
+break;
+===
+return _ItemIndex < 0 ? Say("items.unknown.info") : Say(["items.shield.wooden.info", "items.shield.triforce.info", "items.shield.mirror.info", "items.shield.golden.info"][_ItemIndex]);
+>>>
+items.shield.wooden.info + "+1 Defense. Blocks small projectiles."
+items.shield.triforce.info + "+2 Defense. Blocks larger projectiles and small fireballs."
+items.shield.mirror.info + "+3 Defense. Blocks larger projectiles, large fireballs, and magic beams."
+items.shield.golden.info + "+4 Defense. Blocks all projectiles, magic beams, and lasers."
+<<<
+"+" + string(round((WEALTHMULTIPLIER - 1) * 100)) + "% bonus added to all collected rupees.";
+===
+Say("items.pendant.wealth.info", {number: round((WEALTHMULTIPLIER - 1) * 100)});
+>>>
+items.pendant.wealth.info + "+{number}% bonus added to all collected rupees."
+<<<
+"Restores " + string(MILKHEARTS) + " hearts.";
+===
+Say("items.potion.milk.info", {count: MILKHEARTS});
+>>>
+items.potion.milk.info + "Restores {count} heart." / "Restores {count} hearts."
+== objects/oInventory/Create_0.gml
+-- DBScriptFunction_Inventory_ItemInfo
+<<<
+return Item_Name(_ItemClass, _ItemIndex, _ItemAmount) + ":^" + Item_Info(_ItemClass, _ItemIndex);
+===
+var _Title = Say("items.title", {item: Item_Name(_ItemClass, _ItemIndex, _ItemAmount)});
+		return Say("system.form.titled", {title: _Title, text: Item_Info(_ItemClass, _ItemIndex)});
+>>>
+items.title + "{item}:"
+== scripts/NovaFind.gml
+-- NovaFind_Note
+<<<
+function NovaFind_Note(text, item_class, item_index) { global.NovaFinds[$ text] = [item_class, item_index]; }
+===
+function NovaFind_Note(text, item_class, item_index) { global.NovaFinds[$ beyond_in_english(text)] = [item_class, item_index]; }
+>>>
+<<<
+if (is_string(text)) item = global.NovaFinds[$ text];
+===
+if (is_string(text)) item = global.NovaFinds[$ beyond_in_english(text)];
+>>>

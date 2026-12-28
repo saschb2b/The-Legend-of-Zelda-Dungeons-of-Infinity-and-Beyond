@@ -9,16 +9,23 @@ Frame = -1;
 Next = 0;
 Commands = [];
 Character = -1;  // whom a new adventure begins with, -1: none is about to begin
+Player = 0;      // and at which place of the list of players
 ToMenu = false;  // past the title, to the first page of the menu
 Safe = false;    // nothing takes Link's hearts
 Bare = false;    // no status display and no hints, see tools/stage.py
+ThroughTogether = false;
 Through = noone; // the door that he is about to go through,
 Waits = 0;       // for so many steps
+Enters = -1;     // the house into which a command has put him, until the game knows by which door he would have come
 Been = [];       // how often he went to each room of the floor like that
 Solid = noone;   // what the last command "block" has put there
 Page = -1;       // a function that draws over every finished picture
 Clock = undefined; // the time that a test has set
 ClockFrom = 0;     // at this step
+Hour = 12;         // what time it is in the adventure (NovaHours.gml), undefined: as long as it has been played
+HourFrom = 0;      // at this step,
+HourPace = 0;      // and so many hours go by in a second
+global.NovaHourSet = Hour;
 if (file_exists("nova-stage.txt")) {
     var file = file_text_open_read("nova-stage.txt");
     while (!file_text_eof(file)) {
@@ -36,7 +43,14 @@ function RunDue() {
         room_goto(Room_Menu);
     }
     if (instance_exists(oIntro) && instance_exists(oLink) && global.Level.Index > 0) instance_destroy(oIntro);
-    if (Safe && instance_exists(oLink)) global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+    if (Safe && instance_exists(oLink)) {
+        var before = beyond_party_now();
+        for (var who = 0; who < beyond_party_size(); who++) {
+            beyond_party_turn(who);
+            global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+        }
+        beyond_party_turn(before);
+    }
     while (Next < array_length(Commands) && real(Commands[Next][0]) <= Frame) {
         var words = Commands[Next++];
         var answer = "";
@@ -50,16 +64,21 @@ function Run(words) {
         case "state": return State();
         case "auto": return NovaBot_Add(words);
         case "rules": return NovaRules_Do(words);
-        case "play": Character = Number(words, 2, 0); return "a new adventure";
+        case "net": return NovaNet_Do(words);
+        case "play": Character = Number(words, 2, 0); Player = Number(words, 3, 0); return "a new adventure";
         case "call": return Call(words);
         case "let": return Let(words);
+        case "as": return NovaBot_As(real(words[2]), words, method(self, Run));
         case "set": return Set(words[2], words[3], words[4]);
         case "get": return Get(words[2], words[3]);
+        case "chance": return "chance " + string(irandom(999999));
         case "menu": ToMenu = true; return "the menu";
         case "safe": Safe = Number(words, 2, 1); return Safe ? "Link keeps his hearts" : "Link can be hurt";
         case "page": return ShowPage(array_length(words) > 2 ? words[2] : "");
         case "touch": return TouchPlaces();
         case "day": return IsDay(real(words[2]), real(words[3]), Number(words, 4, 12), Number(words, 5, 0));
+        case "hour": return IsHour(words);
+        case "shower": global.NovaAdventure = array_length(words) > 2 ? -real(words[2]) : 0; return array_length(words) > 2 ? "a shower at " + words[2] : "no showers";
         case "bare": Bare = Number(words, 2, 1); return Bare ? "no status display" : "with status display";
         case "signs": return Signs();
         case "keys": return Keys();
@@ -114,7 +133,17 @@ function IsDay(month, day, hour, minute) {
     global.NovaClock = Clock;
     global.NovaSeasonDay = NovaSeasons_On(month, day);
     NovaSeasons_Apply();
-    return "snow " + string(global.NovaSnow) + ", fireworks " + string(global.NovaFireworks) + ", parcels " + string(global.Xmas) + ", " + date_time_string(Clock);
+    return "snow " + string(global.NovaSnow) + ", fireworks " + string(global.NovaFireworks) + ", parcels " + string(global.Xmas) + ", spring " + string(global.NovaSpring) + ", summer " +
+        string(global.NovaSummer) + ", autumn " + string(global.NovaAutumn) + ", pumpkins " + string(global.NovaPumpkins) + ", " + date_time_string(Clock);
+}
+// In the village (engine/view/hours.h). Every scene is at noon as long as it does not say so
+function IsHour(words) {
+    var played = words[2] == "played";
+    Hour = played ? undefined : real(words[2]) + Number(words, 3, 0) / 60;
+    HourFrom = Frame;
+    HourPace = played ? 0 : Number(words, 4, 0);
+    global.NovaHourSet = Hour;
+    return played ? "the hour of the adventure" : "hour " + string(Hour) + (HourPace == 0 ? "" : ", " + string(HourPace) + " in a second");
 }
 function Number(words, index, otherwise) {
     return array_length(words) > index ? real(words[index]) : otherwise;
@@ -137,9 +166,9 @@ function Begin() {
         audio_stop_all();
         room_goto(Room_Menu);
     } else if (room == Room_Menu && instance_exists(oMenu)) {
-        var character = Character;
+        var character = Character, player = Player;
         with (oMenu) {
-            NovaSetup_Open(0);
+            NovaSetup_Open(player);
             Draft.character = character;
             NovaSetup_Begin();
         }
@@ -184,6 +213,10 @@ function GoRoom(name) {
     if (oLink.House_Inside && oLink.House_RoomIndex != global.CurrentRoomIndex) oLink.House_Inside = false;  // and not through the door of the house
     // The song changes at a door, and he came through none. Without this a film from the village has the drums of the cave before it
     Music_Play(global.Level.Rooms[global.CurrentRoomIndex].RoomSongIndex);
+    if (free && IsHouse(index) && !oLink.House_Inside) {  // he may walk out of it by himself
+        Enters = index;
+        instance_activate_object(oHouseDoor);  // the doors of the village sleep while he is in here. A step later they are awake
+    }
     if (!free) throw "no free floor in room " + string(index);
     return "room " + string(index);
 }
@@ -260,6 +293,7 @@ function Leave(steps, how, position) {
     }
     if (found == noone) throw "no open door leads out of this room";
     Through = found;
+    ThroughTogether = how == "both";
     Waits = steps;
     if (how == "blocked" && !house) {  // He has to get out of it all the same
         StandAt(found, -16);
@@ -288,8 +322,17 @@ function StandAt(door, away) {
 }
 function GoThrough() {
     if (Through == noone || Waits-- > 0) return;
-    var door = Through, ways = ["Top", "Bottom", "Left", "Right"], directions = [UP, DOWN, LEFT, RIGHT];
+    var door = Through;
     Through = noone;
+    WalkThrough(door);
+    if (ThroughTogether && beyond_party_size() == 2) {
+        var before = beyond_party_turn(1);
+        WalkThrough(door);
+        beyond_party_turn(before);
+    }
+}
+function WalkThrough(door) {
+    var ways = ["Top", "Bottom", "Left", "Right"], directions = [UP, DOWN, LEFT, RIGHT];
     if (!instance_exists(door) || oCamera.RoomTransition != NONE) return;
     StandAt(door, 0);
     if (IsHouse(global.CurrentRoomIndex)) {
@@ -325,6 +368,14 @@ function ComeIn(index) {
     }
     with (oHouseDoor) instance_deactivate_object(id);  // his room has none of them
     return outside != noone;
+}
+// The step after a command has put him into a house. Behind a door of the same song that is only quieter
+function EnterHouse() {
+    if (Enters < 0) return;
+    var index = Enters, rooms = global.Level.Rooms;
+    Enters = -1;
+    if (index != global.CurrentRoomIndex || !ComeIn(index)) return;
+    if (rooms[oLink.House_OldRoomIndex].RoomSongIndex == rooms[index].RoomSongIndex) Music_Fade(0.25, 1);
 }
 // Where these things stand, in pixels from the corner of the room.
 function Find(word) {
@@ -472,12 +523,20 @@ function Equip(word, at_once) {
     throw "he has no " + word;
 }
 function Spawn(word, offset_x, offset_y, name, value) {
+    if (Dungeon_GetRoomIndex(oLink.x + offset_x, oLink.y + offset_y) < 0) return "not now, no room is there";
     var objects = [];
     for (var i = 0; object_exists(i); i++) array_push(objects, i);
     var object = FindObject(word, objects);
     var about = {FloorLevel: oLink.FloorLevel, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1, EnemyIndex: 0, HeadIndex: 0, From: ItemFrom.Enemy};
     if (name != "") variable_struct_set(about, name, value);
-    var made = instance_create_layer(oLink.x + offset_x, oLink.y + offset_y, "Objs_" + oLink.FloorLevelStr, object, about);
+    // Not everybody can be made everywhere. Whoever stops in the middle of it goes again, with all that he has made himself by then, or he would fail in every step from now on
+    var newest = 0, made = noone;
+    with (all) newest = max(newest, real(id));
+    try { made = instance_create_layer(oLink.x + offset_x, oLink.y + offset_y, "Objs_" + oLink.FloorLevelStr, object, about); }
+    catch (error) {
+        with (all) if (real(id) > newest) instance_destroy(id, false);
+        throw error;
+    }
     return "spawned " + object_get_name(made.object_index);
 }
 // Nobody disturbs a picture any more.
@@ -560,6 +619,7 @@ function Keep() {
         }
         text += $" {last}*{count}";
     }
+    if (place.Lighting) text += "\ndark";
     var left = place.x, top = place.y;
     with (oDoor) {
         if (RoomIndex == index) text += $"\ndoor {x - left} {y - top} {PassageArea[0] - x} {PassageArea[1] - y} {PassageArea[2] - x} {FloorLevel} {Status}";
@@ -729,13 +789,13 @@ function Value(word) {
     return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(string_replace_all(word, "_", " "), "|", "\n");
 }
 
-// The middle of every button of the touch screen, in pixels of the game's part of the window
+// The middle of every button of the touch screen that is there, in pixels of the game's part of the window
 function TouchPlaces() {
     if (!NovaTouch_There()) return "no touch screen";
     var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], part = NovaTouch_Part();
     for (var i = 0; i < array_length(names); i++) {
         var place = NovaTouch_Place(i);
-        names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]);
+        if (place != undefined) names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]);
     }
     // Where a page of 400 units lies in it and how many pixels one of them has, so that a finger can be put on what is drawn there
     NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
@@ -753,11 +813,11 @@ function State() {
     if (room != Room_Dungeon || !instance_exists(oLink)) return room_get_name(room);
     var text = "playing";
     if (instance_exists(oMenu_Game)) text = PauseState();
-    else if (instance_exists(oInventory)) text = BagState();
-    else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos) + (oSave.Trouble == "" ? "" : " " + oSave.Trouble);
+    else if (instance_exists(oInventory)) text = BagState() + (instance_exists(oDialogueBox) ? " below a dialogue" : "");
+    else if (instance_exists(oSave)) text = "saved row " + string(oSave.SelectorPos) + (oSave.Trouble == "" ? "" : " " + beyond_in_english(oSave.Trouble));
     else if (instance_exists(oMap)) text = "map";
     else if (instance_exists(oDialogueBox)) text = "dialogue" + (oDialogueBox.Status == DialogueBoxStatus.Input ? " asks " + string(oDialogueBox.InputChoice) + " below " + string(MessageLines()) : "") + MessageButtons();
-    else if (instance_exists(oLinkDeath) && oLinkDeath.ShowMenu) text = "over row " + string(oLinkDeath.Selector_Index) + " told " + oLinkDeath.Told;
+    else if (instance_exists(oLinkDeath) && oLinkDeath.ShowMenu) text = "over row " + string(oLinkDeath.Selector_Index) + " told " + beyond_in_english(oLinkDeath.Told);
     else if (instance_exists(oChessBoard)) text = ChessState();
     var items = global.Inventory.ItemData;
     var facings = ["?", "up", "down", "left", "right"];
@@ -778,17 +838,17 @@ function Hints() {
     var known = oRender.Known, seen = [], context = oRender.NovaContext;
     with (oDialogueBox) if (NovaAnswer_Counts()) {
         var asked = NovaAnswer_Hints();
-        for (var i = 0; i < array_length(asked); i++) array_push(seen, string_lower(asked[i].label) + " " + (NovaGlyph(asked[i].binding) < 0 ? NovaKeyLabel(asked[i].binding) : "picture " + string(NovaGlyph(asked[i].binding))));
+        for (var i = 0; i < array_length(asked); i++) array_push(seen, string_lower(beyond_in_english(asked[i].label)) + " " + (NovaGlyph(asked[i].binding) < 0 ? beyond_in_english(NovaKeyLabel(asked[i].binding)) : "picture " + string(NovaGlyph(asked[i].binding))));
     }
     if (known.corner > 0 && known.side_motion.part > 0) array_push(seen, known.side == 0 ? "status" : "status left");
     if (known.item_button > 0 && Inventory_ItemIsEquiped) array_push(seen, "item");
-    if (oRender.PromptBox != undefined || (!NovaHD_On() && context.alpha > 0 && !NovaContextBlocked())) array_push(seen, string_lower(context.label));
+    if (oRender.PromptBox != undefined || (!NovaHD_On() && context.alpha > 0 && !NovaContextBlocked())) array_push(seen, string_lower(beyond_in_english(context.label)));
     return "hints " + (array_length(seen) == 0 ? "none" : string_join_ext(" ", seen)) + ";" + (NovaHUDLayout(display_get_gui_width(), display_get_gui_height()).docked ? " the panels stand there" : "");
 }
 // What signs name now: for the sword, the action, the thing in the hand and Status, and in menus for Confirm and Back: "signs J K L TAB, ENTER ESC;"
 function Signs() {
     var names = [];
-    for (var i = 0; i < 6; i++) array_push(names, NovaUI_GlyphKey(i == 4 ? NovaConfirmBinding() : NovaBinding(["sword", "action", "item", "hud", "", NovaVerb_Back][i])));
+    for (var i = 0; i < 6; i++) array_push(names, beyond_in_english(NovaUI_GlyphKey(i == 4 ? NovaConfirmBinding() : NovaBinding(["sword", "action", "item", "hud", "", NovaVerb_Back][i]))));
     return "signs " + string_join_ext(" ", names, 0, 4) + ", " + string_join_ext(" ", names, 4) + ";";
 }
 // Both keys of every action: "keys up W UP, down S DOWN, …;"
@@ -799,7 +859,7 @@ function Keys() {
         text += " " + string_replace_all(items[i].verb, "_", " ");
         for (var j = 0; j < 2; j++) {
             var binding = input_binding_get(items[i].verb, 0, j, "keyboard");
-            text += " " + (binding.__type == undefined ? "none" : NovaKeyLabel(binding));
+            text += " " + (binding.__type == undefined ? "none" : beyond_in_english(NovaKeyLabel(binding)));
         }
         text += ",";
     }
@@ -838,17 +898,22 @@ function MessageLines() {
 function MessageButtons() {
     var rows = NovaHD_On() ? oRender.Message.rows : [], text = "";
     for (var i = 0; i < array_length(rows); i++) {
-        for (var j = 0; j < array_length(rows[i].runs); j++) if (rows[i].runs[j].binding != undefined) text += " with " + NovaUI_GlyphKey(rows[i].runs[j].binding);
+        for (var j = 0; j < array_length(rows[i].runs); j++) if (rows[i].runs[j].binding != undefined) text += " with " + beyond_in_english(NovaUI_GlyphKey(rows[i].runs[j].binding));
     }
     return text;
+}
+function TogetherState(page) {
+    return "together " + page.page + " " + beyond_net_state() + " answer " + string(page.answer) + " wheel " + string(page.wheel)
+        + " code " + string_join_ext("-", page.code) + " " + page.why;
 }
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
+    if (oMenu.Page == "together") return "menu " + TogetherState(oMenu.Together);
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options) + BehindState();
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
-    return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + NovaMenu_HomeRows()[oMenu.Focus] : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
-        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + global.NovaBenchTold.notice : "")
+    return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + beyond_in_english(NovaHome_RowName(NovaMenu_HomeRows()[oMenu.Focus])) : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
+        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
         + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name;
 }
 // Whoever drags the size of the buttons on the glass sees them over the title
@@ -866,13 +931,30 @@ function ChessState() {
     return "chess on " + square([oChessBoard.SelectionX, 7 - oChessBoard.SelectionY]) + " holds " + square(oChessBoard.piece_selected) + " moved " + square(oChessBoard.FromSquare) + "-" + square(oChessBoard.ToSquare);
 }
 function PauseState() {
+    if (oMenu_Game.Together.page != "") return "pause " + TogetherState(oMenu_Game.Together);
     if (oMenu_Game.OptionsOpen) return "pause " + OptionsState(oMenu_Game.Options);
     return "pause row " + string(oMenu_Game.Focus) + (oMenu_Game.Dialog ? " asks row " + string(oMenu_Game.DialogFocus) : "");
 }
 function OptionsState(options) {
-    var tab = "options " + options.tabs[options.tab];
+    var name = options.tabs[options.tab], tab = "options " + string_upper(string_char_at(name, 1)) + string_delete(name, 1, 1);
     if (options.page == "statistics") return tab + " " + StatisticsState(options.statistics);
-    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.device == Input_Index.Keyboard && options.bind_key == 1 ? " second" : "") + (options.capture ? " waits" : " says " + options.notice);
-    var device = options.tabs[options.tab] == "About" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + options.notice : "";
+    if (options.page == "layout") return tab + " " + LayoutState();
+    if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.device == Input_Index.Keyboard && options.bind_key == 1 ? " second" : "") + (options.capture ? " waits" : " says " + beyond_in_english(options.notice));
+    var device = string_lower(name) == "about" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + beyond_in_english(options.notice) : "";
     return tab + " row " + string(options.focus) + " at " + string(NovaOption_Get(NovaOptions_Rows(options)[options.focus])) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + device;
 }
+// The buttons of a touch screen that somebody moves: "layout picks A B X Y at 100 can undo, is swapped; A right lower 52 120", or "is usual"
+function LayoutState() {
+    var edit = NovaTouchEdit_State(), names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], picks = "";
+    for (var i = 0; i < array_length(edit.picked); i++) picks += " " + names[edit.picked[i]];
+    var is = NovaTouch_Layout(window_get_height() >= window_get_width());
+    return "layout " + (global.NovaTouchPage.tries ? "tries" : (picks == "" ? "picks none" : "picks" + picks + " at " + string(edit.size))) + (edit.can_undo ? " can undo" : "") + ", is " + (is == "" ? "usual" : is);
+}
+
+// Supplied by the live model preview when its stage is visible.
+global.NovaWorkshopWidth = 0;
+global.NovaWorkshopHeight = 0;
+global.NovaWorkshopFloor = 0;
+global.NovaWorkshopScale = 1;
+global.NovaWorkshopLine = "";
+global.NovaWorkshopWarning = false;

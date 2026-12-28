@@ -31,7 +31,7 @@ def draw(size, high, style='', kind='png'):
         page, picture = Path(folder) / 'page.html', Path(folder) / f'picture.{kind}'
         page.write_text(f'<body style="margin:0"><div style="height:100vh;display:grid;place-items:center;{style}">'
                         f'<img src="{sign.as_uri()}" style="height:{high}vh"></div>')
-        subprocess.run(['google-chrome', '--headless=new', '--no-first-run', f'--user-data-dir={folder}/profile', '--hide-scrollbars',
+        subprocess.run(['google-chrome', '--headless=new', '--password-store=basic', '--no-first-run', f'--user-data-dir={folder}/profile', '--hide-scrollbars',
                         '--default-background-color=00000000', '--force-device-scale-factor=1', f'--window-size={size},{size}',
                         f'--screenshot={picture}', page.as_uri()], check=True, capture_output=True)
         return picture.read_bytes()
@@ -75,6 +75,7 @@ def main():
     for size in (192, 512):
         (HERE / f'browser/icon-{size}.png').write_bytes(draw(size, 60, BACK))
     (HERE / 'switch/icon.jpg').write_bytes(draw(256, 64, BACK, 'jpg'))
+    (HERE / 'ios/Assets.xcassets/AppIcon.appiconset/icon.png').write_bytes(draw(1024, 60, BACK))
     pictures = [draw(size, 100) for size in SIZES]
     at = 6 + 16 * len(SIZES)
     entries = []

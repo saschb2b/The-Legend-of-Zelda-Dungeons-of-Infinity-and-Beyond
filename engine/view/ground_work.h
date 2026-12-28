@@ -11,6 +11,7 @@
 #include "core/png.h"
 #include "draw/graphics.h"
 #include "view/ground.h"
+#include "view/ground_cast.h"
 #include "view/ground_form.h"
 #include "view/ground_painter.h"
 #include "view/grit.h"
@@ -27,6 +28,8 @@ struct GroundModel {
     GroundForm form;                // its broad heights
     float keeps = 0;                // how deep the prints of feet are there (GroundStyle::keeps)
     GroundStyle::Carries carries;   // and what it shows of what is above it
+    std::vector<uint8_t> dust;      // how much of it lies on every tile, 255 for as much as there can be. Empty: there is none
+    GroundStyle::Dust dusty;        // and what it is like
     // And what is painted:
     Pixels picture;                 // as ground_painter.h makes it. Empty for a room without any that is known, and as long as it is not done
     GroundSkin skin;
@@ -34,6 +37,7 @@ struct GroundModel {
     GroundPainter::Lines rows;      // that are there of the first: all, or for a while only what somebody sees (GroundWork::begin_with)
     uint64_t sum = 0;               // another one for another picture, 0 for none
     float shown = 0;                // how much of it is to be seen, from 0 to 1. One that comes late appears softly
+    std::shared_ptr<const GroundCast> cast;  // what of it has a body for an eye close to the ground (ground_bodies.h). Often none
 
     bool has_skin() const { return tiles && texture && shown >= 0.5f; }  // whether that is to be seen
     void remove(Graphics& graphics) const;  // what the graphics processor has of it
@@ -45,8 +49,8 @@ struct GroundModel {
 
 class GroundWork {
 public:
-    // The grit has to stay. In the lighter qualities, which have no `leaves`, a floor has fewer texels and light of its own.
-    GroundWork(Graphics& graphics, const Grit& grit, bool leaves) : graphics_(graphics), grit_(grit), leaves_(leaves) {}
+    // The grit has to stay. In the lighter qualities, which are not `full`, a floor has fewer texels and light of its own.
+    GroundWork(Graphics& graphics, const Grit& grit, bool full) : graphics_(graphics), grit_(grit), full_(full) {}
     ~GroundWork();
     GroundWork(const GroundWork&) = delete;
     GroundWork& operator=(const GroundWork&) = delete;
@@ -57,7 +61,9 @@ public:
 
     void add(bool upper, GroundPlan plan);           // a floor that is to be painted
     void take(bool upper, GroundWork& other);        // or one that another has begun
-    void let_in(bool upper, std::vector<GroundPlan::Drip> drips);  // The windows are found after the plan, and before anything is painted.
+    // The windows are found after the plan, and before anything is painted, and only then does whoever built a floor say what has happened to it.
+    void let_in(bool upper, std::vector<GroundPlan::Drip> drips);
+    void mark(bool upper, std::vector<GroundTrace> traces);
     const GroundPlan* plan(bool upper) const { return floors_[upper].painter ? &floors_[upper].painter->ground() : nullptr; }  // nullptr: nothing to do there
     bool shows_part(bool upper) const { return floors_[upper].is_shown; }  // whether the model of that floor has some rows of it already
     bool find_form(bool upper, GroundModel& model);  // goes on until its broad heights are known, and then gives them. False if nothing was left to do
@@ -84,7 +90,7 @@ private:
 
     Graphics& graphics_;
     const Grit& grit_;
-    const bool leaves_;
+    const bool full_;
     Floor floors_[2];
 };
 

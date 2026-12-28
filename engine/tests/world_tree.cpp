@@ -4,7 +4,9 @@
 //     test_world_tree [SEED]
 //
 // The order of its answers is not tested here. That is what `probe/hits`, `language/instances`, `walk/*`, `tour/*`, `tour12/*` and the
-// pictures with leaves do.
+// pictures with leaves do. Only that a tree which was made like another one answers in the same order, now and after everything
+// that happens to both of them.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -115,6 +117,81 @@ void test_stopping() {
     check(!tree.holds(3) && !tree.visit({0, 0, 100, 1}, [&](int) { return true; }), "it is empty after `clear`");
 }
 
+// --- Once more -------------------------------------------------------------------------------------------------------
+
+bool is_same(const SearchTree& a, const SearchTree& b) {
+    const auto equal = [](const SearchTree::Told& x, const SearchTree::Told& y) {
+        return x.level == y.level && x.number == y.number && x.left == y.left && x.top == y.top && x.right == y.right && x.bottom == y.bottom;
+    };
+    const std::vector<SearchTree::Told> one = a.told(), other = b.told();
+    return std::equal(one.begin(), one.end(), other.begin(), other.end(), equal);
+}
+
+std::vector<int> order(const SearchTree& tree, const Box& area) {
+    std::vector<int> found;
+    tree.visit(area, [&](int number) {
+        found.push_back(number);
+        return false;
+    });
+    return found;
+}
+
+void test_making_like(Random& dice, int kind) {
+    constexpr int kThings = 300;
+    SearchTree tree, other;
+    size_t most = 0;
+    for (int round = 0; round < 6000; round++) {
+        const auto thing = static_cast<int>(dice.below(kThings));
+        const Box box = any_box(dice, kind);
+        // A few are left again and again, as when the next floor begins
+        const bool empties = round % 1500 > 1000;
+        const bool goes_in = !tree.holds(thing) && dice.below(empties ? 20 : 2) == 0;
+        tree.remove(thing);
+        if (goes_in) tree.insert(thing, box);
+        if (round % 50 == 0) check(other.make_like(tree.told()), "what a tree has told is no tree");
+        else other.remove(thing);
+        if (round % 50 && goes_in) other.insert(thing, box);
+        most = std::max(most, tree.told().size());
+        const Box area = any_box(dice, kind == kPoints || kind == kNoNumbers ? kAnywhere : kind);
+        check(is_same(tree, other) && order(tree, area) == order(other, area), "a tree made like another one is another one");
+    }
+    printf("%-32s made again with up to %zu entries\n", names[kind], most);
+}
+
+void test_nonsense(Random& dice) {
+    const auto is_none = [](const std::vector<SearchTree::Told>& told, const char* what) {
+        SearchTree tree;
+        tree.insert(3, {0, 0, 1, 1});
+        check(!tree.make_like(told), what);
+        check(tree.told().empty() && !tree.holds(3), "it is not empty after nonsense");
+        tree.insert(3, {0, 0, 1, 1});
+        check(order(tree, {0, 0, 9, 9}) == std::vector<int>{3}, "it is of no use after nonsense");
+    };
+    const auto leaf = [](int number) { return SearchTree::Told{0, number, 0, 0, 5, 5}; };
+    const auto above = [](int level) { return SearchTree::Told{level, -1, 0, 0, 0, 0}; };
+    is_none({leaf(1), leaf(1)}, "one thing twice");
+    is_none({leaf(-1)}, "a thing without a number");
+    is_none({{0, 1, 5, 0, 0, 5}}, "a box that ends before it begins");
+    is_none({leaf(1), leaf(2), leaf(3), leaf(4), leaf(5), leaf(6), leaf(7)}, "seven in one node");
+    is_none({above(1), leaf(1), leaf(2)}, "a single node below the root");
+    is_none({above(1), leaf(1), leaf(2), above(1), leaf(3)}, "a node with a single entry");
+    is_none({above(1), above(1)}, "nodes with nothing in them");
+    is_none({above(2), leaf(1), leaf(2), above(2), leaf(3), leaf(4)}, "a level is missing");
+    is_none({leaf(1), above(1), leaf(2), leaf(3)}, "a node beside a thing");
+    is_none({above(-1)}, "a level below the leaves");
+    is_none({above(1000000)}, "a tree without an end");
+    SearchTree tree;
+    check(tree.make_like({}) && tree.told().empty(), "an empty one");
+    for (int round = 0; round < 20000; round++) {
+        std::vector<SearchTree::Told> told;
+        for (int64_t n = dice.below(12); n > 0; n--) told.push_back(dice.below(3) ? leaf(static_cast<int>(dice.below(30))) : above(static_cast<int>(dice.below(4))));
+        SearchTree any;
+        if (any.make_like(told)) check(any.told().size() == told.size(), "it is not like that");
+        any.insert(40, {0, 0, 1, 1});
+        any.remove(40);
+    }
+}
+
 // --- Speed -----------------------------------------------------------------------------------------------------------
 
 double now() {
@@ -175,6 +252,8 @@ void measure(Random& dice) {
 int main(int count, char** arguments) {
     Random dice(count > 1 ? static_cast<uint32_t>(std::atoi(arguments[1])) : 1);
     for (int kind = 0; kind < kKinds; kind++) test_finding(dice, kind);
+    for (int kind = 0; kind < kKinds; kind++) test_making_like(dice, kind);
+    test_nonsense(dice);
     test_stopping();
     measure(dice);
     printf("%s\n", mistakes ? "There are mistakes" : "everything is right");

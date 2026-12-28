@@ -5,6 +5,7 @@
 #include <iterator>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/arcade_joinery.h"
 #include "view/models.h"
 #include "view/paint_box.h"
@@ -22,8 +23,8 @@ Paint pixel(int column, int row, Matter::Kind matter, double light = 1, double f
 
 // --- The ball --------------------------------------------------------------------------------------------------------
 
-constexpr double kX = 8, kY = -4.4, kRadius = 6.15, kHigh = 7.4;  // its middle
-constexpr double kInside = 5.8, kSnow = -3.6;                     // the snow lies up to there, from the middle
+constexpr double kX = kGlobeMiddle.x, kY = kGlobeMiddle.y, kHigh = kGlobeMiddle.z, kRadius = 6.15;
+constexpr double kInside = 5.8, kSnow = -3.6;  // the snow lies up to there, from the middle
 
 // A place on the glass as one sees it: so far from its middle to the right and up in the picture, and on its near or its far side.
 Vector on_glass(double angle, double far, bool near) {
@@ -55,6 +56,18 @@ public:
     void add_around(const std::vector<Ring>& rings, bool near, const Paint* colour) {
         // From the left over the top, as the hands of a clock go
         add(rings, near, kPi, -kPi, fine_ ? 24 : 16, colour, [&](double angle, double) { return colour && near ? 0.78 + 0.22 * std::cos(2 * angle + kPi / 2) : 1.0; });
+    }
+    // Clear glass in the light, a little darker where the ball curves under the snow.
+    void add_ball() {
+        const int pieces = fine_ ? 24 : 16, rows = pieces / 2;
+        for (int row = 0; row < rows; row++) {
+            for (int piece = 0; piece < pieces; piece++) {
+                for (int corner = 0; corner < 4; corner++) {
+                    const double turn = 2 * kPi * (piece + corner % 2) / pieces, up = kPi * ((row + corner / 2) / static_cast<double>(rows) - 0.5);
+                    put({kX + std::cos(turn) * std::cos(up) * kRadius, kY + std::sin(turn) * std::cos(up) * kRadius, kHigh + std::sin(up) * kRadius}, 0, 0, 0.11 - 0.07 * std::sin(up), nullptr);
+                }
+            }
+        }
     }
     // Soft shade on the snow below what stands there
     void add_shade(const Vector& at, double wide, double deep, double strong) {
@@ -99,8 +112,8 @@ Modeller inside(const Modeller& to, double lean, double size) {
 
 void add_silver_foot(Modeller& to) {
     const Paint silver = pixel(7, 11, Matter::kSteel, 0.95);
-    // One never sees the ball from behind. That is there for its shadow.
-    to.surface(1, 1, silver, [](double across, double below) { return Vector{kX + 5 - 10 * across, kY - 1, 12.4 - 11 * below}; });
+    // Today one never sees the ball from behind. That is there for its shadow.
+    if (!AllAround::is_on()) to.surface(1, 1, silver, [](double across, double below) { return Vector{kX + 5 - 10 * across, kY - 1, 12.4 - 11 * below}; });
     to.turned(kX, kY, {{4.3, 0}, {4.4, 0.3}, {4.4, 0.9}, {3.7, 1.3}, {3.3, 1.9}, {3.6, 2.6}}, silver);
 }
 
@@ -134,15 +147,17 @@ void add_tree(Modeller& to) {
         double wide, foot, narrow, top;
     };
     constexpr Skirt kSkirts[] = {{3.8, 1.4, 1.0, 4.3}, {2.95, 3.2, 0.7, 5.7}, {2.0, 4.85, 0.02, 7.6}};
-    constexpr int kTwigs = 7;                 // on the side that one sees, so one is in the middle
-    constexpr double kFrom = 1.1, kDroop = 0.45;  // of half a circle
+    const bool around = AllAround::is_on();
+    const int kTwigs = around ? 13 : 7;       // on the side that one sees, so one is in the middle
+    const double kFrom = around ? 2 : 1.1;    // of half a circle
+    constexpr double kDroop = 0.45;
     const auto green = [](double light) { return painted(PaintBox::kDarkGreen, Matter::kCloth, light, 0.7); };
     const Paint trunk = pixel(7, 9, Matter::kWood), snow = pixel(7, 10, Matter::kCloth, 1, 0.9);
     to.turned(0, 0, {{1.0, -0.5}, {0.85, 2.4}}, trunk);
     for (const Skirt& skirt : kSkirts) {
         const auto tip = [&](double across) { return 0.5 - 0.5 * std::cos(2 * kPi * kTwigs * across); };
         const auto at = [&](double across, double up, double over) {
-            const double angle = kPi * (0.5 + kFrom / 2 - kFrom * across), edge = tip(across) * (1 - up) * std::max(std::sin(angle), 0.0), wide = skirt.wide * (0.84 + 0.16 * edge);
+            const double angle = kPi * (0.5 + kFrom / 2 - kFrom * across), edge = tip(across) * (1 - up) * (around ? 1 : std::max(std::sin(angle), 0.0)), wide = skirt.wide * (0.84 + 0.16 * edge);
             const double far = skirt.narrow + (wide - skirt.narrow) * std::pow(1 - up, 1.25) + over;
             return Vector{std::cos(angle) * far, std::sin(angle) * far, skirt.foot + (skirt.top - skirt.foot) * up - kDroop * edge};
         };
@@ -154,30 +169,41 @@ void add_tree(Modeller& to) {
     to.ball({0, 0, 7.45}, {0.4, 0.4, 0.45}, snow);
 }
 
-void add_globe(Modeller& to, ThingShape shape, Glass* glass) {
+// What the near side of the glass adds.
+void add_light(Glass& glass) {
     const Paint pale = pixel(2, 5, Matter::kShade), white = pixel(7, 10, Matter::kShade);
+    if (AllAround::is_on()) glass.add_around({{kRadius, 0.10}, {5.9, 0.05}, {5.6, 0}}, true, nullptr);
+    else {
+        glass.add_around({{kRadius, 0.26}, {5.7, 0.12}, {5.2, 0}}, true, nullptr);
+        glass.add_around({{kRadius, 0.04}, {5.75, 0.12}, {5.2, 0.05}, {4.3, 0}}, true, &pale);
+    }
+    // The light of a window at its upper left, and what comes back from below
+    const auto ends = [](double, double part) { return std::min({1.0, part * 4, (1 - part) * 4}); };
+    glass.add({{5.25, 0}, {4.85, 0.46}, {4.1, 0.28}, {3.7, 0}}, true, kPi * 0.92, kPi * 0.62, 8, &white, ends);
+    glass.add({{5.3, 0}, {4.9, 0.19}, {4.5, 0}}, true, -kPi * 0.12, -kPi * 0.36, 6, &white, ends);
+    glass.add_dot(on_glass(kPi * 0.59, 4.9, true), 0.65, 0.64, white);
+}
+
+void add_globe(Modeller& to, ThingShape shape, Glass* glass) {
+    const Paint pale = pixel(2, 5, Matter::kShade);
+    const bool around = AllAround::is_on();
     add_silver_foot(to);
-    if (glass) {
+    if (glass && !around) {
         glass->add_around({{kRadius, 0.46}, {5.3, 0.40}, {3.2, 0.36}, {0, 0.36}}, false, nullptr);
-        glass->add_around({{kRadius, 0.34}, {5.3, 0.18}, {3.2, 0.12}, {0, 0.12}}, false, &pale);
+        glass->add_around({{kRadius, 0.09}, {5.3, 0.07}, {3.2, 0.05}, {0, 0.05}}, false, &pale);
     }
     add_snow(to);
-    if (glass) glass->add_shade({kX, kY + 1.5, kHigh + kSnow + 0.8}, 3.3, 2.5, 0.42);
+    if (glass) glass->add_shade({kX, kY + (around ? 0 : 1.5), kHigh + kSnow + 0.8}, 3.3, around ? 3.3 : 2.5, 0.42);
     if (shape == ThingShape::kSnowmanGlobe) {
-        Modeller in = inside(to, 0.34, 1.22);
+        Modeller in = inside(to, around ? 0 : 0.34, around ? 1.05 : 1.22);
         add_snowman(in);
     } else {
-        Modeller in = inside(to, 0.75, 1.03);
+        Modeller in = inside(to, around ? 0 : 0.75, around ? 0.98 : 1.03);
         add_tree(in);
     }
     if (!glass) return;
-    glass->add_around({{kRadius, 0.36}, {5.7, 0.12}, {5.2, 0}}, true, nullptr);
-    glass->add_around({{kRadius, 0.42}, {5.75, 0.62}, {5.2, 0.16}, {4.3, 0}}, true, &pale);
-    // The light of a window at its upper left, and what comes back from below
-    const auto ends = [](double, double part) { return std::min({1.0, part * 4, (1 - part) * 4}); };
-    glass->add({{5.25, 0}, {4.85, 0.95}, {4.1, 0.85}, {3.7, 0}}, true, kPi * 0.92, kPi * 0.62, 8, &white, ends);
-    glass->add({{5.3, 0}, {4.9, 0.5}, {4.5, 0}}, true, -kPi * 0.12, -kPi * 0.36, 6, &white, ends);
-    glass->add_dot(on_glass(kPi * 0.59, 4.9, true), 0.75, 0.9, white);
+    if (around) glass->add_ball();
+    else add_light(*glass);
 }
 
 // Each sinks from under the glass down to the snow, sways a little, and is only seen on the way.
@@ -242,6 +268,10 @@ void add_snow_globe(ThingShape shape, const SolidPlace& place, bool fine, ShapeF
     add_globe(lighter, shape, nullptr);
     finish_joinery(rough, to);
     add_flakes(place, to.flakes);
+    if (AllAround::is_on()) {
+        Glass lit(place, fine, to.flakes);
+        add_light(lit);
+    }
     foot(kX, kY, 5, 4.4, true);
 }
 

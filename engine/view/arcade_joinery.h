@@ -26,6 +26,7 @@ public:
     // A board that stands upright from `left` to `right`, from `back` to a line: its two sides, and later, over what it holds, its round edge.
     void board(const Side& line, double left, double right, double back, const Paint& paint);
     void edge(const Side& line, double left, double right, double back, const Paint& paint);
+    void close(double left, double right, double back, double high, double foot, const Paint& paint);  // its end at the back, for an eye that goes around it
     // Between two boards, from an upper edge to a lower one. What is on it has places of its own: x from the left, y down, z out of it.
     Modeller panel(double left, double right, const Dot& upper, const Dot& lower, const Paint& paint);
     Modeller on(double left, const Dot& upper, const Dot& lower) const;
@@ -42,9 +43,14 @@ public:
     static void puff(Modeller& to, const Vector& middle, const Vector& size, const Paint& paint, int pieces = 8);  // a ball from few faces
 
     void foot(double x, double y, double wide, double deep, bool round = false);
-    void back(double left, double right, double y, double high);  // what one never sees of it. It throws a shadow
+    // What closes it at its back, from so high down to its foot. The camera looks from the south, so there it only throws a shadow (finish_joinery).
+    void back(double left, double right, double y, double high, double foot = 0);
+    void vents(double middle, double y, double top, int rows = 4);  // slots in that board, through which the warm air of a machine gets out
+    void shade(double left, double right, double y, double high, double low = 0);  // a board inside of something round, which throws its shadow. Nobody ever sees it
 
 private:
+    void to_north(const Picture& where, double y, const Paint& paint);  // something flat that looks there. Its places are x and z
+
     const bool fine_;
     const SolidPlace place_;
     Modeller room_;
@@ -52,7 +58,9 @@ private:
 };
 
 // Leaves out what is turned away from the camera, and adds what only throws a shadow or is seen in a mirror below it. `rough` is the same body in
-// its lighter form: nobody sees more in a mirror.
-void finish_joinery(const ShapeFaces& rough, ShapeFaces& to);
+// its lighter form: nobody sees more in a mirror. Of what is turned away, faces of less than half `smallest` pixels throw no shadow that one sees, and go. What rocks to both
+// sides by an angle keeps what one sees then.
+constexpr double kNoShadow = 6;
+void finish_joinery(const ShapeFaces& rough, ShapeFaces& to, double smallest = kNoShadow, double rocks = 0);
 
 }  // namespace beyond

@@ -1,0 +1,80 @@
+// The picture of several heroes who share one screen: one for all of them while they are together, and a part of the window for each as soon as they are not.
+//
+// The scripts decide which it is and where everything lies (library/sight.h, NovaPartySight.gml). This draws the parts one after the other. Each has a view of
+// its own that goes on from picture to picture: its rooms, its light and all that moves by itself there are those of one hero.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "system/seats.h"
+#include "system/touch_controls.h"
+#include "library/engine.h"
+#include "view/hd_view.h"
+#include "world/picture.h"
+
+namespace beyond {
+
+class Split {
+public:
+    explicit Split(Engine& engine);
+    ~Split();
+
+    bool is_on() const;     // whether there are several heroes
+    // Each of them has a device of his own, and this one draws only the picture of `hero`, whole. It may be said before he is there. With -1 it ends, but not before
+    // one of them has gone: that takes a second, and until then nobody wants to see two halves.
+    void show_only(int hero) { if (hero >= 0 || !is_on()) engine_.sight.only = hero; }
+    // In place of Picture::draw. The window is that of the program, before and after this. `part`: which one of a step it is (view/shown_part.h).
+    void draw(int64_t time, const ShownPart& part);
+    void rest();            // there is one hero again: what the others needed is gone
+    // After that, when nothing that is drawn belongs to the picture any more: whoever is only seen in that of another gets his own rooms ready, so that they are
+    // there when the window opens for him (HdView::get_ready).
+    void get_ready();
+    // For a display that is faster than the game: like the functions of HdView with these names, for all that lies beside each other in the last picture
+    bool glides() const;
+    bool draw_again(double much);
+    void work_ahead(double seconds);
+    size_t between_memory() const;
+    std::vector<std::string> reports() const;  // like HdView::report, of the views of all but the first hero
+    const QualityChoice& choice() const { return choice_ ? *choice_ : engine_.hd_view.choice; }  // what they are drawn with
+
+private:
+    struct Eye {                      // of one hero, as it was before the picture
+        Struct* camera = nullptr;     // his oCamera
+        std::array<double, 6> kept = {};
+        float x = 0, y = 0;
+    };
+    HdView& view(int hero) const { return hero == 0 ? engine_.hd_view : *views_[static_cast<size_t>(hero)]; }
+    void prepare(int hero);
+    void call(const char* script);
+    void move_eyes();
+    void move_back();
+    void show(int hero, int place, const ShownPart& part);
+    void turn_to(int hero);
+    void begin();
+    void enter(int hero, int place);
+    void leave();
+    bool is_shown(int hero) const { return std::find(shown_.begin(), shown_.end(), hero) != shown_.end(); }
+    TiltedCamera::Sides most_beside() const;
+    void tell_each_other();
+    void go_on_from(const std::vector<int>& before);
+
+    Engine& engine_;
+    std::array<std::unique_ptr<HdView>, Seats::kMost> views_;  // of all but the first one
+    std::array<Picture::Other, Seats::kMost> others_;
+    std::optional<QualityChoice> choice_;                      // Two halves take longer than one picture. So those who play together have a verdict of their own,
+                                                               // which begins with what was found for one of them and only goes down.
+    std::vector<Eye> eyes_;
+    std::vector<int> shown_;                                   // whose pictures lie beside each other in the last one, from left to right,
+    int over_ = -1;                                            // and what lies over all of them, if it is kept (Graphics::keep_rest)
+    bool is_drawn_ = false;                                    // whether there was one since the last get_ready()
+    TouchControls::Part whole_;                                // the window that they share,
+    Picture::Whole around_;                                    // and what is around it
+};
+
+}  // namespace beyond

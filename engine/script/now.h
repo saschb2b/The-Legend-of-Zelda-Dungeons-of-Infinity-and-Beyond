@@ -10,6 +10,7 @@ namespace beyond {
 class Instances;
 class Lists;
 class Memory;
+class Moments;
 class Random;
 class Rules;
 class Scripts;
@@ -54,6 +55,7 @@ struct Now {
     const Data* data = nullptr;
     const Lists* lists = nullptr;
     Random* random = nullptr;
+    Moments* moments = nullptr;              // nullptr as long as there is one hero
 };
 
 namespace native {

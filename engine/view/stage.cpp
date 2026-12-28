@@ -6,6 +6,11 @@ namespace beyond {
 
 namespace {
 float light_of(const Colour& colour) { return (colour.red + colour.green + colour.blue) / 3; }
+// How strongly a fire burns so far away from the place around which they do.
+float burnt_at(float until, float far) {
+    constexpr float kSoft = 26;
+    return softly(part_of(until - far, 0, kSoft));
+}
 }  // namespace
 
 Spotlight mix(const Spotlight& from, const Spotlight& to, float part) {
@@ -24,28 +29,66 @@ Spotlight mix(const Spotlight& from, const Spotlight& to, float part) {
 void Stage::clear() {
     std::vector<Light> no_lights = std::move(lights);
     std::vector<Way> no_ways = std::move(ways);
+    std::vector<Tint> no_tints = std::move(tints);
     std::vector<Glow> no_glows = std::move(glows);
     std::vector<Particle> no_sparks = std::move(sparks);
+    std::vector<Fairy> no_fairies = std::move(fairies);
+    std::vector<float> none_burnt = std::move(burnt);
     *this = {};
     // They keep their memory.
     lights = std::move(no_lights);
     ways = std::move(no_ways);
+    tints = std::move(no_tints);
     glows = std::move(no_glows);
     sparks = std::move(no_sparks);
+    fairies = std::move(no_fairies);
+    burnt = std::move(none_burnt);
     lights.clear();
     ways.clear();
+    tints.clear();
     glows.clear();
     sparks.clear();
+    fairies.clear();
+    burnt.clear();
 }
 
-float Stage::fire_at(double x, double y) const {
-    constexpr float kSoft = 26;
+void Stage::give_back(const Rooms& before, float kept) {
+    back = mix(before.back, back, kept);
+    lamps = mix(before.lamps, lamps, kept);
+    saturation = mix(before.saturation, saturation, kept);
+    corners = mix(before.corners, corners, kept);
+    edges.much = mix(before.mist, edges.much, kept);
+    near = before.near;
+    low = before.low;
+    light = mix(before.light, light, kept);
+    tint = mix(before.tint, tint, kept);
+    spot.outside = mix(before.spot.outside, spot.outside, kept);
+    spot.inside = mix(before.spot.inside, spot.inside, kept);
+    spot.blur = mix(before.spot.blur, spot.blur, kept);
+    spot.grey = mix(before.spot.grey, spot.grey, kept);
+    spot.warm = mix(before.spot.warm, spot.warm, kept);
+}
+
+float Stage::fire_at(double x, double y) const { return burnt_at(fires, std::hypot(static_cast<float>(x) - spot.at.x, static_cast<float>(y) - spot.at.y)); }
+
+float Stage::glow_at(double x, double y) const {
+    if (burnt.empty()) return fire_at(x, y);
     const float far = std::hypot(static_cast<float>(x) - spot.at.x, static_cast<float>(y) - spot.at.y);
-    return softly(part_of(fires - far, 0, kSoft));
+    float all = static_cast<float>(kGlows - static_cast<int>(burnt.size()));
+    for (const float one : burnt) all += burnt_at(one, far);
+    return std::max(fire_at(x, y), all / static_cast<float>(kGlows));
 }
 
 bool Stage::has_better(double x, double y) const {
     return instead.near > 0 && std::hypot(static_cast<float>(x) - instead.x, static_cast<float>(y) - instead.y) < instead.near;
+}
+
+Colour Stage::tint_at(double x, double y) const {
+    constexpr float kNear = 10;
+    for (const Tint& one : tints) {
+        if (std::hypot(static_cast<float>(x) - one.x, static_cast<float>(y) - one.y) < kNear) return one.colour;
+    }
+    return {1, 1, 1};
 }
 
 Stage::Squares::Count Stage::Squares::in(float width, float height) const {

@@ -7,6 +7,7 @@
 
 #include "system/controllers.h"
 #include "system/hdr_display.h"
+#include "system/mouse_look.h"
 #include "system/touch_controls.h"
 
 namespace beyond {
@@ -25,6 +26,7 @@ struct Options {
         std::string sound;                       // the file for what is heard from the first step on. Empty for none
     };
 
+    std::string workshop, model;      // working folder and model for the live preview
     std::string folder;                // with the game. Empty for the app's own folder, into which it loads the game by itself
     std::string data;                  // the app's own folder. Empty to find it
     std::string from;                  // the address of the original game. Empty for PortMaster's
@@ -33,11 +35,13 @@ struct Options {
     std::string install;               // only make zeldadoi.port in the folder out of this file, and end
     std::string saves;                 // empty for the platform's own place
     std::string keep;                  // the folder for what makes the next start quicker (library/json_files.h). Empty to keep nothing
+    std::string language;              // like "fr". Empty for the one that the player has chosen, or that of the device (library/languages.h)
     std::string log;                   // the file with what the program says. Empty without one
     std::string log_before;            // that of the start before, if it did not end by itself. Otherwise empty
     bool crashed = false;              // whether that says that it has crashed
     std::string last_end;              // how it ended, in a word for the statistics (app/home.cpp). Empty where nobody knows
     bool plain = true;                 // nothing stood on the command line, as when a player opens the program
+    std::string of_test;               // the first option there with which nobody plays. Empty without one
     bool at_home = false;              // the app's own folder is in the place that the system has for apps
     bool app_list = true;              // the player wants the game in the list of apps (app/app_list.h)
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
@@ -50,12 +54,17 @@ struct Options {
     int every = 1;                     // steps for each picture when they are counted
     int between = 0;                   // and so many pictures more for each step (view/between.h)
     int display = 0;                   // refreshes a second of one that is not there (app/pretended_display.h)
-    bool scripted = false;             // whether there is --input
+    bool scripted = false;             // whether there is --input or --sticks
+    std::vector<ScriptedPush> sticks;  // and where those are
+    std::string through = "epic", online;  // how to find a friend, and where this program has the settings for Epic
+    std::string together;              // invite or join with a code, for tests
+    bool together_test = false;        // a friend who needs no network
     std::vector<ScriptedPress> input;
     ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input
     bool is_small_controller = false;  // with neither sticks nor lower shoulders
     std::vector<ScriptedPress> second;  // on another controller, one for the Xbox. Empty without one
     std::vector<ScriptedPress> keys;
+    std::vector<ScriptedMouse> mouse;
     bool touched = false;              // whether there is --touch
     TouchScreen touch;                 // its density and covered edges
     std::vector<ScriptedFinger> fingers;
@@ -66,9 +75,11 @@ struct Options {
     };
     std::vector<Pull> pulls;           // somebody pulls the window to another size before these
     std::vector<int64_t> losses;       // and the OpenGL context is lost before these
+    std::vector<int64_t> closings;     // and closes it before these
     std::vector<int64_t> shots;
     std::string shots_to = ".";
     bool kinds = false;                // of every one of these another picture, which says what everything on it is
+    bool texts = false;                // the log says which lines of text are on every one of these, and where
     int hdr_white = 0, hdr_brightest = 0;  // candelas of a display with HDR for which the pictures are drawn, whatever is there. 0 for the one that is there
     int pixels = 0;                    // that the smallest quality of the HD-2D view has in a row for one of the game. 0 to leave that to the view
     Film film;
@@ -83,6 +94,8 @@ struct Options {
     int one_picture_in = 0;            // or one of so many. 0 for none
     bool help = false, version = false;  // only wants to know the options, or the number
 
+    // A test that does not say where it may write would do so in the folder of whoever plays on this computer: log.txt lies there, whatever --saves says.
+    bool lacks_folder() const { return !of_test.empty() && folder.empty() && data.empty() && controllers.empty(); }
     // Whether every run has to give the same result: then the time is the number of steps, and pictures come after as many as asked for.
     bool counted() const { return fast || steps >= 0; }
     bool saves_pictures() const { return !shots.empty() || !film.file.empty(); }

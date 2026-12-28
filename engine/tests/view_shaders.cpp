@@ -5,7 +5,9 @@
 //
 // REFERENCE is the folder that docs/TESTS.md describes. Without it one shader is left out, which holds one of the game's own. `old` does the same
 // with a normal OpenGL 2.1 that does not know the language of OpenGL ES, as on macOS (OpenGL::takes_es_shaders). Mesa plays it.
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <set>
 #include <string>
@@ -17,16 +19,22 @@
 #include "draw_context.h"
 #include "shares_of_lamps.h"
 #include "system_checks.h"
+#include "view/corner_light.h"
 #include "view/heights.h"
+#include "view/horizon.h"
 #include "view/kinds.h"
 #include "view/lighting.h"
 #include "view/matter.h"
+#include "view/modeller.h"
+#include "view/paint_box.h"
 #include "view/props.h"
 #include "view/roofs.h"
 #include "view/shader_set.h"
 #include "view/shader_tools.h"
 #include "view/shaders.h"
 #include "view/solids.h"
+#include "view/storey_colours.h"
+#include "view/stone_shaders.h"
 #include "view/wall_courses.h"
 
 using namespace beyond;
@@ -129,22 +137,46 @@ void test_shader(Graphics& graphics, int shader, const std::string& name, int mo
     }
 }
 
-void test_quality(Graphics& graphics, Quality quality) {
+void test_quality(Graphics& graphics, Quality quality, bool around) {
     ShaderSet shaders(graphics);
+    shaders.go_around(around);
     shaders.choose(quality);
-    const std::string name = " of quality " + std::to_string(static_cast<int>(quality) + 1);
+    const std::string name = " of quality " + std::to_string(static_cast<int>(quality) + 1) + (around ? " behind him" : "");
+    const auto test_outside = [&] {
+        const int relief = shaders[ShaderSet::kRelief], body = shaders[ShaderSet::kBody];
+        shaders.without_windows(true);
+        for (const auto kind : {ShaderSet::kRelief, ShaderSet::kBody}) {
+            const int shader = shaders[kind];
+            check((shader != (kind == ShaderSet::kRelief ? relief : body)) == is_full(quality), "only the two higher qualities have others outside" + name);
+            check((graphics.fragment_text(shader).find("const vec4 Pane") != std::string_view::npos) == is_full(quality), "outside no windows let light through" + name);
+            check((graphics.fragment_text(shader).find("uniform float CutAt;") != std::string_view::npos) == around, "also outside the eye behind him cuts things away" + name);
+        }
+        shaders.without_windows(false);
+        check(relief == shaders[ShaderSet::kRelief] && body == shaders[ShaderSet::kBody], "the next room can have windows" + name);
+    };
+    test_outside();
     std::vector<int> ordinary;
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
         const int shader = ordinary.emplace_back(shaders[static_cast<ShaderSet::Kind>(kind)]);
         if (shader < 0) continue;
         test_shader(graphics, shader, "shader " + std::to_string(kind) + name, most_uniforms(quality));
         check(graphics.fragment_text(shader).find("#define HDR") == std::string_view::npos, "shader " + std::to_string(kind) + name + " is made for a display without HDR");
+        const bool knows = graphics.fragment_text(shader).find("uniform float CutAt;") != std::string_view::npos || graphics.vertex_text(shader).find("uniform vec3 Leaning;") != std::string_view::npos;
+        check(around || !knows, "shader " + std::to_string(kind) + name + " has nothing in it that only an eye behind him needs");
+    }
+    check((graphics.fragment_text(shaders[ShaderSet::kRelief]).find("uniform float CutAt;") != std::string_view::npos) == around, "the floors know depths for that eye alone" + name);
+    check(graphics.fragment_text(shaders[ShaderSet::kRelief]).find("if (is_trodden())") != std::string_view::npos, "the way through the forest has its own edge, whatever its rooms are like" + name);
+    // Whatever stands at a wall leans back with that, or it would be left standing right before the eye. A flame is a card, and TiltedCamera::standing() does so.
+    for (const ShaderSet::Kind kind : {ShaderSet::kBody, ShaderSet::kStorey, ShaderSet::kWindow, ShaderSet::kTallWindow, ShaderSet::kWay, ShaderSet::kEmber, ShaderSet::kFairyPool}) {
+        if (around && shaders.has(kind)) check(graphics.vertex_text(shaders[kind]).find("leaned(") != std::string_view::npos, "shader " + std::to_string(kind) + name + " leans with the walls");
+        check(ShaderSet::leans(kind), "shader " + std::to_string(kind) + " is told how far they lean");
     }
     // Those for a display with HDR. Whatever does not shine is drawn with the same ones.
     shaders.want_bright(true);
     check(shaders.has_other_light() && !shaders.are_bright() && !shaders.ready(quality), "others are needed for HDR" + name);
     shaders.choose(quality);
     check(!shaders.has_other_light() && shaders.are_bright() && shaders.quality() == quality, "and then in use" + name);
+    test_outside();
     int others = 0, all = 0;
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
         const int shader = shaders[static_cast<ShaderSet::Kind>(kind)];
@@ -167,10 +199,23 @@ void test_waiting(Graphics& graphics, Quality quality) {
     while (shaders.work()) {}
     check(!shaders.ready(quality), name + ": before somebody asks for it only the pages have theirs");
     int pictures = 1;
-    shaders.ask_for(quality);
+    shaders.ask_for(quality, {}, true);
     check(shaders.are_missing(), name + ": then something is missing");
     while (shaders.work()) pictures++;
-    check(shaders.ready(quality) && !shaders.are_missing(), name + ": and at last all of it is there");
+    check(shaders.ready(quality) && shaders.share() == 1, name + ": the title can begin");
+    shaders.choose(quality);
+    const std::vector<int> rooms = shaders.for_rooms();
+    check(rooms.size() == (is_full(quality) ? 5u : 0u), name + ": only the five programs for rooms are left to prepare");
+    if (is_full(quality)) {
+        for (const auto kind : {ShaderSet::kOpenRelief, ShaderSet::kOpenBody}) check(graphics.is_prepared(shaders[kind]), name + ": the grove has its shaders");
+        for (const auto kind : {ShaderSet::kRelief, ShaderSet::kBody, ShaderSet::kFairyPool, ShaderSet::kWindow, ShaderSet::kTallWindow}) {
+            check(!graphics.is_prepared(shaders[kind]) && std::find(rooms.begin(), rooms.end(), shaders[kind]) != rooms.end(), name + ": the title does not wait for the rooms");
+        }
+    }
+    shaders.ask_for(quality);
+    check(shaders.are_missing() == is_full(quality) && shaders.for_rooms() == rooms, name + ": the stairs ask for the same shaders as the title had left for later");
+    while (shaders.work()) pictures++;
+    check(shaders.ready(quality) && !shaders.are_missing() && shaders.for_rooms().empty(), name + ": and at last all of it is there");
     const size_t late = graphics.late_shaders().size();
     shaders.choose(quality);
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) {
@@ -180,6 +225,17 @@ void test_waiting(Graphics& graphics, Quality quality) {
     check(shaders.pattern(ShaderSet::kNoise) && shaders.pattern(ShaderSet::kLeaves), name + ": the made pictures are there");
     check(graphics.late_shaders().size() == late, name + ": no shader is late");
     printf("%s is there after %d pictures\n", name.c_str(), pictures);
+    // Somebody wants to look from behind the player.
+    const int own = shaders[ShaderSet::kRelief], page = shaders[ShaderSet::kSoftDown];
+    check(!shaders.has(ShaderSet::kAroundPlant), name + ": nobody waits for what only that eye needs");
+    shaders.see_around();
+    check(shaders.are_missing(), name + ": until somebody wants it");
+    while (shaders.work()) {}
+    check(shaders.ready(quality) && shaders[ShaderSet::kRelief] == own && !shaders.has(ShaderSet::kAroundPlant), name + ": and then it is there, and the game's own view has what it had");
+    shaders.go_around(true);
+    check(shaders[ShaderSet::kRelief] != own && shaders[ShaderSet::kSoftDown] == page && shaders.has(ShaderSet::kAroundPlant) == !is_full(quality), name + ": the other one has its own for the scene alone");
+    shaders.go_around(false);
+    check(shaders[ShaderSet::kRelief] == own && graphics.late_shaders().size() == late, name + ": and back again without waiting");
 }
 
 // The player chooses another one, and takes that back.
@@ -187,12 +243,31 @@ void test_other_choice(Graphics& graphics) {
     ShaderSet shaders(graphics);
     shaders.ask_for(Quality::kSmallest);
     while (shaders.work()) {}
+    const double before = Stopwatch::now();
     shaders.ask_for(Quality::kLight);
     shaders.work();
     check(shaders.are_missing() && !shaders.ready(Quality::kLight) && shaders.ready(Quality::kSmallest), "the present quality can be drawn until the other is there");
-    check(shaders.asked_for() < 1, "which was asked for just now");
+    const double asked_for = shaders.asked_for();  // however long this computer took for the picture between
+    check(asked_for >= 0 && asked_for <= Stopwatch::now() - before, "the time counts from the last choice");
+    shaders.ask_for(Quality::kLight);
+    check(shaders.asked_for() >= asked_for, "and does not begin again when somebody asks for the same");
     shaders.ask_for(Quality::kSmallest);
     check(!shaders.are_missing(), "nothing is missing if nobody wants it any more");
+}
+
+// A line in the dark before the title grows with them (Vista::loaded).
+void test_share(Graphics& graphics) {
+    ShaderSet shaders(graphics);
+    shaders.ask_for(Quality::kFull);
+    double last = 0;
+    int longer = 0;
+    while (shaders.work()) {
+        const double now = shaders.share();
+        check(now >= last && now <= 1, "the share of the shaders that are there goes from " + std::to_string(last) + " to " + std::to_string(now));
+        longer += now > last;
+        last = now;
+    }
+    check(shaders.share() == 1 && longer > 5, "it has grown " + std::to_string(longer) + " times until all were there");  // a slow driver has several ready at once
 }
 
 // How long somebody has waited for shaders says how slow the driver is. What goes by while another one needs the time does not, nor what goes by while the
@@ -232,6 +307,16 @@ void test_shared(Graphics& graphics) {
     }
     printf("%d shaders in the full quality, %d of them also in the smallest one, %d in the light one, %d in the best one\n", all, from_smallest, from_light, from_full);
     check(2 * from_light > all && 2 * from_full > all, "neighbouring qualities have most shaders in common");
+
+    // Two views draw with them, one after the other in every picture.
+    shaders.choose(Quality::kFull);
+    const int first = shaders.chosen();
+    shaders.choose(Quality::kLight);
+    const int second = shaders.chosen();
+    shaders.take_up(first);
+    check(shaders.quality() == Quality::kFull && shaders[ShaderSet::kRelief] == full[ShaderSet::kRelief], "whoever goes on has his own quality");
+    shaders.take_up(second);
+    check(shaders.quality() == Quality::kLight && shaders[ShaderSet::kRelief] == light[ShaderSet::kRelief], "and so has the other one");
 }
 
 // The same when they only say what everything is, and that the colours for that cannot be taken for each other.
@@ -306,11 +391,12 @@ void test_painted(Graphics& graphics, Quality quality) {
         put(graphics, "Ambient", {kAmbient, kAmbient, kAmbient});
         put(graphics, "KeyFrom", {0, 0, 1});
         put(graphics, "EyeAt", {kX, kY + 100, 200});
-        put(graphics, "Strength", {1, 0, 0.08f + 0.92f * open});
+        put(graphics, "Strength", {1, 0, 0.08f + 0.92f * open, 0});
         put(graphics, "Shining", kDull);
-        put(graphics, "Patches", {static_cast<float>(patch.x), static_cast<float>(patch.y), 1 / static_cast<float>(patch.reach), lamp ? static_cast<float>(patch.bright) : 0});
+        const float bright = static_cast<float>(patch.bright);
+        put(graphics, "Patches", {static_cast<float>(patch.x), static_cast<float>(patch.y), lamp ? 1 / static_cast<float>(patch.reach) : 0, 0});
         put(graphics, "Everywhere", {everywhere, everywhere, everywhere});
-        put(graphics, "PatchHues", {patch.hue.red, patch.hue.green, patch.hue.blue});
+        put(graphics, "PatchHues", {bright * patch.hue.red, bright * patch.hue.green, bright * patch.hue.blue});
         put_texture(graphics, "Structure", structure, Graphics::kFiltered);
         graphics.draw_mesh(mesh, 0, 1, texture);
         graphics.set_shader(-1);
@@ -334,47 +420,289 @@ void test_painted(Graphics& graphics, Quality quality) {
 }
 
 // A shade takes light from what is below it, from one corner to the next as much as they say, whichever shader draws it: what rises over the walls of a hall
-// has its own one in the lighter qualities, and the solid stone around that gets lost in the dark (WallMass::lose_in_the_dark).
+// has its own one in the lighter qualities, and the solid stone around that gets lost in the dark (WallMass::lose_in_the_dark). It is dark whatever colour the thing
+// has that it belongs to. Only haze has one of its own (haze_of).
 void test_shade(Graphics& graphics, Quality quality) {
-    constexpr int kSide = 8;
+    constexpr int kSide = 8, kRed = 200, kOther = 40;
     ShaderSet shaders(graphics);
     shaders.choose(quality);
     Pixels canvas;
     canvas.width = canvas.height = 1;
-    canvas.rgba = {200, 40, 40, 255};  // which a shade has nothing of
+    canvas.rgba = {kRed, kOther, kOther, 255};
     const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide);
+    const Graphics::Settings before = graphics.settings();
+    const struct {
+        const char* name;
+        ShadePaint paint;
+        double keeps;  // so much of its colour one sees
+    } kFrom[] = {{"a shade", {}, 0}, {"the shade of a thing in one colour", {0.5f, 0.5f + static_cast<float>(Modeller::kPlain)}, 0}, {"haze", haze_of(PaintBox::kGreenHaze), 0.8}};
+    for (const auto& from : kFrom) {
+        std::vector<Corner> corners;
+        for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+            corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(0, 0, y < 0 ? 0 : 255, Matter::kShade), from.paint.u, from.paint.v});
+        }
+        for (const ShaderSet::Kind kind : {ShaderSet::kBody, ShaderSet::kStorey}) {
+            if (!shaders.has(kind)) continue;
+            // Storeys take the colour from the paint box when built. Bodies read the red test canvas when drawn.
+            const uint8_t wood[] = {0x17, 0x27, 0x1a};  // PaintBox::kGreenHaze
+            if (kind == ShaderSet::kStorey) tell_colours(corners, 0, corners.size());
+            const int mesh = graphics.add_mesh(corners.data(), 1);
+            graphics.set_target(target);
+            graphics.clear(0xffffffff);
+            graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+            graphics.set_blending(true);
+            graphics.set_blend_factors(2, 6, 1, 2);
+            graphics.set_shader(shaders[kind]);
+            put(graphics, "Canvas", {1, 1, 1, 1});
+            put(graphics, "Strength", {1, 0, 1, 0});
+            graphics.draw_mesh(mesh, 0, 1, texture);
+            graphics.set_shader(-1);
+            graphics.reset_target();
+            bool is_right = true;
+            std::string seen;
+            for (int row = 0; row < kSide; row++) {
+                uint8_t pixel[4];
+                graphics.read(target, {kSide / 2, row, 1, 1}, pixel);
+                const double much = (row + 0.5) / kSide;
+                for (int i = 0; i < 3; i++) {
+                    const int channel = kind == ShaderSet::kStorey ? wood[i] : i ? kOther : kRed;
+                    is_right = is_right && std::abs(pixel[i] - static_cast<int>(255 * (1 - much) + channel * from.keeps * much)) <= 3;
+                }
+                seen += " " + std::to_string(pixel[0]);
+            }
+            check(is_right, "in quality " + std::to_string(static_cast<int>(quality) + 1) + " " + from.name + (kind == ShaderSet::kStorey ? " over a storey" : " over a body") + " takes as much light as it says:" + seen);
+            graphics.remove_block(mesh);
+        }
+    }
+    graphics.set_settings(before);
+    for (const int one : {texture, target}) graphics.remove_texture(one);
+}
+
+// In the lighter qualities the corners of a storey bring their colour along, and where it has dissolved one sees what is behind it.
+void test_storey(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 4;
+    constexpr float kLight = 0.8f, kShown = 0.8f;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    if (!shaders.has(ShaderSet::kStorey)) return;
+    const StoreyColour colour{0.5, 0.25, 0.6};
     std::vector<Corner> corners;
     for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
-        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(0, 0, y < 0 ? 0 : 255, Matter::kShade), 0, 0});
+        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, 0x00ff8080 | static_cast<uint32_t>(Matter::kStone) << 24, 0, 0});
+        colour.tell(corners.back());
     }
-    const int mesh = graphics.add_mesh(corners.data(), 1);
+    const int mesh = graphics.add_mesh(corners.data(), 1), target = graphics.add_surface(kSide, kSide);
+    float shining[2 * Matter::kKinds];
+    for (int i = 0; i < 2 * Matter::kKinds; i++) shining[i] = static_cast<float>(i % 2);  // it does not shine
     const Graphics::Settings before = graphics.settings();
-    for (const ShaderSet::Kind kind : {ShaderSet::kBody, ShaderSet::kStorey}) {
-        if (!shaders.has(kind)) continue;
+    for (const float gone : {0.0f, 0.5f, 1.0f}) {
         graphics.set_target(target);
         graphics.clear(0xffffffff);
         graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
         graphics.set_blending(true);
         graphics.set_blend_factors(2, 6, 1, 2);
-        graphics.set_shader(shaders[kind]);
+        graphics.set_shader(shaders[ShaderSet::kStorey]);
+        put(graphics, "EyeAt", {0, 100, 200});
+        put(graphics, "Strength", {1, 0, 1, 0});
+        put(graphics, "Ambient", {kLight, kLight, kLight});
+        put(graphics, "Shining", shining);
+        put(graphics, "Gone", gone);
+        graphics.draw_mesh(mesh, 0, 1, graphics.plain().texture);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        uint8_t pixel[4];
+        graphics.read(target, {kSide / 2, kSide / 2, 1, 1}, pixel);
+        const auto is = [&](int i, double own) { return std::fabs(pixel[i] - 255 * (static_cast<double>(gone) + (1 - static_cast<double>(gone)) * static_cast<double>(kLight * kShown) * own)) <= 2; };
+        check(is(0, colour.red) && is(1, colour.green) && is(2, colour.blue),
+              "in quality " + std::to_string(static_cast<int>(quality) + 1) + " a storey has the colour that its corners say: " + std::to_string(pixel[0]) + " " + std::to_string(pixel[1]) + " " + std::to_string(pixel[2]));
+    }
+    // A shade with an edge ends as it does in the better qualities (soft_shade).
+    graphics.remove_block(mesh);
+    for (Corner& corner : corners) corner = {corner.x, corner.y, 0, body_colour(0, corner.y < 0 ? 0.5 : 1, 255, Matter::kShade), 0, 0};
+    const int shade = graphics.add_mesh(corners.data(), 1);
+    graphics.set_target(target);
+    graphics.clear(0xffffffff);
+    graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+    graphics.set_blending(true);
+    graphics.set_blend_factors(2, 6, 1, 2);
+    graphics.set_shader(shaders[ShaderSet::kStorey]);
+    put(graphics, "Gone", 0.0f);
+    graphics.draw_mesh(shade, 0, 1, graphics.plain().texture);
+    graphics.set_shader(-1);
+    graphics.reset_target();
+    uint8_t rows[kSide * 4];
+    graphics.read(target, {1, 0, 1, kSide}, rows);
+    double off = 0;
+    for (int row = 0; row < kSide; row++) {
+        const double end = std::clamp((0.5 + (row + 0.5) / kSide / 2 - 0.6) / 0.4, 0.0, 1.0), left = end * end * (3 - 2 * end);
+        off = std::max(off, std::fabs(rows[row * 4] / 255.0 - left));
+    }
+    check(off < 0.05, "in quality " + std::to_string(static_cast<int>(quality) + 1) + " a shade in a storey ends as softly as in the better ones: " + std::to_string(off));
+    graphics.remove_block(shade);
+    graphics.remove_texture(target);
+    graphics.set_settings(before);
+}
+
+// The watcher flashes with the colours of its picture, both in the dark and by a lamp.
+void test_warning(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 4;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas;
+    canvas.width = canvas.height = 1;
+    canvas.rgba = {220, 35, 75, 255};
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide);
+    std::vector<Corner> corners;
+    for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(0, 0, 0, Matter::kFire), 0.5f, 0.5f + static_cast<float>(Modeller::kPlain)});
+    }
+    const int mesh = graphics.add_mesh(corners.data(), 1);
+    for (const float light : {0.0f, 3.0f}) {
+        graphics.set_target(target);
+        graphics.clear(0);
+        graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+        graphics.set_shader(shaders[ShaderSet::kBody]);
         put(graphics, "Canvas", {1, 1, 1, 1});
+        put(graphics, "KeyFrom", {0, 0, 1});
+        put(graphics, "EyeAt", {0, 100, 200});
+        put(graphics, "Strength", {1, 1, 1});
+        put(graphics, "Key", {light, light, light});
+        put(graphics, "Present", 1.0f);
+        put(graphics, "Flares", 0.5f);
         graphics.draw_mesh(mesh, 0, 1, texture);
         graphics.set_shader(-1);
         graphics.reset_target();
-        bool is_right = true;
-        std::string seen;
-        for (int row = 0; row < kSide; row++) {
-            uint8_t pixel[4];
-            graphics.read(target, {kSide / 2, row, 1, 1}, pixel);
-            const int left = static_cast<int>(255 * (1 - (row + 0.5) / kSide));
-            for (int i = 0; i < 3; i++) is_right = is_right && std::abs(pixel[i] - left) <= 3;
-            seen += " " + std::to_string(pixel[0]);
-        }
-        check(is_right, "in quality " + std::to_string(static_cast<int>(quality) + 1) + (kind == ShaderSet::kStorey ? " a shade over a storey" : " a shade over a body") + " takes as much light as it says:" + seen);
+        uint8_t pixel[4];
+        graphics.read(target, {kSide / 2, kSide / 2, 1, 1}, pixel);
+        bool same = pixel[3] == 255;
+        for (size_t i = 0; i < 3; i++) same = same && std::abs(pixel[i] - 0.8 * canvas.rgba[i]) <= 2;  // the canvas holds four fifths (shaders.h)
+        check(same, "a warning in quality " + std::to_string(static_cast<int>(quality) + 1) + " at light " + std::to_string(light) + " keeps its colours: " +
+                        std::to_string(pixel[0]) + "/" + std::to_string(pixel[1]) + "/" + std::to_string(pixel[2]));
     }
-    graphics.set_settings(before);
     graphics.remove_block(mesh);
     for (const int one : {texture, target}) graphics.remove_texture(one);
+}
+
+// Water that runs down a storey is there with every shader that draws one, whether something beats in it or not (StoreyGlow): it shines a little, and the stone under it is darker.
+void test_film(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 32;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas;
+    canvas.width = canvas.height = 1;
+    canvas.rgba = {200, 40, 40, 255};
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide);
+    const ShaderSet::Kind kind = shaders.has(ShaderSet::kStorey) ? ShaderSet::kStorey : ShaderSet::kBody;
+    const Graphics::Settings before = graphics.settings();
+    // On its way down a wall, so much of it that some of its drops are there at any time, and as the rain behind an opening (CellarWater)
+    for (const auto& [ran, reach] : {std::pair{60.0f, 56.0f}, {1034.0f, 12.0f}}) {
+        std::vector<Corner> corners;
+        for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+            corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(0, 1, 255, static_cast<int>(Matter::kWet) | kFlames | kLies), static_cast<float>(131072 + (ran > 1000 ? 12 : 1) * x), ran + reach * static_cast<float>(y)});
+        }
+        const int mesh = graphics.add_mesh(corners.data(), 1);
+        for (const float beat : {0.0f, 1.4f}) {
+            graphics.set_target(target);
+            graphics.clear(0xff404040);
+            graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+            graphics.set_blending(true);
+            graphics.set_blend_factors(2, 6, 1, 2);
+            graphics.set_shader(shaders[kind]);
+            put(graphics, "Canvas", {1, 1, 1, 1});
+            put(graphics, "Strength", {1, 0, 1});
+            put(graphics, "Beat", {beat, 0, 0, 0});
+            put(graphics, "Runs", 1);
+            graphics.draw_mesh(mesh, 0, 1, texture);
+            graphics.set_shader(-1);
+            graphics.reset_target();
+            int lighter = 0, darker = 0;
+            for (int at = 0; at < kSide * kSide; at++) {
+                uint8_t pixel[4];
+                graphics.read(target, {at % kSide, at / kSide, 1, 1}, pixel);
+                lighter += pixel[2] > 0x40 + 6, darker += pixel[2] < 0x40 - 6;
+            }
+            // Water on a wall only makes it brighter.
+            check(lighter > 10 && (ran <= 1000 || darker > 10), "in quality " + std::to_string(static_cast<int>(quality) + 1) + (ran > 1000 ? " one sees rain behind an opening" : " one sees water on a wall") + (beat > 0 ? " where something may beat" : "") +
+                                                   ": " + std::to_string(lighter) + " pixels are lighter, " + std::to_string(darker) + " darker");
+        }
+        graphics.remove_block(mesh);
+    }
+    graphics.set_settings(before);
+    for (const int one : {texture, target}) graphics.remove_texture(one);
+}
+
+// What glows in a storey is only light (gleams.h): it makes brighter what is behind it and covers nothing. For an eye behind the player a pixel is one of a thing or none, but there the
+// storeys leave nothing out (Standing::draw_storeys).
+void test_own_light(Graphics& graphics, Quality quality) {
+    constexpr int kSide = 8, kBehind = 0x40;
+    ShaderSet shaders(graphics);
+    shaders.choose(quality);
+    Pixels canvas;
+    canvas.width = canvas.height = 1;
+    canvas.rgba = {200, 40, 40, 255};
+    const ShaderSet::Kind kind = shaders.has(ShaderSet::kStorey) ? ShaderSet::kStorey : ShaderSet::kBody;
+    std::vector<Corner> corners;
+    for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+        corners.push_back({static_cast<float>(x), static_cast<float>(y), 0, body_colour(x, y, 200, static_cast<int>(Matter::kShade) | kGleams), 0, 0});
+        if (kind == ShaderSet::kStorey) StoreyColour{0.8, 0.2, 0.2}.tell(corners.back());
+    }
+    const int texture = graphics.add_texture(canvas), target = graphics.add_surface(kSide, kSide), mesh = graphics.add_mesh(corners.data(), 1);
+    const Graphics::Settings before = graphics.settings();
+    for (const bool around : {false, true}) {
+        shaders.go_around(around);
+        graphics.set_target(target);
+        graphics.clear(0xff000000 | kBehind * 0x010101);
+        graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+        graphics.set_blending(true);
+        graphics.set_blend_factors(2, 6, 1, 2);
+        graphics.set_shader(shaders[kind]);
+        put(graphics, "Canvas", {1, 1, 1, 1});
+        put(graphics, "Strength", {1, 0, 1});
+        if (around) put(graphics, "CutAt", 0.0f), put(graphics, "Soft", 0.0f);
+        graphics.draw_mesh(mesh, 0, 1, texture);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        uint8_t pixel[4];
+        graphics.read(target, {kSide / 2, kSide / 2, 1, 1}, pixel);
+        check(pixel[0] > kBehind + 40 && pixel[1] >= kBehind, "in quality " + std::to_string(static_cast<int>(quality) + 1) + " what glows up there shines" + (around ? " for an eye behind him" : "") + ": " +
+                                                                  std::to_string(pixel[0]) + " over " + std::to_string(kBehind));
+    }
+    shaders.go_around(false);
+    graphics.remove_block(mesh);
+    graphics.set_settings(before);
+    for (const int one : {texture, target}) graphics.remove_texture(one);
+}
+
+// The pale edge of a wall is less pale right beside a lamp, and never lighter than it would be without that. In a hollow, where it is darker than the stone, it stays as it is.
+void test_beside_lamps(Graphics& graphics) {
+    constexpr int kSide = 32;
+    constexpr const char* kPlaces = "attribute vec3 in_Position;\nvarying vec2 at;\nvoid main() { at = in_Position.xy * 0.5 + 0.5; gl_Position = vec4(in_Position, 1.0); }\n";
+    // Half of what it says in red, and beside that half of the light and half of the gain
+    const std::string text = "#define PAINT_BOX " + std::to_string(static_cast<double>(Atlas::kPaints)) + "\nprecision highp float;\nvarying vec2 at;\n" + kFromAbove +
+                             "void main() { gl_FragColor = vec4(0.5 * beside_lamps(vec3(2.0 * at.x), 2.0 * at.y), at, 1.0); }\n";
+    const int shader = graphics.add_shader("beside lamps", kPlaces, text.c_str()), target = graphics.add_surface(kSide, kSide);
+    const Corner corners[] = {{-1, -1, 0, 0xffffffff, 0, 0}, {1, -1, 0, 0xffffffff, 0, 0}, {1, 1, 0, 0xffffffff, 0, 0}, {-1, 1, 0, 0xffffffff, 0, 0}};
+    const int mesh = graphics.add_mesh(corners, 1);
+    const Graphics::Settings before = graphics.settings();
+    graphics.set_target(target);
+    graphics.set_blending(false);
+    graphics.set_shader(shader);
+    graphics.draw_mesh(mesh, 0, 1, graphics.plain().texture);
+    graphics.set_shader(-1);
+    graphics.reset_target();
+    graphics.set_settings(before);
+    int hollows = 0, wrong = 0;
+    for (int at = 0; at < kSide * kSide; at++) {
+        uint8_t pixel[4];
+        graphics.read(target, {at % kSide, at / kSide, 1, 1}, pixel);
+        const float found = static_cast<float>(pixel[0]) / 127.5f, light = static_cast<float>(pixel[1]) / 127.5f, gain = static_cast<float>(pixel[2]) / 127.5f;
+        const float right = gain > 1 ? std::clamp((0.4f * light + 0.5f) / light, 1.0f, gain) / gain : 1;
+        hollows += gain < 1;
+        wrong += std::fabs(found - right) > 0.04f;
+    }
+    check(hollows == kSide * kSide / 2 && wrong == 0, "a pale edge is calmer beside a lamp, and dark in a hollow: " + std::to_string(wrong) + " places are not");
+    graphics.remove_block(mesh);
+    graphics.remove_texture(target);
 }
 
 // The more light falls on something, the brighter it is, whatever part of its colours it keeps (Family::own). And red never turns white in it.
@@ -407,7 +735,7 @@ void test_strong_light(Graphics& graphics, Quality quality) {
             put(graphics, "Canvas", {1, 1, 1, 1});
             put(graphics, "KeyFrom", {0, 0, 1});
             put(graphics, "EyeAt", {0, 100, 200});
-            put(graphics, "Strength", {1, 0, 1});
+            put(graphics, "Strength", {1, 0, 1, 0});
             put(graphics, "Key", {light, light, light});
             put(graphics, "Pool", {0, 1});  // which is everywhere
             put(graphics, "Families", families);
@@ -457,7 +785,7 @@ void test_snow(Graphics& graphics, Quality quality) {
             put(graphics, "Ambient", {0.75f, 0.75f, 0.75f});
             put(graphics, "KeyFrom", {0, 0, 1});
             put(graphics, "EyeAt", {0, 100, 200});
-            put(graphics, "Strength", {1, 0, 1});
+            put(graphics, "Strength", {1, 0, 1, 0});
             put(graphics, "Key", {1, 1, 1});
             put(graphics, "Pool", {0, 1});  // which is everywhere
             put(graphics, "ShadeHue", {1, 1, 1});
@@ -516,7 +844,7 @@ void test_shadow_above(Graphics& graphics, Quality quality) {
         put(graphics, "Canvas", {1, 1, 1, 1});
         put(graphics, "KeyFrom", {0, 0, 1});
         put(graphics, "EyeAt", {kX, 100, 200});
-        put(graphics, "Strength", {1, 0, 1});
+        put(graphics, "Strength", {1, 0, 1, 0});
         put(graphics, "Key", {1, 1, 1});
         put(graphics, "Pool", {0, 1});
         put(graphics, "SunFall", {kFall, 0, 0, 1});
@@ -550,12 +878,15 @@ void test_shadow_above(Graphics& graphics, Quality quality) {
     for (const int one : {texture, target, structure, still}) graphics.remove_texture(one);
 }
 
-// Those of the title's place alone, which have the same text in every quality or one of two.
+// Those of the title's place and of the land around the player alone, which have the same text in every quality or one of two.
 void test_place(Drawing& drawing) {
     const ShaderSet shaders(drawing.graphics);
     Heights heights(drawing, shaders, -1);
     heights.shaders(Quality::kFull);
-    for (const char* const name : {"far castle", "storm", "storm, small", "bank of clouds", "bank of clouds, small"}) test_shader(drawing.graphics, drawing.graphics.find_shader(name), name);
+    Horizon(drawing, shaders, -1).add_shaders();
+    for (const char* const name : {"far castle", "storm", "storm, small", "bank of clouds", "bank of clouds, small", "trees from the side", "trees around", "land around", "sky around", "sky around, small"}) {
+        test_shader(drawing.graphics, drawing.graphics.find_shader(name), name);
+    }
 }
 
 }  // namespace
@@ -578,18 +909,27 @@ int main(int count, char** arguments) {
         Drawing drawing;
         if (count > 1 && !load_game(std::string(arguments[1]) + "/game/pictures.droid", game, error)) return printf("%s\n", error.c_str()), 1;
         if (!(count > 1 ? drawing.start(game, test::find, error) : drawing.graphics.start(test::find, error))) return printf("%s\n", error.c_str()), 1;
+        test_beside_lamps(drawing.graphics);
         test_pause(drawing.graphics);
         test_other_choice(drawing.graphics);
+        test_share(drawing.graphics);
         test_shared(drawing.graphics);
         for (int quality = 0; quality < kQualities; quality++) test_waiting(drawing.graphics, static_cast<Quality>(quality));
-        for (int quality = 0; quality < kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < 2 * kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality % kQualities), quality >= kQualities);
         for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_shade(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_storey(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_warning(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_film(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_own_light(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_strong_light(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_shadow_above(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_shares(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_taken(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_end_in_light(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < kQualities; quality++) test_between_windows(drawing.graphics, static_cast<Quality>(quality));
+        test_who_stands_by_day();
         test_behind_walls();
         for (int quality = 0; quality < kQualities; quality++) test_snow(drawing.graphics, static_cast<Quality>(quality));
         test_place(drawing);

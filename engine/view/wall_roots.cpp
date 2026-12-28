@@ -2,302 +2,397 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <memory>
 
+#include "view/all_around.h"
+#include "view/chance.h"
 #include "view/matter.h"
 #include "view/modeller.h"
+#include "view/root_net.h"
 #include "view/solids.h"
+#include "view/wood_grain.h"
 
 namespace beyond {
 
 namespace {
 
-// Where a strand is: along the wall and down it, and how far in front of it, in pixels of the picture.
-struct Bend {
-    double along, down, out;
-};
-constexpr int kBends = 5, kSteps = 2, kFineSteps = 3;  // so many pieces from one bend to the next, to make them round
-constexpr double kGrown = 0.45;  // how wide one begins that grows out of another one, of its whole width
-constexpr double kPi = 3.14159265358979;
+constexpr int kBends = 10, kNone = RootNet::kNone;
+constexpr double kWide = 32, kHalf = 16, kPi = 3.14159265358979;
+
+// One root of a curtain. Its places are pixels of the game's picture: along the wall, down it and out of it.
 struct Strand {
-    double wide;   // half of it
-    double stump;  // how far down it is left once it is cut. 0 for one that grows out of another
+    double stump;    // how far down it is left once it is cut. 0 for one that grows out of another
+    int from, into;  // the numbers of those that it grows out of and into
     int bends;
-    Bend at[kBends];
+    RootBend at[kBends];
 };
 
-// They come from behind the edge of the wall's top. Those further in front come later. As in the game there are two bundles beside each other:
-// two thick ones at the sides, one between them that ends behind where two others cross.
-constexpr Strand kHanging[] = {
-    {1.5, 7, 4, {{7.4, -1, 0.8}, {8.1, 5.5, 1.1}, {7.2, 11.5, 1.1}, {8.8, 17.5, 0.5}}},
-    {1.6, 5, 4, {{23.9, -1, 0.8}, {23.2, 6, 1.1}, {24.3, 12, 1.1}, {23.0, 18.5, 0.5}}},
-    {1.3, 0, 5, {{12.9, 10, 1.7}, {10.6, 15.5, 2.1}, {6.4, 20, 2.0}, {4.9, 25, 1.7}, {7.0, 30, 0.5}}},
-    {1.4, 0, 5, {{29.2, 9, 1.7}, {26.2, 14.5, 2.1}, {22.4, 19.5, 2.0}, {20.6, 24.5, 1.7}, {22.8, 29.5, 0.5}}},
-    {1.9, 9, 5, {{4.1, -1, 1.5}, {2.4, 8, 1.9}, {2.2, 16, 1.8}, {3.4, 23.5, 1.5}, {1.8, 31.5, 0.4}}},
-    {2.0, 6, 5, {{12.0, -1, 1.5}, {13.7, 7.5, 1.9}, {13.0, 16, 1.8}, {13.9, 24, 1.5}, {12.8, 31, 0.4}}},
-    {1.9, 8, 5, {{19.8, -1, 1.5}, {18.3, 8.5, 1.9}, {18.6, 16.5, 1.8}, {17.8, 24, 1.5}, {19.0, 31, 0.4}}},
-    {2.0, 7, 5, {{28.3, -1, 1.5}, {29.8, 8, 1.9}, {29.4, 16, 1.8}, {28.6, 23.5, 1.5}, {30.0, 31.5, 0.4}}},
-    {1.4, 0, 5, {{2.9, 8.5, 2.4}, {6.0, 14, 3.0}, {9.8, 19, 3.2}, {10.6, 25, 2.2}, {8.6, 30.5, 0.5}}},
-    {1.3, 0, 5, {{18.8, 9.5, 2.4}, {21.8, 14.5, 3.0}, {25.6, 19, 3.2}, {26.2, 24.5, 2.2}, {24.4, 30.5, 0.5}}},
+// As in the game's drawing two mats hang beside each other, and this is one of them. Three stems come out below the crown of the wall. The left one bulges and winds
+// down to the floor, the right one bends in, and where it meets the one that comes from the left, they are one. Below that crossing it is a net of short loops, and
+// the wall shines through two of its holes. Those that lie over others come later, and first of all the hairs.
+constexpr int kHairs = 6;  // so many are too thin for the lighter qualities
+enum Named { kLeftHair, kInLeftHole, kBelowLoop, kRightHair, kLowHair, kRing, kRim, kMiddle, kRightStem, kLink, kLoop, kLeftStem, kCrossing, kInBundle };
+constexpr Strand kBundle[] = {
+    {0, kLeftStem, kNone, 3, {{1.9, 14, 0.4, 0.55}, {0.3, 15.9, 0.5, 0.5}, {-0.1, 18.4, 0.1, 0.16}}},
+    {0, kMiddle, kNone, 4, {{7.2, 7.6, 0.4, 0.5}, {5.9, 9.4, 0.5, 0.5}, {5.6, 11.6, 0.45, 0.45}, {6, 14, 0.1, 0.16}}},
+    {0, kLoop, kNone, 3, {{8.2, 29.2, 0.4, 0.5}, {8.6, 31, 0.45, 0.45}, {8, 32.6, 0.1, 0.16}}},
+    {0, kRightStem, kNone, 3, {{14.4, 9.4, 0.4, 0.55}, {15.9, 11.4, 0.5, 0.5}, {16.1, 14.2, 0.1, 0.16}}},
+    {0, kCrossing, kNone, 4, {{12.8, 25.3, 0.4, 0.6}, {15.6, 26.6, 0.5, 0.6}, {16.1, 28.9, 0.45, 0.5}, {15.8, 31.9, 0.1, 0.16}}},
+    {0, kLeftStem, kLeftStem, 5, {{2.7, 19.2, 0.55, 0.75}, {1.1, 20.4, 0.7, 0.75}, {0.45, 23, 0.75, 0.75}, {1, 25.6, 0.7, 0.75}, {2.6, 26.6, 0.55, 0.75}}},
+    {0, kLeftStem, kCrossing, 3, {{3.5, 21.6, 0.6, 0.85}, {6.9, 22.4, 0.85, 0.9}, {10, 21.4, 0.6, 0.85}}},
+    {7, kNone, kCrossing, 8, {{8.1, 0.4, 1.1, 1.65}, {8, 5.6, 1.35, 1.8}, {8.3, 10.6, 1.4, 1.75}, {9.6, 13.9, 1.3, 1.5}, {12.1, 16.3, 1.1, 1.4}, {14.1, 18.8, 1.3, 1.45}, {14.2, 21.8, 1.2, 1.4}, {12.6, 25.2, 0.7, 1.1}}},
+    {7, kNone, kCrossing, 7, {{11.9, -1, 1.35, 1.5}, {12.3, 5, 1.45, 1.55}, {13.3, 10, 1.5, 1.6}, {14.1, 13.4, 1.55, 1.55}, {13.2, 15.9, 1.55, 1.5}, {11.2, 17.4, 1.45, 1.4}, {8.9, 18.8, 0.8, 1.25}}},
+    {0, kLeftStem, kCrossing, 3, {{3.3, 21.6, 0.65, 0.95}, {5.8, 20, 0.9, 0.95}, {8.4, 18.3, 0.6, 0.9}}},
+    {0, kLeftStem, kCrossing, 7, {{3.9, 23.4, 0.7, 1.2}, {4.9, 25.8, 1.1, 1.3}, {6, 28, 1.15, 1.3}, {7.9, 29.1, 1.2, 1.3}, {9.6, 27.9, 1.15, 1.3}, {10.2, 25.6, 1.1, 1.25}, {10.6, 21.8, 0.6, 1.15}}},
+    {8, kNone, kNone, 10, {{4.4, -1, 1.35, 1.6}, {3.7, 6, 1.45, 1.65}, {2.8, 11.5, 1.55, 1.7}, {2.1, 16.4, 1.45, 1.65}, {2.6, 20, 1.55, 1.7}, {4, 22.4, 1.55, 1.65}, {3.3, 25.2, 1.4, 1.6}, {2.1, 27.9, 1.25, 1.45}, {2.5, 30.3, 0.9, 1.2}, {4, 32, 0.2, 0.65}}},
+    {0, kLeftStem, kNone, 9, {{2.4, 12.6, 0.75, 1.15}, {4.8, 15.4, 1.7, 1.5}, {7.1, 17.8, 2.1, 1.6}, {9.3, 19.9, 2.4, 1.8}, {10.4, 22.2, 2.15, 1.65}, {12.2, 24.5, 2, 1.6}, {13.7, 27, 1.7, 1.5}, {13.9, 29.6, 1.15, 1.3}, {12.8, 32, 0.2, 0.65}}},
 };
-// Thin ones that grow out of them, and only the better qualities have
-constexpr Strand kThin[] = {
-    {0.5, 0, 4, {{9.6, 1, 0.7}, {9.9, 6, 1.0}, {9.0, 10.5, 1.0}, {9.7, 14, 0.4}}},
-    {0.45, 0, 4, {{26.0, 3, 0.7}, {25.6, 8, 1.0}, {26.8, 12, 1.0}, {26.2, 16.5, 0.4}}},
-    {0.5, 0, 4, {{4.0, 15, 0.8}, {5.4, 17.5, 1.1}, {5.2, 21, 1.0}, {6.2, 24.5, 0.4}}},
-    {0.45, 0, 4, {{14.6, 9, 0.8}, {16.0, 13, 1.0}, {15.6, 18, 1.0}, {16.4, 22.5, 0.4}}},
-    {0.5, 0, 4, {{20.2, 16, 0.8}, {21.0, 19, 1.1}, {20.6, 22, 1.0}, {21.4, 27, 0.4}}},
-    {0.45, 0, 4, {{13.8, 23, 0.8}, {15.4, 25, 1.1}, {15.8, 27.5, 1.0}, {15.0, 30.5, 0.4}}},
-};
-// What lies at the foot of the wall once they are cut
+static_assert(std::size(kBundle) == kInBundle);
+constexpr int kHanging = 2 * kInBundle;
+
+// What lies at the foot of the wall once they are cut, as in the drawing a thick mat with both of its ends turned up: two rows, one curl at each side that goes on
+// below those as the third row, three across all of them, and first of all the hairs again. Most of their ends are below others.
+constexpr int kHeapHairs = 8;
+enum Lying { kHairLeft, kHairUp, kHairLow, kHairRight, kHairEnd, kHairBack, kHairFront, kHairFoot, kRowLeft, kRowRight, kAcrossLeft, kCurlLeft, kAcrossMiddle, kAcrossRight, kCurlRight, kInHeap };
 constexpr Strand kFallen[] = {
-    {1.2, 0, 5, {{1, 25.8, 1.0}, {5, 23.9, 1.5}, {9.5, 26.0, 1.7}, {14, 25.0, 1.5}, {18.5, 26.4, 0.8}}},
-    {1.0, 0, 5, {{15, 23.6, 0.9}, {19, 25.4, 1.6}, {23.5, 23.8, 1.6}, {27, 26.0, 1.4}, {31, 25.0, 0.7}}},
-    {1.4, 0, 5, {{0.6, 29.6, 1.3}, {6, 28.2, 2.2}, {11.5, 29.7, 2.4}, {16.5, 28.4, 2.1}, {21, 29.0, 1.0}}},
-    {1.6, 0, 5, {{16.5, 30.0, 1.4}, {20.5, 28.6, 2.4}, {25, 30.0, 2.5}, {28.5, 28.6, 2.1}, {31.4, 29.8, 1.0}}},
-    {1.0, 0, 4, {{2.2, 22.6, 0.8}, {3.6, 25.6, 2.0}, {2.8, 28.4, 2.8}, {5.8, 31, 1.4}}},
-    {1.0, 0, 4, {{24.8, 23.0, 0.8}, {22.8, 26.4, 2.2}, {24.2, 29.2, 3.0}, {21.4, 31.2, 1.6}}},
+    {0, kNone, kNone, 4, {{4.7, 25.4, 0.4, 0.45}, {5.6, 23.2, 0.6, 0.55}, {5.1, 21.6, 0.4, 0.5}, {6.2, 20.2, 0.1, 0.3}}},
+    {0, kNone, kNone, 4, {{14.2, 25.4, 0.4, 0.45}, {15.4, 23, 0.6, 0.55}, {17.6, 22.1, 0.5, 0.5}, {18, 20.6, 0.1, 0.35}}},
+    {0, kCurlLeft, kNone, 4, {{2.2, 28.6, 0.4, 0.5}, {1, 29.9, 0.5, 0.5}, {0.4, 31.2, 0.4, 0.45}, {-0.9, 31.8, 0.1, 0.3}}},
+    {0, kNone, kNone, 4, {{24.4, 25.2, 0.4, 0.45}, {24.8, 23.2, 0.6, 0.5}, {23.6, 21.9, 0.5, 0.5}, {24.4, 20.6, 0.1, 0.35}}},
+    {0, kCurlRight, kNone, 4, {{29.6, 28.4, 0.4, 0.5}, {31.1, 29.5, 0.5, 0.5}, {31.4, 31, 0.4, 0.45}, {32.6, 32, 0.1, 0.3}}},
+    {0, kNone, kNone, 4, {{10.4, 25.2, 0.4, 0.45}, {9.7, 23, 0.6, 0.5}, {10.9, 21.6, 0.5, 0.5}, {10.3, 19.9, 0.1, 0.3}}},
+    {0, kNone, kNone, 4, {{12.4, 30.6, 0.5, 0.45}, {13.2, 31.9, 0.7, 0.5}, {12.6, 32.9, 0.5, 0.45}, {13.7, 33.7, 0.1, 0.3}}},
+    {0, kNone, kNone, 4, {{19.8, 30.8, 0.5, 0.45}, {20.4, 32.2, 0.7, 0.5}, {21.9, 32.6, 0.5, 0.45}, {22.6, 33.8, 0.1, 0.3}}},
+    {0, kCurlLeft, kCurlRight, 5, {{2.5, 24.4, 0.6, 1}, {8.6, 23.6, 1.5, 1.15}, {15.6, 24, 1.5, 1.15}, {22.3, 23.3, 1.4, 1.15}, {29.4, 24.1, 0.6, 1}}},
+    {0, kCurlLeft, kCurlRight, 5, {{2.4, 27, 0.7, 1.05}, {8.8, 26.9, 1.7, 1.2}, {15.8, 27.5, 1.8, 1.2}, {22.8, 26.8, 1.8, 1.15}, {29.9, 26.8, 0.7, 1}}},
+    {0, kNone, kNone, 5, {{6.4, 22.1, 0.3, 0.8}, {8.8, 24.2, 2.4, 1.25}, {11, 26.8, 2.8, 1.35}, {10.8, 29.8, 2.7, 1.2}, {9.6, 32.4, 0.3, 0.85}}},
+    {0, kNone, kAcrossMiddle, 7, {{4.4, 20.7, 0.3, 0.8}, {1.8, 22.6, 1.8, 1.25}, {1.1, 25.8, 2.2, 1.6}, {2.8, 29.2, 2.2, 1.5}, {7, 30.8, 1.8, 1.35}, {12, 30.7, 1.6, 1.3}, {16.2, 31.2, 0.8, 0.95}}},
+    {0, kNone, kNone, 5, {{21.6, 22, 0.3, 0.95}, {19.7, 24.4, 2.4, 1.2}, {17, 27.1, 2.7, 1.35}, {15.6, 29.4, 2.7, 1.25}, {16.3, 32.3, 0.4, 0.85}}},
+    {0, kNone, kNone, 5, {{26.8, 22.3, 0.3, 0.9}, {25.9, 24.8, 2.4, 1.15}, {23.6, 27.2, 2.6, 1.25}, {23, 29.8, 2.6, 1.2}, {23.8, 32.3, 0.3, 0.75}}},
+    {0, kNone, kAcrossMiddle, 7, {{28.8, 21, 0.3, 0.8}, {30.8, 23.2, 1.8, 1.35}, {31.2, 26.4, 2.2, 1.45}, {29.8, 29.4, 2.1, 1.45}, {25.8, 31, 1.8, 1.3}, {20.4, 30.8, 1.6, 1.25}, {15.8, 31, 0.7, 0.95}}},
 };
-
+static_assert(std::size(kFallen) == kInHeap);
 // Which of these each of those that hang becomes. Some end below the others, where nobody sees them.
 constexpr struct {
-    int strand;
+    Lying strand;
     bool is_seen;
-} kHeap[] = {{0, true}, {1, true}, {2, false}, {3, false}, {2, false}, {2, true}, {3, false}, {3, true}, {4, true}, {5, true}};
+} kHeap[][2] = {{{kHairLeft, true}, {kHairUp, true}},     {{kHairLow, true}, {kHairEnd, true}},    {{kHairFront, true}, {kHairRight, true}},  {{kHairBack, true}, {kHairFoot, true}}, {{kAcrossLeft, false}, {kAcrossMiddle, false}},
+               {{kCurlLeft, false}, {kAcrossRight, false}}, {{kAcrossLeft, false}, {kAcrossMiddle, false}}, {{kRowLeft, true}, {kRowRight, true}},    {{kAcrossLeft, true}, {kAcrossMiddle, true}},    {{kAcrossLeft, false}, {kAcrossMiddle, false}},
+               {{kAcrossRight, false}, {kCurlRight, false}}, {{kCurlLeft, true}, {kAcrossRight, true}}, {{kAcrossLeft, false}, {kCurlRight, true}}};
+static_assert(std::size(kHeap) == kInBundle);
 
-// A place on the curve through its bends, `at` of them after the first one
-Bend place_of(const Strand& strand, double at) {
-    const int here = std::min(static_cast<int>(at), strand.bends - 2);
-    const double part = at - here;
-    const auto between = [&](double Bend::* what) {
-        const auto of = [&](int i) { return strand.at[std::clamp(i, 0, strand.bends - 1)].*what; };
-        const double before = of(here - 1), from = of(here), to = of(here + 1), after = of(here + 2);
-        return from + part * (to - before + part * (2 * before - 5 * from + 4 * to - after + part * (3 * (from - to) + after - before))) / 2;
-    };
-    return {between(&Bend::along), between(&Bend::down), between(&Bend::out)};
+// How much light they keep from the wall behind one mat, in rows down it. Beside it there is none of that. Between two of these places it changes evenly, so nothing of
+// it has an edge, and in two of the holes that wall shines through.
+constexpr double kPlaces[] = {-2.2, 0.4, 4.6, 7.8, 11.2, 15.6, 18.2};
+constexpr size_t kInside = std::size(kPlaces) - 2;
+struct Dark {
+    double down, much[kInside];
+};
+constexpr Dark kBehind[] = {{-1, {0.3, 0.9, 0.9, 0.9, 0.4}}, {5, {0.6, 0.95, 0.95, 0.95, 0.7}}, {12, {0.85, 0.97, 0.97, 0.97, 0.85}}, {19, {0.88, 0.97, 0.97, 0.97, 0.88}},
+                            {23.2, {0.5, 0.97, 0.85, 0.97, 0.9}}, {25.4, {0.8, 0.97, 0.05, 0.97, 0.9}}, {30, {0.85, 0.95, 0.9, 0.95, 0.85}}, {33.6, {0, 0, 0, 0, 0}}};
+constexpr Dark kBehindStumps[] = {{-1, {0.2, 0.85, 0.85, 0.85, 0.4}}, {4, {0.3, 0.8, 0.8, 0.8, 0.5}}, {9, {0, 0, 0, 0, 0}}};
+constexpr Dark kBehindHeap[] = {{21, {0, 0, 0, 0, 0}}, {25, {0.85, 0.9, 0.85, 0.9, 0.85}}, {29.5, {0.85, 0.9, 0.9, 0.9, 0.85}}, {33, {0, 0, 0, 0, 0}}};
+
+double softly(double part) { return part * part * (3 - 2 * part); }
+double mix(double one, double other, double part) { return one + part * (other - one); }
+
+// One of all of those that hang. The right mat is like the left one, but no root grows twice.
+Strand hanging(int number) {
+    Strand to = kBundle[number % kInBundle];
+    if (number < kInBundle) return to;
+    const auto own = [&](int i, int which) { return chance(i, number * 4 + which, 463) - 0.5; };
+    for (int i = 0; i < to.bends; i++) {
+        const bool is_end = i == 0 || i == to.bends - 1;
+        to.at[i].along += kHalf + (is_end ? 0 : 0.5 * own(i, 0));
+        to.at[i].down += is_end ? 0 : 0.8 * own(i, 1);
+        to.at[i].wide *= 1 + 0.12 * own(i, 2);
+    }
+    to.from += to.from == kNone ? 0 : kInBundle;
+    to.into += to.into == kNone ? 0 : kInBundle;
+    to.stump += to.stump > 0 ? 2.4 * own(0, 3) : 0;
+    return to;
 }
+
+// The same where fire stands before it (root_fires.h). Each of the two mats goes aside as a whole.
+Strand hanging(int number, const RootWay& way) {
+    Strand to = hanging(number);
+    const double first = number < kInBundle ? 0 : kHalf;
+    for (int i = 0; i < to.bends; i++) to.at[i].along = way.along(to.at[i].along, to.at[i].down, first, first + kHalf);
+    return to;
+}
+// And one of those that lie at the foot of the wall, for itself. Nothing is left of one that would lie in the fire.
+bool lying(int number, const RootWay& way, Strand& to) {
+    to = kFallen[number];
+    double first = kWide, last = 0;
+    for (int i = 0; i < to.bends; i++) first = std::min(first, to.at[i].along), last = std::max(last, to.at[i].along);
+    if (way.is_across(first, last)) return false;
+    for (int i = 0; i < to.bends; i++) to.at[i].along = way.along(to.at[i].along, to.at[i].down, first, last);
+    return true;
+}
+bool is_hair(int number) { return number % kInBundle < kHairs; }
+// Its number where the hairs are left out
+int without_hairs(int number) { return number == kNone ? kNone : number - kHairs * (number / kInBundle + 1); }
+int without_heap_hairs(int number) { return number == kNone ? kNone : number - kHeapHairs; }
 
 // How far through its bends one has come down to a row
 double part_at(const Strand& strand, double down) {
     double least = 0, most = strand.bends - 1;
     for (int i = 0; i < 12; i++) {
         const double middle = (least + most) / 2;
-        (place_of(strand, middle).down < down ? least : most) = middle;
+        (root_at(strand.at, strand.bends, middle).down < down ? least : most) = middle;
     }
     return least;
 }
 
-double softly(double part) { return part * part * (3 - 2 * part); }
-
-// The grooves of no two of them begin at the same place.
-double turn_of(const Strand& strand) { return strand.at[1].along * 1.7 + strand.at[1].down; }
-
-// The lower part of one that has been cut in a row, so many steps ago.
-struct Loose {
-    Strand strand;
-    double begins;  // how wide its upper end is
-};
-Loose fallen(const Strand& strand, const Strand& heap, bool is_seen, double steps) {
-    constexpr double kFast = 1.2, kFaster = 0.30, kLow = 6, kAll = 22;  // kLow: rows over which one slides that lies already
-    const double drop = steps * (kFast + kFaster * steps), from = part_at(strand, strand.stump), all = std::min(drop / kAll, 1.0);
-    const auto mix = [](double one, double other, double part) { return one + part * (other - one); };
-    Loose to{{mix(strand.wide, heap.wide, all) * (is_seen ? 1 : 1 - softly(std::clamp(all * 2.2 - 1.2, 0.0, 1.0))), 0, kBends, {}}, mix(strand.stump > 0 ? 1 : kGrown, kGrown, all)};
-    for (int i = 0; i < kBends; i++) {
-        const double part = static_cast<double>(i) / (kBends - 1);
-        const Bend hung = place_of(strand, mix(from, strand.bends - 1, part)), lies = place_of(heap, part * (heap.bends - 1));
-        // Its foot is on the floor, so it gets shorter from below.
-        const double way = lies.down - hung.down, share = std::min(drop / std::max(way, kLow), 1.0);
-        to.strand.at[i] = {mix(hung.along, lies.along, share * share), way > kLow ? std::min(hung.down + drop, lies.down) : mix(hung.down, lies.down, share), mix(hung.out, lies.out, share)};
-    }
+// What of it is still on the wall once it is cut
+Strand stump_of(const Strand& strand) {
+    constexpr int kFew = 4;
+    Strand to{strand.stump, kNone, kNone, kFew, {}};
+    const double till = part_at(strand, strand.stump);
+    for (int i = 0; i < to.bends; i++) to.at[i] = root_at(strand.at, strand.bends, till * i / (to.bends - 1));
     return to;
 }
 
-// Places of the picture with the colours of a strand from one of its sides to the other, and of the dark between them. Each lies beside the
-// next one: all that is between two of them comes to lie in one narrow strip, and as a dotted line in it if that is much.
-struct Seen {
-    double along, down;
-};
-constexpr Seen kColours[] = {{3.5, 2.5}, {3.5, 3.5}, {4.5, 3.5}, {4.5, 7.5}}, kDark{0.5, 3.5};
-constexpr double kAcross[] = {-1, -0.42, 0.42, 1}, kRound[] = {0, 1, 1, 0};  // where these colours lie, and how round it is there
-constexpr int kStrips = 3, kFineStrips = 6, kThinStrips = 2;
-constexpr double kKnots[] = {1, 0.94, 0.84, 0.92, 0.98, 0.86, 0.80, 0.9};     // darker and lighter along it
-constexpr double kSwells[] = {0.02, 0.10, -0.06, 0.05, -0.08, 0.08, 0, -0.04};  // and thicker and thinner
+// `is_small` for what is not all of one: it is so short that two sides are enough for it.
+void add_to(RootNet& net, const Strand& strand, bool hangs, bool is_small, int number) {
+    net.add(strand.at, strand.bends, {hangs && strand.from == kNone ? RootNet::kWide : RootNet::kPoint, RootNet::kPoint, strand.from, strand.into, number * 1.9, is_small});
+}
 
-constexpr int kUpright = 128;  // a flag: its grain runs up and down (body_shaders.h)
+enum Part { kWhole, kStumps, kOnFloor, kParts };
 
-class RootFaces {
+// How many faces they get: all of them, or in the better qualities so few that their loops are still smooth as seen from the side, or so few that they are still round,
+// or so few that they hold their form as seen from the side
+enum Faces { kAllOfThem, kSmooth, kRound, kFew, kLevels };
+
+RootNet make_net(Part part, Faces faces, const RootWay& way) {
+    const bool has_hairs = faces == kAllOfThem;
+    RootNet net(faces <= kSmooth, faces == kRound ? 0.2 : 0.35);
+    for (int i = 0; i < kHanging && part != kOnFloor; i++) {
+        if (is_hair(i) && !has_hairs) continue;
+        Strand strand = hanging(i, way);
+        if (!has_hairs) strand.from = without_hairs(strand.from), strand.into = without_hairs(strand.into);
+        if (part == kWhole) add_to(net, strand, true, !has_hairs, i);
+        else if (strand.stump > 0) add_to(net, stump_of(strand), true, true, i);
+    }
+    for (int i = has_hairs ? 0 : kHeapHairs; i < kInHeap && part == kOnFloor; i++) {
+        Strand strand;
+        if (!lying(i, way, strand)) continue;
+        if (!has_hairs) strand.from = without_heap_hairs(strand.from), strand.into = without_heap_hairs(strand.into);
+        // Beside a fire each has gone its own way.
+        if (!way.is_straight()) strand.from = strand.into = kNone;
+        add_to(net, strand, false, true, i);
+    }
+    net.build(part != kOnFloor || way.is_straight());
+    return net;
+}
+// They are the same in every curtain that no fire stands before.
+const RootNet& net_of(Part part, Faces faces) {
+    static std::unique_ptr<RootNet> known[kParts][kLevels];
+    std::unique_ptr<RootNet>& net = known[part][faces];
+    if (!net) net = std::make_unique<RootNet>(make_net(part, faces, {}));
+    return *net;
+}
+
+constexpr double kBarkAlong = 4.5, kBarkDown = 4.5;  // the place of the picture with the middle one of the three colours of their bark. The other two are light and shade.
+constexpr double kBefore = 0.1;                      // pixels from the wall to the dark
+constexpr int kUpright = 128;  // a flag: its bark runs up and down, and not from west to east (body_shaders.h)
+
+class RootPainter {
 public:
-    RootFaces(const WallFrame& frame, const RootLook& look, std::vector<Corner>& to) : frame_(frame), look_(look), to_(to) {}
-
-    // One of them on this wall, down to about a row. Its upper end is so wide, 1 for all of it, and there its grooves begin.
-    void begin(const Strand& strand, double till, double begins, double turn);
-    void add_dark() const;  // what lies in its shade
-    void add() const;
+    RootPainter(const WallFrame& frame, const RootLook& look, const RootWay& way, std::vector<Corner>& to) : frame_(frame), look_(look), way_(way), to_(to) {}
+    void add(const RootNet& net);
+    // The shade behind a mat. `much` is less than 1 while it still comes.
+    template <size_t kRows>
+    void add(const Dark (&dark)[kRows], bool is_right, double much = 1);
+    // Whether one sees so much of them that they get all of their faces. The game looks along the walls at the sides.
+    bool is_near() const { return look_.fine && sees_all(); }
+    // A heap has no loops that have to be round.
+    Faces faces(Part part) const { return is_near() ? kAllOfThem : look_.fine ? kSmooth : sees_all() && part == kWhole ? kRound : kFew; }
 
 private:
-    struct Place {
-        Bend at;
-        double across, down;  // the way to its side
-        double wide, round;   // how far it stands out, 1 for a whole strand
-    };
-    void find_ways();
-    void put(const Bend& at, const WallFrame::Place& way, double light, int matter, const Seen& seen) const {
-        const WallFrame::Place there = frame_.at(at.along, at.down, (at.out + look_.out) * flat_);
-        const WallFrame::Shown shown = frame_.shown(seen.along, seen.down);
-        to_.push_back({static_cast<float>(there.x), static_cast<float>(there.y), static_cast<float>(there.z),
-                       body_colour(way.x, way.y, 255 * light, matter + kUpright), static_cast<float>(shown.u), static_cast<float>(shown.v + Modeller::kPlain)});
-    }
-    // One corner of its bark, from its left side at -1 to the right one at 1
-    void put_bark(int at, double side, bool grooved) const;
+    WallFrame::Place place(double along, double down, double out) const { return frame_.at(look_.turned ? kWide - along : along, down, kBefore + out * flat_ + before_); }
+    void put(double along, double down, double out, const WallFrame::Place& way, double light, int matter_and_flags);
+    void fold(RootNet::Face& face) const;
+    bool shows() const;  // the last four corners
+    bool sees_all() const { return frame_.side() == WallFrame::kNorth || AllAround::is_on(); }
+    void drop() { to_.resize(to_.size() - 4); }
 
     const WallFrame& frame_;
     const RootLook& look_;
+    const RootWay& way_;
     std::vector<Corner>& to_;
-    Place places_[(kBends - 1) * kFineSteps + 1] = {};
-    int count_ = 0, strips_ = kStrips;
-    double turn_ = 0;
-    // In a wall at a side one looks along them, and they would be over the floor.
-    const double flat_ = frame_.side() == WallFrame::kWest || frame_.side() == WallFrame::kEast ? 0.5 : 1;
+    // In a wall at a side one looks along them, and they would be over the floor. On the low one one looks down on them, and one that rises steeply would show what is below it.
+    const bool is_aside_ = frame_.side() == WallFrame::kWest || frame_.side() == WallFrame::kEast;
+    const double flat_ = is_aside_ ? 0.5 : frame_.side() == WallFrame::kSouth ? 0.6 : 1, before_ = look_.out * (is_aside_ ? 0.5 : 1);
 };
 
-void RootFaces::begin(const Strand& strand, double till, double begins, double turn) {
-    count_ = 0;
-    const int steps = look_.fine ? kFineSteps : kSteps, all = (strand.bends - 1) * steps + 1;
-    strips_ = !look_.fine ? kStrips : strand.wide < 0.6 ? kThinStrips : kFineStrips;
-    turn_ = turn;
-    for (int i = 0; i < all; i++) {
-        Bend at = place_of(strand, static_cast<double>(i) / steps);
-        if (look_.turned) at.along = frame_.wide() - at.along;
-        const bool there = frame_.is_wall(at.along - strand.wide, at.down) && frame_.is_wall(at.along + strand.wide, at.down);
-        if (!there && strand.stump <= 0) {
-            count_ = 0;
-            return;
+void RootPainter::put(double along, double down, double out, const WallFrame::Place& way, double light, int matter_and_flags) {
+    const WallFrame::Place there = place(along, down, out);
+    const WallFrame::Shown shown = frame_.shown(kBarkAlong, kBarkDown);
+    to_.push_back({static_cast<float>(there.x), static_cast<float>(there.y), static_cast<float>(there.z), body_colour(way.x, way.y, 255 * light, matter_and_flags), static_cast<float>(shown.u),
+                   static_cast<float>(shown.v + Modeller::kPlain)});
+}
+
+// Of the side that looks away from the eye one sees less and less where a root bends. There it ends in a point: without it its last face would stand out like a splinter.
+void RootPainter::fold(RootNet::Face& face) const {
+    constexpr double kLeast = 0.45;  // pixels: less than one of a small display
+    if (AllAround::is_on()) return;
+    const auto seen = [](const WallFrame::Place& at) { return Dot{at.x, at.y * Modeller::kViewer.z - at.z * Modeller::kViewer.y}; };
+    for (RootNet::Edge& edge : face.edges) {
+        if (edge.up > 0) continue;
+        const RootNet::Edge* shoulder = nullptr;  // the line next to it, at the same place on its way
+        for (const RootNet::Edge& other : face.edges) {
+            if (other.up > 0 && std::fabs(other.far - edge.far) < 1e-9 && (!shoulder || other.up < shoulder->up)) shoulder = &other;
         }
-        if (there) places_[count_++] = {at, 0, 1, strand.wide * (look_.fine ? 1 + kSwells[(i + static_cast<int>(turn_)) % 8] : 1), 1};
-        else if (count_ > 0) break;
-        if (at.down > till) break;
-    }
-    // In a corner a piece alone would look lost.
-    constexpr int kFew = 3;
-    if (count_ < kFew) {
-        count_ = 0;
-        return;
-    }
-    // It comes out from behind the edge of the wall, or grows out of another one.
-    places_[0].round = 0.1;
-    places_[0].wide *= begins;
-    find_ways();
-}
-
-void RootFaces::find_ways() {
-    for (int i = 0; i < count_; i++) {
-        const Bend &before = places_[std::max(i - 1, 0)].at, &after = places_[std::min(i + 1, count_ - 1)].at;
-        const double along = after.along - before.along, down = after.down - before.down, size = std::max(std::hypot(along, down), 0.001);
-        places_[i].across = down / size;
-        places_[i].down = -along / size;
-    }
-    places_[count_ - 1].wide *= 0.4;
-}
-
-void RootFaces::add_dark() const {
-    constexpr double kMore = 1.6, kAside = 0.4, kOut = 0.25;
-    const WallFrame::Place way = frame_.way(0, 0, 1);
-    for (int i = count_ - 2; i >= 0; i--) {
-        for (int corner = 0; corner < 4; corner++) {
-            const Place& place = places_[i + corner / 2];
-            const double side = (corner % 2 ? 1 : -1) * (place.wide + kMore) + kAside;
-            put({place.at.along + place.across * side, place.at.down + place.down * side, kOut}, way, 0.8, Matter::kEarth, kDark);
-        }
+        if (!shoulder) continue;
+        const Dot foot = seen(place(edge.along, edge.down, edge.out)), high = seen(place(shoulder->along, shoulder->down, shoulder->out));
+        const Dot way = seen(frame_.way(look_.turned ? -edge.across : edge.across, edge.below, 0));
+        if ((foot.x - high.x) * way.x + (foot.y - high.y) * way.y < kLeast * std::hypot(way.x, way.y)) edge = *shoulder;
     }
 }
 
-void RootFaces::put_bark(int at, double side, bool grooved) const {
-    const Place& place = places_[at];
-    int next = 1;
-    while (next < 3 && side > kAcross[next]) next++;
-    const double part = (side - kAcross[next - 1]) / (kAcross[next] - kAcross[next - 1]), up = grooved ? std::sqrt(1 - side * side) : kRound[next - 1] + part * (kRound[next] - kRound[next - 1]);
-    const Seen &one = kColours[next - 1], &other = kColours[next];
-    const Bend there{place.at.along + place.across * side * place.wide, place.at.down + place.down * side * place.wide,
-                     place.at.out + (up * place.wide * 0.9 - (1 - up) * 0.6) * place.round};
-    // The grooves wind around it. Only the light in them shows it.
-    constexpr double kGrooves = 5.2, kWinds = 0.42, kSteep = 0.55, kShaded = 0.20;
-    const double wave = kGrooves * side + kWinds * at + turn_, tilt = side * 1.2 + (grooved ? kSteep * std::sin(wave) : 0);
-    const double light = kKnots[at % 8] * (0.72 + 0.28 * up) * (grooved ? 1 - kShaded * (0.5 - 0.5 * std::cos(wave)) : strips_ == kThinStrips ? 0.7 : 1);
-    put(there, frame_.way(place.across * tilt, place.down * tilt, 0.35 + up * 0.65), light, Matter::kRoots,
-        {one.along + part * (other.along - one.along), one.down + part * (other.down - one.down)});
+bool RootPainter::shows() const {
+    const auto at = [&](size_t i) {
+        const Corner& corner = to_[to_.size() - 4 + i];
+        return Vector{static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)};
+    };
+    return Modeller::shows({at(0), at(1), at(3), at(2)}, 0);
 }
 
-void RootFaces::add() const {
-    // What looks down first
-    const bool backwards = count_ > 0 && frame_.way(places_[0].across, places_[0].down, 0).y < -0.1;
-    for (int i = count_ - 2; i >= 0; i--) {
-        for (int n = 0; n < strips_; n++) {
-            const int strip = backwards ? strips_ - 1 - n : n;
-            for (int corner = 0; corner < 4; corner++) {
-                const int at = strip + corner % 2;
-                put_bark(i + corner / 2, strips_ == kStrips ? kAcross[at] : 2.0 * at / strips_ - 1, strips_ == kFineStrips);
+template <size_t kRows>
+void RootPainter::add(const Dark (&dark)[kRows], bool is_right, double much) {
+    for (size_t row = 0; row + 1 < kRows; row++) {
+        for (size_t i = 0; i + 1 < std::size(kPlaces); i++) {
+            for (size_t corner = 0; corner < 4; corner++) {
+                const size_t place = i + ((corner % 2 == 1) != look_.turned);
+                const Dark& at = dark[row + corner / 2];
+                const double first = is_right ? kHalf : 0;
+                put(way_.along(first + kPlaces[place], at.down, first, first + kHalf), at.down, 0, {}, place > 0 && place <= kInside ? much * at.much[place - 1] : 0, Matter::kShade);
             }
         }
     }
 }
 
-}  // namespace
+void RootPainter::add(const RootNet& net) {
+    constexpr int kTurned[] = {0, 2, 1, 3};
+    constexpr double kFromWall = 0.1, kYoung = 1.7, kLonger = 0.35;  // kYoung: so much finer is their bark than that of a trunk. What is as thin as they are has long furrows
+    const auto towards = [&](double along, double down) {
+        const WallFrame::Place way = frame_.way(along, down, 0);
+        return dot({way.x, way.y, way.z}, Modeller::kViewer);
+    };
+    const double mirrored = look_.turned ? -1 : 1;
+    // What is left of the light at the sides of one, and where it goes below another one. The lighter qualities have few rings, so more dark would cover all of a short one.
+    const double beside = look_.fine ? 0.7 : 0.42, under = look_.fine ? 0.15 : 0.65;
+    for (const int number : net.order(towards(mirrored, 0), towards(0, 1))) {
+        RootNet::Face face = net.faces()[static_cast<size_t>(number)];
+        fold(face);
+        double across = 0, below = 0;
+        for (const RootNet::Edge& edge : face.edges) across += std::fabs(edge.across), below += std::fabs(edge.below);
+        const int flags = across > below ? kUpright : 0;
+        WoodPlace where[4];
+        for (int corner = 0; corner < 4; corner++) {
+            // The other way round it is still made of the same two triangles.
+            const RootNet::Edge& edge = face.edges[look_.turned ? kTurned[corner] : corner];
+            // Beside another one and close to the wall there is less light.
+            const double light = (beside + (1 - beside) * edge.up) * (under + (1 - under) * edge.open);
+            put(edge.along, edge.down, edge.out + kFromWall / flat_, frame_.way(edge.across * mirrored * 1.2, edge.below * 1.2, 0.35 + edge.up * 0.65), light, Matter::kRoots + flags);
+            where[corner] = {edge.far * kYoung * kLonger + face.root * 13, edge.around * kYoung + face.root * 5 + 8};
+        }
+        if (!shows()) drop();
+        else if (look_.fine) WoodGrain::tell(&to_[to_.size() - 4], where, false, true);
+    }
+}
 
-namespace {
+// --- How they fall ---------------------------------------------------------------------------------------------------
+
+constexpr int kLoose = 7;  // bends of one that falls
+// The lower part of one that has been cut in a row, so many steps ago.
+Strand fallen(const Strand& strand, const Strand& heap, bool is_seen, double steps) {
+    constexpr double kFast = 1.2, kFaster = 0.30, kLow = 6, kAll = 22;  // kLow: rows over which one slides that lies already
+    const double drop = steps * (kFast + kFaster * steps), from = part_at(strand, strand.stump), all = std::min(drop / kAll, 1.0);
+    const double wide = is_seen ? 1 : 1 - softly(std::clamp(all * 2.2 - 1.2, 0.0, 1.0));
+    Strand to{0, kNone, kNone, kLoose, {}};
+    for (int i = 0; i < kLoose; i++) {
+        const double part = static_cast<double>(i) / (kLoose - 1);
+        const RootBend hung = root_at(strand.at, strand.bends, mix(from, strand.bends - 1, part)), lies = root_at(heap.at, heap.bends, part * (heap.bends - 1));
+        // Its foot is on the floor, so it gets shorter from below.
+        const double way = lies.down - hung.down, share = std::min(drop / std::max(way, kLow), 1.0);
+        to.at[i] = {mix(hung.along, lies.along, share * share), way > kLow ? std::min(hung.down + drop, lies.down) : mix(hung.down, lies.down, share), mix(hung.high, lies.high, share),
+                    mix(hung.wide, lies.wide, all) * wide};
+    }
+    return to;
+}
 
 // How many steps ago the blade was at a strand. Not above 0: it is still to come.
-double since_cut(const WallFrame& frame, const RootLook& look, const Strand& strand) {
+double since_cut(const RootLook& look, const Strand& strand) {
     constexpr double kCrosses = 2.6;
-    const double along = strand.at[0].along / frame.wide(), way = look.turned == look.fall.to_right ? 1 - along : along;
+    const double along = strand.at[0].along / kWide, way = look.turned == look.fall.to_right ? 1 - along : along;
     return look.fall.step + 1 - kCrosses * std::clamp(way, 0.0, 1.0);
 }
 
 // A stump, which springs up and swings the way of the blade
-Strand swung(const Strand& strand, const RootLook& look, double steps) {
+Strand swung(const Strand& stump, const RootLook& look, double steps) {
     constexpr double kFar = 1.5, kUp = 0.7, kQuick = 0.62, kEnds = 4.5;
-    Strand to = strand;
+    Strand to = stump;
     const double ends = std::exp(-steps / kEnds) * (1 - static_cast<double>(look.fall.step) / RootFall::kSteps), aside = kFar * std::sin(steps * kQuick) * ends;
-    for (Bend& bend : to.at) {
-        const double low = std::clamp(bend.down / strand.stump, 0.0, 1.4);
+    for (RootBend& bend : to.at) {
+        const double low = std::clamp(bend.down / stump.stump, 0.0, 1.4);
         bend.along += (look.turned == look.fall.to_right ? -1 : 1) * aside * low * low;
         bend.down -= kUp * std::sin(std::min(steps * 0.5, kPi)) * low;
     }
     return to;
 }
 
+void add_falling(RootPainter& painter, const RootLook& look, const RootWay& way) {
+    constexpr double kLands = 5;  // steps until the first ones lie
+    RootNet net(look.fine);
+    bool is_open[2] = {};
+    for (int i = 0; i < kHanging; i++) {
+        if (is_hair(i) && !painter.is_near()) continue;
+        const Strand strand = hanging(i, way);
+        const double steps = since_cut(look, strand);
+        if (steps <= 0) add_to(net, strand, true, !painter.is_near(), i);
+        else if (strand.stump > 0) add_to(net, swung(stump_of(strand), look, steps), true, true, i);
+        is_open[i / kInBundle] |= steps > 0;
+    }
+    for (int i = 0; i < kHanging; i++) {
+        const Strand strand = hanging(i, way);
+        const double steps = since_cut(look, strand);
+        if (steps <= 0 || (is_hair(i) && !painter.is_near())) continue;
+        const auto& heap = kHeap[i % kInBundle][i / kInBundle];
+        Strand lies;
+        const bool is_left = lying(heap.strand, way, lies);
+        const Strand loose = fallen(strand, is_left ? lies : strand, heap.is_seen && is_left, steps);
+        if (loose.at[kLoose / 2].wide > 0.1) add_to(net, loose, false, true, heap.strand);
+    }
+    net.build(false);
+    for (const bool right : {false, true}) {
+        is_open[right] ? painter.add(kBehindStumps, right) : painter.add(kBehind, right);
+        if (look.fall.step > kLands) painter.add(kBehindHeap, right, (look.fall.step - kLands) / (RootFall::kSteps - kLands));
+    }
+    painter.add(net);
+}
+
 }  // namespace
 
 void add_roots(const WallFrame& frame, const RootLook& look, std::vector<Corner>& to) {
-    RootFaces faces(frame, look, to);
-    const bool falls = look.cut && look.fall.step < RootFall::kSteps;
-    for (const bool dark : {true, false}) {
-        const auto add = [&](const Strand& strand, double till, double begins, double turn) {
-            faces.begin(strand, till, begins, turn);
-            if (dark) faces.add_dark();
-            else faces.add();
-        };
-        const auto add_whole = [&](const Strand& strand) { add(strand, frame.tall(), strand.stump > 0 ? 1 : kGrown, turn_of(strand)); };
-        if (look.fine && !dark && (!look.cut || falls)) {
-            for (const Strand& strand : kThin) {
-                if (!falls || since_cut(frame, look, strand) <= 0) add_whole(strand);
-            }
+    std::vector<Corner> roots;
+    const RootWay way(frame, look.fires, look.turned);
+    RootPainter painter(frame, look, way, roots);
+    if (look.cut && look.fall.step < RootFall::kSteps) {
+        add_falling(painter, look, way);
+    } else {
+        for (const bool right : {false, true}) {
+            look.cut ? painter.add(kBehindStumps, right) : painter.add(kBehind, right);
+            if (look.cut) painter.add(kBehindHeap, right);
         }
-        for (const Strand& strand : kHanging) {
-            const double steps = falls ? since_cut(frame, look, strand) : 0;
-            if (!look.cut || (falls && steps <= 0)) add_whole(strand);
-            else if (strand.stump > 0) add(falls ? swung(strand, look, steps) : strand, strand.stump, 1, turn_of(strand));
-        }
-        if (!look.cut) continue;
-        if (!falls) {
-            for (const Strand& strand : kFallen) add_whole(strand);
-            continue;
-        }
-        for (size_t i = 0; i < std::size(kHanging); i++) {
-            const double steps = since_cut(frame, look, kHanging[i]);
-            if (steps <= 0) continue;
-            const Loose loose = fallen(kHanging[i], kFallen[kHeap[i].strand], kHeap[i].is_seen, steps);
-            if (loose.strand.wide > 0.1) add(loose.strand, frame.tall(), loose.begins, turn_of(kFallen[kHeap[i].strand]));
-        }
+        const auto add_part = [&](Part part) { way.is_straight() ? painter.add(net_of(part, painter.faces(part))) : painter.add(make_net(part, painter.faces(part), way)); };
+        look.cut ? add_part(kStumps) : add_part(kWhole);
+        if (look.cut) add_part(kOnFloor);
     }
+    frame.cut(roots);
+    to.insert(to.end(), roots.begin(), roots.end());
 }
 
 }  // namespace beyond

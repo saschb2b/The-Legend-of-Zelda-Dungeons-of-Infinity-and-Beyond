@@ -2,7 +2,7 @@
 """Writes down the adventures that a version leaves behind: leave_saves.py VERSION
 
 When a version comes out, its own program plays without a window and saves with the buttons at a Save Tent, as a player does. The files go to
-engine/tests/players/VERSION. Name the version in VERSIONS of tools/tour.py then: every later version has to go on with them.
+engine/tests/players/VERSION, and tools/tour.py goes on with them: every later version has to. `beyond.py release back` does this for a new version.
 
   tent          the tent before floor 4, and he went on to floor 5 after that
   bags          every bag, all of them full
@@ -91,7 +91,7 @@ def main():
             continue
         shutil.copy(folder / 'saves/Users', out / name)
         print(f'{name}: {(out / name).stat().st_size} bytes')
-    print(f'{out}: ' + (f'{", ".join(missing)} missing' if missing else f'complete. Name it in VERSIONS of {ROOT / "engine/tools/tour.py"}'))
+    print(f'{out}: ' + (f'{", ".join(missing)} missing' if missing else 'complete'))
     return bool(missing)
 
 

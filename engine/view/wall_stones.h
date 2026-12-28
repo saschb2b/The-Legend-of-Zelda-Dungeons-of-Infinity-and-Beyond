@@ -29,9 +29,9 @@ struct WallStones {
     static Spot ledge(int along) { return {along % kTiles * kTile, kLedge}; }
     // Single pixels of one colour, in the lowest margin: that of the tops, that of the sides, that of the pale edge around all of them, that of
     // rocks which stand on them, those of the rows of stones around a lower floor, from the one beside it on, and that of a ledge which goes on
-    // over a top (WallRidges::kLedge).
-    enum Colour { kOfTops, kOfSides, kOfEdges, kOfCrests, kOfRows, kOfLedges = kOfRows + 3, kColours };
-    static_assert(kOfLedges == 7, "by that number the shaders know one (is_ledge)");
+    // over a top (WallRidges::kLedge). The last are those of rocks around lava, burnt, in the order of the rows.
+    enum Colour { kOfTops, kOfSides, kOfEdges, kOfCrests, kOfRows, kOfLedges = kOfRows + 3, kOfBurnt, kColours = kOfBurnt + 3 };
+    static_assert(kOfCrests == 3 && kOfLedges == 7 && kOfBurnt == 8, "by these numbers the shaders know them (is_pale, is_ledge, rock_of_pit)");
     static Spot colour(Colour which) { return {which, kLedge + kTile + kMargin - 1}; }
     static constexpr int kKinds = 12;  // of dungeon
     static uint32_t colour_of_tops(int kind);

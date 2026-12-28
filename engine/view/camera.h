@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "draw/matrix.h"
+#include "view/leaning.h"
 #include "view/props.h"
 
 namespace beyond {
@@ -18,6 +19,10 @@ public:
     static constexpr double kCosine = 0.82903757255504162, kSine = 0.55919290347074683;
 
     double x = 0, y = 0;  // the upper left corner of that
+
+    struct Way {
+        float x, y, z;
+    };
 
     struct Point {        // in the picture, in pixels of the flat one, and how large something is there
         double x, y, size;
@@ -33,12 +38,58 @@ public:
         double up = 0;                 // all of it stands so much higher in the picture, and the eye still looks the same way
     };
     void take(const Shot& shot);
+    // An eye that goes with the player and can turn around him (follower.h). It sees all sides of everything, so what is drawn for it needs depths
+    // (Graphics::set_depth): there is no order from the back to the front any more.
+    struct Follow {
+        double x = 0, y = 0, z = 0;      // the point in the middle of the picture,
+        double away = 105, down = 14;    // from the eye to it, and how far the eye looks down, in degrees,
+        double turn = 0;                 // and which way: 0 to the north and 90 to the east,
+        double view = 53, aspect = 16.0 / 9;  // from the top of the picture to the bottom in degrees, and how much wider than high it is.
+        double wide = 1;                 // so much wider than high is a pixel of the game, as in today's view
+        double west = 0, north = 0, east = 256, south = 256;  // All that can be seen lies between these.
+    };
+    void take(const Follow& follow);
+    Follow as_follow(double aspect) const;  // the game's own view as one of these, about, on such a picture
+    static Follow between(const Follow& from, const Follow& to, double part);
+    // So the walls around the player lean back for that eye.
+    void lean(const Leaning& leaning) { leaning_ = leaning; }
+    const Leaning& leaning() const { return leaning_; }
+    // Where in the room a pixel is that is so far away, on a canvas of that size: at[0] + far * (at[1] + at[2] * column + at[3] * row), for x, y and its height
+    struct Places {
+        double at[3][4];
+    };
+    Places places(double wide, double high) const;
+    // Of a level floor at this height all that such an eye sees, as far as it lies in here, and with its own place, before which something can stand higher
+    Rectangle floor_seen(double height, const Rectangle& all) const;
+    bool sees(const Rectangle& part, double low, double high) const;  // whether anything between these heights over a part of the floor can be in the picture
+    static bool sees(const Matrix& to_picture, const Rectangle& part, double low, double high);  // the same for many of them, with this once:
+    Matrix to_picture() const { return ground() * projection(); }
+    bool is_around() const { return around_ > 0; }  // whether it is such an eye, or one on the way to it,
+    double around() const { return around_; }       // and how much of that, from 0 to 1
+    double turn() const { return turn_; }
+    Way ahead() const { return {static_cast<float>(turned_sine_), static_cast<float>(-turned_cosine_), 0}; }  // where it looks, on the floor
+    // How far something is from the eye by its depth: numbers[0] / (depth + numbers[1])
+    struct Depths {
+        float at[2];
+    };
+    static Depths depths();
+    double away() const { return away_ + shift_ * cosine_ / std::max(sine_, 0.1); }  // from the eye to the point in the middle
+    float before(double at_x, double at_y, double height) const;  // 0 for what is behind that eye, and at its sides
+    double depth_of(double at_x, double at_y, double height) const { return depth_at(far_of(at_x, at_y, height)); }  // from 0 to 1, as it is on the canvas
+    double far_of(double at_x, double at_y, double height) const;  // how far away something is, along the way that the eye looks. Below 0 it is behind that
+    static double depth_at(double far);
+    // A level floor below that eye has the same depth all along a row of the picture, and from row to row it goes evenly: numbers[0] + numbers[1] * row
+    struct FloorDepths {
+        double at[2];
+    };
+    FloorDepths depths_of_floor(double height) const;
     // Shows so much more on its sides, in pixels of the picture. The eye does not move, so the rest of the picture stays exactly as it is.
     struct Sides {
         double left = 0, top = 0, right = 0, bottom = 0;
         bool operator==(const Sides& other) const { return left == other.left && top == other.top && right == other.right && bottom == other.bottom; }
         bool operator!=(const Sides& other) const { return !(*this == other); }
         bool reaches(const Sides& other) const { return left >= other.left && top >= other.top && right >= other.right && bottom >= other.bottom; }
+        Sides with(const Sides& other) const { return {std::max(left, other.left), std::max(top, other.top), std::max(right, other.right), std::max(bottom, other.bottom)}; }  // all that either has
     };
     void widen(const Sides& more);
     void widen(double across, double down);  // the same evenly: so many times as much of it across and down
@@ -64,11 +115,13 @@ public:
     double east() const { return x + width_ + east_; }
     // So far beyond both sides of its picture stands what can still reach into it: this much in the game's, and more in a wide one, whose far end shows more.
     double aside(double usual) const { return std::max(usual, 6 - west_); }
+    double first_column(double usual) const { return is_around() ? west() - usual : x - aside(usual); }  // so it stands between these
+    double last_column(double usual) const { return is_around() ? east() + usual : x + width_ + aside(usual); }
     double north() const { return y + north_; }
     double south() const { return y + south_ + beyond_; }  // the last row with something that reaches into the picture,
     double floor() const { return y + south_; }            // and the last one of the floor
     double focal() const { return across_ * width_ / 2; }  // how far away something has the size of its picture
-    double middle() const { return x + width_ / 2 * (1 + off_x_); }  // the column below the eye
+    double middle() const { return x + width_ / 2 * (1 + off_x_); }  // the column below the eye, or before one that turns
     Point lens() const { return {width_ / 2 * (1 + off_x_), height_ / 2 * (1 + off_y_), 1}; }  // where the picture shows what lies straight before it
     bool is_low() const { return low_ > 0; }  // whether it is such a view, which has a horizon
     double low() const { return low_; }       // how much of that is left on the way to the game's, from 1 to 0
@@ -84,9 +137,15 @@ public:
     void come_near(const Point& around, double size);
 
     Matrix projection() const;
+    Matrix on_floor(double height) const;          // the same, but in each row everything is as far away as a level floor at this height (depths_of_floor)
+    void put_on_floor(Matrix& picture, double height) const;  // that for what is drawn flat over the picture (Graphics::set_view), where rows are counted from the middle
     Matrix ground(double height = 0) const;        // for what is drawn flat, spread over the floor at a height
-    Matrix standing(const Spot& spot) const;       // for what is drawn flat, upright at a place
-    Matrix mirrored(const Spot& spot, double below) const;  // the same upside down under its feet, which are `below` its spot
+    // For what is drawn flat, upright at a place. An eye that turns has to know where its middle is.
+    // `before`: so many pixels nearer to an eye that goes around the player than it stands, for its depth only.
+    Matrix standing(const Spot& spot, double middle, double before = 0) const;
+    // So many are enough for something `half` as wide that stands `out` of a wall, which looks this way: it turns to that eye, and one side of it would go into the wall. 0 from above.
+    double clear_of_wall(double half, double out, double across, double down) const;
+    Matrix mirrored(const Spot& spot, double middle, double below) const;  // the same upside down under its feet, which are `below` its spot
     Matrix flat() const;                           // for what covers the whole picture
 
     // On a canvas with one pixel for each of the game, what is drawn in pixels stays sharp only if each of its own is a whole one there. So it has the
@@ -99,16 +158,13 @@ public:
     Matrix in_pixels(const Moved& by, double left, double top) const;
 
     // What a pixel of the height of something upright adds to its place on the floor, so that it faces the camera, as standing() does it.
-    struct Way {
-        float x, y, z;
-    };
     Way lean() const;
     Way eye() const;  // where it is in the room
 
     // The other way around: where over a place of the room is what the picture shows at a pixel so far `up` in something upright there?
     // All of that is as far away as its foot, and what is really high is closer to the eye.
     struct Above {
-        double x, z;
+        double x, y, z;
     };
     Above above(double at_x, double at_y, double height, double up) const;
 
@@ -134,19 +190,30 @@ public:
     Point project(double at_x, double at_y, double height) const { return project(x, y, at_x, at_y, height); }
     // And where the game's own picture does it, for a camera at another place.
     Point in_game(double camera_x, double camera_y, double at_x, double at_y, double height) const;
+    // Whether the picture may show something of what this box has in it. It does not if all of its corners are beyond the same edge.
+    bool may_show(const float (&low)[3], const float (&high)[3]) const;
 
 private:
     Point project(double camera_x, double camera_y, double at_x, double at_y, double height) const;
     double axis() const { return y + height_ / 2 * (1 + off_y_); }  // the row that lies in the middle of the lens
     double row_at(double down) const;                               // of the floor, which the picture shows so far below its top edge
+    struct Turned {
+        double across, down;
+    };
+    // A place on the floor, seen from the middle of the lens: to the right, and towards the eye
+    Turned turned(double at_x, double at_y) const {
+        const double right = at_x - middle(), down = at_y - axis();
+        return {right * turned_cosine_ + down * turned_sine_, down * turned_cosine_ - right * turned_sine_};
+    }
 
     double width_ = kWidth, height_ = kHeight, cosine_ = kCosine, sine_ = kSine, away_ = 460, north_ = 0, south_ = kHeight, west_ = 0, east_ = 0;
-    double low_ = 0, beyond_ = 0;
+    double low_ = 0, beyond_ = 0, around_ = 0, turn_ = 0, turned_cosine_ = 1, turned_sine_ = 0;
     double rim_ = 1;
     double shift_ = 0, across_ = 1, down_ = 1, upright_ = 1;  // of the lens, from the camera's distance and tilt
     Sides more_;                                              // than aim() and take() give it,
     double off_x_ = 0, off_y_ = 0;                            // and where the axis of the lens meets the picture then, from -1 to 1
     double near_ = 1, near_x_ = 0, near_y_ = 0;               // how near it has come, and to where: from -1 to 1 in the picture
+    Leaning leaning_;
 };
 
 }  // namespace beyond

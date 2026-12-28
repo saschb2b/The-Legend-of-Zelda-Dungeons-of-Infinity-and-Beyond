@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 
+#include "view/all_around.h"
 #include "view/carvings.h"
 #include "view/door_carvings.h"
 #include "view/paint_box.h"
@@ -21,7 +22,7 @@ bool is_of_village(int kind) { return kind == 5 || kind == 9; }
 constexpr int kSewers = 4, kFirstRow = 4, kRowsOfKind = 6, kFirstColumn = 116, kWide = 4;
 
 // Whether all pixels that it shows are of its own drawing, which is so many pixels large, or tones of the walls around it (paint_box.h). Dark steel
-// and what glows on it are there, too, the lighter reds of the masks, and the black of the lines that are taken out of a drawing.
+// and what glows on it are there, too, the lighter reds of the masks, the wet eye of a guard, and the black of the lines that are taken out of a drawing.
 bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     constexpr float kPlain = static_cast<float>(Modeller::kPlain);
     const auto is_of = [](const Corner& corner, PaintBox::Colour colour) {
@@ -31,7 +32,7 @@ bool shows_own(const Corners& corners, float wide, float tall, int kind = -1) {
     const float walls = static_cast<float>(Props::kOnCanvas) + static_cast<float>(PaintBox::of_wall(std::max(kind, 0), 0) * PaintBox::kField);
     return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) {
         if (kind >= 0 && corner.u >= walls && corner.u < walls + static_cast<float>(kTones * PaintBox::kField)) return true;
-        for (const PaintBox::Colour colour : {PaintBox::kBlack, PaintBox::kDullSteel, PaintBox::kPaleGlass, PaintBox::kCarmine, PaintBox::kCoral, PaintBox::kBlush}) {
+        for (const PaintBox::Colour colour : {PaintBox::kBlack, PaintBox::kDullSteel, PaintBox::kPaleGlass, PaintBox::kCarmine, PaintBox::kCoral, PaintBox::kBlush, PaintBox::kOre}) {
             if (is_of(corner, colour)) return true;
         }
         return corner.u >= 0 && corner.u < wide && corner.v >= kPlain && corner.v < kPlain + tall;
@@ -52,6 +53,34 @@ double height_at(const Corners& corners, double x, double y) {
         }
     }
     return high;
+}
+
+// A relief can stand upright and still receive the light of the old sloping panel in the main view.
+void test_light_of_relief() {
+    const auto panel = [](bool leaning, bool relit) {
+        Corners corners;
+        ModelSpace floor = space_on_floor(0, 0, 0, 0, 0);
+        floor.light = 1;
+        floor.light_out = 0;
+        Modeller to(floor, true, corners);
+        const Modeller old = to.leaning({0, 0, 8}, 0.88);
+        const Modeller standing = to.laid({0, 0, 8}, {0, 0, -kPropRise}, Modeller::kViewer * 0.4);
+        const Modeller& shape = leaning ? old : standing;
+        Modeller front = relit ? shape.lit_as(old) : shape;
+        front.surface(1, 1, {}, [](double x, double y) { return Vector{4 * x, 4 * y, x + y}; });
+        return corners;
+    };
+    const Corners old = panel(true, false), standing = panel(false, false), lit = panel(false, true);
+    AllAround::set(true);
+    const Corners behind = panel(false, true);
+    AllAround::set(false);
+    check(old.size() == 4 && standing.size() == 4 && lit.size() == 4 && behind.size() == 4, "the relief keeps all four corners");
+    if (old.size() != 4 || standing.size() != 4 || lit.size() != 4 || behind.size() != 4) return;
+    check(standing[0].colour != old[0].colour, "the two slopes catch different light");
+    for (size_t i = 0; i < 4; i++) {
+        check(lit[i].x == standing[i].x && lit[i].y == standing[i].y && lit[i].z == standing[i].z, "only the light moves");
+        check(lit[i].colour == old[i].colour && behind[i].colour == standing[i].colour, "the lighting pose applies only from above");
+    }
 }
 
 void test_furniture() {
@@ -217,6 +246,7 @@ void test_tops() {
 }  // namespace
 
 int main() {
+    test_light_of_relief();
     test_furniture();
     test_pillars();
     test_murals();

@@ -1,12 +1,5 @@
 enum Pendant{Health, Magic, Protection, Revival, Direction, Secrets, Immunity, Wealth}
-global.PendantNames = [ "Health",    //red
-						"Magic",     //green
-						"Protection",//blue
-						"Revival",   //white
-						"Direction", //Purple
-						"Secrets",   //cyan
-						"Immunity",  //pink
-						"Wealth"]	 //gold
+// Red, green, blue, white, purple, cyan, pink, gold
 #macro PendantCount 8
 
 #macro WEALTHMULTIPLIER 1.2

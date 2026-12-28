@@ -78,8 +78,8 @@ Vector place_from(const Stand& hero, const Stand& stand) {
     return {stand.middle - hero.middle, stand.spot.foot - hero.y, stand.spot.foot - lowest_of(stand)};
 }
 
-// Where he has it against him while he bends down. He is a drawing, so that is a place in his drawing: how far before him it is over the floor, its lowest
-// row when he takes it, and that row when his hands are as high as they can be then.
+// Where he has it against him while he bends down. He is a drawing, so that is a place in his drawing: how far to the right and how far before that it is
+// over the floor, its lowest row when he takes it, and that row when his hands are as high as they can be then.
 struct Hold {
     double aside, down, row, raised;
 };
@@ -90,7 +90,10 @@ Hold hold_of(const Stand::Lifting& lifting, const Stand& stand) {
 }
 Vector held_at(const Hold& hold, double raised, const Stand& hero, const TiltedCamera& camera) {
     const double feet = hero.spot.foot - hero.y, row = hold.row + (hold.raised - hold.row) * raised;
-    return {hold.aside, hold.down, (hold.down - feet) * camera.cosine() / camera.upright() + feet - row};
+    const double rows = (hold.down - feet) * camera.cosine() / camera.upright() + feet - row;
+    // An eye that goes around him sees it from its own side.
+    const double east = static_cast<double>(camera.ahead().x), south = static_cast<double>(camera.ahead().y);
+    return {-south * hold.aside - east * hold.down, east * hold.aside - south * hold.down, rows};
 }
 
 double weight_of(const Stand& stand) {
@@ -101,17 +104,20 @@ double weight_of(const Stand& stand) {
 }  // namespace
 
 Vector Tossing::seen_at(const Stand& stand, const TiltedCamera& camera) {
-    const double rise = std::max(stand.spot.foot - lowest_of(stand), 0.0) * camera.upright();
-    return middle_of(stand) + Vector{0, -rise * camera.cosine(), rise * camera.sine()};
+    return middle_of(stand) + SolidThings::leaning(camera) * std::max(stand.spot.foot - lowest_of(stand), 0.0);
 }
 
 void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed) {
-    const auto hero = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
-    if (hero == stands.end()) return clear();
-    const Vector him = middle_of(*hero);
+    if (!find_hero(stands)) {
+        bodies_.clear();
+        return remember(stands, camera);
+    }
     for (Body& body : bodies_) body.seen = false;
     for (Stand& stand : stands) {
         if (stand.type->weighs <= 0) continue;
+        const Stand* const hero = find_hero_of(stands, stand);
+        if (!hero) continue;
+        const Vector him = middle_of(*hero);
         const bool flies = !stand.borne && !stand.raised && stand.spot.foot - lowest_of(stand) > kInAir;
         const bool is_near = stand.borne || across_floor(middle_of(stand) - him) < kNear;
         const Vector at = seen_at(stand, camera);
@@ -127,6 +133,8 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
             body.is_new = true;
         }
         Body& body = *known;
+        // The way from one hero to the other is none that he went.
+        if (std::exchange(body.hero, hero->hero) != hero->hero) body.him = him;
         body.x = middle_of(stand).x;
         body.y = stand.spot.y;
         if (lift(body, stand, *hero, camera, passed)) {
@@ -149,12 +157,21 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
         body.above = std::max(stand.spot.foot - lowest_of(stand), 0.0);
         body.seen = is_near || flies || !body.turn.is_none() || length(body.left) > 0;
         stand.turn = body.turn;
+        stand.in_hands = body.in_hands;
+        stand.behind_him = body.hidden;
+        if (body.in_hands > 0) {
+            // His drawing stands a little south of his place. Whatever is in it is as far from there for an eye that goes around him.
+            const double feet = (hero->spot.foot - hero->y) * body.in_hands;
+            stand.spot.aside += static_cast<double>(camera.ahead().x) * feet;
+            stand.spot.y += (1 + static_cast<double>(camera.ahead().y)) * feet;
+        }
         // The game draws it over him from the first moment on. What is before him while one sees his back stays behind his head until it is over that.
         if (!body.hidden) continue;
         stand.level = hero->level;
         stand.spot.order = std::min(stand.spot.order, hero->spot.order - 0.5);
     }
     bodies_.erase(std::remove_if(bodies_.begin(), bodies_.end(), [](const Body& body) { return !body.seen; }), bodies_.end());
+    remember(stands, camera);
 }
 
 // While he lifts something or puts it down, and until it lies still over his head: puts it into his hands. False if he does not.
@@ -167,9 +184,9 @@ bool Tossing::lift(Body& body, Stand& stand, const Stand& hero, const TiltedCame
     }
     const Vector game = place_from(hero, stand);
     if (does && (body.step == 0 || lifting.puts_down)) {
-        body.looks_x = lifting.x, body.looks_y = lifting.y;
+        body.looks_x = stand.lifting.x, body.looks_y = stand.lifting.y;
         constexpr double kReach = 16;  // so far before him the game lays it down
-        body.from = {kReach * lifting.x + stand.middle - stand.x, kReach * lifting.y + lowest_of(stand) - stand.y, 0};
+        body.from = {kReach * body.looks_x + stand.middle - stand.x, kReach * body.looks_y + lowest_of(stand) - stand.y, 0};
         body.lower = 0;
         // What lay there was something else until now, and the game has made it where that lay.
         if (!lifting.puts_down && body.is_new) {
@@ -181,10 +198,11 @@ bool Tossing::lift(Body& body, Stand& stand, const Stand& hero, const TiltedCame
         }
     }
     body.step = does ? step_of(lifting) : body.step + passed;
-    body.hidden = body.looks_y < 0 && body.step < kArmsUp;
+    body.hidden = lifting.y < 0 && body.step < kArmsUp;
     Key key = key_at(body.step);
     const double weighs = weight_of(stand);
     key.near = std::min(key.near * (1.5 - 0.5 * weighs), 1.0);  // What is light is there sooner.
+    body.in_hands = key.near;
     constexpr double kCarried = 18;  // the game's place of it over his head
     const double top = kCarried - (lowest_of(stand) - stand.y), high = key.high * (key.high < 0 ? weighs : 1);
     const Vector held = held_at(hold_of(lifting, stand), key.raised, hero, camera);
@@ -223,6 +241,7 @@ void Tossing::follow(Body& body, const Vector& at, const Vector& him, const Stan
     if (length(jumped) > kNear) jumped = body.left = body.speed = {};
     const Vector was = body.at + body.left;
     body.left = body.left - jumped;
+    if (borne) body.in_hands = 1;
     // It gets there without going beyond, and most of the way is behind it after nine steps.
     constexpr double kPull = 0.42;
     const double kept = std::exp(-kPull);
@@ -230,9 +249,11 @@ void Tossing::follow(Body& body, const Vector& at, const Vector& him, const Stan
         const Vector rush = body.speed + body.left * kPull;
         body.speed = (body.speed - rush * kPull) * kept;
         body.left = (body.left + rush) * kept;
+        if (!borne) body.in_hands *= kept;
     }
     constexpr double kThere = 0.05;  // pixels
     if (length(body.left) < kThere && length(body.speed) < kThere) body.left = body.speed = {};
+    if (body.in_hands < 0.01) body.in_hands = 0;
     if (passed <= 0) return;
     body.tips = {};
     const Vector before = std::exchange(body.went, (at + body.left - was) * (1.0 / passed));
@@ -277,6 +298,44 @@ Vector Tossing::flight_at(double x, double y) const {
         if (body.flies && std::hypot(body.x - x, body.y - y) < kHere) return body.went;
     }
     return {};
+}
+
+void Tossing::remember(const std::vector<Stand>& stands, const TiltedCamera& camera) {
+    last_.clear();
+    for (const Stand& stand : stands) {
+        if (stand.type->weighs <= 0 || !stand.form) continue;
+        Last& one = last_.emplace_back();
+        one.instance = stand.instance;
+        one.x = stand.x, one.y = stand.y;
+        one.corner = SolidThings::seen_at(stand, camera);
+        one.nearer = SolidThings::in_hands(stand, -1, camera);
+        one.on = middle_of(stand);
+        one.above = std::max(stand.spot.foot - lowest_of(stand), 0.0);
+        one.turn = stand.turn;
+        one.borne = stand.borne;
+        one.is_pot = stand.pot != nullptr;
+        if (stand.pot) one.pot = *stand.pot;
+        one.order = stand.spot.order;
+        one.low = stand.low;
+        const auto body = std::find_if(bodies_.begin(), bodies_.end(), [&](const Body& known) { return known.instance == stand.instance; });
+        if (body == bodies_.end()) continue;
+        one.went = body->went;
+        one.flies = body->flies;
+        if (body->whirls > 0) one.axis = body->axis, one.whirls = body->whirls;
+    }
+}
+
+const Tossing::Last* Tossing::last_at(double x, double y, const std::function<bool(int)>& is_gone) const {
+    constexpr double kHere = 14;  // The fastest go five pixels in a step.
+    const Last* found = nullptr;
+    double nearest = kHere;
+    for (const Last& one : last_) {
+        const double far = std::hypot(one.x - x, one.y - y);
+        if (far >= nearest || !is_gone(one.instance)) continue;
+        nearest = far;
+        found = &one;
+    }
+    return found;
 }
 
 }  // namespace beyond

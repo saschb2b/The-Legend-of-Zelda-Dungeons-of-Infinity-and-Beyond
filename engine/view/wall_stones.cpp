@@ -25,12 +25,12 @@ struct Style {
     float grown = 0;        // and how much of it does
     enum Extra : uint8_t { kNothing, kClamps, kTufts, kInlay } extra = kNothing;
     uint32_t rows[3] = {};  // of the stones around a lower floor, from it on. 0: like the sides
-    float lit = 1;          // so much lighter than their colour are tops, where walls have more light than the floor (Mood::walls)
+    float lit = 1;          // so much lighter than their colour are tops: where walls have more light than the floor (Mood::walls), or less than 1, as dark as the one stone of the wall
 };
 constexpr Style kStyles[kKinds] = {
     {Style::kBlocks, 0xad9c6b, 0x988038, 0.09f, 0.20f, 0.12f, 0, 0, Style::kNothing},           // the castle
-    {Style::kBlocks, 0x706890, 0x62549c, 0.12f, 0.20f, 0.25f, 0x4c6a58, 0.10f, Style::kNothing},
-    {Style::kBlocks, 0x787888, 0x66687c, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps},
+    {Style::kBlocks, 0x6a609c, 0x62549c, 0.12f, 0.20f, 0.25f, 0x4c6a58, 0.10f, Style::kNothing, {}, 0.72f},
+    {Style::kBlocks, 0x787888, 0x66687c, 0.10f, 0.20f, 0.14f, 0, 0, Style::kClamps, {}, 1.05f},
     {Style::kBoulders, 0x909090, 0x7c7a74, 0.13f, 0.20f, 0.30f, 0xb4b0a0, 0.16f, Style::kNothing, {0x808080, 0xa0a0a0, 0xd0d0d0}},
     {Style::kBlocks, 0x706890, 0x584c90, 0.11f, 0.20f, 0.18f, 0x4c8a58, 0.20f, Style::kNothing},
     {Style::kBlocks, 0x7c6350, 0x6a5040, 0.10f, 0.18f, 0.18f, 0x5c6a40, 0.08f, Style::kNothing},           // the village
@@ -38,8 +38,8 @@ constexpr Style kStyles[kKinds] = {
     {Style::kBlocks, 0x80a870, 0x55904c, 0.13f, 0.22f, 0.40f, 0x4c7a40, 0.23f, Style::kTufts},
     {Style::kPlates, 0x6f79db, 0x5460d8, 0.08f, 0.20f, 0.06f, 0, 0, Style::kNothing},
     {Style::kRock, 0x54402f, 0x4e3a2c, 0.20f, 1.30f, 0.45f, 0x3e2e26, 0.12f, Style::kNothing, {0x7a6048, 0x9a7c60, 0xc8a080}},             // the mines
-    {Style::kBoulders, 0x464548, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kNothing, {0x686768, 0x868586, 0xb8b6b8}},
-    {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay},              // the fortress
+    {Style::kBoulders, 0x66656a, 0x5c5a5e, 0.14f, 0.24f, 0.30f, 0x38303c, 0.10f, Style::kNothing, {0x686768, 0x868586, 0xb8b6b8}, 1.6f},
+    {Style::kPlates, 0x636163, 0x5c5a5e, 0.07f, 0.22f, 0.03f, 0, 0, Style::kInlay, {}, 1.7f},    // the fortress
 };
 
 uint32_t shaded(uint32_t colour, double by) {
@@ -51,6 +51,13 @@ uint32_t shaded(uint32_t colour, double by) {
 }
 
 uint32_t colour_of(const Style& style) { return shaded(style.top, static_cast<double>(style.lit)); }  // of a top
+// Rock that lies close to lava is burnt: of what it had, red is left. In the light of every other fire that keeps it from being pale.
+uint32_t burnt(uint32_t colour) {
+    constexpr double kLeft[] = {0.64, 0.70, 1.0};  // blue, green and red
+    uint32_t left = 0;
+    for (int i = 0; i < 3; i++) left |= static_cast<uint32_t>((colour >> (8 * i) & 255) * kLeft[i]) << (8 * i);
+    return left;
+}
 
 // A piece of it: how high every pixel lies, from 0 to 1, how much brighter it is than others, and its colour. What lies past an edge is
 // taken from the other side.
@@ -369,9 +376,10 @@ Pixels Mason::work() {
         for (int y = -kMargin; y < piece->height() + kMargin; y++) add_row(*piece, std::clamp(y, 0, piece->height() - 1));
     }
     uint32_t colours[WallStones::kColours] = {colour_of(style_), style_.side};
-    for (int i = 0; i < 2; i++) colours[WallStones::kOfEdges + i] = wall_colour(number_ % kKinds, kTones - 1 - i);
+    for (int i = 0; i < 2; i++) colours[WallStones::kOfEdges + i] = wall_colour(number_ % kKinds, own_tone(number_ % kKinds, kTones - 1 - i));
     for (int i = 0; i < 3; i++) colours[WallStones::kOfRows + i] = style_.rows[i] ? style_.rows[i] : style_.side;
     colours[WallStones::kOfLedges] = colours[WallStones::kOfEdges];
+    for (int i = 0; i < 3; i++) colours[WallStones::kOfBurnt + i] = burnt(colours[WallStones::kOfRows + i]);
     for (int which = 0; which < WallStones::kColours; which++) {
         const WallStones::Spot at = WallStones::colour(static_cast<WallStones::Colour>(which));
         for (int i = 0; i < 3; i++) {

@@ -63,6 +63,18 @@ Value font_add_sprite_ext(Call& call) {
     return new_font(drawing(call).add_sprite_font(call.whole(0), call.text(1).view(), call.yes(2), call.whole(3)));
 }
 
+// font_add_letters(sprite, separation): a proportional font of one of our sheets of letters. pictures/letters.txt says which letters it has, with
+// all their marks.
+Value font_add_letters(Call& call) {
+    std::vector<uint8_t> file;
+    const Drawing::Sprite* const sprite = drawing(call).find_sprite(call.whole(0));
+    const Game& game = call.engine().game;
+    const size_t number = static_cast<size_t>(call.whole(0));
+    if (!sprite || number >= game.sprites.size() || !call.engine().files.read(LetterSheet::kFile, file)) return -1;
+    const LetterSheet sheet = LetterSheet::read({reinterpret_cast<const char*>(file.data()), file.size()}, game.sprites[number].name);
+    return new_font(drawing(call).add_letters(call.whole(0), sheet, call.whole(1)));
+}
+
 const Drawing::Font* font(Call& call) { return drawing(call).find_font(call.whole(0)); }
 
 Value font_exists(Call& call) { return font(call) ? 1 : 0; }
@@ -87,6 +99,7 @@ const Function draw_text_functions[] = {
     {"string_height_ext", 3, 3, string_height_ext},
     {"font_add_sprite", 4, 4, font_add_sprite},
     {"font_add_sprite_ext", 4, 4, font_add_sprite_ext},
+    {"font_add_letters", 2, 2, font_add_letters},
     {"font_exists", 1, 1, font_exists},
     {"font_get_name", 1, 1, font_get_name},
     {"font_get_size", 1, 1, font_get_size},

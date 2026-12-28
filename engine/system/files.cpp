@@ -1,5 +1,7 @@
 #include "system/files.h"
 
+#include <SDL.h>
+
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -80,6 +82,16 @@ bool is_of_players(const std::string& path) {
 
 bool make_folder_of(const std::string& path, std::string& error) { return make_folder(path.substr(0, path.rfind('/')), error); }
 
+// What cannot be read may still be good. So it makes place under the name that the game gives to one that is damaged (oMenu), and nobody writes over it.
+bool set_aside(const std::string& path, std::string& error) {
+    const std::string name = path + "_Unreadable";
+    std::string place = name;
+    std::error_code unknown;
+    for (int i = 2; fs::exists(real(place), unknown); i++) place = name + "_" + std::to_string(i);
+    log_line("%s cannot be read, so it is called %s now", path.substr(path.rfind('/') + 1).c_str(), place.substr(place.rfind('/') + 1).c_str());
+    return rename_file(path, place, error);
+}
+
 // The names in a folder that `wanted` says yes to. It gets each name and whether that is a folder itself.
 template <typename Wanted>
 std::vector<std::string> names_in(const std::string& folder, Wanted wanted) {
@@ -87,7 +99,7 @@ std::vector<std::string> names_in(const std::string& folder, Wanted wanted) {
     std::error_code error;
     fs::directory_iterator entry(real(folder), error);
     while (!error && entry != fs::directory_iterator()) {
-        const std::string name = entry->path().filename().u8string();
+        const std::string name = last_name(entry->path());
         std::error_code unknown;
         if (wanted(name, entry->is_directory(unknown))) names.push_back(name);
         entry.increment(error);
@@ -139,25 +151,54 @@ bool fits(std::string_view name, std::string_view pattern) {
 // row, like writing, deleting and renaming, are told together.
 EM_JS(void, open_database, (const char* folder), {
     if (typeof indexedDB === "undefined") return;  // then the saves last until the page is closed
-    const store = Module.beyondStore = {ready: false, timer: 0, busy: false, again: false, trouble: 0};
+    const most = 3;                       // tries, until the game hears that it does not work
+    const pause = 600, longest = 8000;    // milliseconds
+    const store = Module.beyondStore = {ready: false, read: false, timer: 0, busy: false, again: false, trouble: 0, tries: 0};
+    // Once from the database into the folder or back, and one answer in any case. A browser may close the database behind our back, as Safari does with a page
+    // that has rested for long. The library keeps that dead connection for ever: it fails, or stops in the middle without a word. So every failure takes the
+    // connection away, and the next try opens another one.
+    const bring = (back, done) => {
+        let limit = 0;
+        const answer = (error) => {
+            if (!limit) return;
+            clearTimeout(limit);
+            limit = 0;
+            if (error) IDBFS.quit();
+            store.tries = error ? store.tries + 1 : 0;
+            done(error);
+        };
+        limit = setTimeout(() => answer(new Error("the browser does not answer")), longest);
+        try {
+            FS.syncfs(back, answer);
+        } catch (error) {
+            answer(error);
+        }
+    };
     store.write = () => {
         clearTimeout(store.timer);
         store.timer = 0;
+        if (!store.read) return;  // Of what is there we have a part or nothing, and that would take its place.
         store.again = store.busy;
         if (store.busy) return;
         store.busy = true;
-        FS.syncfs(false, (error) => {
+        bring(false, (error) => {
             if (error) console.error("The saves could not be stored: " + error);
-            store.trouble = !error ? 0 : error.name === "QuotaExceededError" ? 1 : 2;
+            const full = error && error.name === "QuotaExceededError";
+            if (!error || full || store.tries >= most) store.trouble = !error ? 0 : full ? 1 : 2;
             store.busy = false;
             if (store.again) store.write();
+            else if (error && store.tries < most) store.timer = setTimeout(store.write, pause);
         });
     };
-    FS.mount(IDBFS, {}, UTF8ToString(folder));
-    FS.syncfs(true, (error) => {
+    const read = () => bring(true, (error) => {
         if (error) console.error("The saves could not be read: " + error);
+        if (error && store.tries < most) return setTimeout(read, pause * store.tries);
+        store.read = !error;
+        store.trouble = error ? 2 : 0;
         store.ready = true;
     });
+    FS.mount(IDBFS, {}, UTF8ToString(folder));
+    read();
     if (typeof document !== "undefined") {
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "hidden" && store.timer) store.write();
@@ -225,6 +266,11 @@ bool Files::open(const std::string& game_folder, const std::string& save_folder,
         error = "the save folder " + save_folder_ + " cannot be made: " + error;
         return false;
     }
+    // A memory card may put one file in the place of another in steps, and the power goes between them. The new players are whole by then.
+    const std::string players = save_folder_ + "/" + kPlayers;
+    std::error_code unknown;
+    if (!fs::exists(fs::u8path(players), unknown)) rename_file(players + ".new", players, error);
+    error.clear();
 #if defined(__EMSCRIPTEN__)
     open_database(save_folder_.c_str());
 #endif
@@ -297,8 +343,9 @@ Files::Place Files::find_file(std::string_view name) const {
     bool complete = false;
     std::string path = find_below(save_folder_, parts, complete);
     const Change* const change = find_change(path);
-    if (change && !change->is_gone) return {path, nullptr, nullptr, change};
+    if (change && !change->is_gone) return {path, nullptr, nullptr, &change->contents};
     if (!change && complete && is_file(path)) return {path};
+    if (!change && are_players(path)) return {path, nullptr, nullptr, &players_};
     const std::string wanted = join(parts, '/');
     const auto in = [&](const Archive& archive, const std::vector<Listed>& list) -> Place {
         for (const Listed& listed : list) {
@@ -332,7 +379,31 @@ Files::Change& Files::change_of(const std::string& path) {
 // Whether the game has a file at this path of the save folder.
 bool Files::is_there(const std::string& path) const {
     const Change* const change = find_change(path);
-    return change ? !change->is_gone : is_file(path);
+    return change ? !change->is_gone : is_file(path) || are_players(path);
+}
+
+// Whether that is the file whose contents we remember
+bool Files::are_players(const std::string& path) const { return !players_.empty() && same(path, save_folder_ + "/" + kPlayers); }
+
+bool Files::is_unread(const std::string& path) const { return std::find(unread_.begin(), unread_.end(), path) != unread_.end(); }
+
+// Another program may hold a file for a moment, one that looks for viruses or brings files into a cloud. Whoever took such a file for a missing or a damaged
+// one would lose what is in it. But nobody waits for the same one twice.
+bool Files::read_patiently(const std::string& path, std::vector<uint8_t>& contents) const {
+    constexpr int kTries = 20;
+    constexpr Uint32 kPause = 25;  // milliseconds
+    const bool is_known = is_unread(path);
+    bool is_read = read_file(path, contents);
+    for (int i = 0; !is_read && !is_known && i < kTries && is_file(path); i++) {
+        SDL_Delay(kPause);
+        is_read = read_file(path, contents);
+    }
+    if (is_read && is_known) unread_.erase(std::find(unread_.begin(), unread_.end(), path));
+    if (!is_read && !is_known && is_file(path)) {
+        unread_.push_back(path);
+        log_line("%s is there, but nobody can read it", path.substr(path.rfind('/') + 1).c_str());
+    }
+    return is_read;
 }
 
 // The real path for writing. Empty if the name cannot be used.
@@ -376,8 +447,14 @@ bool Files::read(std::string_view name, std::vector<uint8_t>& contents) const {
     }
     contents.clear();
     const Place place = find_file(name);
-    if (place.change) return contents = place.change->contents, true;
-    if (!place.entry) return place.found() && read_file(place.path, contents);
+    if (place.noted) return contents = *place.noted, true;
+    if (!place.entry && place.found()) {
+        const bool is_read = read_patiently(place.path, contents);
+        if (is_read && same(place.path, save_folder_ + "/" + kPlayers)) players_ = contents;
+        else if (!is_read && are_players(place.path)) return contents = players_, true;
+        return is_read;
+    }
+    if (!place.entry) return false;
     if (unpack(place, contents)) return true;
     contents.clear();
     return false;
@@ -389,8 +466,8 @@ bool Files::find_size(std::string_view name, size_t& size) const {
         return true;
     }
     const Place place = find_file(name);
-    if (place.entry || place.change) {
-        size = place.entry ? place.entry->size : place.change->contents.size();
+    if (place.entry || place.noted) {
+        size = place.entry ? place.entry->size : place.noted->size();
         return true;
     }
     FileReader file;
@@ -407,9 +484,9 @@ bool Files::read(std::string_view name, uint8_t* to, size_t size) const {
     }
     const Place place = find_file(name);
     if (place.entry) return place.entry->size == size && unpack(place, to);
-    if (place.change) {
-        const bool fits = place.change->contents.size() == size;
-        if (fits) std::copy(place.change->contents.begin(), place.change->contents.end(), to);
+    if (place.noted) {
+        const bool fits = place.noted->size() == size;
+        if (fits) std::copy(place.noted->begin(), place.noted->end(), to);
         return fits;
     }
     FileReader file;
@@ -426,8 +503,8 @@ Archive::Read Files::find_parts(std::string_view name) const {
     const Place place = stand_in(name) ? Place() : find_file(name);
     std::string error;
     if (place.entry) return place.archive->find_parts(*place.entry, error);
-    if (place.change) {
-        const auto contents = std::make_shared<std::vector<uint8_t>>(place.change->contents);
+    if (place.noted) {
+        const auto contents = std::make_shared<std::vector<uint8_t>>(*place.noted);
         return [contents](uint64_t at, uint8_t* to, size_t count) {
             const bool fits = at <= contents->size() && count <= contents->size() - at;
             if (fits) std::copy_n(contents->begin() + static_cast<std::ptrdiff_t>(at), count, to);
@@ -440,9 +517,15 @@ Archive::Read Files::find_parts(std::string_view name) const {
 }
 
 bool Files::write(std::string_view name, Bytes contents, std::string& error) {
-    if (is_sealed_) return true;
+    if (is_sealed()) return true;
     const std::string path = save_path(name, error);
-    if (path.empty() || !make_folder_of(path, error)) return false;
+    // That the players are not saved the game only hears of settle(), so they are noted when the save folder has gone, too.
+    const bool of_players = is_of_players(path), is_below = path.rfind('/') > save_folder_.size();
+    if (path.empty() || (!make_folder_of(path, error) && (!of_players || is_below))) return false;
+    if (!of_players && is_unread(path)) {
+        error = "the one that is there cannot be read, and stays";  // Else a file with all options would become one with the last.
+        return false;
+    }
     Change& now = change_of(path);
     now.is_gone = false;
     now.contents.assign(contents.data, contents.data + contents.size);
@@ -450,6 +533,7 @@ bool Files::write(std::string_view name, Bytes contents, std::string& error) {
 }
 
 bool Files::copy(std::string_view from, std::string_view to, std::string& error) {
+    if (is_sealed()) return true;
     std::vector<uint8_t> contents;
     if (!read(from, contents)) {
         error = "\"" + std::string(from) + "\" cannot be read";
@@ -459,7 +543,7 @@ bool Files::copy(std::string_view from, std::string_view to, std::string& error)
 }
 
 bool Files::rename(std::string_view from, std::string_view to, std::string& error) {
-    if (is_sealed_) return true;
+    if (is_sealed()) return true;
     const std::string old_path = save_path(from, error), new_path = save_path(to, error);
     if (old_path.empty() || new_path.empty()) return false;
     std::vector<uint8_t> contents;
@@ -472,13 +556,14 @@ bool Files::rename(std::string_view from, std::string_view to, std::string& erro
 }
 
 bool Files::remove(std::string_view name, std::string& error) {
-    if (is_sealed_) return true;
+    if (is_sealed()) return true;
     const std::string path = save_path(name, error);
     if (path.empty()) return false;
     if (!is_there(path)) {
         error = "\"" + std::string(name) + "\" is not a file in the save folder";
         return false;
     }
+    if (are_players(path)) players_.clear();
     Change& now = change_of(path);
     now.is_gone = true;
     now.contents.clear();
@@ -499,13 +584,19 @@ bool Files::settle(std::string& error) {
     bool is_different = false, waits = false;
     std::vector<uint8_t> before;
     const auto bring = [&](const Change& one) {
-        if (is_file(one.path) && read_file(one.path, before) && before == one.contents) return true;
-        const bool of_players = is_of_players(one.path);
+        const bool of_players = is_of_players(one.path), is_there = is_file(one.path), was_unread = is_unread(one.path);
+        const bool is_read = is_there && read_patiently(one.path, before);
+        if (is_read && before == one.contents) return true;
+        // The game does not know what is in it, or believes that it is broken.
+        const bool is_strange = of_players && is_there && (was_unread || !is_read) && !are_players(one.path);
         const Bytes contents{one.contents.data(), one.contents.size()};
         std::string reason;
         is_different = true;
         waits = waits || of_players;
-        return (of_players ? write_file(one.path, contents, reason) : write_soon(one.path, contents, reason)) || failed(one, reason);
+        if (is_strange && !set_aside(one.path, reason)) return failed(one, reason);
+        unread_.erase(std::remove(unread_.begin(), unread_.end(), one.path), unread_.end());
+        const bool is_written = make_folder_of(one.path, reason) && (of_players ? write_file(one.path, contents, reason) : write_soon(one.path, contents, reason));
+        return is_written || failed(one, reason);
     };
     const auto take_away = [&](const Change& one) {
         std::error_code problem;
@@ -517,7 +608,9 @@ bool Files::settle(std::string& error) {
     std::stable_partition(changes_.begin(), changes_.end(), [](const Change& one) { return is_of_players(one.path); });
     std::vector<Change> rest;  // that the disk does not take
     for (Change& one : changes_) {
-        if (!one.is_gone && !bring(one)) rest.push_back(std::move(one));
+        if (one.is_gone) continue;
+        if (!bring(one)) rest.push_back(std::move(one));
+        else if (same(one.path, save_folder_ + "/" + kPlayers)) players_ = std::move(one.contents);
     }
     // One with another name now is there under both until the new one is complete.
     const bool all_there = rest.empty();
@@ -534,7 +627,7 @@ bool Files::settle(std::string& error) {
 Files::Trouble Files::trouble() const { return trouble_ != Trouble::kNone ? trouble_ : static_cast<Trouble>(database_trouble()); }
 
 bool Files::make_folder(std::string_view name, std::string& error) {
-    if (is_sealed_) return true;
+    if (is_sealed()) return true;
     const std::string path = save_path(name, error);
     if (path.empty() || !beyond::make_folder(path, error)) return false;
     tell_database();

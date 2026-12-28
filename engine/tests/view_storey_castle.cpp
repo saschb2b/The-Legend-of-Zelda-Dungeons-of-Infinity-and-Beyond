@@ -32,6 +32,12 @@ int main() {
     check(great != bays.end() && std::fabs(great->middle - 128) < 0.01 && std::fabs(great->to - great->from - 64) < 0.01, "a great cloth has the whole wall between two windows");
     check(std::count_if(bays.begin(), bays.end(), [](const CastleBay& bay) { return bay.has_window(); }) == 2, "both windows are there");
     check(std::none_of(bays.begin(), bays.end(), [](const CastleBay& bay) { return bay.cloth && (bay.great || bay.has_window()); }), "no other cloth hangs before a window or before that one");
+    const double north = windows.runs.front().at;
+    const StoreySite gate(*built.relief.walls, {{WallFrame::kNorth, 77, north, Mark::kWindow}, {WallFrame::kNorth, 179, north, Mark::kWindow},
+                                             {WallFrame::kNorth, 128, north, Mark::kOpening, 0, 48}}, 0);
+    const auto over = northern(gate);
+    check(std::any_of(over.begin(), over.end(), [](const CastleBay& bay) { return bay.great && bay.above_gate >= 21; }),
+          "the wide cloth in either castle clears the gate between the windows");
     const std::vector<CastleBay> even = northern(plain);
     int hangs = 0;
     for (size_t i = 0; i < even.size(); i++) {

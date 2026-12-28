@@ -35,26 +35,28 @@ function NovaEnd_Draw(layout) {
     NovaEnd_DrawClouds(dawn);
     NovaEnd_DrawBirds(step);
     var colour = merge_color(#7078A8, c_white, clamp(strong, 0, 1));
-    NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, 0, stands, 2, 1, colour, 0.3);
+    var aside = NovaParty_IsOn() ? 17 : 0; // both of them hold it, one at each corner
+    if (aside > 0) NovaUI_Sprite(NovaPartyLook_Winner(), 0, aside, stands, 2, 1, colour, 0.3);
+    NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
     NovaEnd_DrawTriforce(0, stands - 38, 2);
     NovaEnd_DrawMotes(stands + 10, shines, strong);
 
-    NovaEnd_Write(20, "Thanks Link, you're the hero of Hyrule.", step - 50);
-    NovaEnd_Write(37, "Finally, peace returns to Hyrule.", step - 270);
+    NovaEnd_Write(20, string_replace_all(aside > 0 ? Say("play.end.thanks_both") : Say("play.end.thanks"), "\n", " "), step - 50);
+    NovaEnd_Write(37, string_replace_all(Say("play.end.peace"), "\n", " "), step - 270);
     var written = step - 500;
     if (written > 0) {
-        var end_width = NovaUI_HeadingWidth("The End", 32);
+        var end_width = NovaUI_HeadingWidth(Say("play.end.the_end"), 32);
         global.NovaUI.written = written < 100 ? -end_width / 2 - 20 + (end_width + 80) * written / 90 : NovaWhole;
-        NovaUI_Heading(0, 185, "The End", 32, 0.5);
+        NovaUI_Heading(0, 185, Say("play.end.the_end"), 32, 0.5);
         global.NovaUI.written = NovaWhole;
         var line = NovaUI_EaseOut(clamp((written - 80) / 40, 0, 1));
         if (line > 0) NovaUI_Line(-end_width * 0.62 * line, 215, end_width * 1.24 * line);
-        NovaUI_Text(0, 221, "Total time: " + Time_Str(global.Time_PlayingTotalEnd), 0.85, NovaQuiet, 0.5, NovaUI_Ease((written - 130) / 60));
+        NovaUI_Text(0, 221, Say("play.end.time", {time: Time_Str(global.Time_PlayingTotalEnd)}), 0.85, NovaQuiet, 0.5, NovaUI_Ease((written - 130) / 60));
     }
     NovaUI_End();
 
     var next = NovaUI_Move(global.NovaEnd.next, oAghanim_End.AllowExit && !oAghanim_End.Exiting, 20);
-    if (next > 0) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: "Continue"}], next);
+    if (next > 0) NovaPrompt_DrawRow(layout, [{binding: NovaConfirmBinding(), label: Say("play.end.go_on")}], next, false, true);
     if (next > 0) NovaTouch_SetAside(NovaTouch.Pad); // a finger goes on wherever it comes down, also where a thumb steers
     var dark = max(oAghanim_End.EndGraphicsFade, oAghanim_End.ExitFade);
     draw_set_color(c_black);

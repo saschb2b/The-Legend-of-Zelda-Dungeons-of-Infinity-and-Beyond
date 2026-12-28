@@ -16,6 +16,8 @@ struct Size {
 constexpr Size kDrawn[TouchControls::kControls] = {{72, 72},      {72, 72},      {72, 72},      {72, 72},      {104.4f, 52},
                                                    {104.4f, 52},  {105.39f, 52}, {88.75f, 52},  {112.27f, 52}, {197.84f, 197.84f}};
 constexpr float kPlace = 256 / 1.65f, kPadPlace = 256;
+// So much there is around one at rest and around the others. Beyond that lie the letters
+constexpr float kShadow = 5, kGlow = 15;
 
 // What each control stands for: gp_face2, gp_face1, gp_face3, gp_face4, gp_shoulderl, gp_shoulderr, gp_select, gp_start, gp_stickr.
 constexpr uint32_t kButtons[] = {1u << 1, 1u << 0, 1u << 2, 1u << 3, 1u << 4, 1u << 5, 1u << 8, 1u << 9, 1u << 11};
@@ -28,6 +30,8 @@ constexpr int kRing = 9, kKnob = 29, kLight = 31;  // of the stick. One place fu
 // open something, so they hear a little less far.
 constexpr float kReach = 0.4f, kReachOfWords = 1 / 3.0f;
 constexpr float kHold = 1.5f;    // units. So much nearer a finger that slides has to be to the next one
+// A thumb steers so far around a D-pad or a stick that somebody has moved, in parts of its size.
+constexpr float kAroundOwn = 0.75f;
 
 // The D-pad: its quiet middle, in parts of its size.
 constexpr float kQuiet = 0.09f;
@@ -55,6 +59,8 @@ constexpr float kRingBegins = 0.19f, kRingEnds = 0.6f;
 // Seconds. A button goes down at once and comes back slowly. One that was set aside waits before it comes back, because one message
 // often follows another, and so does one that has got faint, and one that grows again after a message.
 constexpr double kPress = 0.045, kRelease = 0.18, kFade = 0.15, kTurn = 0.05, kWait = 0.25;
+// The light around one that has something new.
+constexpr double kLights = 1.6;
 
 // How much a faint one loses of its opacity, at rest and while it is pressed.
 constexpr float kFaintAtRest = 0.7f, kFaintPressed = 0.55f;
@@ -69,6 +75,8 @@ constexpr float kHardlyAtRest = 0.1f, kHardlyPressed = 0.45f;
 // Seconds, too: into another layout. The D-pad and the ring follow the thumb and go home, the knob goes back to the middle: after this time they have made two
 // thirds of the way.
 constexpr double kMove = 0.16;
+// One that goes further than so many times its own width does not fly across the picture.
+constexpr float kFar = 1.5f;
 constexpr float kFollow = 0.04f, kGoHome = 0.07f, kKnobBack = 0.03f;
 
 float mix(float from, float to, float part) { return from + (to - from) * part; }
@@ -98,11 +106,15 @@ TouchControls::TouchControls() {
     rest();
 }
 
-void TouchControls::set_screen(const TouchScreen& screen) {
+bool TouchScreen::operator==(const TouchScreen& other) const {
     const auto all = [](const TouchScreen& one) {
         return std::tie(one.width, one.height, one.density, one.left, one.top, one.right, one.bottom, one.still);
     };
-    if (all(screen) == all(screen_)) return;
+    return all(*this) == all(other);
+}
+
+void TouchControls::set_screen(const TouchScreen& screen) {
+    if (screen == screen_) return;
     release_all();  // the buttons move away from under the fingers
     tap_ = {};
     screen_ = screen;
@@ -116,6 +128,33 @@ void TouchControls::choose(const Choice& choice) {
     if (choice.size != choice_.size && (use() != kPage || upright_)) keep_held();
     choice_ = choice;
     find_places();
+}
+
+void TouchControls::name(const Words& words) {
+    if (use() != kPage) keep_held();
+    words_ = words;
+    for (TouchWord& word : words_) {
+        if (word.width <= kWidest) continue;
+        word.size = kWidest / word.width;
+        word.width = kWidest;
+    }
+    find_places();
+}
+
+void TouchControls::use_shoulders(bool on) {
+    if (has_shoulders_ == on) return;
+    if (use() != kPage || upright_) keep_held();
+    has_shoulders_ = on;
+    find_places();
+}
+
+void TouchControls::put(bool upright, const TouchLayout& layout, bool at_once) {
+    if (layouts_[upright] == layout) return;
+    layouts_[upright] = layout;
+    if (upright != upright_) return;
+    if (use() != kPage || upright_) keep_held();
+    find_places();
+    is_carried_ |= at_once;
 }
 
 float TouchControls::size() const {
@@ -178,7 +217,7 @@ int TouchControls::find(float x, float y) const {
     if (is_again(x, y) && (use() == kShow || button == kControls || shape(static_cast<Control>(button)).away(x, y) > 0)) return kPad;
     const float away = shape(kPad).away(x, y);
     if (away <= 0) return kPad;
-    if (!is_free() || !is_corner(x, y)) return button;
+    if (!is_free(y) || !is_corner(x, y)) return button;
     return button == kControls || away < shape(static_cast<Control>(button)).away(x, y) ? kPad : button;
 }
 
@@ -217,15 +256,20 @@ int TouchControls::find_button(float x, float y, bool near, bool comes, int held
     return found;
 }
 
-// The part of the screen in which a thumb steers wherever it comes down: on the D-pad's side, below L and up to PAUSE, or half of an upright phone. Not beside a
-// thumb that already lies on the D-pad: that is a palm.
+// The part of the screen in which a thumb steers wherever it comes down: on the D-pad's side, below where L is on a page and up to where PAUSE is there, or half of an
+// upright phone.
+// If somebody has moved the D-pad it is as much around that. Not beside a thumb that already lies on it: that is a palm.
 bool TouchControls::is_corner(float x, float y) const {
     for (const Finger& finger : fingers_) {
         if (finger.control == kPad && !finger.is_beside && !finger.stays) return false;
     }
-    const Shape &pad = shape(kPad), &l = shape(kL);
-    const float end = upright_ ? static_cast<float>(screen_.width) / 2 : shape(kSelect).x;
-    return y >= l.y + l.height && x < std::max(end, pad.x + pad.width);
+    const Shape& pad = shape(kPad);
+    if (is_own_ && layouts_[upright_].places[kPad].is_own && pad.same(own_.shapes[kPad])) return pad.away(x, y) < kAroundOwn * pad.width;
+    const Shape &above = home_.shapes[is_swapped_ ? kR : kL], &word = usual_.shapes[is_swapped_ ? kStart : kSelect];
+    if (y < above.y + above.height) return false;
+    const float middle = static_cast<float>(screen_.width) / 2;
+    if (is_swapped_) return x > std::min(upright_ ? middle : word.x + word.width, pad.x);
+    return x < std::max(upright_ ? middle : word.x, pad.x + pad.width);
 }
 
 // A thumb comes that steers. Two of them can press two directions of the D-pad together, as long as both lie on it. Otherwise the last one counts.
@@ -339,6 +383,14 @@ void TouchControls::set_sign(Control control, const Shape& shape) {
     if (shown() && control < kPad) next_sign_ = {control, shape};
 }
 
+void TouchControls::set_thing(Control control, int surface) {
+    if (shown() && control <= kY) next_things_[control] = surface;
+}
+
+void TouchControls::light_up(Control control) {
+    if (shown() && control <= kY) lights_ |= 1u << control;
+}
+
 bool TouchControls::is_on_sign() const {
     return std::any_of(fingers_.begin(), fingers_.end(), [](const Finger& finger) { return finger.on_sign; });
 }
@@ -349,12 +401,16 @@ void TouchControls::begin_picture() {
     const Use before = use_;
     use_ = static_cast<Use>(std::max(0, std::exchange(next_use_, -1)));
     const bool goes_on = use_ == kPlay && before != kPlay;
+    turns_ = (use_ == kPage) != (before == kPage);
     const Places &was = places(before), &now = places();
     if (!std::equal(std::begin(was.shapes), std::end(was.shapes), now.shapes, [](const Shape& a, const Shape& b) { return a.same(b); })) keep_held();
+    if (use_ != kPage && !has_shoulders_) next_aside_ |= 1u << kL | 1u << kR;
     const uint32_t gone = next_aside_ & ~aside_, back = aside_ & ~next_aside_;
     aside_ = std::exchange(next_aside_, 0);
     faint_ = std::exchange(next_faint_, 0);
     sign_ = std::exchange(next_sign_, {});
+    std::copy(std::begin(next_things_), std::end(next_things_), things_);
+    std::fill(std::begin(next_things_), std::end(next_things_), -1);
     uint32_t away = is_aside(kPad) ? kDirections : 0;
     for (int control = 0; control < kPad; control++) away |= is_aside(control) ? kButtons[control] : 0;
     for (Finger& finger : fingers_) {
@@ -448,11 +504,13 @@ int TouchControls::present_place(Control control) const {
 
 void TouchControls::rest() {
     for (int i = 0; i < kControls; i++) {
-        const int place = resting_place(static_cast<Control>(i));
-        looks_[i] = {place, place, {1, 1, 0, 0}, {}, {}, false, false, {}, {}};
+        looks_[i] = {};
+        looks_[i].place = looks_[i].before = resting_place(static_cast<Control>(i));
+        looks_[i].change = {1, 1, 0, 0};
     }
-    aside_ = next_aside_ = faint_ = next_faint_ = 0;
+    aside_ = next_aside_ = faint_ = next_faint_ = lights_ = 0;
     sign_ = next_sign_ = {};
+    for (int* const things : {things_, next_things_}) std::fill(things, things + kY + 1, -1);
     drawn_ = false;
 }
 
@@ -480,6 +538,9 @@ TouchControls::Scene TouchControls::scene() const {
     Scene scene;
     scene.use = use();
     std::copy(std::begin(places().shapes), std::end(places().shapes), scene.shapes);
+    std::fill(std::begin(scene.there), std::end(scene.there), 1.0f);
+    std::copy(std::begin(places().letters), std::end(places().letters), scene.letters);
+    std::copy(std::begin(places().after), std::end(places().after), scene.after);
     const float usual = upright_ ? 0.78f : 0.48f, clear = use() == kPage ? 0.5f : std::clamp(choice_.clear, 0.0f, 1.0f);
     scene.resting = clear < 0.5f ? mix(kHardlyAtRest, usual, 2 * clear) : mix(usual, 1, 2 * clear - 1);
     scene.pressed = clear < 0.5f ? mix(kHardlyPressed, 1, 2 * clear) : 1;
@@ -497,13 +558,21 @@ void TouchControls::glide(double time) {
         const double wait = drawn_ && to_.use == kMessage && now.use == kPlay ? kWait : 0;
         from_ = shown_;
         to_ = now;
-        way_ = {0, 1, time + wait, screen_.still || !drawn_ ? 0 : kMove};
+        way_ = {0, 1, time + wait, screen_.still || !drawn_ || is_carried_ ? 0 : kMove};
     }
+    is_carried_ = false;
     to_.use = now.use;
     const float part = way_.at(time);
     for (int i = 0; i < kControls; i++) {
         const Shape &from = from_.shapes[i], &to = to_.shapes[i];
-        shown_.shapes[i] = {mix(from.x, to.x, part), mix(from.y, to.y, part), mix(from.width, to.width, part), mix(from.height, to.height, part), to.round};
+        const bool is_far = std::hypot(to.x + to.width / 2 - from.x - from.width / 2, to.y + to.height / 2 - from.y - from.height / 2) > kFar * to.width;
+        const float way = !is_far ? part : part < 0.5f ? 0.0f : 1.0f;
+        shown_.there[i] = !is_far ? mix(from_.there[i], 1, part) : part < 0.5f ? from_.there[i] * (1 - 2 * part) : 2 * part - 1;
+        shown_.shapes[i] = {mix(from.x, to.x, way), mix(from.y, to.y, way), mix(from.width, to.width, way), mix(from.height, to.height, way), to.round};
+        if (i < kSelect || i > kStatus) continue;
+        const int word = i - kSelect;
+        shown_.letters[word] = mix(from_.letters[word], to_.letters[word], way);
+        shown_.after[word] = mix(from_.after[word], to_.after[word], way);
     }
     shown_.resting = mix(from_.resting, to_.resting, part);
     shown_.pressed = mix(from_.pressed, to_.pressed, part);
@@ -531,20 +600,22 @@ void TouchControls::glide(double time) {
     }
 }
 
+TouchControls::Shape TouchControls::visible_part(Control control, const Shape& shape) const {
+    if (control != kPad || !choice_.stick) return shape;
+    const float wide = shape.width * kRingSize, beside = (shape.width - wide) / 2;
+    return {shape.x + beside, shape.y + beside, wide, wide, shape.round};
+}
+
 TouchControls::Shape TouchControls::seen(Control control) const {
-    Shape shape = drawn_ ? shown_.shapes[control] : this->shape(control);
-    if (control != kPad) return shape;
-    const float wide = shape.width * (choice_.stick ? kRingSize : 1);
-    shape.x += pad_.x + (shape.width - wide) / 2;
-    shape.y += pad_.y + (shape.height - wide) / 2;
-    shape.width = shape.height = wide;
+    Shape shape = visible_part(control, drawn_ ? shown_.shapes[control] : this->shape(control));
+    if (control == kPad) shape.x += pad_.x, shape.y += pad_.y;
     return shape;
 }
 
-// All of a place, the middle of which goes there. What is `drawn` units wide in it gets `wide` pixels.
+// All that is in a place, with the shadow or the light around it. Its middle goes there. What is `drawn` units wide in it gets `wide` pixels.
 void TouchControls::add_whole(int place, Point middle, float wide, float drawn, float side, float opacity) {
-    const float half = side / 2 * wide / drawn;
-    pieces_.push_back({place, middle.x - half, middle.y - half, 2 * half, 2 * half, opacity});
+    const float around = place < kPressed ? kShadow : kGlow, part = std::min(0.5f, (drawn / 2 + around) / side), half = part * side * wide / drawn;
+    pieces_.push_back({place, middle.x - half, middle.y - half, 2 * half, 2 * half, opacity, 0.5f - part, 0.5f - part, 0.5f + part, 0.5f + part});
 }
 
 // One control in one of its pictures. `size` is smaller than 1 for a pressed one.
@@ -560,27 +631,28 @@ void TouchControls::add(Control control, int place, float size, float opacity) {
 
     // The others change their proportions with the window, but their letters do not. So they are put together from parts.
     const Stamp stamp{pieces_, place, kPlace, middle_x, middle_y, opacity};
-    const float edge = kPlace / 2, high = size * shape.height / kDrawn[control].height;  // pixels for each unit
+    constexpr float kOutside = 20, edge = kPlace / 2, top = kDrawn[kL].height / 2 + kOutside;  // the shadow or the light is on so much of what is outside
+    const float high = size * shape.height / kDrawn[control].height;  // pixels for each unit
     const float right = size * shape.width / 2, end = kDrawn[control].width / 2;  // of the control, in the window and the picture
     if (control == kL || control == kR) {
         constexpr float kLetter = 20;
         const float letter = kLetter * std::min(high, 2 * right / kDrawn[control].height);
         const float outside = right + (edge - end) * (right - letter) / (end - kLetter);
-        stamp.put({-outside, -edge * high, -letter, edge * high}, {-edge, -edge, -kLetter, edge});
-        stamp.put({-letter, -edge * high, letter, edge * high}, {-kLetter, -edge, kLetter, edge});
-        stamp.put({letter, -edge * high, outside, edge * high}, {kLetter, -edge, edge, edge});
+        stamp.put({-outside, -top * high, -letter, top * high}, {-edge, -top, -kLetter, top});
+        stamp.put({-letter, -top * high, letter, top * high}, {-kLetter, -top, kLetter, top});
+        stamp.put({letter, -top * high, outside, top * high}, {kLetter, -top, edge, top});
         return;
     }
 
     // A button with a word has round ends, the row with its symbol and its word, and between them nothing but its colours. Its right
-    // end serves for both, because it has less on it. The word was drawn with letters of 14 units.
-    const Places& places = this->places();
+    // end serves for both, because it has less on it. The symbol was drawn for letters of 14 units.
     const int number = control - kSelect;
-    const float word = size * places.letters[number] / 14;  // pixels for each unit
-    constexpr float kOutside = 20, kRound = 24, kEdge = 5, kAfterWord = 15, kRow = 14;
-    const float row = kRow * word, drawn_row = row / high, top = 26 + kOutside;
+    const TouchWord& word = words_[static_cast<size_t>(number)];
+    const float letters = size * shown_.letters[number], symbol = letters / 14;  // the second one is pixels for each unit
+    constexpr float kRound = 24, kEdge = 5, kSymbol = 8.7f, kAfterSymbol = 42.3f, kAfterWord = 15, kRow = 14;
+    const float row = kRow * symbol, drawn_row = row / high;
     const float outside = right + kOutside * high, corner = right - kRound * high, rim = right - kEdge * high;
-    const float plain = 39.5f - end;  // between symbol and word
+    const float plain = 39.5f - end;  // beside the symbol
     for (const float half : {-1.0f, 1.0f}) {
         const float y1 = half < 0 ? -top * high : row, y2 = half < 0 ? -row : top * high;
         const float v1 = half < 0 ? -top : drawn_row, v2 = half < 0 ? -drawn_row : top;
@@ -588,13 +660,30 @@ void TouchControls::add(Control control, int place, float size, float opacity) {
         stamp.put({-corner, y1, corner, y2}, {plain, v1, plain, v2});
         stamp.put({corner, y1, outside, y2}, {end - kRound, v1, end + kOutside, v2});
     }
-    const float word_end = end - kAfterWord, word_begin = (control == kStatus && places.plain_status ? 42.3f : 8.7f) - end;
-    const float word_right = right - size * places.after[number], word_left = word_right - (word_end - word_begin) * word;
+    const bool has_symbol = control != kStatus || !places().plain_status;
+    const float word_right = right - size * shown_.after[number], word_left = word_right - word.width * letters;
+    const float symbol_left = has_symbol ? word_left - (kAfterSymbol - kSymbol) * symbol : word_left;
     stamp.put({-outside, -row, -rim, row}, {end + kOutside, -drawn_row, end - kEdge, drawn_row});
-    stamp.put({-rim, -row, word_left, row}, {end - kEdge, -drawn_row, std::max(-word_begin, word_end), drawn_row});
-    stamp.put({word_left, -row, word_right, row}, {word_begin, -kRow, word_end, kRow});
-    stamp.put({word_right, -row, rim, row}, {word_end, -drawn_row, end - kEdge, drawn_row});
+    stamp.put({-rim, -row, symbol_left, row}, {end - kEdge, -drawn_row, end - (has_symbol ? kSymbol : kAfterWord), drawn_row});
+    if (has_symbol) stamp.put({symbol_left, -row, word_left, row}, {kSymbol - end, -kRow, kAfterSymbol - end, kRow});
+    stamp.put({word_left, -row, word_right, row}, {plain, -drawn_row, plain, drawn_row});
+    stamp.put({word_right, -row, rim, row}, {end - kAfterWord, -drawn_row, end - kEdge, drawn_row});
     stamp.put({rim, -row, outside, row}, {end - kEdge, -drawn_row, end + kOutside, drawn_row});
+    add_word(word, {middle_x + word_left, middle_y}, letters, opacity);
+}
+
+// It begins at `from`, which is as high as the middle of its capitals, with letters of this size.
+void TouchControls::add_word(const TouchWord& word, Point from, float size, float opacity) {
+    constexpr float kSide = 256, kCapitals = 0.714f;  // a place of the picture, in its pixels, and how high capitals are, in sizes of letters
+    size *= word.size;
+    const float pixel = size / TouchLetters::kSize, wide = TouchLetters::kWidth * pixel, high = TouchLetters::kHeight * pixel;
+    const float top = from.y + kCapitals / 2 * size - TouchLetters::kLine * pixel;
+    for (const TouchWord::Letter& letter : word.letters) {
+        const int x = letter.cell % TouchLetters::kInRow * TouchLetters::kWidth, y = TouchLetters::kRows[letter.cell / TouchLetters::kInRow];
+        const float u = static_cast<float>(x % 256) / kSide, v = static_cast<float>(y) / kSide;
+        pieces_.push_back({x / 256, from.x + letter.middle * size - wide / 2, top, wide, high, opacity, u, v, u + TouchLetters::kWidth / kSide,
+                           v + TouchLetters::kHeight / kSide, true});
+    }
 }
 
 // The knob, and the light for the direction in which it goes. That is on the ring until the knob comes, which pushes it along, because nobody sees what is
@@ -607,8 +696,9 @@ void TouchControls::add_knob(float held, float opacity) {
     if (right != 0 || down != 0) {
         const float slant = std::hypot(right, down), along = (knob_.x * right + knob_.y * down) / slant, edge = kLightHalf * pad.width;
         const float far = std::max(kRingSize / 2 * pad.width, along + kLightAhead * pad.width) / slant;
-        const float width = static_cast<float>(screen_.width), height = static_cast<float>(screen_.height);
-        const Point light = {std::clamp(ring.x + right * far, edge, width - edge), std::clamp(ring.y + down * far, edge, height - edge)};
+        // A window may be a single pixel for a moment. Where the light has no room, it lies at the left or the upper edge.
+        const auto inside = [edge](float at, int size) { return std::max(std::min(at, static_cast<float>(size) - edge), edge); };
+        const Point light = {inside(ring.x + right * far, screen_.width), inside(ring.y + down * far, screen_.height)};
         add_whole(kLight, light, kLightSize * pad.width, kLightDrawn, kPadPlace, opacity);
     }
     if (held < 1) add_whole(kKnob, middle, kKnobSize * pad.width, kKnobDrawn, kPadPlace, opacity * (1 - held) / (1 - opacity * held));
@@ -617,6 +707,7 @@ void TouchControls::add_knob(float held, float opacity) {
 
 const std::vector<TouchControls::Piece>& TouchControls::pieces(double time, bool is_new) {
     pieces_.clear();
+    discs_.clear();
     if (!shown()) return pieces_;
     if (is_new) {
         is_told_ |= next_use_ >= 0 || next_aside_;
@@ -636,7 +727,7 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time, bool
         Look& look = looks_[i];
         if (is_aside(i) != look.aside) {
             look.aside = is_aside(i);
-            go(look.away, kEaseOut, look.aside ? 1.0f : 0.0f, kFade, look.aside ? 0 : kWait);
+            go(look.away, kEaseOut, look.aside ? 1.0f : 0.0f, kFade, look.aside || turns_ ? 0 : kWait);
         }
         if (is_faint(i) != look.faint) {
             look.faint = is_faint(i);
@@ -655,17 +746,29 @@ const std::vector<TouchControls::Piece>& TouchControls::pieces(double time, bool
             look.place = place;
         }
 
-        const float there = 1 - look.away.at(time);
+        const bool has_thing = i <= kY && things_[i] >= 0;
+        if (has_thing) look.thing = things_[i];
+        if (has_thing != std::exchange(look.has_thing, has_thing)) go(look.picture, kEaseOut, has_thing ? 1.0f : 0.0f, kFade);
+        if (lights_ >> i & 1) look.light = {0, 1, time + kWait, kLights};
+
+        const float there = (1 - look.away.at(time)) * shown_.there[i];
         if (there <= 0) continue;
         const float clear = look.clear.at(time), held = look.opacity.at(time);
         const float opacity = there * mix(shown_.resting * (1 - kFaintAtRest * clear), shown_.pressed * (1 - kFaintPressed * clear), held);
         const float smaller = screen_.still ? 0 : control == kPad ? 0.02f : 0.06f, size = 1 - smaller * look.size.at(time, kSpring);
-        // Both pictures together are as opaque as one.
-        const float change = look.change.at(time);
-        if (change < 1) add(control, look.before, size, opacity * (1 - change) / (1 - opacity * change));
-        add(control, look.place, size, opacity * change);
-        if (control == kPad && choice_.stick) add_knob(held, opacity);
+        const float picture = look.picture.at(time);
+        if (picture > 0) {
+            const Shape& shape = shown_.shapes[i];
+            discs_.push_back({control, look.thing, shape.x + shape.width / 2, shape.y + shape.height / 2, size * shape.width / 2, opacity * picture, held, look.light.at(time, kEven)});
+            if (picture >= 1) continue;
+        }
+        // Two pictures together are as opaque as one.
+        const float below = opacity * (1 - picture) / (1 - opacity * picture), change = look.change.at(time);
+        if (change < 1) add(control, look.before, size, below * (1 - change) / (1 - below * change));
+        add(control, look.place, size, below * change);
+        if (control == kPad && choice_.stick) add_knob(held, below);
     }
+    lights_ = 0;
     drawn_ = true;
     return pieces_;
 }

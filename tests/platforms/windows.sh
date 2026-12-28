@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends wine wine64 xvf
 END
 fi
 exec docker run --rm --cpus 3 --memory 4g -u "$(id -u):$(id -g)" -v "$out:/out" ${SAVES:+-v "$(realpath "$SAVES"):/saves:ro"} \
-    -e HOME=/tmp/home -e SIZE="${4:-1280x720}" -e WINEDEBUG=-all -e DO_NOT_TRACK=1 "$IMAGE" nice bash -ec '
+    -e HOME=/tmp/home -e SIZE="${4:-1280x720}" -e WINEDEBUG=-all -e DO_NOT_TRACK=1 -e BEYOND_AS_PLAYER=1 "$IMAGE" nice bash -ec '
 mkdir "$HOME"
 program=$(find "/out/My games" -name "*.exe")
 cd "$(dirname "$program")"
@@ -33,6 +33,14 @@ data="$home/AppData/Roaming/Dungeons of Infinity and Beyond"
 [ ! -d savedata ] || data=.
 if [ -d /saves ]; then mkdir "$data"; cp -r /saves "$data/savedata"; fi
 echo "version $(play --version)"
+play --online || true
+# An update inside of the game only brings the program. What else is in the package it has to put beside itself, byte for byte
+mkdir "$HOME/alone"
+cp "$program" "$HOME/alone/game.exe"
+wine "$HOME/alone/game.exe" --version > /dev/null
+find . -name "*.dll" -o -path "./licenses/*" -type f | sort | while read -r file; do
+  cmp "$file" "$HOME/alone/$file" && echo "the program brings $file" || echo "BAD  the program alone has no $file"
+done
 play &
 for ((second = 0; second < 300; second++)); do
   [ ! -f "$data/zeldadoi.port" ] || break
@@ -42,6 +50,8 @@ echo "the original was there after $second seconds"
 sleep 15
 wineserver -k
 cp "$data/log.txt" /out/log-first.txt
+# Where a processor draws, the game chooses Low by itself, but not when it is hidden
+[ -d /saves ] || printf "[Display]\r\nHD2D=\"1\"\r\nHD2DQuality=\"1\"\r\n" > "$data/savedata/options.ini"
 play --time --hidden --steps 1000 --input 300:1:306,420:1:426,540:1:546,660:1:666 --shots 60,290,500,999 --shots-to Z:/out || echo "exit $?"
 cp "$data/log.txt" /out
 ls -l . "$data" "$data/savedata"

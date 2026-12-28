@@ -13,21 +13,21 @@ uniform sampler2D gm_BaseTexture;
 uniform sampler2D Soft;
 uniform sampler2D Wide;
 uniform vec2 Step;
-float shape(vec2 at) { return smoothstep(0.4, 0.6, texture2D(gm_BaseTexture, at).a); }
 void main() {
-    float soft = texture2D(Soft, place).a, below = 1.0;
+    float soft = texture2D(Soft, place).a, wide = texture2D(Wide, place).a, below = 1.0;
     vec4 drawn = texture2D(gm_BaseTexture, place);
     if (drawn.g > 0.5) {
-        gl_FragColor = vec4(drawn.r, soft, 0.0, texture2D(Wide, place).a);
+        gl_FragColor = vec4(drawn.r, soft, 0.0, wide);
         return;
     }
-    // Further from the shore there is no bank.
+    // Further from the shore there is no bank. Every pixel of the shape is either wet or dry, so one read between two of them, nearer to the first, tells of both.
     if (soft > 0.01 && soft < 0.99) {
-        for (int i = 7; i > 0; i--) {
-            if (shape(place - Step * float(i)) < 0.5) below = (float(i) - 0.5) / 8.0;
+        for (int i = 3; i >= 0; i--) {
+            float first = float(i) * 2.0, both = texture2D(gm_BaseTexture, place - Step * min(first + 1.3333, 7.0)).a;
+            if (both < 0.83) below = (first + (both < 0.5 ? 0.5 : 1.5)) / 8.0;
         }
     }
-    gl_FragColor = vec4(shape(place), soft, below, texture2D(Wide, place).a);
+    gl_FragColor = vec4(smoothstep(0.4, 0.6, drawn.a), soft, below, wide);
 }
 )";
 constexpr const char* kShoreSoftFragment = R"(
@@ -104,11 +104,16 @@ uniform vec3 EyeAt;
 #endif
 uniform float Lava;         // so far beside that of this floor the shape of the lava below it lies on the canvas. 0 if there is none
 // The rock around it is red for two tiles, as the game has painted it, and less so further up. The softest edge of its shape says how near it is.
-vec3 from_lava(vec3 at) {
+// The rock of its pit has some of it wherever it lies lower than the floor, also at its far edge (rock_of_pit).
+vec3 from_lava(vec3 at, float in_pit) {
     if (Lava <= 0.0) return vec3(0.0);
     float near = texture2D(Water, OnWater.xy + vec2(Lava, 0.0) + at.xy * OnWater.zw).a;
-    return vec3(2.8, 0.26, 0.09) * (smoothstep(0.0, 0.42, near) * clamp(0.72 - at.z / 64.0, 0.3, 1.0));
+    return vec3(2.8, 0.26, 0.09) * (max(smoothstep(0.0, 0.32, near), 0.55 * in_pit) * clamp(0.72 - at.z / 64.0, 0.3, 1.0));
 }
+// So much of all its light is left on rock that has such a glow: it is deep red there as in the drawing, and darker further up. In the light of every other fire
+// it would be as pale as the skin of a peach.
+float low_in_pit(float z) { return clamp((-20.5 - z) / 7.0, 0.0, 1.0); }
+vec3 burnt_rock(vec3 glow, float z) { return mix(vec3(1.0), mix(vec3(0.60, 0.28, 0.26), vec3(0.82, 0.36, 0.32), low_in_pit(z)), min(glow.r * 0.6, 1.0)); }
 )";
 
 // Small waves lie across the picture. A light that they mirror falls apart into short strokes, one below the other. Gives how much of one
@@ -123,6 +128,17 @@ vec2 strokes(vec2 on, vec2 flow, float time) {
 // The surface of water, which water.h knows the shape of, and its bed below it: the floor of the room, or sand and stones. It lies lower than the floor, so below
 // the shore in the north one sees the bank. The light quality has waves of one size and one net of light, and nothing of it is read twice. The smallest has no
 // pictures of beds and nets, and takes its net from the cells of the noise.
+constexpr const char* kNetBelow = R"(
+#ifndef SMALL
+// The net of light on a bed (bed_pictures.h). Of its loop each of twelve places has three pictures and the next one.
+float net_below(vec2 at, float time) {
+    float turn = fract(time / 288.0) * 12.0, place = floor(turn);
+    at = fract(at) * 127.0 + 0.5 + 128.0 * vec2(mod(place, 2.0), floor(mod(place, 4.0) * 0.5));
+    vec4 four = texture2D(Grain, vec2((at.x + 256.0 * floor(place * 0.25)) / 2048.0 + 0.625, at.y / 256.0));
+    return dot(four, max(1.0 - abs((turn - place) * 3.0 - vec4(0.0, 1.0, 2.0, 3.0)), 0.0)) * 4.0;
+}
+#endif
+)";
 constexpr const char* kPour = R"(
 uniform vec4 Takes[2];      // so much of red, green and blue light loses in every pixel of it, and how deep it is: at its edge, and far from there
 uniform vec4 Ground;        // the colour of what lies on its bed, and which of the fine structures that is. 0: the floor of the room goes on below it
@@ -137,12 +153,14 @@ float bank = 0.0;           // how much one sees of the wall between its surface
 float brim = 0.0, side = 0.0;  // of the edge of the step in it, and of its side
 float foam = 0.0;
 vec2 bent = vec2(0.0);      // so far from there the eye meets its bed
+vec2 calm = vec2(0.0);      // and the light of a window. The waves break that less, or nobody would know its panes again.
 vec4 broad = vec4(0.5);
 // Liquid without a frame lies in a flat hollow of the floor (free_pools.h), and its edge is where that looks out of it. First it is a film on wet stone, and with
 // its depth its colour comes, and then the net of light.
 float lies = 0.0;              // whether it does
 float hollow = -1.0;           // how deep it is, in pixels. Below 0 the floor is so much higher
 float body = 1.0;              // how much of its colour one sees
+float thin = 1.0;              // how wide the line of its edge is. The eye of the game never comes so close, but for one behind the player it has to be narrower.
 // How much ice there is: a narrow rim, which is wider in corners. Its edge is torn, and does not move with the waves.
 float ice_at(vec4 shore, float down) {
     if (Ice < 0.5 || shore.g > 0.99) return 0.0;
@@ -177,15 +195,6 @@ vec2 waves(vec2 on, float time) {
                 cos(on.x * -0.13 + on.y * 0.31 + time * 0.052) + 0.7 * cos(on.x * 0.33 + on.y * 0.53 - time * 0.038));
 }
 #endif
-#ifndef SMALL
-// The net of light on a bed (bed_pictures.h). Of its loop each of twelve places has three pictures and the next one.
-float net_below(vec2 at, float time) {
-    float turn = fract(time / 288.0) * 12.0, place = floor(turn);
-    at = fract(at) * 127.0 + 0.5 + 128.0 * vec2(mod(place, 2.0), floor(mod(place, 4.0) * 0.5));
-    vec4 four = texture2D(Grain, vec2((at.x + 256.0 * floor(place * 0.25)) / 2048.0 + 0.625, at.y / 256.0));
-    return dot(four, max(1.0 - abs((turn - place) * 3.0 - vec4(0.0, 1.0, 2.0, 3.0)), 0.0)) * 4.0;
-}
-#endif
 // The waves of the surface, and where on the bed one looks through them. Below a room's own floor goes on: along the shore a hand below the surface, and
 // after half a tile there is a step down. Gives how far from here to read its picture.
 vec2 look_into(vec4 shore) {
@@ -212,25 +221,34 @@ vec2 look_into(vec4 shore) {
 #endif
     if (lies > 0.5) {
         depth = clamp(hollow * 0.25, 0.0, 1.0);
-        body = 1.0 - exp(Ground.a < 0.0 ? -2.4 * max(hollow, 0.0) : -0.62 * (max(hollow, 0.0) + 0.75 * smoothstep(0.0, 0.5, hollow)));
+        body = 1.0 - exp(Ground.a < 0.0 ? -2.4 * max(hollow, 0.0) : -0.60 * (max(hollow, 0.0) + 0.12 * smoothstep(0.0, 0.25, hollow)));
         surface = 1.0;
         if (Ground.a < 0.0) {
-            // Thick, so it moves slowly, and one sees nothing below it.
+            // Thick, so it moves slowly, and one sees nothing below it. It is darker far from its edge.
+            depth = smoothstep(0.62, 1.0, shore.a);
 #ifdef FULL
             lean = (noise(world.xy / vec2(290.0, 230.0) + vec2(time * 0.00016, time * -0.00011)).rg - 0.5) * 0.55 + ringed * 0.6;
             fold = lean.y;
 #endif
             return vec2(0.0);
         }
+#ifdef FULL
+        // As still as a puddle
+        lean = waves(world.xy, time) * (0.020 + 0.030 * body) + ringed * 0.6;
+#else
         lean *= 0.25 + 0.75 * body;
+        // Where it ends its skin bends up and draws a thin line, which is faint around a lump of the floor and in the smallest puddles.
+        rim = (1.0 - smoothstep(0.04 * thin, 0.24 * thin, hollow)) * smoothstep(0.10, 0.40, shore.a) * (1.0 - 0.55 * smoothstep(0.66, 0.92, shore.a)) * (0.25 + 0.75 * smoothstep(0.38, 0.62, broad.g));
+#endif
         fold = lean.y;
-        return bent = (lean * 1.6 - tilt) * (0.5 * max(hollow, 0.0));
+        calm = (lean * 0.8 - tilt) * (0.9 * max(hollow, 0.0));
+        return bent = (lean * 4.0 - tilt) * (0.9 * max(hollow, 0.0));
     }
     if (Ground.a > 0.0) {
         bank = 1.0 - smoothstep(4.6, 5.4, down);
         depth = smoothstep(0.57, 0.86, shore.a + (broad.g - 0.5) * 0.22);
         float deep = mix(Takes[0].a, Takes[1].a, depth);
-        bent = lean * (0.45 * deep) - tilt * deep;
+        calm = bent = lean * (0.45 * deep) - tilt * deep;
         surface = 1.0 - bank;
         return mix(lean * 2.0, vec2(0.0, -down - 0.6), bank);
     }
@@ -248,19 +266,20 @@ vec2 look_into(vec4 shore) {
 #ifndef SMALL
     brim = here * (1.0 - here) * 4.0;
 #endif
-    bent = mix(lean * 1.2 - tilt * Takes[0].a, low, here);
+    calm = bent = mix(lean * 1.2 - tilt * Takes[0].a, low, here);
     return mix(bent, vec2(0.0, -down - 0.6), bank);
 }
 // Through what lies free one looks at the floor, `below`.
-const float kDamp = 0.70;
+const float kDamp = 0.55;
 vec3 spread(vec3 below) {
     if (Ground.a < 0.0) {
         lines = 0.0;
 #ifdef FULL
-        vec3 own = mix(vec3(0.50, 0.022, 0.035), vec3(0.33, 0.008, 0.022), smoothstep(0.0, 0.5, depth));
+        vec3 own = mix(vec3(0.47, 0.018, 0.031), vec3(0.25, 0.005, 0.016), depth);
 #else
-        // No gloss lies on it, and without that one would see the corners of the game's tiles in its middle if it were as dark.
-        vec3 own = mix(vec3(0.45, 0.018, 0.032), vec3(0.37, 0.011, 0.025), smoothstep(0.0, 0.9, depth));
+        // No gloss lies on it, so it is not as dark in its middle, and its round edge has a light line.
+        vec3 own = mix(vec3(0.44, 0.017, 0.030), vec3(0.30, 0.008, 0.019), depth);
+        own += vec3(0.30, 0.09, 0.09) * (smoothstep(0.12, 0.30, hollow) * (1.0 - smoothstep(0.30, 0.62, hollow)) * (0.3 + 0.7 * smoothstep(0.35, 0.65, broad.r)));
 #endif
         return mix(below * vec3(0.80, 0.26, 0.24), own, body);
     }
@@ -271,8 +290,14 @@ vec3 spread(vec3 below) {
 #else
     vec3 left = exp(Takes[1].rgb * (-2.25 * Takes[1].a * body));
 #endif
-    lines *= Lit.x * smoothstep(0.15, 1.6, hollow) * (lines < 0.0 ? 0.62 : 1.0);
-    return below * left * mix(1.0, Lit.w / kDamp, body * body * body) + Shallow.rgb * ((1.0 - left.r) * Lit.z * smoothstep(0.20, 0.95, body));
+    // The net is there in some places, and never all over it like a pattern.
+    lines *= Lit.x * smoothstep(0.15, 1.6, hollow) * (lines < 0.0 ? 0.62 : 1.0) * (0.05 + 0.60 * smoothstep(0.45, 0.66, broad.r));
+    vec3 sea = below * left * mix(0.78 / kDamp, 2.2, body) + Shallow.rgb * ((1.0 - left.r) * Lit.z * smoothstep(0.0, 0.9, body));
+#ifndef FULL
+    // Its skin shows how light it is in the room, but not where it is shallow: there it is no lighter than the floor beside it.
+    sea = sea * 0.90 + vec3(0.13, 0.15, 0.20) * (0.75 * smoothstep(0.15, 0.80, body) * mix(0.3, 1.0, Wet.w));
+#endif
+    return sea;
 }
 // One looks through it at its bed, on which the light draws that net through the waves. On its way down and up again light loses first its red and then its green,
 // so what lies deep is blue, and no colour has to be painted over it.
@@ -285,6 +310,12 @@ vec3 pour(vec4 shore, vec3 below) {
 #elif defined(SMALL)
     // Where two cells of the noise meet there is light, in some places more than in others. Those of a river are as small as its scales in the game.
     bool runs_by = Ground.a > 0.0 && Ground.a < 1.5;
+    if (lies > 0.5) {
+        // It is calm: small round meshes that rock a little, and no line goes all the way around one.
+        vec4 mesh = noise((on_net + broad.rg * 3.0) / vec2(66.0, 50.0) + vec2(time * -0.0003, time * 0.0002));
+        lines = 0.95 * mesh.b * (0.4 + 0.6 * mesh.b) * (0.2 + 0.8 * smoothstep(0.10, 0.62, abs(2.0 * fract(dot(mesh.rg, vec2(2.5, 1.5)) + time * 0.003) - 1.0))) - 0.42;
+        return spread(below);
+    }
     float cell = noise((on_net + (broad.rg - 0.5) * 16.0) / (runs_by ? vec2(60.0, 47.0) : vec2(112.0, 88.0) * Lit.y) + vec2(time * -0.0007, time * 0.0005)).b;
     cell *= cell;
     lines = cell * cell * (0.68 + 2.0 * broad.g) - 0.42;
@@ -332,6 +363,10 @@ vec3 pour(vec4 shore, vec3 below) {
             float ahead = texture2D(Water, OnWater.xy + (world.xy + Stream.xy / runs * 6.0) * OnWater.zw).g;
             float dams = smoothstep(0.02, 0.22, shore.g - ahead) * smoothstep(0.50, 0.56, shore.g) * (1.0 - smoothstep(0.70, 0.90, shore.g));
             float lace = noise((on_net + lean * 6.0) / vec2(52.0, 44.0)).b;
+#ifdef AROUND
+            // An eye behind him is close to it, and sees how fine it is.
+            lace = mix(lace, noise((on_net + lean * 3.0) / vec2(19.0, 16.0)).b, 0.55);
+#endif
             foam = min(Stream.w * 1.25 * max(dams, along) * smoothstep(0.40, 0.72, lace + 0.30 * dams), 1.0);
 #else
             foam = min(Stream.w * 1.25 * along * smoothstep(-0.2, 0.8, lines), 1.0);
@@ -399,11 +434,14 @@ float seen_there() {
 }
 #ifdef FULL
 // Lays it on the floor. Where its surface bends up to the stone, or down to it if it is thick, it catches the light of what stands on that side.
-void lay_free(float level, inout float water, inout float seen, inout vec3 colour, inout vec2 slope, inout float gloss, inout float sharpness) {
+void lay_free(float level, float sunk, inout float water, inout float seen, inout vec3 colour, inout vec2 slope, inout float gloss, inout float sharpness) {
     float uneven = noise(world.xy / 70.0).g - 0.5, thick = step(Ground.a, -0.5), damp = lay_damp(level, uneven, colour);
     gloss += mix(0.10 - 0.15 * gloss, -0.7 * gloss, thick) * damp;
     sharpness = mix(sharpness, 0.80, damp * (1.0 - thick));
+    slope *= 1.0 - 0.55 * damp;
     if (water <= 0.01) return;
+    // It is deeper in joints and between scales.
+    if (thick < 0.5) body = 1.0 - (1.0 - body) * exp(-0.9 * sunk * smoothstep(0.1, 0.8, hollow));
     // Below it one sees the floor by the shade of its stones: the light comes from the back.
     vec3 sea = pour(vec4(0.0), colour * (1.0 - clamp(dot(slope, vec2(0.5, 0.9)), -0.4, 0.4) * (1.0 - 0.45 * body)));
     // Floors are darker than it in the game's picture, and a film is as light as the floor below it.
@@ -412,10 +450,10 @@ void lay_free(float level, inout float water, inout float seen, inout vec3 colou
     slope = mix(slope, lean, water * mix(0.35 + 0.65 * body, 1.0, thick));
     // The scales that the game draws on blood are broad here, and slow, and only a little lighter.
     float scales = thick * smoothstep(0.30, 0.95, noise((world.xy + lean * 40.0) / vec2(190.0, 150.0) + Wet.z * vec2(0.0002, 0.00013)).b);
-    colour *= 1.0 + 0.24 * scales * water;
-    gloss = mix(gloss, thick * (0.55 + 0.25 * scales), water);
+    colour *= 1.0 + 0.20 * scales * water;
+    gloss = mix(gloss, thick * (0.70 + 0.25 * scales), water);
     sharpness = mix(sharpness, mix(0.80, 0.94, thick), water);
-    float band = water * (1.0 - smoothstep(0.10, mix(0.42, 0.75, thick), hollow));
+    float band = water * (1.0 - smoothstep(0.10 * thin, mix(0.42 * thin, 0.75, thick), hollow));
     if (band <= 0.01) return;
     vec2 falls = vec2(texture2D(Water, OnWater.xy + (world.xy + vec2(0.7, 0.0)) * OnWater.zw).r, texture2D(Water, OnWater.xy + (world.xy + vec2(0.0, 0.7)) * OnWater.zw).r) -
         texture2D(Water, OnWater.xy + world.xy * OnWater.zw).r;
@@ -423,7 +461,7 @@ void lay_free(float level, inout float water, inout float seen, inout vec3 colou
     band *= mix(smoothstep(-0.10, 0.12, uneven), 1.0, thick);
     slope += falls * (band * mix(0.40, -0.85, thick));
     rim = thick > 0.5 ? smoothstep(0.02, 0.15, hollow) * (1.0 - smoothstep(0.18, 0.40, hollow)) * smoothstep(0.1, 1.0, dot(falls, vec2(0.6, 0.8))) * 1.2 :
-        band * (0.10 + 0.90 * smoothstep(0.0, 0.9, dot(falls, vec2(0.6, 0.8)))) * 0.55;
+        water * (1.0 - smoothstep(0.10 * thin, 0.22 * thin, hollow)) * (0.35 + 0.65 * smoothstep(0.0, 0.9, dot(falls, vec2(0.6, 0.8)))) * mix(0.40, 1.0, smoothstep(-0.12, 0.10, uneven));
     gloss = mix(gloss, 0.75, band);
 }
 #endif
@@ -485,20 +523,28 @@ vec4 flames_in(vec3 at) {
             vec2 off = vec2(across + lean.x * 26.0 + (LampColour[i].a > 2.5 ? side * 4.7 : 0.0) + (own.z - 0.5) * mix(2.0, 8.0, gone) + sin(turn * 0.7) * mix(0.4, 1.3, gone), (on - piece - 0.5 + (own.w - 0.5) * 0.36) * apart);
             off.y += off.x * off.x * 0.06 * (own.x - 0.35);
             off /= vec2(mix(4.4, 1.8, gone) * (0.40 + own.y * own.w + 0.35 * own.x), mix(1.35, 0.95, gone));
-            float far = dot(off, off), much = (1.0 - smoothstep(0.0, 1.0, far)) * (0.62 + 0.38 * sin(turn)) * exp(-0.026 * max(down, 0.0)) * smoothstep(-20.0, -4.0, down);
-            sum += vec4(LampColour[i].rgb / LampColour[i].r + vec3(0.0, 0.10, 0.08) * (1.0 - far), 1.0) * (0.75 * much * burns * min(LampColour[i].r / burns, 1.0) * min(body, depth * 2.0));
+            float far = dot(off, off), much = (1.0 - smoothstep(0.0, 1.0, far)) * (0.62 + 0.38 * sin(turn)) * exp((lies > 0.5 ? -0.017 : -0.026) * max(down, 0.0)) * smoothstep(-20.0, -4.0, down);
+            sum += vec4(LampColour[i].rgb / LampColour[i].r + vec3(0.0, 0.10, 0.08) * (1.0 - far), 1.0) * (0.75 * much * burns * min(LampColour[i].r / burns, 1.0) * (lies > 0.5 ? smoothstep(0.05, 0.5, hollow) : min(body, depth * 2.0)));
         }
     }
     return sum;
 }
 // The windows of a room in it, where still water would show them. As the net on the bed the waves break them.
+uniform vec3 SeenFoot, SeenTop;  // what one sees through them, at their foot and at their top (Look::put_sunlight)
 vec3 glazed(vec2 at) {
     vec3 all = stained(at);
     return all * (1.0 - 0.6 * smoothstep(1.02, 1.12, all.b));
 }
+// A window of small panes in two colours would lie in it as a ribbon, because nothing else of that wall is seen there. So it is one soft gleam, which the ripples make thinner in
+// some places and push a little aside.
+float gleam_in(vec2 place, vec2 at) {
+    vec4 ripples = noise(at / vec2(210.0, 62.0) + Wet.z * vec2(0.00016, -0.00012));
+    return past_edge(cut_of(vec2(place.x + (ripples.g - 0.5) * 16.0, place.y)), 5.0) * mix(0.3, 1.0, smoothstep(0.30, 0.65, ripples.r));
+}
 vec3 panes_in(vec3 at, vec2 slope) {
     vec3 all = vec3(0.0);
     float up = EyeAt.z - at.z;
+    slope *= 1.0 + 1.5 * lies;
     for (int i = 0; i < 6; i++) {
         if (float(i) >= Pane.w) break;
         vec2 window = PaneAt[i].xy - SunFall.xy * PaneAt[i].z, eye = EyeAt.xy - window, along = normalize(eye);
@@ -506,9 +552,11 @@ vec3 panes_in(vec3 at, vec2 slope) {
         vec2 way = at.xy - window - eye * (high / sum);
         float down = dot(way, along) * sum * sum / (length(eye) * up), aside = dot(way, vec2(along.y, -along.x)) * sum / up;
         vec2 place = vec2(aside + slope.x * 12.0, (slope.y * 20.0 - down) * 0.62);
-        all += glazed(place) * passes(place, 0.7);
+        vec3 seen = mix(SeenTop, SeenFoot, clamp(0.5 + 0.5 * place.y / Pane.z, 0.0, 1.0));
+        asked = float(i);
+        all += seen * (Others.a > 0.0 ? mix(vec3(1.0), Others.rgb, Others.a) * (0.5 * gleam_in(place, at.xy)) : glazed(place) * passes(place, 0.7 + 0.9 * lies));
     }
-    return all * Sun;
+    return all;
 }
 // A ring is light on the side that shows the sky or a lamp, and dark on the other.
 vec3 with_rings(vec3 lit, float water) {
@@ -528,24 +576,41 @@ vec3 on_water(vec3 lit, float water, float seen, vec3 sun, inout vec3 shines) {
         shines += min(mirrored.rgb * (0.40 * water * own), 0.6);  // The sparks themselves are brighter.
         // In the evening all that stands beside it is as dark in it as it is there.
         lit = lit * (1.0 - 0.40 * mirrored.a * water) + mirrored.rgb * min(Ambient + Key, 1.0) * (0.40 * water * (1.0 - own));
+        lit += sky_on_water(lean, fold, time) * (water * (1.0 - 0.9 * mirrored.a) * (1.0 - foam));
         lit = mix(lit, vec3(0.86, 0.90, 0.88) * min(dull, 1.1), foam * water);
         return with_rings(lit, water) + glints(sun, time) * water;
     }
     // Under a lamp the net does not get as light as who stands in it.
     lit /= 1.0 + 0.9 * max(dot(lit, vec3(0.30, 0.59, 0.11)) - 0.62, 0.0) * water * body;
-    // In a room it mirrors the walls behind it, and what is bright there most of all.
+    // In a room it mirrors the walls behind it, and what is bright there most of all. What lies free is calmer than what somebody has built, so it shows more. Where no
+    // wall is there, a room has only the dark above it: a light patch on the water would be of nothing, and look like mist.
     vec4 walls = vec4(0.0);
+    float much = 0.14, above = 0.14, apart = 0.018;
+    if (lies > 0.5) {
+        much = Ground.a < 0.0 ? 0.30 : 0.42;
+        above = 0.13 * Wet.w;
+        apart = 0.006;
+    }
     for (float i = 1.0; i < 5.0; i += 1.0) {
-        vec4 part = walls_at(on + vec2(lean.x * 0.020, 0.018 * (i - 1.0) + lean.y * 0.020 * i)) * (0.36 - 0.05 * i);
+        if (i + lies > 4.5) break;
+        vec4 part = walls_at(on + vec2(lean.x * 0.020, apart * (i - 1.0) + lean.y * 0.020 * i)) * (0.36 - 0.05 * i);
         walls += vec4(part.rgb * (1.0 + 1.5 * smoothstep(0.16, 0.30, max(part.r, max(part.g, part.b)))), part.a);
     }
-    float much = clamp(0.14 + 1.6 * fold, 0.02, 0.50) * water;
-    vec3 sky = Ambient * (0.14 * seen * (1.0 - min(walls.a, 1.0))) + walls.rgb;
+    much = clamp(much + 1.6 * fold, 0.02, 0.50 + 0.10 * lies) * water;
+    vec3 sky = Ambient * (above * seen * (1.0 - min(walls.a, 1.0))) + walls.rgb;
     sky = sky * (1.0 - mirrored.a) + mirrored.rgb;
     lit = lit * (1.0 - (0.35 * much + 0.40 * much * mirrored.a) * seen) + sky * much;
     vec4 fires = flames_in(world) * (water * seen);
     lit = lit * max(1.0 - fires.a * vec3(0.6, 0.9, 1.5), 0.0) + fires.rgb;
-    if (Pane.w > 0.0) lit += (panes_in(world, lean) * mix(0.30, 0.20, lies) + sunny * vec3(0.32, 0.24, 0.13)) * (max(0.85 + 0.6 * lines, 0.15) * water * seen);
+    if (Pane.w > 0.0 && Pane.x == CLEFT_STYLE) {
+        float down = smoothstep(0.0, 0.105, sunny.g);
+        vec4 stone = pattern_at((world.xy + bent) / vec2(64.0, 52.0), 4.0);
+        float bed = 0.10 + 0.84 * smoothstep(0.24, 0.74, stone.r) + 0.26 * stone.g;
+        lit += (lit * bed + vec3(0.11, 0.15, 0.16)) * (0.17 * down * water * seen);
+        // Where the cold shaft touches the pool, the moving crests catch the light before it reaches the bed.
+        float flecks = smoothstep(0.04, 0.45, lines + fold * 1.8) * smoothstep(0.12, 0.82, stone.g + lean.x);
+        lit += vec3(0.54, 0.68, 0.80) * (down * flecks * water * seen);
+    } else if (Pane.w > 0.0) lit += (panes_in(world, lean) * mix(0.30, 0.36, lies) + sunny * vec3(0.32, 0.24, 0.13)) * (max(0.85 + 0.6 * lines, 0.15) * water * seen);
     // A thin light line where its surface bends up to the ground
     return with_rings(lit, water) + mix(vec3(0.20, 0.27, 0.31), 0.32 * Web.rgb, 0.6 * lies) * min(dull, 1.2) * (rim * water * seen);
 }

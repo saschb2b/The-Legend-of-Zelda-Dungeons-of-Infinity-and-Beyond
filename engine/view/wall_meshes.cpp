@@ -26,10 +26,13 @@ const WallMeshes::Mesh* WallMeshes::find(const void* what, const WallFrame& fram
     return nullptr;
 }
 
+void WallMeshes::go_around(std::vector<Corner>& corners) {
+    for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
+}
+
 const WallMeshes::Mesh& WallMeshes::keep(const void* what, const WallFrame& frame, const CarvingSpot& spot, std::vector<Corner> corners,
                                          std::vector<uint32_t> ends) {
-    // A quad's corners go around it.
-    for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
+    go_around(corners);
     entries_.push_back({what, spot, frame, {graphics_.add_mesh(corners.data(), corners.size() / 4), std::move(ends)}});
     return entries_.back().mesh;
 }

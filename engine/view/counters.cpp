@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "view/all_around.h"
+#include "view/counter_leaf.h"
 #include "view/models.h"
 #include "view/paint_box.h"
 #include "view/prop_builder.h"
@@ -30,14 +31,11 @@ Paint shade() { return painted(Box::kUmber, Matter::kWood, 0.55, 1); }
 
 // A line along the ends of the cloth, so far inside of them, as one goes around the counter with the cloth at one's left hand. At a corner of the
 // counter it is bent, and at a corner of the floor it is broken.
-struct Inside {
-    double beside, south;  // from the southern ends, and from all others
-};
-std::vector<Dot> line_at(const CounterTile& tile, const Inside& inside, int bends) {
-    const double far = kSize - inside.beside, near = inside.beside, south = kSize - inside.south;
+std::vector<Dot> line_at(const CounterTile& tile, double near, int bends) {
+    const double far = kSize - near;
     const auto bent = [&](const Dot& from, const Dot& corner, const Dot& till) {
         constexpr double kRound = 1.5;
-        const double round = std::max(kRound - inside.beside, 0.35);
+        const double round = std::max(kRound - near, 0.35);
         const auto way = [&](const Dot& other) {
             const double long_ = std::max(std::hypot(other.x - corner.x, other.y - corner.y), 1e-9);
             return Dot{(other.x - corner.x) / long_ * round, (other.y - corner.y) / long_ * round};
@@ -52,19 +50,19 @@ std::vector<Dot> line_at(const CounterTile& tile, const Inside& inside, int bend
         return line;
     };
     switch (tile.ends) {
-        case kS: return {{0, south}, {kSize, south}};
+        case kS: return {{0, far}, {kSize, far}};
         case kE: return {{far, kSize}, {far, 0}};
         case kN: return {{kSize, near}, {0, near}};
         case kW: return {{near, 0}, {near, kSize}};
-        case kS | kE: return bent({0, south}, {far, south}, {far, 0});
+        case kS | kE: return bent({0, far}, {far, far}, {far, 0});
         case kN | kE: return bent({far, kSize}, {far, near}, {0, near});
         case kN | kW: return bent({kSize, near}, {near, near}, {near, kSize});
-        case kS | kW: return bent({near, 0}, {near, south}, {kSize, south});
+        case kS | kW: return bent({near, 0}, {near, far}, {kSize, far});
         default: break;
     }
     switch (tile.corner) {
-        case kS | kE: return {{far, kSize}, {far, south}, {kSize, south}};
-        case kS | kW: return {{0, south}, {near, south}, {near, kSize}};
+        case kS | kE: return {{far, kSize}, {far, far}, {kSize, far}};
+        case kS | kW: return {{0, far}, {near, far}, {near, kSize}};
         case kN | kE: return {{kSize, near}, {far, near}, {far, 0}};
         case kN | kW: return {{near, 0}, {near, near}, {0, near}};
         default: return {};
@@ -74,11 +72,11 @@ std::vector<Dot> line_at(const CounterTile& tile, const Inside& inside, int bend
 struct Fold {
     double inside, z;
 };
-// The cloth between such lines, from the inner one to the outer one. `more` is so much further inside at the southern ends.
-void add_strip(Modeller& to, const CounterTile& tile, const std::vector<Fold>& folds, double more, const Paint& paint) {
+// The cloth between such lines, from the inner one to the outer one.
+void add_strip(Modeller& to, const CounterTile& tile, const std::vector<Fold>& folds, const Paint& paint) {
     const int bends = to.is_fine() ? 3 : 1;
     std::vector<std::vector<Dot>> lines;
-    for (const Fold& fold : folds) lines.push_back(line_at(tile, {fold.inside, fold.inside + more}, bends));
+    for (const Fold& fold : folds) lines.push_back(line_at(tile, fold.inside, bends));
     if (lines.empty() || lines[0].empty()) return;
     const int columns = static_cast<int>(lines[0].size()) - 1, rows = static_cast<int>(folds.size()) - 1;
     to.surface(columns, rows, paint, [&](double across, double below) {
@@ -134,14 +132,38 @@ void add_board(Modeller to, double left, double right, std::initializer_list<Dot
     });
 }
 
-// What one sees of a side: the same boards, without panels
+// The four slopes of a sunk panel. Only the bottom one faces the light.
+void panel(Modeller& front, double left, double right) {
+    constexpr double kIn = -1.38, kOut = -0.5, kBevel = 0.79;
+    add_board(front, left, right, {{kIn, 5.12}, {kIn, 8.6}}, wood(0.82));
+    // The bevels meet at a mitre, so no light leaks through the corners of the frame.
+    for (bool lower : {false, true}) {
+        front.surface(1, 1, lower ? pale_wood() : shade(), [&](double across, double below) {
+            const bool outside = lower == (below > 0);
+            const double x = across > 0 ? right : left, sign = across > 0 ? 1 : -1;
+            return Vector{x + (outside ? sign * kBevel : 0), lower ? 8.6 + 1.15 * below : 4 + 1.12 * below, outside ? kOut : kIn};
+        });
+    }
+    for (bool end : {false, true}) {
+        const double edge = end ? right : left, sign = end ? 1 : -1;
+        front.surface(1, 1, wood(0.53), [&](double across, double below) {
+            const bool outside = end == (across > 0);
+            return Vector{edge + (outside ? sign * kBevel : 0), outside ? 4 + 5.75 * below : 5.12 + 3.48 * below, outside ? kOut : kIn};
+        });
+        front.surface(1, 1, wood(), [&](double across, double below) {
+            const bool joint = end == (across > 0);
+            return Vector{joint ? (end ? kSize : 0) : edge + sign * kBevel, 4 + 5.75 * below, joint ? -0.34 : kOut};
+        });
+    }
+}
+
+// The same rails and panels continue around the ends to the seller's shelves.
 void add_side(Modeller& to, bool is_east) {
-    constexpr Fold kLine[] = {{0.9, 0}, {0.9, 1.3}, {0, 1.3}, {0, 3.4}, {1.4, 3.6}, {1.4, kHigh - 3.9}, {0.6, kHigh - 3.9}, {0.6, kHigh - 1.4}};
-    const int rows = static_cast<int>(std::size(kLine)) - 1;
-    to.mantle(1, rows, wood(0.9), [&](double across, double above) {
-        const Fold& fold = kLine[std::lround(above * rows)];
-        return Vector{is_east ? kSize - fold.inside : fold.inside, is_east ? kSize * (1 - across) : kSize * across, fold.z};
-    });
+    const double sign = is_east ? 1 : -1;
+    Modeller side = to.set({is_east ? kSize : 0, is_east ? kSize : 0, kHigh}, {0, -sign, 0}, {0, 0, -1}, {sign, 0, 0});
+    add_board(side, 0, kSize, {{-0.64, 1.4}, {-0.38, 3.7}, {kBack, 4.4}, {kBack, 9.6}, {-0.22, 9.69},
+                              {0, 11.6}, {-0.91, 11.9}, {-0.91, kHigh}}, wood(0.91));
+    panel(side, 1.93, kSize - 1.93);
 }
 
 // What the one behind it sees: a board for what is sold here, below the top and in the shade
@@ -191,17 +213,18 @@ void add_counter_top(Modeller& to, const CounterTile& tile) {
     }
     if (tile.ends & kN && AllAround::is_on()) add_shelf_behind(to, tile);
     if (tile.corner & kN && AllAround::is_on()) add_inner_post(to, tile);
+    if (tile.seam && tile.ends & kN && AllAround::is_on()) add_leaf_back(to, tile);
     add_level_part(to, tile, 0.6, kHigh - 0.3);  // no gap between two faces is one
     add_hem(to, tile);
     add_level_part(to, tile, kFlat, kHigh);
-    add_strip(to, tile, to.is_fine() ? std::vector<Fold>{{kFlat, kHigh}, {0.5, kHigh - 0.16}, {0.15, kHigh - 0.5}, {0, kHigh - 1}} : std::vector<Fold>{{kFlat, kHigh}, {0, kHigh - 1}}, 0, cloth());
+    add_strip(to, tile, to.is_fine() ? std::vector<Fold>{{kFlat, kHigh}, {0.5, kHigh - 0.16}, {0.15, kHigh - 0.5}, {0, kHigh - 1}} : std::vector<Fold>{{kFlat, kHigh}, {0, kHigh - 1}}, cloth());
 }
 
 // It lies where the drawing has its line.
 void add_counter_braid(Modeller& to, const CounterTile& tile) {
-    constexpr double kMiddle = 1.5, kFurther = 1, kHalf = 0.5, kThick = 0.34;
-    if (to.is_fine()) add_strip(to, tile, {{kMiddle + kHalf + 0.1, kHigh}, {kMiddle + 0.28, kHigh + kThick}, {kMiddle - 0.28, kHigh + kThick}, {kMiddle - kHalf - 0.1, kHigh}}, kFurther, braid());
-    else add_strip(to, tile, {{kMiddle + kHalf, kHigh}, {kMiddle - kHalf, kHigh}}, kFurther, braid());
+    constexpr double kMiddle = 1.12, kHalf = 0.49, kThick = 0.21;
+    if (to.is_fine()) add_strip(to, tile, {{kMiddle + kHalf + 0.1, kHigh}, {kMiddle + 0.28, kHigh + kThick}, {kMiddle - 0.28, kHigh + kThick}, {kMiddle - kHalf - 0.1, kHigh - 0.19}}, braid());
+    else add_strip(to, tile, {{kMiddle + kHalf, kHigh + 0.07}, {kMiddle - kHalf, kHigh - 0.03}}, braid());
 }
 
 void add_counter_back(Modeller& to, const CounterTile&) {
@@ -213,29 +236,12 @@ void add_counter_back(Modeller& to, const CounterTile&) {
 void add_counter_front(Modeller& to, const CounterTile& tile) {
     Modeller front = to.upright({0, 0, kHigh});
     const bool fine = to.is_fine(), west = tile.ends & kW, east = tile.ends & kE;
-    constexpr double kPost = 1, kGroove = 0.85, kLeg = 2.1, kPanelTop = 5.3, kPanelFoot = 9.7;
+    constexpr double kLeg = 2.1, kPost = 1.94;
     if (fine) add_board(front, 0, kSize, {{-0.7, 1.4}, {-0.45, 3.4}, {-0.6, 4.1}, {kBack, 4.5}}, wood());
     else add_board(front, 0, kSize, {{-0.6, 1.4}, {-0.6, 4.4}}, wood());
     if (fine) add_board(front, 0, kSize, {{kBack, 9.6}, {-0.35, 9.8}, {0, 10.2}, {0, 11.4}, {-0.35, 11.8}, {-1.1, 11.9}}, wood());
     else add_board(front, 0, kSize, {{-0.8, 9.7}, {0, 10}, {0, 11.9}}, wood());
-    // A raised panel, whose lower edge catches the light
-    const double left = west ? kLeg : kPost + kGroove, right = kSize - (east ? kLeg : kPost + kGroove);
-    if (fine) {
-        front.tapered({left, kPanelTop, right, kPanelFoot, kBack}, {left + 0.3, kPanelTop + 0.3, right - 0.3, kPanelFoot, -0.8}, 0.3, wood());
-        add_board(front, left + 0.05, right - 0.05, {{-0.85, 8.3}, {-0.1, 9.2}, {0, kPanelFoot}}, pale_wood());
-    } else {
-        add_board(front, left, right, {{-0.8, kPanelTop}, {-0.8, 8.4}}, wood());
-        add_board(front, left, right, {{-0.8, 8.4}, {0, kPanelFoot}}, pale_wood());
-    }
-    // A post between it and the one before, and a leg at each end
-    if (!west) {
-        constexpr Dot kAcross[] = {{-1, kBack}, {-0.75, -0.6}, {0, -0.45}, {0.75, -0.6}, {1, kBack}}, kPlain[] = {{-1, -0.5}, {1, -0.5}};
-        const int columns = fine ? static_cast<int>(std::size(kAcross)) - 1 : 1;
-        front.surface(columns, 1, wood(), [&](double across, double below) {
-            const Dot& dot = (fine ? kAcross : kPlain)[std::lround(across * columns)];
-            return Vector{dot.x * kPost, 3.8 + 6.2 * below, dot.y};
-        });
-    }
+    panel(front, west ? kLeg : kPost, kSize - (east ? kLeg : kPost));
     const auto leg = [&](double x) { front.block({x, 1.4, -2.4}, {x + kLeg, kHigh, 0.1}, 0.6, wood()); };
     if (west) leg(0.1);
     if (east) leg(kSize - 0.1 - kLeg);
@@ -246,10 +252,12 @@ void build_counters(PropBuilder& builder, Props& props, bool fine) {
         for (int row = 0; row < props.height; row++) {
             for (int column = 0; column < props.width; column++) {
                 PropCell& cell = props.cells[static_cast<size_t>((plane * props.height + row) * props.width + column)];
-                const CounterTile tile = counter_tile(cell.tile);
+                CounterTile tile = counter_tile(cell.tile);
                 if (cell.whole || cell.prop.shape != (tile.part == CounterTile::kTop ? Prop::kTop : Prop::kFront) || tile.part == CounterTile::kNothing) continue;
                 cell.whole = true;
-                const bool is_top = tile.part == CounterTile::kTop, low = props.is_on_lower(plane, column, props.foot_of(plane, column, row));
+                const bool is_top = tile.part == CounterTile::kTop;
+                tile.seam = find_seam(props, plane, column, is_top ? row + (tile.ends & kS ? 1 : 2) : row);
+                const bool low = props.is_on_lower(plane, column, props.foot_of(plane, column, row));
                 // A top is drawn one row higher up than it stands.
                 const double x = props.x + column * kTile, y = props.y + (row + 1) * kTile;
                 const int group = !low ? Props::kOnUpper : cell.cover ? Props::kReachingUp : Props::kOnLower;
@@ -262,9 +270,11 @@ void build_counters(PropBuilder& builder, Props& props, bool fine) {
                 if (is_top) {
                     build(add_counter_top, row + 2, PropBuilder::kTopTurn);
                     build(add_counter_braid, row + 2, PropBuilder::kBodyTurn);
+                    if (tile.seam) build(add_leaf_top, row + 2, PropBuilder::kBodyTurn);
                 } else {
                     build(add_counter_back, row + 1, PropBuilder::kSideTurn);
                     build(add_counter_front, row + 1, PropBuilder::kFrontTurn);
+                    if (tile.seam) build(add_leaf_front, row + 1, PropBuilder::kFrontTurn);
                 }
             }
         }

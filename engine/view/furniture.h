@@ -9,6 +9,7 @@
 #include <initializer_list>
 
 #include "view/fires.h"
+#include "view/food.h"
 #include "view/paint_box.h"
 #include "view/village_models.h"
 
@@ -38,9 +39,17 @@ void add_coals(Modeller& to, const Dot& from, const Dot& till, double z, double 
 void add_anvil(Modeller& to, const Vector& at, int seed);
 // The half of a turned body that the viewer sees. Nobody sees more of what stands on a shelf, but for an eye that goes around it (all_around.h).
 void add_half(Modeller& to, const Vector& foot, std::initializer_list<Modeller::Ring> rings, const Modeller::Paint& paint);
-// What people have at home, the same in every house. All stand on `foot`: a round jug that one lifts by a ring, beer, and the dish that everybody eats.
+// Where somebody cooks (meals.h). The pan of a range may be empty: nullptr
+using Cook = void (*)(Modeller& to, const food::Vessel& pan);
+void add_fireplace(Modeller& to, int seed, Cook cook);
+void add_stove(Modeller& to, int seed, Cook cook);
+void add_range(Modeller& to, int seed, Cook cook);
+// The publican draws beer from the keg beside the rack of mugs.
+void add_tapped_keg(Modeller& to, int seed);
+// A piece of a trunk with its bark on, sawn off and put up as a stool
+void add_trunk_stool(Modeller& to, int seed);
+// What people have at home, the same in every house. Both stand on `foot`: a round jug that one lifts by a ring, and beer.
 void add_ring_jug(Modeller& to, const Vector& foot, double size, PaintBox::Colour ring = PaintBox::kRose);
-void add_beer(Modeller& to, const Vector& foot);
-void add_green_dish(Modeller& to, const Vector& foot, double size, const Modeller::Paint& rim);
+void add_beer(Modeller& to, const Vector& foot, double turn = 0);
 
 }  // namespace beyond

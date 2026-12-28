@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 
+#include "view/house_door.h"
 #include "view/houses.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
@@ -16,7 +17,7 @@ namespace {
 using Paint = Modeller::Paint;
 using Knot = Modeller::Knot;
 using Box = PaintBox;
-constexpr double kPi = 3.14159265358979323846, kEaves = House::kWall, kDoorWide = 16;
+constexpr double kPi = 3.14159265358979323846, kEaves = House::kWall;
 
 const Paint kBeam = painted(Box::kGold, Matter::kGold, 0.74, 0.85), kHorn = painted(Box::kPaleIron, Matter::kBone, 0.95, 0.8);
 
@@ -146,7 +147,7 @@ private:
     // Something that lies in the wall and stands out of it. All of these count from its foot upwards.
     void put(double left, double low, double right, double high, double out, const Paint& paint, double round = 0.4) { wall_.block({left, -high, -0.6}, {right, -low, out}, round, paint); }
     void add_corner(bool east);
-    void add_window(double x);
+    void add_window(double x, double sleeps);
     void add_curtain(bool east);
 
     Modeller& to_;
@@ -164,7 +165,7 @@ void ShopFront::add_corner(bool east) {
 }
 
 // Behind the black glass there is a golden bowl in a basket, and on the last evening of the year a lamp behind that. The ring around it is put together from pieces, and stands between two columns.
-void ShopFront::add_window(double x) {
+void ShopFront::add_window(double x, double sleeps) {
     constexpr double kHigh = 13.4, kAcross = 6.3, kUp = 8.3;
     const int dots = to_.is_fine() ? 24 : 12;
     for (const double side : {-1.0, 1.0}) {
@@ -174,7 +175,7 @@ void ShopFront::add_window(double x) {
     }
     const Dot middle{x, -kHigh};
     wall_.plate(oval(middle, 8.6, 10.6, dots), middle, -0.4, 0.5, 0.3, black(0.7));
-    wall_.plate(oval(middle, 5.4, 7.2, dots), middle, 0.2, 0.8, 0.1, house_.glow == House::kBright ? painted(Box::kDimGlow, Matter::kFire, 0.9, 1) : painted(Box::kBlack, Matter::kGlass, 0.8));
+    wall_.plate(oval(middle, 5.4, 7.2, dots), middle, 0.2, 0.8, 0.1, house_.glow == House::kBright ? of_window(painted(Box::kDimGlow, Matter::kFire, 0.9, 1), sleeps) : painted(Box::kBlack, Matter::kGlass, 0.8));
     wall_.rod({{{x - 3.6, -17.4, 1.0}, 0.45}, {{x - 3.8, -13.6, 1.1}, 0.65}, {{x - 2.4, -10.2, 1.2}, 0.7}, {{x, -9, 1.3}, 0.75}, {{x + 2.4, -10.2, 1.2}, 0.7}, {{x + 3.8, -13.6, 1.1}, 0.65}, {{x + 3.6, -17.4, 1.0}, 0.45}}, iron(Box::kDarkIron, 0.7));
     wall_.rod({{{x - 2.3, -14.2, 1.4}, 0.5}, {{x - 1.4, -12.2, 1.6}, 0.75}, {{x, -11.5, 1.7}, 0.85}, {{x + 1.4, -12.2, 1.6}, 0.75}, {{x + 2.3, -14.2, 1.4}, 0.5}}, kBeam);
     wall_.cord(oval(middle, kAcross, kUp, dots), 1.2, 1.75, kSlate);
@@ -194,7 +195,7 @@ void ShopFront::add_window(double x) {
 // ends in a roll that turns to the door, no higher than one's ankles, because one walks past it.
 void ShopFront::add_curtain(bool east) {
     constexpr double kWide = 7.9, kHigh = 26, kFold = 4, kSlant = 0.21;
-    const double inner = house_.door + (east ? kDoorWide : 0), way = east ? 1 : -1;  // from the door outwards
+    const double inner = HouseDoor::left(house_.door, to_) + (east ? HouseDoor::wide(to_) : 0), way = east ? 1 : -1;  // from the door outwards
     const auto at = [&](double out, double before, double high) { return Vector{inner + way * (out + 0.1), line_ + before, high}; };
     // So far before the wall it hangs: more where a fold is, and at its foot
     const auto hang = [&](double fold, double below, double over) {
@@ -224,6 +225,21 @@ void ShopFront::add_curtain(bool east) {
         if (fold == 0) line(0.36, 0.06, 0.2, 0.35, kBeam);
         if (fold == -1) line(0.36, 0.64, 0.8, 0.35, kBeam);
     }
+    if (AllAround::is_on()) {
+        // The jeweller has wound a fine chain twice around each curtain. A knot and a gold drop hold the ends.
+        const Paint gold = painted(Box::kDullGold, Matter::kGold);
+        for (const double raise : {0.0, 0.76}) {
+            to_.surface(8, 1, gold, [&](double along, double down) {
+                const double across = east ? along : 1 - along, pull = std::sin(kPi * across);
+                return at(kWide * across, 1.94 + 3.08 * std::sqrt(pull), 14.06 - 1.54 * pull + raise - 0.41 * down);
+            });
+        }
+        to_.mantle(6, 3, gold, [&](double around, double up) {
+            constexpr Modeller::Ring kDrop[] = {{0.79, 9.24}, {0.48, 11.32}, {0.87, 12.26}, {0.21, 13.44}};
+            const auto part = kDrop[std::lround(3 * up)];
+            return at(5.76 + part.radius * std::sin(kPi * 2 * around), 4.6 + part.radius * std::cos(kPi * 2 * around), part.z);
+        });
+    }
     to_.rod({{at(5.2, 4.6, 4.6), 1.4}, {at(6.4, 5.4, 3), 1.8}, {at(6.2, 6.9, 2), 1.8}, {at(4.6, 7.8, 1.8), 1.8}, {at(2.8, 7.3, 1.8), 1.7}, {at(2.2, 5.9, 2), 1.5}, {at(2.7, 5.0, 2.2), 1.0}}, cloth(Box::kSlateViolet, 0.74));
     to_.rod({{at(6.2, 6.0, 4.3), 0.45}, {at(6, 7.4, 3.5), 0.55}, {at(4.5, 8.4, 3.2), 0.6}, {at(2.9, 7.8, 3.2), 0.5}, {at(2.3, 6.4, 3.3), 0.35}}, cloth(Box::kPaleSlateViolet, 0.9));
     to_.rod({{at(5.4, 8.9, 3), 0.4}, {at(4.2, 9.1, 2.9), 0.45}}, kBeam);
@@ -234,15 +250,17 @@ void ShopFront::make() {
     const int boards = to_.is_fine() ? static_cast<int>(house_.wide() / 6) : 0;
     for (int i = 0; i < boards; i++) {
         const double left = 2.4 + i * (house_.wide() - 4.8) / boards, right = 2.4 + (i + 1) * (house_.wide() - 4.8) / boards;
-        if (house_.door < 0 || right < house_.door || left > house_.door + kDoorWide) put(left + 0.1, 3, right - 0.1, kEaves, 0.3, black(i % 2 ? 0.9 : 1), 0.2);
+        if (house_.door < 0 || right < HouseDoor::left(house_.door, to_) || left > HouseDoor::left(house_.door, to_) + HouseDoor::wide(to_)) put(left + 0.1, 3, right - 0.1, kEaves, 0.3, black(i % 2 ? 0.9 : 1), 0.2);
     }
     const bool closed = house_.door < 0;
-    put(2.4, 2.6, closed ? house_.wide() - 2.4 : house_.door, 4.2, 1.3, iron(Box::kDarkIron, 0.7));
-    if (!closed) put(house_.door + kDoorWide, 2.6, house_.wide() - 2.4, 4.2, 1.3, iron(Box::kDarkIron, 0.7));
-    for (const int x : house_.windows) add_window(x);
+    put(2.4, 2.6, closed ? house_.wide() - 2.4 : HouseDoor::left(house_.door, to_), 4.2, 1.3, iron(Box::kDarkIron, 0.7));
+    if (!closed) put(HouseDoor::left(house_.door, to_) + HouseDoor::wide(to_), 2.6, house_.wide() - 2.4, 4.2, 1.3, iron(Box::kDarkIron, 0.7));
+    for (size_t i = 0; i < house_.windows.size(); i++) add_window(house_.windows[i], house_.sleeps(i));
     for (const bool east : {false, true}) add_corner(east);
     if (closed) return;
-    for (const double x : {house_.door + 0.1, house_.door + kDoorWide - 0.1}) put(x - 0.8, 0, x + 0.8, 21, 1.2, black());
+    if (!AllAround::is_on()) {
+        for (const double x : {house_.door + 0.1, house_.door + HouseDoor::wide(to_) - 0.1}) put(x - 0.8, 0, x + 0.8, 21, 1.2, black());
+    }
     for (const bool east : {false, true}) add_curtain(east);
 }
 
@@ -252,24 +270,26 @@ void add_stage(Modeller& to, const House& house, const Props::Roof& roof) { Stag
 
 void add_golden_front(Modeller& to, const House& house) { ShopFront(to, house).make(); }
 
-// Planks of gold below a round rim of iron. Points of iron grow up between them, and a knocker hangs over a black heart.
-void add_golden_leaf(Modeller& leaf) {
-    constexpr double kMiddle = 8, kPlank = 2.5, kHigh = 18.8;
-    const auto arch_at = [](double out, double half, double high) { return high * (0.70 + 0.30 * std::sqrt(std::max(1 - out * out / (half * half), 0.0))); };
-    Outline rim{{kMiddle - 7.4, 0}};
-    for (int i = 0; i <= 10; i++) rim.push_back({kMiddle - 7.4 + i * 1.48, -arch_at(i * 1.48 - 7.4, 7.4, kHigh)});
-    rim.push_back({kMiddle + 7.4, 0});
-    leaf.block({0, -19.6, -1.8}, {16, -0.4, -1}, 0.1, black(0.6));
+// Planks of gold below a round rim of iron. Points of iron grow up between them, and a knocker hangs over a heart.
+void add_golden_leaf(Modeller& leaf, const Modeller::Paint& heart) {
+    constexpr double kMiddle = HouseDoor::kMiddle, kPlank = 2.5, kHigh = HouseDoor::kGoldHigh;
+    constexpr double kHalf = HouseDoor::kHalf, kStep = HouseDoor::kGoldStep;
+    Outline rim{{kMiddle - kHalf, 0}};
+    for (int i = 0; i <= HouseDoor::kGoldSpans; i++) rim.push_back({kMiddle - kHalf + i * kStep, -HouseDoor::gold_top(i * kStep - kHalf, kHalf, kHigh)});
+    rim.push_back({kMiddle + kHalf, 0});
+    if (!AllAround::is_on()) leaf.block({0, -19.6, -1.8}, {16, -0.4, -1}, 0.1, black(0.6));
+    const double joint = 0.1 / leaf.space().right.x;
     leaf.plate(rim, {kMiddle, -9}, -1.2, -0.3, 0.4, kSlate);
     for (int i = 0; i < 5; i++) {
-        const double left = kMiddle + (i - 2.5) * kPlank, high = arch_at(std::max(std::fabs(left - kMiddle), std::fabs(left + kPlank - kMiddle)), 6.5, kHigh - 1.4);
-        leaf.block({left + 0.1, -high, -0.8}, {left + kPlank - 0.1, -0.5, i % 2 ? 0.05 : 0.2}, 0.45, painted(i % 2 ? Box::kDullGold : Box::kGold, Matter::kVarnish, i % 2 ? 0.78 : 0.68));
+        const double left = kMiddle + (i - 2.5) * kPlank, high = HouseDoor::gold_top(std::max(std::fabs(left - kMiddle), std::fabs(left + kPlank - kMiddle)), 6.5, kHigh - 1.4);
+        leaf.block({left + joint, -high, -0.8}, {left + kPlank - joint, -0.5, i % 2 ? 0.05 : 0.2}, 0.45, painted(i % 2 ? Box::kDullGold : Box::kGold, Matter::kVarnish, i % 2 ? 0.78 : 0.68));
     }
     for (const double at : {-1.5, -0.5, 0.5, 1.5}) {
         const double x = kMiddle + at * kPlank;
         leaf.plate({{x - 0.9, -0.4}, {x, at * at > 1 ? -5.6 : -7.4}, {x + 0.9, -0.4}}, {x, -2}, 0.1, 0.5, 0.2, kSlate);
     }
-    leaf.plate(softened({{kMiddle, -7.8}, {4.4, -11.6}, {4.4, -14.4}, {6.2, -15.6}, {kMiddle, -14}, {9.8, -15.6}, {11.6, -14.4}, {11.6, -11.6}}), {kMiddle, -11.6}, 0, 0.6, 0.1, black(0.7));
+    leaf.plate(softened({{kMiddle, -7.8}, {4.4, -11.6}, {4.4, -14.4}, {6.2, -15.6}, {kMiddle, -14}, {9.8, -15.6}, {11.6, -14.4}, {11.6, -11.6}}), {kMiddle, -11.6}, 0, 0.6, 0.1, heart);
+    if (heart.light == 0) leaf.gleam({kMiddle, -10.86, 0.65}, {2.35, 0, 0}, {0, 2.45, 0}, painted(Box::kHoney, Matter::kShade, AllAround::is_on() ? 0.41 : 0.09));
     leaf.ball({kMiddle, -12.2, 0.8}, {1.7, 2.1, 0.9}, kSlate);
     leaf.ball({kMiddle - 0.2, -12.9, 1.5}, {0.8, 0.9, 0.4}, kPaleSlate);
     leaf.ball({kMiddle, -15, 0.7}, {0.9, 0.8, 0.6}, kBeam);

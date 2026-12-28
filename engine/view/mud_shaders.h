@@ -39,8 +39,8 @@ void main() {
     vec2 since = fract(rill.y / vec2(13.0, 31.0) - Time * vec2(0.021, 0.0110) + rill.w * vec2(3.0, 7.0));
     float waves = since.x * since.x * since.x * (1.0 - since.x) * 6.0 + since.y * since.y * since.y * since.y * (1.0 - since.y) * 7.0;
     float wide = 0.26 + 0.08 * sin(rill.y * 0.41 + rill.w * 40.0) + 0.05 * waves, far = abs(rill.x);
-    // Its ends lie in puddles, which have no furrow.
-    float water = (1.0 - smoothstep(wide * 0.6, wide, far)) * smoothstep(0.0, 0.4, rill.z) * 0.85, bank = smoothstep(1.0, 0.3, far) * smoothstep(0.4, 0.8, rill.z) * 0.42;
+    // Its ends lie in puddles, which have no furrow, and are lost in what those show.
+    float water = (1.0 - smoothstep(wide * 0.6, wide, far)) * smoothstep(0.1, 0.6, rill.z) * 0.85, bank = smoothstep(1.0, 0.3, far) * smoothstep(0.4, 0.8, rill.z) * 0.42;
     vec3 colour = mix(vec3(0.08, 0.12, 0.15), vec3(0.34, 0.48, 0.56), min(0.25 + waves, 1.3)) * light;
     gl_FragColor = shown(shoulder(colour), water) + vec4(0.0, 0.0, 0.0, bank * (1.0 - water));
 }

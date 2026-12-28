@@ -45,5 +45,15 @@ int main() {
     check(prints.count() == Prints::kMost && prints.at(Prints::kMost - 1).deep < 0.2, "the oldest ones make room before they are forgotten");
     prints.follow(1000, 1000, time++);
     check(prints.count() == 0, "a jump leaves none");
+
+    for (int i = 1; i <= 60; i++) prints.follow(1000 + i * 1.5, 1000, time++);
+    const int left = prints.count();
+    const Prints::Print newest = prints.at(0);
+    for (int i = 0; i < 100; i++) prints.go_on(time++);
+    check(left > 8 && prints.count() == left && prints.at(0).x == newest.x && prints.at(0).water > 0.4, "they stay when he is elsewhere, and water collects in them");
+    prints.follow(1090, 1000, time++);
+    check(prints.count() == left, "also if he comes back to that place");
+    for (int i = 0; i <= Prints::kStays; i++) prints.go_on(time++);
+    check(prints.count() == 0, "and without him they are gone after a while, too");
     return result();
 }

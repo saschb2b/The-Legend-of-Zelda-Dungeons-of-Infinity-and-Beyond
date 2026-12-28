@@ -10,7 +10,7 @@ global.NovaPostcardRooms = array_create(5, -1);
 
 function NovaPostcard_File(player, floor_index) { return "place-" + string(player) + "-" + string(floor_index) + ".png"; }
 
-function NovaFloor_Name(floor_index) { return floor_index > 0 && floor_index < array_length(global.DungeonNames) ? global.DungeonNames[floor_index] : "The forest"; }
+function NovaFloor_Name(floor_index) { return floor_index > 0 && floor_index < array_length(global.DungeonNames) ? global.DungeonNames[floor_index] : Say("play.places.forest"); }
 
 // Takes the picture when the game saves: the room as the player sees it
 function NovaPostcard_Keep() {

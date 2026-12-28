@@ -1,18 +1,7 @@
 enum Gem{Quartz, Topaz, Turquoise, Citrine, Amethyst, Jade, Diamond, Ruby, Sapphire, Opal}
 #macro GemCount 10
 
-global.GemNames = [
-					"Quartz",	  //Pink
-					"Topaz",	  //Orange
-					"Turquoise",  //Cyan
-					"Citrine",    //Gold
-					"Amethyst",   //Purple
-					"Jade",       //Green
-					"Diamond",	  //Silver
-					"Ruby",		  //Red
-					"Sapphire",   //Blue
-					"Opal"		  //Black
-					]
+// Pink, orange, cyan, gold, purple, green, silver, red, blue, black
 
 
 function Gem_PickIndex(){

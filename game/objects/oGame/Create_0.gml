@@ -35,12 +35,15 @@ if(DEBUG){
 User_UpdateMusicSFX();
 
 Time_PlayingStart();
+NovaHours_Begin(undefined); //one that goes on brings its own weather (User_LoadGame)
 
 Time_PauseStart();
 
 var _Continues = global.Continue; //Link takes it back as soon as he is there
 
-if(global.Continue){
+if(NovaStairs_Goes()){
+	NovaStairs_GoOn(); //to the beginning of the floor on which the program ended
+}else if(global.Continue){
 	global.SaveLevel = true;
 	User_LoadGame();
 	Dungeon_InitSaveLevel(global.ContinueLevel);

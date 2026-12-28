@@ -23,7 +23,7 @@ constexpr int kFirstRow = 4, kRows = 6, kSeed = 1234;  // of the sheet: for ever
 constexpr const char* kSides[] = {"", "in a southern wall", "in a western wall", "in an eastern wall"};
 
 // Everything goes from left to right as one looks at its wall, and begins at the wall's upper edge there. Its drawing does so on the floor.
-void lay_before(WallFrame::Side side, Drawing& drawing) {
+void lay_before(WallFrame::Side side, GameDrawing& drawing) {
     if (side == WallFrame::kSouth || side == WallFrame::kEast) drawing.x = -drawing.wide;
     if (side == WallFrame::kSouth || side == WallFrame::kWest) drawing.y = -drawing.tall;
 }
@@ -75,6 +75,8 @@ void add_doors(Bodies& to) {
     for (int kind = 0; kind < kFloorKinds; kind++) {
         for (const WallFrame::Side side : {WallFrame::kNorth, WallFrame::kSouth, WallFrame::kWest}) {
             for (const auto& [look, state] : kLooks) {
+                // All stairs down of a floor are in the same wall, and the sheet has the sign over them only the way it hangs there.
+                if (look == DoorLook::kExit && side != (kind % 2 ? WallFrame::kSouth : WallFrame::kNorth)) continue;
                 for (const bool lower : {false, true}) {
                     if (lower && (look != DoorLook::kFramed || side == WallFrame::kWest)) continue;
                     const DoorFrame door{kind, look, lower, side};
@@ -129,7 +131,7 @@ void add_pilasters(Bodies& to) {
 
 // Several tiles, each built in its own space, with the drawing that they have together
 template <typename Make>
-void add_tiles(Bodies& to, const char* what, int kind, const char* state, Drawing drawing, Make make) {
+void add_tiles(Bodies& to, const char* what, int kind, const char* state, GameDrawing drawing, Make make) {
     Body body;
     body.key = std::string(what) + " " + std::to_string(kind);
     body.state = state;
@@ -166,19 +168,16 @@ void add_low_walls(Bodies& to) {
                 build_rail(model, rail);
             }
         });
-        const auto is_floor = [](int place) { return place % BorderTile::kColumns == 1 && place / BorderTile::kColumns % 2 == 0; };  // within it
-        std::vector<int> edges;
-        for (int at = 0; at < BorderTile::kColumns * BorderTile::kRows; at++) {
-            edges.push_back(is_floor(at) ? 0 : (top + at / BorderTile::kColumns) * Sheet::kColumns + kRail - 3 + at % BorderTile::kColumns);
-        }
-        add_tiles(to, "border", kind, "", drawing_of(edges, BorderTile::kColumns), [kind, is_floor](bool fine, std::vector<Corner>& corners) {
-            for (int place = 0; place < BorderTile::kColumns * BorderTile::kRows; place++) {
-                const int column = place % BorderTile::kColumns, row = place / BorderTile::kColumns;
-                if (is_floor(place)) continue;
-                Modeller model(space_on_floor(column * kTile, row * kTile, 0, column * kTile, row * kTile), fine, corners);
-                build_border(model, {kind, place, row > 0, row < BorderTile::kRows - 1, column > 0, column < BorderTile::kColumns - 1});
+        // The edge of a platform, which comes down on both sides of its steps: which of the tiles of its drawing lies where (BorderTile)
+        constexpr const char* kEdge[] = {"34444445", "6......8", "6......8", "6.2..0.8", "9:;..9:;"};
+        const auto platform = std::make_shared<Plot>(8, static_cast<int>(std::size(kEdge)));
+        for (int row = 0; row < static_cast<int>(std::size(kEdge)); row++) {
+            for (int column = 0; kEdge[row][column]; column++) {
+                const int place = kEdge[row][column] - '0';
+                if (place >= 0) platform->put(Props::kUpper, column, row, kRail - 3 + place % BorderTile::kColumns, top + place / BorderTile::kColumns);
             }
-        });
+        }
+        add_land(to, "border " + std::to_string(kind), "", platform);
         std::vector<int> steps(8, top * Sheet::kColumns + kRail - 2);
         add_tiles(to, "steps", kind, "", drawing_of(steps, 4), [kind, seed](bool fine, std::vector<Corner>& corners) {
             Modeller model(space_on_floor(0, 0, 0, 0, 0), fine, corners);
@@ -215,16 +214,24 @@ void add_low_walls(Bodies& to) {
 
 void add_others(Bodies& to) {
     for (const bool is_open : {false, true}) {
-        const Jail jail{12, is_open};
-        std::vector<int> tiles;
-        for (int at = 0; at < jail.tiles * Jail::kRows; at++) {
-            const int column = at % jail.tiles, row = at / jail.tiles, from = column == 0 ? 56 : column == jail.tiles - 1 ? 61 : 57 + (column - 1) % 4;
-            tiles.push_back((row < 3 ? row : 3) * Sheet::kColumns + from);
+        // As the game lays it: which columns of its drawing lie where. The bars before a prisoner have a lock in the middle, and an open cell has a way there.
+        constexpr int kLeft = 56, kWide = 12, kSill = 3;  // its last row on the sheet, for both of its last ones here
+        constexpr const char* kLaid[2][Jail::kRows] = {{"011111111115", "..11111111..", ".0111211115.", "..11121111..", "...055550..."},
+                                                       {"011111111115", "..111..444..", ".0111..3335.", "..111..333..", "...00..00..."}};
+        const Jail jail{kWide, is_open};
+        const auto tile = [](int row, char column) { return column == '.' ? 0 : (row < kSill ? row : kSill) * Sheet::kColumns + kLeft + column - '0'; };
+        std::vector<int> tiles, over;
+        for (int at = 0; at < kWide * Jail::kRows; at++) {
+            const int row = at / kWide;
+            const char column = kLaid[is_open][row][at % kWide];
+            tiles.push_back(tile(row, column));
+            over.push_back(row == 2 && column == '2' ? tile(row, '1') : 0);  // the bars go on before the lock
         }
         Body body;
         body.key = "jail";
         body.state = is_open ? "open" : "";
         body.drawing = drawing_of(std::move(tiles), jail.tiles);
+        body.drawing.over = std::move(over);
         body.build = modelled([jail](Modeller& model) { build_jail(model, jail); });
         to.push_back(std::move(body));
     }

@@ -16,12 +16,12 @@ Pixels make_noise();
 void make_noise(Pixels& picture, int part);
 
 // Eight pictures side by side. In the first one every channel is the light on a structure of its own: stone, wood, broken rock and cloth, 4
-// pixels for each one of the game. In the next two things lie over each other: blades of grass, and pebbles. There red and green are the way in
-// which one leans, blue how much light reaches it, and alpha is the same for all of it. The fourth one is a stone as a mason leaves it: how it
-// falls to the right and to the next row, up to `kWorkedSteep`, how light it is, and how far its edges have chipped there. The other half has the bed of water
-// and the light on that, which are painted later (bed_pictures.h). Until then it is plain sand.
+// pixels for each one of the game. In the next one blades of grass lie over each other. There red and green are the way in which one leans, blue how much
+// light reaches it, and alpha is the same for all of it. The third one is for bark: it stays empty until that is painted (bark_picture.h) and lies there twice beside
+// each other. The fourth one is a stone as a mason leaves it: how it falls to the right and to the next row, up to `kWorkedSteep`, how light it is, and how far its
+// edges have chipped there. The other half has the bed of water and the light on that, which are painted later (bed_pictures.h). Until then it is plain sand.
 constexpr double kWorkedSteep = 1.6;
-constexpr int kGrainWidth = 8 * kPatternSide, kGrainParts = 13;
+constexpr int kGrainWidth = 8 * kPatternSide, kGrainParts = 9, kGrownBark = 2 * kPatternSide;
 Pixels make_grain();
 void make_grain(Pixels& picture, int part);
 

@@ -2,10 +2,10 @@ if(!DB_Started && input_check_pressed("item")){
 
 	switch(Status){
 		case ChessStatus.Playing:
-			var MsgInst = instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg : "Resign?"});
+			var MsgInst = instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg : Say("arcade.chess.asks.resign")});
 			break;
 		case ChessStatus.GameOver:
-			var MsgInst = instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg : "New Game?"});
+			var MsgInst = instance_create_layer(0, 0, "System", oDialogueBox_Chess, {Msg : Say("arcade.chess.asks.again")});
 			break;
 
 	}

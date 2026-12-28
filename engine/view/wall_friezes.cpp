@@ -1,5 +1,6 @@
 // Crowns that are carved out of flat faces, so that they are there in every quality. The sewers and the ruins have blocks between two raised
-// edges, each with a square eye and a boss on either side of it, and Moldorm's tower large rocks that get narrow towards their lower ends.
+// edges, each with a square eye and a boss on either side of it, houses of blue stone have a ring on each, and Moldorm's tower has large rocks
+// whose points hang over the room.
 #include <array>
 #include <cmath>
 #include <initializer_list>
@@ -32,7 +33,7 @@ class WallCourses::Carver {
 public:
     Carver(const WallCourses& walls, const Run& run, const WallCourse& course, const Place& place, double lit, double high, std::vector<Corner>& corners)
         : run_(run), course_(course), place_(place), lit_(lit), high_(high), corners_(corners) {
-        for (int tone = 0; tone < kTones; tone++) tones_[tone] = walls.colour_of(run, place.from + wide_ / 2, tone);
+        for (int tone = 0; tone < kTones; tone++) tones_[tone] = walls.colour_of(run, place.from + wide_ / 2, own_tone(walls.grid_.wall_kind, tone));
     }
 
     // So far does a place stand out, and so much of the light from above gets there.
@@ -49,25 +50,15 @@ public:
         made.up = 0.5 * dot.y / high_;
         return made;
     }
-    // A place on the wall's top, so high over it: at its front edge (0), at the pale one around the room (1), or between them.
-    Node above(double along, double part, double over, double open) const {
-        const double front = run_.lean - course_.out, other = run_.other - course_.out, far = run_.far - kPaleEdge;
-        Node made;
-        made.back = front + (far - front) * part;
-        made.z = run_.high + over;
-        // It does not reach over the top of a wall that it meets.
-        const double across = other + (far - other) * part;
-        made.along = std::clamp(place_.from + wide_ * (along / kWide + 0.5), run_.begins(across, made.z), run_.ends(across, made.z));
-        made.open = open;
-        // No joint is on it (stone_shaders.h).
-        made.across = 0.5 + 0.5 * along / kWide;
-        made.up = 0.64 + 0.18 * part;
-        return made;
+    // A place anywhere: from the middle of the block, behind the foot of the wall and over it. `up` is where on its stone it is (Node).
+    Node at(double x, double back, double z, double open, double up) const {
+        const double along = x / kWide + 0.5, behind = back + (run_.other - run_.lean) * z / run_.high;
+        const double first = place_.first ? run_.begins(behind, z) - place_.from : 0, last = place_.last ? run_.ends(behind, z) - place_.to : 0;
+        return {place_.from + wide_ * along + first * (1 - along) + last * along, back, z, {}, open, std::clamp(along, 0.0, 1.0), up};
     }
     // A flat one, in a tone of the wall. Three corners make a triangle.
-    void add(std::initializer_list<Node> nodes, int tone) const { add(nodes, tones_[tone], lit_); }
-    // `leans`: it has light as if it leaned so far towards the room.
-    void add(std::initializer_list<Node> nodes, const Stone::Colour& colour, double lit, double leans = 0) const {
+    void add(std::initializer_list<Node> nodes, int tone) const { add(nodes, tones_[tone]); }
+    void add(std::initializer_list<Node> nodes, const Stone::Colour& colour) const {
         constexpr double kHidden = -0.3, kFlat = 1e-6;  // what looks away from us so far is never seen
         std::array<Node, 4> around;
         for (size_t i = 0; i < 4; i++) around[i] = nodes.begin()[std::min(i, nodes.size() - 1)];
@@ -76,11 +67,10 @@ public:
         const double outwards = faces.y * ahead_ + faces.z * raised_;
         if (outwards < -kFlat || (outwards < kFlat && faces.z < 0)) faces = faces * -1.0;  // one straight out of the wall looks up
         const double south = run_.way == kSouth ? faces.y : run_.way == kNorth ? -faces.y : faces.x;
-        if (south * 0.56 + faces.z * 0.83 < kHidden) return;
-        if (leans > 0) faces = unit(faces + Vector{0, leans, 0});
+        if (!run_.around && south * 0.56 + faces.z * 0.83 < kHidden) return;
         for (Node& at : around) {
             at.normal = faces;
-            corners_.push_back(corner(run_, colour, lit, at, true));
+            corners_.push_back(corner(run_, colour, lit_, at, true));
         }
     }
     // Those between two rings, but not the two of a corner that is lost
@@ -105,6 +95,16 @@ public:
         }
         add({node(inner[0], out, 1), node(inner[1], out, 1), node(inner[2], out, 1), node(inner[3], out, 1)}, front);
     }
+    // A hole with steep sides, so deep that it is black in there
+    void add_hole(double left, double foot, double right, double top, double soft, double deep, int side) const {
+        constexpr double kAtEdge = 0.7, kGround = 0.05;
+        const Dot outer[4] = {{left, foot}, {right, foot}, {right, top}, {left, top}}, inner[4] = {{left + soft, foot + soft}, {right - soft, foot + soft}, {right - soft, top - soft}, {left + soft, top - soft}};
+        add({node(inner[0], -deep, kGround), node(inner[1], -deep, kGround), node(inner[2], -deep, kGround), node(inner[3], -deep, kGround)}, side);
+        for (size_t i = 0; i < 4; i++) {
+            const size_t next = (i + 1) % 4;
+            add({node(outer[i], 0, kAtEdge), node(outer[next], 0, kAtEdge), node(inner[next], -deep, kGround), node(inner[i], -deep, kGround)}, side);
+        }
+    }
 
 private:
     const Run& run_;
@@ -120,112 +120,126 @@ private:
 void WallCourses::add_eyed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const {
     constexpr double kHigh = 7;
     const Carver on(*this, run, course, place, lit, kHigh, corners);
-    // The ground, which lies in the shade of the edge above
-    on.add({on.node({-kWide / 2, 0}, 0, 0.7), on.node({kWide / 2, 0}, 0, 0.7), on.node({kWide / 2, kHigh}, 0, 0.25), on.node({-kWide / 2, kHigh}, 0, 0.25)}, 1);
+    // The ground, which lies in the shade of the edge above. The eye, its frame and the wall are of one stone, so it is this shade that lets one read them.
+    // It lies around two holes and comes after them, or one would see more of these than their mouths. An eye
+    // that goes around would see through a gap between it and the ledge below.
+    constexpr double kLow = 0.42, kDeep = 0.16, kSill = 2.6, kTop = 5.4, kInner = 3.5, kOuter = 5.5, kSide = kWide / 2;
+    const auto ground = [&](double left, double low, double right, double high) {
+        const auto lit_at = [](double up) { return kLow + (kDeep - kLow) * up / kHigh; };
+        on.add({on.node({left, low}, 0, lit_at(low)), on.node({right, low}, 0, lit_at(low)), on.node({right, high}, 0, lit_at(high)), on.node({left, high}, 0, lit_at(high))}, 1);
+    };
+    for (const double left : {-kOuter, kInner}) on.add_hole(left, kSill, left + kOuter - kInner, kTop, 0.3, 0.9, 1);
+    ground(-kSide, run.around ? -1.5 : 0, kSide, kSill);
+    ground(-kSide, kSill, -kOuter, kTop);
+    ground(-kInner, kSill, kInner, kTop);
+    ground(kOuter, kSill, kSide, kTop);
+    ground(-kSide, kTop, kSide, kHigh);
     on.add_slab(-4.4, 0, 4.4, 1.1, 0.25, 0.9, 1, 2);
-    for (const double side : {-1.0, 1.0}) {
-        on.add_slab(side * 4.7 - 0.95, 2.7, side * 4.7 + 0.95, 5.3, 0.4, 0.9, 1, 2);
-        on.add_slab(side * 6.85 - 1.05, 0.1, side * 6.85 + 1.05, kHigh, 0.45, 1.5, 1, 3);
-    }
+    for (const double side : {-1.0, 1.0}) on.add_slab(side * 6.85 - 1.05, 0.1, side * 6.85 + 1.05, kHigh, 0.45, 1.5, 1, 3);
     // Some of the eyes have lost a piece.
     const int lost = chance(place.number, place.seed, 62) < course.cut.broken ? static_cast<int>(chance(place.number, place.seed, 63) * 3.99) : -1;
     const Dot middle{0, 4};
-    const Ring foot = ring(middle, 3.2, 2.75, 1.0, 0, 0.5), outer = ring(middle, 2.75, 2.35, 0.9, 1.6, 1), inner = ring(middle, 1.6, 1.3, 0.35, 1.6, 1), bottom = ring(middle, 1.25, 1.0, 0.2, 0.2, 0.4);
+    const Ring foot = ring(middle, 3.2, 2.75, 1.0, 0, 0.3), outer = ring(middle, 2.75, 2.35, 0.9, 1.6, 1), inner = ring(middle, 1.6, 1.3, 0.35, 1.6, 1), bottom = ring(middle, 1.25, 1.0, 0.2, 0.2, 0.12);
     on.add_sides(foot, outer, 2, lost);
     on.add_front(bottom, 1);
     on.add_sides(bottom, inner, 1, lost);
     on.add_sides(inner, outer, 3, lost);
 }
 
-// What tells one large rock from the next. Its upper face begins at the outer edge of the wall's top and has its point over the room.
-struct WallCourses::Prow {
-    Prow(const Run& run, const Place& place) : deep(run.far - kPaleEdge - run.lean) {
-        for (int i = 0; i < 8; i++) any[i] = chance(place.number, place.seed, 64 + i) * 2 - 1;
-        left = -6.6 + any[0];
-        right = 6.8 + any[1];
-        point = 0.6 + 1.4 * any[2];
-        out = 4.2 + 0.7 * any[3];
-    }
-    double any[8];             // from -1 to 1
-    double deep;               // from one edge of the wall's top to the other
-    double left, right;        // the ends of that face, from the middle of its place
-    double point, out;         // where its point is, and how far that lies before the wall
-    double inside(double end) const { return end + (point - end) * deep / (deep + out); }  // where its edge comes to that of the wall
-};
-
-// From there the rock gets narrow down to its foot. A low wall has hardly any top, so all of the face leans towards us.
-void WallCourses::add_peaked(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const {
-    constexpr double kHigh = 14, kPale = 1.1;
+// A block in a house, as the game draws it: its lower corners are round, a pale edge runs down either side, and in its middle there is a ring. All of it is one stone and lies close to
+// the wall, so there is no hole in it. The only shade on it is that of the slabs above.
+void WallCourses::add_ringed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const {
+    constexpr double kHigh = 8, kSide = kWide / 2, kHalf = 7.35, kLowest = 0.45, kRound = 1.8, kSoft = 0.45, kOut = 0.9, kShade = 5.4, kOpen = 0.92, kShaded = 0.38, kGap = 0.30, kBelow = 0.45;
     const Carver on(*this, run, course, place, lit, kHigh, corners);
-    const Prow is(run, place);
-    const Dot left{-7.8, kHigh}, right{7.8, kHigh}, foot{-2.7 + 0.8 * is.any[4], 0.8 + 0.8 * is.any[5]}, other{2.6 + 0.8 * is.any[6], 0.4 + 0.6 * is.any[7]};
-    const Node top_left = on.node(left, 0, 0.7), top_right = on.node(right, 0, 0.7), first = on.node(foot, 1.6, 0.6), second = on.node(other, 1.6, 0.6);
-    const Node behind = on.node(foot, -0.4, 0.3), beside = on.node(other, -0.4, 0.3);
-    on.add({behind, beside, second, first}, 0);
-    if (run.part != WallPart::kLow && run.far > 0) {
-        const Node bent = on.node({is.point * 0.6 + 0.9 * is.any[0], 6.6 + 1.1 * is.any[1]}, is.out * 0.86, 0.85), point = on.node({is.point, kHigh}, is.out, 1);
-        const Node aside = on.node({-6.6 + 0.7 * is.any[6], 5.8 + is.any[5]}, 0.4, 0.55), astray = on.node({6.4 + 0.7 * is.any[4], 5.4 + is.any[7]}, 0.4, 0.45);
-        on.add({aside, behind, first, bent}, 1);
-        on.add({beside, astray, bent, second}, 0);
-        on.add({first, second, bent}, 2);
-        on.add({top_left, aside, bent, point}, 2);
-        on.add({astray, top_right, point, bent}, 1);
-        // Its shoulders, and the point of the face between them
-        const double from = is.inside(is.left), to = is.inside(is.right);
-        const Node a = on.node({from, kHigh}, 0, 1), b = on.node({to, kHigh}, 0, 1), c = on.node({from + kPale, kHigh}, 0, 1), d = on.node({to - kPale, kHigh}, 0, 1);
-        const Node e = on.node({is.point, kHigh}, is.out - kPale * 2, 1);
-        on.add({top_left, point, a}, 1);
-        on.add({b, point, top_right}, 1);
-        on.add({a, point, e, c}, 4);
-        on.add({point, b, d, e}, 4);
-        on.add({c, e, d}, 3);
-        return;
+    // What one sees between two of them, and below. An eye that goes around would see through a gap there.
+    const double low = run.around ? -1.5 : 0;
+    on.add({on.node({-kSide, low}, 0, kGap), on.node({kSide, low}, 0, kGap), on.node({kSide, kHigh}, 0, kGap), on.node({-kSide, kHigh}, 0, kGap)}, 0);
+    // From its upper left corner around its foot to the upper right one: its outline on the wall, and its face
+    const Dot outline[6] = {{-kHalf, kHigh}, {-kHalf, kLowest + kRound}, {-kHalf + kRound, kLowest}, {kHalf - kRound, kLowest}, {kHalf, kLowest + kRound}, {kHalf, kHigh}};
+    const double in = kHalf - kSoft, foot = kLowest + kSoft, bends = kRound - 0.4 * kSoft;
+    const Dot face[6] = {{-in, kHigh}, {-in, foot + bends}, {-in + bends, foot}, {in - bends, foot}, {in, foot + bends}, {in, kHigh}};
+    for (size_t i = 0; i < 5; i++) {
+        const bool is_side = i == 0 || i == 4;
+        on.add({on.node(outline[i], 0, kBelow), on.node(outline[i + 1], 0, kBelow), on.node(face[i + 1], kOut, kOpen), on.node(face[i], kOut, is_side ? kShaded : kOpen)}, is_side ? 2 : 1);
     }
-    const Dot from{-4.6 + is.any[0], kHigh}, to{4.8 + is.any[1], kHigh}, peak{is.point, 7.2 + 1.2 * is.any[4]};
-    const double out = is.out + 0.8;
-    const Node peaked = on.node(peak, out, 1);
-    on.add({top_left, behind, first, peaked}, 2);
-    on.add({top_left, peaked, on.node(from, 1.2, 0.8)}, 2);
-    on.add({beside, top_right, peaked, second}, 1);
-    on.add({top_right, on.node(to, 1.2, 0.8), peaked}, 1);
-    on.add({first, second, peaked}, 2);
-    // It has a worn edge, which is the lightest of all.
-    const Dot inner_from{from.x + kPale * 1.5, kHigh - kPale}, inner_to{to.x - kPale * 1.5, kHigh - kPale}, inner_peak{peak.x, peak.y + kPale * 1.6};
-    const Node a = on.node(from, 1.2, 0.8), b = on.node(to, 1.2, 0.8), c = on.node(inner_from, 1.7, 0.9), d = on.node(inner_to, 1.7, 0.9), e = on.node(inner_peak, out - 0.7, 1);
-    on.add({a, peaked, e, c}, 4);
-    on.add({peaked, b, d, e}, 4);
-    on.add({c, d, e}, 3);
+    const auto at = [&](const Dot& dot, double open) { return on.node(dot, kOut, open); };
+    on.add({at(face[1], kOpen), at(face[2], kOpen), at(face[3], kOpen), at(face[4], kOpen)}, course.front);
+    on.add({at(face[1], kOpen), at(face[4], kOpen), at({in, kShade}, kOpen), at({-in, kShade}, kOpen)}, course.front);
+    on.add({at({-in, kShade}, kOpen), at({in, kShade}, kOpen), at(face[5], kShaded), at(face[0], kShaded)}, course.front);
+    // Its pale edges, which get narrow where they go around its foot
+    constexpr double kLine = 1.05, kStands = 1.15;
+    for (const double side : {-1.0, 1.0}) {
+        const Dot a{side * in, kHigh}, b{side * in, foot + bends}, c{side * (in - bends), foot}, d{side * (in - kLine), foot + bends + 0.35}, e{side * (in - kLine), kHigh};
+        on.add({on.node(a, kStands, kOpen), on.node(b, kStands, kOpen), on.node(d, kStands, kOpen), on.node(e, kStands, kOpen)}, course.top);
+        on.add({on.node(b, kStands, kOpen), on.node(c, kStands, kOpen), on.node(d, kStands, kOpen)}, course.top);
+    }
+    const Dot middle{0, 4.2};
+    const Ring around = ring(middle, 2.65, 2.15, 1.0, kOut, 0.55), outer = ring(middle, 2.35, 1.90, 0.85, kOut + 0.55, 1), inner = ring(middle, 1.30, 1.05, 0.45, kOut + 0.55, 1), bottom = ring(middle, 1.10, 0.90, 0.35, kOut + 0.2, 0.92);
+    constexpr int kWhole = -1;
+    on.add_sides(around, outer, 1, kWhole);
+    on.add_front(bottom, 1);
+    on.add_sides(bottom, inner, 1, kWhole);
+    on.add_sides(inner, outer, course.top, kWhole);
 }
 
-// The upper faces of those rocks, one beside the other all around the room, with worn edges that are the lightest of all.
-void WallCourses::add_crests(const Run& run, double from, double to, std::vector<Corner>& corners) const {
-    constexpr double kThick = 1.7, kBevel = 0.7, kPale = 1.5, kBeside = 5, kPaleLit = 1.0, kLit = 0.85, kSide = 0.8, kLip = 0.7, kLow = 0.3, kLeans = 0.8;
-    const WallStyle style = wall_style(grid_.wall_kind, run.part);
-    const int number = style.count - 2;
-    if (number < 0 || run.far <= 0 || run.part == WallPart::kLow || style.courses[number].cut.shape != StoneCut::kPeaked) return;
-    const WallCourse& course = style.courses[number];
-    const Joints joints = joints_of(run, course, number);
-    const double grid_from = run.way == kEast || run.way == kWest ? grid_.y : grid_.x;
-    const auto is_bare = [&](double along) { return is_plain(run, static_cast<int>(std::floor((along - grid_from) / kTile))); };
-    const Stone::Colour side = on_top_of(WallStones::kOfTops), pale = on_top_of(WallStones::kOfEdges), face = on_top_of(WallStones::kOfCrests);
+// A large broken rock. Its top is as grey and as level as that of the wall and has three corners, one of which hangs over the room, and its worn edges catch the light. From that one
+// a ridge runs down to its foot, where it is narrow. In the drawing light comes from the left, so what falls back on the right of it is dark, down to the next rock.
+void WallCourses::add_peaked(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const {
+    constexpr double kAhead = 7.4, kOnLow = 9.4, kHalf = 4.6, kBegins = 0.2, kOver = 1.4, kTip = 0.5, kWorn = 0.7, kLift = 0.35, kBeside = 7.9, kBehind = 0.3, kSunk = 1.6, kDark = 0.30, kFlat = 0.52;
+    const Carver on(*this, run, course, place, lit, 1, corners);
+    double any[10];  // from -1 to 1
+    for (int i = 0; i < 10; i++) any[i] = chance(place.number, place.seed, 64 + i) * 2 - 1;
+    const bool low = run.part == WallPart::kLow;
+    const double foot = run.high * run.risen(course.low), high = run.high, tall = high - foot;
+    const double point = 0.4 + 1.4 * any[0], out = (low ? kOnLow : kAhead) + 0.8 * any[1], left = -kHalf + 0.8 * any[2], right = kHalf + 0.8 * any[3];
+    // So far the wall itself is behind its foot at a height.
+    const auto slope = [&](double z) { return run.lean * z / high; };
+    const auto spot = [&](double x, double z, double before, double open, double up) { return on.at(x, slope(z) - before, z, open, up); };
+    const Node tip = on.at(point, run.lean - out, high + kTip, 1, 0.5), a = on.at(left, run.lean - kBegins, high + kOver, 1, 0.5), b = on.at(right, run.lean - kBegins, high + kOver, 1, 0.5);
+    // What lies between it and the next one, up there and halfway down
+    const Node west = on.at(-kBeside, run.lean - kBehind, high - kSunk, 0.52, 0.45), east = on.at(kBeside, run.lean - kBehind, high - kSunk, 0.16, 0.45);
+    const auto with = [](Node node, double open) { return node.open = open, node; };
+    if (low) {
+        const Node before = on.at(-5.4 + 0.8 * any[4], run.lean - out * 0.8, high - 2.6, 0.46, 0.3), beyond = on.at(5.6 + 0.8 * any[5], run.lean - out * 0.8, high - 2.6, 0.18, 0.3);
+        on.add({west, before, tip, a}, course.front);
+        on.add({beyond, east, with(b, kDark), with(tip, kDark)}, course.front);
+    } else {
+        const double half = foot + (0.50 + 0.06 * any[4]) * tall;
+        const Node bend = spot(point * 0.6 + 1.0 * any[5], half, 4.4 + 0.7 * any[6], 0.86, 0.3), end = spot(-0.4 + 1.2 * any[7], foot + 1, 2.2, 0.55, 0.1);
+        const Node aside = spot(-7.6 + 0.5 * any[8], half + 0.04 * tall, 0.9, 0.62, 0.3), astray = spot(7.4 + 0.5 * any[9], half - 0.02 * tall, 0.7, 0.20, 0.3);
+        const Node lower = spot(-5.2 + 0.8 * any[4], foot + 0.12 * tall, 0.5, 0.40, 0.1), other = spot(4.6 + 0.8 * any[6], foot + 0.08 * tall, 0.4, 0.14, 0.1);
+        on.add({lower, end, bend, aside}, course.front);
+        on.add({with(end, kDark), other, astray, with(bend, kDark)}, course.front);
+        on.add({aside, bend, tip, west}, course.front);
+        on.add({with(bend, kDark), astray, east, with(tip, kDark)}, course.front);
+        on.add({west, tip, a}, course.front);
+        on.add({with(tip, kDark), east, with(b, kDark)}, course.front);
+    }
+    const Node inner = on.at(point, run.lean - out + kWorn * 1.8, high + kTip + kLift, 1, 0.64),
+               c = on.at(left + 1.6 * kWorn, run.lean - kBegins, high + kOver + kLift, 1, 0.72), d = on.at(right - kWorn, run.lean - kBegins, high + kOver + kLift, 1, 0.72);
+    on.add({a, tip, inner, c}, course.top);
+    on.add({tip, b, d, inner}, course.top);
+    on.add({with(c, kFlat), with(inner, kFlat), with(d, kFlat)}, course.top);
+}
+
+// Their tops go on over the edge of the wall's, each a different way. No mason has been in that tower, and a straight line over its rocks would be a parapet.
+void WallCourses::add_heads(const Run& run, const WallCourse& course, int number, double from, double to, std::vector<Corner>& corners) const {
+    constexpr double kLeast = 2.2, kMore = 3.2, kHalf = 4.6, kBegins = 0.2, kHigh = 1.75, kLies = 1.3;
+    // They come with the tops, whose picture has no pixel of the wall, and are as light as those: what is darker there would be a hole behind each of them.
+    const Stone::Colour colour = on_top_of(WallStones::kOfTops);
+    const double in_stone = light_in_stone(grid_.wall_kind), flat = in_stone_ ? in_stone : 0.80, back = in_stone_ ? in_stone : 0.92, lies = in_stone_ ? kOnEdge : 0.72;
+    Joints joints = joints_of(run, course, number);
+    lay_by_hand(run, course, joints);
     for (int stone = 0; stone < joints.count; stone++) {
-        const Place place{stone, joints.seed, joints.at(stone), joints.at(stone + 1), stone == 0, stone + 1 == joints.count, 0, 0};
+        const Place place{stone, joints.seed, joints.at(stone) + joints.half(stone), joints.at(stone + 1) - joints.half(stone + 1), stone == 0, stone + 1 == joints.count, 0, 0, 0, 1, {}};
         const double middle = (place.from + place.to) / 2;
-        if (middle < from || middle >= to || !is_bare(middle - kBeside) || !is_bare(middle + kBeside)) continue;
-        const Carver on(*this, run, course, place, 1, 1, corners);
-        const Prow is(run, place);
-        // Its face goes from the outer edge to that over the room, and a little down there, where its point goes on (add_peaked).
-        const double left = is.inside(is.left), right = is.inside(is.right), inner = 1 - kPale / is.deep;
-        const Node outer[] = {on.above(is.left, 1, kThick, kPaleLit), on.above(left, 0, kThick, kPaleLit), on.above(left, -kLip / is.deep, kLow, kPaleLit),
-                              on.above(right, -kLip / is.deep, kLow, kPaleLit), on.above(right, 0, kThick, kPaleLit), on.above(is.right, 1, kThick, kPaleLit)};
-        const Node within[] = {on.above(is.left + kPale * 1.6, inner, kThick, kLit), on.above(left + kPale, 0, kThick, kLit), on.above(left + kPale, -kLip / is.deep, kLow, kLit),
-                               on.above(right - kPale, -kLip / is.deep, kLow, kLit), on.above(right - kPale, 0, kThick, kLit), on.above(is.right - kPale * 1.6, inner, kThick, kLit)};
-        on.add({on.above(is.left - kBevel, 1, 0, 0.3), on.above(left - kBevel, 0, 0, 0.6), outer[1], outer[0]}, side, kSide);
-        on.add({on.above(right + kBevel, 0, 0, 0.6), on.above(is.right + kBevel, 1, 0, 0.3), outer[5], outer[4]}, side, kSide);
-        // It lies on the level, but shines like that of a rock which falls towards the room.
-        on.add({within[0], within[1], within[4], within[5]}, face, kOnEdge, kLeans);
-        on.add({within[1], within[2], within[3], within[4]}, face, kOnEdge, kLeans);
-        for (const int at : {0, 1, 3, 4, 5}) on.add({outer[at], outer[(at + 1) % 6], within[(at + 1) % 6], within[at]}, pale, kOnEdge, kLeans);
+        if (middle < from || middle >= to || !stands_plain(run, course, place)) continue;
+        const Carver on(*this, run, course, place, lit(course, place), 1, corners);
+        const auto any = [&](int which) { return chance(place.number, place.seed, which); };
+        const double left = -kHalf + 0.8 * (2 * any(66) - 1) + 1.1, right = kHalf + 0.8 * (2 * any(67) - 1) - 0.7;  // as the rock below it (add_peaked)
+        const auto spot = [&](double x, double behind, double high, double open) { return on.at(x, run.lean + behind, run.high + high, open, lies); };
+        const double deep = kLeast + kMore * any(76), other = kLeast + kMore * any(77);
+        on.add({spot(left, -kBegins, kHigh, flat), spot(right, -kBegins, kHigh, flat), spot(right - 0.6 - 2.2 * any(78), other, kLies, back), spot(left + 0.6 + 2.2 * any(79), deep, kLies, back)}, colour);
     }
 }
 

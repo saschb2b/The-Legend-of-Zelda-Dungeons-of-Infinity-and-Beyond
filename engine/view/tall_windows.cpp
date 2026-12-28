@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <vector>
 
+#include "view/openings.h"
+#include "view/in_depth.h"
 #include "view/shader_tools.h"
 #include "view/upper_storey.h"
 #include "view/window_light.h"
@@ -21,34 +22,40 @@ void put_way(Graphics& graphics, const char* name, const RoomWindow::Way& way) {
     put(graphics, name, {static_cast<float>(way.x), static_cast<float>(way.y), static_cast<float>(way.z)});
 }
 
+// Its wall ends on the crown of the one below. One of the castle has its sill there (upper_storey.h), and nothing below that.
+float foot_of(RoomWindow::Style style) {
+    const RoomWindow::Shape& shape = shape_of(style);
+    return std::min(-shape.below, opening_of(style) ? shape.tall + shape.frame + kBeside : shape.tall);
+}
+
 }  // namespace
 
 void TallWindows::close() {
-    for (int& planes : planes_) {
-        if (planes) graphics_.remove_block(planes);
-        planes = 0;
+    for (int& plane : planes_) {
+        if (plane) graphics_.remove_block(plane);
+        plane = 0;
     }
 }
 
-// One that stands on the ledge has its sill there (upper_storey.h), and nothing below that.
-int TallWindows::planes_of(RoomWindow::Style style) {
-    int& planes = planes_[style - RoomWindow::kTall];
-    if (!planes) {
+int TallWindows::plane_of(RoomWindow::Style style) {
+    int& plane = planes_[style - RoomWindow::kTall];
+    if (!plane) {
         const RoomWindow::Shape& shape = shape_of(style);
-        const float top = -shape.tall - shape.frame - kBeside, crown = -shape.below, foot = shape.tall + shape.frame + kBeside;
-        std::vector<Corner> corners;
-        const auto add = [&](float from, float from_back, float to, float to_back) {
-            corners.push_back({-1, from, from_back, 0xffffffff, 0, 0});
-            corners.push_back({1, from, from_back, 0xffffffff, 0, 0});
-            corners.push_back({1, to, to_back, 0xffffffff, 0, 0});
-            corners.push_back({-1, to, to_back, 0xffffffff, 0, 0});
-        };
-        add(top, 1, std::min(crown, shape.tall), 1);
-        if (crown < shape.tall) add(crown, 1, crown, 0);
-        if (crown < shape.tall) add(crown, 0, foot, 0);
-        planes = graphics_.add_mesh(corners.data(), corners.size() / 4);
+        const float top = -shape.tall - shape.frame - kBeside, foot = foot_of(style);
+        const Corner corners[] = {{-1, top, 0, 0xffffffff, 0, 0}, {1, top, 0, 0xffffffff, 0, 0}, {1, foot, 0, 0xffffffff, 0, 0}, {-1, foot, 0, 0xffffffff, 0, 0}};
+        if (style == RoomWindow::kNarrow) {
+            // The first strip crosses the sill, the second descends and the third unrolls over the floor.
+            std::vector<Corner> mesh(corners,corners+4);
+            for (float row=0; row<3; row++) {
+                mesh.push_back({-1,row,1,0xffffffff,0,0});
+                mesh.push_back({1,row,1,0xffffffff,0,0});
+                mesh.push_back({1,row+1,1,0xffffffff,0,0});
+                mesh.push_back({-1,row+1,1,0xffffffff,0,0});
+            }
+            plane = graphics_.add_mesh(mesh.data(),4);
+        } else plane = graphics_.add_mesh(corners, 1);
     }
-    return planes;
+    return plane;
 }
 
 void TallWindows::begin(const Frame& frame) {
@@ -60,30 +67,33 @@ void TallWindows::begin(const Frame& frame) {
     const Look look(graphics_, shaders_, frame);
     look.put_lamps();
     look.put_night();
+    put(graphics_, "Sheet", frame.lighting.far_flash());
 }
 
-void TallWindows::draw(const Frame& frame, bool upper) {
+void TallWindows::draw(const Frame& frame) {
     const Look look(graphics_, shaders_, frame);
-    const double eye = static_cast<double>(frame.camera.eye().x);
+    const double eye = frame.camera.leaning().between(static_cast<double>(frame.camera.eye().x));
     bool begun = false;
     rooms_.each([&](const RoomModel& room) {
         const Lighting::Room& light = frame.lighting.room(room.index);
         bool is_here = false;
-        if (upper && room.rises <= 0) return;
+        if (room.rises <= 0) return;
         for (const RoomWindow& window : room.windows.all) {
-            if (!RoomWindow::is_tall(window.style) || (!upper && shape_of(window.style).tall < -shape_of(window.style).below)) continue;
+            const Opening* const opening = opening_of(window.style);
+            if (!RoomWindow::is_tall(window.style) || (opening && opening->by_storey)) continue;
             if (!UpperStorey::is_seen(window.side, window.middle.x, eye, room.passes)) continue;
             if (!begun) begin(frame);
-            if (!is_here) look.put_room(light, room.present * (upper ? room.above : 1));
-            if (!is_here) look.put_falling(window.style);  // also where the storm does not come in
+            if (!is_here) look.put_room(light, room.present * room.above);
+            if (!is_here) look.put_falling(window.style), look.put_opening(window.style);  // also where the storm does not come in
             begun = is_here = true;
-            draw_window(room, window, light, upper);
+            look.put_watcher(room.index, window);
+            draw_window(room, window, light);
         }
     });
     if (begun) graphics_.set_shader(-1);
 }
 
-void TallWindows::draw_window(const RoomModel& room, const RoomWindow& window, const Lighting::Room& light, bool upper) {
+void TallWindows::draw_window(const RoomModel& room, const RoomWindow& window, const Lighting::Room& light) {
     const RoomWindow::Shape& shape = shape_of(window.style);
     const Walls& walls = *room.relief.walls;
     const bool is_aside = window.side == WallFrame::kWest || window.side == WallFrame::kEast;
@@ -93,18 +103,24 @@ void TallWindows::draw_window(const RoomModel& room, const RoomWindow& window, c
     put_way(graphics_, "Down", window.down);
     put_way(graphics_, "Out", window.out);
     put(graphics_, "Pane", {static_cast<float>(window.style), shape.half, shape.tall, 0});
-    put(graphics_, "Depths", {shape.deep, shape.deep + static_cast<float>(UpperStorey::kBehind), -shape.below, static_cast<float>(leans)});
+    // The sill goes on over the crown of the wall below, which leans back.
+    put(graphics_, "Depths", {shape.deep, shape.deep + static_cast<float>(UpperStorey::kBehind + leans * static_cast<double>(shape.tall + shape.below)), foot_of(window.style)});
     put(graphics_, "Reach", shape.half + shape.frame + kBeside);
     put(graphics_, "Body", {shape.frame, 0.12f, window.sunny ? 1.0f : 0.0f, static_cast<float>(std::fmod(window.middle.x * 0.37 + window.middle.y * 0.11, 6))});
     put(graphics_, "Dark", 1 - light.open);
-    put(graphics_, "There", upper ? room.rises : 1);
+    put(graphics_, "There", room.rises);
     put(graphics_, "Shed", light_through(window.style).around_it);
-    put(graphics_, "Frame", kFrame * (0.9f + 0.1f * light.open));
-    const float glass = light.glass * (upper ? room.above : 1);
-    put(graphics_, "Low", (window.sunny ? kLow : kLowAside) * glass);
-    put(graphics_, "High", (window.sunny ? kHigh : kHighAside) * glass);
-    const bool goes_down = shape.tall > -shape.below;
-    graphics_.draw_mesh(planes_of(window.style), upper ? 0 : 2, upper && goes_down ? 2 : 1, graphics_.plain().texture);
+    const Opening* const opening = opening_of(window.style);
+    put(graphics_, "Frame", (opening ? opening->stone : kFrame) * (0.9f + 0.1f * light.open));
+    const float glass = light.glass * room.above;
+    put(graphics_, "Low", (opening ? opening->low : window.sunny ? kLow : kLowAside) * glass);
+    put(graphics_, "High", (opening ? opening->high : window.sunny ? kHigh : kHighAside) * glass);
+    const int plane = plane_of(window.style);
+    graphics_.draw_mesh(plane, 0, 1, graphics_.plain().texture);
+    if (window.style == RoomWindow::kNarrow) {
+        const InDepth mist(graphics_, kSeenThrough);
+        graphics_.draw_mesh(plane, 1, 3, graphics_.plain().texture);
+    }
 }
 
 }  // namespace beyond

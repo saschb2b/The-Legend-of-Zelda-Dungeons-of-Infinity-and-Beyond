@@ -7,10 +7,18 @@ namespace beyond {
 
 void StoreyMoment::update(const Here& here, const UpperStorey* storey, const Habit& habit, int passed) {
     constexpr int kAsItGoes = 1000000;
-    const bool suits = habit.goes && storey && here.is_calm && (here.is_dark ? habit.in_dark : habit.in_light), is_left = where() >= 0 && where() != here.room;
-    clock_.update({kAsItGoes, habit.apart, habit.more}, here.floor, here.room, suits && !is_left ? Rare::kBest : Rare::kNowhere, passed);
+    const bool closed = here.is_shop || here.is_lair;
+    if (closed && habit.shadow) clock_.end();
+    const bool suits = habit.goes && storey && here.is_calm && !closed && (here.is_dark ? habit.in_dark : habit.in_light), is_left = where() >= 0 && where() != here.room;
+    // Where it has no way at all nobody has met it.
+    Lamp begins;
+    const bool has_way = suits && !is_left && (where() >= 0 || habit.goes(*storey, clock_.times(), 0, begins));
+    const bool is_best = !habit.is_for_the_dark || here.is_dark;
+    clock_.update({kAsItGoes, habit.apart, habit.more, habit.visits}, here.floor, here.room, !has_way || (!is_best && clock_.times() == 0) ? Rare::kNowhere : is_best ? Rare::kBest : Rare::kAnywhere, passed);
     if (where() < 0) return;
     enters_ = habit.enters;
+    std::copy(std::begin(habit.walkers), std::end(habit.walkers), std::begin(walkers_));
+    behind_ = habit.behind;
     std::fill(std::begin(way_), std::end(way_), 0.0f);
     // He may have left it behind. Then it fades where it was.
     if (where() == here.room && habit.goes && storey) {
@@ -29,6 +37,7 @@ void StoreyMoment::update(const Here& here, const UpperStorey* storey, const Hab
 }
 
 void StoreyMoment::look_back(float early) {
+    early_ = early;
     if (where() < 0) return;
     shown_.x = lamp_.x - way_[0] * early;
     shown_.y = lamp_.y - way_[1] * early;

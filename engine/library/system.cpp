@@ -11,9 +11,10 @@ namespace {
 
 // --- Time ------------------------------------------------------------------------------------------------------------
 
-Value get_timer(Call& call) { return call.engine().clock.microseconds(); }
-Value read_current_time(Call& call) { return call.engine().clock.microseconds() / 1000; }
-Value read_delta_time(Call& call) { return call.engine().clock.step_microseconds(); }
+int64_t elapsed(Engine& engine) { return engine.shared_time.on() ? engine.shared_time.elapsed() : engine.clock.microseconds(); }
+Value get_timer(Call& call) { return elapsed(call.engine()); }
+Value read_current_time(Call& call) { return elapsed(call.engine()) / 1000; }
+Value read_delta_time(Call& call) { return call.engine().shared_time.on() ? int64_t{16667} : call.engine().clock.step_microseconds(); }
 
 // --- The system ------------------------------------------------------------------------------------------------------
 
@@ -32,16 +33,16 @@ Value parameter_string(Call&) { return ""; }
 Value extension_exists(Call&) { return 0; }
 
 Value clipboard_set_text(Call& call) {
-    set_clipboard(std::string(call.text(0)));
+    if (!call.engine().files.guest()) set_clipboard(std::string(call.text(0)));
     return {};
 }
 
 // Whether the program was in the background since the step before.
-Value os_is_paused(Call& call) { return call.engine().input.paused() ? 1 : 0; }
+Value os_is_paused(Call& call) { return !call.engine().shared_time.on() && call.engine().input.paused() ? 1 : 0; }
 
 // Everything that is held down now does not count until it is pressed again.
 Value io_clear(Call& call) {
-    call.engine().input.clear();
+    call.engine().input.clear(call.engine().world.party.now());
     return {};
 }
 

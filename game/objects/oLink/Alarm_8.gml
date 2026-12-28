@@ -5,5 +5,5 @@ with(oLink) UpdateState(LinkState.Standing);
 
 if(UncurseAfterStar){
 	UncurseAfterStar = false;
-	MsgBox("Task completed!\\You are now uncursed.",,, Curse_Done);
+	MsgBox(Say("play.curse.done"),,, Curse_Done);
 }

@@ -86,7 +86,7 @@ void Effects::fly_stones(const Sight& sight, const Particle& middle) {
 }
 
 // It has met somebody. Where it meets a wall the game shows something else, which has its own effect.
-void Effects::leave_rod_beam(Sight& sight) {
+void Effects::leave_rod_beam(const Trace& sight) {
     Particle middle = sight.middle;
     middle.depth.row = 7;
     const int rod = static_cast<int>(sight.held[0]);
@@ -104,6 +104,7 @@ void Effects::leave_rod_beam(Sight& sight) {
 // Where it has hit a wall.
 bool Effects::watch_rod_fire(Sight& sight) {
     const int rod = static_cast<int>(read(sight, known_.index));
+    sight.held[0] = static_cast<float>(rod);  // for blacken_floor
     if (rod == kIceRod) return watch_cold_fire(sight);
     if (rod != kStoneRod) return watch_fire(sight);
     constexpr float kFoot = 3, kSize = 10;
@@ -194,11 +195,11 @@ bool Effects::watch_powder(Sight& sight) {
         grain.last = colour * 0.6f;
         return grain;
     };
-    if (passes(kThrown) && player_.id) {
+    if (const Trace& thrower = player().sight; passes(kThrown) && thrower.id) {
         Particle hand = middle;
-        hand.x = static_cast<float>(player_.x);
-        hand.y = static_cast<float>(player_.row);
-        hand.z = static_cast<float>(player_.z) + 15;
+        hand.x = static_cast<float>(thrower.x);
+        hand.y = static_cast<float>(thrower.row);
+        hand.z = static_cast<float>(thrower.z) + 15;
         for (int i = many(26); i > 0; i--) {
             Particle grain = grain_at(hand);
             constexpr float kWeight = 0.10f, kFar = 9;
@@ -315,27 +316,29 @@ bool Effects::watch_rod_charger(Sight& sight) {
 }
 
 // Under the cape nobody sees him, and the player knows him only by his shadow. A little of its magic falls off it.
-void Effects::follow_cape(const Instance& link) {
-    if (passed_ == 0 || player_.id != link.id || chance() > 0.16f * static_cast<float>(passed_)) return;
+void Effects::follow_cape(const Player& player) {
+    const Trace& sight = player.sight;
+    if (passed_ == 0 || sight.id == 0 || chance() > 0.16f * static_cast<float>(passed_)) return;
     Particle mote;
-    mote.depth = player_.depth;
+    mote.depth = sight.depth;
     mote.depth.row = 2;
-    mote.x = static_cast<float>(player_.x) + around(0, 6);
-    mote.y = static_cast<float>(player_.row);
-    mote.z = static_cast<float>(player_.z) + between(2, 30);
+    mote.x = static_cast<float>(sight.x) + around(0, 6);
+    mote.y = static_cast<float>(sight.row);
+    mote.z = static_cast<float>(sight.z) + between(2, 30);
     mote.up = -between(0.02f, 0.16f);
     add_mote(mote, {0.66f, 0.72f, 1.15f});
 }
 
 // The medallion wreaks havoc in the whole room: the air glows, and embers rise from the floor everywhere.
-void Effects::follow_medallion() {
-    if (player_.id == 0) return;
+void Effects::follow_medallion(const Player& player) {
+    const Trace& sight = player.sight;
+    if (sight.id == 0) return;
     if (storm_of_fire_ == 0) {
         Particle foot;
-        foot.depth = player_.depth;
-        foot.x = static_cast<float>(player_.x);
-        foot.y = static_cast<float>(player_.row);
-        foot.z = static_cast<float>(player_.z);
+        foot.depth = sight.depth;
+        foot.x = static_cast<float>(sight.x);
+        foot.y = static_cast<float>(sight.row);
+        foot.z = static_cast<float>(sight.z);
         add_ring(foot, 46, 30, {1.1f, 0.62f, 0.25f}, 0.6f);
         add_flash(foot, 34, 24, kFire, 0.5f);
         stir_up(foot, 12, 30, 2.6f, 0.4f);
@@ -343,8 +346,8 @@ void Effects::follow_medallion() {
     storm_of_fire_ += elapsed_;
     const float much = std::min(static_cast<float>(storm_of_fire_) / 60, 1.0f);
     Particle middle;
-    middle.x = static_cast<float>(player_.x);
-    middle.y = static_cast<float>(player_.row);
+    middle.x = static_cast<float>(sight.x);
+    middle.y = static_cast<float>(sight.row);
     if (storm_of_fire_ % 15 < std::max(elapsed_, 1)) cast_light(middle, kFire * (0.22f * much));
     for (int i = elapsed_; i > 0; i--) {
         if (chance() > 0.55f * much) continue;
@@ -384,7 +387,7 @@ bool Effects::watch_orb(Sight& sight) {
 }
 
 // What was in it is an event of its own.
-void Effects::leave_orb(Sight& sight) {
+void Effects::leave_orb(const Trace& sight) {
     const Colour& colour = sight.colour;
     if (colour.blue <= 0) return;  // it did not fly
     constexpr float kHalf = 6;

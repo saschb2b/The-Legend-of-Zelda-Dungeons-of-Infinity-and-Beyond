@@ -1,5 +1,7 @@
 #include "view/leaves.h"
 
+#include <iterator>
+
 namespace beyond {
 
 namespace {
@@ -16,7 +18,11 @@ void put(const Vector& at, const Vector& facing, PlantCorner& corner) {
 }  // namespace
 
 void Leaves::add(double depth, const PlantCorner (&corners)[4]) {
-    quads_.push_back({depth, {corners[0], corners[1], corners[2], corners[3]}});
+    quads_.push_back({depth, {corners[0].packed(), corners[1].packed(), corners[2].packed(), corners[3].packed()}});
+}
+
+void Leaves::add(double depth, const WoodCorner (&corners)[4]) {
+    quads_.push_back({depth, {corners[0].packed(), corners[1].packed(), corners[2].packed(), corners[3].packed()}});
 }
 
 void Leaves::add(const Leaf& leaf) {
@@ -83,13 +89,32 @@ void Leaves::add_dark(PlantCorner like, const Vector& middle, double wide, doubl
     add(dot(middle, eye_) + nearer, corners);
 }
 
+void Leaves::add_core(PlantCorner like, const Vector& middle, double wide, double up, double down) {
+    const double half = (up + down) / 2;
+    const Vector raised = middle + Vector{0, 0, (up - down) / 2}, east{wide, 0, 0}, south{0, wide, 0}, above{0, 0, half};
+    struct Disc {
+        Vector middle, across, up;
+    };
+    like.light = 0.25;
+    like.shape = PlantShape::kHollow;
+    for (const Disc& disc : {Disc{middle, east, south * -1}, Disc{raised, east, above}, Disc{raised, south, above}}) {
+        PlantCorner corners[4];
+        for (int k = 0; k < 4; k++) {
+            const double aside = k == 1 || k == 2 ? 1 : -1, higher = k < 2 ? 1 : -1;
+            PlantCorner& corner = corners[k] = like;
+            put(disc.middle + disc.across * aside + disc.up * higher, {0, 0.3, 0.954}, corner);
+            corner.across = aside;
+            corner.along = k < 2 ? 0 : 1;
+        }
+        add(dot(middle, eye_), corners);
+    }
+}
+
 std::vector<Corner> Leaves::take() {
     std::stable_sort(quads_.begin(), quads_.end(), [](const Quad& a, const Quad& b) { return a.depth < b.depth; });
     std::vector<Corner> packed;
     packed.reserve(quads_.size() * 4);
-    for (const Quad& quad : quads_) {
-        for (const PlantCorner& corner : quad.corners) packed.push_back(corner.packed());
-    }
+    for (const Quad& quad : quads_) packed.insert(packed.end(), std::begin(quad.corners), std::end(quad.corners));
     quads_ = {};
     return packed;
 }

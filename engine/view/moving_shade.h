@@ -19,7 +19,7 @@ public:
     MovingShade(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
     // Those on one of the floors, into the canvas of the shadows (shadows.h), whose view is set. In red lies what takes some of all light, in alpha what
-    // takes the main light.
+    // takes the main light, and in green what takes that of the windows. In the lighter qualities that light itself is there, and goes where they are.
     void draw(const Frame& frame, bool upper);
 
 private:
@@ -36,12 +36,16 @@ private:
         float tall = 0;                  // and its height
         float picture[4] = {};           // on the page of figures: the middle of its feet, and a pixel to the right and up. 0 for a solid one
         float left = 0, right = 0;       // where that ends, or 1 for what is round
+        float feet = 0;                  // half the width of who has one, at his feet
+        float turned = 0;                // and half of what that picture is deep once it is turned to the light
         bool lies = false;               // flat in the air: its picture shows it from above
     };
     static bool body_of(const Frame& frame, const Stand& stand, Body& body);
+    void draw_in_sunlight(const Frame& frame, bool upper);
     void draw_shadows(const Frame& frame, bool upper);
     void draw_large(const Frame& frame, bool upper);
     void draw_marks(const Frame& frame, bool upper);
+    void draw_shapes(const Frame& frame, bool upper);
     void add(const Frame& frame, const Body& body, const Way& way, uint32_t colour);
     void flush(const Frame& frame);
 

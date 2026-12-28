@@ -1,0 +1,1204 @@
+# The main menu, the pause menu, and what all pages have in common.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. An answer, below a question
+msgctxt "menus.yes"
+msgid "Yes"
+
+#. An answer, below a question
+msgctxt "menus.no"
+msgid "No"
+
+#. On the page of the updates. RecompLauncher is a program that starts games and keeps them up to date
+msgctxt "menus.updates.says.launcher"
+msgid "RecompLauncher keeps this game up to date."
+
+#. On the page of the updates, while it asks
+msgctxt "menus.updates.says.looks"
+msgid "Looking for a new version..."
+
+#. On the page of the updates, over a bar that grows
+msgctxt "menus.updates.says.loads"
+msgid "Loading the new version..."
+
+#. On the page of the updates, when everything is there
+msgctxt "menus.updates.says.starts_again"
+msgid "The game starts again with the new version."
+
+#. On the page of the updates, where the program cannot load it by itself. "Its" is the version's
+msgctxt "menus.updates.says.opens_page"
+msgid "Its page opens in your browser."
+
+#. On the page of the updates, on an iPhone or iPad: who brings the new version there. Their names stay
+msgctxt "menus.updates.says.side_store"
+msgid "SideStore or AltStore brings it."
+
+#. On the page of the updates
+msgctxt "menus.updates.says.newest"
+msgid "You have the newest version."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_list"
+msgid "The list of versions cannot be read right now. Please try again later."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.does_not_start"
+msgid "The new version does not start on this device, so this one stays."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_network"
+msgid "There is no network. Connect this device and try again."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_answer"
+msgid "The server does not answer. Please try again later."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.wrong_date"
+msgid "The date of this device seems to be wrong. Set its clock and try again."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.broke_off"
+msgid "The connection broke off. Please try again."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_way"
+msgid "This device cannot look for new versions by itself."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.not_there"
+msgid "The server does not have the new version at the moment. Please try again later."
+
+#. On the page of the updates, in a copy that somebody has built without an address to ask
+msgctxt "menus.updates.says.not_here"
+msgid "This copy of the game does not look for new versions."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.cannot_replace"
+msgid "This program cannot replace itself. The new version is on the page of the game."
+
+#. On the page of the updates, when the game is open twice
+msgctxt "menus.updates.says.busy"
+msgid "Another window is loading the new version."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.too_much"
+msgid "The server says too much. Please try again later."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.unproven"
+msgid "This device cannot check who sends a new version, so it does not take any."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.wrong_file"
+msgid "What came is not the right file. Please try again."
+
+#. On the page of the updates, when it does not work. The reason comes from the system, most often in English
+msgctxt "menus.updates.says.cannot_store"
+msgid "The new version cannot be stored in {folder}: {reason}."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_space"
+msgid "There is not enough space for the new version in {folder}."
+
+#. On the page of the updates, when it does not work
+msgctxt "menus.updates.says.no_program"
+msgid "This version has no program for this device."
+
+#. The page "Updates"
+msgctxt "menus.updates.no_notes"
+msgid "No release notes were provided."
+
+#. The page "Updates"
+msgctxt "menus.updates.title"
+msgid "Updates"
+
+#. In front of the number of the version. The numbers stand below each other
+msgctxt "menus.updates.installed"
+msgid "Installed"
+
+#. In front of the number of the newer version
+msgctxt "menus.updates.available"
+msgid "Available"
+
+#. The page "Updates"
+msgctxt "menus.updates.restarts"
+msgid "Restarts to install."
+
+#. The page "Updates"
+msgctxt "menus.updates.saves"
+msgid "Your saves stay."
+
+#. The word beside the button that does it
+msgctxt "menus.updates.do.open"
+msgid "Open"
+
+#. The word beside the button that does it
+msgctxt "menus.updates.do.install"
+msgid "Install"
+
+#. The word beside the button that does it
+msgctxt "menus.updates.do.retry"
+msgid "Retry"
+
+#. The word beside the button that does it
+msgctxt "menus.updates.do.check"
+msgid "Check"
+
+#. The page "Updates"
+msgctxt "menus.updates.news"
+msgid "What's new"
+
+#. Behind the number of a version that is not finished yet
+msgctxt "menus.updates.preview"
+msgid "Pre-release"
+
+#. The heading above those who have translated the game
+msgctxt "menus.credits.translation"
+msgid "Translation"
+
+#. A line below it. {language} is the name that a language has for itself: "Français: Somebody"
+msgctxt "menus.credits.translation.by"
+msgid "{language}: {names}"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.original"
+msgid "Original Game"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.nintendo"
+msgid "Created by Nintendo 1991"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.more"
+msgid "and more..."
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.made"
+msgid "Design, Programming, Dialogue:"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.art"
+msgid "Original Art and Sounds"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.manual"
+msgid "Manual by"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.tools"
+msgid "Created Using"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.tiled"
+msgid "by Thorbjorn Lindeijer"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.libraries"
+msgid "Additional Libraries"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.input"
+msgid "Input by Juju Adams"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.xzip"
+msgid "Xzip by XGASoft"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.assets"
+msgid "Additional Assets"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.thanks"
+msgid "Special Thanks to"
+
+#. The people behind the game. Names stay as they are
+msgctxt "menus.credits.staff"
+msgid "Discord Staff"
+
+#. Goes on with "Discord Staff" above it. The space at its beginning says so
+msgctxt "menus.credits.community"
+msgid " & Community"
+
+#. The last words of the author of the original game, in two lines
+msgctxt "menus.credits.goodbye.1"
+msgid "This has been an incredible journey,"
+
+#. The last words of the author of the original game, in two lines
+msgctxt "menus.credits.goodbye.2"
+msgid "thank you very much for playing!"
+
+msgctxt "menus.options"
+msgid "Options"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.back"
+msgid "Back"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.cancel"
+msgid "Cancel"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.select"
+msgid "Select"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.updates"
+msgid "Updates"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.create"
+msgid "Create"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.edit"
+msgid "Edit"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.random"
+msgid "Random"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.customize"
+msgid "Customize"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.begin"
+msgid "Begin"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.resume"
+msgid "Resume"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.close"
+msgid "Close"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.open"
+msgid "Open"
+
+#. The word beside a button in the lower right corner of a page: one word, two at most, as short as it can be.
+msgctxt "menus.hint.more"
+msgid "More"
+
+msgctxt "menus.saves_were_broken"
+msgid "Your saves could not be read. The old file was kept, and a new one was made."
+
+msgctxt "menus.paused"
+msgid "Paused"
+
+#. The rows of the first page of the main menu.
+msgctxt "menus.home.floor_start"
+msgid "Start of this floor"
+
+#. The rows of the first page of the main menu.
+msgctxt "menus.home.quit"
+msgid "Quit game"
+
+#. The rows of the first page of the main menu.
+msgctxt "menus.home.new"
+msgid "New adventure"
+
+#. The rows of the first page of the main menu.
+msgctxt "menus.home.continue"
+msgid "Continue"
+
+#. The rows of the first page of the main menu.
+msgctxt "menus.home.player"
+msgid "Change player"
+
+#. The question before the game is left while the last save could not be written.
+msgctxt "menus.lost"
+msgid "Quit without saving?"
+
+#. The question before the game is left while the last save could not be written.
+msgctxt "menus.lost.detail"
+msgid "Your last save could not be written. It is lost when you quit now."
+
+#. The question before a new adventure takes the place of the saved one.
+msgctxt "menus.replace"
+msgid "Replace your saved adventure?"
+
+#. The question before a new adventure takes the place of the saved one.
+msgctxt "menus.replace.detail"
+msgid "Your player and records stay."
+
+#. The question before a new adventure takes the place of the saved one.
+msgctxt "menus.replace.answers.1"
+msgid "Keep save"
+
+#. The question before a new adventure takes the place of the saved one.
+msgctxt "menus.replace.answers.2"
+msgid "Begin adventure"
+
+#. The page that says that a saved adventure cannot be opened.
+msgctxt "menus.broken"
+msgid "Saved adventure"
+
+#. The page that says that a saved adventure cannot be opened.
+msgctxt "menus.broken.what"
+msgid "This adventure cannot go on."
+
+#. The page that says that a saved adventure cannot be opened.
+msgctxt "menus.broken.version"
+msgid "Another version of the game has saved it."
+
+#. The page that says that a saved adventure cannot be opened.
+msgctxt "menus.broken.missing"
+msgid "A part of what was saved is missing."
+
+#. The page that says that a saved adventure cannot be opened.
+msgctxt "menus.broken.kept"
+msgid "It is kept until you begin a new one."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.new"
+msgid "+  New player"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.no_adventure"
+msgid "No saved adventure"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.who"
+msgid "Who is playing?"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.played"
+msgid "Adventures played"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.won"
+msgid "Adventures won"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.deaths"
+msgid "Deaths"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.enemies"
+msgid "Enemies defeated"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.rupees"
+msgid "Rupees collected"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.treasures"
+msgid "Treasures opened"
+
+#. The records of a player, each beside its number.
+msgctxt "menus.players.records.best_time"
+msgid "Best time"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players"
+msgid "Players"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.actions.1"
+msgid "Play"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.actions.2"
+msgid "Rename"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.actions.3"
+msgid "Delete player"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.empty_name"
+msgid "Enter at least one letter."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.save_name"
+msgid "Save name"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.bosses"
+msgid "Bosses {number}"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.help.play"
+msgid "Play as {name}."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.help.rename"
+msgid "Change this player's name."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.help.delete"
+msgid "Erase this player with the saved adventure and all records."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.delete"
+msgid "Delete {name}?"
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.delete.adventure"
+msgid "The adventure on floor {number} and all records are erased."
+
+#. The page with all players, and that of one of them.
+msgctxt "menus.players.delete.records"
+msgid "All of this player's records are erased."
+
+#. "Random" is the word beside its button (menus.hint.random)
+msgctxt "menus.setup.help.hero"
+msgid "Your hero's look for this adventure. Random picks another."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.challenges"
+msgid "Your own mix of challenges. Customize changes each one."
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.help.replaces"
+msgid "Starts on floor 1. You confirm before your saved adventure is replaced."
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.help.begins"
+msgid "Starts on floor 1."
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.gear"
+msgid "Starting gear"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.challenges"
+msgid "Challenges"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.no_challenges"
+msgid "No extra challenges"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.begin"
+msgid "Begin adventure"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.tabs.1"
+msgid "Survival"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.tabs.2"
+msgid "Dungeon"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.tabs.3"
+msgid "Restrictions"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.restore"
+msgid "Restore standard challenges?"
+
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.restore.detail"
+msgid "Every challenge returns to Hero's Path."
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.1"
+msgid "Link"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.2"
+msgid "Girl"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.3"
+msgid "Monkey"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.4"
+msgid "Frog"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.5"
+msgid "Fox"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.6"
+msgid "Penguin"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.7"
+msgid "Rabbit"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.8"
+msgid "Wolf"
+
+#. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
+msgctxt "menus.setup.heroes.9"
+msgid "Mouse"
+
+#. Its rows.
+msgctxt "menus.pause.rows.1"
+msgid "Resume"
+
+#. Its rows.
+msgctxt "menus.pause.rows.2"
+msgid "Options"
+
+#. Its rows.
+msgctxt "menus.pause.rows.3"
+msgid "Controls"
+
+#. Its rows.
+msgctxt "menus.pause.rows.4"
+msgid "Start over"
+
+#. Its rows.
+msgctxt "menus.pause.rows.5"
+msgid "Quit to title"
+
+#. The pause menu of the second of two who play together: a row, its question, and what it means
+msgctxt "menus.pause.part"
+msgid "Step back"
+
+#. The pause menu of the second of two who play together: a row, its question, and what it means
+msgctxt "menus.pause.part.ask"
+msgid "Step back?"
+
+#. The pause menu of the second of two who play together: a row, its question, and what it means
+msgctxt "menus.pause.part.detail"
+msgid "You leave the adventure, and what you carry goes to your friend."
+
+#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+msgctxt "menus.pause.alone"
+msgid "Go on alone"
+
+#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+msgctxt "menus.pause.alone.ask"
+msgid "Go on alone?"
+
+#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+msgctxt "menus.pause.alone.detail"
+msgid "The light at your side goes out, and what it carried is yours."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.resume"
+msgid "Return to the adventure."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.options"
+msgid "Game, display, audio and control settings."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.start_over"
+msgid "Begin again on floor 1 with the same hero, gear and challenges. This adventure ends."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.keys"
+msgid "Check or change your keys."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.buttons"
+msgid "Check or change your buttons."
+
+#. Below the picture of the hero stands what the row does.
+msgctxt "menus.pause.help.quit"
+msgid "Close the game."
+
+#. The pause menu.
+msgctxt "menus.pause.no_tent"
+msgid "You have not reached a Save Tent yet, so this adventure is lost."
+
+#. The pause menu.
+msgctxt "menus.pause.last_tent"
+msgid "Next time you continue from your last Save Tent. What came after it is lost."
+
+#. The pause menu.
+msgctxt "menus.pause.to_title"
+msgid "Quit to title?"
+
+#. The pause menu.
+msgctxt "menus.pause.quit"
+msgid "Quit game?"
+
+#. The pause menu.
+msgctxt "menus.pause.quit.yes"
+msgid "Quit"
+
+#. The pause menu.
+msgctxt "menus.pause.bosses"
+msgid "Bosses"
+
+#. The pause menu.
+msgctxt "menus.pause.controller_lost"
+msgid "Controller lost"
+
+#. The pause menu.
+msgctxt "menus.pause.unwritten.quit"
+msgid "Your last save could not be written. It is lost when you quit."
+
+#. The pause menu.
+msgctxt "menus.pause.unwritten.title"
+msgid "Your last save could not be written. It is lost when you close the game."
+
+#. The pause menu.
+msgctxt "menus.pause.start_over"
+msgid "Start over?"
+
+#. The pause menu.
+msgctxt "menus.pause.start_over.saved"
+msgid "This adventure ends, together with its save. You begin again on floor 1."
+
+#. The pause menu.
+msgctxt "menus.pause.start_over.detail"
+msgid "This adventure ends. You begin again on floor 1."
+
+msgctxt "menus.custom_challenges"
+msgid "Custom challenges"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.again.1"
+msgid "Try again"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.again.2"
+msgid "Keep playing"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.again.3"
+msgid "Quit to title"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved"
+msgid "Game saved"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.not"
+msgid "Not saved"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.if_you_die"
+msgid "If you die, this save is lost."
+
+#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+msgctxt "menus.saved.waits"
+msgid "Waiting for your friend"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.full"
+msgid "The storage is full. Make some room and try again."
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.unwritten"
+msgid "Your saves cannot be written."
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.lost"
+msgid "Your adventure is lost when you close the game."
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.answers.1"
+msgid "Keep playing"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.answers.2"
+msgid "Quit to title"
+
+#. The page in a Save Tent, after the game has been saved, or could not be.
+msgctxt "menus.saved.answers.3"
+msgid "Quit game"
+
+#. In the corner, while the hero goes into the tent.
+msgctxt "menus.saving"
+msgid "Saving"
+
+#. In the corner, while the hero goes into the tent.
+msgctxt "menus.saving.done"
+msgid "Saved"
+
+#. In the corner, while the hero goes into the tent.
+msgctxt "menus.saving.not"
+msgid "Not saved"
+
+#. After the hero has fallen. "Game Over" stands above him in large letters.
+msgctxt "menus.over.answers.1"
+msgid "Start over"
+
+#. After the hero has fallen. "Game Over" stands above him in large letters.
+msgctxt "menus.over.answers.2"
+msgid "Quit to title"
+
+#. After the hero has fallen. "Game Over" stands above him in large letters.
+msgctxt "menus.over"
+msgid "Game Over"
+
+#. After the hero has fallen. "Game Over" stands above him in large letters.
+msgctxt "menus.over.minutes"
+msgid "{count} minute"
+msgid_plural "{count} minutes"
+
+#. After the hero has fallen. "Game Over" stands above him in large letters.
+msgctxt "menus.over.hours"
+msgid "{count} hour"
+msgid_plural "{count} hours"
+
+#. Hours and minutes together: "1 hour 20 minutes".
+msgctxt "menus.over.time"
+msgid "{hours} {minutes}"
+
+#. Where the hero has fallen, and how long the adventure was.
+msgctxt "menus.over.told"
+msgid "{place}, {time}"
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.cross"
+msgid "Only its cross works here. Start the game from Steam, then all its buttons do."
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.sleeps"
+msgid "Start the game from Steam, then all its buttons work. It may also help to hold its menu button."
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.added"
+msgid "Now in Steam"
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.added.detail"
+msgid "Steam takes the game into its library. Quit here, and start it there."
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.stay"
+msgid "Stay here"
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.add"
+msgid "Add it to Steam"
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad.go_on"
+msgid "Go on"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.none"
+msgid "None"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.none.help"
+msgid "Start with the standard gear."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.rupees"
+msgid "100 Rupees"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.rupees.help"
+msgid "Start with 100 rupees to spend in shops."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.slot"
+msgid "+1 Inventory slot"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.slot.help"
+msgid "Start with one more inventory slot."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.heart"
+msgid "+1 Heart"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.heart.help"
+msgid "Start with an extra heart container."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.shield"
+msgid "Wooden Shield"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.shield.help"
+msgid "Start with a Wooden Shield that blocks weak projectiles."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.rod"
+msgid "Rod of Stone"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.rod.help"
+msgid "Start with the Rod of Stone."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.orbs"
+msgid "10 Fire Orbs"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.orbs.help"
+msgid "Start with 10 Fire Orbs."
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.antidote"
+msgid "Antidote"
+
+#. What a new adventure begins with, on the page "New adventure".
+msgctxt "menus.gear.antidote.help"
+msgid "Start with an Antidote."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.start_hearts"
+msgid "Start hearts"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.start_hearts.help"
+msgid "Hearts at the start. Standard: 4."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_hearts"
+msgid "Max hearts"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_hearts.help"
+msgid "The most heart containers you can hold. Standard: 16."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense"
+msgid "Max defense"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense.1"
+msgid "Normal"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense.2"
+msgid "4"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense.3"
+msgid "3"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense.4"
+msgid "2"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_defense.help"
+msgid "Caps how much armor protects you. Standard: no cap."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness"
+msgid "Darkness"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness.1"
+msgid "Normal"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness.2"
+msgid "More"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness.3"
+msgid "All dark"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness.4"
+msgid "No lights"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.darkness.help"
+msgid "More dark rooms. Higher settings force darkness and limit lights."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.start_slots"
+msgid "Start slots"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.start_slots.help"
+msgid "Inventory slots at the start. Standard: 5."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees"
+msgid "Max rupees"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees.1"
+msgid "No limit"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees.2"
+msgid "400"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees.3"
+msgid "300"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees.4"
+msgid "200"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.max_rupees.help"
+msgid "The most rupees your wallet holds. Standard: no limit."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices"
+msgid "Shop prices"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices.1"
+msgid "Normal"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices.2"
+msgid "1.5x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices.3"
+msgid "2x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices.4"
+msgid "2.5x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.prices.help"
+msgid "Multiplies shop prices. Standard: normal prices."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies"
+msgid "Enemies"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies.1"
+msgid "Normal"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies.2"
+msgid "More"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies.3"
+msgid "Many"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies.4"
+msgid "Most"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.enemies.help"
+msgid "More enemies in each room. Standard: normal."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses"
+msgid "Curses"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses.1"
+msgid "Normal"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses.2"
+msgid "2x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses.3"
+msgid "4x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses.4"
+msgid "6x"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.curses.help"
+msgid "Multiplies the chance of curses. Standard: normal."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.no_map"
+msgid "No map"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.no_map.help"
+msgid "Dungeon maps are unavailable."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.no_food"
+msgid "No food"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.no_food.help"
+msgid "No food appears, and food shops stay empty."
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.wall_master"
+msgid "Wall Master"
+
+#. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
+msgctxt "menus.challenges.wall_master.help"
+msgid "A Wall Master follows you through the dungeon and attacks."
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.hero"
+msgid "Hero's Path"
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.hero.help"
+msgid "The standard adventure, with no extra challenges."
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.second"
+msgid "Second Quest"
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.second.help"
+msgid "Fewer hearts, more enemies and curses, darker rooms and higher prices."
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.master"
+msgid "Master Quest"
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.master.help"
+msgid "For veterans: few hearts, dark rooms, crowds of enemies and the Wall Master."
+
+#. The challenges that belong together. The names are those of the harder second rounds of the series.
+msgctxt "menus.presets.custom"
+msgid "Custom"
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.what_for"
+msgid "What for"
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.what_for.text"
+msgid "They show on which devices the game runs well, how far adventures get and what ends them."
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.never"
+msgid "Never sent"
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.never.text"
+msgid "Your name, an ID, your saves or anything you type."
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.where_to"
+msgid "Where to"
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.where_to.text"
+msgid "Our own server. It guesses country and city, and forgets your IP address. You can change this in Options at any time."
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.sent"
+msgid "What is sent"
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics.not_sent"
+msgid "What is not sent"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.always"
+msgid "Always"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.always.text"
+msgid "The version of the game, your language and that of the game, the screen size, the picture quality, the names of graphics chip and system, and the time."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.start"
+msgid "At the start"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.start.text"
+msgid "How long the game took to open, how fast it draws, and how the last start ended. Roughly, when you last played and how many adventures. Settings for picture and vibration. Keys, mouse, touch with stick or D-pad, or which controller, also when an adventure begins."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.way"
+msgid "On the way"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.way.text"
+msgid "Which floors and houses you visit, how smoothly they run and for how long. Hero, bonus, challenges, bosses, tents, shops, machines, what ended it, and whether it went on from a tent or from the stairs."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.installing"
+msgid "Installing"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.installing.text"
+msgid "Whether the original and updates arrived, or one word for what went wrong."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.never"
+msgid "Never"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.never.text"
+msgid "Your name, an ID of you, of this copy or of your device, anything you type, your files and saves, logs, and the model of your device."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.server"
+msgid "What the server does"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.server.text"
+msgid "It is our own, umami.saschb2b.com. From your IP address it guesses country and city and makes a number that changes every month, to count players. It does not keep the address."
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.waits"
+msgid "Until it is sent"
+
+#. The two pages of the list of all that is sent. Each part has a name and a text.
+msgctxt "menus.statistics.list.waits.text"
+msgid "What waits for your answer or for a network lies in a file beside your saves, the last 60 entries. If you say No, it is deleted."
+
+#. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
+msgctxt "menus.statistics"
+msgid "May the game send anonymous statistics?"
+
+#. One word in that line while the forest behind it is still being built, at the very first start. In small capitals
+msgctxt "menus.title.loading"
+msgid "loading"
+
+#. The line under the name of the game: what to press. All of it is in small capitals
+msgctxt "menus.title.touch"
+msgid "touch to begin"
+
+#. The line under the name of the game: what to press. All of it is in small capitals
+msgctxt "menus.title.button"
+msgid "press any button"
+
+#. The line under the name of the game: what to press. All of it is in small capitals
+msgctxt "menus.title.key"
+msgid "press any key"
+
+msgctxt "menus.level"
+msgid "Level {number}"
+
+msgctxt "menus.floor"
+msgid "Floor {number}"
+
+#. How long somebody has played, as short as it can be.
+msgctxt "menus.time.hours"
+msgid "{hours}h {minutes}m"
+
+#. How long somebody has played, as short as it can be.
+msgctxt "menus.time.minutes"
+msgid "{minutes}m"
+
+#. Somebody has a Steam Controller which the game cannot read by itself. All of it stands in a question over the first page.
+msgctxt "menus.steam_pad"
+msgid "Your Steam Controller"
+
+#. When this player has played last
+msgctxt "menus.played.today"
+msgid "today"
+
+#. When this player has played last
+msgctxt "menus.played.yesterday"
+msgid "yesterday"
+
+#. When this player has played last
+msgctxt "menus.played.days_ago"
+msgid "{count} day ago"
+msgid_plural "{count} days ago"

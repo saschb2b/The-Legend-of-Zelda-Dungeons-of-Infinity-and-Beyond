@@ -25,6 +25,7 @@ import changes
 import clang
 import clean
 import films
+import fresh
 import guide
 import hidden
 import rooms
@@ -425,6 +426,13 @@ class CheckTests(unittest.TestCase):
             changes.run(names, None, False)
             self.assertEqual((['rules'], ['short']), (ran, taken), 'what was right is not done again')
 
+    def test_a_check_is_only_known_for_the_files_that_it_saw(self):
+        with (tempfile.TemporaryDirectory() as folder, patch.multiple(changes, OUT=Path(folder), changed=lambda since: ['engine/view/water.cpp'], fingerprint=lambda folders: 'as it is', git=lambda *_: '')):
+            needs = changes.needed(['engine/view/water.cpp'])[0]
+            self.assertEqual(needs, changes.unseen('origin/main'))
+            Path(folder, 'done.json').write_text(json.dumps({name: 'as it is' for name in needs} | {'tests': '', 'same': 'as it was'}))
+            self.assertEqual(['tests', 'same'], changes.unseen('origin/main'))
+
     def test_the_table_names_files_and_checks_that_exist(self):
         known, table = files(), guide.checks()
         self.assertGreater(len(table), 7)
@@ -594,7 +602,7 @@ template <class T> struct L { enum { kThree }; };  // NO
         def lock(name, folder):
             taken.append(name)
             while first:  # somebody else was in the folder until now, and has built this
-                shared.note_down(folder / 'built.json', json.dumps({first.pop(): 'as it is'}))
+                shared.note_down(folder / 'built.json', json.dumps({first.pop(): 'as it is', 'program': shared.mark_of(folder / 'beyond')}))
             yield
 
         with tempfile.TemporaryDirectory() as folder:
@@ -613,6 +621,9 @@ template <class T> struct L { enum { kThree }; };  // NO
                 self.assertEqual(['folder', 'build', 'folder'], taken)
                 shared.build(['test_view_wind'], tree=tree)
                 self.assertEqual(3, len(taken))
+                (tree / 'build/beyond').write_text('of another day')  # and the note came from another PC
+                shared.build(['test_view_wind'], tree=tree)
+                self.assertEqual(['folder', 'build'], taken[3:], 'a note is about one program only')
 
     def test_who_is_alone_in_a_folder_does_not_wait_for_themselves(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -835,6 +846,77 @@ class BaseTests(RepositoryTests):
         self.assertIn('New of it here: new.', behind())
         self.git('merge', '-qs', 'ours', 'origin/main')
         self.assertEqual(behind(), '')
+
+
+class FreshTests(RepositoryTests):
+    """Whether a checkout is on the newest state of the common branch."""
+
+    def setUp(self):
+        super().setUp()
+        for key in ('user.name', 'user.email'):
+            self.git('config', key, 'somebody')
+        for where in (patch.object(fresh, 'ROOT', self.root), patch.object(fresh, 'git', lambda *words: shared.git(*words, tree=self.root))):
+            where.start()
+            self.addCleanup(where.stop)
+
+    def say(self, what=''):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = fresh.main(what)
+        return code, out.getvalue()
+
+    def others(self, name, words, title):
+        """Somebody else brings a file into the common branch."""
+        mine = self.git('branch', '--show-current').strip()
+        self.git('checkout', '-q', 'look')
+        self.put(name, words)
+        self.git('add', '.')
+        self.git('commit', '-qm', title)
+        self.git('checkout', '-q', mine)
+
+    def test_nobody_has_named_a_common_branch(self):
+        with self.assertRaisesRegex(shared.Problem, 'beyond.common'):
+            fresh.main()
+        self.git('config', 'beyond.common', 'gone')
+        with self.assertRaisesRegex(shared.Problem, 'git knows no gone'):
+            fresh.main()
+
+    def test_what_others_have_finished_comes_in(self):
+        self.git('config', 'beyond.common', 'look')
+        self.git('branch', 'look')
+        self.git('checkout', '-q', '-b', 'water')
+        self.assertEqual(self.say('stamp')[0], 0)
+        self.assertIn('on the newest state of look', self.say()[1])
+        self.others('well', 'deep', 'The well has a rope')
+        self.assertEqual(self.say('stamp')[0], 1)
+        self.assertRegex(self.say('stamp')[1], r'^water \w+, OLD: look has gone on since ')
+        self.assertRegex(self.say()[1], 'The well has a rope[^$]*nothing meets')
+        self.put('file', 'mine')
+        with self.assertRaisesRegex(shared.Problem, 'not committed'):
+            fresh.main('merge')
+        self.git('commit', '-qam', 'mine')
+        self.assertEqual(self.say('merge')[0], 0)
+        self.assertEqual(((self.root / 'well').read_text(), (self.root / 'file').read_text(), self.say()[0]), ('deep', 'mine', 0))
+
+    def test_what_git_cannot_join_stays_open(self):
+        self.git('config', 'beyond.common', 'look')
+        self.git('branch', 'look')
+        self.git('checkout', '-q', '-b', 'water')
+        self.others('file', 'theirs', 'The same place')
+        self.put('file', 'mine')
+        self.git('commit', '-qam', 'mine')
+        self.assertIn('Both sides have written in file', self.say()[1])
+        code, said = self.say('merge')
+        self.assertEqual((code, 'Both sides have written in file' in said), (1, True))
+        self.assertIn('<<<<<<<', (self.root / 'file').read_text())
+
+    def test_a_branch_can_follow_another(self):
+        self.git('config', 'beyond.common', 'look')
+        self.git('branch', 'look')
+        self.git('checkout', '-q', '-b', 'houses')
+        self.others('well', 'deep', 'The well has a rope')
+        self.git('branch', 'next', 'houses')
+        self.git('config', 'branch.houses.follows', 'next')
+        self.assertIn('on the newest state of next', self.say()[1])
 
 
 class CleanTests(RepositoryTests):

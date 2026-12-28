@@ -28,6 +28,7 @@ void ShownTiles::add(const Relief& relief) {
         for (size_t quad = part.first; quad < part.first + part.count; quad++) {
             const Corner* const corners = &relief.corners[quad * 4];
             const float kind = std::floor((corners->u + kHalf) / kStep), matter = std::floor((corners->v + Relief::kMatter / 8) / Relief::kMatter);
+            if (corners->u > Relief::kTrodden - Relief::kBeside / 2) add_edge(place, corners);
             if (kind == 0 || kind == 2) add(place, corners, kind * kStep, matter * Relief::kMatter, matter == kGround ? 0 : kBeside);
         }
     }
@@ -45,6 +46,17 @@ void ShownTiles::add(const Props& props) {
 bool ShownTiles::has(Atlas::Place place, int column, int row) const {
     if (column < 0 || row < 0 || column >= columns_ || row >= rows_) return false;
     return (places_[static_cast<size_t>(row * columns_ + column)] >> place & 1) != 0;
+}
+
+// The edge of a way through a forest shows the mud on its own tile and the grass of another one (GroundForm::Land).
+void ShownTiles::add_edge(Atlas::Place place, const Corner* quad) {
+    using Edge = GroundForm::Land::Edge;
+    const Edge edge = Edge::with_lawn(static_cast<int>(std::floor((quad->u - Relief::kTrodden) / Relief::kBeside + 0.5f)));
+    Corner own[4];
+    std::copy_n(quad, 4, own);
+    for (Corner& corner : own) corner.u = corner.x, corner.v = corner.y;
+    add(place, own, 0, 0, kBeside);
+    add(place, own, static_cast<float>(-edge.lawn_x * kTile), static_cast<float>(-edge.lawn_y * kTile), kBeside);
 }
 
 // The tiles that a face shows any of, and those that lie no further beside it.

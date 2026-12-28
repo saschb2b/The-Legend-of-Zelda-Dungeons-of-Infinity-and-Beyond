@@ -86,6 +86,7 @@ void Graphics::draw_recording(const Recording& recording, const Retouch& retouch
         state.port = state_.port;
         state.clip = state_.clip;
         state.writes = state_.writes;
+        state.depth = state_.depth;
         state.mark = state_.mark;
         if (retouch.blending == Retouch::kNew) {
             state.blending = state_.blending;

@@ -9,7 +9,7 @@ import time
 from changes import base
 from shared import ROOT, Problem, build, git, lock, shared
 
-KEPT = 2 * 24 * 3600  # seconds after which nobody is believed to need one any more
+KEPT = 24 * 3600  # seconds after which nobody is believed to need one any more. Each takes 150 MB and more
 
 
 def files(given=None):

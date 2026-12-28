@@ -13,11 +13,14 @@ enum class ThingShape : uint8_t { kNone, kPot, kSkull, kBlock, kPlate, kSpikes, 
                                   kPokerCabinet, kClawMachine, kPopMachine, kPoolTable, kRoller, kStoreSign, kHouseDoor, kSign, kKeyBlock, kGemRock,
                                   kPinball, kRacer, kRacerSeat, kDanceStage, kBallRain, kRoundTable, kSmallTable, kStool, kPrizes, kFairyPost,
                                   kArcadePorch, kTelevision, kEye, kSnowmanGlobe, kTreeGlobe, kGlobeStand, kMedusa, kCannon, kBeamos, kBeamosEye, kGatePost, kRod,
-                                  kKnob, kSwitchWall };
-constexpr int kThingShapes = 48;
+                                  kKnob, kSwitchWall, kBellTower, kTowerBell, kTowerPuck, kCuccoRide, kCuccoWing, kBook };
+constexpr int kThingShapes = 54;
 
 // Into how many pieces a quarter of a circle is cut, in the full quality and in the lighter ones.
 constexpr int kFineShapes = 6, kCoarseShapes = 2;
+
+// The book on the pegged table is a separate object in the game.
+void add_library_book(const SolidPlace& place, bool fine, ShapeFaces& to);
 
 // Adds one whose picture stands at that place, in such a detail. For some it matters which frame of its sprite that is, and for the eye of a statue how far
 // it has gone around (still_things.h). A roller has its own function, and so do the signs and doors of the village (village_signs.h).

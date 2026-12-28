@@ -48,6 +48,8 @@ constexpr const char* kIsWall = "vec4 what_is_it() { return vec4(WALL, 1.0); }\n
 constexpr const char* kIsDoor = "vec4 what_is_it() { return vec4(DOOR, 1.0); }\n";
 constexpr const char* kIsAsTold = "uniform vec4 Belongs;\nvec4 what_is_it() { return Belongs; }\n";
 
+constexpr const char* kIsPool = "vec4 what_is_it() { return vec4(inside(pool_at(place)) > 0.0 ? LIQUID : GROUND, 1.0); }\n";
+
 // Level with stones on it is the top of a wall, or a ledge around a lower floor.
 constexpr const char* kIsRelief = R"(
 vec4 what_is_it() {
@@ -93,12 +95,12 @@ constexpr struct {
     ShaderSet::Kind shader;
     const char* what;
 } kSceneShaders[] = {
-    {ShaderSet::kRelief, kIsRelief}, {ShaderSet::kBody, kIsBody}, {ShaderSet::kPlant, kIsPlant}, {ShaderSet::kMeadow, kIsPlant},
-    {ShaderSet::kCard, kIsAsTold}, {ShaderSet::kFigure, kIsAsTold}, {ShaderSet::kGameFigure, kIsAsTold}, {ShaderSet::kFall, kIsLiquid},
+    {ShaderSet::kRelief, kIsRelief}, {ShaderSet::kBody, kIsBody}, {ShaderSet::kPlant, kIsPlant}, {ShaderSet::kMeadow, kIsPlant}, {ShaderSet::kAroundPlant, kIsPlant}, {ShaderSet::kAroundMeadow, kIsPlant},
+    {ShaderSet::kCard, kIsAsTold}, {ShaderSet::kFigure, kIsAsTold}, {ShaderSet::kGameFigure, kIsAsTold}, {ShaderSet::kFall, kIsLiquid}, {ShaderSet::kDrain, kIsLiquid}, {ShaderSet::kLake, kIsLiquid}, {ShaderSet::kSilt, kIsLiquid},
     {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kEmber, kIsFlame}, {ShaderSet::kWay, kIsDoor},
-    {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing},
-    {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kScreenLight, kNothing}, {ShaderSet::kRill, kNothing},
-    {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kShaft, kNothing}, {ShaderSet::kWindow, kIsWall}, {ShaderSet::kStorey, kIsWall},
+    {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing}, {ShaderSet::kThread, kNothing},
+    {ShaderSet::kMist, kNothing}, {ShaderSet::kFog, kNothing}, {ShaderSet::kGroundFog, kNothing}, {ShaderSet::kStars, kNothing}, {ShaderSet::kGlow, kNothing}, {ShaderSet::kScreenLight, kNothing}, {ShaderSet::kRill, kNothing},
+    {ShaderSet::kSunbeam, kNothing}, {ShaderSet::kShaft, kNothing}, {ShaderSet::kWindow, kIsWall}, {ShaderSet::kStorey, kIsWall}, {ShaderSet::kFairyPool, kIsPool},
 };
 
 std::string with_main_as(std::string_view shader, const char* name) {
@@ -164,7 +166,7 @@ int Kinds::make(ShaderSet::Kind kind, const char* what) {
 }
 
 void Kinds::exchange(bool begins) {
-    int(&others)[kScene] = others_[static_cast<int>(shaders_.quality())];
+    int(&others)[kScene] = others_[static_cast<int>(shaders_.quality()) + (shaders_.is_around() ? kQualities : 0)];
     for (int i = 0; i < kScene; i++) {
         const auto& [kind, what] = kSceneShaders[i];
         if (!shaders_.has(kind)) continue;

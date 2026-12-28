@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "sound/samples.h"
 #include "sound/vorbis_stream.h"
 
 namespace beyond {
@@ -104,6 +105,7 @@ void SoundOutput::start(const SoundOrder& order) {
     voice.loops = order.loops;
     voice.step = order.step;
     voice.volume = {order.gain, order.gain, 0, 0};
+    voice.parts[0] = 1 - std::max(order.side, 0.0f), voice.parts[1] = 1 + std::min(order.side, 0.0f);
     voice.go_to(order.frame);
 }
 
@@ -136,13 +138,29 @@ void SoundOutput::add_voices(int count) {
     if (count <= 0) return;
     time_ += count;
     const float master = master_.at(time_);
+    const int delay = echo_delay.load(std::memory_order_relaxed);
     for (Voice& voice : voices_) {
         if (!voice.sound || voice.paused) continue;
         const Glide &sound = voice.sound->heard_gain, &group = groups_[voice.sound->group];
         const float gain = voice.volume.at(time_) * sound.at(time_) * group.at(time_) * master;
-        if (!voice.add_to(left_ + held_, right_ + held_, count, gain)) end(voice);
+        const bool comes_back = delay > count && voice.sound->echoes.load(std::memory_order_relaxed);
+        if (!(comes_back ? add_twice(voice, count, gain, delay) : voice.add_to(left_ + held_, right_ + held_, count, gain))) end(voice);
     }
+    echo_.hear(left_ + held_, right_ + held_, count);
     held_ += count;
+}
+
+// It is made alone, so that the walls have it as well.
+bool SoundOutput::add_twice(Voice& voice, int count, float gain, int delay) {
+    constexpr int kAll = kBlock + 2 * RateChanger::kMostTaps + Voice::kBeyond;
+    static_assert(kAll <= Echo::kAtOnce, "the echo takes all of it");
+    float alone[2][kAll] = {};
+    const int all = std::min(count + Voice::kBeyond, kAll);
+    const bool goes_on = voice.add_to(alone[0], alone[1], count, gain);
+    add(alone[0], all, 1, 0, left_ + held_);
+    add(alone[1], all, 1, 0, right_ + held_);
+    echo_.send(alone[0], alone[1], all, delay, echo_gain.load(std::memory_order_relaxed));
+    return goes_on;
 }
 
 void SoundOutput::decode(const SoundOrder& order) {

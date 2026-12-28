@@ -1,6 +1,7 @@
 """Reads one function: finds out what every name in it stands for and turns the tree of gml.py into parts."""
 import gml
 import kinds
+import words
 from names import CONSTANTS, OWN
 from parts import A_STRUCT, AN_ARRAY, ANYBODY, GLOBALS, INSTANCE, STRUCT, UNDEFINED, Function, Local, Part, Static, Who, depend, number
 
@@ -440,6 +441,8 @@ class Reader:
 
     def call_or_new(self, what, given, n, is_new):
         function, program = self.function, self.program
+        if what.kind == 'name' and what.parts[0] in words.ASK and not is_new:
+            return words.ask(self, what.parts[0], given, n)
         self.hint = what.parts[-1] if what.kind in ('name', 'dot') else 'inner'
         arguments = [self.expression(a) for a in given]
         if what.kind == 'name' and what.parts[0] not in function.locals and what.parts[0] not in function.statics:

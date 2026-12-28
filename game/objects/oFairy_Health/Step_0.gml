@@ -43,6 +43,7 @@ if( (SparkleVY > 0 && SparkleY >= oLink.y - 12) || (SparkleVY < 0 && SparkleY <=
 
 if(SparkleVX == 0 && SparkleVY == 0 && !Add){
 	HealthAdd(ChallengeMax_Hearts, false);
+	NovaPartyLight_HealWith(ChallengeMax_Hearts);
 	Add = true;
 }
 
@@ -55,7 +56,9 @@ if(!End && Add){
 }
 
 if(WaitForSoundEnd){
-	if(audio_sound_get_gain(Sound_FairySprinkle) <= 0){
+	var faded = NovaFadeSteps <= 0;
+	NovaFadeSteps--;
+	if(beyond_party_apart() ? faded : audio_sound_get_gain(Sound_FairySprinkle) <= 0){
 		audio_stop_sound(Sound_FairySprinkle);
 		audio_sound_gain(Sound_FairySprinkle, 1, 0);
 		with(oLink)	UpdateState(LinkState.Standing);

@@ -6,8 +6,10 @@
 
 #include "view/all_around.h"
 #include "view/cells.h"
+#include "view/houses.h"
 #include "view/pieces.h"
 #include "view/prop_builder.h"
+#include "view/rampart_stones.h"
 
 namespace beyond {
 
@@ -22,6 +24,7 @@ const PropCell& Props::cell(int plane, int column, int row) const {
 }
 
 Props::Range Props::between(Group group, double from, double to, Kind kind) const {
+    if (kind == kShades && !has_shades()) return {};
     const int start = row_of(from), stop = std::max(row_of(to), start);
     const uint32_t* const first = first_of(group, kind);
     return {first[start], first[stop] - first[start]};
@@ -149,6 +152,20 @@ void Props::raise(const Raised& body) {
     raised.push_back(body);
 }
 
+double Props::wall_over(double at_x, double at_y, bool is_open) const {
+    constexpr double kMerlon = RampartStones::kMerlon.height * kPropRise, kNone = -1e6;
+    if (walled.empty() || at_x < x || at_y < y) return kNone;
+    const int column = static_cast<int>((at_x - x) / kTile), row = static_cast<int>((at_y - y) / kTile);
+    if (column >= width || row >= height) return kNone;
+    const uint8_t there = walled[static_cast<size_t>(row * width + column)];
+    if (there == kNoWall || (there == kMayOpen && is_open)) return kNone;
+    double high = kRampartHigh;
+    for (const Raised& one : raised) {
+        if (one.round && std::hypot(at_x - one.x, at_y - one.y) < one.wide) high = std::max(high, one.high);
+    }
+    return high + kMerlon;
+}
+
 // Of a top over the floor that carries it, at a place on that floor.
 double Props::height_of_top(const PropCell& cell, double at_x, double at_y) const {
     if (!cell.rampart) return cell.prop.rows * kTile * kPropRise;
@@ -219,17 +236,21 @@ bool Props::is_dark(double at_x, double at_y) const {
     return lower == kDark || lower == kDark + 1 || upper == kDark || upper == kDark + 1;
 }
 
+bool Props::is_below_roof(double at_x, double at_y) const {
+    return cell(kOver, static_cast<int>(std::floor((at_x - x) / kTile)), static_cast<int>(std::floor((at_y - y) / kTile))).house;
+}
+
 bool Props::find_roof(double at_x, double at_y, Spot& spot) const {
     const double across = (at_x - x) / kTile, down = (at_y - y) / kTile;
     const int column = static_cast<int>(std::floor(across)), row = static_cast<int>(std::floor(down));
     const Prop& prop = cell(kOver, column, row).prop;
     if (!prop.is_top()) return false;
-    const double base = is_on_lower(kOver, column, foot_of(kOver, column, row)) ? kLowerFloor : 0;
+    const double base = is_on_lower(kOver, column, foot_of(kOver, column, row)) ? kLowerFloor : 0, tall = cell(kOver, column, row).house ? House::tall() : 1;
     const double drawn = at_y + prop.rows * kTile;
     for (const Roof& roof : roofs) {
         const double there = roof.find_row(at_x, drawn), high = roof.rise(at_x, there);
         if (high < 0) continue;
-        spot = {there, base + height_of_top(cell(kOver, column, row), at_x, drawn) + high, at_y, drawn, 0, false, false};
+        spot = {there, base + (height_of_top(cell(kOver, column, row), at_x, drawn) + high) * House::tall(), at_y, drawn, 0, false, false};
         return true;
     }
     double rise = 0;
@@ -238,7 +259,7 @@ bool Props::find_roof(double at_x, double at_y, Spot& spot) const {
         rise += rise_of_roof(column + i % 2, row + i / 2) * part_across * part_down;
     }
     const double on = at_y + prop.rows * kTile;
-    spot = {on, base + height_of_top(cell(kOver, column, row), at_x, on) + rise, at_y, on, 0, false, false};
+    spot = {on, base + (height_of_top(cell(kOver, column, row), at_x, on) + rise) * tall, at_y, on, 0, false, false};
     return true;
 }
 

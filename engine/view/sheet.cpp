@@ -163,7 +163,7 @@ constexpr Patch kPatches[] = {
     {80, 76, 6, 3, Matter::kSteel}, {80, 80, 6, 3, Matter::kLacquer},
     {50, 80, 8, 6, Matter::kCloth}, {58, 80, 22, 13, Matter::kVarnish}, {50, 86, 8, 7, Matter::kVarnish},
     {81, 86, 4, 4, Matter::kIron}, {80, 90, 6, 3, Matter::kWood}, {85, 81, 2, 2, Matter::kCloth},
-    {101, 76, 55, 18, Matter::kPlaster},
+    {101, 76, 55, 18, Matter::kPlaster}, {101, 82, 17, 12, Matter::kStone},
     {119, 80, 18, 4, Matter::kCrystal},
     {126, 94, 8, 4, Matter::kFire},
     // What stands in the rooms of the dungeons, four things for each kind of floor, and what lies on them. The others are of stone
@@ -190,7 +190,7 @@ Place place_of(uint32_t tile) {
 constexpr int kLastTop = 88, kLastLeft = 118, kLastColumns = 17;
 bool is_last_wall(int column, int row) { return row >= kLastTop && row < kLastTop + kKindRows && column >= kLastLeft && column < kLastLeft + kLastColumns; }
 // So do those of houses, of which there are three kinds.
-constexpr int kHousesTop = 76, kHousesLeft = 101, kHouseKinds = 3;
+constexpr int kHousesTop = 76, kHousesLeft = 101;
 bool is_house_wall(int column, int row) { return row >= kHousesTop && row < kHousesTop + kHouseKinds * kKindRows && column >= kHousesLeft && column < kHousesLeft + kLastColumns; }
 size_t tile_at(int column, int row) { return static_cast<size_t>(row * Sheet::kColumns + column); }
 size_t index_of(Sheet::Use use, size_t tile) { return static_cast<size_t>(use * kTiles) + tile; }
@@ -408,7 +408,7 @@ bool Sheet::is_lower_wall(uint32_t tile) {
 
 int Sheet::wall_kind(uint32_t tile) {
     const Place at = place_of(tile);
-    return is_house_wall(at.column, at.row) ? kNoKind : is_last_wall(at.column, at.row) ? kLastWalls : (at.row - kFloorsTop) / kKindRows;
+    return is_house_wall(at.column, at.row) ? kHouseWalls + (at.row - kHousesTop) / kKindRows : is_last_wall(at.column, at.row) ? kLastWalls : (at.row - kFloorsTop) / kKindRows;
 }
 
 uint32_t Sheet::beam_of(uint32_t tile) {

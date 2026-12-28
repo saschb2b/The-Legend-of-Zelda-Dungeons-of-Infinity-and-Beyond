@@ -237,11 +237,16 @@ void main() {
     } else if (shape < 3.5) {
         gl_FragColor = vec4(tint.rgb * (near * near * tint.a), 0.0);
     } else if (shape < 4.5) {
-        // Two fine rays that cross in a bright point.
-        vec2 way = abs(on);
-        float arm = max(1.0 - max(way.x, way.y) / size, 0.0), thin = min(way.x, way.y) / (Fine * 0.6 + 0.10 * size * arm * arm);
-        float star = arm * max(1.0 - thin * thin * 0.5, 0.0) + near * near * near * 0.30;
-        gl_FragColor = vec4(brighter(mix(tint.rgb, vec3(tint.a > 0.0 ? 1.0 : 0.0), arm * arm * 0.6), 1.5, arm * arm) * (star * tint.a), 0.0);
+        // A lamp in something polished: a small white core, and four fine rays that have come so far out of it as `age` says. Each of them ends in nothing, and has
+        // a breath of cold light there.
+        float turn = (how.w - 32.0) * 0.012 * step(0.5, how.w), reaches = max(size * age, 0.05), round = 0.10 * size + 0.17;
+        vec2 way = abs(vec2(on.x * cos(turn) + on.y * sin(turn), on.y * cos(turn) - on.x * sin(turn)));
+        float arm = max(1.0 - max(way.x, way.y) / reaches, 0.0), thin = min(way.x, way.y) / (Fine * 0.5 + 0.055 * size * arm * arm);
+        float ray = max(1.0 - 0.3 * thin * thin, 0.0), core = max(1.0 - dot(on, on) / (4.0 * round * round), 0.0);
+        ray *= ray * arm * (0.45 + 0.55 * arm);
+        core *= core * core;
+        vec3 light = mix(mix(tint.rgb, vec3(0.62, 0.80, 1.0), 0.35 * (1.0 - arm)), vec3(1.0), max(core, 0.55 * arm * arm));
+        gl_FragColor = vec4(brighter(light, 1.5, core) * (min(ray + core * 1.25 + 0.15 * near * near * near, 1.0) * tint.a), 0.0);
     } else if (shape < 5.5) {
         // A wave on water is thin, and dark behind its crest.
         float far = length(on), wave = step(31.5, how.w), wide = (1.2 + 2.6 * (1.0 - age)) * (1.0 - 0.58 * wave), off = (size * age - far) / wide;

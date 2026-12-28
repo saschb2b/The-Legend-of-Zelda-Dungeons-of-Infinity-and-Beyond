@@ -16,6 +16,7 @@ class RoomModels;
 class AirMarks {
 public:
     static constexpr double kStarts = 1.5;  // so high something is in the air until it has one
+    static constexpr int kMost = 4;         // that a shader knows at once
     struct Mark {
         const Stand* whose = nullptr;
         double x = 0, y = 0;                // its middle in the room,
@@ -24,6 +25,8 @@ public:
         bool on_lower = false, on_upper = false;  // the floors that show it
         bool on_scenery = false;            // and whether something that belongs to the room stands there
     };
+    // Whether it lies in the air, as an arrow or a bone does, and its picture shows it from above. Then its mark has that shape (MovingShade::draw_shapes).
+    static bool lies(const Stand& stand) { return stand.type->flight > 0 && stand.figure.cell.width > 0; }
     // The one of a thing. False if it has none.
     static bool find(const SolidThings& bodies, const Stand& stand, Mark& mark);
 
@@ -32,12 +35,14 @@ public:
     // For a shader with kMarkAbove: those on a thing, or on the scenery between two rows.
     void put_on(Graphics& graphics, const Frame& frame, const Stand& stand) const;
     void put_on_scenery(Graphics& graphics, double from, double to, bool lower) const;
+    bool fit_together() const { return on_scenery_ <= kMost; }  // whether those rows can be all that there are
 
 private:
     template <typename Lies>
     void put(Graphics& graphics, Lies&& lies) const;
 
     std::vector<Mark> marks_;
+    int on_scenery_ = 0;  // of these
 };
 
 }  // namespace beyond

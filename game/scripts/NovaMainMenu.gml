@@ -1,11 +1,13 @@
 // The main menu. These are functions of oMenu, which has:
-//   Page          "home", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
+//   Page          "home", "together", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
 //                 before all of them "statistics" as long as nobody has answered that question (NovaStatistics.gml). At the very first start there is
 //                 none of them, only "first" on the way into the game (NovaFirst.gml)
 //   Focus         the row of the page, FocusMemory remembers it for the other pages
 //   Dialog        whether a question lies over the page, DialogFocus is its row
 //   Draft         the new adventure that is being set up
 //   Edited        the player whose page is open. Only who is chosen in the list becomes the one who plays, global.UserIndex
+
+global.NovaMenuWasThere = false; // since the program began
 
 function NovaMenu_Init() {
     global.NovaFlown = false;
@@ -14,6 +16,7 @@ function NovaMenu_Init() {
     Statistics = NovaStatistics_New(true);
     Focus = 0;
     FocusMemory = {};
+    Together = NovaTogether_New(false);
     Dialog = false;
     DialogFocus = 0;
     SteamAsked = false;
@@ -119,13 +122,14 @@ function NovaMenu_QuitStep(close) {
 }
 
 function NovaMenu_HomeRows() {
-    var rows = ["New adventure", "Change player", "Options", "Quit game"];
-    if (is_struct(global.Users[global.UserIndex].SaveData)) array_insert(rows, 0, "Continue");
+    var rows = ["new", "player", "together", "options"];
+    if (beyond_can_quit()) array_push(rows, "quit");
+    if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
     return rows;
 }
 
 function NovaMenu_Continue() {
-    var save = global.Users[global.UserIndex].SaveData;
+    var save = NovaSave_Of(global.UserIndex);
     if (!NovaSave_Complete(save) || (global.SaveVersionCheck && save.GameVersion != VERSION)) {
         NovaMenu_Go("save-error", 0);
         return;
@@ -133,6 +137,7 @@ function NovaMenu_Continue() {
     NovaMenu_RememberPlayer();
     NovaTell_Continue();
     NovaPlayed_Mark();
+    NovaStairs_Choose();
     NovaMenu_Leave(Menu_ContinueGame);
 }
 
@@ -151,9 +156,7 @@ function NovaMenu_RowCount() {
 function NovaMenu_Close() {
     switch (Page) {
         case "home":
-            audio_stop_all();
-            PlaceStays = true;
-            NovaMenu_KeepLast(application_surface, true);
+            NovaMenuPlace_GoBack();
             room_goto(Room_Title);
             break;
         case "setup":
@@ -180,14 +183,18 @@ function NovaMenu_Confirm() {
     switch (Page) {
         case "home":
             switch (NovaMenu_HomeRows()[Focus]) {
-                case "Continue": NovaMenu_Continue(); break;
-                case "New adventure": NovaSetup_Open(); break;
-                case "Change player": NovaMenu_Go("players", NovaPlayers_RowOf(global.UserIndex)); break;
-                case "Options":
+                case "continue": NovaMenu_Continue(); break;
+                case "new": NovaSetup_Open(); break;
+                case "player": NovaMenu_Go("players", NovaPlayers_RowOf(global.UserIndex)); break;
+                case "together":
+                    NovaMenu_Go("together");
+                    if (!beyond_net_can()) NovaTogether_Go("couch");
+                    break;
+                case "options":
                     Options.page = "list";
                     NovaMenu_Go("options", 0);
                     break;
-                case "Quit game": NovaMenu_Quit(); break;
+                case "quit": NovaMenu_Quit(); break;
             }
             break;
         case "setup":
@@ -195,7 +202,7 @@ function NovaMenu_Confirm() {
             if (Focus == 2) {
                 ChallengePage = 0;
                 NovaMenu_Go("challenges", 0);
-            } else if (is_struct(global.Users[global.UserIndex].SaveData)) NovaMenu_Go("replace", 0);
+            } else if (is_struct(NovaSave_Of(global.UserIndex))) NovaMenu_Go("replace", 0);
             else NovaSetup_Begin();
             break;
         case "replace":
@@ -216,6 +223,7 @@ function NovaMenu_Confirm() {
 function NovaMenu_Shown() {
     if (Update.open) return "updates " + Update.now.state + string(Update.page);
     if (Page == "options") return NovaOptions_Shown(Options);
+    if (Page == "together") return Page + Together.page;
     if (Page == "statistics") return Page + NovaStatistics_Shown(Statistics);
     return Page + string(Dialog) + string(ChallengePage) + string(CreditPage);
 }
@@ -247,6 +255,10 @@ function NovaMenu_Play(close) {
         return;
     }
     if (instance_exists(ErrorMsgInst) || global.AltTab) return;
+    if (Page == "home" && beyond_net_state() == "failed") {
+        NovaTogether_Failed();
+        return;
+    }
 
     switch (Page) {
         case "options":
@@ -263,6 +275,7 @@ function NovaMenu_Play(close) {
                     break;
             }
             return;
+        case "together": NovaTogether_Step(close); return;
         case "home": if (NovaMenu_QuitStep(close) || NovaPadHelp_Step(close)) return; break;
         case "statistics":
             if (NovaStatistics_Step(Statistics, close)) NovaMenu_Go("home", 0);
@@ -329,15 +342,18 @@ function NovaHome_DrawShade(alpha) {
 function NovaHome_DrawCard(summary, fit, alpha) {
     var layout = NovaHome_Layout();
     var left = layout.card_x;
-    var top = NovaHome_CardTop(fit);
+    var top = NovaHome_CardTop(fit), more = NovaHome_CardMore(), of_floor = NovaStairs_IsFloor(global.UserIndex);
+    // "Start of this floor" is a line more, so all of them stand closer then
+    var lines = !of_floor ? [3, 17, 31] : (more > 0 ? [2.4, 15, 27.2, 43.6] : [2.4, 15.8, 29.2, 37.3]);
     NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
-    NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4, 60, 45, alpha);
+    NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4 + more / 2, 60, 45, alpha);
     var right = left + layout.card_w - 8;
-    NovaUI_Text(left + 72, top + 3, summary.name, 1, c_white, 0, alpha);
-    NovaUI_Text(right, top + 4, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
-    NovaUI_Text(left + 72, top + 17, NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
-    NovaUI_Hearts(left + 71, top + 31, summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
-    if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 38.5, "Level " + string(summary.level), 0.85, NovaGold, 1, alpha);
+    NovaUI_Text(left + 72, top + lines[0], summary.name, 1, c_white, 0, alpha);
+    NovaUI_Text(right, top + lines[0] + 1, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
+    NovaUI_Text(left + 72, top + lines[1], NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
+    NovaUI_Hearts(left + 71, top + lines[2], summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
+    if (of_floor) NovaUI_Text(left + 72, top + lines[3], Say("menus.home.floor_start"), 0.85, NovaCream, 0, alpha);
+    else if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 38.5, Say("menus.level", {number: summary.level}), 0.85, NovaGold, 1, alpha);
 }
 
 function NovaMenu_DrawHome() {
@@ -356,11 +372,22 @@ function NovaMenu_DrawHome() {
     var passed = PlaceFrom == undefined || PlaceTime > 75;
     var shown = NovaUI_Move(CardMotion, summary.saved && Focus == 0 && passed, 8);
     if (shown > 0) NovaHome_DrawCard(summary, fit, shown);
-    var hints = [NovaHint_Item("Updates"), NovaHint_Select()], strip = NovaHome_Strip(hints, fit);
+    var hints = [NovaHint_Item(Say("menus.hint.updates")), NovaHint_Select()], strip = NovaHome_Strip(hints, fit);
     NovaHint_DrawStrip(hints, strip.right, strip.y, strip.width, 1, true);
     if (!NovaTouch_There()) NovaUI_Text(max(global.NovaScreen.left, -NovaHome_Widest) + 12, NovaHome_Layout().hints_y - 1, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
-    if (QuitAsked && NovaSaved_IsOnlyHere()) NovaMenu_Dialog("Quit without saving?", "Your last save could not be written. It is lost when you quit now.", DialogFocus, "Quit game");
+    if (QuitAsked && NovaSaved_IsOnlyHere()) NovaMenu_Dialog(Say("menus.lost"), Say("menus.lost.detail"), DialogFocus, Say("menus.home.quit"));
     else if (!QuitAsked) NovaPadHelp_Draw();
+}
+
+function NovaHome_RowName(row) {
+    switch (row) {
+        case "continue": return Say("menus.home.continue");
+        case "new": return Say("menus.home.new");
+        case "player": return Say("menus.home.player");
+        case "together": return Say("together.title");
+        case "options": return Say("menus.options");
+        case "quit": return Say("menus.home.quit");
+    }
 }
 
 function NovaHome_DrawRows(summary, fit) {
@@ -371,9 +398,11 @@ function NovaHome_DrawRows(summary, fit) {
         var py = list.y + 1.5 + i * step - list.shown, seen = NovaList_Seen(list, py - 1.5, step), text_y = py + (step - 14.4) / 2;
         if (seen <= 0) continue;
         ui.alpha = before * seen;
-        NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, step - 3, rows[i], i == Focus, "", 1.25);
-        if (rows[i] == "Continue") NovaUI_Text(right, text_y, "Floor " + string(summary.floor), 0.95, NovaGold, 1);
-        if (rows[i] == "Change player") NovaUI_Text(right, text_y, summary.name, 0.95, NovaQuiet, 1, 0.9);
+        // The name of a row gives way to what stands at its end
+        var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : (rows[i] == "player" ? summary.name : "");
+        var wide = layout.rows_w - 20 - (told == "" ? 0 : NovaUI_TextWidth(told, 0.95) + 4);
+        NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, step - 3, name, i == Focus, "", NovaUI_Fitting(name, wide, 1.25));
+        NovaUI_Text(right, text_y, told, 0.95, goes_on ? NovaGold : NovaQuiet, 1, goes_on ? 1 : 0.9);
         ui.alpha = before;
         if (list.hears) NovaTap_Row(i, layout.rows_x, py - 1.5, layout.rows_w, step);
     }
@@ -389,17 +418,18 @@ function NovaMenu_DrawReplace() {
     // The answers of a phone need more room, and what is above them moves together
     var step = max(29, NovaMenu_Finger()), tall = step > 29, free = tall ? max(0, 95 - 2 * step) : 0;
     var top = tall ? 12 : 20, title = tall ? 17 + free * 0.25 : 30, card = tall ? 44 + free * 0.5 : 62, first = tall ? 214 - 2 * step : 143.5;
-    NovaMenu_Heading("New adventure");
+    NovaMenu_Heading(Say("menus.home.new"));
     NovaUI_Panel(menu.left, top, menu.width, tall ? 206 : 190);
-    NovaUI_Text(200, title, "Replace your saved adventure?", 1.15, c_white, 0.5);
+    var question = Say("menus.replace");
+    NovaUI_Text(200, title, question, NovaUI_Fitting(question, 234, 1.15), c_white, 0.5);
     NovaUI_Line(100, title + (tall ? 20 : 22), 200, 0.8, NovaGold);
     NovaPostcard_Draw(global.UserIndex, summary, 95, card, 76, 57);
     NovaUI_Text(180, card, summary.name, 1, c_white);
     NovaUI_Text(180, card + 15, NovaFloor_Name(summary.floor), 0.9, NovaGold);
-    NovaUI_Text(180, card + 29, "Floor " + string(summary.floor) + "   " + NovaPlayTime(summary.time), 0.9, NovaQuiet);
+    NovaUI_Text(180, card + 29, Say("menus.floor", {number: summary.floor}) + "   " + NovaPlayTime(summary.time), 0.9, NovaQuiet);
     NovaUI_Hearts(179, card + 45, summary.health, summary.hearts, 9, summary.hearts > 14 ? 8.6 : 9.2, 16);
-    NovaUI_Text(200, tall ? 104 + free * 0.75 : 126, "Your player and records stay.", 0.9, NovaCream, 0.5);
-    var answers = ["Keep save", "Begin adventure"];
+    NovaUI_Text(200, tall ? 104 + free * 0.75 : 126, Say("menus.replace.detail"), 0.9, NovaCream, 0.5);
+    var answers = SayAll("menus.replace.answers");
     for (var i = 0; i < 2; i++) {
         var press = NovaTap_Button(i, 110, first + i * step, 180, step);
         NovaUI_Button(110, first + 2.5 + i * step, 180, step - 5, answers[i], i == Focus, 1.1, 1, press);
@@ -410,13 +440,13 @@ function NovaMenu_DrawReplace() {
 
 function NovaMenu_DrawSaveError() {
     var menu = NovaMenu_Layout();
-    NovaMenu_Heading("Saved adventure");
+    NovaMenu_Heading(Say("menus.broken"));
     NovaUI_Panel(menu.left, 56, menu.width, 96);
-    var complete = NovaSave_Complete(global.Users[global.UserIndex].SaveData);
-    NovaUI_Text(200, 70, "This adventure cannot go on.", 1, c_white, 0.5);
+    var complete = NovaSave_Complete(NovaSave_Of(global.UserIndex));
+    NovaUI_Text(200, 70, Say("menus.broken.what"), 1, c_white, 0.5);
     NovaUI_Line(100, 92, 200, 0.8, NovaGold);
-    NovaUI_Text(200, 102, complete ? "Another version of the game has saved it." : "A part of what was saved is missing.", 0.95, NovaCream, 0.5);
-    NovaUI_Text(200, 122, "It is kept until you begin a new one.", 0.9, NovaQuiet, 0.5);
+    NovaUI_Text(200, 102, complete ? Say("menus.broken.version") : Say("menus.broken.missing"), 0.95, NovaCream, 0.5);
+    NovaUI_Text(200, 122, Say("menus.broken.kept"), 0.9, NovaQuiet, 0.5);
     NovaMenu_Hints([]);
 }
 
@@ -437,6 +467,7 @@ function NovaMenu_DrawBehind() {
 }
 
 function NovaMenu_Draw() {
+    if (NovaTouch_There()) NovaTouch_SayShoulders(); // they lie here as on the pages of an adventure
     NovaMenuPlace_Show();
     if (Page == "first") {
         NovaFirst_Draw();
@@ -450,10 +481,12 @@ function NovaMenu_Draw() {
     if (PlaceFrom != undefined) NovaTitleWords_DrawAnswer();
     if (!instance_exists(ErrorMsgInst)) {
         if (Page != "home" || Update.open) NovaMenu_Fit();
-        NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : Page), 1 - NovaMenu_Dissolved());
+        var shown = Page == "together" ? NovaMenu_Shown() : Page;
+        NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : shown), 1 - NovaMenu_Dissolved());
         if (Update.open) NovaUpdate_Draw();
         else switch (Page) {
             case "home": NovaMenu_DrawHome(); break;
+            case "together": NovaTogether_Draw(); break;
             case "statistics": NovaStatistics_Draw(Statistics); break;
             case "setup": NovaSetup_Draw(); break;
             case "challenges": NovaSetup_DrawChallenges(); break;

@@ -29,9 +29,9 @@ public:
     // everywhere gives their black lines its colour.
     void draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light);
 
-    // The player with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
+    // This hero with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
     // shine through his sword.
-    const Stand* bearer() const { return bearer_.figure.cell.width > 0 ? &bearer_ : nullptr; }
+    const Stand* bearer(int hero) const;
     // They have been moved since then.
     void follow(const std::vector<Stand>& stands);
 
@@ -44,7 +44,12 @@ public:
 private:
     enum Canvas { kDrawn, kColours, kHeights, kShapes, kCanvases };
     void lay(std::vector<Stand>& stands, const TiltedCamera& camera);
-    void lay_bearer(const std::vector<Stand>& stands);
+    struct Bearer {
+        Stand stand;
+        Graphics::Extent borne;     // the size of that picture
+        int count = 0;              // how many drawings it has
+    };
+    void lay_bearer(int hero, const std::vector<Stand>& stands);
     bool find_cell(Stand& stand, const Graphics::Extent& extent);
     // Whether something has to be drawn there, or else its picture is there already.
     bool use_cell(const Stand& stand, uint64_t picture);
@@ -60,9 +65,7 @@ private:
     KeptCells kept_;                // what lies in them
     std::vector<Vertex> corners_, changed_;  // of all cells, on the page, and of those with another picture than before
     Colour shade_{-1, -1, -1};      // of the lines, as they are there
-    Stand bearer_;
-    Graphics::Extent borne_;        // the size of that picture
-    int bearers_ = 0;               // how many drawings it has
+    std::vector<Bearer> bearers_;   // each hero
 };
 
 }  // namespace beyond

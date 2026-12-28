@@ -509,6 +509,8 @@ void Skins::find_cells(const RoomModel& room, int which, std::vector<int>& cells
     const std::vector<uint8_t>& whole = room.ground[which == Atlas::kUpper].is_whole;
     constexpr int kSide = SkinPainter::kSide, kAround = SkinPainter::kAround;
     static_assert(kAround == kBlock && kSide % kBlock == 0);
+    const GroundForm::Land& land = room.relief.forms[1].land;
+    const bool has_way = which == Atlas::kUpper && !land.empty();
     if (work_.row == 0) sum_blocks();
     const RoomPicture::Side& side = picture_.side();
     const size_t stride = picture_.stride();
@@ -517,7 +519,13 @@ void Skins::find_cells(const RoomModel& room, int which, std::vector<int>& cells
     for (int row = first_row; row < last_row; row++) {
         for (int column = side.column; column < side.column + side.columns; column++) {
             if (which < Atlas::kPlaces && !room.shown.has(static_cast<Atlas::Place>(which), column, row)) continue;
-            const size_t first = picture_.corner(column, row) - kAround * stride - kAround, block = first / stride / kBlock * (stride / kBlock) + first % stride / kBlock;
+            // The picture of a tile at the edge of a way shows the edge of a tile, and nobody sees that (Woodland::lay_way). Those around them show the grass
+            // of others, and have their skin, too. Their own would end where that mud begins.
+            const GroundForm::Land::Edge edge = has_way ? land.edge(column, row) : GroundForm::Land::Edge();
+            if (edge.has_mud) continue;
+            const int across = column + edge.lawn_x, down = row + edge.lawn_y;
+            const bool is_there = across >= side.column && down >= side.row && across < side.column + side.columns && down < side.row + side.rows;
+            const size_t first = picture_.corner(is_there ? across : column, is_there ? down : row) - kAround * stride - kAround, block = first / stride / kBlock * (stride / kBlock) + first % stride / kBlock;
             int& cell = cells[static_cast<size_t>(row * columns + column)];
             uint64_t sum = 1, any = 0;
             for (size_t i = 0; i < kSide / kBlock * (kSide / kBlock); i++) {

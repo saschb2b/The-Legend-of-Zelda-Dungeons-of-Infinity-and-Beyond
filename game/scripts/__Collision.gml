@@ -111,6 +111,8 @@ function WallCollision(CollidedWallList, VX, VY, WallObj){
 
 		if(object_index == oLink){
 
+			if(NovaParty_IsOn() && StairsAutoMove && WallInst.IsStairs) continue; //closed only for his friend, who is thrown back right now
+
 			var Condition = (WallInst.BlockLink || (WallInst.BlockLinkCarry && ItemHolding != noone && !WallInst.IsHiddenObj));
 
 			if(Condition && (FloorLevel == WallInst.FloorLevel || WallInst.FloorLevel == UPPERLOWER)){

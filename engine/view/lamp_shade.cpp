@@ -51,7 +51,9 @@ bool LampShade::Known::operator==(const Known& other) const {
         std::equal(around, around + Lamps::kMost, other.around);
 }
 
+// The maps of the lamps don't ask how much of the room is seen.
 void LampShade::open(Quality quality, const Size& part) {
+    if (canvas_) graphics_.remove_texture(canvas_);
     coarse_ = is_full(quality) ? 2 : 4;
     is_wide_ = quality > Quality::kSmallest;
     width_ = part.width + 2 * kGoes;

@@ -96,6 +96,7 @@ constexpr struct {
     {"oKeyBlock", Matter::kSteel},
     {"oTorch", Matter::kLamp}, {"oFloorSwitch", Matter::kGold}, {"oCrystalSwitch", Matter::kCrystal}, {"oRodCharger", Matter::kCrystal}, {"oArcades", Matter::kGlaze},
     {"oPopMachine", Matter::kGlaze}, {"oClawMachine", Matter::kGlaze}, {"oNovaArcade", Matter::kGlaze}, {"oNovaArcadePerson", Matter::kFigure},
+    {"oNovaFairStar", Matter::kFire}, {"oNovaFairFeather", Matter::kCloth},
     // Creatures
     {"oEnemy_FootSoldier", Matter::kArmour}, {"oEnemy_Soldier_Advanced", Matter::kArmour}, {"oEnemy_Soldier_Mace", Matter::kArmour},
     {"oEnemy_Soldier_Simple", Matter::kArmour}, {"oEnemy_Soldier_Slasher", Matter::kArmour}, {"oEnemy_Armos", Matter::kArmour},
@@ -190,7 +191,8 @@ Things::Known::Known(Names& names)
       ring(names.number("InWaterSprW")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
       blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")), facing(names.number("Facing")),
-      picked_up(names.number("PickedUp")) {}
+      picked_up(names.number("PickedUp")), spawns(names.number("SpawnType")), high(names.number("z")), holds(names.number("ItemHolding")), moved(names.number("NovaMoved")), up(names.number("NovaUp")),
+      drawn_at(names.number("SpriteY")), flashes(names.number("Flashing")), stopped(names.number("StopWatch")), stoned(names.number("Stoned")) {}
 
 Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()) {
@@ -231,6 +233,7 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     mark(kStatues, &ThingType::statue);
     mark(kFalling, &ThingType::falls);
     mark(kHeroes, &ThingType::hero);
+    mark({"oFinalBossGate"}, &ThingType::seal);
     mark(kHeld, &ThingType::held);
     mark(kChains, &ThingType::strung);
     mark(kHovering, &ThingType::hovers);

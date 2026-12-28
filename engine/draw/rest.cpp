@@ -1,12 +1,16 @@
 // The part of Graphics that draws the last part of a picture once more.
+#include <algorithm>
+
 #include "draw/graphics.h"
 
 namespace beyond {
 
-void Graphics::keep_rest() {
-    rest_.clear();
+int Graphics::keep_rest() {
+    end_rest();
+    rests_.push_back({rest_.size(), ties_.size()});
     rest_goes_ = kIsBeingDrawn;
     rest_from_ = barrier_ = commands_.size();
+    return static_cast<int>(rests_.size()) - 1;
 }
 
 void Graphics::add_to_rest() {
@@ -43,9 +47,10 @@ void Graphics::move_tied() {
     }
 }
 
-void Graphics::draw_rest(const std::vector<Shift>& ties) {
-    if (ties.size() == ties_.size()) ties_ = ties;
-    commands_.insert(commands_.end(), rest_.begin(), rest_.end());
+void Graphics::draw_rest(int number, const std::vector<Shift>& ties) {
+    const Rest begin = rests_[index(number)], end = index(number) + 1 < rests_.size() ? rests_[index(number) + 1] : Rest{rest_.size(), ties_.size()};
+    if (ties.size() == end.tie - begin.tie) std::copy(ties.begin(), ties.end(), ties_.begin() + static_cast<ptrdiff_t>(begin.tie));
+    commands_.insert(commands_.end(), rest_.begin() + static_cast<ptrdiff_t>(begin.command), rest_.begin() + static_cast<ptrdiff_t>(end.command));
     barrier_ = commands_.size();
 }
 
@@ -55,6 +60,7 @@ void Graphics::forget_rest() {
     if (rest_goes_ == kNoRest) return;
     rest_goes_ = kNoRest;
     rest_.clear();
+    rests_.clear();
     release_recordings();
     submit();
 }

@@ -25,7 +25,9 @@ Scripts can lie in one of two layouts: `scripts/NAME.gml` and `objects/OBJECT/EV
 
 `names.json` holds the names of the original's objects, sprites, sounds … in their order, and nothing else of the game. So the build needs no copy of the game. `tools/asset_names.py GAME_FILE game/names.json` made it. A name's place is its number, those of `additions.txt` come behind. At the start the program compares the names in its code with the game file, and refuses to run if they differ: `this program was made for another version of the game: its object 12 is …`.
 
-These mistakes end the build, each with its file and line: what is no GML, functions and enums that nobody defines or that are there twice, too many arguments, variables that nobody sets, members that an enum lacks, events of objects that do not exist, constants and variables of GameMaker that the engine does not have. With `--lenient` they are only reported, and calling such a function is an error of the script when it happens.
+**Words.** `Say("play.curse.buy", {count: 3})` asks for a [text of the game](TEXT.md). `texts.py` runs first and makes the English ones of `game/text/en` a part of the program. The compiler then puts numbers in the place of the key and of the names of the values, so nothing is searched while the game runs.
+
+These mistakes end the build, each with its file and line: what is no GML, functions and enums that nobody defines or that are there twice, texts that do not exist or have other values, too many arguments, variables that nobody sets, members that an enum lacks, events of objects that do not exist, constants and variables of GameMaker that the engine does not have. With `--lenient` they are only reported, and calling such a function is an error of the script when it happens.
 
 `--leave-out PATTERN …` leaves scripts in the game file. That is always done for the two libraries, except for a script of theirs that `game/` has itself, like `__input_config_verbs`.
 
@@ -37,6 +39,7 @@ These mistakes end the build, each with its file and line: what is no GML, funct
 | `source.py`, `../tools/gml.py` | Find the texts and read them into trees, with macros put in |
 | `names.py`, `constants.txt` | Assets, GameMaker's own variables and constants, members of structs that come from the game's data |
 | `library.txt`, `library.py`, `direct.h` | The functions of the library: arguments, answers, effects, and short ways to the busiest ones |
+| `texts.py`, `words.py` | The words of the game: the table of the English ones, and what a script asks for |
 | `program.py` | The whole game: functions, enums, global variables, members, who calls whom |
 | `reader.py`, `parts.py` | What every name in a function means. Makes *parts* out of the trees: `parts.py` lists them |
 | `inference.py`, `kinds.py` | Which kinds of values each part and variable can have |

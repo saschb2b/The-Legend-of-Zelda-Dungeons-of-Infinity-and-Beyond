@@ -22,6 +22,7 @@ constexpr float kNarrow = 0.62f;                   // so wide somebody is from h
 constexpr float kDeepest = FireShade::kHighest;
 constexpr float kHalf = 1.8f;                      // so long a shadow would take as much light as it does if it ended there at once,
 constexpr float kFull = 0.55f;                      // and so much of a figure is no gap
+constexpr float kBefore = 6;                       // pixels before a wall in which a shadow that leaves the floor gets from there to the wall
 
 float part_of(float value, float from, float to) { return std::clamp((value - from) / (to - from), 0.0f, 1.0f); }
 
@@ -73,28 +74,31 @@ Sight see_round(const LitBody& body, float x, float y, float far) {
 }  // namespace
 
 bool ThrownShadow::fall(const Lamp& light, float reach, const LitBody& body) {
-    if (light.worn && body.his) return false;
+    if (light.worn >= 0 && light.worn == body.whom) return false;
     const float x = body.x - light.x, y = body.y - light.y, high = light.z - body.floor, far = std::hypot(x, y);
+    const float lifted = std::min(body.lift, high - 1), top = lifted + body.tall;  // Whoever is above a lamp has none on the floor, but a wall keeps its own until that is gone.
     const bool is_figure = body.shape == LitBody::kFigure;
     if (high < 2 || far < 0.01f || far > reach + std::max(is_figure ? body.wide * kNarrow : body.wide, body.deep) * 1.5f) return false;
     // From the lamp to the closest place of the body
     float apart = std::max(far - 4, 0.0f);
     if (body.shape == LitBody::kBox) apart = std::hypot(std::max(std::fabs(x) - body.wide, 0.0f), std::max(std::fabs(y) - body.deep, 0.0f));
     if (body.shape == LitBody::kRound) apart = far * std::max(1 - 1 / std::max(std::hypot(x / body.wide, y / body.deep), 0.01f), 0.0f);
-    const float over = std::max(high - body.tall, 0.0f), arrives = std::max(1 - (apart * apart + over * over) / (reach * reach), 0.0f);
-    const float strong = body.there * (light.unseen ? kWeak : 1) * part_of(apart - (light.fixed || light.worn ? 0 : kCarries), kOwn, kFree) * part_of(arrives * arrives * brightness(light.colour), kLeast, kEnough);
+    const float over = std::max(high - top, 0.0f), arrives = std::max(1 - (apart * apart + over * over) / (reach * reach), 0.0f);
+    const float strong = body.there * left_of(body.parted, 0) * (light.unseen ? kWeak : 1) * part_of(apart - (light.fixed || light.worn >= 0 ? 0 : kCarries), kOwn, kFree) * part_of(arrives * arrives * brightness(light.colour), kLeast, kEnough);
     if (strong <= 0) return false;
 
     const Sight sight = body.shape == LitBody::kBox ? see_box(body, x, y, far) : body.shape == LitBody::kRound ? see_round(body, x, y, far) : Sight{x / far, y / far, body.wide / far, far, far, far - 1.5f, far};
-    const float from = std::max(sight.from, 0.5f);
-    float end = std::min(std::sqrt(std::max(reach * reach - high * high, 1.0f)), sight.till + kEnds * body.tall);
-    if (high > body.tall) end = std::min(end, sight.till * high / (high - body.tall) + 2);
+    const float from = std::max(sight.from, 0.5f), begins = sight.till * high / (high - lifted);
+    float end = std::min(std::sqrt(std::max(reach * reach - high * high, 1.0f)), begins + kEnds * body.tall);
+    if (high > top) end = std::min(end, sight.till * high / (high - top) + 2);
     if (end <= from) return false;
 
     whose = body.whose;
+    lift = lifted;
+    parted = body.parted;
     // A part of a circle around the lamp. Its light on all that lies further off than this:
     const auto further = [reach](float at) { return std::pow(std::max(1 - at * at / (reach * reach), 0.0f), 3.0f) * reach * reach / 3; };
-    takes = strong * (is_figure ? kFull : 1) * std::atan(sight.steep) * (further(sight.till) - further(std::min(end, sight.till + kHalf * body.tall)));
+    takes = strong * (is_figure ? kFull : 1) * std::atan(sight.steep) * std::max(further(begins) - further(std::min(end, begins + kHalf * body.tall)), 0.0f);
     const float known[kNumbers] = {light.x, light.y, high, body.tall, x, y, body.wide, body.deep, sight.steep, sight.first, sight.last, static_cast<float>(body.shape) + kShape, sight.across, sight.down, 0, strong};
     std::copy(std::begin(known), std::end(known), numbers);
     if (is_figure) {
@@ -117,16 +121,28 @@ bool ThrownShadow::fall(const Lamp& light, float reach, const LitBody& body) {
     return true;
 }
 
-void ThrownShadow::climb(float part) { numbers[11] = std::floor(numbers[11]) + kShape + kClimbs * part; }
+void ThrownShadow::climb(float part, float from) {
+    numbers[11] = std::floor(numbers[11]) + kShape + kClimbs * part;
+    numbers[14] = from;
+    if (parted < kGone) numbers[15] *= left_of(parted, part) / left_of(parted, 0);
+}
+
+float ThrownShadow::left_of(float parted, float climbs) {
+    constexpr float kOnWalls = 0.71f, kForThem = 0.7f;
+    const float gone = part_of(parted, kLeaves, kGone), left = 1 - gone;
+    return left + climbs * ((gone < kForThem ? 1 - (1 - kOnWalls) * gone / kForThem : kOnWalls * left / (1 - kForThem)) - left);
+}
 
 float ThrownShadow::until(float at_x, float at_y) const {
     const float *const light = numbers, *const body = numbers + 4, *const edges = numbers + 8, *const way = numbers + 12;
-    const float x = at_x - light[0], y = at_y - light[1], high = light[2], tall = light[3];
-    const float far = x * way[0] + y * way[1];
+    const float x = at_x - light[0], y = at_y - light[1], high = light[2], tall = light[3], far = x * way[0] + y * way[1];
+    const float climbs = std::clamp((edges[3] - std::floor(edges[3]) - kShape) / kClimbs, 0.0f, 1.0f);
+    const float top = tall + lift, foot = lift * (1 - climbs * smooth(far - way[2], -kBefore, 0)), away = high / (high - foot);
     if (far <= 0.5f) return 0;
     const float turned = (y * way[0] - x * way[1]) / far;
-    const auto reaches = [&](float top, float further) { return std::clamp(high + (top - high) * further, 0.0f, kDeepest); };
+    const auto reaches = [&](float highest, float further) { return std::clamp(high + (highest - high) * further, 0.0f, kDeepest); };
     const auto soft_at = [&](float near) { return std::max(kFlame * (1 - near), 1.5f * near); };
+    const auto stops = [&](float further) { return std::clamp(1.5f - 0.5f * (high + (foot - high) * further), 0.0f, 1.0f); };
     float covered = 0, until = 0, gone = 0;
     if (edges[3] < 1.5f) {
         const float left = std::clamp((edges[0] + turned) * edges[1] / (2 * soft_at(edges[1] / far)) + 0.5f, 0.0f, 1.0f);
@@ -150,17 +166,17 @@ float ThrownShadow::until(float at_x, float at_y) const {
             enters = (along - root) / steep;
             leaves = (along + root) / steep;
         }
-        until = reaches(tall, far / (high > tall ? std::min(far, leaves) : std::max(enters, 1.0f)));
-        covered *= smooth(far - enters, 1, 3);
-        gone = far - leaves;
+        until = reaches(top, far / (high > top ? std::min(far, leaves) : std::max(enters, 1.0f)));
+        covered *= smooth(far - enters, 1, 3) * stops(far / std::max(enters, 1.0f));
+        gone = far - leaves * away;
     } else {
         const float distance = edges[1], beside = std::fabs(turned * distance), soft = soft_at(distance / far);
-        covered = std::clamp((body[3] - beside) / (2 * soft) + 0.5f, 0.0f, 1.0f) * smooth(far - distance, -1.5f, 1);
+        covered = std::clamp((body[3] - beside) / (2 * soft) + 0.5f, 0.0f, 1.0f) * smooth(far - distance, -1.5f, 1) * (lift > 0 ? stops(far / distance) : 1);
         const float side = std::min(beside / body[3], 1.0f);
-        until = reaches(tall * std::sqrt(1 - 0.75f * side * side), far / distance);
-        gone = far - distance;
+        until = reaches(lift + tall * std::sqrt(1 - 0.75f * side * side), far / distance);
+        gone = far - distance * away;
     }
-    const float climbs = std::clamp((edges[3] - std::floor(edges[3]) - kShape) / kClimbs, 0.0f, 1.0f), fades = 1 - part_of(gone / tall, kFades + (kGoesOn - kFades) * climbs, kEnds);
+    const float fades = 1 - part_of(gone / tall, kFades + (kGoesOn - kFades) * climbs, kEnds);
     covered *= way[3] * fades * (1 - 0.3f * (1 - fades) * (1 - climbs));
     return ShadeOfLamps::until_there(until, covered);
 }

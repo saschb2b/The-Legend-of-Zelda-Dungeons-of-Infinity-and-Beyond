@@ -17,7 +17,7 @@ constexpr int kRising = Walls::kLowRows - 1;  // so many rows of a low wall rise
 // The face of the tile beside this one along the wall, if that goes on from this one.
 bool WallFaces::find_next(int column, int row, Side way, int step, Face& face) const {
     const int next_column = column + (way == kSouth ? step : 0), next_row = row + (way == kSouth ? 0 : step);
-    if (walls_.kind(next_column, next_row) != Walls::kHigh || height_of(next_column, next_row, way) != height_of(column, row, way)) return false;
+    if (walls_.kind(next_column, next_row) != Walls::kHigh || height_of(next_column, next_row, way) != height_of(column, row, way) || walls_.slopes(next_column, next_row) != walls_.slopes(column, row)) return false;
     if (walls_.is_storey() && !walls_.tile(next_column, next_row).ledge && !ends_ledge(next_column, next_row)) return false;
     const Faces faces = find_faces(next_column, next_row);
     for (int i = 0; i < faces.count; i++) {
@@ -69,9 +69,10 @@ const WallFaces::Run& WallFaces::run_of(int column, int row, const Face& face, R
     wall.last.cut = cut_last;
     wall.base = walls_.base();
     wall.high = high;
-    const bool leans = south || !meets_stairs(column + (face.way == kEast ? 1 : -1), row) || !walls_.is_storey();
-    wall.lean = leans ? kTile * (south ? walls_.lean() : walls_.lean_aside()) : 0;
-    wall.other = kTile * (south ? walls_.lean_aside() : walls_.lean());
+    const bool is_slope = walls_.slopes(column, row), leans = south || !meets_stairs(column + (face.way == kEast ? 1 : -1), row) || !walls_.is_storey();
+    wall.lean = !leans ? 0 : kTile * (is_slope ? Walls::kDeep : south ? walls_.lean() : walls_.lean_aside());
+    wall.other = kTile * (is_slope ? Walls::kDeep : south ? walls_.lean_aside() : walls_.lean());
+    if (is_slope) wall.own = &bank_style();
     wall.far = walls_.is_storey() || rows.last < walls_.depth() ? 0 : Walls::kReach * kTile - kCut;
     wall.lower = walls_.part_of(rows.first);
     wall.upper = walls_.part_of(rows.last);
@@ -109,7 +110,7 @@ void WallFaces::add_stones(int column, int row, const Face& face, Rows rows) {
     wall.more = is_over_pit(column, row) ? kPit : 0;
     const auto place = [&](int tile) { return south ? room_x(tile) : room_y(tile); };
     const double from = place(stretch.first) - (stretch.first == run.first ? kPast : 0), to = place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0);
-    for (int course = 0; course < courses_->count(wall.part); course++) courses_->add(wall, course, from, to, steep_);
+    courses_->add_all(wall, from, to, steep_);
     courses_->add_cracks(wall, place(stretch.first), place(stretch.last + 1), steep_);
     // A low wall covers the lower part of its end.
     const bool covered = walls_.kind(column + (face.way == kEast ? 1 : -1), run.last) == Walls::kLow;
@@ -138,7 +139,6 @@ void WallFaces::add_crowns(int column, int row) {
         if (!south && last < run.last) wall.to = place(last + 1), wall.last = {};
         const double from = place(stretch.first) - (stretch.first == run.first ? kPast : 0), to = place(stretch.last + 1) + (stretch.last == run.last ? kPast : 0);
         add_crown(wall, column, row, from, to);
-        courses_->add_crests(run.wall, from, to, steep_);
     }
 }
 
@@ -222,7 +222,7 @@ bool WallFaces::find_side(Steps& steps, int side) const {
     const bool ends_there = beside.kind == Walls::kLow && beside.depth == Walls::kLowRows && walls_.kind(next, row + 1) == Walls::kHigh;
     if (beside.kind == Walls::kHigh || ends_there) {
         // The face of that wall leans back.
-        end.slant = kTile * walls_.lean_aside() / (walls_.is_storey() ? walls_.high() : walls_.tile(next, row + ends_there).height);
+        end.slant = kTile * (walls_.slopes(next, row + ends_there) ? Walls::kDeep : walls_.lean_aside()) / (walls_.is_storey() ? walls_.high() : walls_.tile(next, row + ends_there).height);
         return true;
     }
     if (beside.kind == Walls::kLow) {
@@ -295,7 +295,8 @@ bool WallFaces::add_steps(int column, int row, bool top) {
     const auto add_run = [&](const WallCourses::Run& run, double from, double to) {
         if (top) courses_->add_top(run, from, to, steep_);
         else if (row - steps.row < kRising) courses_->add_part(run, row - steps.row, kRising, from, to, steep_);
-        if (!top && row - steps.row == kRising - 1) courses_->add_cracks(run, from, to, steep_);
+        // Where it ends the next wall may have one, which has nothing to lie on here.
+        if (!top && row - steps.row == kRising - 1) courses_->add_cracks(run, std::max(from, run.from), std::min(to, run.to), steep_);
     };
     add_run(top ? steps.crown : steps.wall, column == steps.first ? steps.wall.from - kPast : room_x(column), last == steps.last ? steps.wall.to + kPast : room_x(last + 1));
     for (int i = 0; i < steps.side_count; i++) {

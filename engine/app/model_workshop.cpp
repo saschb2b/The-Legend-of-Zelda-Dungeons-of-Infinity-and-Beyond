@@ -1,0 +1,159 @@
+#include "app/model_workshop.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "core/log.h"
+#include "library/engine.h"
+#include "script/struct.h"
+#include "system/files.h"
+#include "system/real_files.h"
+#include "view/chest.h"
+#include "view/read.h"
+#include "view/sheet.h"
+
+namespace beyond {
+
+namespace {
+
+using namespace ModelFiles;
+
+bool extract(Files& files, const std::string& source, const std::string& path, std::string& error) {
+    FileReader existing;
+    if (existing.open(path)) return true;
+    std::vector<uint8_t> file;
+    if (!files.read(source, file)) return error = "Missing " + source, false;
+    return write_file(path, {file.data(), file.size()}, error);
+}
+
+// The drawing is private. It goes beside the working copy, never into it.
+Pixels drawing(const Game& game, ModelFiles::Name model) {
+    int index = -1, width = 32, height = 32, x = 0, y = 0;
+    if (model == kPegged || model == kWaved) {
+        for (const auto& tiles : game.tilesets) {
+            if (tiles.tiles != Sheet::kColumns * Sheet::kRows || tiles.tile_width != 8 || tiles.tile_height != 8) continue;
+            index = tiles.picture;
+            x = (model == kPegged ? 62 : 50) * 8;
+            y = 76 * 8;
+            break;
+        }
+    } else {
+        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : kChestTable[model].sprite);
+        if (sprite < 0) return {};
+        const auto& picture = game.sprites[static_cast<size_t>(sprite)];
+        if (picture.pictures.empty()) return {};
+        index = picture.pictures[0];
+        width = picture.width;
+        height = picture.height;
+    }
+    if (index < 0 || static_cast<size_t>(index) >= game.texture_items.size() || width <= 0 || height <= 0 || width > 128 || height > 128) return {};
+    const auto& item = game.texture_items[static_cast<size_t>(index)];
+    Pixels page;
+    if (item.page < 0 || static_cast<size_t>(item.page) >= game.textures.size() || !read_page(game.textures[static_cast<size_t>(item.page)], page)) return {};
+    Pixels result{width, height, std::vector<uint8_t>(static_cast<size_t>(width * height * 4))};
+    for (int j = 0; j < height; j++) {
+        for (int i = 0; i < width; i++) {
+            const int column = x + i - item.target_x, row = y + j - item.target_y;
+            if (column < 0 || row < 0 || column >= item.source_width || row >= item.source_height) continue;
+            const size_t at = (static_cast<size_t>(item.source_y + row) * static_cast<size_t>(page.width) + static_cast<size_t>(item.source_x + column)) * 4;
+            if (at + 4 <= page.rgba.size()) std::copy_n(page.rgba.data() + at, 4, result.rgba.data() + (j * width + i) * 4);
+        }
+    }
+    return result;
+}
+
+}  // namespace
+
+bool ModelWorkshop::open(const Options& options, Files& files, const Game& game, std::string& error) {
+    if (find_object(game, "oNovaStage") < 0) return error = "The model workshop needs the workshop build of the game.", false;
+    const auto folder = options.workshop + "/";
+    for (int i = 0; i < ModelFiles::kNames; i++) {
+        const auto which = static_cast<ModelFiles::Name>(i);
+        const auto file = path(which);
+        const auto title = file.substr(file.rfind('/') + 1);
+        if (options.model != title.substr(0, title.size() - 4) && "models/" + options.model + ".glb" != file) continue;
+        name_ = which;
+        title_ = title;
+        path_ = folder + title_;
+        if (!make_folder(options.workshop, error) || !extract(files, file, path_, error) ||
+            !extract(files, "models/palette.json", folder + "palette.json", error)) return false;
+        const auto picture = folder + title.substr(0, title.size() - 4) + ".png";
+        FileReader existing;
+        if (name_ != kStool && !existing.open(picture)) {
+            const Pixels pixels = drawing(game, name_);
+            if (pixels.width > 0) {
+                const auto png = write_png(pixels);
+                if (!write_file(picture, {png.data(), png.size()}, error)) return false;
+            }
+        }
+        // Give the new stool the vacant place of the waved table in this preview only.
+        if (which == kStool) name_ = kWaved;
+        // Keep the preview independent of the last adventure. Nothing in
+        // this room should write a save that changes the next visit.
+        files.seal(true);
+        // A stage run can bring its own camera moves and shutter times.
+        if (!files.exists("nova-stage.txt")) {
+            const bool village = name_ >= kPegged, large = name_ == kLarge;
+            const std::string room = large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
+            const std::string position = large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
+                                         name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
+            files.set_stand_in("nova-stage.txt", "1 day 5 10\n1 bare\n1 safe\n2 play 0\n16 floor " + room +
+                               "\n204 clear\n240 " + position + "\n242 face up\n");
+        }
+        if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
+            sprite_ = find_sprite(game, kChestTable[which].sprite);
+        original_ = get(which);
+        read(line_);
+        return true;
+    }
+    return error = "Choose a model such as everywhere/chest, village/pegged-table or village/shop-sign.", false;
+}
+
+bool ModelWorkshop::read(std::string& line) {
+    FileReader file;
+    if (!file.open(path_) || !file.size() || file.size() > kMaxBytes) {
+        last_.clear();
+        dirty_ = true;
+        line = "Please save a GLB up to 4 MiB.";
+        return false;
+    }
+    std::vector<uint8_t> bytes(static_cast<size_t>(file.size()));
+    if (!file.read(0, bytes.data(), bytes.size())) return false;
+    if (bytes == last_) return false;
+    last_ = std::move(bytes);
+    dirty_ = true;
+    if (!replace(name_, {last_.data(), last_.size()}, line)) {
+        log_line("%s: %s", title_.c_str(), line.c_str());
+        return false;
+    }
+    log_line("Workshop loaded %s with %zu triangles", title_.c_str(), get(name_).triangles());
+    return true;
+}
+
+void ModelWorkshop::step(Engine& engine, Keyboard& keys, double now, int64_t frame) {
+    active_ = frame >= 242;
+    if (active_) for (int key : {37,39}) if (keys.pressed(key)) {
+        angle_ += key == 37 ? -.261799388 : .261799388;
+        keys.release(key);
+        dirty_ = true;
+    }
+    auto& globals = engine.scripts.globals();
+    // A designer works in Blender while watching this room. The normal
+    // pause on switching windows would cover the model on every edit.
+    globals.set("AltTabPause", 0);
+    globals.set("AltTab", 0);
+    if (sprite_ >= 0) globals.set("NovaWorkshopSprite", sprite_);
+    if (keys.pressed(116)) globals.set("NovaWorkshopMove", (far_ = !far_) ? 1 : -1);
+    if (keys.pressed(117)) globals.set("NovaCamera", (behind_ = !behind_) ? 1 : 0);
+    if (keys.pressed(118)) {
+        globals.set("NovaHDQuality", (fine_ = !fine_) ? 3 : 1);
+        dirty_ = true;
+    }
+    if (keys.pressed(119)) globals.set("NovaHourSet", (day_ = !day_) ? 12 : 21);
+    if (now < next_) return;
+    next_ = now + 1;
+    if (read(line_)) engine.hd_view.reload_models();
+    globals.set("NovaWorkshop", 1);
+}
+
+}  // namespace beyond

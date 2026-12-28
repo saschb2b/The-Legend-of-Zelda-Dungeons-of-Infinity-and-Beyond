@@ -18,6 +18,7 @@ constexpr int kBlocksPerSecond = 100;
 
 bool SoundDevice::start() {
     SDL_SetHint("SDL_AUDIO_DEVICE_STREAM_ROLE", "game");
+    SDL_SetHint("SDL_AUDIO_CATEGORY", "ambient");  // on iOS the switch that mutes a phone goes for the game, and the music of another app goes on
     started_ = SDL_InitSubSystem(SDL_INIT_AUDIO) == 0;
     if (!started_) {
         log_line("no sound: %s", SDL_GetError());

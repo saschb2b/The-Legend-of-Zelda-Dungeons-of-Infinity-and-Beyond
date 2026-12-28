@@ -1,9 +1,13 @@
 #include "app/play.h"
 
+#include <SDL.h>
+#include <algorithm>
+#include <atomic>
 #include <utility>
 #include <vector>
 
 #include "app/head_start.h"
+#include "app/split.h"
 #include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
@@ -13,8 +17,103 @@
 #include "library/view.h"
 #include "script/native_code.h"
 #include "system/platform.h"
+#include "system/side_context.h"
+#include "view/sculptures.h"
+#include "view/model_files.h"
 
 namespace beyond {
+
+// Mesa can hold the calling thread in LinkProgram for seconds even with parallel shader compilation. While the title
+// draws, prepare the programs for the rooms in another context. Taking the binaries back on Mesa costs seconds
+// all over again. On a desktop we can hand over the linked programs themselves, as HeadStart does in one context.
+struct Play::RoomPrograms {
+    struct Text {
+        int number;
+        std::string name, vertex, fragment;
+    };
+    SideContext context;
+    std::vector<Text> texts;
+    Graphics other;
+    enum State { kWorking, kReady, kFailed };
+    std::atomic<State> state{kWorking};
+    std::atomic<bool> stops{false};
+    SDL_sem* taken = SDL_CreateSemaphore(0);
+    SDL_Thread* thread = nullptr;
+
+    ~RoomPrograms() {
+        if (thread) finish();
+        if (taken) SDL_DestroySemaphore(taken);
+    }
+
+    void finish() {
+        stops = true;
+        SDL_SemPost(taken);
+        SDL_WaitThread(thread, nullptr);
+        thread = nullptr;
+        texts.clear();
+    }
+
+    static int run(void* argument) {
+        auto& work = *static_cast<RoomPrograms*>(argument);
+        if (work.context.enter()) {
+            Graphics& graphics = work.other;
+            std::string error;
+            const auto complete = reinterpret_cast<void (*)()>(Window::find_function("glFinish"));
+            if (complete && graphics.start(Window::find_function, error)) {
+                for (const Text& text : work.texts) {
+                    if (work.stops) break;
+                    graphics.shader_works(graphics.add_shader(text.name, text.vertex, text.fragment));
+                }
+                graphics.suspend();
+                complete();
+                work.state = kReady;
+                while (!work.stops) SDL_SemWait(work.taken);  // Nobody here touches the programs between kReady and finish().
+                graphics.stop();
+                work.context.leave();
+                return 0;
+            }
+            work.context.leave();
+        }
+        work.state = kFailed;
+        return 0;
+    }
+
+    // A caller who has chosen another quality or changed to HDR need not wait for these.
+    bool has_any(const std::vector<int>& missing) const {
+        for (const Text& text : texts) {
+            if (std::find(missing.begin(), missing.end(), text.number) != missing.end()) return true;
+        }
+        return false;
+    }
+
+    void take(Graphics& graphics) {
+        if (state == kReady) {
+            const double start = Clock::now();
+            graphics.take_over(other);
+            for (const Text& text : texts) graphics.prepare_shader(text.number);
+            graphics.forget_programs();
+            log_line("Taking over %zu shaders for the rooms took %.3f seconds", texts.size(), Clock::now() - start);
+        }
+        finish();
+    }
+};
+
+void Play::begin_rooms() {
+    if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
+    if (engine_->about.chip.find("Mesa") == std::string::npos) return;
+    const std::vector<int> missing = engine_->hd_view.shaders().for_rooms();
+    if (missing.empty()) return;
+    RoomPrograms& work = *(room_programs_ = std::make_unique<RoomPrograms>());
+    if (!work.taken || !work.context.open_for_programs()) return;
+    if (program_->window.hdr.may_come) work.other.expect_bright();
+    const Graphics& graphics = drawing_.graphics;
+    for (const int shader : missing) {
+        work.texts.push_back({shader, std::string(graphics.shader_name(shader)), std::string(graphics.vertex_text(shader)), std::string(graphics.fragment_text(shader))});
+    }
+    constexpr size_t kStack = 4 * 1024 * 1024;
+    work.thread = SDL_CreateThreadWithStackSize(RoomPrograms::run, "room shaders", kStack, &work);
+    if (work.thread) engine_->hd_view.prepare_in_forest(true);
+}
 
 Play::Play() = default;
 Play::~Play() = default;
@@ -39,13 +138,16 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     }
     program.meanwhile();
     if (!has_additions(game) && !add_pack(program, game, error)) return false;
+    if (!options.workshop.empty() && !workshop_.open(options, program.files, game, error)) return false;
     const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
     if (scripts && !join(*scripts, game, error)) {
         error = options.game_file + " cannot be used: " + error;
         return false;
     }
-    engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, options);
+    engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, program.languages, options);
+    split_ = std::make_unique<Split>(*engine_);
     Engine& engine = *engine_;
+    start_online();
     engine.about.version = version();
     engine.about.chip = chip;
     program.meanwhile();
@@ -92,17 +194,29 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
         error = program.pack.missing();
         return false;
     }
-    if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) return program.files.set_added(program.pack.bytes(), game.added_files, error);
+    if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) {
+        if (!program.files.set_added(program.pack.bytes(), game.added_files, error)) return false;
+        ModelFiles::start([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
+        Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
+        return true;
+    }
     error = program.pack.name() + " cannot be used: " + error;
     return false;
 }
 
 void Play::stop() {
     if (!engine_) return;
+    // The window can go away at once. Its context must stay until Mesa has returned from the current link.
+    if (room_programs_ && room_programs_->thread && program_->window.handle()) SDL_HideWindow(program_->window.handle());
+    room_programs_.reset();
     drawing_.graphics.resume();
+    engine_->session.leave();
     if (begun_) keep_quality(*engine_);
     if (begun_) engine_->world.stop();
-    if (begun_ && program_->options.time) log_line("%s", engine_->hd_view.report().c_str());
+    if (begun_ && program_->options.time) {
+        log_line("%s", engine_->hd_view.report().c_str());
+        for (const std::string& line : split_->reports()) log_line("%s", line.c_str());
+    }
     if (begun_ && program_->options.count) log_line("%s", engine_->scripts.counts().c_str());
     begun_ = false;
     exit_code_ = engine_->world.exit_code();
@@ -111,6 +225,10 @@ void Play::stop() {
     engine_->picture.stop();
     std::string error;
     program_->files.set_added({}, {}, error);
+    ModelFiles::stop();
+    split_.reset();
+    own_packs_.clear();
+    own_game_.clear();
     engine_.reset();
     drawing_.stop();
 }
@@ -125,8 +243,12 @@ void Play::resume() {
 
 // It may come at any time while start() runs, so afterwards everybody can go on.
 bool Play::renew(std::string& error) {
+    if (room_programs_) engine_->hd_view.prepare_in_forest(false);
+    room_programs_.reset();
     if (drawing_.graphics.largest_texture() == 0) return true;
+    if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
+    if (is_there && engine_) engine_->surfaces.clear();  // script surfaces went with the context
     if (is_there) suspend();
     resume();
     return is_there;
@@ -215,6 +337,7 @@ void Play::recall_shaders() {
 bool Play::work_on_shaders() {
     ShaderSet& shaders = engine_->hd_view.shaders();
     const double begin = Clock::now();
+    if (room_programs_ && room_programs_->thread && !shaders.for_title() && room_programs_->has_any(shaders.for_rooms())) return true;
     const bool were_missing = shaders.are_missing(), goes_on = shaders.work();
     if (const double seconds = Clock::now() - begin; seconds > TimeSpent::kShort) {
         program_->spent.add(TimeSpent::kDrawing, "shader " + std::string(shaders.longest_part().shader), seconds);
@@ -242,6 +365,7 @@ void Play::step(int64_t number) {
     waits_ = false;
     drawing_.graphics.resume();  // scripts may draw at any time
     drawing_.graphics.forget_rest();
+    if (!program_->options.workshop.empty()) workshop_.step(engine, program_->input.keyboard, begin, number);
     engine.passage.step();
     // A mistake in its scripts has ended the benchmark. Nobody may go on playing there, because nothing is written.
     if (engine.about.journey.is_on && !engine.passage.is_on() && !ended()) {
@@ -254,6 +378,7 @@ void Play::step(int64_t number) {
         program_->timings.add(Timings::kCollisions, engine.world.collision_time.take());
     }
     change_variables(number);
+    if (online_) after_input();
     tidy_memory();
     const double passed = 1 / program_->clock.speed();
     if (track_.is_on()) track_.add(mixer_, passed);
@@ -282,11 +407,12 @@ bool Play::draw(const ShownPart& part) {
     HdView& view = engine_->hd_view;
     engine_->picture.set_bright(view.shaders().are_bright() && (view.on() || engine_->vista.is_open()));
     const Window& window = program_->window;
-    drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
+    drawing_.graphics.set_window_place(window.game().x - workshop_.offset(window.width()), window.whole_height() - window.game().y - window.height());
     engine_->picture.set_window(window.width(), window.height());
     engine_->picture.set_whole({window.whole_width(), window.whole_height(), window.game().x, window.game().y});
     const bool holds = this->holds(), waits = engine_->vista.waits();
-    engine_->hd_view.show_part(holds ? ShownPart{} : part);
+    part_ = holds ? ShownPart{} : part;
+    engine_->hd_view.show_part(part_);
     const bool is_still = program_->window.touch_screen().still;
     engine_->hd_view.keep_still(is_still);
     engine_->vista.keep_still(is_still);
@@ -294,8 +420,12 @@ bool Play::draw(const ShownPart& part) {
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
-    if (holds) draw_sign();
+    if (holds || window.hdr.needs_context) draw_sign();
     engine_->overlay.draw(window.width(), window.height());
+    if (workshop_.active()) {
+        drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
+        workshop_.draw(*engine_, window.width(), window.height());
+    }
     tell_quality(*engine_);
     if (waits || engine_->hd_view.is_black()) {
         const double now = Clock::now();
@@ -303,12 +433,18 @@ bool Play::draw(const ShownPart& part) {
         program_->spent.add(TimeSpent::kDrawing, "settings", Clock::now() - now);
     }
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
+    if (room_programs_ && room_programs_->thread && room_programs_->state != RoomPrograms::kWorking) {
+        room_programs_->take(drawing_.graphics);
+        view.prepare_in_forest(false);
+    }
     if (holds || engine_->vista.waits()) work_on_shaders();
+    else if (!room_programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_rooms();
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
+    if (split_->is_on()) split_->get_ready();
     drawing_.graphics.suspend();
     if (drawing_.graphics.has_missed() && program_->options.saves_pictures() && !ended()) {
         log_line("beyond: a picture needs an earlier one that was left out. It takes --every-picture");
@@ -333,29 +469,37 @@ bool Play::draw_again(double much) {
     const Window& window = program_->window;
     const Picture& picture = engine_->picture;
     if (!drawing_.graphics.has_rest() || window.width() != picture.window_width() || window.height() != picture.window_height() || canvas_ != drawn_on_) return false;
+    bool drawn = false;
     drawing_.graphics.resume();
-    engine_->picture.begin_again();
-    const bool drawn = engine_->hd_view.draw_again(much);
+    if (split_->is_on()) {
+        drawn = split_->draw_again(much);
+    } else {
+        engine_->picture.begin_again();
+        drawn = engine_->hd_view.draw_again(much);
+    }
     drawing_.graphics.suspend();
     return drawn;
 }
 
 void Play::work_ahead(double seconds) {
     drawing_.graphics.resume();
-    engine_->hd_view.work_ahead(seconds);
+    split_->is_on() ? split_->work_ahead(seconds) : engine_->hd_view.work_ahead(seconds);
     drawing_.graphics.suspend();
 }
 
 bool Play::has_rooms() const { return begun_ && engine_->hd_view.on(); }
 bool Play::fills_window() const { return begun_ && engine_->hd_view.fills_window(); }
-bool Play::glides() const { return begun_ && engine_->hd_view.can_glide(); }
+bool Play::glides() const { return begun_ && (split_->is_on() ? split_->glides() : engine_->hd_view.can_glide()); }
+bool Play::draw_less() { return begun_ && engine_->hd_view.draw_less(); }
 
 double Play::picture_takes() const {
     const HdView& view = engine_->hd_view;
-    return view.choice.takes(view.quality(), view.scale());
+    return split_->choice().takes(view.quality(), view.scale());
 }
 
-size_t Play::between_memory() const { return engine_->hd_view.between_memory(); }
+size_t Play::between_memory() const {
+    return (split_->is_on() ? split_->between_memory() : engine_->hd_view.between_memory()) + drawing_.graphics.rest_memory();
+}
 
 // The picture of the room. For the benchmark, which lies over it in black, that of the flat view is drawn again and again to see how long one takes: reading a
 // pixel waits until the graphics chip is through with everything that was drawn before.
@@ -364,6 +508,8 @@ void Play::draw_rooms() {
     Picture& picture = engine_->picture;
     Journey& journey = engine_->about.journey;
     const int64_t time = program_->clock.microseconds();
+    if (split_->is_on()) return split_->draw(time, part_);
+    split_->rest();
     if (!std::exchange(journey.times_flat, false)) return picture.draw(time);
     const auto wait = [&] {
         uint8_t pixel[4];
@@ -397,6 +543,17 @@ void Play::draw_sign() {
     if (script >= 0) engine_->passage.cover(Value::reference(Thing::kScript, script), program_->window.width(), program_->window.height());
 }
 
+bool Play::asks_before_end() {
+    const int script = engine_->scripts.find_function("NovaClose_Ask");
+    if (script < 0 || !engine_->passage.ask(Value::reference(Thing::kScript, script))) return false;
+    stop_lingering();
+    return true;
+}
+
+void Play::settle() {
+    if (engine_) engine_->quiet_files.send();
+}
+
 // For the log, if this picture comes late
 void Play::note_works(TimeSpent::Part part) {
     TimeSpent& spent = program_->spent;
@@ -407,6 +564,15 @@ void Play::note_works(TimeSpent::Part part) {
 }
 
 // The game must not notice that it draws a second time.
+void Play::tell_texts(int64_t step) {
+    drawing_.seen_lines = nullptr;
+    for (const Drawing::SeenLine& line : std::exchange(seen_lines_, {})) {
+        log_line("[text] %lld %d %d %d %.1f %.1f %.1f %.1f %s", static_cast<long long>(step), line.target, drawing_.graphics.width(line.target),
+                 drawing_.graphics.height(line.target), static_cast<double>(line.box.left), static_cast<double>(line.box.top),
+                 static_cast<double>(line.box.right), static_cast<double>(line.box.bottom), line.text.c_str());
+    }
+}
+
 void Play::draw_kinds() {
     const Random random = engine_->random;
     engine_->hd_view.show_kinds(true);

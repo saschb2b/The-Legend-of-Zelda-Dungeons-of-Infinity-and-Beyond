@@ -6,27 +6,41 @@ enum NovaCreditSide { Left, Right, Both }
 // What lies open at once: groups with their side, a heading and names. A group for both sides has three
 // columns, and a name there that begins with a space goes on with the one above it
 global.NovaCredits = [
-    [{side: NovaCreditSide.Left, heading: ["Original Game"], names: ["The Legend of Zelda:", "A Link to the Past", "Created by Nintendo 1991", "Hiroshi Yamauchi,",
-        "Shigeru Miyamoto,", "Takashi Tezuka, Koji Kondo,", "and more..."]},
-        {side: NovaCreditSide.Right, heading: ["The Legend of Zelda:", "Dungeons of Infinity"], names: ["Design, Programming, Dialogue:", "Justin Bohemier"]}],
-    [{side: NovaCreditSide.Left, heading: ["Original Art and Sounds"], names: ["Nintendo"]},
-        {side: NovaCreditSide.Left, heading: ["Manual by"], names: ["Calico Stonewolf"]},
-        {side: NovaCreditSide.Right, heading: ["Created Using"], names: ["Gamemaker Studio 2", "Tiled Editor", "by Thorbjorn Lindeijer"]},
-        {side: NovaCreditSide.Right, heading: ["Additional Libraries"], names: ["Input by Juju Adams", "& Alynne Keith", "Xzip by XGASoft"]}],
-    [{side: NovaCreditSide.Both, heading: ["Additional Assets"], names: ["ALTTP Randomizer", " Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy",
+    [{side: NovaCreditSide.Left, heading: [Say("menus.credits.original")], names: ["The Legend of Zelda:", "A Link to the Past", Say("menus.credits.nintendo"), "Hiroshi Yamauchi,",
+        "Shigeru Miyamoto,", "Takashi Tezuka, Koji Kondo,", Say("menus.credits.more")]},
+        {side: NovaCreditSide.Right, heading: ["The Legend of Zelda:", "Dungeons of Infinity"], names: [Say("menus.credits.made"), "Justin Bohemier"]}],
+    [{side: NovaCreditSide.Left, heading: [Say("menus.credits.art")], names: ["Nintendo"]},
+        {side: NovaCreditSide.Left, heading: [Say("menus.credits.manual")], names: ["Calico Stonewolf"]},
+        {side: NovaCreditSide.Right, heading: [Say("menus.credits.tools")], names: ["Gamemaker Studio 2", "Tiled Editor", Say("menus.credits.tiled")]},
+        {side: NovaCreditSide.Right, heading: [Say("menus.credits.libraries")], names: [Say("menus.credits.input"), "& Alynne Keith", Say("menus.credits.xzip")]}],
+    [{side: NovaCreditSide.Both, heading: [Say("menus.credits.assets")], names: ["ALTTP Randomizer", " Community", "Justin Bohemier", "Riley O'Neail", "Errors", "Triston Tracy",
         "Glasus", "Castle", "Void42", "DJvenom", "ChaosMiles07", "IvyIvee", "Jamie Brownhill", "MalibuDarby", "Sascha Naderer", "Valenberg", "Havi Averilla Xavier",
         "Cheyenne Lysohirka", "Kyrise", "Deon", "Derekfcc"]}],
-    [{side: NovaCreditSide.Both, heading: ["Special Thanks to"], names: ["Discord Staff", " & Community", "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors",
+    [{side: NovaCreditSide.Both, heading: [Say("menus.credits.thanks")], names: [Say("menus.credits.staff"), Say("menus.credits.community"), "Riley O'Neail", "Shallow", "Nikose", "Triston Tracy", "Castle", "Errors",
         "Void42", "Charade", "Murder Who", "Xeonon", "Kim09", "TacoPete", "MATrethewey", "Mothula", "Lostflake", "ToDeleteAGeek", "Haru Zulux", "Brody Nekwinda",
         "Cheyenne Lysohirka", "Stephane Normandeau", "Dan Joseph"]}],
-    [{side: NovaCreditSide.Both, heading: ["This has been an incredible journey,", "thank you very much for playing!"], names: ["Justin Bohemier 2024", "discord.gg/doi"]}]
+    [{side: NovaCreditSide.Both, heading: [Say("menus.credits.goodbye.1"), Say("menus.credits.goodbye.2")], names: ["Justin Bohemier 2024", "discord.gg/doi"]}]
 ];
+
+// Who has put the game into other languages, as their files say it (docs/TRANSLATING.md): below the others on the left, or on a page of their own
+// if they are more than fit there
+function NovaCredits_AddTranslators() {
+    var languages = beyond_languages(), names = [];
+    for (var i = 0; i < array_length(languages); i++) {
+        if (languages[i].by != "") array_push(names, Say("menus.credits.translation.by", {language: languages[i].name, names: languages[i].by}));
+    }
+    if (array_length(names) == 0) return;
+    var heading = [Say("menus.credits.translation")];
+    if (array_length(names) < 4) array_push(global.NovaCredits[1], {side: NovaCreditSide.Left, heading: heading, names: names});
+    else array_insert(global.NovaCredits, 2, [{side: NovaCreditSide.Both, heading: heading, names: names}]);
+}
+NovaCredits_AddTranslators();
 
 function NovaCredits_Pages() { return array_length(global.NovaCredits); }
 
 function NovaCredits_Draw() {
     var menu = NovaMenu_Layout();
-    NovaMenu_Heading(["Options", "Credits"]);
+    NovaMenu_Heading([Say("menus.options"), Say("options.credits")]);
     NovaUI_Panel(menu.left, menu.top, menu.width, menu.height);
     var groups = global.NovaCredits[CreditPage];
     if (CreditPage == NovaCredits_Pages() - 1) NovaCredits_DrawFarewell(groups[0]);

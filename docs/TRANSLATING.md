@@ -1,0 +1,62 @@
+# Translating the game
+
+Every word that a player reads stands in one file for each language. Whoever wants the game in another language, or a better sentence in one that is there, changes that file and looks at it in the game a minute later. Nobody has to program, and nothing has to be built.
+
+## A new language
+
+1. **Get the file.** The [website](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/texts/) has `new.po` with all texts in English, and one file for each language that is there. Call yours like the language: `it.po`, `nl.po`, `pt-BR.po`.
+2. **Fill in its head.** It asks for the name that the language has for itself ("Italiano"), your name for the credits, and how the language counts. For the last one copy the line of your language from [this list](https://docs.translatehouse.org/projects/localization-guide/en/latest/l10n/pluralforms.html).
+3. **Translate.** [Poedit](https://poedit.net), Weblate and similar programs open the file, and so does every editor. Whatever you leave empty is English in the game, so begin wherever you like. `village.po` in `game/text/en` is the most fun.
+4. **Look at it.** Make a folder `texts` [beside your saves](PLATFORMS.md#where-your-saves-lie), so in `savedata`, and put the file in there. Start the game and choose your language in **Options > Game**, in the first row. After every change choose another language there and then yours again: the game reads the file anew.
+5. **Send it.** Open a pull request with the file in `game/text/`, or an [issue](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues) with the file attached. Half a language is welcome, too.
+
+If something in the file cannot be used, that one text stays English, and `log.txt` in the game's folder says which line it is and why.
+
+## What a text looks like
+
+```
+#. The guard at the entrance of the village
+msgctxt "village.guard.welcome"
+msgid "Welcome to the Rebel Village! No shenanigans or you'll be sent to the Sarlacc pit."
+msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du Sarlacc."
+```
+
+`#.` says where one reads it and what a joke plays on. `msgctxt` is its name, which stays. `msgid` is the English, `msgstr` is yours.
+
+| In a text | |
+| --- | --- |
+| `{count}` `{item}` | Something that the game fills in. Put it where your language wants it. No others than the English has |
+| `*magic mushroom*` | Stands out in gold. Mark the same thing |
+| `{@action}` `{@sword}` | The picture of a button, or "action button" in the flat view. An article stands in front of the @, as in `{the @action}`: only the words have it, and in the case that your language needs there, `{dem @action}` |
+| `\n` | The line ends here. All other lines break by themselves |
+| `\n\n` | Here begins the next page of a message. A page has three lines. Put one in where a joke would be cut |
+| `\|` | People say what stands before it as Link walks by, so put it behind a sentence or a comma. It is never seen |
+| `(Zelda) ` | At the beginning of a page: who says it. The names are in `play.names` |
+| `^` | Ends a title |
+| `\-` | A long word may break here where it has little space, as in the title on the map: `Schloss\-keller`. Everywhere else nobody sees it |
+| `msgstr[0]` `msgstr[1]` | The forms for one and for many, by the rule in the head |
+
+Buttons, rows and hints have little space, so look for the shorter word first. `python3 tools/beyond.py text it` measures every text and says which ones are too wide for their place. GitHub does the same with every pull request, and the page of its checks has the list.
+
+## How it should sound
+
+- **Translate what is meant.** A joke becomes a joke of the same weight at the same place, even if it is another one.
+- **Say no more than the English does.** The game wants to be discovered. Where the English only hints, you only hint.
+- **Things have the names that the series gives them** in your language, if it has any. The page of a thing in [Zelda Wiki](https://zeldawiki.wiki) has them in a table at its end.
+- **Where the English is nothing but `{text}`,** somebody is quoted whose words we do not publish. Write something of your own there, as odd as its note says.
+- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md). Read it before you change something there, and begin one for a new language.
+- The screens of the old machines, the names of the drinks and of people, and the logo stay as they are.
+
+The game has all letters of the Latin alphabet with their accents, from Portuguese to Polish and Turkish. Another alphabet needs letters first: open an issue, and we draw them.
+
+## With a copy of the repository
+
+| | |
+| --- | --- |
+| `python3 tools/beyond.py text` | All languages: how much is there, what is missing, old or wrong |
+| `… text it` | One language, with every text that somebody has to look at and its line |
+| `… text new it` | Begins `game/text/it.po` |
+| `… text update it` | Brings a file to today's English: new texts, their order and their notes. What has been translated stays |
+| `… text find dragon` | Every text with this word, in all languages |
+
+When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.

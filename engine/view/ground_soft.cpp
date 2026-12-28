@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/ground_snow.h"
+
 namespace beyond {
 
 // Its surface in ripples, whose crests run as the game has drawn them, and lie flat where one walks.
@@ -26,15 +28,39 @@ GroundTexel shade_sand(const GroundPlace& here) {
 
 float drift_at(const GroundPlace& here) { return 0.50f * here.blotch + 0.30f * here.warp + 0.22f * here.wide + 0.10f * here.rough + 0.42f * (here.rise - 0.6f); }
 
-void blow_sand(const GroundPlace& here, GroundTexel& texel, float less, float pale) {
-    const float over = drift_at(here) - less - texel.high;
+namespace {
+
+void lay_sand(const GroundPlace& here, float pale, float much, GroundTexel& texel) {
     const GroundTexel sand = shade_sand(here);
-    const float much = soft_step(-0.14f, 0.10f, over);
     // So thin it has less colour than a dune.
     texel.cover(mixed({sand.red, sand.green, sand.blue}, 0x8d877a, pale), much);
     texel.gloss += (sand.gloss - texel.gloss) * much;
     texel.metal *= 1 - much;
     texel.high += -0.35f + (sand.high - texel.high + 0.35f) * much;
+}
+
+}  // namespace
+
+void blow_sand(const GroundPlace& here, GroundTexel& texel, float less, float pale) {
+    lay_sand(here, pale, soft_step(-0.14f, 0.10f, drift_at(here) - less - texel.high), texel);
+}
+
+void blow_sand_on(const GroundPlace& here, GroundTexel& texel, float less, float pale, float plane, float inside) {
+    constexpr float kThin = 0.75f, kFades = 0.06f, kSoft = 0.45f;
+    const float in_joint = soft_step(-0.14f, 0.10f, drift_at(here) - less + plane - texel.high);
+    // Neither the relief of the stone nor most of its own noise: from both it would get fingers, like something that somebody has spilled.
+    const float drift = 0.50f * here.blotch + 0.30f * here.warp + 0.05f * here.fine + 0.42f * (here.rise - 0.6f);
+    const float on_top = kThin * soft_step(-kSoft, kSoft, drift - less - kFades * inside);
+    lay_sand(here, pale, in_joint + (on_top - in_joint) * soft_step(0, 1.6f, inside), texel);
+}
+
+float loose_at(const GroundStyle& style, const GroundTexel& texel) {
+    const bool is_snow = texel.soft > 0.5f;
+    const float keeps = is_snow ? GroundSnow::kKeeps : style.keeps;
+    if (keeps <= 0) return 0;
+    // Slabs with sand on them are no sand themselves. If their dull places were taken for it, each would have an edge where the shine ends.
+    const float lies = style.sandy && !is_snow ? soft_step(0.30f, 0.70f, 1 - texel.bare) : 1.0f, loose = keeps * lies * (1 - soft_step(0.10f, 0.25f, texel.gloss));
+    return loose > keeps / 2 ? loose : 0.0f;
 }
 
 // Loose crumbs and clods between them, soft all of them.

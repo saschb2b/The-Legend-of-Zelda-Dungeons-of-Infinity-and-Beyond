@@ -552,6 +552,8 @@ function Inventory_Add(_ItemClass, _ItemIndex, _Amount = 1, _Slot = [-1, -1]){
 
 		case ItemType.Inv_Upg:
 
+			NovaPartyBags_LayUnder(_InventoryItemData, _ItemIndex); //if two have been here
+
 			//make sure we don't downgrade to a lower item
 			if(_ItemIndex < _InventoryItemData.Index){
 				Item_NonDuplicatableList_Remove(_ItemClass, _ItemIndex);
@@ -1241,6 +1243,8 @@ function Inventory_ClearAll(){
 		}
 		global.Inventory.Bags[_BagIndex].Owns = false;
 	}
+
+	NovaPartyBags_ForgetPile();
 
 	global.Inventory.Bags[InventoryBag.Main].Owns = true;
 	global.Inventory.Bags[InventoryBag.Gear].Owns = true;

@@ -1,18 +1,22 @@
 #include "view/arcade_machines.h"
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
 
+#include "view/all_around.h"
 #include "view/arcade_case.h"
 #include "view/arcade_pub.h"
 #include "view/arcade_scenes.h"
 #include "view/paint_box.h"
+#include "view/props.h"
 
 namespace beyond {
 
 namespace {
 
 using namespace arcade_case;
+constexpr double kPi = 3.14159265358979323846;
 
 // --- The author's own: dark posts, a lid in one of five colours, and an ornament over the screen and below the buttons --------------
 
@@ -68,12 +72,17 @@ void add_pinball(Joinery& make) {
     const Paint wood = pixel(14, 17, kGlaze, 1, 0.6), dark = pixel(18, 22), post = pixel(2, 12, kGlaze, 1, 0.6);
     Modeller& room = make.room();
     for (const double y : {-25.6, -3.0}) {
-        if (y < -20 && make.fine()) continue;  // the field hides them
-        for (const double x : {2.6, 21.4}) room.turned(x, y, {{1.3, 0}, {0.8, 1.2}, {1.1, 9.4}}, steel());
+        for (const double x : {2.6, 21.4}) {
+            if (y > -20 || !make.fine()) room.turned(x, y, {{1.3, 0}, {0.8, 1.2}, {1.1, 9.4}}, steel());
+            else room.surface(4, 1, steel(), [&](double across, double below) { return Vector{x + std::cos(kPi * across), y - std::sin(kPi * across), 9.4 * (1 - below)}; });  // the field hides all but their backs
+        }
     }
     for (const double at : {table.left, table.right - table.thick}) make.board(table.line(make), at, at + table.thick, table.back, wood);
     make.foot(12, -14.6, 12, 15);
-    make.back(head.left, head.right, head.back, 42);
+    make.shade(head.left, head.right, head.back, 42);
+    make.back(head.left, head.right, head.back, 42, 22.4);
+    make.vents(12, head.back, 38);
+    make.back(table.left, table.right, table.back, 22.8, 8.4);
 
     // The front, with the button that starts it
     Modeller front = make.panel(table.inner_left(), table.inner_right(), {-1.4, 14.8}, {-1.4, 8.4}, wood);
@@ -306,6 +315,16 @@ void add_pop_machine(Joinery& make) {
 
 // --- A television on a low table, with a game that nobody has put away -----------------------------------------------
 
+// What a tube has around it behind its frame. It gets narrower to the back, and its foot is level. `front` and `back` are what one would see of both from the
+// south: from the left to the right, and from above to below.
+void add_tube(Joinery& make, const Picture& front, double y, const Picture& back, double behind, const Paint& paint) {
+    const auto side = [&](const Vector& a, const Vector& b, const Vector& c, const Vector& d) { add_face(make.room(), a, b, c, d, paint); };
+    side({back.left, behind, back.top}, {back.right, behind, back.top}, {front.left, y, front.top}, {front.right, y, front.top});
+    side({back.left, behind, back.top}, {front.left, y, front.top}, {back.left, behind, back.bottom}, {front.left, y, front.bottom});
+    side({front.right, y, front.top}, {back.right, behind, back.top}, {front.right, y, front.bottom}, {back.right, behind, back.bottom});
+    side({back.right, behind, back.top}, {back.left, behind, back.top}, {back.right, behind, back.bottom}, {back.left, behind, back.bottom});
+}
+
 void add_television(Joinery& make) {
     constexpr double kLeft = 2.4, kRight = 29.6, kBack = -17.6, kFront = -7, kTop = 7.4;
     const Paint wood = pixel(6, 17, Matter::kVarnish, 1, 0.65), inner = pixel(8, 21, Matter::kVarnish, 0.8, 0.5);
@@ -316,19 +335,27 @@ void add_television(Joinery& make) {
     room.block({kLeft, kBack, 5.9}, {kRight, kFront + 0.5, kTop}, 0.6, wood);
     make.foot((kLeft + kRight) / 2, (kBack + kFront) / 2, (kRight - kLeft) / 2, (kFront - kBack) / 2);
 
-    // It leans back a little between its two sides, and its glass bulges
-    const Case around = {{{-13.6, 20.2}, {-12.6, 19.8}, {-9, 9.4}, {-8.8, kTop}}, {{-13, 20.2}, {-8.8, kTop}}, 8.4, 24.2, 1.3, -16.8};
+    // It stands upright, its glass bulges, and behind its frame it is lower and narrower, where nobody in the south sees it. From there it is as high as its
+    // picture wants it, and behind Link as high as such a thing is (VIEW.md, "They stand upright").
+    constexpr double kFace = -8.9, kDeep = -13.1, kPane = kFace - 0.7;
+    const double rise = AllAround::is_on() ? 1.1 / kPropRise : 1;
+    const auto up = [&](double over) { return kTop + over * rise; };
+    const Case around = {{{kFace - 1, up(18.3)}, {kFace - 0.1, up(17.8)}, {kFace, up(16.5)}, {kFace, kTop}}, {{kFace - 0.5, up(18.3)}, {kFace, kTop}}, 8.4, 24.2, 1.3, kDeep};
     const Paint shell = pixel(12, 5, kGlaze, 1, 0.65), shade = pixel(12, 6, kGlaze, 1, 0.7);
-    for (const double at : {around.left, around.right - around.thick}) make.board(around.line(make), at, at + around.thick, around.back, shell);
-    make.back(around.left, around.right, around.back, 20);
-    const double left = around.inner_left(), right = around.inner_right(), wide = around.wide();
-    const Dot over{-12.9, 19.4}, under{-9.3, 8.6};
-    Modeller screen = add_screen(make, around, over, under, {10, 7, 22, 15}, 0.7, 0.6, 1.1);
-    Joinery::bar(screen, {0, Joinery::length(over, under) - 1, wide, Joinery::length(over, under) + 0.4}, 0, 0.6, shade);
-    Joinery::dome(screen, wide - 2.4, Joinery::length(over, under) - 0.3, 0.6, 0.5, 0.4, painted(PaintBox::kRed, kFire));
-    room.block({left, around.back, 18}, {right, -12.8, 19.9}, 0.5, shell);
+    const Picture tube{11.2, up(11.5), 21.4, kTop};
+    add_tube(make, {9.4, up(17), 23.2, kTop}, kDeep, tube, kBack + 0.7, shell);  // its sides end on the two boards and on the lid
+    make.vents((tube.left + tube.right) / 2, kBack + 0.7, tube.top - 1.2, 2);
+    for (const double at : {around.left, around.right - around.thick}) {
+        make.board(around.line(make), at, at + around.thick, around.back, shell);
+        make.close(at, at + around.thick, around.back, around.line(make).front().y, kTop, shell);
+    }
+    const double left = around.inner_left(), right = around.inner_right();
+    Modeller screen = add_screen(make, around, {kPane, up(16.6)}, {kPane, kTop}, {10, 7, 22, 15}, 0.7, 0.6, 0.8);
+    room.block({left, kPane, up(1.4)}, {right, kFace + 0.1, up(3)}, 0.4, shade);
+    Joinery::dome(screen, around.wide() - 2.4, 14.4 * rise, kFace + 0.1 - kPane, 0.5, 0.4, painted(PaintBox::kRed, kFire));
+    room.block({left, kDeep, up(16.1)}, {right, kFace - 0.2, up(18)}, 0.5, shell);
     if (make.fine()) {
-        for (int i = 0; i < 3; i++) room.block({left + 2, around.back + 0.7 + i * 1.1, 19.6}, {right - 2, around.back + 1.2 + i * 1.1, 20.1}, 0.2, shade);  // it gets warm
+        for (int i = 0; i < 3; i++) room.block({left + 2, kDeep + 0.7 + i * 1.1, up(18) - 0.3}, {right - 2, kDeep + 1.2 + i * 1.1, up(18) + 0.2}, 0.2, shade);  // it gets warm
     }
     around.end(make, shell);
 

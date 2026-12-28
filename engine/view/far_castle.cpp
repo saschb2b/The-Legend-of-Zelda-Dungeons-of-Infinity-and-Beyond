@@ -36,12 +36,10 @@ constexpr Block kBlocks[] = {
     wall(14, 3.2f, 58, 68), roof(14, 4.6f, 68, 81),
     wall(3, 6, 58, 88), wall(3, 8.5f, 85, 91), roof(3, 7, 91, 121),
 };
-// Rows of battlements: from, to, and on which height
-constexpr float kBattlements[][3] = {{-40, 40, 23}, {-34, -18, 48}, {19, 35, 44}, {-15, 17, 60}, {-5.5f, 11.5f, 91}};
 constexpr float kWindows[][2] = {{-27, 36}, {26, 31}, {-24.5f, 25}, {-6, 46}, {9, 37}, {8.5f, 50}, {44, 23}, {-43, 26}};
 constexpr float kHighest[2] = {3, 78};  // the window of the one who rules there
 
-constexpr Colour kBlack{0.012f, 0.018f, 0.035f}, kWarm{1.0f, 0.70f, 0.30f}, kViolet{0.80f, 0.36f, 1.0f};
+constexpr Colour kFar{0.03f, 0.045f, 0.08f}, kWarm{1.0f, 0.70f, 0.30f}, kViolet{0.80f, 0.36f, 1.0f};
 
 uint32_t packed(const Colour& colour, float alpha) {
     const auto part = [](float value) { return static_cast<uint32_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255)); };
@@ -73,6 +71,9 @@ public:
         corner[2] = {right, bottom, below, plain_.u, plain_.v};
         corner[3] = {left, bottom, below, plain_.u, plain_.v};
     }
+
+    // Whether a picture of this width shows anything between the two
+    bool reaches(float left, float right, float width) const { return middle_ + right * size_ > -1 && middle_ + left * size_ < width + 1; }
 
     // All across the picture, between two heights
     void draw_across(float width, float low, float high, uint32_t below, uint32_t above) const {
@@ -122,6 +123,7 @@ void draw_forest(const Pen& pen, float width, float size, uint32_t black) {
     for (int i = -most; i <= most; i++) {
         const auto chance = [&](float turn) { return std::fabs(std::fmod(std::sin(static_cast<float>(i) * turn) * 437.0f, 1.0f)); };
         const float x = (static_cast<float>(i) + 0.6f * chance(12.9f)) * kApart, wide = 5 + 2.5f * chance(7.3f), high = 9 + 10 * chance(3.7f);
+        if (!pen.reaches(x - wide, x + wide, width)) continue;
         pen.draw({x - wide, x + wide, 0, x - wide * 0.72f, x + wide * 0.72f, high * 0.68f}, black);
         pen.draw({x - wide * 0.72f, x + wide * 0.72f, high * 0.68f, x - wide * 0.22f, x + wide * 0.22f, high}, black);
     }
@@ -139,7 +141,7 @@ constexpr float kFeatures[][3] = {
 
 FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
     // The eye is in the middle of the picture, in front of the player.
-    constexpr float kFirst = 36, kLast = 132, kStep = 4, kRow = 100, kMean = 55, kOff = 0.0012f, kWorth[] = {0, 0.4f, 1};
+    constexpr float kFirst = 36, kLast = 132, kStep = 4, kRow = 100, kMean = 55, kOff = 0.0012f, kBand = 60, kOnWater = 0.45f, kWorth[] = {0, 0.4f, 1};
     Place best{pools.width() / 2, kRow - kMean * size, 1};
     float most = -1;
     for (float foot = kFirst; foot <= kLast; foot += kStep) {
@@ -149,7 +151,10 @@ FarCastle::Place FarCastle::find_place(const Pools& pools, float size) {
                 all += counts;
                 seen += counts * kWorth[pools.at(middle + x * size, foot + up * size)];
             }
-            const float good = seen / all - kOff * (std::fabs(middle - pools.width() / 2) + std::fabs(foot + kMean * size - kRow));
+            // The edge of the forest at its foot is one dark band. On open water that would be all one sees.
+            float band = 0;
+            for (float x = -kBand; x <= kBand; x += kBand / 4) band += pools.at(middle + x * size, foot) == Pools::kAlways ? 1.0f / 9 : 0;
+            const float good = seen / all - kOnWater * band - kOff * (std::fabs(middle - pools.width() / 2) + std::fabs(foot + kMean * size - kRow));
             if (good <= most) continue;
             most = good;
             best = {middle, foot, 1};
@@ -220,8 +225,10 @@ Pools FarCastle::find_pools(const Frame& frame, const Pixels& noise) const {
     each(camera.north() - kTallest, [&](double x, double y, const Cover& cover) {
         if (cover.on == Cover::kLeaves) set(x, 2 * cover.y - y, Pools::kNothing);
     });
-    for (double down = 0; frame.has_link && down < kHero; down += kStep) {
-        for (const double aside : {-kHalfHero, 0.0, kHalfHero}) set(frame.link_x + aside, frame.link_y + down, Pools::kNothing);
+    for (const Heroes::Place& hero : frame.heroes) {
+        for (double down = 0; down < kHero; down += kStep) {
+            for (const double aside : {-kHalfHero, 0.0, kHalfHero}) set(hero.x + aside, hero.y + down, Pools::kNothing);
+        }
     }
     return pools;
 }
@@ -304,18 +311,23 @@ void FarCastle::draw(const Frame& frame, const Pixels& noise) {
     constexpr float kGone = 0.24f, kNear = 0.8f;
     if (night.flash() > kGone) draw_bolt(Pen(graphics_, middle, foot, std::max(size, kNear)), night.strokes(), place_.side, part_of(night.flash(), kGone, 0.9f));
     if (!opened_.empty()) draw_fireworks(frame);
-    const uint32_t black = packed(kBlack * there, there);
-    for (const Block& block : kBlocks) pen.draw(block, black);
-    for (const auto& [from, to, high] : kBattlements) {
-        constexpr float kEvery = 4.2f, kWide = 1.3f, kTall = 2.6f;
-        for (float x = from + kWide; x <= to; x += kEvery) pen.draw(wall(x, kWide, high, high + kTall), black);
+    // It stands far away in the rain, so it is a soft shade in the light of the sky. Black and with a firm edge one would take it for something that lies in
+    // the puddle. Some thin layers side by side have no edge.
+    constexpr int kLayers = 6;
+    constexpr float kAside = 2.2f, kSeen = 0.55f, kAround = 6.2831853f;
+    const float thin = there * (1 - std::pow(1 - kSeen, 1.0f / kLayers));
+    const uint32_t shade = packed(kFar * thin, thin);
+    for (int i = 0; i < kLayers; i++) {
+        const float turn = kAround * static_cast<float>(i) / kLayers;
+        const Pen layer(graphics_, middle + kAside * std::cos(turn), foot + kAside * std::sin(turn), size);
+        for (const Block& block : kBlocks) layer.draw(block, shade);
+        const auto light = [&](const float (&window)[2], const Colour& colour, float large) {
+            layer.draw(wall(window[0], 0.7f * large, window[1], window[1] + 2.2f * large), packed(colour * thin, thin));
+        };
+        for (const auto& window : kWindows) light(window, kWarm, 1.9f);
+        light(kHighest, kViolet, 2.3f);
+        draw_forest(layer, width, size, shade);
     }
-    const auto light = [&](const float (&window)[2], const Colour& colour, float large) {
-        pen.draw(wall(window[0], 0.7f * large, window[1], window[1] + 2.2f * large), packed(colour * there, there));
-    };
-    for (const auto& window : kWindows) light(window, kWarm, 1.9f);
-    light(kHighest, kViolet, 2.3f);
-    draw_forest(pen, width, size, black);
     graphics_.set_blend_mode(0);
 }
 

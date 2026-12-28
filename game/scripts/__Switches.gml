@@ -38,6 +38,7 @@ function Switch_Activate(_Action, _Inst){
 					Open = true;
 				}
 			}
+			NovaPartyDoors_Open(global.CurrentRoomIndex);
 			return true
 			break;
 

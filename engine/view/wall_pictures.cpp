@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "view/arcade_neon.h"
+#include "view/gate_arch.h"
 #include "view/modeller.h"
 #include "view/wall_lights.h"
 
@@ -87,16 +88,24 @@ int WallPicture::shape_of(const WallFrame& frame, int wall_kind) const {
     return is_light() ? wall_kind + 1 : kind == kNeon ? 0 : static_cast<int>(std::lround((frame.left() + frame.top()) / frame.wide())) & 1;
 }
 
-void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to, const RootFall& fall) const {
+void WallPicture::add_faces(const WallFrame& frame, int shape, bool fine, std::vector<Corner>& to, const RootFall& fall, int gate) const {
     constexpr double kBeforePosts = 3, kComes = 5;  // steps in which one that falls gets so far out
     if (is_light()) {
+        const size_t first = to.size();
         Modeller model(light_space(frame), fine, to);
         build_wall_light(model, frame, kind == kLit, shape - 1);
+        if (kind == kLit) light_its_stones(frame, to, first);
         frame.cut(to);
     } else if (kind == kNeon) {
         add_neon(sprite, frame, fine, to);
     } else {
-        add_roots(frame, {kind != kCurtain, shape == 1, kind == kCutOverDoor ? kBeforePosts * std::min((fall.step + 1) / kComes, 1.0) : 0, fine, fall}, to);
+        const size_t first = to.size();
+        add_roots(frame, {kind != kCurtain, shape % 2 == 1, kind == kCutOverDoor ? kBeforePosts * std::min((fall.step + 1) / kComes, 1.0) : 0, fine, fall, RootFires::of(shape / 2)}, to);
+        if (gate) {
+            const WallFrame::Place foot = frame.at(16, frame.tall(), 0);
+            const double size = static_cast<double>(gate) / Door::kWide;
+            enlarge_gate({foot.x, foot.y, foot.z}, to, size, first);
+        }
     }
 }
 

@@ -126,7 +126,7 @@ function NovaRules_Uses() {
         Item_Get(things[i][0], j, 1);
         oHUD.AddRupees = 0;
         var done = Inventory_UseItem(Inventory_FindItem(things[i][0], j), false), left = Inventory_FindItem(things[i][0], j);
-        NovaRules_Tell("use of " + NovaRules_Word(things[i][0]) + " " + string(j + 1) + (pendant < 0 ? "" : " with the pendant of " + global.PendantNames[pendant]), !done ? "nothing"
+        NovaRules_Tell("use of " + NovaRules_Word(things[i][0]) + " " + string(j + 1) + (pendant < 0 ? "" : " with the pendant of " + ["Health", "Magic", "Protection", "Revival", "Direction", "Secrets", "Immunity", "Wealth"][pendant]), !done ? "nothing"
             : "hearts " + NovaRules_Number(items[ItemClass.Heart].Amount - 1) + ", magic " + NovaRules_Number(items[ItemClass.Magic].Amount - 32) + ", rupees " + NovaRules_Number(oHUD.AddRupees)
             + ", bombs " + string(items[ItemClass.Bombs].Amount[0]) + ", arrows " + string(items[ItemClass.Arrows].Amount[0]) + (left[0] < 0 ? ", it is gone" : ", it stays"));
         with (oDialogueBox) instance_destroy(id, false);
@@ -258,6 +258,11 @@ function NovaRules_Drop(thing) {
     }
     throw "he has no " + NovaRules_Word(thing);
 }
+function NovaRules_Gives(thing) {
+    var slot = Inventory_FindItem(thing), gift = slot[0] == -1 ? undefined : NovaPartyBags_Gift(slot);
+    if (gift == undefined) return "cannot give " + NovaRules_Word(thing);
+    return (NovaPartyBags_Give(slot, gift) ? "gives " : "his friend has no room for ") + NovaRules_Word(thing);
+}
 // Somebody else has played in between
 function NovaRules_Load() {
     NovaChallenges_Apply(NovaChallenges_None());
@@ -297,6 +302,8 @@ function NovaRules_Thing(word, dx, dy, level, index = 0) {
     }
     return thing;
 }
+// The ball of a soldier, as far out as it goes
+function NovaRules_Circles() { SpinDist = SpinDistEnd; }
 // The pond of the gems, in tiles from the middle of the room
 function NovaRules_Pond(column, row, wide, high) {
     var place = global.Level.Rooms[global.CurrentRoomIndex];
@@ -336,7 +343,7 @@ function NovaRules_Zora(pair) {
     return gift;
 }
 function NovaRules_Gems() {
-    var names = global.GemNames, pond = {GemsInWater: array_create(GemCount, 0)}, asked = 0, two = 0;
+    var names = ["Quartz", "Topaz", "Turquoise", "Citrine", "Amethyst", "Jade", "Diamond", "Ruby", "Sapphire", "Opal"], pond = {GemsInWater: array_create(GemCount, 0)}, asked = 0, two = 0;
     for (var round_ = 0; round_ < 2; round_++) for (var i = 0; i < GemCount; i++) {
         var text = [];
         for (var j = 0; j <= i; j++) {

@@ -1,11 +1,14 @@
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <vector>
 
 #include "view/all_around.h"
 #include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/crystals.h"
 #include "view/furniture.h"
+#include "view/meals.h"
 #include "view/solids.h"
 
 // What stands on tables and counters. The foot of each picture is at 0, and the table lies there.
@@ -35,15 +38,15 @@ Modeller as_seen(const Modeller& to, double x, double y, double thick) {
 // every quality: or else, from above, it is a bun with a thick lid.
 void add_potion(Modeller& to, int) {
     const Paint red = glass(Box::kScarlet, 1.05), fire = glass(Box::kAmber, 1.25), green = glass(Box::kLeaf, 1.1), white = glass(Box::kLinen, 1.2), grey = glass(Box::kGreyLinen, 0.75);
-    Modeller on = as_seen(to, 4.4, -1.6, 3.2);
-    on.turned(0, 0, {{2.4, 0}, {3.4, 0.7}, {3.9, 2.2}, {3.9, 3.8}, {3.2, 5.4}, {1.9, 6.5}, {1.2, 7}}, red);
-    on.turned(0, 0, {{1.5, 6.6}, {1.1, 7.3}, {1.05, 9.8}}, red);
-    on.turned(0, 0, {{3.6, 1}, {3.94, 1.6}, {3.96, 2.1}, {3.8, 2.2}}, green);
-    on.turned(0, 0, {{3.3, 5.3}, {2.8, 6}, {2.4, 6.4}, {2.1, 6.5}}, green);
-    on.ball({-0.2, 2.7, 3.8}, {2.3, 1.32, 1.3}, fire);
-    on.ball({-0.7, 3.55, 4.3}, {0.8, 0.5, 0.6}, white);
-    on.turned(0, 0, {{1.4, 9.4}, {2.2, 9.9}, {2.3, 11.7}, {1.9, 12.2}, {0.1, 12.3}}, white);
-    on.ball({0, 1.6, 11.4}, {1.2, 0.8, 0.45}, grey);
+    Modeller on = as_seen(to, 4.4, -1.6, 2.4);
+    on.turned(0, 0, {{1.80, 0}, {2.55, 0.52}, {2.92, 1.65}, {2.92, 2.85}, {2.40, 4.05}, {1.42, 4.88}, {0.90, 5.25}}, red);
+    on.turned(0, 0, {{1.12, 4.95}, {0.82, 5.48}, {0.79, 7.35}}, red);
+    on.turned(0, 0, {{2.70, 0.75}, {2.96, 1.20}, {2.97, 1.58}, {2.85, 1.65}}, green);
+    on.turned(0, 0, {{2.48, 3.98}, {2.10, 4.50}, {1.80, 4.80}, {1.58, 4.88}}, green);
+    on.ball({-0.15, 2.02, 2.85}, {1.72, 0.99, 0.98}, fire);
+    on.ball({-0.52, 2.66, 3.22}, {0.60, 0.38, 0.45}, white);
+    on.turned(0, 0, {{1.05, 7.05}, {1.65, 7.42}, {1.72, 8.78}, {1.42, 9.15}, {0.08, 9.22}}, white);
+    on.ball({0, 1.20, 8.55}, {0.90, 0.60, 0.34}, grey);
 }
 // A goblet of silver. Who looks down into it sees how deep it is: that is the dark spot in the middle of its drawing.
 void add_goblet(Modeller& to, int) {
@@ -53,12 +56,14 @@ void add_goblet(Modeller& to, int) {
     to.turned(kX, kY, {{1.95, 8}, {1.7, 6.6}}, inside);
     to.turned(kX, kY, {{2.4, 0}, {2.4, 0.5}, {1.5, 1.2}, {0.65, 1.9}, {0.55, 3}, {1, 3.7}, {2, 4.7}, {2.4, 6}, {2.35, 7.8}, {2.2, 8.1}, {1.95, 8}}, silver);
 }
-void add_first_beer(Modeller& to, int) { add_beer(to, {5, -2.4, 0}); }
-void add_far_beer(Modeller& to, int) { add_beer(to, {8, -2.4, 0}); }
-void add_near_beer(Modeller& to, int) { add_beer(to, {4, -2.4, 0}); }
+// Nobody puts them down all alike.
+void put_beer(Modeller& to, double x, int seed) { add_beer(to, {x, -2.2, 0}, 0.7 * chance(seed, 5, 235) - 0.35); }
+void add_first_beer(Modeller& to, int seed) { put_beer(to, 5, seed); }
+void add_far_beer(Modeller& to, int seed) { put_beer(to, 8, seed); }
+void add_near_beer(Modeller& to, int seed) { put_beer(to, 4, seed); }
 
-void add_large_dish(Modeller& to, int) { add_green_dish(to, {11, -7.4, 0}, 8, wood(Box::kHoney, 0.9)); }
-void add_small_dish(Modeller& to, int) { add_green_dish(to, {8, -7, 0}, 7.6, wood(Box::kCopper, 0.86)); }
+void add_large_dish(Modeller& to, int) { add_soldiers_platter(to, {11, -7.4, 0}, 8); }
+void add_small_dish(Modeller& to, int) { add_plain_dish(to, {8, -7, 0}, 7.4); }
 
 // An iron bowl with a red cloth in it, on which lie the stones that are for sale
 void add_basket(Modeller& to, double x, PaintBox::Colour colour, PaintBox::Colour second, int seed) {
@@ -99,41 +104,57 @@ void add_loose_emeralds(Modeller& to, int seed) {
 void add_loose_ores(Modeller& to, int seed) { add_loose(to, {{6, -10.4}, {9, -7.6}, {11.4, -6}, {6, -3}}, Box::kPaleOre, seed); }
 void add_loose_violets(Modeller& to, int seed) { add_loose(to, {{9.4, -9.6}, {5, -4.4}}, Box::kAmethyst, seed); }
 
-// It counts what guests have to pay. The keys rise towards its back, and the lowest of them shine green.
+// It counts what guests have to pay. The seller stands at its left: from him its keys rise to its high back, and the lowest of them shine green. We see it from its side.
+// Where he stands at its right, the level has it as in a mirror.
 void add_till(Modeller& to, int) {
+    constexpr double kWest = 2, kStep = 10.6, kEast = 13, kNorth = -9.6, kSouth = -0.8, kFoot = 3.6, kLow = 5.4, kHigh = 8.6, kBack = 11.2, kFrame = 1.2;
     const Paint body = painted(Box::kPaleMauve, Matter::kSteel, 0.80), edge = painted(Box::kPaleMauve, Matter::kSteel, 1.05), low = painted(Box::kMauve, Matter::kSteel, 0.62), dark = iron(Box::kSoot, 1.1);
-    to.block({1.8, -9.8, 0}, {14.2, -0.4, 1.2}, 0.4, dark);
-    to.block({2, -9.4, 0.8}, {14, -0.6, 4}, 0.5, low);
-    if (to.is_fine()) to.block({6.6, -0.9, 1.8}, {9.4, -0.2, 2.6}, 0.2, edge);
-    // Its two sides, which rise to the back, and between them the slope with the keys
-    constexpr double kFront = -1.2, kBack = -9.2, kLow = 5, kHigh = 11.4;
-    for (const double x : {2.0, 12.6}) {
-        to.surface(1, 1, edge, [&](double across, double below) { return Vector{x + 1.4 * across, kBack + (kFront - kBack) * below, kHigh + (kLow - kHigh) * below + 0.5}; });
-        to.surface(1, 1, body, [&](double across, double below) { return Vector{x + 1.4 * across, kFront, (kLow + 0.5) + (3.6 - kLow - 0.5) * below}; });
-    }
-    to.surface(1, 1, dark, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kBack + (kFront - kBack) * below, kHigh + (kLow - kHigh) * below}; });
-    to.surface(1, 1, body, [&](double across, double below) { return Vector{3.4 + 9.2 * across, kFront, kLow + (3.6 - kLow) * below}; });
+    const auto high = [](double x) { return kLow + (kHigh - kLow) * (x - kWest) / (kStep - kWest); };
+    const auto slope = [&](double from, double till, double north, double south, double sinks, const Paint& paint) {
+        to.surface(1, 1, paint, [&](double across, double below) { return Vector{from + (till - from) * across, north + (south - north) * below, high(from + (till - from) * across) - sinks}; });
+    };
+    to.block({kWest - 0.2, kNorth - 0.3, 0}, {kEast + 1.2, kSouth + 0.3, 1.2}, 0.4, dark);
+    to.block({kWest, kNorth, 0.8}, {kEast + 0.8, kSouth, 4}, 0.5, low);
+    if (to.is_fine()) to.block({kWest - 0.5, -6.6, 1.8}, {kWest + 0.2, -3.8, 2.6}, 0.2, edge);
     if (AllAround::is_on()) {
-        // Its ends and its back, with a slit for the paper
-        constexpr double kFoot = 3.6, kTop = kHigh + 0.5, kStep = kLow + 0.5;
-        add_sheet(to, {14, kFront, kStep}, {14, kBack, kTop}, {14, kFront, kFoot}, {14, kBack, kFoot}, body);
-        add_sheet(to, {2, kBack, kTop}, {2, kFront, kStep}, {2, kBack, kFoot}, {2, kFront, kFoot}, body);
-        add_sheet(to, {14, kBack, kTop}, {2, kBack, kTop}, {14, kBack, kFoot}, {2, kBack, kFoot}, body);
-        Modeller behind = seen_from(to, Side::kBack, 2, kBack, 12, 8);
-        behind.block({1.4, -kHigh + 0.4, -0.4}, {10.6, -kFoot - 1.2, 0.35}, 0.3, low);
-        behind.block({3, -kHigh + 1.6, 0}, {9, -kHigh + 2.3, 0.5}, 0.1, dark);
+        add_sheet(to, {kStep, kNorth, kHigh}, {kWest, kNorth, kLow}, {kStep, kNorth, kFoot}, {kWest, kNorth, kFoot}, body);
+        add_sheet(to, {kWest, kNorth, kLow}, {kWest, kSouth, kLow}, {kWest, kNorth, kFoot}, {kWest, kSouth, kFoot}, body);
     }
-    const auto slope = [&](double down) { return Vector{0, kBack + (kFront - kBack) * down, kHigh + (kLow - kHigh) * down}; };
-    const int rows = to.is_fine() ? 4 : 2, columns = to.is_fine() ? 4 : 2;
-    for (int i = 0; i < rows * columns; i++) {
-        const int row = i / columns, column = i % columns;
-        const Vector at = slope((row + 0.5) / rows * 0.92 + 0.04);
-        const double wide = 8.8 / columns, x = 3.7 + (column + 0.5) * wide;
-        const bool is_green = row == rows - 1 && column < columns / 2;
-        to.block({x - wide * 0.38, at.y - 0.7, at.z - 0.3}, {x + wide * 0.38, at.y + 0.7, at.z + 0.7}, 0.2, is_green ? painted(Box::kLeaf, Matter::kGlaze, 0.9) : painted(Box::kLinen, Matter::kGlaze, (row + column) % 2 ? 0.9 : 0.66));
+    // The keys lie a little deeper than the frame around them.
+    constexpr double kSunk = 0.5, kTall = 0.8;
+    slope(kWest, kStep, kNorth, kNorth + kFrame, 0, edge);
+    slope(kWest, kWest + kFrame, kNorth + kFrame, kSouth - kFrame, 0, edge);
+    slope(kWest + kFrame, kStep, kNorth + kFrame, kSouth - kFrame, kSunk, dark);
+    // Each stands upright on that board and is as steep as it on top.
+    const auto key = [&](double west, double east, double north, double south, const Paint& paint) {
+        const auto side = [&](double from_x, double from_y, double to_x, double to_y) {
+            const auto at = [&](double x, double y, double up) { return Vector{x, y, high(x) - kSunk + up}; };
+            add_sheet(to, at(from_x, from_y, kTall), at(to_x, to_y, kTall), at(from_x, from_y, 0), at(to_x, to_y, 0), paint);
+        };
+        if (AllAround::is_on()) side(east, north, west, north);
+        side(west, north, west, south);
+        side(east, south, east, north);
+        side(west, south, east, south);
+        slope(west, east, north, south, kSunk - kTall, paint);
+    };
+    const int many = to.is_fine() ? 4 : 2;
+    const double wide = (kStep - kWest - kFrame - 0.3) / many, deep = (kSouth - kNorth - 2 * kFrame - 0.4) / many;
+    for (int i = 0; i < many * many; i++) {
+        const int row = i / many, step = i % many;  // from the wall to the viewer, and up from the seller
+        const double x = kWest + kFrame + 0.2 + (step + 0.5) * wide, y = kNorth + kFrame + 0.2 + (row + 0.5) * deep;
+        const bool is_green = step == 0 && row >= many / 2;
+        key(x - wide * 0.38, x + wide * 0.38, y - deep * 0.40, y + deep * 0.40, is_green ? painted(Box::kLeaf, Matter::kGlaze, 0.9) : painted(Box::kLinen, Matter::kGlaze, (row + step) % 2 ? 0.9 : 0.66));
     }
+    slope(kWest, kStep, kSouth - kFrame, kSouth, 0, edge);
+    add_sheet(to, {kWest, kSouth, kLow}, {kStep, kSouth, kHigh}, {kWest, kSouth, kFoot}, {kStep, kSouth, kFoot}, body);
+    // Its back with the window for the sum, its lid, and the crank at its side
+    to.block({kStep, kNorth, kFoot}, {kEast, kSouth, kBack}, 0.5, body);
+    if (AllAround::is_on()) to.block({kStep - 0.2, kNorth + 1.6, kHigh + 0.7}, {kStep + 0.1, kSouth - 1.6, kBack - 0.6}, 0.1, dark);
+    to.block({kEast, kNorth, kFoot}, {kEast + 1, kSouth, kBack + 0.2}, 0.3, dark);
+    to.rod({{{12, kSouth + 0.42, 5.2}, 0.45}, {{12, kSouth + 0.42, 8.8}, 0.45}}, edge);
+    if (to.is_fine()) to.rod({{{11.9, -6.8, kBack + 0.6}, 0.8}, {{11.9, -3.6, kBack + 0.6}, 0.8}}, painted(Box::kLinen, Matter::kCloth, 1));
 }
-void add_brown_jug(Modeller& to, int) { add_ring_jug(to, {4.6, -2.8, 0}, 3.3, Box::kSpice); }
+void add_brown_jug(Modeller& to, int) { add_ring_jug(to, {4.6, -2.6, 0}, 2.7, Box::kSpice); }
 void add_mug(Modeller& to, double x, double y, PaintBox::Colour colour) {
     const Paint paint = clay(colour);
     if (to.is_fine()) to.rod({{{x + 1.7, y, 3.4}, 0.35}, {{x + 3, y + 0.1, 2.8}, 0.35}, {{x + 1.9, y + 0.2, 1}, 0.35}}, paint);
@@ -211,51 +232,73 @@ void add_hot_iron(Modeller& to, int) {
 }
 
 constexpr VillageBody kThings[] = {
-    {125, 8, add_potion, 4.4, -2.6, 5.4, 4, true}, {126, 8, add_goblet, 3.6, -3.8, 3.6, 3, true}, {117, 14, add_first_beer, 5, -2, 4.2, 3.2, true}, {120, 14, add_large_dish, 11, -7, 10, 8.4, true},
-    {122, 14, add_far_beer, 8, -2, 4.2, 3.2, true}, {120, 62, add_emeralds, 10, -5, 8.4, 6.6, true}, {122, 62, add_loose_emeralds, 8, -6, 7, 6, true}, {124, 62, add_ores, 11, -5, 8.4, 6.6, true},
-    {126, 62, add_loose_ores, 8.6, -6, 6, 5.6, true}, {128, 62, add_loose_violets, 7, -6, 6, 5, true}, {129, 62, add_violets, 11, -5, 10.4, 6.6, true}, {52, 86, add_till, 8, -4.4, 8.4, 6.6, false},
-    {52, 88, add_near_beer, 4, -2, 4.2, 3.2, true}, {53, 88, add_brown_jug, 4.6, -2.4, 5, 3.8, true}, {50, 90, add_small_dish, 8, -6.6, 9.6, 8, true}, {52, 90, add_tins, 7.2, -5.6, 7, 6, true},
+    {125, 8, add_potion, 4.4, -2.2, 4.1, 3, true}, {126, 8, add_goblet, 3.6, -3.8, 3.6, 3, true}, {117, 14, add_first_beer, 5, -1.9, 3, 2.4, true}, {120, 14, add_large_dish, 11, -7, 10, 8.4, true},
+    {122, 14, add_far_beer, 8, -1.9, 3, 2.4, true}, {120, 62, add_emeralds, 10, -5, 8.4, 6.6, true}, {122, 62, add_loose_emeralds, 8, -6, 7, 6, true}, {124, 62, add_ores, 11, -5, 8.4, 6.6, true},
+    {126, 62, add_loose_ores, 8.6, -6, 6, 5.6, true}, {128, 62, add_loose_violets, 7, -6, 6, 5, true}, {129, 62, add_violets, 11, -5, 10.4, 6.6, true}, {52, 86, add_till, 8.2, -4.6, 8.4, 6.4, false},
+    {52, 88, add_near_beer, 4, -1.9, 3, 2.4, true}, {53, 88, add_brown_jug, 4.6, -2.3, 4.1, 3.1, true}, {50, 90, add_small_dish, 8, -6.6, 9.6, 8, true}, {52, 90, add_tins, 7.2, -5.6, 7, 6, true},
     {51, 92, add_cup, 4.8, -2.8, 4, 3.2, true}, {52, 92, add_leftovers, 7.4, -3.6, 8.4, 5.6, true},
     {9, 93, add_knife, 16, -3.6, 14, 3.2, false}, {116, 62, add_hot_iron, 16, -2.6, 13.6, 4.4, false}};
 
 }  // namespace
 
-// Beer, or something stronger, in brown glass with a cap of silver. Light runs down its side, and somebody has written its label. Who looks down at a
-// bottle sees it shorter than it is, so this one is as tall as it takes to look like the drawing.
-void add_beer(Modeller& to, const Vector& foot) {
-    constexpr double kBelly = 2.4;
-    add_half(to, foot, {{2.1, 0}, {kBelly, 0.8}, {kBelly, 8}, {1.3, 10.4}, {1.15, 13.2}}, glass(Box::kSpice, 1.25));
-    if (to.is_fine()) {
-        // On the glass, between two angles that are counted from the right
-        const auto stick = [&](double from, double till, double low, double high, const Paint& paint) {
-            to.surface(3, 1, paint, [&](double across, double below) {
-                const double angle = kPi * (from + (till - from) * across);
-                return Vector{foot.x + std::cos(angle) * (kBelly + 0.1), foot.y + std::sin(angle) * (kBelly + 0.1) * 0.9, foot.z + high + (low - high) * below};
-            });
-        };
-        stick(0.70, 0.53, 1, 8, painted(Box::kAmber, Matter::kGlass, 1.35));
-        stick(0.72, 0.28, 4.2, 6.8, painted(Box::kPaper, Matter::kCloth, 1.75));
+// Beer, or something stronger. Beside whoever drinks it a bottle is as high as a face: 9 pixels, though the game draws 12 of them, because it looks at all things from
+// the front. Brown glass that the light goes through, silver around its neck, and a label with a red seal.
+void add_beer(Modeller& to, const Vector& foot, double turn) {
+    constexpr double kBelly = 1.72, kNeck = 0.68, kFoil = 6.7, kLip = 8.3, kGlued = -0.13;
+    const bool fine = to.is_fine();
+    const Paint dark = glass(Box::kDullGlow, 0.95), brown = glass(Box::kPumpkinShade, 1.1), amber = glass(Box::kPumpkin, 1.15), silver = painted(Box::kSteel, Matter::kSteel, 1), cap = painted(Box::kPaleSteel, Matter::kSteel, 1);
+    // Rings from its foot up. For the game's own eye only the half that this sees is there. For the other one the edges stand a little to one side, so that from no
+    // side the back lies exactly behind the front.
+    const auto lean = [&](std::initializer_list<Modeller::Ring> rings, const Paint& paint) {
+        const std::vector<Modeller::Ring> all(rings);
+        const int rows = static_cast<int>(all.size()) - 1;
+        const bool is_whole = AllAround::is_on();
+        to.surface((fine ? 6 : 3) * (is_whole ? 2 : 1), rows, paint, [&](double across, double below) {
+            const Modeller::Ring& ring = all[static_cast<size_t>(rows - std::lround(below * rows))];
+            const double angle = is_whole ? kPi * (1.54 - 2 * across) : kPi * (1.06 - 1.12 * across);
+            return foot + Vector{std::cos(angle) * ring.radius, std::sin(angle) * ring.radius * 0.9, ring.z};
+        });
+    };
+    lean({{kBelly * 0.90, 0}, {kBelly, 0.42}}, dark);
+    if (fine) lean({{kBelly, 0.42}, {kBelly, 4.75}, {kBelly * 0.80, 5.55}, {kNeck * 1.18, 6.2}, {kNeck, kFoil}}, brown);
+    else lean({{kBelly, 0.42}, {kBelly, 4.7}, {kNeck * 1.18, 6.1}, {kNeck, kFoil}}, brown);
+    // On its side, a hair before the glass. `part` is one of half a turn, from the east over the south.
+    const auto on = [&](double part, double radius, double z) {
+        const double angle = kPi * part + turn;
+        return foot + Vector{std::cos(angle) * (radius + 0.05), std::sin(angle) * (radius + 0.05) * 0.9, z};
+    };
+    // Where the light comes through, the beer is as bright as amber. It follows the glass into the neck and grows narrow at both ends.
+    struct Lit {
+        double z, radius, half;
+    };
+    const double shoulder = fine ? kBelly * 0.80 : 1.18;
+    const Lit all[] = {{0.7, kBelly, 0.008}, {1.5, kBelly, 0.032}, {4.72, kBelly, 0.036}, {5.55, shoulder, 0.034}, {6.15, kNeck * 1.2, 0.02}, {6.5, kNeck * 1.08, 0.01}};
+    constexpr int kLast = static_cast<int>(std::size(all)) - 1;
+    const double flat = !AllAround::is_on() ? 1 : fine ? 0.97 : 0.88;  // There it lies between two edges of the glass, which is flat between them.
+    to.surface(1, kLast, amber, [&](double across, double below) {
+        const Lit& lit = all[kLast - std::lround(below * kLast)];
+        return on(0.70 + (1 - across * 2) * lit.half * (fine ? 1 : 1.6), lit.radius * flat, lit.z);
+    });
+    // Its ends lie close to the glass, or one would see its back from behind the bottle.
+    const auto band = [&](double from, double till, double low, double high, double out, int columns, const Paint& paint) {
+        to.surface(columns, 1, paint, [&](double across, double below) {
+            const bool is_end = across < 0.01 || across > 0.99;
+            return on(till + (from - till) * across, kBelly + (is_end ? kGlued : out), high + (low - high) * below);
+        });
+    };
+    band(0.22, 0.82, 1.7, 4, 0.03, fine ? 6 : 3, painted(Box::kPaper, Matter::kCloth, 1.42));
+    if (fine) {
+        band(0.22, 0.82, 1.7, 1.98, 0.06, 6, painted(Box::kOchre, Matter::kCloth, 1.1));
+        to.surface(2, 2, painted(Box::kScarlet, Matter::kCloth, 1.05), [&](double across, double below) {
+            const double side = 1 - across * 2, up = 1 - below * 2;
+            return on(0.52 + side * 0.105 * (up == 0 ? 1 : 0.62), kBelly + 0.07, 3 + up * 0.62 * (side == 0 ? 1 : 0.62));
+        });
+        lean({{kNeck + 0.04, kFoil}, {kNeck + 0.08, kLip}}, silver);
+        lean({{kNeck + 0.22, kLip}, {kNeck + 0.18, kLip + 0.52}, {0.01, kLip + 0.66}}, cap);
+    } else {
+        lean({{kNeck + 0.08, kFoil}, {kNeck + 0.08, kLip}}, silver);
+        lean({{kNeck + 0.24, kLip}, {kNeck + 0.22, kLip + 0.5}, {0.01, kLip + 0.66}}, cap);
     }
-    add_half(to, {foot.x, foot.y, foot.z + 12.8}, {{1.45, 0}, {1.35, 1}, {1.4, 4.2}, {1.2, 4.9}, {0.01, 5.1}}, painted(Box::kPaleSteel, Matter::kSteel, 0.85));
-}
-
-// Everybody in the village eats this, and nobody says what it is. It still has all of its legs.
-void add_green_dish(Modeller& to, const Vector& foot, double size, const Paint& rim) {
-    constexpr double kDeep = 1.04;  // as round as it is drawn, for whoever looks down at it
-    const Paint black = painted(Box::kBlack, Matter::kGlaze, 1.1), green = painted(Box::kLeaf, Matter::kGlaze, 1.1), brown = painted(Box::kSpice, Matter::kGlaze, 1);
-    const auto ring = [&](double part) { return oval({foot.x, foot.y}, size * part, size * part * kDeep, to.is_fine() ? 22 : 10); };
-    to.turned(foot.x, foot.y, {{size * 0.60, foot.z}, {size * 0.94, foot.z + 1.2}, {size, foot.z + 2.2}, {size * 0.95, foot.z + 2.6}, {size * 0.78, foot.z + 2}, {0.01, foot.z + 1.6}}, rim, kDeep);
-    to.plate(ring(0.76), {foot.x, foot.y}, foot.z + 1.4, foot.z + 2.2, 0.1, black);
-    for (const double side : {-1.0, 1.0}) {
-        const auto add = [&](double across, double down, const Paint& paint) { to.ball({foot.x + side * across * size, foot.y + down * size, foot.z + 2.2}, {size * 0.09, size * 0.085, 0.6}, paint); };
-        add(0.25, -0.46, brown);
-        add(0.54, -0.08, green);
-        add(0.53, 0.26, brown);
-        add(0.25, 0.48, green);
-    }
-    to.ball({foot.x, foot.y + size * 0.02, foot.z + 2.1}, {size * 0.28, size * 0.27, 1}, brown);
-    to.ball({foot.x, foot.y - size * 0.03, foot.z + 2.6}, {size * 0.18, size * 0.24, 1.6}, green);
-    if (to.is_fine()) to.cord(ring(0.80), foot.z + 2.3, 0.22, painted(Box::kTan, Matter::kGlaze, 0.8));
 }
 
 const VillageBody* find_table_thing(int column, int row) {

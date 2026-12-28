@@ -8,7 +8,10 @@
 
 namespace beyond {
 
-// The player's language in two small letters ("en") and the country in two large ones ("US"). Empty if the system does not say.
+// Every language that the player understands, the best one first, by its name of BCP 47 or that of Linux: "es-MX", "de_DE.UTF-8". Some systems know only
+// one, handhelds often none.
+std::vector<std::string> system_languages();
+// The first of them in two small letters ("en"), and the country in two large ones ("US"). Empty if the system does not say.
 std::string system_language();
 std::string system_region();
 
@@ -23,8 +26,12 @@ std::string hidden_chip_name();
 // The host of the page around the program in the browser: "example.org". Empty everywhere else.
 std::string host_of_page();
 
-// Tells that page whether the player would lose something now by closing it, so that it asks then: calls Module.onUnsaved, if the page has it.
-void tell_unsaved(bool unsaved);
+// Tells that page whether the player would lose something now by closing it, so that it asks then: calls Module.onUnsaved, if the page has it. Whoever
+// says yes there also gives up this file of the save folder, if it has a name.
+void tell_unsaved(bool unsaved, const std::string& file);
+
+// Tells that page whether the glass belongs to the buttons of the game now, so that its own one for the full screen goes: calls Module.onInGame, if the page has it.
+void tell_in_game(bool in_game);
 
 // Shows a page in the player's browser.
 void open_page(const std::string& address);
@@ -48,6 +55,10 @@ bool has_buttons_beside_screen();
 // Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.
 // Known when the window is open.
 bool has_windows();
+
+// Whether the game offers to end the program: not on an iPhone or iPad, where nobody looks for that, and an app that ends by itself seems to have
+// crashed. BEYOND_CAN_QUIT=0 in the environment says so elsewhere, for tests.
+bool can_quit();
 
 // Fills in how much of each edge of the display a notch or round corners cover, and whether the player wants less movement. Nothing
 // changes where the system says nothing of that.

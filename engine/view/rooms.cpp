@@ -5,6 +5,8 @@
 #include <iterator>
 #include <utility>
 
+#include "view/all_around.h"
+#include "view/atlas.h"
 #include "view/ground_reader.h"
 #include "view/growth.h"
 #include "world/world.h"
@@ -35,6 +37,16 @@ RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) 
 void RoomModels::update(double x, double y, Sure sure, int passed) {
     x_ = x;
     y_ = y;
+    if (around_ != AllAround::is_on()) {
+        // Another eye wants others of all of them.
+        around_ = AllAround::is_on();
+        builders_.clear();
+        early_.reset();
+        olds_++;
+        for (const auto* const models : {&models_, &waiting_}) {
+            for (const std::unique_ptr<RoomModel>& model : *models) model->is_old = model->around != around_;
+        }
+    }
     uint32_t changes = 0;
     for (int map = 0; map < RoomTiles::kMaps; map++) {
         maps_[map] = level_.find_map(map);
@@ -42,17 +54,24 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
     }
     read_pictures();
     early_.reset();
-    std::vector<Door> doors = level_.doors();
-    const bool changed = changes != changes_ || !(doors == doors_);
+    std::vector<Door> awake = level_.doors();
+    const bool changed = changes != changes_ || !(awake == awake_);
     changes_ = changes;
-    doors_ = std::move(doors);
+    mealtime_ = level_.mealtime();
+    awake_ = std::move(awake);
+    doors_.clear();
+    std::copy_if(awake_.begin(), awake_.end(), std::back_inserter(doors_), [&](const Door& door) { return level_.sees(door); });
     holes_ = level_.holes();
 
     // Which of them are closed changes nothing in the walls.
     for (const std::unique_ptr<RoomModel>& model : models_) {
         for (Doorway& doorway : model->doorways) {
-            const auto awake = std::find(doors_.begin(), doors_.end(), doorway.door);
-            if (awake != doors_.end()) doorway.door = *awake;
+            const auto found = std::find(awake_.begin(), awake_.end(), doorway.door);
+            if (found != awake_.end()) {
+                const int width = doorway.door.gate;
+                doorway.door = *found;
+                doorway.door.gate = width;
+            }
         }
     }
 
@@ -84,11 +103,11 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
         Level::Room place;
         if (!level_.find_room(index, place)) continue;
         if (beside_ != TiltedCamera::Sides() && index != here && index != next) others_.push_back(place);
-        const bool is_seen = index == here || index == next || is_near(place, 0);
+        const bool is_seen = index == here || index == next || is_near(place, 0) || sees_far(place);
         if (!find(index) && (is_seen || is_near(place, kAhead))) fetch(index, place);
         const RoomModel* const model = find(index);
         const bool whole = sure == Sure::kComplete, is_needed = whole ? is_seen : sure == Sure::kPresent && index == here;
-        if (is_needed && (!model || (whole && model->is_old))) want(index, place, whole);
+        if (is_needed && (!model || (whole && model->is_old) || model->around != around_)) want(index, place, whole);
     }
 
     light_up(is_first, static_cast<float>(passed));
@@ -103,7 +122,7 @@ void RoomModels::look_after_one() {
     for (size_t i = 0; i < waiting_.size(); i++) {
         RoomModel& model = *waiting_[i];
         Level::Room place;
-        if (model.looked == changes_ || model.floor != level_.floor()) continue;
+        if (model.floor != level_.floor() || (model.looked == changes_ && (!model.place.is_house || model.mealtime == mealtime_))) continue;
         if (level_.find_room(model.index, place) && !is_still(model, place, true)) let_go(model);
         return;
     }
@@ -149,7 +168,7 @@ bool RoomModels::build_early(const Level& level, int index) {
     Level::Room place;
     if (!level.find_room(index, place)) return false;
     if (read_pictures()) return true;
-    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, leaves_, sight_, beside_);
+    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, fine_, sight_, land());
     if (early_->step()) return true;
     std::unique_ptr<RoomModel> model = std::exchange(early_, nullptr)->take();
     model->serial = ++serial_;
@@ -164,24 +183,91 @@ bool RoomModels::paint_early(RoomModel& model) {
     return paint(model, GroundWork::texels_in(kPortion), false) > 0;
 }
 
+// What stands at the edge of a room hangs over that, and in water one sees it below.
+RoomModels::Watched::Watched(const RoomModels& rooms, const TiltedCamera& camera) : rooms_(rooms) {
+    if (!camera.is_around()) return;
+    constexpr float kBeside = 48;
+    constexpr double kLow = -170, kHigh = 170;
+    std::vector<const RoomModel*>& all = rooms.watched_;
+    all.clear();
+    rooms.each([&](const RoomModel& room) {
+        const Rectangle part{static_cast<float>(room.left) - kBeside, static_cast<float>(room.top) - kBeside, static_cast<float>(room.right) + kBeside, static_cast<float>(room.bottom) + kBeside};
+        if (camera.sees(part, kLow, kHigh)) all.push_back(&room);
+    });
+    if (const RoomModel* const here = rooms.current(); here && rooms.is_open_to_sky(here->place)) {
+        const TiltedCamera::Way eye = camera.eye();
+        const auto away = [&](const RoomModel* room) {
+            const double across = std::max({room->left - static_cast<double>(eye.x), static_cast<double>(eye.x) - room->right, 0.0});
+            const double down = std::max({room->top - static_cast<double>(eye.y), static_cast<double>(eye.y) - room->bottom, 0.0});
+            return across * across + down * down;
+        };
+        std::stable_sort(all.begin(), all.end(), [&](const RoomModel* a, const RoomModel* b) { return away(a) < away(b); });
+    }
+    rooms.is_watched_ = true;
+}
+
+Rectangle RoomModels::seen() const {
+    Rectangle all;
+    each([&](const RoomModel& room) {
+        const Rectangle one{static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)};
+        all = all.right <= all.left ? one : Rectangle{std::min(all.left, one.left), std::min(all.top, one.top), std::max(all.right, one.right), std::max(all.bottom, one.bottom)};
+    });
+    return all;
+}
+
+Size RoomModels::laid_around(int most) const {
+    if (const Laid now{level_.floor(), level_.rooms(), most, around_}; !(now == laid_)) {
+        laid_ = now;
+        Level::Room here, next;
+        laid_size_ = {Atlas::kWidth, Atlas::kHeight};
+        const auto take = [&](double left, double top, double right, double bottom) {
+            laid_size_.width = std::max(laid_size_.width, static_cast<int>(right - left) + 2 * Atlas::kLeft);
+            laid_size_.height = std::max(laid_size_.height, static_cast<int>(bottom - top) + 2 * Atlas::kTop);
+        };
+        // Whoever leaves a house for the open should not wait until all canvases are made anew.
+        for (int index = 0; index < level_.rooms(); index++) {
+            if (level_.find_room(index, here) && is_open_to_sky(here)) take(0, 0, most, most);
+        }
+        for (const Way& way : level_.ways()) {
+            constexpr double kTogether = 2 * kTile;  // Others are far away: a house and the village, both ends of a warp
+            if (!level_.find_room(way.from, here) || !level_.find_room(way.to, next) || is_open_to_sky(here)) continue;
+            take(here.x, here.y, here.right(), here.bottom());
+            const double apart = std::max({here.x - next.right(), next.x - here.right(), here.y - next.bottom(), next.y - here.bottom()});
+            if (apart <= kTogether) take(std::min(here.x, next.x), std::min(here.y, next.y), std::max(here.right(), next.right()), std::max(here.bottom(), next.bottom()));
+        }
+        laid_size_ = {std::min(laid_size_.width, most), std::min(laid_size_.height, most)};
+    }
+    return laid_size_;
+}
+
+bool RoomModels::is_open_to_sky(const Level::Room& place) const { return around_ && (place.is_outdoors || level_.floor() == 0); }
+
+bool RoomModels::sees_far(const Level::Room& place) const {
+    Level::Room here;
+    return is_open_to_sky(place) && level_.find_room(level_.here(), here) && is_open_to_sky(here);
+}
+
 // Whether it is still the same room. Most changes of tiles do not change its shape. If some do it is old from now on (RoomModel::is_old), and if there
 // are many of them it is another room, on another floor with the same number.
 //
 // The game throws tufts and pebbles on its first floor with dice. Where the title has built the room already, its own stay: nobody should see one
 // come or go.
-bool RoomModels::is_still(RoomModel& model, const Level::Room& place, bool changed) {
+bool RoomModels::is_same(RoomModel& model, const Level::Room& place, bool changed) {
     constexpr size_t kFew = 8;  // an eighth of its tiles
     const Level::Room& old = model.place;
     const bool is_there = place.x == old.x && place.y == old.y && place.columns == old.columns && place.rows == old.rows;
     if (is_expected_ && is_there) model.place = place;  // the maps of the title are smaller
     if (!(place == model.place) || model.snows != (place.is_outdoors && level_.snows()) || model.evening != (place.is_outdoors && level_.is_last_evening())) return false;
-    if (!model.land.reaches(land_at(place))) return false;
+    if (model.season != (place.is_outdoors ? level_.season() : Season())) return false;
+    // Whoever sees a table does not see how it is laid.
+    if (place.is_house && model.mealtime != mealtime_ && model.present <= 0 && !is_shown(model)) return false;
     if (!changed) return true;
     model.looked = changes_;
     const RoomTiles tiles = RoomBuilder::tiles_of(level_, model.index, place);
     const uint64_t mark = mark_of(tiles);
-    const bool was_old = std::exchange(model.is_old, false);
-    if (mark == model.mark) return true;
+    model.is_old = false;
+    const bool fits = model.around == AllAround::is_on();
+    if (mark == model.mark && fits) return true;
     const RoomCells cells = read_cells(sheet_, tiles);
     for (size_t i = 0; is_expected_ && i < std::min(cells.props.size(), model.props.cells.size()); i++) {
         if (is_thrown(cells.props[i].grows) && is_thrown(model.props.cells[i].grows)) model.props.cells[i].grows = cells.props[i].grows;
@@ -189,17 +275,25 @@ bool RoomModels::is_still(RoomModel& model, const Level::Room& place, bool chang
     const bool same_doors = std::equal(cells.doorways.begin(), cells.doorways.end(), model.doorways.begin(), model.doorways.end(),
                                        [](const Doorway& one, const Doorway& other) { return one.is_like(other); });
     const size_t others = differences(cells.grid.cells, model.grid.cells) + differences(cells.grid.matters, model.grid.matters) + differences(cells.props, model.props.cells);
-    model.is_old = !same_doors || others > 0 || !std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids)) || mark_of_ground(tiles) != model.floors;
+    model.is_old = !fits || !same_doors || others > 0 || !std::equal(std::begin(cells.liquids), std::end(cells.liquids), std::begin(model.liquids)) || mark_of_ground(tiles) != model.floors;
     if (!model.is_old) model.mark = mark;
-    if (model.is_old != was_old) olds_++;
     return others * kFew <= cells.grid.cells.size();
+}
+
+// And one that was built for a window that shows less beside the game's picture is old as well: it stays until there is one with all of the land.
+bool RoomModels::is_still(RoomModel& model, const Level::Room& place, bool changed) {
+    const bool was_old = model.is_old;
+    if (!is_same(model, place, changed)) return false;
+    if (!model.land.reaches(land_at(place)) || (land() != TiltedCamera::Sides() && !model.grid.is_seen_beside)) model.is_old = true;
+    if (model.is_old != was_old) olds_++;
+    return true;
 }
 
 RoomBuilder& RoomModels::builder_of(int index, const Level::Room& place) {
     for (const std::unique_ptr<RoomBuilder>& builder : builders_) {
         if (builder->model().index == index) return *builder;
     }
-    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, leaves_, sight_, beside_));
+    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, fine_, sight_, land()));
     return *builders_.back();
 }
 
@@ -213,7 +307,7 @@ void RoomModels::want(int index, const Level::Room& place, bool whole) {
 // Takes one that waits to those in the picture and beside it, if there is one and it still is that room.
 void RoomModels::fetch(int index, const Level::Room& place) {
     const auto at = std::find_if(waiting_.begin(), waiting_.end(), [&](const std::unique_ptr<RoomModel>& model) { return model->index == index && model->floor == level_.floor(); });
-    if (at == waiting_.end()) return;
+    if (at == waiting_.end() || (*at)->leaves != fine_.leaves || (*at)->coarse != fine_.coarse) return;
     std::unique_ptr<RoomModel> model = std::move(*at);
     waiting_.erase(at);
     if (is_still(*model, place, true)) add(std::move(model));
@@ -271,9 +365,18 @@ void RoomModels::clear() {
     waiting_.clear();
 }
 
-void RoomModels::use_leaves(bool leaves) {
-    if (leaves != leaves_) clear();
-    leaves_ = leaves;
+void RoomModels::use(const Fineness& fine) {
+    if (fine.shapes != fine_.shapes) clear();
+    else if (fine != fine_) put_aside();
+    fine_ = fine;
+}
+
+// Only what stands in them has to be other: nobody sees these rooms any more, but the new ones take over what is painted on their floors.
+void RoomModels::put_aside() {
+    builders_.clear();
+    early_.reset();
+    is_expected_ = false;
+    while (!models_.empty()) waiting_.push_back(take_out(models_.size() - 1));
 }
 
 int RoomModels::count() const {
@@ -292,7 +395,7 @@ bool RoomModels::is_in_picture(int index) const {
     const RoomModel* const model = find(index);
     if (model) return is_shown(*model);
     Level::Room place;
-    return index == level_.here() || index == level_.next() || (level_.find_room(index, place) && is_near(place, 0));
+    return index == level_.here() || index == level_.next() || (level_.find_room(index, place) && (is_near(place, 0) || sees_far(place)));
 }
 
 RoomModel* RoomModels::ready(int index) const {
@@ -404,6 +507,21 @@ bool RoomModels::find_foot(double x, double y, bool lower, Walls::Place& foot) c
     return walls && walls->find_foot(x, y, foot);
 }
 
+bool RoomModels::stand_off(double x, double y, bool lower, Walls::Place& place) const {
+    constexpr double kOff = 7, kBeside = 2, kComes = 14;
+    double deep = 0;
+    if (const Door* const way = find_way(x, y, deep); way && !way->is_wall_at(deep)) {
+        const Door::Middle middle = way->middle();
+        const double part = std::clamp(std::min(deep, way->length() - deep) / kComes, 0.0, 1.0);
+        const auto drawn = [&](double at, double its) { return at + (std::clamp(at, its - kBeside, its + kBeside) - at) * part; };
+        place = {way->across ? x : drawn(x, middle.x), way->across ? drawn(y, middle.y) : y, 0};
+        return true;
+    }
+    const RoomModel* const room = room_at(x, y);
+    const Walls* const walls = room ? room->relief.walls_of(lower) : nullptr;
+    return walls && walls->find_room(x, y, kOff, place);
+}
+
 bool RoomModels::is_on_stairs(double x, double y) const {
     const RoomModel* const room = room_at(x, y);
     return room && std::any_of(room->relief.stairs.begin(), room->relief.stairs.end(),
@@ -448,14 +566,21 @@ bool RoomModels::is_dark(double x, double y) const {
     return room && room->props.is_dark(x, y);
 }
 
+bool RoomModels::is_below_roof(double x, double y) const {
+    const RoomModel* const room = room_at(x, y);
+    return room && room->props.is_below_roof(x, y);
+}
+
 bool RoomModels::has_shape(ThingShape shape, double left, double foot, bool lower) const {
     const RoomModel* const room = room_at(left, foot - 1);
     return room && room->props.has_shape(shape, left, foot, lower);
 }
 
 const Door* RoomModels::find_way(double x, double y, double& deep) const {
-    for (const std::vector<Door>* const ways : {&doors_, &holes_}) {
+    for (const std::vector<Door>* const ways : {&awake_, &holes_}) {
         for (const Door& door : *ways) {
+            // The final stair opens onto a terrace. There is no south wall to cut a figure in half.
+            if (place() == 13000 && door.down > 0) continue;
             deep = door.inside(x, y);
             if (deep > 0) return &door;
         }
@@ -475,6 +600,19 @@ const RoomModel* RoomModels::find_hung(const WallPicture& picture, double left, 
         const Walls* const walls = room ? room->relief.walls_of(false) : nullptr;
         WallFrame there;
         const bool found = walls && picture.find_frame(*walls, left, top, there);
+        // Only the higher lamps in the north need to stand out past the sill under the glass.
+        if (found && room->floor == 9 && picture.is_light() && there.side() == WallFrame::kNorth) {
+            const double above = walls->base() + walls->high() - WallPicture::flame(there, 0).z;
+            if (above < 1.5 * WallPicture::flame_height(there)) there.extend_bracket(5.5);
+        }
+        // The twin bowls in the lair sometimes hang just over the hinges of a chest. In a tall room a whole storey already lies between them.
+        if (found && picture.is_light() && picture.side == WallFrame::kNorth && room->floor == 7 && !room->relief.tall) {
+            const WallFrame::Shown foot = there.shown(there.wide() / 2, there.tall());
+            for (const Rectangle& chest : level_.chests()) {
+                if (chest.left >= foot.u + kTile || chest.right <= foot.u - kTile) continue;
+                if (chest.top >= foot.v && chest.top <= foot.v + kTile) there.leave_room_for_lid();
+            }
+        }
         return Hung{found ? room : nullptr, there};
     });
     frame = hung.frame;
@@ -529,6 +667,14 @@ bool RoomModels::has_floor(double x, double y) const { return tile_at(RoomTiles:
 bool RoomModels::is_low(double x, double y) const { return tile_at(RoomTiles::kFloor, x, y) == 0 &&
                                                    tile_at(RoomTiles::kFloorLower, x, y) != 0; }
 
+float RoomModels::dust_at(double x, double y, bool low) const {
+    const RoomModel* const room = room_at(x, y);
+    const std::vector<uint8_t>* const dust = room ? &room->ground[!low].dust : nullptr;
+    if (!dust || dust->empty()) return 0;
+    const int column = std::clamp(static_cast<int>((x - room->left) / kTile), 0, room->place.columns - 1), row = std::clamp(static_cast<int>((y - room->top) / kTile), 0, room->place.rows - 1);
+    return static_cast<float>((*dust)[static_cast<size_t>(row * room->place.columns + column)]) / 255;
+}
+
 Liquid RoomModels::liquid_at(double x, double y) const {
     for (const int map : {RoomTiles::kWalls, RoomTiles::kWaterLower, RoomTiles::kWater}) {
         const Liquid liquid = Sheet::liquid(tile_at(map, x, y));
@@ -569,7 +715,11 @@ Matter::Kind RoomModels::matter_at(double x, double y, bool lower) const {
     const CellGrid& grid = room->grid;
     const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
     if (!grid.has(column, row)) return Matter::kStone;
-    return static_cast<Matter::Kind>(grid.matters[grid.cells.size() * (lower ? CellGrid::kLower : CellGrid::kUpper) + grid.at(column, row)]);
+    const Matter::Kind matter = static_cast<Matter::Kind>(grid.matters[grid.cells.size() * (lower ? CellGrid::kLower : CellGrid::kUpper) + grid.at(column, row)]);
+    // A way through the forest does not end where its tiles do.
+    const GroundForm::Land& land = room->relief.forms[!lower].land;
+    if (land.empty() || (matter != Matter::kGrass && matter != Matter::kEarth)) return matter;
+    return land.at(x - room->left, y - room->top).lawn > 0 ? Matter::kGrass : Matter::kEarth;
 }
 
 bool RoomModels::is_wall(double x, double y) const {
@@ -578,6 +728,33 @@ bool RoomModels::is_wall(double x, double y) const {
     const CellGrid& grid = room->grid;
     const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
     return grid.has(column, row) && (grid.cell(column, row) & (kCellWall | kCellUnder | kCellRoof)) != 0;
+}
+
+double RoomModels::floor_at(double x, double y) const {
+    constexpr float kBefore = 4;
+    const RoomModel* const room = room_at(x, y);
+    if (room && is_open_to_sky(room->place)) {
+        // Who is in the door of a house stands on the ground before it.
+        const float across = static_cast<float>(x), down = static_cast<float>(y);
+        for (const Rectangle& house : room->props.houses) {
+            if (across > house.left && across < house.right && down > house.top && down < house.bottom + kBefore) y = static_cast<double>(house.bottom + kBefore);
+        }
+    } else {
+        double deep = 0;
+        if (const Door* const door = find_way(x, y, deep)) return door->lower ? kLowerFloor : 0;
+    }
+    Spot bridge;
+    return height_at(x, y, is_low(x, y) && !find_spot(x, y, false, bridge));
+}
+
+bool RoomModels::is_closed(double x, double y) const {
+    constexpr double kDeep = 40;  // so far from its end a room has nothing but walls and ways through them
+    const RoomModel* const room = room_at(x, y);
+    if (!room || is_wall(x, y)) return true;
+    if (std::min({x - room->left, room->right - x, y - room->top, room->bottom - y}) > kDeep || room->grid.cells.empty()) return false;
+    const CellGrid& grid = room->grid;
+    const int column = static_cast<int>(std::floor((x - grid.x) / kTile)), row = static_cast<int>(std::floor((y - grid.y) / kTile));
+    return !grid.has(column, row) || (grid.cell(column, row) & (kCellCover | kCellBed | kCellWater | kCellWay)) == 0;
 }
 
 // --- The tiles of scenery --------------------------------------------------------------------------------------------

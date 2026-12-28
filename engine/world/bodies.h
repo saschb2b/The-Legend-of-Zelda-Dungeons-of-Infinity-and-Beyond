@@ -14,6 +14,7 @@
 
 #include "script/instance.h"
 #include "world/lists.h"
+#include "world/party.h"
 #include "world/shapes.h"
 #include "world/sprites.h"
 #include "world/tree.h"
@@ -64,6 +65,15 @@ public:
     // It goes into the tree anew before the next question about its object, although its box is the same as before.
     void wait(Instance& instance);
 
+    // --- For a room that is filled once more after the program has ended (NovaStairs.gml) ---------------------------
+    // Which of several hits comes first hangs on everything that was in the tree before, and so does what a floor is like. `told`
+    // gives kNumbers for every entry of the tree and changes nothing. After `put_back` the questions are answered in the same
+    // order. Whoever was in the tree and is not there any more keeps a place in it that nobody finds. False if these are no such
+    // numbers: then everybody goes in anew.
+    static constexpr size_t kNumbers = 8;  // level, box (4), object, how many of this object are older, whether it waits
+    std::vector<int32_t> told() const;
+    bool put_back(const std::vector<int32_t>& told);
+
     // --- Questions ---------------------------------------------------------------------------------------------------
     // They look for instances that are awake, of an object or its children, or for kAll of every object. `target` can also be
     // the number of one instance. `except` never counts. `area` holds all places where `touches` can say yes to a Body.
@@ -74,6 +84,7 @@ public:
             if (touches(body(instance))) found = &instance;
             return found != nullptr;
         });
+        if (found && lists_.party) lists_.party->touched(*found);
         return found;
     }
     // Appends all of them in the order of the tree.
@@ -83,15 +94,21 @@ public:
             if (touches(body(instance))) into.push_back(&instance);
             return false;
         });
+        if (lists_.party) {
+            for (const Instance* const one : into) {
+                if (one->bearer >= 0) lists_.party->touched(*one);
+            }
+        }
     }
     // Room for such a list, so that it is not made anew for every question.
     std::vector<Instance*> hits;
 
 private:
+    friend struct WholeState;
     struct Known {
         Box box;
         const CollisionShape* shape = nullptr;  // nullptr: it touches nothing
-        Instance* instance = nullptr;           // nullptr: the place is free
+        Instance* instance = nullptr;           // nullptr: the place is free, or only its box is left in the tree (`put_back`)
         int object = -1;                        // that of the instance
         int waits = -1;                         // its place in waiting_, -1 if it does not wait
     };
@@ -101,6 +118,8 @@ private:
     Body body(const Instance& instance) const;
     void look_at(Instance& instance);
     void look_at_all();
+    Box box_now(const Instance& instance, const CollisionShape* shape) const;
+    bool will_wait(const Instance& instance) const;
     void end_waiting(Instance& instance);
     void put_in(int target, const Instance* with);
     void put_in(Instance& instance);
@@ -118,14 +137,15 @@ private:
             if (instance && instance->active && instance != except) take(*instance);
             return;
         }
-        if (lists_.count(target) == 0) return;
+        if (lists_.count_all(target) == 0) return;
         tree_.visit(area, [&](int number) {
             const Known& known = known_[static_cast<size_t>(number)];
             const Box& box = known.box;
             if (box.left > area.right || box.right < area.left || box.top > area.bottom || box.bottom < area.top) return false;
+            if (!known.instance) return false;  // `put_back` has kept its place
             if (target != kAll && !lists_.is_a(known.object, target)) return false;
             Instance& instance = *known.instance;
-            return instance.active && &instance != except && take(instance);
+            return instance.active && &instance != except && (!lists_.party || lists_.party->can_touch(instance)) && take(instance);
         });
     }
 

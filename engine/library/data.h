@@ -61,7 +61,15 @@ public:
         return true;
     }
 
+    template <typename Visit>
+    void each(Visit&& visit) {
+        for (const std::unique_ptr<Thing>& thing : things_) {
+            if (thing) visit(*thing);
+        }
+    }
+
 private:
+    friend struct WholeState;
     std::vector<std::unique_ptr<Thing>> things_;
     std::priority_queue<int, std::vector<int>, std::greater<int>> free_;  // the numbers without a thing, the lowest on top
 };
@@ -148,6 +156,9 @@ struct Data {
 
     // What file_find_first has found and file_find_next has not given yet, the next one last.
     std::vector<std::string> search;
+
+    // Shows every value in a list, map, grid or queue. It may be changed.
+    void each_value(const std::function<void(Value&)>& visit);
 };
 
 // What argument i of a function names. If there is nothing with this number the script gets an error and the answer is nullptr.

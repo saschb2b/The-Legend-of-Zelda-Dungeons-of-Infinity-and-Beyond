@@ -11,7 +11,7 @@ if(DB_Started){
 }
 
 if(OfferGame){
-	MsgBox("Want to play a game of chess with me?", true);
+	MsgBox(Say("village.chess.asks"), true);
 	NovaMessage_Speaks(id);
 	OfferGame = false;
 	DB_Started = true;

@@ -85,6 +85,7 @@ public:
     void be_careful(bool careful) { is_careful_ = careful; }
     // The processor draws. So it begins like that as well, and takes nothing better than the light quality by itself. Before switch_on().
     void do_without_chip() { has_chip_ = false; }
+    bool has_chip() const { return has_chip_; }
     // Its chip has been measured already, and it should have time for this one. After switch_on(), and nothing if this knows the computer.
     void expect(Quality quality);
     // For tests: the smallest quality has this scale, whatever there is time for. 0 leaves that to this.
@@ -114,6 +115,16 @@ public:
 
     // As long as this is on it measures nothing and chooses nothing, whatever the pictures take.
     void hold(bool on) { is_held_ = on; }
+    // So many pictures like the one that is measured have to be ready together, because so many people play side by side on this screen.
+    void share(int pictures) {
+        if (std::exchange(shares_, pictures) != pictures) count_ = 0;
+    }
+    // For a view that is drawn beside another one: it takes what that has found, and finds nothing itself.
+    void follow(const QualityChoice& other) {
+        *this = other;
+        is_held_ = true;
+        news_ = has_chosen_ = false;
+    }
     // For whoever only wants to know: what a picture would take in another quality, or with another scale, if one takes so many seconds in this one, and
     // whether there would be time for one that takes so long. A guess has to fit easily.
     static double guess(double seconds, Quality quality, int scale, Quality other, int other_scale);
@@ -154,7 +165,7 @@ private:
     Found sure_;                         // and what is not
     bool has_risen_ = false, is_refined_ = false;  // whether there was a better quality in this start already, or a finer scale
     Found fitted_, later_;               // what the last start has found, if this one has not, and what the next one begins with. A scale of 0 for nothing
-    int count_ = 0;
+    int count_ = 0, shares_ = 1;
     double times_[kSamples] = {};
     double beside_ = 0;                  // the part of them that lies around the game's picture
     double alone_ = 0, larger_ = 0;      // what the first page has told of the game's picture alone: seconds for one unit of work in the light quality

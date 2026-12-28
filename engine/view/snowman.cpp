@@ -3,6 +3,8 @@
 #include <cmath>
 #include <vector>
 
+#include "view/all_around.h"
+#include "view/cells.h"
 #include "view/models.h"
 #include "view/paint_box.h"
 #include "view/solids.h"
@@ -49,12 +51,12 @@ void add_snowman(Modeller& to) {
 }
 
 // A soft shade on the snow, away from the sun
-void add_shade(std::vector<Corner>& corners, double x, double y, double wide, double deep) {
+void add_shade(std::vector<Corner>& corners, double x, double y, double z, double wide, double deep) {
     constexpr int kParts = 12;
     constexpr double kPi = 3.14159265358979;
     const auto put = [&](double part, double far) {
         const double angle = 2 * kPi * part / kParts;
-        corners.push_back({static_cast<float>(x + std::cos(angle) * far * wide), static_cast<float>(y + std::sin(angle) * far * deep), 0.1f, body_colour(0, far, 120, Matter::kShade), 0, 0});
+        corners.push_back({static_cast<float>(x + std::cos(angle) * far * wide), static_cast<float>(y + std::sin(angle) * far * deep), static_cast<float>(z + 0.1), body_colour(0, far, 120, Matter::kShade), 0, 0});
     };
     for (int i = 0; i < kParts; i++) put(i, 0), put(i + 1, 0), put(i, 1), put(i + 1, 1);
 }
@@ -65,8 +67,9 @@ void build_snowman(PropBuilder& builder, const Props& props, bool fine) {
     if (!props.snows || !props.pole.there) return;
     const double x = props.x + kX, y = props.y + kY, front = y + 3;
     std::vector<Corner> corners;
-    add_shade(corners, x + 4, y - 1, 16, 10);
-    Modeller to(space_on_floor(x, y, 0, 0, 0), fine, corners);
+    const double z = AllAround::is_on() ? kWallHeight : 0;
+    add_shade(corners, x + 4, y - 1, z, 16, 10);
+    Modeller to(space_on_floor(x, y, z, 0, 0), fine, corners);
     add_snowman(to);
     // On top of the rocks, and no more snow falls on him
     builder.add_body({Props::kOnWalls, builder.row_of(front), PropBuilder::kRoofTurn, front, x}, corners);

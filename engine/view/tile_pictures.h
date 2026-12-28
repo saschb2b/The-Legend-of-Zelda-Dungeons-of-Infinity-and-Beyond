@@ -23,6 +23,7 @@ public:
     // gets the hand of every pixel that it shows, if it has one (skin_hands.h), and `maps` which map it comes from.
     void lay(uint32_t tile, uint8_t hand, uint8_t map, uint32_t* to, uint8_t* hands, uint8_t* maps, size_t stride) const;
     bool has(uint32_t tile, int x, int y) const;  // whether it hides what lies below this pixel of it
+    uint32_t pixel(uint32_t tile, int x, int y) const;  // also one that hides less than half of that, which is not there for all others. 0: nothing
     bool moves(uint32_t tile) const { return moving_[tile & kTileNumber]; }
 
 private:

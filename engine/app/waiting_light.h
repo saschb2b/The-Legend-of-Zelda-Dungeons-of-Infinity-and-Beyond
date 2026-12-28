@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "app/page_layout.h"
 #include "app/page_letters.h"
@@ -25,14 +26,14 @@ public:
 
     // The framebuffer that stands for the window from now on. It has to be bound.
     void set_canvas(uint32_t framebuffer) { graphics_.set_window_framebuffer(framebuffer); }
-    // Into the framebuffer that is bound, for the picture after so many steps, 60 in a second. After one second the word comes that says what it waits for.
+    // Into the framebuffer that is bound, for the picture after so many steps, 60 in a second. After one second `word` comes and says what it waits for.
     // `game` is the part of the window that the title measures by (NovaTouch_Part).
-    void draw(Size window, const Area& game, int64_t steps);
+    void draw(Size window, const Area& game, int64_t steps, std::string_view word);
 
 private:
     void draw_box(float left, float top, float right, float bottom, uint32_t colour);
     void draw_light(float opacity);
-    void draw_word(float opacity);
+    void draw_word(std::string_view word, float opacity);
 
     bool started_ = false;
     enum { kUnknown, kThere, kMissing } letters_are_ = kUnknown;  // only a start that takes its time needs them

@@ -1,5 +1,5 @@
-// The small games on the screens of the arcade (view/arcade_scenes.h), the light that falls out of them (view/screen_light.h), and its carpet
-// (view/arcade_carpet.h).
+// The small games on the screens of the arcade (view/arcade_scenes.h), the light that falls out of them (view/screen_light.h), its carpet
+// (view/arcade_carpet.h), and the toys on its shelves (view/arcade_prizes.h).
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,7 +8,9 @@
 
 #include "system_checks.h"
 #include "view/arcade_carpet.h"
+#include "view/arcade_prizes.h"
 #include "view/arcade_scenes.h"
+#include "view/drawn_again.h"
 #include "view/forms.h"
 #include "view/screen_light.h"
 #include "view/solids.h"
@@ -170,6 +172,27 @@ void test_who_plays() {
     check(light.empty(), "a thing without a screen gives none");
 }
 
+// The game draws each of those in the back of the pub twice. That makes one body, and whatever else is at the same place keeps its own.
+void test_twice() {
+    Form cabinet, other;
+    cabinet.shape = ThingShape::kCabinet;
+    other.shape = ThingShape::kPokerCabinet;
+    Stand machine;
+    machine.instance = 1;
+    machine.form = &cabinet;
+    std::vector<Stand> stands(6, machine);
+    stands[2].instance = 2;
+    stands[3].form = &other;
+    stands[4].shows = Stand::kLid;
+    stands[5].form = nullptr;
+    const auto is_again = [&](size_t i) { return is_drawn_again(stands, stands[i]); };
+    check(!is_again(0) && is_again(1), "a machine that is drawn twice has one body");
+    check(!is_again(2) && !is_again(3), "but another thing there and another part of it are drawn");
+    check(!is_again(4) && !is_again(5), "and so are the lid of a chest and what has no body");
+    stands[1].left = 24;
+    check(!is_again(1), "and so is what stands beside it");
+}
+
 // The shaders are told where a screen is, and that is where the body has it.
 void test_glass() {
     for (const ThingShape shape : {ThingShape::kCabinet, ThingShape::kPokerCabinet, ThingShape::kRacer, ThingShape::kDanceStage, ThingShape::kTelevision}) {
@@ -244,7 +267,7 @@ void test_places() {
     std::vector<Modeller::Picture> all;
     for (int scene = 0; scene < ArcadeScenes::kScenes; scene++) all.push_back(ArcadeScenes::picture(static_cast<Scene>(scene)));
     for (int look = 0; look < ArcadeScenes::kLooks; look++) all.push_back(ArcadeScenes::sign(look)), all.push_back(ArcadeScenes::strip(look));
-    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle}) {
+    for (const ArcadeScenes::Front front : {ArcadeScenes::kClaw, ArcadeScenes::kCans, ArcadeScenes::kTitle, ArcadeScenes::kWord}) {
         const Area& part = ArcadeScenes::all_of(front);
         const Modeller::Picture whole{static_cast<double>(part.x), static_cast<double>(part.y), static_cast<double>(part.x + part.width), static_cast<double>(part.y + part.height)};
         all.push_back(ArcadeScenes::front(front, whole));
@@ -303,6 +326,77 @@ void test_carpet() {
     }
 }
 
+// What an eye far away sees of a toy that stands at 0, 0 when it looks along `way`: how many pieces are there with nothing between them, and how high over the board
+// the lowest of them ends.
+struct Outlined {
+    int pieces = 0;
+    double low = 1e9;
+};
+Outlined look_at(const std::vector<Corner>& corners, const Vector& way) {
+    constexpr int kWide = 240, kTall = 260, kFine = 16, kSpeck = 20;  // spots, so many for a pixel, and fewer of them are only the edge of a face
+    const Vector across = unit(cross(way, {0, 0, 1})), up = cross(across, way);
+    std::vector<uint8_t> is_there(kWide * kTall);
+    Outlined seen;
+    for (size_t i = 0; i + 3 < corners.size(); i += 4) {
+        Dot on[4];
+        for (size_t k = 0; k < 4; k++) {
+            const Vector at{corners[i + k].x, corners[i + k].y, corners[i + k].z};
+            on[k] = {dot(at, across) * kFine + kWide / 2.0, dot(at, up) * kFine + 40};
+            seen.low = std::min(seen.low, at.z);
+        }
+        for (const std::array<int, 3>& three : {std::array<int, 3>{0, 1, 3}, std::array<int, 3>{3, 2, 0}}) {
+            const Dot &a = on[three[0]], &b = on[three[1]], &c = on[three[2]];
+            const auto turned = [](const Dot& one, const Dot& two, double x, double y) { return (two.x - one.x) * (y - one.y) - (two.y - one.y) * (x - one.x); };
+            const auto [left, right] = std::minmax({a.x, b.x, c.x});
+            const auto [below, above] = std::minmax({a.y, b.y, c.y});
+            for (int y = std::max(static_cast<int>(below), 0); y <= std::min(static_cast<int>(above), kTall - 1); y++) {
+                for (int x = std::max(static_cast<int>(left), 0); x <= std::min(static_cast<int>(right), kWide - 1); x++) {
+                    const double one = turned(a, b, x, y), two = turned(b, c, x, y), last = turned(c, a, x, y);
+                    if ((one >= 0 && two >= 0 && last >= 0) || (one <= 0 && two <= 0 && last <= 0)) is_there[static_cast<size_t>(y * kWide + x)] = 1;
+                }
+            }
+        }
+    }
+    std::vector<int> next;
+    for (int first = 0; first < kWide * kTall; first++) {
+        if (!is_there[static_cast<size_t>(first)]) continue;
+        int size = 0;
+        is_there[static_cast<size_t>(first)] = 0;
+        for (next = {first}; !next.empty();) {
+            const int at = next.back();
+            next.pop_back();
+            size++;
+            for (const int step : {-1, 1, -kWide, kWide}) {
+                const int beside = at + step;
+                if (beside < 0 || beside >= kWide * kTall || !is_there[static_cast<size_t>(beside)]) continue;
+                is_there[static_cast<size_t>(beside)] = 0;
+                next.push_back(beside);
+            }
+        }
+        seen.pieces += size >= kSpeck;
+    }
+    return seen;
+}
+
+// A toy on a shelf hangs together and stands there. An eye behind the player is at the same height and sees the wood through any gap.
+void test_prizes() {
+    constexpr const char* kToys[] = {"the cucco", "the mask", "the kite", "the heart", "the bomb", "the bear", "the sword"};
+    for (int number = 0; number < static_cast<int>(std::size(kToys)); number++) {
+        std::vector<Corner> corners;
+        ModelSpace space{};
+        space.right = {1, 0, 0};
+        space.down = {0, 1, 0};
+        space.out = {0, 0, 1};
+        Modeller model(space, true, corners);
+        add_prize(static_cast<Prize>(number), model, {0, 0, 0});
+        for (const Vector& way : {Vector{0, -1, 0}, Vector{0, -0.96, -0.28}, Vector{0.6, -0.8, 0}, Vector{-0.6, -0.8, 0}, Vector{0.95, -0.3, 0}, Vector{-0.95, -0.3, 0}}) {
+            const Outlined seen = look_at(corners, way);
+            check(seen.pieces == 1, std::string(kToys[number]) + " is in " + std::to_string(seen.pieces) + " pieces");
+            check(std::fabs(seen.low) < 0.1, std::string(kToys[number]) + " ends " + std::to_string(seen.low) + " over the board");
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -310,10 +404,12 @@ int main() {
     test_rules();
     test_light();
     test_who_plays();
+    test_twice();
     test_glass();
     test_dance();
     test_names();
     test_places();
     test_carpet();
+    test_prizes();
     return result();
 }

@@ -4,7 +4,8 @@
 It is one picture for the whole room, a pixel of it for four of the room. The game lays it over the floor and over the walls and multiplies what
 lies there with it (NovaArcade_DrawStillLight). So the light of thirty machines and signs costs no more than that of one, in every quality.
 
-Where things stand is read from game/scripts/NovaArcadeHall.gml: run this again whenever something there has moved."""
+Where things stand is read from game/scripts/NovaArcadeHall.gml, and from NovaArcadeFair.gml beside that: run this again whenever something there has
+moved."""
 import math
 import re
 import sys
@@ -28,7 +29,7 @@ MAGENTA, CYAN, AMBER, EVENING = rgb('ff3cc0'), rgb('30d8e0'), rgb('ffa848'), rgb
 KINDS = {
     'pinball': (('c898ff', 'ffa050', 'a0e8ff', 'c898ff', 'ffa050'), 30, 12, 0.75), 'racer': (('ff5038', '70f050', '4090ff', 'b060ff'), 36, 22, 0.85),
     'rain': (('40d8ff', 'ff80e0', '60a0ff'), 22, 10, 0.60), 'small_table': (('40c0e0',), 26, -4, 0.55), 'table': (('38a8ff',), 54, -8, 0.95),
-    'post': (('ff3cc0', '30d8e0'), 40, -2, 0.95),
+    'post': (('ff3cc0', '30d8e0'), 40, -2, 0.95), 'Tower': (('ffb868',), 50, 10, 0.80), 'Cucco': (('ffb068',), 46, 0, 0.70),
 }
 # The signs: what they throw on the wall and on the floor below it, how far and how strong
 SIGNS = {
@@ -45,6 +46,8 @@ def smooth(low, high, at):
 def plan(script):
     text = Path(script).read_text()
     things = [(name, int(look), int(x), int(y)) for name, look, x, y in re.findall(r'\["(\w+)", (\d+), (\d+), (\d+)', text)]
+    fair = Path(script).with_name('NovaArcadeFair.gml').read_text()
+    things += [(name, 0, int(x), int(y)) for name, x, y in re.findall(r'oNovaFair(\w+), (\d+), (\d+)', fair)]
     # Without the line along the foot of the walls, which tube() has
     signs = [(name, int(x), int(y)) for name, x, y in re.findall(r'sNovaArcade_Neon_(\w+), (\d+), (\d+)', text) if name in SIGNS]
     if len(things) < 30 or len(signs) < 5:

@@ -22,4 +22,16 @@ uint32_t read_character(std::string_view text, size_t& at);
 
 void append_character(std::string& text, uint32_t character);
 
+// Spaces at which no line ends, as French wants them before ! and ?
+constexpr uint32_t kFirmSpace = 0xA0, kNarrowSpace = 0x202F;
+
+// Where a long word may break. Nobody sees it, and it takes no space.
+constexpr uint32_t kSoftHyphen = 0xAD;
+
+// What stands for a character where only those of ASCII can be shown: e for \u00e9, " for \u201c. The same if it is one of them, 0 if there is none.
+uint32_t plain_letter(uint32_t character);
+
+// The same in capitals, for all letters that our fonts have.
+std::string to_capitals(std::string_view text);
+
 }  // namespace beyond

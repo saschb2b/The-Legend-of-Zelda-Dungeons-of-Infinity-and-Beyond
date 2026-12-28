@@ -20,11 +20,11 @@ constexpr double kFar = 1010;        // and north of this there are groups inste
 
 // Those that make the picture: high ones at both sides, each before a lighter ground, and dark ones in the lower corners.
 constexpr GroveTree kChosen[] = {
-    {622, 1236, 0, 1.12, -0.10, 0.02, kHighTree},  {1206, 1108, 0, 1.18, -0.06, -0.03, kHighTree}, {446, 1010, 0, 1.25, 0, 0.02, kTallTree},
-    {1392, 1002, 0, 1.22, -0.08, 0, kHighTree},    {300, 1180, 0, 1.30, -0.12, 0.03, kHighTree},   {1616, 1196, 0, 1.28, -0.05, -0.02, kTallTree},
-    {1238, 1402, 0, 1.10, -0.14, -0.04, kTallTree}, {556, 1452, 0, 1.20, -0.16, 0.03, kOak},
-    {664, 1716, 0, 1.24, -0.30, 0.04, kOak},       {1204, 1728, 0, 1.26, -0.30, -0.05, kArmedTree}, {588, 1690, 0, 1.15, -0.34, 0, kFlatTree},
-    {1296, 1700, 0, 1.18, -0.34, 0.02, kStoreyTree}, {500, 1716, 0, 1.25, -0.36, 0, kOak},         {1392, 1722, 0, 1.25, -0.36, 0, kOak},
+    {622, 1236, 0, 1.26, -0.10, 0.02, kLimeTree},  {1206, 1108, 0, 1.26, -0.06, -0.03, kFirTree},  {446, 1010, 0, 1.25, 0, 0.02, kLimeTree},
+    {1392, 1002, 0, 1.30, -0.08, 0, kFirTree},     {300, 1180, 0, 1.36, -0.12, 0.03, kFirTree},    {1616, 1196, 0, 1.28, -0.05, -0.02, kLimeTree},
+    {1238, 1402, 0, 1.18, -0.14, -0.04, kLimeTree}, {556, 1452, 0, 1.24, -0.16, 0.03, kOakTree},
+    {664, 1716, 0, 1.30, -0.30, 0.04, kOakTree},   {1204, 1728, 0, 1.26, -0.30, -0.05, kArmedTree}, {588, 1690, 0, 1.15, -0.34, 0, kArmedTree},
+    {1296, 1700, 0, 1.18, -0.34, 0.02, kStoreyTree}, {500, 1716, 0, 1.30, -0.36, 0, kOakTree},     {1392, 1722, 0, 1.30, -0.36, 0, kOakTree},
     // Small ones at the castle's wall in the east. Without them its line cuts off the slope, when the camera comes down there.
     {1098, 634, 0, 0.80, -0.05, -0.04, kThicket},  {1136, 650, 0, 0.84, 0.10, 0.05, kYoungTree},   {1176, 640, 0, 0.92, -0.05, -0.03, kThicket},
     // Old ones, whose crowns the camera passes on its way from the menu to the hero. They are so far away from it that no leaf is large. While it
@@ -41,10 +41,11 @@ bool is_free(double x, double y, double wide) {
     return y < KeptFloor::kBottom + 24 || std::fabs(x - kPath) > 96 + wide * 0.4 + 0.42 * (y - KeptFloor::kBottom);
 }
 
-// Old and large in the middle of a group, young or slim at its edge.
-int look_of(double old, double own, bool is_far) {
-    constexpr int kOld[] = {kOak, kStoreyTree, kArmedTree, kOwnTree, kTallTree, kFlatTree}, kYoung[] = {kYoungTree, kSlimTree, kRaggedTree, kLeaningTree, kThicket, kOwnTree};
-    constexpr int kOldFar[] = {kFarThree, kFarBroad, kFarTwo, kFarPair, kFarBroad}, kYoungFar[] = {kFarRound, kFarSlim, kFarThicket, kFarTwo, kFarHigh};
+// Old and large in the middle of a group, young or slim at its edge. The other kinds of trees have groups of their own (forest_trees.h).
+int look_of(double old, double own, bool is_far, ForestKind kind) {
+    constexpr int kOld[] = {kStoreyTree, kArmedTree, kOwnTree}, kYoung[] = {kYoungTree, kSlimTree, kLeaningTree, kThicket, kOwnTree};
+    constexpr int kOldFar[] = {kFarThree, kFarBroad, kFarTwo, kFarPair, kFarBroad}, kYoungFar[] = {kFarRound, kFarThicket, kFarTwo, kFarHigh};
+    if (is_far ? kind == ForestKind::kFir : kind != ForestKind::kRound) return is_far ? kFarFirs : look_of(kind);
     const auto choose = [&](const auto& all) { return all[static_cast<size_t>(own * static_cast<double>(std::size(all)))]; };
     if (is_far) return old > 0.5 ? choose(kOldFar) : choose(kYoungFar);
     return old > 0.5 ? choose(kOld) : choose(kYoung);
@@ -109,6 +110,7 @@ WoodsBuilder::~WoodsBuilder() = default;
 void WoodsBuilder::add(GroveTree tree) {
     constexpr double kBesideWay = 330, kBesideFrom = 1330;
     tree.z = Valley::ground(tree.x, tree.y);
+    tree.tone += tone_of(kGroveLook[tree.look].tree);
     tree.beside = tree.y > kBesideFrom && std::fabs(tree.x - kMiddle) < kBesideWay;
     taken_->add(tree.x, tree.y, kGroveLook[tree.look].wide() * tree.size * 0.62);
     trees_.push_back(tree);
@@ -131,7 +133,7 @@ void WoodsBuilder::try_one(int number) {
     const bool is_far = y < kFar;
     const double old = there * 0.55 + (1 - gap) * 0.45 + (own(3) - 0.5) * 0.5;
     GroveTree tree;
-    tree.look = look_of(old, own(4), is_far);
+    tree.look = look_of(old, own(4), is_far, forest_kind_at(x, y));
     tree.size = 0.86 + 0.30 * own(5) + 0.10 * (old - 0.5);
     const double wide = kGroveLook[tree.look].wide() * tree.size * 0.62;
     if (!is_free(x, y, wide) || taken_->room(x, y, wide) < 9 * gap - 3) return;
@@ -140,6 +142,10 @@ void WoodsBuilder::try_one(int number) {
     // The nearest ones stand like a dark frame around the way.
     tree.tone = (own(6) - 0.5) * 0.44 + 0.10 * (0.5 - old) - 0.30 * std::clamp((y - 1440) / 240, 0.0, 1.0);
     tree.leans = (own(7) - 0.5) * 0.16;
+    // Whoever looks like the one beside it is larger or smaller than that.
+    const auto far = [&](const GroveTree& other) { return std::hypot(other.x - x, other.y - y); };
+    const auto beside = std::min_element(trees_.begin(), trees_.end(), [&](const GroveTree& a, const GroveTree& b) { return far(a) < far(b); });
+    if (beside != trees_.end() && beside->look == tree.look && std::fabs(beside->size - tree.size) < 0.06) tree.size += beside->size > tree.size ? -0.08 : 0.08;
     add(tree);
 }
 
@@ -164,8 +170,9 @@ std::vector<GroveTree> Woods::of_rooms(const std::vector<Props::Trunk>& rooms) {
         tree.stands = kStands;
         tree.of_room = true;
         tree.size = Valley::tree_size(trunk.x, tree.y);
+        tree.look = look_of(forest_kind_at(trunk.x, trunk.y));
         const auto own = [&](int which) { return chance(static_cast<int>(tree.x), static_cast<int>(tree.y), which); };
-        tree.tone = (own(271) - 0.5) * 0.24;
+        tree.tone = (own(271) - 0.5) * 0.24 + tone_of(kGroveLook[tree.look].tree);
         tree.leans = (own(272) - 0.5) * 0.06;
         all.push_back(tree);
         for (const double edge : {KeptFloor::kLeft, KeptFloor::kRight}) {

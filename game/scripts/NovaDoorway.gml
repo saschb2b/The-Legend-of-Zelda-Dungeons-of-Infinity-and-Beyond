@@ -3,19 +3,29 @@
 // place: along an open edge, as in a village, and farther on through a door, which is no wider than he is. Beside a door are only walls, and behind these
 // the dark, from where he would walk off the map. But nobody comes through a door that is locked on its other side: he stands before the lock. Runs in Link,
 // at the end of the camera's way. Over an open edge he goes less far than through a door, and back from such a lock the game takes him as over an open edge.
+// Of two who play together one comes through the door of a boss right behind his friend, and is still so far behind him there (NovaPartyDoors_WalkIn). Whoever is
+// a light or sits on his friend goes over everything.
 function NovaDoorway_Arrive(way, is_open) {
+    var behind = 0;
+    if (NovaParty_IsOn()) {
+        if (NovaDoes != NovaPartyDoes.Himself) return;
+        behind = NovaBehind;
+    }
     var old = global.CurrentRoom, deep = FloorLevel * 24, ahead = way == LEFT || way == UP ? -4 : 4;
     if (rectangle_in_rectangle(bbox_left, bbox_top, bbox_right, bbox_bottom, old.x + 0.25, old.y + 0.25, old.x + old.width - 0.25, old.y + old.height - 0.25) == 0) return;
     var door = is_open ? noone : LastDoorID;  // where he was last, and that may be the door before him already
     if (door != noone && door.RoomIndex == global.CurrentRoomIndex) door = door.LinkedDoor;
     if (door != noone && door.Status == DoorStatus.Locked) ahead = -sign(ahead);  // on the upper level he just fits in between such a lock and the border
-    var is_edge = is_open && !NovaDoorway_IsBefore(way);
+    var is_edge = is_open && !NovaDoorway_IsBefore(way), to_x = x, to_y = y;
     switch (way) {
-        case LEFT: x = old.x - (is_open ? 10 : 40 - deep); break;
-        case RIGHT: x = old.x + old.width + (is_open ? 10 : 40 - deep); break;
-        case UP: y = old.y - (is_open ? 15 : 28 - deep); break;
-        case DOWN: y = old.y + old.height + (is_open ? 15 : 45 - deep); break;
+        case LEFT: to_x = old.x - (is_open ? 10 : 40 - deep) + behind; break;
+        case RIGHT: to_x = old.x + old.width + (is_open ? 10 : 40 - deep) - behind; break;
+        case UP: to_y = old.y - (is_open ? 15 : 28 - deep) + behind; break;
+        case DOWN: to_y = old.y + old.height + (is_open ? 15 : 45 - deep) - behind; break;
     }
+    if (behind > 0 && point_distance(x, y, to_x, to_y) < 4) return;
+    x = to_x;
+    y = to_y;
     var from_x = x, from_y = y, is_free = false;
     for (var off = 0; abs(off) <= 64 && !is_free; off = is_edge ? (off > 0 ? -off : 4 - off) : off + ahead) {
         if ((way == LEFT || way == RIGHT) == is_edge) y = from_y + off; else x = from_x + off;

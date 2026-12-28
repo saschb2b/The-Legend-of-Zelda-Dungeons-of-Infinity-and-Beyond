@@ -439,7 +439,7 @@ Look look_at(Controls& touch, double time, int control) {
         if (std::fabs(x) > 1 || std::fabs(y) > 1) continue;
         look.pieces++;
         look.opacity += (1 - look.opacity) * piece.opacity;
-        width = piece.width;
+        width = piece.width / (piece.right - piece.left);  // of the whole place
         const bool resting = piece.place == control || piece.place == 24;
         look.pressed = look.pressed * (1 - piece.opacity) + (resting ? 0 : piece.opacity);
     }
@@ -685,7 +685,7 @@ void check_parts() {
             const std::string what = name + ": " + kNames[control];
             float left = 1e9f, top = 1e9f, right = 0, bottom = 0, area = 0, letters = 0;
             for (const Controls::Piece& one : pieces) {
-                if (one.place != (control == Controls::kPad ? 24 : control)) continue;
+                if (one.light || one.place != (control == Controls::kPad ? 24 : control)) continue;
                 check(one.width > -0.01f && one.height > -0.01f, what + " has a part of a wrong size");
                 for (const float edge : {one.left, one.top, one.right, one.bottom}) {
                     check(edge >= 0 && edge <= 1, what + " needs too much of its place");
@@ -696,9 +696,12 @@ void check_parts() {
                 bottom = std::max(bottom, one.y + one.height);
                 area += one.width * one.height;
                 const float across = one.width / (one.right - one.left), down = one.height / (one.bottom - one.top);
+                // The letter in the middle, or the symbol before a word
+                const bool has_word = control >= Controls::kSelect && control <= Controls::kStatus;
                 const bool middle = std::fabs(one.x + one.width / 2 - shape.x - shape.width / 2) < 0.2f * shape.width;
-                if (middle && one.right > one.left) letters = across / down;
+                if (has_word ? std::fabs(one.right - one.left - 33.6f * 1.65f / 256) < 0.0001f : middle && one.right > one.left) letters = across / down;
             }
+            if (control == Controls::kStatus && letters == 0) letters = 1;  // it has no symbol where there is little room
             check(std::fabs(area / ((right - left) * (bottom - top)) - 1) < 0.001f, what + " has gaps");
             check(left < shape.x && right > shape.x + shape.width, what + " is there from left to right");
             check(top < shape.y && bottom > shape.y + shape.height, what + " is there from top to bottom");

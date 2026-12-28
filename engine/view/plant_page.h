@@ -22,7 +22,9 @@ namespace beyond {
 class PlantPage {
 public:
     static constexpr int kWidth = kPlantCanvasWidth;  // in pixels of the game
-    static constexpr int kHeight = kPlantCanvasBottom + (MeadowPictures::kCount + MeadowPictures::kInRow - 1) / MeadowPictures::kInRow * MeadowPictures::kHeight;
+    static constexpr int kMeadowBottom = kPlantCanvasBottom + (MeadowPictures::kCount + MeadowPictures::kInRow - 1) / MeadowPictures::kInRow * MeadowPictures::kHeight;
+    static_assert(kMeadowBottom == kForestCanvasTop);
+    static constexpr int height(int floor) { return floor == 0 ? kForestCanvasBottom : kMeadowBottom; }
 
     PlantPage(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
@@ -37,6 +39,7 @@ public:
         float wet = 0;
         int floor = 0;
         bool snows = false;  // on that floor
+        Season season = {};  // there, too
     };
     void begin();  // a picture: lets go of what only the last one needed
     // From now on they are for this. Those for something else go.
@@ -57,6 +60,7 @@ private:
         Tree tree;                                  // whose picture is the hedge's if it is one of these
         int variant = 0;
         bool has_foot = false, has_crown = false;   // Some trees have the same tub.
+        int wood = 0;                               // the trunk it stands on
         PlantSet pictures() const { return (has_foot ? only(tree.foot) : kNoPlants) | (has_crown ? only(tree.picture) : kNoPlants); }
     };
     // The title has other trees (grove.h). It shows these only at the end of its way into the game, from where that sees them.
@@ -73,6 +77,7 @@ private:
     float wet_ = 0;
     int floor_ = -1;
     bool snows_ = false;
+    Season season_;
     PlantSight sight_;
     std::vector<Part> parts_;  // that are still missing, the first one last. The meadow comes after them
     bool has_meadow_ = false;

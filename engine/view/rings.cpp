@@ -30,6 +30,11 @@ float Rings::noise_at(float u, float v, int channel) const {
 
 float Rings::water_at(float x, float y) const { return 0.55f * noise_at(x / 230, y / 150, 0) + 0.45f * noise_at(x / 96, y / 64, 1); }
 
+float Rings::pool_at(float x, float y) const {
+    const float across = x / 230, down = y / 150, right = x / 96, below = y / 64;
+    return 0.55f * noise_at(0.80f * across - 0.60f * down, 0.60f * across + 0.80f * down, 0) + 0.45f * noise_at(0.92f * right + 0.39f * below, 0.92f * below - 0.39f * right, 1);
+}
+
 float Rings::space_at(float x, float y) const {
     for (const float far : {4.2f, 3.2f, 2.2f, 1.2f}) {
         if (is_puddle(x - far, y) && is_puddle(x + far, y) && is_puddle(x, y - far) && is_puddle(x, y + far)) return far;

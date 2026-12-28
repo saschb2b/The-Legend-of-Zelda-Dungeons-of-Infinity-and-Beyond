@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "language/texts.h"
 #include "library/frame_rate.h"
 #include "library/journey.h"
 #include "library/pace.h"
@@ -20,7 +21,7 @@ namespace beyond {
 
 struct UpdateState {
     std::string state = "idle";  // idle, checking, current, available, downloading, ready, error, elsewhere
-    std::string message;         // a sentence for the player
+    Sentence message;            // for the player
     int percent = 0;             // while it is downloading
     std::string available;       // the number of the new version, or empty
     bool preview = false;        // it is a pre-release

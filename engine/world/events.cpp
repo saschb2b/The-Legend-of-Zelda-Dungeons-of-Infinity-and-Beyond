@@ -57,11 +57,15 @@ void World::collect_events() {
 // An error in an event that a script has asked for goes on in that script, where `catch` can get it.
 void World::run(Instance& instance, Code code, int kind, int number) {
     if (code.code < 0) return;
+    if (party.on() && kind == kStepEvent && party.has_turns(instance)) return party.each_turn([&] { run(instance, code, kind, number); });
     Stopwatch::Lap lap(script_time);
     const Event before = event;
     event = {kind, number, code.object};
     running_++;
+    const bool several = party.on();
+    const Party::Running outer = several ? party.begin(instance) : Party::Running();
     scripts.run(code.code, &instance, &instance);
+    if (several) party.end(outer);
     running_--;
     if (running_ == 0) report_error();
     if (const double seconds = lap.end(); seconds > longest_event_.seconds) longest_event_ = {event, seconds};
@@ -99,7 +103,8 @@ void World::report_error() {
     if (!scripts.failed()) return;
     const ScriptError error = scripts.error();
     scripts.clear_error();
-    std::string text = "error in " + describe(event) + ": " + error.message;
+    const std::string whose = party.on() ? " in the moment of hero " + std::to_string(party.now()) : "";
+    std::string text = "error in " + describe(event) + whose + ": " + error.message;
     for (const std::string& line : error.trace) text += "\n    in " + line;
     if (reported_.size() < kMostReported && reported_.insert(text).second) log_line("%s", text.c_str());
     if (strict) end(3);
@@ -187,6 +192,7 @@ bool World::step() {
         instance->yprevious = instance->y;
     }
     advance_pictures();
+    if (party.on()) party.turn_to(0);  // the last picture that has ended may be one of the second hero's, and what runs by the clock is not his
     layers.step(steps_per_second, sprites);
     const bool cut = run_step();
     let_go(gone_);
@@ -208,6 +214,7 @@ bool World::run_step() {
     if (finish()) return true;
     move_instances();
     run_for_all(kStepEvent, kEndStep);
+    if (party.on()) party.turn_to(0);
     return finish();
 }
 

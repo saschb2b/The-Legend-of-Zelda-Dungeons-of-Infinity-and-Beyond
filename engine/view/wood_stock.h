@@ -31,8 +31,8 @@ private:
         std::vector<float> heights;  // over every pixel of the game around it, once somebody has asked
     };
     static std::vector<float> measured(const std::vector<Corner>& wood, double trunk);
-    Kept& kept(int variant, const PlantSight& sight, bool is_rough = false) { return kept_[is_rough ? 3 : sight.around ? 2 : sight.is_low()][variant % kTreeVariants]; }
-    Kept kept_[4][kTreeVariants];
+    Kept& kept(int variant, const PlantSight& sight, bool is_rough = false) { return kept_[is_rough ? 3 : sight.around ? (sight.coarse ? 4 : 2) : sight.is_low()][variant % kTreeVariants]; }
+    Kept kept_[5][kTreeVariants];
 };
 
 }  // namespace beyond

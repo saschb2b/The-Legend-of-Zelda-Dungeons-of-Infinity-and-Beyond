@@ -24,6 +24,7 @@ public:
 
 private:
     enum Canvas { kHard, kAcross, kCanvases };
+    void remove_canvases();
     void draw_floors(const Frame& frame);
     void draw_walls(const Frame& frame, bool upper);
     enum Scenery { kEverything, kForest, kOthers };  // all that grows there by itself, and everything else

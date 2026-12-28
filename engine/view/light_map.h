@@ -31,13 +31,18 @@ public:
     void put_walls(const Shadows& shadows, bool upper);
 
 private:
+    void fit(const Size& size);
+    void clip(const Frame& frame, bool upper);
     void draw_floor(const Frame& frame, bool upper, const Shadows& shadows, const Water& water);
-    void draw_coarse(const Frame& frame, bool upper, const Shadows& shadows);
+    void draw_coarse(const Frame& frame, bool upper, const Shadows& shadows, const Water& water);
+    void put_water(const Water& water, bool upper);
+    void put_covered(const Water& water, const RoomModel& room, bool upper);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
     int canvas_ = 0;
+    Size size_{0, 0};  // of that of the shadows
     int coarse_ = 1;  // so many pixels of the drawings have one point
 };
 

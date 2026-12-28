@@ -23,7 +23,7 @@ Paint steel(PaintBox::Colour colour, double light = 1) { return painted(colour, 
 
 // They have the knotty faces of those in the dungeons (models_parts.h).
 Paint rock(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kSand, light, 0.6); }
-void add_village_boulder(Modeller& to, int) { add_boulder(to, {rock(Box::kCream), rock(Box::kOlive, 0.94), rock(Box::kBark, 0.96), rock(Box::kBark, 0.5)}); }
+void add_village_boulder(Modeller& to, int) { add_boulder(to, {rock(Box::kCream), rock(Box::kOlive, 0.94), rock(Box::kBark, 0.96), rock(Box::kBark, 0.5), true}); }
 void add_mine_boulder(Modeller& to, int) { add_boulder(to, {rock(Box::kTan, 0.94), rock(Box::kDark, 0.94), rock(Box::kUmber, 0.96), rock(Box::kUmber, 0.5)}); }
 
 // Cauldrons: the basins of the dungeons in bronze and steel
@@ -33,7 +33,12 @@ BasinTones cauldron(const Paint& bowl, const Paint& rim, const Paint& hollow, Pa
 }
 Paint bronze(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kGold, light, 0.8); }
 void add_old_cauldron(Modeller& to, int) { add_basin(to, cauldron(bronze(Box::kBark), bronze(Box::kOlive, 1.05), bronze(Box::kBark, 0.8), Box::kOldStone, Box::kCream)); }
-void add_steel_cauldron(Modeller& to, int) { add_basin(to, cauldron(steel(Box::kDullSteel, 1.1), steel(Box::kPaleSteel, 0.85), steel(Box::kDullSteel, 0.85), Box::kEmber, Box::kAmber)); }
+void add_steel_cauldron(Modeller& to, int) {
+    const BasinTones tones = cauldron(steel(Box::kDullSteel, 1.1), steel(Box::kPaleSteel, 0.85), steel(Box::kDullSteel, 0.85), Box::kEmber, Box::kAmber);
+    // A broad foot under the well beds the inner casting on the stone plinth.
+    to.turned(16, 16.8, {{8, 2.4}, {4.7, 5}}, tones.hollow);
+    add_basin(to, tones);
+}
 // Full of ore, out of which three crystals have been washed
 void add_gem_cauldron(Modeller& to, int seed) {
     // Its iron has the brown of the walls there.
@@ -52,17 +57,7 @@ void add_gem_cauldron(Modeller& to, int seed) {
 
 // One plate of iron on two feet. Its rim is worn bright, and its corners are the palest.
 void add_iron_table(Modeller& to, double back, double front) {
-    const Paint plate = iron(Box::kDullSteel), rim = steel(Box::kSteel, 0.85), corner = steel(Box::kPaleSteel, 0.85), dark = iron(Box::kSoot);
-    for (const double x : {3.0, 23.4}) {
-        to.block({x + 0.6, back + 2, 0}, {x + 5, front - 2, 5}, 0.4, dark);
-        to.block({x, front - 3.6, 0}, {x + 5.6, front - 0.8, 1.8}, 0.4, rim);
-    }
-    to.block({0.8, back + 0.4, 4.4}, {31.2, front - 0.4, 6.8}, 0.5, dark);
-    to.block({0.4, back, 5.8}, {31.6, front, 8.4}, 0.7, plate);
-    to.cord(rounded(1.2, back + 0.8, 30.8, front - 0.8, 0.7), 8.3, 0.6, rim);
-    for (const double x : {1.8, 30.2}) {
-        for (const double y : {back + 1.4, front - 1.4}) to.block({x - 1.2, y - 1.2, 8}, {x + 1.2, y + 1.2, 9}, 0.4, corner);
-    }
+    add_iron_plate(to, back, front, {iron(Box::kDullSteel), steel(Box::kSteel, 0.85), steel(Box::kPaleSteel, 0.85), iron(Box::kSoot)});
 }
 void add_miners_table(Modeller& to, int) { add_iron_table(to, 6.4, 32); }
 void add_table_and_anvil(Modeller& to, int seed) {

@@ -9,7 +9,7 @@
 function NovaHome_Free() {
     var seen = global.NovaScreen, covered = NovaWindow_Edges(), top = seen.top + covered[1] / seen.scale, bottom = seen.bottom - covered[3] / seen.scale;
     if (NovaTouch_There()) {
-        var buttons = seen.top + NovaTouch_Place(NovaTouch.L)[1] / seen.scale;
+        var buttons = seen.top + NovaTouch_PageCorner()[1] / seen.scale; // also while the options show the game's buttons over it
         if (buttons < 262) return [-38, 262]; // they lie over the page
         bottom = min(bottom, buttons - 4);
     }
@@ -18,7 +18,7 @@ function NovaHome_Free() {
 
 function NovaHome_Layout() {
     var free = NovaHome_Free(), high = free[1] - free[0], more = high - 300, width = 168 + 0.29 * min(more, 280), above = 7 + 0.1 * min(more, 500);
-    var step = 26 + 0.03 * min(more, 300), rows = 5 * step, fingers = 4.77 * NovaTouch_Finger() / global.NovaScreen.scale;
+    var step = 26 + 0.03 * min(more, 300), rows = 6 * step, fingers = 4.77 * NovaTouch_Finger() / global.NovaScreen.scale;
     // On the glass of a phone each row is as high as a finger, and the name leaves them their room
     if (fingers > rows) {
         if (more > 0) above = 4;
@@ -26,30 +26,34 @@ function NovaHome_Layout() {
     }
     // Below the last letters of the name, and in the middle of the strip with the buttons
     var top = free[0] + above, end_y = top + 0.428 * width, hints_y = free[1] - 21 - 0.04 * more;
-    var rows_y = lerp(108, (end_y + hints_y - rows) / 2 - 4.5, min(more / 100, 1));
+    var rows_y = lerp(82, (end_y + hints_y - rows) / 2 - 4.5, min(more / 100, 1));
     // The hero stands above the card, and where there is room one sees some of the path behind him as well. Buttons on the glass push the page up, but not the
     // place behind it. Where the card would cover him it goes above him, and where the strip with the hints would, that goes below him or above him, too.
     // Then the place goes `up` until the light in the gate stands above the card, as far as he has room below it
-    var card_y = 169 + 0.08 * min(more, 100), middle = (global.NovaScreen.top + global.NovaScreen.bottom) / 2, head = middle + 36, feet = middle + 55;
-    if (card_y < feet && card_y + 53 > head) card_y = head - 57;
+    var card_h = 53 + NovaHome_CardMore();
+    var card_y = 169 - 0.3 * NovaHome_CardMore() + 0.08 * min(more, 100), middle = (global.NovaScreen.top + global.NovaScreen.bottom) / 2, head = middle + 36, feet = middle + 55;
+    if (card_y < feet && card_y + card_h > head) card_y = head - card_h - 4;
     if (hints_y + 10 > head && hints_y - 10 < feet) {
         hints_y = feet + 21 <= free[1] ? feet + 11 : head - 11;
-        if (hints_y < head) card_y = min(card_y, hints_y - 65);
+        if (hints_y < head) card_y = min(card_y, hints_y - card_h - 12);
     }
-    var up = card_y > head ? 0 : max(0, min(middle - 68 - card_y, head - 4 - max(card_y + 53, hints_y < head ? hints_y + 10 : 0)));
+    var up = card_y > head ? 0 : max(0, min(middle - 68 - card_y, head - 4 - max(card_y + card_h, hints_y < head ? hints_y + 10 : 0)));
     // The letters of the name begin above the light around a row
-    return {name_x: 39.3 - 0.0315 * width, name_y: top, name_w: width, name_end: end_y, rows_x: 40, rows_y: rows_y, rows_w: 148, step: step, card_x: 197, card_y: card_y, card_w: 178, card_h: 53, hints_y: hints_y, up: up};
+    return {name_x: 39.3 - 0.0315 * width, name_y: top, name_w: width, name_end: end_y, rows_x: 40, rows_y: rows_y, rows_w: 148, step: step, card_x: 197, card_y: card_y, card_w: 178, card_h: card_h, hints_y: hints_y, up: up};
 }
+
+// So much higher the card is that says "Start of this floor" below two rows of hearts
+function NovaHome_CardMore() { return NovaStairs_IsFloor(global.UserIndex) && NovaSave_Summary(global.UserIndex).hearts > 10 ? 6.5 : 0; }
 
 // The rows and the card, for NovaMenu_Fit. The card stays below the hero when the page gets smaller between the buttons, because he stays, too
 function NovaHome_Boxes() {
     var layout = NovaHome_Layout();
-    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + 5 * layout.step], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h, true]];
+    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + 6 * layout.step], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h, true]];
 }
 
-// L and R do nothing here. Where a phone is held upright they are as large as in the game and lie where he stands, so they leave him his place
+// L and R do nothing here. In a window that is not wider than it is high they lie where he stands, so they leave him his place
 function NovaHome_MakeRoom() {
-    if (!NovaTouch_There() || window_get_width() >= window_get_height()) return;
+    if (!NovaTouch_There() || window_get_width() > window_get_height()) return;
     NovaTouch_SetAside(NovaTouch.L);
     NovaTouch_SetAside(NovaTouch.R);
 }
@@ -59,13 +63,18 @@ function NovaHome_MakeRoom() {
 function NovaHome_CardTop(fit) { return (NovaHome_Layout().card_y + 38 - fit.drop) / fit.scale - 38; }
 
 // So many rows: {top, high, step}. On the glass of a phone each of them is as high as a finger. Then all that is free between the name and the lower end is
-// theirs, and they stand in the middle of it. Beside the D-pad, which is round, they get down to where it begins
+// theirs, and they stand in the middle of it. Beside the D-pad, which is round, they get down to where it begins, and beside the four round ones if the player has
+// swapped the sides
 function NovaHome_Rows(count, fit) {
     var layout = NovaHome_Layout(), ui = global.NovaUI, step = layout.step;
     if (NovaMenu_Finger() <= step) return {top: layout.rows_y - 1.5, high: count * step, step: step};
     var first = layout.name_end + 5, end_y = NovaHome_Free()[1], last = end_y - 4;
-    var pad = NovaTouch_Place(NovaTouch.Pad), half = pad[2] / 2 / ui.pixels, beside = abs((pad[0] - ui.x) / ui.pixels + half - layout.rows_x);
-    if (beside < half) last = min(last, (pad[1] - ui.y) / ui.pixels + half - sqrt(sqr(half) - sqr(beside)));
+    static rounds = [NovaTouch.Pad, NovaTouch.A, NovaTouch.B, NovaTouch.X, NovaTouch.Y];
+    for (var i = 0; i < array_length(rounds); i++) {
+        var place = NovaTouch_Place(rounds[i], NovaTouchUse.Page), half = place[2] / 2 / ui.pixels, middle = (place[0] - ui.x) / ui.pixels + half;
+        var beside = rounds[i] == NovaTouch.Pad ? abs(middle - layout.rows_x) : max(0, layout.rows_x - middle, middle - layout.rows_x - layout.rows_w);
+        if (beside < half) last = min(last, (place[1] - ui.y) / ui.pixels + half - sqrt(sqr(half) - sqr(beside)));
+    }
     // PAUSE and BAG lie on the lower edge of a long phone, but they are away as long as nothing here needs them
     if (array_length(NovaTouch_Need(NovaMenu_Verbs())) > 0) last = NovaMenu_Bottom(last);
     step = NovaList_RowHeight(count, last - first);

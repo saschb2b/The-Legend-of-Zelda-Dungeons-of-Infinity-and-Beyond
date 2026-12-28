@@ -59,65 +59,91 @@ Rampart::Annex annex_of(size_t which) {
 constexpr size_t kAnnexes = 2 + std::size(kWestEnds) + std::size(kEastEnds);
 
 // The path goes on, as if in mirrors between its last row in the room and the place where it gets wide: which of the room's rows is shown there.
-constexpr double kLastRow = KeptFloor::kBottom - 4, kFirstRow = 1498;
+constexpr double kLastRow = KeptFloor::kBottom - 4, kFirstRow = 1500;
 double row_like(double y) { return kLastRow - back_and_forth(std::max(y - kLastRow, 0.0), kLastRow - kFirstRow); }
 
-// What the room's own ground is made of in the tiles of the path's last rows. Where it is painted its pictures are read in another way (Matter::kGround).
-struct PathGround {
-    static constexpr int kColumn = 864 / kTile, kRow = 1496 / kTile, kColumns = 8, kRows = 5, kGrass = 6;  // from that column on nobody walks
-    uint8_t matters[kRows][kColumns];
+// From 0 to 1, in patches that come and go
+double patch_at(double x, double y) { return 0.5 + 0.5 * std::sin(x * 0.037 + 2.1 * std::sin(y * 0.021)) * std::sin(y * 0.043 + 1.3 * std::sin(x * 0.019)); }
 
-    explicit PathGround(const Relief& relief) {
-        for (auto& row : matters) {
-            for (int column = 0; column < kColumns; column++) row[column] = column < kGrass ? Matter::kEarth : Matter::kGrass;
-        }
-        for (const Relief::Part& part : relief.parts) {
-            if (part.pass != Relief::kUpper || part.layer == Relief::kUnder) continue;  // what lies over the player shows other tiles at the same place
-            for (size_t at = part.first; at < part.first + part.count; at++) take(&relief.corners[at * 4]);
-        }
+// So much of one colour and the rest of the other, byte by byte.
+uint32_t mixed(uint32_t from, uint32_t to, float part) {
+    uint32_t colour = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        const float one = static_cast<float>(from >> shift & 0xff), other = static_cast<float>(to >> shift & 0xff);
+        colour |= static_cast<uint32_t>(std::lrint(one + (other - one) * part)) << shift;
     }
+    return colour;
+}
 
-    void take(const Corner* quad) {
-        if (quad[0].z != 0 || quad[2].z != 0) return;
-        const float matter = std::floor(quad[0].v / Relief::kMatter), own = matter * Relief::kMatter;
-        const auto [left, right] = std::minmax({quad[0].u, quad[2].u});
-        const auto [top, bottom] = std::minmax({quad[0].v - own, quad[2].v - own});
-        for (int row = 0; row < kRows; row++) {
-            for (int column = 0; column < kColumns; column++) {
-                const float x = (static_cast<float>(kColumn + column) + 0.5f) * kTile, y = (static_cast<float>(kRow + row) + 0.5f) * kTile;
-                if (x > left && x < right && y > top && y < bottom) matters[row][column] = static_cast<uint8_t>(matter);
-            }
-        }
+// Two corners of a level piece, the northern ones from 0 on or the southern ones from 2 on, go to another row between it and the others.
+void end_at(Corner* quad, int first, double row) {
+    for (int i = first; i < first + 2; i++) {
+        Corner& corner = quad[i];
+        const Corner& other = quad[3 - i];  // on the same side
+        const float part = (number(row) - corner.y) / (other.y - corner.y);
+        corner.z += (other.z - corner.z) * part;
+        corner.v += (other.v - corner.v) * part;
+        corner.colour = mixed(corner.colour, other.colour, part);
+        corner.y = number(row);
     }
-};
+}
 
 }  // namespace
 
+// Where it ends at both sides, which is no straight line (GroundForm::Land)
+class Surroundings::PathEnds {
+public:
+    PathEnds(const GroundForm::Land& land, double top) {
+        constexpr double kFarthest = 60, kStep = 0.5;
+        for (const bool east : {false, true}) {
+            for (int row = 0; row < kRows; row++) {
+                double x = kPath;
+                while (std::fabs(x - kPath) < kFarthest && land.at(x - KeptFloor::kLeft, kFirstRow + row - top).lawn < 0) x += east ? kStep : -kStep;
+                at_[east][row] = x;
+            }
+        }
+    }
+    double at(double y, bool east) const { return at_[east][static_cast<int>(std::lround(row_like(y) - kFirstRow))]; }
+    double way_to(double x, double y) const { return std::max(at(y, false) - x, x - at(y, true)); }  // from there. Below 0 that is on it
+
+private:
+    static constexpr int kRows = static_cast<int>(kLastRow - kFirstRow) + 1;
+    double at_[2][kRows];
+};
+
 // --- The path --------------------------------------------------------------------------------------------------------
 
-// It goes on, as if in mirrors between its last row in the room and the place where it gets wide.
+// It goes on, as if in mirrors between its last row in the room and the place where it gets wide: piece by piece as the room has it there, with its edges
+// and all that they show (Relief::kTrodden).
 void Surroundings::add_land(Relief& relief) const {
-    constexpr double kOver = 1;  // so far it lies over the edge of the room's own ground and the path over the grass, or there would be gaps between them here and there
-    // The flat picture is empty behind the room, and a skin, the edge of a path and whoever looks for edges on it (structure.h) read it some pixels around each place.
-    // So the room's own ground ends before its last rows.
-    constexpr double kLast = kLastRow, kFirst = kFirstRow;
-    constexpr double kPathLeft = PathGround::kColumn * kTile, kPastPath = kPathLeft + PathGround::kColumns * kTile, kNearly = 1e-6;
+    constexpr double kOver = 1;  // so far grass lies over the edge of the room's own ground and under the path, or there would be gaps between them here and there
+    // The flat picture is empty behind the room, so whoever looks for edges on it (structure.h) finds one in its last rows. The room's own ground ends before them.
+    constexpr double kLast = kLastRow, kFirst = kFirstRow, kLong = kLast - kFirst;
+    constexpr double kPathLeft = 864, kPastPath = 928;
     // Where nothing but grass grows. The game has only those rows on its flat picture that its camera sees.
     constexpr double kGrassLeft = 776, kGrassWide = 64, kGrassTop = 1104, kSeenTop = 1328, kGrassBottom = 1392;
     constexpr double kGrassEnds = kPathLeft + kOver, kGrassBegins = kPastPath - kOver;
     if (room_ == kNorth) return;
-    const PathGround own(relief);
-    // Nothing takes light away from its last rows. Behind them the rim shows only empty ones, which the land covers.
-    const uint32_t first = static_cast<uint32_t>(relief.corners.size() / 4);
-    for (uint32_t i = 0; i < first; i++) {
-        Corner* const quad = &relief.corners[i * 4];
-        const bool is_in_room = std::any_of(quad, quad + 4, [](const Corner& corner) { return static_cast<double>(corner.y) < KeptFloor::kBottom; });
-        for (Corner* corner = quad; corner < quad + 4; corner++) {
-            if (corner->z != 0) continue;
-            if (static_cast<double>(corner->y) > KeptFloor::kBottom - kRim * kTile) corner->colour |= 0x00ff0000u;
-            if (is_in_room && static_cast<double>(corner->y) == KeptFloor::kBottom) corner->y = number(kLast), corner->v -= number(KeptFloor::kBottom - kLast);
+    relief.goes_on = number(kLast);
+    std::vector<Corner> path;
+    for (const Relief::Part& part : relief.parts) {
+        const bool is_ground = part.pass == Relief::kUpper && part.layer == Relief::kLevel;  // what lies over the player shows other tiles at the same place
+        for (size_t at = part.first; at < part.first + part.count; at++) {
+            Corner* const quad = &relief.corners[at * 4];
+            const bool is_level = part.layer == Relief::kLevel && std::all_of(quad, quad + 4, [](const Corner& corner) { return corner.z > -1; });
+            if (!is_level || static_cast<double>(quad[2].y) <= KeptFloor::kBottom - kRim * kTile) continue;
+            // Nothing takes light away from its last rows.
+            for (int i = 0; i < 4; i++) {
+                if (static_cast<double>(quad[i].y) > KeptFloor::kBottom - kRim * kTile) quad[i].colour |= 0x00ff0000u;
+            }
+            if (static_cast<double>(quad[2].y) > kLast) end_at(quad, 2, std::max(kLast, static_cast<double>(quad[0].y)));
+            const double left = static_cast<double>(quad[1].x), right = static_cast<double>(quad[0].x);
+            if (!is_ground || static_cast<double>(quad[2].y) <= kFirst || static_cast<double>(quad[0].y) >= kLast || left < kPathLeft || right > kPastPath) continue;
+            path.insert(path.end(), quad, quad + 4);
+            if (static_cast<double>(quad[0].y) < kFirst) end_at(&path[path.size() - 4], 0, kFirst);
         }
     }
+    const uint32_t first = static_cast<uint32_t>(relief.corners.size() / 4);
     const auto add = [&](const Edges& place, const Edges& shown, uint8_t matter) {
         const float row = Relief::kMatter * static_cast<float>(matter);
         for (int i = 0; i < 4; i++) {
@@ -138,19 +164,19 @@ void Surroundings::add_land(Relief& relief) const {
                                       kGrassLeft + back_and_forth(east - kLeft, kGrassWide), grass + back_and_forth(south, high)}, Matter::kGrass);
         }
     }
-    // The path tile by tile
-    for (double y = kLast - kOver; y < Valley::kSouth;) {
-        const double begin = std::max(y, kLast), from = row_like(begin);
-        const bool goes_up = std::fmod(begin - kLast, 2 * (kLast - kFirst)) < kLast - kFirst - kNearly;
-        const double end = goes_up ? std::max(std::ceil((from - kNearly) / kTile - 1) * kTile, kFirst) : std::min(std::floor((from + kNearly) / kTile + 1) * kTile, kLast);
-        const double next = std::min(begin + std::fabs(end - from), Valley::kSouth);
-        const uint8_t* const matters = own.matters[std::clamp(static_cast<int>((from + end) / 2 / kTile) - PathGround::kRow, 0, PathGround::kRows - 1)];
-        for (int column = 0, last = 0; column < PathGround::kColumns; column = last) {
-            while (last < PathGround::kColumns && matters[last] == matters[column]) last++;
-            const double left = kPathLeft + column * kTile, right = kPathLeft + last * kTile;
-            add({left, y, right, next}, {left, row_like(y), right, row_like(next)}, matters[column]);
+    const double seen = room_ == kBoth ? Valley::kSouth : std::min(KeptFloor::kBottom + seen_.bottom + kRim * kTile, Valley::kSouth);
+    bool turns_back = false;
+    for (double begin = kLast; begin < seen; begin += kLong) {
+        turns_back = !turns_back;
+        for (size_t at = 0; at < path.size(); at += 4) {
+            for (size_t i = 0; i < 4; i++) {
+                Corner corner = path[at + (turns_back ? 3 - i : i)];
+                const double from = static_cast<double>(corner.y);
+                corner.y = number(begin + (turns_back ? kLast - from : from - kFirst));
+                if (turns_back) corner.colour = (corner.colour & 0xffff00ffu) | std::min(256 - (corner.colour >> 8 & 0xff), 255u) << 8;
+                relief.corners.push_back(corner);
+            }
         }
-        y = next;
     }
     const uint32_t count = static_cast<uint32_t>(relief.corners.size() / 4) - first;
     relief.parts.push_back({Relief::kUpperRim, Relief::kLevel, first, count, number(kLast - kOver), number(Valley::kSouth)});
@@ -264,11 +290,11 @@ void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree, bool la
     add_stems(true, corners);
     for (int i = 0; i < look.count(); i++) {
         const Lobe& lobe = look.lobes[i];
-        const double radius = static_cast<double>(lobe.radius), scale = radius / lobe_tree(look.kind(lobe)).radius, tall = scale * static_cast<double>(lobe.stretch);
+        const double radius = static_cast<double>(lobe.radius), scale = radius / lobe_tree(look.kind(lobe)).radius, tall = is_whole(look.kind(lobe)) ? scale : scale * static_cast<double>(lobe.stretch);
         const Vector middle{static_cast<double>(lobe.across), static_cast<double>(lobe.toward), static_cast<double>(lobe.up)};
-        for (Corner corner : leaves(look.kind(lobe), (tree.look + i) % kLobeVariants, from_above)) {
+        for (Corner corner : leaves(look.kind(lobe), (tree.look + i) % variants_of(look.kind(lobe)), from_above)) {
             const Vector at = middle + Vector{static_cast<double>(corner.x) * scale, static_cast<double>(corner.y) * scale, static_cast<double>(corner.z) * tall};
-            corner.v += static_cast<float>(((bough_of(corner) + boughs + i * 11) % PlantCorner::kBoughs - bough_of(corner)) * 32);  // for its own time in the wind
+            if (!is_wood(corner)) corner.v += static_cast<float>(((bough_of(corner) + boughs + i * 11) % PlantCorner::kBoughs - bough_of(corner)) * 32);  // for its own time in the wind
             darken(corner, light_in(look, i, at));
             add(corner, at, corners);
         }
@@ -297,12 +323,12 @@ void Surroundings::add_tree(PropBuilder& builder, const GroveTree& tree, bool la
 // --- The meadow ------------------------------------------------------------------------------------------------------
 
 // What grows at one place, thick below the trees and in patches between them. The rooms have their own, which reaches a little to both sides of them.
-void Surroundings::grow_at(Planter& planter, double x, double y, int number, int series) const {
+void Surroundings::grow_at(Planter& planter, const PathEnds& path, double x, double y, int number, int series) const {
     constexpr double kBeside = 3 * kTile;
     const auto own = [&](int which) { return chance(number, which, series); };
     const bool is_south = y > KeptFloor::kBottom;
     if (!is_south && x > KeptFloor::kLeft - kBeside && x < KeptFloor::kRight + kBeside) return;
-    const double from_path = is_south ? std::fabs(x - kPath) - 26 : 1000;
+    const double from_path = is_south ? path.way_to(x, y) : 1000;
     if (from_path < 0) return;
     double nearest = 1e6;
     for (const GroveTree& tree : trees_) {
@@ -311,8 +337,7 @@ void Surroundings::grow_at(Planter& planter, double x, double y, int number, int
     }
     nearest = std::sqrt(nearest);
     if (nearest < 11) return;
-    const double patch = 0.5 + 0.5 * std::sin(x * 0.037 + 2.1 * std::sin(y * 0.021)) * std::sin(y * 0.043 + 1.3 * std::sin(x * 0.019));
-    const double wild = std::max({1 - smooth(20, 46, nearest), 0.9 * smooth(0.55, 0.85, patch), 0.8 * (1 - smooth(2, 16, from_path))});
+    const double wild = std::max({1 - smooth(20, 46, nearest), 0.9 * smooth(0.55, 0.85, patch_at(x, y)), 0.8 * (1 - smooth(2, 16, from_path))});
     if (own(3) > 0.12 + 0.88 * wild) return;
     planter.go_to(Meadow::kOnUpper, Valley::ground(x, y), is_south && from_path < 24);
     const double kind = own(4);
@@ -323,9 +348,10 @@ void Surroundings::grow_at(Planter& planter, double x, double y, int number, int
 }
 
 // As far as one can tell blades apart
-void Surroundings::add_meadow(Planter& planter, bool is_fine) const {
+void Surroundings::add_meadow(Planter& planter, const GroundForm::Land& land, bool is_fine) const {
     constexpr double kFirst = 1300, kAside = 330;
     const int throws = is_fine ? 2600 : 1100;
+    const PathEnds path(land, room_ == kBoth ? KeptFloor::kTop : kMiddleRow);
     const auto at = [](int number, int which, int series, double from, double to) { return from + chance(number, which, series) * (to - from); };
     if (seen_.left > 0) {
         // Beside one of the game's rooms, as far as the window shows it, just as thick
@@ -334,20 +360,22 @@ void Surroundings::add_meadow(Planter& planter, bool is_fine) const {
         const double top = room_ == kNorth ? KeptFloor::kTop : kMiddleRow, bottom = room_ == kNorth ? kMiddleRow : KeptFloor::kBottom + seen_.bottom;
         for (int i = 0; i < static_cast<int>(throws * (right - left) * (bottom - top) / kEach); i++) {
             const double x = at(i, 1, 252, left, right), y = at(i, 2, 252, top, bottom);
-            if (y > Valley::wall_line(x) + kTile && (y < kFirst || std::fabs(x - kMiddle) > kAside)) grow_at(planter, x, y, i, 252);
+            if (y > Valley::wall_line(x) + kTile && (y < kFirst || std::fabs(x - kMiddle) > kAside)) grow_at(planter, path, x, y, i, 252);
         }
     }
     if (room_ == kNorth) return;
-    for (int i = 0; i < throws; i++) grow_at(planter, at(i, 1, 251, kMiddle - kAside, kMiddle + kAside), at(i, 2, 251, kFirst, Valley::kWoods - 20), i, 251);
-    // They hang over both edges of the path, as they do in the room.
-    constexpr double kEdges[] = {878, 912};
+    for (int i = 0; i < throws; i++) grow_at(planter, path, at(i, 1, 251, kMiddle - kAside, kMiddle + kAside), at(i, 2, 251, kFirst, Valley::kWoods - 20), i, 251);
+    // They lean over both edges of the path, as they do in the room: thick here, and trodden down there.
+    constexpr double kApart = 0.9, kOnPath = 1.4, kReach = 5.2, kLength = Valley::kWoods - KeptFloor::kBottom;
+    constexpr int kCount = static_cast<int>(kLength / kApart);
     planter.go_to(Meadow::kOnUpper, 0, true);
-    for (const double edge : kEdges) {
-        const int count = static_cast<int>((Valley::kWoods - KeptFloor::kBottom) / 1.25);
-        for (int i = 0; i < count; i++) {
-            const auto own = [&](int which) { return chance(i, which, static_cast<int>(edge)); };
-            const double y = KeptFloor::kBottom + (Valley::kWoods - KeptFloor::kBottom) * (i + 0.8 * own(1)) / count;
-            planter.add_blade(edge + (own(2) - 0.5) * 5, y, 3 + 4.5 * own(3), (own(4) - 0.5) * 4.5, 0.65 + 0.3 * own(5));
+    for (const bool east : {false, true}) {
+        const double out = east ? 1 : -1;
+        for (int i = 0; i < kCount; i++) {
+            const auto own = [&](int which) { return chance(i, which, east ? 254 : 253); };
+            const double y = KeptFloor::kBottom + kLength * (i + 0.8 * own(1)) / kCount, x = path.at(y, east) + out * (kReach * own(2) - kOnPath), thick = smooth(0.3, 0.7, patch_at(x, y));
+            if (own(6) > 0.35 + 0.65 * thick) continue;
+            planter.add_blade(x, y, 2.4 + (2.0 + 3.6 * thick) * own(3), (own(4) - 0.5) * 4 - out * 2.6 * own(7), 0.60 + 0.35 * own(5));
         }
     }
 }

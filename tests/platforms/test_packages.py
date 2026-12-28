@@ -30,9 +30,9 @@ class Case(unittest.TestCase):
         self.enterContext(patch.object(build, 'WORK', self.folder / 'work'))
         self.asked = []
 
-    def container(self, target, out, *command):
+    def container(self, target, out, *command, options=()):
         """In the place of Docker. What a command there puts together is its words."""
-        self.asked.append((target, *command))
+        self.asked.append((target, *options, *command))
         (out / 'result').write_text(' '.join(str(word) for word in command))
 
     def mac(self, *command):
@@ -40,6 +40,8 @@ class Case(unittest.TestCase):
         self.asked.append(command)
         if command[0] == 'hdiutil':
             command[-1].touch()
+        if 'actool' in command:
+            Path(command[command.index('--output-partial-info-plist') + 1]).write_bytes(plistlib.dumps({'CFBundleIcons': {'from': 'actool'}}))
 
     def make(self, make, content=b'\x7fELF', version='3.0.0'):
         (self.folder / 'program').write_bytes(content)
@@ -52,6 +54,11 @@ class ComputerTests(Case):
             setup = self.make(build.windows, version='3.0.0-beta.2')
         self.assertEqual(setup.name, 'Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe')
         self.assertIn('-DVERSION=3.0.0-beta.2 -DNUMBERS=3.0.0.2 /source/platforms/windows/setup.nsi', setup.read_text())
+        words = (build.WORK / 'windows/setup/words.nsh').read_text(encoding='utf-8')
+        asked = set(re.findall(r'\$\((\w+)\)', (build.HERE / 'windows/setup.nsi').read_text()))
+        said = re.findall(r'^LangString (\w+) \$\{LANG_(\w+)\} "([^{}]+)"$', words, re.MULTILINE)
+        for language in re.findall('^!insertmacro MUI_LANGUAGE (.*)$', words, re.MULTILINE):  # a warning about a text that lacks would end the build
+            self.assertLessEqual(asked, {name for name, of, _ in said if of == language.upper()}, language)
         with ZipFile(setup.with_name('Dungeons-of-Infinity-and-Beyond-Windows.zip')) as archive:
             self.assertEqual(archive.namelist(), ['Dungeons of Infinity and Beyond.exe', 'LICENSE.txt', 'recomplauncher.json'])
             self.assertEqual(archive.read('LICENSE.txt').decode(), build.licenses('windows'))
@@ -63,7 +70,8 @@ class ComputerTests(Case):
             package = self.make(build.linux)
         self.assertEqual(package.name, 'Dungeons-of-Infinity-and-Beyond-Linux.AppImage')
         folder = build.WORK / 'linux/image/folder'
-        about = dict(line.split('=') for line in (folder / f'{build.PACKAGE}.desktop').read_text().splitlines()[1:])
+        about = dict(line.split('=') for line in (folder / f'{build.PACKAGE}.desktop').read_text(encoding='utf-8').splitlines()[1:])
+        self.assertEqual(about['Comment'], 'An action adventure whose dungeons are new every time')
         self.assertEqual((folder / about['Exec']).resolve().read_bytes(), b'\x7fELF')
         self.assertEqual((folder / '.DirIcon').read_bytes(), (folder / f'{about["Icon"]}.png').read_bytes())
         self.assertEqual((folder / 'LICENSE.txt').read_text(), build.licenses('linux'))
@@ -91,12 +99,34 @@ class ComputerTests(Case):
         self.assertTrue((app / 'Contents/Resources' / f'{about["CFBundleIconFile"]}.icns').is_file())
         self.assertEqual((about['CFBundleShortVersionString'], about['CFBundleVersion']), ('3.0.0', '3000099'))
         self.assertEqual(about['CFBundleIdentifier'], 'io.github.saschb2b.beyond')
+        self.assertEqual(about['CFBundleLocalizations'], build.languages())
         self.assertEqual((disk / 'Applications').readlink(), Path('/Applications'))
         self.assertEqual((disk / 'LICENSE.txt').read_text(), build.licenses('macos'))
         window = (disk / '.DS_Store').read_bytes()  # says where each of them is shown
         for file in disk.iterdir():
             if file.name != '.DS_Store':
                 self.assertIn(file.name.encode('utf-16-be'), window)
+
+    def test_the_app_for_iphones(self):
+        with patch.object(build, 'run', self.mac):
+            package = self.make(build.ios, b'\xcf\xfa\xed\xfe and more', '3.0.0-beta.4')
+        self.assertEqual(package.name, 'Dungeons-of-Infinity-and-Beyond-iOS.ipa')
+        app = f'Payload/{build.TITLE}.app/'
+        self.assertEqual(self.asked[-1], ('codesign', '--force', '--sign', '-', build.WORK / 'iphoneos' / app))
+        with ZipFile(package) as archive:
+            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'})
+            about = plistlib.loads(archive.read(app + 'Info.plist'))
+            program = archive.getinfo(app + about['CFBundleExecutable'])
+            self.assertEqual(archive.read(app + 'licenses.txt').decode(), build.licenses('ios'))
+        self.assertTrue(program.external_attr >> 16 & stat.S_IXUSR)
+        # AltStore and SideStore compare these with altstore.json, see test_site.py
+        self.assertEqual([about[name] for name in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion')],
+                         [build.PACKAGE, '3.0.0-beta.4', '3000004', build.OLDEST_IOS])
+        self.assertEqual((about['CFBundleName'], about['CFBundleDisplayName']), (build.TITLE, 'Dungeons'))  # the second one is under the icon
+        self.assertEqual([name for name in about if name.endswith('UsageDescription')], [])  # and refuse an app that asks for more than that says
+        self.assertEqual(about['CFBundleIcons'], {'from': 'actool'})
+        self.assertEqual(about['CFBundleLocalizations'], build.languages())
+        self.assertTrue(about['UIFileSharingEnabled'] and about['LSSupportsOpeningDocumentsInPlace'])  # the saves are in Files
 
     def test_a_disk_that_is_busy(self):
         """Other programs of a Mac look into every new disk, and as long as they do it cannot be finished."""
@@ -118,6 +148,95 @@ class ComputerTests(Case):
         self.assertEqual(settings['saves'], ['{data}/savedata'])
 
 
+class OnlineTests(Case):
+    """Epic's library, its terms and the five values of the game there."""
+    TERMS = {'licenses/EULA.txt', 'licenses/EOS/ThirdPartySoftwareNotice.txt'}
+
+    def setUp(self):
+        super().setUp()
+        sdk = self.folder / 'sdk'
+        for name in (*(f'Bin/{library}' for library in build.LIBRARIES.values()), 'ThirdPartyNotices/ThirdPartySoftwareNotice.txt'):
+            (sdk / name).parent.mkdir(parents=True, exist_ok=True)
+            (sdk / name).write_text('Epic: ' + name)
+        self.values = {name: 'only for the program' for name in build.VALUES}
+        self.enterContext(patch.dict(os.environ, {'BEYOND_EOS': str(sdk), **self.values}))
+
+    def build(self, target, name):
+        """With the compiler, too. In the place of its program stands what it was asked."""
+        def container(target, out, *command, options=()):
+            self.container(target, out, *command, options=options)
+            for file in (out / name, out / 'stripped'):
+                file.write_bytes(b'\x7fELF')
+
+        with patch.multiple(build, in_container=container, additions=lambda *_: None, check_needs=lambda *_: None):
+            return build.TARGETS[target]('3.0.0', out=self.folder / 'dist')
+
+    def test_linux(self):
+        self.build('linux', 'beyond')
+        folder = build.WORK / 'linux/image/folder'
+        self.assertEqual((folder / 'lib/libEOSSDK-Linux-Shipping.so').read_text(), 'Epic: Bin/libEOSSDK-Linux-Shipping.so')
+        self.assertEqual({file.relative_to(folder).as_posix() for file in folder.glob('licenses/**/*') if file.is_file()}, self.TERMS)
+        self.assertIn(' -DBEYOND_EOS=/eos ', self.asked[0][-1])
+        self.assertIn(f'{self.folder}/sdk:/eos:ro', self.asked[0])
+
+    def test_windows(self):
+        self.build('windows', 'beyond.exe')
+        with ZipFile(self.folder / 'dist/Dungeons-of-Infinity-and-Beyond-Windows.zip') as archive:
+            self.assertEqual(set(archive.namelist()), {'Dungeons of Infinity and Beyond.exe', 'EOSSDK-Win64-Shipping.dll', 'LICENSE.txt', 'recomplauncher.json', *self.TERMS})
+        self.assertIn('-DEPIC', self.asked[0][-1])
+        self.assertTrue([word for word in self.asked[-1] if re.fullmatch('-DTERMS=[0-9a-f]{16}', word)])
+        said = (build.WORK / 'windows/setup/terms.txt').read_text(encoding='utf-8-sig')
+        self.assertEqual(said.split(), (build.HERE / 'licenses/online/EULA.txt').read_text().split())
+        # Whoever updates inside of the game only gets the program, and that has a copy of everything else
+        named = re.findall('L"([^"]+)"', (build.HERE / 'windows/beside.c').read_text().partition('kFiles[] =')[2].partition(';')[0])
+        self.assertEqual({name.replace('\\\\', '/') for name in named}, {'EOSSDK-Win64-Shipping.dll', *self.TERMS})
+        copies = re.findall('^(\\d+) RCDATA "([^"]+)"', (build.HERE / 'windows/beyond.rc').read_text(), re.MULTILINE)
+        self.assertEqual([(int(number), Path(file).name) for number, file in copies], [(100 + index, name.rpartition('\\')[2]) for index, name in enumerate(named)])
+        uninstaller = (build.HERE / 'windows/setup.nsi').read_text().partition('Section Uninstall')[2]
+        for name in named:
+            self.assertIn(f'Delete "$INSTDIR\\{name}"'.replace('\\\\', '\\'), uninstaller)
+
+    def test_macos(self):
+        with patch.object(build, 'run', self.mac):
+            self.make(build.macos, MAC_PROGRAM)
+        contents = build.WORK / 'macos/disk' / f'{build.TITLE}.app/Contents'
+        library = contents / 'Frameworks/libEOSSDK-Mac-Shipping.dylib'
+        self.assertEqual(library.read_text(), 'Epic: Bin/libEOSSDK-Mac-Shipping.dylib')
+        self.assertEqual({file.relative_to(contents / 'Resources').as_posix() for file in contents.glob('Resources/licenses/**/*') if file.is_file()}, self.TERMS)
+        self.assertEqual([command[-1] for command in self.asked if command[0] == 'codesign'], [library, contents.parent])  # from the inside to the outside
+
+    def test_such_a_package_comes_under_its_own_terms(self):
+        for target in build.LIBRARIES:
+            text = build.licenses(target)
+            self.assertTrue(text.startswith('DUNGEONS OF INFINITY AND BEYOND - END USER LICENSE AGREEMENT'))
+            self.assertNotIn('GNU GENERAL PUBLIC LICENSE\n', text)
+
+    def test_nothing_says_the_five_values(self):
+        for target, name in {'linux': 'beyond', 'windows': 'beyond.exe'}.items():
+            self.build(target, name)
+        self.assertNotIn('only for the program', repr(self.asked))
+        self.assertEqual([self.asked[0][self.asked[0].index(name) - 1] for name in build.VALUES], ['-e'] * 5)
+
+    def test_without_one_of_them_everything_is_as_before(self):
+        for lacks in ('BEYOND_EOS', *build.VALUES):
+            self.asked = []
+            with self.subTest(lacks), patch.dict(os.environ, {lacks: ''}):
+                self.build('linux', 'beyond')
+                self.assertEqual([build.library(target) | build.terms(target) for target in build.TARGETS], [{}] * len(build.TARGETS))
+                self.assertIn(' -DBEYOND_EOS= ', self.asked[0][-1])
+                self.assertNotIn('-e', self.asked[0])
+                self.assertEqual(build.licenses('linux').splitlines()[0].strip(), 'GNU GENERAL PUBLIC LICENSE')
+
+    def test_the_others_have_none(self):
+        self.assertEqual({target for target in build.TARGETS if build.epic(target)}, set(build.LIBRARIES))
+
+    def test_github_gives_a_build_what_it_asks_for(self):
+        steps = (build.ROOT / '.github/workflows/ci.yml').read_text().split('- run: python platforms/build.py ')[1:]
+        given = {step.split()[0].strip('"'): re.findall(r'(EOS_\w+): \$\{\{ secrets\.(\w+) \}\}', step.partition('- uses:')[0]) for step in steps}
+        for target in ('$TARGET', 'macos'):
+            self.assertEqual(given[target], [(name, name) for name in build.VALUES])
+
+
 class AndroidTests(Case):
     NAME = build.NAME + '-Android'
 
@@ -136,6 +255,8 @@ class AndroidTests(Case):
         self.assertEqual(package.name, self.NAME + '-unsigned.apk')
         self.assertEqual(package.read_text(), 'sh /source/platforms/apk/make.sh 3.0.0-beta.2 3000002')
         self.assertEqual((self.folder / 'app/assets/licenses.txt').read_text(), build.licenses('android'))
+        listed = ET.parse(self.folder / 'app/res/xml/languages.xml').getroot()  # the manifest names this file
+        self.assertEqual([locale.get(ANDROID + 'name') for locale in listed], build.languages())
 
     def test_every_version_goes_over_the_ones_before(self):
         versions = ('3.0.0-beta.1', '3.0.0-beta.2', '3.0.0-beta.10', '3.0.0-rc.1', '3.0.0-rc.2', '3.0.0', '3.0.1-beta.1', '3.0.1', '3.1.0', '4.0.0')
@@ -215,11 +336,11 @@ class UpdateTests(Case):
     def test_the_program_finds_the_next_version_of_itself(self):
         """What engine/app/updates.cpp looks for among the files of a release, and which program in that one takes its place. If it names none,
         the file is the program or the player installs it."""
-        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "(.*)"}', (build.ROOT / 'engine/app/updates.cpp').read_text()))
+        asked = dict(re.findall(r'"(Dungeons-of-[^"]+)", "([^"]*)"', (build.ROOT / 'engine/app/updates.cpp').read_text()))
         self.assertIn('Dungeons-of-Infinity-and-Beyond-Android.apk', asked)  # sign.sh makes it
         (self.folder / 'beyond.nacp').touch()
         with patch.object(build, 'run', self.mac), patch.object(build, 'in_container', self.container):
-            for make in (build.handheld, build.linux, build.macos, build.switch, build.windows):
+            for make in (build.handheld, build.ios, build.linux, build.macos, build.switch, build.windows):
                 self.make(make)
         for name, program in asked.items():
             if not name.endswith('.apk'):
@@ -236,8 +357,8 @@ class LicenseTests(unittest.TestCase):
 
     def test_everybody_whose_work_is_in_a_package_is_named_there(self):
         fonts = re.findall(r'(?m)^Copyright \d.+', (build.ROOT / 'game/setup/LICENSE.txt').read_text())  # of the letters in game/
-        self.assertEqual(len(fonts), 2)
-        for system, more in {'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
+        self.assertEqual(len(fonts), 3)
+        for system, more in {'ios': (), 'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
                              'linux': ('Wayland', 'AppImage', 'mimalloc', 'musl', 'squashfuse', 'Zstandard', 'zlib', 'libfuse'),
                              'switch': ('libnx', 'Mesa', 'libdrm_nouveau', 'curl', 'Mbed TLS', 'zlib', 'newlib')}.items():
             with self.subTest(system):
@@ -261,11 +382,26 @@ class CompileTests(Case):
     def test_an_old_folder_gives_the_program_of_an_empty_one(self):
         scripts = build.WORK / 'linux/scripts'
         scripts.mkdir(parents=True)
-        for name in ('numbers.json', 'made.txt', 'scripts_00.cpp'):
+        for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'scripts_00.cpp'):
             (scripts / name).touch()
-        with patch.multiple(build, additions=lambda *_: None, in_container=lambda *_: None):
+        with patch.multiple(build, additions=lambda *_: None, in_container=lambda *_, **__: None):
             build.compile('linux', '3.0.0')
         self.assertEqual([file.name for file in scripts.iterdir()], ['scripts_00.cpp'])
+
+
+class WordsTests(Case):
+    def test_languages_outside_of_the_game(self):
+        about, starts = (build.words('setup')['en'][f'setup.{name}'] for name in ('about', 'starts'))
+        text = self.folder / 'game/text'
+        shutil.copytree(build.ROOT / 'game/text/en', text / 'en')
+        for language, key, english, said in (('fr', 'about', about, 'Une aventure'), ('pt-BR', 'about', about, 'Uma aventura'), ('it', 'starts', starts, 'Si parte')):
+            (text / f'{language}.po').write_text(f'msgid ""\nmsgstr "Language: {language}\\n"\n\nmsgctxt "setup.{key}"\nmsgid "{english}"\nmsgstr "{said}"\n', encoding='utf-8')
+        with patch.object(build, 'ROOT', self.folder):
+            entry, installer = build.entry_of_apps(), build.words_of_installer()
+            self.assertEqual(build.languages(), ['en', 'fr', 'it', 'pt-BR'])
+        self.assertIn(f'\nComment={about}\nComment[fr]=Une aventure\nComment[pt_BR]=Uma aventura\nExec', entry)  # nothing for a language without it
+        self.assertIn('LangString starts ${LANG_ITALIAN} "Si parte"\n', installer)
+        self.assertIn(f'LangString starts ${{LANG_FRENCH}} "{starts}"\n', installer)
 
 
 class PackTests(Case):

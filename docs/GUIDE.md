@@ -10,23 +10,25 @@ Times and costs were measured on 23 December 2026, on a PC with 16 cores.
 
 `tools/beyond.py` is the one door to all tools of the game. Without a word it lists its commands, `COMMAND --help` explains one. As the MCP server `beyond` it has `shot`, `gallery` and `world`, which answer with the picture.
 
-A wish can need several rows of this table. The skills `look`, `engine`, `parts`, `pr-description` and `review-pr` are files in `.claude/skills/`, for agents that do not load them by themselves.
+A wish can need several rows of this table. The skills `look`, `bodies`, `engine`, `parts`, `release`, `pr-description` and `review-pr` are files in `.claude/skills/`, for agents that do not load them by themselves.
 
 | The wish is about | Keys | Then |
 | --- | --- | --- |
-| Whatever one sees | Always `picture` `world` `judge` `stage`, and its topic: `materials` `light` `water` `plants` `weather` `figures` `effects` `dungeons` `ground` `floors` `village` `moments` | The section of that topic in [VIEW.md](../engine/docs/VIEW.md) |
+| Whatever one sees | Always `picture` `real` `world` `judge` `stage`, and its topic: `materials` `light` `water` `plants` `weather` `figures` `effects` `dungeons` `ground` `floors` `village` `moments` | The section of that topic in [VIEW.md](../engine/docs/VIEW.md) |
 | - hearts, messages, hints, menus, map | the same with `interface` `discovery` `decisions` | [INTERFACE.md](../engine/docs/INTERFACE.md), [MENUS.md](../engine/docs/MENUS.md) |
-| - something solid: another one, a better one, one that is there twice | the same with `bodies` `materials` | |
+| - something solid: another one, a better one, one that is there twice | the same with `bodies` `materials` | The skill `bodies` and [BODIES.md](../engine/docs/BODIES.md) |
 | - the title, the logo | the same with `title` | |
-| Rules, items, enemies, shops, saves, texts | `scripts` `discovery` `decisions` | Rules, balance and controls: ask first |
+| Rules, items, enemies, shops, saves | `scripts` `discovery` `decisions` | Rules, balance and controls: ask first |
+| A word, a sentence, another language | `words` `discovery` | [TEXT.md](../engine/docs/TEXT.md) |
 | A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
+| Two heroes on one couch | `scripts` `engine` | [PARTY.md](../engine/docs/PARTY.md) |
 | A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
 | Bringing finished work to `main` | `checks` `pull` | The skill `pr-description` |
 | The pull request of somebody else | `checks` | The skill `review-pr` |
 | Several agents at once, and the next pull request from what they have finished | `checks` `pull` | The skill `parts` |
-| A release | `release` | |
+| A release | `release` | The skill `release` |
 
 **Checkouts.** Several agents work in checkouts of their own (`git worktree add`). All of a clone share `.build/shared` of the main one: the original game, the compiler's cache, older programs to compare with, and the places for heavy work. On one PC run builds for five sixteenths of the processors at the same time, games for five eighths, and one emulator of a phone. Everybody else stands in line. A checkout has one turn at a time: its second command waits behind the first one of all others, so put scenes that belong together into one. One turn is one build with its tests, or games for a quarter of an hour. The tools do that by themselves, and a long check keeps its places for some minutes. So start nothing heavy beside them: `tools/beyond.py run COMMAND …` is for what has no command of its own, `run --build` for a long build, `run --phone` for the emulator. With `LIMIT=SECONDS` above 900 it stands in the line for what is long. What a command in a place starts runs in the same one. `FIRST=1` before a command finds some places more. It is only for what everybody waits for. Everything that a checkout makes is in its `build/`, which git ignores. `clean` says what of older work can go.
 
@@ -59,7 +61,7 @@ python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece
 ```
 
 - `shot --help` lists all commands for `--do` and all buttons for `--input` (`DOWN:BUTTON:UP`). A step may have several of them.
-- On a phone fingers press: `-- --touch 3 --fingers DOWN:X:Y:UP,…` with pixels of the window. `--input` is a controller, and that makes the buttons on the glass go away.
+- On a phone fingers press: `-- --touch 3 --fingers DOWN:X:Y:UP,…` with pixels of the window. `--input` is a controller, and that makes the buttons on the glass go away. Two sticks and a mouse: `--sticks`, `--mouse` ([SYSTEM.md](../engine/docs/SYSTEM.md)).
 - `auto …` lets somebody press the buttons himself: `auto walk 128 60`, `auto door left`, `auto fight`, `auto take oItem_Heart`, `auto play` for a whole floor with everything on it. All orders stand at the top of [NovaBot.gml](../engine/tools/stage/scripts/NovaBot.gml). What he pressed is in the log, so `--input` can play it again.
 - `call`, `let`, `set` and `get` reach every function and variable of the scripts, `set oBoss_Lanmola:ID=2 vx 0` one of several. What the stage lacks is added in `engine/tools/stage/Create_0.gml`, which is never part of a release.
 - A player has at most 16 hearts and 9999 rupees. `give` goes on beyond that without a word.
@@ -72,27 +74,30 @@ python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece
 
 ## Bodies: every solid thing of the view on one page
 
-`python3 tools/beyond.py bodies` writes `build/bodies/index.html`, and all of them on one picture, `all.png` beside it. The page opens from the disk and needs nothing else. Each body is there once, alone and in plain light: a model that turns under the mouse, all sides, its states, the game's drawing of it, the file and the function that build it, its triangles, on which floors it stands and how often, and what a machine finds wrong with it. It has the back there that the game only builds for an eye that goes around it (`engine/view/all_around.h`). The page draws itself with the functions of the game, so it is never out of date. It shows the game's drawings: it stays on this PC and goes into no pull request.
+`python3 tools/beyond.py bodies` writes `build/bodies/index.html`, and all of them on one picture, `all.png` beside it. It opens from the disk. Each body is there once, alone and in plain light: a model that turns under the mouse, all sides, its states, the game's drawing of it, the file and the function that build it, its triangles, on which floors it stands and how often, and what a machine finds wrong with it. It has the back there that the game only builds for an eye that goes around it (`engine/view/all_around.h`). The page draws itself with the functions of the game, so it is never out of date. It shows the game's drawings: it stays on this PC and goes into no pull request.
 
-Not there is what only the graphics processor paints: windows, meadows with their mushrooms, water, fire and the screens of the machines. Nor are the trees of the title and the stair between two floors, which are stages of their own.
+Not there is what only the graphics processor paints: windows, meadows with their mushrooms, water, fire and the screens of the machines. Nor are the trees of the title and the stair between two floors.
 
 ```sh
 python3 tools/beyond.py bodies throne               # the thrones in a few lines, and all their sides on build/bodies/found.png
-python3 tools/beyond.py bodies castle/              # so all of an area is on one sheet, too, for whoever cannot turn the page
+python3 tools/beyond.py bodies castle/              # all of an area on one sheet, for whoever cannot turn the page
 python3 tools/beyond.py bodies add_ring             # everything that this function has a part in
 python3 tools/beyond.py bodies throne --rooms       # also pictures of where it stands, with light: the original, today, the smallest quality
 python3 tools/beyond.py bodies weathercock --films  # and two seconds of it as it moves there
 python3 tools/beyond.py bodies --base origin/main   # what looks different from there, before and after: build/bodies/changed.html
+python3 tools/beyond.py bodies --leaning            # what does not stand upright, the worst first, with pictures from the side
 ```
 
-- **Look there before you build something.** `all.png` shows at a glance what there is. `Parts` on the page has every function that builds, what its comment says, and all bodies that it has a part in. A part that exists is used and not made a second time. `Much like another one` there lists the functions that somebody has copied, `The same words in several files` the small helpers that are there again, `Two for the same drawing` those that build what the game draws with the same lines.
-- **Beside the original.** `Original and today` at the top of the page puts what the game draws beside what stands there now, for all bodies of which somebody has taken pictures with `--rooms`. `Best and smallest quality` does the same with these two.
+- **Look there before you build something.** `all.png` shows at a glance what there is. `Parts` on the page has every function that builds, what its comment says, and all bodies that it has a part in. A part that exists is not made a second time. `Much like another one` there lists the functions that somebody has copied, `The same words in several files` the small helpers that are there again, `Two for the same drawing` those that build what the game draws with the same lines.
+- **Beside the original.** `Original and today` at the top of the page puts what the game draws beside what stands there now, if somebody has taken pictures with `--rooms`.
+- **From all sides.** At first it stands there `In its order`, as the game draws it for its own camera. Once you turn it, all of it is there, as for an eye that goes around. `From the side` at the top shows whether each stands upright.
 - **What a change reaches** is the same list: whoever changes a part looks at all of its bodies, with `--base`.
 - **A new body** is on the page by itself if one of the view's tables has it (`pieces.h`, `forms.h`, `village_models.h` …). What has no table gets a few lines in `engine/catalogue/`. It needs a name in `engine/catalogue/names.cpp`: where one meets it and what it is, like `castle/blue-throne`. A name never changes, because notes and pull requests use it.
-- **Notes of your own** stand beside a body if they are in `build/bodies-notes/notes.json`: `{"castle/door": {"today": "good", "around": "weak", "notes": ["it has no back"]}}`. `today` is what one sees in the game, `around` how it looks from all sides, each `good`, `weak` or `wrong`. The page can put the weakest first.
-- **The small test `catalogue_bodies`** goes through all of them. It fails if one has no name, hovers over its ground, reaches out over its drawing, has a pattern drawn out to stripes, has more faces than one can see, or if one sees into it, in the game or from any other side. What was so before is in `engine/tests/known_bodies.h`, which only gets shorter: `beyond.py bodies --mended` takes off what you have repaired. If a merge meets a conflict there, take either file and call it again. `build/test_catalogue_bodies tell throne` prints the numbers.
+- **Notes of your own** stand beside a body if they are in `build/bodies-notes/notes.json`: `{"castle/door": {"today": "good", "around": "weak", "notes": ["it has no back"]}}`. `today` is what one sees in the game, `around` how it looks from all sides, each `good`, `weak` or `wrong`.
+- **How clean its form is:** `Mesh` below the model shows every edge and each fault in its colour, `Far level` what Low and Medium have. Beside it are the numbers with their limits ([BODIES.md](../engine/docs/BODIES.md)). `Most to spare first` says where work helps most. Who builds one takes the skill `bodies`.
+- **Two small tests** go through all of them. `catalogue_bodies` fails if one has no name, hovers over its ground, reaches out over its drawing, has a pattern drawn out to stripes, or if one sees into it from any side. `catalogue_meshes` fails if its form gets a fault that it had not. What was so before is in `engine/tests/known_bodies.h` and `known_meshes.h`, which only get shorter: `beyond.py bodies --mended` takes off what you have repaired. If a merge meets a conflict there, take either file and call it again. `build/test_catalogue_meshes tell throne` prints the numbers.
 
-The first time it builds a program of its own, and the page is there. Then it goes through every room of four adventures, one of them at Christmas, and adds where each body stands: half an hour on a busy PC. After that a change takes a minute, and without one a question takes seconds. `--count` goes through them again, if other things stand there than before.
+The first time it builds a program of its own. Where each body stands it reads from all rooms of four adventures, half an hour once for all checkouts. After that a change takes a minute, and without one a question takes seconds. `--count` reads them again.
 
 ## Places: which floor and room has what
 
@@ -144,6 +149,16 @@ One picture shows 256x224 pixels of the game. Most rooms have 256x256, some are 
 
 `same` proves that a change of the drawing leaves the game alone, `tour` goes through all pages.
 
+## Words: whatever a player reads, in every language
+
+Everything that a player reads stands in `game/text`, English in `en/`, each other language in one file. [TEXT.md](../engine/docs/TEXT.md) says how it works, [TRANSLATING.md](TRANSLATING.md) what translators need.
+
+- **A new text** gets a key, a note and its English in `game/text/en`. The note says where one reads it, who says it and how much room there is. The script says `Say("play.curse.buy", {count: left})`, the program `texts.say(text::start_ready)`. The build stops if key or values do not fit.
+- **Another English** is changed there and nowhere else. `python3 tools/beyond.py text` lists what other languages lack or have from before. `text keep KEY` if the translations are still right, `text drop KEY` if the meaning has turned.
+- Whole sentences, never pieces that are put together. Room for words twice as long. No words in pictures.
+- What the game compares, saves, sends or writes into its log has a name of its own, which nobody reads.
+- `python3 tools/beyond.py tour --language xx` goes through all pages in a made-up language with long words and finds what is cut off or stands in no file. `shot NAME --language fr` shows a scene in French.
+
 ## Engine: how it is changed
 
 The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. They hold for the history, too: old states of `platforms/` have pieces of gmRunner in them, and so has what builds of the old patch have left in `.build/`.
@@ -178,7 +193,7 @@ The rules of the clean room are in [AGENTS.md](../AGENTS.md) and come first. The
 
 ## Mistakes: finding what is wrong
 
-1. **Repeat it.** The same seed, the same commands and the same buttons give the same game, also with `--quality` 0. So a report becomes one line of `shot`. Keep that line for the pull request.
+1. **Repeat it.** The same seed, the same commands and the same buttons give the same game in one view. The flat view and the HD-2D view only agree from a room on (`--at`), not from the title, where the fades of the HD-2D view take longer. So a report becomes one line of `shot`. Keep that line for the pull request.
 2. **Look for the first wrong step**, not for the last: `--do "STEP state"` says what the game thinks, `log.txt` has the script errors with their chain of calls.
 3. **Whose is it?** With `--quality 0` it is not the view. With `--before` it is not this change. With `--with=--interpret` in `engine/tools/check.py` it is not the compiler.
 4. **What only happens in motion**, a jump, a flicker, something that comes too late, is found by `film`, which names the steps.
@@ -252,8 +267,8 @@ Keep these unless the requested change revises them. Look and size of pages: key
 - **One Options screen** for main and pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
 - **A new adventure** begins with one press, the very first one with the first touch on the title. The page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest.
 - **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
-- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost.
-- **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, but nothing that helps. Options: square pixels, whole steps.
+- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost. What ends it without asking takes nothing away: *Continue* then leads [to the beginning of the floor](../engine/docs/MENUS.md#saved-at-the-stairs).
+- **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, nothing that helps. Options: square pixels, whole steps, [behind Link](../engine/docs/VIEW.md#an-eye-behind-the-player).
 - **In every window** what a player looks at in a fight stands at the picture, never in the corners ([INTERFACE.md](../engine/docs/INTERFACE.md#in-every-window)).
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside or below the picture where they fit. Elsewhere the status button lets them come in over it, and they start closed.
@@ -265,9 +280,9 @@ Keep these unless the requested change revises them. Look and size of pages: key
 
 Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip 2 with 1920x1080 are the devices for reference, weaker ones with 640x480 the measure for cost.
 
-- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py android|handheld|linux|switch|web|windows --version X.Y.Z` makes these packages in Docker, on a Mac also `macos`. CI makes all of them for every change of the engine, the game or the packages, and starts each one on its system, but the one for the Switch. They are what a release has.
+- [engine/docs/PLATFORMS.md](../engine/docs/PLATFORMS.md) says what a player opens on each system with the new engine, and `python3 platforms/build.py android|handheld|linux|switch|web|windows --version X.Y.Z` makes these packages in Docker, on a Mac also `macos` and `ios`. CI makes all of them for every change of the engine, the game or the packages, and starts each one on its system, but the one for the Switch. They are what a release has.
 - `python3 platforms/serve.py` brings the page for the browser to this PC and to phones in the same network.
-- `tests/platforms/` tests what decides in the packages. The scripts beside the tests are started by hand and leave pictures to look at. `start.py` plays the package of the system in front of you, says in which function it is if it hangs, and lets it bring itself up to date, `android.sh`, `browser.mjs`, `handheld.sh`, `switch.sh` and `windows.sh` one in an emulator, Chrome, an emulated ARM processor, another emulator and Wine. There `setup.sh` also installs, replaces and uninstalls it. `android_update.sh` and `browser_update.mjs` go from one version to the next with the saves of a player, as that player does, and look whether the adventure goes on. `sign.py` signs apps for them, `original.sh` gets the original for one in Chrome. `hard_end.py` ends the game while it saves, as a device does that is switched off. Run the one for your platform when you change how something is installed, updated or saved.
+- `tests/platforms/` tests what decides in the packages. The scripts beside the tests are started by hand and leave pictures to look at. `start.py` plays the package of the system in front of you, says in which function it is if it hangs, and lets it bring itself up to date, from a stand-in for GitHub or with `--online` from GitHub itself, `android.sh`, `browser.mjs`, `handheld.sh`, `switch.sh` and `windows.sh` one in an emulator, Chrome, an emulated ARM processor, another emulator and Wine. There `setup.sh` also installs, replaces and uninstalls it. `android_update.sh` and `browser_update.mjs` go from one version to the next with the saves of a player, as that player does, and look whether the adventure goes on. `android_hdr.sh` gives the emulated phone [a display with HDR](../engine/docs/HDR.md#phones-and-tablets). `sign.py` signs apps for them, `original.sh` gets the original for one in Chrome. `hard_end.py` ends the game while it saves, as a device does that is switched off. `simulator.py` needs a Mac and plays the app for iPhone and iPad in its Simulator. Run the one for your platform when you change how something is installed, updated or saved.
 - [docs/PLATFORMS.md](PLATFORMS.md) is the page for players: which file, the first start, updates and saves on each system.
 - **Screens to look at** when something is about sizes and edges:
 
@@ -288,7 +303,7 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 ## Release: what players get
 
-A release is made only when the owner has approved it. Its tag starts it, step by step in [TESTING.md](TESTING.md#release-procedure). What is merged into `main` reaches nobody before that, not even the home page.
+A release is made only when the owner has approved it. The skill `release` leads through it, `release --help` lists its steps, and [TESTING.md](TESTING.md#release-procedure) has their reasons. What is merged into `main` reaches nobody before that, not even the home page.
 
 **On the way to 3.0** there are regular [pre-releases](TESTING.md#pre-releases), `v3.0.0-beta.1` and so on. The owner has approved all of them. `v3.0.0` itself waits for their word.
 

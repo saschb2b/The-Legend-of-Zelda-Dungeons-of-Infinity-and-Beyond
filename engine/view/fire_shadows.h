@@ -12,6 +12,7 @@
 #include "draw/graphics.h"
 #include "view/fire_shade.h"
 #include "view/lamps.h"
+#include "view/light_shares.h"
 #include "view/look.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
@@ -33,18 +34,22 @@ public:
     int canvas() const { return canvas_; }
     static constexpr int kCoarse = 2;  // pixels of the room for one of it
     // The others lay the strongest ones onto the canvas that is set, as what takes some of all light there.
-    void lay(bool upper) const;
+    void lay(const Frame& frame, bool upper);
     // The same at one place. What the thing with this number (of the frame's stands) throws does not count, for it asks for itself.
     ShadeOfLamps at(double x, double y, bool lower, int without = -1) const;
     // What all of them take of the light of a lamp on a floor (ThrownShadow::takes).
     float taken(int lamp, Lamps::Floors floors) const { return (floors == Lamps::kUpper ? 0 : taken_[0][lamp]) + (floors == Lamps::kLower ? 0 : taken_[1][lamp]); }
-    // How much of all light at a place each lamp gives, as the shaders have it (light_up in shaders.h). In a room that has so much light from everywhere and from above, and in one of
-    // the game.
+    // How much of all light at a place each lamp gives, as the shaders have it (light_up in shaders.h), and how much that is. In a room that has so much light from everywhere and from
+    // above, and in one of the game. That of its windows counts as well where it lies, but that is only known for each pixel.
     struct Around {
         float everywhere = 0, main = 0, open = 1;     // brightness, and how much of the game's own light there is
         float from_fires = 0, main_from_fires = 0;    // Lighting::Room
+        SunOnFloor sun;                               // and the light of its windows on this floor
     };
-    static void find_shares(const Lamps& lamps, const Around& room, float x, float y, float floor, float (&shares)[Lamps::kMost]);
+    struct There {
+        float light = 0, by_fires = 1;                // how much light there is, and SunOnFloor::by_fires
+    };
+    static There find_shares(const Lamps& lamps, const Around& room, float x, float y, float floor, float (&shares)[Lamps::kMost]);
     static void find_shares(const Lighting& lighting, float x, float y, float floor, float (&shares)[Lamps::kMost]);
     // And how dark it looks where such a part of all light is missing: more than that if it is little, or it would be lost in the pattern of a floor (seen_light).
     // In a lit room it leaves nearly half of that.
@@ -55,11 +60,23 @@ public:
     struct Taken {
         float begins = 0, ends = 0;  // beside its owner, and at its end
         float bends = 0;             // half way it is a quarter of this above the middle of these two
+        float light = 0;             // so much light there is without the windows,
+        float by_fires[2] = {1, 1};  // and SunOnFloor::by_fires at both ends
+        bool is_seen() const;
     };
+    // What of that one sees where the day comes in: from here on there is a shadow, and here all of it (light_shares.h)
+    struct Limits {
+        float from, all;
+    };
+    static Limits limits();
+    static float seen_of(float taken, float by_fires);
     static constexpr float kMostTaken = 0.75f;  // so it is never black there
+    static constexpr float kOfRed = 0.80f;      // The canvas has it in red, of which the shaders take that much.
     // `lit` says how much of the light of that lamp gets past what stands still, where its owner stands, half way and at its end.
     static void find_lit(const HeightMap& heights, const ThrownShadow& shadow, const LitBody& body, const Lamp& lamp, float (&lit)[3]);
-    static Taken find_taken(const Lamps& lamps, const Around& room, const LitBody& body, const ThrownShadow& shadow, int lamp, float share, float counts, const float (&lit)[3]);
+    // Around the light of a window a shadow may be gone long before the light of its lamp ends. Three places say too little about such a way, so there it ends where it is gone.
+    static void end_by_day(const Lamps& lamps, const Around& room, const LitBody& body, int lamp, ThrownShadow& shadow);
+    static Taken find_taken(const Lamps& lamps, const Around& room, const LitBody& body, const ThrownShadow& shadow, int lamp, float share, const There& here, float counts, const float (&lit)[3]);
 
 private:
     static constexpr int kPictures = 4, kColumns = 48, kRows = 32;  // of the outlines of figures
@@ -67,21 +84,24 @@ private:
     struct Cast {
         ThrownShadow shadow;
         int lamp = 0;                     // the number of the first in the picture
+        int room = -1;                    // where it lies
         uint32_t begins = 0, ends = 0;    // the colours of its corners beside that body and at its end: the channel of that lamp, or how much it takes there
     };
 
     void find(const Frame& frame);
+    static void leave_by_day(const Frame& frame, const Lighting::Room& room, const LitBody& body, Cast (&casts)[Lamps::kMost], bool (&falls)[Lamps::kMost]);
     void take_of_all(const Lamps& lamps, const Around& room, const LitBody& body, Cast (&casts)[Lamps::kMost], bool (&falls)[Lamps::kMost]) const;
-    float find_climb(const ThrownShadow& shadow, const LitBody& body) const;
+    void find_climb(ThrownShadow& shadow, const LitBody& body) const;
     void find_bodies(const Frame& frame);
     void add_figure(const Stand& stand, LitBody& body);
     void join_boxes();
     void draw_outlines(const Frame& frame);
-    void draw_all(const std::vector<Cast>& casts) const;
+    void draw_all(const Cast* casts, size_t many) const;
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
+    Size size_;  // of one picture
     int canvas_ = 0, outlines_ = 0;
     Size part_;                           // of the room, that each picture shows
     bool is_clear_ = false;

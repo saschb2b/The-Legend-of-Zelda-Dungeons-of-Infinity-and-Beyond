@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/crystal_switch.h"
 #include "view/effects.h"
 #include "view/read.h"
 
@@ -56,7 +57,13 @@ bool Effects::watch_item(Sight& sight) {
     }
     sight.middle = middle;
     sight.colour = colour;
-    if (now(sight, kEvery, sight.id * 53 % kEvery)) add_glint(part_of(sight, -0.35f, -0.45f), 3.6f, 18, paled(colour));
+    if (now(sight, kEvery, sight.id * 53 % kEvery)) {
+        // It is as flat as its picture, and mirrors a lamp where something round would.
+        constexpr float kRound = 5, kWide = 1.4f, kMost = 0.5f;
+        const Mirrored light = mirrored_in(middle, kRound);
+        const auto inside = [&](float way) { return std::clamp(way * kWide, -kMost, kMost); };
+        add_glint(before(sight, part_of(sight, inside(light.way.across), inside(light.way.down))), 3.6f, 18, light.is_lamp ? light.colour : paled(colour));
+    }
     if (shine.glow > 0) {
         Particle behind = middle;
         behind.depth.row = kBehind;
@@ -89,10 +96,11 @@ void Effects::add_mote(Particle mote, const Colour& colour) {
 }
 
 // Only who stands beside it can have taken it. Others fall into a hole, or their time is over.
-void Effects::leave_item(Sight& sight) {
+void Effects::leave_item(const Trace& sight) {
     constexpr double kNear = 26;
     const Colour& colour = sight.colour;
-    if (colour.red <= 0 || std::hypot(sight.x - player_.x, sight.row - player_.row) > kNear) return;
+    const auto is_there = [&](const Player& player) { return player.sight.id != 0 && std::hypot(sight.x - player.sight.x, sight.row - player.sight.row) <= kNear; };
+    if (colour.red <= 0 || std::none_of(players_.begin(), players_.end(), is_there)) return;
     Particle middle = sight.middle;
     middle.depth.row = 8;  // in front of him
     add_flash(middle, 14, 14, colour, 0.42f);
@@ -124,15 +132,38 @@ bool Effects::watch_warp(Sight& sight) {
     return true;
 }
 
+// The half that waits for its other one hovers there, and flashes all the time.
+bool Effects::watch_kinstone(Sight& sight) {
+    constexpr double kAside = -4, kOver = -6, kReach = 10;  // of its middle, in the flat picture
+    Polished half;
+    half.x = read(sight, known_.half_x, sight.instance->x) + kAside;
+    half.y = read(sight, known_.half_y, sight.instance->y) + kOver;
+    half.middle = before(sight, on(sight, half.x, half.y));
+    half.reach = kReach;
+    half.round = 5.5f;
+    half.every = 12;
+    polished_.push_back(half);
+    return watch_item(sight);
+}
+
 // The ball on its stand throws light into the room when somebody hits it.
 bool Effects::watch_switch(Sight& sight) {
     constexpr Colour kRed{1.25f, 0.45f, 0.42f}, kBlue{0.50f, 0.62f, 1.30f};
+    Polished ball;
+    ball.middle = before(sight, at(sight, pixel_of(*sight.instance, -1, 0).x + kSwitchX, sight.foot + kSwitchY, kSwitchBallHigh));
+    ball.x = sight.instance->x;
+    ball.y = sight.instance->y - 11;
+    ball.reach = 8;
+    ball.round = static_cast<float>(kSwitchBall);
+    ball.every = 24;
+    polished_.push_back(ball);
     if (sight.age == 0 || std::floor(sight.picture) == std::floor(sight.last_picture)) return true;
     const Colour& colour = sight.picture < 1 ? kRed : kBlue;
     const Particle middle = part_of(sight, 0, -0.3f);
     add_flash(middle, 24, 20, colour, 0.55f);
     add_ring(at(sight, sight.instance->x, sight.foot, 1), 26, 24, colour, 0.5f);
-    add_glint(middle, 8, 18, paled(colour));
+    const Mirrored light = mirrored_in(ball.middle, ball.round);
+    add_glint(on_round(ball.middle, ball.round, light.way), ball.round, 18, light.colour);
     add_sparks(middle, 9, 1.5f, paled(colour));
     return true;
 }
@@ -147,7 +178,7 @@ bool Effects::watch_great_fairy(Sight& sight) {
     Particle middle = part_of(sight, 0, -0.2f);
     middle.depth.row = kBehind;
     show_light(middle, is_queen ? 38 : 26, colour, 0.08f * there);
-    if (is_queen) show_pool(middle, 44, colour, 0.08f * there);  // the other one hovers over water, which mirrors her light by itself
+    if (is_queen) show_pool(middle, 44, colour, 0.08f * there);  // The other one hovers over water, and the lamp there is hers (Staging::float_over_pool).
     if (chance() > there || !now(sight, is_queen ? 3 : 4)) return true;
     Particle mote = part_of(sight, around(0, 1.3f), around(-0.3f, 0.8f));
     mote.up = is_queen ? between(0.05f, 0.35f) : -between(0.08f, 0.22f);

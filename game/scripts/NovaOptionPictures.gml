@@ -2,12 +2,12 @@
 // game itself. In the first menu a small room on a table shows them, and the others have a stage with things from the game.
 
 function NovaOptions_DrawPicture(state, row, x, y, width, height) {
-    var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "crt", "square_pixels", "integer_scale"], row);
+    var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
     else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
-    else if (shown || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
+    else if ((shown && (row != "camera" || global.NovaCamera == 0)) || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
 }
 
@@ -304,7 +304,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaOptions_DrawThing(sItem_Hookshot, 0, px, py, 2.2);
             if (value) {
                 NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
-                NovaUI_Text(px, y + 10, "You got the {Hookshot}!", 0.8, NovaCream, 0.5);
+                NovaUI_Text(px, y + 10, Say("options.item_messages.sample"), 0.8, NovaCream, 0.5);
             }
             break;
         case "skip_title":
@@ -332,6 +332,19 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6);
             NovaPadGlass_DrawWish(row, px, py - 34);
             break;
+        case "camera": NovaOptions_DrawHero(global.LinkCharacterIndex, NovaPose.Up, px, py + 5, 3); break;
+        case "look_speed":
+            // He is seen from all sides, as quickly as the eye goes around him.
+            NovaOptions_DrawHero(global.LinkCharacterIndex, floor(current_time * power(2, (value - 5) / 3) / 420) mod 4, px, py + 3, 2.6);
+            break;
+        case "look_invert":
+            NovaOptions_DrawHero(global.LinkCharacterIndex, NovaPose.Up, px, py + 3, 2.6);
+            for (var side = -1; side <= 1; side += 2) {
+                var lift = 4 * sin(current_time / 420) * (value ? -1 : 1);
+                NovaUI_Glyph({__type: "gamepad axis", __value: gp_axisrv, __axis_negative: side < 0}, px + side * 44 - 12, py - 42 + (side < 0 ? lift : -lift), 24);
+            }
+            break;
+        case "touch_layout": NovaPadGlass_Draw(undefined, undefined, px, py - 36, 112, 66); break; // where each lies now
         case "gamepad": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
@@ -356,7 +369,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
 
 // What the four buttons do now
 function NovaOptions_DrawLetters(px, py) {
-    static words = ["Sword", "Act", "Item", "Map"];
+    var words = SayAll("options.button_layout.does");
     for (var i = 0; i < 4; i++) {
         var place = NovaPad_Place(gp_face1 + i);
         var button_x = px + NovaPad_PlaceX(place) * 32;

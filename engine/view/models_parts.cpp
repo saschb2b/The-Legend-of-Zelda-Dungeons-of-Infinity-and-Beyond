@@ -8,6 +8,8 @@
 #include "view/all_around.h"
 #include "view/models_backs.h"
 #include "view/paint_box.h"
+#include "view/props.h"
+#include "view/solids.h"
 #include "view/sculpted.h"
 
 namespace beyond {
@@ -99,11 +101,26 @@ void add_level_turned(Modeller& to, const Vector& from, bool is_east, const std:
 
 void add_throne(Modeller& to, const ThroneTones& tones, void (*add_back)(Modeller&, const ThroneTones&)) {
     // What it stands on, and the box of the seat
-    to.plate(softened({{3, 9}, {29, 9}, {30.4, 25}, {25, 31.8}, {7, 31.8}, {1.6, 25}}), {16, 20}, 0, 3, 0.8, tones.dark);
-    to.plate(softened({{4.4, 9}, {27.6, 9}, {28.6, 25}, {24, 31}, {8, 31}, {3.4, 25}}), {16, 20}, 2.8, 5.4, 0.8, tones.olive);
-    Modeller back = as_statue(to, kPanelStands, kPanelHigh);
-    add_back(back, tones);
-    if (AllAround::is_on()) to.block({4.6, 11.4, 5}, {27.4, 17.6, 12.8}, 0.8, tones.olive);
+    // Seat the crown behind the upper course. The edge under it cannot cut through the shell.
+    const double rear = AllAround::is_on() ? 9 : 15.6;
+    to.grounded().plate(softened({{3, rear}, {29, rear}, {30.4, 25}, {25, 31.8}, {7, 31.8}, {1.6, 25}}), {16, 20}, 0, 3, 0.8, tones.dark);
+    to.plate(softened({{4.4, rear}, {27.6, rear}, {28.6, 25}, {24, 31}, {8, 31}, {3.4, 25}}), {16, 20}, 2.8, 5.4, 0.8, tones.olive);
+    // Keep the five points and the carved shell at the height of the old back when walking around the chair.
+    // From above, each row of the relief stands a front row high. Its depth runs along the line of sight.
+    constexpr double kCrown = 28.05, kDepth = 0.37;
+    Modeller back = AllAround::is_on() ? to.upright({0, kPanelStands, kPanelHigh})
+                                       : to.laid({0, 12.5, kCrown}, {0, 0, -kPropRise}, Modeller::kViewer * kDepth).lit_as(as_drawn(to));
+    if (AllAround::is_on()) to.grounded().block({4.6, 11.4, 5}, {27.4, 17.6, 12.8}, 0.8, tones.olive);
+    // The upright relief is thinner than a cell of the floor shadow map. At that resolution
+    // it casts a solid strip over its own face. Let the body of the chair cast the shadow.
+    ThroneTones carving = tones;
+    if (!AllAround::is_on()) {
+        for (Paint* tone : {&carving.pale, &carving.gold, &carving.olive, &carving.dark, &carving.cloth, &carving.fold, &carving.deep}) {
+            if (to.is_fine()) tone->flags |= kLies;
+            tone->foot = 1;
+        }
+    }
+    add_back(back, carving);
     const auto seat = [](double in) {
         return Outline{{10 + in, 17.4 + in}, {22 - in, 17.4 + in}, {25 - in, 20.4 + in * 0.7}, {25 - in, 27 - in * 0.8}, {21.4 - in * 0.8, 30.8 - in}, {10.6 + in * 0.8, 30.8 - in}, {7 + in, 27 - in * 0.8}, {7 + in, 20.4 + in * 0.7}};
     };
@@ -128,39 +145,241 @@ void add_throne(Modeller& to, const ThroneTones& tones, void (*add_back)(Modelle
     }
 }
 
-void add_basin(Modeller& to) {
-    // The bowl is lighter than its plate, and its hollow is dark.
-    add_basin(to, {{1, 4, Matter::kStone, 1, 0.8}, {1, 2, Matter::kStone, 0.8}, {1, 30, Matter::kStone, 0.8}, {14, 1, Matter::kSteel, 0.92}, {12, 2, Matter::kSteel},
-                   {12, 5, Matter::kIron, 1, 0.9}, {13, 13, Matter::kMarble, 0.5}, {7, 19, Matter::kGold}, {6, 19, Matter::kCrystal}, {7, 20, Matter::kCrystal}});
+namespace {
+
+BasinTones stone_basin(Matter::Kind setting) {
+    return {{1, 4, Matter::kStone, 1, 0.8}, {1, 2, Matter::kStone, 0.8}, {1, 30, Matter::kStone, 0.8}, {14, 1, Matter::kSteel, 0.92}, {12, 2, Matter::kSteel},
+            {12, 5, Matter::kIron, 1, 0.9}, {13, 13, Matter::kMarble, 0.5}, {7, 19, setting}, {6, 19, Matter::kCrystal}, {7, 20, Matter::kCrystal}};
 }
-void add_basin(Modeller& to, const BasinTones& tones) {
+
+// Only the slab, the outside wall and the projecting horns need their reverse sides. The gems sit against the wall.
+void basin(Modeller& to, const BasinTones& tones, bool temple = false) {
+    Modeller closed = to.grounded();
+    Modeller& outside = temple ? closed : to;
     const Paint &rim = tones.rim, &hollow = tones.hollow, &dark = tones.depth;
     Paint groove = hollow;
     groove.light *= 0.42;
     constexpr double kMiddle = 16, kDown = 16.8;
-    to.block({0.5, 5.2, 0}, {31.5, 32, 2}, 0.7, tones.plate);
+    outside.block({0.5, 5.2, 0}, {31.5, 32, 2}, 0.7, tones.plate);
     to.block({2.2, 7, 1.8}, {29.8, 30.4, 2.8}, 0.5, tones.plate);
     to.cord(rounded(1.1, 5.9, 30.9, 31.3, 0.8), 1.9, 0.5, tones.edge);
     for (const double x : {2.0, 30.0}) to.block({x - 1.6, 29.2, 1.6}, {x + 1.6, 31.9, 2.8}, 0.4, tones.corner);
     // A place on it: so far around from its front, so far out, and so high
     const auto at = [](double turn, double far, double z) { return Vector{kMiddle + std::sin(turn) * far, kDown + std::cos(turn) * far, z}; };
     // Behind its neck two horns point to the corners of the plate.
-    for (const double turn : {-2.3, 2.3}) to.rod({{at(turn, 8.6, 13.4), 1.5}, {at(turn, 12, 14.2), 1.3}, {at(turn, 14.8, 15.2), 0.55}}, rim);
+    for (const double turn : {-2.3, 2.3}) outside.rod({{at(turn, temple ? 10.1 : 8.6, 13.4), 1.5}, {at(turn, 12, 14.2), 1.3}, {at(turn, 14.8, 15.2), 0.55}}, rim);
     // Its throat gets narrower, with a step, and is black at its end.
-    to.turned(kMiddle, kDown, {{8.4, 14.6}, {8, 12}, {6.8, 8}}, hollow);
+    Modeller inset = to.mounted();
+    Modeller& inside = temple ? inset : to;
+    const bool far = temple && !to.is_fine();
+    if (far) inside.turned(kMiddle, kDown, {{8.4, 14.6}, {6.8, 8}}, hollow);
+    else inside.turned(kMiddle, kDown, {{8.4, 14.6}, {8, 12}, {6.8, 8}}, hollow);
     to.turned(kMiddle, kDown, {{6.8, 8}, {6.2, 7.2}, {5.8, 7.4}}, groove);
     to.turned(kMiddle, kDown, {{5.8, 7.4}, {5.4, 7.6}, {4.9, 7.2}}, hollow);
     to.turned(kMiddle, kDown, {{4.9, 7.2}, {4.7, 5}, {0.01, 4.8}}, dark);
     // The belly, with a band around it, and the neck above that in its shade
-    to.turned(kMiddle, kDown, {{8, 2.4}, {10.6, 2.8}, {12.8, 4}, {13.2, 6}, {13, 8.2}}, tones.bowl);
-    to.turned(kMiddle, kDown, {{13, 8}, {11.8, 9.4}, {10.8, 11.2}, {10.4, 13}}, groove);
-    to.turned(kMiddle, kDown, {{12.9, 4.6}, {13.9, 5.2}, {14.3, 6.6}, {14, 7.9}, {13.2, 8.7}, {12.2, 8.9}}, rim);
-    for (const double turn : {-1.2, 1.2}) to.rod({{at(turn, 13.4, 8), 1}, {at(turn, 11.9, 11), 1.2}, {at(turn, 10.2, 13.8), 1.3}}, rim);
-    to.turned(kMiddle, kDown, {{9.6, 12.3}, {10.8, 13}, {11.1, 14.2}, {10.5, 15.3}, {9.4, 15.7}, {8.4, 15.2}, {8.2, 14.4}}, rim);
+    // Where the band covers the belly, end the two walls on the band instead of running them through it.
+    if (far) {
+        outside.turned(kMiddle, kDown, {{10.6, 2.8}, {12.9, 4.6}}, tones.bowl);
+        outside.turned(kMiddle, kDown, {{12.2, 8.9}, {10.4, 12.77}}, groove);
+    } else if (temple) {
+        outside.turned(kMiddle, kDown, {{10.6, 2.8}, {12.8, 4}, {12.9, 4.6}}, tones.bowl);
+        outside.turned(kMiddle, kDown, {{12.2, 8.9}, {11.8, 9.4}, {10.8, 11.2}, {10.4, 12.77}}, groove);
+    } else {
+        to.turned(kMiddle, kDown, {{8, 2.4}, {10.6, 2.8}, {12.8, 4}, {13.2, 6}, {13, 8.2}}, tones.bowl);
+        to.turned(kMiddle, kDown, {{13, 8}, {11.8, 9.4}, {10.8, 11.2}, {10.4, 13}}, groove);
+    }
+    if (far) outside.turned(kMiddle, kDown, {{12.9, 4.6}, {14.3, 6.6}, {13.6, 8.25}, {12.2, 8.9}}, rim);
+    else outside.turned(kMiddle, kDown, {{12.9, 4.6}, {13.9, 5.2}, {14.3, 6.6}, {14, 7.9}, {13.2, 8.7}, {12.2, 8.9}}, rim);
+    Modeller sunk = outside.mounted();
+    Modeller& rib = temple ? sunk : to;
+    for (const double turn : {-1.2, 1.2}) rib.rod({{at(turn, 13.4, 8), 1}, {at(turn, 11.9, 11), 1.2}, {at(turn, 10.2, 13.8), 1.3}}, rim);
+    if (temple) outside.turned(kMiddle, kDown, {{10.4, 12.77}, {11.1, 14.2}, {10.5, 15.3}, {9.4, 15.7}, {8.4, 15.2}, {8.4, 14.6}}, rim);
+    else to.turned(kMiddle, kDown, {{9.6, 12.3}, {10.8, 13}, {11.1, 14.2}, {10.5, 15.3}, {9.4, 15.7}, {8.4, 15.2}, {8.2, 14.4}}, rim);
     for (const double turn : {-0.84, 0.84, 0.0}) {
-        to.ball(at(turn, 11.7, 9.8), {2.5, 1.8, 1.8}, tones.setting);
+        if (far) to.ball(at(turn, 12.35, 9.8), {2.5, 1.2, 1.8}, tones.setting);
+        else to.ball(at(turn, 11.7, 9.8), {2.5, 1.8, 1.8}, tones.setting);
         to.ball(at(turn, 12.4, 10.2), {1.9, 1.5, 1.5}, tones.gem);
-        to.ball(at(turn, 13.2, 10.8), {1, 0.8, 0.7}, tones.gleam);
+        if (far) to.ball(at(turn, 13.2, 10.8), {0.95, 0.8, 0.65}, tones.gleam);
+        else to.ball(at(turn, 13.2, 10.8), {1, 0.8, 0.7}, tones.gleam);
+    }
+}
+
+}  // namespace
+
+void add_basin(Modeller& to) { basin(to, stone_basin(Matter::kGold)); }
+void add_basin(Modeller& to, const BasinTones& tones) { basin(to, tones); }
+void add_temple_basin(Modeller& to) { basin(to, stone_basin(Matter::kSteel), true); }
+
+namespace {
+
+// A flat face in order around its outside, with its back left out only in the fixed view.
+void panel(Modeller& to, const Vector& a, const Vector& b, const Vector& c, const Vector& d, const Paint& paint) {
+    const Vector way = unit(cross(c - a, d - b));
+    to.face({{a, way, 1, {}}, {b, way, 1, {}}, {c, way, 1, {}}, {d, way, 1, {}}}, paint);
+}
+
+}  // namespace
+
+void add_ball_pillar(Modeller& model, const BallPostTones& tones, bool fills_floor, bool snows) {
+    Modeller to = model.grounded();
+    const Paint snow = painted(PaintBox::kSnow, Matter::kSand, 1, 1);
+    const int count = to.is_fine() ? 20 : 10;
+    constexpr double kTurn = 6.283185307179586;
+    const auto ring = [&](int i, double r, double z) {
+        const double turn = kTurn * i / count;
+        return Vector{8 + r * std::sin(turn), 24 - r * std::cos(turn), z};
+    };
+    // From the round neck to the four straight sides and back into a round socket. Both circles
+    // use the very same samples as turned(), including when there are only ten around the ball.
+    const auto cap = [&](double r, double z, double centre, const Paint& paint, int way) {
+        for (int i = 0; i < count; i += 2) panel(to, ring(i, r, z), ring(i + way, r, z), ring(i + 2 * way, r, z), {8, 24, centre}, paint);
+    };
+    if (AllAround::is_on() && !fills_floor) cap(6.8, 0, 0, tones.foot, -1);
+    const auto square = [](int i, double half, double z) {
+        return Vector{8 + (i % 4 == 1 || i % 4 == 2 ? half : -half), 24 + (i % 4 >= 2 ? half : -half), z};
+    };
+    const auto slab = [&](int side, bool floor) {
+        const auto corner = [&](int i) { return static_cast<int>(std::floor((i - 0.5) * count / 4 + 0.5)); };
+        const int from = corner(side), end = corner(side + 1);
+        // Along a straight side only its ends need vertices. Pair the intervening arcs with
+        // their nearest corner and span what is left with one broad face across the middle.
+        const auto join = [&](double r, double inner, double half, double z, const Paint& paint, bool below = false) {
+            const Vector a = square(side, half, z), b = square(side + 1, half, z);
+            const auto at = [&](int i) { return ring(i, r, inner); };
+            const auto face = [&](const Vector& p, const Vector& q, const Vector& s, const Vector& t) {
+                if (below) panel(to, t, s, q, p, paint);
+                else panel(to, t, p, q, s, paint);
+            };
+            if (end - from < 5) {
+                const auto edge = [&](int i) { return a + (b - a) * (double(i - from) / (end - from)); };
+                for (int i = from; i < end; i++) face(edge(i), edge(i + 1), at(i + 1), at(i));
+            } else {
+                face(a, at(from + 2), at(from + 1), at(from));
+                face(b, at(end), at(end - 1), at(end - 2));
+                face(a, b, at(end - 2), at(from + 2));
+            }
+        };
+        if (floor) return join(6.8, 0.05, 8, 0.05, tones.foot);
+        join(6.2, 19.25, 7, 19.8, tones.shade, true);
+        // The socket cuts the snow into four drifts. Let the slab carry them on the same
+        // edges, so that snow cannot bridge the opening or pass through the polished ball.
+        if (snows) join(5.1, 25.4, 6.4, 24.8, snow);
+        else join(to.is_fine() ? 5.1 : 4.55, to.is_fine() ? 24.4 : 24.1, 6.4, 24.8, tones.neck);
+        if (side == 2 && fills_floor) {
+            // The temple's wave is cut into the front face. The lower edge catches the light.
+            const int steps = to.is_fine() ? 18 : 10;
+            const auto band = [&](double low, double high, double start, double until, const Paint& paint) {
+                to.surface(steps, 1, paint, [&](double a, double b) {
+                    const double here = low + (high - low) * b;
+                    const double wave = 0.62 * std::cos(a * kTurn * 3);
+                    const double z = here == 19.8 || here == 24.1 ? here : here + wave;
+                    const double bevel = (here == 19.8 || here == 24.1) ? 0 : 0.21 + 0.28 * wave;
+                    const double cut = (start + (until - start) * b + bevel) * std::min({a * steps, (1 - a) * steps, 1.0});
+                    return Vector{15 - 14 * a, 31 - cut, z};
+                });
+            };
+            band(19.8, 21.3, 0, 0, tones.neck);
+            band(21.3, 21.95, 0, 0.46, tones.edge);
+            band(21.95, 22.6, 0.46, 0, tones.shade);
+            band(22.6, 24.1, 0, 0, tones.neck);
+        } else panel(to, square(side, 7, 19.8), square(side + 1, 7, 19.8), square(side + 1, 7, 24.1), square(side, 7, 24.1), tones.neck);
+        panel(to, square(side, 7, 24.1), square(side + 1, 7, 24.1), square(side + 1, 6.4, 24.8), square(side, 6.4, 24.8), tones.edge);
+    };
+    if (fills_floor) {
+        for (int side = 0; side < 4; side++) slab(side, true);
+    }
+    // The bright roll of the foot and the hollow under the slab belong to the same turned stone.
+    const double foot = fills_floor ? 0.05 : 0;
+    if (to.is_fine()) {
+        to.turned(8, 24, {{6.8, foot}, {7, 1.4}, {6.6, 2.4}}, tones.foot);
+        to.turned(8, 24, {{6.6, 2.4}, {5, 5}, {4.7, 9.5}, {4.9, 15}, {5.4, 18}}, tones.neck);
+        to.turned(8, 24, {{5.4, 18}, {6.2, 19.25}}, tones.shade);
+    } else {
+        to.turned(8, 24, {{6.8, foot}, {7, 2.4}}, tones.foot);
+        to.turned(8, 24, {{7, 2.4}, {4.6, 6}, {4.6, 14}, {6.2, 19.25}}, tones.neck);
+    }
+    // Only the part of each drop that stands proud of the neck.
+    const auto drop = [&](double turn, double z, double wide, double tall, double out) {
+        const Vector front{std::sin(turn), std::cos(turn), 0}, right{front.y, -front.x, 0}, centre = Vector{8, 24, z} + front * 4.8;
+        const auto at = [&](int i, double scale, double depth) {
+            const double angle = i * 0.7853981633974483;
+            return centre + right * (wide * scale * std::sin(angle)) + Vector{0, 0, tall * scale * std::cos(angle)} + front * depth;
+        };
+        if (!to.is_fine()) {
+            for (int i = 0; i < 8; i += 2) panel(to, at(i, 1, -0.35), at(i + 1, 1, -0.35), at(i + 2, 1, -0.35), at(0, 0, out), tones.edge);
+            return;
+        }
+        for (int i = 0; i < 8; i++) panel(to, at(i, 1, -0.5), at(i + 1, 1, -0.5), at(i + 1, 0.7, out * 0.75), at(i, 0.7, out * 0.75), tones.edge);
+        for (int i = 0; i < 8; i += 2) panel(to, at(i, 0.7, out * 0.75), at(i + 1, 0.7, out * 0.75), at(i + 2, 0.7, out * 0.75), at(0, 0, out), tones.edge);
+    };
+    drop(0, 11, 2.3, 2.4, 1.7);
+    for (const double side : {-1.0, 1.0}) drop(side, 12.6, 1.1, 2.1, 0.95);
+
+    for (int side = 0; side < 4; side++) slab(side, false);
+    if (snows) {
+        if (to.is_fine()) {
+            to.turned(8, 24, {{5.1, 25.4}, {5.65, 27.3}, {5, 30}, {3.2, 31.8}}, tones.ball);
+            to.turned(8, 24, {{3.2, 31.8}, {2.35, 33.05}, {1.4, 33.45}}, snow);
+            cap(1.4, 33.45, 33.6, snow, 1);
+        } else {
+            to.turned(8, 24, {{5.1, 25.4}, {5.65, 27.3}, {4.6, 30.5}, {2.35, 32.2}}, tones.ball);
+            cap(2.35, 32.2, 33.45, snow, 1);
+        }
+        return;
+    } else if (to.is_fine()) {
+        to.turned(8, 24, {{5.1, 24.4}, {4.55, 24.1}}, tones.shade);
+        to.turned(8, 24, {{4.55, 24.1}, {5.65, 27.3}, {5, 30}, {3.2, 31.8}, {1.5, 32.55}}, tones.ball);
+        cap(1.5, 32.55, 32.8, tones.ball, 1);
+    } else {
+        to.turned(8, 24, {{4.55, 24.1}, {5.65, 27.3}, {4.6, 30.5}, {2.3, 32.2}}, tones.ball);
+        cap(2.3, 32.2, 32.8, tones.ball, 1);
+    }
+    Sculpted pearl(to, [](double x, double y) { return 27.3 + std::sqrt(30.25 - (x - 8) * (x - 8) - (y - 24) * (y - 24)); });
+    pearl.inside({{5.4, 26.4, 0}, {5.8, 25.7, 0}, {7.4, 25.7, 0}, {7.8, 26.4, 0}, {7.4, 27.1, 0}, {5.8, 27.1, 0}, {5.4, 26.4, 0}}, {6.6, 26.4}, tones.shine);
+}
+
+void add_iron_plate(Modeller& model, double back, double front, const IronTones& tones) {
+    Modeller to = model.grounded();
+    for (const double x : {3.0, 23.4}) {
+        const auto foot = [&](int i, double z) {
+            const double inset = z / 4.4;
+            return Vector{x + (i % 4 == 1 || i % 4 == 2 ? 5.6 - 0.4 * inset : 0.4 * inset), i % 4 >= 2 ? front - 1 - inset : back + 1 + inset, z};
+        };
+        for (int i = 0; i < 4; i++) {
+            const double low = i == 2 ? 1.8 : 0;
+            panel(to, foot(i, low), foot(i + 1, low), foot(i + 1, 4.4), foot(i, 4.4), tones.foot);
+        }
+        panel(to, foot(2, 0), foot(3, 0), foot(3, 1.8), foot(2, 1.8), tones.rim);
+        if (AllAround::is_on()) panel(to, foot(3, 0), foot(2, 0), foot(1, 0), foot(0, 0), tones.foot);
+    }
+    // The folded sheet, from its underside over the bright edge to the flat working surface.
+    const auto corner = [&](int i, double inset, double z) {
+        return Vector{i % 4 == 1 || i % 4 == 2 ? 31.6 - inset : 0.4 + inset, i % 4 >= 2 ? front - inset : back + inset, z};
+    };
+    const auto fold = [&](double from, double low, double until, double high, const Paint& paint) {
+        for (int i = 0; i < 4; i++) panel(to, corner(i, from, low), corner(i + 1, from, low), corner(i + 1, until, high), corner(i, until, high), paint);
+    };
+    if (AllAround::is_on()) panel(to, corner(3, 0.6, 4.4), corner(2, 0.6, 4.4), corner(1, 0.6, 4.4), corner(0, 0.6, 4.4), tones.foot);
+    fold(0.6, 4.4, 0, 5.8, tones.foot);
+    fold(0, 5.8, 0, 8.25, tones.plate);
+    fold(0, 8.25, 0.5, 8.9, tones.rim);
+    fold(0.5, 8.9, 1.4, 8.9, tones.rim);
+    fold(1.4, 8.9, 1.7, 8.25, tones.rim);
+    panel(to, corner(0, 1.7, 8.25), corner(1, 1.7, 8.25), corner(2, 1.7, 8.25), corner(3, 1.7, 8.25), tones.plate);
+    for (const double x : {1.9, 30.1}) {
+        for (const double y : {back + 1.5, front - 1.5}) {
+            if (to.is_fine()) {
+                to.mounted().block({x - 1.1, y - 1.1, 8.9}, {x + 1.1, y + 1.1, 9.35}, 0.3, tones.corner);
+            } else {
+                // In the far level one bevel runs all the way down to the fold.
+                const auto weld = [&](int i, double half, double z) {
+                    return Vector{x + (i % 4 == 1 || i % 4 == 2 ? half : -half), y + (i % 4 >= 2 ? half : -half), z};
+                };
+                for (int i = 0; i < 4; i++) panel(to, weld(i, 1.1, 8.9), weld(i + 1, 1.1, 8.9), weld(i + 1, 0.8, 9.35), weld(i, 0.8, 9.35), tones.corner);
+                panel(to, weld(0, 0.8, 9.35), weld(1, 0.8, 9.35), weld(2, 0.8, 9.35), weld(3, 0.8, 9.35), tones.corner);
+            }
+        }
     }
 }
 
@@ -208,32 +427,90 @@ void add_boulder(Modeller& to, const BoulderTones& tones) {
         }
         return std::max(out, -1.0);
     };
-    const int columns = on.is_fine() ? 30 : 12, rows = (on.is_fine() ? 28 : 10) + (is_around ? 2 : 0);
+    const bool plated = is_around && tones.plated;
+    const int columns = plated ? (on.is_fine() ? 12 : 10) : (on.is_fine() ? 30 : 12);
+    const int rows = (on.is_fine() ? (plated ? 14 : 28) : 10) + (is_around ? 2 : 0);
     on.surface(columns, rows, tones.mid, [&](double across, double down) {
         // On the floor its upper and its lower end go down to that, too.
         const bool is_end = is_around && (down <= 0 || down >= 1);
         const double part = is_around ? std::clamp((down * rows - 1) / (rows - 2), 0.0, 1.0) : down;
-        const double row = 0.4 + 29.8 * part, x = (across * 2 - 1) * wide(row), y = row + 1.4 * swell(x, row, 3, 3);
+        // The ridges cover its middle. Keep the closer rows of corners along the outer silhouette.
+        const double side = plated ? std::sin((across - 0.5) * 3.141592653589793) : across * 2 - 1;
+        const double row = 0.4 + 29.8 * part, x = side * wide(row), y = row + 1.4 * swell(x, row, 3, 3);
         return Vector{x, y, is_end ? -1 : high(x, y)};
     });
     Sculpted stone(on, high);
-    stone.two_insides(brow, {-6.2, 7.4}, tones.light);
-    stone.two_insides(eye, {-6.8, 14.8}, tones.light);
-    stone.inside(top, {0, 5.3}, tones.light);
-    stone.inside(middle, {0, 11.6}, tones.light);
-    stone.inside(below, {0, 19.6}, tones.light);
-    for (const Strokes& strokes : {brow, eye, leg}) stone.two_worn_lines(strokes, tones.vein);
-    // A dull edge runs over each of its four lobes.
-    stone.two_worn_lines({{-9.2, 5.8, 0.2}, {-10.2, 7.8, 0.6}, {-13.2, 10.2, 0.2}}, tones.light);
-    stone.two_worn_lines({{-7.4, 19.6, 0.2}, {-10.4, 20, 0.7}, {-14, 22.2, 0.2}}, tones.light);
-    for (const Strokes& strokes : {top, middle, below}) stone.worn_line(strokes, tones.vein);
-    // Its pits are hardly darker than what is around them. As black holes they would be the eyes and the snout of a pig.
-    stone.two_patches({-6.6, 15}, 0.6, 0.6, tones.mid);
-    stone.two_patches({-1.5, 20.2}, 0.5, 0.5, tones.mid);
+    const auto edges = [&] {
+        // A dull edge runs over each of its four lobes.
+        stone.two_worn_lines({{-9.2, 5.8, 0.2}, {-10.2, 7.8, 0.6}, {-13.2, 10.2, 0.2}}, tones.light);
+        stone.two_worn_lines({{-7.4, 19.6, 0.2}, {-10.4, 20, 0.7}, {-14, 22.2, 0.2}}, tones.light);
+    };
+    if (plated) {
+        // The seven knobs are low plates. Use the same outlines as the drawing for the shoulders and worn rims.
+        const auto plate = [&](const Strokes& rim, Dot centre, double level, bool flip) {
+            const int count = static_cast<int>(rim.size()) - 1;
+            if (flip) centre.x = -centre.x;
+            const auto corner = [&](int i, double inset, double z) {
+                const Stroke& at = rim[static_cast<size_t>(flip ? count - i : i)];
+                const double x = (flip ? -at.x : at.x) - centre.x, y = at.y - centre.y;
+                const double scale = 1 - inset / std::hypot(x, y);
+                return Vector{centre.x + scale * x, centre.y + scale * y, z};
+            };
+            const double bevel = on.is_fine() ? 0.8 : 1.0;
+            // The pale vein is the bevel itself. The sides end inside the rock.
+            for (int i = 0; i < count; i++) {
+                on.surface(1, 1, tones.light, [&](double across, double up) {
+                    return corner(i + (across > 0), -0.15, up == 0 ? 3 : level - 0.6);
+                });
+                on.surface(1, 1, tones.vein, [&](double across, double up) {
+                    return corner(i + (across > 0), -0.15 + bevel * up, level - 0.6 + 0.6 * up);
+                });
+            }
+            for (int i = 0; i < count; i += 2) {
+                on.surface(1, 1, tones.light, [&](double across, double down) {
+                    if (down == 0 && across == 0) return Vector{centre.x, centre.y, level + 0.14};
+                    return corner(i + 1 + (down > 0) - (across > 0), bevel - 0.15, level);
+                });
+            }
+        };
+        for (const bool flip : {false, true}) {
+            plate(brow, {-6.2, 7.4}, 14.45, flip);
+            plate(eye, {-6.8, 14.8}, 15.05, flip);
+        }
+        plate(top, {0, 5.3}, 13.95, false);
+        plate(middle, {0, 11.6}, 15.15, false);
+        plate(below, {0, 19.6}, 14.9, false);
+        stone.two_worn_lines(leg, tones.vein);
+        edges();
+        const auto pit = [&](double x, double y, double z, double size) {
+            on.surface(on.is_fine() ? 2 : 1, on.is_fine() ? 2 : 1, tones.mid, [&](double across, double down) {
+                const double side = 2 * across - 1, back = 2 * down - 1;
+                return Vector{x + side * size * (1 - 0.3 * std::fabs(back)), y + back * size * (1 - 0.3 * std::fabs(side)), z};
+            });
+        };
+        for (double side : {-1.0, 1.0}) {
+            pit(side * 6.6, 15, 15.21, 0.6);
+            pit(side * 1.5, 20.2, 15.06, 0.5);
+        }
+    } else {
+        stone.two_insides(brow, {-6.2, 7.4}, tones.light);
+        stone.two_insides(eye, {-6.8, 14.8}, tones.light);
+        stone.inside(top, {0, 5.3}, tones.light);
+        stone.inside(middle, {0, 11.6}, tones.light);
+        stone.inside(below, {0, 19.6}, tones.light);
+        for (const Strokes& strokes : {brow, eye, leg}) stone.two_worn_lines(strokes, tones.vein);
+        edges();
+        for (const Strokes& strokes : {top, middle, below}) stone.worn_line(strokes, tones.vein);
+        // Its pits are hardly darker than what is around them. As black holes they would be the eyes and the snout of a pig.
+        stone.two_patches({-6.6, 15}, 0.6, 0.6, tones.mid);
+        stone.two_patches({-1.5, 20.2}, 0.5, 0.5, tones.mid);
+    }
     stone.patch({0, 27}, 0.9, 0.7, tones.dark);
 }
 
-void add_pedestal(Modeller& to) {
+namespace {
+
+void pedestal(Modeller& to, bool low) {
     const Paint stone{5, 1, Matter::kMarble, 0.92}, line{3, 1, Matter::kMarble, 0.96}, frame{3, 1, Matter::kStone}, side{1, 1, Matter::kStone}, dark{0, 0, Matter::kStone}, gem{14, 27, Matter::kCrystal}, shine{15, 27, Matter::kCrystal};
     // Its frame is as high as a step, and what stands in it a little higher.
     to.block({0.3, 4.6, 0}, {31.7, 32, 2.2}, 0.7, side);
@@ -249,6 +526,14 @@ void add_pedestal(Modeller& to) {
     to.cord(around, kPedestalHigh, 0.46, line);
     const auto dot = [&](double x, double row, double size) {
         const Dot middle = at(x, row);
+        // A stud is only one or two pixels across. A shallow dome shows the same glint without three rings around it.
+        if (low) {
+            to.surface(2, 2, line, [&](double across, double down) {
+                const double a = 2 * across - 1, b = 2 * down - 1, r = size * (a != 0 && b != 0 ? 0.73 : 1);
+                return Vector{middle.x + r * a, middle.y + r * b, kPedestalHigh + (a != 0 || b != 0 ? -0.02 : 0.22)};
+            });
+            return;
+        }
         to.plate(rounded(middle.x - size, middle.y - size, middle.x + size, middle.y + size, size * 0.6), middle, kPedestalHigh - 0.3, kPedestalHigh + 0.22, 0.2, line);
     };
     for (const double side_of : {-1.0, 1.0}) {
@@ -267,6 +552,11 @@ void add_pedestal(Modeller& to) {
     front.ball({16, 6, 0.5}, {2.2, 2.5, 1.4}, gem);
     front.ball({15.4, 4.9, 1.4}, {0.8, 0.8, 0.5}, shine);
 }
+
+}  // namespace
+
+void add_pedestal(Modeller& to) { pedestal(to, false); }
+void add_ruins_pedestal(Modeller& to) { pedestal(to, !to.is_fine() && !AllAround::is_on()); }
 
 void add_carved_table(Modeller& to, const TableTones& tones) {
     constexpr double kTop = 10.9, kFirst = 5.6, kBoard = 6.45;
@@ -404,6 +694,7 @@ void add_banner(Modeller& to) {
     const Paint stone{8, 0, Matter::kStone, 0.45}, blue{2, 11, Matter::kCloth, 1, 1}, red{11, 11, Matter::kCloth, 1, 0.9}, seam{4, 13, Matter::kCloth, 1, 1}, dark{11, 11, Matter::kCloth, 0.5, 0.9};
     const Paint thread{8, 11, Matter::kCloth, 0.95, 1}, shade{16, 14, Matter::kCloth, 0.95, 1}, gold{4, 5, Matter::kGold};
     const auto fold = [](double x, double y) { return 1.5 + 0.7 * std::cos((x - 16) * 0.785) * std::min((y - 6) / 7, 1.0) + (y - 6) * 0.04; };
+    constexpr double kTop = 5.9;
     // Three points, the one in the middle as long as the others
     const auto end = [](double x) {
         const double from = std::fabs(x - 16), part = std::fabs(from - 8) / 4;
@@ -411,15 +702,27 @@ void add_banner(Modeller& to) {
     };
     // `over` is how far it ends above the points.
     const auto cloth = [&](double left, double right, double over, double out, const Paint& paint, int pieces) {
-        constexpr double kTop = 5.4;
-        to.surface(to.is_fine() ? pieces : pieces / 2, to.is_fine() ? 6 : 3, paint, [&](double across, double below) {
+        to.surface(to.is_fine() ? pieces : pieces / 2, to.is_fine() ? 4 : 2, paint, [&](double across, double below) {
             const double x = left + (right - left) * across, y = kTop + (end(x) - over - kTop) * below;
             return Vector{x, y, fold(x, y) + out};
         });
     };
     // A broad hem, a dark seam along it, and the field
     cloth(1, 31, 0, 0, blue, 30);
-    cloth(4.2, 27.8, 3, 0.2, seam, 24);
+    if (AllAround::is_on()) {
+        constexpr double kThickness = 0.2;
+        cloth(31, 1, 0, -kThickness, blue, 30);
+        const auto hem = [&](double x, double y, double back) { return Vector{x, y, fold(x, y) - kThickness * back}; };
+        to.surface(to.is_fine() ? 30 : 15, 1, blue, [&](double a, double b) {
+            const double x = 1 + a * 30;
+            return hem(x, end(x), b);
+        });
+        to.surface(to.is_fine() ? 30 : 15, 1, blue, [&](double a, double b) { return hem(31 - a * 30, kTop, b); });
+        for (const double x : {1.0, 31.0}) {
+            to.surface(to.is_fine() ? 4 : 2, 1, blue, [&](double a, double b) { return hem(x, kTop + (end(x) - kTop) * a, x < 16 ? b : 1 - b); });
+        }
+    }
+    cloth(4.2, 27.8, 3, 0.2, seam, 22);
     cloth(5, 27, 3.7, 0.4, red, 24);
     // What everybody knows this house by is sewn onto it: a broad band with a hook at both ends, and a spot in each point.
     constexpr Dot kBand[] = {{6, 10.6}, {7.4, 10.8}, {8.3, 12}, {9.1, 13.9}, {10.7, 15.2}, {12.5, 14.6}, {13.9, 12.9}, {16, 12}, {18.1, 12.9}, {19.5, 14.6}, {21.3, 15.2}, {22.9, 13.9}, {23.7, 12}, {24.6, 10.8}, {26, 10.6}};
@@ -444,52 +747,64 @@ void add_banner(Modeller& to) {
     band(-1.5, 0.5, 0.8, thread);
     band(0.5, 1.6, 0.8, shade);
     for (const double x : {8.0, 16.0, 24.0}) {
-        const auto spot = [&](double y, double wide, double tall, double out, const Paint& paint) { to.plate(oval({x, y}, wide, tall, to.is_fine() ? 10 : 6), {x, y}, fold(x, y) + 0.2, fold(x, y) + out, 0.1, paint); };
-        spot(18.4, 1.6, 1.5, 0.8, shade);
-        spot(18, 1.35, 1.1, 1, thread);
+        // A single raised stitch with a dark lower edge. Its rim follows the cloth.
+        const int steps = to.is_fine() ? 10 : 6;
+        const auto spot = [&](int i, bool upper) {
+            const double angle = 6.283185307179586 * i / steps;
+            const double across = x + (upper ? 1.35 : 1.6) * std::cos(angle), y = (upper ? 18.1 : 18.4) + (upper ? 1.1 : 1.5) * std::sin(angle);
+            return Vector{across, y, fold(across, y) + (upper ? 1.0 : 0.3)};
+        };
+        for (int i = 0; i < steps; i++) panel(to, spot(i, false), spot(i + 1, false), spot(i + 1, true), spot(i, true), shade);
+        for (int i = 0; i < steps; i += 2) panel(to, spot(i, true), spot(i + 1, true), spot(i + 2, true), {x, 18.1, fold(x, 18.1) + 1.2}, thread);
     }
-    for (const double x : {5.0, 27.0}) {
-        to.tapered({x - 1.6, 1.2, x + 1.6, 7, 0}, {x - 1.3, 1.8, x + 1.3, 5.6, 1.8}, 0.8, stone);
-        to.block({x - 0.8, 3, 1}, {x + 0.8, 5.4, 3.6}, 0.6, stone);
+    Modeller mount = to.grounded();
+    for (const double x : {4.1, 27.9}) {
+        mount.tapered({x - 1.6, 1.2, x + 1.6, 7, 0}, {x - 1.3, 1.8, x + 1.3, 5.6, 1.8}, 0.8, stone);
+        mount.block({x - 0.8, 3, 1.8}, {x + 0.8, 5.4, 3.6}, 0.6, stone);
     }
-    to.rod({{{0.6, 5, 2.6}, 0.95}, {{31.4, 5, 2.6}, 0.95}}, gold);
-    for (const double x : {0.2, 31.8}) {
-        to.ball({x, 5, 2.6}, {1.7, 1.7, 1.7}, gold);
-        to.ball({x + (x < 16 ? -1.5 : 1.5), 5, 2.6}, {0.8, 0.8, 0.8}, thread);
+    // Turn the two knobs and the little bright tips on the same axis as the rod.
+    const int count = to.is_fine() ? 8 : 6;
+    const auto ring = [&](int i, double x, double radius) {
+        const double angle = 6.283185307179586 * i / count;
+        return Vector{x, 5 + radius * std::cos(angle), 2.6 + radius * std::sin(angle)};
+    };
+    const auto span = [&](double x, double left, double y, double right, const Paint& paint) {
+        for (int i = 0; i < count; i++) panel(to, ring(i, x, left), ring(i + 1, x, left), ring(i + 1, y, right), ring(i, y, right), paint);
+    };
+    span(1.45, 0.95, 30.55, 0.95, gold);
+    for (const double side : {-1.0, 1.0}) {
+        const auto turn = [&](double a, double from, double b, double until, const Paint& paint) {
+            if (side > 0) span(32 - b, until, 32 - a, from, paint);
+            else span(a, from, b, until, paint);
+        };
+        turn(-1.85, 0.55, -1.05, 0.8, thread);
+        turn(-1.05, 0.8, -0.5, 1.55, gold);
+        turn(-0.5, 1.55, 0.4, 1.7, gold);
+        turn(0.4, 1.7, 1.45, 0.95, gold);
+        const double x = 16 + 17.85 * side;
+        for (int i = 0; i < count; i += 2) panel(to, ring(i, x, 0.55), ring(i + static_cast<int>(side), x, 0.55), ring(i + 2 * static_cast<int>(side), x, 0.55), {x + side * 0.25, 5, 2.6}, thread);
     }
-    for (int i = 0; i < 9; i++) to.block({2.4 + i * 3.4 - 0.7, 3.9, 2.2}, {2.4 + i * 3.4 + 0.7, 7.4, 3.7}, 0.6, i % 2 ? red : blue);
-}
-
-void add_drops(Modeller& to) {
-    const Paint skin{4, 9, Matter::kGlaze, 0.9}, shade{7, 1, Matter::kGlaze}, main{9, 1, Matter::kGlaze}, light{12, 2, Matter::kGlaze, 0.9};
-    // A part of the way around a drop: 0 is its right side, and a quarter further its lower end
-    const auto along = [&](const Dot& at, double wide, double tall, double high, double from, double until, int parts, double thick, const Paint& paint) {
-        std::vector<Modeller::Knot> knots;
-        for (int i = 0; i <= parts; i++) {
-            const double turn = (from + (until - from) * i / parts) * 6.2831853;
-            knots.push_back({{at.x + std::cos(turn) * wide, at.y + std::sin(turn) * tall, high}, i == 0 || i == parts ? thick * 0.5 : thick});
+    // Each loop wraps over the rod and comes back to the hem on both faces.
+    for (int i = 0; i < 9; i++) {
+        const double x = 2.4 + i * 3.4;
+        const Paint& paint = i % 2 ? red : blue;
+        const int steps = to.is_fine() ? 8 : 6;
+        const auto ribbon = [&](double across, int j, double inside) {
+            const double at = x + (across - 0.5) * 1.4;
+            if (j == 0) return Vector{at, 6.8, fold(at, 6.8) + (i == 0 || i == 8 ? 0.2 : 0.58) - 0.23 * inside};
+            if (j == steps) return Vector{at, 6.3, fold(at, 6.3) - 0.35 + 0.23 * inside};
+            const double turn = (j - 1) * 3.8 / (steps - 2) - 0.62, radius = 1.41 - 0.23 * inside;
+            return Vector{at, 5 - radius * std::sin(turn), 2.6 + radius * std::cos(turn)};
+        };
+        if (AllAround::is_on()) {
+            panel(to, ribbon(0, 0, 0), ribbon(1, 0, 0), ribbon(1, 0, 1), ribbon(0, 0, 1), paint);
+            panel(to, ribbon(0, steps, 1), ribbon(1, steps, 1), ribbon(1, steps, 0), ribbon(0, steps, 0), paint);
         }
-        to.rod(knots, paint);
-    };
-    // In a dark skin. Light lies on its upper right with a dark spot below it, and on a large one it comes back from its left side.
-    const auto drop = [&](const Dot& at, double wide, double tall, double thick) {
-        to.ball({at.x, at.y, 0.2}, {wide, tall, thick}, shade);
-        if (wide > 2.5) along(at, wide * 0.60, tall * 0.62, 0.2 + thick * 0.76, 0.32, 0.70, 4, wide * 0.20, main);
-        along(at, wide * 0.50, tall * 0.58, 0.2 + thick * 0.80, 0.77, 0.98, 2, wide * 0.17, light);
-        to.ball({at.x + wide * 0.08, at.y - tall * 0.16, 0.1 + thick * 0.96}, {wide * 0.20, tall * 0.20, 0.3}, skin);
-    };
-    for (const double x : {0.0, 16.0}) {
-        // They have grown into each other. The one that comes from the top has a tail, and below it hangs the next one.
-        to.rod({{{x + 1.7, 3.2, 0}, 0.9}, {{x + 1.9, 6.4, 0}, 1.8}, {{x + 4.2, 12, 0}, 3.8}, {{x + 4.7, 18, 0}, 4.1}, {{x + 4.7, 21.6, 0}, 2.2}}, skin);
-        to.rod({{{x + 5.2, 2.6, 0}, 0.8}, {{x + 8, 2.4, 0}, 2}, {{x + 11, 4.4, 0}, 3.5}, {{x + 11.7, 10, 0}, 2.5}, {{x + 11.8, 14.8, 0}, 1.5}}, skin);
-        to.rod({{{x + 6, 2.5, 0.7}, 0.4}, {{x + 7.8, 2.3, 0.8}, 1}, {{x + 9.4, 2.9, 0.8}, 1.7}}, shade);
-        drop({x + 11, 4.8}, 3, 3.9, 2.3);
-        drop({x + 11.8, 11.9}, 2.1, 3, 1.9);
-        drop({x + 4.7, 15.2}, 3.6, 5.9, 2.7);
-        to.ball({x + 10.8, 19.8, 0}, {2.2, 3, 0.8}, skin);
-        for (const Dot& small : {Dot{x + 1.9, 6}, Dot{x + 10.8, 19.7}}) {
-            to.ball({small.x, small.y, 0.2}, {1.3, 2.4, 1.6}, shade);
-            to.ball({small.x + 0.2, small.y - 0.3, 1.5}, {0.4, 1, 0.45}, light);
+        for (int j = 0; j < steps; j++) {
+            panel(to, ribbon(0, j, 0), ribbon(0, j + 1, 0), ribbon(1, j + 1, 0), ribbon(1, j, 0), paint);
+            if (!AllAround::is_on()) continue;
+            panel(to, ribbon(0, j, 1), ribbon(1, j, 1), ribbon(1, j + 1, 1), ribbon(0, j + 1, 1), paint);
+            for (const double a : {0.0, 1.0}) panel(to, ribbon(a, j, a), ribbon(a, j, 1 - a), ribbon(a, j + 1, 1 - a), ribbon(a, j + 1, a), paint);
         }
     }
 }

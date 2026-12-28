@@ -1,5 +1,6 @@
 // Text of our pages and over the HD-2D picture (NovaUI.gml): the game's own letters without their outline, headings in a serif font,
-// and the buttons between them.
+// and the buttons between them. After NovaUI_BeginWorld the same functions write smooth letters instead of the game's: they are sharp where they are small, and as quiet as
+// the picture around them.
 //
 //   NovaUI_Text(x, y, text, size, colour, align, alpha)       one line. align: 0 left of it, 0.5 in its middle, 1 right. Answers where it ends
 //   NovaUI_Paragraph(x, y, text, width, size, colour, …)      several lines, answers their height
@@ -9,36 +10,22 @@
 // In a text {word} stands in the colour of key words, and {@action} is the button of a verb: "Press {@action} to lift the {pot}".
 // y is the top of a line of 16 units: capitals begin 2 units below it and are 11 high, times the size.
 
-#macro NovaSerifCharacters "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !\"'(),-./:;?&+%"
-#macro NovaSerifSize 56
-
-function NovaUI_Characters() {
-    var characters = "";
-    for (var i = 32; i < 142; i++) characters += chr(i);
-    return characters;
-}
-
-// Letters of the headings that move together: two letters and by how many pixels of the picture
-function NovaUI_Kerning() {
-    var pairs = "430247026202630269027403AC02AG02AO02AQ02AT04AU02AV06AW05AY06At03Av05Aw04Ay05DA02DV02DX02DY02Da02FA03FM02Fa04Fb02Fd02Fe02" +
-        "Ff02Fh02Fi02Fk02Fl02Fp02Fr02KC02KG02KO02KQ02Kc02Kg02Ko02Kq02LT06LV06LW05LY06Lt05Lv06Lw05Ly06OA02OV02OX02OY02Oa02PA04Pa05" +
-        "QA02QV02QX02QY02Qa02RC02RG02RO02RQ02RT03RU03RV04RW04RX02RY04Ra02Rc02Rg02Ro02Rq02Rt02Ru02Rv02Rw02Ry02TA04Ta05Tc03Tg03Tm02" +
-        "To03Tq03UA02Ua03Um02VA06VC02VG02VO02VQ02Va09Vc03Vg03Vm03Vo03Vq03WA05Wa06Wc02Wg02Wm02Wo02Wq02XC02XG02XO02XQ02Xc02Xg02Xo02" +
-        "Xq02YA06YC02YG02YO02YQ02Ya07Yb02Yc05Yd02Ye02Yf02Yg05Yh02Yi02Yk02Yl02Ym03Yo05Yp02Yq05Yr02Ys02aC02aG02aO02aQ02aT05aU03aV08" +
-        "aW06aY07at04au02av05aw05ay05bT03bV03bW02bY03dT03dV03dW02dY05dx02dy02fA03fa04gT02kc02kg02ko02kq02lT08lV07lW07lY08lt06lv05" +
-        "lw05ly05mT02mV03mW02mY03oT03oV03oW02oY05ox02oy02pA03pX02pY02pa03qT03qV03qW02qY05qx02qy02rT03rU02rV04rW03rY04rc02rg02ro02" +
-        "rq02rv02rw02ry02tA03ta04ua02vA05va05wA04wa05yA04ya05yc02yg02yo02yq02";
-    var kerning = {};
-    for (var i = 1; i < string_length(pairs); i += 4) variable_struct_set(kerning, string_copy(pairs, i, 2), real(string_copy(pairs, i + 2, 2)));
-    return kerning;
-}
+#macro NovaSerifSize 56  // of the letters in the pictures of both smooth fonts
+#macro NovaSmoothSize 17 // with which their capitals are as high as those of the game's letters
+#macro NovaButtonWhite #F8F2E4 // as warm as the words beside them
 
 // ---- The game's letters
 
-function NovaUI_TextWidth(text, size = 1) {
+function NovaUI_TextWidth(text, size = 1) { return (NovaUI_IsSmooth(text) ? NovaUI_SmoothWidth(text) : NovaUI_GameWidth(text)) * size; }
+
+function NovaUI_GameWidth(text) {
     draw_set_font(global.NovaUI.letters);
-    return string_width(text) * size;
+    return string_width(text);
 }
+
+// `size`, or as much smaller as this text needs it to have room: words of another language are longer. How much space each text has stands in
+// game/text/en/space.txt
+function NovaUI_Fitting(text, width, size = 1) { return min(size, width / max(1, NovaUI_TextWidth(text))); }
 
 function NovaUI_Text(x, y, text, size = 1, colour = NovaCream, align = 0, alpha = 1) {
     if (text == "") return x;
@@ -52,6 +39,10 @@ function NovaUI_Text(x, y, text, size = 1, colour = NovaCream, align = 0, alpha 
 // One line in one colour from a place on. The shade comes first, so that it lies on no letter. What is carved catches light below instead
 function NovaUI_Letters(x, y, text, size, colour, alpha) {
     var ui = global.NovaUI;
+    if (NovaUI_IsSmooth(text)) {
+        NovaUI_DrawDistances(ui.smooth_letters, x, y + 2 * size, text, NovaSmoothSize * size, colour, alpha);
+        return;
+    }
     var texture = sprite_get_texture(sNovaLetters, 0);
     var texel_x = texture_get_texel_width(texture);
     var texel_y = texture_get_texel_height(texture);
@@ -96,7 +87,7 @@ function NovaUI_SplitRuns(text) {
         }
         if (open > 1) array_push(runs, {text: string_copy(text, 1, open - 1), key: false, binding: undefined});
         var word = string_copy(text, open + 1, close - open - 1);
-        if (string_char_at(word, 1) == "@") array_push(runs, {text: "", key: false, binding: NovaBinding(string_delete(word, 1, 1))});
+        if (string_pos("@", word) > 0) array_push(runs, {text: "", key: false, binding: NovaBinding(string_delete(word, 1, string_pos("@", word)))});
         else array_push(runs, {text: word, key: true, binding: undefined});
         text = string_delete(text, 1, close);
     }
@@ -158,55 +149,77 @@ function NovaUI_Paragraph(x, y, text, width, size = 1, colour = NovaCream, align
     return array_length(lines) * step * size;
 }
 
-// ---- Headings
+// ---- Letters whose pictures are distances to their edge, for headings and over the world
 
-function NovaUI_HeadingWidth(text, size) {
-    draw_set_font(global.NovaUI.serif);
-    var width = string_width(text);
-    for (var i = 1; i < string_length(text); i++) width -= global.NovaUI.kerning[$ string_copy(text, i, 2)] ?? 0;
-    return width * size / NovaSerifSize;
+// A text in these letters, as large as a font of size 1: how wide it is, whether the letters have all of its signs, and its parts with their places. A new part begins where two
+// letters stand closer than the font puts them. All of that is kept, as the words over the world are drawn in every picture
+function NovaUI_Distances(look, text) {
+    var known = look.known[$ text];
+    if (known != undefined) return known;
+    draw_set_font(look.letters);
+    known = {parts: [], places: [], width: 0, whole: true};
+    var plain = beyond_plain(text), from = 1, pen = 0; // É stands as close to its neighbours as E does
+    for (var i = 1; i <= string_length(text); i++) {
+        if (string_width(string_char_at(text, i)) <= 0) known.whole = false;
+        var closer = i == string_length(text) ? 0 : look.kerning[$ string_copy(plain, i, 2)];
+        if (closer == undefined) continue;
+        var part = string_copy(text, from, i + 1 - from);
+        array_push(known.parts, part);
+        array_push(known.places, pen / NovaSerifSize);
+        pen += string_width(part) - closer;
+        from = i + 1;
+    }
+    known.width = pen / NovaSerifSize;
+    if (variable_struct_names_count(look.known) >= 400) look.known = {};
+    look.known[$ text] = known;
+    return known;
 }
 
-// `size` is that of the font: capitals are 0.7 times as high and begin at y
-function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = NovaWhite) {
-    var ui = global.NovaUI;
-    var scale = size / NovaSerifSize;
-    x = NovaUI_SnapX(x - (align == 0 ? 0 : NovaUI_HeadingWidth(text, size) * align)) - 10 * scale;
+// Capitals begin at (x, y). Every stroke is `look.bold` pixels of the screen wider than in the font. The shade comes first, `look.shades` times, and lies so much of the
+// size deeper as `look.drop` says. Answers where the text ends
+function NovaUI_DrawDistances(look, x, y, text, size, colour, alpha) {
+    var ui = global.NovaUI, scale = size / NovaSerifSize, drop = look.drop == 0 ? 0 : max(1, size * ui.pixels * look.drop) / ui.pixels, known = NovaUI_Distances(look, text);
+    x = NovaUI_SnapX(x) - 10 * scale;
     y = NovaUI_SnapY(y) - 10 * scale;
     draw_set_halign(fa_left);
     draw_set_valign(fa_top);
-    draw_set_font(ui.serif);
+    draw_set_font(look.letters);
     draw_set_alpha(alpha * ui.alpha);
     shader_set(shd_NovaSerif);
-    shader_set_uniform_f(ui.serif_edge, 14 * scale * ui.pixels, 0.12);
+    shader_set_uniform_f(ui.serif_edge, 14 * scale * ui.pixels, look.bold);
     shader_set_uniform_f(ui.serif_written, ui.written, 0.02);
-    var drop = max(1, size * ui.pixels * 0.03) / ui.pixels;
-    for (var pass = ui.ink == undefined ? 0 : 1; pass < 2; pass++) {
-        draw_set_color(pass == 0 ? NovaShade : colour);
-        // Letters that stay where the font puts them go together
-        var pen = x;
-        var from = 1;
-        for (var i = 1; i <= string_length(text); i++) {
-            var closer = i == string_length(text) ? 0 : ui.kerning[$ string_copy(text, i, 2)];
-            if (closer == undefined) continue;
-            var run = string_copy(text, from, i + 1 - from);
-            draw_text_transformed(pen, y + (pass == 0 ? drop : 0), run, scale, scale, 0);
-            pen += (string_width(run) - closer) * scale;
-            from = i + 1;
-        }
+    for (var pass = ui.ink == undefined ? look.shades : 0; pass >= 0; pass--) {
+        draw_set_color(pass > 0 ? NovaShade : colour);
+        for (var i = 0; i < array_length(known.parts); i++) draw_text_transformed(x + known.places[i] * size, y + (pass > 0 ? drop : 0), known.parts[i], scale, scale, 0);
     }
     shader_reset();
     draw_set_color(c_white);
     draw_set_alpha(1);
-    return pen + 10 * scale;
+    return x + known.width * size + 10 * scale;
 }
+
+function NovaUI_HeadingWidth(text, size) { return NovaUI_Distances(global.NovaUI.heading, text).width * size; }
+
+// `size` is that of the font: capitals are 0.7 times as high and begin at y
+function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = NovaWhite) {
+    return NovaUI_DrawDistances(global.NovaUI.heading, x - (align == 0 ? 0 : NovaUI_HeadingWidth(text, size) * align), y, text, size, colour, alpha);
+}
+
+// How wide a text is in the smooth letters of the world, or -1 if they lack one of its signs. They have those of Western Europe
+function NovaUI_SmoothWidth(text) {
+    var known = NovaUI_Distances(global.NovaUI.smooth_letters, text);
+    return known.whole ? known.width * NovaSmoothSize : -1;
+}
+
+// A text that they cannot write has the game's letters there, too
+function NovaUI_IsSmooth(text) { return global.NovaUI.smooth && text != "" && NovaUI_SmoothWidth(text) >= 0; }
 
 // ---- Buttons
 
 function NovaUI_GlyphWidth(binding, size) {
     if (NovaGlyph(binding) >= 0) return size * min(NovaUI_GlyphScale(NovaGlyph(binding)), 1.1875);
     var letters = NovaUI_KeyPixels(size) / global.NovaUI.pixels;
-    return max(size, NovaUI_TextWidth(NovaKeyLabel(binding), letters) + 5 * letters + size / 4);
+    return max(size, (NovaUI_GameWidth(NovaKeyLabel(binding)) + 5) * letters + size / 4);
 }
 
 // How much larger than the others a picture of a button is drawn. Wide buttons are low in Kenney's pictures, and nobody could read the small
@@ -222,19 +235,21 @@ function NovaUI_GlyphScale(frame) {
 // Whole pixels of the screen for one of a letter on a key
 function NovaUI_KeyPixels(size) { return max(1, round(size * global.NovaUI.pixels / 21)); }
 
-// A cap as white as the pictures of the other buttons, with a lower edge that lies in the shade
+// A cap as white as the pictures of the other buttons, with a lower edge that lies in the shade. It has the game's letters everywhere, as those have Kenney's
 function NovaUI_DrawKey(binding, x, y, size, width, alpha) {
     var ui = global.NovaUI;
     var letters = NovaUI_KeyPixels(size) / ui.pixels;
     var edge = size / 8;
     var top = y - 7.5 * letters;
-    var ink = ui.ink;
-    var colour = ink == undefined ? c_white : ink.colour;
+    var ink = ui.ink, smooth = ui.smooth;
+    var colour = ink == undefined ? NovaButtonWhite : ink.colour;
     NovaUI_Fill(x + edge, top, width - 2 * edge, 16 * letters, merge_color(colour, c_black, 0.4), alpha, 2 * letters);
     NovaUI_Fill(x + edge, top, width - 2 * edge, 15 * letters, colour, alpha, 2 * letters);
     ui.ink = {colour: colour, edge: 0};
+    ui.smooth = false;
     NovaUI_Text(x + width / 2, top, NovaKeyLabel(binding), letters, ink == undefined ? NovaInk : #E6D2A6, 0.5, alpha);
     ui.ink = ink;
+    ui.smooth = smooth;
 }
 
 // What one sees of a button, for pictures that are painted again only when something on them changes
@@ -251,9 +266,14 @@ function NovaUI_Glyph(binding, x, y, size, alpha = 1, pressed = undefined) {
     if (frame >= 0) {
         var extent = size * NovaUI_GlyphScale(frame);
         NovaUI_ButtonPicture(frame, NovaUI_SnapX(x + (width - extent) / 2) + extent / 2, NovaUI_SnapY(y - extent / 2) + extent / 2, extent,
-            ui.ink == undefined ? NovaTouch_Colour(binding) : ui.ink.colour, alpha, pressed);
+            ui.ink == undefined ? NovaUI_ButtonColour(binding) : ui.ink.colour, alpha, pressed);
     } else NovaUI_DrawKey(binding, x, y, size, width, alpha);
     return width;
+}
+
+function NovaUI_ButtonColour(binding) {
+    var colour = NovaTouch_Colour(binding);
+    return colour == c_white ? NovaButtonWhite : colour;
 }
 
 // One of the pictures of buttons around its middle, `pressed` or not (NovaUI_DrawGlyph)

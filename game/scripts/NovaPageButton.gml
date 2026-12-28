@@ -17,6 +17,7 @@ function NovaPage_Binding(verb) {
 }
 
 function NovaPage_Pressed(verb) {
+    if (beyond_party_apart()) return NovaPartyWire_Page(verb, true);
     var button = variable_struct_get(NovaPage_Buttons(), verb);
     return button.own ? input_check_pressed(verb) : NovaPage_Reads(button.binding, true) || NovaTap_Pressed(verb);
 }
@@ -28,13 +29,14 @@ function NovaPage_Turned() {
     return (NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous")) * leap;
 }
 
-function NovaPage_Down(verb) {
+function NovaPage_Down(verb) { return beyond_party_apart() ? NovaPartyWire_Page(verb, false) : NovaPage_DownHere(verb); }
+function NovaPage_DownHere(verb) {
     var button = variable_struct_get(NovaPage_Buttons(), verb);
     return button.own ? input_check(verb) : NovaPage_Reads(button.binding, false);
 }
 
 // The button that opens the inventory closes it too, unless it is Confirm or Back there
-function NovaPage_ClosesInventory() { return input_check_pressed("inventory") && NovaPage_Buttons().closes; }
+function NovaPage_ClosesInventory() { return beyond_party_apart() ? NovaPartyWire_Page("closes", true) : input_check_pressed("inventory") && NovaPage_Buttons().closes; }
 
 // The library knows no action for a button that stands in. `now` is only true in the step in which it goes down
 function NovaPage_Reads(binding, now) {

@@ -1,0 +1,184 @@
+// A wire with a clock of its own. Losing, repeating and reordering packets must never change a step.
+#include <algorithm>
+#include <deque>
+#include <utility>
+
+#include "core/zip.h"
+#include "net/packets.h"
+#include "tests/system_checks.h"
+
+using namespace beyond;
+
+namespace {
+
+using Block = Packets::Block;
+struct Line {
+    struct Letter { int due; Block bytes; };
+    std::deque<Letter> to[2];
+    int tick = 0, count = 0;
+    bool quiet = false;
+};
+
+struct End final : Wire {
+    Line& line;
+    int me;
+    End(Line& from, int who) : line(from), me(who) {}
+    void step(double) override {}
+    void send(const uint8_t* bytes, size_t size) override {
+        if (line.quiet || ++line.count % 20 == 0) return;
+        const int time = line.tick + (line.tick < 800 ? 5 : 1);
+        auto& queue = line.to[1 - me];
+        queue.push_back({time, Block(bytes, bytes + size)});
+        if (line.count % 7 == 0) queue.push_back(queue.back());
+        if (line.count % 3 == 0 && queue.size() >= 2) std::iter_swap(queue.end() - 1, queue.end() - 2);
+    }
+    bool take(Block& packet) override {
+        auto& queue = line.to[me];
+        if (queue.empty() || queue.front().due > line.tick) return false;
+        packet = std::move(queue.front().bytes);
+        queue.pop_front();
+        return true;
+    }
+    State state() const override { return State::kOpen; }
+};
+
+void game() {
+    Line line;
+    Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
+    Block bytes(725333);
+    for (size_t i = 0; i < bytes.size(); i++) bytes[i] = static_cast<uint8_t>(i % 251);
+    int sent = 0, received = 0, longest = 0;
+    std::vector<std::pair<Packets::Buttons, Packets::Buttons>> played[2][2];
+    for (; line.tick < 4000; line.tick++) {
+        const double now = line.tick / 60.0;
+        line.quiet = line.tick >= 530 && line.tick < 830;
+        for (auto* side : {&one, &two}) {
+            side->step(now);
+            if (side->gone()) {
+                check(false, "gone at tick " + std::to_string(line.tick));
+                return;
+            }
+            if (side->wants_game()) {
+                side->give_game(bytes);
+                sent++;
+            }
+            if (side->has_game()) {
+                check(side->take_game() == bytes, "the whole game");
+                received++;
+            }
+            if (!side->ready()) continue;
+            const int hero = side == &one ? 0 : 1;
+            played[hero][(hero ? received : sent) > 1].emplace_back(side->held(0), side->held(1));
+            side->finish({static_cast<uint32_t>(line.tick * 2 + hero), -30000, 1000, -2, 0});
+            if (side->frame() == 100) side->new_room();
+            if (side->frame() % 60 == 0) {
+                const bool wrong = received == 1 && side == &two && side->frame() == 900;
+                side->compare(side->frame() + (wrong ? 1u : 0u));
+            }
+            longest = std::max(longest, side->delay());
+        }
+        if (line.tick == 700) check(one.silent() && two.silent(), "five seconds without the wire");
+        if (received == 2 && std::min(one.frame(), two.frame()) >= 600) break;
+    }
+    check(sent == 2 && received == 2, "one difference, one new game");
+    check(longest >= 5 && longest <= 8 && one.delay() == 2, "delay peak " + std::to_string(longest) + ", now " + std::to_string(one.delay()));
+    // The guest may already have taken a few more steps when the host replaces the game.
+    for (int round : {0, 1}) {
+        const auto& a = played[0][round];
+        const auto& b = played[1][round];
+        const auto count = std::min(a.size(), b.size());
+        check(count >= (round ? 600u : 900u), "played on after silence");
+        check(std::equal(a.begin(), a.begin() + static_cast<ptrdiff_t>(count), b.begin()), "every button the same");
+    }
+    line.quiet = true;
+    two.new_room();
+    two.step(line.tick / 60.0 + 15);
+    check(two.silent() && !two.gone(), "a slow picture after taking a door");
+    two.step(line.tick / 60.0 + 31);
+    check(two.gone(), "the other player never came through the door");
+    one.step(line.tick / 60.0 + 11);
+    check(one.gone(), "ten seconds without a word");
+}
+
+void slow_start() {
+    Line line;
+    line.quiet = true;
+    Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
+    one.give_game(Block(1024, 33));
+    for (auto* side : {&one, &two}) {
+        side->step(15);
+        check(!side->gone(), "the first picture may take fifteen seconds");
+        side->step(31);
+        check(side->gone(), "the other player never arrived");
+    }
+}
+
+// This computer may never have drawn the friend's room. That picture comes after a step or two, and none takes longer.
+void first_picture() {
+    Line line;
+    Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
+    for (; line.tick < 600 && std::min(one.frame(), two.frame()) < 5; line.tick++) {
+        for (auto* side : {&one, &two}) {
+            side->step(line.tick / 60.0);
+            if (side->wants_game()) side->give_game(Block(1024, 33));
+            if (side->has_game()) side->take_game();
+            if (side->ready()) side->finish({});
+        }
+    }
+    check(std::min(one.frame(), two.frame()) == 5, "both have begun");
+    line.quiet = true;
+    for (auto& queue : line.to) queue.clear();
+    one.step(line.tick / 60.0 + 15);
+    check(!one.gone(), "the first picture after a step or two may take fifteen seconds, too");
+    one.step(line.tick / 60.0 + 31);
+    check(one.gone(), "the friend stays away after his first steps");
+}
+
+void broken() {
+    Line line;
+    Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
+    one.give_game(Block(1024, 33));
+    one.step(0);
+    if (line.to[1].empty()) return check(false, "no packet");
+    const auto original = line.to[1].front();
+    line.tick = 10;
+    for (size_t trial = 0; trial < 100000; trial++) {
+        const size_t size = trial % original.bytes.size();
+        auto cut = original;
+        cut.bytes.resize(size);
+        line.to[1] = {cut};
+        Packets shortened(std::make_unique<End>(line, 1), false, 0);
+        shortened.step(0);
+        if (!shortened.gone()) return check(false, "short packet");
+        auto changed = original;
+        changed.bytes[size] ^= static_cast<uint8_t>(1 + trial / original.bytes.size());
+        line.to[1] = {changed};
+        Packets damaged(std::make_unique<End>(line, 1), false, 0);
+        damaged.step(0);
+        if (!damaged.gone()) return check(false, "changed packet");
+    }
+    // A sound packet from a different version tells the guest why it cannot join.
+    auto older = original;
+    older.bytes[1] ^= 1;
+    const auto at = older.bytes.size() - 4;
+    const uint32_t sum = crc32({older.bytes.data(), at});
+    for (size_t i = 0; i < 4; i++) older.bytes[at + i] = static_cast<uint8_t>(sum >> (8 * i));
+    line.to[1] = {older};
+    Packets another(std::make_unique<End>(line, 1), false, 0);
+    another.step(0);
+    check(another.gone() && another.other_version(), "another version");
+
+    line.to[1] = {original, original};
+    two.step(0);
+    check(two.has_game() && two.take_game() == Block(1024, 33), "a whole packet, twice");
+}
+
+}  // namespace
+
+int main() {
+    game();
+    slow_start();
+    first_picture();
+    broken();
+    return result();
+}

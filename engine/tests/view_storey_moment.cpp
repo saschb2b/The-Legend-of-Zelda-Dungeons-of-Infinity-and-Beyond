@@ -1,10 +1,13 @@
 // When something goes by over the walls of a floor (view/storey_moment.h): soon after he has entered the first room that suits it, then rarely, and never while
-// somebody fights.
+// somebody fights or trades there.
 #include <cmath>
 #include <vector>
 
 #include "system_checks.h"
+#include "view/atlas.h"
+#include "view/props.h"
 #include "view/storey_moment.h"
+#include "view/storey_walker.h"
 #include "view/upper_storey.h"
 
 using namespace beyond;
@@ -59,6 +62,10 @@ void check_the_first() {
     const int again = walk.go(20000);
     check(std::abs(again - came - kApart) < 5, "the next one comes a minute later");
     check(walk.moment.lamp().x > 1000 && walk.moment.lamp().x < 1100, "and knows that it is the second");
+    check(!walk.moment.is_behind(), "its light falls on all that rises there");
+    walk.habit.behind = true;
+    walk.go(1);
+    check(walk.moment.is_behind(), "or only on what lies behind the wall, if its floor wants that");
 }
 
 void check_other_rooms() {
@@ -76,7 +83,7 @@ void check_other_rooms() {
 }
 
 void check_who_does_not_want_it() {
-    Walk fight, dark, none, bare;
+    Walk fight, dark, none, bare, shop;
     fight.room.is_calm = false;
     check(fight.go(20000) < 0, "none comes while somebody fights");
     fight.room.is_calm = true;
@@ -91,10 +98,34 @@ void check_who_does_not_want_it() {
     check(dark.go(20000) < 0, "none comes in the dark");
     dark.habit.in_dark = true;
     check(dark.go(1000) > 0, "unless its floor wants that");
+    shop.room.is_shop = true;
+    check(shop.go(20000) < 0, "nor where somebody trades");
     none.habit.goes = nullptr;
     check(none.go(20000) < 0, "most floors have none");
     bare.seen = nullptr;
     check(bare.go(20000) < 0, "and a room without an upper storey neither");
+}
+
+// One that is made for dark rooms is not wasted on a lit one before that, and none is counted where it has no way.
+void check_the_dark() {
+    Walk walk, shut;
+    walk.habit.in_dark = walk.habit.is_for_the_dark = true;
+    check(walk.go(20000) < 0, "none comes in the light before it was seen in the dark");
+    walk.room.is_dark = true;
+    walk.room.room = 6;
+    const int entered = walk.step, came = walk.go(1000);
+    check(came - entered >= 150 && came - entered <= 240, "it comes in the first dark room, however long he has been elsewhere");
+    walk.go(kLasts + 10);
+    walk.room.is_dark = false;
+    walk.room.room = 7;
+    const int again = walk.go(20000);
+    check(again > came && again - came >= kApart - 5, "and later in a light one as well");
+    shut.habit.goes = [](const UpperStorey&, int, int, Lamp&) { return false; };
+    check(shut.go(1000) < 0 && shut.moment.where() < 0, "a room without a way for it has none");
+    shut.habit.goes = walk_by;
+    shut.room.room = 6;
+    const int left = shut.step;
+    check(shut.go(1000) - left <= 240 && shut.moment.lamp().x < 1000, "and the next one is still the first");
 }
 
 // A slow computer draws every fourth step. There it comes at the same time and goes as fast.
@@ -107,12 +138,40 @@ void check_a_slow_computer() {
     check(std::fabs(fast.moment.lamp().x - slow.moment.lamp().x) < 1, "and is as far");
 }
 
+// Somebody may walk along with it. The game has a picture of him for each way.
+void check_who_walks_along() {
+    const char* const east = "to the east";
+    const char* const west = "to the west";
+    Walk walk, back, alone;
+    for (Walk* const one : {&walk, &back}) one->habit.walkers[0] = east, one->habit.walkers[1] = west;
+    back.habit.goes = [](const UpperStorey& storey, int times, int age, Lamp& lamp) {
+        const bool goes = walk_by(storey, times, age, lamp);
+        lamp.x = -lamp.x;
+        return goes;
+    };
+    check(!walk.moment.walker(), "nobody is there before it has come");
+    for (Walk* const one : {&walk, &back, &alone}) one->go(1000), one->go(20);
+    check(walk.moment.walker() == east && !walk.moment.goes_west(), "whoever goes to the east looks there");
+    check(back.moment.walker() == west && back.moment.goes_west(), "and whoever goes back looks to the west");
+    check(alone.moment.where() >= 0 && !alone.moment.walker(), "most lights go alone");
+    walk.go(kLasts);
+    check(!walk.moment.walker(), "he goes away with it");
+    // Both are drawn where the arcade has its screens, on another floor, and neither of them touches the other.
+    const Modeller::Picture right = StoreyWalker::picture(false), left = StoreyWalker::picture(true);
+    for (const Modeller::Picture& one : {right, left}) {
+        check(one.left > Props::kOnCanvas && one.right > one.left && one.top > Atlas::kScreens && one.bottom > one.top && one.bottom < Atlas::kScreens + 64, "his picture has its place on the canvas");
+    }
+    check(right.right + 4 < left.left || left.right + 4 < right.left, "with room between the two");
+}
+
 }  // namespace
 
 int main() {
     check_the_first();
     check_other_rooms();
     check_who_does_not_want_it();
+    check_the_dark();
     check_a_slow_computer();
+    check_who_walks_along();
     return result();
 }

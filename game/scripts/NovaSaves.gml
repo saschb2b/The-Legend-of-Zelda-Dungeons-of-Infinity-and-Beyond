@@ -1,11 +1,10 @@
 // What the menus show about a player and their saved run.
 
 function NovaSave_Summary(player) {
-    var user = global.Users[player];
+    var user = global.Users[player], save = NovaSave_Of(player);
     var summary = {name: user.Name, saved: false, character: 0, floor: 0, health: 0, hearts: 0, time: 0, bosses: 0,
-        bonus: StartingGear.None, level: 0, preset: 0, lamp: 0};
-    if (user.Name == "" || !is_struct(user.SaveData)) return summary;
-    var save = user.SaveData;
+        bonus: StartingGear.None, level: 0, preset: 0, lamp: 0, of_stairs: NovaStairs_Has(player)};
+    if (user.Name == "" || !is_struct(save)) return summary;
     summary.saved = true;
     summary.floor = NovaShape_IsNumber(save[$ "Level"]) ? max(0, floor(save.Level)) : 0;
     summary.time = NovaShape_IsNumber(save[$ "TimePlayed"]) ? save.TimePlayed : 0;
@@ -35,8 +34,10 @@ function NovaSave_Missing() {
     return !instance_exists(oSave) || oSave.Trouble != "";
 }
 
-// In a browser the page around the game asks then before it goes (platforms/browser/page.js)
-global.NovaSaveSteps = time_source_create(time_source_global, 10, time_source_units_frames, function() { beyond_unsaved(NovaSave_Missing()); }, [], -1);
+// In a browser the page around the game asks then before it goes (platforms/browser/page.js). Who says yes there gives up the floor (NovaStairs)
+global.NovaSaveSteps = time_source_create(time_source_global, 10, time_source_units_frames, function() {
+    beyond_unsaved(NovaSave_Missing(), NovaStairs_File(global.UserIndex));
+}, [], -1);
 time_source_start(global.NovaSaveSteps);
 
 function NovaPlayer_Stat(player, stat) {
@@ -47,8 +48,8 @@ function NovaPlayer_Stat(player, stat) {
 // Microseconds as "1h 20m"
 function NovaPlayTime(time) {
     var minutes = floor(max(0, time) / 60000000);
-    if (minutes >= 60) return string(minutes div 60) + "h " + string(minutes mod 60) + "m";
-    return string(max(minutes, time > 0 ? 1 : 0)) + "m";
+    if (minutes >= 60) return Say("menus.time.hours", {hours: minutes div 60, minutes: minutes mod 60});
+    return Say("menus.time.minutes", {minutes: max(minutes, time > 0 ? 1 : 0)});
 }
 
 // When each player played last, for the list of players
@@ -74,7 +75,7 @@ function NovaPlayed_Text(player) {
     if (played <= 0) return "";
     var days = floor(date_current_datetime()) - floor(played);
     if (days < 0) return "";
-    if (days == 0) return "today";
-    if (days == 1) return "yesterday";
-    return string(days) + " days ago";
+    if (days == 0) return Say("menus.played.today");
+    if (days == 1) return Say("menus.played.yesterday");
+    return Say("menus.played.days_ago", {count: days});
 }

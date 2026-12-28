@@ -32,15 +32,44 @@ void Trail::follow(double x, double y, int64_t time) {
     places_[0] = here;
 }
 
-Trail::Point Trail::at(int which) const {
+void Trail::go_on(int64_t time) {
+    if (count_ > 0 && (time < now_ || time - places_[0].time >= kLies)) clear();
+    now_ = time;
+}
+
+Trail::Point Trail::at(int which, int most) const {
+    constexpr double kLast = 3;       // so many places before the end they begin to make room
     if (count_ == 0) return {};
     const Place& place = places_[std::min(which, count_ - 1)];
     const double age = std::clamp(static_cast<double>(now_ - place.time) / kLies, 0.0, 1.0);
     // The oldest ones make room before they are forgotten.
     const double part = std::min(std::hypot(places_[0].x - places_[1].x, places_[0].y - places_[1].y) / kApart, 1.0);
-    const double left = std::clamp((kPoints - 1 - which - part) / 3, 0.0, 1.0);
+    const double left = std::clamp((most - 1 - which - part) / std::min(most / kLast, kLast), 0.0, 1.0);
     const double lies = which >= count_ ? 0 : (1 - age * age * (3 - 2 * age)) * left;
     return {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(lies)};
+}
+
+Ways lay_ways(const Trails& trails, const Heroes& heroes) {
+    constexpr float kAhead = 0.05f;  // pixels: a way begins just before him, or the grass where he stands would lie along the line that comes from the last one
+    std::array<const Trail*, Heroes::kMost> all{};
+    int count = 0, next = 0;
+    for (const Heroes::Place& hero : heroes) all[static_cast<size_t>(count++)] = &trails[static_cast<size_t>(hero.hero)];
+    for (int hero = 0; hero < Heroes::kMost && count > 0; hero++) {
+        const Trail& trail = trails[static_cast<size_t>(hero)];
+        if (!heroes.find(hero) && !trail.empty()) all[static_cast<size_t>(count++)] = &trail;
+    }
+    Ways ways;
+    for (int number = 0; number < count; number++) {
+        const Trail& trail = *all[static_cast<size_t>(number)];
+        if (next > 0) {
+            const Trail::Point here = trail.at(0), last = trail.at(1);
+            const float across = here.x - last.x, down = here.y - last.y, way = std::max(std::hypot(across, down), kAhead);
+            ways[static_cast<size_t>(next++)] = {here.x + across / way * kAhead, here.y + down / way * kAhead, 0};
+        }
+        const int others = count - 1 - number, most = (Trail::kPoints - next - others) / (others + 1);
+        for (int i = 0; i < most; i++) ways[static_cast<size_t>(next++)] = trail.at(i, most);
+    }
+    return ways;
 }
 
 }  // namespace beyond

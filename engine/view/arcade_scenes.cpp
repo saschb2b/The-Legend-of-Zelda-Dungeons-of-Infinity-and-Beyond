@@ -48,7 +48,7 @@ Area glass(int look, bool is_strip) {
 }
 
 // The parts of their pictures, and where they lie: in the last row, beside the stage and the tables
-constexpr Area kParts[] = {{0, 7, 24, 22}, {0, 7, 24, 22}, {15, 1, 50, 9}};
+constexpr Area kParts[] = {{0, 7, 24, 22}, {0, 7, 24, 22}, {15, 1, 50, 9}, {0, 0, 34, 7}};
 static_assert(std::size(kParts) == ArcadeScenes::kFronts);
 constexpr Area place_of(ArcadeScenes::Front front) {
     int left = ArcadeScenes::kStageWide + ArcadeScenes::kWide;
@@ -115,7 +115,15 @@ void ArcadeScenes::lay_glass(Drawing& drawing, uint32_t looks) {
 const Area& ArcadeScenes::all_of(Front front) { return kParts[front]; }
 
 void ArcadeScenes::lay_front(Graphics& graphics, const Graphics::Recording& drawing, double left, double top, ThingShape shape, bool is_fine) {
-    const Front front = shape == ThingShape::kClawMachine ? kClaw : shape == ThingShape::kPopMachine ? kCans : shape == ThingShape::kDanceStage && !is_fine ? kTitle : kFronts;
+    const Front front = [&] {
+        switch (shape) {
+            case ThingShape::kClawMachine: return kClaw;
+            case ThingShape::kPopMachine: return kCans;
+            case ThingShape::kDanceStage: return is_fine ? kFronts : kTitle;
+            case ThingShape::kBellTower: return kWord;
+            default: return kFronts;
+        }
+    }();
     if (front == kFronts) return;
     const Area& part = all_of(front);
     graphics.set_view(static_cast<float>(left + part.x), static_cast<float>(top + part.y), static_cast<float>(part.width), static_cast<float>(part.height), place_of(front));

@@ -1,4 +1,4 @@
-if(State != ArcadeState.UnUsed){
+if(NovaPartyScene_DrawsGame()){
 
 	surface_set_target(GameSurface);
 

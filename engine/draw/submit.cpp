@@ -18,7 +18,7 @@ void Graphics::submit() {
         if (gl_.mixes_uniforms) use_settled();
         find_passes();
         if (watches_) choose_passes();
-        send_passes();
+        holds_back_ ? hold_passes() : send_passes();
         commands_.clear();
         if (recordings_.empty()) barrier_ = 0;
     }
@@ -32,7 +32,7 @@ void Graphics::submit() {
     state_.matrices = 0;
     matrices_changed_ = true;  // The last ones need not be the present ones: they may belong to a recording.
     used_ = 0;
-    const auto remove = [&](size_t slot) { watches_ ? remove_later(slot, 0) : delete_texture(slot); };
+    const auto remove = [&](size_t slot) { keeps_removed() ? remove_later(slot, 0) : delete_texture(slot); };
     for (const size_t slot : removed_textures_) remove(slot);
     removed_textures_.clear();
     constexpr size_t kSpares = 8;
@@ -129,9 +129,11 @@ void Graphics::find_passes() {
         }
         Pass& pass = passes_.back();
         pass.count++;
-        if (commands_[i].kind == Command::kClear) continue;
+        if (commands_[i].kind == Command::kClear || commands_[i].kind == Command::kClearDepth) continue;
         for (const int slot : state.textures) {
-            if (textures_[index(slot)].framebuffer) pass.read(slot);
+            const Texture& texture = textures_[index(slot)];
+            if (texture.framebuffer) pass.read(slot);
+            if (texture.depths_of) pass.read(texture.depths_of);
         }
     }
 }
@@ -205,9 +207,16 @@ void Graphics::send(const Command& command) {
         gl_.Clear(gl::kColourBuffer);
         return;
     }
+    if (command.kind == Command::kClearDepth) {
+        gl_.DepthMask(1);
+        gl_.Clear(gl::kDepthBuffer);
+        gl_.DepthMask(sent_.state.depth & kHiding ? 1 : 0);
+        return;
+    }
     send_shader(state);
     send_textures(state);
     send_blending(state);
+    send_depth(state);
     sent_.nothing = false;
     constexpr uint32_t kStretch = 4 * kMostQuads;
     const Block& block = blocks_[index(command.block)];
@@ -219,7 +228,7 @@ void Graphics::send(const Command& command) {
         if (command.kind == Command::kLines) {
             gl_.DrawArrays(gl::kLines, static_cast<int>(first), static_cast<int>(count));
         } else {
-            use_order(is_shared ? block.order : indices_);
+            use_order(is_shared ? block.order : state.depth & kOneSided ? turning_ : indices_);
             const void* const place = reinterpret_cast<const void*>((is_shared ? at : first) / 4 * 6 * sizeof(uint16_t));
             gl_.DrawElements(gl::kTriangles, static_cast<int>(count / 4 * 6), gl::kShort, place);
         }
@@ -359,6 +368,25 @@ void Graphics::send_blending(const State& state) {
     if (!sent_.nothing && std::equal(state.factors, state.factors + 4, old.factors)) return;
     gl_.BlendFuncSeparate(state.factors[0], state.factors[1], state.factors[2], state.factors[3]);
     std::copy_n(state.factors, 4, old.factors);
+}
+
+void Graphics::send_depth(const State& state) {
+    uint32_t& old = sent_.state.depth;
+    if (!sent_.nothing && state.depth == old) return;
+    if (sent_.nothing) {
+        gl_.PolygonOffset(-1, -4);
+        gl_.CullFace(gl::kFront);  // Rows of a surface go down, so what goes around to the left in a picture goes to the right here.
+    }
+    // Without the test nothing is written either.
+    state.depth & kTested ? gl_.Enable(gl::kDepthTest) : gl_.Disable(gl::kDepthTest);
+    state.depth & kNearer ? gl_.Enable(gl::kMoved) : gl_.Disable(gl::kMoved);
+    const bool is_one_sided = (state.depth & kOneSided) != 0, is_same = (state.depth & kSameDepth) != 0;
+    if (sent_.nothing || is_same != ((old & kSameDepth) != 0)) gl_.DepthFunc(is_same ? gl::kEqual : gl::kLessOrEqual);
+    if (sent_.nothing || is_one_sided != ((old & kOneSided) != 0)) {
+        is_one_sided ? gl_.Enable(gl::kCullFace) : gl_.Disable(gl::kCullFace);
+    }
+    gl_.DepthMask(state.depth & kHiding ? 1 : 0);
+    old = state.depth;
 }
 
 void Graphics::use_order(uint32_t buffer) {

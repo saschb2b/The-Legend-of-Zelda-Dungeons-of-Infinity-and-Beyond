@@ -6,13 +6,16 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 | --- | --- |
 | `scripts/NAME.gml` | Functions, enums and macros |
 | `objects/OBJECT/EVENT.gml` | What an object does in an event. The names of events are GameMaker's: `Create_0`, `Step_0` (step), `Step_1` (begin step), `Step_2` (end step), `Alarm_N`, `Draw_0`, `Draw_64` (GUI), `Other_N`, `Collision_OBJECT`, `Destroy_0`, `CleanUp_0` |
+| `text/` | [Every word that a player reads](../engine/docs/TEXT.md): English in `en/`, each other language in one file, with a page about how it sounds |
 | `additions.txt`, `pictures/`, `sounds/`, `shaders/` | What the original lacks, see [the format](../engine/docs/ADDITIONS.md) |
 | `setup/` | The first page, while the original is loading: `scene.png` lies behind it, the place of the title without its rain, `title.png` is our logo, whose letters are those of the font [Cinzel](setup/LICENSE.txt). `engine/tools/title_pictures.py` makes both. `letters.png` has the characters from space to ~ of the font [Silkscreen](setup/LICENSE.txt), 16 in a row, 8 x 9 pixels each |
+| `models/` | [Chests, presents, tables, a stool and shop signs to edit in Blender](../docs/MODELS.md). Beasts, masks and statues, carved by `engine/tools/models/` with Blender after the game's drawings, see "Carved" in [VIEW.md](../engine/docs/VIEW.md) |
 | `buttons/` | Kenney's button glyphs, with their checksums in `manifest.json` |
-| `touch/controls.png` | The buttons for touch screens, drawn by `tools/touch_picture.py` with these glyphs |
+| `touch/controls.png`, `touch/letters.txt` | The buttons for touch screens, drawn by `tools/touch_picture.py` with these glyphs, and the letters for the words on them |
 | `pictures/sNovaLogo.png`, `sNovaPlace_Far.png` | Our logo, and what the castle far behind the title is built of, painted by `engine/tools/place_far.py` in the colours of the game's tiles. All else that one sees there is the game's first floor |
 | `pictures/sNovaWritten.png`, `sNovaMark.png` | The board of wood and the slab of stone from which signs and gravestones are read, and what stands below the last line on them and on parchment, painted by `engine/tools/written_pictures.py` |
-| Other `pictures/sNova….png` | The letters and hearts of the interface over the HD-2D view, made by `engine/tools/interface.py`. The headings are in the font [Cinzel](setup/LICENSE.txt) |
+| Other `pictures/sNova….png` | The hearts and other small things of the interface over the HD-2D view, made by `engine/tools/interface.py` |
+| `pictures/sFont_….png`, `sNovaLetters.png`, `sNovaSerif.png`, `sNovaSans.png`, `letters.txt` | [The letters](../engine/docs/TEXT.md#letters): those of the original with what other languages need, the font [Cinzel](setup/LICENSE.txt) of our headings, and [Alegreya Sans](setup/LICENSE.txt) for what stands over the world. `engine/tools/letters.py` makes them |
 
 ## Where it comes from
 

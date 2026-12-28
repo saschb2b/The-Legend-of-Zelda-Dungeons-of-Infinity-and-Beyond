@@ -13,6 +13,7 @@
 #include "library/library.h"
 #include "script/native_code.h"
 #include "tests/system_checks.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -43,7 +44,9 @@ public:
             return false;
         }
         begin(std::move(game), &scripts);
-        return files.set_added({engine->game.pack.data(), engine->game.pack.size()}, engine->game.added_files, error);
+        if (!files.set_added({engine->game.pack.data(), engine->game.pack.size()}, engine->game.added_files, error)) return false;
+        Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return files.read(path, to); });
+        return true;
     }
 
     // Calls a function by its name, for the global struct. An error is counted as a failure, unless `fails` is true, then it has
@@ -73,6 +76,7 @@ public:
     Window window;
     Input input;
     Clock clock;
+    Languages languages;
     Mixer mixer;
     Drawing drawing;
     std::unique_ptr<Engine> engine;
@@ -83,7 +87,7 @@ private:
         options.steps = 1;
         clock.count_steps();
         clock.start(0);
-        engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, options);
+        engine = std::make_unique<Engine>(std::move(game), drawing, mixer, files, input, window, clock, languages, options);
         engine->sound_files.load(0, engine->game, files, mixer);
         add_library(engine->scripts);
         if (native) engine->scripts.set_native(*native);

@@ -1,5 +1,7 @@
 LargeBodyCollision = place_meeting(x, y, oBoss_Moldorm) || place_meeting(x, y, oBoss_Moldorm_BodyL);
 
+if(Hit_Started) NovaPartyFoes_TurnToStriker(); //how strong that was is a question of his sword
+
 if(oLink.State != LinkState.FallingOverEdge && oLink.State != LinkState.Falling && oBoss_Moldorm.State == EnemyState.Walking){
 
 

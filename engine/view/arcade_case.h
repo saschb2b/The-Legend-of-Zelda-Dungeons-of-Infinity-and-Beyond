@@ -41,6 +41,8 @@ void add_lid(Joinery& make, const Case& around, const Dot& lip, double high, con
 Modeller add_sign(Joinery& make, const Case& around, const Dot& top, const Dot& foot, const Picture& picture, const Paint& frame);
 // A thick screen deep in a black frame. It shows this part of the picture, or a game (arcade_scenes.h).
 Modeller add_screen(Joinery& make, const Case& around, const Dot& over, const Dot& under, const Picture& part, double aside, double above, double bulge);
+// A face with these corners: the upper ones from the left to the right, then the lower ones
+void add_face(Modeller& to, const Vector& a, const Vector& b, const Vector& c, const Vector& d, const Paint& paint);
 // The author's paint below the buttons: this part of the picture, or the finer one
 void add_strip(Joinery& make, const Case& around, const Dot& top, const Dot& foot, const Picture& part, int look);
 

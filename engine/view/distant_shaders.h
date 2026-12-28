@@ -15,6 +15,27 @@ vec3 behind(vec2 at) {  // at a place of the picture
 }
 )";
 
+// Around a closed room, for an eye that goes around the player (Scene::draw_back): a dark with a little light in its air far away, at the height of the eye.
+// Whatever ends in it takes it from here, so that no border shows. The walls that are nearer than the player end lower the higher the eye climbs, or their
+// dark upper halves would hide the room from it.
+constexpr const char* kDarkOverWalls = R"(
+uniform vec4 Vault;       // its colour, and the height from which on the walls of a closed room are lost in it. 0: it has none
+uniform vec4 Sinks;       // what of a place says whether it is near (0) or further away than he is (1), and the height at which the near walls end
+float ends_at(vec2 place) { return mix(Sinks.w, Vault.a, clamp(dot(place, Sinks.xy) + Sinks.z, 0.0, 1.0)); }
+float lost_at(vec3 place) { return Vault.a > 0.0 ? smoothstep(29.0, ends_at(place.xy), place.z) : 0.0; }
+)";
+constexpr const char* kDarkAround = R"(
+uniform vec4 InTheDark;   // that light, and its row in the picture
+vec3 dark_at(vec2 at) {   // at a place of the picture
+    float off = (at.y - InTheDark.a) * (at.y > InTheDark.a ? 3.2 : 4.0), own = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    return Vault.rgb + InTheDark.rgb * exp(-off * off) + (own - 0.5) / 255.0;
+}
+)";
+constexpr const char* kDarkFragment = R"(
+varying vec2 place;
+void main() { gl_FragColor = vec4(dark_at(place), 1.0); }
+)";
+
 // Soft patches (Patch in distant_places.h). The coordinates are the way from the middle of one, and alpha says what it is. What it has painted is as
 // far away as something can be, and alpha of the picture tells the lens so.
 constexpr const char* kDistantVertex = R"(

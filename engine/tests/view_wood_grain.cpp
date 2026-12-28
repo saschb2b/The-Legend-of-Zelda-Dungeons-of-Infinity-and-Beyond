@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "view/atlas.h"
-#include "view/camera.h"
 #include "view/furniture.h"
+#include "view/knotted_roots.h"
 #include "view/planed_wood.h"
 #include "view/props.h"
 #include "view/village_models.h"
@@ -68,17 +68,18 @@ Told read(const Corners& corners) {
 int way_of(const Told& told) { return static_cast<int>(std::max_element(told.along, told.along + 3) - told.along); }
 
 void test_numbers() {
-    bool same = true, moved = true, kept = true;
+    bool same = true, moved = true, kept = true, barked = true;
     for (const double more : {0.0, static_cast<double>(Props::kOverhead), static_cast<double>(Props::kOnCanvas), static_cast<double>(Props::kOnCanvas) + static_cast<double>(Props::kOverhead)}) {
-        for (int test = 0; test < 6; test++) {
-            const bool is_cut = test % 2 == 1;
-            const int part = test / 2 * 2;  // of something that moves (Modeller::moving). Its numbers are larger, and have fewer digits left.
+        for (int test = 0; test < 9; test++) {
+            const bool is_cut = test % 3 == 1, is_bark = test % 3 == 2;
+            const int part = test / 3 * 2;  // of something that moves (Modeller::moving). Its numbers are larger, and have fewer digits left.
+            const double far = is_bark ? 150 : 320;
             Corner corners[4] = {};
-            const WoodPlace places[4] = {{is_cut ? -6.5 : 3.25, is_cut ? 7.875 : 111.875}, {is_cut ? 6.5 : 320, is_cut ? 7.875 : 111.875}, {is_cut ? -6.5 : 3.25, is_cut ? -7.0 : 127.0}, {is_cut ? 6.5 : 320, is_cut ? -7.0 : 127.0}};
+            const WoodPlace places[4] = {{is_cut ? -6.5 : 3.25, is_cut ? 7.875 : 111.875}, {is_cut ? 6.5 : far, is_cut ? 7.875 : 111.875}, {is_cut ? -6.5 : 3.25, is_cut ? -7.0 : 127.0}, {is_cut ? 6.5 : far, is_cut ? -7.0 : 127.0}};
             const double row = more < static_cast<double>(Props::kOnCanvas) ? kRow : Atlas::kPaints + 2;
             for (Corner& corner : corners) corner.u = static_cast<float>(more + kColumn + 0.5), corner.v = static_cast<float>(Modeller::kPlain * (1 + part) + row + 0.5);
             const Corner before = corners[0];
-            WoodGrain::tell(corners, places, is_cut);
+            WoodGrain::tell(corners, places, is_cut, is_bark);
             for (int i = 0; i < 4; i++) {
                 bool cut = false;
                 const WoodPlace got = WoodGrain::place_of(corners[i], cut), first = WoodGrain::place_of(corners[0], cut);
@@ -86,12 +87,14 @@ void test_numbers() {
                 (part ? moved : same) = (part ? moved : same) && cut == is_cut && std::fabs(along) < 0.01 && std::fabs(across) < (part ? 0.51 : 0.01);
                 const Corner plain = WoodGrain::without(corners[i]);
                 kept = kept && WoodGrain::is_told(corners[i]) && plain.u == before.u && plain.v == before.v;
+                barked = barked && WoodGrain::is_bark(corners[i]) == is_bark && !WoodGrain::is_bark(plain);
             }
         }
     }
     check(same, "a corner says where on its wood it is");
     check(moved, "one of something that moves does so in halves of a pixel");
     check(kept, "and the pixel of its colour is still in there, on the canvas of the game and on that of the view");
+    check(barked, "and it says whether there is bark on it");
 }
 
 // A room may lie anywhere on its floor, and a body is built once and then put into all of them.
@@ -169,50 +172,37 @@ void test_bodies() {
     }
     all.add("a stake of a palisade", build_grown(true, [](Modeller& to) { add_stake(to, 6, 3); }));
     all.add("a post", build_grown(true, [](Modeller& to) { add_post(to, 4, 11, 12); }));
+    all.add("roots on a wall", build_grown(true, add_knotted_roots));
     check(all.bodies > 40, std::to_string(all.bodies) + " bodies of the game have wood in one colour, on " + std::to_string(all.faces) + " faces");
     check(all.level, "and all of them keep their colours");
     check(all.drawn_out < 1.6, "nowhere it is drawn out: " + std::to_string(all.drawn_out) + " on " + all.what);
 }
 
-// Whether the camera sees something of it at a place of the picture, which has x as the room and its rows downwards
-bool is_covered(const Corners& corners, const Dot& at) {
-    const auto shown = [](const Corner& corner) {
-        const Vector place = place_of(corner);
-        return Dot{place.x, place.y * TiltedCamera::kCosine - place.z * TiltedCamera::kSine};
-    };
-    for (size_t first = 0; first + 4 <= corners.size(); first += 4) {
-        constexpr size_t kHalves[][3] = {{0, 1, 2}, {1, 3, 2}};
-        for (const auto& half : kHalves) {
-            const Dot a = shown(corners[first + half[0]]), b = shown(corners[first + half[1]]), c = shown(corners[first + half[2]]);
-            const double whole = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-            if (std::fabs(whole) < 1e-6) continue;
-            const double along = ((at.x - a.x) * (c.y - a.y) - (at.y - a.y) * (c.x - a.x)) / whole, across = ((b.x - a.x) * (at.y - a.y) - (b.y - a.y) * (at.x - a.x)) / whole;
-            if (along > -1e-6 && across > -1e-6 && along + across < 1 + 1e-6) return true;
-        }
-    }
-    return false;
-}
-
-// The point of a stake is narrower than its bark. Nobody may look into it there, so in the picture it is in one piece from its tip downwards.
+// The point of a stake is a body of its own. Nobody may look in between it and the bark, so in the picture nothing is open that has wood on all four sides.
 void test_stakes() {
-    int gaps = 0;
+    constexpr double kAcross = 0.2, kDown = 0.1;
+    constexpr int kRows = 120;
+    int holes = 0;
     for (const bool fine : {false, true}) {
         for (int seed = 0; seed < 30; seed++) {
             const Corners corners = build(fine, [&](Modeller& to) { add_stake(to, 6, seed); });
             double left = 1e9, right = -1e9, high = 0;
             for (const Corner& corner : corners) left = std::min(left, place_of(corner).x), right = std::max(right, place_of(corner).x), high = std::max(high, place_of(corner).z);
             const double top = -4 * TiltedCamera::kCosine - high * TiltedCamera::kSine;
-            for (double x = left + 0.3; x < right - 0.3; x += 0.2) {
-                bool begun = false;
-                for (double row = top; row < top + 12; row += 0.1) {
-                    const bool here = is_covered(corners, {x, row});
-                    gaps += begun && !here;
-                    begun = begun || here;
-                }
+            const int columns = static_cast<int>((right - left) / kAcross);
+            std::vector<bool> there;
+            for (int at = 0; at < columns * kRows; at++) there.push_back(is_covered(corners, {left + (at % columns + 0.5) * kAcross, top + at / columns * kDown}));
+            const auto is_there = [&](int column, int row) { return there[static_cast<size_t>(row * columns + column)]; };
+            for (int at = 0; at < columns * kRows; at++) {
+                const int column = at % columns, row = at / columns;
+                bool beside[4] = {};
+                for (int i = 0; i < columns; i++) beside[i > column] = beside[i > column] || is_there(i, row);
+                for (int i = 0; i < kRows; i++) beside[2 + (i > row)] = beside[2 + (i > row)] || is_there(column, i);
+                holes += !is_there(column, row) && beside[0] && beside[1] && beside[2] && beside[3];
             }
         }
     }
-    check(gaps == 0, "the stakes of a palisade are closed above: " + std::to_string(gaps) + " places to look into them");
+    check(holes == 0, "the stakes of a palisade are closed above: " + std::to_string(holes) + " places to look into them");
 }
 
 // How strong the lines of a small ring around the middle of a cut end are, if the rings begin there in the picture (body_shaders.h)

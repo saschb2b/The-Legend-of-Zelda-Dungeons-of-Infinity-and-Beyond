@@ -22,7 +22,7 @@ switch(State){
 				with(oBoss_Armos){
 					instance_destroy(id);
 				}
-				MsgBox("Something went wrong, report bug to dev: code 1");
+				MsgBox(Say("dungeon.wrong"));
 			}
 			State = EnemyState.Killed;
 			break;

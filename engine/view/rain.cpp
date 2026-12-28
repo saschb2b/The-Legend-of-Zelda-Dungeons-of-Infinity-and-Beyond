@@ -95,7 +95,7 @@ void Rain::step(const Sky& sky) {
         if (above && drop.left <= 0) land(drop);
     }
     drops_.erase(std::remove_if(drops_.begin(), drops_.end(), [](const Drop& drop) { return drop.left <= -kOpen; }), drops_.end());
-    for (waiting_ += rate_; waiting_ >= 1; waiting_--) start_some(sky);
+    for (waiting_ += rate_ * sky.much; waiting_ >= 1; waiting_--) start_some(sky);
 }
 
 void Rain::fill(const Sky& sky) {
@@ -136,7 +136,10 @@ void Rain::burst(const Cover& at, bool large, float strength) {
     const Cover before{at.on, at.x, at.y + kFar, at.z};
     trace(Trace::kSpray, before, large ? 1.0f : 0.6f, 4, strength * 0.7f);
     if (large || dice_.roll() < 0.14f) add_beads(before, large ? 4 : 2, 0.36f, 0.5f, 0.24f, strength * 0.8f);
-    if (dice_.roll() < (large ? 0.8f : 0.22f)) trace(Trace::kRun, before, dice_.between(1.4f, 2.8f), static_cast<int>(dice_.between(22, 48)), strength * 0.6f);
+    constexpr float kShortest = 5;
+    const float most = (at.z - at.foot) / kRuns;  // steps to the ground
+    if (most < kShortest || dice_.roll() > (large ? 0.8f : 0.22f)) return;
+    trace(Trace::kRun, before, dice_.between(1.4f, 2.8f), static_cast<int>(std::min(dice_.between(22, 48), most)), strength * 0.6f);
 }
 
 // Fine rain makes waves that are as quick as they are small. One sees them best where the sky is seen in the water.

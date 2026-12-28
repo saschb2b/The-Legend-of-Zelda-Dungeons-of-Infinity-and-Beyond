@@ -95,7 +95,7 @@ What happens there has a name:
 
 | Event | When | What it says | Question |
 | --- | --- | --- | --- |
-| `start` | The title has led on, into the menu or at the very first start into the forest, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `before`, how the last start ended: `ended` by itself, `closed` in the background, `cut` while the game was open, `early`, before its first picture, `crash`, `none` if there was none, on Android also `memory`, because there was too little of it, and `hung`, because the game did not answer any more ([Android notes that down](#how-it-is-sent)), or `unknown` in a browser. `seconds` until the first picture. `shaders`, for how many seconds shaders were translated, also while the original came. `drawn`, how many milliseconds a picture of the rooms takes the graphics chip, as it was measured last, or 0 without the HD-2D view. `control`: `keys`, `mouse` (somebody has clicked to get there), `touch-stick` or `touch-pad` (with what one walks on the glass), `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10 | 1, 5, 6 |
+| `start` | The title has led on, into the menu or at the very first start into the forest, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `before`, how the last start ended: `ended` by itself, `closed` in the background, `cut` while the game was open, `early`, before its first picture, `crash`, `none` if there was none, on Android also `memory`, because there was too little of it, and `hung`, because the game did not answer any more ([Android notes that down](#how-it-is-sent)), or `unknown` in a browser. `seconds` until the first picture. `shaders`, for how many seconds shaders were translated, also while the original came. `drawn`, how many milliseconds a picture of the rooms takes the graphics chip, as it was measured last, or 0 without the HD-2D view. `control`: `keys`, `mouse` (somebody has clicked to get there), `touch-stick` or `touch-pad` (with what one walks on the glass), `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10. `speaks`, the language of the game: `en`, `fr`, `pt-BR`, or `own` for one that somebody has put into the folder `texts` beside the saves, because the name of their file is not sent. `instead`, the language of the device if the game speaks another one, or `none` | 1, 5, 6, 8 |
 | `pace` | A place is left after 5 seconds or more | `fps`, how many pictures a second there were, `lowest`, how many in its slowest stretch. `longest`, how long one picture stood still, `loading`, how long the first one took, both in milliseconds. `minutes`. `by`, what took longest if it was 100 ms or more, [as in the log](../engine/docs/PLATFORMS.md#what-a-device-says) | 1 |
 | `cut` | The start before has not ended by itself: somebody ended it from outside, or the battery did | `minutes` since it began. The place, the quality and the version are those of that start, and its `pace` comes before it | 2 |
 | `crash` | The same, and its log says that the program has crashed, or Android does | `minutes` | 2 |
@@ -107,7 +107,7 @@ What happens there has a name:
 | `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Assist were on | 4 |
 | `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
 | `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
-| `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent | 5 |
+| `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |
 | `shop` | A room with a shop is left | `bought`, how many things | 7 |
 | `game` | A machine that somebody has played is left | `game`: `claw`, `poker`, `mothula`, `pitfall`, `zerberk`. `result`: `won`, `lost`, `even`, or `played` where there is nothing to win | 7 |
 
@@ -128,18 +128,18 @@ The scripts tell what only they know (`game/scripts/NovaTell.gml`), the program 
 
 ### What to look at in Umami
 
-*Browser*, *OS*, *Device*, *Pages* and *Languages* count views alone. As filters they reach the events, too, and a filter is how one compares two chips or two versions (*Tag*).
+*Browser*, *OS*, *Device*, *Pages* and *Languages* count views alone. As filters all but *Languages* reach the events, too, and a filter is how one compares two chips or two versions (*Tag*).
 
 | Question | Where |
 | --- | --- |
 | 1 Does it run well? | *Events > Properties*, `pace`, `fps` and `longest`. Filter: Browser is `Mali-G31`, Path begins with `/floor/06`. `by` says what to repair. Whether a chip got the quality that it can do: `start`, `drawn` beside `?view=` in the path. A picture has 10 |
-| 2 Does it end badly? | *Events*: `crash` and `cut` against `start`, filtered by Tag. *Properties* `minutes`. The path says where. *Properties*, `start`, `before`: `early` is a start in which nobody came as far as the title |
+| 2 Does it end badly? | *Events*: `crash` and `cut` against `start`, filtered by Tag. *Properties* `minutes`. The path says where. *Properties*, `start`, `before`: `early` is a start in which nobody came as far as the title. `continue`, `from`, filtered by OS: how often an adventure was cut off and goes on |
 | 3 Does everybody get in? | *Properties*, `install`, `problem`, filtered by OS. `update`, `problem` |
 | 4 How far do they get? | *Funnel* over the paths `/floor/00-forest`, `/floor/01-castle`, `/floor/03-prison`, `/floor/06-village`, `/floor/07-lanmola`, `/floor/11-moldorm`, `/floor/13-agahnim` and the event `victory`, with a window of a day. *Properties*, `death`, `by`, filtered by the path of a floor. `boss`, `won`, filtered by the same |
 | 5 Do they come back? | *Properties*, `start`, `days` and `adventures`. `tent`, `to` against `continue` |
 | 6 What do they play with? | *Properties*, `start`, `control`, `picture`, `blur`, `vibration`. Up to 3.0.0-beta.3 `control` says `touch` for the D-pad on the glass, the only way to walk there was. From beta.4 on whoever has not chosen has the stick. Up to beta.4 `keys` also stands for the mouse. From beta.5 on `control` of `adventure` says what people play with, that of `start` only what brought them to the menu |
 | 7 What do they see? | *Pages*, `/village/`. *Properties*, `game` and `shop` |
-| 8 Which languages? | *Languages* |
+| 8 Which languages? | *Languages* has those of the devices. The game takes that one by itself if it has it, so what stands high there and is not in the game is the next one to translate. *Properties*, `start`, `speaks`: in which ones it is played. `instead`: who has a French device and plays in English all the same, or has to |
 
 An adventure can take more than one evening, and each of them is a visit. A funnel sees only what lies in one visit, so it shows where people stop for the day. `death` and `leave` show where an adventure ends.
 

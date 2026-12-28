@@ -20,7 +20,7 @@ using namespace beyond;
 namespace {
 
 constexpr int kSide = 16, kFine = SkinPainter::kBestFine;
-constexpr int kPot = 0, kFlowers = 4;  // in kFormTable
+constexpr int kSkull = 1, kFlowers = 4;  // in kFormTable
 
 // As the game's own shader darkens a thing in a dark room: what is there without lamps counts for bright pixels only.
 constexpr const char* kPlaces = R"(
@@ -90,7 +90,7 @@ public:
         flat_ = graphics_.add_surface(Atlas::kCanvasWidth, Atlas::kCanvasHeight);
         skins_ = graphics_.add_surface(Atlas::kCanvasWidth * kFine, Atlas::kCellsHeight * kFine);
         bodies_.open(true);
-        bodies_.enter(1, false, 0);
+        bodies_.enter(1, false, 0, 0);
         return game_ >= 0;
     }
     void stop() {
@@ -153,7 +153,7 @@ private:
         for (Stand& stand : stands) stand.type = &type_;
         stands[0].form = &kFormTable[kFlowers];
         stands[0].drawing = draw(flower_, light);
-        stands[1].form = &kFormTable[kPot];
+        stands[1].form = &kFormTable[kSkull];
         stands[1].instance = 1;
         stands[1].drawing = draw(drawings_[drawing], light);
         graphics_.set_target(flat_);

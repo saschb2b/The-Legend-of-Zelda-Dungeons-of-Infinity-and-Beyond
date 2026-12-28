@@ -17,5 +17,7 @@ constexpr double kBarkSteep = 2.4;                // the slope of 1 or 0 in red 
 
 constexpr int kBarkParts = 17;  // each as long as one of made_pictures.h
 void make_bark(Pixels& picture, int part);
+// Half as fine and as large as half a square pattern of made_pictures.h, for bodies that still have their bark on (wood_grain.h)
+Pixels make_small_bark(const Pixels& bark);
 
 }  // namespace beyond

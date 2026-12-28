@@ -9,6 +9,10 @@
 #include "view/chest.h"
 #include "view/flora.h"
 #include "view/forms.h"
+#include "view/pot_paint.h"
+#include "view/pots.h"
+#include "view/props.h"
+#include "view/pumpkins.h"
 #include "view/switch_walls.h"
 #include "view/village_signs.h"
 
@@ -61,7 +65,8 @@ const char* sprite_of(const Form& form) {
         {ThingShape::kCabinet, "sArcade"}, {ThingShape::kPokerCabinet, "sArcade_Poker"}, {ThingShape::kTelevision, "sArcade_ShredderTV"}, {ThingShape::kArcadePorch, "sNovaArcade_Porch"},
         {ThingShape::kPinball, "sNovaArcade_Pinball"}, {ThingShape::kRacer, "sNovaArcade_Racer"}, {ThingShape::kRacerSeat, "sNovaArcade_Seat"}, {ThingShape::kDanceStage, "sNovaArcade_Stage"},
         {ThingShape::kBallRain, "sNovaArcade_Rain"}, {ThingShape::kRoundTable, "sNovaArcade_Table"}, {ThingShape::kSmallTable, "sNovaArcade_SmallTable"}, {ThingShape::kStool, "sNovaArcade_Stool"},
-        {ThingShape::kPrizes, "sNovaArcade_Prizes"}, {ThingShape::kFairyPost, "sNovaArcade_Post"},
+        {ThingShape::kPrizes, "sNovaArcade_Prizes"}, {ThingShape::kFairyPost, "sNovaArcade_Post"}, {ThingShape::kBellTower, "sNovaFair_Tower"}, {ThingShape::kTowerBell, "sNovaFair_Bell"},
+        {ThingShape::kTowerPuck, "sNovaFair_Puck"}, {ThingShape::kCuccoRide, "sNovaFair_Ride"}, {ThingShape::kCuccoWing, "sNovaFair_Wing"},
     };
     if (form.object == std::string_view("oItem_TreasureBlock")) return "sItem_TreasureBlock";
     for (const auto& [shape, sprite] : kSprites) {
@@ -70,20 +75,77 @@ const char* sprite_of(const Form& form) {
     return "";
 }
 
+// One of each floor that has some
+void add_pots(Bodies& to, const Body& pot) {
+    constexpr int kFloors[] = {1, 2, 3, 5, 6, 8, 9};
+    for (const int floor : kFloors) {
+        Body body = pot;
+        body.state = "on floor " + std::to_string(floor);
+        body.drawing.kind = GameDrawing::kPots;
+        body.drawing.frame = floor;
+        body.build = [floor](bool fine, Built& built) {
+            SolidPlace place;
+            place.y = place.rows = 16;
+            add_pot(place, PotForm::of(floor, 8, 8), fine, built.shape);
+            for (std::vector<Corner>* const corners : {&built.shape.seen, &built.shape.behind}) {
+                for (Corner& corner : *corners) {
+                    if (corner.u < Props::kOnCanvas / 2) continue;  // the dark at its foot
+                    corner.u = static_cast<float>((corner.u - Props::kOnCanvas) * PotPaint::kUnit);
+                    corner.v = static_cast<float>(corner.v * PotPaint::kUnit);
+                }
+            }
+        };
+        to.push_back(std::move(body));
+    }
+}
+
 void add_form(Bodies& to, const Form& form) {
     if (form.shape == ThingShape::kNone && !form.count_parts()) return;  // the bodies of chests are in their own table
     Body body;
     const char* const sprite = sprite_of(form);
     body.key = std::string("thing ") + form.object + (*sprite ? " " : "") + sprite + " frame " + std::to_string(form.frame);
     body.object = form.object;
-    body.drawing.kind = *sprite ? Drawing::kSprite : Drawing::kObject;
+    body.drawing.kind = *sprite ? GameDrawing::kSprite : GameDrawing::kObject;
     body.drawing.name = *sprite ? sprite : form.object;
     body.drawing.frame = form.frame < 0 ? 0 : form.frame;
     body.drawing.wide = form.width;
     body.drawing.tall = form.height;
     if (form.parts[0].matter == Matter::kLeaves) return add_bushes(to, body, form);
+    if (form.shape == ThingShape::kPot) return add_pots(to, body);
     body.build = built_as(form);
+    // Parts of a machine lie on that. The board behind the bell is as wide as its tower, so what the game has drawn there is the picture of both.
+    const bool is_bell = form.shape == ThingShape::kTowerBell;
+    if (is_bell || form.shape == ThingShape::kTowerPuck || form.shape == ThingShape::kCuccoWing) body.place = Body::kRests;
+    if (is_bell) {
+        const Form& tower = *std::find_if(std::begin(kFormTable), std::end(kFormTable), [](const Form& other) { return other.shape == ThingShape::kBellTower; });
+        body.drawing.name = sprite_of(tower);
+        body.drawing.x = (form.width - tower.width) / 2.0;
+        body.drawing.y = form.height - tower.height;
+        body.drawing.wide = tower.width;
+        body.drawing.tall = tower.height;
+    }
     to.push_back(std::move(body));
+}
+
+// At the end of October they stand in the place of all pots.
+void add_pumpkins(Bodies& to, const Form& pot) {
+    constexpr const char* kFaces[kPumpkins] = {"with a grin", "up to something", "surprised", "just woken up"};
+    for (int which = 0; which < kPumpkins; which++) {
+        Body body;
+        body.key = "pumpkin";
+        body.state = kFaces[which];
+        body.object = pot.object;
+        body.drawing.kind = GameDrawing::kObject;
+        body.drawing.name = pot.object;
+        body.drawing.wide = pot.width;
+        body.drawing.tall = pot.height;
+        body.build = [which, rows = pot.rows()](bool fine, Built& built) {
+            SolidPlace place;
+            place.y = place.rows = rows;
+            add_pumpkin(which, place, fine, built.shape);
+        };
+        to.push_back(std::move(body));
+    }
 }
 
 void add_made(Bodies& to, const char* key, const char* object, const std::string& state, const Form& form, const char* sprite, int frame = 0) {
@@ -91,7 +153,7 @@ void add_made(Bodies& to, const char* key, const char* object, const std::string
     body.key = key;
     body.object = object;
     body.state = state;
-    body.drawing.kind = Drawing::kSprite;
+    body.drawing.kind = GameDrawing::kSprite;
     body.drawing.name = sprite;
     body.drawing.frame = frame;
     body.drawing.wide = form.width;
@@ -107,10 +169,10 @@ void add_chests(Bodies& to) {
             Body body;
             body.key = std::string("chest ") + kChestTable[kind].sprite;
             body.state = state;
-            body.drawing.kind = Drawing::kPainted;
+            body.drawing.kind = GameDrawing::kPainted;
             body.drawing.name = kChestTable[kind].sprite;
             body.drawing.frame = open > 0.9;
-            body.build = [kind, much = open](bool, Built& built) { add_chest(kChestTable[kind], much, built.shape); };
+            body.build = [kind, much = open](bool fine, Built& built) { add_chest(kChestTable[kind], much, built.shape, fine); };
             to.push_back(std::move(body));
         }
     }
@@ -119,7 +181,10 @@ void add_chests(Bodies& to) {
 }  // namespace
 
 void add_things(Bodies& to) {
-    for (const Form& form : kFormTable) add_form(to, form);
+    for (const Form& form : kFormTable) {
+        add_form(to, form);
+        if (form.shape == ThingShape::kPot) add_pumpkins(to, form);
+    }
     add_chests(to);
     // What the view cuts from larger pictures or puts together itself
     constexpr int kDeep = 9;  // of one that takes two tiles

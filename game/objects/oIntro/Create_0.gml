@@ -19,4 +19,4 @@ global.RainSound = audio_play_sound(Sound_Rain, 1, true, 0.3);
 Setup = true;
 
 NoMoreBombs = false;
-NoMoreBombsText = "What!? You ran out of bombs? Your one job was to get into the castle using all these free bombs. If you couldn't figure that out, how will you defeat Agahnim? Well I guess you're stuck now, start a new game and try again Einstein."
+NoMoreBombsText = Say("dungeon.no_bombs")

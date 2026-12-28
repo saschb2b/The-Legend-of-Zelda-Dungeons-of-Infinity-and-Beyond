@@ -20,7 +20,7 @@ public:
     void open(Quality quality, const Size& part);  // that of the flat pictures
     void close();
     // `shadows` is the canvas that has the light from windows in the lighter qualities.
-    void draw(const Frame& frame, const WallMaps& maps, const LampShade& lamps, int shadows);
+    void draw(const Frame& frame, const WallMaps& maps, const LampShade& lamps, int shadows, const FloorPair::Mapping (&on_shadows)[2]);
     int canvas() const { return canvases_[kPasses]; }
     // A place in the room times the last two plus the first two is its place on the canvas, from 0 to 1.
     FloorPair::Mapping mapping(bool upper) const;
@@ -29,7 +29,8 @@ public:
 
 private:
     void draw_room(const Frame& frame, const RoomModel& room, const WallMaps::Map& map, bool upper);
-    void spread();
+    void spread(const Frame& frame);
+    void clip(const Frame& frame, bool upper, int pass);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

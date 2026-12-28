@@ -72,7 +72,7 @@ class WebsiteTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-            browser = subprocess.Popen([BROWSER, '--headless=new', '--no-first-run', '--no-sandbox', f'--user-data-dir={profile}',
+            browser = subprocess.Popen([BROWSER, '--headless=new', '--password-store=basic', '--no-first-run', '--no-sandbox', f'--user-data-dir={profile}',
                                         f'http://127.0.0.1:{server.server_port}/test.html'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 self.assertTrue(server.done.wait(60), 'the browser did not finish')

@@ -127,40 +127,10 @@ void add_knight(Modeller& hall) {
     to.rod({{{kMiddle, 28, 23.6}, 0.5}, {{kMiddle, 26, 25.6}, 0.6}, {{kMiddle, 23.6, 24.4}, 0.5}}, pale);
 }
 
-// A pearl in a cup of glazed stone
+// The temple replaces the floor tiles here. Fill just the floor under the round foot.
 void add_pearl(Modeller& to) {
     const Paint deep{0, 4, Matter::kGlaze}, body{1, 4, Matter::kGlaze}, mid{4, 4, Matter::kGlaze}, pale{6, 4, Matter::kGlaze}, pearl{5, 5, Matter::kGlass}, shine{7, 4, Matter::kGlass};
-    constexpr double kDown = 24.2;
-    add_footing(to, 1, deep);
-    to.turned(kMiddle, kDown, {{7.7, 0.6}, {7.9, 1}, {7.3, 2}, {6, 3}, {5.2, 5}, {5.4, 7.6}, {6.4, 10.4}, {7.2, 11.6}, {0.1, 11.8}}, body, 0.96);
-    to.turned(kMiddle, kDown, {{7.3, 1.6}, {7.7, 2}, {7.2, 2.6}, {6.4, 2.9}}, mid, 0.96);
-    // What is carved on it
-    Modeller front = to.leaning({kMiddle, kDown + 5.4, 7.2}, -0.3);
-    front.plate(softened({{-3.4, -2.6}, {3.4, -2.6}, {2.6, 0.8}, {0, 3}, {-2.6, 0.8}}, 1), {0, 0}, -0.8, 0.5, 0.4, deep);
-    front.plate(softened({{-2.2, -1.9}, {2.2, -1.9}, {1.7, 0.5}, {0, 2}, {-1.7, 0.5}}, 1), {0, -0.2}, 0.3, 1.1, 0.5, mid, 0.4);
-    front.ball({0, -0.5, 1.2}, {0.9, 0.8, 0.5}, pale);
-    for (const double turn : {-1.1, 1.1}) {
-        const auto at = [&](double far, double z) { return Vector{kMiddle + std::sin(turn) * far, kDown + std::cos(turn) * far * 0.96, z}; };
-        to.rod({{at(5.7, 8.8), 0.5}, {at(5.5, 7), 0.9}, {at(5.5, 5), 0.5}}, mid);
-    }
-    to.turned(kMiddle, kDown, {{7.2, 11.4}, {7.9, 12}, {7.9, 13.6}, {7.2, 14.2}, {0.1, 14.3}}, mid, 0.96);
-    to.turned(kMiddle, kDown, {{7.7, 13.2}, {7.9, 13.7}, {7.3, 14.2}}, pale, 0.96);
-    // A shell holds the pearl: its back stands, its front is low.
-    const auto shell = [](double across, double below, double thick) {
-        const double turn = across * 2 * kPi, back = 0.5 - 0.5 * std::cos(turn), wave = 0.5 + 0.5 * std::cos(turn * 7);
-        const double far = 6.6 - thick - below * 2.2 - 0.5 * wave * (1 - below), high = 14 + (2.2 + 6.6 * back + 0.8 * wave) * (1 - below);
-        return Vector{kMiddle + std::sin(turn) * far, kDown + std::cos(turn) * far, high};
-    };
-    to.surface(12, 3, body, [&](double across, double below) { return shell(across, below, 0); });
-    to.surface(12, 3, mid, [&](double across, double below) { return shell(1 - across, below, 0.35); });
-    to.turned(kMiddle, kDown, {{3.4, 15.5}, {4.8, 17.3}, {5.4, 19.6}, {5, 21.8}, {3.8, 23.5}, {2, 24.6}, {0.05, 25}}, pearl);
-    to.ball({kMiddle - 1.6, kDown + 2.2, 23}, {1.3, 1.1, 0.8}, shine);
-    std::vector<Modeller::Knot> edge;
-    for (int i = -4; i <= 4; i++) {
-        const double turn = i * 0.34;
-        edge.push_back({{kMiddle + std::sin(turn) * 6.7, kDown + std::cos(turn) * 6.7, 14.6 + (i % 2 ? 1.5 : 0.7)}, 0.6});
-    }
-    to.rod(edge, mid);
+    add_ball_pillar(to, {deep, body, mid, pale, pearl, shine}, true);
 }
 
 // A block of pale crystal that stands with one edge to the front. A collar with four tongues holds it on ribs of grey stone. Two black lines run

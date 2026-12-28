@@ -171,6 +171,28 @@ void Heights::draw(const View& view) {
     graphics_.set_shader(-1);
 }
 
+void Heights::draw_around(const View& view) {
+    flat_[0] = graphics_.matrix(Graphics::kView);
+    flat_[1] = graphics_.matrix(Graphics::kProjection);
+    air_ = air(view.night, view.fireworks);
+    row_ = 0.2f;
+    struct Layer {
+        double north, south;
+        float clear;
+    };
+    graphics_.set_blending(true);  // Some of the last towers get lost on their way up.
+    constexpr Layer kLayers[] = {{-kAll, Castle::kFifth, 0.9f}, {Castle::kFifth, Castle::kFourth, 0.9f}, {Castle::kFourth, Castle::kThird, 1.0f}, {Castle::kThird, Castle::kSecond, 1.15f}, {Castle::kSecond, 60, 1.55f}};
+    for (const Layer& layer : kLayers) {
+        begin_castle(view, layer.clear);
+        // Whatever is there already lies before it.
+        Matrix projection = graphics_.matrix(Graphics::kProjection);
+        for (int i = 0; i < 16; i += 4) projection.at[i + 2] = number(2 * TiltedCamera::depth_at(kSky) - 1) * projection.at[i + 3];
+        graphics_.set_matrix(Graphics::kProjection, projection);
+        draw_castle(layer.north, layer.south);
+    }
+    graphics_.set_shader(-1);
+}
+
 void Heights::draw_storm(const View& view) {
     const TiltedCamera& camera = view.camera;
     const float flash = view.night.flash(), glow = view.night.glow();

@@ -1,0 +1,23 @@
+// The tower with a bell at its top (NovaArcadeFair.gml)
+visible = false; // oDepthDrawObjs draws it among everybody else
+FloorLevel = UPPER;
+image_speed = 0;
+State = NovaFairState.Free;
+Timer = 0;
+Time = 0;    // since his rupee fell, by which its light runs,
+Light = 0;   // how far that is, from 0 to 1,
+Lamps = 0;   // and how many of the five are lit
+Puck = 0;    // how high it is, 1 is the bell,
+Speed = 0;   // and how much of that it gets on in a step,
+Climbs = false; // whether a blow has just thrown it up,
+Hangs = 0;   // and how many steps longer it stays where it turns
+Reached = 0; // the fields that it has passed,
+Rang = false; // and whether it has got to the bell
+NovaMoved = 0;
+Said = "";   // what its sign calls him for that,
+Shown = 0;   // and how many steps longer
+Swung = 1000; // steps since the bell has rung
+Given = 0;   // how often it has paid while he is in the hall
+Glow = 0;
+Hits = NovaFair_AddPart(sNovaFair_Puck, 0.3);
+Bell = NovaFair_AddPart(sNovaFair_Bell, 0.6);

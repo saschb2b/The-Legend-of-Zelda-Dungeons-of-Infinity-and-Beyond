@@ -4,7 +4,6 @@
 // The answers stand one below the other. On the glass of a phone, where each of them is as high as a finger, they would hide the hero like that, so
 // there they stand in a row.
 
-#macro NovaOverAnswers ["Start over", "Quit to title", "Quit game"]
 #macro NovaOver_Swift 8  // so many times as fast the words come when something has been pressed
 #macro NovaOver_Rest 20  // and for so many steps after the ways have come nothing is one: whoever wants to go on presses twice
 
@@ -17,8 +16,13 @@ function NovaOver_Init() {
 // Nobody has to wait who has seen him fall. Whatever is pressed from then on, and a finger anywhere, leads on to the words and the ways at once: all of
 // it goes on as it would, only faster. If a pendant brings him back, that begins as much earlier
 function NovaOver_Step() {
+    // Somebody may have come since the hero began to fall
+    if (beyond_party_apart() && array_length(MenuText) > 2 && !Quit) {
+        array_resize(MenuText, 2);
+        if (Selector_Index >= 2) Selector_Index = 0;
+    }
     if (ShowMenu) Rests = max(0, Rests - 1);
-    if (!Hurries && (Falling || alarm[2] >= 0 || FadeToGameOver || GameOver)) Hurries = NovaAnything_Pressed();
+    if (!Hurries && (Falling || alarm[2] >= 0 || FadeToGameOver || GameOver)) Hurries = NovaAnything_Pressed() || NovaPartyPads_FriendPresses("action", "sword");
     if (!Hurries) return;
     if (alarm[2] > 1) alarm[2] = 1;
     if (!GameOver) return;
@@ -28,25 +32,29 @@ function NovaOver_Step() {
 
 // How far he came: "Castle Basement, 12 minutes". The flat view does not say it, its page is the author's
 function NovaOver_Told() {
-    var minutes = max(1, floor(Time_PlayingTotal() / 60000000)), hours = minutes div 60, words = [];
-    if (hours > 0) array_push(words, string(hours) + (hours == 1 ? " hour" : " hours"));
-    if (minutes mod 60 > 0) array_push(words, string(minutes mod 60) + (minutes mod 60 == 1 ? " minute" : " minutes"));
-    return NovaFloor_Name(global.Level.Index) + ", " + string_join_ext(" ", words);
+    var minutes = max(1, floor(Time_PlayingTotal() / 60000000)), hours = minutes div 60, time = Say("menus.over.minutes", {count: minutes mod 60});
+    if (hours > 0) {
+        var whole = Say("menus.over.hours", {count: hours});
+        time = minutes mod 60 == 0 ? whole : Say("menus.over.time", {hours: whole, minutes: time});
+    }
+    return Say("menus.over.told", {place: NovaFloor_Name(global.Level.Index), time: time});
 }
 
 function NovaOver_New() {
-    return {time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
+    var choices = SayAll("menus.over.answers");
+    if (array_length(oLinkDeath.MenuText) > 2) array_push(choices, Say("menus.home.quit")); // as many as the arrows know, also when the friend has gone since then
+    return {choices: choices, time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
 }
 
-// Left and right lead from one to the next there, too (oLinkDeath/Step_0)
-function NovaOver_InRow() { return instance_exists(oRender) && is_struct(oRender.Over) && oRender.Over.in_row; }
+// Left and right lead from one to the next there, too (oLinkDeath/Step_0). Of two who play apart one may have them in a row and the other below each other: then they always do
+function NovaOver_InRow() { return beyond_party_apart() || (instance_exists(oRender) && is_struct(oRender.Over) && oRender.Over.in_row); }
 
 function NovaOver_Draw(layout) {
     if (!instance_exists(oLinkDeath) || !(oLinkDeath.GameOver || oLinkDeath.ShowMenu)) {
         Over = undefined;
         return;
     }
-    if (Over == undefined) Over = NovaOver_New();
+    if (Over == undefined || array_length(Over.choices) != array_length(oLinkDeath.MenuText)) Over = NovaOver_New();
     var over = Over;
     var scale = min(layout.stage_height / 240, layout.stage_width / 270), finger = NovaTouch_Finger() / scale;
     // The first time, when a phone is turned, and when somebody goes on with a controller
@@ -63,7 +71,7 @@ function NovaOver_Draw(layout) {
     if (oLinkDeath.ShowMenu) NovaOver_DrawHint(layout, part);
 
     NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
-    var words = "Game Over";
+    var words = Say("menus.over");
     var size = 28;
     var width = NovaUI_HeadingWidth(words, size);
     NovaUI_Shade(-width / 2 + 14, over.words + 8, width - 28, 18, 60, 0.45 * NovaUI_Ease(over.step / 60));
@@ -81,12 +89,13 @@ function NovaOver_Draw(layout) {
 
     if (part > 0) {
         var y = 4 * (1 - part), press = NovaPress.None;
-        var letters = min(1, (over.wide - 8) / NovaUI_TextWidth(NovaOverAnswers[1])); // between large buttons on the glass
+        var letters = 1; // between large buttons on the glass there is less room
+        for (var i = 0; i < array_length(over.choices); i++) letters = NovaUI_Fitting(over.choices[i], over.wide - 8, letters);
         global.NovaUI.alpha = part;
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < array_length(over.choices); i++) {
             var button = NovaOver_Button(over, i), reach = NovaOver_Reach(over, i);
             with (oLinkDeath) press = NovaTap_Fate(i, NovaTap_Place(reach[0], reach[1], reach[2], reach[3]));
-            NovaUI_Button(button[0], button[1] + y, button[2], button[3], NovaOverAnswers[i], i == oLinkDeath.Selector_Index, letters, 1, press);
+            NovaUI_Button(button[0], button[1] + y, button[2], button[3], over.choices[i], i == oLinkDeath.Selector_Index, letters, 1, press);
         }
         var chosen = NovaOver_Button(over, oLinkDeath.Selector_Index);
         NovaUI_Cursor(over.cursor, chosen[0], chosen[1] + y, chosen[2], chosen[3]);
@@ -113,7 +122,7 @@ function NovaOver_Place(over, layout, scale) {
     over.high = 18;
     if (over.in_row) {
         over.high = clamp(over.finger - 5, 18, 30);
-        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.stage_top + layout.stage_height) / scale / 3 - 7);
+        over.wide = min(74, NovaTouch_FreeWidth(layout.screen_width, layout.stage_top + layout.stage_height) / scale / array_length(over.choices) - 7);
         lowest = min(236 - over.high, 237 - NovaAnswer_Room(layout) / scale - (over.finger + over.high) / 2);
         beside = 8;
     }
@@ -131,7 +140,8 @@ function NovaOver_Place(over, layout, scale) {
 
 // [x, y, width, height], and the same with what takes a finger around it
 function NovaOver_Button(over, i) {
-    return over.in_row ? [(i - 1) * (over.wide + 7) - over.wide / 2, over.first, over.wide, over.high] : [-58, over.first + i * 21, 116, 18];
+    var middle = (array_length(over.choices) - 1) / 2;
+    return over.in_row ? [(i - middle) * (over.wide + 7) - over.wide / 2, over.first, over.wide, over.high] : [-58, over.first + i * 21, 116, 18];
 }
 function NovaOver_Reach(over, i) {
     var button = NovaOver_Button(over, i), high = max(21, over.finger), beside = over.in_row ? 3.5 : 4;
@@ -140,9 +150,9 @@ function NovaOver_Reach(over, i) {
 
 // On the glass it lies where that of a question does, and takes a finger like that
 function NovaOver_DrawHint(layout, part) {
-    var hint = {binding: NovaConfirmBinding(), label: "Select"};
+    var hint = {binding: NovaConfirmBinding(), label: Say("menus.hint.select")};
     if (!NovaTouch_There()) {
-        NovaPrompt_DrawRow(layout, [hint], part);
+        NovaPrompt_DrawRow(layout, [hint], part, false, true);
         return;
     }
     NovaUI_BeginOver();

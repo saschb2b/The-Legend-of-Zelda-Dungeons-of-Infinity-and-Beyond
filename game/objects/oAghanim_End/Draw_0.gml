@@ -11,21 +11,23 @@ if(EndGraphics){
 
 	var _LinkX = oCamera.X + oCamera.W_2 - 1;
 	var _LinkY = oCamera.Y + oCamera.H_2 - 1;
-	draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX, _LinkY);
+	var _Aside = NovaParty_IsOn() ? 9 : 0;
+	if(_Aside > 0) draw_sprite(NovaPartyLook_Winner(), 0, _LinkX + _Aside, _LinkY);
+	draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
 	draw_sprite(sTriforce, 0, _LinkX, _LinkY - 19);
 
 	draw_set_font(global.MenuFont);
 	draw_set_halign(fa_center);
 	var _x = oCamera.X + 128;
 	var _y = oCamera.Y + 24;
-	draw_text(_x, _y, "Thanks Link, you're"); _y+=16;
-	draw_text(_x, _y, "the hero of Hyrule."); _y+=80;
+	var _Thanks = string_split(_Aside > 0 ? Say("play.end.thanks_both") : Say("play.end.thanks"), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
+	for(var i = 0; i < array_length(_Thanks); i++) draw_text(_x, _y + i * 16, _Thanks[i]);
+	_y += 96;
+	for(var i = 0; i < array_length(_Peace); i++) draw_text(_x, _y + i * 16, _Peace[i]);
+	_y += 32;
+	draw_text(_x, _y, Say("play.end.the_end_flat")); _y+=32;
 
-	draw_text(_x, _y, "Finally,"); _y+=16;
-	draw_text(_x, _y, "peace returns to Hyrule."); _y+=16;
-	draw_text(_x, _y, "The End."); _y+=32;
-
-	draw_text(_x, _y, "Total time: " + Time_Str(global.Time_PlayingTotalEnd));
+	draw_text(_x, _y, Say("play.end.time", {time: Time_Str(global.Time_PlayingTotalEnd)}));
 
 	draw_set_alpha(EndGraphicsFade);
 	draw_set_color(0);

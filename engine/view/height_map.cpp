@@ -110,6 +110,25 @@ void HeightMap::add_floor(const Corner* corners, size_t quads, const CellGrid& g
     }
 }
 
+void HeightMap::add_walls(const Walls& walls) {
+    if (rises.empty()) return;
+    const auto rise = [&](int column, int row) { return !walls.has(column, row) ? walls.high() : walls.kind(column, row) == Walls::kHigh ? static_cast<double>(walls.tile(column, row).height) : 0; };
+    for (int row = 0; row < walls.height(); row++) {
+        for (int column = 0; column < walls.width(); column++) {
+            if (rise(column, row) <= 0) continue;
+            Quad all;
+            for (int i = 0; i < 4; i++) {
+                // It leans back from its foot by a tile.
+                const int right = column + (i == 1 || i == 2), low = row + (i > 1);
+                all.x[i] = static_cast<float>(walls.x() + right * kTile) - x;
+                all.y[i] = static_cast<float>(walls.y() + low * kTile) - y;
+                all.high[i] = static_cast<float>(walls.base() + std::min({rise(right - 1, low - 1), rise(right, low - 1), rise(right - 1, low), rise(right, low)})) - floor;
+            }
+            lay(all);
+        }
+    }
+}
+
 void HeightMap::add_feet(const Corner* corners, size_t quads) {
     if (rises.empty()) return;
     for (const Corner* end = corners + 4 * quads; corners != end; corners += 4) {
@@ -236,6 +255,14 @@ uint64_t HeightMap::sum() const {
 }
 
 void RoomHeights::begin(const Relief& relief, const CellGrid& grid, const Rectangle& room) {
+    // The walls of a closed room go on over those of others, and behind their faces there is nothing (closed_walls.h). Neither is a reason for another light.
+    const auto add_walls = [&relief](HeightMap& to, const Corner* corners, size_t quads) {
+        constexpr float kNearTop = 2;
+        if (!relief.closed) return to.add(corners, quads, HeightMap::kRelief);
+        for (const Corner* const end = corners + 4 * quads; corners != end; corners += 4) {
+            if (std::any_of(corners, corners + 4, [](const Corner& corner) { return corner.z < kWallHeight - kNearTop; })) to.add(corners, 1, HeightMap::kRelief);
+        }
+    };
     const bool has_lower = relief.tall || relief.below || !relief.depths.empty();
     lower = has_lower ? HeightMap(room, kLowerFloor) : HeightMap();
     upper = relief.tall ? HeightMap() : HeightMap(room, 0);
@@ -248,8 +275,13 @@ void RoomHeights::begin(const Relief& relief, const CellGrid& grid, const Rectan
             if (!is_lower) lower.add_floor(corners, part.count, grid);
             continue;
         }
-        lower.add(corners, part.count, HeightMap::kRelief);
-        if (!is_lower) upper.add(corners, part.count, HeightMap::kRelief);
+        add_walls(lower, corners, part.count);
+        if (!is_lower) add_walls(upper, corners, part.count);
+    }
+    for (const Walls* const walls : {relief.below.get(), relief.walls.get()}) {
+        if (!relief.closed || !walls) continue;
+        lower.add_walls(*walls);
+        if (!walls->is_lower()) upper.add_walls(*walls);
     }
     // The way between the stars has a gate at its end, but nothing beside it.
     constexpr float kLowWall = 20;
@@ -275,7 +307,7 @@ void RoomHeights::add(const Props& props) {
             continue;
         }
         const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
-        for (const Props::Kind kind : {Props::kPlants, Props::kBodies}) {
+        for (const Props::Kind kind : {Props::kPlants, Props::kBodies, Props::kShades}) {
             const Props::Range range = props.between(static_cast<Props::Group>(group), -kEverywhere, kEverywhere, kind);
             (is_lower ? lower : upper).add(props.corners.data() + 4 * static_cast<size_t>(range.first), range.count, kind == Props::kPlants ? HeightMap::kPlants : HeightMap::kBodies, &props);
         }

@@ -76,6 +76,28 @@ void test_leaves() {
     check(cut, "and of a shutter that goes up only the part below its lintel is left");
 }
 
+// One knows a lock as a keyhole by nothing but its outline: a round head, a waist, and a narrower shank. No plate lies below it.
+void test_lock() {
+    constexpr double kMiddle = 16;
+    bool known = true, flat = true, narrow = true;
+    for (const bool fine : {true, false}) {
+        const Corners all = build(fine, [](Modeller& to) { build_door_leaf(to, {0, DoorLeaf::kLock, WallFrame::kNorth}); });
+        double head = 0, shank = 0, top = DoorLeaf::kHigh, foot = 0;
+        for (const Corner& corner : all) {
+            const double aside = std::fabs(static_cast<double>(corner.x) - kMiddle), down = static_cast<double>(corner.y);
+            flat = flat && corner.z < 2.2f;
+            narrow = narrow && aside < 4.2;
+            if (static_cast<int>(corner.colour >> 24 & 31) != Matter::kGold) continue;
+            top = std::min(top, down), foot = std::max(foot, down);
+            if (down < 13.5) head = std::max(head, aside);
+            else if (down > 14.3) shank = std::max(shank, aside);
+        }
+        known = known && head > 1.4 * shank && foot - top > 3.6 * head && foot < DoorLeaf::kHigh - 2;
+    }
+    check(known, "a lock is a keyhole: its head is wider than its shank, and it is twice as high as wide");
+    check(flat && narrow, "it lies flat on its door, and there is no plate below it");
+}
+
 void test_posts() {
     const Modeller::Paint paint{1, 1, Matter::kStone, 1, 0, 0};
     Verdict all;
@@ -113,6 +135,32 @@ void test_borders() {
         all.add(build(true, add), build(false, add), {{-1, -1, -0.1}, {9, 9, 6}});
     }
     all.tell("borders around its platforms", 240);
+}
+
+// Beside a notch (outlets.h) each of both stones is so much shorter, and nothing else about it changes.
+void test_notches() {
+    constexpr double kShorter = 2;
+    struct Size { double first = 1e6, last = -1e6, high = -1e6; };
+    int wrong = 0;
+    for (int at = 0; at < kFloorKinds * 4 * 2; at++) {
+        const auto side = static_cast<BorderTile::Side>(BorderTile::kNorth + at % 4);
+        const bool across = side == BorderTile::kWest || side == BorderTile::kEast, is_last = side == BorderTile::kSouth || side == BorderTile::kEast;
+        BorderTile tile{at / 8, across ? 10 : 6, !across, !across, across, across};
+        const auto measure = [&] {
+            Size size;
+            for (const Corner& corner : build(at / 4 % 2 != 0, [&](Modeller& to) { build_border(to, tile); })) {
+                const double along = static_cast<double>(across ? corner.x : corner.y);
+                size = {std::min(size.first, along), std::max(size.last, along), std::max(size.high, static_cast<double>(corner.z))};
+            }
+            return size;
+        };
+        const Size whole = measure();
+        tile.notch = side;
+        const Size cut = measure();
+        const double before = cut.first - whole.first, after = whole.last - cut.last, less = is_last ? after : before, other = is_last ? before : after;
+        wrong += less < kShorter - 0.3 || less > kShorter + 0.7 || std::fabs(other) > 0.3 || std::fabs(cut.high - whole.high) > 0.3;
+    }
+    check_same(wrong, 0, "borders whose end beside a notch is not two pixels shorter, or that change elsewhere");
 }
 
 // Whoever stands on them stands on their floor, so they are low.
@@ -157,7 +205,7 @@ void test_jails() {
             const Jail jail{tiles, is_open};
             const auto add = [&](Modeller& to) { build_jail(to, jail); };
             const Corners fine = build(true, add);
-            all.add(fine, build(false, add), {{-0.1, 31.5, -0.1}, {tiles * kTile + 0.1, 40.1, 33.6}});
+            all.add(fine, build(false, add), {{-0.1, 31.5, -0.1}, {tiles * kTile + 0.1, 40.1, 34.1}});
             const double middle = jail.half() * kTile;
             const Bounds way{{middle - kTile, 0, 0.5}, {middle + kTile, 60, kPlayer}};
             (is_open ? open : whole) = (is_open ? open : whole) && way.are_free(fine) == is_open;
@@ -192,11 +240,13 @@ void test_rims() {
 int main() {
     test_frames();
     test_leaves();
+    test_lock();
     test_posts();
     test_rails();
     test_parapets();
     test_jails();
     test_borders();
+    test_notches();
     test_platform_steps();
     test_rims();
     return result();

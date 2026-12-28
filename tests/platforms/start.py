@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Starts a package of platforms/build.py on the system that it is for, as its player does after the download.
 
-  python3 tests/platforms/start.py PACKAGE OUT [--version VERSION] [--play] [--original FILE] [--saves FOLDER] [--update [NEXT ...]]
+  python3 tests/platforms/start.py PACKAGE OUT [--version VERSION] [--epic] [--play] [--original FILE] [--saves FOLDER] [--old] [--update [NEXT ...]]
+      [--online VERSION]
 
 OUT is a new folder for the program, the home of the player and pictures. Setup installs into the real place and is uninstalled in the end.
 Without --play the program only says its version, on Linux both when the system opens the AppImage and when that has to unpack itself. With
---play the program loads the original from PortMaster, unless FILE is PortMaster's zeldadoi.zip, and plays into the first field, on to the next
-part of the forest and back. With the saves in FOLDER, a folder savedata, it goes on with their adventure. With --update the program then
-finds a higher version in its menu and replaces itself, on Linux only, where it can be told to trust github.py. NEXT are the packages of
-these versions, one after the other, and PACKAGE is the one from before them. Without one it is PACKAGE again as 99.0.0. Each of them has to
-keep the saves. No window appears. On a
-Mac both halves of the program have to start. On Windows the game keeps its files in the real place for them. The folder in an AppImage is
-shown by a second process: the game has to play on without it, and to end well if both are ended at once, as Steam does it. It also puts itself
-into the list of apps, goes along when it is moved, and takes itself out again. desktop-file-validate and python3-gi, GNOME's reader, look at that
-if they are installed. A game that takes too long says in which functions it is, on Linux if gdb is installed.
+--epic it also has to have everything for playing over the internet. It says so itself, and nobody signs in anywhere for that. With --play
+the program loads the original from PortMaster, unless FILE is PortMaster's zeldadoi.zip, and plays into the first field, on to the next part
+of the forest and back. With the saves in FOLDER, a folder savedata, it goes on with their adventure. An --old version only has to get that
+far: what a newer one can do better is not asked of it. With --update the program then finds a higher version in its menu and replaces
+itself, on Linux only, where it can be told to trust github.py. NEXT are the packages of these versions, one after the other, and PACKAGE is
+the one from before them. Without one it is PACKAGE again as 99.0.0. With --online it looks at GitHub itself and has to become this VERSION.
+Each of them has to keep the saves. No window appears. On a Mac both halves of the program have to start. On Windows the game keeps its files
+in the real place for them. The folder in an AppImage is shown by a second process: the game has to play on without it, and to end well if
+both are ended at once, as Steam does it. It also puts itself into the list of apps, goes along when it is moved, and takes itself out again.
+desktop-file-validate and python3-gi, GNOME's reader, look at that if they are installed. A game that takes too long says in which functions
+it is, on Linux if gdb is installed.
 """
 import argparse
 import ctypes
@@ -46,6 +49,8 @@ SHOTS = ['--screen', '640x480', '--shots', '35,110,190,270,599,720,800,880,960,1
 HURRY = [*(f'{step}:1:{step + 3}' for step in range(8, 72, 8)), '100:12:199']
 SHORT_WALK = ['--fast', '--steps', '200', '--input', ','.join(HURRY)]
 SHORT_SHOTS = ['--screen', '320x240', '--shots', '5,50,75,100,125,150,175,199']
+# None of GitHub's computers has one. The game chooses Low there by itself, but not when it is hidden, and a picture in High takes such a processor
+# more than half a second.
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'
 # glibc fills what the game gives back and what it has not written yet, so nothing that it reads there by mistake looks right by accident
 FILLED = {'MALLOC_PERTURB_': '165', 'GLIBC_TUNABLES': 'glibc.malloc.tcache_count=0'} if sys.platform == 'linux' else {}
@@ -103,6 +108,13 @@ def hashes(folder):
 
 def version_of(program, *before):
     return subprocess.run([*before, program, '--version'], stdout=subprocess.PIPE, text=True, check=True, timeout=120).stdout.strip()
+
+
+def plays_online(program, *before):
+    answer = subprocess.run([*before, program, '--online'], stdout=subprocess.PIPE, text=True, errors='replace', timeout=120).stdout
+    print(answer.strip())
+    if 'Online play is there.' not in answer.splitlines():
+        raise SystemExit('This package cannot play over the internet.')
 
 
 def as_on_a_screen(program):
@@ -194,9 +206,8 @@ def data_of(program, home):
     return (Path(os.environ['APPDATA']) if os.name == 'nt' else home / ('Library/Application Support' if MAC else '.local/share')) / name
 
 
-def play(program, out, original, saves, old):
-    """The first start ends when the original is there. The second one goes through title and menu, and the last picture shows where to. An old version
-    only has to get that far: what the new one can do better is not asked of it."""
+def play(program, out, original, saves, old, epic=False):
+    """The first start ends when the original is there. The second one goes through title and menu, and the last picture shows where to."""
     home = out / 'home'
     data = data_of(program, home)
     if data.exists() and data != program.parent:
@@ -206,11 +217,14 @@ def play(program, out, original, saves, old):
         shutil.copy(original, data / 'zeldadoi.zip')
     if saves:
         shutil.copytree(saves, data / 'savedata', dirs_exist_ok=True)
-    if MAC:
+    if MAC or 'CI' in os.environ:
         (data / 'savedata/options.ini').write_text(LOW)
     before = hashes(data / 'savedata')
+    # The program finds its folder as a player's does, in this home, and is told that this is meant (docs/TESTING.md). A version that does not know the word
+    # gives it to the one that it becomes.
     start = {'args': [program, '--mute', *as_on_a_screen(program), *(['--data', data] if data == program.parent else [])], 'stdout': subprocess.DEVNULL,
-             'env': {**FILLED, **os.environ, 'DO_NOT_TRACK': '1', 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share'), 'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
+             'env': {**FILLED, **os.environ, 'BEYOND_AS_PLAYER': '1', 'DO_NOT_TRACK': '1', 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share'),
+                     'USERPROFILE': str(home), 'CFFIXED_USER_HOME': str(home)}}
     if os.name != 'nt':
         start['start_new_session'] = True
     if sys.platform == 'linux':  # otherwise gdb would have to be the one that starts the game
@@ -233,32 +247,32 @@ def play(program, out, original, saves, old):
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
     # The same short walk took 440, 570 and more than 600 seconds on GitHub's Macs within one morning
-    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 1200 if MAC else 600, out)
+    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 1800 if MAC else 600, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]
     if len(set(places)) < 2:
         raise SystemExit(f'The game did not get beyond {places}.')
     if program.suffix == '.AppImage' and not old:
-        lose_folder(program, data, start, out)
+        lose_folder(program, data, start, out, epic)
         be_listed(program, data, start['env'])
     compare(saves, data)
     return start
 
 
-def lose_folder(program, data, start, out):
+def lose_folder(program, data, start, out, epic):
     """Steam ends the game and what shows its folder at the same moment, and so does a computer that shuts down. Whenever that is, the game has
-    to end well. And if only the folder is gone, the game goes on without it."""
+    to end well. And if only the folder is gone, the game goes on without it, also with Epic's library, which it loads later than itself."""
     log, forest = data / 'log.txt', out / 'shot_599.png'
 
     def said(words):
         return log.exists() and words in log.read_text(errors='replace')
 
-    def begin(until, what, *options):
+    def begin(until, what, *options, **more):
         """The game and the process of its folder, as soon as there is something."""
         for file in (log, *out.glob('shot_*.png')):
             file.unlink(missing_ok=True)
-        game = subprocess.Popen(**start | {'args': [*start['args'], '--hidden', *options, '--shots-to', out], 'stderr': subprocess.DEVNULL})
+        game = subprocess.Popen(**start | {'args': [*start['args'], '--hidden', *options, '--shots-to', out], 'stderr': subprocess.DEVNULL, 'env': start['env'] | more})
         late = time.monotonic() + 300
         while not until():
             if game.poll() is not None or time.monotonic() > late:
@@ -281,12 +295,15 @@ def lose_folder(program, data, start, out):
         os.kill(folder, signal.SIGTERM)
         os.kill(game.pid, signal.SIGTERM)
         finish(game, f'With its folder, after {what},')
-    game, folder = begin((out / 'shot_35.png').exists, 'its title', *WALK, *SHOTS)
-    place = Path(os.readlink(f'/proc/{game.pid}/exe')).parent
-    os.kill(folder, signal.SIGKILL)
-    finish(game, 'After a walk without its folder')
-    subprocess.run(['fusermount3', '-u', '-z', place], check=True)  # nobody else does that for a process that was killed
-    place.rmdir()
+    for more in ({}, {'BEYOND_TEST_ONLINE_PAGES': '1'})[:1 + epic]:  # with that it loads the library at its start and reads all of it at its end, without a network
+        game, folder = begin((out / 'shot_35.png').exists, 'its title', *WALK, *SHOTS, **more)
+        place = Path(os.readlink(f'/proc/{game.pid}/exe')).parent
+        os.kill(folder, signal.SIGKILL)
+        finish(game, 'After a walk without its folder' + ", but with Epic's library," * bool(more))
+        if more and not said('Online pages read.'):
+            raise SystemExit("Epic's library is gone with the folder.\n" + log.read_text(errors='replace'))
+        subprocess.run(['fusermount3', '-u', '-z', place], check=True)  # nobody else does that for a process that was killed
+        place.rmdir()
 
 
 # What GNOME's own reader says of an entry: its name, its picture, and what it would start. Nothing if it would not show it
@@ -373,10 +390,8 @@ def one_byte_more(package, out):
     return newer
 
 
-def update(program, package, out, start, version=None):
-    """What a player presses: "Updates" in the main menu, and "Install", again and again until the list is there, because nobody knows how slow
-    this computer is. The new program starts by itself with the same options. If it is the old one with one byte more, it would find itself.
-    That is why GitHub, or github.py in its place, is gone then."""
+def offer(package, out, version):
+    """A release with this package on a GitHub of our own, github.py. Gives back its program, its version, that GitHub, and what the game has to know to ask it."""
     shutil.rmtree(out / 'next', ignore_errors=True)
     newer = unpack(package, out / 'next')
     version = version or version_of(newer)
@@ -387,11 +402,18 @@ def update(program, package, out, start, version=None):
     github = subprocess.Popen([sys.executable, HERE / 'github.py', out / 'releases', '-', trust.parent, '8443'])
     while not (trust.parent / 'server.pem').exists():
         time.sleep(0.1)
+    return newer, version, github, {'BEYOND_RELEASES': 'https://localhost:8443/repositories/1377115680/releases', 'CURL_CA_BUNDLE': str(trust)}
+
+
+def update(program, package, out, start, version=None):
+    """What a player presses: "Updates" in the main menu, and "Install", again and again until the list is there, because nobody knows how slow
+    this computer is. The new program starts by itself with the same options. If it is the old one with one byte more, it would find itself.
+    That is why github.py is gone then. Without a package it is GitHub itself that has this version."""
+    newer, version, github, asked = offer(package, out, version) if package else (None, version, None, {})
     presses = ['40:1:44', '80:2:84', *(f'{step}:1:{step + 4}' for step in range(150, 36000, 50))]
     game = subprocess.Popen(**start | {  # The picture is only there if it takes too long, and shows what the page says then
         'args': [*start['args'], '--hidden', '--screen', '320x240', '--steps', '36000', '--input', ','.join(presses), '--shots', '700', '--shots-to', out],
-        'stderr': subprocess.PIPE, 'text': True, 'env': {
-            **start['env'], 'BEYOND_RELEASES': 'https://localhost:8443/repositories/1377115680/releases', 'CURL_CA_BUNDLE': str(trust)}})
+        'stderr': subprocess.PIPE, 'text': True, 'env': start['env'] | asked})
     limit = threading.Timer(600, lambda: (where(game, 600, out), end(game)))
     limit.start()
     starts, plays = 0, False
@@ -399,14 +421,16 @@ def update(program, package, out, start, version=None):
         print(line, end='', flush=True)
         starts += line.startswith(NAME)
         if starts == 2:
-            github.kill()
+            if github:
+                github.kill()
             plays = line.startswith('The start: ')
         if plays:
             break
     limit.cancel()
     end(game)
-    github.kill()
-    if not plays or program.read_bytes() != newer.read_bytes():
+    if github:
+        github.kill()
+    if not plays or (program.read_bytes() != newer.read_bytes() if newer else version_of(program) != version):
         raise SystemExit(f'The program did not become {version}.')
     print(f'The program has become {version} and started again.')
 
@@ -416,10 +440,13 @@ def main():
     parser.add_argument('package', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--version')
+    parser.add_argument('--epic', action='store_true')
     parser.add_argument('--play', action='store_true')
     parser.add_argument('--original', type=Path)
     parser.add_argument('--saves', type=Path)
+    parser.add_argument('--old', action='store_true')
     parser.add_argument('--update', nargs='*', type=Path)
+    parser.add_argument('--online', metavar='VERSION')
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     out = args.out.resolve()
@@ -433,12 +460,17 @@ def main():
         print(' '.join([*way, program.name, 'is', said]))
         if args.version and said != args.version:
             raise SystemExit(f'It should be {args.version}.')
-    if args.play or args.update is not None:
-        start = play(program, out, args.original, args.saves, old=bool(args.update))
+        if args.epic:
+            plays_online(program, *way)
+    if args.play or args.update is not None or args.online:
+        start = play(program, out, args.original, args.saves, bool(args.old or args.update or args.online), args.epic)
     if args.update == []:
         update(program, one_byte_more(args.package, out), out, start, '99.0.0')
     for package in args.update or ():
         update(program, package, out, start)
+        compare(args.saves, data_of(program, out / 'home'))
+    if args.online:
+        update(program, None, out, start, args.online)
         compare(args.saves, data_of(program, out / 'home'))
     if args.package.suffix == '.exe':
         uninstall(program, said)

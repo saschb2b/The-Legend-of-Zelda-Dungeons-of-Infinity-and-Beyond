@@ -115,7 +115,7 @@ void shape(const Stone& stone, const std::vector<Slab::Side>& sides, const Groun
 }  // namespace
 
 SlabLayer::SlabLayer(const GroundPlan& ground) : ground_(ground), columns_(ground.width() / kCell + 5),
-      patches_(ground.width() / kPatch + 5, ground.height() / kPatch + 5, 47 + ground.whole * 64) {
+      patches_(ground.width() / kPatch + 5, ground.height() / kPatch + 5, 47 + ground.whole * 64), waves_(32, 32, 49 + ground.whole * 64) {
     cells_.resize(static_cast<size_t>(columns_ * (ground.height() / kCell + 5)));
     for (const Stone& stone : ground.stones) {
         add(stone);
@@ -264,6 +264,13 @@ int SlabLayer::delivery_at(float x, float y, float wide) const {
     return found;
 }
 
+// From -1 to 1. Long and soft: no stone lies on more than a part of one.
+float SlabLayer::wave_at(float x, float y) const {
+    constexpr double kLong = 23, kFar = 32 * 64;  // half of one in pixels, and no place may be below 0
+    const double across = (ground_.left + static_cast<double>(x)) / kLong, down = (ground_.top + static_cast<double>(y)) / kLong;
+    return static_cast<float>(waves_.at(0.88 * across - 0.47 * down + kFar, 0.47 * across + 0.88 * down + kFar) * 2 - 1);
+}
+
 Slab SlabLayer::make(Stone stone) {
     Slab slab;
     slab.ground = stone.ground;
@@ -292,10 +299,27 @@ Slab SlabLayer::make(Stone stone) {
     if (is_arm) slab.x = middle;
     slab.broad = std::min(std::min(slab.wide, slab.tall) / 5, 1.0f);
     slab.falls_across = 1 / (slab.wide * slab.wide), slab.falls_down = 1 / (slab.tall * slab.tall);
+    slab.per_wide = 1 / std::max(slab.wide, 1.0f), slab.per_tall = 1 / std::max(slab.tall, 1.0f);
     slab.round = std::min(laying.round * (1 + 0.4f * around(1)), std::min(slab.wide, slab.tall) * 0.84f);
     slab.lift = laying.lift * around(3) - 0.40f * loose;
     slab.tilt_across = laying.tilt * around(4) + 0.05f * loose * around(24);
     slab.tilt_down = laying.tilt * around(5) + laying.slant + 0.04f * loose * around(25);
+    if (laying.waves > 0) {
+        // It lies on the earth below it, as that slopes there.
+        constexpr float kReach = 4;
+        slab.lift += laying.waves * wave_at(middle, stone.y);
+        slab.tilt_across += laying.waves * (wave_at(middle + kReach, stone.y) - wave_at(middle - kReach, stone.y)) / (2 * kReach);
+        slab.tilt_down += laying.waves * (wave_at(middle, stone.y + kReach) - wave_at(middle, stone.y - kReach)) / (2 * kReach);
+    }
+    if (roll(45) < laying.sunk && slab.broad > 0.6f) {
+        slab.sunk = 0.5f + 0.5f * roll(46), slab.lift -= slab.sunk;
+    } else if (roll(50) < laying.astray && slab.broad > 0.6f) {
+        constexpr float kHigh = 0.38f, kLow = 0.30f, kLeans = 0.10f;
+        const float which = roll(51), much = 0.6f + 0.4f * roll(52), way = 6.2832f * roll(53);
+        if (which < 0.45f) slab.lift += kHigh * much;
+        else if (which < 0.60f) slab.lift -= kLow * much;
+        else slab.tilt_across += kLeans * much * std::cos(way), slab.tilt_down += kLeans * much * std::sin(way);
+    }
     const GroundStyle::Tint& tint = style.tint;
     const Paint own = weathered(drawn_at(stone), tint);
     float tone = 1 + tint.tones * around(6), hue = tint.hues * around(7);
@@ -308,6 +332,7 @@ Slab SlabLayer::make(Stone stone) {
     }
     const auto aged = [&](const Paint& paint) { return Paint{paint.red * tone * (1 + hue), paint.green * tone, paint.blue * tone * (1 - hue)}; };
     slab.colour = aged(own);
+    if (tint.apart > 0) slab.colour = kin(slab.colour, tint.kin[roll(47) < 0.5f ? 0 : 1], tint.apart * roll(48));
     if (style.shape.ring > 0) slab.strip = aged(weathered(lightest_[stone.ground], tint));
     slab.worn = laying.seamless ? 0.9f : 0.35f + 0.65f * roll(15);
     if (!laying.seamless) slab.grit_x = static_cast<int>(roll(8) * 256), slab.grit_y = static_cast<int>(roll(9) * 256);
@@ -316,9 +341,11 @@ Slab SlabLayer::make(Stone stone) {
         slab.ridge = side_through(slab.x + 1.2f * around(17), slab.y + 1.2f * around(18), std::cos(way), std::sin(way));
     }
     slab.is_dark = is_dark(stone);
-    if (style.shape.cracked > 0 && slab.broad >= 1 && roll(36) < style.shape.cracked) {
+    if (style.sort == GroundStyle::kWood) slab.board = saw_board(slab.wide, slab.tall, [&](int which) { return roll(70 + which); });
+    const bool is_halved = slab.broad >= 1 && roll(30) < style.shape.halved;
+    if (is_halved || (slab.broad >= 1 && roll(36) < style.shape.cracked)) {
         const float way = roll(37) * 6.2832f;
-        slab.is_cracked = true;
+        slab.is_cracked = true, slab.halves = is_halved ? 0.22f + 0.22f * roll(31) : 0;
         slab.ridge = side_through(slab.x + 0.3f * slab.wide * around(38), slab.y + 0.3f * slab.tall * around(39), std::cos(way), std::sin(way));
     }
     return slab;

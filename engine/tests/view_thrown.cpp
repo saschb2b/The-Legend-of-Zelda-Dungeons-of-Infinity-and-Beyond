@@ -1,5 +1,5 @@
 // The shadow that one lamp throws behind one body (view/thrown_shadow.h): it falls away from where that lamp is, takes all of its light and none of the others', gets wider
-// and lower on its way, goes up on what stands behind, ends in time, and goes with a lamp that moves without a jump.
+// and lower on its way, goes up on what stands behind, ends in time, goes with a lamp that moves without a jump, and fades slowly when who throws it leaps.
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -8,6 +8,9 @@
 
 #include "system_checks.h"
 #include "view/fire_shade.h"
+#include "view/fire_shadows.h"
+#include "view/height_map.h"
+#include "view/leaps.h"
 #include "view/thrown_shadow.h"
 
 using namespace beyond;
@@ -106,7 +109,7 @@ void test_climbing(float high) {
         ThrownShadow shadow;
         const LitBody body = body_of(shape);
         check(shadow.fall(lamp_at(-40, 0, high), kReach, body), "it throws one");
-        shadow.climb(1);
+        shadow.climb(1, 0);
         for (const float behind : {14.0f, 20.0f, 28.0f}) {
             const float edge = high > body.tall ? 48.0f : 32.0f, top = high + (body.tall - high) * (40 + behind) / edge, until = shadow.until(kX + behind, kY) * FireShade::kHighest;
             check(std::fabs(until - std::clamp(top, 0.0f, FireShade::kHighest)) < 1.5f, std::string("on a wall behind a ") + kShapes[shape] + " it gets up to " + std::to_string(top) + ": " + std::to_string(until));
@@ -141,8 +144,8 @@ void test_ends() {
         ThrownShadow ends, climbs;
         check(ends.fall(lamp_at(-40, 0, 20), kReach, body_of(shape)), "a " + name + " throws one");
         climbs = ends;
-        ends.climb(0);
-        climbs.climb(1);
+        ends.climb(0, 0);
+        climbs.climb(1, 0);
         float most = 0, last = kept(ends, 14, 0);
         for (float across = 14; across <= 90; across += 0.5f) {
             const float here = kept(ends, across, 0);
@@ -153,6 +156,81 @@ void test_ends() {
         check(most < 0.04f, "and nowhere it ends at once: " + std::to_string(most) + " less half a pixel further");
         check(kept(climbs, 50, 0) > kept(ends, 50, 0) + 0.25f, "it goes on to what it climbs: " + std::to_string(kept(climbs, 50, 0)) + " instead of " + std::to_string(kept(ends, 50, 0)));
     }
+}
+
+// Who leaps leaves the shadow at his feet: light gets through below him, and it begins where that ends. So it goes away from him and from the lamp bit by bit, but not from the
+// foot of a wall that it climbs.
+void test_lifted() {
+    for (const LitBody::Shape shape : {LitBody::kBox, LitBody::kRound, LitBody::kFigure}) {
+        const std::string name = kShapes[shape];
+        LitBody body = body_of(shape);
+        const auto thrown = [&](float lift) {
+            body.lift = lift;
+            ThrownShadow shadow;
+            check(shadow.fall(lamp_at(-50, 0, 40), kReach, body), "a " + name + " that is " + std::to_string(lift) + " above the floor throws a shadow");
+            return shadow;
+        };
+        const ThrownShadow stands = thrown(0), leaps = thrown(12);
+        const auto begins = [&](const ThrownShadow& shadow) {
+            float across = 0;
+            while (across < 100 && kept(shadow, across, 0) < 0.5f) across += 0.5f;
+            return across;
+        };
+        // 50 is the way to the middle of the body, and a box begins 8 before that.
+        const float to = (shape == LitBody::kFigure ? 50.0f : 42.0f) * 40 / 28 - 50;
+        check(begins(stands) < 3 && std::fabs(begins(leaps) - to) < 4, "that of a " + name + " in the air begins " + std::to_string(begins(leaps)) + " behind its middle and should " + std::to_string(to));
+        float most = 0;
+        ThrownShadow before = stands;
+        for (float lift = 0.5f; lift <= 12; lift += 0.5f) {
+            const ThrownShadow now = thrown(lift);
+            each_place([&](float x, float y) { most = std::max(most, std::fabs(kept(now, x, y) - kept(before, x, y))); });
+            before = now;
+        }
+        check(most < 0.6f, "it leaves a " + name + " bit by bit: " + std::to_string(most) + " at one place with half a pixel");
+        ThrownShadow climbs = leaps;
+        climbs.climb(1, 50 + 24);  // a wall 24 behind it
+        check(kept(climbs, 25, 0) > 0.9f && kept(climbs, 25, 0, 30) > 0.5f && kept(climbs, to - 6, 0) < 0.1f, "on a wall it stays, and on the floor before that it does not");
+        ThrownShadow above = thrown(45);
+        above.climb(1, 50 + 24);
+        float floor = 0;
+        for (float across = 0; across < 18; across++) floor = std::max(floor, kept(above, across, 0));
+        check(floor == 0 && kept(above, 25, 0, 30) > 0.5f, "over a lamp there is none of a " + name + " on the floor, but a wall keeps its own: " + std::to_string(floor));
+    }
+}
+
+// While he goes up it gets lower on that wall, and after that it fades below it. Neither is gone within a few pictures.
+void test_leaving() {
+    for (const float climbs : {0.0f, 0.5f, 1.0f}) {
+        check(ThrownShadow::left_of(0, climbs) == 1 && ThrownShadow::left_of(ThrownShadow::kLeaves, climbs) == 1 && ThrownShadow::left_of(ThrownShadow::kGone, climbs) == 0,
+              "who walks has all of his shadow, and who is high in the air none");
+    }
+    LitBody body = body_of(LitBody::kFigure);
+    std::vector<float> walls, feet, floors;
+    for (; body.parted <= ThrownShadow::kGone; body.parted += static_cast<float>(Leaps::kInAStep)) {
+        ThrownShadow shadow;
+        float wall = 0, foot = 0, floor = 0;
+        if (shadow.fall(lamp_at(-50, 0, 40), kReach, body)) {
+            floor = kept(shadow, 12, 0);
+            shadow.climb(1, 50 + 24);
+            for (int i = 0; i < 10; i++) wall += kept(shadow, 23.5f, 0, static_cast<float>(5 + i)) / 10;
+            foot = kept(shadow, 23.5f, 0);
+        }
+        walls.push_back(wall);
+        feet.push_back(foot);
+        floors.push_back(floor);
+    }
+    const auto passes = [&](const std::vector<float>& all, int least, const char* where) {
+        float most = 0;
+        int fading = 0;
+        for (size_t i = 1; i < all.size(); i++) {
+            most = std::max(most, std::fabs(all[i] - all[i - 1]));
+            fading += all[i] < 0.98f * all[0] && all[i - 1] > 0.02f;
+        }
+        check(all[0] > 0.9f && all.back() == 0 && fading >= least && most < 0.4f, std::string("that of who leaps leaves ") + where + " in " + std::to_string(fading) + " steps, " + std::to_string(most) + " in one of them at most");
+    };
+    passes(walls, 5, "a wall");
+    passes(feet, 3, "the floor before it");
+    passes(floors, 8, "a floor without one");
 }
 
 // A lamp that goes on by a pixel moves only the edges.
@@ -184,13 +262,15 @@ void test_moving() {
     ThrownShadow shadow;
     check(!shadow.fall(lamp, kReach, body_of(LitBody::kFigure)), "who carries a lamp has no shadow from it");
     // The player wears one at his side, which swings. Nothing that is his has one from it, and whoever stands beside him has all of his.
-    lamp.worn = true;
+    lamp.worn = 0;
     for (const float aside : {4.0f, 9.0f, 14.0f, 22.0f}) {
         lamp.x = kX - aside;
         LitBody body = body_of(LitBody::kFigure);
         check(aside < 9 || (shadow.fall(lamp, kReach, body) && kept(shadow, 12, 0) > 0.9f), "somebody " + std::to_string(aside) + " beside a lamp that the player wears throws a shadow");
-        body.his = true;
+        body.whom = 0;
         check(!shadow.fall(lamp, kReach, body), "but neither the player himself nor what he holds " + std::to_string(aside) + " away from it");
+        body.whom = 1;
+        check(aside < 9 || shadow.fall(lamp, kReach, body), "and his friend " + std::to_string(aside) + " beside it does, too");
     }
 }
 
@@ -211,6 +291,26 @@ void test_takes() {
     }
 }
 
+// The light of a lamp may end before the middle of what stands in it. Then nothing of its shadow lies behind that, and a counter on the way keeps as much of that light from all
+// three places that FireShadows::find_lit asks.
+void test_short() {
+    HeightMap heights({kX - 150, kY - 40, kX + 40, kY + 40}, 0);
+    for (int row = 0; row < heights.height; row++) {
+        for (int column = 90; column < 98; column++) heights.rises[static_cast<size_t>(row * heights.width + column)] = static_cast<int16_t>((16 * HeightMap::kSteps) & ~HeightMap::kBits);
+    }
+    for (const LitBody::Shape shape : {LitBody::kBox, LitBody::kRound, LitBody::kFigure}) {
+        const LitBody body = body_of(shape);
+        Lamp lamp = lamp_at(-119, 0, 20);
+        lamp.colour = {4, 3, 2};
+        ThrownShadow shadow;
+        float lit[3] = {};
+        const std::string name = std::string("a ") + kShapes[shape] + " at the end of a lamp's light";
+        check(shadow.fall(lamp, kReach, body) && shadow.corners[1][0] < body.x, name + " throws a shadow that ends below it");
+        FireShadows::find_lit(heights, shadow, body, lamp, lit);
+        check(std::fabs(lit[0]) < 0.1f && lit[1] == lit[0] && lit[2] == lit[0], name + " behind a counter has " + std::to_string(lit[0]) + ", " + std::to_string(lit[1]) + " and " + std::to_string(lit[2]) + " of that");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -222,7 +322,10 @@ int main() {
     test_climbing(16);
     test_length();
     test_ends();
+    test_lifted();
+    test_leaving();
     test_moving();
     test_takes();
+    test_short();
     return result();
 }

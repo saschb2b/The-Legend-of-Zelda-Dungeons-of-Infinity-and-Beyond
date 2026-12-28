@@ -17,9 +17,8 @@ constexpr int kLargest = 120;  // with those. What is larger covers the picture 
 bool is_seen(const Graphics::Extent& extent, const TiltedCamera& camera) {
     constexpr double kAside = 24, kAbove = 40, kBelow = 60;
     const Rectangle& part = extent.part;
-    const double aside = camera.aside(kAside);
-    return extent.whole && part.right > part.left && part.bottom > part.top && part.left < camera.x + camera.width() + aside &&
-           part.right > camera.x - aside && part.top < camera.south() + kAbove && part.bottom > camera.north() - kBelow;
+    return extent.whole && part.right > part.left && part.bottom > part.top && part.left < camera.last_column(kAside) &&
+           part.right > camera.first_column(kAside) && part.top < camera.south() + kAbove && part.bottom > camera.north() - kBelow;
 }
 
 // The size of both pictures over each other.
@@ -108,7 +107,8 @@ void FigurePage::add_corners(const Stand& stand, std::vector<Vertex>& to) const 
 }
 
 void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
-    x_ = y_ = high_ = bearers_ = 0;
+    x_ = y_ = high_ = 0;
+    for (Bearer& bearer : bearers_) bearer.count = 0;
     corners_.clear();
     changed_.clear();
     kept_.begin();
@@ -121,33 +121,49 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         stand.figure.top = extent.grid_y;
         // Who has not faded in yet does not darken the floor either. The hero only blinks, and somebody of whom the game draws nothing but the shadow is there.
         if (!stand.type->hero && !stand.type->held && stand.drawing.count > 0) stand.figure.seen = extent.seen * stand.there;
-        if (stand.type->shines() || !is_seen(extent, camera) || !find_cell(stand, extent)) continue;
+        // What shines is drawn as the game does it. But in a chest only a part of it is seen.
+        const bool is_drawn_whole = stand.type->shines() && stand.rises < 0;
+        if (is_drawn_whole || !is_seen(extent, camera) || !find_cell(stand, extent)) continue;
         if (use_cell(stand, picture_of(stand, stand))) draw_on_page(stand.drawing);
         if (!stand.type->hero && !stand.type->held) continue;
-        if (bearers_ == 0 || stand.type->hero) bearer_ = stand;
-        borne_ = bearers_++ == 0 ? extent : together(borne_, extent);
+        const size_t hero = static_cast<size_t>(std::max<int>(stand.hero, 0));
+        if (bearers_.size() <= hero) bearers_.resize(hero + 1);
+        Bearer& his = bearers_[hero];
+        if (his.count == 0 || stand.type->hero) his.stand = stand;
+        his.borne = his.count++ == 0 ? extent : together(his.borne, extent);
     }
-    lay_bearer(stands);
+    for (size_t hero = 0; hero < bearers_.size(); hero++) lay_bearer(static_cast<int>(hero), stands);
 }
 
-void FigurePage::lay_bearer(const std::vector<Stand>& stands) {
-    bearer_.figure = {};
-    if (bearers_ < 2 || !find_cell(bearer_, borne_)) return;
-    const auto is_part = [](const Stand& stand) { return stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held); };
+void FigurePage::lay_bearer(int hero, const std::vector<Stand>& stands) {
+    Bearer& his = bearers_[static_cast<size_t>(hero)];
+    Stand& bearer = his.stand;
+    bearer.figure = {};
+    if (his.count < 2 || !find_cell(bearer, his.borne)) return;
+    const auto is_part = [&](const Stand& stand) {
+        return stand.figure.cell.width > 0 && (stand.type->hero || stand.type->held) && std::max<int>(stand.hero, 0) == hero;
+    };
     uint64_t all = 1;
     for (const Stand& stand : stands) {
-        const uint64_t one = is_part(stand) ? picture_of(stand, bearer_) : 1;
+        const uint64_t one = is_part(stand) ? picture_of(stand, bearer) : 1;
         all = all == 0 || one == 0 ? 0 : std::max<uint64_t>(all * 0x9E3779B97F4A7C15u + one, 1);
     }
-    if (!use_cell(bearer_, all)) return;
+    if (!use_cell(bearer, all)) return;
     for (const Stand& stand : stands) {
         if (is_part(stand)) draw_on_page(stand.drawing);
     }
 }
 
+const Stand* FigurePage::bearer(int hero) const {
+    const size_t number = static_cast<size_t>(std::max(hero, 0));
+    return number < bearers_.size() && bearers_[number].stand.figure.cell.width > 0 ? &bearers_[number].stand : nullptr;
+}
+
 void FigurePage::follow(const std::vector<Stand>& stands) {
-    const auto hero = std::find_if(stands.begin(), stands.end(), [](const Stand& stand) { return stand.type->hero; });
-    if (bearer() && hero != stands.end()) bearer_.spot = hero->spot;
+    for (size_t hero = 0; hero < bearers_.size(); hero++) {
+        const Stand* const now = bearer(static_cast<int>(hero)) ? find_hero(stands, static_cast<int>(hero)) : nullptr;
+        if (now) bearers_[hero].stand.spot = now->spot;
+    }
 }
 
 // A number for the picture of a figure as it looks in a cell, and for what the shaders get to know of it there.

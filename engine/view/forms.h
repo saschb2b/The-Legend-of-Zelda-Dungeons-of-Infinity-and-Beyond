@@ -31,7 +31,7 @@ struct Form {
     int rows() const;                 // of its picture down to where it touches the floor
 };
 
-constexpr int kForms = 68;
+constexpr int kForms = 72;
 constexpr int kFlowersFrame = 1;  // of a bush
 extern const Form kFormTable[kForms];
 

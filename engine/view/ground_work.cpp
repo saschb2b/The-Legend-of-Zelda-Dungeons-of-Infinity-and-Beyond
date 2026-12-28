@@ -47,6 +47,8 @@ void GroundModel::take(GroundModel& other) {
     texture = std::exchange(other.texture, 0);
     rows = other.rows;
     sum = std::exchange(other.sum, 0);
+    dust = std::move(other.dust);
+    dusty = other.dusty;
     shown = other.shown;
 }
 
@@ -71,13 +73,17 @@ GroundWork::~GroundWork() {
 }
 
 void GroundWork::add(bool upper, GroundPlan plan) {
-    floors_[upper].painter = std::make_unique<GroundPainter>(std::move(plan), grit_, leaves_ ? SkinPainter::kBestFine : SkinPainter::kLightFine, !leaves_);
+    floors_[upper].painter = std::make_unique<GroundPainter>(std::move(plan), grit_, full_ ? SkinPainter::kBestFine : SkinPainter::kLightFine, !full_);
 }
 
 void GroundWork::take(bool upper, GroundWork& other) { std::swap(floors_[upper], other.floors_[upper]); }
 
 void GroundWork::let_in(bool upper, std::vector<GroundPlan::Drip> drips) {
     if (floors_[upper].painter) floors_[upper].painter->let_in(std::move(drips));
+}
+
+void GroundWork::mark(bool upper, std::vector<GroundTrace> traces) {
+    if (floors_[upper].painter) floors_[upper].painter->mark(std::move(traces));
 }
 
 bool GroundWork::find_form(bool upper, GroundModel& model) {
@@ -142,7 +148,7 @@ void GroundWork::send(Floor& floor) {
     const Pixels& picture = painter.picture();
     if (!floor.paint) {
         floor.paint = graphics_.add_empty_texture(picture.width, picture.height, false);
-        floor.texture = graphics_.add_empty_texture(skin.width, skin.height, !leaves_);
+        floor.texture = graphics_.add_empty_texture(skin.width, skin.height, !full_);
     }
     const int fine = skin.width / picture.width;
     graphics_.fill_texture(floor.texture, first * fine, (last - first) * fine, skin.row(first * fine));
@@ -161,6 +167,8 @@ void GroundWork::finish(Floor& floor, GroundModel& model, bool softly) {
     model.picture = floor.painter->take_picture();
     model.skin = floor.painter->take_skin();
     model.sum = sum_of(model.picture);
+    model.dust = floor.painter->dust();
+    model.dusty = floor.painter->dusty();
     floor = {};
 }
 

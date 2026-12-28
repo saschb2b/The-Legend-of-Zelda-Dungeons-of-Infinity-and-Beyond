@@ -3,12 +3,14 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "draw/graphics.h"
 #include "view/wall_beams.h"
 #include "view/wall_courses.h"
 #include "view/wall_drawing.h"
+#include "view/wall_fill.h"
 #include "view/wall_ridges.h"
 #include "view/wall_stones.h"
 #include "view/walls.h"
@@ -17,6 +19,8 @@ namespace beyond {
 
 class WallFaces {
 public:
+    // A corner of a relief, where its surface falls so far to the right and down (relief.h).
+    static Corner corner(double x, double y, double z, double across, double down, double open, double lit, double u, double v);
     // Added to u: tops and outer sides show the stones of walls, and u and v say where in their picture. And some go down into a pit.
     static constexpr float kRoof = WallCourses::kRoof, kPit = 65536;
 
@@ -36,20 +40,23 @@ public:
     WallFaces(const Walls& walls, WallCourses* courses, const WallDrawing* drawing, int kind, std::vector<Corner>& under, std::vector<Corner>& level, std::vector<Corner>& steep)
         : walls_(walls), courses_(courses), drawing_(drawing), kind_(kind), under_(under), level_(level), steep_(steep), runs_(static_cast<size_t>(3 * walls.width())) {}
 
-    void stand_in_stone() { in_stone_ = true; }  // The outer sides end on solid stone, as high as low walls are
+    void stand_in_stone();  // The outer sides end on solid stone, as high as low walls are, and behind some of them it is as high as they are (wall_fill.h).
     // Rows that lie together in one part of a relief (relief.h)
     static constexpr int kPartRows = 16;
     // Adds a row of tiles, from the back to the front. `only` says for each tile of the room whether it counts.
     void add_row(int row, Part part, const std::vector<uint8_t>& only);
 
-private:
-    enum Side { kSouth, kEast, kWest };
-    struct Rows { int first, last; };           // of the picture of a wall, from its foot
+    enum Side { kSouth, kEast, kWest, kNorth };
     // Where a face ends on one side, along the wall in tiles from the start of its own: at its foot, and which way it goes from there as far
     // as the other wall leans that it meets. A face that ends at an outer corner stays on its tile.
     struct Stop { double foot; int way = 0; bool outer = false; };
     struct Face { Side way; Stop from, to; };
     struct Faces { Face each[2]; int count = 0; };
+    // Those that a tile of a high wall has. For what lies on them as well (wall_soot.h)
+    Faces find_faces(int column, int row) const;
+
+private:
+    struct Rows { int first, last; };           // of the picture of a wall, from its foot
     // A straight wall over several tiles: from the first to the last, counted along it.
     struct Run { int first = 0, last = -1; WallCourses::Run wall; };
     // A low wall south of a floor: the row and the columns of its foot, how many rows it has, its sides where the floor goes on there, and its crown,
@@ -73,9 +80,8 @@ private:
     };
     static Brick half_a_brick(int along, int course, int seed);
     // In tiles. `turned`: its stones lie along the other way.
-    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_rock = false, is_edge = false; double open = -1; };
+    struct Top { double left, right, top, bottom, z; int column, row; WallStones::Spot stones; bool turned; Brick brick; bool is_rock = false, is_edge = false, is_ground = false; double open = -1; };
 
-    static Corner corner(double x, double y, double z, double across, double down, double open, double lit, double u, double v);
     static void add(std::vector<Corner>& to, const Corner (&quad)[4]);
     double room_x(double column) const { return walls_.x() + column * kTile; }
     double room_y(double row) const { return walls_.y() + row * kTile; }
@@ -114,11 +120,11 @@ private:
     int find_picture(int column, int row, int across, int down, int& depth) const;
     bool ends_near(int column, int row, Side way) const;
     Piece find_piece(int column, int row, Side way, int deep) const;
-    Faces find_faces(int column, int row) const;
-    void add_faces(int column, int row, Rows rows);
+    void add_faces(int column, int row, Rows rows, bool behind);  // `behind`: only what the other wall of a corner covers, and otherwise the rest
     void add_face(int column, int row, const Face& face, Rows rows);
     double height_of(int column, int row, Side way) const;
     void add_end(int column, int row, Side way, int side);
+    void add_cheek(int column, int row, Side way, int side);
     void add_sheer(int column, int row, Side way, double low, bool pit, bool hidden);
     void add_sheers(int column, int row, double low);
     // Walls of stones (wall_runs.cpp)
@@ -137,10 +143,14 @@ private:
     void add_bed(int row, double from, double to);
     // Tops and outer sides
     void add_top(int column, int row);
-    static void lighten(Top& top);
+    void lighten(Top& top) const;
     void add_top_piece(const Top& top, double left, double right, double upper, double lower, double across, double down, const Four& fall);
     bool has_bricks() const { return courses_ && courses_->count(WallPart::kLower) && !courses_->is_rock(WallPart::kLower); }
+    struct Edge { int across = 0, down = 0, far = 0; };
+    Edge find_edge(int column, int row) const;
     Brick find_brick(int column, int row, bool& turned) const;
+    void add_boulder(int column, int row);
+    bool slopes(int column, int row) const { return walls_.below() ? walls_.below()->slopes(column, row) : walls_.slopes(column, row); }
     Brick find_fill(int column, int row, bool& turned) const;
     void add_whole_edges(int column, int row, const Top& top, double lower);
     void add_side(int column, int row, Side way, double rise);
@@ -148,6 +158,7 @@ private:
     bool is_backed(int column, int row, Side way);
     void add_ridge(int column, int row, const WallRidges::Face& face);
     void add_ledge(int column, int row, double top, const WallRidges::Face& face);
+    bool is_filled(int column, int row) const { return fill_ && fill_->at(column, row); }
     void add_ridges(int first, int last);
     void add_beam(int column, int row);
 
@@ -157,6 +168,7 @@ private:
     const int kind_;
     // The part that is added now
     bool has_stones_ = false, tops_ = false, in_stone_ = false;
+    std::unique_ptr<WallFill> fill_;            // null where no such gap can be
     CellGrid::Storey storey_ = CellGrid::kUpper;
     const std::vector<uint8_t>* only_ = nullptr;
     std::vector<Corner>& under_;

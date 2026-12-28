@@ -8,6 +8,7 @@
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -15,12 +16,13 @@ namespace {
 
 using Paint = Modeller::Paint;
 
-// An idol with pointed ears and a stone on its brow. Its long fingers hold a pearl.
+// One great face with pointed ears and a third eye on its brow. Its tongue hangs out of its mouth, between the strands of its beard.
 void add_idol(Modeller& to) {
     const Paint pale{14, 2, Matter::kGlaze, 0.9}, light{11, 2, Matter::kGlaze, 0.94}, blue{11, 1, Matter::kGlaze}, night{11, 0, Matter::kGlaze, 0.8}, shine{15, 8, Matter::kCrystal}, violet{15, 7, Matter::kCrystal}, plum{15, 6, Matter::kCrystal},
-        pearl{14, 24, Matter::kMarble}, white{15, 25, Matter::kMarble, 0.9}, stone{1, 1, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
+        grey{14, 24, Matter::kMarble}, white{15, 25, Matter::kMarble, 0.9}, stone{1, 1, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, stone, edge);
     add_under(to, {3, 6.4, 29, 29.6, 2.6}, {5, 6.4, 27, 20, 12}, 2.4, night);
+    if (Sculpture::show(Sculpture::kIdol, to)) return;
     Modeller on = as_statue(to);
     if (AllAround::is_on()) add_idol_back(on, {pale, blue, night});
     on.plate(softened({{10, 28}, {4.4, 26}, {2.4, 21}, {3, 15}, {6, 12}, {26, 12}, {29, 15}, {29.6, 21}, {27.6, 26}, {22, 28}}), {16, 20}, -2.4, 1.4, 1.2, night);
@@ -42,9 +44,9 @@ void add_idol(Modeller& to) {
     on.block({14.2, 18.8, 4}, {17.8, 20, 6}, 0.4, night);
     add_two_rods(on, {{{8, 18.4, 3.8}, 0.5}, {{10.4, 19.6, 5}, 0.9}, {{13.4, 19.5, 5.4}, 0.6}}, light);
     on.rod({{{11.6, 20.6, 4}, 0.5}, {{16, 21, 5}, 0.9}, {{20.4, 20.6, 4}, 0.5}}, pale);
-    // The pearl, and three fingers from each side below it
-    on.ball({16, 24.6, 3.6}, {4.1, 3.6, 3.4}, pearl);
-    on.ball({14.6, 23.2, 6.2}, {0.9, 0.7, 0.5}, white);
+    // The two halves of its tongue with a furrow between them, wet where the tip bends into the light, and three strands of its beard on each side
+    add_two_rods(on, {{{14.6, 21.6, 2.4}, 1.5}, {{14.5, 24.2, 4.2}, 1.6}, {{14.9, 26.6, 4}, 1.4}}, grey);
+    on.ball({15.5, 25.9, 5.4}, {1, 0.5, 0.3}, white);
     add_two_rods(on, {{{4.8, 15.2, 1.8}, 1}, {{3.4, 19, 2.4}, 1.25}, {{4.4, 24, 2.8}, 1.2}, {{8.4, 27.4, 3}, 0.8}}, blue);
     add_two_rods(on, {{{6.8, 16.8, 2.4}, 1}, {{6, 20.6, 3.2}, 1.3}, {{7.4, 24.6, 3.6}, 1.25}, {{11.2, 27.4, 4}, 0.8}}, light);
     add_two_rods(on, {{{9, 19.4, 3}, 0.9}, {{8.9, 22.2, 3.8}, 1.2}, {{10.2, 24.8, 4.4}, 1.1}, {{13, 27, 5}, 0.75}}, light);
@@ -201,6 +203,6 @@ void add_merman(Modeller& to) {
 }  // namespace
 
 // The first of its two decorations is a window (windows.h).
-const FloorModels kTempleModels{{add_idol, add_one_eyed, add_altar, add_basin}, {nullptr, add_merman}};
+const FloorModels kTempleModels{{add_idol, add_one_eyed, add_altar, add_temple_basin}, {nullptr, add_merman}};
 
 }  // namespace beyond

@@ -23,9 +23,10 @@ public:
         ThingShape shape;
         Vector middle, half;
         double front, wide, far;
-        float patch = 1;   // how bright it is there
+        float patch = 1;   // how bright it is there. With 0 none of it falls so far
         float own = 1;     // and on the machine itself,
         double over = 0;   // where so much around the screen has all of it
+        double grows = 0;  // so much higher with every field of the tower that has light. Its middle is that of nothing yet
     };
     static const Glass* glass_of(ThingShape shape);  // nullptr if it has none, or one that looks up
 

@@ -13,10 +13,12 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaPress` | An answer, a button or a hint under a finger: it looks pressed, and it counts when the finger leaves on it. How large it has to be for that |
 | `NovaList` | A list that may be longer than its room: it glides, a finger or the mouse pulls it, the wheel turns it |
 | `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]` |
+| `NovaTogether`, `NovaTogetherDraw` | Invitations from Home and Pause, the four wheels and the questions before playing together. The game remembers permission under `[Together] Internet` in `options.ini` and the last four choices under `[Together]` in `nova-menu.ini` |
 | `NovaHome` | Where the parts of the first page stand in a window of any shape |
 | `NovaMenuLeave` | The way from the main menu into the game |
 | `NovaFirst` | [The very first start](#the-very-first-start), which has no menu |
 | `NovaOptions`, `NovaOptionPictures`, `NovaRemap` | The options, the pictures beside them, changing buttons |
+| `NovaLanguage` | [The language of the game](TEXT.md#another-language-in-the-middle-of-everything), the first row of `Options > Game` as soon as there is more than one. Each language stands there with its own name, and the row has the English word beside that of the language, so everybody finds back |
 | `NovaPad`, `NovaPadShapes`, `NovaPadGlass`, `NovaPen` | The drawing of the keyboard and of the controller in the player's hands, the shapes of all controllers, the touch screen with its buttons where they really lie, lines of a pen |
 | `NovaGlyphs`, `NovaButtons` | The pictures of its buttons, and whether they go by their letters or by their places: [Controllers](SYSTEM.md#controllers) |
 | `NovaPause`, `NovaUpdates`, `NovaCredits` | As their names say |
@@ -25,7 +27,8 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaStatistics` | The question before the main menu is seen for the first time whether the game may send anonymous statistics, the same page behind `Options > Game > Statistics`, and the list of all that is sent. [What they say](../../docs/STATISTICS.md) |
 | `NovaPace` | [The frame rate](PLATFORMS.md#the-frame-rate) in the corner of every picture, for who has switched it on in `Options > Display` |
 | `NovaSmooth` | The row *Smooth motion* of `Options > Display`: more pictures [between two steps](SYSTEM.md#pictures-between-two-steps), which only shows where the display is faster than the game |
-| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one |
+| `NovaThird` | *Camera* of `Options > Display`, and *Look speed* and *Invert look* of `Options > Controls`, which only show while it is [behind Link](VIEW.md#an-eye-behind-the-player). *Camera* says `runs slower` where 60 pictures a second would be too many from there even in *Low* (`NovaHD_Strains`). It is missing without a depth buffer (`NovaHD_Follows`), and where not even 30 would be there in time |
+| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one. On a phone it is one row, and whoever switches it on is asked whether it can stay |
 | `NovaBench`, `NovaBenchScenes`, `NovaBenchPage` | [The benchmark](PLATFORMS.md#the-benchmark): a journey through the game that shows how fast it runs here, its places with what the hero does there, and the page with the result |
 | `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`), and on a display so small that the pen is wider than a wall the page draws its rooms like that one (`NovaMapLeastPixels`) |
 | `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
@@ -33,6 +36,8 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaSaved`, `NovaChess` | "Game saved" at the tent, or "Not saved" and why, the board of the game of chess, which `shd_NovaBoard` makes out of his picture |
 | `NovaStage`, `NovaFigures` | The round stage with soft light and shade, and the nine heroes as small bodies |
 | `NovaSaves`, `NovaPostcard` | What the menus know about a player, and the small picture of the place where they saved |
+| `NovaStairs` | What the game writes down on every floor, so that nobody loses an adventure to a call, a battery or a crash: [Saved at the stairs](#saved-at-the-stairs) |
+| `NovaClose` | The question of whoever closes the window, over anything that the game shows |
 
 Both views show the same pages, except three that keep their classic drawing in the flat view: items (`NovaInventory_Draw`), map (`oMap/Draw_0`) and chess (`oChessBoard`).
 
@@ -49,7 +54,7 @@ Both views show the same pages, except three that keep their classic drawing in 
 - **On the glass of a phone all that takes a finger is at least 7 mm high.** `NovaMenu_Finger()` says how many units of the page that are, about 37 on a long phone, and 0 while nobody plays on the glass, so nothing changes elsewhere. Rows, answers and tabs take the larger one of that and their usual size (`NovaList_RowHeight`), and answers and hints are 9 mm wide besides (`NovaPress_Widen`). Rows of a list that goes on are up to an eighth higher, so that one sees a part of the next one. Where fewer rows have room then, a page gives its list all of the height and puts the help beside it (`NovaOptions_Layout`). Only the 66 letters of *Rename* have no room for that: they are 5 mm wide and 5.5 mm high on a long phone.
 - **Who is playing** (`global.UserIndex`) changes when somebody is chosen in the list, or with *Play*. *Edit* shows another player (`Edited`), and whoever gives that one a new name or deletes one stays who he was.
 - **Speed:** a page takes buttons from its first step on. The old picture fades over it for 7 steps (`NovaMenu_KeepLast`), so nothing has to wait for a movement. The window shows the menu's picture over black, so it is darker wherever something half transparent has taken some of its alpha. `NovaMenu_Settle` puts that into the colours before one picture fades over another, or the light would jump there. The bag listens while its window still opens, too: a thumb that goes on at once knows where the bombs lie, and without its first press it would drop what lies before them.
-- **What is behind:** the picture of the place, or of the game, is blurred once when a page opens (`NovaUI_MakeBackdrop`). While an option is chosen that changes the picture, the game itself can be seen. While somebody moves the bar for the size or the opacity of the buttons on the glass, all of the page but that row goes away, and they lie there as in the game (`NovaTouchUse.Show`).
+- **What is behind:** the picture of the place, or of the game, is blurred once when a page opens (`NovaUI_MakeBackdrop`). While an option is chosen that changes the picture, the game itself can be seen. While somebody moves the bar for the size or the opacity of the buttons on the glass, all of the page but that row goes away, and they lie there as in the game (`NovaTouchUse.Show`). *Layout* below it has no page at all: the game stands still, with everything that lies over it, and the player's fingers move the buttons themselves ([the editor](SYSTEM.md#touch-screens)). Only a small panel with *Undo*, *Swap sides*, *Defaults*, *Try it* and *Done* lies between them, wherever there is room for it at the moment, in one row or up to three, and goes away as long as a finger carries something (`NovaTouchPage.gml`). *Try it* lets them work as in the game, which goes on waiting. Whoever turns the phone has the other layout. What has changed is kept at once.
 - **Pictures:** heroes, things, rooms and floors are the game's own sprites, colours and layouts, drawn with shaders of ours. Only `place-PLAYER-FLOOR.png` is kept beside the saves, 320 x 240, made when somebody saves and removed together with the run. Without it a small room in the colours of the floor stands there.
 - **Every part fades by itself:** what a page draws is multiplied with `global.NovaUI.alpha`, which `NovaMenu_Appear` sets. Whoever draws with functions of GameMaker instead of `NovaUI` has to do that, too.
 - **Parchment** is computed for every pixel by `shd_NovaParchment`, so a sheet is drawn once, into a surface: with all that lies on it, like the map, or alone, like a letter (`NovaParchment_DrawKept`). It takes on a little of the light of the area (`global.NovaParchmentLights`). Between `NovaParchment_BeginInk` and `_EndInk` everything is written in ink, and the buttons are dark discs.
@@ -57,16 +62,30 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 `surface_set_target` keeps the matrix of the page. Whoever draws into a surface in the middle of a page sets the identity matrix first.
 
+## Saved at the stairs
+
+On every floor that begins, and in the room of a tent, the game writes down what a tent would write, while the stairs are dark: a file for each player beside `Users`, `stairs-0` to `stairs-4`. If the next start finds it, *Continue* goes on from the beginning of that floor, and the card says so. **What ends the game without asking takes nothing away. Whoever is asked and says yes gives up the floor.**
+
+- **It goes** when he falls and no pendant brings him back, with a victory, a new adventure, *Start over*, *Quit to title*, *Quit game* and the player, and with a save in a tent as soon as the disk has that. The next floor replaces it. So it brings nobody back from a death. The numbers of adventures, deaths and wins stand in it, too: if the player's are others, only the file is left over from an adventure that has ended, and it counts for nothing.
+- **It stays** after everything that the program cannot hear or that waits for no answer: a call, the battery, a crash, a swipe out of the list of apps, HOME on the Switch, a system that shuts down. As often as that happens.
+- **A tent stays what it is.** Its save lies in `Users` as before, and this one never touches it. While there is a floor to go on from, that is the later one, so *Continue* means it. Whoever gives it up finds the tent again. *New adventure* asks before it takes the place of either.
+- **Nobody gets another floor by closing the game.** The dice and all lists that the game takes something from (rooms, plans, prisoners, shopkeepers, fortunes) come along, as they are right before the floor is made. So do two things that nobody would think of: the place where Link stands then, because many enemies look at him first, and [the order in which things are found when they touch](WORLD.md#shapes), which hangs on everything that lay on the floors before. Only a floor whose making has ended the program is made with other dice: the file counts how often somebody has gone on with it without seeing it for ten steps, and once is enough after a crash or when Android has ended a program that stood still, three times otherwise. Whoever closed the game in time was only faster than the floor, and that does not count. A file of another version, or one with lists that do not fit, leads to the same floor with other dice, because its rooms may be others there.
+- **Two on one couch** have one adventure, that of the first one. What the second one carries lies in it, as in the save of a tent ([PARTY.md](PARTY.md#rules)).
+- **No step waits for the disk** ([Files](SYSTEM.md#files)). A card that is full keeps the file of the floor before, and nobody is told.
+- **Closing the window** by its cross, with ALT and F4 or on a Mac with Command and Q asks as *Quit game* does, if a part of the adventure would be lost (`NovaClose_Ask`). The game stands still below the question. No is the first answer, and closing it once more is a yes. The buttons on the glass answer it also while the player moves them (Options > Controls > Layout). In a browser [the page asks](PLATFORMS.md#the-first-start). On a handheld SELECT and START together end every program from outside. Nobody can be asked there, so the file is gone as long as one of the two is held, and is there again a second later if nothing has happened.
+
+`tests/stairs.py` kills the program in any moment on every floor and compares the floor of the next start with that of the first one.
+
 ## A new page
 
 ```gml
 NovaUI_BeginMenu();                  // over the first menu, NovaUI_BeginPage() over the game
 NovaMenu_Fit();                      // makes room for touch buttons, always right after the Begin
 NovaMenu_Appear("name");             // it comes softly, its light starts anew
-NovaMenu_Heading(["Options", "Name"]);
+NovaMenu_Heading([Say("menus.options"), Say("options.mine")]);  // every word stands in game/text (TEXT.md)
 var menu = NovaMenu_Layout();        // left, right, top, bottom, width, height of its panels
 NovaUI_Panel(menu.left, menu.top, menu.width, 100);
-NovaMenu_HelpPanel("What is chosen", "What it does, in up to two lines.");
+NovaMenu_HelpPanel(Say("options.mine.row"), Say("options.mine.row.help"));  // what is chosen, and what it does in up to two lines
 NovaMenu_Hints([NovaHint_Select()]); // "Back" is always the last. A tap on one of them does the same as its button
 NovaUI_End();
 ```
@@ -87,12 +106,13 @@ Whoever has never played here is asked nothing: **the first touch on the title l
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
+engine/tools/tour.py together together-host together-keys taps-together   meeting a test friend without a network, with the controller, keys and a finger
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players
 engine/tools/tour.py evening --film       a film of it: from the items to a full bag, the map and the tent
 engine/tools/tour.py way --film           another one: from the title into a new adventure, through its pages and back
 engine/tools/tour.py first-touch --film   the very first start: from the title straight into the forest
 engine/tools/tour.py --quality 0          in the flat view, --size 1920x1080 in another window, --size 1280x1440 in a high one
-engine/tools/tour.py --touch 3            with fingers on the buttons of a long phone, --touch 2 --size 1280x720 is a short one
+engine/tools/tour.py --touch 3            with fingers on the buttons of a long phone and on its pages, --size 1080x2400 holds it upright, --touch 2 --size 1280x720 is a short one
 engine/tools/tour.py --touch 3 --glass pad:150     the same with the D-pad instead of the stick, and buttons of 150 %
 engine/tools/tour.py taps-phone --touch 3 with fingers on the pages themselves, as they lie on that phone: high rows, and lists that are pulled and thrown
 engine/tools/tour.py taps-phone-glass --touch 3    somebody makes the buttons larger over the game, takes the D-pad, and goes back with Defaults

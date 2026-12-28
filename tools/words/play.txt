@@ -1,0 +1,714 @@
+note play Words over the picture while one plays: at things, in the bag, on the map, in shops. Mostly there is little room for them
+note play.do What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
+note play.answers The answers below a question. In the flat view all of one question stand in one line of 26 letters
+note play.bag The bag: what lies in it, and what can be done with that
+note play.bag.pages The pages of the bag, as headings
+note play.bag.no An empty place in the bag: the thing that would lie there is missing
+note play.bag.info.title The heading of what the bag tells about a thing, in the flat view only
+note play.bag.keep The first answer at a thing that can be used up. It does nothing but close the list
+note play.map The map of a floor, and what its signs mean
+note play.places The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
+note play.shop What a shopkeeper says
+note play.shop.offer In the message about a thing for sale, in the flat view only. Over the other view name and price stand apart from each other
+note play.machine Machines for soda and for prizes
+note play.machine.claw The offer of the machine with the claw: one game for so many rupees
+note play.machine.play The same on the small sign at the machine, with the price behind it
+note play.alert Words that show for a moment
+note play.curse A curse from a treasure chest: what it does, and what lifts it. A line end ends the line there in the box of the game. The bag and the pause show the same as one line
+note play.curse.left The task, in the bag and in the pause, with how much of it is left
+note play.curse.flat The same in the bag of the flat view, where it stands in capitals
+note play.end After the last fight
+note play.end.the_end_flat The same in the flat view
+note play.over The end of an adventure in the flat view
+note play.purse In a shop, in front of the number of rupees that one has
+
+# ---- Words at things
+
+== scripts/NovaPrompt.gml
+-- NovaPrompt_DrawStatus
+play.do.status "Status"
+-- NovaPrompt_Word
+<<<
+// TALK → Talk
+function NovaPrompt_Word(label) { return string_char_at(label, 1) + string_lower(string_delete(label, 1, 1)); }
+===
+// The word for what Interact() answers. "TALK" is a name of its own there: NovaKnown counts by it, and keeps that beside the saves
+function NovaPrompt_Word(does) {
+    switch (does) {
+        case "SAVE": return Say("play.do.save");
+        case "THROW": return Say("play.do.throw");
+        case "OPEN": return Say("play.do.open");
+        case "INSPECT": return Say("play.do.inspect");
+        case "FUSE": return Say("play.do.fuse");
+        case "CHARGE": return Say("play.do.charge");
+        case "READ": return Say("play.do.read");
+        case "USE": return Say("play.do.use");
+        case "LIFT": return Say("play.do.lift");
+        case "LIGHT": return Say("play.do.light");
+        case "SEARCH": return Say("play.do.search");
+        case "TALK": return Say("play.do.talk");
+        case "PLAY": return Say("play.do.play");
+    }
+    return does;
+}
+>>>
+play.do.save + "Save"
+play.do.throw + "Throw"
+play.do.open + "Open"
+play.do.inspect + "Inspect"
+play.do.fuse + "Fuse"
+play.do.charge + "Charge"
+play.do.read + "Read"
+play.do.use + "Use"
+play.do.lift + "Lift"
+play.do.light + "Light"
+play.do.search + "Search"
+play.do.talk + "Talk"
+play.do.play + "Play"
+-- NovaPrompt_DrawRow
+<<<
+    for (var i = 0; i < array_length(prompts); i++) prompts[i].label = NovaPrompt_Word(prompts[i].label);
+    NovaHint_DrawStrip(prompts, right, y, right - left);
+===
+    NovaHint_DrawStrip(prompts, right, y, right - left);
+>>>
+== scripts/NovaKnown.gml
+-- NovaKnown_CountAction
+<<<
+var word = Interact(true) ?? "";
+===
+var word = beyond_in_english(Interact(true) ?? ""); // this is kept beside the saves, so it never is the word of another language
+>>>
+== scripts/NovaContext.gml
+-- NovaContextHint
+<<<
+var prompt = {binding: NovaBinding("action"), label: label, visible: label != ""};
+===
+var prompt = {binding: NovaBinding("action"), label: beyond_capitals(NovaPrompt_Word(label)), visible: label != ""};
+>>>
+-- NovaContextDraw
+<<<
+var text_x = prompt.icon_x - prompt.size / 4 - string_width(motion.shown_label) * prompt.scale_x;
+    NovaPromptLabelDraw(motion.shown_label, text_x, prompt.y, prompt.scale_x, prompt.scale_y);
+===
+var word = beyond_capitals(NovaPrompt_Word(motion.shown_label));
+    var text_x = prompt.icon_x - prompt.size / 4 - string_width(word) * prompt.scale_x;
+    NovaPromptLabelDraw(word, text_x, prompt.y, prompt.scale_x, prompt.scale_y);
+>>>
+== scripts/NovaPrices.gml
+-- NovaPrices_Before
+<<<
+return "Pop|" + string(PopMachineCost) + "|0";
+===
+return Say("play.machine.pop") + "|" + string(PopMachineCost) + "|0";
+>>>
+play.machine.pop + "Pop"
+<<<
+return "Play|" + string(ClawMachineCost) + "|0";
+===
+return Say("play.machine.play") + "|" + string(ClawMachineCost) + "|0";
+>>>
+play.machine.play + "Play"
+== scripts/NovaControls.gml
+-- NovaHint_DrawFlat
+<<<
+for (var i = 0; i < array_length(prompts); i++) prompts[i].label = string_upper(prompts[i].label);
+===
+for (var i = 0; i < array_length(prompts); i++) prompts[i].label = beyond_capitals(prompts[i].label);
+>>>
+== scripts/NovaPicture.gml
+-- NovaPicture_Draw
+<<<
+NovaPicture_DrawHint(NovaVerb_Back, "CLOSE", layout, oMap.Alpha);
+===
+NovaPicture_DrawHint(NovaVerb_Back, beyond_capitals(Say("menus.hint.close")), layout, oMap.Alpha);
+>>>
+menus.hint.close + "Close"
+-- NovaPicture_DrawStatus
+<<<
+    draw_set_font(global.Font_Small);
+    var width = NovaPromptWidth(binding, "STATUS", scale, size, 2);
+===
+    var label = beyond_capitals(Say("play.do.status"));
+    draw_set_font(global.Font_Small);
+    var width = NovaPromptWidth(binding, label, scale, size, 2);
+>>>
+<<<
+if (there > 0) NovaPromptDraw(binding, "STATUS", lefts[Known.side],
+===
+if (there > 0) NovaPromptDraw(binding, label, lefts[Known.side],
+>>>
+
+# ---- Messages
+
+== scripts/NovaMessage.gml
+-- NovaMessage_PurseWidth
+play.purse "You have"
+-- NovaMessage_DrawPurse
+play.purse "You have"
+== scripts/NovaAnswer.gml
+-- NovaAnswer_Hints
+menus.hint.select "Select"
+menus.hint.back "Back"
+== scripts/NovaFind.gml
+-- NovaFind_ReadOffer
+<<<
+    if (box.ScriptCode != DBScriptCode.Dialogue_Buy) return false;
+    var text = "";
+    for (var i = 0; i < array_length(box.DialogueArray); i++) text += (i > 0 ? " " : "") + box.DialogueArray[i];
+    var cut = string_pos(": ", text);
+    if (cut == 0) return false;
+    var price = {number: string_digits(string_delete(text, 1, cut)), change: 0};
+===
+    if (box.ScriptCode != DBScriptCode.Dialogue_Buy) return false;
+    var name = beyond_value(box.NovaMarked, "item");
+    if (name == undefined) return false;
+    var price = {number: string(beyond_value(box.NovaMarked, "count")), change: 0};
+>>>
+<<<
+    var name = string_copy(text, 1, cut - 1);
+    var size = min(1,
+===
+    var size = min(1,
+>>>
+<<<
+    message.names = [NovaMessage_NameOf(message.speaker, text)];
+===
+    message.names = [NovaMessage_NameOf(message.speaker, beyond_key(box.NovaMarked))];
+>>>
+
+# ---- The bag
+
+== objects/oInventory/Create_0.gml
+--
+play.bag.equip "Equip"
+play.bag.use "Use"
+play.bag.drop "Drop"
+play.bag.info "Info"
+== scripts/NovaInventory.gml
+-- NovaInventory_Init
+<<<
+Titles = ["GEAR", "ITEMS", "BAGS", "TREASURE", "FOOD", "PENDANTS"];
+===
+Titles = SayAll("play.bag.pages");
+>>>
+play.bag.pages.1 + "Gear"
+play.bag.pages.2 + "Items"
+play.bag.pages.3 + "Bags"
+play.bag.pages.4 + "Treasure"
+play.bag.pages.5 + "Food"
+play.bag.pages.6 + "Pendants"
+-- NovaInventory_FirstAction
+play.bag.equip "Equip"
+play.bag.equipped "Equipped"
+play.bag.keep "Keep"
+-- NovaInventory_OnlyTells
+<<<
+function NovaInventory_OnlyTells(index) { return index == 0 && MenuItemGrid[# 0, 0] != "Equip"; }
+===
+function NovaInventory_OnlyTells(index) { return index == 0 && beyond_key(MenuItemGrid[# 0, 0]) != "play.bag.equip"; }
+>>>
+-- NovaInventory_Draw
+<<<
+draw_text(center, Y + 10, "ITEM INFO");
+===
+draw_text(center, Y + 10, beyond_capitals(Say("play.bag.info.title")));
+>>>
+play.bag.info.title + "Item info"
+<<<
+draw_text(center, Y + 10, Titles[Page]);
+===
+draw_text(center, Y + 10, beyond_capitals(Titles[Page]));
+>>>
+<<<
+draw_text(center, Y + 78, item.ItemClass == -1 ? "EMPTY" : string_upper(Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
+===
+draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
+>>>
+play.bag.empty + "Empty"
+<<<
+var width = string_width(string_upper(MenuItemGrid[# 0, i]));
+===
+var width = string_width(beyond_capitals(MenuItemGrid[# 0, i]));
+>>>
+<<<
+var label = string_upper(MenuItemGrid[# 0, i]);
+===
+var label = beyond_capitals(MenuItemGrid[# 0, i]);
+>>>
+<<<
+else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, "EQUIPPED");
+===
+else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, beyond_capitals(Say("play.bag.equipped")));
+>>>
+<<<
+        draw_text(center, Y + H + 5, "CURSED: " + string_upper(string_replace(global.CurseEffectStr, "\\", " ")));
+        draw_text(center, Y + H + 15, string_upper(string_replace(global.CurseTaskStr, "\\", " ")) + " (" + string(global.CurseTaskCount) + ")");
+===
+        draw_text(center, Y + H + 5, beyond_capitals(NovaWords_Plain(string_replace_all(Say("play.curse.cursed", {effect: global.CurseEffectStr}), "\n", " "))));
+        draw_text(center, Y + H + 15, beyond_capitals(NovaWords_Plain(string_replace_all(Say("play.curse.flat", {task: global.CurseTaskStr, count: global.CurseTaskCount}), "\n", " "))));
+>>>
+play.curse.cursed + "Cursed: {effect}"
+play.curse.flat + "{task}. ({count})"
+-- NovaInventory_Action
+<<<
+return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : string_upper(MenuItemGrid[# 0, MenuSelectionIndex]);
+===
+return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : MenuItemGrid[# 0, MenuSelectionIndex];
+>>>
+<<<
+return NovaInventory_PageOf(item_class) != -1 ? "OPEN" : "ACTIONS";
+===
+return NovaInventory_PageOf(item_class) != -1 ? Say("menus.hint.open") : Say("play.bag.actions");
+>>>
+menus.hint.open + "Open"
+play.bag.actions + "Actions"
+-- NovaInventory_Pager
+<<<
+heading_width = max(heading_width, string_width(Titles[i]));
+===
+heading_width = max(heading_width, string_width(beyond_capitals(Titles[i])));
+>>>
+-- NovaInventory_Footer
+<<<
+var action = info ? "MORE" : NovaInventory_Action();
+===
+var action = beyond_capitals(info ? Say("menus.hint.more") : NovaInventory_Action());
+>>>
+menus.hint.more + "More"
+play.bag.equip "EQUIP" => beyond_capitals
+play.bag.actions "ACTIONS" => beyond_capitals
+menus.hint.close "CLOSE" => beyond_capitals
+== scripts/NovaItems.gml
+-- NovaItems_MissingText
+<<<
+    static gear = ["sword", "shield", "tunic", "gloves", "lamp", "arrow quiver"];
+    static bags = ["bomb bag", "treasure bag", "food bag", "pendant bag"];
+    if (page == NovaInventoryPage.Gear) return "No " + gear[index];
+    return page == NovaInventoryPage.Bags ? "No " + bags[index] : "Empty";
+===
+    if (page == NovaInventoryPage.Gear) {
+        return Say(["play.bag.no.sword", "play.bag.no.shield", "play.bag.no.tunic", "play.bag.no.gloves", "play.bag.no.lamp", "play.bag.no.arrow_quiver"][index]);
+    }
+    if (page != NovaInventoryPage.Bags) return Say("play.bag.empty");
+    return Say(["play.bag.no.bomb_bag", "play.bag.no.gem_bag", "play.bag.no.food_bag", "play.bag.no.pendant_bag"][index]);
+>>>
+play.bag.no.sword + "No sword"
+play.bag.no.shield + "No shield"
+play.bag.no.tunic + "No tunic"
+play.bag.no.gloves + "No gloves"
+play.bag.no.lamp + "No lamp"
+play.bag.no.arrow_quiver + "No arrow quiver"
+play.bag.no.bomb_bag + "No bomb bag"
+play.bag.no.gem_bag + "No treasure bag"
+play.bag.no.food_bag + "No food bag"
+play.bag.no.pendant_bag + "No pendant bag"
+-- NovaItems_DrawChosen
+play.bag.equipped "Equipped"
+-- NovaItems_DrawHeading
+<<<
+    name = string_upper(string_char_at(name, 1)) + string_lower(string_delete(name, 1, 1));
+    if (!NovaMenu_Layout().centred) {
+===
+    if (!NovaMenu_Layout().centred) {
+>>>
+<<<
+    var wide = NovaUI_HeadingWidth("Pendants", 18) / 2 + 12;
+===
+    var widest = 0;
+    for (var i = 0; i < array_length(Titles); i++) widest = max(widest, NovaUI_HeadingWidth(Titles[i], 18));
+    var wide = widest / 2 + 12;
+>>>
+-- NovaItems_DrawHints
+<<<
+array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], "Equip"));
+===
+array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], Say("play.bag.equip")));
+>>>
+<<<
+array_push(prompts, NovaHint_Item("Equip"));
+===
+array_push(prompts, NovaHint_Item(Say("play.bag.equip")));
+>>>
+<<<
+array_push(prompts, NovaHint_Select("Open", "Actions"));
+===
+array_push(prompts, NovaHint_Select(Say("menus.hint.open"), Say("play.bag.actions")));
+>>>
+<<<
+array_push(prompts, NovaHint_Select("Actions"));
+===
+array_push(prompts, NovaHint_Select(Say("play.bag.actions")));
+>>>
+<<<
+NovaMenu_Hints(prompts, MenuEnable ? "Back" : "Close");
+===
+NovaMenu_Hints(prompts, MenuEnable ? Say("menus.hint.back") : Say("menus.hint.close"));
+>>>
+
+# ---- The map and the names of places
+
+== scripts/NovaMap.gml
+-- NovaMap_Label
+play.map.boss "Boss"
+play.map.crystal "Crystal"
+play.map.locked "Locked"
+play.map.way_on "Way on"
+play.map.shop "Shop"
+play.map.kinstone "Kinstone"
+play.map.charger "Charger"
+play.map.fairy "Fairy"
+play.map.gem_pond "Gem pond"
+play.map.warp "Warp"
+== scripts/NovaMapSheet.gml
+-- NovaMap_PaintSheet
+play.map.hidden "The map is hidden."
+-- NovaMap_PaintSide
+<<<
+NovaUI_Text(px, py + 9, "Floor " + string(global.Level.Index)
+===
+NovaUI_Text(px, py + 9, Say("menus.floor", {number: global.Level.Index})
+>>>
+-- NovaMap_PaintAround
+<<<
+NovaUI_Text(view.x + view.w - 5, -24.5, "Floor " + string(global.Level.Index)
+===
+NovaUI_Text(view.x + view.w - 5, -24.5, Say("menus.floor", {number: global.Level.Index})
+>>>
+-- NovaMap_Hint
+menus.hint.close "Close"
+== scripts/__Init.gml
+-- Data_InitGlobals
+<<<
+	var i = 0;
+	global.DungeonNames[i++] = "Destroy Agahnim";
+	global.DungeonNames[i++] = "Hyrule Castle";
+	global.DungeonNames[i++] = "Castle Basement";
+	global.DungeonNames[i++] = "Castle Prison";
+	global.DungeonNames[i++] = "Catacombs";
+	global.DungeonNames[i++] = "Sewers";
+	global.DungeonNames[i++] = "Rebel Village";
+	global.DungeonNames[i++] = "Lanmola's Lair";
+	global.DungeonNames[i++] = "Ancient Ruins";
+	global.DungeonNames[i++] = "Water Temple";
+	global.DungeonNames[i++] = "Dwarven Mining Town";
+	global.DungeonNames[i++] = "Moldorm's Lair";
+	global.DungeonNames[i++] = "Agahnim's Fortress";
+	global.DungeonNames[i++] = "Agahnim";
+===
+	global.DungeonNames = SayAll("play.places");
+>>>
+play.places.1 + "Destroy Agahnim"
+play.places.2 + "Hyrule Castle"
+play.places.3 + "Castle Basement"
+play.places.4 + "Castle Prison"
+play.places.5 + "Catacombs"
+play.places.6 + "Sewers"
+play.places.7 + "Rebel Village"
+play.places.8 + "Lanmola's Lair"
+play.places.9 + "Ancient Ruins"
+play.places.10 + "Water Temple"
+play.places.11 + "Dwarven Mining Town"
+play.places.12 + "Moldorm's Lair"
+play.places.13 + "Agahnim's Fortress"
+play.places.14 + "Agahnim"
+== scripts/NovaPostcard.gml
+-- NovaFloor_Name
+play.places.forest "The forest"
+== scripts/NovaDevice.gml
+-- NovaDevice_ShowPlace
+<<<
+beyond_place((index > 0 ? "Floor " + string(index) + ", " : "") + NovaFloor_Name(index), true);
+===
+beyond_place((index > 0 ? "Floor " + string(index) + ", " : "") + beyond_in_english(NovaFloor_Name(index)), true); // for the log
+>>>
+
+# ---- Shops and machines
+
+== objects/oShop/Create_0.gml
+--
+play.shop.too_poor "Sorry kid, you don't have enough rupees. Come back when you have more."
+play.shop.has_it "You already own that item."
+play.shop.has_better "You can't downgrade your item."
+play.shop.cursed "Beat it kid!"
+play.shop.max_keys "You can't hold any more keys."
+play.shop.max_hearts "You already have maximum heart containers."
+play.shop.max_slots "You already have maximum inventory slots."
+-- DBScriptFunction_Shop_ItemName
+<<<
+return Item_Name(oLink.ShopItemLook.Class, oLink.ShopItemLook.Index, oLink.ShopItemLook.Amount) + ": " + string(oLink.ShopItemLook.Price_Modified) + " rupees";
+===
+var _Item = oLink.ShopItemLook;
+		return Say("play.shop.offer", {item: Item_Name(_Item.Class, _Item.Index, _Item.Amount), count: _Item.Price_Modified});
+>>>
+play.shop.offer + "{item}: {count} rupee" / "{item}: {count} rupees"
+== objects/oPopMachine/Create_0.gml
+--
+<<<
+"Pop: " + string(PopMachineCost) + " rupees";
+===
+Say("play.shop.offer", {item: Say("play.machine.pop"), count: PopMachineCost});
+>>>
+play.machine.no_cans "No more cans left."
+play.machine.too_poor "You don't have enough rupees."
+== objects/oClawMachine/Create_0.gml
+-- DBScriptFunction_ClawMachine_ItemInfo
+play.machine.claw.info "Move the claw left or right. Grab a prize when the claw is over the pile."
+--
+<<<
+"1 Play: " + string(ClawMachineCost) + " rupees";
+===
+Say("play.shop.offer", {item: Say("play.machine.claw"), count: ClawMachineCost});
+>>>
+play.machine.claw + "1 Play"
+play.machine.no_prizes "No more prizes left."
+play.machine.too_poor "You don't have enough rupees."
+
+# ---- For a moment
+
+== scripts/NovaAlert.gml
+-- NovaAlert_Draw
+play.alert.maxed_out "Maxed out"
+play.alert.full "Inventory full"
+<<<
+var words = NovaPrompt_Word(Str);
+===
+var words = Str;
+>>>
+== objects/oPendantAlert/Create_0.gml
+--
+play.alert.secret_door "A SECRET DOOR IS NEAR!" => "A secret door is near!"
+
+# ---- The end
+
+== scripts/NovaEnd.gml
+-- NovaEnd_Draw
+<<<
+NovaEnd_Write(20, "Thanks Link, you're the hero of Hyrule.", step - 50);
+===
+NovaEnd_Write(20, string_replace_all(Say("play.end.thanks"), "\n", " "), step - 50);
+>>>
+play.end.thanks + "Thanks Link, you're\nthe hero of Hyrule."
+<<<
+NovaEnd_Write(37, "Finally, peace returns to Hyrule.", step - 270);
+===
+NovaEnd_Write(37, string_replace_all(Say("play.end.peace"), "\n", " "), step - 270);
+>>>
+play.end.peace + "Finally,\npeace returns to Hyrule."
+play.end.the_end #all "The End"
+<<<
+"Total time: " + Time_Str(global.Time_PlayingTotalEnd)
+===
+Say("play.end.time", {time: Time_Str(global.Time_PlayingTotalEnd)})
+>>>
+play.end.time + "Total time: {time}"
+play.end.go_on "Continue"
+== objects/oAghanim_End/Draw_0.gml
+--
+<<<
+	draw_text(_x, _y, "Thanks Link, you're"); _y+=16;
+	draw_text(_x, _y, "the hero of Hyrule."); _y+=80;
+
+	draw_text(_x, _y, "Finally,"); _y+=16;
+	draw_text(_x, _y, "peace returns to Hyrule."); _y+=16;
+	draw_text(_x, _y, "The End."); _y+=32;
+
+	draw_text(_x, _y, "Total time: " + Time_Str(global.Time_PlayingTotalEnd));
+===
+	var _Thanks = string_split(Say("play.end.thanks"), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
+	for(var i = 0; i < array_length(_Thanks); i++) draw_text(_x, _y + i * 16, _Thanks[i]);
+	_y += 96;
+	for(var i = 0; i < array_length(_Peace); i++) draw_text(_x, _y + i * 16, _Peace[i]);
+	_y += 32;
+	draw_text(_x, _y, Say("play.end.the_end_flat")); _y+=32;
+
+	draw_text(_x, _y, Say("play.end.time", {time: Time_Str(global.Time_PlayingTotalEnd)}));
+>>>
+play.end.the_end_flat + "The End."
+== objects/oLinkDeath/Create_0.gml
+--
+play.answers.new_game "New Game"
+play.over.to_title "Quit to Title"
+play.over.to_desktop "Quit to Desktop"
+
+# ---- Curses
+
+== scripts/__Cursed.gml
+--
+<<<
+global.CurseEffectStrArray = [
+	"Collected rupees are\\worth nothing.",
+	"Items that replenish\\magic won't work.",
+	"Items that replenish\\health won't work.",
+	"Picking up hearts reduces\\your health.",
+	"Items that use magic use\\twice as much.",
+	"Your health keeps draining\\down to 2 hearts.",
+	"Shops refuse to sell you\\anything.",
+	"Shops will only sell at\\the highest prices.",
+	"Pendants no longer\\work.",
+	"Attack points are\\reduced by " + string(Curse_AttDefReduction) + ".",
+	"Defense points are\\reduced by " + string(Curse_AttDefReduction) + ".",
+	"The map is hidden.",
+	"Enemies are tougher."
+]
+
+
+===
+>>>
+play.curse.effect.rupees + "Collected rupees are\nworth nothing."
+play.curse.effect.magic + "Items that replenish\nmagic won't work."
+play.curse.effect.health + "Items that replenish\nhealth won't work."
+play.curse.effect.hearts + "Picking up hearts reduces\nyour health."
+play.curse.effect.double_magic + "Items that use magic use\ntwice as much."
+play.curse.effect.drain + "Your health keeps draining\ndown to 2 hearts."
+play.curse.effect.no_shops + "Shops refuse to sell you\nanything."
+play.curse.effect.dear_shops + "Shops will only sell at\nthe highest prices."
+play.curse.effect.pendants + "Pendants no longer\nwork."
+play.curse.effect.attack + "Attack points are\nreduced by {count}."
+play.curse.effect.defense + "Defense points are\nreduced by {count}."
+play.curse.effect.map + "The map is hidden."
+play.curse.effect.enemies + "Enemies are tougher."
+play.curse.kill + "Kill {count} enemy" / "Kill {count} enemies"
+play.curse.open + "Open {count} treasure" / "Open {count} treasures"
+play.curse.buy + "Buy {count} shop item" / "Buy {count} shop items"
+play.curse.rupees + "Collect {count} rupee" / "Collect {count} rupees"
+play.curse.hearts + "Collect {count} heart" / "Collect {count} hearts"
+play.curse.heart_container + "Collect {count} heart container" / "Collect {count} heart containers"
+-- GenerateCurse
+<<<
+function GenerateCurse(){
+===
+function Curse_EffectText(_Effect){
+	return Say(["play.curse.effect.rupees", "play.curse.effect.magic", "play.curse.effect.health", "play.curse.effect.hearts", "play.curse.effect.double_magic",
+		"play.curse.effect.drain", "play.curse.effect.no_shops", "play.curse.effect.dear_shops", "play.curse.effect.pendants", "play.curse.effect.attack",
+		"play.curse.effect.defense", "play.curse.effect.map", "play.curse.effect.enemies"][_Effect], {count: Curse_AttDefReduction});
+}
+
+//Without the full stop, because more may follow it. _Count is what had to be done in the beginning
+function Curse_TaskText(_Task, _Item, _Count){
+	switch(_Task){
+		case CurseTasks.Kill: return Say("play.curse.kill", {count: _Count});
+		case CurseTasks.Treasures: return Say("play.curse.open", {count: _Count});
+		case CurseTasks.Buy: return Say("play.curse.buy", {count: _Count});
+	}
+	switch(_Item){
+		case ItemClass.Rupee: return Say("play.curse.rupees", {count: _Count});
+		case ItemClass.Heart: return Say("play.curse.hearts", {count: _Count});
+	}
+	return Say("play.curse.heart_container", {count: _Count});
+}
+
+function GenerateCurse(){
+>>>
+<<<
+	global.CurseEffectStr = global.CurseEffectStrArray[global.CurseEffect];
+===
+	global.CurseEffectStr = Curse_EffectText(global.CurseEffect);
+>>>
+<<<
+			global.CurseTaskStr = "Kill " + string(global.CurseTaskCount) + " enemies.";
+			break;
+===
+			break;
+>>>
+<<<
+			global.CurseTaskStr = "Open " + string(global.CurseTaskCount) + " treasures.";
+			break;
+===
+			break;
+>>>
+<<<
+			global.CurseTaskStr = "Buy " + string(global.CurseTaskCount) + " shop" + (global.CurseTaskCount == 1 ? " item." : " items.");
+			break;
+===
+			break;
+>>>
+<<<
+				case ItemClass.Rupee: global.CurseTaskCount = irandom_range(2, 5) * 20; var ItemStr = " rupees."; break;
+				case ItemClass.Heart: global.CurseTaskCount = irandom_range(5, 10); var ItemStr = " hearts."; break;
+				case ItemClass.HeartPiece: global.CurseTaskCount = 1; var ItemStr = " heart container."; break;
+			}
+
+			global.CurseTaskStr = "Collect " + string(global.CurseTaskCount) + ItemStr;
+			break;
+
+
+	}
+===
+				case ItemClass.Rupee: global.CurseTaskCount = irandom_range(2, 5) * 20; break;
+				case ItemClass.Heart: global.CurseTaskCount = irandom_range(5, 10); break;
+				case ItemClass.HeartPiece: global.CurseTaskCount = 1; break;
+			}
+			break;
+
+
+	}
+	global.CurseTaskStr = Curse_TaskText(global.CurseTask, global.CurseTaskItem, global.CurseTaskCount);
+>>>
+-- Curse_CheckTask
+play.curse.done "Task completed!\\You are now uncursed." => "Task completed!\nYou are now uncursed."
+-- Curse_GetItemUncurseMsg
+play.curse.lifted "You are now uncursed!"
+== scripts/__Link.gml
+-- UpdateState
+play.curse.done "Task completed!\\You are now uncursed." => "Task completed!\nYou are now uncursed."
+== objects/oCursed/Create_0.gml
+-- DBScriptFunction_Cursed_Info
+play.curse.blocked "Curse blocked by the Pendant of Immunity!"
+<<<
+"Oh No! You have been cursed!\\Effect: " + global.CurseEffectStr + "\\Task: " + string_replace(global.CurseTaskStr, ".", "") + " to\\remove the curse.";
+===
+Say("play.curse.message", {effect: global.CurseEffectStr, task: global.CurseTaskStr});
+>>>
+play.curse.message + "Oh No! You have been cursed!\nEffect: {effect}\nTask: {task} to\nremove the curse."
+== scripts/NovaPause.gml
+-- NovaCurse_Effect
+<<<
+// The game begins a new line of these texts with a backslash
+function NovaCurse_Effect() { return "Curse: " + string_replace_all(global.CurseEffectStr, "\\", " "); }
+
+function NovaCurse_Task() {
+    var task = string_replace_all(global.CurseTaskStr, "\\", " ");
+    if (global.CurseTaskCount <= 0) return task;
+    return string_replace(task, ".", "") + " (" + string(global.CurseTaskCount) + " left)";
+}
+===
+// These texts have line ends for the box of the game
+function NovaCurse_Effect() { return NovaWords_Plain(string_replace_all(Say("play.curse.short", {effect: global.CurseEffectStr}), "\n", " ")); }
+
+function NovaCurse_Task() {
+    var count = global.CurseTaskCount, task = global.CurseTaskStr;
+    return NovaWords_Plain(string_replace_all(count <= 0 ? Say("play.curse.done.short", {task: task}) : Say("play.curse.left", {task: task, count: count}), "\n", " "));
+}
+>>>
+play.curse.short + "Curse: {effect}"
+play.curse.done.short + "{task}."
+play.curse.left + "{task} ({count} left)" / "{task} ({count} left)"
+== scripts/__Users.gml
+-- User_SaveGame
+<<<
+	_SaveData.CurseEffectStr = global.CurseEffectStr;
+===
+	_SaveData.CurseEffectStr = beyond_in_english(global.CurseEffectStr); //the original keeps these sentences. We only need the number in the second one
+>>>
+<<<
+	_SaveData.CurseTaskStr = global.CurseTaskStr;
+===
+	_SaveData.CurseTaskStr = beyond_in_english(global.CurseTaskStr);
+>>>
+-- User_LoadGame
+<<<
+	global.CurseEffectStr = global.Users[global.UserIndex].SaveData.CurseEffectStr;
+===
+	global.CurseEffectStr = global.Cursed ? Curse_EffectText(global.CurseEffect) : "";
+>>>
+<<<
+	global.CurseTaskStr = global.Users[global.UserIndex].SaveData.CurseTaskStr;
+	global.CurseTaskItem = global.Users[global.UserIndex].SaveData.CurseTaskItem;
+	global.CurseTaskCount = global.Users[global.UserIndex].SaveData.CurseTaskCount;
+===
+	global.CurseTaskItem = global.Users[global.UserIndex].SaveData.CurseTaskItem;
+	global.CurseTaskCount = global.Users[global.UserIndex].SaveData.CurseTaskCount;
+	var _TaskStart = string_digits(global.Users[global.UserIndex].SaveData.CurseTaskStr); //what had to be done in the beginning only stands in that sentence
+	global.CurseTaskStr = global.Cursed ? Curse_TaskText(global.CurseTask, global.CurseTaskItem, _TaskStart == "" ? global.CurseTaskCount : real(_TaskStart)) : "";
+>>>

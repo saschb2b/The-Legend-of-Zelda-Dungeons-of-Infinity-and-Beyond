@@ -25,6 +25,11 @@ Colour soften(const Colour& colour, float least) {
 
 FigureLight::Way way_on_card(const TiltedCamera& camera, float x, float y, float z) {
     const float cosine = static_cast<float>(camera.cosine()), sine = static_cast<float>(camera.sine());
+    if (camera.is_around()) {
+        const TiltedCamera::Way ahead = camera.ahead();
+        const float across = y * ahead.x - x * ahead.y, nearer = -x * ahead.x - y * ahead.y;
+        return {across, nearer * cosine - z * sine, nearer * sine + z * cosine};
+    }
     return {x, y * cosine - z * sine, y * sine + z * cosine};
 }
 
@@ -62,7 +67,7 @@ FigureLight light_on(const Lighting& lighting, const TiltedCamera& camera, doubl
         light.lamp_way = way_on_card(camera, arrival.across / far, arrival.down / far, up / far);
         best = sum(arrives);
     }
-    const InTheDark dark = in_the_dark(room.open, grey_of(all));
+    const InTheDark dark = in_the_dark(room.open, grey_of(all), room.dusk);
     const float by_lamps = sum(dark.of_lamps(light.around + light.lamp * 0.8f));
     light.lamp = dark.of_lamps(light.lamp);
     light.around = dark.of_lamps(light.around) + mood.ambient * ((1 - 0.25f * shade) * dark.air) + Colour{least, least, least};

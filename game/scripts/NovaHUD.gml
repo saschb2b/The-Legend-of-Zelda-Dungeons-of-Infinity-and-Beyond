@@ -86,7 +86,7 @@ function NovaHUD_Draw(layout) { with (oHUD) {
     }
 
     // Hearts
-    draw_sprite_ext(sHUD_Life, 0, heart_x + 18, 14, 1, 1, 0, HealthLowPulseColor, MainAlpha);
+    NovaSign_Life(heart_x + 18, 14, HealthLowPulseColor, MainAlpha);
     var capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var health = clamp(LinkHealth - AddHealth, 0, capacity);
     for (var heart = 0; heart < capacity; heart++) {

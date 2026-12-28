@@ -25,6 +25,7 @@ struct Pilaster {
     int foot_column = 0, foot_row = 0;  // and that of its foot
 
     static constexpr int kAlong = 2, kDeep = 3;  // tiles on its wall, as seen from the front
+    static constexpr double kHead = 29, kCrown = 1.02;  // so high is its model, and so much higher than the wall the stones of its crown
     bool is_turned() const { return side == WallFrame::kWest || side == WallFrame::kEast; }
     int columns() const { return is_turned() ? kDeep : kAlong; }
     int rows() const { return is_turned() ? kAlong : kDeep; }
@@ -32,7 +33,7 @@ struct Pilaster {
 
 // Only those that are whole.
 std::vector<Pilaster> find_pilasters(const RoomTiles& tiles);
-// `x` and `y` are the room's corner. One that carries something is so many times as `tall`.
+// `x` and `y` are the room's corner. Its head is level with the crown of its wall. One that carries an upper storey is so many times as `tall`.
 void add_pilaster(PropBuilder& to, const Pilaster& pilaster, const Relief& relief, double x, double y, double tall = 1);
 
 // The room of such a model: x goes along the wall, y out of it over the floor, and z up, leaning back as the wall does or not. Its colours come
@@ -48,7 +49,8 @@ struct PilasterPlace {
         kLying,    // on the steps of a low wall, with its foot towards the floor and its head on the rim
     };
     Stand stand = kLeaning;
-    double lean = 0;  // so far does the upper edge of the wall lie behind its foot
+    double lean = 0;       // so far does the upper edge of the wall lie behind its foot
+    bool goes_on = false;  // above it is more of the wall. Otherwise the building is cut open there, and its head is as well
 };
 // 16 wide and as high as its wall.
 void build_pilaster(Modeller& to, int kind, const PilasterPlace& place);

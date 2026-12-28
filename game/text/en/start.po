@@ -1,0 +1,167 @@
+# The first page, which comes before the game: while the original is loading, and when something is in the way of a start. The page has one line in large letters and below it one or two small lines.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. One word in small letters under a little light, while the game opens or a floor is made
+msgctxt "start.wait"
+msgid "Loading"
+
+#. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
+msgctxt "start.loading"
+msgid "Loading the original game"
+
+#. The large line while it comes out of a package that lies there already
+msgctxt "start.unpacking"
+msgid "Unpacking the original game"
+
+#. The large line when the bar has run to its end and the game still takes a moment: at the first start, and after an update of the device
+msgctxt "start.prepares"
+msgid "Preparing the game for this device"
+
+#. Below it
+msgctxt "start.prepares.help"
+msgid "Only the first start takes this long."
+
+#. Below the bar: so many megabytes have come
+msgctxt "start.amount"
+msgid "{loaded} of {all} MB"
+
+#. Below the bar, during a short pause
+msgctxt "start.waits_for_network"
+msgid "Waiting for the network"
+
+#. Below the bar, during a short pause
+msgctxt "start.waits_for_server"
+msgid "Waiting for the server"
+
+#. Below the bar, after the player has pressed a button
+msgctxt "start.tries_again"
+msgid "Trying again"
+
+#. The large line
+msgctxt "start.no_network"
+msgid "There is no network."
+
+#. Below it
+msgctxt "start.no_network.help"
+msgid "Connect this device."
+
+#. The large line
+msgctxt "start.no_answer"
+msgid "The server does not answer."
+
+#. The large line
+msgctxt "start.not_there"
+msgid "The server does not have the game at the moment."
+
+#. The large line
+msgctxt "start.broke_off"
+msgid "The connection broke off."
+
+#. The large line, on a handheld without the tool that loads files
+msgctxt "start.no_way"
+msgid "This device cannot load the game by itself."
+
+#. Below it. zeldadoi.zip is the name of the file, and PortMaster the program that brings games to handhelds
+msgctxt "start.no_way.help"
+msgid "Put zeldadoi.zip from PortMaster into {folder}."
+
+#. The large line
+msgctxt "start.no_space"
+msgid "There is no space left."
+
+#. Below it
+msgctxt "start.no_space.help"
+msgid "The game needs 100 MB, {free} are free."
+
+#. The large line
+msgctxt "start.no_writing"
+msgid "The game cannot be stored."
+
+#. Below it. The reason comes from the system, most often in English
+msgctxt "start.no_writing.help"
+msgid "{folder}: {reason}."
+
+#. The large line, when the game is opened twice
+msgctxt "start.busy"
+msgid "Another window is loading the game."
+
+#. Below it. The page goes on by itself
+msgctxt "start.busy.help"
+msgid "This one goes on when it is there."
+
+#. The large line
+msgctxt "start.wrong_file"
+msgid "What came is not the right file."
+
+#. The large line, when that file lies there but is not the one it should be
+msgctxt "start.wrong_package"
+msgid "zeldadoi.zip is damaged or another version."
+
+#. The large line, and the first sentence of a message box of the system. A reason follows, most often in English
+msgctxt "start.cannot_begin"
+msgid "The game cannot begin."
+
+#. In a message box of the system
+msgctxt "start.open_already"
+msgid "{game} is already open."
+
+#. The large line, on a Switch
+msgctxt "start.too_little_memory"
+msgid "There is too little memory here."
+
+#. Below it. R is the button on the controller, and "games" are those that the player has on the Switch. The menu is the one that homebrew starts from
+msgctxt "start.too_little_memory.help"
+msgid "Hold R while you open any of your games, and start this one from the menu that comes."
+
+#. What a button does when the page stands, below the large line and often behind a sentence that helps
+msgctxt "start.button.tries_again"
+msgid "Any button tries again."
+
+#. The same on a phone
+msgctxt "start.tap.tries_again"
+msgid "A tap tries again."
+
+#. What a button does after the connection broke off
+msgctxt "start.button.goes_on_from"
+msgid "Any button goes on from {loaded} MB."
+
+#. The same on a phone
+msgctxt "start.tap.goes_on_from"
+msgid "A tap goes on from {loaded} MB."
+
+#. What a button does once the player has put the file there
+msgctxt "start.button.goes_on"
+msgid "Any button goes on."
+
+#. The same on a phone
+msgctxt "start.tap.goes_on"
+msgid "A tap goes on."
+
+#. What a button does after a wrong file
+msgctxt "start.button.loads_again"
+msgid "Any button loads it again."
+
+#. The same on a phone
+msgctxt "start.tap.loads_again"
+msgid "A tap loads it again."
+
+#. What a button does after a wrong file that lay there already
+msgctxt "start.button.loads_from_network"
+msgid "Any button loads the game from the network."
+
+#. The same on a phone
+msgctxt "start.tap.loads_from_network"
+msgid "A tap loads the game from the network."
+
+#. What a button does when the game cannot begin
+msgctxt "start.button.ends"
+msgid "Any button ends the program."
+
+#. The same on a phone
+msgctxt "start.tap.ends"
+msgid "A tap ends the program."

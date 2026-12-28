@@ -14,19 +14,23 @@ namespace {
 constexpr Matter::Kind kCloth = Matter::kCloth, kWood = Matter::kVarnish, kPainted = Matter::kClay;
 Modeller::Paint of(PaintBox::Colour colour, Matter::Kind matter = kCloth, double light = 1) { return painted(colour, matter, light); }
 
-// What is flat leans on the wall behind it.
-Modeller upright(const Modeller& to, const Vector& at) { return to.leaning(at + Vector{0, 0.8, 0}, 0.36); }
+// What is flat leans on the wall behind it. Where its lower end is round it begins so much further down, and stands on the board.
+Modeller upright(const Modeller& to, const Vector& at, double sinks = 0) { return to.leaning(at + Vector{0, 0.8, -sinks}, 0.36); }
 
-// Wool on two feet
+// Wool on two short legs
 void add_cucco(Modeller& to, const Vector& at) {
     const auto white = of(PaintBox::kLinen), beak = of(PaintBox::kFlame, kPainted), comb = of(PaintBox::kGarnet, kPainted);
-    for (const double x : {-0.9, 0.9}) Joinery::dome(to, at.x + x, at.y + 1.6, at.z, 0.7, 0.8, beak, 5);
-    Joinery::puff(to, at + Vector{2.6, 0, 4}, {1.4, 1.2, 1.8}, white, 6);
-    Joinery::puff(to, at + Vector{0, 0, 3}, {3, 2.4, 2.4}, white);
-    Joinery::puff(to, at + Vector{-1.6, 0.2, 5.6}, {1.7, 1.6, 1.8}, white);
-    for (const double x : {-2.5, -1.6, -0.7}) Joinery::dome(to, at.x + x, at.y - 0.3, at.z + 6.8 - 0.4 * std::fabs(x + 1.6), 0.6, 1.3, comb, 4);
-    Joinery::dome(to, at.x - 3.2, at.y + 0.9, at.z + 5.2, 0.7, 0.7, beak, 5);
-    Joinery::dome(to, at.x - 1.7, at.y + 1.6, at.z + 5.6, 0.4, 0.6, of(PaintBox::kSoot, kPainted), 5);
+    for (const double x : {-0.9, 0.9}) {
+        to.turned(at.x + x, at.y + 0.7, {{0.34, at.z + 0.1}, {0.34, at.z + 2.6}}, beak);
+        Joinery::dome(to, at.x + x, at.y + 1.1, at.z, 0.8, 0.5, beak, 5);
+    }
+    const Vector body = at + Vector{0, 0, 0.4};
+    Joinery::puff(to, body + Vector{2.6, 0, 4}, {1.4, 1.2, 1.8}, white, 6);
+    Joinery::puff(to, body + Vector{0, 0, 3}, {3, 2.4, 2.4}, white);
+    Joinery::puff(to, body + Vector{-1.6, 0.2, 5.6}, {1.7, 1.6, 1.8}, white);
+    for (const double x : {-2.5, -1.6, -0.7}) Joinery::dome(to, body.x + x, body.y - 0.3, body.z + 6.8 - 0.4 * std::fabs(x + 1.6), 0.6, 1.3, comb, 4);
+    Joinery::dome(to, body.x - 3.2, body.y + 0.9, body.z + 5.2, 0.7, 0.7, beak, 5);
+    Joinery::dome(to, body.x - 1.7, body.y + 1.6, body.z + 5.6, 0.4, 0.6, of(PaintBox::kSoot, kPainted), 5);
 }
 
 void add_bear(Modeller& to, const Vector& at) {
@@ -43,18 +47,18 @@ void add_bomb(Modeller& to, const Vector& at) {
     Joinery::puff(to, at + Vector{0, 0, 2.9}, {2.9, 2.7, 2.9}, of(PaintBox::kBlueGlass, kPainted), 10);
     Joinery::dome(to, at.x, at.y, at.z + 5.3, 1.1, 1.3, of(PaintBox::kGreyLinen, Matter::kSteel));
     Modeller there = upright(to, at);
-    Joinery::tube(there, {{0, -6.4}, {0.4, -7.6}, {1.6, -8.4}}, 0.4, 0.35, of(PaintBox::kCream));
-    Joinery::dome(there, 1.9, -8.6, 0.3, 0.6, 0.6, of(PaintBox::kTopaz, kPainted), 5);
+    Joinery::tube(there, {{0, -6}, {0.4, -7.6}, {1.6, -8.4}}, 1.3, 0.35, of(PaintBox::kCream));  // out of its cap
+    Joinery::dome(there, 1.9, -8.6, 1.2, 0.6, 0.6, of(PaintBox::kTopaz, kPainted), 5);
 }
 
 void add_heart(Modeller& to, const Vector& at) {
     const Outline outline = {{0, -0.4}, {-2.4, -2.6}, {-3.6, -4.8}, {-3.2, -6.8}, {-1.7, -7.4}, {0, -6.2}, {1.7, -7.4}, {3.2, -6.8}, {3.6, -4.8}, {2.4, -2.6}};
-    upright(to, at).plate(outline, {0, -4.4}, 0, 1, 0.7, of(PaintBox::kGarnet, kPainted), 1.2);
+    upright(to, at, 0.48).plate(outline, {0, -4.4}, 0, 1, 0.7, of(PaintBox::kGarnet, kPainted), 1.2);
 }
 
 void add_kite(Modeller& to, const Vector& at) {
     Modeller there = upright(to, at);
-    Joinery::tube(there, {{0, -2}, {0.9, -1.3}, {-0.4, -0.6}, {0.4, 0}}, 0.5, 0.3, of(PaintBox::kLinen));
+    Joinery::tube(there, {{0, -2.4}, {0.9, -1.4}, {-0.4, -0.8}, {0.4, -0.2}}, 0.2, 0.3, of(PaintBox::kLinen));
     const Dot left{-3.6, -5.6}, top{0, -9}, right{3.6, -5.6}, bottom{0, -2}, middle{0, -5.6};
     const struct {
         Dot from, to;
@@ -70,7 +74,7 @@ void add_kite(Modeller& to, const Vector& at) {
 }
 
 void add_mask(Modeller& to, const Vector& at) {
-    Modeller there = upright(to, at);
+    Modeller there = upright(to, at, 0.67);
     for (const double side : {-1.0, 1.0}) {
         there.surface(3, 1, of(PaintBox::kCreamStone, Matter::kBone), [&](double across, double below) {
             const double out = across * 2 - 1;
@@ -84,7 +88,7 @@ void add_mask(Modeller& to, const Vector& at) {
 }
 
 void add_sword(Modeller& to, const Vector& at) {
-    Modeller there = upright(to, at);
+    Modeller there = upright(to, at, 0.16);
     Joinery::bar(there, {-0.6, -2.4, 0.6, 0}, 0, 0.9, of(PaintBox::kScarlet, kPainted));
     there.surface(2, 1, of(PaintBox::kCopper, kPainted), [&](double across, double below) {
         const bool middle = across == 0.5;

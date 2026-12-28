@@ -6,6 +6,262 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0-beta.6 (2026-12-28)
+
+Play with a friend, over the internet or on one screen. The dungeons rise above their walls, the forest is an old wood with fog on its
+ground, the houses of Rebel Village have become homes, and the game speaks five languages.
+
+### Highlights
+
+- **Play with a friend over the internet.** *Together* in the main menu and in the pause page has *Invite a friend*, on Windows, macOS and Linux. The game shows you four things, a bomb, a bow, a key and a heart perhaps. Your friend picks the same four under *Join a friend*, you say Yes, and a second hero steps out of Link, wherever you are in your adventure. Each of you has a screen of your own with your own hero on it, and you can be in different rooms. The adventure belongs to whoever invites. Your friend's saves, options and records stay as they are, and each of you keeps your own buttons, volume and picture. When the line breaks, the one who invited plays on, and your friend can join again.
+  Both of you need the same version, and nobody has to sign in anywhere. Epic Online Services carries the game between you. Before the first time the game tells you what Epic gets, a network address and a random number for your device, and asks whether you want that. This is the first version of it, and an experiment.
+- **Two of you can go together.** Pick up a second controller while somebody plays, press a button, and a second hero steps out of Link. One controller and the keyboard are enough, too, whoever plays with which. In one room you share the picture. When your ways part each of you has half of it, and nobody waits for the other one. There is one lamp, one map and every treasure only once, so you will have to talk. But whatever you carry or wear you can give to your friend, the sword and a full bag of bombs, too, and you have your old sword again. Whoever falls floats in a crystal at his friend's side until that one shares a heart with him or finds a small fairy. The second one can step back at any time (pause page), and what he carries goes to his friend.
+  Alone, everything stays as it was.
+- **Look over Link's shoulder.** `Options > Display > Camera` puts the camera behind him, and he walks where you look. The right stick, the mouse or a finger on the right half of the screen turns it, ZL holds on to an enemy, and it follows him through every door. It is an experiment: from above you see more of a room. *Above* stays as it was. (HD-2D view)
+- **The basement goes on above its walls.** Low arches of small old bricks stand on the ledges there and go up into the dark. One of them is open to the castle's yard, and the storm has got in.
+- **There is a passage above the cells of the prison.** It runs behind the wall, all around the room, and one sees into it through low openings with bars. In some rooms a little grey light falls through one of them. It is not always empty.
+- **The dead of the catacombs look down on you.** In the HD-2D view the walls of the fourth floor go on upwards, shelf over shelf of skulls and bones, as
+  far as your lamp reaches. The dust of years lies on the ground, and your steps stay in it until you leave the floor.
+- **The whole storm runs down into the sewers.** Over the walls lies a channel with brick arches behind it, and water comes in there through gratings and pipes. Now and then it flashes far above, and three seconds later all of it pours down harder. You hear it growl in the pipes before it comes.
+- **Something is under the sand in Lanmola’s Lair.** Morning light slips through gaps in the eastern wall. Watch the sand spill over the ledge, first at one end and then all the way across.
+- **The forest has taken the Ancient Ruins back.** In the HD-2D view their rooms have sunk into the ground of a wood. A few courses are left of what
+  stood over their walls, trees have grown on these, and the curtains that one cuts are their roots. Where a wall is gone, sunlight falls on the stones.
+  Leaf shadows sway across them and dust drifts through the light. In a dark room a little green light slips through where roots have cracked the roof.
+- **The temple stands at the bottom of a lake, and now one sees it.** Over the walls rise tall arches of glass, and behind them are weed, small fish and the light from far above. In the dark rooms weed and silt press against the panes. Something large lives out in the lake.
+- **The town in the dwarven mines goes on, high above you.** Over the walls of every cave its streets are cut
+  into the mountain, one above the other: low houses between boulders, rails, a lantern in front of a door, and
+  here and there somebody is still awake.
+- **The mountain has a pulse.** In the HD-2D view of Moldorm's tower, layers of broken rock rise into the dark. Beyond the walls, torchlight catches the edges of rocky shelves. Every seven seconds a glow travels along thin seams in the stone and brushes the wall below. Cold daylight falls through a cleft in the rock and breaks on the ripples in the pool.
+- **You know this hall.** In the HD-2D view the walls of the fortress go on above, too, and its windows and its great cloth are where the castle has them. Only
+  this time the cloth is torn, the glass is red and violet, and iron chains hang where the others were.
+- **The last stair does not end where you think.** Every stair has led you down, and so does this one: look between its steps on the way. In the HD-2D view the last floor has a
+  sky of its own now, and something that lies below it.
+- **The forest is an old wood now, with more than one kind of tree.** There are oaks with boughs between their clouds of leaves, limes, dark firs at its edges, a willow beside the water whose long strands swing in the wind, and somewhere one very old tree. You meet the same ones on the title, on the way down to Link and wherever you walk.
+- **Fog lies on the ground of the forest, and it answers.** It gathers between the trunks and at the banks of puddles, flows with the wind and parts
+  where Link walks. A sword cuts an arc into it, a spin clears a ring and a bomb blows it away, until it creeps back.
+- **The houses of Rebel Village have become homes.** In the HD-2D view their walls are built of plaster, blue blocks or red stone, with the timber of the roof above them. A chimney goes up from the hearth, whose glow
+  reaches the rafters, herbs and onions hang from the beams, and cloths and pots of herbs stand at deep windows.
+- **Every pot is one of its own, and breaks into itself.** In the HD-2D view they are thrown and glazed clay now. No two are the same: some have a chip or a hair
+  crack, and each floor has left something on them. Whoever breaks one sees that very pot go to pieces, with glaze outside and raw clay inside. They bounce, rock,
+  lie still and stay there, and Link pushes them along with his feet.
+- **The game speaks French, Spanish, German and Brazilian Portuguese.** People, signs, items, menus and the very first page: every word of it. It starts in the language of your device, and Options > Game changes it at any time, also in the middle of a conversation. The French owes a lot to the community patch by Ka Wel.
+- **Put the buttons on the glass where your thumbs want them.** Options > Controls > Layout lets you drag every button over the running game and pull it
+  larger, swap the sides for the left hand, and try it out before you go on. A phone held across and one held upright each keep a layout of their own.
+- **A call, an empty battery or a crash takes no adventure away any more.** The game writes down every floor as you reach it. If something ends it from outside, *Continue* leads you back to the beginning of that floor, with all that you had there. Whoever quits or dies gives it up as before, and Save Tents stay what they are.
+- **The game comes to iPhone and iPad.** SideStore or AltStore installs the app and brings each new version. It loads the original by itself, the buttons lie on the glass beside the notch, upright and across, and controllers work too. Your saves are in the app *Files*. [How to install it](docs/PLATFORMS.md#iphone-and-ipad)
+
+### The adventure
+
+- **Closing the window asks first**, if a part of your adventure would be lost.
+- **Stop for a moment now and then, and listen.**
+
+### Rebel Village and its arcade
+
+- **The doors of Rebel Village fill their frames when you look from behind Link.** The lintels follow the round tops of the doors, and the vine hangs clear of the doorway.
+- **By the falls, Doris grows herbs for tea on her windowsill.** From behind Link you can see her shawl on a wooden peg, light through the lattice and the heart in the door and snow on the woven awnings.
+- **In the village, the window bars sit clear of the stone and the ivy hugs the corners.** The clay bottles hang by their necks, a blue ribbon circles the philosopher's straw hat, and the smith's sword and shield stand clear of the eaves. The elder's reed mat meets the beam beneath it.
+- **A tower with a bell stands in the arcade.** Strike its plate with your sword while the light is at the top, and the puck climbs past a chicken,
+  a soldier and a knight, slower and slower, to the princess and her bell. A blow costs 1 rupee. The bell gives 2, once for each visit.
+- **A cucco there carries whoever climbs onto it.** For 1 rupee it rocks for ten seconds, with running lamps and a small song. It wins nothing.
+- **The village beds have a softer pillow and a folded blanket.** Books and glazed pots sit on deep shelves, the wardrobe has panelled doors, and the kettle hangs above the fire.
+- **The green stone hearth has a soot-darkened recess and an iron rail.** A short hook holds the kettle above the logs. Iron hoops bind the worn red staves of the village barrels.
+- **The low bed has a soft rose pillow and a curly sheepskin.** Beside it, four brown jugs with rose handles stand between two candle stubs. The wardrobe has a wooden panel behind the arch of its doors.
+- **The two blue cupboard doors catch the light from the window.** A black iron pan rests on a cream and olive brick range. The window glints on the curved sides of the jugs. The wool on the low bed curls over the edge in one piece.
+- **The smith hangs his tools on an iron rack.** His hammer rests beside the forge and the blue water of the quenching tub. The shops have counters with recessed wooden panels and the larder holds glass jars of preserves.
+- **The cook has a stew on the olive brick stove.** The fire rises around the hanging kettle, the green stones have narrow joints, and the blue glass doors share a softer window reflection.
+- **The village pub takes less work to light on Low.** The lamps share one reflection on a dull surface, and the walls skip the light and wear of paths outside.
+- **The library has deep shelves of leather bindings and rolled maps.** A ribbon marks a page in the great orange book on the oak table. In the pub the keg has a tap, the mugs have open mouths and the bottles catch a streak of amber light.
+- **The library shelves have honey-coloured frames and pale inset tops.** Cream, wine and brown books stand up to the shelf above. The publican serves red stew beside the green hearth with its toothed lintel.
+- **Billy’s chests have finger holds cut into each drawer.** The farmer’s cabinet stands on four splayed feet. Bark wraps around the stump tables, and the round stools have bevelled staves.
+- **The village gardens have grown.** Cacti carry their thorns on the ribs, with young plants at their feet and short arms in the sand. The clipped bushes sit snugly in their wooden tubs, and green shoots peek through the red and yellow blossoms.
+- **Firelight warms the houses of Rebel Village.** It falls across the floorboards and reaches the beams above. The windows still cast patches of sunlight across the room by day.
+- **Somebody else has the farmer's bed.** One of the cuccos sits in it, in a nest of straw, and is fast asleep. Nearly.
+- **Time goes by in Rebel Village.** In the HD-2D view the sun rises over its roofs, shadows wander over the square, and at night there are stars in the river and lamps behind the windows. Now and then a
+  shower passes, and everything glitters after it.
+- **Look along the street from behind Link.** The potter leaves bowls upside down on her sill, Billy hangs his rope below the ivy and Merv dries flowers beside a violet lamp. Each home and shop has a detail of its own.
+- **Their floors are boards that somebody has sawn and nailed down.** Feet have worn them pale from the door to the hearth, the table and the bed.
+- **Furniture no longer cuts into its neighbour.** A shelf beside a stove shows its whole side, and in the view from behind Link no wall stands in a hearth or a shelf.
+- **Whoever keeps a shop can get out from behind the counter.** Where one goes around a corner and ends at the
+  wall, its last piece is a leaf with two brass hinges.
+- **The food in Rebel Village looks good enough to eat.** Every house has its own meal in the kettle, in the pan and on the table, from the potter's porridge to the sausages of the pub. A few people have laid a place for themselves, and what is hot steams.
+- **The lady in the garden house bakes a cake every morning.** It gets smaller all day, and what is in it goes with the season.
+- **By the river.** Behind Link, timber beams carry the planks across the water. Each riverbank stake has a slanted cut that follows its bark. In autumn the rake and its smoking heap of leaves sit on the ledge above the square.
+- **A walk through the village.** From behind Link you can see through the small arches in the cemetery wall. The three clay bottles cast shadows on the brickwork, and seven worn plates rise from the desert boulder.
+- **A clearer view of the square.** Behind Link the gate and each stretch of fence fade with their posts. The sign rests on a wooden brace, the snowman stands on his ledge, and the Christmas globes catch just enough light to show the little firs inside.
+
+### Looks and sound
+
+- **Chests open like heavy ones.** The hasp springs up, the lid follows slowly, falls onto its end and comes back a little, and the hasp swings from its
+  edge until it is calm. What was in it comes out of the box, past the lid. (HD-2D view)
+- **A room remembers what happened in it.** In the HD-2D view bombs and fires leave soot, and ice leaves frost that melts into a wet spot. Pots, stones, bushes
+  and arrows leave pieces that Link pushes along with his feet, and his wet boots leave prints that dry. All of it is still there when he comes back, until he
+  leaves the floor.
+- **Everything has a back.** With the camera behind Link you walk around things. So chests have hinges, shelves and counters are as deep as they look,
+  thrones and beasts of stone stand on their own feet, hedges are thick down to the ground, and below the crown of a tree you see its boughs. (HD-2D view)
+- **The walls of the basement and the prison are built the way they are drawn.** Their steps and ledges are cut from the stone of the wall and only their worn edges are light, ten rows of small bricks go down to the lower floor, and a low passage is a dark hole in them with a thin frame. The prison has a grating only where the game shows one, and over its cells the wall goes on.
+- **The stone beasts are beasts now.** In the HD-2D view the ones in the lairs of Lanmola and Moldorm crouch under their shells and bare their teeth, and in
+  Agahnim's Fortress the demon sits there with its horns, its snout and the sign on its lap, and the mask on the wall has its tusks. They stand upright, so they
+  are right from every side when the camera is behind Link.
+- **Every stone in the walls of the castle and the fortress has a colour of its own.** In the HD-2D view grey olive lies beside warm ochre and slate beside umber, all of them
+  equally light and close to each other. Near a lamp one sees the single stones, and from afar the wall is as calm as before.
+- **The catacombs answer.** What you do there comes back from high above, once and softly: the blade on stone, a pot that breaks, a bomb.
+- **Treasure chests have handles and a hinged catch.** The bands bend around five boards. Open the lid and the catch hangs from its edge above the blue lining.
+- **The ball of a crystal switch is polished glass.** A small light wanders over it as you
+  walk past, and its red or blue glows deep inside, on the side away from the lamp.
+- **The lava of the mines lies deep between boulders.** They fall away to it from the floor, large and small ones as they have come to rest, and the deeper they lie the redder it lights them.
+- **From behind Link, the doors of the dungeons are as high as doors should be.** Each keeps the face that it has from above, only larger, and behind it a vaulted passage leads into the next room. Banners and chains make room for them. (HD-2D view)
+- **The drains in the walls of the sewers are open.** Behind a riveted grating of rusty iron it is black, where a wooden rack hung before the wall.
+- **Behind the hero, the flames over the pit sit in their brass bowls again.** The watching statue turns its eye, the rod stays in its charger and the smith’s tools hang on their board. Beside the tent, the logs lean together over cold ashes.
+- **The barriers of a crystal switch are smooth enamel.** Violet and red ones look the same on every floor, up or down, and the bright line along their edge is the light of your lamp.
+- **Every window gives its light.** In the HD-2D view some windows threw their pattern on the floor and the one beside them nothing at all. Now each of them lights the
+  room, straight or softly, as what lies behind it does, and a wall that stands in the way keeps the pattern off the floor behind it.
+- **The fairies have a pool that somebody has built for them.** Old stones laid by hand, the clearest water of the game, and two fountains that feed it. The great fairy's light lies in the water and on the walls. When she has healed you and goes, it goes with her.
+- **You can now reshape a treasure chest in Blender.** The [model workshop](docs/MODELS.md) shows your changes in the room as you save. You can also try presents, village furniture and shop signs.
+- **A turning bar of fire lights the sand in one soft circle.** In the lair of Lanmola its light lay there in pale tongues with hard edges.
+- **The stones around a burning wall light have its light.** They are cut from the wall they hang on, and palest where the two flames are
+  closest. When the light is out they look like the rest of the wall.
+- **The fluted columns on the castle's walls run through from foot to head.** Above their ring stood a cage of thin bars before a black hole, where the original has the
+  rest of the shaft. The same columns stand in the basement, in the prison and in the lair of Lanmola.
+- **The way to the castle has grown.** Its edges wander, grass, clover and leaves lie over them, ivy hangs from the castle's wall, and here and there a
+  glowworm sits at the foot of a tree until somebody comes close.
+- **The light on a pot is soft around a small bright heart.** It looked like a white patch that somebody had stuck on it.
+- **Light lies where the artists had painted it.** The golden bands of a chest, an old skull, the worn rim of a torch, steel and varnish
+  gleam where a lamp finds them, and the gleam wanders when you carry a thing past it.
+  The walls of each dungeon are built of one stone: their edges are bright because they are worn, and only on the side that a light shines on.
+- **The great fairy stands in her caves.** In the HD-2D view the statues over the two basins are she herself: a woman of old golden stone with long hair and wide wings
+  who holds her hands over the water. Her dress falls into it in long folds.
+- **The rock of the catacombs, the mines and Moldorm's tower has grown together.** Around their lower floors lie broad lumps, shoulder to shoulder on all four sides and darker from row to row, where there were single pebbles. Large rocks hang over Moldorm's rooms with their points, the ledge of the mines is one piece of grey stone, and the rock of the tower is grey again instead of nearly black.
+- **The thorns of the fortress grow out of its walls.** Their top is a thick pale lip in lobes, and each of them ends in a thorn, long and short by turns. Nothing lies on top of them any more.
+- **What has grown looks grown.** The stakes of the village's palisade have bark and a pale point that was cut with an axe, in winter with a cap of snow, and
+  over its gate lies a small roof of boards above carved signs. Curtains of roots are stems and loops that grow over each other and into each other, and the
+  roots on the walls of the ruins and of Moldorm's floor are tied into knots. All of it is easier to know at a glance in the quality Low as well.
+- **The half columns on the walls carry them.** On eleven floors they ended below the ledge like tins with a lid, and on four of them three dark dots on top looked at you like a face. Now they reach up to the ledge, and it runs around their heads.
+- **Phones and tablets with HDR can show flames, lamps, lava, lightning and magic brighter than white.** That needs Android 14 or newer. It is off until you
+  switch it on in Options > Display, because it takes more of the battery. White stays as bright as in your other apps. If anything looks wrong on your
+  phone, wait twelve seconds and it goes off by itself. Nobody has seen it on a real phone yet, so tell us how it looks on yours.
+- **Seven bright coals glow in the smith’s hearth.** The iron table stands on two broad feet, here and in the prison. Look for the same round stone posts at the graveyard gate and under the pearls in the temple.
+- **Link cooks at his tent.** A small kettle of soup hangs over the wood of every save tent. Once he lights the fire, the flames go up around it and it begins to steam.
+- **The doors of the houses in the village are made of one piece.** Their boards reach from the lower rail to the upper one, and the heart is
+  sawn through them.
+- **Lacquer, gold and silver each shine in their own way.** On red lacquer a light runs along the grain of the boards in streaks, on metal
+  bands it lies a little uneven, as a hammer has left them, and beaten gold shows it in its own yellow.
+- **Coals go on glowing.** When the fires of a room go out one after another, what they burnt on stays red for a moment and gets dark from its edge.
+- **Whoever leaps keeps his shadow a moment longer.** In the light of a torch it slides out from under him as he goes up and fades, instead of being gone at once, and it comes back just as softly when he has landed.
+- **Arrows, boomerangs and bones have a mark of their own shape on the floor below them.** Until now all of them flew over a round spot.
+- **Whatever stands in the light of a window takes its piece out of it.** The bright panes on the floor of a hall end behind a throne, a jar or a step, and a soft shadow walks through them with Link.
+- **In the halls nobody throws the shadow of a far away fire in the light of a window any more.** Each shadow takes only what its own light gives at that place. Right before a hearth Link throws a clear one, and it ends where the window's light begins. The light in the houses stays as it is.
+- **A lock is a keyhole at first sight.** The lock on a locked door is the golden outline of a keyhole now, flat on the boards as the game draws it, and no
+  longer a horseshoe on a heavy plate. One knows it on every wall, in the dark, on a small screen and from behind Link.
+- **Water in the dungeons lies there like a puddle in the forest.** A fine waterline catches the light, and the shore is damp. You see the clay, the scales and the cobbles through its shallows,
+  and it gets blue where it is deep. Link, the lamps and the windows are in it, now and then a drop falls in, and only where light falls do its waves throw a net of it on the ground.
+- **The green water in the dwarven mines comes from somewhere.** It runs out of the basin through a notch in its
+  rim, and no longer begins on dry stone.
+- **Open doors tell of the room behind them.** In the HD-2D view the way through a door is dark now, as the game draws it, and lit at its far end where
+  there is light in the next room. A little of that light falls through: warm from fires, pale from windows, and a breath of blue from water. Dark rooms
+  and bosses keep what they have to themselves.
+- **The light of a room fades along the passage to the next one.** In the HD-2D view the way from a bright room into a dark one was half lit and half
+  black, with a line in its middle.
+- **You see at once whether a floor switch is down.** Raised it wears its golden ring. Pressed it is a plain disc of copper, level with the floor around it.
+  (HD-2D view)
+- **Roots keep away from fire.** Where a bowl burns before a curtain of roots in the sewers or in the ruins, they have grown around it, and a strip of the wall is free.
+- **Roots go down into the soil.** The roots of the trees no longer end on the ground: they sink into it, with grass around the place where they are gone.
+  In winter snow lies on them, and on the stakes around the trees of Rebel Village.
+- **Only what stands out of a rough stone shines.** A lamp on such a wall breaks into short streaks that wander with it, the hollows and
+  joints stay dull, and where an edge has chipped its light line is broken.
+- **The pale edges of walls keep their grain beside a lamp.** They were one flat bright band there.
+- **Sand, dust and leaves come down by themselves.** In the HD-2D view sand trickles down the walls of the desert dungeon. In the catacombs dust runs from
+  a ledge near Link once in a while, and in the ruins a leaf sails down through the light.
+- **Sawn wood looks sawn.** The bridges in the mines are bare logs that feet have worn down in the middle, tied to each other with twisted rope. A stool in the houses of
+  the village is a piece of a thick trunk now, with its bark on and rings in its cut.
+- **Signs stand out from the floor behind them.** A dark line runs around their frame, as the game draws it. The hole through which Link gets into the
+  castle shows its two broken stones. (HD-2D view)
+- **No two stones of a rough wall are alike.** From the basement to Moldorm's tower each has a colour of its own, not far from that of its neighbours, and leans a little its own way.
+  Near a lamp one sees the single stones, far from it the wall is as calm as before.
+- **The ball of a crystal switch sparkles like polished glass.** Its spark is no longer a blue cross that jumps about: a light swells
+  where the ball mirrors the nearest lamp, four fine rays run out of it, and it is gone. It wanders when you walk past with your lantern.
+  Kinstones, gems and crystals flash in the same way, and the stars of magic and ice have become just as fine.
+- **The idol in the temple puts out its tongue.** What looked like a ball in its mouth is a grey tongue with a furrow and a wet gleam, and its crown is one smooth
+  dome. The knight in the fortress holds his sword in a closed steel gauntlet, the sorcerer has a robe that falls in folds to the ground, and the stone bird in the
+  ruins has folded wings. All four stand upright and are right from every side when the camera is behind Link.
+- **The village changes with the year.** Its trees and bushes blossom from 20 March to the end of April. Around midsummer the grass is tall and full
+  of poppies, and fireflies come out at night. In October the leaves turn, each tree in its own colours, and fall until the end of November. They
+  scatter when you run through a heap of them.
+- **In the last week of October every pot is a pumpkin with a carved face.** From 24 to 31 October they glow in every area, and break into pieces of
+  their own. Seasonal look under Options > Game switches all of this off.
+- **The till in the shops turns its keys to whoever sells.** It stood with its keys to the customers. Now one sees it from its side, as in the original: low where the seller
+  stands, and high at its back.
+- **Crystals grow in the dark caves of the mines.** They have broken out of the rock at the foot of the walls
+  and shine a little by themselves. Gold in the rock glints only while your lamp falls on it.
+- **The stone owl in the fortress folds its wings over its knees.** The wizard, the boar and the horned mask there have new carvings, too, and the watching statue flashes in the dark before it shoots.
+- **The watching statue stands on a carved stone base.** A polished stone glints between its bowed legs as one walks around it.
+- **What hangs on a wall swings.** In the HD-2D view banners, crests, webs, old bones and curtains of roots move when Link runs past, strikes beside them or blows
+  something up, or when a door falls shut. After a moment they hang still again.
+- **The lamps behind the windows of Rebel Village breathe.** Every lit pane gets a little lighter and darker with its flame, and so do the lanterns beside the doors, which now burn at night, and those of paper
+  on the last evening of the year. No two neighbours do it together.
+- **Walk through the forest behind Link, and no two trees beside each other are the same.** Slim ones stand beside stout ones, low ones beside tall ones. Some lean, some fork, and an old oak stretches a heavy bough. You can tell each kind by its bark: dark clefts on the oaks, pale limes, red scales on the firs, and the oldest tree is silver.
+
+### Title, menus, map and status
+
+- **B in the main menu leads back to the title as you left it.** The camera and the name go back the way they came, the main theme begins again, and a moment later the hint stands there. Until now the whole beginning played once more.
+- **Your language is not there, or you know a better joke?** A translation is one text file. Lay it into the folder `texts` beside your saves, start the game and read it, [as this page says](docs/TRANSLATING.md). Whoever has worked on one stands in the credits.
+- **Loading shows how far it is.** On some computers and phones the first starts take a while, because the graphics driver gets everything ready then. A thin
+  line of light now grows out of the small light in the dark, and when it has reached its end the title begins.
+- **Prompts are quiet.** "Lift" and all the others have lost their dark boxes. They are half as large and stand right over the thing that they are about, with
+  the button first. They come and go like a breath, make way for enemies, flames and doors, and a word that you know comes back only when you have stood still
+  for a moment. Prices, first words and "Inventory full" look the same way, and so do the hints below every page.
+
+### Controls, touch and vibration
+
+- **PAUSE and BAG stay in their corners when you hold your phone across, too.** They used to jump to the lower edge when a page opened. Now the same
+  place opens and closes it, L and R lie below them, and a page has the lower edge of the screen for itself.
+- **The glass only has the buttons that do something.** The one for the thing in your hand comes with your first thing and shows it. L and R, and in a
+  browser the one for the full screen, are only there on pages, PAUSE and BAG are in the upper corners, and you see an enemy through any button.
+
+### Handhelds, PCs, phones and the browser
+
+- **Large rooms and the village take less work on small handhelds.** What lies outside of the
+  picture is no longer worked out, which saves about a tenth of the work for each picture there.
+- **Rebel Village in the snow runs faster on weak handhelds.** In the smallest quality it takes about a tenth less work than before, on a chip like
+  the Mali-G31 in the RG35XX Plus.
+
+### Installing and updates
+
+- **The first start no longer looks as if it hung.** On some PCs with a fast graphics card the small light in the dark stood still for seconds
+  just before the title. Most of that work is now done while the loading page is up, and the light goes on breathing during the rest. And when the loading
+  page has brought everything, it says what the game is doing until then.
+- **Setup for Windows shows the terms of playing over the internet.** It does so once, and an update does not ask again. The same text is on the game's website.
+
+### Fixes
+
+- **The air in the castle, the prison, the catacombs and the fortress is alive again.** Dust floats in the light, drops fall in the
+  damp rooms, and now and then dust trickles from a ledge of the catacombs. It was missing since the walls there are so high.
+- **What Options > About > Copy puts together fits into a report on GitHub now.** With two long logs it was too long, and GitHub refused it.
+- **Cracks in walls south of a lower floor lie on their wall.** Some of them hung in the air beside it, or a part of them did.
+- **The pale edge of a wall in the fortress runs through.** In one room it broke off in its middle, with a small bright triangle beside it.
+- **Gold stays gold beside a flame.** In the qualities Low and Medium of the HD-2D view it turned green there.
+- **The Kinstone on its pedestal floats again.** In the new view the shadow below its tip was missing, and it seemed to stand on the table.
+- **The game goes on when you close the launcher that started it.** On some systems it ended soon afterwards, because nobody read its messages any more. It also
+  begins now if a launcher gives it no place for messages at all.
+- **The game survives a window that has almost no width.** If its window was a single pixel wide while a new adventure began, for example because another program
+  was arranging your windows, the game crashed.
+- **The game goes on when your graphics driver needs a moment.** A phone may take the picture away from the game and give it back later. If the driver refused the
+  first try to draw everything again, the game stood still until you closed it. Now it tries again every second.
+- **Your saves survive a browser that does not answer at once.** Safari sometimes fails to hand them over for a moment. The game asks again, and if it still
+  gets nothing, it tells you that this visit cannot save and leaves what is stored as it is.
+- **Your players are kept when another program holds your save file.** If a virus scanner or a cloud folder had it open at the wrong moment, the game could begin
+  a new file in its place, or say "Game saved" although nothing was.
+- **Your players are found again after the power went while the game saved onto a memory card.** The new file could lie there under another name, and the game
+  began without any player.
+- **Whoever goes into a house takes their shadow along.** In the new view it lay on the roof over them for a moment.
+- **The stairs inside of a room always let you up and down again.** If something threw you back and you fell into a pit, or you looked into your bag just then, they could stay closed as if there were a wall, and you stood in front of them.
+- **The low walls that a crystal switch raises get dark where the floor around them does.** In the qualities Low and Medium of the HD-2D view a long one glowed all the way through a dark room.
+- **Blocks that a crystal switch raises are of one colour on all their sides.** In the HD-2D view one saw white and grey blotches on them from the left.
+- **Walls and pits of the next room have their colours from the first moment.** On the way through a door thorns were yellow for a moment, and pits beside a room with lava turned red.
+- **The picture is right at once when you turn your phone.** In a browser the new space beside the room was filled with stripes for a moment, and the title
+  was stretched to the other shape. While you pull at a window on a PC, the new space is dark until the window keeps its size.
+- **In dark rooms the stone behind a burning wall light is bright again.** The lamp's own frame, the carved guards of a boss door and banners beside it stood in the dark
+  although the flame hangs right before them.
+
 ## 3.0.0-beta.5 (2026-12-28)
 
 The first floor of the dungeons goes on above its walls: Hyrule Castle is a hall now, with the storm behind its tall windows. Flames rise, tear and lean away when you run past, and every one of them throws shadows of its own. The trees of the forest are old, with bark, roots and moss, wood has a grain, and what Link lifts is in his hands at last. Forest, village and the land behind a dungeon's walls fill a screen of any shape. The first title comes in the quality that your device can do, and every gamepad plays on Android. This is the fifth pre-release on the way to version 3.0. [Its page](docs/releases/v3.0.0-beta.5.md) has pictures and says what is not in it yet, and beta.2, beta.3 and beta.4 find it by themselves.

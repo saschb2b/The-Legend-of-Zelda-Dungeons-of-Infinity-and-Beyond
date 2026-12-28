@@ -30,10 +30,11 @@ public:
 
     // Anything else: `add(frame, corners)` gives its faces when it is drawn for the first time. `what` and `shape` tell it from others.
     template <typename Add>
-    const Mesh& model(const void* what, int shape, const WallFrame& frame, Add&& add) {
+    const Mesh& model(const void* what, int shape, const WallFrame& frame, Add&& add, int variant = 0) {
         const WallFrame own = from_corner(frame);
         CarvingSpot spot;
         spot.first = shape;
+        spot.last = variant;
         if (const Mesh* const known = find(what, own, spot)) return *known;
         std::vector<Corner> corners;
         add(own, corners);
@@ -41,6 +42,8 @@ public:
         return keep(what, own, spot, std::move(corners), {faces});
     }
 
+    // Faces are made from their upper left corner to the right, and then below. In a mesh the corners go around them.
+    static void go_around(std::vector<Corner>& corners);
     // Tells the present shader where a drawing hangs and where its picture is.
     void put_place(const WallFrame& frame, const Atlas& atlas) const;
 

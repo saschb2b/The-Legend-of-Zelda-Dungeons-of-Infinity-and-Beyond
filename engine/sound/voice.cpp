@@ -65,8 +65,8 @@ bool Voice::play(float* left, float* right, int frames, float slope) {
         make(count, rows);
         if (joint_) join(sides, count, left + done, right + done);
         joint_ = false;
-        add(sides[0], count, gain_, slope, left + done);
-        add(sides[1], count, gain_, slope, right + done);
+        add(sides[0], count, gain_ * parts[0], slope * parts[0], left + done);
+        add(sides[1], count, gain_ * parts[1], slope * parts[1], right + done);
         remember(sides, count);
         gain_ += slope * float(count);
         done += count;
@@ -92,7 +92,7 @@ void Voice::join(const float* const* rows, int count, float* left, float* right)
         for (int i = 1; i < kLast; i++) steep = std::max(steep, std::fabs(last[i] - last[i - 1]));
         for (int i = 1; i < std::min(count, kLast); i++) steep = std::max(steep, std::fabs(next[i] - next[i - 1]));
         const float jump = last[kLast - 1] - next[0];
-        ease(std::copysign(std::max(std::fabs(jump) - steep, 0.0f), jump) * gain_, side ? right : left);
+        ease(std::copysign(std::max(std::fabs(jump) - steep, 0.0f), jump) * gain_ * parts[side], side ? right : left);
     }
 }
 

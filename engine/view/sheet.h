@@ -40,7 +40,7 @@ struct Prop {
                          //   (borders.h), from kRim on which one of a rim (rims.h), and from kParapet on which one of a low wall
                          //   (parapets.h)
     uint8_t piece = 0;   // the whole piece of furniture that it belongs to, from 1 (pieces.h),
-    uint8_t at = 0;      // and which tile of it this is, counted as they lie there. Bars know that, too
+    uint8_t at = 0;      // and which tile of it this is, counted as they lie there. Bars know that, too. Of a border: where it has a notch (outlets.h)
     bool mirrored = false;  // whichever way round the room has it
     uint8_t kind = 0;    // of dungeon. Only stairs and what is low know it
     static constexpr int kBorder = 4, kRim = 16, kParapet = 48;

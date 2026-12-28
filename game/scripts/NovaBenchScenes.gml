@@ -15,9 +15,9 @@
 
 function NovaBench_Scenes() {
     var names = global.DungeonNames;
-    var valley = {name: "The valley", floor: undefined};
+    var valley = {name: Say("options.benchmark.places.valley"), floor: undefined};
     if (!global.NovaHDView) valley = {
-        name: "The valley", floor: DungeonLevel.Start, seed: 3, room: 1, x: 90, y: 290, looks: UP, gear: [], foes: [],
+        name: Say("options.benchmark.places.valley"), floor: DungeonLevel.Start, seed: 3, room: 1, x: 90, y: 290, looks: UP, gear: [], foes: [],
         orders: [["wait", 24], ["go", 90, 122], ["wait", 30], ["go", 168, 122], ["wait", 30], ["go", 168, 200], ["go", 168, 122], ["go", 90, 122]]
     };
     return [valley, {
@@ -31,7 +31,7 @@ function NovaBench_Scenes() {
         foes: [[oEnemy_Skeleton, 60, 90], [oEnemy_Skeleton, 100, 60], [oEnemy_Skeleton, 64, 140]],
         orders: [["wait", 24], ["fight", 400]]
     }, {
-        name: "Arcade", floor: DungeonLevel.Village, seed: 1, room: 7, x: 200, y: 350, looks: UP, gear: [], foes: [],
+        name: Say("options.benchmark.places.arcade"), floor: DungeonLevel.Village, seed: 1, room: 7, x: 200, y: 350, looks: UP, gear: [], foes: [],
         orders: [["wait", 40], ["go", 200, 310], ["go", 262, 258], ["go", 330, 242], ["go", 330, 128], ["wait", 30], ["go", 290, 132], ["wait", 50], ["go", 330, 150], ["go", 330, 190]]
     }, {
         name: names[DungeonLevel.Village], floor: DungeonLevel.Village, seed: 1, room: 1, x: 392, y: 172, looks: DOWN, gear: [], foes: [],

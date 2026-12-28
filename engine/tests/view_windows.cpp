@@ -28,7 +28,7 @@ using namespace beyond;
 namespace {
 
 struct Sums {
-    int rooms = 0, with_sun = 0, drawn = 0, built = 0, holes = 0, veiled = 0, fires = 0, wrong = 0;
+    int rooms = 0, with_sun = 0, in_the_morning = 0, drawn = 0, built = 0, holes = 0, veiled = 0, fires = 0, wrong = 0;
 };
 
 // Whether the four corners of its frame lie on a wall that the camera sees.
@@ -67,7 +67,8 @@ bool is_in_an_inner_wall(const RoomWindow& window, const Walls& walls) {
 bool is_from_a_window(const RoomWindows& windows, double x, double y, double z) {
     constexpr double kSoft = 3, kAtGlass = -1;
     return std::any_of(windows.all.begin(), windows.all.end(), [&](const RoomWindow& window) {
-        if (!window.sunny || (!window.is_above() && window.side != WallFrame::kNorth && window.side != WallFrame::kWest)) return false;
+        const WallFrame::Side aside = windows.across < 0 ? WallFrame::kEast : WallFrame::kWest;
+        if (!window.sunny || (!window.is_above() && window.side != WallFrame::kNorth && window.side != aside)) return false;
         const RoomWindow::Shape& shape = shape_of(window.style);
         // So far up that way it meets the plane of the glass.
         const RoomWindow::Way back{-windows.across, -windows.down, 1}, from{window.middle.x - x, window.middle.y - y, window.middle.z - z};
@@ -117,6 +118,21 @@ std::vector<WallFrame::Place> find_unexplained(const RoomTiles& tiles, const Roo
     return wrong;
 }
 
+// Its light goes through no wall, and nothing is lit without it.
+void look_at_light(const std::string& name, const RoomTiles& tiles, const Relief& relief, const RoomWindows& windows, Sums& sums) {
+    constexpr double kFew = 0.25;
+    for (const RoomWindow& window : windows.all) {
+        const double through = window.sunny ? through_walls(window, windows, *relief.walls_of(window.lower)) : 0;
+        if (through <= kFew) continue;
+        printf("%s: %.0f of 100 parts of the light at %.0f,%.0f,%.0f go through a wall\n", name.c_str(), through * 100, window.middle.x, window.middle.y, window.middle.z);
+        sums.wrong++;
+    }
+    if (const std::vector<WallFrame::Place> places = find_unexplained(tiles, windows); !places.empty()) {
+        printf("%s: %zu places are lit from nowhere, one is %.0f,%.0f,%.0f\n", name.c_str(), places.size(), places.front().x, places.front().y, places.front().z);
+        sums.wrong++;
+    }
+}
+
 void look_at(const std::string& name, const Room& room, int floor, uint32_t dice, Sums& sums) {
     static const Sheet sheet;
     const RoomTiles tiles = room.tiles();
@@ -141,17 +157,13 @@ void look_at(const std::string& name, const Room& room, int floor, uint32_t dice
             printf("%s: a window at %.0f,%.0f is at the end of a wall between two floors\n", name.c_str(), window.middle.x, window.middle.y);
             sums.wrong++;
         }
-        constexpr double kFew = 0.25;
-        const double through = window.sunny ? through_walls(window, windows, *relief.walls_of(window.lower)) : 0;
-        if (through > kFew) {
-            printf("%s: %.0f of 100 parts of the light at %.0f,%.0f,%.0f go through a wall\n", name.c_str(), through * 100, window.middle.x, window.middle.y, window.middle.z);
-            sums.wrong++;
-        }
     }
     sums.with_sun += sunny > 0;
-    if (const std::vector<WallFrame::Place> places = find_unexplained(tiles, windows); !places.empty()) {
-        printf("%s: %zu places are lit from nowhere, one is %.0f,%.0f,%.0f\n", name.c_str(), places.size(), places.front().x, places.front().y, places.front().z);
-        sums.wrong++;
+    look_at_light(name, tiles, relief, windows, sums);
+    if (room.house) {
+        const RoomWindows morning = in_the_morning(windows, relief);
+        sums.in_the_morning += std::any_of(morning.all.begin(), morning.all.end(), [](const RoomWindow& window) { return window.sunny; });
+        look_at_light(name + " in the morning", tiles, relief, morning, sums);
     }
     std::vector<RoomFire> fires;
     if (room.house) fires = find_fires(build_props(std::move(cells.props), tiles.columns, tiles.rows, tiles.x, tiles.y, false));
@@ -190,7 +202,8 @@ void test_files(const char* folder) {
     }
     int wrong = 0;
     for (const auto& [floor, sums] : floors) {
-        printf("floor %2d: %3d rooms between walls, %3d with sun, %3d drawn windows, %3d built, %3d holes (%d before curtains), %3d fires\n", floor, sums.rooms, sums.with_sun, sums.drawn, sums.built, sums.holes, sums.veiled, sums.fires);
+        printf("floor %2d: %3d rooms between walls, %3d with sun (%d in the morning), %3d drawn windows, %3d built, %3d holes (%d before curtains), %3d fires\n", floor, sums.rooms, sums.with_sun, sums.in_the_morning,
+               sums.drawn, sums.built, sums.holes, sums.veiled, sums.fires);
         wrong += sums.wrong;
     }
     check(wrong == 0, "every window is on its wall and away from doors, and whatever is lit has its light from one or from a fire");
@@ -210,6 +223,28 @@ void test_inner_walls() {
         check(!windows.all.empty(), "a hall with a wall in it has windows");
         check(std::none_of(windows.all.begin(), windows.all.end(), is_in_it), "there is none at the end of a wall that goes into the hall from the " + std::string(wall.from == InnerWall::kNorth ? "north" : "west"));
     }
+}
+
+// The sun goes around a house: in the morning its light comes through the wall at the right.
+void test_morning() {
+    const Room room = make_hall(0, false);
+    const BuiltHall built(room);
+    const Walls& walls = *built.relief.walls;
+    RoomWindows noon = find_windows(room.tiles(), built.relief, built.cells.hangings, RoomWindow::kArched, 0);
+    const auto west = std::find_if(noon.all.begin(), noon.all.end(), [](const RoomWindow& window) { return window.side == WallFrame::kWest; });
+    check(west != noon.all.end(), "a hall has a window at the left");
+    if (west == noon.all.end()) return;
+    RoomWindow east = *west;  // and this one another at the right, right across from it
+    east.side = WallFrame::kEast;
+    east.sunny = false;
+    east.middle.x = 2 * walls.x() + walls.width() * kTile - east.middle.x;
+    for (RoomWindow::Way* const way : {&east.along, &east.down, &east.out}) way->x = -way->x;
+    noon.all.push_back(east);
+    const RoomWindows morning = in_the_morning(noon, built.relief);
+    check(morning.all.size() == noon.all.size() && morning.across < 0 && morning.down > 0, "then it falls to the left");
+    check(morning.all.back().sunny && morning.all.back().fallen > 0, "through the window at the right");
+    check(std::none_of(morning.all.begin(), morning.all.end(), [](const RoomWindow& window) { return window.sunny && window.side == WallFrame::kWest; }), "and through none at the left");
+    check(find_unexplained(room.tiles(), morning).empty(), "and nothing else is lit");
 }
 
 // One in the upper storey of a hall stands upright behind the crown of the wall below. It begins there or in that wall, and its light gets over the sill and into
@@ -246,6 +281,7 @@ void test_tall_windows() {
 
 int main() {
     test_inner_walls();
+    test_morning();
     test_tall_windows();
     if (const char* const folder = std::getenv("KEPT")) test_files(folder);
     return result();

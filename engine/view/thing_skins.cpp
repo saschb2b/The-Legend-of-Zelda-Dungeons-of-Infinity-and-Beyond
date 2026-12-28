@@ -82,7 +82,7 @@ void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const Tilt
 
     places_.clear();
     for (const Stand& stand : stands) {
-        if (stand.cell.width == 0 || bodies.grows(stand)) continue;
+        if (stand.cell.width == 0 || bodies.grows(stand) || bodies.is_pot(stand)) continue;
         // All chests lie in the same place.
         const auto is_there = [&](const Place& place) { return place.cell.x == stand.cell.x && place.cell.y == stand.cell.y; };
         if (stand.chest >= 0 && std::any_of(places_.begin(), places_.end(), is_there)) continue;

@@ -1,0 +1,412 @@
+# Updates, credits, the title, the names of the keys, and what else there is
+
+note menus.updates The page "Updates"
+note menus.updates.installed In front of the number of the version. The numbers stand below each other
+note menus.updates.available In front of the number of the newer version
+note menus.updates.do The word beside the button that does it
+note menus.updates.preview Behind the number of a version that is not finished yet
+note menus.title The line under the name of the game: what to press. All of it is in small capitals
+note menus.title.loading One word in that line while the forest behind it is still being built, at the very first start. In small capitals
+note menus.played When this player has played last
+note menus.credits The people behind the game. Names stay as they are
+note options.hdr_white How bright white is on a screen with a higher range of brightness. "nits" is the unit
+note options.keys What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+note options.keys.unbound No key and no button does this
+note options.keys.status The button on a touch screen that shows and hides hearts, rupees and all the rest
+note options.device.notice Below the page "About", after the data about the device and the log have been copied
+
+== scripts/NovaUpdates.gml
+-- NovaUpdate_WrapNotes
+menus.updates.no_notes "No release notes were provided."
+-- NovaUpdate_Draw
+<<<
+string(percent) + "%"
+===
+Say("system.form.percent", {number: percent})
+>>>
+menus.updates.title "Updates"
+menus.updates.installed "Installed"
+menus.updates.available "Available"
+menus.updates.restarts "Restarts to install."
+menus.updates.saves "Your saves stay."
+menus.updates.do.open "Open"
+menus.updates.do.install "Install"
+menus.updates.do.retry "Retry"
+menus.updates.do.check "Check"
+-- NovaUpdate_DrawVersion
+<<<
+NovaUI_Text(px, py, name, 0.9, NovaQuiet);
+NovaUI_Text(px + 56, py - 1, number, 1, color);
+if (preview) NovaUI_Text(px + 56 + NovaUI_TextWidth(number) + 8, py, "Pre-release", 0.9, NovaQuiet);
+===
+NovaUI_Text(px, py, name, 0.9, NovaQuiet);
+px += max(56, 6 + 0.9 * max(NovaUI_TextWidth(Say("menus.updates.installed")), NovaUI_TextWidth(Say("menus.updates.available"))));
+NovaUI_Text(px, py - 1, number, 1, color);
+if (preview) NovaUI_Text(px + NovaUI_TextWidth(number) + 8, py, Say("menus.updates.preview"), 0.9, NovaQuiet);
+>>>
+menus.updates.preview + "Pre-release"
+-- NovaUpdate_DrawNotes
+menus.updates.news "What's new"
+
+== scripts/NovaHDR.gml
+-- NovaHDR_Info
+options.hdr #all "HDR"
+options.hdr.* ["Automatic", "Off"]
+options.hdr.help "Flames, lamps and lightning are brighter than white. Automatic does that whenever your display is switched to HDR."
+options.hdr_phone.help "Flames, lamps and lightning are brighter than white. Nothing else changes. Uses more battery."
+-- NovaHDR_DrawQuestion
+<<<
+    var left = NovaHDR_SecondsLeft();
+    var wait = left == 1 ? "If anything looks wrong, just wait. It goes off in 1 second." : "If anything looks wrong, just wait. It goes off in {count} seconds.";
+    NovaMenu_Dialog("Keep HDR?", string_replace(wait, "{count}", string(left)), focus, "Keep it", "Switch it off");
+===
+    NovaMenu_Dialog(Say("options.hdr_keep"), Say("options.hdr_keep.wait", {count: NovaHDR_SecondsLeft()}), focus, Say("options.hdr_keep.yes"), Say("options.hdr_keep.no"));
+>>>
+note options.hdr_keep A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+options.hdr_keep + "Keep HDR?"
+options.hdr_keep.wait + "If anything looks wrong, just wait. It goes off in {count} second." / "If anything looks wrong, just wait. It goes off in {count} seconds."
+options.hdr_keep.yes + "Keep it"
+options.hdr_keep.no + "Switch it off"
+-- NovaHDR_WhiteNames
+<<<
+return white == 0 ? "Automatic" : string(white) + " nits";
+===
+return white == 0 ? Say("options.hdr_white.automatic") : Say("options.hdr_white.nits", {number: white});
+>>>
+options.hdr_white.automatic + "Automatic"
+options.hdr_white.nits + "{number} nits"
+-- NovaHDR_DrawSample
+options.hdr_white.sample "White"
+note options.hdr_white.sample This word itself is what one looks at: it is as white as it gets
+
+== scripts/NovaTouchPage.gml
+note options.layout The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+-- NovaTouchPage_Label
+options.layout.undo "Undo"
+options.layout.swap "Swap sides"
+options.hint.defaults "Defaults"
+options.layout.try "Try it"
+options.layout.change "Change"
+options.layout.done "Done"
+-- NovaTouchPage_Says
+options.layout.tries "Press what you like."
+options.layout.tries.waits "The game waits."
+options.layout.drag "Drag a button to where you want it."
+<<<
+["{A, B, X and Y}" + size, " - ", "Tap one again to pick it alone."]
+===
+[Say("options.layout.picked", {name: Say("options.layout.four"), number: edit.size}), " - ", Say("options.layout.alone")]
+>>>
+<<<
+, size = " " + string(edit.size) + "%";
+===
+;
+>>>
+<<<
+    static names = ["A", "B", "X", "Y", "L", "R", "Pause", "Bag", "Status", "D-pad"];
+    var name = edit.picked[0] == NovaTouch.Pad && global.NovaTouchWish.way == 1 ? "Stick" : names[edit.picked[0]];
+    return ["{" + name + "}" + size, " - ", "Pull the corner to resize it."];
+===
+    static names = ["A", "B", "X", "Y", "L", "R", Say("play.glass.pause"), Say("play.glass.bag"), Say("play.glass.status"), Say("options.touch_way.1")];
+    var name = edit.picked[0] == NovaTouch.Pad && global.NovaTouchWish.way == 1 ? Say("options.touch_way.2") : names[edit.picked[0]];
+    return [Say("options.layout.picked", {name: name, number: edit.size}), " - ", Say("options.layout.resize")];
+>>>
+options.layout.picked + "*{name}* {number}%"
+options.layout.four + "A, B, X and Y"
+options.layout.alone + "Tap one again to pick it alone."
+options.layout.resize + "Pull the corner to resize it."
+note options.layout.picked Which button the player has picked, and how large it is. 100% is its usual size. Behind it stands one of the next two sentences
+note options.layout.four The four round buttons together
+note options.layout.alone All four round buttons are picked at once. Tapping one of them again picks only that one
+
+== scripts/NovaTitleWords.gml
+-- NovaTitleWords_Text
+menus.title.loading "loading"
+menus.title.touch "touch to begin"
+menus.title.button "press any button"
+menus.title.key "press any key"
+
+== scripts/NovaDevice.gml
+-- NovaDevice_Copy
+options.device.notice.failed "Nothing could be copied."
+options.device.notice.with_log "Copied, with the log of the last start."
+options.device.notice.copied "Copied, for a message to us."
+
+== scripts/NovaLoading.gml
+-- NovaLoading_DrawWord
+start.wait "Loading"
+
+== scripts/NovaSaves.gml
+-- NovaPlayed_Text
+<<<
+if (days == 0) return "today";
+if (days == 1) return "yesterday";
+return string(days) + " days ago";
+===
+if (days == 0) return Say("menus.played.today");
+if (days == 1) return Say("menus.played.yesterday");
+return Say("menus.played.days_ago", {count: days});
+>>>
+menus.played.today + "today"
+menus.played.yesterday + "yesterday"
+menus.played.days_ago + "{count} day ago" / "{count} days ago"
+
+== scripts/NovaControls.gml
+-- NovaKeyLabel
+options.keys.unbound "UNBOUND"
+options.keys.ctrl "CTRL"
+options.keys.alt "ALT"
+options.keys.shift "SHIFT"
+options.keys.enter "ENTER"
+options.keys.esc "ESC"
+options.keys.page_up "PGUP"
+options.keys.page_down "PGDN"
+options.keys.space "SPACE"
+options.keys.tab "TAB"
+options.keys.backspace "BSPC"
+options.keys.delete "DEL"
+options.keys.insert "INS"
+options.keys.up "UP"
+options.keys.down "DOWN"
+options.keys.left "LEFT"
+options.keys.right "RIGHT"
+options.keys.status "STATUS"
+
+== scripts/NovaCredits.gml
+--
+menus.credits.original "Original Game"
+menus.credits.nintendo "Created by Nintendo 1991"
+menus.credits.more "and more..."
+menus.credits.made "Design, Programming, Dialogue:"
+menus.credits.art "Original Art and Sounds"
+menus.credits.manual "Manual by"
+menus.credits.tools "Created Using"
+menus.credits.tiled "by Thorbjorn Lindeijer"
+menus.credits.libraries "Additional Libraries"
+menus.credits.input "Input by Juju Adams"
+menus.credits.xzip "Xzip by XGASoft"
+menus.credits.assets "Additional Assets"
+menus.credits.thanks "Special Thanks to"
+menus.credits.staff "Discord Staff"
+menus.credits.community " & Community"
+note menus.credits.community Goes on with "Discord Staff" above it. The space at its beginning says so
+menus.credits.goodbye.1 "This has been an incredible journey,"
+menus.credits.goodbye.2 "thank you very much for playing!"
+note menus.credits.goodbye The last words of the author of the original game, in two lines
+-- NovaCredits_Draw
+<<<
+NovaMenu_Heading(["Options", "Credits"]);
+===
+NovaMenu_Heading([Say("menus.options"), Say("options.credits")]);
+>>>
+
+# --- Small windows of the flat view
+
+== objects/oPendantAlert/Draw_0.gml
+<<<
+var Rw = string_width(Str) + 25;
+===
+var _Words = beyond_capitals(Str);
+var Rw = string_width(_Words) + 25;
+>>>
+<<<
+draw_text(Rx + 21, Ry + 8, Str);
+===
+draw_text(Rx + 21, Ry + 8, _Words);
+>>>
+
+== objects/oInventoryFull/Draw_0.gml
+<<<
+draw_sprite_stretched(sWindow_InventoryFull, 0, X, Y, W, H);
+
+draw_set_font(global.Font_Small);
+===
+draw_set_font(global.Font_Small);
+var _Lines = NovaAlert_FlatLines(beyond_capitals(MaxedOut ? Say("play.alert.maxed_out") : Say("play.alert.full")));
+var _Question = beyond_capitals(CanConsume ? Say("play.alert.consume") : Say("play.alert.pick_up"));
+var _W = max(W, string_width(_Lines[0]) + 4, string_width(_Lines[1]) + 4, CanConsume || CanPickup ? string_width(_Question) + 6 : 0);
+draw_sprite_stretched(sWindow_InventoryFull, 0, X - (_W - W) div 2, Y, _W, H);
+>>>
+<<<
+if(MaxedOut){
+	draw_text(oLink.x, Y + 4, "MAXED");
+	draw_text(oLink.x, Y + 11, "OUT");
+}else{
+	draw_text(oLink.x, Y + 4, "INVENTORY");
+	draw_text(oLink.x, Y + 11, "FULL");
+}
+
+if(CanConsume){
+	draw_text(oLink.x + 1, Y + 20, "CONSUME?");
+}else if(CanPickup){
+	draw_text(oLink.x + 1, Y + 20, "PICKUP?");
+}
+===
+draw_text(oLink.x, Y + 4, _Lines[0]);
+draw_text(oLink.x, Y + 11, _Lines[1]);
+if(CanConsume || CanPickup) draw_text(oLink.x + 1, Y + 20, _Question);
+>>>
+play.alert.consume + "Consume?"
+play.alert.pick_up + "Pickup?"
+note play.alert.consume Below "Inventory full" in the flat view: whether Link shall eat or drink the thing at once
+note play.alert.pick_up Below "Inventory full" in the flat view: whether Link shall take the thing for another one
+
+# Names that nobody reads any more: they stand in game/text/en/items.po and menus.po now
+
+== scripts/__Canes.gml
+<<<
+global.CaneNames = ["Rupees", "Bombs", "Hearts"];
+===
+>>>
+
+== scripts/__Food.gml
+<<<
+global.FoodNames = ["Cherries", "Blueberries", "Strawberry", "Kiwi", "Candy", "Lollypop", "Mushroom", "Apple", "Orange", "Pear", "Banana",
+					"Carrot", "Potato", "Avocado", "Corn", "Watermelon", "Bananas", "Nuts", "Egg", "Cookie", "Milk",
+					"Chocolate Milk", "Muffin", "Croissant", "Cheese", "Drumstick", "Pink Donut", "Chocolate Donut", "Popsicle", "Ice Cream Bar",
+					"Energy Bar", "Lemon Tart", "Strawberry Cake Slice", "Chocolate Cake Slice", "Bacon & Eggs", "Sushi", "Fish",
+					"Sandwich", "Broth", "Tomato Soup", "Salad", "Ramen", "Chili", "Pizza", "Hero Sandwich",
+					"Burger", "Spaghetti", "Ham", "Strawberry Cake", "Chocolate Cake", "Chicken", "Golden Egg"];
+===
+>>>
+
+== scripts/__Food.gml
+<<<
+global.FoodNames_Plural =	["Cherries", "Blueberries", "Strawberries", "Kiwis", "Candies", "Lollypops", "Mushrooms", "Apples", "Oranges", "Pears", "Bananas",
+							"Carrots", "Potatoes", "Avocados", "Corns", "Watermelons", "Bananas", "Nuts", "Eggs", "Cookies", "Milks",
+							"Chocolate Milks", "Muffins", "Croissants", "Cheeses", "Drumsticks", "Pink Donuts", "Chocolate Donuts", "Popsicles", "Ice Cream Bars",
+							"Energy Bars", "Lemon Tarts", "Strawberry Cake Slices", "Chocolate Cake Slices", "Bacon & Eggs", "Sushi", "Fish",
+							"Sandwiches", "Broths", "Tomato Soups", "Salads", "Ramen", "Chili", "Pizzas", "Hero Sandwiches",
+							"Burgers", "Spaghetti", "Hams", "Strawberry Cakes", "Chocolate Cakes", "Chickens", "Golden Eggs"];
+===
+>>>
+
+== scripts/__Food.gml
+<<<
+global.PopNames = ["Popsi", "Kitty Cola", "Gator Gush", "Grape Rush", "Alien NRG", "Mangoba", "Pinky Drinky",
+					"Blue Goo", "Power Thirst", "Crantastic", "Omega Juice", "Berry Blast", "Brute Beer",
+					"Orange Burst", "Tropic Sip", "Creamy Crush", "Dr.Drank", "Island Fizz", "Melon Slurp",
+					"Bug Chug", "Kwench", "Burple", "Brite", "Quick Buzz", "Buzz Ale", "Korok Delight", "Minish Mix"];
+
+global.PopFlavors = array_length(global.PopNames);
+===
+global.PopFlavors = 27; // items.pop.* in game/text
+>>>
+
+== scripts/__Gems.gml
+<<<
+global.GemNames = [
+					"Quartz",	  //Pink
+					"Topaz",	  //Orange
+					"Turquoise",  //Cyan
+					"Citrine",    //Gold
+					"Amethyst",   //Purple
+					"Jade",       //Green
+					"Diamond",	  //Silver
+					"Ruby",		  //Red
+					"Sapphire",   //Blue
+					"Opal"		  //Black
+					]
+===
+// Pink, orange, cyan, gold, purple, green, silver, red, blue, black
+>>>
+
+== scripts/__Kinstones.gml
+<<<
+global.KinstoneColorNames[KinstoneColor.Green] = "Green";
+global.KinstoneColorNames[KinstoneColor.Blue] = "Blue";
+global.KinstoneColorNames[KinstoneColor.Red] = "Red";
+global.KinstoneColorNames[KinstoneColor.Gold] = "Gold";
+===
+>>>
+
+== scripts/__Orbs.gml
+<<<
+global.OrbNames = ["Fire", "Ice", "Fairy"];
+===
+>>>
+
+== scripts/__Pendants.gml
+<<<
+global.PendantNames = [ "Health",    //red
+						"Magic",     //green
+						"Protection",//blue
+						"Revival",   //white
+						"Direction", //Purple
+						"Secrets",   //cyan
+						"Immunity",  //pink
+						"Wealth"]	 //gold
+===
+// Red, green, blue, white, purple, cyan, pink, gold
+>>>
+
+== scripts/__Potions.gml
+<<<
+global.PotionNames = ["Health Potion", "Magic Potion", "Health & Magic Potion", "Antidote Potion", "Lon Lon Milk"];
+===
+>>>
+
+== scripts/__Rings.gml
+<<<
+global.RingNames = [ "Health",   //red
+					 "Rupees",   //green
+					 "Bombs",	//blue
+					 "Arrows"]	//yellow
+===
+// Red, green, blue, yellow
+>>>
+
+== scripts/__Rods.gml
+<<<
+global.RodNames = ["Stone", "Ice", "Fire", "Bombs", "Hearts", "Wealth"];
+===
+>>>
+
+== scripts/__Shield.gml
+<<<
+global.ShieldNames = ["Wooden", "Triforce", "Mirror", "Golden"];
+===
+>>>
+
+== scripts/__Sword.gml
+<<<
+global.SwordName = ["Basic", "Steel", "Long", "Dragon", "Blood", "Master"];
+===
+>>>
+
+== scripts/__Challenges.gml
+<<<
+global.ChallengeOptionTitles = array_create(ChallengeOptionCount);
+
+global.ChallengeOptionTitles[ChallengeOption.StartingHearts] = ["4 hearts", "3 hearts", "2 hearts", "1 heart"];
+global.ChallengeOptionTitles[ChallengeOption.HeartsMax] = ["16 hearts", "8 hearts", "6 hearts", "5 hearts"];
+global.ChallengeOptionTitles[ChallengeOption.Defense] = ["Normal", "Lvl 4 defense max", "Lvl 3 defense max", "Lvl 2 defense max"];
+global.ChallengeOptionTitles[ChallengeOption.Darkness] = ["Normal", "More dark rooms", "All dark rooms", "No lights, no lamps"];
+global.ChallengeOptionTitles[ChallengeOption.Inventory] = ["5 slots", "4 slots", "3 slots", "2 slots"];
+global.ChallengeOptionTitles[ChallengeOption.MaxRupees] = ["No Limit", "400 Rupees", "300 Rupees", "200 Rupees"];
+global.ChallengeOptionTitles[ChallengeOption.ShopPrices] = ["Normal prices", "More expensive", "Much more expensive", "5th Avenue"];
+global.ChallengeOptionTitles[ChallengeOption.Enemies] = ["Normal", "More enemies", "Much more enemies", "I am Death Incarnate!"];
+global.ChallengeOptionTitles[ChallengeOption.Curses] = ["Normal", "More curses", "Much more curses", "Curses Galore!"];
+
+
+global.ChallengeTitles = array_create(ChallengeCount);
+
+global.ChallengeTitles[Challenges.NoMap] = "Map isn't visible";
+global.ChallengeTitles[Challenges.NoFood] = "No food items spawned";
+global.ChallengeTitles[Challenges.WallMaster] = "A Wall Master hunts you";
+===
+>>>
+
+== scripts/__Items.gml
+-- Item_HealthBonusStr
+whole c8c999bf
+>>>
+
+== scripts/__Link.gml
+-- GetStateName
+whole 9b92778a
+>>>
+
+== objects/oItem/Create_0.gml
+--
+items.unknown.info "No Info Available"

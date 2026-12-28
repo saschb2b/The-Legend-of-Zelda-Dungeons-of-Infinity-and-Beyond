@@ -3,36 +3,36 @@
 #macro NovaChallengeCount 12
 
 global.NovaBonuses = [ // in the order of StartingGear
-    {label: "None", help: "Start with the standard gear."},
-    {label: "100 Rupees", help: "Start with 100 rupees to spend in shops."},
-    {label: "+1 Inventory slot", help: "Start with one more inventory slot."},
-    {label: "+1 Heart", help: "Start with an extra heart container."},
-    {label: "Wooden Shield", help: "Start with a Wooden Shield that blocks weak projectiles."},
-    {label: "Rod of Stone", help: "Start with the Rod of Stone."},
-    {label: "10 Fire Orbs", help: "Start with 10 Fire Orbs."},
-    {label: "Antidote", help: "Start with an Antidote."}
+    {label: Say("menus.gear.none"), help: Say("menus.gear.none.help")},
+    {label: Say("menus.gear.rupees"), help: Say("menus.gear.rupees.help")},
+    {label: Say("menus.gear.slot"), help: Say("menus.gear.slot.help")},
+    {label: Say("menus.gear.heart"), help: Say("menus.gear.heart.help")},
+    {label: Say("menus.gear.shield"), help: Say("menus.gear.shield.help")},
+    {label: Say("menus.gear.rod"), help: Say("menus.gear.rod.help")},
+    {label: Say("menus.gear.orbs"), help: Say("menus.gear.orbs.help")},
+    {label: Say("menus.gear.antidote"), help: Say("menus.gear.antidote.help")}
 ];
 
 global.NovaChallenges = [
-    {label: "Start hearts", icon: sHUD_Heart, frame: 4, values: ["4", "3", "2", "1"], help: "Hearts at the start. Standard: 4."},
-    {label: "Max hearts", icon: sItem_HeartPiece, frame: 0, values: ["16", "8", "6", "5"], help: "The most heart containers you can hold. Standard: 16."},
-    {label: "Max defense", icon: sHUD_Icon_Defense, frame: 0, values: ["Normal", "4", "3", "2"], help: "Caps how much armor protects you. Standard: no cap."},
-    {label: "Darkness", icon: sHUD_Lamp, frame: 0, values: ["Normal", "More", "All dark", "No lights"], help: "More dark rooms. Higher settings force darkness and limit lights."},
-    {label: "Start slots", icon: sItem_BagSlot, frame: 0, values: ["5", "4", "3", "2"], help: "Inventory slots at the start. Standard: 5."},
-    {label: "Max rupees", icon: sHUD_Icon_Rupees, frame: 0, values: ["No limit", "400", "300", "200"], help: "The most rupees your wallet holds. Standard: no limit."},
-    {label: "Shop prices", icon: sItem_Coupon, frame: 0, values: ["Normal", "1.5x", "2x", "2.5x"], help: "Multiplies shop prices. Standard: normal prices."},
-    {label: "Enemies", icon: sHUD_Icon_Attack, frame: 0, values: ["Normal", "More", "Many", "Most"], help: "More enemies in each room. Standard: normal."},
-    {label: "Curses", icon: sItem_Medallion, frame: 0, values: ["Normal", "2x", "4x", "6x"], help: "Multiplies the chance of curses. Standard: normal."},
-    {label: "No map", icon: sHUD_Map, frame: 0, values: ["Off", "On"], help: "Dungeon maps are unavailable."},
-    {label: "No food", icon: sItem_Food, frame: 0, values: ["Off", "On"], help: "No food appears, and food shops stay empty."},
-    {label: "Wall Master", icon: sEnemy_Wallmaster, frame: 0, values: ["Off", "On"], help: "A Wall Master follows you through the dungeon and attacks."}
+    {label: Say("menus.challenges.start_hearts"), icon: sHUD_Heart, frame: 4, values: ["4", "3", "2", "1"], help: Say("menus.challenges.start_hearts.help")},
+    {label: Say("menus.challenges.max_hearts"), icon: sItem_HeartPiece, frame: 0, values: ["16", "8", "6", "5"], help: Say("menus.challenges.max_hearts.help")},
+    {label: Say("menus.challenges.max_defense"), icon: sHUD_Icon_Defense, frame: 0, values: SayAll("menus.challenges.max_defense"), help: Say("menus.challenges.max_defense.help")},
+    {label: Say("menus.challenges.darkness"), icon: sHUD_Lamp, frame: 0, values: SayAll("menus.challenges.darkness"), help: Say("menus.challenges.darkness.help")},
+    {label: Say("menus.challenges.start_slots"), icon: sItem_BagSlot, frame: 0, values: ["5", "4", "3", "2"], help: Say("menus.challenges.start_slots.help")},
+    {label: Say("menus.challenges.max_rupees"), icon: sHUD_Icon_Rupees, frame: 0, values: SayAll("menus.challenges.max_rupees"), help: Say("menus.challenges.max_rupees.help")},
+    {label: Say("menus.challenges.prices"), icon: sItem_Coupon, frame: 0, values: SayAll("menus.challenges.prices"), help: Say("menus.challenges.prices.help")},
+    {label: Say("menus.challenges.enemies"), icon: sHUD_Icon_Attack, frame: 0, values: SayAll("menus.challenges.enemies"), help: Say("menus.challenges.enemies.help")},
+    {label: Say("menus.challenges.curses"), icon: sItem_Medallion, frame: 0, values: SayAll("menus.challenges.curses"), help: Say("menus.challenges.curses.help")},
+    {label: Say("menus.challenges.no_map"), icon: sHUD_Map, frame: 0, values: SayAll("options.toggle"), help: Say("menus.challenges.no_map.help")},
+    {label: Say("menus.challenges.no_food"), icon: sItem_Food, frame: 0, values: SayAll("options.toggle"), help: Say("menus.challenges.no_food.help")},
+    {label: Say("menus.challenges.wall_master"), icon: sEnemy_Wallmaster, frame: 0, values: SayAll("options.toggle"), help: Say("menus.challenges.wall_master.help")}
 ];
 
 // Named after Zelda's harder second rounds
 global.NovaPresets = [
-    {label: "Hero's Path", help: "The standard adventure, with no extra challenges.", values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
-    {label: "Second Quest", help: "Fewer hearts, more enemies and curses, darker rooms and higher prices.", values: [1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0]},
-    {label: "Master Quest", help: "For veterans: few hearts, dark rooms, crowds of enemies and the Wall Master.", values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]}
+    {label: Say("menus.presets.hero"), help: Say("menus.presets.hero.help"), values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {label: Say("menus.presets.second"), help: Say("menus.presets.second.help"), values: [1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0]},
+    {label: Say("menus.presets.master"), help: Say("menus.presets.master.help"), values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]}
 ];
 
 function NovaChallenges_None() { return array_create(NovaChallengeCount, 0); }
@@ -71,10 +71,10 @@ function NovaChallenges_Preset(values) {
     return -1;
 }
 
-function NovaChallenges_Label(preset) { return preset < 0 ? "Custom" : global.NovaPresets[preset].label; }
+function NovaChallenges_Label(preset) { return preset < 0 ? Say("menus.presets.custom") : global.NovaPresets[preset].label; }
 
 // The level of a run that was started with challenges
 function NovaChallenges_Badge(px, py, level, size = 0.9, alpha = 1) {
     NovaUI_Icon(sHUD_Icon_Attack, 0, px - 1, py + 1, 11 * size, alpha);
-    NovaUI_Text(px + 12 * size, py, "Level " + string(level), size, NovaGold, 0, alpha);
+    NovaUI_Text(px + 12 * size, py, Say("menus.level", {number: level}), size, NovaGold, 0, alpha);
 }

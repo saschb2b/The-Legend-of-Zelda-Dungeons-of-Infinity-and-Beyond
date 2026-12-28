@@ -18,6 +18,7 @@ struct Cover {
     float x = 0, y = 0, z = 0;
     float space = 4.2f, sky = 0.5f;  // of water: how far a small ring can open, and how much of the sky is seen in it, from 0 to 1
     bool level = true;               // water stands on it. If not, it is upright or too small for that, and water runs down
+    float foot = -100;               // as far as this
 };
 // kPuddle and kFigure are for others to find out. `eye` is where the camera is.
 Cover cover_at(const RoomModels& rooms, double x, double y, const TiltedCamera::Way& eye);

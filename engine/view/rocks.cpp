@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/solids.h"
 
@@ -59,7 +60,7 @@ void add_faces(Modeller& to, const Vector& foot, const Vector& half, const std::
     for (size_t i = 0; i + 1 < cuts.size(); i++) {
         const Vector& way = cuts[i].way;
         const Vector faces = unit(Vector{way.x / half.x, way.y / half.y, way.z / half.z});
-        if (faces.y * kTowardsY + faces.z * kTowardsZ < 0.02) continue;
+        if (faces.y * kTowardsY + faces.z * kTowardsZ < 0.02 && !AllAround::is_on()) continue;
         constexpr double kWide = 3;  // of the plane, more than the rock has
         const Vector right = unit(cross(way, std::fabs(way.z) < 0.9 ? Vector{0, 0, 1} : Vector{0, 1, 0})), down = cross(way, right), middle = way * cuts[i].far;
         std::vector<Vector> face{middle - right * kWide - down * kWide, middle + right * kWide - down * kWide, middle + right * kWide + down * kWide, middle - right * kWide + down * kWide};

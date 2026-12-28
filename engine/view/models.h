@@ -17,6 +17,8 @@ Model find_piece_model(int column, int row);
 Model find_pillar_model(int kind, bool is_other);
 // The basin of the fairies and the two pedestals, which every kind of floor shares, by the first column of their picture in the first row of the sheet.
 Model find_station_model(int column);
+// From this height on such a piece is slender and leans out over what lies below it, as a statue with wings does: a lamp beside it shines past that. 0: it is in the way with all of it.
+double slender_from(int column, int row);
 // A block with a mask on it, beside the way of the last floor.
 Model mask_block_model();
 // That of a small thing on furniture (pieces.h), by the upper left tile of its picture. Where it lies its lowest row is 0 high.

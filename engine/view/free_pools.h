@@ -4,8 +4,8 @@
 // colour. What somebody has built for it, a frame or a row of stakes, has it right behind that.
 //
 // The floor has a flat hollow there, and the liquid stands in it up to one level. So its outline is that of the floor: it fills the joints first, goes over
-// the low corners of slabs then, and what stands out looks out of it. It keeps to those bands: there is some wherever the game has all of the colour, and
-// none beyond the outer one. Its skin pulls the outline round, so no tongue and no bay is narrower than a few pixels.
+// the low corners of slabs then, and what stands out looks out of it. It keeps to those bands: there is some wherever the game has all of the colour, but for a
+// few lumps of the floor beside its edge, and none beyond the outer one. Its skin pulls the outline round, so no tongue and no bay is narrower than a few pixels.
 //
 // The stones and joints are those of the game's drawing, which our floor (ground_painter.h) has at the same places. So this is known before that is painted,
 // and nobody ever sees the outline change. It is done in small steps, as a part of the model of a room (room_builder.h). Plain data in and out, so it can be
@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/png.h"
+#include "view/outlets.h"
 
 namespace beyond {
 
@@ -42,6 +43,7 @@ public:
         int seed = 0;                  // of its small accidents
         bool is_thick = false;         // it goes over joints, and its edge is round
         float stones = 1;              // how far its edge follows those of the floor. Next to nothing is left of a fine relief, which its skin pulls straight
+        std::vector<Outlet> outlets;   // where it comes out of a basin
     };
     // The one around all that lies free on one of the floors of a room
     static Part read(const Sheet& sheet, const TilePictures& pictures, const RoomTiles& tiles, bool upper);
@@ -95,6 +97,7 @@ private:
     void blur(int y);
     void blur_more(int y);
     void find_edge(int y);
+    void run_out(const Outlet& outlet, int y);
     template <bool kToLeast> void look_beside(int y);
     template <bool kToLeast> void pull(int y);
     void sink(int y);
@@ -107,11 +110,11 @@ private:
     // For every pixel:
     std::vector<int> to_dry_, to_film_, to_joint_;  // the ways to the nearest ones, in fifths of a pixel. Below 0 where none leads through
     std::vector<float> bright_, within_;      // how light the floor is, and how far inside of the outer band it lies: all of the colour begins at kInner
-    std::vector<float> high_;                 // what of the floor holds it back
+    std::vector<float> high_;                 // what of the floor holds it back. After blur_more from -1, a joint, to 1, a stone
     std::vector<float> inside_, beside_, deeps_;  // how far it is inside of the edge, the least or most of that beside it, and how deep it is there
     std::vector<uint8_t> is_free_;
     Sums lights_, bands_, highs_, blurred_;
-    std::vector<float> line_;                 // a row in hand
+    std::vector<float> line_, lumps_;         // rows in hand
     double all_ = 0, known_ = 0;
     float usual_ = 0, darker_ = 0, lighter_ = 0, seen_ = 1;
     Pixels result_;

@@ -371,6 +371,7 @@ function Enemy_LinkWeaponHit(_WeaponClass, _WeaponIndex, _EnemyInst, _x, _y, _Di
 		Hit_DirY = lengthdir_y(1, _Dir);
 		Hit_LinkWeaponClass = _WeaponClass;
 		Hit_LinkWeaponIndex = _WeaponIndex;
+		NovaPartyFoes_IsStruck();
 
 	}
 
@@ -397,6 +398,7 @@ function Enemy_CheckHit(){
 	Hit_Allowed = false;
 	Hit_Started = true;
 
+	var _Before = NovaPartyFoes_TurnToStriker();
 	var _AttackPts = ATTACK();
 
 	if(Hit_LinkWeaponClass == LinkWeaponClass.Sword && Hit_LinkWeaponEffect == H_FF){
@@ -478,6 +480,7 @@ function Enemy_CheckHit(){
 
 	}
 
+	beyond_party_turn(_Before);
 	Hit = false;
 
 }
@@ -2539,6 +2542,8 @@ function Enemy_LinkInSight(_Dir, _Offset, _Distance){
 
 function Enemy_Reset(_RoomIndex){
 
+	if(beyond_party_others_in(_RoomIndex)) exit;
+
 	with(oEnemy){
 
 		//skip the following enemies
@@ -2572,6 +2577,8 @@ function Enemy_Reset(_RoomIndex){
 		}
 
 		if(RoomIndex == _RoomIndex){
+
+			if(NovaPartyFoes_Leaves()) continue;
 
 			instance_destroy(id);
 

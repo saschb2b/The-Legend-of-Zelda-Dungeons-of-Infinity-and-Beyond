@@ -21,6 +21,7 @@ public:
     void draw(int width, int height);
 
 private:
+    friend struct WholeState;
     World& world_;
     Scripts& scripts_;
     Drawing& drawing_;

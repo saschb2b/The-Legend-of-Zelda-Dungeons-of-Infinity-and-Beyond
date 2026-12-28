@@ -37,7 +37,7 @@ struct Obstacle {
 
 struct Room {
     int columns = 0, rows = 0;
-    bool outdoors = false, house = false;
+    bool outdoors = false, house = false, arcade = false, dark = false;
     std::array<std::vector<uint32_t>, RoomTiles::kMaps> maps;
     std::vector<Door> doors;
     std::vector<Thing> things;
@@ -56,6 +56,7 @@ struct Room {
         all.columns = columns;
         all.rows = rows;
         all.is_outdoors = outdoors;
+        all.is_arcade = arcade;
         all.doors = doors;
         constexpr float kSide = 4 * kTile;  // as in level.cpp
         for (const Thing& thing : things) {
@@ -114,6 +115,8 @@ inline bool read(const std::string& name, Room& room) {
                 for (; count > 0 && at < room.maps[map].size(); count--) room.maps[map][at++] = static_cast<uint32_t>(tile);
             }
             map++;
+        } else if (what == "dark") {
+            room.dark = true;
         } else if (what == "door") {
             room.doors.push_back(read_door(words));
         } else if (what == "light" || what == "curtain") {

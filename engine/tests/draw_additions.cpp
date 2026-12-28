@@ -115,6 +115,23 @@ size_t different_pixels(const Picture& one, const Picture& other) {
     return count;
 }
 
+// A font may have a picture of a space. It is never drawn, for the two spaces at which no line ends either.
+void look_at_spaces(Player& player, int sprite, Failures& failures) {
+    player.begin();
+    const Picture nothing = player.end();
+    const int font = player.drawing.add_sprite_font(sprite, "x ", true, 1), all_spaces = player.drawing.add_sprite_font(sprite, " ", true, 1);
+    const auto draw = [&](int with, const char* text) {
+        player.begin();
+        player.drawing.set_font(with);
+        player.drawing.text(40, 40, text);
+        player.drawing.set_font(-1);
+        return player.end();
+    };
+    failures.check(draw(font, "x") != nothing, "a letter is not drawn");
+    for (const char* space : {" ", "\u00a0", "\u202f"}) failures.check(draw(all_spaces, space) == nothing, "a space is drawn");
+    failures.check(draw(font, "x\u00adx") == draw(font, "xx"), "one sees where a word may break");
+}
+
 void compare(const std::string& reference, const std::string& pack, bool together, Failures& failures) {
     std::vector<Drawn> all;  // the pictures of all sprites that have one from the pack: those lie on pages behind the ones of the original
     int sprites = 0, narrow = 0;
@@ -140,6 +157,7 @@ void compare(const std::string& reference, const std::string& pack, bool togethe
             }
             sprites += added;
         }
+        if (!all.empty()) look_at_spaces(player, all.front().sprite, failures);
     }
     Player player(reference + "/game/game.droid", "", together);
     if (!failures.check(player.good, "a game cannot be read")) return;

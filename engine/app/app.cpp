@@ -11,6 +11,8 @@
 #include "app/version.h"
 #include "core/log.h"
 #include "core/png.h"
+#include "language/keys.h"
+#include "net/epic.h"
 #include "system/app_folder.h"
 #include "system/device.h"
 #include "system/own_pages.h"
@@ -37,6 +39,11 @@ int App::start(int count, char** arguments) {
         print_line(options_.help ? kHelp : version());
         return kDone;
     }
+    if (options_.lacks_folder() && environment("BEYOND_AS_PLAYER").empty()) {
+        log_line("beyond: %s is for tests, and this one does not say where it may write. Name FOLDER or --data DIR, otherwise it is the folder of whoever plays here",
+                 options_.of_test.c_str());
+        return kLacksFolder;
+    }
     if (!options_.install.empty()) {
         if (install(options_.install, options_.folder.empty() ? find_app_folder(options_.data).path : options_.folder, error)) return kDone;
         log_line("beyond: %s", error.c_str());
@@ -50,13 +57,15 @@ int App::start(int count, char** arguments) {
     if (by_player && goes_back()) return kDone;
     begin_program();
     if (by_player && !home_.open(options_)) {
-        const std::string text = std::string(kName) + " is already open.";
-        log_line("%s", text.c_str());
-        if (show_box(kName, text, false)) return kCannotStart;
+        choose_language();
+        const Sentence open_already = {text::start_open_already, {{value::game, kName}}};
+        log_line("%s", Texts::english(open_already).c_str());
+        if (show_box(kName, languages_.texts.say(open_already), false)) return kCannotStart;
         home_.open(options_, true);  // most likely nobody plays there, and it hangs
     }
     if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
     pack_.open(options_);
+    choose_language();
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
     app_list_.open(AppList::request_of(options_));
     waits_for_page_ = !by_player && page_is_loading();
@@ -65,21 +74,27 @@ int App::start(int count, char** arguments) {
         log_line("beyond: %s", error.c_str());
         exit_code_ = kCannotStart;
         stop();
-        if (by_player && !options_.hidden) show_box(kName, "The game cannot begin. " + error);
+        if (by_player && !options_.hidden) show_box(kName, languages_.texts.say(text::start_cannot_begin) + " " + error);
         return exit_code_;
     }
     if (options_.reports()) tell_graphics();
     if (options_.hdr_white > 0) pretend_hdr();
+    if (options_.hidden) {
+        const auto test = environment("BEYOND_TEST_MINIMIZE");
+        if (std::sscanf(test.c_str(), "%d:%d", &minimize_at_, &minimize_seconds_) != 2 || minimize_seconds_ <= 0) minimize_at_ = -1;
+    }
     if (options_.time) timings_.switch_on();
     if (options_.fast || options_.hidden) window_.set_waiting(false);
     if (options_.counted()) clock_.count_steps();
     display_.set_rate(options_.display);
     if (kCalledByDisplay) clock_.set_called_by_display();
     if (options_.scripted) input_.controllers.add_script(options_.input, options_.controller, options_.is_small_controller);
+    if (!options_.sticks.empty()) input_.controllers.push_sticks(options_.sticks);
     if (!options_.second.empty()) input_.controllers.add_script(options_.second, ControllerKind::kPlayStation5, false, 1);
     input_.start(!options_.hidden);
     input_.add_fingers(options_.fingers);
     input_.add_keys(options_.keys);
+    input_.add_mouse(options_.mouse);
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
     start_updates(by_player);
@@ -100,6 +115,12 @@ int App::start(int count, char** arguments) {
     return kGoesOn;
 }
 
+// As soon as there is something to say. Without FOLDER that is the first page, or that the game is open already, otherwise the game itself.
+void App::choose_language() {
+    languages_.open(pack_.bytes().size > 0 ? pack_.bytes() : own_pack(), options_.saves);
+    languages_.begin(options_.language, !options_.counted());
+}
+
 WindowSettings App::window_settings() {
     WindowSettings window;
     window.title = kName;
@@ -116,7 +137,8 @@ WindowSettings App::window_settings() {
     window.leaves = [this] {
         head_start_.rest();
         play_.leave();
-        if (begun_) statistics_.rest(play_.about(), now());
+        screen_.rest();
+        if (begun_ && !files_.guest()) statistics_.rest(play_.about(), now());
         settle();  // Nobody may do so any more: a phone ends the program where it is.
     };
     return window;
@@ -129,10 +151,8 @@ void App::open_page() {
     request.beside_program = program_folder();
     if (!options_.from.empty()) request.address = options_.from;
     request.fingers = input_.touch.shown();
-    opening_.start(pack_.bytes(), request, window_.can_lose_context());
-    if (has_little_memory()) {
-        opening_.refuse("There is too little memory here.", "Hold R while you open any of your games, and start this one from the menu that comes.");
-    }
+    opening_.start(pack_.bytes(), languages_.texts, request, window_.can_lose_context());
+    if (has_little_memory()) opening_.refuse(text::start_too_little_memory, text::start_too_little_memory_help);
     if (!options_.crashed && !options_.counted()) start_head();
 }
 
@@ -195,9 +215,11 @@ void App::start_statistics() {
 bool App::begin() {
     std::string error;
     const double before = went_on_ = Clock::now();
+    if (!opening_.goes_on()) choose_language();  // now the browser has the settings, too
     page_took_ = 0;
     wait_for_own_pages();  // from here on there is something to lose
     if (game_there_ == 0) game_there_ = before;
+    if (opening_.goes_on()) leave_out_of_backups(options_.folder + "/" + Files::kPackage);
     hurry(true);
     if (!options_.counted()) note_picture();
     clock_.start(before);
@@ -220,6 +242,14 @@ bool App::begin() {
         play_.about().statistics.can = statistics_.can();
         if (opening_.story()) statistics_.add({"/title", "install", describe_arrival(*opening_.story())}, now());
         prepares_ = !options_.counted();
+        if (options_.hidden && environment("BEYOND_TEST_ONLINE_PAGES") == "1") {
+            if (!test_epic_pages(false)) {
+                log_line("Could not load online pages.");
+                exit_code_ = kCannotStart;
+                return false;
+            }
+            log_line("Online pages ready.");
+        }
         return true;
     }
     log_line("beyond: %s", error.c_str());
@@ -235,12 +265,17 @@ bool App::begin() {
 // everything waits until frame() returns.
 void App::go_on() {
     constexpr double kBetween = 1.0 / 30;
-    const double begin = Clock::now(), passed = begin - went_on_;
+    const double passed = Clock::now() - went_on_;
     if (options_.counted() || kCalledByDisplay || !opening_.goes_on() || passed < std::max(kBetween, 2 * page_took_)) return;
     take_events(window_, input_);
+    while (!window_.may_load() && !window_.closing()) {
+        Clock::sleep(0.05);
+        take_events(window_, input_);
+    }
     if (!window_.visible() || waits_for_context()) return play_.resume(), standstill_.interrupt();
     went_on_ += passed;
     steps_ += std::lround(passed * 60);
+    const double begin = Clock::now();
     play_.suspend();
     work_ahead_of_game(HeadStart::kGame);
     screen_.keep(false);
@@ -257,13 +292,14 @@ void App::go_on() {
 // game stands still, and so does its sound.
 bool App::waits_for_context() {
     constexpr double kPart = 0.012;  // of a picture's time
+    constexpr double kNextTry = 1;   // seconds. A driver that has just begun anew may refuse the first one, and whoever plays would wait for ever.
     const bool is_there = window_.has_context(), is_new = window_.context() != context_;
     if (is_there && !is_new && renewed_ == 0) return false;
     sound_.pause(true);
     interrupt();
     if (!is_there) return true;
     const double begin = Clock::now();
-    if (is_new) {
+    if (is_new || (!is_whole_ && begin > renewed_ + kNextTry)) {
         context_ = window_.context();
         renewed_ = begin;
         is_whole_ = renew();
@@ -281,7 +317,7 @@ bool App::renew() {
     touch_picture_.forget();
     head_start_.lose();
     if (screen_.renew(error) && opening_.renew(error) && play_.renew(error)) return true;
-    log_line("beyond: the new OpenGL context cannot be used: %s", error.c_str());
+    if (is_whole_) log_line("beyond: the new OpenGL context cannot be used: %s", error.c_str());  // and not once for every try
     return false;
 }
 
@@ -303,32 +339,50 @@ bool App::wait_for_page() {
 bool App::frame() {
     if (waits_for_page_) return wait_for_page();
     if (!begun_ && !opening_.goes_on()) return !files_.ready() || begin();
+    if (minimize_at_ >= 0 && steps_ >= minimize_at_) pretend_minimized();
     take_events(window_, input_);
-    if (window_.closing()) return false;
+    if (window_.closing() && !asks_before_end()) return false;
     const auto is_due = [this](int64_t step) { return step <= steps_; };
     if (const auto loss = std::find_if(options_.losses.begin(), options_.losses.end(), is_due); loss != options_.losses.end()) {
         options_.losses.erase(loss);
         window_.lose_context();
     }
+    // The player has just switched HDR on. The last picture says already that this takes a moment.
+    if (std::exchange(window_.hdr.needs_context, false)) window_.lose_context();
     if (waits_for_context()) return true;
     constexpr double kPart = 0.006;  // of a picture's time, for what is loading
     if (!begun_) bring_original(kPart);
     const int steps = steps_due();
     const auto goes_on = [this] { return (!begun_ || !play_.ended()) && steps_ != options_.steps; };
     if (!begun_) return steps == 0 || (show_page(steps) && goes_on());
-    if (steps > 0 && prepares_) return prepare(steps), goes_on();
+    if (steps > 0 && prepares_) return play_.keep_line(), prepare(steps), goes_on();
     const double stepped = Clock::now();
-    const bool holds = begun_ && play_.holds();
-    waits_ = !holds && steps > 0 && linger(steps);
+    const bool holds = window_.visible() && play_.holds();
+    waits_ = window_.visible() && !holds && steps > 0 && linger(steps);
     for (int i = 0; i < steps && !holds && !waits_ && goes_on(); i++) {
-        if (i > 0) take_events(window_, input_);
+        if (i > 0) {
+            take_events(window_, input_);
+            if (!window_.visible()) break;
+        }
+        if (!play_.before_input(steps_)) {
+            if (i == 0) {
+                if (!window_.visible()) return goes_on();
+                if (play_.tells_silence()) {
+                    begin_picture();
+                    play_.tell_silence(screen_.framebuffer());
+                    screen_.show();
+                } else if (!show_again()) Clock::sleep(0.001);
+                return goes_on();
+            }
+            break;
+        }
         step();
     }
     settle();  // before the picture that says that something is saved
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
     app_list_.work(play_.about().app_list, options_.counted());
     const double begin = Clock::now();
-    statistics_.work(play_.about(), play_.looks(), now());
+    if (!files_.guest()) statistics_.work(play_.about(), play_.looks(), now());
     const double took = Clock::now() - begin;
     spent_.add(TimeSpent::kSteps, took);
     spent_.add(TimeSpent::kSteps, "statistics", took);
@@ -337,7 +391,8 @@ bool App::frame() {
         const double long_one = std::min(Clock::now() - stepped, 2 * step_takes_ + 0.001);
         step_takes_ += (long_one - step_takes_) * (long_one > step_takes_ ? 0.2 : 0.05);
     }
-    if (steps > 0 && steps_ > first_) show();
+    if (steps > 0 && steps_ > first_ && window_.visible()) show();
+    if (steps > 0 && (holds || waits_)) play_.keep_line();
     if (steps > 0 && holds) interrupt();
     return goes_on();
 }
@@ -346,9 +401,22 @@ bool App::frame() {
 int App::steps_due() {
     if (!window_.visible()) {
         interrupt();
-        Clock::sleep(0.05);
-        return 0;
+        if (!begun_ || !play_.meeting()) {
+            Clock::sleep(0.05);
+            return 0;
+        }
+        // The player may have gone to tell a friend the code. No pictures, but both games still need their steps.
+        spent_.clear();
+        const double now = Clock::now();
+        if (now < next_hidden_step_) {
+            Clock::sleep(next_hidden_step_ - now);
+            return 0;
+        }
+        const double step = 1 / clock_.speed();
+        next_hidden_step_ = std::max(now, next_hidden_step_ + step);
+        return 1;
     }
+    next_hidden_step_ = 0;
     if (window_.take_change()) {
         const double before = clock_.refresh_rate();
         clock_.set_display(options_.display > 0 ? options_.display : window_.refresh_rate());
@@ -414,22 +482,6 @@ void App::prepare(int steps) {
     first_ = steps_ += steps;
 }
 
-// For tests: the phone is turned now, or the window pulled
-void App::change_window() {
-    const auto turn = std::find_if(options_.turns.begin(), options_.turns.end(), [this](int64_t step) { return step <= steps_; });
-    const auto pull = std::find_if(options_.pulls.begin(), options_.pulls.end(), [this](const Options::Pull& one) { return one.step <= steps_; });
-    if (turn != options_.turns.end()) {
-        options_.turns.erase(turn);
-        window_.turn_phone();
-    } else if (pull != options_.pulls.end()) {
-        window_.pull(pull->width, pull->height);
-        options_.pulls.erase(pull);
-    } else {
-        return;
-    }
-    take_events(window_, input_);
-}
-
 // The HD-2D view shows this moment for longer than the game has time for. As long as it wants to there are pictures without a step: the game stands
 // still, and so do its clock and its chance, so that everything goes on afterwards as if nothing had been. Whoever presses something has seen enough,
 // or looks at another window. Nor does anybody see it before or after a film.
@@ -465,6 +517,7 @@ void App::settle() {
     const double begin = Clock::now();
     std::string error;
     if (!files_.settle(error)) log_line("Not everything could be saved. %s", error.c_str());
+    play_.settle();
     const double took = Clock::now() - begin;
     timings_.add(Timings::kSteps, took);
     spent_.add(TimeSpent::kSteps, took);
@@ -473,7 +526,7 @@ void App::settle() {
 
 // It need not be kept where every refresh has a picture of its own.
 void App::begin_picture() {
-    screen_.keep(clock_.repeats() && !options_.fast && !(clock_.every() == 1 && play_.glides()));
+    screen_.keep(!options_.fast && (play_.online() || (clock_.repeats() && !(clock_.every() == 1 && play_.glides()))));
     screen_.begin();
 }
 
@@ -485,9 +538,12 @@ void App::show() {
     play_.set_canvas(screen_.framebuffer(), screen_.is_bright());
     const ShownPart part = shown_part();
     const bool is_saved = is_shot(steps_ - 1) || film_.wants(steps_ - 1);
+    const bool tells_texts = options_.texts && is_shot(steps_ - 1);
     play_.show_to(seen_pictures_.next(steps_ - 1, is_saved));
+    if (tells_texts) play_.note_texts();
     const bool drawn = play_.draw(part);
     if (!drawn && is_saved) play_.draw_last();
+    if (tells_texts) play_.tell_texts(steps_ - 1);
     shows_ = static_cast<double>(steps_) - 1 + (play_.glides() ? part.much : 1);
     if (drawn) input_.pointers.forget_tap();
     if (drawn) draw_touch();
@@ -565,8 +621,13 @@ void App::draw_touch(bool is_new) {
         files_.read("touch/controls.png", file);
         if (!touch_picture_.start({file.data(), file.size()}, error)) log_line("beyond: the buttons cannot be drawn: %s", error.c_str());
     }
+    if (touch_picture_.language() != languages_.texts.language()) {
+        std::vector<uint8_t> letters;
+        files_.read("touch/letters.txt", letters);
+        touch_picture_.name(input_.touch, languages_.texts, {reinterpret_cast<const char*>(letters.data()), letters.size()});
+    }
     screen_.begin();
-    touch_picture_.draw(input_.touch, window_, options_.counted() ? seconds() : Clock::now(), play_.fills_window(), is_new);
+    touch_picture_.draw(input_.touch, input_.editor, play_.graphics(), window_, options_.counted() ? seconds() : Clock::now(), play_.fills_window(), is_new);
 }
 
 // --hdr
@@ -606,6 +667,10 @@ void App::save_picture(int64_t step, bool is_last) {
 
 int App::stop() {
     wait_for_own_pages();
+    if (begun_ && options_.hidden && environment("BEYOND_TEST_ONLINE_PAGES") == "1") {
+        if (test_epic_pages(true)) log_line("Online pages read.");
+        else exit_code_ = kCannotStart;
+    }
     // First of all, because Android ends an app that the player has wiped away in the middle of the rest.
     if (exit_code_ == kDone && !options_.log.empty()) log_line("%s", kProgramEnds);
     if (updates_.restarts()) updates_.take_place();  // here already, or a player whose device hangs at the end would have to load it again
@@ -614,7 +679,7 @@ int App::stop() {
     timings_.print(clock_.late_after());
     tell_between();
     film_.stop();
-    if (begun_) statistics_.end(play_.about(), now());
+    if (begun_ && !files_.guest()) statistics_.end(play_.about(), now());
     play_.stop();
     files_.try_again();
     settle();

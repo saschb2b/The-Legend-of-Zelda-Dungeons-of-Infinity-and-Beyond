@@ -125,13 +125,13 @@ bool Picture::end_events(int targets) {
 bool Picture::run_events(int number) {
     // Only few objects have one of the rare kinds. Mostly none of them is there, and then nobody has to be asked.
     const std::vector<int>& objects = objects_[place_of(number)];
-    if (std::none_of(objects.begin(), objects.end(), [&](int object) { return world_.first(object) != nullptr; })) return true;
+    if (std::none_of(objects.begin(), objects.end(), [&](int object) { return world_.lists.count_all(object) > 0 || world_.first(object) != nullptr; })) return true;
     const int targets = drawing_.graphics.target_count();
     order_ = world_.layers.all();  // an event can make new layers
     for (const Layer* layer : order_) {
         if (!layer->visible) continue;
         layer->visit(elements_, [&](const Element& element) {
-            if (element.kind == Element::kInstance && element.instance->visible) world_.perform(*element.instance, kDrawEvent, number);
+            if (element.kind == Element::kInstance && element.instance->visible && (!world_.party.on() || world_.party.sees(*element.instance))) world_.perform(*element.instance, kDrawEvent, number);
         });
     }
     return end_events(targets);
@@ -199,7 +199,7 @@ void Picture::run_script(const Value& script) {
 }
 
 void Picture::visit_element(Layer& layer, const Element& element) {
-    if (element.kind == Element::kInstance && !(element.instance->visible && element.instance->active)) return;
+    if (element.kind == Element::kInstance && !(element.instance->visible && element.instance->active && (!world_.party.on() || world_.party.sees(*element.instance)))) return;
     if (!watched_ || !other.element(other.self, layer, element)) draw_element(layer, element);
 }
 

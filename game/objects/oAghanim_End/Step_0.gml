@@ -26,7 +26,7 @@ if(EndGraphics){
 }
 
 if(AllowExit){
-	if(input_check("menu_access") || input_check("sword") || input_check("action") || input_check("item") || input_check("inventory") || input_check("map") || NovaTouch_Tapped()){
+	if(input_check("menu_access") || input_check("sword") || input_check("action") || input_check("item") || input_check("inventory") || input_check("map") || NovaTouch_Tapped() || NovaPartyScene_FriendGoesOn()){
 		Exiting = true;
 	}
 }

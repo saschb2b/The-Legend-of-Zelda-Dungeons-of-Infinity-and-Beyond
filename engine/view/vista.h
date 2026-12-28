@@ -73,6 +73,8 @@ public:
     static constexpr double kLongest = 8;  // seconds. Nobody waits longer than that only for something better
     void close();
     bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
+    // How much of all that is there by now, from 0 to 1, for whoever shows it. It never goes back, and it only stands still where one thing takes long.
+    double loaded() const { return waits_ ? loaded_ : 1; }
     std::vector<std::string> take_news() { return std::exchange(news_, {}); }  // what was measured, for the log
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` out of `most`, as in fitting.h), fewer in the
     // lighter qualities, more in the best one.
@@ -112,7 +114,11 @@ private:
     bool prepare();
     void clear();
     void put_off();
+    bool try_out();
     void measure();
+    bool go_on(const Size& window, const Size& rooms, int own);
+    void count_loaded();
+    void draw_on(int canvas);
     double time_of(int pictures, int canvas);
     double without_waits(double seconds);
     void draw_scene();
@@ -141,6 +147,14 @@ private:
     Lens lens_;
     bool is_open_ = false, is_ready_ = false, has_board_ = false;
     bool waits_ = false;
+    struct {
+        bool is_through = false;          // the first picture in this quality,
+        size_t drawings = 0;              // that has so many,
+        int portions = 0;                 // of which so many have gone out so far,
+        double seconds = 0, longest = 0;  // and all of them took so long, and one of them
+    } first_;
+    Quality wanted_ = Quality::kSmallest;    // for the next picture. Its shaders may still be missing
+    double loaded_ = 0, loaded_before_ = 0;  // of all that is waited for, and what of that was for another quality
     Quality quality_ = Quality::kSmallest;
     int own_ = 0, scale_ = 0;           // the player's choice, and the scale that size_ comes from
     Size window_, size_;                // and that of the canvas

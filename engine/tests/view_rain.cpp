@@ -156,6 +156,32 @@ void test_walls() {
     check(counts[0][0] == 0 && counts[0][1] > 300, "they run down on upright stone, and open none");
 }
 
+// And no further than to its foot.
+void test_feet() {
+    constexpr float kHigh = 12;
+    const auto wall = [](const void*, float x, float y) {
+        Cover place{Cover::kStone, x, y, kHigh};
+        place.level = false;
+        place.foot = 0;
+        return place;
+    };
+    Rain rain;
+    rain.allow(40, 1);
+    int runs = 0, deep = 0;
+    for (int step = 0; step < 300; step++) {
+        Rain::Sky sky = sky_at(static_cast<float>(step));
+        sky.cover = wall;
+        rain.step(sky);
+        for (const Rain::Trace& trace : rain.traces()) {
+            if (trace.kind != Rain::Trace::kRun) continue;
+            runs++;
+            deep += trace.z - static_cast<float>(trace.age) * Rain::kRuns < 0;
+        }
+    }
+    check(runs > 1000, "water runs down a low wall, too: " + std::to_string(runs));
+    check_same(deep, 0, "it runs on below the ground");
+}
+
 // What the flat picture shows behind a tower is on its side here, and the way from there to the eye goes through it.
 void test_towers() {
     const TiltedCamera::Way eye{128, 400, 300};
@@ -177,6 +203,42 @@ void test_towers() {
     }
 }
 
+// A shower of the village comes and goes softly, and what drips from a roof falls as deep as it is high.
+void test_showers() {
+    int landed[3] = {};
+    for (int i = 0; i < 3; i++) {
+        Rain rain;
+        rain.allow(40, 1);
+        for (int step = 0; step < 1200; step++) {
+            Rain::Sky sky = sky_at(static_cast<float>(step));
+            sky.much = static_cast<float>(i) * 0.5f;
+            rain.step(sky);
+            for (const Rain::Trace& trace : rain.traces()) landed[i] += trace.age <= 0;
+        }
+    }
+    check(landed[0] == 0 && landed[1] > landed[2] / 3 && landed[1] < landed[2] * 2 / 3, "half of a shower is half of the rain: " + std::to_string(landed[1]) + " of " + std::to_string(landed[2]));
+
+    Rain rain;
+    rain.allow(40, 1);
+    for (int step = 0; step < 100; step++) rain.step(sky_at(static_cast<float>(step)));
+    const size_t before = rain.drops().size();
+    for (int step = 100; step < 160; step++) {
+        Rain::Sky sky = sky_at(static_cast<float>(step));
+        sky.much = 0;
+        rain.step(sky);
+    }
+    check(before > 0 && rain.drops().empty(), "when it stops what is in the air still lands, and nothing after it");
+
+    for (int step = 160; step < 260; step++) {
+        Rain::Sky sky = sky_at(static_cast<float>(step));
+        sky.much = 0;
+        if (step == 200) rain.drip(100, 120, 30, 4, Cover::kPuddle, 0.5f);
+        rain.step(sky);
+        for (const Rain::Trace& trace : rain.traces()) landed[0] += trace.age <= 0 && is_near(trace.x, trace.y, {Cover::kPuddle, 100, 120, 4}) && trace.z == 4;
+    }
+    check(landed[0] > 0 && rain.beads().empty(), "a drop from the eaves lands on what is below them");
+}
+
 void test_rings() {
     const Pixels noise = make_noise();
     Rings rings;
@@ -190,6 +252,12 @@ void test_rings() {
     }
     const double part = wet / (kSide * kSide / 16.0);
     check(part > 0.08 && part < 0.6, "a part of a path is under water: " + std::to_string(part));
+    // The puddles of the village have no grid in their outlines, but where so much has collected there is as much water.
+    int storm = 0, shower = 0;
+    for (int y = 0; y < 2400; y += 12) {
+        for (int x = 0; x < 2400; x += 12) storm += rings.water_at(static_cast<float>(x), static_cast<float>(y)) > 0.6f, shower += rings.pool_at(static_cast<float>(x), static_cast<float>(y)) > 0.6f;
+    }
+    check(shower > storm * 0.75 && shower < storm * 1.25, "a shower leaves as many puddles there: " + std::to_string(shower) + " beside " + std::to_string(storm));
     bool fits = true;
     for (int i = 0; i < 400; i++) {
         const float x = static_cast<float>(i * 7 % kSide), y = static_cast<float>(i * 13 % kSide), space = rings.space_at(x, y), sky = rings.sky_at(x, y, 500);
@@ -224,7 +292,9 @@ int main() {
     test_bodies();
     test_water();
     test_walls();
+    test_feet();
     test_towers();
+    test_showers();
     test_rings();
     return result();
 }

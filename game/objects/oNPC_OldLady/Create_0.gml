@@ -30,23 +30,23 @@ DB_Started = false;
 
 #region DialogueBox
 
-	Dialogue_Intro = "Cough, cough...I don't feel very good. I only wish I knew how my friend Pezo was doing. I haven't seen him in 8 years. He was captured during the rebellion. They would have sent him to jail. ";
-	Dialogue_Letter = "Oh! You have a letter from Pezo?! Thank you very much! Here, take this reward for your troubles, it is all that I own.";
-	Dialogue_NoLetter = "If you see him, please tell him that Doris misses him.";
+	Dialogue_Intro = Say("village.old_lady.wakes");
+	Dialogue_Letter = Say("village.old_lady.letter");
+	Dialogue_NoLetter = Say("village.old_lady.no_letter");
 
-	Dialogue_ReadLetter = "Cough...Cough...Now please\\read me his letter...\\\\'My dearest Doris,\\I lay here in my cold cell, thinking\\about you.\\Jail is lonely at night and my\\heart aches living without you.\\Sleeping alone between these cold\\walls, I cry. I have thought about\\us under warm blankets, caressing\\you, as moonbeams guide us\\through our dreams.\\I sense you're not feeling well, my\\heart aches thinking of you in\\pain. I wish I could take it away\\from you, carry your burden.\\\\I will always be with you, in our\\dreams riding the clouds, holding\\hands, laughing and smiling, as we\\once did.\\Though distance may keep us apart\\for the moment, you are embedded\\deep within my heart.\\Love always,\\Pezo.'"
+	Dialogue_ReadLetter = Say("village.old_lady.reads")
 
-	Dialogue_ThankYou = "Thank you, that is what I needed\\to hear.\\\\";
-	Dialogue_Farewell = "Farewell...\\\\\\my...\\\\\\friend...";
+	Dialogue_ThankYou = Say("village.old_lady.thanks");
+	Dialogue_Farewell = Say("village.old_lady.farewell");
 
 	function ScriptFunction_OldLady_Letter(){
 		return global.Inventory.ItemData[ItemClass.Letter].Owns[0] || DeliveredLetter;
 	}
 	function ScriptFunction_OldLady_DialogueAwake(){
-		return Dialogue_Intro + (ScriptFunction_OldLady_Letter() ? Dialogue_Letter : Dialogue_NoLetter);
+		return Say("system.form.then", {first: Dialogue_Intro, second: ScriptFunction_OldLady_Letter() ? Dialogue_Letter : Dialogue_NoLetter});
 	}
 	function ScriptFunction_OldLady_DialogueFarewell(){
-		return (ScriptFunction_OldLady_Letter() ? Dialogue_ThankYou + Dialogue_Farewell: Dialogue_Farewell);
+		return ScriptFunction_OldLady_Letter() ? Say("system.form.pages", {first: Dialogue_ThankYou, second: Dialogue_Farewell}) : Dialogue_Farewell;
 	}
 
 	DB_Script_Awake = ds_grid_create(5, 4); var i = 0; var Addr=0;

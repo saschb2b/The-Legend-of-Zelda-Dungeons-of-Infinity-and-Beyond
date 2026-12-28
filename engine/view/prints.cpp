@@ -31,7 +31,7 @@ void Prints::follow(double x, double y, int64_t time) {
     seen_x_ = x;
     seen_y_ = y;
     now_ = time;
-    while (count_ > 0 && now_ - places_[(last_ + count_ - 1) % kMost].time >= kStays) count_--;
+    forget();
     const double way = std::hypot(x - foot_.x, y - foot_.y);
     if (way < kStride) return;
     const double across = (x - foot_.x) / way, down = (y - foot_.y) / way, aside = left_ ? -kAside : kAside;
@@ -40,6 +40,16 @@ void Prints::follow(double x, double y, int64_t time) {
     last_ = (last_ + kMost - 1) % kMost;
     count_ = std::min(count_ + 1, kMost);
     places_[last_] = {x - down * aside, y + across * aside, across, down, time};
+}
+
+void Prints::go_on(int64_t time) {
+    if (count_ == 0 || time < now_) return clear();
+    now_ = time;
+    forget();
+}
+
+void Prints::forget() {
+    while (count_ > 0 && now_ - places_[(last_ + count_ - 1) % kMost].time >= kStays) count_--;
 }
 
 Prints::Print Prints::at(int which) const {

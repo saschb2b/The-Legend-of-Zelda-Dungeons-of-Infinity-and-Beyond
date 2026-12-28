@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "view/all_around.h"
@@ -13,7 +14,7 @@ namespace beyond {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr Vector kViewer{0, 0.559, 0.829};
+constexpr Vector kViewer = Modeller::kViewer;
 constexpr double kBeside = 0.38;  // the picture shows things from a little to the left or the right, too
 constexpr double kWorn = 1.10;    // an edge is lighter than what lies around it
 constexpr double kSmall = 1;       // what is not even two pixels thick gets fewer faces
@@ -114,12 +115,45 @@ double Modeller::light_of(const Edge& edge, const Paint& paint) const {
     return edge.light * paint.light * own * above * (1 - space_.aside * (0.5 - 0.5 * edge.facing.z));
 }
 
-void Modeller::put(const Edge (&around)[4], const Paint& paint) {
+// Whether the bark of a face runs more from west to east than down the picture. A bent root has both.
+bool Modeller::runs_across(const Edge (&around)[4]) const {
+    const auto [least, most] = std::minmax_element(std::begin(around), std::end(around), [](const Edge& a, const Edge& b) { return a.wood.along < b.wood.along; });
+    const Vector way = space_.place(most->at) - space_.place(least->at);
+    return std::fabs(way.x) > std::fabs(way.y * kViewer.z - way.z * kViewer.y);
+}
+
+void Modeller::put(const Edge (&around)[4], const Paint& paint, bool alone) {
     constexpr double kInset = 0.13;  // keeps the pixels beside a picture out of it
     constexpr int kOrder[] = {0, 1, 3, 2};
-    const bool shows = around[0].shows && around[1].shows && around[2].shows && around[3].shows;
+    const bool shows = around[0].shows && around[1].shows && around[2].shows && around[3].shows, has_bark = paint.fibres == kBark && !around[0].cut && !shows;
+    const int flags = has_bark ? (paint.flags & ~kGrownUp) | (runs_across(around) ? 0 : kGrownUp) : paint.flags;
+    Vector facing[4];
+    if (space_.relit) {
+        // A bevel that turns away from the front keeps its own light. A normal pointing through
+        // the other side would also tell the renderer that the face was inside out.
+        Vector sum, outward;
+        for (const int i : kOrder) {
+            const Vector& n = around[i].facing;
+            facing[i] = space_.lit_way(n);
+            sum = sum + facing[i];
+            outward = outward + n;
+        }
+        if (outward.x * sum.x + outward.y * sum.y <= 0) {
+            for (const int i : kOrder) facing[i] = around[i].facing;
+        }
+    }
+    // Low lights each corner instead of each pixel. Ease the slopes on the coarser carving
+    // towards the sky so its few dark edge corners do not darken the entire face.
+    const double slope = space_.relit && !fine_ ? 0.78 : 1;
     for (const int i : kOrder) {
-        const Edge& edge = around[i];
+        Edge edge = around[i];
+        if (AllAround::is_on() && edge.facing.z < 0) {
+            // A corner cannot say that it faces down.
+            edge.light *= 1 + 0.55 * edge.facing.z;
+            edge.facing.z = 0;
+            edge.facing = unit(edge.facing);
+        }
+        const Vector& normal = space_.relit ? facing[i] : edge.facing;
         const Vector at = space_.place(edge.at);
         // A colour of the paint box (paint_box.h) lies where it lies, whatever picture the model has.
         const bool boxed = paint.column >= static_cast<double>(Props::kOnCanvas);
@@ -130,36 +164,69 @@ void Modeller::put(const Edge (&around)[4], const Paint& paint) {
         }
         const double u = boxed ? column : space_.u + space_.right_u * column + space_.down_u * row, v = boxed ? row : space_.v + space_.right_v * column + space_.down_v * row;
         to_.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
-                       body_colour(edge.facing.x, edge.facing.y, 255 * light_of(edge, paint), paint.matter | paint.flags), static_cast<float>(u),
+                       body_colour(normal.x * slope, normal.y * slope, 255 * light_of(edge, paint), paint.matter | flags), static_cast<float>(u),
                        static_cast<float>(v + (shows ? 0 : kPlain) + space_.moves)});
     }
+    // The bones of a room are old and dry. Polished is only the skull that one can lift (skull.cpp). Bark that is worn smooth has a wide gleam without a white point in it.
+    if (paint.matter != Matter::kBone && paint.fibres != kBark) find_small_light(&to_[to_.size() - 4], alone);
     if (shows || !grows(paint)) return;
     WoodPlace places[4] = {around[0].wood, around[1].wood, around[2].wood, around[3].wood};
     const bool cut = is_timber_ ? timber_.lay({around[0].at, around[1].at, around[2].at, around[3].at}, places) : around[0].cut;
     std::swap(places[2], places[3]);  // as in kOrder
-    WoodGrain::tell(&to_[to_.size() - 4], places, cut);
+    for (int i = 0; i < 4 && has_bark; i++) places[i] = {places[i].along * paint.young, places[i].across * paint.young};
+    WoodGrain::tell(&to_[to_.size() - 4], places, cut, has_bark);
 }
 
-void Modeller::keep(const Edge (&around)[4]) {
+void Modeller::keep(const Edge (&around)[4], bool from_all_sides) {
     const Vector a = space_.place(around[0].at), b = space_.place(around[1].at), c = space_.place(around[2].at), d = space_.place(around[3].at);
     const Vector way = cross(c - a, d - b);
     if (length(way) < 1e-6) return;
     const double turned = turned_by(unit(way));
-    if (turned < 0.01) return;
+    if (turned < 0.01 && !from_all_sides && !space_.whole && !AllAround::is_on()) return;
     order_.push_back({turned, static_cast<uint32_t>(kept_.size())});
     kept_.push_back({{around[0], around[1], around[2], around[3]}});
 }
 
-void Modeller::put_kept(const Paint& paint, bool sorted) {
+void Modeller::put_kept(const Paint& paint, bool sorted, bool alone) {
     if (sorted) std::sort(order_.begin(), order_.end());
-    for (const Turned& next : order_) put(kept_[next.face].edges, paint);
+    for (const Turned& next : order_) put(kept_[next.face].edges, paint, alone);
     kept_.clear();
     order_.clear();
 }
 
+Modeller Modeller::lit_as(const Modeller& pose) const {
+    ModelSpace space = space_;
+    if (!AllAround::is_on()) {
+        // Undo the normal transform of the standing piece, then apply that of the drawn one.
+        // Leave places, face order and the decision about what the eye sees alone.
+        const auto axis = [&](const Vector& way) {
+            return pose.ways_[0] * dot(space.right, way) + pose.ways_[1] * dot(space.down, way) + pose.ways_[2] * dot(space.out, way);
+        };
+        space.for_light[0] = axis({1, 0, 0});
+        space.for_light[1] = axis({0, 1, 0});
+        space.for_light[2] = axis({0, 0, 1});
+        space.relit = true;
+    }
+    return {space, fine_, to_};
+}
+
+Modeller Modeller::grounded() const {
+    ModelSpace space = space_;
+    space.grounded = true;
+    space.whole = AllAround::is_on();
+    return {space, fine_, to_};
+}
+
+Modeller Modeller::mounted() const {
+    ModelSpace space = space_;
+    space.mounted = true;
+    return {space, fine_, to_};
+}
+
 void Modeller::put_back(const std::vector<Vector>& around, const Vector& middle, const Paint& paint) {
     constexpr double kUp = 0.9;  // what faces up more than that lies on something
-    if (!AllAround::is_on() || unit(space_.out).z > kUp) return;
+    if (space_.mounted || !AllAround::is_on()) return;
+    if (unit(space_.out).z > kUp && !(space_.grounded && middle.z == 0)) return;
     const auto edge_of = [&](const Vector& at) {
         Edge edge;
         edge.at = at;
@@ -211,11 +278,55 @@ void Modeller::put_grid(const Paint& paint, bool closed) {
             const int row = down ? i : rows_ - 1 - i, column = right ? k : columns_ - 1 - k;
             const Edge around[] = {grid(column, row), grid(column + 1, row), grid(column + 1, row + 1), grid(column, row + 1)};
             if (closed) keep(around);
-            else put(around, paint);
+            else put(around, paint, false);
         }
     }
-    if (closed) put_kept(paint, false);
+    if (closed) put_kept(paint, false, false);
     has_picture_ = false;
+}
+
+bool Modeller::shows(const Vector (&around)[4], double least) {
+    constexpr double kEdgeOn = 0.15, kSteep = 0.35;
+    if (AllAround::is_on()) return true;
+    const Vector way = cross(around[2] - around[0], around[3] - around[1]);
+    const double size = length(way);
+    if (size < 1e-6 || turned_by(way * (1 / size)) < kEdgeOn) return false;
+    double longest = 0;
+    for (int i = 0; i < 4; i++) {
+        const Vector side = around[(i + 1) % 4] - around[i];
+        longest = std::max(longest, std::hypot(side.x, side.y * kViewer.z - side.z * kViewer.y));
+    }
+    return dot(way, kViewer) > kSteep * size || std::fabs(dot(way, kViewer)) > 2 * least * longest;
+}
+
+void Modeller::keep(const Skin (&around)[4], const Paint& paint, double least) {
+    if (!shows({space_.place(around[0].at), space_.place(around[1].at), space_.place(around[2].at), space_.place(around[3].at)}, least)) return;
+    Edge edges[4];
+    for (int i = 0; i < 4; i++) {
+        edges[i].at = around[i].at;
+        edges[i].facing = facing_of(around[i].facing);
+        edges[i].light = around[i].light;
+        edges[i].wood = around[i].wood;
+        edges[i].cut = paint.fibres == kCutEnd;
+    }
+    is_timber_ = false;
+    low_ = 0, high_ = 1;
+    keep(edges, AllAround::is_on());
+}
+
+void Modeller::face(const Skin (&around)[4], const Paint& paint, double least) {
+    keep(around, paint, least);
+    put_kept(paint);
+}
+
+void Modeller::row(const std::vector<Skin>& above, const std::vector<Skin>& below, const Paint& paint, double least) {
+    for (size_t i = 0; i + 1 < above.size(); i++) {
+        const Skin around[] = {above[i], above[i + 1], below[i + 1], below[i]};
+        // It is made of two triangles, and those are wider along the shorter way from corner to corner.
+        const size_t first = length(around[1].at - around[3].at) > length(around[0].at - around[2].at) ? 1 : 0;
+        keep({around[first], around[first + 1], around[first + 2], around[(first + 3) % 4]}, paint, least);
+    }
+    put_kept(paint);
 }
 
 // Every row over the one below it
@@ -368,7 +479,7 @@ void Modeller::turned(double x, double y, std::initializer_list<Ring> rings, con
         low = std::min(low, all[static_cast<size_t>(i)].z);
     }
     light_from(low, all[static_cast<size_t>(top)].z, paint);
-    const int half = fine_ ? (widest > 8 ? 14 : widest > 3 ? 10 : 7) : (widest > 8 ? 8 : 5);
+    const int half = fine_ ? (space_.grounded || space_.mounted ? 10 : widest > 8 ? 14 : widest > 3 ? 10 : 7) : (widest > 8 ? 8 : 5);
     is_timber_ = false;
     const bool is_log = all[static_cast<size_t>(top)].z - low > 0.8 * widest;  // or else a slab
     const WoodPlace begins = begins_there(space_.place({x, y, low}), is_log ? space_.out : space_.right);
@@ -451,7 +562,7 @@ void Modeller::rod(const std::vector<Knot>& knots, const Paint& paint) {
     // More of them on the curve through the given ones, and a round end on both sides
     std::vector<Knot> all;
     const auto of = [&](int i) { return knots[static_cast<size_t>(std::clamp(i, 0, static_cast<int>(knots.size()) - 1))]; };
-    const int steps = fine_ && knots.size() > 2 ? 3 : 1, last = static_cast<int>(knots.size()) - 1;
+    const int steps = fine_ && knots.size() > 2 ? (space_.mounted ? 2 : 3) : 1, last = static_cast<int>(knots.size()) - 1;
     for (int i = 0; i < last; i++) {
         const Knot before = of(i - 1), from = of(i), to = of(i + 1), after = of(i + 2);
         for (int step = 0; step < steps; step++) {
@@ -467,7 +578,8 @@ void Modeller::rod(const std::vector<Knot>& knots, const Paint& paint) {
         for (const auto& [out, wide] : {Dot{0.6, 0.8}, {0.95, 0.35}}) round.push_back({end.at + way * (end.thick * out), end.thick * wide});
         return round;
     };
-    if (fine_) {
+    // The ribs of the free-standing bowl end inside the two bands.
+    if (fine_ && !(space_.grounded && space_.mounted)) {
         const std::vector<Knot> first = add_end(all.front(), unit(all[0].at - all[1].at)), final = add_end(all.back(), unit(all.back().at - all[all.size() - 2].at));
         all.insert(all.begin(), first.rbegin(), first.rend());
         all.insert(all.end(), final.begin(), final.end());
@@ -475,15 +587,15 @@ void Modeller::rod(const std::vector<Knot>& knots, const Paint& paint) {
     bend_rod(all, paint);
 }
 
-void Modeller::cord(const Outline& outline, double z, double thick, const Paint& paint) {
+void Modeller::cord(const Outline& outline, double z, double thick, const Paint& paint, bool joined) {
     std::vector<Knot> all;
     for (const Dot& dot : outline) all.push_back({{dot.x, dot.y, z}, thick});
     if (all.empty()) return;
     all.push_back(all.front());
-    bend_rod(all, paint);
+    bend_rod(all, paint, joined);
 }
 
-void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
+void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint, bool joined) {
     double low = 1e9, high = -1e9;
     for (const Knot& knot : all) {
         low = std::min(low, knot.at.z - knot.thick);
@@ -499,7 +611,10 @@ void Modeller::bend_rod(const std::vector<Knot>& all, const Paint& paint) {
     Vector aside{0, 0, 0};
     std::vector<Edge> rings;
     for (size_t i = 0; i < all.size(); i++) {
-        const Vector way = unit(all[std::min(i + 1, all.size() - 1)].at - all[i > 0 ? i - 1 : 0].at);
+        // On a closed rim the first and last rings must bisect the same corner or there is a gap between them.
+        const size_t last = all.size() - 1;
+        const size_t next = i < last ? i + 1 : joined ? 1 : last, previous = i ? i - 1 : joined ? last - 1 : 0;
+        const Vector way = unit(all[next].at - all[previous].at);
         if (i == 0) aside = std::fabs(way.z) < 0.8 ? cross(way, {0, 0, 1}) : cross(way, {0, 1, 0});
         aside = unit(aside - way * dot(aside, way));
         const Vector other = cross(way, aside);
@@ -584,7 +699,14 @@ void Modeller::plate(const Outline& outline, const Dot& middle, double from, dou
         return edge;
     };
     for (int ring = 0; ring < rings; ring++) {
-        for (int i = 0; i < count; i++) put({inner(i, ring), inner(i + 1, ring), inner(i + 1, ring + 1), inner(i, ring + 1)}, paint);
+        // The last ring comes to a single point. Two neighbouring triangles share one quad.
+        if (ring + 1 == rings && (space_.mounted || space_.grounded)) {
+            for (int i = 0; i < count; i += 2) {
+                put({inner(i, ring), inner(i + 1, ring), inner(std::min(i + 2, count), ring), inner(i, ring + 1)}, paint);
+            }
+        } else {
+            for (int i = 0; i < count; i++) put({inner(i, ring), inner(i + 1, ring), inner(i + 1, ring + 1), inner(i, ring + 1)}, paint);
+        }
     }
     has_picture_ = false;
 }

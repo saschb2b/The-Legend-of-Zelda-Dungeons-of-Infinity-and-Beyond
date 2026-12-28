@@ -124,7 +124,7 @@ class ProofTests(unittest.TestCase):
                 self.assertEqual(missing(with_proof(proof), files=files), ['Proof'])
 
     def test_words_in_documents_need_none(self):
-        self.assertEqual(missing(with_proof(''), files=['docs/GUIDE.md', 'README.md']), [])
+        self.assertEqual(missing(with_proof(''), files=['docs/GUIDE.md', 'README.md', 'game/text/it.po']), [])
         self.assertEqual(missing(with_proof(''), files=['docs/GUIDE.md', 'tools/beyond.py']), ['Proof'])
 
     def test_where_pictures_may_lie(self):

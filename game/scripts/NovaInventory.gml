@@ -16,9 +16,10 @@ function NovaInventory_Init() {
     H = 112;
     X = oCamera.X + floor((CAM_W - W) / 2);
     Y = oCamera.Y + 64;
-    Titles = ["GEAR", "ITEMS", "BAGS", "TREASURE", "FOOD", "PENDANTS"];
+    Titles = SayAll("play.bag.pages");
     Pages = [];
     Page = NovaInventoryPage.Items;
+    Content = Page; // the page in the large panel of the HD-2D view
     Cells = []; // the slots on the page, [bag, slot] each
     Cell = 0;
     Columns = 5;
@@ -113,6 +114,7 @@ function NovaInventory_Refresh() {
     Columns = NovaInventory_ColumnsOf(Page);
     Cell = clamp(Cell, 0, array_length(Cells) - 1);
     global.Inventory.SlotSelected = [Cells[Cell][0], Cells[Cell][1]];
+    Content = NovaItems_Content();
 }
 
 function NovaInventory_Show(page) {
@@ -181,7 +183,7 @@ function NovaInventory_Actions() {
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) return [false, false, false, false];
     return [NovaInventory_CanEquip(), NovaInventory_CanUse(),
-        (global.ItemData[item.ItemClass].CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaHD_On()];
+        (global.ItemData[item.ItemClass].CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaPartyWire_SeesHD()];
 }
 
 function NovaInventory_CanAct() {
@@ -192,12 +194,12 @@ function NovaInventory_CanAct() {
 // What can be used up or dropped has a word before that, so that whoever presses the button twice loses nothing. If it is not "Equip", it only tells
 // how the thing is
 function NovaInventory_FirstAction(actions) {
-    if (actions[0] || !(actions[1] || actions[2])) return "Equip";
-    return NovaInventory_IsInHand() ? "Equipped" : "Keep";
+    if (actions[0] || !(actions[1] || actions[2])) return Say("play.bag.equip");
+    return NovaInventory_IsInHand() ? Say("play.bag.equipped") : Say("play.bag.keep");
 }
 
 // Whether this entry of the open list does nothing but close it
-function NovaInventory_OnlyTells(index) { return index == 0 && MenuItemGrid[# 0, 0] != "Equip"; }
+function NovaInventory_OnlyTells(index) { return index == 0 && beyond_key(MenuItemGrid[# 0, 0]) != "play.bag.equip"; }
 
 function NovaInventory_OpenMenu() {
     var item = NovaInventory_Selected();
@@ -239,6 +241,17 @@ function NovaInventory_TellNoRoom(item_class) {
         && global.Inventory.ItemData[item_class].Amount[0] >= Inventory_MaxAmount(item_class);
 }
 
+// What is in this cell lies beside him. Of what he wears he has the one before it again, if there have been two of us
+function NovaInventory_Drop(cell) {
+    var item = global.Inventory.Bags[cell[0]].Slots[cell[1]], item_class = item.ItemClass, place = Item_DropPos();
+    var dropped = ItemDrop(place[0], place[1], item_class, item.ItemIndex, item.Amount, ItemFrom.Inventory);
+    dropped.Get_ShowDialogue = false;
+    if (global.ItemData[item_class].Type == ItemType.Inv_Upg) NovaPartyBags_TakeOff(item_class);
+    else Inventory_DeleteSlot(cell);
+    Inventory_Update();
+    return dropped;
+}
+
 function NovaInventory_Act() {
     var cell = Cells[Cell];
     var item = NovaInventory_Selected();
@@ -274,11 +287,7 @@ function NovaInventory_Act() {
             break;
 
         case 2:
-            var place = Item_DropPos();
-            var dropped = ItemDrop(place[0], place[1], item_class, item.ItemIndex, item.Amount, ItemFrom.Inventory);
-            dropped.Get_ShowDialogue = false;
-            Inventory_DeleteSlot(cell);
-            Inventory_Update();
+            NovaInventory_Drop(cell);
             audio_play_sound(Sound_TextDone, 1, false);
             break;
 
@@ -350,15 +359,20 @@ function NovaInventory_Step() {
         return;
     }
 
-    if (NovaHD_On() && (way.x != 0 || way.y != 0)) NovaItems_Move(way.x, way.y);
+    if (NovaPartyWire_SeesHD() && (way.x != 0 || way.y != 0)) NovaItems_Move(way.x, way.y);
     else if (way.x != 0 || way.y != 0) {
         var before = Cell;
         Cell = NovaInventory_Beside(way);
         if (Cell != before) audio_play_sound_stopall(Sound_Text);
         NovaInventory_Refresh();
     }
+    var gift = NovaPartyBags_Gift(Cells[Cell]);
     if (confirm) NovaInventory_OpenMenu();
     else if (NovaPage_Pressed("item") && NovaInventory_CanEquip()) NovaInventory_Equip();
+    else if (gift != undefined && input_check_pressed("map")) {
+        NovaPartyBags_Give(Cells[Cell], gift);
+        NovaInventory_Refresh();
+    }
 }
 
 // Opens and closes the window, once per step
@@ -390,12 +404,12 @@ function NovaInventory_Draw() {
 
     var center = X + W / 2;
     if (DB_Started) {
-        draw_text(center, Y + 10, "ITEM INFO");
+        draw_text(center, Y + 10, beyond_capitals(Say("play.bag.info.title")));
         draw_set_halign(fa_left);
         draw_set_alpha(1);
         return;
     }
-    draw_text(center, Y + 10, Titles[Page]);
+    draw_text(center, Y + 10, beyond_capitals(Titles[Page]));
 
     var left = X + floor((W - Columns * 24) / 2);
     var top = Y + 28;
@@ -420,14 +434,14 @@ function NovaInventory_Draw() {
     draw_set_font(global.Font_Small);
     draw_set_halign(fa_center);
     var item = NovaInventory_Selected();
-    draw_text(center, Y + 78, item.ItemClass == -1 ? "EMPTY" : string_upper(Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
+    draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
 
     if (MenuEnable) {
         var gap = string_width("   ");
         var wide = -gap;
         var finger = NovaTap_RoomFinger(), beside = []; // on the glass of a phone they stand as far from each other as it needs
         for (var i = 0; i < MenuItems; i++) {
-            var width = string_width(string_upper(MenuItemGrid[# 0, i]));
+            var width = string_width(beyond_capitals(MenuItemGrid[# 0, i]));
             beside[i] = ceil(max(0, finger[0] - width - gap) / 2);
             wide += width + gap + 2 * beside[i];
         }
@@ -435,7 +449,7 @@ function NovaInventory_Draw() {
         var tap = NovaTouch_There() ? {y: Y + 78, height: max(30, finger[1])} : {y: Y + 86, height: 20};
         draw_set_halign(fa_left);
         for (var i = 0; i < MenuItems; i++) {
-            var label = string_upper(MenuItemGrid[# 0, i]);
+            var label = beyond_capitals(MenuItemGrid[# 0, i]);
             var width = string_width(label);
             var around = max(4, (finger[0] - width) / 2);
             menu_x += beside[i];
@@ -447,11 +461,11 @@ function NovaInventory_Draw() {
             menu_x += width + gap + beside[i];
         }
         draw_set_halign(fa_center);
-    } else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, "EQUIPPED");
+    } else if (NovaInventory_IsInHand()) draw_text(center, Y + 93, beyond_capitals(Say("play.bag.equipped")));
 
     if (global.Cursed) {
-        draw_text(center, Y + H + 5, "CURSED: " + string_upper(string_replace(global.CurseEffectStr, "\\", " ")));
-        draw_text(center, Y + H + 15, string_upper(string_replace(global.CurseTaskStr, "\\", " ")) + " (" + string(global.CurseTaskCount) + ")");
+        draw_text(center, Y + H + 5, beyond_capitals(NovaWords_Plain(string_replace_all(Say("play.curse.cursed", {effect: global.CurseEffectStr}), "\n", " "))));
+        draw_text(center, Y + H + 15, beyond_capitals(NovaWords_Plain(string_replace_all(Say("play.curse.flat", {task: global.CurseTaskStr, count: global.CurseTaskCount}), "\n", " "))));
     }
     draw_set_halign(fa_left);
     draw_set_alpha(1);
@@ -476,10 +490,10 @@ function NovaInventory_ShowsHUD() {
 }
 
 function NovaInventory_Action() {
-    if (MenuEnable) return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : string_upper(MenuItemGrid[# 0, MenuSelectionIndex]);
+    if (MenuEnable) return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : MenuItemGrid[# 0, MenuSelectionIndex];
     var item_class = NovaInventory_Selected().ItemClass;
     if (item_class == -1) return "";
-    return NovaInventory_PageOf(item_class) != -1 ? "OPEN" : "ACTIONS";
+    return NovaInventory_PageOf(item_class) != -1 ? Say("menus.hint.open") : Say("play.bag.actions");
 }
 
 function NovaInventory_Pager(layout) {
@@ -487,7 +501,7 @@ function NovaInventory_Pager(layout) {
     draw_set_font(global.Font_Small);
     // The buttons stay where they are on every page, so the widest title counts
     var heading_width = 0;
-    for (var i = 0; i < array_length(Titles); i++) heading_width = max(heading_width, string_width(Titles[i]));
+    for (var i = 0; i < array_length(Titles); i++) heading_width = max(heading_width, string_width(beyond_capitals(Titles[i])));
     var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
     // The title is part of the game's picture, the buttons have the square pixels of the screen
     var scale = layout.scale;
@@ -505,18 +519,19 @@ function NovaInventory_Pager(layout) {
 
 function NovaInventory_Footer(layout) {
     var info = NovaInventory_Info();
-    var action = info ? "MORE" : NovaInventory_Action();
+    var action = beyond_capitals(info ? Say("menus.hint.more") : NovaInventory_Action());
     var prompts = [
-        {binding: NovaPage_Binding("item"), label: "EQUIP", visible: !info && !MenuEnable && NovaInventory_CanEquip()},
-        {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: "ACTIONS", visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
-        {binding: NovaBinding(NovaVerb_Back), label: "CLOSE", visible: true}
+        {binding: NovaPage_Binding("item"), label: beyond_capitals(Say("play.bag.equip")), visible: !info && !MenuEnable && NovaInventory_CanEquip()},
+        {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: beyond_capitals(Say("play.bag.actions")), visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
+        {binding: NovaBinding("map"), label: beyond_capitals(Say("play.bag.give")), visible: !info && !MenuEnable && NovaPartyBags_Gift(Cells[Cell]) != undefined},
+        {binding: NovaBinding(NovaVerb_Back), label: beyond_capitals(Say("menus.hint.close")), visible: true}
     ];
     var font = draw_get_font();
     draw_set_font(global.Font_Small);
     prompts = NovaHint_FlatRow(prompts, layout);
     // Above BAG, which closes the window, too, where that lies on the lower edge of the picture
-    var bag = NovaTouch_Place(NovaTouch.Start);
-    if (bag != undefined) for (var i = 0; i < array_length(prompts); i++) prompts[i].y = min(layout.footer_y, bag[1] - 8 * layout.scale);
+    var last = NovaTouch_Free([NovaTouch.Select, NovaTouch.Start], layout.screen_height)[1];
+    if (last < layout.screen_height) for (var i = 0; i < array_length(prompts); i++) prompts[i].y = min(layout.footer_y, last - 8 * layout.scale);
     draw_set_font(font);
     return prompts;
 }

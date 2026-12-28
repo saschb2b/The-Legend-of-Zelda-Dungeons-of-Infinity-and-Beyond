@@ -40,8 +40,12 @@ Value window_set_fullscreen(Call& call) {
     return {};
 }
 
-// What is there for a display with HDR: 0 nothing, 1 the display has it, 2 the picture is made for it.
+// What is there for a display with HDR: 0 nothing, 1 the display has it, 2 the picture is made for it, 3 the same on a phone, which chooses how bright
+// white is.
 Value hdr(Call& call) { return static_cast<int>(window(call).hdr.state); }
+
+// Whether a player who has not chosen gets it.
+Value hdr_at_first(Call&) { return HdrChoice::kAtFirst; }
 
 // NovaWindow_SetHdr(wanted, white): what the player has chosen. The white of ordinary programs in candelas for a square metre, or 0 for that which the
 // system has for them.
@@ -97,6 +101,7 @@ const Function window_functions[] = {
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
+    {"NovaWindow_HdrAtFirst", 0, 0, hdr_at_first},
     {"NovaWindow_SetHdr", 2, 2, set_hdr},
     {"NovaWindow_Smooth", 0, 0, smooth},
     {"NovaWindow_SetSmooth", 1, 1, set_smooth},

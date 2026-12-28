@@ -11,14 +11,14 @@ enum NovaWritten { Not, Wood, Stone, Paper }
 
 // What a page of a message stands on
 function NovaWritten_On(message, name) {
-    if (name == "Pezo's letter") return NovaWritten.Paper;
+    if (beyond_key(name) == "play.names.letter") return NovaWritten.Paper;
     var speaker = message.speaker;
     // The game sets signs and notices in the middle, and the first words of the story. "Out of Order" hangs on a machine
     if (!instance_exists(speaker)) return message.box.CenterText && !instance_exists(oIntro) ? NovaWritten.Paper : NovaWritten.Not;
     if (speaker.object_index != oSign) return NovaWritten.Not;
     // A sign that is hidden is the text of something else that stands there
     if (!speaker.Hidden) return NovaWritten.Wood;
-    return string_pos("Book of", speaker.Dialogue) > 0 || string_pos("Codex", speaker.Dialogue) > 0 ? NovaWritten.Paper : NovaWritten.Stone;
+    return string_pos("village.book.", beyond_key(speaker.Dialogue)) > 0 ? NovaWritten.Paper : NovaWritten.Stone;
 }
 
 // line: colour and opacity, parchment has none. light: how much it has of the tone of what is read and of the room, how bright it is in the

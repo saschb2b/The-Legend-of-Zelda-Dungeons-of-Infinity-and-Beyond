@@ -126,7 +126,9 @@ def random_fingers(floor, steps):
         while at < steps:
             end = at + dice.randint(4, 40)
             x, y = (dice.randint(0, 2399), dice.randint(0, 1079)) if dice.random() < 0.1 else (dice.randint(left, right), dice.randint(480, 1079))
-            found.append(f'{at}:{x}:{y}:{end}')
+            # Nobody presses BAG in the upper corner, nor its button in the other games: from cell to cell one goes another way in each view
+            if x < 2080 or y > 200:
+                found.append(f'{at}:{x}:{y}:{end}')
             at = end + dice.randint(1, 12)
     return ','.join(found)
 
@@ -148,7 +150,7 @@ def same(floors, steps=1200, qualities=(1, 2, 3)):
         return job, done.returncode, [line for line in done.stdout.splitlines() if not line.startswith('Input:')]
 
     floors, wrong = list(floors or FLOORS), []
-    jobs = [(floor, '', quality) for floor in floors for quality in (0, *qualities)]
+    jobs = [(floor, '', quality) for floor in floors for quality in dict.fromkeys((0, *qualities))]  # each in a folder of its own
     jobs += [(floor, how, quality) for how, some in ((PHONE, (1, 6)), (EVENING, (0, 6))) for floor in floors if floor in some for quality in (0, max(qualities))]
     got = {job: (code, told) for job, code, told in everywhere(play, jobs)}
     for (floor, how, quality), (code, told) in got.items():

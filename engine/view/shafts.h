@@ -11,12 +11,14 @@
 
 namespace beyond {
 
+class Water;
+
 class Shafts {
 public:
     Shafts(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms) {}
 
     void close();
-    void draw(const Frame& frame);  // over all that stands in the rooms
+    void draw(const Frame& frame, const Water& water);  // over all that stands in the rooms
 
 private:
     void begin(const Frame& frame);
@@ -25,7 +27,8 @@ private:
     Graphics& graphics_;
     const ShaderSet& shaders_;
     const RoomModels& rooms_;
-    int sides_ = 0;  // a mesh that all of them share: the upper side, the left one and the right one
+    int sides_ = 0;   // a mesh that all of them share: the upper side, the left one and the right one,
+    int around_ = 0;  // and all six for an eye that goes around the player, each to be seen from inside only
 };
 
 }  // namespace beyond

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "view/all_around.h"
 #include "view/modeller.h"
 #include "view/paint_box.h"
 #include "view/soft_noise.h"
@@ -33,7 +34,7 @@ int part_of(const Corner& corner) { return std::max(static_cast<int>(corner.v / 
 class SnowField {
 public:
     // Only of what moves with that part, 0 for what stands still
-    SnowField(std::vector<Corner>& corners, const SnowCap& cap, int part) : corners_(corners), cap_(cap), part_(part), uneven_(16, 16, 640) {}
+    SnowField(std::vector<Corner>& corners, const SnowCap& cap, int part) : corners_(corners), cap_(cap), part_(part), cell_{cap.cell, cap.cell} {}
     void make() {
         if (!make_room()) return;
         find_boxes();
@@ -74,26 +75,32 @@ private:
     void find_region(int first);
     void measure(const std::vector<int>& region);
     void smooth(const std::vector<int>& region);
-    void build(const std::vector<int>& region);
+    bool is_strip(const std::vector<int>& region) const;
+    void raise(const std::vector<int>& region);
+    std::vector<Corner> build(const std::vector<int>& region);
+    std::vector<Corner> build_larger(const std::vector<int>& region) const;
+    void cover(const std::vector<int>& region, std::vector<Node>& nodes) const;
+    double foot_at(const Vector& place, int at) const;
     int last_below(const std::vector<int>& region) const;
     void put_all();
 
-    Vector place(int at) const { return {left_ + (at % columns_ + 0.5) * cap_.cell, top_ + (at / columns_ + 0.5) * cap_.cell, cells_[static_cast<size_t>(at)].z}; }
+    Vector place(int at) const { return {left_ + (at % columns_ + 0.5) * cell_.x, top_ + (at / columns_ + 0.5) * cell_.y, cells_[static_cast<size_t>(at)].z}; }
     // The one beside it, if snow lies there as high. Its walls are steeper than any slope that holds it. Nothing lies in the cells at the edges, so there is
     // one on all sides of every cell with snow.
     int beside(int at, int right, int below) const {
         const int there = at + right + below * columns_;
         const Cell &own = cells_[static_cast<size_t>(at)], &other = cells_[static_cast<size_t>(there)];
-        const double step = (right && below ? 1.42 : 1.0) * cap_.cell * cap_.steep + 0.15;
+        const double step = (right && below ? 1.42 * cell_.x : right ? cell_.x : cell_.y) * cap_.steep + 0.15;
         return other.holds && std::fabs(other.z - own.z) <= step ? there : -1;
     }
 
     std::vector<Corner>& corners_;
     const SnowCap& cap_;
     const int part_;
-    const NoiseField uneven_;
+    Dot cell_;                        // its size
     int columns_ = 0, rows_ = 0, regions_ = 0;
     double left_ = 0, top_ = 0;
+    const SnowField* smaller_ = nullptr;  // the field that this one is made of, with fewer and larger cells
     std::vector<Rectangle> boxes_;    // around every face, seen from above
     std::vector<Cell> cells_;
     std::vector<int> nodes_;          // of the region in hand: which one lies at every corner of the cells, and -1
@@ -209,8 +216,13 @@ void SnowField::find_region(int first) {
     double most = 0;
     for (const int at : region) most = std::max(most, cells_[static_cast<size_t>(at)].edge);
     if (most < 0.8 || static_cast<double>(region.size()) * cap_.cell * cap_.cell < 5) return;  // nothing stays on an edge
+    if (is_strip(region)) return;
     if (cap_.broad > 0) smooth(region);
-    build(region);
+    raise(region);
+    std::vector<Corner> corners;
+    if (cap_.joins > 1) corners = build_larger(region);
+    if (corners.empty()) corners = build(region);
+    if (!corners.empty()) cushions_.push_back({last_below(region), std::move(corners)});
 }
 
 // How far each cell is from where the region ends
@@ -245,39 +257,117 @@ void SnowField::smooth(const std::vector<int>& region) {
     }
 }
 
-void SnowField::build(const std::vector<int>& region) {
+// Whether it is nowhere two cells wide in both directions. It would end everywhere, and be flat.
+bool SnowField::is_strip(const std::vector<int>& region) const {
+    const int own = cells_[static_cast<size_t>(region.front())].region;
+    const auto belongs = [&](int at) { return cells_[static_cast<size_t>(at)].region == own; };
+    return std::none_of(region.begin(), region.end(), [&](int at) { return belongs(at + 1) && belongs(at + columns_) && belongs(at + columns_ + 1); });
+}
+
+// As thick as it may be, in a curve that begins steep
+void SnowField::raise(const std::vector<int>& region) {
+    static const NoiseField uneven(16, 16, 640);
+    for (const int at : region) {
+        Cell& cell = cells_[static_cast<size_t>(at)];
+        const double in = std::min(cell.edge / cap_.round, 1.0), across = (at % columns_ - 1) * cap_.cell / cap_.wide + 1, down = (at / columns_ - 1) * cap_.cell / cap_.wide + 1;
+        const double hills = 1 + cap_.waves * (1.4 * uneven.at(across, down) + 0.6 * uneven.at(across * 2.3 + 5, down * 2.3 + 5) - 1);
+        cell.high = cap_.thick * hills * std::sqrt(std::max(1 - (1 - in) * (1 - in), 0.0)) * std::min(cell.much * 1.6, 1.0);
+    }
+}
+
+// The same cushion of fewer faces. Its cells fill the place that this region takes, and each is like the small one in its middle.
+std::vector<Corner> SnowField::build_larger(const std::vector<int>& region) const {
+    int west = columns_, east = 0;
+    for (const int at : region) west = std::min(west, at % columns_), east = std::max(east, at % columns_ + 1);
+    const int north = region.front() / columns_, south = region.back() / columns_ + 1, own = cells_[static_cast<size_t>(region.front())].region;
+    // Two on the end of a stake, or it would be a strip
+    const auto parts = [&](int cells) { return std::max(static_cast<int>(std::lround(cells / cap_.joins)) + 1, 2); };
+    const int across = parts(east - west), down = parts(south - north);
+    SnowField large(corners_, cap_, part_);
+    large.smaller_ = this;
+    large.cell_ = {(east - west) * cell_.x / across, (south - north) * cell_.y / down};
+    large.left_ = left_ + west * cell_.x - large.cell_.x, large.top_ = top_ + north * cell_.y - large.cell_.y;
+    large.columns_ = across + 2, large.rows_ = down + 2;
+    large.cells_.resize(static_cast<size_t>(large.columns_ * large.rows_));
+    large.nodes_.assign(static_cast<size_t>((large.columns_ + 1) * (large.rows_ + 1)), -1);
+    std::vector<int> all;
+    for (int row = 1; row <= down; row++) {
+        for (int column = 1; column <= across; column++) {
+            const int at = row * large.columns_ + column;
+            const Vector middle = large.place(at);
+            const Cell& small = cells_[static_cast<size_t>(static_cast<int>((middle.y - top_) / cell_.y) * columns_ + static_cast<int>((middle.x - left_) / cell_.x))];
+            if (small.region != own) continue;
+            large.cells_[static_cast<size_t>(at)] = small;
+            all.push_back(at);
+        }
+    }
+    return all.empty() || large.is_strip(all) ? std::vector<Corner>() : large.build(all);
+}
+
+// Faces that are larger go straight from corner to corner. Where something rises between those, like a ridge, all four are lifted until the snow is over it.
+void SnowField::cover(const std::vector<int>& region, std::vector<Node>& nodes) const {
+    constexpr double kOver = 0.4;
+    const int own = cells_[static_cast<size_t>(region.front())].region;
+    std::vector<double> more(nodes.size());
+    for (const int at : region) {
+        const int column = at % columns_, row = at / columns_;
+        size_t around[4];
+        for (int corner = 0; corner < 4; corner++) around[corner] = static_cast<size_t>(nodes_[static_cast<size_t>((row + corner / 2) * (columns_ + 1) + column + corner % 2)]);
+        const auto first = [](double from, double cell) { return std::max(static_cast<int>(std::ceil(from / cell - 0.5)), 0); };
+        const double left = left_ + column * cell_.x - smaller_->left_, top = top_ + row * cell_.y - smaller_->top_;
+        for (int down = first(top, smaller_->cell_.y); down < smaller_->rows_ && (down + 0.5) * smaller_->cell_.y < top + cell_.y; down++) {
+            for (int across = first(left, smaller_->cell_.x); across < smaller_->columns_ && (across + 0.5) * smaller_->cell_.x < left + cell_.x; across++) {
+                const Cell& below = smaller_->cells_[static_cast<size_t>(down * smaller_->columns_ + across)];
+                if (below.region != own) continue;
+                const double x = ((across + 0.5) * smaller_->cell_.x - left) / cell_.x, y = ((down + 0.5) * smaller_->cell_.y - top) / cell_.y;
+                const double there = (nodes[around[0]].at.z * (1 - x) + nodes[around[1]].at.z * x) * (1 - y) + (nodes[around[2]].at.z * (1 - x) + nodes[around[3]].at.z * x) * y;
+                for (const size_t node : around) more[node] = std::max(more[node], below.z + std::min(below.high, kOver) - there);
+            }
+        }
+    }
+    for (size_t i = 0; i < nodes.size(); i++) nodes[i].at.z += more[i];
+}
+
+// How high it is where a cushion ends: that of this cell, or of those that it is made of, the lowest beside that place
+double SnowField::foot_at(const Vector& place, int at) const {
+    const Cell& cell = cells_[static_cast<size_t>(at)];
+    if (!smaller_) return cell.z;
+    const int column = static_cast<int>(std::lround((place.x - smaller_->left_) / smaller_->cell_.x)), row = static_cast<int>(std::lround((place.y - smaller_->top_) / smaller_->cell_.y));
+    double lowest = cell.z;
+    for (int i = 0; i < 4; i++) {
+        const int across = column - i % 2, down = row - i / 2;
+        if (across < 0 || down < 0 || across >= smaller_->columns_ || down >= smaller_->rows_) continue;
+        const Cell& below = smaller_->cells_[static_cast<size_t>(down * smaller_->columns_ + across)];
+        if (below.region == cell.region) lowest = std::min(lowest, below.z);
+    }
+    return lowest;
+}
+
+// Four corners for each face of a cushion
+std::vector<Corner> SnowField::build(const std::vector<int>& region) {
     std::vector<Node> nodes;
     std::vector<int> touched;
     const auto corner_of = [&](int at, int corner) { return static_cast<size_t>((at / columns_ + corner / 2) * (columns_ + 1) + at % columns_ + corner % 2); };
     for (const int at : region) {
         const Cell& cell = cells_[static_cast<size_t>(at)];
-        // As thick as it may be, in a curve that begins steep
-        const double in = std::min(cell.edge / cap_.round, 1.0), across = (at % columns_ - 1) * cap_.cell / cap_.wide + 1, down = (at / columns_ - 1) * cap_.cell / cap_.wide + 1;
-        const double hills = 1 + cap_.waves * (1.4 * uneven_.at(across, down) + 0.6 * uneven_.at(across * 2.3 + 5, down * 2.3 + 5) - 1);
-        const double high = cap_.thick * hills * std::sqrt(std::max(1 - (1 - in) * (1 - in), 0.0)) * std::min(cell.much * 1.6, 1.0);
-        cells_[static_cast<size_t>(at)].high = high;
         for (int corner = 0; corner < 4; corner++) {
             const size_t where = corner_of(at, corner);
             if (nodes_[where] < 0) {
                 nodes_[where] = static_cast<int>(nodes.size());
                 touched.push_back(static_cast<int>(where));
-                nodes.push_back({{left_ + static_cast<double>(where % static_cast<size_t>(columns_ + 1)) * cap_.cell, top_ + static_cast<double>(where / static_cast<size_t>(columns_ + 1)) * cap_.cell, 0}, {}, 0, 0});
+                nodes.push_back({{left_ + static_cast<double>(where % static_cast<size_t>(columns_ + 1)) * cell_.x, top_ + static_cast<double>(where / static_cast<size_t>(columns_ + 1)) * cell_.y, 0}, {}, 0, 0});
             }
             Node& node = nodes[static_cast<size_t>(nodes_[where])];
-            node.at.z += cell.z + high;
+            node.at.z += cell.z + cell.high;
             node.light += cell.light;
             node.cells++;
         }
-    }
-    if (std::none_of(nodes.begin(), nodes.end(), [](const Node& node) { return node.cells == 4; })) {
-        // It ends everywhere, so it would be a flat strip.
-        for (const int where : touched) nodes_[static_cast<size_t>(where)] = -1;
-        return;
     }
     // Where it ends it touches what it lies on, and its outline has no corners.
     std::vector<Dot> sums(nodes.size(), Dot{0, 0});
     std::vector<int> counts(nodes.size());
     for (Node& node : nodes) node.at.z /= node.cells, node.light /= node.cells;
+    if (smaller_) cover(region, nodes);
     for (int pass = 0; pass < 2; pass++) {
         std::fill(sums.begin(), sums.end(), Dot{0, 0});
         std::fill(counts.begin(), counts.end(), 0);
@@ -289,8 +379,7 @@ void SnowField::build(const std::vector<int>& region) {
                 sums[from].x += nodes[to].at.x, sums[from].y += nodes[to].at.y, counts[from]++;
                 sums[to].x += nodes[from].at.x, sums[to].y += nodes[from].at.y, counts[to]++;
                 if (pass == 0) {
-                    const double foot = cells_[static_cast<size_t>(at)].z - 0.1;
-                    nodes[from].at.z = std::min(nodes[from].at.z, foot), nodes[to].at.z = std::min(nodes[to].at.z, foot);
+                    for (const size_t end : {from, to}) nodes[end].at.z = std::min(nodes[end].at.z, foot_at(nodes[end].at, at) - 0.1);
                 }
             }
         }
@@ -314,23 +403,27 @@ void SnowField::build(const std::vector<int>& region) {
     const Modeller::Paint paint = painted(PaintBox::kSnow, Matter::kSand);
     // On boards that one walks on it takes shadows as they do.
     const int face = cells_[static_cast<size_t>(region.front())].face, lies = static_cast<int>(corners_[static_cast<size_t>(face) * 4].colour >> 24) & kLies;
-    std::vector<Corner> corners;
-    for (const Node& node : nodes) {
-        const Vector facing = unit(node.facing);
+    const auto corner_at = [&](const Node& node, const Vector& facing) -> Corner {
         const double open = 0.5 + 0.5 * std::min(node.light * 1.25, 1.0), rim = node.cells < 4 ? 0.90 : 1.0;
-        corners.push_back({static_cast<float>(node.at.x), static_cast<float>(node.at.y), static_cast<float>(node.at.z), body_colour(facing.x, facing.y, 255 * open * rim, paint.matter | lies),
-                           static_cast<float>(paint.column), static_cast<float>(paint.row + Modeller::kPlain * (1 + part_))});
-    }
-    Cushion cushion{last_below(region), {}};
+        return {static_cast<float>(node.at.x), static_cast<float>(node.at.y), static_cast<float>(node.at.z), body_colour(facing.x, facing.y, 255 * open * rim, paint.matter | lies),
+                static_cast<float>(paint.column), static_cast<float>(paint.row + Modeller::kPlain * (1 + part_))};
+    };
+    std::vector<Corner> corners;
+    for (const Node& node : nodes) corners.push_back(corner_at(node, unit(node.facing)));
+    std::vector<Corner> cushion;
     for (const int at : region) {
         Node* around[4];
         corners_of(at, around);
         const Vector way = unit(way_of(*around[0], *around[1], *around[2], *around[3]));
-        if (dot(way, kViewer) + 0.38 * std::fabs(way.x) < 0.02) continue;
-        for (const Node* const node : around) cushion.corners.push_back(corners[static_cast<size_t>(node - nodes.data())]);
+        if (dot(way, kViewer) + 0.38 * std::fabs(way.x) < 0.02 && !AllAround::is_on()) continue;
+        for (const Node* const node : around) {
+            // In a narrow ditch the steep wall says how its edge is lit. A face that falls to the other side would have the light of its own back there.
+            const bool falls_against = AllAround::is_on() && way.x * node->facing.x + way.y * node->facing.y < 0;
+            cushion.push_back(falls_against ? corner_at(*node, way) : corners[static_cast<size_t>(node - nodes.data())]);
+        }
     }
     for (const int where : touched) nodes_[static_cast<size_t>(where)] = -1;
-    cushions_.push_back(std::move(cushion));
+    return cushion;
 }
 
 // The last face that lies below it. Small ones may lie between the cells, like a line that is carved into it.

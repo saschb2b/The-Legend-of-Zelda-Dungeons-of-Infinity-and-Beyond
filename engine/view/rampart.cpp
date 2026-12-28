@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/atlas.h"
 #include "view/cells.h"
 #include "view/chance.h"
@@ -137,7 +138,7 @@ std::vector<Rampart::Strip> Rampart::strips_of(int courses) {
     const auto high = [&](int row) { return height_of(courses) - (row - Stones::kDeep) * kPropRise; };
     const auto rib = [&](double out, int row, double light) { return Rib{out, high(row), row, light}; };
     const Rib edge{0, Stones::kPlinth * kPropRise, plinth, 0.95}, foot{0, 0, plinth + Stones::kPlinth, 0.5};
-    return {
+    std::vector<Strip> strips = {
         {rib(kFace, kFaceTop, 0.45), rib(kFace, kFaceTop + 5, 0.95), 0},
         {rib(kFace, kFaceTop + 5, 0.95), rib(kFace, slope, 0.85), 0},
         {rib(kFace, slope, 0.75), edge, 0.6},
@@ -145,6 +146,9 @@ std::vector<Rampart::Strip> Rampart::strips_of(int courses) {
         {rib(kEdge, Stones::kDeep, 1), rib(kEdge, kFaceTop, 0.9), 0},
         {{kEdge - Stones::kDeep, high(Stones::kDeep), 0, 1}, rib(kEdge, Stones::kDeep, 1), 1},
     };
+    // Who stands close before it looks up below the coping. Else the sky would be there, in a line.
+    if (AllAround::is_on()) strips.insert(strips.begin() + 4, {rib(kEdge, kFaceTop, 0.45), rib(kFace, kFaceTop, 0.35), 0});
+    return strips;
 }
 
 // --- Faces -----------------------------------------------------------------------------------------------------------
@@ -193,8 +197,10 @@ void Rampart::add_strips(const Area& part, const std::vector<Strip>& strips, int
     }
 }
 
-// Whether a side is turned to the eye, which looks down from the south above the middle of the room. A low camera is further away.
+// Whether a side is turned to the eye, which looks down from the south above the middle of the room. A low camera is further away, and one that goes around
+// the player comes to all of them.
 bool Rampart::is_seen(double x, double across, double down, double up) const {
+    if (AllAround::is_on()) return true;
     constexpr double kAside = 0.0032, kFar = 0.0006, kSouth = 0.67;
     const double aside = across * (eye_ - x);
     return aside * kAside + down * kSouth + up > 0.02 || (builder_.is_low() && aside * kFar + down + up > 0.02);
@@ -216,6 +222,7 @@ void Rampart::add_dark(double x0, double x1, double y, double low, double high, 
 // Where something is that stands out so far. At a corner both walls meet there.
 double Rampart::along(const Run& run, double at, double out) {
     if (at <= run.first) return run.first * kTile + (run.open_first ? -kPast : run.closed_first ? out : -out);
+    if (run.into_tower) return std::min(at, run.end - kTowerIn / kTile) * kTile;
     if (at >= run.end) return run.end * kTile + (run.open_end ? kPast : run.closed_end ? -out : out);
     return at * kTile;
 }
@@ -239,17 +246,29 @@ void Rampart::add_wall(const Run& run, bool east) {
 // Where the guards walk.
 void Rampart::add_way() {
     const double z = height_of(Stones::kWall), again = Stones::kWalk.width;
+    // An eye behind the player sees from below what stands out over the coping: the edge of the way, and its square corner beside a round tower.
+    constexpr double kUnderCoping = 1;
+    const bool is_around = AllAround::is_on();
+    const auto up_to_tower = [&](int row, int first, double right) {
+        for (const Run& run : souths_) {
+            const int before = run.line - row;
+            if (run.into_tower && first < run.end && (before == 1 || before == 2)) right = std::min(right, (run.end - 3.0 + before) * kTile);
+        }
+        return right;
+    };
     for (int row = 0; row < props_.height; row++) {
         for (int column = 0; column < props_.width; column++) {
             if (!is_wall(column, row)) continue;
             const int first = column;
-            while (is_wall(column + 1, row) && (column + 1) % 2) column++;
-            const double left = first ? first * kTile : -kPast, right = (column + 1) * kTile + (column + 1 < props_.width ? 0 : kPast);
+            while (!is_around && is_wall(column + 1, row) && (column + 1) % 2) column++;
+            const double beside = !is_around || is_wall(column + 1, row) ? 0 : kUnderCoping, below = !is_around || is_wall(column, row + 1) ? 0 : kUnderCoping, deep = kTile - below;
+            const double inner = !is_around || beside > 0 || below > 0 || is_wall(column + 1, row + 1) ? 0 : -kEdge;  // where the copings of two walls meet
+            const double left = first ? first * kTile : -kPast, right = up_to_tower(row, first, (column + 1) * kTile + (column + 1 < props_.width ? -beside : kPast));
             const double y = props_.y + row * kTile, v = std::fmod(row * kTile, Stones::kWalk.height);
             for (double from = left; from < right; from += kPiece) {
                 const double wide = std::min(kPiece, right - from), x = props_.x + from, u = std::fmod(from + again, again);
-                add(Stones::kWalk, {{x, y, z, u, v, 1}, {x + wide, y, z, u + wide, v, 1}, {x, y + kTile, z, u, v + kTile, 1},
-                                    {x + wide, y + kTile, z, u + wide, v + kTile, 1}}, 0, 0, 1);
+                add(Stones::kWalk, {{x, y, z, u, v, 1}, {x + wide, y, z, u + wide, v, 1}, {x, y + deep, z, u, v + deep, 1},
+                                    {x + wide - inner, y + deep - inner, z, u + wide - inner, v + deep - inner, 1}}, 0, 0, 1);
             }
         }
     }
@@ -257,7 +276,7 @@ void Rampart::add_way() {
 
 // Every sixth merlon has one below it. They end at the coping with a slope.
 void Rampart::add_buttresses(const Run& run) {
-    constexpr double kOut = 1.2, kHalf = Stones::kButtress.width / 2.0;
+    constexpr double kOut = 1.2, kHalf = Stones::kButtress.width / 2.0, kOfTower = 24;  // so much of the wall's end is in the tower
     const int rows = Stones::kButtress.height, cap = Stones::kButtressCap;
     const std::vector<Strip> strips = {
         {{kFace, rows * kPropRise, 0, 1}, {kOut, (rows - cap) * kPropRise, cap, 1}, 0.6},
@@ -265,7 +284,7 @@ void Rampart::add_buttresses(const Run& run) {
     };
     for (int number = -1; number * kBetween < props_.width * kTile; number++) {
         const double middle = kFirst + number * kBetween;
-        if (number % kButtressEvery != kButtressEvery - 1 || middle - kHalf < run.first * kTile + 2 || middle + kHalf > run.end * kTile - 2) continue;
+        if (number % kButtressEvery != kButtressEvery - 1 || middle - kHalf < run.first * kTile + 2 || middle + kHalf > run.end * kTile - (run.into_tower ? kOfTower : 2)) continue;
         add_dark(props_.x + middle - kHalf - 5, props_.x + middle + kHalf + 5, props_.y + run.line * kTile, -8, (rows + 4) * kPropRise, 0.45);
         add_strips(Stones::kButtress, strips, 1, [&](int i, double out) {
             return Place{props_.x + middle + (i * 2 - 1) * kHalf, props_.y + run.line * kTile + out, 0, 1, i * kHalf * 2};
@@ -347,25 +366,46 @@ void Rampart::add_breach(const Run& run) {
     is_breach_ = false;
 }
 
+// Where ivy may hang: not on the tower, and not close to the cracked place. Whoever looks for that has to see it as well as before, and torches burn there.
+void Rampart::note_copings(const Run& run) {
+    constexpr double kAway = 18, kBesideTower = kTowerIn + kTowerWide + 1;
+    if (is_annex_) return;
+    const double left = run.open_first ? -kPast : run.first * kTile + 2, right = run.open_end ? props_.width * kTile + kPast : run.end * kTile - (run.closed_end ? 2 : kBesideTower);
+    const double crack = Stones::kBreachFrom - kPast, y = props_.y + run.line * kTile + kEdge, z = height_of(Stones::kWall);
+    const bool is_cracked = crack >= run.first * kTile && crack + Stones::kBreach.width <= run.end * kTile;
+    const auto note = [&](double from, double to) {
+        if (to > from) props_.copings.push_back({props_.x + from, props_.x + to, y, z});
+    };
+    note(left, is_cracked ? crack - kAway : right);
+    if (is_cracked) note(crack + Stones::kBreach.width + kAway, right);
+}
+
 // --- The tower -------------------------------------------------------------------------------------------------------
 
 void Rampart::add_tower(double x, double y) {
     constexpr int kPieces = 16, kMerlons = 8;
     constexpr double kAround = 100, kWideMerlon = 8.4, kDeep = 4.6;  // degrees to both sides of the south that can be seen
     const std::vector<Strip> strips = strips_of(Stones::kTall);
+    // An eye behind him sees it from its other sides, too. There its picture goes back.
+    const bool is_round = AllAround::is_on();
+    const int pieces = is_round ? 2 * kPieces : kPieces;
+    const auto part_of = [&](double turn) {
+        const double part = turn / kPi + 0.5;
+        return !is_round ? part : part < 0 ? -part : part > 1 ? 2 - part : part;
+    };
     const auto around = [&](double turn, double out, double column) {
         const double across = std::sin(turn), down = std::cos(turn), far = kTowerWide + out;
         return Place{x + across * far, y + down * far, across, down, column};
     };
     const double half = Stones::kTower.width;
     add_dark(x - kTowerWide - 7, x, y + kTowerIn, -10, height_of(Stones::kWall) + 6, 0.55);
-    add_strips(Stones::kTower, {strips.begin(), strips.end() - 1}, kPieces, [&](int i, double out) {
-        const double turn = (2.0 * i / kPieces - 1) * kAround * kPi / 180;
-        return around(turn, out, (turn / kPi + 0.5) * half);
+    add_strips(Stones::kTower, {strips.begin(), strips.end() - 1}, pieces, [&](int i, double out) {
+        const double turn = (2.0 * i / pieces - 1) * (is_round ? 180 : kAround) * kPi / 180;
+        return around(turn, out, part_of(turn) * half);
     });
-    const double z = height_of(Stones::kTall), wide = Stones::kFloor.width / 2.0 - 5;
-    add(Stones::kFloor, {{x - wide, y - wide, z, 5, 5, 0.9}, {x + wide, y - wide, z, 5 + 2 * wide, 5, 0.9}, {x - wide, y + wide, z, 5, 5 + 2 * wide, 0.8},
-                         {x + wide, y + wide, z, 5 + 2 * wide, 5 + 2 * wide, 0.8}}, 0, 0, 1);
+    // Its corners would stand out over the round coping for an eye below that.
+    const double z = height_of(Stones::kTall), wide = is_round ? 12 : Stones::kFloor.width / 2.0 - 5, first = Stones::kFloor.width / 2.0 - wide, last = first + 2 * wide;
+    add(Stones::kFloor, {{x - wide, y - wide, z, first, first, 0.9}, {x + wide, y - wide, z, last, first, 0.9}, {x - wide, y + wide, z, first, last, 0.8}, {x + wide, y + wide, z, last, last, 0.8}}, 0, 0, 1);
     for (const double from : {0.0, kPi}) {
         add_strips(Stones::kTower, {strips.end() - 1, strips.end()}, kPieces / 2, [&](int i, double out) {
             return around(from + 2 * kPi * i / kPieces, out, half * 2 * i / kPieces);
@@ -440,7 +480,7 @@ std::vector<Drip> smoothed(const RampartStones::Thread& thread, int number) {
 void Rampart::add_threads(const Run& run) {
     constexpr int kEach = 96;
     const std::vector<Strip> strips = strips_of(Stones::kWall);
-    const double first = run.open_first ? -kPast : run.first * kTile + 6, end = run.open_end ? props_.width * kTile + kPast : run.end * kTile - 6;
+    const double first = run.open_first ? -kPast : run.first * kTile + 6, end = run.open_end ? props_.width * kTile + kPast : run.end * kTile - (run.into_tower ? kTowerIn : 6);
     const double line = run.line * kTile;
     const Area nowhere{-Atlas::kRampart, -Atlas::kRoofsTop, 0, 0};
     // Where a row of the picture is on the wall
@@ -492,6 +532,13 @@ void Rampart::add_foot(double x, double y, double wide, double deep, int dark, b
 // From the back to the front. What is further south comes later, and the tower stands before both of its walls.
 void Rampart::build() {
     foot_ = row_;
+    const auto has_tower = [&](const Run& run) { return has_tower_ && !run.open_end && !run.closed_end; };
+    for (Run& run : souths_) {
+        run.into_tower = AllAround::is_on() && has_tower(run);
+        for (Run& side : easts_) side.into_tower = side.into_tower || (run.into_tower && side.end == run.line && side.line == run.end);
+    }
+    if (AllAround::is_on()) note_walls();
+    builder_.stay(true);
     add_way();
     for (const Run& run : souths_) {
         foot_ = run.line;
@@ -506,7 +553,20 @@ void Rampart::build() {
         add_merlons(run);
         add_shade(run, false);
         add_breach(run);
-        if (has_tower_ && !run.open_end && !run.closed_end) add_tower(props_.x + run.end * kTile - kTowerIn, props_.y + run.line * kTile - kTowerIn);
+        note_copings(run);
+        if (has_tower(run)) add_tower(props_.x + run.end * kTile - kTowerIn, props_.y + run.line * kTile - kTowerIn);
+    }
+    builder_.stay(false);
+}
+
+// For the eye behind the player, which comes nearer or climbs before it looks into a wall. It follows him to the hole in there.
+void Rampart::note_walls() {
+    constexpr double kMiddle = Stones::kBreachFrom - kPast + Stones::kBreach.width / 2.0;
+    if (is_annex_) return;
+    props_.walled.assign(solid_.size(), Props::kNoWall);
+    for (size_t at = 0; at < solid_.size(); at++) {
+        const double column = static_cast<double>(at % static_cast<size_t>(props_.width)) * kTile;
+        if (solid_[at]) props_.walled[at] = column < kMiddle + Stones::kHoleHalf && column + kTile > kMiddle - Stones::kHoleHalf ? Props::kMayOpen : Props::kWalled;
     }
 }
 

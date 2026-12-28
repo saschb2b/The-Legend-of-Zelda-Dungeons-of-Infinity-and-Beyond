@@ -31,7 +31,7 @@ if(global.MosaicDo && !NovaHD_On()){
 
 			var _image_index = floor(image_index);
 
-			var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
+			var _TunicIndex = NovaPartyLook_Column();
 			if(other.Mosaic_Type == MosaicType.Shock && ShockDrawSword){ //Sword Shock
 				var SwordSprite = asset_get_index("sSword" + string(global.Inventory.ItemData[ItemClass.Sword].Index) + "_Shock");
 				//sword (draw sword before drawing link only for UP
@@ -65,7 +65,7 @@ if(global.MosaicDo && !NovaHD_On()){
 				}
 			}
 
-			if(ItemHolding != noone){
+			if(ItemHolding != noone && ItemHolding.object_index != oLink){
 				var _PosX = ((ItemHolding.x - oCamera.X) * 4);
 				var _PosY = ((ItemHolding.y - oCamera.Y) * 4);
 				draw_sprite_ext(ItemHolding.sprite_index, ItemHolding.Index, _PosX, _PosY, 4, 4, 0, c_white, 1);

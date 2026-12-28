@@ -79,6 +79,7 @@ constexpr const char* kAirMain = R"(
 uniform sampler2D Soft;
 uniform vec4 HaloAt[8];     // the place in the picture, 1 / its size and its strength
 uniform vec4 LampColour[8];
+uniform vec4 Pillars[2];    // the columns that stand before a hall: their left and their right edge in the first row of the picture, and both in its last one
 uniform vec4 Beams;         // colour and strength
 uniform vec4 Drift;         // the corner of the picture in the room, in pictures, the time, and how strong the glow is
 uniform float Aspect;       // how much wider than high the picture is
@@ -86,14 +87,31 @@ uniform float Aspect;       // how much wider than high the picture is
 uniform sampler2D Noise;
 uniform float Mist;
 #endif
+#ifdef AROUND
+uniform sampler2D Depths;   // of the scene. There the alpha of a lamp's colour is the depth of the lamp.
+// How much of it the eye sees past all that stands before it
+float seen(vec2 at, float depth) {
+    vec2 wide = vec2(0.008 / Aspect, 0.008);
+    float sum = step(depth, texture2D(Depths, at).r) + step(depth, texture2D(Depths, at + wide).r) + step(depth, texture2D(Depths, at - wide).r);
+    return (sum + step(depth, texture2D(Depths, at + vec2(wide.x, -wide.y)).r) + step(depth, texture2D(Depths, at + vec2(-wide.x, wide.y)).r)) * 0.2;
+}
+#endif
 float wave(float at) { return 0.5 + 0.5 * sin(at); }
 void main() {
-    vec3 glow = spread().rgb * Drift.w;
+    vec3 around = vec3(0.0);
     for (int i = 0; i < 8; i++) {
         if (LampColour[i].a <= 0.0) continue;
         float near = max(1.0 - length((place - HaloAt[i].xy) * vec2(Aspect, 1.0)) * HaloAt[i].z, 0.0);
-        glow += LampColour[i].rgb * (near * near * near * HaloAt[i].w);
+#ifdef AROUND
+        if (near > 0.0) near *= sqrt(seen(HaloAt[i].xy, LampColour[i].a));
+#endif
+        around += LampColour[i].rgb * (near * near * near * HaloAt[i].w);
     }
+    for (int i = 0; i < 2; i++) {
+        vec2 edges = mix(Pillars[i].xy, Pillars[i].zw, place.y), inside = clamp(vec2(place.x - edges.x, edges.y - place.x) * 110.0 + 0.5, 0.0, 1.0);
+        around *= 1.0 - inside.x * inside.y;
+    }
+    vec3 glow = spread().rgb * Drift.w + around;
     vec3 missing = exp(-glow), behind = texture2D(Soft, place).rgb;
     float bright = max(behind.r, max(behind.g, behind.b));
     if (Beams.a > 0.0) {
@@ -201,6 +219,13 @@ uniform float Most;                // so far above white anything is
 #ifdef STAGED
 uniform sampler2D Softer;
 #endif
+#ifdef AROUND
+uniform sampler2D Depths;          // of the scene
+uniform vec2 ByDepth;              // TiltedCamera::Depths
+uniform vec4 Range;                // how far away it begins to get soft, and 1 / the way until all of that is there. The same for the air
+uniform vec4 Strikes[3];           // strikes.h: a place on the edge of the picture, how much shadow and how much light comes from there,
+uniform float Struck;              // and how much wider than high the picture is, or 0 if there is none of that
+#endif
 void main() {
     vec2 at = place;
 #ifdef STAGED
@@ -216,12 +241,19 @@ void main() {
 #ifdef SMALL
     float blur = slow.z;
 #else
+#ifdef AROUND
+    float depth = texture2D(Depths, at).r, there = ByDepth.x / (depth + ByDepth.y), is_land = 1.0 - step(0.99999, depth);  // or the sky
+    float blur = clamp((there - Range.x) * Range.y, 0.0, 1.0) * Focus.w * is_land, airy = (1.0 - exp(min(Range.z - there, 0.0) * Range.w)) * Haze.a * is_land;
+#else
     float blur = blurred(scene.a);
+#endif
 #ifdef STAGED
+#ifndef AROUND
     // What is held up has the last row for itself. It is sharp, and what shines around it does not lie before its colours.
     float held = step(0.998, scene.a);
     blur *= 1.0 - held;
     bare = 1.0 - 0.85 * held;
+#endif
 #endif
 #endif
 #ifdef STAGED
@@ -242,9 +274,12 @@ void main() {
 #endif
     // The cold air of an area does not lie before the warm one around a flame.
     float cold = 1.0 - min(2.4 * max(air.r - air.b, 0.0), 0.85);
-    colour = mix(colour, Haze.rgb, slow.x * bare * cold);
+#ifndef AROUND
+    float airy = slow.x;
+#endif
+    colour = mix(colour, Haze.rgb, airy * bare * cold);
 #ifdef HDR
-    light *= 1.0 - slow.x * bare * cold;
+    light *= 1.0 - airy * bare * cold;
 #endif
 #ifdef FAR
     // What is blurred has that light already (kReadScene).
@@ -280,6 +315,15 @@ void main() {
 #endif
 #ifdef STAGED
     colour = staged(colour);
+#endif
+#ifdef AROUND
+    if (Struck > 0.0) {
+        for (int i = 0; i < 3; i++) {
+            vec2 off = (place - Strikes[i].xy) * vec2(Struck, 1.0);
+            float near = exp(-dot(off, off) * 15.0);
+            colour = colour * mix(vec3(1.0), vec3(0.16, 0.18, 0.28), near * Strikes[i].z) + vec3(1.0, 0.50, 0.18) * (near * Strikes[i].w);
+        }
+    }
 #endif
 #ifndef SMALL
     // A little noise against rings on plain floors. With gl_FragCoord itself many chips would count in 16 bits, too coarse for it.

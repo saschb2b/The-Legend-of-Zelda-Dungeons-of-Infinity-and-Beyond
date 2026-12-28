@@ -17,6 +17,7 @@ const Hall& hall_of_the_castle();
 struct CastleBay : UpperStorey::Bay {
     bool cloth = false;  // a narrow one hangs there,
     bool great = false;  // or it is a wide one, with nothing but a great cloth
+    double above_gate = 0;  // the lowest hem that clears the beam, measured from the ledge
     bool has_window() const { return over == UpperStorey::Mark::kWindow; }
 };
 std::vector<CastleBay> lay_castle_bays(const StoreySite& site, const UpperStorey::Run& run);

@@ -1,0 +1,46 @@
+# Two players behind two networks: the AppImage of a run of Checks plays on a machine of GitHub's with one that has invited it from somewhere else, through
+# Epic, until both are on the second floor (docs/TESTING.md). It is started by hand with the code that the other one shows. What it saw is left as guest.txt.
+name: Two homes
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The run of Checks whose AppImage plays, its number is in the address
+        required: true
+      code:
+        description: The code of the invitation, four numbers such as 0-5-11-3
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux
+          path: dist
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Get what draws, and the original
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libgles2 libgl1-mesa-dri
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+      - name: Join and play
+        run: |
+          code=$(jq -r .inputs.code "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$code" # everybody can read this log, and the first one with the code comes in
+          sh tests/platforms/far/guest.sh dist/*.AppImage "$code" > guest.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: guest
+          path: guest.txt
+          retention-days: 1

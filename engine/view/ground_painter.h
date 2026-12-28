@@ -18,6 +18,7 @@
 #include "view/ground.h"
 #include "view/ground_edges.h"
 #include "view/ground_fields.h"
+#include "view/ground_leaves.h"
 #include "view/ground_litter.h"
 #include "view/ground_looks.h"
 #include "view/ground_remains.h"
@@ -62,7 +63,10 @@ public:
     Lines fresh() const { return fresh_; }     // what the last step has finished
     Lines finished(int top, int bottom) const;  // these rows of pixels, and all around them that are finished, too. None if one of them is not
     const GroundPlan& ground() const { return ground_; }
-    void let_in(std::vector<GroundPlan::Drip> drips) { ground_.drips = std::move(drips); }  // before it paints
+    void let_in(std::vector<GroundPlan::Drip> drips) { ground_.drips = std::move(drips); }  // before it paints,
+    void mark(std::vector<GroundTrace> traces) { ground_.traces = std::move(traces); }      // likewise
+    std::vector<uint8_t> dust() const;  // that lies on every tile, 255 for as much as there can be, once it paints. Empty: there is none
+    GroundStyle::Dust dusty() const;    // and what it is like
     bool has_form() const { return fields_.has_form(); }       // whether its broad heights are known. That is long before it paints
     const GroundForm& form() const { return fields_.form(); }
 
@@ -70,14 +74,14 @@ public:
     const Pixels& picture() const { return picture_; }
     Pixels take_picture() { return std::move(picture_); }
     // Red is how much a texel shines, green whether it is metal, blue how high it is, and alpha how much brighter than its pixel. With `is_lit`
-    // only the last one says something. Shine and metal begin above the middle. Below it green is light of its own, and red says how deep a
-    // foot sinks in there, or that a floor moves and where to.
+    // only the last one says something. Shine and metal begin above the middle. Right below that, down to the middle, green says that this is a ridge of rock.
+    // Further down it is light of its own, and red says how deep a foot sinks in there, or that a floor moves and where to.
     const GroundSkin& skin() const { return skin_; }
     GroundSkin take_skin() { return std::move(skin_); }
 
 private:
     static constexpr int kRing = 16;           // so many lines are kept until their neighbours are known, too
-    static constexpr int kPrepared = 8;        // when all of prepare() is done
+    static constexpr int kPrepared = 9;        // when all of prepare() is done
 
     bool prepare();
     void find_seen();
@@ -100,6 +104,7 @@ private:
     const Grit& grit_;
     const int fine_, texels_;                  // so many of them lie side by side in a pixel, and in a row
     const bool is_lit_;
+    bool has_highs_ = false;                   // whether light from the upper left falls on what stands out
     std::unique_ptr<ArcadeCarpet> carpet_;     // if it is the hall of the arcade
     bool has_belts_ = false;                   // floors that move
     std::vector<uint8_t> shown_;               // of every pixel: what ground is painted there. Nothing where nobody sees it
@@ -112,7 +117,8 @@ private:
     std::unique_ptr<SlabLayer> layer_;
     std::unique_ptr<GroundEdges> edges_;       // of the stones
     std::vector<GroundPiece> pieces_;          // that lie on them
-    std::unique_ptr<GroundSnow> snow_;         // and in winter over all of that
+    std::unique_ptr<GroundLeaves> leaves_;     // and over all of that in autumn and in spring,
+    std::unique_ptr<GroundSnow> snow_;         // and in winter
 
     std::vector<Lines> parts_;                 // that are not finished, one after the other
     int first_ = 0, next_ = 0, last_ = 0;      // where the one in hand began, its next line to paint, and where that ends
@@ -124,7 +130,7 @@ private:
     std::vector<Touched> touched_;             // of every texel in one row: which piece lies there or beside it. Empty: there are none
     // Of the lines that are kept:
     std::vector<uint16_t> bright_;             // of every texel,
-    std::vector<float> highs_;                 // and how high it is, for the light on it
+    std::vector<float> highs_;                 // and how high it is, for that light
     std::vector<float> sums_;                  // red, green and blue of every pixel
     std::vector<float> lines_[3];              // how bright each pixel is, of the line before the one in hand, of that one and of the next
     uint16_t levels_[256] = {};                // a texel of the lighter qualities for each brightness (skin_texture.h)

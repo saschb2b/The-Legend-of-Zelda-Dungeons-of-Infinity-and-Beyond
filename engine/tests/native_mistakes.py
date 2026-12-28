@@ -15,6 +15,7 @@ sys.path.append(str(Path(__file__).absolute().parents[1] / 'tools'))
 import compile as compiler  # noqa: E402
 import output
 from names import THINGS, Names
+from words import Words
 
 SCRIPTS = {
     'scripts/Calls.gml': '''
@@ -64,6 +65,19 @@ SCRIPTS = {
             instance_create_layer(0, 0, "Things", oLamp, what);  //! write a struct in curly braces: the compiler has to see which variables the new instance gets
             try { Next_Place(); } finally { global.place = 0; }  //! `finally` cannot be compiled
         }''',
+    'scripts/Words.gml': '''
+        function Say_Things(won, key) {
+            show_debug_message(Say("shop.price", {count: 3}) + Say(won ? "arcade.won" : "arcade.lost"));
+            for (var i = 0; i < array_length(SayAll("village.gambler")); i++) show_debug_message(Say("shop.price", {count: i}));
+            Say("shop.prize");                             //! game/text/en has no text shop.prize
+            show_debug_message(Say(["arcade.won", "arcade.lost"][won]));
+            Say(["arcade.won", "arcade.draw"][won]);       //! game/text/en has no text arcade.draw
+            Say(key);                                      //! Say needs the key of a text between two ", so that everybody can find who says it
+            Say("shop.price");                             //! the text needs a value for {count}
+            Say("arcade.won", {count: 3});                 //! the text has no {count}
+            Say("shop.price", key);                        //! write the values of a text in curly braces, {count: 3}
+            SayAll("village.smith");                       //! SayAll needs what stands before the numbers in "village.gambler.1", "village.gambler.2", and game/text/en has no such texts
+        }''',
     'scripts/__input_config_verbs.gml': '''
         function __input_config_verbs() { return verbs; }  //! nothing ever sets verbs''',
     'scripts/No_End.gml': '''
@@ -107,7 +121,8 @@ def main():
             (folder / path).write_text(text, encoding='utf-8')
         found = []
         report = lambda place, why: found.append(f'{place}: {why}')
-        program = compiler.analyse(folder, Names(known, None, compiler.LIBRARIES), report)
+        words = {'texts': {'shop.price': ['count'], 'arcade.won': [], 'arcade.lost': [], 'village.gambler.1': [], 'village.gambler.2': []}, 'values': ['count']}
+        program = compiler.analyse(folder, Names(known, None, compiler.LIBRARIES), report, Words(words))
         output.write_all(program, folder / 'out', report)
     wanted = set(expected())
     for message in sorted(wanted - set(found)):

@@ -34,6 +34,7 @@ uniform vec4 Hero;         // where he stands, and how tall he is
 uniform vec4 Below;        // the light in the depth, and how far down nothing else is to be seen
 uniform vec3 StoneAbove, StoneBelow;  // the hue of the walls on the floor he leaves, and on the next one
 uniform sampler2D Noise;
+uniform vec4 LastStair;   // the eye and the way walked, or -1 on the other stairs
 const float kRise = 6.0, kAround = 36.0, kTurn = 0.17453293, kThick = 11.0, kWide = 58.0, kHole = 54.0;
 float chance(vec2 of) { return fract(sin(dot(of, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -132,6 +133,23 @@ void main() {
     // The deeper, the more of the light in the air one sees instead.
     float deep = clamp((Hero.z - at.z) / Below.w, 0.0, 1.0);
     seen = mix(seen, Below.rgb, 1.0 - exp(-deep * 2.6));
+    // At the last turn the well opens. Stars seen through it are fixed to the sky, not to the passing stones.
+    if (LastStair.w >= 0.0) {
+        float wind = LastStair.w;
+        vec3 ray = normalize(at-LastStair.xyz);
+        vec2 sky = ray.xy/(1.0-ray.z);
+        float mist = texture2D(Noise,sky*1.6-vec2(wind*0.0007,0.0)).r;
+        float veil = texture2D(Noise,sky*vec2(1.7,4.7)-vec2(wind*0.0023,wind*0.0003)).g;
+        float near = smoothstep(0.49,0.86,veil*0.54+mist*0.27+0.19*texture2D(Noise,sky*8.6+veil*0.025).r);
+        vec3 night = vec3(0.025,0.055,0.145)+vec3(0.19,0.34,0.50)*mist*mist;
+        night += night_stars(sky*1.53,wind)*1.25;
+        float end = on.z<0.5 ? 13.0+13.0*floor(1.0+0.42*on.x+0.9*chance(vec2(floor(on.x),3.0))) : -166.0;
+        float air = 1.0-smoothstep(end-7.0,end,at.z);
+        float below = smoothstep(0.0,65.0,-at.z+32.0);
+        seen = mix(seen,seen*vec3(0.57,0.82,1.16)+vec3(0.052,0.12,0.21)*(0.55+0.45*normal.z),below);
+        seen = mix(seen,night,air);
+        seen += vec3(0.17,0.25,0.34)*near*(0.25+0.75*below);
+    }
     // At both sides it is dark. On a wide screen the picture ends there.
     seen *= 1.0 - 0.95 * smoothstep(62.0, 112.0, abs(at.x - Side * 4.0));
     gl_FragColor = vec4(shoulder(seen) * 0.8, 0.5 + 0.49 * smoothstep(0.08, 0.5, deep));

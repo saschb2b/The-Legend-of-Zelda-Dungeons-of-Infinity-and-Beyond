@@ -29,7 +29,7 @@ PARAGRAPH = 60
 POINTS = 6
 # What a player sees. The rest needs no picture
 SEEN = ('engine/view/*', 'engine/draw/*', 'game/shaders/*', 'game/objects/*', 'game/scripts/Nova*', 'game/pictures/*', 'game/buttons/*', 'game/touch/*', 'web/*')
-TEXTS = ('*.md', 'docs/*', 'LICENSE', '.github/ISSUE_TEMPLATE/*')  # who only corrects these needs no proof
+TEXTS = ('*.md', 'docs/*', 'game/text/*', 'LICENSE', '.github/ISSUE_TEMPLATE/*')  # who only corrects or translates these needs no proof
 RULES = ('engine/tests/rules/*',)  # every number of the game stands there
 
 # The + behind a number takes nothing back: that keeps long rows of the same signs from taking minutes

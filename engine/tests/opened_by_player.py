@@ -44,7 +44,7 @@ class Player:
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
 
     def lies_in(self, folder, given=True):
-        """The folder of the app. If it is not given, the program has to find it by itself."""
+        """The folder of the app. If it is not given, the program has to find it by itself, and hears that this is meant."""
         self.folder, self.given = folder, given
         self.port, self.log, self.log_before = (folder / name for name in ('zeldadoi.port', 'log.txt', 'log-before.txt'))
 
@@ -52,6 +52,8 @@ class Player:
         """Gives what the program said. Its steps take a sixtieth of a second each, the first ones belong to the first page. A press is a
         button and the step at which it goes down. It is not alone if another program begins when it ends, which has a log.txt, too."""
         by = self.by
+        if not self.given:
+            self.settings['BEYOND_AS_PLAYER'] = '1'
         if by:  # the environment of this computer does not reach another one
             by = [*by[:-1], 'env', *(f'{name}={value}' for name, value in self.settings.items() if os.environ.get(name) != value), by[-1]]
         command = [*by, str(self.program), *(['--data', str(self.folder)] if self.given else []), '--from', address, '--hidden', '--every-picture',
@@ -103,6 +105,27 @@ def goes_on_from_page(what, shots, steps):
     dark = [step for step, light in enumerate(behind) if light < 0.1 * behind[0]]
     check(dark and dark[-1] - dark[0] == len(dark) - 1, f'{what}: behind the name it is dark in these pictures: {dark[:3]} to {dark[-3:]}')
     check(dark and max(behind[dark[-1]:]) > 0.5 * behind[0], f'{what}: the light did not come up again')
+
+
+def leaves_the_player_alone(one, home):
+    """A test that does not say where it may write ends at once (Options::lacks_folder). The folder of whoever plays on this computer stays as it is."""
+    what, folder = 'a test without a folder', home / 'dungeons-of-infinity-and-beyond'
+    (folder / 'savedata').mkdir(parents=True)
+    for name in ('zeldadoi.port', 'log.txt', 'log-before.txt', 'savedata/options.ini'):
+        (folder / name).write_text(f'This {name} belongs to whoever plays here.\n')
+
+    def there():
+        return {str(file): (file.stat().st_mtime_ns, file.read_bytes() if file.is_file() else None) for file in (home, *home.rglob('*'))}
+    before = there()
+    settings = dict(one.settings, HOME=str(home), XDG_DATA_HOME=str(home))
+    settings.pop('BEYOND_AS_PLAYER', None)
+    starts = {'--hidden': ['--hidden'], '--steps': ['--mute', '--steps', '5'], '--fast': ['--fast', '--hidden', '--saves', str(home / 'saves')],
+              '--screen': ['--install', str(folder / 'zeldadoi.port'), '--screen', '640x480']}
+    for named, words in starts.items():
+        run = subprocess.run([str(one.program), *words], env=settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        check(run.returncode == 5 and run.stdout.startswith(f'beyond: {named} is for tests') and run.stdout.count('\n') == 1,
+              f'{what}, with {named}: it ended with {run.returncode}. It said:\n{run.stdout}')
+    check(there() == before, f'{what}: something is different in the folder of whoever plays here')
 
 
 def goes_on_from_beta(one, home):
@@ -270,6 +293,7 @@ def main():
             check(one.port.read_bytes() == game, 'a damaged game: the right one did not come')
 
             if not by and sys.platform == 'linux':
+                leaves_the_player_alone(one, root / 'other home')
                 goes_on_from_beta(one, root / 'home')
 
             two = Player(by, program, pack, server, root / 'two')

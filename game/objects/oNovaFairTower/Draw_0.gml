@@ -1,0 +1,1 @@
+NovaFair_DrawTower();

@@ -19,7 +19,8 @@ struct SharedCorners {
 };
 
 // `stretch`: so many quads are drawn at once, 16384 at most, as a number in `order` has 16 bits. Nothing if there is little that they share.
-SharedCorners share_corners(const Corner* corners, size_t quads, size_t stretch);
+// `one_sided`: both triangles of a quad go around it the same way, for Graphics::kOneSided.
+SharedCorners share_corners(const Corner* corners, size_t quads, size_t stretch, bool one_sided = false);
 // Many chips work out all corners between the first and the last one that a drawing names, whether it needs them or not. So a part of a mesh must not name
 // one from far away: what lies further back than this is sent once more.
 constexpr size_t kFarthestShared = 1024;

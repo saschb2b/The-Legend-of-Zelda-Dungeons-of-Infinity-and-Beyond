@@ -13,9 +13,12 @@ bool Laying::lay(int map, TileMap& tiles, float x, float y, Atlas::Place floor) 
         return false;
     }
     if (map == RoomTiles::kLava) {
-        // The lower floor stays open where it is.
+        // The lower floor stays open where it is. The pits of the rooms beside that one keep their black.
         if (!rooms.has_lava()) return false;
-        scene.clear_flat(Atlas::kLower);
+        rooms.each([&](const RoomModel& room) {
+            const Rectangle part = {static_cast<float>(room.left), static_cast<float>(room.top), static_cast<float>(room.right), static_cast<float>(room.bottom)};
+            if (room.lava.right > room.lava.left) scene.clear_flat(Atlas::kLower, part);
+        });
     }
     if (map != RoomTiles::kLava) draw(Atlas::kScenery, RoomModels::kFirst);
     if (map < RoomTiles::kCeiling) {
@@ -27,7 +30,7 @@ bool Laying::lay(int map, TileMap& tiles, float x, float y, Atlas::Place floor) 
     const bool has_liquid = map > RoomTiles::kCeiling || map == RoomTiles::kWalls || (map == RoomTiles::kFloorLower && rooms.has_lava());
     if (has_liquid && scene.water.wants_shapes()) {
         graphics.begin_recording();
-        scene.atlas.use(graphics, floor);
+        scene.water.see_shapes();
         tiles.draw(x, y, time, rooms.share(map, RoomModels::kLiquid));
         scene.water.add(map, graphics.end_recording());
     }

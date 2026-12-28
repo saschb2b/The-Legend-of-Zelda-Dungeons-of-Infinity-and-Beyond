@@ -26,9 +26,13 @@ constexpr Air kAirs[] = {
     {0xcf9f62, Air::kMote, 0xf6dca4},
 };
 constexpr int kAreas = static_cast<int>(std::size(kAirs));
-constexpr Air kWinter = {0xc0c8d6, Air::kPetal, 0xf4f6fa};  // in the village: large flakes
+constexpr Air kWinter = {0xc0c8d6, Air::kPetal, 0xf4f6fa}, kAutumn = {0xc4b69c, Air::kLeaf, 0xd68c34};  // in the village: large flakes, and leaves
 constexpr int kVillage = 6;
-const Air& air_of(int area, bool snows) { return snows && area == kVillage ? kWinter : kAirs[std::clamp(area, 0, kAreas - 1)]; }
+const Air& air_of(int area, const Lighting& lighting) {
+    if (area == kVillage && lighting.snows()) return kWinter;
+    if (area == kVillage && lighting.season().is(Season::kAutumn)) return kAutumn;
+    return kAirs[std::clamp(area, 0, kAreas - 1)];
+}
 
 Colour light_of(uint32_t paint) {
     return {static_cast<float>(paint >> 16 & 0xff) / 255, static_cast<float>(paint >> 8 & 0xff) / 255, static_cast<float>(paint & 0xff) / 255};
@@ -102,7 +106,7 @@ void Fringe::draw(const Now& now, float x, float y, const Rectangle& to) {
     const float pace = 0.03f * static_cast<float>(now.passed);
     open_ = open_ < 0 ? open : std::clamp(open, open_ - pace, open_ + pace);
     const Graphics::Settings before = graphics_.settings();
-    const Colour mist = lit(both(light_of(air_of(edges.area, now.lighting.snows()).mist), edges.light), edges.shine) * (kDim + (1 - kDim) * open_);
+    const Colour mist = lit(both(light_of(air_of(edges.area, now.lighting).mist), edges.light), edges.shine) * (kDim + (1 - kDim) * open_);
     graphics_.set_matrix(Graphics::kWorld, {});
     graphics_.set_blending(true);
     graphics_.set_blend_factors(2, 6, 1, 2);
@@ -136,7 +140,7 @@ void Fringe::draw(const Now& now, float x, float y, const Rectangle& to) {
 void Fringe::draw_things(const Now& now, const Rectangle& to, float height) {
     const Stage::Edges& edges = now.edges;
     const TiltedCamera& camera = now.camera;
-    const Air& air = air_of(edges.area, now.lighting.snows());
+    const Air& air = air_of(edges.area, now.lighting);
     const bool falls = air.what == Air::kLeaf || air.what == Air::kPetal, glows = air.what == Air::kMote || air.what == Air::kEmber;
     const Colour own = both(light_of(air.colour), edges.light);
     const Rectangle game = now.window.game_part();

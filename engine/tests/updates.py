@@ -75,7 +75,9 @@ class Player:
         the program in that file, empty if it is the file itself."""
         new = self.test.good if new is None else new
         name = self.folder.name
-        (self.test.files / f'{name}.zip').write_bytes(new)
+        served = self.test.files / f'{name}.zip'
+        if not served.exists() or served.read_bytes() != new:  # At this moment the server may read it for another window.
+            served.write_bytes(new)
         base = self.test.server.addresses[server]
         file = {'name': FILE, 'state': 'uploaded', 'size': len(new) + size, 'digest': 'sha256:' + (checksum or hashlib.sha256(new).hexdigest()),
                 'browser_download_url': f'{self.test.server.addresses["https"]}/{wrong}{name}.zip'}

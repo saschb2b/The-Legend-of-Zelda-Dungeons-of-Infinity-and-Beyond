@@ -19,7 +19,7 @@ draw_set_halign(fa_left);
 draw_set_font(global.FontNumbers);
 
 
-if(!global.Users[global.UserIndex].Prefs[Pref.HUD]) exit;
+if(!NovaSides_AreOpen()) exit;
 
 
 //Hearts, magic, the item in hand and the counters are in the strip over the picture, see NovaHUD_Draw

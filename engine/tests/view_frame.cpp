@@ -1,8 +1,10 @@
 // What the HD-2D view asks of the graphics processor in a dungeon, in all qualities and beside the flat view: calls of OpenGL,
 // changes of the target, pixels and reads of textures. And whether a picture leaves something behind when the view is switched off.
 //
-//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse] [snow] [hdr]
-//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse] [snow] [hdr] [walk] [only=QUALITY]
+//   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr]
+//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind] [walk] [only=QUALITY]
+//   … [NovaSpring | NovaSummer | NovaAutumn | NovaPumpkins]: the middle of that season (NovaSeasons.gml)
+//   … [settled] [quality=1 to 4]: the picture after a second in each room, and not right after the first ones there. Only one of the qualities
 //
 // REFERENCE is the folder that docs/TESTS.md describes, the game's saves go to FOLDER. The game goes through ten rooms of a floor by
 // itself, once for the time and once with shaders that count what they read. This needs a normal OpenGL and not one for handhelds.
@@ -12,10 +14,12 @@
 // With `shaders` every target and every shader has a line of its own, first of the picture that reads most and then of the mean one, and one
 // says how often each function of OpenGL is called. The times are those of this computer's graphics processor, and with `software` those of
 // Mesa's own renderer. `coarse` looks only at the smallest quality, with a single pixel for one of the game. With `snow` it is winter in the village.
+// `hour=18.5` is the time there, which is noon without it, and `shower=14` a shower that begins at that whole hour (both need PACK).
 // With `walk` he goes about in each room, or in the given one, and then through one of its doors, and every single picture is counted: no picture of the
 // way may read more than the mean of the others may. A line for each room says which one read most. `only=1` looks at one quality, from 1 to 4.
 // `hdr` draws as for a display with HDR, without the way to it (hdr_picture.h), and says how long the same pictures take without that. The limits are
 // for devices without such a display.
+// `behind` looks from behind the player, in each room and place to another side. That needs PACK, and has no limits here (docs/VIEW.md, "The eye behind him").
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program:
 // its whole course until the camera has rested for a while. `flight` is the way from there through the menu into a new adventure.
 //
@@ -31,6 +35,7 @@
 #include <utility>
 #include <vector>
 
+#include "carved.h"
 #include "data/additions.h"
 #include "draw_context.h"
 #include "library_engine.h"
@@ -38,12 +43,15 @@
 #include "system/real_files.h"
 #include "view/quality.h"
 
+#include "tests/model_pack.h"
+
 using namespace beyond;
 
 namespace {
 
 constexpr int64_t kFirst = 400;                // the step in which the game begins to go from room to room
-constexpr int64_t kEach = 20;                  // steps of a room. The tour of the reference takes 40
+constexpr int64_t kEach = 20;                  // steps of a room. The tour of the reference takes 40,
+constexpr int64_t kSettled = 60;               // and one that waits until everything there has settled so many
 constexpr int kPlaces = 9;                     // of a single room, in three rows
 constexpr int64_t kWalk = 290;                 // steps of a room where he walks, the way through its door with them
 
@@ -52,7 +60,8 @@ constexpr int64_t kWalk = 290;                 // steps of a room where he walks
 bool counts_reads = false;
 
 // The same shader in the language of an OpenGL that can count: each texture that a pixel reads adds one. What a branch leaves out costs
-// nothing and is not counted.
+// nothing and is not counted. Nor does a pixel that lies behind something in the canvas already: a graphics processor asks for the depth first, but not before a
+// shader that counts, so that one asks by itself (copy_depth).
 std::string counting(std::string text) {
     const auto replace = [&](const std::string& old, const std::string& with) {
         for (size_t at = text.find(old); at != std::string::npos; at = text.find(old, at + with.size())) text.replace(at, old.size(), with);
@@ -61,10 +70,14 @@ std::string counting(std::string text) {
     replace("#version 100\n", "#version 430 compatibility\n#define DERIVATIVES\n");
     if (text.find("gl_FragColor") == std::string::npos) return text;
     const std::string kLast = "enable\n#endif\n";
+    const std::string kMain = "void main() {";
+    if (const size_t main = text.rfind(kMain); main != std::string::npos) text.insert(main + kMain.size(), "\n    if (lies_behind()) discard;");
     const size_t extension = text.find(kLast), at = extension != std::string::npos ? extension + kLast.size() : text.find('\n', text.find("// ")) + 1;
     return text.insert(at, "layout(binding = 0, offset = 0) uniform atomic_uint reads_done;\n"
                            "vec4 counted(sampler2D canvas, vec2 at) { atomicCounterIncrement(reads_done); return texture2D(canvas, at); }\n"
                            "vec4 counted(sampler2D canvas, vec2 at, float blur) { atomicCounterIncrement(reads_done); return texture2D(canvas, at, blur); }\n"
+                           "layout(binding = 15) uniform sampler2DRect depth_before;\n"
+                           "bool lies_behind() { return textureSize(depth_before).x > 1 && gl_FragCoord.z > texelFetch(depth_before, ivec2(gl_FragCoord.xy)).r + 1e-6; }\n"
                            "#define texture2D counted\n");
 }
 
@@ -102,6 +115,13 @@ using BindBuffer = void (*)(uint32_t, uint32_t);
 using FillBuffer = void (*)(uint32_t, intptr_t, const void*, uint32_t);
 using ReadBuffer = void (*)(uint32_t, intptr_t, intptr_t, void*);
 using MemoryBarrier = void (*)(uint32_t);
+using IsEnabled = uint8_t (*)(uint32_t);
+using GetIntegers = void (*)(uint32_t, int*);
+using ActiveTexture = void (*)(uint32_t);
+using BindTexture = void (*)(uint32_t, uint32_t);
+using TextureNumber = void (*)(uint32_t, uint32_t, int);
+using TextureImage = void (*)(uint32_t, int, int, int, int, int, uint32_t, uint32_t, const void*);
+using CopyToTexture = void (*)(uint32_t, int, int, int, int, int, int, int);
 Generate generate_queries, delete_queries;
 BeginQuery begin_query;
 EndQuery end_query;
@@ -111,11 +131,45 @@ BindBuffer bind_buffer;
 FillBuffer fill_buffer;
 ReadBuffer buffer_part;
 MemoryBarrier memory_barrier;
+IsEnabled is_enabled;
+GetIntegers get_integers;
+ActiveTexture active_texture;
+BindTexture bind_texture;
+TextureNumber texture_number;
+TextureImage texture_image;
+CopyToTexture copy_to_texture;
 
 // Every draw of a picture has a number in this buffer, for what its pixels read.
 constexpr uint32_t kCounters = 0x92C0;  // GL_ATOMIC_COUNTER_BUFFER
 constexpr size_t kMostDraws = 4096;
 uint32_t reads_done = 0;
+
+// How far away everything on the canvas is before something is drawn there, or nothing if that asks for no depth. It is a rectangle and no usual texture: the engine
+// counts those of a shader and refuses one that has more than an OpenGL ES 2 must have (draw/shader.cpp), and this one is not the shader's.
+constexpr uint32_t kRectangle = 0x84F5;
+struct DepthBefore {
+    uint32_t copy = 0, none = 0;
+    int width = 0, height = 0;
+} depth_before;
+
+void copy_depth() {
+    constexpr uint32_t kDepths = 0x1902, kOwn = 0x84C0 + 15;  // GL_DEPTH_COMPONENT, GL_TEXTURE15
+    int active = 0, view[4] = {};
+    get_integers(0x84E0, &active);  // GL_ACTIVE_TEXTURE
+    active_texture(kOwn);
+    if (is_enabled(0x0B71)) {       // GL_DEPTH_TEST
+        get_integers(0x0BA2, view);  // GL_VIEWPORT
+        bind_texture(kRectangle, depth_before.copy);
+        if (view[2] != depth_before.width || view[3] != depth_before.height) {
+            depth_before.width = view[2], depth_before.height = view[3];
+            texture_image(kRectangle, 0, kDepths, view[2], view[3], 0, kDepths, 0x1405, nullptr);
+        }
+        copy_to_texture(kRectangle, 0, 0, 0, 0, 0, view[2], view[3]);
+    } else {
+        bind_texture(kRectangle, depth_before.none);
+    }
+    active_texture(static_cast<uint32_t>(active));
+}
 
 void clear_counters() {
     const std::vector<uint32_t> nothing(kMostDraws);
@@ -125,14 +179,23 @@ void clear_counters() {
 
 bool find_counters() {
     const auto find = [](auto& function, const char* name) { return (function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(test::find_function(name))) != nullptr; };
-    Generate generate_buffers;
+    Generate generate_buffers, generate_textures;
     if (!find(generate_queries, "glGenQueries") || !find(delete_queries, "glDeleteQueries") || !find(begin_query, "glBeginQuery") ||
         !find(end_query, "glEndQuery") || !find(query_result, "glGetQueryObjectui64v") || !find(bind_range, "glBindBufferRange") ||
         !find(bind_buffer, "glBindBuffer") || !find(fill_buffer, "glBufferData") || !find(buffer_part, "glGetBufferSubData") ||
-        !find(memory_barrier, "glMemoryBarrier") || !find(generate_buffers, "glGenBuffers")) {
+        !find(memory_barrier, "glMemoryBarrier") || !find(generate_buffers, "glGenBuffers") || !find(is_enabled, "glIsEnabled") || !find(get_integers, "glGetIntegerv") ||
+        !find(active_texture, "glActiveTexture") || !find(bind_texture, "glBindTexture") || !find(texture_number, "glTexParameteri") || !find(texture_image, "glTexImage2D") ||
+        !find(copy_to_texture, "glCopyTexSubImage2D") || !find(generate_textures, "glGenTextures")) {
         return printf("this OpenGL cannot count\n"), false;
     }
     generate_buffers(1, &reads_done);
+    for (uint32_t* const texture : {&depth_before.copy, &depth_before.none}) {
+        generate_textures(1, texture);
+        bind_texture(kRectangle, *texture);
+        for (const uint32_t filter : {0x2800u, 0x2801u}) texture_number(kRectangle, filter, 0x2600);  // GL_NEAREST
+        texture_image(kRectangle, 0, 0x1902, 1, 1, 0, 0x1902, 0x1405, nullptr);
+    }
+    bind_texture(kRectangle, 0);
     return true;
 }
 
@@ -154,6 +217,7 @@ void count_draw(uint64_t corners, Draw&& draw) {
     uint32_t query;
     generate_queries(1, &query);
     if (counter.asked.size() < kMostDraws) bind_range(kCounters, 0, reads_done, static_cast<intptr_t>(counter.asked.size() * 4), 4);
+    if (counts_reads) copy_depth();
     begin_query(0x8914, query);  // GL_SAMPLES_PASSED
     draw();
     end_query(0x8914);
@@ -260,14 +324,17 @@ struct Times {
 
 struct Given {
     std::string game, folder, floor = "1", room, pack;  // `room`: only this one of it
-    int width = 640, height = 480;
-    bool coarse = false, snows = false, bright = false, walks = false;
+    std::string time;                                   // of the day in the village, as commands of the stage
+    std::string season;                                 // what the scripts call it
+    int width = 640, height = 480, quality = 0;         // 0: one after the other
+    int64_t stay = kEach;
+    bool coarse = false, snows = false, bright = false, behind = false, walks = false;
     int only = -1;  // this quality
 };
 
 struct Tour : TestEngine {
-    int64_t first = kFirst, last = kFirst + 400;
-    bool every_room = false;  // it goes through all of them, one every kEach steps
+    int64_t first = kFirst, last = kFirst + 400, stay = kEach;
+    bool every_room = false;  // it goes through all of them, one every so many steps
     bool is_way = false;      // the title or the flight, where every moment is another one
     bool has_flown = false;   // so when the passage is over it is only the game that is drawn
     bool is_bright = false;   // drawn as for a display with HDR
@@ -283,6 +350,7 @@ struct Tour : TestEngine {
     uint64_t time_picture();
     Times measure_time(int view);
     Cost measure_work(int view, double screen, const Times& times, bool each_shader);
+    std::string largest_things() const;
     void finish(int view);
     std::string walk_through(const Given& given);
 };
@@ -316,6 +384,7 @@ bool Tour::open_game(const Given& given) {
     std::string commands;
     if (given.pack.empty() && !title) {
         if (!open(given.game, given.folder, "pictures.droid")) return false;
+        load_carved();  // It has no pack.
         commands = night ? "318 seed 7\n" + gate : "200 tour " + given.floor + "\n318 seed 7\n319 enter\n";
         input.controllers.add_script({{5, 12, 11}, {40, 1, 44}, {100, 1, 104}, {165, 1, 169}});
     } else {
@@ -328,15 +397,23 @@ bool Tour::open_game(const Given& given) {
 #endif
         if (given.floor == "flight") input.controllers.add_script({{130, 1, 132}, {180, 1, 182}, {230, 1, 232}});
         // Always the same strokes of lightning and the same ways of all enemies, so that one state of the program can be compared with another.
-        commands = "1 seed 7\n";
+        commands = "1 seed 7\n" + given.time;
         if (!title) commands += "2 play 0\n" + (night ? "318 seed 7\n" + gate : "16 floor " + given.floor + "\n318 seed 7\n");
+        if (given.behind) commands += "150 set global NovaCamera 1\n";
         if (given.walks) commands += walk_through(given);
         else if (!given.room.empty()) commands += std::to_string(kFirst) + " room " + given.room + "\n";
+        // Where he looks from behind the player, as soon as he stands there
+        const auto look = [&](int time) {
+            constexpr int kAfter = 2, kTurn = 90;
+            if (given.behind) commands += std::to_string(kFirst + time * given.stay + kAfter) + " set global NovaThirdTurn " + std::to_string(time % 4 * kTurn) + "\n";
+        };
         for (int i = 0; i < kPlaces && !given.room.empty() && !given.walks; i++) {
-            commands += std::to_string(kFirst + i * kEach + 1) + " place " + std::to_string(128 + i % 3 * 128) + " " + std::to_string(128 + i / 3 * 128) + "\n";
+            commands += std::to_string(kFirst + i * given.stay + 1) + " place " + std::to_string(128 + i % 3 * 128) + " " + std::to_string(128 + i / 3 * 128) + "\n";
+            look(i);
         }
         for (int room = 0; room < 50 && !title && !night && !given.walks && given.room.empty(); room++) {
-            commands += std::to_string(kFirst + room * kEach) + " room " + std::to_string(room) + "\n";
+            commands += std::to_string(kFirst + room * given.stay) + " room " + std::to_string(room) + "\n";
+            look(room);
         }
     }
     std::string error;
@@ -346,6 +423,7 @@ bool Tour::open_game(const Given& given) {
 
 bool Tour::start(const Given& given) {
     const bool title = is_way = is_place(given);
+    stay = given.stay;
     if (title) first = given.floor == "title" ? 200 : 140, last = given.floor == "title" ? 1000 : 540;
     std::string error;
     if (!open_game(given)) return false;
@@ -358,12 +436,13 @@ bool Tour::start(const Given& given) {
     window.show_game_in({0, 0, given.width, given.height});
     engine->world.start();
     if (given.snows) engine->scripts.globals().set("NovaSnow", 1);
+    if (!given.season.empty()) engine->scripts.globals().set(given.season.c_str(), 0.6);
     for (int64_t number = 0; number < first; number++) {
         test::draw_nothing = number < first - 5 && !title;  // its place is made while nobody sees anything yet
         if (step(number)) draw();
     }
     every_room = !given.pack.empty() && given.floor != "0" && !title;
-    if (every_room) last = kFirst + (given.room.empty() ? count_rooms() : kPlaces) * kEach;
+    if (every_room) last = kFirst + (given.room.empty() ? count_rooms() : kPlaces) * given.stay;
     walks = given.walks;
     if (walks) last = kFirst + (given.room.empty() ? count_rooms() : 1) * kWalk;
     return true;
@@ -391,6 +470,33 @@ void Tour::draw() {
     engine->passage.before();
     if (engine->passage.game() == Passage::kGoesOn) engine->picture.draw(clock.microseconds());
     engine->passage.over(window.width(), window.height());
+}
+
+// What the rooms around an eye behind the player have most quads of: their scenery, and the largest whole things (view/wholes.h) with the place of each
+std::string Tour::largest_things() const {
+    constexpr size_t kMost = 14;
+    struct Thing {
+        uint32_t quads;
+        std::string what;
+    };
+    std::vector<Thing> all;
+    std::string text;
+    engine->hd_view.rooms().each([&](const RoomModel& room) {
+        uint32_t kinds[Props::kKinds] = {};
+        for (const Props::Whole& whole : room.props.wholes) {
+            uint32_t quads = 0;
+            for (uint32_t i = whole.first; i < whole.first + whole.count; i++) quads += room.props.quads[i].count, kinds[room.props.quads[i].kind] += room.props.quads[i].count;
+            const auto number = [](float value) { return std::to_string(static_cast<int>(value)); };
+            const Rectangle& place = whole.place;
+            all.push_back({quads, std::to_string(room.index) + " at " + number(place.left - static_cast<float>(room.left)) + "," + number(place.top - static_cast<float>(room.top)) + " " +
+                                      number(place.right - place.left) + "x" + number(place.bottom - place.top) + "x" + number(whole.high - whole.low)});
+        }
+        text += " room " + std::to_string(room.index);
+        for (const uint32_t kind : kinds) text += " " + std::to_string(kind);
+    });
+    std::sort(all.begin(), all.end(), [](const Thing& one, const Thing& other) { return one.quads > other.quads; });
+    for (size_t i = 0; i < std::min(all.size(), kMost); i++) text += "\n      " + std::to_string(all[i].quads) + " in " + all[i].what;
+    return text;
 }
 
 // 0 for the flat one, otherwise the quality.
@@ -430,9 +536,9 @@ Times Tour::measure_time(int view) {
     std::vector<double> rooms;
     for (int64_t number = first; number < last; number++) {
         if (!step(number)) continue;
-        const int64_t after = number % kEach;
+        const int64_t after = (number - first) % stay;
         test::draw_nothing = after < 4;
-        if (after == 9) {
+        if (after == stay - kEach / 2 - 1) {
             nanoseconds += time_picture(), pictures++;
             if (is_bright) set_light(false), ordinary += time_picture(), set_light(true);
         }
@@ -462,12 +568,13 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
     const std::string of = std::string("the ") + kViews[view] + " view";
     int pictures = 0, calls = 0;
     int64_t most_at = 0;
+    std::string largest;
     uint64_t most = 0, most_of_game = 0, most_corners = 0;
     for (int64_t number = first; number < last; number++) {
         if (!step(number)) continue;
         // Every picture is drawn, because some canvases stay as they are from one to the next. The others count into the last counter that was used.
         const bool counts = number % 20 == 10;  // asking for the pixels takes long
-        const bool is_counted = counts || walks;
+        const bool is_counted = walks || (counts && (is_way || (number - first) % stay >= stay - kEach));  // where it stays for longer, only at the end
         if (is_counted) clear_counters();
         test::forget_calls();
         counter.counting = is_counted;
@@ -494,7 +601,6 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
         // The game's own picture has its own limit, also while the last one of the way there fades over it.
         if (has_flown && engine->passage.game() == Passage::kGoesOn) most_of_game = std::max(most_of_game, together);
         else if (together > most) most = together, most_at = number, worst = counter.work;
-        if (each_shader && is_way) printf("  step %d of %s: %.1f reads for a pixel of the screen\n", static_cast<int>(number), of.c_str(), static_cast<double>(together) / screen);
         counter.asked.clear();
         if (walks) {
             Room& room = rooms[static_cast<size_t>((number - first) / kWalk)];
@@ -513,7 +619,8 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
                 corners += pixels.corners;
             }
         }
-        most_corners = std::max(most_corners, corners);
+        if (corners > most_corners) most_corners = corners, largest = each_shader ? largest_things() : std::string();
+        if (each_shader) printf("  step %d of %s: %.1f reads for a pixel of the screen, %.0f corners\n", static_cast<int>(number), of.c_str(), static_cast<double>(together) / screen, static_cast<double>(corners));
     }
     const double each = 1.0 / std::max(pictures, 1);
     for (const Room& room : rooms) {
@@ -523,6 +630,7 @@ Cost Tour::measure_work(int view, double screen, const Times& times, bool each_s
     if (each_shader) {
         print_work(worst, of + " in step " + std::to_string(most_at), 1, screen);
         print_work(all, of, each, screen);
+        printf("  most corners of %s:%s\n", of.c_str(), largest.c_str());
         printf("  calls of %s:", of.c_str());
         for (const auto& [name, called] : functions) {
             if (called >= pictures) printf(" %s %.0f", name.c_str(), called * each);
@@ -587,7 +695,8 @@ void Tour::finish(int view) {
 }  // namespace
 
 int main(int count, char** arguments) {
-    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse] [snow] [hdr]\n"), 0;
+    open_models();
+    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind]\n"), 0;
     Given given;
     given.game = arguments[1], given.folder = arguments[2];
     if (count > 3) given.floor = arguments[3];
@@ -601,6 +710,12 @@ int main(int count, char** arguments) {
         else if (word == "coarse") given.coarse = true;
         else if (word == "snow") given.snows = true;
         else if (word == "hdr") given.bright = true;
+        else if (word == "behind") given.behind = true;
+        else if (word == "settled") given.stay = kSettled;
+        else if (word.compare(0, 8, "quality=") == 0) given.quality = atoi(word.c_str() + 8);
+        else if (word.compare(0, 5, "hour=") == 0) given.time = "1 hour " + word.substr(5) + "\n";
+        else if (word.compare(0, 7, "shower=") == 0) given.time = "1 shower " + word.substr(7) + "\n1 hour " + word.substr(7) + ".25\n";
+        else if (word.compare(0, 4, "Nova") == 0) given.season = word;
         else if (word == "walk") given.walks = true;
         else if (word.compare(0, 5, "only=") == 0) given.only = atoi(word.c_str() + 5);
         else if (word.size() > 5 && word.compare(word.size() - 5, 5, ".pack") == 0) given.pack = word;
@@ -610,6 +725,7 @@ int main(int count, char** arguments) {
     Cost flat;
     for (int view = 0; view <= (given.coarse ? 1 : kQualities); view++) {
         if (given.only >= 0 && view != given.only) continue;
+        if (view > 0 && given.quality > 0 && view != given.quality) continue;
         const std::string name = std::string("the ") + kViews[view] + " view ";
         Times times;
         for (const bool counts : {false, true}) {
@@ -622,10 +738,11 @@ int main(int count, char** arguments) {
                 if (view == 0) flat = cost;  // some rooms of the game itself do that
                 constexpr double kFewest = 8;
                 check(view == 0 || cost.targets > kFewest, name + "is not there");
-                check(given.only >= 0 || cost.entered_again <= flat.entered_again + 0.01, name + "enters a target twice in a picture");
+                const double may_again = is_place(given) ? 0 : flat.entered_again;  // the title is the same one in the flat view
+                check(given.only >= 0 || cost.entered_again <= may_again + 0.01, name + "enters a target twice in a picture");
                 const double may = is_place(given) ? kMostOfPlace[view] : kMostReads[view], reads = is_place(given) || given.walks ? cost.most : cost.reads;
                 const bool is_right = reads <= may && cost.most_of_game <= kMostReads[view];
-                check(may == 0 || is_right || given.bright || screen < kLimitWidth * kLimitHeight, name + "reads more than it may");
+                check(may == 0 || is_right || given.bright || given.behind || screen < kLimitWidth * kLimitHeight, name + "reads more than it may");
             } else {
                 times = tour.measure_time(view);
             }

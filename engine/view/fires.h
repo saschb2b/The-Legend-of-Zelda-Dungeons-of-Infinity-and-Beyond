@@ -29,11 +29,13 @@ struct RoomFire {
     bool lower = false;          // on the lower floor
     double x = 0, y = 0, z = 0;  // the middle of its drawing in the room, and of the foot of what stands
     double order = 0;            // the row of its piece of furniture, which is drawn before it
+    double sleeps = 0;           // who has lit that window (House::sleeps), and which lamp of theirs burns in a lantern
 
     const Shape& shape() const;
     // What of it the clock moves (burning.h), or Burning::kKinds if it only glows, and its own number for that
     Burning::Kind burns() const;
-    int own() const { return Burning::own_at(x, y); }
+    bool is_window() const { return kind == kPane || kind == kLitPane; }
+    int own() const { return is_window() || kind == kLantern ? Burning::own_of_home(Burning::home_of(sleeps)) : Burning::own_at(x, y); }
     // What it throws into the room at such a moment, and how much that counts among other lamps.
     Lamp lamp(const Burning::Moment& now = {}) const;
     float weight() const { return kind == kPane || kind == kStall ? 1 : kind == kLava || kind == kLitPane ? 2 : 4; }

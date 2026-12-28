@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/relief.h"
 #include "view/sunlight.h"
 #include "view/wall_map.h"
 #include "view/window_light.h"
@@ -84,6 +85,30 @@ void test_tall() {
     check(usual.strong == 1 && usual.water == 0 && usual.flares == 0 && usual.air == 0 && usual.around == 1 && usual.pool == 1, "beside other windows a room stays as it is");
 }
 
+// What is solid takes it from the places behind it, and from no others.
+void test_walls() {
+    const LightWall wall{100, 140, 60, 80, 20};
+    constexpr float kAcross = 0.3f, kDown = 1;  // to the south and a little to the east
+    const auto past = [&](float x, float y, float z) { return wall.past(x, y, z, kAcross, kDown); };
+    check(past(120, 40, 0) > 0.99f && past(120, 59, 0) > 0.99f, "before a wall there is light");
+    check(past(120, 60, 10) > 0.5f && past(120, 70, 20) > 0.99f, "on its face and on its top as well");
+    check(past(120, 81, 0) < 0.1f && past(120, 90, 0) < 0.01f && past(120, 96, 0) < 0.3f, "behind it there is none,");
+    check(past(120, 103, 0) > 0.99f && past(120, 90, 15) > 0.99f, "as far as it is high");
+    check(past(99, 90, 0) > 0.99f && past(101, 90, 0) > 0.99f && past(106, 90, 0) < 0.01f, "it comes round a corner only as far as it goes to that side");
+    check(past(141, 82, 0) < 0.3f && past(150, 82, 0) > 0.99f, "and at the other one the wall reaches so much further");
+    const float straight = wall.past(99.9f, 90, 0, 0, 1), beside = wall.past(120, 90, 0, 0, 1), back = wall.past(98, 70, 0, -1, 0.3f);
+    check(straight > 0.9f && beside < 0.01f && back < 0.1f, "one that falls straight, or to the left, has the same");
+    RoomWindows windows;
+    windows.across = kAcross, windows.down = 2;
+    windows.all = {window_at(80, 30)};
+    const Sunlight bare = sunlight_of(windows, kRoom, 0.5f, 128, 112);
+    for (int i = 0; i < 6; i++) windows.walls.push_back({60.0f + 40 * static_cast<float>(i), 90.0f + 40 * static_cast<float>(i), 50, 60, 30});
+    const Sunlight light = sunlight_of(windows, kRoom, 0.5f, 60, 60);
+    check(light.standing == Sunlight::kWalls && light.walls[0].left < 61, "of many the nearest ones count");
+    check(bare.through(87, 74, 0) > 0.5f && light.through(87, 74, 0) < 0.1f && light.through(83, 48, 13) > 0.5f, "and a room asks them");
+    check(bare.standing == 0 && find_light_walls(windows, {}).empty(), "a room without walls has none");
+}
+
 void test_nearest() {
     RoomWindows windows;
     windows.across = 1.3f;
@@ -130,6 +155,7 @@ void test_distances() {
 int main() {
     test_way();
     test_tall();
+    test_walls();
     test_nearest();
     test_broad();
     test_distances();

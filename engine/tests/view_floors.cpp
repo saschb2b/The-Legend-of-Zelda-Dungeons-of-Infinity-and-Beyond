@@ -43,7 +43,9 @@ void test_hues() {
         for (const int column : {42, 46}) {
             Room room(16, 16);
             room.lay(Map::kFloor, 1, 1, 14, 14, column, 4 + 6 * area);
-            const Painted painted = paint(room.read());
+            GroundPlan plan = room.read();
+            plan.is_swept = true;  // Dust has a colour of its own.
+            const Painted painted = paint(plan);
             if (painted.plan.sort(60, 60) != Style::kStones) continue;
             double across = 0, down = 0, all = 0;
             for (size_t at = 0; at < painted.picture.rgba.size(); at += 4) {
@@ -115,9 +117,10 @@ void test_one_piece() {
 // One knows the basement by its red brown border and the prison by its green one, on both floors of a room, and the walls throw their shade on it.
 void test_borders() {
     constexpr float kPiece[kKerbPieces] = {0, 0, 1};
+    // The stones of the prison are painted lighter than one sees its floor: that shines less than its border, and has dark joints. On the lower floor its border is an eighth darker.
     const auto is_light = [](const GroundTexel& texel, Style::Kind floor) {
         const auto bright = [](const auto& colour) { return 0.30f * colour.red + 0.59f * colour.green + 0.11f * colour.blue; };
-        return bright(texel) > 0.80f * bright(style_of(floor).tint.colour);
+        return bright(texel) > 0.70f * bright(style_of(floor).tint.colour);
     };
     for (const bool lower : {false, true}) {
         const GroundTexel red = shade_kerb(GroundPlace(), 1, lower, kPiece), green = shade_kerb(GroundPlace(), 2, lower, kPiece);
@@ -391,25 +394,6 @@ void test_pieces() {
     }
 }
 
-// How light places of a floor are that lie alike on all of its stones
-struct Light {
-    double sum = 0;
-    int count = 0;
-    void add(const Painted& floor, float x, float y) {
-        const int fine = floor.skin.width / floor.plan.width(), column = static_cast<int>(x * static_cast<float>(fine)), row = static_cast<int>(y * static_cast<float>(fine));
-        const uint8_t* const pixel = &floor.picture.rgba[static_cast<size_t>((row / fine * floor.picture.width + column / fine) * 4)];
-        sum += (pixel[0] + pixel[1] + pixel[2]) * static_cast<double>(floor.skin.texel(column, row) >> 24);
-        count++;
-    }
-    double mean() const { return sum / std::max(count, 1); }
-};
-
-// Whether all of a stone lies in a room that is so many tiles wide and tall, and not below its walls
-bool lies_inside(const Slab& slab, int side) {
-    const float last = static_cast<float>((side - 1) * kTile);
-    return slab.left > kTile && slab.top > kTile && slab.right < last && slab.bottom < last;
-}
-
 // The castle: large dark slates, each with a light ring on it, and small light ones between them.
 void test_slates() {
     const TilePictures sheet = draw_sheet([](int x, int y) {
@@ -554,7 +538,18 @@ void test_blood() {
     const auto full = [&](int x) { return 1 - static_cast<double>(std::max(colour(x)[1], colour(x)[2])) / std::max<int>(colour(x)[0], 1); };
     check(full(kX) > 0.88 && full(kBeside) < 0.75 && colour(kX)[0] > 100, "blood is fuller than a red floor, and no darker than it is drawn");
     check(skin(kX, 1) < 122 && skin(kEdge, 1) < 122 && skin(kBeside, 1) > 122, "a little light of its own keeps it red");
-    check(skin(kX, 0) > skin(kEdge, 0) + 10, "it is wet in the middle and dry at its edges");
+    const auto gloss = [&](int x) { return (skin(x, 0) / 255.0 - 0.6) / 0.4; };  // as a ground keeps it in its byte
+    check(gloss(kX) < 0.2 && gloss(kEdge) < 0.2, "it has dried and does not gleam: " + std::to_string(gloss(kX)) + " and " + std::to_string(gloss(kEdge)));
+    // How far apart the heights are around a pixel
+    const auto uneven = [&](int middle) {
+        int least = 255, most = 0;
+        for (int i = 0; i < 8 * 8; i++) {
+            const int here = static_cast<int>(floor.skin.texel((middle - 4 + i % 8) * kFine + 1, (kY - 4 + i / 8) * kFine + 1) >> 16 & 255);
+            least = std::min(least, here), most = std::max(most, here);
+        }
+        return most - least;
+    };
+    check(uneven(kX) < 8 && uneven(kBeside) > 30, "and lies flat over stones and joints: " + std::to_string(uneven(kX)) + " and " + std::to_string(uneven(kBeside)));
 }
 
 // Grey tiles stay grey. The sand between them is pale dust, because yellow lines in them look like veins.

@@ -19,9 +19,9 @@ DB_Started = false;
 	function DBScriptFunction_Cursed_Info(){
 
 		if(Pendant_Check(Pendant.Immunity)){
-			return "Curse blocked by the Pendant of Immunity!"
+			return Say("play.curse.blocked")
 		}else{
-			return "Oh No! You have been cursed!\\Effect: " + global.CurseEffectStr + "\\Task: " + string_replace(global.CurseTaskStr, ".", "") + " to\\remove the curse.";
+			return Say("play.curse.message", {effect: global.CurseEffectStr, task: global.CurseTaskStr});
 		}
 
 	}

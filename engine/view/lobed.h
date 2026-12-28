@@ -7,6 +7,6 @@
 namespace beyond {
 
 // From the back to the front, for one variant of its kind (plants.h).
-std::vector<Corner> grow_lobed(const Tree& tree, int seed);
+std::vector<Corner> grow_lobed(const Tree& tree, int seed, int variant = 0);
 
 }  // namespace beyond

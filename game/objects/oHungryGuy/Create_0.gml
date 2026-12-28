@@ -16,13 +16,13 @@ DB_Started = false;
 	function DBScriptFunction_HungryGuy(){ return Inventory_ItemExists(ItemClass.Food) || Inventory_ItemExists(ItemClass.Pop) || Inventory_ItemExists(ItemClass.Potion, Potion.Milk)}
 
 
-	Dialogue_HungryGuy = "I'm very hungry and weak, will you spare me some of your food?"
+	Dialogue_HungryGuy = Say("dungeon.hungry_man.asks")
 
-	Dialogue_HungryGuy_NotEnough = "I'm very hungry and weak. Please bring me some food if you find any."
+	Dialogue_HungryGuy_NotEnough = Say("dungeon.hungry_man.waits")
 
-	Dialogue_Thanks = "Thank you kind traveller! Here is some money."
-	Dialogue_BeatIt = "Very well, hopefully I will survive the night."
-	Dialogue_ReceivedFood = "I am full now, thank you for your generosity."
+	Dialogue_Thanks = Say("dungeon.hungry_man.thanks")
+	Dialogue_BeatIt = Say("dungeon.hungry_man.refused")
+	Dialogue_ReceivedFood = Say("dungeon.hungry_man.full")
 
 	DB_Script = ds_grid_create(5, 9); var i = 0; var Addr=0;
 

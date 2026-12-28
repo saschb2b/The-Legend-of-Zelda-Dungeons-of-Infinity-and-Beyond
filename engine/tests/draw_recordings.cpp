@@ -106,6 +106,7 @@ struct Tester {
     void after();
     void elsewhere();
     void retouched();
+    void in_depth();
     void variants();
     void shapes();
     void extents();
@@ -265,6 +266,43 @@ void Tester::retouched() {
     });
     failures.check((red[0] & 0xffffff) == 0x40, "with the colours that are written now");
     graphics.release_recordings();
+}
+
+// Whoever draws something knows nothing of depths. It is hidden, and hides, as is set where it is used.
+void Tester::in_depth() {
+    if (!graphics.has_depths()) return;
+    const int deep = graphics.add_surface(kSize, kSize);
+    graphics.add_depth(deep);
+    const Matrix nearer = build_matrix(0, 0, -100, 0, 0, 0, 1, 1, 1), further = build_matrix(0, 0, 100, 0, 0, 0, 1, 1, 1);
+    const auto placed = [&](const Matrix& where, float left, float right, uint32_t colour) {
+        graphics.set_matrix(Graphics::kWorld, where);
+        box(left, 0, right, kSize, colour);
+        graphics.set_matrix(Graphics::kWorld, {});
+    };
+    const auto seen = [&](uint32_t depth) {
+        graphics.set_target(deep);
+        graphics.clear(kBlue);
+        graphics.clear_depth();
+        const Graphics::Recording recording = record([&] { box(0, 0, 12, kSize, kRed); });
+        Matrix projection = graphics.matrix(Graphics::kProjection);
+        projection.at[10] = 0.001f;  // that of a flat picture has no depths
+        graphics.set_matrix(Graphics::kProjection, projection);
+        graphics.set_depth(Graphics::kTested | Graphics::kHiding);
+        placed(nearer, 0, 4, kGreen);
+        graphics.set_depth(depth);
+        graphics.draw_recording(recording, {});
+        graphics.set_depth(Graphics::kTested | Graphics::kHiding);
+        placed(further, 8, 16, kWhite);
+        graphics.set_depth(0);
+        graphics.reset_target();
+        const std::vector<uint32_t> all = pixels(deep);
+        return std::vector<uint32_t>{all[2], all[6], all[10], all[14]};
+    };
+    failures.check(seen(0) == std::vector<uint32_t>{kRed, kRed, kWhite, kWhite}, "without depths it lies over everything");
+    failures.check(seen(Graphics::kTested) == std::vector<uint32_t>{kGreen, kRed, kWhite, kWhite}, "something nearer hides it");
+    failures.check(seen(Graphics::kTested | Graphics::kHiding) == std::vector<uint32_t>{kGreen, kRed, kRed, kWhite}, "and it hides what is further away");
+    graphics.release_recordings();
+    graphics.remove_texture(deep);
 }
 
 void Tester::variants() {
@@ -473,7 +511,7 @@ void Tester::rest() {
     const int painted = graphics.add_surface(4, 4);
     graphics.set_view(0, 0, kSize, kSize, {0, 0, kSize, kSize});
     graphics.clear(kGreen);
-    graphics.keep_rest();
+    const int whole = graphics.keep_rest();
     box(1, 1, 4, 3, kRed);
     graphics.tie({2, 1});
     graphics.set_target(painted);
@@ -497,10 +535,10 @@ void Tester::rest() {
     look(kGreen, {beside, {{8, 7, 2, 4}, kWhite}, {{10, 7, 2, 4}, kBlack}, {{12, 2, 2, 2}, kBlue}, last}, "what is tied is drawn where it belongs in this picture");
     failures.check(graphics.has_rest(), "and it is kept");
     graphics.clear(kWhite);
-    graphics.draw_rest({{-3, 4}, {1, 5}});
+    graphics.draw_rest(whole, {{-3, 4}, {1, 5}});
     look(kWhite, {beside, {{3, 10, 2, 4}, kWhite}, {{5, 10, 2, 4}, kBlack}, {{13, 7, 2, 2}, kBlue}, last}, "once more over another picture: it goes with that, also its clipping, but nothing on its surface does");
     graphics.clear(kBlue);
-    graphics.draw_rest({{0, 0}, {0, 0}});
+    graphics.draw_rest(whole, {{0, 0}, {0, 0}});
     look(kBlue, {beside, {{6, 6, 2, 4}, kWhite}, {{8, 6, 2, 4}, kBlack}, last}, "and back, as often as anybody wants");
     graphics.forget_rest();
     failures.check(!graphics.has_rest(), "nothing of it is left");
@@ -508,6 +546,39 @@ void Tester::rest() {
     box(1, 1, 4, 3, kRed);
     look(kGreen, {beside}, "and the next picture knows nothing of it");
     graphics.remove_texture(painted);
+
+    // Two pictures beside each other in one window have one each, and what lies over both of them is a third one
+    constexpr int kHalf = kSize / 2;
+    int halves[2], over = 0;
+    const auto place = [&](int left, int width) {
+        graphics.set_window_place(left, 0);
+        graphics.set_view(0, 0, static_cast<float>(width), kSize, {0, 0, width, kSize});
+    };
+    for (int i = 0; i < 2; i++) {
+        place(i * kHalf, kHalf);
+        box(0, 0, kHalf, kSize, i == 0 ? kGreen : kBlue);
+        halves[i] = graphics.keep_rest();
+        box(0, 0, 1, 1, kRed);
+        graphics.tie({i, 0});
+        box(2, 4, 4, 6, i == 0 ? kWhite : kBlack);
+        graphics.untie();
+        graphics.end_rest();
+    }
+    place(0, kSize);
+    over = graphics.keep_rest();
+    box(kHalf - 1, 0, kHalf + 1, kSize, kRed);
+    graphics.end_rest();
+    const Box right{{kHalf, 0, kHalf, kSize}, kBlue}, seam{{kHalf - 1, 0, 2, kSize}, kRed}, first{{0, 0, 1, 1}, kRed}, second{{kHalf, 0, 1, 1}, kRed};
+    look(kGreen, {right, first, second, {{2, 4, 2, 2}, kWhite}, {{kHalf + 3, 4, 2, 2}, kBlack}, seam}, "two pictures beside each other, and something over both");
+    for (int i = 0; i < 2; i++) {
+        place(i * kHalf, kHalf);
+        box(0, 0, kHalf, kSize, i == 0 ? kWhite : kGreen);
+        graphics.draw_rest(halves[i], {{i == 0 ? 1 : -1, i == 0 ? 0 : 5}});
+    }
+    place(0, kSize);
+    graphics.draw_rest(over);
+    look(kWhite, {{{kHalf, 0, kHalf, kSize}, kGreen}, first, second, {{3, 4, 2, 2}, kWhite}, {{kHalf + 1, 9, 2, 2}, kBlack}, seam}, "once more: each of them in its place, with what is tied to it");
+    graphics.forget_rest();
 }
 
 }  // namespace
@@ -526,6 +597,7 @@ int main() {
     tester.after();
     tester.elsewhere();
     tester.retouched();
+    tester.in_depth();
     tester.variants();
     tester.shapes();
     tester.extents();

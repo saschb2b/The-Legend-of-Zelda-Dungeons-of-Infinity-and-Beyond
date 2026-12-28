@@ -409,12 +409,12 @@ function Dungeon_Draw_SpecialObjs_Forced(_RoomIndex){
 				var _SignText = "";
 				switch(ObjGID){
 					case TemplateObjGID.GemPond:
-						_SignText = "-Zora's Gem Pond-^Throw in 2 gems to receive an item. No refunds!";
+						_SignText = Say("dungeon.sign.gem_pond");
 						//add GemPond to large map items so we can draw the icon if Link has a compass
 						ds_list_add(global.LargeMapItems, _inst);
 						break;
 					case TemplateObjGID.WishPond:
-						_SignText = "-Wishing Pond-^Throw in a wishing stone and make a wish.";
+						_SignText = Say("dungeon.sign.wish_pond");
 						break;
 
 				}
@@ -1191,8 +1191,8 @@ function Dungeon_Draw_SpecialObjs_Forced(_RoomIndex){
 
 						var inst = instance_create_layer(ObjX, ObjY, "Objs_" + FloorLevelStr, asset_get_index("o" + ObjName),
 							{Name : ObjName,
-							 Dialogue : SplitStrToArray(GetPropertyValue(PropertiesArray, "Dialogue"), "\n"),
-							 Response : SplitStrToArray(GetPropertyValue(PropertiesArray, "Response"), "\n"),
+							 Dialogue : NovaWords_Authors(GetPropertyValue(PropertiesArray, "Dialogue")),
+							 Response : NovaWords_Authors(GetPropertyValue(PropertiesArray, "Response")),
 							 AddWall : GetPropertyValue(PropertiesArray, "NoWall") == -1
 							 });
 							 if(GetPropertyValue(PropertiesArray, "RandomizeDialogue") != -1){
@@ -1217,7 +1217,7 @@ function Dungeon_Draw_SpecialObjs_Forced(_RoomIndex){
 				break;
 
 			case TemplateObjGID.Sign:
-				SignCreate(ObjX + 8, ObjY + 16, GetPropertyValue(PropertiesArray, "Text"), GetPropertyValue(PropertiesArray, "Hidden") != -1);
+				SignCreate(ObjX + 8, ObjY + 16, beyond_authors(GetPropertyValue(PropertiesArray, "Text")), GetPropertyValue(PropertiesArray, "Hidden") != -1);
 				break;
 
 			case TemplateObjGID.Statue:

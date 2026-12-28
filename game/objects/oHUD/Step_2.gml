@@ -146,7 +146,7 @@ if(AddRupees != 0){
 }
 
 
-if(ShowLevelName){
+if(ShowLevelName && beyond_party_now() == 0){ //once for all heroes
 	ShowLevelName_Alpha += (0.05 * ShowLevelName_FadeDir);
 	if(ShowLevelName_FadeDir == 1 && ShowLevelName_Alpha >= 1){
 		ShowLevelName_Alpha = 1;

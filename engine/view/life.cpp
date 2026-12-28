@@ -7,6 +7,9 @@
 #include "view/cover.h"
 #include "view/embers.h"
 #include "view/figure_light.h"
+#include "view/flora.h"
+#include "view/leaf_shade.h"
+#include "view/openings.h"
 
 namespace beyond {
 
@@ -27,10 +30,10 @@ struct Habits {
     Colour dust_colour{1.0f, 0.90f, 0.70f};
     float drift = 0.05f;             // and how fast the air carries it
     Floating floating;
-    int leaks = 0;                   // in a room
-    int trickles = 0;                // steps between two
-    Colour grains;                   // what they are made of
-    int steam = 0, bubbles = 0, leaves = 0, petals = 0;  // the same for others
+    int leaks = 0;                   // in a room,
+    int over_water = 0;              // and so many of them over water at least, where some lies
+    RoomThreads::Habit threads;      // of sand, dust or leaves
+    int steam = 0, bubbles = 0, leaves = 0, petals = 0;  // steps between two
     bool glimmers = false;           // in a dark room
     bool village = false;            // smoke, sparrows and fish
     Wings::Kinds wings;
@@ -40,10 +43,11 @@ namespace {
 
 constexpr float kMuch[kQualities] = {0.35f, 0.6f, 1, 1};
 constexpr float kRound = 6.2832f;
-constexpr int kAfterRoom = 14;
+constexpr int kAfterRoom = 14, kSecond = 60;
 constexpr float kRing = 11;  // on water, from a drop
 
-constexpr Colour kGreyDust{0.52f, 0.48f, 0.44f}, kSand{1.10f, 0.92f, 0.60f}, kWater{0.62f, 0.82f, 1.0f};
+constexpr float kFlakesShine = 1.6f;  // that come in with light
+constexpr Colour kFlake{0.88f, 0.96f, 1.06f}, kWater{0.62f, 0.82f, 1.0f};
 
 constexpr Floating kPollen{26, true, {1.0f, 0.94f, 0.60f}, {0.8f, 0.8f, 0.45f}, 0.34f, 0.38f, 0.010f, -0.10f, 0.16f, 0.25f, 420, 6, 44};
 constexpr Floating kAsh{17, false, {0.80f, 0.76f, 0.74f}, {0.60f, 0.56f, 0.56f}, 0.38f, 0.75f, -0.10f, 0.03f, 0.14f, 0, 380, 24, 62};
@@ -75,13 +79,14 @@ std::vector<Habits> all_floors() {
     floors[2].wings = {0, true, 0};
     floors[3] = habits(0.7f, {0.86f, 0.90f, 0.92f});
     floors[3].leaks = 3;
+    floors[3].over_water = 1;
     // Dust that nobody has stirred up for a long time
     floors[4] = habits(0.6f, {1.0f, 0.86f, 0.66f}, kAsh);
-    floors[4].trickles = 620;
-    floors[4].grains = kGreyDust;
+    floors[4].threads = {9, Thread::kDust, ThreadPlace::kRarely, RoomThreads::Habit::kOnWalls, 60 * kSecond, 30 * kSecond};
     // The sewers
     floors[5].leaks = 5;
-    floors[5].bubbles = 90;
+    floors[5].over_water = 2;
+    floors[5].bubbles = 320;
     // The village, late in the afternoon, after the rain
     floors[6] = habits(0.4f, {1.0f, 0.84f, 0.52f}, kPollen);
     floors[6].leaves = 210;
@@ -90,21 +95,24 @@ std::vector<Habits> all_floors() {
     floors[6].village = true;
     // Sand that runs through every crack
     floors[7] = habits(0.8f, {1.05f, 0.84f, 0.54f});
-    floors[7].trickles = 230;
-    floors[7].grains = kSand;
+    floors[7].drift = 0.26f;
+    floors[7].threads = {3, Thread::kSand, ThreadPlace::kAlways, RoomThreads::Habit::kOverWalls, 60 * kSecond, 20 * kSecond};
     // The ruins, whose roof is broken
     floors[8] = habits(0.8f, {1.0f, 0.90f, 0.58f}, kSpores);
     floors[8].leaves = 260;
+    floors[8].threads = {4, Thread::kLeaves, ThreadPlace::kRarely, RoomThreads::Habit::kInLight, 40 * kSecond, 20 * kSecond};
     // The Water Temple
     floors[9] = habits(0.2f, {0.70f, 0.90f, 1.0f});
     floors[9].leaks = 4;
-    floors[9].bubbles = 80;
+    floors[9].over_water = 2;
+    floors[9].bubbles = 300;
     // Fire in the rock
     floors[10] = habits(0.6f, {1.0f, 0.62f, 0.36f}, kEmbers);
     floors[10].steam = 330;
     floors[10].glimmers = true;
     // High and cold
     floors[11] = habits(0, {}, kFrost);
+    floors[11].over_water = 2;
     // The fortress, and the last fight
     floors[12] = habits(0.3f, {0.80f, 0.70f, 1.0f}, kHostile);
     floors[13] = habits(0, {}, kVoid);
@@ -122,18 +130,25 @@ float darkness(const Life::Now& now, const Particle& place) {
 
 }  // namespace
 
-void Life::open(Quality quality) { much_ = kMuch[static_cast<int>(quality)]; }
+void Life::open(Quality quality) {
+    quality_ = quality;
+    much_ = kMuch[static_cast<int>(quality)];
+}
 
 void Life::clear() {
     place_ = -1;
     leaks_.clear();
     streams_.clear();
+    threads_.clear();
     glimmers_.clear();
+    glowworms_.clear();
     particles_.clear();
     shown_.clear();
     pieces_.clear();
     wings_.clear();
     village_.clear();
+    season_.clear();
+    guests_.clear();
 }
 
 const Habits& Life::habits_of(const RoomModel& room, const Lighting& lighting) const {
@@ -143,11 +158,24 @@ const Habits& Life::habits_of(const RoomModel& room, const Lighting& lighting) c
         quiet.village = true;
         return quiet;
     }();
+    static const Habits kAtNight = [] {
+        Habits quiet = kWinter;
+        quiet.wings.moths = true;
+        return quiet;
+    }();
+    // No butterflies any more, and more birds on their way
+    static const Habits kAutumn = [] {
+        Habits late = kFloors[6];
+        late.wings = {0, false, 560};
+        return late;
+    }();
     const Lighting::Room& lit = lighting.room(room.index);
     if (lit.rain) return kNothing;
     if (room.is_house) return kHouse;
     if (room.snows) return kWinter;
-    if (lit.mood.haze_strength <= 0) return kCamp;
+    if (lighting.is_camp()) return kCamp;
+    if (const Hour& hour = lighting.hour(); hour.dark > 0.5f || hour.rain > 0) return kAtNight;  // or in a shower
+    if (room.season.is(Season::kAutumn)) return kAutumn;
     const int floor = rooms_.floor();
     return floor >= 0 && floor < static_cast<int>(kFloors.size()) ? kFloors[static_cast<size_t>(floor)] : kNothing;
 }
@@ -168,22 +196,34 @@ void Life::step(const Now& now) {
         drip(now);
         run(habits, now);
         if (now_and_then(static_cast<float>(habits.bubbles))) bubble(now);
-        if (now_and_then(static_cast<float>(habits.leaves))) lose_leaf(now);
-        if (now_and_then(static_cast<float>(habits.petals))) carry_petal(now);
+        if (SeasonAir::is_there(*room)) season_.step(in_the_season(now), particles_);
+        else {
+            if (now_and_then(static_cast<float>(habits.leaves))) lose_leaf(now);
+            if (now_and_then(static_cast<float>(habits.petals))) carry_petal(now);
+        }
         if (habits.village) village_.step(in_the_village(now), particles_);
+        guests_.step(for_a_while(now));
         if (habits.village && room->snows) village_.breathe(now.stands, particles_);
         particles_.step(now.ground, {now.lighting.mood().wind, now.time});
     }
     if (now.steps == 0) particles_.stand_still();
-    if (habits.dust > 0) show_dust(habits, now);
-    glimmers_.show(in_the_dark(now), shown_, pieces_);
-    const Wings::Now sky{now.camera, now.lighting, now.steps, now.has_link, now.link_x, now.link_y};
+    threads_.show(*room, habits.threads, {now.camera, now.lighting, now.stands, static_cast<double>(clock_), now.steps, now.heroes, now.is_quiet, quality_}, shown_, pieces_);
+    show_dust(habits, now);
+    const auto& here = now.heroes.first();
+    steam_.show(*room, {now.camera, now.lighting, clock_, now.steps, !now.heroes.empty(), static_cast<float>(here.x), static_cast<float>(here.y), much_, now.kettle}, pieces_);
+    glimmers_.show(in_the_dark(now), shown_);
+    glowworms_.step(now.camera, now.stands, now.steps, shown_);
+    const Wings::Now sky{now.camera, now.lighting, now.steps, now.heroes};
     wings_.step(habits.wings, sky);
     wings_.draw(sky, shown_, pieces_);
     if (habits.village) village_.draw(in_the_village(now), shown_, pieces_);
+    season_.draw(in_the_season(now), shown_, pieces_);
+    guests_.draw(for_a_while(now), shown_, pieces_);
 }
 
-VillageLife::Now Life::in_the_village(const Now& now) const { return {now.camera, now.lighting, now.has_link, now.link_x, now.link_y, much_}; }
+VillageLife::Now Life::in_the_village(const Now& now) const { return {now.camera, now.lighting, now.heroes, much_}; }
+SeasonAir::Now Life::in_the_season(const Now& now) const { return {now.camera, now.lighting, now.heroes, much_}; }
+SeasonLife::Now Life::for_a_while(const Now& now) const { return {now.camera, now.lighting, now.stands, much_}; }
 
 // --- Places ----------------------------------------------------------------------------------------------------------
 
@@ -210,7 +250,7 @@ bool Life::is_even_around(const Leak& leak) const {
 
 // What always is at the same places of a room.
 void Life::enter(const RoomModel& room, const Habits& habits, const Now& now) {
-    constexpr int kTries = 90;
+    constexpr int kTries = 90, kMore = 120;
     if (place_ >= 0) particles_.fade(kAfterRoom);
     place_ = rooms_.place();
     leaks_.clear();
@@ -219,20 +259,32 @@ void Life::enter(const RoomModel& room, const Habits& habits, const Now& now) {
     wings_.clear();
     const auto own = [&](int number, int which) { return static_cast<float>(chance(place_, number, which)); };
     const float wide = static_cast<float>(room.right - room.left), high = static_cast<float>(room.bottom - room.top);
-    for (int i = 0; i < kTries && static_cast<int>(leaks_.size()) < habits.leaks; i++) {
-        Leak leak;
-        leak.below.x = static_cast<float>(room.left) + wide * own(i, 301);
-        leak.below.y = static_cast<float>(room.top) + high * own(i, 302);
-        if (!stand_on(rooms_, leak.below) || rooms_.is_covered(leak.below.x, leak.below.y, leak.below.depth.low)) continue;
-        leak.on_water = rooms_.has_liquid(leak.below.x, leak.below.y);
-        if (!is_even_around(leak)) continue;
-        leak.every = 130 + static_cast<int>(230 * own(i, 303));
-        leak.from = static_cast<int>(400 * own(i, 304));
-        leaks_.push_back(leak);
-    }
+    int over_water = 0;
+    const auto find_leaks = [&](int first, int last, bool is_for_water) {
+        for (int i = first; i < last && (is_for_water ? over_water < habits.over_water : static_cast<int>(leaks_.size()) < habits.leaks); i++) {
+            Leak leak;
+            leak.below.x = static_cast<float>(room.left) + wide * own(i, 301);
+            leak.below.y = static_cast<float>(room.top) + high * own(i, 302);
+            if (!stand_on(rooms_, leak.below) || rooms_.is_covered(leak.below.x, leak.below.y, leak.below.depth.low)) continue;
+            leak.on_water = rooms_.has_liquid(leak.below.x, leak.below.y);
+            if (is_for_water && !leak.on_water) continue;
+            if (!is_even_around(leak)) continue;
+            leak.every = 130 + static_cast<int>(230 * own(i, 303));
+            leak.from = static_cast<int>(400 * own(i, 304));
+            leaks_.push_back(leak);
+            over_water += leak.on_water;
+        }
+    };
+    find_leaks(0, kTries, false);
+    find_leaks(kTries, kTries + kMore, true);
+    threads_.enter(room, habits.threads, now.lighting.is_lair(room.index));
     if (habits.glimmers) glimmers_.grow(room, place_);
+    if (now.lighting.room(room.index).rain && flora_of(room.floor).is_wild) glowworms_.settle(rooms_, room, place_, now.stands);
+    else glowworms_.clear();
     if (habits.village) village_.enter(room, in_the_village(now));
     else village_.clear();
+    season_.enter(room, in_the_season(now));
+    guests_.enter(room, for_a_while(now));
 }
 
 // --- What there is ---------------------------------------------------------------------------------------------------
@@ -271,7 +323,7 @@ void Life::drip(const Now& now) {
     for (const Leak& leak : leaks_) {
         if ((clock_ + leak.from) % leak.every != 0) continue;
         const Particle& below = leak.below;
-        if (below.x < now.camera.x || below.x > now.camera.x + now.camera.width() || below.y < now.camera.north() || below.y > now.camera.south()) continue;
+        if (below.x < now.camera.west() || below.x > now.camera.east() || below.y < now.camera.north() || below.y > now.camera.south()) continue;
         Particle drop = below;
         drop.shape = Particle::kStreak;
         drop.z += kHigh;
@@ -316,85 +368,41 @@ void Life::drip(const Now& now) {
     }
 }
 
-// Sand or dust runs off a wall for a while, or steam hisses out of the ground before one.
+// Steam hisses out of the ground before a wall for a while.
 void Life::run(const Habits& habits, const Now& now) {
-    for (const bool is_steam : {false, true}) {
-        if (!now_and_then(static_cast<float>(is_steam ? habits.steam : habits.trickles))) continue;
+    if (now_and_then(static_cast<float>(habits.steam))) {
         Particle from;
         Stream stream;
-        if (!find_free(now, from) || !WallFace::find(rooms_, from, 0, -1, stream.wall)) continue;
-        stream.is_steam = is_steam;
-        stream.left = static_cast<int>(is_steam ? dice_.between(40, 80) : dice_.between(110, 260));
-        streams_.push_back(stream);
+        if (find_free(now, from) && WallFace::find(rooms_, from, 0, -1, stream.wall)) {
+            stream.left = static_cast<int>(dice_.between(40, 80));
+            streams_.push_back(stream);
+        }
     }
     for (Stream& stream : streams_) {
         stream.left--;
-        const WallFace& wall = stream.wall;
-        Particle one = wall.foot;
-        one.y += 0.8f;
+        if (stream.left % 4) continue;
+        Particle one = stream.wall.foot;
+        one.shape = Particle::kPuff;
         one.seed = static_cast<uint8_t>(dice_.between(0, 63));
         one.x += dice_.around(0, 1.1f);
-        if (stream.is_steam) {
-            if (stream.left % 4) continue;
-            one.shape = Particle::kPuff;
-            one.z += 2;
-            one.across = dice_.around(0, 0.10f);
-            one.down = dice_.between(0.02f, 0.12f);
-            one.up = dice_.between(0.40f, 0.75f);
-            one.drag = 0.012f;
-            one.size = dice_.between(1.8f, 2.8f);
-            one.grows = 0.085f;
-            one.life = static_cast<int>(dice_.between(50, 84));
-            one.opens = 8;
-            one.fades = 0.8f;
-            one.strength = 0.20f;
-            one.colour = one.last = {0.94f, 0.92f, 0.90f};
-            particles_.add(one);
-            continue;
-        }
-        const float ends = std::min(static_cast<float>(stream.left) / 50, 1.0f);
-        for (int i = 0; i < 2; i++) {
-            if (dice_.roll() >= 0.85f * ends) continue;
-            // It slides down the face, always equally fast. Most of it is so fine that one only sees a thread.
-            const bool is_grain = i > 0;
-            if (is_grain && stream.left % 2) continue;
-            Particle grain = one;
-            const float steps = wall.high / dice_.between(0.9f, 1.5f);
-            grain.shape = is_grain ? Particle::kGrain : Particle::kStreak;
-            grain.x = wall.foot.x + dice_.around(0, is_grain ? 1.0f : 0.35f);
-            grain.y -= wall.deep;
-            grain.z += wall.high;
-            grain.down = wall.deep / steps;
-            grain.across = dice_.around(0, is_grain ? 0.03f : 0.008f);
-            grain.up = -wall.high / steps;
-            grain.size = is_grain ? dice_.between(0.18f, 0.36f) : dice_.between(0.08f, 0.18f);
-            grain.strength = is_grain ? 1 : 0.65f;
-            grain.life = static_cast<int>(steps + dice_.between(0, 4));
-            grain.opens = 4;
-            grain.fades = 0.12f;
-            grain.colour = grain.last = habits.grains * dice_.between(0.8f, 1.15f);
-            particles_.add(grain);
-        }
-        if (stream.left % 17 == 0) {
-            one.shape = Particle::kPuff;
-            one.z += 1.5f;
-            one.across = dice_.around(0, 0.12f);
-            one.down = dice_.between(0.02f, 0.10f);
-            one.up = 0.05f;
-            one.size = dice_.between(1.6f, 2.8f);
-            one.grows = 0.03f;
-            one.life = static_cast<int>(dice_.between(36, 60));
-            one.opens = 8;
-            one.fades = 0.8f;
-            one.strength = 0.24f * ends;
-            one.colour = one.last = habits.grains;
-            particles_.add(one);
-        }
+        one.y += 0.8f;
+        one.z += 2;
+        one.across = dice_.around(0, 0.10f);
+        one.down = dice_.between(0.02f, 0.12f);
+        one.up = dice_.between(0.40f, 0.75f);
+        one.drag = 0.012f;
+        one.size = dice_.between(1.8f, 2.8f);
+        one.grows = 0.085f;
+        one.life = static_cast<int>(dice_.between(50, 84));
+        one.opens = 8;
+        one.fades = 0.8f;
+        one.strength = 0.20f;
+        one.colour = one.last = {0.94f, 0.92f, 0.90f};
+        particles_.add(one);
     }
     streams_.erase(std::remove_if(streams_.begin(), streams_.end(), [](const Stream& stream) { return stream.left <= 0; }), streams_.end());
 }
 
-// A few of them come up at one place, and each opens a ring when it bursts.
 void Life::bubble(const Now& now) {
     Particle place;
     if (!find_free(now, place) || !rooms_.has_liquid(place.x, place.y)) return;
@@ -426,7 +434,7 @@ void Life::bubble(const Now& now) {
 }
 
 Glimmers::Now Life::in_the_dark(const Now& now) const {
-    return {now.camera, now.lighting, 1 - now.lighting.room(rooms_.current()->index).open, static_cast<float>(clock_ % 100000), now.has_link, now.link_x, now.link_y};
+    return {now.camera, now.lighting, 1 - now.lighting.room(rooms_.current()->index).open, now.heroes};
 }
 
 // Without a storm they take their time.
@@ -480,28 +488,71 @@ void Life::carry_petal(const Now& now) {
     flutter(petal);
 }
 
-// Dust is only seen where light falls: under the lamps, and in the shafts of light from windows and holes. Half of it hangs in these.
+// Dust is only seen where light falls: under the lamps, and in the shafts of light from windows and holes. Half of it hangs in these. Where it snows outside of an
+// opening (openings.h) flakes come in with its light, and sink much faster than dust does.
 void Life::show_dust(const Habits& habits, const Now& now) {
     constexpr int kMost = 72, kEvery = 1009;
+    constexpr double kDustSinks = 0.006, kFlakesSink = 0.0030, kSways = 1.6;
     const double wide = now.camera.width() + 64, high = now.camera.height() + 76;
     const auto within = [](double at, double length) { return at - std::floor(at / length) * length; };
     const double time = static_cast<double>(clock_), left = now.camera.x, top = now.camera.y;
     const RoomModel* const here = rooms_.current();
     const Sunlight& sunlight = now.lighting.room(here->index).sunlight;
+    const Opening* const opening = opening_of(sunlight.style);
+    const bool snows = opening && opening->snows;
+    const bool sand = habits.threads.where == RoomThreads::Habit::kOverWalls;
+    if ((habits.dust <= 0 && !snows) || (sand && now.lighting.is_lair(here->index))) return;
+    // A little sand blows over the sill. The grains fall faster than the dust in the shaft and leave its light.
+    if (sand && sunlight.has_sun()) {
+        for (int i = 0; i < sunlight.count * 24; i++) {
+            const RoomWindow& gap = sunlight.panes[i % sunlight.count].window;
+            const double age = within(chance(i, kEvery, 331) + time * (0.020 + 0.008 * chance(i, kEvery, 332)), 1.0);
+            const double wind = (14 + 10 * chance(i, kEvery, 333)) * age;
+            const auto from = gap.at(8 * (chance(i, kEvery, 334) - 0.5), 10, 0);
+            Particle grain;
+            grain.x = static_cast<float>(from.x - wind);
+            grain.y = static_cast<float>(from.y + 0.38 * wind);
+            grain.z = static_cast<float>(from.z - 29 * age * age);
+            grain.light = Particle::kShines;
+            grain.strength = static_cast<float>(2.2 * age * (1 - age));
+            grain.size = static_cast<float>(0.22 + 0.26 * chance(i, kEvery, 335));
+            grain.colour = grain.last = habits.dust_colour;
+            grain.age = 1;
+            grain.life = 1000;
+            grain.depth.row = 6;
+            shown_.push_back(grain);
+        }
+    }
+    const bool wood = sunlight.style == RoomWindow::kBreach && sunlight.has_sun();
+    const SunRays rays = wood ? sun_rays(here->index, sunlight.panes[0].window, now.time * SunRays::kSway) : SunRays{};
     for (int i = 0; i < static_cast<int>(static_cast<float>(kMost) * much_ * static_cast<float>(now.camera.times())); i++) {
         const auto own = [&](int which) { return chance(i, kEvery, which); };
         const double pace = static_cast<double>(habits.drift) * (0.6 + own(320));
         Particle mote;
         float seen = 1;
-        if (i % 2 && sunlight.has_sun()) {
+        const bool is_in_light = i % 2 && sunlight.has_sun(), is_flake = is_in_light && snows;
+        if (is_in_light && wood) {
+            // The room is open to the sky. Dust drifts through the last stretch of the light, just above the floor.
+            const Sunlight::Pane& pane = sunlight.panes[0];
+            const float across = static_cast<float>(within(own(321) * 52 + time * pace, 52) - 26);
+            const float back = static_cast<float>(20 * (2 * own(323) - 1) + 2 * std::sin(i + time * 0.012));
+            const float up = static_cast<float>(within(own(322) * 68 - time * pace * 0.6, 68));
+            seen = rays.in_air(across, back) * std::clamp(std::min(up, 68 - up) / 12, 0.0f, 1.0f);
+            if (seen <= 0) continue;
+            mote.z = up + (pane.window.lower ? kLowerFloor : 0);
+            const float east = sunlight.across + static_cast<float>(pane.window.down.x) / pane.rise;
+            mote.x = pane.x + across - sunlight.across * mote.z - east * back / sunlight.down;
+            mote.y = pane.y - back - sunlight.down * mote.z;
+        } else if (is_in_light) {
             // From the glass of a window down its light, and slowly through that
             const RoomWindow& window = sunlight.panes[i / 2 % sunlight.count].window;
             const RoomWindow::Shape& shape = shape_of(window.style);
-            const double along = within(own(322) + time * pace * 0.006, 1), fallen = along * window.fallen;
-            const RoomWindow::Way from = window.at((within(own(321) + time * pace * 0.011, 1) * 2 - 1) * shape.half, (own(323) * 2 - 1) * shape.tall, 0);
+            const double along = within(own(322) + (is_flake ? time * kFlakesSink * (0.7 + 0.6 * own(320)) : time * pace * kDustSinks), 1), fallen = along * window.fallen, grown = 1 + static_cast<double>(sunlight.near) * fallen;
+            const RoomWindow::Way from = window.at((within(own(321) + time * pace * 0.011, 1) * 2 - 1) * shape.half * grown, (own(323) * 2 - 1) * shape.tall * grown, 0);
             mote.x = static_cast<float>(from.x) + sunlight.across * static_cast<float>(fallen);
             mote.y = static_cast<float>(from.y) + sunlight.down * static_cast<float>(fallen);
             mote.z = static_cast<float>(from.z - fallen);
+            if (is_flake) mote.x += static_cast<float>(kSways * std::sin(time * 0.05 + i));
             seen = static_cast<float>(std::min(6 * along * (1 - along), 1.0));
         } else {
             mote.x = static_cast<float>(within(own(321) * wide + time * pace - left, wide) + left - 32);
@@ -509,19 +560,20 @@ void Life::show_dust(const Habits& habits, const Now& now) {
             mote.z = static_cast<float>(8 + own(323) * 40 + std::sin(time * 0.02 + i) * 4);
         }
         const Lighting::Room& room = now.lighting.room_at(static_cast<double>(mote.x), static_cast<double>(mote.y));
-        const float falls = room.sunlight.through(mote.x, mote.y, mote.z) * seen;
+        const float falls = room.sunlight.through(mote.x, mote.y, mote.z) * (wood && is_in_light ? 1 : seen);
         float light = room.walls ? 3.0f * falls * falls * room.mood.beam_strength : 0.05f + 1.5f * room.mood.beam_strength;
         light *= room.open;
         for (int k = 0; k < Lamps::kMost; k++) {
             const Lamp& lamp = now.lighting.lamps().at(k);
             if (lamp.sum() > 0) light += lamp.arrive(mote.x, mote.y, mote.z).part * (room.walls ? 0.25f : 0.5f) * std::max(lamp.colour.red, lamp.colour.blue);
         }
-        mote.strength = std::clamp(light * habits.dust * static_cast<float>(0.6 + 0.4 * std::sin(time * 0.03 + i * 2.4)), 0.0f, 0.6f);
+        if (wood && is_in_light) light *= seen;
+        mote.strength = std::clamp(light * (is_flake ? kFlakesShine : habits.dust) * static_cast<float>(0.6 + 0.4 * std::sin(time * 0.03 + i * 2.4)), 0.0f, 0.6f);
         if (mote.strength < 0.02f) continue;
         mote.light = Particle::kShines;
         mote.depth.row = 6;
-        mote.size = 0.20f + 0.24f * static_cast<float>(own(324));
-        mote.colour = mote.last = habits.dust_colour;
+        mote.size = (0.20f + 0.24f * static_cast<float>(own(324))) * (is_flake ? 1.7f : (sand || wood) && is_in_light ? 1.5f : 1.0f);
+        mote.colour = mote.last = is_flake ? kFlake : habits.dust_colour;
         mote.age = 1;
         mote.life = 1000;
         shown_.push_back(mote);

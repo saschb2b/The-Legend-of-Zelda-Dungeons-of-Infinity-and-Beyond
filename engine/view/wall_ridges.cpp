@@ -14,7 +14,9 @@ struct WallRidges::Form {
     double side = 2, high = 2.8;            // so far from its edge the top begins, and so high it lies over the wall's
     int stone = 4;                          // tiles from one joint to the next: 1, 2 or 4
     double notch = 0, bulge = 0;            // how much lower and narrower a stone is at its ends, and how far the middle of a tile stands out
-    double zigzag = 0, thorns = 0;          // how far its crest goes to both sides, and what grows out of it
+    double zigzag = 0;                      // how far its crest goes to both sides
+    bool is_level = false;                  // it is as high as the crowns beside it, and has a joint instead of sides
+    bool is_none = false;                   // nothing lies there: the lips on both sides are all that the drawing has
 };
 
 namespace {
@@ -29,12 +31,13 @@ static_assert(Walls::kReach * kTile - Walls::kCut == 2 * kTile + kLines[1] && Wa
 constexpr double kWide = kLines[2];        // of what lies along a northern edge
 constexpr int kOfCrown = 7;                // pieces of a crown behind its foot
 constexpr double kOuterLine = 1.7;         // so wide is the pale edge around the room
+constexpr double kBroken = 1.5;            // and so wide the broken edge of a top (kBevel, wall_tops.cpp)
 
 constexpr double kLine = 3, kMiddle = 5, kNotch = 1.5;  // the first: where the pale line of a thick one ends
-constexpr Form kSmooth{}, kRound{2.4, 3.2, 2, 1}, kNarrow{3.3, 3.4, 2}, kScaled{2, 2.6, 1, 0, 2}, kPeaked{kMiddle, 5, 1, 0, 0, 2.4}, kThorny{3, 3, 4, 0, 0, 0, 8};
+constexpr Form kSmooth{0.5, 0.9, 2, 0, 0, 0, true}, kRaised{}, kRound{2.4, 3.2, 2, 1}, kNarrow{3.3, 3.4, 2}, kScaled{2, 2.6, 1, 0, 2}, kPeaked{kMiddle, 5, 1, 0, 0, 2.4}, kNone{0, 0, 4, 0, 0, 0, false, true};
 // Of the castle, the basement, the prison, the catacombs, the sewers, the caves, the lair in the desert, the ruins, the temple in the water, the
 // mines, the lair in the rock, the fortress, and the castle's last floor
-constexpr Form kForms[] = {kSmooth, kSmooth, kSmooth, kRound, kNarrow, kRound, kRound, kNarrow, kScaled, kRound, kPeaked, kThorny, kSmooth};
+constexpr Form kForms[] = {kSmooth, kSmooth, kSmooth, kRound, kNarrow, kRound, kRound, kNarrow, kScaled, kRound, kPeaked, kNone, kSmooth};
 
 constexpr double kSame = 0.01;
 constexpr double kShownBelow = 20, kShownBehind = 38;  // Of an edge the shader draws ten pixels below it and nineteen above.
@@ -44,6 +47,7 @@ double between(double from, double to, double part) { return from + (to - from) 
 // Over the top of the wall, so far from its edge
 double rise_at(const Form& form, double far) {
     constexpr double kFoot = 0.4, kMore = 1.2;
+    if (form.is_level) return between(0, form.high, far / form.side);
     return far < form.side ? between(kFoot, form.high, far / form.side) : form.high + (form.side < kMiddle ? between(0, kMore, (far - form.side) / (kMiddle - form.side)) : 0);
 }
 
@@ -85,17 +89,6 @@ Face filling(double left, double upper, double right, double lower) {
     return {WallRidges::kFilling, {{left, upper, kLevel, 0.5, kPlain}, {right, upper, kLevel, 0.5, kPlain}, {left, lower, kLevel, 0.5, kPlain}, {right, lower, kLevel, 0.5, kPlain}}, 0};
 }
 
-// A thorn from its root on a bar to its tip. Each of its two sides is a triangle, whose corners go around like those of the other faces.
-void grow_thorn(double root_x, double root_y, double way_x, double way_y, double reach, std::vector<Face>& faces) {
-    constexpr double kThick = 3, kInside = 2.4, kRoot = 3.2, kFoot = 1.15, kTip = 1.3;
-    const Spot root{root_x - way_x * kInside, root_y - way_y * kInside, kRoot, 0.5, 0.5}, tip{root_x + way_x * reach, root_y + way_y * reach, kTip, 0.8, 0.5};
-    for (const int side : {-1, 1}) {
-        // To the left of its way, seen from above, and to the right
-        const Spot foot{root_x - way_y * kThick * -side, root_y + way_x * kThick * -side, kFoot, 0.5, 0.3};
-        faces.push_back({WallRidges::kSide, {side < 0 ? root : tip, tip, side < 0 ? root : foot, side < 0 ? foot : root}, 0.5});
-    }
-}
-
 }  // namespace
 
 double WallRidges::line_of(int piece) {
@@ -112,7 +105,7 @@ int WallRidges::piece_at(double place) {
 // --- Where they are --------------------------------------------------------------------------------------------------
 
 // They lie on high walls, behind the crowns of all sides and within the outer edge of the top.
-WallRidges::Piece WallRidges::find_piece(const Walls& walls, int across, int down) const {
+WallRidges::Piece WallRidges::find_piece(const Walls& walls, int across, int down) {
     const int column = across / kPieces, row = down / kPieces, right = across % kPieces, lower = down % kPieces;
     const Walls::Tile& tile = walls.tile(column, row);
     if (tile.kind == Walls::kLow) return kLow;
@@ -131,6 +124,12 @@ WallRidges::Piece WallRidges::find_piece(const Walls& walls, int across, int dow
         }
     }
     return kRidge;
+}
+
+bool WallRidges::between_crowns(const Walls& walls, int column, int down) {
+    const int middle = column * kPieces;
+    return find_piece(walls, middle - 1, down) == kRidge && find_piece(walls, middle, down) == kRidge
+        && find_piece(walls, middle - 3, down) == kCrown && find_piece(walls, middle + 2, down) == kCrown;
 }
 
 void WallRidges::find(const Walls& walls, int kind) {
@@ -175,6 +174,13 @@ WallRidges::Rim::End WallRidges::end_rim(const Walls& walls, int column, int row
     const WallLedge ledge = wall_ledge(kind_, Walls::kAside);
     const double edge = (side > 0 ? column + 1 : column) * kTile;
     if (walls.lies(column + side, row)) return {edge - side * ledge.from, edge - side * ledge.to, false};
+    // Or the wall ends behind the next tile, whose top is cut back. So the edge goes on up to where that is broken, or the crown before it would end in two ways there.
+    if (walls.kind(column + side, row) == Walls::kHigh && walls.kind(column + side, row - 1) == Walls::kLow && walls.kind(column + 2 * side, row) == Walls::kEmpty) {
+        const int across = side > 0 ? (column + 1) * kPieces : column * kPieces - 1;
+        for (int i = 0; i < 2; i++) pieces_[static_cast<size_t>((row * kPieces + i) * width_ * kPieces + across)] = kBrink;
+        const double end = edge + side * (kTile - Walls::kCut - kBroken);
+        return {end, end, false};
+    }
     // Or another wall comes from the north. Between its crown and the one south of here there is a gap.
     int pieces = 0;
     if (walls.kind(column + side, row - 1) == Walls::kHigh) {
@@ -248,12 +254,17 @@ std::vector<WallRidges::Face> WallRidges::faces(int column, int row) const {
     return faces;
 }
 
+// So far does what closes a gap reach under the stones around it. They lie a little higher, and between both one would see into the wall, so it does where all of a top is plain.
+double WallRidges::reach() const { return has_plain_tops(kind_) || !has_outer_line(kind_) ? 0.9 : 0; }
+
 // What closes a gap between crowns. The pale edge around the room goes on next to it.
 void WallRidges::add_level(int column, int row, Piece which, std::vector<Face>& faces) const {
+    const bool has_line = has_outer_line(kind_);
+    const double under = reach(), line = has_line ? kOuterLine : -0.4;
     for (int i = 0; i < kPieces * kPieces; i++) {
         const int across = column * kPieces + i % kPieces, down = row * kPieces + i / kPieces;
         if (piece(across, down) != which) continue;
-        double left = line_of(across) - column * kTile + (piece(across - 1, down) == kNone ? kOuterLine : 0), right = line_of(across + 1) - column * kTile - (piece(across + 1, down) == kNone ? kOuterLine : 0);
+        double left = line_of(across) - column * kTile + (piece(across - 1, down) == kNone ? line : -under), right = line_of(across + 1) - column * kTile - (piece(across + 1, down) == kNone ? line : -under);
         // Below what lies along a northern edge there is none. It would show in the joints of that.
         for (const Rim& rim : rims_) {
             const double from = std::max(rim.first.edge, rim.first.inner) - column * kTile, to = std::min(rim.last.edge, rim.last.inner) - column * kTile;
@@ -261,7 +272,7 @@ void WallRidges::add_level(int column, int row, Piece which, std::vector<Face>& 
             if (left >= from && left < to) left = to;
             if (right > from && right <= to) right = from;
         }
-        if (right - left > kSame) faces.push_back(filling(left, line_of(down) - row * kTile, right, line_of(down + 1) - row * kTile));
+        if (right - left > kSame) faces.push_back(filling(left, line_of(down) - row * kTile - under, right, line_of(down + 1) - row * kTile + under));
     }
 }
 
@@ -270,8 +281,10 @@ void WallRidges::add_bar(int column, int row, std::vector<Face>& faces) const {
     constexpr double kOutside = 99;
     constexpr int kShort = 4;  // tiles: what is not as long would lie there like a lump, so the gap has only stones that are level with the crowns
     const bool thick = is_thick(column, row);
-    const Bar bar = thick ? Bar{&kSmooth, false, false, true} : bar_of(column, row);
-    if (bar.straight && bar.tiles < kShort) return add_level(column, row, kRidge, faces);
+    // Where no line goes around the room there is none around its ceiling either, and on a plain field lies nothing.
+    if (has_plain_tops(kind_) || (thick ? !has_outer_line(kind_) : kForms[kind_].is_none)) return add_level(column, row, kRidge, faces);
+    const Bar bar = thick ? Bar{&kRaised, false, false, true} : bar_of(column, row);
+    if (bar.straight && bar.tiles < kShort && !bar.form->is_level) return add_level(column, row, kRidge, faces);
     bool is_end[kAround][kAround];  // the edge over a low wall is none, and a thick one goes on up to its northern edge
     for (int i = 0; i < kAround * kAround; i++) {
         const Piece there = piece(column * kPieces + kFirst + i % kAround, row * kPieces + kFirst + i / kAround);
@@ -301,7 +314,6 @@ void WallRidges::add_bar(int column, int row, std::vector<Face>& faces) const {
         return lines;
     };
     lay(column, row, bar, lines_of(false), lines_of(true), far_at, faces);
-    if (bar.straight && bar.form->thorns > 0) add_thorns(column, row, bar, faces);
 }
 
 // Everything between these lines of a tile that is not at its edges. `far_at` says how far a place is from those, along which its sides rise.
@@ -323,13 +335,27 @@ void WallRidges::lay(int column, int row, const Bar& bar, std::vector<double> ac
         const double off = (aside - bar.middle) / half, notch = ends_there(number, place, form.stone), up = std::min(far / form.side, 1.0);
         spot.rise -= form.notch * notch * up;
         aside += form.bulge * std::sin(place / kTile * std::acos(-1.0)) * off - 0.5 * form.notch * notch * off;
-        aside += form.zigzag * (number % 2 ? 1 : -1) * (1 - 2 * place / kTile) * std::max(1 - std::abs(off), 0.0) * up;
+        if (form.zigzag > 0) {
+            // The crest of the mountain breaks unevenly, with the same height and lean on both sides of a tile boundary.
+            const int line = number * kTile + static_cast<int>(std::lround(place));
+            const double crest = std::max(1 - std::abs(off), 0.0) * up;
+            const double crack = std::max(1 - std::abs(aside - bar.middle) / 0.32, 0.0);
+            aside += form.zigzag * (2 * chance(line, 32, 8) - 1) * crest;
+            spot.rise += (1.4 * chance(line, 32, 9) - 0.85 - 0.86 * crack) * crest;
+            spot.along = 0.5;
+        }
         return spot;
     };
     if (bar.straight) {
         std::vector<double>& lines = bar.level ? across : down;
+        if (form.zigzag > 0) {
+            std::vector<double>& profile = bar.level ? down : across;
+            profile.insert(profile.end(), {bar.middle - 0.32, bar.middle, bar.middle + 0.32});
+            lines.push_back(0.5 * kTile);
+        }
         if (form.notch > 0) lines.insert(lines.end(), {kNotch, kTile - kNotch});
         if (form.bulge > 0) lines.insert(lines.end(), {0.25 * kTile, 0.5 * kTile, 0.75 * kTile});
+        if (form.is_level) lines.insert(lines.end(), {form.side, kTile - form.side});  // so wide is a joint between two slabs as well
     }
     sort_lines(across);
     sort_lines(down);
@@ -340,38 +366,14 @@ void WallRidges::lay(int column, int row, const Bar& bar, std::vector<double> ac
             constexpr double kStep = 0.05;
             const double falls_x = std::abs(far_at(middle_x + kStep, middle_y) - far_at(middle_x - kStep, middle_y)), falls_y = std::abs(far_at(middle_x, middle_y + kStep) - far_at(middle_x, middle_y - kStep));
             const bool level = falls_x + falls_y > 0 ? falls_y >= falls_x : bar.level;
-            Face face{bar.thick && far > kLine ? kRoofing : far < form.side ? kSide : kTop, {}, 0};
+            const bool aside = far < form.side;
+            Face face{bar.thick && far > kLine ? kRoofing : form.is_level ? (aside ? kJoint : kSlab) : aside ? kSide : kTop, {}, 0};
             for (size_t i = 0; i < 4; i++) {
                 face.at[i] = spot_at(across[x + i % 2], down[y + i / 2], level, bar.straight && (bar.level ? middle_y : middle_x) > bar.middle);
                 if (face.sort == kRoofing) face.at[i].rise = rise_at(form, kLine);
             }
             face.chance = chance(whole(level ? column : row, form.stone), level ? row / 2 : column / 2, 47);
             faces.push_back(face);
-        }
-    }
-}
-
-// One thorn grows out of either side of a tile and lies on the crown there, and two out of the end.
-void WallRidges::add_thorns(int column, int row, const Bar& bar, std::vector<Face>& faces) const {
-    constexpr double kRootAside = 2.2, kStraight = 0.85, kAslant = 0.5, kBeyond = 0.5, kHalf = kTile / 2.0;
-    const double reach = bar.form->thorns;
-    const auto ends_at = [&](double x, double y, int way_x, int way_y) {
-        const int across = column * kPieces, down = row * kPieces;
-        return piece(across + piece_at(x - way_x * kBeyond), down + piece_at(y - way_y * kBeyond)) == kRidge && piece(across + piece_at(x + way_x * kBeyond), down + piece_at(y + way_y * kBeyond)) == kCrown;
-    };
-    // To which side of the middle this tile lies
-    const double side = kHalf < bar.middle ? -1 : 1, beside = bar.middle + side * kRootAside;
-    for (const int way : {-1, 1}) {
-        const double edge = way > 0 ? bar.to : bar.from;
-        if (edge >= 0 && edge <= kTile && ends_at(bar.level ? kHalf : edge, bar.level ? edge : kHalf, bar.level ? 0 : way, bar.level ? way : 0)) {
-            if (bar.level) grow_thorn(kHalf, edge, 0, way, reach, faces);
-            else grow_thorn(edge, kHalf, way, 0, reach, faces);
-        }
-        for (const double end : kLines) {
-            const double at = way > 0 && end == 0 ? kTile : end;
-            if (bar.level ? !ends_at(at, beside, way, 0) : !ends_at(beside, at, 0, way)) continue;
-            if (bar.level) grow_thorn(at, beside, way * kStraight, side * kAslant, reach, faces);
-            else grow_thorn(beside, at, side * kAslant, way * kStraight, reach, faces);
         }
     }
 }
@@ -388,7 +390,7 @@ void WallRidges::add_rim(const Rim& rim, int column, std::vector<Face>& faces) c
     const double from = std::min(rim.first.edge, rim.first.inner), to = std::max(rim.last.edge, rim.last.inner);
     const int count = std::max(static_cast<int>(std::lround((to - from) / (ledge.course ? ledge.course->length : 2 * kTile))), 1);
     const double length = (to - from) / count, start_of_rest = std::max(from, left), end_of_rest = std::min(to, right);
-    if (wide < kWide && end_of_rest - start_of_rest > kSame) faces.push_back(filling(start_of_rest - left, wide, end_of_rest - left, kWide));
+    if (wide < kWide && end_of_rest - start_of_rest > kSame) faces.push_back(filling(start_of_rest - left, wide - reach(), end_of_rest - left, kWide + reach()));
     for (int stone = std::max(static_cast<int>((left - from) / length), 0); stone < count && from + stone * length < right; stone++) {
         const double start = std::max(from + stone * length, left), stop = std::min(from + (stone + 1) * length, right);
         if (stop - start < kSame) continue;

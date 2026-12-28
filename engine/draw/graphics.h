@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/png.h"
@@ -62,7 +63,7 @@ public:
     // one. Here everything keeps its number then. What was made of pixels, corners or texts comes back by itself as soon as something is drawn
     // with it. That needs a copy of it, so where it can happen this comes before start().
     void keep_copies() { keeps_ = true; }
-    // Some of what is drawn on may be a canvas for HDR, or stand for the window as one (set_bright, set_window_framebuffer). Also before start().
+    // Some of what is drawn on may be a canvas for HDR, or stand for the window as one (set_bright, set_window_framebuffer). Also before start(), or renew().
     void expect_bright() { gl_.has_bright_canvases = true; }
     bool keeps_copies() const { return keeps_; }
     // The new context is current. Surfaces come back with nothing on them: who keeps something there asks is_blank() before he goes on with it.
@@ -137,6 +138,10 @@ public:
     // so it takes twice the memory. Empties it if that changes. Where the device cannot do it, it stays as it is.
     void set_bright(int surface, bool is_bright);
     bool is_bright(int surface) const { return textures_[slot_of(surface)].bright; }
+    // From now on a surface knows how far away everything on it is (set_depth). Gives the texture that says so, from 0 to 1, for whoever draws with the
+    // finished picture. It goes with the surface.
+    int add_depth(int surface);
+    bool has_depths();  // whether there are any here. The first question tries it
     // Where a part of a texture begins and ends in it, from 0 to 1. What a view has drawn in its port is found again to the pixel.
     Rectangle share(int texture, const Rectangle& part) const;
     // Copies all four channels of a part of a texture as they are. The part must lie within it, here as in read().
@@ -183,6 +188,13 @@ public:
     // The alpha channel is not needed for blending where everything behind is opaque, so it can keep another number for each pixel:
     // what is drawn from now on leaves this one there, from 0 to 1, as far as it covers what is behind it.
     void set_alpha_mark(float mark);
+    // On a surface with depths: what lies behind something that is there already is left out, and what is drawn hides whatever comes later behind it.
+    // What lies right on something else comes a little nearer for that. One-sided is what has nothing behind its faces: from there one sees through it.
+    // The same is what has left its depths before: of all its faces each pixel gets the first one only, so it can shine through as one thing.
+    static constexpr uint32_t kTested = 1, kHiding = 2, kNearer = 4, kOneSided = 8, kSameDepth = 16;
+    void set_depth(uint32_t how);
+    uint32_t depth() const { return state_.depth; }
+    void clear_depth();
     void set_filter(bool on);
     bool filter() const { return filter_; }
 
@@ -280,8 +292,10 @@ public:
 
     // The same in space: a block of quads that never changes, of which parts can be drawn. The two triangles of a quad meet between
     // its first and its third corner. Corners that several quads have in common are sent once (shared_corners.h). remove_block takes it away again.
-    int add_mesh(const Corner* corners, size_t quads);
+    int add_mesh(const Corner* corners, size_t quads, bool one_sided = false);  // so if parts of it are drawn that way
     void draw_mesh(int mesh, uint32_t first_quad, uint32_t quads, int texture);
+    void fill_mesh(int mesh, const Corner* corners, size_t quads);  // For one that does change: it has these from now on
+    size_t bytes_of(int block) const;  // that the graphics processor keeps of it
     size_t count_blocks() const;  // also meshes. For tests: whoever made some takes them away again
     size_t count_surfaces() const;
 
@@ -342,8 +356,9 @@ public:
     // --- The last part of a picture once more: rest.cpp ----------------------------------------------------------------
     // For pictures between two steps of the game (view/between.h), where only what lies below that part is different. What is drawn from keep_rest()
     // to end_rest() is sent as always, but kept as well, and so are the recordings of this picture. draw_rest() draws it once more, exactly as it was.
-    // forget_rest() lets go of all that, and has to come before the next picture.
-    void keep_rest();
+    // Where several pictures lie beside each other in one window each of them has such a part, and maybe what lies over all of them has one as well:
+    // keep_rest() begins the next one and gives its number. forget_rest() lets go of all that, and has to come before the next picture.
+    int keep_rest();
     void end_rest();
     // What is drawn from tie() to untie() stands beside something in what lies below, and goes with that by whole pixels of the window: by so many now, and
     // by others when it is drawn once more, which are given in the order of these calls.
@@ -352,7 +367,7 @@ public:
     };
     void tie(const Shift& by);
     void untie();
-    void draw_rest(const std::vector<Shift>& ties = {});
+    void draw_rest(int number, const std::vector<Shift>& ties = {});
     void forget_rest();
     bool has_rest() const { return rest_goes_ == kIsKept; }
     size_t rest_memory() const;  // so many bytes are kept for it
@@ -378,6 +393,19 @@ public:
     bool has_missed() const { return has_missed_; }  // Somebody needed what is gone. So the pictures since then are not right
     size_t count_left_out() const { return left_out_.size(); }  // for tests: parts of this picture and the last one
 
+    // --- A picture in portions: portions.cpp ---------------------------------------------------------------------------
+    // Some drivers do the last work on a shader when something is drawn with it for the first time, and once more for another blending or another kind of
+    // surface. On one PC that made three seconds for the first picture of a view. So such a picture can go out in portions, while others show that the
+    // program goes on: what is drawn from hold_back() to end_holding() waits. Not on the window, because others draw there in the meantime.
+    void hold_back();
+    void end_holding();
+    // Sends as much of it as the graphics chip gets through with in so many seconds, and at least one drawing. False if nothing is left. Whoever needs
+    // something of it before that, or changes what it is drawn with, sends all of it by that.
+    bool send_portion(double seconds);
+    void send_held();
+    bool has_held() const { return !held_.empty(); }
+    size_t count_held() const;  // drawings
+
 private:
     // A place for a texture. Its number is made of the place and of how often that was used before, so that the number of a
     // removed texture does not name the next one. Place 0 stays empty and stands for everything that does not exist.
@@ -387,6 +415,8 @@ private:
         int width = 0, height = 0;   // 0 for a free place
         bool small = false;          // it has 2 bytes for a pixel
         bool bright = false;         // or 8
+        int depths = 0;              // of a surface: the place of the texture with its depths,
+        int depths_of = 0;           // and of that one the place of the surface
         Detail detail;
         Area port;                   // the last one that was a part of it
         uint32_t sampling = 0;       // as OpenGL knows it
@@ -406,6 +436,7 @@ private:
         uint32_t forgotten = 0;      // and the last one of those that nobody can draw any more
         uint32_t echoes = kAll;      // of so many pictures before
         bool is_stale() const { return left_out > changed; }
+        size_t bytes() const { return static_cast<size_t>(width) * static_cast<size_t>(height) * (small ? 2 : bright ? 8 : 4); }
     };
     static constexpr int kPlaces = 65536;
     static constexpr uint32_t kAll = 0xffffffff, kNoPicture = 0xffffffff;
@@ -419,6 +450,7 @@ private:
         std::vector<uint16_t> order_copy;
         std::vector<uint32_t> firsts;  // the first corner of each kMostQuads quads, then
         int quads = 0;
+        size_t bytes = 0;            // of both buffers
         bool solid = false;          // made of Corners
         uint32_t used = 0;           // number of the submit that draws it next
     };
@@ -437,6 +469,7 @@ private:
         uint32_t most = 0;           // 1: the greater one stays, whatever the factors are
         uint32_t writes = 15;        // bits for red, green, blue, alpha
         uint32_t mark = 0;           // for the factor kConstantAlpha, 0 to 255
+        uint32_t depth = 0;          // kTested and so on
     };
 
     struct Matrices {
@@ -445,7 +478,8 @@ private:
     };
 
     struct Command {
-        enum Kind { kQuads, kLines, kBlock, kClear, kDone } kind = kQuads;
+        enum Kind { kQuads, kLines, kBlock, kClear, kClearDepth, kDone } kind = kQuads;
+        bool is_clearing() const { return kind == kClear || kind == kClearDepth; }
         uint32_t first = 0;          // vertex, or the colour
         uint32_t count = 0;          // of vertices
         State state;
@@ -475,6 +509,13 @@ private:
         std::vector<Vertex> vertices;
         std::vector<Matrices> matrices;
         std::vector<uint32_t> uniform_values, uniform_places;
+    };
+
+    // The same for one that goes out in portions
+    struct Held {
+        LeftOut lists;                  // its commands in the order in which they go
+        size_t next = 0;                // of them
+        uint32_t buffer = 0;            // with its vertices, from the first portion on
     };
 
     struct Target {
@@ -519,6 +560,7 @@ private:
     void delete_texture(size_t slot);
     void empty_surface(size_t slot);
     void give_pixels(size_t slot);
+    void give_depths(size_t slot);
     void tell_lost(const Texture& surface);
     void read_coarse(int surface, const Area& part, uint8_t* rgba);
     size_t new_block();
@@ -561,6 +603,7 @@ private:
     void send_small(const Shader& shader);
     void send_textures(const State& state);
     void send_blending(const State& state);
+    void send_depth(const State& state);
     void use_vertices(uint32_t buffer, uint32_t first, bool solid = false);
     void use_order(uint32_t buffer);
     void bind_texture(int stage, uint32_t name);
@@ -568,18 +611,34 @@ private:
     void choose_passes();
     void begin_passes();
     bool is_cleared(const Command& command) const;
+    int drawn_as(int slot) const;
     bool is_new(const Pass& pass);
+    bool is_new(const Command& command);
     void ask(Pass& pass, const std::vector<Command>& commands);
     void note_drawn(Pass& pass, const std::vector<Command>& commands, uint32_t began);
-    void put_aside(Pass pass);
+    void put_aside(Pass pass, LeftOut& to) const;
     void keep_aside();
     void catch_up();
     void draw_after_all(size_t slot);
     void draw_left_out(LeftOut& from);
+    void exchange_lists(LeftOut& with);
+    // The number of the submit tells whose lists of uniforms those are that a shader had last. So what comes later than it was noted down needs one, too.
+    // Gives the present one.
+    uint32_t begin_older() { return std::exchange(submits_, kCaught + ++catches_); }
+
+    void hold_passes();
+    bool send_held(Held& from, double until);
+    void wait_for(const Command& command);
+    bool is_held(size_t slot) const;
+    void submit_for(size_t slot);
+
+    // What is left out or held back may still need what somebody removes now.
+    bool keeps_removed() const { return watches_ || holds_back_ || !held_.empty(); }
     void remove_later(size_t slot, uint32_t buffer) { later_.push_back({picture_, slot, buffer}); }
 
     OpenGL gl_;
     int largest_texture_ = 0;
+    bool tried_depths_ = false, depths_work_ = false;  // has_depths
     bool corners_read_ = false;
     int window_width_ = 0, window_height_ = 0;
     int window_left_ = 0, window_below_ = 0;
@@ -633,8 +692,12 @@ private:
     std::vector<int> order_;                  // of the passes
     uint32_t submits_ = 1;
     enum { kNoRest, kIsBeingDrawn, kIsKept } rest_goes_ = kNoRest;
-    std::vector<Command> rest_;               // of the picture (keep_rest)
-    size_t rest_from_ = 0;                    // the first of commands_ that belongs to it
+    std::vector<Command> rest_;               // of the picture (keep_rest), and of those beside it
+    struct Rest {
+        size_t command = 0, tie = 0;
+    };
+    std::vector<Rest> rests_;                 // where each of these parts begins in rest_ and in ties_
+    size_t rest_from_ = 0;                    // the first of commands_ that belongs to the present one
     std::vector<Shift> ties_;                 // of this picture
     int tie_ = 0;                             // the one that is being drawn
 
@@ -643,7 +706,8 @@ private:
     Seen audience_ = Seen::kWhole;
     uint32_t picture_ = 0, serial_ = 0;       // the numbers of this one and of the last pass
     uint32_t began_ = kNoPicture;             // the last pass of the picture before, while one is being drawn
-    uint32_t catches_ = 0;                    // so often something was drawn later
+    static constexpr uint32_t kCaught = 0x80000000;
+    uint32_t catches_ = 0;                    // so often something was drawn later, with a number from kCaught on in place of the submit's
     std::vector<uint8_t> needed_;             // for each texture whether a pass that comes later needs what lies on it
     std::vector<uint64_t> tried_;             // the kinds of drawing that the graphics chip has seen
     std::vector<int> echoes_;                 // fleeting surfaces of the last picture that this one has drawn with
@@ -656,6 +720,13 @@ private:
         uint32_t buffer;                      // 0 for a texture
     };
     std::vector<Removed> later_;              // what is left out may still need it
+    void delete_removed(std::vector<Removed>::iterator from);  // to the end
+    bool holds_back_ = false;
+    std::deque<Held> held_;
+    struct {
+        double last = 0;                      // when the graphics chip was through with everything,
+        int missing = 0, after = 1;           // so many new kinds of drawing since then, and after how many somebody waits for it again
+    } looks_;
 
     // What OpenGL has been told, so that nothing is told twice.
     static constexpr int kNoTarget = -1;      // in place of the target after another part has used OpenGL's
@@ -668,7 +739,8 @@ private:
         uint32_t buffer = 0, first = 0, order = 0;
         bool clipping = false;
     } sent_;
-    uint32_t indices_ = 0;                    // the order of the corners for quads that have nothing in common
+    // The order of the corners for quads that have nothing in common. Their triangles go around in different ways in the first one, and in the same way in the other.
+    uint32_t indices_ = 0, turning_ = 0;
     static constexpr int kBuffers = 4;        // taken in turns, so that a picture never waits for the one before
     uint32_t buffers_[kBuffers] = {};
     size_t buffer_sizes_[kBuffers] = {};

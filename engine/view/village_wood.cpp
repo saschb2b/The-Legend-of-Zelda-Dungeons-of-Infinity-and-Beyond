@@ -2,8 +2,10 @@
 #include <cmath>
 #include <iterator>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/paint_box.h"
+#include "view/pumpkins.h"
 #include "view/solids.h"
 #include "view/village_models.h"
 
@@ -12,9 +14,7 @@ namespace beyond {
 namespace {
 
 using Paint = Modeller::Paint;
-using Knot = Modeller::Knot;
 using Box = PaintBox;
-constexpr double kPi = 3.14159265358979323846;
 
 Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.75) { return painted(colour, Matter::kWood, light, foot); }
 // Its grain runs from below to above.
@@ -100,22 +100,41 @@ void add_trough(Modeller& to, int seed) {
 // The smith's tub: a broad frame around water that is as blue as nothing else in the village
 template <Fill kFill>
 void add_square_tub(Modeller& to, int seed) {
-    const Paint frame = wood(Box::kSpice, 1), light = wood(Box::kCopper, 0.84), apron = upright(Box::kDark, 1), foot = upright(Box::kHollow, 1.3), edge = wood(Box::kBlack, 1.1);
+    const Paint frame = wood(Box::kSpice, 1), light = wood(Box::kCopper, 0.84), apron = upright(Box::kDark, 1), foot = upright(Box::kHollow, 1.3);
     constexpr double kHigh = 11.6, kFront = 23.8;
-    to.block({2.2, 8.6, 0}, {21.8, kFront - 1.4, 6}, 0.6, foot);
-    for (const double x : {1.4, 20.2}) to.block({x, kFront - 3, 0}, {x + 2.4, kFront - 0.4, 6}, 0.5, light);
-    to.block({1.6, 8, 4.6}, {22.4, kFront - 0.8, 9.6}, 0.8, apron);
+    for (double x : {1.4, 19.8}) {
+        to.block({x, kFront - 3.2, 0}, {x + 2.8, kFront - 0.4, 6}, 0.48, light);
+        if (AllAround::is_on()) to.block({x, 7.7, 0}, {x + 2.8, 10.5, 6}, 0.48, light);
+    }
+    // Staves held fast by a hoop under the rim, hidden by the apron at the front.
+    if (AllAround::is_on()) {
+        // The water already closes the top. Only the underside and the back need boards here.
+        to.shell(1, 1, foot, [](double u, double v) { return Vector{1.7 + 20.6 * u, 22.9 - 14.85 * v, 4.12}; });
+        to.shell(1, 1, foot, [](double u, double v) { return Vector{22.3 - 20.6 * u, 8.05, 9.42 - 5.3 * v}; });
+        const Paint band = painted(Box::kDarkIron, Matter::kIron, 0.99);
+        for (double x : {1.36, 20.86}) {
+            for (int i = 0; i < 4; i++) {
+                const double y = 8.05 + i * 3.68;
+                to.block({x, y, 4.1}, {x + 1.78, y + 3.61, 9.45}, 0.34, upright(Box::kDark, 0.91 + 0.14 * chance(seed, i, 143)));
+            }
+            to.block({x - 0.2, 7.98, 6.48}, {x + 1.98, 23.1, 7.64}, 0.22, band);
+        }
+    }
     // The board in front, cut in three bows
     Modeller front = to.upright({0, kFront - 0.6, 0});
     Outline board{{1.4, -10}, {22.6, -10}};
     for (int i = 0; i <= 12; i++) board.push_back({22.6 - 21.2 * i / 12, -5.4 + 1.5 * std::fabs(std::sin(3.14159 * i / 4))});
     front.plate(board, {12, -8}, -0.6, 0.4, 0.3, apron);
-    to.block({3.6, 9, 8.6}, {20.4, 21.4, 9.2}, 0.1, edge);
     kFill(to, {4.2, 9.2}, {19.8, 21}, 9.7, seed);
     // Its frame, with a lighter bead around the water
     to.block({0.6, 6.4, 8.8}, {23.4, 9.8, kHigh}, 0.9, frame);
-    for (const double x : {0.6, 19.8}) to.block({x, 8, 8.8}, {x + 3.6, 22.6, kHigh}, 0.9, frame);
-    to.block({0.6, 20.8, 8.8}, {23.4, kFront + 0.2, kHigh}, 0.9, frame);
+    for (double x : {0.6, 19.8}) to.block({x, 9.53, 8.8}, {x + 3.6, 21.1, kHigh - 0.1}, 0.47, frame);
+    to.block({0.6, 20.8, 8.8}, {23.4, kFront + 0.2, kHigh}, 0.67, frame);
+    if (to.is_fine()) {
+        for (double x : {2.26, 21.74}) {
+            for (double y : {8.12, 22.38}) to.turned(x, y, {{0.58, 11.46}, {0.53, 11.74}, {0.08, 11.74}}, cut_end(Box::kBrown));
+        }
+    }
     for (const double y : {8.6, 20.6}) to.block({3.4, y, kHigh - 1}, {20.6, y + 1.2, kHigh + 0.5}, 0.3, light);
     for (const double x : {3.2, 19.6}) to.block({x, 8.8, kHigh - 1}, {x + 1.2, 21.6, kHigh + 0.5}, 0.3, light);
 }
@@ -150,76 +169,42 @@ void add_bench(Modeller& to, int) {
     }
 }
 
+// Somebody has put a pumpkin on its end. There is still room for one who wants to sit.
+void add_carved_bench(Modeller& to, int seed) {
+    add_bench(to, seed);
+    const bool right = seed % 2 > 0;
+    Modeller on = to.laid({right ? 25.4 : 6.6, 9.2, 7.6}, {0, 1, 0}, {0, 0, 1}).sized({0, 0, 0}, 0.94);
+    build_pumpkin(on, seed / 2 + right, right ? -0.22 : 0.22);
+}
+
 // This one ends a fence, or stands in one from west to east.
 void add_fence_post(Modeller& to, int seed) { add_post(to, 3.8 + 0.4 * chance(seed, 0, 44), 11, 12.4 - 1.4 * chance(seed, 0, 45)); }
 // From this one a rail goes on to the south.
 void add_fence_way(Modeller& to, int seed) {
     add_fence_post(to, seed);
-    to.rod({{{4, 14, 8.6}, 1.6}, {{4.3, 18, 8.4}, 1.7}, {{4, 24, 8.6}, 1.6}}, wood(Box::kStraw, 0.92));
+    add_south_rail(to, seed);
 }
 void add_fence_rail(Modeller& to, int seed) {
     const double sunk = 0.5 * chance(seed, 0, 46);
     to.rod({{{-1.4, 11, 8.8}, 1.7}, {{4, 11.2, 8.6 - sunk}, 1.9}, {{9.4, 11, 8.8}, 1.7}}, wood(Box::kStraw, 0.92));
 }
 
-// The board over a gate of the palisade. Nobody reads its signs any more.
-void add_gate_board(Modeller& to, int) {
-    const Paint light = wood(Box::kTan), face_of = wood(Box::kBrown), dark = wood(Box::kBark);
-    Modeller board = to.leaning({24, 36, 40}, 0.3);
-    const auto bent = [](double x) { return x * x * 0.006; };
-    const auto beam = [&](double y, double thick, double z, const Paint& paint) {
-        std::vector<Knot> knots;
-        for (int i = -4; i <= 4; i++) knots.push_back({{i * 5.9, y + bent(i * 5.9), z}, thick});
-        board.rod(knots, paint);
-    };
-    Outline face;
-    for (int i = -4; i <= 4; i++) face.push_back({i * 5.4, -8.6 + bent(i * 5.4)});
-    for (int i = 4; i >= -4; i--) face.push_back({i * 5.4, 2.6 + bent(i * 5.4)});
-    board.plate(face, {0, -2}, -1.4, 0.4, 0.5, face_of);
-    beam(-9.4, 2, 0.4, light);
-    beam(3.2, 1.6, 0.4, light);
-    for (int i = 0; i < 8; i++) {
-        const double x = -16.8 + i * 4.8, y = -3 + bent(x);
-        board.block({x - 1.4, y - 2.4, 0.3}, {x + 1.4, y - 1.4, 0.9}, 0.3, dark);
-        board.block({x - (i % 3 ? 0.5 : 1.4), y - 2.4, 0.3}, {x + (i % 2 ? 1.4 : 0.4), y + 2.6, 0.9}, 0.3, dark);
-    }
-    // A smaller one hangs below it.
-    for (const double x : {-5.0, 5.0}) board.rod({{{x, 3, 0}, 0.4}, {{x, 7, 0}, 0.4}}, dark);
-    board.block({-8, 6.4, -0.8}, {8, 9.8, 0.6}, 0.6, light);
-}
-
 constexpr VillageBody kBodies[] = {{26, 86, add_trough<add_still_water>, 16, 16.5, 17, 8, false, false, add_trough<add_ice>},
-                                   {27, 89, add_square_tub<add_still_water>, 12, 16.5, 13, 9.5, false, false, add_square_tub<add_ice>}, {26, 82, add_bench, 16, 10.5, 17, 6.5, false, true},
+                                   {27, 89, add_square_tub<add_still_water>, 12, 16.5, 13, 9.5, false, false, add_square_tub<add_ice>}, {26, 82, add_bench, 16, 10.5, 17, 6.5, false, true, nullptr, nullptr, 0, nullptr, add_carved_bench},
                                    {26, 84, add_fence_post, 4, 11.6, 5.4, 4.2, true}, {29, 84, add_fence_way, 4, 13, 5, 7, true}, {27, 84, add_fence_rail, 4, 13, 5.4, 2.6, false},
-                                   {28, 84, add_fence_rail, 4, 13, 5.4, 2.6, false}, {19, 76, add_gate_board, 0, 0, 0, 0, false}};
+                                   {28, 84, add_fence_rail, 4, 13, 5.4, 2.6, false}, {19, 76, add_gate_board, 0, 0, 0, 0, false, false, nullptr, nullptr, 0, add_snowed_gate_board}};
 
 }  // namespace
+
+void add_south_rail(Modeller& to, int) {
+    to.rod({{{4, 14, 8.6}, 1.6}, {{4.3, 18, 8.4}, 1.7}, {{4, 24, 8.6}, 1.6}}, wood(Box::kStraw, 0.92));
+}
 
 void add_post(Modeller& to, double x, double y, double high) {
     const Paint bark = upright(Box::kOlive, 0.82), cut = cut_end(Box::kStraw);
     to.turned(x, y, {{3.5, 0}, {3.3, 1.6}, {3.2, high - 4.4}, {3.5, high - 1}, {3.1, high}, {0.01, high + 0.1}}, bark);
     const double wide = to.is_fine() ? 2.7 : 2.9;  // inside of its bark
     to.plate(oval({x, y}, wide, wide, to.is_fine() ? 16 : 12), {x, y}, high - 0.4, high + 0.3, 0.3, cut);
-}
-
-// Its point is cut anew from time to time, so it is lighter.
-void add_stake(Modeller& to, int rows, int seed) {
-    const double high = rows * 8 * kSolidRise - 6 - 3 * chance(seed, 0, 47), aside = 0.5 * chance(seed, 0, 48) - 0.25, thick = 3.8 + 0.3 * chance(seed, 0, 49);
-    const Paint bark = upright(Box::kBrown, 0.80 + 0.2 * chance(seed, 0, 50)), cut = upright(Box::kTan);
-    to.turned(aside, -4, {{thick + 0.2, 0}, {thick, 4}, {thick, high - 14}, {thick - 0.1, high - 2}, {thick - 0.5, high}}, bark);
-    if (!to.is_fine()) {
-        to.turned(aside, -4, {{thick - 0.4, high - 0.4}, {2.2, high + 3.2}, {0.4, high + 6}}, cut);
-        return;
-    }
-    // With an axe, from six or seven sides, and a little of its end is left around them
-    to.turned(aside, -4, {{thick - 0.5, high}, {1.5, high + 0.3}}, cut);
-    const int sides = 6 + static_cast<int>(2 * chance(seed, 0, 51));
-    Outline around;
-    for (int i = 0; i < sides; i++) {
-        const double angle = 2 * kPi * (i + 0.5 * chance(seed, i, 52)) / sides + chance(seed, 0, 53), far = thick - 0.5 - 0.3 * chance(seed, i, 54);  // inside of its bark
-        around.push_back({aside + std::cos(angle) * far, -4 + std::sin(angle) * far});
-    }
-    to.rock(around, {aside + 0.8 * (chance(seed, 0, 55) - 0.5), -4, high + 5.8}, high - 0.35, high + 0.8, cut);
 }
 
 const VillageBody* find_wooden_body(int column, int row) {

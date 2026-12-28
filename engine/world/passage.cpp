@@ -49,6 +49,11 @@ void Passage::cover(const Value& script, int width, int height) {
     drawing_.graphics.submit();
 }
 
+bool Passage::ask(const Value& script) {
+    double answer = 0;
+    return to_real(run(script), answer) && answer > 0.5;
+}
+
 // A mistake ends the passage, so that the game never waits for something that does not come.
 Value Passage::run(const Value& script) {
     const Stopwatch::Lap lap(world_.script_time);

@@ -218,16 +218,24 @@ With::With(const Value& whom) : first_(rules().present.size()), last_(first_) {
     if (failed() || !rules().find_for_with(whom, nullptr, nullptr, present)) present.resize(first_);
     last_ = present.size();
     for (size_t n = first_; n < last_; n++) present[n]->references++;
+    if (now.moments) hero_ = now.moments->now();
 }
 With::With(Struct& one) : With(Value(&one)) {}
-Struct& With::at(size_t place) { return *rules().present[place]; }
+Struct& With::at(size_t place) {
+    Struct& one = *rules().present[place];
+    if (now.moments) now.moments->enter(one);
+    return one;
+}
 void With::release() {
     std::vector<Struct*>& present = rules().present;
+    bool was_another = false;
     while (present.size() > first_) {
         Struct* const last = present.back();
         present.pop_back();
+        was_another = was_another || (last->is_instance && static_cast<Instance*>(last)->bearer >= 0);
         count_down(slot_of(last));
     }
+    if (was_another && now.moments && hero_ >= 0) now.moments->turn_to(hero_);
 }
 
 // --- GameMaker's own variables ---------------------------------------------------------------------------------------

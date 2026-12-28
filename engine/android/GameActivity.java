@@ -13,6 +13,7 @@ import android.os.Vibrator;
 import android.view.DisplayCutout;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.SurfaceControl;
 import android.view.WindowInsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,6 +64,18 @@ public final class GameActivity extends SDLActivity {
                 cutout.getSafeInsetRight(), cutout.getSafeInsetBottom()};
         }
         return new int[4];
+    }
+
+    /** What a display with HDR gives beyond white, what else is to be said about that, and a surface for its pictures. See Light. */
+    public float[] light() { return knowsLight() ? light.now() : null; }
+    public String aboutLight() { return knowsLight() ? light.about() : ""; }
+    public SurfaceControl surfaceAbove() { return knowsLight() ? Light.surfaceAbove(mSurface) : null; }
+
+    private Light light;
+
+    private boolean knowsLight() {
+        if (light == null && Build.VERSION.SDK_INT >= 34) light = new Light(this);
+        return light != null;
     }
 
     /** Shakes the phone once, the longer the stronger, from 0 to 1. 0 ends it. */
@@ -159,6 +172,7 @@ public final class GameActivity extends SDLActivity {
      *  start needs a fresh one. */
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (light != null) light.close();
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 }

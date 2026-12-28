@@ -10,6 +10,10 @@
 // hold up the page. There a thread does it in an OpenGL context of its own (system/side_context.h), and only the bytes of the programs come over, which the
 // game takes like those that it has kept from its last start.
 //
+// Some drivers only end their work on a shader when it draws for the first time, which can take seconds for all of them. In the window's own context they
+// do that here as well, without anything to see (view/first_uses.h). What a driver has done for the thread's context it does again for the window's, so
+// there it is no use.
+//
 // It is over before the game takes its first step. Whatever fails here has only taken time that nobody needed: what is missing the game does by itself, as in
 // every other start. Nothing is tried twice: if the window loses its OpenGL context here, or the program ends in the middle of it, that may have been the
 // reason. So the rest of this start goes without, or the next one.
@@ -81,6 +85,11 @@ private:
         std::vector<uint8_t> programs;    // of the other context,
         bool gives_none = false;          // and whether its driver does not hand them over
     };
+    // What is done in the window's context, one after the other
+    struct Part {
+        enum Does { kMakes, kDrawsTitle, kDrawsRooms } does;  // all shaders of this quality, or it lets them draw for the first time
+        Quality quality;
+    };
     static int run(void* argument);
     bool begin_test();
     bool measure(const Size& window, double portion);
@@ -88,6 +97,8 @@ private:
     void begin_here();
     void begin_aside();
     void translate(Beside beside);
+    bool is_wanted(const Part& part, Beside beside) const;
+    bool work_on(const Part& part);
     void watch(double longest);
     bool is_busy() const;
     void mark(bool is_there);
@@ -103,8 +114,9 @@ private:
     bool is_measured_ = false;
     Quality best_ = Quality::kSmallest;   // that there should be time for, after that
     std::vector<Quality> qualities_;      // whose shaders are made, one after the other
-    size_t made_ = 0;                     // so many of them are there
     std::unique_ptr<EarlyShaders> here_;
+    std::vector<Part> parts_;             // of its work,
+    size_t done_ = 0;                     // and so many of them are done
     PagePace pace_;                       // of the page, before this begins and beside it
     double goes_on_ = 0;                  // Until then it rests, if somebody else needs the time.
     std::shared_ptr<Work> work_;          // while the thread is there, which also has it

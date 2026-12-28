@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "script/instance.h"
+#include "view/hour_rooms.h"
 #include "view/staging.h"
 #include "world/world.h"
 
@@ -30,7 +31,8 @@ void Staging::watch_doors() {
     int lights = 0;
     for (const Door& door : rooms_.doors()) {
         auto found = std::find_if(ways_.begin(), ways_.end(), [&](const Way& way) { return way.door == door.id; });
-        if (found == ways_.end()) found = ways_.insert(ways_.end(), Way{door.id, door.status, DoorMotion(door.status), Way::kRests, kLongAgo});
+        const bool is_new = found == ways_.end();
+        if (is_new) found = ways_.insert(ways_.end(), Way{door.id, door.status, DoorMotion(door.status), Way::kRests, kLongAgo});
         Way& way = *found;
         way.seen = true;
         way.age++;
@@ -41,8 +43,12 @@ void Staging::watch_doors() {
         const bool is_day = leads_out(door), opens = way.goes == Way::kOpens && way.age < 95, shines = !door.secret && (is_day || lets_in || opens || (is_found && way.age >= 40 && way.age < 330));
         way.shines.go(shines, is_found ? 70 : 20, way.goes == Way::kFalls ? 8 : 130);
         const bool lands = way.motion.has_landed() && door.status == Door::kClosed, drops = way.motion.has_dropped();
+        // Where nothing special happens it tells what is behind it, from the first picture on. As long as the workshop has not made that room nobody knows, and then the light comes slowly.
+        const bool tells = (door.status == Door::kOpen || door.status == Door::kFound) && !door.secret && way.shines.part <= 0;
+        const BehindDoors::Light* const behind = tells || way.tells.part > 0 ? &behind_.light(door) : nullptr;
+        way.tells.go(tells && behind->is_known, is_new ? 1 : 45, 8);
         WallFrame frame;
-        if ((!lands && !drops && way.shines.part <= 0) || !rooms_.find_frame(door, frame)) continue;
+        if ((!lands && !drops && way.shines.part <= 0 && way.tells.part <= 0) || !rooms_.find_frame(door, frame)) continue;
         if (lands) {
             landed_ = 0;
             const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
@@ -51,11 +57,13 @@ void Staging::watch_doors() {
             add_crumbs(frame, 7);
         }
         if (drops) break_lock(frame);
+        if (behind && way.tells.part > 0) tell_of_next(door, frame, *behind, way.tells.soft());
         if (way.shines.part <= 0 || lights++ >= kMost) continue;
         const float time = static_cast<float>(time_ % 100000), flicker = door.lit ? 1 + 0.04f * std::sin(time * 0.11f) + 0.03f * std::sin(time * 0.23f + 2) : 1;
-        // The day comes in further than a fire. On the rock of a cave it is pale and no brighter than the hero's own lamp, or it would glow like one.
-        if (is_day) shine_through(door, frame, (in_house ? kDay * 0.70f : kPale * 0.20f) * way.shines.soft(), 104);
-        else shine_through(door, frame, (door.lit ? kFire * 0.70f : kGrey) * (flicker * way.shines.soft()), 72);
+        // The day comes in further than a fire. On the rock of a cave it is pale and no brighter than the hero's own lamp, or it would glow like one. At night there is
+        // little of it.
+        if (is_day) shine_through(door, frame, both((in_house ? kDay * 0.70f : kPale * 0.20f) * way.shines.soft(), daylight_at(hour())), 104);
+        else shine_through(door, frame, (door.lit ? kFire * 0.70f : is_found ? kGrey : kGrey * 0.35f) * (flicker * way.shines.soft()), 72, door.lit || is_found);
     }
     ways_.erase(std::remove_if(ways_.begin(), ways_.end(), [](const Way& way) { return !way.seen; }), ways_.end());
     hold_breath();
@@ -98,18 +106,43 @@ void Staging::hold_breath() {
     stage_.corners += 0.16f * held;
 }
 
-// Light of the next room, or of a dark one hardly any.
-void Staging::shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far) {
+// Light of the next room. Where that is dark nothing burns, and only the floor before the door gets a little paler: a lamp behind it would make the air there
+// shine and throw shadows of its posts, as if somebody stood in the dark with a light.
+void Staging::shine_through(const Door& door, const WallFrame& frame, const Colour& light, float far, bool burns) {
     const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
     const Place at{static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(foot.z)};
     const float across = static_cast<float>(door.across), down = static_cast<float>(door.down);
     const int name = kDoorLight + door.id % 1000;
-    stage_.ways.push_back({door.id, light * 1.7f});
-    stage_.add(name, {at.x + across * 17, at.y + down * 17, at.z}, 20, far + 32, light * 1.7f, 0.14f, Stage::kThroughWalls);
+    if (burns) {
+        stage_.ways.push_back({door.id, light * 1.7f});
+        stage_.add(name, {at.x + across * 17, at.y + down * 17, at.z}, 20, far + 32, light * 1.7f, 0.14f, Stage::kThroughWalls);
+    }
     Glow carpet{Glow::kCarpet, at, 27, -far * (door.across ? across : down), light * 1.05f};
     carpet.aside = door.across != 0;
-    carpet.light = name;
+    if (burns) carpet.light = name;
     stage_.glows.push_back(carpet);
+}
+
+// A little of the light behind it lies in the way and on the floor before it. There it begins as wide as the opening, and gets a little wider and softer. In a dark room the game has
+// lamps of its own at such a door. They and the way behind it only take its colour, or that would be the brightest spot of the room.
+void Staging::tell_of_next(const Door& door, const WallFrame& frame, const BehindDoors::Light& behind, float part) {
+    constexpr float kWide = 26, kFar = 44, kMuch = 1.5f, kSoft = 0.09f;  // the last one as at the beginning of a carpet (kGlowFragment)
+    const Colour light = behind.colour * (part * kMuch);
+    const float most = std::max({light.red, light.green, light.blue});
+    if (most < 0.03f) return;
+    if (behind.into_dark) {
+        const double across = (door.across ? Door::kDeep : Door::kWide) / 2.0, down = (door.across ? Door::kWide : Door::kDeep) / 2.0;
+        stage_.tints.push_back({static_cast<float>(door.x + across), static_cast<float>(door.y + down), tint_of(light)});
+        return;
+    }
+    const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
+    const float burns = behind_.breath(behind), strength = std::min(burns / std::max(most, 1.0f), 1 / most);  // Above 1 it would be drawn twice (Glows::draw).
+    stage_.ways.push_back({door.id, light * burns});
+    Glow stripe{Glow::kCarpet, {static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(foot.z)}, kWide, -kFar * static_cast<float>(door.across ? door.across : door.down), light * strength};
+    stripe.begins = (kLast - kFirst) / (2 * kWide) - kSoft;
+    stripe.aside = door.across != 0;
+    stripe.spared = true;
+    stage_.glows.push_back(stripe);
 }
 
 // Light through whatever is open in the walls of the room around a place.

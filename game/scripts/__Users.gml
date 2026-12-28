@@ -202,41 +202,52 @@ function User_SaveGame(){
 
 	global.Users[global.UserIndex].SaveData.Level = global.Level.Index;
 
-	global.Users[global.UserIndex].SaveData.LinkCharacterIndex = global.LinkCharacterIndex;
-
-	global.Users[global.UserIndex].SaveData.ItemData = StructCopy(global.ItemData);
-
-	global.Users[global.UserIndex].SaveData.Inventory = StructCopy(global.Inventory);
-
-	global.Users[global.UserIndex].SaveData.ChallengeOptions = StructCopy(global.ChallengeOptions);
-	global.Users[global.UserIndex].SaveData.Challenges = StructCopy(global.Challenges);
-
-	global.Users[global.UserIndex].SaveData.Cursed = global.Cursed;
-	global.Users[global.UserIndex].SaveData.CurseEffect = global.CurseEffect;
-	global.Users[global.UserIndex].SaveData.CurseEffectStr = global.CurseEffectStr;
-	global.Users[global.UserIndex].SaveData.CurseTask = global.CurseTask;
-	global.Users[global.UserIndex].SaveData.CurseTaskStr = global.CurseTaskStr;
-	global.Users[global.UserIndex].SaveData.CurseTaskItem = global.CurseTaskItem;
-	global.Users[global.UserIndex].SaveData.CurseTaskCount = global.CurseTaskCount;
-	global.Users[global.UserIndex].SaveData.CurseLastEffect = global.CurseLastEffect;
-	global.Users[global.UserIndex].SaveData.CurseLastTask = global.CurseLastTask;
-	global.Users[global.UserIndex].SaveData.CurseLastTaskItem = global.CurseLastTaskItem;
-	global.Users[global.UserIndex].SaveData.CurseHealthDrainAlarm = oLink.alarm[3];
-
-	global.Users[global.UserIndex].SaveData.BossesDefeated = oHUD.BossesDefeated;
-
-	global.Users[global.UserIndex].SaveData.TimePlayed = Time_PlayingTotal();
-
-	global.Users[global.UserIndex].SaveData.Swordless = global.Swordless;
-
-	global.Users[global.UserIndex].SaveData.BonusItem = global.StartingGear;
-
-	global.Users[global.UserIndex].SaveData.GameVersion = VERSION;
+	User_FillSaveData(global.Users[global.UserIndex].SaveData);
 
 	User_UpdateStats();
 
 	User_Save();
 
+	NovaStairs_End(, true);
+
+}
+
+//all but the level
+function User_FillSaveData(_SaveData){
+
+	_SaveData.LinkCharacterIndex = global.LinkCharacterIndex;
+
+	_SaveData.ItemData = StructCopy(global.ItemData);
+
+	_SaveData.Inventory = StructCopy(global.Inventory);
+
+	_SaveData.ChallengeOptions = StructCopy(global.ChallengeOptions);
+	_SaveData.Challenges = StructCopy(global.Challenges);
+
+	_SaveData.Cursed = global.Cursed;
+	_SaveData.CurseEffect = global.CurseEffect;
+	_SaveData.CurseEffectStr = beyond_in_english(global.CurseEffectStr); //the original keeps these sentences. We only need the number in the second one
+	_SaveData.CurseTask = global.CurseTask;
+	_SaveData.CurseTaskStr = beyond_in_english(global.CurseTaskStr);
+	_SaveData.CurseTaskItem = global.CurseTaskItem;
+	_SaveData.CurseTaskCount = global.CurseTaskCount;
+	_SaveData.CurseLastEffect = global.CurseLastEffect;
+	_SaveData.CurseLastTask = global.CurseLastTask;
+	_SaveData.CurseLastTaskItem = global.CurseLastTaskItem;
+	_SaveData.CurseHealthDrainAlarm = oLink.alarm[3];
+
+	_SaveData.BossesDefeated = oHUD.BossesDefeated;
+
+	_SaveData.TimePlayed = Time_PlayingTotal();
+	_SaveData.NovaAdventure = global.NovaAdventure; //its weather (NovaHours.gml)
+
+	_SaveData.Swordless = global.Swordless;
+
+	_SaveData.BonusItem = global.StartingGear;
+
+	_SaveData.GameVersion = VERSION;
+
+	NovaPartyBags_Keep(_SaveData);
 
 }
 
@@ -260,11 +271,12 @@ function User_LoadGame(){
 
 	global.Cursed = global.Users[global.UserIndex].SaveData.Cursed;
 	global.CurseEffect = global.Users[global.UserIndex].SaveData.CurseEffect;
-	global.CurseEffectStr = global.Users[global.UserIndex].SaveData.CurseEffectStr;
+	global.CurseEffectStr = global.Cursed ? Curse_EffectText(global.CurseEffect) : "";
 	global.CurseTask = global.Users[global.UserIndex].SaveData.CurseTask;
-	global.CurseTaskStr = global.Users[global.UserIndex].SaveData.CurseTaskStr;
 	global.CurseTaskItem = global.Users[global.UserIndex].SaveData.CurseTaskItem;
 	global.CurseTaskCount = global.Users[global.UserIndex].SaveData.CurseTaskCount;
+	var _TaskStart = string_digits(global.Users[global.UserIndex].SaveData.CurseTaskStr); //what had to be done in the beginning only stands in that sentence
+	global.CurseTaskStr = global.Cursed ? Curse_TaskText(global.CurseTask, global.CurseTaskItem, _TaskStart == "" ? global.CurseTaskCount : real(_TaskStart)) : "";
 	global.CurseLastEffect = global.Users[global.UserIndex].SaveData.CurseLastEffect;
 	global.CurseLastTask = global.Users[global.UserIndex].SaveData.CurseLastTask;
 	global.CurseLastTaskItem = global.Users[global.UserIndex].SaveData.CurseLastTaskItem;
@@ -273,8 +285,11 @@ function User_LoadGame(){
 	oHUD.BossesDefeated = global.Users[global.UserIndex].SaveData.BossesDefeated;
 
 	global.Time_PlayingTotalSaved = global.Users[global.UserIndex].SaveData.TimePlayed;
+	NovaHours_Begin(global.Users[global.UserIndex].SaveData);
 
 	global.Swordless = global.Users[global.UserIndex].SaveData.Swordless;
+
+	NovaPartyBags_Remember(global.Users[global.UserIndex].SaveData);
 
 	Link_UpdateAttackDefence();
 
@@ -284,6 +299,7 @@ function User_DelSaveData(){
 
 	delete global.Users[global.UserIndex].SaveData;
 	global.Users[global.UserIndex].SaveData = -1;
+	NovaStairs_End();
 
 }
 
@@ -392,6 +408,7 @@ function User_SaveControls(){
 function User_Delete(){
 	array_delete(global.Users, global.UserIndex, 1);
 	array_insert(global.Users, global.UserIndex, new User_Create());
+	NovaStairs_End();
 	User_Save();
 }
 

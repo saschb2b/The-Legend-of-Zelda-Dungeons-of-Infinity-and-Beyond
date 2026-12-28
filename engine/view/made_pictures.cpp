@@ -163,7 +163,7 @@ void each_beside(double from_x, double from_y, double way_x, double way_y, doubl
     }
 }
 
-constexpr int kTurfParts = 4, kPebbleParts = 4;
+constexpr int kTurfParts = 4;
 
 void add_turf(Pixels& picture, int part) {
     constexpr int kBlades = 3000, kEach = kBlades / kTurfParts;
@@ -197,36 +197,6 @@ void WorkedStone::paint_into(Pixels& picture, int left) const {
     }
 }
 
-// Round stones, small ones first. Each darkens what lies around it.
-void add_pebbles(Pixels& picture, int part) {
-    constexpr int kLeft = 2 * kSide, kStones = 620, kEach = kStones / kPebbleParts;
-    for (int y = 0; y < kSide && part == 0; y++) {
-        for (int x = 0; x < kSide; x++) paint(picture, kLeft, x, y, 0.5, 0.5, 0.12, 0.3);
-    }
-    for (int i = part * kEach; i < (part + 1) * kEach; i++) {
-        const auto own = [&](int which) { return chance(i, which, 130 + which); };
-        const double over = i / static_cast<double>(kStones), size = 4.5 + 13 * over * over + 7 * own(3) * over;
-        const double x = own(1) * kSide, y = own(2) * kSide, turn = own(4) * kQuarterTurn * 2, flat = 0.62 + 0.36 * own(5);
-        const double across = std::cos(turn), down = std::sin(turn);
-        const int far = static_cast<int>(size) + 5;
-        for (int j = -far; j <= far; j++) {
-            for (int k = -far; k <= far; k++) {
-                const double along = (k * across + j * down) / size, aside = (j * across - k * down) / (size * flat);
-                const double out = std::sqrt(along * along + aside * aside), beyond = (out - 1) * size;
-                if (beyond > 3.5) continue;
-                const int at_x = static_cast<int>(x) + k, at_y = static_cast<int>(y) + j;
-                if (out > 1) {
-                    uint8_t* const pixel = &picture.rgba[static_cast<size_t>((around(at_y, kSide) * picture.width + kLeft + around(at_x, kSide)) * 4)];
-                    pixel[2] = static_cast<uint8_t>(pixel[2] * (0.45 + 0.55 * beyond / 3.5));
-                    continue;
-                }
-                const double steep = std::pow(out, 2.4), to_x = (along * across - aside * down) / std::max(out, 0.01), to_y = (along * down + aside * across) / std::max(out, 0.01);
-                paint(picture, kLeft, at_x, at_y, 0.5 + to_x * steep * 0.5, 0.5 + to_y * steep * 0.5, (0.72 + 0.28 * over) * (1 - 0.42 * steep), own(6));
-            }
-        }
-    }
-}
-
 }  // namespace
 
 void make_noise(Pixels& picture, int part) {
@@ -252,7 +222,7 @@ void make_grain(Pixels& picture, int part) {
         double steep, tone;
     } kMatters[] = {{FineStructures::kHewn, 0.018, 0.45}, {FineStructures::kFibres, 0.022, 0.50}, {FineStructures::kBroken, 0.0095, 0.30}, {FineStructures::kWoven, 0.035, 0.60}};
     constexpr int kMatterParts = 4;
-    constexpr int kStonePart = kMatterParts + kTurfParts + kPebbleParts;
+    constexpr int kStonePart = kMatterParts + kTurfParts;
     static_assert(kStonePart + 1 == kGrainParts);
     if (part == 0) {
         picture = empty_picture(kGrainWidth);
@@ -268,8 +238,6 @@ void make_grain(Pixels& picture, int part) {
         add_matter(picture, part, FineStructures(kSquare, 0), kind, steep, tone);
     } else if (part < kMatterParts + kTurfParts) {
         add_turf(picture, part - kMatterParts);
-    } else if (part < kStonePart) {
-        add_pebbles(picture, part - kMatterParts - kTurfParts);
     } else {
         WorkedStone().paint_into(picture, 3 * kSide);
     }

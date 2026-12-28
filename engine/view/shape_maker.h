@@ -88,12 +88,15 @@ public:
     // Moves and stretches the picture on everything so far, so that it shows this part. `margins` say for each row of a picture how many
     // columns to leave out on both sides, where it is not drawn.
     void fit(const Window& window, const uint8_t* margins = nullptr);
-    // `raised` over that line, with sides and a back. Every layer is drawn after the one below it.
+    // `raised` over that line, with sides and a back. Every layer is drawn after the one below it. For an eye behind the player the lowest one has an
+    // underside, too. The others lie on it, so nobody sees theirs.
     void draw_out(const std::vector<Step>& steps, const Span& span, Matter::Kind matter, double raised = 0, int layer = 0);
     // The left or the right end of such a body: a frame along its line, and what that holds, each of one colour.
     void close(const std::vector<Step>& steps, double x, bool right, const Spot& frame, Matter::Kind matter, const Spot& inside, Matter::Kind held);
     // Cloth between the upper left, upper right, lower left and lower right corner. In its middle it hangs so deep.
     void spread(const Pin (&pins)[4], double sag, Matter::Kind matter);
+    // A hand-cut quad in winding order, with a normal at each pin. It may be on the inside of something hollow.
+    void panel(const Pin (&pins)[4], const Vector (&normals)[4], Matter::Kind matter, bool inside = false);
     void add_spike(const Spike& spike, Matter::Kind matter, int layer = 0);
     // Any surface, of one colour. `place(across, up)` gives its places for numbers from 0 to 1, and how much light gets there: across, up and out of it lie
     // like thumb, forefinger and middle finger of a right hand. Where it ends in one point that is not a problem.
@@ -132,6 +135,7 @@ private:
         int layer = 0, stands = 0;     // `stands` counts begin_layer
         double facing = 0, below = 0;  // how much it turns to the camera, and to who looks up from below
         double x = 0, y = 0, z = 0;
+        bool inside = false, hidden = false;  // of something hollow, and then whether the wall before it hides it. That is drawn first
     };
     void add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer = 0);
     void put(const Face& face, std::vector<Corner>& to) const;

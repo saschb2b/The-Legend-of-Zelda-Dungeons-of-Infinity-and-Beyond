@@ -14,13 +14,16 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view_bodies.h"
 #include "view_wall_faces.h"
 #include "view/answers.h"
 #include "view/arcade_neon.h"
 #include "view/carving_faces.h"
 #include "view/carvings.h"
 #include "view/hangings.h"
+#include "view/matter.h"
 #include "view/modeller.h"
+#include "view/paint_box.h"
 #include "view/props.h"
 #include "view/relief.h"
 #include "view/room_cells.h"
@@ -163,7 +166,7 @@ struct Result {
 bool has_colours_side_by_side(const std::vector<Corner>& corners) {
     constexpr float kNear = 5;  // pixels of the picture
     for (size_t at = 0; at < corners.size(); at++) {
-        const Corner &one = corners[at], &first = corners[at / 4 * 4];
+        const Corner one = WoodGrain::without(corners[at]), first = WoodGrain::without(corners[at / 4 * 4]);
         if (std::hypot(one.u - first.u, one.v - first.v) > kNear) return false;
     }
     return true;
@@ -305,6 +308,81 @@ void test_signs() {
     check(without == 0, "and all of its tubes have a colour");
 }
 
+// The stones of a light that burns have that light: the field behind its flames all of it, and the outer fronts hardly any. Where it is out they are as the wall.
+void test_firelight() {
+    constexpr int kWall = 6, kInside = 14, kCastle = 1;  // tiles, and WallPicture::shape_of
+    Rows rows;
+    const std::string solid(kInside + 2 * kWall, '#'), side(kWall, '#');
+    add(rows, kWall, solid);
+    add(rows, kInside, side + std::string(kInside, '.') + side);
+    add(rows, kWall, solid);
+    const CellGrid grid = read(rows);
+    const Relief relief = build_relief(grid, {}, false);
+    int lit = 0, unlit = 0;
+    for (const Wall& wall : find_walls(grid)) {
+        for (const WallPicture& picture : kWallPictureTable) {
+            if (!picture.is_light() || picture.side != wall.side || !wall.whole) continue;
+            const double left = static_cast<double>(relief.x) + (wall.column + (wall.side == WallFrame::kWest ? 1 : 0)) * kTile;
+            const double top = static_cast<double>(relief.y) + (wall.row + (wall.side == WallFrame::kNorth ? 1 : 0)) * kTile;
+            WallFrame frame;
+            if (!picture.find_frame(*relief.walls_of(false), left, top, frame)) continue;
+            std::vector<Corner> corners;
+            picture.add_faces(frame, kCastle, true, corners);
+            const Vector flames[] = {WallPicture::flame(frame, 0), WallPicture::flame(frame, 1)}, middle = (flames[0] + flames[1]) * 0.5;
+            int marked = 0, stones = 0;
+            double behind = 0, least = 1;
+            for (const Corner& corner : corners) {
+                if (corner.u < Props::kOnCanvas || (corner.colour >> 24) % 32 != Matter::kStone) continue;
+                const double column = std::fmod(static_cast<double>(corner.u), PaintBox::kField), much = (column - 2.6) / 0.8;
+                stones++;
+                if (column > 1.4 && column < 2.55) continue;  // as in the wall (own_stone in stone_shaders.h)
+                marked++;
+                const double along = wall.side == WallFrame::kWest || wall.side == WallFrame::kEast ? corner.y - middle.y : corner.x - middle.x;
+                if (much < -0.03 || much > 1.03) least = -1;
+                if (std::fabs(along) < 3) behind = std::max(behind, much);
+                least = std::min(least, much);
+            }
+            const std::string who = std::string(picture.kind == WallPicture::kLit ? "a light that burns" : "one that is out") + " on side " + std::to_string(wall.side) + ": ";
+            if (picture.kind == WallPicture::kLit) {
+                lit++;
+                check(stones > 0 && marked == stones, who + "all of its stones know the flames");
+                check(behind > 0.8, who + "what is behind them is light (" + std::to_string(behind) + ")");
+                check(least > -0.03 && least < 0.25, who + "and what looks away hardly (" + std::to_string(least) + ")");
+            } else {
+                unlit++;
+                check(stones > 0 && marked == 0, who + "its stones are as the wall");
+            }
+        }
+    }
+    check(lit >= 4 && unlit >= 4, "lights hang on all four sides (" + std::to_string(lit) + ", " + std::to_string(unlit) + ")");
+}
+
+Corners without_shade(const Corners& all) {
+    Corners some;
+    for (size_t first = 0; first + 4 <= all.size(); first += 4) {
+        if ((all[first].colour >> 24 & 31) != Matter::kShade) some.insert(some.end(), all.begin() + static_cast<std::ptrdiff_t>(first), all.begin() + static_cast<std::ptrdiff_t>(first) + 4);
+    }
+    return some;
+}
+// How much of what one sees of two bodies is only there in one of them
+double moved_in(const Corners& one, const Corners& other) {
+    constexpr double kStep = 0.6;
+    double left = 1e9, right = -1e9, top = 1e9, low = -1e9;
+    for (const Corner& corner : one) {
+        const double x = static_cast<double>(corner.x), y = static_cast<double>(corner.y) * TiltedCamera::kCosine - static_cast<double>(corner.z) * TiltedCamera::kSine;
+        left = std::min(left, x), right = std::max(right, x), top = std::min(top, y), low = std::max(low, y);
+    }
+    int both = 0, single = 0;
+    for (int row = 0; row * kStep < low - top; row++) {
+        for (int column = 0; column * kStep < right - left; column++) {
+            const Dot at{left + column * kStep, top + row * kStep};
+            const bool here = is_covered(one, at), there = is_covered(other, at);
+            both += here && there, single += here != there;
+        }
+    }
+    return static_cast<double>(single) / std::max(both + single, 1);
+}
+
 // A curtain of roots that is cut opens from the side of the blade to the other. Its roots stay before the wall all the way down, and at the end they lie as
 // they do from then on.
 void test_falling_roots() {
@@ -335,14 +413,9 @@ void test_falling_roots() {
             for (int step = 0; step <= RootFall::kSteps; step++) {
                 for (const Corner& corner : roots(step, false)) beside += !faces.has({static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)});
             }
-            const std::vector<Corner> lies = roots(RootFall::kSteps, false), last = roots(RootFall::kSteps - 1, false);
-            for (size_t i = 0; i < lies.size(); i += 37) {
-                double nearest = 1000;
-                for (const Corner& other : last) nearest = std::min(nearest, std::hypot(static_cast<double>(lies[i].x - other.x), static_cast<double>(lies[i].y - other.y), static_cast<double>(lies[i].z - other.z)));
-                most = std::max(most, nearest);
-            }
             if (wall.side != WallFrame::kNorth) continue;
-            north++;
+            // They look the same on every piece of this wall, so a few of them say it.
+            if (north++ < 4) most = std::max(most, moved_in(without_shade(roots(RootFall::kSteps - 1, false)), without_shade(roots(RootFall::kSteps, false))));
             // How much there is in the middle of the wall, on its left half or on the right one
             const auto closed = [&](int step, bool to_right, bool right) {
                 int found = 0;
@@ -359,7 +432,7 @@ void test_falling_roots() {
     check(hung > 20 && north > 5, "curtains of roots hang on every side of a room");
     check(beside == 0, "they stay before the wall while they fall");
     check(wrong_side == 0 && shut == 0, "one that is cut opens from the side of the blade, and a moment later all of it is open");
-    check(most < 1, "and its roots lie at the end as they do from then on");
+    check(most < 0.15, "and its roots lie at the end as they do from then on: only " + std::to_string(most) + " of the picture of them is another one");
 }
 
 // What hangs somewhere asks for its wall once and not in every picture (view/answers.h).
@@ -396,6 +469,7 @@ void test_answers() {
 int main() {
     if (const char* const folder = std::getenv("ROOMS")) return test_files(folder);
     test_falling_roots();
+    test_firelight();
     test_answers();
     test_signs();
     test_room("a hall", hall('.'));

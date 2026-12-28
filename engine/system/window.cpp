@@ -29,6 +29,7 @@ enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
 void ask_for(int kind, bool has_alpha) {
     SDL_GL_ResetAttributes();
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_RETAINED_BACKING, 0);  // iOS would keep a copy of each picture for the next one, and we draw all of it anew
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
     if (kind != kAnyColours) {
@@ -86,6 +87,7 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     // The hints of newer versions of SDL are given as text, older ones ignore them.
     SDL_SetHint("SDL_APP_NAME", settings.title.c_str());
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+    SDL_SetHint("SDL_IOS_HIDE_HOME_INDICATOR", "2");  // a finger that comes from an edge belongs to the game, and only the second one to iOS
 #if !defined(__EMSCRIPTEN__) && !defined(_WIN32) && !defined(__APPLE__)  // there it needs what the system lacks
     if (settings.hidden) SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
 #endif
@@ -96,6 +98,9 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     SDL_DisableScreenSaver();
     // Without a window system there is only the whole display.
     if (SDL_strcasecmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) settings_.full_screen = settings_.fixed = true;
+#if defined(__IPHONEOS__)
+    settings_.full_screen = settings_.fixed = true;  // the clock of a phone would lie over a window
+#endif
     unsigned flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI;
 #if defined(__SWITCH__)
     settings_.full_screen = false;
@@ -301,6 +306,26 @@ void Window::pull(int width, int height) {
     measure();
 }
 
+void Window::end(bool by_player) {
+    by_player_ = by_player && (by_player_ || !closing_);
+    closing_ = true;
+}
+
+void Window::click_cross() {
+    SDL_Event event{};
+    event.type = SDL_WINDOWEVENT;
+    event.window.event = SDL_WINDOWEVENT_CLOSE;
+    event.window.timestamp = SDL_GetTicks();
+    handle(event);
+}
+
+void Window::stay() {
+    closing_ = by_player_ = false;
+    if (settings_.hidden) return;
+    if (SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED) SDL_RestoreWindow(window_);
+    SDL_RaiseWindow(window_);
+}
+
 // Pixels for one of the units that phones and web pages count in. Android and Windows give all sizes in pixels and say the display's
 // density extra, on other systems SDL's units are those.
 float Window::density() const {
@@ -386,6 +411,12 @@ void Window::show_pointer(bool on) {
     SDL_ShowCursor(on ? SDL_ENABLE : SDL_DISABLE);
 }
 
+void Window::catch_pointer(bool on) {
+    if (pointer_caught_ == on || settings_.hidden) return;
+    pointer_caught_ = on;
+    SDL_SetRelativeMouseMode(on ? SDL_TRUE : SDL_FALSE);
+}
+
 // A pixel of OpenGL's window becomes a place in the picture that was turned while it was copied there.
 void Window::to_window(float across, float down, float& x, float& y) const {
     const float right = static_cast<float>(pixel_width_), bottom = static_cast<float>(pixel_height_);
@@ -425,7 +456,7 @@ void Window::show_message(const std::string& text) { show_box(text, 1); }
 bool Window::ask(const std::string& question) { return show_box(question, 2) == 1; }
 
 bool Window::focused() const {
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
     constexpr bool is_phone = true;
 #else
     const bool is_phone = settings_.pretends;
@@ -434,12 +465,30 @@ bool Window::focused() const {
     return focused_ || (is_phone && visible_ && SDL_GetTicks() - lost_ < kMoment);
 }
 
+bool Window::may_load() const {
+#if defined(__IPHONEOS__)
+    return visible_;
+#else
+    return true;
+#endif
+}
+
 void Window::handle(const SDL_Event& event) {
     switch (event.type) {
-        case SDL_QUIT:
-        case SDL_APP_TERMINATING:
-            closing_ = true;
+        case SDL_QUIT: {
+            // SDL says this by itself right after the last window was closed. Alone it comes from the system, but on a Mac also from Command and Q.
+            constexpr uint32_t kMoment = 100;
+            if (closed_ != 0 && event.quit.timestamp - closed_ < kMoment) break;
+#if defined(__APPLE__)
+            end(true);
+#else
+            end(false);
+#endif
             break;
+        }
+#if !defined(__IPHONEOS__)  // It ends the app by itself then. Everything is stored since the player has looked away, and the rest would need OpenGL
+        case SDL_APP_TERMINATING: end(false); break;
+#endif
         case SDL_APP_WILLENTERBACKGROUND:
             visible_ = false;
             log_line("%s", kAppRests);
@@ -472,6 +521,10 @@ void Window::handle(const SDL_Event& event) {
                     break;
                 case SDL_WINDOWEVENT_SIZE_CHANGED: measure(); break;
                 case SDL_WINDOWEVENT_MOVED: changed_ = true; break;  // perhaps to another display
+                case SDL_WINDOWEVENT_CLOSE:
+                    closed_ = std::max<uint32_t>(event.window.timestamp, 1);
+                    end(true);
+                    break;
                 default: break;
             }
             break;

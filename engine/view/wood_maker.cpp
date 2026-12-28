@@ -21,7 +21,7 @@ Vector out_of(double turn) { return {std::sin(turn), std::cos(turn), 0}; }  // t
 
 // The skin: how large its quads are, seen from above, from all sides and from below, where three times as many trees are in a picture, and what faces away
 // from the camera by more than this is not there. That stands a little aside for most trees.
-constexpr double kFine = 1.5, kFineAround = 1.80, kFineBelow = 1.98, kRough = 3.0, kBehind = -0.36;
+constexpr double kFine = 1.5, kFineAround = 1.80, kCoarseAround = 2.70, kFineBelow = 1.98, kRough = 3.0, kBehind = -0.36;
 constexpr double kAside = 28.8;
 constexpr double kFlows = 1.06;  // so much further than its strand is thick the skin lies from its line, where it flows into others, too
 
@@ -40,7 +40,7 @@ constexpr double kSeam = 152;
 WoodMaker::WoodMaker(const Tree& tree, int variant, const PlantSight& sight, bool is_rough)
     : tree_(tree), plan_(kTreePlans[variant % kTreeVariants]), seed_(variant % kTreeVariants * 7919 + 17), is_low_(sight.is_low()), is_around_(sight.around), is_rough_(is_rough), eye_{0, sight.sine, sight.cosine},
       top_(is_around_ ? kTall : is_low_ ? 40 : 21),
-      skin_(form_, {{-kAside, is_around_ ? -26.0 : -17.0, -0.8}, {kAside, 20, top_}}, is_rough ? kRough : is_around_ ? kFineAround : is_low_ ? kFineBelow : kFine, eye_, is_around_ ? -2 : kBehind) {
+      skin_(form_, {{-kAside, is_around_ ? -26.0 : -17.0, -0.8}, {kAside, 20, top_}}, is_rough ? kRough : is_around_ ? (sight.coarse ? kCoarseAround : kFineAround) : is_low_ ? kFineBelow : kFine, eye_, is_around_ ? -2 : kBehind) {
     add_trunk();
     for (int i = 0; i < plan_.roots; i++) add_root(plan_.root[i], i);
     for (int i = 0; i < plan_.branches; i++) add_branch(plan_.branch[i], i);
@@ -171,8 +171,8 @@ void WoodMaker::add_root(const Root& root, int number) {
         steps.insert(steps.end(), {{is_bough ? 5.8 : 4.8, between(26, forks, 0.55), 0.62}, {5.7, 26, 0.66}});
     } else if (is_low_) steps.insert(steps.end(), {{22.0, 45, 0.50}, {17.0, 36, 0.58}, {12.4, 29, 0.66}, {8.6, 23, 0.72}, {6.1, 18, 0.74}});
     else steps.insert(steps.end(), {{5.2, top_ + 4, 0.60}, {5.5, top_, 0.64}});
-    steps.insert(steps.end(), {{5.7, 14.5, 0.70}, {6.2 + root.lifts * 0.2, 8.8 + root.lifts * 0.8, 0.86}, {away, 4.7 + root.lifts, 1}, {out_to(0.30), 2.9 + root.lifts * 0.8, thin_to(0.35)}, {out_to(0.60), 1.9 + root.lifts * 0.4, thin_to(0.65)},
-                               {out_to(0.82), 1.0 + root.lifts * 0.1, thin_to(0.85)}, {end, thick * root.ends * lies, root.ends * 0.96}});
+    steps.insert(steps.end(), {{5.7, 14.5, 0.70}, {6.2 + root.lifts * 0.2, 8.8 + root.lifts * 0.8, 0.86}, {away, 4.7 + root.lifts, 1}, {out_to(0.30), 2.8 + root.lifts * 0.8, thin_to(0.35)}, {out_to(0.58), 1.2 + root.lifts * 0.3, thin_to(0.58)},
+                               {out_to(0.82), thick * thin_to(0.78) * -0.30 + lies * 0.6, thin_to(0.78)}, {out_to(1.03), thick * thin_to(0.92) * -0.72, thin_to(0.92)}, {end + 3.0, thick * root.ends * -1.22, root.ends * 0.92}});
     std::vector<Bend> bends;
     for (const Step& at : steps) {
         const double turn = (turned + root.twists * (softly(4, 26, at.up) + (is_around_ ? 0.8 * softly(20, 56, at.up) : 0))) * kDegree, free = softly(away - 1, away + 4, at.out) * (at.up < 12 ? 1 : 0);
@@ -187,6 +187,8 @@ void WoodMaker::add_root(const Root& root, int number) {
     like.tall = 0.10;
     like.soft = 1.9;
     add_strand(bends, like);
+    const Vector from = bends[bends.size() - 2].at, to = bends.back().at;
+    ends_.push_back({{from.x, from.y, 0}, std::atan2(to.x - from.x, to.y - from.y)});
 }
 
 void WoodMaker::add_branch(const Branch& branch, int number) {
@@ -286,16 +288,17 @@ WoodMaker::Spot WoodMaker::spot_of(const WoodSkin::Spot& spot) const {
 }
 
 // The picture of the bark goes on over its edges, so each quad lies where its numbers are small. Those of the title have to stay as they are, because some of
-// them are stretched later (stretch_wood), and they are short enough.
+// them are stretched later (stretch_wood), and they are short enough. A tall trunk is one piece from its foot to its forks: some barks are longer than their
+// picture (wood_shaders.h), and one would see where they begin again.
 void WoodMaker::lay(WoodCorner (&corners)[4]) const {
-    const auto place = [&](double WoodCorner::*number, double period, double most) {
+    const auto place = [&](double WoodCorner::*number, double period, double most, bool is_one) {
         double least = 1e9;
         for (const WoodCorner& corner : corners) least = std::min(least, corner.*number);
-        const double begins = is_low_ ? 0 : std::floor(least / period) * period;
+        const double begins = is_low_ || is_one ? 0 : std::floor(least / period) * period;
         for (WoodCorner& corner : corners) corner.*number = std::clamp(corner.*number - begins, 0.0, most);
     };
-    place(&WoodCorner::around, kBarkAround, WoodCorner::kLongest / 2);
-    place(&WoodCorner::way, kBarkAlong, WoodCorner::kLongest * 0.75);
+    place(&WoodCorner::around, kBarkAround, WoodCorner::kLongest / 2, false);
+    place(&WoodCorner::way, kBarkAlong, WoodCorner::kLongest * (is_around_ ? 0.998 : 0.75), is_around_);
 }
 
 // Where on a knot it lies: so far from its middle along the skin, and to that side
@@ -358,7 +361,7 @@ void WoodMaker::cover(const WoodSkin::Quad& quad) {
                 if (fold >= 0) corner.fold = form_.fold_from(strands[i], fold, place), corner.folded = form_.fold_deep(strands[i], fold, place);
             }
             corner.moss = spot.moss;
-            corner.high = at.at.z;
+            corner.high = std::max(at.at.z - mound_at(at.at), 0.0);
             corner.is_closed = is_around_ && at.at.z < kForks - 8;
             if (i > 0) {
                 double others = 1e9;
@@ -407,8 +410,7 @@ void WoodMaker::add_ground(int row) {
 // Grass grows over the rim of that ground, so that it ends in single blades and not in a line. `around`: how far the wood is from the corners of this piece
 void WoodMaker::add_grass(const Vector& from, double wide, const double (&around)[4]) {
     constexpr int kAcross = 2, kTries = 8;
-    constexpr double kEast = 25.4, kSouth = 19.8, kMargin = 0.5;
-    const Vector up = unit({0, -eye_.z, eye_.y});  // They stand as the cards of the meadow do, so that one sees all of their height.
+    constexpr double kEast = 25.4, kSouth = 19.8;
     for (int i = 0; i < kTries; i++) {
         const int place = static_cast<int>(std::lround((from.x + 40) * 8)) * 512 + static_cast<int>(std::lround((from.y + 40) * 8));
         const auto one = [&](int which) { return chance(place + i, which, 587); };
@@ -420,23 +422,59 @@ void WoodMaker::add_grass(const Vector& from, double wide, const double (&around
         if (one(3) > softly(0.4, 1.9, far) * (1 - 0.7 * softly(2.8, 5.0, far)) * between(0.10, 0.85, tuft) || std::fabs(root.x) > kEast || root.y > kSouth || root.y < 0.35 * std::fabs(root.x) - 8) continue;
         // None below a tree that stands on its roots, where it is dark
         if (std::min(form_.far(root + Vector{0, 0, 4}), form_.far(root + Vector{0, 0, 8})) < 0.4) continue;
-        const double high = std::min(2.1 + 2.8 * one(4) * one(5) + 1.0 * one(6), 1.5 + 1.1 * far), thick = 0.31 + 0.15 * one(7), leans = (one(8) - 0.5) * 2.4, bends = (one(9) - 0.5) * 2;
-        const double light = 0.58 + 0.10 * std::min(far, 3.0), aside = thick + 0.25 * std::fabs(bends) + kMargin;
-        WoodCorner corners[4];
-        for (int k = 0; k < 4; k++) {
-            const double side = k == 1 || k == 2 ? aside : -aside, end = k < 2 ? 1 : 0;
-            WoodCorner& corner = corners[k];
-            corner.at = root + up * (high * end) + Vector{side + leans * end, 0, 0};
-            corner.normal = {0, 0.30, 0.954};
-            corner.kind = WoodKind::kBlade;
-            corner.light = light;
-            corner.around = WoodCorner::kHeart + side;
-            corner.moss = end;
-            corner.high = thick * 4;
-            corner.fold = bends;
-            corner.folded = one(10);
+        add_blade(root, place + i, std::min(2.1 + 2.8 * one(4) * one(5) + 1.0 * one(6), 1.5 + 1.1 * far), 0.58 + 0.10 * std::min(far, 3.0));
+    }
+}
+
+void WoodMaker::add_blade(const Vector& root, int number, double high, double light) {
+    constexpr double kMargin = 0.5;
+    const auto one = [&](int which) { return chance(number, which, 587); };
+    const Vector up = unit({0, -eye_.z, eye_.y});  // It stands as the cards of the meadow do, so that one sees all of its height.
+    const double thick = 0.31 + 0.15 * one(7), leans = (one(8) - 0.5) * 2.4, bends = (one(9) - 0.5) * 2, aside = thick + 0.25 * std::fabs(bends) + kMargin;
+    WoodCorner corners[4];
+    for (int k = 0; k < 4; k++) {
+        const double side = k == 1 || k == 2 ? aside : -aside, end = k < 2 ? 1 : 0;
+        WoodCorner& corner = corners[k];
+        corner.at = root + up * (high * end) + Vector{side + leans * end, 0, 0};
+        corner.normal = {0, 0.30, 0.954};
+        corner.kind = WoodKind::kBlade;
+        corner.light = light;
+        corner.around = WoodCorner::kHeart + side;
+        corner.moss = end;
+        corner.high = thick * 4;
+        corner.fold = bends;
+        corner.folded = one(10);
+    }
+    add(dot(root, eye_), corners);
+}
+
+// How much higher the ground is where a root goes into it
+double WoodMaker::mound_at(const Vector& at) const {
+    double high = 0;
+    for (const End& end : ends_) {
+        const Vector out = out_of(end.turn);
+        const double along = (at.x - end.at.x) * out.x + (at.y - end.at.y) * out.y, aside = (at.x - end.at.x) * out.y - (at.y - end.at.y) * out.x;
+        high = std::max(high, 1.5 * softly(-2.0, 2.4, along) * std::exp(-aside * aside / 14));
+    }
+    return high;
+}
+
+// Where a root goes into the ground grass stands around its end, and higher than elsewhere.
+void WoodMaker::add_tufts() {
+    constexpr int kBlades = 9;
+    constexpr double kStep = 0.25, kFurthest = 6;
+    for (size_t i = 0; i < ends_.size(); i++) {
+        const End& end = ends_[i];
+        for (int k = 0; k < kBlades; k++) {
+            const int number = 90000 + static_cast<int>(i) * 64 + k;
+            const double turn = end.turn + ((k + chance(number, 1, 587)) / kBlades - 0.5) * 3.2;
+            const Vector out = out_of(turn);
+            double far = 0;
+            while (far < kFurthest && form_.far(end.at + out * far + Vector{0, 0, 0.5}) < 0.05) far += kStep;
+            const Vector root = end.at + out * (far + 0.5 * chance(number, 2, 587));
+            if (far >= kFurthest || std::fabs(root.x) > 25.4 || root.y > 19.8 || root.y < 0.35 * std::fabs(root.x) - 8 || form_.far(root + Vector{0, 0, 4}) < 0.4) continue;
+            add_blade(root, number, 2.4 + 1.9 * chance(number, 3, 587), 0.60 + 0.15 * chance(number, 4, 587));
         }
-        add(dot(root, eye_), corners);
     }
 }
 
@@ -495,7 +533,8 @@ void WoodMaker::add_plain() {
     const double highest = is_low_ || is_around_ ? top_ : 14;
     for (size_t strand = 0; strand < form_.count(); strand++) {
         const std::vector<WoodForm::Bead>& beads = form_.beads(strand);
-        const size_t last = beads.size() - 1;
+        size_t last = beads.size() - 1;
+        while (last > kLong && beads[last].at.z + beads[last].thick < 0) last--;  // The rest of it is in the ground.
         const auto corner_at = [&](size_t number, int side) {
             const WoodForm::Bead& bead = beads[number];
             const Vector along = unit(beads[std::min(number + kLong, last)].at - beads[number < kLong ? 0 : number - kLong].at), out = side == 0 ? bead.up : cross(along, bead.up) * side - bead.up * kFalls;
@@ -523,6 +562,7 @@ bool WoodMaker::step() {
         if (soil_.empty()) add_dark(), add_core(), add_plain();
         if (is_rough_) row_ = kRows + 1;
         else add_ground(row_++);
+        if (row_ > kRows && !is_rough_ && !is_low_ && !is_around_) add_tufts();
         return true;
     }
     if (!is_found_) {

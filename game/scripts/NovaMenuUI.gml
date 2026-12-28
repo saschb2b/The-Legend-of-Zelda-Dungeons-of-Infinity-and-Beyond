@@ -100,8 +100,7 @@ function NovaMenu_DrawLast(x, y, width, height) {
 // Over the whole window, in pixels. The picture is made once, by the first page that asks, and lasts until NovaUI_FreeBackdrop
 function NovaMenu_Backdrop(source, alpha, dark = 0.55) {
     NovaUI_Init();
-    var pad = NovaTouch_Place(NovaTouch.Pad);
-    var ends = pad != undefined && pad[0] < 0;
+    var ends = NovaTouch_PageCorner()[0] < 0;
     if (!surface_exists(global.NovaUI.backdrop) || (ends && !global.NovaUI.backdrop_ends)) {
         var world = matrix_get(matrix_world);
         matrix_set(matrix_world, matrix_build_identity());
@@ -191,9 +190,12 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
         NovaUI_Glyph(next, layout.right - NovaUI_GlyphWidth(next, NovaHint_Size()), py + 7.5, NovaHint_Size());
         NovaTap_Turn(layout.left, layout.right - wide, py + 7.5, wide);
     }
-    var total = 0, tall = clamp(NovaMenu_Finger(), 29, 37); // for a finger
+    var tall = clamp(NovaMenu_Finger(), 29, 37); // for a finger
+    var room = layout.right - layout.left - 2 * max(22, wide + 5), gaps = max(1, array_length(names) - 1);
+    size = NovaUI_Fitting(string_join_ext("", names), room - 9 * gaps, size);
+    var total = 0;
     for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i], size);
-    var gap = min(26, (layout.right - layout.left - 2 * max(22, wide + 5) - total) / max(1, array_length(names) - 1));
+    var gap = min(26, (room - total) / gaps);
     var px = 200 - (total + gap * (array_length(names) - 1)) / 2;
     for (var i = 0; i < array_length(names); i++) {
         var step = NovaUI_Tab(px, py, names[i], i == open, size, active || i == open ? 1 : 0.5) + gap;
@@ -240,11 +242,11 @@ function NovaMenu_Arrow(px, py, direction, alpha = 1, colour = NovaGold) {
 // ---- Hints
 
 // reserve: the longest name this hint has on the page, so the hints beside it stay where they are when it changes
-function NovaHint_Select(label = "Select", reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
+function NovaHint_Select(label = Say("menus.hint.select"), reserve = undefined) { return {binding: NovaConfirmBinding(), label: label, reserve: reserve == undefined ? label : reserve}; }
 function NovaHint_Item(label) { return {binding: NovaPage_Binding("item"), label: label}; }
 
 // So much `lower` than on other pages
-function NovaMenu_Hints(prompts, close = "Back", lower = 0) {
+function NovaMenu_Hints(prompts, close = Say("menus.hint.back"), lower = 0) {
     var layout = NovaMenu_Layout();
     if (close != "") array_push(prompts, {binding: NovaBinding(NovaVerb_Back), label: close});
     NovaHint_DrawStrip(prompts, layout.hints_right, layout.hints_y + lower, layout.hints_w, 1, true);
@@ -267,9 +269,10 @@ function NovaMenu_DialogLines(detail, width) {
 }
 
 // A question over the page it is about. The safe answer comes first. On the glass of a phone each answer is as high as a finger
-function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", cancel = "Cancel") {
+function NovaMenu_Dialog(question, detail, focus, confirm = Say("options.restore.yes"), cancel = Say("menus.hint.cancel")) {
+    if (NovaClose_Covers()) return;
     var lines = NovaMenu_DialogLines(detail, 228);
-    var more = array_length(lines) > 1 ? 10 : 0, step = max(28, NovaMenu_Finger());
+    var more = array_length(lines) > 1 ? 14 * array_length(lines) - 18 : 0, step = max(28, NovaMenu_Finger());
     var box = {x: 70, y: 68 + (global.NovaUI.more - more) / 2 - step, width: 260, height: 76 + more + 2 * step};
     if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: 0};
     var dialog = global.NovaMenuDialog;
@@ -286,7 +289,7 @@ function NovaMenu_Dialog(question, detail, focus, confirm = "Restore defaults", 
     ui.alpha *= NovaUI_Move(dialog.motion, true, 6);
     NovaMenu_Dim(0.62);
     NovaUI_Panel(box.x, box.y, box.width, box.height);
-    NovaUI_Text(200, box.y + 10, question, 1.25, NovaWhite, 0.5);
+    NovaUI_Text(200, box.y + 10, question, NovaUI_Fitting(question, box.width - 16, 1.25), NovaWhite, 0.5);
     NovaUI_Line(box.x + 30, box.y + 34, box.width - 60, 0.8, NovaGold);
     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (more == 0 ? 46 : 43) + i * 14, lines[i], 0.9, NovaCream, 0.5);
     var answers = [cancel, confirm];

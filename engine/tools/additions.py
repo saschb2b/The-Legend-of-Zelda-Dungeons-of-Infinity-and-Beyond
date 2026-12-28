@@ -10,6 +10,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import po
+import translations
 from gamefile import GameFile
 
 KINDS = ('sprite', 'tileset', 'sound', 'shader', 'object', 'room', 'file')
@@ -166,8 +168,32 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
-            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh') and name not in self.files:
+            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.model', '.glb') and name not in self.files:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
+
+
+def languages(folder):
+    """What the pack has of game/text (docs/TEXT.md): a file for each language besides English, with nothing but what the program reads of it, and a list of
+    them with the names that they have for themselves, and with who has translated them."""
+    files, names = {}, []
+    english = None
+    for path in sorted((folder / 'text').glob('*.po')):
+        language = po.read(path)
+        if not language.in_the_game:
+            continue
+        fields, by = {name: language.field(name) for name in ('Language', 'X-Language-Name', 'Plural-Forms')}, language.field('X-Translators')
+        english = english or po.english(folder / 'text/en')
+        wrong = [str(finding) for finding in translations.look_at(language, english) if finding.kind == 'wrong']
+        if wrong:
+            raise Mistake('\n'.join(wrong))
+        names.append(f'{path.stem} {fields["X-Language-Name"]}' + (f'\t{by}' if by else '') + '\n')
+        said = [entry for entry in language.entries if any(entry.texts)]
+        for entry in said:
+            entry.source, entry.plural, entry.notes, entry.remarks, entry.flags = '', '' if len(entry.texts) > 1 else None, [], [], []
+        files[f'text/{path.name}'] = po.text_of(po.File(header=''.join(f'{name}: {field}\n' for name, field in fields.items()), entries=said)).encode()
+    if files:
+        files['text/languages.txt'] = ''.join(names).encode()
+    return files
 
 
 def pack(checker, out):
@@ -179,7 +205,9 @@ def pack(checker, out):
             archive.writestr(info, data)
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
-            add(name, data, zipfile.ZIP_DEFLATED if name.endswith('sh') else zipfile.ZIP_STORED)
+            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.model', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+        for name, data in checker.languages.items():
+            add(name, data, zipfile.ZIP_DEFLATED)
 
 
 def main():
@@ -194,7 +222,8 @@ def main():
     try:
         checker = Checker(Path(words[0]), original)
         checker.check()
-    except Mistake as mistake:
+        checker.languages = languages(checker.folder)
+    except (Mistake, po.Mistake) as mistake:
         sys.exit(str(mistake))
     pack(checker, words[1])
     kinds = [kind for kind, *_ in checker.entries]

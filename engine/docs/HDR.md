@@ -2,7 +2,7 @@
 
 Such a display can show light that is brighter than the white of a page. There the game's flames, lamps, lava, lightning, magic, windows and glints are brighter than white. **Everything else has the colour and the brightness that it has on any other display**, and without HDR no picture differs by a single bit.
 
-So far it works where Steam's Game Mode shows the game on Linux, on a PC at a television for example. Nothing has to be installed, and nothing is asked. The program sees that HDR is switched on, also in the middle of a game.
+It works where Steam's Game Mode shows the game on Linux, on a PC at a television for example. Nothing has to be installed, and nothing is asked. The program sees that HDR is switched on, also in the middle of a game. [Phones and tablets](#phones-and-tablets) with Android 14 or newer have it too. There it is off as delivered, because nobody has seen it on a real one yet.
 
 ## How bright
 
@@ -11,10 +11,11 @@ Brightness is counted in candelas for a square metre, which players call nits. W
 | What | Candelas, with white at 203 |
 | --- | --- |
 | Words, pages, paper, skin, stone in the light of a lamp, clouds, foam, a white dress | 203 at most, as without HDR |
-| The core of a flame, a spark, a coal | about 600 |
+| The core of a flame, a spark | about 600 |
+| Beds of coals | about 160, with as much red as there is without HDR, and more only where the heat in them wanders |
 | Lamps, neon, the screens of the arcade, the plates of its dance floor | 300 to 600 |
 | Cracks and bubbles of lava, not its crust | 300 to 600 |
-| Glass with the sky behind it, coloured glass | 300 to 400 |
+| Glass with the sky behind it, coloured glass | 300 to 400, and 650 at most while a far lightning is behind it |
 | Magic, beams, blasts | about 500 |
 | The sparks of fireworks, and the heart of an opening | 600 and 500 at most, however many lie over each other |
 | What glints on metal, wet stone and water, only where the sun or a lamp hits it | up to 1000, a few pixels |
@@ -42,6 +43,8 @@ Without HDR both are nothing, so the text of the shader is the one from before. 
 
 ## The way to the display
 
+What Steam's Game Mode and phones have in common are the canvas and `system/hdr_way.h`: OpenGL draws the finished picture into memory that the display can read. This is the one for Game Mode.
+
 | | |
 | --- | --- |
 | `system/hdr_display` | Asks Steam's compositor once a second, in a tenth of a millisecond: whether HDR is on, how bright ordinary white is, how far ordinary colours are spread. The brightest that the display can do comes from its own words (EDID), otherwise it counts as 800 |
@@ -60,22 +63,86 @@ The display shows HDR: AMD Radeon RX 9060 XT (RADV GFX1200) copies 3840 x 2160 p
 HDR: white has 203 candelas, the brightest light 1000. The display can do 2577, and 2577 all over
 ```
 
+## Phones and tablets
+
+Such a phone shows HDR beside everything else. White is as bright as its brightness bar says, and what is brighter gets the light that the display has left at that moment: a lot in a room, little in the sun, none while it saves its battery.
+
+- **White is the white of every other app.** Paper, words, skin and stone keep the numbers that they have without HDR. So nothing but what shines changes when it is switched on, and the brightness bar moves all of it.
+- What shines is as far above white as on a television, a flame three times, as long as the phone has that much. From seven tenths of what it has on light is bent softly. If it has nothing left the picture is the ordinary one.
+- **Nothing jumps.** The game asks before every picture how much there is. Less counts at once, more comes within half a second (`app/headroom.h`).
+
+**Four ways were possible.** How many devices have what is from [reports](https://opengles.gpuinfo.org/listeglextensions.php) and from [Google's numbers](https://capgo.app/android-distribution-chart/) of October 2026.
+
+| | Devices | |
+| --- | --- | --- |
+| A surface of our own that says with each picture how many times white it goes up to ([`setExtendedRangeBrightness`](https://developer.android.com/reference/android/view/SurfaceControl.Transaction)) | Android 14 and newer, 56 %. Of these all that have HDR and [tell how much of it](https://source.android.com/docs/core/display/mixed-sdr-hdr) | **This is the one.** It is how Android itself shows bright photos, and the only one that knows the white of other apps |
+| `EGL_EXT_gl_colorspace_bt2020_pq` | 15 %, and from Android 16 on [all with HDR](https://source.android.com/docs/compatibility/16/android-16-cdd) | It counts in candelas, and each phone makes something else of them. Our white would be brighter or darker than that of other apps |
+| `EGL_EXT_gl_colorspace_scrgb`, `…_scrgb_linear` | 16 % | 1 is white there, but the window cannot say how far it goes above it. 8 bytes for a pixel instead of 4 |
+| `Window.setColorMode(COLOR_MODE_HDR)` | Android 8 and newer | Goes for what Android draws itself, not for the surface that OpenGL has |
+
+**If anything is missing or fails there is one way back, the window as without HDR**, and `log.txt` says why. A second one through EGL would look different on every phone, and nobody could say whether it is right.
+
+| | |
+| --- | --- |
+| `system/hdr_phone` | The surface over SDL's window, three pictures in memory that OpenGL and the display share, and what the system says about them. All functions are looked for while the program runs, because it also starts on Android 7 |
+| `android/Light.java` | How many times white the display shows at this moment, how a picture for it is best turned, and whether somebody else shows it as well. A picture cannot wait for the answers, so a thread of its own gets them, four times a second and when the display says that it has more or less light |
+
+- The picture has 10 bits for a colour. Its numbers are lights of Display P3 on the curve of ordinary pictures (sRGB), and the largest stands for the brightest that the phone has just now. Android's own programs do it the same way, so the display keeps the colours that the player has chosen for the phone.
+- It asks for four times white. A phone spends no more light than its apps ask for, and the few glints above that are not worth the battery.
+- Phones are built upright, so the picture is turned while it is drawn. Otherwise the phone would need its graphics chip once more for that.
+- The surface lies beside that of SDL's window (`Light.surfaceAbove`). Android's own function would put it inside. There it is cut to the picture that the window got last, and that can be one from before the phone was turned.
+- When the phone is turned or its window changes the next pictures go to SDL's window, and half a second later the way begins anew. When another app comes it is closed, and opened with the first picture after that. If it fails in the middle of a game it is opened again after three seconds, three times until the player has been to another app. All that time the game is drawn as for HDR, because it would stand still for its other shaders.
+- **When nothing is left above white it goes on as it is.** So it is in the sun, where the phone needs all its light for white: HDR shows nothing more there and still costs one more pass over all pixels. Going back to the window by itself would be worse. The view has other shaders without HDR, so the game would stand still until they are translated (3 to 28 seconds on the emulated phone, whose PC had more or less to do), and at that moment flames, lamps and windows would become darker, because those for HDR lift them to white even then. Whoever plays outside for long switches it off.
+- **On a second screen and in a film nothing is brighter than white**: a television at the phone, a projector, a recording. They have no such light, and Android makes the whole picture darker for them, so that the flames keep their distance. So the game does without until it is on the phone's display alone. That the screen is filmed Android tells from 15 on, whoever has `DETECT_SCREEN_RECORDING` in the manifest.
+- A picture that the phone keeps (a screenshot) has the bright parts from Android 16 on, before that they end at white.
+- Everything that is drawn has to [expect it](#how-bright). So whoever switches it on in the middle of a game sees "Loading" for a moment, while all of it is made again as after a [lost context](PICTURE.md).
+- **Nobody can try every phone, and on a black picture nobody finds the switch again.** So the game [asks whether HDR can stay](#options), and without an answer it goes off by itself.
+
+**What it costs.** While it is off a question to the phone once a second. While it is on, for a phone with 2400 x 1080:
+
+| | |
+| --- | --- |
+| The pictures for the display | 4 bytes for a pixel like those of the window, 10.4 MB each. Three of them are 31 MB more |
+| The canvas | 8 bytes for a pixel, 20.7 MB |
+| What the display reads | as much as without HDR, 0.62 GB a second at 60 Hz |
+| What the graphics chip does | one more pass over all pixels, and canvases of the view with twice the memory |
+
+The larger part of the warmth is the light itself. On an OLED only the pixels that shine take more.
+
+**What the log says.** The first line stands there on every phone, also if the choice is not in the options. The third comes when the way is open, the fourth as often as the light has changed and rests again. The second and the last are for [the next start](#options). Heat is [Android's own measure](https://developer.android.com/reference/android/os/PowerManager), from 0 for a phone that is cool to 6 for one that switches itself off.
+
+```
+HDR: the phone's own display with HDR, up to 500 candelas, brightness 52 of 255, heat 0 of 6, battery saver off
+HDR begins
+The display shows HDR: 1 times white now, 4 wished, 8 at most, 720 x 1600 pixels turned by 90, 10 bits for a colour, 4 bytes for a pixel, …, ready after 129 ms
+HDR: 4.02 times white now, 4 wished, 8 at most, 720 x 1600 pixels turned by 90, 10 bits for a colour, 4 bytes for a pixel, …
+HDR has held for 600 pictures
+```
+
+**Trying it without a phone.** `tests/platforms/android_hdr.sh` gives the display of an emulator what a maker writes down for an OLED, and changes its light: another brightness, the battery saver, a film, a second screen, another app, the phone turned, no HDR any more. After each the log has to say so. That tells whether the picture finds its way to the display, not how it looks there. On a phone in the hand: a flame is clearly brighter than the words of the menu, and these stay as they are when HDR is switched off and on.
+
 ## Options
 
-`game/scripts/NovaHDR.gml` has two rows of `Options > Display`. They come and go with the display.
+`game/scripts/NovaHDR.gml` has two rows of `Options > Display`. They come and go with the display. A phone has only the first, *On* or *Off*, because its brightness bar decides on white.
 
 | Row | There | In `options.ini`, `[Display]` |
 | --- | --- | --- |
-| HDR: *Automatic*, *Off* | while the display has HDR and it is switched on | `HDR`, 1 or 0 |
+| HDR: *Automatic*, *Off* | while the display has HDR and it is switched on | `HDR`, 1 or 0. Without it `HdrChoice::kAtFirst`, 0 on phones |
 | HDR brightness: *Automatic*, 100 to 400 nits | while the picture is made for it | `HDRWhite`, the candelas of white, 0 for those of other programs |
 
 What shines keeps its distance to white. With 100 nits, for a dark room, a flame has 300.
 
 The program reads both before it opens the window. Later the scripts tell it (`HdrChoice` in `system/hdr_display.h`), and it does that before the next picture.
 
+**There is a way back that needs no eyes.**
+
+- *On a phone the player has to say yes.* As soon as the picture is there the game asks "Keep HDR?" (`NovaHDR_Asks`). After twelve seconds without an answer it goes off, also when the player leaves the options or no such picture comes within ten seconds. Only a yes is kept in `options.ini`, so a phone on which the game ends or stays black has none at the next start.
+- *Everywhere a start remembers the one before.* `log.txt` has the line `HDR begins` before the first picture for such a display, and `HDR has held for 600 pictures` when nothing can be wrong any more. If the program ended between the two without a word, or crashed, the next start writes `HDR=0` into `options.ini` and says so (`app/home.cpp`). Whoever chooses it again gets it again.
+
 | Function | |
 | --- | --- |
-| `NovaWindow_Hdr()` | 0 there is no such display, 1 there is one, 2 the picture is made for it |
+| `NovaWindow_Hdr()` | 0 there is no such display, 1 there is one, 2 the picture is made for it, 3 the same on a phone |
+| `NovaWindow_HdrAtFirst()` | Whether a player who has not chosen gets it |
 | `NovaWindow_SetHdr(wanted, white)` | What the player has chosen |
 
 ## Looking at it
@@ -91,15 +158,16 @@ engine/tools/candelas.py build/scenes/NAME/hdr_260.png --sheet sheet.png
 
 For a new light look at a room without any other, at `--quality 1` to `4`, and at one that is dark. A step below a flame no floor may be above white.
 
-`engine/tools/bright.py` plays 49 places with HDR and without, from the title to the last fight, in about two minutes. It says how bright each is, and it is wrong if one is more than a fifth brighter than without HDR where there is no lightning, or if a single pixel is no colour. After a change to a shader run it with `--software` too, for a few places: that counts with [16 bits](PICTURE.md#shaders) like the chips of AMD, which are in Steam's own machines.
+`engine/tools/bright.py` plays 50 places with HDR and without, from the title to the last fight, in about two minutes. It says how bright each is, and it is wrong if one is more than a fifth brighter than without HDR where there is no lightning (below 5 candelas in the mean a single lamp is most of the light, and may be), if a single pixel is no colour, or if a place no longer has what it is there for. After a change to a shader run it with `--software` too, for a few places: that counts with [16 bits](PICTURE.md#shaders) like the chips of AMD, which are in Steam's own machines.
 
 ## Tests
 
 - `test_draw_bright`: no shader gives such a canvas what a window would not take, whatever it works out: endless numbers, roots of less than nothing, places that are too large for 16 bits. And an ordinary canvas gets the same to the last bit as without that, also with 16 bits.
 - `test_app_screen`: white has its candelas, dark red its place among the wide colours, what shines goes on with the same curve, what glares ends where it was announced, and what the player chooses is done with the next picture. A picture that is read back is the same as without HDR.
+- The same test takes the place of a phone. All greys come back as they were with 10 bits, however much light there is, but for one or two of the darkest. What shines goes on above them and ends at what the display has. The picture lies turned. Less light counts at once, more comes softly. A phone that is turned, another app, a way that fails, a player who changes their mind: each time the picture is in the window, and the way is opened again or not, as it should be.
 - `test_system_hdr_display`: the words of displays, whole, cut off and wrong, and the change of colours.
 - `test_view_shaders`: every shader that is another one for HDR, in every quality. More than half are not.
-- `test_library_system`, `test_app_home`: the two functions, and what `options.ini` says before the window opens.
+- `test_library_system`, `test_app_home`: the three functions, and what `options.ini` says before the window opens.
 
 The way to the display needs one. Without one a gamescope that has no window tries it (`--backend headless --hdr-enabled --hdr-debug-force-support --hdr-debug-force-output`), with the validation of Vulkan on: what that says is about the layer of gamescope, not about us.
 
@@ -115,7 +183,9 @@ The view draws on canvases that need twice the memory, and blurs one small canva
 
 - Seen by a person on one display so far, a television at a Radeon RX 9060 XT. On a Steam Deck OLED nobody has tried it yet. Its chip should need less than half a millisecond for the way to the display at 1280 x 800, which is an estimate.
 - Other systems: SDL2 has no way for HDR, and each system has one of its own. Windows and macOS need one that does not disturb what the desktop shows.
-- Android is for later, when somebody can look at a phone with HDR: an emulator does not show whether it is right. With PQ through EGL (`EGL_EXT_gl_colorspace_bt2020_pq`) every phone decides for itself how bright our white is, and it would not be that of the other apps. From Android 14 on there is a better way: a canvas of 16-bit floats in which 1 is that white (`ADATASPACE_SCRGB`), and `ASurfaceTransaction_setExtendedRangeBrightness`, which says how far the light goes above it. It needs a surface of our own over SDL's window (`ASurfaceControl_createFromWindow`), with functions that are looked for while the program runs, as for Vulkan here.
+- **No phone has shown it yet**, only an emulated one with Android 16. When one does it well `HdrChoice::kAtFirst` can be true there, too.
+- On Android 14 nobody says that the screen is filmed, so such a film is dark while HDR is on. `adb shell screenrecord` does not say it on any.
+- iPhones and iPads have such a display as well. Apple's way to it is Metal.
 - In a window on a desktop without gamescope there is nothing yet, although some of them can do it with Wayland.
 - The gold of the title glints up to 800 candelas for a moment. That is meant.
 - In *Low* and *Medium* floors and water do not glint above white. Their light is worked out at corners and on a coarse canvas, not at every pixel.

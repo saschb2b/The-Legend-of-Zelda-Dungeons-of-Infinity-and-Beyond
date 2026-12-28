@@ -87,16 +87,17 @@ DB_Started = false
 
 #region DialogueBox
 
-	Dialogue_Shop_NotEnoughRupees = "Sorry kid, you don't have enough rupees. Come back when you have more.";
-	Dialogue_Shop_AlreadyOwn = "You already own that item.";
-	Dialogue_Shop_Downgrade = "You can't downgrade your item.";
-	Dialogue_Shop_Cursed = "Beat it kid!";
-	Dialogue_Shop_MaxKeys = "You can't hold any more keys.";
-	Dialogue_Shop_MaxHearts = "You already have maximum heart containers.";
-	Dialogue_Shop_MaxSlots = "You already have maximum inventory slots.";
+	Dialogue_Shop_NotEnoughRupees = Say("play.shop.too_poor");
+	Dialogue_Shop_AlreadyOwn = Say("play.shop.has_it");
+	Dialogue_Shop_Downgrade = Say("play.shop.has_better");
+	Dialogue_Shop_Cursed = Say("play.shop.cursed");
+	Dialogue_Shop_MaxKeys = Say("play.shop.max_keys");
+	Dialogue_Shop_MaxHearts = Say("play.shop.max_hearts");
+	Dialogue_Shop_MaxSlots = Say("play.shop.max_slots");
 
 	function DBScriptFunction_Shop_ItemName(){
-		return Item_Name(oLink.ShopItemLook.Class, oLink.ShopItemLook.Index, oLink.ShopItemLook.Amount) + ": " + string(oLink.ShopItemLook.Price_Modified) + " rupees";
+		var _Item = oLink.ShopItemLook;
+		return Say("play.shop.offer", {item: Item_Name(_Item.Class, _Item.Index, _Item.Amount), count: _Item.Price_Modified});
 	}
 
 	function DBScriptFunction_Shop_ItemInfo(){

@@ -13,10 +13,10 @@ MenuEnable = false;
 MenuItems = 4;
 MenuItemGrid = ds_grid_create(2, MenuItems); //x0 = menu caption, x1 = enable status
 var i = 0;
-MenuItemGrid[# 0,   i] = "Equip";   MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "Use";		MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "Drop";	MenuItemGrid[# 1, i] = true;
-MenuItemGrid[# 0, ++i] = "Info";	MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0,   i] = Say("play.bag.equip");   MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = Say("play.bag.use");		MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = Say("play.bag.drop");	MenuItemGrid[# 1, i] = true;
+MenuItemGrid[# 0, ++i] = Say("play.bag.info");	MenuItemGrid[# 1, i] = true;
 
 MenuSelectionIndex = 0;
 
@@ -41,7 +41,8 @@ DB_Started = false;
 		var _ItemIndex = _Slot.ItemIndex;
 		var _ItemAmount = _Slot.Amount;
 
-		return Item_Name(_ItemClass, _ItemIndex, _ItemAmount) + ":^" + Item_Info(_ItemClass, _ItemIndex);
+		var _Title = Say("items.title", {item: Item_Name(_ItemClass, _ItemIndex, _ItemAmount)});
+		return Say("system.form.titled", {title: _Title, text: Item_Info(_ItemClass, _ItemIndex)});
 	}
 
 

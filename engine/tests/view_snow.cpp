@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
+#include "view/cells.h"
 #include "view/fires.h"
 #include "view/height_map.h"
 #include "view/hedge_snow.h"
@@ -86,13 +88,13 @@ void test_cushions() {
         const std::string way = fine ? "" : ", also with fewer faces";
         const Corners table = made(fine, [&](Modeller& to) { to.block({0, 0, 0}, {kWide, kDeep, kHigh}, 1, wood); });
         SnowCap cap;
-        if (!fine) cap.cell *= 2;
+        if (!fine) cap.cell = 2, cap.joins = 2;
         Corners snowy = table;
         cover_with_snow(snowy, cap);
         const Corners snow = snow_in(snowy), rest = only(snowy, [](const Corner& corner) { return !shows(corner, PaintBox::kSnow); });
         const Extent size = extent_of(snow);
         check(snow.size() + rest.size() == snowy.size() && rest.size() == table.size(), "snow comes to what is there, and takes nothing away" + way);
-        const double little = cap.cell / 4;
+        const double little = cap.cell * cap.joins / 4;
         check(size.left > -little && size.right < kWide + little && size.back > -little && size.front < kDeep + little, "a cushion hangs over no edge" + way + told(size));
         check(size.low > kHigh - 1.2 && size.high > kHigh + 0.8 * cap.thick && size.high < kHigh + 1.3 * cap.thick, "and is as thick as it should be" + way + told(size));
         check(top_at(snowy, kWide / 2, kDeep / 2).snow && top_at(snow, kWide / 2, kDeep / 2).z > top_at(snow, 0.7, kDeep / 2).z + 0.3, "it is round: lower at its edge than in its middle" + way);
@@ -103,6 +105,14 @@ void test_cushions() {
         cover_with_snow(bare, none);
         check(bare.size() == table.size(), "where none stays there is none" + way);
     }
+    const auto faces = [&](double cell, double joins) {
+        Corners snowy = made(false, [&](Modeller& to) { to.block({0, 0, 0}, {kWide, kDeep, kHigh}, 1, wood); });
+        SnowCap cap;
+        cap.cell = cell, cap.joins = joins;
+        cover_with_snow(snowy, cap);
+        return snow_in(snowy).size() / 4;
+    };
+    check(faces(2, 2) * 2 < faces(2, 1) && faces(1, 4) * 8 < faces(1, 1), "cells that become one face are fewer faces: " + std::to_string(faces(2, 2)) + " of " + std::to_string(faces(2, 1)) + " and " + std::to_string(faces(1, 4)) + " of " + std::to_string(faces(1, 1)));
     // Two steps of a stair
     Corners steps = made(true, [&](Modeller& to) { to.block({0, 0, 0}, {kWide, 8, 14}, 0.4, wood), to.block({0, 8, 0}, {kWide, 16, 6}, 0.4, wood); });
     cover_with_snow(steps, {});
@@ -324,6 +334,17 @@ void test_square() {
         check(bodies(winter, Props::kOnLower).empty() && winter.fires.empty() && !bodies(winter, Props::kOnWalls).empty(), "in winter somebody has built a snowman, and nothing else" + way);
         check(man.left > kLeft + 450 && man.right < kLeft + 490 && man.back > kTop + 440 && man.front < kTop + 475 && man.low > -0.1 && man.high < 30, "he stands on the rocks beside the square" + way + told(man));
 
+        AllAround::set(true);
+        const Props behind = build_on(room, fine, {true, false, true});
+        const Corners above = bodies(behind, Props::kOnWalls);
+        AllAround::set(false);
+        // Seen from all sides the bottom of the ball goes a pixel into the rock. Its skirt sits on top.
+        const Extent raised = extent_of(above);
+        const auto skirt = [](const Corner& at) { return !is_shade(at) && is_near(at.z, kWallHeight) && is_near(std::hypot(at.x - kLeft - 469, at.y - kTop - 459), 7.3, 0.1); };
+        const Corners shade = only(behind.corners, is_shade);
+        check(std::any_of(above.begin(), above.end(), skirt) && is_near(raised.high, man.high + kWallHeight, 0.1), "his foot lies on the top of the rocks from every side" + way + told(raised));
+        check(!shade.empty() && std::all_of(shade.begin(), shade.end(), [](const Corner& at) { return is_near(at.z, kWallHeight + 0.1); }), "his shadow lies there too" + way);
+
         const Props evening = build_on(room, fine, {true, true, true});
         const Corners hung = bodies(evening, Props::kOnLower), paper = only(hung, [](const Corner& corner) { return is_made_of(corner, Matter::kFire); });
         constexpr double kReach = kLowerFloor + 28;  // higher than anybody is tall
@@ -335,6 +356,24 @@ void test_square() {
         HeightMap heights({static_cast<float>(kLeft), static_cast<float>(kTop), static_cast<float>(kLeft) + kSquare, static_cast<float>(kTop) + kSquare}, static_cast<float>(kLowerFloor));
         heights.add(hung.data(), hung.size() / 4, HeightMap::kBodies);
         check(std::all_of(lamps.begin(), lamps.end(), [&](const Props::Fire& fire) { return heights.at(fire.x, fire.y) == 0.0f; }) && heights.at(kLeft + 149, kTop + 351) > 40, "light passes below them, and only their poles throw a shadow" + way);
+        // Its paper breathes as the lamp in it, and none beside it does (Burning::home_of). `u` says by its place in the field of a colour which lamp that is.
+        struct Paper { double x, y; int home; };
+        std::vector<Paper> papers;
+        for (const Corner& corner : paper) {
+            papers.push_back({static_cast<double>(corner.x), static_cast<double>(corner.y), Burning::home_of(static_cast<double>(std::fmod(corner.u - Props::kOnCanvas, 4.0f)) - 1.5)});
+        }
+        for (const Props::Fire& one : lamps) {
+            constexpr double kWide = 5, kBeside = 30;
+            int own = 0, wrong = 0, together = 0;
+            for (const Paper& piece : papers) {
+                const double away = std::hypot(piece.x - one.x, piece.y - one.y);
+                const bool is_alike = piece.home == Burning::home_of(one.sleeps);
+                if (away < kWide) own++, wrong += !is_alike;
+                else if (away < kBeside) together += is_alike;
+            }
+            check(own > 0 && wrong == 0, "the paper breathes as the lamp in it" + way);
+            check(together == 0, "and that of the lanterns beside it as others" + way);
+        }
         for (const Props::Fire& one : lamps) {
             const auto is_close = [&](const Props::Fire& other) { return &other != &one && std::hypot(other.x - one.x, other.y - one.y) < 60; };
             check(std::none_of(lamps.begin(), lamps.end(), is_close), "and those hang far from each other" + way);
@@ -368,6 +407,7 @@ void test_light() {
     for (const RoomFire::Kind kind : {RoomFire::kLitPane, RoomFire::kLantern}) {
         const Lamp lamp = lamp_of(kind).lamp();
         check(lamp.colour.red > 2 * lamp.colour.blue && lamp_of(kind).shape().half == 0, "both are warm, and only their light is drawn");
+        check(lamp_of(kind).burns() == Burning::kBehindGlass && lamp_of(kind).own() == Burning::own_of_home(0), "and they breathe as one of the few lamps that a shader knows");
     }
 }
 

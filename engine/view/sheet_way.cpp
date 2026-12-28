@@ -40,4 +40,9 @@ int sheets_due(float* ends, int count) {
     return due;
 }
 
+int parts_due(int left, float lasts, bool is_busy) {
+    const int pictures = static_cast<int>(std::min(lasts, static_cast<float>(left))) + 2;  // from this one on
+    return std::max(pictures > left ? 0 : (left + pictures - 1) / pictures, is_busy ? 0 : 1);
+}
+
 }  // namespace beyond

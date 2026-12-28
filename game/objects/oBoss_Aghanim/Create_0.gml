@@ -125,7 +125,7 @@ Hit_Sound = Sound_Boss_Hit;
 Intro = true;
 
 IntroMsg1 = false;
-IntroMsg1Str = "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!";
+IntroMsg1Str = Say("dungeon.agahnim.greets");
 
 TakeItems = false;
 TakeItems_ShowBag = false;
@@ -138,7 +138,7 @@ TakeItems_Explosions = 8;
 TakeItems_ExplosionDelay = 8;
 
 IntroMsg2 = false;
-IntroMsg2Str = "Now, prepare to meet your demise!";
+IntroMsg2Str = Say("dungeon.agahnim.fights");
 
 alarm[5] = 30;
 

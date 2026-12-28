@@ -9,6 +9,7 @@
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -21,6 +22,7 @@ void add_wizard(Modeller& to) {
     const Paint white{14, 1, Matter::kStone, 0.92}, grey{12, 1, Matter::kStone}, robe{8, 10, Matter::kCloth}, night{4, 0, Matter::kCloth}, amber{4, 1, Matter::kStone}, fire{7, 8, Matter::kStone}, red{5, 2, Matter::kStone},
         wine{8, 26, Matter::kCloth}, plate{2, 24, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
+    if (Sculpture::show(Sculpture::kWizard, to)) return;
     add_under(to, {4, 7, 28, 29, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
     Modeller on = as_statue(to);
     if (AllAround::is_on()) add_wizard_back(on, {grey, robe, night}, white, fire);
@@ -68,6 +70,7 @@ void add_knight(Modeller& to) {
         red{12, 10, Matter::kCrystal}, plate{1, 29, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
     add_under(to, {3, 7, 29, 29.6, 2.6}, {6, 6.4, 26, 20, 12}, 2.4, night);
+    if (Sculpture::show(Sculpture::kKnight, to)) return;
     Modeller on = as_statue(to);
     if (AllAround::is_on()) add_knight_back(on, {steel, iron, night}, gold);
     on.plate(softened(mirrored({{11, 29.2}, {4, 28}, {1, 24}, {1.6, 19}, {6, 11}, {11, 7}}, 16)), {16, 18}, -1.7, 1.2, 1.6, night, 2);
@@ -117,6 +120,7 @@ void add_knight(Modeller& to) {
 
 // A demon with horns before its red cape. Four teeth stand in its open mouth, and it leans on its fists.
 void add_demon(Modeller& to) {
+    if (Sculpture::show(Sculpture::kDemon, to)) return;
     const Paint pale{10, 2, Matter::kStone, 0.96}, skin{9, 1, Matter::kStone}, dark{14, 1, Matter::kStone}, black{9, 0, Matter::kStone, 0.8}, red{1, 3, Matter::kCloth}, crimson{1, 2, Matter::kCloth}, maroon{4, 2, Matter::kCloth}, wine{1, 1, Matter::kCloth},
         eye{12, 9, Matter::kCrystal}, claw{4, 26, Matter::kStone}, plate{1, 24, Matter::kStone, 0.86}, edge{1, 30, Matter::kStone, 0.86};
     add_plinth(to, plate, edge);
@@ -214,6 +218,7 @@ void add_red_eyes(Modeller& face, const Outline& left, const Dot& middle, double
 
 // A broad face with heavy brows, which run down to its nose, and with a flat muzzle. Red drops hang below its cheeks.
 void add_horned_face(Modeller& to) {
+    if (Sculpture::show(Sculpture::kHornedMask, to)) return;
     const Paint pale{2, 2, Matter::kStone}, mid{5, 6, Matter::kStone, 0.9}, dark{1, 12, Matter::kStone, 0.8}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), red{9, 9, Matter::kCrystal}, deep{10, 11, Matter::kCrystal}, drop{6, 19, Matter::kCrystal};
     Modeller face = looking_up(to, {16, 11.4, 0.6});
     face.plate(softened({{-12.4, 4}, {12.4, 4}, {12.2, 9.4}, {8, 11.6}, {-8, 11.6}, {-12.2, 9.4}}), {0, 7}, -0.8, 0.4, 0.8, black);
@@ -241,6 +246,7 @@ void add_horned_face(Modeller& to) {
 
 // Tusks stand beside its broad snout. One brow of pale stone goes over both its eyes and down to its nose, and a dark mane goes around it.
 void add_tusked_face(Modeller& to) {
+    if (Sculpture::show(Sculpture::kTuskedMask, to)) return;
     const Paint pale{3, 3, Matter::kStone}, mid{15, 2, Matter::kStone, 0.9}, dark{2, 12, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), red{11, 12, Matter::kCrystal}, deep{9, 12, Matter::kCrystal}, tusk{4, 3, Matter::kBone};
     Modeller face = looking_up(to, {16, 12, 0.4});
     for (const double side : {-1.0, 1.0}) face.rod({{{side * 10.6, -7.4, 0.2}, 1.4}, {{side * 13, -2, 0.8}, 1.8}, {{side * 13, 4.4, 0.8}, 1.8}, {{side * 10, 9.6, 0.2}, 1.4}}, dark);

@@ -40,7 +40,8 @@ const Walls::Tile& WallFrame::tile_at(const Walls& walls, const Shown& shows) {
 // the upper ones are not in the model.
 bool WallFrame::hang(const Walls& walls, double along, double deep) {
     constexpr int kPlaces = 15;
-    const double most = (side_ == kSouth ? 0 : walls.depth() - Walls::kDeep) * kTile + 2 * kEdge;
+    around_ = walls.is_around();
+    const double most = (is_low() ? 0 : walls.depth() - Walls::kDeep) * kTile + 2 * kEdge;
     for (int i = 0; i < kPlaces; i++) {
         const double there = along + (i % 2 ? 1 : -1) * ((i + 1) / 2) * kTile;
         const Shown shows = shown(there, deep - kEdge);
@@ -57,7 +58,8 @@ bool WallFrame::hang(const Walls& walls, double along, double deep) {
 }
 
 bool WallFrame::stand(const Walls& walls, double row) {
-    if (side_ != kSouth || (!walls.below() && walls.depth() <= Walls::kDeep)) return false;
+    around_ = walls.is_around();
+    if (!is_low() || (!walls.below() && walls.depth() <= Walls::kDeep)) return false;
     const Walls& lower = walls.below() ? *walls.below() : walls;
     // The floor ends three rows further north. The last row of a low wall is level. In the middle there may be a door.
     constexpr int kPlaces = 7;
@@ -95,7 +97,7 @@ WallFrame::End WallFrame::find_end(const Walls& walls, double along, double line
             // and what is beside an empty place is cut back.
             const double one = along_of(walls.x() + column * kTile, walls.y() + row * kTile), other = one + (side_ == kNorth || side_ == kEast ? kTile : -kTile);
             const double corner = (towards > 0 ? std::fmin(one, other) : std::fmax(one, other)) - (walls.lies(column, row) ? 0 : towards * Walls::kCut);
-            const double leans = tile.firm ? 0 : -towards * (side_ == kSouth ? kLowLean / low : beside);
+            const double leans = tile.firm ? 0 : -towards * (is_low() ? kLowLean / low : beside);
             if (end.till < kAll) end.stops = corner;
             else end = {corner, leans, kAll, corner};
             break;
@@ -106,7 +108,7 @@ WallFrame::End WallFrame::find_end(const Walls& walls, double along, double line
         if (std::fabs(corner - at) < kSame) continue;
         // In its southern corner a wall at a side goes on over the low one.
         end = {corner, towards * beside, kAll, corner};
-        if (!turned || foot.y > shows.v) break;
+        if (!turned || around_ || foot.y > shows.v) break;
         end = {corner, towards * kLowLean / low, low, towards * kFar};
     }
     return end;
@@ -152,6 +154,9 @@ void WallFrame::lay(const Walls& walls, const Walls::Place& foot, double along, 
     along_ = {side_ == kNorth ? 1.0 : side_ == kSouth ? -1.0 : 0.0, side_ == kEast ? 1.0 : side_ == kWest ? -1.0 : 0.0, 0};
     find_out();
     corner_ = {upper.x - along_.x * along - down_.x * kEdge, upper.y - along_.y * along - down_.y * kEdge, upper.z - down_.z * kEdge};
+    // The stones around it stand out a little, and what looks straight at them sees it before those.
+    constexpr double kBefore = 1.3;
+    if (around_) corner_ = {corner_.x + out_.x * kBefore, corner_.y + out_.y * kBefore, corner_.z + out_.z * kBefore};
     low_ = (lower.z - walls.base()) / walls.high();
     high_ = (upper.z - walls.base()) / walls.high();
 }
@@ -172,7 +177,7 @@ void WallFrame::gather() {
 
 // It is a little flatter than the wall, over whose steps it lies.
 void WallFrame::set_back() {
-    if (side_ != kSouth || stands_) return;
+    if (!is_low() || stands_) return;
     constexpr double kFirst = 2.5, kLast = 26.5, kOverSteps = 1.7, kOverRim = 0.7, kRows = Walls::kDeep * kTile;
     const Place foot = at(0, deep_, 0);
     const auto place = [&](double far, double over) { return Place{foot.x, foot.y + far, foot.z + Walls::kLowRise * std::min(far / kRows, 1.0) + over}; };
@@ -202,7 +207,7 @@ bool WallFrame::is_like(const WallFrame& other) const {
         return std::fabs(a.along - b.along) < kSame && std::fabs(a.leans - b.leans) < kSame && std::fabs(a.till - b.till) < kSame &&
             std::fabs(a.stops - b.stops) < kSame;
     };
-    return side_ == other.side_ && stands_ == other.stands_ && over_door_ == other.over_door_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
+    return side_ == other.side_ && around_ == other.around_ && reach_ == other.reach_ && stands_ == other.stands_ && over_chest_ == other.over_chest_ && over_door_ == other.over_door_ && wide_ == other.wide_ && tall_ == other.tall_ && std::fabs(left_ - other.left_) < kSame && std::fabs(top_ - other.top_) < kSame &&
         is_near(corner_, other.corner_) && is_near(down_, other.down_) && is_same(first_, other.first_) && is_same(last_, other.last_);
 }
 

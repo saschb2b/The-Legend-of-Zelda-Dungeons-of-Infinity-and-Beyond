@@ -1,3 +1,3 @@
-MsgBox("ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!");
+MsgBox(Say("dungeon.agahnim.beaten"));
 NovaMessage_Speaks(id);
 FinalExplosionsInit = true;

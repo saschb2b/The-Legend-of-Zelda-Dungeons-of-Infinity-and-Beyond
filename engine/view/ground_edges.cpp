@@ -78,8 +78,7 @@ void GroundEdges::find(int number, int top, int bottom) {
         for (int i = 0; i < slab.count; i++) {
             const float more = mores[i], low = starts[i] + std::min(more * behind, 0.0f);
             if (low >= nearest) continue;
-            float far = starts[i];
-            for (int x = 0; x < count; x++, far += more) least[x] = std::min(least[x], far);
+            for (int x = 0; x < count; x++) least[x] = std::min(least[x], starts[i] + more * static_cast<float>(x));  // no sum: so four of them can be found at once
             has_corner = has_corner || low < round;
         }
         if (has_corner) {
@@ -132,6 +131,23 @@ void GroundEdges::find(int number, int top, int bottom) {
             }
         }
     }
+}
+
+float GroundEdges::inside_of(const Slab& slab, float x, float y) {
+    float least = 1000, outside = 0;
+    int sides = 0;
+    for (int i = 0; i < slab.count; i++) {
+        const float inside = slab.sides[i].at(x, y);
+        least = std::min(least, inside);
+        if (inside < slab.round) outside += (slab.round - inside) * (slab.round - inside), sides++;
+    }
+    return sides > 1 ? std::min(slab.round - std::sqrt(outside), least) : least;
+}
+
+float GroundEdges::edge_of(const Slab& slab, const Grit& grit, int fine, float x, float y) {
+    const int column = static_cast<int>(std::floor(x * static_cast<float>(fine))), row = static_cast<int>(std::floor(y * static_cast<float>(fine)));
+    const float wide = *grit.row(Grit::kWide, column + slab.grit_x, row + slab.grit_y), rough = *grit.row(Grit::kRough, column + slab.grit_y, row + slab.grit_x);
+    return inside_of(slab, x, y) + (wide + 0.45f * rough) * style_of(slab.ground).shape.wobble;
 }
 
 }  // namespace beyond

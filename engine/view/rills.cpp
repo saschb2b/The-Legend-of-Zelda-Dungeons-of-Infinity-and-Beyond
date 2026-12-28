@@ -102,6 +102,22 @@ void LowGround::find_ways() {
     }
 }
 
+// The lowest way over nearly level ground is a straight line, and water never runs in one.
+void wind(Rill& rill) {
+    constexpr double kAside = 1.5, kFrom = 5;  // at most, and so far from both ends
+    const auto far = [](const RillPlace& a, const RillPlace& b) { return std::hypot(b.x - a.x, b.y - a.y); };
+    const Rill straight = rill;
+    double length = 0, along = 0;
+    for (size_t i = 0; i + 1 < rill.size(); i++) length += far(straight[i], straight[i + 1]);
+    for (size_t i = 1; i + 1 < rill.size(); i++) {
+        const RillPlace &before = straight[i - 1], &here = straight[i], &after = straight[i + 1];
+        along += far(before, here);
+        const double much = kAside * std::min(std::min(along, length - along) / kFrom, 1.0) * (0.65 * std::sin(along * 0.40 + straight[0].x) + 0.35 * std::sin(along * 0.93 + straight[0].y));
+        const double way = std::max(far(before, after), 0.01);
+        rill[i] = {here.x - (after.y - before.y) / way * much, here.y + (after.x - before.x) / way * much};
+    }
+}
+
 Rill LowGround::trace(int one, int other) const {
     Rill rill;
     const auto place = [&](int at) { return RillPlace{(at % width_ + 0.5) * kStep, (at / width_ + 0.5) * kStep}; };
@@ -124,6 +140,7 @@ Rill LowGround::trace(int one, int other) const {
             before = here;
         }
     }
+    wind(rill);
     if (rill.front().y > rill.back().y) std::reverse(rill.begin(), rill.end());
     return rill;
 }

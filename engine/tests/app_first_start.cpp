@@ -13,21 +13,25 @@ using Problem = Download::Problem;
 using Failure = FirstStart::Failure;
 
 constexpr uint64_t kMega = 1024 * 1024, kAll = 44 * kMega;
+const Texts kTexts;
 
 // Every text that the page can show, for the letters it needs.
 void check_text(const std::string& text) {
     for (const char letter : text) check(letter >= ' ' && letter <= '~', "a letter that the page does not have in: " + text);
 }
 
+// `detail` with what a button does.
 void check_page(const FirstStart& start, const std::string& line, const std::string& detail, const std::string& when) {
     const FirstStart::Page page = start.page();
+    const std::string below = page.detail + (page.detail.empty() || page.does.empty() ? "" : " ") + page.does;
     check_same(page.line, line, when);
-    check_same(page.detail, detail, when);
-    check_text(page.line + page.detail);
+    check_same(below, detail, when);
+    check(page.does.empty() || page.stands, "a button does something only when the page stands: " + when);
+    check_text(page.line + below);
 }
 
 void check_good_way() {
-    FirstStart start({"/data", false});
+    FirstStart start(kTexts, {"/data", false});
     check(start.next(5) == FirstStart::kBegin, "it begins by itself");
     check(start.next(5) == FirstStart::kNothing && start.next(1000) == FirstStart::kNothing, "once");
     check_page(start, "Loading the original game", "", "before anybody knows anything");
@@ -44,7 +48,7 @@ void check_good_way() {
 }
 
 void check_breaks() {
-    FirstStart start({"/data", false});
+    FirstStart start(kTexts, {"/data", false});
     double now = 0;
     start.next(now);
     start.arrived(2 * kMega, kAll);
@@ -100,7 +104,7 @@ void check_breaks() {
 
 void check_problems() {
     const auto after = [](const std::function<void(FirstStart&)>& happens, FirstStart::Words words = {"/data", false}) {
-        FirstStart start(words);
+        FirstStart start(kTexts, words);
         start.next(0);
         happens(start);
         return start;
@@ -146,7 +150,7 @@ void check_problems() {
 
 // The checksum of the game is known, so a certificate that is not valid is no reason to stop.
 void check_certificate() {
-    FirstStart start({"/data", false});
+    FirstStart start(kTexts, {"/data", false});
     check(start.needs_certificate() && start.next(0) == FirstStart::kBegin, "first the server has to prove who it is");
     start.broke_off(Problem::kCertificate, 1);
     check(!start.needs_certificate() && start.next(1) == FirstStart::kBegin, "then it need not, at once");
@@ -155,7 +159,7 @@ void check_certificate() {
     start.broke_off(Problem::kBrokenOff, 2);
     check(start.next(3) == FirstStart::kContinue && !start.needs_certificate(), "also later");
 
-    FirstStart other({"/data", false});
+    FirstStart other(kTexts, {"/data", false});
     other.next(0);
     other.arrived(2 * kMega, kAll);
     other.broke_off(Problem::kBrokenOff, 1);
@@ -170,7 +174,7 @@ void check_certificate() {
 }
 
 void check_file() {
-    FirstStart start({"/data", false});
+    FirstStart start(kTexts, {"/data", false});
     check(start.next(0) == FirstStart::kBegin, "a file that lies there already");
     start.takes(FirstStart::kFile);
     start.arrived(22 * kMega, kAll);
@@ -183,6 +187,23 @@ void check_file() {
     check_page(start, "Loading the original game", "Trying again", "from there");
 }
 
+// The page speaks another language from its next picture on, whatever it says at that moment.
+void check_language() {
+    Texts texts;
+    FirstStart start(texts, {"/data", false});
+    start.next(0);
+    start.arrived(2 * kMega, kAll);
+    start.failed(Failure::kNoWriting, 1, "Permission denied");
+    const std::string french = "msgid \"\"\nmsgstr \"Language: fr\\n\"\n\n"
+                               "msgctxt \"start.no_writing\"\nmsgid \"The game cannot be stored.\"\nmsgstr \"Le jeu ne peut pas être enregistré.\"\n\n"
+                               "msgctxt \"start.no_writing.help\"\nmsgid \"{folder}: {reason}.\"\nmsgstr \"{reason} ({folder}).\"\n";
+    check(texts.speak("fr", french).empty(), "a language without mistakes");
+    const FirstStart::Page page = start.page();
+    check_same(page.line, "Le jeu ne peut pas être enregistré.", "in French");
+    check_same(page.detail, "Permission denied (/data).", "the values stand where the language wants them");
+    check_same(page.does, "Any button tries again.", "what is not translated is English");
+}
+
 }  // namespace
 
 int main() {
@@ -191,5 +212,6 @@ int main() {
     check_problems();
     check_certificate();
     check_file();
+    check_language();
     return result();
 }

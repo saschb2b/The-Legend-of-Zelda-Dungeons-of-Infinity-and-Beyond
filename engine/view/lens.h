@@ -1,6 +1,7 @@
 // What happens to the finished scene: the focus of a lens, everything that shines in the air, dark corners and grading.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "draw/graphics.h"
@@ -9,6 +10,8 @@
 #include "view/lighting.h"
 #include "view/shader_set.h"
 #include "view/stage.h"
+#include "view/strikes.h"
+#include "view/upper_storey.h"
 #include "view/window_picture.h"
 
 namespace beyond {
@@ -17,14 +20,15 @@ class Lens {
 public:
     Lens(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders) {}
 
-    // The canvases, for a scene of this size in pixels of the game
-    void open(int width = 256, int height = 224);
+    // The canvases, for a scene of this size in pixels of the game. Those of the widest blur are `wide` times smaller than that.
+    void open(int width = 256, int height = 224, int wide = 2);
+    void fit(int width, int height);  // others in their place, for one of another size. It goes on where it was
     void close();
 
     // Keeps the middle of the picture sharp and the surroundings of two rows, from 0 to 1: the player's, and that of the boss who is
     // furthest away. Between `walls` (1) more of the far end is sharp than outside (0). `part` is how much of the way there the lens turns in
     // this picture.
-    void focus(double player, double boss, double walls, double part);
+    void focus(double first, double last, double boss, double walls, double part);
     // The rows that are sharp, from 0 to 1, and how far from them the blur has all of its strength
     struct Rows {
         double first = 0.27, last = 0.80, way = 0.30;  // whatever the player does
@@ -53,7 +57,14 @@ public:
         // stay sharp, or 1 for soft ones. 0: it has enough of them.
         Density enlarged = {0, 0};
         float early = 0;  // so many steps before that time (between.h)
+        int depths = 0;  // of the scene, for an eye that goes around the player (TiltedCamera::Follow): how far away everything is
+        // Where that sees the horizon the air begins so far away, 1 / the way after which most of it is there, and how much there is at most (Horizon::Air)
+        struct Far {
+            float begins = 0, thicker = 0, most = 0;
+        } far = {};
         const WindowPicture* around = nullptr;  // what the window shows of it beside the game's picture, if it does
+        const Strikes* strikes = nullptr;       // what comes at the player from where such an eye does not look
+        std::array<UpperStorey::Pillar, 2> pillars{};  // which stand before the room, and hide the light in the air behind them. Those without any height are not there
     };
     // Draws the game's own picture into this part of the room, as the present view shows it.
     void draw(const Sources& from, const Rectangle& to);
@@ -69,17 +80,22 @@ private:
 
     int add_canvas(int width, int height);
     int reduce(const Sources& from, bool is_far);
-    int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0, const Sources* far = nullptr);
+    int gather(int scene, int& canvas, ShaderSet::Kind shader, float most = 0, const Sources* far = nullptr, Canvas as_large_as = kSoft);
     void enlarge(const Sources& from, const Rectangle& to);
     void show(const Sources& from, int picture, const Rectangle& to, int cells);
     int soften(int source, Canvas canvas, ShaderSet::Kind shader, float step, const Sources* from = nullptr);
+    void put_pillars(const Sources& from);
     void use_air(const Sources& from);
     void put_far(const Sources& from);
     void put_stage(const Sources& from, int softer);
+    void put_depths(const Sources& from);
+    void put_strikes(const Sources& from);
+    void draw_strikes(const Sources& from, const Rectangle& to);
 
     Graphics& graphics_;
     const ShaderSet& shaders_;
-    int canvases_[kCanvases] = {}, reduced_ = 0, light_ = 0, small_ = 0;
+    int canvases_[kCanvases] = {}, reduced_ = 0, light_ = 0, small_ = 0, shining_ = 0, wide_ = 2;
+    int soft_ = 0;                  // the one with the soft scene of this picture
     Rows rows_;                     // of the game's picture
 };
 

@@ -363,7 +363,7 @@ function VerifyChecks(){
 	}
 
 	if(ValidMoves){
-		if(check_king[1]) StockfishStr = "Check!"
+		if(check_king[1]) StockfishStr = Say("arcade.chess.check")
 	}else{
 		Status = ChessStatus.GameOver;
 		if(check_king[1]){

@@ -1,9 +1,7 @@
 enum Rod{Stone, Ice, Fire, Bomb, Heart, Wealth}
-global.RodNames = ["Stone", "Ice", "Fire", "Bombs", "Hearts", "Wealth"];
-
 enum RodChargerState{Idle, DBStarted}
 
-global.RodChargerSignText = "Place a rod into the slot to charge it from your magic meter.";
+global.RodChargerSignText = Say("dungeon.charger.sign");
 
 global.MaxRodCharge[Rod.Stone] = 20;
 global.MaxRodCharge[Rod.Ice] = 16;

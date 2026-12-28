@@ -20,7 +20,7 @@ public:
     // Takes the picture out of the pack. False with a reason if something in it is wrong.
     bool start(Graphics& graphics, const Archive& pack, std::string& error);
 
-    // All sizes are pixels of the picture. A letter that it does not have is as wide as a space and stays empty.
+    // Texts are UTF-8. All sizes are pixels of the picture. A letter that it does not have is as wide as a space and stays empty.
     int width(std::string_view text) const;
     // Breaks a text into lines that are not wider than that. A word that is too long for a line breaks too, because it may be a path.
     std::vector<std::string> lines(std::string_view text, int most) const;
@@ -30,15 +30,19 @@ public:
 
 private:
     // Each letter lies in a cell of its own.
-    static constexpr int kCell = 20, kFirst = ' ', kLetters = 95, kOverlap = 5;
+    static constexpr int kCell = 20, kOverlap = 5;
+    struct Letter {
+        uint32_t character = 0;
+        int cell = 0, width = 0;
+    };
 
-    int width_of(char letter) const;
+    Letter find(uint32_t character) const;
 
     int texture_ = 0, shader_ = -1;
     int size_ = -1, pixel_ = -1, written_ = -1;  // uniforms
     int columns_ = 1;
     Size picture_;
-    int widths_[kLetters] = {};
+    std::vector<Letter> letters_;  // sorted by character
     std::string vertex_, fragment_;  // the texts of the shader, which have to stay
 };
 

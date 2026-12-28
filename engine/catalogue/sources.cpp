@@ -4,12 +4,16 @@
 #include <cstring>
 #include <vector>
 
+#include "core/archive.h"
 #include "data/additions.h"
 #include "draw/tiles.h"
 #include "system/real_files.h"
 #include "view/cells.h"
 #include "view/chest.h"
+#include "view/pot_paint.h"
 #include "view/read.h"
+#include "view/sculptures.h"
+#include "view/model_files.h"
 #include "view/sheet.h"
 #include "view/tile_pictures.h"
 #include "view/wall_beams.h"
@@ -36,6 +40,20 @@ void copy(const Pixels& from, int left, int top, int width, int height, Pixels& 
     }
 }
 
+// All pots of a floor, as they lie together on their texture (PotPictures)
+Pixels paint_pots(int floor) {
+    const PotPaint paint(floor, true);
+    const int wide = paint.wide() * PotPaint::kColumns, tall = paint.tall() * PotPaint::kRows;
+    std::vector<uint32_t> colours(static_cast<size_t>(wide * tall)), skin(colours.size());
+    for (int number = 0; number < PotKind::kKinds; number++) {
+        const size_t at = static_cast<size_t>(number / PotPaint::kColumns * paint.tall() * wide + number % PotPaint::kColumns * paint.wide());
+        paint.paint(number, &colours[at], &skin[at], wide);
+    }
+    Pixels page = empty(wide, tall);
+    std::memcpy(page.rgba.data(), colours.data(), page.rgba.size());
+    return page;
+}
+
 // Makes it as large as the game stretches it: its borders stay as they are (Game::NineSlice).
 Pixels stretched(const Pixels& from, const Game::NineSlice& slice, int wide, int tall) {
     const auto place = [&](int at, int size, int wanted, int first, int last) {
@@ -58,6 +76,19 @@ bool Sources::open(const std::string& game_file, const std::string& pack_file, s
     std::vector<uint8_t> file, pack;
     if (!read_file(game_file, file) || !read_file(pack_file, pack)) return error = "cannot read " + game_file + " and " + pack_file, false;
     if (!load_game(std::move(file), game_, error) || !add_additions(std::move(pack), game_, error)) return false;
+    Archive files;
+    if (!files.open({game_.pack.data(), game_.pack.size()}, error)) return false;
+    Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) {
+        const ArchiveEntry* const entry = files.find(path);
+        return entry && files.read(*entry, to, error);
+    });
+    ModelFiles::start([this](const std::string& path, std::vector<uint8_t>& to) {
+        Archive models;
+        std::string why;
+        if (!models.open({game_.pack.data(), game_.pack.size()}, why)) return false;
+        const auto* entry = models.find(path);
+        return entry && models.read(*entry, to, why);
+    });
     painted_ = paint_chests();
     const auto set = std::find_if(game_.tilesets.begin(), game_.tilesets.end(), [](const Game::Tileset& one) { return one.tiles == Sheet::kColumns * Sheet::kRows && one.tile_width == kTile; });
     if (set == game_.tilesets.end() || set->picture < 0) return error = "the game has no sheet of tiles as large as ours", false;
@@ -72,14 +103,15 @@ bool Sources::open(const std::string& game_file, const std::string& pack_file, s
     return true;
 }
 
-Pixels Sources::paints(const Drawing& drawing) {
-    if (drawing.kind == Drawing::kPainted) return painted_;
+Pixels Sources::paints(const GameDrawing& drawing) {
+    if (drawing.kind == GameDrawing::kPainted) return painted_;
+    if (drawing.kind == GameDrawing::kPots) return paint_pots(drawing.frame);
     Pixels shown = picture(drawing);
     if (drawing.stones < 0) return shown;
     Pixels stones = paint_wall_stones(drawing.stones, 0);
     if (!stones.width) {
-        Drawing tops;
-        tops.kind = Drawing::kTiles;
+        GameDrawing tops;
+        tops.kind = GameDrawing::kTiles;
         tops.wide = WallStones::kWidth, tops.tall = WallStones::kHeight;
         tops.tiles.assign(static_cast<size_t>(tops.wide / kTile * (tops.tall / kTile)), drawing.ceiling);
         stones = picture(tops);
@@ -110,9 +142,9 @@ Pixels Sources::sprite(int number, int frame) {
     return picture;
 }
 
-Pixels Sources::picture(const Drawing& drawing) {
+Pixels Sources::picture(const GameDrawing& drawing) {
     switch (drawing.kind) {
-        case Drawing::kTiles: {
+        case GameDrawing::kTiles: {
             Pixels picture = empty(drawing.wide, drawing.tall);
             const int columns = drawing.wide / kTile;
             for (const std::vector<int>* const layer : {&drawing.tiles, &drawing.over}) {
@@ -124,12 +156,13 @@ Pixels Sources::picture(const Drawing& drawing) {
             }
             return picture;
         }
-        case Drawing::kObject: {
+        case GameDrawing::kPots:
+        case GameDrawing::kObject: {
             const int object = find_object(game_, drawing.name);
-            return object < 0 ? Pixels() : sprite(game_.objects[static_cast<size_t>(object)].sprite, drawing.frame);
+            return object < 0 ? Pixels() : sprite(game_.objects[static_cast<size_t>(object)].sprite, drawing.kind == GameDrawing::kPots ? 0 : drawing.frame);
         }
-        case Drawing::kSprite:
-        case Drawing::kPainted: {
+        case GameDrawing::kSprite:
+        case GameDrawing::kPainted: {
             const int number = find_sprite(game_, drawing.name);
             Pixels whole = sprite(number, drawing.frame);
             const bool is_other = whole.width && drawing.wide && (whole.width != drawing.wide || whole.height != drawing.tall);

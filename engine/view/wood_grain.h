@@ -23,8 +23,9 @@ struct WoodPlace {
 struct WoodGrain {
     static constexpr double kPeriod = 64;  // after so many pixels the picture of it begins again (planed_wood.h)
 
-    // Of the four corners of a face, which have the colour of one pixel
-    static void tell(Corner* corners, const WoodPlace (&places)[4], bool cut);
+    // Of the four corners of a face, which have the colour of one pixel. That is a side, a cut end, or a side that still has its bark (bark_picture.h).
+    static void tell(Corner* corners, const WoodPlace (&places)[4], bool cut, bool bark = false);
+    static bool is_bark(const Corner& corner);
     static bool is_told(const Corner& corner);
     static WoodPlace place_of(const Corner& corner, bool& cut);
     // The same place on its piece with another pixel for its colour, so much further to the right and down

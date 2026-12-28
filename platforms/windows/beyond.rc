@@ -1,10 +1,16 @@
-// What Windows shows of the program and how it treats it. platforms/build.py gives VERSION as 3.0.0-beta.1 and NUMBERS as 3,0,0,1.
+// What Windows shows of the program and how it treats it. platforms/build.py gives VERSION as 3.0.0-beta.1 and NUMBERS as 3,0,0,1, and EPIC with online play.
 #include <winver.h>
 #define QUOTED(text) #text
 #define TEXT_OF(number) QUOTED(number)
 
-1 ICON "beyond.ico"
-1 24 "beyond.manifest"
+1 ICON "windows/beyond.ico"
+1 24 "windows/beyond.manifest"
+
+#ifdef EPIC // the files of beside.c, in its order
+100 RCDATA "/eos/Bin/EOSSDK-Win64-Shipping.dll"
+101 RCDATA "licenses/online/EULA.txt"
+102 RCDATA "/eos/ThirdPartyNotices/ThirdPartySoftwareNotice.txt"
+#endif
 
 1 VERSIONINFO
 FILEVERSION NUMBERS
@@ -20,7 +26,7 @@ FILETYPE VFT_APP
       VALUE "FileDescription", "Dungeons of Infinity and Beyond"
       VALUE "FileVersion", TEXT_OF(VERSION)
       VALUE "ProductVersion", TEXT_OF(VERSION)
-      VALUE "LegalCopyright", "GNU General Public License, version 3. The game belongs to Justin Bohemier."
+      VALUE "LegalCopyright", "The source code is under the GNU General Public License, version 3. The game belongs to Justin Bohemier."
     }
   }
   BLOCK "VarFileInfo"

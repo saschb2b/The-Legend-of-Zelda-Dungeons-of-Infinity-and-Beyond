@@ -4,14 +4,27 @@
 // Plain data, so all of that can be tested by itself.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "view/ground_styles.h"
 
 namespace beyond {
+
+// What has happened to a floor at a place, as whoever builds that floor says it (Hall::traces): the reason. ground_age.h and ground_litter.h lay what comes of it.
+struct GroundTrace {
+    enum Kind : uint8_t { kWet, kSoot, kSand, kDust, kLeaves, kRubble };
+    Kind kind = kDust;
+    float x = 0, y = 0;                  // its middle, in pixels of the room,
+    float radius = 0;                    // about so far it goes,
+    float much = 1;                      // and so thick it is there, from 0 to 1
+    bool lower = false;                  // on the lower floor of a room that has two
+};
+struct LeafFall;
 
 struct GroundPlan {
     // A stone as the game draws it: the middle of its pixels and their outline, in pixels of the room.
@@ -31,6 +44,7 @@ struct GroundPlan {
     // goes by its place on the whole floor there: where this room begins on it, in pixels, and one number for all of them. Indoors `whole` is `number`.
     int left = 0, top = 0, whole = 0;
     bool goes_on = false;                // and one sees it go on in the next room. Then no spot ends at the edge of this one, and ripples go on as well
+    bool is_outdoors = false;
     bool lower = false;
     float keeps = 0;                     // how deep feet sink into the softest of it (GroundStyle::keeps)
     GroundStyle::Carries carries;        // what the smoothest of it shows of what is above it
@@ -39,11 +53,16 @@ struct GroundPlan {
         float x = 0, y = 0, wide = 0, tall = 0;
     };
     std::vector<Drip> drips;
+    std::vector<GroundTrace> traces;     // what else has happened there
     std::vector<uint32_t> drawn;         // what the game draws, of every pixel, red in the lowest byte
     std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
-    std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn. Empty: there are none
+    std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn, and thin paint. Empty: there is nothing
     std::vector<float> snow;             // and how high snow lies (ground_snow.h). Empty: there is none
+    std::shared_ptr<const LeafFall> fall;  // and what has fallen from trees (leaf_fall.h). None: nothing has
     std::vector<Stone> stones;
+    bool is_swept = false;              // Whoever sells or keeps something there has cleaned it: nothing small lies about, and no dust.
+    std::vector<float> trodden;          // How far inside of a way that people have trodden every fourth pixel lies, one more in each row and one more row
+                                         // (woodland.h). Empty: there is none that does not end where its tiles do
     // Of every kind of ground:
     struct Kind {
         bool is_there = false;           // whether there is any,
@@ -55,6 +74,7 @@ struct GroundPlan {
     std::vector<uint8_t> bare;           // whether one sees nothing there but ground,
     std::vector<uint8_t> most;           // or at least more of it than of anything else,
     std::vector<uint8_t> fire;           // whether it is lava,
+    std::vector<uint8_t> puddles;        // where water can soak into a rug. Empty if there is no such rug
     std::vector<uint8_t> rails;          // whether carts roll there,
     std::vector<uint8_t> drops;          // whether the last scales of a roof hang over nothing there,
     std::vector<uint8_t> hidden;         // and whether nobody sees it, below walls or another floor: nothing of it is read. Empty: there is none of it
@@ -69,6 +89,12 @@ struct GroundPlan {
     uint8_t ground(int x, int y) const {
         return x < 0 || y < 0 || x >= width() || y >= height() ? uint8_t{GroundStyle::kNothing} : grounds[static_cast<size_t>(y * width() + x)];
     }
+    // How black what lies there is below a torch
+    float sooty() const {
+        float much = 0;
+        for (size_t kind = 0; kind < kinds.size(); kind++) much = kinds[kind].is_there ? std::max(much, style_of(static_cast<int>(kind)).sooty) : much;
+        return much;
+    }
     bool is_hidden(int column, int row) const { return !hidden.empty() && hidden[static_cast<size_t>(row * columns + column)]; }
     bool drops_at(int column, int row) const {
         return !drops.empty() && column >= 0 && row >= 0 && column < columns && row < rows && drops[static_cast<size_t>(row * columns + column)];
@@ -82,7 +108,7 @@ struct GroundPlan {
     }
     static int bright_of(uint32_t drawn) { return static_cast<int>((drawn & 255) * 3 + (drawn >> 8 & 255) * 6 + (drawn >> 16 & 255)); }
     GroundStyle::Sort sort(int x, int y) const { return style_of(ground(x, y)).sort; }
-    uint32_t lies_at(int x, int y) const { return x < 0 || y < 0 || x >= width() || y >= height() ? 0 : upon[static_cast<size_t>(y * width() + x)]; }
+    uint32_t lies_at(int x, int y) const { return upon.empty() || x < 0 || y < 0 || x >= width() || y >= height() ? 0 : upon[static_cast<size_t>(y * width() + x)]; }
     size_t around(int column, int row) const { return static_cast<size_t>((row + 1) * (columns + 2) + column + 1); }
 };
 

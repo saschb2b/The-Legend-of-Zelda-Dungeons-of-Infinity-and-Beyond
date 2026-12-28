@@ -29,11 +29,12 @@ function NovaTap_Place(x, y, width, height) {
     return [ui.x + x * ui.pixels, ui.y + y * ui.pixels, width * ui.pixels, height * ui.pixels];
 }
 
-function NovaTap_TakePlace(place) { return place == undefined ? -1 : NovaTap_Take(place[0], place[1], place[2], place[3]); }
+function NovaTap_TakePlace(place) { return place == undefined || NovaClose_Covers() ? -1 : NovaTap_Take(place[0], place[1], place[2], place[3]); }
 
 // What lies below a question or a message is out of reach
 function NovaTap_Reaches() {
     var question = global.NovaMenuDialog;
+    if (NovaClose_Covers()) return false;
     return global.NovaUI.alpha >= 0.99 && current_time >= global.NovaTapRests && !instance_exists(oDialogueBox) && (question == undefined || current_time - question.time >= 250);
 }
 

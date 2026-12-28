@@ -17,7 +17,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exi
 export async function openChrome([width, height, density], original, out, releases) {
   const profile = mkdtempSync(join(tmpdir(), 'beyond-'));
   const angle = process.env.ANGLE || 'gl-egl';
-  const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--password-store=basic', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--mute-audio', `--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
     '--host-resolver-rules=MAP umami.saschb2b.com ~NOTFOUND', 'about:blank'],  // nothing from here may get into the statistics
     {stdio: ['ignore', 'ignore', 'pipe']});

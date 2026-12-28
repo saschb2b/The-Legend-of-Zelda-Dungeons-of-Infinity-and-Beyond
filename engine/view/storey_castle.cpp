@@ -5,6 +5,7 @@
 #include <iterator>
 #include <utility>
 
+#include "view/gate_arch.h"
 #include "view/hall.h"
 #include "view/hall_dressing.h"
 #include "view/storey_mason.h"
@@ -140,7 +141,7 @@ void CastleWall::build(const std::vector<CastleBay>& bays) const {
         if (!bay.cloth) continue;
         Modeller hangs = at(0.86);
         const bool plain = is_plain(bay);
-        hang_cloth(hangs, right_of(bay.middle), plain ? std::min((bay.to - bay.from) / 2 - kStout - 2, 6.6) : kHalf - 2.2, 15, plain ? kBeam - 4 : kSprings - 1, plain ? 1.3 : -1.6, site_.fine);
+        hang_cloth(hangs, right_of(bay.middle), plain ? std::min((bay.to - bay.from) / 2 - kStout - 2, 6.6) : kHalf - 2.2, std::max(bay.above_gate, 15.0), plain ? kBeam - 4 : kSprings - 1, plain ? 1.3 : -1.6, site_.fine);
     }
     for (const CastleBay& bay : bays) arch(bay);
     finish();
@@ -159,7 +160,7 @@ void CastleWall::build(const std::vector<CastleBay>& bays) const {
     if (!bays.empty()) column(bays.back().to);
     for (const CastleBay& bay : bays) {
         Modeller hangs = at(0.86);
-        if (bay.great) hang_great_cloth(hangs, right_of(bay.middle), std::min((bay.to - bay.from) / 2 - 9, 25.0), kFoot, kBeam - 2.6, 4.2, site_.fine);
+        if (bay.great) hang_great_cloth(hangs, right_of(bay.middle), std::min((bay.to - bay.from) / 2 - 9, 25.0), std::max(bay.above_gate, kFoot), kBeam - 2.6, 4.2, site_.fine);
     }
     upper(bays);
     moulding({{kBeam, 1.6}, {kBeam + 3, 1.6}, {kBeam + 3, 2.1}, {kBeam + 5, 2.1}, {kBeam + 5, 1.1}, {kBeam + 11, 1.1}, {kBeam + 11.6, 2.4}, {kBeam + 13, 3.6}, {kBeam + 14, 4.6}, {kCornice, 4.6}, {kCornice + 0.6, 4.2}}, places, stone(3, 0.86));
@@ -240,6 +241,15 @@ std::vector<CastleBay> lay_castle_bays(const StoreySite& site, const Run& run) {
     }
     if (run.side == WallFrame::kNorth) join_between_windows(bays);
     lay_cloth(bays, run.side == WallFrame::kNorth);
+    // After joining the bays between windows, leave room for every gate under the great cloth.
+    for (const Mark& mark : site.marks) {
+        if (!mark.gate || mark.side != run.side || std::abs(mark.across - run.at) > kTile) continue;
+        for (CastleBay& bay : bays) {
+            if (bay.from < mark.at + mark.gate / 2.0 && bay.to > mark.at - mark.gate / 2.0) {
+                bay.above_gate = std::max(bay.above_gate, kGateCornice * mark.gate / Door::kWide + 6 - kWallHeight);
+            }
+        }
+    }
     return bays;
 }
 

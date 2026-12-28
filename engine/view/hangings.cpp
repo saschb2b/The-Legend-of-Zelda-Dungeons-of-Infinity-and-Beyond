@@ -9,6 +9,7 @@
 #include "view/prop_builder.h"
 #include "view/relief.h"
 #include "view/room_cells.h"
+#include "view/swings.h"
 #include "view/windows.h"
 
 namespace beyond {
@@ -29,6 +30,7 @@ struct Found {
     int columns = 0, rows = 0;
     Model model = nullptr;
     RoomWindow::Style window = RoomWindow::kNone;
+    Swing::Kind swings = Swing::kNone;
 };
 
 // The windows among the decoration, by the kind of floor and the style.
@@ -37,6 +39,14 @@ RoomWindow::Style window_of(int kind, int style) {
     if (kind == kPrison && style == 1) return RoomWindow::kBarred;
     if (kind == kTemple && style == 0) return RoomWindow::kStained;
     return kind == kHouses ? RoomWindow::kLattice : RoomWindow::kNone;
+}
+
+// How it moves when something goes by: banners, the crest on its knob, who hangs from his rings, and the webs in a niche. What is cut from stone does not.
+Swing::Kind swings_of(int kind, int style) {
+    constexpr int kCastle = 0, kPrison = 2, kCatacombs = 3;
+    if (kind <= kPrison && style == 0) return Swing::kCloth;
+    if (kind == kCastle) return Swing::kIron;
+    return kind != kCatacombs ? Swing::kNone : style == 0 ? Swing::kBones : Swing::kWeb;
 }
 
 Found find_guard(int number) {
@@ -62,10 +72,11 @@ Found find_first(uint32_t tile) {
     const Carving* const carving = window ? nullptr : find_mural(kind, style);  // a window has a body of its own (window_drawing.h)
     const Model model = window ? nullptr : find_mural_model(kind, style);
     if (!carving && !window) return {};
-    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep, model, window};
-    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep, model, window};
-    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong, model, window};
-    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong, model, window};
+    const Swing::Kind swings = model ? swings_of(kind, style) : Swing::kNone;
+    if (at == 0 && line == 0) return {carving, WallFrame::kNorth, number, kAlong, kDeep, model, window, swings};
+    if (at == 0 && line == kDeep) return {carving, WallFrame::kSouth, number, kAlong, kDeep, model, window, swings};
+    if (at == kAlong && line == 0) return {carving, WallFrame::kWest, number, kDeep, kAlong, model, window, swings};
+    if (at == kAlong + kDeep && line == 0) return {carving, WallFrame::kEast, number, kDeep, kAlong, model, window, swings};
     return {};
 }
 
@@ -104,7 +115,7 @@ std::vector<Hanging> find_hangings(const RoomTiles& tiles) {
             if (!whole) continue;
             const bool turned = found.side == WallFrame::kWest || found.side == WallFrame::kEast;
             hangings.push_back({found.carving, found.side, false, kMap, column, row, (turned ? found.rows : found.columns) * kTile,
-                                (turned ? found.columns : found.rows) * kTile, found.model, found.window});
+                                (turned ? found.columns : found.rows) * kTile, found.model, found.window, found.swings});
         }
     }
     return hangings;
@@ -115,11 +126,13 @@ int group_on_wall(const WallFrame& frame, const Relief& relief, bool lower) {
     return lower ? Props::kHungLower : Props::kHungUpper;
 }
 
-void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order) {
+void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::vector<Corner>& corners, bool in_order, int number) {
     const bool at_side = frame.side() == WallFrame::kWest || frame.side() == WallFrame::kEast;
     const int first = to.row_of(frame.top()), last = to.row_of(frame.top() + (at_side ? frame.wide() : frame.tall()));
     if (in_order || !at_side) {
-        to.add_body({group, last, PropBuilder::kBodyTurn, 0, 0}, corners);
+        PropBuilder::Order order{group, last, PropBuilder::kBodyTurn, 0, 0};
+        order.hung = number;
+        to.add_body(order, corners);
         return;
     }
     for (size_t face = 0; face < corners.size(); face += 4) {
@@ -129,15 +142,26 @@ void add_to_wall(PropBuilder& to, int group, const WallFrame& frame, const std::
     }
 }
 
-void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, double x, double y) {
-    if (!hanging.carving && !hanging.model) return;
+bool frame_of(const Hanging& hanging, const Relief& relief, double x, double y, WallFrame& frame) {
     const Walls* const walls = relief.walls_of(hanging.lower);
-    WallFrame frame(hanging.side, x + hanging.column * kTile, y + hanging.row * kTile, hanging.wide, hanging.tall);
-    if (!walls || !frame.hang(*walls, hanging.wide / 2.0, kDeep * kTile)) return;
+    frame = WallFrame(hanging.side, x + hanging.column * kTile, y + hanging.row * kTile, hanging.wide, hanging.tall);
+    if (!walls || !frame.hang(*walls, hanging.wide / 2.0, kDeep * kTile)) return false;
+    // A prisoner has hands at both edges. Leave the wall bare if either would be cut off by a corner.
+    if (frame.is_around() && hanging.model == kCatacombsModels.murals[0]) {
+        for (const double down : {0.0, frame.tall()}) {
+            if (frame.first(down) > 0 || frame.last(down) < frame.wide()) return false;
+        }
+    }
     frame.set_back();
+    return true;
+}
+
+void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, double x, double y, int number) {
+    WallFrame frame;
+    if ((!hanging.carving && !hanging.model) || !frame_of(hanging, relief, x, y, frame)) return;
     // One looks along a wall at a side: what stands out far there would hide the rest, and be over the floor.
     constexpr double kFlat = 0.4;
-    const CarvingSpot spot{0, 0, 0, hanging.is_turned() ? kFlat : 1};
+    const CarvingSpot spot{0, 0, 0, frame.is_aside() ? kFlat : 1};
     std::vector<Corner> corners;
     add_wall_shade(hanging.carving ? shade_of(*hanging.carving, spot) : WallShade{-3, -3, hanging.wide + 5.0, hanging.tall + 6.0, kDark}, frame, corners);
     if (corners.empty()) return;
@@ -147,13 +171,13 @@ void add_hanging(PropBuilder& to, const Hanging& hanging, const Relief& relief, 
     if (hanging.model) {
         ModelSpace space = space_on_wall(frame);
         space.u += static_cast<double>(Props::kOverhead);
-        Modeller model(space, to.is_fine(), corners), flat = model.laid({0, 0, 0}, {0, 1, 0}, {0, 0, hanging.is_turned() ? kFlat : 1});
+        Modeller model(space, to.is_fine(), corners), flat = model.laid({0, 0, 0}, {0, 1, 0}, {0, 0, frame.is_aside() ? kFlat : 1});
         hanging.model(flat);
         frame.cut(corners);
     } else {
         add_carving(*hanging.carving, frame, spot, static_cast<double>(Props::kOverhead), corners);
     }
-    add_to_wall(to, group_on_wall(frame, relief, hanging.lower), frame, corners, hanging.model != nullptr);
+    add_to_wall(to, group_on_wall(frame, relief, hanging.lower), frame, corners, hanging.model != nullptr, hanging.swings ? number : -1);
 }
 
 }  // namespace beyond

@@ -86,7 +86,7 @@ const Piece kPieceTable[kPieceCount] = {
     // The prison
     {116, 16, 4, 4, {{Solid::kBox, Matter::kWood, 0, 32, 3, 3, 22, 32, 0, 11}}},
     {120, 16, 4, 4, {{Solid::kBox, Matter::kWood, 0, 32, 0, 0, 27, 32, 0, 11}}},
-    {124, 16, 4, 4, {{Solid::kBox, Matter::kIron, 0, 32, 0, 0, 27, 32, 0, 10}}},
+    {124, 16, 4, 4, {{Solid::kBox, Matter::kIron, 0, 32, 0, 0, 27, 32, 0}}},
     {128, 16, 4, 4, {{Solid::kBox, Matter::kMarble, 0, 32, 0, 0, 24, 32, 0, 11}}},
     // The catacombs
     {116, 22, 4, 4, {{Solid::kBall, Matter::kBone, 0, 32, 0, 0, 7, 32, 0}}},

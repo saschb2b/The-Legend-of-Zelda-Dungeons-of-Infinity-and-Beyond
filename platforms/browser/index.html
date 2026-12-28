@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="page.css?@@HASH@@">
   <script defer src="statistics.js?@@HASH@@" data-version="@@VERSION@@"></script>
   <script defer src="original.js?@@HASH@@"></script>
+  <script defer src="words.js?@@HASH@@"></script>
   <script defer src="page.js?@@HASH@@"></script>
 </head>
 <body>
@@ -22,13 +23,13 @@
   <div id="go">
     <output id="status" role="status">&nbsp;</output>
     <div id="bar" hidden><i></i></div>
-    <button id="start" type="button" hidden>Start game</button>
+    <button id="start" type="button" hidden></button>
     <pre id="said" hidden></pre>
-    <p id="keys">W, A, S, D or the arrow keys move, J swings the sword, K acts. Controllers work too.</p>
-    <p id="home" hidden>For the whole screen tap Share, then “Add to Home Screen”. The game there has its own saves.</p>
-    <noscript>Please allow JavaScript, then reload the page.</noscript>
+    <p id="keys" data-say="browser.keys"></p>
+    <p id="home" data-say="browser.home_screen" hidden></p>
+    <noscript>@@NOSCRIPT@@</noscript>
   </div>
-  <footer><a href="@@HOME@@">About the game</a><a href="licenses.txt">Licenses</a><span>@@VERSION@@</span></footer>
+  <footer><a href="@@HOME@@" data-say="browser.about"></a><a href="licenses.txt" data-say="browser.licenses"></a><span>@@VERSION@@</span></footer>
 </main>
 <canvas id="canvas" tabindex="0" aria-label="@@NAME@@"></canvas>
 <button id="screen" type="button" hidden></button>

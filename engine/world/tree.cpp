@@ -183,4 +183,59 @@ void SearchTree::remove(int number) {
     }
 }
 
+// --- Once more -------------------------------------------------------------------------------------------------------
+
+std::vector<SearchTree::Told> SearchTree::told() const {
+    std::vector<Told> all;
+    tell(root_, all);
+    return all;
+}
+
+void SearchTree::tell(int at, std::vector<Told>& into) const {
+    const Node& node = nodes_[static_cast<size_t>(at)];
+    for (int n = 0; n < node.count; n++) {
+        const auto& [cover, what] = node.entries[n];
+        if (node.level == 0) {
+            into.push_back({0, what, cover.left, cover.top, cover.right, cover.bottom});
+        } else {
+            into.push_back({node.level, -1, 0, 0, 0, 0});
+            tell(what, into);
+        }
+    }
+}
+
+bool SearchTree::make_like(const std::vector<Told>& told) {
+    constexpr int kHighest = 12;  // no room of the game has that many things
+    clear();
+    if (told.empty()) return true;
+    size_t next = 0;
+    const int level = told.front().level;
+    const int root = level >= 0 && level <= kHighest ? make_like(told, next, level) : -1;
+    if (root < 0 || next < told.size() || (level > 0 && node(root).count < kLeast)) {
+        clear();
+        return false;
+    }
+    free_.push_back(root_);
+    root_ = root;
+    return true;
+}
+
+// The node that begins at `next`, with everything below it, or -1
+int SearchTree::make_like(const std::vector<Told>& told, size_t& next, int level) {
+    const int at = make(level);
+    while (next < told.size() && told[next].level == level) {
+        const Told& entry = told[next++];
+        if (node(at).count == kMost) return -1;
+        if (level == 0) {
+            if (entry.number < 0 || holds(entry.number) || entry.left > entry.right || entry.top > entry.bottom) return -1;
+            put(at, {{entry.left, entry.top, entry.right, entry.bottom}, entry.number});
+            continue;
+        }
+        const int below = make_like(told, next, level - 1);
+        if (below < 0 || node(below).count < kLeast) return -1;
+        put(at, {cover_of(node(below)), below});
+    }
+    return at;
+}
+
 }  // namespace beyond

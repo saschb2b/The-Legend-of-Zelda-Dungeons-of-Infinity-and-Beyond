@@ -69,16 +69,16 @@ function NovaMap_Symbols() {
 
 function NovaMap_Label(sprite) {
     switch (sprite) {
-        case sLargeMap_Boss: return "Boss";
-        case sLargeMap_Crystal: return "Crystal";
-        case sLargeMap_LockedDoor: return "Locked";
-        case sLargeMap_Down: return "Way on";
-        case sLargeMap_Shop: return "Shop";
-        case sLargeMap_Kinstone: return "Kinstone";
-        case sLargeMap_RodCharger: return "Charger";
-        case sLargeMap_Fairy: return "Fairy";
-        case sLargeMap_GemPond: return "Gem pond";
-        case sLargeMap_Warp: return "Warp";
+        case sLargeMap_Boss: return Say("play.map.boss");
+        case sLargeMap_Crystal: return Say("play.map.crystal");
+        case sLargeMap_LockedDoor: return Say("play.map.locked");
+        case sLargeMap_Down: return Say("play.map.way_on");
+        case sLargeMap_Shop: return Say("play.map.shop");
+        case sLargeMap_Kinstone: return Say("play.map.kinstone");
+        case sLargeMap_RodCharger: return Say("play.map.charger");
+        case sLargeMap_Fairy: return Say("play.map.fairy");
+        case sLargeMap_GemPond: return Say("play.map.gem_pond");
+        case sLargeMap_Warp: return Say("play.map.warp");
     }
     return "";
 }

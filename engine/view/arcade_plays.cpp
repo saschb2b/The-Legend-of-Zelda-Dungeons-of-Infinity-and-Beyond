@@ -503,6 +503,7 @@ Colour ArcadeScenes::light(int number, double time) {
         {0.34f, 0.95f, 0.95f}, {1.00f, 0.44f, 0.72f}, {1.00f, 0.60f, 0.34f}, {0.54f, 1.00f, 0.48f}, {0.80f, 0.44f, 1.00f}, {0.40f, 0.62f, 1.00f},
         {0.36f, 0.90f, 1.00f}, {0.40f, 0.60f, 1.00f}, {0.72f, 0.46f, 1.00f},
         {0.66f, 0.78f, 0.88f},
+        {0.72f, 1.00f, 0.44f}, {0.42f, 0.96f, 0.94f}, {1.00f, 0.48f, 0.86f}, {1.00f, 0.78f, 0.42f},
     };
     static_assert(std::size(kOf) == kLights);
     if (number < 0 || number >= kLights) return {};

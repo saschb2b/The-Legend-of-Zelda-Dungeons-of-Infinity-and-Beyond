@@ -1,5 +1,8 @@
 #include "core/random.h"
 
+#include <algorithm>
+#include <iterator>
+
 namespace beyond {
 
 // The generator is WELL512a by Panneton, L'Ecuyer and Matsumoto, with GameMaker's own way to fill it from a seed.
@@ -11,6 +14,18 @@ void Random::seed(uint32_t value) {
         value = (value * 214013u + 2531011u) >> 16;
         word = value;
     }
+}
+
+Random::State Random::state() const {
+    State state;
+    std::copy(std::begin(state_), std::end(state_), state.begin());
+    state.back() = index_;
+    return state;
+}
+
+void Random::put_back(const State& state) {
+    std::copy(state.begin(), state.end() - 1, std::begin(state_));
+    index_ = state.back() & 15;
 }
 
 uint32_t Random::draw() {

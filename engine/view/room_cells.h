@@ -14,6 +14,7 @@
 #include "view/door.h"
 #include "view/doorways.h"
 #include "view/hangings.h"
+#include "view/outlets.h"
 #include "view/pilasters.h"
 #include "view/props.h"
 #include "view/sheet.h"
@@ -43,14 +44,17 @@ struct RoomTiles {
     int columns = 0, rows = 0;     // its size
     double x = 0, y = 0;           // where it lies in the engine's room
     bool is_outdoors = false;
+    bool is_arcade = false;        // a house whose walls stay as they are drawn, behind its signs of light
     bool has_bed = false;          // its water runs or stands in a bed of its own (LiquidLook::ground), and none of it on the floor
     // And what else is there, in the engine's room.
     std::vector<Door> doors;
     std::vector<Rectangle> falls;  // waterfalls: the ceiling above them,
     std::vector<Rectangle> curtains;  // and all that is behind their water, down to the end of the foam at their foot
     std::vector<Rectangle> hung;   // lights and curtains on its walls, and never less than what their pictures cover
+    std::vector<Rectangle> roots;  // only those curtains: behind them nobody sees which colour the game gave the wall
     std::vector<Rectangle> rooms;  // others that have a ceiling
-    std::vector<Rectangle> chests;
+    std::vector<Rectangle> chests;   // that one sees,
+    std::vector<Rectangle> standing;  // and all that never leaves its place on a floor (Level::standing)
 
     // Beside doors, and all along a wall that is only an illusion, the game has some tiles of a wall once more on the next map, over whoever goes in
     // there. They are no wall of their own and belong into no picture. `under` says what another map has at the same place.
@@ -84,6 +88,7 @@ struct RoomCells {
     std::vector<Doorway> doorways;
     std::vector<RockCrystal> crystals;
     std::vector<Trophy> trophies;
+    std::vector<Outlet> outlets;
     Liquid liquids[2] = {};       // that lie on the lower floor and on the upper one
     Rectangle lava;               // around all of it, in the engine's room. Empty for none
 };

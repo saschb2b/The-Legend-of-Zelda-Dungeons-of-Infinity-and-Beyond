@@ -11,10 +11,24 @@ const SAVES = '/dungeons-of-infinity-and-beyond-saves';
 const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const end = Math.max(...Object.values(ORIGINAL.files).map(([start, size]) => start + size));
 
-/** Something that the player can do something about, in words for them and in one word for the statistics. */
+// The words of the page come from game/text. The build puts them into words.js, for every language. What one lacks is English.
+let language = 'en';
+const say = (key, values = {}) => (WORDS[language][key] ?? WORDS.en[key]).replace(/{(\w+)}/g, (gap, name) => values[name]);
+
+/** The page speaks the first of these languages that we have: es for es-MX, and pt-BR for pt-PT. The game chooses in the same way (engine/language/choice.h). */
+function speak(wanted) {
+  const there = Object.keys(WORDS), base = name => name.toLowerCase().split('-')[0];
+  const nearest = name => there.find(one => one.toLowerCase() === name.toLowerCase()) ?? there.find(one => one === base(name)) ?? there.find(one => base(one) === base(name));
+  language = wanted.map(nearest).find(Boolean) ?? 'en';
+  document.documentElement.lang = language;
+  for (const element of document.querySelectorAll('[data-say]')) element.textContent = say(element.dataset.say);
+}
+speak(navigator.languages ?? [navigator.language]);
+
+/** Something that the player can do something about: a text for them, and one word for the statistics. */
 class Problem extends Error {
-  constructor(message, word) {
-    super(message);
+  constructor(text, word) {
+    super(say(text));
     this.word = word;
   }
 }
@@ -90,7 +104,6 @@ const halves = [1, 2].map(number => ({
   address: ORIGINAL.address + '00' + number, chunks: [], have: 0, size: Math.min(end - (number - 1) * ORIGINAL.half, ORIGINAL.half)
 }));
 
-const NO_ANSWER = 'PortMaster does not answer. Please try again later.';
 // Whoever sends less than so many bytes in so many milliseconds would never come to an end.
 const LEAST = 4096, PATIENCE = 30000;
 // So many seconds the page waits for a server that is busy. It counts what one address asks for, and a school or a train may have one for everybody.
@@ -116,9 +129,9 @@ async function load(half, progress, ended) {
       const busy = error instanceof Busy;
       const pause = busy ? Math.max(error.seconds, Math.min(30, 2 ** ++tries)) : ++failures;
       if (busy) waited += pause;
-      if (waited > LONGEST) throw new Problem('PortMaster is too busy at the moment. Please try again later.', 'server');
-      if (failures > 3) throw new Problem('The connection broke off. Check your network and try again.', 'network');
-      if (busy) progress('PortMaster is busy. Loading goes on by itself.');
+      if (waited > LONGEST) throw new Problem('browser.too_busy', 'server');
+      if (failures > 3) throw new Problem('browser.broke_off', 'network');
+      if (busy) progress(say('browser.busy'));
       await new Promise(resolve => { setTimeout(resolve, 1000 * pause), ended.addEventListener('abort', resolve); });
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
       if (!busy && !ended.aborted && before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
@@ -135,7 +148,7 @@ async function read(half, progress, ended) {
     const headers = half.have ? {Range: `bytes=${half.have}-`} : {};
     const response = await fetch(half.address, {credentials: 'omit', signal: stop.signal, headers});
     if (response.status === 429 || response.status >= 500) throw new Busy(response);
-    if (!response.ok) throw new Problem(NO_ANSWER, 'server');
+    if (!response.ok) throw new Problem('browser.no_answer', 'server');
     if (response.status !== 206) half.chunks = [], half.have = before = 0;
     const reader = response.body.getReader();
     while (half.have < half.size) {
@@ -160,7 +173,7 @@ function answers(address) {
 async function download() {
   const progress = text => {
     const have = halves.reduce((sum, half) => sum + Math.min(half.have, half.size), 0);
-    show(text || `Loading the original game · ${Math.floor(have / 1e6)} of ${Math.ceil(end / 1e6)} MB`, have / end);
+    show(text || say('browser.loading', {loaded: Math.floor(have / 1e6), all: Math.ceil(end / 1e6)}), have / end);
   };
   progress();
   const stop = new AbortController(), loads = halves.map(half => load(half, progress, stop.signal));
@@ -175,7 +188,7 @@ async function download() {
   for (const [name, [, , sha256]] of Object.entries(ORIGINAL.files)) {
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await files[name].arrayBuffer()));
     if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== sha256) {
-      throw new Problem('What arrived is not the game we know. Please try again.', 'original');
+      throw new Problem('browser.wrong_file', 'original');
     }
   }
   return files;
@@ -220,25 +233,25 @@ async function bringSaves() {
 }
 
 // The program is loaded while the player still reads the page.
-const MISSING = 'The program could not be loaded. Check your network and reload the page.';
 const lines = [];
 const program = new Promise((resolve, reject) => {
-  const say = text => { console.log(text); lines.push(text); lines.splice(0, lines.length - 200); };
+  const write = text => { console.log(text); lines.push(text); lines.splice(0, lines.length - 200); };
   window.Module = {
-    canvas: $('canvas'), noInitialRun: true, print: say, printErr: say,
+    canvas: $('canvas'), noInitialRun: true, print: write, printErr: write,
     locateFile: ours,
     onRuntimeInitialized: () => resolve(window.Module),
     onAbort: () => finished(1),
     onExit: finished,
     onOpened: opened,
-    onUnsaved: value => { unsaved = value; }
+    onUnsaved: (value, file) => { unsaved = value, floor = file; },
+    onInGame: value => { document.body.classList.toggle('in-game', value); }
   };
   const script = document.createElement('script');
   script.src = ours('beyond.js');
-  script.onerror = () => reject(new Problem(MISSING, 'program'));
+  script.onerror = () => reject(new Problem('browser.no_program', 'program'));
   document.head.append(script);
 });
-const pack = fetch(ours('beyond.pack')).then(answer => answer.ok ? answer.arrayBuffer() : Promise.reject()).catch(() => { throw new Problem(MISSING, 'program'); });
+const pack = fetch(ours('beyond.pack')).then(answer => answer.ok ? answer.arrayBuffer() : Promise.reject()).catch(() => { throw new Problem('browser.no_program', 'program'); });
 for (const part of [program, pack]) part.catch(() => {});  // play() tells the player
 
 /** The program is there while the original game is still on its way, and uses the time: it finds out how fast this computer draws, and translates its
@@ -247,6 +260,7 @@ let loading = false, early = false, ended = false;
 const waits = () => early && !document.body.classList.contains('playing');
 async function comeEarly() {
   const {FS, callMain} = await program, contents = new Uint8Array(await pack);
+  await giveUpFloor();
   if (early || !loading) return;  // This is another try, or the original was quicker.
   early = window.Module.isLoading = true;
   document.body.classList.add('early');
@@ -270,11 +284,11 @@ function finished(code) {
   if (!code && !options.length) return location.replace(location.pathname + '?left');
   if (code) step('play-failed', {what: 'stopped'});
   leaveGame();
-  document.body.classList.remove('playing', 'opening');
+  document.body.classList.remove('playing', 'opening', 'in-game');
   $('said').hidden = !options.length;
   $('said').textContent = lines.join('\n');
   $('said').scrollTop = $('said').scrollHeight;  // the last lines say how fast it was
-  show(code ? 'The game had to stop. Reload the page to start it again. ' + (lines.at(-1) || '') : 'The game has ended. This is what it said:');
+  show(code ? say('browser.stopped') + ' ' + (lines.at(-1) || '') : say('browser.ended'));
 }
 
 // In the middle of an adventure the browser asks before the page goes: CTRL is the sword and W a step, and both together close it. The program says
@@ -284,7 +298,26 @@ addEventListener('beforeunload', event => {
   // SDL would end the program as soon as the player leaves the page, and finished() would then take them elsewhere.
   event.stopImmediatePropagation();
   if (unsaved) event.preventDefault(), event.returnValue = true;  // older browsers only know the second
+  answered = unsaved && navigator.userActivation?.hasBeenActive !== false;  // nobody is asked who has never touched the page, only a controller
 }, true);
+
+// Whoever says yes to that gives up the floor, as in the menu of the game (NovaStairs.gml): its file goes. The page has no time for the database any more,
+// so the next start does it. Whoever stays goes on playing, and a page that ends without that question, as on a phone, takes nothing away.
+let floor = '', answered = false;
+const LEFT = SAVES + '-left';
+const mark = name => { try { name ? localStorage.setItem(LEFT, name) : localStorage.removeItem(LEFT); } catch { /* then it stays */ } };
+addEventListener('pagehide', () => { if (answered && floor) mark(floor); });
+addEventListener('pageshow', event => { if (event.persisted) mark(''); });  // some browsers bring the game back as it was
+for (const name of ['pointerdown', 'keydown']) addEventListener(name, () => { answered = false; }, true);
+async function giveUpFloor() {
+  try {
+    const name = localStorage.getItem(LEFT), database = name && await existing(SAVES);
+    if (database) await store(saved => saved.delete(SAVES + '/' + name), database, 'FILE_DATA');
+    mark('');
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 // Of two tabs that play each would put its saves over those of the other. So the game belongs to one of them, until that is closed or
 // another one takes it: a phone keeps a tab that sleeps for days.
@@ -325,7 +358,7 @@ function goOver() {
 
 /** What the button of the page does now. Enter presses it, too. */
 function offer(text, action) {
-  $('start').textContent = text;
+  $('start').textContent = say(text);
   $('start').onclick = action;
   $('start').hidden = false;
 }
@@ -352,15 +385,15 @@ async function play(take = false) {
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
   if (!await haveGame(take)) {
     fullScreen(false);
-    show('The game is open in another tab.');
-    return offerAgain('Play here', () => play(true));
+    show(say('browser.open_already'));
+    return offerAgain('browser.play_here', () => play(true));
   }
   let files = await there.catch(() => null);
   const first = !files;
   step('play-start', {kept: !first, app: installed});
   try {
     if (!document.createElement('canvas').getContext('webgl')) {
-      throw new Problem('This browser has no WebGL, which draws the game. Allow it in the settings or take another browser.', 'webgl');
+      throw new Problem('browser.no_webgl', 'webgl');
     }
     if (first) {
       goOver();
@@ -372,12 +405,13 @@ async function play(take = false) {
       const kept = store(games => games.put(files, 'files')).catch(() => {});
       if (ended) {
         await kept;  // so that the next visit does not load it again
-        throw new Problem('The game had to stop. Reload the page to start it again.', 'stopped');
+        throw new Problem('browser.stopped', 'stopped');
       }
     }
-    show('Opening the dungeon…');
+    show(say('browser.opens'));
     const {FS, callMain} = await program;
     await bringSaves().catch(console.error);  // the game starts without them, too
+    if (!early) await giveUpFloor();
     for (const [name, file] of Object.entries(files)) {
       const path = '/game/' + name;
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
@@ -403,8 +437,8 @@ async function play(take = false) {
       store(games => games.clear()).catch(() => {});
     }
     leaveGame();
-    show(error instanceof Problem ? error.message : 'That did not work: ' + error.message);
-    offerAgain('Try again', () => ended ? location.reload() : play());
+    show(error instanceof Problem ? error.message : say('browser.other_trouble', {reason: error.message}));
+    offerAgain('browser.try_again', () => ended ? location.reload() : play());
   }
 }
 
@@ -420,7 +454,7 @@ async function fullScreen(on) {
   } catch { /* The button is still there. */ }
 }
 function screenChanged() {
-  $('screen').title = whole() ? 'Leave full screen' : 'Full screen';
+  $('screen').title = say(whole() ? 'browser.leaves_full_screen' : 'browser.full_screen');
   $('screen').setAttribute('aria-pressed', String(!!whole()));
   // CTRL with W reaches the game there, in Chrome and Edge. So does ESC, if a page asks for it, and whoever holds it down leaves the full screen.
   if (whole()) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
@@ -450,15 +484,22 @@ $('canvas').addEventListener('contextmenu', event => event.preventDefault());
 navigator.serviceWorker?.register('offline.js').catch(() => {});
 if (installed) navigator.storage?.persist?.().catch(() => {});
 
+/** Whoever has chosen a language in the game finds it here, too. */
+async function chosenLanguage() {
+  const [settings] = (await savedFiles(SAVES)).find(([, path]) => path === SAVES + '/options.ini') ?? [];
+  const [, name] = /^Language="?([\w-]+)/m.exec(new TextDecoder().decode(settings?.contents)) ?? [];
+  if (name) speak([name]), screenChanged();
+}
+
 let there = keptFiles();
-there.catch(() => null).then(files => {
+Promise.all([there.catch(() => null), chosenLanguage().catch(console.error)]).then(([files]) => {
   if (asked.has('elsewhere')) {
     history.replaceState(null, '', location.pathname);  // whoever loads the page again wants to play
-    show('The game goes on in another tab.');
-    return offerAgain('Load again', () => play());
+    show(say('browser.elsewhere'));
+    return offerAgain('browser.load_again', () => play());
   }
   // An installed app begins by itself, like any other.
   if ((installed || asked.has('play')) && !asked.has('left')) return play();
-  show(files ? 'Ready to play.' : `The first start loads the original game, ${Math.ceil(end / 1e6)} MB.`);
-  offer('Start game', () => play());
+  show(files ? say('browser.ready') : say('browser.first_start', {all: Math.ceil(end / 1e6)}));
+  offer('browser.start', () => play());
 });

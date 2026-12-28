@@ -28,12 +28,13 @@ public:
     // The glass over a screen, and the painted front below its buttons: one of each for every look of sArcadeFront, and that of the moth
     static constexpr int kMothLook = 5, kLooks = 6, kSignTall = 24, kStripTall = 18;
     // What a thing shows of its own picture just as the game draws it now, with 4 x 4 pixels for each. The drawings of things (solid_things.h) are
-    // read softly, and nobody would know the claw in the machine, or its cans in the other one. The lighter qualities read the stage's name there
-    enum Front : int8_t { kClaw, kCans, kTitle, kFronts };
+    // read softly, and nobody would know the claw in the machine, its cans in the other one, or the word on the tower with the bell. The lighter
+    // qualities read the stage's name there
+    enum Front : int8_t { kClaw, kCans, kTitle, kWord, kFronts };
     static constexpr int kFine = 4;
     // The light that falls out of a machine: that of a scene, and after those of what else runs, one for every look of a pinball machine and of the
     // one where balls fall, and that of a small screen of the author's that has no scene
-    static constexpr int kPinball = kScenes, kRain = kPinball + 6, kPicture = kRain + 3, kLights = kPicture + 1;
+    static constexpr int kPinball = kScenes, kRain = kPinball + 6, kPicture = kRain + 3, kFields = kPicture + 1, kFieldLights = 4, kLights = kFields + kFieldLights;
     static constexpr int kBeat = 24;  // steps. The stage keeps time with its music: NovaArcadeEighth in NovaArcadeDance.gml is half of it
 
     // Who plays: sprites of the game, or parts of them

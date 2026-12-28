@@ -3,8 +3,10 @@
 #include <algorithm>
 
 #include "draw/tiles.h"
+#include "view/all_around.h"
 #include "view/carving_faces.h"
 #include "view/door_frames.h"
+#include "view/gate_arch.h"
 #include "view/hangings.h"
 #include "view/pilasters.h"
 #include "view/prop_builder.h"
@@ -35,6 +37,22 @@ WallFrame::Side side_of(const Door& door) {
 }
 
 constexpr int kBreach = Sheet::kColumns + 62;  // the first tile beside the hole in the castle's southern wall
+
+// Where vines hang over a door the game puts their own tiles in place of its beam, and leaves them there when a sword has cut them. Then only its posts tell of
+// which kind it is. From above it stays a picture on the wall, but an eye that goes through it behind the player needs the opening.
+bool is_below_vines(const RoomTiles& tiles, const Doorway& doorway, int first_column, int first_row, int& kind) {
+    constexpr int kVines = 121, kVinesEnd = 129, kPosts = 70, kPostsEnd = 74;
+    const int above = static_cast<int>(tiles.at(Map::kHighest, first_column, first_row) & kTileNumber), above_column = above % Sheet::kColumns;
+    if (!AllAround::is_on() || doorway.door.lower || doorway.door.veiled || above / Sheet::kColumns > 1 || above_column < kVines || above_column >= kVinesEnd) return false;
+    for (int at = 0; at < doorway.columns() * doorway.rows(); at++) {
+        const int number = static_cast<int>(tiles.at(Map::kDecor, doorway.column + at % doorway.columns(), doorway.row + at / doorway.columns()) & kTileNumber);
+        const int column = number % Sheet::kColumns, row = number / Sheet::kColumns - kKindsTop;
+        if (column < kPosts || column >= kPostsEnd || row < 0 || row >= kFloorKinds * kKindRows) continue;
+        kind = row / kKindRows;
+        return true;
+    }
+    return false;
+}
 
 bool find_beam(uint32_t tile, WallFrame::Side side, Doorway& to) {
     const int number = static_cast<int>(tile & kTileNumber), column = number % Sheet::kColumns, row = number / Sheet::kColumns - kKindsTop;
@@ -70,12 +88,14 @@ std::vector<Doorway> find_doorways(const RoomTiles& tiles) {
             doorways.push_back(found);
             continue;
         }
+        found.beam = Map::kHighest;
+        bool is_seen = is_below_vines(tiles, found, first_column, first_row, found.kind);
         for (const Map map : {door.lower ? Map::kWalls : Map::kHighest, door.lower ? Map::kDecorLower : Map::kDecor}) {
-            if (!find_beam(tiles.at(map, first_column, first_row), side, found)) continue;
+            if (is_seen || !find_beam(tiles.at(map, first_column, first_row), side, found)) continue;
             found.beam = static_cast<uint8_t>(map);
-            doorways.push_back(found);
-            break;
+            is_seen = true;
         }
+        if (is_seen) doorways.push_back(found);
     }
     return doorways;
 }
@@ -87,35 +107,73 @@ bool find_frame(const Door& door, const Relief& relief, WallFrame& frame) {
     return walls && frame.hang(*walls, kPost);
 }
 
+namespace {
+
+// The line from the eye past that edge meets the floor before all others do. The eye is high over the south of a room: it looks far into a way to the north, and into one to the
+// south over its lintel. Only what hangs over the middle counts, so that no single stone at the side covers up the end of a way.
+Doorway::Edge find_edge(const std::vector<Corner>& lintel, const Doorway& doorway) {
+    constexpr double kFirst = 11, kLast = Door::kWide - kFirst;
+    const Door& door = doorway.door;
+    const double goes = doorway.is_turned() ? 0.5 : doorway.frame.is_near() ? -0.4 : 0.9;  // on for every pixel down
+    const auto along = [&](const Corner& corner) { return door.across ? static_cast<double>(corner.y) - door.y : static_cast<double>(corner.x) - door.x; };
+    Doorway::Edge edge;
+    double least = 1e9;
+    for (size_t face = 0; face + 4 <= lintel.size(); face += 4) {
+        const Corner* const at = &lintel[face];
+        const auto [first, last] = std::minmax({along(at[0]), along(at[1]), along(at[2]), along(at[3])});
+        if (last < kFirst || first > kLast) continue;
+        for (int i = 0; i < 4; i++) {
+            const double x = at[i].x, y = at[i].y, up = at[i].z, out = x * door.across + y * door.down;
+            if (out + goes * up < least) least = out + goes * up, edge = {out, up};
+        }
+    }
+    return edge;
+}
+
+}  // namespace
+
 void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief) {
-    constexpr double kDark = 0.5, kPier = 4, kLowFoot = 22;
+    constexpr double kDark = 0.5, kLowFoot = 22;
     const Door& door = doorway.door;
     doorway.on_wall = find_frame(door, relief, doorway.frame);
     if (!doorway.on_wall) return;
     const WallFrame::Side side = doorway.frame.side();
-    const bool low = side == WallFrame::kSouth;
+    const bool low = doorway.frame.is_low();
     const int group = door.lower ? Props::kHungLower : Props::kHungUpper;
     std::vector<Corner> corners;
-    const double top = low ? 1 : 3, foot_row = low ? kLowFoot : 27;
-    for (const WallShade& shade : {WallShade{-6, top, 8, foot_row, kDark}, WallShade{Door::kWide - 8, top, Door::kWide + 6, foot_row, kDark}}) add_wall_shade(shade, doorway.frame, corners);
+    const DoorFrame frame{doorway.kind, doorway.look, door.lower, doorway.frame.looks()};
+    // The frame is so wide, and its shade lies around it.
+    const bool thin = is_thin(frame);
+    const double top = low ? 1 : thin ? 5 : 3, foot_row = low ? kLowFoot : 27, outer = thin ? -1 : -6, inner = thin ? 6 : 8, dark = thin ? 0.35 : kDark;
+    for (const WallShade& shade : {WallShade{outer, top, inner, foot_row, dark}, WallShade{Door::kWide - inner, top, Door::kWide - outer, foot_row, dark}}) add_wall_shade(shade, doorway.frame, corners);
     add_to_wall(to, group, doorway.frame, corners);
     corners.clear();
     ModelSpace space = space_before_wall(doorway.frame);
     space.u += static_cast<double>(Props::kOverhead);
-    const DoorFrame frame{doorway.kind, doorway.look, door.lower, side};
     Modeller model(space, to.is_fine(), corners);
     build_door_piers(model, frame);
-    add_to_wall(to, group_on_wall(doorway.frame, relief, door.lower), doorway.frame, corners, true);
+    if (door.gate) {
+        // The two posts belong to the wall. Their common box includes the empty opening, so thinning it would expose the outside.
+        enlarge_gate(space.place({16, 0, 0}), corners, door.scale());
+        PropBuilder::Order order{group, to.row_of(doorway.frame.top())};
+        order.stays = true;
+        to.add_body(order, corners);
+    } else {
+        add_to_wall(to, group_on_wall(doorway.frame, relief, door.lower), doorway.frame, corners, true);
+    }
     corners.clear();
     // One goes away under the beam. To the north it is hidden by the dark of the way, because who stands before such a door reaches up to its beam.
     build_door_lintel(model, frame);
+    if (door.gate) enlarge_gate(space.place({16, 0, 0}), corners, door.scale());
+    doorway.lintel = find_edge(corners, doorway);
     add_to_wall(to, side != WallFrame::kNorth && (!door.lower || relief.tall) ? Props::kOnWalls : group, doorway.frame, corners, true);
     if (low) return;
-    for (const double along : {kPier, Door::kWide - kPier}) {
-        const Vector foot = space.place({along, 2, 0});
-        constexpr double kAround = 8;
+    const double pier = thin ? 3 : 4, around = thin ? 4 : 8;
+    for (const double along : {pier, Door::kWide - pier}) {
+        const double size = door.scale();
+        const Vector foot = space.place({16 + (along - 16) * size, (thin ? 0.5 : 2) * size, 0});
         constexpr int kSoft = 110;
-        to.add_foot(to.row_of(foot.y), foot.x, foot.y, foot.z, kAround, kAround, kSoft, true);
+        to.add_foot(to.row_of(foot.y), foot.x, foot.y, foot.z, around, around, kSoft, true);
     }
 }
 

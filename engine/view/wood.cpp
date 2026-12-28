@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/all_around.h"
 #include "view/chance.h"
 #include "view/leaves.h"
 
@@ -19,6 +20,7 @@ uint32_t whole(double part, int most) { return static_cast<uint32_t>(std::lround
 constexpr uint32_t kPlaces = 1024, kTurns = 128;  // on the picture of the bark, eight for each pixel of the game, and ways along the wood
 constexpr int kFolds = 14;                     // steps from one side of a fold to the other,
 constexpr uint32_t kKnot = 15;                 // and what says that there is a knot
+constexpr uint32_t kInCrown = kBarkSorts;             // after all sorts of bark come those of boughs in crowns (WoodCorner::is_aloft).
 constexpr uint32_t kBelow = 7;                 // in place of WoodKind::kBark: it faces the ground. A corner only says how far it faces to the east and to the south.
 
 // Two ways at right angles to a third one, the same for everything that faces alike: what is east and south for something level, tilted with it.
@@ -44,7 +46,7 @@ Corner WoodCorner::packed() const {
     const uint32_t second = whole(turn - std::floor(turn), static_cast<int>(kTurns)) % kTurns | (kind == WoodKind::kBark && normal.z < 0 ? kBelow : static_cast<uint32_t>(kind)) << 7 | whole(there, 7) << 10 | (is_closed && high >= kHighest ? 15 : whole(high / kHighest, 14)) << 13 |
         (is_knot ? kKnot : whole(fold / kFarthest * 0.5 + 0.5, kFolds)) << 17 | whole(folded, 7) << 21;
     const uint32_t colour = whole((normal.x * 127 + 128) / 255, 255) | whole((normal.y * 127 + 128) / 255, 255) << 8 | whole(light, 255) << 16 |
-        (static_cast<uint32_t>(PlantShape::kBark) | static_cast<uint32_t>(colours) << 3) << 24;
+        (static_cast<uint32_t>(PlantShape::kBark) | (kBarkColours + static_cast<uint32_t>(sort) + (is_aloft ? kInCrown : 0)) << 3) << 24;
     return {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), colour, static_cast<float>(first), static_cast<float>(second)};
 }
 
@@ -54,13 +56,30 @@ WoodKind kind_of_wood(const Corner& corner) {
     return kind == kBelow ? WoodKind::kBark : static_cast<WoodKind>(kind);
 }
 
-void clear_grass(std::vector<Corner>& wood) {
+bool is_aloft(const Corner& corner) { return is_wood(corner) && (corner.colour >> 27) >= kBarkColours + kInCrown; }
+void set_bark(std::vector<Corner>& wood, BarkSort sort) {
+    for (Corner& corner : wood) {
+        if (is_wood(corner)) corner.colour = (corner.colour & 0x07ffffffu) | (kBarkColours + static_cast<uint32_t>(sort) + (is_aloft(corner) ? kInCrown : 0)) << 27;
+    }
+}
+
+// Takes away whatever quads begin with such a corner.
+template <typename Is>
+static void clear(std::vector<Corner>& wood, Is&& is_one) {
     size_t kept = 0;
     for (size_t i = 0; i + 3 < wood.size(); i += 4) {
-        if (is_wood(wood[i]) && kind_of_wood(wood[i]) == WoodKind::kBlade) continue;
+        if (is_one(wood[i])) continue;
         for (size_t k = 0; k < 4; k++) wood[kept++] = wood[i + k];
     }
     wood.resize(kept);
+}
+
+void clear_grass(std::vector<Corner>& wood) {
+    clear(wood, [](const Corner& corner) { return is_wood(corner) && kind_of_wood(corner) == WoodKind::kBlade; });
+}
+
+void open_top(std::vector<Corner>& wood) {
+    clear(wood, [](const Corner& corner) { return !is_wood(corner) && static_cast<PlantShape>(corner.colour >> 24 & 7) == PlantShape::kHollow; });
 }
 
 // Its bark goes on and on. That of a knot lies around one place.
@@ -84,15 +103,15 @@ void stretch_wood(Corner& corner, double wide, double tall) {
     corner.u = static_cast<float>(first - around - way * kPlaces + longer(around, wide) + longer(way, tall) * kPlaces);
 }
 
-void number_wood(Corner& corner, int number) {
+void number_wood(Corner& corner, int number, bool is_tall) {
     if (!has_bark(corner)) return;
-    const uint32_t around = static_cast<uint32_t>(number) * 37 % 64, way = static_cast<uint32_t>(number) * 23 % 32;
+    const uint32_t around = static_cast<uint32_t>(number) * 37 % 64, way = is_tall ? 0 : static_cast<uint32_t>(number) * 23 % 32;
     corner.u += static_cast<float>(around * (kPlaces / 128) + way * (kPlaces / 128) * kPlaces);
 }
 
 // --- Stakes ----------------------------------------------------------------------------------------------------------
 
-// It only has the sides that the game's camera sees, and a little more, because its outline is softened there (kWood).
+// Only the fixed eye can leave out the back. Keep a little past its outline for the soft edge of the bark.
 void add_stake(std::vector<Corner>& to, const Vector& foot, const Vector& top, double thick, int seed) {
     constexpr int kSides = 12, kRings = 4;
     constexpr double kFiner = 2.3, kLonger = 1.5;  // The bark of a young tree is finer than that of an old one, and most of its furrows go up.
@@ -116,7 +135,7 @@ void add_stake(std::vector<Corner>& to, const Vector& foot, const Vector& top, d
     };
     const auto add = [&](const WoodCorner& corner) { to.push_back(corner.packed()); };
     for (int side = 0; side < kSides; side++) {
-        if (std::max(dot(corner_at(side, 0).normal, kPlantEye), dot(corner_at(side + 1, 0).normal, kPlantEye)) < -0.36) continue;
+        if (!AllAround::is_on() && std::max(dot(corner_at(side, 0).normal, kPlantEye), dot(corner_at(side + 1, 0).normal, kPlantEye)) < -0.36) continue;
         for (int ring = kRings - 1; ring > 0; ring--) {
             add(corner_at(side, ring));
             add(corner_at(side + 1, ring));

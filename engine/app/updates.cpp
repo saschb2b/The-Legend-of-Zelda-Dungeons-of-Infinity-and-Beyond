@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "core/log.h"
+#include "language/keys.h"
 #include "system/clock.h"
 #include "system/platform.h"
 
@@ -14,6 +15,8 @@ UpdateSteps::Platform Updates::this_platform() {
     return {Way::kReloads, "", ""};
 #elif defined(__ANDROID__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-Android.apk", ""};
+#elif defined(__IPHONEOS__)
+    return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-iOS.ipa", "", text::menus_updates_says_side_store};
 #elif defined(__APPLE__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.dmg", ""};
 #elif defined(_WIN32)
@@ -79,7 +82,7 @@ void Updates::work(AboutProgram& about, double seconds) {
 }
 
 void Updates::begin(UpdateSteps::Do task) {
-    std::string error;
+    Sentence error;
     switch (task) {
         case UpdateSteps::kNothing: return;
         case UpdateSteps::kStop: return clear();
@@ -88,14 +91,14 @@ void Updates::begin(UpdateSteps::Do task) {
             return;
         case UpdateSteps::kLoadList:
             clear();
-            if (request_.address.empty()) return fail("This copy of the game does not look for new versions.");
+            if (request_.address.empty()) return fail({text::menus_updates_says_not_here});
             download_.start(request_.address);
             break;
         case UpdateSteps::kLoadFile:
             clear();
-            if (request_.program.empty()) return fail("This program cannot replace itself. The new version is on the page of the game.");
+            if (request_.program.empty()) return fail({text::menus_updates_says_cannot_replace});
             holds_ = lock_.take_file(request_.program);
-            if (!holds_) return fail("Another window is loading the new version.");
+            if (!holds_) return fail({text::menus_updates_says_busy});
             fresh_ = std::make_unique<NewProgram>();
             if (!fresh_->start(steps_->file(), steps_->platform().program, new_place(), error)) return fail(error);
             download_.start(steps_->file().address);
@@ -114,13 +117,13 @@ bool Updates::take() {
     constexpr size_t kLongestList = 32 * 1024 * 1024;
     const Bytes bytes = download_.take();
     const bool ended = !download_.running();
-    std::string error;
+    Sentence error;
     if (fresh_) {
         if (bytes.size > 0 && !fresh_->put(bytes, error)) return fail(error), false;
         steps_->arrived(fresh_->received());
     } else {
         list_.append(reinterpret_cast<const char*>(bytes.data), bytes.size);
-        if (list_.size() > kLongestList) return fail("The server says too much. Please try again later."), false;
+        if (list_.size() > kLongestList) return fail({text::menus_updates_says_too_much}), false;
     }
     if (!ended) return bytes.size > 0;
     loads_ = false;
@@ -137,19 +140,19 @@ bool Updates::take() {
 
 // The list says which checksum a new version has. So it has to come from the right server, or everything else would prove nothing.
 void Updates::end_list() {
-    if (!download_.proven()) return fail("This device cannot check who sends a new version, so it does not take any.");
+    if (!download_.proven()) return fail({text::menus_updates_says_unproven});
     steps_->listed(std::exchange(list_, {}));
 }
 
 void Updates::end_file() {
-    std::string error;
+    Sentence error;
     if (!fresh_->finish(error)) return fail(error);
     fresh_.reset();
     steps_->stored();
 }
 
-void Updates::fail(const std::string& reason) {
-    log_line("no new version: %s", reason.c_str());
+void Updates::fail(const Sentence& reason) {
+    log_line("no new version: %s", Texts::english(reason).c_str());
     clear();
     steps_->failed(reason);
 }

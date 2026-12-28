@@ -150,11 +150,12 @@ function NovaBot_Spots() {
     var list = [], left = global.CurrentRoomX, top = global.CurrentRoomY, shut = false, index = global.CurrentRoomIndex;
     var house = TemplateCheck(index, RoomTemplateClass.Village, RoomTemplateClass_Village.House) || TemplateCheck(index, RoomTemplateClass.Mines, RoomTemplateClass_Mines.House);
     with (oDoor) {
-        if (RoomIndex != global.CurrentRoomIndex || Position < 0 || Status == DoorStatus.Unused || Status == DoorStatus.Secret_Closed) continue;
+        if (RoomIndex != global.CurrentRoomIndex || Position < 0 || Status == DoorStatus.Unused || Status == DoorStatus.Secret_Closed || NovaSigns_IsUnknown(id)) continue;
+        var stands = Open ? (Exit ? DoorStatus.Exit : DoorStatus.Open) : (Unlock ? DoorStatus.Open : Status);  // one that is just opening is open. He may never look at it again
         // In the doorway, where he stands when he comes in, for blocks may stand right before it. Before one that is closed there is a wall
-        var opens = Status != DoorStatus.Closed && Status != DoorStatus.Locked && Status != DoorStatus.ClosedHalf && Status != DoorStatus.LockedHalf && Status != DoorStatus.Entrance && Status != DoorStatus.Curtain;
+        var opens = stands != DoorStatus.Closed && stands != DoorStatus.Locked && stands != DoorStatus.ClosedHalf && stands != DoorStatus.LockedHalf && stands != DoorStatus.Entrance && stands != DoorStatus.Curtain;
         var at = opens ? NovaBot_DoorPlace(id) : NovaBot_DoorFront(id), spot = NovaBot_AddSpot(list, "door", id, at[0], at[1]);
-        spot.status = Status;
+        spot.status = stands;
         spot.to = house ? -1 : ConnectedRoomIndex;  // out of a house. What its door calls the next room lies somewhere else
         spot.where = string_lower(Location) + " door" + (house ? " of the house" : " to " + string(ConnectedRoomIndex));
         if (Status == DoorStatus.Closed) shut = true;
@@ -163,7 +164,7 @@ function NovaBot_Spots() {
     with (oWarp) if (visible && NovaBot_IsHere(id)) NovaBot_AddSpot(list, "warp", id, x + 8 - left, y + 10 - top);
     with (oItem_Treasure) if (visible && !ShopItem && sprite_index != sItem_TreasureBlock && image_index == 0 && NovaBot_IsHere(id)) NovaBot_AddSpot(list, "chest", id, x - left, y - top);
     with (oTreasureLarge) if (visible && image_index == 0 && NovaBot_IsHere(id)) NovaBot_AddSpot(list, "chest", id, x - left, y - top);
-    with (oTorch) if (IsSwitch && !Lit && !Lighting && NovaBot_IsHere(id)) NovaBot_AddSpot(list, "torch", id, x - left, y - top);
+    if (global.Inventory.ItemData[ItemClass.Lamp].Index != -1) with (oTorch) if (IsSwitch && !Lit && !Lighting && NovaBot_IsHere(id)) NovaBot_AddSpot(list, "torch", id, x - left, y - top);  // of two only one has it
     var covers = [];
     with (oFloorSwitch) if (!ActivatedDone && NovaBot_IsHere(id)) {
         var over = noone;
@@ -305,6 +306,7 @@ function NovaBot_Look(bot) {
     else map.here = reached;
     }
     if (!spikes) map.overhere = map.here;
+    with (oSwitchBlock) if (NovaBot_IsHere(id)) SwitchBlock_SetWalls(id);  // One that still moves is not there yet, and on a friend's device nobody has looked.
     bot.goal = [-1, -1];
     bot.path = [];
     bot.leg = 0;
@@ -329,6 +331,7 @@ function NovaBot_Choose(bot, stairs) {
     }
     var map = bot.map, name = map.wants == "" ? "" : NovaBot_Search(bot, stairs, map.wants);
     if (name == "") name = NovaBot_Search(bot, stairs, "");
+    if (name == "" && NovaBot_Asks(map)) return NovaBot_Choose(bot, stairs);
     if (name == "" && !stairs && map.spikes && !map.spiky) {
         NovaBot_Say("goes over spikes from now on, " + NovaBot_Where());
         map.spiky = true;
@@ -663,6 +666,12 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
         bot.hold = 0;
         return false;
     }
+    if (NovaBot_CanRaise(bot)) {
+        bot.inside = ["raise"];
+        bot.begins = bot.age;
+        bot.helped = bot.frame;
+        return false;
+    }
     if (NovaBot_IsTrapped()) bot.bad = {};  // here he has to beat them all
     var lock = NovaBot_BehindLock();
     if (lock != noone) bot.inside = ["doorway", lock];
@@ -671,6 +680,8 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
         map.must = false;
         bot.inside = ["fight", "3000"];
     } else {
+        // Whoever is left here stands on the other level of the room. He would come back for them again and again, and his friend goes on without him
+        if (map.hunts && beyond_party_size() > 1) map.fought[$ string(map.room)] = true;
         var loot = NovaBot_Loot();
         if (loot != noone) {
             bot.inside = ["take", object_get_name(loot.object_index)];
@@ -689,7 +700,14 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
                 bot.calm = 0;
                 return false;
             }
-            if (name == "" && map.again++ < 4) {  // something may still come or open
+            if (name == "" && map.again++ < (beyond_party_size() > 1 ? 400 : 4)) {  // something may still come or open, or somebody else opens it
+                if (map.again mod 20 == 0) {  // then what did not work before may work now
+                    map.fails = {};
+                    map.turns = {};
+                    map.fought = {};
+                    if (beyond_party_size() > 1) map.looked = {};  // and his friend may have opened a door
+                }
+                if (map.again == 15) NovaBot_StepsBack();
                 bot.calm = -120;
                 return false;
             }
@@ -818,12 +836,12 @@ function NovaBot_TellGear(bot) {
         var item = bags[bag].Slots[slot];
         if (item.ItemClass >= 0) text += " " + string_delete(object_get_name(ObjIndexFromItemClass(item.ItemClass)), 1, 6) + string(item.ItemIndex) + (item.Amount > 1 ? "x" + string(item.Amount) : "");
     }
-    show_debug_message("[gear] step " + string(bot.frame) + " floor " + NovaBot_Level() + ": hearts " + string(LinkHealth) + "/" + string(data[ItemClass.HeartPiece].Amount) + ", attack " + string(oLink.AttackPoints) + ", defence " + string(oLink.DefensePoints)
+    show_debug_message("[gear] " + NovaBot_Who() + "step " + string(bot.frame) + " floor " + NovaBot_Level() + ": hearts " + string(LinkHealth) + "/" + string(data[ItemClass.HeartPiece].Amount) + ", attack " + string(oLink.AttackPoints) + ", defence " + string(oLink.DefensePoints)
         + ", magic " + string(data[ItemClass.Magic].Amount) + ", rupees " + string(data[ItemClass.Rupee].Amount) + ", lost so far " + string(bot.lost) + ":" + text);
 }
 function NovaBot_PlayEnds(bot, how) {
     var map = bot.map;
-    show_debug_message("[play] floor " + map.level + " plan " + string(map.plan) + ": " + how + " after " + string(bot.frame - map.begins) + " steps, rooms " + string(map.count) + " of " + string(map.all)
+    show_debug_message("[play] " + NovaBot_Who() + "floor " + map.level + " plan " + string(map.plan) + ": " + how + " after " + string(bot.frame - map.begins) + " steps, rooms " + string(map.count) + " of " + string(map.all)
         + ", lost " + string(bot.lost - map.lost) + ", now at step " + string(bot.frame) + ", " + NovaBot_Where());
 }
 // What is left on the floor, for whoever wants to know why he does not go on

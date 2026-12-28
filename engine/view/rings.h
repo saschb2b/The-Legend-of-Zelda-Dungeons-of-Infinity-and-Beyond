@@ -17,6 +17,7 @@ public:
     // How much water has collected at a place, from 0 to 1. From kFull on it is a puddle.
     static constexpr float kFull = 0.575f;
     float water_at(float x, float y) const;
+    float pool_at(float x, float y) const;  // of what a shower has left in the village (kPoolAt in hour_shaders.h)
     bool is_puddle(float x, float y) const { return ready() && water_at(x, y) > kFull; }
     // How far a small ring can open there before it meets the bank, and how much of the sky it lies in, from 0 to 1.
     float space_at(float x, float y) const;

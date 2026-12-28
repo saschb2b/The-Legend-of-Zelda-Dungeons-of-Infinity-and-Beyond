@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "world/layers.h"
+#include "world/party.h"
 
 namespace beyond {
 
@@ -241,24 +242,35 @@ std::vector<Instance*> Lists::everybody() const {
 
 // --- Questions -------------------------------------------------------------------------------------------------------
 
+bool Lists::sees(const Instance& instance) const { return party->sees(instance); }
+
+int Lists::count_seen(int object) const {
+    int seen = 0;
+    each(object, [&](Instance&) { seen++; });
+    return seen;
+}
+
 Instance* Lists::first(int object) const {
     if (!is_object(object)) return nullptr;
+    Instance* other = nullptr;  // of somebody else, whom one only sees while a picture is drawn. The hero of the moment goes before them
     for (const Entry& entry : families_[static_cast<size_t>(object)].entries) {
-        if (!entry.instance->destroyed) return entry.instance;
+        if (entry.instance->destroyed || (party && !sees(*entry.instance))) continue;
+        if (!party || !party->is_of_another(*entry.instance)) return entry.instance;
+        if (!other) other = entry.instance;
     }
-    return nullptr;
+    return other;
 }
 
 Instance* Lists::find(int object, int n) const {
     if (n < 0 || n >= count(object)) return nullptr;
     if (object == kAll) {
         for (Instance* const instance : room_) {
-            if (instance->active && n-- == 0) return instance;
+            if (instance->active && (!party || sees(*instance)) && n-- == 0) return instance;
         }
         return nullptr;
     }
     for (const Entry& entry : families_[static_cast<size_t>(object)].entries) {
-        if (entry.instance->active && n-- == 0) return entry.instance;
+        if (entry.instance->active && (!party || sees(*entry.instance)) && n-- == 0) return entry.instance;
     }
     return nullptr;
 }
@@ -268,7 +280,7 @@ Instance* Lists::find(int object, int n) const {
 void Lists::list(int object, std::vector<Instance*>& into) const {
     if (object == kAll) {
         for (size_t n = room_.size(); n-- > 0;) {
-            if (room_[n]->active) into.push_back(room_[n]);
+            if (room_[n]->active && (!party || sees(*room_[n]))) into.push_back(room_[n]);
         }
         return;
     }
@@ -276,15 +288,15 @@ void Lists::list(int object, std::vector<Instance*>& into) const {
     const std::vector<Entry>& entries = families_[static_cast<size_t>(object)].entries;
     const size_t before = into.size();
     for (size_t n = slept_.size(); n-- > 0;) {
-        if (slept_[n]->active && is_a(slept_[n]->object, object)) into.push_back(slept_[n]);
+        if (slept_[n]->active && is_a(slept_[n]->object, object) && (!party || sees(*slept_[n]))) into.push_back(slept_[n]);
     }
     for (size_t n = entries.size(); n-- > 0;) {
-        if (entries[n].instance->active && !(entries[n].instance->places & kSlept)) into.push_back(entries[n].instance);
+        if (entries[n].instance->active && !(entries[n].instance->places & kSlept) && (!party || sees(*entries[n].instance))) into.push_back(entries[n].instance);
     }
     if (into.size() != before + 2) return;
     into.resize(before);
     for (const Entry& entry : entries) {
-        if (entry.instance->active) into.push_back(entry.instance);
+        if (entry.instance->active && (!party || sees(*entry.instance))) into.push_back(entry.instance);
     }
 }
 

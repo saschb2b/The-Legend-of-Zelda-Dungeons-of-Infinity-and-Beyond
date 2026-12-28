@@ -27,7 +27,7 @@ struct Owner {
 };
 
 struct LampFindings {
-    int thrown = 0, strange = 0, unlit = 0, rays = 0, wrong_rays = 0, lights = 0, astray = 0, deep = 0, feet = 0, own = 0, rooms = 0, doors = 0, shut = 0;
+    int thrown = 0, strange = 0, unlit = 0, rays = 0, wrong_rays = 0, lights = 0, astray = 0, deep = 0, feet = 0, own = 0, rooms = 0, lit = 0, doors = 0, shut = 0;
     std::string where_strange, where_unlit, where_rays, where_astray, where_own, where_shut;
 
     template <typename Name>
@@ -64,7 +64,7 @@ void LampFindings::look_at_movers(const HdView::Parts& parts, Graphics& graphics
         if (lamp.sum() <= 0 || lamp.broad) continue;
         const int dark = lamp.unseen ? 38 : 77;  // three pixels high, and half as much of it in a light from nowhere
         // Nothing that is the player's does in the light of the lamp that he wears.
-        const auto throws = [&](const Owner& body) { return body.casts && !(lamp.worn && parts.stands[static_cast<size_t>(&body - bodies.data())].is_his()); };
+        const auto throws = [&](const Owner& body) { return body.casts && !parts.stands[static_cast<size_t>(&body - bodies.data())].is_his(lamp.worn); };
         for (const bool upper : {false, true}) {
             const auto dark_at = [&](int column, int row) -> int {
                 if (column < 0 || row < 0 || column >= wide || row >= height) return 0;
@@ -188,10 +188,12 @@ inline void LampFindings::look_at_doors(const HdView::Parts& parts, Graphics& gr
     const RoomModel* const model = parts.rooms.current();
     if (!model || !model->relief.walls) return;
     rooms++;
+    bool is_lit = false;
     const ShaderSet none(graphics);
     for (const Door& door : parts.rooms.doors()) {
         WallFrame frame;
         if (parts.rooms.room_at(door.x + 16 - door.across * 24, door.y + 12 - door.down * 24) != model || !parts.rooms.find_frame(door, frame)) continue;
+        is_lit = is_lit || (door.lit && !door.secret && door.status == Door::kOpen);  // Behind the others nothing burns.
         const WallFrame::Place foot = frame.at(kAlong, Door::kDeep, 0);
         const bool lower = foot.z < static_cast<double>(kLowerFloor) / 2 - 8;
         const HeightMap& heights = lower ? model->heights.lower : model->heights.upper;
@@ -217,6 +219,7 @@ inline void LampFindings::look_at_doors(const HdView::Parts& parts, Graphics& gr
         }
         shade.close();
     }
+    lit += is_lit;
 }
 
 // The light of flames on a wall begins there, or their shadows would point elsewhere, and the wall itself could lie between them and the room.
@@ -266,7 +269,7 @@ inline void LampFindings::look_along(const RoomModel& model, const WallFrame& fr
         const double to_x = foot.x + out_x * kBefore, to_y = foot.y + out_y * kBefore, far = std::hypot(to_x - from_x, to_y - from_y), along_x = (to_x - from_x) / far, along_y = (to_y - from_y) / far;
         bool is_free = static_cast<double>(heights.at(to_x, to_y)) < kLow;
         for (double gone = kClose; gone < far + kAround && is_free; gone += kStep) {
-            for (const double beside : {-kAround, 0.0, kAround}) is_free = is_free && !is_other(from_x + along_x * gone - along_y * beside, from_y + along_y * gone + along_x * beside);
+            for (double beside = -kAround; beside <= kAround; beside += 2) is_free = is_free && !is_other(from_x + along_x * gone - along_y * beside, from_y + along_y * gone + along_x * beside);
         }
         if (!is_free) continue;
         places++;
@@ -289,8 +292,8 @@ inline void LampFindings::tell() const {
     check(wrong_rays == 0, std::to_string(wrong_rays) + " times a lamp that goes about has other shadows than slow rays say, the last time in " + where_rays);
     check(shut == 0, std::to_string(shut) + " of " + std::to_string(doors) + " places before doors have no light that comes through there, the last one in " + where_shut);
     // Whoever finds nothing wrong has to have looked at something. The few lights in houses have their furniture before them.
-    printf("In %d rooms with walls: %d lights on these and %d places along them, light through a door %d times and on %d places before one, %d places around lamps that go about, %d behind who moves.\n", rooms, lights, feet, deep, doors, rays, thrown);
-    check((lights < 10 || feet >= lights) && 2 * deep >= rooms && doors >= rooms && rays >= 100 * rooms && thrown >= 100 * rooms, "that is enough to tell whether they are right");
+    printf("In %d rooms with walls: %d lights on these and %d places along them, %d with a door into light, which came through %d times, %d places before doors, %d places around lamps that go about, %d behind who moves.\n", rooms, lights, feet, lit, deep, doors, rays, thrown);
+    check((lights < 10 || feet >= lights) && 2 * deep >= lit && doors >= rooms && rays >= 100 * rooms && thrown >= 100 * rooms, "that is enough to tell whether they are right");
 }
 
 }  // namespace beyond

@@ -12,6 +12,7 @@
 //   play [STEPS] [quick]  this floor as a player does it, and out of it, in so many steps at most: all rooms, keys, chests, shops, what lies there, the boss.
 //                         quick: down as soon as he knows the stairs. late: that from floor 8 on
 //   eat                   something out of his bag that gives hearts
+//   raise                 helps his friend up, who floats beside him
 //   answers yes|no        what he says to whoever asks him something
 //   follow OBJECT [STEPS] walks up to the nearest one and stays beside it
 //   drops ROUNDS          opens the bag, goes to the bombs and drops them, fast and slow, every second time by heart, and tells when something else was dropped
@@ -27,19 +28,22 @@
 //   watch OBJECT [STEPS]  tells every so many steps where all of them are and what they do
 //   shows FROM TO         tells between these steps what he sees and what he thinks of the places around him
 //   tells [STEP]          from this step on tells what was there whenever something hurts him
+//   minds                 from now on tells whenever one of two heroes is not as he should be (NovaMinds.gml)
 //   hand                  tells what lies on X
 //   places                tells every door and thing of the room, and whether he gets there
 //   inside                goes through all rooms of the floor with the stage and tells which doors and things belong together
 //   opens [CHESTS], keys  tries with the stage every switch and torch, hidden chest, or key of the floor
-global.NovaBot = {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, phase: 0, keys: [], held: "", target: noone, path: [], goal: [-1, -1],
+//   stick, gaze, duel, lock, hits  with both sticks and ZL, for the eye behind him (NovaPilot.gml)
+function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, phase: 0, keys: [], held: "", target: noone, path: [], goal: [-1, -1],
     leg: 0, tries: 0, still: 0, was: [0, 0], box: noone, boxed: 0, boxtext: "", since: 0, bad: {}, bold: {}, missed: {}, answers: "no", inside: undefined, swing: 0, calm: 0,
     waits: 0, begun: 0, pressed: {}, fresh: [], miss: 0, tells: false, begins: 0, far: [], known: [], wide: 0, one: 0, watch: noone, often: 20,
     hears: false, sounds: [], round: 0, gap: 0, tap: "", hold: 0, side: 0, map: undefined, diary: [], shows: false, showsat: [-1, -1], ways: {},
     shotfor: "", shotat: 0, shotplace: [128, 146], health: 0, lost: 0, safe: false, seenframe: -1, dangers: [], struck: 0, goes: 0, before: [],
     spots_list: undefined, steers: true, vain: [], vainway: 0, vainenergy: 0, vaintimes: 0, eaten: 0, warps: 0, timed: undefined,
     timedagain: 0, meal: -1, tellsfrom: 0, stopsat: 0, one_side: false, lost_side: false, revived: -10000, steersuntil: 0, steersto: [0, 0], notes: [], strikesat: 0,
-    heldup: 0, aligns: [0, 0], brave: 0, over_spikes: 0, energies: 0, better: 0, wasstate: 0, edges: {}, edgesroom: "", centre: undefined, centreroom: "",
-    lazy: 0, least: 0, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: []};
+    heldup: 0, aligns: [0, 0], brave: 0, over_spikes: 0, off: undefined, offs: 0, energies: 0, better: 0, wasstate: 0, edges: {}, edgesroom: "", centre: undefined, centreroom: "",
+    lazy: 0, least: 0, why: "", anyfoe: noone, anyuntil: 0, anyplace: undefined, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: [], helped: -1000, lure: undefined}; }
+global.NovaBot = NovaBot_New();
 
 function NovaBot_Add(words) {
     var task = [];
@@ -47,6 +51,7 @@ function NovaBot_Add(words) {
     // These take no step, so that everything goes the same way as without them
     if (task[0] == "stops") global.NovaBot.stopsat = NovaBot_Number(task, 1, 0);
     else if (task[0] == "tells") global.NovaBot.tellsfrom = NovaBot_Number(task, 1, 1);
+    else if (task[0] == "minds") NovaMinds_Begin();
     else if (task[0] == "shows") global.NovaBot.showsat = [NovaBot_Number(task, 1, 0), NovaBot_Number(task, 2, 0)];
     else if (task[0] == "watch") {
         global.NovaBot.watch = asset_get_index(task[1]);
@@ -81,7 +86,7 @@ function NovaBot_Press(name) {
 }
 function NovaBot_Level() { return string(global.Level.Index) + (global.SaveLevel ? "s" : ""); }
 function NovaBot_Say(text) {
-    show_debug_message("[bot] " + string(global.NovaBot.frame) + " " + text);
+    show_debug_message("[bot] " + NovaBot_Who() + string(global.NovaBot.frame) + " " + text);
 }
 function NovaBot_Where() {
     return "floor " + NovaBot_Level() + " room " + string(global.CurrentRoomIndex) + " at " + string(round(oLink.x - global.CurrentRoomX)) + "," + string(round(oLink.y - global.CurrentRoomY))
@@ -93,7 +98,7 @@ function NovaBot_Step(frame) {
     bot.frame = frame;
     bot.before = bot.keys;
     bot.keys = [];
-    NovaBot_Songs(frame);
+    if (beyond_party_now() == 0) NovaBot_Songs(frame);  // the music is that of his room
     NovaRules_Step(frame);  // a trial of the laboratory (NovaRules.gml) holds its buttons with his hands
     if (bot.hears) {
         for (var i = 0; i < 1000 && audio_exists(i); i++) {
@@ -121,14 +126,14 @@ function NovaBot_Step(frame) {
         if (LinkHealth < bot.health) {
             var who = global.NovaTell.hurt;
             bot.lost += bot.health - LinkHealth;
-            show_debug_message("[hurt] " + string(frame) + " " + string(bot.health - LinkHealth) + " by " + (is_string(who) ? who : object_get_name(who)) + ", " + string(LinkHealth) + " left, floor " + NovaBot_Level() + " room " + string(global.CurrentRoomIndex));
+            show_debug_message("[hurt] " + NovaBot_Who() + string(frame) + " " + string(bot.health - LinkHealth) + " by " + (is_string(who) ? who : object_get_name(who)) + ", " + string(LinkHealth) + " left, floor " + NovaBot_Level() + " room " + string(global.CurrentRoomIndex));
             if (bot.tells) NovaBot_TellHurt(bot);
             if (bot.safe) global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
         }
         bot.health = LinkHealth;
         if (bot.tells) {
             if (oLink.State == LinkState.Falling && bot.wasstate != LinkState.Falling) {
-                show_debug_message("[falls] " + string(frame) + ", " + NovaBot_Where());
+                show_debug_message("[falls] " + NovaBot_Who() + string(frame) + ", " + NovaBot_Where());
                 NovaBot_TellHurt(bot);
             }
             bot.wasstate = oLink.State;
@@ -148,9 +153,9 @@ function NovaBot_Step(frame) {
         bot.inside = undefined;
         NovaBot_Say(string_join_ext(" ", bot.task));
     }
-    if (bot.task != undefined) {
+    if (bot.task != undefined && !NovaBot_IsCarried(bot) && !NovaBot_Floats(bot)) {
         var done = true;
-        try { done = NovaBot_Do(bot, bot.task); }
+        try { done = NovaSigns_Rests() ? false : NovaBot_Do(bot, bot.task); }
         catch (error) {
             NovaBot_Say("error: " + (is_struct(error) ? error.message : string(error)));
             done = true;
@@ -158,11 +163,13 @@ function NovaBot_Step(frame) {
         bot.age++;
         if (done) bot.task = undefined;
     }
+    if (NovaBot_WouldLift(bot)) for (var i = array_length(bot.keys) - 1; i >= 0; i--) if (bot.keys[i] == "A") array_delete(bot.keys, i, 1);
     var names = string_join_ext("&", bot.keys);
     if (names != bot.held) {
-        show_debug_message("[press] " + string(frame) + " " + names);
+        show_debug_message("[press] " + NovaBot_Who() + string(frame) + " " + names);
         bot.held = names;
     }
+    if (beyond_party_apart() && !global.NovaNetDirect) return NovaBot_Send(bot);
     // The library that reads the controller has a state for each verb. Nothing that this game has left of it lets a script press one, so this writes
     // into the state, after the library has done so in this step
     var players = variable_struct_get(__input_global(), "__players"), states = variable_struct_get(players[0], "__verb_state_dict"), pressed = {};
@@ -193,8 +200,19 @@ function NovaBot_Step(frame) {
     for (var i = 0; i < array_length(names_now); i++) if (!variable_struct_exists(bot.pressed, names_now[i])) array_push(bot.fresh, names_now[i]);
     bot.pressed = pressed;
 }
+// If each hero has a program of his own (NovaPartyWire.gml), what he presses goes out like the buttons of whoever sits there
+function NovaBot_Send(bot) {
+    if (array_length(bot.keys) == 0) return; // the player has already sent what he holds
+    var every = NovaPartyWire_Verbs(), down = 0, holds = function(down, place) { return (down >> place) & 1; };
+    for (var i = 0; i < array_length(bot.keys); i++) {
+        var verbs = NovaBot_Verbs(bot.keys[i]);
+        for (var j = 0; j < array_length(verbs); j++) down |= 1 << array_get_index(every, verbs[j]);
+    }
+    beyond_party_hold(down, holds(down, 3) - holds(down, 2), holds(down, 1) - holds(down, 0), 0, 0);
+}
 // oGame looks for the buttons of the bag, the map and the pause before he has his turn, so it finds them one step later
 function NovaBot_Early() {
+    if (beyond_party_apart() && !global.NovaNetDirect) return;
     var bot = global.NovaBot, verbs = ["inventory", "map", "menu_access", "hud"];
     if (array_length(bot.fresh) == 0) return;
     var players = variable_struct_get(__input_global(), "__players"), states = variable_struct_get(players[0], "__verb_state_dict");
@@ -228,6 +246,7 @@ function NovaBot_Do(bot, task) {
         case "say": return true;
         case "answers": bot.answers = task[1]; return true;
         case "end": game_end(); return true;
+        case "party": return NovaBot_Party(bot);
         case "plan":  // of the kind to which this floor belongs
             var user = global.Users[global.UserIndex], kind = global.Level.Class;
             if (user.DungeonSeqIndex[kind] >= array_length(user.DungeonSeq[kind])) user.DungeonSeqIndex[kind] = 0;
@@ -288,6 +307,7 @@ function NovaBot_Do(bot, task) {
                 bot.tries = 0;
             }
             return bot.age > NovaBot_Number(task, 2, 1000);
+        case "stick": case "gaze": case "duel": case "lock": case "hits": return NovaPilot_Do(bot, task);
         case "chest": return NovaBot_Chest(bot);
         case "take": return NovaBot_Take(bot, asset_get_index(task[1]));
         case "beside": return NovaBot_Beside(bot, asset_get_index(task[1]), task[2]);
@@ -296,6 +316,7 @@ function NovaBot_Do(bot, task) {
         case "opens": return NovaBot_Opens(bot, array_length(task) > 1);
         case "keys": return NovaBot_Keys(bot);
         case "eat": return NovaBot_Eat(bot);
+        case "raise": return NovaBot_Raises(bot);
         case "places":  // everything in the room, from where he can do something with it, and whether he gets there
             bot.map ??= NovaBot_NewMap();
             var spots_here = NovaBot_Spots();
@@ -694,6 +715,10 @@ function NovaBot_Door(bot, where) {
         bot.phase = 3;
         bot.waits = 0;
     }
+    if (bot.phase == 1 && NovaParty_IsOn() && oLink.NovaWaits == door) {  // he is on the stairs already, and goes no further before his friend is there
+        bot.phase = 2;
+        bot.waits = 0;
+    }
     if (bot.phase == 1) {
         var place = door.Status == DoorStatus.Curtain ? NovaBot_DoorFront(door) : NovaBot_DoorPlace(door);
         var there = NovaBot_Walk(bot, place[0], place[1], 1);
@@ -714,6 +739,10 @@ function NovaBot_Door(bot, where) {
             bot.keys = [];
             if (bot.waits mod 30 < 3) NovaBot_Press("B");
         }
+        if (NovaParty_IsOn() && oLink.NovaWaits != noone) {  // on the stairs, until his friend is there as well
+            bot.waits = 0;
+            bot.begins = bot.age;
+        }
         if (++bot.waits > 200) {
             NovaBot_Say("the door " + where + " stays closed, " + NovaBot_Where());
             return true;
@@ -725,15 +754,15 @@ function NovaBot_Door(bot, where) {
     return bot.waits > 4;
 }
 
-// The nearest of those whom the sword can hurt
+// The nearest of those whom the sword can hurt. Two friends rather take one each
 function NovaBot_Foe() {
-    var found = noone, least = 1000000;
+    var found = noone, least = 1000000, taken = NovaBot_FriendsFoe();
     with (oEnemy) {
         if (!NovaBot_IsFoe(id) || Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
         if (FloorLevel != oLink.FloorLevel && FloorLevel != UPPERLOWER) continue;
         if (variable_struct_exists(global.NovaBot.bad, string(real(id)))) continue;
         // He stays with the one whom he has begun with, unless another one is much nearer. Between two frozen ones he once went to and fro for ever
-        var away = point_distance(x, y, oLink.x, oLink.y) - (id == global.NovaBot.target ? 24 : 0);
+        var away = point_distance(x, y, oLink.x, oLink.y) + (id == taken ? 80 : 0) - (id == global.NovaBot.target ? 24 : 0);
         if (away < least) {
             least = away;
             found = id;
@@ -864,18 +893,20 @@ function NovaBot_Fight(bot) {
     if (bot.age - bot.since > (foe.object_index == oEnemy_Soldier_Mace ? 2400 : 900)) {
         NovaBot_Say("leaves " + object_get_name(foe.object_index));
         NovaBot_TellFight(bot);
+        if (NovaBot_LuresOut(bot, foe)) return false;
         bot.bad[$ string(real(foe))] = true;
         bot.bold[$ string(real(foe))] = true;
         return false;
     }
-    if (NovaBot_Shields(bot) || NovaBot_Strikes(bot)) return false;
+    if (NovaBot_Shields(bot) || (bot.lure == undefined && NovaBot_Strikes(bot))) return false;
     NovaBot_Region(bot);
+    if (NovaBot_Lures(bot, foe)) return false;
     var left = global.CurrentRoomX, top = global.CurrentRoomY, at = NovaBot_Posture(foe), dx = at[0] - oLink.x, dy = at[1] - oLink.y, far = abs(dx) + abs(dy);
     if (bot.frame mod 64 == 0) {  // what he tells when it comes to nothing
         var ball = foe.object_index == oEnemy_Soldier_Mace ? foe.WeaponInst : noone;
         if (array_length(bot.diary) > 11) array_delete(bot.diary, 0, 1);
         array_push(bot.diary, string(bot.frame) + " wants " + string(at[0] - left) + "," + string(at[1] - top) + " way " + string(at[2]) + " is " + string(oLink.x - left) + "," + string(oLink.y - top) + " with " + object_get_name(foe.object_index) + " " + string(foe.x - left) + "," + string(foe.y - top)
-            + " state " + string(foe.State) + " energy " + string(foe.Energy) + " box " + string(foe.bbox_left - left) + ".." + string(foe.bbox_right - left) + "," + string(foe.bbox_top - top) + ".." + string(foe.bbox_bottom - top)
+            + " state " + string(foe.State) + " energy " + string(foe.Energy) + ", " + bot.why + ", box " + string(foe.bbox_left - left) + ".." + string(foe.bbox_right - left) + "," + string(foe.bbox_top - top) + ".." + string(foe.bbox_bottom - top)
             + (ball == noone ? "" : " ball " + string(ball.SpinDist) + (ball.SpinExtend ? " out" : "") + (ball.SpinContract ? " back" : "") + " alarms " + string(foe.alarm[2]) + "," + string(foe.alarm[3])));
     }
     if (far < 6) {  // here he waits for him, and looks at him
@@ -1037,8 +1068,9 @@ function NovaBot_Take(bot, object) {
     }
     if (!instance_exists(bot.target)) return NovaBot_IsFreeToWalk();
     var there = NovaBot_Walk(bot, bot.target.x - global.CurrentRoomX, bot.target.y - global.CurrentRoomY, 1);
-    if (there != 0 || bot.heldup > 240) {
-        if (++bot.waits > 20 || bot.heldup > 240) {
+    var gives_up = bot.heldup > 240 || bot.age - bot.begins > 1200;  // it lies behind spikes, and he steps onto them and off again
+    if (there != 0 || gives_up) {
+        if (++bot.waits > 20 || gives_up) {
             NovaBot_Say("does not get " + object_get_name(bot.target.object_index) + ", " + NovaBot_Where());
             bot.bad[$ string(real(bot.target))] = true;
             return true;

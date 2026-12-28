@@ -1,4 +1,5 @@
 if(oCamera.RoomTransition != NONE) exit;
+if(NovaParty_IsOn() && global.CurrentRoomIndex != RoomIndex) exit; //somebody in another room doesn't see who is left in this one
 
 ds_list_clear(EnemyList);
 var EnemiesInRoom = collision_rectangle_list(x, y, X2, Y2, oEnemy, false, true, EnemyList, false);
@@ -26,6 +27,7 @@ if(NoMoreEnemies && EnemyDestroysInRoom == noone && IceShardsInRoom == noone && 
 			Open = true;
 		}
 	}
+	NovaPartyDoors_Open(RoomIndex);
 
 	instance_destroy(id);
 }

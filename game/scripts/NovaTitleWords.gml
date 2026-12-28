@@ -1,6 +1,6 @@
 // The one line of words on the title: what to press, for whatever the player has in the hand. It is the quietest thing of the picture. It comes when the
 // name has stood there for a second, breathes with the music, and lights up once when somebody has pressed something. In the main menu it goes out.
-// Where the name waits for the place, at the very first start, it says that something is loading if that takes longer than a second.
+// Where the name waits for the place, at the very first start, it says that something is loading if that takes longer than a second, and how far that is.
 //
 // The letters are those of the logo, as small capitals, on the axis of the logo below the hero: name, wall, hero and words read as one line. On an upright
 // phone 22 of them are as wide as the name. A longer line gets smaller letters there.
@@ -10,8 +10,8 @@
 enum NovaTitleSays { Loading, Touch, Button, Key }
 
 #macro NovaTitleWords_Comes 60      // steps from the first that is seen of them until they are there
-// The brightest moment of a breath lies on the first beat of two bars of the main theme
-#macro NovaTitleWords_Beat 864.8
+// The brightest moment of a breath lies on the first beat of two bars of the main theme, so long after that has begun
+#macro NovaTitleWords_Beat 299.8
 #macro NovaTitleWords_Breath 212.56
 #macro NovaTitleWords_Change 10     // steps in which one line goes, and then the other one comes
 #macro NovaTitleWords_Gone 20       // steps after the answer
@@ -26,11 +26,11 @@ function NovaTitleWords_Wanted() {
 
 function NovaTitleWords_Text(says) {
     switch (says) {
-        case NovaTitleSays.Loading: return "loading";
-        case NovaTitleSays.Touch: return "touch to begin";
-        case NovaTitleSays.Button: return "press any button";
+        case NovaTitleSays.Loading: return Say("menus.title.loading");
+        case NovaTitleSays.Touch: return Say("menus.title.touch");
+        case NovaTitleSays.Button: return Say("menus.title.button");
     }
-    return "press any key";
+    return Say("menus.title.key");
 }
 
 function NovaTitleWords_Begin() { global.NovaTitleWords = {says: NovaTitleWords_Wanted(), part: 1, lit: 0, gone: 0}; }
@@ -42,7 +42,7 @@ function NovaTitleWords_Step() {
 }
 
 function NovaTitleWords_Strength(time) {
-    var breath = 0.5 + 0.5 * cos((time - NovaTitleWords_Beat) * 2 * pi / NovaTitleWords_Breath);
+    var breath = 0.5 + 0.5 * cos((time - global.NovaTitle_Course.theme - NovaTitleWords_Beat) * 2 * pi / NovaTitleWords_Breath);
     var from = global.NovaTitle_Course.words;
     return NovaTitle_Smooth(from, from + NovaTitleWords_Comes, time) * lerp(0.4, 0.8, breath) * global.NovaTitleWords.part;
 }
@@ -55,7 +55,20 @@ function NovaTitleWords_Answer(time) {
 
 function NovaTitleWords_Draw(time, waits) {
     var words = global.NovaTitleWords;
-    NovaTitleWords_DrawLine(words.says == NovaTitleSays.Loading ? 0.5 * NovaTitle_Smooth(60, 120, waits) * words.part : NovaTitleWords_Strength(time), 0);
+    if (words.says != NovaTitleSays.Loading) {
+        NovaTitleWords_DrawLine(NovaTitleWords_Strength(time), 0);
+        return;
+    }
+    var says = NovaTitle_Smooth(60, 120, waits) * words.part;
+    NovaTitleWords_DrawLine(0.5 * says, 0);
+    if (says <= 0) return;
+    // Over the word stands how far it is
+    var seen = global.NovaScreen;
+    NovaUI_BeginMenu();
+    gpu_set_colorwriteenable(true, true, true, false);
+    NovaLoading_DrawLight((seen.left + seen.right) / 2, lerp(seen.top, seen.bottom, 0.94) - 2.4 * NovaTitleWords_High(), 0.8 * says, says);
+    gpu_set_colorwriteenable(true, true, true, true);
+    NovaUI_End();
 }
 
 function NovaTitleWords_DrawAnswer() {

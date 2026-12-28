@@ -56,6 +56,16 @@ int main() {
         check(close, "in small steps");
     }
 
+    // The straight way runs along a row there.
+    Ground beside = dry;
+    beside.fill(36, 12, 4, kPuddle);
+    const std::vector<Rill> across = beside.rills();
+    double aside = 0;
+    for (const Rill& rill : across) {
+        for (const RillPlace& place : rill) aside = std::max(aside, std::fabs(place.y - rill.front().y));
+    }
+    check(across.size() == 1 && aside > 0.5 && aside < 2.5, "it winds");
+
     // A valley beside the straight way
     Ground valley = two;
     for (int row = 12; row <= 28; row++) valley.fill(34 - std::fabs(row - 20) * 1.1, row, 1.5, 0.56f);

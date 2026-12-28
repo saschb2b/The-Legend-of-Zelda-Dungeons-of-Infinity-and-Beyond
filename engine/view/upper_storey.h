@@ -11,24 +11,32 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/lamps.h"
+#include "view/model_pieces.h"
+#include "view/vector.h"
 #include "view/wall_frame.h"
 #include "view/walls.h"
 
 namespace beyond {
 
 struct Hall;
+struct RoomTiles;
 
 struct UpperStorey {
     static constexpr double kBehind = 3;   // the crown of the wall below
-    static constexpr double kNarrowest = 16;  // Nothing rises on a pier that has no room for more than that.
+    static constexpr double kNarrowest = 20;  // Nothing rises on a pier that has no room for more than that: it would be a dark post before the wall behind it.
     static constexpr double kHigh = 280;   // over the floor: further up no window of the program ever looks
     static constexpr double kFades = 26;   // so far behind the low wall in the south the walls at the sides are lost in the dark,
     static constexpr double kGoesOn = 136;  // which goes on so much further: a wide window shows their feet there
+    static constexpr double kBegins = 48;   // So much of a foot beside solid stone (StoreyMason::foot) is its beginning,
+    static bool is_long(double foot) { return foot > kBegins + 64; }  // if the wall south of that stone hides nothing of it. None of them hides more than the 64.
 
     // A straight piece of it
     struct Run {
@@ -37,11 +45,22 @@ struct UpperStorey {
         double from = 0, to = 0;                   // along it, to the east or to the south
         double begins = 0, ends = 0;               // 1 in a corner where another one meets it, -1 around one, and 0 where it just ends
     };
+    // Where it stands if a floor does not build on all runs as they are (Hall::stands): its own ones, in the order in which they are drawn, and to which of them each part of
+    // what rises belongs as a whole, and each of what stands before whatever goes by. The faces of a part that is not named belong to the run that they are nearest to.
+    struct Stand {
+        std::vector<Run> runs;
+        std::vector<size_t> of_part, of_before;
+    };
     // What is at a wall below, the less important ones first
     struct Mark {
         WallFrame::Side side = WallFrame::kNorth;
         double at = 0, across = 0;  // along the wall, and where that is
-        enum What : uint8_t { kNothing, kPillar, kLamp, kOpening, kWindow } what = kNothing;  // an opening is a door or a window of that wall, and a window a tall one
+        // An opening is a door or a window of that wall, and a window a tall one. Roots hang down like a curtain, and one can cut them. What is kept is something else
+        // that hangs there. Behind a crack there may be a way for whoever has bombs, and it counts the same once a bomb has opened it: so whatever rises over a wall
+        // stands where it stands with or without them, tells nobody of them, and stays there when one goes off. For the bays all of these are bare wall.
+        enum What : uint8_t { kNothing, kCrack, kKept, kRoots, kPillar, kLamp, kOpening, kCurtain, kWindow, kFall, kStained, kStall } what = kNothing;
+        double wide = 0;            // of a fall, which comes over the crown of the wall
+        int gate = 0;  // width of a gate above which the course begins on its cornice
     };
     // From one column to the next
     struct Bay {
@@ -54,24 +73,58 @@ struct UpperStorey {
         double window = 38;              // one with a tall window
         double niche = 8, pane = 12;     // half as wide as what is open in one of them, and as such a window,
         double pier = 4.5;               // and as what stands on a pilaster
-        bool over_lamps = false;         // whether one has every lamp of the wall below in its middle, too
+        bool over_lamps = false;         // whether one has every lamp of the wall below in its middle, too,
+        bool over_curtains = false;      // and everything that hangs there until a sword cuts it
+    };
+
+    // Through which light falls, for whoever lays that on the floor
+    struct Opening {
+        WallFrame::Side side = WallFrame::kNorth;
+        double at = 0, across = 0;            // its middle along the wall, and the face of that
+        double foot = 0, high = 0, half = 0;  // where it begins in the room's own height, how high it is from there, and half as wide
+        bool outside = false;                 // The day or a storm is behind it. Otherwise only what goes by there (StoreyMoment)
     };
 
     std::vector<Corner> corners;  // four for each quad, as those of bodies (solids.h). One part comes after the other, and each ends before this quad:
     int mass = 0;                 // what lies around the room, below all walls,
     int walls = 0;                // of what rises that which stands behind whatever goes by up there,
     int rear = 0;                 // of what lies around the room that right behind the low walls in the south, whose stones have feet that reach out below their edge,
-    int quads = 0;                // what stands before that and all the rest,
-    int moving = 0;               // and what goes by, around the place of its light (StoreyMoment).
+    int frame = 0;                // what stands before that and all the rest,
+    int quads = 0;                // the great columns in the corners of the south, which stand before the room itself,
+    int moving = 0;               // what goes by, around the place of its light (StoreyMoment),
+    int over = 0;                 // and what lies over the ways out at its sides (Hall::bury).
     int mesh = 0;                 // the number in Graphics, once they are there
+    bool is_wet = false;          // Water runs down in it. Only the shader of the lighter qualities wants to know that (storey_shaders.h)
+    std::vector<Corner> water;    // what falls between what is behind and what is before (storm_drain.h),
+    int drops = 0, falls = 0;     // so many quads, and their mesh
     std::vector<Run> runs;        // where it stands,
-    double crown = 0;             // and how high the crown of the walls below is. Both are for what goes along it
+    double crown = 0;             // how high the crown of the walls below is,
+    std::vector<Mark> marks;      // what is at them,
+    int kind = 0;                 // and of which kind they are. All of that is for what goes along it
+    struct Seam {
+        double x, y;  // on the crown of the wall in the north
+    };
+    std::vector<Seam> seams;  // where a beat reaches down onto the stone
+    std::vector<Lamp> lights;     // that nothing but it takes (Hall::lights),
+    std::vector<Opening> openings;  // and where light falls through it (Hall::opens)
     // Quads that belong to one run, in this order. What lies around the room belongs to none, but the foot of a wall at the side comes with it.
     struct Part {
         int first, last;
         size_t run;
     };
-    std::vector<Part> parts;
+    std::vector<Part> parts, pours;  // and those of the water
+    ModelPieces pieces;              // all that stands
+    // All shades of that, and all light that lies on something, where things stand free up there (Hall::stands_free), for an eye that goes around him
+    struct Range {
+        int first, last;
+    };
+    std::vector<Range> soft;
+    // One of these columns. The light in the air behind it is not seen through it (Lens).
+    struct Pillar {
+        double left = 0, right = 0, y = 0, low = 0, high = 0;
+        size_t run = 0;
+    };
+    std::vector<Pillar> pillars;
 
     // A wall at a side is only seen by an eye that is on its side of the room. From behind it would hide the room, or that which one comes from. On the way to
     // another hall the eye goes over it. Close to it the pier at its southern end hides all of the wall but the frames of its doors, so it is gone before that.
@@ -82,7 +135,29 @@ struct UpperStorey {
     // Calls `draw(first, last)` for all quads from one to another that an eye over this column of the room sees.
     template <typename Draw>
     void each_seen(int from, int to, double eye, bool passes, Draw&& draw) const {
-        for (const Part& part : parts) {
+        each_of(parts, from, to, eye, passes, draw);
+    }
+    // The same for those that lie on something as a shade or a light does (`soft`), or for all others. Where nobody has told them apart all are others.
+    template <typename Draw>
+    void each_lying(int from, int to, bool lies, Draw&& draw) const {
+        for (const Range& there : soft) {
+            const int first = std::max(there.first, from), last = std::min(there.last, to);
+            if (first >= last) continue;
+            if (lies) draw(first, last);
+            else if (from < first) draw(from, first);
+            from = last;
+        }
+        if (!lies && from < to) draw(from, to);
+    }
+    template <typename Draw>
+    void each_pour(double eye, bool passes, Draw&& draw) const {
+        each_of(pours, 0, drops, eye, passes, draw);
+    }
+
+private:
+    template <typename Draw>
+    void each_of(const std::vector<Part>& all, int from, int to, double eye, bool passes, Draw&& draw) const {
+        for (const Part& part : all) {
             if (part.last <= from || is_seen(runs[part.run].side, runs[part.run].at, eye, passes)) continue;
             if (part.first >= to) break;
             if (part.first > from) draw(from, part.first);
@@ -98,11 +173,28 @@ struct StoreySite {
     std::vector<UpperStorey::Run> runs;    // where it stands, those at the sides last
     std::vector<UpperStorey::Mark> marks;
     int kind = 0;                          // of the wall (Relief::wall_kind), for its stones (wall_paint)
+    uint8_t ground = 0;                    // what most of its floor is of (GroundStyle::Kind). 0: nothing that this knows
     bool fine = true;                      // false for the lighter qualities: the same shapes from fewer faces
     bool is_dark = false;                  // The game keeps the room dark, so only his lamp shows what rises: no light from outside, and nothing that shines by itself
+    int room = -1;                         // its number on its floor, for what only one has (house_rooms.h)
+    std::vector<Vector> hearths;           // the fires that burn in a hearth at a wall. Their smoke wants a way out
     uint32_t dice = 0;                     // for whatever shall not be the same in every room. They always fall alike for one, and are never those of the game
+    std::vector<UpperStorey::Mark> cracks;  // that the game has drawn on the walls below, for whatever must not point at one. Of what it hides nobody is told here
+    mutable std::shared_ptr<void> notes;   // what a floor works out in the first parts of what rises (Hall::raise) for the later ones. Its part 0 begins them anew
+    Rectangle lava;                        // around all of the room's, far below. Empty for none
+    std::vector<UpperStorey::Mark> taken;  // every tile of the walls below that is not bare or has a secret, of which nobody shall be told, or before which something stands
+    std::shared_ptr<const StoreySite> above;  // Of a room that is seen from all around: the same for its walls as the game's own view has them. Not for those of that itself
 
     StoreySite(const Walls& given, std::vector<UpperStorey::Mark> what, int wall_kind);
+    // Doors, also those that nobody has found yet, cracks, what is drawn or hangs on these walls, and what stands at their foot: pots, fires, chests, switches, furniture
+    void find_taken(const RoomTiles& tiles);
+    double foot_of(const UpperStorey::Run& run) const;  // where the floor ends before the wall below it
+    const UpperStorey::Run* find_same(const StoreySite& other, const UpperStorey::Run& run) const;  // the one of these over the same edge of the floor as one of the other's, or nullptr
+    // Whether there is nothing of that between two places below one of them. Where there is, no water runs down and no day comes in over it.
+    bool is_bare(const UpperStorey::Run& run, double from, double to) const;
+    // So many of the places along a run by lot, one in each equal part of it and none closer to the one before than `apart`. Whoever chooses them with a reason tells of
+    // what nobody sees: if water always came in at the middle, one would know what it means that it does not.
+    std::vector<double> draw_lots(const UpperStorey::Run& run, const std::vector<double>& places, int count, double apart) const;
 };
 
 // Where it can stand.
@@ -110,6 +202,21 @@ std::vector<UpperStorey::Run> find_upper_runs(const Walls& walls);
 // What lies between the columns along one of them, and none of these closer to its ends than a corner wants. A wall at a side that has nothing of its own has
 // what is opposite.
 std::vector<UpperStorey::Bay> lay_bays(const UpperStorey::Run& run, const std::vector<UpperStorey::Mark>& marks, const UpperStorey::Rhythm& rhythm);
+// The same for bays that fill all of a wall but `corner` at both ends: all are about as wide as `rhythm` has them, and where one as narrow as `narrow` has room beside a corner
+// there is one more. None reaches into a corner, so beside one it may be narrower than all others, and a short wall has only one.
+std::vector<UpperStorey::Bay> fill_with_bays(const UpperStorey::Run& run, const std::vector<UpperStorey::Mark>& marks, UpperStorey::Rhythm rhythm, double corner, double narrow);
+
+// The bays of such a wall, as `lay(site, run)` has them. For an eye that goes around him the walls end elsewhere, and so others would come of that. What lets light or water in has one
+// place in both views: these are the ones of the game's own, as far as this wall goes.
+template <typename Lay>
+auto lay_as_above(const StoreySite& site, const UpperStorey::Run& run, double corner, Lay&& lay) {
+    const UpperStorey::Run* const own = site.above ? site.above->find_same(site, run) : nullptr;
+    auto bays = own ? lay(*site.above, *own) : lay(site, run);
+    if (!own) return bays;
+    for (UpperStorey::Bay& bay : bays) bay.from = std::max(bay.from, run.from + corner), bay.to = std::min(bay.to, run.to - corner);
+    bays.erase(std::remove_if(bays.begin(), bays.end(), [](const UpperStorey::Bay& bay) { return bay.to - bay.from < 1; }), bays.end());
+    return bays;
+}
 
 // Builds one while the game goes on.
 class StoreyBuilder {
@@ -120,17 +227,20 @@ public:
     UpperStorey take() { return std::move(storey_); }
 
 private:
-    enum Stage { kMass, kWalls, kOrder, kRest, kDone };
+    enum Stage { kMass, kWalls, kEdges, kBefore, kFrame, kLooks, kBody, kPours, kDone };
     int count() const { return static_cast<int>(storey_.corners.size() / 4); }
+    void plan();
     void add(void (*build)(const StoreySite& site, std::vector<Corner>& to));  // as Hall::Build
     void lose_in_the_dark(size_t from);
 
     const StoreySite site_;
     const Hall& hall_;
     UpperStorey storey_;
+    std::vector<Corner> seam_;               // of what lies around the room: what comes after the walls
+    std::vector<size_t> of_part_, of_before_, of_face_;  // the run to which each belongs, of what is built one part after the other
     Stage stage_ = kMass;
-    int part_ = 0;   // of what rises,
-    int rises_ = 0;  // and the first face of that
+    int part_ = 0;   // of what is built one part after the other,
+    int first_ = 0;  // and the first face of all these
 };
 UpperStorey build_upper_storey(const StoreySite& site, const Hall& hall);  // all at once
 

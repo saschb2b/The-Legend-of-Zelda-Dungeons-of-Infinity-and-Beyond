@@ -1,4 +1,4 @@
-// The front of a cell in the prison as a body: bars of iron on a sill of stone, below a beam that goes from wall to wall.
+// The front of a cell in the prison as a body: bars of iron on a sill of stone, below the wall itself, which goes on over them.
 //
 // Plain data in and out, so it can be tested by itself.
 #pragma once
@@ -12,6 +12,7 @@ struct Jail {
     bool is_open = false;  // two tiles in its middle are a way through
     static constexpr int kRows = 5, kAside = 3;  // of tiles, and how many of them lie over each wall
     static constexpr double kStones = 7.4;       // nothing of its sill is that high
+    static constexpr double kOver = 27.8;        // and so high is the lower side of the wall over its bars
 
     int half() const { return tiles / 2; }  // where the way is
 };

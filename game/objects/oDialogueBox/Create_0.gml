@@ -3,7 +3,8 @@ if(!variable_instance_exists(id, "CenterText")) CenterText = false;
 
 //For the drawing over the HD-2D picture (NovaMessage.gml)
 NovaSpeaker = noone;
-NovaTitle = false; //the first line stands above the rest
+NovaTitle = 0; //so many of the first lines stand above the rest
+NovaMarked = ""; //its text, with marks for what stands out in it (NovaWords.gml)
 NovaOffers = false; //something costs rupees, so one sees how many Link has
 
 IsMenu = false; //true: goods, a machine or a page about an item. Back closes it at once with exit code 0. What else the buttons do says NovaAnswer.gml

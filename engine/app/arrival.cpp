@@ -25,7 +25,8 @@ std::string today() {
 
 }  // namespace
 
-Arrival::Arrival(Request request) : request_(std::move(request)), start_({request_.folder, request_.fingers}), since_(Clock::now()) {}
+Arrival::Arrival(const Texts& texts, Request request)
+    : request_(std::move(request)), start_(texts, {request_.folder, request_.fingers}), since_(Clock::now()) {}
 
 Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 

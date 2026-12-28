@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 
 namespace beyond {
 
@@ -52,7 +53,15 @@ void main() {
         return false;
     }
     own_matrix_ = gl_.GetUniformLocation(own_program_, "transform");
-    gl_.GetIntegerv(gl::kMaxTextureSize, &largest_texture_);
+    int largest = 0;
+    gl_.GetIntegerv(gl::kMaxTextureSize, &largest);
+    if (largest < 1) {
+        gl_.DeleteProgram(own_program_);
+        own_program_ = 0;
+        error = "OpenGL did not give a texture size";
+        return false;
+    }
+    largest_texture_ = largest;
     int for_corners = 0, for_all = 0;
     gl_.GetIntegerv(gl::kMaxCornerTextures, &for_corners);
     gl_.GetIntegerv(gl::kMaxTextures, &for_all);
@@ -71,9 +80,14 @@ void main() {
     for (int quad = 0; quad < kMostQuads; quad++) {
         for (const int corner : {0, 1, 2, 3, 2, 0}) corners.push_back(static_cast<uint16_t>(4 * quad + corner));
     }
-    gl_.GenBuffers(1, &indices_);
-    gl_.BindBuffer(gl::kIndexBuffer, indices_);
-    gl_.BufferData(gl::kIndexBuffer, static_cast<ptrdiff_t>(corners.size() * sizeof corners[0]), corners.data(), gl::kStaticDraw);
+    const auto keep = [&](uint32_t& buffer) {
+        gl_.GenBuffers(1, &buffer);
+        gl_.BindBuffer(gl::kIndexBuffer, buffer);
+        gl_.BufferData(gl::kIndexBuffer, static_cast<ptrdiff_t>(corners.size() * sizeof corners[0]), corners.data(), gl::kStaticDraw);
+    };
+    keep(indices_);
+    for (size_t second = 3; second < corners.size(); second += 6) std::swap(corners[second], corners[second + 1]);
+    keep(turning_);
     gl_.GenBuffers(kBuffers, buffers_);
     return true;
 }
@@ -109,9 +123,14 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
     later_.clear();
     left_out_.clear();
     aside_ = {};
+    held_.clear();
+    holds_back_ = false;
     submit();
 
-    if (!open(find, error)) return false;
+    if (!open(find, error)) {
+        for (const size_t slot : surfaces) textures_[slot].framebuffer = 1;  // any number: the next context has to know that these are surfaces
+        return false;
+    }
     told_lost_ = false;
     for (const size_t slot : surfaces) {
         Texture& texture = textures_[slot];
@@ -150,6 +169,9 @@ void Graphics::stop() {
     for (const Removed& one : later_) {
         if (one.buffer) gl_.DeleteBuffers(1, &one.buffer);
     }
+    for (const Held& part : held_) {
+        if (part.buffer) gl_.DeleteBuffers(1, &part.buffer);
+    }
     for (const Shader& shader : shaders_) {
         if (shader.program) gl_.DeleteProgram(shader.program);
         for (const uint32_t half : shader.halves) {
@@ -158,6 +180,7 @@ void Graphics::stop() {
     }
     gl_.DeleteBuffers(kBuffers, buffers_);
     gl_.DeleteBuffers(1, &indices_);
+    gl_.DeleteBuffers(1, &turning_);
     gl_.DeleteProgram(own_program_);
     *this = {};
 }
@@ -305,6 +328,13 @@ void Graphics::set_colour_writes(bool red, bool green, bool blue, bool alpha) {
     state_.writes = (red ? 1u : 0u) | (green ? 2u : 0u) | (blue ? 4u : 0u) | (alpha ? 8u : 0u);
     changed_ = true;
 }
+
+void Graphics::set_depth(uint32_t how) {
+    state_.depth = how;
+    changed_ = true;
+}
+
+void Graphics::clear_depth() { note(Command::kClearDepth, state_.textures[0]); }
 
 void Graphics::set_filter(bool on) {
     filter_ = on;

@@ -22,30 +22,37 @@ git worktree add .build/look/water -b look-water look
 
 ## A brief has
 
-What the owner wants, in their words. What is known to be weak, the worst first, with the commands that show it. What was refused. Which files are its own and who works beside it. Its share of the cost. What finished means. And how it ends: a report below 60 lines with what is better, what was decided, what ran with which result, where it is weakest and what the owner has to decide, and pictures in `build/show/`.
+What the owner wants, in their words. What is weak, the worst first, with the commands that show it. What was refused. Which files are its own and who works beside it. Its share of the cost. What finished means. And the report: below 60 lines, what is better, what ran with which result, where it is weakest, what the owner has to decide, and pictures in `build/show/`.
 
 ## A part, after every finished step
 
 ```sh
 git add FILES && git commit -m "What is better now"
-git merge look                                    # both intentions live on. If in doubt look at the pictures
+python3 tools/beyond.py fresh merge               # both intentions live on
 python3 tools/beyond.py check --base look
 git push . HEAD:look                              # refused if somebody was faster: merge again
 ```
 
-Several times a day: small merges hurt nobody. The common branch always builds, passes and looks right. Never rebase or force. Nothing goes to GitHub.
+The common branch always builds, passes and looks right. Never rebase or force. Nothing goes to GitHub.
+
+## Always on the newest state
+
+- **What others have finished is here within the hour:** commit often, `fresh merge` before each build. Only a proof stands still, while two states are compared.
+- **Whatever one sees is made on it,** "before" too, with the line of `python3 tools/beyond.py fresh stamp` below.
+- **Has somebody remade it already?** `git log --oneline look -- FILE` before you begin.
+- **One line with the commit** as soon as something is right.
 
 ## Review
 
-- A report is not a proof. Open the pictures at full size, and make your own, also at places that it does not name: another floor, 640x480, quality 1, a film.
+- A report is no proof. Open the pictures at full size, and make your own at places that it does not name: another floor, 640x480, quality 1, a film.
 - Read the diff for files that are not its own, and for anything that changes the game.
-- Remarks name the place, the step and what disturbs, the worst first. Say which commit you have accepted.
+- Remarks name the place and what disturbs, the worst first. Say which commit you have accepted.
 
 ## The next pull request
 
-1. **The common branch has to know `main`.** In a checkout of it: `git fetch origin && python3 tools/beyond.py check diff --base origin/main`. If `main` has gone on, merge it. If the last portion went out as new commits, nearly everything is in conflict: carry over the files that `check` calls new, and once it calls none new, `git merge -s ours origin/main` is exact.
+1. **The common branch has to know `main`.** In a checkout of it: `git fetch origin && python3 tools/beyond.py check diff --base origin/main`. If `main` has gone on, merge it. If the last portion went there as new commits, carry over what `check` calls new, then `git merge -s ours origin/main` is exact.
 2. `git log --no-merges --format='%h %s' origin/main..look` says what is there. Group it by what a player notices.
-3. `world --base origin/main` lays every changed room beside itself, and all areas on one sheet. `tell` with the same base names what one sees worse. Look at each room yourself and film what moves: no number finds all. Nothing may be worse than on `main` or stand out from its area. What does goes back to its part, or you mend it or take it out: one commit each, in the common branch.
-4. A portion is the common branch as it is at a good moment: `git worktree add .build/ship -b NAME look`. There `check --base origin/main` has to be right.
-5. Then the skill `pr-description`. Say what is open and who has accepted what.
+3. `world --base origin/main` lays every changed room beside itself, `tell` with the same base names what one sees worse. Look at each room yourself and film what moves. What is worse than on `main` goes back to its part, or you mend it.
+4. A portion is the common branch at a good moment: `git worktree add .build/ship -b NAME look`. There `check --base origin/main` has to be right.
+5. Then the skill `pr-description`, or `release` if players get it. Say what is open and who has accepted what.
 6. After the merge do the first step again at once, and tell the parts.

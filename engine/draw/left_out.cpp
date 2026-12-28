@@ -17,6 +17,7 @@ namespace beyond {
 const uint32_t Graphics::kEchoes = 4;
 
 void Graphics::begin_picture(Seen seen) {
+    send_held();
     watches_ = true;
     audience_ = seen;
     picture_++;
@@ -33,12 +34,15 @@ void Graphics::begin_picture(Seen seen) {
     std::move(old, left_out_.end(), std::back_inserter(spare_left_out_));
     left_out_.erase(old, left_out_.end());
     // What was removed in a picture could still be needed by that one and by the one before.
-    const auto gone = std::stable_partition(later_.begin(), later_.end(), [&](const Removed& one) { return one.picture + 2 > picture_; });
-    for (auto one = gone; one != later_.end(); ++one) {
+    delete_removed(std::stable_partition(later_.begin(), later_.end(), [&](const Removed& one) { return one.picture + 2 > picture_; }));
+}
+
+void Graphics::delete_removed(std::vector<Removed>::iterator from) {
+    for (auto one = from; one != later_.end(); ++one) {
         if (one->buffer) delete_buffer(one->buffer);
         else delete_texture(one->slot);
     }
-    later_.erase(gone, later_.end());
+    later_.erase(from, later_.end());
 }
 
 void Graphics::set_fleeting(int surface, bool covers) {
@@ -66,14 +70,21 @@ bool Graphics::is_cleared(const Command& command) const {
     return part.width == 0 || (part.x <= 0 && part.y <= 0 && part.x + part.width >= width && part.y + part.height >= height);
 }
 
+// Whoever draws with the depths of a surface needs that.
+int Graphics::drawn_as(int slot) const {
+    const Texture& texture = textures_[index(slot)];
+    return texture.depths_of ? texture.depths_of : slot;
+}
+
 // Counts them, and finds those that begin a surface anew and those that draw with one of the last picture.
 void Graphics::begin_passes() {
     for (Pass& pass : passes_) {
         pass.serial = ++serial_;
         for (uint32_t i = 0; i < pass.count; i++) {
             const Command& command = commands_[pass.first + i];
-            if (command.kind == Command::kClear) continue;
-            for (const int slot : command.state.textures) {
+            if (command.is_clearing()) continue;
+            for (const int texture : command.state.textures) {
+                const int slot = drawn_as(texture);
                 const Texture& from = textures_[index(slot)];
                 if (from.is_fleeting && from.begun != picture_ && std::find(echoes_.begin(), echoes_.end(), slot) == echoes_.end()) echoes_.push_back(slot);
             }
@@ -91,8 +102,9 @@ void Graphics::ask(Pass& pass, const std::vector<Command>& commands) {
     if (pass.begins_anew) needed_[index(pass.target)] = 0;
     for (uint32_t i = 0; i < pass.count; i++) {
         const Command& command = commands[pass.first + i];
-        if (command.kind == Command::kClear) continue;
-        for (const int slot : command.state.textures) {
+        if (command.is_clearing()) continue;
+        for (const int texture : command.state.textures) {
+            const int slot = drawn_as(texture);
             if (textures_[index(slot)].framebuffer) needed_[index(slot)] = 1;
         }
     }
@@ -119,7 +131,7 @@ void Graphics::choose_passes() {
         if (pass.is_wanted) {
             note_drawn(pass, commands_, began_);
         } else {
-            put_aside(pass);
+            put_aside(pass, aside_);
             Texture& target = textures_[index(pass.target)];
             target.left_out = pass.serial;
             if (!is_new(pass)) continue;
@@ -134,20 +146,22 @@ void Graphics::choose_passes() {
 // it, a run in which nobody looks at anything shows that, too.
 bool Graphics::is_new(const Pass& pass) {
     bool is_one = false;
-    for (uint32_t i = 0; i < pass.count; i++) {
-        const Command& command = commands_[pass.first + i];
-        const State& state = command.state;
-        const Texture& target = textures_[index(state.target)];
-        const uint32_t ways[] = {command.kind, static_cast<uint32_t>(state.shader), state.blending, state.factors[0], state.factors[1], state.factors[2], state.factors[3],
-                                 state.writes, state.target == 0 ? 0u : target.small ? 1u : target.bright ? 2u : 3u};
-        uint64_t kind = 0;
-        for (const uint32_t way : ways) kind = (kind ^ way) * 0x100000001b3;
-        const auto place = std::lower_bound(tried_.begin(), tried_.end(), kind);
-        if (place != tried_.end() && *place == kind) continue;
-        tried_.insert(place, kind);
-        is_one = true;
-    }
+    for (uint32_t i = 0; i < pass.count; i++) is_one = is_new(commands_[pass.first + i]) || is_one;
     return is_one;
+}
+
+// The same for one of them. It is new only once.
+bool Graphics::is_new(const Command& command) {
+    const State& state = command.state;
+    const Texture& target = textures_[index(state.target)];
+    const uint32_t ways[] = {command.kind, static_cast<uint32_t>(state.shader), state.blending, state.factors[0], state.factors[1], state.factors[2], state.factors[3],
+                             state.writes, state.depth, state.target == 0 ? 0u : target.small ? 1u : target.bright ? 2u : 3u};
+    uint64_t kind = 0;
+    for (const uint32_t way : ways) kind = (kind ^ way) * 0x100000001b3;
+    const auto place = std::lower_bound(tried_.begin(), tried_.end(), kind);
+    if (place != tried_.end() && *place == kind) return false;
+    tried_.insert(place, kind);
+    return true;
 }
 
 // It is on its target from now on, with something of so many pictures before it. `began` is the last pass of the picture before.
@@ -156,8 +170,9 @@ void Graphics::note_drawn(Pass& pass, const std::vector<Command>& commands, uint
     uint32_t echoes = pass.begins_anew ? kAll : target.echoes;
     for (uint32_t i = 0; i < pass.count; i++) {
         const Command& command = commands[pass.first + i];
-        if (command.kind == Command::kClear) continue;
-        for (const int slot : command.state.textures) {
+        if (command.is_clearing()) continue;
+        for (const int texture : command.state.textures) {
+            const int slot = drawn_as(texture);
             if (slot == 0) continue;  // none
             const Texture& from = textures_[index(slot)];
             const bool is_echo = from.is_fleeting && from.changed <= began && from.echoes != kAll;
@@ -175,25 +190,36 @@ void Graphics::note_drawn(Pass& pass, const std::vector<Command>& commands, uint
 // --- Those that wait -------------------------------------------------------------------------------------------------
 
 // A block that gets other corners later gets another buffer for them, so the old one is still there (fill).
-void Graphics::put_aside(Pass pass) {
-    const uint32_t first = std::exchange(pass.first, static_cast<uint32_t>(aside_.commands.size()));
-    if (aside_.blocks.empty()) aside_.blocks.emplace_back();  // 0 is none
+void Graphics::put_aside(Pass pass, LeftOut& to) const {
+    const uint32_t first = std::exchange(pass.first, static_cast<uint32_t>(to.commands.size()));
+    if (to.blocks.empty()) to.blocks.emplace_back();  // 0 is none
     for (uint32_t i = 0; i < pass.count; i++) {
         Command command = commands_[first + i];
         if (command.kind == Command::kBlock) {
             const Block& block = blocks_[index(command.block)];
-            if (aside_.blocks.back().buffer != block.buffer) {
-                aside_.blocks.emplace_back();
-                aside_.blocks.back().buffer = block.buffer;
-                aside_.blocks.back().solid = block.solid;
-                aside_.blocks.back().order = block.order;
-                aside_.blocks.back().firsts = block.firsts;
+            if (to.blocks.back().buffer != block.buffer) {
+                to.blocks.emplace_back();
+                to.blocks.back().buffer = block.buffer;
+                to.blocks.back().solid = block.solid;
+                to.blocks.back().order = block.order;
+                to.blocks.back().firsts = block.firsts;
             }
-            command.block = static_cast<int>(aside_.blocks.size() - 1);
+            command.block = static_cast<int>(to.blocks.size() - 1);
         }
-        aside_.commands.push_back(command);
+        to.commands.push_back(command);
     }
-    aside_.passes.push_back(pass);
+    to.passes.push_back(pass);
+}
+
+// Those of another submit in place of the present ones, and back
+void Graphics::exchange_lists(LeftOut& with) {
+    commands_.swap(with.commands);
+    blocks_.swap(with.blocks);
+    vertices_.swap(with.vertices);
+    matrices_.swap(with.matrices);
+    uniform_values_.swap(with.uniform_values);
+    uniform_places_.swap(with.uniform_places);
+    std::swap(used_, with.used);
 }
 
 // Comes when the present lists begin anew. What was put aside takes them along and leaves its own, which are empty.
@@ -245,21 +271,10 @@ void Graphics::draw_left_out(LeftOut& from) {
         passes_.push_back(pass);
     }
     if (!passes_.empty()) {
-        const auto exchange = [&] {
-            commands_.swap(from.commands);
-            blocks_.swap(from.blocks);
-            vertices_.swap(from.vertices);
-            matrices_.swap(from.matrices);
-            uniform_values_.swap(from.uniform_values);
-            uniform_places_.swap(from.uniform_places);
-            std::swap(used_, from.used);
-        };
-        // The number of the submit tells whose lists of uniforms those are that a shader had last.
-        constexpr uint32_t kCaught = 0x80000000;
-        const uint32_t number = std::exchange(submits_, kCaught + ++catches_);
-        exchange();
+        const uint32_t number = begin_older();
+        exchange_lists(from);
         send_passes();
-        exchange();
+        exchange_lists(from);
         submits_ = number;
     }
     passes_.swap(present);

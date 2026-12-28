@@ -1,0 +1,27 @@
+# What a computer shows before the game runs or without it: the installer for Windows, and the list of apps. platforms/build.py puts these texts into the packages.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Below the name of the game in the list of apps of a Linux desktop. No full stop at its end
+msgctxt "setup.about"
+msgid "An action adventure whose dungeons are new every time"
+
+#. The installer waits until the player has closed the game
+msgctxt "setup.still_open"
+msgid "The game is still open. As soon as you have closed it, this goes on."
+
+#. The installer, while it works
+msgctxt "setup.starts"
+msgid "The game starts by itself in a moment."
+
+#. A question when somebody takes the game off the computer. The answers are Yes, No and Cancel
+msgctxt "setup.deletes_saves"
+msgid "Do you also want to delete your saved adventures and the original game that was loaded?"
+
+#. After a Yes. savedata is the name of a folder
+msgctxt "setup.other_things"
+msgid "There are other things in {folder}, so the folder savedata is still there. Please delete it yourself if it belongs to this game."

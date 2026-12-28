@@ -13,6 +13,7 @@ Just open a pull request for one of these:
 - **Something that is broken** works again.
 - **Your device** plays better: a handheld, a phone, a controller, a screen of an odd shape.
 - **Words** in the game, on the website or in these pages are clearer or right.
+- **The game in your language.** All its words are in one file, which you can write without building anything, and half a language is welcome, too. [Translating the game](docs/TRANSLATING.md) leads you through it.
 - **Tests** for something that had none.
 
 ## What needs a word before
@@ -20,11 +21,9 @@ Just open a pull request for one of these:
 Write [an idea](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=idea.yml) first and wait for the answer, so that you do not work for nothing. The owner decides these:
 
 - **How the game plays:** rules, balance, items, enemies, controls.
-- **A new look** of something that is there already. [The direction](docs/DIRECTION.md) says where the looks go and what was refused.
+- **A new look** of something that is there already. [Change a model in Blender](docs/MODELS.md) shows how to try your idea in the game. [The direction](docs/DIRECTION.md) says where the looks go and what was refused.
 - **A new system,** a new page or a large change of the engine.
 - **A new dependency.** SDL2 and one small decoder for sound are the only ones, so that the game runs everywhere.
-
-**The game in your language:** open an issue and say which one. The words of all pages move into one place with the next version. After that a translation is one file, which you write without building anything.
 
 ## What never goes in
 

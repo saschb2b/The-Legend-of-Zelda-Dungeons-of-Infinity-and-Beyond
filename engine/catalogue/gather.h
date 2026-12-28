@@ -2,6 +2,8 @@
 #pragma once
 
 #include <algorithm>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,8 +20,8 @@ namespace beyond {
 using Bodies = std::vector<Body>;
 using Build = std::function<void(bool, Built&)>;
 
-Drawing drawing_of(std::vector<int> tiles, int columns);
-Drawing drawing_of(int left, int top, int columns, int rows);  // of the sheet, in tiles
+GameDrawing drawing_of(std::vector<int> tiles, int columns);
+GameDrawing drawing_of(int left, int top, int columns, int rows);  // of the sheet, in tiles
 std::string at(const char* what, int column, int row);
 
 // What `make(Modeller&)` builds in the space of the upper left corner of its drawing on the floor
@@ -60,7 +62,7 @@ public:
     void put(int plane, int column, int row, int from_column, int from_row, bool mirrored = false);
     void decorate(int column, int row, int from_column, int from_row);  // a front with a door or a window
     void build(bool fine, Built& to, bool snows = false) const;
-    Drawing drawing() const;  // all of its tiles, those over the player last
+    GameDrawing drawing() const;  // all of its tiles, those over the player last
 
 private:
     static constexpr int kEdge = 4;  // tiles around it with nothing on them
@@ -71,8 +73,12 @@ private:
     std::vector<PropCell> cells_;
 };
 
+// What stands on such a piece of land, as the view builds it there. `snows`: once more in winter
+void add_land(Bodies& to, const std::string& key, const std::string& state, const std::shared_ptr<Plot>& land, bool snows = false);
+
 void add_furniture(Bodies& to);  // furniture.cpp: whole pieces, and what stands on them
 void add_things(Bodies& to);     // things.cpp: the game's things
+void add_meals(Bodies& to);      // meals.cpp: what people have laid for themselves
 void add_hangings(Bodies& to);   // walls.cpp: what hangs on walls,
 void add_chambers(Bodies& to);   // chambers.cpp: the walls themselves
 void add_stonework(Bodies& to);  // stonework.cpp: doors, rails and all that belongs to the walls of a dungeon

@@ -48,6 +48,9 @@ public:
     static Colour air(const Night& night, const Fireworks& fireworks);
     // Over the whole view, which has the size of the camera's picture.
     void draw(const View& view);
+    // Only its towers, with the air before them, for an eye that looks from any side (horizon.h). For that they are so far away, like the sky.
+    static constexpr double kSky = 5990;
+    void draw_around(const View& view);
 
 private:
     void add_shaders();

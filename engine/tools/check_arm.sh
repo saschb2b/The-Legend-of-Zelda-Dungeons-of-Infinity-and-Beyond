@@ -18,7 +18,7 @@ FROM debian:bookworm-slim
 RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends cmake ninja-build python3 python3-pil \
     qemu-user g++-aarch64-linux-gnu libsdl2-dev:arm64 libegl-dev:arm64 libgles-dev:arm64 libgles2:arm64 libegl-mesa0:arm64 libgl1-mesa-dri:arm64
 END
-exec docker run --rm --network none -u "$(id -u):$(id -g)" -v "$engine:/engine:ro" -v "$reference:/reference:ro" -v "$build:/build" \
+exec docker run --rm --network none -u "$(id -u):$(id -g)" -v "$engine:/engine:ro" -v "$engine/../game/text:/game/text:ro" -v "$reference:/reference:ro" -v "$build:/build" \
     -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e SDL_VIDEODRIVER=offscreen -e SDL_AUDIODRIVER=dummy -e LIBGL_ALWAYS_SOFTWARE=1 \
     -e JOBS="${JOBS:-4}" beyond-check-arm sh -ec '
 arm=aarch64-linux-gnu

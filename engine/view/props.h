@@ -12,6 +12,7 @@
 
 #include "draw/graphics.h"
 #include "view/cells.h"
+#include "view/mealtime.h"
 #include "view/plants.h"
 #include "view/sheet.h"
 #include "view/solids.h"
@@ -80,16 +81,22 @@ struct Props {
     // In each of them what grows has shaders of its own (plants.h). In every second row it comes first, and in the others last, so that half as many
     // pieces are enough. `y` is where the row begins. What trees stand on is apart from their leaves, because only the picture itself shows that:
     // shadows and water have a plainer one, which is among the leaves (WoodKind::kPlain).
-    enum Kind { kPlants, kBodies, kWood, kKinds };
+    // For an eye that goes around the player what has no form of its own is apart from the bodies on which it lies (is_soft): it is drawn after all of them.
+    enum Kind { kPlants, kBodies, kWood, kShades, kKinds };
+    bool has_shades() const { return starts.size() > static_cast<size_t>(int{kShades} * kGroups * rows + 1); }
     static bool begins_with_bodies(double y) { return std::fmod(std::floor(y / kTile), 2) > 0; }
 
     int width = 0, height = 0;     // tiles
     double x = 0, y = 0;           // where they start in the room
     std::vector<PropCell> cells;   // the planes one after another
+    std::vector<LavaPit> pits;     // in the lower floor
     bool adjoins[2] = {};          // On its left and on its right lies another room, which one sees from here,
     bool seen_beside = false;      // and not only on the way into it, because the window shows more than the game's picture.
     bool snows = false;            // snow lies on them (snow_caps.h),
     bool evening = false;          // and lanterns light them (lanterns.h)
+    std::vector<Rectangle> signs;  // of the shops, on their roofs in the flat picture
+    Season season;                 // or it is another time of the year there (season.h)
+    bool pumpkins = false;         // Somebody has carved some (pumpkins.h).
     // Four for each quad, with the colours of solids.h. u and v are the place in the flat room, and `kOverhead` more in u says that the
     // picture lies with the tiles over the player. Those of feet run from -1 to 1. Their red is how dark they are, and their blue is 255
     // for something round.
@@ -102,6 +109,11 @@ struct Props {
     int rows = 0;
     std::vector<uint32_t> starts;  // the first quad of every row of one group after the other, bodies after plants, and at last the end
     PlantSet plants = kNoPlants;   // the pictures that it shows of those (plant_page.h). None where they have every leaf
+    // So far north and south of its row lies what grows there, crowns and all, as long as no wind moves it.
+    struct Spread {
+        float north = 0, south = 0;
+    };
+    Spread spreads[kGroups];
 
     // The walls of a house, which are drawn with what stands at its back: someone in the doorway comes after them, but still under the
     // roof. This says where they really stand.
@@ -118,6 +130,7 @@ struct Props {
         bool lower = false;
         int wood = 0;         // the variant of its roots, and whether that is turned around (wood_over)
         bool turned = false;
+        bool of_forest = false;  // see forest_trees.h
     };
     std::vector<Trunk> trunks;
     // What lies on two posts over a way, a village's gate: its place on the ground, and how high its lower side is. Light gets below it.
@@ -125,7 +138,8 @@ struct Props {
         float left = 0, back = 0, right = 0, front = 0, low = 0;
     };
     std::vector<Beam> beams;
-    // The bars of a cell and the beam on them, from wall to wall: whatever of a body there gets higher than `low`. A lamp shines through between them.
+    // The bars of a cell and the beam on them, from wall to wall: whatever of a body there gets higher than `low`. A lamp shines through between them, and in the same way past a
+    // statue that is slender from there on (slender_from).
     std::vector<Beam> bars;
     // The boards of a bridge: their place on its floor. They are bodies, but one walks on them, and shadows lie there as on a floor.
     struct Boards {
@@ -140,13 +154,39 @@ struct Props {
         bool later = false;  // one of kNearTrees
     };
     std::vector<Grown> grown;
+    // Those of what hangs on its walls and swings when something goes by (hung_things.h): the number says which of RoomModel::hangings it is.
+    struct Hung {
+        int number = 0;
+        uint32_t first = 0, count = 0;
+    };
+    std::vector<Hung> hung;
     // What burns in a stove or on a candle, or is hot (RoomFire::Kind): the middle of its drawing, and the row of the piece that is drawn before it.
     struct Fire {
         double x = 0, y = 0, z = 0, order = 0;
         bool lower = false;
         uint8_t kind = 0;
+        double sleeps = 0;
     };
     std::vector<Fire> fires;
+    // Whose house it is: the floor, and the number of the room there. None is -1. They cook their own meals (meals.h),
+    struct Home {
+        int floor = 0, room = -1;
+        Mealtime when;
+    };
+    Home home;
+    // and what is still hot steams (steam.h): from where, how much, up to 1, and how high that rises.
+    struct Hot {
+        static constexpr double kHigh = 23;
+        double x = 0, y = 0, z = 0, much = 0, high = kHigh;
+        double order = 0;  // the row of the piece of furniture, which is drawn before it
+        bool lower = false;
+    };
+    std::vector<Hot> hot;
+    // The nest of the hen in the farmer's bed (hen.h): where she sits in it, and after which row she is drawn
+    struct Nest {
+        bool there = false;
+        double x = 0, y = 0, z = 0, order = 0;
+    } nest;
     // What rises over the castle's outer wall: its middle on the ground, half of its size, and how high its top lies.
     struct Raised {
         double x = 0, y = 0, wide = 0, deep = 0, high = 0;
@@ -154,6 +194,15 @@ struct Props {
     };
     std::vector<Raised> raised;
     Raised hull;  // around all of them
+    // For an eye behind the player: on which tiles of the ground that wall stands, and where of it somebody may blow a way through it. Nothing: there is none.
+    enum Walled : uint8_t { kNoWall, kWalled, kMayOpen };
+    std::vector<uint8_t> walled;
+    double wall_over(double at_x, double at_y, bool is_open) const;  // how high it stands there, with its merlons, and where none is, lower than any ground
+    // The edge of that wall, as far as ivy may hang from it: from the west to the east, and where on the ground it is.
+    struct Coping {
+        double left = 0, right = 0, y = 0, z = 0;
+    };
+    std::vector<Coping> copings;
     // Where the pole of a weathercock stands on the lower floor (weathercock.h)
     struct Pole {
         double x = 0, y = 0;
@@ -180,6 +229,7 @@ struct Props {
         double find_row(double at_x, double drawn_y) const;
     };
     std::vector<Roof> roofs;
+    std::vector<Rectangle> houses;  // the ground on which one stands
 
     const PropCell& cell(int plane, int column, int row) const;  // an empty one outside of the room
 
@@ -190,6 +240,25 @@ struct Props {
     struct Range {
         uint32_t first = 0, count = 0;
     };
+
+    // Whole things (wholes.h), only for an eye that goes around the player: the box of each and which of `quads` are its own.
+    struct Quads {
+        uint32_t first = 0, count = 0;
+        Group group = kOnUpper;
+        Kind kind = kBodies;
+    };
+    struct Whole {
+        Rectangle place;
+        float low = 0, high = 0;
+        uint32_t first = 0, count = 0;
+        int house = -1;   // which one of these it is
+        float leaves = 0;  // how high over its foot those of a tree begin. Below them one sees past its trunk
+        bool is_deck = false;  // One walks on it, so it is only in the way of somebody below it.
+        bool stays = false;    // It is a wall. What cannot be seen of it is left out, but the eye keeps out of its way (EyeRooms::top_at).
+    };
+    std::vector<Whole> wholes;
+    std::vector<Quads> quads;
+    std::vector<Quads> soils;  // For the same eye: the damp ground around each trunk, which are the first quads of its wood
     Range between(Group group, double from, double to, Kind kind = kBodies) const;
     // The same for all that grows there, piece by piece from north to south: the wood of a row comes before its leaves.
     template <typename Draw>
@@ -214,8 +283,9 @@ struct Props {
     // The same for the roof of a house, which lies over everything that stands.
     bool find_roof(double at_x, double at_y, Spot& spot) const;
 
-    // Whether the dark in the way into the hut (houses.h) covers this place.
+    // Whether the dark in the way into the hut (houses.h) covers this place, and whether the flat picture shows a roof there.
     bool is_dark(double at_x, double at_y) const;
+    bool is_below_roof(double at_x, double at_y) const;
 
     // Whether a whole piece of this shape has its left end and its foot there.
     bool has_shape(ThingShape shape, double left, double foot, bool lower) const;

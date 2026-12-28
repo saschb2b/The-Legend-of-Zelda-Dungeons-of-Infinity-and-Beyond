@@ -1,0 +1,213 @@
+// Two heroes in one adventure, each on a device of his own. Every device calculates the whole game, and what both of them press comes to it step by step
+// (Input::play, engine/system/input.h). So nothing that one of them does may depend on something that is only here: a key, the window, an option of this device.
+//
+// What whoever sits here presses goes out first and comes back together with that of the friend. The game's input library goes on looking at this device as it
+// always does, with the keys and buttons that the player has chosen, but it writes what it finds on a sheet of its own. Only that is sent, and not which button
+// it was but what it means. What the library knows of each hero comes over the wire then.
+//
+// Each of them sees his own picture, whole (NovaPartySight_LookAlone). He comes and goes as on the couch.
+
+#macro NovaPartyWire 200 // in the place of a controller's slot (system/seats.h)
+#macro NovaPartyWireWaits 300 // steps
+
+// `here`: the library's sheet for this device, as long as they play like that, and `mine` that of the first hero. `device`: what whoever sits here plays with.
+// `down`: what each of them holds, and `before` what he held in the last step. `gone`: whoever came over it goes home, and for so many steps something has kept him from it
+global.NovaPartyWire = NovaPartyWire_New();
+
+function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false}; }
+
+// Whatever can be pressed, a bit for each. It has to be the same list on both devices
+function NovaPartyWire_Verbs() {
+    static verbs = ["up", "down", "left", "right", "sword", "action", "item", "map", "strafe", "inventory", "menu_access", "menu_input", "hud", "nova_bag_previous", "nova_bag_next",
+        NovaVerb_Confirm, NovaVerb_Back];
+    return verbs;
+}
+
+// After those come the buttons that a page has besides: which ones they are only his device knows (NovaPageButton.gml). And two words about his picture: whether
+// it is the HD-2D view, and whether that has the bag of a high window. The arrows go through the bag as he sees it, on both devices
+function NovaPartyWire_PageVerbs() {
+    static verbs = ["item", "nova_bag_previous", "nova_bag_next", "closes", "hd", "high"];
+    return verbs;
+}
+
+// Whether the hero of this moment sees the HD-2D view. A rule asks this, a picture NovaHD_On
+function NovaPartyWire_SeesHD() { return beyond_party_apart() ? NovaPartyWire_Page("hd", false) : NovaHD_On(); }
+
+// Whether a page of the game offers the way out of the program. A phone has none, and both devices need the same answers to choose from
+function NovaPartyWire_CanQuit() { return beyond_can_quit() && !beyond_party_apart(); }
+
+// Whether the hero of this moment holds one of them, or has just pressed it
+function NovaPartyWire_Page(verb, now) {
+    var wire = global.NovaPartyWire, who = beyond_party_now(), place = array_length(NovaPartyWire_Verbs()) + array_get_index(NovaPartyWire_PageVerbs(), verb);
+    if ((wire.down[who] >> place) & 1 == 0) return false;
+    return !now || ((wire.before[who] >> place) & 1 == 0 && !variable_struct_get(__input_global(), "__cleared"));
+}
+
+// In every step, before the input library looks at this device (NovaKeys_Step)
+function NovaPartyWire_Listen() {
+    if (!beyond_party_apart()) return;
+    if (room != Room_Dungeon && beyond_net_host() == 1) beyond_net_leave(); // the adventure is over, and the menus are those of whoever has invited
+    var wire = global.NovaPartyWire, player = NovaPartyPads_Player();
+    if (wire.here == undefined) {
+        wire.here = variable_struct_get(player, "__verb_state_dict");
+        wire.mine = NovaPartyPads_NewVerbs(player);
+    }
+    variable_struct_set(player, "__verb_state_dict", wire.here);
+    beyond_party_listen(true);
+}
+
+// And right after it, in the moment of the first one (input_controller_object, which has its turn before all others: the machines of the arcade ask for a button
+// before oGame does). Without a wire the library writes for him again, and whoever came over it goes home
+function NovaPartyWire_Step() {
+    var wire = global.NovaPartyWire, player = NovaPartyPads_Player();
+    if (!NovaParty_IsOn()) wire.gone = -1;
+    if (wire.here == undefined) return;
+    if (!beyond_party_apart()) {
+        variable_struct_set(player, "__verb_state_dict", wire.here);
+        global.NovaPartyWire = NovaPartyWire_New();
+        if (NovaParty_IsOn()) {
+            global.NovaPartyWire.gone = 0;
+            global.NovaParty.parts = true;
+        }
+        return;
+    }
+    var verbs = NovaPartyWire_Verbs(), pages = NovaPartyWire_PageVerbs(), down = 0, pushes = [0, 0, 0, 0];
+    for (var i = 0; i < array_length(verbs); i++) {
+        var state = variable_struct_get(wire.here, verbs[i]);
+        if (variable_struct_get(state, "__held")) down += 1 << i;
+        if (i < 4) pushes[i] = variable_struct_get(state, "__raw");
+    }
+    for (var i = 0; i < 3; i++) if (NovaPage_DownHere(pages[i])) down += 1 << (array_length(verbs) + i);
+    if (input_check("inventory") && NovaPage_Buttons().closes) down += 1 << (array_length(verbs) + 3);
+    if (NovaHD_On()) down += 1 << (array_length(verbs) + 4);
+    if (wire.high) down += 1 << (array_length(verbs) + 5);
+    if (keyboard_check(vk_escape)) down |= 1 << array_get_index(verbs, NovaVerb_Back); // every page knows it
+    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], 0, 0);
+    beyond_party_listen(false);
+    NovaPartyWire_Hears();
+    wire.device = [variable_struct_get(player, "__profile_name"), variable_struct_get(player, "__source_array")];
+    variable_struct_set(player, "__verb_state_dict", wire.mine);
+    NovaPartyWire_Press();
+}
+
+// What the hero of this moment presses. What was down when he came, or belonged to a page, only counts after it has been up
+function NovaPartyWire_Press() {
+    var wire = global.NovaPartyWire, player = NovaPartyPads_Player(), states = variable_struct_get(player, "__verb_state_dict"), verbs = NovaPartyWire_Verbs(), who = beyond_party_now();
+    var down = beyond_party_held(0), before = wire.down[who], across = beyond_party_held(1), low = beyond_party_held(2), ways = [max(-low, 0), max(low, 0), max(-across, 0), max(across, 0)];
+    wire.before[who] = before;
+    wire.down[who] = down;
+    if (who > 0 && wire.device != undefined) { // his signs show what is in the hands of whoever sits here
+        variable_struct_set(player, "__profile_name", wire.device[0]);
+        variable_struct_set(player, "__source_array", wire.device[1]);
+    }
+    variable_struct_set(__input_global(), "__cleared", false);
+    for (var i = 0; i < array_length(verbs); i++) {
+        var state = variable_struct_get(states, verbs[i]), is_down = (down >> i) & 1 == 1, was_down = (before >> i) & 1 == 1, waits = is_down && variable_struct_get(state, "__consumed");
+        var counts = is_down && !waits, much = i < 4 && ways[i] > 0 ? ways[i] : is_down;
+        variable_struct_set(state, "__consumed", waits);
+        variable_struct_set(state, "__inactive", waits);
+        variable_struct_set(state, "__press", counts && !was_down);
+        variable_struct_set(state, "__held", counts);
+        variable_struct_set(state, "__release", was_down && !is_down);
+        variable_struct_set(state, "__value", counts ? much : 0);
+        variable_struct_set(state, "__raw", much);
+    }
+}
+
+// In the moment of somebody whom the wire has left in the middle of a page or a talk. Nobody answers there any more, so he does what people do who want to get out: he presses
+// B again and again. What does not end like that is closed after some seconds, and he can go home (NovaParty_CanPart)
+function NovaPartyWire_Backs() {
+    var wire = global.NovaPartyWire, states = variable_struct_get(NovaPartyPads_Player(), "__verb_state_dict"), verbs = NovaPartyWire_Verbs();
+    if (global.Paused) wire.gone++;
+    variable_struct_set(__input_global(), "__cleared", false);
+    for (var i = 0; i < array_length(verbs); i++) {
+        var state = variable_struct_get(states, verbs[i]), is_down = global.Paused && wire.gone mod 12 == 0 && (verbs[i] == NovaVerb_Back || verbs[i] == "sword");
+        variable_struct_set(state, "__consumed", false);
+        variable_struct_set(state, "__inactive", false);
+        variable_struct_set(state, "__press", is_down);
+        variable_struct_set(state, "__held", is_down);
+        variable_struct_set(state, "__release", false);
+        variable_struct_set(state, "__value", is_down ? 1 : 0);
+        variable_struct_set(state, "__raw", is_down ? 1 : 0);
+    }
+    if (wire.gone < NovaPartyWireWaits) return;
+    wire.gone = 0;
+    NovaParty_ClosePages();
+    global.Paused = false;
+}
+
+// Everything that lives in a room runs in the moment of whoever is there. So what sounds in that of the friend is only heard here while he is in the same room and has no page open
+function NovaPartyWire_Hears() {
+    if (!NovaParty_IsOn() || beyond_party_only() < 0) return;
+    var before = beyond_party_turn(beyond_party_only()), here = global.CurrentRoomIndex;
+    beyond_party_turn(1 - beyond_party_now());
+    beyond_party_quiet(global.CurrentRoomIndex == here && !global.Paused ? -1 : audiogroup_SFX);
+    beyond_party_turn(before);
+}
+
+// Whether what this hero does is felt at this device, as a shake of the controller
+function NovaPartyWire_IsHere() { return beyond_party_only() < 0 || beyond_party_only() == beyond_party_now(); }
+
+// A copy skips the Create events that fit the game's canvas and start its sounds. Coming home skips them too.
+function NovaPartyWire_Restore(away) {
+    if (away) NovaPartyWire_Arrive();
+    // Behind another window the game is mute (AltTabCheck). The copy says that of the device it was made on, but how loud this one is stays with it
+    global.AltTab = audio_get_master_gain(0) <= 0;
+    global.AltTab_OldGain = 1;
+    // It knows nothing of a controller that shakes here either, and that would go on for ever
+    for (var pad = 0; pad < gamepad_get_device_count(); pad++) if (gamepad_is_connected(pad)) gamepad_set_vibration(pad, 0, 0);
+    global.NovaPulsePad = -1;
+    with (oNovaScreen) {
+        NovaTouch_Fill(true);
+        NovaScreen_Fit();
+    }
+    with (oMenu) {
+        PlaceIsDrawn = false;
+        if (Page != "first") {
+            MenuMusic = audio_play_sound(Music_Fairy_Main, 1, true);
+            audio_sound_gain(MenuMusic, 0.5, 0);
+        }
+    }
+    with (oRender) {
+        NovaFrame = -1;
+        NovaHUD = -1;
+        NovaShownWidth = 0;
+        NovaShownHeight = 0;
+        NovaPicture_Fit();
+        NovaLayout_Fill();
+    }
+    with (oMusic) {
+        SongPlaying_Inst = noone;
+        if (State == MusicState.Playing && SongPlaying_Asset != noone) {
+            var asset = SongPlaying_Intro ? SongPlaying_Asset : SongIndexAssets.Main;
+            SongPlaying_Inst = audio_play_sound(asset, 1, !SongPlaying_Intro);
+            _Music_SetGain(Mute ? 0 : SongPlaying_Gain);
+        }
+    }
+}
+
+// The friend's game has come to this device, with all that its player had chosen there (engine/app/online.cpp). What decides something in the adventure stays like that.
+// How it looks and sounds here, and the keys and buttons of whoever sits here, are read anew out of their own files
+function NovaPartyWire_Arrive() {
+    ini_open("nova-menu.ini");
+    var player = floor(ini_read_real("Menu", "Player", 0));
+    ini_close();
+    ini_open("options.ini");
+    NovaOptions_ReadDevice();
+    global.MusicVol = ini_read_real("Audio", "MusicVol", 0.7);
+    global.SFXVol = ini_read_real("Audio", "SFXVol", 1.0);
+    global.AltTabPause = ini_read_real("Preferences", "AltTabPause", 1) == 1;
+    ini_close();
+    var strange = global.NovaStrangeRuns, users = NovaUsers_Read(), prefs = global.Users[global.UserIndex].Prefs;
+    global.NovaStrangeRuns = strange;
+    if (is_array(users) && player >= 0 && player < array_length(users)) {
+        var mine = users[player], own = [Pref.Music, Pref.SFX, Pref.CRT];
+        for (var i = 0; i < array_length(own); i++) prefs[own[i]] = mine.Prefs[own[i]];
+        if (input_profile_verify(mine.InputProfile_Gamepad, "gamepad")) input_profile_import(mine.InputProfile_Gamepad, "gamepad");
+        if (input_profile_verify(mine.InputProfile_Keyboard, "keyboard")) input_profile_import(mine.InputProfile_Keyboard, "keyboard");
+        NovaKeys_GiveWay();
+    }
+    NovaButtons_Select(player);
+    NovaPage_Forget();
+    User_UpdateMusicSFX();
+}

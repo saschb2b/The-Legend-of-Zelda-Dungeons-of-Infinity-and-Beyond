@@ -156,6 +156,7 @@ protected:
     static Struct& at(size_t place);
     void release();
     size_t first_, last_;  // places in Rules::present
+    int hero_ = -1;        // whose moment it was, if there are several heroes
 };
 template <typename Whom>
 class Each : public With {

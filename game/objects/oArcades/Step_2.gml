@@ -31,7 +31,7 @@ switch(State){
 		if(surface_exists(Sprite_BG)) surface_free(Sprite_BG);
 		if(surface_exists(GameSurface)) surface_free(GameSurface);
 		global.Arcade_ActiveInst = noone;
-		Music_Fade(1, 12);
+		if(!NovaPartyScene_IsPlayed()) Music_Fade(1, 12);
 		//oLink.actionVideoGame = false;
 		with(oLink) UpdateState(LinkState.Standing);
 		global.ArcadeVP_Show = false;

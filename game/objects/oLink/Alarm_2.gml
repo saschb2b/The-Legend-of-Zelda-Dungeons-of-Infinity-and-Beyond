@@ -1,4 +1,6 @@
 /// @description Shock/Bounceback timer
+if(State != LinkState.Shocked) NovaRoomStairs_Open();
+
 switch(State){
 	case LinkState.FallingOverEdge:
 	case LinkState.Falling:
@@ -14,10 +16,5 @@ if(State == LinkState.Shocked){
 	LinkHit(point_direction(ShockEnemyX, ShockEnemyY, x, y), 1.25, 12, ShockEnemyAttack);
 }else{
 	BounceBack = false;
-	with(oWall){
-		if(IsStairs){
-			BlockLink = false;
-		}
-	}
 	if(State != LinkState.AutoMove) UpdateState(LinkState.Standing); //whoever has been hit just before a door goes on into the next room
 }

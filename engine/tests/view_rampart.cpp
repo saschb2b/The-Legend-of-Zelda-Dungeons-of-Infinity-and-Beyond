@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/atlas.h"
 #include "view/cells.h"
 #include "view/props.h"
@@ -215,6 +216,20 @@ void test_breach() {
     check(whole.first + whole.count <= range.first || range.first + range.count <= whole.first, "the whole wall does not have them");
 }
 
+// Ivy hangs from its edge, but whoever looks for the place that gives way sees that as well as before.
+void test_copings() {
+    const Props props = build();
+    constexpr double kDoor = 168, kHalf = Stones::kBreach.width / 2.0, kFree = 14;
+    bool apart = true, on_edge = true;
+    for (const Props::Coping& one : props.copings) {
+        const double line = one.right < kLeft + kCorner * kTile ? kSouth : kNorth;
+        apart = apart && (one.right < kLeft + kDoor - kHalf - kFree || one.left > kLeft + kDoor + kHalf + kFree);
+        on_edge = on_edge && one.right > one.left && std::fabs(one.z - kRampartHigh) < 0.01 && std::fabs(one.y - kTop - line * kTile) < 1;
+    }
+    check(props.copings.size() == 3 && on_edge, "ivy may hang from its edge at both sides of the tower,");
+    check(apart, "and not beside the crack");
+}
+
 void test_places() {
     const Props props = build();
     Spot spot;
@@ -223,13 +238,45 @@ void test_places() {
     const auto tower = std::find_if(props.raised.begin(), props.raised.end(), [](const Props::Raised& one) { return one.round; });
     check(tower != props.raised.end() && props.find_spot(tower->x, tower->y - 24, false, spot) && spot.z == tower->high, "and the tower is higher");
 }
+
+// An eye behind the player sees that corner from below and from outside.
+void test_from_around() {
+    AllAround::set(true);
+    const Props props = build(false);
+    AllAround::set(false);
+    const auto tower = std::find_if(props.raised.begin(), props.raised.end(), [](const Props::Raised& one) { return one.round; });
+    if (tower == props.raised.end()) return check(false, "the tower stands there for an eye behind the player as well");
+    const Props::Range range = props.between(Props::kOnUpper, -1e9, 1e9);
+    constexpr double kCoping = -0.5 + 0.01, kRight = kLeft + kCorner * kTile;  // so far it stands out over the line of the wall's foot
+    bool ends = true, closed = false, covered = true;
+    for (size_t i = range.first * 4; i < (range.first + range.count) * 4; i++) {
+        const Corner& corner = props.corners[i];
+        if (((corner.colour >> 24) & 31) == Matter::kShade) continue;
+        if (std::fabs(corner.z - kRampartHigh) < 0.01) covered = covered && corner.y < kTop + (corner.x < kRight ? kSouth : kNorth) * kTile + kCoping && (corner.y < kTop + kNorth * kTile || corner.x < kRight + kCoping);
+        const double x = corner.x - tower->x, y = corner.y - tower->y;
+        if (x > 0 && y > 0) ends = ends && std::hypot(x, y) < tower->wide + 0.1;
+        closed = closed || (y < -tower->wide + 3 && std::fabs(x) < 3 && corner.z > kRampartHigh + 4);
+    }
+    check(ends, "the wall, its coping and its way end in the round tower");
+    check(closed, "which has a back");
+    check(covered, "and nothing of the way on the wall stands out over the coping");
+    check(!props.wholes.empty() && std::all_of(props.wholes.begin(), props.wholes.end(), [](const Props::Whole& one) { return one.stays; }), "no piece of it goes for such an eye");
+    constexpr double kDoor = kLeft + 168, kInWall = kTop + kNorth * kTile - 4, kMerlons = 9 * kPropRise;
+    check(std::fabs(props.wall_over(kDoor + 40, kInWall, false) - kRampartHigh - kMerlons) < 0.01 && props.wall_over(kDoor + 40, kInWall + 6, false) < kLowerFloor, "which knows how high it is, and where it ends");
+    check(Props().wall_over(kDoor, kInWall, false) < kLowerFloor, "that where none is it is lower than the ground of a village that lies low,");
+    check(std::fabs(props.wall_over(tower->x, tower->y, false) - tower->high - kMerlons) < 0.01, "that the tower is higher,");
+    check(props.wall_over(kDoor, kInWall, false) > kRampartHigh && props.wall_over(kDoor, kInWall, true) < kLowerFloor && props.wall_over(kDoor + 40, kInWall, true) > kRampartHigh, "and where the hole is");
+    check(build(false).walled.empty(), "and from above nobody asks");
+}
 }  // namespace
 
 int main() {
+    test_from_around();
     test_stones();
     test_threads();
     test_wall();
     test_breach();
+    test_copings();
     test_hole();
     test_places();
     std::printf("%d checks, %d wrong\n", checks, wrong);

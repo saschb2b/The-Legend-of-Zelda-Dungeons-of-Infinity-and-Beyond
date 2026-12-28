@@ -19,10 +19,11 @@ function NovaFirst_Load() {
 function NovaFirst_HasChosen() {
     var chosen = {
         Audio: ["Vibration"],
-        Controls: ["ButtonPictures", "TouchOpacity", "TouchSize", "TouchStick"],
-        Display: ["FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
-        Preferences: ["AppList", "CanSkipTitle", "Lantern", "Seasons"],
-        Statistics: ["Send"]
+        Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "TouchOpacity", "TouchSize", "TouchStick"],
+        Display: ["Camera", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
+        Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
+        Statistics: ["Send"],
+        Together: ["Internet"]
     };
     var sections = variable_struct_get_names(chosen);
     for (var i = 0; i < array_length(sections); i++) {
@@ -41,6 +42,7 @@ function NovaFirst_Comes() {
 }
 
 function NovaFirst_Step() {
+    NovaParty_Listen();
     NovaMenuPlace_Step(false);
     if (NovaFlight_Can() || PlaceTime > NovaFirst_Patience) NovaSetup_Begin();
 }

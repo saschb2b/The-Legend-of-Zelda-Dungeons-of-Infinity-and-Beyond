@@ -10,7 +10,7 @@ A first version that works is where the work begins. Keep notes in `build/notes.
 ## 1. See it before you read code
 
 - Open the yardstick at full size: `python3 tools/beyond.py shot yardstick --shots 420`. What you make has to come from the same hand.
-- `python3 tools/guide.py picture world judge stage places cost` and the key of the topic, which `start` names, with the picture in it. For hearts, messages, hints and pages also `interface decisions`.
+- `python3 tools/guide.py picture real world judge stage places cost` and the key of the topic, which `start` names, with the picture in it. For hearts, messages, hints and pages also `interface decisions`.
 - Look at the thing in the game: `find` for its rooms, `shot` and `film` for every state of it, then the same with `--quality 0`. Compare with the flat view what a player has to know: `tell` measures it.
 - Now the code: the files that the topic names, its section in the documents of the engine, and `git log -5 -- FILE`, which often says why it is as it is.
 

@@ -1,22 +1,24 @@
 if(NovaMessage_Shows()) exit; //the HD-2D picture has its own, see NovaMessage.gml
 
+//Of two who play apart, only the device of whoever sees the box draws it. So this leaves x and y alone, which have to be the same on both
+var _BoxX, _BoxY;
 if(CameraExists){
 	if(oCamera.RoomTransition != NONE || oLink.State == LinkState.AutoMove) exit;
 
-	x = oCamera.X + ((CAM_W - DialogueBoxW) / 2);
-	y = oCamera.Y + Y;
+	_BoxX = oCamera.X + ((CAM_W - DialogueBoxW) / 2);
+	_BoxY = oCamera.Y + Y;
 
 }else{
 
-	x = camera_get_view_x(view_camera[0]) + ((camera_get_view_width(view_camera[0]) - DialogueBoxW) / 2);
-	y = camera_get_view_y(view_camera[0]) + Y;
+	_BoxX = camera_get_view_x(view_camera[0]) + ((camera_get_view_width(view_camera[0]) - DialogueBoxW) / 2);
+	_BoxY = camera_get_view_y(view_camera[0]) + Y;
 }
 
 
-TextX = x + 7;
-TextY = y + 7;
+TextX = _BoxX + 7;
+TextY = _BoxY + 7;
 
-if(ShowBox) draw_sprite_stretched(sprite_index, image_index, x, y, DialogueBoxW, DialogueBoxH);
+if(ShowBox) draw_sprite_stretched(sprite_index, image_index, _BoxX, _BoxY, DialogueBoxW, DialogueBoxH);
 
 if(SurfaceH > 0){
 
@@ -41,53 +43,23 @@ if(SurfaceH > 0){
 		draw_text(_X, _Y, DialogueArray[i]);
 	}
 
-	//Where the answers begin, counted from the middle, and where the last one ends
-	var _Answers = [];
-	var _AnswersY = _Y + 24;
-
-	switch(ScriptCode){
-		case DBScriptCode.Dialogue_YesNo:
-			draw_set_halign(fa_center);
-			var Str = "Yes   No";
-			YPos = (DialogueLen mod 3 == 2 ? _Y + 16: _Y + 24)
-			draw_text(BoxCenter, YPos, Str);
-			draw_text(BoxCenter + (InputChoice == 0 ? -25 : 6), YPos, chr(136));
-			_Answers = [-46, 0, 46];
-			_AnswersY = YPos;
-			break;
-
-		case DBScriptCode.Dialogue_Buy:
-			draw_set_halign(fa_center);
-			var Str = "Buy   Cancel   Info";
-			draw_text(BoxCenter, _Y + 24, Str);
-			switch(InputChoice){
-				case 0:	draw_text(BoxCenter + -52, _Y + 24, chr(136)); break;
-				case 1:	draw_text(BoxCenter + -21, _Y + 24, chr(136)); break;
-				case 2:	draw_text(BoxCenter + 24, _Y + 24, chr(136)); break;
-			}
-			_Answers = [-70, -26, 19, 70];
-			break;
-
-		case DBScriptCode.Dialogue_ChessEnd:
-			draw_set_halign(fa_center);
-			var Str = "Cancel    Quit    New Game";
-			draw_text(BoxCenter, _Y + 24, Str);
-			switch(InputChoice){
-				case 0:	draw_text(BoxCenter + -72, _Y + 24, chr(136)); break;
-				case 1:	draw_text(BoxCenter + -23, _Y + 24, chr(136)); break;
-				case 2:	draw_text(BoxCenter + 14, _Y + 24, chr(136)); break;
-			}
-			_Answers = [-90, -28, 9, 90];
-			break;
+	//The answers in a row, an arrow before the one that is chosen (NovaAnswer.gml)
+	var _Words = NovaAnswer_Words(ScriptCode), _Asks = array_length(_Words) > 0;
+	if(_Asks){
+		var _AnswersY = _Y + (DialogueLen mod 3 == 2 ? 16 : 24);
+		var _Row = NovaAnswer_FlatRow(_Words, ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 4 : 3);
+		draw_set_halign(fa_center);
+		draw_text(BoxCenter, _AnswersY, _Row.text);
+		draw_text(BoxCenter + _Row.arrows[InputChoice], _AnswersY, chr(136));
 	}
 
 	surface_reset_target();
 
 	//A finger on an answer, or on the text, which goes on (NovaTap.gml)
-	if(array_length(_Answers) > 0) NovaTap_FlatReplies(_Answers, TextX + BoxCenter, TextY + _AnswersY);
+	if(_Asks) NovaTap_FlatReplies(_Row.edges, TextX + BoxCenter, TextY + _AnswersY);
 
 	draw_surface(Surface, TextX, TextY);
 
-	NovaTap_GoOn(NovaTap_RoomPlace(x, y, DialogueBoxW, DialogueBoxH));
+	NovaTap_GoOn(NovaTap_RoomPlace(_BoxX, _BoxY, DialogueBoxW, DialogueBoxH));
 
 }

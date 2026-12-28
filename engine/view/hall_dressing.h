@@ -25,8 +25,12 @@ void add_hall_column(Modeller& to, const HallColumn& column, int kind, bool fine
 // From a rod at `top` down to `low`, where it ends in a point. `half` as wide as it is, and so far before the wall
 void hang_cloth(Modeller& to, double middle, double half, double low, double top, double out, bool fine);
 void hang_great_cloth(Modeller& to, double middle, double half, double low, double top, double out, bool fine);
+// The same one after a war: torn from its lower corner upwards, its lower end in strips, and its gold has gone brown.
+void hang_torn_cloth(Modeller& to, double middle, double half, double low, double top, double out, bool fine);
 
 // `front` is where the low wall in the south begins, and `floor` how high the floor is.
 void add_piers(const std::vector<UpperStorey::Run>& runs, double front, double floor, int kind, bool fine, std::vector<Corner>& to);
+// The same for a hall without anything round: with eight sides, and a light line down the front
+void add_sharp_piers(const std::vector<UpperStorey::Run>& runs, double front, double floor, int kind, bool fine, std::vector<Corner>& to);
 
 }  // namespace beyond

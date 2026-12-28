@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "catalogue/lean.h"
 #include "view/matter.h"
+#include "view/modeller.h"
 
 namespace beyond {
 
@@ -16,7 +18,7 @@ bool is_shade(const Corner& corner) { return (corner.colour >> 24 & 31) == Matte
 bool is_card(const Corner& corner) { return corner.colour >> 24 & kIsCard; }
 
 // How far it is from its ground at least, and how far one sees it reach out over its drawing there. What hangs has both on its wall.
-void find_place(const Body& body, const Built& built, Judgement& found) {
+Judgement place_of(const Body& body, const Built& built) {
     const Built::Ground& ground = built.ground;
     const Vector way = unit(cross(ground.across, ground.along));
     const double drawn_up = body.place == Body::kHangs ? 0 : kDrawnUp;
@@ -34,8 +36,10 @@ void find_place(const Body& body, const Built& built, Judgement& found) {
     look(built.seen, false);
     look(built.behind, false);
     look(built.plants, true);
+    Judgement found;
     found.hovers = body.place == Body::kRests ? 0 : std::max(near, 0.0);
     found.beside = body.drawing.wide > 0 && body.drawing.tall > 0 ? beside : 0;
+    return found;
 }
 
 // A pattern has as many pixels along a face as across it. Where it has none the face has one colour, and nobody sees stripes on a narrow edge.
@@ -52,7 +56,7 @@ double smeared(const Built& built) {
                 places[i] = spot_of(face[i], false);
                 painted = Paints::place(face[i].u, face[i].v, columns[i], rows[i]) || painted;
             }
-            if (painted) continue;  // with colours of the view's own, which have no pattern
+            if (painted || face[0].v >= Modeller::kPlain / 2) continue;  // with colours of the view's own, or in the one of a pixel for each corner: neither has a pattern
             const Vector ways[] = {places[1] - places[0], places[2] - places[0]};
             double pixels[2];
             for (int i = 0; i < 2; i++) pixels[i] = std::hypot(columns[i + 1] - columns[0], rows[i + 1] - rows[0]) / std::max(length(ways[i]), 0.01);
@@ -94,12 +98,18 @@ Extent extent_of(const Built& built) {
     return all;
 }
 
+double side_of_front(const Body& body, const Built& built) {
+    const Vector front = front_of(body, built);
+    return std::atan2(-front.x, front.y) * 180 / 3.14159265358979;
+}
+
 Sight sight_of(int number, const Body& body, const Built& built) {
-    constexpr double kGame = 56, kLower = 30, kAbove = 88, kBelow = -35, kAcross = 78, kLevel = 15, kHalfTurn = 180;
+    constexpr double kGame = 56, kLower = 30, kAbove = 88, kBelow = -35, kAcross = 78, kLevel = 15, kHalfTurn = 180, kHisEye = 14, kPast = 25;
     if (number == kAround) return {0, kGame};
     const bool hangs = body.place == Body::kHangs;
-    const Vector out = cross(built.ground.across, built.ground.along);
-    const double before = hangs ? std::atan2(-out.x, out.y) * kHalfTurn / 3.14159265358979 : body.front;  // the side from which one sees its wall
+    const double before = side_of_front(body, built);
+    if (number == kBeside) return {before + kHalfTurn / 2, 0};
+    if (number == kBehindHim) return {before + kPast, kHisEye};  // a little past it, so that one sees how deep it is
     if (number > kAround) return hangs ? Sight{before, kBelow} : Sight{0, kAbove};
     if (hangs || body.place == Body::kLeans) return {before - kAcross + number * 2 * kAcross / (kAround - 1), hangs ? kLevel : kLower};
     return {number * 2 * kHalfTurn / kAround, kLower};
@@ -108,7 +118,9 @@ Sight sight_of(int number, const Body& body, const Built& built) {
 Judgement judge(const Body& body, const Built& built, const Built& plain) {
     Judgement found;
     if (!built.faces()) return found;
-    find_place(body, built, found);
+    const Built& shown = plain.faces() ? plain : built;  // by the game
+    found.hovers = place_of(body, built).hovers;
+    found.beside = place_of(body, shown).beside;
     found.smeared = smeared(built);
     const Extent size = extent_of(built);
     Portrait how;
@@ -118,9 +130,14 @@ Judgement judge(const Body& body, const Built& built, const Built& plain) {
     for (int i = body.place == Body::kEncloses ? kAround : 0; i < kSights; i++) {  // Nobody gets out of a room to look at it from there.
         const Seen seen = look_at(built, how, sight_of(i, body, built));
         found.open = std::max(found.open, seen.inside * 100);
-        if (i == kAround) found.crowded = static_cast<double>(plain.faces()) / std::max(seen.share * kSide * kSide / (how.scale * how.scale), 1.0);
     }
-    if (plain.faces()) found.shows = look_at(plain, how, sight_of(kAround, body, plain)).inside * 100;
+    if (!plain.faces()) return found;
+    const Extent height = extent_of(plain);
+    how.middle = height.middle();
+    how.scale = kSide * 0.86 / std::max(length(height.size()), 6.0);
+    const Seen seen = look_at(plain, how, sight_of(kAround, body, plain));
+    found.shows = seen.inside * 100;
+    found.crowded = static_cast<double>(plain.faces()) / std::max(seen.share * kSide * kSide / (how.scale * how.scale), 1.0);
     return found;
 }
 

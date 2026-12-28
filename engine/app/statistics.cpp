@@ -20,7 +20,7 @@ std::string Statistics::address_of(const Options& options) {
     if ((!refused.empty() && refused != "0") || !can_send()) return {};
     if (!wanted.empty()) return can_be_loaded(wanted) ? wanted : std::string();
     const bool tried = options.benchmark || options.counted() || options.scripted || options.touched || options.hidden || options.seeded || options.time ||
-                       options.count || !options.fingers.empty() || !options.second.empty() || !options.keys.empty() || !options.changes.empty() ||
+                       options.count || !options.fingers.empty() || !options.second.empty() || !options.keys.empty() || !options.mouse.empty() || !options.changes.empty() ||
                        !options.shots.empty() || !options.film.file.empty();
     const bool by_player = kCalledByDisplay ? host_of_page() == "saschb2b.github.io" : !options.log.empty();
     return by_player && !tried && std::string_view(version()) != "dev" ? kAddress : std::string();

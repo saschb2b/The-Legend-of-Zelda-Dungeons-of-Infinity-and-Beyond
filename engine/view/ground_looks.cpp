@@ -23,6 +23,8 @@ float cover_at(const GroundPlace& here, const Style::Cover& cover) {
 }
 Paint cover_tone(const GroundPlace& here, const Style::Cover& cover) { return mixed(cover.dark, cover.light, 0.45f + 0.45f * here.rough + 0.25f * here.fine); }
 
+float swell_at(const GroundPlace& here, const Style::Shape& shape) { return shape.swells * (0.6f * here.blotch + 0.4f * here.warp); }
+
 // Water comes through the floor of a cellar in some places and stays along its walls. From 0 to 1.
 float damp_at(const GroundPlace& here, const Style& style) {
     return style.damp > 0 ? style.damp * soft_step(-0.10f, 0.65f, 0.75f * here.warp + 0.45f * here.dirt() + 0.10f * here.wide) : 0;
@@ -30,22 +32,27 @@ float damp_at(const GroundPlace& here, const Style& style) {
 
 // Where there is much of it, it fills the joints first, then what lies low, and in a few places it stands over the stones: a puddle. What is wet is
 // darker, but water shows what little light there is: a black one would be a hole in the floor. A line around it would look like a crack.
-void flood(const GroundPlace& here, const Style& style, GroundTexel& texel) {
+void flood(const GroundPlace& here, const Style& style, float on_stone, GroundTexel& texel) {
     constexpr Paint kDeep = 0x344452;
     if (style.pools <= 0) return;
     // What runs along a wall stays between the stones.
-    const float runs = style.trickle * bell((here.near - 7 - 2.5f * here.warp) * (1 / 3.5f)) * soft_step(-0.35f, 0.15f, here.blotch);
-    const float level = -1.05f + std::max(1.80f * soft_step(0, 0.55f, here.hollow + 0.15f * here.dirt() - 0.6f * (1 - style.pools)), 1.05f * std::min(runs * 1.6f, 1.0f));
-    // Round stones stick out of it. Flat ones are not equally high, but no edge of the water goes from one to the next in steps.
-    const float deep = level - std::min((style.shape.dome > 0.2f ? 1.0f : 0.35f) * texel.high, texel.high + 0.35f);
+    const float runs = style.trickle > 0 ? style.trickle * bell((here.near - 7 - 2.5f * here.warp) * (1 / 3.5f)) * soft_step(-0.35f, 0.15f, here.blotch) : 0;
+    const float stands = here.hollow + 0.15f * here.dirt() - 0.6f * (1 - style.pools);
+    if (stands <= 0 && runs <= 0) return;
+    // Between tiles with a glaze it stays in the joints, below their edges, however low one of them lies. All that stood over them would have a shore.
+    const float glaze = soft_step(0.45f, 0.85f, style.gloss);
+    const float level = std::min(-1.05f + std::max(1.80f * soft_step(0, 0.55f, stands), 1.05f * std::min(runs * 1.6f, 1.0f)), 0.75f - 0.80f * glaze);
+    // Round stones stick out of it. Flat ones are not equally high, but no edge of the water goes from one to the next in steps. It lies on long waves as it
+    // does on flat ground: where they rise it would end in a line.
+    const float wave = swell_at(here, style.shape), high = texel.high - wave, deep = level - std::min((style.shape.dome > 0.2f ? 1.0f : 0.35f) * high, high + 0.35f) - glaze * on_stone;
     if (deep <= 0) return;
     const float much = soft_step(0, 0.22f, deep), pool = soft_step(-0.30f, 0.05f, level);
     // The stones below are seen by their joints. What has a glaze does not soak it up, and stays nearly as light.
-    const float soaks = 1 - 0.62f * soft_step(0.45f, 0.85f, style.gloss);
+    const float soaks = 1 - 0.80f * glaze;
     texel.darken(1 - much * soaks * std::min(0.16f + 0.14f * deep, 0.28f));
     texel.cover(mixed(style.tint.colour, kDeep, 0.5f), (0.24f + 0.22f * pool) * much * soaks);
-    texel.high = level;
-    texel.gloss += (0.96f - texel.gloss) * much;
+    texel.high += (level + wave - texel.high) * soft_step(0, 0.55f, deep);  // It creeps up what stands out: a step there would be a dark line around it.
+    texel.gloss += (0.96f - texel.gloss) * much, texel.ridge *= 1 - much;
     texel.metal *= 1 - much;
 }
 
@@ -57,6 +64,29 @@ float cloud_at(const Slab& slab, float across, float down, float wide, float rou
     const float lean = slab.grit_x & 1 ? 1.0f : -1.0f, own = static_cast<float>(slab.grit_y) / 256;
     const float at = (0.55f * lean * across + 0.83f * down) * (1 / 13.0f) + 0.30f * wide + 0.06f * rough + own;
     return bell((at - std::round(at)) * (1 / 0.30f)) * (0.75f + 0.25f * rough);
+}
+
+// Rock breaks into faces. On each splinter three of them meet, and every one leans another way.
+struct Face {
+    float high = 0;  // pixels, below 0 anywhere but where they meet
+    float lit = 0;   // from -1 to 1: how much it turns to the upper left, from where light falls in the drawing
+    float edge = 9;  // about so far from the next one
+};
+Face face_at(const Slab& slab, float across, float down) {
+    constexpr int kWays = 16;
+    constexpr float kEast[kWays] = {1, 0.924f, 0.707f, 0.383f, 0, -0.383f, -0.707f, -0.924f, -1, -0.924f, -0.707f, -0.383f, 0, 0.383f, 0.707f, 0.924f};
+    // They meet somewhere around its middle, so that all three are seen.
+    constexpr float kAside = 0.32f;
+    across -= kAside * slab.wide * (static_cast<float>(slab.grit_y & 63) * (1 / 31.5f) - 1), down -= kAside * slab.tall * (static_cast<float>(slab.grit_y >> 2 & 63) * (1 / 31.5f) - 1);
+    Face face{9, 0, 9};
+    for (int i = 0; i < 3; i++) {
+        const int way = (slab.grit_x >> 4) + 5 * i + (slab.grit_x >> i & 1);
+        const float east = kEast[way % kWays], south = kEast[(way + 12) % kWays], high = -(across * east + down * south) * (0.7f + 0.2f * static_cast<float>(slab.grit_x >> (i + 1) & 3));
+        face.edge = std::min(face.edge, std::fabs(high - face.high));
+        if (high >= face.high) continue;
+        face.high = high, face.lit = -0.7071f * (east + south);
+    }
+    return face;
 }
 
 // How far inside of its frame a place on a tile lies, or below 0 how far on it: `across` and `down` from the middle.
@@ -83,7 +113,7 @@ float inside_frame(float across, float down, const Slab& slab, float edge, const
 // How near the fire below comes to the surface beside lava. From 0 to 1. Nowhere else: a joint that glows would look like a place for a bomb.
 static float heat_at(const GroundPlace& here) { return here.fire < -30 ? 0 : soft_step(-21, -8, here.fire + 4 * here.warp); }
 
-GroundLooks::GroundLooks(const GroundPlan& ground, const Grit& grit, int fine) : ground_(ground), grit_(grit), fine_(fine), beside_(nullptr), weights_() {
+GroundLooks::GroundLooks(const GroundPlan& ground, const Grit& grit, int fine) : ground_(ground), grit_(grit), fine_(fine), calm_(fine > 2 ? 1 : 0.5f), beside_(nullptr), weights_(), traces_(ground) {
     // Of a bell around the texel, the share that lies in each of these pixels
     constexpr float kWide = 0.4f * 1.4142f;
     for (int i = 0; i < std::min(fine, 4); i++) {
@@ -97,6 +127,13 @@ GroundLooks::GroundLooks(const GroundPlan& ground, const Grit& grit, int fine) :
     read_.resize(static_cast<size_t>(ground.height()));
     marks_.resize(ground.grounds.size());
     inner_.resize(ground.grounds.size());
+    if (const GroundPlan::Kind& woven = ground.kinds[Style::kWoven]; woven.is_there) carving_ = std::make_unique<GroundCarving>(ground, style_of(Style::kWoven), woven.phase, fine);
+    if (ground.kinds[Style::kSewers].is_there || ground.kinds[Style::kDrains].is_there) silt_ = std::make_unique<GroundSilt>();
+    constexpr int kHouses = 5;  // among the areas that have a border
+    if (ground.kinds[Style::kKerbs + kHouses].is_there) border_ = std::make_unique<BorderBoards>(ground);
+    for (int kind = 0; kind < Style::kKinds; kind++) {
+        if (ground.kinds[static_cast<size_t>(kind)].is_there && !dusty_ && style_of(kind).dust.any()) dusty_ = &style_of(kind);
+    }
 }
 
 GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* slab, uint8_t ground) const {
@@ -108,11 +145,13 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
         const float in = mark_at(here) * (1 / kJoint) - 1;
         edge = !slab ? std::min(edge, in) : in < 1 ? in : std::max(edge, 1.0f);
     }
+    float on_stone = 0;  // so much of the texel lies on one
     switch (style.sort) {
         case Style::kStones: case Style::kWood: case Style::kSand: case Style::kSoil: case Style::kPath: {
             // A stone at the edge of a pavement lies whole, over whatever is beside it. A texel on its outline shows something of both.
             const float kHalf = 0.64f / static_cast<float>(fine_);
             const float much = !slab ? 0 : style.laying.seamless ? 1 : std::clamp(0.5f + edge / (2 * kHalf), 0.0f, 1.0f), out = std::min(edge, 0.0f);
+            on_stone = much;
             const bool has_joints = style.sort == Style::kStones || style.sort == Style::kWood, has_earth = style.outdoors || (&style == beside_ && here.path > -4);
             if (much < 1) texel = has_earth ? shade_earth(here, out) : style.sort == Style::kSand ? shade_sand(here) : has_joints ? shade_joint(here, out, style) : shade_path(here, style);
             if (much < 1 && !has_earth && style.sort == Style::kPath) carve(here, style, 0.9f, texel);
@@ -131,12 +170,14 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
         }
         case Style::kCloth: case Style::kHem:
             texel = shade_cloth(here, grit_, style, style.sort == Style::kHem ? mark_at(here) : 0);
+            if (ground == Style::kRugHem && !ground_.puddles.empty()) soak_hem(here, ground_, texel);
             if (!ground_.drips.empty()) lay_rain(rain_at(here, ground_.drips), true, texel);
             return texel;
         case Style::kKerb: {
             float votes[kKerbPieces] = {};
             weigh(here, votes);
             texel = shade_kerb(here, ground - Style::kKerbs, ground_.lower, votes);
+            if (border_) border_->work(here, grit_, fine_ > 2, texel);
             break;
         }
         case Style::kTeeth: return shade_teeth(here);
@@ -144,9 +185,17 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
         default: return texel;
     }
     if (style.verge > 0) add_verge(here, style.verge, texel);
+    if (dusty_ && !style.laying.whole) lay_dust(here, dusty_->dust, style.sort == Style::kKerb, texel);  // A plate that says something stays as it is.
+    if (traces_.is_near(here.column, here.row)) traces_.lay(here, texel);
     // Of a border three quarters stay free, and of tiles most. On grey ones it is only dust, or they would have yellow veins.
-    if (style.sandy) blow_sand(here, texel, style.sort == Style::kKerb ? 0.75f : 0.40f, style.sort == Style::kKerb ? 0.35f : 0.80f);
-    flood(here, style, texel);
+    if (style.sandy && style.sort == Style::kKerb) {
+        blow_sand(here, texel, 0.75f, 0.35f);
+    } else if (style.sandy) {
+        // It has come in along the walls, and lies over all of them alike. One that has sunk and is full of it by itself would be a plate to step on.
+        const float plane = slab ? slab->lift + (here.at_x - slab->x) * slab->tilt_across + (here.at_y - slab->y) * slab->tilt_down : 0;
+        blow_sand_on(here, texel, 0.46f - 0.30f * soft_step(40, 4, here.near), 0.80f, plane, slab ? edge : 0);
+    }
+    flood(here, style, on_stone, texel);
     if (!ground_.drips.empty()) lay_rain(rain_at(here, ground_.drips), style.sort == Style::kKerb, texel);  // between a wall and a carpet a border would only be a line that shines
     // It is darker right beside a carpet.
     if (here.cloth > -1.5f) texel.darken(1 - 0.36f * soft_step(-1.5f, 0, here.cloth));
@@ -166,9 +215,14 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     const Style::Shape& shape = style.shape;
     const Style::Tint& tint = style.tint;
     const bool is_wood = style.sort == Style::kWood, is_seamless = style.laying.seamless;
-    const float mark = shape.carved != 0 ? mark_at(here) : 0;
+    // Of what is carved, how much a place belongs to what stands out
+    const GroundCarving::Cut cut = shape.ribs > 0 ? carving_->at(here) : GroundCarving::Cut();
+    // A field is cut steeply below its upper edge. From there it rises to the next rib, and ends without any line.
+    const float rises = shape.ribs > 0 ? soft_step(0.9f, 2.6f, cut.below) : 0;
+    const float chips = 0.16f * here.rough + 0.12f * here.fine, mark = shape.ribs > 0 ? 1 - soft_step(-0.28f, 0.24f + 1.1f * rises, cut.in + chips) : shape.carved != 0 ? mark_at(here) : 0;
+    const Silt silt = shape.silt > 0 ? silt_->at(here, ground_.kinds[slab.ground].phase) : Silt();
     // Those of one piece have no edge, and what creeps out of joints elsewhere sits in the furrows here.
-    const float crept = is_seamless ? 0.8f + 4 * mark : edge;
+    const float crept = is_seamless ? 0.8f + 4 * mark + 3 * std::max(silt.high, 0.0f) : edge;
     constexpr float kInside = 9;
     if (is_seamless) edge = kInside;
     // The fibres of a board run along it.
@@ -182,27 +236,40 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     texel.high = slab.lift + across * slab.tilt_across + down * slab.tilt_down + shape.dome * broad * std::max(1 - square(across) * slab.falls_across - square(down) * slab.falls_down, 0.0f) +
         shape.rough * (0.7f * wide + 0.3f * rough) * (1 - 0.4f * here.walked);
     if (shape.fold > 0) texel.high -= shape.fold * std::fabs(slab.ridge.at(here.at_x, here.at_y));
-    float bright = 1 + tint.grain * (0.045f * wide + 0.035f * rough + 0.025f * here.fine + 0.04f * here.blotch);
+    const Face face = shape.faces > 0 ? face_at(slab, across + 0.6f * wide, down - 0.5f * wide) : Face();
+    const float broken = 1 - 0.2f * here.walked;  // Feet round off its edges, but they do not make it flat.
+    texel.high += shape.faces * broken * face.high;
+    // The grain of its rock. Only the crests of it shine, in some places, and all that lies lower is dull. The lighter qualities have too few texels for it.
+    float crest = 0;
+    if (shape.ridges > 0 && fine_ > 2) {
+        const float bare = soft_step(-0.20f, 0.50f, here.blotch + 0.5f * here.wide) * (1 - 0.7f * here.walked);  // In between years have worn it smooth.
+        if (bare > 0) {
+            const float grain = *grit_.row(Grit::kGrain, grit_x, grit_y);
+            texel.high += shape.ridges * bare * grain;
+            if (grain > 0.15f) crest = bare * soft_step(0.15f, 0.70f, grain) * soft_step(0.4f, 1.4f, edge);
+        }
+    }
+    const float sort = tint.sorts > 0 ? 1 + tint.sorts * (static_cast<float>(slab.grit_x & 255) * (1 / 127.5f) - 1) : 1;
+    float bright = 1 + tint.grain * sort * (0.045f * wide + 0.035f * rough + 0.025f * here.fine + 0.04f * here.blotch);
+    if (shape.faces > 0) {
+        // Far from a lamp hardly any light falls on them from one side. The lighter qualities paint some on every slope.
+        const float own = fine_ > 2 ? 1.4f : 1.0f;
+        bright += broken * tint.line * own * face.lit + worn * tint.rim * (1 - unit(face.edge * 2));
+        const float below = 0.7f * (across * slab.per_wide + down * slab.per_tall);
+        bright *= 1 - shape.cleft * soft_step(0.15f, 0.60f, below) * (1 - soft_step(0.3f, 1.1f, edge + 0.25f * rough));
+    }
     if (edge < 1.3f * bevel) {
         const float in = edge / bevel;
-        texel.high -= shape.deep * square(1 - std::min(in, 1.0f));
+        texel.high -= shape.deep * (1 - 0.7f * slab.sunk) * square(1 - std::min(in, 1.0f));  // One that has sunk ends no deeper than the joints around it.
         bright += tint.rim * broad * worn * bell((in - 0.55f) * (1 / 0.75f));
+        if (style.glints > 0 && fine_ > 2) crest = std::max(crest, style.glints * bell((in - 0.75f) * 2) * soft_step(0.25f, 0.65f, rough + 0.6f * wide) * (1 - 0.7f * here.walked));
     }
     if (edge < 0.45f) bright *= 1 - tint.shade * worn * (1 - edge * (1 / 0.45f));
     const float feet = style.open > 0 ? std::max(here.walked, style.open * soft_step(3, 16, here.near)) : here.walked;
-    texel.gloss = style.gloss + style.polish * feet + (is_wood ? 0.04f : 0.10f) * wide * (1 - style.gloss);
+    texel.gloss = style.gloss + style.polish * feet + (is_wood ? 0.04f : 0.10f) * wide * (1 - style.gloss) + style.crests * crest;
+    texel.ridge = unit(2.5f * crest);
     Paint colour = slab.colour;
-    if (is_wood) {
-        bright += 0.07f * wide + 0.05f * rough;
-        // Two nails at each end
-        const float end = std::min(here.at_x - slab.left, slab.right - here.at_x) - 1.8f, side = std::fabs(down) - 1.9f, nail = std::sqrt(end * end + side * side);
-        if (nail < 0.62f) {
-            const float much = 1 - soft_step(0.36f, 0.62f, nail);
-            texel.high -= 0.12f * much;
-            texel.metal = 0.7f * much;
-            colour = mixed(colour, 0x35302c, 0.8f * much);
-        }
-    }
+    if (is_wood) work_board(here, grit_, fine_ > 2, slab, edge, colour, bright, texel);
     if (shape.frame > 0) {
         // It stands out a little, and a groove runs along it.
         const float in = shape.notched || shape.cornered ? inside_frame(std::fabs(across), std::fabs(down), slab, edge, shape) : edge - shape.frame;
@@ -219,11 +286,31 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     }
     float dull = style.open > 0 ? 0.5f - 0.5f * soft_step(0.05f, 0.45f, edge) : 0;  // Else every joint would be a bright line below a lamp.
     if (slab.is_cracked) {
-        // From the edge to a third of it, a little bent, and no darker than a joint. One like a star would be a place for a bomb.
+        // From the edge to a third of it or all through it, a little bent, and no darker than a joint. One like a star would be a place for a bomb.
         const float along = across * -slab.ridge.down + down * slab.ridge.across, off = std::fabs(slab.ridge.at(here.at_x, here.at_y) + 0.35f * wide + 0.12f * rough);
-        const float much = (1 - soft_step(0.10f, 0.32f, off)) * soft_step(0.5f, 1.6f, along);
-        bright *= 1 - 0.5f * tint.shade * much;
+        const float much = (1 - soft_step(0.10f, 0.32f, off)) * (slab.halves > 0 ? 1.0f : soft_step(0.5f, 1.6f, along));
+        texel.high -= slab.halves * std::max(1 - off * slab.per_wide, 0.0f) + 0.10f * (slab.halves > 0 ? much : 0.0f);
+        bright *= 1 - (slab.halves > 0 ? 0.9f : 0.5f) * tint.shade * much;
         dull = std::max(dull, 0.5f * much);
+    }
+    if (tint.lit > 0) {
+        // Light from the upper left, as it is drawn: a line of it on that side, in a colour of its own where a film lies on the stones, and shade on the other one
+        const float side = std::clamp(0.62f * (across * slab.per_wide + down * slab.per_tall) + 0.15f * wide, -1.0f, 1.0f);
+        bright *= 1 - calm_ * tint.lit * side;
+        texel.high *= calm_;
+        if (side < -0.10f && edge < 1.6f) colour = mixed(colour, tint.line_of_light, 0.85f * soft_step(0.10f, 0.45f, -side) * (1 - soft_step(0.4f, 1.3f, edge + 0.25f * rough)));
+    }
+    if (slab.sunk > 0) {
+        // Those around it stand higher: they take its light in the upper left, and dirt has gathered there.
+        const float under = std::clamp(-0.7f * (across * slab.per_wide + down * slab.per_tall), 0.0f, 1.0f);
+        bright *= 1 - calm_ * slab.sunk * (0.05f + 0.22f * under * (1 - soft_step(0.6f, 2.4f, edge)));
+    }
+    if (tint.pale > 0) {
+        const float rubbed = 1 - soft_step(shape.rubbed - 0.35f, shape.rubbed + 0.45f, edge + 0.30f * wide + 0.15f * rough);
+        bright *= 1 + tint.pale * std::max(rubbed, 1 - broad);
+        const float pit = soft_step(0.50f, 0.85f, -rough - 0.5f * here.fine) * std::max(sort - 0.6f, 0.0f) * (1 - rubbed);
+        bright *= 1 - 0.22f * pit;
+        texel.high -= 0.16f * pit;
     }
     if (shape.disc > 0) {
         // Light falls on its rim from above, and each corner of the stone has a notch.
@@ -233,7 +320,30 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
         bright *= (1 - 0.42f * bell(off * (1 / 0.85f)) * std::clamp(down * (1 / shape.disc), -0.65f, 1.0f)) * (1 - 0.40f * notch);
     }
     if (tint.clouds > 0) colour = mixed(colour, mixed(colour, 0xa9a4ac, 0.6f), tint.clouds * cloud_at(slab, across, down, wide, rough));
-    if (shape.carved != 0) {
+    if (shape.ribs > 0) {
+        // Two levels, and ribs whose tops feet have rounded. Below the upper edge of a field lies its shade, as it is drawn, but a joint is darker: it is what one sees
+        // first of a plate. Moss and damp dust are down there, the more the further from feet.
+        const float grown = 0.90f + 0.10f * here.rough - 0.12f * here.walked, deep = 1 - soft_step(0.35f, 1.25f, cut.below + chips), top = soft_step(0, 0.9f, std::min(-cut.in, cut.joint - 0.35f));
+        const float gap = 1 - soft_step(0.24f, 0.58f, cut.joint + chips);
+        // Rounder than the paint shows them, and dark where they are steep: else a lamp far away draws a wire along each. In the lighter qualities their light is
+        // painted, so half of that is as much there.
+        const float side = 1 - soft_step(-0.55f, 0.50f + 1.2f * rises, cut.in + chips), bed = 1 - soft_step(0.15f, 0.95f, cut.joint + chips);
+        texel.high += shape.ribs * (fine_ > 2 ? 1.0f : 0.5f) * ((0.15f + 0.20f * top) * side - 0.65f * (1 - side) - 0.75f * bed) + 0.10f * (1 - mark) * grown * here.rough;
+        bright *= (1 - 0.8f * side * (1 - side) * (1 - rises)) * (1 - 0.2f * bed * (1 - bed));
+        colour = mixed(colour, mixed(tint.hollow, tint.line_of_shade, 0.40f * deep), (1 - mark) * grown);
+        colour = mixed(colour, mixed(tint.line_of_shade, style.joint.light, 0.4f * here.walked), 0.92f * gap);
+        bright *= 1 + 0.05f * mark * (1 - gap) * here.walked;
+        texel.gloss *= 0.4f + 0.6f * mark;
+        const GroundCarving::Plate& plate = carving_->plate_of(here, cut);
+        colour = colour * plate.kin;
+        texel.high -= plate.across * static_cast<float>(cut.right) + plate.down * static_cast<float>(cut.down);
+    } else if (shape.silt > 0) {
+        // Smooth and dull, and only where water is left in the furrows it gleams. A pebble has a tone of its own.
+        texel.high += shape.silt * silt.high + swell_at(here, shape);
+        colour = mixed(colour, mixed(tint.hollow, style.joint.light, silt.own), 0.75f * silt.stone);
+        bright *= 1 + tint.line * silt.light + 0.04f * std::max(silt.high, 0.0f);
+        texel.gloss += 0.55f * soft_step(0.25f, 0.70f, silt.wet * (0.7f + 0.6f * here.hollow + 0.3f * wide)) + 0.10f * silt.stone;
+    } else if (shape.carved != 0) {
         const float much = left_of(mark, slab.worn, here);
         texel.high += shape.carved * much;
         bright *= 1 + tint.line * much;
@@ -242,10 +352,20 @@ GroundTexel GroundLooks::shade_stone(const GroundPlace& here, float edge, const 
     const float edges = tint.reach > 20 ? soft_step(0, 1, 1 - here.near / tint.reach) * (1 - 0.6f * here.walked) : dirt;
     bright *= (1 - tint.edges * edges * (1 + 0.5f * rough)) * (1 + tint.trodden * here.walked);
     texel.gloss *= (1 - 0.55f * dirt) * (1 - dull);
+    if (style.track > 0 && here.track > 0) {
+        // What crawls there has only touched what stands highest: of each splinter the side that is tilted up, and most of all its edge. It is smooth and a little paler.
+        const float up = across * slab.tilt_across + down * slab.tilt_down + 0.05f * wide, line = bell((edge - 0.9f) * (1 / 0.9f));
+        const float much = style.track * here.track * soft_step(-0.02f, 0.13f, up) * (0.55f + 0.45f * line);
+        texel.gloss += (0.92f - texel.gloss) * much;
+        texel.high -= shape.rough * (0.7f * wide + 0.3f * rough) * much;
+        bright *= 1 + 0.30f * much;
+    }
     if (style.damp > 0) {
         const float damp = damp_at(here, style);
         bright *= 1 - 0.20f * damp;
-        texel.gloss += (std::max(0.66f, texel.gloss) - texel.gloss) * damp;
+        // Damp or dry, of rock with ridges only these shine.
+        const float shines = style.crests > 0 ? 0.26f + 0.40f * texel.ridge : 0.66f;
+        texel.gloss += (std::max(shines, texel.gloss) - texel.gloss) * damp;
     }
     texel.paint(colour, bright);
     if (edge < 1.8f) {
@@ -282,10 +402,16 @@ GroundTexel GroundLooks::shade_joint(const GroundPlace& here, float edge, const 
         return texel;
     }
     const float moss = cover_at(here, style.cover), rise = std::min(out * (1 / 2.2f), 1.0f);
-    // Where one walks earth and dust have been trodden into them.
-    texel.high = joint.high * (1 - 0.55f * here.walked) + 0.24f * rise * (1 - here.walked) + style.cover.high * moss + joint.rough * here.rough * (1 - 0.5f * here.walked) + 0.07f * here.fine;
-    texel.gloss = std::max(0.70f * (1 - moss) * damp_at(here, style), 0.03f) + style.cover.gloss * moss;
-    texel.paint(mixed(mixed(joint.dark, joint.light, 0.5f + 0.40f * here.rough + 0.35f * here.fine + 0.75f * here.walked), cover_tone(here, style.cover), moss), dark);
+    // Where one walks earth and dust have been trodden into them, and what crawls has ground the stones themselves to powder.
+    const float ground = style.track * here.track, trodden = std::max(here.walked, ground);
+    texel.high = joint.high * (1 - joint.fills * trodden) + 0.24f * rise * (1 - trodden) + style.cover.high * moss + joint.rough * here.rough * (1 - 0.5f * trodden) + 0.07f * here.fine;
+    texel.gloss = std::max((style.crests > 0 ? 0.35f : 0.70f) * (1 - moss) * damp_at(here, style), 0.03f) + style.cover.gloss * moss;
+    const Paint filled = mixed(mixed(joint.dark, joint.light, 0.5f + 0.40f * here.rough + 0.35f * here.fine + 0.75f * here.walked), style.tint.colour, 0.55f * ground);
+    texel.paint(mixed(filled, cover_tone(here, style.cover), moss), dark);
+    // Bits of the same stone, only where nobody pushes them aside
+    constexpr float kNoFeet = 0.3f;
+    if (joint.crumbs > 0 && trodden < kNoFeet) add_pebbles(here, joint.crumbs * (1 - trodden * (1 / kNoFeet)), joint.light, mixed(joint.light, style.tint.colour, 0.7f), texel);
+    if (style.tint.lit > 0) texel.high *= calm_;
     const float hot = heat_at(here) * soft_step(0.26f, 0.85f, out + 0.10f * here.rough);
     // In the middle of a wide one it has a crust.
     const float crust = 1 - 0.7f * soft_step(1.1f, 2.4f, out);
@@ -390,6 +516,7 @@ void GroundLooks::read(int top, int bottom) {
     const int width = ground_.width(), height = ground_.height();
     for (int y = std::max(top - 1, 0); y < std::min(bottom + 1, height); y++) {
         if (std::exchange(read_[static_cast<size_t>(y)], uint8_t{1})) continue;
+        if (carving_) carving_->prepare(y);
         const size_t line = static_cast<size_t>(y * width);
         for (size_t at = line; at < line + static_cast<size_t>(width);) {
             const uint8_t ground = ground_.grounds[at];

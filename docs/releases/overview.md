@@ -4,7 +4,7 @@ Each release has a page here, `docs/releases/TAG.md`. It is the text of the rele
 
 ## How a page is written
 
-`python3 tools/changelog.py release VERSION` moves the entries into `CHANGELOG.md`. Write one paragraph with the news below the new heading, move the 5 to 12 entries that a player would try first under `### Highlights`, the first heading of the version, and make one entry of several about the same thing. `python3 tools/changelog.py notes VERSION` then drafts the page, with a TODO for whatever it cannot know. Its parts:
+`python3 tools/beyond.py release plan VERSION` drafts it out of the entries in `changelog.d/`, with a TODO for whatever it cannot know, and says what is still missing. Choose the 5 to 12 entries that a player would try first, and make one highlight of several about the same thing. `CHANGELOG.md` gets the same paragraph with the news and the same highlights from it. The parts of a page:
 
 - **One picture of the game**, a title in one line (`<h2 align="center">`) and one paragraph: what is new for the player, nothing else. Below it one line on where bugs go.
 - **`## ✨ Highlights`:** each a `###` with its sentence, a picture and its text.
@@ -18,6 +18,7 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 
 - [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
 - [Playing a pre-release](pre-releases.md): where they are, the next one, reports.
+- [3.0.0-beta.6](v3.0.0-beta.6.md): Two friends in one adventure, over the internet or on one screen, dungeons that rise above their walls, a view over Link's shoulder, an old forest with fog, homes in Rebel Village, and four more languages.
 - [3.0.0-beta.5](v3.0.0-beta.5.md): Hyrule Castle as a hall in the storm, flames that burn, shadows that every fire throws, old trees with bark and roots, wood with a grain, and what Link lifts is in his hands.
 - [3.0.0-beta.4](v3.0.0-beta.4.md): a stick under the thumb, a lamp at Link's belt, a quick way on after a death, and chests, doors and the pub made anew.
 - [3.0.0-beta.3](v3.0.0-beta.3.md): water in every area, snow and fireworks, light that comes back, HDR, W A S D, and a game that waits for your controller.

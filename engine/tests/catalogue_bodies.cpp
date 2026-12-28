@@ -8,9 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "carved.h"
 #include "catalogue/judge.h"
 #include "known_bodies.h"
 #include "system_checks.h"
+
+#include "tests/model_pack.h"
 
 using namespace beyond;
 
@@ -55,10 +58,7 @@ std::map<std::string, Judgement> judge_all(const std::vector<Body>& bodies) {
     return all;
 }
 
-// Not all compilers agree on the last digits of a number, and one pixel more or less counts in small pictures. So what is close to a limit is neither right
-// nor wrong.
 void test_rules(const std::map<std::string, Judgement>& all) {
-    constexpr double kClose = 0.15;
     for (int i = 0; i < kRules; i++) {
         const Rule& rule = kRuleTable[i];
         std::set<std::string> known = words_of(kKnown[i]);
@@ -76,8 +76,10 @@ void test_rules(const std::map<std::string, Judgement>& all) {
 
 int tell(const std::map<std::string, Judgement>& all, int count, char** words) {
     printf("%-32s %7s %7s %7s %7s %7s %7s\n", "", "shows", "open", "hovers", "beside", "smeared", "crowded");
-    for (const auto& [name, found] : all) {
-        if (count && std::none_of(words, words + count, [&, &name = name](const char* word) { return name.find(word) != std::string::npos; })) continue;
+    for (const auto& one : all) {
+        const std::string& name = one.first;
+        const Judgement& found = one.second;
+        if (count && std::none_of(words, words + count, [&](const char* word) { return name.find(word) != std::string::npos; })) continue;
         printf("%-32s %7.1f %7.1f %7.2f %7.2f %7.1f %7.2f\n", name.c_str(), found.shows, found.open, found.hovers, found.beside, found.smeared, found.crowded);
     }
     return 0;
@@ -86,6 +88,8 @@ int tell(const std::map<std::string, Judgement>& all, int count, char** words) {
 }  // namespace
 
 int main(int count, char** words) {
+    open_models();
+    load_carved();
     const std::map<std::string, Judgement> all = judge_all(all_bodies());
     if (count > 1 && !std::strcmp(words[1], "tell")) return tell(all, count - 2, words + 2);
     test_rules(all);

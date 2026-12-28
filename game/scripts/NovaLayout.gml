@@ -27,8 +27,14 @@ function NovaLayout_Stage() {
     return stage;
 }
 
-// Where the 256x224 of the game are now. What stands at a thing in the room counts from there (NovaHD_Point)
-function NovaWorldRect(width, height) { return NovaLayout_StageIn(width, height); }
+// Where the 256x224 of the game are now. What stands at a thing in the room counts from there (NovaHD_Point). The eye behind Link sees as far aside as the screen is
+// wide, so its picture has all of the window, and hearts and panels stand where they stand around a stage. On a phone that is held upright it ends at the buttons,
+// or he would walk behind them
+function NovaWorldRect(width, height) {
+    if (!NovaThird_On()) return NovaLayout_StageIn(width, height);
+    var part = NovaTouch_Part();
+    return {x: 0, y: 0, w: width, h: NovaTouch_There() && height > width ? part[1] + part[3] : height};
+}
 
 // The HD-2D picture has all of the window, also on a phone. While it flies into the game, the flight says what it needs. Of oRender, for the picture that comes:
 // before its first one the view is not on yet, so there the player's wish says it
@@ -36,7 +42,7 @@ function NovaLayout_Fill() { if (global.NovaFlight == undefined) NovaTouch_Fill(
 
 // `tilted` is whether it is for the HD-2D picture
 function NovaHUDLayout(width, height, tilted = NovaHD_On()) {
-    var stage = tilted ? NovaLayout_Stage() : NovaWorldRect(width, height), world = stage;
+    var stage = tilted ? NovaLayout_Stage() : NovaLayout_StageIn(width, height), world = tilted && NovaThird_On() ? NovaWorldRect(width, height) : stage;
     var fit = min(world.w / 256, world.h / 224);
     var scale = max(1, min(floor(fit), round(fit * 0.75)));
     var columns = floor(world.w / scale);
@@ -44,15 +50,14 @@ function NovaHUDLayout(width, height, tilted = NovaHD_On()) {
     var left = world.x + floor((world.w - columns * scale) / 2);
     var top = world.y + floor((world.h - rows * scale) / 2);
     // Side gutters wide enough for the original 72-pixel Status panels dock them there, on a phone between its buttons
-    var free = !tilted && NovaTouch_There() ? NovaTouch_Free(NovaSidesButtons, height, NovaTouchUse.Play) : [0, height];
-    var panel_top = max(world.y, free[0]);
-    var panel_bottom = min(world.y + world.h, free[1]);
-    var panel_scale = floor(min((world.x - 8) / 72, (panel_bottom - panel_top) / 224));
+    var panel_top = world.y, panel_bottom = world.y + world.h;
+    var free = !tilted && NovaTouch_There() ? NovaTouch_FreeBeside(NovaSidesButtons, world.x, panel_top, panel_bottom, width, height) : [panel_top, panel_bottom];
+    var panel_scale = floor(min((world.x - 8) / 72, (free[1] - free[0]) / 224));
     var layout = {scale: scale, width: columns, height: rows, x: left, y: top,
         world_left: world.x, world_top: world.y, world_width: world.w, world_height: world.h, world_x: world.w / 256, world_y: world.h / 224,
         stage_left: stage.x, stage_top: stage.y, stage_width: stage.w, stage_height: stage.h,
         screen_width: width, screen_height: height, panel_scale: panel_scale, docked: panel_scale >= 2,
-        panel_y: floor((panel_top + panel_bottom - 224 * panel_scale) / 2),
+        panel_y: floor((free[0] + free[1] - 224 * panel_scale) / 2),
         above: 0, below: 0, beside: stage.x, raised: false, sides: 0, low: undefined, touch: false, covered_bottom: 0,
         right: left + (columns - 16) * scale, footer_y: top + (rows - 15) * scale,
         footer_left: left + 16 * scale, footer_width: (columns - 32) * scale};

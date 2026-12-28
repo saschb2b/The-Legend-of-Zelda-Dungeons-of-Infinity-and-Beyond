@@ -65,6 +65,7 @@ public:
     struct Sky {
         float left = 0, top = 0, wide = 0, high = 0;
         float time = 0, wind = 1;
+        float much = 1;                       // of the rain that is allowed
         Cover (*cover)(const void* self, float x, float y) = nullptr;
         const void* self = nullptr;
         const std::vector<Body>* bodies = nullptr;
@@ -87,6 +88,7 @@ public:
     const std::vector<Body>& bodies() const { return bodies_; }
 
     static constexpr float kOpen = 2;         // so long is a drop's way that is seen at once: a thirtieth of a second
+    static constexpr float kRuns = 0.693f;    // so far down a wall does water run in a step
 
     // Whoever draws it sees it as it was so many steps before the last one, less than 1 (between.h).
     void look_back(float early) { early_ = early; }

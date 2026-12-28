@@ -12,6 +12,7 @@
 // - what the graphics chip finds out about a lamp that goes about is what slow rays through the heights of its room say, also for the light that comes in through a door;
 // - no wall keeps the light of a lamp that hangs on it from the floor along its foot, and no door what is sent through it;
 // - in the open a shadow goes on from one room into the next one, and in the window of a phone that is held upright every room is there that it shows;
+// - the first picture after that phone was turned shows the land on both sides;
 // - nothing has its light from a canvas or from numbers that somebody else has left there (left_behind.h).
 // With TELL it lists all kinds of things and what became of them.
 #include <algorithm>
@@ -33,6 +34,8 @@
 #include "shade_by_rays.h"
 #include "system/real_files.h"
 #include "view/air_marks.h"
+#include "view/leaf_shade.h"
+#include "view/model_files.h"
 #include "view/read.h"
 
 using namespace beyond;
@@ -54,6 +57,9 @@ constexpr struct {
     const char *room, *begins;
 } kFights[] = {{3, "boss", ""}, {7, "boss", ""}, {11, "boss", ""}, {13, "1", "202 set oBoss_Aghanim Intro 0\n202 set oBoss_Aghanim alarm.5 -1\n"}};
 
+// It floats over a table, so it needs a mark there. Whatever else is on something lies on it.
+constexpr std::string_view kFloats = "oItem_Kinstone_Main";
+
 // Things that stand on a floor and may do so without a shadow.
 constexpr std::string_view kNeedNone[] = {
     "oLinkRevive",     // it is the hero, who has one
@@ -69,6 +75,7 @@ struct Kind {
 struct Findings {
     std::map<std::string, Kind> kinds;
     int pictures = 0, rooms = 0, pale = 0, stray = 0, twisted = 0, cut = 0, left = 0, shown = 0, missing = 0;
+    bool is_turned = false;  // a phone, and the first picture was right
     double apart = 0;
     std::string where_pale, where_stray, where_twisted, where_cut, where_left, where_missing;
     std::set<std::pair<double, double>> borders;  // the middle of each that was seen
@@ -130,6 +137,9 @@ bool Tour::start([[maybe_unused]] const std::string& reference, [[maybe_unused]]
     if (!files.write("nova-stage.txt", {reinterpret_cast<const uint8_t*>(all.data()), all.size()}, error) || !drawing.start(engine->game, test::CanvasesByName::find, error, true)) {
         return printf("%s\n", error.c_str()), false;
     }
+    // A tour starts the engine without Play. Use the same packed models
+    // for the shadows as the running game.
+    ModelFiles::start([this](const std::string& path, std::vector<uint8_t>& to) { return files.read(path, to); });
     input.start(false);
     engine->picture.start(kWidth, kHeight);
     window.show_game_in({0, 0, kWidth, kHeight});
@@ -205,6 +215,13 @@ void Tour::look_around(Findings& all) {
     for (int64_t number = kOnPhone; number < kOnPhone + kOpen / 2 * kEach; number++) {
         if (step(number) && (number - kOnPhone) % kEach == kSettled) look_beside(all);
     }
+    // Then it is turned. The first picture shows as much of the land to the left as to the right.
+    window.show_game_in({240, 0, 720, 540});
+    engine->picture.set_window(1200, 540);
+    engine->picture.set_whole({1200, 540, 0, 0});
+    const bool is_drawn = step(kOnPhone + kOpen / 2 * kEach);
+    const TiltedCamera::Sides sides = engine->hd_view.parts().scene.camera.sides();
+    all.is_turned = is_drawn && sides.left > 80 && std::fabs(sides.left - sides.right) < 1;
 }
 
 void Tour::look(Findings& all, bool at_rooms) {
@@ -252,10 +269,10 @@ void Tour::look_again(Findings& all, const std::string& there) {
 }
 
 // Why nothing on a floor has to say where something is. nullptr: it has to.
-const char* excuse_of(const Stand& stand, const RoomModels& rooms) {
+const char* excuse_of(const Stand& stand, const RoomModels& rooms, bool floats) {
     if (stand.type->kind != ThingType::kStanding || stand.is_painted()) return "is no thing that stands";
     if (stand.hung) return "hangs on a wall";
-    if (stand.is_up()) return "lies on something";
+    if (stand.is_up() && (!floats || stand.cell.width == 0)) return "lies on something";
     if (stand.gate && stand.inside > 0) return "is in a door";
     if (stand.twin) return "is a part of the room";
     if (stand.type->held) return "is in a hand";
@@ -274,7 +291,7 @@ void Tour::look_at_kinds(Findings& all, const std::string& there) {
         AirMarks::Mark mark;
         if (AirMarks::find(parts.scene.bodies(), stand, mark)) {
             kind.marks++;
-        } else if (const char* const excuse = excuse_of(stand, parts.rooms)) {
+        } else if (const char* const excuse = excuse_of(stand, parts.rooms, name_of(stand) == kFloats)) {
             kind.excused++;
             kind.excuse = excuse;
         } else if (stand.has_shadow() && stand.touch.air <= AirMarks::kStarts) {
@@ -339,6 +356,41 @@ bool is_on_way(double x, double y, const Owner& body, double across, double down
     return false;
 }
 
+// A branch can move in the light without its tree standing in the room. Keep a second canvas with just the leaves at this instant.
+// A place that no body accounts for must have exactly the shade of a leaf there, and only in the main light.
+std::vector<uint8_t> shade_of_leaves(const HdView::Parts& parts, Graphics& graphics, int width, int height) {
+    std::vector<uint8_t> pixels;
+    const auto before = graphics.settings();
+    int canvas = 0;
+    parts.rooms.each([&](const RoomModel& model) {
+        const Sunlight& light = parts.lighting.room(model.index).sunlight;
+        for (int i = 0; i < light.count; i++) {
+            const RoomWindow& window = light.panes[i].window;
+            if (window.style != RoomWindow::kBreach) continue;
+            if (!canvas) {
+                canvas = graphics.add_surface(width, height);
+                graphics.set_target(canvas);
+                graphics.set_colour_writes(true, true, true, true);
+                graphics.set_blending(true);
+                graphics.clear(0);
+            }
+            FloorPair::each(parts.scene.atlas, [&](bool upper) {
+                FloorPair::use(graphics, parts.scene.atlas, upper);
+                const LeafField field = leaf_field_of(light, window, upper ? 0 : static_cast<float>(kLowerFloor));
+                parts.scene.shadows().leaves().draw(field, parts.lighting.time());
+            });
+        }
+    });
+    if (canvas) {
+        graphics.reset_target();
+        pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+        graphics.read(canvas, {0, 0, width, height}, pixels.data());
+        graphics.remove_texture(canvas);
+        graphics.set_settings(before);
+    }
+    return pixels;
+}
+
 void Tour::look_at_canvas(Findings& all, const std::string& there) {
     const HdView::Parts parts = engine->hd_view.parts();
     if (parts.lighting.rain()) return;  // the storm has shadows of another kind
@@ -347,6 +399,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
     if (width <= 0 || height <= 0) return check(false, there + ": there is no canvas with shadows");
     std::vector<uint8_t> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
     graphics.read(canvas, {0, 0, width, height}, pixels.data());
+    const auto leaves = shade_of_leaves(parts, graphics, width, height);
     std::vector<Owner> bodies;
     for (const Stand& stand : parts.stands) bodies.push_back(body_of(stand));
     const Rectangle& seen = parts.scene.atlas.above;
@@ -367,9 +420,11 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
             if (!flies && (!has_foot || stand.type->shines())) continue;  // A flame lights the floor below it.
             const double x = flies ? body.mark_x : body.before_x, y = flies ? body.mark_y : body.before_y;
             if (x < number(seen.left) + 12 || x > number(seen.right) - 12 || y < number(seen.top) + 12 || y > number(seen.bottom) - 12) continue;
+            // The mark of a boomerang has its shape, and there may be floor in its middle.
+            const int around = AirMarks::lies(stand) ? static_cast<int>(std::max(body.mark_half, body.mark_deep)) : 3;
             int darkest = 0;
-            for (int row = -3; row <= 3; row++) {
-                for (int column = -3; column <= 3; column++) {
+            for (int row = -around; row <= around; row++) {
+                for (int column = -around; column <= around; column++) {
                     if (const uint8_t* const pixel = pixel_of(x + column, y + row)) darkest = std::max<int>(darkest, pixel[0]);
                 }
             }
@@ -402,6 +457,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
                         near = fire.sum() > 0 && is_on_way(x, y, body, across / far * length, down / far * length, 0.2 * body.tall + 2);
                     }
                 }
+                if (!main && !leaves.empty()) main = leaves[static_cast<size_t>(pixel - pixels.data()) + 3] == pixel[3];
                 if (main && near) continue;
                 all.stray++;
                 all.where_stray = there + at(x, y) + (upper ? " on the upper floor" : " on the lower floor") + (main ? "" : ", of the main light") + (near ? "" : ", of all light");
@@ -418,7 +474,7 @@ void Tour::look_at_rooms(Findings& all, const std::string& there) {
     if (!model || model->index == seen_room || parts.lighting.room(model->index).rain) return;
     seen_room = model->index;
     all.rooms++;
-    const Slant fall = Lighting::fall_in(*model, parts.lighting.room(model->index).dark);
+    const Slant fall = Lighting::fall_in(*model, parts.lighting.room(model->index).dark, parts.lighting.hour_in(*model));
     for (const HeightMap* const heights : {&model->heights.lower, &model->heights.upper}) {
         if (heights->rises.empty() || !heights->any || (fall.across == 0 && fall.down == 0)) continue;
         RoomShadeBuilder builder(*heights, fall);
@@ -488,6 +544,7 @@ void Tour::look_beside(Findings& all) {
 void Tour::finish() {
     engine->world.stop();
     engine->picture.stop();
+    ModelFiles::stop();
     engine.reset();
     drawing.stop();
     input.stop();
@@ -570,6 +627,7 @@ int main(int count, char** arguments) {
     for (const auto& [name, times] : test::CanvasesByName::wrong) check(false, name + " was not the same canvas for all shaders, " + std::to_string(times) + " times");
     check(all.borders.size() == (has_village ? 7 : 0), "between six rooms in two rows are seven borders, and it has seen " + std::to_string(all.borders.size()));
     check(all.missing == 0 && (all.shown > 0) == has_village, "of " + std::to_string(all.shown) + " places in the village that a phone shows " + std::to_string(all.missing) + " have no room, the last one in " + all.where_missing);
+    check(all.is_turned == has_village, "the first picture after a phone was turned shows the land on both sides");
     printf("%d pictures of %d rooms, %d kinds of things with a shadow or a mark. What stands still is at most %.3f from slow rays.\n", all.pictures, all.rooms, told, all.apart);
     test::close_context();
     return result();

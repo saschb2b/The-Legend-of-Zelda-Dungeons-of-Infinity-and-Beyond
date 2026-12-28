@@ -33,7 +33,14 @@ void App::set_pace_between() {
     // The benchmark says how fast a device is, so it has the same to do everywhere.
     const bool can = wants && !options_.counted() && begun_ && !prepares_ && play_.has_rooms() && !play_.about().journey.is_on;
     const double refresh = clock_.refresh(), picture = can ? play_.picture_takes() : 0;
-    const int before = clock_.every(), every = can ? extra_.every(Clock::now(), refresh, clock_.steps_per_refresh(), step_takes_, picture) : 0;
+    const auto choose = [&] { return can ? extra_.every(Clock::now(), refresh, clock_.steps_per_refresh(), step_takes_, picture) : 0; };
+    const int before = clock_.every();
+    int every = choose();
+    if (can && every != 1 && play_.draw_less()) {
+        extra_ = {};
+        every = choose();
+        if (options_.reports()) log_line("Step %lld, smooth motion: the picture has fewer pixels now", static_cast<long long>(steps_));
+    }
     clock_.set_every(every);
     if (every == before || !options_.reports()) return;
     constexpr int kLines = 60;

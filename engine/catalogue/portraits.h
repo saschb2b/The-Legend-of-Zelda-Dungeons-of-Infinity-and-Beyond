@@ -1,5 +1,5 @@
 // Pictures of a body alone, from any side, on a plain ground and in a plain light. Unlike the game this has a depth buffer, so it shows whatever is there, and
-// what is missing: the inner side of a face is dark red.
+// what is missing: the inner side of a face is dark red. Only for the camera of the game it can draw as the game does (Portrait::in_order).
 #pragma once
 
 #include "catalogue/bodies.h"
@@ -42,6 +42,7 @@ struct Portrait {
     double scale = 4;   // so many for one of the game
     Vector middle;      // of the body, which is in the middle of the picture
     double left = 0, top = 0, right = 0, bottom = 0;  // the place of the game's drawing on its ground, which a line goes around
+    bool in_order = false;  // without a depth buffer: whatever comes later in Built::seen covers what is there, also if it is further away
 };
 
 // How much of what one sees of it are inner sides, which should never be seen, and how much of the picture it takes, both from 0 to 1.
@@ -49,9 +50,14 @@ struct Seen {
     double inside = 0, share = 0;
 };
 
-// Adds the picture to a larger one, with its upper left corner there.
+// Adds the picture to a larger one, with its upper left corner there. The alpha of a pixel says how much of it the body covers.
 Seen take_portrait(const Built& body, const Paints& paints, const Portrait& how, const Sight& sight, Pixels& to, int left, int top);
+// Of a hundred parts of what the camera of the game sees of a body so many show something that lies behind what is nearer, only because it is drawn later. From
+// any other side, and in its shadow, such a body is another one. Where leaves are among its faces nobody can tell: 0.
+double disorder(const Built& body, const Paints& paints, Portrait how, const Sight& sight);
 // Only what one would see on it, as if nothing of the body were cut out. That takes a small part of the time.
 Seen look_at(const Built& body, const Portrait& how, const Sight& sight);
+// The bare form with a line along each edge, each face in the colour of what is wrong with it (Mesh::marks). What nobody ever sees shines through in red.
+void take_draft(const Built& body, const std::vector<uint16_t>& marks, const Portrait& how, const Sight& sight, Pixels& to, int left, int top);
 
 }  // namespace beyond

@@ -13,15 +13,24 @@ const Drawing::Glyph* Drawing::Font::find(uint32_t character) const {
 }
 
 const Drawing::Glyph* Drawing::Font::show(uint32_t character) const {
-    const Glyph* glyph = find(character);
-    if (glyph || sprite >= 0) return glyph;
+    if (character == kSoftHyphen) return nullptr;
+    if (const Glyph* glyph = find(character)) return glyph;
     constexpr uint32_t kBox = 9647;
-    return find(kBox);
+    return find(sprite >= 0 ? plain_letter(character) : kBox);
 }
 
 float Drawing::Font::advance(uint32_t character) const {
+    if (character == kFirmSpace) return advance(' ');
+    if (character == kNarrowSpace) return std::ceil(advance(' ') / 2);
     if (const Glyph* glyph = show(character)) return glyph->advance;
     return character == ' ' ? space : 0;
+}
+
+void Drawing::Font::sort() {
+    std::stable_sort(glyphs.begin(), glyphs.end(), [](const Glyph& a, const Glyph& b) { return a.character < b.character; });
+    if (glyphs.empty()) return;
+    first = static_cast<int>(glyphs.front().character);
+    last = static_cast<int>(glyphs.back().character);
 }
 
 void Drawing::add_file_fonts(const Game& game) {
@@ -62,18 +71,16 @@ int Drawing::add_sprite_font(int sprite, std::string_view characters, bool propo
         const Picture picture = without_empty(stored);
         Glyph glyph;
         glyph.character = read_character(characters, at);
-        if (std::any_of(font.glyphs.begin(), font.glyphs.end(), [&](const Glyph& other) { return other.character == glyph.character; })) continue;
         glyph.picture = picture;
         glyph.x = proportional ? 0 : picture.left;
         glyph.y = picture.top;
         glyph.advance = (proportional ? picture.width : static_cast<float>(from->width)) + static_cast<float>(separation);
         font.glyphs.push_back(glyph);
     }
-    std::sort(font.glyphs.begin(), font.glyphs.end(), [](const Glyph& a, const Glyph& b) { return a.character < b.character; });
-    if (!font.glyphs.empty()) {
-        font.first = static_cast<int>(font.glyphs.front().character);
-        font.last = static_cast<int>(font.glyphs.back().character);
-    }
+    font.sort();
+    // A character that comes twice has its first picture
+    const auto same = [](const Glyph& a, const Glyph& b) { return a.character == b.character; };
+    font.glyphs.erase(std::unique(font.glyphs.begin(), font.glyphs.end(), same), font.glyphs.end());
     fonts_.push_back(std::move(font));
     return static_cast<int>(fonts_.size()) - 1;
 }
@@ -84,6 +91,29 @@ int Drawing::add_sprite_font(int sprite, int first, bool proportional, int separ
     std::string characters;
     for (size_t i = 0; i < from->pictures.size(); i++) append_character(characters, static_cast<uint32_t>(first) + static_cast<uint32_t>(i));
     return add_sprite_font(sprite, characters, proportional, separation);
+}
+
+int Drawing::add_letters(int sprite, const LetterSheet& sheet, int separation) {
+    std::string characters;
+    for (const uint32_t letter : sheet.letters) append_character(characters, letter);
+    const int number = add_sprite_font(sprite, characters, true, separation);
+    if (number < 0) return number;
+    Font& font = fonts_[static_cast<size_t>(number)];
+    std::vector<Glyph> more;
+    for (const LetterSheet::Marked& one : sheet.marked) {
+        const Glyph* const base = font.find(one.base);
+        const Glyph* const mark = font.find(one.mark);
+        if (!base || !mark) continue;
+        Glyph glyph = *base;
+        glyph.character = one.letter;
+        glyph.mark = mark->picture;
+        glyph.mark_x = static_cast<float>(one.x) + mark->x;
+        glyph.mark_y = static_cast<float>(one.y) + mark->y;
+        more.push_back(glyph);
+    }
+    font.glyphs.insert(font.glyphs.end(), more.begin(), more.end());
+    font.sort();
+    return number;
 }
 
 const Drawing::Font* Drawing::find_font(int font) const {
@@ -185,6 +215,7 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
         const float lefts[] = {0, -half(line.width), -line.width};
         Place pen = first;
         go(pen, lefts[horizontal_], 0);
+        const Place begin = pen;
         uint32_t before = 0;
         for (size_t at = line.begin; at < line.end;) {
             const uint32_t character = read_character(text, at);
@@ -198,17 +229,36 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
                     if (static_cast<uint32_t>(pair.character) == before) go(pen, static_cast<float>(pair.amount), 0);
                 }
             }
-            if (character != ' ') {  // a sprite font may have a picture for it, which is not drawn
-                const Picture& picture = glyph->picture;
-                const float left = glyph->x * x_scale, top = glyph->y * y_scale;
+            const auto show = [&](const Picture& picture, float across, float down) {
+                const float left = across * x_scale, top = down * y_scale;
                 one_quad(picture.texture, {left, top, left + picture.width * x_scale, top + picture.height * y_scale},
                          {picture.u1, picture.v1, picture.u2, picture.v2}, pen);
-            }
+            };
+            const bool blank = character == ' ' || character == kFirmSpace || character == kNarrowSpace;
+            if (!blank) show(glyph->picture, glyph->x, glyph->y);  // a sprite font may have a picture of a space, which is not drawn
+            if (glyph->mark.texture) show(glyph->mark, glyph->mark_x, glyph->mark_y);
             go(pen, glyph->advance, 0);
             before = character;
         }
+        if (seen_lines) note_line(text.substr(line.begin, line.end - line.begin), begin, pen, font->height * y_scale);
         go(first, 0, step);
     }
+}
+
+void Drawing::note_line(std::string_view text, const Place& begin, const Place& end, float height) {
+    const Matrix& projection = graphics.matrix(Graphics::kProjection);
+    const Matrix all = graphics.matrix(Graphics::kWorld) * graphics.matrix(Graphics::kView) * projection;
+    const Area& port = graphics.port();
+    const float down_x = height * begin.sine, down_y = height * begin.cosine;
+    SeenLine seen = {std::string(text), graphics.target(), {1e9f, 1e9f, -1e9f, -1e9f}};
+    for (const Point& corner : {Point{begin.x, begin.y}, Point{end.x, end.y}, Point{begin.x + down_x, begin.y + down_y}, Point{end.x + down_x, end.y + down_y}}) {
+        const auto place = [&](int side) { return corner.x * all.at[side] + corner.y * all.at[4 + side] + all.at[12 + side]; };
+        const float across = place(0) / place(3), down = place(1) / place(3) * (projection.at[5] < 0 ? -1.0f : 1.0f);  // a window has its first row at the top
+        const float x = static_cast<float>(port.x) + (across + 1) / 2 * static_cast<float>(port.width);
+        const float y = static_cast<float>(port.y) + (down + 1) / 2 * static_cast<float>(port.height);
+        seen.box = {std::min(seen.box.left, x), std::min(seen.box.top, y), std::max(seen.box.right, x), std::max(seen.box.bottom, y)};
+    }
+    seen_lines->push_back(std::move(seen));
 }
 
 }  // namespace beyond

@@ -35,7 +35,8 @@ public:
     // Starts a voice. `gain` and `pitch` are multiplied with those of the sound, `start` is in seconds.
     // Of 128 voices one with the lowest priority has to stop, the oldest of them. Gives the voice's number, or -1 if there is
     // no such sound or all voices are more important.
-    int play(int sound, double priority, bool loops, double gain = 1, double start = 0, double pitch = 1);
+    // `side`: from the left (-1) over the middle to the right (1), where the other ear hears nothing of it.
+    int play(int sound, double priority, bool loops, double gain = 1, double start = 0, double pitch = 1, double side = 0);
     void stop(int what);
     void stop_all();
     void pause(int what);
@@ -60,6 +61,10 @@ public:
     // 1/256 and 256.
     double pitch(int what);
     void set_pitch(int what, double pitch);
+
+    // In a large empty place the sounds that echo come back from the walls, once and so many seconds later (echo.h). With 0 seconds none does.
+    void set_echo(double seconds, double gain);
+    void set_echoes(int sound, bool echoes);
 
     // While the program is in the background: silence, and time stands still. All voices go on afterwards.
     void sleep() { output_.asleep.store(true, std::memory_order_relaxed); }

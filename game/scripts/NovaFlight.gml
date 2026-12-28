@@ -58,6 +58,7 @@ function NovaFlight_End() {
 }
 
 function NovaFlight_Step() {
+    NovaParty_Listen();
     var flight = global.NovaFlight;
     if (flight.steps == NovaFlight_First) {
         flight.waits = true;

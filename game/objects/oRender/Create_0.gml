@@ -96,6 +96,7 @@ function FadeIn(){
 	global.RoomFadeBlackOut = false;
 }
 function FadeOut(){
+	if(NovaParty_IsOn()) global.FadeIn = false; //the circle may still be opening through which he came to his friend as a small light
 	global.FadeRadius = global.FadeOutRadiusStart;
 	global.FadeRadiusV = 16;
 	global.FadeOut = true;

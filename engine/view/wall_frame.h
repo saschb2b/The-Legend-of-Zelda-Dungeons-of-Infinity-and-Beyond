@@ -28,6 +28,11 @@ public:
     // The wall south of a lower floor is cut below what hangs on it. This puts the drawing upright on its top instead, so that a row of it
     // stands there. False if there is no such wall.
     bool stand(const Walls& walls, double row);
+    // A deep sill needs a longer bracket for the bowls below it.
+    void extend_bracket(double by) { reach_ = by; }
+    double extra_reach() const { return reach_; }
+    void leave_room_for_lid() { over_chest_ = true; }
+    bool is_over_chest() const { return over_chest_; }
     bool is_standing() const { return stands_; }
     bool is_over_door() const { return over_door_; }  // and then there is the way out of the lower floor below it
     // From now on all rows of the drawing are on the wall, a little closer together.
@@ -35,7 +40,12 @@ public:
     // Lays the drawing on a low wall from just behind the feet of whoever stands before it up to its outer edge.
     void set_back();
     // What hangs there is nearer to the viewer than everybody before that wall.
-    bool is_near() const { return side_ == kSouth; }
+    bool is_near() const { return is_low(); }
+    // It is a wall over which one looks into the room, or one along which one looks. In a room that is seen from all around there are neither.
+    bool is_low() const { return side_ == kSouth && !around_; }
+    bool is_aside() const { return (side_ == kWest || side_ == kEast) && !around_; }
+    bool is_around() const { return around_; }
+    Side looks() const { return around_ ? kNorth : side_; }  // as which wall one sees it
     // The same on another piece of such a wall.
     WallFrame moved(double x, double y) const;
     bool is_like(const WallFrame& other) const;  // but for less than what one could see
@@ -71,7 +81,7 @@ private:
         double at(double up) const { return up > till ? stops : along + leans * up; }
     };
     static constexpr double kFar = 1e6, kAll = 9;
-    Walls::Kind kind() const { return side_ == kSouth ? Walls::kLow : Walls::kHigh; }
+    Walls::Kind kind() const { return is_low() ? Walls::kLow : Walls::kHigh; }
     double along_of(double x, double y) const;  // of a place in the flat picture
     static const Walls::Tile& tile_at(const Walls& walls, const Shown& shows);
     Walls::Place place_of(const Walls& walls, const Walls::Place& foot, double rows, int height) const;
@@ -81,10 +91,10 @@ private:
     Side side_ = kNorth;
     double left_ = 0, top_ = 0, wide_ = 0, tall_ = 0;
     Place corner_{}, along_{}, down_{}, out_{};
-    double deep_ = 1;
+    double deep_ = 1, reach_ = 0;
     double down_length_ = 1;  // of one row of the drawing
     double low_ = 0, high_ = 1;
-    bool stands_ = false, over_door_ = false;
+    bool stands_ = false, over_chest_ = false, over_door_ = false, around_ = false;
     End first_{-kFar, 0, kAll, -kFar}, last_{kFar, 0, kAll, kFar};
 };
 

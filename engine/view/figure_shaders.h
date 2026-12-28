@@ -43,6 +43,9 @@ uniform vec2 Shaded;    // how much of the main light walls take away, and how d
 uniform float Seen;     // 1, or how much of it shines through what hides it. Not of its feet: blades of grass stand before them. More for a ghost
 float behind(vec3 at) { return dot(at.xy, GateWay.xy) - Gate.x * (GateWay.x + GateWay.y) - (at.z - GateWay.w) * GateWay.z; }
 float through() {
+#ifdef AROUND
+    if (Seen < 0.0) return -Seen;  // so much of all of it (thinning.h)
+#endif
     if (Gate.w <= 0.0) return Seen < 1.0 ? Seen * smoothstep(4.0, 15.0, stands.w) : Seen;
     // Where the line from the eye to this pixel passes the wall
     vec3 at = stands.xyz + Lean * stands.w;
@@ -189,7 +192,21 @@ void look(float below) {
 vec4 as_drawn(float bright) {
     return vec4(min(front.rgb * bright + Spirit.rgb, 1.0) * (0.8 * front.a) + min(side.rgb * bright, 1.0) * (0.8 * side.a), front.a + side.a);
 }
-vec3 edged(vec3 lit) { return lit + (1.0 - 0.6 * lit) * Edge * brow; }
+uniform vec4 GlassAt, GlassTurn, GlassFall;  // the one coloured window beside him, as in window_shaders.h
+vec3 edged(vec3 lit) {
+    if (GlassAt.w > 0.0) {
+        float high = stands.z + stands.w * 1.65;
+        vec2 way = stands.xy + GlassFall.xy * high - GlassAt.xy;
+        vec2 at = vec2(dot(way, GlassTurn.xy), dot(way, GlassTurn.zw));
+        if (high < GlassAt.z - at.y && all(lessThan(abs(at), GlassFall.zw))) {
+            vec2 stone = jewel_in(at, GlassFall.zw);
+            // His black outlines stay black.
+            float much = GlassAt.w * past_jewel(at, GlassFall.zw, stone.y, 1.0) * smoothstep(0.06, 0.36, most(lit));
+            lit += (1.0 - lit) * blossom(at, stone.x) * (0.50 * much);
+        }
+    }
+    return lit + (1.0 - 0.6 * lit) * Edge * brow;
+}
 )";
 
 // A block around it: a face towards the eye, one above it, and light that breaks at the edges.
@@ -245,6 +262,9 @@ uniform float Least;       // light that is there even in the dark
 uniform float Limit;       // of light. One for all of him, or beside a lamp his dark side would become as light as the other one
 uniform float Clear;       // how far light goes through
 uniform float Floor;       // the height of the one below him. Above 0: he has all light
+#ifdef AROUND
+uniform vec4 Turned;       // of a card that turns to its eye: the cosine less 1 and the sine, its middle, and how much more a pixel of it rises
+#endif
 uniform vec3 Returned[4];  // what comes back from around him (returned_light.h): for what is level, and what faces the east, the south and the west
 const float kInShade = 0.25;  // so much darker a shadow makes him where no lamp lights him: one must not have to look for him
 void main() {
@@ -261,14 +281,22 @@ void main() {
     float ahead = sqrt(max(1.0 - dot(slope, slope), 0.04)), edge = smoothstep(0.35, 0.80, length(slope)) * (1.0 - side.a);
     vec3 normal = normalize(vec3(slope.x, Facing.x * slope.y + Facing.y * ahead, Facing.x * ahead - Facing.y * slope.y));
     normal = normalize(mix(normal, vec3(Side.x * 0.4, 0.80, 0.05), side.a));
+    vec2 where = stands.xy;
+    float rises = 1.65;
+#ifdef AROUND
+    float before = max(normal.y, 0.0);
+    normal.xy += Turned.xx * normal.xy + Turned.yy * vec2(-normal.y, normal.x);
+    where += (stands.x - Turned.z) * Turned.xy;
+    rises += Turned.w;
+#endif
     // The sky is above, some of the main light has been thrown about, and what turns away from the eye lies closer to what is beside it.
-    vec3 at = stands.xyz + vec3(0.0, 0.0, stands.w * 1.65);
-    float shady = Floor < 1.0 ? kInShade * (1.0 - still_at(vec2(stands.x, stands.y - 1.0), max(at.z - Floor, 0.0)).x) : 0.0;
-    find_kept(stands.xyz, max(at.z - Floor, 0.0));
+    vec3 at = vec3(where, stands.z + stands.w * rises);
+    float sun = Floor < 1.0 ? still_at(vec2(where.x, where.y - 1.0), max(at.z - Floor, 0.0)).x : 1.0, shady = kInShade * (1.0 - sun);
+    find_kept(vec3(where, stands.z), max(at.z - Floor, 0.0));
     float open = (0.76 + 0.24 * smoothstep(0.0, 12.0, stands.w)) * mix(0.58, 1.12, clamp(normal.z, 0.0, 1.0)) * mix((0.80 + 0.20 * ahead) * (0.80 + 0.20 * shape.b), 0.95, side.a);
     open *= 0.80 + 0.34 * clamp(dot(normal, KeyFrom), -0.3, 1.0);
     vec3 made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), shape.a);
-    float key = (1.0 - 0.75 * Shaded.x) * mix(min(open, 1.0), 1.0, 0.5) * moonlight(stands.xy), gloss = made.x * shape.b, sharpness = made.y;
+    float key = (1.0 - 0.75 * Shaded.x) * mix(min(open, 1.0), 1.0, 0.5) * moonlight(where), gloss = made.x * shape.b, sharpness = made.y;
     vec3 colour = faded(front.rgb);
     at.z = stands.z + stands.w;
     vec2 on = (v_vTexcoord / Canvas.xy - From.xy) / From.z;
@@ -285,6 +313,10 @@ void main() {
     gloss += 0.35 * wet;
     vec3 turned = normal * normal;
     thrown.rgb = Returned[0] * (turned.z * step(0.0, normal.z)) + (normal.x > 0.0 ? Returned[1] : Returned[3]) * turned.x + Returned[2] * (turned.y * step(0.0, normal.y));
+#ifdef AROUND
+    // What turns its dark side to an eye that goes around him is as light there as from the south (by_key).
+    if (Turned.w != 0.0) thrown.rgb += Key * (KeyBack * (before - max(normal.y, 0.0)) * key) + (Returned[1] + Returned[3]) * (0.5 * turned.y * step(normal.y, 0.0));
+#endif
     light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
     // At night the clouds behind draw a thin line of light on top of whoever is wet: where there is nothing of him beside a place, further out.
     vec3 rim = vec3(0.0);
@@ -292,6 +324,16 @@ void main() {
         float last = 1.0 - texture2D(gm_BaseTexture, v_vTexcoord + slope * (1.6 * From.z / max(length(slope), 0.1)) * Canvas.xy).a;
         rim = Ambient * (0.34 * Night.z * Night.y * last * (1.0 - side.a) * smoothstep(0.45, 1.0, normal.z));
     }
+#ifdef AROUND
+    // Against the sun its light runs along the edge of him that is nearest to it.
+    vec2 looks = vec2(Turned.y, -1.0 - Turned.x);
+    float against = Turned.w != 0.0 ? smoothstep(0.1, 0.7, dot(looks, KeyFrom.xy)) * sun * key : 0.0;
+    if (against > 0.0) {
+        vec2 out_of = slope / max(length(slope), 0.1), to_sun = normalize(vec2(dot(KeyFrom.xy, vec2(-looks.y, looks.x)), -KeyFrom.z));
+        float last = 1.0 - texture2D(gm_BaseTexture, v_vTexcoord + out_of * (1.4 * From.z) * Canvas.xy).a;
+        rim += Key * (0.8 * against * last * (1.0 - side.a) * smoothstep(0.1, 0.9, dot(out_of, to_sun)));
+    }
+#endif
     // An edge towards a light catches more of it, and shows best what colour that has.
     vec3 reached = max(dull - around(open), 0.0) * edge;
     dull = (dull + reached) * (1.0 + grain * 1.5) + Least;
@@ -318,7 +360,7 @@ void main() {
     vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + kept(side.rgb * light) * side.a;
     gl_FragColor = vec4(edged(lit * left) * 0.8, front.a + side.a);
     if (Wading.y > 0.0) {
-        light_up(vec3(stands.xyz), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
+        light_up(vec3(where, stands.z), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
         gl_FragColor = wade(gl_FragColor, below, limited(dull) * left) * through();
     }
     if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, on, at, key) * through();

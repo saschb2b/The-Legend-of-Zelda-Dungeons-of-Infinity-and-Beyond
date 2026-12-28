@@ -2,8 +2,6 @@ enum Swords{Basic, Steel, Long, Dragon, Blood, Master}
 
 #macro SwordChargeReady 0.95
 
-global.SwordName = ["Basic", "Steel", "Long", "Dragon", "Blood", "Master"];
-
 global.SwordSound = [Sound_Sword1, Sound_Sword2, Sound_Sword3, Sound_Sword4, Sound_Sword5, Sound_Sword6];
 
 //Steel:

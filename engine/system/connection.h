@@ -1,6 +1,6 @@
 // How a system loads an address or sends something there, for Download. Each has a file of its own: download_program.cpp for Linux and macOS,
-// download_windows.cpp, download_switch.cpp, download_android.cpp and download_browser.cpp. A new system has to bring what is not in
-// download.cpp. One that waits for the network can take loading_thread.h.
+// download_windows.cpp, download_switch.cpp, download_android.cpp, download_ios.mm and download_browser.cpp. A new system has to bring what is
+// not in download.cpp. One that waits for the network can take loading_thread.h.
 #pragma once
 
 #include <cstdint>

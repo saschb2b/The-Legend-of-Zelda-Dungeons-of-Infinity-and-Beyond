@@ -37,6 +37,7 @@ const char* OpenGL::load(Find find) {
     keeps_most = is_normal(version) || (version && std::strstr(version, "OpenGL ES 3")) || (more && std::strstr(more, "EXT_blend_minmax"));
     if (is_normal(version)) {
         takes_es_shaders = more && std::strstr(more, "GL_ARB_ES2_compatibility") && !wants_old_shaders();
+        is_es = false;
     }
     const char* const maker = reinterpret_cast<const char*>(GetString(gl::kVendor));
     is_nouveau = maker && std::string_view(maker) == "nouveau";

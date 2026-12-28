@@ -22,9 +22,9 @@ GameOverSeq = noone;
 GameOver = false;
 ShowMenu = false;
 Quit = false;
-MenuText[0] = "New Game";
-MenuText[1] = "Quit to Title";
-MenuText[2] = "Quit to Desktop";
+MenuText[0] = Say("play.answers.new_game");
+MenuText[1] = Say("play.over.to_title");
+if(NovaPartyWire_CanQuit()) MenuText[2] = Say("play.over.to_desktop");
 
 Selector_Index = 0;
 Selector_Frame = 0;
@@ -42,5 +42,6 @@ FadeToWhite_Alpha = 0;
 FadeToGame = false;
 
 NovaOver_Init(); //how far he came, and what is pressed meanwhile
+NovaStairs_Dies();
 
 alarm[0] = 40;

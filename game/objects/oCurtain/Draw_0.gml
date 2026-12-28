@@ -2,7 +2,7 @@ with(DoorInst) Lighting_UpdateLight_Visible(RoomIndex, FloorLight, false);
 
 PixelRender(true, true, false, noone, 0, false, []);
 
-draw_sprite(sprite_index, image_index, x, y);
+NovaDraught_DrawRoots();
 
 with(DoorInst){ if(Status == DoorStatus.Open || Status == DoorStatus.ClosedHalf ||Status == DoorStatus.Secret_Open) Lighting_UpdateLight_Visible(RoomIndex, FloorLight, true); }
 

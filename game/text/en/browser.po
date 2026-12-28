@@ -1,0 +1,115 @@
+# The web page in which the game runs in a browser: what stands there before the game begins. platforms/browser/page.js asks for these texts.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. On the button
+msgctxt "browser.start"
+msgid "Start game"
+
+#. Over the button, at the very first visit. The original game is the one that ours stands on
+msgctxt "browser.first_start"
+msgid "The first start loads the original game, {all} MB."
+
+#. Over the button, at every later visit
+msgctxt "browser.ready"
+msgid "Ready to play."
+
+#. Over a bar that grows
+msgctxt "browser.loading"
+msgid "Loading the original game · {loaded} of {all} MB"
+
+#. Over the bar. PortMaster is the website that the original comes from
+msgctxt "browser.busy"
+msgid "PortMaster is busy. Loading goes on by itself."
+
+#. For the moment until the first picture of the game
+msgctxt "browser.opens"
+msgid "Opening the dungeon…"
+
+#. When somebody has begun the game in another tab as well. A button to load the page again stands below
+msgctxt "browser.elsewhere"
+msgid "The game goes on in another tab."
+
+#. On the button
+msgctxt "browser.load_again"
+msgid "Load again"
+
+#. A button to play here all the same stands below
+msgctxt "browser.open_already"
+msgid "The game is open in another tab."
+
+#. On the button. It takes the game over from the other tab
+msgctxt "browser.play_here"
+msgid "Play here"
+
+#. On the button, after something went wrong
+msgctxt "browser.try_again"
+msgid "Try again"
+
+#. On a small sign in the corner, when the mouse rests there
+msgctxt "browser.full_screen"
+msgid "Full screen"
+
+#. On a small sign in the corner, when the mouse rests there
+msgctxt "browser.leaves_full_screen"
+msgid "Leave full screen"
+
+#. Below the button. The letters are those of the keys at these places of an English keyboard: write the ones that the keyboards of your language have there
+msgctxt "browser.keys"
+msgid "W, A, S, D or the arrow keys move, J swings the sword, K acts. Controllers work too."
+
+#. Below the button, on an iPhone. Share and "Add to Home Screen" are called as in Safari in your language
+msgctxt "browser.home_screen"
+msgid "For the whole screen tap Share, then “Add to Home Screen”. The game there has its own saves."
+
+#. A link at the foot of the page
+msgctxt "browser.about"
+msgid "About the game"
+
+#. A link at the foot of the page
+msgctxt "browser.licenses"
+msgid "Licenses"
+
+#. Instead of everything else, if the browser runs no scripts. It stands there in all languages, one below the other
+msgctxt "browser.no_script"
+msgid "Please allow JavaScript, then reload the page."
+
+#. Something went wrong
+msgctxt "browser.no_answer"
+msgid "PortMaster does not answer. Please try again later."
+
+#. Something went wrong
+msgctxt "browser.too_busy"
+msgid "PortMaster is too busy at the moment. Please try again later."
+
+#. Something went wrong
+msgctxt "browser.broke_off"
+msgid "The connection broke off. Check your network and try again."
+
+#. Something went wrong
+msgctxt "browser.wrong_file"
+msgid "What arrived is not the game we know. Please try again."
+
+#. Something went wrong
+msgctxt "browser.no_program"
+msgid "The program could not be loaded. Check your network and reload the page."
+
+#. Something went wrong
+msgctxt "browser.no_webgl"
+msgid "This browser has no WebGL, which draws the game. Allow it in the settings or take another browser."
+
+#. Something went wrong
+msgctxt "browser.stopped"
+msgid "The game had to stop. Reload the page to start it again."
+
+#. Something went wrong. The reason comes from the browser, most often in English
+msgctxt "browser.other_trouble"
+msgid "That did not work: {reason}"
+
+#. Only for those who test the game. What it wrote stands below
+msgctxt "browser.ended"
+msgid "The game has ended. This is what it said:"

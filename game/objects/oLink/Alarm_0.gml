@@ -9,7 +9,7 @@ var _GetDialogue = Item_GetDialogueClass(ItemHolding.Class) && !FromAnyStore(Ite
 if(_GetDialogue) Item_GetDialogue(ItemHolding.Class, ItemHolding.Index, ItemHolding.Amount);
 
 
-var ItemGot = (ItemHolding.Class == ItemClass.Treasure || Item_Get(ItemHolding.Class, ItemHolding.Index, ItemHolding.Amount));
+var ItemGot = (ItemHolding.Class == ItemClass.Treasure || (NovaPartyBags_KeepsAll() ? NovaPartyBags_PickUp(ItemHolding, ItemHolding.Amount) : Item_Get(ItemHolding.Class, ItemHolding.Index, ItemHolding.Amount)));
 
 if(_FromAnyStore){
 	Curse_CheckTask(CurseTasks.Buy);

@@ -43,6 +43,7 @@ private:
         int line = 0;                         // the tile that comes after the wall
         bool closed_first = false, closed_end = false;  // another wall comes out of it there. Otherwise it ends at a corner
         bool open_first = false, open_end = false;      // or goes on past the room
+        bool into_tower = false;              // it ends in a tower that an eye behind the player sees from all sides
     };
     // One edge of a strip of the wall: how far it stands out over the line of its foot, how high it is, and the row of its picture.
     struct Rib {
@@ -88,6 +89,8 @@ private:
     void add_block(const Block& block);
     void add_merlon(double x, double y, double z, double across, double down, double wide, double deep);
     void add_breach(const Run& run);
+    void note_copings(const Run& run);
+    void note_walls();
     void add_tower(double x, double y);
     void add_shade(const Run& run, bool east);
     void add_foot(double x, double y, double wide, double deep, int dark, bool round);

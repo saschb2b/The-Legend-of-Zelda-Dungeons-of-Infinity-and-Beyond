@@ -13,7 +13,10 @@ mkdir -p "$folder" "$4/card/pictures"
 cp "$2" "$4/card/switch"
 out=$(realpath "$4")
 [ "$3" = - ] || cp "$3" "$folder/zeldadoi.zip"
-[ -z "$SAVES" ] || cp -r "$SAVES" "$folder/savedata"
+mkdir -p "$folder/savedata"
+# In High the emulator does not come to its end
+[ -n "$SAVES" ] || printf '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n' > "$folder/savedata/options.ini"
+[ -z "$SAVES" ] || cp "$SAVES"/* "$folder/savedata"
 docker build -q -t doi-beyond-try-switch - > /dev/null <<'END'
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends xvfb ca-certificates libegl1 libgl1 libgl1-mesa-dri libicu72
@@ -27,7 +30,7 @@ export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SDL_VIDEO_X11_
 Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
 sleep 2
 play() { # OPTIONS…, which a console has no other way to give
-  echo "DO_NOT_TRACK=1 --mute $*" > "$card/arguments.txt"
+  echo "DO_NOT_TRACK=1 BEYOND_AS_PLAYER=1 --mute $*" > "$card/arguments.txt"
   /emulator/Ryujinx --no-gui --graphics-backend OpenGl --disable-docked-mode --enable-internet-connection "$card/../$FILE" > /out/emulator.txt 2>&1 &
 }
 play

@@ -17,7 +17,7 @@ constexpr int kVoices = 128;  // at most so many sounds play at the same time
 // One thing that the sound thread shall do.
 struct SoundOrder {
     enum Kind {
-        kStart,   // slot, serial, sound, stream, loops, frame, step, gain
+        kStart,   // slot, serial, sound, stream, loops, frame, step, gain, side
         kStop,    // slot
         kPause,   // slot
         kResume,  // slot
@@ -36,6 +36,7 @@ struct SoundOrder {
     uint64_t step = 0;               // how far a frame of the mixer goes in the sound, 2^32 for one frame
     Glide* glide = nullptr;          // one of the sound thread's
     float gain = 0;
+    float side = 0;                  // of a start: from the left (-1) to the right (1)
     int64_t frames = 0;              // how long the way to the gain takes
 };
 

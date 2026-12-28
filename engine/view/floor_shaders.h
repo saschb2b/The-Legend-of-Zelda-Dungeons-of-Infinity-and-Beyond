@@ -46,7 +46,7 @@ void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, clamp(high.x / 3.0, 0.0, 1.0) *
 )";
 
 // The shape of something that stands, laid down on the floor. Red says how far above its feet a point is, the other colours whose light it takes
-// away. Higher up its edges are softer and it is lighter.
+// away. Higher up its edges are softer and it is lighter. Of what lies in the air, with BELOW, it is the mark straight under it, which takes some of all light.
 constexpr const char* kShapeFragment = R"(
 varying vec2 place;
 varying vec4 tint;
@@ -55,7 +55,11 @@ uniform vec2 Canvas;    // 1 / the size of the page of figures
 float there(vec2 aside) { return texture2D(gm_BaseTexture, place + aside * (0.35 + 3.4 * tint.r) * Canvas).a; }
 void main() {
     float shape = (there(vec2(0.0)) * 2.0 + there(vec2(-1.0, 0.4)) + there(vec2(0.4, 1.0)) + there(vec2(1.0, -0.4)) + there(vec2(-0.4, -1.0))) / 6.0;
+#ifdef BELOW
+    gl_FragColor = vec4(tint.a * min(shape * 1.3, 1.0), 0.0, 0.0, 0.0);
+#else
     gl_FragColor = vec4(0.0, tint.gba) * (shape * (1.0 - 0.45 * tint.r));
+#endif
 }
 )";
 

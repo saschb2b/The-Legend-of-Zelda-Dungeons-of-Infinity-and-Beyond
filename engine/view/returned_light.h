@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "draw/graphics.h"
+#include "view/atlas.h"
 #include "view/lamps.h"
 #include "view/light_net.h"
 #include "view/lighting.h"
@@ -28,7 +29,8 @@ class ReturnedLight {
 public:
     ReturnedLight(Graphics& graphics, const RoomModels& rooms) : graphics_(graphics), rooms_(rooms) {}
 
-    void open(Quality quality);  // Only the two best have any.
+    void open(Quality quality, const Atlas& atlas);  // Only the two best have any.
+    void resize(const Atlas& atlas);                 // whose pictures have another size now
     void close();
 
     // --- For the workshop --------------------------------------------------------------------------------------------
@@ -62,7 +64,8 @@ public:
 private:
     // A light that gives something back, and how it falls. A lamp is known by its place.
     struct Light {
-        enum Kind : uint8_t { kKey, kSun, kOwn, kLamp };  // the main light, that from windows, what shines by itself, and lamps
+        // The main light, that from windows, the same in the morning (hour_rooms.h), what shines by itself, and lamps
+        enum Kind : uint8_t { kKey, kSun, kMorning, kOwn, kLamp };
         Kind kind = kKey;
         float x = 0, y = 0, z = 0, reach = 0;
         bool is_broad = false;
@@ -101,6 +104,7 @@ private:
         int serial = 0, stage = kMeasure, row = 0;
         LightNet net;
         Lighting::Room how;
+        Sunlight sun, morning;    // through the windows
         std::vector<Colour> own;  // what shines by itself
         bool burns = false;       // some of that is lava
         std::vector<Light> lights;
@@ -142,8 +146,6 @@ private:
     void add(const Share& share, const LightNet::Part& seen);
     void fill();
 
-    // Of a part of the engine's room: this many cells, from these on. A few more than the pictures of the floors show.
-    static constexpr int kColumns = 48, kRows = 42;
     Graphics& graphics_;
     const RoomModels& rooms_;
     bool is_on_ = false;
@@ -151,11 +153,12 @@ private:
     static constexpr int kInTurn = 3;
     int textures_[kInTurn] = {}, turn_ = 0;
     std::vector<Kept> kept_;
-    int column_ = 0, row_ = 0;
+    // Of a part of the engine's room: this many cells, from these on. A few more than the pictures of the floors show.
+    int columns_ = 0, rows_ = 0, column_ = 0, row_ = 0;
     bool is_empty_ = true;
     uint32_t version_ = 0, shown_version_ = 0;  // of the shares
     std::vector<int> now_, shown_;              // which rooms are in the picture, and where, now and when all was added up
-    std::vector<float> sum_, cells_;            // of what comes back: in the picture, and in the net of one room
+    std::vector<float> sum_, cells_, between_;  // of what comes back: in the picture, in the net of one room, and between two rows of that
     std::vector<uint32_t> pixels_;
 };
 

@@ -114,7 +114,7 @@ int Mixer::make_room(double priority) {
     return least;
 }
 
-int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch) {
+int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch, double side) {
     Sound* sound = this->sound(number);
     if (!sound || sound->frames == 0) return -1;
     const int slot = make_room(priority);
@@ -139,6 +139,7 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     order.frame = booking.start;
     order.step = step(booking);
     order.gain = booking.gain.to;
+    order.side = static_cast<float>(within(side, -1, 1));
     send(order);
     if (order.stream) prepare_samples(*sound);
     return booking.number;
@@ -157,6 +158,7 @@ void Mixer::stop(int what) {
 void Mixer::stop_all() {
     for (int slot = 0; slot < kVoices; slot++)
         if (plays(slot)) stop_slot(slot);
+    set_echo(0, 0);
 }
 
 void Mixer::pause(int what) {
@@ -261,6 +263,15 @@ void Mixer::set_group_gain(int group, double gain, double milliseconds) {
 double Mixer::master_gain() { return master_.at(now()); }
 
 void Mixer::set_master_gain(double gain, double milliseconds) { change(master_, output_.master_gain(), gain, milliseconds); }
+
+void Mixer::set_echo(double seconds, double gain) {
+    output_.echo_gain.store(float(within(gain, 0, 1)), std::memory_order_relaxed);
+    output_.echo_delay.store(int(within(seconds * kMixRate, 0, Echo::kLatest)), std::memory_order_relaxed);
+}
+
+void Mixer::set_echoes(int sound, bool echoes) {
+    if (Sound* one = this->sound(sound)) one->echoes.store(echoes, std::memory_order_relaxed);
+}
 
 // Changes a gain here, for whoever asks, and there, where it is heard.
 void Mixer::change(Glide& known, Glide* heard, double gain, double milliseconds) {

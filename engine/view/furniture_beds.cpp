@@ -14,7 +14,9 @@ using Box = PaintBox;
 constexpr double kPi = 3.14159265358979323846;
 
 Paint wood(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light); }
-Paint cloth(PaintBox::Colour colour, double light = 1, double foot = 0.85) { return painted(colour, Matter::kCloth, light, foot); }
+// On these large plain faces the weave runs with the ticking (body_shaders.h).
+constexpr uint8_t kFineWeave = 128;
+Paint cloth(PaintBox::Colour colour, double light = 1, double foot = 0.85) { return painted(colour, Matter::kCloth, light, foot, kFineWeave); }
 
 // Two posts with round heads, and between them a low arch of boards
 void add_head(Modeller& to) {
@@ -26,8 +28,12 @@ void add_head(Modeller& to) {
     front.rod({{{-9.6, 5.2 - kHigh, 0}, 0.8}, {{-7.4, 1.8 - kHigh, 0}, 1}, {{-4.8, 0.2 - kHigh, 0}, 1.1}, {{4.8, 0.2 - kHigh, 0}, 1.1}, {{7.4, 1.8 - kHigh, 0}, 1}, {{9.6, 5.2 - kHigh, 0}, 0.8}}, light);
     front.block({-8, 5.4 - kHigh, 0.2}, {8, 7 - kHigh, 0.7}, 0.2, shade);
     for (const double x : {-12.6, 12.6}) {
-        to.turned(16 + x, kY + 0.4, {{2, 0}, {2, 12.4}, {1.4, 13.4}, {2.4, 14.6}, {3, 16.6}, {2.9, 18.6}, {2, 20.4}, {0.01, 21.2}}, board);
-        to.ball({16 + x - 0.5, kY + 1.6, 19}, {1.7, 1.4, 1.4}, light);
+        if (!to.is_fine()) {
+            to.turned(16 + x, kY + 0.4, {{1.8, 0}, {1.8, 13}, {1.4, 14.2}, {2.86, 17.4}, {2.3, 19.8}, {0.01, 20.95}}, board);
+            continue;
+        }
+        to.turned(16 + x, kY + 0.4, {{1.9, 0}, {1.52, 12.2}, {2.16, 13}, {1.52, 14.2},
+                                     {2.6, 15.6}, {2.9, 17.4}, {2.44, 19.5}, {1.5, 20.48}, {0.01, 20.95}}, board);
     }
 }
 // A plain board on two feet, with a light band along it
@@ -40,92 +46,184 @@ void add_end(Modeller& to) {
     front.rod({{{-13.4, 2 - kHigh, 0.4}, 0.75}, {{13.4, 2 - kHigh, 0.4}, 0.75}}, wood(Box::kBrown, 1.1));
 }
 
-// Somebody has slept there, and has made it in the morning, more or less. `turned_down` is how far from the wall its blanket begins.
-void add_bed(Modeller& to, double turned_down, int seed) {
-    const Paint side = wood(Box::kUmber, 1.1), linen = cloth(Box::kGreyLinen, 1), white = cloth(Box::kLinen, 0.92), crease = cloth(Box::kSteel, 0.9), blanket = cloth(Box::kSky, 0.92), edge = cloth(Box::kSea, 0.92);
-    constexpr double kFoot = 45.2, kHalf = 14.4, kOver = 0.80;  // the end of the blanket, half as wide as the bed, and the part of it that lies on top
-    add_head(to);
-    to.block({1.4, 8, 2}, {30.6, 45, 8.4}, 0.7, side);
-    to.block({1.8, 8.2, 6}, {30.2, 45, 12.4}, 2, linen, 0.8);
-    to.block({3.6, 8.4, 11.4}, {28.4, 42, 12.8}, 0.8, white);
-    // A thick pillow. Its button draws two creases to each side.
-    const double lean = 0.8 * chance(seed, 0, 191) - 0.4;
-    to.plate(softened({{8.6 + lean, 9.4}, {10.6 + lean, 8}, {21.4 + lean, 8}, {23.4 + lean, 9.4}, {24.2 + lean, 14}, {23.4 + lean, 18.4}, {21 + lean, 20}, {11 + lean, 20}, {8.6 + lean, 18.4}, {7.8 + lean, 14}}), {16 + lean, 14}, 11.6, 16.4, 2.4, white, 1.3);
-    if (to.is_fine()) {
-        const Vector button{16 + lean, 14.2, 17.7};
-        for (const double x : {-1.0, 1.0}) {
-            to.rod({{{button.x + x * 0.4, button.y, button.z}, 0.34}, {{button.x + x * 2, button.y - 1.6, button.z - 0.1}, 0.26}, {{button.x + x * 3.2, button.y - 1.8, button.z - 0.5}, 0.1}}, crease);
-            to.rod({{{button.x + x * 0.4, button.y, button.z}, 0.3}, {{button.x + x * 1.4, button.y + 1.8, button.z - 0.2}, 0.2}, {{button.x + x * 2, button.y + 2.6, button.z - 0.5}, 0.1}}, crease);
-        }
-        to.ball(button, {0.7, 0.6, 0.3}, crease);
-    }
-    const double phase = 6 * chance(seed, 1, 192);
-    // How high it lies there: over somebody's warm hollow, and in soft folds
-    const auto lie = [&](double across, double y, double more) {
-        const double aside = across * 2 - 1, over = std::max(std::fabs(aside) - kOver, 0.0) / (1 - kOver), x = std::min(std::fabs(aside), kOver) / kOver * kHalf;
-        const double at = aside < 0 ? -x : x, fold = 0.45 * std::sin(at * 0.40 + y * 0.24 + phase) + 0.30 * std::sin(at * 0.17 - y * 0.55 + phase * 2);
-        const double hang = std::sin(y * 0.8 + phase + (aside < 0 ? 1.7 : 0)) * 0.35 * over;
-        return Vector{16 + at + (aside < 0 ? -1 : 1) * (0.9 * std::min(over * 3, 1.0) + hang), y, 13.6 + more + fold * (1 - over) - 7.2 * over * over};
+// A long hollow in the ticking, between firmer rolls at the two sides.
+double mattress(double x, double y) {
+    const double hollow = std::exp(-0.022 * x * x - 0.008 * (y - 28) * (y - 28));
+    return 12.7 - 1.6 * hollow - 0.8 * std::pow(x / 13.5, 8);
+}
+
+// Four short creases meet where the thread pulls the stuffing together. The corners are pinched into the seam.
+void add_pillow(Modeller& to, double x) {
+    constexpr double kY = 14.25;
+    const auto place = [=](double u, double v) {
+        const double r = u * u + v * v, across = u * u * u * u, down = v * v * v * v;
+        const double diagonal = std::abs(u) - std::abs(v);
+        const double tuck = 1.17 * std::exp(-13 * r) + 1.89 * std::exp(-63 * diagonal * diagonal - 4.1 * r);
+        const double full = std::sqrt(std::max(0.0, (1 - across) * (1 - down)));
+        const double pinch = across * down;
+        return Vector{x + 8.65 * u * (1 - 0.19 * down + 0.055 * pinch) - 0.39 * v,
+                      kY + 5.37 * v * (1 - 0.25 * across + 0.065 * pinch) + 0.21 * u,
+                      14.46 + full * (4.72 - 0.68 * r - tuck) + 0.88 * pinch - 0.45 * v};
     };
-    const int columns = to.is_fine() ? 18 : 8, rows = to.is_fine() ? 7 : 4;
-    to.surface(columns, rows, blanket, [&](double across, double below) { return lie(across, turned_down + 2 + below * (kFoot - turned_down - 2), 0); });
-    // Its sides hang down in their own shade.
-    for (const double from : {0.0, 0.90}) {
-        to.surface(to.is_fine() ? 3 : 1, rows, edge, [&](double across, double below) { return lie(from + across * 0.10, turned_down + 2 + below * (kFoot - turned_down - 2), 0.06); });
+    const int n = to.is_fine() ? 16 : 10;
+    for (int side = 0; side < 4; side++) {
+        to.surface(n, 1, cloth(Box::kGreyLinen, 0.95, 0.59), [&](double along, double up) {
+            const double a = 2 * along - 1;
+            const Vector edge = side == 0 ? place(a, -1) : side == 1 ? place(1, a) : side == 2 ? place(-a, 1) : place(-1, -a);
+            if (up > 0) return edge;
+            const double at = x + (edge.x - x) * 0.83, y = kY + (edge.y - kY) * 0.83;
+            return Vector{at, y, mattress(at - 16, y) - 0.12};
+        });
     }
-    // The sheet is folded over it, and lies higher where somebody is used to lie.
-    const auto fold = [&](double across) { return -1.8 * std::max(1 - std::pow(std::fabs(across * 2 - 1) * 1.7, 4), 0.0); };
-    to.surface(columns, 4, white, [&](double across, double below) {
-        const double y = turned_down + fold(across) + below * (6.8 + 0.4 * std::sin(across * 11 + phase));
-        return lie(across, y, below < 0.2 ? -0.8 : below < 0.9 ? 1 : 0.1);
+    to.surface(n, n, cloth(Box::kLinen, 1.11, 0.68), [&](double across, double below) { return place(across * 2 - 1, below * 2 - 1); });
+}
+
+// Two rows of pockets, filled a little unevenly. The seams are in the cloth itself.
+struct Quilt {
+    double start, phase;
+    static constexpr double kFoot = 44.12, kHalf = 12.62;
+
+    double head(double u) const { return start - 1.8 * std::cos(u * 3.1) + 0.52 * std::sin(u * 6 + phase); }
+    double turn(double u) const { return head(u) + 6.8 + 0.55 * std::sin(u * 7 - phase); }
+
+    Vector top(double u, double t, bool linen) const {
+        const double x = kHalf * u, y = linen ? head(u) + (turn(u) - head(u)) * t : turn(u) + (kFoot - turn(u)) * t;
+        const double flutes = 0.39 * std::sin(0.54 * x + 0.23 * y + phase) + 0.35 * std::cos(0.34 * x - 0.43 * y);
+        const double pocket = std::abs(std::sin(2 * kPi * u));
+        const double row = std::abs(std::sin(2 * kPi * t));
+        const double filling = linen ? (3.4 - 1.48 * u * u + flutes) * std::sin(kPi * t) : (1.42 + 0.46 * pocket) * row;
+        const double depth = 2.82 + 1.25 * pocket + filling + flutes - (linen ? 0 : 1.68 * std::pow(t, 8));
+        return {16 + x, y, mattress(x, y) + depth};
+    }
+
+    Vector side(double sign, double t, double drop, bool linen) const {
+        Vector p = top(sign, t, linen);
+        const double wave = std::sin(p.y * 0.87 + phase + sign) + 0.4 * std::sin(p.y * 1.79 + sign);
+        p.x += sign * ((3.28 + wave * 0.53) * std::sin(drop * 1.95));
+        p.z += (6.2 + 0.94 * wave + 0.39 * sign - p.z) * (1 - std::cos(drop * kPi / 2));
+        return p;
+    }
+};
+
+void add_covers(Modeller& to, const Quilt& quilt) {
+    const int columns = to.is_fine() ? 24 : 12, bends = to.is_fine() ? 4 : 3;
+    for (bool linen : {false, true}) {
+        const int strips = linen ? (to.is_fine() ? 6 : 4) : (to.is_fine() ? 12 : 6);
+        const Paint colour = linen ? cloth(Box::kLinen, 1.13, 0.59) : cloth(Box::kSky, 1.19, 0.43);
+        for (double sign : {-1.0, 1.0}) {
+            const Paint side = linen ? cloth(Box::kLinen, 0.93, 0.54) : cloth(Box::kSky, 0.91, 0.49);
+            to.shell(bends, 1, side, [&](double across, double in) {
+                Vector p = quilt.side(sign, linen ? 0 : 1, (sign < 0) == linen ? across : 1 - across, linen);
+                p.x += (16 + sign * Quilt::kHalf - p.x) * in;
+                p.z += (std::min(p.z, mattress(Quilt::kHalf, p.y)) - p.z) * in;
+                return p;
+            });
+            // A hem turns under the hanging side, just clear of the bed rail.
+            to.shell(1, strips, side, [&](double across, double below) {
+                Vector p = quilt.side(sign, below, 1, linen);
+                const double in = sign > 0 ? across : 1 - across;
+                p.x += (16 + sign * 14 - p.x) * in;
+                p.z += in * 0.64;
+                return p;
+            });
+        }
+        // Continue each row around both shoulders. The turn and the top share the same normal.
+        const int width = columns + 2 * bends;
+        to.shell(width, strips, colour, [&](double across, double below) {
+            const double at = across * width - bends;
+            if (at < 0) return quilt.side(-1, below, -at / bends, linen);
+            if (at > columns) return quilt.side(1, below, (at - columns) / bends, linen);
+            return quilt.top(2 * at / columns - 1, below, linen);
+        });
+    }
+    // The white roll curls back under itself. At the far end the blue goes down behind the footboard and up to it, or a line of the mattress would shine there.
+    for (bool head : {true, false}) {
+        to.shell(columns, head ? 3 : 2, head ? cloth(Box::kLinen, 0.87, 0.46) : cloth(Box::kSea), [&](double across, double below) {
+            const double u = (head ? -1 : 1) * (2 * across - 1);
+            Vector p = quilt.top(u, head ? 0 : 1, head);
+            p.z += (mattress(u * Quilt::kHalf, p.y) - p.z) * below;
+            p.y += (head ? -1.08 : 0.16) * std::sin(below * kPi) * (1 - std::pow(u, 6)) + (head ? 0 : 0.32) * below;
+            return p;
+        });
+    }
+}
+
+void add_bed(Modeller& to, double turned_down, int seed) {
+    add_head(to);
+    to.block({2, 8, 3.2}, {30, 44.4, 7.6}, 0.7, wood(Box::kUmber, 1.12));
+    to.block({1.8, 8.6, 7.6}, {30.2, 44.4, 10.1}, 0.28, cloth(Box::kGreyLinen));
+    to.surface(to.is_fine() ? 10 : 6, 4, cloth(Box::kLinen, 0.99, 0.78), [](double across, double below) {
+        const double u = across * 2 - 1, y = 8.6 + 35.8 * below;
+        return Vector{16 + 14.2 * u, y, mattress(13.5 * u, y) - 1.8 * std::pow(u, 16)};
     });
-    if (to.is_fine()) {
-        for (const double x : {-1.0, 1.0}) to.rod({{{16 + x * 10.4, turned_down + 1.4, 14.6}, 0.12}, {{16 + x * 8, turned_down + 0.9, 14.7}, 0.3}, {{16 + x * 6, turned_down - 0.8, 14.7}, 0.12}}, crease);
-    }
+    add_pillow(to, 15.6 + 0.8 * chance(seed, 0, 191));
+    add_covers(to, {turned_down, 6 * chance(seed, 1, 192)});
     add_end(to);
 }
-void add_made_bed(Modeller& to, int seed) { add_bed(to, 23.4, seed); }
-void add_turned_down_bed(Modeller& to, int seed) { add_bed(to, 30.6, seed); }
+void add_made_bed(Modeller& to, int seed) { add_bed(to, 23.0, seed); }
+void add_turned_down_bed(Modeller& to, int seed) { add_bed(to, 28.9, seed); }
 
-// A low box of honey-coloured wood. On its rosy mattress lies a large grey fur with a white belly.
-void add_low_bed(Modeller& to, int seed) {
-    const Paint board = wood(Box::kOchre, 1.05), light = wood(Box::kHoney, 0.95), dark = wood(Box::kUmber), rosy = cloth(Box::kDarkRosy, 0.98), pale = cloth(Box::kRosy, 1.02), fur = cloth(Box::kSteel, 0.98), tip = cloth(Box::kDullSteel, 1.2), white = cloth(Box::kLinen, 0.92);
-    to.block({0.8, 1.6, 0}, {31.2, 38.6, 3.4}, 0.8, dark);
-    to.block({0.6, 0.8, 0}, {31.4, 5, 9}, 1, board);
-    to.rod({{{1.6, 2.4, 8.8}, 0.9}, {{30.4, 2.4, 8.8}, 0.9}}, light);
-    to.block({2, 4.6, 2.6}, {30, 37.4, 7}, 1.6, rosy, 0.6);
-    // Its cushions: one on the other
-    to.block({3.4, 9.4, 6}, {28.6, 15.6, 8.4}, 1.8, pale, 0.8);
-    to.block({4.6, 15.4, 6}, {27.4, 20.4, 8}, 1.6, pale, 0.7);
-    to.block({8.8, 4.8, 6.6}, {23.2, 10.6, 10.4}, 2, pale, 1);
-    for (const double x : {0.5, 28.9}) {
-        to.block({x, 4, 0}, {x + 2.6, 38.8, 7}, 0.9, board);
-        to.block({x + 0.4, 36.6, 5}, {x + 2.2, 38.4, 7.6}, 0.6, light);
-    }
-    to.block({0.5, 36.4, 0}, {31.5, 39, 6.6}, 0.9, board);
-    // It has the shape of whom it belonged to, about: four corners where the legs were, and tufts all around.
-    const double middle = 28.2;
-    const auto hide = [&](double wide, double deep, double corner, double ragged) {
-        Outline outline;
-        const int dots = to.is_fine() ? 56 : 14;
-        for (int i = 0; i < dots; i++) {
-            const double angle = 2 * kPi * i / dots, leg = std::pow(std::fabs(std::sin(2 * angle)), 4), tuft = to.is_fine() ? (i % 2) * ragged * (0.5 + 0.8 * chance(i, seed, 193)) : 0;
-            outline.push_back({16 + std::cos(angle) * (wide + corner * leg + tuft), middle + std::sin(angle) * (deep + corner * leg + tuft)});
-        }
-        return outline;
+// The long rose pillow is pinched at its seam. It has settled in the middle where a head lay.
+void bolster(Modeller& to) {
+    constexpr double kSeam = 8.19;
+    const auto place = [](double u, double v) {
+        const double a = u * u, b = v * v, edge = std::sqrt(std::max(0.0, (1 - a * a) * (1 - b * b)));
+        const double dent = 1.18 * std::exp(-11 * a - 3.2 * b);
+        const double creases = 0.54 * std::cos(u * 8 + 0.41 * v) * (0.46 + b);
+        return Vector{16.12 + 11.73 * u * (1 - 0.09 * b) + 0.14 * v, 9.18 + 4.12 * v * (1 - 0.24 * a) - 0.29 * u,
+                      kSeam + edge * (3.17 + creases - dent) + 0.37 * a * b - 0.19 * v};
     };
-    to.plate(hide(14, 10.2, 3, 0.8), {16, middle}, 6.4, 7.8, 0.6, tip, 0.6);
-    to.plate(hide(13.2, 9.4, 2.8, 0.5), {16, middle}, 7, 8.6, 0.8, fur, 0.9);
-    to.plate(hide(8.4, 7, 1.4, 1.2), {16, middle}, 8.8, 9.7, 0.5, white, 0.5);
-    if (!to.is_fine()) return;
-    for (const double side : {-1.0, 1.0}) {
-        to.rod({{{16 + side * 6.4, middle - 0.8, 10}, 0.2}, {{16 + side * 5, middle - 0.5, 10.1}, 0.34}, {{16 + side * 4, middle - 0.7, 10.1}, 0.2}}, fur);
-        for (int i = 0; i < 5; i++) {
-            const double angle = (0.2 + 0.32 * i) * kPi - kPi / 2, far = 11.4 + 0.8 * chance(i, seed, 194);
-            to.ball({16 + side * std::cos(angle) * far, middle + std::sin(angle) * far * 0.78, 9}, {0.8, 0.6, 0.3}, i % 2 ? white : tip);
-        }
+    const int wide = to.is_fine() ? 14 : 8, deep = to.is_fine() ? 8 : 4;
+    for (int i = 0; i < 4; i++) {
+        to.shell(i % 2 == 0 ? wide : deep, 1, cloth(Box::kDarkRosy, 1.06), [&](double along, double up) {
+            const double a = 2 * along - 1;
+            const Vector edge = i == 0 ? place(a, -1) : i == 1 ? place(1, a) : i == 2 ? place(-a, 1) : place(-1, -a);
+            if (up > 0) return edge;
+            return Vector{16 + 0.9 * (edge.x - 16), 9 + 0.85 * (edge.y - 9), 7.11};
+        });
     }
-    to.rod({{{13, middle + 0.6, 10.1}, 0.2}, {{16, middle + 0.9, 10.2}, 0.34}, {{19, middle + 0.6, 10.1}, 0.2}}, fur);
+    to.surface(wide, deep, cloth(Box::kRosy, 1.13), [&](double u, double v) { return place(2 * u - 1, 2 * v - 1); });
+}
+
+// One skin, down to the mattress. The rows gather at the edges so the wool rounds over
+// without a seam. The short curls belong to the nap, except where they break the outline.
+void sheepskin(Modeller& to, int seed) {
+    Paint wool = cloth(Box::kLinen, 1.05, 0.53);
+    wool.row -= 0.25;  // distinguishes the nap from the linen thread in body_shaders.h
+    const double phase = chance(seed, 0, 291) * 2 * kPi;
+    to.surface(to.is_fine() ? 20 : 12, to.is_fine() ? 18 : 10, wool, [&](double across, double below) {
+        const double u = std::sin(2.6 * (across - 0.5)) / std::sin(1.3);
+        const double v = std::sin(2.6 * (below - 0.5)) / std::sin(1.3);
+        const double a = std::pow(u, 6), b = std::pow(v, 6);
+        const double wide = u * (13.51 + 0.96 * v * v - 1.84 * b);
+        const double deep = v * (10.36 + 0.89 * u * u - 1.75 * a);
+        const double angle = std::atan2(deep, wide);
+        const double curl = 0.043 * std::sin(12 * angle + phase) + 0.027 * std::sin(17 * angle - phase);
+        const double outline = 1 + curl * (a + b - a * b);
+        const double x = wide * outline, y = deep * outline;
+        const double part = x - 1.32 - 0.29 * y - 0.65 * std::cos(y * 0.36);
+        const double hollow = 0.87 * std::exp(-0.094 * part * part - 0.019 * y * y);
+        const double full = std::sqrt(std::max(0.0, (1 - a) * (1 - b)));
+        const double wave = 0.34 * std::sin(0.47 * x + 0.18 * y + phase) + 0.23 * std::cos(0.51 * y - 0.16 * x);
+        return Vector{15.87 + x + 0.32 * v, 27.1 + y + x * 0.067, 7.07 + full * (3.97 + wave - hollow)};
+    });
+}
+
+void add_low_bed(Modeller& to, int seed) {
+    const Paint board = wood(Box::kOchre, 1.05), light = wood(Box::kHoney, 0.95);
+    to.block({0.8, 4.54, 0}, {31.2, 36.6, 3.4}, 0.8, wood(Box::kUmber));
+    to.block({0.6, 0.8, 0}, {31.4, 4.54, 9}, 0.78, board);
+    to.rod({{{1.6, 2.4, 8.8}, 0.9}, {{30.4, 2.4, 8.8}, 0.9}}, light);
+    for (double x : {0.5, 28.9}) to.block({x, 4.54, 3.4}, {x + 2.6, 36.6, 6.14}, 0.54, board);
+    to.block({2.95, 4.68, 3.4}, {29.05, 36.6, 7.15}, 1.17, cloth(Box::kDarkRosy, 1.06));
+    to.block({0.5, 36.6, 0}, {31.5, 39, 6.6}, 0.9, board);
+    bolster(to);
+    // The fold of linen lies below the pillow and under the wool.
+    to.surface(to.is_fine() ? 12 : 6, 5, cloth(Box::kRosy, 1.07), [](double across, double down) {
+        const double u = 2 * across - 1, wave = 0.38 * std::sin(7.43 * u) + 0.34 * u;
+        return Vector{16 + 13.15 * u, 13.26 + 6.56 * down + wave, 7.12 + (1.57 + wave - 0.6 * u * u) * std::sin(kPi * down)};
+    });
+    sheepskin(to, seed);
 }
 
 constexpr VillageBody kBeds[] = {{50, 80, add_made_bed, 16, 28, 17.5, 20, false}, {54, 80, add_turned_down_bed, 16, 28, 17.5, 20, false}, {58, 80, add_low_bed, 16, 20.6, 17.5, 19.4, false}};

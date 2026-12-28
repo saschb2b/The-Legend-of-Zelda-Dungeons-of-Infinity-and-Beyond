@@ -46,8 +46,11 @@ if(Status == ChessStatus.Playing && global.Chess_Player == Player.Human){
 }
 
 
-draw_sprite_stretched(sHUD_Window_DialogueBox, 0, AIWindowX, AIWindowY, AIWindowW, 32);
-draw_sprite(sChess_AI_Icon, 0, AIWindowX + 8, AIWindowY + 8);
+// As wide as his words need, but it stays in the picture
 draw_set_font(global.Font_Blue);
 draw_set_halign(fa_left);
-draw_text(AIWindowX + 28, AIWindowY + 10, StockfishStr);
+var said = string_replace(StockfishStr, "\n", " "), wide = max(AIWindowW, string_width(said) + 35), window_x = AIWindowX;
+if (wide > AIWindowW) window_x = clamp(AIWindowX - (wide - AIWindowW) div 2, oCamera.X, oCamera.X + CAM_W - wide);
+draw_sprite_stretched(sHUD_Window_DialogueBox, 0, window_x, AIWindowY, wide, 32);
+draw_sprite(sChess_AI_Icon, 0, window_x + 8, AIWindowY + 8);
+draw_text(window_x + 28, AIWindowY + 10, said);

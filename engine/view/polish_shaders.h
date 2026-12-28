@@ -51,7 +51,8 @@ vec3 windows_in_floor(vec3 at, vec2 leans, float film) {
         if (float(i) >= Pane.w || Polish.z <= 0.0) break;
         vec3 hit = thrown_back(PaneAt[i], PaneTurn[i], at);
         float soft = mix(1.5, 0.7, film) + mix(0.045, 0.020, film) * hit.z;
-        vec2 place = hit.xy + leans * (2.0 * hit.z), over = abs(place) - Pane.yz;
+        vec2 place = hit.xy + leans * (2.0 * hit.z), over = abs(place) - vec2(furthest(), Pane.z);
+        asked = float(i);
         if (hit.z > 0.0 && max(over.x, over.y) < soft) all += stained(place) * passes(place, soft);
     }
     vec3 sky = Sun / max(max(Sun.r, max(Sun.g, Sun.b)), 0.001);
@@ -94,7 +95,11 @@ float smooth_stone(vec3 colour) { return smoothstep(0.54, 0.62, colour.b / max(m
 )";
 constexpr const char* kPolishedPlain = R"(
 uniform vec4 Polish;
-float polished(vec3 colour) { return Polish.y > 0.0 ? smooth_stone(colour) : 1.0; }
+// How much a place of a floor shines. What nobody has polished does it where it stands out, and there its skin is brighter than the drawing. In the rain all does.
+float polished(vec3 colour) {
+    if (Polish.y > 0.0) return smooth_stone(colour);
+    return Night.z > 0.0 ? 1.0 : clamp(0.25 + 6.0 * (skin_tone - 1.0), 0.0, 2.5);
+}
 // The canvas of the smallest quality has so few points that it knows nothing of cloth. So it only says in alpha how much of the flames lies in the floor, and
 // their light is worked out here, where one sees the stone: as strong as on the other canvas (kPolishOnCanvas) and in the colour of what light there is, but
 // warmer, because also where somebody's shadow lies it is a flame that one sees.

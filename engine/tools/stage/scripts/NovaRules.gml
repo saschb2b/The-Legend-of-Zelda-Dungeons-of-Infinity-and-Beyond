@@ -3,13 +3,16 @@
 //   rules hall                     makes flat ground of the room that Link is in, with nobody and nothing on it
 //   rules fresh X Y WAY            Link stands there, in pixels from the middle of the room, with nothing going on, and chance begins anew
 //   rules gear SWORD TUNIC SHIELD GLOVES     what he wears, each from 0 on, -1 is nothing
-//   rules hold up&B                he holds these buttons until the next such line, "none" is no button
+//   rules friend [DX DY WAY]       a second hero steps out of him, or stands there at once, in pixels from Link. "as 1 rules hold ..." are his buttons
+//   rules hold up&B                he holds these buttons until the next such line, "none" is no button, "on" goes on through the door of "through"
 //   rules sees NAME ...            from now on tells these after every step: oLink.x, oEnemy.Energy (of the first one), #oArrow (how many there are),
-//                                  ~Sound_SwordCharge (whether it plays), bag.Heart (how much he has of it, bag.Coupon.2 is the third kind), global.Paused, "nothing": no more
+//                                  ~Sound_SwordCharge (whether it plays), bag.Heart (how much he has of it, bag.Coupon.2 is the third kind), global.Paused, "nothing": no more.
+//                                  friend:oLink.x and the like: the same of the second one
 //   rules read NAME ...            tells the same once
 //   rules probe OBJECT DX DY [LEVEL]     somebody of this kind stands still beside him, with an energy of 1000
 //   rules ground KIND X Y W H      lays other ground, in tiles of 8 pixels from the middle of the room: hole, water, spikes, flat
 //   rules wall X Y W H             a wall there, in the same tiles
+//   rules stairs X Y W H           stairs inside of the room there, as far as his feet know them
 //   rules pot X Y                  a pot, in pixels from Link to its middle
 //   rules thing NAME X Y LEVEL [INDEX]     such a thing lies there, in pixels from Link, on his floor (1) or the lower one (0)
 //   rules shop NAME INDEX PRICE    a counter before him with one such thing on it
@@ -18,23 +21,30 @@
 //   rules apply V0,V1,...          the twelve rows of the challenges
 //   rules assist 0|1 0|1           the help with hearts (0) or rupees (1) is off or on
 //   rules through FAR BUTTON       he stands so far before an open door of this room, looks at it and goes there, with this button too
+//   rules through FAR BUTTON BESIDE BEHIND     the same with a friend, who goes there so many pixels beside and behind him
+//   rules through FAR BUTTON BESIDE BEHIND shuts     and the door shuts behind whoever has come through it
+//   rules leaves                   the room of this hero falls asleep, as it does behind whoever leaves it
+//   rules falls DX DY              a beaten enemy that had a key is a little cloud there, in pixels from Link
 //   rules challenge NAME 0|1       WallMaster, NoFood and NoMap
 //   rules begin                    a new bag, chance begins anew, and the next floors are the first of their kind
 //   rules drop NAME                he drops it, as the bag does it
+//   rules gives NAME               he gives it to his friend, as the bag does it
+//   rules hands N                  a game of chance with all that two have (NovaRulesHands.gml)
 //   rules save / rules load        his adventure goes into the file, and comes from there into a bag of somebody else
 //   rules again                    this adventure ends, and the next begins at once
 //   rules status WORDS             tells as a rule what he has then
 //   rules table NAME               what a function NovaRules_NAME counts and tells at once
-global.NovaRules = {seen: [], held: [], stays: [], ground: [0, 0]};
+global.NovaRules = {seen: [], held: [[], []], goes: [], stays: [], ground: [0, 0]};
 
 function NovaRules_Step(frame) {
-    var lab = global.NovaRules;
-    if (array_length(lab.seen) > 0) {
+    var lab = global.NovaRules, who = beyond_party_now();
+    if (who == 0 && array_length(lab.seen) > 0) {
         var text = "[w] " + string(frame - 1);
         for (var i = 0; i < array_length(lab.seen); i++) text += " " + NovaRules_See(lab.seen[i]);
         show_debug_message(text);
     }
-    for (var i = 0; i < array_length(lab.held); i++) NovaBot_Press(lab.held[i]);
+    for (var i = 0; i < array_length(lab.held[who]); i++) NovaBot_Press(lab.held[who][i]);
+    if (who == beyond_party_size() - 1) NovaRulesHands_Step();
 }
 function NovaRules_Text(value) {
     if (is_undefined(value)) return "-";
@@ -43,6 +53,13 @@ function NovaRules_Text(value) {
     return string_format(real(value), 1, 4);
 }
 function NovaRules_See(eye) {
+    if (!eye.friend) return NovaRules_SeeHere(eye);
+    if (!NovaParty_IsOn()) return "-";
+    var before = beyond_party_turn(1), seen = NovaRules_SeeHere(eye);
+    beyond_party_turn(before);
+    return seen;
+}
+function NovaRules_SeeHere(eye) {
     if (eye.sound) return string(audio_is_playing(eye.object));
     if (eye.counts) return string(instance_number(eye.object));
     if (eye.everywhere) return NovaRules_Text(variable_instance_get(global, eye.name));
@@ -59,7 +76,9 @@ function NovaRules_See(eye) {
 function NovaRules_Eyes(words) {
     var eyes = [];
     for (var i = 3; i < array_length(words); i++) {
-        var word = words[i], first = string_char_at(word, 1), eye = {sound: first == "~", counts: first == "#", object: noone, name: "", has: -1, kind: 0, everywhere: false};
+        var word = words[i], friend = string_pos("friend:", word) == 1;
+        if (friend) word = string_delete(word, 1, 7);
+        var first = string_char_at(word, 1), eye = {friend: friend, sound: first == "~", counts: first == "#", object: noone, name: "", has: -1, kind: 0, everywhere: false};
         if (eye.sound || eye.counts) word = string_delete(word, 1, 1);
         else {
             var parts = string_split(word, ".");
@@ -90,7 +109,8 @@ function NovaRules_Do(words) {
         case "hall": return NovaRules_Hall();
         case "fresh": return NovaRules_Fresh(real(words[3]), real(words[4]), words[5]);
         case "gear": return NovaRules_Gear(real(words[3]), real(words[4]), real(words[5]), real(words[6]));
-        case "hold": lab.held = words[3] == "none" ? [] : string_split(words[3], "&"); return "holds " + words[3];
+        case "friend": return NovaRules_Friend(words);
+        case "hold": lab.held[beyond_party_now()] = words[3] == "none" ? [] : (words[3] == "on" ? lab.goes : string_split(words[3], "&")); return "holds " + words[3];
         case "sees":
             lab.seen = words[3] == "nothing" ? [] : NovaRules_Eyes(words);
             return "sees " + string(array_length(lab.seen));
@@ -107,6 +127,16 @@ function NovaRules_Do(words) {
             var place = global.Level.Rooms[global.CurrentRoomIndex];
             WallObj_Create("Objs_Upper", place.x + place.width / 2 + real(words[3]) * 8, place.y + place.height / 2 + real(words[4]) * 8, real(words[5]), real(words[6]));
             return "a wall";
+        case "stairs":
+            var place = global.Level.Rooms[global.CurrentRoomIndex];
+            with (WallObj_Create("Objs_Upper", place.x + place.width / 2 + real(words[3]) * 8, place.y + place.height / 2 + real(words[4]) * 8, real(words[5]), real(words[6]))) {
+                FloorLevel = UPPER;
+                BlockLink = false;
+                BlockLinkCarry = false;
+                BlockProjectiles = false;
+                IsStairs = true;
+            }
+            return "stairs";
         case "pot": Pot_Create(global.CurrentRoomIndex, oLink.x + real(words[3]) - 8, oLink.y + real(words[4]) - 8, -1); return "a pot";
         case "thing": NovaRules_Thing(words[3], real(words[4]), real(words[5]), real(words[6]), array_length(words) > 7 ? real(words[7]) : 0); return "there lies " + words[3];
         case "shop": return NovaRules_Shop(words[3], real(words[4]), real(words[5]));
@@ -118,7 +148,12 @@ function NovaRules_Do(words) {
             NovaChallenges_Apply(values);
             return "challenges of level " + string(NovaChallenges_Level(values));
         case "assist": NovaAssist_Set(real(words[3]), real(words[4]) == 1); return "assist " + words[3] + " is " + words[4];
-        case "through": return NovaRules_Through(real(words[3]), words[4]);
+        case "through": return NovaRules_Through(words);
+        case "leaves": Dungeon_RoomDeActivate(global.CurrentRoomIndex); return "room " + string(global.CurrentRoomIndex) + " falls asleep";
+        case "falls":
+            var cloud = instance_create_layer(oLink.x + real(words[3]), oLink.y + real(words[4]), "ObjsHighest", oEnemy_Destroy, {SpawnItem: ItemClass.Key, Size: EnemySize.Small, y_base: oLink.y + real(words[4])});
+            cloud.FloorLevel = oLink.FloorLevel;
+            return "a cloud with a key";
         case "challenge":
             var names = ["NoMap", "NoFood", "WallMaster"];
             for (var i = 0; i < 3; i++) if (names[i] == words[3]) { global.Challenges[i] = real(words[4]); return words[3] + " " + words[4]; }
@@ -130,6 +165,8 @@ function NovaRules_Do(words) {
             random_set_seed(1);
             return "a new bag";
         case "drop": return NovaRules_Drop(NovaRules_Class(words[3]));
+        case "gives": return NovaRules_Gives(NovaRules_Class(words[3]));
+        case "hands": return NovaRulesHands_Begin(real(words[3]));
         case "save": User_SaveGame(); return "saved";
         case "load": NovaRules_Load(); return "loaded";
         case "again": instance_create_layer(0, 0, "System", oQuit, {QuitTo: 0}); return "another adventure";
@@ -192,8 +229,11 @@ function NovaRules_Gear(sword, tunic, shield, gloves) {
     return "attack " + string(oLink.AttackPoints) + ", defence " + string(oLink.DefensePoints);
 }
 function NovaRules_Fresh(px, py, way) {
-    var lab = global.NovaRules, items = global.Inventory.ItemData, ways = {up: UP, down: DOWN, left: LEFT, right: RIGHT}, place = global.Level.Rooms[global.CurrentRoomIndex];
-    lab.held = [];
+    var lab = global.NovaRules, items = global.Inventory.ItemData, place = global.Level.Rooms[global.CurrentRoomIndex];
+    if (NovaParty_IsOn()) NovaParty_Leave(1, true);
+    global.NovaBots = false;
+    global.NovaHands = undefined;
+    lab.held = [[], []];
     with (oSoldierWeapon) instance_destroy(id, false);
     with (all) if (!persistent && !array_contains(global.NovaRules.stays, id)) instance_destroy(id, false);
     NovaRules_Ground("flat", 5, 5, place.TileW - 10, place.TileH - 10);
@@ -218,9 +258,10 @@ function NovaRules_Fresh(px, py, way) {
         MoveAssistDir = NONE;
         StairsAutoMove = false;
         InDoorPassage = 0;
+        InDoor = false;
         vx = 0;
         vy = 0;
-        Facing = ways[$ way];
+        Facing = NovaRules_Way(way);
     }
     items[ItemClass.HeartPiece].Amount = 16;
     items[ItemClass.Heart].Amount = 16;
@@ -230,13 +271,42 @@ function NovaRules_Fresh(px, py, way) {
     random_set_seed(1);
     return "fresh";
 }
-function NovaRules_Through(far, button) {
-    var found = noone, places = ["Top", "Bottom", "Left", "Right"], ways = [UP, DOWN, LEFT, RIGHT], buttons = ["up", "down", "left", "right"];
+function NovaRules_Way(name) {
+    var ways = {up: UP, down: DOWN, left: LEFT, right: RIGHT};
+    return ways[$ name];
+}
+function NovaRules_Friend(words) {
+    if (!NovaBot_Party(global.NovaBot)) throw "nobody can come in here";
+    if (array_length(words) < 6) return "a friend steps out of him";
+    var first = oLink.id, before = beyond_party_turn(1);
+    with (oLink) {
+        NovaPartyFriends_Stand(first.x + real(words[3]), first.y + real(words[4]));
+        Facing = NovaRules_Way(words[5]);
+        Invincible = false;
+        alarm[4] = -1;
+        UpdateState(LinkState.Standing);
+    }
+    beyond_party_turn(before);
+    return "a friend stands there";
+}
+function NovaRules_Through(words) {
+    var far = real(words[3]), button = words[4], found = noone, places = ["Top", "Bottom", "Left", "Right"], ways = [UP, DOWN, LEFT, RIGHT], buttons = ["up", "down", "left", "right"];
     with (oDoor) if (RoomIndex == global.CurrentRoomIndex && ConnectedRoomIndex >= 0) { Status = DoorStatus.Open; UpdateStatus = true; if (found == noone) found = id; }
     if (found == noone) throw "no door leads out of this room";
+    if (array_length(words) > 7) { // that room sleeps, so "with" doesn't lead there
+        found.LinkedDoor.Status = DoorStatus.Closed;
+        found.LinkedDoor.UpdateStatus = true;
+    }
     oNovaStage.StandAt(found, far);
-    for (var i = 0; i < 4; i++) if (places[i] == found.Location) { oLink.Facing = ways[i]; global.NovaRules.held = button == "none" ? [buttons[i]] : [buttons[i], button]; }
-    return "goes through a door " + found.Location;
+    var way = array_get_index(places, found.Location), held = button == "none" ? [buttons[way]] : [buttons[way], button];
+    oLink.Facing = ways[way];
+    global.NovaRules.held[0] = held;
+    global.NovaRules.goes = held;
+    if (array_length(words) < 7) return "goes through a door " + found.Location;
+    var beside = real(words[5]), behind = (way == 0 || way == 2) ? real(words[6]) : -real(words[6]);
+    NovaRules_Friend(["", "", "", way < 2 ? beside : behind, way < 2 ? behind : beside, buttons[way]]);
+    global.NovaRules.held[1] = held;
+    return "goes through a door " + found.Location + " with a friend";
 }
 // Somebody who stands still and never dies, for a rule about where something hits and how hard
 function NovaRules_Probe(object, dx, dy, level) {

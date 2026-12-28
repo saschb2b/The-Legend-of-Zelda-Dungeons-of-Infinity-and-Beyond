@@ -26,7 +26,9 @@ kept() { # NAME WHEN
 adventure() { # goes on with it
   start
   until s "ls $files/zeldadoi.port" > /dev/null 2>&1; do sleep 1; done
-  sleep 15; shot "$version-title"
+  # After an update every shader is made anew. Versions up to 3.0.0-beta.4 do not say when that is over.
+  for i in {1..90}; do s "grep -q '^Now at ' $files/log.txt" && break; sleep 1; done
+  sleep 5; shot "$version-title"
   for i in 1 2 3; do press A; sleep 4; done
   sleep 6; shot "$version-adventure"
   s input keyevent KEYCODE_HOME; sleep 3

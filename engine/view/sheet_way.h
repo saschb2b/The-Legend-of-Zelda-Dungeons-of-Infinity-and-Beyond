@@ -29,4 +29,8 @@ struct SheetWay {
 // picture is enough later on. `ends` says for how many pictures each lasts, and is in order afterwards.
 int sheets_due(float* ends, int count);
 
+// The same for a single sheet that is painted in parts, of which so many are `left`, while the old one lasts for so many pictures more. In the first picture after
+// that the new one has to be there. Mostly one part comes in each picture, and none where that `is_busy` and there is time.
+int parts_due(int left, float lasts, bool is_busy);
+
 }  // namespace beyond

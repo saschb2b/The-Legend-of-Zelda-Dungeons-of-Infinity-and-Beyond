@@ -4,7 +4,7 @@ switch(State){
 
 		UpdateState(LinkState.Standing);
 
-		if(input_check("sword") && SwordChargeAllowed){ //still pressing button, engage spin charge
+		if((input_check("sword") || NovaThird_Strikes()) && SwordChargeAllowed){ //still pressing button, engage spin charge
 			SwordCharge += SwordChargeSpeed;
 			var _FloorLevelStr = GetFloorLevelString(FloorLevel);
 			var SwordInst = instance_create_layer(x, y, "Objs_" + _FloorLevelStr, oSword);
@@ -66,8 +66,11 @@ switch(State){
 		Facing = FallSpawnFacing;
 		LampDim = FloorLevel;
 		BounceBack = false;
-		NovaTell_Hurt("fall");
-		HealthAdd(-1);
+		if(NovaParty_IsOn() && NovaThrown) NovaThrown = false; //by a friend, and that never hurts
+		else{
+			NovaTell_Hurt("fall");
+			HealthAdd(-1);
+		}
 		if(LinkHealth > 0){
 			UpdateState(LinkState.Standing);
 			LinkEnableFlashing();

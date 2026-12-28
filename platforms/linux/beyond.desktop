@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Dungeons of Infinity and Beyond
-Comment=An action adventure whose dungeons are new every time
+Comment=
 Exec=AppRun
 Icon=io.github.saschb2b.beyond
 Terminal=false

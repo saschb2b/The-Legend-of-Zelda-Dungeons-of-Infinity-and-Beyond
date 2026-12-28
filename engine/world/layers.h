@@ -113,6 +113,7 @@ public:
     }
 
 private:
+    friend struct WholeState;
     friend class Layers;
     static Element element_of(Instance* instance);
     void list(std::vector<Element>& into) const;
@@ -161,6 +162,7 @@ public:
     void step_sequences(double steps_per_second);
 
 private:
+    friend struct WholeState;
     Layer& make(float depth);
     Layer& home_of(const Instance& instance);
     void add(Instance& instance, Layer& layer);

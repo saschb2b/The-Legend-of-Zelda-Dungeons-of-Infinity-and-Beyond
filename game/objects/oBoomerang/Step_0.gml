@@ -65,7 +65,7 @@ if(Thrown){
 
 		 //Once obj is done colliding with wall after delay. See alarm0 in oProjectile
 
-		instance_create_layer(x, y_base, "ObjsHigher_" + GetFloorLevelString(oLink.FloorLevel), oWallHit, {PlaySound: true});
+		if(!NovaKnock_Hits(Sound_Hookshot)) instance_create_layer(x, y_base, "ObjsHigher_" + GetFloorLevelString(oLink.FloorLevel), oWallHit, {PlaySound: true});
 
 		v = max(abs(vx), abs(vy)) * 0.75;
 		Returning = true;

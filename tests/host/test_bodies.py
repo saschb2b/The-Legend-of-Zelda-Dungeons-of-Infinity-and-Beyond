@@ -5,7 +5,9 @@ import gzip
 import importlib.util
 import json
 import os
+import re
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -161,6 +163,15 @@ class PlaceTests(unittest.TestCase):
         names = [name for name, _, _ in body_places.standing([*BODIES, end], body_places.read(ROOM), 1)[4]]
         self.assertEqual(1, names.count('castle/rail'), 'what goes on and on counts once for a room')
 
+    def test_whether_a_room_has_a_drawing_as_the_library_lays_it(self):
+        def laid(*tiles):
+            with patch.multiple(body_places, JOBS=[(1, 1, ''), (1, 2, '')], said=lambda job: ROOM if job[1] == 1 else self.fail('nobody meets it there')):
+                return body_places.laid(body('castle/pillar', 'piece 1,1', tiles), {'1': [1]})
+        self.assertEqual((4, 4, 1, 4), laid(40, 41, 50, 51))
+        self.assertEqual((4, 4, 1, 4), laid(40, 41, 50, 51, 99, 0), 'no room has the last one, so the game draws it later')
+        self.assertEqual((3, 4, 1, 4), laid(40, 41, 51, 51))
+        self.assertEqual((0, 0), laid(98, 99)[:2])
+
     def test_a_drawing_that_is_turned_around_has_its_middle_where_it_is(self):
         lonely = [body('castle/stump', 'piece 9,9', (50, 51))]
         spots = sorted((x, y) for _, x, y in body_places.standing(lonely, body_places.read(ROOM), 1)[4])
@@ -179,8 +190,9 @@ class ProgramTests(unittest.TestCase):
             yield
         with tempfile.TemporaryDirectory() as folder:
             tree, programs = Path(folder) / 'tree', Path(folder) / 'programs'
-            for made in (tree / 'build/bodies/program', programs):
+            for made in (tree / 'build/bodies/program/CMakeFiles', programs):
                 made.mkdir(parents=True)
+            (tree / 'build/bodies/program/libview.a').write_text('')
             for name, does in (('cmake', ''), ('ccache', ''), ('ninja', f'cd {tree}/build/bodies/program; {ninja}')):
                 (programs / name).write_text(f'#!/bin/sh\n{does}\n')
                 (programs / name).chmod(0o755)
@@ -190,7 +202,10 @@ class ProgramTests(unittest.TestCase):
                     places.clear()
                     self.assertEqual(tree / 'build/bodies/program/bodies', bodies.make_program(tree, now))
                     self.assertEqual(wanted, places, files)
-            self.assertEqual(['-j3', '-j5', '-j3'], [word for word in (tree / 'made.txt').read_text().split() if word.startswith('-j')])
+                (tree / 'build/bodies/program/bodies').write_text('of another day')  # and the note came from another PC
+                bodies.make_program(tree, 'three')
+            self.assertEqual(['bodies'], [path.name for path in (tree / 'build/bodies/program').iterdir()], 'of an older state only the program stays')
+            self.assertEqual(['-j3', '-j5', '-j3', '-j3'], [word for word in (tree / 'made.txt').read_text().split() if word.startswith('-j')])
 
 
 class BuilderTests(unittest.TestCase):
@@ -268,7 +283,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual('1–3, 7', bodies.runs({'7': 1, '1': 1, '2': 1, '3': 1}))
         self.assertEqual('13, the tent', bodies.runs({'14': 1, '13': 1}))
         kind = {'states': [{'faces': 10, 'judged': [0.1, 9]}, {'faces': 10, 'judged': [2, 1]}, {'faces': 0, 'judged': [99, 99]}]}
-        self.assertEqual(['one sees into it (2.0)', 'it hovers (9.0)'], bodies.wrongs(kind, [['one sees into it', 1.5], ['it hovers', 3]]))
+        self.assertEqual(['one sees into it (2.0)', 'it hovers (9.0)'], bodies.wrongs(kind, [['one sees into it', 1.5, 1], ['it hovers', 3, 2]]))
 
     @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
     def test_whoever_cannot_turn_the_page_gets_sheets(self):
@@ -284,19 +299,25 @@ class PageTests(unittest.TestCase):
             """What is on the left and on the right in each of these rows"""
             self.assertEqual(sorted(files), sorted(bodies.OUT.glob('found*.png')))
             with Image.open(files[-1]) as sheet:
-                return [tuple(names.get(sheet.getpixel((x, row * 88 + 50)), '') for x in (300, 1000)) for row in rows]
+                return [tuple(names.get(sheet.getpixel((x, row * 76 + 50)), '') for x in (300, 1000)) for row in rows]
         kind = {'name': 'castle/door', 'floors': {}, 'at': None, 'endless': False, 'states': [state('', 'aa'), state('open', 'bb'), state('gone', 'aa', 0)]}
         with tempfile.TemporaryDirectory() as folder, patch.object(bodies, 'OUT', Path(folder)):
             (Path(folder) / 'pictures').mkdir()
             for look, colour in (('aa', (200, 0, 0)), ('bb', (0, 0, 200))):
-                Image.new('RGB', (1440, 144), colour).save(Path(folder) / f'pictures/{look}.png')
+                Image.new('RGB', (144 * bodies.SIGHTS, 144), colour).save(Path(folder) / f'pictures/{look}.png')
             few = bodies.sheets_of([kind], told)
             with Image.open(few[0]) as sheet:
-                self.assertEqual((1, (1440, 320)), (len(few), sheet.size))
-            self.assertEqual([('now', '')], seen(bodies.sheets_of([kind] * 39, told), 0))  # 38 are on the first one
+                self.assertEqual((1, (1560, 272)), (len(few), sheet.size))
+            self.assertEqual([('now', '')], seen(bodies.sheets_of([kind] * 45, told), 0))  # 44 are on the first one
             changed = {'name': 'castle/door', 'states': [state('', 'aa'), state('before', 'bb'), state('open', 'aa')]}, {'name': 'castle/gate', 'states': [state('before', 'bb')]}
             self.assertEqual([('now', 'before'), ('now', ''), ('', 'before')], seen(bodies.sheets_of_pairs(changed, told), 0, 1, 2))
             self.assertEqual([], bodies.sheets_of([], told))
+            # Only some of the pictures of a strip, and of a commit from before there were so many of them those that it has
+            strip = Image.new('RGB', (1440, 144), (0, 0, 200))
+            strip.paste((200, 0, 0), (bodies.OF_GAME * 144, 0, (bodies.OF_GAME + 1) * 144, 144))
+            strip.save(Path(folder) / 'pictures/old.png')
+            with Image.open(bodies.make_sheets([('one', state('', 'old'))], 3, (0, bodies.OF_GAME, bodies.FROM_SIDE))[0]) as sheet:
+                self.assertEqual((1560 // 9 * 9, ['before', 'now', '']), (sheet.width, [names.get(sheet.getpixel((at * 173 + 80, 100)), '') for at in range(3)]))
             hut = {'name': 'village/hut', 'states': [state('', 'bb')]}
             with Image.open(bodies.make_overview([kind] * 18 + [hut])) as sheet:  # a line begins with its area, and holds seventeen of them besides
                 rows = [tuple(names.get(sheet.getpixel((across * 120 + 60, down * 132 + 40)), '') for across in range(3)) for down in range(3)]
@@ -307,28 +328,112 @@ class PageTests(unittest.TestCase):
 
     def test_what_is_mended_goes_off_the_lists(self):
         lists = body_faults.LISTS.read_text()
-        self.assertEqual(body_faults.shorter(lists, '8015 checks, 0 wrong'), (lists, 0), 'they are written as the tool writes them')
+        self.assertEqual(body_faults.shorter(lists, set(), {*' '.join(re.findall(r'"(.*?)"', lists)).split()}), (lists, 0), 'they are written as the tool writes them')
         text = 'before\nkKnown[kRules] = {\n    // One sees into it.\n    "castle/door castle/rail "\n    "mines/cart",\n    // It hovers over its ground.\n    "castle/door",\n};\nafter\n'
-        told = ('WRONG castle/door is right now. `tools/beyond.py bodies --mended` takes it off known_bodies.h: it hovers over its ground\n'
-                'WRONG there is no mines/cart any more, but known_bodies.h has it\nWRONG castle/table: one sees into it (12.0)\n')
-        self.assertEqual(body_faults.shorter(text, told), ('before\nkKnown[kRules] = {\n    // One sees into it.\n    "castle/door castle/rail",\n    // It hovers over its ground.\n    "",\n};\nafter\n', 2))
+        rules = [['One sees into it', 1, 0.8], ['It hovers over its ground', 2, 1.9]]
+        kinds = {'castle/door': [{'judged': [9, 0]}, {'judged': [0, 1.9]}], 'castle/rail': [{'judged': [0.9, 2.5]}], 'castle/table': [{'judged': [12, 0]}]}
+        right = body_faults.right_now(kinds, rules)
+        self.assertEqual({('castle/door', 'it hovers over its ground'), ('castle/table', 'it hovers over its ground')}, right)
+        self.assertEqual(body_faults.shorter(text, right, kinds), ('before\nkKnown[kRules] = {\n    // One sees into it.\n    "castle/door castle/rail",\n    // It hovers over its ground.\n    "",\n};\nafter\n', 2))
+        self.assertEqual(['has to be mended: castle/table: One sees into it (12.0, at most 1)', 'has to be mended: castle/rail: It hovers over its ground (2.5, at most 2)'],
+                         body_faults.unlisted(text, kinds, rules), 'nothing new comes onto this list')
         with self.assertRaises(body_faults.Problem):
-            body_faults.shorter(text.replace('    "mines', '<<<<<<< HEAD\n    "mines'), told)
+            body_faults.shorter(text.replace('    "mines', '<<<<<<< HEAD\n    "mines'), right, kinds)
+
+    def test_what_is_above_a_limit_only_gets_less(self):
+        lists = body_faults.MESHES.read_text()
+        self.assertEqual(lists, body_faults.write_meshes(lists, body_faults.read_meshes(lists)), 'they are written as the tool writes them')
+        limits = [['hidden', 'of it is never seen', True], ['small', 'of it is too small', False]]
+        state = lambda near, far: {'meshes': [{'counts': [*level], 'numbers': [*level], 'most': [2, 10]} for level in (near, far)]}
+        kinds = {'castle/door': [state((5, 11), (0, 0)), state((7, 8), (3, 10))], 'castle/new': [state((9, 12), (0, 30))], 'castle/rail': [state((1, 1), (2, 10))]}
+        self.assertEqual(({'hidden': 7, 'small': 11}, {'hidden': 3}), body_faults.above(kinds['castle/door'], limits), 'the worst of all states, and only what is above its limit')
+        known = {'castle/door': ({'hidden': 6}, {'hidden': 9, 'small': 4}), 'castle/gone': ({'small': 90}, {}), 'castle/rail': ({'hidden': 5}, {})}
+        now = body_faults.lowered(known, kinds, limits)
+        self.assertEqual({'castle/door': ({'hidden': 6}, {'hidden': 3}), 'castle/new': ({'small': 12}, {'small': 30}), 'castle/rail': ({}, {})}, now)
+        with self.subTest('whoever has merged writes down what has risen, too'):
+            kinds['castle/rail'].append(state((8, 1), (2, 11)))  # one more than the limit of the far level is no more than another compiler makes of it
+            renewed, said = body_faults.renewed(known, kinds, limits)
+            self.assertEqual({'castle/door': ({'hidden': 6}, {'hidden': 3}), 'castle/new': ({'hidden': 9, 'small': 12}, {'small': 30}), 'castle/rail': ({'hidden': 8}, {})}, renewed)
+            self.assertEqual(['rises: castle/rail, near: hidden 5 -> 8', 'new: castle/new', 'gone: castle/gone'], said)
+            self.assertEqual({}, body_faults.risen(renewed, kinds, limits), 'the small test finds nothing after it')
+        text = 'before\nconstexpr KnownMesh kKnownMeshes[] = {\n};\nafter\n'
+        written = body_faults.write_meshes(text, now)
+        self.assertEqual('before\nconstexpr KnownMesh kKnownMeshes[] = {\n    {"castle/door", {"hidden 6", "hidden 3"}},\n    {"castle/new", {"small 12", "small 30"}},\n    {"castle/rail", {"", ""}},\n};\nafter\n', written)
+        self.assertEqual(now, body_faults.read_meshes(written))
+        with self.assertRaises(body_faults.Problem):
+            body_faults.read_meshes(written.replace('    {"castle/new', '<<<<<<< HEAD\n    {"castle/new'))
+        with tempfile.TemporaryDirectory() as folder, patch.object(body_faults, 'MESHES', Path(folder) / 'known.h'), patch.object(body_faults, 'ROOT', Path(folder)):
+            body_faults.MESHES.write_text(written)
+            body_faults.note_mesh('castle/rail', [state((8, 1), (2, 40))], limits)
+            self.assertEqual(now | {'castle/rail': ({'hidden': 8}, {'small': 40})}, body_faults.read_meshes(body_faults.MESHES.read_text()), 'with a reason a number may rise')
 
     def test_only_pictures_that_no_body_has_any_more_go(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(bodies, 'OUT', Path(folder)):
-            kept = ('pictures/aa.png', 'pictures/aa-low.png', 'shapes/bb.js', 'shapes/dd.js', 'drawings/cc.png', 'drawings/paints.png', 'notes.json', 'rooms/castle-door-today.jpg', 'bodies.json', 'bodies1')
+            kept = ('pictures/aa.png', 'pictures/aa-low.png', 'shapes/bb.js', 'shapes/dd.js', 'shapes/ee.js', 'shapes/ff.js', 'drawings/cc.png', 'drawings/paints.png', 'notes.json', 'rooms/castle-door-today.jpg', 'bodies.json', 'bodies1')
             gone = ('pictures/old.png', 'pictures/old-low.png', 'shapes/old.js', 'drawings/old.png', 'changed.html')
             for name in kept + gone:
                 path = Path(folder) / name
                 path.parent.mkdir(exist_ok=True)
                 path.touch()
-            (Path(folder) / 'bodies.json').write_text(json.dumps({'paints': 'paints', 'bodies': [{'look': 'aa', 'shape': 'bb', 'low': 'dd', 'picture': 'cc'}]}))
+            (Path(folder) / 'bodies.json').write_text(json.dumps({'paints': 'paints', 'bodies': [{'look': 'aa', 'shape': 'bb', 'low': 'dd', 'drawn': ['ee', 'ff'], 'picture': 'cc'}]}))
             with bodies.lock('bodies', folder=Path(folder)):
                 bodies.forget()  # somebody draws new ones
                 self.assertTrue((Path(folder) / 'pictures/old.png').exists())
             bodies.forget()
+            self.assertTrue((Path(folder) / 'pictures/old.png').exists(), 'a page of today may still show it')
+            for path in Path(folder).rglob('*.*'):
+                os.utime(path, (0, time.time() - bodies.STAYS - 60))
+            bodies.forget()
             self.assertEqual(sorted((*kept, 'bodies-queue')), sorted(path.relative_to(folder).as_posix() for path in Path(folder).rglob('*') if path.is_file()))
+
+    def test_the_program_is_asked_again_only_if_something_has_changed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            here, other, asked = Path(folder) / 'here', Path(folder) / 'other', []
+
+            def run(tree, to):
+                """Builds the program and asks it."""
+                asked.append(tree.name)
+                (tree / 'build/bodies/program').mkdir(parents=True, exist_ok=True)
+                (tree / 'build/bodies/program/bodies').touch()
+                to.write_text('{"bodies": []}')
+                return '1', '2', '3'
+
+            with patch.object(bodies, 'run', run), patch.object(bodies, 'state_of', lambda tree: ['1', '2', '3']), patch.object(bodies, 'are_drawn', Path.exists):
+                for tree in (here, here, other, other):
+                    self.assertEqual({'bodies': []}, bodies.listed(tree, Path(folder) / 'bodies.json'))
+            self.assertEqual(['here', 'other'], asked, 'the other one has the same bodies, but no program yet that knows their functions')
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
+    def test_an_older_library_has_fewer_pictures_to_compare(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder, patch.object(bodies, 'OUT', Path(folder)):
+            (Path(folder) / 'pictures').mkdir()
+
+            def body(name, sights, red=(), **more):
+                """Its strips are grey but for these pictures of the near one."""
+                for end, many in (('', sights), ('-low', 2)):
+                    strip = Image.new('RGB', (many * 8, 8), (90, 90, 90))
+                    for at in red if not end else ():
+                        strip.paste((200, 0, 0), (at * 8, 0, at * 8 + 8, 8))
+                    strip.save(Path(folder) / f'pictures/{name}{end}.png')
+                return {'look': name, 'faces': 4, **({'sights': sights} if sights > 10 else {}), **more}
+
+            now = body('now', bodies.SIGHTS, (bodies.FROM_SIDE,))
+            self.assertFalse(bodies.differs(now, body('old', 10, (bodies.OF_GAME,))), 'the game had it in another order there')
+            self.assertTrue(bodies.differs(now, body('red', 10, (3,))))
+            self.assertTrue(bodies.differs(now, body('few', 10, faces=3)))
+            self.assertTrue(bodies.differs(now, body('same', bodies.SIGHTS, (bodies.OF_GAME,))))
+
+    def test_the_page_says_which_state_it_shows(self):
+        told = {('config', 'beyond.common'): 'look', ('rev-parse', '--verify', '--quiet', 'look'): '1', ('merge-base', 'HEAD', 'look'): 'abcdef0123456',
+                ('show', '-s', '--format=%ct', 'abcdef0123456'): '1700000000', ('diff', '--name-only', 'abcdef0123456', '--', 'engine/view', 'game'): 'engine/view/a.cpp\nengine/view/b.h'}
+        with patch.object(bodies, 'git', lambda *words: told.get(words, '')), patch.object(bodies.time, 'time', lambda: 1700000600.5):
+            self.assertEqual({'made': 1700000600, 'own': 2, 'branch': 'look', 'commit': 'abcdef012', 'at': 1700000000}, bodies.shown())
+            told |= {('branch', '--show-current'): 'mine', ('config', 'branch.mine.follows'): 'next', ('rev-parse', '--verify', '--quiet', 'next'): '1',
+                     ('merge-base', 'HEAD', 'next'): 'fedcba9876543', ('show', '-s', '--format=%ct', 'fedcba9876543'): '1700000300'}
+            self.assertEqual({'made': 1700000600, 'own': 0, 'branch': 'next', 'commit': 'fedcba987', 'at': 1700000300}, bodies.shown())
+            told.clear()  # somebody has unpacked the sources without git
+            self.assertEqual({'made': 1700000600, 'own': 0}, bodies.shown())
 
     def test_an_enemy_stays_when_the_room_is_cleared_for_a_picture(self):
         self.assertTrue(body_rooms.is_alive({'states': [{'object': 'oEnemy_Beamos'}]}))

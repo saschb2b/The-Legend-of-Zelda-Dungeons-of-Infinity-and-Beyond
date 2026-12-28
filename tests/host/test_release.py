@@ -1,0 +1,442 @@
+"""The steps from a state of the game to a version (tools/release.py), in a small repository with an origin of its own. Nothing here knows GitHub: a stand-in answers for gh."""
+import contextlib
+import hashlib
+import io
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import before
+import beyond
+import changes
+import release
+import release_plan
+import shared
+import trials
+import workflows
+
+from .test_pr_description import script as shape
+
+VERSION, BEFORE = '1.0.0-beta.2', '1.0.0-beta.1'
+FILES = {
+    'CHANGELOG.md': f'# Changelog\n\n## Unreleased\n\n## {BEFORE} (2026-12-25)\n\nOld.\n\n### Highlights\n\n- **Old.** Yes.\n',
+    'changelog.d/README.md': '# How\n',
+    'docs/releases/overview.md': f'# Release notes\n\n- [{BEFORE}](v{BEFORE}.md): the first one.\n',
+    f'docs/releases/v{BEFORE}.md': f'# Game {BEFORE}\n\n<h2 align="center">Old</h2>\n\n<p align="center">Old.</p>\n\n<p align="center">This is the first.</p>\n\n'
+                                   '<p align="center">Bugs go there.</p>\n\n---\n\n## 🚧 Not in it yet\n\n- Everything.\n',
+    'engine/view/tree.cpp': 'old\n', 'engine/app/start.cpp': 'old\n', 'engine/app/gone.cpp': 'old\n', 'game/link.gml': 'old\n', '.gitignore': '.build/\nbuild/\n',
+}
+NEWS = {
+    'changelog.d/looks/trees.md': '- **Trees have bark.** In the HD-2D view.\n- **Leaves fall.** Now and then.\n',
+    'changelog.d/controls/stick.md': '- **A stick under the thumb.** It is wherever\n  that lands.\n',
+    'engine/view/tree.cpp': 'new\n', 'engine/view/bark.cpp': 'new\n', 'engine/app/start.cpp': 'new\n', 'tools/thing.py': 'new\n', 'engine/app/gone.cpp': None,
+}
+PLAN = f'''before = "{BEFORE}"
+overview = "bark and a stick."
+[highlights]
+"The wood is alive." = ["Trees have bark", "Leaves fall"]
+[picture.wood]
+shot = "--at 1:1 --shots 260"
+file = "shot_260.png"
+shows = "Bark"
+pair = true
+[picture.stick]
+tour = "taps"
+file = "taps/stick.png"
+width = 640
+shows = "A stick"
+[[commit]]
+words = "The programs start"
+files = "engine/app engine/system"
+[[commit]]
+words = "Trees with bark"
+files = "engine/view"
+[[commit]]
+words = "TODO"
+files = "game"
+[[commit]]
+words = "Tools"
+files = "."
+[request]
+why = ""
+checked = "- It runs."
+saves = "unchanged."
+open = "nothing."
+'''
+LIST = '\n<details markdown>\n<summary><b>Looks</b> ({1})</summary>\n\n{0}</details>\n'
+PAGE = f'''# Game {VERSION}
+
+<p align="center"><img src="../images/v{VERSION}/wood.jpg" width="640" alt="A tree whose bark one sees well"></p>
+
+<h2 align="center">Bark</h2>
+
+<p align="center">Trees have <b>bark</b>.</p>
+
+---
+
+## ✨ Highlights
+
+### The wood is alive.
+
+It is.
+
+### A stick under the thumb.
+
+<p align="center"><img src="../images/v{VERSION}/stick.jpg" width="640" alt="A stick that lies under a thumb"></p>
+
+There.
+'''
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.origin, self.root = Path(folder.name, 'origin.git'), Path(folder.name, 'here')
+        self.place = self.root / '.build/release' / VERSION
+        self.asked, self.answers = [], {}
+        for target, name, value in ((release_plan, 'ROOT', self.root), (release, 'ROOT', self.root), (release, 'READ', ()), (shared, 'shared', lambda: self.root / '.build/shared'),
+                                    (changes, 'unseen', lambda since: []), (before, 'program', lambda tag: self.root / 'older' / tag), (shared, 'heavy', self.plays),
+                                    (workflows, 'github', self.github), (workflows.time, 'sleep', lambda _: None), (shared, 'say', lambda *_: None)):
+            self.enterContext(patch.object(target, name, value))
+        subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', self.origin], check=True)
+        subprocess.run(['git', 'init', '-q', '-b', 'main', self.root], check=True)
+        for name, value in (('user.name', 'Somebody'), ('user.email', 'somebody@example.org'), ('commit.gpgsign', 'false'), ('tag.gpgsign', 'false')):
+            self.git('config', name, value)
+        self.git('remote', 'add', 'origin', self.origin)
+        self.commit(FILES, 'What was there')
+        self.git('push', '-q', 'origin', 'main', 'main:pr-media')
+        self.git('switch', '-q', '-c', 'look')
+        self.state = self.commit(NEWS, 'Everything that is new')
+
+    def git(self, *words, tree=None):
+        return subprocess.run(['git', '-C', tree or self.root, *words], check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, files, words, tree=None):
+        for name, text in files.items():
+            path = (tree or self.root) / name
+            if text is None:
+                path.unlink()
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+        self.git('add', '-A', tree=tree)
+        self.git('commit', '-q', '-m', words, tree=tree)
+        return self.git('rev-parse', 'HEAD', tree=tree)
+
+    def github(self, *words):
+        """Stands in for gh. What it is asked is noted, and what a test has told it is the answer."""
+        words = [str(word) for word in words]
+        self.asked.append(' '.join(words))
+        for begin, answer in self.answers.items():
+            if self.asked[-1].startswith(begin):
+                return answer(words) if callable(answer) else answer
+        return ''
+
+    def plays(self, command, **_):
+        """Stands in for the program of a version, which writes its adventures"""
+        self.played = [str(word) for word in command]
+        folder = Path(self.played[-1])
+        folder.mkdir(parents=True)
+        (folder / 'tent').write_text('an adventure')
+        return subprocess.CompletedProcess(command, 0, 'complete')
+
+    def step(self, *words):
+        """What a step says, or the problem that it has"""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = beyond.main(['release', *words])
+        self.assertLessEqual(len((code or said.getvalue()).splitlines()), 10 * len(words[0].split(',')))
+        return code or said.getvalue()
+
+    def write(self, plan=PLAN, page=PAGE):
+        """What a person writes, and the pictures that the game would make of it"""
+        (self.place / 'pictures').mkdir(parents=True, exist_ok=True)
+        (self.place / 'plan.toml').write_text(plan, encoding='utf-8')
+        (self.place / 'page.md').write_text(page, encoding='utf-8')
+        for name in ('wood.jpg', 'stick.jpg', 'wood-before.webp', 'wood-after.webp'):
+            (self.place / 'pictures' / name).write_text(name)
+
+    def on_origin(self, name):
+        return subprocess.run(['git', '-C', self.origin, 'rev-parse', '-q', '--verify', name], capture_output=True, text=True).stdout.strip()
+
+    def test_the_plan_makes_a_folder_and_says_what_it_still_lacks(self):
+        said = self.step('plan', VERSION)
+        page, plan = ((self.place / name).read_text(encoding='utf-8') for name in ('page.md', 'plan.toml'))
+        self.assertIn(f'before = "{BEFORE}"', plan)
+        self.assertIn('<summary><b>Looks and sound</b> (2)</summary>\n\n- Trees have bark.\n- Leaves fall.', page)
+        self.assertIn('TODO, is this right now? This is the first.', page)
+        self.assertIn('TODO, is this right now?\n\n- Everything.', page)
+        self.assertRegex(said, r'page\.md has a TODO in the lines \d')
+        self.assertRegex(said, r'plan\.toml has a TODO in overview, checked, saves, open, the commit with engine/app/gone\.cpp')
+        self.assertNotIn('game/link.gml', said)  # it has not changed
+        self.assertIn('next: plan again', said)
+        self.write()
+        self.assertEqual(self.step('plan', VERSION).splitlines()[1:], ['next: check'])
+        self.assertIn('There is no', self.step('cut', '1.0.0'))
+        self.assertIn('is in CHANGELOG.md already', self.step('plan', BEFORE))
+        self.assertIn('not "2"', self.step('plan', '2'))
+
+    def test_it_finds_what_page_and_plan_do_not_agree_on(self):
+        for plan, page, wanted in ((PLAN.replace('"Leaves fall"', '"Leaves rise"'), PAGE, 'no entry begins with "Leaves rise"'),
+                                   (PLAN, PAGE.replace('A stick under the thumb', 'Another stick'), 'no entry begins with "Another stick."'),
+                                   (PLAN, PAGE.replace('stick.jpg', 'thumb.jpg'), 'the page shows thumb.jpg, and plan.toml does not make it\nplan.toml makes stick'),
+                                   (PLAN.replace(f'before = "{BEFORE}"', 'before = "0.9.0"'), PAGE, 'does not know 0.9.0'),
+                                   (PLAN.replace('files = "."', 'files = "game"'), PAGE, 'No commit of the plan takes changelog.d/controls/stick.md, '),
+                                   (PLAN, PAGE.replace('A stick that lies under a thumb', 'A tree whose bark one sees well'), 'wood.jpg and stick.jpg have the same alt text'),
+                                   (PLAN, PAGE.replace('A stick that lies under a thumb', 'A stick and a thumb.'), 'stick.jpg needs an alt text that says what is to be seen, not "A stick and a thumb."'),
+                                   (PLAN, PAGE.replace(' alt="A stick that lies under a thumb"', ''), 'stick.jpg needs an alt text that says what is to be seen, not ""'),
+                                   (PLAN, PAGE + LIST.format('', 4), '"Looks" has no entry any more'),
+                                   (PLAN.replace('width = 640', 'seconds = 3'), PAGE, 'the page shows stick.jpg, and plan.toml does not make it\nplan.toml makes stick.webp'),
+                                   (PLAN.replace('open = "nothing."', ''), PAGE, 'plan.toml has no open'), (PLAN + 'why = ', PAGE, 'cannot be read')):
+            with self.subTest(wanted):
+                self.write(plan, page)
+                self.assertIn(wanted, self.step('plan', VERSION))
+                self.assertIn(wanted, self.step('cut', VERSION))
+        self.assertIsNone(self.on_origin(f'refs/heads/release-{VERSION}') or None)
+
+    def test_what_is_out_already_does_not_come_out_again(self):
+        self.commit({'changelog.d/looks/old.md': '- **Old.** Yes.\n'}, 'It came back when somebody merged two branches')
+        self.write()
+        for step in ('plan', 'cut'):
+            self.assertIn('changelog.d/looks/old.md: a version has told this already', self.step(step, VERSION))
+        self.commit({'changelog.d/looks/old.md': '- **Old.** In other words.\n'}, 'Somebody had changed it meanwhile')
+        self.assertIn('a version has begun an entry with the same sentence: looks/old.md: Old.', self.step('plan', VERSION))
+        self.assertNotIn('Old.', self.step('cut', VERSION), 'that may be meant')
+
+    def test_a_cut_has_the_state_by_area_and_the_release_on_top(self):
+        self.write(page=PAGE + LIST.format('- Snow.\n\n', 4))
+        said = self.step('cut', VERSION)
+        tree = self.place / 'tree'
+        self.assertEqual(self.git('log', '--format=%s', 'origin/main..', tree=tree).splitlines(), [VERSION, 'Tools', 'Trees with bark', 'The programs start'])
+        self.assertEqual(self.git('show', '--name-only', '--format=', 'HEAD~2', tree=tree).splitlines(), ['engine/view/bark.cpp', 'engine/view/tree.cpp'])
+        self.assertEqual(self.git('diff', '--name-status', self.state, 'HEAD', tree=tree).splitlines(), [
+            'M\tCHANGELOG.md', 'D\tchangelog.d/controls/stick.md', 'D\tchangelog.d/looks/trees.md', f'A\tdocs/images/v{VERSION}/stick.jpg', f'A\tdocs/images/v{VERSION}/wood.jpg',
+            'M\tdocs/releases/overview.md', f'A\tdocs/releases/v{VERSION}.md'])
+        log = (tree / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertRegex(log, rf'## Unreleased\n\n## {re.escape(VERSION)} \([\d-]+\)\n\nTrees have bark\. \[Its page\]\(docs/releases/v{re.escape(VERSION)}\.md\) has pictures and says what is not in it yet\.\n\n'
+                              r'### Highlights\n\n- \*\*Trees have bark\.\*\* In the HD-2D view\.\n- \*\*Leaves fall\.\*\* Now and then\.\n- \*\*A stick under the thumb\.\*\* It is wherever\n  that lands\.\n\n## ')
+        self.assertIn(f'- [{VERSION}](v{VERSION}.md): bark and a stick.\n- [{BEFORE}]', (tree / 'docs/releases/overview.md').read_text(encoding='utf-8'))
+        self.assertTrue((tree / f'docs/releases/v{VERSION}.md').read_text(encoding='utf-8').endswith(LIST.format('- Snow.\n\n', 1)), 'a list counts its entries')
+        self.assertIn('next: cut --publish', said)
+        self.assertEqual((self.on_origin(f'refs/heads/release-{VERSION}'), self.asked), ('', []))  # nobody has seen it
+        words, head = (self.place / 'request.md').read_text(encoding='utf-8'), self.git('rev-parse', 'HEAD', tree=tree)
+        self.assertIn('- **The wood is alive.**\n- **A stick under the thumb.**\n', words)
+        self.assertIn('- [x] It runs.\n', words)
+        missing, _ = shape.check(shape.Request(VERSION, words, branch=f'release-{VERSION}'))
+        self.assertEqual([point.what for point in missing], [])
+        self.assertIn(f'| A stick | <img src="{release.release_notes.RAW}/{head}/docs/images/v{VERSION}/stick.jpg" width="320"> |', words)
+        self.assertRegex(words, rf'\| Bark \| <img src="\S+/[0-9a-f]{{40}}/prs/release-{re.escape(VERSION)}/wood-before\.webp" width="400"> \| <img')
+        self.assertIn('**Open:** nothing.', words)
+        self.step('cut', VERSION)
+        self.assertEqual(self.git('rev-parse', 'HEAD^{tree}', tree=tree), self.git('rev-parse', f'{head}^{{tree}}'))  # again, from the beginning
+        self.assertEqual(len(self.git('log', '--format=%s', 'origin/main..', tree=tree).splitlines()), 4)
+
+    def test_a_film_is_a_picture_that_moves(self):
+        self.write(PLAN.replace('width = 640', 'from = 0.5\nseconds = 3').replace('pair = true', 'pair = true\nseconds = 2'), PAGE.replace('.jpg', '.webp'))
+        self.assertIn('there is no wood.webp', self.step('cut', VERSION))
+        for name in ('wood.webp', 'stick.webp'):
+            (self.place / 'pictures' / name).write_text(name)
+        said = self.step('cut', VERSION)
+        self.assertIn('next: cut --publish', said)
+        tree, words = self.place / 'tree', (self.place / 'request.md').read_text(encoding='utf-8')
+        self.assertEqual(sorted(file.name for file in (tree / f'docs/images/v{VERSION}').iterdir()), ['stick.webp', 'wood.webp'])
+        self.assertIn(f'/docs/images/v{VERSION}/stick.webp" width="640"> |', words)
+        self.assertEqual(sorted(file.name for file in (self.root / f'.build/pr-media/prs/release-{VERSION}').iterdir()), ['wood-after.webp', 'wood-before.webp'])
+        for name in ('stick.webp', 'wood-before.webp'):  # an hour on the train
+            with self.subTest(name):
+                (self.place / 'pictures' / name).write_bytes(b'x' * 1_000_001)
+                self.assertIn(f'{name} has 1001 KB, at most 1000', self.step('cut', VERSION))
+                (self.place / 'pictures' / name).write_text(name)
+
+    def test_it_stops_before_it_cuts_something_wrong(self):
+        self.write()
+        (self.place / 'pictures/stick.jpg').unlink()
+        self.assertIn('there is no stick.jpg', self.step('cut', VERSION))
+        self.write()
+        with patch.object(release, 'READ', ('tests.nowhere',)):
+            self.assertIn('find mistakes', self.step('cut', VERSION))
+        self.assertEqual(self.git('status', '--porcelain', tree=self.place / 'tree'), '')
+        self.git('switch', '-q', 'main')
+        self.commit({'README.md': 'new\n'}, 'Somebody else')
+        self.git('push', '-q', 'origin', 'main')
+        self.git('switch', '-q', 'look')
+        self.assertIn('origin/main has something', self.step('cut', VERSION))
+
+    def test_nothing_goes_out_that_nobody_has_read(self):
+        self.write(PLAN.replace('"TODO"', '"Link"'))
+        self.commit({'game/link.gml': 'my mail is somebody@' 'mail.org\n// write to nobody@example.org\n', 'game/new.bin': '\0', 'game/new.mm': 'x'}, 'Something private')
+        self.assertIn('Perhaps not everybody should read this', self.step('check', VERSION, '--publish'))
+        self.assertIn('Perhaps not everybody should read this', self.step('cut', VERSION, '--publish'))
+        self.assertEqual((self.on_origin(f'refs/heads/release-{VERSION}'), self.asked), ('', []))
+        said = self.step('check', VERSION)
+        self.assertIn('game/link.gml: my mail is somebody@' 'mail.org', said)
+        self.assertIn('game: new, and no text: new.bin', said)
+        self.assertNotIn('nobody', said)
+        self.assertNotIn('everybody', self.step('check', VERSION))
+
+    def test_from_the_pull_request_to_the_next_version(self):
+        self.write()
+        self.step('cut', VERSION)
+        self.answers['pr create'] = 'https://github.com/x/y/pull/7'
+        said = self.step('cut', VERSION, '--publish')
+        head = self.on_origin(f'refs/heads/release-{VERSION}')
+        self.assertIn(f'gh pr merge 7 --auto --merge --match-head-commit {head}', said)
+        self.assertEqual(self.git('show', f'{self.on_origin("refs/heads/pr-media")}:prs/release-{VERSION}/wood-after.webp', tree=self.origin), 'wood-after.webp')
+        self.assertIn('is not merged', self.step('tag', VERSION))
+        self.assertIn('is not in main', self.step('tag', VERSION, '--state', 'look', '--publish'))
+
+        # Somebody goes on with the game, and somebody merges the release
+        self.commit({'changelog.d/fixes/door.md': '- **Doors close.** Again.\n', 'game/link.gml': 'later\n'}, 'Later')
+        self.git('switch', '-q', '--detach', 'origin/main')
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #7', head)
+        merge = self.git('rev-parse', 'HEAD')
+        self.git('push', '-q', 'origin', 'HEAD:main')
+        self.git('switch', '-q', 'look')
+
+        run = {'databaseId': 5, 'url': 'https://github.com/x/y/actions/runs/5'}
+        view = {'status': 'completed', 'conclusion': 'failure', 'jobs': [{'name': 'linux', 'conclusion': 'failure'}, {'name': 'mac', 'conclusion': 'success'}]}
+        self.answers |= {f'run list --workflow ci.yml --commit {merge}': json.dumps([run]), 'run view': json.dumps(view)}
+        self.assertIn('would tag', self.step('tag', VERSION))
+        self.assertIn('linux: failure', self.step('tag', VERSION, '--publish'))
+        self.assertEqual(self.on_origin(f'refs/tags/v{VERSION}'), '')
+        self.answers['run view'] = json.dumps(view | {'conclusion': 'success'})
+        said = self.step('tag', VERSION, '--publish')
+        self.assertIn('next: files', said)
+        self.assertNotIn('Mac', said)
+        self.assertEqual(self.on_origin(f'refs/tags/v{VERSION}^{{commit}}'), merge)
+        self.assertEqual(self.git('tag', '-l', '--format=%(contents:subject)', f'v{VERSION}'), f'v{VERSION}: Bark')
+        self.assertIn('is on GitHub already', self.step('tag', VERSION, '--publish'))
+
+        def download(words):
+            folder = Path(words[-1])
+            folder.mkdir()
+            (folder / 'game.zip').write_text('the game')
+            (folder / 'SHA256SUMS.txt').write_text(f'{hashlib.sha256(b"the game").hexdigest()}  game.zip\n')
+            return ''
+        self.answers |= {f'run list --workflow ci.yml --branch v{VERSION}': json.dumps([run]), 'api': json.dumps({'artifacts': [{'workflow_run': {'id': 6}}]}), 'run download 6': download}
+        right, broken = json.dumps({'status': 'completed', 'conclusion': 'success', 'jobs': []}), {'name': 'start (linux)', 'conclusion': 'failure'}
+        self.answers['run view'] = json.dumps({'status': 'completed', 'conclusion': 'failure', 'jobs': [{'name': 'mac-arm', 'conclusion': 'cancelled'}]})
+        self.assertEqual(self.step('files', VERSION).splitlines()[1:], ['next: try'])
+        self.answers['run view'] = json.dumps({'status': 'in_progress', 'conclusion': '', 'jobs': [broken, {'name': 'mac-arm', 'conclusion': '', 'status': 'queued'}]})
+        said = self.step('files', VERSION)  # which are there before the last Mac has come to an end
+        self.assertIn('2 files', said)
+        self.assertIn('not right: start (linux): failure\nFind out why', said)
+        self.assertNotIn('mac-arm', said)
+        self.assertNotIn('Simulator', said)
+        self.answers['run view'] = json.dumps({'status': 'in_progress', 'conclusion': '', 'jobs': [{'name': 'simulator (iPhone)', 'conclusion': '', 'status': 'in_progress'}, {'name': 'simulator (iPad)', 'conclusion': 'failure'}]})
+        said = self.step('files', VERSION)  # and before the app has played on an iPhone
+        self.assertIn('not right: simulator (iPad): failure\nFind out why', said)
+        self.assertIn('\nsimulator (iPhone): still running. Nobody knows', said)
+        self.answers['run view'] = right
+        with patch.object(trials.Trials, 'one', lambda _, name: 'left out, nobody is here' if name == 'switch' else 'right, after 3 s'), patch.object(shared, 'download'), \
+                patch.object(release, 'is_online', lambda _: False):
+            self.assertIn('switch: left out, nobody is here', self.step('try', VERSION))
+            self.assertIn('There is no toaster to try', self.step('try', VERSION, 'toaster'))
+            with patch.object(trials.Trials, 'one', lambda *_: 'WRONG, it does not start'):
+                self.step('try', VERSION, 'linux')
+            self.assertIn('all the same:\nlinux: WRONG, it does not start', self.step('publish', VERSION, '--publish'))
+            said = self.step('publish', VERSION)
+            self.assertIn('linux: WRONG', said)
+            self.assertIn(f'as "v{VERSION}: Bark"', said)
+            self.assertIn('switch: left out', said)
+            self.assertFalse([line for line in self.asked if re.match('workflow|release', line)])
+
+            def view_release(_):
+                raise shared.Problem('release not found')
+            runs = iter([[run], [run], [run | {'databaseId': 8}]])
+            self.answers |= {'release view': view_release, 'run list --workflow pages.yml': lambda _: json.dumps(next(runs))}
+            self.assertIn('finds it: right', self.step('publish', VERSION, '--publish'))
+        done = [line for line in self.asked if re.match('workflow|release create|run view 8', line)]
+        self.assertEqual([line.split(' --')[0] for line in done][:2], ['workflow run pages.yml', 'run view 8'])  # the website first
+        self.assertRegex(done[2], rf'^release create v{re.escape(VERSION)} \S+/SHA256SUMS\.txt \S+/game\.zip --verify-tag --title v\S+: Bark --notes-file \S+ --prerelease --latest=false$')
+        self.assertNotIn('# Game', (self.place / 'words.md').read_text(encoding='utf-8'))
+
+        # Again, with words that somebody has corrected, and after the first time had broken off among the files
+        self.git('switch', '-q', '--detach', 'origin/main')
+        self.commit({f'docs/releases/v{VERSION}.md': PAGE.replace('There.', 'There it is.')}, 'Better words')
+        self.git('push', '-q', 'origin', 'HEAD:main')
+        self.git('switch', '-q', 'look')
+        with patch.object(trials.Trials, 'one', lambda *_: 'right, after 3 s'), patch.object(shared, 'download'), patch.object(release, 'is_online', lambda _: True):
+            self.step('try', VERSION, 'linux')
+            self.answers['release view'] = json.dumps({'assets': [{'name': 'game.zip', 'state': 'uploaded'}, {'name': 'SHA256SUMS.txt', 'state': 'starter'}]})
+            self.step('publish', VERSION, '--publish')
+        self.assertIn('There it is.', (self.place / 'words.md').read_text(encoding='utf-8'))
+        self.assertRegex(self.asked[-2], r'^release upload v\S+ \S+/SHA256SUMS\.txt --clobber$')
+        self.assertRegex(self.asked[-1], r'^release edit v\S+ --draft=false --title .* --prerelease --latest=false$')
+
+        players, wrong = f'engine/tests/players/{VERSION}', subprocess.CompletedProcess([], 1, 'tent: it has not saved')
+        with patch.object(shared, 'heavy', lambda *_, **__: wrong):
+            said = self.step('back', VERSION)
+        self.assertIn('could not be written: tent: it has not saved\nnext: back again', said)
+        self.assertEqual(self.git('diff', '--name-only', 'origin/main', 'HEAD').splitlines(), ['changelog.d/fixes/door.md', 'game/link.gml'])
+        self.assertIn('next: plan, for the next version', self.step('back', VERSION))
+        self.assertEqual(self.played[2:], [f'{self.root}/older/v{VERSION}/engine/tools/leave_saves.py', VERSION, '--build', f'{self.root}/older/v{VERSION}/build', '--out', f'{self.root}/{players}'])
+        self.assertEqual(self.git('show', '--name-only', '--format=%s').splitlines(), [f'The adventures of {VERSION} for later versions', '', f'{players}/tent'])
+        self.assertEqual(self.git('branch', '--list', 'release-*'), '')
+        self.assertFalse((self.place / 'tree').exists())
+        self.assertEqual(self.step('back', VERSION).splitlines(), [f'{VERSION} is in this branch already', 'next: plan, for the next version'])
+
+    def test_a_tag_waits_for_everything_but_a_mac_that_is_not_there(self):
+        gate, mac = {'name': 'CI gate', 'status': 'completed', 'conclusion': 'success'}, {'name': 'mac', 'status': 'queued', 'conclusion': ''}
+        phone, failed = {'name': 'simulator (iPhone)', 'status': 'queued', 'conclusion': ''}, {'status': 'completed', 'conclusion': 'failure'}
+        works, idle = {'status': 'in_progress', 'conclusion': ''}, [{'name': 'version', 'status': 'completed', 'conclusion': 'success'}, {'name': 'release', 'status': 'completed', 'conclusion': 'skipped'}]
+        for jobs, is_enough in (([gate, mac, *idle], True), ([gate, mac, {'name': 'mac-arm', 'status': 'waiting', 'conclusion': ''}], True), ([gate, mac | works], False), ([gate | works, mac], False), ([mac], False),
+                                ([gate, mac, {'name': 'start (linux)'} | works], False), ([gate, mac, {'name': 'unit'} | failed], False), ([gate, *idle], False),
+                                ([gate, *idle, phone], True), ([gate, *idle, phone | works], True), ([gate, mac, phone | failed], True), ([gate, mac | works, phone | works], False), ([gate, phone | {'name': 'iphone'} | works], False)):
+            with self.subTest(jobs=jobs):
+                self.assertIs(workflows.only_needs_a_mac(jobs), is_enough)
+        # Its Mac comes at last and finds a mistake, or none comes
+        run, ends = {'databaseId': 5, 'url': 'there'}, {**failed, 'jobs': [gate, mac | failed, phone | failed]}
+        for views, wanted in (([[gate | works, mac], [gate, mac | works], ends], None), ([[gate | works, mac], [gate, mac]], ['mac: not begun']), ([[gate, mac | works], [gate, phone | works]], ['simulator (iPhone): still running']),
+                              ([[gate | works], ends | {'jobs': [gate, phone | failed]}], ['simulator (iPhone): failure'])):
+            answers = iter([view if isinstance(view, dict) else {'status': 'in_progress', 'conclusion': '', 'jobs': view} for view in views])
+            self.answers['run view'] = lambda _: json.dumps(next(answers))
+            with self.subTest(wanted), contextlib.nullcontext() if wanted else self.assertRaisesRegex(shared.Problem, 'mac: failure'):
+                self.assertEqual(workflows.ended(run, enough=workflows.only_needs_a_mac), wanted)
+            self.assertEqual([*answers], [])
+
+    def test_a_check_leaves_no_branch(self):
+        (self.place).mkdir(parents=True)
+        self.answers |= {'run list': json.dumps([{'databaseId': 5, 'url': 'there'}]), 'run view': json.dumps({'status': 'completed', 'conclusion': 'failure', 'jobs': [{'name': 'mac', 'conclusion': 'failure'}]})}
+        seen = []
+        self.answers['workflow run'] = lambda words: seen.append(self.on_origin(f'refs/heads/{words[-1]}^{{tree}}')) or ''
+        self.assertIn('mac: failure', self.step('check', VERSION, '--publish'))
+        self.assertEqual(seen, [self.git('rev-parse', 'HEAD^{tree}')])
+        self.assertEqual(self.git('for-each-ref', '--format=%(refname:short)', 'refs/heads', tree=self.origin).splitlines(), ['main', 'pr-media'])
+
+    def test_it_names_the_checks_that_were_not_right_on_this_state(self):
+        self.write()
+        with patch.object(changes, 'unseen', lambda since: ['same', 'tour']):
+            for step in ('check', 'cut'):
+                self.assertIn('Wrong, left out or never run on this state: same, tour (`check --base origin/main`).', self.step(step, VERSION))
+            self.commit({'game/link.gml': 'later\n'}, 'Later')
+            self.assertIn('nobody knows here which checks were right on it', self.step('check', VERSION, '--state', self.state))
+
+    def test_the_steps_are_the_ones_of_the_help_and_name_each_other(self):
+        self.assertEqual(re.findall(r'^  (\w+) +\w', release.HELP, re.M), [*release.STEPS])
+        self.assertEqual(re.search(r'only these of (.+)', release.HELP)[1].split(', '), trials.NAMES)
+        self.assertIn('There is no step cute', self.step('plan,cute', VERSION))
+
+    def test_a_shot_for_a_page_is_large_and_has_a_day(self):
+        self.assertEqual(release.as_a_picture(['--at', '1:7']), ['--size', '1280x960', '--quality', '4', '--do', '1 day 5 10', '--at', '1:7'])
+        self.assertEqual(release.as_a_picture(['--size', '1080x2340', '--do', '1 day 12 31', '--', '--quality']), ['--quality', '4', '--size', '1080x2340', '--do', '1 day 12 31', '--', '--quality'])
+
+
+class TrialTests(unittest.TestCase):
+    def test_the_sums_of_the_files(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            for file, text in (('a', '1'), ('b', '2'), ('c', '3')):
+                (folder / file).write_text(text)
+            hashes = {file: hashlib.sha256(text).hexdigest() for file, text in (('a', b'1'), ('b', b'other'), ('d', b'4'))}
+            (folder / 'SHA256SUMS.txt').write_text(''.join(f'{value}  {file}\n' for file, value in hashes.items()))
+            self.assertEqual(trials.sums(folder), ['b', 'c', 'd'])
+
+
+if __name__ == '__main__':
+    unittest.main()

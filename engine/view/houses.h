@@ -27,18 +27,30 @@ struct House {
     Front front = Front::kPlaster;
     bool lower = true;                             // it stands on the lower floor
     int door = -1;                                 // where the opening of its door begins, in pixels from its left end. Below 0: there is none
-    static constexpr int kFallenKinds = 4;
-    struct Fallen { double x, y; uint8_t from; };  // on its roof, counted from the same corner: a leaf, or a petal that is pink, red or golden
+    // On its roof, counted from the same corner: a leaf, a petal that is pink, red, golden or white, or a leaf in autumn, golden, orange, red or like copper
+    enum FallenKind : uint8_t { kLeaf, kPinkPetal, kRedPetal, kGoldenPetal, kWhitePetal, kGoldenLeaf, kOrangeLeaf, kRedLeaf, kCopperLeaf, kFallenKinds };
+    struct Fallen { double x, y; FallenKind kind; };
     std::vector<Fallen> fallen;
     std::vector<int> windows, jars;                // the middle of each window and of each bottle on its wall, in the same way
     int seed = 0;                                  // makes one differ from the next
     enum Glow : uint8_t { kFaint, kGolden, kBright };
+    bool open = false;                             // it is a shop, and no shop here ever closes
+    bool snows = false;                           // also when the evening light has come on
     Glow glow = kFaint;                            // of the lamps in it, as one sees it from outside: more in winter, and most of it in the evening
     double x = 0, y = 0, z = 0;                    // in the room: its upper left corner on the ground that it stands on
 
     double wide() const { return columns * kTile; }
     double deep() const { return rows * kTile; }
+    // The game draws them low, so that one sees over them. An eye behind the player (AllAround) sees them so many times as high: he has to fit through their
+    // doors.
+    static double tall();
     bool overgrown() const { return cover == Cover::kLeaves; }
+    bool grows_herbs() const { return front == Front::kPlaster && cover == Cover::kBlue && !open; }  // Doris, beside the falls
+    // Of all who live behind windows somebody at 0 is awake the whole night, and at 1 goes to bed first. Nobody lights a lamp behind black glass.
+    static constexpr double kNobody = 2;
+    double sleeps(size_t window) const;
+    // The same for the lanterns beside its door. They burn the whole night, and none of them has the flame of a window or of the other one (Burning::home_of).
+    double lantern(int which) const;
 };
 
 // All whose tiles are known. What has other ones stays as they are.
@@ -47,9 +59,13 @@ std::vector<House> find_houses(const Props& props);
 std::vector<Props::Roof> roofs_of(const House& house);
 
 // Whoever builds one: its upper left corner on the ground is at 0, and the foot of its front at house.deep(). `shades` gets the shade below its
-// eaves, which goes to the same place as what is built.
-void add_front(Modeller& to, const House& house, std::vector<Corner>& shades);
+// eaves, which goes to the same place as what is built. The first of them also builds its other three sides if somebody can see them (AllAround).
+void add_front(const ModelSpace& ground, const House& house, bool fine, std::vector<Corner>& wall);
 void add_roof(Modeller& to, const House& house, std::vector<Corner>& shades);
+void add_ground(Modeller& to, const House& house);
+
+// Like a hedge, the herbs on the sill are drawn leaf by leaf, apart from the wall.
+std::vector<Corner> herbs_on_sill(const ModelSpace& space, const House& house, bool fine);
 
 // And what lies and hangs there in winter (house_snow.cpp). Its corners are where they are in the room already.
 void lay_snow_on(const House& house, bool fine, std::vector<Corner>& roof);
@@ -57,7 +73,7 @@ void lay_snow_on(const House& house, bool fine, std::vector<Corner>& roof);
 // What the house of the jeweller has on its roof, its front, and the leaf of its door, which stands upright (golden_shop.cpp)
 void add_stage(Modeller& to, const House& house, const Props::Roof& roof);
 void add_golden_front(Modeller& to, const House& house);
-void add_golden_leaf(Modeller& leaf);
+void add_golden_leaf(Modeller& leaf, const Modeller::Paint& heart);
 
 // Builds one of them, counted from 0, and says in `props` which tiles are its own and where its roof is. False if there are not so many.
 bool build_house(PropBuilder& builder, Props& props, int number, bool fine);

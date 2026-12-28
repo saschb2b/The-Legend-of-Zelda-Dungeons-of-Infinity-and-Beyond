@@ -38,6 +38,12 @@ public:
 
     // The number that a fire at a place has by itself. Two bowls side by side have different ones.
     static int own_at(double x, double y);
+    // Behind the windows of a village and in its lanterns burn only so many, because a shader has to know each of them (hour_shaders.h). Which one that is goes by who
+    // sleeps there (House::sleeps), and none of two windows side by side has the lamp of the other. `last_with` is whoever of those with such a lamp is awake the longest.
+    static constexpr int kHomes = 8;
+    static int home_of(double sleeps);
+    static double last_with(int home);
+    static int own_of_home(int home) { return (1 << 20) + 2 * home; }  // among all fires, behind those of places
     // Its course alone. `wind` is that at its place, from 0 to 1, which only counts for those outside.
     static Moment course(Kind kind, int own, float time, float wind = 0);
     // And with what goes through the air there. Where its light shall be steadier, so much of its changes is left.

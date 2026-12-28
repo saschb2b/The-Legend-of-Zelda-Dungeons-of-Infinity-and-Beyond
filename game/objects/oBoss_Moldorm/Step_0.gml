@@ -5,6 +5,8 @@ SoundPaused = ObjPauseSound(Sound, SoundPaused);
 PauseCheck
 
 
+if(Hit_Started && Hit_LinkWeaponClass == LinkWeaponClass.Sword) NovaPartyFoes_TurnToStriker(); //whoever has struck it is thrown back
+
 if(oLink.State != LinkState.FallingOverEdge && oLink.State != LinkState.Falling && State != EnemyState.Killed){
 	if((Hit_Started && Hit_LinkWeaponClass == LinkWeaponClass.Sword) || ObjCollision(x, y, oLink, FloorLevel)){
 		sprite_index = sBoss_Moldorm_Head_Hit;

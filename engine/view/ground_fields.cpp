@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "view/cells.h"
+#include "view/ground_track.h"
 #include "view/soft_noise.h"
 
 namespace beyond {
@@ -58,6 +59,7 @@ float GroundFields::most_of(Edge edge) { return edge == kCloth || edge == kInner
 // Which pixels lie inside of that edge. Nothing if none does.
 std::vector<uint8_t> GroundFields::all_of(Edge edge) const {
     std::vector<uint8_t> inside;
+    if (edge == kPath && !ground_.trodden.empty()) return inside;  // It is known already.
     if (edge == kFire) {
         if (ground_.fire.empty()) return inside;
         inside.resize(ground_.grounds.size());
@@ -87,15 +89,33 @@ bool GroundFields::step() {
                 stage_++;
                 continue;
             case kForm: form_ = find_form(ground_, *use_); break;
-            case 3: blotch_ = spots(38, 900); break;
-            case 4: warp_ = spots(24, 902); break;
+            case 3: blotch_ = find_blotch(ground_, *use_); break;
+            case 4: {
+                warp_ = find_warp(ground_, *use_);
+                for (int kind = 0; kind < GroundStyle::kKinds; kind++) {
+                    if (!ground_.kinds[static_cast<size_t>(kind)].is_there) continue;
+                    const GroundStyle& style = style_of(kind);
+                    if (style.tint.stained > 0 && stain_.empty()) stain_ = spots(17, 904);
+                    if (!style.dust.any() || !dust_.empty() || ground_.is_swept) continue;
+                    dust_.resize(blotch_.size());
+                    for (size_t at = 0; at < dust_.size(); at++) dust_[at] = style.dust.at(use_->near()[at], blotch_[at] + 0.5f * warp_[at], use_->walked()[at]);
+                }
+                break;
+            }
             case 5: {
+                // Nobody would see it with two texels for each pixel.
+                bool has_track = false;
+                for (int kind = 0; kind < GroundStyle::kKinds && fine_ > 2; kind++) has_track = has_track || (ground_.kinds[static_cast<size_t>(kind)].is_there && style_of(kind).track > 0);
+                if (has_track) track_ = find_track(*use_);
+                break;
+            }
+            case 6: {
                 bool has_pools = false;
                 for (int kind = 0; kind < GroundStyle::kKinds; kind++) has_pools = has_pools || (ground_.kinds[static_cast<size_t>(kind)].is_there && style_of(kind).pools > 0);
                 if (has_pools) find_hollows();
                 break;
             }
-            case 6: {
+            case 7: {
                 if (edge_) {
                     if (edge_->step(kPixels)) return true;
                     edges_[part_++] = edge_->take();
@@ -110,7 +130,7 @@ bool GroundFields::step() {
                 part_ = 0;
                 break;
             }
-            case 7: {
+            case 8: {
                 // The edge of a path or of a pavement has teeth in the drawing. Four passes for each take them away.
                 std::vector<float>& field = edges_[part_ < 4 ? kPath : kPaved];
                 if (part_ < 8 && field.empty()) part_ += 4;
@@ -126,25 +146,25 @@ bool GroundFields::step() {
 }
 
 // Of what changes softly. `cell` is about how wide a spot is.
-std::vector<float> GroundFields::spots(double cell, int which) const {
+std::vector<float> GroundFields::find_spots(const GroundPlan& ground, const GroundUse& use, double cell, int which) {
     constexpr int kAgain = 32;       // cells until they repeat
     constexpr double kFar = 32 * kAgain;  // Outdoors rooms lie far down on their floor, and no place may be below 0.
-    const NoiseField broad(kAgain, kAgain, which + ground_.whole * 8), narrow(kAgain, kAgain, which + 1 + ground_.whole * 8);
+    const NoiseField broad(kAgain, kAgain, which + ground.whole * 8), narrow(kAgain, kAgain, which + 1 + ground.whole * 8);
     // There is one number for every few pixels of a room, so beyond its border the next one begins with another. Nothing is left of either there, or a ripple of
     // sand would break and a puddle end in a straight line.
     const auto left_at = [&](int at, int all) {
         constexpr float kSoft = 28;  // pixels
         const int inside = std::min(at, all - 2 - at);  // The last one but one lies on the border.
-        return ground_.goes_on ? soft_step(GroundUse::kStep, kSoft, static_cast<float>(inside * GroundUse::kStep)) : 1.0f;
+        return ground.goes_on ? soft_step(GroundUse::kStep, kSoft, static_cast<float>(inside * GroundUse::kStep)) : 1.0f;
     };
     std::vector<float> field;
-    field.reserve(use_->near().size());
-    for (int row = 0; row < use_->down(); row++) {
-        const float left = left_at(row, use_->down());
-        for (int column = 0; column < use_->across(); column++) {
+    field.reserve(use.near().size());
+    for (int row = 0; row < use.down(); row++) {
+        const float left = left_at(row, use.down());
+        for (int column = 0; column < use.across(); column++) {
             // Turned, each by another angle: one would see the grid of the noise in the outline of a puddle.
-            const double x = (ground_.left + column * GroundUse::kStep) / cell, y = (ground_.top + row * GroundUse::kStep) / cell;
-            field.push_back(static_cast<float>((broad.at(0.80 * x - 0.60 * y + kFar, 0.60 * x + 0.80 * y) * 0.65 + narrow.at(2.1 * x + 0.9 * y + 7, 2.1 * y - 0.9 * x + kFar + 3) * 0.35 - 0.5) * 2.6) * left * left_at(column, use_->across()));
+            const double x = (ground.left + column * GroundUse::kStep) / cell, y = (ground.top + row * GroundUse::kStep) / cell;
+            field.push_back(static_cast<float>((broad.at(0.80 * x - 0.60 * y + kFar, 0.60 * x + 0.80 * y) * 0.65 + narrow.at(2.1 * x + 0.9 * y + 7, 2.1 * y - 0.9 * x + kFar + 3) * 0.35 - 0.5) * 2.6) * left * left_at(column, use.across()));
         }
     }
     return field;
@@ -184,13 +204,18 @@ void GroundFields::drain() {
     }
 }
 
+float GroundFields::dust_at(float x, float y) const { return dust_.empty() ? 0 : dust_[use_->node(x, y)]; }
+
 void GroundFields::find_row(int y, int begin, int end) {
     const float at_y = middle_of(y);
     spread_coarse(use_->near(), at_y, begin, end, rows_[kNear]);
     spread_coarse(use_->walked(), at_y, begin, end, rows_[kWalked]);
     spread_coarse(blotch_, at_y, begin, end, rows_[kBlotch]);
     spread_coarse(warp_, at_y, begin, end, rows_[kWarp]);
+    if (!stain_.empty() && y % fine_ == fine_ - 1) spread_coarse(stain_, at_y, begin, end, rows_[kStain]);
+    if (!dust_.empty()) spread_coarse(dust_, at_y, begin, end, rows_[kDust]);
     if (!hollow_.empty()) spread_coarse(hollow_, at_y, begin, end, rows_[kHollow]);
+    if (!track_.empty()) spread_coarse(track_, at_y, begin, end, rows_[kTrack]);
     if (!form_.heights.empty()) {
         spread_heights(at_y - kTile / 2, begin, end, rows_[kAbove]);
         spread_heights(at_y, begin, end, rows_[kRise]);
@@ -199,11 +224,12 @@ void GroundFields::find_row(int y, int begin, int end) {
     for (const Edge edge : {kCloth, kInner, kTeeth, kPath, kPaved, kFire}) {
         if (!edges_[edge].empty()) spread_fine(edge, at_y, begin, end);
     }
+    if (!ground_.trodden.empty()) spread_coarse(ground_.trodden, ground_.width() / GroundUse::kStep + 1, at_y, begin, end, rows_[kPath]);
 }
 
-// Of a field with a number for every few pixels
-void GroundFields::spread_coarse(const std::vector<float>& field, float at_y, int begin, int end, std::vector<float>& to) const {
-    const int part = GroundUse::kStep * fine_, across = use_->across();
+// Of a field with a number for every few pixels, so many `across` in a row
+void GroundFields::spread_coarse(const std::vector<float>& field, int across, float at_y, int begin, int end, std::vector<float>& to) const {
+    const int part = GroundUse::kStep * fine_;
     const float down = at_y / static_cast<float>(GroundUse::kStep), each = 1 / static_cast<float>(part);
     const int row = static_cast<int>(down);
     const float below = down - static_cast<float>(row);

@@ -451,6 +451,8 @@ bool Effects::watch_water_source(Sight& sight) {
 
 bool Effects::watch_water_ball(Sight& sight) {
     Particle middle = middle_of(sight);
+    middle.depth.row = 1;
+    polished_.push_back({before(sight, middle), sight.instance->x, sight.instance->y, 3, 5, 8});
     middle.depth.row = -1;
     if (now(sight, 3)) {
         Particle drop = middle;
@@ -525,7 +527,7 @@ void Effects::follow_waterfalls() {
         double foot = before - wall_behind(middle, before, true, kFar);
         while (foot < before && rooms_.height_at(middle, foot, true) > static_cast<double>(kLowerFloor) + 1) foot += kStep;
         foot = std::max(foot, fall.y + high + kFallFoam / 2);
-        if (fall.x + wide < camera_.x - kBeside || fall.x > camera_.x + camera_.width() + kBeside || foot < camera_.north() - kBeside || foot > camera_.south() + kBeside) return;
+        if (fall.x + wide < camera_.west() - kBeside || fall.x > camera_.east() + kBeside || foot < camera_.north() - kBeside || foot > camera_.south() + kBeside) return;
         Particle place;
         place.x = static_cast<float>(fall.x + wide * static_cast<double>(chance()));
         place.y = static_cast<float>(foot);

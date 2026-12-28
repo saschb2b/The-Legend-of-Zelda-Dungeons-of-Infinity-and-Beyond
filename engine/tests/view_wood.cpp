@@ -23,6 +23,7 @@ namespace {
 
 constexpr double kPi = 3.14159265358979;
 constexpr PlantSight kAbove{}, kBelow{0.256, 0.967}, kAround{kAbove.cosine, kAbove.sine, true};  // the game's camera, about that of the title, and one that goes around them
+constexpr PlantSight kCoarse{kAbove.cosine, kAbove.sine, true, true};                             // the last one in the lighter qualities
 
 bool is_near(double a, double b, double far) { return std::fabs(a - b) <= far; }
 
@@ -139,16 +140,18 @@ void test_moving() {
     bool fits = true;
     for (int number = 0; number < 200; number++) {
         Corner numbered = packed;
-        number_wood(numbered, number);
+        number_wood(numbered, number, false);
+        Corner tall = packed;
+        number_wood(tall, number, true);
         const Unpacked found = unpack(numbered);
-        fits = fits && found.moss == before.moss && is_near(found.around - before.around, number * 37 % 64, 0.01) && is_near(found.way - before.way, number * 23 % 32, 0.01);
+        fits = fits && found.moss == before.moss && is_near(found.around - before.around, number * 37 % 64, 0.01) && is_near(found.way - before.way, number * 23 % 32, 0.01) && unpack(tall).around == found.around && unpack(tall).way == before.way;
     }
-    check(fits, "the bark of every tree begins somewhere else, and nothing else changes");
+    check(fits, "the bark of every tree begins somewhere else, that of a tall one only around it, and nothing else changes");
 }
 
 // --- Trees -----------------------------------------------------------------------------------------------------------
 
-std::string name_of(int variant, const PlantSight& sight) { return "tree " + std::to_string(variant) + (sight.around ? " from all sides" : sight.is_low() ? " from below" : ""); }
+std::string name_of(int variant, const PlantSight& sight) { return "tree " + std::to_string(variant) + (sight.coarse ? " from all sides in few quads" : sight.around ? " from all sides" : sight.is_low() ? " from below" : ""); }
 
 void test_bark(int variant, const PlantSight& sight) {
     const std::string name = name_of(variant, sight);
@@ -160,10 +163,11 @@ void test_bark(int variant, const PlantSight& sight) {
     const bool is_same = std::equal(wood.begin(), wood.end(), again.begin(), again.end(), [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.u == b.u && a.v == b.v && a.colour == b.colour; });
     check(is_same, name + " is the same every time");
     check(steps > 150, name + " grows in small steps: " + std::to_string(steps));
-    check(wood.size() % 4 == 0 && wood.size() < 4 * (sight.around ? 5400 : sight.is_low() ? 2300 : 2200), name + " has not too many quads: " + std::to_string(wood.size() / 4));
+    check(wood.size() % 4 == 0 && wood.size() < 4 * (sight.coarse ? 2600 : sight.around ? 5400 : sight.is_low() ? 2300 : 2200), name + " has not too many quads: " + std::to_string(wood.size() / 4));
 
     // Nothing is stretched: a way over the wood is as long on its bark as in the game. Only where a strand swells its bark is pressed together a little.
     int laid = 0, stretched = 0, pressed = 0, under = 0, outside = 0;
+    double longest = 0;
     for (size_t i = 0; i < wood.size(); i += 4) {
         for (size_t k = 0; k < 4; k++) {
             const Corner &from = wood[i + k], &to = wood[i + (k + 1) % 4];
@@ -171,7 +175,8 @@ void test_bark(int variant, const PlantSight& sight) {
             if (!is_bark(from) || unpack(from).light < 0.035) continue;
             const Unpacked here = unpack(from), there = unpack(to);
             const bool is_knot = here.fold > 1.7;
-            outside += is_knot ? std::hypot(here.around - WoodCorner::kHeart, here.way - WoodCorner::kHeart) > 12 : here.around > 64.01 || here.way > 96.01;
+            outside += is_knot ? std::hypot(here.around - WoodCorner::kHeart, here.way - WoodCorner::kHeart) > 12 : here.around > 64.01 || here.way > (sight.around ? 127.9 : 96.01);
+            if (!is_knot) longest = std::max(longest, here.way);
             const double real = length(place_of(to) - place_of(from)), shown = std::hypot(there.around - here.around, there.way - here.way);
             if (real < 0.6) continue;
             laid++;
@@ -179,8 +184,9 @@ void test_bark(int variant, const PlantSight& sight) {
             pressed += shown > real * 1.8 + 0.2;
         }
     }
-    check(stretched * (sight.is_low() ? 40 : 75) < laid && pressed * 16 < laid, name + " has its bark by real lengths: of " + std::to_string(laid) + " edges " + std::to_string(stretched) + " are stretched and " + std::to_string(pressed) + " pressed");
+    check(stretched * (sight.coarse ? 32 : sight.is_low() ? 40 : 75) < laid && pressed * 16 < laid, name + " has its bark by real lengths: of " + std::to_string(laid) + " edges " + std::to_string(stretched) + " are stretched and " + std::to_string(pressed) + " pressed");
     check(under == 0 && outside == 0, name + " is all over the ground, and its bark on the picture");
+    if (sight.around) check(longest > 100, name + " has bark in one piece from its foot to its forks: " + std::to_string(longest));
 }
 
 // What throws the shadow is the same tree in a few quads, and the picture itself shows none of them.
@@ -189,7 +195,7 @@ void test_plain(int variant, const PlantSight& sight) {
     const std::vector<Corner>&wood = WoodStock::all().wood(variant, sight), &plain = WoodStock::all().plain(variant, sight);
     const auto is_plain = [](const Corner& corner) { return is_wood(corner) && kind_of_wood(corner) == WoodKind::kPlain; };
     check(std::all_of(plain.begin(), plain.end(), is_plain) && std::none_of(wood.begin(), wood.end(), is_plain), name + " has its plain wood apart");
-    check(plain.size() % 4 == 0 && plain.size() > 4 * 50 && plain.size() < wood.size() / 9, name + " has only a few of them: " + std::to_string(plain.size() / 4));
+    check(plain.size() % 4 == 0 && plain.size() > 4 * 50 && plain.size() < wood.size() / (sight.coarse ? 6 : 9), name + " has only a few of them: " + std::to_string(plain.size() / 4));
     double left = 0, right = 0, front = 0, ends[3] = {};
     for (const Corner& corner : wood) {
         if (is_bark(corner)) left = std::min(left, place_of(corner).x - large_tree().middle), right = std::max(right, place_of(corner).x - large_tree().middle), front = std::max(front, place_of(corner).y + large_tree().stands);
@@ -241,8 +247,8 @@ void test_rough() {
 }
 
 // For an eye that goes around, a tree is whole: wherever that stands, the outermost wood faces it, from the ground up into the crown.
-void test_sides(int variant) {
-    const std::vector<Corner>& wood = WoodStock::all().wood(variant, kAround);
+void test_sides(int variant, const PlantSight& sight) {
+    const std::vector<Corner>& wood = WoodStock::all().wood(variant, sight);
     constexpr int kSides = 12, kSteps = 14;
     double out[kSides][kSteps], high = 0;
     for (auto& side : out) std::fill(std::begin(side), std::end(side), -100.0);
@@ -260,17 +266,19 @@ void test_sides(int variant) {
     for (int side = 0; side < kSides; side++) {
         for (int step = 0; step < kSteps; step++) gaps += out[side][step] + out[(side + kSides / 2) % kSides][step] < 11;  // from one side to the other one
     }
-    check(gaps == 0 && high > 75, "tree " + std::to_string(variant) + " has all its sides: " + std::to_string(gaps) + " gaps, and it is " + std::to_string(high) + " high");
+    check(gaps == 0 && high > 75, name_of(variant, sight) + " has all its sides: " + std::to_string(gaps) + " gaps, and it is " + std::to_string(high) + " high");
 }
 
-// A root ends as a knuckle, not as a thorn: it is still broad right before its end, and high enough to be seen over short grass.
+// A root dives into the soil. It is no thorn: it is still broad right before its end, and high enough to be seen over short grass. But no blunt end of it
+// stands on the ground, except where another one goes on beside it.
 void test_ends(int variant) {
     const TreePlan& plan = kTreePlans[variant];
+    int blunt = 0;
     for (int i = 0; i < plan.roots; i++) {
         const Root& root = plan.root[i];
         const double turn = root.turn * kPi / 180, far = root.far - 3.2;
         int broad = 0;
-        double high = 0;
+        double high = 0, last = 0;
         for (double y = -4; y <= 4; y += 0.5) {
             for (double x = -4; x <= 4; x += 0.5) {
                 const double there = std::hypot(x, y) > 4 ? 0 : wood_over(variant, false, std::sin(turn) * far + x, std::cos(turn) * far + y);
@@ -278,8 +286,11 @@ void test_ends(int variant) {
                 high = std::max(high, there);
             }
         }
-        check(broad * 0.25 > 9 && high > 1.4, "root " + std::to_string(i) + " of tree " + std::to_string(variant) + " ends round: " + std::to_string(broad * 0.25) + " square pixels, " + std::to_string(high) + " high");
+        for (double aside = -3; aside <= 3; aside += 0.5) last = std::max(last, wood_over(variant, false, std::sin(turn) * root.far + std::cos(turn) * aside, std::cos(turn) * root.far - std::sin(turn) * aside));
+        blunt += last > 1.2;
+        check(broad * 0.25 > 9 && high > 1.4, "root " + std::to_string(i) + " of tree " + std::to_string(variant) + " is broad up to its end: " + std::to_string(broad * 0.25) + " square pixels, " + std::to_string(high) + " high");
     }
+    check(blunt <= 1, "the roots of tree " + std::to_string(variant) + " go down into the soil: " + std::to_string(blunt) + " do not");
 }
 
 void test_over() {
@@ -348,9 +359,11 @@ int main() {
         test_plain(variant, kAbove);
         test_grass(variant);
         test_plain(variant, kBelow);
-        test_bark(variant, kAround);
-        test_plain(variant, kAround);
-        test_sides(variant);
+        for (const PlantSight& sight : {kAround, kCoarse}) {
+            test_bark(variant, sight);
+            test_plain(variant, sight);
+            test_sides(variant, sight);
+        }
         test_ends(variant);
     }
     test_rough();

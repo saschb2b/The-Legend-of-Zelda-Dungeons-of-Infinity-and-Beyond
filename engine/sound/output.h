@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 
+#include "sound/echo.h"
 #include "sound/orders.h"
 #include "sound/rate_changer.h"
 #include "sound/voice.h"
@@ -21,6 +22,8 @@ public:
     // For the game's thread, at any time.
     OrderQueue orders;
     std::atomic<bool> asleep{false};  // silence, and time stands still
+    std::atomic<int> echo_delay{0};   // in frames of the mixer. 0: nothing comes back from the walls
+    std::atomic<float> echo_gain{0};
     const Report& report(int slot) const { return reports_[slot]; }
     uint32_t time() const { return passed_.load(std::memory_order_acquire); }  // in frames of the mixer, begins anew after 2^32
     // What the order kGain can change, besides Sound::heard_gain.
@@ -40,6 +43,7 @@ private:
     void end(Voice& voice);
     void make(float* stereo, int count, float goal);
     void add_voices(int count);
+    bool add_twice(Voice& voice, int count, float gain, int delay);
     void decode(const SoundOrder& order);
     void decode_ahead(int64_t frames);
     void tell();
@@ -56,6 +60,7 @@ private:
     // The sum of all voices at kMixRate. The first held_ frames are finished, behind them are the ends of some voices.
     float left_[kRoom] = {}, right_[kRoom] = {};
     int held_ = 0;
+    Echo echo_;
     RateChanger changer_{kMixRate};
     int block_ = kBlock;                // for the device
     float awake_ = 1;                   // the last gain of all, 0 while asleep

@@ -156,6 +156,9 @@ void Weather::blow(const Now& now, double time) {
     leaf.fades = 0.25f;
     leaf.seed = static_cast<uint8_t>(dice_.roll() * 255);
     leaf.colour = leaf.last = (dice_.roll() < 0.8f ? kGreen : kOld) * dice_.between(0.8f, 1.2f);
+    constexpr Colour kGolden{0.46f, 0.32f, 0.11f}, kRusty{0.38f, 0.19f, 0.08f}, kPetal{0.50f, 0.44f, 0.47f};
+    if (now.season.is(Season::kAutumn)) leaf.colour = leaf.last = (dice_.roll() < 0.7f ? kGolden : kRusty) * dice_.between(0.8f, 1.2f);
+    else if (now.season.is(Season::kSpring) && dice_.roll() < 0.25f) leaf.colour = leaf.last = kPetal, leaf.size *= 0.42f;
     leaves_.add(leaf);
 }
 

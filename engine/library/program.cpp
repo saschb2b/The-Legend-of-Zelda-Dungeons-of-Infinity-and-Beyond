@@ -1,4 +1,5 @@
-// The version of the program, bringing it up to date, what it says about the device, its statistics, and its place in the list of apps.
+// The version of the program, whether the game may end it, bringing it up to date, what it says about the device, its statistics, and its place in the
+// list of apps.
 #include "library/program.h"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
+#include "library/said.h"
 #include "script/array.h"
 #include "script/json.h"
 #include "script/struct.h"
@@ -22,10 +24,18 @@ namespace {
 
 Value beyond_version(Call& call) { return call.engine().about.version; }
 Value beyond_waited(Call& call) { return static_cast<double>(call.engine().about.waited); }
+Value beyond_can_quit(Call&) { return can_quit(); }
+
 // Only the first title hears it. After a game it has its whole beginning again.
 Value beyond_title_stood(Call& call) { return std::exchange(call.engine().about.title_stood, false); }
+// From 0 to 1, while nothing goes on: how much is there of what the title needs, or of the quality that the player has chosen. It does not go back.
+Value beyond_loaded(Call& call) {
+    Engine& engine = call.engine();
+    return engine.vista.waits() ? engine.vista.loaded() : engine.hd_view.shaders().share();
+}
 
 Value beyond_update(Call& call) {
+    if (call.engine().files.guest()) return {};
     const std::string action(call.text(0));
     if (action != "check" && action != "install" && action != "restart" && action != "cancel") return call.fail("there is no \"%s\"", action.c_str());
     call.engine().about.asked.push_back(action);
@@ -36,7 +46,7 @@ Value beyond_update_state(Call& call) {
     const AboutProgram& about = call.engine().about;
     const Ref<Struct> state = call.memory().make_struct();
     state->set("state", about.update.state);
-    state->set("message", about.update.message);
+    state->set("message", say(call.engine(), about.update.message));
     state->set("percent", about.update.percent);
     state->set("installed", about.version);
     state->set("available", about.update.available);
@@ -45,9 +55,10 @@ Value beyond_update_state(Call& call) {
     return state;
 }
 
-// beyond_unsaved(yes): whether the player would lose something now by closing the game. In a browser the page around it asks then.
+// beyond_unsaved(yes, [file]): whether the player would lose something now by closing the game. In a browser the page around it asks then, and whoever
+// says yes there also gives up this file of the save folder.
 Value beyond_unsaved(Call& call) {
-    tell_unsaved(call.yes(0));
+    tell_unsaved(call.yes(0), call.count() > 1 ? std::string(call.text(1)) : std::string());
     return {};
 }
 
@@ -83,7 +94,7 @@ Value beyond_device(Call& call) {
 
 // The end of a log below a line of its own. Nothing if there is no such file.
 std::string part_of_log(const char* title, const std::string& path) {
-    constexpr size_t kMost = 50000;  // letters
+    constexpr size_t kMost = 25000;  // letters. There can be two logs, and an issue on GitHub takes 65,536 with all that a player writes there.
     std::vector<uint8_t> log;
     if (path.empty() || !read_file(path, log)) return {};
     const auto begin = log.size() > kMost ? std::find(log.end() - static_cast<std::ptrdiff_t>(kMost), log.end(), '\n') : log.begin();
@@ -109,6 +120,7 @@ Value beyond_copy_device(Call& call) {
 Value beyond_statistics(Call& call) { return call.engine().about.statistics.can; }
 
 Value beyond_statistics_answer(Call& call) {
+    if (call.engine().files.guest()) return {};
     call.engine().about.statistics.answer = call.yes(0);
     return {};
 }
@@ -117,6 +129,7 @@ Value beyond_statistics_answer(Call& call) {
 Value beyond_app_list(Call& call) { return call.engine().about.app_list.can; }
 
 Value beyond_app_list_choose(Call& call) {
+    if (call.engine().files.guest()) return {};
     call.engine().about.app_list.wanted = call.yes(0);
     return {};
 }
@@ -124,6 +137,7 @@ Value beyond_app_list_choose(Call& call) {
 // beyond_tell(place, name, data): the player has come to a place, or something with this name has happened there. `data` is a struct of
 // numbers and short words.
 Value beyond_tell(Call& call) {
+    if (call.engine().files.guest()) return {};
     StatisticsTalk::Event event{std::string(call.text(0)), call.is_given(1) ? std::string(call.text(1)) : std::string(), {}};
     if (call.is_given(2) && !write_json(call[2], false, event.data)) return call.fail("the data hold themselves");
     if (call.engine().about.statistics.can) call.engine().about.statistics.told.push_back(std::move(event));
@@ -132,11 +146,13 @@ Value beyond_tell(Call& call) {
 
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
+    {"beyond_can_quit", 0, 0, beyond_can_quit},
     {"beyond_waited", 0, 0, beyond_waited},
+    {"beyond_loaded", 0, 0, beyond_loaded},
     {"beyond_title_stood", 0, 0, beyond_title_stood},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},
-    {"beyond_unsaved", 1, 1, beyond_unsaved},
+    {"beyond_unsaved", 1, 2, beyond_unsaved},
     {"beyond_place", 2, 2, beyond_place},
     {"beyond_device", 0, 0, beyond_device},
     {"beyond_copy_device", 0, 0, beyond_copy_device},

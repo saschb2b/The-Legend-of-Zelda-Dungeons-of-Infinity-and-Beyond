@@ -18,7 +18,7 @@ struct Flora {
         float shades[kColoursOfPlant][3] = {};
         float width = 0;  // half that of a leaf. 0: no tint
     };
-    static constexpr int kTints = 4;
+    static constexpr int kTints = 5;
     // By the wayside: how much there is (0: nothing), and in which part of all places dry grass, green grass and moss. In the others lie stones,
     // or nothing.
     struct Wayside {
@@ -33,6 +33,7 @@ struct Flora {
     Tree bush, flowers;
     Tint tints[kTints];
     Wayside wayside;
+    bool is_wild = false;  // nobody has levelled the ground here, and its paths are only trodden (woodland.h)
     float calm = 0;  // so much closer together all colours of plants are. Beside plain walls and floors the green of the forest is too loud.
 };
 

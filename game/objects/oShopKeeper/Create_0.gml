@@ -7,3 +7,4 @@ ShopInst = noone;
 SignY = y + 24;
 
 SoldOut = false;
+Sign = sSoldOut; //NovaSign.gml

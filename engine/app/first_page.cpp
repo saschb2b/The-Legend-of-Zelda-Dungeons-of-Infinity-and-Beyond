@@ -187,7 +187,7 @@ void FirstPage::draw(Size window, const Area& safe, double now, float darkness, 
     draw_quad(title_.texture, static_cast<float>(title.x), static_cast<float>(title.y), static_cast<float>(title.x + title.width),
               static_cast<float>(title.y + title.height), with_opacity(dimmed(0xffffff, name) & 0xffffff, name));
     graphics_.set_blend_mode(0);
-    if (shown_) draw_text();
+    if (shown_ && darkness < 1) draw_text(1 - darkness);
     graphics_.suspend();
 }
 
@@ -276,15 +276,15 @@ void FirstPage::draw_glass(const Area& box, const Glass& glass, float opacity) {
 }
 
 // What happens above the bar, and below it how much of how much. If there is no room for all of it, everything moves up.
-void FirstPage::draw_text() {
-    const float opacity = text_part_ * text_part_ * (3 - 2 * text_part_);
+void FirstPage::draw_text(float part) {
+    const float opacity = part * text_part_ * text_part_ * (3 - 2 * text_part_);
     const int line_scale = layout_.line_scale, detail_scale = layout_.detail_scale;
     const std::vector<std::string> lines = letters_.lines(text_.line, layout_.column / line_scale);
-    std::vector<std::string> details = letters_.lines(text_.detail, layout_.column / detail_scale);
-    const size_t last = text_.detail.rfind(". ");
-    if (details.size() > 1 && last != std::string::npos) {  // what the player can do gets a line of its own
-        details = letters_.lines(text_.detail.substr(0, last + 1), layout_.column / detail_scale);
-        details.push_back(text_.detail.substr(last + 2));
+    const bool has_both = !text_.detail.empty() && !text_.does.empty();
+    std::vector<std::string> details = letters_.lines(text_.detail + (has_both ? " " : "") + text_.does, layout_.column / detail_scale);
+    if (has_both && details.size() > 1) {
+        details = letters_.lines(text_.detail, layout_.column / detail_scale);
+        for (std::string& line : letters_.lines(text_.does, layout_.column / detail_scale)) details.push_back(std::move(line));
     }
     const auto height = [](size_t count, int scale) { return static_cast<int>(count) * PageLetters::kLineHeight * scale; };
 

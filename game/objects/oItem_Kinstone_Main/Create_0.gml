@@ -38,8 +38,8 @@ FuseInit = false;
 		return Inventory_ItemExists(ItemClass.Kinstone, Index);
 	}
 
-	Dialogue_Match = "Match found! Fuse kinstone?";
-	Dialogue_NoMatch = "No matching kinstones found.";
+	Dialogue_Match = Say("dungeon.kinstone.match");
+	Dialogue_NoMatch = Say("dungeon.kinstone.no_match");
 
 	DB_Script = ds_grid_create(4, 5); var i = 0; var Addr=0;
 

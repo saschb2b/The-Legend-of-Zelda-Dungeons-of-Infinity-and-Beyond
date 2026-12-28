@@ -56,20 +56,22 @@ struct ShadeOfLamps {
 // is no further away than this. `over` says how much higher than the lamp something at a place gets.
 template <typename Over> void come_out(float& x, float& y, const Over& over) {
     constexpr float kClear = 4, kMostAside = 14;
-    // So far to that side until nothing stands right behind it
+    const bool is_in = over(x, y) > 0;
+    // So far to that side until nothing stands right behind it. The stones of a rough wall have gaps, so one that is in there has to be out of the stone itself as well.
     const auto push = [&](float across, float down) {
-        const auto behind = [&](float by) { return over(x + across * (by - kClear), y + down * (by - kClear)); };
-        float before = behind(0);
+        const auto at = [&](float by) { return over(x + across * by, y + down * by); };
+        float before = at(-kClear);
         if (before <= 0) return 0.0f;
+        if (is_in) before = std::max(before, at(0));
         for (float by = 1; by <= kMostAside; by++) {
-            const float now = behind(by);
+            const float now = is_in ? std::max(at(by - kClear), at(by)) : at(by - kClear);
             if (now <= 0) return by - 1 + before / (before - now);
             before = now;
         }
         return 2 * kMostAside;
     };
     const float east = push(1, 0), west = push(-1, 0), south = push(0, 1), north = push(0, -1);
-    if (over(x, y) <= 0) {
+    if (!is_in) {
         if (std::max({east, west, south, north}) > kMostAside) return;
         x += east - west;
         y += south - north;

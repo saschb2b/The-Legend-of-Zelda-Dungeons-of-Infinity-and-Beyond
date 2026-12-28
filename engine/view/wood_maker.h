@@ -67,6 +67,9 @@ private:
     void lay(WoodCorner (&corners)[4]) const;
     void add_ground(int row);
     void add_grass(const Vector& from, double wide, const double (&around)[4]);
+    void add_blade(const Vector& root, int number, double high, double light);
+    void add_tufts();
+    double mound_at(const Vector& at) const;
     void add_dark();
     void add_core();
     void add_plain();
@@ -96,6 +99,11 @@ private:
         double light = 1;
     };
     std::vector<Start> starts_;
+    struct End {     // of a root: where it begins to go into the ground, and to which side
+        Vector at;
+        double turn;
+    };
+    std::vector<End> ends_;
     WoodSkin skin_;
     std::vector<Spot> spots_;
     std::vector<WoodSkin::Quad> net_;

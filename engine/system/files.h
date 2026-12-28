@@ -10,6 +10,9 @@
 //
 // A slow card takes a second for every file that somebody waits for, and the game writes some of them three times at once. So what it changes is only
 // noted, for the game it is there from then on, and settle() brings it to the disk once a step. What a full card does not take stays noted.
+//
+// The players are worth more than everything else. What the disk had of them last stays in memory: if their file goes while somebody plays, the game still
+// has it and the next save brings it back. And a file that is there but cannot be read is never written over.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +29,7 @@ namespace beyond {
 
 class Files {
 public:
-    static constexpr const char* kPackage = "zeldadoi.port";
+    static constexpr const char *kPackage = "zeldadoi.port", *kPlayers = "Users";
 
     Files() = default;
     ~Files();
@@ -74,6 +77,9 @@ public:
     bool make_folder(std::string_view name, std::string& error);
     // From now on nothing changes there, but whoever writes hears that it did. For what must leave no trace.
     void seal(bool sealed) { is_sealed_ = sealed; }
+    bool is_sealed() const { return is_sealed_ || guest_; }
+    void set_guest(bool guest) { guest_ = guest; }
+    bool guest() const { return guest_; }
     // Brings all of that but the folders, which are there already, to the disk, if it is not there like this. For the players it waits until they
     // cannot be lost any more, so whoever tells them that they are saved does it afterwards. All else may be as before if the power goes, but never
     // half of it. False with the reasons if something did not work. On the disk that file is as it was before then, but the game goes on with its
@@ -104,12 +110,12 @@ private:
         bool is_gone = false;
         std::vector<uint8_t> contents;
     };
-    // Where a file is: at a path, perhaps with a change, or in an archive.
+    // Where a file is: at a path, perhaps with other contents in memory, or in an archive.
     struct Place {
         std::string path;
         const Archive* archive = nullptr;
         const ArchiveEntry* entry = nullptr;
-        const Change* change = nullptr;
+        const std::vector<uint8_t>* noted = nullptr;
         bool found() const { return !path.empty() || entry; }
     };
 
@@ -117,13 +123,16 @@ private:
     const Change* find_change(const std::string& path) const;
     Change& change_of(const std::string& path);
     bool is_there(const std::string& path) const;
+    bool are_players(const std::string& path) const;
+    bool is_unread(const std::string& path) const;
+    bool read_patiently(const std::string& path, std::vector<uint8_t>& contents) const;
     Place find_file(std::string_view name) const;
     template <typename To>
     bool unpack(const Place& place, To& to) const;
     std::string save_path(std::string_view name, std::string& error) const;
 
     std::string game_folder_, save_folder_;
-    bool is_sealed_ = false;
+    bool is_sealed_ = false, guest_ = false;
     bool looks_ = true;           // whether the system knows what is in the game folder
     std::vector<Listed> listed_;  // the game folder's files, only if it does not, then the package's
     Archive package_, pack_;
@@ -131,6 +140,8 @@ private:
     std::vector<std::pair<std::string, std::string>> stand_ins_;  // names in small letters, contents
     std::vector<Change> changes_;
     bool is_new_ = false;  // whether settle() has not seen the last of them
+    mutable std::vector<uint8_t> players_;     // as the disk had them last
+    mutable std::vector<std::string> unread_;  // files that the game wanted to read and could not
     Trouble trouble_ = Trouble::kNone;
 };
 

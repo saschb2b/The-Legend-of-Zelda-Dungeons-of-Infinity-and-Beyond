@@ -550,6 +550,7 @@ const Function functions[] = {
     {"choose", 1, kAnyNumber, choose},
     {"font_add_sprite", 4, 4, zero},
     {"font_add_sprite_ext", 4, 4, zero},
+    {"font_add_letters", 2, 2, zero},
     {"date_current_datetime", 0, 0, zero},
     {"date_datetime_string", 1, 1, empty},
     {"os_get_language", 0, 0, empty},

@@ -164,7 +164,7 @@ if(SpawnAnimationFinish){
 				Item_GetDialogue(Class, Index, Amount);
 			}
 
-			var ItemGot = Item_Get(Class, Index, Amount);
+			var ItemGot = NovaPartyBags_KeepsAll() ? NovaPartyBags_PickUp(id, Amount) : Item_Get(Class, Index, Amount);
 
 			if(ItemGot) Curse_GetItemUncurseMsg(Class, Index);
 

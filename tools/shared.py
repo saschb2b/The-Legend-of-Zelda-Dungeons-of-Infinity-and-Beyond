@@ -58,6 +58,11 @@ def shared():
     return (common.parent if common.name == '.git' else ROOT) / '.build/shared'
 
 
+def near(path):
+    """The name of a file from here, if that is shorter"""
+    return min(str(path), os.path.relpath(path), key=len)
+
+
 TOLD = {}
 
 
@@ -313,19 +318,26 @@ def note_down(path, contents):
     new.replace(path)
 
 
+def mark_of(path):
+    """Size and time of a file. A note that says them, too, is about this very file. Whoever brings the note alone, from another PC for example, brings nothing."""
+    there = path.stat() if path.exists() else None
+    return f'{there.st_size} {there.st_mtime_ns}' if there else ''
+
+
 def build(targets=(), jobs=3, tree=ROOT):
     """Brings the program of a checkout up to date, with the staging object in it. If nothing has changed since the last time that takes no
     place from others."""
-    targets, notes = targets or ['beyond'], tree / 'build/built.json'
+    targets, program, notes = targets or ['beyond'], tree / 'build/beyond', tree / 'build/built.json'
 
     def state():
         return {target: fingerprint(PLAYED if target == 'beyond' else ('engine', 'game', ':!*.md'), tree) for target in targets}
 
     def built():
-        return json.loads(notes.read_text()) if notes.exists() else {}
+        told = json.loads(notes.read_text()) if notes.exists() else {}
+        return told if told.pop('program', '') == mark_of(program) else {}
 
     def is_done():
-        return built().items() >= state().items() and (tree / 'build/beyond').exists()
+        return program.exists() and built().items() >= state().items()
     if is_done():
         return
     needs('cmake', 'ninja', 'c++', why='Building the engine')
@@ -341,14 +353,14 @@ def build(targets=(), jobs=3, tree=ROOT):
         if is_done():  # by whoever was first
             return
         with contextlib.nullcontext() if free else slot('build'):
-            now = state()  # it may have changed while this has waited
+            now, before = state(), built()  # it may have changed while this has waited
             if 'all' in targets:
                 now['beyond'] = fingerprint(PLAYED, tree)  # the game is one of them
             say(f'builds {" ".join(targets)}, the log is {tree / "build/build.txt"}')
             done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         if done.returncode:
             raise Problem(f'The build failed, see {tree / "build/build.txt"}\n{done.stdout.strip()[-6000:]}')
-        note_down(notes, json.dumps(built() | now))
+        note_down(notes, json.dumps((built() or before) | now | {'program': mark_of(program)}))
 
 
 def heavy(command, limit=900, capture=False, kind='short', **settings):

@@ -31,29 +31,29 @@ function NovaStatusPressed() {
 }
 
 function NovaKeyLabel(binding) {
-    if (binding.__type == undefined) return "UNBOUND";
+    if (binding.__type == undefined) return Say("options.keys.unbound");
     if (binding.__type == "key") {
         if (binding.__value >= NovaKeyPlaces) return NovaKey_Written(binding.__value);
         switch (binding.__value) {
-            case vk_control: case 162: case 163: return "CTRL";
-            case vk_alt: case 164: case 165: return "ALT";
-            case vk_shift: case 160: case 161: return "SHIFT";
-            case vk_enter: return "ENTER";
-            case vk_escape: return "ESC";
-            case vk_pageup: return "PGUP";
-            case vk_pagedown: return "PGDN";
-            case vk_space: return "SPACE";
-            case vk_tab: return "TAB";
-            case vk_backspace: return "BSPC";
-            case vk_delete: return "DEL";
-            case vk_insert: return "INS";
-            case vk_up: return "UP";
-            case vk_down: return "DOWN";
-            case vk_left: return "LEFT";
-            case vk_right: return "RIGHT";
+            case vk_control: case 162: case 163: return Say("options.keys.ctrl");
+            case vk_alt: case 164: case 165: return Say("options.keys.alt");
+            case vk_shift: case 160: case 161: return Say("options.keys.shift");
+            case vk_enter: return Say("options.keys.enter");
+            case vk_escape: return Say("options.keys.esc");
+            case vk_pageup: return Say("options.keys.page_up");
+            case vk_pagedown: return Say("options.keys.page_down");
+            case vk_space: return Say("options.keys.space");
+            case vk_tab: return Say("options.keys.tab");
+            case vk_backspace: return Say("options.keys.backspace");
+            case vk_delete: return Say("options.keys.delete");
+            case vk_insert: return Say("options.keys.insert");
+            case vk_up: return Say("options.keys.up");
+            case vk_down: return Say("options.keys.down");
+            case vk_left: return Say("options.keys.left");
+            case vk_right: return Say("options.keys.right");
         }
     }
-    if (NovaPad_Is(binding, gp_stickr) && NovaTouch_There()) return "STATUS";
+    if (NovaPad_Is(binding, gp_stickr) && NovaTouch_There()) return Say("options.keys.status");
     return string_upper(input_binding_get_name(binding));
 }
 
@@ -155,7 +155,7 @@ function NovaHint_FlatRow(prompts, layout) {
 function NovaHint_DrawFlat(prompts, layout, on_page = false) {
     draw_set_font(global.Font_Small);
     draw_set_alpha(1);
-    for (var i = 0; i < array_length(prompts); i++) prompts[i].label = string_upper(prompts[i].label);
+    for (var i = 0; i < array_length(prompts); i++) prompts[i].label = beyond_capitals(prompts[i].label);
     prompts = NovaHint_FlatRow(prompts, layout);
     if (on_page) NovaTap_FlatHints(prompts);
     for (var i = 0; i < array_length(prompts); i++) NovaHintDraw(prompts[i]);

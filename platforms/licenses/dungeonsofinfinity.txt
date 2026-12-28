@@ -1,6 +1,6 @@
 Dungeons of Infinity and Beyond contains works of others. These are their
-licenses and names. The program itself is under the GNU General Public License,
-version 3. Its source is at
+licenses and names. The source code of the program is free software under the
+GNU General Public License, version 3. It is at
 https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond
 
 The game is Dungeons of Infinity by Justin Bohemier, used with his permission.

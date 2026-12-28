@@ -1,0 +1,153 @@
+# The scripts that only the tools of the game have (engine/tools/stage): what they ask of texts, once the texts stand in game/text
+== ../engine/tools/stage/Create_0.gml
+-- MenuState
+<<<
+NovaMenu_HomeRows()[oMenu.Focus]
+===
+beyond_in_english(NovaHome_RowName(NovaMenu_HomeRows()[oMenu.Focus]))
+>>>
+
+== ../engine/tools/stage/scripts/NovaUICheck.gml
+-- NovaUI_CheckMarks
+<<<
+// Which words stand out in a message
+function NovaUI_CheckMarks() {
+    var texts = [
+        ["You need a key.", "You need a {key}."],
+        ["Monkeys like keys", "Monkeys like {keys}"],
+        ["the magic\nmushroom!", "the {magic}\n{mushroom}!"],
+        ["It costs 50 rupees.", "It costs {50 rupees}."],
+        ["1 rupee", "{1 rupee}"],
+        ["Many rupees", "Many rupees"],
+        ["Press the action button.", "Press {@action}."],
+        ["The Action button opens it.", "{@action} opens it."],
+        ["Bathe action button", "Bathe {@action}"],
+        ["Hold sword button to charge.", "Hold {@sword} to charge."],
+        ["Hold sword\nbutton to charge.", "Hold\n{@sword} to charge."],
+        ["Lights them with the\naction button.", "Lights them with\n{@action}."],
+        ["Lights them with\nthe action button. Try", "Lights them with\n{@action}. Try"],
+        ["Hold the action\nbutton while moving.\nAnd", "Hold\n{@action} while moving.\nAnd"],
+        ["Bow, bombs and Bow", "{Bow}, {bombs} and {Bow}"],
+        ["Oh No! You have been cursed!\nEffect: The map is hidden.", "Oh No! You have been {cursed}!\n{Effect:} The map is hidden."],
+        ["You are now uncursed.", "You are now uncursed."],
+        ["", ""],
+    ];
+    for (var i = 0; i < array_length(texts); i++) NovaUI_CheckThat("marks in \"" + texts[i][0] + "\"", NovaMessage_Mark(texts[i][0]), texts[i][1]);
+}
+===
+// What stands out in a text does so in its lines, too, wherever they end
+function NovaUI_CheckMarks() {
+    var action = NovaWords_Button("the @action"), middle = string_pos(" ", string_delete(action, 1, 4)) + 4;
+    var texts = [
+        ["You need a {key}.", ["You need a key."], ["You need a {key}."]],
+        ["the {magic mushroom}!", ["the magic", "mushroom!"], ["the {magic}", "{mushroom}!"]],
+        ["Press {the @action} now.", ["Press " + action + " now."], ["Press {@action} now."]],
+        ["Press {the @action} now.", ["Press the", string_delete(action, 1, 4) + " now."], ["Press", "{@action} now."]],
+        ["Press {the @Action} now.", ["Press " + string_copy(action, 1, middle - 1), "", string_delete(action, 1, middle) + " now."], ["Press", "", "{@action} now."]],
+        ["{Bow}, {bombs} and {Bow}", ["Bow, bombs", "and Bow"], ["{Bow}, {bombs}", "and {Bow}"]],
+        ["You have been {cursed}!\n{Effect:} The map is hidden.", ["You have been cursed!", "Effect: The map is", "hidden."], ["You have been {cursed}!", "{Effect:} The map is", "hidden."]],
+        ["Nothing stands out.", ["Nothing", "stands out."], ["Nothing", "stands out."]],
+        ["", [""], [""]],
+    ];
+    for (var i = 0; i < array_length(texts); i++) {
+        if (middle == 4 && i == 4) continue; // one word in this language
+        NovaUI_CheckThat("marks in \"" + texts[i][0] + "\"", string_join_ext("/", NovaWords_Mark(texts[i][1], texts[i][0])), string_join_ext("/", texts[i][2]));
+    }
+}
+>>>
+-- NovaUI_CheckBreaks
+<<<
+        if (string_count("\\", texts[i]) + string_count("^", texts[i]) > 0) continue;
+===
+        if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
+>>>
+-- NovaUI_CheckItems
+<<<
+            var lines = SplitSentenceToArray(info, global.Font_Blue, DialogueBoxW - 14);
+            array_push(lines, "You got a " + name + "!");
+===
+            var lines = NovaWords_Lines(NovaWords_Plain(info), global.Font_Blue, DialogueBoxW - 14);
+            array_push(lines, NovaWords_Plain(Say("items.got", {item: Item_Got(item_class, item_index, 1)})));
+>>>
+<<<
+NovaUI_Offer(name + ": 20 rupees", info)
+===
+NovaUI_Offer(Say("play.shop.offer", {item: name, count: 20}), info)
+>>>
+-- NovaUI_Offer
+<<<
+{ScriptCode: code, Script: script, ScriptPos: 0, DialogueArray: [text]}
+===
+{ScriptCode: code, Script: script, ScriptPos: 0, NovaMarked: text}
+>>>
+-- NovaUI_CheckOffers
+<<<
+// "Carrot: 20 rupees" gets a name, a price and what it does
+function NovaUI_CheckOffers() {
+    var message = NovaUI_Offer("Carrot: 120 rupees", "Replenishes 2 hearts.");
+===
+// "Carrot: 20 rupees" gets a name, a price and what it does
+function NovaUI_CheckOffers() {
+    var carrot = Say("items.food.carrot", {count: 1}), info = Say("items.food.info", {count: 2}), offer = Say("play.shop.offer", {item: carrot, count: 120});
+    var message = NovaUI_Offer(offer, info);
+>>>
+<<<
+message.rows[0].runs[0].text, "Carrot");
+===
+message.rows[0].runs[0].text, carrot);
+>>>
+<<<
+message.rows[1].runs[0].text, "Replenishes 2 hearts.");
+===
+message.rows[1].runs[0].text, info);
+>>>
+<<<
+NovaUI_Offer("Carrot: 120 rupees", "", DBScriptCode.Dialogue_YesNo)
+===
+NovaUI_Offer(offer, "", DBScriptCode.Dialogue_YesNo)
+>>>
+-- NovaUI_CheckHints
+<<<
+        [["item", "Random"], [NovaVerb_Confirm, "Begin"], [NovaVerb_Back, "Back"]],
+        [["item", "Defaults"], [NovaVerb_Confirm, "Select"], [NovaVerb_Back, "Close"]],
+        [["nova_bag_next", "Bet"], [NovaVerb_Confirm, "Spin"], [NovaVerb_Back, "Close"]],
+        [["hud", "Status"]],
+===
+        [["item", Say("menus.hint.random")], [NovaVerb_Confirm, Say("menus.hint.begin")], [NovaVerb_Back, Say("menus.hint.back")]],
+        [["item", Say("options.hint.defaults")], [NovaVerb_Confirm, Say("menus.hint.select")], [NovaVerb_Back, Say("menus.hint.close")]],
+        [["nova_bag_next", Say("arcade.do.bet")], [NovaVerb_Confirm, Say("arcade.do.spin")], [NovaVerb_Back, Say("menus.hint.close")]],
+        [["hud", Say("options.verbs.hud")]],
+>>>
+
+== ../engine/tools/stage/scripts/NovaUITexts.gml
+-- NovaUI_AllTexts
+<<<
+    for (var i = array_length(texts) - 1; i >= 0; i--) if (!is_string(texts[i])) array_delete(texts, i, 1);
+    return texts;
+===
+    for (var i = array_length(texts) - 1; i >= 0; i--) {
+        if (is_string(texts[i])) texts[i] = NovaWords_Plain(texts[i]);
+        else array_delete(texts, i, 1);
+    }
+    return texts;
+>>>
+-- NovaUI_AllLines
+<<<
+string_count("\\", texts[i]) > 0 ? SplitStrToArray(texts[i], "\\") : SplitSentenceToArray(string_replace(texts[i], "^", " "), global.Font_Blue, 186);
+===
+NovaWords_Lines(string_replace(texts[i], "^", " "), global.Font_Blue, 186);
+>>>
+<<<
+        if (string_count("\\", texts[i]) > 0) continue;
+===
+        if (string_count("\n", texts[i]) > 0) continue;
+>>>
+
+== ../engine/tools/stage/scripts/NovaUISay.gml
+-- NovaUI_Say
+<<<
+MsgBox("\\Out of Order",,,,, true)
+===
+MsgBox(Say("play.machine.broken"),,,,, true)
+>>>
+arcade.chess.asks.resign "Resign?"

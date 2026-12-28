@@ -136,7 +136,7 @@ void test_feet() {
     cellar.lay(Map::kFloor, 1, 1, kSide - 2, kSide - 2, 42, 10);
     RoomTiles below = cellar.tiles();
     below.chests.push_back({kX - kTile, kY - 2 * kTile, kX + kTile, kY});
-    check(read_ground(Sheet(), slates(), below, cellar.cells, true, 7).goals.empty(), "and on a floor that nobody has polished no new way is worn");
+    check(read_ground(Sheet(), slates(), below, cellar.cells, true, 7).goals.size() == 1, "and on every other floor, too");
 
     const Painted floor = paint(with);
     Mean open, along;
@@ -147,13 +147,14 @@ void test_feet() {
           "and what stands on it is seen in it, but never as well as itself");
 }
 
-// The cord along a rug shines. A woven carpet is wool, and so is its cord.
+// Of a cord only what is sewn with metal shines. That of a rug is wool, as the rug is.
 void test_cord() {
     static const Grit grit;
     GroundPlace here;
     here.cloth = 1.05f, here.inner = -9;
-    const float rug = shade_cloth(here, grit, style_of(Style::kRug), 0).gloss, carpet = shade_cloth(here, grit, style_of(Style::kCloths), 0).gloss;
-    check(rug > 0.4f && carpet < 0.15f, "the cord of a rug shines, and that of a woven carpet does not: " + std::to_string(rug) + ", " + std::to_string(carpet));
+    const auto gloss = [&](int kind) { return shade_cloth(here, grit, style_of(kind), 0).gloss; };
+    const float sewn = gloss(Style::kCloths + 1), rug = gloss(Style::kRug), woven = gloss(Style::kCloths);
+    check(sewn > 0.4f && rug < 0.15f && woven < 0.15f, "the cord of a carpet with metal in it shines, and no other: " + std::to_string(sewn) + ", " + std::to_string(rug) + ", " + std::to_string(woven));
 }
 
 // Below a window rain has come in. It lies at the foot of the wall and ends nowhere in a line.

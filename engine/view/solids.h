@@ -23,13 +23,19 @@ enum BodyFlag : uint8_t {
     kIsCard = 32,
     kSways = 64,     // a card in the wind
     kLies = 64,      // everything else: so low that it lies in the shadows on its floor and throws none
+    kBeats = 64,     // and in an upper storey, where nothing but water is low: it glows, or something beside it does (storey_glow.h)
+    kFadingRoot = 64, // of roots: they go out of sight, and one sees what is behind them (dissolve in corner_light.h)
     kFlames = 128,    // of a lamp: they shine
     kRuns = 128,      // of what shines everywhere: it is a screen that runs, the brightest of all
     kIsLarge = 128,   // of leaves: a crown of a whole tree
     kGrownUp = 128,   // of wood in one colour: its grain runs up and down, or from north to south
     kShingled = 128,  // of a roof: it has shingles of wood instead of tiles
     kMossy = 128,     // of stone in one colour: it is old, and moss grows on it
-    kGleams = 128,    // of a shade: it is soft light instead, in the colour of its pixel
+    kBeaten = 128,    // of gold in one colour: it is a sheet over something else, and shows a light as yellow as itself
+    kGlobe = 128,     // of crystal in one colour: a ball of it, deep as glass, in which light gathers
+    kJewel = 192,     // and that with kLies: a stone high on a wall, which looks at the room and not up. It is round, and shows one light above its middle
+    kGleams = 128,    // of a shade: it is soft light instead, in the colour of its pixel. With kLies it is there in dark rooms, too
+    kSteady = 128,    // of what glows in an upper storey, together with kBeats: its corners say how bright it is, but it does not beat
 };
 
 struct Solid {
@@ -87,5 +93,15 @@ SolidSpot find_solid(const Solid* parts, int count, int rows, double column, dou
 
 // The bytes of a corner's colour.
 uint32_t body_colour(double across, double down, double light, int matter);
+// Whether something with this highest byte of them is polished. Then the last digit of its light is none, but says what comes next. Whoever changes that light later leaves it as
+// it is (corner_light.h).
+constexpr bool is_polished(uint32_t matter) { return !(matter & kIsCard) && kSurfaces[matter % 32].small > 0; }
+// The small light on something polished (Surface::small) would be all over a broad flat face or nowhere on it. So only what is round or narrow has it, and this writes
+// that into the last digit of the light of its four corners: the upper left, the upper right, the lower left and the lower right one. If it is not `alone`, it is one of
+// the many that a surface is laid of, which may be narrow and lie on a broad one. So is what ends in the middle of a round plate. Nor has what turns within a pixel and is
+// no metal, unless it is an edge that runs across the picture. What is made to catch the light has it all over, like the board on the shoulder of a chest: that is `meant` for it.
+void find_small_light(Corner* face, bool alone = true, bool meant = false);
+// Whether a face with this corner has no form of its own: the shade of something, light on it, or water that runs down there (IS_SOFT in shader_set.cpp)
+bool is_soft(const Corner& corner);
 
 }  // namespace beyond

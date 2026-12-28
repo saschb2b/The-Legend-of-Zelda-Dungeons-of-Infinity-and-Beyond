@@ -27,20 +27,20 @@ function NovaItems_Layout() {
     return {hero: [25, 12, 350, 112], x: 200, y: 84, size: 2.1, hearts_y: 95, carried: [25, 132, 350, Higher + 18], line_y: Higher + 99.5, purse_x: 313, purse_y: Higher + 107};
 }
 
-function NovaItems_PlaceHigh(page, index) {
-    var down = 54 - (NovaItemsHigher - Higher) / 2;
+function NovaItems_PlaceHigh(page, index, higher) {
+    var down = 54 - (NovaItemsHigher - higher) / 2;
     switch (page) {
         case NovaInventoryPage.Gear: return {x: 37 + index * 46 + (index div 3) * 58, y: 43, size: 38};
         case NovaInventoryPage.Items: return {x: 45 + (index mod 5) * 66, y: 142 + (index div 5) * down, size: 46};
-        case NovaInventoryPage.Bags: return {x: 50 + index * 66, y: Higher + 106.5, size: 36}; // each of them below something
+        case NovaInventoryPage.Bags: return {x: 50 + index * 66, y: higher + 106.5, size: 36}; // each of them below something
         case NovaInventoryPage.Treasure: return {x: 111 + (index mod 3) * 66, y: 142 + (index div 3) * down, size: 46};
         case NovaInventoryPage.Food:
         case NovaInventoryPage.Pendants: return {x: 111 + index * 66, y: 142 + down / 2, size: 46};
     }
 }
 
-function NovaItems_Place(page, index) {
-    if (Higher > 0) return NovaItems_PlaceHigh(page, index);
+function NovaItems_Place(page, index, higher) {
+    if (higher > 0) return NovaItems_PlaceHigh(page, index, higher);
     switch (page) {
         case NovaInventoryPage.Gear: return {x: 33 + (index mod 2) * 74, y: 21 + (index div 2) * 32, size: 28};
         case NovaInventoryPage.Items: return {x: 158.5 + (index mod 5) * 43, y: 20 + (index div 5) * 43, size: 37};
@@ -51,9 +51,10 @@ function NovaItems_Place(page, index) {
     }
 }
 
-// What lies in the large panel: the open bag, or the one whose bag is chosen
+// What lies in the large panel: the open bag, or the one whose bag is chosen. Beside the gear it stays the one that lay there (NovaInventory_Refresh). `Shown` is only the
+// one that has been drawn, and nobody draws the bag of a friend who sits at another device
 function NovaItems_Content() {
-    if (Page == NovaInventoryPage.Gear) return array_contains(Pages, Shown) ? Shown : NovaInventoryPage.Items;
+    if (Page == NovaInventoryPage.Gear) return array_contains(Pages, Content) ? Content : NovaInventoryPage.Items;
     if (Page != NovaInventoryPage.Bags) return Page;
     var page = NovaInventory_PageOf(NovaInventory_Selected().ItemClass);
     return page == -1 ? NovaInventoryPage.Items : page;
@@ -61,7 +62,8 @@ function NovaItems_Content() {
 
 // The nearest cell in this direction, whichever part it belongs to
 function NovaItems_Move(move_x, move_y) {
-    var from = NovaItems_Place(Page, Cell);
+    var higher = beyond_party_apart() ? NovaItemsHigher * NovaPartyWire_Page("high", false) : Higher;
+    var from = NovaItems_Place(Page, Cell, higher);
     var from_x = from.x + from.size / 2;
     var from_y = from.y + from.size / 2;
     var pages = [NovaInventoryPage.Gear, NovaItems_Content(), NovaInventoryPage.Bags];
@@ -71,7 +73,7 @@ function NovaItems_Move(move_x, move_y) {
     for (var i = 0; i < 3; i++) {
         var count = array_length(NovaInventory_CellsOf(pages[i]));
         for (var j = 0; j < count; j++) {
-            var place = NovaItems_Place(pages[i], j);
+            var place = NovaItems_Place(pages[i], j, higher);
             var way_x = place.x + place.size / 2 - from_x;
             var way_y = place.y + place.size / 2 - from_y;
             var along = way_x * move_x + way_y * move_y;
@@ -132,14 +134,15 @@ function NovaItems_Missing(page, index) {
 
 // Its kind and no more: the sword that somebody has taken need not have been the first one
 function NovaItems_MissingText(page, index) {
-    static gear = ["sword", "shield", "tunic", "gloves", "lamp", "arrow quiver"];
-    static bags = ["bomb bag", "treasure bag", "food bag", "pendant bag"];
-    if (page == NovaInventoryPage.Gear) return "No " + gear[index];
-    return page == NovaInventoryPage.Bags ? "No " + bags[index] : "Empty";
+    if (page == NovaInventoryPage.Gear) {
+        return Say(["play.bag.no.sword", "play.bag.no.shield", "play.bag.no.tunic", "play.bag.no.gloves", "play.bag.no.lamp", "play.bag.no.arrow_quiver"][index]);
+    }
+    if (page != NovaInventoryPage.Bags) return Say("play.bag.empty");
+    return Say(["play.bag.no.bomb_bag", "play.bag.no.gem_bag", "play.bag.no.food_bag", "play.bag.no.pendant_bag"][index]);
 }
 
 function NovaItems_DrawCell(page, index, cell, alpha, passed) {
-    var place = NovaItems_Place(page, index);
+    var place = NovaItems_Place(page, index, Higher);
     var bag = cell[0];
     var slot = cell[1];
     var chosen = page == Page && index == Cell;
@@ -167,12 +170,12 @@ function NovaItems_DrawCells(page, alpha, passed) {
     for (var i = 0; i < array_length(cells); i++) {
         NovaItems_DrawCell(page, i, cells[i], alpha, passed);
         if (page == Leaving && page != Shown) continue;
-        var place = NovaItems_Place(page, i);
+        var place = NovaItems_Place(page, i, Higher);
         NovaTap_Thing(page, i, NovaTap_At(place.x - 2, place.y - 2, place.size + 4, place.size + 4));
     }
     if (page != NovaInventoryPage.Items) return;
     for (var i = array_length(cells); i < 10; i++) {
-        var place = NovaItems_Place(page, i);
+        var place = NovaItems_Place(page, i, Higher);
         NovaUI_Slot(place.x, place.y, place.size, false, alpha * 0.28);
     }
 }
@@ -191,7 +194,7 @@ function NovaItems_DrawHand() {
                 here = cells[j][0] == InventoryBag.Main && bag != -1 && ItemClassToInventoryBag(bag) == equiped[0];
             }
             if (!here) continue;
-            var place = NovaItems_Place(pages[i], j);
+            var place = NovaItems_Place(pages[i], j, Higher);
             var passed = current_time - Hand.time;
             var part = Hand.time < 0 || passed > 250 ? 1 : 1 - power(0.65, passed * 0.06);
             Hand.time = current_time;
@@ -273,8 +276,10 @@ function NovaItems_DrawChosen() {
         NovaUI_Text(39, 163, NovaItems_MissingText(Page, Cell), 1.1, NovaQuiet);
         return;
     }
-    NovaUI_Text(39, 163, Item_Name(item.ItemClass, item.ItemIndex, item.Amount), 1.1, NovaGold);
-    NovaUI_Paragraph(39, global.Cursed ? 179.5 : 184.5, Item_Info(item.ItemClass, item.ItemIndex), 322, 0.92, NovaCream, 0, 1, global.Cursed ? 13 : 14);
+    var name = Item_Name(item.ItemClass, item.ItemIndex, item.Amount), first = 361;
+    if (MenuEnable) for (var i = 2; i >= 0; i--) if (MenuItemGrid[# 1, i]) first = NovaItems_Button(i).x;
+    NovaUI_Text(39, 163, name, NovaUI_Fitting(name, first - 43, 1.1), NovaGold);
+    NovaUI_Paragraph(39, global.Cursed ? 179.5 : 184.5, NovaWords_Plain(Item_Info(item.ItemClass, item.ItemIndex)), 322, 0.92, NovaCream, 0, 1, global.Cursed ? 13 : 14);
 
     var part = NovaUI_Move(Buttons, MenuEnable, 5);
     if (part > 0) {
@@ -295,18 +300,19 @@ function NovaItems_DrawChosen() {
             NovaUI_Cursor(ButtonLight, chosen.x, chosen.y, chosen.width, chosen.height, part);
         }
     }
-    if (part < 1 && NovaInventory_IsInHand()) NovaUI_Text(361, 164.9, "Equipped", 0.95, NovaGold, 1, 1 - part);
+    if (part < 1 && NovaInventory_IsInHand()) NovaUI_Text(361, 164.9, Say("play.bag.equipped"), 0.95, NovaGold, 1, 1 - part);
 }
 
 function NovaItems_DrawHeading() {
     var name = Titles[Page];
-    name = string_upper(string_char_at(name, 1)) + string_lower(string_delete(name, 1, 1));
     if (!NovaMenu_Layout().centred) {
         NovaMenu_Heading(name);
         return;
     }
     // The buttons stay where they are on every page, so the longest name counts
-    var wide = NovaUI_HeadingWidth("Pendants", 18) / 2 + 12;
+    var widest = 0;
+    for (var i = 0; i < array_length(Titles); i++) widest = max(widest, NovaUI_HeadingWidth(Titles[i], 18));
+    var wide = widest / 2 + 12;
     var bindings = [NovaPage_Binding("nova_bag_previous"), NovaPage_Binding("nova_bag_next")];
     NovaUI_Glyph(bindings[0], 200 - wide - NovaUI_GlyphWidth(bindings[0], NovaHint_Size()), -13, NovaHint_Size());
     NovaUI_Glyph(bindings[1], 200 + wide, -13, NovaHint_Size());
@@ -323,13 +329,14 @@ function NovaItems_DrawHints() {
     var item_class = NovaInventory_Selected().ItemClass;
     var prompts = [];
     if (MenuEnable) {
-        if (!NovaInventory_OnlyTells(MenuSelectionIndex)) array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], "Equip"));
+        if (!NovaInventory_OnlyTells(MenuSelectionIndex)) array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], Say("play.bag.equip")));
     } else {
-        if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item("Equip"));
-        if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select("Open", "Actions"));
-        else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select("Actions"));
+        if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item(Say("play.bag.equip")));
+        if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select(Say("menus.hint.open"), Say("play.bag.actions")));
+        else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select(Say("play.bag.actions")));
+        if (NovaPartyBags_Gift(Cells[Cell]) != undefined) array_push(prompts, {binding: NovaBinding("map"), label: Say("play.bag.give")});
     }
-    NovaMenu_Hints(prompts, MenuEnable ? "Back" : "Close");
+    NovaMenu_Hints(prompts, MenuEnable ? Say("menus.hint.back") : Say("menus.hint.close"));
 }
 
 function NovaItems_Draw() {
@@ -339,7 +346,7 @@ function NovaItems_Draw() {
     NovaItems_DrawHero(passed);
     NovaItems_DrawCarried(passed);
     NovaItems_DrawHand();
-    var place = NovaItems_Place(Page, Cell);
+    var place = NovaItems_Place(Page, Cell, Higher);
     NovaMenu_Cursor(place.x, place.y, place.size, place.size, MenuEnable ? 0.4 : 1);
     NovaUI_Keep();
     NovaUI_Shrink(0, Higher, 1);
@@ -360,6 +367,7 @@ function NovaItems_DrawOver() {
     NovaUI_BeginOver();
     NovaMenu_Fit();
     Higher = NovaMenu_Grow(NovaItemsHigher, 140);
+    global.NovaPartyWire.high = Higher > 0; // his friend's device has to know it
     NovaMenu_Appear("items", part);
     NovaItems_Draw();
     NovaUI_End();

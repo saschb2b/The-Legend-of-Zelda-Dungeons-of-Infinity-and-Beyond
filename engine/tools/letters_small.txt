@@ -1,0 +1,256 @@
+// What other languages need of sFont_Small, whose capitals fill a cell of 5 x 5 pixels. tools/letters.py adds it to the sheet. Marks have pictures of
+// their own there, and the program puts them above or below a letter. letters.txt says how such a drawing is written.
+
+// ---- Marks: over letters of an even width, then over the others
+
+grave
+#.
+.#
+
+acute
+.#
+#.
+
+circumflex even
+.##.
+#..#
+circumflex odd
+.#.
+#.#
+
+caron even
+#..#
+.##.
+caron odd
+#.#
+.#.
+
+tilde
+.#.#
+#.#.
+
+diaeresis even
+#..#
+diaeresis odd
+#.#
+
+ring above even
+.##.
+#..#
+.##.
+ring above odd
+.#.
+#.#
+.#.
+
+macron even
+####
+macron odd
+###
+
+breve even
+#..#
+.##.
+breve odd
+#.#
+.#.
+
+dot above even
+##
+dot above odd
+#
+
+double acute
+.#.#
+#.#.
+
+cedilla
+.#
+#.
+
+comma below
+.#
+#.
+
+ogonek
+#.
+.#
+
+// ---- Letters
+
+Æ 0
+.####
+#.#..
+####.
+#.#..
+#.###
+
+Œ 0
+.####
+#.#..
+#.##.
+#.#..
+.####
+
+Ø 0
+.####
+#..##
+#.#.#
+##..#
+####.
+
+Đ 0
+.###.
+.#..#
+###.#
+.#..#
+.###.
+
+Þ 0
+#...
+###.
+#..#
+###.
+#...
+
+Ħ 0
+.#.#.
+#####
+.###.
+.#.#.
+.#.#.
+
+Ł 0
+.#..
+.##.
+##..
+.#..
+.###
+
+Ŋ 0
+#..#
+##.#
+#.##
+#..#
+..#.
+
+Ŧ 0
+###
+.#.
+###
+.#.
+.#.
+
+// ---- Signs
+
+¡ 0
+#
+.
+#
+#
+#
+
+¿ 0
+.#..
+....
+.#..
+#..#
+.##.
+
+« 1
+.#.#
+#.#.
+.#.#
+
+» 1
+#.#.
+.#.#
+#.#.
+
+‹ 1
+.#
+#.
+.#
+
+› 1
+#.
+.#
+#.
+
+‘ 0
+#
+#
+
+’ 0
+#
+#
+
+‚ 3
+#
+#
+
+“ 0
+#.#
+#.#
+
+” 0
+#.#
+#.#
+
+„ 3
+#.#
+#.#
+
+– 2
+####
+
+— 2
+#####
+
+… 4
+#.#.#
+
+· 2
+#
+
+° 0
+.#.
+#.#
+.#.
+
+€ 0
+.###
+#...
+###.
+#...
+.###
+
+× 1
+#.#
+.#.
+#.#
+
+÷ 0
+.#.
+...
+###
+...
+.#.
+
+% 0
+#..#
+...#
+.##.
+#...
+#..#
+
+& 0
+.#..
+#.#.
+.#..
+#.#.
+.#.#
+
+" 0
+#.#
+#.#

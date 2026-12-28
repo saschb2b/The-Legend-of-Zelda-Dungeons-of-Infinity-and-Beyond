@@ -84,6 +84,8 @@ function Music_InitData(){
 
 function Music_Play(_SongIndex, _Delay = 1){
 
+	if(!NovaPartyScene_LeadsMusic()) exit;
+
 	//that song index is already playing, so exit. The one that a fade leads to is not playing yet
 	if(oMusic.SongPlaying_Index == _SongIndex && !(oMusic.Fade && oMusic.Fade_NextSongIndex != -1)) exit;
 
@@ -117,6 +119,11 @@ function Music_Stop(){
 //The song that is wished last always comes, and from the wish on SongPlaying_Index is that song. A wish for a loudness never takes a song away
 function Music_Fade(_FadeToGain = 0, _Frames = SongFadeLen_CameraTransition, NextSongIndex = -1){
 
+	if(!NovaPartyScene_LeadsMusic()){
+		if(NextSongIndex != -1) NextSongIndex = NovaPartyScene_SongInstead();
+		if(NextSongIndex == -1) exit;
+	}
+
 	var _SongIsComing = oMusic.State == MusicState.Waiting || (oMusic.Fade && oMusic.Fade_NextSongIndex != -1);
 
 	if(NextSongIndex == -1){
@@ -145,7 +152,7 @@ function Music_Fade(_FadeToGain = 0, _Frames = SongFadeLen_CameraTransition, Nex
 
 function _Music_SetGain(_NewGain, _Time = 0){
 	oMusic.SongPlaying_Gain = clamp(_NewGain, 0, 1);
-	audio_sound_gain(oMusic.SongPlaying_Inst, oMusic.SongPlaying_Gain, _Time);
+	audio_sound_gain(oMusic.SongPlaying_Inst, oMusic.SongPlaying_Gain * global.NovaParty.loud, _Time);
 }
 
 function Music_Mute(_Status){

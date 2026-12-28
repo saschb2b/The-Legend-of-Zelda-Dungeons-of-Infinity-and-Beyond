@@ -34,8 +34,10 @@ void Input::set_focus(bool focused) {
     echoes_.forget();
     keyboard.release_all();
     pointers.release_all();
+    look.let_go();
     controllers.release_all();
     touch.release_all();
+    editor.release_all();
 }
 
 void Input::begin_step(int64_t step) {
@@ -49,9 +51,11 @@ void Input::begin_step(int64_t step) {
     // so that the game's library for input stays with that one and does not change over to a keyboard that nobody has.
     if (goes_back_) keyboard.tap(kEscape);
     play_keys(step);
+    play_mouse(step);
     play_fingers(step);
     keyboard.begin_step();
     pointers.begin_step();
+    look.begin_step();
     // While the pointer was hidden nobody saw what lies below it. Such a click only shows it.
     if (is_blind_click_) pointers.forget_tap();
     is_blind_click_ = false;
@@ -61,17 +65,27 @@ void Input::begin_step(int64_t step) {
     if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
     goes_back_ = false;
     controllers.begin_step(step, window_focused_);
+    // One that is back is still his.
+    seats.begin_step(controllers, keyboard, hand_ == kNobody ? last_controller_ : hand_ == kKeys ? Seats::kKeys : hand_);
     follow_hand(step);
+}
+
+// True if it belongs to the buttons on the touch screen.
+bool Input::give_finger(int64_t finger, float x, float y, bool comes, bool leaves) {
+    if (editor.is_on()) return comes ? editor.down(finger, x, y) : leaves ? editor.up(finger) : editor.move(finger, x, y);
+    return comes ? touch.down(finger, x, y) : leaves ? touch.up(finger) : touch.move(finger, x, y);
 }
 
 // One that is to press a button comes down in its middle. The stick has to be pushed from there, the D-pad is pressed beside it.
 void Input::press_button(ScriptedFinger& finger, int64_t number) {
     const TouchControls::Shape& shape = touch.shape(static_cast<TouchControls::Control>(finger.control));
     const float x = shape.x + shape.width / 2, y = shape.y + shape.height / 2;
-    finger.x = finger.end_x = static_cast<int>(x + 0.3f * shape.width * static_cast<float>(finger.right));
-    finger.y = finger.end_y = static_cast<int>(y + 0.3f * shape.width * static_cast<float>(finger.down));
-    if (touch.choice().stick && touch.down(number, x, y)) touch.move(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
-    else touch.down(number, static_cast<float>(finger.x), static_cast<float>(finger.y));
+    finger.x = static_cast<int>(x + 0.3f * shape.width * static_cast<float>(finger.right));
+    finger.y = static_cast<int>(y + 0.3f * shape.width * static_cast<float>(finger.down));
+    finger.end_x += finger.x;
+    finger.end_y += finger.y;
+    if (touch.choice().stick && give_finger(number, x, y, true, false)) give_finger(number, static_cast<float>(finger.x), static_cast<float>(finger.y), false, false);
+    else give_finger(number, static_cast<float>(finger.x), static_cast<float>(finger.y), true, false);
 }
 
 void Input::play_fingers(int64_t step) {
@@ -90,7 +104,7 @@ void Input::play_fingers(int64_t step) {
         const float way = to.step > from.step ? static_cast<float>(step - from.step) / static_cast<float>(to.step - from.step) : 0;
         const float x = static_cast<float>(from.x) + way * static_cast<float>(to.x - from.x);
         const float y = static_cast<float>(from.y) + way * static_cast<float>(to.y - from.y);
-        if (comes ? touch.down(number, x, y) : leaves ? touch.up(number) : touch.move(number, x, y)) continue;
+        if (give_finger(number, x, y, comes, leaves)) continue;
         const TouchControls::Part game = touch.game();
         pointers.follow_finger(number, x - static_cast<float>(game.x), y - static_cast<float>(game.y), comes, leaves);
     }
@@ -100,6 +114,18 @@ void Input::play_keys(int64_t step) {
     for (const ScriptedPress& key : keys_) {
         if (key.begin == step) touch.hide();
         if (key.begin == step || key.end == step) keyboard.set(key.button, key.begin == step);
+    }
+}
+
+void Input::play_mouse(int64_t step) {
+    for (const ScriptedMouse& one : mouse_) {
+        if (step < one.begin || step > one.end) continue;
+        if (one.button == Pointers::kNone) {
+            if (step < one.end) look.move(one.x, one.y);
+        } else if (step == one.begin || step == one.end) {
+            pointers.press(one.button, step == one.begin);
+            clicked_ |= step == one.begin;
+        }
     }
 }
 
@@ -117,18 +143,27 @@ bool Input::take_press() {
 // next step on. So the first press on another device lasts through two steps, and scripts that ask for it themselves hear of it in the second one as
 // well. Otherwise Escape would close a page in the first and open another one in the second.
 void Input::follow_hand(int64_t step) {
-    const bool typed = keyboard.pressed(Keyboard::kAnyKey) || clicked_;
+    // While two play a click may come of the second one's controller, because Steam makes a mouse of its pads. It takes nothing out of the first one's hands
+    const bool are_keys_his = seats.player_of(Seats::kKeys) == 0;
+    const bool typed = (keyboard.pressed(Keyboard::kAnyKey) && seats.feels(0, Seats::kKeys)) || (clicked_ && are_keys_his && !(hand_ >= 0 && seats.several()));
     clicked_ = false;
     from_start_ |= controllers.any() && (step < kStart || controllers.are_built_in());
-    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand); };
-    if (hand_ >= 0 && !controllers.connected(hand_)) hand_ = kNobody;
+    if ((hand_ >= 0 && !controllers.connected(hand_)) || (hand_ == kKeys && !are_keys_his)) hand_ = kNobody;
     follow_loss();
+    const auto take = [&](int hand) {
+        hand_ = hand;
+        if (are_keys_his) keyboard.put_off();
+        if (hand != kKeys) controllers.take_up(hand), last_controller_ = hand;
+    };
+    if (seats.taken_up() != Seats::kNone) {
+        take(seats.taken_up() == Seats::kKeys ? kKeys : seats.taken_up());
+        return;
+    }
+    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand); };
     if (hand_ != kNobody && begun(hand_)) return;
     for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
-        if (!begun(hand)) continue;
-        hand_ = hand;
-        keyboard.put_off();
-        if (hand != kKeys) controllers.take_up(hand), last_controller_ = hand;
+        if (!begun(hand) || (hand != kKeys && !seats.feels(0, hand))) continue;
+        take(hand);
         return;
     }
 }
@@ -145,21 +180,51 @@ void Input::follow_loss() {
 
 // A mouse that only moves counts for nothing: Steam moves it with the controllers that have a trackpad, and when it starts a game. Who waits for a
 // controller still sees its buttons.
-bool Input::shows_controller() const {
+bool Input::shows_controller(int player) const {
+    if (player > 0 && !plays_apart()) return seats.slot_of(player) != Seats::kKeys;
     if (hand_ != kNobody) return hand_ != kKeys;
     return last_controller_ == Controllers::kMissing || (controllers.any() && (from_start_ || last_controller_ >= 0));
 }
 
-int Input::controller_in_hand() const {
-    if (last_controller_ == Controllers::kMissing || controllers.connected(last_controller_)) return last_controller_;
+int Input::controller_in_hand(int player) const {
+    if (player > 0 && !plays_apart()) return seats.slot_of(player) == Seats::kKeys ? -1 : seats.slot_of(player);
+    if (last_controller_ == Controllers::kMissing || (controllers.connected(last_controller_) && seats.player_of(last_controller_) == 0)) return last_controller_;
     for (int slot = 0; slot < Controllers::kSlots; slot++) {
-        if (controllers.connected(slot)) return slot;
+        if (controllers.connected(slot) && seats.player_of(slot) == 0) return slot;
     }
     return -1;
 }
 
-bool Input::anything_pressed() const {
-    return tapped_ || keyboard.anything_pressed() || pointers.pressed(0, Pointers::kAny) || controllers.anything_pressed();
+bool Input::anything_pressed(int player) const {
+    if (is_played(player)) return (held(player).down & ~played_[static_cast<size_t>(player)].before & ~kAway) != 0;
+    for (int slot = 0; slot < Controllers::kSlots; slot++) {
+        if (seats.feels(player, slot) && controllers.anything_pressed(slot)) return true;
+    }
+    return (seats.feels(player, Seats::kKeys) && keyboard.anything_pressed()) || (player == 0 && (tapped_ || pointers.pressed(0, Pointers::kAny)));
+}
+
+// --- Several heroes, each on a device of his own ----------------------------------------------------------------------
+
+void Input::play(int player, const Held& held) {
+    if (player < 0 || player >= Seats::kMost) return;
+    Played& one = played_[static_cast<size_t>(player)];
+    one.before = one.on ? one.held.down : 0;
+    one.held = held;
+    one.on = true;
+    seats.play_apart(true);
+}
+
+void Input::play_here(int player) {
+    if (player < 0 || player >= Seats::kMost) return;
+    played_[static_cast<size_t>(player)] = {};
+    if (plays_apart()) return;
+    seats.play_apart(false);
+    here_ = {};
+    listens_ = false;
+}
+
+bool Input::plays_apart() const {
+    return std::any_of(played_.begin(), played_.end(), [](const Played& one) { return one.on; });
 }
 
 bool Input::back_pressed() const {
@@ -169,7 +234,9 @@ bool Input::back_pressed() const {
 void Input::arrange(Window& window) {
     touch.set_controller(controllers.any());
     touch.set_screen(window.touch_screen());
+    if (editor.is_on()) editor.follow_window();
     window.show_game_in(touch.game());
+    tell_in_game(touch.is_in_game());
 }
 
 void Input::fill(bool on, Window& window) {
@@ -177,9 +244,11 @@ void Input::fill(bool on, Window& window) {
     if (touch.shown()) window.show_game_in(touch.game());
 }
 
-void Input::clear() {
-    keyboard.clear();
-    pointers.clear();
+// Whoever plays over a wire has none of these.
+void Input::clear(int player) {
+    if (plays_apart()) return;
+    if (seats.player_of(Seats::kKeys) == player) keyboard.clear();
+    if (player == 0) pointers.clear();
 }
 
 // True if this is a finger on one of the buttons.
@@ -187,12 +256,8 @@ bool Input::take_finger(const SDL_Event& event, const Window& window) {
     if (event.type != SDL_FINGERDOWN && event.type != SDL_FINGERMOTION && event.type != SDL_FINGERUP) return false;
     float x = event.tfinger.x, y = event.tfinger.y;
     window.finger_to_window(x, y);
-    const int64_t finger = event.tfinger.fingerId;
-    if (event.type == SDL_FINGERDOWN) {
-        controllers.forget_keys();
-        return touch.down(finger, x, y);
-    }
-    return event.type == SDL_FINGERUP ? touch.up(finger) : touch.move(finger, x, y);
+    if (event.type == SDL_FINGERDOWN) controllers.forget_keys();
+    return give_finger(event.tfinger.fingerId, x, y, event.type == SDL_FINGERDOWN, event.type == SDL_FINGERUP);
 }
 
 // Whether the player's hands are at a keyboard. Phones send keys too, for their volume.
@@ -232,7 +297,7 @@ void Input::handle(const SDL_Event& event, const Window& window) {
         default: break;
     }
     controllers.handle(event, window_focused_);
-    if (!window_focused_) return;
+    if (!window_focused_ || look.handle(event)) return;
     if (take_finger(event, window)) return;
     if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.scancode == SDL_SCANCODE_AC_BACK) {
         goes_back_ |= event.type == SDL_KEYDOWN && !event.key.repeat;
@@ -262,6 +327,7 @@ void take_events(Window& window, Input& input) {
     if (!window.focused()) input.set_focus(false);  // on a phone it only counts after a while
     input.arrange(window);
     window.show_pointer(input.mouse_in_use());
+    window.catch_pointer(input.look.catches());
 }
 
 }  // namespace beyond

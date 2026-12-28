@@ -16,7 +16,7 @@ void main() {
     vec4 at = vec4(place(), 1.0);
     gl_Position = gm_Matrices[4] * at;
     there = (gm_Matrices[2] * at).xy;
-    on = vec4(across, along, shape + form * 0.1, own);
+    on = vec4(across, along, shape + form * 0.09, own);
     float bright = 0.45;
     if (shape < 0.5) {
         on.xy *= vec2(1.25, 1.06);
@@ -24,7 +24,7 @@ void main() {
     } else if (shape > 1.5) {
         on.y = along * 2.0 - 1.0;
     } else {
-        on = vec4(bark.xy, shape + wooden.x * 0.1, wooden.w);  // as in kPlantVertex
+        on = vec4(bark.xy, shape + wooden.x * 0.1 + bark_sort() * 0.01, wooden.w);  // as in kPlantVertex
         if (wooden.x > 1.5 && wooden.x < 2.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // The ground has its own shade there.
     }
     tint = vec4(vec3(bright), shape < 0.5 ? 3.3 : shape < 1.5 ? 16.0 : 26.4);

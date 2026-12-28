@@ -2,7 +2,7 @@
 
 The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`, and so is [the one room that is ours](#rooms-of-our-own).
 
-`game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts deflated. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
+`game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
 ## The format
 
@@ -42,6 +42,7 @@ room Room_Menu
 
 file touch/controls.png         comes along as it is. Scripts read it like a file of the game, for example with sprite_add,
                                 buffer_load and file_exists. The program reads this one itself: the buttons on touch screens
+file models/tortoise.model      and these, too: figures that are carved (VIEW.md, "Carved")
 ```
 
 - An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
@@ -71,7 +72,7 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 
 1. Add its line to `NovaData_OwnRooms`, and change its template and plan in `NovaData_Rooms` and `NovaData_Plans`, each behind `NovaData_IsOwn(name)`, so that the test can leave it out.
 2. Keep the order and the number of the things in the author's list, because the dice follow it. What is new gets no line in that list: a script makes it when the author's things stand (`NovaArcade_Furnish`), and nothing there may ask `random`.
-3. What one can buy, win and hear there stays, and so do the door and what the map shows.
+3. What one can buy, win and hear there stays, and so do the door and what the map shows. Two attractions of the arcade are ours, the tower with a bell and the cucco to ride. What they cost and give are the three numbers at the top of `NovaArcadeFair.gml`, and neither throws the dice.
 4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
 
 ## Shaders

@@ -104,9 +104,8 @@ function NovaArcade_Things() {
         ["rain", 0, 192, 90], ["rain", 1, 208, 90], ["rain", 2, 224, 90], ["rain", 0, 240, 90], ["rain", 1, 256, 90], ["rain", 2, 272, 90],
         ["rain", 0, 288, 90], ["rain", 1, 304, 90], ["rain", 2, 320, 90],
         ["stool", 0, 208, 106], ["stool", 0, 240, 106], ["stool", 0, 272, 106], ["stool", 0, 304, 106],
-        ["table", 0, 256, 204],
-        ["small_table", 0, 80, 196], ["stool", 1, 58, 196], ["stool", 1, 102, 196],
-        ["small_table", 0, 136, 232], ["stool", 0, 114, 232], ["stool", 0, 158, 232],
+        ["table", 0, 136, 214],
+        ["small_table", 0, 70, 166], ["stool", 1, 48, 166], ["stool", 1, 92, 166],
         ["prizes", 0, 380, 396],
         ["post", 0, 200, 268], ["post", 1, 312, 268], ["post", 1, 200, 152], ["post", 0, 312, 152],
     ];
@@ -150,11 +149,13 @@ function NovaArcade_Lights() {
 // Where the HD-2D view has its lamps. Every one of them is something that one sees shine
 function NovaArcade_Lamps() {
     return [
+        [256, 226, 1.2, 0.66, 0.44, 0.26],                                      // the bulbs of the tower (NovaFairLamp)
         [236, 40, 1.6, 0.95, 0.18, 0.72], [276, 40, 1.6, 0.10, 0.78, 0.78], [110, 40, 1.4, 0.90, 0.50, 0.62], [406, 40, 1.6, 0.22, 0.50, 1.00],  // the signs
         [36, 170, 1.5, 0.95, 0.18, 0.62], [36, 296, 1.5, 0.36, 0.85, 0.30], [476, 170, 1.5, 0.10, 0.78, 0.78], [476, 344, 1.4, 1.00, 0.55, 0.18],
         [256, 382, 1.8, 0.72, 0.14, 0.60],                                      // the stage
         [352, 410, 1.7, 1.05, 0.70, 0.34], [408, 410, 1.7, 1.05, 0.70, 0.34],   // the bulbs over the prizes
-        [256, 204, 1.4, 0.14, 0.66, 0.80],                                      // the glass of the round table
+        [136, 214, 1.4, 0.14, 0.66, 0.80],                                      // the glass of the round table
+        [450, 272, 1.0, 0.70, 0.46, 0.28],                                      // the bulbs of the cucco
         [68, 420, 1.2, 0.62, 0.72, 0.86],                                       // the glass of the claw and of the drinks
         [256, 474, 0.9, 0.80, 0.48, 0.26],                                      // the evening in the open door
         [200, 262, 0.9, 0.85, 0.20, 0.66], [312, 262, 0.9, 0.10, 0.70, 0.70], [200, 146, 0.9, 0.10, 0.70, 0.70], [312, 146, 0.9, 0.85, 0.20, 0.66],  // the fairies
@@ -198,6 +199,7 @@ function NovaArcade_Furnish(_RoomIndex) {
     for (var i = 0; i < array_length(things); i++) NovaArcade_Add(_RoomIndex, floor, things[i][0], things[i][1], things[i][2], things[i][3], array_length(things[i]) > 4);
     // Nobody gets behind the machines at the far wall
     WallObj_Create("Objs_Upper", Room.x + 40, Room.y + 40, (NovaArcadeWide - 80) / 8, 3);
+    NovaFair_Furnish(_RoomIndex, floor);
     NovaArcade_Invite(_RoomIndex, floor);
     var signs = NovaArcade_Signs();
     for (var i = 0; i < array_length(signs); i++) {

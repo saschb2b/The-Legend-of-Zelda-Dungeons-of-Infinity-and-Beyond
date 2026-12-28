@@ -40,6 +40,9 @@ using GlText = const uint8_t*;  // the lists below need one word for it
     X(void, DeleteProgram, (uint32_t program)) \
     X(void, DeleteShader, (uint32_t shader)) \
     X(void, DeleteTextures, (int count, const uint32_t* textures)) \
+    X(void, DepthFunc, (uint32_t passes)) \
+    X(void, CullFace, (uint32_t side)) \
+    X(void, DepthMask, (uint8_t on)) \
     X(void, Disable, (uint32_t what)) \
     X(void, DisableVertexAttribArray, (uint32_t place)) \
     X(void, DrawArrays, (uint32_t mode, int first, int count)) \
@@ -61,6 +64,7 @@ using GlText = const uint8_t*;  // the lists below need one word for it
     X(int, GetUniformLocation, (uint32_t program, const char* name)) \
     X(void, LinkProgram, (uint32_t program)) \
     X(void, PixelStorei, (uint32_t what, int value)) \
+    X(void, PolygonOffset, (float factor, float units)) \
     X(void, ReadPixels, (int x, int y, int width, int height, uint32_t format, uint32_t type, void* pixels)) \
     X(void, Scissor, (int x, int y, int width, int height)) \
     X(void, ShaderSource, (uint32_t shader, int count, const char* const* texts, const int* lengths)) \
@@ -96,6 +100,7 @@ struct OpenGL {
     // GL_ARB_ES2_compatibility, and that of macOS has it not. There shader.cpp turns them into its own, older language, GLSL 1.20. With
     // BEYOND_OPENGL=old in the environment it does that wherever there is a normal OpenGL.
     bool takes_es_shaders = true;
+    bool is_es = true;  // and whether it is an OpenGL ES itself
 
     // Whether it is nouveau, the driver of the Switch. The console draws everything as it should, but its emulators do not know three things that
     // this driver does, and only with them can the game be tried there without one. When a shader leaves main() with `return`, it goes on for them,
@@ -151,6 +156,7 @@ constexpr int kNearest = 0x2600, kLinear = 0x2601, kLinearMipmapLinear = 0x2703,
 constexpr uint32_t kArrayBuffer = 0x8892, kIndexBuffer = 0x8893, kStreamDraw = 0x88E0, kStaticDraw = 0x88E4;
 constexpr uint32_t kFramebuffer = 0x8D40, kColourAttachment = 0x8CE0, kFramebufferComplete = 0x8CD5, kFramebufferBinding = 0x8CA6;
 constexpr uint32_t kColourBuffer = 0x4000;
+constexpr uint32_t kDepthBuffer = 0x0100, kDepthAttachment = 0x8D00, kDepths = 0x1902, kDepths24 = 0x81A6, kWhole = 0x1405, kEqual = 0x0202, kLessOrEqual = 0x0203, kMoved = 0x8037, kFront = 0x0404;
 constexpr uint32_t kFragmentShader = 0x8B30, kVertexShader = 0x8B31, kCompileStatus = 0x8B81, kLinkStatus = 0x8B82,
                    kActiveUniforms = 0x8B86, kIsTranslated = 0x91B1,  // the last one only with a system that translates on the side,
                    kProgramLength = 0x8741, kProgramFormats = 0x87FE;                           // and these with one that gives programs out

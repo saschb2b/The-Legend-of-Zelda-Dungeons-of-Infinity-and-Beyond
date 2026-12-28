@@ -4,6 +4,8 @@
 #include <cmath>
 #include <vector>
 
+#include "view/all_around.h"
+#include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/houses.h"
 #include "view/paint_box.h"
@@ -36,6 +38,7 @@ public:
     void make() {
         for (const bool east : {false, true}) add_pillar(front_ ? in_ + (east ? wide_ - 2 * in_ - 2 * kTile : 0) : east ? wide_ - 2 * kTile : 0, east);
         add_boards();
+        if (AllAround::is_on()) add_edges();
         add_mat();
         add_binding();
     }
@@ -53,6 +56,8 @@ private:
         const double across = x / wide_ * 2 - 1, down = y / ((hut_.rows + hut_.out - 1) * kTile + kOver) * 2 - 1;
         return kTop + 2.4 * (1 - across * across) * (1 - 0.6 * down * down);
     }
+    void add_walls(double left, double back, double wide, double front, int number);
+    void add_edges();
     void add_pillar(double x, bool east);
     void add_boards();
     void add_mat();
@@ -68,16 +73,23 @@ private:
 void HutMaker::add_inside() {
     const Paint wall = painted(Box::kSoot, Matter::kWood, 0.62, 0.7);
     constexpr double kInside = 14;
-    const double line = foot_ - kBehind, from = in_ + 2 * kTile - 1, till = wide_ - from, back = line - kInside;
-    to_.block({3, 3, 0}, {wide_ - 3, line - (hut_.out - 1) * kTile, kInHigh}, 0.4, wall);
+    const double line = foot_ - kBehind, from = in_ + 2 * kTile - 1, till = wide_ - from, back = line - kInside, middle = line - (hut_.out - 1) * kTile;
+    const bool around = AllAround::is_on();
+    if (around) add_walls(2.4, 3, wide_ - 4.8, middle, 0);
+    else to_.block({3, 3, 0}, {wide_ - 3, middle, kInHigh}, 0.4, wall);
     to_.surface(1, 1, painted(Box::kHollow, Matter::kWood, 0.5, 1), [&](double across, double below) { return Vector{from + (till - from) * across, back, kInHigh * (1 - below)}; });
     constexpr int kBoards = 6;
     for (int i = 0; i < kBoards; i++) {
         const double deep = kInside / kBoards, y = back + i * deep, light = 0.05 + 0.45 * i * i / ((kBoards - 1.0) * (kBoards - 1.0));
         to_.surface(1, 1, painted(Box::kOlive, Matter::kWood, light, 1), [&](double across, double below) { return Vector{from + (till - from) * across, y + (deep - 0.3) * below, 0.3}; });
     }
-    to_.block({in_ + 3, back, 0}, {from, line, kInHigh}, 0.4, wall);
-    to_.block({till, back, 0}, {wide_ - in_ - 3, line, kInHigh}, 0.4, wall);
+    if (around) {
+        add_walls(in_ + 2.4, back, from - in_ - 2.4, line, 1);
+        add_walls(till, back, wide_ - in_ - 2.4 - till, line, 2);
+    } else {
+        to_.block({in_ + 3, back, 0}, {from, line, kInHigh}, 0.4, wall);
+        to_.block({till, back, 0}, {wide_ - in_ - 3, line, kInHigh}, 0.4, wall);
+    }
     // A sill with small teeth, as in the game
     const Paint stone = painted(Box::kMossStone, Matter::kStone, 0.86, 0.8);
     to_.block({from, line - 1, 0}, {till, line + 1.6, 1.6}, 0.4, stone);
@@ -86,6 +98,26 @@ void HutMaker::add_inside() {
         const double x = from + (till - from) * (i + 0.5) / kTeeth;
         to_.block({x - 0.55, line - 0.6, 1.2}, {x + 0.55, line + 1.2, 2.6}, 0.2, stone);
     }
+}
+
+// The game draws them black, because nobody gets there. Whoever walks around the hut (AllAround) sees courses of the same blocks as those of the pillars.
+void HutMaker::add_walls(double left, double back, double wide, double front, int number) {
+    const Paint dark = painted(Box::kMossStone, Matter::kStone, 0.88, 0.8), other = painted(Box::kMossStone, Matter::kStone, 1.04, 0.8), joint = painted(Box::kSoot, Matter::kStone, 0.6, 1);
+    close_with_stones(to_, {left, back, wide, front - back, Hut::kHigh - 2}, {dark, other, joint, 9.4, 13}, hut_.seed + number);
+}
+
+// What carries the mat on the sides that the game does not show, and the reed from below
+void HutMaker::add_edges() {
+    const Paint beam = painted(Box::kBark, Matter::kWood, 0.95, 0.9), board = painted(Box::kOlive, Matter::kWood, 1, 0.9), reed = painted(Box::kDarkReed, Matter::kSand, 0.55, 1);
+    const double from = left() + 0.6, till = right() - 0.6, first = front_ ? back_ - 3 : back_ + 0.6, last = end_ - 1;
+    to_.surface(front_ ? 4 : 8, 4, reed, [&](double across, double below) { return Vector{from + (till - from) * across, last + (first - last) * below, Hut::kHigh + 0.4}; });
+    for (const double x : {from + 0.6, till - 3.2}) {
+        to_.block({x, first, Hut::kHigh - 6.4}, {x + 2.6, last, Hut::kHigh - 2.8}, 0.8, beam);
+        to_.block({x - 0.5, first, Hut::kHigh - 3.0}, {x + 3.1, last, Hut::kHigh + 0.8}, 0.9, board);
+    }
+    if (front_) return;
+    to_.block({from, first, Hut::kHigh - 6.4}, {till, first + 2.6, Hut::kHigh - 2.8}, 0.8, beam);
+    to_.block({from - 0.4, first - 0.4, Hut::kHigh - 3.0}, {till + 0.4, first + 3.1, Hut::kHigh + 0.8}, 0.9, board);
 }
 
 // Three blocks on top of each other: one with a light field, one with a mouth, and one with the eyes. The one in the west leans a little.
@@ -171,9 +203,12 @@ void HutMaker::add_binding() {
         const Dot outer[] = {way[edge], way[edge + 1]}, inside[] = {within(edge), within(edge + 1)};
         const auto on = [](const Dot (&line)[2], double part) { return Dot{line[0].x + (line[1].x - line[0].x) * part, line[0].y + (line[1].y - line[0].y) * part}; };
         const int pieces = to_.is_fine() ? std::max(static_cast<int>(std::hypot(outer[1].x - outer[0].x, outer[1].y - outer[0].y) / 6), 2) : 2;
-        to_.surface(pieces, to_.is_fine() ? 4 : 2, band, [&](double across, double below) {
+        const bool straight = AllAround::is_on() && outer[0].y == end_ && outer[1].y == end_;
+        to_.surface(pieces, to_.is_fine() && !straight ? 4 : 2, band, [&](double across, double below) {
             const Dot far = on(outer, across), near = on(inside, across);
             const double x = near.x + (far.x - near.x) * below, y = near.y + (far.y - near.y) * below;
+            // The outside of the binding folds down to the top of the beam below the front edge.
+            if (AllAround::is_on() && below == 1 && far.y == end_) return Vector{x, end_ - 0.8, Hut::kHigh + 0.8};
             return Vector{x, y, top(x, y) + 0.9 - 2.6 * below * below * below};
         });
         std::vector<Modeller::Knot> knots;

@@ -182,7 +182,7 @@ bool Effects::watch_rolling_rock(Sight& sight) {
     return true;
 }
 
-void Effects::leave_rolling_rock(Sight& sight) {
+void Effects::leave_rolling_rock(const Trace& sight) {
     Particle middle;
     middle.depth = sight.depth;
     middle.x = static_cast<float>(sight.x) + 4;
@@ -306,18 +306,22 @@ bool Effects::watch_last_crystals(Sight& sight) {
     constexpr Colour kBlue{0.56f, 0.70f, 1.25f};
     constexpr Colour kPieces[3] = {{0.52f, 0.62f, 1.10f}, {0.70f, 0.80f, 1.15f}, {0.40f, 0.44f, 0.95f}};
     if (read(sight, known_.crystals_begin) < 0.5) return true;  // until then the game shows none
+    sight.depth.level = sight.depth.low ? kLevelLower : kLevelUpper;  // each of them hovers over the floor of its own place
+    sight.row = sight.foot;
+    sight.aside = 0;
     const Value *const across = sight.instance->find(known_.crystal_x), *const down = sight.instance->find(known_.crystal_y);
     const Value *const high = sight.instance->find(known_.crystal_z), *const there = sight.instance->find(known_.crystal_visible);
     const int count = std::min({read_length(across), read_length(down), read_length(high), read_length(there), 3});
     for (int i = 0; i < count; i++) {
-        const double x = read_number(read_item(across, i), 0), y = read_number(read_item(down, i), 0), up = read_number(read_item(high, i), 0) + 7;
+        const double x = read_number(read_item(across, i), 0), y = read_number(read_item(down, i), 0), up = read_number(read_item(high, i), 0) + 8;
+        sight.z = rooms_.height_at(x, y, sight.depth.low);
         Particle middle = over(sight, x, y, up);
-        middle.depth.row = 2;
+        middle.depth.row = 1;
         float& was = sight.held[i];
         const bool is_there = read_number(read_item(there, i), 0) > 0.5;
         if (is_there) {
+            polished_.push_back({middle, x, y - up, 11, 4.6f, 16, 0.6f});
             Particle halo = middle;  // around it, not over it
-            halo.depth.level = halo.depth.low ? kLevelLower : kLevelUpper;
             halo.depth.row = -2;
             show_light(halo, 15, kBlue, 0.12f);
             show_pool(at(sight, x, y), 20, kBlue, 0.08f);

@@ -5,8 +5,10 @@
 #include <utility>
 
 #include "draw/tiles.h"
+#include "view/all_around.h"
 #include "view/ground_reader.h"
 #include "view/growth.h"
+#include "view/lava_banks.h"
 #include "view/pieces.h"
 #include "view/tracks.h"
 #include "view/wall_cracks.h"
@@ -98,6 +100,7 @@ RoomCells Reader::read() {
     read_matters();
     read_walls();
     find_liquids();
+    cells_.outlets = open_outlets(tiles_, cells_.props);
     return std::move(cells_);
 }
 
@@ -473,6 +476,7 @@ void Reader::find_liquids() {
             lava = {std::min(lava.left, x), lava.top, std::max(lava.right, x + kTile), y + kTile};
         }
     }
+    cells_.grid.pits = find_lava_pits(tiles_, cells_.grid);
     // It goes on below the broken edge of the floor around it (RoomModels::is_over_lava).
     if (lava.right > lava.left) lava = {lava.left - kTile, lava.top - kTile, lava.right + kTile, lava.bottom + kTile};
 }
@@ -520,30 +524,44 @@ void Reader::read_matters() {
 }
 
 // What the pictures show of the walls themselves, and which kind of dungeon has the most of them. What hangs there as a body of its own is
-// no part of the picture any more, and neither is the front of a cell that ends on it.
+// no part of the picture any more, and neither is the front of a cell that ends on it. The game draws a curtain of roots over its wall, so there no stone finds its colour.
 void Reader::read_walls() {
     CellGrid& grid = cells_.grid;
-    int found[kWallKinds] = {};
+    int found[kAllWalls] = {};
+    const auto is_behind_roots = [&](int across, int down) {
+        const double x = tiles_.x + (across + 0.5) * kTile, y = tiles_.y + (down + 0.5) * kTile;
+        return std::any_of(tiles_.roots.begin(), tiles_.roots.end(), [&](const Rectangle& roots) {
+            return x > static_cast<double>(roots.left) && x < static_cast<double>(roots.right) && y > static_cast<double>(roots.top) && y < static_cast<double>(roots.bottom);
+        });
+    };
     for (const bool upper : {false, true}) {
         const Map walls = upper ? Map::kWalls : Map::kWallsLower, over = upper ? Map::kDecor : Map::kDecorLower;
         std::vector<uint8_t>& marks = grid.walls[upper];
         marks.assign(grid.cells.size(), WallMark::kNone);
+        if (AllAround::is_on()) grid.hung[upper].assign(grid.cells.size(), 0);
         for (int row = 0; row < grid.height; row++) {
             for (int column = 0; column < grid.width; column++) {
                 const int across = std::clamp(column - kRim, 0, tiles_.columns - 1), down = std::clamp(row - kRim, 0, tiles_.rows - 1);
                 const PropCell& there = prop(kKinds[over].plane, across, down);
-                const bool hung = there.hung == over + 1 || there.prop.shape == Prop::kBars;
                 const uint32_t tile = Sheet::cooled(tiles_.at(walls, across, down));  // the light of lava is no part of the wall
                 const uint8_t mark = Sheet::wall_mark(tile, !upper);
+                const int kind = tiles_.is_arcade ? Sheet::kNoKind : Sheet::wall_kind(tile);
+                // Furniture stands before the wall of a house as a body, with what is on it, and the wall goes on behind them.
+                const bool is_before = is_house_kind(kind) && ((there.prop.shape == Prop::kStand && there.prop.piece) || there.shows_upon(over));
+                // So does a counter that ends there, but the map has that instead of the foot of the wall.
+                const bool ends_there = there.prop.shape == Prop::kTop && !tiles_.is_arcade && down > 0 && is_house_kind(Sheet::wall_kind(tiles_.at(walls, across, down - 1)));
+                const bool hung = there.hung == over + 1 || there.prop.shape == Prop::kBars || is_before || ends_there;
                 uint8_t& own = marks[grid.at(column, row)];
                 const uint32_t on_it = tiles_.at(over, across, down);
-                if ((on_it && !hung && !is_crack(on_it)) || (tile && mark == WallMark::kNone)) {
+                if ((on_it && !hung && !is_crack(on_it)) || (tile && mark == WallMark::kNone && !ends_there)) {
                     own = WallMark::kElse;
                     continue;
                 }
+                // An eye that goes around the player sees from the side what hangs there. The wall is built behind it all the same, but no rock of it has its point there (WallCourses::has_hung).
                 own = hung ? std::max<uint8_t>(mark, WallMark::kWall) : mark;
+                if (AllAround::is_on()) grid.hung[upper][grid.at(column, row)] = hung;
+                if (own > WallMark::kWall && is_behind_roots(column - kRim, row - kRim)) own = WallMark::kWall;
                 if (mark == WallMark::kNone) continue;
-                const int kind = Sheet::wall_kind(tile);
                 if (kind != Sheet::kNoKind) found[kind]++;
                 else if (!grid.beam) grid.beam = Sheet::beam_of(tile);
             }
@@ -581,7 +599,7 @@ uint64_t mark_of(const RoomTiles& tiles) {
     // Their order is that in which the game has woken their rooms, so it does not count.
     for (const Door& door : tiles.doors) {
         uint64_t own = join(join(1, static_cast<int64_t>(door.x)), static_cast<int64_t>(door.y));
-        own = join(join(own, door.across * 4 + door.down), door.lower * 2 + door.secret);
+        own = join(join(own, door.across * 4 + door.down), door.veiled * 4 + door.lower * 2 + door.secret);
         mark += own * kFactor;
     }
     return mark;

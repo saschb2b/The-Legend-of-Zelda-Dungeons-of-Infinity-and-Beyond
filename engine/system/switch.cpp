@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <string_view>
 
@@ -31,6 +32,16 @@ namespace beyond {
 std::string switch_program() {
     const std::string path = __system_argc > 0 && __system_argv[0] ? __system_argv[0] : "";
     return path.find('/') != path.npos ? path : "sdmc:/switch/Dungeons-of-Infinity-and-Beyond-Switch.nro";
+}
+
+std::string switch_language() {
+    if (R_FAILED(setInitialize())) return {};
+    u64 code = 0;  // up to 8 letters
+    const bool is_known = R_SUCCEEDED(setGetSystemLanguage(&code));
+    setExit();
+    char text[sizeof code + 1] = {};
+    if (is_known) std::memcpy(text, &code, sizeof code);
+    return text;
 }
 
 int switch_memory() { return static_cast<int>((fake_heap_end - fake_heap_start) >> 20); }

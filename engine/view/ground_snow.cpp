@@ -108,11 +108,15 @@ void GroundSnow::find_row(int y, int begin, int end) {
     }
 }
 
+float GroundSnow::level_at(const GroundPlace& here, float found) {
+    const float kerb = 0.42f * soft_step(-6, -1, here.paved) * (1 - soft_step(2, 10, here.paved));  // Along the edges of a street nobody walks.
+    const float wall = 0.55f * (1 - soft_step(3, 13, here.near)) * soft_step(-0.45f, -0.15f, found);  // and against walls the wind blows it
+    return found + 0.30f * here.blotch + 0.20f * here.warp + 0.10f * here.wide - 0.20f * here.walked + kerb + wall;
+}
+
 void GroundSnow::lay(const GroundPlace& here, GroundTexel& texel) const {
     constexpr Paint kFresh = kSnowColour, kTrodden = kTroddenSnowColour;
-    const float kerb = 0.42f * soft_step(-6, -1, here.paved) * (1 - soft_step(2, 10, here.paved));  // Along the edges of a street nobody walks.
-    const float wall = 0.55f * (1 - soft_step(3, 13, here.near)) * soft_step(-0.45f, -0.15f, levels_[static_cast<size_t>(here.x)]);  // and against walls the wind blows it
-    const float level = levels_[static_cast<size_t>(here.x)] + 0.30f * here.blotch + 0.20f * here.warp + 0.10f * here.wide - 0.20f * here.walked + kerb + wall;
+    const float level = level_at(here, levels_[static_cast<size_t>(here.x)]);
     // Only stones look out of it, and no crumbs of earth.
     const float over = level - std::clamp(texel.high, kLowest, 0.04f + 2 * soft_step(-1, 1, here.paved));
     // What has melted at its edge makes the ground there dark and wet.

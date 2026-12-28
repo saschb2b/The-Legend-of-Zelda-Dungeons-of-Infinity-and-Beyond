@@ -11,7 +11,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "app/hdr_picture.h"
 #include "core/png.h"
@@ -43,9 +46,10 @@ public:
     void clear();  // makes all of it black, where nobody else draws anything
     uint32_t framebuffer() const { return bound_; }
     // Whether colours that go on above 1 are brighter than white there, because the display has HDR.
-    bool is_bright() const { return hdr_.is_on(); }
+    bool is_bright() const { return hdr_.is_bright(); }
     // For tests: draws as for such a display, whatever is there.
     void pretend(const HdrDisplay& display) { hdr_.pretend(display); }
+    void take_way(std::unique_ptr<HdrWay> way, std::function<HdrDisplay()> look) { hdr_.take_way(std::move(way), std::move(look)); }
     // What was drawn into the whole window since begin().
     Pixels read();
     WidePixels read_light() { return hdr_.read_light(); }  // and what a display with HDR gets of it
@@ -53,6 +57,8 @@ public:
     void show();
     // Shows the last picture once more, if it was kept. False if not.
     bool show_again();
+    // An app on a phone is about to leave the display.
+    void rest() { hdr_.rest(); }
     // Waits until the graphics chip has drawn everything that it was told to.
     void wait();
     void start_chip();  // It begins at once with that, and not only when the picture is shown.

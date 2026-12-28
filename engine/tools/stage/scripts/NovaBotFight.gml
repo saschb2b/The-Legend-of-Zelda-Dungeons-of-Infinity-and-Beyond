@@ -19,6 +19,7 @@ function NovaBot_IsFoe(foe) {
             case oEnemy_Chicken: case oEnemy_Wallmaster: case oEnemy_Kyameron_Emitter: case oBoss_Lanmola_Body: case oBoss_Moldorm_BodyL: case oBoss_Moldorm_BodyS: return false;
             case oEnemy_BuzzBlob: if (!SwordLevel(Swords.Dragon)) return false; break;
         }
+        if (State == EnemyState.Frozen) return true;  // also whoever was dying when the watch stopped: the doors wait until the ice is broken
         return Energy > EnemyEnergyConsideredDead && State != EnemyState.OnFire && State != EnemyState.Killed && State != EnemyState.Transformed;
     }
     return false;
@@ -470,9 +471,18 @@ function NovaBot_IsVain(foe, way) {
     }
     return false;
 }
+// Whether the blade touches a box in that step of a stroke. The box is given from his feet
+function NovaBot_BladeTouches(way, k, left, top, right, bottom) {
+    var blade = global.NovaBotSword[way][k];
+    for (var i = 0; i < array_length(blade); i++) {
+        var row = blade[i];
+        if (row[2] <= right && row[3] >= left && row[0] <= bottom && row[1] >= top) return true;
+    }
+    return false;
+}
 // Whom the sword would hit if he struck this way now, or noone. "early" steps are still needed to turn
 function NovaBot_StrikeHits(way, early) {
-    var found = noone, boxes = global.NovaBotSword[way], px = oLink.x, py = oLink.y, level = oLink.FloorLevel;
+    var found = noone, px = oLink.x, py = oLink.y, level = oLink.FloorLevel;
     with (oEnemy) {
         if ((FloorLevel != level && FloorLevel != UPPERLOWER) || abs(x - px) > 70 || abs(y - py) > 80 || !NovaBot_IsFoe(id) || !NovaBot_CanHit(id, way)) continue;
         if (NovaBot_IsVain(id, way)) continue;
@@ -480,14 +490,9 @@ function NovaBot_StrikeHits(way, early) {
             var moved = NovaBot_FoeMoves(id, k + 2 + early), ex = moved[0], ey = moved[1];
             var ahead = way == UP ? y + ey <= py : (way == DOWN ? y + ey >= py : (way == LEFT ? x + ex <= px : x + ex >= px));
             if (!ahead) continue;
-            var left = bbox_left + ex + 1 - px, right = bbox_right + ex - 1 - px, top = bbox_top + ey + 1 - py, bottom = bbox_bottom + ey - 1 - py, blade = boxes[k];
-            for (var i = 0; i < array_length(blade); i++) {
-                var row = blade[i];
-                if (row[2] <= right && row[3] >= left && row[0] <= bottom && row[1] >= top) {
-                    found = id;
-                    global.NovaBot.strikesat = k + 2 + early;
-                    break;
-                }
+            if (NovaBot_BladeTouches(way, k, bbox_left + ex + 1 - px, bbox_top + ey + 1 - py, bbox_right + ex - 1 - px, bbox_bottom + ey - 1 - py)) {
+                found = id;
+                global.NovaBot.strikesat = k + 2 + early;
             }
         }
         if (found != noone) break;
@@ -496,12 +501,12 @@ function NovaBot_StrikeHits(way, early) {
 }
 // Whether a stroke this way would touch the head of the worm
 function NovaBot_TouchesHead(way) {
-    var boxes = global.NovaBotSword[way], px = oLink.x, py = oLink.y, head = instance_find(oBoss_Moldorm, 0);
+    var px = oLink.x, py = oLink.y, head = instance_find(oBoss_Moldorm, 0);
     if (head == noone) return false;
     var ways = NovaBot_MoldormWay(head);
     for (var k = 0; k < 8; k++) {
-        var ex = ways[0][k + 2] - head.x, ey = ways[1][k + 2] - head.y, left = head.bbox_left + ex - 3 - px, right = head.bbox_right + ex + 3 - px, top = head.bbox_top + ey - 3 - py, bottom = head.bbox_bottom + ey + 3 - py, blade = boxes[k];
-        for (var i = 0; i < array_length(blade); i++) if (blade[i][2] <= right && blade[i][3] >= left && blade[i][0] <= bottom && blade[i][1] >= top) return true;
+        var ex = ways[0][k + 2] - head.x - px, ey = ways[1][k + 2] - head.y - py;
+        if (NovaBot_BladeTouches(way, k, head.bbox_left + ex - 3, head.bbox_top + ey - 3, head.bbox_right + ex + 3, head.bbox_bottom + ey + 3)) return true;
     }
     return false;
 }
@@ -517,8 +522,8 @@ function NovaBot_Edge(px, py, map) {
     return value;
 }
 // Whether a shot would find him before the sword is back: a cannon shoots along one of four ways whenever he strikes, and a medusa when her time has come
-function NovaBot_IsShot() {
-    var px = oLink.x, py = oLink.y - 6, soon = global.Inventory.ItemData[ItemClass.Shield].Index >= 0 ? 18 : 25, shot = false;
+function NovaBot_IsShot(x_feet = oLink.x, y_feet = oLink.y) {
+    var px = x_feet, py = y_feet - 6, soon = global.Inventory.ItemData[ItemClass.Shield].Index >= 0 ? 18 : 25, shot = false;
     with (oEnemy_Cannon) if (NovaBot_IsHere(id) && ShootReady && State != EnemyState.Stone && State != EnemyState.Frozen) {
         var dx = abs(px - x), dy = abs(py - y);
         if (min(dx, dy) < 14 && (max(dx, dy) - 20) / 2 < soon) shot = true;
@@ -546,6 +551,7 @@ function NovaBot_Shields(bot) {
 }
 // Strikes if that hits somebody, or turns to him first. Not when something else would hurt him before the sword is back
 function NovaBot_Strikes(bot) {
+    bot.why = "cannot strike";
     if (oLink.ItemHolding != noone || global.Inventory.ItemData[ItemClass.Sword].Index < 0 || oLink.InDoorPassage != 0) return false;
     var way = oLink.Facing, foe = NovaBot_StrikeHits(way, 0);
     if (foe == noone) for (var i = 1; i <= 4; i++) if (i != way) {
@@ -553,11 +559,15 @@ function NovaBot_Strikes(bot) {
         if (foe != noone) { way = i; break; }
     }
     if (foe != noone && foe.object_index == oBoss_Moldorm_Tail && NovaBot_TouchesHead(way)) return false;
+    bot.why = foe == noone ? "reaches nobody" : "the floor carries him away";
     if (foe == noone || NovaBot_Drifts(oLink.x, oLink.y, oLink.FloorLevel == UPPER ? global.TMID_Floor_Upper : global.TMID_Floor_Lower)) return false;
-    if (NovaBot_IsShot()) return false;
+    bot.why = "a shot comes";
+    if (NovaBot_IsShot() && !NovaBot_IsStuckWith(foe)) return false;  // his place may lie before a cannon for ever: then he takes the shot
     var list = NovaBot_Dangers(bot), others = [], own = [];
     for (var i = 0; i < array_length(list); i++) array_push(list[i].owner == foe ? own : others, list[i]);
-    if (NovaBot_HitIn(bot, others, 0, 0, 0, 0) < (foe.object_index == oBoss_Armos ? 23 : 15) || NovaBot_HitIn(bot, own, 0, 0, 0, 0) <= bot.strikesat) return false;
+    var theirs = NovaBot_HitIn(bot, others, 0, 0, 0, 0), his = NovaBot_HitIn(bot, own, 0, 0, 0, 0);
+    bot.why = $"hurt in {theirs}, by this one in {his}, strikes in {bot.strikesat}";
+    if (theirs < (foe.object_index == oBoss_Armos ? 23 : 15) || his <= bot.strikesat) return false;
     if (way != oLink.Facing) NovaBot_Press(global.NovaBotKeys[way]);
     else if (bot.frame - bot.struck > 1) {  // the button has to be up once in between
         NovaBot_Press("B");
@@ -829,8 +839,26 @@ function NovaBot_IsNearDanger(bot) {
 }
 // Off the spikes again, when somebody has thrown him onto them: to the nearest place without any
 function NovaBot_GetsOff(bot) {
-    var level = oLink.FloorLevel, map = level == UPPER ? global.TMID_Floor_Upper : global.TMID_Floor_Lower, px = oLink.x, py = oLink.y, list = NovaBot_SpotsList(bot), here = global.Level.Rooms[max(global.CurrentRoomIndex, 0)], open = NovaBot_IsOpen();
-    if (global.Level.Index == DungeonLevel.Start || bot.frame < bot.over_spikes || !OnSpikeTile(map, px, py)) return false;
+    var level = oLink.FloorLevel, map = level == UPPER ? global.TMID_Floor_Upper : global.TMID_Floor_Lower, px = oLink.x, py = oLink.y;
+    if (global.Level.Index == DungeonLevel.Start || bot.frame < bot.over_spikes || !OnSpikeTile(map, px, py)) {
+        bot.off = undefined;
+        bot.offs = 0;
+        return false;
+    }
+    // He keeps to the place that he has chosen: from the next pixel another one may be nearer, and from there the first one again. If he is not there after a second it is another one's turn
+    var is_late = bot.off != undefined && bot.frame > bot.off[2];
+    if (bot.off == undefined || is_late || (abs(bot.off[0] - px) <= 1 && abs(bot.off[1] - py) <= 1)) {
+        bot.offs = is_late ? bot.offs + 1 : 0;
+        bot.off = NovaBot_WayOff(bot, map, level, bot.offs);
+        if (bot.off == undefined) return false;
+    }
+    if (abs(bot.off[0] - px) > 1) NovaBot_Press(bot.off[0] < px ? "left" : "right");
+    if (abs(bot.off[1] - py) > 1) NovaBot_Press(bot.off[1] < py ? "up" : "down");
+    return true;
+}
+// The nearest one after so many others: [x, y, until when he tries it]
+function NovaBot_WayOff(bot, map, level, others) {
+    var px = oLink.x, py = oLink.y, list = NovaBot_SpotsList(bot), here = global.Level.Rooms[max(global.CurrentRoomIndex, 0)], open = NovaBot_IsOpen();
     for (var far = 4; far <= 120; far += 4) for (var i = 0; i < 16; i++) {
         var tx = px + lengthdir_x(far, i * 22.5), ty = py + lengthdir_y(far, i * 22.5), free = false;
         with (oLink) free = NovaBot_IsFreePlace(tx, ty, level, list);
@@ -839,12 +867,9 @@ function NovaBot_GetsOff(bot) {
             var gx = px + lengthdir_x(gone, i * 22.5), gy = py + lengthdir_y(gone, i * 22.5);
             free = !NovaBot_IsHole(tilemap_get_at_pixel(map, gx, gy)) && !place_meeting(gx, gy, oWall);
         }
-        if (!free) continue;
-        if (abs(tx - px) > 1) NovaBot_Press(tx < px ? "left" : "right");
-        if (abs(ty - py) > 1) NovaBot_Press(ty < py ? "up" : "down");
-        return true;
+        if (free && others-- <= 0) return [tx, ty, bot.frame + 60];
     }
-    return false;
+    return undefined;
 }
 // He runs while A is held. The press of it also lifts and reads what is before him
 function NovaBot_MayRun(bot) {
@@ -885,6 +910,43 @@ function NovaBot_IsNoticed(zol, px, py) {
     return free;
 }
 
+// Whether he gets nowhere with somebody: then the places from where he strikes others are none here
+function NovaBot_IsStuckWith(foe) {
+    var bot = global.NovaBot;
+    return variable_struct_exists(bot.bold, string(real(foe.id))) || (bot.target == foe.id && bot.age - max(bot.since, bot.better) > 300);
+}
+// The nearest of all places from which the sword reaches him as he stands now, looked for once in a second, or undefined. Somebody may stand in a corner where
+// the four places of NovaBot_Posture lie in walls or at an edge, and from two pixels beside them the blade goes past him
+function NovaBot_AnyPlace(foe) {
+    var bot = global.NovaBot;
+    if (bot.anyfoe == foe.id && bot.frame < bot.anyuntil) return bot.anyplace;
+    bot.anyfoe = foe.id;
+    bot.anyuntil = bot.frame + 60;
+    bot.anyplace = undefined;
+    var level = oLink.FloorLevel, list = NovaBot_SpotsList(bot), least = 100000;
+    var left = foe.bbox_left + 2, top = foe.bbox_top + 2, right = foe.bbox_right - 2, bottom = foe.bbox_bottom - 2;
+    var mx = round((left + right) / 2), my = round((top + bottom) / 2);
+    var ball = foe.object_index == oEnemy_Soldier_Mace ? foe.WeaponInst : noone, box = oLink.HitBox;
+    for (var way = UP; way <= RIGHT; way++) {
+        if (NovaBot_IsVain(foe.id, way)) continue;
+        for (var py = my - 24; py <= my + 48; py += 2) for (var px = mx - 40; px <= mx + 40; px += 2) {
+            var away = abs(px - oLink.x) + abs(py - oLink.y) + (way == DOWN ? 24 : 0), touches = false;
+            if (away >= least || (way == UP ? py < foe.y : (way == DOWN ? py > foe.y : (way == LEFT ? px < foe.x : px > foe.x)))) continue;
+            for (var k = 0; k < 8 && !touches; k++) touches = NovaBot_BladeTouches(way, k, left - px, top - py, right - px, bottom - py);
+            if (!touches || !NovaBot_IsWithin(px, py, level)) continue;
+            if (ball != noone) {  // outside of the circle that his ball makes close to him
+                var bx = clamp(ball.StartX, box.bbox_left - box.x + px, box.bbox_right + 1 - box.x + px);
+                var by = clamp(ball.StartY, box.bbox_top - box.y + py, box.bbox_bottom + 1 - box.y + py);
+                if (point_distance(ball.StartX, ball.StartY, bx, by) < 26) continue;
+            }
+            if (NovaBot_IsShot(px, py)) away += 100;  // rather not before a cannon
+            if (away >= least) continue;
+            with (oLink) if (NovaBot_CanStand(px, py, level, list)) { least = away; bot.anyplace = [px, py, way, 0]; }
+        }
+    }
+    return bot.anyplace;
+}
+
 // The place from which the sword reaches him best: from below, from the sides, and last from above, where it is short
 function NovaBot_Posture(foe) {
     if (foe.object_index == oBoss_Moldorm_Tail) return NovaBot_PostureTail(foe);
@@ -910,6 +972,8 @@ function NovaBot_Posture(foe) {
             return [oLink.x, oLink.y, oLink.Facing, 0];
         }
     }
+    var any = NovaBot_IsStuckWith(foe) ? NovaBot_AnyPlace(foe) : undefined;
+    if (any != undefined) return any;
     var lead = min(16, point_distance(foe.x, foe.y, oLink.x, oLink.y) / 4), moved = NovaBot_FoeMoves(foe, lead), ex = moved[0], ey = foe.z > 0 ? 0 : moved[1];
     var mx = (foe.bbox_left + foe.bbox_right + 1) / 2 + ex, my = (foe.bbox_top + foe.bbox_bottom + 1) / 2 + ey, px = oLink.x, py = oLink.y, best = undefined, least = 100000;
     var places = [[mx + 5, foe.bbox_bottom + 31 + ey, UP, 0], [mx - 5, foe.bbox_top - 14 + ey, DOWN, foe.object_index == oEnemy_Soldier_Mace ? 200 : 24], [foe.bbox_right + 24 + ex, my + 4, LEFT, 0], [foe.bbox_left - 24 + ex, my + 4, RIGHT, 0]];

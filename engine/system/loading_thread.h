@@ -1,4 +1,4 @@
-// Windows and the Switch wait for the network while they load. So there it happens in a thread of its own, and this lies between it and the
+// Windows, the Switch and iOS wait for the network while they load. So there it happens in a thread of its own, and this lies between it and the
 // game. How the thread does it is in a file of each system: it brings load().
 #pragma once
 
@@ -23,12 +23,12 @@ struct Download::Connection::System {
     Request request;  // It does not change any more.
 
     // For the thread. What the server has said before the first byte.
-    void say(const Answer& answer);
+    void say(const Answer& said);
     // The next bytes. If too many of them wait to be taken, it waits, too. False if nobody is interested any more.
     bool put(const uint8_t* bytes, size_t count);
     bool is_wanted();
     // Nothing comes after this.
-    void end(Problem problem);
+    void end(Problem reason);
 
     // For the game.
     size_t take(uint8_t* to, size_t most, Connection& connection);

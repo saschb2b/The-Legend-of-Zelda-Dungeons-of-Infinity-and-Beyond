@@ -17,6 +17,13 @@ constexpr float kSlowest = 0.7f;  // a thing that falls slower does not bounce a
 Colour mixed(const Colour& a, const Colour& b, float part) { return a * (1 - part) + b * part; }
 }  // namespace
 
+float Particle::over() const { return std::cos(flips * now() + static_cast<float>(seed)); }
+
+uint8_t Particle::turned(float turn) {
+    constexpr float kOne = 0.012f;  // as in the shader
+    return static_cast<uint8_t>(std::lround(static_cast<float>(kUpright) + std::clamp(turn / kOne, -31.0f, 31.0f)));
+}
+
 float Particle::there() const {
     const float now = this->now(), left = static_cast<float>(life) - now;
     if (now <= 0) return 0;
@@ -40,6 +47,16 @@ Particle Particle::before(float steps) const {
     return past;
 }
 
+void Particle::land_at(float to_x, float to_y, float to_z, int steps, float pull) {
+    constexpr float kUnder = 0.01f;  // a little below the floor, or it would only touch it one step later
+    const float count = static_cast<float>(steps);
+    across = (to_x - x) / count;
+    down = (to_y - y) / count;
+    up = (to_z - kUnder - z) / count + pull * (count + 1) / 2;
+    weight = pull;
+    drag = bounce = 0;
+}
+
 void Particles::fade(int steps) {
     for (Particle& particle : all_) particle.life = std::min(particle.life, std::max(particle.age, 0) + steps);
 }
@@ -48,11 +65,28 @@ void Particles::add(const Particle& particle, float matters) {
     if (matters >= kTells || static_cast<float>(all_.size()) < static_cast<float>(most_) * matters) all_.push_back(particle);
 }
 
+void Particles::let_stay(size_t first, int count, uint8_t number) {
+    constexpr float kLeast = 0.9f, kMost = 3.3f;
+    for (size_t i = first; i < all_.size() && count > 0; i++) {
+        if (all_[i].size < kLeast || all_[i].size > kMost || all_[i].bounce < 0) continue;
+        all_[i].stays = number;
+        count--;
+    }
+}
+
 void Particles::step(const Ground& ground, const Air& air, bool game_waits) {
+    constexpr int kStill = 5, kGoes = 9;  // steps, until what somebody else goes on with is there and this one is gone
     const auto is_over = [&](Particle& particle) {
         particle.goes = !(game_waits && particle.waits);
         particle.came_x = particle.came_y = particle.came_z = 0;
-        return particle.goes && !move(particle, ground, air);
+        if (!particle.goes) return false;
+        const bool is_gone = !move(particle, ground, air);
+        if (is_gone || !particle.rests || particle.stays == 0) return is_gone;
+        landed_.push_back(particle);
+        particle.stays = 0;
+        particle.life = particle.age + kStill + kGoes;
+        particle.fades = static_cast<float>(kGoes) / static_cast<float>(particle.life);
+        return false;
     };
     all_.erase(std::remove_if(all_.begin(), all_.end(), is_over), all_.end());
 }

@@ -97,22 +97,8 @@ void add_barrels(Modeller& to) {
 
 void add_prison_bench(Modeller& to) { add_bench(to, {{7, 4, Matter::kWood}, {13, 4, Matter::kWood}, {3, 4, Matter::kWood, 0.96}, {3, 24, Matter::kWood}}); }
 
-// A plain plate of iron in a rim, on four feet
 void add_iron_table(Modeller& to) {
-    const Paint plate{3, 2, Matter::kIron}, rim{2, 1, Matter::kSteel, 0.72}, corner{1, 1, Matter::kSteel, 0.72}, foot{3, 30, Matter::kIron}, dark{0, 0, Matter::kIron};
-    for (const double x : {4.8, 27.2}) {
-        for (const double y : {9.4, 28.8}) {
-            to.tapered({x - 2.8, y - 2, x + 2.8, y + 2.2, 0}, {x - 2.2, y - 1.6, x + 2.2, y + 1.6, 1.8}, 0.4, foot);
-            to.block({x - 1.3, y - 1.3, 1.6}, {x + 1.3, y + 1.3, 7}, 0.4, dark);
-        }
-    }
-    to.block({1, 6, 5.8}, {31, 31.2, 8}, 0.5, dark);
-    to.block({0.3, 5.4, 7}, {31.7, 32, 9.4}, 0.6, plate);
-    to.block({0.5, 5.6, 9}, {31.5, 31.7, 10}, 0.5, plate);
-    to.cord(rounded(1.2, 6.3, 30.8, 31, 0.7), 9.9, 0.62, rim);
-    for (const double x : {1.9, 30.1}) {
-        for (const double y : {7.0, 30.4}) to.block({x - 1.3, y - 1.3, 9.6}, {x + 1.3, y + 1.3, 10.6}, 0.4, corner);
-    }
+    add_iron_plate(to, 6.4, 32, {{3, 2, Matter::kIron}, {2, 1, Matter::kSteel, 0.72}, {1, 1, Matter::kSteel, 0.72}, {3, 30, Matter::kIron}});
 }
 
 // Windows below the edge of the wall. What is behind them is dark.

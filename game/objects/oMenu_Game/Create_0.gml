@@ -1,4 +1,4 @@
-Time_PauseStart();
+if(!NovaParty_PlaysOn()) Time_PauseStart();
 
 NovaPause_Init();
 
@@ -21,4 +21,4 @@ if(audio_is_playing(oLink.LowHealthSound)) audio_pause_sound(oLink.LowHealthSoun
 
 audio_play_sound(Sound_Pickup, 1, false);
 
-Music_Fade(0.25, 6);
+if(!NovaParty_PlaysOn()) Music_Fade(0.25, 6);

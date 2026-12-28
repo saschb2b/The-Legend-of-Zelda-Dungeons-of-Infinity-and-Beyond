@@ -1,0 +1,918 @@
+# The options. A row has a name (as short as it can be), below the list stands what it does.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
+msgctxt "options.language"
+msgid "Language"
+
+#. The row where one chooses the language
+msgctxt "options.language.help"
+msgid "The language of all that you read. It changes at once."
+
+#. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
+msgctxt "options.hd2d_quality.1"
+msgid "Automatic"
+
+#. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
+msgctxt "options.hd2d_quality.2"
+msgid "Low"
+
+#. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
+msgctxt "options.hd2d_quality.3"
+msgid "Medium"
+
+#. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
+msgctxt "options.hd2d_quality.4"
+msgid "High"
+
+#. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
+msgctxt "options.hd2d_quality.5"
+msgid "Best"
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.flat_runs"
+msgid "The flat view runs smoothly here."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.flat_struggles"
+msgid "The flat view is the fastest one, but it is not quite smooth here."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.runs"
+msgid "{quality} runs smoothly here."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.better_runs_too"
+msgid "{quality} runs smoothly here. {better} would, too."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.something_else"
+msgid "{quality} is not too much for this device. Something else kept it busy."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.flat_is_faster"
+msgid "The flat view would be faster here."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.would_run"
+msgid "{quality} would be smooth here."
+
+#. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
+msgctxt "options.benchmark.verdict.is_faster"
+msgid "{quality} would be faster here."
+
+#. Below the page "About", after the data about the device and the log have been copied
+msgctxt "options.device.notice.copied"
+msgid "Copied, for a message to us."
+
+#. Below the page "About", after the data about the device and the log have been copied
+msgctxt "options.device.notice.failed"
+msgid "Nothing could be copied."
+
+#. Below the page "About", after the data about the device and the log have been copied
+msgctxt "options.device.notice.with_log"
+msgid "Copied, with the log of the last start."
+
+#. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
+msgctxt "options.device.restored"
+msgid "Every action uses its default again."
+
+#. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
+msgctxt "options.device.custom"
+msgid "Custom"
+
+#. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
+msgctxt "options.device.default"
+msgid "Default"
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark"
+msgid "Benchmark"
+
+#. Below a large number. Pictures are frames
+msgctxt "options.benchmark.pictures_a_second"
+msgid "pictures a second"
+
+#. Beside a number of milliseconds: so long the device takes to draw one picture. It may have two lines
+msgctxt "options.benchmark.to_draw"
+msgid "to draw one"
+
+#. Head of a column of the table with all places: how many pictures there a second
+msgctxt "options.benchmark.a_second"
+msgid "a second"
+
+#. Head of a column of that table: the longest time that a picture took there
+msgctxt "options.benchmark.longest"
+msgid "longest"
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.intro"
+msgid "A journey of about a minute through the game."
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.ready_first"
+msgid "Everything it needs is made ready first."
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.stop"
+msgid "Stop"
+
+#. Places on the way, beside those that the game has names for
+msgctxt "options.benchmark.places.valley"
+msgid "The valley"
+
+#. Places on the way, beside those that the game has names for
+msgctxt "options.benchmark.places.arcade"
+msgid "Arcade"
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.help"
+msgid "A journey of about a minute through the game that shows how fast it runs on this device."
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.again"
+msgid "Again"
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.use_flat"
+msgid "Use the flat view"
+
+#. A button. {quality} is a choice of the row "HD-2D quality"
+msgctxt "options.benchmark.use"
+msgid "Use {quality}"
+
+#. Beside a number: so many pictures a second there were in the slowest hundredth of the time. It may have two lines
+msgctxt "options.benchmark.slowest"
+msgid "in the slowest hundredth"
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.flat_is_set"
+msgid "The flat view is set."
+
+#. After that button. {quality} is a choice of the row "HD-2D quality"
+msgctxt "options.benchmark.is_set"
+msgid "{quality} is set."
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.drawn_flat"
+msgid "It shows the *flat view*."
+
+#. The page before the journey begins. {quality} is a choice of the row "HD-2D quality"
+msgctxt "options.benchmark.drawn"
+msgid "It is drawn in *{quality}*."
+
+#. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+msgctxt "options.benchmark.drawn_automatic"
+msgid "It is drawn in *{quality}*, as Automatic has it here."
+
+msgctxt "options.hint.copy"
+msgid "Copy"
+
+msgctxt "options.hint.defaults"
+msgid "Defaults"
+
+msgctxt "options.hint.reset"
+msgid "Reset"
+
+msgctxt "options.hint.remap"
+msgid "Remap"
+
+#. In the corner of the picture, for the flat view, where otherwise the name of the HD-2D quality stands
+msgctxt "options.frame_rate.flat"
+msgid "Flat"
+
+#. A row of Options > Display: from where one sees the game. Its two choices stand beside it
+msgctxt "options.camera"
+msgid "Camera"
+
+#. A choice of the row "Camera", one short word: the eye is above the room, as in the original
+msgctxt "options.camera.1"
+msgid "Above"
+
+#. A choice of the row "Camera", one short word: the eye is behind the hero and follows him
+msgctxt "options.camera.2"
+msgid "Behind"
+
+#. Below the rows, up to three lines. "Above" and "Behind" are the two choices
+msgctxt "options.camera.help"
+msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
+
+#. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
+msgctxt "options.camera.slower"
+msgid "runs slower"
+
+#. A row of Options > Controls with a number, only while the camera is behind the hero
+msgctxt "options.look_speed"
+msgid "Look speed"
+
+#. Below the rows. The right stick of a controller, or a finger on the glass of a phone
+msgctxt "options.look_speed.help"
+msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
+
+#. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
+msgctxt "options.look_invert"
+msgid "Invert look"
+
+#. Below the rows
+msgctxt "options.look_invert.help"
+msgid "Up looks down and down looks up while the camera is behind Link."
+
+#. What stands beside a switch.
+msgctxt "options.toggle.1"
+msgid "Off"
+
+#. What stands beside a switch.
+msgctxt "options.toggle.2"
+msgid "On"
+
+msgctxt "options.item_messages"
+msgid "Item messages"
+
+msgctxt "options.item_messages.help"
+msgid "Show a message when you pick up an item."
+
+#. The message as the picture of this option shows it, small and in one line
+msgctxt "options.item_messages.sample"
+msgid "You got the *Hookshot*!"
+
+msgctxt "options.skip_title"
+msgid "Skip title intro"
+
+msgctxt "options.skip_title.help"
+msgid "Lets you skip the opening of the title with a press."
+
+msgctxt "options.seasons"
+msgid "Seasonal look"
+
+msgctxt "options.seasons.help"
+msgid "The village has blossoms from 20 March, falling leaves from October, snow from December, and surprises on a few days. Takes effect on the next floor."
+
+msgctxt "options.lantern"
+msgid "Lantern on belt"
+
+msgctxt "options.lantern.help"
+msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
+
+msgctxt "options.app_list"
+msgid "App list"
+
+msgctxt "options.app_list.help"
+msgid "Show the game among the apps of your desktop."
+
+msgctxt "options.statistics"
+msgid "Statistics"
+
+msgctxt "options.statistics.help"
+msgid "Whether the game may send anonymous statistics, and all that is in them."
+
+msgctxt "options.hd2d"
+msgid "HD-2D view"
+
+msgctxt "options.hd2d.help"
+msgid "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."
+
+msgctxt "options.hd2d_quality"
+msgid "HD-2D quality"
+
+msgctxt "options.hd2d_quality.help"
+msgid "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power, Best is for fast computers."
+
+msgctxt "options.hd2d_blur"
+msgid "HD-2D blur"
+
+msgctxt "options.hd2d_blur.help"
+msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
+
+msgctxt "options.crt"
+msgid "CRT effect"
+
+msgctxt "options.crt.help"
+msgid "The look of an old television: fine lines, a grille and a soft glow. Hearts and numbers stay sharp. Saved for this player."
+
+msgctxt "options.square_pixels"
+msgid "Square pixels"
+
+msgctxt "options.square_pixels.help"
+msgid "Square pixels instead of the slightly wide ones of the SNES. Makes the picture narrower."
+
+msgctxt "options.integer_scale"
+msgid "Integer scaling"
+
+msgctxt "options.integer_scale.help"
+msgid "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
+
+msgctxt "options.gore"
+msgid "Blood and remains"
+
+msgctxt "options.gore.help"
+msgid "Show blood and remains in dungeons. Takes effect on the next floor."
+
+msgctxt "options.full_screen"
+msgid "Full screen"
+
+msgctxt "options.full_screen.help"
+msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
+
+msgctxt "options.smooth_motion"
+msgid "Smooth motion"
+
+msgctxt "options.smooth_motion.1"
+msgid "Automatic"
+
+msgctxt "options.smooth_motion.2"
+msgid "On"
+
+msgctxt "options.smooth_motion.3"
+msgid "Off"
+
+msgctxt "options.smooth_motion.help"
+msgid "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
+
+#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+msgctxt "options.hdr_white"
+msgid "HDR brightness"
+
+#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+msgctxt "options.hdr_white.help"
+msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
+
+#. This word itself is what one looks at: it is as white as it gets
+msgctxt "options.hdr_white.sample"
+msgid "White"
+
+#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+msgctxt "options.hdr_white.automatic"
+msgid "Automatic"
+
+#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+msgctxt "options.hdr_white.nits"
+msgid "{number} nits"
+
+msgctxt "options.frame_rate"
+msgid "Frame rate"
+
+msgctxt "options.frame_rate.1"
+msgid "Off"
+
+msgctxt "options.frame_rate.2"
+msgid "On"
+
+msgctxt "options.frame_rate.3"
+msgid "Details"
+
+msgctxt "options.frame_rate.help"
+msgid "How many pictures a second the game shows you, in the upper left corner. Details adds the longest wait for one of them, and the quality."
+
+msgctxt "options.music"
+msgid "Music"
+
+msgctxt "options.music.help"
+msgid "Volume of the background music."
+
+msgctxt "options.sfx"
+msgid "Sound effects"
+
+msgctxt "options.sfx.help"
+msgid "Volume of combat, item and menu sounds."
+
+msgctxt "options.vibration"
+msgid "Vibration"
+
+msgctxt "options.vibration.help"
+msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
+
+msgctxt "options.touch_way"
+msgid "Move with"
+
+msgctxt "options.touch_way.1"
+msgid "D-pad"
+
+msgctxt "options.touch_way.2"
+msgid "Stick"
+
+msgctxt "options.touch_way.help"
+msgid "The D-pad has its place. The stick is wherever your thumb touches the lower left of the screen."
+
+msgctxt "options.touch_size"
+msgid "Button size"
+
+msgctxt "options.touch_size.help"
+msgid "How large the buttons under your thumbs are while you play."
+
+msgctxt "options.touch_clear"
+msgid "Button opacity"
+
+msgctxt "options.touch_clear.help"
+msgid "How well you see the buttons on the screen while you play, from hardly there to solid."
+
+msgctxt "options.touch_layout"
+msgid "Layout"
+
+msgctxt "options.touch_layout.help"
+msgid "Put the buttons where your thumbs want them, and make each as large as you like. Held upright, a phone has a layout of its own."
+
+#. The page with the buttons of the controller, and its row in the options.
+msgctxt "options.gamepad"
+msgid "Controller"
+
+#. The page with the buttons of the controller, and its row in the options.
+msgctxt "options.gamepad.help"
+msgid "Remap controller buttons. Saved for this player."
+
+#. The page with the keys, and its row in the options.
+msgctxt "options.keyboard"
+msgid "Keyboard"
+
+#. The page with the keys, and its row in the options.
+msgctxt "options.keyboard.help"
+msgid "Remap keyboard keys. Saved for this player."
+
+msgctxt "options.button_layout"
+msgid "Buttons go by"
+
+msgctxt "options.button_layout.1"
+msgid "Letters"
+
+msgctxt "options.button_layout.2"
+msgid "Places"
+
+msgctxt "options.button_layout.help"
+msgid "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."
+
+#. What the four buttons of a controller do, small below each of them in the picture of this option
+msgctxt "options.button_layout.does.1"
+msgid "Sword"
+
+#. What the four buttons of a controller do, small below each of them in the picture of this option
+msgctxt "options.button_layout.does.2"
+msgid "Act"
+
+#. What the four buttons of a controller do, small below each of them in the picture of this option
+msgctxt "options.button_layout.does.3"
+msgid "Item"
+
+#. What the four buttons of a controller do, small below each of them in the picture of this option
+msgctxt "options.button_layout.does.4"
+msgid "Map"
+
+msgctxt "options.button_pictures"
+msgid "Button hints"
+
+msgctxt "options.button_pictures.1"
+msgid "Automatic"
+
+msgctxt "options.button_pictures.2"
+msgid "Nintendo"
+
+msgctxt "options.button_pictures.3"
+msgid "Xbox"
+
+msgctxt "options.button_pictures.4"
+msgid "PlayStation"
+
+msgctxt "options.button_pictures.5"
+msgid "Steam"
+
+msgctxt "options.button_pictures.help"
+msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
+
+msgctxt "options.assist_hearts"
+msgid "Infinite hearts"
+
+msgctxt "options.assist_hearts.help"
+msgid "You lose no hearts, so you cannot be defeated. Hits still knock you back. Saved for this player."
+
+msgctxt "options.assist_rupees"
+msgid "Infinite rupees"
+
+msgctxt "options.assist_rupees.help"
+msgid "Your wallet stays full. Turning this off keeps the rupees. Saved for this player."
+
+msgctxt "options.updates"
+msgid "Updates"
+
+msgctxt "options.updates.help"
+msgid "Check for a newer version and read what changed."
+
+msgctxt "options.credits"
+msgid "Credits"
+
+msgctxt "options.credits.help"
+msgid "The people behind Dungeons of Infinity."
+
+msgctxt "options.about.device"
+msgid "This device"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.yes"
+msgid "Restore defaults"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.game"
+msgid "Restore default game settings?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.display"
+msgid "Restore default display settings?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.audio"
+msgid "Restore default audio settings?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.assist"
+msgid "Restore default assist settings?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.others_stay"
+msgid "Other tabs keep their settings."
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.controls"
+msgid "Restore default controls?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.controls.detail"
+msgid "Your own buttons and keys are both replaced."
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.controls.touch"
+msgid "Your own buttons and keys are replaced. All that lies on the screen is reset, too."
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.buttons"
+msgid "Restore default buttons?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.buttons.detail"
+msgid "Your own buttons are replaced."
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.keys"
+msgid "Restore default keys?"
+
+#. The question before the defaults come back, and below it what happens then.
+msgctxt "options.restore.keys.detail"
+msgid "Your own keys are replaced."
+
+#. The headings between them.
+msgctxt "options.verbs.groups.movement"
+msgid "Movement"
+
+#. The headings between them.
+msgctxt "options.verbs.groups.combat"
+msgid "Combat"
+
+#. The headings between them.
+msgctxt "options.verbs.groups.world"
+msgid "World"
+
+#. The headings between them.
+msgctxt "options.verbs.groups.menus"
+msgid "Menus"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.up"
+msgid "Up"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.down"
+msgid "Down"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.left"
+msgid "Left"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.right"
+msgid "Right"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.sword"
+msgid "Sword"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.item"
+msgid "Item"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.strafe"
+msgid "Strafe"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.action"
+msgid "Interact"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.map"
+msgid "Map"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.hud"
+msgid "Status"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.inventory"
+msgid "Inventory"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.previous_bag"
+msgid "Previous bag"
+
+#. What a button or a key does, in the list of the page "Controller" or "Keyboard".
+msgctxt "options.verbs.next_bag"
+msgid "Next bag"
+
+#. Those that nobody can change.
+msgctxt "options.verbs.fixed"
+msgid "Fixed"
+
+#. Those that nobody can change.
+msgctxt "options.verbs.fixed.confirm"
+msgid "Confirm"
+
+#. Those that nobody can change.
+msgctxt "options.verbs.fixed.back"
+msgid "Back"
+
+#. Those that nobody can change.
+msgctxt "options.verbs.fixed.pause"
+msgid "Pause"
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.restore_all"
+msgid "Restore all defaults"
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.cancelled"
+msgid "Cancelled."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.press"
+msgid "Press..."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.reset"
+msgid "Return every action on this page to its default."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.all_default"
+msgid "Every action already uses its default."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.second_key"
+msgid "Choose another key for this. One already in use moves here."
+
+#. The picture of a button or the name of a key stands behind it.
+msgctxt "options.remap.default_is"
+msgid "Changed. Its default is"
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.keeps"
+msgid "{action} keeps its other key."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.took_button"
+msgid "{action} took its old button."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.took_key"
+msgid "{action} took its old key."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.restored"
+msgid "{action} restored."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.only_button"
+msgid "{button} is the only button for {action}."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.only_key"
+msgid "{button} is the only key for {action}."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.changed"
+msgid "{action} changed."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.nothing_pressed"
+msgid "Nothing pressed. {action} is unchanged."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.stopped"
+msgid "Stopped. {action} is unchanged."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.choose_button"
+msgid "Choose a new button for this. One already in use swaps with it."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.choose_key"
+msgid "Choose a new key for this. One already in use swaps with it."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.press_button"
+msgid "Press the new button for {action}."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.press_key"
+msgid "Press the new key for {action}."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.time_left"
+msgid "Time left: {seconds}"
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.not_on_glass"
+msgid "Its button is not on this screen. Choose another one."
+
+#. What stands below the list of the buttons. {action} is one of the names of options.verbs.
+msgctxt "options.remap.not_on_pad"
+msgid "This controller doesn't have that button. Choose another one."
+
+#. No key and no button does this
+msgctxt "options.keys.unbound"
+msgid "UNBOUND"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.ctrl"
+msgid "CTRL"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.alt"
+msgid "ALT"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.shift"
+msgid "SHIFT"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.enter"
+msgid "ENTER"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.esc"
+msgid "ESC"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.page_up"
+msgid "PGUP"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.page_down"
+msgid "PGDN"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.space"
+msgid "SPACE"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.tab"
+msgid "TAB"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.backspace"
+msgid "BSPC"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.delete"
+msgid "DEL"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.insert"
+msgid "INS"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.up"
+msgid "UP"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.down"
+msgid "DOWN"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.left"
+msgid "LEFT"
+
+#. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
+msgctxt "options.keys.right"
+msgid "RIGHT"
+
+#. The button on a touch screen that shows and hides hearts, rupees and all the rest
+msgctxt "options.keys.status"
+msgid "STATUS"
+
+msgctxt "options.hdr"
+msgid "HDR"
+
+msgctxt "options.hdr.1"
+msgid "Automatic"
+
+msgctxt "options.hdr.2"
+msgid "Off"
+
+msgctxt "options.hdr.help"
+msgid "Flames, lamps and lightning are brighter than white. Automatic does that whenever your display is switched to HDR."
+
+msgctxt "options.hdr_phone.help"
+msgid "Flames, lamps and lightning are brighter than white. Nothing else changes. Uses more battery."
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.undo"
+msgid "Undo"
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.swap"
+msgid "Swap sides"
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.try"
+msgid "Try it"
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.change"
+msgid "Change"
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.done"
+msgid "Done"
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.tries"
+msgid "Press what you like."
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.tries.waits"
+msgid "The game waits."
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.drag"
+msgid "Drag a button to where you want it."
+
+#. Which button the player has picked, and how large it is. 100% is its usual size. Behind it stands one of the next two sentences
+msgctxt "options.layout.picked"
+msgid "*{name}* {number}%"
+
+#. The four round buttons together
+msgctxt "options.layout.four"
+msgid "A, B, X and Y"
+
+#. All four round buttons are picked at once. Tapping one of them again picks only that one
+msgctxt "options.layout.alone"
+msgid "Tap one again to pick it alone."
+
+#. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
+msgctxt "options.layout.resize"
+msgid "Pull the corner to resize it."
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.1"
+msgid "Game"
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.2"
+msgid "Display"
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.3"
+msgid "Audio"
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.4"
+msgid "Controls"
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.5"
+msgid "Assist"
+
+#. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+msgctxt "options.tabs.6"
+msgid "About"
+
+msgctxt "options.about"
+msgid ""
+"Based on Dungeons of Infinity {version}\n"
+"by Justin Bohemier"
+
+#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+msgctxt "options.hdr_keep"
+msgid "Keep HDR?"
+
+#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+msgctxt "options.hdr_keep.wait"
+msgid "If anything looks wrong, just wait. It goes off in {count} second."
+msgid_plural "If anything looks wrong, just wait. It goes off in {count} seconds."
+
+#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+msgctxt "options.hdr_keep.yes"
+msgid "Keep it"
+
+#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+msgctxt "options.hdr_keep.no"
+msgid "Switch it off"

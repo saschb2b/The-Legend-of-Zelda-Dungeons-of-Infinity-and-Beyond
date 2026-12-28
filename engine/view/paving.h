@@ -10,7 +10,7 @@ namespace beyond {
 
 // What the pattern of a floor looks like.
 struct Paving {
-    static constexpr int kSide = 16, kMostSeeds = 4;
+    static constexpr int kSide = 16, kMostSeeds = 5;
     uint16_t joints[kSide];  // a bit for each pixel, the first one highest
     // Where stones begin whose joints have gaps: they grow from here at the same pace. Without any every closed piece is a stone.
     struct Seed {

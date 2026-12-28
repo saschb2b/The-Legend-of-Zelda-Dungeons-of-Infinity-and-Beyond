@@ -77,6 +77,12 @@ Event event_of(const Habit& habit, int own, float time) {
 
 int Burning::own_at(double x, double y) { return around(static_cast<int>(std::floor(x / 4)) * 7 + static_cast<int>(std::floor(y / 4)) * 131, 1 << 20); }
 
+// hour_shaders.h works out the same, from what a corner keeps of that number: 64 steps. The next window is further than one lamp away, whether both parts of the
+// golden ratio count (House::sleeps) or two fifths of them.
+constexpr int kSteps = 64, kOfEach = 4;
+int Burning::home_of(double sleeps) { return static_cast<int>(std::lround(std::clamp(sleeps, 0.0, 1.0) * kSteps)) / kOfEach % kHomes; }
+double Burning::last_with(int home) { return static_cast<double>(around(home, kHomes) * kOfEach) / kSteps; }
+
 Burning::Moment Burning::course(Kind kind, int own, float time, float wind) {
     const Habit& habit = kHabits[kind];
     const float restless = kind == kInWind ? 0.60f + 0.8f * wind : 1;

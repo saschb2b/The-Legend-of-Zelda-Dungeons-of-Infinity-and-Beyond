@@ -2,11 +2,13 @@
 #include <cmath>
 
 #include "view/all_around.h"
+#include "view/knotted_roots.h"
 #include "view/models.h"
 #include "view/models_backs.h"
 #include "view/models_parts.h"
 #include "view/paint_box.h"
 #include "view/sculpted.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -15,7 +17,8 @@ namespace {
 using Paint = Modeller::Paint;
 
 // It lies on its plinth and shows its teeth. Its shell has seven large plates.
-void add_beast(Modeller& to) {
+void add_shelled(Modeller& to, Sculpture::Name carved) {
+    if (Sculpture::show(carved, to)) return;
     const Paint light{8, 1, Matter::kStone, 0.9}, fill{8, 2, Matter::kStone}, seam{7, 1, Matter::kStone}, skin{6, 1, Matter::kStone}, black{6, 0, Matter::kStone, 0.8}, white{9, 19, Matter::kBone, 0.86}, grey{2, 1, Matter::kStone, 0.86},
         edge{2, 30, Matter::kStone, 0.9};
     add_plinth(to, grey, edge);
@@ -56,6 +59,10 @@ void add_beast(Modeller& to) {
     add_two_rods(on, {{{6.8, 23.6, 4.4}, 0.4}, {{7.2, 24.6, 4.8}, 0.55}}, white);
     on.rod({{{7, 28.6, 3}, 0.8}, {{16, 29.1, 3.8}, 0.9}, {{25, 28.6, 3}, 0.8}}, skin);
 }
+
+void add_beast(Modeller& to) { add_shelled(to, Sculpture::kTortoise); }
+
+void add_grey_beast(Modeller& to) { add_shelled(to, Sculpture::kGreyTortoise); }
 
 void add_grey_boulder(Modeller& to) { add_boulder(to, {{8, 6, Matter::kSand, 0.84, 0.5}, {7, 6, Matter::kSand, 0.8, 0.5}, {3, 6, Matter::kSand, 0.8, 0.5}, {2, 13, Matter::kSand, 0.6}}); }
 
@@ -135,6 +142,6 @@ void add_gem_arch(Modeller& to) {
 }  // namespace
 
 const FloorModels kLanmolaModels{{add_beast, add_beast, add_basin, add_basin}, {add_face, add_gem_arch}};
-const FloorModels kMoldormModels{{add_beast, add_skull_slab, add_grey_boulder, add_pedestal}, {add_gem_arch, add_drops}};
+const FloorModels kMoldormModels{{add_grey_beast, add_skull_slab, add_grey_boulder, add_pedestal}, {add_gem_arch, add_wet_roots}};
 
 }  // namespace beyond

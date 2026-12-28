@@ -1,4 +1,5 @@
 """The website that platforms/site.py puts together."""
+import json
 import re
 import tempfile
 import unittest
@@ -26,12 +27,36 @@ class SiteTest(unittest.TestCase):
             (folder / name).write_text(text)
 
     def test_the_game_lies_beside_the_pages(self):
-        self.write(self.folder / 'web', {'index.html': 'Version @@VERSION@@', 'play/switch.html': 'Not yet'})
+        self.write(self.folder / 'web', {'index.html': 'Version @@VERSION@@', 'play/switch.html': 'Not yet', 'texts/index.html': 'In:@@LANGUAGES@@'})
         self.write(self.site, {'old.html': 'From the last time'})
-        with mock.patch.object(site, 'ROOT', self.folder):
+        self.write(self.folder / 'platforms/licenses/online', {'EULA.txt': 'The terms'})
+        with mock.patch.object(site, 'ROOT', self.folder), mock.patch.object(site.translations, 'lay_out', lambda folder: [('fr', 'Français')]):
             site.stage(self.site, '3.0.0-beta.2', self.game)
         self.assertEqual({str(file.relative_to(self.site)): file.read_text() for file in self.site.rglob('*') if file.is_file()}, {
-            'index.html': 'Version 3.0.0-beta.2', 'play/index.html': 'The game', 'play/licenses.txt': 'Its licences', 'play/switch.html': 'Not yet'})
+            'index.html': 'Version 3.0.0-beta.2', 'play/index.html': 'The game', 'play/licenses.txt': 'Its licences', 'play/switch.html': 'Not yet',
+            'terms.txt': 'The terms', 'texts/index.html': 'In:<a class="button" href="fr.po" lang="fr" download>Français</a>'})
+
+    def test_translators_get_a_file_for_every_language(self):
+        site.stage(self.site, '3.0.0', self.game)
+        named = set(re.findall(r'href="([\w-]+\.po)"', (self.site / 'texts/index.html').read_text()))
+        self.assertEqual(named, {file.name for file in (self.site / 'texts').glob('*.po')})
+        self.assertEqual(named, {'new.po'} | {file.name for file in site.translations.files()})
+        english = site.translations.po.english(site.ROOT / 'game/text/en')
+        for name in named:
+            self.assertEqual([entry.key for entry in site.translations.po.read(self.site / 'texts' / name).entries], [entry.key for entry in english])
+
+    def test_the_stores_for_iphones_find_the_app(self):
+        """What they compare with the app stands in its Info.plist, see test_packages.py."""
+        app = self.folder / f'{build.NAME}-iOS.ipa'
+        app.write_text('The app')
+        site.stage(self.site, '3.0.0-beta.4', self.game, app)
+        about = json.loads((self.site / 'altstore.json').read_text())['apps'][0]
+        newest = about['versions'][0]
+        self.assertEqual((about['bundleIdentifier'], newest['version'], newest['buildVersion'], newest['size']), (build.PACKAGE, '3.0.0-beta.4', '3000004', 7))
+        self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0-beta.4/{app.name}'))
+        self.assertEqual({name: about[name] for name in ('version', 'downloadURL', 'size')}, {name: newest[name] for name in ('version', 'downloadURL', 'size')})
+        for picture in [shot['imageURL'] for shot in about['screenshots']] + [json.loads((self.site / 'altstore.json').read_text())['headerURL']]:
+            self.assertTrue((self.site / picture.removeprefix(build.HOME)).is_file(), picture)
 
     def test_the_home_page_leads_to_files_that_a_release_has(self):
         text = (site.ROOT / 'web/home.js').read_text()
@@ -41,7 +66,7 @@ class SiteTest(unittest.TestCase):
 
     def test_everything_that_the_pages_show_is_there(self):
         site.stage(self.site, '3.0.0', self.game)
-        for name in ('index.html', 'home.css', 'home.js', 'play/switch.html'):
+        for name in ('index.html', 'home.css', 'home.js', 'play/switch.html', 'texts/index.html'):
             text = (self.site / name).read_text()
             self.assertNotIn('@@', text)
             for reference in set(HERE.findall(text)):

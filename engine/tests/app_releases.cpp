@@ -43,8 +43,8 @@ void check_texts() {
     check_text("<https://a.b/c> 3 < 5 &amp; 7 > 6 &lt;b&gt; &unknown;", "https://a.b/c 3 < 5 & 7 > 6 <b> &unknown;");
     check_text("Seen <!-- not\nseen --> again <!-- and never", "Seen again");
     check_text("\\*no stars\\* \\# \\q", "*no stars* # \\q");
-    check_text("\u201CQuotes\u201D \u2018and\u2019 \u2013 dashes \u2014 dots\u2026 5\u00D76 A\u00A0\u00B7\u00A0B", "\"Quotes\" 'and' - dashes - dots... 5x6 A - B");
-    check_text("Jos\u00E9, \u00C5sa, stra\u00DFe \U0001F389 party \xFF\xC3", "Jose, Asa, strase party");
+    check_text("\u201CQuotes\u201D \u2018and\u2019 \u2013 dashes \u2014 dots\u2026 5\u00D76 A\u00A0\u00B7\u00A0B", "\"Quotes\" 'and' - dashes - dots... 5\u00D76 A - B");
+    check_text("Jos\u00E9, \u00C5sa, stra\u00DFe \U0001F389 party \xFF\xC3", "Jos\u00E9, \u00C5sa, stra\u00DFe party");
     check_text("\u2022 One\n\u2022 Two", "- One\n- Two");
     const std::string brackets(100000, '[');
     check_text(brackets, brackets);

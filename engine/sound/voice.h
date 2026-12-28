@@ -24,6 +24,7 @@ struct Voice {
     bool loops = false;
     bool paused = false;
     Glide volume;                    // its own gain, one of four that are multiplied
+    float parts[2] = {1, 1};         // so much of it is on the left, and on the right
 
     // The frame of the sound that comes next, and a fraction of 1 / 2^32 frames. It counts on in every round of a loop.
     int64_t frame = 0;

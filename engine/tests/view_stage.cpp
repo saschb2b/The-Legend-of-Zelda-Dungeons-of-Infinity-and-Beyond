@@ -90,7 +90,18 @@ void test_stage() {
     check(stage.fire_at(110, 100) == 1 && stage.fire_at(100, 170) == 0, "those near the place of the spotlight burn, the others are out");
     const float close = stage.fire_at(140, 100), far = stage.fire_at(150, 100);
     check(close < 1 && far > 0 && close > far, "and between them they get smaller");
+    check(is_near(stage.glow_at(110, 100), 1) && stage.glow_at(100, 170) == 0, "without a past what burns glows, and what does not is dark");
+    stage.burnt.assign(Stage::kGlows / 2, 60);
+    check(is_near(stage.glow_at(100, 170), 0.5f) && stage.glow_at(110, 100) == 1, "the coals of one that has gone out glow for a while");
+    const float before = stage.glow_at(100, 170);
+    stage.burnt.push_back(60);
+    check(stage.glow_at(100, 170) < before, "less and less");
+    stage.burnt.assign(Stage::kGlows, 60);
+    check(stage.glow_at(100, 170) == 0, "until they are dark");
+    stage.fires = 100;
+    check(stage.glow_at(100, 170) == stage.fire_at(100, 170) && stage.glow_at(100, 170) > 0, "and when it burns again they are at once as it is");
     stage.clear();
+    check(stage.burnt.empty() && stage.glow_at(100, 170) == 1, "the next picture knows nothing of all that");
 
     stage.veil.much = 0.5f;
     check(!stage.is_plain(), "a veil is something to do for the lens");

@@ -2,14 +2,20 @@
 // and the hero lie on nothing else and on no button of the touch screen, all of them can be seen, and a row is high enough for a finger. Writes every mistake into
 // the log, as NovaUI_Check does:
 //   engine/tools/scene.py home --do "2 menu" "150 call NovaHome_Check" --shots 151 --size 1280x1440
+// With `of_floor` it is the higher card: somebody with many hearts goes on from the beginning of a floor (NovaStairs.gml).
 
-function NovaHome_Check() {
+function NovaHome_Check(of_floor = false) {
     global.NovaChecks = {count: 0, wrong: 0};
+    var items = [];
+    items[ItemClass.Heart] = {Amount: 6};
+    items[ItemClass.HeartPiece] = {Amount: 20};
+    global.NovaStairs.runs[global.UserIndex] = !of_floor ? undefined : {save: {Level: DungeonLevel.Castle + 7, TimePlayed: 0, LinkCharacterIndex: 0, BossesDefeated: 2, BonusItem: 0,
+        ChallengeOptions: StructCopy(global.ChallengeOptions), Challenges: StructCopy(global.Challenges), Inventory: {ItemData: items}, ItemData: []}};
     NovaUI_BeginMenu();
     var home = NovaHome_Layout(), fit = NovaMenu_FindFit(NovaHome_Boxes()), hints = [NovaHint_Item("Updates"), NovaHint_Select()], ui = global.NovaUI, scale = ui.pixels;
     NovaMenu_Fit(NovaHome_Boxes());
     NovaHome_MakeRoom();
-    var rows = NovaHome_Rows(5, fit), strip = NovaHome_Strip(hints, fit), size = NovaHint_StripSize(hints), part = min(1, strip.width / size[0]);
+    var rows = NovaHome_Rows(6, fit), strip = NovaHome_Strip(hints, fit), size = NovaHint_StripSize(hints), part = min(1, strip.width / size[0]);
     var width = window_get_width(), height = window_get_height();
     var things = [
         NovaHome_CheckBox("the name", home.name_x + 4, home.name_y, home.name_w - 8, home.name_end - home.name_y),
@@ -32,7 +38,7 @@ function NovaHome_Check() {
     NovaUI_CheckThat("the name can be read", home.name_w >= 120 && fit.scale > 0.75, true);
     NovaUI_End();
     show_debug_message("[home] " + string(width) + "x" + string(height) + ": " + string(global.NovaChecks.count) + " rules, " + string(global.NovaChecks.wrong) + " wrong; the page " + string(fit.scale)
-        + ", the name " + string(home.name_w) + ", a row " + string(rows.step) + (rows.step * 5 > rows.high + 0.1 ? ", to pull" : ""));
+        + ", the name " + string(home.name_w) + ", a row " + string(rows.step) + (rows.step * 6 > rows.high + 0.1 ? ", to pull" : "") + ", the card " + string(home.card_h));
 }
 
 // In pixels of the window

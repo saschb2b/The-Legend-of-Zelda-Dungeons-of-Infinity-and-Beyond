@@ -156,6 +156,7 @@ void Drawing::sprite(int sprite, double picture, double x, double y) {
 void Drawing::sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour,
                          double alpha) {
     if (filter.leaves_out && filter.leaves_out(filter.self, sprite, x, y)) return;
+    if (filter.instead) sprite = filter.instead(filter.self, sprite);
     const Sprite* one = find_sprite(sprite);
     if (one) sprite_around(sprite, picture, x, y, one->origin_x, one->origin_y, xscale, yscale, angle, colour, alpha);
 }

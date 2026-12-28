@@ -1,0 +1,128 @@
+# The benchmark: Options > Display > Benchmark
+
+note options.benchmark The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
+note options.benchmark.use A button. {quality} is a choice of the row "HD-2D quality"
+note options.benchmark.is_set After that button. {quality} is a choice of the row "HD-2D quality"
+note options.benchmark.pictures_a_second Below a large number. Pictures are frames
+note options.benchmark.slowest Beside a number: so many pictures a second there were in the slowest hundredth of the time. It may have two lines
+note options.benchmark.to_draw Beside a number of milliseconds: so long the device takes to draw one picture. It may have two lines
+note options.benchmark.a_second Head of a column of the table with all places: how many pictures there a second
+note options.benchmark.longest Head of a column of that table: the longest time that a picture took there
+note options.benchmark.drawn The page before the journey begins. {quality} is a choice of the row "HD-2D quality"
+note options.benchmark.places Places on the way, beside those that the game has names for
+
+== scripts/NovaBenchPage.gml
+-- NovaBenchPage_Speed
+<<<
+string_format(speed, 1, 1)
+===
+NovaWords_Decimal(speed)
+>>>
+-- NovaBenchPage_Time
+<<<
+string_format(milliseconds, 1, 1) + " ms"
+===
+NovaWords_Decimal(milliseconds) + " ms"
+>>>
+<<<
+string_format(milliseconds / 1000, 1, 1) + " s"
+===
+NovaWords_Decimal(milliseconds / 1000) + " s"
+>>>
+-- NovaBenchPage_Buttons
+<<<
+if (better < 0 || told.set == better) return ["Again"];
+return [better == 0 ? "Use the flat view" : "Use " + NovaOption_Info("hd2d_quality").names[better], "Again"];
+===
+var again = Say("options.benchmark.again");
+if (better < 0 || told.set == better) return [again];
+return [better == 0 ? Say("options.benchmark.use_flat") : Say("options.benchmark.use", {quality: NovaOption_Info("hd2d_quality").names[better]}), again];
+>>>
+options.benchmark.again + "Again"
+options.benchmark.use_flat + "Use the flat view"
+options.benchmark.use + "Use {quality}"
+
+-- NovaBenchPage_Step
+options.device.notice.copied "Copied, for a message to us."
+options.device.notice.failed "Nothing could be copied."
+
+-- NovaBenchPage_Draw
+menus.options "Options"
+options.benchmark "Benchmark"
+options.hint.copy "Copy"
+
+-- NovaBenchPage_DrawWhole
+options.benchmark.pictures_a_second "pictures a second"
+<<<
+NovaBenchPage_DrawPair(x, y + 77 * part, NovaBenchPage_Speed(result.slowest), "in the slowest", "hundredth");
+===
+NovaBenchPage_DrawPair(x, y + 77 * part, NovaBenchPage_Speed(result.slowest), Say("options.benchmark.slowest"));
+>>>
+options.benchmark.slowest + "in the slowest hundredth"
+options.benchmark.to_draw "to draw one"
+
+-- NovaBenchPage_DrawPair
+<<<
+function NovaBenchPage_DrawPair(x, y, number, first, second = "") {
+    var is_high = second != "";
+===
+function NovaBenchPage_DrawPair(x, y, number, words) {
+    var lines = NovaUI_Lines(words, 53, 0.8), is_high = array_length(lines) > 1;
+>>>
+<<<
+NovaUI_Text(x + 51, y + (is_high ? -1 : 1), first, 0.8, NovaQuiet);
+if (is_high) NovaUI_Text(x + 51, y + 8.5, second, 0.8, NovaQuiet);
+===
+NovaUI_Text(x + 51, y + (is_high ? -1 : 1), lines[0], 0.8, NovaQuiet);
+if (is_high) NovaUI_Text(x + 51, y + 8.5, lines[1], 0.8, NovaQuiet);
+>>>
+
+-- NovaBenchPage_DrawPlaces
+options.benchmark.a_second "a second"
+options.benchmark.longest "longest"
+
+-- NovaBenchPage_DrawVerdict
+<<<
+text = told.set == 0 ? "The flat view is set." : NovaOption_Info("hd2d_quality").names[told.set] + " is set.";
+===
+text = told.set == 0 ? Say("options.benchmark.flat_is_set") : Say("options.benchmark.is_set", {quality: NovaOption_Info("hd2d_quality").names[told.set]});
+>>>
+options.benchmark.flat_is_set + "The flat view is set."
+options.benchmark.is_set + "{quality} is set."
+
+== scripts/NovaBench.gml
+-- NovaBench_DrawFirst
+options.benchmark "Benchmark"
+options.benchmark.intro "A journey of about a minute through the game."
+<<<
+global.NovaHDView ? "It is drawn in {" + run.quality + "}" + (global.NovaHDQuality == 0 ? ", as Automatic has it here." : ".") : "It shows the {flat view}."
+===
+!global.NovaHDView ? Say("options.benchmark.drawn_flat") : (global.NovaHDQuality == 0 ? Say("options.benchmark.drawn_automatic", {quality: run.quality}) : Say("options.benchmark.drawn", {quality: run.quality}))
+>>>
+options.benchmark.drawn_flat + "It shows the *flat view*."
+options.benchmark.drawn + "It is drawn in *{quality}*."
+options.benchmark.drawn_automatic + "It is drawn in *{quality}*, as Automatic has it here."
+options.benchmark.ready_first "Everything it needs is made ready first."
+
+-- NovaBench_DrawQuestion
+menus.hint.back "Back"
+options.benchmark.stop "Stop"
+
+== scripts/NovaBenchScenes.gml
+-- NovaBench_Scenes
+options.benchmark.places.valley #all "The valley"
+options.benchmark.places.arcade "Arcade"
+
+== scripts/NovaPace.gml
+-- NovaPace_Draw
+<<<
+string_format(wait / 1000, 1, 1) + " s"
+===
+NovaWords_Decimal(wait / 1000) + " s"
+>>>
+options.frame_rate.flat "Flat"
+note options.frame_rate.flat In the corner of the picture, for the flat view, where otherwise the name of the HD-2D quality stands
+
+== objects/oMenu/Create_0.gml
+--
+menus.saves_were_broken "Your saves could not be read. The old file was kept, and a new one was made."

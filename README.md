@@ -21,15 +21,17 @@ are whole games, and what you play now goes on in 3.0. Each of these systems has
 
 | | |
 | --- | --- |
-| Browser, iPhone, iPad | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
+| Browser | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
 | Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` |
+| iPhone, iPad | `Dungeons-of-Infinity-and-Beyond-iOS.ipa`, [with SideStore or AltStore](docs/PLATFORMS.md#iphone-and-ipad) |
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe` |
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` |
 | Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` |
 | Nintendo Switch with homebrew | `Dungeons-of-Infinity-and-Beyond-Switch.nro` |
 
 The first start gets the original game from PortMaster by itself. After that you play without a network.
+The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
 [Playing on your system](docs/PLATFORMS.md) says what to open and where your saves lie, and
 [playing a pre-release](docs/releases/pre-releases.md) how the next one comes and how to tell us what went wrong.
 
@@ -48,6 +50,11 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 <b>A village halfway down.</b> Shops, a pub with slot machines and an arcade where about thirty machines stand and some can be played.</td>
 <td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale in a village shop" /><br>
 <b>Nine heroes, three quests.</b> Take a hero and a bonus, then Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
+<b>Take a friend along.</b> Two heroes share one adventure, over the internet on Windows, macOS and Linux, or on one screen with a second controller. Each
+of you sees your own hero, even when you are in different rooms. It is new, and still an experiment.</td>
 </tr>
 </table>
 
@@ -70,6 +77,10 @@ Hold B after a swing to poke while you walk. With a sword of level three or bett
 In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key. Phones have buttons on the glass.
 There you also choose how large and how clear they are, and whether you walk with a stick or a D-pad.
 
+**Behind Link.** With **Options > Display > Camera** the camera follows him at eye level, and he walks where you look. The right stick
+turns it, ZL holds on to an enemy, and a flick of the right stick takes the next one. With a keyboard the mouse looks around, its left
+button is the sword and its right one holds on. On a phone a finger on the free right half turns the camera. **Options > Controls** then says how quickly it turns.
+
 **The game saves at Save Tents.** What you do after one is lost if you leave before the next, and a death ends the adventure and
 its save.
 
@@ -79,6 +90,7 @@ The program is our own, from the first line: C++17 on SDL2 and OpenGL ES 2, the 
 Bohemier's version 1.2.1 with our changes, compiled into it. Of his pictures and sounds the files of a release only hold
 the few that came after version 1.1.6. The program gets the original from PortMaster on your device and does nothing without it.
 
+- [Change a model in Blender](docs/MODELS.md) and see it in the running game.
 - [The guide](docs/GUIDE.md) begins with one command that builds the engine and the game and takes a picture.
 - [The engine](engine/README.md), [the direction of its looks](docs/DIRECTION.md) and [testing and releases](docs/TESTING.md)
 - [What the website counts](docs/STATISTICS.md), and what for
@@ -104,3 +116,6 @@ effect adapts Timothy Lottes' [CRT-Lottes](game/README.md#where-it-comes-from) i
 
 The code in this repository is free software under the [GNU General Public License, version 3](LICENSE). The game's pictures, sounds, characters and
 names are not part of that and belong to their owners. The Legend of Zelda is a trademark of Nintendo.
+
+The files for players come from the owner of this code and also hold the library of Epic Online Services, which carries a game over the internet. They
+come under [terms of their own](platforms/licenses/online/EULA.txt). Whoever builds the program from this repository gets everything but that library.

@@ -7,7 +7,9 @@
 
 #include "ground_room.h"
 #include "system_checks.h"
+#include "view/borders.h"
 #include "view/free_pools.h"
+#include "view/outlets.h"
 
 using namespace beyond;
 
@@ -132,6 +134,36 @@ void test_wading(const Found& found, const FreePools::Part& part, const std::str
     check(deepest > 3.5f, where + ": in its middle it is deep: " + std::to_string(deepest));
 }
 
+// On an even floor lumps look out of a film of water here and there, and out of no blood. Counts the pixels that are dry close to the sides of all of the colour.
+void test_lumps() {
+    constexpr int kClose = 2;
+    int dry[2] = {}, all = 0;
+    for (const bool is_thick : {false, true}) {
+        FreePools::Part part = lay(0, false);
+        part.is_thick = is_thick;
+        const Found found = paint(std::move(part));
+        for (int far = 1; far <= kClose; far++) {
+            for (int x = kLeft + kTile; x < kRight - kTile; x++) dry[is_thick] += !found.is_wet(x, kTop - far) + !found.is_wet(x, kBottom - 1 + far), all++;
+            for (int y = kTop + kTile; y < kBottom - kTile; y++) dry[is_thick] += !found.is_wet(kLeft - far, y) + !found.is_wet(kRight - 1 + far, y), all++;
+        }
+    }
+    check(dry[false] > all / 100 && dry[false] < all / 4 && dry[true] == 0, "lumps look out of water here and there, and out of no blood: " + std::to_string(dry[false]) + ", " + std::to_string(dry[true]) + " of " + std::to_string(all));
+}
+
+// The floor around it is damp for some pixels. Where the part of it ends that belongs to the liquid that is over, or one would see a line there.
+void test_damp(const Found& found) {
+    float damp = -1, last = -1;
+    for (int at = 0; at < kWidth * kHeight; at++) {
+        const int x = at % kWidth, y = at / kWidth;
+        if (!found.is_free(x, y) || x == 0 || y == 0 || x == kWidth - 1 || y == kHeight - 1) continue;
+        const float deep = found.deep(x, y);
+        if (deep < 0) damp = std::max(damp, deep);
+        if (!found.is_free(x - 1, y) || !found.is_free(x + 1, y) || !found.is_free(x, y - 1) || !found.is_free(x, y + 1)) last = std::max(last, deep);
+    }
+    check(damp > -0.1f, "the floor beside it is damp");
+    check(last < -0.95f, "and no more where it does not belong to it: " + std::to_string(last));
+}
+
 // No tongue and no bay is narrower than some pixels: beside whatever a round piece of that size reaches there is no more than a step of one.
 void test_round(const Found& found) {
     constexpr int kPiece = 3, kNear = 3;  // pixels wide
@@ -175,9 +207,12 @@ void test_depth() {
     check(found.steps > 25, "no step is long: " + std::to_string(found.steps));
     test_wading(found, part, "on stones");
     test_wading(paint(lay(0, false)), part, "on an even floor");
+    test_damp(found);
+    test_damp(paint(lay(5)));
     test_round(found);
     test_round(paint(lay(5)));
     test_joints(part, found);
+    test_lumps();
     test_joints(lay(5), paint(lay(5)));
     check(paint(part).map.rgba == found.map.rgba, "the same floor always has the same pool");
     check(differ(paint(lay(8)), found) > 100, "another floor gives it another edge");
@@ -191,6 +226,7 @@ void test_thick() {
     for (FreePools::Part* const part : {&one, &other}) part->is_thick = true, part->stones = 0.1f;
     const Found found = paint(one);
     test_wading(found, one, "blood");
+    test_damp(found);
     test_round(found);
     const int blood = differ(paint(other), found), water = differ(paint(lay(8)), paint(lay(0)));
     check(blood < water / 3, "blood goes over joints, so its edge is nearly the same on every floor: " + std::to_string(blood) + " pixels are others, and " + std::to_string(water) + " of water");
@@ -217,6 +253,72 @@ void test_beside() {
     check(is_deep, "and right beside that it is as deep as it would be below it");
 }
 
+// Through a notch in the edge of a basin there is some from one side to the other, as wide as that and no wider, and it goes on into its own film.
+void test_run_out() {
+    constexpr int kWide = 96, kHigh = 80, kEdgeTop = 24, kEdgeFoot = 32, kFrom = 24, kUntil = 72, kMiddle = kWide / 2;
+    const auto build = [&](bool has_outlet) {
+        FreePools::Part part;
+        part.left = 8, part.top = 16, part.width = kWide, part.height = kHigh;
+        part.floor.assign(kWide * kHigh, 0xff406080), part.drawn.assign(kWide * kHigh, 0), part.tiles.assign(kWide / kTile * kHigh / kTile, FreePools::kNone);
+        for (int y = kEdgeFoot; y < kHigh; y++) {
+            for (int x = kFrom; x < kUntil; x++) {
+                const int in = std::min({x - kFrom, kUntil - 1 - x, y - kEdgeFoot});
+                if (in >= 2) part.drawn[static_cast<size_t>(y * kWide + x)] = in < 7 ? 0x8040a020 : 0xff40a020;
+                part.tiles[static_cast<size_t>(y / kTile * (kWide / kTile) + x / kTile)] = FreePools::kFree;
+            }
+        }
+        if (has_outlet) part.outlets.push_back({static_cast<float>(part.left + kMiddle) / kTile, static_cast<float>(part.top + kEdgeTop) / kTile + 0.5f, 0, 1, false});
+        FreePools pools(std::move(part));
+        while (pools.step()) {}
+        return pools.take();
+    };
+    const auto deep = [&](const Pixels& all, int x, int y) { return all.rgba[static_cast<size_t>(y * kWide + x) * 4 + 1] ? FreePools::deep(all.rgba[static_cast<size_t>(y * kWide + x) * 4]) : -FreePools::kHighest; };
+    const Pixels with = build(true), without = build(false);
+    int dry = 0, wide = 0, others = 0, before = 0;
+    for (int y = kEdgeTop; y < kEdgeFoot + 6; y++) dry += deep(with, kMiddle - 1, y) < 0.3f || deep(with, kMiddle, y) < 0.3f;
+    for (int y = kEdgeTop; y < kEdgeFoot; y++) {
+        for (int x = 0; x < kWide; x++) wide += std::abs(x - kMiddle) > 4 && deep(with, x, y) > 0, before += deep(without, x, y) > 0;
+    }
+    for (int y = kEdgeFoot + 12; y < kHigh; y++) {
+        for (int x = 0; x < kWide; x++) others += deep(with, x, y) != deep(without, x, y);
+    }
+    check(dry == 0 && before == 0, "it runs through a notch without a gap, where there was none before: " + std::to_string(dry) + " rows are dry, " + std::to_string(before) + " places were wet");
+    check(wide == 0 && others == 0, "and nothing changes beside that: " + std::to_string(wide) + " places beside it are wet, and " + std::to_string(others) + " further away are others");
+}
+
+// Along the raised edge of a basin a trail begins at a notch (outlets.h): between the two stones in the middle of it, and nowhere else.
+void test_outlets() {
+    constexpr int kEdge = 110, kEdges = 58, kFirst = 8, kLast = 21, kBack = 3, kFoot = 10;  // the edges of the mines in the sheet, and the basin
+    const auto build = [&](int left, int wide, int gap) {
+        Room room(32, 24);
+        const auto put = [&](int column, int row, int place) { room.at(Map::kWallsLower, column, row) = tile(kEdge + place % BorderTile::kColumns, kEdges + place / BorderTile::kColumns); };
+        for (int column = kFirst; column <= kLast; column++) {
+            const int which = column == kFirst ? 0 : column == kLast ? 2 : 1;
+            put(column, kBack, 3 + which), put(column, kFoot, 9 + which);
+        }
+        for (int row = kBack + 1; row < kFoot; row++) put(kFirst, row, 6), put(kLast, row, 8);
+        if (wide) lay_pool(room, Map::kWaterLower, left + 1, kFoot + 2 + gap, wide - 2, 6, true);
+        const RoomTiles tiles = room.tiles();
+        const RoomCells cells = read_cells(Sheet(), tiles);
+        const std::vector<PropCell>& props = cells.props;
+        std::string found;
+        for (int at = 0; at < room.columns * room.rows; at++) {
+            const Prop& prop = props[static_cast<size_t>(at)].prop;  // of the lower floor, which comes first
+            if (prop.shape == Prop::kLow && prop.at) found += std::to_string(at % room.columns) + "," + std::to_string(at / room.columns) + " " + std::to_string(prop.at) + "; ";
+        }
+        for (const Outlet& outlet : cells.outlets) {
+            found += "from " + std::to_string(static_cast<int>(outlet.column * 2)) + "," + std::to_string(static_cast<int>(outlet.row * 2)) + " to " + std::to_string(outlet.right) + "," +
+                std::to_string(outlet.down) + (outlet.upper ? " above" : "");
+        }
+        return found;
+    };
+    const std::string east = " " + std::to_string(BorderTile::kEast) + "; ", west = " " + std::to_string(BorderTile::kWest) + "; ";
+    check_same(build(12, 6, 0), "14,10" + east + "15,10" + west + "from 30,21 to 0,1", "a trail of six tiles that begins at a basin comes out between its two stones in the middle");
+    check_same(build(12, 5, 0), "13,10" + east + "14,10" + west + "from 28,21 to 0,1", "one of five as well");
+    check_same(build(12, 6, 1), std::string(), "one that lies a tile away comes from somewhere else");
+    check_same(build(0, 0, 0), std::string(), "and a dry basin is whole");
+}
+
 }  // namespace
 
 int main() {
@@ -225,5 +327,7 @@ int main() {
     test_depth();
     test_thick();
     test_beside();
+    test_run_out();
+    test_outlets();
     return result();
 }
