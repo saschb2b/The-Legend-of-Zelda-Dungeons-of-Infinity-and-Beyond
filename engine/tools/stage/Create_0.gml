@@ -292,6 +292,8 @@ function Leave(steps, how, position) {
         if (other.Been[ConnectedRoomIndex] < least) { least = other.Been[ConnectedRoomIndex]; found = id; }
     }
     if (found == noone) throw "no open door leads out of this room";
+    // The game lets nobody out of one who carries something. Put past that door he would stand in the doorway outside, where nobody else gets to
+    if (house && instance_exists(oLink.ItemHolding)) throw "nobody gets out of a house with something in his hands";
     Through = found;
     ThroughTogether = how == "both";
     Waits = steps;

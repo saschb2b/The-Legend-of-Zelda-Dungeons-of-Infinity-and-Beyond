@@ -62,6 +62,7 @@ struct Relief {
     // how far it is from the edge: more than a half on grass, and a whole one so many pixels away.
     static constexpr float kBeside = 32768, kTrodden = 8 * kBeside, kEdge = 12.75f;
     std::vector<Corner> corners;
+    std::vector<Corner> hidden;  // Faces of walls that no eye above sees, if they were asked for (ReliefBuilder::spare_hidden). Only the heights know of them.
 
     // Of a room with walls that stand straight:
     std::unique_ptr<const Walls> walls;
