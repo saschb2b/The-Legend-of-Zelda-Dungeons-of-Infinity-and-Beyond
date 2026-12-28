@@ -376,6 +376,28 @@ const tests = {
     equal([asked, heard], [[false, true, false, true], 0], 'when it asks, and what the program hears');
     visit.close();
   },
+  async 'whoever says yes to that gives up the floor, and whoever stays or is not asked keeps it'() {
+    const all = [0, 1].map(player => `${SAVES}/stairs-${player}`);
+    await forget(SAVES);
+    await saves(SAVES, {'stairs-0': 'a floor', 'stairs-1': 'that of another player'}, 1);
+    const left = [], leave = async (touched, ...events) => {
+      const visit = await Visit.open('none', '?play'), {window} = visit;
+      await until(() => window.started, 'the start of the program');
+      left.push(Object.keys(await saves(SAVES)).length);
+      Object.defineProperty(window.navigator, 'userActivation', {value: {hasBeenActive: touched}});
+      window.Module.onUnsaved(true, 'stairs-0');
+      for (const name of events) window.dispatchEvent(new window.Event(name, {cancelable: true}));
+      visit.close();
+    };
+    await leave(true, 'pagehide');                             // a phone, which does not ask
+    await leave(true, 'beforeunload', 'keydown', 'pagehide');  // stays, and later the page goes without a question
+    await leave(false, 'beforeunload', 'pagehide');            // a controller alone: the browser asks nobody who has not touched the page
+    await leave(true, 'beforeunload', 'pagehide');             // yes
+    equal(Object.keys(await saves(SAVES)), all, 'the files until the next start');
+    await leave(true);
+    equal([left, Object.keys(await saves(SAVES))], [[2, 2, 2, 2, 1], all.slice(1)], 'how many there were at each start, and which one is left');
+    await forget(SAVES);
+  },
   async 'F11 is the full screen of the page, in which ESC belongs to the game'() {
     const visit = await Visit.open('none', '?again'), {window} = visit, {document} = window, root = document.documentElement, locked = [];
     const press = () => !document.body.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'F11', bubbles: true, cancelable: true}));
@@ -407,6 +429,19 @@ const tests = {
         }
       }
     }
+    visit.close();
+  },
+  async 'the button for the full screen goes while the glass belongs to the game'() {
+    const visit = await Visit.open('none', '?play'), {window} = visit, button = visit.get('screen');
+    await until(() => window.started, 'the start of the program');
+    window.Module.onOpened();
+    button.hidden = false;
+    const looks = () => window.getComputedStyle(button).visibility;
+    equal(looks(), 'visible', 'on the first page');
+    window.Module.onInGame(true);
+    await until(() => looks() === 'hidden', 'the button to go');
+    window.Module.onInGame(false);
+    await until(() => looks() === 'visible', 'the button to come back');
     visit.close();
   },
   async 'a game that stops says why'() {

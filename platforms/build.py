@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE]
+  python3 platforms/build.py android|handheld|ios|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
 
-The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the app for
-macOS is made by the Mac on which this runs. Nobody has signed the app for Android yet, see platforms/apk/sign.sh.
+The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the apps for
+macOS and iOS are made by the Mac on which this runs, the latter with Xcode. Nobody has signed the app for Android yet, see
+platforms/apk/sign.sh, and that for iOS is signed by whoever installs it.
+
+Linux, macOS and Windows get online play (engine/docs/ONLINE.md) if FOLDER has Epic's SDK, with Include, Bin and ThirdPartyNotices, and the environment the
+five EOS_… values of VALUES. BEYOND_EOS=FOLDER does the same. Without one of them the package is the same but for that.
 """
 import argparse
 import hashlib
+import html
 import json
 import os
 import plistlib
@@ -22,6 +27,9 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'engine/tools'))
+import po  # noqa: E402
+
 HERE = ROOT / 'platforms'
 WORK = ROOT / '.build/packages'
 DIST = ROOT / 'dist'
@@ -41,13 +49,44 @@ def image(target):
     return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
-def in_container(target, out, *command):
+def in_container(target, out, *command, options=()):
     """Runs a command in the image of this target. It reads this checkout as /source and can only write to `out`, as /out. Where a
     tool writes a date, it is always the same one."""
     jobs = os.environ.get('JOBS')
     limits = ('--cpus', jobs, '--memory', '4g') if jobs else ()
     run('docker', 'run', '--rm', '--network', 'none', *limits, '--user', f'{os.getuid()}:{os.getgid()}', '-e', 'SOURCE_DATE_EPOCH=1767225600',
-        '-v', f'{ROOT}:/source:ro', '-v', f'{out}:/out', image(target), 'nice', *command)
+        '-v', f'{ROOT}:/source:ro', '-v', f'{out}:/out', *options, image(target), 'nice', *command)
+
+
+# Playing together over the internet
+
+VALUES = ('EOS_PRODUCT_ID', 'EOS_SANDBOX_ID', 'EOS_DEPLOYMENT_ID', 'EOS_CLIENT_ID', 'EOS_CLIENT_SECRET')
+LIBRARIES = {'linux': 'libEOSSDK-Linux-Shipping.so', 'macos': 'libEOSSDK-Mac-Shipping.dylib', 'windows': 'EOSSDK-Win64-Shipping.dll'}
+
+
+def epic(target):
+    """The folder of Epic's SDK if this package gets online play."""
+    folder = os.environ.get('BEYOND_EOS')
+    if target in LIBRARIES and folder and all(map(os.environ.get, VALUES)):
+        return Path(folder).resolve()
+
+
+def terms(target):
+    """What a player agrees to with Epic's library in a package, and whose work is in it."""
+    sdk = epic(target)
+    return {'licenses/EULA.txt': HERE / 'licenses/online/EULA.txt',
+            'licenses/EOS/ThirdPartySoftwareNotice.txt': sdk / 'ThirdPartyNotices/ThirdPartySoftwareNotice.txt'} if sdk else {}
+
+
+def library(target, folder=''):
+    sdk = epic(target)
+    return {folder + LIBRARIES[target]: sdk / 'Bin' / LIBRARIES[target]} if sdk else {}
+
+
+def lay(files, folder):
+    for name, file in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, folder / name)
 
 
 def additions(out, touch=True):
@@ -62,10 +101,29 @@ def additions(out, touch=True):
     run(sys.executable, ROOT / 'engine/tools/additions.py', game, out / 'beyond.pack')
 
 
+def words(group):
+    """What a player reads outside of the game: the texts whose keys begin with `group`, for every language that has some. All of them in English."""
+    found = {'en': {entry.key: entry.source for entry in po.read(ROOT / f'game/text/en/{group}.po').entries}}
+    for language in translations():
+        found[language.path.stem] = {entry.key: entry.texts[0] for entry in language.entries if entry.key in found['en'] and any(entry.texts)}
+    return {language: texts for language, texts in found.items() if texts}
+
+
+def translations():
+    """The files of the languages that are in the game, without English."""
+    return [language for language in map(po.read, sorted((ROOT / 'game/text').glob('*.po'))) if language.in_the_game]
+
+
+def languages():
+    """Their names, for a system that asks an app for its languages. It then lets the player choose one of them for this app, and Apple's systems show their
+    own dialogs in it, which would be English otherwise."""
+    return ['en', *(language.path.stem for language in translations())]
+
+
 def number_anew(out):
-    """The compiler of the scripts remembers the numbers that names got in earlier builds. With them the same source would not give the
-    same program as in an empty folder."""
-    for name in ('numbers.json', 'made.txt'):
+    """The compiler remembers the numbers that names and texts got in earlier builds. With them the same source would not give the same
+    program as in an empty folder."""
+    for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt'):
         (out / 'scripts' / name).unlink(missing_ok=True)
 
 
@@ -76,9 +134,11 @@ def compile(target, version, *options, folder='', result='beyond', before='', af
     number_anew(out)
     additions(out, touch)
     jobs = os.environ.get('JOBS') or len(os.sched_getaffinity(0))
+    sdk = epic(target)
+    values = [part for name in VALUES for part in ('-e', name)]  # Docker takes them from the environment, so no command shows them
     in_container(target, out, 'sh', '-ec', '\n'.join((
-        before, f'cmake -S /source/engine -B /out -DCMAKE_BUILD_TYPE=Release -DBEYOND_VERSION={version} {" ".join(options)}',
-        f'cmake --build /out --target beyond -- -j{jobs}', after)))
+        before, f'cmake -S /source/engine -B /out -DCMAKE_BUILD_TYPE=Release -DBEYOND_VERSION={version} -DBEYOND_EOS={"/eos" if sdk else ""} {" ".join(options)}',
+        f'cmake --build /out --target beyond -- -j{jobs}', after)), options=('-v', f'{sdk}:/eos:ro', *values) if sdk else ())
     return out / result
 
 
@@ -97,10 +157,11 @@ def needs(program):
 
 
 def licenses(system):
-    """Ours, and those of what the program contains, as one text for the player. Some systems have more inside than others."""
+    """Ours, and those of what the program contains, as one text for the player. Some systems have more inside than others. A package with Epic's library
+    comes under terms of its own, because that may not lie together with a program under the GPL."""
     here = HERE / 'licenses'
     about = here / 'dungeonsofinfinity.txt'
-    texts = [ROOT / 'LICENSE', about, *(file for file in sorted(here.glob('*.txt')) if file != about), *sorted((here / system).glob('*.txt'))]
+    texts = [here / 'online/EULA.txt' if epic(system) else ROOT / 'LICENSE', about, *(file for file in sorted(here.glob('*.txt')) if file != about), *sorted((here / system).glob('*.txt'))]
     return '\n\n'.join(text.read_text() for text in texts)
 
 
@@ -138,7 +199,7 @@ def write_zip(target, files):
             entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             entry.create_system = 3
             entry.compress_type = ZIP_DEFLATED
-            starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'#!'))
+            starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'#!'))
             entry.external_attr = (stat.S_IFREG | (0o755 if starts else 0o644)) << 16
             package.writestr(entry, data, compresslevel=9)
     return finished(target)
@@ -193,6 +254,14 @@ def linux(version, program=None, out=DIST):
     return app_image(program, out)
 
 
+def entry_of_apps():
+    """The entry in a desktop's list of apps, with its comment in every language: Comment[pt_BR]=…"""
+    comments = {'' if language == 'en' else f'[{language.replace("-", "_")}]': texts['setup.about'] for language, texts in words('setup').items()
+                if 'setup.about' in texts}
+    entry = (HERE / 'linux/beyond.desktop').read_text(encoding='utf-8')
+    return entry.replace('Comment=\n', ''.join(f'Comment{language}={text}\n' for language, text in comments.items()))
+
+
 def app_image(program, out):
     """A single file that starts like a program. In it is a folder with this one, and beside it what file managers and launchers read."""
     work = WORK / 'linux/image'
@@ -201,10 +270,11 @@ def app_image(program, out):
     folder.mkdir(parents=True)
     shutil.copy(program, folder / TITLE)
     (folder / 'AppRun').symlink_to(TITLE)
-    for file in ('beyond.desktop', 'beyond.png'):
-        shutil.copy(HERE / 'linux' / file, folder / file.replace('beyond', PACKAGE))
+    shutil.copy(HERE / 'linux/beyond.png', folder / f'{PACKAGE}.png')
+    (folder / f'{PACKAGE}.desktop').write_text(entry_of_apps(), encoding='utf-8')
     (folder / '.DirIcon').symlink_to(f'{PACKAGE}.png')
     (folder / 'LICENSE.txt').write_text(licenses('linux'))
+    lay(library('linux', 'lib/') | terms('linux'), folder)
     shutil.copy(HERE / 'recomplauncher.json', folder)
     in_container('linux', work, 'sh', '-ec', """
         chmod -R u=rwX,go=rX /out/folder
@@ -214,33 +284,64 @@ def app_image(program, out):
     return result_of(work, out / f'{NAME}-Linux.AppImage')
 
 
-AT_THE_BEGINNING = 'advapi32|gdi32|imm32|kernel32|msvcrt|ole32|oleaut32|setupapi|shell32|user32'  # everything else is loaded late
+AT_THE_BEGINNING = 'advapi32|gdi32|imm32|kernel32|msvcrt|ole32|oleaut32|setupapi|shell32|user32|ws2_32'  # Windows always takes them from its own folder. Everything else is loaded late
 
 
 def windows(version, program=None, out=DIST):
     if not program:
         program = compile('windows', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake', '-DCMAKE_PREFIX_PATH=/opt/sdl2',
-                          "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o /out/late.o -L/opt/late'", result='beyond.exe',
+                          "-DCMAKE_EXE_LINKER_FLAGS='-static -mwindows /out/resources.o /out/late.o /out/beside.o -L/opt/late'", result='beyond.exe',
                           # CMake does not know that the program needs the resources, so it always has to be linked anew
-                          before='rm -f /out/beyond.exe\nx86_64-w64-mingw32-windres --include-dir /source/platforms/windows '
-                                 f'-DNUMBERS={",".join(map(str, numbers(version)))} -DVERSION={version} '
+                          before='rm -f /out/beyond.exe\nx86_64-w64-mingw32-windres --include-dir /source/platforms '
+                                 f'-DNUMBERS={",".join(map(str, numbers(version)))} -DVERSION={version} {"-DEPIC" if epic("windows") else ""} '
                                  '/source/platforms/windows/beyond.rc /out/resources.o\n'
-                                 'x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -c /source/platforms/windows/late.c -o /out/late.o',
+                                 'for part in late beside; do '
+                                 'x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -c /source/platforms/windows/$part.c -o /out/$part.o; done',
                           after='x86_64-w64-mingw32-strip /out/beyond.exe\n'
                                 f'if x86_64-w64-mingw32-objdump -p /out/beyond.exe | grep "DLL Name" | grep -viE " ({AT_THE_BEGINNING})\\.dll"; '
                                 'then echo "The program needs these before it begins. Add them to /opt/late."; exit 1; fi')
     write_zip(out / f'{NAME}-Windows.zip', {
-        f'{TITLE}.exe': program, 'LICENSE.txt': licenses('windows'), 'recomplauncher.json': HERE / 'recomplauncher.json'})
+        f'{TITLE}.exe': program, **library('windows'), 'LICENSE.txt': licenses('windows'), **terms('windows'), 'recomplauncher.json': HERE / 'recomplauncher.json'})
     return setup(version, program, out)
+
+
+# The languages that NSIS has its own words for, as it calls them. In others the installer speaks English.
+OF_INSTALLER = {'en': 'English', 'ca': 'Catalan', 'cs': 'Czech', 'cy': 'Welsh', 'da': 'Danish', 'de': 'German', 'es': 'Spanish', 'et': 'Estonian', 'eu': 'Basque',
+                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'lt': 'Lithuanian',
+                'lv': 'Latvian', 'nb': 'Norwegian', 'nl': 'Dutch', 'pl': 'Polish', 'pt': 'Portuguese', 'pt-BR': 'PortugueseBR', 'ro': 'Romanian', 'sk': 'Slovak',
+                'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish'}
+
+
+def words_of_installer():
+    """For setup.nsi: its languages and its sentences in each. Windows chooses one of them, the first if none fits."""
+    there, lines = words('setup'), []
+    asked = re.findall(r'\$\((\w+)\)', (HERE / 'windows/setup.nsi').read_text(encoding='utf-8'))
+    for language, texts in there.items():
+        if language not in OF_INSTALLER:
+            continue
+        name = OF_INSTALLER[language]
+        lines.append(f'!insertmacro MUI_LANGUAGE {name}')
+        for name_of_text in dict.fromkeys(asked):
+            key = f'setup.{name_of_text}'
+            text = texts.get(key, there['en'][key]).replace('$', '$$').replace('"', '$\\"').replace('\n', '$\\r$\\n').replace('{folder}', '$INSTDIR')
+            lines.append(f'LangString {name_of_text} ${{LANG_{name.upper()}}} "{text}"')
+    return '\n'.join(lines) + '\n'
 
 
 def setup(version, program, out):
     work = WORK / 'windows/setup'
     work.mkdir(parents=True, exist_ok=True)
+    (work / 'words.nsh').write_text(words_of_installer(), encoding='utf-8')
     shutil.copy(program, work / f'{TITLE}.exe')
     (work / 'LICENSE.txt').write_text(licenses('windows'))
+    asks = []
+    if epic('windows'):
+        lay(library('windows') | terms('windows'), work)
+        agreement = re.sub(r'(?<=\S)\n(?=\S)', ' ', (work / 'licenses/EULA.txt').read_text())  # the window breaks the lines itself
+        (work / 'terms.txt').write_text(agreement, encoding='utf-8-sig', newline='\r\n')
+        asks = [f'-DTERMS={hashlib.sha256(agreement.encode()).hexdigest()[:16]}']
     in_container('windows', work, 'makensis', '-V2', '-WX', '-DFILES=/out', f'-DVERSION={version}', f'-DNUMBERS={".".join(map(str, numbers(version)))}',
-                 '/source/platforms/windows/setup.nsi')
+                 *asks, '/source/platforms/windows/setup.nsi')
     return result_of(work, out / f'{NAME}-Windows-Setup.exe')
 
 
@@ -254,13 +355,17 @@ def macos(version, program=None, out=DIST):
     app = disk / f'{TITLE}.app'
     for folder in ('MacOS', 'Resources'):
         (app / 'Contents' / folder).mkdir(parents=True)
+    lay(library('macos', 'Frameworks/') | {f'Resources/{name}': file for name, file in terms('macos').items()}, app / 'Contents')
     shutil.copy(program or compile_on_mac(version), app / 'Contents/MacOS' / TITLE)
     shutil.copy(HERE / 'macos/beyond.icns', app / 'Contents/Resources')
     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({
         'CFBundleName': TITLE, 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundleIconFile': 'beyond', 'CFBundlePackageType': 'APPL',
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': languages(),
         'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)), 'LSMinimumSystemVersion': OLDEST_MACOS,
-        'LSApplicationCategoryType': 'public.app-category.games', 'NSHighResolutionCapable': True}))
-    run('codesign', '--force', '--sign', '-', app)  # no Mac with Apple's processor starts a program without a signature. This one names nobody
+        'LSApplicationCategoryType': 'public.app-category.games', 'LSSupportsGameMode': True, 'NSHighResolutionCapable': True}))
+    # No Mac with Apple's processor starts a program without a signature. This one names nobody. Epic's own one is no longer right in a copy
+    for signed in (*(app / 'Contents' / name for name in library('macos', 'Frameworks/')), app):
+        run('codesign', '--force', '--sign', '-', signed)
     (disk / 'Applications').symlink_to('/Applications')
     (disk / 'LICENSE.txt').write_text(licenses('macos'))
     for file, name in {'How to open it.txt': 'How to open it.txt', 'window': '.DS_Store'}.items():
@@ -287,9 +392,65 @@ def compile_on_mac(version):
     number_anew(out)
     additions(out)
     run('cmake', '-S', ROOT / 'engine', '-B', out, '-DCMAKE_BUILD_TYPE=Release', f'-DBEYOND_VERSION={version}', f'-DBEYOND_PACK={out}/beyond.pack',
-        f'-DCMAKE_PREFIX_PATH={out}/sdl2', *both)
+        f'-DBEYOND_EOS={epic("macos") or ""}', f'-DCMAKE_PREFIX_PATH={out}/sdl2', *both)
     run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
     run('strip', '-S', out / 'beyond')  # keeps the names of the functions, too
+    return out / 'beyond'
+
+
+# iPhone and iPad
+
+OLDEST_IOS = '14.0'
+
+
+def ios(version, program=None, out=DIST, sdk='iphoneos'):
+    """The app for SideStore and AltStore, a ZIP with the folder Payload. They sign it in the name of their player. With the SDK
+    `iphonesimulator` it runs in the Simulator of this Mac."""
+    program = program or compile_for_ios(version, sdk)
+    payload = WORK / sdk / 'Payload'
+    app = payload / f'{TITLE}.app'
+    shutil.rmtree(payload, ignore_errors=True)
+    app.mkdir(parents=True)
+    shutil.copy(program, app / TITLE)
+    (app / 'licenses.txt').write_text(licenses('ios'))
+    more = WORK / sdk / 'icon.plist'  # what the icons, which are in several sizes now, are called in the Info.plist
+    run('xcrun', 'actool', HERE / 'ios/Assets.xcassets', '--compile', app, '--platform', sdk, '--minimum-deployment-target', OLDEST_IOS,
+        '--target-device', 'iphone', '--target-device', 'ipad', '--app-icon', 'AppIcon', '--output-partial-info-plist', more, '--errors', '--warnings')
+    every_way = [f'UIInterfaceOrientation{way}' for way in ('Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight')]
+    (app / 'Info.plist').write_bytes(plistlib.dumps({
+        'CFBundleName': TITLE, 'CFBundleDisplayName': 'Dungeons', 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundlePackageType': 'APPL',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleShortVersionString': version, 'CFBundleVersion': str(one_number(version)),
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': languages(),
+        'CFBundleSupportedPlatforms': ['iPhoneOS' if sdk == 'iphoneos' else 'iPhoneSimulator'], 'MinimumOSVersion': OLDEST_IOS, 'LSRequiresIPhoneOS': True,
+        'UIDeviceFamily': [1, 2], 'UIRequiredDeviceCapabilities': ['arm64', 'opengles-2'], 'LSApplicationCategoryType': 'public.app-category.games',
+        'UILaunchScreen': {'UIColorName': 'Background'}, 'UIStatusBarHidden': True, 'UIRequiresFullScreen': True,
+        'UISupportedInterfaceOrientations': [way for way in every_way if not way.endswith('Down')], 'UISupportedInterfaceOrientations~ipad': every_way,
+        'UIFileSharingEnabled': True, 'LSSupportsOpeningDocumentsInPlace': True,  # the player finds the saves in the app Files
+        'UIApplicationSupportsIndirectInputEvents': True, 'GCSupportsControllerUserInteraction': True,
+        'LSSupportsGameMode': True, 'GCSupportsGameMode': True,  # controllers answer faster then. The second one is for the first versions of iOS 18
+        'CADisableMinimumFrameDurationOnPhone': True,  # without it an iPhone whose display has 120 Hz shows 60 pictures
+        'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}, 'ITSAppUsesNonExemptEncryption': False, **plistlib.loads(more.read_bytes())}))
+    run('codesign', '--force', '--sign', '-', app)
+    if sdk != 'iphoneos':
+        return app
+    write_zip(out / f'{NAME}-iOS.ipa', {file.relative_to(payload.parent).as_posix(): file for file in sorted(app.rglob('*')) if file.is_file()})
+    return finished(out / f'{NAME}-iOS.ipa')
+
+
+def compile_for_ios(version, sdk):
+    out = WORK / sdk
+    processor = 'arm64' if sdk == 'iphoneos' else os.uname().machine  # the Simulator has that of its Mac
+    phone = ('-DCMAKE_SYSTEM_NAME=iOS', f'-DCMAKE_OSX_SYSROOT={sdk}', f'-DCMAKE_OSX_ARCHITECTURES={processor}', f'-DCMAKE_OSX_DEPLOYMENT_TARGET={OLDEST_IOS}',
+             '-DCMAKE_MACOSX_BUNDLE=OFF')
+    if not (out / 'sdl2/lib/libSDL2.a').exists():
+        # HIDAPI would ask the player for Bluetooth. Controllers come by Apple's own library
+        run('env', f'PREFIX={out}/sdl2', 'sh', HERE / 'docker/sdl2.sh', *phone, '-DSDL_HIDAPI=OFF')
+    number_anew(out)
+    additions(out)
+    run('cmake', '-S', ROOT / 'engine', '-B', out, '-DCMAKE_BUILD_TYPE=Release', f'-DBEYOND_VERSION={version}', f'-DBEYOND_PACK={out}/beyond.pack',
+        f'-DSDL2_DIR={out}/sdl2/lib/cmake/SDL2', *phone)
+    run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
+    run('strip', '-S', out / 'beyond')
     return out / 'beyond'
 
 
@@ -319,6 +480,9 @@ def android(version, program=None, out=DIST):
     """`program` is a folder with lib/ABI/libmain.so, lib/ABI/libSDL2.so and assets/beyond.pack."""
     app = program or compile_app(version)
     (app / 'assets/licenses.txt').write_text(licenses('android'))
+    (app / 'res/xml').mkdir(parents=True, exist_ok=True)
+    (app / 'res/xml/languages.xml').write_text('<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n' + ''.join(
+        f'    <locale android:name="{language}" />\n' for language in languages()) + '</locale-config>\n')
     in_container('android', app, 'sh', '/source/platforms/apk/make.sh', version, one_number(version))
     out.mkdir(parents=True, exist_ok=True)
     return finished((app / 'app.apk').replace(out / f'{NAME}-Android-unsigned.apk'))
@@ -351,7 +515,7 @@ def web(version, program=None, out=DIST):
     program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
                                  "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'", result='beyond.js')
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
-    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
+    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'words.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']
     page = out / 'web'
     shutil.rmtree(page, ignore_errors=True)
@@ -359,19 +523,26 @@ def web(version, program=None, out=DIST):
     for file in (*(program.with_name(part) for part in ours[:3]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png', ROOT / 'web/statistics.js'):
         shutil.copy(file, page)
     (page / 'licenses.txt').write_text(licenses('web'))
+    said = words('browser')
+    (page / 'words.js').write_text(f'const WORDS = {json.dumps(said, ensure_ascii=False)};\n', encoding='utf-8')
     digest = hashlib.sha256(version.encode())
     for file in sorted(page.iterdir()):
         digest.update(file.read_bytes())
     build = digest.hexdigest()[:16]
     places = {'HASH': build, 'NAME': TITLE, 'VERSION': version, 'HOME': HOME,
-              'FILES': json.dumps(['./', *(f'{part}?{build}' for part in ours), *others])}
+              'FILES': json.dumps(['./', *(f'{part}?{build}' for part in ours), *others]),
+              'NOSCRIPT': '<br>'.join(f'<span lang="{language}">{html.escape(texts["browser.no_script"], quote=False)}</span>'
+                                      for language, texts in said.items() if 'browser.no_script' in texts)}
     for file in ('index.html', 'page.css', 'offline.js', 'app.webmanifest'):
-        text = (page / file).read_text()
-        (page / file).write_text(re.sub('@@([A-Z]+)@@', lambda place: places[place[1]], text))
+        text = (page / file).read_text(encoding='utf-8')
+        text = re.sub('@@([A-Z]+)@@', lambda place: places[place[1]], text)
+        # The English words stand in the page itself. Its script puts others there, and the browser has something to show before that.
+        text = re.sub(r'(<\w+ [^<>]*data-say="([^"]+)"[^<>]*>)', lambda place: place[1] + html.escape(said['en'][place[2]], quote=False), text)
+        (page / file).write_text(text, encoding='utf-8')
     return finished(page)
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
+TARGETS = {'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
 
 
 def version(text):
@@ -385,8 +556,15 @@ def main():
     parser.add_argument('target', choices=TARGETS)
     parser.add_argument('--version', type=version, default='0.0.0', help='0.0.0 if it is not given')
     parser.add_argument('--program', type=Path, help='take this program instead of building one')
+    parser.add_argument('--simulator', action='store_true', help='with ios: the app for the Simulator of this Mac, in .build/packages/iphonesimulator')
+    parser.add_argument('--eos', type=Path, metavar='FOLDER', help="Epic's SDK, for online play on Linux, macOS and Windows")
     args = parser.parse_args()
-    TARGETS[args.target](args.version, args.program)
+    if args.eos:
+        os.environ['BEYOND_EOS'] = str(args.eos)
+    if args.target in LIBRARIES:
+        lacks = [name for name in ('BEYOND_EOS', *VALUES) if not os.environ.get(name)]
+        print(f'Without online play: {", ".join(lacks)} is not there.' if lacks else 'With online play.')
+    TARGETS[args.target](args.version, args.program, **({'sdk': 'iphonesimulator'} if args.simulator else {}))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,30 @@
+# Epic's library, which carries a game over the internet (engine/docs/ONLINE.md). It may not lie in a public repository, so it comes from the owner's
+# private one, which holds a single archive. Its checksum says which one that has to be, so another one there stops the packages. GitHub gives the key to
+# `main`, to tags and to branches of this repository. Forks and Dependabot have none, and their packages are the same without online play.
+name: Epic's library
+description: Fetches the SDK of Epic Online Services for platforms/build.py
+inputs:
+  key:
+    description: The deploy key for the private repository, empty if there is none
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: ${{ !inputs.key }}
+      shell: bash
+      run: echo "::warning title=Without online play::The key for Epic's library is not here, so this package cannot play over the internet."
+    - if: ${{ inputs.key }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: saschb2b/open-work-work-eos-sdk
+        ssh-key: ${{ inputs.key }}
+        persist-credentials: false
+        path: .build/epic
+    - if: ${{ inputs.key }}
+      shell: bash
+      run: |
+        cd .build/epic
+        echo "758586059c3ff9694cc80f1c504a368b4c2c46aa60d4b297d672b29330bb7595  $(ls ./*.zip)" | shasum -a 256 -c
+        unzip -q ./*.zip
+        mv ThirdPartyNotices SDK
+        echo "BEYOND_EOS=$PWD/SDK" >> "$GITHUB_ENV"

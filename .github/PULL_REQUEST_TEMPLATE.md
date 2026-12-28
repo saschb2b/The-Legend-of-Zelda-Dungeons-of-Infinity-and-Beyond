@@ -12,7 +12,7 @@ Here, one or two sentences: what was wrong or missing, and what a player sees no
 
 <!-- Something one sees: whole pictures of the game, before and after, or a film of what moves. Drag the files in here. No table of words for it.
 Speed or memory: a table with numbers. Everything else: three to five lines of what a test says, as a block of code.
-A file of the view has changed, but nothing looks different? **Looks the same:** and why. Only words in documents? Take this part out -->
+A file of the view has changed, but nothing looks different? **Looks the same:** and why. Only words in documents, or a translation? Take this part out -->
 | Before | After |
 | --- | --- |
 | … | … |

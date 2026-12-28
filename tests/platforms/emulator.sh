@@ -33,9 +33,12 @@ press() { # BUTTON [MILLISECONDS]
   -port "$port" > "$out/emulator.txt" 2>&1 &
 trap 'adb emu kill; "$ANDROID_HOME/platform-tools/adb" kill-server' EXIT
 trap 'exit 1' INT TERM
+tries=0
 until [ "$(timeout 5 "$ANDROID_HOME/platform-tools/adb" -s emulator-$port shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
   kill -0 $! 2> /dev/null || { cat "$out/emulator.txt"; exit 1; }
   sleep 2
+  # A server of adb that has met the phone too early loses it and never looks for it again. A new one finds it.
+  [ $((tries = tries + 1, tries % 30)) != 0 ] || "$ANDROID_HOME/platform-tools/adb" kill-server || true
 done
 # The emulator frees the rotation and changes the time until the screen goes off, a moment after it says so.
 until grep -q 'screen off timeout' "$out/emulator.txt"; do sleep 1; done

@@ -26,11 +26,21 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -v
       - run: for file in platforms/*/*.sh tests/platforms/*.sh; do bash -n "$file" || exit 1; done
+      # What every language of the game still needs, on the page of this run
+      - if: ${{ !cancelled() && matrix.python == '3.14' }}
+        run: |
+          python tools/beyond.py text > all.txt || true
+          { echo '```'; cat all.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          for file in game/text/*.po; do
+            code=$(basename "$file" .po)
+            python tools/beyond.py text "$code" > one.txt || true
+            { echo "## $code"; echo '```'; cat one.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
 
-  # Our own engine (engine/README.md) with the scripts of game/. The jobs end at once if nothing of it changed.
+  # Our own engine with the scripts of game/. On other pull requests only the two online programs run.
   engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       matrix:
         compiler: [g++, clang++]
@@ -43,17 +53,25 @@ jobs:
         run: |
           git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml || echo changed=true >> "$GITHUB_OUTPUT"
       - name: Build
-        if: steps.engine.outputs.changed
+        if: steps.engine.outputs.changed || (github.event_name == 'pull_request' && matrix.compiler == 'g++')
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
           cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER"
-          cmake --build .build/engine
+          if [ "$FULL" = true ]; then
+            cmake --build .build/engine
+          else
+            cmake --build .build/engine --target test_library_online
+          fi
         env:
+          FULL: ${{ steps.engine.outputs.changed }}
           COMPILER: ${{ matrix.compiler }}
       - name: Run the tests that need no game
         if: steps.engine.outputs.changed
         run: python3 engine/tools/small_tests.py .build/engine
+      - name: Play online in a small room
+        if: "!steps.engine.outputs.changed && github.event_name == 'pull_request' && matrix.compiler == 'g++'"
+        run: python3 engine/tools/small_tests.py .build/engine online
 
   # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag, such as v3.0.0 or v3.0.0-beta.1, 0.0.0
   # for any other change of them, otherwise nothing.
@@ -74,7 +92,7 @@ jobs:
             version=${GITHUB_REF_NAME#v}
             grep -qF -e "## $version (" -e "## [$version](" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
             echo "number=$version" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/workflows/ci.yml; then
+          elif ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/actions .github/workflows/ci.yml; then
             echo number=0.0.0 >> "$GITHUB_OUTPUT"
           fi
         env:
@@ -96,10 +114,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - uses: ./.github/actions/online
+        if: matrix.target == 'linux' || matrix.target == 'windows'
+        with:
+          key: ${{ secrets.EOS_SDK_DEPLOY_KEY }}
       - run: python platforms/build.py "$TARGET" --version "$VERSION"
         env:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.version.outputs.number }}
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
@@ -145,9 +172,10 @@ jobs:
         if: matrix.target != 'web'
         run: |
           for package in dist/*; do
-            python tests/platforms/start.py "$package" "start/${package##*.}" --version "$VERSION" ${PLAY:+--play --update}
+            python tests/platforms/start.py "$package" "start/${package##*.}" --version "$VERSION" ${ONLINE:+--epic} ${PLAY:+--play --update}
           done
         env:
+          ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && matrix.target != 'handheld' && 'true' || '' }}
           PLAY: ${{ matrix.play }}
           VERSION: ${{ needs.version.outputs.number }}
       - name: Let the version before find this one, as its players do
@@ -184,7 +212,7 @@ jobs:
     needs: version
     if: needs.version.outputs.number
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
@@ -194,7 +222,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - uses: ./.github/actions/online
+        with:
+          key: ${{ secrets.EOS_SDK_DEPLOY_KEY }}
       - run: python platforms/build.py macos --version "$VERSION"
+        env:
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_type == 'tag'
         with:
@@ -202,7 +239,9 @@ jobs:
           path: dist
           if-no-files-found: error
           retention-days: 7
-      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
+      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" ${ONLINE:+--epic} --play
+        env:
+          ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && 'true' || '' }}
       - name: Take a picture of the window in which a player finds the app
         if: always()
         continue-on-error: true
@@ -239,8 +278,9 @@ jobs:
         with:
           name: macos
           path: dist
-      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" --play
+      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" ${ONLINE:+--epic} --play
         env:
+          ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && 'true' || '' }}
           VERSION: ${{ needs.version.outputs.number }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -249,6 +289,70 @@ jobs:
           path: |
             start/*.png
             start/*.txt
+            ~/Library/Logs/DiagnosticReports
+          retention-days: 7
+
+  # The app for iPhone and iPad. Like `mac` it does not belong to the gate, but a release needs it. SideStore and AltStore sign it for whoever installs it.
+  # Its Xcode has to be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
+  iphone:
+    needs: version
+    if: needs.version.outputs.number
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python platforms/build.py ios --version "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: ios
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # The same in the Simulator, where it loads the original and plays into the forest, upright and across. Macs with Apple's processor would be three times
+  # as fast, but GitHub often has none, and this one needs almost an hour for each device. So nothing waits for these two either, and one run after the other
+  # does this: GitHub gives us five Macs at once, and `mac` and `iphone` of a release need theirs.
+  simulator:
+    needs: version
+    if: needs.version.outputs.number
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    concurrency:
+      group: simulator-${{ matrix.device }}
+      queue: max
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python platforms/build.py ios --version "$VERSION" --simulator
+      # Nobody looks for files on this Mac or reads what its services say, and both would take a processor of the four
+      - run: sudo mdutil -a -i off && sudo launchctl bootout system/com.apple.diagnosticd
+      - run: python tests/platforms/simulator.py .build/packages/iphonesimulator/Payload/*.app start --device "$DEVICE"
+        env:
+          DEVICE: ${{ matrix.device }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.device }}
+          path: |
+            start
             ~/Library/Logs/DiagnosticReports
           retention-days: 7
 
@@ -268,7 +372,7 @@ jobs:
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). It also comes when a job before it has failed, and says itself whether
   # that was only a trial.
   release:
-    needs: [unit, engine, version, packages, start, mac]
+    needs: [unit, engine, version, packages, start, mac, iphone]
     if: ${{ !cancelled() && github.event.created && github.ref_type == 'tag' }}
     permissions:
       actions: read

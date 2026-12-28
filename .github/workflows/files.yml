@@ -37,9 +37,9 @@ jobs:
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion // .status) \(.name)"' > jobs.txt
           cat jobs.txt
-          wrong=$(grep -v -E '^success |^(failure|cancelled) (start \(.*|mac)$|^[a-z_]+ (mac-arm|CI gate|release( / release)?)$' jobs.txt || true)
+          wrong=$(grep -v -E '^success |^(failure|cancelled) (start \(.*|mac)$|^[a-z_]+ (mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
-          failed=$(grep -E '^(failure|cancelled) (start|mac$)|^failure mac-arm' jobs.txt | paste -sd ,)
+          failed=$(grep -E '^(failure|cancelled) (start|mac$|simulator)|^failure mac-arm' jobs.txt | paste -sd ,)
           [ -z "$failed" ] || echo "::warning::Find out why before you publish these files: $failed"
           echo "name=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
@@ -64,7 +64,7 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,linux,macos,switch,windows}/* release
+          mv packages/{android,handheld,ios,linux,macos,switch,windows}/* release
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

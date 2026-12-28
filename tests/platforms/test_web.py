@@ -29,29 +29,31 @@ PROGRAM = '''(() => {
 })();'''
 COMPILER = shutil.which('c++')
 PLAYERS = build.ROOT / 'engine/tests/players/3.0.0-beta.1/players'
-# Pages of many sizes, and the four edges of each button that the program draws on them, and whether it is round: as usual, and as small and as large as a player can
-# have them
+# Pages of many sizes, and the four edges of each button that the program draws on its own pages there, and whether it is round. First with L and R in the
+# corners, as for somebody who has put something on them, then as the game has them for all others: there a page shows no STATUS
 BUTTONS = '''
 #include <cstdio>
 #include "system/touch_controls.h"
 
 int main() {
     beyond::TouchControls touch;
-    for (int width = 320; width <= 1360; width += 40) {
+    for (int all = 1; all >= 0; all--) for (int width = 320; width <= 1360; width += 40) {
+        touch.use_shoulders(all);
         for (int height = 320; height <= 1360; height += 40) {
             beyond::TouchScreen screen;
             screen.width = width;
             screen.height = height;
             touch.set_screen(screen);
-            for (const float size : {1.0f, 0.8f, 1.5f}) {
-                touch.choose({false, size, 0.5f});
-                std::printf("%d %d", width, height);
-                for (int i = 0; i < beyond::TouchControls::kControls; i++) {
-                    const auto& one = touch.shape(static_cast<beyond::TouchControls::Control>(i), beyond::TouchControls::kPlay);
-                    std::printf(" %g %g %g %g %d", one.x, one.y, one.x + one.width, one.y + one.height, one.round);
+            std::printf("%d %d", width, height);
+            for (int i = 0; i < beyond::TouchControls::kControls; i++) {
+                if (!all && i == beyond::TouchControls::kStatus) {
+                    std::printf(" 0 0 0 0 0");
+                    continue;
                 }
-                std::puts("");
+                const auto& one = touch.shape(static_cast<beyond::TouchControls::Control>(i), beyond::TouchControls::kPage);
+                std::printf(" %g %g %g %g %d", one.x, one.y, one.x + one.width, one.y + one.height, one.round);
             }
+            std::puts("");
         }
     }
 }'''
@@ -69,7 +71,7 @@ def buttons(folder):
     if not COMPILER:
         return []
     engine = build.ROOT / 'engine'
-    subprocess.run([COMPILER, '-std=c++17', '-I', engine, '-o', folder / 'buttons', '-x', 'c++', '-', *(engine / 'system' / name for name in ('touch_controls.cpp', 'touch_places.cpp'))],
+    subprocess.run([COMPILER, '-std=c++17', '-I', engine, '-o', folder / 'buttons', '-x', 'c++', '-', *(engine / 'system' / name for name in ('touch_controls.cpp', 'touch_places.cpp', 'touch_layout.cpp'))],
                    input=BUTTONS, text=True, check=True)
     lines = subprocess.run([folder / 'buttons'], capture_output=True, text=True, check=True).stdout.splitlines()
     return [list(map(float, line.split())) for line in lines]
@@ -201,7 +203,7 @@ class PageTests(unittest.TestCase):
                 (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = subprocess.Popen([BROWSER, '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run',
+            browser = subprocess.Popen([BROWSER, '--headless=new', '--password-store=basic', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run',
                                         '--no-sandbox', f'--user-data-dir={folder / "profile"}', f'http://127.0.0.1:{server.server_port}/test.html'],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:

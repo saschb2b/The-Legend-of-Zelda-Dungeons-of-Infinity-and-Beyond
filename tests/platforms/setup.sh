@@ -49,6 +49,13 @@ close_game() { # with a click beside the window that waits, again and again whil
   done
 }
 all_there() { ls "$folder/$name.exe" "$folder/LICENSE.txt" "$folder/Uninstall.exe" "${links[@]}"; }
+asks() { import -window root -crop 1x1+800+334 txt:- | grep -qi "#FFFFFF"; } # an empty line of the terms. Everything else in this window is grey there
+agree() { # PICTURE A Setup with online play first shows its terms
+  for ((n = 0; n < 16; n++)); do
+    if asks; then picture "$1"; echo "     The terms are there"; xdotool key alt+a; sleep 1; return; fi
+    sleep 0.25
+  done
+}
 nothing_there() { ! ls -d "$folder" "${links[@]}" 2> /dev/null && ! wine reg query "$entry" 2> /dev/null; }
 
 mkdir -p "$data/savedata"
@@ -56,6 +63,7 @@ touch "$data/savedata/of the player"
 cp /original.zip "$data/zeldadoi.zip"
 wine /setup.exe > /dev/null 2>&1 &
 sleep 1.5; picture 1-setup
+agree 1-terms
 check "Setup starts the game, and it finds the original" soon test -f "$data/zeldadoi.port"
 sleep 10; picture 2-game
 check "The program, its uninstaller and both links are there" all_there
@@ -68,18 +76,28 @@ code=0; wine /next.exe /S > /dev/null 2>&1 || code=$?
 check "Unseen it gives up after a minute" [ $code = 2 ]
 check "Nothing has changed" now "$first"
 wine /next.exe > /dev/null 2>&1 & setup=$!
-sleep 5; picture 3-waits
+agree 3-terms
+sleep 3; picture 3-waits
 click 872 527
 check "Cancel ends it" soon not kill -0 $setup
 check "The game is still open" plays
 wine /next.exe > /dev/null 2>&1 &
-sleep 5
+agree 3-terms
+sleep 3
 close_game
 check "It goes on when the game is closed" soon not now "$first"
 check "It starts the new one" soon plays
 sleep 15; picture 4-next
 check "The link that the player has deleted stays away" [ ! -e "${links[0]}" ]
 check "The one in the start menu is there" [ -e "${links[1]}" ]
+if wine reg query "$entry" /v Terms > /dev/null 2>&1; then
+  check "The library of Epic is there with its terms" ls "$folder/EOSSDK-Win64-Shipping.dll" "$folder/licenses/EULA.txt" "$folder/licenses/EOS/ThirdPartySoftwareNotice.txt"
+  wine /next.exe > /dev/null 2>&1 & setup=$!
+  sleep 4; picture 4-again
+  check "Whoever has agreed is not asked again" not asks
+  click 872 527
+  check "And can still cancel" soon not kill -0 $setup
+fi
 
 echo "The uninstaller, while the game is open"
 wine "$folder/Uninstall.exe" > /dev/null 2>&1 &

@@ -1,0 +1,61 @@
+DUNGEONS OF INFINITY AND BEYOND - END USER LICENSE AGREEMENT
+
+Last updated: 28 December 2026
+
+This agreement is between you and the Dungeons of Infinity and Beyond project
+(https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond). It covers the program and everything
+distributed with it (the "Software"). By installing, copying or running the Software you agree to it. If you do not
+agree, do not install or run the Software.
+
+1. THE PROGRAM
+
+The source code of the program is free software. It is published under the GNU General Public License, version 3, at the
+address above, and nothing in this agreement limits what that license lets you do with the source code. The packages
+for players are published by the owner of that code under this agreement, because they also contain the library of Epic
+Online Services, which may not be combined with code under that license. The Software also contains third-party
+components under their own licenses, listed in the "licenses" folder or the license file beside the program.
+
+2. THE GAME
+
+The Software is a fan project and free of charge. The original Dungeons of Infinity by Justin Bohemier is not in the
+packages: the program fetches it from PortMaster's public release when it starts for the first time. The game's
+pictures, sounds, characters and names are not part of this agreement and belong to their owners. The Software is not
+made, endorsed or supported by Nintendo. The Legend of Zelda is a trademark of Nintendo.
+
+3. EPIC ONLINE SERVICES
+
+The Software may include the Epic Online Services SDK and use Epic Online Services for playing over the internet. The
+SDK, the services and all other materials Epic Games provides for them are the "Epic Materials"; they are owned by Epic
+Games, Inc. and its licensors and are licensed, not sold. You may not separate the Epic Materials from the Software,
+reverse engineer them, or use them other than through the Software.
+
+THE EPIC MATERIALS ARE PROVIDED "AS IS" AND "AS AVAILABLE", WITH ALL FAULTS. TO THE MAXIMUM EXTENT PERMITTED BY LAW,
+EPIC GAMES, INC., EPIC GAMES COMMERCE GMBH, THEIR AFFILIATES AND LICENSORS, AND THE DUNGEONS OF INFINITY AND BEYOND
+PROJECT MAKE NO REPRESENTATIONS, WARRANTIES OR CONDITIONS OF ANY KIND ABOUT THE EPIC MATERIALS, EXPRESS, IMPLIED OR
+STATUTORY, INCLUDING ANY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, AVAILABILITY OR
+ACCURACY, AND DISCLAIM ALL LIABILITY FOR ANY LOSS OR DAMAGE ARISING FROM OR RELATED TO THE EPIC MATERIALS OR YOUR USE
+OF OR INABILITY TO USE THEM. Epic Games is a third-party beneficiary of this section and may enforce it.
+
+4. YOUR DATA
+
+Playing alone and playing together on one screen do not contact Epic. The first time you choose to play over the
+internet, the Software asks you. Only after your yes does it sign in to Epic Online Services, with an anonymous
+identifier created on your device; you do not need an Epic account. To open, find and join a game, Epic processes that
+identifier, your IP address, the code of the invitation and the version of the Software, and may relay game traffic
+through its servers. Your friend's device receives the name you chose in the game and, where the two devices reach each
+other directly, your IP address. Epic's privacy policy applies to what Epic processes:
+https://www.epicgames.com/site/privacypolicy.
+
+The project itself collects nothing without your yes. What the Software can send when you agree to its statistics is
+listed in docs/STATISTICS.md at the address above.
+
+5. NO WARRANTY AND LIMITATION OF LIABILITY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. TO THE MAXIMUM EXTENT PERMITTED BY
+LAW, THE AUTHORS AND COPYRIGHT HOLDERS OF THE SOFTWARE ARE NOT LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE. Some jurisdictions do not allow these exclusions; there they apply
+as far as the law allows.
+
+6. CHANGES
+
+A newer version of the Software may come with a newer version of this agreement, which applies to that version.

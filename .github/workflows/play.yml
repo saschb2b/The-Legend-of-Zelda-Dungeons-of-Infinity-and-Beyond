@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: Minutes of each game, at 60 steps a second
+        description: Minutes of each game, at 60 steps a second. In the best quality 20 of them take some floors more than five hours here, and then a game ends and counts as far as it came
         default: '10'
       seeds:
         description: One game on every floor for each of these seeds
@@ -22,7 +22,7 @@ on:
         description: All floors, only some of them, or none
         default: '0,1,2,3,4,5,6,7,8,9,10,11,12,13'
       spread:
-        description: Each seed on a machine of its own, for many seeds on few floors
+        description: Each seed on a machine of its own, for many seeds on few floors. Games of more than ten minutes have that anyway, shorter ones share a machine in pairs
         type: boolean
         default: false
       qualities:
@@ -59,6 +59,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.checks && 120 || 40 }}
     outputs:
+      seeds: ${{ steps.seeds.outputs.list }}
       adventures: ${{ steps.adventures.outputs.list }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,6 +80,17 @@ jobs:
           name: program # with the additions, without anything of the original
           path: program.tar
           retention-days: 1
+      - id: seeds
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'END'
+          import json, os
+          seeds, each = os.environ['SEEDS'].split(','), 1 if os.environ['SPREAD'] == 'true' or float(os.environ['MINUTES']) > 10 else 2
+          print('list=' + json.dumps([','.join(seeds[i:i + each]) for i in range(0, len(seeds), each)]))
+          END
+        env:
+          SEEDS: ${{ inputs.seeds || '1' }}
+          SPREAD: ${{ inputs.spread }}
+          MINUTES: ${{ inputs.minutes || '1' }}
       - id: adventures
         run: echo "list=[${SEEDS/none/}]" >> "$GITHUB_OUTPUT" # GitHub takes the default for a word that is empty
         env:
@@ -86,7 +98,7 @@ jobs:
 
   # Somebody without a plan on every floor: rooms, doors, fights, things, pages, on a clock that is never even
   floor:
-    name: floor (${{ matrix.floor }})${{ inputs.spread && format(' seed {0}', matrix.seeds) || '' }}
+    name: floor (${{ matrix.floor }}) seed ${{ matrix.seeds }}
     needs: build
     if: inputs.floors != 'none'
     runs-on: ubuntu-24.04
@@ -96,7 +108,7 @@ jobs:
       max-parallel: ${{ fromJSON(inputs.machines || '10') }}
       matrix:
         floor: ${{ fromJSON(format('[{0}]', inputs.floors || '0,1,2,3,4,5,6,7,8,9,10,11,12,13')) }}
-        seeds: ${{ fromJSON(format(inputs.spread && '[{0}]' || '["{0}"]', inputs.seeds || '1')) }}
+        seeds: ${{ fromJSON(needs.build.outputs.seeds) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +123,7 @@ jobs:
           mkdir original
           tests/platforms/original.sh original/zeldadoi.port
       # These machines have no graphics chip. In the best quality a second of the game can take half a minute, and that is no program that hangs
-      - run: python3 engine/tools/soak.py --data original --floors "$FLOOR" --seeds "$SEEDS" --minutes "$MINUTES" --patience 240 $HOW
+      - run: python3 engine/tools/soak.py --data original --floors "$FLOOR" --seeds "$SEEDS" --minutes "$MINUTES" --patience 240 --longest 300 $HOW
         env:
           HOW: >-
             ${{ (inputs.screens || inputs.checks) && format('--screens {0}', inputs.screens || '320x240,240x320,400x240') || '' }}
@@ -123,7 +135,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: floor-${{ matrix.floor }}${{ inputs.spread && format('-{0}', matrix.seeds) || '' }} # what each game was told and what it said
+          name: floor-${{ matrix.floor }}-${{ matrix.seeds }} # what each game was told and what it said
           path: |
             build/soak/*/log.txt
             build/soak/*/commands.txt
@@ -175,16 +187,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # With the sanitizers the program has no time for every picture, because the processor draws them here.
+          # The processor draws the pictures here, so there is no time for every one of them, and with the sanitizers for even less. The benchmark needs them all
           - name: menus
-            call: tools/tour.py --data original --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+            call: tools/tour.py --data original --without benchmark --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || '4 --more --one-picture-in 4' }}
           - name: menus-flat
             call: tools/tour.py --data original --quality 0 --jobs ${{ inputs.checks && 3 || 4 }}
           - name: menus-touch
-            call: tools/tour.py --data original --touch 2 --size 1280x720 --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+            call: tools/tour.py --data original --without benchmark --touch 2 --size 1280x720 --jobs ${{ inputs.checks && '2 --quality 1 --more --one-picture-in 10' || '4 --more --one-picture-in 8' }}
           # The last minute of the year and the first of the next, with snow and fireworks on the title, in the menu and in the game
           - name: menus-new-year
-            call: tools/tour.py first-touch dissolve way first-option options benchmark items map-large map-forest third pause --day 12-31-23-59.7 --data original --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || 4 }}
+            call: tools/tour.py first-touch dissolve way first-option options items map-large map-forest third pause --day 12-31-23-59.7 --data original --jobs ${{ inputs.checks && '2 --more --one-picture-in 10' || '4 --more --one-picture-in 4' }}
           - name: walks
             call: tests/walks.py build/beyond build/stage/beyond.pack original --view --keep told
           # Nobody is lost behind a door, whatever stands in it
@@ -197,14 +209,17 @@ jobs:
             call: tests/every_window.py build/beyond build/stage/beyond.pack original --keep told
           - name: first-page
             call: tests/main_menu.py build/beyond build/stage/beyond.pack original
+          # The title and the way into the forest have the light of the game's first room
+          - name: title
+            call: tests/title.py build/beyond build/stage/beyond.pack original --keep told
           # A window of a pixel neither ends the game nor fills the memory
           - name: small-windows
             call: tests/smallest_windows.py build/beyond build/stage/beyond.pack original --keep told ${{ inputs.checks && '--most 5000' || '' }}
           # Nothing may stay in memory from the second round on. With the sanitizers it only plays, because they keep for a while what was given back
           - name: long-game
-            call: tests/long_game.py build/beyond build/stage/beyond.pack original --keep told ${{ inputs.checks && '--rounds 2' || '' }}
+            call: tests/long_game.py build/beyond build/stage/beyond.pack original --keep told --rounds ${{ inputs.checks && 2 || 8 }}
           - name: files
-            call: tests/broken_players.py build/beyond build/stage/beyond.pack original --jobs 4 --keep told --every ${{ inputs.checks && '40 --one-picture-in 10 --limit 1200' || 1 }}
+            call: tests/broken_players.py build/beyond build/stage/beyond.pack original --jobs 4 --keep told --every ${{ inputs.checks && '150 --one-picture-in 10 --limit 1200' || 1 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

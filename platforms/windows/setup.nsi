@@ -1,6 +1,8 @@
 ; Installs the game for the one who opens this and starts it. There is nothing to choose, and nobody has to be an administrator. Another Setup over
 ; an installed game replaces the program and leaves everything else as it is. platforms/build.py gives FILES, a folder with the program and its
-; licences, VERSION as 3.0.0-beta.2 and NUMBERS as 3.0.0.2. With /S nobody sees anything, and the game is not started.
+; licences, VERSION as 3.0.0-beta.2 and NUMBERS as 3.0.0.2. With /S nobody sees anything, and the game is not started. In FILES also lies what it says,
+; words.nsh, made from game/text/en/setup.po and the files of the other languages. With online play Epic's library belongs to the game, and TERMS is the
+; checksum of what a player has to agree to before that. Whoever has done it once is not asked again until these words are others.
 !include MUI2.nsh
 !include LogicLib.nsh
 !define TITLE "Dungeons of Infinity and Beyond"
@@ -16,6 +18,7 @@ InstallDirRegKey HKCU "${ENTRY}" InstallLocation ; somebody has chosen another o
 RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
+SetCompressorDictSize 64 ; so that Epic's library takes no room for the copy in the program
 SetDateSave off
 AutoCloseWindow true
 ShowInstDetails nevershow
@@ -27,13 +30,26 @@ VIAddVersionKey ProductName "${TITLE}"
 VIAddVersionKey FileDescription "${TITLE}"
 VIAddVersionKey ProductVersion ${VERSION}
 VIAddVersionKey FileVersion ${VERSION}
-VIAddVersionKey LegalCopyright "GNU General Public License, version 3. The game belongs to Justin Bohemier."
+VIAddVersionKey LegalCopyright "The source code is under the GNU General Public License, version 3. The game belongs to Justin Bohemier."
 
 !define MUI_ICON beyond.ico
 !define MUI_UNICON beyond.ico
+!ifdef TERMS
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE knows_terms
+  !insertmacro MUI_PAGE_LICENSE "${FILES}/terms.txt"
+!endif
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE English
+!include /CHARSET=UTF8 "${FILES}/words.nsh"
+
+!ifdef TERMS
+Function knows_terms
+  ReadRegStr $0 HKCU "${ENTRY}" Terms
+  ${If} $0 == ${TERMS}
+    Abort
+  ${EndIf}
+FunctionEnd
+!endif
 
 ; Nobody can replace or delete a program that runs. The game has this mutex from its start to its end, and its file is free a moment later. Whoever
 ; sees the window can close the game or press Cancel. With /S it is over after a minute.
@@ -56,7 +72,7 @@ Function ${un}wait
       ${EndIf}
     ${EndIf}
     ${If} $2 = 0
-      DetailPrint "The game is still open. As soon as you have closed it, this goes on."
+      DetailPrint $(still_open)
       EnableWindow $1 1
     ${ElseIf} $2 = 240
     ${AndIf} ${Silent}
@@ -75,7 +91,7 @@ FunctionEnd
 Section -game game
   SetDetailsPrint textonly
   Call wait
-  DetailPrint "The game starts by itself in a moment."
+  DetailPrint $(starts)
   SetDetailsPrint none
   SetOutPath $INSTDIR
   ${IfNot} ${FileExists} "$INSTDIR\${PROGRAM}" ; whoever has deleted this link once does not want it back
@@ -83,6 +99,17 @@ Section -game game
   ${EndIf}
   File "${FILES}/${PROGRAM}"
   File "${FILES}/LICENSE.txt"
+  !ifdef TERMS
+    File "${FILES}/EOSSDK-Win64-Shipping.dll"
+    SetOutPath $INSTDIR\licenses
+    File "${FILES}/licenses/EULA.txt"
+    SetOutPath $INSTDIR\licenses\EOS
+    File "${FILES}/licenses/EOS/ThirdPartySoftwareNotice.txt"
+    SetOutPath $INSTDIR
+    ${IfNot} ${Silent}
+      WriteRegStr HKCU "${ENTRY}" Terms ${TERMS}
+    ${EndIf}
+  !endif
   CreateShortcut "$SMPROGRAMS\${LINK}" "$INSTDIR\${PROGRAM}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SectionGetSize ${game} $0
@@ -108,7 +135,7 @@ FunctionEnd
 Var saves
 
 Function un.onInit
-  MessageBox MB_YESNOCANCEL|MB_ICONQUESTION|MB_DEFBUTTON2 "Do you also want to delete your saved adventures and the original game that was loaded?" /SD IDNO \
+  MessageBox MB_YESNOCANCEL|MB_ICONQUESTION|MB_DEFBUTTON2 $(deletes_saves) /SD IDNO \
       IDYES delete IDNO keep
   Quit
   delete:
@@ -139,7 +166,7 @@ Function un.delete_kept
     ${AndIf} $1 != ".."
     ${AndIf} $1 != "savedata"
       FindClose $0
-      MessageBox MB_OK|MB_ICONINFORMATION "There are other things in $INSTDIR, so the folder savedata is still there. Please delete it yourself if it belongs to this game." /SD IDOK
+      MessageBox MB_OK|MB_ICONINFORMATION $(other_things) /SD IDOK
       Return
     ${EndIf}
     FindNext $0 $1
@@ -156,6 +183,11 @@ Section Uninstall
   Delete "$INSTDIR\${PROGRAM}"
   Delete "$INSTDIR\${PROGRAM}.*" ; what the game leaves when it brings itself up to date
   Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\EOSSDK-Win64-Shipping.dll"
+  Delete "$INSTDIR\licenses\EULA.txt"
+  Delete "$INSTDIR\licenses\EOS\ThirdPartySoftwareNotice.txt"
+  RMDir "$INSTDIR\licenses\EOS"
+  RMDir "$INSTDIR\licenses"
   Delete "$INSTDIR\Uninstall.exe"
   ${If} $saves == deleted
     RMDir /r "$APPDATA\${TITLE}"
