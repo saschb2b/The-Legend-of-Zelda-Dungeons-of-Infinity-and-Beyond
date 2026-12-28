@@ -87,6 +87,63 @@ public:
         dish(5.3, -12.4, 2.9, 1.75, painted(PaintBox::kCopper, Matter::kGold, 0.86, 0.8));
     }
 
+    // A ham with its bone, and what is left of a string of sausages
+    void hams() {
+        const Paint rind = painted(PaintBox::kRust, Matter::kClay, 0.66, 0.8), smoked = painted(PaintBox::kSpice, Matter::kClay, 0.80, 0.8), string = painted(PaintBox::kStraw, Matter::kCloth, 0.95, 1);
+        cord(3.2);
+        to_.rod({{at(0.2, 0.6, -2.6), 0.62}, {at(0.3, 0.7, -4.6), 0.55}}, painted(PaintBox::kPaper, Matter::kBone, 0.9, 1));
+        to_.ball(at(0.3, 0.8, -5.4), {1.45, 1.3, 1.7}, smoked);
+        to_.ball(at(0, 1.0, -9), {2.9, 2.2, 3.7}, smoked);
+        to_.ball(at(-0.7, 2.2, -9.8), {1.7, 1.1, 2.2}, rind);
+        to_.rod({{at(-2.7, 1.6, -7.8), 0.2}, {at(0.1, 3.3, -8.3), 0.2}, {at(2.7, 1.6, -7.6), 0.2}}, string);
+        const int links = 5;
+        const auto on = [&](double part) { return at(4.4 + 4.6 * part, 0.8, -0.6 - 8.4 * std::sin(kPi * part)); };
+        for (int i = 0; i < links; i++) to_.rod({{on((i + 0.06) / links), 0.4}, {on((i + 0.3) / links), 0.86}, {on((i + 0.7) / links), 0.86}, {on((i + 0.94) / links), 0.4}}, i % 2 ? rind : smoked);
+        for (const double part : {0.0, 1.0}) to_.ball(on(part), {0.6, 0.8, 0.6}, painted(PaintBox::kUmber, Matter::kWood, 1, 1));
+    }
+
+    // Cobs that dry, tied together by their husks
+    void maize() {
+        cord(3);
+        const Paint husk = painted(PaintBox::kStraw, Matter::kCloth, 0.95, 1);
+        const int count = 5;
+        for (int i = 0; i < count; i++) {
+            const double x = (i - (count - 1) / 2.0) * 1.75, y = 0.7 + 0.9 * (i % 2), low = -7.4 - 1.6 * dice(i, 21);
+            to_.rod({{at(x * 0.15, 0.6, -2.4), 0.42}, {at(x * 0.7, y, low + 3.4), 0.72}}, husk);
+            to_.ball(at(x, y, low), {0.95, 0.95, 2.9}, painted(dice(i, 22) < 0.25 ? PaintBox::kRust : i % 2 ? PaintBox::kAmber : PaintBox::kYolk, Matter::kClay, 0.84, 0.7));
+            if (fine_) to_.rod({{at(x * 0.4, y - 0.5, -3), 0.3}, {at(x + (x < 0 ? -1.3 : 1.3), y, -5.6 - dice(i, 23)), 0.16}}, husk);
+        }
+        to_.ball(at(0, 0.7, -2.6), {1.2, 1.0, 0.7}, painted(PaintBox::kTan, Matter::kCloth, 0.95, 1));
+    }
+
+    // On a rail with hooks: tongs, a hammer and a file
+    void tongs() {
+        const Paint iron = painted(PaintBox::kDarkIron, Matter::kIron, 1, 0.9), bright = painted(PaintBox::kSteel, Matter::kIron, 0.72, 0.9), ash = painted(PaintBox::kHoney, Matter::kWood, 0.62, 1);
+        to_.block(at(-8, -0.6, -3.4), at(8, 1.0, -1.4), 0.5, painted(PaintBox::kUmber, Matter::kWood, 0.95, 1));
+        for (const double x : {-5.4, 0.2, 5.6}) to_.rod({{at(x, 0.8, -2.4), 0.32}, {at(x, 1.9, -3.2), 0.32}, {at(x, 1.8, -4.2), 0.28}}, iron);
+        for (const int side : {-1, 1}) to_.rod({{at(-5.4 + side * 1.0, 1.6, -3.9), 0.42}, {at(-5.4, 1.6, -11.2), 0.5}, {at(-5.4 - side * 1.3, 1.6, -13.2), 0.46}, {at(-5.4 - side * 0.3, 1.6, -15.4), 0.4}}, iron);
+        to_.block(at(-1.9, 0.6, -6.4), at(2.3, 2.6, -4.2), 0.4, bright);
+        to_.rod({{at(0.2, 1.6, -6), 0.55}, {at(0.3, 1.5, -14.6), 0.66}}, ash);
+        to_.rod({{at(5.6, 1.6, -4), 0.62}, {at(5.6, 1.6, -7), 0.72}}, ash);
+        to_.rod({{at(5.6, 1.6, -7), 0.5}, {at(5.6, 1.6, -14.2), 0.34}}, bright);
+    }
+
+    // Three on a stick, tails up, as sailors dry them
+    void fish() {
+        const Paint string = painted(PaintBox::kStraw, Matter::kCloth, 0.95, 1);
+        for (const double x : {-4.4, 4.4}) to_.rod({{at(x * 0.2, 0.4, 0), 0.2}, {at(x, 0.8, -3), 0.2}}, string);
+        to_.ball(at(0, 0.3, 0), {0.7, 0.9, 0.7}, painted(PaintBox::kUmber, Matter::kWood, 1, 1));
+        to_.rod({{at(-5.4, 0.8, -3), 0.46}, {at(5.4, 0.8, -3.1), 0.46}}, painted(PaintBox::kUmber, Matter::kWood, 1.05, 1));
+        for (int i = 0; i < 3; i++) {
+            const double x = (i - 1) * 3.4, long_way = 2.9 + 0.5 * dice(i, 31), low = -5.0 - long_way;
+            const Paint scales = painted(i == 1 ? PaintBox::kSandStone : PaintBox::kDullSteel, Matter::kClay, 0.80, 0.9);
+            for (const int side : {-1, 1}) to_.rod({{at(x + side * 0.95, 1.2, -3.5), 0.22}, {at(x, 1.2, -5.2), 0.42}}, scales);
+            to_.ball(at(x, 1.2, low), {1.15, 0.7, long_way}, scales);
+            to_.ball(at(x, 1.7, low + 0.2), {0.7, 0.4, long_way * 0.72}, painted(PaintBox::kPaper, Matter::kClay, 0.8, 0.9));
+            to_.ball(at(x + 0.35, 1.8, low - long_way * 0.68), {0.24, 0.2, 0.24}, painted(PaintBox::kBlack, Matter::kClay, 1, 1));
+        }
+    }
+
 private:
     Vector at(double x, double y, double z) const { return {peg_.x + x, peg_.y + y, peg_.z + z}; }
     double dice(int which, int more) const { return chance(which, seed_, more); }
@@ -123,6 +180,12 @@ void hang_stores(Modeller model, HouseStores::Kind kind, const Vector& peg, doub
         case HouseStores::kGarlic: return stores.braid(PaintBox::kPaper, PaintBox::kStraw, 1.3, 5);
         case HouseStores::kLadles: return stores.ladles();
         case HouseStores::kSieve: return stores.sieve();
+        case HouseStores::kLavender: return stores.herbs(PaintBox::kAmethyst, PaintBox::kOlive, 2.4, 8);
+        case HouseStores::kDesertHerbs: return stores.herbs(PaintBox::kReed, PaintBox::kRust, 3.3, 9.5);
+        case HouseStores::kHams: return stores.hams();
+        case HouseStores::kMaize: return stores.maize();
+        case HouseStores::kTongs: return stores.tongs();
+        case HouseStores::kFish: return stores.fish();
         case HouseStores::kKinds: break;
     }
 }
