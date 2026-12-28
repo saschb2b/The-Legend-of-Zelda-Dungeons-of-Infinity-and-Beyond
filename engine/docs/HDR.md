@@ -92,6 +92,17 @@ What else can happen:
 - A laptop with two chips: Direct3D takes the one that OpenGL draws with, or nothing can be shared.
 - **If anything is missing or fails, the game goes on in the window as without HDR**, and `log.txt` says why. Its first line about HDR stands there on every PC: whether a display has it switched on, and whether the driver can do this.
 
+**The whole game on that PC**, hidden and at 2560 x 1440. The memory stays level, and handing over the pictures costs nothing that one could measure:
+
+| | |
+| --- | --- |
+| New pictures a second in a room full of lava | 52.0 with HDR, 52.2 without |
+| Memory of the game | 865 MB before, 1177 with HDR, and 1221 to 1269 after switching it off and on five more times |
+| HDR switched off and on again | 2 to 3 ms, in the same context |
+| The first time that it is switched on | half a second. In a new folder 21 seconds, because the driver has never seen those shaders, and for most of them the window does not answer |
+
+At 1920 x 1044 OpenGL waits 0.7 ms for the shared texture and gives it back in 0.9, and Windows takes it in 0.3.
+
 **Trying it without looking.** `test_system_hdr_windows` does all of it in a window that nobody sees, on a PC with a real driver: other sizes, 700 pictures one after the other, each compared with what was drawn, the way opened twelve times, HDR switched off and on, every display asked. On the Radeon its 325 checks are right, and the pictures come at the display's own 165 a second. Built with `-mwindows` it writes `hdr-test.txt` beside itself. Machines for tests have no such driver, and Wine has none either. There it only says so.
 
 ## Phones and tablets
@@ -226,6 +237,7 @@ The view draws on canvases that need twice the memory, and blurs one small canva
 ## Known and left
 
 - Seen by a person on one display so far, a television at a Radeon RX 9060 XT. On a Steam Deck OLED nobody has tried it yet. Its chip should need less than half a millisecond for the way to the display at 1280 x 800, which is an estimate.
+- **The first time that HDR is switched on in a new folder on Windows the game stands still**, for 21 seconds with the fastest Radeon. The shaders for it have to be made in portions as at a [start](SYSTEM.md).
 - **On Windows nobody has looked at it yet.** What can be measured there was measured with one Radeon. For the chips of NVIDIA and Intel the log of a player has to say whether it works. When it is right `HdrChoice::kAtFirst` can be true there, too.
 - Other systems: SDL2 has no way for HDR, and each system has one of its own. A Mac needs one that does not disturb what the desktop shows.
 - **No phone has shown it yet**, only an emulated one with Android 16. When one does it well `HdrChoice::kAtFirst` can be true there, too.
