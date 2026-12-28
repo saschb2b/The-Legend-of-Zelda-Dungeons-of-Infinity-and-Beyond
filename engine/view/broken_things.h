@@ -13,7 +13,9 @@
 #include "view/happenings.h"
 #include "view/kept_shards.h"
 #include "view/pot_shards.h"
+#include "view/matter.h"
 #include "view/rooms.h"
+#include "view/skull_shards.h"
 #include "view/things.h"
 
 namespace beyond {
@@ -22,8 +24,8 @@ class BrokenThings {
 public:
     explicit BrokenThings(const RoomModels& rooms) : rooms_(rooms) {}
 
-    void open(bool fine) { fine_ = fine, cuts_.open(fine); }  // so many pieces a pot breaks into from now on, and those that lie there stay
-    void clear() { kept_.clear(), cuts_.clear(); }            // All rooms are clean again.
+    void open(bool fine) { fine_ = fine, cuts_.open(fine), skulls_.open(fine); }  // so many pieces a pot breaks into from now on, and those that lie there stay
+    void clear() { kept_.clear(), cuts_.clear(); }                                // All rooms are clean again.
 
     // A part of the floor that moves or does something. For the next step
     void keep_off(const Rectangle& part) { moving_.push_back(part); }
@@ -64,10 +66,10 @@ public:
             if (rooms_.is_in_picture(room.index)) visit(room.shards);
         }
     }
-    // The pictures that these show: each number once
+    // The pictures of clay that these show: each number once
     template <typename Act> void each_picture(Act&& act) const {
         uint32_t seen = 0;
-        const auto look = [&](const FlyingShard& piece) { seen |= 1u << piece.picture; };
+        const auto look = [&](const FlyingShard& piece) { seen |= piece.matter == Matter::kBone ? 0 : 1u << piece.picture; };
         each_seen([&](const KeptShards& shards) {
             for (const Breakage& broken : shards.flying()) std::for_each(broken.pieces.begin(), broken.pieces.end(), look);
             std::for_each(shards.woken().pieces.begin(), shards.woken().pieces.end(), look);
@@ -82,6 +84,7 @@ private:
     // Something solid that is no part of the room, or a part of the floor on which nothing may lie
     struct Obstacle {
         double x = 0, y = 0, wide = 0, deep = 0, high = 0;  // its middle, half of its size, and how high it is. 0: one can go over it
+        double rises = 0;                   // It is a button so high. Something may fall onto that, and does not stay there.
         bool is_round = false, is_low = false;
         bool has(double at_x, double at_y) const;
     };
@@ -89,6 +92,7 @@ private:
     void find_obstacles(const RoomModel& room, const std::vector<Stand>& stands);
     void find_treasures(Room& kept, const std::vector<Stand>& stands) const;
     void go_on(BrokenPot& pot) const;
+    void find_ways_out(Room& kept, const RoomModel& room, BrokenPot& pot) const;
     Breakage::Spot answer(Room& kept, const RoomModel& room, const FlyingShard& piece, double x, double y) const;
     Room::Tile& tile_at(Room& kept, const RoomModel& room, int column, int row) const;
     Room::Tile find_tile(const RoomModel& room, int column, int row) const;
@@ -103,7 +107,8 @@ private:
     bool fine_ = true, around_ = false;     // and whether an eye goes around him
     int floor_ = -1;                        // of the game, that all of this is about
     std::vector<Room> kept_;
-    PotCuts cuts_;                          // of pots that are whole
+    PotCuts cuts_;                          // of pots that are whole,
+    SkullCuts skulls_;                      // and of golden skulls
     std::vector<Rectangle> moving_;
     std::vector<Obstacle> obstacles_;       // of one room, while its pieces move
     KeptShards::Landing landing_;           // in his room since somebody has listened

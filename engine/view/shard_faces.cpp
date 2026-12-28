@@ -12,7 +12,7 @@ namespace beyond {
 
 namespace {
 
-constexpr size_t kMostPoints = 96, kMostFaces = 96;  // of one piece
+constexpr size_t kMostPoints = 224, kMostFaces = 224;  // of one piece
 
 // Where it is in the room. Whoever asks for the faces of many pieces does not want new memory for each.
 class Placed {
@@ -56,9 +56,11 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
     to.resize(first + 4 * count);
     Corner* next = to.data() + first;
     const uint32_t kept = body_colour(1, 1, 255, look.matter);  // all the bits that this matter leaves to a normal and its light
+    const uint32_t narrow = is_polished(kept >> 24) ? 1u << 16 : 0;
     const Vector up{placed.across.z, placed.down.z, placed.up.z};
     for (size_t i = 0; i < count; i++, next += 4) {
         const Shard::Face& face = placed.body.faces[seen[i].face];
+        const uint32_t shines = face.is_narrow ? narrow : 0;
         std::array<float, 4> x, y;
         std::array<int, 4> colour;
         for (size_t k = 0; k < 4; k++) {
@@ -78,7 +80,7 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
         const float down = face.is_inner ? opened : 0;
         for (size_t k = 0; k < 4; k++) {
             const Point& at = points[face.points[k]];
-            next[k] = {at.x, at.y, at.z, kept & (static_cast<uint32_t>(colour[k]) | 0xff000000u), look.u + face.u[k], face.v[k] + down};
+            next[k] = {at.x, at.y, at.z, (kept & (static_cast<uint32_t>(colour[k]) | 0xff000000u)) | shines, look.u + face.u[k], face.v[k] + down};
         }
     }
 }

@@ -264,7 +264,7 @@ private:
     bool watch_large_explosion(Sight& sight);
     bool watch_small_explosion(Sight& sight);
     bool watch_pot(Sight& sight);
-    void break_up(const Sight& sight, const Particle& foot);  // a pot of clay
+    void break_up(const Sight& sight, const Particle& foot, bool is_skull);  // or a pot of clay
     PotBlow blow_on(const Vector& at, const Tossing::Last* last, const Vector& slants) const;
     void turn_blows();           // as the blade went that hit it
     void let_snow(const Particle& middle, const Particle& foot);

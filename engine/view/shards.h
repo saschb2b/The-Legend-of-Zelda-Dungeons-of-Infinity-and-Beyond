@@ -20,6 +20,7 @@ struct Shard {
     struct Face {
         std::array<uint16_t, 4> points{};       // the numbers of its corners, around it as seen from outside
         bool is_inner = false;                  // on the inside of something hollow
+        bool is_narrow = false;                 // Something polished shows a small light there (find_small_light in solids.h).
         // Of each corner: the way that it faces, how much light comes there from above, how much did as long as nothing was broken, which is hardly any on
         // that inside, and what it shows of a picture
         std::array<float, 4> x{}, y{}, z{}, light{}, whole{}, u{}, v{};
@@ -40,7 +41,8 @@ struct Shard {
 // One of them on its way
 struct FlyingShard {
     Shard body;
-    int picture = 0;                 // that it shows,
+    int matter = 0;                  // Of what it is (matter.h), the picture that it shows,
+    int picture = 0;
     double soot = 0;                 // and what a bomb has left on it, up to 1. For whoever draws it
     struct Place {
         Vector at;                   // of its middle

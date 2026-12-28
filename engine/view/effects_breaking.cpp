@@ -7,6 +7,7 @@
 #include "view/pots.h"
 #include "view/read.h"
 #include "view/season_leaves.h"
+#include "view/skull_shards.h"
 #include "view/stage.h"
 #include "view/tossing.h"
 #include "world/world.h"
@@ -468,17 +469,21 @@ void Effects::turn_blows() {
 }
 
 // It goes on from where one saw it last (broken_things.h).
-void Effects::break_up(const Sight& sight, const Particle& foot) {
+void Effects::break_up(const Sight& sight, const Particle& foot, bool is_skull) {
     constexpr double kAbove = 8;  // So many rows above the pot the game shows how it breaks.
     const Instance& self = *sight.instance;
     const Tossing::Last* const last = tossing_ ? tossing_->last_at(self.x, self.y + kAbove, [&](int instance) { return !world_.find(instance); }) : nullptr;
+    const bool is_known = last && (is_skull ? last->is_skull : last->is_pot);
     BrokenPot& pot = broken_.emplace_back();
     pot.maker = self.id;
+    pot.is_skull = is_skull;
+    pot.middle = is_skull ? kSkullMiddle : kPotMiddle;
     pot.slants = camera_.cosine() / camera_.sine();
     pot.back = Vector{static_cast<double>(camera_.ahead().x), static_cast<double>(camera_.ahead().y), 0} * -1;
-    if (last && last->is_pot) {
-        pot.form = last->pot;
-        pot.foot = last->corner + last->nearer * -kPotY + Vector{kPotX, kPotY, 0};
+    pot.form = is_known && !is_skull ? last->pot : PotForm::of(rooms_.floor(), self.x, self.y + kAbove);
+    if (is_known) {
+        const Vector middle = is_skull ? Vector{kSkullX, kSkullY, 0} : Vector{kPotX, kPotY, 0};
+        pot.foot = last->corner + last->nearer * -middle.y + middle;
         pot.turn = last->turn;
         pot.floor = last->on.z;
         pot.is_low = last->low;
@@ -486,13 +491,12 @@ void Effects::break_up(const Sight& sight, const Particle& foot) {
         pot.order = last->order;
     } else {
         // Nobody has seen it before.
-        pot.form = PotForm::of(rooms_.floor(), self.x, self.y + kAbove);
-        pot.foot = Vector{static_cast<double>(foot.x), static_cast<double>(foot.y), static_cast<double>(foot.z)} + Vector{0, kPotY, 0};
+        pot.foot = Vector{static_cast<double>(foot.x), static_cast<double>(foot.y), static_cast<double>(foot.z)} + Vector{0, is_skull ? kSkullY : kPotY, 0};
         pot.floor = static_cast<double>(foot.z);
         pot.is_low = foot.depth.low;
         pot.order = static_cast<double>(foot.y);
     }
-    pot.blow = blow_on(pot.foot, last && last->is_pot ? last : nullptr, pot.back * pot.slants);
+    pot.blow = blow_on(pot.foot, is_known ? last : nullptr, pot.back * pot.slants);
 }
 
 bool Effects::watch_pot(Sight& sight) {
@@ -500,13 +504,12 @@ bool Effects::watch_pot(Sight& sight) {
     // On the 25th of December snow globes stand in place of the last two, and the first is theirs as well. In the last week of October these are pumpkins.
     constexpr Colour kWhite[] = {{0.80f, 0.80f, 0.82f}, {0.56f, 0.56f, 0.59f}, {0.68f, 0.67f, 0.66f}};
     constexpr Colour kGlass[] = {{0.90f, 0.96f, 1.02f}, {0.60f, 0.72f, 0.80f}, {0.76f, 0.88f, 0.96f}};
-    constexpr Colour kLip{0.56f, 0.42f, 0.19f};  // of a clay pot
-    constexpr Colour kSkull[] = {{0.66f, 0.50f, 0.19f}, {0.56f, 0.40f, 0.26f}, {0.70f, 0.58f, 0.32f}};
-    constexpr Colour kRaw{0.60f, 0.42f, 0.32f}, kBone{0.72f, 0.62f, 0.44f};  // where they are broken
+    constexpr Colour kLip{0.56f, 0.42f, 0.19f}, kRaw{0.60f, 0.42f, 0.32f};       // of a clay pot, and where that is broken
+    constexpr Colour kGold{0.66f, 0.50f, 0.19f}, kBone{0.72f, 0.62f, 0.44f};  // and the same of the skull
     constexpr Colour kPumpkin[] = {{0.80f, 0.42f, 0.12f}, {0.64f, 0.27f, 0.09f}, {0.88f, 0.64f, 0.31f}};  // the last one is its flesh
     if (sight.age > 0) return false;
     const double index = read(sight, known_.palette, 1);
-    const bool is_white = index < 1, is_globe = is_white && is_christmas(), is_pumpkin = !is_white && rooms_.level().has_pumpkins(), has_one_tone = is_white || is_pumpkin;
+    const bool is_white = index < 1, is_globe = is_white && is_christmas(), is_pumpkin = !is_white && rooms_.level().has_pumpkins();
     Particle middle = on(sight, sight.instance->x, sight.instance->y);
     middle.depth.row = std::max(static_cast<float>(sight.order - sight.row), 0.0f);
     const Particle foot = at(sight, sight.instance->x, sight.instance->y + 6);
@@ -515,40 +518,35 @@ bool Effects::watch_pot(Sight& sight) {
         middle.strength = 0.82f;  // one sees through its glass
     }
     push(middle, sight.x, sight.row);
-    const bool is_clay = !is_white && !is_pumpkin && index < 2;
-    if (is_clay) {
-        break_up(sight, foot);
-        leave_crumbs(foot, std::clamp(middle.across * 2, -1.0f, 1.0f), std::clamp(middle.down * 2, -1.0f, 1.0f), as_there(middle, kRaw, Matter::kClay), as_there(middle, kLip, Matter::kClay));
+    if (!is_white && !is_pumpkin) {
+        const bool is_skull = index >= 2;
+        break_up(sight, foot, is_skull);
+        leave_crumbs(foot, std::clamp(middle.across * 2, -1.0f, 1.0f), std::clamp(middle.down * 2, -1.0f, 1.0f), as_there(middle, is_skull ? kBone : kRaw, Matter::kClay), as_there(middle, is_skull ? kGold : kLip, Matter::kClay));
         return false;
     }
-    const Colour(&drawn)[3] = is_globe ? kGlass : is_white ? kWhite : is_pumpkin ? kPumpkin : kSkull;
+    const Colour(&drawn)[3] = is_globe ? kGlass : is_white ? kWhite : kPumpkin;
     const Colour colours[3] = {as_there(middle, drawn[0], Matter::kClay), as_there(middle, drawn[1], Matter::kClay), as_there(middle, drawn[2], Matter::kClay)};
-    // The four large pieces that one knows from the game fly to the corners. Three of a skull show their two glazes first.
+    // The four large pieces that one knows from the game fly to the corners.
     constexpr int kLarge = 4;
-    constexpr uint8_t kOwn[kLarge] = {38, 34, 37, 32}, kOneTone[kLarge] = {24, 27, 22, 30};
+    constexpr uint8_t kOneTone[kLarge] = {24, 27, 22, 30};
     for (int i = 0; i < kLarge; i++) {
         Particle piece = piece_of(middle, kRound * (static_cast<float>(i) + 0.5f) / kLarge, 8);
-        piece.seed = has_one_tone ? kOneTone[i] : kOwn[i];
+        piece.seed = kOneTone[i];
         piece.size = between(3.4f, 4.0f);
         piece.flips = around(0, 0.06f);
         piece.across = middle.across + (piece.across - middle.across) * 0.75f;
         piece.down = middle.down + (piece.down - middle.down) * 0.9f;
         piece.up = between(1.1f, 1.7f);
         piece.weight = 0.13f;
-        piece.colour = piece.last = colours[has_one_tone ? i % 2 : 0];
+        piece.colour = piece.last = colours[i % 2];
         add(piece, kTells);
     }
     const size_t first = next_number();
-    add_shards(middle, is_white ? 5 : 9, 7, colours);
-    let_stay(first, is_white ? 3 : 6, GroundMark::kPlate);
+    add_shards(middle, 5, 7, colours);
+    let_stay(first, 3, GroundMark::kPlate);
     if (is_globe) add_splinters(middle, 3, 8, colours[0]);
-    if (is_white) return false;  // it was in the air, or snow is its dust
-    if (is_pumpkin) {
-        spill_seeds(middle);
-        return false;
-    }
-    leave_crumbs(foot, std::clamp(middle.across * 2, -1.0f, 1.0f), std::clamp(middle.down * 2, -1.0f, 1.0f), as_there(middle, kBone, Matter::kClay), as_there(middle, drawn[0], Matter::kClay));
-    return false;
+    if (is_pumpkin) spill_seeds(middle);
+    return false;  // The others were in the air, or snow is their dust.
 }
 
 // It falls apart into the leaves that it is made of, which are others in every area (flora.h).

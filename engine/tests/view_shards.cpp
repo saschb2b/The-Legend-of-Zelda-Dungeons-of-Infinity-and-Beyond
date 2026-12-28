@@ -1,5 +1,6 @@
 // The pieces of a broken pot (view/shards.h, pot_cuts.h, pot_shards.h, shard_faces.h) and those that lie in a room (kept_shards.h): each is closed, together they are the pot
-// as long as nothing has moved, they lie still soon, never in a wall or over a hole, and only when there are too many of them some are gone.
+// as long as nothing has moved, they lie still soon, never in a wall or over a hole, and only when there are too many of them some are gone. The golden skull breaks the same way
+// into pieces of its own (skull_shards.h).
 //
 //   test_view_shards
 #include <algorithm>
@@ -11,10 +12,15 @@
 
 #include "system_checks.h"
 #include "view/all_around.h"
+#include "view/bone_picture.h"
+#include "view/height_map.h"
 #include "view/kept_shards.h"
+#include "view/matter.h"
 #include "view/pot_paint.h"
 #include "view/pot_shards.h"
 #include "view/pots.h"
+#include "view/skull.h"
+#include "view/skull_shards.h"
 #include "view/solids.h"
 
 using namespace beyond;
@@ -46,6 +52,14 @@ BrokenPot pot_that_breaks(PotBlow::Kind kind, int number, const Vector& foot = {
 
 // Into these pieces
 Breakage break_pot(const BrokenPot& pot, bool fine) { return break_pot(pot, cut_pot(pot.form, fine)); }
+
+// A piece of clay so many steps later
+ShardLook look_after(int old, double soot = 0) {
+    FlyingShard piece;
+    piece.matter = Matter::kClay;
+    piece.old = old, piece.soot = soot;
+    return look_of(piece);
+}
 
 const Breakage::Ground kEverywhere = [](const FlyingShard&, double, double) { return Breakage::Spot{}; };
 
@@ -140,6 +154,31 @@ double unevenness_of(const Shard& foot) {
     return *high - *low;
 }
 
+// Every edge of it belongs to two of its faces.
+void check_closed(const Shard& piece, const std::string& who) {
+    std::map<std::pair<int, int>, int> edges;
+    int against = 0;
+    for (const Shard::Face& face : piece.faces) {
+        const auto point = [&](size_t k) { return piece.points[face.points[k]]; };
+        Vector faces_there;
+        for (size_t k = 0; k < 4; k++) {
+            faces_there = faces_there + Vector{static_cast<double>(face.x[k]), static_cast<double>(face.y[k]), static_cast<double>(face.z[k])};
+            const int from = face.points[k], to = face.points[(k + 1) % 4];
+            if (from != to) edges[{from, to}]++;
+        }
+        // Something so small that nobody can see it faces nowhere.
+        const Vector out = cross(point(2) - point(0), point(3) - point(1));
+        against += dot(faces_there, out) < 0 && length(out) > 0.1;
+    }
+    int open = 0;
+    for (const auto& [edge, count] : edges) {
+        const auto back = edges.find({edge.second, edge.first});
+        open += count != 1 || back == edges.end() || back->second != 1;
+    }
+    check(open == 0, who + "a piece is closed, but " + std::to_string(open) + " edges are not");
+    check(against == 0, who + "all of its faces look out of it, but for " + std::to_string(against));
+}
+
 void test_cuts() {
     double least = 1e9, most = 0;
     for (int number = 0; number < 70; number++) {
@@ -157,25 +196,7 @@ void test_cuts() {
             check(unevenness_of(pieces.front()) > (fine ? 1.6 : 1.1), who + "its foot is broken all around and no bowl, but only by " + say(unevenness_of(pieces.front())));
             for (const Shard& piece : pieces) {
                 check(part_of_lip(piece) < (fine ? 110 : 120), who + "no piece has much more than a quarter of its lip, but one has " + say(part_of_lip(piece)) + " degrees");
-                std::map<std::pair<int, int>, int> edges;
-                int against = 0;
-                for (const Shard::Face& face : piece.faces) {
-                    const auto point = [&](size_t k) { return piece.points[face.points[k]]; };
-                    Vector faces_there;
-                    for (size_t k = 0; k < 4; k++) {
-                        faces_there = faces_there + Vector{static_cast<double>(face.x[k]), static_cast<double>(face.y[k]), static_cast<double>(face.z[k])};
-                        const int from = face.points[k], to = face.points[(k + 1) % 4];
-                        if (from != to) edges[{from, to}]++;
-                    }
-                    against += dot(faces_there, cross(point(2) - point(0), point(3) - point(1))) < 0;
-                }
-                int open = 0;
-                for (const auto& [edge, count] : edges) {
-                    const auto back = edges.find({edge.second, edge.first});
-                    open += count != 1 || back == edges.end() || back->second != 1;
-                }
-                check(open == 0, who + "a piece is closed, but " + std::to_string(open) + " edges are not");
-                check(against == 0, who + "all of its faces look out of it");
+                check_closed(piece, who);
                 check(piece.weight > 0.2 && piece.far < 7, who + "it weighs something, and fits into the pot");
                 check(piece.faces.size() <= 80, who + "it has " + std::to_string(piece.faces.size()) + " faces");
                 if (!piece.is_chip) weight += piece.weight;
@@ -234,7 +255,7 @@ void test_first_step() {
             std::vector<Corner> pieces;
             for (const FlyingShard& piece : broken.pieces) {
                 check(piece.seen(0.7).at.x == piece.at.x, "nothing has moved yet");
-                add_flying(piece.body, piece.seen(0), look_of_clay(piece.old), middle + eye * 400, pieces);
+                add_flying(piece.body, piece.seen(0), look_of(piece), middle + eye * 400, pieces);
             }
             SolidPlace where;
             where.x = pot.foot.x - kPotX, where.y = pot.foot.y - kPotY, where.z = pot.foot.z;
@@ -274,13 +295,13 @@ void test_first_step() {
 }
 
 void test_look() {
-    check(look_of_clay(0).open == 0 && look_of_clay(0).light == 1, "at first nobody sees that it is open");
+    check(look_after(0).open == 0 && look_after(0).light == 1, "at first nobody sees that it is open");
     for (int old = 1; old < 60; old++) {
-        const ShardLook before = look_of_clay(old - 1), now = look_of_clay(old);
+        const ShardLook before = look_after(old - 1), now = look_after(old);
         check(now.open >= before.open && now.open <= 1 && now.light <= before.light && now.light > 0.7, "then light falls into it, and dust falls on it");
     }
-    check(look_of_clay(8).open == 1, "after some steps all of it is open");
-    check(look_of_clay(40, 1).light < look_of_clay(40).light * 0.7 && look_of_clay(0, 1).light == 1, "A bomb leaves soot on them, but nobody sees that before they fly");
+    check(look_after(8).open == 1, "after some steps all of it is open");
+    check(look_after(40, 1).light < look_after(40).light * 0.7 && look_after(0, 1).light == 1, "A bomb leaves soot on them, but nobody sees that before they fly");
 }
 
 // --- How they fly and fall -------------------------------------------------------------------------------------------
@@ -408,8 +429,8 @@ void test_faces() {
                 if (piece.body.is_chip) continue;
                 const Vector eye = number % 2 ? kLowEye : kGameEye;
                 std::vector<Corner> faces;
-                if (lies) add_lying(piece, look_of_clay(40), faces);
-                else add_flying(piece.body, piece.seen(0), look_of_clay(8), piece.at + eye * 400, faces);
+                if (lies) add_lying(piece, look_after(40), faces);
+                else add_flying(piece.body, piece.seen(0), look_after(8), piece.at + eye * 400, faces);
                 check(!faces.empty() && faces.size() / 4 <= piece.body.faces.size(), "one sees some of its faces");
                 each_line(piece.at, eye, 6, 0.5, [&](const Vector& from) {
                     const Hit hit = look(faces, false, from, eye);
@@ -436,10 +457,10 @@ void test_all_around() {
         for (const FlyingShard& piece : broken.pieces) {
             if (piece.body.is_chip) continue;
             std::vector<Corner> closed, lies[2];
-            add_flying(piece.body, piece.seen(0), look_of_clay(40), piece.at + eye * 4000, closed);
+            add_flying(piece.body, piece.seen(0), look_after(40), piece.at + eye * 4000, closed);
             for (const bool around : {false, true}) {
                 AllAround::set(around);
-                add_lying(piece, look_of_clay(40), lies[around]);
+                add_lying(piece, look_after(40), lies[around]);
             }
             AllAround::set(false);
             each_line(piece.at, eye, 6, 0.5, [&](const Vector& from) {
@@ -504,6 +525,200 @@ void test_shades() {
             }
         }
     }
+}
+
+// --- The golden skull ------------------------------------------------------------------------------------------------
+
+Breakage break_skull(PotBlow::Kind kind, int number, bool fine, const Vector& foot = {100, 100, 0}) {
+    BrokenPot pot = pot_that_breaks(kind, number, foot);
+    pot.is_skull = true;
+    pot.middle = kSkullMiddle;
+    SkullCuts cuts;
+    cuts.open(fine);
+    return break_pot(pot, cuts.take(number % SkullCuts::kWays));
+}
+
+// How large the part of the skull's wall is that this piece has
+double wall_of(const Shard& piece) {
+    double wall = 0;
+    for (const Shard::Face& face : piece.faces) {
+        const auto shows = [&](BonePicture::Shows what) { return face.u[0] == static_cast<float>(BonePicture::across_of(what)); };
+        const auto at = [&](size_t k) { return piece.points[face.points[k]]; };
+        if (!shows(BonePicture::kRaw) && !shows(BonePicture::kBroken)) wall += length(cross(at(2) - at(0), at(3) - at(1))) / 2;
+    }
+    return wall;
+}
+
+// Its plate is free again soon, but for its face: most of the others come to rest beside that. In the open they fly on past it, and in a row of them beside a wall they come back
+// from that and from the next plates to where the floor is free.
+void test_spread() {
+    constexpr double kPlate = 7.4, kHigh = 1.65, kWall = 91;  // half its width, how high it is, and the wall in the west
+    const Vector foot{100, 100, kHigh};
+    SkullCuts cuts;
+    cuts.open(true);
+    for (int which = 0; which < 6; which++) {
+        const auto kind = static_cast<PotBlow::Kind>(which % 3);
+        const bool is_row = which >= 3;
+        int all = 0, away = 0, faces = 0;
+        std::vector<double> ways;
+        for (int number = 0; number < 36; number++) {
+            BrokenPot pot = pot_that_breaks(kind, number, foot);
+            pot.is_skull = true, pot.middle = kSkullMiddle;
+            if (is_row) {
+                pot.blow.way = {-1, 0, 0}, pot.blow.went = Vector{-length(pot.blow.went), 0, 0};
+                pot.free = 0b10000011, pot.blocked = 0b01111100;  // the east and what is beside it, and the rest
+            }
+            Breakage broken = break_pot(pot, cuts.take(number % SkullCuts::kWays));
+            const auto is_plate = [&](double x, double y) { return std::fabs(x - foot.x) < kPlate && (is_row || std::fabs(y - foot.y) < kPlate); };
+            for (int i = 0; i < Breakage::kLongest; i++) {
+                broken.step([&](const FlyingShard&, double x, double y) {
+                    Breakage::Spot spot;
+                    if (is_row && x < kWall) spot.kind = Breakage::Spot::kWall;
+                    if (is_plate(x, y)) spot.floor = kHigh;
+                    return spot;
+                });
+            }
+            for (size_t i = 0; i < broken.pieces.size(); i++) {
+                const FlyingShard& piece = broken.pieces[i];
+                if (!piece.body.is_large) continue;
+                const double far = std::hypot(piece.at.x - foot.x, piece.at.y - foot.y);
+                const bool is_out = !is_plate(piece.at.x, piece.at.y);
+                if (i == 0) faces += !is_out;
+                else all++, away += is_out, ways.push_back(far);
+            }
+        }
+        std::sort(ways.begin(), ways.end());
+        const std::string who = std::string("skull, ") + (is_row ? "in a row, " : "in the open, ") + (kind == PotBlow::kStruck ? "struck: " : kind == PotBlow::kDropped ? "dropped: " : "thrown: ");
+        printf("%s%d of %d large pieces leave the plate, half of them come %.1f far and one in ten %.1f, and %d of 36 faces stay\n", who.c_str(), away, all, ways[ways.size() / 2], ways[ways.size() * 9 / 10], faces);
+        // What was thrown against a wall has lost most of its speed there.
+        check(away * 100 >= all * (!is_row ? 60 : kind == PotBlow::kThrown ? 35 : 65), who + "most of the large pieces leave its plate");
+        check(kind != PotBlow::kStruck || faces >= 30, who + "its face stays there");
+    }
+}
+
+// A button below it is free after that.
+void test_button() {
+    for (int number = 0; number < 40; number++) {
+        const Vector foot{100, 100, 1.65};
+        BrokenPot pot = pot_that_breaks(PotBlow::kStruck, number, foot);
+        pot.is_skull = number % 2 != 0, pot.on_button = true;
+        PotCuts pots;
+        SkullCuts skulls;
+        Breakage broken = break_pot(pot, pot.is_skull ? skulls.take(number % SkullCuts::kWays) : pots.take(pot.form));
+        broken.treasures = {foot};
+        for (int i = 0; i < Breakage::kLongest; i++) broken.step([](const FlyingShard&, double, double) { return Breakage::Spot{}; });
+        for (const FlyingShard& piece : broken.pieces) {
+            const double far = std::hypot(piece.at.x - foot.x, piece.at.y - foot.y);
+            check(far > Breakage::reach_of(piece) - 0.6, (pot.is_skull ? "skull " : "pot ") + std::to_string(number) + ": a piece that reaches " + say(piece.body.far) + " lies " + say(far) + " beside the button");
+        }
+    }
+}
+
+void test_skull_cuts() {
+    for (const bool fine : {true, false}) {
+        SkullCuts cuts, at_once;
+        cuts.open(fine), at_once.open(fine);
+        check(!cuts.go_on(), "nobody cuts a skull that is not there");
+        int steps = 0;
+        for (bool goes_on = true; goes_on && steps < 200; steps++) cuts.expect(), goes_on = cuts.go_on();
+        check(steps < 60, "a second after one came into sight all pieces are ready, but it took " + std::to_string(steps) + " steps");
+        double least = 1e9, most = 0;
+        for (int way = 0; way < SkullCuts::kWays; way++) {
+            const std::vector<Shard> pieces = cuts.take(way), others = at_once.take(way);
+            const std::string who = "skull " + std::to_string(way) + (fine ? ": " : ", coarse: ");
+            check(pieces.size() == static_cast<size_t>((fine ? 9 : 5) + (way > 0)) && others.size() == pieces.size(), who + std::to_string(pieces.size()) + " pieces");
+            double wall = 0;
+            size_t faces = 0;
+            for (size_t i = 0; i < pieces.size(); i++) {
+                const Shard& piece = pieces[i];
+                check_closed(piece, who);
+                check(piece.weight > 0.2 && piece.far < 7.5, who + "it weighs something, and fits into the skull: " + say(piece.weight) + ", " + say(piece.far));
+                check(piece.points.size() <= 224 && piece.faces.size() <= 224, who + "it has " + std::to_string(piece.faces.size()) + " faces and " + std::to_string(piece.points.size()) + " corners");
+                check(i < others.size() && piece.weight == others[i].weight && piece.points.size() == others[i].points.size(), who + "whoever breaks it at once gets the same pieces");
+                wall += wall_of(piece), faces += piece.faces.size();
+            }
+            check(2 * faces < 1500, who + std::to_string(2 * faces) + " triangles");
+            least = std::min(least, wall), most = std::max(most, wall);
+        }
+        check(most / least < 1.01, "however it is cut, all pieces are the whole skull: " + say(least) + " to " + say(most));
+    }
+}
+
+// One that is thrown turns around the middle of what is not flat of it (SolidThings::hull_of), so the pieces have to begin around the same place.
+void test_skull_middle() {
+    constexpr float kLow = 1.2f;
+    ShapeFaces shape;
+    ShapeMaker make(SolidPlace{}, kFineShapes, shape);
+    add_skull(make);
+    make.finish();
+    HeightMap heights({-32, -32, 64, 48}, 0);
+    heights.add(shape.seen.data(), shape.seen.size() / 4, HeightMap::kBodies);
+    heights.add(shape.behind.data(), shape.behind.size() / 4, HeightMap::kBodies);
+    int left = heights.width, right = 0, top = heights.height, bottom = 0;
+    std::vector<float> all;
+    for (int row = 0; row < heights.height; row++) {
+        for (int column = 0; column < heights.width; column++) {
+            const float high = heights.at(static_cast<double>(heights.x) + column, static_cast<double>(heights.y) + row);
+            if (high < kLow) continue;
+            all.push_back(high);
+            left = std::min(left, column), right = std::max(right, column + 1), top = std::min(top, row), bottom = std::max(bottom, row + 1);
+        }
+    }
+    std::sort(all.begin(), all.end());
+    const double x = static_cast<double>(heights.x) + (left + right) / 2.0, y = static_cast<double>(heights.y) + (top + bottom) / 2.0;
+    const double middle = all.empty() ? 0 : static_cast<double>(all[all.size() * 4 / 5]) / 2;
+    check(std::fabs(x - kSkullX) < 0.6 && std::fabs(y - kSkullY) < 0.6 && std::fabs(middle - kSkullMiddle) < 0.6, "a skull is thrown around the place where it breaks: " + say(x) + ", " + say(y) + ", " + say(middle));
+}
+
+void test_skull_first_step() {
+    int all = 0, others = 0;
+    for (int number = 0; number < 12; number++) {
+        const Vector eye = number % 2 ? kLowEye : kGameEye, foot{0, 0, 0}, middle = foot + Vector{0, 0, kSkullMiddle};
+        const Breakage broken = break_skull(PotBlow::kStruck, number, number % 4 < 2, foot);
+        std::vector<Corner> pieces;
+        for (const FlyingShard& piece : broken.pieces) add_flying(piece.body, piece.seen(0), look_of(piece), middle + eye * 400, pieces);
+        ShapeFaces shape;
+        SolidPlace where;
+        where.x = -kSkullX, where.y = -kSkullY;
+        ShapeMaker make(where, kCoarseShapes, shape);
+        add_skull(make);
+        make.finish();
+        shape.seen.insert(shape.seen.end(), shape.behind.begin(), shape.behind.end());
+        constexpr float kDarkRow = 5;
+        int places = 0, wrong = 0;
+        each_line(middle, eye, 7.5, 0.3, [&](const Vector& from) {
+            const Hit now = look(pieces, false, from, eye), before = look(shape.seen, true, from, eye);
+            places += now.any();
+            const bool is_same = now.any() == before.any() && (!now.any() || (std::fabs(now.nearest - before.nearest) < 0.5 && (now.u < BonePicture::kField + Props::kOnCanvas) == (before.v < static_cast<double>(kDarkRow))));
+            wrong += !is_same;
+        });
+        all += places, others += wrong;
+    }
+    check(others < all * 0.08, "The pieces are the skull: " + std::to_string(others) + " of " + std::to_string(all) + " places differ");
+}
+
+void test_skull_ways() {
+    int pieces = 0, late = 0, seen = 0, wrong = 0;
+    double highest = 0;
+    for (int number = 0; number < 48; number++) {
+        Breakage broken = break_skull(static_cast<PotBlow::Kind>(number % 4), number, number % 5 != 0);
+        for (int i = 0; i < Breakage::kLongest + 6; i++) broken.step(kEverywhere);
+        for (const FlyingShard& piece : broken.pieces) {
+            pieces++, late += !piece.rests;
+            check(piece.matter == Matter::kBone, "each of them is of bone");
+            highest = std::max(highest, top_of(piece) - piece.floor);
+            const Vector eye = number % 2 ? kLowEye : kGameEye;
+            std::vector<Corner> faces;
+            add_lying(piece, look_of(piece), faces);
+            each_line(piece.at, eye, 6, 0.5, [&](const Vector& from) {
+                const Hit hit = look(faces, false, from, eye);
+                seen += hit.any(), wrong += hit.any() && hit.last < hit.nearest - 0.7;
+            });
+        }
+    }
+    check(late <= pieces / 200, "all pieces of a skull lie still soon, but for " + std::to_string(late) + " of " + std::to_string(pieces));
+    check(highest < 7.5, "none of them stands, but one is as high as " + say(highest));
+    check(wrong < seen / 40, "What lies there is drawn from the back to the front, but for " + std::to_string(wrong) + " of " + std::to_string(seen) + " places");
 }
 
 // --- What lies in a room ---------------------------------------------------------------------------------------------
@@ -639,6 +854,12 @@ int main() {
     test_all_around();
     test_leaning();
     test_shades();
+    test_skull_cuts();
+    test_spread();
+    test_button();
+    test_skull_middle();
+    test_skull_first_step();
+    test_skull_ways();
     test_kept();
     test_landing();
     test_many();

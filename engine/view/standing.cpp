@@ -931,7 +931,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     if (stand.instance && stand.instance == frame.stage.comes.thing) draw_light_on(frame, stand, flat);
 }
 
-// Pieces of clay, which are in the light of their place like scenery and show the pictures of the pots that they were.
+// Pieces of clay and bone, which are in the light of their place like scenery and show the pictures of what they were.
 void Standing::draw_broken(const Frame& frame, double until) {
     constexpr float kOwn = 1.2f;  // as the whole ones (thing_types.cpp)
     while (const BrokenDrawing::Run* const run = broken_.take(until)) {
@@ -947,7 +947,7 @@ void Standing::draw_broken(const Frame& frame, double until) {
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
-        broken_.draw(*run, frame.bodies.pots().put(frame.density));
+        broken_.draw(*run, frame.bodies.pots(), shaders_.have_all(), frame.density);
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();
     }

@@ -10,7 +10,7 @@ namespace beyond {
 
 namespace {
 
-constexpr int kLeastOld = 30;  // steps. Before that they still change how they look (look_of_clay)
+constexpr int kLeastOld = 30;  // steps. Before that they still change how they look (look_of)
 
 double across_floor(const Vector& way) { return std::hypot(way.x, way.y); }
 
@@ -136,7 +136,7 @@ bool KeptShards::leave_the_others(Breakage& broken) const {
 
 void KeptShards::lie_down(FlyingShard& piece) {
     Lying& one = lying_.emplace_back();
-    add_lying(piece, look_of_clay(piece.old, piece.soot), one.corners);
+    add_lying(piece, look_of(piece), one.corners);
     one.shade = shade_of(piece, {piece.at, piece.turn});
     one.piece = std::move(piece);
     one.piece.was = {one.piece.at, one.piece.turn};
@@ -145,7 +145,7 @@ void KeptShards::lie_down(FlyingShard& piece) {
 void KeptShards::look_again() {
     for (Lying& one : lying_) {
         one.corners.clear();
-        add_lying(one.piece, look_of_clay(one.piece.old, one.piece.soot), one.corners);
+        add_lying(one.piece, look_of(one.piece), one.corners);
     }
     version_++;
 }
