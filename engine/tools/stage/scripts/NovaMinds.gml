@@ -5,6 +5,7 @@
 // For each place: for how many steps something has been so, since when he does what he does, how many steps he has done what (NovaPartyDoes), and whether somebody was there
 global.NovaMinds = undefined;
 global.NovaMindsApart = 0; // and how many the picture was apart
+global.NovaMindsFollow = 0; // 1: says in each step where each of them is and what he waits for, as soon as something of it is new
 global.NovaMindsWays = undefined; // `doors`: how often somebody has gone through one, `goes`: who does so now, `count`: how often pictures have opened or closed, `part`: how far they are
 
 function NovaMinds_New() { return {counts: {}, state: -1, since: 0, does: [0, 0, 0, 0, 0], falls: 0, fell: false, was: false}; }
@@ -36,6 +37,7 @@ function NovaMinds_Step(frame) {
         global.NovaMinds = undefined;
     }
     if (global.NovaMinds == undefined || !NovaParty_IsOn() || !instance_exists(oLink) || !is_struct(global.Level) || !variable_struct_exists(global.Level, "Map_RoomIndex")) return;
+    if (global.NovaMindsFollow) NovaMinds_Follow(frame);
     var before = beyond_party_now();
     if (is_struct(global.NovaSight) && (global.NovaSight.moves || array_length(global.NovaSight.groups) > 1)) global.NovaMindsApart++;
     NovaMinds_CountWays();
@@ -55,6 +57,19 @@ function NovaMinds_Step(frame) {
         }
     }
     beyond_party_turn(before);
+}
+
+function NovaMinds_Follow(frame) {
+    static last = "";
+    var before = beyond_party_now(), told = "";
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        told += "; " + string(i) + " at " + string(floor(oLink.x - global.CurrentRoomX)) + "," + string(floor(oLink.y - global.CurrentRoomY)) + " room " + string(global.CurrentRoomIndex)
+            + " state " + string(oLink.State) + " does " + string(oLink.NovaDoes) + (oLink.NovaWaits == noone ? "" : " waits as " + string(oLink.NovaTicket));
+    }
+    beyond_party_turn(before);
+    if (told != last) show_debug_message("[where] " + string(frame) + told);
+    last = told;
 }
 
 // The first one has chosen it in his page, or all have fallen and one of them has chosen what comes then

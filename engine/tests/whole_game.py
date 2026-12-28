@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Somebody plays the whole game by himself, from the title to the end: whole_game.py PROGRAM PACK ORIGINAL [--seeds 2,6,9] [--one-life] [--view [QUALITY] [--behind]] [--two]
+"""Somebody plays the whole game by himself, from the title to the end: whole_game.py PROGRAM PACK ORIGINAL [--seeds 2,6,9] [--one-life] [--view [QUALITY] [--behind]] [--heroes 4]
 
 NovaBot (tools/stage/scripts/) presses the buttons of a controller. He lifts the bushes, blows up the castle's wall, finds what he finds, opens, buys
 and eats what a player would, walks to every exit himself and fights whoever is there, Agahnim with all of his energy too. He sees where walls,
@@ -8,8 +8,8 @@ only help. With --one-life he gets none, and says how far he came.
 For every floor: its plan, the steps, the rooms that he saw and the hearts that he lost. He has to get to the end, no script may make an error, and every
 room has to have its song 200 steps after he has come into it (NovaBotSongs.gml). Where he knows no way on he has failed, but he is put on the next floor and
 plays on, because something may go wrong there as well.
-With --two a second hero steps out of him before the hole in the castle's wall, and each of them plays by himself from there on (NovaBotParty.gml). Then
-neither of them may ever stand in a wall, outside of the picture or the like (NovaMinds.gml).
+With --heroes 2, 3 or 4 the others step out of him before the hole in the castle's wall, and each of them plays by himself from there on (NovaBotParty.gml).
+Then none of them may ever stand in a wall, outside of the picture or the like (NovaMinds.gml).
 Who finds no way to his friend on the stairs steps back and comes in again beside him, as people would. That is told: look why he had to.
 A game takes about ten minutes. The log of each is in FOLDER (--keep), with everything that he did and every button, also of one that hangs or takes
 longer than --limit. Then gdb says where it stands. With a program that has the sanitizers (scene.py --checks) give it more time.
@@ -35,6 +35,7 @@ CASTLE = ['walk 168 100', 'press up 120', 'wait 100', 'wait until free']
 FLOORS = 26                 # with the rooms of the tent
 STEPS = 900000
 SILENT = 600                # seconds after which a game hangs that says nothing. He always does something
+HEROES = 'first', 'second', 'third', 'fourth'
 LOST = 'KNOWS NO WAY ON'    # then he is put on the next floor, for the sake of what may happen there
 PLAYED = re.compile(r'\[play\] (?:HERO (\d) )?floor (\S+) plan (\d+): (.+?) after (\d+) steps, rooms (\d+) of (\d+), lost ([\d.]+), now at step (\d+), (.*)')
 
@@ -42,8 +43,8 @@ PLAYED = re.compile(r'\[play\] (?:HERO (\d) )?floor (\S+) plan (\d+): (.+?) afte
 def play(given, seed, folder, log):
     """A game that starts with nothing in its folder, because what another one has saved changes the title and with it the floors. So does the day.
     Returns its exit code, or what was wrong when it had to be stopped."""
-    after = BANG + ['party'] * given.two + CASTLE + ['safe'] * (not given.one_life) + [f'play {given.steps}'] * FLOORS + ['end']
-    commands = ['1 day 5 10', *(['200 set global NovaThirdKeysOfRoom 1'] if given.behind else []), *(['2 auto minds'] * given.two)]
+    after = BANG + [f'party {given.heroes}'] * (given.heroes > 1) + CASTLE + ['safe'] * (not given.one_life) + [f'play {given.steps}'] * FLOORS + ['end']
+    commands = ['1 day 5 10', *(['200 set global NovaThirdKeysOfRoom 1'] if given.behind else []), *(['2 auto minds'] * (given.heroes > 1))]
     commands += [f'1345 auto {words}' for words in FIELD] + [f'3600 auto {words}' for words in after]
     (folder / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
     (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(given.view > 0)}"\r\nHD2DQuality="{max(given.view, 1)}"\r\nCamera="{int(given.behind)}"\r\n')
@@ -71,7 +72,7 @@ def tell(seed, end, lines, one_life):
     floors = [PLAYED.match(line).groups() for line in lines if PLAYED.match(line)]
     for who, floor, plan, how, steps, seen, rooms, lost, *_ in floors:
         if not floor.endswith('s'):  # the tent
-            print(f'  {"" if who is None else ("first ", "second")[int(who)] + " "}floor {floor:>2} plan {plan:>2}: {how}, {steps} steps, {seen} rooms, {float(lost):g} hearts lost')
+            print(f'  {"" if who is None else f"{HEROES[int(who)]:<7}"}floor {floor:>2} plan {plan:>2}: {how}, {steps} steps, {seen} rooms, {float(lost):g} hearts lost')
     errors = [line for line in lines if line.startswith('error') or 'script error' in line]
     songs = [line for line in lines if line.startswith('[song]')]
     places = [line for line in lines if line.startswith('[wrong]')]
@@ -98,11 +99,11 @@ def main():
     parser.add_argument('--behind', action='store_true', help='with that: from behind the player. Up stays north for him')
     parser.add_argument('--every', type=int, default=1, help='with --view: only draw after so many steps')
     parser.add_argument('--limit', type=float, default=60, metavar='MINUTES', help='for one game')
-    parser.add_argument('--two', action='store_true', help='two heroes, each with a head of his own')
-    parser.add_argument('--steps', type=int, help='for one floor: 120000, and 200000 for two, who often go the same ways twice')
+    parser.add_argument('--heroes', type=int, choices=(1, 2, 3, 4), default=1, help='so many, each with a head of his own')
+    parser.add_argument('--steps', type=int, help='for one floor: 120000, and 200000 for several, who often go the same ways twice')
     parser.add_argument('--keep', type=Path, metavar='FOLDER')
     given = parser.parse_args()
-    given.steps = given.steps or (200000 if given.two else 120000)
+    given.steps = given.steps or (200000 if given.heroes > 1 else 120000)
     wrong = 0
     for seed in map(int, given.seeds.split(',')):
         with tempfile.TemporaryDirectory() as folder:
