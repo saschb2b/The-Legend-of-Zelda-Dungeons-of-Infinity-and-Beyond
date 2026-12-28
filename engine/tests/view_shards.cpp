@@ -397,6 +397,27 @@ void test_walls() {
     }
 }
 
+// Straight ahead there is only more of the wall for whatever has got into the corner of one. It comes out over that.
+void test_corner() {
+    const auto is_wall = [](double x, double y) { return x > 100 || y < 100; };
+    const Breakage::Ground ground = [&](const FlyingShard&, double x, double y) {
+        Breakage::Spot spot;
+        spot.kind = is_wall(x, y) ? Breakage::Spot::kWall : Breakage::Spot::kFree;
+        return spot;
+    };
+    for (int number = 0; number < 6; number++) {
+        Breakage broken = break_pot(pot_that_breaks(PotBlow::kDropped, number), true);
+        for (size_t i = 0; i < broken.pieces.size(); i++) {
+            FlyingShard& piece = broken.pieces[i];
+            const double deep = 0.6 + 0.2 * static_cast<double>(i % 20);
+            piece.at = {100 + deep, 100 - deep, piece.at.z};
+            piece.goes = {};
+        }
+        for (int i = 0; i < Breakage::kLongest + 40; i++) broken.step(ground);
+        for (const FlyingShard& piece : broken.pieces) check(piece.is_gone || !is_wall(piece.at.x, piece.at.y), "what is in the corner of a wall comes out over it");
+    }
+}
+
 void test_ways() {
     constexpr double kStands = 0.78 * PotLine::kBall.across;  // higher than any piece is that lies flat
     for (const PotBlow::Kind kind : {PotBlow::kStruck, PotBlow::kDropped, PotBlow::kThrown, PotBlow::kBlown}) {
@@ -980,6 +1001,7 @@ int main() {
     test_look();
     test_ways();
     test_walls();
+    test_corner();
     test_weight();
     test_faces();
     test_all_around();
