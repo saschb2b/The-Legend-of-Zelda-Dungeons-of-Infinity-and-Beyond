@@ -6,12 +6,6 @@ global.NovaBotReturns = false; // the second one has stepped back into his frien
 
 function NovaBot_StepAll(frame) {
     NovaMinds_Step(frame);
-    if (NovaBot_IsApart()) { // the other one plays by himself in a program of his own
-        var here = beyond_party_turn(beyond_party_only());
-        NovaBot_Step(frame);
-        beyond_party_turn(here);
-        return;
-    }
     if (global.NovaBots && !NovaParty_IsOn()) global.NovaBots = false;
     if (global.NovaBotReturns && !NovaParty_IsOn() && NovaBot_Party(global.NovaBot)) global.NovaBotReturns = false;
     if (!global.NovaBots) return NovaBot_Step(frame);
@@ -23,8 +17,9 @@ function NovaBot_StepAll(frame) {
     beyond_party_turn(before);
 }
 
-// Each program plays its own hero, and what he presses goes over the line. After `net direct` both programs play both of them
-function NovaBot_IsApart() { return beyond_party_only() >= 0 && !global.NovaNetDirect; }
+// Whether each of them has a program of his own, and what he presses goes over the line. Both programs think for both of them even then: whoever looks around in the
+// world changes which wall is hit first (docs/WORLD.md), so nobody may do that in one of them only. After `net direct` both programs press for both as well
+function NovaBot_IsApart() { return beyond_party_apart() && !global.NovaNetDirect; }
 
 // Whether both are there, and each has a head of his own. Whoever comes from a saved adventure plays by himself as well. Only the first one ends the program
 function NovaBot_Party(bot) {
@@ -186,9 +181,8 @@ function NovaBot_StepsBack() {
 
 function NovaBot_Who() { return beyond_party_size() > 1 ? "HERO " + string(beyond_party_now()) + " " : ""; }
 
-// "as HERO COMMAND …": in the moment of that one. `run` carries a command out. If each of them has a program of his own, only that one knows what he shall press
+// "as HERO COMMAND …": in the moment of that one. `run` carries a command out
 function NovaBot_As(who, words, run) {
-    if (words[3] == "auto" && NovaBot_IsApart() && beyond_party_only() != who) return "hero " + string(who) + ": in the other program";
     var command = [words[0]], before = beyond_party_turn(who), answer = "";
     for (var i = 3; i < array_length(words); i++) array_push(command, words[i]);
     try { answer = run(command); }

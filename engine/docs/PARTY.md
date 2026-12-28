@@ -74,7 +74,7 @@ Then every device calculates the whole game, and what both press comes to it ste
 - **What the friend does in another room**, or on his pages, is not heard here. It plays all the same, so that `audio_is_playing` says the same on both devices (`NovaPartyWire_Hears`). Music is that of the room where the first one is.
 - **`beyond_party_only()`** is for what is drawn, heard or felt. A rule that asks it, or `NovaPad_Expected`, `NovaTouch_There` or `input_profile_get`, plays another game on each device. `beyond_party_apart()` is the same on both.
 - **A question is already a deed.** Which wall is hit first hangs on who has asked about whom, and when (WORLD.md). So `place_meeting` and its kin, asked on one device only, can send an enemy another way a minute later. The sums only see that when it happens. In a test both logs tell the order every 60 steps (`[order]`), and `friends.py` finds the first line that differs.
-- `NovaBot_Send` lets whoever plays by himself press his buttons in the same way, so two programs can play an adventure together without anybody.
+- `NovaBot_Send` lets whoever plays by himself press his buttons in the same way, so two programs can play an adventure together without anybody. Both of them think for both heroes, because whoever plays by himself looks around with such questions, and each sends only what its own hero presses.
 
 ## Their picture
 
