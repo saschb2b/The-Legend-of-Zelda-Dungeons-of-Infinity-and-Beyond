@@ -7,6 +7,8 @@ Whoever does not have the recordings can run the small tests, the ones that need
 ```
 engine/tools/small_tests.py .build/engine
 engine/tools/small_tests.py .build/engine --game .build/reference     then also those that read the recordings, and a few floors
+engine/tools/small_tests.py .build/engine core draw_random            only those whose names begin so. A name that none has is an error
+engine/tools/small_tests.py .build/engine 'view_owners 1 12' --game .build/reference     a single one, with words for itself
 ```
 
 Never start a build without `FOLDER` or `--data`, not even for a moment. It would take the folder of the game that is installed on this computer, give what an older version has left there its new name, and begin a new log. A script also gives every start a `HOME` and an `XDG_DATA_HOME` of its own, in case the arguments get lost on the way.
