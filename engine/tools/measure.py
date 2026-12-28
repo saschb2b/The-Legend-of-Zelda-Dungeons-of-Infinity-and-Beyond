@@ -74,17 +74,57 @@ def line_words(text):
     yield text[start:]
 
 
+@lru_cache(maxsize=1)
+def phrases():
+    source = (Path(__file__).resolve().parents[1] / 'core/line_words.h').read_text(encoding='utf-8')
+    return {name: re.compile(f'[{signs}]') for name, signs in re.findall(r'k(\w+) = U"([^"]+)";', source)}
+
+
+def phrase(words, end):
+    """As in core/line_words.cpp, among the permitted breaks prefer the end of a phrase."""
+    left, right = words[end - 1][-1], words[end][0]
+    table = phrases()
+    if right in ' 　' or table['AfterPhrase'].match(left):
+        return True
+    if not table['Hiragana'].match(left):
+        return False
+    if not table['Kanji'].match(right):
+        return bool(table['NextPhrase'].match(right))
+    if table['Honorific'].match(left):
+        return False
+    return not (end > 1 and table['JoinKanji'].match(left) and table['Kanji'].match(words[end - 2][-1]))
+
+
+def line_end(words, first, half, past):
+    if past == len(words):
+        return past
+    while past > first + 1 and sum(len(word.lstrip(' 　').replace('{', '').replace('}', '')) for word in words[past:past + 3]) < 3:
+        past -= 1
+    return next((end for end in range(past, half - 1, -1) if phrase(words, end)), past)
+
+
 def split(sentence, font, room):
     """The message box keeps one pixel free. Callers with room for an exact fit give it one more."""
     if without_spaces(sentence):
-        lines, line = [], ''
-        for word in line_words(sentence):
-            if line and width(line + word, font) >= room:
-                lines.append(line)
-                line = word.removeprefix(' ').removeprefix('　')
-            else:
+        words, lines, first = list(line_words(sentence)), [], 0
+        while first < len(words):
+            line, half, past = '', len(words), first
+            while past < len(words):
+                word = words[past]
+                if first and past == first:
+                    word = word.removeprefix(' ').removeprefix('　')
+                used = width(line + word, font)
+                if past > first and used >= room:
+                    break
                 line += word
-        return lines + [line]
+                past += 1
+                if used * 2 >= room - (font != MESSAGE_FONT):
+                    half = min(past, half)
+            end = line_end(words, first, half, past)
+            line = ''.join(words[first:end])
+            lines.append(line.removeprefix(' ').removeprefix('　') if first else line)
+            first = end
+        return lines
     lines, line = [], None
     for word in sentence.split(' '):
         longer = word if line is None else f'{line} {word}'

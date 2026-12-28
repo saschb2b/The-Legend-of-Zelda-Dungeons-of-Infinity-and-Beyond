@@ -235,7 +235,24 @@ Value beyond_line_words(Call& call) {
     return parts;
 }
 
+// The scripts have measured a line with their own buttons and emphasis. All screens use the same choice of break.
+Value beyond_line_end(Call& call) {
+    const auto* parts = call.array(0);
+    if (!parts) return {};
+    std::vector<std::string_view> words;
+    words.reserve(parts->values.size());
+    for (const auto& value : parts->values) {
+        const auto* word = value.text();
+        if (!word || word->view().empty()) return call.fail("a line needs whole words");
+        words.push_back(*word);
+    }
+    const int first = call.whole(1), half = call.whole(2), past = call.whole(3);
+    if (first < 0 || half <= first || past <= first || static_cast<size_t>(past) > words.size()) return call.fail("the line is outside the words");
+    return static_cast<int>(line_end(words, static_cast<size_t>(first), static_cast<size_t>(half), static_cast<size_t>(past)));
+}
+
 const Function said_functions[] = {
+    {"beyond_line_end", 4, 4, beyond_line_end},
     {"beyond_line_words", 1, 1, beyond_line_words},
     {"Say", 1, kAnyNumber, say_one},
     {"SayAll", 1, kAnyNumber, say_all},

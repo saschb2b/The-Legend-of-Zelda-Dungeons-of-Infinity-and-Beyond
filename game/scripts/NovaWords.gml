@@ -32,22 +32,27 @@ function NovaWords_Button(mark) {
 function NovaWords_Wrap(words, width, size, room) {
     var lines = [], message = room > 0;
     for (var first = 0; first < array_length(words);) {
-        var line = "", past = first, sentence = first, thought = "";
+        var line = "", past = first, half = array_length(words), sentence = first;
         while (past < array_length(words)) {
             var word = words[past];
             if (past == first && first > 0 && string_pos(string_char_at(word, 1), " 　") > 0) word = string_delete(word, 1, 1);
             var longer = line + (message ? NovaWords_Plain(word) : word);
-            if (past > first && (message ? string_width(longer) >= width : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size) > width)) break;
+            var used = message ? string_width(longer) : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size);
+            if (past > first && (message ? used >= width : used > width)) break;
             line = longer;
             past++;
-            if (room == 1 && NovaWords_EndsSentence(line)) {
-                sentence = past;
-                thought = line;
-            }
+            if (used * 2 >= width) half = min(past, half);
+            if (room == 1 && NovaWords_EndsSentence(line)) sentence = past;
         }
-        if (room == 1 && sentence > first && past < array_length(words)) {
-            past = sentence;
-            line = thought;
+        if (past < array_length(words)) {
+            var chosen = beyond_line_end(words, first, half, past);
+            if (sentence > first && sentence <= chosen) chosen = sentence;
+            if (chosen < past) {
+                past = chosen;
+                line = string_join_ext("", words, first, past - first);
+                if (first > 0 && string_pos(string_char_at(line, 1), " 　") > 0) line = string_delete(line, 1, 1);
+                if (message) line = NovaWords_Plain(line);
+            }
         }
         array_push(lines, line);
         first = past;

@@ -16,15 +16,15 @@ free R: make_color_rgb/3 make_color_hsv/3 color_get_red/1 color_get_green/1 colo
     sin/1 cos/1 tan/1 arcsin/1 arccos/1 arctan/1 arctan2/2 dsin/1 dcos/1 dtan/1 darctan/1 darctan2/2 degtorad/1 radtodeg/1 mean/1- median/1- clamp/3
     lerp/3 lengthdir_x/2 lengthdir_y/2 point_direction/4 point_distance/4 angle_difference/2 dot_product/4 point_in_rectangle/6 point_in_circle/5
     point_in_triangle/8 rectangle_in_rectangle/8 rectangle_in_circle/7 rectangle_in_triangle/10 string_length/1 string_byte_length/1 string_ord_at/2
-    string_byte_at/2 ord/1 string_pos/2 string_pos_ext/3 string_last_pos/2 string_count/2 beyond_pick/2-
+    string_byte_at/2 ord/1 string_pos/2 string_pos_ext/3 string_last_pos/2 string_count/2 beyond_pick/2- beyond_line_end/4
 free T: date_datetime_string/1 date_date_string/1 date_time_string/1 filename_name/1 filename_path/1 filename_dir/1 filename_ext/1
     filename_change_ext/2 typeof/1 string_char_at/2 chr/1 string_copy/3 string_delete/3 string_insert/3 string_repeat/2 string_trim/1 string_digits/1
     string_letters/1 string_lettersdigits/1 string_lower/1 string_upper/1 string_replace/3 string_replace_all/3 string_concat/0- string_join/1-
-    string_format/3 beyond_capitals/1 beyond_plain/1 beyond_line_words/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
+    string_format/3 beyond_capitals/1 beyond_plain/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
 free B: is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
     is_struct/1 is_undefined/1 bool/1 string_starts_with/2 string_ends_with/2
 free A: matrix_build/9 matrix_build_identity/0
-free ?: min/1- max/1-
+free ?: min/1- max/1- beyond_line_words/1
 free TU: instanceof/1
 free L: int64/1
 free P: ptr/1

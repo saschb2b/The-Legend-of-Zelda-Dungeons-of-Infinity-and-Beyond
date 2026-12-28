@@ -119,14 +119,7 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
     std::vector<std::string> lines;
     std::string line;
     const auto words = line_words(text);
-    for (auto word : words) {
-        if (!line.empty() && width(line) + width(word) > most) {
-            lines.push_back(line);
-            line.clear();
-            word.remove_prefix(line_space(word));
-        }
-        line += word;
-    }
+    for (const auto part : wrap_words(words, most, [&](std::string_view one) { return width(one); })) lines.emplace_back(part);
     // A path on the first page may be wider than the screen, even without any spaces.
     while (words.empty() && !text.empty()) {
         const size_t end = std::min(text.find(' '), text.size());

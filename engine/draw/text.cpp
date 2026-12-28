@@ -186,8 +186,7 @@ const Drawing::Font* Drawing::find_font(int font) const {
 void Drawing::break_lines(const Font& font, std::string_view text, float most) {
     lines_.clear();
     Line line;
-    const auto words = most < 0 ? std::vector<std::string_view>() : line_words(text);
-    size_t word = 1, gap = 0;
+    size_t gap = 0;
     float gap_width = 0;
     const auto next = [&](size_t begin) {
         lines_.push_back(line);
@@ -195,6 +194,27 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         gap = begin;
     };
     for (size_t at = 0; at < text.size();) {
+        if (most >= 0 && (at == 0 || text[at - 1] == '\n' || text[at - 1] == '\r')) {
+            const size_t end = text.find_first_of("\r\n", at);
+            const auto words = line_words(text.substr(at, end - at));
+            if (!words.empty()) {
+                const auto width = [&](std::string_view word) {
+                    float used = 0;
+                    for (size_t i = 0; i < word.size();) used += font.advance(read_character(word, i));
+                    return used;
+                };
+                for (const auto row : wrap_words(words, most, width)) {
+                    const auto begin = static_cast<size_t>(row.data() - text.data());
+                    lines_.push_back({begin, begin + row.size(), width(row)});
+                }
+                if (end == text.npos) return;
+                at = end + 1;
+                if (text[end] == '\r' && at < text.size() && text[at] == '\n') at++;
+                gap = at;
+                line = {at, at, 0};
+                continue;
+            }
+        }
         const size_t here = at;
         const uint32_t character = read_character(text, at);
         if (character == '\n' || character == '\r') {
@@ -202,9 +222,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
             next(at);
             continue;
         }
-        const bool boundary = word < words.size() && words[word].data() == text.data() + here;
-        if (boundary) word++;
-        if (words.empty() ? character == ' ' : boundary) {
+        if (character == ' ') {
             gap = here;
             gap_width = line.width;
         }
@@ -212,7 +230,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         if (most >= 0 && line.width + advance > most && gap > line.begin) {
             line.end = gap;
             line.width = gap_width;
-            at = gap + line_space(text.substr(gap));
+            at = gap + 1;
             next(at);
             continue;
         }

@@ -165,9 +165,18 @@ function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("one that ends with the line", NovaMessage_SentenceEnd("Go. It is lost."), 15);
     NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
     draw_set_font(global.Font_Blue);
-    var mixed = "AA村AA村AA村AA", wide = string_width("AA村");
-    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA");
-    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA");
+    var mixed = "AA村AA村AA村AA村", wide = string_width("AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA村");
+    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA村");
+    if (beyond_language() == "ja") {
+        var guard = "反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！";
+        NovaUI_CheckThat("the gate", string_join_ext("/", NovaMessage_BreakLines(guard, global.Font_Blue, 186)),
+            "反乱軍の村へようこそ！/悪さをしたら、サルラックの/穴行きだぞ！");
+        NovaUI_CheckThat("help on a phone", string_join_ext("/", NovaUI_Lines("道具を拾ったときにメッセージを表示します。", 127)),
+            "道具を拾ったときに/メッセージを/表示します。");
+        var bag = "敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。";
+        NovaUI_CheckThat("the bag", string_join_ext("/", NovaUI_Lines(bag, 322, 0.92)), bag);
+    }
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;

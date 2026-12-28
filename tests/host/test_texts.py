@@ -278,10 +278,22 @@ class WidthTests(unittest.TestCase):
             self.assertEqual(text_space.lines('門のABC123を開く', 60), ['門の', 'ABC123', 'を開く'])
             self.assertEqual(text_space.lines('村の１２３４階', 40), ['村の', '１２３４', '階'])
             self.assertEqual(text_space.lines('鍵を{action button}で使う', 160), ['鍵を', '{action button}で', '使う'])
-            self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を取', 'る'])
+            self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を', '取る'])
             self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
-                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十三', '十四'])
-            self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七八九', '十'])
+                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十', '三十四'])
+            self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七', '八九十'])
+
+    def test_japanese_phrases(self):
+        self.assertEqual(measure.message('反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！'),
+                         ['反乱軍の村へようこそ！', '悪さをしたら、サルラックの', '穴行きだぞ！'])
+        self.assertEqual(text_space.lines('道具を拾ったときにメッセージを表示します。', 127),
+                         ['道具を拾ったときに', 'メッセージを', '表示します。'])
+        self.assertEqual(text_space.lines('入手メッセージの表示を切り替える。', 127), ['入手メッセージの', '表示を切り替える。'])
+        for word in ('お守り', 'ご用', '切り替え', '引き返す', '思い出', '持ち主'):
+            self.assertEqual(text_space.lines('話、' + word + 'あいうえお', 48)[0], '話、', word)
+        self.assertEqual(text_space.lines('あいうえおかきくけこ', 96), ['あいうえおかき', 'くけこ'])
+        info = '敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。'
+        self.assertEqual(text_space.lines(info, int(322 / 0.92)), [info])
 
     def test_square_labels_and_titles(self):
         for key in ('options.touch_way.2', 'options.keys.status', 'play.glass.status'):
