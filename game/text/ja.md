@@ -18,8 +18,8 @@ A joke needs its timing. Put the turn on the next page if that buys a beat. The 
 
 ## The game
 
-- For a choice, give the action. 渡す hands it over, 置く leaves it there, しまう keeps it. Use short nouns on tabs and short verbs over things. Give a find a little lift with an exclamation mark.
-- Help and questions use です and ます. Say clearly what costs money and when a save goes away. Leave the player's name, gender and choice of hero out of it. Thank both heroes at the end of a shared adventure.
+- Use ポーズ for pause, ステータス for status, 腰のカンテラ for the lamp on the belt and アクセシビリティ for the tab. For a choice, give the action. 渡す hands it over, 置く leaves it there, しまう keeps it. Use short nouns on tabs and short verbs over things. A find says `{item}を手に入れた！`. Save 入手 for tight labels.
+- Help and questions use です and ます. Say clearly what costs money and when a save goes away. Leave the player's name, gender and choice of hero out of it. A shopkeeper or guard can meet any hero. Thank the whole party with みんな, without counting them.
 - Signs should be easy to read on the way past. Keep familiar kanji like 城, 地図 and 宝箱. Write ろうや, たいまつ and のろい in kana. Keep the numbers on the treasure map exactly as they are.
 - A rumour can be wrong. Keep らしい, かも and the speaker's doubts. When the frog talks about walls, leave the player to wonder which walls and why. A thing called “mirror” only gets 鏡, even if a more famous mirror comes to mind.
 
@@ -59,6 +59,6 @@ Write spoken names by sound, ピート, ビリー, ブラッド. Keep the spelli
 
 ## Signs and space
 
-Use 、。？！ and … with no spaces. Quote a choice with 「」 and a book with 『』. Use 0–9 and a decimal point. A count takes one form, with the unit after it, as in {count}ルピー. Keep the space after a speaker tag and the ASCII punctuation that the [file format](../../docs/TRANSLATING.md) uses. The question marker at the start of a question and the ？ somebody reads at the end do different jobs.
+Use Japanese punctuation (、。？！…). Within a line, put one Japanese space (U+3000) after ？ or ！ before the next sentence, as in 「えっ、まだ聞くの？　あとは自分で見つけてね。」 Leave it out at a line or page end, inside ？！ and before a closing 」 or ）. Quote a choice with 「」 and a book with 『』. Use 0–9 and a decimal point. A count takes one form, with the unit after it, as in {count}ルピー. The game reads ASCII speaker tags like `(ブラッド) `. Keep the space after the tag and the ASCII punctuation that the [file format](../../docs/TRANSLATING.md) uses. The question marker at the start of a question and the ？ somebody reads at the end do different jobs.
 
 A page has three lines. At 12 pixels per character, about 15 fit on a line. Try the whole sentence with a button name in place of its picture. Leave the particle outside the gold, as in `*手紙*を`. Read the words before `|` on their own, then read the whole line without it.
