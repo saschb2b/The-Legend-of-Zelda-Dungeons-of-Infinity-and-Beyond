@@ -56,6 +56,22 @@ Step 312, smooth motion: 120 pictures a second. One takes 5.1 ms, a refresh 8.33
 Smooth motion: 3409 pictures between two steps, for 0.52 ms of the processor each. 4 refreshes went by without one that was due
 ```
 
+### No more pictures than wanted
+
+`Options > Display > Frame limit` says how many pictures a second there are at most. What everybody has at first is the display's own rate, which is no limit. Then come 120, 90, 60 and 30, as far as they are below that. It keeps a device cooler and its fans quieter. The program reads it before it opens its window, and a new one counts from the next picture on: on the first page, in the title, the menus and the films as in the game. Only [the benchmark](PLATFORMS.md#the-benchmark) has none.
+
+- **The display goes on setting the pace** (`Clock::set_limit`). A picture comes at the first refresh at which it is due. Until the next one it is shown again, as on every display that is faster than the game, and the program waits for each refresh in the driver, asleep. So it always knows which moment a picture will be seen at, and a display that would wait for its pictures (a variable rate) stays at its highest one. A counter outside of the game, like that of a graphics driver, may count what is shown again and still say 165. *Frame rate* counts what is drawn.
+- **The game keeps its 60 steps a second.** With 30 pictures each of them brings two.
+- **Motion is even with every limit.** Of 60 pictures at 165 Hz some stay for three refreshes and some for two. So each one shows the moment at which it comes, like those [between two steps](#pictures-between-two-steps). That costs no picture more, so *Automatic* does it on a battery, too, and only *Off* does not. With more than 60 there are others between two steps, as without a limit, and the shortest time that one of them stays has to be enough for it.
+- **Nobody takes the player's wish for a slow device.** The choice of the quality knows for how long a picture may stay (`ShownPart::waits`), `Options > About` says `limit 30`, and [the statistics](../../docs/STATISTICS.md) say nothing about the speed of a place that was seen with fewer than 60.
+
+In `options.ini` it is `FrameLimit` under `[Display]`, 0 for none.
+
+| Function | |
+| --- | --- |
+| `NovaWindow_Rate()` | The refreshes of the display in a second, 0 if nobody knows |
+| `NovaWindow_SetLimit(pictures)` | What the player has chosen, 0 for no limit |
+
 ## Command line
 
 ```
@@ -79,7 +95,7 @@ Without `FOLDER` the program is [the app that a player opens](#the-app): it has 
 | `--steps N` | End after N steps, with the clock running on steps |
 | `--every N` | With `--steps` or `--fast`: draw only after every N steps, as a slow device does. `--shots` and `--film` only see the steps that are drawn |
 | `--between N` | With `--steps` or `--fast`: N pictures [between every two steps](#pictures-between-two-steps). `--film` has them, too, `--shots` only sees whole steps |
-| `--display HZ` | As if the display had so many refreshes a second and waited for them, to see what the program does on one that is not here. The options have what belongs to a fast one then |
+| `--display HZ` | As if the display had so many refreshes a second and waited for them, to see what the program does on one that is not here. The options have what belongs to a fast one then. At the end the log says how many new pictures there were in a second and how evenly they came, in all and in the last ten seconds |
 | `--pixels N` | The lowest quality of the HD-2D view (`Low`) draws the rooms with N pixels in a row for one of the game, 1 to 4, whatever there is time for. Without it a computer that is too slow for 2 comes to 1 by itself, and no other quality has fewer than 2 |
 | `--title-stood` | The player has just looked at the finished title, so the game's title begins with its name and not with its film. The page in the browser says so after it has loaded the original ([the first start](PLATFORMS.md#the-first-start)) |
 | `--head-start WAY` | [While the original comes](#while-the-original-comes) shaders are made in that way: `here` between two pictures of the page, `aside` in a thread with an OpenGL context of its own, or `none`, and then the chip is not tested either. Without it the system and its driver say which |

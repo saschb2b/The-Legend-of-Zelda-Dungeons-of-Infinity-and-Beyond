@@ -765,7 +765,7 @@ void HdView::end() {
     signs_.begin(passed_, static_cast<double>(shown_size().height) / Scene::kHeight);
 
     const double now = Stopwatch::now();
-    choice.pass(now - last_picture_);
+    choice.pass(now - last_picture_ - part_.waits);
     last_picture_ = now;
     constexpr int kEvery = 15;  // waiting for the graphics processor costs time by itself
     if (SteadyTime* const times = std::exchange(asked_, nullptr)) {
