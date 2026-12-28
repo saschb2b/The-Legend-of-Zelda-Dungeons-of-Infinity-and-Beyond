@@ -33,6 +33,20 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
 
 80 to 220 words read well, and 300 are the limit. Pictures, addresses and code do not count. How it works inside belongs into the commits and into the documents: link to them. Only the request of a release may be longer.
 
+## From the first commit to the merge
+
+**A request is there as soon as the work has begun, not when it is done.** So [the list](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pulls) says at any moment what is worked on, what waits for whom, and what has a problem.
+
+| What the list shows | What it means |
+| --- | --- |
+| Draft | Somebody works on it. The title and the first sentences say what a player will notice, `**Open:**` what is still missing. GitHub only runs quick checks |
+| Ready for review | It is finished: the pictures are there, and what ran is ticked. All checks run |
+| Armed | Somebody has looked at it, and it merges by itself as soon as `CI gate` is green |
+| Label `owner` | It waits for a word of the owner. The question stands under `## Decision for the owner` |
+| Label `stuck` | It cannot go on. `**Open:**` begins with the reason |
+
+One branch for one topic, called `AREA/topic`, from the newest `main`. Push after every step. Two days are a good length: what takes longer is cut into pieces that each leave the game better. What nobody wants any more is closed with one sentence why, and its branch is deleted.
+
 ## An example
 
 It is made up. The program above finds nothing missing in it.
@@ -93,7 +107,7 @@ One line of plain English says what is better now, and below it, if needed, why.
 ## Merging
 
 - **A person reads every request, and that can take a few days.** No program answers you here. The owner looks at all of it, or has it looked at (skill `review-pr`): the text, the pictures, the code and the game itself. You hear what is good, what is still missing and why.
-- **`CI gate` builds and tests,** and nothing gets into `main` without it. For your first pull request here it only begins when we have looked at your changes and started it.
+- **`CI gate` builds and tests,** and nothing gets into `main` without it. A draft has only the quick checks, the others begin when you mark it as ready. For your first pull request here it only begins when we have looked at your changes and started it.
 - **You do not have to keep up with `main`.** Only if GitHub names a conflict, merge `main` into your branch once and solve it there. Never rebase and never force: whoever has read your commits finds them again.
 - **It goes in with a merge commit,** so your commits keep your name. Players get it with the next release or pre-release, and what they notice is in its list ([changelog.d/](../changelog.d/README.md)).
 - **Who can write to this repository** arms the request when everything is there: [AGENTS.md](../AGENTS.md#pull-requests-and-merging). From a fork that is not possible, and you do not need it. We do it.
