@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "view/chance.h"
+#include "view/house_keepsakes.h"
 #include "view/house_trades.h"
 #include "view/prop_builder.h"
 #include "view/room_cells.h"
@@ -200,13 +201,21 @@ constexpr Making kMakings[] = {
     {HouseRoom::kSocks, 21, add_socks, 6, 17},
     {HouseRoom::kWeaving, 19, add_weaving, 4, 28},
     {HouseRoom::kBoard, 18, add_board, 14, 25},
+    {HouseRoom::kApron, 15, add_apron, 8, 28},
     {HouseRoom::kLeatherApron, 15, add_leather_apron, 8, 29},
+    {HouseRoom::kBowls, 22, add_bowls, 13, 25},
+    {HouseRoom::kRope, 22, add_rope, 4, 26, 112},
     {HouseRoom::kTackle, 16, add_tackle, 5, 27, 104},
     {HouseRoom::kNet, 25, add_net, 6, 25, 96},
+    {HouseRoom::kCrutch, 9, add_crutch, 4, 29, 84},
     {HouseRoom::kSlate, 18, add_slate, 6, 22},
     {HouseRoom::kPointedHat, 14, add_pointed_hat, 6, 28},
     {HouseRoom::kHorseshoes, 22, add_horseshoes, 5, 18, 112},
     {HouseRoom::kMugs, 25, add_mugs, 5, 15},
+    {HouseRoom::kScarves, 22, add_scarves, 5, 28},
+    {HouseRoom::kStaff, 15, add_staff, 3, 29, 84},
+    {HouseRoom::kShawl, 13, add_shawl, 5, 26},
+    {HouseRoom::kHoop, 13, add_hoop, 6, 21},
 };
 const Making* making_of(Kind kind) {
     const Making* const found = std::find_if(std::begin(kMakings), std::end(kMakings), [&](const Making& one) { return one.kind == kind; });

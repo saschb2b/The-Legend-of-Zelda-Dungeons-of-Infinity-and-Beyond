@@ -271,9 +271,22 @@ void HouseWall::chimney(const Vector& fire) const {
 
 // What they keep on the mantel before it. That is higher than the wall, so it is drawn with what rises over that.
 void HouseWall::mantel(const Vector& fire) const {
-    if (house_room(site_.room).mantel != HouseRoom::kSpoon) return;
+    const HouseRoom::OnMantel what = house_room(site_.room).mantel;
     const double x = right_of(fire.x), y = fire.y - run_.at, z = kMantel + floor();
     Modeller model = at(0.98);
+    // From the outside of a small vessel to the bottom of it
+    const auto vessel = [&](double place, double wide, double high, const Paint& clay, const Paint& inside) {
+        model.ball({x + place, y + 3.6, z + high * 0.42}, {wide, wide * 0.9, high * 0.46}, clay);
+        model.rod({{{x + place, y + 3.6, z + high * 0.6}, wide * 0.62}, {{x + place, y + 3.6, z + high}, wide * 0.74}}, clay);
+        model.ball({x + place, y + 3.6, z + high}, {wide * 0.56, wide * 0.5, 0.25}, inside);
+    };
+    const Paint soot = painted(PaintBox::kSoot, Matter::kClay, 0.7, 1);
+    if (what == HouseRoom::kPots) {  // The first two that came out right, and one that did not
+        vessel(-10.2, 1.7, 3.6, painted(PaintBox::kRust, Matter::kClay, 0.86, 1), soot);
+        vessel(-6.2, 1.3, 2.5, painted(PaintBox::kSandStone, Matter::kClay, 0.84, 1), soot);
+        vessel(9.8, 1.5, 4.4, painted(PaintBox::kRust, Matter::kClay, 0.74, 1), soot);
+    }
+    if (what != HouseRoom::kSpoon) return;
     // A cloth, folded once, and the spoon for the kettle
     if (site_.fine) model.block({x - 12.6, y + 1.0, z}, {x - 4.3, y + 5.8, z + 0.6}, 0.35, painted(PaintBox::kWine, Matter::kCloth, 0.87, 1));
     model.block({x - 12.4, y + 1.2, z + (site_.fine ? 0.6 : 0)}, {x - 5.2, y + 5.8, z + 1.2}, 0.35, painted(PaintBox::kWine, Matter::kCloth, 0.99, 1));

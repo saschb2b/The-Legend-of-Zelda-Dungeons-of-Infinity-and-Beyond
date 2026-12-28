@@ -35,6 +35,18 @@ void hang_rings(const HandMade& by, double x, double y, double wide, double tall
 
 }  // namespace
 
+void add_apron(const HandMade& by) {
+    by.pegs(-3.4, 3.4, 4.4, {});
+    hang_apron(by, HandMade::cloth(Box::kLinen, 0.74), HandMade::cloth(Box::kTan, 0.8), 26.5);
+    // Hands wiped on it, and what has run down
+    const Paint wet = HandMade::clay(Box::kRust, 0.86), dry = HandMade::clay(Box::kSandStone, 0.80);
+    by.to.ball({-2.6, 16.4, 2.0}, {1.5, 1.0, 0.75}, wet);
+    by.to.ball({2.9, 18.2, 2.0}, {1.2, 1.5, 0.75}, wet);
+    by.to.ball({3.6, 21.6, 2.3}, {0.8, 1.0, 0.6}, dry);
+    by.to.ball({-0.6, 21.0, 2.3}, {1.0, 0.7, 0.6}, dry);
+    by.to.ball({-3.4, 22.8, 2.4}, {0.6, 0.8, 0.55}, wet);
+}
+
 void add_leather_apron(const HandMade& by) {
     by.pegs(-4.5, 4.5, 4.4, {});
     hang_apron(by, HandMade::cloth(Box::kSpice, 0.52), HandMade::cloth(Box::kUmber, 0.9), 28);
@@ -42,6 +54,41 @@ void add_leather_apron(const HandMade& by) {
     by.piece(-3.0, 16.2, 3.0, 21.0, 3.0, HandMade::cloth(Box::kSpice, 0.66));
     by.piece(-3.0, 16.2, 3.0, 16.8, 3.1, HandMade::cloth(Box::kHoney, 0.7));
     for (const auto& [x, y] : {std::pair{-3.9, 23.4}, {1.2, 24.6}, {4.1, 19.6}, {-1.4, 13.0}, {2.6, 26.0}}) by.to.ball({x, y, 2.5}, {0.55, 0.5, 0.35}, HandMade::cloth(Box::kSoot, 0.7));
+}
+
+void add_bowls(const HandMade& by) {
+    constexpr double kBoard = 18, kDeep = 5, kMiddle = kDeep / 2 + 0.2;
+    by.shelf(10.5, kBoard, kDeep);
+    // Upside down, so that they dry. Each is of another clay.
+    const auto bowl = [&](double x, double size, const Paint& paint) { by.turned(x, kBoard, kMiddle, {{0, 2.5 * size}, {0.95 * size, 2.5 * size}, {1.05 * size, 2.1 * size}, {1.9 * size, 1.3 * size}, {2.3 * size, 0}}, paint); };
+    bowl(-7.0, 1.15, HandMade::clay(Box::kRust, 0.92));
+    bowl(-2.4, 0.95, HandMade::clay(Box::kSandStone, 0.86));
+    bowl(1.9, 1.05, HandMade::clay(Box::kRust, 0.80));
+    // One lies on the first, and a jug whose handle has not been set on yet
+    by.turned(-7.0, kBoard - 2.9, kMiddle, {{0, 1.6}, {0.7, 1.6}, {0.8, 1.3}, {1.6, 0}}, HandMade::clay(Box::kCreamStone, 0.62));
+    by.turned(7.0, kBoard, kMiddle, {{1.0, 6.2}, {1.35, 6.0}, {0.95, 4.9}, {1.2, 4.2}, {2.1, 2.5}, {1.9, 1.1}, {1.3, 0}}, HandMade::clay(Box::kSandStone, 0.95));
+    by.turned(7.0, kBoard, kMiddle, {{0, 6.15}, {1.05, 6.18}}, HandMade::clay(Box::kSoot, 0.6));
+}
+
+void add_rope(const HandMade& by) {
+    constexpr double kPegs = 4.8, kRope = -4.8, kHat = 5.4;
+    by.pegs(-10.5, 10.5, kPegs, {});
+    const Paint rope = HandMade::cloth(Box::kStraw, 0.86);
+    hang_rings(by, kRope, kPegs + 0.2, 4.0, 5.9, 0.52, by.fine ? 4 : 2, rope);
+    // It is tied together at the top, and its end hangs down.
+    by.to.rod({{{kRope - 0.2, kPegs + 0.7, 3.4}, 1.05}, {{kRope + 0.1, kPegs + 3.4, 3.4}, 0.95}}, HandMade::cloth(Box::kTan, 0.86));
+    by.cord(6, 0.5, rope, [&](double part) { return Vector{kRope + 3.4 + 0.9 * std::sin(part * 3), kPegs + 9.5 + 11 * part, 2.0}; });
+    by.to.ball({kRope + 3.6, kPegs + 20.8, 2.0}, {0.75, 0.9, 0.7}, rope);
+    by.peg(kRope, kPegs);
+    // The hat hangs by its crown: one looks at it from above. Its brim is rolled up at both sides.
+    by.peg(kHat, kPegs);
+    const Paint felt = HandMade::cloth(Box::kBrown, 0.92);
+    const auto rolled = [](double angle) { return 1.9 * std::sin(angle) * std::sin(angle); };
+    by.ring(kHat, kPegs + 5.2, 5.0, 1.6, 2.7, 1.8, felt, 1.12, rolled);
+    by.ring(kHat, kPegs + 5.2, 2.75, 1.8, 2.6, 2.6, HandMade::cloth(Box::kWine, 0.8), 1.15, [](double) { return 0.0; });
+    by.ring(kHat, kPegs + 5.2, 2.6, 2.6, 2.2, 4.3, felt, 1.15, [](double) { return 0.0; });
+    by.ring(kHat, kPegs + 5.2, 2.2, 4.3, 0, 4.0, HandMade::cloth(Box::kBrown, 0.78), 1.15, [](double) { return 0.0; });
+    by.to.rod({{{kHat, kPegs + 3.1, 4.4}, 0.3}, {{kHat, kPegs + 7.2, 4.4}, 0.3}}, HandMade::cloth(Box::kUmber, 0.8));
 }
 
 void add_tackle(const HandMade& by) {
@@ -95,6 +142,17 @@ void add_net(const HandMade& by) {
     }
     by.nail(-kHalf, kHigh);
     by.nail(kHalf, kHigh + 1.2);
+}
+
+void add_crutch(const HandMade& by) {
+    const Paint ash = HandMade::wood(Box::kHoney, 0.72);
+    by.to.rod({{{1.6, 28.8, 4.2}, 0.66}, {{0.5, 17.5, 2.7}, 0.72}, {{0.2, 13.6, 2.3}, 0.8}}, ash);
+    by.to.rod({{{0.2, 14, 2.3}, 0.6}, {{-1.6, 9.5, 2.0}, 0.52}, {{-1.9, 4.9, 1.7}, 0.5}}, ash);
+    by.to.rod({{{0.2, 14, 2.3}, 0.6}, {{1.3, 9.5, 2.0}, 0.52}, {{0.9, 4.7, 1.7}, 0.5}}, ash);
+    by.to.rod({{{-1.6, 10.2, 2.0}, 0.5}, {{1.4, 10.0, 2.0}, 0.5}}, HandMade::wood(Box::kBrown, 1));
+    // Somebody has wound cloth around it, where it was hard.
+    by.to.rod({{{-3.2, 5.0, 1.8}, 0.9}, {{-0.5, 4.1, 1.7}, 1.2}, {{2.3, 4.5, 1.8}, 0.9}}, HandMade::cloth(Box::kRed, 0.72));
+    by.to.rod({{{1.55, 27.9, 4.1}, 0.9}, {{1.6, 28.9, 4.2}, 0.9}}, HandMade::iron(0.9));
 }
 
 void add_slate(const HandMade& by) {

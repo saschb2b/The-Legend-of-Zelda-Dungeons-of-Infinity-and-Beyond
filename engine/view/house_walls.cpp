@@ -117,7 +117,7 @@ StoneVariety house_variety(int house) {
         // From the blue of slate to violet, as cool as it is drawn: what makes it warm is the light of the house
         case kOfBlueStone: return {{0.020f, -0.006f, -0.008f}, {-0.008f, 0.005f, -0.012f}, 0.25f, 3, 0, false, {1.01f, 1.00f, 0.98f}, {1.25f, 0.98f, 0.76f}};
         // From wine to brick. It is the only red that is drawn, for the stones and for the bar over them, so none of them is brown or pale.
-        default: return {{0.050f, -0.016f, -0.020f}, {-0.016f, 0.004f, 0.006f}, 0.6f, 4, 0, false, {1.05f, 1.00f, 0.92f}, {0.93f, 0.92f, 0.87f}};
+        default: return {{0.050f, -0.016f, -0.020f}, {-0.016f, 0.004f, 0.006f}, 0.6f, 4, 0, false, {1.13f, 1.12f, 1.05f}, {0.93f, 0.92f, 0.87f}};
     }
 }
 

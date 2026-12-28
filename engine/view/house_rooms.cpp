@@ -14,8 +14,16 @@ using In = HouseStores;
 constexpr WallFrame::Side kNorth = WallFrame::kNorth, kWest = WallFrame::kWest, kEast = WallFrame::kEast;
 
 constexpr HouseRoom kRooms[] = {
-    {8, Box::kCream, Box::kDarkRosy, {{-1, false}, {1, true}, {-1, false}, {1, false}}},
-    {9, Box::kLinen, Box::kSea, {{1, false}, {-1, true}, {0, false}, {0, false}}},
+    // A potter
+    {8, Box::kCream, Box::kDarkRosy, {{-1, false}, {1, true}, {-1, false}, {1, false}},
+     {{Home::kApron, kWest, 44, 184}, {Home::kBowls, kEast, 212, 196}},
+     {{In::kGarlic, kNorth, 58}, {In::kHerbs, kNorth, 112}, {In::kLadles, kNorth, 192}, {In::kOnions, kEast, 112}, {In::kFlowers, kWest, 118}},
+     {{160, 104}, {84, 112}, {160, 172}}, Home::kPots},
+    // Cowpoke Billy, with his broken leg
+    {9, Box::kLinen, Box::kSea, {{1, false}, {-1, true}, {0, false}, {0, false}},
+     {{Home::kRope, kWest, 44, 188}, {Home::kCrutch, kEast, 212, 97}},
+     {{In::kHams, kNorth, 172, true}, {In::kOnions, kNorth, 90, true}, {In::kMaize, kNorth, 174}, {In::kHerbs, kNorth, 88}, {In::kGarlic, kWest, 128}},
+     {{112, 176}, {172, 184}, {172, 76}}},
     // The old man of the food mart
     {11, Box::kCream, Box::kLeaf, {{0, true}, {1, false}, {0, false}, {0, false}},
      {{Home::kSlate, kEast, 212, 122}},
@@ -37,8 +45,16 @@ constexpr HouseRoom kRooms[] = {
      {{In::kFish, kNorth, 108}, {In::kGarlic, kNorth, 164}, {In::kFish, kEast, 132}, {In::kLadles, kEast, 172}},
      {{164, 104}, {144, 152}, {108, 92}}},
     {15, Box::kGreyLinen, Box::kDarkSlate, {{1, false}, {-1, false}, {0, false}, {0, false}}},
-    {16, Box::kLinen, Box::kTeal, {{-1, false}, {1, true}, {1, false}, {-1, false}}},
-    {17, Box::kGreyLinen, Box::kDarkRosy, {{-1, false}, {1, false}, {0, false}, {0, false}}},
+    // The elder from the desert
+    {16, Box::kLinen, Box::kTeal, {{-1, false}, {1, true}, {1, false}, {-1, false}},
+     {{Home::kScarves, kWest, 44, 108}, {Home::kStaff, kEast, 212, 168}},
+     {{In::kDesertHerbs, kNorth, 66}, {In::kGarlic, kNorth, 92}, {In::kDesertHerbs, kNorth, 158}, {In::kDesertHerbs, kEast, 108}, {In::kFlowers, kWest, 166}},
+     {{64, 68}, {104, 136}, {168, 116}, {196, 72}}},
+    // Doris, who is ill and waits for a friend
+    {17, Box::kGreyLinen, Box::kDarkRosy, {{-1, false}, {1, false}, {0, false}, {0, false}},
+     {{Home::kShawl, kEast, 212, 82}, {Home::kHoop, kEast, 212, 152}},
+     {{In::kHerbs, kNorth, 58, true}, {In::kLavender, kNorth, 132, true}, {In::kFlowers, kNorth, 88}, {In::kHerbs, kNorth, 154}, {In::kLavender, kEast, 116}},
+     {{64, 168}, {92, 196}, {92, 76}, {184, 60}}},
     // The philosopher, who walks up and down when he thinks
     {18, Box::kWarmCream, Box::kSea, {{1, true}, {-1, false}, {0, false}, {0, false}},
      {{Home::kSocks, kWest, 44, 54}, {Home::kCloak, kWest, 44, 134}, {Home::kWeaving, kNorth, 161, 140}, {Home::kBoard, kEast, 212, 164}},
