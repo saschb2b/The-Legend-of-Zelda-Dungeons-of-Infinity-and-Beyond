@@ -44,6 +44,7 @@ The links give spellings. Use only what a speaker knows. The king calls his meda
 | English | Japanese |
 | --- | --- |
 | adventure, new adventure, continue | 冒険、新しい冒険、つづきから |
+| Second Quest, Master Quest | 裏の冒険、裏の冒険・極. Both draw on [裏ゼルダ](https://www.nintendo.co.jp/3ds/aqej/about/urazelda/). 極 distinguishes the tougher one here. |
 | player, records, floor | プレイヤー、記録、{number}階 |
 | Rebel Village, treasure room, arcade | 反乱軍の村、宝物庫、ゲームセンター |
 | Save Tent, save data | セーブテント、セーブデータ |
