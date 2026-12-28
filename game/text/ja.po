@@ -760,7 +760,7 @@ msgstr ""
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.fights"
 msgid "Now, prepare to meet your demise!"
-msgstr "さあ、命の終わりを覚悟せよ！"
+msgstr "さあ、死を覚悟せよ！"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.beaten"
@@ -4378,7 +4378,7 @@ msgstr "タッチしてはじめる"
 #. The line under the name of the game: what to press. All of it is in small capitals
 msgctxt "menus.title.button"
 msgid "press any button"
-msgstr "どれかボタンを押してください"
+msgstr "何かボタンを押してください"
 
 #. The line under the name of the game: what to press. All of it is in small capitals
 msgctxt "menus.title.key"
@@ -4437,281 +4437,281 @@ msgstr "表示する言語を選びます。すぐに切り替わります。"
 #. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
 msgctxt "options.hd2d_quality.1"
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 #. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
 msgctxt "options.hd2d_quality.2"
 msgid "Low"
-msgstr ""
+msgstr "低"
 
 #. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
 msgctxt "options.hd2d_quality.3"
 msgid "Medium"
-msgstr ""
+msgstr "中"
 
 #. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
 msgctxt "options.hd2d_quality.4"
 msgid "High"
-msgstr ""
+msgstr "高"
 
 #. The choices of the row "HD-2D quality". They stand in sentences of the benchmark, too
 msgctxt "options.hd2d_quality.5"
 msgid "Best"
-msgstr ""
+msgstr "最高"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.flat_runs"
 msgid "The flat view runs smoothly here."
-msgstr ""
+msgstr "2D表示ならなめらかに動きます。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.flat_struggles"
 msgid "The flat view is the fastest one, but it is not quite smooth here."
-msgstr ""
+msgstr "2D表示が最速ですが、少し動きがぎこちなくなります。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.runs"
 msgid "{quality} runs smoothly here."
-msgstr ""
+msgstr "「{quality}」でなめらかに動きます。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.better_runs_too"
 msgid "{quality} runs smoothly here. {better} would, too."
-msgstr ""
+msgstr "「{quality}」で快適です。「{better}」でもなめらかに動きそうです。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.something_else"
 msgid "{quality} is not too much for this device. Something else kept it busy."
-msgstr ""
+msgstr "「{quality}」で十分動きます。ほかの処理に時間がかかったようです。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.flat_is_faster"
 msgid "The flat view would be faster here."
-msgstr ""
+msgstr "2D表示のほうが速く動きます。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.would_run"
 msgid "{quality} would be smooth here."
-msgstr ""
+msgstr "「{quality}」ならなめらかに動きそうです。"
 
 #. What the benchmark says about this device, in one line below its numbers. {quality} and {better} are choices of the row "HD-2D quality"
 msgctxt "options.benchmark.verdict.is_faster"
 msgid "{quality} would be faster here."
-msgstr ""
+msgstr "「{quality}」のほうが速く動きそうです。"
 
 #. Below the page "About", after the data about the device and the log have been copied
 msgctxt "options.device.notice.copied"
 msgid "Copied, for a message to us."
-msgstr ""
+msgstr "コピーしました。お問い合わせの際にお使いください。"
 
 #. Below the page "About", after the data about the device and the log have been copied
 msgctxt "options.device.notice.failed"
 msgid "Nothing could be copied."
-msgstr ""
+msgstr "コピーできませんでした。"
 
 #. Below the page "About", after the data about the device and the log have been copied
 msgctxt "options.device.notice.with_log"
 msgid "Copied, with the log of the last start."
-msgstr ""
+msgstr "前回起動時のログもいっしょにコピーしました。"
 
 #. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
 msgctxt "options.device.restored"
 msgid "Every action uses its default again."
-msgstr ""
+msgstr "すべての操作を初期設定に戻しました。"
 
 #. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
 msgctxt "options.device.custom"
 msgid "Custom"
-msgstr ""
+msgstr "変更済み"
 
 #. Beside the row of the controller or of the keyboard: whether the player has changed anything there.
 msgctxt "options.device.default"
 msgid "Default"
-msgstr ""
+msgstr "初期設定"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark"
 msgid "Benchmark"
-msgstr ""
+msgstr "ベンチマーク"
 
 #. Below a large number. Pictures are frames
 msgctxt "options.benchmark.pictures_a_second"
 msgid "pictures a second"
-msgstr ""
+msgstr "フレーム/秒"
 
 #. Beside a number of milliseconds: so long the device takes to draw one picture. It may have two lines
 msgctxt "options.benchmark.to_draw"
 msgid "to draw one"
-msgstr ""
+msgstr "1枚の描画時間"
 
 #. Head of a column of the table with all places: how many pictures there a second
 msgctxt "options.benchmark.a_second"
 msgid "a second"
-msgstr ""
+msgstr "毎秒"
 
 #. Head of a column of that table: the longest time that a picture took there
 msgctxt "options.benchmark.longest"
 msgid "longest"
-msgstr ""
+msgstr "最長"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.intro"
 msgid "A journey of about a minute through the game."
-msgstr ""
+msgstr "約1分でゲームの世界をひと巡りします。"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.ready_first"
 msgid "Everything it needs is made ready first."
-msgstr ""
+msgstr "まず、必要なものを準備します。"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.stop"
 msgid "Stop"
-msgstr ""
+msgstr "中止"
 
 #. Places on the way, beside those that the game has names for
 msgctxt "options.benchmark.places.valley"
 msgid "The valley"
-msgstr ""
+msgstr "谷"
 
 #. Places on the way, beside those that the game has names for
 msgctxt "options.benchmark.places.arcade"
 msgid "Arcade"
-msgstr ""
+msgstr "ゲームセンター"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.help"
 msgid "A journey of about a minute through the game that shows how fast it runs on this device."
-msgstr ""
+msgstr "約1分でゲームの世界を巡り、この端末でどのくらい速く動くか測ります。"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.again"
 msgid "Again"
-msgstr ""
+msgstr "もう一度"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.use_flat"
 msgid "Use the flat view"
-msgstr ""
+msgstr "2D表示にする"
 
 #. A button. {quality} is a choice of the row "HD-2D quality"
 msgctxt "options.benchmark.use"
 msgid "Use {quality}"
-msgstr ""
+msgstr "「{quality}」にする"
 
 #. Beside a number: so many pictures a second there were in the slowest hundredth of the time. It may have two lines
 msgctxt "options.benchmark.slowest"
 msgid "in the slowest hundredth"
-msgstr ""
+msgstr "遅い方の1%"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.flat_is_set"
 msgid "The flat view is set."
-msgstr ""
+msgstr "2D表示にしました。"
 
 #. After that button. {quality} is a choice of the row "HD-2D quality"
 msgctxt "options.benchmark.is_set"
 msgid "{quality} is set."
-msgstr ""
+msgstr "「{quality}」にしました。"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.drawn_flat"
 msgid "It shows the *flat view*."
-msgstr ""
+msgstr "*2D表示*で測ります。"
 
 #. The page before the journey begins. {quality} is a choice of the row "HD-2D quality"
 msgctxt "options.benchmark.drawn"
 msgid "It is drawn in *{quality}*."
-msgstr ""
+msgstr "画質「*{quality}*」で測ります。"
 
 #. The benchmark: a journey of about a minute through the game that shows how fast it runs on this device
 msgctxt "options.benchmark.drawn_automatic"
 msgid "It is drawn in *{quality}*, as Automatic has it here."
-msgstr ""
+msgstr "この端末の自動設定「*{quality}*」で測ります。"
 
 msgctxt "options.hint.copy"
 msgid "Copy"
-msgstr ""
+msgstr "コピー"
 
 msgctxt "options.hint.defaults"
 msgid "Defaults"
-msgstr ""
+msgstr "初期設定"
 
 msgctxt "options.hint.reset"
 msgid "Reset"
-msgstr ""
+msgstr "リセット"
 
 msgctxt "options.hint.remap"
 msgid "Remap"
-msgstr ""
+msgstr "割り当て"
 
 #. In the corner of the picture, for the flat view, where otherwise the name of the HD-2D quality stands
 msgctxt "options.frame_rate.flat"
 msgid "Flat"
-msgstr ""
+msgstr "2D"
 
 #. A row of Options > Display: from where one sees the game. Its two choices stand beside it
 msgctxt "options.camera"
 msgid "Camera"
-msgstr ""
+msgstr "カメラ"
 
 #. A choice of the row "Camera", one short word: the eye is above the room, as in the original
 msgctxt "options.camera.1"
 msgid "Above"
-msgstr ""
+msgstr "上から"
 
 #. A choice of the row "Camera", one short word: the eye is behind the hero and follows him
 msgctxt "options.camera.2"
 msgid "Behind"
-msgstr ""
+msgstr "後ろから"
 
 #. Below the rows, up to three lines. "Above" and "Behind" are the two choices
 msgctxt "options.camera.help"
 msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
-msgstr ""
+msgstr "「上から」は原作と同じく部屋全体が見えます。「後ろから」はリンクの目の高さで見回せる実験中の機能です。"
 
 #. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
 msgctxt "options.camera.slower"
 msgid "runs slower"
-msgstr ""
+msgstr "動作が重い"
 
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
 msgid "Look speed"
-msgstr ""
+msgstr "視点の速さ"
 
 #. Below the rows. The right stick of a controller, or a finger on the glass of a phone
 msgctxt "options.look_speed.help"
 msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
-msgstr ""
+msgstr "後ろからの視点で、右スティックやマウス、指でカメラを回す速さです。"
 
 #. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
 msgctxt "options.look_invert"
 msgid "Invert look"
-msgstr ""
+msgstr "上下反転"
 
 #. Below the rows
 msgctxt "options.look_invert.help"
 msgid "Up looks down and down looks up while the camera is behind Link."
-msgstr ""
+msgstr "後ろからの視点で、上に動かすと下を、下に動かすと上を向きます。"
 
 #. What stands beside a switch.
 msgctxt "options.toggle.1"
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 #. What stands beside a switch.
 msgctxt "options.toggle.2"
 msgid "On"
-msgstr ""
+msgstr "オン"
 
 msgctxt "options.item_messages"
 msgid "Item messages"
-msgstr ""
+msgstr "入手メッセージ"
 
 msgctxt "options.item_messages.help"
 msgid "Show a message when you pick up an item."
-msgstr ""
+msgstr "道具を拾ったときにメッセージを表示します。"
 
 #. The message as the picture of this option shows it, small and in one line
 msgctxt "options.item_messages.sample"
@@ -4720,313 +4720,313 @@ msgstr "*フックショット*を手に入れた！"
 
 msgctxt "options.skip_title"
 msgid "Skip title intro"
-msgstr ""
+msgstr "タイトル演出のスキップ"
 
 msgctxt "options.skip_title.help"
 msgid "Lets you skip the opening of the title with a press."
-msgstr ""
+msgstr "ボタンを押してタイトルの演出を飛ばせるようにします。"
 
 msgctxt "options.seasons"
 msgid "Seasonal look"
-msgstr ""
+msgstr "季節の変化"
 
 msgctxt "options.seasons.help"
 msgid "The village has blossoms from 20 March, falling leaves from October, snow from December, and surprises on a few days. Takes effect on the next floor."
-msgstr ""
+msgstr "村では3月20日から花が咲き、10月から紅葉、12月から雪が楽しめます。特別な日もあります。次の階から反映されます。"
 
 msgctxt "options.lantern"
 msgid "Lantern on belt"
-msgstr ""
+msgstr "腰のカンテラ"
 
 msgctxt "options.lantern.help"
 msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
-msgstr ""
+msgstr "持っているカンテラをリンクの腰に下げます。明るさは変わりません。"
 
 msgctxt "options.app_list"
 msgid "App list"
-msgstr ""
+msgstr "アプリ一覧"
 
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
-msgstr ""
+msgstr "パソコンのアプリ一覧にこのゲームを表示します。"
 
 msgctxt "options.statistics"
 msgid "Statistics"
-msgstr ""
+msgstr "統計情報"
 
 msgctxt "options.statistics.help"
 msgid "Whether the game may send anonymous statistics, and all that is in them."
-msgstr ""
+msgstr "匿名の統計情報の送信を許可するか選びます。送る内容も確認できます。"
 
 msgctxt "options.hd2d"
 msgid "HD-2D view"
-msgstr ""
+msgstr "HD-2D表示"
 
 msgctxt "options.hd2d.help"
 msgid "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."
-msgstr ""
+msgstr "立体の部屋に光と影が落ち、立ち姿のキャラクターを斜め上から見ます。オフで原作の2D表示になります。"
 
 msgctxt "options.hd2d_quality"
 msgid "HD-2D quality"
-msgstr ""
+msgstr "HD-2D画質"
 
 msgctxt "options.hd2d_quality.help"
 msgid "How much light and shadow the HD-2D view has. Automatic fits it to your device. Low needs the least power, Best is for fast computers."
-msgstr ""
+msgstr "光と影の細かさです。「自動」は端末に合わせます。「低」はいちばん軽く、「最高」は高速なパソコン向けです。"
 
 msgctxt "options.hd2d_blur"
 msgid "HD-2D blur"
-msgstr ""
+msgstr "ぼかし"
 
 msgctxt "options.hd2d_blur.help"
 msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
-msgstr ""
+msgstr "HD-2Dで部屋の手前と奥をぼかす強さです。0にすると全体がくっきり見えます。"
 
 msgctxt "options.crt"
 msgid "CRT effect"
-msgstr ""
+msgstr "ブラウン管風"
 
 msgctxt "options.crt.help"
 msgid "The look of an old television: fine lines, a grille and a soft glow. Hearts and numbers stay sharp. Saved for this player."
-msgstr ""
+msgstr "細い走査線と網目、淡い光で昔のテレビを再現します。ハートと数字はくっきり表示。プレイヤー別に保存します。"
 
 msgctxt "options.square_pixels"
 msgid "Square pixels"
-msgstr ""
+msgstr "正方形ピクセル"
 
 msgctxt "options.square_pixels.help"
 msgid "Square pixels instead of the slightly wide ones of the SNES. Makes the picture narrower."
-msgstr ""
+msgstr "スーパーファミコンの少し横長の画素を正方形にします。画面の横幅が縮まります。"
 
 msgctxt "options.integer_scale"
 msgid "Integer scaling"
-msgstr ""
+msgstr "整数倍表示"
 
 msgctxt "options.integer_scale.help"
 msgid "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
-msgstr ""
+msgstr "整数倍で拡大し、すべての画素を同じ大きさにします。周囲の余白が広がります。"
 
 msgctxt "options.gore"
 msgid "Blood and remains"
-msgstr ""
+msgstr "血や亡がら"
 
 msgctxt "options.gore.help"
 msgid "Show blood and remains in dungeons. Takes effect on the next floor."
-msgstr ""
+msgstr "ダンジョンに血や亡がらを表示します。次の階から反映されます。"
 
 msgctxt "options.full_screen"
 msgid "Full screen"
-msgstr ""
+msgstr "全画面表示"
 
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
-msgstr ""
+msgstr "全画面とウィンドウを切り替えます。F11やAlt+Enterでも切り替えられます。"
 
 msgctxt "options.smooth_motion"
 msgid "Smooth motion"
-msgstr ""
+msgstr "なめらかな動き"
 
 msgctxt "options.smooth_motion.1"
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 msgctxt "options.smooth_motion.2"
 msgid "On"
-msgstr ""
+msgstr "オン"
 
 msgctxt "options.smooth_motion.3"
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 msgctxt "options.smooth_motion.help"
 msgid "All movement is smoother on your fast display, which takes more power, so Automatic only does it while your device is plugged in."
-msgstr ""
+msgstr "高速な画面で動きをなめらかにします。電力を多く使うので、「自動」では電源接続中だけ有効です。"
 
 msgctxt "options.frame_limit"
 msgid "Frame limit"
-msgstr ""
+msgstr "フレーム数上限"
 
 #. What stands there if nobody knows how many pictures a second the display shows. Otherwise it is that number
 msgctxt "options.frame_limit.display"
 msgid "Display"
-msgstr ""
+msgstr "画面に従う"
 
 msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
-msgstr ""
+msgstr "1秒に表示する最大枚数です。初期値は画面に合わせます。減らすと発熱やファンの音を抑えられます。"
 
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white"
 msgid "HDR brightness"
-msgstr ""
+msgstr "HDRの明るさ"
 
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white.help"
 msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
-msgstr ""
+msgstr "白の明るさです。光るものはさらに明るくなります。「自動」は他のゲームに合わせます。暗い部屋では低めがおすすめです。"
 
 #. This word itself is what one looks at: it is as white as it gets
 msgctxt "options.hdr_white.sample"
 msgid "White"
-msgstr ""
+msgstr "白"
 
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white.automatic"
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 #. How bright white is on a screen with a higher range of brightness. "nits" is the unit
 msgctxt "options.hdr_white.nits"
 msgid "{number} nits"
-msgstr ""
+msgstr "{number} nits"
 
 msgctxt "options.frame_rate"
 msgid "Frame rate"
-msgstr ""
+msgstr "フレームレート"
 
 msgctxt "options.frame_rate.1"
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 msgctxt "options.frame_rate.2"
 msgid "On"
-msgstr ""
+msgstr "オン"
 
 msgctxt "options.frame_rate.3"
 msgid "Details"
-msgstr ""
+msgstr "詳細"
 
 msgctxt "options.frame_rate.help"
 msgid "How many pictures a second the game shows you, in the upper left corner. Details adds the longest wait for one of them, and the quality."
-msgstr ""
+msgstr "左上に毎秒の表示枚数を出します。「詳細」では1枚にかかった最長時間と画質も表示します。"
 
 msgctxt "options.music"
 msgid "Music"
-msgstr ""
+msgstr "音楽"
 
 msgctxt "options.music.help"
 msgid "Volume of the background music."
-msgstr ""
+msgstr "背景で流れる音楽の音量です。"
 
 msgctxt "options.sfx"
 msgid "Sound effects"
-msgstr ""
+msgstr "効果音"
 
 msgctxt "options.sfx.help"
 msgid "Volume of combat, item and menu sounds."
-msgstr ""
+msgstr "戦闘や道具、メニューの効果音の音量です。"
 
 msgctxt "options.vibration"
 msgid "Vibration"
-msgstr ""
+msgstr "振動"
 
 msgctxt "options.vibration.help"
 msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
-msgstr ""
+msgstr "攻撃が当たったときや盾で防いだとき、大きなごほうびを得たときに振動します。0でオフになります。"
 
 msgctxt "options.touch_way"
 msgid "Move with"
-msgstr ""
+msgstr "移動方法"
 
 msgctxt "options.touch_way.1"
 msgid "D-pad"
-msgstr ""
+msgstr "十字キー"
 
 msgctxt "options.touch_way.2"
 msgid "Stick"
-msgstr ""
+msgstr "スティック"
 
 msgctxt "options.touch_way.help"
 msgid "The D-pad has its place. The stick is wherever your thumb touches the lower left of the screen."
-msgstr ""
+msgstr "十字キーの位置は固定です。スティックは画面の左下で親指を置いた所に現れます。"
 
 msgctxt "options.touch_size"
 msgid "Button size"
-msgstr ""
+msgstr "ボタンの大きさ"
 
 msgctxt "options.touch_size.help"
 msgid "How large the buttons under your thumbs are while you play."
-msgstr ""
+msgstr "プレイ中に指で押すボタンの大きさです。"
 
 msgctxt "options.touch_clear"
 msgid "Button opacity"
-msgstr ""
+msgstr "ボタンの濃さ"
 
 msgctxt "options.touch_clear.help"
 msgid "How well you see the buttons on the screen while you play, from hardly there to solid."
-msgstr ""
+msgstr "画面のボタンを、ほぼ透明な状態からくっきり見える状態まで調整します。"
 
 msgctxt "options.touch_layout"
 msgid "Layout"
-msgstr ""
+msgstr "ボタンの配置"
 
 msgctxt "options.touch_layout.help"
 msgid "Put the buttons where your thumbs want them, and make each as large as you like. Held upright, a phone has a layout of its own."
-msgstr ""
+msgstr "指が届きやすい場所にボタンを置き、大きさを変えられます。スマホの縦画面は別に設定できます。"
 
 #. The page with the buttons of the controller, and its row in the options.
 msgctxt "options.gamepad"
 msgid "Controller"
-msgstr ""
+msgstr "コントローラー"
 
 #. The page with the buttons of the controller, and its row in the options.
 msgctxt "options.gamepad.help"
 msgid "Remap controller buttons. Saved for this player."
-msgstr ""
+msgstr "ボタンの割り当てを変えます。プレイヤー別に保存します。"
 
 #. The page with the keys, and its row in the options.
 msgctxt "options.keyboard"
 msgid "Keyboard"
-msgstr ""
+msgstr "キーボード"
 
 #. The page with the keys, and its row in the options.
 msgctxt "options.keyboard.help"
 msgid "Remap keyboard keys. Saved for this player."
-msgstr ""
+msgstr "キーの割り当てを変えます。プレイヤー別に保存します。"
 
 msgctxt "options.button_layout"
 msgid "Buttons go by"
-msgstr ""
+msgstr "ボタンの基準"
 
 msgctxt "options.button_layout.1"
 msgid "Letters"
-msgstr ""
+msgstr "文字"
 
 msgctxt "options.button_layout.2"
 msgid "Places"
-msgstr ""
+msgstr "位置"
 
 msgctxt "options.button_layout.help"
 msgid "What a button does goes by its letter on your controller, or by its place as on the SNES. Saved for this player."
-msgstr ""
+msgstr "ボタンの文字か、スーパーファミコンでの位置に合わせて操作を割り当てます。プレイヤー別に保存します。"
 
 #. What the four buttons of a controller do, small below each of them in the picture of this option
 msgctxt "options.button_layout.does.1"
 msgid "Sword"
-msgstr ""
+msgstr "剣"
 
 #. What the four buttons of a controller do, small below each of them in the picture of this option
 msgctxt "options.button_layout.does.2"
 msgid "Act"
-msgstr ""
+msgstr "行動"
 
 #. What the four buttons of a controller do, small below each of them in the picture of this option
 msgctxt "options.button_layout.does.3"
 msgid "Item"
-msgstr ""
+msgstr "道具"
 
 #. What the four buttons of a controller do, small below each of them in the picture of this option
 msgctxt "options.button_layout.does.4"
 msgid "Map"
-msgstr ""
+msgstr "地図"
 
 msgctxt "options.button_pictures"
 msgid "Button hints"
-msgstr ""
+msgstr "ボタン表示"
 
 msgctxt "options.button_pictures.1"
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 msgctxt "options.button_pictures.2"
 msgid "Nintendo"
@@ -5046,555 +5046,557 @@ msgstr "Steam"
 
 msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
-msgstr "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
+msgstr "案内に使うボタンの絵を選びます。通常は「自動」で判別します。文字が合わなければ変更してください。"
 
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
-msgstr ""
+msgstr "ハート無限"
 
 msgctxt "options.assist_hearts.help"
 msgid "You lose no hearts, so you cannot be defeated. Hits still knock you back. Saved for this player."
-msgstr ""
+msgstr "ハートが減らず、倒れません。攻撃を受けると吹き飛びます。プレイヤー別に保存します。"
 
 msgctxt "options.assist_rupees"
 msgid "Infinite rupees"
-msgstr ""
+msgstr "ルピー無限"
 
 msgctxt "options.assist_rupees.help"
 msgid "Your wallet stays full. Turning this off keeps the rupees. Saved for this player."
-msgstr ""
+msgstr "財布はいつも満タンです。オフにしてもルピーは残ります。プレイヤー別に保存します。"
 
 msgctxt "options.updates"
 msgid "Updates"
-msgstr ""
+msgstr "アップデート"
 
 msgctxt "options.updates.help"
 msgid "Check for a newer version and read what changed."
-msgstr ""
+msgstr "新しいバージョンがあるか確かめ、更新内容を読みます。"
 
 msgctxt "options.credits"
 msgid "Credits"
-msgstr ""
+msgstr "クレジット"
 
 msgctxt "options.credits.help"
 msgid "The people behind Dungeons of Infinity."
-msgstr ""
+msgstr "Dungeons of Infinityを作った人たちです。"
 
 msgctxt "options.about.device"
 msgid "This device"
-msgstr ""
+msgstr "この端末"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.yes"
 msgid "Restore defaults"
-msgstr ""
+msgstr "初期設定に戻す"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.game"
 msgid "Restore default game settings?"
-msgstr ""
+msgstr "ゲームの設定を初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.display"
 msgid "Restore default display settings?"
-msgstr ""
+msgstr "画面の設定を初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.audio"
 msgid "Restore default audio settings?"
-msgstr ""
+msgstr "音の設定を初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.assist"
 msgid "Restore default assist settings?"
-msgstr ""
+msgstr "アクセシビリティを初期設定に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
 msgid "Other tabs keep their settings."
-msgstr ""
+msgstr "ほかのタブの設定は変わりません。"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.controls"
 msgid "Restore default controls?"
-msgstr ""
+msgstr "操作の設定を初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.controls.detail"
 msgid "Your own buttons and keys are both replaced."
-msgstr ""
+msgstr "変更したボタンとキーの割り当てが元に戻ります。"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.controls.touch"
 msgid "Your own buttons and keys are replaced. All that lies on the screen is reset, too."
-msgstr ""
+msgstr "ボタンとキーの割り当てに加え、画面上の配置もすべて元に戻ります。"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.buttons"
 msgid "Restore default buttons?"
-msgstr ""
+msgstr "ボタンを初期設定に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.buttons.detail"
 msgid "Your own buttons are replaced."
-msgstr ""
+msgstr "変更したボタンの割り当てが元に戻ります。"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.keys"
 msgid "Restore default keys?"
-msgstr ""
+msgstr "キーを初期設定に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.keys.detail"
 msgid "Your own keys are replaced."
-msgstr ""
+msgstr "変更したキーの割り当てが元に戻ります。"
 
 #. The headings between them.
 msgctxt "options.verbs.groups.movement"
 msgid "Movement"
-msgstr ""
+msgstr "移動"
 
 #. The headings between them.
 msgctxt "options.verbs.groups.combat"
 msgid "Combat"
-msgstr ""
+msgstr "戦闘"
 
 #. The headings between them.
 msgctxt "options.verbs.groups.world"
 msgid "World"
-msgstr ""
+msgstr "冒険"
 
 #. The headings between them.
 msgctxt "options.verbs.groups.menus"
 msgid "Menus"
-msgstr ""
+msgstr "メニュー"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.up"
 msgid "Up"
-msgstr ""
+msgstr "上"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.down"
 msgid "Down"
-msgstr ""
+msgstr "下"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.left"
 msgid "Left"
-msgstr ""
+msgstr "左"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.right"
 msgid "Right"
-msgstr ""
+msgstr "右"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.sword"
 msgid "Sword"
-msgstr ""
+msgstr "剣"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.item"
 msgid "Item"
-msgstr ""
+msgstr "道具"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.strafe"
 msgid "Strafe"
-msgstr ""
+msgstr "向きを固定"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.action"
 msgid "Interact"
-msgstr ""
+msgstr "アクション"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.map"
 msgid "Map"
-msgstr ""
+msgstr "地図"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.hud"
 msgid "Status"
-msgstr ""
+msgstr "ステータス"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.inventory"
 msgid "Inventory"
-msgstr ""
+msgstr "バッグ"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.previous_bag"
 msgid "Previous bag"
-msgstr ""
+msgstr "前の袋"
 
 #. What a button or a key does, in the list of the page "Controller" or "Keyboard".
 msgctxt "options.verbs.next_bag"
 msgid "Next bag"
-msgstr ""
+msgstr "次の袋"
 
 #. Those that nobody can change.
 msgctxt "options.verbs.fixed"
 msgid "Fixed"
-msgstr ""
+msgstr "固定"
 
 #. Those that nobody can change.
 msgctxt "options.verbs.fixed.confirm"
 msgid "Confirm"
-msgstr ""
+msgstr "決定"
 
 #. Those that nobody can change.
 msgctxt "options.verbs.fixed.back"
 msgid "Back"
-msgstr ""
+msgstr "戻る"
 
 #. Those that nobody can change.
 msgctxt "options.verbs.fixed.pause"
 msgid "Pause"
-msgstr ""
+msgstr "ポーズ"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.restore_all"
 msgid "Restore all defaults"
-msgstr ""
+msgstr "すべて初期設定に戻す"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.cancelled"
 msgid "Cancelled."
-msgstr ""
+msgstr "取り消しました。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.press"
 msgid "Press..."
-msgstr ""
+msgstr "押す…"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.reset"
 msgid "Return every action on this page to its default."
-msgstr ""
+msgstr "このページの操作をすべて初期設定に戻します。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.all_default"
 msgid "Every action already uses its default."
-msgstr ""
+msgstr "すべて初期設定のままです。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.second_key"
 msgid "Choose another key for this. One already in use moves here."
-msgstr ""
+msgstr "もうひとつキーを選んでください。使用中のキーはここに移ります。"
 
 #. The picture of a button or the name of a key stands behind it.
 msgctxt "options.remap.default_is"
 msgid "Changed. Its default is"
-msgstr ""
+msgstr "変更しました。初期設定は"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.keeps"
 msgid "{action} keeps its other key."
-msgstr ""
+msgstr "「{action}」のもうひとつのキーは変わりません。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.took_button"
 msgid "{action} took its old button."
-msgstr ""
+msgstr "元のボタンは「{action}」に移りました。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.took_key"
 msgid "{action} took its old key."
-msgstr ""
+msgstr "元のキーは「{action}」に移りました。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.restored"
 msgid "{action} restored."
-msgstr ""
+msgstr "「{action}」を元に戻しました。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.only_button"
 msgid "{button} is the only button for {action}."
-msgstr ""
+msgstr "「{action}」のボタンは{button}だけです。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.only_key"
 msgid "{button} is the only key for {action}."
-msgstr ""
+msgstr "「{action}」のキーは{button}だけです。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.changed"
 msgid "{action} changed."
-msgstr ""
+msgstr "「{action}」を変更しました。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.nothing_pressed"
 msgid "Nothing pressed. {action} is unchanged."
-msgstr ""
+msgstr "入力がなかったので「{action}」は変わりません。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.stopped"
 msgid "Stopped. {action} is unchanged."
-msgstr ""
+msgstr "中止しました。「{action}」は変わりません。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.choose_button"
 msgid "Choose a new button for this. One already in use swaps with it."
-msgstr ""
+msgstr "新しいボタンを押してください。使用中なら割り当てを入れ替えます。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.choose_key"
 msgid "Choose a new key for this. One already in use swaps with it."
-msgstr ""
+msgstr "新しいキーを押してください。使用中なら割り当てを入れ替えます。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.press_button"
 msgid "Press the new button for {action}."
-msgstr ""
+msgstr "「{action}」に使うボタンを押してください。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.press_key"
 msgid "Press the new key for {action}."
-msgstr ""
+msgstr "「{action}」に使うキーを押してください。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.time_left"
 msgid "Time left: {seconds}"
-msgstr ""
+msgstr "残り{seconds}秒"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.not_on_glass"
 msgid "Its button is not on this screen. Choose another one."
-msgstr ""
+msgstr "画面にないボタンです。別のボタンを選んでください。"
 
 #. What stands below the list of the buttons. {action} is one of the names of options.verbs.
 msgctxt "options.remap.not_on_pad"
 msgid "This controller doesn't have that button. Choose another one."
-msgstr ""
+msgstr "このコントローラーにないボタンです。別のボタンを選んでください。"
 
 #. No key and no button does this
 msgctxt "options.keys.unbound"
 msgid "UNBOUND"
-msgstr ""
+msgstr "未設定"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.ctrl"
 msgid "CTRL"
-msgstr ""
+msgstr "CTRL"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.alt"
 msgid "ALT"
-msgstr ""
+msgstr "ALT"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.shift"
 msgid "SHIFT"
-msgstr ""
+msgstr "SHIFT"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.enter"
 msgid "ENTER"
-msgstr ""
+msgstr "ENTER"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.esc"
 msgid "ESC"
-msgstr ""
+msgstr "ESC"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.page_up"
 msgid "PGUP"
-msgstr ""
+msgstr "PGUP"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.page_down"
 msgid "PGDN"
-msgstr ""
+msgstr "PGDN"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.space"
 msgid "SPACE"
-msgstr ""
+msgstr "SPACE"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.tab"
 msgid "TAB"
-msgstr ""
+msgstr "TAB"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.backspace"
 msgid "BSPC"
-msgstr ""
+msgstr "BSPC"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.delete"
 msgid "DEL"
-msgstr ""
+msgstr "DEL"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.insert"
 msgid "INS"
-msgstr ""
+msgstr "INS"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.up"
 msgid "UP"
-msgstr ""
+msgstr "上"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.down"
 msgid "DOWN"
-msgstr ""
+msgstr "下"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.left"
 msgid "LEFT"
-msgstr ""
+msgstr "左"
 
 #. What stands on a key of the keyboard, as short as it does there: one sees it on the picture of a key
 msgctxt "options.keys.right"
 msgid "RIGHT"
-msgstr ""
+msgstr "右"
 
 #. The button on a touch screen that shows and hides hearts, rupees and all the rest
 msgctxt "options.keys.status"
 msgid "STATUS"
-msgstr ""
+msgstr "ステータス"
 
 msgctxt "options.hdr"
 msgid "HDR"
-msgstr ""
+msgstr "HDR"
 
 msgctxt "options.hdr.1"
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 msgctxt "options.hdr.2"
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 msgctxt "options.hdr.help"
 msgid "Flames, lamps and lightning are brighter than white. Automatic does that whenever your display is switched to HDR."
-msgstr ""
+msgstr "炎やランプ、いなずまが白より明るく輝きます。「自動」では画面がHDRのときだけ有効です。"
 
 msgctxt "options.hdr_phone.help"
 msgid "Flames, lamps and lightning are brighter than white. Nothing else changes. Uses more battery."
-msgstr ""
+msgstr "炎やランプ、いなずまだけが白より明るく輝きます。電池の消費が増えます。"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.undo"
 msgid "Undo"
-msgstr ""
+msgstr "元に戻す"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.swap"
 msgid "Swap sides"
-msgstr ""
+msgstr "左右を交換"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.try"
 msgid "Try it"
-msgstr ""
+msgstr "試す"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.change"
 msgid "Change"
-msgstr ""
+msgstr "変更"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.done"
 msgid "Done"
-msgstr ""
+msgstr "完了"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.tries"
 msgid "Press what you like."
-msgstr ""
+msgstr "好きなボタンを押してみてください。"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.tries.waits"
 msgid "The game waits."
-msgstr ""
+msgstr "ゲームは止まっています。"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.drag"
 msgid "Drag a button to where you want it."
-msgstr ""
+msgstr "ボタンを好きな所にドラッグしてください。"
 
 #. Which button the player has picked, and how large it is. 100% is its usual size. Behind it stands one of the next two sentences
 msgctxt "options.layout.picked"
 msgid "*{name}* {number}%"
-msgstr ""
+msgstr "*{name}* {number}%"
 
 #. The four round buttons together
 msgctxt "options.layout.four"
 msgid "A, B, X and Y"
-msgstr ""
+msgstr "A・B・X・Y"
 
 #. All four round buttons are picked at once. Tapping one of them again picks only that one
 msgctxt "options.layout.alone"
 msgid "Tap one again to pick it alone."
-msgstr ""
+msgstr "もう一度どれかをタッチすると、そのボタンだけを選べます。"
 
 #. The page on which fingers move the buttons of a touch screen: what its own buttons do, one word if possible
 msgctxt "options.layout.resize"
 msgid "Pull the corner to resize it."
-msgstr ""
+msgstr "角を引っぱると大きさが変わります。"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.1"
 msgid "Game"
-msgstr ""
+msgstr "ゲーム"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.2"
 msgid "Display"
-msgstr ""
+msgstr "画面"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.3"
 msgid "Audio"
-msgstr ""
+msgstr "音"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.4"
 msgid "Controls"
-msgstr ""
+msgstr "操作"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.5"
 msgid "Assist"
-msgstr ""
+msgstr "アクセシビリティ"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.6"
 msgid "About"
-msgstr ""
+msgstr "情報"
 
 msgctxt "options.about"
 msgid ""
 "Based on Dungeons of Infinity {version}\n"
 "by Justin Bohemier"
 msgstr ""
+"Justin Bohemier 作\n"
+"Dungeons of Infinity {version} が原作"
 
 #. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
 msgid "Keep HDR?"
-msgstr ""
+msgstr "HDRを使い続けますか？"
 
 #. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.wait"
 msgid "If anything looks wrong, just wait. It goes off in {count} second."
 msgid_plural "If anything looks wrong, just wait. It goes off in {count} seconds."
-msgstr[0] ""
+msgstr[0] "表示がおかしいときはそのままお待ちください。あと{count}秒でオフになります。"
 
 #. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.yes"
 msgid "Keep it"
-msgstr ""
+msgstr "このまま使う"
 
 #. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.no"
 msgid "Switch it off"
-msgstr ""
+msgstr "オフにする"
 
 #. The button that Link does everything with, in the message box of the flat view, in the middle of a sentence: "Lights torches with the action button". Over the HD-2D view one sees the button itself. Its article stands in the sentences, {the @action}
 msgctxt "play.action_button"
