@@ -87,7 +87,7 @@ void main() {
 )";
 
 // The land: grass near the rooms, and woods on the hills. The colour of a corner says how it falls, how much of it is wood, and how much light gets there, and
-// its place in a picture how far it lies over a room, where it gets thin, and how near one is.
+// its place in a picture how far it lies over a room, where it gets thin, and how near one is. Below 0 it lies under one, where it is dark.
 constexpr const char* kLandVertex = R"(
 attribute vec3 in_Position;
 attribute vec4 in_Colour;
@@ -134,7 +134,7 @@ void main() {
         float near = length(way) * LampAt[i].w, part = max(1.0 - near * near, 0.0) * LampColour[i].a;
         light += LampColour[i].rgb * (part * part * max(dot(up, normalize(way)) * 0.7 + 0.3, 0.0));
     }
-    gl_FragColor = vec4(colour * light * 0.8, 0.3);
+    gl_FragColor = vec4(colour * light * (0.8 + min(kind.z, 0.0)), 0.3);
 }
 )";
 

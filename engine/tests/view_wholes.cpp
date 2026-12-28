@@ -74,6 +74,18 @@ void test_bodies() {
     check(floors.count() == 2 && floors.of(table) != floors.of(below), "one floor has nothing to do with the other");
 }
 
+// A curtain stays at its window when the counter that touches it goes, and all that hangs together there is one thing.
+void test_hung() {
+    const WholePart counter = body(48, 60, 104, 84, 0, 14);
+    WholePart curtain = body(40, 70, 48.2f, 90, 10, 34), rod = body(40, 66, 43, 94, 32, 35), nail = face(41, 80, 45, 82, 6, 20);
+    curtain.hangs = rod.hangs = nail.hangs = true;
+    const Found found({counter, curtain, rod, nail, face(44, 82, 48, 84, 0, 12)});
+    check(found.of(counter) >= 0 && found.of(curtain) >= 0 && found.of(counter) != found.of(curtain), "what hangs on a wall does not go with what stands before it");
+    check(found.of(curtain) == found.of(rod), "but with what hangs there beside it");
+    const Props::Whole& single = found.props.wholes[static_cast<size_t>(found.of(nail))];
+    check(single.count == 1, "nor do single faces there go with those of tiles");
+}
+
 void test_long() {
     std::vector<WholePart> fence;
     for (int i = 0; i < 12; i++) fence.push_back(body(static_cast<float>(i * 16), 100, static_cast<float>(i * 16 + 16), 104, 0, 16));
@@ -168,6 +180,7 @@ void test_all() {
 int main() {
     test_walls();
     test_bodies();
+    test_hung();
     test_long();
     test_tiles();
     test_owned();
