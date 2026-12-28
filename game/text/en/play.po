@@ -580,6 +580,10 @@ msgid "Waiting for your friend"
 msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 
+#. Somebody has pressed a button on one more controller, but there is no place left at this screen. One line. {number} is 2, 3 or 4
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"

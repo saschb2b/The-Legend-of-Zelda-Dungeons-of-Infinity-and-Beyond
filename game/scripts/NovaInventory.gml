@@ -524,7 +524,7 @@ function NovaInventory_Footer(layout) {
     var prompts = [
         {binding: NovaPage_Binding("item"), label: beyond_capitals(Say("play.bag.equip")), visible: !info && !MenuEnable && NovaInventory_CanEquip()},
         {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: beyond_capitals(Say("play.bag.actions")), visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
-        {binding: NovaBinding("map"), label: give, reserve: give + (whom == undefined ? "" : "    "), visible: gift != undefined, who: whom},
+        {binding: NovaBinding("map"), label: give, reserve: give + (whom == undefined ? "" : "       "), visible: gift != undefined, who: whom},
         {binding: NovaBinding(NovaVerb_Back), label: beyond_capitals(Say("menus.hint.close")), visible: true}
     ];
     var font = draw_get_font();

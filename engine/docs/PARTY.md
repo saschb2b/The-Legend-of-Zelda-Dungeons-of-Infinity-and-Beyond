@@ -52,6 +52,8 @@ The first one plays with anything: keys, mouse, fingers and every controller tha
 
 `beyond_party_open()` says in every step that somebody may come in, already on the way into an adventure. Whatever the first one does not have in his hands lies still then, and `beyond_party_newcomer()` gives its slot as soon as somebody presses something there, `NovaPartyKeys` for the keys. Whoever is too early comes in as soon as his friend stands there (`NovaParty_Listen`). It counts only if nothing begins on the first one's controller for three steps before and after, because some systems show one controller twice. For a key no stick may move either, because some systems make keys of it.
 
+Whoever presses something when all places are taken gets none, and `beyond_party_knocks()` says so for one step. A line at the lower edge of the window answers (`NovaPartySight_DrawFull`).
+
 Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use:
 
 | What the first one has was used | A button or key that does something | A stick, the cross, or a key for walking |

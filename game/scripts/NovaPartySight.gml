@@ -19,6 +19,7 @@
 #macro NovaPartyCalm 90      // For so many steps after a picture has begun to open or to close all that can wait becomes one change
 #macro NovaPartyPace 1.5     // pixels that one of them walks in a step
 #macro NovaPartyDoorway 20   // so near somebody is who is about to follow through a door
+#macro NovaPartyKnock 3000   // milliseconds: so long a line says that all places are taken
 #macro NovaPartyMarked 1800  // milliseconds: so long each of them has his sign over his head then
 
 global.NovaSight = undefined;
@@ -691,9 +692,22 @@ function NovaPartySight_Over() {
     if (beyond_party_only() >= 0) return;
     var sight = global.NovaSight;
     NovaPartySight_DrawSeams(sight);
+    NovaPartySight_DrawFull();
     if (!sight.moves || NovaEnd_Comes() || NovaBench_Runs()) return;
     NovaPartySight_DrawCards(sight, sight.starts, sight.goals, 1 - clamp(sight.done * 2.5, 0, 1));
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
+}
+
+// Whoever presses a button and finds no place reads why, below in the middle of the window
+function NovaPartySight_DrawFull() {
+    var age = (current_time - global.NovaParty.knocked) / NovaPartyKnock, shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4);
+    if (age < 0 || age >= 1) return;
+    var width = display_get_gui_width(), height = display_get_gui_height(), scale = NovaStatus_Scale(NovaHUDLayout(width, height));
+    NovaUI_BeginWorld(0, 0, scale);
+    var letters = NovaHint_LetterSize(), words = Say("play.alert.places", {number: beyond_party_most()}), wide = NovaUI_TextWidth(words, letters), x = (width / scale - wide) / 2, y = height / scale - 16;
+    NovaUI_Breath(x, y, wide, letters, shown);
+    NovaUI_Text(x, y - 7.5 * letters, words, letters, NovaCream, 0, shown);
+    NovaUI_End();
 }
 
 // `others`: where they are at the other end of this way. A picture that is the same there has its cards all the time (NovaPartySight_OverPart)

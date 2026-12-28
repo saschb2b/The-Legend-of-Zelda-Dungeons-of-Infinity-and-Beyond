@@ -137,6 +137,8 @@ Value newcomer(Call& call) {
     if (!call.engine().input.plays_apart()) return seats(call).newcomer();
     return find_newcomer(call) >= 0 ? Seats::kWire : Seats::kNone;
 }
+// Whether somebody has pressed something on a further controller although nobody may come in now
+Value knocks(Call& call) { return seats(call).knocks(); }
 // The controller of the hero of this moment, or the keys: takes it, gives its slot or -1, and whether it is there. Whoever plays by himself has none, and is there
 Value seat(Call& call) {
     seats(call).give(party(call).now(), call.whole(0));
@@ -339,6 +341,7 @@ const Function party_functions[] = {
     {"beyond_party_struck", 1, 1, struck},
     {"beyond_party_open", 0, 1, open},
     {"beyond_party_newcomer", 0, 0, newcomer},
+    {"beyond_party_knocks", 0, 0, knocks},
     {"beyond_party_seat", 1, 1, seat},
     {"beyond_party_slot", 0, 0, slot},
     {"beyond_party_here", 0, 0, is_here},
