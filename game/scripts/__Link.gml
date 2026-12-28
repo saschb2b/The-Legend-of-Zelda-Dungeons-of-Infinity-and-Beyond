@@ -990,6 +990,8 @@ function UpdateSprites(){
 
 function Facing_Check(){
 
+	if(NovaParty_IsOn() && NovaRaises == 1) exit;
+
 	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe] || NovaThird_Faces()) exit;
 
 	//As on the SNES: Link keeps facing a direction that is part of the diagonal, otherwise the vertical one wins
@@ -1698,10 +1700,13 @@ function Interact(_Look = false){
 
 
 	//A friend who has fallen needs him more than what lies there
-	if(NovaParty_IsOn() && NovaPartyLight_CanRaise()){
-		if(_Look) return NovaThing_Found(NovaParty_Other(), "RAISE");
-		NovaRaises = 1;
-		exit;
+	if(NovaParty_IsOn()){
+		var _Friend = NovaPartyLight_Near();
+		if(_Friend != noone){
+			if(_Look) return NovaThing_Found(_Friend, "RAISE");
+			NovaPartyLight_BeginHelp(_Friend);
+			exit;
+		}
 	}
 
 
