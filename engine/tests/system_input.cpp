@@ -311,8 +311,8 @@ void check_taps(Program& program) {
     send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_RIGHT, 100, 50);
     send_mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
     program.step();
-    pointers.forget_tap();
-    check(take(0, 0, 640, 480) < 0, "it goes with the picture");
+    pointers.end_picture();
+    check(take(0, 0, 640, 480) < 0 && pointers.picture() == 1, "it goes with the picture");
     send_mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 100, 50);
     program.step();
     send_finger(SDL_FINGERDOWN, 5, 0.5f, 0.5f);
