@@ -1,6 +1,6 @@
 # everywhere/pot-plate
 
-**Is:** the flat stone under every pot and every golden skull, one tile large. The same on all floors: brought in, not part of the ground. It lies between the room, which is real, and the pot, which is painted, and has something of both. It must not go under, and it must not draw the eye: that belongs to the pot.
+**Is:** the flat stone under every pot and every golden skull, one tile large. Laid there for the pot, not a part of the ground. It lies between the room, which is real, and the pot, which is painted, and has something of both. It must not go under, and it must not draw the eye: that belongs to the pot.
 
 **Form:** a square slab, 16 x 16 less a joint, 2 high, its edges and corners a little round. Its top is rows 0 to 13 of the drawing, its front rows 14 and 15.
 
@@ -10,8 +10,8 @@
 
 **Colours**
 
-- middle grey `#909092`: all of it, with no hue of its own, so it takes the light of every room. A step paler than most floors and never as light as the pot, also in the light of a window.
-- paler `#abaaa9`: its worn edge, two thirds of a pixel wide.
+- middle grey `#909090`: all of it, with a third of the hue that the walls of its floor have: a little violet in the basement, a little golden in the castle. So it was cut there. It is as light on every floor, a step paler than most floors, and never as light as the pot, also below a window.
+- paler `#aaaaaa` in the same hue: its worn edge, two thirds of a pixel wide.
 - Whatever is darker is shade: its front, its grooves, and a round worn place in the middle, as wide as the foot of the pot. There it stood. One sees that only when the pot is gone.
 
 **The drawing:** middle grey `#a5a5a5`, the same in nine rooms on eight floors; dark all round; a darker row 14; two dark pixels across each corner; a pale arc above and a dark arc below in the middle, which was a boss 8 wide. Here that is the worn place.

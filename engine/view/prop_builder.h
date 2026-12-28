@@ -64,6 +64,7 @@ public:
     explicit PropBuilder(Props& props, Fineness fine = {}, const PlantSight& sight = {}) : props_(props), leaves_(fine.leaves), fine_(fine.shapes), sight_(all_around(sight, !fine.shapes)) {}
     // The land goes on behind the southern edge of the room, so a tree whose crown reaches in from there has a trunk as well. Before the first step
     void show_feet() { shows_feet_ = true; }
+    void stand_among(int walls) { walls_ = walls; }  // The kind of those of its room (SolidPlace::walls), before the first step
     // Who is told of all furniture, so that the walls behind it open (wall_niches.h). Before the first step, and it has to stay until the last one
     void tell(WallNiches* niches) { niches_ = niches; }
     // One sees the whole room from over this column, which says what of two things that stand side by side is in front. Before the first step
@@ -222,6 +223,7 @@ private:
     };
     std::vector<Built> models_;  // the same of furniture, as if it stood in the corner of the room
     bool shows_feet_ = false;
+    int walls_ = -1;
     WallNiches* niches_ = nullptr;
     std::optional<double> eye_;
     std::vector<Neighbour> neighbours_;

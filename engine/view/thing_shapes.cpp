@@ -146,7 +146,7 @@ void add_key_block(ShapeMaker& make, int frame) {
 }
 
 // The plate on which a pot stands. It lies between the room, which is real, and the pot, which is painted, and has something of both: it is stone in the light of its room, as a
-// mason has cut it, with edges that are a little round. But it is as plain and as clean as a drawing, the same on every floor, with a groove across each corner as the game
+// mason has cut it, with edges that are a little round. But it is as plain and as clean as a drawing, the same one on every floor but for some of the hue of its walls, with a groove across each corner as the game
 // draws it. So one sees where it is and where the next one begins, and looks at the pot. Whoever lifts that finds the round place where it stood.
 void add_plate(ShapeMaker& make) {
     using Vector = ShapeMaker::Vector;
@@ -159,7 +159,7 @@ void add_plate(ShapeMaker& make) {
         const Spot spot = in_colour(make, colour);
         return Spot{spot.column, spot.row - kSmooth};
     };
-    const Spot stone = smooth(PaintBox::kPlateStone), worn = smooth(PaintBox::kPlateEdge);
+    const Spot stone = smooth(PaintBox::of_plate(make.walls(), false)), worn = smooth(PaintBox::of_plate(make.walls(), true));
     struct Point {
         Vector at, faces;
         double light;

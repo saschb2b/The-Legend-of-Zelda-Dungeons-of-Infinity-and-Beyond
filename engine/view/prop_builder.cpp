@@ -482,6 +482,7 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
         add_solids(piece.parts, piece.count_parts(), place, faces);
     } else {
         ShapeFaces shape;
+        place.walls = walls_;
         add_shape(piece.shape, place, fine_ ? kFineShapes : kCoarseShapes, shape);
         faces = {std::move(shape.seen), std::move(shape.feet)};
     }

@@ -44,8 +44,8 @@ constexpr uint32_t kColoursThere[] = {
 };
 static_assert(std::size(kColoursThere) == PaintBox::kTops);
 constexpr uint32_t kSecondRow[] = {0x302E20, 0x445C34, 0x564C62, 0x928A38, 0x17271A, 0x0C160E, 0xCFFFFB, 0xA5C9CC,
-                                      0xDCA42A, 0x2F1C1E, 0xBB8450, 0x84393A, 0x4C302C, 0x909092, 0xABAAA9};
-static_assert(std::size(kSecondRow) == PaintBox::kColours - PaintBox::kOfWood);
+                                      0xDCA42A, 0x2F1C1E, 0xBB8450, 0x84393A, 0x4C302C};
+static_assert(std::size(kSecondRow) == PaintBox::kPlates - PaintBox::kOfWood);
 constexpr int kWidth = PaintBox::kPerRow * PaintBox::kField, kHeight = PaintBox::kRows * PaintBox::kField;
 // No light but that of lamps gets to the tops of walls, and what a room's relief shows there is darker than its colour (relief_shaders.h).
 constexpr double kOfTops = 0.48;
@@ -74,6 +74,20 @@ uint32_t tint_of(int kind, int tint) {
     return colour;
 }
 uint32_t of_house(int house, int which) { return which < kTones ? wall_colour(kHouseWalls + house, which) : tint_of(kHouseWalls + house, which - kTones); }
+// The plate below a pot is of grey stone, as light in every room, and has a third of the hue of the walls around it. So it belongs there, and yet it is not a piece of the floor.
+uint32_t plate_of(int kind, bool edge) {
+    constexpr double kStone = 0x90, kEdge = 0xAA, kMuch = 0.35, kMost = 0.16;
+    if (kind >= kAllWalls) kind = -1;
+    const uint32_t wall = kind < 0 ? 0x808080 : wall_colour(kind, own_tone(kind, kTones / 2));
+    const auto part_of = [&](int shift) { return static_cast<double>(wall >> shift & 255); };
+    const double grey = std::max(0.30 * part_of(16) + 0.59 * part_of(8) + 0.11 * part_of(0), 1.0);
+    uint32_t colour = 0;
+    for (const int shift : {16, 8, 0}) {
+        const double hue = std::clamp(kMuch * (part_of(shift) / grey - 1), -kMost, kMost);
+        colour |= static_cast<uint32_t>((edge ? kEdge : kStone) * (1 + hue) + 0.5) << shift;
+    }
+    return colour;
+}
 static_assert(kWidth <= Atlas::kCanvasWidth && kHeight <= Atlas::kPaintsHeight);
 
 }  // namespace
@@ -87,7 +101,7 @@ Pixels PaintBox::picture() {
     for (int at = 0; at < kWidth * kHeight; at++) {
         const int which = at % kWidth / kField + at / kWidth / kField * kPerRow;
         const int tone = which - kWalls, tint = which - kOfOneStone, house = which - kOfHouses;
-        const uint32_t colour = which >= kColours ? 0 : which >= kOfWood ? kSecondRow[which - kOfWood] : house >= 0 ? of_house(house / (kTones + kTints), house % (kTones + kTints)) : tint >= 0 ? tint_of(tint / kTints, tint % kTints) : tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : colours[which];
+        const uint32_t colour = which >= kColours ? 0 : which >= kPlates ? plate_of((which - kPlates) / 2, (which - kPlates) % 2) : which >= kOfWood ? kSecondRow[which - kOfWood] : house >= 0 ? of_house(house / (kTones + kTints), house % (kTones + kTints)) : tint >= 0 ? tint_of(tint / kTints, tint % kTints) : tone >= 0 ? wall_colour(tone / kTones, tone % kTones) : which >= kTops ? top_of(which - kTops) : colours[which];
         for (const int shift : {16, 8, 0}) picture.rgba.push_back(static_cast<uint8_t>(colour >> shift & 255));
         picture.rgba.push_back(255);
     }
