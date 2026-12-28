@@ -14,6 +14,7 @@ import zlib
 from pathlib import Path
 
 from broken_players import join, split
+from scene import fill_memory
 
 EMPTY = "how often each instruction ran\ninstructions and calls of the game's functions\ncalls of the library's functions"
 WALK = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n210 state\n260 state\n270 call User_Save\n415 state\n'
@@ -92,6 +93,7 @@ def run(args, work):
 
 
 if __name__ == '__main__':
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('program', type=Path)
     parser.add_argument('pack', type=Path)
