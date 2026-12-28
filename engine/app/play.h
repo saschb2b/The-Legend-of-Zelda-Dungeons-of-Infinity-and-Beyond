@@ -159,7 +159,7 @@ private:
     void after_input();
     bool invited_ = false, online_ = false, silent_ = false, stands_ = false, tell_silence_ = false;
     double shared_at_ = 0;  // when the last step with a friend began
-    int floor_ = -1, rooms_[2] = {-1, -1};
+    int floor_ = -1, rooms_[4] = {-1, -1, -1, -1};
     std::string last_sum_;
     std::vector<uint8_t> own_game_;  // where the guest was before joining
     void note_works(TimeSpent::Part part);

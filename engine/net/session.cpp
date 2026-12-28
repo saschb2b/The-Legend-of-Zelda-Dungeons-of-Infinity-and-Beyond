@@ -164,13 +164,13 @@ void Session::join(Meeting::Code code, const std::string& name) {
 
 int Session::place() const {
     if (host_ || !active()) return 0;
-    return pretend_four_ ? 2 : 1;
+    return packets_ ? packets_->place() : pretend_four_ ? 2 : 1;
 }
 
 uint32_t Session::told() const {
     // All four in the test game have arrived. The host has no visit number, each guest is on the first visit.
     if (pretend_four_ && !host_ && meeting_->state() == Meeting::State::kTogether) return 0x07070703u;
-    return word_;
+    return packets_ && packets_->ready() ? packets_->told() : word_;
 }
 
 void Session::answer(bool yes) {
@@ -183,7 +183,10 @@ void Session::answer(int guest, bool yes) {
 
 void Session::part(int guest) {
     if (!meeting_ || !host_ || guest < 1 || guest > 3) return;
-    if (guest == 1) packets_.reset();
+    if (packets_ && packets_->connected(guest)) {
+        packets_->part(guest);
+        if (packets_->gone()) packets_.reset();
+    }
     meeting_->part(guest);
 }
 
@@ -203,12 +206,27 @@ void Session::step(double now) {
         log_line("Together: code %d-%d-%d-%d", code(0), code(1), code(2), code(3));
         reported_ = true;
     }
-    if (!packets_ && meeting_->state() == Meeting::State::kTogether) {
-        if (auto wire = meeting_->take_wire()) packets_ = std::make_unique<Packets>(std::move(wire), host_, now);
+    if (host_) {
+        for (int i = 1; i < 4; ++i) {
+            if (meeting_->state(i) != Meeting::State::kTogether) continue;
+            if (auto wire = meeting_->take_wire(i)) {
+                if (packets_) packets_->add(i, std::move(wire), now);
+                else packets_ = std::make_unique<Packets>(std::move(wire), true, now, i);
+            }
+        }
+        if (packets_) {
+            packets_->tell(word_);
+            for (int i = 0; i < 4; ++i) packets_->name(i, friend_name(i));
+        }
+    } else if (!packets_ && meeting_->state() == Meeting::State::kTogether) {
+        if (auto wire = meeting_->take_wire()) packets_ = std::make_unique<Packets>(std::move(wire), false, now);
     }
-    if (packets_) {
-        packets_->step(now);
-        if (packets_->gone()) lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
+    if (!packets_) return;
+    packets_->step(now);
+    if (packets_->gone()) return lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
+    if (host_) for (int i = 1; i < 4; ++i) {
+        const auto state = meeting_->state(i);
+        if (!packets_->connected(i) && (state == Meeting::State::kTogether || state == Meeting::State::kFailed)) meeting_->part(i);
     }
 }
 
@@ -262,6 +280,7 @@ std::string Session::friend_name(int place) const {
     if (!meeting_ || place < 0 || place > 3) return {};
     if (host_) return place == 0 ? name_ : meeting_->friend_name(place);
     if (pretend_four_) return meeting_->friend_name(place);
+    if (packets_ && !packets_->name(place).empty()) return packets_->name(place);
     return place == 0 ? friend_name() : "";
 }
 

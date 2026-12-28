@@ -13,7 +13,6 @@ namespace {
 
 constexpr uint8_t kReceived = 2, kButtons = 3, kHello = 4;
 constexpr size_t kHead = 6, kCheck = 4;
-
 using sets::put;
 
 std::vector<uint8_t> header(uint8_t kind, uint32_t round) {
@@ -28,19 +27,57 @@ uint32_t milliseconds(double seconds) {
 
 }  // namespace
 
-Packets::Packets(std::unique_ptr<Wire> wire, bool host, double now)
-    : wire_(std::move(wire)), host_(host), needs_game_(host), now_(now), heard_(now) {}
+Packets::Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest)
+    : host_(host), place_(host ? 0 : 1), now_(now) {
+    add(host ? guest : 0, std::move(wire), now);
+}
 
-void Packets::begin(uint32_t round, size_t size) {
-    round_ = round;
-    first_ = 0;
-    pieces_.assign((size + kPiece - 1) / kPiece, -1);
-    needs_game_ = playing_ = differs_ = false;
-    frame_ = theirs_ = 0;
-    slow_until_ = 120;  // The first steps bring the first picture of a room that this computer may never have drawn.
-    here_ = there_ = {};
-    ours_ = other_ = {};
-    sent_ = -1;
+void Packets::add(int guest, std::unique_ptr<Wire> wire, double now) {
+    auto& line = lines_[guest];
+    line = {};
+    line.wire = std::move(wire);
+    line.heard = now;
+    line.needs = host_;
+}
+
+void Packets::part(int guest) {
+    lines_[guest] = {};
+    places_ &= static_cast<uint8_t>(~(1u << guest));
+    uint32_t through = frame_;
+    gone_ = true;
+    for (const auto& line : lines_) if (line.wire) {
+        gone_ = false;
+        through = std::max(through, line.offered);
+    }
+    // Steps sent to the departing guest alone need no longer wait for his buttons.
+    for (auto f = through; f < end_; f++) steps_[f % kHistory].places &= static_cast<uint8_t>(~(1u << guest));
+}
+
+bool Packets::silent() const {
+    for (const auto& line : lines_) if (line.wire && now_ - line.heard >= 0.5) return true;
+    return false;
+}
+
+void Packets::name(int i, const std::string& value) {
+    if (names_[i] == value) return;
+    names_[i] = value.substr(0, 12);
+    ++names_version_;
+}
+
+void Packets::begin(Line& line, uint32_t round, uint32_t start, size_t size) {
+    line.round = round;
+    line.first = 0;
+    line.pieces.assign((size + kPiece - 1) / kPiece, -1);
+    line.needs = line.playing = false;
+    line.frame = line.start = line.offered = start;
+    line.end = host_ ? start + 2 : start;
+    line.other = {};
+    line.sent = -1;
+}
+
+bool Packets::wants_game() const {
+    for (const auto& line : lines_) if (line.needs) return true;
+    return false;
 }
 
 void Packets::give_game(Block bytes) {
@@ -48,90 +85,181 @@ void Packets::give_game(Block bytes) {
         gone_ = true;
         return;
     }
-    game_ = std::move(bytes);
-    begin(round_ + 1, game_.size());
+    // With just two, a comparison that fails starts a fresh count for both.
+    int guests = 0;
+    for (const auto& line : lines_) if (line.wire) ++guests;
+    if (differs_ && guests == 1) {
+        frame_ = 0;
+        end_ = 2;
+        slow_until_ = 120;
+        started_ = false;
+        ours_ = {};
+        std::fill(steps_.begin(), steps_.end(), StepSet{});
+    }
+    auto game = std::make_shared<Block>(std::move(bytes));
+    for (int i = 1; i < 4; i++) {
+        auto& line = lines_[i];
+        if (!line.needs) continue;
+        begin(line, line.round + 1, frame_, game->size());
+        line.game = game;
+        for (auto f = frame_; f < frame_ + 2; f++) steps_[f % kHistory].hands[i] = {};
+    }
+    differs_ = false;
+}
+
+bool Packets::has_game() const {
+    const auto& line = lines_[0];
+    return !host_ && line.game && line.first == line.pieces.size();
 }
 
 Packets::Block Packets::take_game() {
     if (!has_game()) return {};
-    playing_ = true;
-    return std::exchange(game_, {});
+    auto& line = lines_[0];
+    line.playing = true;
+    frame_ = line.start;
+    end_ = frame_ + 2;
+    slow_until_ = frame_ + 120;
+    steps_[frame_ % kHistory] = steps_[(frame_ + 1) % kHistory] = {};
+    ours_ = {};
+    differs_ = false;
+    return std::move(*std::exchange(line.game, {}));
 }
 
-void Packets::send(Block& packet) {
+void Packets::send(Line& line, Block& packet) {
     put(packet, crc32({packet.data(), packet.size()}));
-    wire_->send(packet.data(), packet.size());
+    line.wire->send(packet.data(), packet.size());
 }
 
 void Packets::step(double now) {
     now_ = now;
     if (gone_) return;
-    wire_->step(now);
-    Block packet;
-    for (int i = 0; i < 128 && wire_->take(packet); i++) {
-        if (!read({packet.data(), packet.size()})) {
-            gone_ = true;
-            return;
+    for (int i = 0; i < 4; ++i) {
+        auto& line = lines_[i];
+        if (!line.wire) continue;
+        line.wire->step(now);
+        Block packet;
+        bool good = true;
+        for (int n = 0; n < 128 && line.wire->take(packet); ++n) {
+            good = read(i, {packet.data(), packet.size()});
+            if (!good) break;
+            line.heard = now;
         }
-        heard_ = now;
+        if (!good || line.wire->state() == Wire::State::kClosed || now - line.heard >= (line.frame < slow_until_ ? 30 : 10)) part(i);
     }
-    // Loading the first picture of a new room may take longer than the line can be silent in play.
-    if (wire_->state() == Wire::State::kClosed || now - heard_ >= (theirs_ < slow_until_ ? 30 : 10)) {
-        gone_ = true;
-        return;
-    }
-    if (host_ && !game_.empty()) send_game();
-    if (sent_ >= 0 && now - sent_ < 0.008) return;
-    sent_ = now;
-    if (playing_) send_buttons();
-    else if (!host_) {
-        auto receipt = header(round_ ? kReceived : kHello, round_);
-        if (round_) {
-            put(receipt, static_cast<uint32_t>(first_));
-            for (size_t block = 0; block < 8; block++) {
-                uint32_t mask = 0;
-                for (size_t bit = 0; bit < 32; bit++) {
-                    const size_t n = first_ + block * 32 + bit;
-                    if (n < pieces_.size() && pieces_[n] == 0) mask |= 1u << bit;
+    if (host_ && started_) plan(frame_);
+    for (int i = 0; i < 4; ++i) {
+        auto& line = lines_[i];
+        if (!line.wire || line.needs) continue;
+        if (host_ && line.game) send_game(i);
+        if (line.sent >= 0 && now - line.sent < 0.008) continue;
+        line.sent = now;
+        if (line.playing) send_buttons(i);
+        else if (!host_) {
+            auto receipt = header(line.round ? kReceived : kHello, line.round);
+            if (line.round) {
+                put(receipt, static_cast<uint32_t>(line.first));
+                for (size_t block = 0; block < 8; block++) {
+                    uint32_t mask = 0;
+                    for (size_t bit = 0; bit < 32; bit++) {
+                        const size_t n = line.first + block * 32 + bit;
+                        if (n < line.pieces.size() && line.pieces[n] == 0) mask |= 1u << bit;
+                    }
+                    put(receipt, mask);
                 }
-                put(receipt, mask);
             }
+            send(line, receipt);
         }
-        send(receipt);
     }
 }
 
-// Fill up to one window ahead of the first hole. Give a late receipt time to come before repeating a piece.
-void Packets::send_game() {
+void Packets::send_game(int index) {
+    auto& line = lines_[index];
+    auto& game = *line.game;
     int left = 32;
-    for (size_t n = first_; n < std::min(pieces_.size(), first_ + 256) && left; n++) {
-        if (pieces_[n] == 0 || (pieces_[n] > 0 && now_ - pieces_[n] < 0.25)) continue;
-        pieces_[n] = std::max(now_, 0.000001);
-        Block packet = header(kPackedState, round_);
-        put(packet, static_cast<uint32_t>(game_.size()));
+    for (size_t n = line.first; n < std::min(line.pieces.size(), line.first + 256) && left; n++) {
+        if (line.pieces[n] == 0 || (line.pieces[n] > 0 && now_ - line.pieces[n] < 0.25)) continue;
+        line.pieces[n] = std::max(now_, 0.000001);
+        Block packet = header(kPackedState, line.round);
+        put(packet, static_cast<uint32_t>(game.size()));
         put(packet, static_cast<uint32_t>(n));
+        put(packet, line.start);
+        packet.push_back(static_cast<uint8_t>(index));
         const size_t at = n * kPiece;
-        packet.insert(packet.end(), game_.data() + at, game_.data() + std::min(at + kPiece, game_.size()));
-        send(packet);
+        packet.insert(packet.end(), game.data() + at, game.data() + std::min(at + kPiece, game.size()));
+        send(line, packet);
         left--;
     }
 }
 
-void Packets::send_buttons() {
-    Block packet = header(kButtons, round_);
+// Once offered to any guest, a step keeps its membership and its word.
+void Packets::plan(uint32_t frame) {
+    auto& set = steps_[frame % kHistory];
+    if (set.places) return;
+    set.places = places_;
+    set.word = word_;
+}
+
+bool Packets::available(uint32_t frame, int except) const {
+    if (frame < frame_) return true;
+    if (!started_ || frame >= end_) return false;
+    const auto& set = steps_[frame % kHistory];
+    for (int i = 1; i < 4; ++i) {
+        if (i == except || !(set.places & (1u << i)) || !connected(i)) continue;
+        if (frame >= lines_[i].end || frame >= lines_[i].frame + 12) return false;
+    }
+    return true;
+}
+
+void Packets::send_buttons(int index) {
+    auto& line = lines_[index];
+    Block packet = header(kButtons, line.round);
     put(packet, milliseconds(now_));
-    put(packet, echo_ ? echo_ + milliseconds(now_ - echo_at_) : 0);
+    put(packet, line.echo ? line.echo + milliseconds(now_ - line.echo_at) : 0);
     put(packet, frame_);
     put(packet, ours_.frame);
     put(packet, ours_.value);
-    const uint32_t first = frame_ > 8 ? frame_ - 8 : 0;
+    const auto first = host_ ? line.frame : std::max(line.start, frame_ > 12 ? frame_ - 12 : 0);
+    auto end = first;
+    if (host_) {
+        while (end < end_ && end - first < kBatch) {
+            if (end >= frame_) plan(end);
+            if (!available(end, index)) break;
+            ++end;
+        }
+        line.offered = std::max(line.offered, end);
+    } else end = end_;
     put(packet, first);
-    put(packet, here_.end);
-    sets::write(packet, here_.end - first, [&](unsigned i) { return here_.buttons[(first + i) % kHistory]; });
-    send(packet);
+    put(packet, end);
+    const auto count = end - first;
+    if (host_) {
+        const auto flags = packet.size();
+        packet.resize(flags + (count + 7) / 8);
+        StepSet last;
+        for (unsigned i = 0; i < count; ++i) {
+            const auto& set = steps_[(first + i) % kHistory];
+            if (set.word == last.word && set.places == last.places && set.away == last.away) continue;
+            packet[flags + i / 8] |= static_cast<uint8_t>(1u << (i % 8));
+            packet.push_back(static_cast<uint8_t>(set.places | (set.away << 4)));
+            put(packet, set.word);
+            last = set;
+        }
+    }
+    for (int i = 0; i < 4; i++) if (host_ ? i != index : i == place_) {
+        sets::write(packet, count, [&](unsigned offset) {
+            const auto& set = steps_[(first + offset) % kHistory];
+            return !host_ || (set.places & (1u << i)) ? set.hands[i] : Hands{};
+        });
+    }
+    put(packet, names_version_);
+    if (host_ && line.names != names_version_) for (const auto& name : names_) {
+        packet.push_back(static_cast<uint8_t>(name.size()));
+        packet.insert(packet.end(), name.begin(), name.end());
+    }
+    send(line, packet);
 }
 
-bool Packets::read(Bytes packet) {
+bool Packets::read(int index, Bytes packet) {
+    auto& line = lines_[index];
     if (packet.size < kHead + kCheck || packet.size > 1100) return false;
     packet.size -= kCheck;
     if (crc32(packet) != Bytes{packet.data + packet.size, kCheck}.u32(0)) return false;
@@ -142,95 +270,139 @@ bool Packets::read(Bytes packet) {
     const auto kind = packet.u8(0);
     const uint32_t round = packet.u32(2);
     if (kind == kHello) return host_ && !round && packet.size == kHead;
-    if (!round || round > round_ + 1) return false;
-    if (round < round_) return true;
+    if (!round || round > line.round + 1) return false;
+    if (round < line.round) return true;
     if (kind == kPackedState) {
-        const uint32_t size = packet.u32(6), n = packet.u32(10);
-        if (host_ || !size || size > kLimit || n > (size - 1) / kPiece || packet.size != 14 + std::min(kPiece, size - n * kPiece)) return false;
-        if (round > round_) {
-            begin(round, size);
-            game_.resize(size);
+        const uint32_t size = packet.u32(6), n = packet.u32(10), start = packet.u32(14);
+        const int guest = packet.u8(18);
+        if (host_ || !size || size > kLimit || n > (size - 1) / kPiece || packet.size != 19 + std::min(kPiece, size - n * kPiece) ||
+            guest < 1 || guest > 3 || start > 0x7fffffffu) return false;
+        if (round > line.round) {
+            place_ = guest;
+            begin(line, round, start, size);
+            line.game = std::make_shared<Block>(size);
         }
-        if (playing_) return true;
-        if (game_.size() != size) return false;
-        std::copy(packet.data + 14, packet.data + packet.size, game_.data() + n * kPiece);
-        pieces_[n] = 0;
-        while (first_ < pieces_.size() && pieces_[first_] == 0) first_++;
+        if (line.playing) return true;
+        if (!line.game || line.game->size() != size || guest != place_ || start != line.start) return false;
+        std::copy(packet.data + 19, packet.data + packet.size, line.game->data() + n * kPiece);
+        line.pieces[n] = 0;
+        while (line.first < line.pieces.size() && line.pieces[line.first] == 0) line.first++;
         return true;
     }
-    if (round != round_) return false;
+    if (round != line.round) return false;
     if (kind == kReceived) {
         const uint32_t first = packet.u32(6);
-        if (!host_ || packet.size != 42 || first > pieces_.size()) return false;
-        first_ = std::max(first_, static_cast<size_t>(first));
-        for (size_t i = 0; i < 256 && first + i < pieces_.size(); i++) {
-            if (packet.u8(10 + i / 8) & (1u << (i % 8))) pieces_[first + i] = 0;
+        if (!host_ || packet.size != 42 || first > line.pieces.size()) return false;
+        line.first = std::max(line.first, static_cast<size_t>(first));
+        for (size_t i = 0; i < 256 && first + i < line.pieces.size(); i++) {
+            if (packet.u8(10 + i / 8) & (1u << (i % 8))) line.pieces[first + i] = 0;
         }
         return true;
     }
-    if (kind != kButtons || packet.size < 34 || (!host_ && !playing_)) return false;
-    const uint32_t frame = packet.u32(14), first = packet.u32(26), end = packet.u32(30);
-    if (frame > 0x7fffffffu || frame > frame_ + 10 || first > frame || end < frame || end > frame + 8 ||
-        end - first > kHistory) return false;
-    if (frame < theirs_) return true;
-    if (first > there_.end) return false;
+    if (kind != kButtons || packet.size < 38 || (!host_ && !line.playing)) return false;
+    const uint32_t frame = packet.u32(14), first = packet.u32(26), end = packet.u32(30), count = end - first;
+    if (frame > 0x7fffffffu || first < line.start || end < first || end > frame + 12 || count > (host_ ? 24u : kBatch)) return false;
+    if (host_ && (frame > line.offered || first > frame || end < frame)) return false;
+    if (!host_ && (frame > frame_ + kHistory || first > frame_)) return false;
+    if (frame < line.frame) return true;
+    if (first > line.end && first > frame_) return false;
+    StepSet read[24]{};
     size_t at = 34;
-    bool same = true;
-    const auto store = [&](unsigned offset, const Buttons& b) {
-        const auto i = first + offset;
-        Buttons& before = there_.buttons[i % kHistory];
-        if (i < there_.end && !(before == b)) same = false;
-        before = b;
-    };
-    if (!sets::read(packet, at, end - first, store) || !same || at != packet.size) return false;
-    there_.end = std::max(there_.end, end);
-    theirs_ = frame;
-    playing_ = true;
-    game_.clear();
-    echo_ = packet.u32(6);
-    echo_at_ = now_;
+    if (!host_) {
+        const auto flags = at;
+        at += (count + 7) / 8;
+        StepSet last;
+        for (unsigned i = 0; i < count; ++i) {
+            if (packet.u8(flags + i / 8) & (1u << (i % 8))) {
+                last.places = packet.u8(at) & 15;
+                last.away = packet.u8(at) >> 4;
+                last.word = packet.u32(at + 1);
+                at += 5;
+            }
+            if (!(last.places & 1) || (last.away & ~last.places)) return false;
+            read[i] = last;
+        }
+    }
+    for (int i = 0; i < 4; i++) if (host_ ? i == index : i != place_) {
+        if (!sets::read(packet, at, count, [&](unsigned offset, Hands b) { read[offset].hands[i] = b; })) return false;
+    }
+    if (!packet.has(at, 4)) return false;
+    line.names = packet.u32(at);
+    at += 4;
+    if (!host_ && at < packet.size) {
+        for (auto& name : names_) {
+            if (!packet.has(at, 1)) return false;
+            const size_t length = packet.u8(at++);
+            if (length > 12 || !packet.has(at, length)) return false;
+            if (line.names >= names_version_) name.assign(reinterpret_cast<const char*>(packet.data + at), length);
+            at += length;
+        }
+        names_version_ = std::max(names_version_, line.names);
+    }
+    if (at != packet.size) return false;
+    for (auto f = std::max(first, frame_); f < end; ++f) {
+        auto& step = steps_[f % kHistory];
+        auto& sent = read[f - first];
+        if (host_) {
+            if (f < line.end && !(step.hands[index] == sent.hands[index])) return false;
+            step.hands[index] = sent.hands[index];
+        } else {
+            sent.hands[place_] = step.hands[place_];
+            step = sent;
+        }
+    }
+    line.end = std::max(line.end, end);
+    line.frame = frame;
+    line.playing = true;
+    line.game.reset();
+    if (host_) {
+        places_ |= static_cast<uint8_t>(1u << index);
+        started_ = true;
+    }
+    line.echo = packet.u32(6);
+    line.echo_at = now_;
     if (packet.u32(10)) {
         const uint32_t trip = milliseconds(now_) - packet.u32(10);
         if (trip < 1000) {
-            // One missed echo adds a whole step. Count the mean and leave one step for that.
-            if (measured_ == 0) measured_ = trip;
-            else measured_ += (trip - measured_) / 16;
-            const int want = std::clamp(static_cast<int>(std::round(measured_ * 0.03)) + 1, 2, 8);
+            if (line.measured == 0) line.measured = trip;
+            else line.measured += (trip - line.measured) / 16;
+            const int want = std::clamp(static_cast<int>(std::round(line.measured * 0.03)) + 1, 2, 8);
             if (want > delay_ || (want < delay_ && now_ >= next_change_)) {
                 delay_ += want > delay_ ? 1 : -1;
                 next_change_ = now_ + 1;
             }
         }
     }
-    other_ = {packet.u32(18), packet.u32(22)};
-    if (other_.frame > frame || other_.frame % 60) return false;
-    check();
+    line.other = {packet.u32(18), packet.u32(22)};
+    if (line.other.frame > frame || line.other.frame % 60) return false;
+    check(line);
     return true;
 }
 
-bool Packets::ready() const { return playing_ && !gone_ && !needs_game_ && frame_ < there_.end && frame_ < theirs_ + 8; }
-
-Packets::Buttons Packets::held(int hero) const {
-    return (hero == (host_ ? 0 : 1) ? here_ : there_).buttons[frame_ % kHistory];
+bool Packets::ready() const {
+    if (gone_) return false;
+    if (!host_) return lines_[0].playing && frame_ < lines_[0].end;
+    return current().places && available(frame_, 0);
 }
 
 void Packets::finish(Buttons here) {
     if (!ready()) return;
     const uint32_t end = ++frame_ + static_cast<uint32_t>(delay_);
-    while (here_.end < end) here_.buttons[here_.end++ % kHistory] = here;
-    sent_ = -1;
+    while (end_ < end) steps_[end_++ % kHistory].hands[place_] = here;
+    steps_[(frame_ + 32) % kHistory] = {};
+    for (auto& line : lines_) line.sent = -1;
 }
 
 void Packets::compare(uint32_t sum) {
     ours_ = {frame_, sum};
-    check();
+    for (auto& line : lines_) if (line.playing) check(line);
 }
 
-void Packets::check() {
-    if (!ours_.frame || ours_.frame != other_.frame || ours_.value == other_.value || differs_) return;
-    log_line("Together: step %u differs, %08x here, %08x there", ours_.frame, ours_.value, other_.value);
+void Packets::check(Line& line) {
+    if (!ours_.frame || ours_.frame <= line.start || ours_.frame != line.other.frame || ours_.value == line.other.value || line.needs || (!host_ && differs_)) return;
+    log_line("Together: step %u differs, %08x here, %08x there", ours_.frame, ours_.value, line.other.value);
     differs_ = true;
-    needs_game_ = host_;
+    line.needs = host_;
 }
 
 }  // namespace beyond

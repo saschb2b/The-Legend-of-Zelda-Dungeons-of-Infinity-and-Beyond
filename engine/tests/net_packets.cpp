@@ -100,6 +100,52 @@ void game() {
     check(one.gone(), "ten seconds without a word");
 }
 
+void several(int guests) {
+    Line lines[4];
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
+    for (int i = 1; i <= guests; ++i) {
+        if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), 0);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0);
+        side[0]->name(i, std::to_string(i));
+    }
+    std::vector<StepSet> played[4];
+    for (int tick = 0; tick < 9000; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        if (tick == 500) side[0]->tell(0x80706050);
+        for (int i = 0; i <= guests; ++i) {
+            auto& game = *side[i];
+            game.step(tick / 60.0);
+            if (game.gone()) return check(false, "gone at place " + std::to_string(i) + " at " + std::to_string(game.frame()));
+            if (game.wants_game()) game.give_game(Block(2048, 11));
+            if (game.has_game()) game.take_game();
+            if (!game.ready()) continue;
+            StepSet step;
+            step.word = game.told();
+            for (int p = 0; p <= guests; ++p) if (game.plays(p)) {
+                step.hands[p] = game.held(p);
+                step.places |= static_cast<uint8_t>(1u << p);
+            }
+            played[i].push_back(step);
+            game.finish({static_cast<uint32_t>(tick * 4 + i), -20000, 30000});
+        }
+        if (played[0].size() >= 4200) break;
+    }
+    for (int i = 1; i <= guests; ++i) {
+        check(side[i]->place() == i && side[i]->name(1) == "1", "the host assigns each place");
+        auto count = std::min(played[0].size(), played[i].size());
+        check(count >= 4180, "wrapped the history with " + std::to_string(guests) + " guests");
+        if (!count) continue;
+        check(played[i][count - 1].word == 0x80706050 && played[i][count - 1].places == (2 << guests) - 1, "all have come");
+        for (size_t f = 0; f < count; ++f) {
+            const auto& a = played[0][f];
+            const auto& b = played[i][f];
+            if (a.word != b.word || a.places != b.places || !std::equal(std::begin(a.hands), std::end(a.hands), b.hands))
+                return check(false, "different set at " + std::to_string(f));
+        }
+    }
+}
+
 void slow_start() {
     Line line;
     line.quiet = true;
@@ -177,6 +223,8 @@ void broken() {
 
 int main() {
     game();
+    several(2);
+    several(3);
     slow_start();
     first_picture();
     broken();
