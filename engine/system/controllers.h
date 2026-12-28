@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "system/controller_kinds.h"
@@ -26,6 +27,14 @@ struct ScriptedPress {
     static constexpr int kOff = 16;  // no button: the controller is switched off
     int64_t begin = 0;
     int button = 0;  // 0 for gp_face1, 1 for gp_face2 and so on up to 15 for gp_padr
+    int64_t end = 0;
+};
+
+// The same for one way of a stick: left x, left y, right x or right y, from -1 to 1. Up and left are negative.
+struct ScriptedPush {
+    int64_t begin = 0;
+    int axis = 0;
+    double value = 0;
     int64_t end = 0;
 };
 
@@ -58,8 +67,10 @@ public:
     bool down(int slot, int button) const;
     bool pressed(int slot, int button) const;
     bool released(int slot, int button) const;
-    // Any button of any controller but those that belong to the system. And B, with which players go back, but not that on the touch screen.
-    bool anything_pressed() const;
+    // Any button there but those that belong to the system. And B on any of them, with which players go back, but not that on the touch screen.
+    bool anything_pressed(int slot) const;
+    // So many buttons are down there, and one more if a stick is pushed.
+    int count_down(int slot) const;
     bool back_pressed() const;
     // 0 to 1. Only triggers know values in between.
     double value(int slot, int button) const;
@@ -86,6 +97,7 @@ public:
     // The strength of the two motors, 0 to 1, until something else is said or `seconds` are over. For the buttons on the touch
     // screen the phone shakes once, and longer the stronger it is.
     void rumble(int slot, double left, double right, double seconds = 1e9);
+    void shine(int slot, int red, int green, int blue);  // its light, 0 to 255 each
 
     // For Input. Without `devices` there is only the scripted controller.
     bool start(bool devices);
@@ -93,12 +105,17 @@ public:
     // that is empty, from the file that SDL_GAMECONTROLLERCONFIG_FILE names. SDL gets the text and does not look into the file any more.
     static void take_list();
     void stop();
+    // What only one controller has of all that are alike, or nothing. By that two of the same kind that both fell asleep find back to whoever held them. A test
+    // has numbers of its own.
+    using OwnNumber = std::string (*)(_SDL_GameController*);
+    void tell_apart_by(OwnNumber own_number) { own_number_ = own_number; }
     // The Steam Controllers among these are read here as long as nobody else makes gamepads of them. start() takes those of the system.
     void read_ourselves(std::unique_ptr<RawDevices> devices);
     bool reads_ourselves() const { return steam_ != nullptr; }  // whether this system has any such
     // Connects a controller called "Script" that presses these buttons, which are gp_face1 and so on whatever stands on them. A small one has
     // neither sticks nor lower shoulders, like that of the SNES.
     void add_script(std::vector<ScriptedPress> presses, ControllerKind kind = ControllerKind::kNintendo, bool is_small = false, int slot = 0);
+    void push_sticks(std::vector<ScriptedPush> pushes, int slot = 0) { slots_[slot].pushes = std::move(pushes); }  // of that one
     // Whether there is any but the buttons on the touch screen.
     bool any() const;
     // Whether the device has buttons of its own, so that there is no keyboard: a handheld or a phone.
@@ -116,6 +133,9 @@ public:
     void begin_step(int64_t step, bool focused);
     // Whether the player has begun to press a button there in this step, or to push a stick.
     bool begun(int slot) const;
+    // Whether somebody has begun to walk there, with a stick or with the cross. And whether a stick is on its way, be it slowly.
+    bool walks(int slot) const;
+    bool moves(int slot) const;
     // Whether there is one that keys and clicks come of as well, whether some may come now, and whether at least the mouse may move by it (Echoes).
     bool any_types() const;
     bool may_type() const;
@@ -145,11 +165,12 @@ private:
         _SDL_GameController* device = nullptr;
         bool scripted = false;      // one that a test plays (add_script),
         std::vector<ScriptedPress> script;  // what it presses,
+        std::vector<ScriptedPush> pushes;   // where its sticks are,
         bool is_small = false;      // and whether it is a small one
         bool touched = false;       // the buttons on the touch screen
         bool keyed = false;         // only keys come of it (press_key)
         int32_t instance = -1;      // SDL's number for the device as long as it is connected
-        std::string name, guid, mapping;
+        std::string name, guid, mapping, number;  // the last one is its own (OwnNumber), and the log never gets it
         ControllerKind kind = ControllerKind::kNintendo;
         ButtonPlaces places = {kLowerButton, kRightButton, kLeftButton, kUpperButton};  // of SDL's a, b, x and y
         ControllerFacts::Listed listed = ControllerFacts::Listed::kNot;
@@ -157,6 +178,8 @@ private:
         std::string story;          // what the log says about it as soon as it counts
         Press buttons[kButtons + kExtras];
         double axes[kLastAxis - kFirstAxis + 1] = {};
+        double slow_axes[kLastAxis - kFirstAxis + 1] = {};  // where they have been a moment ago
+        bool moves = false;
         Press stick;                // either of them, pushed away from the middle
         int hides = 0;              // for so many steps scripts see both in the middle (take_up)
         bool types = false;         // keys as well (may_type)
@@ -164,6 +187,7 @@ private:
         double used_at = -1;        // the time in seconds, if it does
         bool rolls = false;         // a thumb has been on the pad since before the last step (take_press)
         double triggers[2] = {};
+        bool speaks[2] = {};        // each of them has said something since the controller is there, and counts
         std::vector<Press> own_buttons;
         std::vector<double> own_axes;
         std::vector<int> hats;
@@ -171,13 +195,14 @@ private:
         double left = 0, right = 0;  // motors
         double rumble_end = 0;       // time in seconds
         double renew_at = -1;        // the same. Below 0 while the motors stand still
-        bool has_gone = false;       // nobody is here any more. Its guid and its kind stay,
+        bool has_gone = false;       // nobody is here any more. Its guid, its number and its kind stay,
         uint32_t lacks = 0;          // and a bit for each button and axis that it has not got, from kFirstButton on
         bool was_missed = false;     // one like this was missing when it came
 
         bool is_free() const { return !device && !scripted && !touched && !keyed; }
     };
 
+    static std::string number_of(_SDL_GameController* device);
     const Slot* get(int slot) const;
     const Slot* know(int slot) const { return slot == kMissing ? &missing_ : get(slot); }
     static void make(Slot& slot, const char* name);
@@ -186,6 +211,7 @@ private:
     Slot* find(int32_t instance);
     const Press* press(int slot, int button) const;
     void connect(int device);
+    void recognise(Slot& slot);
     void disconnect(Slot& slot);
     uint32_t find_lacks(int slot) const;
     void play_script(int slot, int64_t step);
@@ -199,7 +225,9 @@ private:
     void renew_rumble(Slot& slot, bool focused);
 
     Slot slots_[kSlots];
+    Slot before_[kSlots];            // the one that was in each slot before that which is there now
     Slot missing_;
+    OwnNumber own_number_ = number_of;
     std::unique_ptr<SteamPads> steam_;
     double touched_at_ = -1;         // when somebody had a thumb on the pads of one of these
     int pause_ = 0;                  // steps until the touch screen may take the first slot

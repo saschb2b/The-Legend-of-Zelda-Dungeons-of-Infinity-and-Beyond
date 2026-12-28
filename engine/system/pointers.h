@@ -42,6 +42,7 @@ public:
 
     // For Input.
     void handle(const SDL_Event& event, const Window& window);
+    void press(int button, bool down) { pointers_[0].buttons[button].set(down); }  // wherever the mouse is
     void begin_step();
     // A finger comes to this place of the picture, moves or leaves, by any number that no other one has at the time.
     void follow_finger(int64_t finger, float x, float y, bool comes, bool leaves);

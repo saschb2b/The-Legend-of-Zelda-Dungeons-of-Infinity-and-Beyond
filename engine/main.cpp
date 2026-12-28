@@ -1,6 +1,9 @@
 #include "app/app.h"
+#include "net/epic.h"
 #include "script/native_code.h"
 #include "system/program.h"
+
+#include <string_view>
 
 // The game's scripts as C++ code, if the program is built with them (docs/COMPILER.md).
 #ifdef BEYOND_SCRIPTS
@@ -10,7 +13,11 @@ static const beyond::NativeCode* const scripts = nullptr;
 #endif
 
 int main(int count, char** arguments) {
+    if (count == 2 && std::string_view(arguments[1]) == "--online") {
+        beyond::find_console();
+        return beyond::leave_main(beyond::check_epic());
+    }
     static beyond::App app(scripts);  // the browser goes on with it after main() has ended
     const int code = app.start(count, arguments);
-    return code == beyond::App::kGoesOn ? beyond::run(app) : code;
+    return beyond::leave_main(code == beyond::App::kGoesOn ? beyond::run(app) : code);
 }

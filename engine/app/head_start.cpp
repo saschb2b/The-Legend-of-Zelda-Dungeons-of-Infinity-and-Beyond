@@ -83,7 +83,7 @@ void HeadStart::mark(bool is_there) {
 // Whether somebody has shaders in work now, or the chip a picture
 bool HeadStart::is_busy() const {
     if (state_ == kAside) return !work_->is_done;
-    return state_ == kHere ? made_ < qualities_.size() : state_ != kOff && state_ != kEnds;
+    return state_ == kHere ? done_ < parts_.size() : state_ != kOff && state_ != kEnds;
 }
 
 void HeadStart::rest() {
@@ -106,11 +106,13 @@ void HeadStart::work(const Size& window, Beside beside, double page) {
     if (state_ == kMeasures && !is_read) {
         if (!measure(window, kPortion)) begin_shaders();
     } else if (state_ == kHere && (beside == kNobody || begins >= goes_on_)) {
+        const bool makes = done_ < parts_.size() && parts_[done_].does == Part::kMakes;
         translate(beside);
         // Somebody waits for the game, and the shaders have time until later. So that gets three quarters of it.
         const double portion = Clock::now() - begins;
         goes_on_ = begins + 4 * portion;
-        if (!is_read) watch(std::max(portion, page));
+        // What a shader's first drawing takes it takes later as well, in front of somebody who plays. So that goes on in any case.
+        if (!is_read && makes) watch(std::max(portion, page));
     } else if (state_ == kAside && !is_read && !work_->stops) {
         watch(page);
     }
@@ -161,8 +163,11 @@ void HeadStart::begin_shaders() {
 
 void HeadStart::begin_here() {
     here_ = std::make_unique<EarlyShaders>();
-    if (here_->start(request_.pack, request_.bright)) state_ = kHere;
-    else here_.reset();
+    if (!here_->start(request_.pack, request_.bright)) return here_.reset();
+    state_ = kHere;
+    parts_ = {{Part::kMakes, qualities_[0]}, {Part::kDrawsTitle, qualities_[0]}, {Part::kDrawsRooms, qualities_[0]}, {Part::kMakes, qualities_[1]}};
+    // The list of the ways to draw is one for a display without HDR.
+    if (request_.bright) parts_ = {parts_.front(), parts_.back()};
 }
 
 void HeadStart::begin_aside() {
@@ -181,26 +186,42 @@ void HeadStart::begin_aside() {
     }
 }
 
-// A portion in the window's context. While the game is read somebody waits already, so there is only time for what the title needs in any case.
+// A portion in the window's context
 void HeadStart::translate(Beside beside) {
     here_->graphics().resume();
-    const size_t wanted = beside == kGame ? 1 : qualities_.size();
-    while (made_ < wanted && !here_->work(qualities_[made_])) made_++;
+    while (done_ < parts_.size() && is_wanted(parts_[done_], beside) && !work_on(parts_[done_])) done_++;
     if (beside != kNobody && !here_->waits()) here_->pause();
     here_->graphics().suspend();
 }
 
+// While the game is read somebody waits already, so there is only time for what the title needs in any case.
+bool HeadStart::is_wanted(const Part& part, Beside beside) const {
+    return beside != kGame || (part.quality == qualities_[0] && part.does != Part::kDrawsRooms);
+}
+
+// False if that part is done.
+bool HeadStart::work_on(const Part& part) {
+    // Give the title its first picture before the large shaders for rooms. With HDR there are no first drawings here,
+    // so work goes through the whole list (which also begins with the title) at once.
+    if (part.does == Part::kMakes) return here_->work(part.quality, !request_.bright && part.quality == qualities_[0]);
+    if (part.does == Part::kDrawsRooms && here_->work(part.quality)) return true;
+    return here_->use(part.quality, part.does == Part::kDrawsTitle ? FirstUses::kTitle : FirstUses::kRooms, kPortion);
+}
+
 // A driver that says that it works on the side, and holds up the page all the same, gets the thread. It may do so in the portion here, or in the picture of
 // the page after it. There are also drivers in which one context waits for the other. Then those that are there have to be enough. Where the page may be held
-// up only those go on that the title needs in any case.
+// up only those go on that are needed in any case, which are all but those of the other quality.
 void HeadStart::watch(double longest) {
     if (!pace_.is_held_up(longest) || !request_.route.empty()) return;
-    if (kOfThisSystem == Route::kHere) return qualities_.resize(1);
+    if (kOfThisSystem == Route::kHere) {
+        if (parts_.back().quality != qualities_[0]) parts_.pop_back();
+        return;
+    }
     const bool is_other_way_left = state_ == kHere && kOfThisSystem == Route::kAsTheDriverSays;
     log_line("Shaders hold up the page, so %s", is_other_way_left ? "a thread makes them" : "no more of them are made early");
     if (!is_other_way_left) {
         if (state_ == kAside) work_->stops = true;
-        made_ = qualities_.size();
+        done_ = parts_.size();
         return;
     }
     here_->graphics().resume();
@@ -294,10 +315,19 @@ std::string HeadStart::give(Graphics& graphics, ShaderSet& shaders, QualityChoic
     shaders.know(found_.translated);
     // Also if its shaders are still missing. Those of the smallest quality would be as well, and a better one would only come with the next start.
     if (is_measured_) choice.expect(best_);
-    char text[200];
-    std::snprintf(text, sizeof text, "%d shaders were made in %.1f seconds while the original came, %s", found_.translated.count, found_.translated.seconds,
-                  is_here ? "between the pictures" : "in a thread");
-    const std::string said = found_.translated.count > 0 ? text : "";
+    std::string said;
+    if (found_.translated.count > 0) {
+        char text[200];
+        std::snprintf(text, sizeof text, "%d shaders were made in %.1f seconds while the original came, %s", found_.translated.count, found_.translated.seconds,
+                      is_here ? "between the pictures" : "in a thread");
+        said = text;
+        if (is_here && here_->used().count > 0) {
+            const FirstUses::Done& used = here_->used();
+            std::snprintf(text, sizeof text, ". They drew for the first time in %d ways, which took %.2f seconds, and %.3f the longest of them", used.count,
+                          used.seconds, used.longest);
+            said += text;
+        }
+    }
     stop();
     return said;
 }
@@ -315,7 +345,8 @@ void HeadStart::stop() {
     mark(false);
     found_ = {};
     qualities_.clear();
-    made_ = 0;
+    parts_.clear();
+    done_ = 0;
     pace_ = {};
     goes_on_ = 0;
     ends_ = left_ = 0;

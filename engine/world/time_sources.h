@@ -35,6 +35,7 @@ public:
     void step(World& world);
 
 private:
+    friend struct WholeState;
     std::vector<std::unique_ptr<TimeSource>> sources_;  // by their number
 };
 

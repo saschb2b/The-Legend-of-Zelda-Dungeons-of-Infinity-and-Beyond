@@ -9,7 +9,10 @@ namespace beyond {
 
 namespace {
 
-bool is_surface(Call& call, int i) { return graphics(call).is_surface(call.whole(i)); }
+bool is_surface(Call& call, int i) {
+    const int surface = call.whole(i);
+    return graphics(call).is_surface(surface) && (surface == call.engine().picture.application_surface() || call.engine().surfaces.count(surface));
+}
 
 // The part of a surface that lies between these places. Without pixels if nothing does.
 Area part_of(const Graphics& graphics, int surface, int64_t x, int64_t y, int64_t width, int64_t height) {
@@ -26,13 +29,17 @@ Value surface_create(Call& call) {
     if (width < 1 || height < 1) return call.fail("a surface cannot have %d x %d pixels", width, height);
     const int surface = graphics(call).add_surface(width, height);
     graphics(call).set_fate(surface, Graphics::Fate::kGone);
+    call.engine().surfaces.insert(surface);
     return surface;
 }
 
 Value surface_exists(Call& call) { return is_surface(call, 0) ? 1 : 0; }
 
 Value surface_free(Call& call) {
-    if (is_surface(call, 0)) graphics(call).remove_texture(call.whole(0));
+    if (is_surface(call, 0)) {
+        graphics(call).remove_texture(call.whole(0));
+        call.engine().surfaces.erase(call.whole(0));
+    }
     return {};
 }
 

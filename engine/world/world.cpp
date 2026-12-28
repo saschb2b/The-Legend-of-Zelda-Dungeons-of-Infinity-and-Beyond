@@ -12,7 +12,8 @@ World::World(const Game& the_game, Memory& the_memory, Scripts& the_scripts, Dra
       sprites(the_game),
       layers(the_game, drawing),
       lists(the_game),
-      bodies(*this, sprites, lists) {
+      bodies(*this, sprites, lists),
+      party(*this) {
     collect_events();
 }
 
@@ -35,6 +36,8 @@ Instance& World::make(int object, float x, float y, int id) {
     instance.visible = from.visible;
     instance.solid = from.solid;
     instance.persistent = from.persistent;
+    instance.bearer = static_cast<int8_t>(party.heir(instance, maker));
+    maker = nullptr;
     add(instance);
     bodies.add(instance);
     version++;

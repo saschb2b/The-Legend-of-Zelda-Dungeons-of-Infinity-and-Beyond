@@ -6,7 +6,12 @@ namespace beyond {
 
 namespace {
 
-Keyboard& keyboard(Call& call) { return call.engine().input.keyboard; }
+// Only whoever has them in his hands feels them (system/seats.h). In the moments of all others nobody touches a key.
+Keyboard& keyboard(Call& call) {
+    static Keyboard untouched;
+    Input& input = call.engine().input;
+    return input.feels(call.engine().world.party.now(), Seats::kKeys) ? input.keyboard : untouched;
+}
 
 Value keyboard_check(Call& call) { return keyboard(call).down(call.whole(0)) ? 1 : 0; }
 Value keyboard_check_pressed(Call& call) { return keyboard(call).pressed(call.whole(0)) ? 1 : 0; }
@@ -23,8 +28,8 @@ Value keyboard_virtual_show(Call&) { return {}; }
 Value keyboard_virtual_status(Call&) { return 0; }
 
 // NovaKey_Number(place) and NovaKey_Written(place): the other number of the key at a place, and what is written there (game/scripts/NovaKeys.gml)
-Value key_number(Call& call) { return keyboard(call).key_at(call.whole(0)); }
-Value key_written(Call& call) { return keyboard(call).name_at(call.whole(0)); }
+Value key_number(Call& call) { return call.engine().input.keyboard.key_at(call.whole(0)); }
+Value key_written(Call& call) { return call.engine().input.keyboard.name_at(call.whole(0)); }
 Value control_leaves(Call&) { return kControlLeaves; }
 
 Value read_key(Call& call) { return keyboard(call).key(); }

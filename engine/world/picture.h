@@ -109,6 +109,7 @@ public:
     int64_t time() const { return time_; }                    // since the first picture of this room, in microseconds
 
 private:
+    friend struct WholeState;
     struct GuiPlace {
         double x = 0, y = 0, across = 1, down = 1;  // the place of 0, 0 in the window, and pixels for one unit
     };

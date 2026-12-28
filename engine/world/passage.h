@@ -38,8 +38,11 @@ public:
     void over(int width, int height);
     // Lets one script draw onto the window in the same way, whether there is a passage or not.
     void cover(const Value& script, int width, int height);
+    // Lets one script answer yes or no.
+    bool ask(const Value& script);
 
 private:
+    friend struct WholeState;
     Value run(const Value& script);
 
     World& world_;

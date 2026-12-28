@@ -35,6 +35,8 @@ struct Sound {
     int setup = -1;           // which streams can play it, for Ogg Vorbis files
     bool wants_samples = false;
 
+    std::atomic<bool> echoes{false};  // it comes back where there is an echo (echo.h)
+
     // Only for the sound thread.
     Glide heard_gain;
     VorbisStream* decoder = nullptr;  // makes the samples

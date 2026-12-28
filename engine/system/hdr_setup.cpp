@@ -307,7 +307,7 @@ bool HdrScreen::make_swapchain() {
     for (Semaphore& ready : ready_) {
         if (!make_semaphore(ready, false)) return false;
     }
-    if (announced_) announce(metadata_);  // a new one does not know it
+    if (announced_) announce_again();  // a new one does not know it
     return true;
 }
 

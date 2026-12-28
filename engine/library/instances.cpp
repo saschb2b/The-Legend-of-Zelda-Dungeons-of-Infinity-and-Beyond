@@ -61,6 +61,7 @@ Value instance_create_layer(Call& call) {
     Struct* const variables = variables_for(call);
     if (object < 0 || call.failed()) return {};
     if (!layer) return call.fail("there is no layer %s", to_text(call[2]).c_str());
+    world(call).maker = call.self;
     return reference_to(&world(call).create(object, x, y, *layer, variables));
 }
 
@@ -69,6 +70,7 @@ Value instance_create_depth(Call& call) {
     const int object = object_to_make(call);
     Struct* const variables = variables_for(call);
     if (object < 0 || call.failed()) return {};
+    world(call).maker = call.self;
     return reference_to(&world(call).create(object, x, y, depth, variables));
 }
 

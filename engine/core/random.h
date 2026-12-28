@@ -1,6 +1,7 @@
 // The generator behind GML's random functions. A seed gives the same numbers as in GameMaker's player.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace beyond {
@@ -12,6 +13,11 @@ public:
     // Starts the numbers that belong to a seed over again, and what they were started with.
     void seed(uint32_t value);
     uint32_t seeded_with() const { return seed_; }
+
+    // Where it is in its numbers. Put back, it gives the same ones from there on.
+    using State = std::array<uint32_t, 17>;
+    State state() const;
+    void put_back(const State& state);
 
     // The next 32 random bits. All other functions are made of these draws.
     uint32_t draw();

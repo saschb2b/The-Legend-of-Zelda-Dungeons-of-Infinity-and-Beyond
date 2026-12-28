@@ -46,7 +46,7 @@ private:
     bool take();
     void end_list();
     void end_file();
-    void fail(const std::string& reason);
+    void fail(const Sentence& reason);
     void clear();
 
     Request request_;

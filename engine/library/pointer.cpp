@@ -9,7 +9,12 @@ namespace beyond {
 
 namespace {
 
-const Pointers& pointers(Call& call) { return call.engine().input.pointers; }
+// Mouse and fingers are the first player's (Input::points). In the moments of anybody else nobody touches them.
+bool is_first(Call& call) { return call.engine().input.points(call.engine().world.party.now()); }
+const Pointers& pointers(Call& call) {
+    static const Pointers untouched;
+    return is_first(call) ? call.engine().input.pointers : untouched;
+}
 
 // --- Buttons ---------------------------------------------------------------------------------------------------------
 
@@ -51,8 +56,9 @@ Value window_mouse_set(Call& call) {
 }
 
 // NovaTouch_Place(button, [use]), for the game's own scripts: where a button of the touch screen lies in pixels of the game's picture, as an array of x, y,
-// width and height. Nothing while they are away. The numbers are those of TouchControls::Control. With a use (TouchControls::Use) it is the place in such a
-// picture, whatever is open now. NovaTouch_Seen(button) is where the last picture had it: the stick is wherever the thumb is.
+// width and height. Nothing while they are away, and for L and R where they have no use. The numbers are those of TouchControls::Control. With a use
+// (TouchControls::Use) it is the place in such a picture, whatever is open now. NovaTouch_Seen(button, [use]) is where the last picture had it: the stick is wherever the thumb is.
+// With a use it is what one sees of it in such a picture while no finger is on it. The ring of the stick is smaller than its place.
 bool is_button(Call& call) {
     const int button = call.whole(0);
     return call.engine().input.touch.shown() && button >= 0 && button < TouchControls::kControls;
@@ -68,11 +74,17 @@ Value touch_place(Call& call) {
     if (!is_button(call)) return {};
     const TouchControls& touch = call.engine().input.touch;
     const TouchControls::Control button = static_cast<TouchControls::Control>(call.whole(0));
-    if (call.count() == 1 || call[1].is_undefined()) return give_place(call, touch.shape(button));
-    return give_place(call, touch.shape(button, static_cast<TouchControls::Use>(std::clamp<int>(call.whole(1), TouchControls::kPage, TouchControls::kShow))));
+    if (call.count() == 1 || call[1].is_undefined()) return touch.has(button) ? give_place(call, touch.shape(button)) : Value();
+    const TouchControls::Use use = static_cast<TouchControls::Use>(std::clamp<int>(call.whole(1), TouchControls::kPage, TouchControls::kShow));
+    return touch.has(button, use) ? give_place(call, touch.shape(button, use)) : Value();
 }
 Value touch_seen(Call& call) {
-    return is_button(call) ? give_place(call, call.engine().input.touch.seen(static_cast<TouchControls::Control>(call.whole(0)))) : Value();
+    if (!is_button(call)) return {};
+    const TouchControls& touch = call.engine().input.touch;
+    const TouchControls::Control button = static_cast<TouchControls::Control>(call.whole(0));
+    if (call.count() == 1 || call[1].is_undefined()) return give_place(call, touch.seen(button));
+    const TouchControls::Use use = static_cast<TouchControls::Use>(std::clamp<int>(call.whole(1), TouchControls::kPage, TouchControls::kShow));
+    return touch.has(button, use) ? give_place(call, touch.at_rest(button, use)) : Value();
 }
 
 // NovaTouch_SetUse(use): whether this picture is a page, 0, shows a message, 1, the game is played, 2, or a page shows how that looks, 3 (TouchControls::Use).
@@ -112,6 +124,28 @@ Value touch_set_faint(Call& call) {
     return {};
 }
 
+// NovaTouch_UseShoulders(on): whether the game itself has a use for L and R, until this is said again. Without one they are only there on pages, and PAUSE and BAG lie in
+// their corners.
+Value touch_use_shoulders(Call& call) {
+    call.engine().input.touch.use_shoulders(call.yes(0));
+    return {};
+}
+
+// NovaTouch_SetThing(button, surface): in this picture all of the surface lies on that one of the round buttons, instead of its letter. NovaTouch_LightUp(button) says that
+// something new is there, with a light around it.
+Value touch_set_thing(Call& call) {
+    const int button = call.whole(0), surface = call.whole(1);
+    if (button >= 0 && button <= TouchControls::kY && call.engine().drawing.graphics.is_surface(surface)) {
+        call.engine().input.touch.set_thing(static_cast<TouchControls::Control>(button), surface);
+    }
+    return {};
+}
+Value touch_light_up(Call& call) {
+    const int button = call.whole(0);
+    if (button >= 0 && button <= TouchControls::kY) call.engine().input.touch.light_up(static_cast<TouchControls::Control>(button));
+    return {};
+}
+
 // NovaTouch_SetSign(button, x, y, width, height): in this picture something there says what that button does at the moment, in pixels of the game's picture. A
 // finger that comes down on it holds the button until it leaves. NovaTouch_IsOnSign() says whether there is such a finger.
 Value touch_set_sign(Call& call) {
@@ -144,7 +178,7 @@ Value touch_fill(Call& call) {
 Value mouse_clicks(Call& call) { return call.engine().input.clicks(); }
 
 // NovaTouch_Tapped(): whether a finger has come in this step that lies on no button, or a click, wherever it is on the screen.
-Value touch_tapped(Call& call) { return call.engine().input.tapped_beside_buttons(); }
+Value touch_tapped(Call& call) { return is_first(call) && call.engine().input.tapped_beside_buttons(); }
 
 // NovaTouch_Finger(): how high something has to be for a finger, in pixels of the game's picture (TouchControls::finger). 0 while the buttons are away,
 // because then nobody plays with fingers.
@@ -156,15 +190,28 @@ Value touch_finger(Call& call) {
 // NovaTap_Take(x, y, width, height), for pages while they are drawn: whether such a finger or a click has come to this part of the game's
 // picture since the picture before, in pixels. How far from the left edge it is, 0 to 1, or -1. Only the first one who asks gets it.
 Value tap_take(Call& call) {
+    if (!is_first(call)) return -1;
     return call.engine().input.pointers.take_tap(call.real(0), call.real(1), call.real(2), call.real(3));
 }
 
 // NovaTap_Catch(x, y, width, height), for something there that a finger can also pull: which pointer it is that has come, or -1. device_mouse_y_to_gui()
 // says where that goes. If it stays where it came down, NovaTap_Give(x, y) lets others take the tap in this picture after all.
-Value tap_catch(Call& call) { return call.engine().input.pointers.catch_tap(call.real(0), call.real(1), call.real(2), call.real(3)); }
+Value tap_catch(Call& call) {
+    if (!is_first(call)) return -1;
+    return call.engine().input.pointers.catch_tap(call.real(0), call.real(1), call.real(2), call.real(3));
+}
 Value tap_give(Call& call) {
-    call.engine().input.pointers.give_tap(call.real(0), call.real(1));
+    if (is_first(call)) call.engine().input.pointers.give_tap(call.real(0), call.real(1));
     return {};
+}
+
+// NovaLook_Take(): how far the mouse has gone since the step before, to the right and down. For as long as somebody asks in every step it is caught in
+// the window (MouseLook).
+Value look_take(Call& call) {
+    const MouseLook::Way way = call.engine().input.look.take();
+    Ref<Array> array = call.memory().make_array();
+    array->values = {way.x, way.y};
+    return array;
 }
 
 const Function pointer_functions[] = {
@@ -183,13 +230,16 @@ const Function pointer_functions[] = {
     {"display_mouse_get_y", 0, 0, display_mouse_get_y},
     {"window_mouse_set", 2, 2, window_mouse_set},
     {"NovaTouch_Place", 1, 2, touch_place},
-    {"NovaTouch_Seen", 1, 1, touch_seen},
+    {"NovaTouch_Seen", 1, 2, touch_seen},
     {"NovaTouch_SetUse", 1, 1, touch_set_use},
     {"NovaTouch_Choose", 3, 3, touch_choose},
     {"NovaTouch_Size", 0, 0, touch_size},
     {"NovaTouch_SetAside", 1, 1, touch_set_aside},
     {"NovaTouch_IsAway", 1, 1, touch_is_away},
     {"NovaTouch_SetFaint", 1, 1, touch_set_faint},
+    {"NovaTouch_UseShoulders", 1, 1, touch_use_shoulders},
+    {"NovaTouch_SetThing", 2, 2, touch_set_thing},
+    {"NovaTouch_LightUp", 1, 1, touch_light_up},
     {"NovaTouch_SetSign", 5, 5, touch_set_sign},
     {"NovaTouch_IsOnSign", 0, 0, touch_is_on_sign},
     {"NovaTouch_Part", 0, 0, touch_part},
@@ -197,6 +247,7 @@ const Function pointer_functions[] = {
     {"NovaMouse_Clicks", 0, 0, mouse_clicks},
     {"NovaTouch_Tapped", 0, 0, touch_tapped},
     {"NovaTouch_Finger", 0, 0, touch_finger},
+    {"NovaLook_Take", 0, 0, look_take},
     {"NovaTap_Take", 4, 4, tap_take},
     {"NovaTap_Catch", 4, 4, tap_catch},
     {"NovaTap_Give", 2, 2, tap_give},

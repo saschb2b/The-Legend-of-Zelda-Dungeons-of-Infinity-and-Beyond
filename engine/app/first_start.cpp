@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "app/statistics_words.h"
+#include "language/keys.h"
 
 namespace beyond {
 
@@ -32,13 +33,14 @@ FirstStart::Page FirstStart::page() const {
     page.progress = all_ > 0 ? std::min(1.0, static_cast<double>(count_) / static_cast<double>(all_)) : 0;
     page.stands = !problem_.empty();
     if (page.stands) {
-        page.line = problem_;
-        page.detail = help_;
+        page.line = texts_->say(problem_);
+        page.detail = texts_->say(help_);
+        page.does = texts_->say(does_);
         return page;
     }
-    page.line = source_ == kNetwork ? "Loading the original game" : "Unpacking the original game";
-    if (!pause_.empty()) page.detail = pause_;
-    else if (all_ > 0) page.detail = megabytes(count_) + " of " + megabytes(all_) + " MB";
+    page.line = texts_->say(source_ == kNetwork ? text::start_loading : text::start_unpacking);
+    if (!pause_.empty()) page.detail = texts_->say(pause_);
+    else if (all_ > 0) page.detail = texts_->say(text::start_amount, {{value::loaded, megabytes(count_)}, {value::all, megabytes(all_)}});
     return page;
 }
 
@@ -46,7 +48,7 @@ void FirstStart::arrived(uint64_t count, uint64_t of) {
     all_ = of;
     if (count <= count_) return;
     count_ = count;
-    problem_.clear(), help_.clear(), pause_.clear();
+    problem_ = help_ = does_ = pause_ = {};
     if (count_ >= first_ + kFair) tries_ = 0;
 }
 
@@ -62,20 +64,20 @@ void FirstStart::broke_off(Download::Problem problem, double now) {
     }
     if (problem_.empty() && problem != Problem::kNoWay && tries_ < static_cast<int>(std::size(kPauses))) {
         next_at_ = now + kPauses[tries_++];
-        pause_ = problem == Problem::kNoNetwork ? "Waiting for the network" : "Waiting for the server";
+        pause_ = {problem == Problem::kNoNetwork ? text::start_waits_for_network : text::start_waits_for_server};
         return;
     }
     next_at_ = now + kLater;
     switch (problem) {
-        case Problem::kNoNetwork: return stand("There is no network.", "Connect this device. " + any_button("tries again."));
-        case Problem::kNotThere: return stand("The server does not have the game at the moment.", any_button("tries again."));
+        case Problem::kNoNetwork: return stand_until_again(text::start_no_network, {text::start_no_network_help});
+        case Problem::kNotThere: return stand_until_again(text::start_not_there);
         case Problem::kBrokenOff:
-            return stand("The connection broke off.", any_button(count_ > kFair ? "goes on from " + megabytes(count_) + " MB." : "tries again."));
+            if (count_ <= kFair) return stand_until_again(text::start_broke_off);
+            return stand(text::start_broke_off, text::start_button_goes_on_from, text::start_tap_goes_on_from, {}, {{value::loaded, megabytes(count_)}});
         case Problem::kNoWay:
             next_at_ = kNever;
-            return stand("This device cannot load the game by itself.",
-                         "Put zeldadoi.zip from PortMaster into " + words_.folder + ". " + any_button("goes on."));
-        default: return stand("The server does not answer.", any_button("tries again."));
+            return stand(text::start_no_way, text::start_button_goes_on, text::start_tap_goes_on, {text::start_no_way_help, {{value::folder, words_.folder}}});
+        default: return stand_until_again(text::start_no_answer);
     }
 }
 
@@ -87,32 +89,35 @@ void FirstStart::failed(Failure failure, double now, const std::string& reason, 
     trouble_ = kWords[static_cast<int>(failure)];
     switch (failure) {
         case Failure::kNoSpace:
-            return stand("There is no space left.", "The game needs 100 MB, " + megabytes(free) + " are free. " + any_button("tries again."));
+            return stand_until_again(text::start_no_space, {text::start_no_space_help, {{value::free, megabytes(free)}}});
         case Failure::kNoWriting:
-            return stand("The game cannot be stored.", words_.folder + ": " + reason + ". " + any_button("tries again."));
+            return stand_until_again(text::start_no_writing, {text::start_no_writing_help, {{value::folder, words_.folder}, {value::reason, reason}}});
         case Failure::kBusy:
             next_at_ = now + 1;
-            return stand("Another window is loading the game.", "This one goes on when it is there.");
+            return stand(text::start_busy, -1, -1, {text::start_busy_help});
         case Failure::kWrongFile: break;
     }
-    if (source_ == kNetwork) return stand("What came is not the right file.", any_button("loads it again."));
-    stand("zeldadoi.zip is damaged or another version.", any_button("loads the game from the network."));
+    if (source_ == kNetwork) return stand(text::start_wrong_file, text::start_button_loads_again, text::start_tap_loads_again);
+    stand(text::start_wrong_package, text::start_button_loads_from_network, text::start_tap_loads_from_network);
 }
 
 // The short pause shows that the button was heard, also if the next try fails at once.
 void FirstStart::pressed(double now) {
     if (problem_.empty() || loads_) return;
-    problem_.clear(), help_.clear();
-    pause_ = "Trying again";
+    problem_ = help_ = does_ = {};
+    pause_ = {text::start_tries_again};
     next_at_ = now + 0.6;
 }
 
-void FirstStart::stand(std::string problem, std::string help) {
-    problem_ = std::move(problem);
+void FirstStart::stand(int problem, int button, int tap, Sentence help, std::vector<Sentence::Given> given) {
+    problem_ = {problem};
     help_ = std::move(help);
-    pause_.clear();
+    does_ = {words_.fingers ? tap : button, std::move(given)};
+    pause_ = {};
 }
 
-std::string FirstStart::any_button(const std::string& does) const { return (words_.fingers ? "A tap " : "Any button ") + does; }
+void FirstStart::stand_until_again(int problem, Sentence help) {
+    stand(problem, text::start_button_tries_again, text::start_tap_tries_again, std::move(help));
+}
 
 }  // namespace beyond

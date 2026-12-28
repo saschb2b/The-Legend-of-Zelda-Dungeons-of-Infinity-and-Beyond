@@ -22,6 +22,7 @@
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
+#include "library/languages.h"
 #include "library/time_spent.h"
 #include "system/clock.h"
 #include "system/files.h"
@@ -33,10 +34,10 @@ namespace beyond {
 
 class App {
 public:
-    enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3, kNeedsEveryPicture = Play::kNeedsEveryPicture };
+    enum ExitCode { kGoesOn = -1, kDone = 0, kCannotStart = 1, kScriptError = 3, kNeedsEveryPicture = Play::kNeedsEveryPicture, kLacksFolder = 5 };
 
     // `scripts` are the game's scripts as C++ code. Without them those in the game file are interpreted.
-    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, sound_, timings_, spent_, pack_, scripts, [this] { go_on(); }} {}
+    explicit App(const NativeCode* scripts = nullptr) : program_{options_, files_, window_, input_, clock_, languages_, sound_, timings_, spent_, pack_, scripts, [this] { go_on(); }} {}
 
     // Reads the command line and starts everything. Gives kGoesOn if frame() is to be called now, otherwise the exit code.
     int start(int count, char** arguments);
@@ -47,6 +48,7 @@ public:
 
 private:
     int ask_about_controllers();  // app/controller_tour.cpp. Gives the exit code
+    void choose_language();
     WindowSettings window_settings();
     void open_page();
     void start_head();
@@ -82,7 +84,10 @@ private:
     bool show_again();
     void measure_between(double since, std::vector<double>& times);
     void tell_between();
+    // app/app_window.cpp
+    bool asks_before_end();
     void change_window();
+    void pretend_minimized();
     void draw_touch(bool is_new = true);
     bool is_shot(int64_t step) const;
     void save_picture(int64_t step, bool is_last = true);
@@ -100,6 +105,7 @@ private:
     Window window_;
     Input input_;
     Clock clock_;
+    Languages languages_;
     SoundDevice sound_;
     Screen screen_;
     Opening opening_;  // only without FOLDER
@@ -148,6 +154,9 @@ private:
     double brought_ = 0;    // when the last portion of the original had come, or when somebody else had looked for it
     bool is_unpacking_ = false;  // It comes so fast that it needs all of the time it gets.
     int64_t steps_ = 0;     // taken so far, also by the first page
+    int minimize_at_ = -1, minimize_seconds_ = 0;  // for tests
+    double restore_at_ = 0;
+    double next_hidden_step_ = 0;  // without the display to set the pace
     int64_t first_ = 0;     // step of the game
     bool waits_ = false;    // the game takes none in this turn, but there is a picture
     int exit_code_ = kDone;

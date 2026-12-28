@@ -41,6 +41,17 @@ bool SideContext::open() {
     return display_ != nullptr;
 }
 
+bool SideContext::open_for_programs() {
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+    if (!open()) return false;
+    const auto current = reinterpret_cast<void* (*)()>(Window::find_function("eglGetCurrentContext"));
+    shared_ = current ? current() : nullptr;
+    return shared_ != nullptr;
+#else
+    return false;
+#endif
+}
+
 // The same version as the window asks for: a driver gives the newest one that goes with it, so both get the same.
 bool SideContext::enter() {
     const int32_t wanted[] = {kSurfaceType, kPbuffer, kRenderable, kVersion2, kRed, 8, kGreen, 8, kBlue, 8, kEnd};
@@ -49,7 +60,7 @@ bool SideContext::enter() {
     int32_t count = 0;
     if (!display_ || !egl_.BindAPI(kEmbedded) || !egl_.ChooseConfig(display_, wanted, &config, 1, &count) || count == 0) return false;
     surface_ = egl_.CreatePbufferSurface(display_, config, size);
-    context_ = egl_.CreateContext(display_, config, nullptr, version);
+    context_ = egl_.CreateContext(display_, config, shared_, version);
     if (surface_ && context_ && egl_.MakeCurrent(display_, surface_, surface_, context_)) return true;
     leave();
     return false;
@@ -61,7 +72,7 @@ void SideContext::leave() {
     if (context_) egl_.DestroyContext(display_, context_);
     if (surface_) egl_.DestroySurface(display_, surface_);
     egl_.ReleaseThread();
-    display_ = surface_ = context_ = nullptr;
+    shared_ = display_ = surface_ = context_ = nullptr;
 }
 
 }  // namespace beyond

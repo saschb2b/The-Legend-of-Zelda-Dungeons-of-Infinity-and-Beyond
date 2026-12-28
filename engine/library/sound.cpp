@@ -11,9 +11,20 @@ namespace {
 
 Mixer& mixer(Call& call) { return call.engine().mixer; }
 
+// Two who have a device each, and the friend is in another room: what he does there plays here as well, so that a script that asks for it is told the same on both. But nobody hears it.
+bool is_elsewhere(Call& call, int number) {
+    const Engine& engine = call.engine();
+    const Sight& sight = engine.sight;
+    if (sight.quiet < 0 || sight.only < 0 || !engine.world.party.on() || engine.world.party.now() == sight.only) return false;
+    const std::vector<Game::Sound>& sounds = engine.game.sounds;
+    return number >= 0 && static_cast<size_t>(number) < sounds.size() && sounds[static_cast<size_t>(number)].group == sight.quiet;
+}
+
 Value audio_play_sound(Call& call) {
-    const double gain = call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
-    return mixer(call).play(call.whole(0), call.real(1), call.yes(2), gain, start, pitch);
+    const double gain = is_elsewhere(call, call.whole(0)) ? 0 : call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
+    // From behind the player one hears where somebody is. From above everything comes from the middle, as the game has it.
+    const Instance* const self = call.instance();
+    return mixer(call).play(call.whole(0), call.real(1), call.yes(2), gain, start, pitch, self ? call.engine().hd_view.side_of(*self) : 0);
 }
 
 Value audio_stop_sound(Call& call) {
@@ -49,6 +60,17 @@ Value audio_sound_get_gain(Call& call) { return mixer(call).gain(call.whole(0));
 
 Value audio_group_set_gain(Call& call) {
     mixer(call).set_group_gain(call.whole(0), call.real(1), call.real(2));
+    return {};
+}
+
+// What comes back from the walls (sound/echo.h): after so many seconds, and how loud. And which sounds do
+Value sound_echo(Call& call) {
+    mixer(call).set_echo(call.real(0), call.real(1));
+    return {};
+}
+
+Value sound_echoes(Call& call) {
+    mixer(call).set_echoes(call.whole(0), call.real(1) > 0.5);
     return {};
 }
 
@@ -99,6 +121,8 @@ const Function sound_functions[] = {
     {"audio_exists", 1, 1, audio_exists},
     {"audio_get_name", 1, 1, audio_get_name},
     {"audio_sound_length", 1, 1, audio_sound_length},
+    {"NovaSound_Echo", 2, 2, sound_echo},
+    {"NovaSound_Echoes", 2, 2, sound_echoes},
     {"audio_group_load", 1, 1, audio_group_load},
     {"audio_group_is_loaded", 1, 1, audio_group_is_loaded},
 };

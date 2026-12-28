@@ -83,6 +83,7 @@ struct Container : Counted {
     Memory& memory;
 
 private:
+    friend struct WholeState;
     friend class Memory;
     uint32_t place_;       // in the memory's list
     uint32_t inside_ = 0;  // only while collecting: how many of the references come from other containers

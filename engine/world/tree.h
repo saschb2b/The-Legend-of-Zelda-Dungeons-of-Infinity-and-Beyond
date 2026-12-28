@@ -42,6 +42,16 @@ public:
         return visit(nodes_[static_cast<size_t>(root_)], rounded(area), take);
     }
 
+    // How it is, for another tree that shall answer in the same order: every entry from the first to the last. One of a level
+    // above 0 only says that a node begins there, whose entries come next.
+    struct Told {
+        int level, number;                 // -1 above level 0
+        int32_t left, top, right, bottom;  // all 0 above level 0
+    };
+    std::vector<Told> told() const;
+    // False, and an empty tree, if no tree can be like that.
+    bool make_like(const std::vector<Told>& told);
+
 private:
     static constexpr int kMost = 6, kLeast = 2;
 
@@ -87,6 +97,8 @@ private:
     static int64_t area(const Cover& cover);
     static int64_t growth(const Cover& cover, const Cover& more) { return area(join(cover, more)) - area(cover); }
     static Cover cover_of(const Node& node);
+    void tell(int at, std::vector<Told>& into) const;
+    int make_like(const std::vector<Told>& told, size_t& next, int level);
 
     std::vector<Node> nodes_;
     std::vector<int> free_;     // nodes that are not in use

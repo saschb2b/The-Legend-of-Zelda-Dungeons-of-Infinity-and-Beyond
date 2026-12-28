@@ -3,7 +3,7 @@
 // (app/first_page.h). That one lies over the first pictures of the game as well: its place gets dark, and its name stays there until the title has its own
 // at the same place.
 //
-//   opening.start(pack, request);    … and opening.refuse(what, help) if this device cannot play it
+//   opening.start(pack, texts, request);    … and opening.refuse(what, help) if this device cannot play it
 //   in every turn of the program's loop, while (opening.goes_on()):
 //       opening.work(seconds);
 //       if (!opening.step(input)) …      the player wants to end the program
@@ -27,8 +27,8 @@ namespace beyond {
 
 class Opening {
 public:
-    // The bytes of our additions have to stay. A page that cannot be drawn is only missing, and the log says why.
-    void start(Bytes pack, const Arrival::Request& request, bool can_lose_context);
+    // The bytes of our additions and the texts have to stay. A page that cannot be drawn is only missing, and the log says why.
+    void start(Bytes pack, const Texts& texts, const Arrival::Request& request, bool can_lose_context);
     void stop();
     bool renew(std::string& error) { return page_.renew(error) && light_.renew(error); }
     bool goes_on() const { return goes_on_; }
@@ -43,8 +43,8 @@ public:
     // Whether the original is there, the page has nothing more to say, and the window has found its size.
     bool ready() const;
 
-    // Instead of a start: something is missing here that the game cannot do without. The page says so until the player presses something.
-    void refuse(const char* what, const char* help);
+    // Instead of a start: something is missing here that the game cannot do without. The page says so until the player presses something. Both are text::…
+    void refuse(int what, int help);
 
     void end() { goes_on_ = false; }
     // If the file of the game is damaged, it comes once more. Otherwise the page says the reason until the player presses something.
@@ -65,8 +65,10 @@ private:
     bool draws() const { return page_.started() || light_.started(); }
     void draw_page(Window& window, uint32_t canvas, double now, float darkness = 0, float name = 1);
     void draw_light(const Window& window, const Input& input, uint32_t canvas, double now);
+    void say_what_goes_on(double now);
 
     Bytes pack_;
+    const Texts* texts_ = nullptr;
     bool can_lose_context_ = false;
     Arrival::Request request_;
     bool is_quiet_ = false;           // nothing has to come, and there is nothing to say
@@ -74,6 +76,8 @@ private:
     FirstPage page_;
     WaitingLight light_;
     double lit_ = 0;                  // when that was drawn for the first time
+    double silent_ = 0;               // The page says nothing since then,
+    bool is_preparing_ = false;       // and at last that the game is being prepared.
     std::optional<Arrival> arrival_;  // as long as the original is not there
     std::optional<Arrival::Story> story_;
     bool goes_on_ = false;

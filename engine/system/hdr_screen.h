@@ -1,8 +1,7 @@
-// The way of a picture to a display with HDR, where a colour can be brighter than white.
+// The way of a picture to a display with HDR in Steam's Game Mode.
 //
-// OpenGL cannot say that to a display here, Vulkan can. So OpenGL draws the finished picture into memory that both can use, and Vulkan copies it to
-// the display, in the same window. Vulkan's library is looked for while the program runs. If it or anything else is missing, open() gives the reason,
-// and the picture goes to the window in the ordinary way as before (screen.h).
+// OpenGL cannot say to a display there that a colour is brighter than white, Vulkan can. So OpenGL draws the finished picture into memory that both can
+// use, and Vulkan copies it to the display, in the same window. Vulkan's library is looked for while the program runs.
 //
 // The picture has 10 bits for each colour and is what a display with HDR10 takes: the curve called PQ, which gives each brightness in candelas for
 // a square metre a number of its own, and the wide colours of ITU-R BT.2020 (both in ITU-R BT.2100). Its upper row comes first, so OpenGL has to
@@ -15,41 +14,35 @@
 #include <string>
 #include <vector>
 
+#include "system/hdr_way.h"
 #include "system/shared_opengl.h"
 #include "system/vulkan.h"
 
-struct SDL_Window;
-
 namespace beyond {
 
-class HdrScreen {
+class HdrScreen final : public HdrWay {
 public:
-    // Everything here needs the window's OpenGL context and leaves its bound texture changed.
-    //
-    // False with a reason if this window or this chip cannot do it, or if HDR is switched off. With `ordinary`, for tests, the display gets the
-    // colours of the window as they are, 8 bits each.
+    // Also false if this chip cannot do it, or if HDR is switched off. With `ordinary`, for tests, the display gets the colours of the window as they
+    // are, 8 bits each.
     bool open(SDL_Window* window, bool ordinary, std::string& reason);
-    // Afterwards the window shows again what OpenGL gave it last. So that has to be a picture of now, or an old one flashes up.
-    void close();
-    bool is_open() const { return device_ != nullptr; }
+    bool open(SDL_Window* window, std::string& reason) override { return open(window, false, reason); }
+    void close() override;
+    bool is_open() const override { return device_ != nullptr; }
 
-    // The texture to draw the next picture into. It has the size of the window. 0 if there is no way any more, then reason() says why.
-    uint32_t begin();
-    // Shows what was drawn there with the display's next refresh, and waits like Window::swap(): until the picture before this one is on the display.
-    // False if that is not possible any more.
-    bool show();
-    // The same picture once more, for a display that is faster than the game. It costs a copy, but nothing is drawn.
-    bool show_again();
+    // It has the size of the window, and follows it.
+    uint32_t begin() override;
+    int width() const override { return static_cast<int>(size_.width); }
+    int height() const override { return static_cast<int>(size_.height); }
+    bool show() override;
+    // It costs a copy, but nothing is drawn.
+    bool show_again() override;
 
-    // Says how bright the brightest spot and the whole of a picture become, and the colours of the display that they were made for. Displays may use
-    // that to fit in what they cannot do. Without a word they get what the system says for ordinary pictures. Only call it when something changes.
-    void announce(const vulkan::HdrMetadata& metadata);
+    // Together with the colours of the display that the pictures were made for. Displays may use that to fit in what they cannot do. Without a word they
+    // get what the system says for ordinary pictures. Only call it when something changes.
+    void announce(const HdrDisplay& display, float brightest, float whole) override;
 
-    int width() const { return static_cast<int>(size_.width); }
-    int height() const { return static_cast<int>(size_.height); }
-    const std::string& reason() const { return reason_; }
-    // For the log: what copies, what the display gets, and in what steps.
-    std::string description() const;
+    const std::string& reason() const override { return reason_; }
+    std::string description() const override;
     // How long the chip took for the last copy that is known, in milliseconds.
     double copy_time() const { return copy_time_; }
 
@@ -90,6 +83,7 @@ private:
     bool take_place(uint32_t& place, bool& shown);
     bool copy_to(uint32_t place, const Shared& picture, bool drawn_now);
     void read_time(Copy& copy);
+    void announce_again();
 
     SDL_Window* window_ = nullptr;
     bool ordinary_ = false;

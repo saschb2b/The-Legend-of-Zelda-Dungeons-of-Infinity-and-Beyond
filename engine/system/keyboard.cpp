@@ -5,6 +5,9 @@
 #include <emscripten.h>
 #endif
 
+#include <algorithm>
+#include <iterator>
+
 #include "core/text.h"
 
 namespace beyond {
@@ -134,6 +137,25 @@ bool Keyboard::anything_pressed() const {
     return pressed(kAnyKey) && !pressed(kPrintScreen);
 }
 
+bool Keyboard::plays(bool begins) const {
+    const auto is_played = [](int key) {  // on an American keyboard
+        return is_letter(key) || (key >= '0' && key <= '9') || (key >= 37 && key <= 40) || key == 13 || key == 32 || (key >= kLeftShift && key < kLeftShift + 4);
+    };
+    bool any = false;
+    for (int key = 0; key < kPlaces; key++) {
+        const Press& one = keys_[kPlaces + key];
+        if (!one.down()) continue;
+        if (!is_played(key)) return false;
+        any |= !begins || one.pressed();
+    }
+    return any;
+}
+
+bool Keyboard::walks() const {
+    constexpr int ways[] = {37, 38, 39, 40, 'W', 'A', 'S', 'D'};
+    return plays() && std::any_of(std::begin(ways), std::end(ways), [&](int way) { return pressed(kPlaces + way); });
+}
+
 // Many keyboards write with Control and Alt together, and some systems report both for the Alt at the right.
 void Keyboard::follow_alt() {
     if (pressed(kAlt)) is_alt_alone_ = true;
@@ -200,9 +222,15 @@ void Keyboard::handle(const SDL_Event& event) {
 
 void Keyboard::set(int key, bool held) { press(key, key, held); }
 
-// 0 is none.
+// 0 is none. A key stays the one that was pressed until it is let go, whatever is written on it by then: players change over to another alphabet
+// with a key of the game held down.
 void Keyboard::press(int key, int american, bool held) {
-    if (american != 0) keys_[kPlaces + american].set(held);
+    if (american != 0) {
+        int& pressed = pressed_as_[american];
+        if (pressed != 0) key = pressed;
+        pressed = held ? key : 0;
+        keys_[kPlaces + american].set(held);
+    }
     if (key != 0) keys_[key].set(held);
     else if (american != 0) key = kPlaces + american;
     if (!held || key == 0) return;
@@ -243,6 +271,7 @@ bool Keyboard::take_press() {
 
 void Keyboard::release_all() {
     for (Press& key : keys_) key.let_go();
+    std::fill(std::begin(pressed_as_), std::end(pressed_as_), 0);
     take_alt();
 }
 

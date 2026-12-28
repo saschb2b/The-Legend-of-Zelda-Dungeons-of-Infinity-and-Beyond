@@ -16,6 +16,7 @@
 namespace beyond {
 
 class Layers;
+class Party;
 
 class Lists {
 public:
@@ -39,7 +40,11 @@ public:
 
     // --- Questions ---------------------------------------------------------------------------------------------------
     // An object stands for itself and its children, kAll for every object.
-    int count(int object) const { return object == kAll ? awake_ : is_object(object) ? families_[static_cast<size_t>(object)].awake : 0; }
+    int count(int object) const { return party ? count_seen(object) : count_all(object); }
+    int count_all(int object) const { return object == kAll ? awake_ : is_object(object) ? families_[static_cast<size_t>(object)].awake : 0; }
+    int count_seen(int object) const;
+    Party* party = nullptr;  // who asks, if there are several heroes
+    bool sees(const Instance& instance) const;
     // For `object.variable`. One that has just been put to sleep still answers.
     Instance* first(int object) const;
     // The n-th one from the oldest on, nullptr if there are not so many.
@@ -49,6 +54,13 @@ public:
     // Calls `visit` with each of them, from the oldest to the newest.
     template <typename Visit>
     void each(int object, Visit&& visit) const {
+        each_awake(object, [&](Instance& instance) {
+            if (!party || sees(instance)) visit(instance);
+        });
+    }
+    // The same whoever asks: also with those in a room where only another hero is.
+    template <typename Visit>
+    void each_awake(int object, Visit&& visit) const {
         if (object == kAll) {
             for (size_t n = 0; n < room_.size(); n++) {
                 if (room_[n]->active) visit(*room_[n]);
@@ -93,6 +105,7 @@ public:
     const std::vector<Entry>& own(int object) const { return families_[static_cast<size_t>(object)].own; }
 
 private:
+    friend struct WholeState;
     // Bits of InstanceFields::places.
     enum : uint8_t {
         kInRoom = 1,   // in room_ and in the families. Without it: in asleep_

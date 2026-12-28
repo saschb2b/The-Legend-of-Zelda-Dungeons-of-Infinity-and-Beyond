@@ -4,6 +4,8 @@
 
 #include "library/draw.h"
 #include "library/library.h"
+#include "library/view.h"
+#include "script/convert.h"
 
 namespace beyond {
 
@@ -40,11 +42,11 @@ Value draw_frames(Call& call) {
 
 // The quality in which the place in the picture is drawn, and how many pixels it has: "High 1280x960". Empty while there is none.
 Value looks(Call& call) {
-    const Engine& engine = call.engine();
+    Engine& engine = call.engine();
     const bool in_rooms = engine.hd_view.on();
     if (!in_rooms && !engine.vista.is_ready()) return std::string();
     const Size& size = in_rooms ? engine.hd_view.size() : engine.vista.scene().size();
-    return std::string(HdView::name_of(in_rooms ? engine.hd_view.quality() : engine.vista.quality())) + " " + std::to_string(size.width) + "x" +
+    return to_text(quality_name(engine, in_rooms ? engine.hd_view.quality() : engine.vista.quality())) + " " + std::to_string(size.width) + "x" +
            std::to_string(size.height);
 }
 

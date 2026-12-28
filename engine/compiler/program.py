@@ -7,13 +7,15 @@ from names import CONSTANTS, FROM_DATA, LOOKS_LIKE_A_CONSTANT, NOT_THERE, OWN
 from parts import ANYBODY, GLOBALS, Function, Variable, Who, everything_in
 from reader import UNKNOWN_ENUM, Reader
 from source import EVENTS
+from words import Words
 
 
 class Program:
     """`report(place, why)` hears about everything that is wrong."""
 
-    def __init__(self, texts, names, library, report):
+    def __init__(self, texts, names, library, report, words=None):
         self.texts, self.names, self.library, self.report = texts, names, library, report
+        self.words = words or Words()                   # what Say("play.curse.buy") can say
         self.functions, self.every, self.enums = {}, [], {}
         self.globals, self.globalvars = {}, set()
         self.of_instances, self.of_structs = {}, {}     # the members of all instances and of all structs by name

@@ -16,6 +16,7 @@
 #include "data/game.h"
 #include "draw/effects.h"
 #include "draw/graphics.h"
+#include "draw/letters.h"
 #include "draw/tiles.h"
 
 namespace beyond {
@@ -76,6 +77,7 @@ public:
     struct Filter {
         bool (*leaves_out)(void* self, int sprite, double x, double y) = nullptr;
         void* self = nullptr;
+        int (*instead)(void* self, int sprite) = nullptr;  // and then this one is drawn in its place, or none for -1
     } filter;
 
     void sprite(int sprite, double picture, double x, double y);
@@ -119,6 +121,8 @@ public:
         float x = 0, y = 0;                    // from the pen to the picture
         float advance = 0;                     // from here to the next pen
         const std::vector<Game::Kerning>* kerning = nullptr;
+        Picture mark;                          // drawn over it, if it has a texture
+        float mark_x = 0, mark_y = 0;          // from the pen, too
     };
     struct Font {
         std::string_view name;                 // empty for a font made of a sprite
@@ -129,8 +133,10 @@ public:
         float space = 0;                       // for a font that has no picture for it
         std::vector<Glyph> glyphs;             // sorted by character
 
+        void sort();                           // sets the first and the last one, too
         const Glyph* find(uint32_t character) const;
-        // What is drawn for a character. A font of the file shows a box for those it lacks, a sprite font leaves them out.
+        // What is drawn for a character. A font of the file shows a box for those it lacks. A sprite font has the plain letter for one with a mark,
+        // and leaves all others out.
         const Glyph* show(uint32_t character) const;
         float advance(uint32_t character) const;
     };
@@ -141,6 +147,8 @@ public:
     // Gives its number, or -1 if there is no such sprite.
     int add_sprite_font(int sprite, std::string_view characters, bool proportional, int separation);
     int add_sprite_font(int sprite, int first, bool proportional, int separation);
+    // One of ours: a proportional font of the letters that `sheet` names, also of those that are put together from two pictures.
+    int add_letters(int sprite, const LetterSheet& sheet, int separation);
 
     // Texts are UTF-8. `separation` is the way from line to line, -1 for the font's own. Lines break at spaces so that none is wider
     // than `width`, -1 for no limit. Both count before scaling.
@@ -153,6 +161,14 @@ public:
     float text_height(std::string_view text);
     float text_width_ext(std::string_view text, double separation, double width);
     float text_height_ext(std::string_view text, double separation, double width);
+
+    // A line as it was drawn, and the box around it in pixels of its target. All of them come into this list as long as there is one (--texts).
+    struct SeenLine {
+        std::string text;
+        int target = 0;
+        Rectangle box;
+    };
+    std::vector<SeenLine>* seen_lines = nullptr;
 
     // --- Tiles -------------------------------------------------------------------------------------------------------
     // For making a TileMap (tiles.h), which draws itself. nullptr if it does not exist.
@@ -177,6 +193,7 @@ public:
     void pen(const std::vector<float>& points, double x, double y, double xscale, double yscale, double width);
 
 private:
+    friend struct WholeState;
     // Where a picture comes to lie: this point stays, everything else turns around it.
     struct Place {
         float x = 0, y = 0;
@@ -227,6 +244,7 @@ private:
     void slices(const Sprite& sprite, const Picture& picture, float width, float height, float left, float top, const Place& place);
 
     void break_lines(const Font& font, std::string_view text, float most);  // into lines_
+    void note_line(std::string_view text, const Place& begin, const Place& end, float height);
 
     float pixel_size() const;  // the side of a pixel of the target, in the units of the coordinates
     // From every first point to the second. `shift` moves them to the right and down.

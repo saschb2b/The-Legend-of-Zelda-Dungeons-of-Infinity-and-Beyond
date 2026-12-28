@@ -3,7 +3,7 @@
 // It only decides. It hears what has happened and when, and gives a page and what to do next. Networks, files and windows are the
 // business of others (app/arrival.h), so every case can be tried without them. All times are seconds of any clock.
 //
-//     FirstStart start(words);
+//     FirstStart start(texts, words);
 //     // in every frame
 //     switch (start.next(now)) { case FirstStart::kBegin: … }
 //     start.arrived(16 << 20, 44 << 20);  or  start.broke_off(…)  or  start.failed(…)  or  start.pressed(now);
@@ -12,7 +12,10 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "language/texts.h"
 #include "system/download.h"
 
 namespace beyond {
@@ -25,10 +28,11 @@ public:
         bool fingers = false;  // whether the player has a touch screen and nothing else
     };
     struct Page {
-        std::string line;    // what happens, or what is wrong
-        std::string detail;  // how much of how much, or what helps
-        double progress = 0;  // 0 to 1, below 0 without a bar
-        bool stands = false;  // nothing goes on without the player, or only when something outside changes
+        std::string line;       // what happens, or what is wrong
+        std::string detail;     // how much of how much, or what helps
+        double progress = 0;    // 0 to 1, below 0 without a bar
+        bool stands = false;    // nothing goes on without the player, or only when something outside changes
+        std::string does = {};  // what a button does then. It follows the detail, on a line of its own where both have no room in one
     };
     // Where the game comes from: PortMaster's server, or a package that lies there.
     enum Source { kNetwork, kFile };
@@ -45,7 +49,7 @@ public:
         kContinue,  // from where it stopped
     };
 
-    explicit FirstStart(Words words) : words_(std::move(words)) {}
+    FirstStart(const Texts& texts, Words words) : texts_(&texts), words_(std::move(words)) {}
 
     // What to do now. Everything but kNothing is said once.
     Do next(double now);
@@ -68,9 +72,11 @@ public:
     const char* trouble() const { return trouble_; }
 
 private:
-    void stand(std::string problem, std::string help);
-    std::string any_button(const std::string& does) const;
+    // `button` and `tap` say what whatever the player has in his hands does then.
+    void stand(int problem, int button, int tap, Sentence help = {}, std::vector<Sentence::Given> given = {});
+    void stand_until_again(int problem, Sentence help = {});
 
+    const Texts* texts_;
     Words words_;
     Source source_ = kNetwork;
     bool loads_ = false, needs_certificate_ = true;
@@ -79,8 +85,8 @@ private:
     int tries_ = 0;                   // that ended early, one after the other
     uint64_t count_ = 0, all_ = 0;
     uint64_t first_ = 0;              // the count when the last try began
-    std::string problem_, help_;      // on the page as long as it stands
-    std::string pause_;               // what a short pause waits for
+    Sentence problem_, help_, does_;  // on the page as long as it stands
+    Sentence pause_;                  // what a short pause waits for
     const char* trouble_ = "none";
 };
 

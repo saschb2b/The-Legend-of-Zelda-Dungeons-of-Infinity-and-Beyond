@@ -227,9 +227,18 @@ void HdrScreen::read_time(Copy& copy) {
     copy_time_ = static_cast<double>(steps[1] - steps[0]) * static_cast<double>(period_) / 1e6;
 }
 
-void HdrScreen::announce(const HdrMetadata& metadata) {
-    metadata_ = metadata;
+void HdrScreen::announce(const HdrDisplay& display, float brightest, float whole) {
+    metadata_.red = {display.red.x, display.red.y};
+    metadata_.green = {display.green.x, display.green.y};
+    metadata_.blue = {display.blue.x, display.blue.y};
+    metadata_.white = {display.neutral.x, display.neutral.y};
+    metadata_.brightest = metadata_.brightest_content = brightest;
+    metadata_.brightest_mean = whole;
     announced_ = true;
+    announce_again();
+}
+
+void HdrScreen::announce_again() {
     if (vulkan_.SetHdrMetadataEXT && swapchain_) vulkan_.SetHdrMetadataEXT(device_, 1, &swapchain_, &metadata_);
 }
 

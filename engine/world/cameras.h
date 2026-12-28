@@ -21,6 +21,7 @@ public:
     const Camera* find(int id) const { return const_cast<Cameras*>(this)->find(id); }
 
 private:
+    friend struct WholeState;
     std::vector<std::unique_ptr<Camera>> cameras_;  // by their number, with gaps
 };
 

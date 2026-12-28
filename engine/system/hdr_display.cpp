@@ -19,7 +19,8 @@ namespace beyond {
 bool operator==(const HdrDisplay& one, const HdrDisplay& other) {
     const auto is_same = [](const ColourPlace& a, const ColourPlace& b) { return a.x == b.x && a.y == b.y; };
     return one.on == other.on && one.white == other.white && one.brightest == other.brightest && one.whole == other.whole && one.measured == other.measured &&
-           is_same(one.red, other.red) && is_same(one.green, other.green) && is_same(one.blue, other.blue) && is_same(one.neutral, other.neutral) && one.spread == other.spread;
+           is_same(one.red, other.red) && is_same(one.green, other.green) && is_same(one.blue, other.blue) && is_same(one.neutral, other.neutral) &&
+           one.spread == other.spread && one.headroom == other.headroom;
 }
 
 // --- The display's own words -------------------------------------------------------------------------------------------
@@ -126,14 +127,15 @@ ColourPlace between(const ColourPlace& a, const ColourPlace& b, float part) { re
 
 }  // namespace
 
-// The compositor takes the numbers of an ordinary picture as amounts of the display's own lights. Only on a display with very full colours can the
-// player choose, and then it is something between those and the colours of ordinary displays (ITU-R BT.709).
+// Steam's compositor takes the numbers of an ordinary picture as amounts of the display's own lights. Only on a display with very full colours can the
+// player choose, and then it is something between those and the colours of ordinary displays (ITU-R BT.709). A phone sees to all of that by itself.
 ColourChange ordinary_colours(const HdrDisplay& display) {
     const bool wide = display.red.x > 0.650f && display.red.y < 0.320f;
     const float spread = !wide || display.spread < 0 ? 1 : display.spread;
     const Matrix ordinary = lights(between({0.640f, 0.330f}, display.red, spread), between({0.300f, 0.600f}, display.green, spread),
                                    between({0.150f, 0.060f}, display.blue, spread), display.neutral);
-    const Matrix wanted = lights({0.708f, 0.292f}, {0.170f, 0.797f}, {0.131f, 0.046f}, kDaylight);
+    const Matrix wanted = display.headroom > 0 ? lights({0.680f, 0.320f}, {0.265f, 0.690f}, {0.150f, 0.060f}, kDaylight)
+                                               : lights({0.708f, 0.292f}, {0.170f, 0.797f}, {0.131f, 0.046f}, kDaylight);
     const Matrix change = times(inverse(wanted), ordinary);
     ColourChange result;
     for (size_t i = 0; i < 9; i++) result.rows[i] = static_cast<float>(change[i]);
@@ -245,7 +247,7 @@ HdrDisplay look_at_hdr_display(SDL_Window* window) {
     return display;
 }
 
-#else
+#elif !defined(__ANDROID__)
 
 HdrDisplay look_at_hdr_display(SDL_Window*) { return {}; }
 

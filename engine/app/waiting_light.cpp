@@ -48,7 +48,7 @@ bool WaitingLight::renew(std::string& error) {
 }
 
 // As NovaTitle_Draw has it at the same step.
-void WaitingLight::draw(Size window, const Area& game, int64_t steps) {
+void WaitingLight::draw(Size window, const Area& game, int64_t steps, std::string_view word) {
     constexpr float kBreath = 170, kTurn = 6.2831853f;
     const float waited = static_cast<float>(steps), wide = static_cast<float>(window.width), high = static_cast<float>(window.height);
     graphics_.resume();
@@ -58,7 +58,7 @@ void WaitingLight::draw(Size window, const Area& game, int64_t steps) {
     unit_ = std::min(static_cast<float>(game.width) / 400, static_cast<float>(game.height) / 300);
     draw_box(0, 0, wide, high, kBlack);
     if (graphics_.shader_works(shader_)) draw_light(0.75f + 0.25f * std::cos(waited * kTurn / kBreath));
-    if (waited > 60) draw_word(0.8f * smooth(60, 120, waited));
+    if (waited > 60) draw_word(word, 0.8f * smooth(60, 120, waited));
     graphics_.suspend();
 }
 
@@ -86,16 +86,15 @@ void WaitingLight::draw_light(float opacity) {
 }
 
 // NovaLoading_DrawWord
-void WaitingLight::draw_word(float opacity) {
+void WaitingLight::draw_word(std::string_view word, float opacity) {
     if (letters_are_ == kUnknown) {
         std::string error;
         letters_are_ = letters_.start(graphics_, archive_, error) ? kThere : kMissing;
         if (letters_are_ == kMissing) log_line("beyond: the first page has no text: %s", error.c_str());
     }
     if (letters_are_ == kMissing) return;
-    constexpr const char* kWord = "Loading";
-    const float size = 0.95f * unit_, half = static_cast<float>(letters_.width(kWord)) * size / 2;
-    letters_.write(graphics_, std::nearbyint(x_ - half), std::nearbyint(y_ + 14 * unit_), kWord, size, kQuiet, opacity);
+    const float size = 0.95f * unit_, half = static_cast<float>(letters_.width(word)) * size / 2;
+    letters_.write(graphics_, std::nearbyint(x_ - half), std::nearbyint(y_ + 14 * unit_), word, size, kQuiet, opacity);
 }
 
 }  // namespace beyond

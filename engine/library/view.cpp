@@ -7,16 +7,21 @@
 #include <cstdlib>
 
 #include "core/log.h"
+#include "language/keys.h"
 #include "library/draw.h"
 #include "library/ini.h"
 #include "library/library.h"
+#include "library/said.h"
 #include "system/device.h"
 
 namespace beyond {
 
+HdView* shown_view = nullptr;
+
 namespace {
 
-const HdView& view(Call& call) { return call.engine().hd_view; }
+HdView& drawn(Call& call) { return shown_view ? *shown_view : call.engine().hd_view; }
+const HdView& view(Call& call) { return drawn(call); }
 
 template <size_t kCount>
 Value list(Call& call, const double (&numbers)[kCount]) {
@@ -28,11 +33,13 @@ Value list(Call& call, const double (&numbers)[kCount]) {
 Value native(Call& call) { return view(call).ready(); }
 Value on(Call& call) { return view(call).on(); }
 Value shines(Call& call) { return view(call).shines(); }
+Value follows(Call& call) { return view(call).follows(); }
+Value strains(Call& call) { return view(call).strains(); }
 
-// Where the picture shows a point of the room, in pixels of the flat picture.
+// Where the picture shows a point of the room, in pixels of the flat picture, and how large something is there.
 Value point(Call& call) {
     const TiltedCamera::Point at = view(call).point(call.real(0), call.real(1));
-    return list(call, {at.x, at.y});
+    return list(call, {at.x, at.y, at.size});
 }
 
 // A matrix that moves the player's picture in an effect of the whole screen to where the view shows the player. That screen has four
@@ -55,11 +62,11 @@ Value unshift(Call& call) {
 
 // Around what is written beside something in the rooms: whose it is, which one of them, and its box in the window.
 Value tie(Call& call) {
-    call.engine().hd_view.tie(call.whole(0), call.whole(1), {call.real(2), call.real(3), call.real(4), call.real(5)});
+    drawn(call).tie(call.whole(0), call.whole(1), {call.real(2), call.real(3), call.real(4), call.real(5)});
     return {};
 }
 Value untie(Call& call) {
-    call.engine().hd_view.untie();
+    drawn(call).untie();
     return {};
 }
 
@@ -71,8 +78,24 @@ Value beside(Call& call) {
 
 // How far the player has walked on the stair between two floors.
 Value stair(Call& call) { return view(call).stair(); }
+// From which side somebody at a place is seen, in quarters of a turn to the right of the north.
+Value quarter(Call& call) {
+    const Instance* const self = call.instance();
+    return call.engine().hd_view.quarter_of(self ? self->id : 0, call.real(0), call.real(1));
+}
+// So many degrees the eye behind the player should turn to the right, or to the left below 0, because something hides him from there or will soon do so.
+Value dodge(Call& call) { return view(call).dodges(); }
+// Whether a wall of the room stands before a place, for the eye behind the player.
+Value hides(Call& call) { return view(call).hides(call.real(0), call.real(1)); }
+// How much one sees of a place on the floor, from 0 to 1.
+Value shown(Call& call) { return view(call).shown_at(call.real(0), call.real(1)); }
+// Who comes at the player from there, how near that is from 0 to 1, and whether it burns.
+Value strikes(Call& call) {
+    call.engine().hd_view.strike(call.whole(0), call.real(1), call.real(2), call.real(3), call.yes(4));
+    return {};
+}
 // How large the flame is in the lantern at his belt.
-Value lantern(Call& call) { return view(call).lantern(); }
+Value lantern(Call& call) { return view(call).lantern(call.engine().world.party.now()); }
 // Whether the game waits after this picture, because the view shows a moment for longer.
 Value lingers(Call& call) { return view(call).linger().goes_on(); }
 // How much of the light at the edges of the picture goes on beside it, or above and below it.
@@ -81,7 +104,7 @@ Value light_beside(Call& call) { return view(call).light_beside(call.yes(0)); }
 // What the window shows around the game's picture, over the whole of it.
 Value draw_around(Call& call) {
     const float left = static_cast<float>(call.real(0)), top = static_cast<float>(call.real(1));
-    return call.engine().hd_view.draw_around({left, top, left + static_cast<float>(call.real(2)), top + static_cast<float>(call.real(3))});
+    return drawn(call).draw_around({left, top, left + static_cast<float>(call.real(2)), top + static_cast<float>(call.real(3))});
 }
 
 Value goes_on(Call& call) { return view(call).goes_on(); }
@@ -99,31 +122,47 @@ Value go_beyond(Call& call) {
 
 // What has come over the forest of the fireworks: the number of a sound, how loud and how high it is.
 Value heard(Call& call) {
-    HdView& view = call.engine().hd_view;
+    HdView& view = drawn(call);
     Fireworks::Sound sound;
     if (!(call[0].is_undefined() ? view.hear(sound) : view.hear(static_cast<int64_t>(call.real(0)), sound))) return {};
     return list(call, {static_cast<double>(sound.which), sound.loud, sound.pitch});
 }
 
+// A piece of a broken pot has met the floor: the number of a sound, how loud and how high it is.
+Value lands(Call& call) {
+    BrokenThings::Clink clink;
+    if (!call.engine().hd_view.hear(clink)) return {};
+    return list(call, {static_cast<double>(clink.which), clink.loud, clink.pitch});
+}
+
+// How much one hears of a shower in the village, from 0 to 1.
+Value rain(Call& call) { return view(call).heard_rain(); }
+
+// Whether the water of the storm begins to come down into the sewers, or nothing where nobody hears it.
+Value roars(Call& call) {
+    HdView& view = call.engine().hd_view;
+    return view.hears_storm() ? Value(view.roars()) : Value();
+}
+
 // In this picture a page covers the rooms, or it is all dark.
 Value rest(Call& call) {
-    call.engine().hd_view.rest(call.count() > 0 && call.yes(0));
+    drawn(call).rest(call.count() > 0 && call.yes(0));
     return {};
 }
 
 // A surface for the finished picture gets the pixels that this has in the window.
 Value fit(Call& call) {
-    call.engine().hd_view.fit(call.whole(0));
+    drawn(call).fit(call.whole(0));
     return {};
 }
 
 // Around something that covers the whole picture.
 Value cover(Call& call) {
-    call.engine().hd_view.cover();
+    drawn(call).cover();
     return {};
 }
 Value uncover(Call& call) {
-    call.engine().hd_view.uncover();
+    drawn(call).uncover();
     return {};
 }
 
@@ -131,6 +170,8 @@ const Function view_functions[] = {
     {"NovaHD_Native", 0, 0, native},
     {"NovaHD_On", 0, 0, on},
     {"NovaHD_Shines", 0, 0, shines},
+    {"NovaHD_Follows", 0, 0, follows},
+    {"NovaHD_Strains", 0, 0, strains},
     {"NovaHD_Point", 2, 2, point},
     {"NovaHD_Follow", 2, 2, follow},
     {"NovaHD_Shift", 2, 2, shift},
@@ -139,6 +180,11 @@ const Function view_functions[] = {
     {"NovaHD_Untie", 0, 0, untie},
     {"NovaHD_Beside", 2, 2, beside},
     {"NovaHD_Stair", 0, 0, stair},
+    {"NovaHD_Quarter", 2, 2, quarter},
+    {"NovaHD_Dodge", 0, 0, dodge},
+    {"NovaHD_Hides", 2, 2, hides},
+    {"NovaHD_Shown", 2, 2, shown},
+    {"NovaHD_Strikes", 5, 5, strikes},
     {"NovaHD_Lantern", 0, 0, lantern},
     {"NovaHD_Lingers", 0, 0, lingers},
     {"NovaHD_LightBeside", 1, 1, light_beside},
@@ -146,6 +192,9 @@ const Function view_functions[] = {
     {"NovaHD_GoesOn", 0, 0, goes_on},
     {"NovaHD_GoBeyond", 1, 1, go_beyond},
     {"NovaHD_Heard", 1, 1, heard},
+    {"NovaHD_Lands", 0, 0, lands},
+    {"NovaHD_Rain", 0, 0, rain},
+    {"NovaHD_Roars", 0, 0, roars},
     {"NovaHD_Rest", 0, 1, rest},
     {"NovaHD_Fit", 1, 1, fit},
     {"NovaHD_Cover", 0, 0, cover},
@@ -155,6 +204,11 @@ const Function view_functions[] = {
 }  // namespace
 
 void add_view_functions(Scripts& scripts) { scripts.add(view_functions); }
+
+Value quality_name(Engine& engine, Quality quality) {
+    constexpr int kNames[kQualities] = {text::options_hd2d_quality_2, text::options_hd2d_quality_3, text::options_hd2d_quality_4, text::options_hd2d_quality_5};
+    return say(engine, kNames[static_cast<int>(quality)]);
+}
 
 // --- The settings ----------------------------------------------------------------------------------------------------
 

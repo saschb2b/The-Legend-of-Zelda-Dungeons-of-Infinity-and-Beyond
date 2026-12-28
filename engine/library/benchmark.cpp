@@ -5,8 +5,8 @@
 #include <cstddef>
 #include <functional>
 
+#include "language/keys.h"
 #include "view/fitting.h"
-#include "view/hd_view.h"
 #include "view/quality_choice.h"
 
 namespace beyond {
@@ -85,11 +85,10 @@ double Benchmark::hardest() const {
 Verdict judge(const Benchmark& benchmark, const Drawn& drawn) {
     constexpr double kSome = 0.02;  // so many of all pictures may come late: something else always runs, too
     const bool is_smooth = benchmark.late() <= kSome;
-    if (!drawn.in_hd) return {is_smooth ? "The flat view runs smoothly here." : "The flat view is the fastest one, but it is not quite smooth here."};
+    if (!drawn.in_hd) return {is_smooth ? text::options_benchmark_verdict_flat_runs : text::options_benchmark_verdict_flat_struggles};
 
     const double seconds = benchmark.hardest();
     const int quality = static_cast<int>(drawn.quality);
-    const std::string name = HdView::name_of(drawn.quality);
     const auto fits = [&](int other) {
         const Quality wanted = static_cast<Quality>(other);
         const int scale = wanted == Quality::kSmallest ? std::min(kLeastSteps, drawn.plain) : drawn.plain;
@@ -99,16 +98,16 @@ Verdict judge(const Benchmark& benchmark, const Drawn& drawn) {
         // Whether there is time for the best one can only be told from the full one, as where the program chooses.
         int better = seconds > 0 ? (is_full(drawn.quality) ? kQualities - 1 : static_cast<int>(Quality::kFull)) : quality;
         while (better > quality && !fits(better)) better--;
-        if (better <= quality) return {name + " runs smoothly here."};
-        return {name + " runs smoothly here. " + HdView::name_of(static_cast<Quality>(better)) + " would, too.", better + 1};
+        if (better <= quality) return {text::options_benchmark_verdict_runs, drawn.quality};
+        return {text::options_benchmark_verdict_better_runs_too, drawn.quality, better + 1};
     }
     const bool is_too_much = seconds > QualityChoice::kMost, is_busy = benchmark.all().work() > QualityChoice::kMost;
-    if (!is_too_much && !is_busy) return {name + " is not too much for this device. Something else kept it busy."};
-    if (quality == 0) return {"The flat view would be faster here.", 0};
+    if (!is_too_much && !is_busy) return {text::options_benchmark_verdict_something_else, drawn.quality};
+    if (quality == 0) return {text::options_benchmark_verdict_flat_is_faster, drawn.quality, 0};
     int lighter = quality - 1;
     while (lighter > 0 && !(is_too_much && fits(lighter))) lighter--;
     const bool is_enough = is_too_much && fits(lighter);
-    return {HdView::name_of(static_cast<Quality>(lighter)) + std::string(is_enough ? " would be smooth here." : " would be faster here."), lighter + 1};
+    return {is_enough ? text::options_benchmark_verdict_would_run : text::options_benchmark_verdict_is_faster, static_cast<Quality>(lighter), lighter + 1};
 }
 
 }  // namespace beyond

@@ -161,6 +161,13 @@ size_t Memory::held_from_outside() const {
     return held;
 }
 
+void Memory::each_value(const std::function<void(Value&)>& visit) {
+    for (Container* const container : all_) {
+        if (container->kind == Kind::kMethod) continue;
+        for (Value& value : container->kind == Kind::kArray ? static_cast<Array*>(container)->values : static_cast<Struct*>(container)->values) visit(value);
+    }
+}
+
 // So many new ones at once are data that the game has just read. That stays, and looking at it takes a handheld half a second.
 size_t Memory::collect() {
     constexpr size_t kData = 200000;

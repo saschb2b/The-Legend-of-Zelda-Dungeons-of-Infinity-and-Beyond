@@ -5,7 +5,10 @@
 // other direction. The world, the picture and the data do not know the engine, they get what they need when they are made.
 #pragma once
 
+#include <array>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "core/random.h"
 #include "data/game.h"
@@ -13,16 +16,20 @@
 #include "library/assets.h"
 #include "library/data.h"
 #include "library/json_files.h"
+#include "library/languages.h"
 #include "library/options.h"
 #include "library/program.h"
 #include "library/sound_files.h"
 #include "library/page_way.h"
+#include "library/sight.h"
+#include "net/session.h"
 #include "script/memory.h"
 #include "script/scripts.h"
 #include "sound/mixer.h"
 #include "system/clock.h"
 #include "system/files.h"
 #include "system/input.h"
+#include "system/quiet_files.h"
 #include "system/window.h"
 #include "view/hd_view.h"
 #include "view/vista.h"
@@ -35,7 +42,7 @@ namespace beyond {
 
 struct Engine {
     Engine(Game the_game, Drawing& the_drawing, Mixer& the_mixer, Files& the_files, Input& the_input, Window& the_window, Clock& the_clock,
-           const Options& the_options)
+           Languages& the_languages, const Options& the_options)
         : game(std::move(the_game)),
           assets(game),
           scripts(memory, *this),
@@ -50,10 +57,14 @@ struct Engine {
           overlay(world, scripts, drawing),
           mixer(the_mixer),
           files(the_files),
+          quiet_files(the_files),
           input(the_input),
           window(the_window),
           clock(the_clock),
-          options(the_options) {}
+          languages(the_languages),
+          texts(the_languages.texts),
+          options(the_options),
+          session(the_options.together_test) {}
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
 
@@ -66,6 +77,7 @@ struct Engine {
     JsonFiles json_files;    // the large ones, which are read ahead
     World world;             // rooms, instances, events, collisions
     Drawing& drawing;
+    std::unordered_set<int> surfaces;  // made by scripts in this game, on this device
     Picture picture;         // how a whole frame is drawn
     HdView hd_view;          // the other way to show a room, which the player can choose
     Vista vista;             // the place of the title and the main menu
@@ -74,12 +86,25 @@ struct Engine {
     Mixer& mixer;
     SoundFiles sound_files;  // that the mixer plays
     Files& files;
+    QuietFiles quiet_files;  // of its own beside them, for which nobody waits
     Input& input;
     Window& window;
     Clock& clock;
+    Languages& languages;
+    Texts& texts;            // all words of the game, in the language of the player
+    std::vector<Value> said; // those of them that scripts have asked for and that are always the same (library/said.h)
     const Options& options;
+    Session session;
+    // Both scripts count the same steps from the host's clock, wherever the guest lives.
+    struct SharedTime {
+        int64_t start = -1, date = 0, steps = 0;
+        void begin(int64_t microseconds);
+        bool on() const { return start >= 0; }
+        int64_t elapsed() const { return start + (steps * 1000000 + 30) / 60; }
+    } shared_time;
     AboutProgram about;      // its version, and bringing it up to date
-    PageWay way;             // where a page is asked to go
+    std::array<PageWay, Seats::kMost> ways;  // where the page of each player is asked to go
+    Sight sight;             // the picture of several heroes
 };
 
 }  // namespace beyond

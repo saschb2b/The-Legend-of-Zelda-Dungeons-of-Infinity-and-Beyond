@@ -3,8 +3,10 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/bytes.h"
@@ -40,6 +42,12 @@ bool rename_in_steps(const std::string& from, const std::string& to, std::string
 // contents or the new.
 void end_renames(const std::string& folder, bool below);
 
+// The last name of a path. On Windows a name need not be a text, such as one that was cut off within a sign, and asking the path itself would end the program.
+std::string last_name(const std::filesystem::path& path);
+
+// The names of the files in a folder that end with this, sorted. None if there is no such folder.
+std::vector<std::string> files_in(const std::string& folder, std::string_view end);
+
 bool read_file(const std::string& path, std::vector<uint8_t>& contents);
 // The contents are complete on the disk before they take the place of an older file. False with a reason if that did not work,
 // then the older file is as it was.
@@ -51,6 +59,9 @@ bool write_soon(const std::string& path, Bytes contents, std::string& error);
 bool says_full(const std::string& reason);
 // Waits until the disk has the names in this folder as they are now. It can take half a minute until it gets them by itself.
 void keep_names(const std::string& folder);
+
+// For a file that can be loaded again: iOS copies whatever an app has into the player's iCloud, but not this then. Elsewhere it does nothing.
+void leave_out_of_backups(const std::string& path);
 
 // For what a test leaves behind: writes from the beginning, without a care for an older file and without waiting for the disk.
 bool write_quickly(const std::string& path, Bytes contents, std::string& error);

@@ -7,6 +7,7 @@
 #include <iterator>
 #include <string_view>
 
+#include "net/session.h"
 #include "system/download.h"
 #include "system/platform.h"
 #include "system/real_files.h"
@@ -22,8 +23,9 @@ const char* const kHelp =
     "  --install PACKAGE       make zeldadoi.port out of PortMaster's zeldadoi.zip, and end\n"
     "  --additions FILE        what this version adds to the game, otherwise what is in the program, or beyond.pack in FOLDER or\n"
     "                          beside the program\n"
+    "  --workshop DIR THING    edit a GLB in a separate workshop room (workshop build)\n"
     "  --saves DIR             folder for saves and settings\n"
-    "  --screen WxH            a window of this size\n"
+    "  --language CODE         the language, like fr or pt-BR, whatever the player has chosen before\n"
     "  --window                a window instead of the full screen\n"
     "  --mute                  no sound\n"
     "  --benchmark             only the journey of a minute that shows how fast the game runs here, as in the options. The result goes\n"
@@ -32,7 +34,9 @@ const char* const kHelp =
     "  --controllers FILE      no game, but questions about the controller in your hands. The file gets what it says, for a report about one\n"
     "                          that does not work\n"
     "\n"
-    "For tests, steps count from 0 and 60 of them are a second:\n"
+    "For tests, steps count from 0 and 60 of them are a second. A test has to say where it may write, with FOLDER or --data, or it ends with\n"
+    "exit code 5: otherwise that would be the folder of whoever plays on this computer. With BEYOND_AS_PLAYER=1 in the environment it is meant.\n"
+    "  --screen WxH            a window of this size\n"
     "  --seed N                random numbers begin with N\n"
     "  --steps N               end after N steps\n"
     "  --every N               with that or --fast: only draw after every N steps, as a slow device does\n"
@@ -42,12 +46,23 @@ const char* const kHelp =
     "                          hold a controller's button from step DOWN until before step UP. Buttons: 0 to 3 south, east,\n"
     "                          west, north, 4 L, 5 R, 6 ZL, 7 ZR, 8 select, 9 start, 10 and 11 the sticks, 12 to 15 up, down,\n"
     "                          left, right. With 16 the controller is switched off\n"
+    "  --sticks DOWN:AXIS:PLACE:UP,...\n"
+    "                          push that controller's sticks. Axes: 0 and 1 the left one across and down, 2 and 3 the right one. Places\n"
+    "                          go from -1, which is left and up, to 1\n"
     "  --controller KIND       what stands on that controller: nintendo, xbox, xbox360, playstation3, playstation4, playstation5,\n"
     "                          steamcontroller2015, steamcontroller2026, steamdeck, handheld, joy-cons, switch, or snes for one that\n"
     "                          has no more than that of the SNES\n"
+    "  --together WHAT         invite or join:3-7-0-11, without the page\n"
+    "  --through WAY           epic, home:PORT or loop on this computer\n"
+    "  --online FILE           the settings for Epic Online Services\n"
+    "  --together-test         a friend who knocks or answers the code 3-7-0-11 without a network\n"
     "  --second DOWN:BUTTON:UP,...\n"
     "                          the same on a second controller, one for the PlayStation 5\n"
     "  --keys DOWN:KEY:UP,...  keys of a keyboard, by GameMaker's numbers: 13 Enter, 27 Escape, 65 A, 162 the left control key\n"
+    "  --mouse FROM:X:Y:UNTIL,...\n"
+    "                          the mouse goes so far to the right and down in each of these steps, while it turns the eye behind Link\n"
+    "  --mouse DOWN:BUTTON:UP,...\n"
+    "                          or one of its buttons is down: left, right or middle\n"
     "  --touch DENSITY[:LEFT:TOP:RIGHT:BOTTOM]\n"
     "                          as on a phone, with buttons on the screen: pixels for each unit of a web page, 3 on many phones,\n"
     "                          and pixels at the edges that a notch covers\n"
@@ -55,13 +70,17 @@ const char* const kHelp =
     "  --fingers DOWN:X:Y:UP[:X:Y][:UP:X:Y]...,...\n"
     "                          a finger lies on this pixel from step DOWN until before step UP, or slides from there to the second one,\n"
     "                          and on from there until the next UP\n"
-    "  --fingers DOWN:BUTTON:UP,...\n"
-    "                          or on this button, wherever it is then: A, B, X, Y, L, R, SELECT, START, STATUS, up, down, left, right\n"
+    "  --fingers DOWN:BUTTON:UP[:X:Y],...\n"
+    "                          or on this button, wherever it is then: A, B, X, Y, L, R, SELECT, START, STATUS, up, down, left, right, or\n"
+    "                          PAD for the middle of the D-pad. It can slide so many pixels from there\n"
     "  --pull N:WxH,...        pull the window to these sizes before these steps\n"
     "  --lose N,N,...          lose the OpenGL context before these steps, with all that is in it, and get a new one\n"
+    "  --close N,N,...         close the window before these steps, as with its cross\n"
     "  --shots N,N,...         save the picture after these steps as shot_N.png\n"
     "  --shots-to DIR          where, otherwise in the current folder\n"
     "  --kinds                 also save as kinds_N.png what everything on these pictures is, each kind in a colour of its own\n"
+    "  --texts                 also write every line of text on these pictures into the log: [text] STEP TARGET WIDTH HEIGHT, the box around it\n"
+    "                          in pixels of its target, LEFT TOP RIGHT BOTTOM, and the line\n"
     "  --hdr WHITE:BRIGHTEST   draw as for a display with HDR, on which white has so many candelas for a square metre and the\n"
     "                          brightest light so many. Beside each of these pictures hdr_N.png is what that display would get\n"
     "  --pixels N              so many pixels in a row for one of the game in the smallest quality of the HD-2D view, 1 to 4, and\n"
@@ -92,6 +111,10 @@ const char* const kHelp =
     "  --interpret             run the scripts in the game file, not those that were compiled into the program";
 
 namespace {
+
+// They press, draw or count something, or begin in a window that nothing changes. A start with one of them has to name its folder (Options::lacks_folder).
+constexpr std::string_view kOfTests[] = {"--steps", "--hidden", "--fast", "--seed", "--screen", "--input", "--second", "--together-test", "--together", "--through", "--online", "--keys", "--fingers", "--turn", "--pull",
+                                         "--close", "--lose", "--shots", "--film", "--film-sound", "--set", "--game"};
 
 template <typename Number>
 bool read_whole(std::string_view text, Number& number) {
@@ -138,7 +161,7 @@ bool read_touch(std::string_view text, Options& options) {
 
 // The name of a button on the touch screen.
 bool read_control(std::string_view name, ScriptedFinger& finger) {
-    constexpr std::string_view kNames[] = {"A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "up", "down", "left", "right"};
+    constexpr std::string_view kNames[] = {"A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "PAD", "up", "down", "left", "right"};
     const auto found = std::find(std::begin(kNames), std::end(kNames), name);
     if (found == std::end(kNames)) return false;
     finger.control = std::min(static_cast<int>(found - std::begin(kNames)), static_cast<int>(TouchControls::kPad));
@@ -150,7 +173,11 @@ bool read_control(std::string_view name, ScriptedFinger& finger) {
 bool read_finger(std::string_view text, ScriptedFinger& finger) {
     const std::string_view begin = cut(text, ':'), place = cut(text, ':');
     if (!read_whole(begin, finger.begin) || finger.begin < 0) return false;
-    if (read_control(place, finger)) return read_whole(text, finger.end);
+    if (read_control(place, finger)) {
+        if (!read_whole(cut(text, ':'), finger.end)) return false;
+        const std::string_view x = cut(text, ':');
+        return x.empty() || (read_whole(x, finger.end_x) && read_whole(text, finger.end_y));
+    }
     const std::string_view y = cut(text, ':'), end = cut(text, ':');
     if (!read_whole(place, finger.x) || !read_whole(y, finger.y) || !read_whole(end, finger.end)) return false;
     finger.end_x = finger.x, finger.end_y = finger.y;
@@ -181,6 +208,37 @@ bool read_presses(std::string_view text, std::vector<ScriptedPress>& presses, in
         if (!read_whole(begin, one.begin) || !read_whole(button, one.button) || !read_whole(press, one.end)) return false;
         if (one.begin < 0 || one.button < 0 || one.button > last) return false;
         presses.push_back(one);
+    }
+    return true;
+}
+
+bool read_mouse(std::string_view text, Options& options) {
+    constexpr std::string_view kButtons[] = {"", "left", "right", "middle"};  // as Pointers::Button counts them
+    while (!text.empty()) {
+        std::string_view part = cut(text, ',');
+        ScriptedMouse one;
+        if (!read_whole(cut(part, ':'), one.begin) || one.begin < 0) return false;
+        const std::string_view what = cut(part, ':');
+        const auto button = std::find(std::begin(kButtons) + 1, std::end(kButtons), what);
+        if (button != std::end(kButtons)) one.button = static_cast<int>(button - std::begin(kButtons));
+        else if (!read_whole(what, one.x) || !read_whole(cut(part, ':'), one.y)) return false;
+        if (!read_whole(part, one.end)) return false;
+        options.mouse.push_back(one);
+    }
+    return true;
+}
+
+bool read_pushes(std::string_view text, std::vector<ScriptedPush>& pushes) {
+    while (!text.empty()) {
+        std::string_view push = cut(text, ',');
+        const std::string_view begin = cut(push, ':'), axis = cut(push, ':');
+        const std::string value(cut(push, ':'));
+        ScriptedPush one;
+        char* end = nullptr;
+        one.value = std::strtod(value.c_str(), &end);
+        if (!read_whole(begin, one.begin) || !read_whole(axis, one.axis) || !read_whole(push, one.end) || value.empty() || *end != 0) return false;
+        if (one.begin < 0 || one.axis < 0 || one.axis > 3 || !(std::fabs(one.value) <= 1)) return false;
+        pushes.push_back(one);
     }
     return true;
 }
@@ -233,6 +291,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
     constexpr Switch kSwitches[] = {
         {"--window", &Options::window}, {"--fast", &Options::fast},     {"--hidden", &Options::hidden}, {"--mute", &Options::mute},
         {"--strict", &Options::strict}, {"--time", &Options::time},     {"--count", &Options::count}, {"--kinds", &Options::kinds},
+        {"--texts", &Options::texts},
+        {"--together-test", &Options::together_test},
         {"--interpret", &Options::interpret}, {"--impatient", &Options::impatient}, {"--help", &Options::help}, {"--version", &Options::version},
         {"--benchmark", &Options::benchmark}, {"--title-stood", &Options::title_stood}, {"--every-picture", &Options::every_picture},
     };
@@ -243,9 +303,22 @@ bool read_options(int count, const char* const* arguments, Options& options, std
     };
     // One that stands here twice needs two values.
     const Setting settings[] = {
+        {"--through", "epic, home:PORT or loop", [](std::string_view text, Options& to) {
+             uint16_t port = 0;
+             return read_text(text, to.through) && (text == "loop" || text == "epic" ||
+                    (cut(text, ':') == "home" && read_whole(text, port) && port > 0));
+         }},
+        {"--together", "invite or join:3-7-0-11", [](std::string_view text, Options& to) {
+             Meeting::Code code{};
+             return read_text(text, to.together) && (text == "invite" || Session::read_code(text, code));
+         }},
+        {"--online", "a file", [](std::string_view text, Options& to) { return read_text(text, to.online); }},
         {"--data", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.data); }},
         {"--from", "an address with https", [](std::string_view text, Options& to) { return read_text(text, to.from) && can_be_loaded(to.from); }},
+        {"--workshop", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.workshop); }},
+        {"--workshop", "a model name", [](std::string_view text, Options& to) { return read_text(text, to.model); }},
         {"--saves", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.saves); }},
+        {"--language", "a language like fr", [](std::string_view text, Options& to) { return read_text(text, to.language); }},
         {"--screen", "a size like 1280x960", read_size},
         {"--seed", "a whole number from 0 on",
          [](std::string_view text, Options& to) { return to.seeded = read_whole(text, to.seed); }},
@@ -258,9 +331,14 @@ bool read_options(int count, const char* const* arguments, Options& options, std
              to.scripted = true;
              return read_presses(text, to.input, ScriptedPress::kOff);
          }},
+        {"--sticks", "DOWN:AXIS:PLACE:UP with commas in between, axes from 0 to 3 and places from -1 to 1", [](std::string_view text, Options& to) {
+             to.scripted = true;
+             return read_pushes(text, to.sticks);
+         }},
         {"--second", "the same as --input", [](std::string_view text, Options& to) { return read_presses(text, to.second, ScriptedPress::kOff); }},
         {"--keys", "DOWN:KEY:UP with commas in between, and keys from 0 to 255",
          [](std::string_view text, Options& to) { return read_presses(text, to.keys, 255); }},
+        {"--mouse", "FROM:X:Y:UNTIL or DOWN:BUTTON:UP with commas in between, and left, right or middle for a button", read_mouse},
         {"--controller", "a kind of controller like xbox", [](std::string_view text, Options& to) {
              to.is_small_controller = text == "snes";
              return to.is_small_controller || find_kind(std::string(text), to.controller);
@@ -270,6 +348,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--turn", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.turns); }},
         {"--pull", "STEP:WIDTHxHEIGHT with commas in between", read_pulls},
         {"--lose", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.losses); }},
+        {"--close", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.closings); }},
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
         {"--hdr", "WHITE:BRIGHTEST, candelas for a square metre like 203:1000", read_hdr},
@@ -315,6 +394,12 @@ bool read_options(int count, const char* const* arguments, Options& options, std
             error = "there is no option " + argument + ". --help lists all of them";
             return false;
         }
+        if (options.of_test.empty() && std::find(std::begin(kOfTests), std::end(kOfTests), argument) != std::end(kOfTests)) options.of_test = argument;
+    }
+    if (!options.workshop.empty()) {
+        if (options.saves.empty()) options.saves = options.workshop + "/preview";
+        options.window = true;
+        if (!options.seeded) options.seed = 6, options.seeded = true;
     }
     if (!options.folder.empty() && !options.data.empty()) {
         error = "the game is either in the folder of the app, --data, or in " + options.folder;

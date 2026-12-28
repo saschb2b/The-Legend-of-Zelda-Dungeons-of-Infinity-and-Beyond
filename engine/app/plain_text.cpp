@@ -22,8 +22,7 @@ std::string_view trim(std::string_view text) {
 
 // A character in the letters that are there. Many have no counterpart, and then there is nothing.
 void add_character(std::string& to, uint32_t character) {
-    // From U+00C0 on, a letter for each.
-    constexpr std::string_view kAccents = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+    constexpr uint32_t kFirstLatin = 0xC0, kLastLatin = 0x17F;  // letters with their marks
     struct Other {
         uint32_t first, last;
         const char* text;
@@ -35,7 +34,7 @@ void add_character(std::string& to, uint32_t character) {
         {0x2190, 0x2190, "<-"}, {0x2192, 0x2192, "->"}, {0x2212, 0x2212, "-"},
     };
     if (character >= ' ' && character <= '~') to += static_cast<char>(character);
-    else if (character >= 0xC0 && character < 0xC0 + kAccents.size()) to += kAccents[character - 0xC0];
+    else if (character >= kFirstLatin && character <= kLastLatin) append_character(to, character);
     for (const Other& other : kOthers) {
         if (character >= other.first && character <= other.last) to += other.text;
     }

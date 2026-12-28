@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "app/releases.h"
+#include "language/keys.h"
 #include "library/program.h"
 #include "system/download.h"
 
@@ -20,7 +21,7 @@ public:
     // How a new version comes to a device.
     enum class Way {
         kReplaces,   // the program puts the new one in its own place and starts it
-        kOpensPage,  // the player loads it from the page of the release
+        kOpensPage,  // the player loads it from the page of the release, or a store does
         kReloads,    // a website has the new version as soon as its page is loaded again
         kLauncher,   // RecompLauncher has started the program and replaces it by itself
     };
@@ -28,6 +29,7 @@ public:
         Way way;
         std::string file;     // of a release. Empty if every release is for this platform
         std::string program;  // the name of the program in it. Empty if the file is the program itself
+        int words = text::menus_updates_says_opens_page;  // where the player gets it, if the program does not bring it
     };
     enum Do {
         kNothing,
@@ -64,10 +66,10 @@ public:
     // What was loading ended early.
     void broke_off(Download::Problem problem, double now);
     // The rest cannot go on, for a reason in a sentence that the player understands, and in a word for the statistics.
-    void failed(const std::string& reason, const char* trouble = "other");
+    void failed(const Sentence& reason, const char* trouble = "other");
 
 private:
-    void change(const char* state, std::string message = {});
+    void change(const char* state, Sentence message = {});
 
     Version version_ = {};
     bool has_version_ = false;

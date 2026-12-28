@@ -33,6 +33,7 @@
 #include "world/cameras.h"
 #include "world/layers.h"
 #include "world/lists.h"
+#include "world/party.h"
 #include "world/room.h"
 #include "world/sprites.h"
 #include "world/time_sources.h"
@@ -101,6 +102,8 @@ public:
     TimeSources time_sources;
     Lists lists;
     Bodies bodies;
+    Party party;                         // several heroes
+    const Struct* maker = nullptr;       // whose script makes the next instance
 
     // --- Rooms -------------------------------------------------------------------------------------------------------
     // The room changes as soon as the present kind of event is over.
@@ -155,6 +158,7 @@ public:
     void change_object(Instance& instance, int object, bool with_events);
 
 private:
+    friend struct WholeState;
     struct Code {
         int code = -1;                   // in Game::codes, -1 for an event that does nothing
         int object = -1;                 // that has it, -1 if there is no such event

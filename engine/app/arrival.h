@@ -27,7 +27,7 @@ public:
         OriginalGame original;       // tests take a smaller one
     };
 
-    explicit Arrival(Request request);
+    Arrival(const Texts& texts, Request request);
 
     // Whether the game is there, in its right size. More is not looked at, because it only gets its name when it is right.
     static bool is_there(const Request& request);

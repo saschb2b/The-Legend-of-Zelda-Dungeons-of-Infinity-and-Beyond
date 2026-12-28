@@ -34,6 +34,11 @@ public:
     // pressed together with that, the one for a picture of the screen, and what is pressed together with Alt. So Alt only counts when it was alone,
     // and nobody knows that before it is let go.
     bool anything_pressed() const;
+    // Whether somebody plays with it: letters, digits, arrows, Enter, the space bar, Shift or Control are down, and nothing else that a page or the system may be
+    // meant by. `begins`: one of them was pressed in the present step.
+    bool plays(bool begins = false) const;
+    // The same, if it was one of those with which he walks.
+    bool walks() const;
     // The number of the key that was pressed last if it is still down, 0 if not. Shift, control and alt are 16 to 18.
     int key() const { return down(last_key_) ? last_key_ : kNoKey; }
     int last_key() const { return last_key_; }
@@ -75,6 +80,7 @@ private:
     static constexpr int kKeys = 2 * kPlaces;
 
     Press keys_[kKeys];
+    int pressed_as_[kPlaces] = {};  // the number by what was written on the key at a place when it was pressed, 0 for none and for one that is not held
     int last_key_ = kNoKey;
     bool is_alt_alone_ = false;   // It is down, and nothing else was pressed since then,
     bool was_alt_alone_ = false;  // or that ended in the present step

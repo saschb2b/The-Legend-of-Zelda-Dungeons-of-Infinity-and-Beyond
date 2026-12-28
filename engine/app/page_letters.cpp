@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
+#include "core/text.h"
 #include "data/additions.h"
+#include "draw/letters.h"
 
 namespace beyond {
 
@@ -27,27 +29,31 @@ std::string read_shader(const Archive& pack, const std::string& name, bool verte
 
 bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& error) {
     const std::string name = "pictures/sNovaLetters.png";
-    const ArchiveEntry* const entry = pack.find(name);
-    std::vector<uint8_t> file;
+    const ArchiveEntry *const entry = pack.find(name), *const list = pack.find(LetterSheet::kFile);
+    std::vector<uint8_t> file, signs;
     Pixels pixels;
-    if (!entry || !pack.read(*entry, file, error) || !read_png({file.data(), file.size()}, pixels) || pixels.width < kCell) {
+    if (!entry || !list || !pack.read(*list, signs, error) || !pack.read(*entry, file, error) || !read_png({file.data(), file.size()}, pixels) ||
+        pixels.width < kCell) {
         error = name + " is missing or cannot be read";
         return false;
     }
     columns_ = pixels.width / kCell;
     picture_ = {pixels.width, pixels.height};
-    if ((kLetters + columns_ - 1) / columns_ * kCell > pixels.height) {
+    const LetterSheet sheet = LetterSheet::read({reinterpret_cast<const char*>(signs.data()), signs.size()}, "sNovaLetters");
+    const int count = static_cast<int>(sheet.letters.size());
+    if (count == 0 || (count + columns_ - 1) / columns_ * kCell > pixels.height) {
         error = name + " has too few letters";
         return false;
     }
     // Every letter fills its cell from the left as far as its shade goes, and there it is opaque.
-    for (int letter = 0; letter < kLetters; letter++) {
-        const size_t row = static_cast<size_t>(letter / columns_ * kCell * pixels.width);
-        const size_t at = 4 * (row + static_cast<size_t>(letter % columns_ * kCell)) + 3;
-        int& width = widths_[letter];
-        for (width = 0; width < kCell && pixels.rgba[at + 4 * static_cast<size_t>(width)] != 0; width++) {
-        }
+    for (int cell = 0; cell < count; cell++) {
+        const size_t row = static_cast<size_t>(cell / columns_ * kCell * pixels.width);
+        const size_t at = 4 * (row + static_cast<size_t>(cell % columns_ * kCell)) + 3;
+        int width = 0;
+        while (width < kCell && pixels.rgba[at + 4 * static_cast<size_t>(width)] != 0) width++;
+        letters_.push_back({sheet.letters[static_cast<size_t>(cell)], cell, width});
     }
+    std::stable_sort(letters_.begin(), letters_.end(), [](const Letter& a, const Letter& b) { return a.character < b.character; });
     vertex_ = read_shader(pack, "shd_NovaLetters", true);
     fragment_ = read_shader(pack, "shd_NovaLetters", false);
     shader_ = graphics.add_shader("shd_NovaLetters", vertex_, fragment_);
@@ -62,14 +68,21 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
     return true;
 }
 
-int PageLetters::width_of(char letter) const {
-    const int number = letter - kFirst;
-    return widths_[number >= 0 && number < kLetters ? number : 0];
+PageLetters::Letter PageLetters::find(uint32_t character) const {
+    for (const uint32_t wanted : {character, plain_letter(character), uint32_t{' '}}) {
+        const auto place = std::lower_bound(letters_.begin(), letters_.end(), wanted, [](const Letter& one, uint32_t other) { return one.character < other; });
+        if (place == letters_.end() || place->character != wanted) continue;
+        Letter letter = *place;
+        if (character == kNarrowSpace) letter.width -= (letter.width - kOverlap) / 2;
+        if (character == kSoftHyphen) letter.width = kOverlap;
+        return letter;
+    }
+    return {};
 }
 
 int PageLetters::width(std::string_view text) const {
     int width = 0;
-    for (const char letter : text) width += width_of(letter) - kOverlap;
+    for (size_t at = 0; at < text.size();) width += find(read_character(text, at)).width - kOverlap;
     return width;
 }
 
@@ -86,11 +99,12 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
             continue;
         }
         if (!line.empty()) lines.push_back(line);
-        while (width(word) > most && word.size() > 1) {
-            size_t count = word.size();
-            while (count > 1 && width(word.substr(0, count)) > most) count--;
-            lines.emplace_back(word.substr(0, count));
-            word.remove_prefix(count);
+        while (width(word) > most && count_characters(word) > 1) {
+            size_t count = count_characters(word);
+            while (count > 1 && width(word.substr(0, find_character(word, count))) > most) count--;
+            const size_t bytes = find_character(word, count);
+            lines.emplace_back(word.substr(0, bytes));
+            word.remove_prefix(bytes);
         }
         line = word;
     }
@@ -108,19 +122,19 @@ void PageLetters::write(Graphics& graphics, float x, float y, std::string_view t
     graphics.set_uniform(written_, written, 2);
     // The shade comes first, so that it lies on no letter.
     for (const uint32_t with : {with_opacity(kShade, opacity), with_opacity(colour, opacity)}) {
-        Vertex* corners = graphics.quads(static_cast<int>(text.size()), texture_);
+        Vertex* corners = graphics.quads(static_cast<int>(count_characters(text)), texture_);
         float pen = x - 3 * scale;  // the letters begin behind their shade
-        for (const char letter : text) {
-            const int number = letter > kFirst && letter < kFirst + kLetters ? letter - kFirst : 0, wide = width_of(letter);
-            const float left = pen, top = y - 2 * scale;
-            const float right = left + static_cast<float>(wide) * scale, bottom = top + kCell * scale;
-            const float u = static_cast<float>(number % columns_ * kCell) * across, v = static_cast<float>(number / columns_ * kCell) * down;
-            const float u_end = u + static_cast<float>(wide) * across, v_end = v + kCell * down;
+        for (size_t at = 0; at < text.size();) {
+            const Letter letter = find(read_character(text, at));
+            const float wide = static_cast<float>(letter.width), left = pen, top = y - 2 * scale;
+            const float right = left + wide * scale, bottom = top + kCell * scale;
+            const float u = static_cast<float>(letter.cell % columns_ * kCell) * across, v = static_cast<float>(letter.cell / columns_ * kCell) * down;
+            const float u_end = u + wide * across, v_end = v + kCell * down;
             *corners++ = {left, top, with, u, v};
             *corners++ = {right, top, with, u_end, v};
             *corners++ = {right, bottom, with, u_end, v_end};
             *corners++ = {left, bottom, with, u, v_end};
-            pen += static_cast<float>(wide - kOverlap) * scale;
+            pen += (wide - kOverlap) * scale;
         }
     }
     graphics.set_shader(-1);

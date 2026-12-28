@@ -6,9 +6,12 @@
 #include <utility>
 
 #include "core/log.h"
+#include "language/keys.h"
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
+#include "library/said.h"
+#include "library/view.h"
 #include "script/array.h"
 #include "script/struct.h"
 #include "system/app_folder.h"
@@ -42,10 +45,17 @@ std::string looks_of(Engine& engine) {
     return name + ", rooms in " + std::to_string(size.width) + "x" + std::to_string(size.height);
 }
 
+// What the numbers mean, as the page says it.
+Value told(Engine& engine, const Verdict& verdict) {
+    if (verdict.text < 0) return {};
+    const Quality better = verdict.better > 0 ? static_cast<Quality>(verdict.better - 1) : verdict.quality;
+    return say(engine, verdict.text, {{value::quality, quality_name(engine, verdict.quality)}, {value::better, quality_name(engine, better)}});
+}
+
 // Whether somebody has started the program for this: --benchmark.
 Value asked(Call& call) { return Value(call.engine().options.benchmark); }
 
-// Everything stays as it is from now on, and the hero in the room where he is. Gives the quality that the rooms will have, in the words of the options.
+// Everything stays as it is from now on, and the hero in the room where he is. Gives the quality that the rooms will have, 1 to 4 as in the options.
 Value begin(Call& call) {
     Engine& engine = call.engine();
     Journey& now = journey(call);
@@ -55,16 +65,20 @@ Value begin(Call& call) {
     engine.files.seal(true);
     engine.hd_view.choice.hold(true);
     engine.hd_view.workshop().stay(true);
-    return HdView::name_of(engine.hd_view.choice.best());
+    return static_cast<int>(engine.hd_view.choice.best()) + 1;
 }
 
-// The pictures from now on show the place with this name. Without a name they show none that counts.
+// The pictures from now on show the place with this name, a text or any other. Without a name they show none that counts.
 Value place(Call& call) {
     Engine& engine = call.engine();
     Journey& now = journey(call);
-    const std::string name(call.text(0));
-    if (!name.empty()) now.benchmark.enter(name);
-    else now.benchmark.leave();
+    const std::string name = english_of(call[0]);
+    if (name.empty()) {
+        now.benchmark.leave();
+    } else {
+        now.benchmark.enter(name);
+        now.names.push_back(text_number(call[0]));
+    }
     now.looks = looks_of(engine);
     const HdView& view = engine.hd_view;
     if (view.on()) now.drawn = {true, view.quality(), view.scale(), std::min(view.window_scale(), kPlainSteps)};
@@ -121,13 +135,12 @@ Value end(Call& call) {
 
 // For the page: numbers in pictures a second and in milliseconds. Undefined before the first one.
 Value result(Call& call) {
-    const Engine& engine = call.engine();
+    Engine& engine = call.engine();
     const Journey& now = journey(call);
     if (now.is_on || now.benchmark.places().empty()) return {};
     Memory& memory = call.memory();
     const auto numbers = [&](const Benchmark::Place& place) {
         const Ref<Struct> line = memory.make_struct();
-        line->set("name", place.name);
         line->set("rate", place.speed());
         line->set("longest", place.longest * 1000);
         line->set("drawing", place.drawing * 1000);
@@ -135,11 +148,16 @@ Value result(Call& call) {
     };
     const Ref<Struct> all = numbers(now.benchmark.all());
     all->set("slowest", now.benchmark.slowest());
-    all->set("verdict", now.verdict.text);
+    all->set("verdict", told(engine, now.verdict));
     all->set("better", now.verdict.better);
     all->set("copies", has_clipboard());
     const Ref<Array> places = memory.make_array();
-    for (const Benchmark::Place& place : now.benchmark.places()) places->values.push_back(numbers(place));
+    for (const Benchmark::Place& place : now.benchmark.places()) {
+        const Ref<Struct> line = numbers(place);
+        const int name = now.names[places->values.size()];
+        line->set("name", name < 0 ? Value(place.name) : say(engine, name));
+        places->values.push_back(line);
+    }
     all->set("places", places);
     const Ref<Array> device = memory.make_array();
     for (const std::vector<std::string>& parts : device_of(engine)) {
@@ -171,7 +189,7 @@ const Function journey_functions[] = {
 
 }  // namespace
 
-std::vector<std::string> Journey::lines(const Engine& engine) const {
+std::vector<std::string> Journey::lines(Engine& engine) const {
     std::vector<std::string> lines;
     char text[200];
     std::snprintf(text, sizeof text, "The benchmark: %.1f pictures a second, %.1f in the slowest hundredth", benchmark.all().speed(), benchmark.slowest());
@@ -189,7 +207,7 @@ std::vector<std::string> Journey::lines(const Engine& engine) const {
     };
     for (const Benchmark::Place& place : benchmark.places()) add(place, place.name.c_str());
     add(benchmark.all(), "All of it");
-    lines.push_back(verdict.text);
+    lines.push_back(english_of(told(engine, verdict)));
     return lines;
 }
 

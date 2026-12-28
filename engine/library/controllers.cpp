@@ -10,6 +10,11 @@ namespace beyond {
 namespace {
 
 Controllers& controllers(Call& call) { return call.engine().input.controllers; }
+// Several people may play (system/seats.h). Every script feels only what the one whose moment it is presses. The game's input library lets go of a
+// controller that is not connected any more, so all of them are there for everybody.
+int player(Call& call) { return call.engine().world.party.now(); }
+bool feels(Call& call) { return call.engine().input.feels(player(call), call.whole(0)); }
+int in_hand(Call& call) { return call.engine().input.controller_in_hand(player(call)); }
 
 Value gamepad_get_device_count(Call&) { return Controllers::kSlots; }
 Value gamepad_is_connected(Call& call) { return controllers(call).connected(call.whole(0)) ? 1 : 0; }
@@ -22,11 +27,11 @@ Value gamepad_button_count(Call& call) { return controllers(call).button_count(c
 Value gamepad_axis_count(Call& call) { return controllers(call).axis_count(call.whole(0)); }
 Value gamepad_hat_count(Call& call) { return controllers(call).hat_count(call.whole(0)); }
 
-Value gamepad_button_check(Call& call) { return controllers(call).down(call.whole(0), call.whole(1)) ? 1 : 0; }
-Value gamepad_button_check_pressed(Call& call) { return controllers(call).pressed(call.whole(0), call.whole(1)) ? 1 : 0; }
-Value gamepad_button_check_released(Call& call) { return controllers(call).released(call.whole(0), call.whole(1)) ? 1 : 0; }
-Value gamepad_axis_value(Call& call) { return controllers(call).axis(call.whole(0), call.whole(1)); }
-Value gamepad_hat_value(Call& call) { return controllers(call).hat(call.whole(0), call.whole(1)); }
+Value gamepad_button_check(Call& call) { return feels(call) && controllers(call).down(call.whole(0), call.whole(1)) ? 1 : 0; }
+Value gamepad_button_check_pressed(Call& call) { return feels(call) && controllers(call).pressed(call.whole(0), call.whole(1)) ? 1 : 0; }
+Value gamepad_button_check_released(Call& call) { return feels(call) && controllers(call).released(call.whole(0), call.whole(1)) ? 1 : 0; }
+Value gamepad_axis_value(Call& call) { return feels(call) ? controllers(call).axis(call.whole(0), call.whole(1)) : 0; }
+Value gamepad_hat_value(Call& call) { return feels(call) ? controllers(call).hat(call.whole(0), call.whole(1)) : 0; }
 
 Value gamepad_get_axis_deadzone(Call& call) { return controllers(call).dead_zone(call.whole(0)); }
 Value gamepad_set_axis_deadzone(Call& call) {
@@ -39,37 +44,35 @@ Value gamepad_set_vibration(Call& call) {
     return {};
 }
 
+// Of a PlayStation's controller. All others have none
+Value gamepad_set_color(Call& call) {
+    const int colour = call.whole(1);
+    controllers(call).shine(call.whole(0), colour & 255, (colour >> 8) & 255, (colour >> 16) & 255);
+    return {};
+}
+
 // SDL says by itself when a controller comes and which button is which.
 Value do_nothing(Call&) { return {}; }
 
 // NovaPad_Expected(), for the game's own scripts: whether prompts show a controller's buttons. The game's input library begins with the keyboard and
 // may still believe in it.
-Value pad_expected(Call& call) { return call.engine().input.shows_controller(); }
+Value pad_expected(Call& call) { return call.engine().input.shows_controller(player(call)); }
 
 // For the prompts and the picture of the controller in the player's hands. NovaPad_Kind() is its ControllerKind (system/controller_kinds.h), and
 // NovaPad_Place(BUTTON) says for gp_face1 to gp_face4 where that button lies: 0 below, 1 right, 2 left, 3 above.
-Value pad_kind(Call& call) {
-    const Input& input = call.engine().input;
-    return static_cast<int>(input.controllers.kind(input.controller_in_hand()));
-}
-Value pad_place(Call& call) {
-    const Input& input = call.engine().input;
-    return input.controllers.place(input.controller_in_hand(), call.whole(0));
-}
+Value pad_kind(Call& call) { return static_cast<int>(controllers(call).kind(in_hand(call))); }
+Value pad_place(Call& call) { return controllers(call).place(in_hand(call), call.whole(0)); }
 
 // NovaPad_Has(BUTTON): whether there is such a button on it at all.
-Value pad_has(Call& call) {
-    const Input& input = call.engine().input;
-    return input.controllers.has(input.controller_in_hand(), call.whole(0));
-}
+Value pad_has(Call& call) { return controllers(call).has(in_hand(call), call.whole(0)); }
 
 // NovaPad_Lost(): the number of the loss if the controller in the player's hands has gone and they have used nothing else since, or 0. The other
-// functions still answer for that one.
-Value pad_lost(Call& call) { return call.engine().input.lost_controller(); }
+// functions still answer for that one. Nobody waits for the controller of somebody else (NovaPartyPads.gml).
+Value pad_lost(Call& call) { return player(call) > 0 || call.engine().input.plays_apart() ? 0 : call.engine().input.lost_controller(); }
 
 // NovaAnything_Pressed(): whether the player has pressed anything at all in this step, on whatever device, or put a finger somewhere. The keys and
 // buttons of the system do not count, nor does a stick (Input::anything_pressed).
-Value anything_pressed(Call& call) { return call.engine().input.anything_pressed(); }
+Value anything_pressed(Call& call) { return call.engine().input.anything_pressed(player(call)); }
 
 // NovaPad_Locked(): 1 if there is a Steam Controller here that this program may not read, 2 if the system has made a gamepad of it that sleeps, else 0.
 // All of its buttons always get to a game that Steam has started: NovaSteam_There() says whether there is a Steam, and NovaSteam_Add() asks it to take
@@ -89,9 +92,13 @@ Value pad_choose(Call& call) {
 Value pad_former(Call& call) { return static_cast<int>(controllers(call).former()); }
 
 // NovaWay_To(X, Y, NEW_X, NEW_Y, BUTTON, GRID): a PageWay::Thumb of this step, and the answer is a PageWay::To. The pages call NovaWay() in NovaWay.gml.
+// Two who play together may have a page open each, and every page listens to the thumb of its own. The game may stand still below a question, so those steps
+// count as well.
 Value way_to(Call& call) {
+    Engine& engine = call.engine();
     const PageWay::Thumb thumb{call.real(0), call.real(1), call.yes(2), call.yes(3), call.yes(4)};
-    return static_cast<int>(call.engine().way.ask(call.engine().world.steps_taken, thumb, call.yes(5)));
+    PageWay& way = engine.ways[static_cast<size_t>(player(call))];
+    return static_cast<int>(way.ask(engine.world.steps_taken + engine.passage.stood(), thumb, call.yes(5)));
 }
 
 const Function controller_functions[] = {
@@ -111,6 +118,7 @@ const Function controller_functions[] = {
     {"gamepad_get_axis_deadzone", 1, 1, gamepad_get_axis_deadzone},
     {"gamepad_set_axis_deadzone", 2, 2, gamepad_set_axis_deadzone},
     {"gamepad_set_vibration", 3, 3, gamepad_set_vibration},
+    {"gamepad_set_color", 2, 2, gamepad_set_color},
     {"gamepad_enumerate", 0, 0, do_nothing},
     {"gamepad_remove_mapping", 1, 1, do_nothing},
     {"NovaPad_Expected", 0, 0, pad_expected},

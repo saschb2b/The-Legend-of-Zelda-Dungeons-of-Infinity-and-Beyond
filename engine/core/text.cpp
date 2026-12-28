@@ -58,4 +58,54 @@ void append_character(std::string& text, uint32_t character) {
     }
 }
 
+std::string to_capitals(std::string_view text) {
+    std::string capitals;
+    for (size_t at = 0; at < text.size();) {
+        uint32_t letter = read_character(text, at);
+        if ((letter >= 'a' && letter <= 'z') || (letter >= 0xE0 && letter <= 0xFE && letter != 0xF7)) {
+            letter -= 0x20;
+        } else if (letter == 0xDF) {  // the German sharp s
+            capitals += 'S', letter = 'S';
+        } else if (letter == 0xFF) {
+            letter = 0x178;
+        } else if (letter == 0x131) {
+            letter = 'I';
+        } else if (letter == 0x17F) {
+            letter = 'S';
+        } else if ((letter >= 0x139 && letter <= 0x148) || (letter >= 0x179 && letter <= 0x17E)) {
+            letter -= letter % 2 == 0;  // in pairs, the capital first: here that has an odd number
+        } else if ((letter >= 0x100 && letter <= 0x177 && letter != 0x130 && letter != 0x138 && letter != 0x149) || (letter >= 0x218 && letter <= 0x21B)) {
+            letter -= letter % 2;
+        }
+        append_character(capitals, letter);
+    }
+    return capitals;
+}
+
+uint32_t plain_letter(uint32_t character) {
+    // From U+00C0 on, one for each: Latin-1 and Latin Extended-A
+    constexpr std::string_view kLetters =
+        "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"
+        "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlL"
+        "lLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+    constexpr uint32_t kFirst = 0xC0;
+    if (character < 0x80) return character;
+    if (character >= kFirst && character < kFirst + kLetters.size()) return static_cast<uint8_t>(kLetters[character - kFirst]);
+    switch (character) {
+        case 0xA0: case 0x202F: return ' ';
+        case 0xA1: return '!';
+        case 0xBF: return '?';
+        case 0xAB: case 0xBB: case 0x201C: case 0x201D: case 0x201E: return '"';
+        case 0x2018: case 0x2019: case 0x201A: case 0x2039: case 0x203A: return '\'';
+        case 0x2013: case 0x2014: return '-';
+        case 0x2026: return '.';
+        case 0x218: return 'S';
+        case 0x219: return 's';
+        case 0x21A: return 'T';
+        case 0x21B: return 't';
+        case 0x1E9E: return 'S';
+        default: return 0;
+    }
+}
+
 }  // namespace beyond

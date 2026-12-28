@@ -29,9 +29,14 @@ bool EarlyShaders::gives_none() const {
     return drawing_.graphics.count_prepared().all >= kSome && drawing_.graphics.count_kept() == 0;
 }
 
-bool EarlyShaders::work(Quality quality) {
-    ask_for(quality);
+bool EarlyShaders::work(Quality quality, bool title) {
+    ask_for(quality, title);
     return shaders_.work();
+}
+
+bool EarlyShaders::use(Quality quality, FirstUses::Place place, double seconds) {
+    ask_for(quality, place == FirstUses::kTitle);
+    return uses_.work(quality, place, shaders_.all_asked_for(), seconds);
 }
 
 }  // namespace beyond

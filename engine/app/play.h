@@ -10,12 +10,15 @@
 #include <vector>
 
 #include "app/pack.h"
+#include "app/model_workshop.h"
 #include "app/soundtrack.h"
 #include "app/timings.h"
 #include "draw/drawing.h"
+#include "library/languages.h"
 #include "library/options.h"
 #include "library/program.h"
 #include "library/time_spent.h"
+#include "library/whole_state.h"
 #include "sound/mixer.h"
 #include "system/clock.h"
 #include "system/files.h"
@@ -26,6 +29,7 @@
 
 namespace beyond {
 
+class Split;
 struct Engine;
 struct NativeCode;
 class HeadStart;
@@ -39,6 +43,7 @@ public:
         Window& window;
         Input& input;
         Clock& clock;
+        Languages& languages;
         SoundDevice& sound;
         Timings& timings;
         TimeSpent& spent;
@@ -79,6 +84,12 @@ public:
     bool holds() const;
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
+    bool meeting() const;  // already while the code is open
+    bool online() const { return online_; }
+    bool tells_silence() const { return tell_silence_; }
+    void tell_silence(uint32_t canvas);
+    bool before_input(int64_t number);  // false while the buttons from a friend are still on their way
+    void keep_line();  // instead of it, while the game stands still for anything else: a friend has to hear that somebody is there
     void step(int64_t number);
     // The picture that belongs to the last step, into the framebuffer that is bound, into the part window.game() of the window.
     // It runs the scripts of the drawing events. Afterwards others may use OpenGL until the next step. False if there is no such
@@ -97,6 +108,7 @@ public:
     bool has_rooms() const;
     bool fills_window() const;
     bool glides() const;
+    bool draw_less();  // where there is no time for all pictures (HdView)
     double picture_takes() const;
     void work_ahead(double seconds);  // for the rooms that the player does not see yet
     size_t between_memory() const;  // bytes that are kept of the last steps
@@ -109,16 +121,24 @@ public:
     void stop_lingering();
     // The same once more, but only what everything in it is (view/kinds.h), for --kinds.
     void draw_kinds();
+    // For --texts: from now on it remembers every line of text that is drawn, until it says them.
+    void note_texts() { drawing_.seen_lines = &seen_lines_; }
+    void tell_texts(int64_t step);
 
     // For the scripts, as long as the game runs.
     AboutProgram& about();
     std::string looks() const;  // the quality of the view, in the words of the options
+    const Graphics& graphics() const { return drawing_.graphics; }  // for what they have painted
     // The names of the shaders that a picture had to wait for (Graphics::late_shaders).
     const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
     // Writes into the log what library/device_report.h knows, under a line that says when.
     void log_report(const char* when) const;
     std::string memory() const;  // how much the game has taken, in words
 
+    // Somebody has closed the window. Whether the game stays and asks first (NovaClose.gml).
+    bool asks_before_end();
+    // After Files::settle(): what may reach the disk later, on its own way (system/quiet_files.h).
+    void settle();
     // Whether the game ended itself, and the program's exit code for that: 3 after a script error with --strict, otherwise 0.
     bool ended() const;
     int exit_code() const { return exit_code_; }
@@ -126,21 +146,36 @@ public:
 private:
     static bool add_pack(const Program& program, Game& game, std::string& error);
     void recall_shaders();
+    struct RoomPrograms;
+    void begin_rooms();
     bool work_on_shaders();
     void keep_shaders();
     void draw_rooms();
     void draw_sign();
     void change_variables(int64_t step);
     void tidy_memory();
+    void start_online();
+    bool take_game(const std::vector<uint8_t>& game, bool away, std::string& error);
+    void after_input();
+    bool invited_ = false, online_ = false, silent_ = false, stands_ = false, tell_silence_ = false;
+    double shared_at_ = 0;  // when the last step with a friend began
+    int floor_ = -1, rooms_[2] = {-1, -1};
+    std::string last_sum_;
+    std::vector<uint8_t> own_game_;  // where the guest was before joining
     void note_works(TimeSpent::Part part);
 
     const Program* program_ = nullptr;
     Mixer mixer_;
     Soundtrack track_;  // for a film
     Drawing drawing_;
+    std::vector<Drawing::SeenLine> seen_lines_;
     std::unique_ptr<Engine> engine_;
+    WholeState::Packs own_packs_;  // belong to the memory of this engine
+    ModelWorkshop workshop_;
+    std::unique_ptr<Split> split_;  // the picture of several heroes
     bool begun_ = false;  // the scripts run
     bool whole_ = false;  // the last step, so that it has a picture
+    ShownPart part_;                // what the last picture showed of its step
     std::optional<Graphics::Seen> seen_;
     bool waits_ = false;  // that picture has been drawn, and this is another one
     uint32_t canvas_ = 0;  // stands for the window
@@ -150,6 +185,7 @@ private:
     double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
+    std::unique_ptr<RoomPrograms> room_programs_;
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture

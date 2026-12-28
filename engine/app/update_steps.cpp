@@ -5,20 +5,20 @@
 #include <utility>
 
 #include "app/statistics_words.h"
+#include "language/keys.h"
 
 namespace beyond {
 
 namespace {
 
 constexpr double kPauses[] = {1, 3, 8};  // seconds. After these tries the page says what is wrong
-constexpr const char* kStartsAgain = "The game starts again with the new version.";
 
 }  // namespace
 
 UpdateSteps::UpdateSteps(const std::string& installed, Platform platform)
     : has_version_(read_version(installed, version_)), platform_(std::move(platform)) {}
 
-void UpdateSteps::change(const char* state, std::string message) {
+void UpdateSteps::change(const char* state, Sentence message) {
     state_.state = state;
     state_.message = std::move(message);
     state_.trouble = "none";
@@ -27,20 +27,20 @@ void UpdateSteps::change(const char* state, std::string message) {
 void UpdateSteps::ask(std::string_view action) {
     const std::string& now = state_.state;
     if (action == "check" && platform_.way == Way::kLauncher) {
-        change("elsewhere", "RecompLauncher keeps this game up to date.");
+        change("elsewhere", {text::menus_updates_says_launcher});
     } else if (action == "check" && now != "checking" && now != "downloading" && now != "ready") {
         state_ = {};
-        change("checking", "Looking for a new version...");
+        change("checking", {text::menus_updates_says_looks});
         next_ = kLoadList;
         next_at_ = 0;
     } else if (action == "install" && now == "available" && platform_.way == Way::kReplaces) {
-        change("downloading", "Loading the new version...");
+        change("downloading", {text::menus_updates_says_loads});
         next_ = kLoadFile;
         next_at_ = 0;
         count_ = last_count_ = 0;
         tries_ = 0;
     } else if (action == "install" && now == "available" && platform_.way == Way::kReloads) {
-        change("ready", kStartsAgain);
+        change("ready", {text::menus_updates_says_starts_again});
     } else if (action == "install" && now == "available") {
         next_ = kOpenPage;
     } else if (action == "restart" && now == "ready") {
@@ -61,7 +61,7 @@ UpdateSteps::Do UpdateSteps::next(double now) {
 void UpdateSteps::listed(std::string_view json) {
     if (state_.state != "checking") return;
     std::vector<Release> releases;
-    if (!read_releases(json, releases)) return failed("The list of versions cannot be read right now. Please try again later.");
+    if (!read_releases(json, releases)) return failed({text::menus_updates_says_no_list});
     const Version* const installed = has_version_ ? &version_ : nullptr;
     for (const Release& release : releases) {
         if (installed && release.version <= *installed) break;
@@ -76,11 +76,11 @@ void UpdateSteps::listed(std::string_view json) {
         switch (platform_.way) {
             case Way::kReplaces:
             case Way::kReloads: return change("available");
-            case Way::kOpensPage: return change("available", "Its page opens in your browser.");
+            case Way::kOpensPage: return change("available", {platform_.words});
             case Way::kLauncher: return;
         }
     }
-    change("current", "You have the newest version.");
+    change("current", {text::menus_updates_says_newest});
 }
 
 void UpdateSteps::arrived(uint64_t count) {
@@ -95,8 +95,8 @@ void UpdateSteps::stored() {
 
 void UpdateSteps::tried(bool starts) {
     if (state_.state != "downloading") return;
-    if (starts) change("ready", kStartsAgain);
-    else failed("The new version does not start on this device, so this one stays.", "start");
+    if (starts) change("ready", {text::menus_updates_says_starts_again});
+    else failed({text::menus_updates_says_does_not_start}, "start");
 }
 
 void UpdateSteps::broke_off(Download::Problem problem, double now) {
@@ -111,18 +111,17 @@ void UpdateSteps::broke_off(Download::Problem problem, double now) {
     }
     const char* const word = word_of(problem);
     switch (problem) {
-        case Problem::kNoNetwork: return failed("There is no network. Connect this device and try again.", word);
-        case Problem::kNoAnswer: return failed("The server does not answer. Please try again later.", word);
-        case Problem::kCertificate: return failed("The date of this device seems to be wrong. Set its clock and try again.", word);
-        case Problem::kBrokenOff: return failed("The connection broke off. Please try again.", word);
-        case Problem::kNoWay: return failed("This device cannot look for new versions by itself.", word);
+        case Problem::kNoNetwork: return failed({text::menus_updates_says_no_network}, word);
+        case Problem::kNoAnswer: return failed({text::menus_updates_says_no_answer}, word);
+        case Problem::kCertificate: return failed({text::menus_updates_says_wrong_date}, word);
+        case Problem::kBrokenOff: return failed({text::menus_updates_says_broke_off}, word);
+        case Problem::kNoWay: return failed({text::menus_updates_says_no_way}, word);
         default: break;
     }
-    failed(state_.state == "checking" ? "The list of versions cannot be read right now. Please try again later."
-                                      : "The server does not have the new version at the moment. Please try again later.", word);
+    failed({state_.state == "checking" ? text::menus_updates_says_no_list : text::menus_updates_says_not_there}, word);
 }
 
-void UpdateSteps::failed(const std::string& reason, const char* trouble) {
+void UpdateSteps::failed(const Sentence& reason, const char* trouble) {
     state_.percent = 0;
     change("error", reason);
     state_.trouble = trouble;

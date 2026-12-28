@@ -12,9 +12,12 @@
 #elif defined(__SWITCH__)
 #include "system/switch.h"
 #else
+#include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
 #endif
+
+#include <cstdlib>
 
 #include "core/log.h"
 #include "system/own_pages.h"
@@ -85,6 +88,11 @@ void find_console() {
     if ((!wants_output && !wants_errors) || !AttachConsole(ATTACH_PARENT_PROCESS)) return;
     if (wants_output) freopen("CONOUT$", "w", stdout);
     if (wants_errors) freopen("CONOUT$", "w", stderr);
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+    // Some launchers give a program none of the three. The next files that it opens would get their numbers, and whatever it says would go into those.
+    for (const int number : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
+        if (fcntl(number, F_GETFD) < 0) open("/dev/null", O_RDWR);  // takes the first number that is free
+    }
 #endif
 }
 
@@ -99,12 +107,22 @@ void begin_program() {
 #endif
 #if defined(_WIN32)
     take_libraries_of_windows();
+#elif !defined(__EMSCRIPTEN__)
+    signal(SIGPIPE, SIG_IGN);  // A launcher that has started it may close first. Then nobody reads what the program says, and it goes on.
 #endif
     take_own_pages();
 }
 void end_program() {}
 void hurry(bool) {}
 #endif
+
+int leave_main(int exit_code) {
+#if defined(__IPHONEOS__)
+    std::exit(exit_code);
+#else
+    return exit_code;
+#endif
+}
 
 #if defined(__EMSCRIPTEN__)
 
@@ -136,7 +154,7 @@ void frame_of_browser(void* argument) {
     }
     // When the page hears of the end it may go away or start the program anew. By then the last saves have to be there.
     if (!Files::all_stored() && emscripten_get_now() - running.ended_at < kLongest) return;
-    tell_unsaved(false);
+    tell_unsaved(false, {});
     emscripten_cancel_main_loop();
     emscripten_force_exit(running.exit_code);  // calls Module.onExit
 }

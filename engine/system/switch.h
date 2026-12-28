@@ -14,6 +14,9 @@ constexpr const char* kSwitchFolder = "sdmc:/switch/dungeons-of-infinity-and-bey
 // The file of this program, as whoever opened it has called it. Otherwise that of the release, where most players have it.
 std::string switch_program();
 
+// The language of the console, "fr" or "es-419". Empty if it does not say.
+std::string switch_language();
+
 // How it was opened, and how much memory it got for that: a line for the log. And that memory in megabytes.
 std::string switch_start();
 int switch_memory();

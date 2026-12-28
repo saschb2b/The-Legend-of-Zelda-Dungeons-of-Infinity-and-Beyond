@@ -2,6 +2,7 @@
 
 #include <SDL.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <filesystem>
 #include <system_error>
@@ -96,8 +97,20 @@ void remove_file(const std::string& path) {
 
 bool rename_file(const std::string& from, const std::string& to, std::string& error) {
     if (kRenamesInSteps) return rename_in_steps(from, to, error);
+    const fs::path source = fs::u8path(from), target = fs::u8path(to);
     std::error_code problem;
-    fs::rename(fs::u8path(from), fs::u8path(to), problem);
+    fs::rename(source, target, problem);
+#if defined(_WIN32)
+    // Whoever looks for viruses opens a file as soon as it is written, and nothing gets another name as long as somebody has it open.
+    constexpr int kTries = 15;
+    constexpr Uint32 kPause = 20;  // milliseconds
+    std::error_code unknown;
+    for (int i = 0; problem && i < kTries && fs::exists(source, unknown); i++) {
+        SDL_Delay(kPause);
+        problem.clear();
+        fs::rename(source, target, problem);
+    }
+#endif
     if (problem) error = problem.message();
     return !problem;
 }
@@ -141,6 +154,31 @@ void end_renames(const std::string& folder, bool below) {
     }
 }
 
+std::string last_name(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    const std::wstring name = path.filename().wstring();
+    std::string text(name.size() * 3, '\0');
+    text.resize(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, name.data(), static_cast<int>(name.size()), text.data(), static_cast<int>(text.size()), nullptr, nullptr)));
+    return text;
+#else
+    return path.filename().u8string();
+#endif
+}
+
+std::vector<std::string> files_in(const std::string& folder, std::string_view end) {
+    std::vector<std::string> names;
+    std::error_code problem;
+    if (folder.empty()) return names;
+    for (fs::directory_iterator entry(fs::u8path(folder), problem), last; !problem && entry != last; entry.increment(problem)) {
+        std::error_code unknown;
+        const std::string name = last_name(entry->path());
+        const bool fits = name.size() > end.size() && std::string_view(name).substr(name.size() - end.size()) == end;
+        if (fits && entry->is_regular_file(unknown)) names.push_back(name);
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 bool read_file(const std::string& path, std::vector<uint8_t>& contents) {
     contents.clear();
     FileReader file;
@@ -177,6 +215,10 @@ void keep_names(const std::string& folder) {
     (void)folder;  // there it takes no longer than a moment, or nobody pulls out the battery
 #endif
 }
+
+#if !defined(__IPHONEOS__)  // ios.mm
+void leave_out_of_backups(const std::string&) {}
+#endif
 
 bool write_quickly(const std::string& path, Bytes contents, std::string& error) {
     FILE* file = open_to_write(path, error);
@@ -329,8 +371,8 @@ bool FolderLock::hold([[maybe_unused]] const std::string& path, [[maybe_unused]]
     if (left == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
     CloseHandle(left);
     return true;
-#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__ANDROID__)
-    return true;  // there is only this one
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__ANDROID__) || defined(__IPHONEOS__)
+    return true;  // there is only this one, and iOS ends an app that holds a file while it rests
 #else
     const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) return true;
@@ -347,7 +389,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__ANDROID__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

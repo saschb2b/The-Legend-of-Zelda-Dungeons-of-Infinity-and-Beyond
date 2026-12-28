@@ -39,9 +39,13 @@ bool may_bring_one(const RawDevices::Place& place) {
 // Joysticks as SDL knows them.
 int product_of(int device) { return SDL_JoystickGetDeviceVendor(device) == kValve ? SDL_JoystickGetDeviceProduct(device) : 0; }
 bool is_by_driver(int device) { return SDL_JoystickGetDeviceGUID(device).data[14] == 'h'; }  // of SDL's own. Newer ones have one for these
-bool is_from_steam(int device) { return product_of(device) == 0x11ff; }
+// The numbers of Steam's gamepad. If Steam says which controller it stands for, SDL gives the numbers of that one, and only the GUID still has its own.
+bool is_from_steam(int device) {
+    const SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(device);
+    return (guid.data[4] | guid.data[5] << 8) == kValve && (guid.data[8] | guid.data[9] << 8) == 0x11ff;
+}
 bool is_as_good(int device) { return is_from_steam(device) || (is_pad(product_of(device)) && is_by_driver(device)); }
-bool is_from_system(int device) { return is_pad(product_of(device)) && !is_by_driver(device); }
+bool is_from_system(int device) { return is_pad(product_of(device)) && !is_by_driver(device) && !is_from_steam(device); }
 bool is_of_older(int device) { return is_older(product_of(device)); }
 
 // The buttons and axes of ours have SDL's numbers. SDL's own line for a virtual controller leaves the touch pad out, and an older SDL takes the line, and

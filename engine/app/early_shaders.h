@@ -8,6 +8,7 @@
 
 #include "core/bytes.h"
 #include "draw/drawing.h"
+#include "view/first_uses.h"
 #include "view/grove.h"
 #include "view/heights.h"
 #include "view/shader_set.h"
@@ -19,7 +20,10 @@ class EarlyShaders {
 public:
     // Needs a current OpenGL context, like all that follows. False if there is nothing to be had.
     bool start(Bytes pack, bool bright);
-    void stop() { graphics().stop(); }
+    void stop() {
+        uses_.stop();
+        graphics().stop();
+    }
     // The bytes of every program are kept for another context. False if this driver does not give them out.
     bool keep(const std::string& version) { return graphics().keep_programs({}, version, true) == Graphics::Keeping::kHere; }
 
@@ -27,7 +31,10 @@ public:
     bool gives_none() const;
 
     // A portion of what a quality needs. False if all of that is there.
-    bool work(Quality quality);
+    bool work(Quality quality, bool title = false);
+    // And when all of that is there: lets them draw for the first time, for about so many seconds (view/first_uses.h). False if all have.
+    bool use(Quality quality, FirstUses::Place place, double seconds);
+    const FirstUses::Done& used() const { return uses_.done(); }
     // Whether nothing can be done now but wait, because the driver works on the side.
     bool waits() const { return drawing_.graphics.count_under_way() > 0; }
     // Somebody else has the time until the next portion.
@@ -39,13 +46,14 @@ public:
     const ShaderSet& shaders() const { return shaders_; }
 
 private:
-    void ask_for(Quality quality) { shaders_.ask_for(quality, Vista::shaders_of(heights_, grove_, quality)); }
+    void ask_for(Quality quality, bool title) { shaders_.ask_for(quality, Vista::shaders_of(heights_, grove_, quality), title); }
 
     std::deque<std::string> texts_;   // Graphics only keeps views of them
     Drawing drawing_;                 // It has no game, only what holds the shaders
     ShaderSet shaders_{drawing_.graphics, false};
     Heights heights_{drawing_, shaders_, -1};
     Grove grove_{drawing_.graphics, shaders_};
+    FirstUses uses_{drawing_.graphics};
 };
 
 }  // namespace beyond

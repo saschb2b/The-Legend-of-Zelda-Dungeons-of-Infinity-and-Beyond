@@ -14,7 +14,8 @@ constexpr bool kCalledByDisplay = true;
 constexpr bool kCalledByDisplay = false;
 #endif
 
-// Before the first message: on Windows a program with a window has no console. If it was started from one, its messages go there.
+// Before the first message and the first file: on Windows a program with a window has no console. If it was started from one, its messages go there. Elsewhere
+// they go nowhere if there is no place for them.
 void find_console();
 
 // Between these two the system says when the player looks away, and does not end the program before everything is stored. Only the Switch has
@@ -32,6 +33,9 @@ constexpr const char* kArgumentsFile = "arguments.txt";
 #else
 constexpr const char* kArgumentsFile = nullptr;
 #endif
+
+// What main() gives back at its end. iOS goes on after that and leaves the last picture there for ever, so there the program ends in here.
+int leave_main(int exit_code);
 
 // Calls frame() again and again as long as it gives true, then stop(), and gives stop()'s exit code.
 // The browser must never be blocked. There this returns at once, main() ends, and the browser goes on calling frame() for each

@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -63,10 +64,14 @@ public:
     size_t count() const { return all_.size(); }
     size_t made_since_collection() const { return made_; }
     size_t unsettled() const { return all_.size() - settled_; }
+    // Shows every value in an array or a struct, also those of instances and the global ones. It may be given another text. What is still
+    // packed has none.
+    void each_value(const std::function<void(Value&)>& visit);
     // How many references do not come from other containers. For tests: whoever lets go of all he took leaves it as it was.
     size_t held_from_outside() const;
 
 private:
+    friend struct WholeState;
     friend struct Container;
     friend void dispose(Kind kind, Counted* thing);
     friend void unpack(Container& container);

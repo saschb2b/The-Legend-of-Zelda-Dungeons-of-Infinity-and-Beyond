@@ -52,6 +52,7 @@ public:
     std::vector<int> changed;
 
 private:
+    friend struct WholeState;
     std::deque<SpriteFacts> sprites_;  // a deque does not move them when it grows
 };
 

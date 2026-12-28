@@ -17,6 +17,7 @@
 #include "core/archive.h"
 #include "core/bytes.h"
 #include "core/sha256.h"
+#include "language/texts.h"
 #include "system/real_files.h"
 
 namespace beyond {
@@ -24,17 +25,17 @@ namespace beyond {
 class NewProgram {
 public:
     // `name` is that of the program in the package, empty if the package is the program.
-    bool start(const ReleaseFile& package, const std::string& name, const std::string& place, std::string& error);
-    bool put(Bytes bytes, std::string& error);
+    bool start(const ReleaseFile& package, const std::string& name, const std::string& place, Sentence& error);
+    bool put(Bytes bytes, Sentence& error);
     // How many bytes of the package have come. After a break it goes on from there.
     uint64_t received() const { return received_; }
     // After the last byte: whether the package was the right one and has the program.
-    bool finish(std::string& error);
+    bool finish(Sentence& error);
 
 private:
-    bool unpack(Bytes bytes, std::string& error);
-    bool has_space(uint64_t size, std::string& error) const;
-    bool not_written(std::string& error) const;
+    bool unpack(Bytes bytes, Sentence& error);
+    bool has_space(uint64_t size, Sentence& error) const;
+    bool written(bool well, const std::string& reason, Sentence& error) const;
 
     ReleaseFile package_;
     std::string name_, folder_;

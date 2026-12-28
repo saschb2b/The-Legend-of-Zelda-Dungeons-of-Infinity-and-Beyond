@@ -15,18 +15,27 @@
 
 namespace beyond {
 
-// The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes.
-static void read_choices(Options& options) {
+// The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes. `leaves_hdr`: it
+// is switched off there, as if the player had done it.
+static void read_choices(Options& options, bool leaves_hdr) {
+    const std::string path = options.saves + "/options.ini";
     std::vector<uint8_t> file;
-    if (!read_file(options.saves + "/options.ini", file)) return;
+    if (!read_file(path, file) && !leaves_hdr) return;
     Ini settings;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
+    if (leaves_hdr) {
+        settings.set("Display", "HDR", "0.000000");
+        const std::string text = settings.text();
+        std::string error;
+        const bool is_kept = write_file(path, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error);
+        if (!is_kept) log_line("%s cannot be written: %s", path.c_str(), error.c_str());
+    }
     const auto number = [&](const char* section, const char* key, double otherwise) {
         const std::string* const text = settings.find(section, key);
         return text ? std::strtod(text->c_str(), nullptr) : otherwise;
     };
     options.window = options.window || number("Display", "FullScreen", 1) != 1;
-    options.hdr.wanted = number("Display", "HDR", 1) == 1;
+    options.hdr.wanted = number("Display", "HDR", HdrChoice::kAtFirst ? 1 : 0) == 1;
     options.hdr.white = static_cast<float>(number("Display", "HDRWhite", 0));
     options.app_list = number("Preferences", "AppList", 1) == 1;
 }
@@ -50,6 +59,14 @@ static std::string place_in(const std::string& text) {
     const std::string sign = std::string("\n") + kIsAt;
     const size_t at = text.rfind(sign), begin = at + sign.size();
     return at == std::string::npos ? std::string() : " It was at " + text.substr(begin, text.find('\n', begin) - begin) + ".";
+}
+
+// Whether a log that did not end well ends in the first pictures with HDR. Nobody can try every device, and where that goes wrong it would do so at every
+// start: the player could not even get to the option.
+static bool ended_with_hdr(const std::string& log) {
+    const std::string text = text_of(log);
+    const size_t begun = text.rfind(std::string("\n") + kHdrBegins);
+    return begun != std::string::npos && text.find(std::string("\n") + kHdrHolds, begun) == std::string::npos;
 }
 
 // The other one may only just be ending.
@@ -104,7 +121,9 @@ bool Home::open(Options& options, bool anyway) {
     if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;
     options.at_home = folder.given_by_system;
-    read_choices(options);
+    const bool leaves_hdr = plays && lost && ended_with_hdr(before);
+    if (leaves_hdr) log_line("It ended in its first pictures with HDR. So that is off now, until somebody chooses it again");
+    read_choices(options, leaves_hdr);
     return true;
 }
 

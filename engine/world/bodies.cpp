@@ -76,13 +76,17 @@ void Bodies::look_at(Instance& instance) {
         const SpriteFacts* const sprite = sprites_.find_measured(shape_giver(instance));
         known.shape = sprite ? &sprite->shape : nullptr;
     }
-    const Box box = known.shape ? box_of(*known.shape, instance.x, instance.y, instance.image_xscale, instance.image_yscale, instance.image_angle)
-                                : Box{instance.x, instance.y, instance.x, instance.y};
+    const Box box = box_now(instance, known.shape);
     const bool is_new = had_shape != (known.shape != nullptr) || !same(box, known.box) || !tree_.holds(instance.body);
     known.box = box;
     instance.changed = kWaiting;
     if (!known.shape) take_out(instance);
     else if (is_new) wait(instance);
+}
+
+Box Bodies::box_now(const Instance& instance, const CollisionShape* shape) const {
+    if (!shape) return {instance.x, instance.y, instance.x, instance.y};
+    return box_of(*shape, instance.x, instance.y, instance.image_xscale, instance.image_yscale, instance.image_angle);
 }
 
 void Bodies::look_at_all() {
@@ -136,6 +140,82 @@ void Bodies::put_in(Instance& instance) {
     end_waiting(instance);
     tree_.remove(instance.body);
     tree_.insert(instance.body, known(instance).box);
+}
+
+// --- Once more -------------------------------------------------------------------------------------------------------
+
+// Whether it does as soon as somebody asks for anything.
+bool Bodies::will_wait(const Instance& instance) const {
+    const Known& known = this->known(instance);
+    if (known.waits >= 0) return true;
+    if (!(instance.changed & (kMoved | kReshaped))) return false;
+    const SpriteFacts* const sprite = sprites_.find(shape_giver(instance));
+    return !same(box_now(instance, sprite ? &sprite->shape : nullptr), known.box);
+}
+
+std::vector<int32_t> Bodies::told() const {
+    std::vector<int32_t> numbers;
+    for (const SearchTree::Told& entry : tree_.told()) {
+        numbers.insert(numbers.end(), {entry.level, entry.left, entry.top, entry.right, entry.bottom});
+        const Instance* const instance = entry.number < 0 ? nullptr : known_[static_cast<size_t>(entry.number)].instance;
+        if (!instance) {
+            numbers.insert(numbers.end(), {-1, 0, 0});
+            continue;
+        }
+        const auto is_older_one = [&](const Known& other) {
+            const Instance* const one = other.instance;
+            return one && one->object == instance->object && !one->destroyed && one->id < instance->id;
+        };
+        const auto older = static_cast<int32_t>(std::count_if(known_.begin(), known_.end(), is_older_one));
+        numbers.insert(numbers.end(), {instance->object, older, will_wait(*instance)});
+    }
+    return numbers;
+}
+
+bool Bodies::put_back(const std::vector<int32_t>& told) {
+    note_sprites();
+    look_at_all();
+    // Everybody who can be meant, from the oldest to the newest
+    std::vector<Instance*> all;
+    for (const Known& known : known_) {
+        if (known.instance && !known.instance->destroyed) all.push_back(known.instance);
+    }
+    std::sort(all.begin(), all.end(), [](const Instance* a, const Instance* b) { return a->id < b->id; });
+
+    std::vector<SearchTree::Told> entries;
+    std::vector<const Instance*> waiting;
+    std::vector<int> gone;
+    for (size_t at = 0; at + kNumbers <= told.size(); at += kNumbers) {
+        const int32_t* const n = &told[at];
+        SearchTree::Told& entry = entries.emplace_back(SearchTree::Told{n[0], -1, n[1], n[2], n[3], n[4]});
+        if (entry.level != 0) continue;
+        int older = 0;
+        const auto is_meant = [&](const Instance* instance) { return instance->object == n[5] && older++ == n[6]; };
+        const auto found = std::find_if(all.begin(), all.end(), is_meant);
+        if (found != all.end() && known(**found).shape) {
+            entry.number = (*found)->body;
+            if (n[7]) waiting.push_back(*found);
+            continue;
+        }
+        if (free_.empty()) {
+            free_.push_back(static_cast<int>(known_.size()));
+            known_.emplace_back();
+        }
+        entry.number = free_.back();
+        free_.pop_back();
+        gone.push_back(entry.number);
+        known_[static_cast<size_t>(entry.number)] = {};
+    }
+    const bool is_right = told.size() % kNumbers == 0 && tree_.make_like(entries);
+    if (!is_right) {
+        tree_.clear();
+        free_.insert(free_.end(), gone.begin(), gone.end());
+    }
+    for (Instance* const instance : all) {
+        end_waiting(*instance);
+        if (!tree_.holds(instance->body) || std::find(waiting.begin(), waiting.end(), instance) != waiting.end()) wait(*instance);
+    }
+    return is_right;
 }
 
 // --- Bodies ----------------------------------------------------------------------------------------------------------

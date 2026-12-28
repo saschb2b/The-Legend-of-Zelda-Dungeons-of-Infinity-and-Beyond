@@ -56,6 +56,21 @@ bool Buffer::put(size_t at, Bytes from) {
     return fitting.size == from.size;
 }
 
+void Data::each_value(const std::function<void(Value&)>& visit) {
+    const auto all = [&visit](auto& values) {
+        for (Value& value : values) visit(value);
+    };
+    lists.each([&](List& list) { all(list.values); });
+    grids.each([&](Grid& grid) { all(grid.cells); });
+    queues.each([&](Queue& queue) { all(queue.values); });
+    maps.each([&](Map& map) {
+        for (std::pair<Value, Value>& entry : map.entries) visit(entry.second);
+    });
+    priorities.each([&](Priority& priority) {
+        for (Priority::Entry& entry : priority.entries) visit(entry.value);
+    });
+}
+
 template <typename Thing>
 static Thing* find_thing(Call& call, int i, const Numbered<Thing>& all, const char* name) {
     const int number = call.whole(i);

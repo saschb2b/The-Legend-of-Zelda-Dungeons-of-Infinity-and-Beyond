@@ -69,10 +69,11 @@ struct Drawn {
     int plain = 1;  // and with how many another quality would begin
 };
 
-// What that means for a player, in one or two sentences, and what would be better for this device: 1 to 4 for a quality as in the options, 0 for the
+// What that means for a player: a sentence about a quality, and what would be better for this device, 1 to 4 for a quality as in the options, 0 for the
 // flat view, -1 if everything is right as it is.
 struct Verdict {
-    std::string text;
+    int text = -1;  // the number of the sentence (language/texts.h), one of options.benchmark.verdict
+    Quality quality = Quality::kSmallest;
     int better = -1;
 };
 Verdict judge(const Benchmark& benchmark, const Drawn& drawn);

@@ -30,7 +30,7 @@ bool are_same(const Corner& a, const Corner& b) { return std::memcmp(&a, &b, siz
 
 }  // namespace
 
-SharedCorners share_corners(const Corner* corners, size_t quads, size_t stretch) {
+SharedCorners share_corners(const Corner* corners, size_t quads, size_t stretch, bool one_sided) {
     constexpr size_t kTried = 4096;  // quads. Leaves and blades have nothing in common, however many there are
     constexpr double kWorthIt = 0.85;
     const auto is_worth_it = [](const SharedCorners& all, size_t count) { return static_cast<double>(all.corners.size()) <= kWorthIt * 4 * static_cast<double>(count); };
@@ -53,7 +53,9 @@ SharedCorners share_corners(const Corner* corners, size_t quads, size_t stretch)
             }
             numbers[i] = static_cast<uint16_t>(number - 1 - first);
         }
-        for (const uint16_t number : {numbers[0], numbers[1], numbers[2], numbers[3], numbers[2], numbers[0]}) shared.order.push_back(number);
+        // The two triangles that Graphics has for quads which share nothing
+        const size_t third = one_sided ? 2 : 3, fourth = one_sided ? 3 : 2;
+        for (const uint16_t number : {numbers[0], numbers[1], numbers[2], numbers[third], numbers[fourth], numbers[0]}) shared.order.push_back(number);
     }
     return is_worth_it(shared, quads) ? shared : SharedCorners();
 }

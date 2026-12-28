@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <iterator>
 #include <utility>
 
 #include "core/log.h"
@@ -37,6 +39,9 @@ constexpr double kPushed = 0.3;  // so far from the middle the game's input libr
 constexpr int kUnheard = 20;     // steps in which it does not listen yet to a new controller
 
 double from_axis(Sint16 value) { return std::max(-1.0, value / 32767.0); }
+
+// What SDL says of a trigger that has never said anything, like those of a remote control: first that it is let go, and then that it is half pressed.
+bool is_silence(Sint16 trigger) { return trigger == 0 || std::abs(trigger - SDL_JOYSTICK_AXIS_MAX / 2) <= 1; }
 
 constexpr int kFaces = 4;  // the first ones of both
 
@@ -286,6 +291,29 @@ static int how_well(const std::string& before, const std::string& now) {
     return before == now ? 4 : is_known && before.size() == now.size() && is_same(8) && is_same(16) ? 3 : 1;
 }
 
+// The number of its radio, or one that its maker gave it. Steam's own gamepads are all alike, but it says which controller each of them stands for, and that
+// number stays the same when the controller has slept.
+std::string Controllers::number_of(SDL_GameController* device) {
+#if SDL_VERSION_ATLEAST(2, 30, 0)
+    if (const Uint64 handle = SDL_GameControllerGetSteamHandle(device)) return "Steam " + std::to_string(handle);
+#endif
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (const char* const number = SDL_GameControllerGetSerial(device)) return number;
+#endif
+#if defined(__linux__) && !defined(__ANDROID__) && SDL_VERSION_ATLEAST(2, 24, 0)
+    const char* const path = SDL_GameControllerPath(device);  // like /dev/input/event7. What Linux reads itself SDL does not ask for its number
+    const char* const name = path && std::strncmp(path, "/dev/input/", 11) == 0 ? std::strrchr(path, '/') : nullptr;
+    FILE* const file = name ? std::fopen((std::string("/sys/class/input") + name + "/device/uniq").c_str(), "r") : nullptr;
+    if (file) {
+        char line[64] = "";
+        const bool is_there = std::fgets(line, sizeof line, file) != nullptr;
+        std::fclose(file);
+        if (is_there) return std::string(line, std::strcspn(line, "\n"));
+    }
+#endif
+    return "";
+}
+
 void Controllers::connect(int device) {
     const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(device);
     if (find(instance) || (steam_ && steam_->replaces(device))) return;
@@ -300,23 +328,30 @@ void Controllers::connect(int device) {
     if (!SDL_IsGameController(device)) return;  // the player told SDL to ignore it
     char guid[33] = "";
     SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(device), guid, sizeof guid);
+    if (std::none_of(slots_, slots_ + kSlots, [](const Slot& slot) { return slot.is_free(); })) return;
+    SDL_GameController* controller = SDL_GameControllerOpen(device);
+    if (!controller) return;
+    const std::string number = own_number_(controller);
+    const auto is_itself = [&](const Slot& before) { return !number.empty() && before.number == number && how_well(before.guid, guid) >= 3; };
     Slot* place = nullptr;
     int best = 0;
     for (Slot& slot : slots_) {
-        const int fits = slot.is_free() ? how_well(slot.guid, guid) : 0;
+        const int fits = !slot.is_free() ? 0 : is_itself(slot) ? 5 : how_well(slot.guid, guid);
         if (fits > best) best = fits, place = &slot;
     }
-    SDL_GameController* controller = place ? SDL_GameControllerOpen(device) : nullptr;
-    if (!controller) return;
+    // Any other of the same kind stands in for the one that the player misses, but not one that is known to be somebody else's
+    const bool is_other = is_itself(*place) && number != missing_.number;
 
     SDL_Joystick* joystick = SDL_GameControllerGetJoystick(controller);
+    before_[place - slots_] = std::move(*place);
     *place = {};
-    place->was_missed = how_well(missing_.guid, guid) >= 3;
+    place->was_missed = how_well(missing_.guid, guid) >= 3 && !is_other;
     place->device = controller;
     place->instance = instance;
     place->hides = kUnheard;
     place->sleeps = steam_ && steam_->is_of_system(device);
     place->guid = guid;
+    place->number = number;
     const char* name = SDL_GameControllerName(controller);
     place->name = name ? name : "";
     char* mapping = SDL_GameControllerMapping(controller);
@@ -332,6 +367,21 @@ void Controllers::connect(int device) {
 #if defined(__EMSCRIPTEN__)
     place->stick.tap();  // a browser only tells of a controller when somebody presses something on it, and keeps that press to itself
 #endif
+}
+
+// SDL looks only every three seconds which controller each of Steam's gamepads stands for. Until then one that has just come may be in the place of another one
+// that is still away. So it goes to its own as soon as that is known, and the other one is missed again.
+void Controllers::recognise(Slot& slot) {
+    std::string number = own_number_(slot.device);
+    if (number.empty() || number == slot.number) return;
+    slot.number = std::move(number);
+    Slot* const own = std::find_if(slots_, slots_ + kSlots, [&](const Slot& other) {
+        return other.has_gone && other.is_free() && other.number == slot.number && how_well(other.guid, slot.guid) >= 3;
+    });
+    if (own == slots_ + kSlots) return;
+    *own = std::move(slot);
+    own->was_missed = own->number == missing_.number;
+    slot = std::exchange(before_[&slot - slots_], {});
 }
 
 // Finds out what stands on it, and what is to be said about it.
@@ -377,6 +427,7 @@ void Controllers::disconnect(Slot& slot) {
     Slot gone;
     gone.has_gone = true;
     gone.guid = std::move(slot.guid);  // to know it again
+    gone.number = std::move(slot.number);
     gone.kind = slot.kind;
     gone.lacks = find_lacks(static_cast<int>(&slot - slots_));
     SDL_GameControllerClose(slot.device);
@@ -526,11 +577,17 @@ bool Controllers::any_button(const Slot& slot) {
 }
 
 // The first two of the extras call up the system, or take a picture of the screen for it. A device counts them among its own as well.
-bool Controllers::anything_pressed() const {
-    return std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) {
-        const Press* const extras = slot.buttons + kButtons;
-        return any_button(slot) && !extras[0].pressed() && !extras[1].pressed();
-    });
+bool Controllers::anything_pressed(int slot) const {
+    if (slot < 0 || slot >= kSlots) return false;
+    const Press* const extras = slots_[slot].buttons + kButtons;
+    return any_button(slots_[slot]) && !extras[0].pressed() && !extras[1].pressed();
+}
+
+int Controllers::count_down(int slot) const {
+    const Slot* one = get(slot);
+    if (!one) return 0;
+    const auto buttons = std::count_if(std::begin(one->buttons), std::end(one->buttons), [](const Press& button) { return button.down(); });
+    return static_cast<int>(buttons) + (one->stick.down() ? 1 : 0);
 }
 
 bool Controllers::back_pressed() const {
@@ -618,6 +675,14 @@ void Controllers::renew_rumble(Slot& slot, bool focused) {
     slot.renew_at = on ? time + 0.5 : -1;
 }
 
+// --- Light -----------------------------------------------------------------------------------------------------------
+
+void Controllers::shine(int slot, int red, int green, int blue) {
+    if (!connected(slot) || slots_[slot].scripted || slots_[slot].touched) return;
+    const auto part = [](int value) { return static_cast<Uint8>(std::clamp(value, 0, 255)); };
+    SDL_GameControllerSetLED(slots_[slot].device, part(red), part(green), part(blue));
+}
+
 // --- What SDL reports ------------------------------------------------------------------------------------------------
 
 void Controllers::look() {
@@ -676,6 +741,11 @@ void Controllers::handle(const SDL_Event& event, bool focused) {
         case SDL_JOYDEVICEREMOVED:
             if (Slot* slot = find(event.jdevice.which)) disconnect(*slot);
             break;
+#if SDL_VERSION_ATLEAST(2, 30, 0)
+        case SDL_CONTROLLERSTEAMHANDLEUPDATED:
+            if (Slot* slot = find(event.cdevice.which)) recognise(*slot);
+            break;
+#endif
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_CONTROLLERBUTTONUP:
             if (Slot* slot = find(event.cbutton.which)) {
@@ -688,7 +758,8 @@ void Controllers::handle(const SDL_Event& event, bool focused) {
             if (event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) {
                 const int trigger = event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kLeftTrigger : kRightTrigger;
                 Slot* slot = find(event.caxis.which);
-                if (slot) slot->buttons[trigger - kFirstButton].set(focused && from_axis(event.caxis.value) >= 0.5);
+                if (slot && !is_silence(event.caxis.value)) slot->speaks[trigger - kLeftTrigger] = true;
+                if (slot) slot->buttons[trigger - kFirstButton].set(focused && slot->speaks[trigger - kLeftTrigger] && from_axis(event.caxis.value) >= 0.5);
             }
             break;
         case SDL_JOYBUTTONDOWN:
@@ -712,8 +783,11 @@ void Controllers::read(Slot& slot, bool focused) {
     slot.axes[1] = axis(SDL_CONTROLLER_AXIS_LEFTY);
     slot.axes[2] = axis(SDL_CONTROLLER_AXIS_RIGHTX);
     slot.axes[3] = axis(SDL_CONTROLLER_AXIS_RIGHTY);
-    slot.triggers[0] = std::max(0.0, axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT));
-    slot.triggers[1] = std::max(0.0, axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+    for (const int i : {0, 1}) {
+        const Sint16 pulled = SDL_GameControllerGetAxis(slot.device, i == 0 ? SDL_CONTROLLER_AXIS_TRIGGERLEFT : SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+        if (!is_silence(pulled)) slot.speaks[i] = true;
+        slot.triggers[i] = slot.speaks[i] && focused ? std::max(0.0, from_axis(pulled)) : 0;
+    }
     SDL_Joystick* joystick = SDL_GameControllerGetJoystick(slot.device);
     for (size_t i = 0; i < slot.own_axes.size(); i++) {
         slot.own_axes[i] = focused ? from_axis(SDL_JoystickGetAxis(joystick, static_cast<int>(i))) : 0;
@@ -725,6 +799,12 @@ void Controllers::read(Slot& slot, bool focused) {
 
 void Controllers::play_script(int number, int64_t step) {
     Slot& slot = slots_[number];
+    for (const ScriptedPush& push : slot.pushes) {
+        if (push.end <= step) slot.axes[push.axis] = 0;
+    }
+    for (const ScriptedPush& push : slot.pushes) {
+        if (push.begin <= step && step < push.end) slot.axes[push.axis] = push.value;
+    }
     if (slot.script.empty()) return;
     bool held[kButtons + 1] = {};
     for (const ScriptedPress& press : slot.script) {
@@ -758,6 +838,13 @@ void Controllers::begin_step(int64_t step, bool focused) {
         }
         for (const int trigger : {kLeftTrigger, kRightTrigger}) {
             if (slot.buttons[trigger - kFirstButton].is_ignored()) slot.triggers[trigger - kLeftTrigger] = 0;
+        }
+        slot.moves = false;
+        for (size_t axis = 0; axis < std::size(slot.axes); axis++) {
+            constexpr double kTrembles = 0.05;  // less than that also a thumb that holds still
+            const double way = slot.axes[axis] - slot.slow_axes[axis];
+            slot.moves |= std::fabs(way) > kTrembles;
+            slot.slow_axes[axis] += 0.2 * way;
         }
         slot.rolls = false;
         slot.hides = std::max(0, slot.hides - 1);
@@ -806,6 +893,17 @@ void Controllers::tap(int slot, int button) {
 bool Controllers::begun(int slot) const {
     const Slot* one = get(slot);
     return one && (one->stick.pressed() || any_button(*one));
+}
+
+bool Controllers::walks(int slot) const {
+    const Slot* one = get(slot);
+    constexpr int kUp = kLastButton - 3 - kFirstButton;  // and the other three
+    return one && (one->stick.pressed() || std::any_of(one->buttons + kUp, one->buttons + kUp + 4, [](const Press& way) { return way.pressed(); }));
+}
+
+bool Controllers::moves(int slot) const {
+    const Slot* one = get(slot);
+    return one && one->moves;
 }
 
 void Controllers::take_up(int slot) {

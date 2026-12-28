@@ -115,7 +115,7 @@ constexpr uint32_t count_letters(const char* bytes, size_t size) {
 }
 #define TEXT(letters)                                                                                                                          \
     ([]() -> const Value& {                                                                                                                    \
-        static FixedText<sizeof(letters)> the_text = {{{1u << 30}, sizeof(letters) - 1, count_letters(letters, sizeof(letters) - 1), 0}, letters}; \
+        static FixedText<sizeof(letters)> the_text = {{{1u << 30}, sizeof(letters) - 1, count_letters(letters, sizeof(letters) - 1), 0, 0}, letters}; \
         static constexpr Slot the_slot(&the_text.text);                                                                                        \
         return as_value(the_slot);                                                                                                             \
     }())

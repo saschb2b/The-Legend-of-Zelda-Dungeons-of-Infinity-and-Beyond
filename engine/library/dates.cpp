@@ -47,10 +47,15 @@ Date date(Call& call, int i) {
     return date;
 }
 
-Value date_current_datetime(Call&) {
+int64_t local_seconds() {
     const std::time_t now = std::time(nullptr);
     const std::tm local = *std::localtime(&now);
-    return to_date(to_seconds(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec));
+    return to_seconds(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec);
+}
+
+Value date_current_datetime(Call& call) {
+    const auto& time = call.engine().shared_time;
+    return to_date(time.on() ? time.date + time.steps / 60 : local_seconds());
 }
 Value date_create_datetime(Call& call) {
     return to_date(to_seconds(call.whole(0), call.whole(1), call.whole(2), call.whole(3), call.whole(4), call.whole(5)));
@@ -102,6 +107,12 @@ const Function date_functions[] = {
 };
 
 }  // namespace
+
+void Engine::SharedTime::begin(int64_t microseconds) {
+    start = microseconds;
+    date = local_seconds();
+    steps = 0;
+}
 
 void add_date_functions(Scripts& scripts) { scripts.add(date_functions); }
 

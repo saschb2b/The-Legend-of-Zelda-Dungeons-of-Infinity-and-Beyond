@@ -21,13 +21,14 @@ struct Journey {
     Benchmark benchmark;      // stays until the next one, for its page
     Drawn drawn;              // how the rooms were drawn at last,
     std::string looks;        // in words: "High in HDR, rooms in 1280x960"
+    std::vector<int> names;   // the numbers of the texts that are the names of its places, -1 for a name that is none
     Verdict verdict;
     SteadyTime time;          // that a picture of the last place takes
     bool times_flat = false;  // The next one is drawn again and again for that. The HD-2D view and the place of the title do that by themselves
     Random random;            // the game's, before
 
-    // For the log, the standard output and whoever wants to send it: what it was, a table of all places, and the verdict.
-    std::vector<std::string> lines(const Engine& engine) const;
+    // For the log, the standard output and whoever wants to send it: what it was, a table of all places, and the verdict. All of it is English.
+    std::vector<std::string> lines(Engine& engine) const;
 };
 
 }  // namespace beyond

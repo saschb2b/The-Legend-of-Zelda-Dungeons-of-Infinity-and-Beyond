@@ -58,6 +58,7 @@ struct InstanceFields {
     int lies_on = -1;              // the number of the layer that has it among its elements, -1 for none
     uint32_t element = 0;          // its place there
     int body = -1;                 // its place in world/bodies.h
+    int8_t bearer = -1;            // whose it is if there are several heroes, world/party.h
 };
 
 struct Instance : Struct, InstanceFields {
@@ -76,6 +77,21 @@ inline Instance* Value::instance() const {
     Struct* found = structure();
     return found && found->is_instance ? static_cast<Instance*>(found) : nullptr;
 }
+
+// Whose moment it is, if there are several heroes: the scripts know one, and all that is his is that of the hero of this moment. The world derives from this
+// class (world/party.h).
+class Moments {
+public:
+    int now() const { return now_; }
+    virtual void turn_to(int hero) = 0;
+    void enter(const Struct& one) {            // a `with` block goes on with this one
+        if (one.is_instance && static_cast<const Instance&>(one).bearer >= 0) turn_to(static_cast<const Instance&>(one).bearer);
+    }
+
+protected:
+    ~Moments() = default;
+    int now_ = 0;
+};
 
 // All instances, for finding them. The world derives from this class, keeps it up to date and answers the questions.
 class Instances {

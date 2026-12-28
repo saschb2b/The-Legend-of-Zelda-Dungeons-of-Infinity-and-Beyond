@@ -2,7 +2,9 @@
 
 #include <SDL.h>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
@@ -16,20 +18,13 @@
 #if defined(__ANDROID__)
 #include "system/activity.h"
 #endif
+#include "system/handheld_language.h"
+#include "system/switch.h"
 #include "system/touch_controls.h"
 
 namespace beyond {
 
 namespace {
-
-std::string first_locale(bool region) {
-    SDL_Locale* locales = SDL_GetPreferredLocales();
-    if (!locales) return {};
-    const char* text = region ? locales[0].country : locales[0].language;
-    std::string result = text ? text : "";
-    SDL_free(locales);
-    return result;
-}
 
 #if defined(__EMSCRIPTEN__)
 
@@ -71,8 +66,12 @@ EM_JS(int, name_host, (uint8_t* to, int most), {
     return text.length;
 });
 
-EM_JS(void, call_on_unsaved, (int unsaved), {
-    if (Module["onUnsaved"]) Module["onUnsaved"](!!unsaved);
+EM_JS(void, call_on_unsaved, (int unsaved, const char* file), {
+    if (Module["onUnsaved"]) Module["onUnsaved"](!!unsaved, UTF8ToString(file));
+});
+
+EM_JS(void, call_on_in_game, (int in_game), {
+    if (Module["onInGame"]) Module["onInGame"](!!in_game);
 });
 
 EM_JS(int, ask_for_chip, (uint8_t* to, int most), {
@@ -92,8 +91,44 @@ EM_JS(void, vibrate, (double strength), {
 
 }  // namespace
 
-std::string system_language() { return first_locale(false); }
-std::string system_region() { return first_locale(true); }
+std::string system_language() {
+    const std::vector<std::string> names = system_languages();
+    return names.empty() ? std::string() : names.front().substr(0, names.front().find_first_of("-_.@"));
+}
+
+std::string system_region() {
+    SDL_Locale* const locales = SDL_GetPreferredLocales();
+    const std::string region = locales && locales->country ? locales->country : "";
+    SDL_free(locales);
+    return region;
+}
+
+std::vector<std::string> system_languages() {
+    std::vector<std::string> names;
+#if defined(__SWITCH__)
+    if (const std::string name = switch_language(); !name.empty()) names.push_back(name);
+#elif defined(__linux__) && !defined(__ANDROID__)
+    // As all programs there do it (gettext): the first of these three that is set, and before it a whole list if somebody has one. C is the language of
+    // machines, and SDL only knows two of the four.
+    std::string whole;
+    for (const char* const name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        if (whole.empty()) whole = environment(name);
+    }
+    const bool is_for_machines = whole.empty() || whole == "C" || whole == "POSIX" || whole.compare(0, 2, "C.") == 0;
+    whole = is_for_machines ? "" : environment("LANGUAGE") + ":" + whole;
+    for (size_t at = 0; at < whole.size();) {
+        const size_t end = std::min(whole.find(':', at), whole.size());
+        if (end > at) names.push_back(whole.substr(at, end - at));
+        at = end + 1;
+    }
+    add_handheld_language(names);
+#else
+    SDL_Locale* const locales = SDL_GetPreferredLocales();
+    for (const SDL_Locale* one = locales; one && one->language; one++) names.push_back(std::string(one->language) + (one->country ? std::string("-") + one->country : ""));
+    SDL_free(locales);
+#endif
+    return names;
+}
 
 bool show_box([[maybe_unused]] const std::string& title, [[maybe_unused]] const std::string& text, [[maybe_unused]] bool is_mistake) {
 #if defined(__linux__) && (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
@@ -117,15 +152,30 @@ std::string host_of_page() {
 #endif
 }
 
-void tell_unsaved([[maybe_unused]] bool unsaved) {
+void tell_unsaved([[maybe_unused]] bool unsaved, [[maybe_unused]] const std::string& file) {
 #if defined(__EMSCRIPTEN__)
-    call_on_unsaved(unsaved);
+    call_on_unsaved(unsaved, file.c_str());
+#endif
+}
+
+void tell_in_game([[maybe_unused]] bool in_game) {
+#if defined(__EMSCRIPTEN__)
+    static bool told = false;
+    if (std::exchange(told, in_game) != in_game) call_on_in_game(in_game);
 #endif
 }
 
 std::string environment(const std::string& name) {
     const char* text = SDL_getenv(name.c_str());
     return text ? text : "";
+}
+
+bool can_quit() {
+#if defined(__IPHONEOS__)
+    return false;
+#else
+    return environment("BEYOND_CAN_QUIT") != "0";
+#endif
 }
 
 void set_environment(const std::string& name, const std::string& value) { SDL_setenv(name.c_str(), value.c_str(), 1); }
@@ -192,6 +242,8 @@ bool has_windows() {
 #endif
 }
 
+#if !defined(__IPHONEOS__)  // ios.mm
+
 void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #if defined(__ANDROID__)
     const Activity activity;
@@ -209,6 +261,17 @@ void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #endif
 }
 
+void pulse([[maybe_unused]] double strength) {
+#if defined(__ANDROID__)
+    const Activity activity;
+    if (const jmethodID method = activity.find("pulse", "(D)V")) activity.java->CallVoidMethod(activity.self, method, strength);
+#elif defined(__EMSCRIPTEN__)
+    vibrate(strength);
+#endif
+}
+
+#endif
+
 std::vector<int> take_pad_keys() {
     std::vector<int> keys;
 #if defined(__ANDROID__)
@@ -221,15 +284,6 @@ std::vector<int> take_pad_keys() {
     activity.java->DeleteLocalRef(found);
 #endif
     return keys;
-}
-
-void pulse([[maybe_unused]] double strength) {
-#if defined(__ANDROID__)
-    const Activity activity;
-    if (const jmethodID method = activity.find("pulse", "(D)V")) activity.java->CallVoidMethod(activity.self, method, strength);
-#elif defined(__EMSCRIPTEN__)
-    vibrate(strength);
-#endif
 }
 
 void print_line(std::string_view text) {

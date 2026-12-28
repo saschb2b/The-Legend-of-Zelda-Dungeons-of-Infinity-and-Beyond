@@ -29,7 +29,7 @@ const char* kind_of_device() {
     return "browser";
 #elif defined(__SWITCH__)
     return "console";
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(__IPHONEOS__)
     return "phone";
 #elif defined(__linux__) && !defined(__x86_64__)
     return "handheld";
@@ -42,6 +42,8 @@ const char* kind_of_device() {
 std::string agent_with(const std::string& system, const std::string& chip) {
 #if defined(_WIN32)
     const std::string kind = "Windows NT 10.0; Win64; x64";
+#elif defined(__IPHONEOS__)
+    const std::string kind = system == "iPadOS" ? "iPad; CPU OS 14_0 like Mac OS X" : "iPhone; CPU iPhone OS 14_0 like Mac OS X";
 #elif defined(__APPLE__)
     const std::string kind = "Macintosh; Intel Mac OS X 10_15_7";
 #elif defined(__ANDROID__)

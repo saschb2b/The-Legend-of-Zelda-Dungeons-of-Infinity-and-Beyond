@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/log.h"
+#include "language/keys.h"
 #include "system/files.h"
 #include "system/real_files.h"
 
@@ -31,13 +32,14 @@ Area game_part(const Window& window, const TouchControls& touch) {
 
 }  // namespace
 
-void Opening::start(Bytes pack, const Arrival::Request& request, bool can_lose_context) {
+void Opening::start(Bytes pack, const Texts& texts, const Arrival::Request& request, bool can_lose_context) {
     pack_ = pack;
+    texts_ = &texts;
     can_lose_context_ = can_lose_context;
     request_ = request;
     goes_on_ = true;
     is_quiet_ = Arrival::is_there(request);
-    if (!is_quiet_) arrival_.emplace(request);
+    if (!is_quiet_) arrival_.emplace(texts, request);
 }
 
 void Opening::stop() {
@@ -74,8 +76,17 @@ void Opening::draw(Window& window, const Input& input, uint32_t canvas, double n
         if (is_missing_) log_line("there is no first page: %s", error.c_str());
         lit_ = now;
     }
-    if (page_.started()) draw_page(window, canvas, now);
+    if (page_.started()) say_what_goes_on(now), draw_page(window, canvas, now);
     if (light_.started()) draw_light(window, input, canvas, now);
+}
+
+// The bar has run to its end, and the game is not there yet: it is read, and the driver makes its shaders. If that takes a moment the page says so.
+void Opening::say_what_goes_on(double now) {
+    constexpr double kMoment = 1;  // seconds
+    if (is_preparing_) return;
+    if (arrival_ || failed_ || !page_.settled() || silent_ == 0) silent_ = now;
+    is_preparing_ = now - silent_ > kMoment;
+    if (is_preparing_) page_.show({texts_->say(text::start_prepares), texts_->say(text::start_prepares_help), -1});
 }
 
 void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkness, float name) {
@@ -85,7 +96,7 @@ void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkn
 
 void Opening::draw_light(const Window& window, const Input& input, uint32_t canvas, double now) {
     light_.set_canvas(canvas);
-    light_.draw(size_of(window), game_part(window, input.touch), waited(now));
+    light_.draw(size_of(window), game_part(window, input.touch), waited(now), texts_->say(text::start_wait));
 }
 
 int64_t Opening::waited(double now) const { return light_.started() ? std::llround((now - lit_) * 60) : 0; }
@@ -94,31 +105,33 @@ int64_t Opening::waited(double now) const { return light_.started() ? std::llrou
 // few of them first. Some systems give a window its real size only after a moment, too.
 bool Opening::ready() const {
     constexpr int kSame = 3;
-    return !arrival_ && !failed_ && (is_missing_ || (page_.settled() && pictures_ >= kSame));
+    return !arrival_ && !failed_ && (is_missing_ || ((page_.settled() || is_preparing_) && pictures_ >= kSame));
 }
 
 void Opening::failed(const std::string& reason) {
-    is_quiet_ = false;
+    is_quiet_ = is_preparing_ = false;
     if (Arrival::is_there(request_) && !Arrival::is_right(request_)) {
         log_line("%s is damaged and has to be loaded again", Files::kPackage);
         remove_file(request_.folder + "/" + Files::kPackage);
-        arrival_.emplace(request_);
+        arrival_.emplace(*texts_, request_);
         return;
     }
     failed_ = true;
-    page_.show({"The game cannot begin.", reason + ". Any button ends the program.", -1, true});
+    const int ends = request_.fingers ? text::start_tap_ends : text::start_button_ends;
+    page_.show({texts_->say(text::start_cannot_begin), reason + ".", -1, true, texts_->say(ends)});
 }
 
-void Opening::refuse(const char* what, const char* help) {
-    log_line("%s", what);
+void Opening::refuse(int what, int help) {
+    log_line("%s", Texts::english(what).text.c_str());
     arrival_.reset();
     is_quiet_ = false;
     failed_ = true;
-    page_.show({what, help, -1, true});
+    page_.show({texts_->say(what), texts_->say(help), -1, true});
 }
 
 void Opening::cover(Window& window, const Input& input, uint32_t canvas, double now, int64_t step) {
     if (light_.started()) return step < kStands ? draw_light(window, input, canvas, now) : light_.stop();
+    if (step == 0) say_what_goes_on(now);  // before the first one
     const float dark = static_cast<float>(step - kStands) / kDarkens, clear = static_cast<float>(step - kStands - kDarkens) / kClears;
     if (clear < 1) draw_page(window, canvas, now, std::clamp(dark, 0.0f, 1.0f), 1 - std::max(0.0f, clear));
     else page_.stop();

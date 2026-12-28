@@ -1,4 +1,4 @@
-// A second OpenGL context for a thread that gets something ready while the window goes on in its own. It shares nothing with that one, because shared
+// A second OpenGL context for a thread that gets something ready while the window goes on in its own. Normally it shares nothing with that one, because shared
 // textures and programs are where the drivers of phones fail. What such a thread hands over are plain bytes.
 //
 // Only where the window has its context from EGL and an OpenGL ES, as on every phone with Android. Everywhere else open() says no.
@@ -15,6 +15,8 @@ namespace beyond {
 class SideContext {
 public:
     bool open();
+    // Only on desktop Mesa. The title hands over linked programs, and no context uses them before the other is through.
+    bool open_for_programs();
     bool enter();
     void leave();
 
@@ -35,6 +37,7 @@ private:
     };
 
     Egl egl_;
+    void* shared_ = nullptr;
     void* display_ = nullptr;
     void* surface_ = nullptr;
     void* context_ = nullptr;

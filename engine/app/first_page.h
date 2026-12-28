@@ -41,7 +41,8 @@ public:
     // The framebuffer that stands for the window from now on. It has to be bound.
     void set_canvas(uint32_t framebuffer) { graphics_.set_window_framebuffer(framebuffer); }
     // Into the framebuffer that is bound. `safe` is the part of the window that no notch covers, `now` seconds of any clock. `darkness` from 0 to 1 is how
-    // dark the place is behind the name. With 1 there is only the name over whatever was there before, and `name` says how much of that is left.
+    // dark the place is behind the name, and the text goes with it. With 1 there is only the name over whatever was there before, and `name` says how much of
+    // that is left.
     void draw(Size window, const Area& safe, double now, float darkness = 0, float name = 1);
 
 private:
@@ -61,7 +62,7 @@ private:
     void draw_drops(double now, Size window);
     void draw_shade(float top, float bottom, float upper, float lower);
     void draw_glass(const Area& box, const struct Glass& glass, float opacity);
-    void draw_text();
+    void draw_text(float part);
     void draw_spark(double now);
 
     bool started_ = false, has_text_ = false;  // the second: whether letters and shaders are there
