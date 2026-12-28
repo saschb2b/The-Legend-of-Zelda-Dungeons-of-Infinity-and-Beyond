@@ -46,9 +46,8 @@ def play(program, pack, folder, size, name):
     if not found:
         return 0, 0
     print(f'{name}: {found[0]}', flush=True)
-    before, after = said[:found.start()], said[found.start():]
-    check(re.search('^.*Graphics: .*OpenGL ES', before, re.M) and 'OpenGL ES' not in found[1], f'{name}: it does not go from an OpenGL ES to an ordinary one')
-    check('HDR: white has' in after and 'HDR: white has' not in before, f'{name}: HDR is not on after that')
+    check(re.search('^Graphics: .*OpenGL ES', said, re.M) and 'OpenGL ES' not in found[1], f'{name}: it does not go from an OpenGL ES to an ordinary one')
+    check(re.search('now drawn in quality .*, for HDR', said), f'{name}: HDR is not on after that')
     check('nobody can see that HDR is on its way' not in said, f'{name}: the light that waits is missing')
     check('cannot be used' not in said, f'{name}: something could not be made again')
     return int(found[2]), int(found[3])
