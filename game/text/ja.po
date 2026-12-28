@@ -116,7 +116,7 @@ msgid ""
 "Checkmate!\n"
 "Good game!"
 msgstr ""
-"チェックメイト！\n"
+"チェックメイト\n"
 "いい勝負だ！"
 
 #. Link has won
@@ -332,7 +332,13 @@ msgstr "家に息子が13人いるんだよ。みんな元気でいるかねえ�
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.mother.2"
 msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
-msgstr "マーキー、リッキー、ダニー、テリー、マイキー、デイビー、ティミー、トミー、ジョーイ、ロビー、ジョニー、ブライアン、それからウィル。"
+msgstr ""
+"マーキー、リッキー、ダニー、\n"
+"テリー、マイキー、デイビー、\n"
+"ティミー、トミー、\n"
+"\n"
+"ジョーイ、ロビー、ジョニー、\n"
+"ブライアン、それからウィル。"
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
 msgctxt "dungeon.prisoner.bottle.1"
@@ -420,7 +426,10 @@ msgstr ""
 #. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
 msgctxt "dungeon.prisoner.justin.1"
 msgid "Hi, I'm Justin, the game's creator. Nintendo put me in jail because they don't like people making games using their assets."
-msgstr "やあ、このゲームを作ったジャスティンだよ。任天堂の絵なんかを使ってゲームを作ったら、任天堂にろうやに入れられちゃった。"
+msgstr ""
+"やあ、このゲームを作ったジャスティンだよ。\n"
+"\n"
+"任天堂の絵なんかを使ってゲームを作ったら、任天堂にろうやに入れられちゃった。"
 
 #. Justin Bohemier, who made the original game. The third sentence is what the old man says in the first cave of the first Zelda
 msgctxt "dungeon.prisoner.justin.2"
@@ -590,7 +599,9 @@ msgid ""
 msgstr ""
 "マーヴ、おまえまたやったな？　水を出しっぱなしにしたろ。あれほどやめろって言ったのに！\n"
 "\n"
-"(マーヴ) ハリー、あれがおれたちの名刺だろ？　一流の泥棒は印を残すもんだ。おれたちゃ水びたし強盗団だぜ！\n"
+"(マーヴ) ハリー、あれがおれたちの名刺だろ？\n"
+"\n"
+"一流の泥棒は印を残すもんだ。おれたちゃ水びたし強盗団だぜ！\n"
 "\n"
 "(ハリー) おまえ、病気だぞ。マーヴ。"
 
@@ -625,7 +636,10 @@ msgstr ""
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.gives"
 msgid "Thank you! Here is the *letter*. You will find the rebel village through the catacombs and below the sewers. Stay safe and farewell!"
-msgstr "ありがとう！　これがその*手紙*だよ。地下墓地を抜けて、下水道の下まで行けば反乱軍の村だ。気をつけてな。さらばじゃ！"
+msgstr ""
+"ありがとう！　これがその*手紙*だよ。\n"
+"\n"
+"地下墓地を抜けて、下水道の下まで行けば反乱軍の村だ。気をつけてな。さらばじゃ！"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.waits"
@@ -779,12 +793,15 @@ msgid ""
 "spare me 3/4 of your health?\n"
 "I'll give you all of my rupees\n"
 "in exchange."
-msgstr "やあ、どうも力が出なくてさ。体力の4分の3を分けてくれないか？　代わりに、持ってるルピーを全部やるよ。"
+msgstr ""
+"やあ、どうも力が出なくてさ。体力の4分の3を分けてくれないか？\n"
+"\n"
+"代わりに、持ってるルピーを全部やるよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.hearts.short"
 msgid "Hi, I'm looking to buy health from someone. Looks like you don't have enough to spare. Come back when you have more."
-msgstr "だれかに体力を売ってほしいんだ。あんたも余裕がなさそうだね。もっと体力がついたらまた来てよ。"
+msgstr "体力を買いたいんだが、あんたも余裕がなさそうだね。もっと増えたらまた来てよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.magic"
@@ -793,12 +810,15 @@ msgid ""
 "spare me all of your magic?\n"
 "I'll give you all of my rupees\n"
 "in exchange."
-msgstr "やあ、どうも力が出なくてさ。魔力を全部くれないか？　代わりに、持ってるルピーを全部やるよ。"
+msgstr ""
+"やあ、どうも力が出なくてさ。魔力を全部くれないか？\n"
+"\n"
+"代わりに、持ってるルピーを全部やるよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.magic.short"
 msgid "Hi, I'm looking to buy magic from someone. Looks like you don't have enough to spare. Come back when you have more."
-msgstr "だれかに魔力を売ってほしいんだ。あんたも余裕がなさそうだね。もっと魔力がたまったらまた来てよ。"
+msgstr "魔力を買いたいんだが、あんたも余裕がなさそうだね。もっと増えたらまた来てよ。"
 
 #. A strange man who buys Link's hearts or his magic
 msgctxt "dungeon.stranger.thanks"
@@ -940,7 +960,12 @@ msgstr "ピザならマシュマロとアンチョビ！　それかチョコフ
 #. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
 msgctxt "dungeon.turtles.don"
 msgid "This is my new mutagen phase-disruptor. It aligns our cells to fix any cross-over phase issues when travelling to Dimension-X. It still has a few kinks, but it's looking promising."
-msgstr "これ、ぼくの新作、ミュータジェン位相かく乱器。次元Xに移動するとき、位相のずれで不具合が起きないように細胞をそろえるんだ。まだちょっとクセがあるけど、いけそうだよ。"
+msgstr ""
+"これ、ぼくの新作、ミュータジェン位相かく乱器。\n"
+"\n"
+"次元Xに移動するとき、位相のずれで不具合が起きないように細胞をそろえるんだ。\n"
+"\n"
+"まだちょっとクセがあるけど、いけそうだよ。"
 
 #. Two of the Teenage Mutant Ninja Turtles, in the sewers: Michelangelo (Mic), Donatello (Don), and one who plays a game
 msgctxt "dungeon.turtles.game"
@@ -1580,12 +1605,12 @@ msgstr "復活のペンダント"
 
 msgctxt "items.pendant.direction"
 msgid "Pendant of Direction"
-msgstr "道しるべのペンダント"
+msgstr "導きのペンダント"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.pendant.direction.got"
 msgid "a Pendant of Direction"
-msgstr "道しるべのペンダント"
+msgstr "導きのペンダント"
 
 msgctxt "items.pendant.secrets"
 msgid "Pendant of Secrets"
@@ -1884,12 +1909,12 @@ msgstr "宝箱"
 
 msgctxt "items.book"
 msgid "The All-Donut Diet Book"
-msgstr "ドーナツだけでやせる本"
+msgstr "三食ドーナツ減量法"
 
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.book.got"
 msgid "The All-Donut *Diet Book*"
-msgstr "ドーナツだけで*やせる本*"
+msgstr "三食ドーナツ*減量法*"
 
 msgctxt "items.mirror"
 msgid "Mirror"
@@ -2339,27 +2364,27 @@ msgstr[0] "レモンタルト"
 msgctxt "items.food.cake_slice_pink"
 msgid "Strawberry Cake Slice"
 msgid_plural "Strawberry Cake Slices"
-msgstr[0] "いちごケーキひと切れ"
+msgstr[0] "いちごケーキ1切れ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_slice_pink.got"
 msgid "a Strawberry Cake Slice"
 msgid_plural "some Strawberry Cake Slices"
-msgstr[0] "いちごケーキひと切れ"
+msgstr[0] "いちごケーキ1切れ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.cake_slice_brown"
 msgid "Chocolate Cake Slice"
 msgid_plural "Chocolate Cake Slices"
-msgstr[0] "チョコケーキひと切れ"
+msgstr[0] "チョコケーキ1切れ"
 
 #. Something to eat. Each one gives back some hearts
 #. The same thing as it stands in "You got {item}!" (items.got), with an article or whatever your language needs there
 msgctxt "items.food.cake_slice_brown.got"
 msgid "a Chocolate Cake Slice"
 msgid_plural "some Chocolate Cake Slices"
-msgstr[0] "チョコケーキひと切れ"
+msgstr[0] "チョコケーキ1切れ"
 
 #. Something to eat. Each one gives back some hearts
 msgctxt "items.food.bacon_eggs"
@@ -3771,7 +3796,7 @@ msgstr "セーブできませんでした"
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
-msgstr "倒れるとこのセーブは消えます。"
+msgstr "倒れるとセーブが消えます。"
 
 #. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
 msgctxt "menus.saved.waits"
@@ -4043,17 +4068,17 @@ msgstr "暗め"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.3"
 msgid "All dark"
-msgstr "すべて暗い"
+msgstr "全室暗い"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.4"
 msgid "No lights"
-msgstr "明かりなし"
+msgstr "灯りなし"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.darkness.help"
 msgid "More dark rooms. Higher settings force darkness and limit lights."
-msgstr "暗い部屋が増えます。さらに上げると暗くなり、明かりも制限されます。"
+msgstr "暗い部屋が増えます。さらに上げると暗くなり、灯りも減ります。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.start_slots"
@@ -4183,7 +4208,7 @@ msgstr "6倍"
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.curses.help"
 msgid "Multiplies the chance of curses. Standard: normal."
-msgstr "のろわれる確率が何倍になるかを選びます。標準は「ふつう」です。"
+msgstr "のろわれやすさを変えます。標準は「ふつう」です。"
 
 #. What makes a new adventure harder: a name, below the list what it does, and its steps from the usual one to the hardest.
 msgctxt "menus.challenges.no_map"
@@ -4278,7 +4303,7 @@ msgstr "送信先"
 #. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
 msgctxt "menus.statistics.where_to.text"
 msgid "Our own server. It guesses country and city, and forgets your IP address. You can change this in Options at any time."
-msgstr "私たちのサーバーです。国と市を推定し、IPアドレスは破棄します。設定はいつでもオプションで変更できます。"
+msgstr "私たちのサーバーで国と市を推定し、IPアドレスを破棄。設定はいつでもオプションで変更できます。"
 
 #. The question that comes once, before the main menu, and again from the options. Whoever translates it: it has to say exactly what is sent, no more and no less (docs/STATISTICS.md).
 msgctxt "menus.statistics.sent"
@@ -4849,7 +4874,7 @@ msgstr "フレーム数上限"
 #. What stands there if nobody knows how many pictures a second the display shows. Otherwise it is that number
 msgctxt "options.frame_limit.display"
 msgid "Display"
-msgstr "画面に従う"
+msgstr "画面同期"
 
 msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
@@ -5107,7 +5132,7 @@ msgstr "音の設定を初期値に戻しますか？"
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.assist"
 msgid "Restore default assist settings?"
-msgstr "アクセシビリティを初期設定に戻しますか？"
+msgstr "アクセシビリティを初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5631,7 +5656,7 @@ msgstr "終了"
 #. The answers below a question. In the box of the flat view all of one question stand side by side in one line
 msgctxt "play.answers.new_game"
 msgid "New Game"
-msgstr "新しく始める"
+msgstr "やり直す"
 
 #. The board at the counter of a shop that has nothing more, in very small letters. Capitals, and the shortest word that says it. In English it is a picture of the original
 msgctxt "play.shop.sold_out"
@@ -7016,7 +7041,7 @@ msgstr "接続が切れました。"
 #. Windows needs this package to start Epic Online Services
 msgctxt "together.error.runtime"
 msgid "Install the Microsoft Visual C++ Redistributable."
-msgstr "Microsoft Visual C++ 再頒布可能パッケージを入れてください。"
+msgstr "Microsoft Visual C++ 再頒布可能パッケージが必要です。"
 
 #. One of the four pictures in a code, one short word below it
 msgctxt "together.things.1"
@@ -7084,7 +7109,9 @@ msgid "Cough, cough...I don't feel very good. I only wish I knew how my friend P
 msgstr ""
 "ゴホッ、ゴホッ…どうも具合が悪くてねえ。せめてペゾがどうしてるか、わかればねえ…\n"
 "\n"
-"大事な友だちでね。もう8年も会ってないんだよ。反乱のときにつかまってね。きっと、ろうやに入れられたんだろうねえ。"
+"大事な友だちでね。もう8年も会ってないんだよ。\n"
+"\n"
+"反乱のときにつかまってね。きっと、ろうやに入れられたんだろうねえ。"
 
 #. Doris, old and ill. Link brings her a letter from Pezo, who sits in a dungeon. This is the saddest moment of the game
 msgctxt "village.old_lady.letter"
@@ -7185,9 +7212,13 @@ msgstr "なんとも変わった木だ！"
 msgctxt "village.traveller.wakes"
 msgid "What happened? All I remember is being chased by a wizard. He cornered me, zapped me with his wand, and then I blacked out. And what's this? Looks like I have some sort of *medallion*. I don't remember what it's for, but I'll trade it to you for that bag of magic."
 msgstr ""
-"どうなったんだ？　魔法使いに追われてたのは覚えてるんだ。追いつめられて、つえでビリッとやられて…そこから先はさっぱりだ。\n"
+"どうなったんだ？　魔法使いに追われてたのは覚えてるんだ。\n"
 "\n"
-"おや、なんだこれ？　何かの*メダル*みたいだな。何に使うんだっけなあ。あんたのその魔法の袋となら、取りかえてもいいよ。"
+"追いつめられて、つえでビリッとやられて…そこから先はさっぱりだ。\n"
+"\n"
+"おや、なんだこれ？　何かの*メダル*みたいだな。何に使うんだっけなあ。\n"
+"\n"
+"あんたのその魔法の袋となら、取りかえてもいいよ。"
 
 #. The tree was a man, whom magic powder has turned back
 msgctxt "village.traveller.asks"
@@ -7549,7 +7580,10 @@ msgstr "酒は思ったより大きなビンで買っとくもんだ。備えあ
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.3"
 msgid "Alcohol does not make you fat,| it makes you lean...against tables, walls, floors, and ugly people."
-msgstr "酒で太るなんてウソだね。|飲めば飲むほど身が軽くなる。机に半分、壁に半分、しまいにゃ床に全部あずけるからな。"
+msgstr ""
+"酒で太るなんてウソだね。|飲めば飲むほど身が軽くなる。\n"
+"\n"
+"机に半分、壁に半分、しまいにゃ床に全部あずけるからな。"
 
 #. He sits in the pub and says one of these after the other, each a joke about drinking
 msgctxt "village.drinker.4"
@@ -7689,7 +7723,7 @@ msgstr "言ったでしょ、リンク。今はブラッドとつきあってる
 #. A guest in the pub, who warns of the lair of Lanmola
 msgctxt "village.guest.lair"
 msgid "Beware of *Lanmola's Lair* below the village,| many who travelled there never returned."
-msgstr "村の下の*ラネモーラの巣*には気をつけな。|あそこへ行ったきり、帰ってこなかったやつが大勢いる。"
+msgstr "村の下の*ラネモーラの巣*には気をつけな。|大勢が行ったきり帰ってこない。"
 
 #. A guest in the pub, who warns of the lair of Lanmola
 msgctxt "village.guest.snakes"
@@ -7734,7 +7768,10 @@ msgstr "図書館へようこそ。|ご利用の決まりは看板にござい�
 #. He misses a book, and gives a mirror for it
 msgctxt "village.librarian.gives"
 msgid "Oh! Where did you find this book? It was missing for some time. Thanks for returning it, here's an item from our lost & found."
-msgstr "まあ！　この本、どこにありました？　ずっと行方不明だったんです。お返しいただいたお礼に、落とし物の中からこちらをどうぞ。"
+msgstr ""
+"まあ！　この本、どこにありました？　ずっと行方不明だったんです。\n"
+"\n"
+"お返しいただいたお礼に、落とし物の中からこちらをどうぞ。"
 
 #. He misses a book, and gives a mirror for it
 msgctxt "village.librarian.thanks"
@@ -7774,7 +7811,6 @@ msgstr ""
 "ルビー（赤）\n"
 "サファイア（青）\n"
 "オパール（黒）\n"
-"\n"
 "ゾーラの泉を見つければ、*宝石*を道具と交換できる。"
 
 #. A book that lies open
@@ -7794,14 +7830,19 @@ msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? 
 msgstr ""
 "おお、リンク。また会えてうれしいぞ。なに？　アグニムを倒しに行くとな？　そいつは頼もしい！\n"
 "\n"
-"まったく困ったやつじゃ。おまえなら何とかしてくれると思うが、前に会ったときより力をつけておる。装備はしっかり整えておくんじゃぞ。\n"
+"まったく困ったやつじゃ。おまえなら何とかしてくれると思うが、\n"
+"\n"
+"前に会ったときより力をつけておる。装備はしっかり整えておくんじゃぞ。\n"
 "\n"
 "どれ、旅の足しにこれをやろう。めずらしい*願いの石*じゃ。"
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.pond"
 msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "願いの泉を見つけたら、石を投げ入れてみなさい。願いがひとつかなうぞ。地の底のドワーフの鉱山町にひとつある。達者でな、リンク。"
+msgstr ""
+"願いの泉を見つけたら、石を投げ入れてみなさい。願いがひとつかなうぞ。\n"
+"\n"
+"地の底のドワーフの鉱山町にひとつある。達者でな、リンク。"
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.luck"
