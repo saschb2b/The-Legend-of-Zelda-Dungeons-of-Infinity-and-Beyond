@@ -86,6 +86,8 @@ class SiteTest(unittest.TestCase):
         self.assertTrue({'en', 'de', 'es', 'fr', 'ja', 'pt-BR'} <= words.keys())
         paths = {code: '' if code == 'en' else code + '/' for code in words}
         english = (self.site / 'index.html').read_text()
+        in_game = build.languages()
+        self.assertLess(english.index('location.replace('), english.index('rel="preload"'))
         for code, path in paths.items():
             with self.subTest(code=code):
                 page = (self.site / path / 'index.html').read_text()
@@ -98,7 +100,7 @@ class SiteTest(unittest.TestCase):
                 self.assertIn(f'<link rel="canonical" href="{build.HOME}{path}">', page)
                 self.assertIn(f'<meta property="og:url" content="{build.HOME}{path}">', page)
                 self.assertIn(f'content="{words[code]["locale"]}"', page)
-                self.assertEqual('class="notice"' in page, code not in build.languages())
+                self.assertEqual('class="notice"' in page, code not in in_game)
                 self.assertEqual('location.replace(' in page, code == 'en')
                 for target, landing in {**paths, 'x-default': ''}.items():
                     self.assertIn(f'<link rel="alternate" hreflang="{target}" href="{build.HOME}{landing}">', page)
@@ -109,6 +111,15 @@ class SiteTest(unittest.TestCase):
                 for field in ('id', 'src', 'srcset', 'data-src', 'value'):
                     pattern = fr' {field}="([^"]*)"'
                     self.assertEqual(re.findall(pattern, english), re.findall(pattern, page.replace('../', '')), field)
+
+    def test_missing_word_names_the_page_and_key(self):
+        english = (site.ROOT / 'game/text/site.en.json').read_text()
+        other = json.loads(english)
+        del other['controls.ios_open']
+        self.write(self.folder / 'game/text', {'site.en.json': english, 'site.fr.json': json.dumps(other)})
+        self.write(self.folder / 'web', {'index.html': '', 'language.js': ''})
+        with mock.patch.object(site, 'ROOT', self.folder), self.assertRaisesRegex(ValueError, 'site.fr.json.*controls.ios_open'):
+            site.homes(self.site, '3.0.0')
 
     def test_language_note_follows_the_game(self):
         for enabled in (False, True):

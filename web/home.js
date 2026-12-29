@@ -1,29 +1,9 @@
 'use strict';
 
 const $ = (selector, from = document) => from.querySelector(selector);
-const words = JSON.parse($('#words').textContent);
 const assets = new URL('.', document.currentScript.src);
 const asset = path => new URL(path, assets).href;
 const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
-const languages = $('.languages');
-document.addEventListener('keydown', event => {
-  if (languages.open && event.key === 'Escape') {
-    languages.open = false;
-    $('summary', languages).focus();
-  }
-});
-document.addEventListener('click', event => {
-  if (!languages.contains(event.target)) languages.open = false;
-  const link = event.target.closest('a[hreflang]');
-  if (!link) return;
-  try {
-    localStorage.setItem('beyond.pageLanguage', link.hreflang);
-  } catch {
-    // Even when the browser refuses storage, the visitor can still ask for English.
-    if (link.hreflang === 'en') link.search = '?english';
-  }
-});
-
 // Films only move for visitors who want movement and have the data for it. The pictures below them say the same.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
 
@@ -81,6 +61,26 @@ if (!calm) {
   panel.hidden = false;
   load();
 }
+
+const words = JSON.parse($('#words').textContent);
+const languages = $('.languages');
+document.addEventListener('keydown', event => {
+  if (languages.open && event.key === 'Escape') {
+    languages.open = false;
+    $('summary', languages).focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!languages.contains(event.target)) languages.open = false;
+  const link = event.target.closest('a[hreflang]');
+  if (!link) return;
+  try {
+    localStorage.setItem('beyond.pageLanguage', link.hreflang);
+  } catch {
+    // Even when the browser refuses storage, the visitor can still ask for English.
+    if (link.hreflang === 'en') link.search = '?english';
+  }
+});
 
 // Two views of the same steps. One film holds both: HD-2D on its left, the flat picture on its right, with twice its pixels.
 {
