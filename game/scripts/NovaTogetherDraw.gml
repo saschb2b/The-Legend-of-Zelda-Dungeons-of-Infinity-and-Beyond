@@ -183,10 +183,11 @@ function NovaTogether_DrawCode() {
             NovaTogether_DrawWait(words, 156);
         }
     }
-    var offer = NovaTogether_CanOffer();
-    if (offer || (!shared && beyond_net_home() && !beyond_net_internet()))
+    var offer = NovaTogether_CanOffer(), retry = NovaTogether_Retry();
+    if (retry) NovaTogether_Note(Say("together.error.no_connection") + " " + Say("together.local"), 208);
+    else if (offer || (!shared && beyond_net_home() && !beyond_net_internet()))
         NovaTogether_Note(wheels || guest ? Say("together.home") : Say("together.local"), 208);
-    if (offer) NovaMenu_Hints([NovaHint_Item(Say("together.hint.online")), NovaHint_Select(Say("together.hint.play"))]);
+    if (offer) NovaMenu_Hints([NovaHint_Item(retry ? Say("together.hint.retry") : Say("together.hint.online")), NovaHint_Select(Say("together.hint.play"))]);
     else if (guest) NovaMenu_Hints([]);
     else NovaMenu_Hints([NovaHint_Select(wheels ? Say("together.hint.join") : Say("together.hint.play"))]);
 }

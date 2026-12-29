@@ -1000,7 +1000,7 @@ function MessageButtons() {
 }
 function TogetherState(page) {
     return "together " + page.page + " " + beyond_net_state() + " answer " + string(page.answer) + " wheel " + string(page.wheel)
-        + " code " + string_join_ext("-", page.code) + " " + page.why;
+        + " code " + string_join_ext("-", page.code) + " " + page.why + " service " + (beyond_net_internet() ? "online" : "offline");
 }
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";

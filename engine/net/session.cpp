@@ -18,8 +18,9 @@ class Pretend final : public Meeting {
 public:
     explicit Pretend(bool four) : last_(four ? 3 : 1) {}
     bool at_home() const override { return !home_.empty(); }
-    bool online() const override { return home_ != "local" && home_ != "denied"; }
+    bool online() const override { return home_ != "local" && home_ != "denied" && why_ != Why::kNoConnection; }
     void allow_internet(bool yes) override {
+        if (yes && state_ == State::kOpen && home_ == "retry") why_ = why_ == Why::kNoConnection ? Why::kNothing : Why::kNoConnection;
         if (yes && state_ == State::kFailed && why_ == Why::kNoGame) begin(State::kLooking, 30);
     }
 

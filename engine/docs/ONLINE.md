@@ -16,7 +16,7 @@ Before a knock reaches the host’s screen, both games compare the wire version 
 
 ## Over the internet
 
-Where Epic is available, a guest looks at home for 2.5 seconds before trying the internet or asking permission. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
+Where Epic is available, a guest looks at home for 2.5 seconds before trying the internet or asking permission. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. If that fails, **Try again** keeps the four pictures and everyone already playing at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
 
 ## Build
 

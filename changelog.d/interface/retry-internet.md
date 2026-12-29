@@ -1,0 +1,1 @@
+- **You can try an internet invitation again.** If the connection fails, the four pictures still work at home. Choose **Try again** to invite friends online while everyone at home keeps playing.
