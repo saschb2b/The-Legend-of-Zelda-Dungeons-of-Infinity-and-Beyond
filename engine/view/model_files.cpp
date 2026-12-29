@@ -19,7 +19,7 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -165,7 +165,7 @@ bool light_part(const std::string& name) {
 
 // Sorting hints for the two camera directions, in the same units as the
 // modeller. Use the actual height of the cut and depth of the relief.
-void finish(Part& part, bool village) {
+void finish(Part& part, bool village, bool drawing) {
     const auto name = part.name.substr(0, part.name.find('.'));
     const bool lid = name == "lid", lock = name == "lock", inside = name == "lining";
     Vector low{512,512,512}, high{-512,-512,-512};
@@ -202,7 +202,9 @@ void finish(Part& part, bool village) {
             const Vector at = v.place();
             const auto up = std::clamp((at.z - low.z) / std::max(.1, extent.z), 0.0, 1.0);
             const auto exposure = .65 + .22 * up + .13 * std::max(0.0, v.normal().z);
-            if (village) {
+            if (drawing) {
+                v.wear = static_cast<float>(exposure);
+            } else if (village) {
                 v.wear = v.worn = static_cast<float>(.3 + .7 * exposure);
                 v.u = v.along = vertical ? v.z : side && dy > dx ? v.y : v.x;
                 v.v = v.across = vertical ? (dy > dx ? v.y : v.x) : side ? v.z : v.y;
@@ -221,6 +223,7 @@ struct Reader {
     bool village = false;
     std::string& reason;
     const std::vector<Paint>& paints;
+    bool drawing = false;  // keep glTF UVs on the original sprite
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
         const Value material = entry(doc, "materials", whole(p, "material"));
@@ -229,9 +232,11 @@ struct Reader {
         if (match == paints.end() || village != (match->swatch >= 0))
             return reason = "Choose a palette material for " + part.name + ".", false;
         const Value attrs = field(p, "attributes");
-        Column pos, normals, indices;
+        Column pos, normals, indices, uv;
+        const bool mapped = drawing && has(attrs, "TEXCOORD_0");
         const bool indexed = has(p, "indices"), smooth = has(attrs, "NORMAL");
         if (whole(p, "mode", 4) != 4 || !pos.open(doc, bin, whole(attrs, "POSITION"), 3) ||
+            (mapped && (!uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) || uv.count != pos.count)) ||
             (indexed && !indices.open(doc, bin, whole(p, "indices"), 1, true)) ||
             (smooth && (!normals.open(doc, bin, whole(attrs, "NORMAL"), 3) || normals.count != pos.count))) return false;
         const size_t size = indexed ? indices.count : pos.count;
@@ -255,6 +260,12 @@ struct Reader {
                 }
                 face.points[j] = {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z),
                                   static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z), 0,0,0,0,0,0};
+                if (drawing) {
+                    const float u = mapped ? uv.at(2*k) : .5f, row = mapped ? uv.at(2*k+1) : .5f;
+                    if (!(std::abs(u) <= 4096 && std::abs(row) <= 4096)) return false;
+                    face.points[j].u = u;
+                    face.points[j].v = row;
+                }
             }
             auto& v = face.points;
             const Vector n = cross(v[1].place() - v[0].place(), v[2].place() - v[0].place());
@@ -290,7 +301,9 @@ struct Reader {
             const bool light = light_part(title);
             const auto base = light ? title.substr(0, title.size()-6) : title;
             bool named = base == "body";
-            if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
+            if (drawing) named |= base == "flame" || base == "foot" || base == "base" || base == "rim" || base == "well" || base == "cup" ||
+                                  base == "back left" || base == "back right" || base == "front left" || base == "front right";
+            else if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
             if (village) for (const auto* n : kSigns) named |= base == n;
             if (named) {
                 if (model.part(title, true)) return false;
@@ -322,7 +335,7 @@ struct Reader {
             for (const auto& p : primitives.array()->values) if (!triangles(p,part,transforms[k])) return false;
         }
         for (auto& part : model.parts) {
-            finish(part, village);
+            finish(part, village, drawing);
             std::stable_sort(part.faces.begin(),part.faces.end(),[](const Face& a,const Face& b){return a.surface[0]<b.surface[0];});
         }
         return true;
@@ -339,7 +352,7 @@ struct Reader {
             !pos.open(doc, bin, whole(attrs, "POSITION"), 3) || !normal.open(doc, bin, whole(attrs, "NORMAL"), 3) ||
             !uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) ||
             !info.open(doc, bin, whole(field(p, "extras"), "surface"), 1) ||
-            (village && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
+            ((village || drawing) && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
             pos.count > 65536 || pos.count != normal.count || uv.count != pos.count || index.count % 6 || info.count != index.count / 6 * 8 ||
             index.count / 6 > left) return reason = "Use Save to the game. The faces or their surface data are incomplete or too large.", false;
         left -= index.count / 6;
@@ -362,6 +375,9 @@ struct Reader {
                               uv.at(at * 2), uv.at(at * 2 + 1), finish.at(at * 4), finish.at(at * 4 + 1), finish.at(at * 4 + 2), finish.at(at * 4 + 3)};
                 if (!(length(v.place()) <= 256 && std::abs(length(v.normal()) - 1) < 0.001 && std::abs(v.u) <= 4096 && std::abs(v.v) <= 4096 &&
                       std::abs(v.wear) <= 4 && std::abs(v.worn) <= 4 && std::abs(v.along) <= 4096 && std::abs(v.across) <= 4096)) return false;
+                // The original artist's points have a sub-pixel remainder in
+                // the last three finish channels. Never let it move a surface.
+                if (drawing && (std::abs(v.worn) > .0001 || std::abs(v.along) > .0001 || std::abs(v.across) > .0001)) return false;
                 face.points[i] = v;
             }
             part.faces.push_back(face);
@@ -520,7 +536,8 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    if (!read_model(bytes, name >= kPegged, files().paints, next, reason)) return false;
+    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, name == kTorch};
+    if (!reader.read(bytes, next)) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
             const Part* p = next.part(piece, fine);
@@ -531,6 +548,16 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
         if (name == kSign) {
             for (const char* piece : kSigns) if (!need(piece)) return false;
         } else if (!need("body")) return false;
+        if (name == kTorch) {
+            for (const auto* mark : {"flame", "foot"}) {
+                const auto* part = next.part(mark, fine);
+                if (!part || !part->faces.empty()) {
+                    reason = std::string("Keep the empty named ") + mark + " in the torch.";
+                    return false;
+                }
+            }
+            continue;
+        }
         if (name >= kPegged) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);

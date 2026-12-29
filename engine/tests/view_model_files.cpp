@@ -8,6 +8,7 @@
 #include "view/all_around.h"
 #include "view/models.h"
 #include "view/chest.h"
+#include "view/thing_shapes.h"
 
 using namespace beyond;
 
@@ -28,6 +29,21 @@ int main() {
                 check(!made.empty() && made.size() % 4 == 0, "a complete piece of furniture or carving");
             }
         }
+    }
+    {
+        const auto& torch = get(kTorch);
+        for (const bool fine : {false, true}) {
+            const auto* cup = torch.part("cup", fine);
+            check(cup && !cup->faces.empty() && cup->faces[0].points[0].v > 0 && cup->faces[0].points[0].v < 1, "the cup shows the torch drawing");
+        }
+        const auto mark = torch_flame();
+        check(mark.x == 0 && mark.y == -6 && mark.z == 8, "the fire stands in its bowl");
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kTorch));
+        const std::string name = "flame";
+        const auto at = std::search(broken.begin(), broken.end(), name.begin(), name.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
     }
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));
     if (chest.empty()) return 1;
