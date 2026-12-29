@@ -1,0 +1,45 @@
+{
+  "id": 28769,
+  "type": "House",
+  "x": 1024,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 12,
+    "House_MapGridX": 4,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":28778, "gid":85, "type":"Treasures", "x":48, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":28779, "gid":85, "type":"Treasures", "x":48, "y":40, "width":120, "height":32, "name":"Store"},
+    {"id":28788, "gid":85, "type":"Treasures", "x":48, "y":96, "width":64, "height":32, "name":"Store"},
+    {"id":28804, "gid":177, "x":160, "y":136, "width":16, "height":64},
+    {"id":28805, "gid":172, "x":160, "y":200, "width":16, "height":16},
+    {"id":28806, "gid":180, "x":160, "y":120, "width":16, "height":16},
+    {"id":28808, "gid":175, "x":208, "y":120, "width":8, "height":24},
+    {"id":28862, "gid":192, "type":"Flip", "x":160, "y":168, "width":16, "height":16},
+    {"id":29489, "gid":209, "type":"Sitting", "x":192, "y":168, "width":16, "height":23, "name":"Villager_ShopKeeper_Treasures", "properties":{"Dialogue":"Arh matey, welcome to Pete's Treasure Trove!", "NoWall":""}},
+    {"id":40474, "gid":296, "x":160, "y":136, "width":16, "height":16},
+    {"id":40475, "gid":296, "x":168, "y":120, "width":16, "height":16},
+    {"id":40480, "gid":173, "x":176, "y":120, "width":32, "height":24},
+    {"id":40483, "gid":189, "type":"4", "x":120, "y":16, "width":32, "height":16},
+    {"id":40484, "gid":189, "type":"3", "x":64, "y":16, "width":32, "height":16},
+    {"id":40502, "gid":165, "type":"1", "x":176, "y":16, "width":32, "height":40},
+    {"id":40515, "gid":166, "type":"3", "x":192, "y":120, "width":24, "height":40},
+    {"id":40516, "gid":169, "type":"3", "x":176, "y":136, "width":16, "height":24},
+    {"id":40518, "gid":41, "type":"3", "x":176, "y":80, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":28770, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":28771, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":28772, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":28773, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":28774, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":28775, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":28776, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":28777, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

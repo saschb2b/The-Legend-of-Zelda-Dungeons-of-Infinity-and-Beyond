@@ -1,0 +1,45 @@
+{
+  "id": 29994,
+  "type": "House",
+  "x": 1280,
+  "y": 1536,
+  "width": 256,
+  "height": 256,
+  "properties": {
+    "ForceWallTheme": 13,
+    "House_MapGridX": 5,
+    "House_MapGridY": 6
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":31955, "gid":187, "type":"0", "x":184, "y":96, "width":16, "height":16},
+    {"id":31956, "gid":187, "type":"0", "x":160, "y":120, "width":16, "height":16},
+    {"id":31957, "gid":187, "type":"0", "x":184, "y":144, "width":16, "height":16},
+    {"id":31965, "gid":190, "x":80, "y":152, "width":88, "height":56}
+  ],
+  "Objs": [
+    {"id":31942, "gid":161, "x":144, "y":40, "width":48, "height":24},
+    {"id":31943, "gid":165, "type":"0", "x":112, "y":24, "width":32, "height":40},
+    {"id":31945, "gid":162, "type":"0", "x":40, "y":128, "width":32, "height":48},
+    {"id":31946, "gid":169, "type":"2", "x":72, "y":112, "width":16, "height":24},
+    {"id":31958, "gid":158, "type":"0", "x":176, "y":112, "width":32, "height":32},
+    {"id":31966, "gid":166, "type":"3", "x":192, "y":24, "width":24, "height":40},
+    {"id":40140, "gid":34, "x":40, "y":176, "width":16, "height":16},
+    {"id":40141, "gid":34, "x":56, "y":176, "width":16, "height":16},
+    {"id":40479, "gid":209, "type":"Sitting", "x":128, "y":80, "width":16, "height":24, "name":"Villager_MirrorLady", "properties":{"Dialogue":"I lost my mirror, please bring it to me if you ever find it.", "Response":"?My mirror! It was at the library? Can I have it back?\nThank you for finding my mirror.\nThank you, here's a mushroom from my garden, it has magical properties.\nOk, let me know if you change your mind."}}
+  ],
+  "WallsUpper": [
+    {"id":30013, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":30014, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":30015, "gid":11, "x":88, "y":16, "width":24, "height":24},
+    {"id":30016, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":30017, "gid":32, "x":112, "y":16, "width":104, "height":24},
+    {"id":30018, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":30019, "gid":30, "x":16, "y":128, "width":24, "height":88},
+    {"id":30020, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":31938, "gid":30, "x":88, "y":40, "width":24, "height":64},
+    {"id":31939, "gid":11, "x":16, "y":104, "width":24, "height":24},
+    {"id":31940, "gid":15, "x":88, "y":104, "width":24, "height":24},
+    {"id":31941, "gid":32, "x":40, "y":104, "width":48, "height":24}
+  ]
+}

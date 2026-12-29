@@ -1,0 +1,41 @@
+{
+  "id": 40415,
+  "type": "House",
+  "x": 1792,
+  "y": 1280,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 13,
+    "House_MapGridX": 7,
+    "House_MapGridY": 5
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":40428, "gid":85, "type":"Magic", "x":128, "y":40, "width":80, "height":32, "name":"Store"},
+    {"id":40429, "gid":85, "type":"Magic", "x":128, "y":96, "width":80, "height":32, "name":"Store"},
+    {"id":40432, "gid":83, "x":56, "y":80, "width":32, "height":32, "properties":{"RodCharger":""}},
+    {"id":40450, "gid":209, "type":"Sitting", "x":44, "y":168, "width":16, "height":24, "name":"Villager_RedMan", "properties":{"Dialogue":"Welcome to the Merv's Magic Shop"}},
+    {"id":40456, "gid":85, "type":"Magic", "x":144, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":40457, "gid":181, "x":72, "y":144, "width":16, "height":16},
+    {"id":40458, "gid":174, "x":40, "y":144, "width":8, "height":24},
+    {"id":40459, "gid":173, "x":48, "y":144, "width":24, "height":24},
+    {"id":40460, "gid":177, "x":72, "y":160, "width":16, "height":40},
+    {"id":40461, "gid":172, "x":72, "y":200, "width":16, "height":16},
+    {"id":40462, "gid":192, "x":72, "y":168, "width":16, "height":16},
+    {"id":40503, "gid":166, "type":"0", "x":96, "y":16, "width":24, "height":40},
+    {"id":40505, "gid":166, "type":"4", "x":40, "y":16, "width":24, "height":40},
+    {"id":40506, "gid":165, "type":"0", "x":64, "y":16, "width":32, "height":40}
+  ],
+  "WallsUpper": [
+    {"id":40420, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40421, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":40422, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":40423, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":40424, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":40425, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":40426, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":40427, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

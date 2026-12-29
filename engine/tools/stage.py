@@ -38,7 +38,7 @@ def main():
     files.update({Path('scripts') / path.name: path.read_bytes() for path in sorted((HERE / 'stage/scripts').glob('*.gml'))})
     files[Path('objects/oInit/Create_0.gml')] += HOOK.encode()
     files[FIRST] = EARLY.encode() + files[FIRST]
-    files[Path('additions.txt')] += b'\nobject oNovaStage\n  persistent\n'
+    files[Path('additions.txt')] += b'\nobject oNovaStage\n  persistent\n\n' + files.pop(Path('later.txt'), b'')
     for file, changes in ((PICTURE, BARE), (LINK, MADE)):
         for old, new in changes.items():
             if old not in files[file]:

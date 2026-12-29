@@ -1,0 +1,29 @@
+{
+  "id": 25963,
+  "type": "Fairy",
+  "x": 0,
+  "y": 256,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":25975, "gid":92, "x":112, "y":56, "width":32, "height":32}
+  ],
+  "Water": [
+    {"id":25972, "gid":93, "x":64, "y":80, "width":128, "height":32},
+    {"id":25973, "gid":93, "x":96, "y":112, "width":64, "height":16},
+    {"id":25974, "gid":93, "x":80, "y":64, "width":96, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":25964, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":25965, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":25966, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":25967, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":25968, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":25969, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":25970, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":25971, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":25976, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"}
+  ]
+}

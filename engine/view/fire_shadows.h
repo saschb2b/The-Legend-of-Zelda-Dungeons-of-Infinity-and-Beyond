@@ -93,7 +93,7 @@ private:
     void take_of_all(const Lamps& lamps, const Around& room, const LitBody& body, Cast (&casts)[Lamps::kMost], bool (&falls)[Lamps::kMost]) const;
     void find_climb(ThrownShadow& shadow, const LitBody& body) const;
     void find_bodies(const Frame& frame);
-    void add_figure(const Stand& stand, LitBody& body);
+    void add_figure(const Frame& frame, const Stand& stand, LitBody& body);
     void join_boxes();
     void draw_outlines(const Frame& frame);
     void draw_all(const Cast* casts, size_t many) const;

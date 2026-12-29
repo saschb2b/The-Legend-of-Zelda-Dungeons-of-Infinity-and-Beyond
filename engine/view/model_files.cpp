@@ -497,6 +497,8 @@ void start(Read read) {
 
 void stop() { files() = {}; }
 
+void preview_detail(Name name, bool fine) { files().models[name].workshop_detail = fine; }
+
 const Paint& paint(int index) { return files().paints[static_cast<size_t>(index)]; }
 const std::vector<Paint>& palette_of_game() { return files().paints; }
 const Paint& patch(int number) {
@@ -543,6 +545,7 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
         }
         if (name != kGreen && name != kRed && (!need("lock") || (!next.ordinary && (!need("left-grip") || !need("right-grip"))))) return false;
     }
+    next.workshop_detail = files().models[name].workshop_detail;
     files().models[name] = std::move(next);
     files().tried[name] = true;
     reason.clear();
@@ -565,7 +568,9 @@ const Model& get(Name name) {
 // face instead. Its pitch, the eye and the light come from the room.
 void put(const Modeller& maker, Name name, int frame) {
     const bool sign = name == kSign, around = AllAround::is_on();
-    const Part* part = get(name).part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", maker.is_fine());
+    const auto& file = get(name);
+    const bool fine = file.workshop_detail.value_or(maker.is_fine());
+    const Part* part = file.part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", fine);
     if (!part) return;
     const ModelSpace& space = maker.space();
     auto& out = maker.corners();
@@ -584,7 +589,7 @@ void put(const Modeller& maker, Name name, int frame) {
             }
         }
         const bool relit = space.relit && before.x * sum.x + before.y * sum.y > 0;
-        const double slope = space.relit && !maker.is_fine() ? 0.78 : 1;
+        const double slope = space.relit && !fine ? 0.78 : 1;
         WoodPlace wood[4];
         for (size_t i = 0; i < 4; i++) {
             const Point& v = face.points[i];
@@ -605,7 +610,7 @@ void put(const Modeller& maker, Name name, int frame) {
         }
         Corner* corners = &out[out.size() - 4];
         find_small_light(corners, (flags & 2) != 0);
-        if (maker.is_fine() && has_fibres(ink.matter)) {
+        if (fine && has_fibres(ink.matter)) {
             bool cut = (flags & (around ? 1 : 4)) != 0;
             if (!sign) cut = lay_wood(space, face, flags, wood, cut);
             WoodGrain::tell(corners, wood, cut);

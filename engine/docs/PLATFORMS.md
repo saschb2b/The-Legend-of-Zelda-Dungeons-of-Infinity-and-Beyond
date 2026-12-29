@@ -13,7 +13,7 @@ The app has one folder of its own, called DATA here:
 | `zeldadoi.port` | The original as PortMaster publishes it, 104,829,399 bytes, the same file on every device. The program reads the game's files out of it and never changes it |
 | `savedata/` | Saves, settings and everything else the game writes. Beside the settings `statistics.txt`, if something of the [statistics](#statistics) waits for an answer or, after a Yes, for a network |
 | `savedata/texts/` | Only a translator has this one: files of languages, which go before those of the game ([TRANSLATING.md](../../docs/TRANSLATING.md)) |
-| `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again, and the start after a crash makes them again too |
+| `data_r.cache`, `data_d.cache` | Older versions kept rooms and plans here. The [pack](SYSTEM.md#files) now supplies both. Old caches can be deleted. |
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too. Players send us this file, so [no line says who they are](#what-a-device-says) |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 

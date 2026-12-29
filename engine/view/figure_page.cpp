@@ -12,6 +12,7 @@ constexpr int kGap = 1;       // pixels of the page between two cells
 constexpr int kMargin = 3;    // empty pixels of the game around each picture, for its side and for smooth edges
 constexpr int kRipples = 4;   // and more beside who wades
 constexpr int kLargest = 120;  // with those. What is larger covers the picture rather than stands in it
+constexpr int kAbreast = 2;    // of our own heroes. Four in one row would be wider than some graphics chips can take.
 
 // Whether something of it can be in the picture, or its shadow.
 bool is_seen(const Graphics::Extent& extent, const TiltedCamera& camera) {
@@ -30,6 +31,25 @@ Graphics::Extent together(const Graphics::Extent& one, const Graphics::Extent& o
     both.even = one.even && other.even && !are_apart(one.grid_x, other.grid_x) && !are_apart(one.grid_y, other.grid_y);
     return both;
 }
+
+// What he cannot help looking at: somebody who would hurt him, or else something to take. It is only what the picture shows, so his eyes never tell a secret.
+HeroMoment::Sight sight_of(const Stand& hero, const std::vector<Stand>& stands) {
+    constexpr double kDanger = 72, kGreat = 130, kFind = 44, kDegrees = 180 / 3.14159265358979;
+    HeroMoment::Sight sight;
+    double least = 2;
+    for (const Stand& stand : stands) {
+        const ThingType& type = *stand.type;
+        const bool is_danger = (type.stays || type.boss) && type.weighs <= 0 && stand.asleep < 0.5f, is_find = stand.chest >= 0 ? stand.opened <= 0 : type.found;
+        if (!is_danger && !is_find) continue;
+        if (stand.low != hero.low || stand.borne || stand.blinks || stand.there < 0.5f || (stand.touch.half <= 0 && !stand.form)) continue;
+        const double across = stand.middle - hero.middle, down = stand.spot.foot - hero.spot.foot;
+        const double part = std::hypot(across, down) / (type.boss ? kGreat : is_danger ? kDanger : kFind), rank = is_danger ? part : 1 + part;
+        if (part > 1 || rank >= least) continue;
+        least = rank;
+        sight = {is_danger ? HeroMoment::Sight::kDanger : HeroMoment::Sight::kFind, std::atan2(across, down) * kDegrees};
+    }
+    return sight;
+}
 }  // namespace
 
 void FigurePage::open(Quality quality) {
@@ -37,17 +57,19 @@ void FigurePage::open(Quality quality) {
 }
 
 void FigurePage::close() {
+    for (HeroFigure& figure : own_) figure.close();
+    wide_ = kWidth, tall_ = kHeight, fine_ = 0;
     for (int& canvas : canvases_) {
         if (canvas) graphics_.remove_texture(canvas);
         canvas = 0;
     }
 }
 
-Rectangle FigurePage::part_of(const Stand& stand) {
-    constexpr float kAcross = 1.0f / kWidth, kDown = 1.0f / kHeight;
+Rectangle FigurePage::part_of(const Stand& stand, int width, int height) {
+    const float across = 1.0f / static_cast<float>(width), down = 1.0f / static_cast<float>(height);
     const Area& cell = stand.figure.cell;
-    return {static_cast<float>(cell.x) * kAcross, static_cast<float>(cell.y) * kDown, static_cast<float>(cell.x + cell.width) * kAcross,
-            static_cast<float>(cell.y + cell.height) * kDown};
+    return {static_cast<float>(cell.x) * across, static_cast<float>(cell.y) * down, static_cast<float>(cell.x + cell.width) * across,
+            static_cast<float>(cell.y + cell.height) * down};
 }
 
 Rectangle FigurePage::place_of(const Stand& stand) {
@@ -56,7 +78,18 @@ Rectangle FigurePage::place_of(const Stand& stand) {
             figure.top + static_cast<float>(figure.cell.height / figure.fine)};
 }
 
-void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light) {
+void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light, int passed, float dense) {
+    const int count = count_own();
+    fit(fine_for(stands, camera, dense), count);
+    for (const Stand& stand : stands) {
+        HeroFigure* const figure = count ? own_of(stand) : nullptr;
+        if (!figure) continue;
+        HeroMoment shown = stand.shown;
+        shown.sight = sight_of(stand, stands);
+        if (camera.is_around() && shown.turned >= HeroMoment::kAsWay && !HeroMotion::has_way(shown.act)) shown.turned = -camera.turn();
+        figure->step(shown, passed);
+        figure->look(camera, {}, fine_);
+    }
     for (const int canvas : canvases_) {
         if (!canvas || !graphics_.is_blank(canvas)) continue;
         graphics_.set_target(canvas);
@@ -79,7 +112,87 @@ void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, co
     shade_ = shade;
     work_out(kColours, ShaderSet::kFigurePaint, kDrawn, is_same ? changed_ : corners_, shade);
     graphics_.set_shader(-1);
+    for (const Stand& stand : stands) {
+        if (HeroFigure* const figure = count ? own_of(stand) : nullptr) figure->draw(canvases_[kColours], canvases_[kShapes], stand.figure.cell);
+    }
+    for (Stand& stand : stands) {
+        constexpr Area kAboveSaddle{-HeroFigure::kWidest, -HeroFigure::kTallest, 2 * HeroFigure::kWidest, HeroFigure::kTallest - 6};
+        if (stand.figure.own && InDoorway::is_one(stand.shown.act)) cut_at_doorway(stand, camera.is_around());
+        else if (stand.figure.own && stand.shown.sits) cut_to(stand, kAboveSaddle);
+    }
     graphics_.set_blending(true);
+}
+
+// Two pixels of the page for one of the picture, or the lines around them would have steps. An eye behind them has them larger the nearer it is, and a page that changed
+// with every step of it would be made anew each time.
+int FigurePage::fine_for(const std::vector<Stand>& stands, const TiltedCamera& camera, float dense) {
+    constexpr int kFinest = 24, kSteps = 4;
+    constexpr double kLarger = 1.6;  // than it has to be, before it shrinks
+    double size = camera.is_around() ? 0 : 1;
+    for (const Stand& stand : stands) {
+        if (camera.is_around() && own_of(stand)) size = std::max(size, camera.project(stand.middle, stand.spot.y, stand.spot.z).size);
+    }
+    const double wanted = std::max(2 * static_cast<double>(dense) * size, 1.0);
+    if (!camera.is_around()) return std::min(static_cast<int>(std::lround(wanted)), kFinest);
+    if (size <= 0 || (wanted <= fine_ && fine_ <= wanted * kLarger)) return std::max(fine_, 1);
+    return std::min((static_cast<int>(std::ceil(wanted)) + kSteps - 1) / kSteps * kSteps, kFinest);
+}
+
+// The page grows for them, and shrinks again when they are gone.
+void FigurePage::fit(int fine, int count) {
+    const int wide = std::max(kWidth, (HeroFigure::kWidest * fine + kGap) * std::min(count, kAbreast)), tall = kHeight + (HeroFigure::kTallest * fine + kGap) * ((count + kAbreast - 1) / kAbreast);
+    fine_ = fine;
+    if (wide == wide_ && tall == tall_) return;
+    wide_ = wide, tall_ = tall;
+    for (const Canvas canvas : {kColours, kShapes}) {
+        if (canvases_[canvas]) graphics_.resize_surface(canvases_[canvas], wide_, tall_);
+    }
+}
+
+int FigurePage::count_own(size_t before) const {
+    return static_cast<int>(std::count_if(own_.begin(), own_.begin() + static_cast<std::ptrdiff_t>(before), [](const HeroFigure& figure) { return figure.is_there(); }));
+}
+
+HeroFigure* FigurePage::own_of(const Stand& stand) {
+    if (stand.shown.is_hidden || (!stand.type->hero && stand.shown.act == HeroMoment::kNone)) return nullptr;
+    HeroFigure& figure = own_[static_cast<size_t>(std::clamp<int>(stand.hero, 0, Heroes::kMost - 1))];
+    return figure.is_there() ? &figure : nullptr;
+}
+
+// So far above the foot of the picture is the middle between his feet. What draws him in his place, like his death, has its foot elsewhere.
+static float feet_of(const Stand& stand) {
+    constexpr float kFeet = 2, kElsewhere = -1;
+    return static_cast<float>(stand.spot.foot) - (stand.type->hero ? kFeet : kElsewhere);
+}
+
+void FigurePage::find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const {
+    const HeroFigure::Box& box = figure.box();
+    const int fine = figure.fine(), number = count_own(static_cast<size_t>(&figure - own_.data()));
+    const int left = number % kAbreast * (HeroFigure::kWidest * fine + kGap), top = kHeight + kGap + number / kAbreast * (HeroFigure::kTallest * fine + kGap);
+    stand.figure = {{left, top, (box.right - box.left) * fine, (box.bottom - box.top) * fine}, static_cast<float>(stand.middle) + static_cast<float>(box.left),
+                    feet_of(stand) + static_cast<float>(box.top), fine, 1, true};
+    if (!InDoorway::is_one(stand.shown.act)) return;
+    const InDoorway stair = InDoorway::of(stand.shown, from_behind);
+    stand.figure.left += static_cast<float>(stair.across);
+    stand.figure.top += static_cast<float>(stair.down);
+}
+
+void FigurePage::cut_at_doorway(Stand& stand, bool from_behind) {
+    const InDoorway stair = InDoorway::of(stand.shown, from_behind);
+    if (!stair.is_seen) stand.figure.cell.width = stand.figure.cell.height = 0;
+    else if (stair.window.width > 0) cut_to(stand, stair.window);
+}
+
+// Only that part of him is seen, counted from the middle between his feet.
+void FigurePage::cut_to(Stand& stand, const Area& window) {
+    Stand::Figure& figure = stand.figure;
+    const float fine = static_cast<float>(figure.fine), west = static_cast<float>(stand.middle) + static_cast<float>(window.x), north = feet_of(stand) + static_cast<float>(window.y);
+    const auto cut = [fine](int& from, int& size, float& at, float least, float most) {
+        const int before = std::clamp(static_cast<int>(std::lround((least - at) * fine)), 0, size), after = std::clamp(static_cast<int>(std::lround((most - at) * fine)), before, size);
+        from += before, size = after - before, at += static_cast<float>(before) / fine;
+    };
+    cut(figure.cell.x, figure.cell.width, figure.left, west, west + static_cast<float>(window.width));
+    cut(figure.cell.y, figure.cell.height, figure.top, north, north + static_cast<float>(window.height));
 }
 
 // Draws cells of one canvas with a shader onto another one.
@@ -119,12 +232,21 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         const Graphics::Extent extent = graphics_.extent_of(stand.drawing, game_shader, cover);
         stand.figure.left = extent.grid_x;
         stand.figure.top = extent.grid_y;
+        if (const HeroFigure* const figure = own_of(stand)) {
+            find_cell_of_own(stand, *figure, camera.is_around());
+            continue;
+        }
         // Who has not faded in yet does not darken the floor either. The hero only blinks, and somebody of whom the game draws nothing but the shadow is there.
         if (!stand.type->hero && !stand.type->held && stand.drawing.count > 0) stand.figure.seen = extent.seen * stand.there;
         // What shines is drawn as the game does it. But in a chest only a part of it is seen.
         const bool is_drawn_whole = stand.type->shines() && stand.rises < 0;
         if (is_drawn_whole || !is_seen(extent, camera) || !find_cell(stand, extent)) continue;
         if (use_cell(stand, picture_of(stand, stand))) draw_on_page(stand.drawing);
+        if (stand.in_fist >= 0 && own_[static_cast<size_t>(stand.in_fist)].is_there()) {
+            const HeroFigure::Way& off = own_[static_cast<size_t>(stand.in_fist)].off();
+            stand.figure.left += off.across;
+            stand.figure.top += off.down;
+        }
         if (!stand.type->hero && !stand.type->held) continue;
         const size_t hero = static_cast<size_t>(std::max<int>(stand.hero, 0));
         if (bearers_.size() <= hero) bearers_.resize(hero + 1);
