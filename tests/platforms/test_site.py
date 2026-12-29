@@ -107,6 +107,9 @@ class SiteTest(unittest.TestCase):
                 page = (self.site / path / 'index.html').read_text()
                 self.assertEqual(list(words[code]), list(words['en']))
                 self.assertIn(words[code]['version'].replace('@@VERSION@@', '3.0.0'), page)
+                trailer = re.findall(r'<a class="trailer" href="(https://(?:www\.youtube\.com/watch\?v=|youtu\.be/)[\w-]+)" rel="noreferrer">([^<]+)</a>', page)
+                self.assertEqual([label for _, label in trailer], [words[code]['trailer']])
+                self.assertEqual(page.count(trailer[0][0]), 1)
                 self.assertIn('/releases/download/v3.0.0/', page)
                 for key, text in words[code].items():
                     self.assertTrue(text.strip(), key)

@@ -15,6 +15,8 @@ It is based on [Dungeons of Infinity](https://justinbohemier.wixsite.com/portfol
 permission, and an unofficial fan project that has nothing to do with Nintendo. It is free, and it stays free. If you like it, a ★ on this
 repository helps other players find it.
 
+<p align="center"><a href="https://youtu.be/a_jgM2LNEBA"><img src="docs/images/v3.0.0/trailer.jpg" width="640" alt="Watch the trailer for Dungeons of Infinity and Beyond (1 min 37 s)"></a></p>
+
 ## Play
 
 **[Download the latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest)** or play in your browser. Choose the file for your system.

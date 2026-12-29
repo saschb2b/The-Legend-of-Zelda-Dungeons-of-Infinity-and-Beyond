@@ -46,6 +46,7 @@ h2+p{margin-top:.9em}
 .button:is(:hover,:focus-visible)::after{inset:-8px;opacity:1}
 .button:focus-visible{outline-color:transparent}
 .actions{display:flex;flex-wrap:wrap;gap:16px}
+.actions .trailer{align-self:center;display:inline-flex;align-items:center;min-height:44px;font-size:.95em}
 
 /* The bar at the top. Its ground comes when the header's text runs under it, and name and button when those of the header are gone. */
 .bar{
