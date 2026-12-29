@@ -117,7 +117,9 @@ if(RoomTransition != NONE){
 Cam_SetPos(X, Y);
 
 if(alarm[0] >= 0){
-	camera_set_view_pos(view_camera[1], X + random_range(-ShakeAmount, ShakeAmount), Y + random_range(-ShakeAmount, ShakeAmount));
+	// Keep both throws even with a still camera. The next one belongs to the game.
+	var _Shake = global.NovaShaking / 10;
+	camera_set_view_pos(view_camera[1], X + random_range(-ShakeAmount, ShakeAmount) * _Shake, Y + random_range(-ShakeAmount, ShakeAmount) * _Shake);
 }else{
 	camera_set_view_pos(view_camera[1], X, Y);
 }

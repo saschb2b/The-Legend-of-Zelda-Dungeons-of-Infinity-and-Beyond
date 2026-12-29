@@ -124,6 +124,7 @@ constexpr Named kNames[] = {
     {"pumpkin", "autumn/pumpkin"}, {"raked leaves", "autumn/raked-leaves"},
     {"meal potter", "village/potters-breakfast"}, {"meal smith", "village/smiths-lunch"}, {"meal pirate", "village/pirates-plate"}, {"meal librarian", "village/librarians-tea"},
     {"meal ill", "village/cold-soup"}, {"meal guest", "village/guests-plate"}, {"meal lady", "village/ladys-tea"}, {"meal miners", "mines/bread"}, {"nest hen", "village/hens-nest"},
+    {"fallen bough", "forest/fallen-bough"},
     {"snowman", "winter/snowman"}, {"lanterns", "winter/paper-lantern"}, {"rampart", "forest/castle-wall"}, {"rampart breach", "forest/castle-wall-door"},
     {"walls 0", "castle/walls"}, {"walls 1", "basement/walls"}, {"walls 2", "prison/walls"}, {"walls 3", "catacombs/walls"}, {"walls 4", "sewers/walls"},
     {"walls 5", "village/cliff"}, {"walls 6", "lanmola/walls"}, {"walls 7", "ruins/walls"}, {"walls 8", "temple/walls"}, {"walls 9", "mines/walls"},

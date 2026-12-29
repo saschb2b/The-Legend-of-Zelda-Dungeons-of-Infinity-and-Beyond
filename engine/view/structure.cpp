@@ -136,7 +136,9 @@ void Structure::draw(const Frame& frame, const Roofs& roofs) {
         // The tiles that show nothing else belong to the model.
         const uint64_t floors = static_cast<uint64_t>(room.serial) + (has_lower ? room.ground[0].sum : 0) + (has_upper ? room.ground[1].sum * 3 : 0);
         const uint32_t skin = skins_.number_of(room);
-        shown_.push_back({room.floor, room.index, skin, skins_.places_of(room), floors, roofs.place_of(room).x, room.rampart != 0, skin && has_shade_ ? shade_of(frame, room) : 0});
+        // During a slide the sheets move every few steps. Leave the shade on the smaller floor map (Shadows::draw_still).
+        const bool bake = skin && has_shade_ && !rooms_.slides();
+        shown_.push_back({room.floor, room.index, skin, skins_.places_of(room), floors, roofs.place_of(room).x, room.rampart != 0, bake ? shade_of(frame, room) : 0});
         // A light quality waits for the skin: a canvas full of squares would be too much for the few pictures until then.
         if (skin || (!is_small_ && (has_lower || has_upper))) is_bare_ = false;
     });

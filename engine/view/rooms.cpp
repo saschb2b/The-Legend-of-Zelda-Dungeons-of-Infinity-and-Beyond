@@ -106,7 +106,7 @@ void RoomModels::update(double x, double y, Sure sure, int passed) {
         const bool is_seen = index == here || index == next || is_near(place, 0) || sees_far(place);
         if (!find(index) && (is_seen || is_near(place, kAhead))) fetch(index, place);
         const RoomModel* const model = find(index);
-        const bool whole = sure == Sure::kComplete, is_needed = whole ? is_seen : sure == Sure::kPresent && index == here;
+        const bool whole = sure == Sure::kComplete, is_needed = whole ? is_seen : sure == Sure::kPresent && (index == here || (slides_ && index == next));
         if (is_needed && (!model || (whole && model->is_old) || model->around != around_)) want(index, place, whole);
     }
 
@@ -380,6 +380,7 @@ void RoomModels::put_aside() {
 }
 
 int RoomModels::count() const {
+    if (only_) return 1;
     return static_cast<int>(std::count_if(models_.begin(), models_.end(),
                                           [](const std::unique_ptr<RoomModel>& model) { return model->present > 0; }));
 }

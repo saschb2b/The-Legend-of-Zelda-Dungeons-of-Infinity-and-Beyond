@@ -106,7 +106,7 @@ What happens there has a name:
 | `adventure` | A new one begins in the menu, or with the very first touch. Who begins again at once does it with the same choice, so that only `leave` tells it | `hero`. `bonus`: `none`, `rupees`, `slot`, `heart`, `shield`, `rod`, `orbs`, `antidote`. `challenges`: `hero`, `second`, `master` or `own`. `level`, the sum of them. `control` as above: what the hands are on when it begins, which can be something else than at the start | 4, 6 |
 | `death` | An adventure is over | `by`, who or what took the last heart: a word for an enemy, or `spikes`, `spike-block`, `bomb`, `fall`, `curse`. `minutes` that the adventure had. `hearts` that there was room for. `bosses` that were beaten | 4 |
 | `boss` | A fight is over | `name`: `armos`, `lanmola`, `moldorm`, `agahnim`. `won`. `seconds`. `hearts` that were left | 4 |
-| `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Assist were on | 4 |
+| `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Accessibility were on | 4 |
 | `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
 | `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
 | `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |

@@ -3,6 +3,7 @@
 //   test_data_game REFERENCE            reads every game file and sound file of the reference folder (docs/TESTS.md), and
 //                                       damaged copies of one. Build with -DBEYOND_CHECKS=ON to notice wrong memory
 //   test_data_game damage GAME ROUNDS   the same with more damaged copies of one file. Says why each was refused
+//   test_data_game base GAME TABLES PACK     compare both readers, also with additions and compiled scripts
 //   test_data_game time GAME            how long the start takes
 //
 // These are for tests/data_compare.py, which compares them with what tools/gamefile.py reads:
@@ -18,7 +19,11 @@
 #include "core/png.h"
 #include "data/additions.h"
 #include "data/game.h"
+#include "tests/base_tables.h"
 #include "tests/files.h"
+#ifdef BEYOND_SCRIPTS
+#include "script/native_code.h"
+#endif
 
 using namespace beyond;
 
@@ -220,9 +225,9 @@ void put_world(Json& json, const Game& game) {
     json.list("audio", [&] {
         for (const Bytes a : game.audio) {
             // One of the additions has its place in the pack, and a 1 behind it.
-            const uint32_t place = static_cast<uint32_t>(a.data - game.pack.data()), size = static_cast<uint32_t>(a.size);
-            const bool added = a.data >= game.pack.data() && a.data < game.pack.data() + game.pack.size();
-            if (added) json.values(nullptr, std::vector<uint32_t>{place, size, 1});
+            const auto place = reinterpret_cast<uintptr_t>(a.data) - reinterpret_cast<uintptr_t>(game.pack.data());
+            const uint32_t size = static_cast<uint32_t>(a.size);
+            if (place < game.pack.size()) json.values(nullptr, std::vector<uint32_t>{static_cast<uint32_t>(place), size, 1});
             else json.values(nullptr, std::vector<uint32_t>{address(game, a.data), size});
         }
     });
@@ -314,13 +319,12 @@ void put_scripts(Json& json, const Game& game) {
     });
 }
 
-bool write_json(const Game& game, const char* path) {
-    FILE* out = fopen(path, "wb");
-    if (!out) return false;
+void put_game(const Game& game, FILE* out, bool complete) {
     Json json(out);
     json.entry(nullptr, [&] {
         json.entry("general", [&] {
             const Game::General& g = game.general;
+            if (complete) json.put("last_instance", g.last_instance);
             json.put("bytecode", g.bytecode), json.put("name", g.name), json.values("version", g.version);
             json.values("window", std::vector<int>{g.window_width, g.window_height});
             json.put("display_name", g.display_name), json.values("room_order", g.room_order), json.put("steps_per_second", g.steps_per_second);
@@ -329,7 +333,88 @@ bool write_json(const Game& game, const char* path) {
         put_world(json, game);
         put_scripts(json, game);
     });
+}
+
+bool write_json(const Game& game, const char* path) {
+    FILE* out = fopen(path, "wb");
+    if (!out) return false;
+    put_game(game, out, false);
     return fclose(out) == 0;
+}
+
+// Both games hold the same file and pack, so addresses relative to them compare the byte spans, too.
+// Compare the text directly to catch negative zero as well as a changed number or order.
+bool same_game(const char* stage, const Game& original, const Game& tables) {
+    if (original.file != tables.file || original.pack != tables.pack || original.added_files != tables.added_files ||
+        original.first_code != tables.first_code || original.references != tables.references || original.textures.size() != tables.textures.size()) return false;
+    for (size_t i = 0; i < original.textures.size(); ++i) {
+        const auto& left = original.textures[i];
+        const auto& right = tables.textures[i];
+        if (left.apart != right.apart || left.patches.size() != right.patches.size()) return false;
+        for (size_t j = 0; j < left.patches.size(); ++j) {
+            const auto& x = left.patches[j];
+            const auto& y = right.patches[j];
+            if (x.x != y.x || x.y != y.y || x.pixels.width != y.pixels.width || x.pixels.height != y.pixels.height || x.pixels.rgba != y.pixels.rgba) return false;
+        }
+    }
+    FILE* a = tmpfile();
+    FILE* b = tmpfile();
+    if (!a || !b) {
+        if (a) fclose(a);
+        if (b) fclose(b);
+        return false;
+    }
+    put_game(original, a, true);
+    put_game(tables, b, true);
+    bool same = fflush(a) == 0 && fflush(b) == 0 && !ferror(a) && !ferror(b);
+    rewind(a);
+    rewind(b);
+    size_t at = 0;
+    while (same) {
+        char left[8192], right[8192];
+        const size_t n = fread(left, 1, sizeof left, a), m = fread(right, 1, sizeof right, b);
+        if (n != m || memcmp(left, right, n) != 0) {
+            size_t i = 0;
+            while (i < std::min(n, m) && left[i] == right[i]) ++i;
+            printf("%s: first difference at byte %zu\n", stage, at + i);
+            same = false;
+        }
+        if (!n) break;
+        at += n;
+    }
+    same = same && !ferror(a) && !ferror(b);
+    fclose(a);
+    fclose(b);
+    if (same) printf("%s: %zu bytes compared, 0 differences\n", stage, at);
+    return same;
+}
+
+bool compare_base(const char* file, const char* folder, const char* pack) {
+    Game original, tables;
+    std::string error;
+    if (!load_game(file, original, error) || !load_game(file, tables, error)) {
+        puts(error.c_str());
+        return false;
+    }
+    BaseTables(tables, folder).read();
+    if (!same_game("Original tables", original, tables)) return false;
+    for (Game* game : {&original, &tables}) {
+        if (!add_additions(read_file(pack), *game, error)) {
+            puts(error.c_str());
+            return false;
+        }
+    }
+    if (!same_game("With additions", original, tables)) return false;
+#ifdef BEYOND_SCRIPTS
+    if (!join(game_scripts, original, error) || !join(game_scripts, tables, error)) {
+        puts(error.c_str());
+        return false;
+    }
+    return same_game("With compiled scripts", original, tables);
+#else
+    puts("No compiled scripts in this build");
+    return true;
+#endif
 }
 
 bool write_pages(const Game& game, const std::string& folder) {
@@ -511,6 +596,8 @@ int main(int count, char** arguments) {
     const std::string mode = count > 1 ? arguments[1] : "";
     if (count == 2) {
         read_reference(mode, failures);
+    } else if (count == 5 && mode == "base") {
+        return compare_base(arguments[2], arguments[3], arguments[4]) ? 0 : 1;
     } else if (count == 3 && mode == "time") {
         failures.check(measure(arguments[2]), "time");
     } else if (count == 3 && mode == "sounds") {

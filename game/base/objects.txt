@@ -1,0 +1,2089 @@
+object input_controller_object
+  invisible
+  persistent
+  event 0 0 gml_Object_input_controller_object_Create_0
+  event 3 1 gml_Object_input_controller_object_Step_1
+  event 7 3 gml_Object_input_controller_object_Other_3
+object oAghanim_End
+  event 0 0 gml_Object_oAghanim_End_Create_0
+  event 2 0 gml_Object_oAghanim_End_Alarm_0
+  event 2 1 gml_Object_oAghanim_End_Alarm_1
+  event 2 2 gml_Object_oAghanim_End_Alarm_2
+  event 2 3 gml_Object_oAghanim_End_Alarm_3
+  event 3 0 gml_Object_oAghanim_End_Step_0
+  event 8 0 gml_Object_oAghanim_End_Draw_0
+object oAghanim_EnergyBall_Trail
+  sprite sEnergyBall
+  parent oEffects
+  event 0 0 gml_Object_oAghanim_EnergyBall_Trail_Create_0
+  event 3 0 gml_Object_oAghanim_EnergyBall_Trail_Step_0
+  event 3 2 gml_Object_oAghanim_EnergyBall_Trail_Step_2
+  event 8 0 gml_Object_oAghanim_EnergyBall_Trail_Draw_0
+object oAghanim_EnergyBall
+  sprite sEnergyBall
+  parent oProjectile
+  event 0 0 gml_Object_oAghanim_EnergyBall_Create_0
+  event 1 0 gml_Object_oAghanim_EnergyBall_Destroy_0
+  event 2 0 gml_Object_oAghanim_EnergyBall_Alarm_0
+  event 3 0 gml_Object_oAghanim_EnergyBall_Step_0
+  event 3 2 gml_Object_oAghanim_EnergyBall_Step_2
+  event 8 0 gml_Object_oAghanim_EnergyBall_Draw_0
+object oAghanim_GravityBall
+  sprite sAghanim_GravityBall
+  parent oProjectile
+  event 0 0 gml_Object_oAghanim_GravityBall_Create_0
+  event 3 0 gml_Object_oAghanim_GravityBall_Step_0
+  event 8 0 gml_Object_oAghanim_GravityBall_Draw_0
+  event 12 0 gml_Object_oAghanim_GravityBall_CleanUp_0
+object oAghanim_MorphBall
+  sprite sAghanim_MorphBall
+  event 0 0 gml_Object_oAghanim_MorphBall_Create_0
+  event 2 0 gml_Object_oAghanim_MorphBall_Alarm_0
+  event 3 0 gml_Object_oAghanim_MorphBall_Step_0
+object oAghanim_NewBlueBall
+  sprite sAghanim_NewBlueBall
+  parent oProjectile
+  event 0 0 gml_Object_oAghanim_NewBlueBall_Create_0
+  event 1 0 gml_Object_oAghanim_NewBlueBall_Destroy_0
+  event 3 0 gml_Object_oAghanim_NewBlueBall_Step_0
+  event 3 2 gml_Object_oAghanim_NewBlueBall_Step_2
+object oArcade_Fake
+  sprite sArcade
+  parent oArcades
+  event 0 0 gml_Object_oArcade_Fake_Create_0
+  event 2 1 gml_Object_oArcade_Fake_Alarm_1
+  event 8 0 gml_Object_oArcade_Fake_Draw_0
+object oArcade_Pitfall
+  sprite sArcade_Pitfall
+  parent oArcade
+  event 0 0 gml_Object_oArcade_Pitfall_Create_0
+  event 3 0 gml_Object_oArcade_Pitfall_Step_0
+  event 3 2 gml_Object_oArcade_Pitfall_Step_2
+  event 8 73 gml_Object_oArcade_Pitfall_Draw_73
+  event 8 72 gml_Object_oArcade_Pitfall_Draw_72
+object oArcade_Poker
+  sprite sArcade_Poker
+  parent oArcades
+  event 0 0 gml_Object_oArcade_Poker_Create_0
+  event 2 11 gml_Object_oArcade_Poker_Alarm_11
+  event 2 1 gml_Object_oArcade_Poker_Alarm_1
+  event 3 0 gml_Object_oArcade_Poker_Step_0
+  event 8 73 gml_Object_oArcade_Poker_Draw_73
+  event 8 72 gml_Object_oArcade_Poker_Draw_72
+  event 8 0 gml_Object_oArcade_Poker_Draw_0
+object oArcade_ShredderTV
+  sprite sArcade_ShredderTV
+  parent oArcades
+  event 0 0 gml_Object_oArcade_ShredderTV_Create_0
+  event 2 11 -
+  event 2 1 gml_Object_oArcade_ShredderTV_Alarm_1
+  event 3 0 gml_Object_oArcade_ShredderTV_Step_0
+  event 8 73 gml_Object_oArcade_ShredderTV_Draw_73
+  event 8 72 gml_Object_oArcade_ShredderTV_Draw_72
+  event 8 0 gml_Object_oArcade_ShredderTV_Draw_0
+object oArcade_Zerberk
+  sprite sArcade_Zerberk
+  parent oArcade
+  event 0 0 gml_Object_oArcade_Zerberk_Create_0
+  event 2 2 gml_Object_oArcade_Zerberk_Alarm_2
+  event 3 0 gml_Object_oArcade_Zerberk_Step_0
+  event 3 2 gml_Object_oArcade_Zerberk_Step_2
+  event 8 73 gml_Object_oArcade_Zerberk_Draw_73
+  event 8 72 gml_Object_oArcade_Zerberk_Draw_72
+object oArcade
+  parent oArcades
+  event 0 0 gml_Object_oArcade_Create_0
+  event 2 1 gml_Object_oArcade_Alarm_1
+  event 3 2 gml_Object_oArcade_Step_2
+  event 3 1 gml_Object_oArcade_Step_1
+  event 8 0 gml_Object_oArcade_Draw_0
+object oArcades
+  event 0 0 gml_Object_oArcades_Create_0
+  event 2 0 gml_Object_oArcades_Alarm_0
+  event 3 0 gml_Object_oArcades_Step_0
+  event 3 2 gml_Object_oArcades_Step_2
+  event 3 1 gml_Object_oArcades_Step_1
+object oArrow
+  sprite sArrow
+  parent oProjectile
+  event 0 0 gml_Object_oArrow_Create_0
+  event 2 1 gml_Object_oArrow_Alarm_1
+  event 2 0 gml_Object_oArrow_Alarm_0
+  event 3 0 gml_Object_oArrow_Step_0
+  event 3 2 gml_Object_oArrow_Step_2
+  event 3 1 gml_Object_oArrow_Step_1
+  event 8 0 gml_Object_oArrow_Draw_0
+object oArrowSwitch
+  sprite sArrowSwitch
+  parent oSwitch
+  invisible
+  event 3 0 gml_Object_oArrowSwitch_Step_0
+object oBeam
+  sprite sBeam_Right
+  parent oProjectile
+  event 0 0 gml_Object_oBeam_Create_0
+  event 3 0 gml_Object_oBeam_Step_0
+  event 8 0 gml_Object_oBeam_Draw_0
+object oBeamosHit
+  sprite sBeamosHit
+  parent oEffects
+object oBomb
+  sprite sBomb
+  parent oPickupObj
+  event 0 0 gml_Object_oBomb_Create_0
+  event 2 0 gml_Object_oBomb_Alarm_0
+  event 2 1 gml_Object_oBomb_Alarm_1
+  event 2 2 gml_Object_oBomb_Alarm_2
+  event 3 0 gml_Object_oBomb_Step_0
+  event 3 2 gml_Object_oBomb_Step_2
+object oBombExplosion
+  sprite sBombExplosion
+  parent oEffects
+  event 0 0 gml_Object_oBombExplosion_Create_0
+  event 3 0 gml_Object_oBombExplosion_Step_0
+  event 8 0 gml_Object_oBombExplosion_Draw_0
+  event 12 0 gml_Object_oBombExplosion_CleanUp_0
+object oBone
+  sprite sBone
+  parent oProjectile
+  event 0 0 gml_Object_oBone_Create_0
+  event 3 0 gml_Object_oBone_Step_0
+  event 8 0 gml_Object_oBone_Draw_0
+object oBook
+  sprite sBook
+  event 0 0 gml_Object_oBook_Create_0
+  event 8 0 gml_Object_oBook_Draw_0
+object oBoomerang
+  sprite sBoomerang
+  parent oProjectile
+  event 0 0 gml_Object_oBoomerang_Create_0
+  event 2 1 gml_Object_oBoomerang_Alarm_1
+  event 3 0 gml_Object_oBoomerang_Step_0
+  event 8 0 gml_Object_oBoomerang_Draw_0
+  event 12 0 gml_Object_oBoomerang_CleanUp_0
+object oBoss_Aghanim
+  sprite sBoss_Aghanim_Down
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Aghanim_Create_0
+  event 1 0 gml_Object_oBoss_Aghanim_Destroy_0
+  event 2 0 gml_Object_oBoss_Aghanim_Alarm_0
+  event 2 1 gml_Object_oBoss_Aghanim_Alarm_1
+  event 2 2 gml_Object_oBoss_Aghanim_Alarm_2
+  event 2 3 gml_Object_oBoss_Aghanim_Alarm_3
+  event 2 4 gml_Object_oBoss_Aghanim_Alarm_4
+  event 2 5 gml_Object_oBoss_Aghanim_Alarm_5
+  event 2 6 gml_Object_oBoss_Aghanim_Alarm_6
+  event 2 7 gml_Object_oBoss_Aghanim_Alarm_7
+  event 2 8 gml_Object_oBoss_Aghanim_Alarm_8
+  event 2 9 gml_Object_oBoss_Aghanim_Alarm_9
+  event 2 10 gml_Object_oBoss_Aghanim_Alarm_10
+  event 3 0 gml_Object_oBoss_Aghanim_Step_0
+  event 8 0 gml_Object_oBoss_Aghanim_Draw_0
+object oBoss_Armos_C
+  invisible
+  event 0 0 gml_Object_oBoss_Armos_C_Create_0
+  event 2 0 gml_Object_oBoss_Armos_C_Alarm_0
+  event 2 1 gml_Object_oBoss_Armos_C_Alarm_1
+  event 2 2 gml_Object_oBoss_Armos_C_Alarm_2
+  event 2 3 gml_Object_oBoss_Armos_C_Alarm_3
+  event 2 4 gml_Object_oBoss_Armos_C_Alarm_4
+  event 2 5 gml_Object_oBoss_Armos_C_Alarm_5
+  event 2 6 gml_Object_oBoss_Armos_C_Alarm_6
+  event 3 1 gml_Object_oBoss_Armos_C_Step_1
+  event 12 0 gml_Object_oBoss_Armos_C_CleanUp_0
+object oBoss_Armos_Explosion
+  sprite sBoss_Armos_Explosion
+  event 0 0 gml_Object_oBoss_Armos_Explosion_Create_0
+  event 3 0 gml_Object_oBoss_Armos_Explosion_Step_0
+  event 7 7 gml_Object_oBoss_Armos_Explosion_Other_7
+  event 8 0 gml_Object_oBoss_Armos_Explosion_Draw_0
+object oBoss_Armos
+  sprite sBoss_Armos
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Armos_Create_0
+  event 3 0 gml_Object_oBoss_Armos_Step_0
+  event 3 1 gml_Object_oBoss_Armos_Step_1
+  event 8 0 gml_Object_oBoss_Armos_Draw_0
+object oBoss_Lanmola_Body
+  sprite sBoss_Lanmola_Body
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Lanmola_Body_Create_0
+  event 3 0 gml_Object_oBoss_Lanmola_Body_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_Body_Draw_0
+object oBoss_Lanmola_C
+  event 0 0 gml_Object_oBoss_Lanmola_C_Create_0
+  event 1 0 gml_Object_oBoss_Lanmola_C_Destroy_0
+  event 2 0 gml_Object_oBoss_Lanmola_C_Alarm_0
+  event 2 1 gml_Object_oBoss_Lanmola_C_Alarm_1
+  event 2 2 gml_Object_oBoss_Lanmola_C_Alarm_2
+  event 2 3 gml_Object_oBoss_Lanmola_C_Alarm_3
+  event 2 4 gml_Object_oBoss_Lanmola_C_Alarm_4
+  event 2 5 gml_Object_oBoss_Lanmola_C_Alarm_5
+  event 2 6 gml_Object_oBoss_Lanmola_C_Alarm_6
+  event 2 7 gml_Object_oBoss_Lanmola_C_Alarm_7
+  event 2 8 gml_Object_oBoss_Lanmola_C_Alarm_8
+  event 2 9 gml_Object_oBoss_Lanmola_C_Alarm_9
+  event 3 0 gml_Object_oBoss_Lanmola_C_Step_0
+  event 3 1 gml_Object_oBoss_Lanmola_C_Step_1
+object oBoss_Lanmola_Dirt1
+  sprite sBoss_Lanmola_Dirt1
+  event 0 0 gml_Object_oBoss_Lanmola_Dirt1_Create_0
+  event 1 0 gml_Object_oBoss_Lanmola_Dirt1_Destroy_0
+  event 3 0 gml_Object_oBoss_Lanmola_Dirt1_Step_0
+  event 7 7 gml_Object_oBoss_Lanmola_Dirt1_Other_7
+  event 8 0 gml_Object_oBoss_Lanmola_Dirt1_Draw_0
+object oBoss_Lanmola_Dirt2
+  sprite sBoss_Lanmola_Dirt2
+  event 0 0 gml_Object_oBoss_Lanmola_Dirt2_Create_0
+  event 1 0 gml_Object_oBoss_Lanmola_Dirt2_Destroy_0
+  event 2 0 gml_Object_oBoss_Lanmola_Dirt2_Alarm_0
+  event 3 0 gml_Object_oBoss_Lanmola_Dirt2_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_Dirt2_Draw_0
+object oBoss_Lanmola_DirtSplash
+  sprite sBoss_Lanmola_DirtSplash
+  event 0 0 gml_Object_oBoss_Lanmola_DirtSplash_Create_0
+  event 3 0 gml_Object_oBoss_Lanmola_DirtSplash_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_DirtSplash_Draw_0
+object oBoss_Lanmola_Rock
+  sprite sBoss_Lanmola_Rock
+  parent oProjectile
+  event 0 0 gml_Object_oBoss_Lanmola_Rock_Create_0
+  event 3 0 gml_Object_oBoss_Lanmola_Rock_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_Rock_Draw_0
+object oBoss_Lanmola_Tail
+  sprite sBoss_Lanmola_Tail
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Lanmola_Tail_Create_0
+  event 3 0 gml_Object_oBoss_Lanmola_Tail_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_Tail_Draw_0
+object oBoss_Lanmola
+  sprite sBoss_Lanmola_Head
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Lanmola_Create_0
+  event 2 0 gml_Object_oBoss_Lanmola_Alarm_0
+  event 3 0 gml_Object_oBoss_Lanmola_Step_0
+  event 8 0 gml_Object_oBoss_Lanmola_Draw_0
+object oBoss_Moldorm_BodyL
+  sprite sBoss_Moldorm_Body_Large
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Moldorm_BodyL_Create_0
+  event 3 0 gml_Object_oBoss_Moldorm_BodyL_Step_0
+  event 8 0 gml_Object_oBoss_Moldorm_BodyL_Draw_0
+object oBoss_Moldorm_BodyS
+  sprite sBoss_Moldorm_Body_Small
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Moldorm_BodyS_Create_0
+  event 3 0 gml_Object_oBoss_Moldorm_BodyS_Step_0
+  event 8 0 gml_Object_oBoss_Moldorm_BodyS_Draw_0
+object oBoss_Moldorm_Tail
+  sprite sBoss_Moldorm_Tail
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Moldorm_Tail_Create_0
+  event 3 0 gml_Object_oBoss_Moldorm_Tail_Step_0
+  event 3 2 gml_Object_oBoss_Moldorm_Tail_Step_2
+  event 8 0 gml_Object_oBoss_Moldorm_Tail_Draw_0
+object oBoss_Moldorm
+  sprite sBoss_Moldorm_Head
+  parent oEnemy
+  event 0 0 gml_Object_oBoss_Moldorm_Create_0
+  event 1 0 gml_Object_oBoss_Moldorm_Destroy_0
+  event 2 0 gml_Object_oBoss_Moldorm_Alarm_0
+  event 2 1 gml_Object_oBoss_Moldorm_Alarm_1
+  event 2 2 gml_Object_oBoss_Moldorm_Alarm_2
+  event 2 3 gml_Object_oBoss_Moldorm_Alarm_3
+  event 2 4 gml_Object_oBoss_Moldorm_Alarm_4
+  event 2 5 gml_Object_oBoss_Moldorm_Alarm_5
+  event 2 8 -
+  event 2 6 gml_Object_oBoss_Moldorm_Alarm_6
+  event 2 7 gml_Object_oBoss_Moldorm_Alarm_7
+  event 3 0 gml_Object_oBoss_Moldorm_Step_0
+  event 3 1 gml_Object_oBoss_Moldorm_Step_1
+  event 8 0 gml_Object_oBoss_Moldorm_Draw_0
+object oBossHeartCrystal
+  event 0 0 gml_Object_oBossHeartCrystal_Create_0
+  event 2 0 gml_Object_oBossHeartCrystal_Alarm_0
+  event 2 1 gml_Object_oBossHeartCrystal_Alarm_1
+  event 3 0 gml_Object_oBossHeartCrystal_Step_0
+object oBush_Destroy
+  sprite sBush_Destroy_0
+  event 0 0 gml_Object_oBush_Destroy_Create_0
+  event 7 7 gml_Object_oBush_Destroy_Other_7
+  event 8 0 gml_Object_oBush_Destroy_Draw_0
+object oBush
+  sprite sBush
+  parent oPickupObj
+  event 0 0 gml_Object_oBush_Create_0
+  event 3 2 gml_Object_oBush_Step_2
+object oCamera
+  event 0 0 gml_Object_oCamera_Create_0
+  event 2 0 gml_Object_oCamera_Alarm_0
+  event 3 2 gml_Object_oCamera_Step_2
+object oCaneBeam
+  sprite sCaneBeam
+  parent oProjectile
+  event 0 0 gml_Object_oCaneBeam_Create_0
+  event 2 0 gml_Object_oCaneBeam_Alarm_0
+  event 3 0 gml_Object_oCaneBeam_Step_0
+  event 8 0 gml_Object_oCaneBeam_Draw_0
+object oCaneBeamHit
+  sprite sCaneBeamHit
+  parent oEffects
+  event 8 0 gml_Object_oCaneBeamHit_Draw_0
+object oCaneBeamTail
+  sprite sCaneBeamTail
+  parent oEffects
+  event 0 0 gml_Object_oCaneBeamTail_Create_0
+  event 3 0 gml_Object_oCaneBeamTail_Step_0
+  event 8 0 gml_Object_oCaneBeamTail_Draw_0
+object oCape
+  event 0 0 gml_Object_oCape_Create_0
+  event 1 0 gml_Object_oCape_Destroy_0
+  event 2 0 gml_Object_oCape_Alarm_0
+  event 3 0 gml_Object_oCape_Step_0
+object oCastleWallDoor
+  sprite sCastleWallDoor
+  event 0 0 gml_Object_oCastleWallDoor_Create_0
+  event 3 0 gml_Object_oCastleWallDoor_Step_0
+  event 8 0 gml_Object_oCastleWallDoor_Draw_0
+object oChessBoard
+  sprite sChessBoard_Large
+  event 0 0 gml_Object_oChessBoard_Create_0
+  event 2 0 gml_Object_oChessBoard_Alarm_0
+  event 3 0 gml_Object_oChessBoard_Step_0
+  event 8 0 gml_Object_oChessBoard_Draw_0
+object oCoal
+  sprite sCoal
+  event 0 0 gml_Object_oCoal_Create_0
+  event 3 0 gml_Object_oCoal_Step_0
+  event 8 0 gml_Object_oCoal_Draw_0
+object oCoalLight
+  event 0 0 gml_Object_oCoalLight_Create_0
+  event 1 0 gml_Object_oCoalLight_Destroy_0
+  event 3 0 gml_Object_oCoalLight_Step_0
+object oCredits
+  sprite sHUD_Window_DialogueBox
+  event 0 0 gml_Object_oCredits_Create_0
+  event 1 0 gml_Object_oCredits_Destroy_0
+  event 2 0 gml_Object_oCredits_Alarm_0
+  event 2 1 gml_Object_oCredits_Alarm_1
+  event 3 0 gml_Object_oCredits_Step_0
+  event 8 0 gml_Object_oCredits_Draw_0
+  event 8 64 gml_Object_oCredits_Draw_64
+object oCrystalEnd
+  event 0 0 gml_Object_oCrystalEnd_Create_0
+  event 2 0 gml_Object_oCrystalEnd_Alarm_0
+  event 2 1 gml_Object_oCrystalEnd_Alarm_1
+  event 2 2 gml_Object_oCrystalEnd_Alarm_2
+  event 2 3 gml_Object_oCrystalEnd_Alarm_3
+  event 2 4 gml_Object_oCrystalEnd_Alarm_4
+  event 2 5 gml_Object_oCrystalEnd_Alarm_5
+  event 3 0 gml_Object_oCrystalEnd_Step_0
+  event 8 0 gml_Object_oCrystalEnd_Draw_0
+object oCrystalSwitch
+  sprite sCrystalSwitch
+  parent oSwitch
+  event 0 0 gml_Object_oCrystalSwitch_Create_0
+  event 1 0 gml_Object_oCrystalSwitch_Destroy_0
+  event 2 0 gml_Object_oCrystalSwitch_Alarm_0
+  event 2 1 gml_Object_oCrystalSwitch_Alarm_1
+  event 3 0 gml_Object_oCrystalSwitch_Step_0
+object oCursed
+  sprite sCursed
+  event 0 0 gml_Object_oCursed_Create_0
+  event 2 0 gml_Object_oCursed_Alarm_0
+  event 3 0 gml_Object_oCursed_Step_0
+  event 7 7 gml_Object_oCursed_Other_7
+object oCurtain
+  sprite sCurtain_Top
+  event 0 0 gml_Object_oCurtain_Create_0
+  event 3 0 gml_Object_oCurtain_Step_0
+  event 8 0 gml_Object_oCurtain_Draw_0
+object oDeadGuy
+  sprite sDeadGuy
+  parent oDeadHungryGuy
+  event 0 0 gml_Object_oDeadGuy_Create_0
+  event 1 0 gml_Object_oDeadGuy_Destroy_0
+  event 3 0 gml_Object_oDeadGuy_Step_0
+  event 8 0 gml_Object_oDeadGuy_Draw_0
+object oDeadHungryGuy
+object oDelavantDirt
+  sprite sDelavantDirt_Reveal
+  event 0 0 gml_Object_oDelavantDirt_Create_0
+  event 3 0 gml_Object_oDelavantDirt_Step_0
+  event 8 0 gml_Object_oDelavantDirt_Draw_0
+object oDepthDrawObjs
+  event 0 0 gml_Object_oDepthDrawObjs_Create_0
+  event 8 76 gml_Object_oDepthDrawObjs_Draw_76
+  event 8 0 gml_Object_oDepthDrawObjs_Draw_0
+object oDialogueBox_Chess
+  event 0 0 gml_Object_oDialogueBox_Chess_Create_0
+  event 1 0 gml_Object_oDialogueBox_Chess_Destroy_0
+  event 3 0 gml_Object_oDialogueBox_Chess_Step_0
+object oDialogueBox_Msg
+  event 0 0 gml_Object_oDialogueBox_Msg_Create_0
+  event 1 0 gml_Object_oDialogueBox_Msg_Destroy_0
+  event 3 0 gml_Object_oDialogueBox_Msg_Step_0
+object oDialogueBox
+  sprite sHUD_Window_DialogueBox
+  event 0 0 gml_Object_oDialogueBox_Create_0
+  event 3 2 gml_Object_oDialogueBox_Step_2
+  event 8 0 gml_Object_oDialogueBox_Draw_0
+  event 12 0 gml_Object_oDialogueBox_CleanUp_0
+object oDoor
+  invisible
+  event 0 0 gml_Object_oDoor_Create_0
+  event 3 0 gml_Object_oDoor_Step_0
+  event 3 1 gml_Object_oDoor_Step_1
+object oDrawBridgeArea
+  sprite sWallMask
+  invisible
+object oDwarfWorker
+  sprite sDwarfWorker
+  event 0 0 gml_Object_oDwarfWorker_Create_0
+  event 2 0 gml_Object_oDwarfWorker_Alarm_0
+  event 3 0 gml_Object_oDwarfWorker_Step_0
+  event 7 7 gml_Object_oDwarfWorker_Other_7
+  event 8 0 gml_Object_oDwarfWorker_Draw_0
+object oEffects
+  event 0 0 gml_Object_oEffects_Create_0
+  event 7 7 gml_Object_oEffects_Other_7
+  event 12 0 gml_Object_oEffects_CleanUp_0
+object oEnemy_Armos
+  sprite sEnemy_Armos
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Armos_Create_0
+  event 2 0 gml_Object_oEnemy_Armos_Alarm_0
+  event 3 0 gml_Object_oEnemy_Armos_Step_0
+  event 8 0 gml_Object_oEnemy_Armos_Draw_0
+object oEnemy_Bari
+  sprite sEnemy_Bari_Walking
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Bari_Create_0
+  event 2 0 gml_Object_oEnemy_Bari_Alarm_0
+  event 2 1 gml_Object_oEnemy_Bari_Alarm_1
+  event 3 0 gml_Object_oEnemy_Bari_Step_0
+  event 3 2 gml_Object_oEnemy_Bari_Step_2
+  event 8 0 gml_Object_oEnemy_Bari_Draw_0
+object oEnemy_Beamos_Eye
+  sprite sEnemy_Beamos_Eye
+object oEnemy_Beamos
+  sprite sEnemy_Beamos
+  parent oEnemy
+  invisible
+  event 0 0 gml_Object_oEnemy_Beamos_Create_0
+  event 1 0 gml_Object_oEnemy_Beamos_Destroy_0
+  event 2 0 gml_Object_oEnemy_Beamos_Alarm_0
+  event 2 1 gml_Object_oEnemy_Beamos_Alarm_1
+  event 2 2 gml_Object_oEnemy_Beamos_Alarm_2
+  event 2 3 gml_Object_oEnemy_Beamos_Alarm_3
+  event 3 0 gml_Object_oEnemy_Beamos_Step_0
+  event 8 0 gml_Object_oEnemy_Beamos_Draw_0
+object oEnemy_Bubble
+  sprite sEnemy_Bubble
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Bubble_Create_0
+  event 3 0 gml_Object_oEnemy_Bubble_Step_0
+  event 8 0 gml_Object_oEnemy_Bubble_Draw_0
+object oEnemy_Buzz
+  sprite sEnemy_Buzz_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Buzz_Create_0
+  event 2 0 gml_Object_oEnemy_Buzz_Alarm_0
+  event 3 0 gml_Object_oEnemy_Buzz_Step_0
+  event 8 0 gml_Object_oEnemy_Buzz_Draw_0
+object oEnemy_BuzzBlob
+  sprite sEnemy_BuzzBlob
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_BuzzBlob_Create_0
+  event 2 0 gml_Object_oEnemy_BuzzBlob_Alarm_0
+  event 3 0 gml_Object_oEnemy_BuzzBlob_Step_0
+  event 8 0 gml_Object_oEnemy_BuzzBlob_Draw_0
+object oEnemy_Cannon
+  sprite sEnemy_Cannon
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Cannon_Create_0
+  event 1 0 gml_Object_oEnemy_Cannon_Destroy_0
+  event 3 0 gml_Object_oEnemy_Cannon_Step_0
+object oEnemy_Chicken
+  sprite sEnemy_Chicken
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Chicken_Create_0
+  event 2 0 gml_Object_oEnemy_Chicken_Alarm_0
+  event 3 0 gml_Object_oEnemy_Chicken_Step_0
+  event 8 0 gml_Object_oEnemy_Chicken_Draw_0
+object oEnemy_Crab
+  sprite sEnemy_Crab
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Crab_Create_0
+  event 2 0 gml_Object_oEnemy_Crab_Alarm_0
+  event 3 0 gml_Object_oEnemy_Crab_Step_0
+  event 8 0 gml_Object_oEnemy_Crab_Draw_0
+object oEnemy_Delavant
+  sprite sEnemy_Delavant
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Delavant_Create_0
+  event 2 0 gml_Object_oEnemy_Delavant_Alarm_0
+  event 2 1 gml_Object_oEnemy_Delavant_Alarm_1
+  event 2 2 gml_Object_oEnemy_Delavant_Alarm_2
+  event 3 0 gml_Object_oEnemy_Delavant_Step_0
+  event 3 1 gml_Object_oEnemy_Delavant_Step_1
+  event 8 0 gml_Object_oEnemy_Delavant_Draw_0
+  event 12 0 gml_Object_oEnemy_Delavant_CleanUp_0
+object oEnemy_Destroy
+  sprite sEnemy_Destroy
+  parent oEffects
+  event 3 0 gml_Object_oEnemy_Destroy_Step_0
+object oEnemy_Eyegore
+  sprite sEnemy_Eyegore_Stand
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Eyegore_Create_0
+  event 2 0 gml_Object_oEnemy_Eyegore_Alarm_0
+  event 2 1 gml_Object_oEnemy_Eyegore_Alarm_1
+  event 2 2 gml_Object_oEnemy_Eyegore_Alarm_2
+  event 3 0 gml_Object_oEnemy_Eyegore_Step_0
+  event 8 0 gml_Object_oEnemy_Eyegore_Draw_0
+object oEnemy_Fireball
+  sprite sEnemy_Fireball
+  parent oProjectile
+  event 0 0 gml_Object_oEnemy_Fireball_Create_0
+  event 3 0 gml_Object_oEnemy_Fireball_Step_0
+object oEnemy_Fireball2
+  sprite sEnemy_Fireball2
+  parent oProjectile
+  event 0 0 gml_Object_oEnemy_Fireball2_Create_0
+  event 3 0 gml_Object_oEnemy_Fireball2_Step_0
+  event 8 0 gml_Object_oEnemy_Fireball2_Draw_0
+object oEnemy_FootSoldier
+  sprite sEnemy_FootSoldier
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_FootSoldier_Create_0
+  event 3 0 gml_Object_oEnemy_FootSoldier_Step_0
+object oEnemy_Geldman
+  sprite sEnemy_Geldman_Walk
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Geldman_Create_0
+  event 2 0 gml_Object_oEnemy_Geldman_Alarm_0
+  event 2 1 gml_Object_oEnemy_Geldman_Alarm_1
+  event 2 2 gml_Object_oEnemy_Geldman_Alarm_2
+  event 3 0 gml_Object_oEnemy_Geldman_Step_0
+object oEnemy_Gibdo
+  sprite sEnemy_Gibdo_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Gibdo_Create_0
+  event 2 0 gml_Object_oEnemy_Gibdo_Alarm_0
+  event 2 1 gml_Object_oEnemy_Gibdo_Alarm_1
+  event 3 0 gml_Object_oEnemy_Gibdo_Step_0
+  event 8 0 gml_Object_oEnemy_Gibdo_Draw_0
+object oEnemy_Goriya
+  sprite sEnemy_Goriya_Stand
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Goriya_Create_0
+  event 2 0 gml_Object_oEnemy_Goriya_Alarm_0
+  event 2 1 gml_Object_oEnemy_Goriya_Alarm_1
+  event 2 2 gml_Object_oEnemy_Goriya_Alarm_2
+  event 2 3 gml_Object_oEnemy_Goriya_Alarm_3
+  event 3 0 gml_Object_oEnemy_Goriya_Step_0
+  event 8 0 gml_Object_oEnemy_Goriya_Draw_0
+object oEnemy_Guru_Bar
+  sprite sEnemy_GuruBar
+  event 0 0 gml_Object_oEnemy_Guru_Bar_Create_0
+  event 1 0 gml_Object_oEnemy_Guru_Bar_Destroy_0
+  event 3 0 gml_Object_oEnemy_Guru_Bar_Step_0
+  event 3 2 gml_Object_oEnemy_Guru_Bar_Step_2
+  event 3 1 gml_Object_oEnemy_Guru_Bar_Step_1
+  event 8 0 gml_Object_oEnemy_Guru_Bar_Draw_0
+object oEnemy_Guru
+  sprite sEnemy_Guru
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Guru_Create_0
+  event 3 0 gml_Object_oEnemy_Guru_Step_0
+  event 8 0 gml_Object_oEnemy_Guru_Draw_0
+object oEnemy_HardhatBeetle
+  sprite sEnemy_HardhatBeetle
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_HardhatBeetle_Create_0
+  event 3 0 gml_Object_oEnemy_HardhatBeetle_Step_0
+object oEnemy_Helmasaur
+  sprite sEnemy_Helmasaur_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Helmasaur_Create_0
+  event 2 0 gml_Object_oEnemy_Helmasaur_Alarm_0
+  event 2 1 gml_Object_oEnemy_Helmasaur_Alarm_1
+  event 2 2 gml_Object_oEnemy_Helmasaur_Alarm_2
+  event 3 0 gml_Object_oEnemy_Helmasaur_Step_0
+object oEnemy_Hinox
+  sprite sEnemy_Hinox_Walk_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Hinox_Create_0
+  event 2 0 gml_Object_oEnemy_Hinox_Alarm_0
+  event 2 1 gml_Object_oEnemy_Hinox_Alarm_1
+  event 2 2 gml_Object_oEnemy_Hinox_Alarm_2
+  event 3 0 gml_Object_oEnemy_Hinox_Step_0
+object oEnemy_Hoarder
+  sprite sEnemy_Hoarder
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Hoarder_Create_0
+  event 2 0 gml_Object_oEnemy_Hoarder_Alarm_0
+  event 3 0 gml_Object_oEnemy_Hoarder_Step_0
+object oEnemy_Hover
+  sprite sEnemy_Hover_Standing
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Hover_Create_0
+  event 2 0 gml_Object_oEnemy_Hover_Alarm_0
+  event 3 0 gml_Object_oEnemy_Hover_Step_0
+  event 8 0 gml_Object_oEnemy_Hover_Draw_0
+object oEnemy_Keese
+  sprite sEnemy_Keese_Standing
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Keese_Create_0
+  event 2 0 gml_Object_oEnemy_Keese_Alarm_0
+  event 2 1 gml_Object_oEnemy_Keese_Alarm_1
+  event 2 2 gml_Object_oEnemy_Keese_Alarm_2
+  event 3 0 gml_Object_oEnemy_Keese_Step_0
+  event 8 0 gml_Object_oEnemy_Keese_Draw_0
+object oEnemy_Kodongo
+  sprite sEnemy_Kodongo_Shoot_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Kodongo_Create_0
+  event 2 0 gml_Object_oEnemy_Kodongo_Alarm_0
+  event 2 1 gml_Object_oEnemy_Kodongo_Alarm_1
+  event 3 0 gml_Object_oEnemy_Kodongo_Step_0
+  event 8 0 gml_Object_oEnemy_Kodongo_Draw_0
+  event 12 0 gml_Object_oEnemy_Kodongo_CleanUp_0
+object oEnemy_Kyameron_Emitter
+  sprite sEnemy_Kyameron_Emitter
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Kyameron_Emitter_Create_0
+  event 2 0 gml_Object_oEnemy_Kyameron_Emitter_Alarm_0
+  event 2 1 gml_Object_oEnemy_Kyameron_Emitter_Alarm_1
+  event 3 0 gml_Object_oEnemy_Kyameron_Emitter_Step_0
+object oEnemy_Kyameron_Exploding
+  sprite sEnemy_Kyameron_Exploding
+  parent oEffects
+object oEnemy_Kyameron_Moving
+  sprite sEnemy_Kyameron_Moving
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Kyameron_Moving_Create_0
+  event 2 0 gml_Object_oEnemy_Kyameron_Moving_Alarm_0
+  event 2 1 gml_Object_oEnemy_Kyameron_Moving_Alarm_1
+  event 3 0 gml_Object_oEnemy_Kyameron_Moving_Step_0
+object oEnemy_Kyune
+  sprite sEnemy_Kyune
+  parent oEnemy
+object oEnemy_Leever
+  sprite sEnemy_Leever_Walking
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Leever_Create_0
+  event 2 0 gml_Object_oEnemy_Leever_Alarm_0
+  event 2 1 gml_Object_oEnemy_Leever_Alarm_1
+  event 3 0 gml_Object_oEnemy_Leever_Step_0
+  event 8 0 gml_Object_oEnemy_Leever_Draw_0
+object oEnemy_Lynel
+  sprite sEnemy_Lynel_Body_Down
+object oEnemy_Medusa
+  sprite sEnemy_Medusa
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Medusa_Create_0
+  event 1 0 gml_Object_oEnemy_Medusa_Destroy_0
+  event 2 0 gml_Object_oEnemy_Medusa_Alarm_0
+  event 3 0 gml_Object_oEnemy_Medusa_Step_0
+  event 8 0 gml_Object_oEnemy_Medusa_Draw_0
+object oEnemy_Moldorm
+  sprite sEnemy_Moldorm_Head
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Moldorm_Create_0
+  event 2 0 gml_Object_oEnemy_Moldorm_Alarm_0
+  event 3 0 gml_Object_oEnemy_Moldorm_Step_0
+  event 8 0 gml_Object_oEnemy_Moldorm_Draw_0
+object oEnemy_MovingSpikeBlock
+  sprite sEnemy_MovingSpikeBlock
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_MovingSpikeBlock_Create_0
+  event 3 0 gml_Object_oEnemy_MovingSpikeBlock_Step_0
+  event 3 1 gml_Object_oEnemy_MovingSpikeBlock_Step_1
+object oEnemy_Octorok
+  sprite sEnemy_Octorok_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Octorok_Create_0
+  event 2 0 gml_Object_oEnemy_Octorok_Alarm_0
+  event 2 1 gml_Object_oEnemy_Octorok_Alarm_1
+  event 2 2 gml_Object_oEnemy_Octorok_Alarm_2
+  event 2 3 gml_Object_oEnemy_Octorok_Alarm_3
+  event 2 4 gml_Object_oEnemy_Octorok_Alarm_4
+  event 3 0 gml_Object_oEnemy_Octorok_Step_0
+  event 8 0 gml_Object_oEnemy_Octorok_Draw_0
+object oEnemy_Pikit_Tongue
+  sprite sEnemy_Pikit_Tongue_Centre
+  event 0 0 gml_Object_oEnemy_Pikit_Tongue_Create_0
+  event 2 0 gml_Object_oEnemy_Pikit_Tongue_Alarm_0
+  event 2 1 gml_Object_oEnemy_Pikit_Tongue_Alarm_1
+  event 3 0 gml_Object_oEnemy_Pikit_Tongue_Step_0
+  event 3 2 gml_Object_oEnemy_Pikit_Tongue_Step_2
+  event 8 0 gml_Object_oEnemy_Pikit_Tongue_Draw_0
+object oEnemy_Pikit
+  sprite sEnemy_Pikit
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Pikit_Create_0
+  event 1 0 gml_Object_oEnemy_Pikit_Destroy_0
+  event 2 0 gml_Object_oEnemy_Pikit_Alarm_0
+  event 2 1 gml_Object_oEnemy_Pikit_Alarm_1
+  event 3 0 gml_Object_oEnemy_Pikit_Step_0
+  event 3 2 gml_Object_oEnemy_Pikit_Step_2
+  event 8 0 gml_Object_oEnemy_Pikit_Draw_0
+object oEnemy_Pirugusu
+  sprite sEnemy_Pirugusu
+object oEnemy_Poe
+  sprite sEnemy_Poe
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Poe_Create_0
+  event 3 0 gml_Object_oEnemy_Poe_Step_0
+  event 3 1 gml_Object_oEnemy_Poe_Step_1
+  event 3 2 gml_Object_oEnemy_Poe_Step_2
+  event 8 0 gml_Object_oEnemy_Poe_Draw_0
+object oEnemy_Popo
+  sprite sEnemy_Popo
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Popo_Create_0
+  event 2 0 gml_Object_oEnemy_Popo_Alarm_0
+  event 2 1 gml_Object_oEnemy_Popo_Alarm_1
+  event 2 2 gml_Object_oEnemy_Popo_Alarm_2
+  event 3 0 gml_Object_oEnemy_Popo_Step_0
+  event 8 0 gml_Object_oEnemy_Popo_Draw_0
+object oEnemy_Rat
+  sprite sEnemy_Rat_Stand_Right
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Rat_Create_0
+  event 2 0 gml_Object_oEnemy_Rat_Alarm_0
+  event 3 0 gml_Object_oEnemy_Rat_Step_0
+object oEnemy_RollingSpike
+  sprite sEnemy_RollingSpikes_V
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_RollingSpike_Create_0
+  event 1 0 gml_Object_oEnemy_RollingSpike_Destroy_0
+  event 3 0 gml_Object_oEnemy_RollingSpike_Step_0
+  event 3 1 gml_Object_oEnemy_RollingSpike_Step_1
+  event 8 0 gml_Object_oEnemy_RollingSpike_Draw_0
+object oEnemy_Ropa
+  sprite sEnemy_Ropa
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Ropa_Create_0
+  event 2 0 gml_Object_oEnemy_Ropa_Alarm_0
+  event 3 0 gml_Object_oEnemy_Ropa_Step_0
+  event 8 0 gml_Object_oEnemy_Ropa_Draw_0
+object oEnemy_Rope
+  sprite sEnemy_Rope_Left
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Rope_Create_0
+  event 2 0 gml_Object_oEnemy_Rope_Alarm_0
+  event 3 0 gml_Object_oEnemy_Rope_Step_0
+object oEnemy_Skeleton
+  sprite sEnemy_SkeletonBody_Walking_UpDown
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Skeleton_Create_0
+  event 2 0 gml_Object_oEnemy_Skeleton_Alarm_0
+  event 2 1 gml_Object_oEnemy_Skeleton_Alarm_1
+  event 2 2 gml_Object_oEnemy_Skeleton_Alarm_2
+  event 3 0 gml_Object_oEnemy_Skeleton_Step_0
+  event 8 0 gml_Object_oEnemy_Skeleton_Draw_0
+object oEnemy_SnapDragon
+  sprite sEnemy_SnapDragon_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_SnapDragon_Create_0
+  event 2 0 gml_Object_oEnemy_SnapDragon_Alarm_0
+  event 3 0 gml_Object_oEnemy_SnapDragon_Step_0
+  event 8 0 gml_Object_oEnemy_SnapDragon_Draw_0
+object oEnemy_Soldier_Advanced
+  sprite sEnemy_Soldier_Advanced_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Soldier_Advanced_Create_0
+  event 1 0 gml_Object_oEnemy_Soldier_Advanced_Destroy_0
+  event 2 1 gml_Object_oEnemy_Soldier_Advanced_Alarm_1
+  event 2 2 gml_Object_oEnemy_Soldier_Advanced_Alarm_2
+  event 2 3 gml_Object_oEnemy_Soldier_Advanced_Alarm_3
+  event 2 4 gml_Object_oEnemy_Soldier_Advanced_Alarm_4
+  event 2 5 gml_Object_oEnemy_Soldier_Advanced_Alarm_5
+  event 2 6 gml_Object_oEnemy_Soldier_Advanced_Alarm_6
+  event 2 7 gml_Object_oEnemy_Soldier_Advanced_Alarm_7
+  event 3 0 gml_Object_oEnemy_Soldier_Advanced_Step_0
+  event 3 2 gml_Object_oEnemy_Soldier_Advanced_Step_2
+  event 3 1 gml_Object_oEnemy_Soldier_Advanced_Step_1
+  event 8 0 gml_Object_oEnemy_Soldier_Advanced_Draw_0
+object oEnemy_Soldier_Mace
+  sprite sEnemy_Soldier_Slasher_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Soldier_Mace_Create_0
+  event 1 0 gml_Object_oEnemy_Soldier_Mace_Destroy_0
+  event 2 0 gml_Object_oEnemy_Soldier_Mace_Alarm_0
+  event 2 1 gml_Object_oEnemy_Soldier_Mace_Alarm_1
+  event 2 2 gml_Object_oEnemy_Soldier_Mace_Alarm_2
+  event 2 3 gml_Object_oEnemy_Soldier_Mace_Alarm_3
+  event 2 4 gml_Object_oEnemy_Soldier_Mace_Alarm_4
+  event 3 0 gml_Object_oEnemy_Soldier_Mace_Step_0
+  event 3 2 gml_Object_oEnemy_Soldier_Mace_Step_2
+  event 8 0 gml_Object_oEnemy_Soldier_Mace_Draw_0
+object oEnemy_Soldier_Simple
+  sprite sEnemy_Soldier_Simple_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Soldier_Simple_Create_0
+  event 2 0 gml_Object_oEnemy_Soldier_Simple_Alarm_0
+  event 2 1 gml_Object_oEnemy_Soldier_Simple_Alarm_1
+  event 2 2 gml_Object_oEnemy_Soldier_Simple_Alarm_2
+  event 3 0 gml_Object_oEnemy_Soldier_Simple_Step_0
+  event 8 0 gml_Object_oEnemy_Soldier_Simple_Draw_0
+object oEnemy_Soldier_Slasher
+  sprite sEnemy_Soldier_Slasher_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Soldier_Slasher_Create_0
+  event 1 0 gml_Object_oEnemy_Soldier_Slasher_Destroy_0
+  event 2 0 gml_Object_oEnemy_Soldier_Slasher_Alarm_0
+  event 2 1 gml_Object_oEnemy_Soldier_Slasher_Alarm_1
+  event 3 0 gml_Object_oEnemy_Soldier_Slasher_Step_0
+  event 3 2 gml_Object_oEnemy_Soldier_Slasher_Step_2
+  event 8 0 gml_Object_oEnemy_Soldier_Slasher_Draw_0
+object oEnemy_Tektite
+  sprite sEnemy_Tektite_Standing
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Tektite_Create_0
+  event 2 0 gml_Object_oEnemy_Tektite_Alarm_0
+  event 3 0 gml_Object_oEnemy_Tektite_Step_0
+  event 8 0 gml_Object_oEnemy_Tektite_Draw_0
+object oEnemy_Wizzrobe
+  sprite sEnemy_Wizzrobe_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Wizzrobe_Create_0
+  event 2 0 gml_Object_oEnemy_Wizzrobe_Alarm_0
+  event 2 1 gml_Object_oEnemy_Wizzrobe_Alarm_1
+  event 2 2 gml_Object_oEnemy_Wizzrobe_Alarm_2
+  event 2 3 gml_Object_oEnemy_Wizzrobe_Alarm_3
+  event 3 0 gml_Object_oEnemy_Wizzrobe_Step_0
+  event 8 0 gml_Object_oEnemy_Wizzrobe_Draw_0
+object oEnemy_Zazak
+  sprite sEnemy_Zazak_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Zazak_Create_0
+  event 2 0 gml_Object_oEnemy_Zazak_Alarm_0
+  event 2 1 gml_Object_oEnemy_Zazak_Alarm_1
+  event 2 2 gml_Object_oEnemy_Zazak_Alarm_2
+  event 2 3 gml_Object_oEnemy_Zazak_Alarm_3
+  event 2 4 -
+  event 3 0 gml_Object_oEnemy_Zazak_Step_0
+  event 8 0 gml_Object_oEnemy_Zazak_Draw_0
+object oEnemy_Zirro_Bomb
+  sprite sEnemy_Zirro_Bomb
+  parent oEffects
+  event 0 0 gml_Object_oEnemy_Zirro_Bomb_Create_0
+  event 3 0 gml_Object_oEnemy_Zirro_Bomb_Step_0
+  event 8 0 gml_Object_oEnemy_Zirro_Bomb_Draw_0
+object oEnemy_Zirro_BombExplosion
+  sprite sEnemy_Zirro_BombExplosion
+  parent oEffects
+  event 0 0 gml_Object_oEnemy_Zirro_BombExplosion_Create_0
+  event 3 0 gml_Object_oEnemy_Zirro_BombExplosion_Step_0
+object oEnemy_Zirro
+  sprite sEnemy_Zirro_Down
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Zirro_Create_0
+  event 2 0 gml_Object_oEnemy_Zirro_Alarm_0
+  event 2 1 gml_Object_oEnemy_Zirro_Alarm_1
+  event 2 2 -
+  event 3 0 gml_Object_oEnemy_Zirro_Step_0
+  event 8 0 gml_Object_oEnemy_Zirro_Draw_0
+object oEnemy_Zol
+  sprite sEnemy_Zol
+  parent oEnemy
+  event 0 0 gml_Object_oEnemy_Zol_Create_0
+  event 1 0 gml_Object_oEnemy_Zol_Destroy_0
+  event 2 0 gml_Object_oEnemy_Zol_Alarm_0
+  event 2 1 gml_Object_oEnemy_Zol_Alarm_1
+  event 2 2 gml_Object_oEnemy_Zol_Alarm_2
+  event 3 0 gml_Object_oEnemy_Zol_Step_0
+  event 8 0 gml_Object_oEnemy_Zol_Draw_0
+object oEnemy
+  event 0 0 gml_Object_oEnemy_Create_0
+  event 1 0 gml_Object_oEnemy_Destroy_0
+  event 3 0 gml_Object_oEnemy_Step_0
+  event 8 0 gml_Object_oEnemy_Draw_0
+object oEnemyTrap
+  invisible
+  event 0 0 gml_Object_oEnemyTrap_Create_0
+  event 1 0 gml_Object_oEnemyTrap_Destroy_0
+  event 3 0 gml_Object_oEnemyTrap_Step_0
+  event 8 0 gml_Object_oEnemyTrap_Draw_0
+object oExplosion_Large
+  sprite sExplosion_Large
+  parent oEffects
+  event 0 0 gml_Object_oExplosion_Large_Create_0
+object oExplosionLight
+  parent oEffects
+  event 0 0 gml_Object_oExplosionLight_Create_0
+  event 2 0 gml_Object_oExplosionLight_Alarm_0
+  event 3 2 gml_Object_oExplosionLight_Step_2
+object oFairy_Health
+  sprite sFairy_Health
+  event 0 0 gml_Object_oFairy_Health_Create_0
+  event 1 0 gml_Object_oFairy_Health_Destroy_0
+  event 2 0 gml_Object_oFairy_Health_Alarm_0
+  event 2 1 gml_Object_oFairy_Health_Alarm_1
+  event 2 2 gml_Object_oFairy_Health_Alarm_2
+  event 3 0 gml_Object_oFairy_Health_Step_0
+  event 8 0 gml_Object_oFairy_Health_Draw_0
+object oFairy_Queen
+  sprite sFairy_Queen
+  event 0 0 gml_Object_oFairy_Queen_Create_0
+  event 1 0 gml_Object_oFairy_Queen_Destroy_0
+  event 2 0 gml_Object_oFairy_Queen_Alarm_0
+  event 2 1 gml_Object_oFairy_Queen_Alarm_1
+  event 2 2 gml_Object_oFairy_Queen_Alarm_2
+  event 2 3 gml_Object_oFairy_Queen_Alarm_3
+  event 3 0 gml_Object_oFairy_Queen_Step_0
+  event 8 0 gml_Object_oFairy_Queen_Draw_0
+object oFinalBossGate
+  event 0 0 gml_Object_oFinalBossGate_Create_0
+  event 1 0 gml_Object_oFinalBossGate_Destroy_0
+  event 2 0 gml_Object_oFinalBossGate_Alarm_0
+  event 3 0 gml_Object_oFinalBossGate_Step_0
+  event 8 0 gml_Object_oFinalBossGate_Draw_0
+object oFireEffect
+  sprite sFireEffect_Long
+  parent oEffects
+  event 0 0 gml_Object_oFireEffect_Create_0
+  event 2 0 gml_Object_oFireEffect_Alarm_0
+  event 3 0 gml_Object_oFireEffect_Step_0
+object oFireIceTower
+  event 0 0 gml_Object_oFireIceTower_Create_0
+  event 2 0 gml_Object_oFireIceTower_Alarm_0
+object oFireTower_MultiExplosion
+  event 0 0 gml_Object_oFireTower_MultiExplosion_Create_0
+  event 2 0 gml_Object_oFireTower_MultiExplosion_Alarm_0
+object oFireTower
+  sprite sFireTower
+  parent oEffects
+  event 0 0 gml_Object_oFireTower_Create_0
+  event 3 0 gml_Object_oFireTower_Step_0
+  event 8 0 gml_Object_oFireTower_Draw_0
+  event 12 0 gml_Object_oFireTower_CleanUp_0
+object oFloorSwitch
+  sprite sFloorSwitch
+  parent oSwitch
+  event 3 0 gml_Object_oFloorSwitch_Step_0
+  event 8 0 gml_Object_oFloorSwitch_Draw_0
+object oFrog
+  sprite sFrog
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oFrog_Create_0
+  event 2 2 gml_Object_oFrog_Alarm_2
+  event 2 3 gml_Object_oFrog_Alarm_3
+object oGame
+  event 0 0 gml_Object_oGame_Create_0
+  event 2 0 gml_Object_oGame_Alarm_0
+  event 3 1 gml_Object_oGame_Step_1
+  event 8 73 gml_Object_oGame_Draw_73
+  event 8 0 gml_Object_oGame_Draw_0
+object oGem
+  sprite sItem_Gem
+  parent oPickupObj
+  event 0 0 gml_Object_oGem_Create_0
+  event 3 0 gml_Object_oGem_Step_0
+object oGemPondWater
+  sprite sGemPondWater
+  event 0 0 gml_Object_oGemPondWater_Create_0
+  event 8 0 gml_Object_oGemPondWater_Draw_0
+object oGemRock
+  sprite sGemRock
+  event 0 0 gml_Object_oGemRock_Create_0
+  event 8 0 gml_Object_oGemRock_Draw_0
+object oHeartGuy
+  sprite sHeartGuy1
+  event 0 0 gml_Object_oHeartGuy_Create_0
+  event 1 0 gml_Object_oHeartGuy_Destroy_0
+  event 2 0 gml_Object_oHeartGuy_Alarm_0
+  event 3 0 gml_Object_oHeartGuy_Step_0
+  event 8 0 gml_Object_oHeartGuy_Draw_0
+object oHookshot
+  sprite sHookshot_Spear
+  parent oProjectile
+  event 0 0 gml_Object_oHookshot_Create_0
+  event 1 0 gml_Object_oHookshot_Destroy_0
+  event 3 0 gml_Object_oHookshot_Step_0
+  event 8 0 gml_Object_oHookshot_Draw_0
+  event 12 0 gml_Object_oHookshot_CleanUp_0
+object oHouseDoor
+  sprite sHouseDoor
+  event 0 0 gml_Object_oHouseDoor_Create_0
+  event 1 0 gml_Object_oHouseDoor_Destroy_0
+  event 2 0 gml_Object_oHouseDoor_Alarm_0
+  event 3 0 -
+  event 8 0 gml_Object_oHouseDoor_Draw_0
+object oHUD
+  event 0 0 gml_Object_oHUD_Create_0
+  event 2 0 gml_Object_oHUD_Alarm_0
+  event 2 1 -
+  event 2 2 -
+  event 3 2 gml_Object_oHUD_Step_2
+  event 8 0 gml_Object_oHUD_Draw_0
+object oHungryGuy
+  sprite sHungryGuy
+  parent oDeadHungryGuy
+  event 0 0 gml_Object_oHungryGuy_Create_0
+  event 1 0 gml_Object_oHungryGuy_Destroy_0
+  event 2 0 -
+  event 3 0 gml_Object_oHungryGuy_Step_0
+  event 8 0 gml_Object_oHungryGuy_Draw_0
+object oIceShard
+  event 0 0 gml_Object_oIceShard_Create_0
+  event 3 0 gml_Object_oIceShard_Step_0
+  event 8 0 gml_Object_oIceShard_Draw_0
+object oIceTower
+  sprite sFireTower
+  parent oEffects
+  event 0 0 gml_Object_oIceTower_Create_0
+  event 3 0 gml_Object_oIceTower_Step_0
+  event 8 0 gml_Object_oIceTower_Draw_0
+  event 12 0 gml_Object_oIceTower_CleanUp_0
+object oInit
+  event 0 0 gml_Object_oInit_Create_0
+  event 2 0 gml_Object_oInit_Alarm_0
+  event 2 1 gml_Object_oInit_Alarm_1
+  event 2 2 gml_Object_oInit_Alarm_2
+  event 8 0 gml_Object_oInit_Draw_0
+  event 8 77 gml_Object_oInit_Draw_77
+object oInputRemap
+  event 0 0 gml_Object_oInputRemap_Create_0
+  event 3 0 gml_Object_oInputRemap_Step_0
+object oIntro
+  event 0 0 gml_Object_oIntro_Create_0
+  event 2 0 gml_Object_oIntro_Alarm_0
+  event 2 1 gml_Object_oIntro_Alarm_1
+  event 2 2 gml_Object_oIntro_Alarm_2
+  event 2 3 gml_Object_oIntro_Alarm_3
+  event 2 4 gml_Object_oIntro_Alarm_4
+  event 2 5 gml_Object_oIntro_Alarm_5
+  event 3 0 gml_Object_oIntro_Step_0
+  event 3 2 gml_Object_oIntro_Step_2
+  event 8 0 gml_Object_oIntro_Draw_0
+  event 12 0 gml_Object_oIntro_CleanUp_0
+object oInventory
+  sprite sHUD_Window_Inventory
+  event 0 0 gml_Object_oInventory_Create_0
+  event 1 0 gml_Object_oInventory_Destroy_0
+  event 3 0 gml_Object_oInventory_Step_0
+  event 3 2 gml_Object_oInventory_Step_2
+  event 8 0 gml_Object_oInventory_Draw_0
+object oInventoryFull
+  sprite sWindow_InventoryFull
+  event 0 0 gml_Object_oInventoryFull_Create_0
+  event 3 2 gml_Object_oInventoryFull_Step_2
+  event 8 0 gml_Object_oInventoryFull_Draw_0
+object oItem_ArrowQuiver
+  sprite sItem_ArrowQuiver
+  parent oItem
+object oItem_Arrows
+  sprite sItem_Arrows
+  parent oItem
+  event 0 0 gml_Object_oItem_Arrows_Create_0
+  event 3 2 gml_Object_oItem_Arrows_Step_2
+object oItem_Bag
+  sprite sItem_Bag
+  parent oItem
+  event 0 0 gml_Object_oItem_Bag_Create_0
+object oItem_BombBag
+  sprite sItem_BombBag
+  parent oItem
+  event 0 0 gml_Object_oItem_BombBag_Create_0
+object oItem_Bombs
+  sprite sItem_Bombs
+  parent oItem
+  event 0 0 gml_Object_oItem_Bombs_Create_0
+  event 3 2 gml_Object_oItem_Bombs_Step_2
+object oItem_Book
+  sprite sItem_Book
+  parent oItem
+  event 0 0 gml_Object_oItem_Book_Create_0
+object oItem_Boomerang
+  sprite sItem_Boomerang
+  parent oItem
+  event 0 0 gml_Object_oItem_Boomerang_Create_0
+object oItem_Bow
+  sprite sItem_Bow
+  parent oItem
+  event 0 0 gml_Object_oItem_Bow_Create_0
+object oItem_Cane
+  sprite sItem_Cane
+  parent oItem
+  event 0 0 gml_Object_oItem_Cane_Create_0
+object oItem_Cape
+  sprite sItem_Cape
+  parent oItem
+  event 0 0 gml_Object_oItem_Cape_Create_0
+object oItem_Compass
+  sprite sItem_Compass
+  parent oItem
+  event 0 0 gml_Object_oItem_Compass_Create_0
+object oItem_ContactLens
+  sprite sItem_ContactLense
+  parent oItem
+  event 0 0 gml_Object_oItem_ContactLens_Create_0
+object oItem_Coupon
+  sprite sItem_Coupon
+  parent oItem
+  event 0 0 gml_Object_oItem_Coupon_Create_0
+object oItem_Crystal
+  sprite sItem_Crystal
+  parent oItem
+  event 0 0 gml_Object_oItem_Crystal_Create_0
+  event 3 0 gml_Object_oItem_Crystal_Step_0
+  event 12 0 gml_Object_oItem_Crystal_CleanUp_0
+object oItem_Fairy
+  sprite sItem_Fairy
+  parent oItem
+  event 0 0 gml_Object_oItem_Fairy_Create_0
+  event 1 0 gml_Object_oItem_Fairy_Destroy_0
+  event 2 0 gml_Object_oItem_Fairy_Alarm_0
+  event 2 1 gml_Object_oItem_Fairy_Alarm_1
+  event 3 0 gml_Object_oItem_Fairy_Step_0
+  event 3 1 gml_Object_oItem_Fairy_Step_1
+  event 8 0 gml_Object_oItem_Fairy_Draw_0
+object oItem_Food
+  sprite sItem_Food
+  parent oItem
+  event 0 0 gml_Object_oItem_Food_Create_0
+  event 3 1 gml_Object_oItem_Food_Step_1
+object oItem_Gem
+  sprite sItem_Gem
+  parent oItem
+  event 0 0 gml_Object_oItem_Gem_Create_0
+  event 2 1 gml_Object_oItem_Gem_Alarm_1
+  event 2 2 gml_Object_oItem_Gem_Alarm_2
+object oItem_GemBag
+  sprite sItem_GemBag
+  parent oItem
+  event 0 0 gml_Object_oItem_GemBag_Create_0
+object oItem_Gloves
+  sprite sItem_Gloves
+  parent oItem
+  event 0 0 gml_Object_oItem_Gloves_Create_0
+object oItem_Heart
+  sprite sItem_Heart
+  parent oItem
+  invisible
+  event 0 0 gml_Object_oItem_Heart_Create_0
+object oItem_HeartPiece
+  sprite sItem_HeartPiece
+  parent oItem
+  invisible
+  event 0 0 gml_Object_oItem_HeartPiece_Create_0
+object oItem_Hookshot
+  sprite sItem_Hookshot
+  parent oItem
+  event 0 0 gml_Object_oItem_Hookshot_Create_0
+object oItem_Key_Master
+  sprite sItem_Key_Master
+  parent oItem
+  event 0 0 gml_Object_oItem_Key_Master_Create_0
+object oItem_Key_Special
+  sprite sItem_Key_Special
+  parent oItem
+  event 0 0 gml_Object_oItem_Key_Special_Create_0
+object oItem_Key
+  sprite sItem_Key
+  parent oItem
+  event 0 0 gml_Object_oItem_Key_Create_0
+object oItem_Kinstone_Main
+  sprite sItem_Kinstone_Main
+  event 0 0 gml_Object_oItem_Kinstone_Main_Create_0
+  event 2 0 gml_Object_oItem_Kinstone_Main_Alarm_0
+  event 2 1 gml_Object_oItem_Kinstone_Main_Alarm_1
+  event 2 2 gml_Object_oItem_Kinstone_Main_Alarm_2
+  event 2 3 gml_Object_oItem_Kinstone_Main_Alarm_3
+  event 3 0 gml_Object_oItem_Kinstone_Main_Step_0
+  event 8 0 gml_Object_oItem_Kinstone_Main_Draw_0
+  event 12 0 gml_Object_oItem_Kinstone_Main_CleanUp_0
+object oItem_Kinstone
+  sprite sItem_Kinstone
+  parent oItem
+  event 0 0 gml_Object_oItem_Kinstone_Create_0
+object oItem_Lamp
+  sprite sItem_Lamp
+  parent oItem
+  event 0 0 gml_Object_oItem_Lamp_Create_0
+object oItem_Letter
+  sprite sItem_Letter
+  parent oItem
+object oItem_Magic_Large
+  sprite sItem_Magic_Large
+  parent oItem
+  event 0 0 gml_Object_oItem_Magic_Large_Create_0
+object oItem_Magic
+  sprite sItem_Magic
+  parent oItem
+  event 0 0 gml_Object_oItem_Magic_Create_0
+object oItem_Map
+  sprite sItem_Map
+  parent oItem
+  event 0 0 gml_Object_oItem_Map_Create_0
+object oItem_Medallion
+  sprite sItem_Medallion
+  parent oItem
+  event 0 0 gml_Object_oItem_Medallion_Create_0
+object oItem_Mirror
+  sprite sItem_Mirror
+  parent oItem
+  event 0 0 gml_Object_oItem_Mirror_Create_0
+object oItem_MoonPearl
+  sprite sItem_MoonPearl
+  parent oItem
+  event 0 0 gml_Object_oItem_MoonPearl_Create_0
+  event 3 0 gml_Object_oItem_MoonPearl_Step_0
+object oItem_Mushroom
+  sprite sItem_Mushroom
+  parent oItem
+object oItem_Orb
+  sprite sItem_Orb
+  parent oItem
+  event 0 0 gml_Object_oItem_Orb_Create_0
+object oItem_Pendant
+  sprite sItem_Pendant
+  parent oItem
+  event 0 0 gml_Object_oItem_Pendant_Create_0
+object oItem_Pop
+  sprite sItem_Pop
+  parent oItem
+  event 0 0 gml_Object_oItem_Pop_Create_0
+object oItem_Potion
+  sprite sItem_Potion
+  parent oItem
+  event 0 0 gml_Object_oItem_Potion_Create_0
+object oItem_Powder
+  sprite sItem_Powder
+  parent oItem
+object oItem_Ring
+  sprite sItem_Ring
+  parent oItem
+  event 0 0 gml_Object_oItem_Ring_Create_0
+object oItem_Rod
+  sprite sItem_Rod
+  parent oItem
+  event 0 0 gml_Object_oItem_Rod_Create_0
+object oItem_Rupee
+  sprite sItem_Rupee
+  parent oItem
+  event 0 0 gml_Object_oItem_Rupee_Create_0
+  event 3 2 gml_Object_oItem_Rupee_Step_2
+object oItem_Shield
+  sprite sItem_Shield
+  parent oItem
+  event 0 0 gml_Object_oItem_Shield_Create_0
+object oItem_Star
+  sprite sItem_Star
+  parent oItem
+  event 0 0 gml_Object_oItem_Star_Create_0
+  event 1 0 gml_Object_oItem_Star_Destroy_0
+  event 3 0 gml_Object_oItem_Star_Step_0
+object oItem_Stopwatch
+  sprite sItem_Stopwatch
+  parent oItem
+  event 0 0 gml_Object_oItem_Stopwatch_Create_0
+object oItem_Sword
+  sprite sItem_Sword
+  parent oItem
+  event 0 0 gml_Object_oItem_Sword_Create_0
+object oItem_Treasure
+  sprite sItem_Treasure
+  parent oItem
+  event 0 0 gml_Object_oItem_Treasure_Create_0
+  event 8 0 gml_Object_oItem_Treasure_Draw_0
+object oItem_Tunic
+  sprite sItem_Tunic
+  parent oItem
+  event 0 0 gml_Object_oItem_Tunic_Create_0
+object oItem_WishStone
+  sprite sItem_WishStone
+  parent oItem
+object oItem
+  invisible
+  event 0 0 gml_Object_oItem_Create_0
+  event 1 0 gml_Object_oItem_Destroy_0
+  event 2 0 gml_Object_oItem_Alarm_0
+  event 3 0 gml_Object_oItem_Step_0
+  event 8 0 gml_Object_oItem_Draw_0
+object oKeyBlock
+  sprite sKeyBlock
+  parent oWall
+  event 0 0 gml_Object_oKeyBlock_Create_0
+  event 1 0 gml_Object_oKeyBlock_Destroy_0
+  event 2 0 gml_Object_oKeyBlock_Alarm_0
+  event 8 0 gml_Object_oKeyBlock_Draw_0
+object oLampFlame
+  sprite sLampFlame
+  event 0 0 gml_Object_oLampFlame_Create_0
+  event 7 7 gml_Object_oLampFlame_Other_7
+object oLeaf_Inside
+  sprite sLeaf
+  event 0 0 gml_Object_oLeaf_Inside_Create_0
+  event 2 0 gml_Object_oLeaf_Inside_Alarm_0
+  event 3 0 gml_Object_oLeaf_Inside_Step_0
+  event 8 0 gml_Object_oLeaf_Inside_Draw_0
+object oLeaf_Outside
+  sprite sLeaf
+  event 0 0 gml_Object_oLeaf_Outside_Create_0
+  event 2 0 gml_Object_oLeaf_Outside_Alarm_0
+  event 3 0 gml_Object_oLeaf_Outside_Step_0
+  event 8 0 gml_Object_oLeaf_Outside_Draw_0
+object oLink_HitBox
+  sprite sLink_HitBox
+  invisible
+object oLink
+  invisible
+  event 0 0 gml_Object_oLink_Create_0
+  event 2 0 gml_Object_oLink_Alarm_0
+  event 2 1 gml_Object_oLink_Alarm_1
+  event 2 2 gml_Object_oLink_Alarm_2
+  event 2 3 gml_Object_oLink_Alarm_3
+  event 2 4 gml_Object_oLink_Alarm_4
+  event 2 5 gml_Object_oLink_Alarm_5
+  event 2 6 gml_Object_oLink_Alarm_6
+  event 2 7 gml_Object_oLink_Alarm_7
+  event 2 8 gml_Object_oLink_Alarm_8
+  event 2 9 gml_Object_oLink_Alarm_9
+  event 3 0 gml_Object_oLink_Step_0
+  event 3 2 gml_Object_oLink_Step_2
+  event 8 0 gml_Object_oLink_Draw_0
+  event 12 0 gml_Object_oLink_CleanUp_0
+object oLinkDeath
+  event 0 0 gml_Object_oLinkDeath_Create_0
+  event 2 0 gml_Object_oLinkDeath_Alarm_0
+  event 2 1 gml_Object_oLinkDeath_Alarm_1
+  event 2 2 gml_Object_oLinkDeath_Alarm_2
+  event 2 3 gml_Object_oLinkDeath_Alarm_3
+  event 2 4 gml_Object_oLinkDeath_Alarm_4
+  event 2 5 gml_Object_oLinkDeath_Alarm_5
+  event 2 6 gml_Object_oLinkDeath_Alarm_6
+  event 2 7 gml_Object_oLinkDeath_Alarm_7
+  event 2 8 gml_Object_oLinkDeath_Alarm_8
+  event 2 9 gml_Object_oLinkDeath_Alarm_9
+  event 2 10 gml_Object_oLinkDeath_Alarm_10
+  event 2 11 gml_Object_oLinkDeath_Alarm_11
+  event 3 0 gml_Object_oLinkDeath_Step_0
+  event 8 0 gml_Object_oLinkDeath_Draw_0
+object oLinkRevive
+  sprite sSwordBeam_0
+  event 0 0 gml_Object_oLinkRevive_Create_0
+  event 2 0 gml_Object_oLinkRevive_Alarm_0
+  event 2 1 gml_Object_oLinkRevive_Alarm_1
+  event 3 0 gml_Object_oLinkRevive_Step_0
+  event 8 0 gml_Object_oLinkRevive_Draw_0
+object oMap
+  sprite sMap
+  event 0 0 gml_Object_oMap_Create_0
+  event 1 0 gml_Object_oMap_Destroy_0
+  event 3 0 gml_Object_oMap_Step_0
+  event 3 2 gml_Object_oMap_Step_2
+  event 8 0 gml_Object_oMap_Draw_0
+object oMedallion
+  event 0 0 gml_Object_oMedallion_Create_0
+  event 1 0 gml_Object_oMedallion_Destroy_0
+  event 2 0 gml_Object_oMedallion_Alarm_0
+  event 2 1 gml_Object_oMedallion_Alarm_1
+  event 3 0 gml_Object_oMedallion_Step_0
+object oMenu_Game
+  sprite sHUD_Window_Curse
+  event 0 0 gml_Object_oMenu_Game_Create_0
+  event 1 0 gml_Object_oMenu_Game_Destroy_0
+  event 2 0 gml_Object_oMenu_Game_Alarm_0
+  event 3 0 gml_Object_oMenu_Game_Step_0
+  event 8 0 gml_Object_oMenu_Game_Draw_0
+object oMenu
+  event 0 0 gml_Object_oMenu_Create_0
+  event 2 0 gml_Object_oMenu_Alarm_0
+  event 3 0 gml_Object_oMenu_Step_0
+  event 8 0 gml_Object_oMenu_Draw_0
+  event 12 0 gml_Object_oMenu_CleanUp_0
+object oMenuWin
+  sprite sMenuWin
+  event 0 0 gml_Object_oMenuWin_Create_0
+  event 8 0 gml_Object_oMenuWin_Draw_0
+object oMineCart
+  sprite sMineCart_Right
+  event 0 0 gml_Object_oMineCart_Create_0
+  event 3 0 gml_Object_oMineCart_Step_0
+  event 8 0 gml_Object_oMineCart_Draw_0
+object oMineCartAction
+  sprite sMineCartAction
+  invisible
+  event 0 0 gml_Object_oMineCartAction_Create_0
+  event 2 0 gml_Object_oMineCartAction_Alarm_0
+  event 3 0 gml_Object_oMineCartAction_Step_0
+object oMineCartDirSwitch
+  sprite sMineCartDirSwitch_LeftToDown
+  event 0 0 gml_Object_oMineCartDirSwitch_Create_0
+  event 3 0 gml_Object_oMineCartDirSwitch_Step_0
+  event 7 7 gml_Object_oMineCartDirSwitch_Other_7
+  event 8 0 gml_Object_oMineCartDirSwitch_Draw_0
+object oMineFire
+  sprite sMineFire
+  event 0 0 gml_Object_oMineFire_Create_0
+  event 1 0 gml_Object_oMineFire_Destroy_0
+  event 3 0 gml_Object_oMineFire_Step_0
+object oMiner_ShopKeeper
+  sprite sMiner_ShopKeeper_Down
+  parent oNPC_Sitting
+object oMovingFloor
+  event 0 0 gml_Object_oMovingFloor_Create_0
+  event 8 0 gml_Object_oMovingFloor_Draw_0
+object oMultiExplosion_Large
+  event 0 0 gml_Object_oMultiExplosion_Large_Create_0
+  event 2 0 gml_Object_oMultiExplosion_Large_Alarm_0
+object oMusic
+  event 0 0 gml_Object_oMusic_Create_0
+  event 2 0 gml_Object_oMusic_Alarm_0
+  event 3 0 gml_Object_oMusic_Step_0
+object oNonDuplicatableList
+  event 8 0 gml_Object_oNonDuplicatableList_Draw_0
+object oNPC_OldLady
+  sprite sNPC_OldLady
+  event 0 0 gml_Object_oNPC_OldLady_Create_0
+  event 2 0 gml_Object_oNPC_OldLady_Alarm_0
+  event 2 1 gml_Object_oNPC_OldLady_Alarm_1
+  event 2 2 gml_Object_oNPC_OldLady_Alarm_2
+  event 2 3 gml_Object_oNPC_OldLady_Alarm_3
+  event 3 0 gml_Object_oNPC_OldLady_Step_0
+  event 3 2 gml_Object_oNPC_OldLady_Step_2
+  event 8 0 gml_Object_oNPC_OldLady_Draw_0
+object oNPC_Sitting
+  parent oNPC
+  event 0 0 gml_Object_oNPC_Sitting_Create_0
+  event 2 1 gml_Object_oNPC_Sitting_Alarm_1
+  event 3 0 gml_Object_oNPC_Sitting_Step_0
+object oNPC_Walking
+  parent oNPC
+  event 0 0 gml_Object_oNPC_Walking_Create_0
+  event 2 0 gml_Object_oNPC_Walking_Alarm_0
+  event 3 0 gml_Object_oNPC_Walking_Step_0
+object oNPC
+  event 0 0 gml_Object_oNPC_Create_0
+  event 2 0 gml_Object_oNPC_Alarm_0
+  event 3 2 gml_Object_oNPC_Step_2
+  event 8 0 gml_Object_oNPC_Draw_0
+  event 12 0 gml_Object_oNPC_CleanUp_0
+object oOrb
+  sprite sOrb
+  parent oPickupObj
+  event 0 0 gml_Object_oOrb_Create_0
+  event 3 2 gml_Object_oOrb_Step_2
+object oPendantAlert
+  sprite sItem_Pendant
+  event 0 0 gml_Object_oPendantAlert_Create_0
+  event 2 0 gml_Object_oPendantAlert_Alarm_0
+  event 3 0 gml_Object_oPendantAlert_Step_0
+  event 8 0 gml_Object_oPendantAlert_Draw_0
+object oPickupObj
+  event 0 0 gml_Object_oPickupObj_Create_0
+  event 2 11 gml_Object_oPickupObj_Alarm_11
+  event 3 0 gml_Object_oPickupObj_Step_0
+  event 8 0 gml_Object_oPickupObj_Draw_0
+object oPitfall_Bat
+  sprite sPitfall_Bat
+  parent oPitfall_Enemy
+  event 0 0 gml_Object_oPitfall_Bat_Create_0
+  event 3 0 gml_Object_oPitfall_Bat_Step_0
+object oPitfall_Eagle
+  sprite sPitfall_Eagle
+  parent oPitfall_Enemy
+  event 0 0 gml_Object_oPitfall_Eagle_Create_0
+  event 3 0 gml_Object_oPitfall_Eagle_Step_0
+object oPitfall_Enemy
+  event 0 0 gml_Object_oPitfall_Enemy_Create_0
+  event 3 0 gml_Object_oPitfall_Enemy_Step_0
+  event 8 0 gml_Object_oPitfall_Enemy_Draw_0
+object oPitfall_Frog
+  sprite sPitfall_Frog
+  parent oPitfall_Enemy
+  event 0 0 gml_Object_oPitfall_Frog_Create_0
+  event 2 0 gml_Object_oPitfall_Frog_Alarm_0
+  event 2 1 gml_Object_oPitfall_Frog_Alarm_1
+  event 3 0 gml_Object_oPitfall_Frog_Step_0
+  event 8 0 gml_Object_oPitfall_Frog_Draw_0
+object oPitfall_Gold
+  sprite sPitfall_Gold
+  parent oPitfall_Treasure
+  event 0 0 gml_Object_oPitfall_Gold_Create_0
+object oPitfall_Harry
+  sprite sPitfall_Harry_Standing
+  event 0 0 gml_Object_oPitfall_Harry_Create_0
+  event 2 0 gml_Object_oPitfall_Harry_Alarm_0
+  event 3 0 gml_Object_oPitfall_Harry_Step_0
+  event 8 0 gml_Object_oPitfall_Harry_Draw_0
+object oPitfall_Ring
+  sprite sPitfall_Ring
+  parent oPitfall_Treasure
+  event 0 0 gml_Object_oPitfall_Ring_Create_0
+object oPitfall_Scorpion
+  sprite sPitfall_Scorpion
+  parent oPitfall_Enemy
+  event 0 0 gml_Object_oPitfall_Scorpion_Create_0
+object oPitfall_Treasure
+  event 0 0 gml_Object_oPitfall_Treasure_Create_0
+  event 8 0 gml_Object_oPitfall_Treasure_Draw_0
+object oPoof_NoSound
+  sprite sPoof
+  parent oEffects
+object oPoof
+  sprite sPoof
+  parent oEffects
+  event 0 0 gml_Object_oPoof_Create_0
+object oPoolTable
+  sprite sPoolTable
+  event 0 0 gml_Object_oPoolTable_Create_0
+  event 8 0 gml_Object_oPoolTable_Draw_0
+object oPopMachine
+  sprite sPopMachine
+  event 0 0 gml_Object_oPopMachine_Create_0
+  event 3 0 gml_Object_oPopMachine_Step_0
+  event 8 0 gml_Object_oPopMachine_Draw_0
+  event 12 0 gml_Object_oPopMachine_CleanUp_0
+object oPot
+  sprite sPot
+  parent oPickupObj
+  event 0 0 gml_Object_oPot_Create_0
+  event 2 0 gml_Object_oPot_Alarm_0
+  event 3 2 gml_Object_oPot_Step_2
+object oPotExplosion
+  sprite sPotExplosion
+  parent oEffects
+  event 0 0 gml_Object_oPotExplosion_Create_0
+  event 8 0 gml_Object_oPotExplosion_Draw_0
+object oPowder
+  sprite sPowder_Right
+  event 0 0 gml_Object_oPowder_Create_0
+  event 3 0 gml_Object_oPowder_Step_0
+  event 7 7 gml_Object_oPowder_Other_7
+object oPrisoner
+  sprite sPrisoner0
+  event 0 0 gml_Object_oPrisoner_Create_0
+  event 2 0 gml_Object_oPrisoner_Alarm_0
+  event 3 0 gml_Object_oPrisoner_Step_0
+  event 3 2 -
+  event 3 1 gml_Object_oPrisoner_Step_1
+  event 8 0 gml_Object_oPrisoner_Draw_0
+object oProbStats
+  event 0 0 gml_Object_oProbStats_Create_0
+  event 2 0 gml_Object_oProbStats_Alarm_0
+  event 3 0 gml_Object_oProbStats_Step_0
+  event 8 0 gml_Object_oProbStats_Draw_0
+object oProjectile
+  event 0 0 gml_Object_oProjectile_Create_0
+  event 1 0 gml_Object_oProjectile_Destroy_0
+  event 2 10 gml_Object_oProjectile_Alarm_10
+  event 2 11 gml_Object_oProjectile_Alarm_11
+  event 3 0 gml_Object_oProjectile_Step_0
+object oPushBlock
+  sprite sPushBlock
+  parent oWall
+  event 0 0 gml_Object_oPushBlock_Create_0
+  event 3 1 gml_Object_oPushBlock_Step_1
+  event 8 0 gml_Object_oPushBlock_Draw_0
+object oQuit
+  event 0 0 gml_Object_oQuit_Create_0
+  event 3 1 gml_Object_oQuit_Step_1
+object oRainDrop
+  sprite sRainDrop
+  event 0 0 gml_Object_oRainDrop_Create_0
+  event 3 0 gml_Object_oRainDrop_Step_0
+  event 8 0 gml_Object_oRainDrop_Draw_0
+object oRainSplash
+  sprite sRainSplash
+  event 0 0 gml_Object_oRainSplash_Create_0
+  event 7 7 gml_Object_oRainSplash_Other_7
+  event 8 0 gml_Object_oRainSplash_Draw_0
+object oRedBall
+  sprite sRedBall
+  parent oProjectile
+  event 0 0 gml_Object_oRedBall_Create_0
+  event 1 0 gml_Object_oRedBall_Destroy_0
+  event 2 0 gml_Object_oRedBall_Alarm_0
+  event 3 0 gml_Object_oRedBall_Step_0
+object oRedBallTail
+  sprite sRedBallTail
+  parent oEffects
+  event 0 0 gml_Object_oRedBallTail_Create_0
+  event 3 0 gml_Object_oRedBallTail_Step_0
+object oRender
+  event 0 0 gml_Object_oRender_Create_0
+  event 3 0 gml_Object_oRender_Step_0
+  event 3 1 gml_Object_oRender_Step_1
+  event 8 64 gml_Object_oRender_Draw_64
+  event 12 0 gml_Object_oRender_CleanUp_0
+object oRock_Explosion
+  sprite sRock_Explosion
+  parent oEffects
+  event 8 0 gml_Object_oRock_Explosion_Draw_0
+object oRock
+  sprite sRock
+  parent oProjectile
+  event 0 0 gml_Object_oRock_Create_0
+  event 3 0 gml_Object_oRock_Step_0
+  event 8 0 gml_Object_oRock_Draw_0
+object oRod_Cane
+  event 0 0 gml_Object_oRod_Cane_Create_0
+  event 7 7 gml_Object_oRod_Cane_Other_7
+  event 8 0 gml_Object_oRod_Cane_Draw_0
+object oRodBeam
+  sprite sRodBeam
+  parent oProjectile
+  event 0 0 gml_Object_oRodBeam_Create_0
+  event 2 0 gml_Object_oRodBeam_Alarm_0
+  event 3 0 gml_Object_oRodBeam_Step_0
+  event 8 0 gml_Object_oRodBeam_Draw_0
+object oRodBeamTail
+  sprite sRodBeamTail
+  parent oEffects
+  event 0 0 gml_Object_oRodBeamTail_Create_0
+  event 3 0 gml_Object_oRodBeamTail_Step_0
+  event 8 0 gml_Object_oRodBeamTail_Draw_0
+object oRodCharger
+  sprite sRodCharger
+  event 0 0 gml_Object_oRodCharger_Create_0
+  event 1 0 gml_Object_oRodCharger_Destroy_0
+  event 2 0 gml_Object_oRodCharger_Alarm_0
+  event 3 0 gml_Object_oRodCharger_Step_0
+  event 8 0 gml_Object_oRodCharger_Draw_0
+object oRodFireEffect
+  sprite sFireEffect_Rod
+  parent oEffects
+  event 0 0 gml_Object_oRodFireEffect_Create_0
+  event 3 0 gml_Object_oRodFireEffect_Step_0
+  event 8 0 gml_Object_oRodFireEffect_Draw_0
+object oSave
+  sprite sMenuWin_Innactive
+  event 0 0 gml_Object_oSave_Create_0
+  event 2 0 gml_Object_oSave_Alarm_0
+  event 3 0 gml_Object_oSave_Step_0
+  event 8 0 gml_Object_oSave_Draw_0
+object oSaveTent
+  sprite sSaveTent
+  event 0 0 gml_Object_oSaveTent_Create_0
+  event 2 0 gml_Object_oSaveTent_Alarm_0
+  event 3 0 gml_Object_oSaveTent_Step_0
+  event 8 0 gml_Object_oSaveTent_Draw_0
+object oSaveTentFire
+  sprite sSaveTentFire
+  event 0 0 gml_Object_oSaveTentFire_Create_0
+  event 8 0 gml_Object_oSaveTentFire_Draw_0
+object oShop
+  event 0 0 gml_Object_oShop_Create_0
+  event 1 0 gml_Object_oShop_Destroy_0
+  event 3 0 gml_Object_oShop_Step_0
+object oShopKeeper
+  sprite sShopKeeper0
+  event 0 0 gml_Object_oShopKeeper_Create_0
+  event 3 0 gml_Object_oShopKeeper_Step_0
+  event 8 0 gml_Object_oShopKeeper_Draw_0
+object oShopWall
+  sprite sWallMask
+  parent oWall
+  invisible
+object oSign
+  sprite sSign
+  event 0 0 gml_Object_oSign_Create_0
+  event 1 0 -
+  event 3 0 gml_Object_oSign_Step_0
+  event 3 2 -
+  event 8 0 gml_Object_oSign_Draw_0
+  event 12 0 gml_Object_oSign_CleanUp_0
+object oSimonFrogs
+  sprite sPixel
+  event 0 0 gml_Object_oSimonFrogs_Create_0
+  event 2 0 gml_Object_oSimonFrogs_Alarm_0
+  event 3 0 gml_Object_oSimonFrogs_Step_0
+  event 8 0 gml_Object_oSimonFrogs_Draw_0
+object oSoldierWeapon_Mace
+  sprite sSoldierWeapon_Mace
+  parent oSoldierWeapon
+  invisible
+  event 0 0 gml_Object_oSoldierWeapon_Mace_Create_0
+  event 3 0 gml_Object_oSoldierWeapon_Mace_Step_0
+  event 8 0 gml_Object_oSoldierWeapon_Mace_Draw_0
+  event 8 76 gml_Object_oSoldierWeapon_Mace_Draw_76
+object oSoldierWeapon
+  sprite sSoldierWeapon_Sword_Up
+  invisible
+  event 0 0 gml_Object_oSoldierWeapon_Create_0
+  event 8 0 gml_Object_oSoldierWeapon_Draw_0
+object oSparkle
+  sprite sSparkle
+  parent oEffects
+object oSparkle2
+  sprite sSwordBeam_0
+  parent oEffects
+object oSpikeBlock
+  sprite sSpikeBlock
+  parent oWall
+  event 0 0 gml_Object_oSpikeBlock_Create_0
+  event 8 0 gml_Object_oSpikeBlock_Draw_0
+object oStarfield
+  event 0 0 gml_Object_oStarfield_Create_0
+  event 1 0 gml_Object_oStarfield_Destroy_0
+  event 3 0 gml_Object_oStarfield_Step_0
+  event 8 0 gml_Object_oStarfield_Draw_0
+object oStoreSign
+  sprite sStoreSign
+  event 0 0 gml_Object_oStoreSign_Create_0
+  event 8 0 gml_Object_oStoreSign_Draw_0
+object oSwitch
+  event 0 0 gml_Object_oSwitch_Create_0
+  event 3 0 gml_Object_oSwitch_Step_0
+object oSwitchBlock
+  sprite sSwitchBlock
+  event 0 0 gml_Object_oSwitchBlock_Create_0
+  event 3 0 gml_Object_oSwitchBlock_Step_0
+  event 8 0 gml_Object_oSwitchBlock_Draw_0
+  event 12 0 gml_Object_oSwitchBlock_CleanUp_0
+object oSword
+  sprite sSword0
+  event 0 0 gml_Object_oSword_Create_0
+  event 1 0 gml_Object_oSword_Destroy_0
+  event 3 2 gml_Object_oSword_Step_2
+  event 8 0 gml_Object_oSword_Draw_0
+object oSwordBeam_Effect
+  sprite sSwordBeam_0
+  parent oEffects
+  event 0 0 gml_Object_oSwordBeam_Effect_Create_0
+  event 1 0 gml_Object_oSwordBeam_Effect_Destroy_0
+  event 2 0 gml_Object_oSwordBeam_Effect_Alarm_0
+  event 2 1 gml_Object_oSwordBeam_Effect_Alarm_1
+  event 3 0 gml_Object_oSwordBeam_Effect_Step_0
+  event 8 0 gml_Object_oSwordBeam_Effect_Draw_0
+object oSwordBeam
+  sprite sSwordBeam
+  parent oProjectile
+  invisible
+  event 0 0 gml_Object_oSwordBeam_Create_0
+  event 1 0 gml_Object_oSwordBeam_Destroy_0
+  event 2 0 gml_Object_oSwordBeam_Alarm_0
+  event 3 0 gml_Object_oSwordBeam_Step_0
+object oSwordBeamHit
+  sprite sSwordBeamHit
+  parent oEffects
+  event 0 0 gml_Object_oSwordBeamHit_Create_0
+  event 3 0 gml_Object_oSwordBeamHit_Step_0
+object oTitle_Sparkle
+  sprite sTitle_Sparkle
+  event 7 7 gml_Object_oTitle_Sparkle_Other_7
+object oTitle
+  event 0 0 gml_Object_oTitle_Create_0
+  event 2 0 gml_Object_oTitle_Alarm_0
+  event 2 1 gml_Object_oTitle_Alarm_1
+  event 2 2 gml_Object_oTitle_Alarm_2
+  event 2 3 gml_Object_oTitle_Alarm_3
+  event 2 4 gml_Object_oTitle_Alarm_4
+  event 2 5 gml_Object_oTitle_Alarm_5
+  event 2 6 gml_Object_oTitle_Alarm_6
+  event 3 0 gml_Object_oTitle_Step_0
+  event 8 0 gml_Object_oTitle_Draw_0
+object oTMNT_Don
+  sprite sTMNT_Don_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oTMNT_Don_Create_0
+object oTMNT_Mic
+  sprite sTMNT_Mic_Right
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oTMNT_Mic_Create_0
+object oTombSkeleton
+  sprite sTombSkeleton
+  event 0 0 gml_Object_oTombSkeleton_Create_0
+  event 3 0 gml_Object_oTombSkeleton_Step_0
+  event 8 0 gml_Object_oTombSkeleton_Draw_0
+object oTorch
+  sprite sTorch
+  parent oSwitch
+  event 0 0 gml_Object_oTorch_Create_0
+  event 3 0 gml_Object_oTorch_Step_0
+  event 8 0 gml_Object_oTorch_Draw_0
+object oTreasureLarge
+  sprite sTreasureLarge
+  event 0 0 gml_Object_oTreasureLarge_Create_0
+  event 8 0 gml_Object_oTreasureLarge_Draw_0
+object oTreasureLimiter
+  event 0 0 gml_Object_oTreasureLimiter_Create_0
+  event 3 0 gml_Object_oTreasureLimiter_Step_0
+  event 8 0 gml_Object_oTreasureLimiter_Draw_0
+object oVillager_ArcadeKid1
+  sprite sVillager_ArcadeKid1_Up
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_ArcadeKid1_Create_0
+object oVillager_ArcadeKid2
+  sprite sVillager_ArcadeKid2_Down
+  parent oNPC_Sitting
+object oVillager_ArcadeManager
+  sprite sVillager_ArcadeManager_Down
+  parent oNPC_Sitting
+object oVillager_BarGirl
+  sprite sVillager_BarGirl_Up
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_BarGirl_Create_0
+object oVillager_Bartender
+  sprite sVillager_Bartender_Down
+  parent oNPC_Sitting
+object oVillager_Brad
+  sprite sVillager_Brad_Left
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Brad_Create_0
+object oVillager_ChessPlayer
+  sprite sVillager_ChessPlayer_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_ChessPlayer_Create_0
+  event 3 0 gml_Object_oVillager_ChessPlayer_Step_0
+  event 8 0 gml_Object_oVillager_ChessPlayer_Draw_0
+object oVillager_Cowboy
+  sprite sVillager_Cowboy_Down
+  parent oNPC_Walking
+  event 0 0 gml_Object_oVillager_Cowboy_Create_0
+object oVillager_Creep
+  sprite sVillager_Creep_Right
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Creep_Create_0
+object oVillager_DesertMan
+  sprite sVillager_DesertMan_Down
+  parent oNPC_Walking
+  event 0 0 gml_Object_oVillager_DesertMan_Create_0
+object oVillager_Elder
+  sprite sVillager_Elder_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Elder_Create_0
+  event 2 2 gml_Object_oVillager_Elder_Alarm_2
+  event 3 0 gml_Object_oVillager_Elder_Step_0
+  event 3 2 gml_Object_oVillager_Elder_Step_2
+object oVillager_Farmer
+  sprite sVillager_Farmer_Right
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Farmer_Create_0
+object oVillager_Gambler
+  sprite sVillager_Gambler_Up
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Gambler_Create_0
+object oVillager_Guard
+  sprite sVillager_Guard_Down
+  parent oNPC_Sitting
+object oVillager_King
+  sprite sVillager_King_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_King_Create_0
+  event 1 0 gml_Object_oVillager_King_Destroy_0
+  event 2 2 gml_Object_oVillager_King_Alarm_2
+  event 3 0 gml_Object_oVillager_King_Step_0
+  event 8 0 gml_Object_oVillager_King_Draw_0
+object oVillager_Librarian
+  sprite sVillager_Librarian_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Librarian_Create_0
+  event 3 0 gml_Object_oVillager_Librarian_Step_0
+object oVillager_MirrorLady
+  sprite sVillager_MirrorLady_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_MirrorLady_Create_0
+  event 3 0 gml_Object_oVillager_MirrorLady_Step_0
+object oVillager_Philosopher
+  sprite sVillager_Philosopher_Down
+  parent oNPC_Sitting
+object oVillager_PubMan1
+  sprite sVillager_PubMan1_Down
+  parent oNPC_Sitting
+object oVillager_PubMan2
+  sprite sVillager_PubMan2_Down
+  parent oNPC_Sitting
+object oVillager_RedMan
+  sprite sVillager_RedMan_Right
+  parent oNPC_Sitting
+object oVillager_ShopKeeper_Foods
+  sprite sVillager_ShopKeeper_Foods_Right
+  parent oNPC_Sitting
+object oVillager_ShopKeeper_Potions
+  sprite sVillager_ShopKeeper_Potions_Left
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_ShopKeeper_Potions_Create_0
+  event 3 0 gml_Object_oVillager_ShopKeeper_Potions_Step_0
+object oVillager_ShopKeeper_Treasures
+  sprite sVillager_ShopKeeper_Treasures_Down
+  parent oNPC_Sitting
+object oVillager_ShopKeeper_Weapons
+  sprite sVillager_ShopKeeper_Weapons_Left
+  parent oNPC_Sitting
+object oVillager_SleepingMan
+  sprite sVillager_SleepingMan_Down
+  parent oNPC_Sitting
+object oVillager_SwordMan
+  sprite sVillager_SwordMan_Down
+  parent oNPC_Walking
+  event 0 0 gml_Object_oVillager_SwordMan_Create_0
+object oVillager_TreasureBoy
+  sprite sVillager_TreasureBoy_Down
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_TreasureBoy_Create_0
+  event 3 0 gml_Object_oVillager_TreasureBoy_Step_0
+object oVillager_Treeman
+  sprite sVillager_Treeman_Left
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Treeman_Create_0
+  event 2 2 gml_Object_oVillager_Treeman_Alarm_2
+  event 2 3 gml_Object_oVillager_Treeman_Alarm_3
+  event 2 4 gml_Object_oVillager_Treeman_Alarm_4
+  event 2 5 gml_Object_oVillager_Treeman_Alarm_5
+  event 2 6 gml_Object_oVillager_Treeman_Alarm_6
+  event 3 0 gml_Object_oVillager_Treeman_Step_0
+  event 8 0 gml_Object_oVillager_Treeman_Draw_0
+object oVillager_Walking_0
+  sprite sVillager_Walking_0_Down
+  parent oNPC_Walking
+  event 0 0 gml_Object_oVillager_Walking_0_Create_0
+object oVillager_Woman
+  sprite sVillager_Woman_Down
+  parent oNPC_Walking
+  event 0 0 gml_Object_oVillager_Woman_Create_0
+object oVillager_Zelda
+  sprite sVillager_Zelda_Right
+  parent oNPC_Sitting
+  event 0 0 gml_Object_oVillager_Zelda_Create_0
+  event 3 0 gml_Object_oVillager_Zelda_Step_0
+object oWall
+  sprite sWallMask
+  invisible
+  event 0 0 gml_Object_oWall_Create_0
+  event 8 0 gml_Object_oWall_Draw_0
+object oWallHit
+  sprite sWallHit
+  parent oEffects
+  event 0 0 gml_Object_oWallHit_Create_0
+  event 3 0 gml_Object_oWallHit_Step_0
+object oWallLight
+  sprite sWallLightT_Back
+  event 0 0 gml_Object_oWallLight_Create_0
+  event 1 0 gml_Object_oWallLight_Destroy_0
+  event 2 0 gml_Object_oWallLight_Alarm_0
+  event 8 0 gml_Object_oWallLight_Draw_0
+object oWarp
+  sprite sWarp
+  event 0 0 gml_Object_oWarp_Create_0
+  event 1 0 gml_Object_oWarp_Destroy_0
+  event 3 0 gml_Object_oWarp_Step_0
+object oWaterfall_Base
+  sprite sWaterfall_Base
+  event 8 0 gml_Object_oWaterfall_Base_Draw_0
+object oWaterfall
+  sprite sWaterfall
+  event 0 0 gml_Object_oWaterfall_Create_0
+  event 1 0 gml_Object_oWaterfall_Destroy_0
+  event 3 2 gml_Object_oWaterfall_Step_2
+  event 8 0 gml_Object_oWaterfall_Draw_0
+object oWaterSplash
+  sprite sWaterSplash
+  parent oEffects
+  event 0 0 gml_Object_oWaterSplash_Create_0
+  event 8 0 gml_Object_oWaterSplash_Draw_0
+object oWishStone
+  sprite sItem_WishStone
+  parent oPickupObj
+  event 0 0 gml_Object_oWishStone_Create_0
+  event 3 0 gml_Object_oWishStone_Step_0
+object oZerberk_Hero
+  sprite sZerberk_Hero_Standing
+  event 0 0 gml_Object_oZerberk_Hero_Create_0
+  event 2 0 gml_Object_oZerberk_Hero_Alarm_0
+  event 2 1 -
+  event 3 0 gml_Object_oZerberk_Hero_Step_0
+  event 8 0 gml_Object_oZerberk_Hero_Draw_0
+object oZerberk_Laser
+  sprite sZerberk_Laser
+  event 0 0 gml_Object_oZerberk_Laser_Create_0
+  event 2 0 gml_Object_oZerberk_Laser_Alarm_0
+  event 3 0 gml_Object_oZerberk_Laser_Step_0
+  event 8 0 gml_Object_oZerberk_Laser_Draw_0
+object oZerberk_MiniArcade_Alien
+  event 0 0 gml_Object_oZerberk_MiniArcade_Alien_Create_0
+  event 3 0 gml_Object_oZerberk_MiniArcade_Alien_Step_0
+  event 8 0 gml_Object_oZerberk_MiniArcade_Alien_Draw_0
+object oZerberk_MiniArcade_Alien1
+  sprite sZerberk_MiniArcade_Alien1
+  parent oZerberk_MiniArcade_Alien
+  event 0 0 gml_Object_oZerberk_MiniArcade_Alien1_Create_0
+object oZerberk_MiniArcade_Alien2
+  sprite sZerberk_MiniArcade_Alien2
+  parent oZerberk_MiniArcade_Alien
+  event 0 0 gml_Object_oZerberk_MiniArcade_Alien2_Create_0
+object oZerberk_MiniArcade_Alien3
+  sprite sZerberk_MiniArcade_Alien3
+  parent oZerberk_MiniArcade_Alien
+  event 0 0 gml_Object_oZerberk_MiniArcade_Alien3_Create_0
+object oZerberk_MiniArcade_Alien4
+  sprite sZerberk_MiniArcade_Alien4
+  parent oZerberk_MiniArcade_Alien
+  event 0 0 gml_Object_oZerberk_MiniArcade_Alien4_Create_0
+object oZerberk_MiniArcade_Explosion
+  sprite sZerberk_MiniArcade_Explosion
+  event 7 7 gml_Object_oZerberk_MiniArcade_Explosion_Other_7
+  event 8 0 gml_Object_oZerberk_MiniArcade_Explosion_Draw_0
+object oZerberk_MiniArcade_Game
+  sprite sZerberk_MiniArcade_Screen
+  event 0 0 gml_Object_oZerberk_MiniArcade_Game_Create_0
+  event 1 0 gml_Object_oZerberk_MiniArcade_Game_Destroy_0
+  event 2 0 gml_Object_oZerberk_MiniArcade_Game_Alarm_0
+  event 2 1 gml_Object_oZerberk_MiniArcade_Game_Alarm_1
+  event 2 2 gml_Object_oZerberk_MiniArcade_Game_Alarm_2
+  event 2 3 gml_Object_oZerberk_MiniArcade_Game_Alarm_3
+  event 2 4 gml_Object_oZerberk_MiniArcade_Game_Alarm_4
+  event 3 0 gml_Object_oZerberk_MiniArcade_Game_Step_0
+  event 3 1 gml_Object_oZerberk_MiniArcade_Game_Step_1
+  event 8 72 gml_Object_oZerberk_MiniArcade_Game_Draw_72
+  event 8 73 gml_Object_oZerberk_MiniArcade_Game_Draw_73
+object oZerberk_MiniArcade_Laser
+  sprite sZerberk_MiniArcade_Laser
+  event 0 0 gml_Object_oZerberk_MiniArcade_Laser_Create_0
+  event 3 0 gml_Object_oZerberk_MiniArcade_Laser_Step_0
+  event 8 0 gml_Object_oZerberk_MiniArcade_Laser_Draw_0
+object oZerberk_MiniArcade_Ship
+  sprite sZerberk_MiniArcade_Ship
+  event 0 0 gml_Object_oZerberk_MiniArcade_Ship_Create_0
+  event 2 0 gml_Object_oZerberk_MiniArcade_Ship_Alarm_0
+  event 3 0 gml_Object_oZerberk_MiniArcade_Ship_Step_0
+  event 8 0 gml_Object_oZerberk_MiniArcade_Ship_Draw_0
+object oZerberk_MiniArcade
+  sprite sZerberk_MiniArcade
+  event 8 0 gml_Object_oZerberk_MiniArcade_Draw_0
+object oZerberk_Robot_Destroyed
+  sprite sZerberk_Robot_Destroyed
+  event 0 0 gml_Object_oZerberk_Robot_Destroyed_Create_0
+  event 7 7 gml_Object_oZerberk_Robot_Destroyed_Other_7
+  event 8 0 gml_Object_oZerberk_Robot_Destroyed_Draw_0
+object oZerberk_Robot
+  sprite sZerberk_Robot_Standing
+  event 0 0 gml_Object_oZerberk_Robot_Create_0
+  event 2 0 gml_Object_oZerberk_Robot_Alarm_0
+  event 2 1 gml_Object_oZerberk_Robot_Alarm_1
+  event 3 0 gml_Object_oZerberk_Robot_Step_0
+  event 8 0 gml_Object_oZerberk_Robot_Draw_0
+object oZora_SplashLarge
+  sprite sZora_SplashLarge
+  parent oEffects
+  invisible
+  event 8 0 gml_Object_oZora_SplashLarge_Draw_0
+object oZora
+  sprite sZora
+  event 0 0 gml_Object_oZora_Create_0
+  event 1 0 gml_Object_oZora_Destroy_0
+  event 2 0 gml_Object_oZora_Alarm_0
+  event 2 1 gml_Object_oZora_Alarm_1
+  event 2 2 gml_Object_oZora_Alarm_2
+  event 2 3 gml_Object_oZora_Alarm_3
+  event 2 4 gml_Object_oZora_Alarm_4
+  event 2 5 gml_Object_oZora_Alarm_5
+  event 2 6 gml_Object_oZora_Alarm_6
+  event 2 7 gml_Object_oZora_Alarm_7
+  event 3 0 gml_Object_oZora_Step_0
+  event 8 0 gml_Object_oZora_Draw_0
+object oZoraSplash
+  sprite sZora_Splash1
+  parent oEffects
+  invisible
+  event 0 0 gml_Object_oZoraSplash_Create_0
+  event 3 0 gml_Object_oZoraSplash_Step_0
+  event 7 7 -
+  event 8 0 gml_Object_oZoraSplash_Draw_0
