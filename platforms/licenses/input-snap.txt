@@ -1,6 +1,6 @@
 ===============================================================================
 Input 7.0.1 by Juju Adams and Alynne Keith, https://github.com/offalynne/Input
-The list of the game's actions follows their template.
+The controller library, including the game's own settings and buttons.
 SNAP by Juju Adams, https://github.com/JujuAdams/SNAP
 The game copies its data with StructCopy, which comes from there.
 ===============================================================================

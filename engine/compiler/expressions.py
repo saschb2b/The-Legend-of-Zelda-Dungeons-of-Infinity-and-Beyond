@@ -234,6 +234,12 @@ class Expressions:
         if kind == 'element':
             array, index = self.in_order(parts, [self.value, self.index])
             return f'element_to_change({array.text}, {index.text})'
+        if kind == 'library' and may_be_new and parts[0].name == 'variable_struct_get':
+            # bindings[$ verb][@ index] changes the shared array. Hold it while the index is worked out.
+            value = self.value(part)
+            array = self.new_name('array')
+            self.before.append(f'Value {array} = {value.text};' + self.check(part))
+            return array
         raise ValueError(f'{kind} is no variable')
 
     # --- Calculating ----------------------------------------------------------------------------------------------------------------

@@ -42,7 +42,7 @@ def main():
     additions = given.folder / 'additions.txt'
     troubles = []
     sys.setrecursionlimit(20000)
-    program = compiler.analyse(given.folder, Names(known, additions if additions.exists() else None, compiler.LIBRARIES), lambda place, why: troubles.append(f'{place}: {why}'))
+    program = compiler.analyse(given.folder, Names(known, additions if additions.exists() else None), lambda place, why: troubles.append(f'{place}: {why}'))
     for trouble in troubles:
         print(trouble)
     if given.unused:
