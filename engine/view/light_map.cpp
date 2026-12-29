@@ -39,6 +39,7 @@ void LightMap::draw(const Frame& frame, const Shadows& shadows, const Water& wat
     FloorPair::each(frame.atlas, [&](bool upper) {
         FloorPair::use(graphics_, frame.atlas, upper, coarse_);
         if (frame.camera.is_around()) clip(frame, upper);
+        else frame.atlas.clip_sides(graphics_);
         if (coarse_ > 1) draw_coarse(frame, upper, shadows, water);
         else draw_floor(frame, upper, shadows, water);
     });

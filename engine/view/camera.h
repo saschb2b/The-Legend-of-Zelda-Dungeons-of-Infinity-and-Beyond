@@ -130,6 +130,8 @@ public:
     // The floor meets the bottom edge of the picture. The top edge meets the raised rim at the end of a room (1), and the floor where
     // the room goes on (0).
     void aim(double rim);
+    // Move the picture on the canvas without moving the eye (room_slide.h).
+    void slide(double across, double down);
     double rim() const { return rim_; }
     double upright() const { return upright_; }  // how much what stands is stretched to keep its shape
 

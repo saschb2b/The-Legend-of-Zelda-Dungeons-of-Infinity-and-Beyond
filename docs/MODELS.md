@@ -48,3 +48,18 @@ For another model, change `chest` in both commands. The game keeps your edits in
 - Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.
 
 [Discuss a new look first](../CONTRIBUTING.md#what-needs-a-word-before). Copy the edited GLB back into `game/models/` at its original path and commit it. Attach before and after pictures to the pull request. Keep the drawing and `.blend` private. No copies from other games, other people’s models or generated pictures.
+
+## Check a body built in code
+
+Use `python3 tools/beyond.py model out village/cabinet` to capture a catalogue state.
+The command lists its states. Add `--state 2` to select the second one. The GLB and
+preview palette go in `build/models/village/cabinet/1/` for the first state.
+Copy them before editing. A successful export replaces that state's copy.
+
+Use `python3 tools/beyond.py model check village/cabinet` to compare that GLB with
+the builder. It checks ordered corners, materials, drawing coordinates, marks and pivots
+and compares isolated catalogue pictures for both cameras at all four qualities.
+The GLB holds the two views and their lighter meshes. No drawing travels with it.
+An ordinary Blender export drops the comparison data. Keep the original capture.
+Check placement, shadows, animation and lighting in a room when connecting the model
+to the game. Growing plants and bodies over 24,000 face pairs need smaller pieces first.

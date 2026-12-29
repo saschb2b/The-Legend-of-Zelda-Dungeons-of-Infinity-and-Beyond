@@ -13,7 +13,7 @@ class Night {
 public:
     // Before a picture, so many steps after the last one. `wait` is how many are left until the next stroke, -1 if none is coming, and `strikes`
     // whether there is one now.
-    void update(int wait, bool strikes, int passed = 1);
+    void update(int wait, bool strikes, int passed = 1, float strength = 1);
     void clear() { *this = {}; }
 
     bool strikes() const { return since_ == 0; }  // the game has a stroke now

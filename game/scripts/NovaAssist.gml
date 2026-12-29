@@ -1,4 +1,4 @@
-//Help from the "Assist" page of the options. Every player has their own under [Assist] in nova-menu.ini.
+//Help from the "Play" group of the options. Every player has their own under [Assist] in nova-menu.ini.
 //The file is read once for each player, because HealthAdd and the HUD ask all the time.
 
 enum NovaAssist{
