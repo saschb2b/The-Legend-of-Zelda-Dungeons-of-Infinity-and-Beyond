@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "tests/system_checks.h"
+#include "tests/model_pack.h"
 #include "view/all_around.h"
 #include "view/figures.h"
 #include "view/forms.h"
@@ -507,6 +508,7 @@ void turn() {
 }  // namespace
 
 int main() {
+    open_models();
     lift();
     go_around();
     wait();

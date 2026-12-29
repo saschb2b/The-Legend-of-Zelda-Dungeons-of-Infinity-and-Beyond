@@ -101,13 +101,18 @@ function NovaPrompt_Word(does) {
     return does;
 }
 
-// What a finger may touch there is larger than what one sees
-function NovaPrompt_DrawAction(layout, scale) {
+// What a finger may touch there is larger than what one sees. `others`: who shares it with him (NovaPartyWords_With). It keeps away from `boxes`, the words of those before him
+function NovaPrompt_DrawAction(layout, scale, others = [], boxes = []) {
     var motion = NovaContext, sign = motion.sign;
     PromptBox = undefined;
     if (motion.alpha <= 0 || sign.stand == undefined || NovaContextBlocked()) return;
-    var hint = NovaPrompt_Hint(motion.shown_label), places = NovaThing_Places(sign.stand, NovaHint_StripSize([hint]), layout, scale);
-    var there = NovaThing_FollowSpot(sign.spot, places, layout, scale, sign.thing), alpha = oHUD.MainAlpha * motion.alpha * NovaUI_Ease(Known.word) * there;
+    var hint = NovaPrompt_Hint(motion.shown_label);
+    if (array_length(others) > 0) {
+        hint.also = NovaPartyWords_Buttons(others);
+        boxes = array_concat(boxes, NovaPartyWords_Bodies(others, layout.world_x / scale, layout.world_y / scale));
+    }
+    var places = NovaThing_Places(sign.stand, NovaHint_StripSize([hint]), layout, scale);
+    var there = NovaThing_FollowSpot(sign.spot, places, layout, scale, sign.thing, boxes), alpha = oHUD.MainAlpha * NovaPartyWords_Shown(others) * there;
     if (alpha <= 0) return;
     var box = places[sign.spot.place], x = box[0], y = box[1], wide = box[2], high = box[3];
     PromptBox = box;

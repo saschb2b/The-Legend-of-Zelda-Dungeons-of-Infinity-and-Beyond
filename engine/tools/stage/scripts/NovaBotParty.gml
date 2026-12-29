@@ -3,18 +3,36 @@
 
 global.NovaBots = 0;       // which of them have one, a bit for each. The first one always has
 global.NovaBotReturns = 0; // so many there were before one of them stepped back into his friend. He comes in again beside him
+global.NovaBotVisits = {every: 0, most: 0, went: 0}; // each time after so many steps one of them goes home, and comes in again after half as many
 
 function NovaBot_HasHead(who) { return who == 0 || ((global.NovaBots >> who) & 1) != 0; }
 
 function NovaBot_StepAll(frame) {
     NovaMinds_Step(frame);
     for (var who = 1; who < NovaPartyMost; who++) if (!NovaParty_Has(who)) global.NovaBots &= ~(1 << who);
+    if (global.NovaBotVisits.every > 0) NovaBot_Visits(frame);
     if (global.NovaBotReturns > beyond_party_size() && NovaBot_Party(global.NovaBot, global.NovaBotReturns)) global.NovaBotReturns = 0;
     if (global.NovaBots == 0) return NovaBot_Step(frame);
     var before = beyond_party_now();
     for (var who = 0; who >= 0; who = beyond_party_next(who)) if (NovaBot_HasHead(who)) {
         beyond_party_turn(who);
         NovaBot_Step(frame);
+    }
+    beyond_party_turn(before);
+}
+
+// People come and go: in whatever the others do just then, one after the other of them goes, never the first one. Dice of the game are left alone
+function NovaBot_Visits(frame) {
+    var visits = global.NovaBotVisits;
+    visits.most = max(visits.most, beyond_party_size());
+    if (frame mod visits.every == visits.every div 2 && beyond_party_size() < visits.most) global.NovaBotReturns = visits.most;
+    if (frame mod visits.every != 0 || !NovaParty_IsOn() || NovaBot_IsApart()) return;
+    var who = 0;
+    repeat (1 + visits.went++ mod (beyond_party_size() - 1)) who = beyond_party_next(who);
+    var before = beyond_party_turn(who);
+    if (!oLink.NovaParts) {
+        NovaBot_Say("goes home, " + NovaBot_Where());
+        NovaParty_Part(who);
     }
     beyond_party_turn(before);
 }
@@ -28,6 +46,7 @@ function NovaBot_Party(bot, count = 2) {
     if (!NovaBot_IsFreeToWalk() || array_length(global.NovaParty.saved) > 0) return false;
     var are_there = true;
     if (count > beyond_party_most()) beyond_party_most(count);
+    if (global.NovaNetLets && beyond_party_size() < count) return false; // they come over the line, and he waits for them
     while (are_there && beyond_party_size() < count) are_there = NovaParty_Come(-1) >= 0;
     for (var who = beyond_party_next(0); who >= 0; who = beyond_party_next(who)) if (!NovaBot_HasHead(who)) NovaBot_GiveHead(bot, who);
     return are_there;
@@ -200,13 +219,21 @@ function NovaBot_LurePlace(bot, foe) {
 // He finds no way to his friend, who stands on the stairs and waits for him: one of them got off the other one's hands beyond a wall. He does what people do then: he
 // steps back into him, and comes in again beside him. Not over the line: only the pages can tell the other program
 function NovaBot_StepsBack() {
-    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || beyond_party_now() == 0 || oLink.NovaParts) return false;
-    var others = NovaParty_Others(), is_waited_for = false;
-    for (var i = 0; i < array_length(others); i++) if (others[i].NovaWaits != noone) is_waited_for = true;
-    if (!is_waited_for) return false;
+    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || oLink.NovaParts) return false;
+    var others = NovaParty_Others(), who = noone;
+    for (var i = 0; i < array_length(others); i++) if (others[i].NovaWaits != noone) who = others[i];
+    if (who == noone) return false;
+    if (beyond_party_now() == 0) return NovaBot_IsFetched(who);
     NovaBot_Say("steps back and comes in again beside his friend, " + NovaBot_Where());
     global.NovaBotReturns = beyond_party_size();
     NovaParty_Part(beyond_party_now());
+    return true;
+}
+
+// The first one cannot step back. Shut in behind blocks that only his friend can lower, a person calls that friend. Nobody hears him here, so the stage brings him there
+function NovaBot_IsFetched(friend) {
+    NovaBot_Say("is brought to his friend, who waits for him, " + NovaBot_Where());
+    oNovaStage.GoRoom(string(NovaParty_RoomOf(NovaParty_PlaceOf(friend))));
     return true;
 }
 

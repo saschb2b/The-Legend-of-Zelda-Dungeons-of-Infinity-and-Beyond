@@ -5,6 +5,7 @@
 #include "app/page_letters.h"
 #include "core/archive.h"
 #include "system/window.h"
+#include "view/driver_trial.h"
 
 namespace beyond {
 
@@ -23,6 +24,21 @@ bool EarlyShaders::start(Bytes pack, bool bright) {
     }
     return true;
 }
+
+#ifdef __APPLE__
+bool EarlyShaders::try_one(int which) {
+    constexpr Quality kLow = Quality::kSmallest;
+    shaders_.choose(kLow);  // adds the texts, without asking the driver for the other shaders
+    const int samples[] = {shaders_[ShaderSet::kGlow], grove_.shaders().front(), shaders_[ShaderSet::kCard], shaders_[ShaderSet::kFloorLight]};
+    static_assert(std::size(samples) == DriverTrial::kCount);
+    const int shader = samples[which];
+    if (!graphics().shader_works(shader)) return false;
+    FirstUses picture(graphics());
+    picture.work(kLow, FirstUses::kTitle, {shader}, 0);
+    picture.stop();
+    return picture.done().count == 1;
+}
+#endif
 
 bool EarlyShaders::gives_none() const {
     constexpr int kSome = 3;  // One of them may be broken.

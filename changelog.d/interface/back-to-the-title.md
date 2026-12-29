@@ -1,1 +1,0 @@
-- **Quit and the back button in the main menu take you straight to the title.** The opening still plays when you start the game.

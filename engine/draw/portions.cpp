@@ -91,12 +91,12 @@ void Graphics::wait_for(const Command& command) {
     looks_.missing = 0;
 }
 
-// Whether something that is held back draws on this one or with it
-bool Graphics::is_held(size_t slot) const {
+// Whether something that is held back draws on this one or with it. `but_empties`: more than that it empties it.
+bool Graphics::is_held(size_t slot, bool but_empties) const {
     const int number = static_cast<int>(slot);
     const auto needs = [&](const Command& command) {
         const State& state = command.state;
-        if (state.target == number) return true;
+        if (state.target == number) return !but_empties || command.kind != Command::kClear;
         return slot != 0 && command.kind != Command::kClear && std::find(std::begin(state.textures), std::end(state.textures), number) != std::end(state.textures);
     };
     return std::any_of(held_.begin(), held_.end(), [&](const Held& part) {
@@ -108,6 +108,13 @@ bool Graphics::is_held(size_t slot) const {
 void Graphics::submit_for(size_t slot) {
     submit();
     if (is_held(slot)) send_held();
+}
+
+// Before this surface gets new pixels. If all that is held back only empties it, that can come later as well: the new ones are emptied after it. So one that was
+// just made for this picture does not bring all of it at once.
+void Graphics::submit_drawn(size_t slot) {
+    submit();
+    if (is_held(slot, true)) send_held();
 }
 
 }  // namespace beyond

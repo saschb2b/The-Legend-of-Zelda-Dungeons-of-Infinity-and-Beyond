@@ -2,7 +2,7 @@
 
 Such a display can show light that is brighter than the white of a page. There the game's flames, lamps, lava, lightning, magic, windows and glints are brighter than white. **Everything else has the colour and the brightness that it has on any other display**, and without HDR no picture differs by a single bit.
 
-It works where Steam's Game Mode shows the game on Linux, on a PC at a television for example. Nothing has to be installed, and nothing is asked. The program sees that HDR is switched on, also in the middle of a game. [Phones and tablets](#phones-and-tablets) with Android 14 or newer have it too. There it is off as delivered, because nobody has seen it on a real one yet.
+It works where Steam's Game Mode shows the game on Linux, on a PC at a television for example, and on [Windows](#windows). Nothing has to be installed, and nothing is asked. The program sees that HDR is switched on, also in the middle of a game. [Phones and tablets](#phones-and-tablets) with Android 14 or newer have it, too. There it is off as delivered, because nobody has seen it on a real one yet.
 
 ## How bright
 
@@ -43,7 +43,7 @@ Without HDR both are nothing, so the text of the shader is the one from before. 
 
 ## The way to the display
 
-What Steam's Game Mode and phones have in common are the canvas and `system/hdr_way.h`: OpenGL draws the finished picture into memory that the display can read. This is the one for Game Mode.
+What Steam's Game Mode, Windows and phones have in common are the canvas and `system/hdr_way.h`: OpenGL draws the finished picture into memory that the display can read. This is the one for Game Mode.
 
 | | |
 | --- | --- |
@@ -62,6 +62,57 @@ What Steam's Game Mode and phones have in common are the canvas and `system/hdr_
 The display shows HDR: AMD Radeon RX 9060 XT (RADV GFX1200) copies 3840 x 2160 pixels, HDR10 with red first, 3 places, ready after 72 ms
 HDR: white has 203 candelas, the brightest light 1000. The display can do 2577, and 2577 all over
 ```
+
+## Windows
+
+The player switches HDR on for the display in the settings of Windows, and the game starts with it. White is as bright there as the same page has it for ordinary programs ("SDR content brightness"), so nothing jumps when our HDR is switched on.
+
+**OpenGL draws, Direct3D 11 shows.** OpenGL cannot tell a display of Windows that a colour is brighter than white, and SDL 2 has nothing for it. Windows' own way is a [flip model swapchain](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range) with 16 bits for a colour (scRGB), where 1 stands for 80 candelas and the numbers go on far above it. `WGL_NV_DX_interop2` lets OpenGL draw into a texture of Direct3D, and [the drivers of all three makers have it](https://opengl.gpuinfo.org/listreports.php?extension=WGL_NV_DX_interop2). Vulkan as on Linux would have been possible as well, but it needs more of a driver.
+
+| | |
+| --- | --- |
+| `system/hdr_display_windows` | Asks Windows once a second: whether the display that the window is on shows HDR, how bright ordinary white is there and how bright it gets. That is what the player has measured with [Windows' own program](https://support.microsoft.com/en-us/windows/calibrate-your-hdr-display-using-the-windows-hdr-calibration-app-f30f4809-3369-43e4-9b02-9eabebd23f19), or what the display says of itself |
+| `app/hdr_picture` | Another last shader: the light itself, with the red, green and blue of ordinary displays. Up to white it follows the curve of sRGB like every other window, above it the colours of the game go on as everywhere |
+| `system/hdr_windows` | A window of Direct3D inside the game's, over all of it, and the texture that both share. Mouse and keys go to the game's window as before |
+| `system/windows_parts.h` | Windows' libraries, looked for while the program runs. Nothing is linked and nothing has to be installed |
+
+What was measured on a Radeon RX 7900 XTX (driver 26.11.2, Windows 11) decides the rest:
+
+- **Only an ordinary OpenGL can do it.** In an OpenGL ES the driver has the functions, but nothing can be drawn into such a texture. So the game asks for OpenGL ES as before and has an ordinary one only while the player wants HDR *and* the display has it (`Window::make_context`). Nothing changes for all others. A start on such a display has the ordinary one from the beginning. If HDR comes later, because the player switches it on or the window moves to a display that has it, one sees "Preparing HDR" while everything is [made again](PICTURE.md#a-context-for-hdr). That needs copies of all pictures, so the game keeps them if a display with HDR is there at its start and the game does not use it. Everything but the display can be [tried on Linux](PICTURE.md#a-lost-context). If no display had HDR at the start and the player switches it on in Windows, the game has it from the next start on.
+- **A window takes its pictures from one of the two only.** Direct3D is refused in a window that OpenGL has shown pictures in, therefore the one inside. When it goes, one sees the game's window again.
+- **One shared texture for the whole run, as large as the display.** The driver never gives back the memory of one ([a known fault](https://github.com/GPUOpen-Drivers/AMD-Gfx-Drivers/issues/114)): twelve sizes of a window had taken 272 MB for good. Now a new size, HDR switched off and on, and another display cost nothing: 274 MB after the first time that the way was open, 274 MB after the twelfth.
+- **One context more for the whole run.** The driver keeps 60 to 95 MB for each context that has shared something. The game needs a new one the first time that HDR is switched on, and stays in it from then on, whatever the player or the display does.
+- **Only DXGI's colour space says that a display shows HDR.** An older function of Windows says it of one with "wide colours" and 8 bits, too, and that has no light above white.
+
+**It comes by itself, and there is a net below it.** Nobody can try every graphics chip and every driver, and on a picture that stays black nobody finds the way to the option. So the game takes nothing for granted there (`app/hdr_trial`):
+
+1. Before it makes anything for HDR, a file `hdr.txt` beside `log.txt` says `on trial`.
+2. When Link has walked for half a minute with HDR on, the file says `good on` and the name of the chip. Nobody makes him do that without seeing anything. The answer "Keep it" says the same. From then on this chip is never on trial again, another one is.
+3. Whoever leaves by the menu or switches HDR off has seen something as well. That ends the trial, and the next start has another one.
+4. **A start that still finds `on trial` goes without HDR.** It writes `HDR=0` into `options.ini` and says so in `log.txt`, and the row in the options says *Off*. It is no matter how the start before ended: whoever sees nothing closes the window, too.
+
+The price: who closes the window on the title the very first time has HDR off after that, on a good display, too, and switches it on by hand once.
+
+What else can happen:
+
+- The window comes to another display: the next pictures go to the ordinary window, half a second later the game looks what the new one can do, and closes the way or opens it there.
+- HDR is switched off in Windows: the same, within a second. Never more than one picture waits for the display.
+- The chip begins anew, a cable is pulled: a way that has worked is tried again after three seconds, three times.
+- A laptop with two chips: Direct3D takes the one that OpenGL draws with, or nothing can be shared.
+- **If anything is missing or fails, the game goes on in the window as without HDR**, and `log.txt` says why. Its first line about HDR stands there on every PC: whether a display has it switched on, and whether the driver can do this.
+
+**The whole game on that PC**, hidden and at 2560 x 1440. The memory stays level, and handing over the pictures costs nothing that one could measure:
+
+| | |
+| --- | --- |
+| New pictures a second in a room full of lava | 52.0 with HDR, 52.2 without |
+| Memory of the game | 865 MB before, 1177 with HDR, and 1221 to 1269 after switching it off and on five more times |
+| HDR switched off and on again | 2 to 3 ms, in the same context |
+| The first time that it is switched on | 14.0 seconds, or 2.9 when the driver knows the shaders. For 4.5 seconds of that the window did not answer. That piece goes [in portions](PICTURE.md#a-context-for-hdr) now, which is not measured there yet |
+
+At 1920 x 1044 OpenGL waits 0.7 ms for the shared texture and gives it back in 0.9, and Windows takes it in 0.3.
+
+**Trying it without looking.** `test_system_hdr_windows` does all of it in a window that nobody sees, on a PC with a real driver: other sizes, 700 pictures one after the other, each compared with what was drawn, the way opened twelve times, HDR switched off and on, every display asked. On the Radeon its 325 checks are right, and the pictures come at the display's own 165 a second. Built with `-mwindows` it writes `hdr-test.txt` beside itself. Machines for tests have no such driver, and Wine has none either. There it only says so.
 
 ## Phones and tablets
 
@@ -95,7 +146,7 @@ Such a phone shows HDR beside everything else. White is as bright as its brightn
 - **When nothing is left above white it goes on as it is.** So it is in the sun, where the phone needs all its light for white: HDR shows nothing more there and still costs one more pass over all pixels. Going back to the window by itself would be worse. The view has other shaders without HDR, so the game would stand still until they are translated (3 to 28 seconds on the emulated phone, whose PC had more or less to do), and at that moment flames, lamps and windows would become darker, because those for HDR lift them to white even then. Whoever plays outside for long switches it off.
 - **On a second screen and in a film nothing is brighter than white**: a television at the phone, a projector, a recording. They have no such light, and Android makes the whole picture darker for them, so that the flames keep their distance. So the game does without until it is on the phone's display alone. That the screen is filmed Android tells from 15 on, whoever has `DETECT_SCREEN_RECORDING` in the manifest.
 - A picture that the phone keeps (a screenshot) has the bright parts from Android 16 on, before that they end at white.
-- Everything that is drawn has to [expect it](#how-bright). So whoever switches it on in the middle of a game sees "Loading" for a moment, while all of it is made again as after a [lost context](PICTURE.md).
+- Everything that is drawn has to [expect it](#how-bright). So whoever switches it on in the middle of a game sees "Preparing HDR" for a moment, while all of it is [made again](PICTURE.md#a-context-for-hdr).
 - **Nobody can try every phone, and on a black picture nobody finds the switch again.** So the game [asks whether HDR can stay](#options), and without an answer it goes off by itself.
 
 **What it costs.** While it is off a question to the phone once a second. While it is on, for a phone with 2400 x 1080:
@@ -128,22 +179,39 @@ HDR has held for 600 pictures
 | Row | There | In `options.ini`, `[Display]` |
 | --- | --- | --- |
 | HDR: *Automatic*, *Off* | while the display has HDR and it is switched on | `HDR`, 1 or 0. Without it `HdrChoice::kAtFirst`, 0 on phones |
-| HDR brightness: *Automatic*, 100 to 400 nits | while the picture is made for it | `HDRWhite`, the candelas of white, 0 for those of other programs |
+| HDR brightness | while the picture is made for it. It opens a page with two numbers | |
+| … White: *Automatic*, 100 to 500 nits | | `HDRWhite`, the candelas of white, 0 for those of other programs |
+| … Brightest light: *Automatic*, 200 to 2500 nits | only what makes sense for that white | `HDRLight`, 0 for what the display says of itself |
 
-What shines keeps its distance to white. With 100 nits, for a dark room, a flame has 300.
+What shines keeps its distance to white. With 100 nits, for a dark room, a flame has 300. A display that can do little more than its white has little room for light: with a white of 260 on one that ends at 410 a flame is 1.6 times as bright as a page, with one of 125 nearly three times.
 
-The program reads both before it opens the window. Later the scripts tell it (`HdrChoice` in `system/hdr_display.h`), and it does that before the next picture.
+**The page shows both numbers in a picture** (`NovaHDRPage.gml`): a dark wall, a flame, a page to read, and beside them a window full of light with a small sun in it. *Automatic* says which number it stands for. X takes both back to it.
+
+- White is right when one likes to read the page. Everything white in the game is as bright as that.
+- The window is the brightest light that the game has, whatever the display says it can do (`NovaWindow_HdrWhole`), and the sun in it is exactly as bright as the number. A display that cannot do more shows both the same. So the player goes up until the sun has just disappeared, as the [HDR Gaming Interest Group](https://www.hgig.org/doc/ForBetterHDRGaming.pdf) advises and as consoles ask it. From then on light is bent into what the display really has, instead of being cut off there.
+- The window is dark until that row is chosen. Nobody has to read beside it.
+
+On Windows an *Off* without `HDRLight` beside it does not count, and the next start takes it out: up to beta.7 there was no such row, but "Defaults" wrote one all the same (`app/home.cpp`).
+
+The program reads all three before it opens the window. Later the scripts tell it (`HdrChoice` in `system/hdr_display.h`), and it does that before the next picture.
 
 **There is a way back that needs no eyes.**
 
-- *On a phone the player has to say yes.* As soon as the picture is there the game asks "Keep HDR?" (`NovaHDR_Asks`). After twelve seconds without an answer it goes off, also when the player leaves the options or no such picture comes within ten seconds. Only a yes is kept in `options.ini`, so a phone on which the game ends or stays black has none at the next start.
+- *On a phone and on Windows whoever switches it on has to say yes.* As soon as the picture is there the game asks "Keep HDR?" (`NovaHDR_Asks`). After twelve seconds without an answer it goes off, also when the player leaves the options or no such picture comes within ten seconds. Only a yes is kept in `options.ini`, so a phone on which the game ends or stays black has none at the next start.
+- *Where it comes by itself on Windows it is on trial* until somebody plays on with it ([above](#windows)).
 - *Everywhere a start remembers the one before.* `log.txt` has the line `HDR begins` before the first picture for such a display, and `HDR has held for 600 pictures` when nothing can be wrong any more. If the program ended between the two without a word, or crashed, the next start writes `HDR=0` into `options.ini` and says so (`app/home.cpp`). Whoever chooses it again gets it again.
 
 | Function | |
 | --- | --- |
 | `NovaWindow_Hdr()` | 0 there is no such display, 1 there is one, 2 the picture is made for it, 3 the same on a phone |
 | `NovaWindow_HdrAtFirst()` | Whether a player who has not chosen gets it |
-| `NovaWindow_SetHdr(wanted, white)` | What the player has chosen |
+| `NovaWindow_HdrAsks()` | Whether whoever switches it on is asked if it can stay |
+| `NovaWindow_HdrStays()` | They have said yes |
+| `NovaWindow_HdrWalks()` | Link walks in this step (`NovaHDR_Step`) |
+| `NovaWindow_HdrOnPhone()` | Whether it is a phone, also before the picture is there |
+| `NovaWindow_HdrWhite()`, `NovaWindow_HdrLight()` | The white of other programs and the brightest light, as the system has them. 0 if nobody knows |
+| `NovaWindow_SetHdr(wanted, white, light)` | What the player has chosen, 0 for a number of the system |
+| `NovaWindow_HdrWhole()` | The next pictures end where the game ends and not where the display does. Whoever wants that says it in each one |
 
 ## Looking at it
 
@@ -163,11 +231,17 @@ For a new light look at a room without any other, at `--quality 1` to `4`, and a
 ## Tests
 
 - `test_draw_bright`: no shader gives such a canvas what a window would not take, whatever it works out: endless numbers, roots of less than nothing, places that are too large for 16 bits. And an ordinary canvas gets the same to the last bit as without that, also with 16 bits.
-- `test_app_screen`: white has its candelas, dark red its place among the wide colours, what shines goes on with the same curve, what glares ends where it was announced, and what the player chooses is done with the next picture. A picture that is read back is the same as without HDR.
-- The same test takes the place of a phone. All greys come back as they were with 10 bits, however much light there is, but for one or two of the darkest. What shines goes on above them and ends at what the display has. The picture lies turned. Less light counts at once, more comes softly. A phone that is turned, another app, a way that fails, a player who changes their mind: each time the picture is in the window, and the way is opened again or not, as it should be.
+- `test_app_hdr_picture`: white has its candelas, dark red its place among the wide colours, what shines goes on with the same curve, what glares ends where it was announced, and what the player chooses is done with the next picture. A picture that is read back is the same as without HDR.
+- The same test takes the place of Windows. Every grey has the light that it has in an ordinary window, for displays of 200 to 5000 candelas. The window comes to another display and back, the chip begins anew, the OpenGL context goes: each time the way is closed, and opened again or not, as it should be.
+- And that of a phone. All greys come back as they were with 10 bits, however much light there is, but for one or two of the darkest. What shines goes on above them and ends at what the display has. The picture lies turned. Less light counts at once, more comes softly. A phone that is turned, another app, a way that fails, a player who changes their mind: each time the picture is in the window, and the way is opened again or not, as it should be.
 - `test_system_hdr_display`: the words of displays, whole, cut off and wrong, and the change of colours.
 - `test_view_shaders`: every shader that is another one for HDR, in every quality. More than half are not.
-- `test_library_system`, `test_app_home`: the three functions, and what `options.ini` says before the window opens.
+- `test_system_hdr_windows`: [Windows](#windows), on a PC with a real driver.
+- `test_library_system`, `test_app_home`: the functions, and what `options.ini` and `hdr.txt` say before the window opens.
+- `test_app_hdr_trial`: when a trial begins and what ends it.
+- `tests/hdr_by_itself.py DIR/beyond zeldadoi.port PACK`: the [net](#windows) in the whole game, the way of Windows on Linux. Somebody sees nothing, plays on, leaves by the menu, switches it on and keeps it. A minute.
+
+Two variables are for hidden runs. `BEYOND_TEST_HDR_TRIAL=1` has a trial like a start by a player, which a test leaves alone otherwise. With `BEYOND_TEST_HDR_AWAY=FIRST:LAST` the display has no HDR between these steps, as if the window stood on another one or HDR was switched off in Windows. From `0` on the game starts without it. A hidden run on a PC with Windows whose display has HDR switched on has it, too. For pictures without it write `HDR="0"` into its `options.ini`.
 
 The way to the display needs one. Without one a gamescope that has no window tries it (`--backend headless --hdr-enabled --hdr-debug-force-support --hdr-debug-force-output`), with the validation of Vulkan on: what that says is about the layer of gamescope, not about us.
 
@@ -182,7 +256,9 @@ The view draws on canvases that need twice the memory, and blurs one small canva
 ## Known and left
 
 - Seen by a person on one display so far, a television at a Radeon RX 9060 XT. On a Steam Deck OLED nobody has tried it yet. Its chip should need less than half a millisecond for the way to the display at 1280 x 800, which is an estimate.
-- Other systems: SDL2 has no way for HDR, and each system has one of its own. Windows and macOS need one that does not disturb what the desktop shows.
+- **The first time that HDR is switched on, a driver has to make all shaders for that light.** By the clock that took 14 seconds on a Radeon RX 7900 XTX with Windows and 5 to 13 on a notebook (Intel Arc B390). A slower card needs longer, and Windows calls a window that does not answer for five seconds "not responding". A single shader is one piece, and so are the pages of the title's landscape. Making them beforehand would need a second OpenGL beside that of the game, because it plays in one of the other kind.
+- **On Windows it was measured with one Radeon only.** For the chips of NVIDIA and Intel the log of a player has to say whether it works: `HDR is good on …`, or why it is off.
+- Other systems: SDL2 has no way for HDR, and each system has one of its own. A Mac needs one that does not disturb what the desktop shows.
 - **No phone has shown it yet**, only an emulated one with Android 16. When one does it well `HdrChoice::kAtFirst` can be true there, too.
 - On Android 14 nobody says that the screen is filmed, so such a film is dark while HDR is on. `adb shell screenrecord` does not say it on any.
 - iPhones and iPads have such a display as well. Apple's way to it is Metal.

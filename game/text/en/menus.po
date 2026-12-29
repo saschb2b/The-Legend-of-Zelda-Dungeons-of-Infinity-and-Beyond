@@ -563,29 +563,29 @@ msgid "Start over"
 msgctxt "menus.pause.rows.5"
 msgid "Quit to title"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part"
 msgid "Step back"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.ask"
 msgid "Step back?"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.detail"
-msgid "You leave the adventure, and what you carry goes to your friend."
+msgid "You leave the adventure. The first player gets what you carry."
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone"
-msgid "Go on alone"
+msgid "Send players home"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.ask"
-msgid "Go on alone?"
+msgid "Send absent players home?"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.detail"
-msgid "The light at your side goes out, and what it carried is yours."
+msgid "You keep what the absent players carried."
 
 #. Below the picture of the hero stands what the row does.
 msgctxt "menus.pause.help.resume"
@@ -686,9 +686,9 @@ msgid "Not saved"
 msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
 
-#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+#. A guest waits on the save page for the first player to answer. One line
 msgctxt "menus.saved.waits"
-msgid "Waiting for your friend"
+msgid "Waiting for the first player"
 
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.full"

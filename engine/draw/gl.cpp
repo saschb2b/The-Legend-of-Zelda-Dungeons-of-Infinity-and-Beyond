@@ -34,6 +34,10 @@ const char* OpenGL::load(Find find) {
 #undef BEYOND_GL_LOAD
     const char* const more = reinterpret_cast<const char*>(GetString(gl::kExtensions));
     const char* const version = reinterpret_cast<const char*>(GetString(gl::kVersion));
+    // The context before may have been of the other kind (Window::make_context).
+    takes_es_shaders = is_es = true;
+    GetProgramBinary = nullptr;
+    ProgramBinary = nullptr;
     keeps_most = is_normal(version) || (version && std::strstr(version, "OpenGL ES 3")) || (more && std::strstr(more, "EXT_blend_minmax"));
     if (is_normal(version)) {
         takes_es_shaders = more && std::strstr(more, "GL_ARB_ES2_compatibility") && !wants_old_shaders();
@@ -43,12 +47,25 @@ const char* OpenGL::load(Find find) {
     is_nouveau = maker && std::string_view(maker) == "nouveau";
     const char* const chip = name_of_chip(reinterpret_cast<const char*>(GetString(gl::kRenderer)));
     mixes_uniforms = chip && std::strstr(chip, "Adreno (TM) 7");
-    on_the_side = more && std::strstr(more, "parallel_shader_compile");
+    const auto offers = [list = std::string_view(more ? more : "")](std::string_view name) {
+        for (size_t at = list.find(name); at != list.npos; at = list.find(name, at + name.size())) {
+            const size_t end = at + name.size();
+            if ((at == 0 || list[at - 1] == ' ') && (end == list.size() || list[end] == ' ')) return true;
+        }
+        return false;
+    };
+    on_the_side = offers("GL_KHR_parallel_shader_compile") || offers("GL_ARB_parallel_shader_compile");
     if (more && std::strstr(more, "OES_get_program_binary")) {
         int formats = 0;
         GetIntegerv(gl::kProgramFormats, &formats);
         if (formats > 0) GetProgramBinary = reinterpret_cast<decltype(GetProgramBinary)>(find("glGetProgramBinaryOES"));
         if (GetProgramBinary) ProgramBinary = reinterpret_cast<decltype(ProgramBinary)>(find("glProgramBinaryOES"));
+    }
+    if (!GetProgramBinary && !is_es && more && std::strstr(more, "GL_ARB_get_program_binary")) {
+        int formats = 0;
+        GetIntegerv(gl::kProgramFormats, &formats);
+        if (formats > 0) GetProgramBinary = reinterpret_cast<decltype(GetProgramBinary)>(find("glGetProgramBinary"));
+        if (GetProgramBinary) ProgramBinary = reinterpret_cast<decltype(ProgramBinary)>(find("glProgramBinary"));
     }
     return nullptr;
 }

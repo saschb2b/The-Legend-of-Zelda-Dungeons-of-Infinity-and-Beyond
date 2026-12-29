@@ -602,6 +602,23 @@ void test_share() {
     check(is(one, kHigh, 4), "whoever plays alone afterwards has what was found for him");
 }
 
+// So many pictures side by side, each of another room
+void test_pictures() {
+    QualityChoice choice;
+    check(choice.pictures(4) == 4, "as long as nothing is measured there is a picture for everybody");
+    const auto fit = [](double seconds, Quality quality, int scale) {
+        QualityChoice one;
+        one.switch_on({4, quality, 4, 0});
+        one.begin(4);
+        one.judge(quality, scale, seconds);
+        return one.pictures(4);
+    };
+    check(fit(0.004, kHigh, 4) == 4 && fit(0.006, kLow, 2) == 4, "a quick computer has one for each of four");
+    check(fit(0.008, kLow, 2) == 3, "a slower one for three, or fewer than thirty would come in a second");
+    check(fit(0.012, kLow, 2) == 2 && fit(0.033, kLow, 1) == 0, "and the slowest one not even two");
+    check(fit(0.012, kLow, 1) == 2, "a guess never makes it less work");
+}
+
 void test_sizes() {
     const auto fits = [](Size shown, Quality quality, Size scene, Size finished) {
         const Fitting fitting = fit_to(shown, quality, steps_in(shown));
@@ -661,6 +678,7 @@ int main() {
     test_no_chip();
     test_hold();
     test_share();
+    test_pictures();
     test_sizes();
     return result();
 }

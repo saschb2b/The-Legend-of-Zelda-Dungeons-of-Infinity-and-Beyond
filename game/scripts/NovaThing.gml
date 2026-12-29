@@ -24,7 +24,8 @@ function NovaThing_Follow(motion, word, steps) {
         sign.thing = motion.found;
         sign.spot = NovaThing_NewSpot();
     }
-    if (word != "" && word == motion.shown_label && motion.found == sign.thing) {
+    motion.there = word != "" && word == motion.shown_label && motion.found == sign.thing;
+    if (motion.there) {
         sign.stand = NovaThing_Stand(sign.thing);
         motion.visibility = min(1, motion.visibility + steps / (sign.hops ? NovaThingArrives : NovaThingComes));
         if (motion.visibility >= 1) sign.hops = false;
@@ -63,7 +64,8 @@ function NovaThing_Stand(thing) {
         foot = oLink.y + 2;
         high = 26;
     }
-    return {x: x, foot: foot, wide: wide, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: at_feet};
+    var ware = variable_instance_exists(thing, "ShopItem") && thing.ShopItem;
+    return {x: x, foot: foot, wide: wide, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: at_feet, ware: ware};
 }
 
 // [x, y, width, height] of that in the units of the layer. What stands upright has the size in the picture that it has in the flat one, times how near it is
@@ -87,6 +89,19 @@ function NovaThing_Places(stand, size, layout, scale) {
     var right = [box[0] + box[2] + NovaThingApart * across, beside, wide, high], left = [box[0] - NovaThingApart * across - wide, beside, wide, high];
     if (stand.carried) return [under, over]; // over a pot above his head it would go away at every door that he passes
     if (stand.at_feet) return [under, over, right, left];
+    if (stand[$ "ware"] ?? false) {
+        // A whole row of goods can leave only the place above free. Even there the words must stop short of the merchant.
+        with (oShopKeeper) {
+            var body = NovaThing_Body(across, down);
+            if (NovaUI_Apart(over, body) >= 0) continue;
+            // The button leads the words. Keep it next to the middle ware. As on a page, a long name fits the space up to the edge.
+            var before = box[0] + box[2] / 2 < body[0] + body[2] / 2 - 2 * across;
+            var edge = before ? body[0] - 2 * across : body[0] + body[2] + 2 * across;
+            over[2] = min(wide, max(1, (before ? edge : layout.world_width / scale - edge) - 4));
+            over[0] = before ? edge - over[2] : edge;
+        }
+        return [over, [over[0], box[1] - high, over[2], high], under, right, left];
+    }
     switch (stand.looks) {
         case DOWN: return [under, over, right, left];
         case LEFT: return [over, under, left, over];
@@ -98,20 +113,26 @@ function NovaThing_Places(stand, size, layout, scale) {
 function NovaThing_NewSpot() { return {place: -1, next: -1, look: 0, waits: 0, motion: NovaUI_NewMotion()}; }
 
 // Which of its places a word has, in `spot.place`. What only goes by behind it moves nothing. Answers how much of it is there now.
-// If none is free it has the first. `box` is one more that it keeps away from, or undefined
-function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, box = undefined) {
-    if (spot.place < 0 || --spot.look <= 0) {
-        spot.look = 6;
-        var taken = NovaThing_Taken(layout, scale, thing), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
-        if (box != undefined) array_push(taken, box);
+// If none is free it has the first, unless it must fit. `boxes` are more that it keeps away from
+function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, boxes = [], must_fit = false) {
+    var look = spot.place < 0 || --spot.look <= 0;
+    if (must_fit || look) {
+        if (look) spot.look = 6;
+        var taken = array_concat(NovaThing_Taken(layout, scale, thing), boxes), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
         while (best < array_length(places) && !NovaThing_IsFree(places[best], taken, wide, high)) best++;
+        // The light and its word travel together. While he walks, neither may cross a price even for the steps of a fade.
+        if (must_fit && best == array_length(places)) {
+            spot.place = -1;
+            return 0;
+        }
         if (best == array_length(places)) best = 0;
-        if (spot.place < 0) {
+        if (spot.place < 0 || (must_fit && !NovaThing_IsFree(places[spot.place], taken, wide, high))) {
             spot.place = best;
             spot.next = best;
             spot.motion.part = 1;
+            spot.waits = 0;
         } else if (best == spot.next) spot.waits = 0;
-        else if (++spot.waits > (NovaThing_IsFree(places[spot.next], taken, wide, high) ? 10 : 1)) {
+        else if (look && ++spot.waits > (NovaThing_IsFree(places[spot.next], taken, wide, high) ? 10 : 1)) {
             // Away as soon as something is there, and back to the better place when that has been free for a second
             spot.next = best;
             spot.waits = 0;
@@ -160,18 +181,25 @@ function NovaThing_IsNear() { return point_distance(x, y, oLink.x, oLink.y) < 80
 
 function NovaThing_Hero(across, down) { with (oLink) return NovaStatus_Body(across, down); }
 
-// Of oRender. The invitation keeps clear of Link and the word at what he can use.
-function NovaThing_Join(layout, scale, slot, x, y, side, alpha) {
-    var hints = [NovaHint_Join(slot)], size = NovaHint_StripSize(hints), wide = size[0], high = size[1];
-    var left = clamp(x - wide / 2, 4, layout.world_width / scale - wide - 4);
-    var above = max(4, y - 10 - high), below = min(y + 10, layout.world_height / scale - high - 4);
-    var places = [[left, above, wide, high], [left, below, wide, high], [x + (side > 0 ? 10 : -10 - wide), y - high / 2, wide, high]];
-    var place = places[0];
+// Reserve the whole invitation, including the light below its word. Beside either shoulder first, then below his feet or above his head.
+function NovaThing_Join(layout, scale, size, x, y) {
+    var wide = size[0], high = size[1] + 24, across = layout.world_x / scale, down = layout.world_y / scale;
+    var right = x + max(27 - wide / 2, 12 * across), left = 2 * x - right - wide;
+    var above = y - 7 - high, below = y + 5 * down, middle = clamp(x - wide / 2, 4, layout.world_width / scale - wide - 4);
+    var places = [[right, above, wide, high], [left, above, wide, high], [middle, below, wide, high],
+        [right, below, wide, high], [left, below, wide, high], [middle, y - 28 * down - high, wide, high],
+        [right, y - high / 2, wide, high], [left, y - high / 2, wide, high]];
+    var boxes = NovaPrices_Boxes(across, down);
     if (NovaHD_On()) {
-        var spot = global.NovaInvitation.spot;
-        alpha *= NovaThing_FollowSpot(spot, places, layout, scale, noone, PromptBox);
-        place = places[spot.place];
+        boxes = array_concat(boxes, Prices.tags);
+        if (PromptBox != undefined) array_push(boxes, PromptBox);
+    } else {
+        // The flat picture has its hearts at the top and the action and Status along the bottom.
+        array_push(boxes, [0, 0, layout.world_width / scale, 44 * layout.scale / scale],
+            [0, (layout.footer_y - layout.world_top - 11 * layout.scale) / scale, layout.world_width / scale, 26 * layout.scale / scale]);
     }
-    global.NovaUI.alpha = alpha;
-    NovaHint_DrawStrip(hints, place[0] + wide, place[1] + high / 2, wide);
+    var light = global.NovaInvitation;
+    var there = NovaThing_FollowSpot(light.spot, places, layout, scale, noone, boxes, true);
+    light.box = there > 0 ? places[light.spot.place] : undefined;
+    return there;
 }

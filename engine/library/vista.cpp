@@ -24,6 +24,9 @@ Value open(Call& call) {
     Engine& engine = call.engine();
     const auto global = [&](std::string_view name) { return read_number(engine.world.scripts.globals().find(engine.memory.names.number(name)), 0); };
     const Size window{std::max(engine.picture.window_width(), 1), std::max(engine.picture.window_height(), 1)};
+#ifdef __APPLE__
+    if (engine.options.driver.slow() && global("NovaHDView") < 0.5) return place(call).open_sky(window);
+#endif
     return place(call).open(window, shown_size(call, 0), std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities));
 }
 

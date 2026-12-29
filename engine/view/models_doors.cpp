@@ -21,7 +21,7 @@ struct Tones {
 };
 
 enum class Over : uint8_t { kJewels, kGrille, kLobes, kWaves, kEyes, kLog, kClaws, kLeaves, kTimbers, kPeaks, kRocks, kBricks, kSign, kBroken };
-enum class Beside : uint8_t { kPile, kQuoins, kStakes, kSquared, kRubble, kBricks, kRagged };
+enum class Beside : uint8_t { kPile, kQuoins, kStakes, kSquared, kRubble, kDressed, kBricks, kRagged };
 
 constexpr double kWide = 32, kMiddle = 16;
 constexpr double kFromMiddle = 12;  // to the middle of a pier
@@ -192,8 +192,9 @@ void add_peaks(Modeller& to, const Tones& tones) {
                 return outline;
             };
             const double middle = kMiddle + side * tip;
-            to.plate(cut(0), {middle, foot * 0.4}, -kOut, rock.out, 0.8, tones.light);
-            to.rock(cut(1), {middle + by(9) * 2, foot * (0.3 + by(10) * 0.2), rock.out + 1.2}, rock.out - 0.5, rock.out + 0.2, tones.mid);
+            // The rock closes the back of the cap and the wall closes the back of the rock.
+            to.inlaid().plate(cut(0), {middle, foot * 0.4}, -kOut, rock.out, 0.8, tones.light);
+            to.inlaid().rock(cut(1), {middle + by(9) * 2, foot * (0.3 + by(10) * 0.2), rock.out + 1.2}, rock.out - 0.5, rock.out + 0.2, tones.mid);
             number++;
         }
     }
@@ -295,6 +296,33 @@ void add_quoins(Modeller& to, const Tones& tones, double middle) {
         const bool wide = stone.reach > 2;
         to.capped_block({left, kBehind, stone.low}, {right, stone.out, stone.high - 0.7}, 0.8, wide ? tones.mid : narrow);
         to.block({left + 0.2, kBehind, stone.high - 1.7}, {right - 0.2, stone.out + 0.1, stone.high}, 0.8, wide ? tones.light : tones.edge);
+    }
+}
+
+// A pair of stones in each course, dressed flush under the peaks. The outer one is still rough where it meets
+// the rock. The inner four line the opening, close against the wall when one looks back across the threshold.
+void add_dressed(Modeller& to, const Tones& tones, double middle, int seed) {
+    constexpr int kRows = 4;
+    constexpr double kBeds[kRows + 1] = {0, 6.8, 13.6, 19.4, 23.2}, kJoint = 0.1;
+    const double side = middle < kMiddle ? 1 : -1;
+    const double inner = middle + side * 1.5, outer = middle - side * 4.2;
+    to.mounted().block({std::min(outer, inner), kBehind, 0}, {std::max(outer, inner), kJoint, kBeds[kRows]}, 0.06, tones.shade);
+    for (int i = 0; i < kRows; i++) {
+        const double joint = middle - side * (i % 2 ? 0.9 : 1.6);
+        const double high = kBeds[i + 1] - kBeds[i], out = 0.9 + 0.12 * i + 0.22 * chance(seed, i, 1);
+        const double down = high * (0.32 + 0.32 * chance(seed, i, 3));
+        Modeller front = to.upright({0, 0, kBeds[i + 1]}).mounted();
+        const auto stone = [&](double from, double to_edge, double peak, const Paint& paint) {
+            const double left = std::min(from, to_edge), right = std::max(from, to_edge);
+            front.rock({{left + 0.9, 0}, {right, 0.1}, {right, high}, {left, high - 0.25}, {left, 1.3}}, {peak, down, out}, kJoint, out - 0.46, paint);
+        };
+        // At a distance the two faces share a ridge along their joint.
+        if (to.is_fine()) {
+            stone(inner, joint, (inner + joint) / 2, tones.mid);
+            stone(outer, joint, (outer + joint) / 2, i % 2 ? tones.edge : tones.light);
+        } else {
+            stone(inner, outer, joint, tones.mid);
+        }
     }
 }
 
@@ -404,7 +432,7 @@ constexpr Look kLooks[kFloorKinds] = {
     {Over::kLeaves, Beside::kPile, Matter::kStone, &kBeadDyes, &kFrameDyes, &kOpenBeadDyes, &kBrickDyes},
     {Over::kWaves, Beside::kQuoins, Matter::kStone, &kArchDyes, &kFrameDyes, &kOpenArchDyes, &kBrickDyes},
     {Over::kTimbers, Beside::kSquared, Matter::kWood, &kBoardDyes, &kLowBoardDyes, &kOpenBoardDyes, &kRubbleDyes, Over::kTimbers},
-    {Over::kPeaks, Beside::kRubble, Matter::kRough, &kRockDyes, &kRubbleDyes, &kRockDyes, &kRubbleDyes, Over::kRocks},
+    {Over::kPeaks, Beside::kDressed, Matter::kRough, &kRockDyes, &kRubbleDyes, &kRockDyes, &kRubbleDyes, Over::kRocks},
     {Over::kClaws, Beside::kQuoins, Matter::kStone, &kClawDyes, &kFrameDyes, &kOpenClawDyes, &kBrickDyes},
 };
 
@@ -451,6 +479,7 @@ void build_door_piers(Modeller& to, const DoorFrame& frame) {
             case Beside::kQuoins: add_quoins(flat, tones, middle); break;
             case Beside::kStakes: add_stakes(flat, tones, middle); break;
             case Beside::kSquared: add_squared(flat, tones, middle); break;
+            case Beside::kDressed: add_dressed(flat, tones, middle, seed); break;
             case Beside::kRubble: add_rubble(flat, tones, middle, seed); break;
             case Beside::kBricks: add_bricks(flat, tones, middle, seed); break;
             case Beside::kRagged: add_ragged(flat, tones, middle, seed, !low); break;

@@ -443,7 +443,7 @@ void RockWall::lay_row(const FangRow& row, int from, int to) const {
 }
 
 // Hang the light the rug already has from the nearest north wall. A hood keeps it off the higher shelves.
-constexpr double kOut = 8.5, kUp = 10;
+constexpr double kOut = 8.5, kUp = 20;  // High enough for the foot of the lantern to clear the rim seen from above.
 void hang_lamp(StoreySite& site, RoomFire& stall) {
     const double middle = site.walls.x() + site.walls.width() * kTile / 2.0;
     const Run* wall = nullptr;

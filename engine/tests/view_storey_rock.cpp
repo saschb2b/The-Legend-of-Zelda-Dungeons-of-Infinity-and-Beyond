@@ -325,6 +325,12 @@ void check_stall(const Walls& walls) {
         near += std::hypot(corner.x - lamp.x, corner.y - lamp.y) < 3 && std::fabs(corner.z - lamp.z) < 4;
     }
     check(near > 8, "the light comes from inside the glass");
+    if (site.marks.empty()) return;
+    TiltedCamera camera;
+    camera.aim(1);
+    camera.look_at(middle - TiltedCamera::kWidth / 2, walls.y() + kRim * kTile);
+    const double rim = camera.project(lamp.x, site.marks.front().across, walls.base() + walls.high()).y;
+    check(camera.project(lamp.x, lamp.y, lamp.z - 5).y < rim - 2, "the foot of the lantern clears the north wall in the picture");
 }
 
 // The pulse of the mountain. How bright a vein is at a row of the room, so many steps after he has come there, or after the worm has died

@@ -39,6 +39,8 @@ A walk is a line of words, one after the other:
   @name         takes a picture, when everything has come to rest
   =text_here    the stage has to answer with this text (see State in stage/Create_0.gml). An underscore stands for a space.
                 =hints_status; asks which hints can be seen instead (Hints there), =signs_J_K which keys they name, and =keys_map_M_none, which an action has
+                =seats_0_light_1 asks who has which controller (keys for the keyboard) and on which one the light asks for a friend (-1: on none)
+                =join_clear asks if the light and its word have room beside the hero, the prices and the other prompt
   END           the program has to be over by now
   < and >       a film begins and ends here, otherwise it shows the whole walk
   [give Bow 1]  a command for the stage, see scene.py"""
@@ -78,7 +80,7 @@ def play(character, floor):
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
         'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None,
         'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
-        'taps-phone-layout-title': None}
+        'taps-phone-layout-title': None, 'taps-phone-layout-upright': 'taps-phone-layout-upright-flat'}
 # And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
 HIGH = {'items': 'items-high', 'items-early': None}
 # Walks that are nothing for a finger: "Status" is on the glass itself, so no hint names it, and "Pause" is not there while the bag is open.
@@ -125,10 +127,10 @@ MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call 
 ON_KEYS = THINGS + '''[room 7] +20 [place 88 414] [face up] +14 ALT +60 =dialogue_asks_0 @machine ESCAPE +20 =playing =rupees_347 ALT +60 ALT +200 =dialogue ALT +20 =playing =rupees_332
         ALT +60 CTRL +200 CTRL +20 =playing =rupees_317 [room 13] +30 [place 114 79] [face up] +14 ALT +60 =dialogue_asks_0 @offer AGAIN +600 ENTER +200 =rupees_237
         [save 6] +230 =playing down~4 right~80 +20 ALT +60 =dialogue_asks_0 @tent ESCAPE +20 =playing ALT +60 ALT +90 =saved_row_0 ALT +20 =playing'''
-FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +20 =playing A +60 =dialogue_asks_0 2B +250 =dialogue_asks_0 B +20 =playing
+FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +20 =playing A +60 =dialogue_asks_0 2B +1900 =dialogue_asks_0 B +20 =playing
         A +60 =dialogue_asks_0 CANCEL +20 =playing A +60 =dialogue_asks_0 365,241 +20 =playing =rupees_347
-        Y +10 =map ESCAPE +20 =playing Y +10 =map 2B +250 =map B +20 =playing Y +10 =map +600 M +20 =playing ESCAPE +8 =pause_row_0 SELECT +20 =playing
-        START +8 =inventory ESCAPE +20 =playing START +8 =inventory 2START +250 =inventory START +20 =playing START +8 A =action_ ESCAPE +20 =playing
+        Y +10 =map ESCAPE +20 =playing Y +10 =map 2B +1900 =map B +20 =playing Y +10 =map +600 M +20 =playing ESCAPE +8 =pause_row_0 SELECT +20 =playing
+        START +8 =inventory ESCAPE +20 =playing START +8 =inventory 2START +1900 =inventory START +20 =playing START +8 A =action_ ESCAPE +20 =playing
         SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing 2SELECT +8 =pause_row_0 SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
         [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
@@ -147,14 +149,13 @@ WALKS = {
         RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_2"""),
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
-        +24 down A +48 =playing SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+        +24 down A +48 =playing SELECT +12 down*2 =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
     # Robin knocks while the host is alone. Iris and Finn knock during play. The middle place is empty after Iris goes.
-    'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +34 =host_open A +209 =knock_knocking_answer_0 @alone
-        down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =playing @visitor
-        SELECT +12 up =pause_row_12 @admit A =asks_row_0 @question B =pause_row_12 A down A +48 =playing
-        SELECT +12 down A =pause_together_code_together @two A +210 =playing SELECT +12 up =pause_row_13 A down A +48 =playing
-        SELECT +12 =pause_row_0 @host down A =pause_together_code_together @three B =pause_row_10 down*2 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
-        SELECT +12 down*3 =pause_row_16 @gap down =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
+    'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +42 =host_open @waiting A +209 =knock_knocking_answer_0 @alone
+        down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =knock_together_answer_0 @iris down A +48 =playing
+        SELECT +12 down A =pause_together_code_together @two A +210 =knock_together_answer_0 @finn down A +48 =playing
+        SELECT +12 =pause_row_0 @host down*2 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
+        SELECT +12 down =pause_row_10 @gap A =pause_together_code_together @empty B =pause_row_10 down*3 =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
     'together-four-guest': (None, MENU, """down down A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
         [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
@@ -206,6 +207,8 @@ WALKS = {
         down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
     # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
     # that one. For a film: tour.py first-touch --film
+    'first-calm': ('new', ('1 state', 100), '''
+        =Room [call NovaFirstCalmCheck] A +2 =menu_first +60 A +60 =playing'''),
     'first-touch': ('new', ('1 state', 800), '''
         < +60 =Room @title A +2 =menu_first +10 @leaves +70 @flies +200 =playing @forest up~30 =facing_up_state_1 +20 > SELECT +8 =pause_row_0 up up A down A +80 =Room
         A =menu_home_row_0_New_adventure_as_Link @home A =menu_setup_row_3_with_0-0-000000000000'''),
@@ -240,10 +243,14 @@ WALKS = {
         R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
         R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''),
+    # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
+    'display-defaults': ('book', MENU, '''
+        up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat
+        right =Display_row_0_at_1 @on X down A =Display_row_0_at_0 @flat B =menu_home'''),
     # The camera behind the hero, and the two rows of Options > Controls that are only there with it
     'look': ('book', MENU, '''
         up up A R =options_Display_row_0 down =Display_row_1_at_0 right =Display_row_1_at_1 @camera R R =options_Controls_row_0 up =Controls_row_5_at_0 @invert A =Controls_row_5_at_1 +60 @inverted
-        up =Controls_row_4_at_5 @speed left =Controls_row_4_at_4 L L =options_Display_row_1_at_1 left =Display_row_1_at_0 R R =options_Controls_row_3 up =Controls_row_2 B =menu_home'''),
+        up =Controls_row_4_at_5 @speed left =Controls_row_4_at_4 L L =options_Display_row_1_at_1 left =Display_row_1_at_0 R R =options_Controls_row_0 up =Controls_row_3 B =menu_home'''),
     # The AppImage on a computer that has a list of apps (docs/PLATFORMS.md, listed() below): Off takes the game out, and "Defaults" puts it back
     'app-list': ('book', MENU, '''
         up up A =options_Game_row_0 down*5 =Game_row_5 @listed A @not-listed A left +20 X down =asks_row_1 A =options_Game_row_5 @defaults B =menu_home'''),
@@ -280,9 +287,10 @@ WALKS = {
     'statistics-over-later': ('statistics-over', ('1 state', 100), '''=Room A =menu_home_row_0_New'''),
     # What the statistics are told of all that (TOLD): an adventure that ends at once, one with a tent, and the way back into it. They only speak while a
     # page is there, and not again within 20 seconds. There the game stands still until all of it has been heard.
+    # Wait for the reports on Setup. The title still moves behind Home, so the game keeps its reports until a quiet page.
     'statistics-told': (None, MENU, '''
         =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [floor 1] +260 =playing [room 3] +20 [call HealthAdd -3.75] [spawn oEnemy_Soldier_Simple 0 4] +800 =state_4
-        down A +200 =Room A +59 [hold told-9] =home_row_0_New A A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
+        down A +200 =Room A +59 =home_row_0_New A +60 =menu_setup_row_3 [hold told-9] A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
         A +300 =playing [floor 5] +300 =playing SELECT +8 =pause_row_0 +40 [hold told-20] up up up A down A +80 =floor_0'''),
     # Keys lead to the menu, and the gamepad begins the adventure
     'statistics-hands': (None, ('1 state', 100), '''=Room ENTER =menu_statistics_row_0 +30 RIGHT ENTER =menu_home_row_0 +30 A =menu_setup_row_3 [hold told-2] A +399 =playing'''),
@@ -291,7 +299,7 @@ WALKS = {
         =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [safe] [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
         [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1
         [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 A +100 =state_28 A +20 X +300 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
-        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room [hold told-26]'''
+        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room A +60 =menu_home_row_0 A +60 =menu_setup_row_3 [hold told-26]'''
         .replace('TALK', 'B +50 A +50 ' * 5).replace('END', 'B +100 A +100 ' * 8)),
     # Somebody who looks for a new version three times. Versions says what comes. The steps of this walk take as long as those of a player
     'updates': ('book', MENU, '''
@@ -325,8 +333,8 @@ WALKS = {
         262,149 =setup_row_2_with_2-1-0000 @challenges 262,149 =setup_row_2_with_2-1-110100111000 150,149 =setup_row_2_with_2-1-0000 60,149 =menu_challenges_row_0 195,13 @dungeon
         217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     'taps-display': ('book', MENU, '''
-        110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,54 =Display_row_1_at_0 216,54 =Display_row_1_at_1 @camera 216,54 =Display_row_1_at_0
-        216,68 =Display_row_2_at_3 @quality 216,68 =Display_row_2_at_4 184,68 =Display_row_2_at_0 152,68 =Display_row_2_at_4 60,68 =Display_row_2_at_4 @quality-best 210,87 =Display_row_4_at_0'''),
+        110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,59 =Display_row_1_at_0 216,59 =Display_row_1_at_1 @camera 216,59 =Display_row_1_at_0
+        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_10'''),
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
@@ -379,6 +387,11 @@ WALKS = {
         A =Controls_layout_picks_none,_is_usual @editor A =layout_picks_A_B_X_Y_at_130,_is_usual A>-20,40~20 =layout_picks_A_B_X_Y_at_130_can_undo,_is_A_right @moved 119,8 =layout_picks_A_B_X_Y_at_130,_is_usual
         199,8 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 278,8 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual 119,8 =is_swapped 140,61 =layout_tries @tries 160,66 =layout_picks_none_can_undo,_is_swapped
         258,61 =options_Controls_row_3 @drawn'''),
+    # In the flat view the panel lies over the game, and that is wider than high above the buttons of such a phone
+    'taps-phone-layout-upright-flat': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 down A =pause_options_Game_row_0 R*3 =options_Controls_row_0_at_1 down*3 =Controls_row_3
+        A =Controls_layout_picks_none,_is_usual A =layout_picks_A_B_X_Y_at_130,_is_usual A>-35,75~25 =layout_picks_A_B_X_Y_at_130_can_undo,_is_A_right @moved 274,35 =layout_picks_A_B_X_Y_at_130,_is_usual
+        351,35 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 274,90 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual @defaults 274,35 =is_swapped 351,90 =layout_tries @tries
+        150,67 =layout_picks_none_can_undo,_is_swapped @again 312,143 =options_Controls_row_3 @drawn'''),
     # The same page before any adventure, over the title's picture
     'taps-phone-layout-title': ('book', MENU, '''+20 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
         -83,-15 =layout_picks_SELECT_at_100,_is_usual_over_the_title A>-60,-20~20 =layout_picks_A_B_X_Y_at_100_can_undo,_is_A_right @title-moved 199,66 =layout_picks_A_B_X_Y_at_100_can_undo,_is_usual_over_the_title 318,66 =options_Controls_row_3 @title-row 365,241 =menu_home'''),
@@ -387,7 +400,7 @@ WALKS = {
         A =Controls_layout_picks_none,_is_usual CLOSE +20 @asks B +20 =layout_picks_none,_is_usual A =layout_picks_A_B_X_Y_at_100,_is_usual @goes-on CLOSE +20 down +20 A +20 END'''),
     # Whoever takes the keyboard meanwhile has no buttons on the glass any more. The key that did it closes this page and not the options as well, also while they try it
     'taps-phone-layout-keys': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3
-        A =Controls_layout_picks_none,_is_usual ESCAPE +20 =options_Controls_row 60,167 +20 60,167 +20 =Controls_layout_picks_none,_is_usual 259,66 =layout_tries
+        A =Controls_layout_picks_none,_is_usual ESCAPE +20 =options_Controls_row 60,167 +20 up*4 =Controls_row_3 A +20 =Controls_layout_picks_none,_is_usual 259,66 =layout_tries
         ESCAPE +20 =options_Controls_row ESCAPE +20 =pause_row_1 ESCAPE +20 =playing'''),
     # The answers there take a finger as far as their edges, and one that slides away has said nothing
     'taps-phone-answers': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 262,215>196,215~20 =dialogue_asks_0 340,233 +20 =playing
@@ -511,8 +524,12 @@ WALKS = {
     # B says no at a machine and at the tent, and A takes the chosen answer, but not from somebody who goes on pressing it, or holds it, while the question comes
     'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A*4 =dialogue_asks_0 B +20 =playing =rupees_347 A +12 A~60 =dialogue_asks_0 A +200 @drink A +20 =playing =rupees_332
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
+    # The light for the second controller and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
+    # Start there brings the friend
+    'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +60 =playing =seats_0_light_1 =hints_status_item_ =join_clear @invitation
+        [place 216 92] +74 =join_clear @right [place 40 90] +74 =join_clear @left 2START +60 =seats_0_1_light_-1'''),
     # On a keyboard the key that opens a question takes its marked answer, too, as CTRL and ENTER do, and goes on through a text. ESC says no. Beside a controller
-    # that has just been used ENTER would be a friend's, so that one lies still for ten seconds first
+    # that has just been used ENTER would be a friend's, so that one lies still first
     'keys': (None, play(0, 6), ON_KEYS.replace('AGAIN', 'right =dialogue_asks_1 right =dialogue_asks_0')),
     # In the flat view an offer has "Info", and the mark stays there
     'keys-flat': (None, play(0, 6), ON_KEYS.replace('AGAIN', 'right right ALT +60 =dialogue; @info ALT +60 =dialogue_asks_2 right =dialogue_asks_0')),
@@ -539,8 +556,8 @@ WALKS = {
         [give Ring 2] START +8 right*3 =cell_3_in_hand_7_offers_equip_drop B +10 [give Magic 0 40] START +8 right*3 =cell_3_in_hand_7_offers_equip_use_drop X =cell_3_in_hand_8_offers_use_drop A =action_0 @ring A B +10 =playing
         [give Compass] START +8 right*4 =cell_4_in_hand_8_offers_drop A =cell_4_action_0 @compass A =cell_4_in_hand_8_offers_drop B +10 =playing'''),
     # Somebody changes from the controller to keys, to a finger, and from the keys to another controller. The first press there does one thing, and an open message shows
-    # the new buttons. A further controller beside his own is a friend's, who would come in (engine/docs/PARTY.md), and so are keys for ten seconds. No page answers
-    # them, and his own goes on there. Only in the pause page he may take up another one
+    # the new buttons. A further controller beside his own is a friend's, who would come in (engine/docs/PARTY.md), and so are keys while he plays with his own. No page answers
+    # them, and his own goes on there. He comes in if that page closes within half a minute, so these stay open longer. Only in the pause page he may take up another one
     'first-press': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '262,213') + '''
         L +10 [call Item_GetDialogue 44 2] +60 =dialogue_with_picture_1; F1 +10 =dialogue_with_J; 2L +10 =dialogue_with_picture_39; F1 +10 =dialogue_with_J; L +10 =dialogue_with_picture_1; B +20 =playing'''),
     'first-press-flat': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '200,207')),
@@ -830,7 +847,7 @@ def read(text, at, rest=2 * PACE):
             pictures[word[1:]] = at
             at += 2
         elif word[0] == '=':
-            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys)", word) or [0, "state"])[1]}')
+            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys|seats|join)", word) or [0, "state"])[1]}')
             answers.append((at + 2, word[1:].replace('_', ' ').removeprefix('keys')))
             at += 3
         elif word == 'END':
@@ -987,8 +1004,6 @@ def with_all(given):
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
     presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at, rest_of(given.more))
-    if name in ('together-four', 'together-four-guest'):
-        commands.insert(0, '2 most 4')
     if given.change:
         code = Path(given.language).stem
         commands += [f'{step + after} call NovaLanguage_Speak {spoken}' for step in pictures.values() for after, spoken in ((-12, code), (1, 'en'))]
@@ -1117,7 +1132,7 @@ def judge(given, folder, code, told, answers, pictures, commands, presses):
 
 def on_that_phone(name, given):
     """Whether a walk by finger is written for the phone that this tour plays on. The page Together has the same places on it both ways."""
-    sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith('-upright') else '2400x1080'}
+    sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith(('-upright', '-upright-flat')) else '2400x1080'}
     return name.startswith((PHONE, 'taps-together')) and given.touch == '3' and given.size in sizes and not given.glass and not given.language
 
 

@@ -6,6 +6,138 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.0.0 (2026-12-29)
+
+The path through the forest is always the same. Beyond the castle door, every adventure has different rooms and different treasures, and you have one life. Play this free Zelda fan game alone or with friends. Up to four can play on one screen or over the internet.
+
+[See the game](docs/releases/v3.0.0.md) · [Playing on your system](docs/PLATFORMS.md)
+
+**Coming from 2.2.4?** Finish your adventure there. Version 3.0 starts fresh on an engine of its own. Adventures from all seven betas carry over.
+
+### Highlights
+
+- **Take your friends along.** Share a room, go different ways, pass a shield to a friend or help them up. Play together on one screen on every system, or over the internet on Windows, macOS and Linux.
+- **Every room is a little model.** Firelight reaches across the walls, trees drip after the rain and the pieces of a pot stay where they fell. Choose HD-2D, the flat picture or a view over Link's shoulder.
+- **Rebel Village follows your calendar.** Blossom in April, snow in December and light in the windows at dusk. Try a game of pool in the pub or look up at the gallery over the arcade.
+- **Play it your way.** Change the keys and buttons, put the stick under your thumb, turn down flashes or keep the camera still. On Windows and in Steam's Game Mode, HDR brings out the light of a flame.
+- **A tent is a good place to stop.** Continue keeps the save. After an unexpected interruption you can start again where you entered the area. Death still ends an adventure.
+- **Play in a browser or download one file.** The game fetches what it needs the first time and finds its own updates. The home page speaks 14 languages.
+
+The entries below are new since beta.7. The rest of 3.0 is recorded under the seven betas, from [the first](#300-beta1-2026-12-25) to [the seventh](#300-beta7-2026-12-28).
+
+### The adventure
+
+- **Up to four can play together over the internet** on Windows, macOS and Linux. Show the same four things to each friend and let them in one by one. If a friend loses the connection, the others play on. Your friend can come back with the same invitation.
+- **One press helps a fallen friend up.** Stay beside the crystal while the light grows. Even with your last quarter of a heart you can help, and you keep that quarter.
+- **Up to four of you can play on one screen now.** Whoever presses a button on another controller steps out of Link, with a colour and a sign of their own. In the same room you share the picture. When your ways part, every room gets its part of the screen, and with three rooms the map of the floor stands in the fourth.
+- **Everybody keeps up, whatever you play on.** HD-2D has as many places as your device can draw rooms for, but always two. The flat view has four everywhere, and the page *Together* says how many you can be.
+
+### Rebel Village and its arcade
+
+- **The arcade has a hall over its head.** Over its walls rises an old workshop of brick and steel. A gallery
+  with a railing goes around it, air ducts run along the walls, and high up a cucco runs in neon tubes. Lamps
+  throw magenta and turquoise light up the bricks, three spotlights wander slowly over the carpet, and behind
+  the stage a small machine lets out a little haze. With *Flashes* or *Flickering fire* at their lowest all of
+  these lights stand still. (HD-2D view)
+- **The mugs of the pub hang from hooks behind the bar.** Four of them, of iron and of clay, each by its handle and never quite straight.
+- **One sees who lives in four more houses of the village.** In the potter's house a linen apron hangs with clay on it, bowls dry on a shelf, and the first pots stand on the mantel. Cowpoke Billy has his rope and his hat on the wall and a crutch in the corner. The elder keeps long scarves, a staff and a gourd from the desert, Doris a shawl and a flower that she has not finished embroidering. The walls of red stone are a little lighter.
+- **The library, the pub and the last two houses of the village show who keeps them.** Old maps lie rolled up on the wall of the library, beside a pressed fern in a frame. A towel hangs behind the bar of the pub, and hams, onions and ladles from its beams. The lady with the garden has a straw hat, a basket and a wreath of dried roses on her wall, the farmer a rake and a scythe.
+- **One sees who keeps each shop of the village.** Hank has hung up his leather apron and three horseshoes, Pete the net and the tackle of his ship, Merv the pointed hat, and the Food Mart a slate that somebody has wiped clean. Hams, onions, dried flowers, fish and tongs hang from the beams.
+- **Behind Link, the village's ground holds up from near.** A row of timbers with earth and grass against it borders the village. Pebbles, small bones and fallen leaves lie on the ground instead of in its picture, sand and snow lie in soft drifts, and a low stone wears its snow like a cushion. Far away the ground no longer ends in long stripes. (HD-2D view)
+- **The winter hedge looks full even up close.** Leaves fill the gaps beneath the red berries by the stable and the graveyard.
+- **From behind Link a house has all four walls.** Posts and rafters rise over the wall with its door as well, and the windows beside that have frames, sills and curtains. So does the wall between the two halves of a house, and the hearth of the pub has a chimney there.
+- **Rebel Village takes less work to draw on slower phones.** In Low, the game skips empty patches above the roads. The houses, roofs and lights look the same.
+- **Pool in the pub, for one to four.** Go to the table and press *Play*. The stick turns the cue, holding the button draws it back, and letting it go strikes. A finger simply draws back
+  from the ball. Everybody has three balls in the colour of their hero, and whoever sinks those and then the golden one has won. Friends come and go whenever they like, at one screen and
+  over the internet.
+- **The snow behind the jeweller’s shop shares the shade of the street.** The paving stones no longer cast a stepped shadow across their own snow.
+- **Snow rests on the bushes, flowers and wooden tubs of the village.** From behind Link you can see it curl down into the leaves and over the ends of the stakes.
+- **Snow covers the cut ends of the village fence posts in Low and Medium.** The wooden tops used to show through a notch in the snow.
+- **Soft snow gathers on the little awnings above village windows.** It thins towards the wooden edges.
+- **Snow now settles on the reed roof of the old house in the south of the village.**
+- **Snow settles on the rocks by the village gate.** It gathers along the lip of the cliff and rises over the stones above it.
+- **The rocks above the village wall have solid undersides.** From behind Link you could see through the stones that stuck out over the edge.
+
+### Looks and sound
+
+- **Large chests have been shut for long.** Cold mist wells over the rim when the lid goes up, runs out over the floor and is gone after some seconds.
+  (HD-2D view)
+- **A fallen bough shows what blocks the way behind the oldest tree in the forest.** Its silver bark has grown moss, and ferns and brambles fill the gaps between the roots.
+- **The view changes gently when the camera flies behind the player or back up.** Light and reflections fade between views. On wide screens the forest fills the window all the way back and the rain keeps falling in the same places.
+- **Behind Link, footprints have clean edges.** In snow and sand they are round dents with a soft rim now. From near one saw them as little steps. (HD-2D view, High and Best)
+- **Behind Link, roots and young shoots show where the forest path ends.** Ferns grow between the roots of the large trees in both rooms.
+- **After a gust the trees go on dripping.** Large drops fall from the crowns of the forest while the wind rests, and open rings in the puddles below.
+  (HD-2D view)
+- **The forest is clearer in Low and Medium.** In Low no haze lies over the crowns any more, and in both the moon falls through the leaves onto the grass in
+  patches. (HD-2D view)
+- **A golden skull breaks into itself as well.** In the HD-2D view its face, its crown and its jaw come apart and lie beside its plate, gold outside and dull bone inside,
+  and Link pushes them along with his feet like the pieces of a pot.
+- **On Windows, too, light can be brighter than white.** On a display with HDR switched on in Windows, flames, lamps, lava, lightning and magic shine, and
+  everything else keeps its colours. You do not have to do anything for it, and `Options > Display > HDR` switches it off. If the picture stays dark on your PC,
+  close the game: the next start is without HDR, until you choose it again.
+- **You choose how bright white is, and how bright the brightest light.** `Options > Display > HDR brightness` opens a page with a flame, a sheet to read and a
+  bright light with a small sun in it. Go up until the sun has just disappeared, and no light is lost on your display. X goes back to what the display
+  says of itself. The page is there on Windows and in Steam's Game Mode.
+- **A long entrance scene keeps its pace.** It follows the clock now, so a handheld that misses pictures no longer stretches it, and drawing it takes a fifth of the time.
+- **The rocks around the mountain doors sit closer to the wall.** They leave more of the floor in sight behind Link. The rows of black slits between the wall stones have closed up.
+- **One sees at once that Link can take a pot.** In the HD-2D view the clay pots are painted as the game draws them now, on every floor and in every quality: a golden lip,
+  a belt with teeth, one white gleam and a thin dark line around them. They rock a little and clink when he brushes past them or strikes beside them, and they break into
+  pieces with the same paint on them.
+- **Pumpkins and glass globes break into themselves, too.** In the HD-2D view a pumpkin of the last week of October goes to pieces with its lid, its face and its thick rind,
+  and its candle rolls out. Whoever breaks a globe on the 25th of December finds the snowman or the fir beside its silver foot, between clear splinters that ring.
+- **What falls into water sinks with a splash.** The pieces of a pot, a skull, a pumpkin or a globe leave drops and a ring there.
+- **Dungeon rooms now slide past each other without tilting.** The view also holds its angle as you walk from one end of a long room to the other.
+
+### Title, menus, map and status
+
+- **Turn down camera shake and flashes in Options > Accessibility.** At zero the camera stays still when the ground shakes and lightning becomes a soft glow. These choices stay on this device. Infinite hearts and rupees are on the same page and still belong to each player.
+- **Quit and the back button in the main menu take you straight to the title.** The opening still plays when you start the game.
+- **Choose how the next room appears in Options > Accessibility.** Slide pushes the rooms past each other, Fade dips through dark and Fly follows the camera over the doorway.
+- **A calmer first title screen** for players who ask their device for less motion or dimmer flashes. Options > Accessibility remembers any changes you make afterwards.
+- **Keep firelight steady and brighten shadows in dark rooms** in Options > Accessibility. The two settings work independently and stay on this device.
+- **Two friends at the same pot read one “Lift” now, with the button of each.** Before, one word lay on top of the other. Words at different things keep apart as well.
+- **Sentences stay together on the same page.** When a sentence needs more room, it starts on the next page.
+
+### Controls, touch and vibration
+
+- **A small light beside your hero shows a friend how to join.** Press Start on another controller while it shines, or Enter if you just took up the keys. A press on a second controller during the opening or a message counts when you can move again.
+
+### Handhelds, PCs, phones and the browser
+
+- **The heaviest dungeon rooms draw faster on weak handhelds.** Skipping unused body, relief, pool and shadow work per draw brings every targeted room below the 30 fps handheld budget with the same picture.
+- **Every floor draws faster on weak phones and handhelds.** The modern view skips unused lighting, shadow, backdrop and wall work without changing what is on screen.
+- **A frame limit for a cooler and quieter computer.** `Options > Display > Frame limit` stops at 120, 90, 60 or 30 pictures a second instead of drawing as many as your display can show. Movement stays even with each of them, also on a display with 144 or 165 Hz.
+- **The home page shows the village bridge in the afternoon sun and the green waterfall in the mines.** The camera follows Link across the wooden bridge onto the cobbles between the hedges.
+- **The houses of the village run a little easier on small handhelds.** In Low nothing is drawn any more that lies hidden below the edge of a wall. The pictures are the same.
+- **The Linux download brings its own page for app catalogues.** It shows four pictures of the game and explains why the first start needs an internet connection.
+- **The home page opens in your browser’s language when it can.** Pick another language at the top or bottom of the page and it remembers your choice. The downloads tell you if the game itself still needs that translation.
+- **The title keeps moving while the graphics driver prepares the game for the first time.** On PCs with Radeon graphics under Windows or Mesa under Linux, this work can go on in the background.
+- **The title answers sooner on Windows with Radeon graphics.** On drivers that block the window while preparing shaders, the game uses the same first start as in beta.7.
+- **On a phone or a window held upright, two who are in different rooms see them one above the other now, each twice as large.** Before, both stood side by side in narrow strips. And while you are together, the hearts of both stand above the room and no longer over its wall.
+
+### Installing and updates
+
+- **Rooms and floor plans are ready at the first start.** The game no longer needs to read through them and save a separate copy before you play.
+
+### Fixes
+
+- **The forest stays visible when a friend joins on the way in.** Pressing a button on a second controller during the opening flight could turn the first player’s view white for the rest of the adventure.
+- **From behind Link a counter makes way in one piece.** The edges of its top stayed and hung in the air as thin red lines. What hangs on the wall behind it stays where it is.
+- **You both see the crystals break the gate.** If one of you was already at the gate while the other stood far away, you both looked at an empty path until it was over.
+- **Switching HDR on says what goes on.** The first time a graphics driver needs some seconds to get ready for that light. Meanwhile a window says "Preparing HDR", and after a moment a small light with a line that grows. The light before the title no longer stands still for seconds at a start with HDR either.
+- **Two who play over the internet stay together in the arcade, whatever view each of them has.** Its bell tower was wider in the HD-2D view than in the flat one, so a hero could be stopped by it on one device and walk past it on the other.
+- **Over the internet you no longer hear a waterfall at which only your friend stands.** And while your friend looks into the bag, your strokes in the catacombs keep their echo.
+- **From behind Link one no longer looks through a hill of the village into the sky.** Whoever stood right at its foot behind the statues saw a white hole. There is dark earth now.
+- **Hot rooms have no black line any more.** In windows of some heights, 900 pixels for example, a thin black line stood from top to bottom in the left part of the picture wherever the air shimmers above lava.
+- **The game no longer closes when the light inviting a second player appears beside a button prompt in HD-2D.**
+- **A guest can read the full offer at the arcade.** In HD-2D the machines show the item and its price beside the rupee even when the guest comes later.
+- **When you join a friend online in HD-2D, you see what you can do again.** A pot says “Lift” and a fallen friend says “Help up”. The map and bag also open in the view you chose.
+- **Whoever plays alone with a keyboard and a controller no longer gets a second hero by mistake.** You may change between the two, or from the touch screen to a controller, whenever you like. A friend comes in as before: with one press while you play, or with Start where the light is.
+- **Two who walk into the same door side by side both get through.** They pushed each other away from it, and could stand before it for as long as both went on.
+- **A star right behind a door no longer stops the room.** Whoever stepped on it while still coming in met enemies that stood still and that no sword could hit, until they left again. Now you take it as soon as you stand.
+- **When you play online, you can tap an item in the bag, an answer or a choice after Game Over.** Before, only the buttons worked there.
+- **A tap on an item, the map or an answer no longer brings up the buttons on the glass while you play with a controller.** They still come when you touch the game itself.
+
 ## 3.0.0-beta.7 (2026-12-28)
 
 A small version of mends. On Windows PCs with a Radeon the game was much too bright and pale, and now it has its true colours. Two who play

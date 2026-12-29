@@ -13,7 +13,7 @@
 // A way that shows both in one shot keeps `go`, calls NovaMenu_Dissolve in NovaMenu_Leave, and `go` when nobody can see the change of rooms.
 
 function NovaMenu_Leave(go, begins = false) {
-    var flies = begins ? NovaFlight_Can() : NovaReturn_Can();
+    var flies = !NovaVista_OnlySky() && (begins ? NovaFlight_Can() : NovaReturn_Can());
     if (!flies) NovaMenu_KeepLast(application_surface, true);
     else if (begins) NovaFlight_Begin();
     else NovaReturn_Begin();

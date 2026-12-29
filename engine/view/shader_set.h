@@ -26,8 +26,9 @@ public:
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
         kPaintedThing,                         // what one can take, open or break, the same in all qualities (painted_shaders.h),
+        kPoolFlat, kPoolRound,                 // the pool table from near: what lies flat on it, and its balls and cues (pool_shaders.h),
         kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
-        kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kBodyOfLight, kFringe, kFringeThing, kStairwell,
+        kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kSpot, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kFairyPool,                            // and the one with stones around it (fairy_pool.h),
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kShadeInWindow, kFireShadow, kOutline, kRoamingShade, kSwayingShade, kMark, kShapeBelow, kPassing, kStillOnFloor, kStillInLight, kStillOnSkin,  // shadows
@@ -57,6 +58,7 @@ public:
     bool wants_bright() const { return wants_bright_; }
     bool are_bright() const { return chosen_ >= kQualities; }
     bool has_other_light() const { return are_bright() != wants_bright(); }  // Then somebody has to choose again.
+    std::vector<int> of_other_light() const;  // all that are there for the one that nobody wants now
 
     // From now on those of this quality count. The picture that uses one first has to wait until it is translated, if nobody has asked for it
     // before. The game's own shaders must be there.
@@ -137,6 +139,9 @@ public:
 
     // The textures that these shaders read again and again (made_pictures.h), once there is a quality that needs them.
     enum Pattern { kNoise, kGrain, kLeaves, kBark, kPatterns };
+#ifdef __APPLE__
+    void prepare_noise() { while (make_part(kNoise)) {} }  // just the clouds, without the patterns of the rooms
+#endif
     int pattern(Pattern pattern) const { return patterns_[pattern]; }
     const Pixels& noise() const { return noise_; }  // the first of them, for who wants to know what the shaders see
     // A half of the second one is only for water, and nobody waits for it (bed_pictures.h). Whoever has time between two pictures paints a portion, which takes

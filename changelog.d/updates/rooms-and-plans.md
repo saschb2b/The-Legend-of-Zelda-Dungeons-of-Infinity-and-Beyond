@@ -1,1 +1,0 @@
-- **Rooms and floor plans are ready at the first start.** The game no longer needs to read through them and save a separate copy before you play.

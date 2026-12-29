@@ -1,11 +1,49 @@
 #include <SDL_stdinc.h>
 
+#include "net/home.h"
 #include "net/session.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
 
+namespace {
+
+void return_visit() {
+    Session host, guest;
+    constexpr uint16_t kPort = 43883;
+    host.use(home_meeting(kPort));
+    guest.use(home_meeting(kPort));
+    if (!host.can()) return;
+    host.invite("Host", 4);
+    Meeting::Code code{};
+    for (int i = 0; i < 4; ++i) code.things[static_cast<size_t>(i)] = static_cast<uint8_t>(host.code(i));
+    int previous = 0;
+    for (int visit = 1; visit <= 3; ++visit) {
+        guest.join(code, "Robin", 4);
+        guest.step(visit);
+        host.step(visit);
+        check_same(host.state(1), "knocking", "every visit needs an answer");
+        check(host.visit(1) != previous, "a new knock even with the same code and name");
+        previous = host.visit(1);
+        host.answer(1, true);
+        host.step(visit);
+        guest.step(visit);
+        check(host.packets() && guest.packets(), "one line for this visit");
+        if (visit == 2) host.part(1);
+        guest.leave();
+        host.step(visit);
+        check(host.host() && host.played() && !host.packets(), "the host plays on alone");
+        check_same(host.state(), "open", "the invitation stays open");
+        check_same(host.state(1), "off", "the first place is free again");
+    }
+    host.leave();
+    check(!host.active() && !host.played(), "the host closes the invitation");
+}
+
+}  // namespace
+
 int main() {
+    return_visit();
     Meeting::Code code{};
     check(Session::read_code("join:3-7-0-11", code) && code.things == Meeting::Code{{3, 7, 0, 11}}.things, "read the code");
     for (const char* bad : {"3-7-0-11", "join:1-1-1", "join:12-0-0-0", "join:0-0-0-0-", "join:--1-1", "join:0-1-2-3-4"})

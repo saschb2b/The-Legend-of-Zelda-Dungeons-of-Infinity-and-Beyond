@@ -309,7 +309,7 @@ int Scene::draw_rooms(const Contents& contents) {
     graphics_.set_blending(true);
     const auto make_frame = [&](const std::vector<Stand>& stands) {
         return Frame{camera, atlas, contents.lighting, contents.stage, stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), shadows_.fire_shadows(), shadows_, returned_, flat_,
-                     density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken};
+                     density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken, contents.pool};
     };
     const Frame frame = make_frame(contents.stands);
     doors_.look_back(contents.early);
@@ -592,6 +592,7 @@ void Scene::draw_around(const Frame& frame, const Contents& contents) {
         glows_.draw(frame, Glows::kOnUpperFloor);
         frame.lighting.screens.draw(graphics_, shaders_, camera, kLowerFloor);
         frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
+        frame.lighting.spots.draw_on_floor(graphics_, shaders_, camera);
         draw_mist(frame);
     }
     {
@@ -602,6 +603,7 @@ void Scene::draw_around(const Frame& frame, const Contents& contents) {
     const InDepth seen_through(graphics_, kSeenThrough);
     sunbeams_.draw(frame);
     shafts_.draw(frame, water);
+    frame.lighting.spots.draw_in_air(graphics_, shaders_, frame.camera, frame.time);
     glows_.draw(frame, Glows::kInAir);
     standing_.draw_soft(frame);
     draw_fireworks(frame, false);
@@ -798,6 +800,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     standing_.draw_on_faces(frame, structure_, true);
     glows_.draw(frame, Glows::kOnUpperFloor);
     frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
+    frame.lighting.spots.draw_on_floor(graphics_, shaders_, camera);
     draw_mist(frame);
     draw_fireworks(frame, true);
     draw_falls(frame, Falls::kAtUpper);
@@ -833,6 +836,7 @@ void Scene::draw_storeys(const Frame& frame) {
     tall_windows_.draw(frame);
     standing_.draw_on_walls(frame);
     shafts_.draw(frame, water);
+    frame.lighting.spots.draw_in_air(graphics_, shaders_, frame.camera, frame.time);
 }
 
 // --- Relief ----------------------------------------------------------------------------------------------------------
@@ -898,7 +902,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
             if (way <= 0 || (pass == Relief::kWays && room.is_buried(part.side)) || (is_face && camera.is_around() && !is_before(part))) return;
-            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count) {
+            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count &&
+                part.has_trodden == faces.has_trodden && part.has_bricks == faces.has_bricks && part.has_hewn == faces.has_hewn) {
                 faces.count += part.count;
                 return;
             }
@@ -920,6 +925,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             before = &room;
             lit = light;
             put(graphics_, "Level", part.layer == Relief::kLevel ? std::max(room.relief.goes_on, 1.0f) : 0.0f);
+            put(graphics_, "HasTrodden", part.has_trodden ? 1.0f : 0.0f);
+            put(graphics_, "StoneKind", {part.has_bricks ? 1.0f : 0.0f, part.has_hewn ? 1.0f : 0.0f});
             if (is_face) {
                 faces = part;
                 return;

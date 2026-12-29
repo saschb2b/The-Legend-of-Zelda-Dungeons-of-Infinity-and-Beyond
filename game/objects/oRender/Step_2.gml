@@ -1,6 +1,7 @@
 NovaLayout_Fill();
 NovaContextUpdate(delta_time / 1000000);
 NovaKnown_Step();
+NovaHDR_Step();
 NovaFireworks_Listen();
 NovaShards_Listen();
 NovaThird_Step();

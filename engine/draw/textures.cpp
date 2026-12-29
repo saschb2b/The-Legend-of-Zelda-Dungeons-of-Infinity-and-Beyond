@@ -304,7 +304,7 @@ size_t Graphics::count_surfaces() const {
 void Graphics::resize_surface(int surface, int width, int height) {
     if (!is_surface(surface)) return;
     const size_t slot = slot_of(surface);
-    submit_for(slot);
+    submit_drawn(slot);
     Texture& texture = textures_[slot];
     texture.width = std::clamp(width, 1, largest_texture_);
     texture.height = std::clamp(height, 1, largest_texture_);
@@ -320,7 +320,7 @@ void Graphics::set_detail(int surface, Detail detail) {
     const auto fits = [&](float wanted, int side) { return std::clamp(wanted, 0.0f, static_cast<float>(largest_texture_) / static_cast<float>(side)); };
     detail = {fits(detail.across, texture.width), fits(detail.down, texture.height)};
     if (texture.detail == detail) return;
-    submit_for(slot);
+    submit_drawn(slot);
     texture.detail = detail;
     give_pixels(slot);
 }
@@ -328,7 +328,7 @@ void Graphics::set_detail(int surface, Detail detail) {
 void Graphics::set_bright(int surface, bool is_bright) {
     if (!is_surface(surface) || this->is_bright(surface) == is_bright || (is_bright && !can_be_bright_)) return;
     const size_t slot = slot_of(surface);
-    submit_for(slot);
+    submit_drawn(slot);
     Texture& texture = textures_[slot];
     texture.bright = is_bright;
     give_pixels(slot);

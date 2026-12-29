@@ -1,1 +1,0 @@
-- **Every floor draws faster on weak phones and handhelds.** The modern view skips unused lighting, shadow, backdrop and wall work without changing what is on screen.

@@ -1,1 +1,0 @@
-- **Snow covers the cut ends of the village fence posts in Low and Medium.** The wooden tops used to show through a notch in the snow.

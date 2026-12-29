@@ -9,10 +9,16 @@
 #include "system/hdr_display.h"
 #include "system/mouse_look.h"
 #include "system/touch_controls.h"
+#ifdef __APPLE__
+#include "view/driver_trial.h"
+#endif
 
 namespace beyond {
 
 struct Options {
+#ifdef __APPLE__
+    DriverTrial driver;
+#endif
     // At the end of a step, a variable of every instance of an object gets a value.
     struct Change {
         std::string object, name;
@@ -47,6 +53,7 @@ struct Options {
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
+    bool tries_hdr = false;            // HDR that comes by itself is on trial (app/hdr_trial.h)
     HdrChoice hdr;                     // what the player has chosen before,
     int limit = 0;                     // and how many pictures a second at most (Window::limit)
     bool seeded = false;

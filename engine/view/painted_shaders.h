@@ -26,6 +26,8 @@ uniform vec4 Tumbled;
 uniform vec3 Middle;    // of that, from there
 uniform float Phase;    // so many eighths its own first one is turned away from the south
 uniform vec2 Shaded;    // as in kBodyVertex
+uniform vec3 PotBall;
+uniform vec4 PotRing;
 uniform float Own;
 uniform vec4 Kept[2];   // how much of the light of each lamp a wall keeps from it
 uniform vec3 Pixels;    // half the width of the picture in pixels, how many of those its dark line is wide, and at least
@@ -49,13 +51,13 @@ vec3 to_outline(vec3 from, float high, vec3 eye, out vec3 leads) {
     if (high > NECK_AT) {
         vec2 aside = from.xy / max(length(from.xy), 0.01);
         float away = dot(aside, eye.xy);
-        vec2 over = normalize(vec2(max(abs(eye.z), 0.05), eye.z < 0.0 ? away : -away)), ring = over * POT_RING.zw;
-        ring = POT_RING.xy + ring / sqrt(dot(ring, over));
+        vec2 over = normalize(vec2(max(abs(eye.z), 0.05), eye.z < 0.0 ? away : -away)), ring = over * PotRing.zw;
+        ring = PotRing.xy + ring / sqrt(dot(ring, over));
         leads = vec3(aside * over.x, over.y);
         return vec3(aside * ring.x, ring.y) - from;
     }
-    vec3 as_ball = vec3(1.0, 1.0, POT_BALL.z), along = normalize(eye * as_ball), place = (from - vec3(0.0, 0.0, POT_BALL.x)) * as_ball;
-    vec3 off = place - along * dot(place, along), to = off * (POT_BALL.y / max(length(off), 0.01) - 1.0) / as_ball;
+    vec3 as_ball = vec3(1.0, 1.0, PotBall.z), along = normalize(eye * as_ball), place = (from - vec3(0.0, 0.0, PotBall.x)) * as_ball;
+    vec3 off = place - along * dot(place, along), to = off * (PotBall.y / max(length(off), 0.01) - 1.0) / as_ball;
     leads = normalize(off * as_ball);
     return to * (from.z + to.z < 0.0 ? from.z / -to.z : 1.0);  // It ends at its foot.
 }

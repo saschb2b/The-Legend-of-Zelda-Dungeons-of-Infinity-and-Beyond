@@ -1,6 +1,7 @@
 // The body of a clay pot (pot_form.h). What one sees of it is painted by a shader of its own (painted_shaders.h).
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "view/paint_box.h"
@@ -9,8 +10,9 @@
 
 namespace beyond {
 
-constexpr double kPotX = 8, kPotY = -3.9;  // its axis, from the left end of its picture in the game and from the row of its foot,
-constexpr double kPotMiddle = 5.2;         // and so high over the floor is the middle around which it turns in the air
+constexpr double kPotX = 8, kPotY = -3.9;  // its axis, from the left end of its picture in the game and from the row of its foot.
+namespace ModelFiles { struct Model; }
+bool check_pot(const ModelFiles::Model& model, std::string& reason);
 
 // For faces in one colour of the paint box, wherever the picture of their body lies
 ShapeMaker::Spot in_colour(const ShapeMaker& make, PaintBox::Colour colour);

@@ -35,7 +35,7 @@ struct BrokenPot {
     PotBlow blow;
     Vector foot;                   // The middle of its foot was there if it was not turned,
     Turn turn;
-    double middle = kPotMiddle;    // and it was turned around a point so high over that.
+    double middle = PotLine::profile().middle;    // and it was turned around a point so high over that.
     // Of the eight ways out of there, from the east over the south, one bit each: where a wall is or the plate of another one, and where the floor is free
     uint8_t blocked = 0, free = 0;
     static Vector way_out(int number);

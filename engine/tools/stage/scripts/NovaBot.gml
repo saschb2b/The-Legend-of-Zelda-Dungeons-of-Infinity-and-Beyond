@@ -29,11 +29,13 @@
 //   shows FROM TO         tells between these steps what he sees and what he thinks of the places around him
 //   tells [STEP]          from this step on tells what was there whenever something hurts him
 //   minds                 from now on tells whenever one of two heroes is not as he should be (NovaMinds.gml)
+//   visits [STEPS]        from now on one of the others goes home each time after so many steps, and comes in again after half as many (NovaBotParty.gml)
 //   hand                  tells what lies on X
 //   places                tells every door and thing of the room, and whether he gets there
 //   inside                goes through all rooms of the floor with the stage and tells which doors and things belong together
 //   opens [CHESTS], keys  tries with the stage every switch and torch, hidden chest, or key of the floor
 //   stick, gaze, duel, lock, hits  with both sticks and ZL, for the eye behind him (NovaPilot.gml)
+//   pool [ROUNDS] [N]     plays at the pool table before him, so many rounds or until so many strokes are on it (NovaBotPool.gml)
 function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, phase: 0, keys: [], held: "", target: noone, path: [], goal: [-1, -1],
     leg: 0, tries: 0, still: 0, was: [0, 0], box: noone, boxed: 0, boxtext: "", since: 0, bad: {}, bold: {}, missed: {}, answers: "no", inside: undefined, swing: 0, calm: 0,
     waits: 0, begun: 0, pressed: {}, fresh: [], miss: 0, tells: false, begins: 0, far: [], known: [], wide: 0, one: 0, watch: noone, often: 20,
@@ -52,6 +54,7 @@ function NovaBot_Add(words) {
     if (task[0] == "stops") global.NovaBot.stopsat = NovaBot_Number(task, 1, 0);
     else if (task[0] == "tells") global.NovaBot.tellsfrom = NovaBot_Number(task, 1, 1);
     else if (task[0] == "minds") NovaMinds_Begin();
+    else if (task[0] == "visits") global.NovaBotVisits.every = NovaBot_Number(task, 1, 6000);
     else if (task[0] == "shows") global.NovaBot.showsat = [NovaBot_Number(task, 1, 0), NovaBot_Number(task, 2, 0)];
     else if (task[0] == "watch") {
         global.NovaBot.watch = asset_get_index(task[1]);
@@ -248,6 +251,7 @@ function NovaBot_Do(bot, task) {
         case "answers": bot.answers = task[1]; return true;
         case "end": game_end(); return true;
         case "party": return NovaBot_Party(bot, NovaBot_Number(task, 1, 2));
+        case "pool": return NovaBot_Pool(bot, task);
         case "plan":  // of the kind to which this floor belongs
             var user = global.Users[global.UserIndex], kind = global.Level.Class;
             if (user.DungeonSeqIndex[kind] >= array_length(user.DungeonSeq[kind])) user.DungeonSeqIndex[kind] = 0;
@@ -440,7 +444,8 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
         while (head < array_length(order)) {
             var at = order[head++], floor_of = at >= one, cell = at mod one, i = cell mod wide, j = cell div wide;
             var away = abs(i - gi) + abs(j - gj);
-            if (away < least) {
+            // Stairs carry him on. Whoever only comes near a place on them would go up and down for ever
+            if (away < least && (away == 0 || OnStairs(left + i * NovaBot_Cell, top + j * NovaBot_Cell) == NONE)) {
                 least = away;
                 best = at;
                 if (away == 0) break;

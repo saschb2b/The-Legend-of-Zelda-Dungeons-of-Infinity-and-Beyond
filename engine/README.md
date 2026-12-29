@@ -14,7 +14,7 @@
 | [docs/HDR.md](docs/HDR.md) | Displays with HDR: what is brighter than white there, and the way to them |
 | [docs/INTERFACE.md](docs/INTERFACE.md) | What lies over the picture: messages, hearts, prices, prompts |
 | [docs/MENUS.md](docs/MENUS.md) | The pages: menus, options, pause, map |
-| [docs/PARTY.md](docs/PARTY.md) | Two heroes on one couch: whose moment it is, their controllers, their picture |
+| [docs/PARTY.md](docs/PARTY.md) | Up to four heroes on one couch: whose moment it is, their controllers, their picture |
 | [docs/SYSTEM.md](docs/SYSTEM.md) | Command line, input, sound, files |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | What a player opens on each system, where the game comes from, and how new versions come |
 | [docs/LIBRARY.md](docs/LIBRARY.md) | Details of the functions |

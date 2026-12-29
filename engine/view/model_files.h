@@ -11,11 +11,16 @@
 
 #include "core/bytes.h"
 #include "view/modeller.h"
+#include "view/pot_form.h"
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes,
-            kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed, kNames };
+enum Name {
+#define MODEL(name, ...) name,
+#include "view/model_list.h"
+#undef MODEL
+    kNames
+};
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
@@ -43,6 +48,7 @@ struct Part {
 };
 struct Model {
     std::vector<Part> parts;
+    std::optional<PotLine::Profile> profile;
     bool ordinary = false;
     std::optional<bool> workshop_detail;  // the mesh the artist has selected, independent of automatic room quality
     const Part* part(const std::string& name, bool fine) const;
@@ -58,6 +64,11 @@ struct Drawing {
     std::vector<std::string> parts;
 };
 const Drawing* drawing_of(Name name);
+struct TileDrawing {
+    int column, row, width, height;
+};
+TileDrawing tile_drawing(Name name);
+bool furniture(Name name);
 std::string path(Name name);
 void start(Read read);
 void stop();
@@ -70,6 +81,8 @@ uint32_t swatch(int number, uint32_t fallback);
 // Decode into an empty model, without installing it. A catalogue can have its own palette.
 bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Model& model, std::string& reason);
 bool replace(Name name, Bytes bytes, std::string& reason);
+// A frame or fixed board belongs to every set.
+bool furniture_set(std::string_view part, int choice);
 // An optional choice per named part, shared by both details. Zero omits
 // the part, one keeps its own colour, other values tint the surface.
 using Selection = std::function<double(std::string_view)>;

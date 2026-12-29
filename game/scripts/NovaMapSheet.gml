@@ -249,7 +249,10 @@ function NovaMap_PaintSide(view) {
     // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
     var hint = NovaMap_Hint();
     if (NovaTouch_There()) NovaHint_DrawAlone(hint, view.side_x + min(NovaHint_AloneWidth(hint), view.side_w), py + 8, NovaSepia, 1, view.side_w);
-    else NovaHint_DrawAlone(hint, NovaHintRight, NovaHintMiddle + SheetMore, NovaSepia);
+    else {
+        var right = view.side_x + view.side_w, room = right - (view.left + Area.w * view.zoom) - 3;
+        NovaHint_DrawAlone(hint, right, NovaHintMiddle + SheetMore, NovaSepia, 1, room);
+    }
 }
 
 function NovaMap_PaintMeaning(sign, x, y, size = 0.9) {

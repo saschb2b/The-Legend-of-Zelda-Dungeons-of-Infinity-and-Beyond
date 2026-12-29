@@ -5,11 +5,11 @@ description: Bring a version of the game to its players, from a finished state t
 
 # From a state of the game to a version
 
-`python3 tools/beyond.py release STEP VERSION` does the work, `release --help` lists the steps. The reasons are in [docs/TESTING.md](../../../docs/TESTING.md#release-procedure).
+`python3 tools/beyond.py release STEP VERSION` does the work, `release --help` lists the steps. The reasons are in [docs/TESTING.md](../../../docs/TESTING.md#release-procedure). Before: skill `finish`.
 
 ## Who decides
 
-- **The owner:** that a version comes out, its number, and whatever is public beyond these steps. The pre-releases of 3.0 are approved. `v3.0.0` waits for their word.
+- **The owner:** that a version comes out, its number, and whatever is public beyond these steps. `v3.0.0` has their word since 29 December 2026.
 - **You:** which state is cut, what the page says first, whether a picture is good enough.
 
 Nothing leaves this PC without `--publish`. First read what the step says without it.

@@ -41,6 +41,7 @@ public:
     Linger linger;
     float to_roof() const { return roof_; }
     bool shows_around = false;  // the window shows more of the place than the game's picture does (HdView::goes_on)
+    bool lets_haze = false;     // Haze that only makes a room finer is worth it (let_haze_out)
     std::vector<Shine> asked_for;  // lights of the scripts, until they say something else
     static constexpr Vector kLean{0, -0.829, 0.559};
     Vector lean = kLean;        // so far from its foot the eye sees every row of a drawing (TiltedCamera::lean)
@@ -50,12 +51,12 @@ public:
     // curse, a fairy over her water, the first boss with all that belongs to it, what bosses leave behind, a tent, its fire and
     // the page that comes when he has saved there, the queen of the fairies, what changes the whole picture, the other bosses, what opens the
     // last gate and ends the game, a gem that is thrown into a pond with who lives in there, all who talk to him, machines with a game,
-    // what follows him through the rooms, what comes through a wall beside which he stands, and a small fairy.
+    // what follows him through the rooms, what comes through a wall beside which he stands, a small fairy, and a game at the pool table.
     enum Actor {
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
-        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kActors
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kPoolGame, kActors
     };
 
 private:
@@ -131,6 +132,7 @@ private:
     void give();
     void show_chest(bool is_full);
     void let_cold_out();
+    void let_haze_out();
     void show_find(bool is_there, bool waits);
     void add_glint(float aside, float size);
     // --- What becomes of the hero: staging_states.cpp ----------------------------------------------------------------
@@ -197,6 +199,11 @@ private:
     void play();
     void vanish();
     void shock(float part);
+    // --- A game of pool: staging_table.cpp ---------------------------------------------------------------------------
+    void play_pool();
+    bool has_cue(Instance& game) const;
+    bool is_at_table(Instance& game) const;
+    float leans_at_table(Instance& game) const;
 
     // --- Out into the open, and by the pond: staging_village.cpp -----------------------------------------------------
     bool leads_out(const Door& door) const;
@@ -350,6 +357,9 @@ private:
     bool falls_ = false;                // over an edge
     static constexpr int kFreed = 170;
     int freed_ = kFreed;                // pictures since he is rid of it
+    Ease goes_down_, cheers_;           // the picture to the pool table, and from there to whoever has won
+    Place table_;
+    float leans_ = 0;                   // and it leans to the south, for whoever stands there
 };
 
 }  // namespace beyond
