@@ -1,0 +1,1 @@
+- **The upper walls now meet at both corners of a pillar between two alcoves.** From either end of a long hall you can see the stonework wrap around the pillar, all the way back to the arches.
