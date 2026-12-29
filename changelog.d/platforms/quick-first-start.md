@@ -1,0 +1,1 @@
+- **The very first start after an install or graphics driver update is much shorter.** Rooms, windows, figures and the forest look exactly as before.

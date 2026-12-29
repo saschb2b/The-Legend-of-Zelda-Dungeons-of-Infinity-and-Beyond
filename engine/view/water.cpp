@@ -240,9 +240,8 @@ void Water::draw_shapes() {
     for (int place = 0; place < kPlaces; place++) {
         graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top,
                            {place * part_.width, 0, part_.width, part_.height});
-        graphics_.set_blend_factors(2, 6, 2, 6);
-        // The colours of the game's tiles are no part of it.
-        graphics_.set_colour_writes(false, false, false, true);
+        // The colours of the game's tiles are no part of it. Leave RGB untouched through blending so shd_PixelRender keeps its colour mask.
+        graphics_.set_blend_factors(1, 2, 2, 6);
         for (const Shape& shape : shapes_) {
             if (shape.place == place) graphics_.draw_recording(shape.tiles, {-1, -1, Graphics::Retouch::kNew, false});
         }
@@ -250,8 +249,8 @@ void Water::draw_shapes() {
             const Graphics::Plain plain = graphics_.plain();
             put_part(graphics_, plain.texture, pond_.place, {plain.u, plain.v, plain.u, plain.v});
         }
-        graphics_.set_colour_writes(true, true, true, false);
         if (place == kLava) continue;
+        graphics_.set_colour_writes(true, true, true, false);
         graphics_.set_blending(false);
         graphics_.set_filter(true);
         rooms_.each([&](const RoomModel& room) {
@@ -268,6 +267,7 @@ void Water::draw_shapes() {
         }
         graphics_.set_blending(true);
     }
+    graphics_.set_blend_factors(2, 6, 2, 6);
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.reset_target();
 }

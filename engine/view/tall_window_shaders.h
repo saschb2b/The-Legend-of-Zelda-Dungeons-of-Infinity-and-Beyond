@@ -108,13 +108,6 @@ vec3 sky_in(vec2 at) {
     float waves = 0.10 * sin(at.x * 0.9 + at.y * 0.7 + own * 9.0) + 0.06 * sin(at.y * 1.9 - at.x * 0.5 + own * 23.0);
     return mix(Low, High, clamp(up + 0.30 * (own - 0.5), 0.0, 1.0)) * (0.88 + 0.24 * fract(own * 7.3) + waves);
 }
-// In a dark room the panes only take a little of the light that is in there.
-vec3 dull_panes(vec2 at) {
-    vec2 pane = vec2(floor(at.x / 8.0 + 0.5), floor((at.y - Pane.z) / 9.5));
-    float own = random(pane);
-    vec2 slope = (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2;
-    return lit_at(vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own), world + Out * 2.0, normalize(Out + Along * slope.x + Down * slope.y), 1.0);
-}
 void main() {
     if (on.z < 0.0) {
         float run = on.y, t = Falling.x*628.3185, side = on.x;
@@ -142,53 +135,96 @@ void main() {
         gl_FragColor = vec4(shed * 0.8, shade) * There;
         return;
     }
+    vec3 lit_colour = vec3(0.0), lit_place = world + Out * 2.0, lit_normal = Out;
+    float lit_open = 1.0;
+    int branch = 0;
+    float glass = 0.0;
+    vec3 extra = vec3(0.0), sky_there = vec3(0.0), sky = vec3(0.0);
+    vec3 at = vec3(0.0);
     if (edge > 0.0) {
         // Its edges are worn, and a groove goes along it.
         vec2 rises = vec2(outside_of(on.xy + vec2(0.3, 0.0)) - outside_of(on.xy - vec2(0.3, 0.0)), outside_of(on.xy + vec2(0.0, 0.3)) - outside_of(on.xy - vec2(0.0, 0.3))) / 0.6;
         float part = edge / Body.x, turned = smoothstep(0.62, 1.0, part) - 1.0 + smoothstep(0.0, 0.38, part);
         float groove = 1.0 - smoothstep(0.0, 0.12, abs(part - 0.45));
         vec2 slope = rises * (turned * 0.9);
-        vec3 normal = normalize(Out + Along * slope.x + Down * slope.y);
-        gl_FragColor = shown(lit_at(Frame * (1.0 - 0.35 * groove), world + Out * 2.0, normal, 1.0 - 0.25 * groove) * found, There);
-        return;
+        lit_colour = Frame * (1.0 - 0.35 * groove);
+        lit_normal = normalize(Out + Along * slope.x + Down * slope.y);
+        lit_open = 1.0 - 0.25 * groove;
+        branch = 0;
+    } else {
+        // How far the ray goes on to the glass, to the sill and to one of the sides
+        float to_glass = on.z / max(-way.z, 0.001), to_sill = way.y > 0.001 ? (Pane.z - on.y) / way.y : 1000.0;
+        float to_side = abs(way.x) > 0.001 ? ((way.x > 0.0 ? Pane.y : -Pane.y) - on.x) / way.x : 1000.0;
+        float far = min(to_glass, min(to_sill, to_side));
+        at = on + way * far;
+        vec3 place = Middle + Along * at.x + Down * at.y + Out * at.z;
+        sky = mix(Low, High, 0.4);
+        vec3 stone = toned(Frame, vec3(0.8, 1.0, 1.0));
+        float near = clamp(1.0 - at.z / Depths.y, 0.0, 1.0);  // 1 at the glass
+        if (far < to_glass) {
+            bool level = to_sill <= to_side;
+            vec3 normal = level ? vec3(0.0, 0.0, 1.0) : Along * (way.x > 0.0 ? -1.0 : 1.0);
+            // Where two of them meet it is darker.
+            float corner = level ? min(Pane.y - abs(at.x), at.z + 1.0) : min(Pane.z - at.y, at.z + 1.0), open = 0.45 + 0.55 * smoothstep(0.0, 3.5, corner);
+            lit_colour = Frame * (level ? 1.0 : 0.86);
+            lit_place = place + normal * 2.0;
+            lit_normal = normal;
+            lit_open = open;
+            // Whoever stands behind the glass keeps the sky from the sill, and from the foot of its sides.
+            float kept = watched() * (1.0 - smoothstep(8.0, 20.0, Pane.z - at.y + Watcher.y));
+            extra = stone * sky * ((level ? 0.16 + 0.42 * near : 0.12 + 0.34 * near) * open * (1.0 - 0.80 * kept));
+            extra += stone * Sun * (storm_on(at, level ? 1.0 : 0.35) * 0.8);
+            branch = 1;
+        } else if (outside_of(at.xy) > 0.0) {
+            lit_colour = Frame * 0.8;
+            lit_open = 0.5;
+            extra = stone * sky * 0.45;
+            branch = 2;
+        } else {
+            glass = passes(at.xy, soft);
+            if (Pane.x > 17.5) glass *= 1.0-0.95*watched()*past_edge(beside_watcher(at.xy),soft+0.12);
+            // The brightest of it stays cold, or it would be the white of a summer day. That of an early sun stays warm.
+            vec3 most = Low.r > Low.b ? vec3(1.30, 1.12, 0.82) : vec3(1.00, 1.15, 1.27);
+            vec3 through = sky_in(at.xy) * through_water(vec2(at.x + Middle.x + Middle.y, at.y), soft);
+            sky_there = min(through, most);
+            // A coloured pane keeps its colour while it flashes behind it, and only gets a little paler. None is white: beside whoever stands there it would be a lamp in his hand.
+            if (Others.a > 0.0) sky_there = mix(through * min(1.0 / max(max(through.r, max(through.g, through.b)), 0.01), 1.0), sky_there, 0.08);
+            sky_there *= 0.25 + 0.75 * found;
+            // Lead and iron, with a little of the light on their edges
+            lit_colour = vec3(0.15, 0.14, 0.15);
+            lit_open = 0.6;
+            branch = 3;
+        }
     }
-    // How far the ray goes on to the glass, to the sill and to one of the sides
-    float to_glass = on.z / max(-way.z, 0.001), to_sill = way.y > 0.001 ? (Pane.z - on.y) / way.y : 1000.0;
-    float to_side = abs(way.x) > 0.001 ? ((way.x > 0.0 ? Pane.y : -Pane.y) - on.x) / way.x : 1000.0;
-    float far = min(to_glass, min(to_sill, to_side));
-    vec3 at = on + way * far, place = Middle + Along * at.x + Down * at.y + Out * at.z;
-    vec3 sky = mix(Low, High, 0.4), stone = toned(Frame, vec3(0.8, 1.0, 1.0));
-    float near = clamp(1.0 - at.z / Depths.y, 0.0, 1.0);  // 1 at the glass
-    if (far < to_glass) {
-        bool level = to_sill <= to_side;
-        vec3 normal = level ? vec3(0.0, 0.0, 1.0) : Along * (way.x > 0.0 ? -1.0 : 1.0);
-        // Where two of them meet it is darker.
-        float corner = level ? min(Pane.y - abs(at.x), at.z + 1.0) : min(Pane.z - at.y, at.z + 1.0), open = 0.45 + 0.55 * smoothstep(0.0, 3.5, corner);
-        vec3 colour = lit_at(Frame * (level ? 1.0 : 0.86), place + normal * 2.0, normal, open);
-        // Whoever stands behind the glass keeps the sky from the sill, and from the foot of its sides.
-        float kept = watched() * (1.0 - smoothstep(8.0, 20.0, Pane.z - at.y + Watcher.y));
-        colour += stone * sky * ((level ? 0.16 + 0.42 * near : 0.12 + 0.34 * near) * open * (1.0 - 0.80 * kept));
-        colour += stone * Sun * (storm_on(at, level ? 1.0 : 0.35) * 0.8);
-        gl_FragColor = shown(shoulder(colour) * found, There);
-        return;
+    vec3 lit = vec3(0.0), dull_lit = vec3(0.0);
+    bool need_dull = branch == 3 && Dark > 0.0 && glass > 0.0;
+    bool skip_bars = branch == 3 && glass >= 1.0;
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 0 && skip_bars) continue;
+        if (pass == 1) {
+            if (!need_dull) break;
+            // In a dark room the panes only take a little of the light that is in there.
+            vec2 pane = vec2(floor(at.x / 8.0 + 0.5), floor((at.y - Pane.z) / 9.5));
+            float own = random(pane);
+            vec2 slope = (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2;
+            lit_colour = vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own);
+            lit_place = world + Out * 2.0;
+            lit_normal = normalize(Out + Along * slope.x + Down * slope.y);
+            lit_open = 1.0;
+        }
+        vec3 res = lit_at(lit_colour, lit_place, lit_normal, lit_open);
+        if (pass == 0) lit = res;
+        else dull_lit = res;
     }
-    if (outside_of(at.xy) > 0.0) {
-        gl_FragColor = shown((lit_at(Frame * 0.8, world + Out * 2.0, Out, 0.5) + stone * sky * 0.45) * found, There);
-        return;
+    if (branch == 0) gl_FragColor = shown(lit * found, There);
+    else if (branch == 1) gl_FragColor = shown(shoulder(lit + extra) * found, There);
+    else if (branch == 2) gl_FragColor = shown((lit + extra) * found, There);
+    else {
+        vec3 bars = lit + sky * 0.07;
+        vec3 colour = mix(bars * found, brighter(sky_there, 1.5, 1.0), glass);
+        if (need_dull) colour += dull_lit * found * (glass * Dark);
+        gl_FragColor = shown(colour, There);
     }
-    float glass = passes(at.xy, soft);
-    if (Pane.x > 17.5) glass *= 1.0-0.95*watched()*past_edge(beside_watcher(at.xy),soft+0.12);
-    // Lead and iron, with a little of the light on their edges
-    vec3 bars = lit_at(vec3(0.15, 0.14, 0.15), world + Out * 2.0, Out, 0.6) + sky * 0.07;
-    // The brightest of it stays cold, or it would be the white of a summer day. That of an early sun stays warm.
-    vec3 most = Low.r > Low.b ? vec3(1.30, 1.12, 0.82) : vec3(1.00, 1.15, 1.27);
-    vec3 through = sky_in(at.xy) * through_water(vec2(at.x + Middle.x + Middle.y, at.y), soft), sky_there = min(through, most);
-    // A coloured pane keeps its colour while it flashes behind it, and only gets a little paler. None is white: beside whoever stands there it would be a lamp in his hand.
-    if (Others.a > 0.0) sky_there = mix(through * min(1.0 / max(max(through.r, max(through.g, through.b)), 0.01), 1.0), sky_there, 0.08);
-    sky_there *= 0.25 + 0.75 * found;
-    vec3 colour = mix(bars * found, brighter(sky_there, 1.5, 1.0), glass);
-    if (Dark > 0.0) colour += dull_panes(at.xy) * found * (glass * Dark);
-    gl_FragColor = shown(colour, There);
 }
 )";
 
