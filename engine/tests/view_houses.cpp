@@ -499,13 +499,14 @@ void test_furniture_seeds() {
         });
         check(right && moved && moved == expected, "only the bottom drawer stands out");
     }
-    for (const auto& place : {std::pair{74, 81}, {58, 85}, {62, 80}, {68, 81}}) {
+    // Three complete arrangements per shelf, barrel or piece cut from a trunk.
+    for (const auto& place : {std::pair{74, 81}, {58, 85}, {62, 80}, {68, 81}, {74, 90}, {76, 90}, {78, 90}, {50, 86}, {66, 76}, {69, 76}}) {
         for (bool fine : {true, false}) {
-            const auto shelf = [&](int seed) { return draw(place.first, place.second, seed, fine); };
-            const auto first = shelf(6), second = shelf(1234), third = shelf(5), back = shelf(3);
+            const auto piece = [&](int seed) { return draw(place.first, place.second, seed, fine); };
+            const auto first = piece(6), second = piece(1234), third = piece(5);
             const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
-            check(!first.empty() && same(first, back), "the first arrangement repeats after three");
-            check(!same(first, second) && !same(second, third) && !same(third, first), "three shelf arrangements");
+            check(!first.empty() && same(first, piece(3)), "the first arrangement repeats after three");
+            check(!same(first, second) && !same(second, third) && !same(third, first), "three arrangements of the same piece");
         }
     }
 }

@@ -10,6 +10,7 @@
 #include "view/figure_page.h"
 #include "view/hall.h"
 #include "view/in_depth.h"
+#include "view/ice_game.h"
 #include "view/kinds.h"
 #include "view/lamp_shade.h"
 #include "view/thing_shapes.h"
@@ -924,6 +925,10 @@ void Standing::draw_thing(const Frame& frame, const Stand& stand) {
     play(PoolDrawing::kBefore);
     draw_alone(frame, stand);
     play(PoolDrawing::kAfter);
+    if (frame.ice && frame.ice->table && stand.instance == frame.ice->table && !frame.kinds) {
+        use(frame, kNothing);
+        ice_.draw(frame, mark_of(frame, stand));
+    }
 }
 
 void Standing::draw_alone(const Frame& frame, const Stand& stand) {

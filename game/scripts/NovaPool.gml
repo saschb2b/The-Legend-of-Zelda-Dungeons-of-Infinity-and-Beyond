@@ -37,61 +37,20 @@ function NovaPool_Before() {
     return noone;
 }
 
-// Somebody takes a cue, at any time. A function of oLink
+// A player joins even in the middle of a round. A function of oLink.
 function NovaPool_Join(table) {
-    global.Paused = true;
-    input_clear_momentary(true); // the same press would strike already
-    UpdateState(LinkState.Idle);
-    if (!instance_exists(oNovaPool)) instance_create_layer(table.x, table.y, table.layer, oNovaPool, {Table: table.id});
-    var hero = id, place = NovaParty_IsOn() ? beyond_party_now() : 0;
+    var player = NovaPlay_Join(table, oNovaPool);
     with (oNovaPool) {
         if (State == NovaPoolState.Ends) Struck = 0;
-        array_push(Players, NovaPool_NewPlayer(hero, place));
+        NovaPool_TakeCue(player);
         if (Struck == 0) NovaPool_Rack(); // later he gets his balls when the next turn begins
     }
 }
 
-// Whether the hero of this moment plays
-function NovaPool_Plays() {
-    if (!instance_exists(oNovaPool)) return false;
-    var place = NovaParty_IsOn() ? beyond_party_now() : 0;
-    with (oNovaPool) return NovaPool_Find(place) >= 0;
-}
-
-// How much he sees of the table. 2: he plays, 1: he stands at it, so that he fits into the picture of whoever does, 0: neither. Only pictures ask this, and `sees` is what he saw before
-function NovaPool_Sees(sees) {
-    if (NovaPool_Plays()) return 2;
-    if (!instance_exists(oNovaPool) || !NovaHD_On()) return 0; // in the flat view the table is a picture of its own
-    var room_left = sees > 0 ? 6 : 0;
-    return abs(oLink.x - oNovaPool.x - NovaPoolClothX - NovaPoolWide / 2) < 34 + room_left && abs(oLink.y - oNovaPool.y - NovaPoolClothY - NovaPoolLong / 2) < 32 + room_left ? 1 : 0;
-}
-
-// For how many steps he has done so, or -1. Only pictures ask this
-function NovaPool_PlaysFor() {
-    if (!NovaPool_Plays()) return -1;
-    with (oNovaPool) return Players[NovaPool_Find(NovaParty_IsOn() ? beyond_party_now() : 0)].Since;
-}
-
-function NovaPool_Find(place) {
-    for (var i = 0; i < array_length(Players); i++) if (Players[i].Place == place) return i;
-    return -1;
-}
-
-// Calls `run` with this player, in his moment
-function NovaPool_In(player, run) {
-    if (!NovaParty_IsOn()) return run(player);
-    var before = beyond_party_turn(player.Place), answer = run(player);
-    beyond_party_turn(before);
-    return answer;
-}
-
-// He puts his cue away, and his balls are taken from the table. The others play on. `at_once`: nobody moves him any more, so he does not walk to where he came from either
-function NovaPool_Leave(player, at_once = false) {
-    var index = NovaPool_Find(player.Place), had_it = index == Turn;
-    array_delete(Players, index, 1);
+// His balls are taken away. The others play on.
+function NovaPool_Left(player, index) {
+    var had_it = index == Turn;
     for (var i = 0; i < array_length(BallOf); i++) if (BallOf[i] == player.Place) NovaPool_Sweep(i);
-    player.Leaves = at_once ? 1000 : 1;
-    array_push(Leaving, player);
     if (index < Turn) Turn--;
     if (array_length(Players) == 0) return NovaPool_End();
     if (Turn >= array_length(Players)) Turn = 0;
@@ -115,12 +74,7 @@ function NovaPool_End() {
 
 function NovaPool_Step() {
     Time++;
-    for (var i = array_length(Players) - 1; i >= 0; i--) {
-        var player = Players[i];
-        player.Since++;
-        if (NovaPool_In(player, NovaPool_IsGone)) NovaPool_Leave(player, true);
-        else if (NovaPool_In(player, NovaPool_Listen)) NovaPool_Leave(player);
-    }
+    NovaPlay_Listen(NovaPool_Listen, NovaPool_Left);
     switch (State) {
         case NovaPoolState.Racks: NovaPool_StepRack(); break;
         case NovaPoolState.Strikes:
@@ -139,19 +93,8 @@ function NovaPool_Step() {
     NovaPool_StepBalls();
     if (State == NovaPoolState.Aims) NovaPool_FindLine();
     NovaPool_StepHeroes();
-    NovaPool_Hush();
+    NovaPlay_Hush();
 }
-
-// One should hear the balls, so the song of the pub is softer as long as all who are in this adventure are there
-function NovaPool_Hush() {
-    static takes = 40;
-    var to = array_length(Players) > 0 && (!NovaParty_IsOn() || NovaPartyScene_AreAllWithFirst()) ? 1 : 0;
-    if (Hushed == to) return;
-    Hushed = Hushed < to ? min(Hushed + 1 / takes, 1) : max(Hushed - 1 / takes, 0);
-    if (oMusic.State == MusicState.Playing) _Music_SetGain(oMusic.SongPlaying_Gain);
-}
-
-function NovaPool_SongIs() { return instance_exists(oNovaPool) ? 1 - 0.6 * oNovaPool.Hushed : 1; }
 
 function NovaPool_SetState(state) {
     State = state;
@@ -160,13 +103,6 @@ function NovaPool_SetState(state) {
     Drawn = 0;
     Draws = 0;
     Ready = false; // a button that is down has to be up before
-}
-
-// Somebody whom no controller moves any more, who has gone home, or whom something else has taken away. In his moment
-function NovaPool_IsGone(player) {
-    if (!instance_exists(player.Hero) || !NovaPool_IsHere(player)) return true;
-    if (!NovaParty_IsOn()) return !global.Paused;
-    with (player.Hero) return NovaParts || NovaDoes != NovaPartyDoes.Himself || NovaPartyLight_IsAway() || !global.Paused;
 }
 
 // What he presses. True if he goes. In his moment
@@ -288,7 +224,7 @@ function NovaPool_Thumb() {
 // He has the white one in his hand
 function NovaPool_Place() {
     if (NovaPool_WaitsTooLong()) return;
-    var pull = NovaPool_Pull();
+    var pull = NovaPlay_Pull();
     if (pull != undefined) {
         if (!Pulls) {
             Pulls = true;
@@ -315,7 +251,7 @@ function NovaPool_Place() {
 // The end of the line goes where the thumb pushes, a little for a tap and quicker the longer it is held. As long as it touches a ball it goes slowly
 function NovaPool_Aim(player) {
     if (NovaPool_WaitsTooLong()) return;
-    var pull = NovaPool_Pull();
+    var pull = NovaPlay_Pull();
     if (pull != undefined) {
         // A finger shows both at once: away from it, and as hard as it is far
         static touch = 0.07;
@@ -363,7 +299,7 @@ function NovaPool_Turn(much) {
 
 // Others would like to play, too
 function NovaPool_WaitsTooLong() {
-    if (++Idle < NovaPoolPatience || array_length(Players) < 2) return false;
+    if (!NovaPlay_WaitsTooLong(NovaPoolPatience)) return false;
     if (State == NovaPoolState.Places) BallIs[@ NovaPoolWhite] = NovaPoolBall.Gone; // it goes from hand to hand
     NovaPool_GiveTable();
     return true;
@@ -388,7 +324,7 @@ function NovaPool_Strike() {
     State = NovaPoolState.Rolls;
     Time = 0;
     audio_play_sound(Sound_NovaPool_Stroke, 1, false, 0.35 + 0.65 * Power, 0, 0.94 + 0.1 * Power);
-    NovaPool_In(Players[Turn], function(player) { NovaPulse(0.15 + 0.5 * Power, 0.2); });
+    NovaPlay_In(Players[Turn], function(player) { NovaPulse(0.15 + 0.5 * Power, 0.2); });
 }
 
 // Whoever plays a third round has it once: the white one steps out of the way of a hard stroke, and comes back when the cue is gone. That stroke does not count

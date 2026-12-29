@@ -1,10 +1,8 @@
 // The game at the pool table, as long as somebody plays (NovaPool.gml). `Table` is the author's
-Players = []; // structs in the order in which it is their turn (NovaPool_NewPlayer)
-Leaving = []; // those of them who walk back to where they came from
+NovaPlay_Start(x + NovaPoolClothX + NovaPoolWide / 2, y + NovaPoolClothY + NovaPoolLong / 2, 34, 32);
 Turn = 0;
 State = NovaPoolState.Racks;
 Time = 0;     // steps since that began
-Idle = 0;     // since somebody has touched his cue
 Rounds = 0;
 Struck = 0;   // strokes of this round
 Best = 0;     // and of the best one that somebody has played alone. 0: there is none, or friends play over the wire, where each device has its own
@@ -12,7 +10,6 @@ Winner = -1;  // his place
 Cheers = 0;   // steps since then
 Passed = false; // whoever had the table has gone, and the next one is there already
 Tired = false; // the white one has already stepped aside once
-Hushed = 0;   // how far the song of the pub has stepped back
 
 AimX = 0;     // where the cue points
 AimY = -1;

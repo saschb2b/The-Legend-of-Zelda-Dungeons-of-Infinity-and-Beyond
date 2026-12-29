@@ -37,7 +37,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
     : world_(world), drawing_(drawing), graphics_(drawing.graphics), picture_(picture), own_shaders_(first ? nullptr : std::make_unique<ShaderSet>(drawing.graphics)),
       shaders_(first ? first->shaders_ : *own_shaders_), rooms_(world, drawing.graphics),
       games_(world.game), walker_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_, &draughts_), staging_(world, rooms_, lighting_), stairwell_(drawing.graphics, shaders_, world, rooms_),
-      hen_(world.game), pool_(world.game), effects_(world, drawing, rooms_, lighting_, &tossing_),
+      hen_(world.game), pool_(world.game), ice_(world.game), effects_(world, drawing, rooms_, lighting_, &tossing_),
       scene_(drawing.graphics, shaders_, rooms_), workshop_(shaders_, rooms_, scene_.plants(), scene_.shades(), scene_.returned(), scene_.skins(), scene_.near_ground()), remembered_(drawing.graphics, rooms_), broken_(rooms_),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), sides_(world.game),
       horizon_(drawing, shaders_, find_sprite(world.game, "sNovaPlace_Far")), wanted_(world.memory.names.number("NovaHDView")),
@@ -790,6 +790,7 @@ void HdView::end() {
     raise_finds(stands_, scene_.camera);
     hen_.sit(drawing_, rooms_, things_, world_.first(things_.link()), effects_.passed(), stands_);
     pool_.follow(world_, passed_, stands_);
+    ice_.follow(world_, drawing_);
     if (part_.glides || from_behind_) Between::number(stands_);  // Thinning, too, tells them apart by that
     if (from_behind_) show_side();
     Tossing::Crowns crowns{};
@@ -984,7 +985,13 @@ void HdView::go_close(const Stage::Close& close) {
     const double times = is_coarse() ? std::floor(close.times) : close.times;
     if (times <= 1) return;
     const double x = camera.sides().left + camera.own_width() / 2, y = camera.sides().top + camera.own_height() / 2;
-    camera.come_near({at.x - (x - at.x) / (times - 1), at.y - (y - at.y) / (times - 1), 1}, mix(1, times, static_cast<double>(close.part)));
+    // Stop at the front of the ice table, before the bright sign of the next machine.
+    double middle = y;
+    if (close.south > 0) {
+        const auto edge = camera.project(close.at.x, close.at.y + close.south, 0);
+        middle += camera.own_height() / 2 - (edge.y - at.y) * times;
+    }
+    camera.come_near({at.x - (x - at.x) / (times - 1), at.y - (middle - at.y) / (times - 1), 1}, mix(1, times, static_cast<double>(close.part)));
 }
 
 // An eye behind him sees another side of him than the one that he has in the room (NovaThird_Turn), and on that one are his hands.
@@ -1010,7 +1017,7 @@ void HdView::play_games() {
         if (has_glass(shape)) looks |= 1u << (stand.form->frame >> 4);
     }
     if (looks) games_.lay_glass(drawing_, looks);
-    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats());
+    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats(), staging_.dance());
     walker_.lay(drawing_, lighting_.moment());
 }
 
@@ -1133,6 +1140,7 @@ void HdView::draw_rooms(float early) {
     contents.last = lens_.blurred();
     contents.broken = &broken_;
     contents.pool = &pool_;
+    contents.ice = &ice_;
     contents.horizon = &horizon_;
     contents.grove = forest_.grove();
     contents.air = Heights::air(lighting_.night(), lighting_.fireworks());

@@ -1186,6 +1186,7 @@ function Dungeon_RoomDeActivate(_RoomIndex){
 
 	Dungeon_DestroyUnimportantObjs();
 	NovaDraught_Remember(_RoomIndex);
+	NovaIce_Close(_RoomIndex);
 
 	instance_deactivate_region(Room.x + 0.25, Room.y + 0.25, Room.width - 0.5, Room.height - 0.5, true, true);
 

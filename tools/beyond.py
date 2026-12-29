@@ -28,11 +28,13 @@ The words of the game
 
 Other work
   model out THING                      export a catalogue model such as village/cabinet for Blender
+  model proof THING                    compare each state and eight pictures of its room with a commit
   model check THING                    compare the file with its builder
   build                                build/beyond, or the targets that are named
   run COMMAND …                        something else that is heavy, in its turn
   release plan 3.0.0                   the steps from a state of the game to a version that its players find, --help names them
   fresh                                is this checkout on the newest state of all who work on it? merge brings it in
+  pr look                              check committed changes and the description before sending a request
   requests                             all open requests in one look: what went in, what is red, what meets main, what nobody has armed
   clean                                what of earlier work can go, --remove removes it
 
@@ -302,8 +304,7 @@ def tests(given):
     alone, with_game, others = changes.tests_there(given.names)
     if not alone and not with_game:
         raise Problem(NEEDS_MORE.format(', '.join(others)))
-    programs = [name for name in (*alone, *with_game) if (ROOT / f'engine/tests/{name}.cpp').is_file()]
-    shared.build([f'test_{name}' for name in programs] or ['beyond'] if given.names else ['all'])
+    shared.build((changes.targets_for([*alone, *with_game]) or ['beyond']) if given.names else ['all'])
     right, text = changes.small_tests(given.names)
     print(text.strip())
     if others:
@@ -314,7 +315,7 @@ def tests(given):
 def same(given):
     import rooms
     shared.build()
-    count, wrong = rooms.same(given.floors, given.steps, [int(word) for word in given.qualities.split(',')])
+    count, wrong = rooms.same(given.floors, given.steps, [int(word) for word in given.qualities.split(',')], given.doors, given.day)
     print(*wrong, f'{count} games, {len(wrong)} wrong', sep='\n')
     return bool(wrong)
 
@@ -354,7 +355,12 @@ def build(given):
 
 def fresh(given):
     import fresh as newest
-    return newest.main(given.what)
+    return newest.main(given.what, given.until, given.reason)
+
+
+def pr(given):
+    import request
+    return request.main(given.action)
 
 
 def requests(given):
@@ -414,8 +420,8 @@ def parser():
         f'and shows it on build/tell/tell.jpg: flat, and as it is now.\n{TELLING}\nWithout floors it takes the pictures of `world`.', floors,
         before={**yes, 'help': 'only what is worse than in the program before the changes of this checkout, build/pairs/tell.jpg: flat, before, now'}, base=since)
     add('model', model, 'Export a catalogue state into build/models or check its GLB against the game in both views and all four qualities.',
-        ('action', {'choices': ['out', 'check']}), ('thing', {'help': 'area/name, for example village/cabinet'}),
-        state={'type': int, 'default': 1, 'help': 'state in catalogue order, starting at 1'})
+        ('action', {'choices': ['out', 'check', 'proof']}), ('thing', {'help': 'area/name, for example village/cabinet'}),
+        base={**since, 'default': 'origin/main'}, state={'type': int, 'default': 1, 'help': 'state in catalogue order, starting at 1'})
     add('bodies', bodies, f'A page with every body that the view builds, build/bodies/index.html. It opens from the disk and stays there, because it shows the game\'s drawings.\n{BODIES}',
         ('words', {'nargs': '*'}), rooms={**yes, 'help': 'takes new pictures of them in their rooms, or of those that the WORDS name: flat, as it is today, and in the smallest quality'},
         films={**yes, 'help': 'also two seconds of what the WORDS name, as it moves in its room'},
@@ -445,7 +451,9 @@ def parser():
     add('tests', tests, 'The small tests of the engine, and those that need nothing but the original game.', ('names', {'nargs': '*', 'help': 'how their names begin, like view_wind'}))
     add('same', same, 'The view must never change the game. Plays the floors with random buttons in the flat view and in each quality, and compares what the game says about itself.\n'
         'On floor 1 and in the village fingers play on a phone as well, and the forest and the village are also played on the last evening of the year.', floors,
-        steps={'type': int, 'default': 1200}, qualities={'default': '1,2,3'})
+        steps={'type': int, 'default': 1200}, qualities={'default': '1,2,3'},
+        doors={'type': int, 'default': 4, 'help': 'doors to cross before the random buttons, 0 to stay in the first room'},
+        day={'help': 'month, day and optional hour in quotes, for example "12 31 20", instead of the usual dates'})
     add('twice', twice, 'Takes the pictures of the first rooms of some floors two times. They are the same to the last pixel, or something reads a value that nobody has set.',
         ('floors', {'nargs': '*', 'type': int, 'help': '0, 1, 3, 6, 7 and 10 if left out'}),
         quality={'type': int, 'default': 3})
@@ -454,14 +462,18 @@ def parser():
     add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, like test_core. Those that are small tests run, too'}))
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
     add('fresh', fresh, 'What the newest main on GitHub has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',
-        ('what', {'nargs': '?', 'default': '', 'choices': ['', 'merge', 'stamp']}))
+        ('what', {'nargs': '?', 'default': '', 'choices': ['', 'merge', 'stamp', 'hold', 'free']}),
+        ('until', {'nargs': '?', 'help': 'for hold, a local time today, HH:MM'}), ('reason', {'nargs': '?', 'help': 'what you are comparing, in quotes'}))
+    add('pr', pr, 'For a clean AREA/topic branch. Read the diff first. push sends it and build/request.md, opening a draft if needed.\n'
+        'ready checks the published description and arms exactly the pushed commit. For forks see CONTRIBUTING.md.',
+        ('action', {'choices': ['look', 'push', 'ready']}))
     add('requests', requests, 'The open requests on GitHub: what merges by itself, what is red or cannot be joined, what is finished and not armed. A ! stands before each that needs somebody.',
         since={'default': 'midnight', 'metavar': 'WHEN', 'help': 'what has gone in since then, like 05:10 or yesterday'})
     add('clean', clean, 'What earlier work has left that a command makes again: old scenes, programs before a change, checkouts whose work is in origin/main and in which nothing else lies.\n'
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})
     folder = {'default': '', 'metavar': 'FOLDER'}
     add('release', release, RELEASING, ('step', {'help': 'one of these, or several with commas'}), ('version', {'help': 'like 3.0.0 or 3.0.0-beta.6'}),
-        ('names', {'nargs': '*', 'help': 'for pictures and try'}), publish={**yes, 'help': 'does also what others can see'},
+        ('names', {'nargs': '*', 'help': 'request numbers for ahead, names for pictures and try'}), publish={**yes, 'help': 'does also what others can see'},
         state={'default': '', 'metavar': 'COMMIT', 'help': 'the state of the game, or what `tag` tags. What is checked out here if left out'},
         before={**folder, 'help': 'the files of the version before. They come from GitHub if left out'}, media={**folder, 'help': 'a checkout of the branch pr-media, .build/pr-media if left out'},
         saves={**folder, 'help': 'a folder savedata to go on with. The version before begins an adventure if there is none'},
