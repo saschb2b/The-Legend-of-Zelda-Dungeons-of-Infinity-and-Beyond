@@ -1,4 +1,5 @@
 """How wide a text is in the letters of the game, and how the game breaks its lines. For tools that ask whether something fits."""
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,11 +28,56 @@ def missing(text, font):
 
 
 def width(text, font=MESSAGE_FONT):
+    if '{' in text and without_spaces(text):
+        text = re.sub(r'\{([^}]*)\}', r'\1', text)
     return sum(widths(font).get(letter, 0) for letter in text)
 
 
+# Same table as the engine, including the pairs that may stand on opposite sides of a break.
+@lru_cache(maxsize=1)
+def line_rules():
+    source = (Path(__file__).resolve().parents[1] / 'core/line_words.h').read_text(encoding='utf-8')
+    rows = re.findall(r"""{'(.)', "([a-z]*)", U"([^"]*)"}""", source)
+    return [(kind, before, re.compile(f'[{signs}]' if signs else '.')) for kind, before, signs in rows]
+
+
+@lru_cache(maxsize=4096)
+def line_rule(sign):
+    return next((kind, before) for kind, before, pattern in line_rules() if pattern.match(sign))
+
+
+def without_spaces(text):
+    return any(ord(sign) >= 0x3000 and line_rule(sign)[0] in 'iocp' for sign in text)
+
+
+def marked(text):
+    """The game sees *this* as {this}. Keep its boundaries until we have measured the line."""
+    return re.sub(r'(?<!\\)\*([^*\n]+)\*', r'{\1}', text) if without_spaces(text) else text
+
+
+def line_words(text):
+    """As in core/line_words.cpp, a real space belongs to the word after it."""
+    start, before = 0, ''
+    for match in re.finditer(r'\{[^}]*\}|.', text):
+        kind, after = line_rule(match[0][0])
+        if kind in before:
+            yield text[start:match.start()]
+            start = match.start()
+        before = after
+    yield text[start:]
+
+
 def split(sentence, font, room):
-    """SplitSentenceToArray (scripts/__String.gml): a line ends at the last space before it would be as wide as its room."""
+    """The message box keeps one pixel free. Callers with room for an exact fit give it one more."""
+    if without_spaces(sentence):
+        lines, line = [], ''
+        for word in line_words(sentence):
+            if line and width(line + word, font) >= room:
+                lines.append(line)
+                line = word.removeprefix(' ')
+            else:
+                line += word
+        return lines + [line]
     lines, line = [], None
     for word in sentence.split(' '):
         longer = word if line is None else f'{line} {word}'
@@ -44,11 +90,18 @@ def split(sentence, font, room):
 
 
 def ends_sentence(text):
-    return (text.rstrip('»“”' + FIRM_SPACE + NARROW_SPACE) or text[:1])[-1:] in tuple('.!?…')
+    return (text.rstrip('»“”」』）】〉》' + FIRM_SPACE + NARROW_SPACE) or text[:1])[-1:] in tuple('.!?…。！？')
 
 
 def sentence_end(line):
     """NovaMessage_SentenceEnd: where the last sentence in a line ends, or the line."""
+    if without_spaces(line):
+        end, last = 0, 0
+        for word in line_words(line):
+            end += len(word)
+            if ends_sentence(word):
+                last = end
+        return last or len(line)
     return next((end for end in range(len(line), 0, -1) if (end == len(line) or line[end] == ' ') and ends_sentence(line[:end])), len(line))
 
 
@@ -62,7 +115,7 @@ def break_lines(text, font=MESSAGE_FONT, room=MESSAGE_WIDTH, left=3):
         rest[left - 1] = rest[left - 1][:sentence_end(rest[left - 1])]
         for line in rest[:left]:
             lines.append(line)
-            text = text[len(line) + 1:]
+            text = text[len(line):].removeprefix(' ')
         left = 3
 
 

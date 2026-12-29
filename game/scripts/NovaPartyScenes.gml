@@ -1,14 +1,14 @@
-// What has to do with one of them while the other one goes on: somebody who talks with him, a thing that he looks at, a chest that he opens, a scene that holds him.
+// What has to do with one of them while the others go on: somebody who talks with him, a thing that he looks at, a chest that he opens, a scene that holds him.
 //
 // All of these ask for "the" hero in each step: whether his page is still open, what he has answered, where he stands. So such a thing is his from the moment in
 // which he turns to it until it has let go of him, and nobody else can turn to it for as long.
 //
-// The scenes that tell something, the crystals at the gate, Agahnim and the end, are for both: they begin when both are there and hold both.
+// The scenes that tell something, the crystals at the gate, Agahnim and the end, are for all: they begin when everybody is there and hold everybody.
 //
-// Then there is what both of them notice: a floor that shakes, and the music, which is that of the room where the first one is.
+// Then there is what all of them notice: a floor that shakes, and the music, which is that of the room where the first one is.
 
 #macro NovaPartyAfter 6      // steps in which a thing that has let go of him still looks at what he has answered
-#macro NovaPartySoft 0.65    // so loud is the music while they are in two rooms
+#macro NovaPartySoft 0.65    // so loud is the music while somebody is in another room than the first one
 #macro NovaPartySofter 0.15  // and so much of it is left while the fairies' song is there for whoever gets up
 
 // In each step, in the moment of each hero
@@ -44,10 +44,9 @@ function NovaPartyScene_IsFree(thing, looks = false) {
 // UpdateState: whatever makes him stand still goes on with him
 function NovaPartyScene_Holds(state, thing) {
     if (!NovaParty_IsOn() || !instance_exists(thing) || thing.id == id) return;
-    var friend = NovaParty_Other();
-    if (NovaPartyScene_Tells(thing) && (state == LinkState.Idle || state == LinkState.Standing) && friend.NovaDoes == NovaPartyDoes.Himself) {
-        var facing = Facing;
-        with (friend) {
+    if (NovaPartyScene_Tells(thing) && (state == LinkState.Idle || state == LinkState.Standing)) {
+        var facing = Facing, others = NovaParty_Others();
+        for (var i = 0; i < array_length(others); i++) if (others[i].NovaDoes == NovaPartyDoes.Himself) with (others[i]) {
             Facing = facing;
             UpdateState(state);
         }
@@ -55,7 +54,7 @@ function NovaPartyScene_Holds(state, thing) {
     if ((state == LinkState.Idle || state == LinkState.VideoGame) && beyond_party_whose(thing.id) < 0) NovaPartyScene_Begin(thing.id);
 }
 
-// Whether it goes on with the hero of this moment and not with his friend, for what the picture says about it
+// Whether it goes on with the hero of this moment and not with a friend, for what the picture says about it
 function NovaPartyScene_IsMine(thing) {
     if (!NovaParty_IsOn()) return true;
     var who = beyond_party_engaged(thing);
@@ -74,10 +73,13 @@ function NovaPartyScene_DrawsGame() {
     return !NovaParty_IsOn() || (instance_exists(global.Arcade_ActiveInst) && global.Arcade_ActiveInst.id == id);
 }
 
-// Whether the other one is still playing at one
+// Whether another one is still playing at one
 function NovaPartyScene_IsPlayed() {
-    if (!NovaParty_IsOn()) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), played = global.ArcadeVP_Show && oLink.State == LinkState.VideoGame;
+    var before = beyond_party_now(), played = false;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        played = played || (global.ArcadeVP_Show && oLink.State == LinkState.VideoGame);
+    }
     beyond_party_turn(before);
     return played;
 }
@@ -88,20 +90,24 @@ function NovaPartyScene_IsPlayed() {
 
 function NovaPartyScene_Tells(thing) { return array_contains(NovaPartyTales, thing.object_index); }
 
-// Whether one of them goes on with the hero of this moment. Its words are for both then, and there is one picture
+// Whether one of them goes on with the hero of this moment. Its words are for all then, and there is one picture
 function NovaPartyScene_IsTold() {
     var tales = NovaPartyTales, told = false;
     for (var i = 0; i < array_length(tales); i++) with (tales[i]) if (beyond_party_engaged(id) == beyond_party_now()) told = true;
     return told;
 }
 
-// Whoever of them presses goes on through words that are for both. Asked in the moment of the one with whom the scene goes on
+// Whoever of them presses goes on through words that are for all. Asked in the moment of the one with whom the scene goes on
 function NovaPartyScene_FriendGoesOn() { return NovaParty_IsOn() && NovaPartyScene_IsTold() && NovaPartyPads_FriendPresses("action", "sword"); }
 
-// Of oLink: whether one of them holds his friend right now
+// Of oLink: whether one of them holds another one right now
 function NovaPartyScene_HoldsFriend() {
     if (!instance_exists(oCrystalEnd) && !instance_exists(oBoss_Aghanim) && !instance_exists(oAghanim_End)) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), holds = (oLink.State == LinkState.Idle || oLink.State == LinkState.Dialogue) && NovaPartyScene_IsTold();
+    var before = beyond_party_now(), holds = false;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        holds = holds || ((oLink.State == LinkState.Idle || oLink.State == LinkState.Dialogue) && NovaPartyScene_IsTold());
+    }
     beyond_party_turn(before);
     return holds;
 }
@@ -110,7 +116,7 @@ function NovaPartyScene_HoldsFriend() {
 function NovaPartyScene_IsEverybodyHere() {
     if (!NovaParty_IsOn()) return true;
     var before = beyond_party_now(), room = global.CurrentRoomIndex, here = true;
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         if (global.CurrentRoomIndex != room || oCamera.RoomTransition != NONE || global.Paused || oLink.NovaDoes == NovaPartyDoes.Flies) here = false;
     }
@@ -118,40 +124,62 @@ function NovaPartyScene_IsEverybodyHere() {
     return here;
 }
 
-// What happens to both of them there, in the moment of each
+// What happens to all of them there, in the moment of each
 function NovaPartyScene_ForEach(run) {
     if (!NovaParty_IsOn()) return run();
     var before = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         run();
     }
     beyond_party_turn(before);
 }
 
-// ---- What both of them notice
+// ---- What all of them notice
 
 // The camera of each of them shakes for itself. In one room it is the same floor
 function NovaPartyScene_ShareShaking() {
     var cameras = [], before = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         array_push(cameras, {id: oCamera.id, room: global.CurrentRoomIndex, steps: oCamera.alarm[0], amount: oCamera.ShakeAmount});
     }
     beyond_party_turn(before);
-    if (cameras[0].room != cameras[1].room || cameras[0].steps == cameras[1].steps) return;
-    var from = cameras[0].steps > cameras[1].steps ? cameras[0] : cameras[1], to = from == cameras[0] ? cameras[1] : cameras[0];
-    with (to.id) {
-        alarm[0] = from.steps;
-        ShakeAmount = from.amount;
+    for (var i = 0; i < array_length(cameras); i++) {
+        var to = cameras[i], from = to;
+        for (var n = 0; n < array_length(cameras); n++) if (cameras[n].room == to.room && cameras[n].steps > from.steps) from = cameras[n];
+        if (from != to) with (to.id) {
+            alarm[0] = from.steps;
+            ShakeAmount = from.amount;
+        }
     }
 }
 
-// Whether the hero of this moment says what is played: the first one does, and the second one while he is in the same room and doesn't leave it, or makes the next
-// floor for both
+// Whether the hero of this moment says what is played: the first one does, and each other one while he is in the same room and doesn't leave it, or makes the next
+// floor for all
 function NovaPartyScene_LeadsMusic() {
     if (!NovaParty_IsOn() || beyond_party_now() == 0 || global.NovaParty.descends) return true;
-    return beyond_party_others_in(global.CurrentRoomIndex) && global.TransitionRoomIndex == -1 && !oLink.House_Entering && !oLink.House_Leaving && oLink.State != LinkState.Warping;
+    return NovaPartyScene_IsWithFirst(beyond_party_now()) && global.TransitionRoomIndex == -1 && !oLink.House_Entering && !oLink.House_Leaving && oLink.State != LinkState.Warping;
+}
+
+// Whether the first one is in the room of this one, or on his way there
+function NovaPartyScene_IsWithFirst(who) {
+    var before = beyond_party_turn(who), index = global.CurrentRoomIndex;
+    beyond_party_turn(0);
+    var is_with = global.CurrentRoomIndex == index || global.TransitionRoomIndex == index;
+    beyond_party_turn(before);
+    return is_with;
+}
+
+// Whether all others are in the room of the first one, or on their way there
+function NovaPartyScene_AreAllWithFirst() {
+    var before = beyond_party_turn(0), index = global.CurrentRoomIndex, are = true;
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        if (global.CurrentRoomIndex != index && global.TransitionRoomIndex != index) are = false;
+    }
+    beyond_party_turn(before);
+    return are;
 }
 
 // What is played instead of a song that somebody wishes who doesn't say so: nothing else than now, but the song of a star ends with the star. -1: no other one
@@ -163,7 +191,7 @@ function NovaPartyScene_SongInstead() {
 }
 
 function NovaPartyScene_SetLoudness() {
-    var party = global.NovaParty, to = beyond_party_others_in(global.CurrentRoomIndex) ? 1 : NovaPartySoft, sings = party.sings > NovaPartySongFades;
+    var party = global.NovaParty, to = NovaPartyScene_AreAllWithFirst() ? 1 : NovaPartySoft, sings = party.sings > NovaPartySongFades;
     if (sings) to *= NovaPartySofter;
     if (party.loud == to) return;
     party.loud = party.loud < to ? min(party.loud + 0.01, to) : max(party.loud - (sings ? 0.05 : 0.01), to);

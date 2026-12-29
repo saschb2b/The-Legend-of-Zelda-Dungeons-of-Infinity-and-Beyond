@@ -277,6 +277,21 @@ void test_houses() {
     }
 }
 
+void test_hut() {
+    Room room;
+    room.hut(6, 4);
+    const Hut hut = find_huts(room.look()).front();
+    for (const bool fine : {true, false}) {
+        const Corners winter = bodies(build_on(room, fine, {true}), Props::kOnLower);
+        const Extent snow = extent_of(snow_in(winter));
+        const double middle = hut.x + hut.columns * kTile / 2, join = hut.y + hut.rows * kTile;
+        check(top_at(winter, hut.x + kTile, hut.y + 2 * kTile).snow && top_at(winter, middle, join).snow && top_at(winter, middle, join + kTile).snow,
+              "snow lies across the reed mat and over the way in");
+        check(snow.low > hut.z + Hut::kHigh && snow.high < hut.z + Hut::kHigh + 12, "it stays above the boards and the pillars" + told(snow));
+        check(snow_in(bodies(build_on(room, fine, {}), Props::kOnLower)).empty(), "the reed is bare in summer");
+    }
+}
+
 // The end of a stake is hardly wider than coarse snow would be fine.
 void test_stakes() {
     constexpr int kColumn = 6, kRow = 5, kTiles = 12, kStakes = 2 * kTiles;
@@ -417,6 +432,7 @@ int main() {
     test_cushions();
     test_hedges();
     test_houses();
+    test_hut();
     test_stakes();
     test_ice();
     test_square();
