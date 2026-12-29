@@ -151,13 +151,17 @@ void Mirror::draw_floor(const Frame& frame, bool upper) {
 }
 
 void Mirror::draw_stand(const Frame& frame, bool upper, const Stand& stand) {
-    if (stand.raised || stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding || stand.blinks || !is_seen(frame, stand)) return;
+    // Normally a raised figure stands on something solid. A dancer jumping over the glass still has a reflection, as far below as he is above.
+    if (stand.raised && !(stand.type->hero && frame.lighting.room_at(stand.middle, stand.spot.y).is_arcade)) return;
+    if (stand.inside >= Stand::kDeepInside || stand.type->kind != ThingType::kStanding || stand.blinks || !is_seen(frame, stand)) return;
     if (thinning_ && thinning_->is_gone(stand)) return;
     if (stand.form) {
         draw_body(frame, upper, stand);
         return;
     }
-    look_at(frame.camera, frame.camera.mirrored(stand.spot, stand.middle, -stand.wading.deep));
+    Spot reflected = stand.spot;
+    if (stand.raised) reflected.z = -reflected.z;
+    look_at(frame.camera, frame.camera.mirrored(reflected, stand.middle, -stand.wading.deep));
     if (stand.figure.cell.width == 0) {
         graphics_.draw_recording(stand.drawing, {});
         return;

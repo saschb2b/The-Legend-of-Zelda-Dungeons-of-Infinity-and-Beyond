@@ -101,6 +101,7 @@ const Form kFormTable[kForms] = {
     in_hall(20, 22, ThingShape::kRacerSeat),
     in_hall(80, 54, ThingShape::kDanceStage),
     in_hall(16, 44, ThingShape::kBallRain),
+    with_height(shaped("oNovaIceTable", 72, ThingShape::kIceTable, 50), 50),
     in_hall(44, 38, ThingShape::kRoundTable),
     in_hall(26, 26, ThingShape::kSmallTable),
     in_hall(12, 14, ThingShape::kStool),

@@ -76,6 +76,30 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 3. What one can buy, win and hear there stays, and so do the door and what the map shows. Two attractions of the arcade are ours, the tower with a bell and the cucco to ride. What they cost and give are the three numbers at the top of `NovaArcadeFair.gml`, and neither throws the dice.
 4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
 
+## Games for one to four
+
+A game that friends can join at any time is a child of `oNovaPlay`. The first lines of [NovaPlay.gml](../../game/scripts/NovaPlay.gml) say how to add one. It looks after each player from the press that brings him in until he can walk again, even if his controller goes or the party leaves the room. The game itself keeps its own rules and decides where everybody stands. Only those at the same game share its close view.
+
+## The table of ice
+
+In the arcade hall (6:7), face the table between the lamps and take a pole. Push with the stick or drag anywhere away from the buttons. The first side to light five lamps wins. Leave with Back. There is no stake or prize.
+
+- `NovaIce.gml` moves the blocks and the disc in four parts of each step. A moving block reflects the part of the disc's speed along the line between their centres. At the wood the block gives way so the disc can slip along the rail. The speed limit of 1.25 pixels per step leaves time to answer over a slow connection.
+- `NovaPlay` looks after joining, leaving and returning to the room. When one or three people play, the boy who usually walks behind the table takes the spare pole. Losing a controller or leaving mid-game changes the sides as little as possible and keeps both scores.
+- `tests/ice.py` plays through to five with one to four people, leaves from both ends, disconnects a controller and changes rooms and floors during play.
+
+### The case and the ice
+
+Two broad feet support a rectangular case of deep blue lacquer. Four brass shoes cap its corners. A cream rail runs round the opening, broken in the middle of either short side for a goal. There are five glass lights at each end of the far rail. The twelve bulbs on the front are warm, above a band of diagonal blue and white stripes.
+
+The orange carp lies below the bubbles. Scratches and the track of the disc pass over it. The white at the edge is frost. Only the eye moves, following the passers-by or the disc during a game.
+
+## Cucco Hop
+
+At the foot of the stage in the arcade (6:7), choose *Play*. Each of the nine plates is a place of the stick, with the middle for letting go. A tap stays on its plate until the next tap or a push of the stick. The girl dances with one and steps aside for two. With three or four, whoever has waited comes on at the turn of the tune. Whoever has had enough can leave at any time.
+
+The clock of the floor runs all the time. [NovaDance.gml](../../game/scripts/NovaDance.gml) takes four beats of each 32 for changing places, then asks where each hero is going at step 18 of every 24. A hop takes eight steps. The western steps turn left for right every other round and both turn up for down every two rounds. What they win together is a second note and feathers, with a cluck after four, running lights after eight and a shower for getting the last eight right. Nothing is saved. [dance.py](../tests/dance.py) plays it with the test player `auto dance [ROUNDS] [MISSES]`.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):

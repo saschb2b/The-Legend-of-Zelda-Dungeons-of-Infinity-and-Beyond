@@ -48,6 +48,12 @@ function NovaThing_Stand(thing) {
     var picture = thing.sprite_index, part = sprite_get_uvs(picture, 0), wide = sprite_get_width(picture) * part[6], high = sprite_get_height(picture) * part[7];
     var left = part[4] - sprite_get_xoffset(picture), x = thing.x + (thing.image_xscale < 0 ? -left - wide : left) + wide / 2, top = part[5] - sprite_get_yoffset(picture);
     var carried = thing == oLink.ItemHolding, at_feet = instance_exists(oInventoryFull) && oInventoryFull.ItemInst == thing, foot = thing.y + top + high;
+    if (thing.object_index == oNovaArcade && picture == sNovaArcade_Stage) {
+        x = thing.x - 0.5;
+        foot = thing.y + 38;
+        wide = 78;
+        high = 36;
+    }
     if (thing.object_index == oSimonFrogs) { // several of them are one thing
         wide = 18;
         x = thing.x + (floor((oLink.x - thing.x) / 18) + 0.5) * 18;

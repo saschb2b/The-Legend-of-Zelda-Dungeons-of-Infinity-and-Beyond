@@ -22,7 +22,7 @@ OF_CPP = re.compile(r'(?<![\w.>:])(?:std::)?((?:a?(?:sin|cos|tan)h?|atan2|exp2?|
 NO_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.S)
 
 # Functions of scripts that only draw, or only play a sound.
-FOR_EYES_AND_EARS = set('''NovaArcade_DrawScreen NovaArcade_FeelPlates NovaArcade_Loudness NovaArcade_PlayTune NovaArcadeFront_Follow NovaDraught_Blow
+FOR_EYES_AND_EARS = set('''NovaArcade_DrawScreen NovaArcade_PlateNote NovaArcade_Loudness NovaArcade_PlayTune NovaArcadeFront_Follow NovaDraught_Blow
 NovaFair_StepTower NovaFlight_Row NovaFlight_View NovaHDRPage_SunPart NovaItems_DrawHand NovaItems_DrawHero NovaList_Move NovaLoading_Follow
 NovaMessage_DrawBox NovaOptions_DrawBars
 NovaOptions_DrawModel NovaOptions_DrawOnStage NovaOptions_DrawScene NovaPlayers_Scroll NovaPrices_Draw NovaRemap_Draw NovaReturn_View
