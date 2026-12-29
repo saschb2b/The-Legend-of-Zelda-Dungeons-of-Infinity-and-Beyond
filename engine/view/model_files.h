@@ -11,11 +11,13 @@
 
 #include "core/bytes.h"
 #include "view/modeller.h"
+#include "view/pot_form.h"
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes,
-            kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed, kNames };
+enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kPot, kTorch, kSpikes, kBlock,
+            kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed,
+            kWardrobe, kCabinet, kDrawers, kLongDrawers, kShortDrawers, kTill, kNames };
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
@@ -43,6 +45,7 @@ struct Part {
 };
 struct Model {
     std::vector<Part> parts;
+    std::optional<PotLine::Profile> profile;
     bool ordinary = false;
     std::optional<bool> workshop_detail;  // the mesh the artist has selected, independent of automatic room quality
     const Part* part(const std::string& name, bool fine) const;

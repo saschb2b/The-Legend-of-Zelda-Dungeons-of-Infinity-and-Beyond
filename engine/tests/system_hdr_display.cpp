@@ -91,6 +91,10 @@ void check_colours() {
     display = {};
     display.headroom = 4;
     look("a phone", {0.8225, 0.1775, 0, 0.0332, 0.9668, 0, 0.0171, 0.0724, 0.9105});
+    // Windows sees to all of that by itself.
+    display = {};
+    display.takes_light = true;
+    look("Windows", {1, 0, 0, 0, 1, 0, 0, 0, 1});
 }
 
 }  // namespace

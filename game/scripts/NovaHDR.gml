@@ -2,38 +2,46 @@
 //
 // The program finds out by itself whether the display has HDR and whether that is switched on, also in the middle of a game, so the rows can come and
 // go. White is as bright as the system shows other programs, until the player chooses for this one. On a phone the player's brightness bar decides on it
-// alone, so there is one row, and it is off until the player wants it (engine/system/hdr_display.h).
+// alone, so there is one row, and it is off until the player wants it (engine/system/hdr_display.h). The second row opens a page with both numbers
+// (NovaHDRPage.gml).
 //
-// Nobody can try every phone, and on a black picture nobody finds the switch again. So whoever switches it on there is asked whether it can stay. Without
-// an answer it goes off by itself, and before a yes nothing is kept, so that the next start is without it, too.
+// Nobody can try every phone and every PC, and on a black picture nobody finds the switch again. So where it is off as delivered (NovaWindow_HdrAtFirst)
+// whoever switches it on is asked whether it can stay. Without an answer it goes off by itself, and before a yes nothing is kept, so that the next start is
+// without it, too.
 
 #macro NovaHDRAnswer 12000  // milliseconds for the answer
 #macro NovaHDRComes 600     // so many steps until there has to be a picture to ask about
 
 // there: what NovaWindow_Hdr said last. 1 the display has it, 2 the game is shown with it, 3 the same on a phone. tries: above 0 until the player has answered
-global.NovaHDR = {wanted: NovaWindow_HdrAtFirst(), white: 0, there: 0, tries: 0, until: 0};
+global.NovaHDR = {wanted: NovaWindow_HdrAtFirst(), white: 0, light: 0, there: 0, tries: 0, until: 0};
 
 // In candelas for a square metre, which players call nits. 0 for that of other programs
 function NovaHDR_Whites() {
-    static whites = [0, 100, 125, 150, 175, 200, 250, 300, 350, 400];
+    static whites = [0, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 500];
     return whites;
 }
 
 function NovaHDR_Load() {
-    var white = ini_read_real("Display", "HDRWhite", 0);
+    var white = ini_read_real("Display", "HDRWhite", 0), light = ini_read_real("Display", "HDRLight", 0);
     global.NovaHDR.wanted = ini_read_real("Display", "HDR", NovaWindow_HdrAtFirst()) == 1;
     global.NovaHDR.white = array_contains(NovaHDR_Whites(), white) ? white : 0;
-    NovaWindow_SetHdr(global.NovaHDR.wanted, global.NovaHDR.white);
+    global.NovaHDR.light = array_contains(NovaHDR_Lights(), light) ? light : 0;
+    NovaWindow_SetHdr(global.NovaHDR.wanted, global.NovaHDR.white, global.NovaHDR.light);
 }
 
-function NovaHDR_Choose(wanted, white) {
+function NovaHDR_Choose(wanted, white = global.NovaHDR.white, light = global.NovaHDR.light) {
     global.NovaHDR.wanted = wanted;
     global.NovaHDR.white = white;
-    NovaWindow_SetHdr(wanted, white);
+    global.NovaHDR.light = light;
+    NovaWindow_SetHdr(wanted, white, light);
     if (global.NovaHDR.tries > 0) return;
     NovaOption_Write("Display", "HDR", wanted ? 1 : 0);
     NovaOption_Write("Display", "HDRWhite", white);
+    NovaOption_Write("Display", "HDRLight", light);
 }
+
+// Whether the player has a number of his own in place of what the system says
+function NovaHDR_HasNumbers() { return global.NovaHDR.white > 0 || global.NovaHDR.light > 0; }
 
 // Which of the two rows there are. They change between two steps only, or a page would have others than its cursor knows of
 function NovaHDR_Look() { global.NovaHDR.there = NovaWindow_Hdr(); }
@@ -43,18 +51,18 @@ function NovaHDR_Rows(complete) {
     return there == 2 ? ["hdr", "hdr_white"] : there > 0 ? ["hdr"] : [];
 }
 
-// Automatic or Off, and on a phone a switch. 0 is what a player has who has not chosen
+// Automatic or Off, and on a phone a switch
 function NovaHDR_Info() {
-    static automatic = {label: Say("options.hdr"), kind: "choice", names: SayAll("options.hdr"), fallback: 0, help: Say("options.hdr.help")};
+    static automatic = {label: Say("options.hdr"), kind: "choice", names: SayAll("options.hdr"), fallback: NovaWindow_HdrAtFirst() ? 0 : 1, help: Say("options.hdr.help")};
     static on_phone = {label: Say("options.hdr"), kind: "toggle", fallback: 0, help: Say("options.hdr_phone.help")};
-    return NovaWindow_HdrAtFirst() ? automatic : on_phone;
+    return NovaWindow_HdrOnPhone() ? on_phone : automatic;
 }
 
-function NovaHDR_Get() { return global.NovaHDR.wanted == NovaWindow_HdrAtFirst() ? 0 : 1; }
+function NovaHDR_Get() { return global.NovaHDR.wanted == NovaWindow_HdrOnPhone() ? 1 : 0; }
 function NovaHDR_Set(value) {
-    var at_first = NovaWindow_HdrAtFirst();
-    global.NovaHDR.tries = !at_first && value == 1 ? NovaHDRComes : 0;
-    NovaHDR_Choose((value == 0) == at_first, global.NovaHDR.white);
+    var wanted = (value == 1) == NovaWindow_HdrOnPhone();
+    global.NovaHDR.tries = wanted && !NovaWindow_HdrAtFirst() ? NovaHDRComes : 0;
+    NovaHDR_Choose(wanted);
 }
 
 // In every step of the options: whether it is time for the question
@@ -62,14 +70,14 @@ function NovaHDR_Asks() {
     var hdr = global.NovaHDR;
     if (hdr.tries == 0) return false;
     hdr.until = current_time + NovaHDRAnswer;
-    if (hdr.there == 3) return true;
+    if (hdr.there >= 2) return true;
     if (--hdr.tries == 0) NovaHDR_Answer(false);
     return false;
 }
 
 function NovaHDR_Answer(stays) {
     global.NovaHDR.tries = 0;
-    NovaHDR_Choose(stays, global.NovaHDR.white);
+    NovaHDR_Choose(stays);
 }
 
 // Whoever leaves the options before that has given none
@@ -81,11 +89,6 @@ function NovaHDR_SecondsLeft() { return max(0, ceil((global.NovaHDR.until - curr
 
 function NovaHDR_DrawQuestion(focus) {
     NovaMenu_Dialog(Say("options.hdr_keep"), Say("options.hdr_keep.wait", {count: NovaHDR_SecondsLeft()}), focus, Say("options.hdr_keep.yes"), Say("options.hdr_keep.no"));
-}
-
-function NovaHDR_WhiteNames() {
-    static names = array_map(NovaHDR_Whites(), function(white) { return white == 0 ? Say("options.hdr_white.automatic") : Say("options.hdr_white.nits", {number: white}); });
-    return names;
 }
 
 // ---- The picture beside them: a word as white as any other, and a flame that goes as far above it as one in a room

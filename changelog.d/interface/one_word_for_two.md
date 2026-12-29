@@ -1,0 +1,2 @@
+- **Two friends at the same pot read one “Lift” now, with the button of each.** Before, one word lay on top of the other. Words at different things keep apart as well.
+- **Whoever picks up a third controller gets an answer.** While two are playing, the screen says “Both places are taken”.

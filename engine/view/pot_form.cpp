@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "view/chance.h"
+#include "view/model_files.h"
 
 namespace beyond {
 
@@ -14,18 +15,7 @@ constexpr double kPi = 3.14159265358979323846;
 
 double mix(double from, double to, double part) { return from + (to - from) * part; }
 
-// The way to a knot, its distance from the axis, its height, and how much light from above gets there. The first ones are its foot and its ball, then come its neck,
-// the ring of its lip and its inner side.
-struct Knot {
-    double way, wide, high, light;
-};
-constexpr Knot kKnots[] = {
-    {0.00, 3.60, 0, 0.5}, {1.22, 4.64, 0.63, 0.62}, {2.47, 5.52, 1.52, 0.74}, {3.71, 6.09, 2.6, 0.86}, {4.72, 6.25, 3.6, 0.94}, {5.73, 6.11, 4.6, 0.98},
-    {6.86, 5.66, 5.63, 1}, {7.96, 4.99, 6.49, 1}, {8.92, 4.26, 7.11, 0.93}, {9.82, 3.56, 7.67, 0.66}, {10.38, 3.28, 8.15, 0.5}, {11.16, 3.99, 8.46, 0.58},
-    {11.82, 4.55, 8.82, 0.8}, {12.46, 4.77, 9.42, 0.96}, {13.10, 4.55, 10.02, 1}, {13.77, 3.99, 10.38, 1}, {14.46, 3.31, 10.44, 1}, {15.18, 2.65, 10.16, 0.97},
-    {15.84, 2.31, 9.6, 0.8}, {16.69, 2.36, 8.75, 0.55}, {17.46, 2.52, 8, 0.44}, {18.42, 3.17, 7.3, 0.34}, {19.86, 4.32, 6.45, 0.28}, {21.42, 5.18, 5.15, 0.24},
-    {22.95, 5.41, 3.64, 0.21}, {24.37, 4.99, 2.29, 0.18}, {25.92, 3.85, 1.25, 0.15}, {27.33, 2.50, 0.86, 0.13}, {29.85, 0.00, 0.75, 0.12},
-};
+using Knot = PotLine::Knot;
 
 // Through all knots, without a corner: what it is there, and how much more it gets with each pixel
 struct Curve {
@@ -43,15 +33,16 @@ struct Place {
     Curve wide, high;
     double light;
 };
-Place place_on(double way) {
-    constexpr int kLast = static_cast<int>(std::size(kKnots)) - 1;
-    way = std::clamp(way, 0.0, kKnots[kLast].way);
+Place place_on(const PotLine::Profile& profile, double way) {
+    const auto* knots = profile.knots.data();
+    const int kLast = static_cast<int>(profile.knots.size()) - 1;
+    way = std::clamp(way, 0.0, knots[kLast].way);
     int from = 0;
-    while (from + 2 <= kLast && kKnots[from + 1].way < way) from++;
+    while (from + 2 <= kLast && knots[from + 1].way < way) from++;
     // It goes on past both ends as it comes there.
-    const auto knot = [](int number) {
-        if (number >= 0 && number <= kLast) return kKnots[number];
-        const Knot &end = kKnots[number < 0 ? 0 : kLast], &next = kKnots[number < 0 ? 1 : kLast - 1];
+    const auto knot = [&](int number) {
+        if (number >= 0 && number <= kLast) return knots[number];
+        const Knot &end = knots[number < 0 ? 0 : kLast], &next = knots[number < 0 ? 1 : kLast - 1];
         return Knot{2 * end.way - next.way, 2 * end.wide - next.wide, 2 * end.high - next.high, end.light};
     };
     const Knot around[4] = {knot(from - 1), knot(from), knot(from + 1), knot(from + 2)};
@@ -61,8 +52,17 @@ Place place_on(double way) {
 
 }  // namespace
 
-PotLine::Spot PotLine::at(double way) {
-    const Place here = place_on(way);
+const PotLine::Profile& PotLine::profile() {
+    const auto& pot = ModelFiles::get(ModelFiles::kPot);
+    static const Profile missing{};
+    return pot.profile ? *pot.profile : missing;
+}
+
+PotLine::Spot PotLine::at(double way) { return at(profile(), way); }
+
+PotLine::Spot PotLine::at(const Profile& line, double way) {
+    if (line.middle == 0) return {};
+    const Place here = place_on(line, way);
     const double all = std::max(std::hypot(here.wide.grows, here.high.grows), 1e-9);
     return {std::max(here.wide.is, 0.0), here.high.is, here.high.grows / all, -here.wide.grows / all, here.light};
 }

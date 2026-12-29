@@ -31,6 +31,7 @@ public:
     void open(std::vector<uint8_t> file, std::string_view maker);
     void close();
     bool is_open() const { return is_open_; }  // also false for a maker who is quicker without us
+    bool is_of(std::string_view maker) const;  // whether open() was for this one
     bool wants_keys() const { return is_open_ || !ready_.empty(); }
     int count() const { return static_cast<int>(entries_.size()); }
 

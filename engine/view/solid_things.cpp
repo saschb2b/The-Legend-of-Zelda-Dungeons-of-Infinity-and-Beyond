@@ -494,7 +494,7 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     if (how == kSeen && (model.is_painted || is_one_sided(model.chest))) graphics_.set_depth(depth | Graphics::kOneSided);
     if (model.is_painted) {
         put(graphics_, "Phase", static_cast<float>(8.0 * pot_of(stand).turned / PotForm::kSides));
-        put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(kPotMiddle)});
+        put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(PotLine::profile().middle)});
     }
     if (opens && how != kShaded) {
         draw_chest(model, stand, at, flat, how == kMirrored ? kForMirror : how == kSoft ? kForSoft : kForSeen);

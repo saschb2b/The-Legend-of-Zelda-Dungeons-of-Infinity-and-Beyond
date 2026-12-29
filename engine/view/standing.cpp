@@ -615,6 +615,13 @@ void Standing::prepare(const Frame& frame, Using what) {
     put(graphics_, "Veil", {0, 0, 0, 0});
     put(graphics_, "There", 1.0f);
     if (what != kPaintedThings) return;
+    // The outline follows the very same profile as the shards, even on a live reload.
+    const auto& profile = PotLine::profile();
+    const auto& ball = profile.ball;
+    const auto& ring = profile.ring;
+    const auto setting = [](double v) { return static_cast<float>(std::round(v * 1e6) / 1e6); };
+    put(graphics_, "PotBall", {setting(ball.high), setting(ball.across), setting(ball.up > 0 ? ball.across / ball.up : 1)});
+    put(graphics_, "PotRing", {setting(ring.wide), setting(ring.high), setting(ring.across * ring.across), setting(ring.up * ring.up)});
     // Half the width of the picture, and how wide the dark line around such a thing is. As wide as here it is in a picture with so many rows.
     constexpr float kLine = 1.4f, kRows = 960, kLeastLine = 1;
     const auto pixels = [](double much, float density) { return static_cast<float>(much) * density; };
@@ -955,7 +962,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     put_veil(stand.spot.y);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));
-    if (is_painted) put_kept_lamps(frame, frame.bodies.corner_of(stand, frame.camera) + turned(Vector{kPotX, kPotY, kPotMiddle}, stand.turn), stand.low);
+    if (is_painted) put_kept_lamps(frame, frame.bodies.corner_of(stand, frame.camera) + turned(Vector{kPotX, kPotY, PotLine::profile().middle}, stand.turn), stand.low);
     const int flat = look.picture(grows ? Props::kPlants : Props::kBodies);
     const bool is_held = stand.in_hands > 0 && frame.camera.is_around();
     if (is_held) look_at(frame, room_of(frame, stand));
