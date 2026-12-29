@@ -27,6 +27,8 @@ The words of the game
   text                                 its languages: what is missing, old or wrong. `text new it` begins one, `text find bombs` finds a text
 
 Other work
+  model out THING                      export a catalogue model such as village/cabinet for Blender
+  model check THING                    compare the file with its builder
   build                                build/beyond, or the targets that are named
   run COMMAND …                        something else that is heavy, in its turn
   release plan 3.0.0                   the steps from a state of the game to a version that its players find, --help names them
@@ -217,6 +219,11 @@ def tell(given):
     return bool(wrong)
 
 
+def model(given):
+    import model as models
+    return models.command(given)
+
+
 def bodies(given):
     import bodies as catalogue
     return catalogue.bodies(given)
@@ -289,9 +296,11 @@ def told(right, lines, text=''):
 
 def tests(given):
     import changes
+    if unknown := [name for name in given.names if not any(changes.tests_there([name]))]:
+        raise Problem(f'No test begins with {" or ".join(unknown)}.')
     alone, with_game, others = changes.tests_there(given.names)
     if not alone and not with_game:
-        raise Problem(NEEDS_MORE.format(', '.join(others)) if others else f'No test begins with {" or ".join(given.names)}.')
+        raise Problem(NEEDS_MORE.format(', '.join(others)))
     programs = [name for name in (*alone, *with_game) if (ROOT / f'engine/tests/{name}.cpp').is_file()]
     shared.build([f'test_{name}' for name in programs] or ['beyond'] if given.names else ['all'])
     right, text = changes.small_tests(given.names)
@@ -398,6 +407,9 @@ def parser():
     add('tell', tell, 'Does this view tell a player as much as the flat one, and no more? It measures everything that lies or stands in the rooms in both, names what differs most, '
         f'and shows it on build/tell/tell.jpg: flat, and as it is now.\n{TELLING}\nWithout floors it takes the pictures of `world`.', floors,
         before={**yes, 'help': 'only what is worse than in the program before the changes of this checkout, build/pairs/tell.jpg: flat, before, now'}, base=since)
+    add('model', model, 'Export a catalogue state into build/models or check its GLB against the game in both views and all four qualities.',
+        ('action', {'choices': ['out', 'check']}), ('thing', {'help': 'area/name, for example village/cabinet'}),
+        state={'type': int, 'default': 1, 'help': 'state in catalogue order, starting at 1'})
     add('bodies', bodies, f'A page with every body that the view builds, build/bodies/index.html. It opens from the disk and stays there, because it shows the game\'s drawings.\n{BODIES}',
         ('words', {'nargs': '*'}), rooms={**yes, 'help': 'takes new pictures of them in their rooms, or of those that the WORDS name: flat, as it is today, and in the smallest quality'},
         films={**yes, 'help': 'also two seconds of what the WORDS name, as it moves in its room'},

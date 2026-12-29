@@ -32,7 +32,7 @@ struct Built {
     const Flora* flora = nullptr;
     SolidFaces solid;
     ShapeFaces shape;
-    void gather();
+    void gather(bool keep_grain = false);
     size_t faces() const { return (seen.size() + behind.size() + plants.size() + solid.corners.size() + shape.seen.size() + shape.behind.size()) / 4; }
 };
 
@@ -43,8 +43,7 @@ struct GameDrawing {
         kTiles,    // of the sheet
         kSprite,   // `name` is that of the sprite,
         kObject,   // or of the object that has it
-        kPainted,  // by this view, for all chests,
-        kPots,     // or for the pots of the floor `frame`, whose drawing that of the object is
+        kPainted,  // by this view, for all chests
     };
     Kind kind = kNone;
     int wide = 0, tall = 0;  // pixels

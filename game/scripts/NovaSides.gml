@@ -436,10 +436,8 @@ function NovaSides_Hero(x, y) {
     var size = NovaSidesMapSize / 256;
     var hero_x = x + NovaSidesMapX + link.x * size;
     var hero_y = y + 4 + link.y * size;
-    if (NovaParty_IsOn()) {
-        var friend = NovaPartyStatus_FriendOnMap();
-        NovaPartyStatus_DotOnMap(x + NovaSidesMapX + friend.x * size, y + 4 + friend.y * size);
-    }
+    var friends = NovaPartyStatus_FriendsOnMap();
+    for (var i = 0; i < array_length(friends); i++) NovaPartyStatus_DotOnMap(x + NovaSidesMapX + friends[i].x * size, y + 4 + friends[i].y * size, friends[i].who);
     if (!oLink.House_Inside) {
         NovaMap_DrawArrow(hero_x, hero_y, 0, 4.4, #FFFFF0, NovaSepia);
         return;

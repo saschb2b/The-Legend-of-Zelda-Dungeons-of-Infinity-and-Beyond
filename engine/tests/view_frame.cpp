@@ -2,7 +2,7 @@
 // changes of the target, pixels and reads of textures. And whether a picture leaves something behind when the view is switched off.
 //
 //   test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr]
-//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind] [walk] [only=QUALITY]
+//   test_view_frame ORIGINAL FOLDER FLOOR WIDTH HEIGHT PACK [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind] [edges] [walk] [only=QUALITY]
 //   … [NovaSpring | NovaSummer | NovaAutumn | NovaPumpkins]: the middle of that season (NovaSeasons.gml)
 //   … [settled] [quality=1 to 4]: the picture after a second in each room, and not right after the first ones there. Only one of the qualities
 //
@@ -20,6 +20,7 @@
 // `hdr` draws as for a display with HDR, without the way to it (hdr_picture.h), and says how long the same pictures take without that. The limits are
 // for devices without such a display.
 // `behind` looks from behind the player, in each room and place to another side. That needs PACK, and has no limits here (docs/VIEW.md, "The eye behind him").
+// `edges` visits the whole floor and lists gaps at the exposed sides of solid boxes (tests/empty_edges.h). Needs PACK.
 // If FLOOR is `title` it is our own title, without PACK from the original game in REFERENCE/original with the additions beside this program:
 // its whole course until the camera has rested for a while. `flight` is the way from there through the menu into a new adventure.
 //
@@ -43,6 +44,7 @@
 #include "system/real_files.h"
 #include "view/quality.h"
 
+#include "tests/empty_edges.h"
 #include "tests/model_pack.h"
 
 using namespace beyond;
@@ -328,7 +330,7 @@ struct Given {
     std::string season;                                 // what the scripts call it
     int width = 640, height = 480, quality = 0;         // 0: one after the other
     int64_t stay = kEach;
-    bool coarse = false, snows = false, bright = false, behind = false, walks = false;
+    bool coarse = false, snows = false, bright = false, behind = false, walks = false, edges = false;
     int only = -1;  // this quality
 };
 
@@ -352,6 +354,7 @@ struct Tour : TestEngine {
     Cost measure_work(int view, double screen, const Times& times, bool each_shader);
     std::string largest_things() const;
     void finish(int view);
+    void stop();
     std::string walk_through(const Given& given);
 };
 
@@ -397,8 +400,14 @@ bool Tour::open_game(const Given& given) {
 #endif
         if (given.floor == "flight") input.controllers.add_script({{130, 1, 132}, {180, 1, 182}, {230, 1, 232}});
         // Always the same strokes of lightning and the same ways of all enemies, so that one state of the program can be compared with another.
-        commands = "1 seed 7\n" + given.time;
-        if (!title) commands += "2 play 0\n" + (night ? "318 seed 7\n" + gate : "16 floor " + given.floor + "\n318 seed 7\n");
+        if (given.edges) {
+            commands = "1 day 5 10 12\n2 play 0\n";
+            if (!night) commands += "16 floor " + given.floor + "\n";
+            commands += "200 safe\n";
+        } else {
+            commands = "1 seed 7\n" + given.time;
+            if (!title) commands += "2 play 0\n" + (night ? "318 seed 7\n" + gate : "16 floor " + given.floor + "\n318 seed 7\n");
+        }
         if (given.behind) commands += "150 set global NovaCamera 1\n";
         if (given.walks) commands += walk_through(given);
         else if (!given.room.empty()) commands += std::to_string(kFirst) + " room " + given.room + "\n";
@@ -411,7 +420,8 @@ bool Tour::open_game(const Given& given) {
             commands += std::to_string(kFirst + i * given.stay + 1) + " place " + std::to_string(128 + i % 3 * 128) + " " + std::to_string(128 + i / 3 * 128) + "\n";
             look(i);
         }
-        for (int room = 0; room < 50 && !title && !night && !given.walks && given.room.empty(); room++) {
+        constexpr int kRooms = 64;  // the largest floor fills the whole eight by eight grid
+        for (int room = 0; room < kRooms && !title && (!night || given.edges) && !given.walks && given.room.empty(); room++) {
             commands += std::to_string(kFirst + room * given.stay) + " room " + std::to_string(room) + "\n";
             look(room);
         }
@@ -441,7 +451,7 @@ bool Tour::start(const Given& given) {
         test::draw_nothing = number < first - 5 && !title;  // its place is made while nobody sees anything yet
         if (step(number)) draw();
     }
-    every_room = !given.pack.empty() && given.floor != "0" && !title;
+    every_room = !given.pack.empty() && (given.floor != "0" || given.edges) && !title;
     if (every_room) last = kFirst + (given.room.empty() ? count_rooms() : kPlaces) * given.stay;
     walks = given.walks;
     if (walks) last = kFirst + (given.room.empty() ? count_rooms() : 1) * kWalk;
@@ -685,6 +695,10 @@ void Tour::finish(int view) {
         open_surfaces = graphics.count_surfaces();
     }
     check(!engine->world.ended() && graphics.target_count() == 0, "the game goes on");
+    stop();
+}
+
+void Tour::stop() {
     engine->world.stop();
     engine->picture.stop();
     engine.reset();
@@ -696,7 +710,7 @@ void Tour::finish(int view) {
 
 int main(int count, char** arguments) {
     open_models();
-    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind]\n"), 0;
+    if (count < 3) return printf("test_view_frame REFERENCE FOLDER [FLOOR] [WIDTH HEIGHT] [PACK] [shaders] [software] [coarse] [snow] [hour=HOUR] [shower=HOUR] [hdr] [behind] [edges]\n"), 0;
     Given given;
     given.game = arguments[1], given.folder = arguments[2];
     if (count > 3) given.floor = arguments[3];
@@ -710,6 +724,7 @@ int main(int count, char** arguments) {
         else if (word == "coarse") given.coarse = true;
         else if (word == "snow") given.snows = true;
         else if (word == "hdr") given.bright = true;
+        else if (word == "edges") given.edges = given.behind = true;
         else if (word == "behind") given.behind = true;
         else if (word == "settled") given.stay = kSettled;
         else if (word.compare(0, 8, "quality=") == 0) given.quality = atoi(word.c_str() + 8);
@@ -720,7 +735,35 @@ int main(int count, char** arguments) {
         else if (word.compare(0, 5, "only=") == 0) given.only = atoi(word.c_str() + 5);
         else if (word.size() > 5 && word.compare(word.size() - 5, 5, ".pack") == 0) given.pack = word;
     }
-    if (!test::open_context(given.width, given.height, true, software) || !find_counters()) return 1;
+    if (!test::open_context(given.width, given.height, true, software) || (!given.edges && !find_counters())) return 1;
+    if (given.edges) {
+        if (given.pack.empty() || !given.room.empty() || given.walks || is_place(given)) return printf("edges needs one floor and a staging pack\n"), 1;
+        Tour tour;
+        edges::examples();
+        tour.options.seed = 6;
+        if (!tour.start(given)) return 1;
+        constexpr int kView = 3;
+        tour.set_view(kView);
+        for (int64_t n = tour.first; n < tour.last; n++) {
+            const bool sample = (n - tour.first + 1) % tour.stay == 0;
+            test::draw_nothing = !sample;
+            if (tour.step(n)) tour.draw();
+            if (!sample) continue;
+            const RoomModel* room = tour.engine->hd_view.rooms().current();
+            const int index = static_cast<int>((n - tour.first) / tour.stay);
+            World& world = tour.engine->world;
+            if (room && room->index != index && edges::unbuilt(world, index)) {
+                std::printf("unbuilt %d %d\n", room->floor, index);
+                continue;
+            }
+            const bool ready = room && room->index == index && room->floor == std::atoi(given.floor.c_str()) && room->around;
+            check(ready, "built room " + std::to_string(index) + " from behind the player");
+            if (ready) edges::survey(world, tour.engine->hd_view.rooms(), *room);
+        }
+        tour.stop();
+        test::close_context();
+        return result();
+    }
     const double screen = static_cast<double>(given.width) * given.height;
     Cost flat;
     for (int view = 0; view <= (given.coarse ? 1 : kQualities); view++) {

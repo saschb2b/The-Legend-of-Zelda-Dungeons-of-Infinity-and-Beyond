@@ -32,10 +32,10 @@ if(_CreateNewFile){
 		array_insert(global.Users, array_length(global.Users), new User_Create());
 	}
 
-	xzip_create(USERSFILE, XZIPFILE_USERS);
+	NovaArchive_Create(USERSFILE);
 
 	var _Buffer = EncodeDataToBuffer(NovaScores_Fresh());
-	xzip_write(USERSFILE, _Buffer, XZIPFILE_ARCADES);
+	NovaArchive_Write(USERSFILE, _Buffer, XZIPFILE_ARCADES);
 	buffer_delete(_Buffer);
 
 	User_Save();

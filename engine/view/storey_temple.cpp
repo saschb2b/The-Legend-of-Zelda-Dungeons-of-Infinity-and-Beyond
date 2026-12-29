@@ -398,18 +398,19 @@ constexpr Hall make_hall() {
 
 // The lower floor comes first. The upper picture lies over it once more, even over holes and in tall rooms
 // where only the frames of the doors are on it. The bottom of a shaft has the dark of the hall behind it.
-void trim_temple(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]) {
+void trim_floors(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]) {
     constexpr float kAround = 4;  // one pixel of the coarse light, for the filter
     for (Relief::Part& part : relief.parts) {
         const bool upper = part.pass == Relief::kUpper, between = part.pass == Relief::kBetween;
+        if (relief.meadow && !upper) continue;  // In the village only the blank upper picture over a lower road can go.
         if (!between && (part.layer != Relief::kLevel || (!upper && part.pass != Relief::kLower))) continue;
         Rectangle& area = lit[upper];
-        const float margin = between || lit[0].right > lit[0].left ? 0.5f : -0.01f;
+        const float margin = relief.meadow || between || lit[0].right > lit[0].left ? 0.5f : -0.01f;
         uint32_t first = part.first;
         for (uint32_t at = first; at < part.first + part.count; at++) {
             const Corner* const quad = &relief.corners[4 * at];
             if (upper && relief.tall) continue;
-            if ((between || (upper && relief.below)) && !has_picture(tiles, quad, margin)) continue;
+            if ((relief.meadow || between || (upper && relief.below)) && !has_picture(tiles, quad, margin)) continue;
             if (!between) {
                 if (quad->z == -Walls::kShaft) continue;
                 if (area.left == area.right) area = {quad->x, quad->y, quad->x, quad->y};

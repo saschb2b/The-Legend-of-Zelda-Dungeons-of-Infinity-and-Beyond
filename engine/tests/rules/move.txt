@@ -118,3 +118,4 @@ he is thrown back, he falls into a pit, and later he goes to stairs: pixels righ
 he is thrown back, he looks into his bag, and later he goes to stairs: pixels right and down in 60 steps, and what he did before = 90 0, looks into the bag
 he walks to a door: pixels of a step before it and in the doorway = 1.5, 1.5
 he runs to a door: pixels of a step before it and in the doorway = 2, 1.5
+a star lies where he still walks in through a door: steps until the room goes on, and until he has the star = 6, 6

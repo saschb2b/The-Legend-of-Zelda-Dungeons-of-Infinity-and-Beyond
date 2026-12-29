@@ -1,7 +1,10 @@
-// Several heroes in one world (world/party.h), each with a controller (system/seats.h) and a picture (library/sight.h): beyond_party_*. The game's own
+// Several heroes in one world (world/party.h), each with a controller (system/seats.h), and their pictures (library/sight.h): beyond_party_*. The game's own
 // scripts call them in NovaParty*.gml.
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
+#include <utility>
+#include <vector>
 
 #include "library/engine.h"
 #include "library/library.h"
@@ -46,21 +49,37 @@ Value turns(Call& call) {
 
 // --- Who is there ----------------------------------------------------------------------------------------------------
 
-// The number of the new one
-Value join(Call& call) { return party(call).size() < Seats::kMost ? party(call).join() : -1; }
+// Of those who have a device each: the first one who is played, and is not there
+int find_newcomer(Call& call) {
+    for (int hero = 1; hero < Party::kMost; hero++) {
+        if (call.engine().input.is_played(hero) && !party(call).has(hero)) return hero;
+    }
+    return -1;
+}
+// The place of the new one: this one, or the first that is empty, or -1. Over a wire whoever has said which place it is gets that one
+Value join(Call& call) { return party(call).join(call.count() > 0 && call.whole(0) >= 0 ? call.whole(0) : call.engine().input.plays_apart() ? find_newcomer(call) : -1); }
 Value leave(Call& call) {
     const int hero = call.whole(0);
     if (!party(call).on()) return {};
-    for (int next = hero; next > 0 && next < Seats::kMost; next++) seats(call).give(next, next + 1 < Seats::kMost ? seats(call).slot_of(next + 1) : Seats::kNone);
+    seats(call).give(hero, Seats::kNone);
     party(call).leave(hero);
     Sight& sight = call.engine().sight;
+    if (hero >= 0 && hero < Seats::kMost) sight.looks[static_cast<size_t>(hero)] = {};
+    if (party(call).on()) return {};
     const int only = call.engine().input.plays_apart() ? sight.only : -1;  // An adventure can end while the line goes on, and he comes into the next one, too.
     sight = {};
     sight.only = only;
     return {};
 }
 Value size(Call& call) { return party(call).size(); }
+// So many can be there at once. With a number that is so from then on: only for the staging of tests (tools/stage)
+Value most(Call& call) {
+    if (call.count() > 0) party(call).most = std::clamp(call.whole(0), Party::kOpen, Party::kMost);
+    return party(call).most;
+}
 Value now(Call& call) { return party(call).now(); }
+// Everybody has a place that stays his, so there may be empty ones between them. Who comes after this one, or -1: for (var i = 0; i >= 0; i = beyond_party_next(i))
+Value next(Call& call) { return party(call).next(std::max(call.whole(0), -1)); }
 // The moment of this one begins. Gives whose it was
 Value turn(Call& call) {
     const int before = party(call).now();
@@ -115,10 +134,8 @@ Value open(Call& call) {
     return {};
 }
 Value newcomer(Call& call) {
-    const Input& input = call.engine().input;
-    if (!input.plays_apart()) return seats(call).newcomer();
-    const int size = party(call).size();  // He is not there yet, or he is and the scripts look for somebody who moves him (NovaPartyPads_FindEmpty).
-    return input.is_played(size) || (size > 1 && input.is_played(size - 1)) ? Seats::kWire : Seats::kNone;
+    if (!call.engine().input.plays_apart()) return seats(call).newcomer();
+    return find_newcomer(call) >= 0 ? Seats::kWire : Seats::kNone;
 }
 // The controller of the hero of this moment, or the keys: takes it, gives its slot or -1, and whether it is there. Whoever plays by himself has none, and is there
 Value seat(Call& call) {
@@ -162,20 +179,116 @@ Value held(Call& call) {
     return static_cast<double>(what == 1 ? all.x : what == 2 ? all.y : what == 3 ? all.right_x : all.right_y) / Input::kMostPush;
 }
 // Whose picture this device draws then, or -1
-Value only(Call& call) { return party(call).on() ? std::min(call.engine().sight.only, party(call).size() - 1) : -1; }
-// The friend is somewhere else, and nobody here hears the sounds of this group that are his. -1: he is near
+Value only(Call& call) {
+    const int only = call.engine().sight.only;
+    return !party(call).on() || only < 0 ? -1 : party(call).has(only) ? only : 0;
+}
+// The hero of this moment is somewhere else, and nobody here hears the sounds of this group that are his. -1: he is near
 Value quiet(Call& call) {
-    call.engine().sight.quiet = call.whole(0);
+    look(call).quiet = call.whole(0);
+    return {};
+}
+// Whether anybody hears this voice here, from now on or after so many milliseconds
+Value hears(Call& call) {
+    call.engine().mixer.set_heard(call.whole(0), call.yes(1), call.real(2));
     return {};
 }
 
 // --- Their picture ---------------------------------------------------------------------------------------------------
 
-// So many parts, and in whose moment it is drawn if there is only one for all
-Value sight(Call& call) {
-    Sight& sight = call.engine().sight;
-    sight.parts = std::clamp(call.whole(0), 1, Seats::kMost);
-    sight.lead = std::clamp(call.count() > 1 ? call.whole(1) : 0, 0, std::max(party(call).size() - 1, 0));
+WindowParts& parts(Call& call) { return call.engine().sight.parts; }
+Value list_of(Call& call, std::initializer_list<int> numbers) {
+    Ref<Array> array = call.memory().make_array();
+    for (const int number : numbers) array->values.emplace_back(number);
+    return array;
+}
+Value place_of(Call& call, const Pane& pane) { return list_of(call, {pane.left, pane.top, pane.width(), pane.height()}); }
+Value places_of(Call& call, const std::vector<Pane>& panes) {
+    Ref<Array> array = call.memory().make_array();
+    for (const Pane& pane : panes) array->values.push_back(place_of(call, pane));
+    return array;
+}
+std::vector<int> whole_numbers(const Array& array) {
+    std::vector<int> all;
+    for (const Value& value : array.values) {  // bits that a script has put together are 64 long
+        double number = 0;
+        all.push_back(to_real(value, number) ? static_cast<int>(number) : 0);
+    }
+    return all;
+}
+
+// How a window of this size is divided among so many pictures (library/window_parts.h): each part as [left, top, width, height]. There can be one more than pictures
+Value cells(Call& call) { return places_of(call, WindowParts::cells({call.whole(0), call.whole(1)}, std::clamp(call.whole(2), 1, WindowParts::kMost))); }
+// The window has this size, and where the picture of the game lies in each of those parts, from the corner of that one: stages[pictures - 1][part]. Without arguments:
+// [width, height] as they were told, or [0, 0] if nobody has said anything yet
+Value window(Call& call) {
+    if (call.count() < 3) return list_of(call, {parts(call).window().width, parts(call).window().height});
+    std::vector<std::vector<Pane>> stages;
+    for (const Value& of : call.array(2)->values) {
+        std::vector<Pane>& mine = stages.emplace_back();
+        const Array* const places = of.array();
+        if (!places) continue;
+        for (const Value& place : places->values) {
+            const Array* const numbers = place.array();
+            const std::vector<int> at = numbers ? whole_numbers(*numbers) : std::vector<int>();
+            mine.push_back(at.size() < 4 ? Pane() : Pane{at[0], at[1], at[0] + at[2], at[1] + at[3]});
+        }
+    }
+    parts(call).fit({std::max(call.whole(0), 1), std::max(call.whole(1), 1)}, std::move(stages));
+    return {};
+}
+// Who is in one picture now: a bit for each of them, for each picture. It is drawn in the moment of the first of `leads` who is in it. `over` are the bits of those who have walked
+// into what another one of these pictures shows. True if somebody has to go somewhere for all that, and so much of this way is behind them then
+Value divide(Call& call) {
+    std::vector<uint32_t> groups;
+    for (const int bits : whole_numbers(*call.array(0))) groups.push_back(static_cast<uint32_t>(bits));
+    double over = 0;
+    if (call.count() > 2) to_real(call[2], over);
+    return groups.empty() ? false : parts(call).divide(groups, whole_numbers(*call.array(1)), static_cast<uint32_t>(over));
+}
+Value way(Call& call) {
+    parts(call).go(call.real(0));
+    return {};
+}
+// A part of the window: [in whose moment it is drawn, whose picture it is, who has been in one picture with them before this way, and who is after it], and then where it is
+// now and where the picture of the game is in it, both as left, top, width and height, and whether it stays where it is. Undefined if there are not so many of them
+Value part(Call& call) {
+    const WindowParts& all = parts(call);
+    const int number = call.whole(0);
+    if (number < 0 || static_cast<size_t>(number) >= all.all().size()) return {};
+    const WindowPart& one = all.all()[static_cast<size_t>(number)];
+    const Pane pane = all.now(one);
+    const Placing place = all.placing(one);
+    return list_of(call, {one.lead, static_cast<int>(one.heroes), static_cast<int>(one.before), static_cast<int>(one.then), pane.left, pane.top, pane.width(), pane.height(), place.left, place.top,
+                          place.shown.width, place.shown.height, one.from == one.to && one.stage_from == one.stage_to});
+}
+// The lines between them, as [left, top, right, bottom, whether it comes on this way, whether it goes], and what is left over for the map
+Value seams(Call& call) {
+    Ref<Array> array = call.memory().make_array();
+    for (const WindowSeam& seam : parts(call).seams()) array->values.push_back(list_of(call, {seam.line.left, seam.line.top, seam.line.right, seam.line.bottom, seam.begins, seam.ends}));
+    return array;
+}
+Value left_over(Call& call) { return places_of(call, parts(call).left_over()); }
+// Where each picture is when this way is over: [whose it is, left, top, width, height]
+Value goals(Call& call) {
+    Ref<Array> array = call.memory().make_array();
+    for (size_t group = 0; group < parts(call).groups().size(); group++) {
+        const Pane pane = parts(call).goal(group);
+        array->values.push_back(list_of(call, {static_cast<int>(parts(call).groups()[group]), pane.left, pane.top, pane.width(), pane.height()}));
+    }
+    return array;
+}
+// From here on scripts draw as if this part of the window was all of it: left, top, width and height. Without a word all of it is there again
+Value draw_in(Call& call) {
+    Engine& engine = call.engine();
+    std::optional<TouchControls::Part>& whole = engine.sight.whole;
+    if (!whole) whole = engine.window.game();
+    const TouchControls::Part part = call.count() < 4 ? *whole : TouchControls::Part{whole->x + call.whole(0), whole->y + call.whole(1), std::max(call.whole(2), 1), std::max(call.whole(3), 1)};
+    engine.window.show_game_in(part);
+    engine.drawing.graphics.set_window_place(part.x, engine.window.whole_height() - part.y - part.height);
+    engine.picture.set_window(part.width, part.height);
+    engine.drawing.graphics.set_view(0, 0, static_cast<float>(part.width), static_cast<float>(part.height), {0, 0, part.width, part.height});
+    if (call.count() < 4) whole.reset();
     return {};
 }
 // For the hero of this moment: the eye is so far beside his camera, and beside the end of that one's way through a door
@@ -184,18 +297,6 @@ Value eye(Call& call) {
     mine.x = call.real(0), mine.y = call.real(1);
     mine.end_x = call.real(2), mine.end_y = call.real(3);
     return {};
-}
-// The way of his picture from the one for all to his own: the window that he has then, where the picture begins in it and where it ends as left, top, width and
-// height, and how much of the way is behind it. At 0 and 1 it rests, and whoever draws it still wants to know what comes. Gives where it is now
-Value way(Call& call) {
-    Sight::Look& mine = look(call);
-    const Size window{call.whole(0), call.whole(1)};
-    const auto place = [&](int first) { return Placing{window, call.whole(first), call.whole(first + 1), {call.whole(first + 2), call.whole(first + 3)}}; };
-    mine.way = Slide{place(2), place(6), std::clamp(call.real(10), 0.0, 1.0)};
-    const Placing now = mine.way->now();
-    Ref<Array> array = call.memory().make_array();
-    for (const int number : {now.left, now.top, now.shown.width, now.shown.height}) array->values.emplace_back(number);
-    return array;
 }
 
 // A light in the room at x, y, on its lower floor or not, so high over that. It reaches so far, in this colour and so strong, and comes from a small light in the
@@ -220,10 +321,12 @@ const Function party_functions[] = {
     {"beyond_party_object", 1, kAnyNumber, own_object},
     {"beyond_party_tools", 1, kAnyNumber, own_tool},
     {"beyond_party_turns", 1, kAnyNumber, turns},
-    {"beyond_party_join", 0, 0, join},
+    {"beyond_party_join", 0, 1, join},
     {"beyond_party_leave", 1, 1, leave},
     {"beyond_party_size", 0, 0, size},
+    {"beyond_party_most", 0, 1, most},
     {"beyond_party_now", 0, 0, now},
+    {"beyond_party_next", 1, 1, next},
     {"beyond_party_turn", 1, 1, turn},
     {"beyond_party_hero", 2, 2, set_hero},
     {"beyond_party_give", 2, 2, give},
@@ -245,9 +348,17 @@ const Function party_functions[] = {
     {"beyond_party_held", 1, 1, held},
     {"beyond_party_only", 0, 0, only},
     {"beyond_party_quiet", 1, 1, quiet},
-    {"beyond_party_sight", 1, 2, sight},
+    {"beyond_party_hears", 3, 3, hears},
+    {"beyond_party_cells", 3, 3, cells},
+    {"beyond_party_window", 0, 3, window},
+    {"beyond_party_divide", 2, 3, divide},
+    {"beyond_party_way", 1, 1, way},
+    {"beyond_party_part", 1, 1, part},
+    {"beyond_party_seams", 0, 0, seams},
+    {"beyond_party_left_over", 0, 0, left_over},
+    {"beyond_party_goals", 0, 0, goals},
+    {"beyond_party_draw_in", 0, 4, draw_in},
     {"beyond_party_eye", 4, 4, eye},
-    {"beyond_party_way", 11, 11, way},
     {"beyond_party_shine", 9, 9, shine},
 };
 

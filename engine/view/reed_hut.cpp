@@ -35,12 +35,16 @@ public:
     HutMaker(Modeller& to, const Hut& hut, bool front)
         : to_(to), hut_(hut), front_(front), wide_(hut.columns * kTile), in_(hut.in * kTile), back_(front ? hut.rows * kTile + kOver : 1), end_((hut.rows + (front ? hut.out - 1 : 0)) * kTile + kOver),
           foot_((hut.rows + 1 + (front ? hut.out - 1 : 0)) * kTile) {}
-    void make() {
+    void make(bool snows) {
         for (const bool east : {false, true}) add_pillar(front_ ? in_ + (east ? wide_ - 2 * in_ - 2 * kTile : 0) : east ? wide_ - 2 * kTile : 0, east);
         add_boards();
         if (AllAround::is_on()) add_edges();
-        add_mat();
-        add_binding();
+        if (snows) {
+            if (front_) add_snowy_mat();
+        } else {
+            add_mat(false);
+            add_binding(false);
+        }
     }
     void add_inside();
 
@@ -60,8 +64,9 @@ private:
     void add_edges();
     void add_pillar(double x, bool east);
     void add_boards();
-    void add_mat();
-    void add_binding();
+    void add_mat(bool snows);
+    void add_binding(bool snows);
+    void add_snowy_mat();
 
     Modeller& to_;
     const Hut& hut_;
@@ -154,7 +159,7 @@ void HutMaker::add_boards() {
 }
 
 // Bundles of reed that go over and below each other by turns
-void HutMaker::add_mat() {
+void HutMaker::add_mat(bool snows) {
     constexpr double kCell = 4.4;
     const bool fine = to_.is_fine();
     const double from = left() + 2.6, till = right() - 2.6, first = front_ ? back_ - 3.4 : back_ + 2.6, last = end_ - (front_ ? 2.6 : 3.4);
@@ -163,6 +168,7 @@ void HutMaker::add_mat() {
         const double x = from + (till - from) * across, y = first + (last - first) * below;
         return Vector{x, y, top(x, y)};
     });
+    if (snows) return;
     for (int i = 0; i < columns * rows; i++) {
         const int column = i % columns, row = i / columns;
         const bool along = (column + row) % 2;
@@ -177,8 +183,20 @@ void HutMaker::add_mat() {
     }
 }
 
+// A single blanket over both parts, with the binding still in sight around it. The snow hides the weave and the seam.
+void HutMaker::add_snowy_mat() {
+    std::vector<Corner> mat;
+    Modeller roof(to_.space(), to_.is_fine(), mat);
+    for (const bool front : {false, true}) HutMaker(roof, hut_, front).add_mat(true);
+    SnowCap cap = snow_on_roof(to_.is_fine());
+    cap.joins = 1.5;  // the smooth mat needs fewer faces than the rows of slates
+    cover_with_snow(mat, cap);
+    to_.corners().insert(to_.corners().end(), mat.begin(), mat.end());
+    for (const bool front : {false, true}) HutMaker(to_, hut_, front).add_binding(true);
+}
+
 // A light band of finer reed goes around it, which a seam holds. It bends over the edge.
-void HutMaker::add_binding() {
+void HutMaker::add_binding(bool snows) {
     constexpr double kBand = 3.2;
     const Paint band = painted(Box::kPaleReed, Matter::kSand, 0.94, 0.9), seam = painted(Box::kOlive, Matter::kSand, 0.95, 1);
     const double from = left(), till = right(), first = front_ ? back_ - 3.4 : back_, inner = in_ + 2;
@@ -211,6 +229,7 @@ void HutMaker::add_binding() {
             if (AllAround::is_on() && below == 1 && far.y == end_) return Vector{x, end_ - 0.8, Hut::kHigh + 0.8};
             return Vector{x, y, top(x, y) + 0.9 - 2.6 * below * below * below};
         });
+        if (snows) continue;  // the seam is under the snow
         std::vector<Modeller::Knot> knots;
         for (int i = 0; i <= pieces; i++) {
             const Dot at = on(inside, static_cast<double>(i) / pieces);
@@ -247,7 +266,6 @@ std::vector<Hut> find_huts(const Props& props) {
     return huts;
 }
 
-void add_hut(Modeller& to, const Hut& hut, bool front) { HutMaker(to, hut, front).make(); }
 void add_inside(Modeller& to, const Hut& hut) { HutMaker(to, hut, true).add_inside(); }
 
 void build_huts(PropBuilder& builder, Props& props, bool fine) {
@@ -277,7 +295,7 @@ void build_huts(PropBuilder& builder, Props& props, bool fine) {
             const int foot = foot_of(front);
             std::vector<Corner> corners;
             Modeller to(space, fine, corners);
-            add_hut(to, hut, front);
+            HutMaker(to, hut, front).make(props.snows);
             builder.add_body({group, foot, PropBuilder::kRoofTurn, props.y + foot * kTile, hut.x}, corners);
             for (const bool east : {false, true}) {
                 const double in = (front ? hut.in + 1.0 : 1.0) * kTile;

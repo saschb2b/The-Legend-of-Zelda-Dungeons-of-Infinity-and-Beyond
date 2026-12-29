@@ -1,5 +1,7 @@
 // The options, the same pages in the main menu and in the pause menu.
 
+global.NovaShaking = 10;
+global.NovaFlashes = 10;
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
@@ -20,6 +22,8 @@ function NovaOptions_Load() {
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
+    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
+    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
@@ -38,6 +42,27 @@ function NovaOptions_ReadDevice() {
     NovaTouch_Load();
     global.NovaAppList = ini_read_real("Preferences", "AppList", 1) == 1;
     global.NovaLantern = ini_read_real("Preferences", "Lantern", 1) == 1;
+}
+
+// The flat picture shows the blast itself. In HD the effect has its own sparks and light.
+function NovaFlash_DrawExplosion() {
+    if (global.NovaFlashes == 10 || NovaHD_On()) draw_self();
+    else {
+        var tint = merge_color(#A88E7A, c_white, global.NovaFlashes / 10);
+        draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, image_angle, tint, image_alpha);
+    }
+}
+
+// A blast casts light in the flat view, too. Only the copy sent to the shader changes.
+function NovaFlash_Lights(index, colours) {
+    if (global.NovaFlashes == 10 || !instance_exists(oExplosionLight)) return colours;
+    var shown = undefined;
+    with (oExplosionLight) {
+        if (RoomIndex != index || LightIndex < 0) continue;
+        if (shown == undefined) shown = array_concat([], colours);
+        for (var i = 0; i < 3; i++) shown[LightIndex * 3 + i] *= global.NovaFlashes / 10;
+    }
+    return shown ?? colours;
 }
 
 // ---- The full screen, on computers
@@ -97,7 +122,7 @@ function NovaOption_Forget(section, key) {
 // page: "list", "device" (changing buttons), "statistics" (NovaStatistics.gml) or "confirm" (a question over one of the first two)
 function NovaOptions_State(context) {
     NovaLanguage_Find();
-    var tabs = ["game", "display", "audio", "controls", "assist"];
+    var tabs = ["game", "display", "audio", "controls", "accessibility"];
     if (context == "title") array_push(tabs, "about");
     return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
@@ -129,7 +154,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
-        case "assist": return ["assist_hearts", "assist_rupees"];
+        case "accessibility": return ["shaking", "flashes", "assist_hearts", "assist_rupees"];
         case "about": return ["updates", "credits"];
     }
     return [];
@@ -185,6 +210,8 @@ function NovaOption_Info(row) {
         case "button_pictures": return {label: Say("options.button_pictures"), kind: "choice", names: SayAll("options.button_pictures"), fallback: 0, help: Say("options.button_pictures.help")};
         case "look_speed": return {label: Say("options.look_speed"), kind: "volume", fallback: 5, help: Say("options.look_speed.help")};
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
+        case "shaking": return {label: Say("options.shaking"), kind: "volume", fallback: 10, help: Say("options.shaking.help")};
+        case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
         case "assist_hearts": return {label: Say("options.assist_hearts"), kind: "toggle", fallback: 0, help: Say("options.assist_hearts.help")};
         case "assist_rupees": return {label: Say("options.assist_rupees"), kind: "toggle", fallback: 0, help: Say("options.assist_rupees.help")};
         case "updates": return {label: Say("options.updates"), kind: "link", fallback: 0, help: Say("options.updates.help")};
@@ -225,6 +252,8 @@ function NovaOption_Get(row) {
         case "button_pictures": return global.NovaButtonPictures;
         case "look_speed": return global.NovaLookSpeed;
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
+        case "shaking": return global.NovaShaking;
+        case "flashes": return global.NovaFlashes;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
         case "assist_rupees": return NovaAssist_On(NovaAssist.Rupees) ? 1 : 0;
     }
@@ -327,6 +356,14 @@ function NovaOption_Set(row, value) {
         case "look_invert":
             global.NovaLookInvert = value == 1;
             NovaOption_Write("Controls", "LookInvert", value);
+            break;
+        case "shaking":
+            global.NovaShaking = value;
+            NovaOption_Write("Accessibility", "Shaking", value);
+            break;
+        case "flashes":
+            global.NovaFlashes = value;
+            NovaOption_Write("Accessibility", "Flashes", value);
             break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
         case "assist_rupees": NovaAssist_Set(NovaAssist.Rupees, value == 1); break;
@@ -638,12 +675,40 @@ function NovaOptions_DrawList(state) {
     if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
 }
 
+// Group headings take space in the list, but never a tap or a turn of the cursor.
+function NovaOptions_Group(row) {
+    switch (row) {
+        case "shaking": return Say("options.motion");
+        case "flashes": return Say("options.light");
+        case "assist_hearts": return Say("options.play");
+    }
+    return "";
+}
+
 function NovaOptions_DrawRows(state, layout) {
     var ui = global.NovaUI, before = ui.alpha, list = state.list;
-    var rows = NovaOptions_Rows(state), count = array_length(rows), height = NovaList_RowHeight(count, layout.list_h - 8);
-    NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, layout.list_h - 8, count * height, state.focus * height, height);
+    var rows = NovaOptions_Rows(state), count = array_length(rows), room = layout.list_h - 8;
+    var heading = 14, groups = 0, above = 0;
     for (var i = 0; i < count; i++) {
-        var py = list.y + i * height - list.shown, seen = NovaList_Seen(list, py, height);
+        if (NovaOptions_Group(rows[i]) != "") groups++;
+        if (i == state.focus) above = groups * heading;
+    }
+    var height = NovaList_RowHeight(count, room - groups * heading), focus = state.focus * height + above;
+    NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, room, count * height + groups * heading, focus, height);
+    var top = list.y - list.shown;
+    for (var i = 0; i < count; i++) {
+        var py = top + i * height, group = NovaOptions_Group(rows[i]);
+        if (group != "") {
+            ui.alpha = before * NovaList_Seen(list, py, heading);
+            if (ui.alpha > 0) {
+                var after = NovaUI_Text(layout.row_x + 2, py + 1, group, 0.82, NovaGold);
+                NovaUI_Line(after + 6, py + heading / 2, layout.value_right - after - 6, 0.38, NovaGold);
+            }
+            ui.alpha = before;
+            top += heading;
+            py += heading;
+        }
+        var seen = NovaList_Seen(list, py, height);
         if (seen <= 0) continue;
         var info = NovaOption_Info(rows[i]);
         ui.alpha = before * seen;
@@ -656,7 +721,7 @@ function NovaOptions_DrawRows(state, layout) {
         else if (info.kind == "volume") NovaTap_Bar(state, list, i, rows[i], py, height);
     }
     NovaList_DrawMore(list, layout.list_x + layout.list_w / 2, 1);
-    NovaList_Cursor(list, layout.row_x, state.focus * height + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
+    NovaList_Cursor(list, layout.row_x, focus + 1, layout.row_w, height - 2, state.page == "list" ? 1 : 0.4);
 }
 
 // The row that stays while the page is out of the way, on a small panel in the middle of the picture: no button lies on it there, however large they are, and one
@@ -692,7 +757,7 @@ function NovaOptions_DrawQuestion(state) {
         case "game": question = Say("options.restore.game"); break;
         case "display": question = Say("options.restore.display"); break;
         case "audio": question = Say("options.restore.audio"); break;
-        case "assist": question = Say("options.restore.assist"); break;
+        case "accessibility": question = Say("options.restore.accessibility"); break;
     }
     NovaMenu_Dialog(question, detail, state.confirm_focus);
 }

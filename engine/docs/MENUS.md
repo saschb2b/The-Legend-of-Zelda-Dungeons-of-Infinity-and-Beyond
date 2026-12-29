@@ -63,6 +63,13 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 `surface_set_target` keeps the matrix of the page. Whoever draws into a surface in the middle of a page sets the identity matrix first.
 
+## Accessibility
+
+On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
+
+- *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
+- Even at 0 the camera rolls both random numbers. Only the displacement of the picture changes. The storm also keeps its time and the game keeps its own light values. A quiet storm has one glow instead of the stroke and the dark after it. The explosions still show where they hit.
+
 ## Saved at the stairs
 
 On every floor that begins, and in the room of a tent, the game writes down what a tent would write, while the stairs are dark: a file for each player beside `Users`, `stairs-0` to `stairs-4`. If the next start finds it, *Continue* goes on from the beginning of that floor, and the card says so. **What ends the game without asking takes nothing away. Whoever is asked and says yes gives up the floor.**

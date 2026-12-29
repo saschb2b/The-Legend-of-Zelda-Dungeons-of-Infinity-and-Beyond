@@ -10,7 +10,6 @@
 #include "system/real_files.h"
 #include "view/cells.h"
 #include "view/chest.h"
-#include "view/pot_paint.h"
 #include "view/read.h"
 #include "view/sculptures.h"
 #include "view/model_files.h"
@@ -38,20 +37,6 @@ void copy(const Pixels& from, int left, int top, int width, int height, Pixels& 
             if (pixel[3]) memcpy(&to.rgba[at(to, to_x, to_y)], pixel, 4);
         }
     }
-}
-
-// All pots of a floor, as they lie together on their texture (PotPictures)
-Pixels paint_pots(int floor) {
-    const PotPaint paint(floor, true);
-    const int wide = paint.wide() * PotPaint::kColumns, tall = paint.tall() * PotPaint::kRows;
-    std::vector<uint32_t> colours(static_cast<size_t>(wide * tall)), skin(colours.size());
-    for (int number = 0; number < PotKind::kKinds; number++) {
-        const size_t at = static_cast<size_t>(number / PotPaint::kColumns * paint.tall() * wide + number % PotPaint::kColumns * paint.wide());
-        paint.paint(number, &colours[at], &skin[at], wide);
-    }
-    Pixels page = empty(wide, tall);
-    std::memcpy(page.rgba.data(), colours.data(), page.rgba.size());
-    return page;
 }
 
 // Makes it as large as the game stretches it: its borders stay as they are (Game::NineSlice).
@@ -105,7 +90,6 @@ bool Sources::open(const std::string& game_file, const std::string& pack_file, s
 
 Pixels Sources::paints(const GameDrawing& drawing) {
     if (drawing.kind == GameDrawing::kPainted) return painted_;
-    if (drawing.kind == GameDrawing::kPots) return paint_pots(drawing.frame);
     Pixels shown = picture(drawing);
     if (drawing.stones < 0) return shown;
     Pixels stones = paint_wall_stones(drawing.stones, 0);
@@ -156,10 +140,9 @@ Pixels Sources::picture(const GameDrawing& drawing) {
             }
             return picture;
         }
-        case GameDrawing::kPots:
         case GameDrawing::kObject: {
             const int object = find_object(game_, drawing.name);
-            return object < 0 ? Pixels() : sprite(game_.objects[static_cast<size_t>(object)].sprite, drawing.kind == GameDrawing::kPots ? 0 : drawing.frame);
+            return object < 0 ? Pixels() : sprite(game_.objects[static_cast<size_t>(object)].sprite, drawing.frame);
         }
         case GameDrawing::kSprite:
         case GameDrawing::kPainted: {

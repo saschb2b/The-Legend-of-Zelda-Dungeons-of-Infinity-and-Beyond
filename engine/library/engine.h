@@ -31,6 +31,7 @@
 #include "system/input.h"
 #include "system/quiet_files.h"
 #include "system/window.h"
+#include "view/flat_hero.h"
 #include "view/hd_view.h"
 #include "view/vista.h"
 #include "world/overlay.h"
@@ -52,6 +53,7 @@ struct Engine {
           drawing(the_drawing),
           picture(world, scripts, drawing),
           hd_view(world, drawing, picture),
+          flat_hero(drawing.graphics, world, memory.names),
           vista(world, drawing, hd_view.shaders(), hd_view.choice),
           passage(world, scripts, drawing),
           overlay(world, scripts, drawing),
@@ -80,6 +82,7 @@ struct Engine {
     std::unordered_set<int> surfaces;  // made by scripts in this game, on this device
     Picture picture;         // how a whole frame is drawn
     HdView hd_view;          // the other way to show a room, which the player can choose
+    FlatHero flat_hero;      // one of ours without it
     Vista vista;             // the place of the title and the main menu
     Passage passage;         // a film of our own between two rooms
     Overlay overlay;         // what lies over everything

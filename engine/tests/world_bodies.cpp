@@ -1,11 +1,13 @@
 // The boxes of instances: do questions find everybody whom looking at each single instance finds, whatever has happened to them?
 // And who comes first in the few cases that a page of paper can hold (docs/WORLD.md, "Which one is hit first")? Is everybody hit in
-// the same order in a room that is filled once more after a new start? It needs neither the game nor the recordings.
+// the same order in a room that is filled once more after a new start, and after a picture was drawn that asks about them? It needs neither the game nor the
+// recordings.
 //
 //     test_world_bodies [SEED]
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -308,6 +310,84 @@ void test_put_back(const Game& game, uint32_t seed) {
     }
 }
 
+// --- While a picture is drawn ----------------------------------------------------------------------------------------
+
+// The same happens on two devices, and one of them draws it in between. A third one does so without saying that it only looks.
+void test_looks(const Game& game, uint32_t seed) {
+    Random dice(seed * 131);
+    Place draws(game), plays(game), careless(game);
+    const auto anywhere = [&] { return static_cast<float>(dice.below(300)); };
+    const auto area = [&] {
+        const float x = anywhere(), y = anywhere();
+        return Box{x, y, x + anywhere() / 3, y + anywhere() / 3};
+    };
+    const auto anybody = [&] { return static_cast<size_t>(dice.below(static_cast<int64_t>(plays.everybody.size()))); };
+    const auto deed = [&]() -> std::function<void(Place&)> {
+        const auto object = static_cast<int>(dice.below(6));
+        const float x = anywhere(), y = anywhere(), depth = static_cast<float>(dice.below(3)), by = static_cast<float>(dice.below(3) - 1);
+        if (plays.everybody.size() < 30 || dice.below(30) == 0) return [=](Place& place) { place.make(object, x, y, depth); };
+        const size_t who = anybody();
+        const int64_t what = dice.below(24);
+        return [=](Place& place) {
+            Instance& instance = *place.everybody[who];
+            if (instance.destroyed) return;
+            if (what == 0) place.destroy(instance);
+            else if (what == 1) place.lists.put_to_sleep(instance);
+            else if (what < 4) place.lists.wake(instance);
+            else if (what == 4) place.change_object(instance, object);
+            else if (what == 5) instance.image_xscale = by, place.note(instance, kReshaped);
+            else if (what < 8) place.move(instance, x, y);
+            else place.move(instance, instance.x + by, instance.y);  // often there and back
+        };
+    };
+    size_t asked = 0, others = 0;
+    for (int round = 0; round < 12000; round++) {
+        if (round % 3000 == 0) draws.clear(), plays.clear(), careless.clear();
+        for (int64_t n = dice.below(5); n >= 0; n--) {
+            const auto what = deed();
+            for (Place* const place : {&draws, &plays, &careless}) what(*place);
+        }
+        draws.bodies.look(true);
+        for (int64_t n = dice.below(6); n > 0; n--) {
+            const size_t who = anybody();
+            const int target = dice.below(4) == 0 ? kAll : static_cast<int>(dice.below(6));
+            const Box where = area();
+            const int64_t what = dice.below(5);
+            for (Place* const place : {&draws, &careless}) {
+                Instance& instance = *place->everybody[who];
+                if (what == 0) place->bodies.settle(instance);
+                else if (what == 1 && !instance.destroyed) place->bodies.wait(instance);
+                else if (what == 2) {
+                    std::vector<int> numbers = place->ask(target, where), right;
+                    for (const Ref<Instance>& one : place->everybody) {
+                        const bool is_asked = target == kAll || place->lists.is_a(one->object, target);
+                        if (one->active && !one->destroyed && is_asked && overlap(where, right_box(*place, *one)) && place->sprites.find(shape_giver(*one))) right.push_back(one->id - kFirstInstance);
+                    }
+                    std::sort(numbers.begin(), numbers.end());
+                    check(numbers == right, "a picture is told " + std::to_string(numbers.size()) + " hits instead of " + std::to_string(right.size()));
+                }
+                const Box box = right_box(*place, instance), known = place->bodies.box(instance);
+                check(box.left == known.left && box.top == known.top && box.right == known.right && box.bottom == known.bottom, "a box in a picture");
+            }
+            if (dice.below(8) == 0) {  // a picture can also change something itself
+                const auto change = deed();
+                for (Place* const place : {&draws, &plays, &careless}) change(*place);
+            }
+        }
+        draws.bodies.look(false);
+        check(draws.bodies.told() == plays.bodies.told(), "round " + std::to_string(round) + ": a picture has left something");
+        if (dice.below(3)) continue;
+        const int target = dice.below(4) == 0 ? kAll : static_cast<int>(dice.below(6));
+        const Box where = area();
+        const std::vector<int> right = plays.ask(target, where);
+        check(draws.ask(target, where) == right, "round " + std::to_string(round) + ": another order after a picture");
+        others += careless.ask(target, where) != right;
+        asked++;
+    }
+    check(others > 0, "without look() nothing is in another order, so this proves nothing");
+    printf("%zu answers in the same order after pictures, %zu of them would be in another one\n", asked, others);
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -316,6 +396,7 @@ int main(int count, char** arguments) {
     test_finding(game, seed);
     test_order(game);
     test_put_back(game, seed);
+    test_looks(game, seed);
     printf("%s\n", mistakes ? "There are mistakes" : "everything is right");
     return mistakes > 0;
 }

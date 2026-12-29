@@ -69,6 +69,7 @@ uniform sampler2D old, under, wakes;  // the drawing without him, and when the l
 uniform mat3 lies;
 uniform vec4 stands, stood;    // his place in the drawing, and that in the picture
 uniform float front, time;     // how far it has come
+uniform float lift;            // so much brighter is a drawing that would hardly be seen on a dark page
 uniform vec3 warm;
 uniform vec2 shape, size;      // of the picture, and of the drawing in pixels
 in vec2 at;
@@ -94,12 +95,13 @@ void main() {
   // Each pixel of the drawing stays sharp and has a smooth edge.
   vec2 seam = floor(dots + 0.5), inside = clamp(dots / one + 0.5, 0.0, 1.0) * clamp((size - dots) / one + 0.5, 0.0, 1.0);
   vec3 drawn = texture(under, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / size).rgb;
+  drawn *= mix(1.0, lift, smoothstep(0.0, 0.06, max(drawn.r, drawn.g)));  // but not the empty ground beside a room
   drawn = mix(DARK, drawn, place.z > 0.0 ? inside.x * inside.y : 0.0);
   vec2 of = (at - stood.xy) / max(stood.zw, 1e-4);
   if (stood.z > 0.0 && all(lessThan(abs(of - 0.5), vec2(0.5)))) {
     ivec2 one = ivec2(beside + stands.xy + of * stands.zw);
     vec3 his = texelFetch(old, one, 0).rgb;
-    if (distance(his, texelFetch(under, one, 0).rgb) > 0.02) drawn = his;
+    if (distance(his, texelFetch(under, one, 0).rgb) > 0.02) drawn = his * lift;
   }
   float dark = smoothstep(front - 0.09, front + 0.09, when), warmed = 1.0 - smoothstep(front + 0.02, front + 0.4, when);
   float edge = exp(-pow((when - front) / 0.07, 2.0)) * smoothstep(-0.12, 0.05, front) * (1.0 - smoothstep(0.8, 1.08, front));
@@ -126,7 +128,7 @@ void main() {
     const corner = gl.getAttribLocation(program, 'corner');
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    const at = Object.fromEntries(['wakes', 'under', 'lies', 'stands', 'stood', 'front', 'time', 'warm', 'shape', 'size'].map(name => [name, gl.getUniformLocation(program, name)]));
+    const at = Object.fromEntries(['wakes', 'under', 'lies', 'stands', 'stood', 'front', 'time', 'lift', 'warm', 'shape', 'size'].map(name => [name, gl.getUniformLocation(program, name)]));
     gl.uniform1i(at.wakes, 1);
     gl.uniform1i(at.under, 2);
     const texture = (...picture) => {
@@ -142,7 +144,7 @@ void main() {
       drawing: image => texture(gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image),
       times: ({wide, high, when}) => texture(gl.R16F, wide, high, 0, gl.RED, gl.FLOAT, when),
       drop: textures => textures.forEach(one => gl.deleteTexture(one)),
-      draw(pen, textures, {size, lies, stands, stood, front, time, warm}) {
+      draw(pen, textures, {size, lies, stands, stood, front, time, lift, warm}) {
         const {width, height} = pen.canvas, most = Math.max(width, height);
         if (canvas.width < width) canvas.width = width;
         if (canvas.height < height) canvas.height = height;
@@ -156,6 +158,7 @@ void main() {
         gl.uniform4fv(at.stood, stood);
         gl.uniform1f(at.front, front);
         gl.uniform1f(at.time, time);
+        gl.uniform1f(at.lift, lift);
         gl.uniform3fv(at.warm, warm);
         gl.uniform2f(at.shape, width / most, height / most);
         gl.uniform2fv(at.size, size);
@@ -259,7 +262,7 @@ void main() {
       const lies = kind === 'behind' ? behind(lean, shape, values) : tilted(lean, shape, [Number(kind), ...values]);
       const stands = link.dataset.stands?.split(' ').map(Number) ?? [0, 0, 0, 0];
       light.draw(this.pen, this.textures, {
-        time: clock, warm: [0, 2, 4].map(at => parseInt(link.dataset.light.slice(at, at + 2), 16) / 255), front: between(-0.42, 1.12, between(part, soft(part), 0.6)) + flickers,
+        time: clock, lift: Number(link.dataset.lifts ?? 1), warm: [0, 2, 4].map(at => parseInt(link.dataset.light.slice(at, at + 2), 16) / 255), front: between(-0.42, 1.12, between(part, soft(part), 0.6)) + flickers,
         size: [old.width, old.height], lies, stands, stood: stands[2] ? standing(lies, shape, stands, soft(lean), values[4] * soft(lean) * DEGREE) : stands,
       });
     }
@@ -431,10 +434,27 @@ void main() {
     link.setAttribute('aria-haspopup', 'dialog');
     scene.box.style.transformOrigin = scene.lamps[0].map(value => value * 100 + '%').join(' ');
     if (quiet) scene.finish();
-    else watch(link, near => {
-      if (!near || scene.awake) return;
-      if (canLight()) scene.load().catch(() => scene.finish()); else scene.finish();
-    }, '100% 0px');
+    new ResizeObserver(() => { if (!scene.awake || scene.held) scene.rest(); }).observe(scene.box);
+    holds(link, () => scene, true);
+  }
+
+  // The film at the top comes first. None of them is asked for before it runs, and none wakes before somebody scrolls.
+  const film = $('.film video'), first = (what, on) => new Promise(done => on.addEventListener(what, done, {once: true, passive: true}));
+  const runs = calm || film.currentTime > 0 ? Promise.resolve() : Promise.race([first('playing', film), new Promise(done => setTimeout(done, 5000))]);
+  const scrolls = scrollY > 0 ? Promise.resolve() : first('scroll', window);
+  const fetches = ahead => scenes.forEach(scene => watch(scene.link, near => {
+    if (!near) return;
+    scene.link.classList.add('near');
+    if (scene.awake) return;
+    if (canLight()) scene.load().catch(() => scene.finish()); else scene.finish();
+  }, ahead));
+  runs.then(() => fetches('40% 0px'));
+  scrolls.then(() => {
+    fetches('150% 0px');
+    scenes.forEach(wakes);
+  });
+  function wakes(scene) {
+    const {link} = scene;
     watch(link, (seen, {intersectionRect, boundingClientRect}) => {
       scene.seen = seen;
       link.classList.toggle('seen', seen);
@@ -445,8 +465,6 @@ void main() {
       }
       direct();
     }, '0px', [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
-    new ResizeObserver(() => { if (!scene.awake || scene.held) scene.rest(); }).observe(scene.box);
-    holds(link, () => scene, true);
   }
   narrow.addEventListener('change', () => {
     for (const scene of scenes) {
