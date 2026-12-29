@@ -126,6 +126,18 @@ void check_choices(const std::string& text, bool window, bool hdr, float white, 
           "chosen with " + text + " are: " + (options.window ? "a window" : "the whole display") + (options.hdr.wanted ? ", HDR, " : ", no HDR, ") + std::to_string(options.hdr.white));
 }
 
+#ifdef __APPLE__
+void check_driver(const std::string& display, bool tries, bool slow, bool flat) {
+    write("savedata/options.ini", "[Display]\r\n" + display);
+    Options options;
+    options.data = kFolder;
+    options.saves = kFolder + "/savedata";
+    Home home;
+    home.open(options);
+    check(options.driver.needs_picture() == tries && options.driver.slow() == slow && options.driver.flat() == flat, "the first drawing with " + display);
+}
+#endif
+
 // Whoever has HDR and gets a program that ends in its first pictures starts the next one without, and all others until HDR is chosen again.
 void check_hdr(const std::string& said, bool stays) {
     const std::string wanted = "[Display]\r\nHDR=\"1.000000\"\r\nHDRLight=\"0.000000\"\r\nFullScreen=\"0\"\r\n";
@@ -205,6 +217,13 @@ int main() {
     check_left_lock();
     check_privacy();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
+#ifdef __APPLE__
+    check_driver("", true, false, false);
+    check_driver("HD2D=\"1\"\r\n", true, false, false);
+    check_driver("HD2D=\"0\"\r\nHD2DSlow=\"1.000000\"\r\n", false, true, true);
+    check_driver("HD2D=\"1.000000\"\r\nHD2DSlow=\"2.000000\"\r\n", false, true, false);
+    check_driver("HD2DMeasured=\"1 2 0 0 0 2\"\r\n", false, false, false);
+#endif
     check_choices("", false, HdrChoice::kAtFirst, 0);
     check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, HdrChoice::kAtFirst, 0);
     check_choices("[Display]\r\nFullScreen=\"1.000000\"\r\nHDR=\"0.000000\"\r\nHDRWhite=\"150.000000\"\r\nHDRLight=\"600.000000\"\r\n", false, false, 150, 600);

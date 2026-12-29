@@ -1,0 +1,1 @@
+- **On a Mac with a graphics driver that needs many minutes for the HD-2D view, the game now starts in the flat view.** This concerns Macs with an AMD chip and was tried on Macs without a graphics chip.

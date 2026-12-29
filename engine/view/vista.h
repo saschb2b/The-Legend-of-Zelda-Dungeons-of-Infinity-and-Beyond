@@ -71,6 +71,9 @@ public:
     // something else.
     bool open(const Size& window, const Size& rooms, int own);
     static constexpr double kLongest = 8;  // seconds. Nobody waits longer than that only for something better
+#ifdef __APPLE__
+    bool open_sky(const Size& window);
+#endif
     void close();
     bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
     // How much of all that is there by now, from 0 to 1, for whoever shows it. It never goes back, and it only stands still where one thing takes long.
@@ -146,6 +149,11 @@ private:
     Grove grove_;
     Scene scene_;
     Lens lens_;
+#ifdef __APPLE__
+    void draw_sky(const View& view);
+    Night night_;
+    bool only_sky_ = false;
+#endif
     bool is_open_ = false, is_ready_ = false, has_board_ = false;
     bool waits_ = false;
     struct {

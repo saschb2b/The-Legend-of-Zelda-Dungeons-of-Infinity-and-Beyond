@@ -24,10 +24,9 @@ from itertools import count
 from pathlib import Path
 
 PACKAGE = 'io.github.saschb2b.beyond'
-# Apple's software renderer needs seconds for a picture, so they are few, and in the smallest quality: a single shader of the full one takes it 15 minutes
+# Keep the number of pictures small on the simulator's software renderer.
 FAST = ['--fast', '--impatient', '--every']
-LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n[Statistics]\r\nSend="1"\r\n'
-SLOW = 2700  # seconds for each part of it, on the smallest Mac on a bad day: 7 minutes on one day were more than 15 on another
+SLOW = 600
 UPRIGHT, ACROSS = 'Portrait', 'LandscapeRight'
 # What a new device does beside the app: news, health, photos, widgets, Siri and updates. On a small Mac that takes all processors for half an hour
 IDLE = '''MapKit.SnapshotService Maps.mapssyncd PosterBoard ScreenTimeAgent StatusKitAgent amsengagementd apsd assetsd assetsubscriptiond assistantd
@@ -138,7 +137,7 @@ class Phone:
         simctl('install', self.number, app)
         self.folder = Path(simctl('get_app_container', self.number, PACKAGE, 'data').strip()) / 'Documents'
         (self.folder / 'savedata').mkdir(parents=True, exist_ok=True)
-        (self.folder / 'savedata/options.ini').write_text(LOW)
+        (self.folder / 'savedata/options.ini').write_text('')
 
     def open(self, *words, way=UPRIGHT, server=None):
         """Starts the app, or brings it back. Returns the number of its process. The Simulator offers a controller of its own, which would take the buttons
@@ -239,8 +238,16 @@ def play(phone, original):
             raise SystemExit(f'{phone.name}: the original has not gone on where it stopped.')
     phone.wait('the game', lambda: 'The start: ' in phone.log(), 300, 'game')
     if is_iphone:
-        phone.wait('a title that moves', lambda: phone.kept > 3, SLOW, 'moves')  # a slow Mac translates the shaders for minutes behind its first picture
+        phone.wait('a title that moves', lambda: phone.kept > 3, SLOW, 'moves')
     simctl('terminate', phone.number, PACKAGE)
+    settings = phone.folder / 'savedata/options.ini'
+    print(*(line for line in phone.log().splitlines() if 'First drawings:' in line or 'The start:' in line), sep='\n', flush=True)
+    choices = settings.read_text()
+    if 'HD2D="0"' not in choices or 'HD2DSlow=' not in choices:
+        raise SystemExit('The simulator did not choose the flat view.\n' + phone.log())
+    # Only the following walks talk to the test server.
+    with settings.open('a') as file:
+        file.write('\r\n[Statistics]\r\nSend="1"\r\n')
     pixels = '4' if is_iphone else '1'  # one of the two is fine enough for the page of a release
     for way, name, words in ((UPRIGHT, 'upright', walk(880, 1200, 100, 1200)), (ACROSS, 'across', walk(0, 400, 50))):
         shots, server = phone.out / name, Server()

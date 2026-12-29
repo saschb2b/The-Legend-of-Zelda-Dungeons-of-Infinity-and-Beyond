@@ -7,6 +7,7 @@
 #include "system_checks.h"
 #include "view/camera.h"
 #include "view/chip_test.h"
+#include "view/driver_trial.h"
 #include "view/fitting.h"
 #include "view/quality_choice.h"
 #include "view/steady_time.h"
@@ -138,6 +139,36 @@ void test_computers() {
     check(now.first == kLow && now.last == without.last && now.scale == without.scale, office.name + " has what it had before: " + std::to_string(static_cast<int>(now.last)));
 }
 
+void test_driver() {
+    const std::string on = "1", off = "0", measured = "1 2 0 0 0 2", mark = "1";
+    const auto start = [](const std::string* view, const std::string* quality, const std::string* slow, double third) {
+        DriverTrial trial;
+        trial.read(view, quality, slow);
+        for (double seconds : {0.125, 0.125, third, 0.25, 60.0}) {
+            if (trial.needs_picture()) trial.took(seconds);
+        }
+        return trial;
+    };
+    for (double third : {0.01, 1.999}) {
+        const auto quick = start(nullptr, nullptr, nullptr, third);
+        check(quick.count() == 4 && !quick.slow() && !quick.flat(), "even at 2.499 seconds the usual title follows");
+    }
+    DriverTrial failed;
+    failed.took(0.25, false);
+    check(failed.slow() && failed.flat() && !failed.needs_picture() && failed.seconds() == 0.25, "a failed drawing ends the test with its real time");
+    const auto exact = start(nullptr, nullptr, nullptr, 2.0);
+    check(exact.count() == 4 && exact.slow() && exact.flat(), "2.5 seconds are enough");
+    const auto above = start(nullptr, nullptr, nullptr, 2.001);
+    check(above.count() == 4 && above.slow() && above.flat(), "2.501 seconds give the flat view");
+    for (const std::string* view : {&on, &off}) {
+        const auto old = start(view, nullptr, nullptr, 2.251);
+        check(old.count() == 3 && old.flat() && old.slow(), "the old view setting alone proves nothing and the fourth can wait");
+        const auto known = start(view, &measured, nullptr, 3.0), chosen = start(view, nullptr, &mark, 3.0);
+        check(!known.count() && !known.slow() && known.flat() == (view == &off), "a computer that has shown the title is past the test");
+        check(!chosen.count() && chosen.slow() && chosen.flat() == (view == &off), "who turns it back on keeps that choice");
+    }
+}
+
 void test_promise() {
     for (const Size& screen : kScreens) {
         const Size turned{screen.height, screen.width};
@@ -255,6 +286,7 @@ void test_single_pixel() {
 int main() {
     test_phones();
     test_computers();
+    test_driver();
     test_promise();
     test_waits();
     test_held_up();

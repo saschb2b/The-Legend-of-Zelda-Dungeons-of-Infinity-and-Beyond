@@ -13,6 +13,7 @@
 #include "system/real_files.h"
 #include "system/side_context.h"
 #include "system/window.h"
+#include "view/driver_trial.h"
 #include "view/hd_view.h"
 
 namespace beyond {
@@ -57,6 +58,31 @@ struct HeadStart::Work {
 
 HeadStart::HeadStart() = default;
 HeadStart::~HeadStart() = default;
+
+#ifdef __APPLE__
+bool HeadStart::try_one(Bytes pack, DriverTrial& driver) {
+    if (!trial_) {
+        trial_ = std::make_unique<EarlyShaders>();
+        if (!trial_->start(pack, false)) {
+            trial_.reset();
+            driver.took(0, false);
+            return false;
+        }
+    } else trial_->graphics().resume();
+    const double began = Clock::now();
+    const bool drew = trial_->try_one(driver.count());
+    driver.took(Clock::now() - began, drew);
+    trial_->graphics().suspend();
+    return drew;
+}
+
+void HeadStart::end_trial(Graphics* keep) {
+    if (!trial_) return;
+    if (keep) keep->take_over(trial_->graphics());
+    trial_->stop();
+    trial_.reset();
+}
+#endif
 
 void HeadStart::start(const Request& request) {
     if (route_of(request.route) == Route::kNone) return;
@@ -265,6 +291,9 @@ int HeadStart::run(void* argument) {
 }
 
 void HeadStart::lose() {
+#ifdef __APPLE__
+    trial_.reset();
+#endif
     if (state_ == kOff) return;
     graphics_ = {};
     test_ = {};
@@ -333,6 +362,9 @@ std::string HeadStart::give(Graphics& graphics, ShaderSet& shaders, QualityChoic
 }
 
 void HeadStart::stop() {
+#ifdef __APPLE__
+    end_trial();
+#endif
     constexpr double kAtTheEnd = 3;  // seconds
     if (work_) {
         work_->stops = true;

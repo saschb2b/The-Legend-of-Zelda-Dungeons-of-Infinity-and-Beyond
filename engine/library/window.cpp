@@ -10,6 +10,15 @@ namespace beyond {
 
 namespace {
 
+Value slow_driver(Call& call) {
+#ifdef __APPLE__
+    return call.engine().options.driver.slow();
+#else
+    (void)call;
+    return false;
+#endif
+}
+
 const Window& window(Call& call) { return call.engine().window; }
 
 Value window_get_width(Call& call) { return window(call).width(); }
@@ -144,6 +153,7 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_SlowDriver", 0, 0, slow_driver},
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},

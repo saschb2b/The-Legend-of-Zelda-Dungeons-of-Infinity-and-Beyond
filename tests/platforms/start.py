@@ -2,7 +2,7 @@
 """Starts a package of platforms/build.py on the system that it is for, as its player does after the download.
 
   python3 tests/platforms/start.py PACKAGE OUT [--version VERSION] [--epic] [--play] [--original FILE] [--saves FOLDER] [--old] [--update [NEXT ...]]
-      [--online VERSION]
+      [--online VERSION] [--force-hd]
 
 OUT is a new folder for the program, the home of the player and pictures. Setup installs into the real place and is uninstalled in the end.
 Without --play the program only says its version, on Linux both when the system opens the AppImage and when that has to unpack itself. With
@@ -12,7 +12,7 @@ of the forest and back. With the saves in FOLDER, a folder savedata, it goes on 
 far: what a newer one can do better is not asked of it. With --update the program then finds a higher version in its menu and replaces
 itself, on Linux only, where it can be told to trust github.py. NEXT are the packages of these versions, one after the other, and PACKAGE is
 the one from before them. Without one it is PACKAGE again as 99.0.0. With --online it looks at GitHub itself and has to become this VERSION.
-Each of them has to keep the saves. No window appears. On a Mac both halves of the program have to start. On Windows the game keeps its files
+Each of them has to keep the saves. No window appears. On a Mac both halves of the program have to start. --force-hd chooses Low on a Mac. On Windows the game keeps its files
 in the real place for them. The folder in an AppImage is shown by a second process: the game has to play on without it, and to end well if
 both are ended at once, as Steam does it. It also puts itself into the list of apps, goes along when it is moved, and takes itself out again.
 desktop-file-validate and python3-gi, GNOME's reader, look at that if they are installed. A game that takes too long says in which functions
@@ -47,13 +47,11 @@ MAC = sys.platform == 'darwin'
 # saves or options the others go through the menu
 WALK = ['--fast', '--steps', '1300', '--input', '40:1:44,120:1:124,200:1:204,280:1:284,600:12:700,702:15:732,734:12:1000,1004:13:1296']
 SHOTS = ['--screen', '640x480', '--shots', '35,110,190,270,599,720,800,880,960,1040,1120,1200,1299']
-# GitHub's Macs have no graphics chip. With Apple's software renderer one shader of the quality High takes a quarter of an hour, and a
-# picture in Low half a second. So there it hurries through title and menu, and only takes the first steps, in Low.
+# GitHub's Macs have no graphics chip. Only the optional second check of a release switches HD-2D back on after the slow driver was found.
 HURRY = [*(f'{step}:1:{step + 3}' for step in range(8, 72, 8)), '100:12:199']
 SHORT_WALK = ['--fast', '--steps', '200', '--input', ','.join(HURRY)]
 SHORT_SHOTS = ['--screen', '320x240', '--shots', '5,50,75,100,125,150,175,199']
-# None of GitHub's computers has one. The game chooses Low there by itself, but not when it is hidden, and a picture in High takes such a processor
-# more than half a second.
+# On the other systems a picture in High costs the software renderer over half a second. A hidden walk with counted steps skips the choice of quality.
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'
 # glibc fills what the game gives back and what it has not written yet, so nothing that it reads there by mistake looks right by accident
 FILLED = {'MALLOC_PERTURB_': '165', 'GLIBC_TUNABLES': 'glibc.malloc.tcache_count=0'} if sys.platform == 'linux' else {}
@@ -228,7 +226,7 @@ def data_of(program, home):
     return (Path(os.environ['APPDATA']) if os.name == 'nt' else home / ('Library/Application Support' if MAC else '.local/share')) / name
 
 
-def play(program, out, original, saves, old, epic=False):
+def play(program, out, original, saves, old, epic=False, force_hd=False):
     """The first start ends when the original is there. The second one goes through title and menu, and the last picture shows where to."""
     home = out / 'home'
     data = data_of(program, home)
@@ -239,8 +237,11 @@ def play(program, out, original, saves, old, epic=False):
         shutil.copy(original, data / 'zeldadoi.zip')
     if saves:
         shutil.copytree(saves, data / 'savedata', dirs_exist_ok=True)
-    if MAC or 'CI' in os.environ:
-        (data / 'savedata/options.ini').write_text(LOW)
+    settings = data / 'savedata/options.ini'
+    if MAC and not saves:
+        settings.write_text(LOW + 'HD2DSlow="2"\r\n' if force_hd else '')
+    elif not MAC and 'CI' in os.environ:
+        settings.write_text(LOW)
     before = hashes(data / 'savedata')
     # The program finds its folder as a player's does, in this home, and is told that this is meant (docs/TESTING.md). A version that does not know the word
     # gives it to the one that it becomes.
@@ -268,10 +269,17 @@ def play(program, out, original, saves, old, epic=False):
         time.sleep(0.1)
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
-    # On a Mac with software rendering the first picture alone took 19 minutes and the walk was still moving after 30
-    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 2700 if MAC else 600, out)
+    # Only the optional walk through raised rooms can still need that long.
+    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 2700 if force_hd else 600, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
+    if MAC and not saves and not force_hd and 'CI' in os.environ:
+        log = (data / 'log.txt').read_text(errors='replace')
+        first = re.search(r'its first picture after ([0-9.]+) s', log)
+        print(*(line for line in log.splitlines() if 'First drawings:' in line or 'The start:' in line), sep='\n')
+        choices = settings.read_text()
+        if 'HD2D="0"' not in choices or 'HD2DSlow=' not in choices or not first or float(first[1]) >= 60:
+            raise SystemExit('Expected the first flat picture in under a minute.\n' + log)
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]
     if len(set(places)) < 2:
         raise SystemExit(f'The game did not get beyond {places}.')
@@ -464,6 +472,7 @@ def main():
     parser.add_argument('--version')
     parser.add_argument('--epic', action='store_true')
     parser.add_argument('--play', action='store_true')
+    parser.add_argument('--force-hd', action='store_true')
     parser.add_argument('--original', type=Path)
     parser.add_argument('--saves', type=Path)
     parser.add_argument('--old', action='store_true')
@@ -485,7 +494,7 @@ def main():
         if args.epic:
             plays_online(program, *way)
     if args.play or args.update is not None or args.online:
-        start = play(program, out, args.original, args.saves, bool(args.old or args.update or args.online), args.epic)
+        start = play(program, out, args.original, args.saves, bool(args.old or args.update or args.online), args.epic, args.force_hd)
     if args.update == []:
         update(program, one_byte_more(args.package, out), out, start, '99.0.0')
     for package in args.update or ():
