@@ -64,9 +64,9 @@ CUTS.trailer = {
       ['arcade-tower', 25, [[0.22, 0.2, 0.62], [0.22, 0.04, 0.62]]], ['arcade-cucco', 20, [[0.24, 0.09, 0.66], [0.29, 0.14, 0.58]]]),
     // Together: four on one screen until they part and the picture divides, then four programs in one adventure, each on a screen of its own shape
     {from: 63, to: 64.5, kind: 'film', film: 'together-one', starts: 36, says: {text: 'Up to four players', marks: FOUR, from: 0.3, to: 9}},
-    {from: 64.5, to: 66, kind: 'film', film: 'together-one', starts: 372, says: {text: 'Up to four players', marks: FOUR, from: -1, to: 1.4}},
+    {from: 64.5, to: 66, kind: 'film', film: 'together-one', starts: 412, says: {text: 'Up to four players', marks: FOUR, from: -1, to: 1.4}},
     {from: 66, to: 70.5, kind: 'windows', along: 'online', colours: FOUR, says: {text: 'On one screen · Or online', from: 0.5, to: 4.4}, goes: 0.3, windows: [
-      {film: 'online-0', at: 0, frame: [275, 56, 854, 366], part: [0, 0, 1]}, {film: 'online-1', at: 0.5, frame: [275, 450, 706, 398], part: [0, 0, 1]},
+      {film: 'online-0', at: -0.7, frame: [275, 56, 854, 366], part: [0, 0, 1]}, {film: 'online-1', at: 0.5, frame: [275, 450, 706, 398], part: [0, 0, 1]},
       {film: 'online-2', at: 1, frame: [1009, 450, 636, 398], part: [0, 0, 1]}, {film: 'online-3', at: 1.5, frame: [1157, 56, 488, 366], part: [0, 0, 1]}]},
     // Further down
     ...after(70.5, [1.5, 1.5, 1.5, 1.5], ['deep-sand', 0, [[0.18, 0.33, 0.62], [0.18, 0.18, 0.62]]], ['deep-lake', 0, [[0.03, 0.17, 0.78], [0.21, 0.17, 0.76]]],
