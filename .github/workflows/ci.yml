@@ -102,7 +102,7 @@ jobs:
         env:
           COMPILER: ${{ matrix.compiler }}
           CCACHE_MAXSIZE: 600M
-      - name: Check changed sources with the Linux and Windows package compilers
+      - name: Check changed sources with the Linux, Windows and browser package compilers
         if: steps.engine.outputs.changed && github.event_name == 'pull_request'
         timeout-minutes: 5
         run: python3 tools/package_checks.py HEAD^ .build/engine/scripts

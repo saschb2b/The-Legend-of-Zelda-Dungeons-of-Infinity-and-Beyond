@@ -52,7 +52,7 @@ std::string stamp(const std::string& program, const FirstDisplay& display, int q
     if (error) return {};
     const auto size = fs::file_size(path, error);
     if (error || !size) return {};
-    return std::string(version()) + " " + std::to_string(size) + " " + std::to_string(date.time_since_epoch().count()) + " " +
+    return std::string(version()) + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(date.time_since_epoch().count())) + " " +
            std::to_string(display.device) + " " + std::to_string(display.driver) + " " + std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
 }
 
