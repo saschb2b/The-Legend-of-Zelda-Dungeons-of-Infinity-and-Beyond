@@ -18,11 +18,11 @@
 #include "script/native_code.h"
 #include "system/device.h"
 #include "system/platform.h"
-#include "view/hero_body.h"
 #include "system/side_context.h"
 #include "view/first_uses.h"
-#include "view/sculptures.h"
+#include "view/hero_body.h"
 #include "view/model_files.h"
+#include "view/sculptures.h"
 
 namespace beyond {
 
@@ -34,6 +34,7 @@ struct Play::BackgroundPrograms {
     std::atomic<int> made{0};
     double began = 0;
     FirstUses::Done used;
+    ShaderSet::Translated translated;
     struct Text {
         int number;
         std::string name, vertex, fragment;
@@ -67,6 +68,7 @@ struct Play::BackgroundPrograms {
             std::string error;
             const auto complete = reinterpret_cast<void (*)()>(Window::find_function("glFinish"));
             if (complete && graphics.start(Window::find_function, error)) {
+                const double start = Clock::now();
                 std::vector<int> shaders;
                 for (const Text& text : work.texts) {
                     if (work.stops) break;
@@ -75,6 +77,7 @@ struct Play::BackgroundPrograms {
                     ++work.made;
                 }
                 if (work.title && !work.stops) {
+                    work.translated = {static_cast<int>(shaders.size()), Clock::now() - start};
                     FirstUses draws(graphics);
                     while (!work.stops && draws.work(work.quality, FirstUses::kTitle, shaders, 0.025)) {}
                     work.used = draws.done();
@@ -130,6 +133,7 @@ void Play::begin_programs(bool title) {
     const std::string& chip = engine_->about.chip;
 #if defined(_WIN64)
     if (chip.find("Radeon") == std::string::npos) return;
+    if (!title && environment("BEYOND_TITLE_SHADERS") == "0") return;
 #else
     if (chip.find("Mesa") == std::string::npos) return;
 #endif
@@ -401,7 +405,8 @@ void Play::keep_shaders() {
     const Graphics::Prepared count = drawing_.graphics.count_prepared();
     if (keeping_ == Graphics::Keeping::kHere && !drawing_.graphics.keeps_programs()) keeping_ = Graphics::Keeping::kBySystem;
     const char* const who = keeping_ == Graphics::Keeping::kHere ? "" : keeping_ == Graphics::Keeping::kBySystem ? " (the system keeps them itself)" : " (nobody keeps any here)";
-    const char* const from = has_head_start_ ? "made while the original came" : "kept from the last start";
+    const char* const from = has_head_start_ ? "made while the original came" :
+                             keeping_ == Graphics::Keeping::kBySystem ? "made beside the picture" : "kept from the last start";
     log_line("Shaders: %d of %d were %s%s, %.1f seconds of waiting", count.kept, count.all, from, who, waited - before);
     const std::vector<uint8_t>* const programs = keeping_ == Graphics::Keeping::kHere ? drawing_.graphics.programs_to_keep() : nullptr;
     std::string error;
@@ -486,6 +491,7 @@ bool Play::draw(const ShownPart& part) {
     if (programs_ && programs_->thread && programs_->state != BackgroundPrograms::kWorking) {
         programs_->take(drawing_.graphics);
         if (programs_->title) {
+            if (programs_->translated.count > 0) view.shaders().know(programs_->translated);
             if (programs_->state == BackgroundPrograms::kFailed) log_line("Title shaders: the second context failed, the window prepares them");
             programs_.reset();
         } else view.prepare_in_forest(false);
