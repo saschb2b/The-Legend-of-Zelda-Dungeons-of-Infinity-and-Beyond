@@ -20,43 +20,57 @@ const {opening} = CUTS;
 CUTS['opening-glimpse'] = {...opening, shots: opening.shots.map((shot, i) => i ? shot : {...shot,
   glimpse: {film: 'glimpse', starts: 80, at: 1.5, holds: 0.28, fades: 0.4, light: 1.15, stands: [0.629, 0.49], was: [0.617, 0.549]}})};
 
-// ---- The whole trailer. Every cut is on a beat of 120 a minute
+// ---- The whole trailer. Every cut is on a beat of 120 a minute. Nearly all of it is seen from above, and the view moves by a fifth of the picture at most:
+// `part` is what one sees of the recording at the beginning and at the end, [left, top, wide]
 const HALL = [[0.5, 0.4], [0.28, 0.25], [0.72, 0.25]], POOL = [[0.19, 0.34], [0.81, 0.35], [0.41, 0.15]];
-/** Recordings one after the other, each so many seconds long, or as long as the list says: [name, first picture, more] */
-const after = (from, long, ...films) => films.map(([film, starts, more], i) => {
-  const each = [long].flat(), begins = from + films.slice(0, i).reduce((sum, _, k) => sum + each[k % each.length], 0);
-  return {from: begins, to: begins + each[i % each.length], kind: 'film', film, starts, ...more};
+/** Recordings one after the other, each as long as the list says: [name, first picture, part, more] */
+const after = (from, long, ...films) => films.map(([film, starts, part, more], i) => {
+  const begins = from + long.slice(0, i).reduce((sum, each) => sum + each, 0);
+  return {from: begins, to: begins + long[i], kind: 'film', film, starts, part, ...more};
 });
 CUTS.trailer = {
-  seconds: 85.5,
+  seconds: 97.5,
   shots: [
     CUTS['opening-glimpse'].shots[0],
     // The castle: four long pictures. Two of them begin as they were drawn
-    {from: 15, to: 18, kind: 'film', film: 'castle-dais', starts: 20},
-    {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL},
-    {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 10, says: {text: 'An old world in a new light.', from: 0.3, to: 2.9}},
-    {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL},
+    {from: 15, to: 18, kind: 'film', film: 'castle-light', starts: 4, part: [[0.13, 0.03, 0.72], [0.02, 0.01, 0.72]]},
+    {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL, part: [[0.1, 0, 0.8], [0.155, 0, 0.69]]},
+    {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 0, part: [[0.11, 0, 0.78], [0.17, 0, 0.67]], says: {text: 'An old world in a new light.', from: 0.3, to: 2.9}},
+    {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL, part: [[0.09, 0.02, 0.82], [0.13, 0.05, 0.73]]},
     // Every run is another one. One long, two short, as the drums do it
-    ...after(27, [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1], ['run-door', 0], ['run-chest', 20], ['run-rupees', 0], ['run-fight', 0], ['run-shop', 0], ['run-square', 10], ['run-wheel', 0], ['run-mines', 0]),
+    ...after(27, [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1],
+      ['run-door', 0, [[0.18, 0.12, 0.62], [0.18, 0.02, 0.62]]], ['run-chest', 20, [[0.16, 0.03, 0.62], [0.2, 0.06, 0.55]]], ['run-rupees', 14, [[0.22, 0.25, 0.56], [0.22, 0.16, 0.56]]],
+      ['run-fight', 10, [[0.18, 0.25, 0.68], [0.22, 0.3, 0.6]]], ['run-shop', 4, [[0.17, 0.06, 0.68], [0.15, 0.02, 0.68]]], ['run-square', 24, [[0.09, 0.13, 0.86], [0.02, 0.08, 0.86]]],
+      ['run-wheel', 6, [[0.16, 0.06, 0.7], [0.19, 0.1, 0.64]]], ['run-mines', 20, [[0.26, 0.27, 0.64], [0.31, 0.31, 0.58]]]),
     {from: 33, to: 34, kind: 'film', film: 'mosaic-4', starts: 0},
     {from: 34, to: 35, kind: 'film', film: 'mosaic-9', starts: 60},
     {from: 35, to: 37, kind: 'turns', films: ['mosaic-16-old', 'mosaic-16'], at: [0.5], takes: 0.9, starts: 120, lamps: [[0.5, 0.5]]},
-    {from: 37, to: 39, kind: 'film', film: 'run-tent', starts: 0, part: [0.38, 0.06, 0.5], goes: 0.4},
-    // The village: he never stops walking
+    {from: 37, to: 39, kind: 'film', film: 'run-tent', starts: 0, part: [[0.28, 0.01, 0.56], [0.33, 0.04, 0.5]], goes: 0.4},
+    // The village: one look into the sky, then one walk through the whole year
     {from: 39, to: 42, kind: 'film', film: 'village-morning', starts: 0, comes: 0.5},
     {from: 42, to: 48, kind: 'turns', films: ['village-spring', 'village-summer', 'village-autumn', 'village-winter'], at: [1.5, 3, 4.5], takes: 0.5, starts: 10, lamps: [[0.5, 0.6]],
       says: {text: 'A village that changes with the year.', from: 0.4, to: 5.6}},
-    {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 0},
-    ...after(51, 1.5, ['village-hearth', 20], ['village-feast', 10]),
+    {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 10, part: [[0, 0.02, 0.92], [0.08, 0.05, 0.92]]},
+    ...after(51, [1.5, 1.5], ['village-hearth', 0, [[0.13, 0.03, 0.75], [0.17, 0.06, 0.67]]], ['village-feast', 6, [[0.14, 0.02, 0.76], [0.17, 0.04, 0.69]]]),
     // The arcade
-    ...after(54, [3, 2, 2, 2], ['arcade-hall', 0], ['arcade-dance', 0], ['arcade-tower', 25], ['arcade-cucco', 20]),
+    ...after(54, [3, 2, 2, 2], ['arcade-hall', 0, [[0.05, 0.08, 0.9], [0.13, 0.14, 0.76]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
+      ['arcade-tower', 25, [[0.22, 0.2, 0.62], [0.22, 0.04, 0.62]]], ['arcade-cucco', 20, [[0.24, 0.09, 0.66], [0.29, 0.14, 0.58]]]),
+    // Together: four on one screen until they part and the picture divides, then four programs in one adventure
+    {from: 63, to: 66, kind: 'film', film: 'together-one', starts: 0, says: {text: 'Up to four players', from: 0.3, to: 2.9}},
+    {from: 66, to: 70.5, kind: 'windows', says: {text: 'One screen. Home network. Online.', from: 0.5, to: 4.4}, goes: 0.3, windows: [
+      {film: 'together-0', at: 0, frame: [340, 54, 848, 477]}, {film: 'together-1', at: 0.5, frame: [340, 561, 446, 279]},
+      {film: 'together-2', at: 1, frame: [816, 561, 372, 279]}, {film: 'together-3', at: 1.5, frame: [1218, 54, 363, 786]}]},
     // Further down
-    ...after(63, 1.5, ['deep-sand', 0], ['deep-green', 0], ['deep-lake', 0], ['deep-torches', 0], ['deep-fountain', 0]),
-    // The castle in the sky
-    {from: 70.5, to: 73.5, kind: 'film', film: 'sky-arrival', starts: 0, comes: 0.3},
-    {from: 73.5, to: 76.5, kind: 'film', film: 'sky-door', starts: 0, goes: 0.8},
-    {from: 76.5, to: 85.5, kind: 'card', film: 'sky-arrival', still: 90, light: 0.3, name: 'Out now. Free.', address: 'github.com/saschb2b',
-      leads: 'https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond',
-      systems: ['PortMaster handhelds · Steam Deck · Android · iPhone and iPad', 'Windows · macOS · Linux']},
+    ...after(70.5, [1.5, 1.5, 1.5, 1.5], ['deep-sand', 0, [[0.18, 0.17, 0.62], [0.18, 0.08, 0.62]]], ['deep-lake', 0, [[0.06, 0.03, 0.78], [0.13, 0.03, 0.76]]],
+      ['deep-falls', 0, [[0.2, 0.14, 0.62], [0.2, 0.05, 0.62]]], ['deep-fountain', 0, [[0.17, 0.02, 0.69], [0.21, 0.06, 0.6]]]),
+    // The castle in the sky, behind him
+    {from: 76.5, to: 79.5, kind: 'film', film: 'sky-arrival', starts: 115, comes: 0.3},
+    {from: 79.5, to: 82.5, kind: 'film', film: 'sky-door', starts: 0, goes: 0.5},
+    // Any screen, and the card grows out of the last one
+    {from: 82.5, to: 90.5, kind: 'shapes', film: 'any-screen', along: 'any-screen', beats: [0, 1, 2, 3, 4, 5, 6, 7], names: [
+      [{text: 'Android', at: 0}, {text: 'iPhone', at: 0}, {text: 'Browser', at: 1}, {text: 'PortMaster', at: 2}, {text: 'iPad', at: 3}],
+      [{text: 'Steam Deck', at: 4}, {text: 'macOS', at: 4}, {text: 'Linux', at: 5}, {text: 'Windows', at: 6}]]},
+    {from: 90.5, to: 97.5, kind: 'card', film: 'any-screen', still: 479, light: 0.16, name: 'Out now. Free.', address: 'saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond',
+      systems: [['computer', 'Windows', 'macOS', 'Linux'], ['handheld', 'Steam Deck', 'PortMaster|handhelds'], ['phone', 'Android', 'iPhone', 'iPad'], ['window', 'Browser|nothing to install']]},
   ],
 };

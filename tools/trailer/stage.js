@@ -32,6 +32,31 @@ const SHADERS = {
 uniform vec4 part;      // left, top, wide and high of the recording
 uniform float light, seen;
 void main() { vec4 c = texture(film, part.xy + on * part.zw); colour = vec4(c.rgb * light * seen, c.a * seen); }`,
+  // The same through a view that moves. Between the pixels it takes sixteen of them (Catmull and Rom), or the picture would be sharp and soft in turns
+  moved: HEAD + `uniform sampler2D film;
+uniform vec4 part;
+void main() {
+  vec2 many = vec2(textureSize(film, 0)), place = (part.xy + on * part.zw) * many, first = floor(place - 0.5) + 0.5, f = place - first;
+  vec2 a = f * (-0.5 + f * (1.0 - 0.5 * f)), b = 1.0 + f * f * (-2.5 + 1.5 * f), c = f * (0.5 + f * (2.0 - 1.5 * f)), d = f * f * (-0.5 + 0.5 * f), m = b + c;
+  vec2 before = (first - 1.0) / many, here = (first + c / m) / many, behind = (first + 2.0) / many;
+  vec3 all = (texture(film, vec2(before.x, before.y)).rgb * a.x + texture(film, vec2(here.x, before.y)).rgb * m.x + texture(film, vec2(behind.x, before.y)).rgb * d.x) * a.y
+    + (texture(film, vec2(before.x, here.y)).rgb * a.x + texture(film, here).rgb * m.x + texture(film, vec2(behind.x, here.y)).rgb * d.x) * m.y
+    + (texture(film, vec2(before.x, behind.y)).rgb * a.x + texture(film, vec2(here.x, behind.y)).rgb * m.x + texture(film, behind).rgb * d.x) * d.y;
+  colour = vec4(clamp(all, 0.0, 1.0), 1.0);
+}`,
+  // A window on the dark ground, with a thin line of light around it
+  window: HEAD + `uniform sampler2D film;
+uniform vec4 part, frame;    // of the recording, and where it stands, in pixels
+uniform vec2 size;           // of the whole picture
+uniform float unit, seen, shines;
+uniform vec3 warm;
+void main() {
+  vec2 p = at * size, half_ = 0.5 * frame.zw, from = p - frame.xy - half_;
+  float corner = 7.0 * unit, away = length(max(abs(from) - half_ + corner, 0.0)) + min(max(abs(from.x) - half_.x + corner, abs(from.y) - half_.y + corner), 0.0) - corner;
+  float inside = clamp(0.5 - away, 0.0, 1.0), rim = exp(-pow((away - unit) / (1.3 * unit), 2.0)), glow = exp(-max(away, 0.0) / (22.0 * unit)) * (1.0 - inside);
+  vec3 c = texture(film, part.xy + clamp((p - frame.xy) / frame.zw, 0.0, 1.0) * part.zw).rgb * inside * (1.0 - rim);
+  colour = vec4((c + warm * (rim * (0.75 + 0.6 * shines) + glow * (0.13 + 0.4 * shines))) * seen, inside * seen);
+}`,
   // The ground of the old drawing as the camera sees it that leans back. Its pixels stay sharp and have smooth edges.
   old: HEAD + `uniform sampler2D view, room;
 uniform mat3 lies;
@@ -60,6 +85,7 @@ void main() {
 uniform float front, time, glow;
 uniform vec3 warm;
 uniform vec2 shape, lamp;
+uniform vec4 part;           // what one sees of the recording
 float chance(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float cloud(vec2 p) {
   vec2 cell = floor(p), part = fract(p);
@@ -68,7 +94,7 @@ float cloud(vec2 p) {
 }
 void main() {
   vec2 p = at * shape;
-  float when = texture(wakes, at).r + cloud(p * 5.0 + vec2(0.0, time * 1.5)) * 0.09 + cloud(p * 16.0 + vec2(time * 0.7, time * 2.6)) * 0.035;
+  float when = texture(wakes, part.xy + at * part.zw).r + cloud(p * 5.0 + vec2(0.0, time * 1.5)) * 0.09 + cloud(p * 16.0 + vec2(time * 0.7, time * 2.6)) * 0.035;
   float dark = smoothstep(front - 0.09, front + 0.09, when), warmed = 1.0 - smoothstep(front + 0.02, front + 0.4, when);
   float edge = exp(-pow((when - front) / 0.07, 2.0)) * smoothstep(-0.14, 0.03, front) * (1.0 - smoothstep(0.85, 1.12, front));
   vec2 turned = vec2(at.x, 1.0 - at.y);
@@ -153,6 +179,11 @@ async function film(name, number, wide = width, high = height, slot = name) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, wide, high, 0, gl.RGB, gl.UNSIGNED_BYTE, pixels);
   return {texture: one, pixels, wide, high};
 }
+/** What one sees of a recording now, [left, top, wide]: a part of it, or the way from one part to another, always as fast */
+const view = ({part = [0, 0, 1], from, to}, time) => part[0].length ? part[0].map((value, i) => between(value, part[1][i], time / (to - from))) : part;
+/** A picture of the shot's recording for that. It is asked for in the size in which its smallest part fills the picture, so nothing is ever enlarged */
+const taken = (shot, name, number) => { const wide = Math.min(...[shot.part ?? [0, 0, 1]].flat(+!!shot.part?.[0].length).map(part => part[2])); return film(name, number, 2 * Math.round(width / wide / 2), 2 * Math.round(height / wide / 2)); };
+const paintView = (one, [left, top, wide], onto) => wide === 1 ? paint('picture', {film: one, part: WHOLE, light: 1, seen: 1}, WHOLE, onto) : paint('moved', {film: one, part: [left, top, wide, wide]}, WHOLE, onto);
 /** A canvas or a picture as a texture, once */
 function sheet(name, draws, linear = true) {
   if (sheets[name]) return sheets[name];
@@ -263,28 +294,64 @@ function line(text) {
     return one;
   });
 }
-function card({name, address, leads, systems}) {
+/** Drawings of one line, on a square of 100: what one plays it on */
+const DRAWN = {
+  computer: 'M12 18h76a4 4 0 0 1 4 4v44a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4zM50 70v14M32 85h36',
+  handheld: 'M14 28h72a10 10 0 0 1 10 10v24a10 10 0 0 1-10 10H14A10 10 0 0 1 4 62V38a10 10 0 0 1 10-10zM29 36h42v28H29zM16 44v12M10 50h12M84 44v.1M84 56v.1',
+  phone: 'M33 8h34a7 7 0 0 1 7 7v70a7 7 0 0 1-7 7H33a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7zM44 83h12',
+  window: 'M12 18h76a5 5 0 0 1 5 5v54a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5zM7 35h86M17 26.5v.1M26 26.5v.1M35 26.5v.1',
+};
+function sketch(pen, name, x, y, size, colour) {
+  pen.save();
+  pen.translate(x, y - size / 2);
+  pen.scale(size / 100, size / 100);
+  Object.assign(pen, {strokeStyle: colour, lineWidth: 5, lineCap: 'round', lineJoin: 'round'});
+  pen.stroke(new Path2D(DRAWN[name]));
+  pen.restore();
+}
+/** One row of names over the whole width, dark or, one at a time, in full light */
+function names(row, number, lit, only = -1) {
+  return sheet(`names ${number} ${lit} ${only}`, () => {
+    const [one, pen] = easel(width, height), part = height / 1080, size = 46 * part, gap = 58 * part;
+    Object.assign(pen, {font: `700 ${size}px Cinzel`, textBaseline: 'middle', fillStyle: lit ? '#ffe9bd' : '#8f97a6', shadowColor: 'rgba(0,0,0,.9)', shadowBlur: 12 * part});
+    const wides = row.map(({text}) => pen.measureText(text).width);
+    let x = (width - wides.reduce((sum, wide) => sum + wide, gap * (row.length - 1))) / 2;
+    row.forEach(({text}, i) => { if (!lit || i === only) for (let k = 0; k < 2; ++k) pen.fillText(text, x, (936 + 62 * number) * part); x += wides[i] + gap; });
+    return one;
+  });
+}
+/** The last card. The code leads to the address below it, the page of the game */
+function card({name, address, systems}) {
   return sheet('card', () => {
-    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, wide = 820 * part, small = Math.round(38 * part);
-    pen.drawImage(logo, middle - wide / 2, 60 * part, wide, wide * LOGO.high / LOGO.wide);
-    Object.assign(pen, {textBaseline: 'alphabetic', shadowColor: 'rgba(0,0,0,.8)', shadowBlur: 14 * part, fillStyle: '#fff1d0'});
-    const squares = code(leads), side = 8 * part, edge = 4 * side, whole = squares.length * side + 2 * edge, left = middle - 560 * part, top = 494 * part, text = left + whole + 60 * part;
-    pen.font = `700 ${Math.round(104 * part)}px Cinzel`;
-    pen.fillText(name, text, top + 128 * part);
-    pen.font = `700 ${Math.round(58 * part)}px "Alegreya Sans"`;
-    pen.fillText(address, text, top + 232 * part);
+    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, wide = 680 * part, left = 130 * part;
+    pen.drawImage(logo, middle - wide / 2, 40 * part, wide, wide * LOGO.high / LOGO.wide);
+    Object.assign(pen, {textBaseline: 'middle', textAlign: 'center', shadowColor: 'rgba(0,0,0,.85)', shadowBlur: 14 * part, fillStyle: '#fff1d0', font: `700 ${Math.round(74 * part)}px Cinzel`});
+    pen.fillText(name, middle, 424 * part);
+    pen.textAlign = 'left';
+    systems.forEach(([drawn, ...row], i) => { // the largest thing after the logo. What stands behind a line is smaller
+      const y = (548 + 98 * i) * part;
+      let x = left + 118 * part;
+      sketch(pen, drawn, left, y, 80 * part, '#e8bf74');
+      for (const text of row) {
+        const [large, small] = text.split('|');
+        Object.assign(pen, {font: `700 ${Math.round(70 * part)}px Cinzel`, fillStyle: '#fff1d0'});
+        pen.fillText(large, x, y + 3 * part);
+        x += pen.measureText(large).width + 52 * part;
+        if (!small) continue;
+        Object.assign(pen, {font: `400 ${Math.round(42 * part)}px "Alegreya Sans"`, fillStyle: '#c9d1de'});
+        pen.fillText(small, x - 34 * part, y + 9 * part);
+      }
+    });
+    const squares = code(`https://${address}/`), side = Math.max(1, Math.round(7 * part)), edge = 4 * side, whole = squares.length * side + 2 * edge, right = width - left - whole, top = 536 * part;
     pen.shadowBlur = 0;
     pen.fillStyle = '#fff';
-    pen.fillRect(left, top, whole, whole);
+    pen.fillRect(right, top, whole, whole);
     pen.fillStyle = '#0b0f18';
-    squares.forEach((row, y) => row.forEach((on, x) => { if (on) pen.fillRect(Math.round(left + edge + x * side), Math.round(top + edge + y * side), Math.ceil(side), Math.ceil(side)); }));
-    pen.textAlign = 'center';
-    pen.fillStyle = '#dfe6f2';
-    pen.font = `400 ${small}px "Alegreya Sans"`;
-    systems.forEach((row, i) => pen.fillText(row, middle, (920 + 50 * i) * part));
-    pen.fillStyle = '#9fabbd';
-    pen.font = `400 ${Math.round(25 * part)}px "Alegreya Sans"`;
-    pen.fillText(texts.unofficial, middle, 1024 * part);
+    squares.forEach((row, y) => row.forEach((on, x) => { if (on) pen.fillRect(Math.round(right + edge + x * side), Math.round(top + edge + y * side), side, side); }));
+    Object.assign(pen, {textAlign: 'center', fillStyle: '#fff1d0', font: `700 ${Math.round(49 * part)}px "Alegreya Sans"`});
+    pen.fillText(address, middle, 951 * part);
+    Object.assign(pen, {fillStyle: '#9fabbd', font: `400 ${Math.round(26 * part)}px "Alegreya Sans"`});
+    pen.fillText(texts.unofficial, middle, 1010 * part);
     return one;
   });
 }
@@ -293,16 +360,15 @@ function card({name, address, leads, systems}) {
 const KINDS = {
   /** A recording as it is */
   async film(shot, time, onto) {
-    const [left, top, wide] = shot.part ?? [0, 0, 1]; // of a larger recording, so that it stays sharp
-    paint('picture', {film: await film(shot.film, Math.round(time * RATE) + (shot.starts ?? 0), Math.round(width / wide), Math.round(height / wide)), part: [left, top, wide, wide], light: 1, seen: 1}, WHOLE, onto);
+    paintView(await taken(shot, shot.film, Math.round(time * RATE) + (shot.starts ?? 0)), view(shot, time), onto);
   },
   /** The walk through the old drawing, and through ours from the moment on in which his lamp lights it */
   async light(shot, time, onto) {
     const step = Math.round(time * RATE), [begins, ends] = shot.light, shape = width / height, name = shot.name, before = layer('before'), after = layer('after');
     const front = between(-0.1, 1.14, (shot.spreads ?? soft)(passed(time, begins, ends))) + 0.012 * Math.sin(time * 13) * Math.sin(time * 7.3);
-    const lit = time >= begins - 0.035, whole = time >= ends + 0.15;
+    const lit = time >= begins - 0.035, whole = time >= ends + 0.15, [x0, y0, wide0] = view(shot, time);
     if (!whole) {
-      const near = shot.near ?? {at: [0.5, 0.5], scale: 1, from: 0, to: 1}, closer = near.scale ** (1 - soft(passed(time, near.from, near.to)));
+      const near = shot.near ?? {at: wide0 < 1 ? [x0 / (1 - wide0), y0 / (1 - wide0)] : [0.5, 0.5], scale: 1 / wide0, from: 1e3, to: 1e4}, closer = near.scale ** (1 - soft(passed(time, near.from, near.to)));
       const lean = soft(passed(time, begins, between(begins, ends, 0.86))), view = await film(shot.old, step + shot.first, 256, 224), track = shot.track;
       const [left, top] = track ? track.camera[Math.min(track.camera.length - 1, step + shot.first)] : [0, 0];
       paint('old', {view, room: track ? track.room : view, size: track ? [track.room.wide, track.room.high] : [256, 224], corner: [left, top], lies: tilted(lean, shape, shot.rim ?? 1, shot.high ?? 0), lift: shot.lift ?? 1, below: shot.below ?? 0, lean,
@@ -323,8 +389,8 @@ const KINDS = {
       }
       if (!lit) return paint('picture', {film: before, part: [0, 1, 1, -1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
     }
-    const ours = await film(shot.ours, step - shot.starts, width, height);
-    paint('picture', {film: ours, part: [0, 0, 1, 1], light: 1, seen: 1}, [0, 0, 1, 1], after);
+    const ours = await taken(shot, shot.ours, step - shot.starts);
+    paintView(ours, [x0, y0, wide0], after);
     const melts = shot.melts, left = melts && time >= melts.at ? 1 - soft(passed(time, melts.at, melts.at + melts.for)) : 0;
     if (left > 0) over(await film(melts.film, step - melts.starts), [0, 0, 1, 1], left, after);
     if (name) {
@@ -334,16 +400,36 @@ const KINDS = {
     }
     if (whole) return paint('picture', {film: after, part: [0, 1, 1, -1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
     const flare = passed(time, begins - 0.035, begins + 0.05) * (1 - soft(passed(time, begins + 0.1, begins + 0.9)));
-    paint('light', {before, after, wakes: wakes(ours, shot.lamps), front, time, glow: name ? 0.55 * flare : 0, warm: shot.warm ?? WARM, shape: [1, height / width], lamp: shot.lamps[0]}, [0, 0, 1, 1], onto);
+    paint('light', {before, after, wakes: wakes(ours, shot.lamps), front, time, glow: name ? 0.55 * flare : 0, warm: shot.warm ?? WARM, shape: [1, height / width],
+      part: [x0, y0, wide0, wide0], lamp: [(shot.lamps[0][0] - x0) / wide0, (shot.lamps[0][1] - y0) / wide0]}, WHOLE, onto);
   },
   /** Recordings of the same steps. At each of these moments the light goes over the picture and leaves the next one of them */
   async turns(shot, time, onto) {
     const number = Math.round(time * RATE) + (shot.starts ?? 0), many = shot.at.filter(at => time >= at).length, comes = many ? passed(time, shot.at[many - 1], shot.at[many - 1] + shot.takes) : 1;
-    const now = await film(shot.films[many], number), before = layer('before'), after = layer('after');
-    if (comes >= 1) return paint('picture', {film: now, part: WHOLE, light: 1, seen: 1}, WHOLE, onto);
-    paint('picture', {film: await film(shot.films[many - 1], number), part: WHOLE, light: 1, seen: 1}, WHOLE, before);
-    paint('picture', {film: now, part: WHOLE, light: 1, seen: 1}, WHOLE, after);
-    paint('light', {before, after, wakes: wakes(now, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: shot.warm ?? WARM, shape: [1, height / width], lamp: shot.lamps[0]}, WHOLE, onto);
+    const now = await taken(shot, shot.films[many], number), [left, top, wide] = view(shot, time);
+    if (comes >= 1) return paintView(now, [left, top, wide], onto);
+    const before = layer('before'), after = layer('after');
+    paintView(await taken(shot, shot.films[many - 1], number), [left, top, wide], before);
+    paintView(now, [left, top, wide], after);
+    paint('light', {before, after, wakes: wakes(now, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: shot.warm ?? WARM, shape: [1, height / width],
+      part: [left, top, wide, wide], lamp: [(shot.lamps[0][0] - left) / wide, (shot.lamps[0][1] - top) / wide]}, WHOLE, onto);
+  },
+  /** Recordings in windows of their own, each in its shape: {film, at: when it lights up, frame: [left, top, wide, high] of a picture 1080 high} */
+  async windows(shot, time, onto) {
+    dark(onto);
+    for (const {film: name, at, frame, starts = 0} of shot.windows) {
+      if (time < at) continue;
+      const place = frame.map(value => value * height / 1080), one = await film(name, Math.round(time * RATE) + starts, 2 * Math.round(place[2] / 2), 2 * Math.round(place[3] / 2));
+      onDark(one, WHOLE, place, soft(passed(time, at, at + 0.25)), 1 - soft(passed(time, at, at + 0.7)), onto);
+    }
+  },
+  /** One recording of a program whose window changes its shape (film.py, PULLED). Its places stand in a list, and below it the systems light up that have such a screen */
+  async shapes(shot, time, onto) {
+    const number = Math.round(time * RATE) + (shot.starts ?? 0), places = shot.track.places, [left, top, wide, high] = places[Math.min(number, places.length - 1)], since = shot.beats.findLast(beat => time >= beat) ?? 0;
+    dark(onto);
+    onDark(await film(shot.film, number), [left, top, wide, high], [left * width, top * height, wide * width, high * height], 1, 1 - soft(passed(time, since, since + 0.6)), onto);
+    for (const [i, row] of shot.names.entries()) over(names(row, i, false), WHOLE, 0.3, onto);
+    for (const [i, row] of shot.names.entries()) for (const [k, {at}] of row.entries()) over(names(row, i, true, k), WHOLE, soft(passed(time, at, at + 0.2)), onto);
   },
   /** The last card: letters on the last picture of a recording, which has become dark and stands still */
   async card(shot, time, onto) {
@@ -352,6 +438,13 @@ const KINDS = {
   },
 };
 const WARM = [1, 0.72, 0.4];
+const dark = onto => { gl.bindFramebuffer(gl.FRAMEBUFFER, onto?.frame ?? null); gl.clearColor(0.016, 0.02, 0.03, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
+function onDark(one, part, frame, seen, shines, onto) {
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  paint('window', {film: one, part, frame, size: [width, height], unit: height / 1080, seen, shines, warm: [1, 0.83, 0.55]}, WHOLE, onto);
+  gl.disable(gl.BLEND);
+}
 
 // ---- What render.mjs calls
 window.begin = async (name, wide, high) => {
@@ -369,8 +462,8 @@ window.begin = async (name, wide, high) => {
   texts = await (await fetch('/game/text/site.en.json')).json();
   await Promise.all(['600 40px Cinzel', '700 40px Cinzel', '400 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(font => document.fonts.load(font)));
   for (const shot of cut.shots) if (shot.along) {
-    const track = await (await fetch(`/kept/${shot.along}.json`)).json(), room = await picture(`/kept/${shot.along}.png`);
-    shot.track = {...track, room: sheet(shot.along, () => room)};
+    const track = await (await fetch(`/kept/${shot.along}.json`)).json(), room = track.places ? null : await picture(`/kept/${shot.along}.png`);
+    shot.track = {...track, room: room && sheet(shot.along, () => room)};
   }
   return {length: Math.round(cut.seconds * RATE)};
 };
