@@ -16,17 +16,23 @@
 #include "library/library.h"
 #include "library/view.h"
 #include "script/native_code.h"
+#include "system/device.h"
 #include "system/platform.h"
 #include "system/side_context.h"
+#include "view/first_uses.h"
 #include "view/sculptures.h"
 #include "view/model_files.h"
 
 namespace beyond {
 
-// Mesa can hold the calling thread in LinkProgram for seconds even with parallel shader compilation. While the title
-// draws, prepare the programs for the rooms in another context. Taking the binaries back on Mesa costs seconds
-// all over again. On a desktop we can hand over the linked programs themselves, as HeadStart does in one context.
-struct Play::RoomPrograms {
+// A driver can block for seconds both at link time and at the first draw. Hand over the linked
+// programs themselves. Reading their binaries back takes seconds again on Mesa and Radeon.
+struct Play::BackgroundPrograms {
+    bool title = false;
+    Quality quality = Quality::kSmallest;
+    std::atomic<int> made{0};
+    double began = 0;
+    FirstUses::Done used;
     struct Text {
         int number;
         std::string name, vertex, fragment;
@@ -40,7 +46,7 @@ struct Play::RoomPrograms {
     SDL_sem* taken = SDL_CreateSemaphore(0);
     SDL_Thread* thread = nullptr;
 
-    ~RoomPrograms() {
+    ~BackgroundPrograms() {
         if (thread) finish();
         if (taken) SDL_DestroySemaphore(taken);
     }
@@ -54,15 +60,24 @@ struct Play::RoomPrograms {
     }
 
     static int run(void* argument) {
-        auto& work = *static_cast<RoomPrograms*>(argument);
+        auto& work = *static_cast<BackgroundPrograms*>(argument);
         if (work.context.enter()) {
             Graphics& graphics = work.other;
             std::string error;
             const auto complete = reinterpret_cast<void (*)()>(Window::find_function("glFinish"));
             if (complete && graphics.start(Window::find_function, error)) {
+                std::vector<int> shaders;
                 for (const Text& text : work.texts) {
                     if (work.stops) break;
-                    graphics.shader_works(graphics.add_shader(text.name, text.vertex, text.fragment));
+                    const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
+                    if (graphics.shader_works(shader)) shaders.push_back(shader);
+                    ++work.made;
+                }
+                if (work.title && !work.stops) {
+                    FirstUses draws(graphics);
+                    while (!work.stops && draws.work(work.quality, FirstUses::kTitle, shaders, 0.025)) {}
+                    work.used = draws.done();
+                    draws.stop();
                 }
                 graphics.suspend();
                 complete();
@@ -90,29 +105,53 @@ struct Play::RoomPrograms {
         if (state == kReady) {
             const double start = Clock::now();
             graphics.take_over(other);
-            for (const Text& text : texts) graphics.prepare_shader(text.number);
-            graphics.forget_programs();
-            log_line("Taking over %zu shaders for the rooms took %.3f seconds", texts.size(), Clock::now() - start);
+            if (title) {
+                // The ordinary queue picks them up in order, and fills in any that failed.
+                log_line("Title shaders: %zu in %.3f seconds beside the picture, including %d first drawings in %.3f seconds",
+                         texts.size(), start - began, used.count, used.seconds);
+            } else {
+                for (const Text& text : texts) graphics.prepare_shader(text.number);
+                graphics.forget_programs();
+                log_line("Taking over %zu shaders for the rooms took %.3f seconds", texts.size(), Clock::now() - start);
+            }
         }
         finish();
     }
 };
 
-void Play::begin_rooms() {
+void Play::begin_programs(bool title) {
+    ShaderSet& shaders = engine_->hd_view.shaders();
+    if (title) {
+        title_quality_ = static_cast<int>(shaders.requested());
+        if (environment("BEYOND_TITLE_SHADERS") == "0") return;
+    }
     if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
-    if (engine_->about.chip.find("Mesa") == std::string::npos) return;
-    const std::vector<int> missing = engine_->hd_view.shaders().for_rooms();
+    const std::string& chip = engine_->about.chip;
+#if defined(_WIN64)
+    if (chip.find("Radeon") == std::string::npos) return;
+#else
+    if (chip.find("Mesa") == std::string::npos) return;
+#endif
+    // Keep the extra context and compiler stack off small handhelds. Never retry a failed context every frame.
+    if (memory_of_device() < 4096) return;
+    const std::vector<int> missing = title ? shaders.for_first_picture() : shaders.for_rooms();
     if (missing.empty()) return;
-    RoomPrograms& work = *(room_programs_ = std::make_unique<RoomPrograms>());
-    if (!work.taken || !work.context.open_for_programs()) return;
+    BackgroundPrograms& work = *(programs_ = std::make_unique<BackgroundPrograms>());
+    work.title = title;
+    work.quality = shaders.requested();
+    work.began = Clock::now();
+    if (!work.taken || !work.context.open_for_programs()) {
+        if (title) log_line("Title shaders: no shared context, the window prepares them");
+        return;
+    }
     if (program_->window.hdr.may_come) work.other.expect_bright();
     const Graphics& graphics = drawing_.graphics;
     for (const int shader : missing) {
         work.texts.push_back({shader, std::string(graphics.shader_name(shader)), std::string(graphics.vertex_text(shader)), std::string(graphics.fragment_text(shader))});
     }
     constexpr size_t kStack = 4 * 1024 * 1024;
-    work.thread = SDL_CreateThreadWithStackSize(RoomPrograms::run, "room shaders", kStack, &work);
-    if (work.thread) engine_->hd_view.prepare_in_forest(true);
+    work.thread = SDL_CreateThreadWithStackSize(BackgroundPrograms::run, title ? "title shaders" : "room shaders", kStack, &work);
+    if (work.thread && !title) engine_->hd_view.prepare_in_forest(true);
 }
 
 Play::Play() = default;
@@ -207,8 +246,8 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
 void Play::stop() {
     if (!engine_) return;
     // The window can go away at once. Its context must stay until Mesa has returned from the current link.
-    if (room_programs_ && room_programs_->thread && program_->window.handle()) SDL_HideWindow(program_->window.handle());
-    room_programs_.reset();
+    if (programs_ && programs_->thread && program_->window.handle()) SDL_HideWindow(program_->window.handle());
+    programs_.reset();
     drawing_.graphics.resume();
     engine_->session.leave();
     if (begun_) keep_quality(*engine_);
@@ -243,8 +282,8 @@ void Play::resume() {
 
 // It may come at any time while start() runs, so afterwards everybody can go on.
 bool Play::renew(std::string& error) {
-    if (room_programs_) engine_->hd_view.prepare_in_forest(false);
-    room_programs_.reset();
+    if (programs_) engine_->hd_view.prepare_in_forest(false);
+    programs_.reset();
     if (drawing_.graphics.largest_texture() == 0) return true;
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
@@ -337,7 +376,15 @@ void Play::recall_shaders() {
 bool Play::work_on_shaders() {
     ShaderSet& shaders = engine_->hd_view.shaders();
     const double begin = Clock::now();
-    if (room_programs_ && room_programs_->thread && !shaders.for_title() && room_programs_->has_any(shaders.for_rooms())) return true;
+    if (!programs_ && shaders.for_title() && shaders.is_asked() && !program_->options.counted() && !has_head_start_ &&
+        title_quality_ != static_cast<int>(shaders.requested()) && shaders.are_missing()) {
+        if (!pictures_) return true;  // send the first picture before starting another context
+        begin_programs(true);
+    }
+    if (programs_ && programs_->thread) {
+        if (programs_->title) return shaders.work(static_cast<double>(programs_->made.load()) / static_cast<double>(programs_->texts.size()));
+        if (!shaders.for_title() && programs_->has_any(shaders.for_rooms())) return true;
+    }
     const bool were_missing = shaders.are_missing(), goes_on = shaders.work();
     if (const double seconds = Clock::now() - begin; seconds > TimeSpent::kShort) {
         program_->spent.add(TimeSpent::kDrawing, "shader " + std::string(shaders.longest_part().shader), seconds);
@@ -434,12 +481,15 @@ bool Play::draw(const ShownPart& part) {
         program_->spent.add(TimeSpent::kDrawing, "settings", Clock::now() - now);
     }
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
-    if (room_programs_ && room_programs_->thread && room_programs_->state != RoomPrograms::kWorking) {
-        room_programs_->take(drawing_.graphics);
-        view.prepare_in_forest(false);
+    if (programs_ && programs_->thread && programs_->state != BackgroundPrograms::kWorking) {
+        programs_->take(drawing_.graphics);
+        if (programs_->title) {
+            if (programs_->state == BackgroundPrograms::kFailed) log_line("Title shaders: the second context failed, the window prepares them");
+            programs_.reset();
+        } else view.prepare_in_forest(false);
     }
     if (holds || engine_->vista.waits()) work_on_shaders();
-    else if (!room_programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_rooms();
+    else if (!programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_programs(false);
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
