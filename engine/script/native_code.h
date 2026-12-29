@@ -7,6 +7,7 @@
 // still interpreted, and both kinds call each other. Without these two lines everything is interpreted.
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "script/function.h"
@@ -70,6 +71,7 @@ struct NativeCode {
     Table<const char*> start_codes;  // all there are, in the order in which they run, also those that are interpreted
     Table<NativeAsset> assets;       // every asset that the code names
     void (*start)(Engine&);          // gives the code what it needs of the rest of the program
+    uint32_t rules = 0;              // scripts and the numbers their names got
 };
 
 // The one that the compiler has made of the game's scripts. It is only there in programs that are built with them.

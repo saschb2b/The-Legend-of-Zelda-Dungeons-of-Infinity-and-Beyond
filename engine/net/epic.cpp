@@ -11,7 +11,7 @@ struct EpicMeeting final : Meeting {
     State current = State::kOff;
 
     void step(double) override {}
-    void invite(const std::string&, int) override { current = State::kFailed; }
+    void invite(const std::string&, int, const Code*) override { current = State::kFailed; }
     void join(const Code&, const std::string&) override { current = State::kFailed; }
     void answer(bool) override {}
     void leave() override { current = State::kOff; }
@@ -33,7 +33,7 @@ int check_epic() {
 
 bool test_epic_pages(bool) { return false; }
 bool epic_available(const std::string&) { return false; }
-std::unique_ptr<Meeting> epic_meeting(const std::string&) { return std::make_unique<EpicMeeting>(); }
+std::unique_ptr<Meeting> epic_meeting(const std::string&, uint32_t) { return std::make_unique<EpicMeeting>(); }
 
 }  // namespace beyond
 
@@ -84,9 +84,10 @@ struct EpicMeeting final : Meeting {
     std::shared_ptr<Room> link;
 
     void step(double now) override { link->step(now); }
-    void invite(const std::string& name, int most) override {
+    void invite(const std::string& name, int most, const Code* shared) override {
         link->most = most;
-        link->start(State::kAsking, {}, name);
+        link->shared = shared != nullptr;
+        link->start(State::kAsking, shared ? *shared : Code{}, name);
     }
     void join(const Code& code, const std::string& name) override { link->start(State::kLooking, code, name); }
     void leave() override { link->stop(); }
@@ -109,6 +110,15 @@ struct EpicMeeting final : Meeting {
     }
     void answer(int place, bool yes) override {
         if (auto* peer = guest(place)) link->answer(*peer, yes);
+    }
+    void full(int place) override {
+        auto* peer = guest(place);
+        if (!peer || peer->state != State::kKnocking) return;
+        const uint8_t full = '=';
+        link->send(*peer, &full, 1, true);
+        if (!peer->id) return;
+        peer->state = State::kOff;
+        peer->deadline = link->now + 5;
     }
     void part(int place) override {
         if (auto* peer = guest(place)) {
@@ -298,7 +308,11 @@ void Room::ready(EOS_ProductUserId user) {
 namespace beyond {
 
 bool epic_compiled() { return true; }
-std::unique_ptr<Meeting> epic_meeting(const std::string& file) { return epic::meeting(std::make_shared<epic::Room>(file)); }
+std::unique_ptr<Meeting> epic_meeting(const std::string& file, uint32_t rules) {
+    auto room = std::make_shared<epic::Room>(file);
+    room->rules = rules;
+    return epic::meeting(room);
+}
 
 }  // namespace beyond
 

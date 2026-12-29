@@ -45,6 +45,11 @@ class Seeds:
                 self.put('json', f'{name}-{number}', b'\x20' + text)
         self.put('save', 'options', b'\1[Display]\r\nHD2D="0"\r\n# a remark\r\n\r\n[Audio]\r\nMusicVol=0.9\r\n')
 
+    def home(self):
+        for kind in range(8):
+            body = b'Robin' if kind <= 2 else b'buttons' if kind == 6 else b''
+            self.put('home', str(kind), struct.pack('<4sBB4BQ', b'BNDY', 4, kind, 2, 4, 8, 11, 42) + body)
+
     def texts(self):
         for name, text in {'numbers': '[0,-1,1.5,1e300,-2e-300,12345678901234567890]', 'texts': r'["a\u00e4\ud83d\ude00\n\"","\/"]',
                            'inside': '[[[[{"a":{"b":[null,true,false]}}]]]]', 'spaces': ' {\n "a" : 1 ,\t"a":2 }\r\n'}.items():
@@ -132,7 +137,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__.strip())
     seeds = Seeds(Path(sys.argv[1]))
-    for make in (seeds.saves, seeds.texts, seeds.statistics, seeds.packed, seeds.pictures, seeds.models, seeds.sounds, seeds.devices, seeds.kept, seeds.original):
+    for make in (seeds.saves, seeds.texts, seeds.home, seeds.statistics, seeds.packed, seeds.pictures, seeds.models, seeds.sounds, seeds.devices, seeds.kept, seeds.original):
         make()
 
 

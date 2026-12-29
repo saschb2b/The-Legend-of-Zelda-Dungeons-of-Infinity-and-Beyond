@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "system/certificates.h"
 #include "system/loading_thread.h"
+#include "system/switch.h"
 
 namespace beyond {
 
@@ -26,10 +27,14 @@ struct Network {
     const bool there;
 };
 
-bool find_network() {
+}  // namespace
+
+bool switch_network() {
     static const Network network;
     return network.there;
 }
+
+namespace {
 
 struct Transfer {
     explicit Transfer(System& to) : system(to), curl(curl_easy_init()) {}
@@ -112,7 +117,7 @@ void set_up(Transfer& transfer) {
 }  // namespace
 
 Download::Problem load(System& system) {
-    if (!find_network()) return Download::Problem::kNoNetwork;
+    if (!switch_network()) return Download::Problem::kNoNetwork;
     Transfer transfer(system);
     if (!transfer.curl) return Download::Problem::kNoWay;
     set_up(transfer);

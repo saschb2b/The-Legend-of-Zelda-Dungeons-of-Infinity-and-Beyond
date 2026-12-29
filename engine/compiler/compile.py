@@ -65,7 +65,8 @@ def main():
         print(line, file=sys.stderr)
     if troubles and not given.lenient:
         return 1
-    content = output.tables(program, units, written, numbers)
+    content, rules = output.tables(program, units, written, numbers, known)
+    output.write(given.out / 'rules.txt', rules + '\n')
     for n, unit in enumerate(units):
         output.write(given.out / f'scripts_{n:02}.cpp', unit.text())
     output.write(given.out / 'tables.cpp', content)

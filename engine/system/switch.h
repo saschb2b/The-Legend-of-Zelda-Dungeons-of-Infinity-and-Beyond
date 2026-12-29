@@ -11,6 +11,9 @@ namespace beyond {
 // Everything that belongs to the game lies here. The program lies where the player has put it.
 constexpr const char* kSwitchFolder = "sdmc:/switch/dungeons-of-infinity-and-beyond";
 
+// Downloads and invitations share the console's sockets.
+bool switch_network();
+
 // The file of this program, as whoever opened it has called it. Otherwise that of the release, where most players have it.
 std::string switch_program();
 

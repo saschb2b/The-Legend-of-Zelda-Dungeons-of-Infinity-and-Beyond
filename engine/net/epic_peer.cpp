@@ -156,10 +156,11 @@ void Room::disconnect(Peer& peer, bool gone) {
     peer.id = nullptr;
     ++peer.generation;
     peer.deadline = peer.heard = 0;
+    const bool admitted = peer.taken;
     peer.relay = peer.taken = false;
     peer.packets.clear();
     // Keep an admitted guest's place until the session has taken him out of the game.
-    if (gone && peer.state == State::kTogether) peer.state = State::kFailed;
+    if (gone && admitted && peer.state == State::kTogether) peer.state = State::kFailed;
     else {
         peer.state = State::kOff;
         peer.name.clear();
@@ -259,6 +260,7 @@ void Room::handshake(Peer& peer, const uint8_t* bytes, size_t size) {
         }
         return;
     }
+    if (!host && peer.state == State::kJoining && size == 1 && bytes[0] == '=') return stop(Why::kFull);
     if (peer.state != State::kJoining || size != 1 || peer.name.empty() || bytes[0] != (host ? '!' : '+')) return lost(peer);
     peer.state = State::kTogether;
     peer.deadline = 0;

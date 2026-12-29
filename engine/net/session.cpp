@@ -17,6 +17,11 @@ namespace {
 class Pretend final : public Meeting {
 public:
     explicit Pretend(bool four) : last_(four ? 3 : 1) {}
+    bool at_home() const override { return !home_.empty(); }
+    bool online() const override { return home_ != "local" && home_ != "denied"; }
+    void allow_internet(bool yes) override {
+        if (yes && state_ == State::kFailed && why_ == Why::kNoGame) begin(State::kLooking, 30);
+    }
 
     void step(double) override {
         if (wait_ == 0 || --wait_ > 0) return;
@@ -36,7 +41,8 @@ public:
             }
             break;
         case State::kLooking:
-            if (code_.things == kCode.things) begin(State::kJoining, 60);
+            if (home_ == "denied") begin(State::kFailed, 0, Why::kPermission);
+            else if (code_.things == kCode.things) begin(State::kJoining, 60);
             else begin(State::kFailed, 0, Why::kNoGame);
             break;
         case State::kJoining:
@@ -46,7 +52,7 @@ public:
         default: break;
         }
     }
-    void invite(const std::string&, int) override {
+    void invite(const std::string&, int, const Code*) override {
         leave();
         code_ = kCode;
         begin(State::kAsking, 30);
@@ -58,7 +64,7 @@ public:
         names_[0] = "Robin";
         names_[1] = "Iris";
         names_[last_ == 3 ? 2 : 1] = name;
-        begin(State::kLooking, 30);
+        begin(State::kLooking, home_ == "local" ? 60 : 30);
     }
     void answer(bool yes) override { answer(visitor_, yes); }
     void answer(int guest, bool yes) override {
@@ -106,6 +112,7 @@ private:
     State places_[4]{};
     unsigned visits_[4]{};
     const int last_;
+    const std::string home_ = SDL_getenv("BEYOND_TEST_HOME") ? SDL_getenv("BEYOND_TEST_HOME") : "";
     int visitor_ = 0, next_ = 1, wait_ = 0;
     State state_ = State::kOff;
     Why why_ = Why::kNothing;
@@ -153,6 +160,7 @@ void Session::invite(const std::string& name, int most) {
         host_ = true;
         name_ = name;
         meeting_->invite(name, most_);
+        first_visit_ = meeting_->visit(1);
     }
 }
 
@@ -202,11 +210,17 @@ void Session::leave() {
     if (meeting_) meeting_->leave();
 }
 
+// Even a knock that the host refused shows that the invitation got through.
+bool Session::waiting_for_knock(double now) const {
+    return host_ && reported_ && !played_ && at_home() && now - opened_ >= 10 && meeting_->visit(1) == first_visit_;
+}
+
 void Session::step(double now) {
     if (!meeting_) return;
     meeting_->step(now);
     if (host_ && !reported_ && code(0) >= 0) {
         log_line("Together: code %d-%d-%d-%d", code(0), code(1), code(2), code(3));
+        opened_ = now;
         reported_ = true;
     }
     if (host_) {
@@ -281,7 +295,7 @@ const char* Session::state() const {
 }
 
 const char* Session::why() const {
-    constexpr const char* names[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime"};
+    constexpr const char* names[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime", "blocked", "permission"};
     const auto reason = failed_ == Meeting::Why::kNothing && meeting_ ? meeting_->why() : failed_;
     return names[static_cast<int>(reason)];
 }

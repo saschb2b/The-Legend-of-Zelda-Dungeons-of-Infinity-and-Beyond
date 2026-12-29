@@ -35,6 +35,7 @@ void tell_in_game(bool in_game);
 
 // Shows a page in the player's browser.
 void open_page(const std::string& address);
+bool open_app_settings();
 
 // An environment variable, empty if there is none.
 std::string environment(const std::string& name);

@@ -153,6 +153,10 @@ void check_driver(const std::string& display, bool tries, bool slow, bool flat) 
     Options options;
     options.data = kFolder;
     options.saves = kFolder + "/savedata";
+    Options test;
+    test.saves = options.saves;
+    Home::read_driver(test);
+    check(test.driver.needs_picture() == tries && test.driver.slow() == slow && test.driver.flat() == flat, "the title in a test with " + display);
     Home home;
     home.open(options);
     check(options.driver.needs_picture() == tries && options.driver.slow() == slow && options.driver.flat() == flat, "the first drawing with " + display);

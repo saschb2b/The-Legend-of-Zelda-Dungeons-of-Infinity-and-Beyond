@@ -31,7 +31,7 @@ if(BEYOND_SCRIPTS)
       list(APPEND inputs ${BEYOND_SCRIPTS}/additions.txt)
     endif()
     # It leaves files alone that stay the same, so the time of a file of its own says when it ran.
-    add_custom_command(OUTPUT ${made}/made.txt BYPRODUCTS ${sources}
+    add_custom_command(OUTPUT ${made}/made.txt BYPRODUCTS ${sources} ${made}/rules.txt
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/compile.py ${options}
       COMMAND ${CMAKE_COMMAND} -E touch ${made}/made.txt
       DEPENDS ${inputs} COMMENT "Turning the game's scripts into C++" VERBATIM)

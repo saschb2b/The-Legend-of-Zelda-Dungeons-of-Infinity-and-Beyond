@@ -16,7 +16,7 @@ Each folder is a library of its own in the build. A folder may only use those le
 | `script/` | Values and their memory, what the scripts' C++ code calls, translation of the bytecode, the interpreter, errors, the table of functions | core, data |
 | `sound/` | Mixer, WAV and Ogg Vorbis | core |
 | `draw/` | OpenGL: textures, surfaces, shaders, batches. Then sprites, text, shapes and tiles on top of them | core, data |
-| `net/` | Invitations and the wire between two players | core, sdl, system (Linux AppImage with Epic) |
+| `net/` | Invitations and the wire between two players | core, sdl, system (Linux AppImage with Epic, Switch and Android) |
 | `system/` | SDL: window, input, sound device, files, clock, loading from the network, the program's own file, platform differences | core |
 | `world/` | Instances, lists, events, rooms, layers, cameras, collisions, sequences, and how a whole frame is put together (`picture.h`) | core, data, script, draw |
 | `view/` | The HD-2D view: rooms as models, scenery, lamps, shadows, the lens ([VIEW.md](VIEW.md)) | core, data, script, draw, world |

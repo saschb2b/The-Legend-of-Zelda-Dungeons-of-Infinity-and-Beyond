@@ -17,6 +17,8 @@ void return_visit() {
     host.invite("Host", 4);
     Meeting::Code code{};
     for (int i = 0; i < 4; ++i) code.things[static_cast<size_t>(i)] = static_cast<uint8_t>(host.code(i));
+    host.step(0);
+    check(!host.waiting_for_knock(9.99) && host.waiting_for_knock(10), "ten seconds after the code");
     int previous = 0;
     for (int visit = 1; visit <= 3; ++visit) {
         guest.join(code, "Robin", 4);
@@ -24,6 +26,7 @@ void return_visit() {
         host.step(visit);
         check_same(host.state(1), "knocking", "every visit needs an answer");
         check(host.visit(1) != previous, "a new knock even with the same code and name");
+        check(!host.waiting_for_knock(12), "a knock ends the wait");
         previous = host.visit(1);
         host.answer(1, true);
         host.step(visit);

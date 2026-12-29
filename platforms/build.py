@@ -125,7 +125,7 @@ def languages():
 def number_anew(out):
     """The compiler remembers the numbers that names and texts got in earlier builds. With them the same source would not give the same
     program as in an empty folder."""
-    for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt'):
+    for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'rules.txt'):
         (out / 'scripts' / name).unlink(missing_ok=True)
 
 
@@ -499,6 +499,19 @@ def compile_on_mac(version):
 OLDEST_IOS = '14.0'
 
 
+def ios_privacy(language='en'):
+    """The stores check this against the app before installing it."""
+    local = {
+        'en': 'Find friends on your home network to play together.',
+        'de': 'Finde Freunde in deinem Heimnetz, um zusammen zu spielen.',
+        'es': 'Busca amigos en tu red local para jugar juntos.',
+        'fr': 'Retrouve tes amis sur ton réseau local pour jouer ensemble.',
+        'pt-BR': 'Encontre amigos na sua rede local para jogar juntos.',
+        'ja': '同じネットワークにいる友だちを見つけて、一緒に遊びます。',
+    }
+    return {'NSLocalNetworkUsageDescription': local[language]}
+
+
 def ios(version, program=None, out=DIST, sdk='iphoneos'):
     """The app for SideStore and AltStore, a ZIP with the folder Payload. They sign it in the name of their player. With the SDK
     `iphonesimulator` it runs in the Simulator of this Mac."""
@@ -512,6 +525,10 @@ def ios(version, program=None, out=DIST, sdk='iphoneos'):
     more = WORK / sdk / 'icon.plist'  # what the icons, which are in several sizes now, are called in the Info.plist
     run('xcrun', 'actool', HERE / 'ios/Assets.xcassets', '--compile', app, '--platform', sdk, '--minimum-deployment-target', OLDEST_IOS,
         '--target-device', 'iphone', '--target-device', 'ipad', '--app-icon', 'AppIcon', '--output-partial-info-plist', more, '--errors', '--warnings')
+    for language in languages():
+        directory = app / f'{language}.lproj'
+        directory.mkdir(exist_ok=True)
+        (directory / 'InfoPlist.strings').write_bytes(plistlib.dumps(ios_privacy(language)))
     every_way = [f'UIInterfaceOrientation{way}' for way in ('Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight')]
     (app / 'Info.plist').write_bytes(plistlib.dumps({
         'CFBundleName': TITLE, 'CFBundleDisplayName': 'Dungeons', 'CFBundleExecutable': TITLE, 'CFBundleIdentifier': PACKAGE, 'CFBundlePackageType': 'APPL',
@@ -525,6 +542,7 @@ def ios(version, program=None, out=DIST, sdk='iphoneos'):
         'UIApplicationSupportsIndirectInputEvents': True, 'GCSupportsControllerUserInteraction': True,
         'LSSupportsGameMode': True, 'GCSupportsGameMode': True,  # controllers answer faster then. The second one is for the first versions of iOS 18
         'CADisableMinimumFrameDurationOnPhone': True,  # without it an iPhone whose display has 120 Hz shows 60 pictures
+        **ios_privacy(), 'NSBonjourServices': ['_beyond._udp'],
         'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}, 'ITSAppUsesNonExemptEncryption': False, **plistlib.loads(more.read_bytes())}))
     run('codesign', '--force', '--sign', '-', app)
     if sdk != 'iphoneos':
@@ -647,6 +665,16 @@ def version(text):
     return text
 
 
+def game_rules(target):
+    """Both programs in the Android app must agree too."""
+    folder = WORK / ('iphoneos' if target == 'ios' else target)
+    builds = [folder / abi for abi in ABIS] if target == 'android' else [folder]
+    sums = {(out / 'scripts/rules.txt').read_text().strip() for out in builds}
+    if len(sums) != 1 or not re.fullmatch('[0-9a-f]{8}', next(iter(sums))):
+        sys.exit(f'{target} has different or missing game rules: {sorted(sums)}')
+    return sums.pop()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('target', choices=TARGETS)
@@ -661,6 +689,11 @@ def main():
         lacks = [name for name in ('BEYOND_EOS', *VALUES) if not os.environ.get(name)]
         print(f'Without online play: {", ".join(lacks)} is not there.' if lacks else 'With online play.')
     TARGETS[args.target](args.version, args.program, **({'sdk': 'iphonesimulator'} if args.simulator else {}))
+    if not args.program and not args.simulator and args.target != 'web':
+        rules = game_rules(args.target)
+        print(f'Game rules: {args.target} {rules}')
+        if os.environ.get('GITHUB_REF_TYPE') == 'tag':
+            (DIST / 'rules.txt').write_text(rules + '\n')
 
 
 if __name__ == '__main__':

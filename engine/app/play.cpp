@@ -218,7 +218,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     engine_ = std::make_unique<Engine>(std::move(game), drawing_, mixer_, program.files, program.input, program.window, program.clock, program.languages, options);
     split_ = std::make_unique<Split>(*engine_);
     Engine& engine = *engine_;
-    start_online();
+    start_online(scripts ? scripts->rules : 0);
     engine.about.version = version();
     engine.about.chip = chip;
     program.meanwhile();

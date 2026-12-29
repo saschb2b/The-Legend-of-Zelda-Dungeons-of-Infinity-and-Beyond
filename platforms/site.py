@@ -11,10 +11,12 @@ app and learn about new versions (https://faq.altstore.io/developers/make-a-sour
 import datetime
 import html
 import json
+import plistlib
 import re
 import shutil
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'engine/tools')]
@@ -28,6 +30,10 @@ SHOTS = ('village-deep', 'forest-deep', 'shot-temple', 'shot-shop', 'mines-deep'
 
 def source(version, app, day):
     """The stores compare the app with this, so nothing here may differ from its Info.plist. Older ones read the newest version beside `versions`."""
+    # The published release can be older than the pages.
+    with ZipFile(app) as package:
+        about = plistlib.loads(package.read(f'Payload/{build.TITLE}.app/Info.plist'))
+    privacy = {key: value for key, value in about.items() if key.endswith('UsageDescription')}
     icon = build.HOME + 'play/icon-512.png'
     newest = {'version': version, 'buildVersion': str(build.one_number(version)), 'marketingVersion': version, 'date': day,
               'localizedDescription': f'What is new: {RELEASES}/tag/v{version}',
@@ -39,7 +45,7 @@ def source(version, app, day):
             'localizedDescription': 'A fan-made roguelike with a new dungeon every run, drawn in HD-2D. The first start gets the original game by Justin Bohemier from PortMaster '
                                     '(46 MB), after that it needs no network. With buttons on the glass or a controller. Free and open source, and not affiliated with Nintendo.',
             'iconURL': icon, 'tintColor': COLOUR, 'screenshots': [{'imageURL': f'{build.HOME}media/{shot}.webp', 'width': 1280, 'height': 960} for shot in SHOTS],
-            'versions': [newest], 'appPermissions': {'entitlements': [], 'privacy': {}},
+            'versions': [newest], 'appPermissions': {'entitlements': [], 'privacy': privacy},
             'version': version, 'versionDate': day, 'versionDescription': newest['localizedDescription'], 'downloadURL': newest['downloadURL'], 'size': newest['size']}]}
 
 

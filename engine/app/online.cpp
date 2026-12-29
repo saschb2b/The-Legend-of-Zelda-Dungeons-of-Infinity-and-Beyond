@@ -5,21 +5,35 @@
 #include <string_view>
 
 #include "app/split.h"
+#include "app/version.h"
 #include "core/log.h"
+#include "core/zip.h"
 #include "library/engine.h"
 #include "library/whole_state.h"
 #include "net/epic.h"
 #include "net/home.h"
+#include "net/invitation.h"
+#include "net/nearby.h"
 
 namespace beyond {
 
-void Play::start_online() {
+void Play::start_online(uint32_t rules) {
     Engine& engine = *engine_;
     const Options& options = engine.options;
     if (options.together_test) return;
-    if (options.through == "epic" && epic_compiled()) engine.session.use(epic_meeting(options.online));
-    if (options.through == "loop") engine.session.use(loop_meeting());
-    if (options.through.compare(0, 5, "home:") == 0) engine.session.use(home_meeting(static_cast<uint16_t>(std::atoi(options.through.c_str() + 5))));
+    // A rule in C++ can change without changing any of the scripts.
+    const std::string_view release = version();
+    rules = crc32({reinterpret_cast<const uint8_t*>(release.data()), release.size()}, rules);
+    if (options.through.empty()) {
+        auto internet = epic_compiled() ? epic_meeting(options.online, rules) : nullptr;
+        engine.session.use(invitation(home_meeting(home::kPort, rules), std::move(internet)));
+    }
+    if (options.through == "epic" && epic_compiled()) engine.session.use(epic_meeting(options.online, rules));
+    if (options.through == "loop") engine.session.use(loop_meeting(rules));
+    if (options.through.compare(0, 5, "home:") == 0) {
+        const auto port = static_cast<uint16_t>(std::atoi(options.through.c_str() + 5));
+        engine.session.use(invitation(home_meeting(port, rules), nullptr));
+    }
     if (options.together.compare(0, 5, "join:") == 0) engine.files.set_guest(true);
 }
 

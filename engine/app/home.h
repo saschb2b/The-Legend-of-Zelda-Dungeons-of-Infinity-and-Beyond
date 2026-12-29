@@ -25,6 +25,8 @@ public:
     // False if another program has the saves. Then nothing has changed, and this can be called once more to go on `anyway`.
     bool open(Options& options, bool anyway = false);
 #ifdef __APPLE__
+    // A test with its own folder skips the first page, but the title still needs to know the driver.
+    static void read_driver(Options& options);
     // After the game has opened its settings, so a download alone never changes them.
     static void keep_driver(const DriverTrial& driver, Files& files);
 #endif

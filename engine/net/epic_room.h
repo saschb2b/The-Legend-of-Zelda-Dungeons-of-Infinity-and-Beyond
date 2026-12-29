@@ -31,6 +31,8 @@ struct Room {
     explicit Room(const std::string& path, Sdk& service = library()) : sdk(service), file(path) {}
     ~Room();
 
+    std::string bucket() const;
+    uint32_t rules = 0;
     Sdk& sdk;
     std::string file;
     EOS_HPlatform platform = nullptr;
@@ -51,7 +53,7 @@ struct Room {
     std::string name, lobby;
     bool host = false;
     bool starting = false, busy = false, retiring = false, renewing = false;
-    bool any_version = false;
+    bool any_version = false, shared = false;
     int attempts = 0;
     double now = -1, began = 0, deadline = 0, again = 0;
 

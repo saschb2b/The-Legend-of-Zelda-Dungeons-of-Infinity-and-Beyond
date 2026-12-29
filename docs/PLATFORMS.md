@@ -74,7 +74,17 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **On one screen**, on every system, up to four can play: press a button on another controller while you play, and another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
 
-**Over the internet** on Windows, macOS and Linux, up to four can play. Choose **Together > Invite a friend** and tell your friends which four things appear. Each picks them under **Join a friend**. You decide who comes in, one at a time. Everyone needs the same version. Nobody has to sign in. Before the first time the game says what Epic Online Services gets, a network address and a random number for the device, and asks whether you want that. If one friend loses the connection, the others play on. The same four things let that friend knock again. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
+**On your home network**, up to four can play on separate devices with the same version of the game. This works in the installed game on every system. The browser only offers one screen. Choose **Together > Invite a friend** and tell your friends which four things appear. Each picks them under **Join a friend**. You decide who comes in, one at a time. If Windows asks, allow the game on your private network. On an iPhone or iPad, allow access to the local network.
+
+If the code finds no game, check the four pictures and choose **Try again**. Both devices need to be able to reach each other. Guest Wi-Fi often keeps devices apart, even when both show the same network name. Try the main home network. On an iPhone or iPad, **Settings** opens the game's page. Turn on **Local Network** and come back to search again.
+
+A guest looks on each local network, even when a virtual adapter comes before Wi-Fi. Friends using a VPN that carries local broadcasts may also find each other. We have not tried playing over a VPN.
+
+If the host has a firewall, the game listens on **UDP port 43877**. Check the game's permission on the private network, including on Linux. On Windows, choose **Allow** when Windows Security asks about the game on your home network. If you cannot see the question in full screen, use Alt+Tab to look behind the game. To change a previous answer, open [Windows Security > Firewall & network protection > Allow an app through firewall](https://support.microsoft.com/en-us/windows/security/windows-security/firewall-and-network-protection-in-the-windows-security-app), choose **Change settings** and allow the game on private networks. Keep your firewall on. No port forwarding on the router is needed.
+
+**Over the internet**, friends on Windows, macOS and Linux can use those same four things. Choose **Over the internet too** on your invitation. Friends joining from outside your home network can agree to play online when the game asks. Nobody has to sign in. The game explains what Epic Online Services gets before you agree. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
+
+If a friend loses the connection, the others play on. The same four things let that friend knock again.
 
 The adventure belongs to whoever invites. The friend's own saves, options and records stay as they are.
 

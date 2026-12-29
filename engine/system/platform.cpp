@@ -178,6 +178,14 @@ void open_page(const std::string& address) {
     if (address.compare(0, 8, "https://") == 0) SDL_OpenURL(address.c_str());
 }
 
+bool open_app_settings() {
+#ifdef __IPHONEOS__
+    return SDL_OpenURL("app-settings:") == 0;
+#else
+    return false;
+#endif
+}
+
 std::string host_of_page() {
 #if defined(__EMSCRIPTEN__)
     uint8_t text[200];

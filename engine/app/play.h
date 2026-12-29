@@ -163,7 +163,7 @@ private:
     bool draw_aside();
     void change_variables(int64_t step);
     void tidy_memory();
-    void start_online();
+    void start_online(uint32_t rules);
     bool take_game(const std::vector<uint8_t>& game, bool away, std::string& error);
     void after_input();
     bool invited_ = false, online_ = false, silent_ = false, stands_ = false, tell_silence_ = false;

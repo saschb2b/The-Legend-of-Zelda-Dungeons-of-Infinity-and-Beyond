@@ -24,7 +24,7 @@ struct Program {
 };
 constexpr Program kPrograms[] = {
     {"answer", fuzz_answer}, {"archive", fuzz_archive}, {"cache", fuzz_cache}, {"controllers", fuzz_controllers}, {"devices", fuzz_devices},
-    {"json", fuzz_json}, {"models", fuzz_models}, {"notes", fuzz_notes}, {"options", fuzz_options}, {"picture", fuzz_picture},
+    {"home", fuzz_home}, {"json", fuzz_json}, {"models", fuzz_models}, {"notes", fuzz_notes}, {"options", fuzz_options}, {"picture", fuzz_picture},
     {"releases", fuzz_releases}, {"save", fuzz_save}, {"shaders", fuzz_shaders}, {"sounds", fuzz_sounds}, {"statistics", fuzz_statistics}, {"unzip", fuzz_unzip},
 };
 

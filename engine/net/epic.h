@@ -10,7 +10,7 @@ bool epic_compiled();
 
 // An empty path uses the settings supplied at build time. Neither of these loads the library or starts the network.
 bool epic_available(const std::string& file = {});
-std::unique_ptr<Meeting> epic_meeting(const std::string& file = {});
+std::unique_ptr<Meeting> epic_meeting(const std::string& file = {}, uint32_t rules = 0);
 
 // For --online alone. Print the result without initializing the SDK. Exit immediately with the returned code.
 int check_epic();

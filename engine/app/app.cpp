@@ -64,6 +64,9 @@ int App::start(int count, char** arguments) {
         home_.open(options_, true);  // most likely nobody plays there, and it hangs
     }
     if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
+#ifdef __APPLE__
+    if (!by_player) Home::read_driver(options_);
+#endif
     if (options_.tries_hdr) hdr_trial_.start(options_.folder);
     const std::string away = options_.hidden ? environment("BEYOND_TEST_HDR_AWAY") : std::string();
     if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;

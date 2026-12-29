@@ -72,6 +72,7 @@ def main():
     parser.add_argument('--seeds', default='2')
     parser.add_argument('--port', type=int, default=21960, help='the first of those that are used')
     parser.add_argument('--keep', type=Path, help='a folder for the logs')
+    friends.guest_options(parser)
     given = parser.parse_args()
     # What friends.py wants to know beside that
     vars(given).update(trace=False, do=[], view=0, guest_view=-1, online=None, old=False, apart='', pictures=30)

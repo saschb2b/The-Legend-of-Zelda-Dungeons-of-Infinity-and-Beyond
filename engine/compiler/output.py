@@ -1,5 +1,6 @@
 """Writes the C++ files: the functions, with what each file has to declare before them, and the tables of everything there is."""
 import json
+import zlib
 
 import functions
 from cpp import MEMBERS, Code, free_name, maybe_macros, new_name, number, text, words_in, wrapped
@@ -171,7 +172,7 @@ def is_there(function):
     return function.what != 'start' or bool(function.body.parts[0])
 
 
-def tables(program, units, written, numbers):
+def tables(program, units, written, numbers, words=None):
     """The tables of script/native_code.h."""
     names = program.names
     lines = [HEAD + '#include "compiler/direct.h"', '#include "script/native_code.h"', '', 'namespace beyond {', '', 'namespace game {']
@@ -199,9 +200,15 @@ def tables(program, units, written, numbers):
     in_order = sorted(assets.values(), key=lambda asset: (asset.thing, asset.number))
     lines += table('NativeAsset', 'assets', [f'{{Thing::{asset.thing}, {asset.number}, {text(asset.name)}}}' for asset in in_order])
     lines += ['}  // namespace', '']
-    lines += ['const NativeCode game_scripts = {functions, statics, library, names, globals, own, events, start_codes, assets, start_direct};', '']
+    # A packed game uses the numbers of this build. Even the same scripts can have other numbers after an edit.
+    rules = zlib.crc32('\n'.join(lines).encode())
+    # Text keys are numbered in the order they appear.
+    rules = zlib.crc32(json.dumps(words).encode(), rules)
+    for script in program.texts:
+        rules = zlib.crc32(script.text.encode() + b'\0', rules)
+    lines += [f'const NativeCode game_scripts = {{functions, statics, library, names, globals, own, events, start_codes, assets, start_direct, 0x{rules:08x}u}};', '']
     lines += ['}  // namespace beyond', '']
-    return '\n'.join(lines)
+    return '\n'.join(lines), f'{rules:08x}'
 
 
 def table(type, name, rows):

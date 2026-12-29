@@ -1,0 +1,67 @@
+# The two halves of the Mac program play one adventure together, with the same game scripts as the handheld test.
+name: Two processors
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/processors.yml
+      - tests/platforms/home.sh
+      - tests/platforms/home_sample.py
+permissions:
+  contents: read
+concurrency:
+  group: processors-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Play from the title to the last floor on Intel and Apple silicon
+        run: |
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+          tests/platforms/home.sh macos original
+  home:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install SDL and the build tools on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev
+      - name: Install SDL and the build tools on Windows
+        if: runner.os == 'Windows'
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc 'pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          'C:\msys64\ucrt64\bin' >> $env:GITHUB_PATH
+          # Let the display code see the Windows 10 headers. The tests have their own main.
+          'CXXFLAGS=-DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DSDL_MAIN_HANDLED' >> $env:GITHUB_ENV
+      - name: Check invitations, return visits and two copies of the game
+        shell: bash
+        run: |
+          config=Release
+          if [[ "$RUNNER_OS" == Windows ]]; then config=Debug; fi
+          cmake -S engine -B build -G Ninja -DCMAKE_BUILD_TYPE="$config" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          cmake --build build --parallel 3 --target test_net_home test_net_meeting test_library_online
+          build/test_net_home
+          build/test_net_meeting
+          python engine/tests/online.py --build build --small

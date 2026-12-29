@@ -8,6 +8,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -189,7 +190,13 @@ class ComputerTests(Case):
         app = f'Payload/{build.TITLE}.app/'
         self.assertEqual(self.asked[-1], ('codesign', '--force', '--sign', '-', build.WORK / 'iphoneos' / app))
         with ZipFile(package) as archive:
-            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'})
+            texts = {f'{language}.lproj/InfoPlist.strings' for language in build.languages()}
+            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'} | texts)
+            for name in texts:
+                words = plistlib.loads(archive.read(app + name))
+                self.assertEqual(set(words), {'NSLocalNetworkUsageDescription'})
+                self.assertTrue(words['NSLocalNetworkUsageDescription'].strip())
+                self.assertEqual(words, build.ios_privacy(name.split('.')[0]))
             about = plistlib.loads(archive.read(app + 'Info.plist'))
             program = archive.getinfo(app + about['CFBundleExecutable'])
             self.assertEqual(archive.read(app + 'licenses.txt').decode(), build.licenses('ios'))
@@ -198,7 +205,8 @@ class ComputerTests(Case):
         self.assertEqual([about[name] for name in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion')],
                          [build.PACKAGE, '3.0.0-beta.4', '3000004', build.OLDEST_IOS])
         self.assertEqual((about['CFBundleName'], about['CFBundleDisplayName']), (build.TITLE, 'Dungeons'))  # the second one is under the icon
-        self.assertEqual([name for name in about if name.endswith('UsageDescription')], [])  # and refuse an app that asks for more than that says
+        self.assertEqual({name: about[name] for name in about if name.endswith('UsageDescription')}, build.ios_privacy())
+        self.assertEqual(about['NSBonjourServices'], ['_beyond._udp'])
         self.assertEqual(about['CFBundleIcons'], {'from': 'actool'})
         self.assertEqual(about['CFBundleLocalizations'], build.languages())
         self.assertTrue(about['UIFileSharingEnabled'] and about['LSSupportsOpeningDocumentsInPlace'])  # the saves are in Files
@@ -463,10 +471,42 @@ class LicenseTests(unittest.TestCase):
 
 
 class CompileTests(Case):
+    def test_game_rules(self):
+        for folder in ('windows', 'iphoneos', *(f'android/{abi}' for abi in build.ABIS)):
+            path = build.WORK / folder / 'scripts/rules.txt'
+            path.parent.mkdir(parents=True)
+            path.write_text('1234abcd\n')
+        for target in ('windows', 'ios', 'android'):
+            self.assertEqual(build.game_rules(target), '1234abcd')
+        path.write_text('87654321\n')
+        with self.assertRaises(SystemExit):
+            build.game_rules('android')
+
+    def test_rules_follow_scripts_and_the_numbers_in_a_saved_game(self):
+        scripts = self.folder / 'game/scripts'
+        scripts.mkdir(parents=True)
+
+        def rules(building, words, keys=()):
+            out = self.folder / building
+            texts = self.folder / 'texts.json'
+            texts.write_text(json.dumps({'texts': dict.fromkeys(keys, []), 'values': []}))
+            (scripts / 'Visit.gml').write_text(words)
+            subprocess.run([sys.executable, '-B', build.ROOT / 'engine/compiler/compile.py', '--scripts', scripts.parent,
+                            '--names', build.ROOT / 'game/names.json', '--texts', texts, '--out', out], check=True)
+            return (out / 'rules.txt').read_text()
+
+        first = 'global.visits = 1;'
+        clean = rules('one', first)
+        self.assertNotEqual(clean, rules('one', 'global.visits = 2;'))
+        self.assertEqual(clean, rules('two', first))
+        rules('three', 'global.removed = 1;')
+        self.assertNotEqual(clean, rules('three', first))
+        self.assertNotEqual(rules('one', first, ('a', 'b')), rules('one', first, ('b', 'a')))
+
     def test_an_old_folder_gives_the_program_of_an_empty_one(self):
         scripts = build.WORK / 'linux/scripts'
         scripts.mkdir(parents=True)
-        for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'scripts_00.cpp'):
+        for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'rules.txt', 'scripts_00.cpp'):
             (scripts / name).touch()
         with patch.multiple(build, additions=lambda *_: None, in_container=lambda *_, **__: None):
             build.compile('linux', '3.0.0')

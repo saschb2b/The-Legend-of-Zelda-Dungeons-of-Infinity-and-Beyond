@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "core/zip.h"
+#include "net/home_packet.h"
 #include "net/packets.h"
 #include "tests/system_checks.h"
 
@@ -280,6 +281,35 @@ void two_only() {
     check(guest.gone() && !guest.has_game(), "no third place in a game for two");
 }
 
+void home_packets() {
+    using namespace home;
+    const uint8_t things[] = {2, 4, 8, 11};
+    Block packet(kHeader + kMost + 1, 'a');
+    std::memcpy(packet.data(), &kMagic, 4);
+    std::memcpy(packet.data() + 6, things, 4);
+    packet[4] = kWireVersion;
+    for (unsigned kind = 0; kind < 256; ++kind) {
+        packet[5] = static_cast<uint8_t>(kind);
+        for (size_t size = 0; size <= packet.size(); ++size) {
+            const bool name = kind <= kYes && size > kGreeting && size <= kGreeting + kName;
+            const bool answer = ((kind >= kNo && kind <= kBusy) || kind == kLeft) && size == kHeader;
+            const bool game = kind == kGame && size > kHeader && size <= kHeader + kMost;
+            if (valid({packet.data(), size}, things) != (name || answer || game)) return check(false, "broken home packet");
+        }
+    }
+    packet[5] = kKnock;
+    packet[4] = 3;
+    check(valid({packet.data(), kHeader + 1}, things), "a knock from the previous version");
+    packet[4] = kWireVersion;
+    const Bytes knock{packet.data(), kGreeting + kName};
+    for (size_t i = 0; i < knock.size; ++i) {
+        if (i == 4 || i == 5 || (i >= 10 && i < kGreeting)) continue;
+        packet[i] ^= 128;
+        check(!valid(knock, things), "wrong header, code or name");
+        packet[i] ^= 128;
+    }
+}
+
 void broken() {
     Line line;
     Packets one(std::make_unique<End>(line, 0), true, 0), two(std::make_unique<End>(line, 1), false, 0);
@@ -336,6 +366,7 @@ int main() {
     slow_start();
     first_picture();
     two_only();
+    home_packets();
     broken();
     return result();
 }

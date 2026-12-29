@@ -16,6 +16,13 @@ public:
     Packets* packets() { return packets_.get(); }
     void lost(Meeting::Why why = Meeting::Why::kGone);
     bool active() const;
+    bool at_home() const { return meeting_ && meeting_->at_home(); }
+    bool online() const { return meeting_ && meeting_->online(); }
+    void allow_internet(bool yes) {
+        allowed_ = yes;
+        if (meeting_) meeting_->allow_internet(yes);
+    }
+    bool allowed() const { return allowed_; }
     bool can() const { return meeting_ != nullptr; }
     void invite(const std::string& name, int most);
     void join(Meeting::Code code, const std::string& name, int most);
@@ -36,6 +43,7 @@ public:
     int place() const;
     bool host() const { return host_; }
     bool played() const { return played_; }
+    bool waiting_for_knock(double now) const;
 
 private:
     bool active_lobby() const;
@@ -44,7 +52,10 @@ private:
     Meeting::Why failed_ = Meeting::Why::kNothing;
     std::string name_;
     int most_ = 0;
+    double opened_ = 0;
+    unsigned first_visit_ = 0;
     uint32_t word_ = 0;
+    bool allowed_ = false;
     bool host_ = false, played_ = false, reported_ = false, pretend_four_ = false;
 };
 
