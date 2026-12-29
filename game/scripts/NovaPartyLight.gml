@@ -31,6 +31,9 @@ function NovaPartyLight_IsOne(hero) { return hero != noone && hero.NovaDoes == N
 // Whether nobody plays him now. The first one is there again as soon as he uses anything else, be it a key
 function NovaPartyLight_IsAway() { return NovaAway || !beyond_party_here() || NovaPad_Lost() > 0; }
 
+// A small light does nothing. The door that has shut behind somebody lets him go on, and he may have become one in the meantime
+function NovaPartyLight_Stays(state) { return NovaParty_IsOn() && state != LinkState.Idle && variable_instance_exists(id, "NovaDoes") && NovaDoes == NovaPartyDoes.Floats; }
+
 // His last heart is gone. True if he becomes a light and nothing else
 function NovaPartyLight_Falls() {
     if (!NovaParty_IsOn()) return false;
