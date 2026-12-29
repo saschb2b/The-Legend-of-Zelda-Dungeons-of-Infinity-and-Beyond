@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/forest_trees.h"
 #include "view/matter.h"
 #include "view/own_chance.h"
 #include "view/pieces.h"
@@ -152,6 +153,15 @@ bool MeadowBuilder::step() {
         for (size_t i = first; i < std::min(first + kTreesAtOnce, props_.trunks.size()); i++) {
             const Props::Trunk& trunk = props_.trunks[i];
             land_ && !trunk.lower ? grow_roots(trunk) : grow_trunk(trunk);
+            if (trunk.of_forest && forest_kind_at(trunk.x, trunk.y) == ForestKind::kAncient) {
+                planter_.go_to(trunk.lower ? Meadow::kOnLower : Meadow::kOnUpper, trunk.lower ? kLowerFloor : 0);
+                planter_.add_fern(trunk.x - 13, trunk.y - 31, 10);
+                planter_.add_fern(trunk.x + 9, trunk.y - 28, 12);
+                planter_.add_fern(trunk.x - 16, trunk.y - 17, 8);
+                planter_.add_fern(trunk.x + 14, trunk.y - 11, 7);
+                planter_.add_fern(trunk.x - 3, trunk.y - 36, 11);
+                planter_.add_fern(trunk.x + 2, trunk.y - 19, 9);
+            }
         }
     } else if (stage == last + 1) {
         for (const GrassEdge& edge : edges_) grow_cliff(edge);

@@ -104,7 +104,7 @@ def write(scripts, objects, folder):
         (folder / path).write_text(content, encoding='utf-8')
     found = []
     report = lambda place, why: found.append(f'{place}: {why}')
-    program = compiler.analyse(folder, Names(known, None, []), report)
+    program = compiler.analyse(folder, Names(known), report)
     units, written, numbers = output.write_all(program, folder / 'out', report)
     contents = [unit.text() for unit in units] + [output.tables(program, units, written, numbers)]
     paths = [folder / f'out/part_{n:02}.cpp' for n in range(len(contents))]

@@ -35,7 +35,7 @@ void Staging::begin_adventure() {
     stage_.near = std::max(stage_.near, 1 + 0.17f * (1 - opens_.soft()));
     // A lightning shows everything, for as long as its light is there (night.h).
     constexpr float kFlashFades = 22;
-    if (is_flash()) strikes_.part = 1;
+    if (is_flash()) strikes_.part = static_cast<float>(global("NovaFlashes", 10) / 10);
     else strikes_.go(false, 1, kFlashFades);
     Spotlight spot;
     spot.at = {hero_.x, hero_.y - 6, hero_.z + 6};

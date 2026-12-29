@@ -11,17 +11,22 @@ namespace {
 
 Mixer& mixer(Call& call) { return call.engine().mixer; }
 
-// Two who have a device each, and the friend is in another room: what he does there plays here as well, so that a script that asks for it is told the same on both. But nobody hears it.
+// Each of them has a device of his own, and a friend is in another room: what he does there plays here as well, so that a script that asks for it is told the same on all of them.
+// But nobody hears it.
 bool is_elsewhere(Call& call, int number) {
     const Engine& engine = call.engine();
     const Sight& sight = engine.sight;
-    if (sight.quiet < 0 || sight.only < 0 || !engine.world.party.on() || engine.world.party.now() == sight.only) return false;
+    const int now = engine.world.party.now(), quiet = sight.looks[static_cast<size_t>(now)].quiet;
+    if (quiet < 0 || sight.only < 0 || !engine.world.party.on() || now == sight.only) return false;
     const std::vector<Game::Sound>& sounds = engine.game.sounds;
-    return number >= 0 && static_cast<size_t>(number) < sounds.size() && sounds[static_cast<size_t>(number)].group == sight.quiet;
+    return number >= 0 && static_cast<size_t>(number) < sounds.size() && sounds[static_cast<size_t>(number)].group == quiet;
 }
 
 Value audio_play_sound(Call& call) {
-    const double gain = is_elsewhere(call, call.whole(0)) ? 0 : call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
+    // A passing sound belongs to a step we missed. A loop will still be heard when we arrive.
+    const auto* packets = call.engine().session.packets();
+    const bool past = !call.yes(2) && packets && packets->catching_up();
+    const double gain = past || is_elsewhere(call, call.whole(0)) ? 0 : call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
     // From behind the player one hears where somebody is. From above everything comes from the middle, as the game has it.
     const Instance* const self = call.instance();
     return mixer(call).play(call.whole(0), call.real(1), call.yes(2), gain, start, pitch, self ? call.engine().hd_view.side_of(*self) : 0);

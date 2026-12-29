@@ -64,6 +64,7 @@ public:
         } far = {};
         const WindowPicture* around = nullptr;  // what the window shows of it beside the game's picture, if it does
         const Strikes* strikes = nullptr;       // what comes at the player from where such an eye does not look
+        float light = 1;                 // what is left on the way through the dark between two rooms
         std::array<UpperStorey::Pillar, 2> pillars{};  // which stand before the room, and hide the light in the air behind them. Those without any height are not there
     };
     // Draws the game's own picture into this part of the room, as the present view shows it.

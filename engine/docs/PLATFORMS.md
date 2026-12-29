@@ -116,7 +116,7 @@ The window is linear.
 The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
 Shaders: 0 of 69 were kept from the last start, 4.3 seconds of waiting
 Step 260, the HD-2D view: Low quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 3.4 milliseconds for a picture. Chosen: Medium, automatic, at most 4 pixels for one of the game
-Now at Title: Medium, automatic, 1920 x 1080, 431 of 7300 MB of memory taken, 88 MB of pictures
+Now at Title: Medium, automatic, 1920 x 1080, 431 of 7300 MB of memory taken, 88 MB of pictures, 24 MB of corners
 Step 1408, now drawn in quality Medium
 After a minute of play:
   3.0.0, ROCKNIX 20250517, Retroid Pocket Flip 2, Adreno 650

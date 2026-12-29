@@ -64,11 +64,13 @@ void main() {
 constexpr const char* kPrintFragment = R"(
 varying vec4 foot;
 varying vec2 along;
+uniform float Soft;     // how wide its edge is for an eye that is close to it. Without that it is where one point ends
 void main() {
     vec2 sole = (foot.xy - vec2(0.0, 1.4)) / vec2(1.8, 2.9), heel = (foot.xy + vec2(0.0, 3.1)) / vec2(1.45, 1.35);
     vec2 out_of = dot(sole, sole) < dot(heel, heel) ? sole : heel;
     float far = length(out_of), wet = 0.80 + 0.36 * (mix(-0.33, 0.50, foot.w) - far * far);
     float steep = far < 1.0 ? -0.85 * far * far : 0.30 * (1.0 - smoothstep(1.1, 1.7, far));
+    if (Soft > 0.0) steep = mix(-0.85 * far * far, 0.30 * (1.0 - smoothstep(1.1, 1.7, far)), smoothstep(1.0 - Soft, 1.0 + Soft, far));
     vec2 slope = (vec2(-along.y, along.x) * out_of.x + along * out_of.y) * (steep * foot.z / max(far, 0.1));
     gl_FragColor = vec4(slope * 0.5 + 0.5, 0.5, clamp(wet, 0.0, 1.0) * foot.z);
 }

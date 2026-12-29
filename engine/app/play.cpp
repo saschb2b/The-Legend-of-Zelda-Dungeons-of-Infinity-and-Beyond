@@ -284,9 +284,9 @@ void Play::log_report(const char* when) const {
 }
 
 std::string Play::memory() const {
-    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20);
+    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20), corners = static_cast<int>(drawing_.graphics.corners_memory() >> 20);
     const std::string all = taken > 0 ? std::to_string(taken) + " of " + std::to_string(memory_of_device()) + " MB of memory taken, " : std::string();
-    return all + std::to_string(pictures) + " MB of pictures";
+    return all + std::to_string(pictures) + " MB of pictures, " + std::to_string(corners) + " MB of corners";
 }
 
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }
@@ -398,6 +398,7 @@ bool Play::draw(const ShownPart& part) {
     const double begin = Clock::now();
     const Random random = engine_->random;
     Workshop& workshop = engine_->hd_view.workshop();
+    engine_->world.bodies.look(engine_->input.plays_apart());  // the other device draws something else, or nothing at all
     drawing_.graphics.resume();
     drawing_.graphics.forget_rest();
     if (seen_) drawing_.graphics.begin_picture(*seen_);
@@ -450,6 +451,7 @@ bool Play::draw(const ShownPart& part) {
         log_line("beyond: a picture needs an earlier one that was left out. It takes --every-picture");
         engine_->world.end(kNeedsEveryPicture);
     }
+    engine_->world.bodies.look(false);
     // The game must not notice. In the benchmark it has to be the same on every device, however many pictures that shows.
     if (waits_ || !engine_->passage.takes_steps() || engine_->about.journey.is_on) engine_->random = random;
     program_->spent.add(TimeSpent::kDrawing, "rooms", workshop.last_portion());

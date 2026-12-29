@@ -1,0 +1,22 @@
+game Zelda
+  title The Legend of Zelda: Dungeons of Infinity
+  version 2 0 0 0
+  window 1600 900
+  steps 60
+  rooms 0 1 2 3
+  last_instance 100006
+  bytecode 17
+shader shd_CRT
+shader shd_mosaic
+shader shd_PixelRender
+shader __yy_sdf_shader
+shader __yy_sdf_effect_shader
+shader __yy_sdf_blur_shader
+shader _filter_pixelate_shader
+shader _filter_heathaze_shader
+shader _filter_greyscale_shader
+shader _filter_contrast_shader
+filter _filter_pixelate
+filter _filter_heathaze
+filter _filter_greyscale
+filter _filter_contrast
