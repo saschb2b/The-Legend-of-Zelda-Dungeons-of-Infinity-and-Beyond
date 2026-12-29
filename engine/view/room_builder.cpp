@@ -265,6 +265,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             lay_ponds();
             meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : wayside_in(model.season, flora_of(model.floor).wayside), level_.hung(),
                                                       doors_of(model.doorways), around_ ? around_->further() : 0, &model.relief.forms[1].land, level_.is_kept());
+            for (const bool upper : {false, true}) meadow_->see_streets(upper, ends_[upper]);
             stage_ = kMeadow;
             return true;
         case kMeadow:
@@ -617,6 +618,7 @@ void RoomBuilder::find_ground(bool upper, GroundPlan ground, const RoomModel* ol
         ground.snow = find_snow(ground, find_houses(model_->props), level_.stalls(), model_->left, model_->top);
         ground.keeps = std::max(ground.keeps, GroundSnow::kKeeps);
     }
+    ends_[upper] = ground.ends;
     tell_ground(ground);
     ground.is_outdoors = model_->place.is_outdoors;
     ground.is_swept = !ground.is_outdoors && level_.is_swept(model_->place);
