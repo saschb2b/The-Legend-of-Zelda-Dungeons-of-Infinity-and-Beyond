@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -53,6 +54,11 @@ public final class GameActivity extends SDLActivity {
         if (Build.VERSION.SDK_INT < 29 || mLayout == null) return;
         mLayout.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
             view.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top))));
+    }
+
+    /** The system animation scale, independent of temporary battery saving. */
+    public boolean reduceMotion() {
+        return Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
     }
 
     /** How many pixels of each edge a notch or round corners cover: left, top, right, bottom. */

@@ -11,6 +11,10 @@
 #if defined(_WIN32)
 #include <fcntl.h>
 #include <io.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -28,7 +32,7 @@ namespace {
 
 #if defined(__EMSCRIPTEN__)
 
-EM_JS(int, matches, (const char* question), { return matchMedia(UTF8ToString(question)).matches; });
+EM_JS(int, matches, (const char* question), { return typeof matchMedia === "function" && matchMedia(UTF8ToString(question)).matches; });
 
 // Only CSS knows the covered edges, so an element that nobody sees takes them as its padding. In CSS pixels.
 EM_JS(double, covered_edge, (const char* side), {
@@ -169,6 +173,23 @@ std::string environment(const std::string& name) {
     const char* text = SDL_getenv(name.c_str());
     return text ? text : "";
 }
+
+#if !defined(__APPLE__)  // Apple asks its frameworks in calm.mm
+int calm_picture() {
+#if defined(__EMSCRIPTEN__)
+    return matches("(prefers-reduced-motion: reduce)") != 0 ? 1 : 0;
+#elif defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID method = activity.find("reduceMotion", "()Z");
+    return method && activity.java->CallBooleanMethod(activity.self, method) == JNI_TRUE && !activity.java->ExceptionCheck() ? 1 : 0;
+#elif defined(_WIN32)
+    BOOL animations = TRUE;
+    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0) && !animations ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+#endif
 
 bool can_quit() {
 #if defined(__IPHONEOS__)
