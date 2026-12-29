@@ -164,7 +164,13 @@ class ComputerTests(Case):
         app = f'Payload/{build.TITLE}.app/'
         self.assertEqual(self.asked[-1], ('codesign', '--force', '--sign', '-', build.WORK / 'iphoneos' / app))
         with ZipFile(package) as archive:
-            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'})
+            texts = {f'{language}.lproj/InfoPlist.strings' for language in build.languages()}
+            self.assertEqual({name.removeprefix(app) for name in archive.namelist()}, {build.TITLE, 'Info.plist', 'licenses.txt'} | texts)
+            for name in texts:
+                words = plistlib.loads(archive.read(app + name))
+                self.assertEqual(set(words), {'NSLocalNetworkUsageDescription'})
+                self.assertTrue(words['NSLocalNetworkUsageDescription'].strip())
+                self.assertEqual(words, build.ios_privacy(name.split('.')[0]))
             about = plistlib.loads(archive.read(app + 'Info.plist'))
             program = archive.getinfo(app + about['CFBundleExecutable'])
             self.assertEqual(archive.read(app + 'licenses.txt').decode(), build.licenses('ios'))
@@ -173,7 +179,8 @@ class ComputerTests(Case):
         self.assertEqual([about[name] for name in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion')],
                          [build.PACKAGE, '3.0.0-beta.4', '3000004', build.OLDEST_IOS])
         self.assertEqual((about['CFBundleName'], about['CFBundleDisplayName']), (build.TITLE, 'Dungeons'))  # the second one is under the icon
-        self.assertEqual([name for name in about if name.endswith('UsageDescription')], [])  # and refuse an app that asks for more than that says
+        self.assertEqual({name: about[name] for name in about if name.endswith('UsageDescription')}, build.ios_privacy())
+        self.assertEqual(about['NSBonjourServices'], ['_beyond._udp'])
         self.assertEqual(about['CFBundleIcons'], {'from': 'actool'})
         self.assertEqual(about['CFBundleLocalizations'], build.languages())
         self.assertTrue(about['UIFileSharingEnabled'] and about['LSSupportsOpeningDocumentsInPlace'])  # the saves are in Files
