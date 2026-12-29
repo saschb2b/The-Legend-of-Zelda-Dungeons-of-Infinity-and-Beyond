@@ -15,13 +15,14 @@ function NovaFirst_Load() {
     global.NovaFirst = !file_exists(USERSFILE) && !file_exists("Users_Temp") && !file_exists("nova-menu.ini") && !NovaFirst_HasChosen();
 }
 
-// Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself
+// Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself, like
+// the Off of HDR after a start that nobody has seen (engine/app/hdr_trial.h)
 function NovaFirst_HasChosen() {
     var chosen = {
         Accessibility: ["BetweenRooms", "Shaking", "Flashes", "FlickeringFire", "DarkRooms"],
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "TouchOpacity", "TouchSize", "TouchStick"],
-        Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
+        Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
         Statistics: ["Send"],
         Together: ["Internet"]

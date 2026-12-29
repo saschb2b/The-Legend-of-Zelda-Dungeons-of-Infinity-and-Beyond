@@ -20,7 +20,7 @@ BACK, CONFIRM, DEFAULTS, SHOULDER, START, UP, DOWN, LEFT, RIGHT = 0, 1, 2, 5, 9,
 MENU = 400  # The step at which somebody opens the menu of the title
 OPTIONS = [START, DOWN, DOWN, DOWN, CONFIRM, SHOULDER]  # From the title to `Options > Display`. HDR is the third row from below there.
 TRIAL, GOOD, OFF = 'on trial\n', 'good on ', '[Display]\nHDR="0.000000"\nHDRLight="0.000000"\n'
-KEPT = '[Display]\nHDR="{}.000000"\nHDRWhite="0.000000"\nHDRLight="0.000000"\n'
+KEPT = OFF.replace('HDR="0', 'HDR="1') + 'HDRWhite="0.000000"\n'
 mistakes = []
 
 
@@ -37,6 +37,7 @@ class Player:
         self.name, self.folder = name, Path(place) / name.replace(' ', '-')
         (self.folder / 'savedata').mkdir(parents=True)
         (self.folder / 'zeldadoi.port').symlink_to(GAME)
+        (self.folder / 'savedata/nova-menu.ini').write_text('[Menu]\nPlayer="0.000000"\n')  # the very first start has no menu (NovaFirst.gml)
         if options:
             (self.folder / 'savedata/options.ini').write_text(options)
 
@@ -87,9 +88,9 @@ def sees_nothing(place):
     check('nobody played on with it' not in player.said, 'the log says so once')
     # They look for it in the options, switch it on, see the question and say that it can stay.
     player.play(1400, presses=taps(MENU, *OPTIONS, UP, UP, UP, CONFIRM, between=24) + taps(1200, DOWN, CONFIRM, between=40))
-    player.check(False, GOOD, KEPT.format(1))
+    player.check(False, GOOD, KEPT)
     player.play(300)
-    player.check(True, GOOD, KEPT.format(1))
+    player.check(True, GOOD, KEPT)
     check('HDR is on trial' not in player.said, 'what somebody has kept is not on trial')
 
 
