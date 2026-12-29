@@ -196,7 +196,7 @@ def string_on(a):
 
 
 def hero_pose(hero, p):
-    """Numbers for all that a pose may say in words: a hand on the grip or on the sheath."""
+    """Numbers for all that a pose may say in words: a hand on the grip, on the sheath or at the rim of the hat."""
     p = dict(p, fingers=hands.holds(p))  # before its words are gone
     if len(p.get('sheath', ())) != 3:
         mouth, along, back = hero.sheath_of(p)
@@ -207,6 +207,7 @@ def hero_pose(hero, p):
     p['sheath'] = mouth, unit(off_floor(mouth, mouth + unit(along) * SHEATH * getattr(hero, 'STOWED', 1.0), 1.0) - mouth), unit(back)
     if p['right'] == 'waist':
         p['right'] = hero.on_hip(p)
+    p.update({name: hero.on_rim(p, turned) for name, turned in (('right', -1), ('left', 1)) if p[name] == 'rim'})
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (.6, 1, -.9))
     if p['left'] == 'sheath':

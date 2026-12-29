@@ -52,6 +52,7 @@ public:
         float seconds = 0;
         float ahead = 0;     // so far he goes in one round of it, 0 for one that he does not go in
         float looks = 1;     // how far he may turn his face to who plays, from 0 to 1
+        float holds = 0;     // 1 if his hands are at his hat meanwhile and go wherever that is turned
         bool loops = false;
         int moments = 0;     // that it knows,
         std::vector<float> when;  // and which ones, from 0 to 1. The quicker he is, the closer they are.
@@ -86,6 +87,7 @@ public:
         float stands = 0.3f, goes = 0.2f;
     };
     std::array<Share, 2> shares;
+    float bows = 0;  // so far he bows his head for an eye behind him, in degrees, for his hat
     // Cloth whose colour changes with what he has on: that of his picture first, then one for each level. Which cloth it is stands in the two lowest bits of the
     // picture's alpha, from 1 on.
     using Dye = std::array<float, 3>;
@@ -94,12 +96,16 @@ public:
     HeroPose at_rest() const;
     // The moment of a movement, from 0 to 1.
     void pose(const Movement& movement, float part, HeroPose& to) const;
-    // For every bone 3 rows of 4 numbers, which move what hangs on it from where it is at rest. `turned`: one that turns a little more, seen from outside
+    // Bones that turn a little more than a movement has them, seen from outside: his head, and both arms when he holds his hat
     struct Turned {
         int bone = -1;
         Quaternion turn;
     };
-    void bend(const HeroPose& pose, std::vector<float>& rows, const Turned& turned) const;
+    using View = std::array<Turned, 3>;
+    // Whoever holds something on his head has his hands wherever the view turns that. `much`: 1 if he does, 0 if not
+    View holding(const HeroPose& pose, const Turned& head, double much) const;
+    // For every bone 3 rows of 4 numbers, which move what hangs on it from where it is at rest.
+    void bend(const HeroPose& pose, std::vector<float>& rows, const View& view) const;
     // The same for the shader, as dual quaternions: for every bone how it turns, and half of the way that it goes after that. A mixture of matrices shrinks towards the joint, which wrings an arm
     // like a wet cloth and flattens a shoulder. A mixture of these keeps its distance (Kavan and others, Skinning with Dual Quaternions, 2007). Sizes are no part of them: there is one
     // for all of him and one for what hangs on each of two bones, for a blade in its sheath and a flame that flickers are never as large as they were made.
@@ -111,7 +117,7 @@ public:
         float all = 1;
         std::array<Grown, 2> grown;
     };
-    Sizes turns(const HeroPose& pose, const Turned& turned, std::vector<float>& to) const;
+    Sizes turns(const HeroPose& pose, const View& view, std::vector<float>& to) const;
 
     std::vector<Bone> bones;
     std::vector<Movement> movements;

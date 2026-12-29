@@ -191,14 +191,17 @@ void HeroFigure::step(const HeroMoment& moment, int passed) {
 }
 
 // From above a hat hides the face below it. So he lifts his to who plays, and turns it halfway there when he walks to the side. The lower the eye is, the
-// less. `around`: where the eye is, from ahead of him. What he feels turns it, too.
+// less. And from behind a hat that leaves the face free would stand before his shoulders like a plate, so there he bows his head. `around`: where the eye is, from ahead of him.
+// What he feels turns it, too.
 HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, const Vector& right) {
-    constexpr double kPi = 3.14159265358979, kLifts = 0.32, kLow = 0.5, kHigh = 0.8;
+    constexpr double kPi = 3.14159265358979, kLifts = 0.32, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
     const double steep = std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
     around = std::remainder(around, 2 * kPi);
     const HeroBody::Share& side = body_.shares[around < 0 ? 0 : 1];
     const double share = side.stands + (side.goes - side.stands) * motion_.going();
-    const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * share * steep / 2, around), lift = kLifts * (std::cos(around) > 0 ? 1 : std::abs(std::sin(around))) * steep / 2;
+    const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * share * steep / 2, around);
+    const double away = std::min(std::cos(around), 0.0), bows = static_cast<double>(body_.bows) * kPi / 180 * std::clamp((camera.cosine() - kLevel) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
+    const double lift = (kLifts * (away < 0 ? std::abs(std::sin(around)) : 1) * steep + bows * away * away) / 2;
     const auto part = [](double number) { return static_cast<float>(number); };
     aside_ = -half * 360 / kPi;
     const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * kPi / 360;
@@ -251,9 +254,9 @@ void HeroFigure::look(const TiltedCamera& camera, const TiltedCamera::Point&, in
     put(up, rows, up_);
     put(eye, 1 / kDeep, eye_);
     fine_ = fine;
-    const HeroBody::Turned looks = face(turned, camera, right);
-    body_.bend(motion_.pose(), rows_, looks);
-    sizes_ = body_.turns(slid(camera, right, eye), looks, turns_);
+    const HeroBody::View view = body_.holding(motion_.pose(), face(turned, camera, right), motion_.holds());
+    body_.bend(motion_.pose(), rows_, view);
+    sizes_ = body_.turns(slid(camera, right, eye), view, turns_);
     // A place in the box around what hangs on a bone, each of them from 0 to 1
     const auto seen = [&](size_t which, float x, float y, float z) {
         const HeroBody::Bone& bone = body_.bones[which];

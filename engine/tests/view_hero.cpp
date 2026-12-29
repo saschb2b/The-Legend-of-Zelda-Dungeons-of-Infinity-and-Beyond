@@ -11,6 +11,7 @@
 #include "system_checks.h"
 #include "view/hero_face.h"
 #include "view/hero_motion.h"
+#include "view/turn.h"
 
 using namespace beyond;
 
@@ -419,6 +420,42 @@ void test_leaning(const HeroBody& body) {
     check(std::hypot(turn.x, turn.z) < 0.01, "nobody leans in a blow");
 }
 
+// What he carries stands on his hat, and he holds that by its rim: at both sides, where no arm hides his face, and wherever the view turns his head.
+void test_load(const HeroBody& body) {
+    const int head = body.bone("head");
+    constexpr double kDegree = 3.14159265358979 / 180;
+    for (const char* const name : {"carry", "carry_walk"}) {
+        const HeroBody::Movement* const movement = body.movement(name);
+        check(movement && movement->holds == 1, std::string("his hands are at his hat in ") + name);
+        if (!movement) continue;
+        double furthest = 0, ahead = -100, inside = 100;
+        for (int i = 0; i < 8; i++) {
+            HeroPose pose;
+            body.pose(*movement, static_cast<float>(i) / 8, pose);
+            std::vector<float> before, after;
+            body.bend(pose, before, {});
+            const auto at = [&](const std::vector<float>& rows, int bone) { return moved(rows, static_cast<size_t>(bone), body.bones[static_cast<size_t>(bone)].at); };
+            for (const double aside : {-30.0, 0.0, 30.0}) {
+                for (const double back : {-24.0, 0.0, 18.0}) {
+                    const Turn turn = turned(turn_around({1, 0, 0}, -back * kDegree), turn_around({0, 1, 0}, aside * kDegree));
+                    const HeroBody::View view = body.holding(pose, {head, {static_cast<float>(turn.x), static_cast<float>(turn.y), static_cast<float>(turn.z), static_cast<float>(turn.w)}}, 1);
+                    body.bend(pose, after, view);
+                    for (const char* const side : {"hand_l", "hand_r"}) {
+                        const auto hand = at(before, body.bone(side)), neck = at(before, head), now = at(after, body.bone(side));
+                        const Vector wish = Vector{neck.x, neck.y, neck.z} + turned(Vector{hand.x - neck.x, hand.y - neck.y, hand.z - neck.z}, turn);
+                        furthest = std::max(furthest, length(Vector{now.x, now.y, now.z} - wish));
+                        ahead = std::max<double>(ahead, hand.z - neck.z), inside = std::min<double>(inside, std::abs(hand.x - neck.x));
+                    }
+                }
+            }
+        }
+        check(furthest < 2, std::string("and stay there when the view turns his head, in ") + name + ": " + std::to_string(furthest));
+        check(ahead < 1 && inside > 5, std::string("at its sides, in ") + name + ": " + std::to_string(ahead) + " ahead of his neck, " + std::to_string(inside) + " beside it");
+    }
+    const HeroBody::View view = body.holding(body.at_rest(), {head, {}}, 0);
+    check(view[1].bone < 0 && view[2].bone < 0, "and nobody else's arms go with his head");
+}
+
 // Whatever his face can do is in his file, and it neither stands still nor blinks at the wrong time.
 void test_face(const HeroBody& body) {
     using F = HeroFace;
@@ -541,5 +578,6 @@ int main() {
     test_trails(taper);
     test_habits(taper);
     test_leaning(taper);
+    test_load(taper);
     return result();
 }

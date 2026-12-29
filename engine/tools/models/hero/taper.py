@@ -70,6 +70,8 @@ ASIDE = .060, ((.02, 0, .11, 4), (.05, .020, .11, 4), (.07, .030, .11, 4), (.09,
 # When one sees her from the side and from above, she turns her face so much of the way to who plays: (standing, going somewhere), from her right and from her left. Half the way was "too much into my camera":
 # who runs looks where they run. On her left the brim and the long lock hang lower, so there it is a little more.
 SHARES = (.30, .22), (.38, .32)
+# And so many degrees she bows her head for an eye behind her. Her hat leans back so that her face is free, and from there it was a plate before her shoulders.
+BOWS = 26
 
 
 def hat_at(w):
@@ -487,6 +489,20 @@ def on_hip(p):
     return w.wear(vec(*FIST[0])), *(w.ways(15.0) @ unit(vec(*way)) for way in FIST[1:])
 
 
+RIM = {-1: 96, 1: 101}  # Where her hands hold her hat when something stands on it, in degrees from its front: behind her eyes, so that no arm covers her face
+
+
+def on_rim(p, turned):
+    """Her hand at the rim of her hat, wherever her head is: from below as one holds a tray, the fingers round the edge, so that they are seen from above."""
+    w = Person(dict(p, right=((-5, 0, 8), (0, -1, 0), (0, 0, -1), (-1, 1, 0)), left=((5, 0, 8), (0, -1, 0), (0, 0, -1), (1, 1, 0))), BUILD)
+    at, ways = hat_at(w)
+    a = math.radians(RIM[turned])
+    out, along = vec(turned * math.sin(a), -math.cos(a), 0), vec(turned * math.cos(a), math.sin(a), 0)
+    x, y, _ = out * 8.05
+    high = float(brim(np.array([x]), np.array([y]))[0][0])
+    return at + ways @ vec(x, y, high) * (w.b['head'] / 7.7), ways @ along, unit(ways @ out + vec(0, 0, .65)), (turned * .25, .35, -1)
+
+
 def build(pose='rest'):
     """`pose`: one of POSES, with '+s0' to '+s3' for the shield she has earned."""
     pose, *more = pose.split('+')
@@ -497,6 +513,7 @@ def build(pose='rest'):
         along, spine_way = unit(vec(.74, .56, -.37)), unit(vec(-.56, .74, 0))
     if p['right'] == 'waist':
         p['right'] = on_hip(p)
+    p.update({name: on_rim(p, turned) for name, turned in (('right', -1), ('left', 1)) if p[name] == 'rim'})
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (1, .75, -.35))
     if p['left'] == 'sheath':

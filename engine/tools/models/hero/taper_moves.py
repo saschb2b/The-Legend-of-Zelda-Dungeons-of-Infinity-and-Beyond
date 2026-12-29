@@ -252,23 +252,23 @@ def push(t):
                 right=palm(-1, (-2.9, -7.9, 11.4), (0, -1, 0), (-.25, 0, 1), (-1, .5, -.5)), left=palm(1, (2.9, -7.9, 11.4), (0, -1, 0), (.25, 0, 1), (1, .5, -.5)), fingers={-1: .03, 1: .03}, shrug={-1: (9 + 4 * sway, 12 - 5 * sway), 1: (9 - 4 * sway, 12 + 5 * sway)}, loose=dict(right=0.0, left=0.0), wind=(0, .7, .1), wick=(0, .8, 0))
 
 
-# A load rests on the crown of her hat, both hands hold it there by the brim
-LOADED = dict(REST, fingers={-1: .5, 1: .5}, shrug={-1: (9, 0), 1: (9, 0)}, hips=(0, 0, -.5), below=(0, 1, 0), above=(0, 1, 0), head=(0, -9, 0), feet=((1.7, -.4, 0), (-1.7, .4, 0)), toes=((.25, -1, 0), (-.25, -1, 0)), knees=((.2, -1, 0), (-.2, -1, 0)),
-              right=((-5.2, -2.6, 17.7), (-.25, -.90, .30), (-.80, .2, .55), (-1, .3, -.7)), left=((5.2, -2.6, 17.7), (.25, -.90, .30), (.80, .2, .55), (1, .3, -.7)), knife='hip')
+# A load rests on the crown of her hat, as porters and water carriers have it. Below it all is upright: her back, her neck and the hat. Both hands hold the rim from below, at the sides,
+# where they are seen from above and from behind and leave her face free.
+LOADED = dict(REST, fingers={-1: .55, 1: .55}, shrug={-1: (4, 0), 1: (4, 0)}, hips=(0, 0, -.45), below=(0, 0, 0), above=(0, -1, 0), head=(0, -6, 3), feet=((1.7, -.4, 0), (-1.7, .4, 0)), toes=((.25, -1, 0), (-.25, -1, 0)), knees=((.2, -1, 0), (-.2, -1, 0)),
+              right='rim', left='rim', knife='hip')
 
 
 def carry(t):
     b = math.sin(two * t * 2)
-    return dict(LOADED, hips=(.08 * math.sin(two * t), 0, -.5 + .05 * b), wind=(0, .3 + .15 * b, 0))
+    return dict(LOADED, hips=(.08 * math.sin(two * t), 0, -.45 + .04 * b), wind=(0, .3 + .15 * b, 0))
 
 
 def carry_walk(t):
+    """Quick feet, and all above her hips glides: who carries on the head keeps the load level."""
     p = run(t, .80)
-    bounce, turn = math.cos(two * 2 * (t - .16)), math.cos(two * t)
-    rise = -.45 * bounce
-    hand = lambda s: ((s * 5.2, -3.0, 17.0 + rise), (s * .25, -.90, .30), (s * .80, .2, .55), (s, .3, -.7))
-    return dict(p, hips=(p['hips'][0], -.1, -.95 + rise), below=(-8 * turn, 7, 2.5 * math.cos(two * (t - .16))), above=(5 * turn, 7 + bounce, -1.5 * math.cos(two * (t - .16))), head=(-4 * turn, -16 - bounce, math.cos(two * (t - .16))),
-                right=hand(-1), left=hand(1), fingers={-1: .5, 1: .5}, shrug={-1: (9 + 3 * bounce, 0), 1: (9 + 3 * bounce, 0)}, loose=dict(right=0.0, left=0.0), wind=(0, 2.2, .8), wick=(0, 5, 3))
+    bounce, turn, sway = math.cos(two * 2 * (t - .16)), math.cos(two * t), math.cos(two * (t - .16))
+    return dict(p, hips=(p['hips'][0], -.1, -.85 - .20 * bounce), below=(-7 * turn, 5, 2.5 * sway), above=(5 * turn, 3 + .5 * bounce, -1.8 * sway), head=(-2 * turn, -8 - .5 * bounce, 3 + .5 * sway),
+                right='rim', left='rim', fingers={-1: .55, 1: .55}, shrug={-1: (4 + 2 * bounce, 0), 1: (4 + 2 * bounce, 0)}, loose=dict(right=0.0, left=0.0), wind=(0, 2.2, .8), wick=(0, 5, 3))
 
 
 # Up from the floor, and backwards down again
@@ -552,8 +552,8 @@ MOVES = {
     'poke': dict(pose=led(poke, 11), seconds=3 / 16),
     'push': dict(pose=push, seconds=.72, loop=True, ahead=0),
     'walk_after': dict(pose=walk_after, seconds=12 / 60),
-    'carry': dict(pose=carry, seconds=2.4, loop=True),
-    'carry_walk': dict(pose=carry_walk, seconds=.36, loop=True, ahead=75),
+    'carry': dict(pose=carry, seconds=2.4, loop=True, holds=1),
+    'carry_walk': dict(pose=carry_walk, seconds=.36, loop=True, ahead=75, holds=1),
     'lift': dict(pose=led(lift, 11), seconds=3 / 16),
     'throw': dict(pose=led(throw, 15), seconds=3 / 12),
     'throw_after': dict(pose=throw_after, seconds=28 / 60),
