@@ -1,6 +1,9 @@
 #include "app/head_start.h"
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <time.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -65,13 +68,18 @@ bool HeadStart::try_one(Bytes pack, DriverTrial& driver) {
         trial_ = std::make_unique<EarlyShaders>();
         if (!trial_->start(pack, false)) {
             trial_.reset();
-            driver.took(0, false);
+            driver.took(0, 0, false);
             return false;
         }
     } else trial_->graphics().resume();
+    // Apple's slow translator runs on this thread. Waiting for the disk or a separate compiler must never mark a quick driver as slow.
+    timespec before{}, after{};
     const double began = Clock::now();
+    const bool started = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &before) == 0;
     const bool drew = trial_->try_one(driver.count());
-    driver.took(Clock::now() - began, drew);
+    const bool timed = started && clock_gettime(CLOCK_THREAD_CPUTIME_ID, &after) == 0;
+    const double work = timed ? static_cast<double>(after.tv_sec - before.tv_sec) + 1e-9 * static_cast<double>(after.tv_nsec - before.tv_nsec) : 0;
+    driver.took(work, Clock::now() - began, drew);
     trial_->graphics().suspend();
     return drew;
 }

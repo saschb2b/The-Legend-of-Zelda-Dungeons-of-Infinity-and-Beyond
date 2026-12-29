@@ -145,7 +145,7 @@ void test_driver() {
         DriverTrial trial;
         trial.read(view, quality, slow);
         for (double seconds : {0.125, 0.125, third, 0.25, 60.0}) {
-            if (trial.needs_picture()) trial.took(seconds);
+            if (trial.needs_picture()) trial.took(seconds, seconds);
         }
         return trial;
     };
@@ -153,9 +153,12 @@ void test_driver() {
         const auto quick = start(nullptr, nullptr, nullptr, third);
         check(quick.count() == 4 && !quick.slow() && !quick.flat(), "even at 2.499 seconds the usual title follows");
     }
+    DriverTrial busy;
+    for (int i = 0; i < DriverTrial::kCount; ++i) busy.took(0.125, 3.0);
+    check(!busy.slow() && busy.work() == 0.5 && busy.elapsed() == 12, "waiting for other programs does not make the driver slow");
     DriverTrial failed;
-    failed.took(0.25, false);
-    check(failed.slow() && failed.flat() && !failed.needs_picture() && failed.seconds() == 0.25, "a failed drawing ends the test with its real time");
+    failed.took(0.25, 0.5, false);
+    check(failed.slow() && failed.flat() && !failed.needs_picture() && failed.work() == 0.25, "a failed drawing ends the test with its real time");
     const auto exact = start(nullptr, nullptr, nullptr, 2.0);
     check(exact.count() == 4 && exact.slow() && exact.flat(), "2.5 seconds are enough");
     const auto above = start(nullptr, nullptr, nullptr, 2.001);

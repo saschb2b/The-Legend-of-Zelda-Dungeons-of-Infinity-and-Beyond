@@ -175,7 +175,8 @@ void App::try_driver() {
     DriverTrial& driver = options_.driver;
     const bool drew = head_start_.try_one(pack_.bytes(), driver);
     if (driver.needs_picture()) return;
-    log_line("First drawings: %d shaders in %.3f seconds, limit %.1f seconds. %s%s", driver.count(), driver.seconds(), DriverTrial::kLimit,
+    log_line("First drawings: %d shader%s, %.3f seconds of work in %.3f seconds, limit %.1f seconds of work. %s%s",
+             driver.count(), driver.count() == 1 ? "" : "s", driver.work(), driver.elapsed(), DriverTrial::kLimit,
              driver.flat() ? "Flat view" : "HD-2D", drew ? "" : " (drawing failed)");
     if (driver.slow()) head_start_.end_trial();
     else if (!options_.crashed && !options_.counted()) start_head();

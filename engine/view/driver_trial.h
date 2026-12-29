@@ -19,19 +19,21 @@ public:
     }
 
     bool needs_picture() const { return !known_ && !slow_ && count_ < kCount; }
-    void took(double seconds, bool drew = true) {
-        seconds_ += seconds;
+    void took(double work, double elapsed, bool drew = true) {
+        work_ += work;
+        elapsed_ += elapsed;
         ++count_;
-        if (!drew || seconds_ >= kLimit) slow_ = flat_ = true;
+        if (!drew || work_ >= kLimit) slow_ = flat_ = true;
     }
     bool slow() const { return slow_; }
     bool flat() const { return flat_; }
-    double seconds() const { return seconds_; }
+    double work() const { return work_; }
+    double elapsed() const { return elapsed_; }
     int count() const { return count_; }
 
 private:
     bool known_ = false, slow_ = false, flat_ = false;
-    double seconds_ = 0;
+    double work_ = 0, elapsed_ = 0;
     int count_ = 0;
 };
 
