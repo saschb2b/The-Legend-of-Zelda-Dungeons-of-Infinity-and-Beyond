@@ -65,6 +65,7 @@ function Run(words) {
     switch (words[1]) {
         case "state": return State();
         case "seats": return Seats();
+        case "join": return JoinSpot();
         case "auto": return NovaBot_Add(words);
         case "rules": return NovaRules_Do(words);
         case "net": return NovaNet_Do(words);
@@ -1053,6 +1054,19 @@ global.NovaWorkshopFloor = 0;
 global.NovaWorkshopScale = 1;
 global.NovaWorkshopLine = "";
 global.NovaWorkshopWarning = false;
+
+// The invitation and the shop share the picture. Check the last drawing, including the edges of the price tags.
+function JoinSpot() {
+    var light = global.NovaInvitation;
+    if (!light.quiet || light.box == undefined) return "join missing";
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = NovaStatus_Scale(layout);
+    var across = layout.world_x / scale, down = layout.world_y / scale;
+    if (NovaUI_Room(light.box, NovaPrices_Boxes(across, down)) < -0.5) return "join covers a price";
+    if (NovaHD_On() && NovaUI_Room(light.box, oRender.Prices.tags) < -0.5) return "join covers a tag";
+    if (NovaHD_On() && oRender.PromptBox != undefined && NovaUI_Apart(light.box, oRender.PromptBox) < -0.5) return "join covers the action";
+    if (!NovaThing_IsFree(light.box, [NovaThing_Hero(across, down)], layout.world_width / scale, layout.world_height / scale)) return "join over the hero or the edge";
+    return "join clear";
+}
 
 // What each player holds. The first one's slot alone would also report a connected controller while he uses the keys.
 function Seats() {

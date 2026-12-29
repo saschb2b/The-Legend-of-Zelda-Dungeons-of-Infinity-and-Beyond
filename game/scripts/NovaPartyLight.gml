@@ -455,20 +455,27 @@ function NovaPartyLight_Invite(layout) {
     var light = global.NovaInvitation, slot = beyond_party_invitation();
     if (slot < 0 || !light.quiet || NovaParty_IsOn() || NovaContextBlocked()) return;
     var scale = NovaStatus_Scale(layout), feet = NovaHD_Point(oLink.x, oLink.y);
-    var x = feet[0] * layout.world_x / scale, y = feet[1] * layout.world_y / scale - 12;
-    var side = x > layout.world_width / scale - 65 ? -1 : 1;
+    var x = feet[0] * layout.world_x / scale, y = feet[1] * layout.world_y / scale;
+    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+    var hints = [NovaHint_Join(slot)], size = NovaHint_StripSize(hints);
+    var there = NovaThing_Join(layout, scale, size, x, y);
+    if (there <= 0) {
+        NovaUI_End();
+        return;
+    }
+    var box = light.box, to_x = box[0] + box[2] / 2, to_y = box[1] + size[1] + 12;
     var out = NovaUI_Ease(clamp(min(light.age, beyond_party_remaining()) / 30, 0, 1));
     var breath = sin(current_time / 330), colour = NovaPartyLook_Colour(beyond_party_size());
-    x += side * (27 + 1.5 * sin(current_time / 570)) * out;
-    y -= (7 + 2 * breath) * out + 9 * sin(pi * out);
-    NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
-    global.NovaUI.alpha = out;
+    x = lerp(x, to_x + 1.5 * sin(current_time / 570), out);
+    y = lerp(y - 12, to_y - 2 * breath, out) - 9 * sin(pi * out);
+    global.NovaUI.alpha = out * there;
     NovaUI_Shade(x, y, 0, 0, 18 + breath, 0.48, colour);
     NovaUI_Shade(x, y, 0, 0, 10, 0.92, colour);
     gpu_set_blendmode(bm_add);
     NovaUI_Shade(x, y, 0, 0, 7, 1, colour);
     NovaUI_Shade(x, y, 0, 0, 4.5, 1, c_white);
     gpu_set_blendmode(bm_normal);
-    NovaThing_Join(layout, scale, slot, x, y, side, NovaUI_Ease(max(0, 2 * out - 1)));
+    global.NovaUI.alpha = there * NovaUI_Ease(max(0, 2 * out - 1));
+    NovaHint_DrawStrip(hints, box[0] + size[0], box[1] + size[1] / 2, size[0]);
     NovaUI_End();
 }

@@ -40,6 +40,7 @@ A walk is a line of words, one after the other:
   =text_here    the stage has to answer with this text (see State in stage/Create_0.gml). An underscore stands for a space.
                 =hints_status; asks which hints can be seen instead (Hints there), =signs_J_K which keys they name, and =keys_map_M_none, which an action has
                 =seats_keys_light_100 asks who holds the keys and which device the light invites (100 for keys)
+                =join_clear asks if the light and its word have room beside the hero, the prices and the other prompt
   END           the program has to be over by now
   < and >       a film begins and ends here, otherwise it shows the whole walk
   [give Bow 1]  a command for the stage, see scene.py"""
@@ -514,7 +515,8 @@ WALKS = {
     'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A*4 =dialogue_asks_0 B +20 =playing =rupees_347 A +12 A~60 =dialogue_asks_0 A +200 @drink A +20 =playing =rupees_332
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
     # After Escape the light and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
-    'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +60 =playing =seats_keys_light_100 =hints_status_item_ @invitation'''),
+    'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +60 =playing =seats_keys_light_100 =hints_status_item_ =join_clear @invitation
+        [place 216 92] +74 =join_clear @right [place 40 90] +74 =join_clear @left'''),
     # On a keyboard the key that opens a question takes its marked answer, too, as CTRL and ENTER do, and goes on through a text. ESC says no. Beside a controller
     # that has just been used ENTER would be a friend's, so that one lies still for ten seconds first
     'keys': (None, play(0, 6), ON_KEYS.replace('AGAIN', 'right =dialogue_asks_1 right =dialogue_asks_0')),
@@ -834,7 +836,7 @@ def read(text, at, rest=2 * PACE):
             pictures[word[1:]] = at
             at += 2
         elif word[0] == '=':
-            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys|seats)", word) or [0, "state"])[1]}')
+            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys|seats|join)", word) or [0, "state"])[1]}')
             answers.append((at + 2, word[1:].replace('_', ' ').removeprefix('keys')))
             at += 3
         elif word == 'END':
