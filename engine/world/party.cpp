@@ -38,30 +38,48 @@ void Party::own_object(int object) { own_objects_.push_back(object); }
 void Party::own_tool(int object) { tools_.push_back(object); }
 void Party::take_turns(int object) { turns_.push_back(object); }
 
-int Party::join() {
+int Party::join(int place) {
+    if (size() >= most) return -1;
+    if (place < 0) {
+        for (place = 0; has(place);) place++;
+    }
+    if (place >= kMost || has(place)) return -1;
     look(now_);
-    heroes_.push_back(heroes_[static_cast<size_t>(now_)]);
-    heroes_.back().instance = nullptr;
-    heroes_.back().engaged.clear();
-    if (const Camera* const camera = world_.cameras.find(world_.room.views[1].camera)) heroes_.back().camera_x = camera->x, heroes_.back().camera_y = camera->y;
-    for (Own& own : owns_) own.kept.push_back(value(own));
+    Hero hero = heroes_[static_cast<size_t>(now_)];
+    hero.instance = nullptr;
+    hero.engaged.clear();
+    if (const Camera* const camera = world_.cameras.find(world_.room.views[1].camera)) hero.camera_x = camera->x, hero.camera_y = camera->y;
+    while (place >= places()) {
+        heroes_.emplace_back().is_there = false;
+        for (Own& own : owns_) own.kept.emplace_back();
+    }
+    heroes_[static_cast<size_t>(place)] = hero;
+    for (Own& own : owns_) own.kept[static_cast<size_t>(place)] = value(own);
     world_.lists.party = this;
     native::now.moments = this;
     world_.version++;
-    return size() - 1;
+    return place;
 }
 
 // The last one is alone again, and nothing here is asked any more.
 void Party::leave(int hero) {
-    if (!on() || hero < 0 || hero >= size()) return;
-    if (now_ == hero) turn_to(hero == 0 ? 1 : 0);
-    heroes_.erase(heroes_.begin() + hero);
-    for (Own& own : owns_) own.kept.erase(own.kept.begin() + hero);
-    const auto move_up = [hero](int8_t& bearer) { bearer = bearer == hero ? static_cast<int8_t>(0) : bearer > hero ? static_cast<int8_t>(bearer - 1) : bearer; };
+    if (hero <= 0 || !has(hero)) return;
+    if (now_ == hero) turn_to(0);
+    heroes_[static_cast<size_t>(hero)] = {};
+    heroes_[static_cast<size_t>(hero)].is_there = false;
+    for (Own& own : owns_) own.kept[static_cast<size_t>(hero)] = {};
+    while (!heroes_.back().is_there) {
+        heroes_.pop_back();
+        for (Own& own : owns_) own.kept.pop_back();
+    }
     const std::vector<Instance*> all = world_.lists.everybody();
-    for (Instance* const instance : all) move_up(instance->bearer);
-    if (now_ > hero) now_--;
-    grudges_.clear();
+    for (Instance* const instance : all) {
+        if (instance->bearer == hero) instance->bearer = 0;
+    }
+    for (Grudge& one : grudges_) {
+        if (one.last == hero) one.last = -1;
+        if (one.hated == hero) one.hated = -1;
+    }
     world_.version++;
     if (on()) return;
     world_.lists.party = nullptr;
@@ -71,6 +89,7 @@ void Party::leave(int hero) {
     own_objects_.clear();
     tools_.clear();
     turns_.clear();
+    grudges_.clear();
     heroes_[0] = {};
 }
 
@@ -108,7 +127,7 @@ void Party::look(int number) {
 }
 
 void Party::turn_to(int hero) {
-    if (hero == now_ || hero < 0 || hero >= size()) return;
+    if (hero == now_ || !has(hero)) return;
     look(now_);
     for (Own& own : owns_) {
         Value& there = value(own);
@@ -132,23 +151,23 @@ void Party::engage(int thing) {
     else if (!is_in(engaged, thing)) engaged.push_back(thing);
 }
 int Party::engaged(int thing) const {
-    for (int number = 0; number < size(); number++) {
+    for (int number = 0; number >= 0; number = next(number)) {
         if (is_in(heroes_[static_cast<size_t>(number)].engaged, thing)) return number;
     }
     return -1;
 }
 
-int Party::nearest(const Instance& instance) const {
+int Party::nearest(const Instance& instance, uint32_t among) const {
     if (const int busy = engaged(instance.id); busy >= 0) return busy;
     int best = -1;
     int best_rank = -1;
     double best_distance = 0;
     const int hated = hated_by(instance);
     // What is awake where nobody is lies in the room into which somebody is just going. It waits until he is there, as it does for one alone.
-    const bool is_ahead = std::none_of(heroes_.begin(), heroes_.end(), [&](const Hero& hero) { return holds(hero, instance); });
-    for (int number = 0; number < size(); number++) {
+    const bool is_ahead = std::none_of(heroes_.begin(), heroes_.end(), [&](const Hero& hero) { return hero.is_there && holds(hero, instance); });
+    for (int number = 0; number >= 0; number = next(number)) {
         const Hero& hero = heroes_[static_cast<size_t>(number)];
-        if (!hero.instance || hero.instance->destroyed) continue;
+        if (!hero.instance || hero.instance->destroyed || !(among >> number & 1)) continue;
         if (hero.holding == instance.id) return number;  // what somebody has in his hands is his
         if (hero.is_light) continue;
         if (number == hated && holds(hero, instance) && !hero.stands_still) return number;
@@ -164,12 +183,12 @@ int Party::nearest(const Instance& instance) const {
 
 // Everything that has been struck in this adventure would be too much: whoever was struck last counts.
 void Party::struck(const Instance& foe) {
-    constexpr size_t kMost = 64;
+    constexpr size_t kMany = 64;
     constexpr int kEnough = 3;
     if (!on()) return;
     auto found = std::find_if(grudges_.begin(), grudges_.end(), [&](const Grudge& one) { return one.foe == foe.id; });
     if (found == grudges_.end()) {
-        if (grudges_.size() >= kMost) grudges_.erase(grudges_.begin());
+        if (grudges_.size() >= kMany) grudges_.erase(grudges_.begin());
         found = grudges_.insert(grudges_.end(), {foe.id});
     }
     found->strikes = found->last == now_ ? found->strikes + 1 : 1;
@@ -204,11 +223,11 @@ Party::Running Party::begin(const Instance& instance) {
 
 int Party::drawn_for(const Instance& instance) const {
     if (instance.bearer >= 0) return instance.bearer;
-    for (int number = 0; number < size(); number++) {
+    for (int number = 0; number >= 0; number = next(number)) {
         if (heroes_[static_cast<size_t>(number)].holding == instance.id) return number;
     }
-    const bool is_nowhere = instance.persistent || (instance.x == 0 && instance.y == 0);
-    return shows_all_ && !is_nowhere ? nearest(instance) : drawing_;
+    const bool is_nowhere = instance.persistent || (instance.x == 0 && instance.y == 0), is_shared = (shown_ & (shown_ - 1)) != 0;
+    return is_shared && !is_nowhere ? nearest(instance, shown_) : drawing_;
 }
 
 // An outer event goes on with the hero whom it had. After the last one nobody needs him any more.
@@ -247,7 +266,7 @@ bool Party::sees(const Instance& instance) const {
     if (drawing_ < 0 && is_held_by_another(instance)) return false;
     const Hero& me = heroes_[static_cast<size_t>(now_)];
     if (holds(me, instance)) return true;
-    for (int number = 0; number < size(); number++) {
+    for (int number = 0; number >= 0; number = next(number)) {
         const Hero& hero = heroes_[static_cast<size_t>(number)];
         const bool is_there = hero.room == me.room || (me.next_room >= 0 && hero.room == me.next_room);
         if (number != now_ && !is_there && holds(hero, instance)) return false;
@@ -257,7 +276,7 @@ bool Party::sees(const Instance& instance) const {
 
 bool Party::others_in(int room_index) {
     look(now_);
-    for (int number = 0; number < size(); number++) {
+    for (int number = 0; number >= 0; number = next(number)) {
         const Hero& hero = heroes_[static_cast<size_t>(number)];
         if (number != now_ && (hero.room == room_index || hero.next_room == room_index)) return true;
     }

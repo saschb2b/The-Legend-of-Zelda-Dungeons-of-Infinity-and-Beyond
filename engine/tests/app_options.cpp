@@ -69,9 +69,12 @@ void check_right() {
     check(options.sticks.size() == 2 && options.sticks[0].value == 0.5 && options.sticks[1].begin == 30 && options.sticks[1].axis == 3 && options.sticks[1].value == -1 &&
               options.sticks[1].end == 31, "where they are");
     check(read({"--second", "3:1:4", "--keys", "5:27:6,7:162:9", "game"}, options, error) && !options.scripted, "another controller and keys: " + error);
+    check(options.third.empty() && options.fourth.empty(), "and no further ones");
     check(options.second.size() == 1 && options.second[0].button == 1 && options.keys.size() == 2 && options.keys[1].button == 162 && options.keys[1].end == 9,
           "what they press");
     check(!options.touched && options.fingers.empty() && options.mouse.empty(), "no touch screen, and no mouse");
+    check(read({"--third", "3:1:4", "--fourth", "5:2:6,7:3:9", "game"}, options, error) && options.third.size() == 1 && options.fourth.size() == 2 && options.fourth[1].button == 3 && options.second.empty(),
+          "a third and a fourth controller: " + error);
     check(read({"--mouse", "240:6:-2:300,310:left:314,320:right:350", "game"}, options, error) && options.mouse.size() == 3, "a mouse: " + error);
     if (options.mouse.size() == 3) {
         const ScriptedMouse &goes = options.mouse[0], &strikes = options.mouse[1];
@@ -131,7 +134,7 @@ void check_folder() {
         check(read(words, options, error) && !options.lacks_folder(), std::string("a player's start, or one that says where it may write: ") + (words.size() ? *words.begin() : ""));
     }
     const std::initializer_list<const char*> lost[] = {
-        {"--steps", "5"}, {"--hidden"}, {"--fast"}, {"--seed", "1"}, {"--screen", "640x480"}, {"--input", "1:2:3"}, {"--second", "1:2:3"}, {"--keys", "1:2:3"}, {"--fingers", "1:A:3"},
+        {"--steps", "5"}, {"--hidden"}, {"--fast"}, {"--seed", "1"}, {"--screen", "640x480"}, {"--input", "1:2:3"}, {"--second", "1:2:3"}, {"--third", "1:2:3"}, {"--fourth", "1:2:3"}, {"--keys", "1:2:3"}, {"--fingers", "1:A:3"},
         {"--turn", "3"}, {"--pull", "3:640x480"}, {"--close", "3"}, {"--lose", "3"}, {"--shots", "3"}, {"--film", "1:2", "f"}, {"--film-sound", "f"}, {"--set", "oLink.x=1@2"},
         {"--game", "other.droid"},
     };

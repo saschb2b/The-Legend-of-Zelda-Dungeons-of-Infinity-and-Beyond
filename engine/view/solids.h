@@ -71,6 +71,7 @@ struct SolidPlace {
     int mirrored = 0;            // how wide its picture is, if that and the body are the other way round (shape_maker.h)
     // The way to who looks at it, if it does not stand upright. Then all its faces are in the order for that one, and nothing else is made (shape_maker.h).
     double eye[3] = {0, 0, 0};
+    int walls = -1;              // the kind of those around it (wall_styles.h), for what is of their stone. -1: none
 };
 
 struct SolidFaces {
