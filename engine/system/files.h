@@ -29,6 +29,7 @@ namespace beyond {
 
 class Files {
 public:
+    const Archive& pack() const { return pack_; }
     static constexpr const char *kPackage = "zeldadoi.port", *kPlayers = "Users";
 
     Files() = default;

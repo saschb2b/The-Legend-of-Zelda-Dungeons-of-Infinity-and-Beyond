@@ -42,7 +42,7 @@ void Torches::update(bool there, float time, const Burning& burning) {
         torch.blow = Wind::gust(torch.x, torch.y, time);
         torch.own = Burning::own_at(x, y);
         torch.now = burning.at(Burning::kInWind, torch.own, time, torch.blow);
-        torch.left = left_of(torch.x, torch.y, time);
+        torch.left = burning.steady() ? 1 : left_of(torch.x, torch.y, time);
         torch.strength = std::clamp(torch.left * torch.now.light, 0.35f, 1.15f);
         torches_.push_back(torch);
     }

@@ -146,6 +146,25 @@ void test_pushed() {
     check(std::fabs(burning.at(Burning::kBowl, 40, 500).light - 1 - 0.5f * (Burning::course(Burning::kBowl, 40, 500).light - 1)) < 1e-6f, "for somebody who wants less movement there is half of it");
 }
 
+// A steady lamp still burns, also when a player runs past.
+void test_steady() {
+    Burning burning;
+    burning.calm(0);
+    burning.light_up(20);
+    float previous = 0;
+    for (int step = 0; step < 300; ++step) {
+        const float time = static_cast<float>(step);
+        burning.begin(time, 1);
+        burning.push(18, 3, 0);
+        const auto lamp = burning.at(Burning::kBowl, 18, time);
+        check(lamp.light == 1 && lamp.across == 0 && lamp.down == 0 && lamp.up == 0, "a steady lamp does not flicker or wander");
+        const auto starts = burning.at(Burning::kBowl, 20, time);
+        check(starts.light >= previous && starts.light <= 1, "a new lamp lights without a flare");
+        previous = starts.light;
+    }
+    check(previous == 1, "the lamp is lit");
+}
+
 // Air comes through a wall.
 void test_leaning() {
     Burning burning;
@@ -216,6 +235,7 @@ int main() {
     test_room();
     test_around();
     test_pushed();
+    test_steady();
     test_leaning();
     test_lit();
     test_tongues();

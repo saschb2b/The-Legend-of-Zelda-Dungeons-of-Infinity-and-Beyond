@@ -30,6 +30,7 @@ void WholeState::Packing::all() {
         const auto all = engine.languages.all();
         auto found = std::find_if(all.begin(), all.end(), [&](const auto& one) { return language == one.code; });
         if (found == all.end() || !engine.languages.speak(found->code)) return fail("unknown language");
+        engine.drawing.use_letters(engine.files.pack(), engine.texts.language());
         engine.said.clear();
     }
     auto dice = engine.random.state();

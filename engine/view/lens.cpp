@@ -109,6 +109,7 @@ void Lens::draw(const Sources& from, const Rectangle& to) {
     put(graphics_, "Focus", {static_cast<float>(rows.first), static_cast<float>(rows.last), static_cast<float>(rows.way), static_cast<float>(from.blur * 1.15 * softer_far)});
     constexpr float kFrame = 0.55f;
     put(graphics_, "Look", {mood.glow, mood.corners, mood.saturation, mood.night});
+    put(graphics_, "Lift", from.lighting.lift());
     put(graphics_, "Frame", kFrame * static_cast<float>(from.camera.low()));
     put(graphics_, "Darker", mood.darker * from.light);
     put(graphics_, "Brighter", (mood.brighter + mood.darker * -1) * from.light);

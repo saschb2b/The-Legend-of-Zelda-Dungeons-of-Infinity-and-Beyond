@@ -102,7 +102,7 @@ The game opens once at a time, so that none saves over what you have played in a
 
 ## Without a network
 
-Put PortMaster's [zeldadoi.zip](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) beside the program, or into [the game's folder](#where-your-saves-lie), before the first start. The game takes it from there.
+Download `zeldadoi.zip` from PortMaster. Both the [3 December 2024 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and the [12 December 2026 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip) work. Leave the ZIP closed and put it beside the program or in [the game's folder](#where-your-saves-lie). Start the game.
 
 ## If something is wrong
 

@@ -90,6 +90,10 @@ msgid "PortMaster is too busy at the moment. Please try again later."
 msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
