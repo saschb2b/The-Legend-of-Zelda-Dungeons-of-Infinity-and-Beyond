@@ -169,7 +169,7 @@ function NovaPartyFriends_CanMove(px, py) {
 }
 
 // Two who are in one place step aside when both stand, and slowly drift apart when both walk or one of them strikes, until each of them can be seen. In a door
-// there is no room beside each other: there they go one behind the other
+// and before it there is no room beside each other: there they go one behind the other
 function NovaPartyFriends_MakeRoom() {
     var others = NovaParty_Others();
     for (var i = 0; i < array_length(others); i++) {
@@ -182,6 +182,7 @@ function NovaPartyFriends_MakeRoom() {
 function NovaPartyFriends_MakeRoomFor(friend) {
     var mine = NovaPartyFriends_Moves(State), his = friend.State == LinkState.Idle ? 1 : NovaPartyFriends_Moves(friend.State);
     if (friend.InDoor || mine == 0 || his == 0 || mine + his == 3) return; // one walks past the other
+    if (MoveAssistDir != NONE || friend.MoveAssistDir != NONE) return; // he is led into an opening. If each of them pushed the other one away from it neither would ever get in
     if (abs(friend.x - x) >= NovaPartyApart || abs(friend.y - y) >= 6) return;
     var side = friend.x == x ? (beyond_party_now() < NovaParty_PlaceOf(friend) ? -1 : 1) : sign(x - friend.x);
     if (NovaWaits != noone && (friend.NovaWaits != NovaWaits || abs(x + side - NovaWaitsAt[0]) > 6)) return; // at a door he makes room for those who wait there as well, and only a little
