@@ -43,13 +43,29 @@ void add_horn(Modeller& to, double x, double y, double size, double column, doub
     Joinery::dome(to, x, y, 0.3, size * 0.42, 0.9, pixel(column, row, kGold));
 }
 
-// Behind it stands a small one that makes haze (Staging::let_haze_out), with a handle, a tap for its water and a mouth that looks out into the hall. Nobody sees it from above.
+// Behind it stands a small box that makes haze (Staging::let_haze_out), with a handle and a mouth that looks out into the hall. Nobody sees it from above.
 void add_haze_box(Modeller& to, double x, double y) {
-    to.block({x - 6, y - 4, 0.7}, {x + 6, y + 4, 6.4}, 0.7, black());
-    for (const double side : {-4.6, 4.6}) to.block({x + side - 0.8, y - 3.4, 0}, {x + side + 0.8, y + 3.4, 0.8}, 0.2, black());
-    to.rod({{{x - 3.6, y, 6.2}, 0.45}, {{x - 3.2, y, 8.4}, 0.45}, {{x + 3.2, y, 8.4}, 0.45}, {{x + 3.6, y, 6.2}, 0.45}}, brass());
-    to.rod({{{x, y - 3.6, 4.4}, 1.3}, {{x, y - 5.2, 4.4}, 1.5}}, brass());
-    to.rod({{{x + 5, y + 3.6, 2}, 0.4}, {{x + 9, y + 5, 0.5}, 0.4}, {{x + 15, y + 5.2, 0.5}, 0.4}}, black());
+    constexpr double kHalf = 6, kDeep = 3.4, kHigh = 6.4, kMouth = 1.4, kLong = 1.6;
+    // What stands on something has no face below.
+    const auto stand = [&](const Vector& low, const Vector& high, const Paint& paint) {
+        const double wide = high.x - low.x, deep = high.y - low.y, tall = high.z - low.z;
+        const auto face = [&](const Vector& corner, const Vector& right, const Vector& down) {
+            to.surface(1, 1, paint, [&](double across, double below) { return corner + right * across + down * below; });
+        };
+        face({low.x, low.y, high.z}, {wide, 0, 0}, {0, deep, 0});
+        face({low.x, high.y, high.z}, {wide, 0, 0}, {0, 0, -tall});
+        face({high.x, low.y, high.z}, {-wide, 0, 0}, {0, 0, -tall});
+        face({high.x, high.y, high.z}, {0, -deep, 0}, {0, 0, -tall});
+        face({low.x, low.y, high.z}, {0, deep, 0}, {0, 0, -tall});
+    };
+    stand({x - kHalf, y - kDeep, 0}, {x + kHalf, y + kDeep, kHigh}, black());
+    stand({x - 3.2, y - 0.7, kHigh}, {x + 3.2, y + 0.7, kHigh + 1.2}, brass());
+    const Vector mouth{x, y - kDeep, 4.2};
+    to.shell(1, 8, brass(), [&](double along, double below) {
+        const double turn = 2 * 3.14159265 * below;
+        return mouth + Vector{kMouth * std::sin(turn), -kLong * along, kMouth * std::cos(turn)};
+    });
+    to.surface(1, 1, black(), [&](double across, double below) { return mouth + Vector{0.85 - 1.7 * across, 0.4 - kLong, 0.85 - 1.7 * below}; });
 }
 
 void add_dance_stage(Joinery& make) {
@@ -82,7 +98,7 @@ void add_dance_stage(Joinery& make) {
     make.foot(40, -13, 40.6, 13);
     make.back(0.4, 79.6, kBack, 46);
     make.vents(40, kBack, 30);
-    if (AllAround::is_on()) add_haze_box(room, 58, kBack - 5.6);
+    if (AllAround::is_on()) add_haze_box(room, 58, kBack - 6.6);
 
     // Between them the screen, and its front below it with one more tube
     constexpr double kLeft = 13.8, kRight = 66.2, kWide = kRight - kLeft;
