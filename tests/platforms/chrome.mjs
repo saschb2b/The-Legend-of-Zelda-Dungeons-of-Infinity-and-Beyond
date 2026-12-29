@@ -42,6 +42,8 @@ export async function openChrome([width, height, density], original, out, releas
     const {id, result, error, method, params} = JSON.parse(event.data);
     if (id) error ? waiting.get(id)[1](new Error(error.message)) : waiting.get(id)[0](result);
     if (method === 'Fetch.requestPaused') answer(params);
+    // When leaving an adventure Chrome waits for us to confirm the new address.
+    if (method === 'Page.javascriptDialogOpening' && params.type === 'beforeunload') send('Page.handleJavaScriptDialog', {accept: true});
   };
   const send = (method, params = {}) => new Promise((...ends) => {
     waiting.set(waiting.size + 1, ends);

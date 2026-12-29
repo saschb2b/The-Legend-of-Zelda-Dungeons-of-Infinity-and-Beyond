@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "sound/link.h"
 #include "sound/mixer.h"
 #include "sound_tools.h"
 
@@ -19,6 +20,7 @@ constexpr int64_t kNever = INT64_MAX / 2;
 constexpr double kPi = 3.141592653589793;
 
 Failures failures;
+bool capture = false;  // --orders: compare with the worklet in tests/platforms/speaker.mjs
 
 struct Truth {
     GameSound file;
@@ -94,13 +96,30 @@ public:
     }
     void wait(double seconds) {
         for (int i = 0; i < seconds * 100; i++) {
+            if (capture) {
+                const Bytes message = link_.take(mixer_, true);
+                const uint32_t size = uint32_t(message.size);
+                append(&size, sizeof(size));
+                if (size) append(message.data, size);
+            }
             heard_.resize(heard_.size() + 2 * 480);
-            mixer_.mix(&heard_[heard_.size() - 2 * 480], 480);
+            float* stereo = &heard_[heard_.size() - 2 * 480];
+            mixer_.mix(stereo, 480);
+            if (capture) {
+                append(stereo, 2 * 480 * sizeof(float));
+                SoundLink::Reports reports;
+                SoundLink::report(mixer_, reports);
+                append(reports.data(), sizeof(reports));
+            }
         }
     }
 
     // Compares both sums. `most` is the largest difference that is right, `click` the largest jump of the difference.
     void finish(const std::string& name, const std::string& folder, double most, double click) {
+        if (capture) {
+            failures.check(write_file(folder + "/" + name + ".orders", orders_), "writing orders");
+            return;
+        }
         std::vector<int16_t> whole(heard_.size());
         for (size_t i = 0; i < whole.size(); i++) whole[i] = int16_t(std::lround(heard_[i] * 32767));
         write_file(folder + "/" + name + ".wav", wav_file(whole, 2, kRate));
@@ -195,6 +214,12 @@ private:
         return made;
     }
 
+    void append(const void* data, size_t size) {
+        const auto* bytes = static_cast<const uint8_t*>(data);
+        orders_.insert(orders_.end(), bytes, bytes + size);
+    }
+    SoundLink link_;
+    std::vector<uint8_t> orders_;
     const std::vector<Truth>& sounds_;
     Mixer mixer_{kRate};
     int clock_ = 0;
@@ -211,11 +236,15 @@ int main(int count, char** arguments) {
         return 0;
     }
     const std::string folder = arguments[2];
+    capture = count > 3 && std::string(arguments[3]) == "--orders";
     std::vector<Truth> sounds;
     std::vector<int> effects, music;
     for (GameSound& file : read_sounds(arguments[1])) {
-        Truth sound{file, read_floats(file.truth)};
-        sound.samples.resize(size_t(file.frames * file.channels));
+        Truth sound{file, {}};
+        if (!capture) {
+            sound.samples = read_floats(file.truth);
+            sound.samples.resize(size_t(file.frames * file.channels));
+        }
         (file.group == 2 ? music : effects).push_back(int(sounds.size()));
         sounds.push_back(std::move(sound));
     }

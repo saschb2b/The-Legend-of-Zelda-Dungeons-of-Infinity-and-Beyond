@@ -398,7 +398,7 @@ class AndroidTests(Case):
 
 class BrowserTests(Case):
     def page(self, out):
-        for name in ('beyond.js', 'beyond.wasm', 'beyond.pack'):
+        for name in ('beyond.js', 'beyond.wasm', 'beyond.pack', 'speaker.wasm'):
             (self.folder / name).write_text(name)
         return build.web('3.0.0', self.folder / 'beyond.js', self.folder / out)
 

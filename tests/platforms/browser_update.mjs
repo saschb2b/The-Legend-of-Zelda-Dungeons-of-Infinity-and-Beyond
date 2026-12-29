@@ -2,7 +2,7 @@
 //
 //   node tests/platforms/browser_update.mjs BEFORE ORIGINAL SAVES OUT SITE [NEXT...]
 //
-// BEFORE is the page that 3.0.0-beta.1 had in play/ or in beta/, SITE the website that platforms/site.py puts together, and NEXT are pages for its
+// BEFORE is an older page in play/ or in beta/, SITE the website that platforms/site.py puts together, and NEXT are pages for its
 // play/ that platforms/build.py web has made, each of a higher version. ORIGINAL is PortMaster's zeldadoi.port, SAVES a folder savedata with an
 // adventure to go on with. The player goes on with it in BEFORE and comes back to SITE, by its home page or by the old address of the beta. Then
 // they install each NEXT from the menu of the game. In the end there is no network. What they see is in the pictures in OUT. chrome.mjs says
@@ -16,7 +16,7 @@ import {openChrome, wait} from './chrome.mjs';
 const [, , before, original, saves, out, website, ...pages] = process.argv;
 if (!website) throw new Error('usage: node browser_update.mjs BEFORE ORIGINAL SAVES OUT SITE [NEXT...]');
 const site = join(out, 'site'), GAME_SAVES = '/dungeons-of-infinity-and-beyond-saves';
-const OLD_SAVES = /data-saves="([^"]+)"/.exec(readFileSync(join(before, 'index.html'), 'utf8'))[1], place = OLD_SAVES.includes('beta') ? 'beta' : 'play';
+const OLD_SAVES = /data-saves="([^"]+)"/.exec(readFileSync(join(before, 'index.html'), 'utf8'))?.[1] ?? GAME_SAVES, place = OLD_SAVES.includes('beta') ? 'beta' : 'play';
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json'};
 rmSync(out, {recursive: true, force: true});
@@ -97,6 +97,7 @@ async function start(name) {
   await tap('start');
   await until(`document.body.classList.contains('playing') && !document.body.classList.contains('opening')`);
   await wait(9), await shot(name + '-title');
+  if (await evaluate(`typeof openSound === 'function' && !!window.AudioWorkletNode`)) check(name + ' plays through the worklet', await evaluate('!!Module.sound?.rate'));
   await press('Enter'), await wait(3);
 }
 /** On into the adventure that the saves have. */

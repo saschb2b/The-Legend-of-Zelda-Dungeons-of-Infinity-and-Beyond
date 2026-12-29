@@ -112,6 +112,65 @@ const tests = {
     equal(visit.told, ['seen', 'play-start', 'play-loaded', 'play-open'], 'what Umami was told');
     visit.close();
   },
+  async 'the timing report ends with the active sound device and its delays'() {
+    const visit = await Visit.open('none', '?option=--time');
+    const page = visit.window;
+    page.openSound = () => ({start: async () => ({rate: 48000, context: {sampleRate: 48000, baseLatency: 0.01, outputLatency: 0.024}, close() {}})});
+    await visit.start();
+    page.Module.onOpened();
+    page.Module.onExit(1);
+    equal(visit.get('said').textContent.split('\n').at(-1), 'Sound: AudioWorklet, 48000 Hz, baseLatency 10.00 ms, outputLatency 24.00 ms', 'delays');
+    visit.close();
+  },
+  async 'a late or failed mixer leaves the game to SDL, also on a second start'() {
+    const visit = await Visit.open();
+    const page = visit.window;
+    let closed = 0, nodes = 0, late, timeout;
+    page.AudioContext = class {
+      state = 'running';
+      audioWorklet = {addModule: () => new Promise(resolve => { late = resolve; })};
+      async close() { ++closed; }
+    };
+    page.AudioWorkletNode = class { constructor() { ++nodes; } };
+    page.WebAssembly.compile = async () => ({});
+    const later = page.setTimeout;
+    page.setTimeout = (action, delay) => { if (delay === 2000) timeout = action; };
+    Object.defineProperty(page.navigator, 'userActivation', {value: {isActive: false}, configurable: true});
+    equal(page.openSound(page.eval('ours')), null, 'controller without activation');
+    page.navigator.userActivation.isActive = true;
+    const opening = page.openSound(page.eval('ours'));
+    equal(typeof timeout, 'undefined', 'the game is still loading');
+    const pending = opening.start();
+    timeout();
+    equal(await pending, null, 'after two seconds');
+    late();
+    await wait(50);
+    equal([nodes, closed], [0, 1], 'no late node');
+    page.AudioContext = class extends page.AudioContext {
+      state = 'suspended';
+      resume() { return new Promise(() => {}); }
+      audioWorklet = {async addModule() {}};
+    };
+    page.AudioWorkletNode = class {
+      port = {postMessage() {}, close() {}};
+      constructor() { queueMicrotask(() => this.port.onmessage({data: 'ready'})); }
+      disconnect() {}
+    };
+    const silent = page.openSound(page.eval('ours')).start();
+    await wait(50);
+    timeout();
+    equal(await silent, null, 'a context that never runs leaves the clock to SDL');
+    equal(closed, 2, 'the suspended context was closed');
+    page.AudioContext = class { constructor() { throw new Error('device missing'); } };
+    equal(await page.openSound(page.eval('ours')), null, 'refused');
+    page.AudioWorkletNode = undefined;
+    equal(await page.openSound(page.eval('ours')), null, 'unsupported');
+    page.setTimeout = later;
+    page.openSound = undefined;
+    await visit.start();
+    equal(page.Module.sound, null, 'missing script');
+    visit.close();
+  },
   async 'the second visit loads nothing'() {
     const visit = await Visit.open('gone');
     equal(visit.status, 'Ready to play.', 'what the page says');
@@ -486,7 +545,7 @@ const tests = {
     const names = await caches.keys();
     equal(names.length, 1, 'stores of the page');
     const kept = (await (await caches.open(names[0])).keys()).map(request => new URL(request.url).pathname);
-    for (const name of ['', 'beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'scene.png', 'licenses.txt']) {
+    for (const name of ['', 'beyond.js', 'beyond.wasm', 'beyond.pack', 'speaker.wasm', 'speaker.js', 'sound.js', 'page.js', 'scene.png', 'licenses.txt']) {
       if (!kept.includes('/play/' + name)) throw new Error(name + ' is not kept');
     }
     visit.close();
