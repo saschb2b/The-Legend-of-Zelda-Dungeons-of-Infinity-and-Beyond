@@ -79,13 +79,16 @@ class Adventure:
         self.visits = {}
         self.left = False
         self.bad_sum = False
+        self.delays = set()
+        self.expired = None
 
     def start(self, i):
         folder = self.folder / str(i)
         folder.mkdir()
-        (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
+        (folder / 'options.ini').write_text(f'[Display]\nHD2D="{int(self.args.hd)}"\nHD2DQuality="1"\n')
         stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
-        stage = '1 most 4\n' + stage
+        if not i and self.args.fault == 'journey':
+            stage += '11200 net leave 2\n'
         if not i and self.args.fault == 'leave':
             stage += '2100 net leave 2\n'
         (folder / 'nova-stage.txt').write_text(stage)
@@ -93,10 +96,12 @@ class Adventure:
             self.lines[i] = Link(self.host, self.args.delay, self.args.loss, i)
         through = f'home:{self.lines[i].port if i else self.host}'
         buttons = '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}'
-                                         for n, at in enumerate(range(480, 15000, 103)))
+                                         for n, at in enumerate(range(480, 65000 if self.args.fault == "journey" else 15000, 103)))
         command = [self.args.build / 'beyond', '--hidden', '--fast', '--strict', '--screen', '320x240', '--seed', str(2 + i),
                    '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', buttons,
                    '--through', through, '--steps', '90000', '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
+        if self.args.fault == 'journey':
+            command[1:1] = ['--every', '15']
         if self.args.fault == 'resync' and i == self.args.players - 1:
             command[-1:-1] = ['--set', 'oLink.x=12345@359']
         env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1')
@@ -128,7 +133,9 @@ class Adventure:
                         self.notices.append((i, line))
                     if 'Together: received step' in line:
                         self.visits.setdefault(i, []).append(int(line.split()[-1]))
-                    if i == 2 and self.args.fault == 'leave' and 'Together: back home' in line:
+                    if i == self.expired and line in ('Together: gone', 'Together: back home'):
+                        continue
+                    if i == 2 and self.args.fault in ('leave', 'journey') and 'Together: back home' in line:
                         self.left = True
                         break
                     if self.args.fault == 'resync' and ' differs,' in line and i in (0, self.args.players - 1):
@@ -145,6 +152,7 @@ class Adventure:
                             if other.get(int(frame), entry) != entry:
                                 raise RuntimeError(f'{i} disagrees at {frame}')
                         self.sums[i][int(frame)] = entry
+                        self.delays.add(int(delay))
                         if not 2 <= int(delay) <= 12:
                             raise RuntimeError(f'Bad delay {delay}')
 
@@ -159,9 +167,42 @@ class Adventure:
         end = min(max(sums) for sums in self.sums.values())
         print(f'{count} programs, {self.args.delay} ms, {self.args.loss}% loss, {seconds} matching sums through {end}, last {self.sums[0][end][0]}', flush=True)
 
+    def stop(self, i):
+        game = self.players.pop(i)
+        self.events.unregister(game.stdout)
+        self.sums.pop(i)
+        game.kill()
+        game.wait()
+
+    def journey(self):
+        # Count game seconds from the first guest, so a slow machine has the same adventure.
+        for i, second in enumerate((0, 40, 120), 1):
+            if second:
+                self.wait(lambda: min(max(s, default=0) for s in self.sums.values()) >= second * 60)
+            self.start(i)
+            self.together(5)
+        self.wait(lambda: self.left)
+        self.stop(2)
+        self.together(5)
+        self.start(4)
+        self.together(5)
+        self.expired = 3
+        self.lines[3].until = time.monotonic() + 12
+        self.wait(lambda: (0, 'Together: place 3 away') in self.notices)
+        self.wait(lambda: time.monotonic() >= self.lines[3].until and self.sums[0][max(self.sums[0])][1] == 3)
+        self.stop(3)
+        self.together(5)
+        self.start(5)
+        self.together(self.args.seconds)
+        if self.visits != {1: [1], 2: [2], 3: [3], 4: [2], 5: [3]}:
+            raise RuntimeError(f'Unexpected copies {self.visits}')
+        print(f'Guests at 0, 40 and 120 s. Place 2 left, place 3 silent for 12 s. Both returned. Delay {min(self.delays)} to {max(self.delays)} steps.')
+
     def play(self):
         self.start(0)
         self.wait(lambda: self.code)
+        if self.args.fault == 'journey':
+            return self.journey()
         for i in range(1, self.args.players):
             self.start(i)
             if self.args.fault == 'resync' and i == self.args.players - 1:
@@ -189,11 +230,7 @@ class Adventure:
         if self.args.fault in ('leave', 'kill'):
             if self.args.fault == 'leave':
                 self.wait(lambda: self.left)
-            game = self.players.pop(2)
-            self.events.unregister(game.stdout)
-            self.sums.pop(2)
-            game.kill()
-            game.wait()
+            self.stop(2)
             self.together(4)
             self.start(4)
             self.together(5)
@@ -222,8 +259,11 @@ if __name__ == '__main__':
     parser.add_argument('--seconds', type=int, default=60)
     parser.add_argument('--timeout', type=int, default=360)
     parser.add_argument('--keep', type=Path)
-    parser.add_argument('--fault', choices=['silence', 'leave', 'kill', 'resync'])
+    parser.add_argument('--hd', action='store_true', help='play in HD-2D')
+    parser.add_argument('--fault', choices=['silence', 'leave', 'kill', 'resync', 'journey'])
     args = parser.parse_args()
+    if args.fault == 'journey' and args.players != 4:
+        parser.error('The journey is for four players')
     if args.fault == 'leave' and args.seconds > 5:
         parser.error('Use --seconds 5 or less so all guests arrive before the departure')
     with tempfile.TemporaryDirectory() as work:
