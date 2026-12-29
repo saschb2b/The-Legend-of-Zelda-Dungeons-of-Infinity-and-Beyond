@@ -42,6 +42,7 @@ void Standing::begin(const Frame& frame, const Canvases& canvases) {
     std::fill(std::begin(known_), std::end(known_), kNothing);
     figures_.begin(frame);
     marks_.begin(frame, rooms_);
+    pool_.begin(frame);
 }
 
 void Standing::look_at(const Frame& frame, const Matrix& view) {
@@ -867,7 +868,19 @@ float Standing::mark_of(const Frame& frame, const Stand& stand) const {
     return 0.25f * row + 0.75f * std::clamp(row, 0.27f, 0.80f);
 }
 
+// The cloth of a table at which somebody plays comes before that, and what rolls on it after it (pool_drawing.h).
 void Standing::draw_thing(const Frame& frame, const Stand& stand) {
+    const auto play = [&](PoolDrawing::Side side) {
+        if (!pool_.has(stand, side)) return;
+        use(frame, kNothing);
+        pool_.draw_at(frame, stand, side, mark_of(frame, stand));
+    };
+    play(PoolDrawing::kBefore);
+    draw_alone(frame, stand);
+    play(PoolDrawing::kAfter);
+}
+
+void Standing::draw_alone(const Frame& frame, const Stand& stand) {
     if (stand.blinks) return;
     if (stand.shows != Stand::kLid && Glows::has(frame, stand, Glows::kBehind)) {
         use(frame, kNothing);

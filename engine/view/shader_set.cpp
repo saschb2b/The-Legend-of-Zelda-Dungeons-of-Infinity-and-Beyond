@@ -51,6 +51,7 @@
 #include "view/plant_page_shaders.h"
 #include "view/plant_shaders.h"
 #include "view/polish_shaders.h"
+#include "view/pool_shaders.h"
 #include "view/rain_shaders.h"
 #include "view/relief_shaders.h"
 #include "view/roaming_shade_shaders.h"
@@ -301,6 +302,8 @@ void ShaderSet::add_all(Quality quality, bool around) {
     numbers[kGameFigure] = add_game_figure(kGameFigure, "game figure", quality, around, kFigureVertexMain, {kOwnColours, kShoulder, kGate, kBrighter, kFigurePlain, kGameFigureMain});
     if (!around) numbers[kPagedFigure] = add_game_figure(kPagedFigure, "figure on its page", quality, false, "void main() { drawn_by_the_game(); }\n", {kOwnColours, kPagedFigureMain});
     add(kPaintedThing, "painted things", {kLight, kGameLight, kNight, kLeastLight, "uniform vec3 FromGround;\n", kPaintedVertex}, {kShoulder, kPaintedFragment});
+    add(kPoolFlat, "pool table", {kLight, kGameLight, kPoolLight, kPoolFlatVertex}, {kShoulder, kPatternReads, kPoolShine, kPoolFlatFragment});
+    add(kPoolRound, "balls and cues", {kLight, kGameLight, kPoolLight, kPoolRoundVertex}, {kShoulder, kPoolShine, kPoolRoundFragment});
     if (const int original = graphics_.find_shader("shd_PixelRender"); original >= 0 && !has_all && !around) {
         numbers[kTiles] = add_shader(kTiles, original, "tiles", join({kPrecision, kGameLamps, kTileCorner}), join({kPrecision, kGameLamps, kTileFragment}));
     }

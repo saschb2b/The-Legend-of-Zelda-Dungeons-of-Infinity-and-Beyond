@@ -23,6 +23,7 @@
 #include "view/follower.h"
 #include "view/fringe.h"
 #include "view/hen.h"
+#include "view/pool_game.h"
 #include "view/heroes.h"
 #include "view/horizon.h"
 #include "view/leaps.h"
@@ -268,6 +269,7 @@ private:
     void remember();
     void rock();
     void focus();
+    void go_close(const Stage::Close& close);
     void show_side();
     void look_from_behind();
     void look_ahead(const Instance& link, const TiltedCamera& before);
@@ -323,6 +325,7 @@ private:
     Tossing tossing_;
     Leaps leaps_;
     Hen hen_;
+    PoolGame pool_;
     Effects effects_;
     Scene scene_;
     Workshop workshop_;
