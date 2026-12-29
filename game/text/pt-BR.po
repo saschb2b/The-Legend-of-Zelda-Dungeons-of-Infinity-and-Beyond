@@ -6584,6 +6584,16 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "Esperando o seu grupo"
 
+#. Two play at this screen, and somebody presses a button on a third controller. There is no place for him. One line
+msgctxt "play.alert.places_both"
+msgid "Both places are taken"
+msgstr "Os dois lugares estão ocupados"
+
+#. The same with three or four. {number} is 3 or 4
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr "Os {number} lugares estão ocupados"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"

@@ -19,6 +19,7 @@
 #macro NovaPartyCalm 90      // For so many steps after a picture has begun to open or to close all that can wait becomes one change
 #macro NovaPartyPace 1.5     // pixels that one of them walks in a step
 #macro NovaPartyDoorway 20   // so near somebody is who is about to follow through a door
+#macro NovaPartyKnock 3000   // milliseconds: so long a line says that all places are taken
 #macro NovaPartyMarked 1800  // milliseconds: so long each of them has his sign over his head then
 
 global.NovaSight = undefined;
@@ -644,16 +645,21 @@ function NovaPartySight_OverPart() {
         with (oRender) {
             if ((!sight.moves || part.still) && turned[1] > 0) NovaPartyStatus_Draw(layout, who[n], shown * turned[1], NovaPartySight_Corner(part.heroes, who[n]));
             NovaPartySight_DrawSign(layout, sight, who[n]);
-            if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free);
+            if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free, true);
         }
     }
+    var boxes = [];
     for (var n = 0; n < array_length(who); n++) { // words over all of that
         beyond_party_turn(who[n]);
         with (oRender) {
-            var scale = NovaStatus_Scale(layout);
-            NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
-            NovaPrompt_DrawAction(layout, scale);
-            NovaUI_End();
+            var scale = NovaStatus_Scale(layout), others = NovaPartyWords_With(who);
+            PromptBox = undefined;
+            if (others != undefined) {
+                NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
+                NovaPrompt_DrawAction(layout, scale, others, boxes);
+                NovaUI_End();
+            }
+            if (PromptBox != undefined) array_push(boxes, PromptBox);
             if (who[n] != before) NovaAlert_Draw(layout, !instance_exists(oDialogueBox));
             NovaPartySight_DrawWords(layout, who[n], part.heroes);
         }
@@ -692,9 +698,30 @@ function NovaPartySight_Over() {
     if (beyond_party_only() >= 0) return;
     var sight = global.NovaSight;
     NovaPartySight_DrawSeams(sight);
+    NovaPartySight_DrawFull();
     if (!sight.moves || NovaEnd_Comes() || NovaBench_Runs()) return;
     NovaPartySight_DrawCards(sight, sight.starts, sight.goals, 1 - clamp(sight.done * 2.5, 0, 1));
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
+}
+
+// Whoever presses a button and finds no place reads why. Below in the middle of the one picture, and of several on the line between them, where no other word stands
+function NovaPartySight_DrawFull() {
+    var age = (current_time - global.NovaParty.knocked) / NovaPartyKnock, shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4);
+    if (age < 0 || age >= 1) return;
+    var width = display_get_gui_width(), height = display_get_gui_height(), scale = NovaStatus_Scale(NovaHUDLayout(width, height)), seams = beyond_party_seams();
+    var x = width / 2, y = height - 16 * scale, least = infinity;
+    for (var i = 0; i < array_length(seams); i++) {
+        var seam = seams[i], middle = [(seam[0] + seam[2]) / 2, (seam[1] + seam[3]) / 2], far = point_distance(middle[0], middle[1], width / 2, height / 2);
+        if (far >= least) continue;
+        least = far;
+        x = middle[0];
+        y = middle[1];
+    }
+    NovaUI_BeginWorld(0, 0, scale);
+    var places = beyond_party_most(), words = places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places}), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
+    NovaUI_Breath(x / scale - wide / 2, y / scale, wide, letters, shown);
+    NovaUI_Text(x / scale, y / scale - 7.5 * letters, words, letters, NovaCream, 0.5, shown);
+    NovaUI_End();
 }
 
 // `others`: where they are at the other end of this way. A picture that is the same there has its cards all the time (NovaPartySight_OverPart)
