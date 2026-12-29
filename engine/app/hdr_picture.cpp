@@ -102,7 +102,8 @@ void HdrPicture::stop() {
 
 void HdrPicture::pretend(const HdrDisplay& display) {
     pretended_ = display;
-    pretends_ = window_->hdr.may_come = true;
+    pretends_ = true;
+    window_->hdr.may_come = window_->hdr.wanted || !window_->changes_for_hdr();
     next_look_ = 0;
     follow();
 }

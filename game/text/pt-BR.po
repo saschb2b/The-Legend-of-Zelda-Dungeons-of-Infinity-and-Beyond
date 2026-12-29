@@ -272,6 +272,11 @@ msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 msgstr "A conexão caiu. Verifique a sua rede e tente de novo."
 
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+msgstr "Nenhum dos dois pacotes do PortMaster continha as imagens e os sons de que o jogo precisa."
+
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
@@ -6925,6 +6930,11 @@ msgctxt "start.wait"
 msgid "Loading"
 msgstr "Carregando"
 
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
+msgctxt "start.hdr"
+msgid "Preparing HDR"
+msgstr "Preparando HDR"
+
 #. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
 msgctxt "start.loading"
 msgid "Loading the original game"
@@ -7029,6 +7039,11 @@ msgstr "Outra janela está baixando o jogo."
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 msgstr "Esta continua assim que acabar."
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+msgstr "Faltam as imagens e os sons."
 
 #. The large line
 msgctxt "start.wrong_file"

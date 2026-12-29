@@ -436,6 +436,13 @@ void ShaderSet::want_bright(bool is_bright) {
     wants_bright_ = is_bright;
 }
 
+std::vector<int> ShaderSet::of_other_light() const {
+    std::vector<int> all;
+    const int first = wants_bright_ ? 0 : kQualities;
+    for (int set = first; set < first + kQualities; set++) all.insert(all.end(), all_[set].begin(), all_[set].end());
+    return all;
+}
+
 void ShaderSet::add_around(Quality quality) {
     add_all(quality, true);
     const auto add = [&](Kind kind, const char* name, Pieces vertex, Pieces fragment) { this->add(quality, true, kind, name, vertex, fragment); };

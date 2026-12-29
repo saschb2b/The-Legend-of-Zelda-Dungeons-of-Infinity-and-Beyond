@@ -66,8 +66,12 @@ public:
 
     // There is a new OpenGL context in place of one that was lost. False with a reason if something cannot be made again.
     bool renew(std::string& error);
-    // After that, before the next step: goes on with the shaders of the last pictures. False if none is missing any more.
+    // Right after that, if the player has switched HDR on: whether colours can be brighter than white from now on, and on what it is drawn.
+    void change_light(uint32_t framebuffer, bool is_bright);
+    // After that, before the next step: goes on with the shaders of the last pictures, or with those for the other light and the first picture in it. False
+    // if nothing is missing any more.
     bool prepare_again();
+    double made() const;  // so much of that light is there, from 0 to 1. 0 if nobody waits for it
     // Somebody else covers the program, and it may never come back: reads what the scripts have painted in the context and will not paint once more, and
     // writes what has been found out about the computer.
     void leave();
@@ -152,7 +156,8 @@ private:
     bool work_on_shaders();
     void keep_shaders();
     void draw_rooms();
-    void draw_sign();
+    void draw_sign(const char* name);  // The game stands still, and this script says over its picture why.
+    bool draw_aside();
     void change_variables(int64_t step);
     void tidy_memory();
     void start_online();
@@ -179,6 +184,9 @@ private:
     ShownPart part_;                // what the last picture showed of its step
     std::optional<Graphics::Seen> seen_;
     bool waits_ = false;  // that picture has been drawn, and this is another one
+    bool changes_light_ = false;  // Everything for HDR is being made,
+    int aside_ = 0;               // and this is where its first picture goes, which nobody sees,
+    size_t of_aside_ = 0;         // with so many drawings.
     uint32_t canvas_ = 0;  // stands for the window
     int room_ = -1;       // that was open at the last step
     size_t unsettled_ = 0;  // so many things nobody had looked at then
