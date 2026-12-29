@@ -193,7 +193,8 @@ void Packets::step(double now) {
         auto& line = lines_[i];
         if (!line.wire || line.needs || line.sleeping) continue;
         if (host_ && line.game) send_game(i);
-        if (line.sent >= 0 && now - line.sent < 0.008) continue;
+        if (now < line.next || (line.sent >= 0 && now - line.sent < 0.008)) continue;
+        line.next = now + line.wire->interval();
         line.sent = now;
         if (!host_ && line.playing && now - line.heard >= 0.5) {
             auto hello = header(kHello, 0);

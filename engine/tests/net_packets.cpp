@@ -17,6 +17,9 @@ struct Line {
     std::deque<Letter> to[2];
     int tick = 0, count = 0;
     int latency = 0;
+    bool paced = false;
+    int buttons[2]{};
+    size_t largest = 0;
     bool quiet = false, deaf = false;
 };
 
@@ -25,7 +28,10 @@ struct End final : Wire {
     int me;
     End(Line& from, int who) : line(from), me(who) {}
     void step(double) override {}
+    double interval() const override { return line.paced ? 1.0 / 64 : 0; }
     void send(const uint8_t* bytes, size_t size) override {
+        line.largest = std::max(line.largest, size);
+        if (bytes[0] != kPackedState) ++line.buttons[me];
         if (line.quiet || (!me && line.deaf) || ++line.count % 20 == 0) return;
         const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
         auto& queue = line.to[1 - me];
@@ -149,6 +155,7 @@ void several(int guests) {
 
 void delays(int a, int b, int c, int host, int first, int second, int third, int players = 4) {
     Line lines[4];
+    for (auto& line : lines) line.paced = true;
     lines[1].latency = a;
     lines[2].latency = b;
     lines[3].latency = c;
@@ -167,6 +174,10 @@ void delays(int a, int b, int c, int host, int first, int second, int third, int
             if (game->has_game()) game->take_game();
             if (tick % 16 == 0 && game->ready()) game->finish({});
         }
+    }
+    for (int i = 1; i < players; ++i) {
+        check(lines[i].buttons[0] <= 6 * 64 && lines[i].buttons[1] <= 6 * 64, "at most one set of buttons per picture");
+        check(lines[i].largest <= 1100, "one packet holds all hands");
     }
     const int want[] = {host, first, second, third};
     for (int i = 0; i < players; ++i) {
