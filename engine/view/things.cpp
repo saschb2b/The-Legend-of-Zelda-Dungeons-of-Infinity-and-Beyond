@@ -215,7 +215,7 @@ const Stand* find_hero_of(const std::vector<Stand>& stands, const Stand& thing) 
     return nearest;
 }
 
-HeroGear Things::gear() const { return hero_sprites_.gear(world_.scripts.globals()); }
+HeroGear Things::gear() const { return hero_sprites_.gear(world_.scripts.globals(), world_.party); }
 
 // What he has bought or been given he holds over his head. The game only draws it there, and its foot is where it lay until then. Today's eye sees no difference, but one that
 // goes around him sees it stand on the floor behind him.

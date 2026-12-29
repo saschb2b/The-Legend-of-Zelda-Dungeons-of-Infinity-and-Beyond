@@ -20,9 +20,11 @@ from ways import unit, vec
 # head to each side in degrees, from which height to which, and in how many cells. Each eye has a mask of its own, up to the middle of the nose
 BAND, LIPS = (68, .315, .695, 7, 7), (35, .070, .255, 7, 4)
 AXIS = .02  # so far behind the middle of the head stands the line that the masks go around
-# What changes its colour with what she has got: her tunic with each better one, in the colours that the game's nine heroes wear, her glove with each pair of gloves. `of`: these colours of the master.
+# What changes its colour with what she has got: her tunic with each better one, in the colours that the game's nine heroes wear, her glove with each pair of gloves. And if several play, what is orange
+# on her has the colour of her place, as the caps of the others have (NovaPartyLook.gml). `of`: these colours of the master.
 DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((0, 99, 214), (189, 16, 33), (171, 160, 0))),
-        dict(of=('glove', 'glove2'), base='glove', to=((74, 82, 106), (176, 174, 190), (224, 168, 52)))]
+        dict(of=('glove', 'glove2'), base='glove', to=((74, 82, 106), (176, 174, 190), (224, 168, 52))),
+        dict(of=('band', 'binding', 'lining', 'lining2'), base='lining', to=((116, 222, 82), (232, 44, 44), (74, 162, 255), (186, 112, 255)))]
 
 
 def boot(side):

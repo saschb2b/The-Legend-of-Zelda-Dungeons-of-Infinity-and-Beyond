@@ -81,7 +81,7 @@ private:
     int shaders_[kShaders] = {-1, -1, -1, -1, -1, -1};  // Nobody else has them, so they are only made for him.
     std::vector<std::string> texts_;
     int mesh_ = 0, colour_ = 0, shape_ = 0, skin_ = 0;  // the textures of his skin, and how wide they are
-    int worn_[2] = {};                                  // for which level of tunic and gloves it is coloured
+    int worn_[3] = {};                                  // for which level of tunic and gloves it is coloured, and for which place
     int seen_[2] = {}, depths_[2] = {}, side_ = 0;     // on the way to his cell: his colours and the way of his surface
     int small_ = 0;                                    // and to the flat picture
     std::vector<float> rows_, turns_;  // his bones in this picture, for what is asked here and for the shader

@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "view/read.h"
+#include "world/party.h"
 
 namespace beyond {
 
@@ -138,11 +139,11 @@ bool HeroSprites::find(Struct& globals, int sprite, HeroMoment& moment) {
     return true;
 }
 
-HeroGear HeroSprites::gear(Struct& globals) const {
+HeroGear HeroSprites::gear(Struct& globals, const Party& party) const {
     enum { kGloves = 16, kLamp = 24, kShield = 41, kSword = 44, kTunic = 46 };  // ItemClass in __Items.gml
     const Value* const items = read_member(globals.find(inventory_), items_);
     const auto level = [&](int kind, int otherwise) { return read_whole(read_member(read_item(items, kind), index_), otherwise); };
-    return {level(kSword, 0), level(kShield, -1), level(kTunic, 0), level(kGloves, -1), level(kLamp, 0), false};
+    return {level(kSword, 0), level(kShield, -1), level(kTunic, 0), level(kGloves, -1), level(kLamp, 0), false, party.on() ? party.now() + 1 : 0};
 }
 
 InDoorway InDoorway::of(const HeroMoment& moment, bool from_behind) {

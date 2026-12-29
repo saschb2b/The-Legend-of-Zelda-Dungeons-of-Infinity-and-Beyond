@@ -11,10 +11,13 @@
 
 namespace beyond {
 
+class Party;
+
 // What he has by now, as the game counts it: 0 is the first of its kind, and -1 means that he has none.
 struct HeroGear {
     int sword = 0, shield = -1, tunic = 0, gloves = -1, lamp = 0;
     bool is_lit = false;  // His lamp burns.
+    int place = 0;        // Who of several he is, from 1. Then something that he wears has the colour of his place (NovaPartyLook.gml). 0: he plays alone.
 };
 
 // What the game shows of its hero in a step
@@ -62,7 +65,7 @@ public:
     explicit HeroSprites(Names& names);
     // False if this is none of them. Then `moment` stays as it is.
     bool find(Struct& globals, int sprite, HeroMoment& moment);
-    HeroGear gear(Struct& globals) const;
+    HeroGear gear(Struct& globals, const Party& party) const;
 
 private:
     struct One {

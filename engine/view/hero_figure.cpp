@@ -181,9 +181,9 @@ void HeroFigure::step(const HeroMoment& moment, int passed) {
     feels_.step(moment, aside_, passed, &motion_);
     if (moment.act == HeroMoment::kNone) return;
     shown_ = moment;
-    const int worn[] = {moment.gear.tunic, moment.gear.gloves + 1};
-    if (body_.dyes.empty() || !mesh_ || std::equal(worn, worn + 2, worn_)) return;
-    std::copy(worn, worn + 2, worn_);
+    const int worn[] = {moment.gear.tunic, moment.gear.gloves + 1, moment.gear.place};
+    if (body_.dyes.empty() || !mesh_ || std::equal(std::begin(worn), std::end(worn), worn_)) return;
+    std::copy(std::begin(worn), std::end(worn), worn_);
     read_colours("models/heroes/" + name_);
 }
 
