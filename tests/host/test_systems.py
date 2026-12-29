@@ -18,9 +18,15 @@ class SystemsTests(unittest.TestCase):
     def test_a_request_makes_what_it_changes_and_no_more(self):
         for files, found in ((['engine/view/room.cpp', 'game/scripts/NovaHUD.gml', 'README.md'], []), (['platforms/browser/page.js'], ['web']),
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
-                             (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], [*systems.OWN])):
+                             (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux'])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)
+
+    def test_shared_files_add_linux_and_keep_each_system_changed_with_them(self):
+        for shared in systems.SHARED:
+            with self.subTest(shared=shared):
+                self.assertEqual(systems.of([shared]), ['linux'])
+                self.assertEqual(systems.of([shared, 'platforms/windows/setup.nsi']), ['linux', 'windows'])
 
     def test_a_release_the_night_and_a_hand_make_all(self):
         self.assertEqual(systems.wanted('pull_request', 'release/3.0.0-beta.8', None, None), [*systems.OWN])

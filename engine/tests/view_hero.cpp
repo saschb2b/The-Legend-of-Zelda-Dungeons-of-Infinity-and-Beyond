@@ -81,6 +81,46 @@ Place wrapped(const std::vector<float>& turns, const std::vector<std::pair<size_
     return {p.x + 2 * (two.x + q[3] * d[0] - d[3] * q[0]), p.y + 2 * (two.y + q[3] * d[1] - d[3] * q[1]), p.z + 2 * (two.z + q[3] * d[2] - d[3] * q[2])};
 }
 
+// Seen from the side he shows more of his face than there would be, but he does not look at us while he runs somewhere else (HeroFigure::face).
+void test_shares(const HeroBody& body) {
+    for (const HeroBody::Share& side : body.shares) check(side.goes < side.stands && side.stands <= 0.4f, "he looks where he goes, and standing he turns less than half the way to us");
+}
+
+// What slides in his face when one sees it from the side (HeroFigure::slid)
+void test_aside(const HeroBody& body) {
+    const HeroBody::Movement* const aside = body.movement("aside");
+    check(aside, "his file says what slides in his face when one sees it from the side");
+    const auto way = [&](const char* name) {
+        const int bone = body.bone(name);
+        const auto moves = std::count_if(body.movements.begin(), body.movements.end(), [&](const auto& movement) {
+            return std::any_of(movement.tracks.begin(), movement.tracks.end(), [&](const auto& track) { return track.bone == bone; });
+        });
+        check(moves == 1, std::string("and nothing else moves his ") + name);
+        check(bone >= 0 && body.bones[static_cast<size_t>(bone)].parent == body.bone("head"), std::string("his ") + name + " go with his head");
+        const auto track = std::find_if(aside->tracks.begin(), aside->tracks.end(), [&](const auto& one) { return one.bone == bone && one.what == HeroBody::Movement::Track::kAt; });
+        return track == aside->tracks.end() ? 0.0f : track->numbers.back() - track->numbers[2];
+    };
+    const float eyes = aside ? way("eyes") : 0, nose = aside ? way("nose") : 0;
+    check(eyes < -0.2f && eyes > -0.6f, "his eyes go back: " + std::to_string(eyes));
+    check(nose > 0.1f && nose < 0.4f, "and his nose comes forward: " + std::to_string(nose));
+}
+
+// A blade is smaller while it is put away, and the flame on her wick never keeps its size. Once only the last of them got to the shader, and the blade came out below its sheath.
+void test_sizes(const HeroBody& body) {
+    HeroPose pose = body.at_rest();
+    const int blade = body.bone("knife"), flame = body.bone("flame");
+    check(blade >= 0 && flame >= 0, "he has a blade and a flame");
+    if (blade < 0 || flame < 0) return;
+    pose.bones[static_cast<size_t>(blade)].size = 0.8f, pose.bones[static_cast<size_t>(flame)].size = 1.3f;
+    std::vector<float> turns;
+    const HeroBody::Sizes sizes = body.turns(pose, {}, turns);
+    const auto more = [&](int bone) {
+        const auto one = std::find_if(sizes.grown.begin(), sizes.grown.end(), [&](const auto& grown) { return grown.bone == bone; });
+        return one == sizes.grown.end() ? 0.0f : one->more;
+    };
+    check(std::fabs(more(blade) + 0.2f) < 1e-4f && std::fabs(more(flame) - 0.3f) < 1e-4f, "both have the size that they should have at the same time");
+}
+
 // The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
 void test_skin(const HeroBody& body) {
     double worst = 0, least = 1, thinnest = 1;
@@ -227,7 +267,7 @@ void test_trails(const HeroBody& body) {
     HeroMotion motion;
     motion.begin(body);
     HeroMoment moment;
-    moment.act = HeroMoment::kStand, moment.gear.shield = -1;
+    moment.act = HeroMoment::kStand, moment.gear.shield = -1, moment.listens = true;  // so he does nothing else
     const auto turns = [&](HeroMoment::Way way, int steps) {
         moment.way = way;
         double least = 0, most = 0;
@@ -240,10 +280,114 @@ void test_trails(const HeroBody& body) {
         return std::pair{least, most};
     };
     turns(HeroMoment::kDown, 200);
-    const double still = place(motion, "plait5").x;
     const auto [left, right] = turns(HeroMoment::kRight, 200);
     check(left < -2 && right > 0.5, "a plait stays behind when he turns round and swings back: " + std::to_string(left) + " and " + std::to_string(right));
-    check(std::fabs(place(motion, "plait5").x - still) < 0.6, "and hangs still after that");
+    HeroMotion other;  // He has always looked that way.
+    other.begin(body);
+    for (int i = 0; i < 400; i++) other.step(body, moment, 1);
+    check(std::fabs(place(motion, "plait5").x - place(other, "plait5").x) < 0.6, "and hangs as before after that");
+}
+
+// Nobody stands still for a minute: he does something of his own now and then, and whatever happens breaks it off.
+void test_habits(const HeroBody& body) {
+    constexpr int kMinute = 3600;
+    HeroMotion motion;
+    motion.begin(body);
+    HeroMoment moment;
+    moment.act = HeroMoment::kStand;
+    const auto name = [&] { return motion.now() ? motion.now()->name : std::string(); };
+    const auto is_habit = [&] { return name().rfind("habit_", 0) == 0; };
+    const auto stand = [&](int steps) {  // how often he begins one
+        moment.act = HeroMoment::kStand;
+        int begun = 0;
+        for (int i = 0; i < steps; i++) {
+            const std::string before = name();
+            motion.step(body, moment, 1);
+            begun += is_habit() && name() != before;
+        }
+        return begun;
+    };
+    std::vector<std::string> had;
+    int first = 0;
+    for (int i = 0; i < kMinute; i++) {
+        const std::string before = name();
+        motion.step(body, moment, 1);
+        if (is_habit() && name() != before) had.push_back(name()), first = first ? first : i;
+    }
+    check(had.size() >= 5 && had.size() <= 10, "in a minute he has " + std::to_string(had.size()) + " habits");
+    check(first > 240, "the first one after " + std::to_string(first) + " steps");
+    check(std::adjacent_find(had.begin(), had.end()) == had.end(), "never the same one twice in a row");
+    for (const HeroBody::Movement& movement : body.movements) {
+        if (movement.name.rfind("habit_", 0) != 0) continue;
+        check(std::find(had.begin(), had.end(), movement.name) != had.end(), movement.name + " is one of them");
+        check(!movement.faces.empty(), "and has a face of its own");
+        for (const auto& shown : movement.faces) {
+            const auto is_there = [&](const std::string& part) { return std::any_of(body.parts.begin(), body.parts.end(), [&](const HeroBody::Part& one) { return one.name == part; }); };
+            check(is_there("right eye " + shown.right) && is_there("left eye " + shown.left) && is_there("mouth " + shown.mouth), "which he can make: " + shown.right + ", " + shown.left + ", " + shown.mouth);
+        }
+    }
+    const auto begin_one = [&] {
+        for (int i = 0; i < kMinute && !is_habit(); i++) motion.step(body, moment, 1);
+        return is_habit();
+    };
+    check(begin_one(), "he begins another one");
+    moment.act = HeroMoment::kWalk, moment.x += 1.5;
+    motion.step(body, moment, 1);
+    check(name() == "walk", "and who walks on is out of it at once");
+    moment.act = HeroMoment::kStand;
+    check(begin_one(), "he begins one again");
+    moment.listens = true;
+    motion.step(body, moment, 1);
+    check(!is_habit() && stand(kMinute) == 0, "nobody does that while somebody talks with him");
+    moment.listens = false, moment.is_weak = true;
+    check(stand(kMinute) == 0 && name() == "weary", "or with hardly a heart left");
+    moment.is_weak = false, moment.sight = {HeroMoment::Sight::kDanger, 40};
+    motion.step(body, moment, 1);
+    check(name() == "wary", "with an enemy near him he is ready");
+    check(stand(kMinute) == 0, "and stays so");
+    moment.sight = {};
+    stand(20);
+    check(name() == "wary", "a moment longer than that one is there");
+    stand(60);
+    check(name() == "stand", "and then he stands as before");
+}
+
+// He leans to where he gets faster, and looks round before he turns, but his blade is where the game has it.
+void test_leaning(const HeroBody& body) {
+    HeroMotion motion;
+    motion.begin(body);
+    HeroMoment moment;
+    moment.act = HeroMoment::kStand, moment.way = HeroMoment::kRight;
+    const auto ahead = [&] {  // where his head is, from his feet, along his way, which is ahead of him
+        std::vector<float> rows;
+        body.bend(motion.pose(), rows, {});
+        const auto head = static_cast<size_t>(body.bone("head"));
+        return moved(rows, head, body.bones[head].at).z;
+    };
+    for (int i = 0; i < 100; i++) motion.step(body, moment, 1);
+    const auto walk = [&](int steps) {
+        moment.act = HeroMoment::kWalk;
+        double most = -100, least = 100;
+        for (int i = 0; i < steps; i++) {
+            moment.x += 1.5, motion.step(body, moment, 1);
+            most = std::max(most, ahead()), least = std::min(least, ahead());
+        }
+        return std::pair{least, most};
+    };
+    const double begins = walk(24).second;
+    walk(120);
+    const auto [least, most] = walk(24);
+    check(begins > most + 0.8, "he leans forward when he starts: " + std::to_string(begins) + ", and later " + std::to_string(most));
+    check(most - least < 1.5, "and runs evenly after that");
+    moment.way = HeroMoment::kUp;
+    moment.y -= 1.5, motion.step(body, moment, 1);
+    check(motion.leads() > 15, "his head is ahead of him when he turns: " + std::to_string(motion.leads()));
+    for (int i = 0; i < 40; i++) moment.y -= 1.5, motion.step(body, moment, 1);
+    check(std::fabs(motion.leads()) < 1, "and then he looks where he goes");
+    moment.act = HeroMoment::kSword, moment.pictures = 14;
+    for (int i = 0; i < 8; i++) moment.picture = static_cast<float>(i), motion.step(body, moment, 1);
+    const Quaternion turn = motion.pose().bones[static_cast<size_t>(body.bone("root"))].turn;
+    check(std::hypot(turn.x, turn.z) < 0.01, "nobody leans in a blow");
 }
 
 // Whatever his face can do is in his file, and it neither stands still nor blinks at the wrong time.
@@ -354,6 +498,9 @@ int main() {
     const HeroBody taper = read_hero("taper");
     if (taper.bones.empty()) return result();
     test_movements(taper);
+    test_aside(taper);
+    test_sizes(taper);
+    test_shares(taper);
     test_skin(taper);
     test_face(taper);
     test_after(taper);
@@ -362,5 +509,7 @@ int main() {
     test_changes(taper, -1);
     test_changes(taper, 0);
     test_trails(taper);
+    test_habits(taper);
+    test_leaning(taper);
     return result();
 }
