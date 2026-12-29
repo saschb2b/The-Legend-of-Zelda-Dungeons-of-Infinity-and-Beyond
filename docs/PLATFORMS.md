@@ -35,7 +35,7 @@ If nothing happens when you open it, your system has no FUSE. Start the file in 
 
 ## Android
 
-Open the app's file on the phone, and allow your browser or file manager to install it. If Play Protect does not know it, choose **More details > Install anyway**. [Obtainium](https://obtainium.imranr.dev/) can follow this repository for you. It leaves pre-releases out until you turn on **Include prereleases** there.
+Open the app's file on the phone, and allow your browser or file manager to install it. If Play Protect does not know it, choose **More details > Install anyway**. [Obtainium](https://obtainium.imranr.dev/) can follow this repository for you.
 
 The game can be held upright or across, and shows buttons on the screen until a controller is there. **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
@@ -80,6 +80,8 @@ The adventure belongs to whoever invites. The friend's own saves, options and re
 
 ## Updates
 
+**From version 2.2.4 or earlier**, finish your adventure in that version and install the new game separately. Version 3.0 starts fresh. **From the betas of 3.0**, your adventures come with you. Only [beta.1 needs a manual download](releases/pre-releases.md#the-next-one).
+
 **Updates** in the first menu says what is new. Handhelds, Windows, Linux and the Switch install it from there, the browser loads the page again, and Android and macOS open the page with the file. On an iPhone or iPad SideStore and AltStore bring it. Your saves stay.
 
 ## Where your saves lie
@@ -106,4 +108,7 @@ Download `zeldadoi.zip` from PortMaster. Both the [3 December 2024 package](http
 
 ## If something is wrong
 
-[Tell us](releases/pre-releases.md#if-something-is-wrong), with what the game has written down.
+[Report a bug](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml) with a picture or a short film if you can. If the game slows down or stops, leave through its menu if possible so it can write down what happened.
+
+- On Android and in the browser, choose **Options > About > Copy**.
+- On other systems, include `log.txt` and `log-before.txt` from [the game's folder](#where-your-saves-lie). If a handheld cannot start the game, include `start.txt`.

@@ -60,6 +60,15 @@ class SiteTest(unittest.TestCase):
         for picture in [shot['imageURL'] for shot in about['screenshots']] + [json.loads((self.site / 'altstore.json').read_text())['headerURL']]:
             self.assertTrue((self.site / picture.removeprefix(build.HOME)).is_file(), picture)
 
+    def test_the_release_follows_the_betas_on_phones(self):
+        app = self.folder / f'{build.NAME}-iOS.ipa'
+        app.write_bytes(b'The app')
+        self.assertLess(build.one_number('3.0.0-beta.7'), build.one_number('3.0.0'))
+        self.assertEqual(build.one_number('3.0.0'), 3000099)
+        newest = site.source('3.0.0', app, '2026-12-29')['apps'][0]['versions'][0]
+        self.assertEqual((newest['version'], newest['buildVersion']), ('3.0.0', '3000099'))
+        self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0/{app.name}'))
+
     def test_the_home_page_leads_to_files_that_a_release_has(self):
         text = (site.ROOT / 'web/home.js').read_text()
         named = {f'{build.NAME}-{file}' for file in re.findall(r"own\('([\w.-]+)'\)", text)}
@@ -97,6 +106,8 @@ class SiteTest(unittest.TestCase):
             with self.subTest(code=code):
                 page = (self.site / path / 'index.html').read_text()
                 self.assertEqual(list(words[code]), list(words['en']))
+                self.assertIn(words[code]['version'].replace('@@VERSION@@', '3.0.0'), page)
+                self.assertIn('/releases/download/v3.0.0/', page)
                 for key, text in words[code].items():
                     self.assertTrue(text.strip(), key)
                     for sign in ('*', '@@VERSION@@', '@@LANGUAGES@@'):

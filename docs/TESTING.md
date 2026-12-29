@@ -23,7 +23,7 @@ A package that is tested as its player has it finds its folder by itself. Give i
 The Website workflow puts the site together ([platforms/site.py](../platforms/site.py)) and publishes it through the `github-pages` environment. It is only started by hand, for a release or a pre-release, so nothing that is merged into `main` reaches players before one. On another branch, and for a pull request that changes how the site is made, it takes the game as it is there and publishes nothing. GitHub Pages must use GitHub Actions as its source.
 
 - **The home page** and its pictures are `web/`. It names the version that the site was made for, and its buttons lead to the newest release that has the file, or to the newest pre-release as long as there is none.
-- **`play/`** has the newest release with the new engine, and until there is one the newest pre-release. `play/switch.html` leads to the file for the Switch, whose browser cannot open the game. `play/?download=switch` was the address for it.
+- **`play/`** has the newest full release. `play/switch.html` leads to the file for the Switch, whose browser cannot open the game. `play/?download=switch` was the address for it.
 - **`beta/`** only leads to `play/`, for everybody who has the address from the time of `v3.0.0-beta.1`.
 - **`altstore.json`** is what SideStore and AltStore read. They install the app for iPhone and iPad from the release that it names, and offer the next one as soon as it says so. It has the size and the version of the file, so the workflow takes the app from the release, or from the checks of its tag as long as the release is not published.
 
@@ -65,7 +65,7 @@ The changelog has the form of [Open Work Work](https://github.com/saschb2b/open-
 
 They lead to a version step by step: `v3.0.0-beta.N` as long as something of it is missing, `v3.0.0-rc.N` when only mistakes are left. N begins at 1 and ends at 48. For Android each version is one number that has to grow, and `numbers()` in [platforms/build.py](../platforms/build.py) has that much room for a stage.
 
-- On 24 December 2026 the owner has authorized the pre-releases of 3.0. They come regularly, each from a state of `main` that has passed all checks, and nobody has to ask again. `v3.0.0` itself waits for the owner's word.
+- The owner approved the seven pre-releases of 3.0 and then 3.0.0. A new release needs its own approval.
 - They are whole releases with a file for every system, and marked as pre-release on GitHub. Each one brings the one before up to date, with all saves, and so does the release in the end. That chain begins with `v3.0.0-beta.1`, nothing is there for versions before it.
 - Players of a release are not told about them.
 - What their pages say, and how they get along with the page of the release itself, is in [the overview](releases/overview.md).
@@ -100,4 +100,4 @@ All of this has run on exactly the commit that is cut, and all of it was right. 
 
 **Catalogs.** Recompa takes a repository with the topic `recompa` whose latest release has an app with `assets/recompa.json` in it ([its guide](https://recompa.app/sdk/)). The app has that file. The topic is not set, that is for the owner to decide. RecompLauncher reads `recomplauncher.json` in the files for Windows and Linux ([its page for developers](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md)).
 
-**Once, with `v3.0.0`:** `releases/latest` is version 2.2.4 until then. Afterwards the home page and `README.md` no longer speak of pre-releases.
+**After publication**, check that `releases/latest` points to the newest full release. A pre-release never takes its place.

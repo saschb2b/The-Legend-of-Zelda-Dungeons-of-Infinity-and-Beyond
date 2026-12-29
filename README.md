@@ -4,8 +4,7 @@
 
 [![Dungeons of Infinity and Beyond: the logo over a forest in the rain, where Link stands on the way to an endless castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
 
-A Zelda roguelike with a new dungeon every run, drawn in HD-2D. Twelve floors lead from Hyrule Castle to Agahnim, and every
-adventure has other rooms, other finds and only one life.
+A Zelda roguelike in HD-2D. Every adventure brings a new dungeon, different treasures and one life.
 
 **[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
 **[Download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
@@ -18,8 +17,7 @@ repository helps other players find it.
 
 ## Play
 
-**Version 3.0 comes in steps.** The [pre-releases](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases)
-are whole games, and what you play now goes on in 3.0. Each of these systems has one file:
+**[Download the latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest)** or play in your browser. Choose the file for your system.
 
 | | |
 | --- | --- |
@@ -34,8 +32,7 @@ are whole games, and what you play now goes on in 3.0. Each of these systems has
 
 The first start gets the original game from PortMaster by itself. After that you play without a network.
 The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
-[Playing on your system](docs/PLATFORMS.md) says what to open and where your saves lie, and
-[playing a pre-release](docs/releases/pre-releases.md) how the next one comes and how to tell us what went wrong.
+[Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
 
 ## A look inside
 
@@ -83,8 +80,7 @@ There you also choose how large and how clear they are, and whether you walk wit
 turns it, ZL holds on to an enemy, and a flick of the right stick takes the next one. With a keyboard the mouse looks around, its left
 button is the sword and its right one holds on. On a phone a finger on the free right half turns the camera. **Options > Controls** then says how quickly it turns.
 
-**The game saves at Save Tents.** What you do after one is lost if you leave before the next, and a death ends the adventure and
-its save.
+**Save at a tent** before you leave. You can play on after saving, and **Continue** keeps your save. If the game closes unexpectedly, you can resume from the start of the area. Death ends the adventure.
 
 ## How it is made
 

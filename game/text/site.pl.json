@@ -15,7 +15,7 @@
   "cover": "Link na leśnej ścieżce przed zamkiem bez końca",
   "intro": "Fanowski roguelike w świecie Zeldy z nowym lochem w każdej rozgrywce, w widoku HD-2D.",
   "download": "Pobierz",
-  "beta": "@@VERSION@@ to wersja testowa. Obecne postępy przejdą do 3.0.",
+  "version": "Wersja @@VERSION@@",
   "forest": "Las",
   "sewers": "Kanały",
   "village": "Wioska Buntowników",

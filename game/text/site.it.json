@@ -15,7 +15,7 @@
   "cover": "Link sul sentiero nella foresta, davanti a un castello senza fine",
   "intro": "Un roguelike di Zelda creato dai fan con un dungeon nuovo a ogni partita, in HD-2D.",
   "download": "Scarica",
-  "beta": "La versione @@VERSION@@ è un'anteprima. Le partite iniziate ora continuano nella 3.0.",
+  "version": "Versione @@VERSION@@",
   "forest": "La foresta",
   "sewers": "Fogne",
   "village": "Villaggio ribelle",

@@ -15,7 +15,7 @@
   "cover": "Orman yolundaki Link, sonu gelmeyen bir kalenin önünde",
   "intro": "Her seferinde yeni bir zindan sunan, hayran yapımı, HD-2D bir Zelda roguelike oyunu.",
   "download": "İndir",
-  "beta": "@@VERSION@@ sürümü bir ön sürümdür. Şimdi oynadıkların 3.0'da kaldığı yerden devam eder.",
+  "version": "Sürüm @@VERSION@@",
   "forest": "Orman",
   "sewers": "Kanalizasyon",
   "village": "Asi Köy",

@@ -15,7 +15,7 @@
   "cover": "Link auf dem Weg durch den Wald, vor einem Schloss ohne Ende",
   "intro": "Ein Zelda-Roguelike von Fans in HD-2D, jedes Mal mit einem neuen Dungeon.",
   "download": "Download",
-  "beta": "Version @@VERSION@@ ist eine Vorabversion. Was du jetzt spielst, geht in 3.0 weiter.",
+  "version": "Version @@VERSION@@",
   "forest": "Der Wald",
   "sewers": "Kanalisation",
   "village": "Rebellendorf",

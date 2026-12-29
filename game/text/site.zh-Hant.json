@@ -15,7 +15,7 @@
   "cover": "林克走在穿越森林的小徑上，前方是一座望不見盡頭的城堡",
   "intro": "玩家自製的HD-2D薩爾達風格Roguelike遊戲，每趟冒險都是全新的迷宮。",
   "download": "下載",
-  "beta": "版本@@VERSION@@為預覽版。現在遊玩的進度可在3.0版延續。",
+  "version": "版本 @@VERSION@@",
   "forest": "森林",
   "sewers": "下水道",
   "village": "反抗軍村莊",
