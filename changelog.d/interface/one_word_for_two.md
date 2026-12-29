@@ -1,1 +1,0 @@
-- **Two friends at the same pot read one “Lift” now, with the button of each.** Before, one word lay on top of the other. Words at different things keep apart as well.

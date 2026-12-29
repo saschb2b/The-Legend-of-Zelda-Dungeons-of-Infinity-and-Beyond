@@ -1,1 +1,0 @@
-- **A small light beside your hero shows a friend how to join.** Press Start on another controller while it shines, or Enter if you just took up the keys. A press on a second controller during the opening or a message counts when you can move again.

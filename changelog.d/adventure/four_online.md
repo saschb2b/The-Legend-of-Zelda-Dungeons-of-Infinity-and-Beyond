@@ -1,1 +1,0 @@
-- **Up to four can play together over the internet** on Windows, macOS and Linux. Show the same four things to each friend and let them in one by one. If a friend loses the connection, the others play on. Your friend can come back with the same invitation.

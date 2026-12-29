@@ -1,1 +1,0 @@
-- **The mugs of the pub hang from hooks behind the bar.** Four of them, of iron and of clay, each by its handle and never quite straight.

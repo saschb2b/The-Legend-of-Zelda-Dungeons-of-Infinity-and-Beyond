@@ -1,1 +1,0 @@
-- **Behind Link, roots and young shoots show where the forest path ends.** Ferns grow between the roots of the large trees in both rooms.

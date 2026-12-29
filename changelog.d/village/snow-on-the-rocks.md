@@ -1,1 +1,0 @@
-- **Snow settles on the rocks by the village gate.** It gathers along the lip of the cliff and rises over the stones above it.

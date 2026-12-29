@@ -1,1 +1,0 @@
-- **The arrival on the last floor keeps its pace.** It follows the clock now, so a handheld that misses pictures no longer stretches it, and drawing it takes a fifth of the time.
