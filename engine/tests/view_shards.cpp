@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "tests/model_pack.h"
 #include "view/all_around.h"
 #include "view/bone_picture.h"
 #include "view/height_map.h"
@@ -419,7 +420,7 @@ void test_corner() {
 }
 
 void test_ways() {
-    constexpr double kStands = 0.78 * PotLine::kBall.across;  // higher than any piece is that lies flat
+    const double kStands = 0.78 * PotLine::profile().ball.across;  // higher than any piece is that lies flat
     for (const PotBlow::Kind kind : {PotBlow::kStruck, PotBlow::kDropped, PotBlow::kThrown, PotBlow::kBlown}) {
         const char* const kNames[] = {"struck: ", "dropped: ", "thrown: ", "blown: "};
         const std::string who = kNames[kind];
@@ -993,6 +994,7 @@ void test_many() {
 }  // namespace
 
 int main() {
+    open_models();
     test_cuts();
     test_cut_ahead();
     test_first_step();
