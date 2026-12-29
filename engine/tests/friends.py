@@ -186,6 +186,9 @@ def files_of(folder):
 def looks(quality, other=False):
     """The options of one of them. `other`: he has chosen everything differently from somebody who has never opened that page, his language, too."""
     display = f'HD2D="{int(quality > 0)}"\r\nHD2DQuality="{max(quality, 1)}"\r\n'
+    # The test skips the first page, where a slow Mac would choose the flat sky for the title too.
+    if sys.platform == 'darwin' and not quality:
+        display += 'HD2DSlow="1"\r\n'
     if not other:
         return f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\n{display}[Preferences]\r\nLanguage="en"\r\n'
     return (f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\nVibration="0"\r\n[Display]\r\n{display}Camera="1"\r\nFrameRate="2"\r\nHD2DBlur="0"\r\nSmoothMotion="2"\r\n'
