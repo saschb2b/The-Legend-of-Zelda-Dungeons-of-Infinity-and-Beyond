@@ -153,7 +153,7 @@ One picture shows 256x224 pixels of the game. Most rooms have 256x256, some are 
 
 Everything that a player reads stands in `game/text`, English in `en/`, each other language in one file. [TEXT.md](../engine/docs/TEXT.md) says how it works, [TRANSLATING.md](TRANSLATING.md) what translators need.
 
-- **A new text** gets a key, a note and its English in `game/text/en`. The note says where one reads it, who says it and how much room there is. The script says `Say("play.curse.buy", {count: left})`, the program `texts.say(text::start_ready)`. The build stops if key or values do not fit.
+- **A new text** gets a key, a note and its English in `game/text/en`, and its words in every language of the game. The note says where one reads it, who says it and how much room there is. The script says `Say("play.curse.buy", {count: left})`, the program `texts.say(text::start_ready)`. The build stops if key or values do not fit.
 - **Another English** is changed there and nowhere else. `python3 tools/beyond.py text` lists what other languages lack or have from before. `text keep KEY` if the translations are still right, `text drop KEY` if the meaning has turned.
 - Whole sentences, never pieces that are put together. Room for words twice as long. No words in pictures.
 - What the game compares, saves, sends or writes into its log has a name of its own, which nobody reads.

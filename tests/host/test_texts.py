@@ -343,6 +343,12 @@ class GameTests(unittest.TestCase):
         english = po.english(translations.TEXT / 'en')
         self.assertEqual([str(finding) for path in translations.files() for finding in translations.look_at(po.read(path), english) if finding.kind == 'wrong'], [])
 
+    def test_every_language_has_every_text(self):
+        """Whoever writes a new one in English brings the others along. `python3 tools/beyond.py text` counts what is missing, `text de` names it."""
+        english = po.english(translations.TEXT / 'en')
+        languages = [language for language in map(po.read, translations.files()) if language.in_the_game]
+        self.assertEqual([str(finding) for language in languages for finding in translations.look_at(language, english) if finding.kind == 'missing'], [])
+
     def test_every_place_has_a_text(self):
         """A key that was renamed would be measured no more, and nobody would hear of it."""
         keys = [entry.key for entry in po.english(translations.TEXT / 'en')]

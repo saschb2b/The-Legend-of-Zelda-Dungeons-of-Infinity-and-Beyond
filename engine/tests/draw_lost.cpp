@@ -109,10 +109,19 @@ struct Tester {
         for (int again = 0; again < 2; again++) graphics.save_pictures(1);
     }
 
-    bool renew() {
+    // So often somebody waits for the graphics chip while everything goes to it in portions, and to read the picture
+    int waits() {
+        const int before = test::calls["ReadPixels"];
+        graphics.hold_back();
+        all();
+        graphics.end_holding();
+        return test::calls["ReadPixels"] - before;
+    }
+
+    bool renew(bool normal = false) {
         test::close_context();
         std::string error;
-        if (!test::open_context(kWindow, kWindow)) return false;
+        if (!test::open_context(kWindow, kWindow, normal)) return false;
         // The first try may fail, and must not cost anything.
         failures.check(!graphics.renew(without_limit, error) && !error.empty() && graphics.largest_texture() > 0, "a driver that does not answer");
         return failures.check(graphics.renew(test::find, error), "a new context: " + error);
@@ -148,6 +157,23 @@ struct Tester {
         paint(kGreen);
         failures.check(!graphics.is_blank(kept) && pixels(fine, 5, 7) == std::vector<uint32_t>(35, kGreen), "and somebody draws on them again");
         for (const int surface : {kept, small_one, fine}) graphics.remove_texture(surface);
+    }
+
+    // On Windows an ordinary OpenGL can follow an OpenGL ES, and the other way round (Window::make_context). Each takes back only what one of its own kind
+    // has translated.
+    void change_kind() {
+        graphics.fill_texture(later, 0, kSide, chequered.rgba.data());
+        const std::vector<uint32_t> before = all();
+        const bool keeps = graphics.keep_programs({}, "a version", true) == Graphics::Keeping::kHere;
+        if (!keeps) printf("this system gives no programs out\n");
+        constexpr bool kNormal[] = {false, false, true, true, false}, kKept[] = {false, true, false, true, false};
+        for (int i = 0; i < 5; i++) {
+            const std::string name = "change " + std::to_string(i) + (kNormal[i] ? ", to an ordinary OpenGL" : ", to an OpenGL ES");
+            if (!failures.check(renew(kNormal[i]), name)) return;
+            graphics.fill_texture(later, 0, kSide, chequered.rgba.data());
+            failures.check(all() == before, name + ": the same picture");
+            if (keeps) failures.check(graphics.was_kept(shader) == kKept[i] && graphics.was_kept(variant) == kKept[i], name + ": whose shaders it takes back");
+        }
     }
 };
 
@@ -187,6 +213,17 @@ int main() {
     failures.check(parts > 2 && graphics.is_prepared(tester.shader) && graphics.is_prepared(tester.variant), "shaders are prepared again");
     tester.all();
     failures.check(graphics.late_shaders().size() == late, "nobody waits for them");
+    // But for those that nobody draws with any more. What a variant was made from always comes with it, so this one is the variant.
+    failures.check(tester.renew(), "a fourth context");
+    graphics.not_again({tester.variant, 12345});
+    while (graphics.prepare_again()) {}
+    failures.check(graphics.is_prepared(tester.shader) && !graphics.is_prepared(tester.variant), "one is left out");
+    tester.all();
+    failures.check(graphics.is_prepared(tester.variant), "and comes when somebody needs it after all");
+    // It is waited for after each kind of drawing that it has never done, and behind a new context it has done none.
+    tester.waits();
+    const int usual = tester.waits();
+    failures.check(tester.renew() && tester.waits() > usual, "a chip that has drawn nothing yet");
     // One that was half filled goes on.
     graphics.fill_texture(tester.strips, 3, kSide - 3, std::vector<uint32_t>(static_cast<size_t>(kSide * (kSide - 3)), kGreen).data());
     const std::vector<uint32_t> after = tester.all();
@@ -208,6 +245,7 @@ int main() {
         failures.check(tester.pixels(fresh, 7, 7) == std::vector<uint32_t>(49), "a new canvas has no picture of the previous one");
         failures.check(tester.pixels(larger, 8, 8) == std::vector<uint32_t>(64), "a larger canvas has no picture of the smaller one");
     }
+    tester.change_kind();
     graphics.stop();
     test::close_context();
     printf("%s, %d wrong\n", failures.count ? "FAILED" : "good", failures.count);

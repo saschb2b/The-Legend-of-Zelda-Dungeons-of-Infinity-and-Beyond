@@ -28,9 +28,11 @@ Value beyond_can_quit(Call&) { return can_quit(); }
 
 // Only the first title hears it. After a game it has its whole beginning again.
 Value beyond_title_stood(Call& call) { return std::exchange(call.engine().about.title_stood, false); }
-// From 0 to 1, while nothing goes on: how much is there of what the title needs, or of the quality that the player has chosen. It does not go back.
+// From 0 to 1, while nothing goes on: how much is there of what the title needs, or of the quality that the player has chosen. It does not go back. Before a new
+// OpenGL context for HDR nothing is.
 Value beyond_loaded(Call& call) {
     Engine& engine = call.engine();
+    if (engine.window.hdr.needs_context) return 0.0;
     return engine.vista.waits() ? engine.vista.loaded() : engine.hd_view.shaders().share();
 }
 
