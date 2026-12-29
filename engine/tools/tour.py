@@ -215,7 +215,7 @@ WALKS = {
     'way': (None, ('1 state', 100), '''
         < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
         up~40 +30 START +8 =inventory_page_1_cell_0 +50 @items B +24 Y +10 =map +60 @map B +24 SELECT +8 =pause_row_0 +50 @pause down +14 A =pause_options_Game +30 R =options_Display +50 @options B +20
-        down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
+        down*4 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
     # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
     # that one. For a film: tour.py first-touch --film
     'first-calm': ('new', ('1 state', 100), '''
