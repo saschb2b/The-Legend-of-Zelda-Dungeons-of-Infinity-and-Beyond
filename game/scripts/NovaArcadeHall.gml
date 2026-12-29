@@ -200,6 +200,7 @@ function NovaArcade_Furnish(_RoomIndex) {
     // Nobody gets behind the machines at the far wall
     WallObj_Create("Objs_Upper", Room.x + 40, Room.y + 40, (NovaArcadeWide - 80) / 8, 3);
     NovaFair_Furnish(_RoomIndex, floor);
+    instance_create_layer(Room.x + 256, Room.y + 276, "Objs_Upper", oNovaIceTable, {RoomIndex: _RoomIndex, Floor: floor});
     NovaArcade_Invite(_RoomIndex, floor);
     var signs = NovaArcade_Signs();
     for (var i = 0; i < array_length(signs); i++) {

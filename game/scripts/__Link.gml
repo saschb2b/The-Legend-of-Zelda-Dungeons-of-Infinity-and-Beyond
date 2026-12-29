@@ -1937,6 +1937,12 @@ function Interact(_Look = false){
 				exit;
 			}
 			//The pool table in the back of the pub, for as many as like to
+			var IceInst = NovaIce_Before();
+			if(IceInst != noone){
+				if(_Look) return NovaThing_Found(IceInst, "PLAY");
+				NovaIce_Join(IceInst);
+				exit;
+			}
 			var PoolInst = NovaPool_Before();
 			if(PoolInst != noone){
 				if(_Look) return NovaThing_Found(PoolInst, "PLAY");

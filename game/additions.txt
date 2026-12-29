@@ -1640,6 +1640,14 @@ object oNovaPool
   parent oNovaPlay
   invisible
 
+object oNovaIceTable
+  parent oNovaArcade
+  invisible
+
+object oNovaIce
+  parent oNovaPlay
+  invisible
+
 room Room_Title
   height 300
   view 0 0 -38 400 300 1600 1200

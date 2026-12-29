@@ -55,7 +55,7 @@ function NovaPool_IsLarge() { return !NovaHD_On() && NovaPlay_Plays(oNovaPool); 
 // In pixels of its own, before the picture of the room is made. A function of oRender
 function NovaPool_Paint() {
     static sheet = -1;
-    if (!NovaPool_IsLarge()) {
+    if (!NovaPool_IsLarge() && !(!NovaHD_On() && NovaPlay_Plays(oNovaIce))) {
         if (surface_exists(sheet)) surface_free(sheet);
         sheet = -1;
         return -1;
@@ -64,6 +64,7 @@ function NovaPool_Paint() {
     surface_set_target(sheet);
     draw_clear_alpha(c_black, 0);
     with (oNovaPool) NovaPool_DrawLarge();
+    with (oNovaIce) NovaIce_DrawLarge();
     surface_reset_target();
     return sheet;
 }

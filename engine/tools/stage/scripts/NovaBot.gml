@@ -252,6 +252,7 @@ function NovaBot_Do(bot, task) {
         case "end": game_end(); return true;
         case "party": return NovaBot_Party(bot, NovaBot_Number(task, 1, 2));
         case "pool": return NovaBot_Pool(bot, task);
+        case "ice": return NovaBot_Ice(bot, task);
         case "plan":  // of the kind to which this floor belongs
             var user = global.Users[global.UserIndex], kind = global.Level.Class;
             if (user.DungeonSeqIndex[kind] >= array_length(user.DungeonSeq[kind])) user.DungeonSeqIndex[kind] = 0;
