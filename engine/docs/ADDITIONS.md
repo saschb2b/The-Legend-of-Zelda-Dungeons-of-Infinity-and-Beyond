@@ -76,6 +76,10 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 3. What one can buy, win and hear there stays, and so do the door and what the map shows. Two attractions of the arcade are ours, the tower with a bell and the cucco to ride. What they cost and give are the three numbers at the top of `NovaArcadeFair.gml`, and neither throws the dice.
 4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
 
+## Games for one to four
+
+A game that friends can join at any time is a child of `oNovaPlay`. The first lines of [NovaPlay.gml](../../game/scripts/NovaPlay.gml) say how to add one. It looks after each player from the press that brings him in until he can walk again, even if his controller goes or the party leaves the room. The game itself keeps its own rules and decides where everybody stands. Only those at the same game share its close view.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):

@@ -25,7 +25,7 @@ bool Staging::has_cue(Instance& game) const {
     return false;
 }
 
-// Whether he stands so near that he is in the picture of whoever plays (NovaPool_Sees says from where on)
+// Whether he stands so near that he is in the picture of whoever plays (NovaPlay_Sees says from where on)
 bool Staging::is_at_table(Instance& game) const {
     const Instance* const link = find(kLink);
     return link && std::abs(link->x - static_cast<float>(PoolGame::kAcross + PoolGame::kWide / 2) - game.x) < 44 && std::abs(link->y - static_cast<float>(PoolGame::kDown + PoolGame::kLong / 2) - game.y) < 42;

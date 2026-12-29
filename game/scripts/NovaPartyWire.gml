@@ -102,7 +102,7 @@ function NovaPartyWire_Step() {
         down |= wire.tap << 23;
         wire.repeats--;
     }
-    var pull = NovaPool_Finger();
+    var pull = NovaPlay_Finger();
     beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
     beyond_party_listen(false);
     NovaPartyWire_Hears();

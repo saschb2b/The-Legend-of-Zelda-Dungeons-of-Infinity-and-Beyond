@@ -1632,8 +1632,12 @@ object oNovaDraught
   parent oEffects
 
 # The game at the pool table. Invisible for the same reason
-object oNovaPool
+object oNovaPlay
   parent oNovaArcade
+  invisible
+
+object oNovaPool
+  parent oNovaPlay
   invisible
 
 room Room_Title

@@ -162,9 +162,9 @@ function NovaPartySight_Ask() {
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         heroes[i] = {room: global.CurrentRoomIndex, place: global.CurrentRoom, x: oLink.x, y: oLink.y, camera: [oCamera.X, oCamera.Y], speed: oCamera.MoveSpeed, way: NovaPartySight_Way(),
-            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(), pools: NovaPool_Sees(sees[i]),
+            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(), game: NovaPlay_Sees(sees[i]),
             dark: global.FadeIn || global.FadeOut || global.RoomFadeBlackOut || global.MosaicDo, under: NovaPartySight_IsUnderDoor()};
-        sees[@ i] = heroes[i].pools;
+        sees[@ i] = heroes[i].game;
     }
     beyond_party_turn(before);
     return heroes;
@@ -323,7 +323,7 @@ function NovaPartySight_RestApart(sight, heroes, one, other_one, passed, is_apar
 function NovaPartySight_AreApart(one, other_one, were_apart) {
     if (one.reads || other_one.reads) return true;
     if (one.told || other_one.told) return one.room != other_one.room;
-    if (max(one.pools, other_one.pools) == 2 && min(one.pools, other_one.pools) == 0) return true; // whoever plays pool sees the table from near
+    if ((one.game > 0 || other_one.game > 0) && abs(one.game) != abs(other_one.game)) return true; // whoever plays sees his game from near
     if (one.dark != other_one.dark) return true;
     if (one.way != undefined || other_one.way != undefined) return were_apart || NovaPartySight_DoorParts(one, other_one);
     return one.room != other_one.room || NovaPartySight_AreFar(one, other_one, were_apart ? NovaPartyNear : 1);
