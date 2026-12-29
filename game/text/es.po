@@ -7237,6 +7237,16 @@ msgctxt "together.hint.online"
 msgid "Over the internet too"
 msgstr "También por internet"
 
+#. Button that returns to the four pictures with the code still set
+msgctxt "together.hint.retry"
+msgid "Try again"
+msgstr "Reintentar"
+
+#. Button that opens the app's page in Settings on an iPhone or iPad
+msgctxt "together.hint.settings"
+msgid "Settings"
+msgstr "Ajustes"
+
 #. First internet game, question above No and Yes
 msgctxt "together.internet"
 msgid "Play over the internet?"
@@ -7367,7 +7377,12 @@ msgctxt "together.error.no_connection"
 msgid "No connection."
 msgstr "Sin conexión."
 
-#. Together, one line when a connection fails
+#. Under the message when the invitation was not found at home, one line
+msgctxt "together.error.same"
+msgid "Is your friend on the same home network?"
+msgstr "¿Tu amigo está en la misma red local?"
+
+#. Use the name of the Local Network switch in Settings on iPhone and iPad
 msgctxt "together.error.permission"
 msgid "In Settings, allow Local Network for this game."
 msgstr "Activa Red local para el juego en Ajustes."

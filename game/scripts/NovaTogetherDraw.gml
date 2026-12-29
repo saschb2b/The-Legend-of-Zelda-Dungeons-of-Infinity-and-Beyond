@@ -27,7 +27,7 @@ function NovaTogether_Note(words, y) {
 }
 
 function NovaTogether_DrawChoice() {
-    var step = max(34, NovaMenu_Finger()), first = 112 - 1.5 * step;
+    var step = clamp(NovaMenu_Finger(), 34, 44), first = 112 - 1.5 * step;
     var words = [Say("together.invite"), Say("together.join"), Say("together.couch")];
     NovaUI_Panel(85, first - 12, 230, 3 * step + 24);
     for (var i = 0; i < 3; i++) {
@@ -42,7 +42,7 @@ function NovaTogether_DrawChoice() {
 
 function NovaTogether_DrawQuestion() {
     var knock = Together.page == "knock";
-    var step = max(29, NovaMenu_Finger()), first = knock ? 108 : 212 - 2 * step;
+    var step = clamp(NovaMenu_Finger(), 29, 42), first = knock ? 108 : 212 - 2 * step;
     var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: NovaTogether_PlaceName(Together.visitor)}) : Say("together.internet");
     var side = knock ? 63 : 25;
     NovaUI_Panel(side, top, 400 - 2 * side, first + step * 2 + 6 - top);
@@ -206,9 +206,17 @@ function NovaTogether_Draw() {
         case "internet": case "knock": NovaTogether_DrawQuestion(); break;
         case "failed":
             var words = NovaTogether_Error(Together.why);
-            NovaUI_Panel(32, 83, 336, 58);
-            NovaUI_Text(200, 104, words, NovaUI_Fitting(words, 310, 1.1), NovaCream, 0.5);
-            NovaMenu_Hints(NovaTogether_CanOffer() ? [NovaHint_Item(Say("together.hint.online"))] : []);
+            var same = Together.why == "no_game" && beyond_net_home() && !beyond_net_internet();
+            NovaUI_Panel(32, same ? 71 : 83, 336, same ? 82 : 58);
+            NovaUI_Text(200, same ? 90 : 104, words, NovaUI_Fitting(words, 310, 1.1), NovaCream, 0.5);
+            if (same) {
+                var help = Say("together.error.same");
+                NovaUI_Text(200, 118, help, NovaUI_Fitting(help, 310, 1), NovaQuiet, 0.5);
+            }
+            var prompts = NovaTogether_CanOffer() ? [NovaHint_Item(Say("together.hint.online"))] : [];
+            if (Together.why == "permission") array_push(prompts, NovaHint_Select(Say("together.hint.settings")));
+            else if (Together.parent == "wheels") array_push(prompts, NovaHint_Select(Say("together.hint.retry")));
+            NovaMenu_Hints(prompts);
             break;
     }
 }

@@ -567,6 +567,7 @@ void Window::handle(const SDL_Event& event) {
             log_line("%s", kAppRests);
             break;
         case SDL_APP_DIDENTERFOREGROUND:
+            ++returns_;
             visible_ = true;
             changed_ = true;
             if (!closing_) log_line("The app is back.");  // otherwise it only wakes up to end

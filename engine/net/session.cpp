@@ -64,7 +64,7 @@ public:
         names_[0] = "Robin";
         names_[1] = "Iris";
         names_[last_ == 3 ? 2 : 1] = name;
-        begin(State::kLooking, 30);
+        begin(State::kLooking, home_ == "local" ? 60 : 30);
     }
     void answer(bool yes) override { answer(visitor_, yes); }
     void answer(int guest, bool yes) override {

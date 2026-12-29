@@ -1,6 +1,7 @@
 // The invitation and the four things on it, for the pages of the game.
 #include "library/engine.h"
 #include "library/library.h"
+#include "system/platform.h"
 
 namespace beyond {
 
@@ -12,6 +13,12 @@ Value can(Call& call) { return session(call).can() ? 1 : 0; }
 Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
 Value internet(Call& call) { return session(call).online() ? 1 : 0; }
 Value allowed(Call& call) { return session(call).allowed() ? 1 : 0; }
+Value returns(Call& call) { return static_cast<double>(call.engine().window.returns()); }
+Value settings(Call& call) {
+    const auto before = returns(call);
+    if (call.engine().options.together_test || open_app_settings()) return before;
+    return -1;
+}
 Value allow(Call& call) {
     session(call).allow_internet(call.yes(0));
     return {};
@@ -60,6 +67,8 @@ const Function net_functions[] = {
     {"beyond_net_internet", 0, 0, internet},
     {"beyond_net_allowed", 0, 0, allowed},
     {"beyond_net_allow", 1, 1, allow},
+    {"beyond_net_settings", 0, 0, settings},
+    {"beyond_net_returns", 0, 0, returns},
     {"beyond_net_invite", 1, 1, invite},
     {"beyond_net_join", 5, 5, join},
     {"beyond_net_answer", 1, 2, answer},

@@ -138,8 +138,9 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
 # how it begins, the walk)
 WALKS = {
     'together-home': (None, MENU, """down down A =together_choose @choose up @couch down down A =wheels_off @wheels B =together_choose"""),
-    'together-missing': (None, MENU, """down down A down A =wheels_off A +12 =guest_looking @looking +38 =failed_off @missing B =wheels_off"""),
+    'together-missing': (None, MENU, """down down A down A =wheels_off right down A +12 =guest_looking @looking +38 =failed_off @missing A =wheels_off =wheel_1_code_0-2-2-3"""),
     'together-denied': (None, MENU, """down down A down A =wheels_off A +38 =failed_off @denied B =wheels_off"""),
+    'together-settings': (None, MENU, """down down A down A =wheels_off A +38 =failed_off A +30 =guest_looking +45 =failed_off B =wheels_off"""),
     'together-near': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open @waiting A =internet_open_answer_0 @internet
         +24 A =host_open @local A +12 =playing"""),
     'together-online': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
@@ -1058,6 +1059,8 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name == 'together-settings':
+        call = ['env', 'BEYOND_TEST_HOME=denied', 'BEYOND_TEST_MINIMIZE=180:1', *call, '--together-test']
     if name in ('together-missing', 'together-denied'):
         test = 'denied' if name == 'together-denied' else 'local'
         call = ['env', f'BEYOND_TEST_HOME={test}', *call, '--together-test']

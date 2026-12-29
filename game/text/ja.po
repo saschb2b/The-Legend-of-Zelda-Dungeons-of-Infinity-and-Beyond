@@ -6909,8 +6909,18 @@ msgstr "同じ画面で遊ぶ"
 
 #. How to join on one screen with another controller
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "プレイ中に別のコントローラーのボタンを押します。"
+msgid "While you play, press {@join} on another controller."
+msgstr "プレイ中に別のコントローラーで{@join}を押してください。"
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "最大{number}人で遊べます。"
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "最大{number}人、平面表示では{all}人で遊べます。"
 
 #. Together, one line on a device with no internet play
 msgctxt "together.home"
@@ -6926,6 +6936,16 @@ msgstr "このコードは同じネットワークで使えます。"
 msgctxt "together.hint.online"
 msgid "Over the internet too"
 msgstr "オンラインでも"
+
+#. Button that returns to the four pictures with the code still set
+msgctxt "together.hint.retry"
+msgid "Try again"
+msgstr "もう一度"
+
+#. Button that opens the app's page in Settings on an iPhone or iPad
+msgctxt "together.hint.settings"
+msgid "Settings"
+msgstr "設定"
 
 #. First internet game, question above No and Yes
 msgctxt "together.internet"
@@ -6987,6 +7007,36 @@ msgctxt "together.friend"
 msgid "Friend: {name}"
 msgstr "友だち：{name}"
 
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "コード"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "{name}を入れる"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "{name}を入れますか？"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "みんな"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "みんなとお別れしますか？"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "ほかの人はそのまま遊べます。"
+
 #. Guest's pause menu, one row
 msgctxt "together.leave"
 msgid "Leave the game"
@@ -7027,7 +7077,12 @@ msgctxt "together.error.no_connection"
 msgid "No connection."
 msgstr "接続できません。"
 
-#. Together, one line when a connection fails
+#. Under the message when the invitation was not found at home, one line
+msgctxt "together.error.same"
+msgid "Is your friend on the same home network?"
+msgstr "友だちも同じネットワークにつながっていますか？"
+
+#. Use the name of the Local Network switch in Settings on iPhone and iPad
 msgctxt "together.error.permission"
 msgid "In Settings, allow Local Network for this game."
 msgstr "設定でローカルネットワークをオンにしてください。"

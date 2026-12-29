@@ -6,7 +6,7 @@ global.NovaTogetherInvite = false;
 global.NovaTogetherAnswered = array_create(4, 0);
 
 function NovaTogether_New(paused) {
-    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0, ask: false, offer: ""};
+    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0, ask: false, offer: "", settings: -1};
 }
 
 function NovaTogether_Name() {
@@ -99,6 +99,7 @@ function NovaTogether_Pause() {
 
 // A failed search keeps the code ready to correct. If the host left, the engine brings the guest back to the menu.
 function NovaTogether_Failed() {
+    Together.settings = -1;
     Together.why = beyond_net_why();
     beyond_net_leave();
     if (!Together.paused) {
@@ -228,6 +229,12 @@ function NovaTogether_Step(close) {
         NovaTogether_Home();
         return;
     }
+    if (page == "failed" && Together.settings >= 0 && Together.settings != beyond_net_returns()) {
+        Together.settings = -1;
+        if (Together.paused) NovaTogether_Start();
+        else NovaTogether_Join();
+        return;
+    }
     if (page == "internet" || page == "knock") {
         NovaTogether_Question(close);
         return;
@@ -276,7 +283,10 @@ function NovaTogether_Step(close) {
             else NovaPause_Close();
             break;
         case "wheels": NovaTogether_Join(); break;
-        case "failed": NovaTogether_Back(); break;
+        case "failed":
+            if (Together.why == "permission") Together.settings = beyond_net_settings();
+            else NovaTogether_Back();
+            break;
     }
 }
 

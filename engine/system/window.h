@@ -128,6 +128,7 @@ public:
     bool focused() const;
     // False while the window is minimised or the app is in the background, and as long as there is no context. Then nothing should run or draw.
     bool visible() const { return visible_ && has_context_; }
+    unsigned returns() const { return returns_; }  // one more each time the app comes back
     // Whether OpenGL may be used now to load something. iOS ends an app that does while nobody sees it.
     bool may_load() const;
     // Whether the size, the display or its rate may have changed since the last call.
@@ -206,6 +207,7 @@ private:
     TouchScreen touch_screen_;
     uint32_t next_look_ = 0;           // at the edges, in SDL's milliseconds
     bool full_screen_ = false;
+    unsigned returns_ = 0;
     bool closing_ = false, by_player_ = false, focused_ = true, visible_ = true, changed_ = true;
     uint32_t closed_ = 0;              // when the player did that, in SDL's milliseconds. 0 for never
     uint32_t lost_ = 0;                // when the focus went, in SDL's milliseconds
