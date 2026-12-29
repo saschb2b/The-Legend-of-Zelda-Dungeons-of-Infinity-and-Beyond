@@ -707,7 +707,7 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
                     map.fought = {};
                     if (beyond_party_size() > 1) map.looked = {};  // and his friend may have opened a door
                 }
-                if (map.again == 15) NovaBot_StepsBack();
+                if (map.again mod 15 == 0) NovaBot_StepsBack();
                 bot.calm = -120;
                 return false;
             }
