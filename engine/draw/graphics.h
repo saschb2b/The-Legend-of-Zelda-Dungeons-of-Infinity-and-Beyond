@@ -70,6 +70,8 @@ public:
     bool renew(OpenGL::Find find, std::string& error);
     // Whether nobody has drawn on it, since it was made or since then. Also if it does not exist
     bool is_blank(int surface) const { return slot_of(surface) == 0 || textures_[slot_of(surface)].is_blank; }
+    // Whether its last pass was put aside and has not been drawn on it since.
+    bool is_stale(int surface) const { return slot_of(surface) == 0 || textures_[slot_of(surface)].is_stale(); }
     // Some surfaces lose more than their picture, or less:
     enum class Fate : uint8_t {
         kBlank,

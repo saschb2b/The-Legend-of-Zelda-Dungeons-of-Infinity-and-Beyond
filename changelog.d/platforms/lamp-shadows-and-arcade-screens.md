@@ -1,0 +1,1 @@
+- **The arcade hall and rooms with lamps draw faster on weak devices.** Shadows from lamps no longer run window checks in windowless rooms or unrelated shape paths, and off-screen arcade cabinets and unchanged solid skins are skipped without changing a single pixel.

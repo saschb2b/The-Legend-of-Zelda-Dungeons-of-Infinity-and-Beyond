@@ -36,6 +36,13 @@ public:
         const auto found = last != last_.end() && is_it(*last) ? last : std::find_if(last_.begin(), last_.end(), is_it);
         return picture != 0 && found != last_.end() && found->picture == picture;
     }
+    // What picture was noted for this cell in the present frame, or 0 if unknown.
+    uint64_t picture_at(const Area& place) const {
+        for (const Cell& cell : cells_) {
+            if (cell.place.x == place.x && cell.place.y == place.y && cell.place.width == place.width && cell.place.height == place.height) return cell.picture;
+        }
+        return 0;
+    }
 
 private:
     struct Cell {

@@ -63,6 +63,8 @@ public:
         bool is_round = false;
     };
     const Hull& hull(const Stand& stand) const { return models_[static_cast<size_t>(stand.model)].hull; }
+    // Exact 3D bounds of the model in world coordinates, optionally including its floor reflection.
+    void bounds(const Stand& stand, const TiltedCamera& camera, bool mirrored, float (&low)[3], float (&high)[3]) const;
     // So many pixels nearer is what he has in his hands for such an eye, for its depth only, so that his drawing hides nothing of it.
     static double nearer_in_hands(const Stand& stand, const Hull& hull, const TiltedCamera& camera) { return nearer_in_hands(stand, static_cast<double>(hull.y), static_cast<double>(hull.tall), camera); }
     static double nearer_in_hands(const Stand& stand, double deep, double tall, const TiltedCamera& camera);  // the same with only what counts of that
@@ -93,6 +95,7 @@ private:
         uint32_t turned_faces = 0;
         std::vector<SolidFaces::Foot> feet;
         Hull hull;
+        float low[3] = {}, high[3] = {};
         bool has_soft() const { return seen > soft_from || flakes_from; }
     };
     static Hull hull_of(const std::vector<Corner>& corners, uint32_t first, uint32_t quads, bool grows);

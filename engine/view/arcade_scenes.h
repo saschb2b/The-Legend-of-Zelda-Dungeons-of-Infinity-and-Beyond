@@ -52,6 +52,9 @@ public:
         int colour = 0xFFFFFF;
         double x = 0, y = 0, wide = 1, high = 1;  // a box's size in pixels, or how often an actor's own
         double picture = 0;
+        bool operator==(const Piece& other) const {
+            return who == other.who && mirrored == other.mirrored && colour == other.colour && x == other.x && y == other.y && wide == other.wide && high == other.high && picture == other.picture;
+        }
     };
     // Everything that is seen of a game at a time, from the back to the front. There are sixty steps in a second. Now and then a game with a name
     // shows that.
@@ -70,6 +73,8 @@ public:
     explicit ArcadeScenes(const Game& game);
     // The game that such a small screen of the author's stands for
     Scene of(int sprite) const;
+    // Call when the canvas of flat pictures was cleared or replaced.
+    void forget();
     // Plays some of them, one for each bit, on the present target, which is that canvas. The stage has its own time.
     void lay(Drawing& drawing, uint32_t scenes, double time, double beats, Instance* game);
     // The glass of these looks
@@ -80,7 +85,7 @@ public:
     static Modeller::Picture strip(int look);
 
     // That of the thing with this shape and drawing, if it has one. Its picture begins there
-    static void lay_front(Graphics& graphics, const Graphics::Recording& drawing, double left, double top, ThingShape shape, bool is_fine);
+    void lay_front(Graphics& graphics, const Graphics::Recording& drawing, double left, double top, ThingShape shape, bool is_fine);
     static Modeller::Picture front(Front front, const Modeller::Picture& part);  // where this part of its picture lies there
     static const Area& all_of(Front front);  // all that there is of it
 
@@ -92,6 +97,9 @@ private:
     std::array<int, kNamed> screens_ = {};
     int signs_ = -1, strips_ = -1;
     std::vector<Piece> pieces_;
+    std::array<std::vector<Piece>, kScenes> shown_;
+    uint32_t drawn_scenes_ = 0, drawn_looks_ = 0, drawn_fronts_ = 0;
+    std::array<uint64_t, kFronts> front_marks_ = {};
 };
 
 }  // namespace beyond

@@ -54,7 +54,7 @@ public:
     // The skin of this part of a floor is another one from now on (remembered.h).
     void renew(Atlas::Place place, const Rectangle& part) { renewed_.push_back({place, part}); }
     // Draws the pictures of all solid things on the canvas with the flat ones, without their black lines.
-    void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera) { bodies_.lay(stands, bodies, camera); }
+    void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera, bool flat_kept = false) { bodies_.lay(stands, bodies, camera, flat_kept); }
     void draw(const Frame& frame, const Roofs& roofs);  // these say which stones of walls are there
     bool has_painted() const { return has_painted_; }   // a whole sheet, in this picture
     bool keeps_shade(const RoomModel& room, bool upper) const;  // whether the skin of this room is dark where this floor of it is in the shade

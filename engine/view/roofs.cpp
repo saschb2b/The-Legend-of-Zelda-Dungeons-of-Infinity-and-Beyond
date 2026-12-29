@@ -12,6 +12,9 @@ namespace beyond {
 void Roofs::open() {
     canvas_ = graphics_.add_surface(kCells * kSide, kSide);
     std::fill(std::begin(laid_), std::end(laid_), 0);
+    std::fill(std::begin(flat_laid_), std::end(flat_laid_), 0);
+    std::fill(std::begin(flat_stones_), std::end(flat_stones_), 0);
+    flat_rampart_ = 0;
 }
 
 void Roofs::close() {
@@ -36,8 +39,13 @@ void Roofs::take(TileMap& map, float x, float y, int64_t time) {
     });
 }
 
-void Roofs::lay() {
+void Roofs::lay(bool flat_kept) {
     constexpr float kFrom = -WallStones::kMargin, kWidth = WallStones::kWidth, kHeight = WallStones::kHeight;
+    if (!flat_kept) {
+        std::fill(std::begin(flat_laid_), std::end(flat_laid_), 0);
+        std::fill(std::begin(flat_stones_), std::end(flat_stones_), 0);
+        flat_rampart_ = 0;
+    }
     has_rampart_ = false;
     for (int& serial : laid_) {
         bool is_there = false;
@@ -46,17 +54,27 @@ void Roofs::lay() {
     }
     rooms_.each([&](const RoomModel& room) {
         if (room.rampart) {
-            constexpr int kAcross = RampartStones::kWidth, kDown = RampartStones::kHeight;
-            graphics_.set_view(0, 0, kAcross, kDown, {Atlas::kRampart, Atlas::kRoofsTop, kAcross, kDown});
-            put_picture(graphics_, room.rampart, {0, 0, kAcross, kDown});
             has_rampart_ = true;
+            if (flat_rampart_ != room.rampart) {
+                constexpr int kAcross = RampartStones::kWidth, kDown = RampartStones::kHeight;
+                graphics_.set_view(0, 0, kAcross, kDown, {Atlas::kRampart, Atlas::kRoofsTop, kAcross, kDown});
+                graphics_.clear(0);
+                put_picture(graphics_, room.rampart, {0, 0, kAcross, kDown});
+                flat_rampart_ = room.rampart;
+            }
         }
         if (room.relief.meadow) return;
         int* place = std::find(std::begin(laid_), std::end(laid_), room.serial);
         if (place == std::end(laid_)) place = std::find(std::begin(laid_), std::end(laid_), 0);
         if (place == std::end(laid_)) return;
         *place = room.serial;
-        graphics_.set_view(kFrom, kFrom, kWidth, kHeight, {static_cast<int>(place - laid_) * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight});
+        const size_t slot = static_cast<size_t>(place - laid_);
+        if (flat_kept && flat_laid_[slot] == room.serial && flat_stones_[slot] == room.stones) return;
+        const Area area{static_cast<int>(slot) * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight};
+        graphics_.set_view(kFrom, kFrom, kWidth, kHeight, area);
+        if (flat_kept && flat_laid_[slot] != 0) graphics_.clear(0);
+        flat_laid_[slot] = room.serial;
+        flat_stones_[slot] = room.stones;
         if (room.stones) {
             put_picture(graphics_, room.stones, {kFrom, kFrom, kFrom + kWidth, kFrom + kHeight});
             return;

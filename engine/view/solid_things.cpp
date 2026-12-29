@@ -275,7 +275,21 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     for (size_t i = 0; one_sided && i + 3 < corners.size(); i += 4) std::swap(corners[i + 1], corners[i + 3]);
     model.crystal = 0;
     model.has_window = model.has_pool = false;
+    bool has_box = false;
     for (const Corner& corner : corners) {
+        if (!has_box) {
+            model.low[0] = model.high[0] = corner.x;
+            model.low[1] = model.high[1] = corner.y;
+            model.low[2] = model.high[2] = corner.z;
+            has_box = true;
+        } else {
+            model.low[0] = std::min(model.low[0], corner.x);
+            model.low[1] = std::min(model.low[1], corner.y);
+            model.low[2] = std::min(model.low[2], corner.z);
+            model.high[0] = std::max(model.high[0], corner.x);
+            model.high[1] = std::max(model.high[1], corner.y);
+            model.high[2] = std::max(model.high[2], corner.z);
+        }
         const uint32_t flags = (corner.colour >> 24) & 255u;
         const uint32_t kind = flags & 31u;
         if (kind == Matter::kCrystal) model.crystal = std::max<uint8_t>(model.crystal, (flags & 0xc0u) == 0x80u ? 2 : 1);
@@ -428,6 +442,22 @@ Vector SolidThings::corner_of(const Stand& stand, const TiltedCamera& camera, Ho
         middle = {kPotX + leans.x / far * wide, kPotY + leans.y / far * wide, 0};
     }
     return at + middle - turned(middle, stand.turn);
+}
+
+void SolidThings::bounds(const Stand& stand, const TiltedCamera& camera, bool mirrored, float (&low)[3], float (&high)[3]) const {
+    const Model& model = models_[static_cast<size_t>(stand.model)];
+    const Vector at = corner_of(stand, camera, kSeen);
+    const float pad = is_fair(model.form.shape) ? 10.0f : 3.0f;
+    low[0] = static_cast<float>(at.x) + model.low[0] - pad;
+    low[1] = static_cast<float>(at.y) + model.low[1] - pad;
+    low[2] = static_cast<float>(at.z) + model.low[2] - pad;
+    high[0] = static_cast<float>(at.x) + model.high[0] + pad;
+    high[1] = static_cast<float>(at.y) + model.high[1] + pad;
+    high[2] = static_cast<float>(at.z) + model.high[2] + pad;
+    if (mirrored) {
+        const float floor = stand.low ? static_cast<float>(kLowerFloor) : 0.0f;
+        low[2] = std::min(low[2], 2.0f * floor - high[2]);
+    }
 }
 
 // The flakes in its ball, and for an eye that goes around the light on it. Each globe is somewhere else on the way.

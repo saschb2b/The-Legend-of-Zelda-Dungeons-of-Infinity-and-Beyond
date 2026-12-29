@@ -16,7 +16,7 @@ public:
 
     explicit StoreyWalker(const Game& game) : game_(game) {}
     // Into the present target, which is that canvas
-    void lay(Drawing& drawing, const StoreyMoment& moment);
+    void lay(Drawing& drawing, const StoreyMoment& moment, bool flat_kept = false);
     // Where the one who goes to the west is on it, or to the east
     static Modeller::Picture picture(bool to_west);
 
@@ -24,6 +24,9 @@ private:
     const Game& game_;
     const char* name_ = nullptr;  // of the last sprite, and its number
     int sprite_ = -1;
+    const char* laid_name_ = nullptr;
+    bool laid_west_ = false;
+    int laid_frame_ = -1;
 };
 
 }  // namespace beyond
