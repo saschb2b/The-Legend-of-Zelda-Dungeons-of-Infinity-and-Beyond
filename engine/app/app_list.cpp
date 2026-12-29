@@ -138,8 +138,9 @@ std::string data_folder(const std::string& image) {
 }  // namespace
 
 AppList::Request AppList::request_of(const Options& options) {
+    if (by_launcher()) return {};
     const std::string tried = environment("BEYOND_APP_LIST"), image = app_image();
-    const bool by_player = options.plain && options.at_home && std::string_view(version()) != "dev" && environment("RECOMPLAUNCHER").empty();
+    const bool by_player = options.plain && options.at_home && std::string_view(version()) != "dev";
     const std::string data = !tried.empty() ? tried : by_player && !image.empty() && !is_in_sandbox() ? data_folder(image) : std::string();
     if (data.empty() || image.empty()) return {};
     return {image, environment("APPDIR"), data, version(), options.app_list, !is_image_mounted()};

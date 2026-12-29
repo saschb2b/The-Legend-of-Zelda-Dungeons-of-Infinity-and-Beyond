@@ -1,5 +1,7 @@
 """The files of a release as their players use them, for `release try`. What this PC cannot do is left out and says why."""
+import json
 import os
+import plistlib
 import platform
 import re
 import shutil
@@ -8,12 +10,16 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from xml.parsers.expat import ExpatError
+from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
 
 import changelog
 import shared
 from shared import ROOT, Problem, near
 
 NAME = 'Dungeons-of-Infinity-and-Beyond'
+MAC_DMG, MAC_ZIP = NAME + '-macOS.dmg', NAME + '-macOS.zip'
 SCRIPTS = ROOT / 'tests/platforms'
 SITE = changelog.PLACE.replace('github.com/saschb2b', 'saschb2b.github.io') + '/'
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n'  # the emulator of the Switch only comes to its end in this quality
@@ -43,6 +49,23 @@ def signer(app):
     if result.returncode or len(found) != 1:
         raise Problem(f'Cannot verify {near(app)} with apksigner. {result.stderr.strip()[:200]}')
     return found[0]
+
+
+def check_mac_zip(package, version):
+    """Check the same signed app layout whether the Mac finishes before publication or after it."""
+    try:
+        with ZipFile(package) as archive:
+            manifest = json.loads(archive.read('recomplauncher.json'))
+            app = 'Dungeons of Infinity and Beyond.app'
+            info = plistlib.loads(archive.read(app + '/Contents/Info.plist'))
+            program = archive.getinfo(app + '/Contents/MacOS/' + info['CFBundleExecutable'])
+            archive.getinfo(app + '/Contents/_CodeSignature/CodeResources')
+            if app not in manifest['start']['program'] or info['CFBundleShortVersionString'] != version:
+                raise Problem('The Mac ZIP names a different app or version')
+            if not (program.external_attr >> 16 & 0o111) or not program.file_size or archive.testzip():
+                raise Problem('The Mac ZIP is damaged or its program cannot be started')
+    except (BadZipFile, ExpatError, KeyError, TypeError, ValueError, ZlibError, plistlib.InvalidFileException) as error:
+        raise Problem(f'Cannot read the Mac ZIP: {error}') from error
 
 
 class Trials:
@@ -99,6 +122,14 @@ class Trials:
     def try_signature(self):
         if signer(self.package('-Android.apk')) != signer(self.before('-Android.apk')):
             raise Problem('Android would refuse this update. The signing certificate changed.')
+
+    def try_mac_zip(self):
+        image, package = self.it.files / MAC_DMG, self.it.files / MAC_ZIP
+        if not image.exists() and not package.exists():
+            raise LeftOut('GitHub has no Mac files yet')
+        if not image.is_file() or not image.stat().st_size or not package.is_file():
+            raise Problem('The Mac disk image and ZIP must arrive together')
+        check_mac_zip(package, self.it.version)
 
     def try_linux(self):
         self.start('linux', self.package('-Linux.AppImage'), '--version', self.it.version, '--epic')

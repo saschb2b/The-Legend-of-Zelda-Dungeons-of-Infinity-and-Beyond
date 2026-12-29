@@ -80,8 +80,11 @@ void rename_place(const std::string& before, std::string& now, std::string& told
 
 }  // namespace
 
+bool by_launcher() { return !environment("RECOMPLAUNCHER").empty() || !environment("RECOMPLAUNCHER_DATA").empty(); }
+
 std::string find_chosen_folder(const std::string& wanted, const std::string& beside_program) {
     if (!wanted.empty()) return without_end(wanted);
+    if (const std::string data = environment("RECOMPLAUNCHER_DATA"); !data.empty()) return without_end(data);
     const std::string beside = without_end(beside_program);
     return !beside.empty() && has_game(beside) ? beside : std::string();
 }
@@ -96,6 +99,7 @@ AppFolder find_app_folder(const std::string& wanted) {
 }
 
 std::string rename_places_of_beta(AppFolder& folder) {
+    if (by_launcher()) return {};  // the folders beside this one can belong to other games
     const fs::path around = fs::u8path(folder.path).parent_path();
     const std::string on_pc = (around / "beyond").u8string(), on_handheld = (around / "zeldadoi-beyond").u8string();
     std::string told;

@@ -75,8 +75,11 @@ jobs:
           mkdir release
           mv packages/{android,handheld,ios,linux,switch,windows}/* release
           # GitHub's Macs are the slowest machines, and nobody on another system has to wait for one that stands still or has lost its network.
-          if [ -d packages/macos ]; then mv packages/macos/* release
-          else echo '::warning::The file for macOS is not there yet. Put it into the release later, with the checksums that this makes then'; fi
+          if [ -d packages/macos ]; then
+            mv packages/macos/Dungeons-of-Infinity-and-Beyond-macOS.{dmg,zip} release
+          else
+            echo '::warning::The Mac disk image and ZIP are missing. Add both later with the new checksums.'
+          fi
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
