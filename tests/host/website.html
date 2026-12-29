@@ -7,6 +7,10 @@
 'use strict';
 // test_website.py serves this page. It clicks what a visitor clicks and sends back what was told, each beside what should have been.
 const results = {};
+addEventListener('unhandledrejection', event => {
+  results['browser error'] = [String(event.reason) + ' ' + event.reason?.stack, ''];
+  fetch('/', {method: 'POST', body: JSON.stringify(results)});
+});
 const [page, elsewhere] = Array.from(document.querySelectorAll('iframe'), frame => frame.contentWindow);
 const event = ({name = null, data = null} = {}) => [name, data];
 const last = () => event(page.umami.told.at(-1));
@@ -20,9 +24,9 @@ addEventListener('load', async () => {
     url: '/index.html?from=here', referrer: '', title: page.document.title, tag: '1.2.3-beta.4', screen: `${screen.width}x${screen.height}`, language: navigator.language}]];
   await new Promise(resolve => setTimeout(resolve, 100));  // for the answer to that
   for (const {document} of [page, elsewhere]) document.addEventListener('click', event => event.preventDefault());
-  elsewhere.document.querySelector('.hero .actions a[href="play/"]').click();
+  elsewhere.document.querySelector('.hero .actions a[href$="play/"]').click();
   results['nothing is told of another address'] = [elsewhere.umami.told, []];
-  click('play', '.hero .actions a[href="play/"]', 'go-play', {from: 'hero'});
+  click('play', '.hero .actions a[href$="play/"]', 'go-play', {from: 'hero'});
   results['the same visit'] = [page.umami.told.at(-1).visit, 'this visit'];
   click('to the downloads', '.hero .actions a[href="#downloads"]', 'navigate', {from: 'hero', to: 'downloads'});
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
@@ -37,9 +41,12 @@ addEventListener('load', async () => {
     page.umami.told.length = 0;
     const link = page.document.querySelector('#get');
     if (link.hidden) continue;
+    const japanese = page.document.documentElement.lang === 'ja';
+    results['the words for ' + choice.value] = [[link, page.document.querySelector('#details')].every(node => /[ぁ-んァ-ン一-龯]/.test(node.textContent)), japanese];
     link.click();
     const [name, data] = last(), file = files[choice.value] && 'Dungeons-of-Infinity-and-Beyond-' + files[choice.value];
     if (choice.value === 'ios') {
+      results['Safari opens the same game'] = [page.document.querySelector('#also a:last-child').pathname, '/play/'];
       const stores = [link, ...page.document.querySelectorAll('#also a[href*="://"]:not([href^=http])')].map(one => one.href.split('?url='));
       results['the button for ios'] = [[name, data.from, data.platform, data.to], ['outbound', 'downloads', 'ios', 'sidestore']];
       results['both stores for ios'] = [stores.map(([store]) => store), ['sidestore://source', 'altstore://source']];
@@ -65,6 +72,40 @@ addEventListener('load', async () => {
   }
   page.tellUmami('play-open', {});
   results['everybody else does'] = [page.umami.told.length, 1];
+  if (page.document.documentElement.lang === 'en') await checkLanguages();
   fetch('/', {method: 'POST', body: JSON.stringify(results)});
 });
+
+async function checkLanguages() {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const loaded = action => new Promise(resolve => {
+    frame.onload = () => resolve(frame.contentWindow);
+    action();
+  });
+  const visit = address => loaded(() => frame.src = address);
+  const cases = [['ja-JP', 'ja'], ['pt-PT', 'pt-BR'], ['es-MX', 'es'], ['xx&accept=de-AT', 'de'], ['fr-CA', 'fr'], ['xx', 'en'], ['en-AU&accept=ja', 'en']];
+  if (page.document.querySelector('a[hreflang="zh-Hans"]')) {
+    cases.push(['zh-Hant', 'zh-Hant'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['zh', 'zh-Hans']);
+  }
+  for (const [preferences, code] of cases) {
+    const query = '?accept=' + preferences + '#downloads';
+    const target = await visit('/' + query);
+    results['the first supported language for ' + preferences] = [target.location.href, location.origin + (code === 'en' ? '/' : '/' + code + '/') + query];
+  }
+  const japanese = await visit('/ja/?accept=en');
+  const menu = japanese.document.querySelector('details');
+  menu.querySelector('summary').click();
+  results['all choices are easy to tap'] = [[...menu.querySelectorAll('a')].every(a => a.offsetHeight >= 44), true];
+  japanese.document.body.click();
+  results['a click beside the menu closes it'] = [menu.open, false];
+  menu.querySelector('summary').click();
+  await loaded(() => menu.querySelector('a[hreflang=en]').click());
+  const english = await visit('/?accept=ja');
+  results['a choice of English stays'] = [english.document.documentElement.lang, 'en'];
+  await loaded(() => english.document.querySelector('footer a[hreflang=ja]').click());
+  const again = await visit('/?accept=en');
+  results['a choice in the footer stays'] = [again.document.documentElement.lang, 'ja'];
+  frame.remove();
+}
 </script>

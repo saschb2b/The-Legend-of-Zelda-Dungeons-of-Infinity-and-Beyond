@@ -1,191 +1,202 @@
 <!doctype html>
-<html lang="en">
+<html lang="@@LANG@@">
 <head>
   <meta charset="utf-8">
+  @@DETECT@@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Dungeons of Infinity and Beyond · A Zelda roguelike in HD-2D</title>
-  <meta name="description" content="A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D. Play it in your browser, on Android, on handhelds and on a PC.">
+  <title>@@title@@</title>
+  <meta name="description" content="@@description@@">
   <meta name="theme-color" content="#07131a">
-  <link rel="canonical" href="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/">
-  <meta property="og:title" content="Dungeons of Infinity and Beyond">
-  <meta property="og:description" content="A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D.">
+  <link rel="canonical" href="@@CANONICAL@@">
+  @@ALTERNATES@@
+  <meta property="og:url" content="@@CANONICAL@@">
+  <meta property="og:locale" content="@@locale@@">
+  <meta property="og:title" content="@@preview.title@@">
+  <meta property="og:description" content="@@preview.description@@">
   <meta property="og:image" content="https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/media/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="sign.svg">
-  <link rel="preload" href="fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="home.css">
-  <script defer src="statistics.js" data-version="@@VERSION@@"></script>
-  <script defer src="home.js"></script>
-  <script defer src="world.js"></script>
+  <link rel="icon" href="@@ROOT@@sign.svg">
+  <link rel="preload" href="@@ROOT@@fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="@@ROOT@@fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="@@ROOT@@home.css">
+  <script defer src="@@ROOT@@statistics.js" data-version="@@VERSION@@"></script>
+  <script type="application/json" id="words">@@CONTROLS@@</script>
+  <script defer src="@@ROOT@@home.js"></script>
+  <script defer src="@@ROOT@@world.js"></script>
 </head>
 <body>
-<nav class="bar" aria-label="Main">
-  <a class="home" href="#top"><img src="sign.svg" alt="" width="32" height="32"><span>Dungeons of Infinity and Beyond</span></a>
-  <a href="#view">HD-2D</a>
-  <a href="#downloads">Downloads</a>
-  <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond">GitHub</a>
-  <a class="now" href="play/">Play in browser</a>
+<nav class="bar" aria-label="@@navigation@@">
+  <a class="home" href="#top"><img src="@@ROOT@@sign.svg" alt="" width="32" height="32"><span>@@game@@</span></a>
+  <a href="#view">@@hd@@</a>
+  <a href="#downloads">@@downloads@@</a>
+  <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond">@@github@@</a>
+  <a class="now" href="@@ROOT@@play/">@@play@@</a>
+  <details class="languages">
+    <summary aria-label="@@languages@@ · @@language@@">@@language@@</summary>
+    <div>@@SWITCH@@</div>
+  </details>
 </nav>
 
 <header class="hero" id="top">
   <div class="film">
     <picture>
-      <source media="(max-aspect-ratio: 1/1)" srcset="media/header-tall.webp">
-      <img src="media/header.webp" alt="Link on the path through the forest, before a castle without an end" fetchpriority="high">
+      <source media="(max-aspect-ratio: 1/1)" srcset="@@ROOT@@media/header-tall.webp">
+      <img src="@@ROOT@@media/header.webp" alt="@@cover@@" fetchpriority="high">
     </picture>
     <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
   </div>
   <div class="front">
     <div class="name">
-      <h1><img src="media/logo.webp" alt="Dungeons of Infinity and Beyond" width="1200" height="539"></h1>
-      <p>A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D.</p>
+      <h1><img src="@@ROOT@@media/logo.webp" alt="@@game@@" width="1200" height="539"></h1>
+      <p>@@intro@@</p>
       <div class="actions">
-        <a class="button gold" href="play/">Play in browser</a>
-        <a class="button" href="#downloads">Download</a>
+        <a class="button gold" href="@@ROOT@@play/">@@play@@</a>
+        <a class="button" href="#downloads">@@download@@</a>
       </div>
-      <p class="note">Version @@VERSION@@ is a pre-release. What you play now goes on in 3.0.</p>
+      <p class="note">@@beta@@</p>
     </div>
     <div class="scenes" hidden>
-      <button type="button" value="8">The forest</button>
-      <button type="button" value="4">Sewers</button>
-      <button type="button" value="4">Rebel Village</button>
-      <button type="button" value="4">Dwarven Mining Town</button>
-      <button type="button" class="pause" aria-label="Pause the film"></button>
+      <button type="button" value="8">@@forest@@</button>
+      <button type="button" value="4">@@sewers@@</button>
+      <button type="button" value="4">@@village@@</button>
+      <button type="button" value="4">@@mines@@</button>
+      <button type="button" class="pause" aria-label="@@controls.pause@@"></button>
     </div>
   </div>
 </header>
 
 <main>
   <section id="world" aria-labelledby="world-title">
-    <h2 class="wrap" id="world-title">An old world in a new light.</h2>
+    <h2 class="wrap" id="world-title">@@world@@</h2>
     <div class="mosaic">
-      <a class="rain" href="media/world/rain.webp" data-light="ffb765 50,48" data-light-phone="50,46" data-lies="0 0" data-lifts="2" data-moves><picture><source media="(max-width:700px)" srcset="media/world/rain-phone.webp" width="1080" height="1350"><img src="media/world/rain-small.webp" srcset="media/world/rain-small.webp 1600w, media/world/rain.webp 2548w" sizes="100vw" alt="Link on a path through a forest at night, rain falls and his lamp lights the puddles" width="1600" height="660" loading="lazy"></picture></a>
-      <a class="hall" href="media/world/hall.webp" data-light="ffd9a0 50,40 28,25 72,25" data-lies="1 0"><img src="media/world/hall-small.webp" srcset="media/world/hall-small.webp 1000w, media/world/hall.webp 1194w" sizes="(max-width:700px) 80vw, 42vw" alt="Moonlight falls through two windows into a hall, Link stands before the fire between them" width="1000" height="1204" loading="lazy"></a>
-      <a class="carpet" href="media/world/carpet.webp" data-light="bcd8ff 4,30 4,42 4,55 38,20" data-lies="0 0"><img src="media/world/carpet-small.webp" srcset="media/world/carpet-small.webp 612w, media/world/carpet.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="Light falls from tall windows across a red carpet" width="612" height="1240" loading="lazy"></a>
-      <a class="cellar" href="media/world/cellar.webp" data-light="ffc27a 29,48 82,83 55,14" data-lies="1 -16"><img src="media/world/cellar-small.webp" srcset="media/world/cellar-small.webp 960w, media/world/cellar.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A cellar of blue stone, water runs down its wall between two fires" width="960" height="714" loading="lazy"></a>
-      <a class="pool" href="media/world/pool.webp" data-light="ffc27a 19,34 81,35 41,15" data-lies="1 0"><img src="media/world/pool-small.webp" srcset="media/world/pool-small.webp 960w, media/world/pool.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="Link stands in a pool below ground, some daylight comes through a grate" width="960" height="714" loading="lazy"></a>
-      <a class="street" href="media/world/street.webp" data-light="fff0cc 100,0" data-light-phone="100,0" data-lies="0 -16"><picture><source media="(max-width:700px)" srcset="media/world/street-phone.webp" width="1080" height="1350"><img src="media/world/street-small.webp" srcset="media/world/street-small.webp 1600w, media/world/street.webp 2548w" sizes="100vw" alt="A village street by day, with hedges, flowers and the blue roof of the pub" width="1600" height="660" loading="lazy"></picture></a>
-      <a class="sand" href="media/world/sand.webp" data-light="ffdd9a 88,28 95,50" data-lies="0 -16"><img src="media/world/sand-small.webp" srcset="media/world/sand-small.webp 612w, media/world/sand.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="Two beams of sun cross a long hall full of sand" width="612" height="1240" loading="lazy"></a>
-      <a class="ruins" href="media/world/ruins.webp" data-light="fff2b8 48,45 53,20" data-lies="0.9 0"><img src="media/world/ruins-small.webp" srcset="media/world/ruins-small.webp 1400w, media/world/ruins.webp 2164w" sizes="(max-width:700px) 80vw, 75vw" alt="Link in a patch of sun, between two birds of stone and old roots" width="1400" height="928" loading="lazy"></a>
-      <a class="lake" href="media/world/lake.webp" data-light="9ff0ea 12,17 24,17 37,17 50,17 63,17 75,17 87,17" data-light-phone="9,20 21,20 35,20 48,20 62,20 75,20 88,20" data-lies="1 -16" data-moves><picture><source media="(max-width:700px)" srcset="media/world/lake-phone.webp" width="1080" height="864"><img src="media/world/lake-small.webp" srcset="media/world/lake-small.webp 1600w, media/world/lake.webp 2548w" sizes="100vw" alt="A hall below a lake, weeds sway behind all of its windows" width="1600" height="526" loading="lazy"></picture></a>
-      <a class="forge" href="media/world/forge.webp" data-light="ff7a3a 66,90 90,47" data-lies="0 -16" data-moves><img src="media/world/forge-small.webp" srcset="media/world/forge-small.webp 1400w, media/world/forge.webp 2548w" sizes="(max-width:700px) 80vw, 75vw" alt="A smith at his fire, rails, crystals and a pool of lava" width="1400" height="772" loading="lazy"></a>
-      <a class="spring" href="media/world/spring.webp" data-light="9ff0ea 21,25 40,25 60,25 79,25" data-lies="1 0"><img src="media/world/spring-small.webp" srcset="media/world/spring-small.webp 720w, media/world/spring.webp 852w" sizes="(max-width:700px) 50vw, 25vw" alt="A fountain with two golden birds, below four windows into the lake" width="720" height="1214" loading="lazy"></a>
-      <a class="snow" href="media/world/snow.webp" data-light="eef4ff 0,0" data-lies="0 -16" data-moves><img src="media/world/snow-small.webp" srcset="media/world/snow-small.webp 702w, media/world/snow.webp 814w" sizes="(max-width:700px) 50vw, 34vw" alt="Snow on graves, on flowers and on the way to a wooden bridge" width="702" height="1240" loading="lazy"></a>
-      <a class="evening" href="media/world/evening.webp" data-light="ffc678 22,69 35,62 27,13 82,13" data-lies="0 -16"><img src="media/world/evening-small.webp" srcset="media/world/evening-small.webp 1300w, media/world/evening.webp 2548w" sizes="(max-width:700px) 80vw, 67vw" alt="Houses beside a river in the evening, light in their windows" width="1300" height="644" loading="lazy"></a>
-      <a class="books" href="media/world/books.webp" data-light="ffcf8c 50,23 90,60" data-lies="1 0"><img src="media/world/books-small.webp" srcset="media/world/books-small.webp 960w, media/world/books.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A room with four shelves of books, somebody reads behind a desk" width="960" height="714" loading="lazy"></a>
-      <a class="hearth" href="media/world/hearth.webp" data-light="ffb765 63,30" data-lies="1 0"><img src="media/world/hearth-small.webp" srcset="media/world/hearth-small.webp 960w, media/world/hearth.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="A fire in a kitchen, Link throws a long shadow on the rug" width="960" height="714" loading="lazy"></a>
-      <a class="night" href="media/world/night.webp" data-light="dfe8ff 60,12 3,76 37,44 56,43 74,47 94,48" data-light-phone="71,20 24,45 62,45 85,44" data-lies="behind 128.1 133.7 76.9 8.7 108 53" data-stands="120 114 16 21" data-moves><picture><source media="(max-width:700px)" srcset="media/world/night-phone.webp" width="1080" height="1350"><img src="media/world/night-small.webp" srcset="media/world/night-small.webp 1600w, media/world/night.webp 2548w" sizes="100vw" alt="The village under the moon, Link stands at a hedge with his lamp" width="1600" height="794" loading="lazy"></picture></a>
+      <a class="rain" href="@@ROOT@@media/world/rain.webp" data-light="ffb765 50,48" data-light-phone="50,46" data-lies="0 0" data-lifts="2" data-moves><picture><source media="(max-width:700px)" srcset="@@ROOT@@media/world/rain-phone.webp" width="1080" height="1350"><img src="@@ROOT@@media/world/rain-small.webp" srcset="@@ROOT@@media/world/rain-small.webp 1600w, @@ROOT@@media/world/rain.webp 2548w" sizes="100vw" alt="@@world.rain@@" width="1600" height="660" loading="lazy"></picture></a>
+      <a class="hall" href="@@ROOT@@media/world/hall.webp" data-light="ffd9a0 50,40 28,25 72,25" data-lies="1 0"><img src="@@ROOT@@media/world/hall-small.webp" srcset="@@ROOT@@media/world/hall-small.webp 1000w, @@ROOT@@media/world/hall.webp 1194w" sizes="(max-width:700px) 80vw, 42vw" alt="@@world.hall@@" width="1000" height="1204" loading="lazy"></a>
+      <a class="carpet" href="@@ROOT@@media/world/carpet.webp" data-light="bcd8ff 4,30 4,42 4,55 38,20" data-lies="0 0"><img src="@@ROOT@@media/world/carpet-small.webp" srcset="@@ROOT@@media/world/carpet-small.webp 612w, @@ROOT@@media/world/carpet.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="@@world.carpet@@" width="612" height="1240" loading="lazy"></a>
+      <a class="cellar" href="@@ROOT@@media/world/cellar.webp" data-light="ffc27a 29,48 82,83 55,14" data-lies="1 -16"><img src="@@ROOT@@media/world/cellar-small.webp" srcset="@@ROOT@@media/world/cellar-small.webp 960w, @@ROOT@@media/world/cellar.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.cellar@@" width="960" height="714" loading="lazy"></a>
+      <a class="pool" href="@@ROOT@@media/world/pool.webp" data-light="ffc27a 19,34 81,35 41,15" data-lies="1 0"><img src="@@ROOT@@media/world/pool-small.webp" srcset="@@ROOT@@media/world/pool-small.webp 960w, @@ROOT@@media/world/pool.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.pool@@" width="960" height="714" loading="lazy"></a>
+      <a class="street" href="@@ROOT@@media/world/street.webp" data-light="fff0cc 100,0" data-light-phone="100,0" data-lies="0 -16"><picture><source media="(max-width:700px)" srcset="@@ROOT@@media/world/street-phone.webp" width="1080" height="1350"><img src="@@ROOT@@media/world/street-small.webp" srcset="@@ROOT@@media/world/street-small.webp 1600w, @@ROOT@@media/world/street.webp 2548w" sizes="100vw" alt="@@world.street@@" width="1600" height="660" loading="lazy"></picture></a>
+      <a class="sand" href="@@ROOT@@media/world/sand.webp" data-light="ffdd9a 88,28 95,50" data-lies="0 -16"><img src="@@ROOT@@media/world/sand-small.webp" srcset="@@ROOT@@media/world/sand-small.webp 612w, @@ROOT@@media/world/sand.webp 708w" sizes="(max-width:700px) 50vw, 25vw" alt="@@world.sand@@" width="612" height="1240" loading="lazy"></a>
+      <a class="ruins" href="@@ROOT@@media/world/ruins.webp" data-light="fff2b8 48,45 53,20" data-lies="0.9 0"><img src="@@ROOT@@media/world/ruins-small.webp" srcset="@@ROOT@@media/world/ruins-small.webp 1400w, @@ROOT@@media/world/ruins.webp 2164w" sizes="(max-width:700px) 80vw, 75vw" alt="@@world.ruins@@" width="1400" height="928" loading="lazy"></a>
+      <a class="lake" href="@@ROOT@@media/world/lake.webp" data-light="9ff0ea 12,17 24,17 37,17 50,17 63,17 75,17 87,17" data-light-phone="9,20 21,20 35,20 48,20 62,20 75,20 88,20" data-lies="1 -16" data-moves><picture><source media="(max-width:700px)" srcset="@@ROOT@@media/world/lake-phone.webp" width="1080" height="864"><img src="@@ROOT@@media/world/lake-small.webp" srcset="@@ROOT@@media/world/lake-small.webp 1600w, @@ROOT@@media/world/lake.webp 2548w" sizes="100vw" alt="@@world.lake@@" width="1600" height="526" loading="lazy"></picture></a>
+      <a class="forge" href="@@ROOT@@media/world/forge.webp" data-light="ff7a3a 66,90 90,47" data-lies="0 -16" data-moves><img src="@@ROOT@@media/world/forge-small.webp" srcset="@@ROOT@@media/world/forge-small.webp 1400w, @@ROOT@@media/world/forge.webp 2548w" sizes="(max-width:700px) 80vw, 75vw" alt="@@world.forge@@" width="1400" height="772" loading="lazy"></a>
+      <a class="spring" href="@@ROOT@@media/world/spring.webp" data-light="9ff0ea 21,25 40,25 60,25 79,25" data-lies="1 0"><img src="@@ROOT@@media/world/spring-small.webp" srcset="@@ROOT@@media/world/spring-small.webp 720w, @@ROOT@@media/world/spring.webp 852w" sizes="(max-width:700px) 50vw, 25vw" alt="@@world.spring@@" width="720" height="1214" loading="lazy"></a>
+      <a class="snow" href="@@ROOT@@media/world/snow.webp" data-light="eef4ff 0,0" data-lies="0 -16" data-moves><img src="@@ROOT@@media/world/snow-small.webp" srcset="@@ROOT@@media/world/snow-small.webp 702w, @@ROOT@@media/world/snow.webp 814w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.snow@@" width="702" height="1240" loading="lazy"></a>
+      <a class="evening" href="@@ROOT@@media/world/evening.webp" data-light="ffc678 22,69 35,62 27,13 82,13" data-lies="0 -16"><img src="@@ROOT@@media/world/evening-small.webp" srcset="@@ROOT@@media/world/evening-small.webp 1300w, @@ROOT@@media/world/evening.webp 2548w" sizes="(max-width:700px) 80vw, 67vw" alt="@@world.evening@@" width="1300" height="644" loading="lazy"></a>
+      <a class="books" href="@@ROOT@@media/world/books.webp" data-light="ffcf8c 50,23 90,60" data-lies="1 0"><img src="@@ROOT@@media/world/books-small.webp" srcset="@@ROOT@@media/world/books-small.webp 960w, @@ROOT@@media/world/books.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.books@@" width="960" height="714" loading="lazy"></a>
+      <a class="hearth" href="@@ROOT@@media/world/hearth.webp" data-light="ffb765 63,30" data-lies="1 0"><img src="@@ROOT@@media/world/hearth-small.webp" srcset="@@ROOT@@media/world/hearth-small.webp 960w, @@ROOT@@media/world/hearth.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.hearth@@" width="960" height="714" loading="lazy"></a>
+      <a class="night" href="@@ROOT@@media/world/night.webp" data-light="dfe8ff 60,12 3,76 37,44 56,43 74,47 94,48" data-light-phone="71,20 24,45 62,45 85,44" data-lies="behind 128.1 133.7 76.9 8.7 108 53" data-stands="120 114 16 21" data-moves><picture><source media="(max-width:700px)" srcset="@@ROOT@@media/world/night-phone.webp" width="1080" height="1350"><img src="@@ROOT@@media/world/night-small.webp" srcset="@@ROOT@@media/world/night-small.webp 1600w, @@ROOT@@media/world/night.webp 2548w" sizes="100vw" alt="@@world.night@@" width="1600" height="794" loading="lazy"></picture></a>
     </div>
   </section>
 
   <section class="view wrap" id="view">
     <div class="text">
-      <h2>The same game, seen anew</h2>
-      <p>Rooms, sprites and rules stay as they are. The view is new: walls have height, water mirrors what stands beside it, and every lamp lights the room around it.</p>
-      <p>Both pictures show the same steps of the same run. Drag the line to compare them.</p>
-      <div class="choose" role="group" aria-label="Scene to compare">
-        <button type="button" aria-pressed="true" value="village">Rebel Village</button>
-        <button type="button" aria-pressed="false" value="forest">The forest</button>
-        <button type="button" aria-pressed="false" value="mines">Mining town</button>
+      <h2>@@view@@</h2>
+      <p>@@view.changes@@</p>
+      <p>@@view.drag@@</p>
+      <div class="choose" role="group" aria-label="@@view.choose@@">
+        <button type="button" aria-pressed="true" value="village">@@village@@</button>
+        <button type="button" aria-pressed="false" value="forest">@@forest@@</button>
+        <button type="button" aria-pressed="false" value="mines">@@town@@</button>
       </div>
-      <p class="note">HD-2D is the standard view. The flat one is still there, in the options, and so is a camera behind Link, which is an experiment.</p>
+      <p class="note">@@view.options@@</p>
     </div>
     <div class="both">
-      <img class="deep" src="media/village-deep.webp" alt="The street of the Rebel Village in HD-2D" width="1280" height="960" loading="lazy">
+      <img class="deep" src="@@ROOT@@media/village-deep.webp" alt="@@view.deep@@" width="1280" height="960" loading="lazy">
       <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>
-      <img class="flat" src="media/village-flat.png" alt="The same place in the flat view" width="256" height="224" loading="lazy">
+      <img class="flat" src="@@ROOT@@media/village-flat.png" alt="@@view.flat@@" width="256" height="224" loading="lazy">
       <canvas width="1280" height="1120" hidden aria-hidden="true"></canvas>
-      <span class="tag left">Flat</span><span class="tag right">HD-2D</span>
+      <span class="tag left">@@flat@@</span><span class="tag right">@@hd@@</span>
       <i class="line"></i>
-      <input type="range" min="0" max="100" value="42" aria-label="How much of the flat view is shown">
+      <input type="range" min="0" max="100" value="42" aria-label="@@view.slider@@">
     </div>
   </section>
 
   <section class="runs wrap" id="runs">
     <div class="text">
-      <h2>A new dungeon every run</h2>
+      <h2>@@runs@@</h2>
       <div>
-        <p>The order of the floors stays, the rooms on them do not. Here is one of them in different runs.</p>
-        <p>Play one of nine heroes, on Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself. The game saves at Save Tents, so take care on the way there.</p>
-        <p>It speaks English, French, Spanish, German and Brazilian Portuguese.</p>
+        <p>@@runs.rooms@@</p>
+        <p>@@runs.rules@@</p>
+        <p>@@runs.languages@@</p>
       </div>
     </div>
     <div class="maps">
-      <img src="media/map-1.webp" alt="The map of a floor in one run" width="785" height="900" loading="lazy">
-      <img src="media/map-2.webp" alt="The same floor in another run, with other rooms" width="785" height="900" loading="lazy">
-      <img src="media/map-3.webp" alt="The same floor in a third run" width="785" height="900" loading="lazy">
+      <img src="@@ROOT@@media/map-1.webp" alt="@@runs.first@@" width="785" height="900" loading="lazy">
+      <img src="@@ROOT@@media/map-2.webp" alt="@@runs.second@@" width="785" height="900" loading="lazy">
+      <img src="@@ROOT@@media/map-3.webp" alt="@@runs.third@@" width="785" height="900" loading="lazy">
     </div>
   </section>
 
   <section class="wrap" id="together">
-    <h2>Take a friend along</h2>
-    <p class="lead">Two heroes share one adventure, over the internet or on one screen. Each of you sees your own hero, even when you are in different rooms.</p>
+    <h2>@@together@@</h2>
+    <p class="lead">@@together.play@@</p>
     <div class="board two">
-      <figure><img src="media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" width="1440" height="540" loading="lazy"><video data-src="media/together.mp4"></video></figure>
+      <figure><img src="@@ROOT@@media/together.webp" alt="@@together.picture@@" width="1440" height="540" loading="lazy"><video data-src="@@ROOT@@media/together.mp4"></video></figure>
     </div>
-    <p class="note">New, and still an experiment. Over the internet it takes Windows, macOS or Linux on both sides, and Epic Online Services carries the game between you. On one screen it takes a second controller, on every system.</p>
+    <p class="note">@@together.note@@</p>
   </section>
 
   <section class="look wrap" id="materials">
-    <h2>Look closer</h2>
-    <p class="lead">Every surface takes the light in its own way.</p>
+    <h2>@@materials@@</h2>
+    <p class="lead">@@materials.light@@</p>
     <div class="board">
-      <figure class="rain"><img src="media/rain.webp" alt="Link in a puddle that shows his mirror image" width="1080" height="640" loading="lazy"><video data-src="media/rain.mp4"></video><figcaption><b>Rain</b> fills the hollows, and puddles mirror who stands beside them</figcaption></figure>
-      <figure class="fall"><img src="media/fall.webp" alt="A green waterfall in the mines" width="900" height="720" loading="lazy"><video data-src="media/fall.mp4"></video><figcaption><b>Water</b> foams where it lands</figcaption></figure>
-      <figure class="fire"><img src="media/fire.webp" alt="Two flames above a row of chests" width="720" height="480" loading="lazy"><video data-src="media/fire.mp4"></video><figcaption><b>Fire</b> warms the wall behind it</figcaption></figure>
-      <figure class="leaves"><img src="media/leaves.webp" alt="Bushes and flowers beside the way to the arcade" width="900" height="720" loading="lazy"><video data-src="media/leaves.mp4"></video><figcaption><b>Leaves</b> move in the wind</figcaption></figure>
-      <figure class="lava"><img src="media/lava.webp" alt="Link on a bridge of logs over lava" width="1080" height="640" loading="lazy"><video data-src="media/lava.mp4"></video><figcaption><b>Lava</b> cools to a crust and breaks open again</figcaption></figure>
+      <figure class="rain"><img src="@@ROOT@@media/rain.webp" alt="@@rain.picture@@" width="1080" height="640" loading="lazy"><video data-src="@@ROOT@@media/rain.mp4"></video><figcaption>@@rain@@</figcaption></figure>
+      <figure class="fall"><img src="@@ROOT@@media/fall.webp" alt="@@water.picture@@" width="900" height="720" loading="lazy"><video data-src="@@ROOT@@media/fall.mp4"></video><figcaption>@@water@@</figcaption></figure>
+      <figure class="fire"><img src="@@ROOT@@media/fire.webp" alt="@@fire.picture@@" width="720" height="480" loading="lazy"><video data-src="@@ROOT@@media/fire.mp4"></video><figcaption>@@fire@@</figcaption></figure>
+      <figure class="leaves"><img src="@@ROOT@@media/leaves.webp" alt="@@leaves.picture@@" width="900" height="720" loading="lazy"><video data-src="@@ROOT@@media/leaves.mp4"></video><figcaption>@@leaves@@</figcaption></figure>
+      <figure class="lava"><img src="@@ROOT@@media/lava.webp" alt="@@lava.picture@@" width="1080" height="640" loading="lazy"><video data-src="@@ROOT@@media/lava.mp4"></video><figcaption>@@lava@@</figcaption></figure>
     </div>
   </section>
 
   <section class="wrap" id="winter">
-    <h2>Winter in Rebel Village</h2>
-    <p class="lead">Snow lies on its roofs from 1 December to 6 January. When the year ends, lanterns hang around the square and fireworks open over it.</p>
+    <h2>@@winter@@</h2>
+    <p class="lead">@@winter.dates@@</p>
     <div class="board">
-      <figure class="wide"><img src="media/year.webp" alt="The square of Rebel Village in the snow, Link beside the weathercock" width="1440" height="720" loading="lazy"><video data-src="media/year.mp4"></video></figure>
+      <figure class="wide"><img src="@@ROOT@@media/year.webp" alt="@@winter.picture@@" width="1440" height="720" loading="lazy"><video data-src="@@ROOT@@media/year.mp4"></video></figure>
     </div>
   </section>
 
   <section class="wrap get" id="downloads" aria-labelledby="download-title">
-    <h2 id="download-title">Downloads</h2>
+    <h2 id="download-title">@@downloads@@</h2>
+    @@NOTICE@@
     <div class="platforms" role="radiogroup" aria-labelledby="download-title">
-      <label><input type="radio" name="platform" value="portmaster" checked>PortMaster handhelds</label>
-      <label><input type="radio" name="platform" value="android">Android</label>
-      <label><input type="radio" name="platform" value="windows">Windows</label>
-      <label><input type="radio" name="platform" value="macos">macOS</label>
-      <label><input type="radio" name="platform" value="linux">Linux</label>
-      <label><input type="radio" name="platform" value="deck">Steam Deck</label>
-      <label><input type="radio" name="platform" value="ios">iPhone and iPad</label>
-      <label><input type="radio" name="platform" value="switch">Nintendo Switch</label>
+      <label><input type="radio" name="platform" value="portmaster" checked>@@portmaster@@</label>
+      <label><input type="radio" name="platform" value="android">@@android@@</label>
+      <label><input type="radio" name="platform" value="windows">@@windows@@</label>
+      <label><input type="radio" name="platform" value="macos">@@macos@@</label>
+      <label><input type="radio" name="platform" value="linux">@@linux@@</label>
+      <label><input type="radio" name="platform" value="deck">@@deck@@</label>
+      <label><input type="radio" name="platform" value="ios">@@ios@@</label>
+      <label><input type="radio" name="platform" value="switch">@@switch@@</label>
     </div>
     <div class="install" aria-live="polite">
-      <h3 id="package">Handhelds with PortMaster</h3>
-      <p id="details">Extract the ZIP into the folder ports of your card and refresh your list of games. Dungeons of Infinity and Beyond is then in Ports, beside your others.</p>
+      <h3 id="package">@@handhelds@@</h3>
+      <p id="details">@@handhelds.details@@</p>
       <div class="actions">
-        <a class="button gold" id="get" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v@@VERSION@@/Dungeons-of-Infinity-and-Beyond-PortMaster.zip">Download for handhelds</a>
-        <a class="button" id="guide" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#handhelds">How to install</a>
+        <a class="button gold" id="get" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v@@VERSION@@/Dungeons-of-Infinity-and-Beyond-PortMaster.zip">@@handhelds.get@@</a>
+        <a class="button" id="guide" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#handhelds">@@guide@@</a>
       </div>
       <p class="note" id="also" hidden></p>
-      <p class="note">The first start gets the original game from PortMaster by itself. After that you play without a network. <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases">All files</a></p>
-      <noscript><p class="note">For other devices, take the file with its name from <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases">all files</a>.</p></noscript>
+      <p class="note">@@first@@ <a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases">@@files@@</a></p>
+      <noscript><p class="note">@@noscript@@</p></noscript>
     </div>
   </section>
 </main>
 
 <footer>
-  <img class="pond" src="media/end.webp" alt="" width="1920" height="1080" loading="lazy">
+  <img class="pond" src="@@ROOT@@media/end.webp" alt="" width="1920" height="1080" loading="lazy">
   <div class="wrap">
-    <p>Based on Dungeons of Infinity by Justin Bohemier, with his permission. Beyond by Saschb2b.<br>Unofficial fan project. The Legend of Zelda belongs to Nintendo.</p>
-    <p><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CHANGELOG.md">What is new in @@VERSION@@</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues">Report a bug</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/STATISTICS.md">What this page counts</a><a href="terms.txt">Terms</a></p>
+    <p>@@credits@@<br>@@unofficial@@</p>
+    <p><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CHANGELOG.md">@@changes@@</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues">@@bugs@@</a><a href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/STATISTICS.md">@@statistics@@</a><a href="@@ROOT@@terms.txt">@@terms@@</a></p>
+    <nav aria-label="@@languages@@">@@SWITCH@@</nav>
   </div>
 </footer>
 
-<dialog aria-label="A picture of the world, large">
+<dialog aria-label="@@gallery@@">
   <div class="large" tabindex="-1" autofocus></div>
-  <button type="button" class="prev" aria-label="Previous picture">‹</button>
-  <button type="button" class="next" aria-label="Next picture">›</button>
-  <button type="button" class="close" aria-label="Close">×</button>
+  <button type="button" class="prev" aria-label="@@previous@@">‹</button>
+  <button type="button" class="next" aria-label="@@next@@">›</button>
+  <button type="button" class="close" aria-label="@@close@@">×</button>
 </dialog>
 </body>
 </html>

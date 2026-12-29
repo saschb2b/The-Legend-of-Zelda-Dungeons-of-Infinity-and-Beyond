@@ -62,3 +62,11 @@ The game has all letters of the Latin alphabet with their accents, from Portugue
 | `… text find dragon` | Every text with this word, in all languages |
 
 When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.
+
+## The home page
+
+Copy [site.en.json](../game/text/site.en.json) to `game/text/site.CODE.json`, with the same language code as the game. Keep the keys in order. Write the name of the language in that language, and its locale as in `fr_FR`. A heading needs fewer words than a paragraph. Try the longer buttons on a phone.
+
+Keep `@@VERSION@@` and `@@LANGUAGES@@`. The latter becomes the list of languages in the game. The note beside the downloads disappears when the game's translation is enabled. Two stars mark the gold word in each caption or the link in the note without JavaScript. Keep the spaces that join the short phrases in the installation instructions.
+
+`python3 -m unittest tests.platforms.test_site tests.host.test_website` checks the pages and their links. The root follows the browser's languages until a visitor chooses one. Each translated address always opens in its own language.

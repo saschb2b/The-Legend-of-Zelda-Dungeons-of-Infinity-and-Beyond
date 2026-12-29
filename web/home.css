@@ -62,7 +62,24 @@ h2+p{margin-top:.9em}
 }
 :is(.over,.past) .bar{background:#07131afa}
 .past .home span{opacity:1}
-.past .bar .now{visibility:visible;max-width:11em;padding-inline:17px;margin-left:0}
+.past .bar .now{visibility:visible;max-width:22em;padding-inline:17px;margin-left:0}
+
+/* A native disclosure and ordinary links also work before the scripts arrive. */
+.languages{position:relative;flex:none;color:var(--cream)}
+.languages summary{
+  display:flex;align-items:center;gap:9px;min-height:44px;list-style:none;cursor:pointer;white-space:nowrap;text-shadow:0 1px 6px #000a
+}
+.languages summary::-webkit-details-marker{display:none}
+.languages summary::after{content:"";width:6px;height:6px;transform:translateY(-2px) rotate(45deg);border:solid var(--gold);border-width:0 2px 2px 0}
+.languages[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.languages div{
+  position:absolute;right:0;top:calc(100% + 4px);min-width:12em;padding:6px;max-height:calc(100dvh - 90px);overflow:auto;
+  background:#07131afa;border:1px solid #f8cb665c;box-shadow:0 12px 35px #0007
+}
+.languages a{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:44px;padding:0 12px}
+.languages a:is(:hover,:focus-visible){background:#f8cb6614}
+.languages a[aria-current],.languages summary:hover{color:var(--gold)}
+.languages a[aria-current]::after{content:"";width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
 
 .hero{position:relative;display:grid;min-height:max(100svh,560px);background:var(--deep);isolation:isolate}
 .film{position:absolute;inset:0;overflow:hidden;z-index:-1}
@@ -173,7 +190,8 @@ a:is(.rain,.street){grid-area:span 5/span 12}
 :is(.cellar,.pool,.books,.hearth){grid-area:span 3/span 4}
 
 .get{display:grid;grid-template-columns:minmax(230px,1fr) 2.4fr;gap:clamp(24px,2.6vw,38px) clamp(34px,5vw,78px);padding-bottom:clamp(60px,8vw,120px)}
-.get h2{grid-column:1/-1}
+.get h2,.get .notice{grid-column:1/-1}
+.get .notice{color:var(--cream);max-width:55em}
 .platforms{display:grid;justify-items:start;align-content:start;gap:2px}
 .platforms label{position:relative;padding:7px 16px;margin-left:-16px;cursor:pointer;transition:color .2s}
 .platforms label:is(:hover,:has(:checked)){color:var(--cream)}
@@ -189,7 +207,10 @@ footer{position:relative;font-size:.92em;color:#a9b6b6;overflow:hidden}
 /* The place of the title, where every adventure begins */
 .pond{width:100%;height:clamp(300px,46vw,82svh);object-fit:cover;object-position:46% 40%;margin-bottom:-64px;-webkit-mask:linear-gradient(#0000,#000 34% 64%,#0000);mask:linear-gradient(#0000,#000 34% 64%,#0000)}
 footer .wrap{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 40px;padding-block:0 34px}
-footer a+a{margin-left:26px}
+footer p:has(a),footer nav{display:flex;flex-wrap:wrap;gap:8px 26px}
+footer nav{width:100%;margin-top:8px;font-size:.95em}
+footer nav a{color:inherit;text-decoration:none}
+footer nav a:is(:hover,[aria-current]){color:var(--gold)}
 
 /* One of them, as large as the window */
 dialog{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;overflow:hidden;background:#02060900;color:var(--cream);touch-action:pinch-zoom;transition:background-color .42s}
@@ -220,7 +241,6 @@ dialog button:focus-visible{outline-offset:-8px}
   .board :is(.rain,.lava,.wide){grid-area:span 4/span 6}
   .board .fall{grid-area:span 4/span 3}
   .board :is(.fire,.leaves){grid-area:span 2/span 3}
-  .home span{display:none}
   .runs .text{grid-template-columns:1fr}
 }
 /* Upright screens: the film stands above the name. */
@@ -254,10 +274,9 @@ dialog button:focus-visible{outline-offset:-8px}
 }
 @media(max-width:640px){
   .bar{min-height:60px;--gap:18px}
-  .bar a[href*=github]{display:none}
   .past .bar a[href="#view"]{display:none}
   .scenes button:not([aria-current]){color:#0000;text-shadow:none}
-  .scenes button{white-space:nowrap}
+  .scenes button{overflow-wrap:anywhere;hyphens:auto}
   figcaption{padding:34px 11px 8px;font-size:.86em}
   .board :is(.fall,.fire,.leaves) figcaption{font-size:.8em}
   .maps{grid-template-columns:1fr 1fr}
@@ -280,3 +299,29 @@ dialog button:focus-visible{outline-offset:-8px}
 .alone{display:grid;justify-items:start;align-content:center;gap:22px;min-height:100svh;max-width:calc(620px + 2*var(--side))}
 .alone img{width:min(100%,420px);height:auto}
 .alone p{margin:0}
+
+/* The headings share the game's Japanese type. The body uses the reader's own fonts. */
+@font-face{font-family:"Zen Antique";src:url(fonts/zen-antique.woff2) format('woff2');font-display:swap}
+:root:lang(ja){font:400 clamp(1rem,.94rem + .24vw,1.14rem)/1.85 "Hiragino Sans",Meiryo,"Noto Sans CJK JP",sans-serif;line-break:strict;overflow-wrap:anywhere}
+:lang(ja) :is(h2,h3){font-family:"Zen Antique",serif;font-weight:400;line-height:1.45}
+:lang(ja) :is(h2,h3,figcaption,.button,.lead,.name p){word-break:auto-phrase}
+:lang(ja) .name p{font-size:1.04em;line-height:1.75;max-width:31em}
+:lang(ja) .name .note{font-size:.88em;max-width:none}
+:lang(ja) .button{line-height:1.4;padding-inline:20px}
+
+@media(max-width:1120px){
+  .home span{display:none}
+}
+@media(max-width:760px){
+  .bar a[href*=github]{display:none}
+}
+@media(max-width:600px){
+  .bar{--gap:12px}
+  .past .bar a[href="#downloads"]{display:none}
+  .past .bar .now{padding-inline:10px;font-size:.92em}
+  :lang(ja) .name .button{padding-inline:10px}
+}
+@media(max-width:450px){
+  .bar a[href="#view"]{display:none}
+  .bar{font-size:.92rem}
+}
