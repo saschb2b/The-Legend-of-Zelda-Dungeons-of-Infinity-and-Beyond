@@ -29,17 +29,21 @@ function NovaPartyFoes_StepIn(who, room_index) {
         return;
     }
     if (++party.calm[who] < NovaPartyGuestsWait) return;
-    var place = global.Level.Rooms[room_index], had = place[$ "NovaGuests"] ?? 0, each = place.GridW * place.GridH > 1 || global.Level.Index > 6 ? 2 : 1, wanted = each;
-    if (count > 2) {
-        var foes = 0;
-        with (oEnemy) if (RoomIndex == room_index) foes++;
-        wanted = clamp(min(each * (count - 1), NovaPartyGuestsMost), each, max(each, had + NovaPartyFoesMost - foes));
-    }
+    var place = global.Level.Rooms[room_index], had = place[$ "NovaGuests"] ?? 0, foes = 0;
+    if (count > 2) with (oEnemy) if (RoomIndex == room_index) foes++;
+    var wanted = NovaPartyFoes_Wanted(count, place.GridW * place.GridH > 1 || global.Level.Index > 6, had, foes);
     if (had >= wanted) return;
     place.NovaGuests = wanted; // also if there is nobody of whom one more could come
     var kinds = NovaPartyFoes_Kinds(room_index);
     if (array_length(kinds) == 0) return;
     repeat (wanted - had) NovaPartyFoes_Come(room_index, place, kinds[irandom(array_length(kinds) - 1)]);
+}
+
+// How many guests a room has had once so many heroes have come in: one for each beyond the first, or two where there is much room or far down. For three and four only as many as its
+// enemies leave room for, those guests among them that it `had` already
+function NovaPartyFoes_Wanted(count, is_large, had, foes) {
+    var each = is_large ? 2 : 1;
+    return count < 3 ? each : clamp(min(each * (count - 1), NovaPartyGuestsMost), each, max(each, had + NovaPartyFoesMost - foes));
 }
 
 // How many of them are there, if nobody of these is still in the door or has a page open. Otherwise 0

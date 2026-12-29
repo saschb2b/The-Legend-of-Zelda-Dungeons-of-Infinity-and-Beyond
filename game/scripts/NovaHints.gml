@@ -154,3 +154,9 @@ function NovaHint_AloneWidth(hint) {
     NovaUI_End();
     return width / global.NovaUI.pixels;
 }
+
+// The invitation names the button of the other controller, even while the first one plays with the keys.
+function NovaHint_Join(slot) {
+    var binding = slot == NovaPartyKeys ? input_binding_key(vk_enter) : {__type: "gamepad button", __value: gp_start, nova_join: slot};
+    return {binding: binding, label: Say("together.hint.join")};
+}

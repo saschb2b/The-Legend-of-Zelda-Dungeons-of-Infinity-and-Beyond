@@ -89,6 +89,7 @@ const char* const kHelp =
     "                          brightest light so many. Beside each of these pictures hdr_N.png is what that display would get\n"
     "  --pixels N              so many pixels in a row for one of the game in the smallest quality of the HD-2D view, 1 to 4, and\n"
     "                          not as many as there is time for\n"
+    "  --room-memory MB        so much may the rooms take that nobody sees, 32 if it is left out. A real game asks the device\n"
     "  --film FIRST:LAST[:EVERY] FILE\n"
     "                          write the pictures after these steps, or after every few of them, into one file as they are, 4 bytes\n"
     "                          for each pixel: red, green, blue, alpha. FILE - is the standard output\n"
@@ -358,6 +359,7 @@ bool read_options(int count, const char* const* arguments, Options& options, std
         {"--shots", "numbers of steps with commas in between", [](std::string_view text, Options& to) { return read_steps(text, to.shots); }},
         {"--shots-to", "a folder", [](std::string_view text, Options& to) { return read_text(text, to.shots_to); }},
         {"--hdr", "WHITE:BRIGHTEST, candelas for a square metre like 203:1000", read_hdr},
+        {"--room-memory", "megabytes from 1 to 512", [](std::string_view text, Options& to) { return read_whole(text, to.room_memory) && to.room_memory >= 1 && to.room_memory <= 512; }},
         {"--pixels", "a number from 1 to 4", [](std::string_view text, Options& to) { return read_whole(text, to.pixels) && to.pixels >= 1 && to.pixels <= 4; }},
         {"--film", "FIRST:LAST or FIRST:LAST:EVERY and a file", read_film},
         {"--film", "a file after the steps", [](std::string_view text, Options& to) { return read_text(text, to.film.file); }},
