@@ -53,8 +53,10 @@ inline ShadeCompared compare_shade(const HeightMap& heights, const Slant& fall, 
     for (int row = each / 2; row < heights.height; row += each) {
         for (int column = each / 2; column < heights.width; column += each) {
             const double x = static_cast<double>(heights.x) + column + 0.5, y = static_cast<double>(heights.y) + row + 0.5;
-            if (static_cast<double>(heights.at(x, y)) > kLow) continue;  // the top of something, or below it
-            const float quick = shade.light_at(x, y, 0), slow = light_by_rays(heights, fall, x, y);
+            const float high = heights.at(x, y);
+            if (static_cast<double>(high) > kLow) continue;  // the top of something, or below it
+            // Start both at the surface. A ray from zero can hit the very ripple of sand it starts in.
+            const float quick = shade.light_at(x, y, high), slow = light_by_rays(heights, fall, x, y, high);
             all.places++;
             all.dark += slow < 0.5f;
             all.apart += std::fabs(static_cast<double>(quick - slow));
@@ -62,7 +64,7 @@ inline ShadeCompared compare_shade(const HeightMap& heights, const Slant& fall, 
             float least = slow, most = slow;
             for (const double across : {-kBeside, 0.0, kBeside}) {
                 for (const double down : {-kBeside, 0.0, kBeside}) {
-                    const float there = light_by_rays(heights, fall, x + across, y + down);
+                    const float there = light_by_rays(heights, fall, x + across, y + down, high);
                     least = std::min(least, there);
                     most = std::max(most, there);
                 }

@@ -3638,35 +3638,35 @@ msgctxt "menus.pause.rows.5"
 msgid "Quit to title"
 msgstr "タイトルに戻る"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part"
 msgid "Step back"
 msgstr "冒険から抜ける"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.ask"
 msgid "Step back?"
 msgstr "冒険から抜けますか？"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.detail"
-msgid "You leave the adventure, and what you carry goes to your friend."
-msgstr "冒険から抜けると、持ち物は仲間に渡ります。"
+msgid "You leave the adventure. The first player gets what you carry."
+msgstr "冒険から抜けると、持ち物は最初のプレイヤーに渡ります。"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone"
-msgid "Go on alone"
-msgstr "ひとりで進む"
+msgid "Send players home"
+msgstr "家に帰す"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.ask"
-msgid "Go on alone?"
-msgstr "ひとりで進みますか？"
+msgid "Send absent players home?"
+msgstr "不在の仲間を家に帰しますか？"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.detail"
-msgid "The light at your side goes out, and what it carried is yours."
-msgstr "そばにいる光が消え、光が持っていたものを受け取ります。"
+msgid "You keep what the absent players carried."
+msgstr "不在の仲間の持ち物を受け取ります。"
 
 #. Below the picture of the hero stands what the row does.
 msgctxt "menus.pause.help.resume"
@@ -3792,10 +3792,10 @@ msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
 msgstr "倒れるとセーブが消えます。"
 
-#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+#. A guest waits on the save page for the first player to answer. One line
 msgctxt "menus.saved.waits"
-msgid "Waiting for your friend"
-msgstr "仲間を待っています"
+msgid "Waiting for the first player"
+msgstr "最初のプレイヤーを待っています"
 
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.full"
@@ -6887,6 +6887,16 @@ msgctxt "together.invite"
 msgid "Invite a friend"
 msgstr "友だちをさそう"
 
+#. Pause, below the run, up to three short lines
+msgctxt "together.invite_detail"
+msgid "Play together on this screen or online."
+msgstr "この画面で、またはオンラインでいっしょに遊べます。"
+
+#. Pause, below the run, up to three short lines
+msgctxt "together.code_detail"
+msgid "Share your code to play together online."
+msgstr "コードを教えて、オンラインでいっしょに遊びましょう。"
+
 #. Together, one row
 msgctxt "together.join"
 msgid "Join a friend"
@@ -6897,7 +6907,7 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "同じ画面で遊ぶ"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press a button on a second controller."
 msgstr "プレイ中に別のコントローラーのボタンを押します。"
@@ -6937,15 +6947,15 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "接続中"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "友だちを待っています"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "空き"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
-msgstr "友だちを探しています"
+msgid "Looking for the adventure"
+msgstr "冒険を探しています"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -7014,12 +7024,12 @@ msgstr "このコードの冒険はありません。"
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "友だちとバージョンが違います。"
+msgid "You need the same version."
+msgstr "同じバージョンが必要です。"
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
+msgid "This adventure is full."
 msgstr "定員に達しています。"
 
 #. Together, one line when a connection fails

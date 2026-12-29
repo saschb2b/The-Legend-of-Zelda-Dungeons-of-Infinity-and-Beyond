@@ -23,6 +23,7 @@
 #include "view/follower.h"
 #include "view/fringe.h"
 #include "view/hen.h"
+#include "view/pool_game.h"
 #include "view/heroes.h"
 #include "view/horizon.h"
 #include "view/leaps.h"
@@ -271,6 +272,7 @@ private:
     void remember();
     void rock();
     void focus();
+    void go_close(const Stage::Close& close);
     void show_side();
     void look_from_behind();
     void look_ahead(const Instance& link, const TiltedCamera& before);
@@ -326,6 +328,7 @@ private:
     Tossing tossing_;
     Leaps leaps_;
     Hen hen_;
+    PoolGame pool_;
     Effects effects_;
     Scene scene_;
     Workshop workshop_;
@@ -345,6 +348,8 @@ private:
     bool from_behind_ = false;          // whether that is shown,
     int old_view_ = 0;                  // the room through the other lens, only while the eye changes
     int64_t changed_view_ = 0;
+    Size behind_size_;                  // the whole picture before the room returns to the stage
+    bool keep_sides_ = false;           // the former view fills the window for one more step
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high

@@ -214,7 +214,7 @@ void Life::step(const Now& now) {
     glimmers_.show(in_the_dark(now), shown_);
     glowworms_.step(now.camera, now.stands, now.steps, shown_);
     const Wings::Now sky{now.camera, now.lighting, now.steps, now.heroes};
-    wings_.step(habits.wings, sky);
+    wings_.step(air_.wings(habits.wings), sky);
     wings_.draw(sky, shown_, pieces_);
     if (habits.village) village_.draw(in_the_village(now), shown_, pieces_);
     season_.draw(in_the_season(now), shown_, pieces_);
@@ -253,6 +253,7 @@ void Life::enter(const RoomModel& room, const Habits& habits, const Now& now) {
     constexpr int kTries = 90, kMore = 120;
     if (place_ >= 0) particles_.fade(kAfterRoom);
     place_ = rooms_.place();
+    air_ = Air::of(room);
     leaks_.clear();
     streams_.clear();
     glimmers_.clear();
@@ -313,7 +314,7 @@ void Life::float_through(const Habits& habits, const Now& now) {
     one.strength = kind.strength * dark;
     one.colour = kind.colour;
     one.last = kind.last;
-    particles_.add(one);
+    air_.drift(particles_, one);
 }
 
 // It falls, and as soon as it lands a ring opens there.
@@ -451,7 +452,7 @@ void Life::flutter(Particle& leaf) {
     leaf.fades = 0.2f;
     leaf.shades = 0.3f;
     leaf.seed = static_cast<uint8_t>(dice_.between(6, 63));
-    particles_.add(leaf);
+    air_.drift(particles_, leaf);
 }
 
 // Out of a crown

@@ -31,7 +31,7 @@ options.item_messages.sample = 132
 options.restore.yes = 194
 options.restore.*.detail, options.restore.*.touch, options.restore.others_stay, options.hdr_keep.wait = 253 3
 options.hdr_keep.yes, options.hdr_keep.no = 194
-options.restore.*, options.hdr_keep = 232
+options.restore.*, options.hdr_keep, start.hdr = 232
 options.device.notice.* = 365 2, 127 7
 options.about.device = 320, 108
 options.about = 200 2
@@ -132,7 +132,7 @@ menus.updates.title = 340 serif
 # Friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
 together.title = 102
 together.invite, together.join, together.couch, together.leave, together.goodbye = 139
-together.couch_detail = 310
+together.couch_detail, together.couch_places, together.couch_flat = flows
 together.internet = 326
 together.knock = 250
 together.privacy = 332 3
@@ -143,6 +143,7 @@ together.code, together.let_in, together.all = 139
 together.leave_question, together.goodbye_question, together.let_question, together.all_question = 232
 together.leave_detail, together.goodbye_detail, together.others = 253 3, 159 4
 together.error.* = 310
+together.empty = 77
 together.things.* = 85
 together.* = 282
 

@@ -542,7 +542,7 @@ function NovaThird_Fits() { return NovaHD_Follows() && (global.NovaCamera == 1 |
 function NovaThird_IsChosen() { return global.NovaCamera == 1; }
 
 // Whether the view can show it now, and there is somebody to follow. Two who play together share a picture, which cannot be behind both
-function NovaThird_Can() { return NovaHD_On() && NovaHD_Follows() && instance_exists(oLink) && !global.ArcadeVP_Show && !NovaThird_IsForTwo(); }
+function NovaThird_Can() { return NovaHD_On() && NovaHD_Follows() && instance_exists(oLink) && !global.ArcadeVP_Show && !instance_exists(oNovaPool) && !NovaThird_IsForTwo(); }
 
 // Which way the thumb leads depends on where the eye is, and what each of two players has chosen for his own picture must not decide where Link goes in the game of the other one.
 // So this is true from the first step that two programs play together, also before the friend has come in

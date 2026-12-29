@@ -1,1 +1,0 @@
-- **The snow behind the jeweller’s shop shares the shade of the street.** The paving stones no longer cast a stepped shadow across their own snow.

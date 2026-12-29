@@ -21,15 +21,18 @@ watch($('.name .actions'), seen => document.documentElement.classList.toggle('pa
 
 // The film of the header has four scenes, and each button knows how many seconds its own one takes. It fades into the next one in the last 0.4 of them.
 $('.film').append(intro);
+const cinema = $('.cinema');
 if (!calm) {
   const film = $('.film'), video = intro, panel = $('.scenes');
   const scenes = $$('button:not(.pause)', panel), pause = $('.pause', panel);
   const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((time, button) => time + Number(button.value), 0));
   let seen = false, stopped = false;
+  const go = () => { if (seen && !stopped && !cinema.open) play(video); };  // it rests while the trailer plays over it
+  cinema.addEventListener('close', go);
   upright.onchange = () => {
     film.classList.remove('on');
     video.src = headerFilm();
-    if (seen && !stopped) play(video);
+    go();
   };
   const show = () => {
     const now = Math.max(0, starts.findLastIndex(start => start <= video.currentTime + 0.2)) % scenes.length;
@@ -52,10 +55,41 @@ if (!calm) {
   };
   watch(film, value => {
     seen = value;
-    if (stopped) return;
-    if (seen) play(video); else video.pause();
+    if (seen) go(); else video.pause();
   });
   panel.hidden = false;
+}
+
+// The trailer. Its picture plays it in its own place, the link in the header over the page. There is one frame for both, so it never plays twice.
+// Before a click YouTube is asked for nothing, and without this script both are links to it.
+{
+  const link = $('.actions .trailer'), poster = $('.poster');
+  const frame = Object.assign(document.createElement('iframe'), {
+    title: link.textContent, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true,
+    referrerPolicy: 'strict-origin-when-cross-origin',  // YouTube wants to know the page that shows it (error 153)
+    src: `https://www.youtube-nocookie.com/embed${new URL(link.href).pathname}?autoplay=1&rel=0&playsinline=1`,
+  });
+  const show = (event, place) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;  // it is wanted in another tab
+    event.preventDefault();
+    poster.inert = place.contains(poster);
+    if (!poster.inert) cinema.showModal();
+    place.append(frame);
+  };
+  link.setAttribute('aria-haspopup', 'dialog');
+  link.onclick = event => {
+    show(event, $('.screen', cinema));
+    if (cinema.open) intro.pause();
+  };
+  poster.onclick = event => {
+    show(event, poster.parentElement);
+    if (!poster.inert) return;
+    frame.focus({preventScroll: true});
+    frame.scrollIntoView({block: 'nearest'});
+  };
+  cinema.onclick = ({target}) => { if (target === cinema || target.matches('.close')) cinema.close(); };
+  cinema.addEventListener('wheel', event => { if (!event.ctrlKey) event.preventDefault(); }, {passive: false});
+  cinema.addEventListener('close', () => frame.remove());
 }
 
 const words = JSON.parse($('#words').textContent);

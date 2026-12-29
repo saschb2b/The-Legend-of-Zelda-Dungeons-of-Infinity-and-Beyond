@@ -10,6 +10,15 @@ namespace beyond {
 
 namespace {
 
+Value slow_driver(Call& call) {
+#ifdef __APPLE__
+    return call.engine().options.driver.slow();
+#else
+    (void)call;
+    return false;
+#endif
+}
+
 const Window& window(Call& call) { return call.engine().window; }
 
 Value window_get_width(Call& call) { return window(call).width(); }
@@ -21,6 +30,7 @@ Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 
 
 // Whether the player can have a window at all.
 Value choice(Call&) { return has_windows(); }
+Value calm(Call&) { return calm_picture(); }
 
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
@@ -47,6 +57,19 @@ Value hdr(Call& call) { return static_cast<int>(window(call).hdr.state); }
 
 // Whether a player who has not chosen gets it.
 Value hdr_at_first(Call&) { return HdrChoice::kAtFirst; }
+
+// Whether whoever switches it on has to be asked if it can stay, because few devices have shown it yet.
+Value hdr_asks(Call&) { return HdrChoice::kOnPhone || Window::has_new_hdr(); }
+
+// The player has said that it can, or Link walks in this step. Nobody does either without seeing the picture (app/hdr_trial.h).
+Value hdr_stays(Call& call) {
+    call.engine().window.hdr.stays = true;
+    return {};
+}
+Value hdr_walks(Call& call) {
+    call.engine().window.hdr.walked++;
+    return {};
+}
 
 // Whether it is a phone, which alone decides how bright white is. NovaWindow_Hdr says so only once the picture is there.
 Value hdr_on_phone(Call&) { return HdrChoice::kOnPhone; }
@@ -130,13 +153,18 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_SlowDriver", 0, 0, slow_driver},
+    {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
+    {"NovaWindow_HdrAsks", 0, 0, hdr_asks},
     {"NovaWindow_HdrAtFirst", 0, 0, hdr_at_first},
     {"NovaWindow_HdrLight", 0, 0, hdr_light},
     {"NovaWindow_HdrOnPhone", 0, 0, hdr_on_phone},
+    {"NovaWindow_HdrStays", 0, 0, hdr_stays},
+    {"NovaWindow_HdrWalks", 0, 0, hdr_walks},
     {"NovaWindow_HdrWhite", 0, 0, hdr_white},
     {"NovaWindow_HdrWhole", 0, 0, hdr_whole},
     {"NovaWindow_SetHdr", 3, 3, set_hdr},

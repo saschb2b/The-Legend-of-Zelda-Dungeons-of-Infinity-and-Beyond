@@ -15,11 +15,12 @@
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kPot, kTorch, kSpikes, kBlock,
-            kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed,
-            kWardrobe, kCabinet, kDrawers, kLongDrawers, kShortDrawers, kTill,
-            kBookcase, kGlassCase, kJarShelf, kJugShelf,
-            kRedBarrel, kOldBarrel, kLightBarrel, kTrunkTable, kLaidTrunkTable, kSquareStool, kNames };
+enum Name {
+#define MODEL(name, ...) name,
+#include "view/model_list.h"
+#undef MODEL
+    kNames
+};
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
@@ -63,6 +64,11 @@ struct Drawing {
     std::vector<std::string> parts;
 };
 const Drawing* drawing_of(Name name);
+struct TileDrawing {
+    int column, row, width, height;
+};
+TileDrawing tile_drawing(Name name);
+bool furniture(Name name);
 std::string path(Name name);
 void start(Read read);
 void stop();

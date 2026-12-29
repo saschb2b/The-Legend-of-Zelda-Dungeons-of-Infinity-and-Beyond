@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Dungeons of Infinity and Beyond is a dungeon game with a new dungeon in every run, for handhelds first, then PCs, phones and the browser. It runs on an engine of our own in C++17 (`engine/`) with the source of the game (`game/`). Its face and its main work is the **HD-2D view**: every room as a small lit model with the game's pixel figures in it. Players see it unless they choose the flat view.
+Dungeons of Infinity and Beyond is a dungeon game with a new dungeon in every run, for handhelds first, then PCs, phones and the browser. It runs on an engine of our own in C++17 (`engine/`) with the source of the game (`game/`). Its face and its main work is the **HD-2D view**: every room as a small lit model with the game's pixel figures in it.
 
 Where it goes is written in [docs/DIRECTION.md](docs/DIRECTION.md): what the owner loves, what they refused and when something is finished. Decide by it, and by its examples when it is silent. What comes first: all areas are one world, each is a place of its own, and nothing in it looks as if it does not belong.
 
@@ -9,13 +9,14 @@ A release follows [docs/TESTING.md](docs/TESTING.md#release-procedure), and the 
 ## How to work
 
 1. Work from this repository's root. Check `git status` before editing and preserve unrelated changes.
-2. `python3 tools/guide.py start` leads from a wish to the few sections, files and tools that it needs. Read these and the code, not everything. If a document disagrees with the code, find out why before you repeat either.
-3. `python3 tools/beyond.py` is the one door to all tools. In a fresh clone `python3 tools/beyond.py shot village --at 6:2` fetches, builds and takes a picture. This PC is shared: heavy work goes through it only. Clean up without being asked, but only what a command makes again and nobody else uses: builds, scenes, caches, checkouts that are merged and clean. `clean` lists it. Recordings, saves, notes and whatever you cannot explain stay, also in `.build/`. Name those to the owner instead.
+2. `python3 tools/guide.py start` leads from a wish to the few sections, files and tools that it needs. If a document disagrees with the code, find out why before you repeat either.
+3. `python3 tools/beyond.py` is the one door to all tools. In a fresh clone `python3 tools/beyond.py shot village --at 6:2` fetches, builds and takes a picture. This PC is shared: heavy work goes through it only. Clean up without being asked, but only what a command makes again and nobody else uses: builds, scenes, caches, checkouts that are merged and clean. `clean` lists it. Recordings, saves, notes and whatever you cannot explain stay, also in `.build/`. Name those to the owner.
 4. Whoever changes what one sees takes stock first, judges pictures at full size and films as a strict art director, and goes on after the first version that works. The skill `look` leads through it, for a solid thing `bodies`.
-5. `python3 tools/beyond.py check` runs what the change needs. A number or a picture proves something, a feeling does not. Say what could not be tried.
+5. `python3 tools/beyond.py check` runs what the change needs. Numbers and pictures are proof, a feeling is not. Say what could not be tried.
 6. Work through to the merge without asking. Every change is a [pull request](#pull-requests-and-merging) from its first commit on.
+7. When a version is wanted, the skill `finish` brings it out the same day.
 
-Correct a document in the change that makes it wrong. What the owner loves, refuses or settles is written down in the change that follows from it: the look in DIRECTION.md, controls and pages in the key `decisions`. Write plain English in short sentences, and write everything in one place only.
+**What others need stands in this repository,** not in an agent's memory or in notes on one PC. A rule, a decision or a tool that has proved itself goes into its document in the same change. Correct a document in the change that makes it wrong. What the owner loves, refuses or settles is written down in the change that follows from it: the look in DIRECTION.md, controls and pages in the key `decisions`. Write plain English in short sentences, and write everything in one place only.
 
 ## What always holds
 
@@ -29,7 +30,7 @@ Correct a document in the change that makes it wrong. What the owner loves, refu
 
 ## Pull requests and merging
 
-This section is standing permission to commit, push, open a pull request and arm it. Do all four unasked:
+This section is standing permission to commit, push, open a pull request and arm it. Do it unasked:
 
 ```sh
 gh pr merge NUMBER --auto --merge --match-head-commit SHA
@@ -37,18 +38,17 @@ gh pr merge NUMBER --auto --merge --match-head-commit SHA
 
 GitHub then merges it as soon as `CI gate` passes, and deletes the branch. No commit reaches `main` without that check.
 
-- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits until publication is authorized. That of the [pre-releases of 3.0](docs/TESTING.md#pre-releases) is.
-- **One topic, one branch, one pull request, from the first commit on.** Branch `AREA/topic` from `origin/main`, push, and open it as a draft at once. The list of requests says what is worked on, what waits and [what is stuck](docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge).
+- Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits for the owner's word.
+- **One topic, one branch, one pull request, from the first commit on.** Branch `AREA/topic` from `origin/main`, push, and open it as a draft at once. `python3 tools/beyond.py requests` says what waits and [what is stuck](docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge).
 - **Nothing lives only on a PC.** Push after every step. No common branch beside `main`, neither for several agents (skill `parts`) nor for a release. Close what nobody wants, with a reason.
 - **Whoever opens it brings it in.** A draft only while work remains, then ready and armed in the same step. A red check is yours until it has merged.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Every description has the one shape of [docs/PULL-REQUESTS.md](docs/PULL-REQUESTS.md), with pictures from the branch `pr-media`. The skill `pr-description` writes and checks it.
 - What a player notices gets an entry of its own in [changelog.d/](changelog.d/README.md), never in `CHANGELOG.md`.
-- A later push keeps it armed and waits for new checks.
 - Bring in `main` for a conflict and before the last proof: `python3 tools/beyond.py fresh merge`. Never rebase or force-push.
-- Merging puts nothing on the website. A release does, by hand.
+- Only a release puts something on the website, by hand.
 - After the merge delete the local branch. If it breaks `main`, fix it forward at once.
 
 **In a fork** [CONTRIBUTING.md](CONTRIBUTING.md) comes first: it says what needs a word before. Open the pull request and stop there, only we arm it. Requests of others: skill `review-pr`.
 
-When handing off, link the pull request and say what changed, what ran and what is unverified.
+Hand off with the link, what changed, what ran and what is unverified.

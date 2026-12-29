@@ -30,6 +30,7 @@ function NovaUI_Check() {
     NovaUI_CheckTags();
     NovaUI_CheckThings();
     NovaUI_CheckNotes();
+    NovaUI_CheckMarker();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
@@ -201,7 +202,9 @@ function NovaUI_CheckBreaks() {
         for (var j = 0; j < array_length(lines); j++) {
             if (lines[j] != "") array_push(words, lines[j]);
             if (j mod 3 == 2 && j + 1 < array_length(lines) && lines[j] != "") {
-                NovaUI_CheckThat("page in " + texts[i], NovaWords_EndsSentence(lines[j]), true);
+                // A sentence that fills the whole page has to go on over the next one.
+                var ends_above = NovaWords_EndsSentence(lines[j - 2]) || NovaWords_EndsSentence(lines[j - 1]);
+                NovaUI_CheckThat("page in " + texts[i], !ends_above || NovaWords_EndsSentence(lines[j]), true);
             }
         }
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", words), texts[i]);
@@ -558,6 +561,11 @@ function NovaUI_CheckStatusButton() {
 
 // Wherever Link stands before a price tag, it does not lie on his figure, and it moves no further than it has to
 function NovaUI_CheckTags() {
+    NovaUI_CheckThat("the price stays below its ware when he stands under it", NovaPrices_Aside(3, -6, 14)[1] >= 0, true);
+    var tags = [{across: -26, left: -40, place: [0, 0], width: 28}, {across: -1, left: -30, place: [0, 0], width: 20}, {across: 28, left: 18, place: [0, 0], width: 20}];
+    NovaPrices_Space(tags);
+    NovaUI_CheckThat("the next tag makes room", tags[1].left, -58);
+    NovaUI_CheckThat("the far tag stays where it is", tags[2].left, 18);
     for (var width = 14; width <= 34; width += 10) {
         for (var across = -30; across <= 30; across += 3) {
             for (var down = -30; down <= 30; down += 3) {
@@ -620,6 +628,9 @@ function NovaUI_CheckPlace(thing, word, layout, scale) {
     var left = max(sign[0], box[0]), right = min(sign[0] + sign[2], box[0] + box[2]), top = max(sign[1], box[1]), bottom = min(sign[1] + sign[3], box[1] + box[3]);
     var between = [min(left, right), min(top, bottom), abs(right - left), abs(bottom - top)];
     NovaUI_CheckThat(name + " has him between", NovaUI_Apart([between[0] + between[2] / 2, between[1] + between[3] / 2, 0, 0], hero) < -4, false);
+    if (string_pos("|", word) > 0) with (oShopKeeper) {
+        NovaUI_CheckThat(name + " lies on the merchant", NovaUI_Apart(sign, NovaThing_Body(across, down)) < -0.5, false);
+    }
     NovaUI_CheckThat(name + " lies on him", NovaUI_Apart(sign, hero) < -1, false);
     NovaUI_CheckThat(name + " lies on hearts or counters", NovaUI_Room(sign, NovaStatus_InRoom([status[0], status[1], status[2]], layout, scale)) < 0 && spot.place > 0, false);
 }
@@ -651,6 +662,24 @@ function NovaUI_CheckNotes() {
         }
         NovaUI_CheckThat("words of notes " + string(way), string_replace_all(told, " ", ""), string_replace_all(words, " ", ""));
     }
+}
+
+// Rows of Options > Display come and go with the display. The marker stays on its own, or in the list if that is the one that goes
+function NovaUI_CheckMarker() {
+    var state = NovaOptions_State("pause"), there = global.NovaSmooth.there;
+    global.NovaSmooth.there = 0;
+    state.tab = array_get_index(state.tabs, "display");
+    state.focus = array_get_index(NovaOptions_Rows(state), "frame_rate");
+    for (var i = 1; i >= 0; i--) {
+        global.NovaSmooth.there = i;
+        var rows = NovaOptions_Rows(state);
+        NovaUI_CheckThat("the marker after a row above it has " + (i == 1 ? "come" : "gone"), rows[state.focus], "frame_rate");
+    }
+    global.NovaSmooth.there = 1;
+    state.focus = array_get_index(NovaOptions_Rows(state), "smooth_motion");
+    global.NovaSmooth.there = 0;
+    NovaUI_CheckThat("the marker after its own row has gone", state.focus < array_length(NovaOptions_Rows(state)), true);
+    global.NovaSmooth.there = there;
 }
 
 // What a script draws behind the buttons of a phone, and after it, stays where its page is

@@ -92,7 +92,8 @@ public:
     void all() const {
         const size_t count = storey_.corners.size();
         check(storey_.quads > storey_.mass && storey_.rear > storey_.mass && storey_.moving >= storey_.quads && storey_.over >= storey_.moving && count == static_cast<size_t>(storey_.over) * 4, what_ + ": its parts follow each other");
-        check(storey_.lights.size() <= 3 && std::all_of(storey_.lights.begin(), storey_.lights.end(), [&](const Lamp& light) { return static_cast<double>(light.z) > storey_.crown && light.reach > 1 && !light.flame; }),
+        const size_t most = storey_.of_light.empty() ? 3 : Lamps::kMost * storey_.runs.size();  // or as many for each wall (Hall::lights_each)
+        check(storey_.lights.size() <= most && std::all_of(storey_.lights.begin(), storey_.lights.end(), [&](const Lamp& light) { return static_cast<double>(light.z) > storey_.crown && light.reach > 1 && !light.flame; }),
               what_ + ": it has a few lights of its own at most, above the walls and without a flame");
         check_faces();
         check_what_stays();

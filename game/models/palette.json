@@ -69,6 +69,7 @@
   "rosy-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["CEB5AD"], "swatch": 40},
   "spice-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["986840"], "swatch": 49},
   "amber": {"matter": "bone", "gloss": 0.12, "colours": ["D89800"], "swatch": 51},
+  "stone-drawing": {"matter": "stone", "gloss": 0, "colours": ["929292"], "drawing": "tile"},
   "dark-red": {"matter": "wood", "gloss": 0.14, "colours": ["683838"], "swatch": 15},
   "dark-iron": {"matter": "iron", "gloss": 0.62, "colours": ["405050"], "swatch": 23},
   "red": {"matter": "wood", "gloss": 0.14, "colours": ["905050"], "swatch": 14},

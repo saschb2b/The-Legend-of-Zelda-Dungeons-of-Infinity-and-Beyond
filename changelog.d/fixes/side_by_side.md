@@ -1,1 +1,0 @@
-- **Two who walk into the same door side by side both get through.** They pushed each other away from it, and could stand before it for as long as both went on.

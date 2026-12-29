@@ -16,6 +16,7 @@ he lifts his friend whom something throws back right now: steps on his hands, an
 thrown into a pit he falls = yes
 he loses his last heart: steps until he is a small light = 0
 the small light stays near his friend = 14 0
+a door that has shut behind him lets the small light go on: steps in which he does anything = 0
 somebody with 16 hearts helps him up: steps, hearts of both then = 81, 15 1
 somebody with 1 hearts helps him up: steps, hearts of both then = 81, 0.5 0.5
 somebody with 0.5 hearts helps him up: steps, hearts of both then = 81, 0.25 0.25

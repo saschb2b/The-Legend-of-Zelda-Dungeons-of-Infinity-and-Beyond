@@ -23,6 +23,14 @@ const buttons = await evaluate(`Array.from(document.querySelectorAll('[name=plat
 })`);
 await evaluate(`document.querySelector('#downloads').scrollIntoView({behavior: 'instant'})`);
 await shot('downloads');
+const hosts = `[...new Set(performance.getEntriesByType('resource').map(({name}) => new URL(name).hostname))]`;
+await evaluate(`document.querySelector('.poster').scrollIntoView({behavior: 'instant', block: 'center'})`);
+await wait(2);
+const before = await evaluate(hosts);
+const trailer = await evaluate(`(link => { link.click(); return link.href; })(document.querySelector('.poster'))`);
+await wait(5);
+const after = await evaluate(hosts);
+await shot('trailer');
 const links = await evaluate(`Array.from(document.querySelectorAll('a[href], img[src], source[src], video[src], script[src], link[href]'), one => one.href || one.src)`);
 
 let mistakes = 0;
@@ -32,6 +40,11 @@ function check(what, right) {
 }
 for (const [system, href] of buttons) check(`${system}: ${href}`, FILES[system] && href.endsWith(FILES[system]));
 for (const system of Object.keys(FILES)) check(`${system} can be chosen`, buttons.some(([name]) => name === system));
+const known = [new URL(address).hostname, 'api.github.com', 'umami.saschb2b.com'], player = 'www.youtube-nocookie.com';
+check(`before the trailer is wanted: ${before.join(' ')}`, before.every(host => known.includes(host)));
+check(`and after that: ${after.join(' ')}`, after.includes(player) && after.every(host => host === player || known.includes(host)));
+const film = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(trailer)}`).catch(error => ({status: error.message}));
+check(`${film.status} the trailer can be shown on a page`, film.status === 200);
 const named = href => href.includes('://source?url=') ? decodeURIComponent(href.split('url=')[1]) : href;  // SideStore and AltStore open what stands there
 const pages = new Set([...links, ...buttons.flatMap(([, ...hrefs]) => hrefs)].map(named).filter(href => href.startsWith('http')).map(href => href.split('#')[0]));
 for (const page of pages) {

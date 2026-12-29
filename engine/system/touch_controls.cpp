@@ -431,7 +431,7 @@ uint32_t TouchControls::all() {
 TouchControls::Held TouchControls::take() {
     const Held held{held_, begun_, beside_};
     begun_ = 0;
-    beside_ = came_ = false;
+    beside_ = came_ = is_said_ = false;
     for (Finger& finger : fingers_) {
         finger.is_new = false;
         settle(finger);

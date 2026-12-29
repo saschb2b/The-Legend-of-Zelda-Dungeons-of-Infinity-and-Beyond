@@ -39,8 +39,8 @@ inline bool operator!=(const HdrDisplay& one, const HdrDisplay& other) { return 
 struct HdrChoice {
     // There is no such display, there is one, the picture is made for it, and the same on a phone, where only the phone decides how bright white is.
     enum State { kNowhere, kPossible, kShown, kShownOnPhone };
-    // Whether a player who has not chosen gets it. On phones and on Windows nobody has seen it yet.
-#if defined(__ANDROID__) || defined(_WIN32)
+    // Whether a player who has not chosen gets it. On phones nobody has seen it yet.
+#if defined(__ANDROID__)
     static constexpr bool kAtFirst = false;
 #else
     static constexpr bool kAtFirst = true;
@@ -62,6 +62,10 @@ struct HdrChoice {
     bool may_come = false;       // Everything that is made in this OpenGL context expects a picture for it. Said before anything is drawn
     bool needs_context = false;  // It can come, but only in a new one (Window::lose_context), where everything is made again
     bool never = false;          // and there will be none in which it can, until the program starts anew
+    // What says that somebody sees the picture (app/hdr_trial.h): so many steps Link has walked since the program looked last, or the player wants to keep it.
+    int walked = 0;
+    bool stays = false;
+    bool is_away = false;        // For tests: as if the window stood on a display without it just now
 };
 
 // Asks for all of it. It takes a tenth of a millisecond, some more when something has changed, so once a second is often enough.

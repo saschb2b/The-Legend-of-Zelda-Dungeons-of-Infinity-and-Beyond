@@ -189,9 +189,11 @@ struct TriedWay final : HdrWay {
 };
 
 // That of a phone has 10 bits for each colour.
-struct Phone : Rig {
+struct PhoneState {
     HdrDisplay display;
     TriedWay::Seen seen;
+};
+struct Phone : PhoneState, Rig {
     uint32_t framebuffer = 0;
     static constexpr uint32_t kTenBits = 0x8059, kFourTogether = 0x8368;  // GL_RGB10_A2, GL_UNSIGNED_INT_2_10_10_10_REV
 
@@ -298,13 +300,13 @@ void check_phone(float headroom) {
 // What Windows gets of a picture: the light itself, 1 for 80 candelas. Up to white it is the same that every other program has there.
 void check_windows(float brightest) {
     const std::string name = "Windows with " + std::to_string(brightest) + " candelas: ";
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     display.white = 240;
     display.brightest = brightest;
     TriedWay::Seen seen;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.gl.GenTextures(1, &seen.texture);
     rig.gl.BindTexture(gl::kTexture2D, seen.texture);
     rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgbaHalfFloats), kWidth, kHeight, 0, gl::kRgba, gl::kHalfFloat, nullptr);
@@ -361,11 +363,11 @@ void check_windows(float brightest) {
 
 // What happens there while one plays.
 void check_moving() {
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     TriedWay::Seen seen;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.gl.GenTextures(1, &seen.texture);
     rig.gl.BindTexture(gl::kTexture2D, seen.texture);
     rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgbaHalfFloats), kWidth, kHeight, 0, gl::kRgba, gl::kHalfFloat, nullptr);
@@ -413,12 +415,12 @@ void check_moving() {
 }
 
 void check_missing() {
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     TriedWay::Seen seen;
     seen.is_missing = true;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.screen.take_way(std::make_unique<TriedWay>(seen), [&] { return display; });
     rig.window.hdr.wanted = true;
     for (int i = 0; i < 3; i++) {
@@ -538,6 +540,44 @@ void check_way() {
     check(!seen.is_open, "nothing is left of it");
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)  // many computers have only one kind of OpenGL there
+// As on Windows: HDR needs an ordinary OpenGL, and the game only takes one when the player wants it.
+void check_change() {
+    SDL_setenv("BEYOND_OPENGL", "hdr", 1);
+    HdrChoice before;
+    before.wanted = false;
+    Rig rig("0", kWidth, kHeight, before);
+    if (!rig.ready) return;
+    HdrChoice& choice = rig.window.hdr;
+    HdrDisplay display;
+    display.on = display.measured = true;
+    display.white = 230;
+    rig.screen.pretend(display);
+    const auto expect = [&](bool bright, bool needs, HdrChoice::State state, const std::string& what) {
+        rig.screen.begin();
+        rig.draw();
+        check_same(rig.screen.is_bright(), bright, what);
+        check_same(choice.needs_context, needs, what + ", whether it takes another OpenGL");
+        check_same<int>(choice.state, state, what + ", what the window says");
+        const bool is_embedded = rig.screen.driver().rfind("OpenGL ES", 0) == 0;
+        check_same(is_embedded, !choice.may_come, what + ", which one it is: " + rig.screen.driver());
+        rig.screen.show();
+    };
+    check(rig.window.can_lose_context(), "copies are kept for it");
+    expect(false, false, HdrChoice::kPossible, "the player does not want it");
+    choice.wanted = true;
+    expect(false, true, HdrChoice::kPossible, "the player wants it");
+    std::string error;
+    rig.window.lose_context();
+    check(rig.screen.renew(error) && !rig.gl.load(Window::find_function), "the other OpenGL: " + error);
+    expect(true, false, HdrChoice::kShown, "in the other OpenGL");
+    choice.wanted = false;
+    expect(false, false, HdrChoice::kPossible, "the player does not want it any more");
+    choice.wanted = true;
+    expect(true, false, HdrChoice::kShown, "and now again");
+}
+#endif
+
 }  // namespace
 
 int main() {
@@ -547,6 +587,10 @@ int main() {
     for (const float headroom : {1.0f, 1.3f, 2.0f, 4.0f, 8.0f}) check_phone(headroom);
     check_headroom();
     check_way();
+#if !defined(_WIN32) && !defined(__APPLE__)
+    check_change();
+    SDL_setenv("BEYOND_OPENGL", "", 1);
+#endif
     for (const float brightest : {5000.0f, 1000.0f, 500.0f, 200.0f}) check_windows(brightest);
     check_moving();
     check_missing();

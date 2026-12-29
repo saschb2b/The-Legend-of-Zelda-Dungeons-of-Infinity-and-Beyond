@@ -2,14 +2,15 @@
 
 For a quick look, open **Blender 4.2 or newer**, choose **File → Import → glTF 2.0** and pick a file in [game/models/](../game/models/).
 
-| Folder | Files |
+| Folder | What you can edit |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `block.glb`, `fairy.glb`, `watcher.glb` |
-| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb`, `crate.glb`, `blue-bed.glb`, `open-bed.glb`, `low-bed.glb`, `wardrobe.glb`, `cabinet.glb`, `drawers.glb`, `long-drawers.glb`, `short-drawers.glb`, `till.glb`, `bookcase.glb`, `glass-case.glb`, `jar-shelf.glb`, `jug-shelf.glb`, `red-barrel.glb`, `old-barrel.glb`, `light-barrel.glb`, `trunk-table.glb`, `laid-trunk-table.glb` and `square-stool.glb` (take the waved table's place in the preview) |
-| [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
-| [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
-| [ruins/](../game/models/ruins/) | `owl.glb` |
-| [temple/](../game/models/temple/) | `idol.glb` |
+| [catacombs/](../game/models/catacombs/) | The gravestone with separate pillars, a lintel and a seal |
+| [everywhere/](../game/models/everywhere/) | Chests, presents, torches, pots, blocks and carved figures |
+| [fortress/](../game/models/fortress/) | Carved figures and faces |
+| [lanmola/](../game/models/lanmola/) | The tortoise, including the other shell finishes |
+| [ruins/](../game/models/ruins/) | The owl |
+| [temple/](../game/models/temple/) | The idol |
+| [village/](../game/models/village/) | Furniture and shop signs. Most furniture takes the waved table’s place in the preview. |
 
 For the eleven carved figures, open the GLB directly or use the Blender script below
 with a copy of the GLB and the palette beside it. Keep `body` and `body.light`, the

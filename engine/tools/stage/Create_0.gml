@@ -65,6 +65,7 @@ function Run(words) {
     switch (words[1]) {
         case "state": return State();
         case "seats": return Seats();
+        case "join": return JoinSpot();
         case "auto": return NovaBot_Add(words);
         case "rules": return NovaRules_Do(words);
         case "net": return NovaNet_Do(words);
@@ -73,6 +74,7 @@ function Run(words) {
         case "let": return Let(words);
         case "as": return NovaBot_As(real(words[2]), words, method(self, Run));
         case "most": return "so many can play: " + string(beyond_party_most(real(words[2])));
+        case "fits": return "so many can play on this screen: " + string(beyond_party_fits(real(words[2])));
         case "set": return Set(words[2], words[3], words[4]);
         case "get": return Get(words[2], words[3]);
         case "chance": return "chance " + string(irandom(999999));
@@ -1041,7 +1043,9 @@ function OptionsState(options) {
 function LayoutState() {
     var edit = NovaTouchEdit_State(), names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], picks = "";
     for (var i = 0; i < array_length(edit.picked); i++) picks += " " + names[edit.picked[i]];
-    var is = NovaTouch_Layout(window_get_height() >= window_get_width());
+    // The game's part above the buttons of an upright phone is wider than high in the flat view
+    var high = window_get_height() >= window_get_width(), is = NovaTouch_Layout(high);
+    if (is == "" && NovaTouch_IsMoved()) is = NovaTouch_Layout(!high);
     return "layout " + (global.NovaTouchPage.tries ? "tries" : (picks == "" ? "picks none" : "picks" + picks + " at " + string(edit.size))) + (edit.can_undo ? " can undo" : "") + ", is " + (is == "" ? "usual" : is);
 }
 
@@ -1052,6 +1056,19 @@ global.NovaWorkshopFloor = 0;
 global.NovaWorkshopScale = 1;
 global.NovaWorkshopLine = "";
 global.NovaWorkshopWarning = false;
+
+// The invitation and the shop share the picture. Check the last drawing, including the edges of the price tags.
+function JoinSpot() {
+    var light = global.NovaInvitation;
+    if (!light.quiet || light.box == undefined) return "join missing";
+    var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = NovaStatus_Scale(layout);
+    var across = layout.world_x / scale, down = layout.world_y / scale;
+    if (NovaUI_Room(light.box, NovaPrices_Boxes(across, down)) < -0.5) return "join covers a price";
+    if (NovaHD_On() && NovaUI_Room(light.box, oRender.Prices.tags) < -0.5) return "join covers a tag";
+    if (NovaHD_On() && oRender.PromptBox != undefined && NovaUI_Apart(light.box, oRender.PromptBox) < -0.5) return "join covers the action";
+    if (!NovaThing_IsFree(light.box, [NovaThing_Hero(across, down)], layout.world_width / scale, layout.world_height / scale)) return "join over the hero or the edge";
+    return "join clear";
+}
 
 // What each player holds. The first one's slot alone would also report a connected controller while he uses the keys.
 function Seats() {

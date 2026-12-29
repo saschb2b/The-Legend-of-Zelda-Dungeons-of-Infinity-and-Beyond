@@ -1,1 +1,0 @@
-- **The view changes gently when the camera flies behind the player or back up.** The light and reflections used to change in a single step.

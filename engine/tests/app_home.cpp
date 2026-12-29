@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "system/platform.h"
 #include "system/real_files.h"
+#include "system/window.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -125,10 +126,22 @@ void check_choices(const std::string& text, bool window, bool hdr, float white, 
           "chosen with " + text + " are: " + (options.window ? "a window" : "the whole display") + (options.hdr.wanted ? ", HDR, " : ", no HDR, ") + std::to_string(options.hdr.white));
 }
 
+#ifdef __APPLE__
+void check_driver(const std::string& display, bool tries, bool slow, bool flat) {
+    write("savedata/options.ini", "[Display]\r\n" + display);
+    Options options;
+    options.data = kFolder;
+    options.saves = kFolder + "/savedata";
+    Home home;
+    home.open(options);
+    check(options.driver.needs_picture() == tries && options.driver.slow() == slow && options.driver.flat() == flat, "the first drawing with " + display);
+}
+#endif
+
 // Whoever has HDR and gets a program that ends in its first pictures starts the next one without, and all others until HDR is chosen again.
 void check_hdr(const std::string& said, bool stays) {
-    const std::string wanted = "[Display]\r\nHDR=\"1.000000\"\r\nFullScreen=\"0\"\r\n";
-    const std::string off = "[Display]\r\nHDR=\"0.000000\"\r\nFullScreen=\"0\"\r\n";
+    const std::string wanted = "[Display]\r\nHDR=\"1.000000\"\r\nHDRLight=\"0.000000\"\r\nFullScreen=\"0\"\r\n";
+    const std::string off = "[Display]\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\nFullScreen=\"0\"\r\n";
     write("savedata/options.ini", wanted);
     write("log.txt", "The start before.\n" + said);
     Options options;
@@ -138,6 +151,51 @@ void check_hdr(const std::string& said, bool stays) {
     home.open(options);
     check(options.hdr.wanted == stays && options.window, "HDR " + std::string(stays ? "stays" : "is off") + " after: " + said);
     check_same(read("savedata/options.ini"), stays ? wanted : off, "and is kept so after: " + said);
+}
+
+// Where few chips have shown it yet it is on trial when it comes by itself (app/hdr_trial.h). A start finds `notes` of the one before and `file` as options.ini, and
+// leaves the other two behind.
+void check_trial(const std::string& notes, const std::string& file, bool wanted, const std::string& kept, const std::string& notes_after, bool by_test = false) {
+    write("savedata/options.ini", file);
+    write("hdr.txt", notes);
+    Options options;
+    options.data = kFolder;
+    options.saves = kFolder + "/savedata";
+    options.hidden = by_test;
+    const std::string what = "HDR with " + file + (notes.empty() ? "" : " after " + notes);
+    {
+        Home home;
+        home.open(options);
+    }
+    check(options.hdr.wanted == wanted && options.tries_hdr == !by_test, what + (options.hdr.wanted ? " is on" : " is off"));
+    check_same(read("savedata/options.ini"), kept, what + ": the choices after that");
+    check_same(read("hdr.txt"), notes_after, what + ": the notes after that");
+    const bool says_so = read("log.txt").find("nobody played on with it") != std::string::npos;
+    check(says_so == (!by_test && notes.find("on trial") == 0), what + ": whether the log says why");
+}
+
+// As on Windows, which had no row for it up to beta.7.
+void check_trials() {
+    const std::string before = environment("BEYOND_OPENGL");
+    set_environment("BEYOND_OPENGL", "hdr");
+    const std::string off = "[Display]\r\nHDR=\"0.000000\"\r\nHDRWhite=\"0.000000\"\r\n", chosen = off + "HDRLight=\"0.000000\"\r\n";  // the second since beta.8
+    const std::string light = "HDRLight=\"0.000000\"\r\n", on = "[Display]\r\nHDR=\"1.000000\"\r\nHDRWhite=\"250.000000\"\r\n" + light;
+    const std::string on_after = "[Display]\r\nHDR=\"0.000000\"\r\nHDRWhite=\"250.000000\"\r\n" + light;
+    write("log.txt", "The start before.\n" + std::string(kProgramEnds) + "\n");
+    check_trial("", "", true, "", "");
+    check_trial("", off, true, "[Display]\r\nHDRWhite=\"0.000000\"\r\n", "");  // "Defaults" of beta.7
+    check_trial("", chosen, false, chosen, "");
+    check_trial("", on, true, on, "");
+    check_trial("good on a chip\n", "", true, "", "good on a chip\n");
+    // It does not matter how that start ended, nor whether somebody had chosen it before.
+    check_trial("on trial\n", "", false, "[Display]\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n", "nothing");
+    check_trial("on trial\ngood on a chip\n", on, false, on_after, "good on a chip\n");
+    check_trial("on trial\n", off, false, "[Display]\r\nHDRWhite=\"0.000000\"\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n", "nothing");
+    // A test looks, and changes nothing.
+    check_trial("on trial\n", off, false, off, "on trial\n", true);
+    check_trial("on trial\n", "", true, "", "on trial\n", true);
+    remove_file(kFolder + "/hdr.txt");
+    set_environment("BEYOND_OPENGL", before);
 }
 
 }  // namespace
@@ -159,9 +217,19 @@ int main() {
     check_left_lock();
     check_privacy();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
+#ifdef __APPLE__
+    check_driver("", true, false, false);
+    check_driver("HD2D=\"1\"\r\n", true, false, false);
+    check_driver("HD2D=\"0\"\r\nHD2DSlow=\"1.000000\"\r\n", false, true, true);
+    check_driver("HD2D=\"1.000000\"\r\nHD2DSlow=\"2.000000\"\r\n", false, true, false);
+    check_driver("HD2DMeasured=\"1 2 0 0 0 2\"\r\n", false, false, false);
+#endif
     check_choices("", false, HdrChoice::kAtFirst, 0);
     check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, HdrChoice::kAtFirst, 0);
     check_choices("[Display]\r\nFullScreen=\"1.000000\"\r\nHDR=\"0.000000\"\r\nHDRWhite=\"150.000000\"\r\nHDRLight=\"600.000000\"\r\n", false, false, 150, 600);
+    // Before beta.8 an Off had no HDRLight. On Windows there was no such row, so nobody has chosen it there.
+    check_choices("[Display]\r\nHDR=\"0.000000\"\r\n", false, Window::has_new_hdr(), 0);
+    check_trials();
     check_choices("[Audio]\r\nHDR=\"0\"\r\n", false, HdrChoice::kAtFirst, 0);
     const std::string begins = std::string(kHdrBegins) + "\n", holds = std::string(kHdrHolds) + "\n";
     const std::string crashes = std::string(kCrashes) + " with signal 11\n";
@@ -179,7 +247,8 @@ int main() {
     first.data = kFolder;
     first.saves = kFolder + "/savedata";
     check(Home().open(first) && !first.hdr.wanted, "HDR is off after a first start that ended with it");
-    check_same(read("savedata/options.ini"), "[Display]\r\nHDR=\"0.000000\"\r\n", "and that is kept");
+    const std::string light = Window::has_new_hdr() ? "HDRLight=\"0.000000\"\r\n" : "";
+    check_same(read("savedata/options.ini"), "[Display]\r\nHDR=\"0.000000\"\r\n" + light, "and that is kept");
     std::filesystem::remove_all(kFolder, unknown);
     return result();
 }

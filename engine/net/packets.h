@@ -50,7 +50,7 @@ private:
     struct Sum { uint32_t frame = 0, value = 0; };
     struct Line {
         std::unique_ptr<Wire> wire;
-        double heard = 0, sent = -1, echo_at = 0, measured = 0;
+        double heard = 0, sent = -1, next = 0, echo_at = 0, measured = 0;
         uint32_t names = 0, echo = 0, round = 0, start = 0, frame = 0, end = 0, offered = 0;
         std::shared_ptr<Block> game;
         std::vector<double> pieces;  // last sent in seconds, or 0 if known

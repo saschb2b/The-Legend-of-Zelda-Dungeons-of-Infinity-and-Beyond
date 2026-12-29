@@ -24,7 +24,7 @@
 //
 // goes through all who are there. Alone nothing of this happens.
 
-#macro NovaPartyMost 4       // places. How many of them are open says beyond_party_most
+#macro NovaPartyMost 4       // places. How many of them are open says beyond_party_most, and how many of those on this screen beyond_party_fits
 #macro NovaPartyPatience 1800 // steps that somebody who has pressed a button waits for a moment in which he can come in
 #macro NovaPartySteps 20     // a third of a second: so long he steps out of his friend, and the pictures open and close
 #macro NovaPartyBeside 18    // pixels to where he stands then
@@ -37,8 +37,9 @@
 // `descends`: they are on their way to the next floor. `sleeps`: all are in the tent. `lonely`: the last one has gone, and the first one may stand where only he could get him out.
 // `saved`: what those had who played along when the adventure was saved, until they are there again. `calm`: for so many steps all who are in the room of this one have been there.
 // `loud`: how loud the music is, 1 alone. `lit`: the slots of the controllers that shine in their colours. `song`: the fairies' one for whoever gets up, for `sings` more steps
+// `knocked`: when somebody has last pressed a button for whom there was no place
 global.NovaParty = {wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
-    lonely: false, saved: [], calm: array_create(NovaPartyMost, 0), loud: 1, lit: array_create(NovaPartyMost, -1), song: noone, sings: 0};
+    lonely: false, saved: [], calm: array_create(NovaPartyMost, 0), loud: 1, lit: array_create(NovaPartyMost, -1), song: noone, sings: 0, knocked: -10000};
 
 function NovaParty_IsOn() { return beyond_party_size() > 1; }
 
@@ -116,8 +117,11 @@ function NovaParty_Step() {
         NovaParty_Come(-1);
         return;
     }
-    if (beyond_party_size() < beyond_party_most() || NovaPartyPads_FindEmpty() >= 0) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game), NovaPartyPads_Quiet());
-    else party.wish = -1;
+    if (beyond_party_size() < NovaParty_Places() || NovaPartyPads_FindEmpty() >= 0) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game), NovaPartyPads_Quiet());
+    else {
+        party.wish = -1;
+        if (beyond_party_knocks()) party.knocked = current_time; // one more than there are places for (NovaPartySight_DrawFull)
+    }
     if (party.wish < 0) return;
     var empty = NovaPartyPads_FindEmpty();
     if (empty >= 0) {
@@ -281,6 +285,9 @@ function NovaParty_WayOut(hero) {
     }
     return taken;
 }
+
+// So many can play here. A device that is too slow for three or four pictures at once in HD-2D has fewer places. Over the internet each of them has a screen of his own
+function NovaParty_Places() { return beyond_party_apart() || !global.NovaHDView ? beyond_party_most() : beyond_party_fits(); }
 
 // Somebody steps out of the hero of this moment and plays with the controller in this slot. -1: nobody plays him yet, or the computer does. Whoever was there when the
 // adventure was saved comes first, to his old place. Gives his place, or -1 if it can't be now

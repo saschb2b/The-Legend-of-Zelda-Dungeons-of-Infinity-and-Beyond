@@ -1,1 +1,0 @@
-- **The home page shows the village bridge in the afternoon sun and the green waterfall in the mines.** The camera follows Link across the wooden bridge onto the cobbles between the hedges.

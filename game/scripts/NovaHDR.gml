@@ -5,9 +5,9 @@
 // alone, so there is one row, and it is off until the player wants it (engine/system/hdr_display.h). The second row opens a page with both numbers
 // (NovaHDRPage.gml).
 //
-// Nobody can try every phone and every PC, and on a black picture nobody finds the switch again. So where it is off as delivered (NovaWindow_HdrAtFirst)
-// whoever switches it on is asked whether it can stay. Without an answer it goes off by itself, and before a yes nothing is kept, so that the next start is
-// without it, too.
+// Nobody can try every phone and every PC, and on a black picture nobody finds the switch again. So there (NovaWindow_HdrAsks) whoever switches it on is asked
+// whether it can stay. Without an answer it goes off by itself, and before a yes nothing is kept, so that the next start is without it, too. On Windows
+// it comes by itself, without a question. The program waits there until somebody plays on with it, and hears of that here (NovaHDR_Step).
 
 #macro NovaHDRAnswer 12000  // milliseconds for the answer
 #macro NovaHDRComes 600     // so many steps until there has to be a picture to ask about
@@ -60,10 +60,19 @@ function NovaHDR_Info() {
 
 function NovaHDR_Get() { return global.NovaHDR.wanted == NovaWindow_HdrOnPhone() ? 1 : 0; }
 function NovaHDR_Set(value) {
-    var wanted = (value == 1) == NovaWindow_HdrOnPhone();
-    global.NovaHDR.tries = wanted && !NovaWindow_HdrAtFirst() ? NovaHDRComes : 0;
+    var hdr = global.NovaHDR, wanted = (value == 1) == NovaWindow_HdrOnPhone();
+    // "Defaults" may find it on already, or a display that has none
+    hdr.tries = wanted && !hdr.wanted && hdr.there > 0 && NovaWindow_HdrAsks() ? NovaHDRComes : 0;
     NovaHDR_Choose(wanted);
 }
+
+// In every step of a room: whether Link walks. Nobody makes him do that for long on a picture that is black (engine/app/hdr_trial.h)
+function NovaHDR_Step() {
+    if (instance_exists(oHUD) && !NovaContextBlocked() && oLink.State == LinkState.Walking) NovaWindow_HdrWalks();
+}
+
+// Whether the player has just switched it on, and no picture has it yet
+function NovaHDR_Comes() { return global.NovaHDR.tries > 0 && global.NovaHDR.there < 2; }
 
 // In every step of the options: whether it is time for the question
 function NovaHDR_Asks() {
@@ -77,6 +86,7 @@ function NovaHDR_Asks() {
 
 function NovaHDR_Answer(stays) {
     global.NovaHDR.tries = 0;
+    if (stays) NovaWindow_HdrStays();
     NovaHDR_Choose(stays);
 }
 
@@ -89,6 +99,18 @@ function NovaHDR_SecondsLeft() { return max(0, ceil((global.NovaHDR.until - curr
 
 function NovaHDR_DrawQuestion(focus) {
     NovaMenu_Dialog(Say("options.hdr_keep"), Say("options.hdr_keep.wait", {count: NovaHDR_SecondsLeft()}), focus, Say("options.hdr_keep.yes"), Say("options.hdr_keep.no"));
+}
+
+// The window of that question while no picture has HDR yet
+function NovaHDR_DrawComing() { NovaMenu_DialogWaits(Say("start.hdr"), Say("options.hdr_keep.wait", {count: NovaHDRAnswer div 1000})); }
+
+// HDR needs another OpenGL, and this is the last picture before the game stands still for that (app/new_context.cpp). Whoever has just switched it on sees the
+// window over the options already, and is asked in it. Otherwise the game has come to a display with HDR, and nobody is asked
+function NovaHDR_Over() {
+    if (NovaHDR_Comes()) return;
+    NovaUI_BeginPage(0, 0, window_get_width(), window_get_height());
+    NovaMenu_DialogWaits(Say("start.hdr"), "");
+    NovaUI_End();
 }
 
 // ---- The picture beside them: a word as white as any other, and a flame that goes as far above it as one in a room

@@ -109,6 +109,15 @@ struct Tester {
         for (int again = 0; again < 2; again++) graphics.save_pictures(1);
     }
 
+    // So often somebody waits for the graphics chip while everything goes to it in portions, and to read the picture
+    int waits() {
+        const int before = test::calls["ReadPixels"];
+        graphics.hold_back();
+        all();
+        graphics.end_holding();
+        return test::calls["ReadPixels"] - before;
+    }
+
     bool renew(bool normal = false) {
         test::close_context();
         std::string error;
@@ -204,6 +213,17 @@ int main() {
     failures.check(parts > 2 && graphics.is_prepared(tester.shader) && graphics.is_prepared(tester.variant), "shaders are prepared again");
     tester.all();
     failures.check(graphics.late_shaders().size() == late, "nobody waits for them");
+    // But for those that nobody draws with any more. What a variant was made from always comes with it, so this one is the variant.
+    failures.check(tester.renew(), "a fourth context");
+    graphics.not_again({tester.variant, 12345});
+    while (graphics.prepare_again()) {}
+    failures.check(graphics.is_prepared(tester.shader) && !graphics.is_prepared(tester.variant), "one is left out");
+    tester.all();
+    failures.check(graphics.is_prepared(tester.variant), "and comes when somebody needs it after all");
+    // It is waited for after each kind of drawing that it has never done, and behind a new context it has done none.
+    tester.waits();
+    const int usual = tester.waits();
+    failures.check(tester.renew() && tester.waits() > usual, "a chip that has drawn nothing yet");
     // One that was half filled goes on.
     graphics.fill_texture(tester.strips, 3, kSide - 3, std::vector<uint32_t>(static_cast<size_t>(kSide * (kSide - 3)), kGreen).data());
     const std::vector<uint32_t> after = tester.all();

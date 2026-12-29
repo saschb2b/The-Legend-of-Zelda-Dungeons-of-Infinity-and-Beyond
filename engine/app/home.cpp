@@ -6,13 +6,16 @@
 #include <string_view>
 #include <vector>
 
+#include "app/hdr_trial.h"
 #include "app/version.h"
 #include "core/log.h"
 #include "library/ini.h"
 #include "system/app_folder.h"
 #include "system/clock.h"
 #include "system/device.h"
+#include "system/platform.h"
 #include "system/real_files.h"
+#include "system/window.h"
 
 namespace beyond {
 
@@ -24,8 +27,16 @@ static void read_choices(Options& options, bool leaves_hdr) {
     if (!read_file(path, file) && !leaves_hdr) return;
     Ini settings;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
-    if (leaves_hdr) {
-        settings.set("Display", "HDR", "0.000000");
+#ifdef __APPLE__
+    options.driver.read(settings.find("Display", "HD2D"), settings.find("Display", "HD2DMeasured"), settings.find("Display", "HD2DSlow"));
+#endif
+    // Up to beta.7 Windows had no such row, but "Defaults" wrote an Off for it all the same, which nobody had chosen. What a player chooses has HDRLight
+    // beside it since then.
+    const bool is_old = options.tries_hdr && !settings.find("Display", "HDRLight");
+    if (is_old && settings.find("Display", "HDR")) settings.remove("Display", "HDR");
+    if (leaves_hdr) settings.set("Display", "HDR", "0.000000");
+    if (leaves_hdr && is_old) settings.set("Display", "HDRLight", "0.000000");
+    if (settings.changed()) {
         const std::string text = settings.text();
         std::string error;
         const bool is_kept = write_file(path, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error);
@@ -124,9 +135,12 @@ bool Home::open(Options& options, bool anyway) {
     if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;
     options.at_home = folder.given_by_system;
-    const bool leaves_hdr = plays && lost && ended_with_hdr(before);
-    if (leaves_hdr) log_line("It ended in its first pictures with HDR. So that is off now, until somebody chooses it again");
+    options.tries_hdr = Window::has_new_hdr() && (plays || environment("BEYOND_TEST_HDR_TRIAL") == "1");
+    const bool nobody_played = options.tries_hdr && HdrTrial::was_left(folder.path), leaves_hdr = nobody_played || (plays && lost && ended_with_hdr(before));
+    if (nobody_played) log_line("The start before had HDR, and nobody played on with it. So that is off now, until somebody chooses it again");
+    else if (leaves_hdr) log_line("It ended in its first pictures with HDR. So that is off now, until somebody chooses it again");
     read_choices(options, leaves_hdr);
+    if (nobody_played) HdrTrial::forget(folder.path);
     return true;
 }
 

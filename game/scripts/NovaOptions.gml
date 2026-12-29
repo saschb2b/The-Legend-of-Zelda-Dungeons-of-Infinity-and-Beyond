@@ -8,6 +8,7 @@ global.NovaDarkRooms = 0;
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
+global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
 global.NovaAppList = true;  // the program puts the game into the list of apps, where it can
@@ -15,21 +16,31 @@ global.NovaAppList = true;  // the program puts the game into the list of apps, 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
 function NovaOptions_Load() {
     ini_open("options.ini");
+    global.NovaSlowDriver = NovaWindow_SlowDriver();
+    NovaFirst_Load();
+    // Only the first finding changes the switch. 1 means that nobody had touched it, 2 that somebody had.
+    if (global.NovaSlowDriver && ini_read_real("Display", "HD2DSlow", 0) <= 0) {
+        ini_write_real("Display", "HD2DSlow", ini_key_exists("Display", "HD2D") ? 2 : 1);
+        ini_write_string("Display", "HD2D", "0");
+    }
+    // The device's first answer does not count as a choice by the player (NovaFirst_HasChosen).
+    if (global.NovaFirst) NovaFirst_Calm();
     NovaOptions_ReadDevice();
     NovaStatistics_Load();
     NovaSeasons_Start();
-    NovaFirst_Load();
     ini_close();
     NovaButtons_Apply();
 }
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
-    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", 0)), 0, 2);
+    var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
+    var still = (calm & 1) != 0;
+    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", still ? 1 : 0)), 0, 2);
     NovaHD_Between(global.NovaBetweenRooms);
-    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
-    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
-    global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", 1) == 1;
+    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", still ? 0 : 10)), 0, 10);
+    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", calm ? 0 : 10)), 0, 10);
+    global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", calm ? 0 : 1) == 1;
     global.NovaDarkRooms = clamp(round(ini_read_real("Accessibility", "DarkRooms", 0)), 0, 10);
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
@@ -131,7 +142,8 @@ function NovaOptions_State(context) {
     NovaLanguage_Find();
     var tabs = ["game", "display", "audio", "controls", "accessibility"];
     if (context == "title") array_push(tabs, "about");
-    return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
+    return {context: context, origin: "options", tabs: tabs, tab: 0,
+        rows: NovaOption_Rows(tabs[0], false, context == "title"), focus: 0, memory: array_create(array_length(tabs), ""),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
         device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
 }
@@ -174,8 +186,16 @@ function NovaOptions_TabNames(state) {
     return names;
 }
 
-// Those of the open tab
-function NovaOptions_Rows(state) { return NovaOption_Rows(state.tabs[state.tab], false, state.context == "title"); }
+// Those of the open tab. They come and go with the display, its HDR and the size of the window, and the marker stays on its row, whatever number that has then
+function NovaOptions_Rows(state) {
+    var rows = NovaOption_Rows(state.tabs[state.tab], false, state.context == "title");
+    if (!array_equals(rows, state.rows)) {
+        var at = array_get_index(rows, state.rows[state.focus]);
+        state.focus = at >= 0 ? at : min(state.focus, array_length(rows) - 1);
+        state.rows = rows;
+    }
+    return rows;
+}
 
 // kind: "toggle", "choice" between `names`, "volume" for a bar from 0 to 10, or "link" to another page. A bar can end at another number (`last`), say
 // something else than that (`first`, `step`), and leave more room for it (`space`). Two words about this device can stand after the label (`note`)
@@ -189,7 +209,7 @@ function NovaOption_Info(row) {
         case "lantern": return {label: Say("options.lantern"), kind: "toggle", fallback: 1, help: Say("options.lantern.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
-        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: 1, help: Say("options.hd2d.help")};
+        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
         case "hd2d_blur": return {label: Say("options.hd2d_blur"), kind: "volume", fallback: 5, help: Say("options.hd2d_blur.help")};
@@ -304,6 +324,7 @@ function NovaOption_Set(row, value) {
         case "hd2d":
             global.NovaHDView = value == 1;
             NovaOption_Write("Display", "HD2D", value);
+            if (global.NovaSlowDriver) NovaOption_Write("Display", "HD2DSlow", 2);
             break;
         case "camera":
             global.NovaCamera = value;
@@ -504,9 +525,9 @@ function NovaOptions_Step(state, close) {
     var tab_delta = NovaPage_Turned();
     if (tab_delta != 0) {
         var tabs = array_length(state.tabs);
-        state.memory[state.tab] = state.focus;
+        state.memory[state.tab] = state.rows[state.focus];
         state.tab = (state.tab + tab_delta + tabs) mod tabs;
-        state.focus = min(state.memory[state.tab], array_length(NovaOptions_Rows(state)) - 1);
+        state.focus = max(0, array_get_index(NovaOptions_Rows(state), state.memory[state.tab]));
         NovaList_Begin(state.list);
         audio_play_sound(Sound_Text, 1, false);
         return "";
@@ -518,9 +539,9 @@ function NovaOptions_Step(state, close) {
         NovaOptions_Ask(state, "hdr");
         return "";
     }
+    if (NovaHDR_Comes()) return "";
     var rows = NovaOptions_Rows(state);
     var count = array_length(rows);
-    state.focus = min(state.focus, count - 1);
     if (way.y != 0) {
         state.focus = (state.focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
@@ -714,7 +735,7 @@ function NovaOptions_Group(row) {
 function NovaOptions_DrawRows(state, layout) {
     var ui = global.NovaUI, before = ui.alpha, list = state.list;
     var rows = NovaOptions_Rows(state), count = array_length(rows), room = layout.list_h - 8;
-    var heading = 14, groups = 0, above = 0;
+    var heading = 18, groups = 0, above = 0;
     for (var i = 0; i < count; i++) {
         if (NovaOptions_Group(rows[i]) != "") groups++;
         if (i == state.focus) above = groups * heading;
@@ -727,7 +748,7 @@ function NovaOptions_DrawRows(state, layout) {
         if (group != "") {
             ui.alpha = before * NovaList_Seen(list, py, heading);
             if (ui.alpha > 0) {
-                var after = NovaUI_Text(layout.row_x + 2, py + 1, group, 0.82, NovaGold);
+                var after = NovaUI_Text(layout.row_x + 2, py + 2, group, 0.82, NovaGold);
                 NovaUI_Line(after + 6, py + heading / 2, layout.value_right - after - 6, 0.38, NovaGold);
             }
             ui.alpha = before;
@@ -815,6 +836,7 @@ function NovaOptions_Draw(state, alpha = 1) {
         NovaOptions_DrawList(state);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
+    else if (NovaHDR_Comes()) NovaHDR_DrawComing();
     NovaOptions_DrawHints(state);
     if (moves) NovaTouchPage_Draw(whole * NovaOptions_Away());
     else {

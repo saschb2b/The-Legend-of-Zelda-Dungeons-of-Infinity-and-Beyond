@@ -125,6 +125,7 @@ struct HdrWindows::Parts {
     int unheard = 0;                    // so many signs did not come in time
     int width = 0, height = 0;          // of the window
     bool is_drawn = false;              // there is a picture for it
+    static constexpr int kFirst = 100;  // so many pictures are not measured: in the first ones a driver still makes much
     int shown = 0;
     double taken = 0, returned = 0, given = 0;  // seconds: until OpenGL has the picture, until Direct3D has it again, and until Windows has it
 
@@ -341,13 +342,13 @@ struct HdrWindows::Parts {
         DXGI_FRAME_STATISTICS_MEDIA news = {};
         UINT last = 0;
         const bool knows = media && SUCCEEDED(media->GetFrameStatisticsMedia(&news)) && SUCCEEDED(chain->GetLastPresentCount(&last));
-        const char* const how = !knows                                                             ? "Windows does not say whether they are seen"
-                                : news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_COMPOSED ? "Windows puts them together with other windows"
-                                : news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_OVERLAY  ? "the display takes them as they are"
-                                                                                                  : "Windows has another way for them";
-        const auto each = [this](double seconds) { return seconds / shown * 1000; };
-        log_line("HDR: of %u pictures the display has shown number %u, and %s. OpenGL waits %.2f ms for one and gives it back in %.2f, Windows takes it in %.2f", last,
-                 news.PresentCount, how, each(taken), each(returned), each(given));
+        const char* const how = news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_COMPOSED  ? "Windows puts them together with other windows"
+                                : news.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_OVERLAY ? "the display takes them as they are"
+                                                                                               : "Windows has another way for them";
+        if (knows) log_line("HDR: of %u pictures the display has shown number %u, and %s", last, news.PresentCount, how);
+        else log_line("HDR: Windows does not say whether the pictures are seen");
+        const auto each = [this](double seconds) { return seconds / (shown - kFirst) * 1000; };
+        log_line("HDR: OpenGL waits %.2f ms for a picture and gives it back in %.2f, Windows takes it in %.2f", each(taken), each(returned), each(given));
     }
 };
 
@@ -417,7 +418,8 @@ bool HdrWindows::show() {
     if (is_first) SDL_GL_SwapWindow(parts.games);
     parts.wait();
     constexpr int kSome = 600;
-    if (++parts.shown == kSome) parts.tell();
+    if (++parts.shown == Parts::kFirst) parts.taken = parts.returned = parts.given = 0;
+    if (parts.shown == kSome) parts.tell();
     return true;
 }
 

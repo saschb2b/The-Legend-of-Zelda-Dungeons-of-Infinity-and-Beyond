@@ -8,6 +8,7 @@
 #include "app/app_list.h"
 #include "app/extra_pictures.h"
 #include "app/film.h"
+#include "app/hdr_trial.h"
 #include "app/head_start.h"
 #include "app/home.h"
 #include "app/opening.h"
@@ -22,6 +23,7 @@
 #include "app/timings.h"
 #include "app/touch_picture.h"
 #include "app/updates.h"
+#include "app/waiting_light.h"
 #include "library/languages.h"
 #include "library/time_spent.h"
 #include "system/clock.h"
@@ -52,6 +54,9 @@ private:
     WindowSettings window_settings();
     void open_page();
     void start_head();
+#ifdef __APPLE__
+    void try_driver();
+#endif
     void bring_original(double seconds);
     void work_ahead_of_game(HeadStart::Beside beside);
     void start_updates(bool by_player);
@@ -60,8 +65,11 @@ private:
     bool wait_for_page();
     bool begin();
     void go_on();
+    // app/new_context.cpp
     bool waits_for_context();
     bool renew();
+    void show_light();
+    void note_silence();
     int steps_due();
     void prepare(int steps);
     void step();
@@ -93,6 +101,8 @@ private:
     bool is_shot(int64_t step) const;
     void save_picture(int64_t step, bool is_last = true);
     void pretend_hdr();
+    void judge_hdr();
+    bool is_hdr_away() const { return steps_ >= hdr_away_from_ && steps_ < hdr_away_until_; }
     // app/app_log.cpp
     void tell_graphics();
     void tell_start();
@@ -147,6 +157,13 @@ private:
     int context_ = 1;
     bool is_whole_ = true;
     double renewed_ = 0;
+    bool is_for_hdr_ = false;     // The player has switched that on, and it needs one of another kind.
+    HdrTrial hdr_trial_;
+    bool was_asked_ = false;      // Somebody has closed the window. The way out through the menu is another one.
+    WaitingLight light_;          // Until that is ready it waits in the dark,
+    double lit_ = 0;              // since its last picture,
+    double asked_ = 0;            // and that is when it last asked the window what the player does,
+    double longest_silence_ = 0;  // which has waited for so many seconds at most.
     // When the program began, and when it had come so far for the first time: Clock::now(), 0 before.
     double start_ = 0, page_shown_ = 0, game_there_ = 0, game_read_ = 0;
     double went_on_ = 0;    // when the last picture of the first page was drawn while the game is being opened
@@ -156,6 +173,7 @@ private:
     bool is_unpacking_ = false;  // It comes so fast that it needs all of the time it gets.
     int64_t steps_ = 0;     // taken so far, also by the first page
     int minimize_at_ = -1, minimize_seconds_ = 0;  // for tests
+    int hdr_away_from_ = 0, hdr_away_until_ = 0;   // steps
     double restore_at_ = 0;
     double next_hidden_step_ = 0;  // without the display to set the pace
     int64_t first_ = 0;     // step of the game

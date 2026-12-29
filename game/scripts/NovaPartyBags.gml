@@ -255,6 +255,9 @@ function NovaPartyBags_Gift(slot) {
     return {to: to, item_class: item_class, item_index: item.ItemIndex, amount: type == ItemType.Inv_Stk ? max(1, amount div 2) : amount};
 }
 
+// Whose stones stand beside that button, or undefined: with one friend there is nothing to say
+function NovaPartyBags_Whom(gift) { return beyond_party_size() > 2 ? gift.to : undefined; }
+
 // True if that friend has room for it
 function NovaPartyBags_Give(slot, gift) {
     var item = global.Inventory.Bags[slot[0]].Slots[slot[1]], friend = global.NovaParty.heroes[gift.to], before = beyond_party_turn(gift.to);
