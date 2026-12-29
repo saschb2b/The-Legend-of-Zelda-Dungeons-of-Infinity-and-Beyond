@@ -24,10 +24,10 @@ void put_way(Graphics& graphics, const char* name, const Vector& way) { put(grap
 }  // namespace
 
 const std::vector<ArcadeSpots::Box>& ArcadeSpots::boxes() {
-    // Two in the north, beside the sign, for the free floor before the machines there, and one over the door for whoever dances. No two of them keep the same time.
+    // Two in the north, on both sides of the tower with the bell, for the free floor before the machines there, and one over the door for whoever dances. No two of them keep the same time.
     static const std::vector<Box> kBoxes{
         {WallFrame::kNorth, 163.4, {214, 200, 0}, {60, 34, 0}, 1200, 0.10, kTeal},
-        {WallFrame::kNorth, 348.6, {306, 188, 0}, {68, 40, 0}, 1080, 0.62, kPink},
+        {WallFrame::kNorth, 306, {306, 188, 0}, {62, 40, 0}, 1080, 0.62, kPink},
         {WallFrame::kSouth, 256, {256, 406, 0}, {62, 9, 0}, 1320, 0.35, kTeal},
     };
     return kBoxes;
@@ -121,7 +121,7 @@ void ArcadeSpots::draw_in_air(Graphics& graphics, const ShaderSet& shaders, cons
         put_way(graphics, "Along", way);
         put_way(graphics, "Aside", unit(aside));
         put(graphics, "Wide", {kMirror, static_cast<float>(beam.wide)});
-        put(graphics, "Tint", beam.colour * static_cast<float>(0.36 * strong));
+        put(graphics, "Tint", beam.colour * static_cast<float>(0.66 * strong));
         put_picture(graphics, graphics.plain().texture, {-1, 0, 1, 1});
     }
     graphics.set_shader(-1);

@@ -517,9 +517,11 @@ void StoreyBuilder::plan() {
 }
 
 std::vector<Lamp> UpperStorey::lights_of(size_t run) const {
+    const Run& there = runs[run];
     std::vector<Lamp> own;
     for (size_t i = 0; i < of_light.size(); i++) {
-        if (of_light[i] == run) own.push_back(lights[i]);
+        const Run& wall = runs[of_light[i]];
+        if (wall.side == there.side && std::fabs(wall.at - there.at) + std::fabs(wall.from - there.from) < 0.01) own.push_back(lights[i]);
     }
     return own;
 }

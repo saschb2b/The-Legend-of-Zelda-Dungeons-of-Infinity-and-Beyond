@@ -41,6 +41,10 @@ UpperStorey built_for(const Walls& walls, bool fine) {
     return build_upper_storey(site, hall_of_the_arcade());
 }
 
+size_t walls_of(const UpperStorey& storey) {
+    return static_cast<size_t>(std::count_if(storey.runs.begin(), storey.runs.end(), [](const UpperStorey::Run& run) { return run.hangs_out <= 0; }));
+}
+
 void check_the_lamps(const std::string& name, const UpperStorey& storey) {
     std::map<size_t, int> of_run;
     bool is_beside = true;
@@ -54,8 +58,27 @@ void check_the_lamps(const std::string& name, const UpperStorey& storey) {
         is_beside = is_beside && here;
     }
     const bool has_room = std::all_of(of_run.begin(), of_run.end(), [](const auto& one) { return one.second <= Lamps::kMost; });
-    check(storey.of_light.size() == storey.lights.size() && of_run.size() == storey.runs.size() && has_room, name + ": every wall has lamps of its own, and no more than the shader takes");
+    check(storey.of_light.size() == storey.lights.size() && of_run.size() == walls_of(storey) && has_room, name + ": every wall has lamps of its own, and no more than the shader takes");
     check(is_beside, name + ": and they stand on the gallery before it");
+}
+
+// An eye that has a wall right behind it is in the middle of what hangs there. From below it sees that, and from further away, and the wall itself in any case.
+void check_what_hangs(const UpperStorey& storey) {
+    bool makes_room = true, stays = true, has_light = true;
+    for (size_t i = 0; i < storey.runs.size(); i++) {
+        const UpperStorey::Run& run = storey.runs[i];
+        const auto eye = [&](double out, double up) {
+            const double at = run.at + run.out() * out, middle = (run.from + run.to) / 2;
+            return UpperStorey::Eye(Leaning{}, run.is_across() ? middle : at, run.is_across() ? at : middle, up);
+        };
+        const auto sees = [&](double out, double up) { return UpperStorey::is_seen(run, eye(out, up), false); };
+        makes_room = makes_room && sees(10, 70) == (run.hangs_out <= 0) && sees(20, 90) == (run.hangs_out <= 0);
+        stays = stays && sees(10, 40) && sees(60, 90) && sees(200, 40) && eye(10, 40).among(run) <= 0 && eye(60, 90).among(run) <= 0;
+        has_light = has_light && storey.lights_of(i).size() == 7;
+    }
+    check(makes_room, "what hangs on a wall makes room for an eye that climbs into it, and the wall stays");
+    check(stays, "from below and from further away one sees it");
+    check(has_light, "and it has the lamps of its wall");
 }
 
 // Along each wall the lamps of the gallery are where the other eye has them.
@@ -160,8 +183,9 @@ int main() {
     for (const bool fine : {true, false}) {
         const std::string name = fine ? "for an eye in the hall" : "for an eye in the hall, from fewer faces";
         const UpperStorey storey = built_for(*closed.relief.walls, fine);
-        check(storey.runs.size() == 4, name + ": it has four walls");
+        check(walls_of(storey) == 4 && storey.runs.size() == 8, name + ": it has four walls, and what hangs on them is by itself");
         check_the_lamps(name, storey);
+        check_what_hangs(storey);
         if (!fine) continue;
         const UpperStorey above = built_for(*hall.relief.walls, true);
         check_both_eyes(above, storey);

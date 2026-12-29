@@ -46,6 +46,8 @@ struct UpperStorey {
         double from = 0, to = 0;                   // along it, to the east or to the south
         double begins = 0, ends = 0;               // 1 in a corner where another one meets it, -1 around one, and 0 where it just ends
         bool between = false;                      // The floor goes on behind its wall. So an eye can be there, too.
+        // Of one that has only what hangs over the heads on the wall of another one, as a gallery does (Hall::stands): so far out that goes, and so high over the floor it begins
+        double hangs_out = 0, hangs_from = 0;
         bool is_across() const { return side == WallFrame::kNorth || side == WallFrame::kSouth; }  // It goes from the west to the east.
         int out() const { return side == WallFrame::kNorth || side == WallFrame::kWest ? 1 : -1; }  // the way from it into the room, down or to the east
     };
@@ -112,7 +114,7 @@ struct UpperStorey {
     std::vector<Lamp> lights;     // that nothing but it takes (Hall::lights),
     std::vector<size_t> of_light;  // the run that each of them is for. Empty: they are for all of it (Hall::lights_each),
     std::vector<Opening> openings;  // and where light falls through it (Hall::opens)
-    std::vector<Lamp> lights_of(size_t run) const;  // those that are for this one
+    std::vector<Lamp> lights_of(size_t run) const;  // those that are for this one, or for the one on whose wall it hangs
     // Quads that belong to one run, in this order. What lies around the room belongs to none, but the foot of a wall at the side comes with it.
     struct Part {
         int first, last;
@@ -143,17 +145,30 @@ struct UpperStorey {
     // between them sees nothing else.
     struct Eye {
         double column, row, up = 0;  // over the floor
+        double own_column;           // `column` is never behind a wall that leans
         Leaning leaning;
-        Eye(double x, double y = -1e9) : column(x), row(y) {}
-        Eye(const Leaning& leans, double x, double y, double z) : column(leans.between(x)), row(y), up(std::max(z - leans.foot, 0.0)), leaning(leans) {}
+        Eye(double x, double y = -1e9) : column(x), row(y), own_column(x) {}
+        Eye(const Leaning& leans, double x, double y, double z) : column(leans.between(x)), row(y), up(std::max(z - leans.foot, 0.0)), own_column(x), leaning(leans) {}
         // Whether it is before one that goes across, and what stands out from that
         bool is_before(const Run& run) const {
             constexpr double kPosts = 5, kRoof = 36, kRafters = 8, kSlope = 0.11;  // so far that is, up to the roof and from there on (storey_house.cpp)
             const double in_roof = up - leaning.high() - kRoof, stands_out = column < run.from || column > run.to ? 0 : in_roof < 0 ? kPosts : kRafters + kSlope * in_roof;
-            return run.out() * (row - run.at - leaning.goes_down(run.at) * leaning.reach(leaning.much, up)) > stands_out;
+            return before(run) > stands_out;
+        }
+        // So far it is before the face of that
+        double before(const Run& run) const {
+            const double back = leaning.reach(leaning.much, up);
+            return run.out() * (run.is_across() ? row - run.at - leaning.goes_down(run.at) * back : own_column - run.at - leaning.goes_across(run.at) * back);
+        }
+        // From 0 to 1: how much it is among what hangs there. From below that is a ceiling. Whoever climbs into it would see nothing else.
+        double among(const Run& run) const {
+            constexpr double kSoftly = 14, kRises = 8;
+            if (run.hangs_out <= 0) return 0;
+            return std::clamp((up - run.hangs_from) / kRises + 1, 0.0, 1.0) * std::clamp((run.hangs_out - before(run)) / kSoftly + 1, 0.0, 1.0);
         }
     };
     static bool is_seen(const Run& run, const Eye& eye, bool passes) {
+        if (eye.among(run) >= 1) return false;
         return run.side == WallFrame::kSouth || (run.is_across() && run.between) ? eye.is_before(run) : is_seen(run.side, run.at, eye.column, passes);
     }
     // Calls `draw(first, last)` for all quads from one to another that such an eye sees.

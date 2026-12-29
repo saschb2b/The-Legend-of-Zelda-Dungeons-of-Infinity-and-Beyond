@@ -26,11 +26,12 @@ using Knot = Modeller::Knot;
 
 constexpr double kPi = 3.14159265358979;
 constexpr StoreyMason::Dusk kDusk{0.0062, 0.002, 0.02};
-constexpr int kBays = 7;  // from corner to corner. An odd number, so the sign has one in the middle
+constexpr int kBays = 7, kSignBay = 5;  // from corner to corner. The tower with the bell hides those in the middle from whoever comes in
 // Over the crown of the wall below
 constexpr double kSill = 2.4, kDeckLow = 25.4, kDeck = ArcadeGallery::kFloor, kKerb = 31.6, kRail = ArcadeGallery::kRail, kPipe = 67, kRing = 90, kRoof = 98;
 constexpr double kPost = 3.5, kPostOut = 4.2;  // half as wide as a post of steel, and how far it stands out
 constexpr double kSignFoot = 54.5, kSignApart = 37;  // where the feet of the cucco run, and how far each of its pictures is from the next
+constexpr double kLampBack = 4.5;  // so far from the edge of the gallery its lamps stand
 
 // One tube, as one sees it from the front: to the right and up from between its feet
 struct Tube {
@@ -106,6 +107,7 @@ private:
     void strap(const Vector& at, const Vector& way, const Vector& across, double thick) const;
     std::vector<Knot> bent(const std::vector<Vector>& corners, double thick, double round, double apart) const;
     void outlet(double place, double out, double high) const;
+    bool has_lamp(int bay) const { return !has_sign() || bay != kSignBay; }
     static bool is_pink(const Run& run, int bay) { return (bay % 2 == 0) == run.is_across(); }
 
     const bool around_;
@@ -123,7 +125,7 @@ std::vector<double> ArcadeWall::places(int pieces) const {
     return all;
 }
 
-// No two bricks are quite alike. In the lighter qualities one stands for four.
+// No two bricks are quite alike. In the lighter qualities one stands for four, and as plaster: their shader breaks stone like rock wherever a hall has a beat.
 void ArcadeWall::bricks(double low, double high, double out) const {
     constexpr PaintBox::Colour kColours[] = {PaintBox::kSlateViolet, PaintBox::kSlateViolet, PaintBox::kIron, PaintBox::kMauve};
     const double tall = site_.fine ? 4.7 : 9.4, wide = site_.fine ? 10.3 : 20.6, joint = site_.fine ? 0.30 : 0;
@@ -139,7 +141,7 @@ void ArcadeWall::bricks(double low, double high, double out) const {
             const double begin = std::max(i - (moved ? 0.5 : 0.0), 0.0), end = std::min(i + (moved ? 0.5 : 1.0), static_cast<double>(whole));
             const double one = from + (to - from) * begin / whole + (begin > 0 ? joint : 0), other = from + (to - from) * end / whole - (end < whole ? joint : 0);
             const double left = std::min(right_of(one), right_of(other)), right = std::max(right_of(one), right_of(other));
-            const Paint own = painted(kColours[static_cast<int>(dice(i, row, 1) * 4)], Matter::kStone, 0.62 + 0.30 * dice(i, row, 2), 1);
+            const Paint own = site_.fine ? painted(kColours[static_cast<int>(dice(i, row, 1) * 4)], Matter::kStone, 0.62 + 0.30 * dice(i, row, 2), 1) : painted(PaintBox::kSlateViolet, Matter::kPlaster, 0.66 + 0.16 * dice(i, row, 2), 1);
             model.surface(1, 1, own, [&](double across, double below) { return Vector{left + (right - left) * across, out, top + (foot - top) * below}; });
         }
     }
@@ -337,17 +339,16 @@ void ArcadeWall::spots() const {
     }
 }
 
-// A lamp on the floor of the gallery that looks up the wall
+// A lamp on the floor of the gallery that looks up the wall, up to where the hall gets lost in the dark
 void ArcadeWall::flood(int bay) const {
-    if (has_sign() && bay == kBays / 2) return;
-    const double x = right_of(middle(bay)), out = std::min(wide_ / 2, 7.5);
+    if (!has_lamp(bay)) return;
+    const double x = right_of(middle(bay)), out = wide_ - kLampBack;
     const PaintBox::Colour colour = is_pink(run_, bay) ? PaintBox::kNeonPink : PaintBox::kNeonTeal;
     Modeller model = at(1);
     model.block({x - 3.4, out - 2, kDeck + 0.2}, {x + 3.4, out + 2, kDeck + 3}, 0.5, iron(PaintBox::kSoot, 0.8));
     model.surface(1, 1, steady_glow(colour, 0.8), [&](double across, double below) { return Vector{x + 5.6 * (across - 0.5), out - 1.5 + 3 * below, kDeck + 3.1}; });
-    // The brick right behind it has most of its light.
-    Paint soft = painted(colour, Matter::kShade, 0.34, 1);
-    model.gleam({x, 0.2, kDeck + 13}, {21, 0, 0}, {0, 0, -17}, soft, 1);
+    // Its light gets wider and weaker on the way up. The brick right behind it has most of that.
+    for (const auto& [up, half_wide, half_high, light] : {std::array{31.0, 29.0, 33.0, 0.30}, {9.0, 19.0, 12.0, 0.30}}) model.gleam({x, 0.2, kDeck + up}, {half_wide, 0, 0}, {0, 0, -half_high}, painted(colour, Matter::kShade, light, 1), 1);
 }
 
 void ArcadeWall::add_lights(std::vector<Lamp>& to) const {
@@ -361,21 +362,21 @@ void ArcadeWall::add_lights(std::vector<Lamp>& to) const {
         lamp.fixed = true;
         to.push_back(lamp);
     };
-    constexpr Colour kPink{1.30f, 0.20f, 0.92f}, kTeal{0.12f, 0.92f, 1.02f};
+    constexpr Colour kPink{1.75f, 0.27f, 1.24f}, kTeal{0.16f, 1.24f, 1.38f};
     for (int bay = 0; bay < kBays; bay++) {
-        if (has_sign() && bay == kBays / 2) add(middle(bay), 16, kSignFoot + 10, kTeal * 0.7f, 74);
-        else add(middle(bay), std::min(wide_ / 2, 8.0) + 1, kDeck + 5, is_pink(run_, bay) ? kPink : kTeal, 82);
+        if (has_lamp(bay)) add(middle(bay), wide_ - kLampBack, kDeck + 5, is_pink(run_, bay) ? kPink : kTeal, 104);
+        else add(middle(bay), 16, kSignFoot + 10, kTeal * 0.5f, 74);
     }
 }
 
-// The cucco of the hall runs along the wall in three pictures, and the light goes with it (beats_of_the_arcade). Two bars hold it, from post to post.
+// The cucco of the hall runs along the wall in three pictures, and the light goes with it (runs_along). Two bars hold it, before two of the posts.
 void ArcadeWall::sign() const {
-    const double x = right_of((first_ + last_) / 2), out = 8.5;
+    const double x = right_of(middle(kSignBay)), out = 8.5;
     Modeller model = at(1), glows = at(1.4);
     const Paint bar = iron(PaintBox::kDarkIron, 0.62);
     for (const double high : {kSignFoot - 3.0, kSignFoot + 14.0}) {
         model.block({x - 63, 6.0, high - 0.8}, {x + 63, 7.0, high + 0.8}, 0.3, bar);
-        for (const double side : {-1.0, 1.0}) model.block({x + side * 62 - 1.4, 0, high - 1.4}, {x + side * 62 + 1.4, 6.6, high + 1.4}, 0.3, bar);
+        for (const int number : {kSignBay, kSignBay + 1}) model.block({right_of(post(number)) - 2, kPostOut - 0.3, high - 1.6}, {right_of(post(number)) + 2, 6.6, high + 1.6}, 0.3, bar);
     }
     Paint soft = painted(PaintBox::kNeonTeal, Matter::kShade, 0.20, 1);
     model.gleam({x, 0.25, kSignFoot + 9}, {72, 0, 0}, {0, 0, -30}, soft, 1);
@@ -478,33 +479,32 @@ void ArcadeWall::outlet(double place, double out, double high) const {
     }
 }
 
-// A duct brings the air: out of the wall in the south, along the west and around the corner into the north, and there up through the roof. Another one comes down on the other side of the sign and
-// goes on along the east. Pipes for water and wires go beside them.
+// A duct brings the air: out of the wall in the south, along the west and around the corner into the north, and beside the sign up through the roof. Another one comes down in the east and goes on
+// along that wall. Pipes for water and wires go beside them.
 void ArcadeWall::air() const {
-    const double thick = around_ ? 7 : 5.4, out = around_ ? 13 : 9.2, round = thick * 1.9;
+    const double thick = around_ ? 7 : 5.4, out = around_ ? 13 : 9.2, round = thick * 1.9, above_beam = kRing + 0.5;
     const int sides = site_.fine ? 14 : 6;
     const Paint metal = sheet(0.9), wires = iron(PaintBox::kDarkIron, 0.8);
     const Vector to_room{0, 1, 0};
     Modeller model = at(0.95);
-    const auto hang = [&](double place) {
-        const Vector at{right_of(place), out, kPipe};
-        strap(at, {1, 0, 0}, to_room, thick);
-        model.block({at.x - 0.8, 0, kPipe - 0.8}, {at.x + 0.8, out - thick, kPipe + 0.8}, 0.2, wires);
-        model.rod({{{at.x, out, kPipe + thick}, 0.45}, {{at.x, out, kRing + 0.5}, 0.45}}, wires);
-        model.block({at.x - 1, 0, kRing}, {at.x + 1, out + 1, kRing + 1.2}, 0.2, wires);
-    };
-    // The bend in a corner belongs to the wall in the north: from `turn` on both walls have their own.
-    const double turn = round + 1;
-    if (is_north()) {
-        const double rises = (first_ + last_) / 2 - 92;
-        for (const int side : {-1, 1}) {
-            const double corner = side < 0 ? run_.from + out : run_.to - out, up = side < 0 ? rises : first_ + last_ - rises;
-            pipe(bent({{corner, out + turn, kPipe}, {corner, out, kPipe}, {corner - side * (round + 2), out, kPipe}}, thick, round, 0), {0, 0, side < 0 ? -1.0 : 1.0}, sides, metal);
-            pipe(bent({{corner - side * (round + 2), out, kPipe}, {up, out, kPipe}, {up, out, top()}}, thick, round, 21), {0, side < 0 ? 1.0 : -1.0, 0}, sides, metal);
-            for (int i = 1; i < kBays; i++) {
-                if (side < 0 ? post(i) > run_.from + out + round && post(i) < up - round : post(i) < run_.to - out - round && post(i) > up + round) hang(post(i));
-            }
+    const auto hang = [&](double from, double to) {
+        for (int i = 1; i < kBays; i++) {
+            if (post(i) < from || post(i) > to) continue;
+            const Vector at{right_of(post(i)), out, kPipe};
+            strap(at, {1, 0, 0}, to_room, thick);
+            model.block({at.x - 0.8, 0, kPipe - 0.8}, {at.x + 0.8, out - thick, kPipe + 0.8}, 0.2, wires);
+            model.rod({{{at.x, out, kPipe + thick}, 0.45}, {{at.x, out, above_beam}, 0.45}}, wires);
+            model.block({at.x - 1, 0, kRing}, {at.x + 1, out + 1, kRing + 1.2}, 0.2, wires);
         }
+    };
+    // Along the wall and then up through the roof
+    const auto rise = [&](double from, double up) { pipe(bent({{from, out, kPipe}, {up, out, kPipe}, {up, out, top()}}, thick, round, 21), {0, from < up ? 1.0 : -1.0, 0}, sides, metal); };
+    const double turn = round + 1;  // The bend in the corner belongs to the wall in the north. From there on both walls have their own.
+    if (is_north()) {
+        const double corner = run_.from + out, begins = corner + turn + 1, up = post(3) + 13;
+        pipe(bent({{corner, out + turn, kPipe}, {corner, out, kPipe}, {begins, out, kPipe}}, thick, round, 0), {0, 0, -1}, sides, metal);
+        rise(begins, up);
+        hang(begins, up - round);
         return sign();
     }
     if (run_.side == WallFrame::kSouth) {
@@ -513,19 +513,18 @@ void ArcadeWall::air() const {
         return;
     }
     const bool west = run_.side == WallFrame::kWest;
-    const double begins = run_.from + out + turn, ends = west ? run_.to : middle(4);
-    std::vector<Vector> line{{right_of(begins), out, kPipe}, {right_of(ends), out, kPipe}};
-    if (is_turned()) std::reverse(line.begin(), line.end());
-    pipe(bent(line, thick, round, 21), to_room, sides, metal);
-    for (int i = 1; i < kBays; i++) {
-        if (post(i) > begins && post(i) < ends) hang(post(i));
-    }
-    for (const int bay : {1, 3}) outlet(middle(bay), out, kPipe);
-    if (!west) {  // Its end is closed.
-        const Vector at{right_of(ends), out, kPipe};
-        const Vector way{is_turned() ? -1.0 : 1.0, 0, 0};
+    const double begins = west ? run_.from + out + turn : post(0) + 24, ends = west ? run_.to : middle(4);
+    if (west) {
+        std::vector<Vector> line{{right_of(begins), out, kPipe}, {right_of(ends), out, kPipe}};
+        if (is_turned()) std::reverse(line.begin(), line.end());
+        pipe(bent(line, thick, round, 21), to_room, sides, metal);
+    } else {  // Its end is closed.
+        rise(right_of(ends), right_of(begins));
+        const Vector at{right_of(ends), out, kPipe}, way{is_turned() ? -1.0 : 1.0, 0, 0};
         pipe({{at - way * 0.6, thick}, {at - way * 0.59, thick + 0.8}, {at + way * 0.6, thick + 0.8}, {at + way * 0.8, thick * 0.5}, {at + way * 0.81, 0.05}}, {0, is_turned() ? -1.0 : 1.0, 0}, sides, metal);
     }
+    hang(begins + (west ? 0 : round), ends);
+    for (const int bay : {1, 3}) outlet(middle(bay), out, kPipe);
     // Thin ones below it, and one that goes down at a post
     const double low = kPipe - thick - 5, down = west ? post(5) - 6 : post(2) + 6;
     const auto thin = [&](std::vector<Vector> corners, double wide_one) {
@@ -533,32 +532,58 @@ void ArcadeWall::air() const {
         pipe(bent(corners, wide_one, 5, 0), to_room, site_.fine ? 8 : 4, wires);
     };
     thin({{right_of(run_.from), 3.2, low}, {right_of(run_.to), 3.2, low}}, 1.6);
-    for (const double way : {west ? run_.to : run_.from}) thin({{right_of(way), 3.4, low - 5}, {right_of(down), 3.4, low - 5}}, 1.9);
+    thin({{right_of(west ? run_.to : run_.from), 3.4, low - 5}, {right_of(down), 3.4, low - 5}}, 1.9);
 }
 
-// Whoever stands there has walls on all four sides. From above one looks into it over that in the south.
-std::vector<Run> runs_of(const StoreySite& site) { return site.walls.is_around() ? find_runs_around(site.walls) : site.runs; }
+// Whoever stands there has walls on all four sides. From above one looks into it over that in the south. What hangs over the heads has runs of its own then: an eye with its back to
+// a wall climbs into that, and so it goes out there (UpperStorey::Eye::among).
+std::vector<Run> runs_of(const StoreySite& site) {
+    if (!site.walls.is_around()) return site.runs;
+    std::vector<Run> runs = find_runs_around(site.walls);
+    for (size_t i = 0, count = runs.size(); i < count; i++) {
+        Run hangs = runs[i];
+        hangs.hangs_out = ArcadeGallery::wide(hangs, true) + ArcadeGallery::kMirror + 1, hangs.hangs_from = site.walls.high() + 14;
+        runs.push_back(hangs);
+    }
+    return runs;
+}
 
-constexpr void (ArcadeWall::*kParts[])() const = {&ArcadeWall::wall, &ArcadeWall::steel, &ArcadeWall::gallery, &ArcadeWall::air};
-constexpr size_t kPartsOfOne = std::size(kParts);
+// What is built, one after the other, and on which of these runs
+struct Piece {
+    size_t run;
+    void (ArcadeWall::*build)() const;
+};
+std::vector<Piece> pieces_of(const std::vector<Run>& runs) {
+    std::vector<Piece> pieces;
+    const bool hangs_apart = std::any_of(runs.begin(), runs.end(), [](const Run& run) { return run.hangs_out > 0; });
+    for (size_t i = 0; i < runs.size(); i++) {
+        if (runs[i].hangs_out <= 0) pieces.push_back({i, &ArcadeWall::wall});
+        if (runs[i].hangs_out <= 0 && hangs_apart) continue;
+        for (const auto build : {&ArcadeWall::steel, &ArcadeWall::gallery, &ArcadeWall::air}) pieces.push_back({i, build});
+    }
+    return pieces;
+}
 
 UpperStorey::Stand stands(const StoreySite& site) {
     UpperStorey::Stand stand{runs_of(site), {}, {}};
-    for (size_t i = 0; i < stand.runs.size() * kPartsOfOne; i++) stand.of_part.push_back(i / kPartsOfOne);
+    for (const Piece& piece : pieces_of(stand.runs)) stand.of_part.push_back(piece.run);
     return stand;
 }
 
 bool raise(const StoreySite& site, int part, std::vector<Corner>& to) {
     const std::vector<Run> runs = runs_of(site);
-    const size_t at = static_cast<size_t>(part), all = runs.size() * kPartsOfOne;
-    if (at < all) (ArcadeWall(site, runs[at / kPartsOfOne], to).*kParts[at % kPartsOfOne])();
-    return at + 1 < all;
+    const std::vector<Piece> pieces = pieces_of(runs);
+    const size_t at = static_cast<size_t>(part);
+    if (at < pieces.size()) (ArcadeWall(site, runs[pieces[at].run], to).*pieces[at].build)();
+    return at + 1 < pieces.size();
 }
 
 std::vector<Lamp> lights(const StoreySite& site) {
     std::vector<Lamp> all;
     std::vector<Corner> none;
-    for (const Run& run : runs_of(site)) ArcadeWall(site, run, none).add_lights(all);
+    for (const Run& run : runs_of(site)) {
+        if (run.hangs_out <= 0) ArcadeWall(site, run, none).add_lights(all);
+    }
     return all;
 }
 

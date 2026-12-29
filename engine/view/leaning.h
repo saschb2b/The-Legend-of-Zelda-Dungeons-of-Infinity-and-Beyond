@@ -33,13 +33,14 @@ struct Leaning {
     // Where something is then
     Point at(double x, double y, double z) const {
         if (much <= 0) return {x, y, z};
-        const double across = goes(x - east) - goes(west - x), down = goes_down(y);
+        const double across = goes_across(x), down = goes_down(y);
         const double up = std::max(z - foot, 0.0), low = std::min(up, high()), over = up - low, turned = kFlat * much;
         return {x + across * back(z), y + down * back(z), z + (std::cos(turned) - 1) * over * std::max(std::fabs(across), std::fabs(down))};
     }
     double high() const { return static_cast<double>(kWallHeight) - foot; }
     // Which way what stands in that row leans, and how much of all that: from -1, to the north, to 1
     double goes_down(double y) const { return goes(y - south) - goes(north - y); }
+    double goes_across(double x) const { return goes(x - east) - goes(west - x); }  // and in that column, from the west to the east
 
     // So far something is behind the nearest of these faces. Behind a corner is only what is behind both of its own.
     double beyond(double x, double y) const {

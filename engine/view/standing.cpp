@@ -377,9 +377,10 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
         const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;
         if (!storey.mesh || first >= last || (lies && storey.soft.empty())) return;
         const Look look(graphics_, shaders_, frame);
+        float gone = 0;
         const auto put_light = [&](float light, float there) {
             look.put_room(frame.lighting.room(room.index), room.present * light);
-            put(graphics_, "Gone", 1 - there);
+            put(graphics_, "Gone", gone = 1 - there);
             put(graphics_, "Runs", storey.is_wet ? there : 0);
         };
         const StoreyMoment& moment = frame.lighting.moment();
@@ -435,15 +436,20 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
             put_whole(false);
         };
         const auto draw_all = [&](int from, int to) { graphics_.draw_mesh(storey.mesh, static_cast<uint32_t>(from), static_cast<uint32_t>(to - from), frame.flat); };
-        // Where every wall has lamps of its own these come with it. What belongs to none of them has those of the room.
+        // Where every wall has lamps of its own these come with it. What belongs to none of them has those of the room. And what hangs there makes room for an eye.
         const auto draw_lit = [&](int from, int to, auto&& draw_some) {
             if (storey.of_light.empty()) return draw_some(from, to);
             for (const UpperStorey::Part& part : storey.parts) {
                 const int begins = std::max(part.first, from), ends = std::min(part.last, to);
                 if (begins >= ends) continue;
+                if (from < begins) look.put_lamps(), draw_some(from, begins);
                 look.put_lamps(Lamps::kBoth, storey.lights_of(part.run));
+                put(graphics_, "Gone", std::max(gone, static_cast<float>(eye.among(storey.runs[part.run]))));
                 draw_some(begins, ends);
+                put(graphics_, "Gone", gone);
+                from = ends;
             }
+            if (from < to) look.put_lamps(), draw_some(from, to);
         };
         const auto draw = [&](int from, int to) {
             const int worth = room.hall->windows == RoomWindow::kLake ? ModelPieces::kFaces : 64;  // quads for one more call
