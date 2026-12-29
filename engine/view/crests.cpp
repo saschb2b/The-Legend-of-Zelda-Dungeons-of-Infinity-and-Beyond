@@ -77,7 +77,7 @@ void Crest::find_corners() {
 
 Vector Crest::place(const Line& line, const Crag::Point& point) {
     const double back = line.at + line.behind * point.up;
-    return {line.turned ? back : point.along, line.turned ? point.along : back, line.z + std::max(point.out, 0.0)};
+    return {line.turned ? back : point.along, line.turned ? point.along : back, line.z + std::max(point.out, 0.0) + std::min(point.raised, 0.0)};
 }
 
 // The model of a room reaches past it, and so do those of the rooms beside it. While the camera goes from one to the other the turf of one ends on
@@ -109,6 +109,7 @@ Crest::Crest(std::vector<GrassEdge>& edges, const Rectangle& room) {
         wall.all = wall.tall = in_front ? kNarrow : kDeep;
         wall.sideways = 0;
         wall.lies = true;
+        wall.closed = AllAround::is_on();
         wall.seed = static_cast<int>(line.at) * 4 + line.turned * 2 + (line.behind > 0);
         for (Crag::Lump& lump : Crag::build(wall, line.first.at - kDeep, line.last.at + kDeep)) {
             if (is_cut(line, lump, room)) continue;
@@ -157,7 +158,8 @@ void Crest::add_to(Relief& relief) const {
                 normal = unit(normal) * outside;
                 if (dot(normal, kToUs) < 0 && !AllAround::is_on()) continue;
                 const double light = AllAround::is_on() ? (dot(normal, on_wall) - 0.10) / 0.72 : (dot(normal, kSun) - 0.40) / 0.46, dark = boulder.lump.row->dark;
-                const int tone = std::clamp(static_cast<int>(std::lround(dark + (boulder.lump.row->light - dark) * light)), 0, kTones - 1);
+                // A little light from the ground reaches the underside.
+                const int tone = std::clamp(static_cast<int>(std::lround(dark + (boulder.lump.row->light - dark) * light)), normal.z < 0 ? 2 : 0, kTones - 1);
                 const Vector told = WallCourses::told(normal);
                 const uint32_t way = byte(128 + 127 * told.x) | byte(128 + 127 * told.y) << 8 | byte(255 * lit) << 24;
                 const auto add = [&](const Crag::Point& point) {

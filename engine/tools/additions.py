@@ -10,6 +10,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import letter_pages
 import levels
 import packed
 import po
@@ -172,6 +173,8 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
+            if name in {f'pictures/letters_{code}.png' for code in letter_pages.NAMES}:
+                continue  # source of the sheets chosen below for each language
             if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files and name not in self.later:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 
@@ -232,8 +235,10 @@ def main():
     try:
         checker = Checker(Path(words[0]), original)
         checker.check()
+        pages = letter_pages.pages(checker.folder)
         checker.languages = languages(checker.folder)
-    except (Mistake, po.Mistake) as mistake:
+        checker.languages.update(pages)
+    except (Mistake, po.Mistake, ValueError) as mistake:
         sys.exit(str(mistake))
     pack(checker, words[1])
     kinds = [kind for kind, *_ in checker.entries]

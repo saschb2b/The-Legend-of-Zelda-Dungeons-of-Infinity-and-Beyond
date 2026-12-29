@@ -3,4 +3,4 @@ if(Setup){
 	Setup = false;
 }
 
-Lighting_UpdateLight_Radius(RoomIndex, LightIndex, 2.0 + (image_index / 8) - (image_index >= 2 ? (image_index - 2) / 4 : 0))
+Lighting_UpdateLight_Radius(RoomIndex, LightIndex, global.NovaFlickeringFire ? 2.0 + (image_index / 8) - (image_index >= 2 ? (image_index - 2) / 4 : 0) : 2.0)

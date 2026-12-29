@@ -105,9 +105,12 @@ def numbers_of(name):
 
 
 def main(hero):
-    light, moves = Light(hero), Moves(hero)
+    light, small, moves = Light(hero), Light(hero, True), Moves(hero)
     skeleton = moves.skeleton
-    much = weights(skeleton, light)
+    much = np.vstack([weights(skeleton, one) for one in (light, small)])
+    # Small pictures take the parts whose names begin so.
+    light.triangles, light.group = np.vstack([light.triangles, small.triangles + len(light.places)]), np.concatenate([light.group, small.group + len(light.names)])
+    light.places, light.on, light.names = np.vstack([light.places, small.places]), np.vstack([light.on, small.on]), light.names + ['small ' + n for n in light.names]
     corner, on, triangles = split(light)
     file = File()
     doc = file.doc
@@ -118,12 +121,7 @@ def main(hero):
     parts /= parts.sum(axis=1, keepdims=True)
     whole = np.floor(parts * 255 + .5).astype(int)
     whole[:, 0] += 255 - whole.sum(axis=1)
-    a, b, c = (light.places[light.triangles[:, k]] for k in range(3))
-    normals = np.zeros_like(light.places)
-    for k in range(3):
-        np.add.at(normals, light.triangles[:, k], np.cross(b - a, c - a))
-    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
-    shared = dict(POSITION=file.put(light.places[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962, bounds=True), NORMAL=file.put(normals[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962), TEXCOORD_0=file.put(on, 'VEC2', FLOAT, 34962),
+    shared = dict(POSITION=file.put(light.places[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962, bounds=True), TEXCOORD_0=file.put(on, 'VEC2', FLOAT, 34962),
                   JOINTS_0=file.put(np.where(whole > 0, order, 0)[corner], 'VEC4', BYTE, 34962), WEIGHTS_0=file.put(whole[corner], 'VEC4', BYTE, 34962, normalized=True))
     # Each group a mesh of its own, so that one can take it off
     doc['meshes'], doc['nodes'], bones = [], [], len(NAMES)
@@ -138,7 +136,7 @@ def main(hero):
     back = np.tile(np.eye(4), (bones, 1, 1))
     back[:, :3, 3] = -rest @ Y_UP.T
     doc['skins'] = [dict(joints=list(range(bones)), skeleton=0, inverseBindMatrices=file.put(back.transpose(0, 2, 1).reshape(bones, 16), 'MAT4', FLOAT))]
-    doc['scenes'], doc['scene'] = [dict(name=hero, nodes=[0, *range(bones, bones + len(light.names))])], 0
+    doc['scenes'], doc['scene'] = [dict(name=hero, nodes=[0, *range(bones, bones + len(small.names))])], 0
     doc['images'] = [dict(uri=f'{hero}-colour.png'), dict(uri=f'{hero}-shape.png')]
     doc['textures'], doc['samplers'] = [dict(source=0, sampler=0)], [dict(magFilter=9729, minFilter=9987)]
     doc['materials'] = [dict(name=hero, pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=1), doubleSided=True)]

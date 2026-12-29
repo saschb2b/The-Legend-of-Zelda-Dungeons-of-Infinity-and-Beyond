@@ -449,12 +449,16 @@ class WordsTests(Case):
         about, starts = (build.words('setup')['en'][f'setup.{name}'] for name in ('about', 'starts'))
         text = self.folder / 'game/text'
         shutil.copytree(build.ROOT / 'game/text/en', text / 'en')
-        for language, key, english, said in (('fr', 'about', about, 'Une aventure'), ('pt-BR', 'about', about, 'Uma aventura'), ('it', 'starts', starts, 'Si parte')):
+        for language, key, english, said in (('fr', 'about', about, 'Une aventure'), ('pt-BR', 'about', about, 'Uma aventura'), ('it', 'starts', starts, 'Si parte'),
+                                            ('ja', 'about', about, '冒険')):
             (text / f'{language}.po').write_text(f'msgid ""\nmsgstr "Language: {language}\\n"\n\nmsgctxt "setup.{key}"\nmsgid "{english}"\nmsgstr "{said}"\n', encoding='utf-8')
+        with (text / 'ja.po').open('a', encoding='utf-8') as file:
+            file.write(f'\nmsgctxt "setup.starts"\nmsgid "{starts}"\nmsgstr "始める"\n')
         with patch.object(build, 'ROOT', self.folder):
             entry, installer = build.entry_of_apps(), build.words_of_installer()
-            self.assertEqual(build.languages(), ['en', 'fr', 'it', 'pt-BR'])
-        self.assertIn(f'\nComment={about}\nComment[fr]=Une aventure\nComment[pt_BR]=Uma aventura\nExec', entry)  # nothing for a language without it
+            self.assertEqual(build.languages(), ['en', 'fr', 'it', 'ja', 'pt-BR'])
+        self.assertIn(f'\nComment={about}\nComment[fr]=Une aventure\nComment[ja]=冒険\nComment[pt_BR]=Uma aventura\nExec', entry)  # nothing for a language without it
+        self.assertIn('LangString starts ${LANG_JAPANESE} "始める"\n', installer)
         self.assertIn('LangString starts ${LANG_ITALIAN} "Si parte"\n', installer)
         self.assertIn(f'LangString starts ${{LANG_FRENCH}} "{starts}"\n', installer)
 

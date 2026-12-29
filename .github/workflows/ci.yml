@@ -19,7 +19,7 @@ concurrency:
 jobs:
   unit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     strategy:
       matrix:
         python: ['3.11', '3.14']
@@ -27,7 +27,14 @@ jobs:
           - python: ${{ github.event_name == 'pull_request' && '3.14' || 'none' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -58,7 +65,15 @@ jobs:
           - compiler: ${{ github.event_name == 'pull_request' && 'clang++' || 'none' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the first parent of a merge is what it is merged into
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
           fetch-depth: 2 # the first parent of a merge is what it is merged into
@@ -100,7 +115,7 @@ jobs:
   systems:
     runs-on: ubuntu-24.04
     if: ${{ !github.event.pull_request.draft && (github.event_name != 'push' || github.event.created && github.ref_type == 'tag') }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       actions: read
       contents: read
@@ -111,7 +126,15 @@ jobs:
       apple: ${{ steps.systems.outputs.apple }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '2' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
           fetch-depth: ${{ github.ref_type == 'tag' && '0' || '2' }}
@@ -131,7 +154,14 @@ jobs:
         target: ${{ fromJSON(needs.systems.outputs.packages) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -173,7 +203,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -237,7 +274,14 @@ jobs:
       VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -290,7 +334,14 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -325,7 +376,14 @@ jobs:
       VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -359,7 +417,14 @@ jobs:
       VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5 # it has stood still for nine once
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
