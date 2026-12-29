@@ -10,6 +10,7 @@
 #include "shade_by_rays.h"
 #include "system_checks.h"
 #include "view/lighting.h"
+#include "view/solids.h"
 #include "view/window_shade.h"
 
 using namespace beyond;
@@ -76,6 +77,27 @@ float light(const RoomShade& shade, float column, float row, float high = 0) { r
 // How high the light that would come to the floor there ends on something
 float past(const RoomShade& shade, int column, int row) {
     return static_cast<float>(shade.points[(shade.points.size() / 2) + static_cast<size_t>(row * kWide + column) * 4 + 2]) / 255 * RoomShade::kRange;
+}
+
+// A lamp looks past the slender wing and between the bars of a cell. In the window's light only the bars are open.
+// A carved back belongs to the window shadow alone, so the short shadow of the room does not fall across its face.
+void test_what_is_solid() {
+    const auto seen = [](bool bars, bool statue, bool carving) {
+        HeightMap heights = room_of({});
+        Props props;
+        if (bars) props.bars.push_back({kX + 80, kY + 28, kX + 100, kY + 44, 6, statue});
+        const uint32_t colour = body_colour(0, 0, 255, Matter::kGold | (carving ? kLies : 0));
+        const Corner top[] = {{kX + 84, kY + 34, 12, colour, 0, 0}, {kX + 94, kY + 34, 12, colour, 0, 0},
+                              {kX + 94, kY + 40, 12, colour, 0, 0}, {kX + 84, kY + 40, 12, colour, 0, 0}};
+        heights.add(top, 1, HeightMap::kBodies, &props);
+        check((heights.at(kX + 88, kY + 37) > 10) == !carving, "the short shadow stays as it was");
+        check((heights.for_lamps_at(kX + 88, kY + 37) > 10) == (!bars && !carving), "the lamp keeps its exceptions");
+        return shade_of(heights, window_at(80, 0));
+    };
+    check(light(seen(true, false, false), 90, 43) > 0.98f, "the bars let it through");
+    check(light(seen(true, true, false), 90, 43) < 0.02f, "a wing casts shade");
+    const RoomShade back = seen(false, false, true);
+    check(light(back, 90, 43) < 0.02f && light(back, 90, 54) > 0.98f, "the seat lies in shade but the light goes over the back to the floor beyond");
 }
 
 void test_a_thing_takes_its_piece() {
@@ -194,6 +216,7 @@ void test_a_house_stays_as_it_is() {
 }  // namespace
 
 int main() {
+    test_what_is_solid();
     test_a_thing_takes_its_piece();
     test_its_edge_is_sharp_at_its_foot();
     test_the_wall_of_a_window_is_not_in_the_way();

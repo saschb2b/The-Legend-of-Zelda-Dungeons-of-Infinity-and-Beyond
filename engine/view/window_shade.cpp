@@ -29,7 +29,7 @@ bool WindowShade::falls_in(const RoomWindows& windows) {
     return windows.has_sun() && std::any_of(windows.all.begin(), windows.all.end(), [](const RoomWindow& one) { return one.sunny && !one.is_above(); });
 }
 
-WindowShade::WindowShade(const HeightMap& heights, const RoomWindows& windows) : heights_(heights), rises_(heights.for_lamps()) {
+WindowShade::WindowShade(const HeightMap& heights, const RoomWindows& windows) : heights_(heights), rises_(heights.for_windows()) {
     for (const RoomWindow& window : windows.all) {
         if (!window.sunny || window.is_above()) continue;
         const bool is_below = windows.is_below(window);

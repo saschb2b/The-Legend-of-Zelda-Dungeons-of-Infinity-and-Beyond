@@ -28,6 +28,7 @@ struct HeightMap {
     std::vector<int16_t> rises;          // over that, in those steps, row by row
     std::vector<int16_t> under;          // the same for the lower side of what stands there, and kOpen where nothing does. Empty if light gets below nothing
     std::vector<int16_t> through;        // The same as `rises` without what a lamp shines through. Empty if there is nothing like that
+    std::vector<int16_t> panes;          // Only where windows see more than lamps, e.g. the carving of a throne
     bool any = false;                    // whether anything stands there
     // Where bodies and plants touch it: the middle, half of the size, and whether that is an ellipse
     struct Foot {
@@ -50,7 +51,8 @@ struct HeightMap {
     float for_lamps_at(double at_x, double at_y) const;  // the same without what a lamp shines through
     bool has_scenery(double at_x, double at_y) const;  // whether a body or something that grows stands there
     uint64_t sum() const;                      // another one for other heights
-    size_t bytes() const { return (rises.size() + under.size() + through.size()) * sizeof(int16_t); }
+    size_t bytes() const { return (rises.size() + under.size() + through.size() + panes.size()) * sizeof(int16_t); }
+    const std::vector<int16_t>& for_windows() const { return panes.empty() ? for_lamps() : panes; }
     const std::vector<int16_t>& for_lamps() const { return through.empty() ? rises : through; }
 
 private:
@@ -62,6 +64,7 @@ private:
         float middle = 0;                    // of a crown: how high its widest place is
         float low = 0;                       // of a beam: its lower side
         bool is_open = false;                // a lamp shines through it
+        bool window_only = false, statue = false;
         int bits = 0;                        // the last ones of what is higher than `least`
         float least = 0;
     };

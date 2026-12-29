@@ -484,7 +484,7 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
         const double wide = piece.width * kTile, deep = piece.height * kTile, stands = piece.below ? wide : deep;
         place_model(model, {x, y - deep, z}, place.u, place.v, faces.corners);
         faces.feet.push_back({x + wide / 2, y - stands / 2 + 2, z, wide / 2 + 3, stands / 2 + 1, false});
-        if (const double from = slender_from(piece.left, piece.top); from > 0) props_.bars.push_back({static_cast<float>(x), static_cast<float>(y - deep), static_cast<float>(x + wide), static_cast<float>(y), static_cast<float>(z + from)});
+        if (const double from = slender_from(piece.left, piece.top); from > 0) props_.bars.push_back({static_cast<float>(x), static_cast<float>(y - deep), static_cast<float>(x + wide), static_cast<float>(y), static_cast<float>(z + from), true});
     } else if (piece.shape == ThingShape::kNone) {
         const int beside = mirrored ? -piece.width : piece.width;
         if (find_whole(plane, column - beside, row, number)) place.joined[0] = 0;

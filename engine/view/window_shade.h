@@ -60,7 +60,7 @@ private:
     size_t place_at(float x, float y) const { return static_cast<size_t>(static_cast<int>(y)) * static_cast<size_t>(heights_.width) + static_cast<size_t>(static_cast<int>(x)); }
 
     const HeightMap& heights_;
-    const std::vector<int16_t>& rises_;  // without the bars of a cell
+    const std::vector<int16_t>& rises_;  // solid carvings count, the bars of a cell do not
     std::vector<Light> lights_;
     std::vector<int16_t> most_;   // the greatest height in every block and right beside it
     int blocks_ = 0;              // in a row

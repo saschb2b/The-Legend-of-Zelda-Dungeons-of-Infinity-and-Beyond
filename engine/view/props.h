@@ -138,6 +138,7 @@ struct Props {
     // What lies on two posts over a way, a village's gate: its place on the ground, and how high its lower side is. Light gets below it.
     struct Beam {
         float left = 0, back = 0, right = 0, front = 0, low = 0;
+        bool statue = false;  // A lamp shines past it as through bars, but window light has its whole outline.
     };
     std::vector<Beam> beams;
     // The bars of a cell and the beam on them, from wall to wall: whatever of a body there gets higher than `low`. A lamp shines through between them, and in the same way past a
