@@ -1,4 +1,5 @@
 if(NovaParty_IsOn() && NovaPartyFriends_Step()) exit; //on his friend's hands, in the air, or a small light
+NovaHands_Step();
 
 //States that exit right away
 
@@ -151,6 +152,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 	keyLeft = input_check("left");
 	keyRight = input_check("right");
 	NovaThird_Steer();
+	NovaHands_Steer();
 
 
 	Action[ActionKey.Up] = keyUp || MoveAssistDir == UP;
@@ -161,7 +163,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 	if(!global.ArcadeVP_Show && State != LinkState.Star){
 
-		Action[ActionKey.Sword] = input_check_pressed("sword") || NovaThird_Strikes(true);
+		Action[ActionKey.Sword] = input_check_pressed("sword") || NovaThird_Strikes(true) || NovaHands_Strikes();
 
 
 		Action[ActionKey.Interact] = input_check_pressed("action");
@@ -268,7 +270,7 @@ if(Castle_Entering && oLink.State != LinkState.AutoMove && global.DB_Inst == noo
 
 if(SwordCharge > 0){
 
-	if(input_check("sword") || NovaThird_Strikes()){
+	if(input_check("sword") || NovaThird_Strikes() || NovaHands_Holds()){
 
 		SwordCharge += SwordChargeSpeed;
 

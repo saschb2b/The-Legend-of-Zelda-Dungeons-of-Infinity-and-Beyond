@@ -80,6 +80,11 @@ msgctxt "arcade.do.strike"
 msgid "Strike"
 msgstr "たたく"
 
+#. At the pool table: the hero has the white ball in his hand, and lays it down where he likes
+msgctxt "arcade.do.put_down"
+msgid "Place"
+msgstr ""
+
 #. On the cucco: it calls
 msgctxt "arcade.do.cluck"
 msgid "Cluck"
@@ -175,7 +180,7 @@ msgstr "ゲームをはじめる"
 #. Over the button, at the very first visit. The original game is the one that ours stands on
 msgctxt "browser.first_start"
 msgid "The first start loads the original game, {all} MB."
-msgstr "初回はオリジナル版（{all} MB）をダウンロードします。"
+msgstr "初回はオリジナル版（{all} MB）をダウンロードします。"
 
 #. Over the button, at every later visit
 msgctxt "browser.ready"
@@ -185,7 +190,7 @@ msgstr "準備ができました。"
 #. Over a bar that grows
 msgctxt "browser.loading"
 msgid "Loading the original game · {loaded} of {all} MB"
-msgstr "オリジナル版をダウンロード中　{loaded} / {all} MB"
+msgstr "オリジナル版をダウンロード中　{loaded} / {all} MB"
 
 #. Over the bar. PortMaster is the website that the original comes from
 msgctxt "browser.busy"
@@ -272,6 +277,11 @@ msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 msgstr "通信が途切れました。接続を確かめて、もう一度お試しください。"
 
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+msgstr ""
+
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
@@ -330,8 +340,10 @@ msgid "I have 13 sons at home, I hope they are ok."
 msgstr "家に息子が13人いるんだよ。みんな元気でいるかねえ。"
 
 #. Somebody in a prison cell, who says one of these sentences after the other
+#, fuzzy
+#| msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
 msgctxt "dungeon.prisoner.mother.2"
-msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+msgid "Their names are Marky, Ricky, Danny, Terry, Mikey and Davey. Then come Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
 msgstr "マーキー、リッキー、ダニー、テリー、マイキー、デイビー、ティミー。トミー、ジョーイ、ロビー、ジョニー、ブライアン、それからウィル。"
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
@@ -492,8 +504,10 @@ msgid "You are cleverly disguised as a responsible adult."
 msgstr "お見事です。どこから見ても、ちゃんとした大人に化けています。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
+#, fuzzy
+#| msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
 msgctxt "dungeon.fortune.says.11"
-msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+msgid "You don’t have to be faster than the bear. You just have to be faster than the slowest guy running from it."
 msgstr "クマより速くなくても、一緒に逃げる一番ののろまに勝てば十分。"
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
@@ -620,8 +634,10 @@ msgid "Ok, thanks anyways, goodbye my friend."
 msgstr "そうかい。まあ、聞いてくれてありがとう。じゃあ、元気でな。"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
+#, fuzzy
+#| msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 msgctxt "dungeon.pezo.tells"
-msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
+msgid "Great! I have a friend who lives in the rebel village. She is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 msgstr ""
 "ありがたい！　反乱軍の村に、わしの大事な女友だちがいてな。\n"
 "\n"
@@ -3613,6 +3629,11 @@ msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 msgstr "ネズミ"
 
+#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
+msgctxt "menus.setup.heroes.10"
+msgid "Taper"
+msgstr ""
+
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
@@ -4739,6 +4760,26 @@ msgctxt "options.look_invert.help"
 msgid "Up looks down and down looks up while the camera is behind Link."
 msgstr "後ろからの視点で、上に動かすと下を、下に動かすと上を向きます。"
 
+#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+msgctxt "options.right_stick"
+msgid "Right stick"
+msgstr ""
+
+#. First choice for the right stick: pushing it swings the sword that way
+msgctxt "options.right_stick.1"
+msgid "Sword"
+msgstr ""
+
+#. Second choice for the right stick: pushing it does nothing (clicking it still opens Status)
+msgctxt "options.right_stick.2"
+msgid "Nothing"
+msgstr ""
+
+#. Below the rows
+msgctxt "options.right_stick.help"
+msgid "Push it to strike that way."
+msgstr ""
+
 #. What stands beside a switch.
 msgctxt "options.toggle.1"
 msgid "Off"
@@ -4809,6 +4850,11 @@ msgstr "HD-2D表示"
 msgctxt "options.hd2d.help"
 msgid "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."
 msgstr "立体の部屋に光と影が落ち、立ち姿のキャラクターを斜め上から見ます。オフで原作の2D表示になります。"
+
+#. Options, Display. Two lines below the HD-2D switch, or seven beside it on a phone. Only on a device where the driver took too long.
+msgctxt "options.hd2d_slow.help"
+msgid "Raised rooms under a tilted camera. This device's graphics driver needs many minutes to get them ready, at every start, so they are off."
+msgstr ""
 
 msgctxt "options.hd2d_quality"
 msgid "HD-2D quality"
@@ -4899,14 +4945,16 @@ msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
 msgstr "1秒に表示する最大枚数です。初期値は画面に合わせます。減らすと発熱やファンの音を抑えられます。"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
 msgctxt "options.hdr_white"
 msgid "HDR brightness"
 msgstr "HDRの明るさ"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
+#, fuzzy
+#| msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
 msgctxt "options.hdr_white.help"
-msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
+msgid "How bright white is, and how bright a flame may be. The page behind this shows both. In a dark room less is easier on the eyes."
 msgstr "白の明るさです。光るものはさらに明るくなります。「自動」は他のゲームに合わせます。暗い部屋では低めがおすすめです。"
 
 #. This word itself is what one looks at: it is as white as it gets
@@ -4914,15 +4962,50 @@ msgctxt "options.hdr_white.sample"
 msgid "White"
 msgstr "白"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR): as the screen itself says
 msgctxt "options.hdr_white.automatic"
 msgid "Automatic"
 msgstr "自動"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. The same, if the player has chosen a number
+msgctxt "options.hdr_white.custom"
+msgid "Custom"
+msgstr ""
+
+#. How bright white or the brightest light is on a screen with a higher range of brightness (HDR). "nits" is the unit
 msgctxt "options.hdr_white.nits"
 msgid "{number} nits"
-msgstr "{number} nits"
+msgstr "{number} nits"
+
+#. The page for the brightness of a screen with HDR: the first of its two rows, and the heading on a sheet of parchment above them. White paper and white
+#. words are as bright as this
+msgctxt "options.hdr_page.white"
+msgid "White"
+msgstr ""
+
+#. The page for the brightness of a screen with HDR: the second of its two rows, and the heading on a sheet of parchment above them. No flame and no lightning
+#. is brighter than this
+msgctxt "options.hdr_page.light"
+msgid "Brightest light"
+msgstr ""
+
+#. The page for the brightness of a screen with HDR: the value of a row that the player has not changed. The number is what the screen says of itself. One line
+#. between two arrows
+msgctxt "options.hdr_page.automatic"
+msgid "Automatic ({number} nits)"
+msgstr ""
+
+#. The page for the brightness of a screen with HDR: what to look for while the first row is chosen. It stands on the sheet of parchment that is meant with
+#. "this page"
+msgctxt "options.hdr_page.white.help"
+msgid "This page should be easy to read, and never dazzle you. Automatic is as bright as your other programs."
+msgstr ""
+
+#. The page for the brightness of a screen with HDR: what to look for while the second row is chosen. Beside it there is a window full of light with a small
+#. sun in it, which one sees less and less
+msgctxt "options.hdr_page.light.help"
+msgid "Go up until the sun in the light has just disappeared. That is as bright as your display can be."
+msgstr ""
 
 msgctxt "options.frame_rate"
 msgid "Frame rate"
@@ -5092,6 +5175,86 @@ msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "案内に使うボタンの絵を選びます。通常は「自動」で判別します。表示が合わなければ変更してください。"
 
+#. Small heading above a group of options.
+msgctxt "options.motion"
+msgid "Motion"
+msgstr ""
+
+#. Small heading above a group of options.
+msgctxt "options.light"
+msgid "Light"
+msgstr ""
+
+#. Small heading above a group of options.
+msgctxt "options.play"
+msgid "Play"
+msgstr ""
+
+#. A row in Accessibility, one line.
+msgctxt "options.shaking"
+msgid "Shaking"
+msgstr ""
+
+#. Help below the option, two lines.
+msgctxt "options.shaking.help"
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr ""
+
+#. A row in Accessibility, one line.
+msgctxt "options.flashes"
+msgid "Flashes"
+msgstr ""
+
+#. Help below the option, two lines.
+msgctxt "options.flashes.help"
+msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
+msgstr ""
+
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr ""
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr ""
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr ""
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr ""
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr ""
+
+#. A row in Accessibility, one line.
+msgctxt "options.fire"
+msgid "Flickering fire"
+msgstr ""
+
+#. Help below the option, two lines.
+msgctxt "options.fire.help"
+msgid "Turn off the flicker to keep the light steady. The flames still move."
+msgstr ""
+
+#. A row in Accessibility, one line.
+msgctxt "options.dark"
+msgid "Light in dark rooms"
+msgstr ""
+
+#. Help below the option, two lines.
+msgctxt "options.dark.help"
+msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
+msgstr ""
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "ハート無限"
@@ -5149,9 +5312,9 @@ msgid "Restore default audio settings?"
 msgstr "音の設定を初期値に戻しますか？"
 
 #. The question before the defaults come back, and below it what happens then.
-msgctxt "options.restore.assist"
-msgid "Restore default assist settings?"
-msgstr "アクセシビリティを初期値に戻しますか？"
+msgctxt "options.restore.accessibility"
+msgid "Reset accessibility settings?"
+msgstr ""
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5604,8 +5767,10 @@ msgid "Controls"
 msgstr "操作"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
+#, fuzzy
+#| msgid "Assist"
 msgctxt "options.tabs.5"
-msgid "Assist"
+msgid "Accessibility"
 msgstr "アクセシビリティ"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
@@ -5621,23 +5786,23 @@ msgstr ""
 "原作：Dungeons of Infinity {version}\n"
 "（Justin Bohemier 作）"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
 msgid "Keep HDR?"
 msgstr "HDRを使い続けますか？"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.wait"
 msgid "If anything looks wrong, just wait. It goes off in {count} second."
 msgid_plural "If anything looks wrong, just wait. It goes off in {count} seconds."
 msgstr[0] "表示がおかしいときはそのままお待ちください。あと{count}秒でオフになります。"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.yes"
 msgid "Keep it"
 msgstr "このまま使う"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.no"
 msgid "Switch it off"
 msgstr "オフにする"
@@ -6354,6 +6519,21 @@ msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 msgstr "仲間を待っています"
 
+#. The same when three or four play together. One line
+msgctxt "play.alert.waits_all"
+msgid "Waiting for your friends"
+msgstr ""
+
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr ""
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr ""
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6396,6 +6576,13 @@ msgid ""
 msgstr ""
 "ありがとう、みんな。\n"
 "君たちこそハイラルの勇者だ。"
+
+#. After the last fight, when three or four have played together
+msgctxt "play.end.thanks_all"
+msgid ""
+"Thanks to all of you,\n"
+"the heroes of Hyrule."
+msgstr ""
 
 #. After the last fight
 msgctxt "play.end.peace"
@@ -6666,10 +6853,20 @@ msgctxt "setup.other_things"
 msgid "There are other things in {folder}, so the folder savedata is still there. Please delete it yourself if it belongs to this game."
 msgstr "{folder}にほかのファイルがあるため、savedataフォルダーを残しました。このゲームのものなら、ご自身で削除してください。"
 
+#. One line under the opening light if the game needs more than ten seconds to prepare its pictures
+msgctxt "start.preparing"
+msgid "Getting ready. The first start takes longest."
+msgstr ""
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"
 msgstr "読み込み中"
+
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
+msgctxt "start.hdr"
+msgid "Preparing HDR"
+msgstr ""
 
 #. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
 msgctxt "start.loading"
@@ -6694,7 +6891,7 @@ msgstr "こんなに時間がかかるのは初回だけです。"
 #. Below the bar: so many megabytes have come
 msgctxt "start.amount"
 msgid "{loaded} of {all} MB"
-msgstr "{loaded} / {all} MB"
+msgstr "{loaded} / {all} MB"
 
 #. Below the bar, during a short pause
 msgctxt "start.waits_for_network"
@@ -6775,6 +6972,11 @@ msgstr "別のウィンドウでダウンロード中です。"
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 msgstr "終わり次第、こちらも先に進みます。"
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+msgstr ""
 
 #. The large line
 msgctxt "start.wrong_file"
@@ -7251,6 +7453,22 @@ msgid "If you see him, please tell him that Doris misses him."
 msgstr "あの人に会えたら、伝えておくれ。ドリスが会いたがってるって。"
 
 #. The first page is what she says. Behind the empty line begins Pezo's letter, which Link reads to her
+#, fuzzy
+#| msgid ""
+#| "Cough...Cough...Now please\n"
+#| "read me his *letter*...\n"
+#| "\n"
+#| "'My dearest Doris,\n"
+#| "I lay here in my cold cell, thinking about you.\n"
+#| "Jail is lonely at night and my heart aches living without you.\n"
+#| "Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+#| "I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
+#| "\n"
+#| "I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+#| "Though distance may keep us apart\n"
+#| "for the moment, you are embedded deep within my heart.\n"
+#| "Love always,\n"
+#| "Pezo.'"
 msgctxt "village.old_lady.reads"
 msgid ""
 "Cough...Cough...Now please\n"
@@ -7259,10 +7477,10 @@ msgid ""
 "'My dearest Doris,\n"
 "I lay here in my cold cell, thinking about you.\n"
 "Jail is lonely at night and my heart aches living without you.\n"
-"Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+"Sleeping alone between these cold walls, I cry. I imagine us under warm blankets. I caress you as moonbeams guide us through our dreams.\n"
 "I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
 "\n"
-"I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+"I will always be with you. In our dreams we ride the clouds, holding hands, laughing and smiling, as we once did.\n"
 "Though distance may keep us apart\n"
 "for the moment, you are embedded deep within my heart.\n"
 "Love always,\n"
@@ -7755,8 +7973,10 @@ msgid "Drunkenness is nothing but voluntary madness."
 msgstr "酔っぱらいってのは、好きこのんで正気を手放したやつのことさ。"
 
 #. She stands in the pub beside the stranger who talks to her
+#, fuzzy
+#| msgid "This creep's been bothering me,| can you ask him to leave me alone?"
 msgctxt "village.barmaid.creep"
-msgid "This creep's been bothering me,| can you ask him to leave me alone?"
+msgid "This creep's been bothering me.| Can you ask him to leave me alone?"
 msgstr "この人、しつこくて困ってるの。|ほっといてくれって言ってくれない？"
 
 #. She stands in the pub beside the stranger who talks to her
@@ -7949,8 +8169,10 @@ msgstr ""
 "なんともふしぎな本だ！"
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#, fuzzy
+#| msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
 "おお、リンク。また会えてうれしいぞ。なに？　アグニムを倒しに行くとな？　そいつは頼もしい！\n"
 "\n"

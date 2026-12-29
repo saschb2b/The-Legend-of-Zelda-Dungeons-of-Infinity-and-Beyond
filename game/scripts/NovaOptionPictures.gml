@@ -358,6 +358,10 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
         case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
+        case "right_stick":
+            NovaPad_DrawGamepad(px, py - 44, 0.56, value == 0 ? {__type: "gamepad axis", __value: gp_axisrh} : undefined);
+            if (value == 0) NovaOptions_DrawThing(sItem_Sword, 0, px, py + 4, 1.6);
+            break;
         case "between":
             for (var side = -1; side <= 1; side += 2) {
                 NovaStage_Shade(px + side * 31, py, 32, 0.7);

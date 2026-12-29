@@ -102,10 +102,10 @@ function NovaPartyWire_Step() {
         down |= wire.tap << 23;
         wire.repeats--;
     }
-    var pull = NovaPlay_Finger();
+    var left = NovaHands_WireLeft(pushes), right = NovaHands_WireRight(NovaPlay_Finger());
     // A small turn of the near end of the pole, for this picture alone. The block waits for both devices.
-    if (instance_exists(oNovaIce)) wire.ice = [beyond_party_only(), pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]];
-    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
+    if (instance_exists(oNovaIce)) wire.ice = [beyond_party_only(), left[0], left[1], right[0], right[1]];
+    beyond_party_hold(down, left[0], left[1], right[0], right[1]);
     beyond_party_listen(false);
     NovaPartyWire_Hears();
     wire.device = [variable_struct_get(player, "__profile_name"), variable_struct_get(player, "__source_array")];

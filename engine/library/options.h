@@ -71,6 +71,7 @@ struct Options {
     ControllerKind controller = ControllerKind::kNintendo;  // what stands on the buttons of --input
     bool is_small_controller = false;  // with neither sticks nor lower shoulders
     std::vector<ScriptedPress> second, third, fourth;  // on other controllers. Empty without one
+    std::vector<ScriptedPush> second_sticks;           // sticks on the second controller
     std::vector<ScriptedPress> keys;
     std::vector<ScriptedMouse> mouse;
     bool touched = false;              // whether there is --touch

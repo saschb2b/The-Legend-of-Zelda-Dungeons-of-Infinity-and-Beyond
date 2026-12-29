@@ -107,6 +107,7 @@ int App::start(int count, char** arguments) {
     if (options_.scripted) input_.controllers.add_script(options_.input, options_.controller, options_.is_small_controller);
     if (!options_.sticks.empty()) input_.controllers.push_sticks(options_.sticks);
     if (!options_.second.empty()) input_.controllers.add_script(options_.second, ControllerKind::kPlayStation5, false, 1);
+    if (!options_.second_sticks.empty()) input_.controllers.push_sticks(options_.second_sticks, 1);
     if (!options_.third.empty()) input_.controllers.add_script(options_.third, ControllerKind::kNintendo, false, 2);
     if (!options_.fourth.empty()) input_.controllers.add_script(options_.fourth, ControllerKind::kXbox, false, 3);
     input_.start(!options_.hidden);
