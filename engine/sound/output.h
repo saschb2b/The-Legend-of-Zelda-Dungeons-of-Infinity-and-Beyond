@@ -39,6 +39,7 @@ public:
     void advance(int64_t frames);
 
 private:
+    friend class SoundLink;
     void take_orders(bool heard);
     void start(const SoundOrder& order);
     void end(Voice& voice);

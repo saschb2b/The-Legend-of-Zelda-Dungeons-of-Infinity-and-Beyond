@@ -7,6 +7,7 @@
 
 #include "view/cells.h"
 #include "view/chance.h"
+#include "view/ground_reader.h"
 #include "view/room_cells.h"
 #include "view/sheet.h"
 #include "view/tile_pictures.h"
@@ -154,7 +155,10 @@ FreePools::Part FreePools::read(const Sheet& sheet, const TilePictures& pictures
             const uint32_t floor = tiles.at(from.floor, column, row);
             const bool is_bare = sheet.prop(floor, Sheet::kFloor).shape == Prop::kFlat;
             lay(is_bare ? floor : find_bare_floor(sheet, [&](int far) { return tiles.at(from.floor, column + far, row); }), part.floor);
-            if (part.tiles.back() == kNone) continue;
+            if (part.tiles.back() == kNone) {
+                if (ground_tile(floor).ground == GroundStyle::kRugHem) part.hems.push_back(static_cast<int>(part.tiles.size()) - 1);
+                continue;
+            }
             for (const int map : {from.water, from.walls}) {
                 const uint32_t tile = tiles.at(map, column, row);
                 if (Sheet::liquid(tile) != Liquid::kNone) lay(tile, part.drawn);
@@ -200,6 +204,9 @@ bool FreePools::step() {
     const int last = std::min(row_ + std::max(phase.pixels / part_.width, 1), part_.height);
     for (; row_ < last; row_++) (this->*phase.paint)(phase.goes_up ? part_.height - 1 - row_ : row_);
     if (row_ == part_.height) phase_++, row_ = 0;
+    if (phase_ == std::size(kPhases) && part_.is_thick) {
+        for (const int tile : part_.hems) wet_hem(tile);
+    }
     return true;
 }
 
@@ -497,6 +504,31 @@ void FreePools::finish(int y) {
         const float deep = std::clamp(sum / all, least, std::max(least, most));
         result_.rgba[i * 4] = static_cast<uint8_t>(std::clamp((deep + kHighest) / (kDeepest + kHighest) * 255 + 0.5f, 0.0f, 255.0f));
         result_.rgba[i * 4 + 1] = 255;
+    }
+}
+
+// The pool goes under the rug. Leave the rolled edge and the ends of its threads above the surface. The cloth takes up some of the red.
+// Green tells the shader that this edge belongs to a free pool. Otherwise it lays the joints of a stone curb across the gold.
+void FreePools::wet_hem(int tile) {
+    if (!covers_[static_cast<size_t>(tile)]) return;
+    const int columns = part_.width / kTile, left = tile % columns * kTile, top = tile / columns * kTile;
+    const auto along = [&](int x, int y, int dx, int dy) {
+        if (x < 0 || x >= part_.width || y < 0 || y >= part_.height || !part_.drawn[at(x, y)]) return;
+        if (part_.tiles[static_cast<size_t>(y / kTile * columns + x / kTile)] != kFree) return;
+        const int fringe = dy && chance(x, y, 31) >= 0.5 ? 2 : 1;
+        for (int i = -fringe; i < kTile; i++) {
+            uint8_t* const here = &result_.rgba[4 * at(x + (i + 1) * dx, y + (i + 1) * dy)];
+            // 51 is the surface. Each pixel further in is a tenth of a pixel higher.
+            const uint8_t depth = static_cast<uint8_t>(37 - 5 * i);
+            here[0] = i < 0 ? depth : std::max(here[0], depth);
+            here[1] = 255;
+        }
+    };
+    for (int i = 0; i < kTile; i++) {
+        along(left - 1, top + i, 1, 0);
+        along(left + kTile, top + i, -1, 0);
+        along(left + i, top - 1, 0, 1);
+        along(left + i, top + kTile, 0, -1);
     }
 }
 

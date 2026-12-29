@@ -200,7 +200,7 @@ class PageTests(unittest.TestCase):
             folder = Path(folder)
             pages = []
             for version, pack in (('0.1.0', 'a pack'), ('0.2.0', 'a newer pack')):
-                for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'beyond.pack': pack}.items():
+                for name, text in {'beyond.js': PROGRAM, 'beyond.wasm': 'wasm', 'speaker.wasm': 'speaker', 'beyond.pack': pack}.items():
                     (folder / name).write_text(text)
                 with patch('builtins.print'):
                     pages.append(build.web(version, folder / 'beyond.js', folder / version))

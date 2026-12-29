@@ -21,7 +21,8 @@ OWN = {
     'handheld': ('platforms/handheld/',),
     'linux': ('platforms/linux/', 'platforms/recomplauncher.json', *SHARED),
     'switch': ('platforms/switch/',),
-    'web': ('platforms/browser/', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
+    'web': ('platforms/browser/', 'engine/sound/browser/', 'engine/sound/page.cpp', 'tests/platforms/browser_sound.mjs',
+            'tests/platforms/speaker.mjs', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
     'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py', 'engine/view/driver_trial.h'),
 }
