@@ -57,8 +57,12 @@ def homes(site, version):
     """The pages share the game and media at the root. Only the English page chooses a language."""
     pages = {file.name.split('.')[1]: json.loads(file.read_text(encoding='utf-8')) for file in sorted((ROOT / 'game/text').glob('site.*.json'))}
     for code, words in pages.items():
-        if words.keys() != pages['en'].keys():
-            raise ValueError(f"site.{code}.json differs from English at {sorted(words.keys() ^ pages['en'].keys())}")
+        missing = [key for key in pages['en'] if not words.get(key, '').strip()]
+        if missing:
+            if code == 'en':
+                raise ValueError(f"site.en.json has empty texts at {', '.join(missing)}")
+            print(f"site.{code}.json uses English for {', '.join(missing)}", file=sys.stderr)
+            words.update({key: pages['en'][key] for key in missing})
     # Alphabetically by the name in each language, grouped by script.
     script = {'ru': 1, 'ja': 2, 'ko': 3, 'zh-Hans': 4, 'zh-Hant': 5}
     order = sorted(pages, key=lambda code: (script.get(code, 0), pages[code]['language'].casefold()))

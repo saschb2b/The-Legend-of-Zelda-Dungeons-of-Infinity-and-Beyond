@@ -1,4 +1,5 @@
 """The website that platforms/site.py puts together."""
+import io
 import json
 import re
 import tempfile
@@ -80,7 +81,9 @@ class SiteTest(unittest.TestCase):
                     self.assertTrue(any(folder.glob(re.sub(r'(\$\{\w+\})+', '*', reference))))
 
     def test_home_pages(self):
-        site.homes(self.site, '3.0.0')
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as notes:
+            site.homes(self.site, '3.0.0')
+        self.assertFalse(notes.getvalue(), notes.getvalue())
         texts = site.ROOT / 'game/text'
         words = {file.name.split('.')[1]: json.loads(file.read_text()) for file in texts.glob('site.*.json')}
         menu = 'de en es fr it nl pl pt-BR tr ru ja ko zh-Hans zh-Hant'.split()
@@ -116,14 +119,22 @@ class SiteTest(unittest.TestCase):
                     pattern = fr' {field}="([^"]*)"'
                     self.assertEqual(re.findall(pattern, english), re.findall(pattern, page.replace('../', '')), field)
 
-    def test_missing_word_names_the_page_and_key(self):
-        english = (site.ROOT / 'game/text/site.en.json').read_text()
-        other = json.loads(english)
-        del other['controls.ios_open']
-        self.write(self.folder / 'game/text', {'site.en.json': english, 'site.fr.json': json.dumps(other)})
-        self.write(self.folder / 'web', {'index.html': '', 'language.js': ''})
-        with mock.patch.object(site, 'ROOT', self.folder), self.assertRaisesRegex(ValueError, 'site.fr.json.*controls.ios_open'):
+    def test_missing_words_use_english_and_name_each_page_and_key(self):
+        english = json.loads((site.ROOT / 'game/text/site.en.json').read_text())
+        english['future'] = 'Bread & butter'
+        partial = dict(english, intro='Bonjour', future='  ')
+        del partial['controls.ios_open']
+        german = dict(english)
+        del german['future']
+        self.write(self.folder / 'game/text', {'site.en.json': json.dumps(english), 'site.fr.json': json.dumps(partial), 'site.de.json': json.dumps(german)})
+        self.write(self.folder / 'web', {'index.html': '@@intro@@|@@future@@|@@CONTROLS@@', 'language.js': ''})
+        with mock.patch.object(site, 'ROOT', self.folder), mock.patch('sys.stderr', new_callable=io.StringIO) as notes:
             site.homes(self.site, '3.0.0')
+        self.assertIn('site.de.json uses English for future', notes.getvalue())
+        self.assertIn('site.fr.json uses English for controls.ios_open, future', notes.getvalue())
+        intro, future, controls = (self.site / 'fr/index.html').read_text().split('|')
+        self.assertEqual((intro, future), ('Bonjour', 'Bread &amp; butter'))
+        self.assertEqual(json.loads(controls)['ios_open'], english['controls.ios_open'])
 
     def test_language_note_follows_the_game(self):
         for enabled in (False, True):
