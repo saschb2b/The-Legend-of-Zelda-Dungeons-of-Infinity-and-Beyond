@@ -63,6 +63,18 @@ void MeadowBuilder::grow_wayside(int column, int row) {
     const Own own(left, top);
     const double wild = wild_at(left + middle, top + middle);
     planter_.go_to(here.lower ? Meadow::kOnLower : Meadow::kOnUpper, here.lower ? kLowerFloor : 0);
+    // Where a sandy path joins a street, its old fringe no longer runs across the way. What grows follows the shoulders instead.
+    for (const GroundPlan::End& end : ends_[!here.lower]) {
+        const float x = static_cast<float>(column * kTile + kTile / 2), y = static_cast<float>(row * kTile + kTile / 2);
+        const float out = end.along(x, y), side = std::fabs(end.across(x, y));
+        if (out < -12 || out > 28 || side > end.half) continue;
+        if (side < 10) return;
+        if (out >= 8 && own(31) < 0.42 + 0.34 * wild) {
+            const double at_x = left + own.between(32, 1, 7), at_y = top + own.between(33, 1, 7);
+            grow_something(at_x, at_y, Matter::kEarth, false, own(34));
+        }
+        return;
+    }
     if (here.grows == kGrowsStone) planter_.add_pebble(left + 4, top + 5, 4.0, Planter::kOchre);
     if (here.grows == kGrowsPebble) planter_.add_pebble(left + 4, top + 4.2, 2.4, Planter::kOchre);
     if (const GrowthLine* const line = line_of(here.grows)) {

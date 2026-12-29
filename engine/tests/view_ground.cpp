@@ -63,6 +63,39 @@ void test_reading() {
     check(plan.stones.size() == 2 && plan.stones[0].corner_y[4] - plan.stones[0].corner_y[0] > 12 && plan.stones[1].corner_y[4] - plan.stones[1].corner_y[0] < 7, "the two halves of a slab are one stone, a half alone is a small one");
 }
 
+// The last kerb in one room, the sandy way in the next. Both must see the same stones.
+void test_end_of_street() {
+    Room both(32, 16);
+    both.lay(Map::kFloor, 0, 0, 32, 16, 44, 34);
+    both.lay(Map::kFloor, 1, 5, 13, 6, 30, 80);
+    for (const int row : {4, 11}) both.lay(Map::kWater, 1, row, 14, 1, 32, 80, 1, 1);
+    both.lay(Map::kWater, 14, 5, 1, 6, 32, 80, 1, 1);
+    both.lay(Map::kWater, 17, 6, 14, 4, 37, 78, 1, 1);
+    Room side(16, 16);
+    const auto read = [&](int first, bool outdoors) {
+        RoomTiles tiles = both.tiles(outdoors);
+        tiles.column = first;
+        tiles.x = first * kTile;
+        tiles.columns = side.columns;
+        return read_ground(Sheet(), pictures(), tiles, side.cells, true, first);
+    };
+    const GroundPlan west = read(0, true), east = read(16, true);
+    check(west.ends.size() == 1 && east.ends.size() == 1, "both rooms see where the street ends");
+    check(west.ground(127, 64) == Style::kTrodden && east.ground(0, 64) == Style::kTrodden && east.ground(0, 44) == Style::kGarden, "feet have worn a narrow way across the border");
+    int loose = 0;
+    for (const GroundPlan::Stone& one : west.stones) {
+        if (one.x < 120 || one.buried == 0) continue;
+        loose++;
+        check(std::any_of(east.stones.begin(), east.stones.end(), [&](const GroundPlan::Stone& other) {
+            return std::fabs(one.x - (128 + other.x)) < 0.001f && one.y == other.y && one.buried == other.buried;
+        }), "each loose stone is the same one on both sides");
+    }
+    check(loose > 0, "some of the last stones have rolled on");
+    check(read(0, false).ends.empty(), "the same paving indoors stays whole");
+    both.at(Map::kDecor, 15, 8) = tile(15, 80);
+    check(read(0, true).ends.empty() && read(16, true).ends.empty(), "the kerb before a doorstep stays whole");
+}
+
 // Before a door in the mines, and the curtains before that of the golden shop
 void test_doors() {
     Room room(16, 12);
@@ -560,6 +593,7 @@ void test_leaves() {
 int main() {
     test_tiles();
     test_reading();
+    test_end_of_street();
     test_doors();
     test_path();
     test_hidden();

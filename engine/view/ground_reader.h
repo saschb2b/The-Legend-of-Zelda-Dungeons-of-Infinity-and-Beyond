@@ -24,6 +24,9 @@ GroundTile ground_tile(uint32_t tile);
 // the desert, or what stands there and is built by others.
 bool is_part_of_ground(uint32_t tile);
 
+// Only where the street runs out onto open earth. Both rooms at a border read the same end.
+void fray_streets(const RoomTiles& tiles, GroundPlan& ground);
+
 // Reads that of the upper floor or of the lower one in steps, for a large room takes more than a millisecond. `number` tells rooms apart. All the rest
 // has to stay until the last step. Only the tiles belong to the game, so each step wants them as they are then.
 class GroundReader {
