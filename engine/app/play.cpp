@@ -253,6 +253,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     if (options.room_memory > 0) engine.hd_view.workshop().keep(static_cast<size_t>(options.room_memory) << 20);
     if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
+    drawing_.graphics.note_first_drawings(options.reports());
     engine.world.start(program.meanwhile);
     engine.world.collision_time.on = program.timings.on();
     engine.world.script_time.on = drawing_.graphics.driver_time.on = drawing_.graphics.late_time.on = program.timings.on() || !program.options.counted();
@@ -346,7 +347,7 @@ AboutProgram& Play::about() { return engine_->about; }
 
 int Play::castle_room() const {
     const Level& level = engine_->hd_view.rooms().level();
-    return level.floor() == 1 && level.next() < 0 ? level.here() : -1;
+    return level.floor() == 1 && level.next() < 0 && !engine_->hd_view.is_black() ? level.here() : -1;
 }
 
 std::string Play::looks() const { return engine_->hd_view.looks(); }
@@ -401,7 +402,8 @@ void Play::draw_for_rooms() {
     if (more) return;
     drawn_rooms_ = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
     const FirstUses::Done& done = room_drawings_.done();
-    log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f", done.count, done.seconds, done.longest);
+    log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f. On the stairs altogether %.3f seconds",
+             done.count, done.seconds, done.longest, Clock::now() - stairs_since_);
     room_drawings_.stop();
 }
 
@@ -529,8 +531,13 @@ bool Play::draw(const ShownPart& part) {
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
     const bool stairs = holds && at_stairs();
-    if (stairs) draw_sign("NovaLoading_Stairs");
-    else if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
+    if (stairs) {
+        if (stairs_since_ < 0) stairs_since_ = begin;
+        draw_sign(begin - stairs_since_ > 1 ? "NovaLoading_LongStairs" : "NovaLoading_Stairs");
+    } else {
+        stairs_since_ = -1;
+        if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
+    }
     engine_->overlay.draw(window.width(), window.height());
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());

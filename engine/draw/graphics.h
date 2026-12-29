@@ -255,10 +255,11 @@ public:
     Prepared count_prepared() const;
     // For the next start, if there is something new since the last question, and after the first start what `file` had. nullptr if not.
     const std::vector<uint8_t>* programs_to_keep() { return programs_.has_news() ? &programs_.take() : nullptr; }
-    // The names of all shaders that somebody has used before they were prepared, so that the picture had to wait for them.
-    // Shaders sent to the driver for the first time since the last picture reached the display.
+    // Shaders used in a new way since the last picture reached the display. Only needed for the start.
+    void note_first_drawings(bool on) { notes_ways_ = on || tells_ways_; }
     const std::vector<std::string_view>& first_drawings() const { return first_drawings_; }
     void clear_first_drawings() { first_drawings_.clear(); }
+    // The names of all shaders that somebody has used before they were prepared, so that the picture had to wait for them.
     const std::vector<std::string_view>& late_shaders() const { return late_shaders_; }
     Stopwatch late_time, driver_time;  // so long for these, and until the system had taken what was sent to it and had given pixels back
     void set_shader(int shader);  // -1 for normal drawing
@@ -465,6 +466,11 @@ private:
         uint32_t used = 0;           // number of the submit that draws it next
     };
 
+    // The blend factors of the scripts, and the constant alpha for a mark.
+    static constexpr uint32_t kFactors[] = {gl::kZero, gl::kOne, gl::kSourceColour, gl::kOneMinusSourceColour, gl::kSourceAlpha,
+                                            gl::kOneMinusSourceAlpha, gl::kTargetAlpha, gl::kOneMinusTargetAlpha, gl::kTargetColour,
+                                            gl::kOneMinusTargetColour, gl::kSourceAlphaSaturate, gl::kConstantAlpha};
+
     // Everything a drawing depends on, compared byte by byte. Textures and the target are places in textures_.
     struct State {
         int target = 0;
@@ -610,6 +616,7 @@ private:
     bool join_later(size_t place, int number);
     void send(const Command& command);
     void send_target(const State& state);
+    void note_drawing(const Command& command);
     void send_shader(const State& state);
     void send_uniform(const Shader::Uniform& uniform, const uint32_t* values);
     void send_small(const Shader& shader);
@@ -663,6 +670,7 @@ private:
     std::vector<size_t> spare_surfaces_;    // removed ones that wait for a new surface of their size
     std::vector<Block> blocks_ = std::vector<Block>(1);
     std::vector<Shader> shaders_;
+    bool notes_ways_ = false, tells_ways_ = false;
     std::vector<std::string_view> late_shaders_, first_drawings_;
     std::deque<std::string> settled_texts_;  // the names and texts of those that settle() has added
     KeptPrograms programs_;

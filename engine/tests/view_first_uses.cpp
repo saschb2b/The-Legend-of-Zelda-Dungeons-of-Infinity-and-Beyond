@@ -102,6 +102,7 @@ void test_drawing(Drawing& drawing, Quality quality) {
     graphics.submit();
     const size_t blocks = graphics.count_blocks(), surfaces = graphics.count_surfaces(), late = graphics.late_shaders().size();
     const bool blends = graphics.blending();
+    graphics.note_first_drawings(true);
     FirstUses uses(graphics);
     int seen = 0;
     for (const FirstUses::Place place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
@@ -121,6 +122,13 @@ void test_drawing(Drawing& drawing, Quality quality) {
     uses.work(quality, FirstUses::kTitle, small, 1000);
     check(graphics.first_drawings().empty(), "a later picture does not claim their first uses");
     check(uses.done().count > seen, "somebody else may begin anew");
+    uses.work(quality, FirstUses::kTitle, small, 1000, true);
+    const auto& changed = graphics.first_drawings();
+    check(std::find(changed.begin(), changed.end(), "soft down") != changed.end(), "a second format is another first use");
+    check(std::find(changed.begin(), changed.end(), "touch") == changed.end(), "the shadows keep their format");
+    graphics.clear_first_drawings();
+    uses.work(quality, FirstUses::kTitle, small, 1000, false);
+    check(graphics.first_drawings().empty(), "coming back to the first format is no first use");
     uses.stop();
     check(graphics.count_blocks() == blocks && graphics.count_surfaces() == surfaces, "nothing of it is left");
     check(graphics.target() == 0 && graphics.blending() == blends && graphics.shader() == -1, "everything is set as before");

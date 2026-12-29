@@ -101,6 +101,7 @@ std::vector<std::string_view> FirstUses::names() {
 }
 
 void FirstUses::find(Quality quality, Place place, const std::vector<int>& shaders) {
+    if (!is_found_) done_ = {};
     is_found_ = true;
     quality_ = quality, place_ = place;
     uses_.clear();

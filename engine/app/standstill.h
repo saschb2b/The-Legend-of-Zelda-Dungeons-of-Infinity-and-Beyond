@@ -23,9 +23,9 @@ public:
     };
 
     // A picture has come to the display now, by any clock that counts seconds, and that was done since the last one.
-    void shown(double now, const TimeSpent& spent, const std::vector<std::string_view>& first = {}) {
+    void shown(double now, const TimeSpent& spent, const std::vector<std::string_view>& first = {}, bool count = true) {
         if (begin_ < 0) begin_ = now;
-        if (!is_over_ && last_ >= 0) add(now - last_, last_ - begin_, spent, first);
+        if (count && !is_over_ && last_ >= 0) add(now - last_, last_ - begin_, spent, first);
         last_ = now;
         is_over_ = is_over_ || (limit_ > 0 && now - begin_ >= limit_);
     }

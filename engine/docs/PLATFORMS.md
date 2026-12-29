@@ -141,7 +141,7 @@ Gone: "Xbox Wireless Controller"
 No controller, though the system lists it with them: "Framework Laptop 16 Keyboard Module - ISO System Control", 32ac:0018, 3 buttons, 1 axes, 0 hats
 ```
 
-The log also keeps the three longest intervals between pictures from the opening of the title through the first door in the castle. Each lists the shaders that drew for the first time in that interval, even when the driver delayed the work until it showed the picture. Closing the game earlier gives the report up to that point.
+The log also keeps the three longest intervals between pictures from the opening of the title through the first door in the castle. A separate line gives the three longest in the castle after the black stairs. Each lists the shaders used with a new target format, colour mask or blend operation in that interval, even when the driver delayed the work until it showed the picture. Closing the game earlier gives the report up to that point.
 
 Behind the time of a picture that came more than 50 ms after the one before stands what the program did until then, in milliseconds and what took most first. The longest standstills after the start and those of `--time` have it too. `steps`, `drawing` and `showing it`, which is the wait for the display, are the whole of our time, and `elsewhere` is the rest of it, which the system or another program took. Behind a part stand the works in it, one can be inside of another, and nothing is named that took less than a tenth:
 

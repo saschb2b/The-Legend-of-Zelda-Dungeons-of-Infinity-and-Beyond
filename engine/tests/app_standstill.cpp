@@ -55,5 +55,10 @@ int main() {
     check(!passage.is_over() && passage.longest()[1].length == 1, "the way from the title may take longer than twenty seconds");
     check_same(passage.longest()[0].why, "elsewhere 22000, first draws: window, body inside", "the shaders of that picture stay with it");
     check_same(passage.longest()[1].why, "elsewhere 1000, first draws: stairwell", "those of another come only with that one");
+    Standstill castle(0);
+    castle.shown(10, {}, {}, false);
+    castle.shown(18, {}, {"stairs"}, false);
+    castle.shown(18.5, {}, {"window"});
+    check_same(castle.longest()[0].why, "elsewhere 500, first draws: window", "the first visible picture after the stairs keeps only its own time");
     return result();
 }

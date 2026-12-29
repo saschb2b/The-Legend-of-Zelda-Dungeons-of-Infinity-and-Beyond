@@ -202,6 +202,7 @@ private:
     std::unique_ptr<BackgroundPrograms> programs_;
     int title_quality_ = -1;
     FirstUses room_drawings_{drawing_.graphics};
+    double stairs_since_ = -1;  // when the second black picture began
     int drawn_rooms_ = -1;  // quality and light of the last complete set
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;

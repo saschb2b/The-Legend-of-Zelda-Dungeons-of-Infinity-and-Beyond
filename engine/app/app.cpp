@@ -460,7 +460,7 @@ void App::interrupt() {
     if (begun_) play_.about().pace.interrupt(), play_.about().frame_rate.interrupt(), play_.about().journey.benchmark.interrupt();
     timings_.interrupt();
     standstill_.interrupt();
-    if (!window_.visible()) passage_.interrupt();  // count driver stalls even while the game waits on the stairs
+    if (!window_.visible()) passage_.interrupt(), castle_.interrupt();  // count driver stalls even while the game waits on the stairs
 }
 
 // A picture of the first page. It goes by the clock, so that its light is no slower on a slow device. False if the program has to end.
@@ -640,6 +640,7 @@ void App::note_picture(double ahead) {
     if (begun_ && !told_passage_ && options_.reports() && play_.about().pace.latest()) {
         passage_.shown(now, spent_, play_.graphics().first_drawings());
         const int room = play_.castle_room();
+        castle_.shown(now, spent_, play_.graphics().first_drawings(), room >= 0);
         if (entrance_ < 0) entrance_ = room;
         else if (room >= 0 && room != entrance_) tell_passage();
     }

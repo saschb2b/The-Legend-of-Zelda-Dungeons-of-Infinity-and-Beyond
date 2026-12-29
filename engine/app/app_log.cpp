@@ -54,8 +54,10 @@ static std::string longest(const Standstill& times) {
 // The title may have waited longer than the first twenty seconds. Keep the whole way to the castle separately.
 void App::tell_passage() {
     if (std::exchange(told_passage_, true) || !options_.reports()) return;
+    play_.graphics().note_first_drawings(false);
     const std::string text = longest(passage_);
     if (!text.empty()) log_line("The longest standstills since the title opened: %s", text.c_str());
+    if (castle_.longest()[0].length > 0) log_line("Of those in the castle after the black stairs: %s", longest(castle_).c_str());
 }
 
 void App::tell_standstill() {

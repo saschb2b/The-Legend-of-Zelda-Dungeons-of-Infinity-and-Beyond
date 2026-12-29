@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -9,6 +10,7 @@
 namespace beyond {
 
 bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
+    notes_ways_ = tells_ways_ = std::getenv("BEYOND_DRAW_WAYS") != nullptr;
     gl_.fine_colours = fine_colours;
     if (!open(find, error)) return false;
     vertices_.resize(kMostQuads);
@@ -323,9 +325,6 @@ void Graphics::set_blend_mode(int mode) {
 }
 
 void Graphics::set_blend_factors(int source, int target, int source_alpha, int target_alpha) {
-    constexpr uint32_t kFactors[] = {gl::kZero, gl::kOne, gl::kSourceColour, gl::kOneMinusSourceColour, gl::kSourceAlpha,
-                                     gl::kOneMinusSourceAlpha, gl::kTargetAlpha, gl::kOneMinusTargetAlpha, gl::kTargetColour,
-                                     gl::kOneMinusTargetColour, gl::kSourceAlphaSaturate};
     const int numbers[] = {source, target, source_alpha, target_alpha};
     for (int i = 0; i < 4; i++) state_.factors[i] = kFactors[std::clamp(numbers[i], 1, 11) - 1];
     state_.most = 0;

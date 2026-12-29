@@ -1,6 +1,7 @@
 // One of the game's shaders: its program and the values of its uniforms.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -30,7 +31,9 @@ struct Shader {
     std::string_view name, vertex, fragment;
     enum { kNew, kSent, kJoined, kReady, kBroken } condition = kNew;
     uint32_t program = 0;
-    bool drew = false;  // the first actual use in this context is noted for the log
+    // A driver may translate a program once more for every combination of target, colour mask and blending.
+    using Way = std::array<uint32_t, 7>;
+    std::vector<Way> ways;
     uint32_t halves[2] = {};              // of the program, as long as it is not ready
     uint64_t key = 0;                     // of it among those that are kept
     int asked = 0;                        // so many times whether that is so
