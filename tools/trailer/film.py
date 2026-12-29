@@ -47,13 +47,14 @@ def hall(room, x, y, seed=''):
             '--do "230 set global NovaThirdHandY -0.5" --do "262 set global NovaThirdHandY 0" --input 280:12:392')
 
 
-def behind(room, x, y, how='', turn=0, tilt=''):
+def behind(room, x=0, y=0, how='', turn=0, tilt=''):
     """The eye behind him in a room, from the place x, y on. `tilt`: from which step on it looks up, and how long"""
     looks = ''
     if tilt:
         first, long = map(int, tilt.split(':'))
         looks = f'--do "{first} set global NovaThirdHandY -0.6" --do "{first + long} set global NovaThirdHandY 0"'
-    return (f'--at {room} --do "1 set global NovaCamera 1" --do "203 place {x} {y}" --do "204 face {dict([(0, "up"), (90, "right"), (180, "down"), (270, "left")])[turn]}" '
+    place = f'--do "203 place {x} {y}"' if y else ''  # without one he stands where the stage puts him
+    return (f'--at {room} --do "1 set global NovaCamera 1" {place} --do "204 face {dict([(0, "up"), (90, "right"), (180, "down"), (270, "left")])[turn]}" '
             f'--do "206 set global NovaThirdTurn {turn}" {looks} {how}')
 
 
@@ -92,30 +93,30 @@ SHOTS = {
     'run-square': ('300:400', 4, f'--at 6:1 {day(5, 10, 11)} --do "202 place 226 446" --input 296:14:400'),
     'run-wheel': ('280:370', 4, behind('8:16', 128, 200, '--input 260:12:300')),
     'run-mines': ('855:955', 4, '--at 10:0'),
-    'run-tent': ('300:460', 4, behind('s6', 128, 150, '--do "214 beside oSaveTentFire -20 4" --do "216 face right" --do "220 give Lamp" --do "221 equip Lamp" --do "222 set global NovaThirdTurn 20" --do "240 use Lamp"')),
+    'run-tent': ('330:490', 4, behind('s6', how='--do "203 beside oSaveTent 16 28" --input 240:1:243,300:1:303 --do "310 set oSaveTent alarm.0 4000" --do "314 face down"')),  # he has said Yes to a rest
 
-    'village-morning': ('260:480', 4, behind('6:0', 190, 276, f'{day(5, 10, 7, 30)} --input 250:15:480', turn=90, tilt='380:60')),
-    'village-spring': ('240:640', 4, behind('6:3', 264, 400, f'{day(4, 12, 11)} {STATUES}')),
-    'village-summer': ('240:640', 4, behind('6:3', 264, 400, f'{day(6, 28, 13)} {STATUES}')),
-    'village-autumn': ('240:640', 4, behind('6:3', 264, 400, f'{day(11, 5, 15, 30)} {STATUES}')),
-    'village-winter': ('240:640', 4, behind('6:3', 264, 400, f'{day(12, 20, 16, 30)} {STATUES}')),
-    'village-night': ('2100:2300', 4, f'--at 6:0 {day(5, 10, 23)} --do "1 set global NovaCamera 1" --do "203 near 290 204" --do "300 set global NovaThirdTurn 108"'),
+    'village-morning': ('250:480', 4, behind('6:0', 258, 268, f'{day(5, 10, 7, 30)} --input 245:15:480', turn=90, tilt='380:60')),
+    'village-spring': ('250:620', 4, behind('6:3', 292, 340, f'{day(4, 12, 11)} {STATUES}')),
+    'village-summer': ('250:620', 4, behind('6:3', 292, 340, f'{day(6, 28, 13)} {STATUES}')),
+    'village-autumn': ('250:620', 4, behind('6:3', 292, 340, f'{day(11, 5, 15, 30)} {STATUES}')),
+    'village-winter': ('250:620', 4, behind('6:3', 292, 340, f'{day(12, 20, 16, 30)} {STATUES}')),
+    'village-night': ('250:450', 4, behind('6:0', 258, 268, f'{day(5, 10, 23)} --do "207 give Lamp" --do "208 equip Lamp" --do "210 use Lamp" --do "212 set global NovaThirdTurn 104" --input 245:15:450', turn=90)),
     'village-hearth': ('260:460', 4, behind('6:8', 128, 190, f'{day(5, 10, 22)} --input 280:12:330')),
 
     'arcade-hall': ('250:410', 4, behind('6:7', 256, 480, '--input 240:12:420')),
     'arcade-dance': ('300:460', 4, behind('6:7', 275, 383, '--input 300:14:306,324:15:330,348:15:354,372:14:378,396:12:402,420:13:426,444:14:450')),
-    'arcade-tower': ('250:420', 4, behind('6:7', 256, 236, '--do "210 give Sword 1" --input 250:1:253,287:1:290')),
-    'arcade-cucco': ('250:420', 4, '--at 6:7 --do "203 place 450 284" --do "204 face up" --input 240:1:243'),
+    'arcade-tower': ('250:420', 4, behind('6:7', 256, 236, '--do "205 give Rupee 0 50" --do "210 give Sword 1" --input 250:1:253,287:1:290')),
+    'arcade-cucco': ('250:420', 4, behind('6:7', 450, 284, '--do "205 give Rupee 0 50" --input 240:1:243')),
 
     # Further down: each in another colour, and no names
-    'deep-sand': ('300:410', 4, behind('7:8', 128, 200, '--do "202 clear" --input 280:12:410')),
-    'deep-green': ('300:410', 4, behind('8:31', 128, 200, '--do "202 clear" --input 280:12:410')),
+    'deep-sand': ('300:410', 4, behind('7:8', how='--do "202 clear" --input 270:12:410')),
+    'deep-green': ('300:410', 4, behind('8:31', how='--do "202 clear" --input 270:12:410')),
     'deep-lake': ('300:410', 4, behind('9:15', 128, 200, '--do "202 clear" --input 280:12:410')),
     'deep-torches': ('300:410', 4, behind('10:2', 128, 400, '--do "202 clear" --input 280:12:410')),
     'deep-fountain': ('300:410', 4, behind('11:8', 128, 200, '--do "202 clear" --input 280:12:350')),
 
-    'sky-arrival': ('1040:1260', 4, SKY),
-    'sky-door': ('1300:1500', 4, SKY + ' --input 1320:12:1420'),
+    'sky-arrival': ('600:800', 4, SKY),
+    'sky-door': ('860:1100', 4, SKY + ' --input 800:12:1100'),
 }
 
 # The mosaic: sixteen places from above, each from this step on. All of them are recorded in both views, and the first four and nine are seen alone before

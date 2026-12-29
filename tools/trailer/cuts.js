@@ -57,6 +57,6 @@ CUTS.trailer = {
     {from: 73.5, to: 76.5, kind: 'film', film: 'sky-door', starts: 0, goes: 0.8},
     {from: 76.5, to: 85.5, kind: 'card', film: 'sky-arrival', still: 90, light: 0.3, name: 'Out now. Free.', address: 'github.com/saschb2b',
       leads: 'https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond',
-      systems: ['PortMaster handhelds · Android · Windows · macOS · Linux', 'Steam Deck · iPhone and iPad · Nintendo Switch']},
+      systems: ['PortMaster handhelds · Steam Deck · Android · iPhone and iPad', 'Windows · macOS · Linux']},
   ],
 };
