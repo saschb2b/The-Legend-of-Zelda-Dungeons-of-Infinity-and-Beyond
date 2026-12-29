@@ -23,9 +23,9 @@ enum NovaGoes {
 #macro NovaDraughtWaits 60   // steps for which he has to stand still
 #macro NovaDraughtNobody 99  // Nobody is in that gap
 
-// For the hero's End Step event. Of two who play together each stands still for himself, and has an oNovaDraught of his own
+// For the hero's End Step event. Of those who play together each stands still for himself, and has an oNovaDraught of his own
 function NovaDraught_Step() {
-    static rests = [{steps: 0, x: 0, y: 0}, {steps: 0, x: 0, y: 0}];
+    static rests = [{steps: 0, x: 0, y: 0}, {steps: 0, x: 0, y: 0}, {steps: 0, x: 0, y: 0}, {steps: 0, x: 0, y: 0}];
     if (global.Paused) return;
     var rest = rests[beyond_party_now()], is_still = State == LinkState.Standing && x == rest.x && y == rest.y && InDoorPassage == 0 && oCamera.RoomTransition == NONE;
     if (NovaParty_IsOn() && NovaDoes != NovaPartyDoes.Himself) is_still = false; // a light, or his friend carries him

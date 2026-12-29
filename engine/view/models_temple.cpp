@@ -159,7 +159,7 @@ void add_altar(Modeller& to) {
 void add_merman(Modeller& to) {
     const Paint bone{15, 10, Matter::kBone}, white{15, 11, Matter::kBone, 0.88}, black = painted(PaintBox::kBlack, Matter::kRough, 0.7), eye{13, 15, Matter::kCrystal}, mouth{13, 16, Matter::kStone, 0.24}, pale{3, 3, Matter::kGlaze}, light{15, 1, Matter::kGlaze},
         mid{5, 22, Matter::kGlaze}, blue{10, 9, Matter::kGlaze}, thread{6, 17, Matter::kGlaze}, dark{6, 7, Matter::kGlaze, 0.5};
-    to.plate(rounded(4, 5, 28, 23, 2), {16, 14}, -0.4, 0.4, 0.2, dark);
+    to.inlaid().plate(rounded(4, 5, 28, 23, 2), {16, 14}, -0.4, 0.4, 0.2, dark);
     for (const double side : {-1.0, 1.0}) {
         for (int i = 3; i >= 0; i--) {
             const double x = 16 + side * (6.9 + i * 2.4), end = 22.4 - i * 0.6;
@@ -175,7 +175,7 @@ void add_merman(Modeller& to) {
         const double x = 16 + i * 5.4;
         to.rod({{{x - 3, 4, 1}, 1.2}, {{x - 1.6, 5.6, 1.8}, 1.7}, {{x + 1.6, 5.6, 1.8}, 1.7}, {{x + 3, 4, 1}, 1.2}}, i % 2 ? light : pale);
     }
-    to.block({1.6, 1.8, -1}, {30.4, 4.8, 2.9}, 1, pale);
+    to.inlaid().block({1.6, 1.8, -1}, {30.4, 4.8, 2.9}, 1, pale);
     Modeller face = looking_up(to, {16, 13.6, 1.7});
     // His bony arms are laid around him like a ring, with a pale knuckle at every joint, and his hands end beside his head.
     for (const double side : {-1.0, 1.0}) {

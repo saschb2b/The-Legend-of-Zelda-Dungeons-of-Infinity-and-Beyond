@@ -43,8 +43,7 @@ struct GameDrawing {
         kTiles,    // of the sheet
         kSprite,   // `name` is that of the sprite,
         kObject,   // or of the object that has it
-        kPainted,  // by this view, for all chests,
-        kPots,     // or for the pots of the floor `frame`, whose drawing that of the object is
+        kPainted,  // by this view, for all chests
     };
     Kind kind = kNone;
     int wide = 0, tall = 0;  // pixels

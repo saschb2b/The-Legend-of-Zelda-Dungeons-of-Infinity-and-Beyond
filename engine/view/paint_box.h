@@ -47,13 +47,16 @@ public:
         kOfWood = kOfHouses + kHouseKinds * (kTones + kTints),         // the wood around the ancient ruins (wood_floor.h), its haze and what stands in that
         kWoodEarth = kOfWood, kWoodMoss, kVioletBark, kLeafLight, kGreenHaze, kGreenDusk,
         kGlobeSnow, kGlobeFoot,                                     // Beside them in that row: a globe of glass that has broken (globe_shards.h) keeps the colours of its drawing.
-        kColours
+        kPotGold, kPotNeck, kPotBelt, kPotBelly, kPotInside,        // The fields of a clay pot (painted_shaders.h) for those shaders that do not paint them,
+        kPlates,                                                    // and for each kind of wall around it the plate on which it stands, with its worn edge (of_plate)
+        kColours = kPlates + 2 * (kAllWalls + 1)
     };
     // The slates of the houses and the ropes of wood around them have the colours of their tiles.
     static constexpr Colour kSteelBlue = kSlate, kDarkSteelBlue = kDarkSlate, kWineRed = kRed, kDarkWineRed = kDarkRed, kLeafGreen = kGreen, kDarkLeafGreen = kDarkGreen,
                             kRope = kTan, kDarkRope = kBrown;
     static Colour of_wall(int kind, int tone) { return static_cast<Colour>(is_house_kind(kind) ? kOfHouses + (kind - kHouseWalls) * (kTones + kTints) + tone : kWalls + kind * kTones + tone); }
     static Colour of_one_stone(int kind, int tint) { return static_cast<Colour>(is_house_kind(kind) ? of_wall(kind, kTones) + tint : kOfOneStone + kind * kTints + tint); }
+    static Colour of_plate(int kind, bool edge) { return static_cast<Colour>(kPlates + 2 * (kind >= 0 && kind < kAllWalls ? kind : kAllWalls) + (edge ? 1 : 0)); }  // -1: no walls
     static constexpr int kField = 4;  // pixels of each, across and down
 
     static constexpr int kPerRow = kOfWood;  // the second row begins with the wood
