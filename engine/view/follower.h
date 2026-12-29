@@ -103,7 +103,7 @@ private:
     double walks_x_ = 0, walks_y_ = 0;                          // so far he walks in a step
     double turned_ = 0, turns_ = 0;                             // which way the eye looked in the last picture, and so far it turns in a step
     double free_x_ = 0, free_y_ = 0;  // the last place of his with room around it: in a door, or with his back to a wall, there is none
-    double floor_ = 0, high_ = 30, in_wall_ = 0;
+    double floor_ = 0, high_ = 30, in_wall_ = 0, back_hold_ = 0;
     Soft way_, more_;                  // Outside: from him to the eye, and so much further down than it wants to it looks by now
     Soft aside_;                       // It goes around a place so far beside him.
     Soft back_, door_;                                      // Inside: so far behind him it is, from 0 to 1 how much of a door there is,

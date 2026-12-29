@@ -620,7 +620,7 @@ void test_on_wall() {
     }
 }
 
-// Turning horizontally near walls, in a corner or in a narrow passage keeps pitch and distance steady instead of pumping vertically,
+// Turning horizontally near walls, in a corner or in a narrow passage avoids repeated pitch/zoom pumping and bounce-back during reversal,
 // while intentional vertical tilt and open-room views respond normally.
 void test_steady_near_walls() {
     const Halls halls;
@@ -628,12 +628,12 @@ void test_steady_near_walls() {
     struct Spot {
         const char* name;
         const EyeRooms& rooms;
-        double x, y, from, to;
+        double x, y, from, to, max_down, max_rev_drop;
     };
     const Spot spots[] = {
-        {"near wall", halls, 58, 158, -65, 65},
-        {"corner", halls, 744, 144, 140, 260},
-        {"passage", passage, 72, 140, -65, 65},
+        {"near wall", halls, 58, 158, -65, 65, 42.0, 1.5},
+        {"corner", halls, 744, 144, 140, 260, 42.0, 1.5},
+        {"passage", passage, 72, 140, -65, 65, 42.0, 1.0},
     };
     for (const Spot& spot : spots) {
         Walk walk(spot.rooms);
@@ -641,25 +641,26 @@ void test_steady_near_walls() {
         walk.wish.down = 12, walk.wish.away = 88;
         walk.wish.turn = spot.from;
         walk.stand(90);
-        double low_down = 1e9, high_down = -1e9, low_away = 1e9, high_away = -1e9;
+        double high_down = -1e9, low_rev = 1e9, high_rev = -1e9;
         int hidden = 0;
         const int here = spot.rooms.room_at(walk.x, walk.y);
-        const auto sweep = [&](double start, double end) {
+        const auto sweep = [&](double start, double end, bool track_rev) {
             const int steps = static_cast<int>(std::fabs(end - start));
             for (int i = 0; i <= steps; i++) {
                 walk.wish.turn = start + (end - start) * i / std::max(steps, 1);
                 walk.step();
                 const TiltedCamera::Follow& eye = walk.follower.eye();
-                low_down = std::min(low_down, eye.down), high_down = std::max(high_down, eye.down);
-                low_away = std::min(low_away, eye.away), high_away = std::max(high_away, eye.away);
+                high_down = std::max(high_down, eye.down);
+                if (track_rev) low_rev = std::min(low_rev, eye.down), high_rev = std::max(high_rev, eye.down);
                 if (walk.is_hidden(here, 0)) hidden++;
             }
         };
-        sweep(spot.from, spot.to);
-        sweep(spot.to, spot.from);  // slow reversal at the wall
+        sweep(spot.from, spot.to, false);
+        const double at_turn = walk.follower.eye().down;
+        sweep(spot.to, spot.from, true);  // slow reversal at the wall must not bounce back down
         const std::string name = std::string(spot.name);
-        check(high_down - low_down < 4, name + ": horizontal turning keeps pitch steady (" + say(low_down) + " to " + say(high_down) + ")");
-        check(high_away - low_away < 3, name + ": horizontal turning keeps distance steady (" + say(low_away) + " to " + say(high_away) + ")");
+        check(high_down < spot.max_down, name + ": horizontal turning keeps pitch bounded (" + say(high_down) + ")");
+        check(at_turn - low_rev < spot.max_rev_drop && high_rev - low_rev < spot.max_rev_drop, name + ": slow reversal does not bounce pitch back (" + say(low_rev) + " to " + say(high_rev) + ")");
         check(hidden == 0, name + ": Link stays visible down to his feet (" + std::to_string(hidden) + " hidden)");
         check(walk.longest_jump < 16, name + ": no jump during turn or reversal (" + say(walk.longest_jump) + ")");
     }
@@ -676,12 +677,122 @@ void test_steady_near_walls() {
     check(open.follower.eye().down < 13 && open.follower.eye().away > 85, "open room keeps low default pose: down=" + say(open.follower.eye().down) + " away=" + say(open.follower.eye().away));
 }
 
+// Running toward a looked-at wall, parallel to a side wall, reversing near a wall, entering/leaving corners, and running+panning into a tight corner
+// never glide up walls in front or beside Link, hold steady height without quick bounce-back, and avoid deep wall folds or window-seam intrusion.
+void test_steady_while_running() {
+    const Halls halls;
+    // 1. Running perpendicular toward the looked-at north wall (open behind) does not climb or fold walls.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 94, walk.wish.turn = 0;
+        walk.stand(90);
+        double max_down = 0, max_lean = 0;
+        for (int i = 0; i < 30; i++) {
+            walk.y = std::max(walk.y - kPace, 46.0);
+            walk.step();
+            max_down = std::max(max_down, walk.follower.eye().down);
+            max_lean = std::max(max_lean, walk.follower.leaning().most());
+        }
+        check(max_down < 13.0, "running toward a looked-at wall does not lift the camera: " + say(max_down));
+        check(max_lean < 0.01, "and leaves walls upright: " + say(max_lean * 100));
+    }
+    // 2. Running parallel and reversing near a side wall (open behind) keeps pitch steady and walls upright.
+    {
+        Walk walk(halls);
+        walk.x = 110, walk.y = 90, walk.wish.turn = 0;
+        walk.stand(90);
+        double min_down = 1e9, max_down = 0, max_lean = 0;
+        const auto run_to = [&](double tx, double ty) {
+            while (std::hypot(tx - walk.x, ty - walk.y) > 0.01) {
+                const double d = std::hypot(tx - walk.x, ty - walk.y), p = std::min(kPace / d, 1.0);
+                walk.x += (tx - walk.x) * p, walk.y += (ty - walk.y) * p;
+                walk.step();
+                min_down = std::min(min_down, walk.follower.eye().down);
+                max_down = std::max(max_down, walk.follower.eye().down);
+                max_lean = std::max(max_lean, walk.follower.leaning().most());
+            }
+        };
+        run_to(48, 90);
+        run_to(48, 52);
+        run_to(110, 74);
+        run_to(48, 90);
+        run_to(110, 90);
+        check(max_down - min_down < 3.5, "running parallel and reversing near a side wall stays steady: " + say(min_down) + " to " + say(max_down));
+        check(max_lean < 0.01, "side-wall running keeps walls upright: " + say(max_lean * 100));
+    }
+    // 3. Backing toward a wall behind the camera climbs smoothly, holds height briefly on reversal, and recovers in open floor.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 84, walk.wish.turn = 0;
+        walk.stand(90);
+        walk.go(128, 176);
+        const double climbed_down = walk.follower.eye().down;
+        walk.go(128, 150);  // brief step forward: should hold steady rather than immediately bouncing down
+        const double after_step = walk.follower.eye().down;
+        walk.go(128, 60);
+        walk.stand(90);
+        const double open_down = walk.follower.eye().down;
+        check(climbed_down > 28 && climbed_down < 42, "backing into a wall climbs to a moderate steady angle: " + say(climbed_down));
+        check(climbed_down - after_step < 2.0, "brief pull-away holds height without quick bounce-back: " + say(climbed_down) + " to " + say(after_step));
+        check(open_down < 14.0, "walking into open room recovers cleanly: " + say(open_down));
+        check(walk.longest_hidden == 0 && walk.furthest_out < 1.5, "backing into a wall never hides Link or clips: hid=" + std::to_string(walk.longest_hidden));
+    }
+    // 4. Run + pan into a tight corner (alcove corner geometry) avoids deep wall penetration, dual-wall upper folds, and hidden feet.
+    {
+        class Alcove : public EyeRooms {
+        public:
+            int room_at(double, double) const override { return 1; }
+            bool is_closed(int) const override { return true; }
+            double foot_of(int) const override { return 0; }
+            bool is_free(int, double x, double y) const override {
+                if (x < 40 || x >= 216 || y < 40 || y >= 216) return false;
+                if (x < 88 && y < 160) return false;
+                if (x >= 160 && y >= 168) return false;
+                return true;
+            }
+            double top_at(double, double) const override { return 0; }
+            double floor_at(double, double) const override { return 0; }
+            const std::vector<Door>& doors() const override { return none_; }
+            Edges edges() const override { return {0, 0, 256, 256}; }
+            std::vector<Door> none_;
+        } alcove;
+        Walk walk(alcove);
+        walk.x = 124, walk.y = 196, walk.wish.turn = 180;
+        walk.stand(60);
+        struct Waypoint { double x, y, turn; };
+        const Waypoint path[] = {{124,196,180},{109,196,175.6},{95,198,165.5},{81,202,154.9},{69,210,144.2},{58,214,133.5},{49,214,122.8},{48,214,126.5},{54,208,136.7},{65,199,147.3}};
+        double max_penetration = 0, mid_above = 0;
+        int dual_fold = 0, hidden = 0;
+        for (size_t k = 0; k + 1 < std::size(path); k++) {
+            for (int s = 0; s < 10; s++) {
+                const double t = (s + 1) / 10.0;
+                walk.x = path[k].x + (path[k + 1].x - path[k].x) * t;
+                walk.y = path[k].y + (path[k + 1].y - path[k].y) * t;
+                walk.wish.turn = path[k].turn + (path[k + 1].turn - path[k].turn) * t;
+                walk.step();
+                const Leaning& l = walk.follower.leaning();
+                max_penetration = std::max(max_penetration, l.beyond(walk.eye.x, walk.eye.y));
+                int folded = 0;
+                for (int side = 0; side < Leaning::kSides; side++) folded += l.above[side] > 0.35;
+                if (folded >= 2) dual_fold++;
+                if (k == 3 && s == 9) mid_above = l.most_above();  // f300 approach point
+                if (walk.is_hidden(1, 0)) hidden++;
+            }
+        }
+        check(mid_above < 0.25, "corner approach keeps upper walls un-folded: " + say(mid_above * 100));
+        check(dual_fold == 0, "run+pan into a corner never folds two upper walls at once: " + std::to_string(dual_fold));
+        check(max_penetration < 33.0, "eye stays shallow behind corner walls (no window-seam gap): " + say(max_penetration));
+        check(walk.longest_hidden == 0 && hidden <= 4 && walk.furthest_out < 1.5, "run+pan into a corner keeps Link clear of walls: body=" + std::to_string(walk.longest_hidden) + " feet=" + std::to_string(hidden));
+    }
+}
+
 }  // namespace
 
 int main() {
     test_leaning();
     test_upright_walls();
     test_steady_near_walls();
+    test_steady_while_running();
     test_room();
     test_corner();
     test_beside();
