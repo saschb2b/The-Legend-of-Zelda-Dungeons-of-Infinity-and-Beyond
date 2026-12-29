@@ -121,7 +121,14 @@ void LampFindings::look_at_movers(const HdView::Parts& parts, Graphics& graphics
                 const double across = body.x - static_cast<double>(lamp.x), down = body.y - static_cast<double>(lamp.y), far = std::hypot(across, down), half = std::max(body.wide, body.deep);
                 if (light.part * (0.30f * lamp.colour.red + 0.59f * lamp.colour.green + 0.11f * lamp.colour.blue) < 0.1f || far < half + 14) continue;
                 if (static_cast<double>(parts.lighting.shown_at(body.x, body.y)) < 0.5) continue;  // the dark hides it
-                const int column = static_cast<int>((body.x + across / far * (half + 2) - left) / FireShadows::kCoarse), row = static_cast<int>((body.y + down / far * (half + 2) - top) / FireShadows::kCoarse);
+                // Follow the ray through the centre to the far face of a box. A table may be much wider than it is deep,
+                // so stepping by its half width behind the centre can put the whole sample beyond the light.
+                double edge = half;
+                if (stand.form && !parts.scene.bodies().hull(stand).is_round && body.wide > 0 && body.deep > 0) {
+                    edge = far / std::max(std::fabs(across) / body.wide, std::fabs(down) / body.deep);
+                }
+                const int column = static_cast<int>((body.x + across / far * (edge + 2) - left) / FireShadows::kCoarse);
+                const int row = static_cast<int>((body.y + down / far * (edge + 2) - top) / FireShadows::kCoarse);
                 if (column < 6 || row < 6 || column >= wide - 6 || row >= height - 6) continue;
                 int darkest = 0;
                 for (int y = -4; y <= 4; y++) {
