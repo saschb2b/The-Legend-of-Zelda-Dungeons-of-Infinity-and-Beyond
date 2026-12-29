@@ -20,7 +20,7 @@ python3 tools/beyond.py release cut "$version"
 python3 tools/beyond.py release cut "$version" --publish
 ```
 
-Complete the plan and page under `.build/release/VERSION/` as described in [the procedure](../../../docs/TESTING.md#release-procedure). Read the [page](../../../docs/releases/overview.md) once with each picture at full size and once without pictures as it reads under **Updates**. Show what a player would try first. Check each limitation against this version. Review the changelog and request for repeated entries, private details and claims beyond the proof. Arm the request at the reviewed head.
+Complete the plan and page under `.build/release/VERSION/` as described in [the procedure](../../../docs/TESTING.md#release-procedure). Read the [page](../../../docs/releases/overview.md) once with each picture at full size and once without pictures as it reads under **Updates**. Show what a player would try first. Check each limitation against this version. Review the changelog and request for repeated entries, private details and claims beyond the proof. Enable auto-merge for the exact commit you reviewed.
 
 ## After the merge
 

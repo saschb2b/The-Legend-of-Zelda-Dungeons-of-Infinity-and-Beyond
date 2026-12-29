@@ -18,7 +18,7 @@ The coordinator cuts and reviews, the maker brings it in. A PC with 16 cores car
 
 ## Every piece is a pull request
 
-Follow [docs/PULL-REQUESTS.md](../../../docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge) from the first commit. The open requests are the shared list. The maker pushes each step, gets approval for a new look and arms the proved change immediately. The maker owns failed checks through the merge.
+Follow [docs/PULL-REQUESTS.md](../../../docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge) from the first commit. The open requests are the shared list. Push each step and get approval for visual changes. Once you have proof, enable auto-merge immediately. Fix failed checks until the pull request merges.
 
 ```sh
 git fetch origin && git worktree add .build/look/water -b water/pools origin/main
@@ -47,4 +47,4 @@ gh pr ready && gh pr merge --auto --merge --match-head-commit $(git rev-parse HE
 
 - **GitHub checks each request alone.** What breaks only together shows in the checks of `main`. Whoever merged last mends it before anything else.
 - **Once a day and before a release** all of `main` is played: `same`, `tour`, `tell`, and every room with `world --base TAG` ([docs/TESTING.md](../../../docs/TESTING.md)).
-- **Every hour the list,** `python3 tools/beyond.py requests`: finished and not armed, a draft older than a day, a red check. Before a version: skill `finish`.
+- **Every hour**, run `python3 tools/beyond.py requests`. Look for ready requests without auto-merge, drafts older than a day and failed checks. Before a version: skill `finish`.
