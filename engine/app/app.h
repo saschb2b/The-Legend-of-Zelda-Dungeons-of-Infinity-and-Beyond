@@ -54,6 +54,9 @@ private:
     WindowSettings window_settings();
     void open_page();
     void start_head();
+#ifdef __APPLE__
+    void try_driver();
+#endif
     void bring_original(double seconds);
     void work_ahead_of_game(HeadStart::Beside beside);
     void start_updates(bool by_player);

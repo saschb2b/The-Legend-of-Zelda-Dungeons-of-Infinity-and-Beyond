@@ -35,7 +35,10 @@ function NovaFirst_HasChosen() {
     var sections = variable_struct_get_names(chosen);
     for (var i = 0; i < array_length(sections); i++) {
         var keys = chosen[$ sections[i]];
-        for (var j = 0; j < array_length(keys); j++) if (ini_key_exists(sections[i], keys[j])) return true;
+        for (var j = 0; j < array_length(keys); j++) {
+            if (global.NovaSlowDriver && keys[j] == "HD2D" && ini_read_real("Display", "HD2DSlow", 0) == 1) continue;
+            if (ini_key_exists(sections[i], keys[j])) return true;
+        }
     }
     return false;
 }

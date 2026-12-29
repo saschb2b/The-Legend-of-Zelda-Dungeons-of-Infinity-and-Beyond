@@ -9,10 +9,16 @@
 #include "system/hdr_display.h"
 #include "system/mouse_look.h"
 #include "system/touch_controls.h"
+#ifdef __APPLE__
+#include "view/driver_trial.h"
+#endif
 
 namespace beyond {
 
 struct Options {
+#ifdef __APPLE__
+    DriverTrial driver;
+#endif
     // At the end of a step, a variable of every instance of an object gets a value.
     struct Change {
         std::string object, name;

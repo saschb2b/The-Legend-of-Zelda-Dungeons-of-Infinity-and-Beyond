@@ -163,8 +163,25 @@ void App::open_page() {
     request.fingers = input_.touch.shown();
     opening_.start(pack_.bytes(), languages_.texts, request, window_.can_lose_context());
     if (has_little_memory()) opening_.refuse(text::start_too_little_memory, text::start_too_little_memory_help);
+#ifdef __APPLE__
+    if (options_.driver.needs_picture() || (options_.driver.slow() && options_.driver.flat())) return;
+#endif
     if (!options_.crashed && !options_.counted()) start_head();
 }
+
+#ifdef __APPLE__
+// A driver can spend minutes inside a single draw. Let the waiting page move between the small ones. Count only the work on the shader itself.
+void App::try_driver() {
+    DriverTrial& driver = options_.driver;
+    const bool drew = head_start_.try_one(pack_.bytes(), driver);
+    if (driver.needs_picture()) return;
+    log_line("First drawings: %d shader%s, %.3f seconds of work in %.3f seconds, limit %.1f seconds of work. %s%s",
+             driver.count(), driver.count() == 1 ? "" : "s", driver.work(), driver.elapsed(), DriverTrial::kLimit,
+             driver.flat() ? "Flat view" : "HD-2D", drew ? "" : " (drawing failed)");
+    if (driver.slow()) head_start_.end_trial();
+    else if (!options_.crashed && !options_.counted()) start_head();
+}
+#endif
 
 void App::start_head() {
     HeadStart::Request request;
@@ -240,6 +257,9 @@ bool App::begin() {
     }
     take_events(window_, input_);  // the first room already asks how much of the window the game has
     if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, screen_.chip(), error)) {
+#ifdef __APPLE__
+        head_start_.end_trial(&play_.graphics());
+#endif
         begun_ = true;
         first_ = steps_;
         exit_code_ = kDone;
@@ -445,6 +465,12 @@ bool App::show_page(int steps) {
     page_took_ = Clock::now() - begin_drawing;
     page_pictures_++;
     if (page_shown_ == 0) page_shown_ = Clock::now();
+#ifdef __APPLE__
+    if (options_.driver.needs_picture()) {
+        try_driver();
+        return true;
+    }
+#endif
     work_ahead_of_game(is_unpacking_ ? HeadStart::kOriginal : HeadStart::kNobody);
     return !opening_.ready() || begin();
 }

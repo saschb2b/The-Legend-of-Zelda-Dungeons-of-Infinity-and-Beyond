@@ -27,6 +27,9 @@ static void read_choices(Options& options, bool leaves_hdr) {
     if (!read_file(path, file) && !leaves_hdr) return;
     Ini settings;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
+#ifdef __APPLE__
+    options.driver.read(settings.find("Display", "HD2D"), settings.find("Display", "HD2DMeasured"), settings.find("Display", "HD2DSlow"));
+#endif
     // Up to beta.7 Windows had no such row, but "Defaults" wrote an Off for it all the same, which nobody had chosen. What a player chooses has HDRLight
     // beside it since then.
     const bool is_old = options.tries_hdr && !settings.find("Display", "HDRLight");

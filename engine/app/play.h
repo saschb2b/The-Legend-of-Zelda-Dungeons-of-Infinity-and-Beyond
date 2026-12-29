@@ -80,6 +80,9 @@ public:
     bool knows_computer() const { return knows_computer_; }
     // Takes over what somebody has got ready for it while the original came. After start(), before the first prepare().
     void take(HeadStart& head);
+#ifdef __APPLE__
+    Graphics& graphics() { return drawing_.graphics; }
+#endif
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.
     bool prepare();

@@ -243,6 +243,10 @@ WALKS = {
         R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
         R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''),
+    # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
+    'display-defaults': ('book', MENU, '''
+        up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat
+        right =Display_row_0_at_1 @on X down A =Display_row_0_at_0 @flat B =menu_home'''),
     # The camera behind the hero, and the two rows of Options > Controls that are only there with it
     'look': ('book', MENU, '''
         up up A R =options_Display_row_0 down =Display_row_1_at_0 right =Display_row_1_at_1 @camera R R =options_Controls_row_0 up =Controls_row_5_at_0 @invert A =Controls_row_5_at_1 +60 @inverted

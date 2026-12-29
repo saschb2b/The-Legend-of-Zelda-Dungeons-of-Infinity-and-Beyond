@@ -351,7 +351,7 @@ jobs:
         with:
           name: macos
           path: dist
-      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" ${ONLINE:+--epic} --play
+      - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" ${ONLINE:+--epic} --play --force-hd
         env:
           ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && 'true' || '' }}
           VERSION: ${{ needs.systems.outputs.version }}
