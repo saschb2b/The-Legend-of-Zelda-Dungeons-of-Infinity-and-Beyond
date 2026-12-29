@@ -207,9 +207,23 @@ class Adventure:
         self.together(5)
         self.start(5)
         self.together(self.args.seconds)
-        if self.visits != {1: [1], 2: [2], 3: [3], 4: [2], 5: [3]}:
-            raise RuntimeError(f'Unexpected copies {self.visits}')
+        self.check_copies()
         print(f'Guests at 0, 40 and 120 s. Place 2 left, place 3 silent for 12 s. Both returned. Delay {min(self.delays)} to {max(self.delays)} steps.')
+
+    def check_copies(self):
+        # A first picture that takes over a second can put a guest away and bring him back.
+        places = {1: 1, 2: 2, 3: 3, 4: 2, 5: 3}
+        for guest, place in places.items():
+            received = self.visits.get(guest, [])
+            if not received or any(i != place for i in received):
+                raise RuntimeError(f'Unexpected places {self.visits}')
+        for place in (1, 2, 3):
+            returns = self.notices.count((0, f'Together: place {place} back'))
+            extra = sum(len(self.visits[i]) - 1 for i in places if places[i] == place)
+            if extra != returns:
+                raise RuntimeError(f'Place {place} came back {returns} times and got {extra} fresh copies')
+            if extra:
+                print(f'Place {place} received {extra} fresh copies after silence.')
 
     def play(self):
         self.start(0)
