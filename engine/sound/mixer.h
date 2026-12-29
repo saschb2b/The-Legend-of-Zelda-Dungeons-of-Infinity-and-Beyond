@@ -15,6 +15,9 @@
 #include <vector>
 
 #include "core/bytes.h"
+#if defined(__EMSCRIPTEN__)
+#include "sound/link.h"
+#endif
 #include "sound/output.h"
 #include "sound/sound.h"
 #include "sound/vorbis_stream.h"
@@ -28,6 +31,12 @@ public:
     // The device plays so many frames a second.
     explicit Mixer(int device_rate = 48000) : output_(device_rate) {}
     void set_device_rate(int device_rate) { output_.set_rate(device_rate); }  // only while no device calls mix()
+
+#if defined(__EMSCRIPTEN__)
+    // Called by SoundDevice only on a page with a running worklet.
+    void open_worklet();
+    bool send_orders();
+#endif
 
     // Gives a sound its file (WAV or Ogg Vorbis), once for each number from 0 on. The bytes have to stay as long as the
     // mixer. If the file cannot be played, that goes to the log, and play() refuses the sound.
@@ -83,6 +92,7 @@ public:
     void advance(double seconds);
 
 private:
+    friend class SoundLink;
     // What the game's thread knows about a voice. The sound thread has its Voice in the same place.
     struct Booking {
         int number = 0;       // 0 while the place is free
@@ -130,6 +140,10 @@ private:
     double owed_ = 0;           // part of a frame that advance() still has to let pass
     std::deque<SoundOrder> waiting_;  // for room in the queue, if the game does very much at once
     SoundOutput output_;
+#if defined(__EMSCRIPTEN__)
+    std::unique_ptr<SoundLink> worklet_;
+    SoundLink::Reports reports_;
+#endif
 };
 
 }  // namespace beyond

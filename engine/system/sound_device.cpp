@@ -1,6 +1,9 @@
 #include "system/sound_device.h"
 
 #include <SDL.h>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
 
 #include "core/log.h"
 
@@ -9,12 +12,27 @@ namespace beyond {
 namespace {
 
 #if defined(__EMSCRIPTEN__)
+EM_JS(int, worklet_rate, (), { return Module["sound"] ? Module["sound"].rate : 0; });
+EM_JS(void, pause_worklet, (int on), { Module["sound"].pause(!!on); });
+EM_JS(void, close_worklet, (), { Module["sound"].close(); });
+
 constexpr int kBlocksPerSecond = 25;  // the browser only asks between two pictures, so it needs more at once
 #else
 constexpr int kBlocksPerSecond = 100;
 #endif
 
 }  // namespace
+
+#if defined(__EMSCRIPTEN__)
+bool SoundDevice::start_worklet() {
+    rate_ = worklet_rate();
+    if (!rate_) return false;
+    block_ = 128;
+    floats_ = true;
+    pause_worklet(paused_);
+    return true;
+}
+#endif
 
 bool SoundDevice::start() {
     SDL_SetHint("SDL_AUDIO_DEVICE_STREAM_ROLE", "game");
@@ -31,6 +49,13 @@ bool SoundDevice::start() {
 }
 
 void SoundDevice::close() {
+#if defined(__EMSCRIPTEN__)
+    if (send_orders_) {
+        close_worklet();
+        send_orders_ = nullptr;
+        return;
+    }
+#endif
     if (!started_) return;
     SDL_DelEventWatch(watch, this);
     close_device();
@@ -77,6 +102,13 @@ void SoundDevice::close_device() {
 }
 
 bool SoundDevice::update() {
+#if defined(__EMSCRIPTEN__)
+    if (send_orders_) {
+        if (send_orders_(source_.mixer)) return true;  // even when suspended the worklet owns the clock
+        send_orders_ = nullptr;
+        return start();
+    }
+#endif
     if (!started_) return false;
     if (device_ != 0 && (lost_ || SDL_GetAudioDeviceStatus(device_) == SDL_AUDIO_STOPPED)) {
         log_line("the sound device is gone");
@@ -94,6 +126,9 @@ bool SoundDevice::update() {
 
 void SoundDevice::pause(bool on) {
     paused_ = on;
+#if defined(__EMSCRIPTEN__)
+    if (send_orders_) return pause_worklet(on);
+#endif
     if (device_ != 0) SDL_PauseAudioDevice(device_, paused_ || background_);
 }
 

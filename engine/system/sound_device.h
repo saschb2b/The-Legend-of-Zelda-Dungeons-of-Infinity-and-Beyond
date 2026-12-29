@@ -6,10 +6,15 @@
 
 #include <atomic>
 #include <cstdint>
+#if defined(__EMSCRIPTEN__)
+#include <type_traits>
+#endif
 
 union SDL_Event;
 
 namespace beyond {
+
+class Mixer;
 
 class SoundDevice {
 public:
@@ -28,6 +33,15 @@ public:
         source_.set_rate = [](void* to, int rate) { static_cast<Mixer*>(to)->set_device_rate(rate); };
         source_.mix_floats = [](void* to, float* stereo, int frames) { static_cast<Mixer*>(to)->mix(stereo, frames); };
         source_.mix_shorts = [](void* to, int16_t* stereo, int frames) { static_cast<Mixer*>(to)->mix(stereo, frames); };
+#if defined(__EMSCRIPTEN__)
+        if constexpr (std::is_same_v<Mixer, beyond::Mixer>) {
+            if (start_worklet()) {
+                mixer.open_worklet();
+                send_orders_ = [](void* to) { return static_cast<Mixer*>(to)->send_orders(); };
+                return true;
+            }
+        }
+#endif
         return start();
     }
     void close();
@@ -55,6 +69,10 @@ private:
     static void fill(void* self, uint8_t* stream, int size);
     static int watch(void* self, SDL_Event* event);
 
+#if defined(__EMSCRIPTEN__)
+    bool start_worklet();
+    bool (*send_orders_)(void*) = nullptr;
+#endif
     Source source_;
     std::atomic<uint32_t> device_{0};        // SDL's number, 0 for none
     int rate_ = 0, block_ = 0;
