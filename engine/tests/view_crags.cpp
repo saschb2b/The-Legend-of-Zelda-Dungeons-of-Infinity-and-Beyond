@@ -6,9 +6,12 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/all_around.h"
 #include "view/crags.h"
 #include "view/crests.h"
+#include "view/prop_builder.h"
 #include "view/wall_courses.h"
+#include "view/walls.h"
 
 using namespace beyond;
 
@@ -147,6 +150,25 @@ void test_sizes() {
     check(most > least * 1.4, "and no two of a row are the same: " + std::to_string(least) + " to " + std::to_string(most));
 }
 
+// An eye below the edge must see the same outline filled from the other side.
+void test_undersides() {
+    Wall wall = examples().front().wall;
+    wall.lies = wall.closed = true;
+    wall.sideways = 0;
+    const auto stones = Crag::build(wall, 0, 400);
+    bool solid = !stones.empty();
+    for (const Lump& lump : stones) {
+        double above = 0, below = 0;
+        for (const Crag::Face& face : lump.faces) {
+            const double area = area_of(lump, face);
+            if (lump.points[static_cast<size_t>(face.first)].raised < 0) below -= area;
+            else above += area;
+        }
+        solid = solid && above > 0 && std::fabs(above - below) < 1e-5;
+    }
+    check(solid, "each boulder has an underside as broad as its top");
+}
+
 // A hill in a room, seen as growth.h does: its upper edges, and the middle of every tile between them
 constexpr double kHigh = 34, kSteep = 0.674;  // how far something moves up in the picture for every pixel of its height
 constexpr int kLeft = 14, kTop = 12, kRight = 44, kBottom = 34;
@@ -220,6 +242,43 @@ void test_band() {
     check(edges.size() < before && bare > 300 && closest > 0.8, std::to_string(bare) + " tiles of turf are left, the nearest " + std::to_string(closest) + " beside a boulder");
 }
 
+void test_snow() {
+    CellGrid grid;
+    grid.width = 64, grid.height = 48;
+    grid.cells.resize(64 * 48, kCellInner);
+    for (int row = kTop; row < kBottom; row++) {
+        for (int column = kLeft; column < kRight; column++) grid.cell(column, row) |= kCellWall;
+    }
+    for (const bool around : {false, true}) {
+        AllAround::set(around);
+        const Walls walls(grid, grid, false, true, nullptr);
+        auto edges = hill();
+        const Crest crest(edges, {0, 0, 512, 384});
+        for (const bool fine : {false, true}) {
+            Props props;
+            props.width = grid.width, props.height = grid.height;
+            props.snows = true;
+            PropBuilder builder(props, fine);
+            crest.add_snow(builder, fine, walls);
+            builder.finish();
+            double lowest = 1e6, highest = -1e6;
+            bool north = false, south = false, east = false, west = false;
+            for (const Corner& corner : props.corners) {
+                lowest = std::min(lowest, static_cast<double>(corner.z));
+                highest = std::max(highest, static_cast<double>(corner.z));
+                if (corner.z < kHigh + 1) continue;
+                north = north || corner.y < kTop * kTile + 5;
+                south = south || corner.y > kBottom * kTile - 5;
+                west = west || corner.x < kLeft * kTile + 5;
+                east = east || corner.x > kRight * kTile - 5;
+            }
+            check(north && south && east && west, "snow settles along all four edges of the cliff");
+            check(lowest < kHigh && lowest > kHigh - 2.1 && highest > kHigh + 4 && highest < kHigh + 11, "it meets the turf and rises over the boulders");
+        }
+        AllAround::set(false);
+    }
+}
+
 // A cliff that goes on in the next room. Its boulders are whole where the model of either room ends.
 void test_ends() {
     constexpr int kRows = 24, kReaches = kRim * kTile;
@@ -242,10 +301,12 @@ void test_ends() {
 
 int main() {
     test_band();
+    test_snow();
     test_ends();
     test_cover();
     test_parts();
     test_halves();
     test_sizes();
+    test_undersides();
     return result();
 }

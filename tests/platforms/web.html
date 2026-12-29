@@ -237,6 +237,25 @@ const tests = {
     await sameGame(visit);
     visit.close();
   },
+  async 'the second address supplies the same files after a missing or wrong first package'() {
+    for (const fault of ['fallback-404', 'fallback-wrong']) {
+      await database(games => games.clear());
+      const visit = await Visit.open(fault, '?fallback');
+      await visit.start();
+      await sameGame(visit);
+      equal((await server('requests')).at(-1), 'GET new all', 'the second address');
+      await isKept();
+      visit.close();
+    }
+  },
+  async 'two wrong packages leave nothing behind and explain what is missing'() {
+    await database(games => games.clear());
+    const visit = await Visit.open('fallback-both', '?fallback');
+    visit.get('start').click();
+    await visit.says('Neither PortMaster package supplied the pictures and sounds the game needs.', 'Try again');
+    equal([await database(games => games.get('files')) ?? null, visit.window.started ?? null], [null, null], 'nothing kept or started');
+    visit.close();
+  },
   async 'without an answer the page says so, and tries again on a click'() {
     await database(games => games.clear());
     const visit = await Visit.open('gone');

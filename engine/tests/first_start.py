@@ -63,10 +63,10 @@ class Player:
         self.settings = dict(os.environ, CURL_CA_BUNDLE=str(server.certificate), SSL_CERT_FILE=str(server.certificate))
         self.pages = ''
 
-    def open(self, address, seconds=60, presses=0, beside='', by=()):
+    def open(self, address, seconds=60, presses=0, beside='', by=(), second=''):
         """`by` starts the program."""
         command = [*by, str(self.build / 'test_app_arrival'), str(self.folder), address, str(len(self.package.port)), str(len(self.package.zip)),
-                   self.package.checksum, str(seconds), str(presses), str(beside)]
+                   self.package.checksum, str(seconds), str(presses), str(beside), second]
         return subprocess.Popen(command, env=self.settings, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def start(self, address, wanted=True, **more):
@@ -107,6 +107,20 @@ def try_servers(player, server, package):
             one.start(https + address, **more)
             one.says(says)
         return case
+    yield right('another address after a 404', '/error=404/zip', second=f'{https}/zip')
+    yield right('another address after the wrong bytes', '/changed=0/zip', second=f'{https}/zip')
+
+    def no_answer():
+        one = player('the first server cannot answer')
+        one.start('https://localhost:1/zip', second=f'{https}/zip')
+        check('Waiting for the server' not in one.pages, 'the second server should be tried at once')
+    yield no_answer
+
+    def both_wrong():
+        one = player('neither address has the game')
+        one.start(f'{https}/page/zip', second=f'{https}/changed=0/zip', wanted=False, seconds=3)
+        one.says('The pictures and sounds are missing.', f'Put zeldadoi.zip from PortMaster into {one.folder}.')
+    yield both_wrong
     yield right('a slow server', f'/slow={size // 3}/zip')
     yield right('led to another address', '/away/zip')
     yield right('nobody says how much it is', '/unknown/zip')
@@ -176,7 +190,7 @@ def try_files(player, server, package):
         one.folder.mkdir()
         (one.folder / 'zeldadoi.zip').write_bytes(package.zip[:-1000000])
         one.start(f'{https}/zip', wanted=False, seconds=4)
-        one.says('zeldadoi.zip is damaged or another version. | Any button loads the game from the network.')
+        one.says('zeldadoi.zip is damaged or another version.', f'Put zeldadoi.zip from PortMaster into {one.folder}. Any button loads the game from the network.')
         one.start(f'{https}/zip', presses=1)
         one.says('Loading the original game')
         check((one.folder / 'zeldadoi.zip').exists(), 'a package that was not taken stays')

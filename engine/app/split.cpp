@@ -43,6 +43,7 @@ void Split::rest() {
     engine_.hd_view.reserve({});
     engine_.hd_view.settle();
     engine_.hd_view.set_shines({});
+    engine_.hd_view.workshop().share_memory(1);
 }
 
 // In the moment of this hero
@@ -200,6 +201,7 @@ void Split::draw(int64_t time, const ShownPart& part) {
     Graphics& graphics = engine_.drawing.graphics;
     const WindowParts& parts = engine_.sight.parts;
     begin();
+    engine_.hd_view.workshop().share_memory(party.size());
     engine_.sight.shines.clear();
     call("NovaPartySight_Look");
     online_ = engine_.sight.only >= 0;

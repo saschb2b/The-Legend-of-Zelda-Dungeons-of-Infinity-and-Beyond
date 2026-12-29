@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "tests/model_pack.h"
 #include "view/all_around.h"
 #include "view/cells.h"
 #include "view/houses.h"
@@ -277,6 +278,7 @@ void test_heap() {
 }  // namespace
 
 int main() {
+    open_models();
     test_pumpkins();
     test_thrown_pumpkins();
     test_benches();

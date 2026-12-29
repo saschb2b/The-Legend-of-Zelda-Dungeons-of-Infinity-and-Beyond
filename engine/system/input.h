@@ -97,7 +97,7 @@ public:
     Controllers controllers;
     Seats seats;  // whose they are
     MouseLook look;
-    // The buttons on the touch screen. While they are there, they are also a controller called "Touch" in the first slot.
+    // The buttons on the touch screen. While they are there, they are also a controller called "Touch" in a free slot.
     TouchControls touch;
     // While it is on, fingers go to it, and the player moves those buttons.
     TouchEditor editor{touch};

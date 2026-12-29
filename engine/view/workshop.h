@@ -39,6 +39,7 @@ public:
     // For a player, whose device is measured. In a test all computers do the same.
     void measure(bool on) { measures_ = on; }
     void keep(size_t bytes) { most_ = bytes; }  // so much memory may all rooms take that nobody sees
+    void share_memory(int views) { views_ = views; }  // Each of so many views keeps rooms of its own. More than two of them keep no more than two together
     void stay(bool on) { stays_ = on; }         // he goes through no door from now on, so only the rooms in the picture have to be there
     void clear();                               // with the rooms
 
@@ -126,6 +127,7 @@ private:
     const Lighting* lighting_ = nullptr;     // of the last picture
     bool measures_ = false, stays_ = false, is_done_ = false;
     size_t most_ = size_t{32} << 20;
+    int views_ = 1;
     std::vector<Wanted> wanted_;             // the rooms in the picture, and then all others in the order in which he can come to them
     std::vector<Way> ways_;
     std::vector<Door> doors_;                // these when the ways were found
