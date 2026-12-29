@@ -5,6 +5,8 @@
 // each of the screen, and the scene, the shadows and the mirrors only need one quad for everybody.
 #pragma once
 
+#include <array>
+#include <utility>
 #include <vector>
 
 #include "draw/graphics.h"
@@ -21,9 +23,9 @@ namespace beyond {
 
 class FigurePage {
 public:
-    static constexpr int kWidth = 512, kHeight = 384;  // without a hero of our own, whose cell lies below that. Two of them lie side by side.
+    static constexpr int kWidth = 512, kHeight = 384;  // without heroes of our own, whose cells lie below that, two of them side by side.
 
-    FigurePage(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders), own_{HeroFigure(graphics), HeroFigure(graphics)} {}
+    FigurePage(Graphics& graphics, const ShaderSet& shaders) : graphics_(graphics), shaders_(shaders), own_(each_with(graphics, std::make_index_sequence<Heroes::kMost>())) {}
 
     void open(Quality quality);
     void close();
@@ -50,6 +52,8 @@ public:
     static Rectangle place_of(const Stand& stand);
 
 private:
+    template <size_t... kEach>
+    static std::array<HeroFigure, sizeof...(kEach)> each_with(Graphics& graphics, std::index_sequence<kEach...>) { return {(static_cast<void>(kEach), HeroFigure(graphics))...}; }
     enum Canvas { kDrawn, kColours, kHeights, kShapes, kCanvases };
     void lay(std::vector<Stand>& stands, const TiltedCamera& camera);
     struct Bearer {
@@ -61,6 +65,7 @@ private:
     bool find_cell(Stand& stand, const Graphics::Extent& extent);
     HeroFigure* own_of(const Stand& stand);  // or nullptr
     void find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const;
+    int count_own(size_t before = Heroes::kMost) const;  // of our own that are there. Only they have a cell, in the order of the players.
     static void cut_at_doorway(Stand& stand, bool from_behind);  // once he is painted
     static void cut_to(Stand& stand, const Area& window);
     int fine_for(const std::vector<Stand>& stands, const TiltedCamera& camera, float dense);

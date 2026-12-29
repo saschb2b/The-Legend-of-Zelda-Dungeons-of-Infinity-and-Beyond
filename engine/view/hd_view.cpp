@@ -1,6 +1,7 @@
 #include "view/hd_view.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -453,14 +454,16 @@ void HdView::begin_picture() {
 }
 
 void HdView::choose_heroes() {
+    std::array<bool, Heroes::kMost> plays{};
     const auto choose = [&](int hero) {
-        if (hero >= 0 && hero < Heroes::kMost) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
+        if (hero < 0 || hero >= Heroes::kMost) return;
+        plays[static_cast<size_t>(hero)] = true;
+        has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
     };
-    if (world_.party.on()) {
-        world_.party.each_hero(choose);
-    } else {
-        choose(0);
-        has_own_[1] = scene_.choose_hero(1, "");
+    if (world_.party.on()) world_.party.each_hero(choose);
+    else choose(0);
+    for (int hero = 0; hero < Heroes::kMost; hero++) {  // whoever has left
+        if (!plays[static_cast<size_t>(hero)]) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, "");
     }
 }
 
