@@ -141,6 +141,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
             if (!check_media(name, {data.data(), data.size()}, error)) return false;
             program.files.set_stand_in(name, std::string(data.begin(), data.end()));
         }
+        program.files.only_sound_groups();
     } else {
         std::vector<uint8_t> file;
         if (!program.files.read(options.game_file, file)) {
