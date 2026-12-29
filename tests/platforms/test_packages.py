@@ -457,11 +457,13 @@ class CompileTests(Case):
         scripts = self.folder / 'game/scripts'
         scripts.mkdir(parents=True)
 
-        def rules(building, words):
+        def rules(building, words, keys=()):
             out = self.folder / building
+            texts = self.folder / 'texts.json'
+            texts.write_text(json.dumps({'texts': dict.fromkeys(keys, []), 'values': []}))
             (scripts / 'Visit.gml').write_text(words)
             subprocess.run([sys.executable, '-B', build.ROOT / 'engine/compiler/compile.py', '--scripts', scripts.parent,
-                            '--names', build.ROOT / 'game/names.json', '--out', out], check=True)
+                            '--names', build.ROOT / 'game/names.json', '--texts', texts, '--out', out], check=True)
             return (out / 'rules.txt').read_text()
 
         first = 'global.visits = 1;'
@@ -470,6 +472,7 @@ class CompileTests(Case):
         self.assertEqual(clean, rules('two', first))
         rules('three', 'global.removed = 1;')
         self.assertNotEqual(clean, rules('three', first))
+        self.assertNotEqual(rules('one', first, ('a', 'b')), rules('one', first, ('b', 'a')))
 
     def test_an_old_folder_gives_the_program_of_an_empty_one(self):
         scripts = build.WORK / 'linux/scripts'

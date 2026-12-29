@@ -202,7 +202,8 @@ def tables(program, units, written, numbers, words=None):
     lines += ['}  // namespace', '']
     # A packed game uses the numbers of this build. Even the same scripts can have other numbers after an edit.
     rules = zlib.crc32('\n'.join(lines).encode())
-    rules = zlib.crc32(json.dumps(words, sort_keys=True).encode(), rules)
+    # Text keys are numbered in the order they appear.
+    rules = zlib.crc32(json.dumps(words).encode(), rules)
     for script in program.texts:
         rules = zlib.crc32(script.text.encode() + b'\0', rules)
     lines += [f'const NativeCode game_scripts = {{functions, statics, library, names, globals, own, events, start_codes, assets, start_direct, 0x{rules:08x}u}};', '']
