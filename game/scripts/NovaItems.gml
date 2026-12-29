@@ -171,7 +171,7 @@ function NovaItems_DrawCells(page, alpha, passed) {
         NovaItems_DrawCell(page, i, cells[i], alpha, passed);
         if (page == Leaving && page != Shown) continue;
         var place = NovaItems_Place(page, i, Higher);
-        NovaTap_Thing(page, i, NovaTap_At(place.x - 2, place.y - 2, place.size + 4, place.size + 4));
+        if (NovaTap_Reaches()) NovaTap_Thing(page, i, NovaTap_Place(place.x - 2, place.y - 2, place.size + 4, place.size + 4));
     }
     if (page != NovaInventoryPage.Items) return;
     for (var i = array_length(cells); i < 10; i++) {

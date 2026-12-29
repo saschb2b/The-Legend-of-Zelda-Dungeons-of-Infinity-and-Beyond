@@ -1,5 +1,5 @@
-// Carved figures: view/sculptures.cpp. One half are files as they come. The others get a right head and small numbers here, so that the changes are
-// in their corners, their faces and the orders of these.
+// Carved figures. Try the bytes as supplied, or repair only the outer
+// lengths so a mutation inside a mesh also reaches the carving reader.
 #include <algorithm>
 #include <cmath>
 
@@ -34,29 +34,15 @@ void try_file(Bytes file) {
 
 void fuzz_models(Bytes all) {
     Pieces in(all);
-    if (in.byte() % 2 == 0) return try_file(in.rest());
-    const uint8_t grades = 1 + in.byte() % 2, orders = 1 + in.byte() % 2, halves = 1 + in.byte() % 2;
-    std::vector<uint8_t> file = {'B', 'E', 'Y', 'M', 1, grades, orders, halves, 0, 0, 0, 0, 0, 0, 0, 0};
-    const auto add_number = [&](int number) { file.insert(file.end(), {static_cast<uint8_t>(number & 255), static_cast<uint8_t>(number >> 8)}); };
-    const auto add_bytes = [&](size_t count) {
-        for (size_t i = 0; i < count; i++) file.push_back(in.byte());
-    };
-    add_bytes(orders * 3u);
-    if (file.size() % 2) file.push_back(0);
-    for (int grade = 0; grade < grades; grade++) {
-        const int points = 1 + in.byte() % 12, faces = 1 + in.byte() % 12;
-        int sizes[2] = {};
-        add_number(points), add_number(faces);
-        for (int order = 0; order < orders; order++) add_number(sizes[order] = in.byte() % (faces * halves + 1));
-        add_bytes(static_cast<size_t>(points) * 10 + static_cast<size_t>(faces + faces % 2));
-        // Nearly all of these numbers are there.
-        for (int i = 0; i < faces * 4; i++) add_number(in.byte() % (points * 32 + 1) % (points + 1));
-        for (int order = 0; order < orders; order++) {
-            for (int i = 0; i < sizes[order]; i++) {
-                const int what = in.byte();
-                add_number(what % faces + (halves > 1 && what > 127 ? 0x8000 : 0));
-            }
-        }
+    const bool repair = in.byte() % 2 != 0;
+    const auto glb = in.rest();
+    if (!repair || glb.size < 28 || glb.size > 4 * 1024 * 1024) return try_file(glb);
+    const size_t json = glb.u32(12);
+    if (json > glb.size - 28) return try_file(glb);
+    std::vector<uint8_t> file(glb.data, glb.data + glb.size);
+    for (size_t i = 0; i < 4; i++) {
+        file[8 + i] = static_cast<uint8_t>(glb.size >> (8 * i));
+        file[20 + json + i] = static_cast<uint8_t>((glb.size - 28 - json) >> (8 * i));
     }
     try_file(view(file));
 }

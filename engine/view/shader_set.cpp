@@ -457,6 +457,15 @@ void ShaderSet::add_around(Quality quality) {
     if (quality > Quality::kSmallest) add(kAroundPlantShade, "shade of plants from all sides", {kGusts, kGrowing, kWoodCorner, kPlantCorner, kPlantShadeVertex}, {kPlantShape, kPlantShadeFragment});
 }
 
+std::vector<int> ShaderSet::for_first_picture() {
+    if (!is_added(requested())) add(requested());
+    std::vector<int> missing;
+    for (const int shader : all_asked_for()) {
+        if (!graphics_.is_prepared(shader) && std::find(missing.begin(), missing.end(), shader) == missing.end()) missing.push_back(shader);
+    }
+    return missing;
+}
+
 std::vector<int> ShaderSet::for_rooms() const {
     std::vector<int> missing;
     if (!is_asked()) return missing;
@@ -594,6 +603,7 @@ double ShaderSet::share() const {
     if (!added_[number]) return 0;
     if (title_) std::for_each(outside_[number].begin(), outside_[number].end(), count);
     else std::for_each(std::begin(numbers_[number]), std::end(numbers_[number]), count);
+    if (on_side_ > 0) there += (all - there) * on_side_;
     return all > 0 ? there / all : 0;
 }
 
@@ -642,7 +652,8 @@ void ShaderSet::count(double until) {
 
 void ShaderSet::pause() { count(Stopwatch::now()); }
 
-bool ShaderSet::work() {
+bool ShaderSet::work(double on_side) {
+    on_side_ = on_side;
     constexpr double kPortion = 0.025;  // seconds. Hardly anything moves on a page that waits, so 30 pictures in one are enough for it
     if (first_pages_.empty() && pages_.empty()) find_pages();
     longest_part_ = {};
@@ -651,6 +662,14 @@ bool ShaderSet::work() {
     count(begun);
     waits_since_ = begun;
     is_translating_ = false;
+    // While the driver links, make the patterns here. They are textures of the window's context.
+    if (on_side >= 0) {
+        for (int pattern = 0; pattern < kPatterns; pattern++) {
+            const Pattern which = static_cast<Pattern>(pattern);
+            if (needs(requested(), which) && make_part(which)) break;
+        }
+        return true;
+    }
     while (prepare_part() && Stopwatch::now() - begun < kPortion) {}
     if (are_missing()) return true;
     count(Stopwatch::now());

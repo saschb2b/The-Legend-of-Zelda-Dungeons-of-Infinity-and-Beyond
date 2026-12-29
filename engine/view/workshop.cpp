@@ -38,6 +38,7 @@ void Workshop::go_with(const Workshop& first, double taken) {
     spare_ = first.spare_;
     steps_ = first.steps_;
     most_ = first.most_;
+    views_ = first.views_;
     shares_ = first.shares_;
     taken_ = taken;
     waits_ = taken > 0 && !first.is_done_;
@@ -118,11 +119,11 @@ Workshop::Kept Workshop::kept() const {
 void Workshop::keep_what_fits(size_t seen) {
     const Kept present = kept();
     size_t all = present.bytes, bytes = 0, count = seen;
-    const size_t each = all / static_cast<size_t>(std::max(present.rooms, 1));
+    const size_t each = all / static_cast<size_t>(std::max(present.rooms, 1)), most = most_ * 2 / static_cast<size_t>(std::max(views_, 2));
     for (; count < wanted_.size(); count++) {
         const RoomModel* const room = rooms_.find_ready(wanted_[count].index);
         bytes += room ? bytes_of(*room) : each;
-        if (static_cast<int>(count - seen) >= kAlways && bytes > most_ / 4 * 3) break;
+        if (static_cast<int>(count - seen) >= kAlways && bytes > most / 4 * 3) break;
     }
     wanted_.resize(count);
     std::vector<int> indices;
@@ -130,7 +131,7 @@ void Workshop::keep_what_fits(size_t seen) {
     rooms_.give_up(indices);
 
     const auto is_wanted = [&](const RoomModel& room) { return room.floor == floor_ && std::find(indices.begin(), indices.end(), room.index) != indices.end(); };
-    while (all > most_) {
+    while (all > most) {
         const auto& waiting = rooms_.waiting();
         const auto gone = std::find_if(waiting.begin(), waiting.end(), [&](const std::unique_ptr<RoomModel>& room) { return !is_wanted(*room); });
         if (gone == waiting.end()) return;

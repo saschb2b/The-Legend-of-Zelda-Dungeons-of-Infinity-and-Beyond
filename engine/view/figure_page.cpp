@@ -81,6 +81,8 @@ Rectangle FigurePage::place_of(const Stand& stand) {
 void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light, int passed, float dense) {
     const int count = count_own();
     fit(fine_for(stands, camera, dense), count);
+    constexpr double kAlong = 0.28;  // An eye as low as this looks along the floor.
+    steep_ = camera.is_around() ? static_cast<float>(std::clamp((camera.cosine() - kAlong) / (TiltedCamera::kCosine - kAlong), 0.0, 1.0)) : 1;
     for (const Stand& stand : stands) {
         HeroFigure* const figure = count ? own_of(stand) : nullptr;
         if (!figure) continue;
@@ -159,10 +161,12 @@ HeroFigure* FigurePage::own_of(const Stand& stand) {
     return figure.is_there() ? &figure : nullptr;
 }
 
-// So far above the foot of the picture is the middle between his feet. What draws him in his place, like his death, has its foot elsewhere.
-static float feet_of(const Stand& stand) {
-    constexpr float kFeet = 2, kElsewhere = -1;
-    return static_cast<float>(stand.spot.foot) - (stand.type->hero ? kFeet : kElsewhere);
+// So far above the foot of the picture is the middle between his feet, seen from above. That is floor and not height: the lower the eye is, the less of it there is, or he
+// would hang over his shadow. What draws him in his place, like his death, has its foot elsewhere.
+constexpr float kFeet = 2, kElsewhere = -1;
+
+float FigurePage::feet_of(const Stand& stand) const {
+    return static_cast<float>(stand.spot.foot) - (stand.type->hero ? kFeet : kElsewhere) * steep_;
 }
 
 void FigurePage::find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const {
@@ -177,14 +181,14 @@ void FigurePage::find_cell_of_own(Stand& stand, const HeroFigure& figure, bool f
     stand.figure.top += static_cast<float>(stair.down);
 }
 
-void FigurePage::cut_at_doorway(Stand& stand, bool from_behind) {
+void FigurePage::cut_at_doorway(Stand& stand, bool from_behind) const {
     const InDoorway stair = InDoorway::of(stand.shown, from_behind);
     if (!stair.is_seen) stand.figure.cell.width = stand.figure.cell.height = 0;
     else if (stair.window.width > 0) cut_to(stand, stair.window);
 }
 
 // Only that part of him is seen, counted from the middle between his feet.
-void FigurePage::cut_to(Stand& stand, const Area& window) {
+void FigurePage::cut_to(Stand& stand, const Area& window) const {
     Stand::Figure& figure = stand.figure;
     const float fine = static_cast<float>(figure.fine), west = static_cast<float>(stand.middle) + static_cast<float>(window.x), north = feet_of(stand) + static_cast<float>(window.y);
     const auto cut = [fine](int& from, int& size, float& at, float least, float most) {
@@ -245,7 +249,7 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         if (stand.in_fist >= 0 && own_[static_cast<size_t>(stand.in_fist)].is_there()) {
             const HeroFigure::Way& off = own_[static_cast<size_t>(stand.in_fist)].off();
             stand.figure.left += off.across;
-            stand.figure.top += off.down;
+            stand.figure.top += off.down + kFeet * (1 - steep_);
         }
         if (!stand.type->hero && !stand.type->held) continue;
         const size_t hero = static_cast<size_t>(std::max<int>(stand.hero, 0));

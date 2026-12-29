@@ -331,7 +331,7 @@ msgstr "Ich habe 13 Söhne zu Hause, hoffentlich geht es ihnen gut."
 
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.mother.2"
-msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+msgid "Their names are Marky, Ricky, Danny, Terry, Mikey and Davey. Then come Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
 msgstr "Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian und Will."
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
@@ -484,7 +484,7 @@ msgstr "Als verantwortungsvoller Erwachsener bist du wirklich gut verkleidet."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.11"
-msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+msgid "You don’t have to be faster than the bear. You just have to be faster than the slowest guy running from it."
 msgstr "Du musst nicht schneller sein als der Bär, nur schneller als der Langsamste, der vor ihm wegläuft."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
@@ -610,7 +610,7 @@ msgstr "Schon gut, trotzdem danke. Leb wohl, mein Freund."
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.tells"
-msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
+msgid "Great! I have a friend who lives in the rebel village. She is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 msgstr ""
 "Wunderbar! Ich habe eine Freundin im Rebellendorf. Sie ist krank, und ich fürchte, es geht zu Ende.\n"
 "\n"
@@ -5206,6 +5206,31 @@ msgctxt "options.flashes.help"
 msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
 msgstr "Wie hell Blitze und Explosionen sind. Bei 0 leuchten im Gewitter nur die Wolken sanft auf."
 
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr "Zwischen Räumen"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr "Gleiten"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr "Abblenden"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr "Flug"
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr "Die Räume gleiten vorbei, das Bild wird kurz dunkel oder die Kamera fliegt mit."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Unendlich Herzen"
@@ -7089,8 +7114,8 @@ msgstr "An einem Bildschirm"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Drücke im Spiel einen Knopf auf einem zweiten Controller."
+msgid "While you play, press {@join} on another controller."
+msgstr "Drücke im Spiel {@join} auf einem anderen Controller."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -7151,6 +7176,36 @@ msgstr "Warte auf die Verbindung"
 msgctxt "together.friend"
 msgid "Friend: {name}"
 msgstr "Zu zweit mit {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Code"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "{name} einlassen"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "{name} einlassen?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "Alle"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "Alle verabschieden?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Die anderen können weiterspielen."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"
@@ -7311,10 +7366,10 @@ msgid ""
 "'My dearest Doris,\n"
 "I lay here in my cold cell, thinking about you.\n"
 "Jail is lonely at night and my heart aches living without you.\n"
-"Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+"Sleeping alone between these cold walls, I cry. I imagine us under warm blankets. I caress you as moonbeams guide us through our dreams.\n"
 "I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
 "\n"
-"I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+"I will always be with you. In our dreams we ride the clouds, holding hands, laughing and smiling, as we once did.\n"
 "Though distance may keep us apart\n"
 "for the moment, you are embedded deep within my heart.\n"
 "Love always,\n"
@@ -7794,8 +7849,8 @@ msgstr "Trunkenheit ist nichts anderes als freiwilliger Wahnsinn."
 
 #. She stands in the pub beside the stranger who talks to her
 msgctxt "village.barmaid.creep"
-msgid "This creep's been bothering me,| can you ask him to leave me alone?"
-msgstr "Dieser Widerling lässt mich nicht in Ruhe,| kannst du ihm sagen, dass er verschwinden soll?"
+msgid "This creep's been bothering me.| Can you ask him to leave me alone?"
+msgstr "Dieser Widerling lässt mich nicht in Ruhe.| Kannst du ihm sagen, dass er verschwinden soll?"
 
 #. She stands in the pub beside the stranger who talks to her
 msgctxt "village.barmaid.smell"
@@ -7988,7 +8043,7 @@ msgstr ""
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
 "Ah, Link, schön, dich wiederzusehen. Oh? Du willst Agahnim besiegen? Großartig!\n"
 "\n"

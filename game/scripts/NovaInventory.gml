@@ -338,6 +338,19 @@ function NovaInventory_Step() {
         return;
     }
 
+    var tap = NovaPartyWire_Tapped(beyond_party_now());
+    if (tap >= NovaWireTap.Thing && tap < NovaWireTap.Action) {
+        var page = (tap - NovaWireTap.Thing) div 32, cell = (tap - NovaWireTap.Thing) mod 32;
+        if (array_get_index(Pages, page) < 0 || cell >= array_length(NovaInventory_CellsOf(page))) return;
+        if (Page == page && Cell == cell && !MenuEnable) NovaInventory_OpenMenu();
+        else NovaTap_Select(page, cell);
+        return;
+    }
+    if (MenuEnable && tap >= NovaWireTap.Action && tap < NovaWireTap.Action + MenuItems && MenuItemGrid[# 1, tap - NovaWireTap.Action]) {
+        MenuSelectionIndex = tap - NovaWireTap.Action;
+        NovaInventory_Act();
+        return;
+    }
     var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (turn != 0) {
         NovaInventory_Turn(turn);
@@ -422,7 +435,7 @@ function NovaInventory_Draw() {
         draw_sprite(sInventory_Slot, 0, px, py);
         if (bag == InventoryBag.Bombs) NovaInventory_DrawItem(InventoryBag.Main, InventoryBag.Bombs, px, py);
         else NovaInventory_DrawItem(bag, slot, px, py);
-        if (alpha >= 1) NovaTap_Thing(Page, i, NovaTap_InRoom(px - 2, py - 2, 24, 24));
+        if (alpha >= 1 && !instance_exists(oDialogueBox)) NovaTap_Thing(Page, i, NovaTap_RoomPlace(px - 2, py - 2, 24, 24));
         if (i == Cell) draw_sprite_stretched(sInventory_Selection, 0, px, py, 20, 20);
         if (bag == equiped[0] && slot == equiped[1]) {
             draw_set_color(c_yellow);

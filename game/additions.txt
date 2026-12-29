@@ -1547,20 +1547,24 @@ file models/everywhere/green-present.glb
 file models/everywhere/large-chest.glb
 file models/everywhere/red-present.glb
 file models/everywhere/ribbon-chest.glb
+file models/village/crate.glb
+file models/village/dark-table.glb
 file models/village/pegged-table.glb
+file models/village/round-stool.glb
 file models/village/shop-sign.glb
+file models/village/slab-table.glb
 file models/village/three-legged-stool.glb
 file models/village/waved-table.glb
 
 # Figures that are carved or grown: the scripts in engine/tools/models make them
-file models/boar.model
-file models/demon.model
-file models/fairy.model
-file models/horned.model
-file models/idol.model
-file models/knight.model
-file models/owl.model
-file models/tortoise.model
-file models/tusked.model
-file models/watcher.model
-file models/wizard.model
+file models/fortress/boar.glb
+file models/fortress/demon.glb
+file models/everywhere/fairy.glb
+file models/fortress/horned.glb
+file models/temple/idol.glb
+file models/fortress/knight.glb
+file models/ruins/owl.glb
+file models/lanmola/tortoise.glb
+file models/fortress/tusked.glb
+file models/everywhere/watcher.glb
+file models/fortress/wizard.glb

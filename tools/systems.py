@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Which systems get their package in this run of GitHub's checks (.github/workflows/ci.yml, job `systems`).
 
-GitHub gives us twenty machines at once, and the packages of all systems take more than an hour of them. A request only makes the package of a system whose own files it
-changes. All of them are made for a release (the request from its branch release/... and its tag), every night if `main` has moved since the last one, and whenever
-somebody starts the checks by hand: gh workflow run ci.yml --ref BRANCH
+GitHub gives us twenty machines at once, and the packages of all systems take more than an hour of them. A request builds each package whose own files it changes
+and the Linux package for files shared by several systems. All of them are made for a release (the request from its branch release/... and its tag), every night
+if `main` has moved since the last one, and whenever somebody starts the checks by hand: gh workflow run ci.yml --ref BRANCH
 
 It tells the jobs after it `version`, `packages`, `starts` and `apple`, and leaves out what there is nothing to do for.
 """
@@ -14,17 +14,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# The files that only this system's package is made from or started with. `docker/SYSTEM.*` and `licenses/SYSTEM/` belong to it, too.
+SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
+# The files that call for each package. `docker/SYSTEM.*` and `licenses/SYSTEM/` belong to it, too.
 OWN = {
     'android': ('platforms/apk/', 'engine/android/'),
     'handheld': ('platforms/handheld/',),
-    'linux': ('platforms/linux/',),
+    'linux': ('platforms/linux/', *SHARED),
     'switch': ('platforms/switch/',),
     'web': ('platforms/browser/', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/',),
     'apple': ('platforms/macos/', 'platforms/ios/', 'tests/platforms/simulator.py'),
 }
-SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.
 MACHINES = {
     'handheld': {'machine': 'ubuntu-24.04-arm', 'play': True},
@@ -36,8 +36,6 @@ MACHINES = {
 
 def of(names):
     """The systems whose package is made in another way when these files change."""
-    if any(name.startswith(SHARED) for name in names):
-        return [*OWN]
     return [system for system, own in OWN.items()
             if any(name.startswith((*own, f'platforms/docker/{system}.', f'platforms/licenses/{system}/')) or system == 'apple' and name.endswith('.mm') for name in names)]
 
