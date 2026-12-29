@@ -645,12 +645,7 @@ void GroundBodies::grow(int column, int row) {
     if (inside > (far < 1.6f ? -0.3f : -0.9f)) return;
     const float walked = use_->walked()[use_->node(x, y)], wild = soft(0.34f, 0.68f, noise(x, y, 30, 8));
     const float at_foot = soft(4.2f, 1.2f, far) * (0.16f + 0.74f * wild), in_joint = soft(-3.8f, -1.4f, inside) * (0.02f + 0.22f * wild) * soft(0.45f, 0.10f, walked);
-    float beside = 0;
-    for (const GroundPlan::End& end : ground_.ends) {
-        const float side = std::fabs(end.across(x, y));
-        if (side > 11 && side < end.half + 5 && std::fabs(end.along(x, y)) < 24 && floor != GroundStyle::kTrodden) beside = 0.07f + 0.18f * wild;
-    }
-    if (roll(2) > std::max({at_foot, in_joint, beside}) * (1 - walked) - 0.10f * walked) return;
+    if (roll(2) > std::max(at_foot, in_joint) * (1 - walked) - 0.10f * walked) return;
     const float which = roll(3), size = roll(4);
     const Sprout::Kind kind = at_foot > in_joint ? (which < 0.55f ? Sprout::kTuft : which < 0.72f ? Sprout::kDry : Sprout::kSmall)
                                                  : (which < 0.22f ? Sprout::kTuft : Sprout::kSmall);
