@@ -205,6 +205,7 @@ public:
     float dust_at(double x, double y, bool low) const;  // how much of it lies on that floor, from 0 to 1
     Liquid liquid_at(double x, double y) const;  // the water there,
     bool has_liquid(double x, double y) const { return liquid_at(x, y) != Liquid::kNone; }  // and whether there is some
+    bool has_liquid(const Rectangle& part, bool lower) const;  // whether a rectangle overlaps water tiles on that floor
     bool is_ground(const Rectangle& part, bool lower) const;  // whether we have painted all of a floor there (ground_painter.h)
     bool is_covered(double x, double y, bool lower) const;  // whether tiles hide what stands on a floor in the flat picture
     bool hides(const Rectangle& part, float depth) const;   // and whether those before a layer hide every pixel of a part
