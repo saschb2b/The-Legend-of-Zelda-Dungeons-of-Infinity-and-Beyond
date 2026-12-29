@@ -42,7 +42,7 @@ room Room_Menu
 
 file touch/controls.png         comes along as it is. Scripts read it like a file of the game, for example with sprite_add,
                                 buffer_load and file_exists. The program reads this one itself: the buttons on touch screens
-file models/tortoise.model      and these, too: figures that are carved (VIEW.md, "Carved")
+file models/lanmola/tortoise.glb      and these, too: figures that are carved (VIEW.md, "Carved")
 ```
 
 - What comes piece by piece and is not whole yet stands in `game/later.txt`, in the same form. No release has it, only the copy that `tools/stage.py` makes for tests and pictures. Scripts ask with `file_exists` whether it is there, as `NovaOwn.gml` does. It is switched on by moving its lines into `additions.txt`.

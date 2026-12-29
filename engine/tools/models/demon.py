@@ -714,5 +714,5 @@ if __name__ == '__main__':
     lit = {EYE: light_on_eye, STONE: light_on_stone, RED: light_on_red, BONE: light_on_bone, HORNS: lambda p, light: np.maximum(light, 0.7) * (1 - 0.6 * around_horn(leaning(p, 'head')))}
     demon.build(level(True), tone, soft=('tooth',), same={SMOOTH: STONE}, lit=lit)
     demon.build(far, lambda *each: tone(*each, far=True), soft=('tooth',), same={SMOOTH: STONE}, lit={**lit, EYE: lambda p, light: light_on_eye(p, light, far=True)})
-    size = write(out / 'demon.model', demon.grades, demon.views, __file__)
+    size = write(out / 'fortress/demon.glb', demon.grades, demon.views, __file__)
     demon.say(f'{size} bytes')
