@@ -53,7 +53,7 @@ function NovaMenuPlace_Leave() {
     }
 }
 
-// To the title again. As long as the place is not there yet, or still comes out of the dark, that begins like the first time
+// To the title again. Only take over the camera and music once the place has come out of the dark
 function NovaMenuPlace_GoBack() {
     PlaceStays = true;
     NovaMenu_KeepLast(application_surface, true);
