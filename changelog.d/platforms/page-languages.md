@@ -1,0 +1,1 @@
+- **The home page opens in your browser’s language when it can.** Pick another language at the top or bottom of the page and it remembers your choice. The downloads tell you if the game itself still needs that translation.

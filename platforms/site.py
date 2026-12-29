@@ -11,6 +11,7 @@ app and learn about new versions (https://faq.altstore.io/developers/make-a-sour
 import datetime
 import html
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -42,11 +43,61 @@ def source(version, app, day):
             'version': version, 'versionDate': day, 'versionDescription': newest['localizedDescription'], 'downloadURL': newest['downloadURL'], 'size': newest['size']}]}
 
 
+def language_list(code, names):
+    names = list(names)
+    if code in ('ja', 'zh-Hans', 'zh-Hant'):
+        return '、'.join(names)
+    conjunction = {'en': 'and', 'fr': 'et', 'es': 'y', 'de': 'und', 'pt-BR': 'e', 'it': 'e', 'nl': 'en', 'pl': 'i', 'ru': 'и', 'tr': 've'}.get(code)
+    if not conjunction or len(names) < 2:
+        return ', '.join(names)
+    return f"{', '.join(names[:-1])} {conjunction} {names[-1]}"
+
+
+def homes(site, version):
+    """The pages share the game and media at the root. Only the English page chooses a language."""
+    pages = {file.name.split('.')[1]: json.loads(file.read_text(encoding='utf-8')) for file in sorted((ROOT / 'game/text').glob('site.*.json'))}
+    for code, words in pages.items():
+        missing = [key for key in pages['en'] if not words.get(key, '').strip()]
+        if missing:
+            if code == 'en':
+                raise ValueError(f"site.en.json has empty texts at {', '.join(missing)}")
+            print(f"site.{code}.json uses English for {', '.join(missing)}", file=sys.stderr)
+            words.update({key: pages['en'][key] for key in missing})
+    # Alphabetically by the name in each language, grouped by script.
+    script = {'ru': 1, 'ja': 2, 'ko': 3, 'zh-Hans': 4, 'zh-Hant': 5}
+    order = sorted(pages, key=lambda code: (script.get(code, 0), pages[code]['language'].casefold()))
+    paths = {code: '' if code == 'en' else code + '/' for code in order}
+    template = (ROOT / 'web/index.html').read_text(encoding='utf-8')
+    detect = (ROOT / 'web/language.js').read_text(encoding='utf-8')
+    alternatives = '\n  '.join(f'<link rel="alternate" hreflang="{code}" href="{build.HOME}{path}">' for code, path in {**paths, 'x-default': ''}.items())
+    game = {'en': 'English', **{language.path.stem: language.field('X-Language-Name') for language in build.translations()}}
+    for code, words in pages.items():
+        root = '../' if paths[code] else ''
+        links = []
+        for other, path in paths.items():
+            current = ' aria-current="page"' if other == code else ''
+            name = html.escape(pages[other]['language'])
+            links.append(f'<a lang="{other}" hreflang="{other}" href="{root + path or "./"}"{current}>{name}</a>')
+        controls = {key.removeprefix('controls.'): value for key, value in words.items() if key.startswith('controls.')}
+        values = {key: html.escape(value.replace('@@VERSION@@', version)) for key, value in words.items()}
+        values['runs.languages'] = values['runs.languages'].replace('@@LANGUAGES@@', html.escape(language_list(code, game.values())))
+        # Stars mark the word in gold in a caption, or the link in the note without JavaScript.
+        for key in ('rain', 'water', 'fire', 'leaves', 'lava'):
+            values[key] = re.sub(r'\*([^*]+)\*', r'<b>\1</b>', values[key])
+        values['noscript'] = re.sub(r'\*([^*]+)\*', rf'<a href="{RELEASES}">\1</a>', values['noscript'])
+        values.update(LANG=code, ROOT=root, VERSION=html.escape(version), CANONICAL=build.HOME + paths[code], ALTERNATES=alternatives,
+                      DETECT=f'<script data-languages="{" ".join(pages)}">\n{detect}</script>' if code == 'en' else '',
+                      NOTICE='' if code in game else f'<p class="notice">{values["runs.not_yet"]}</p>',
+                      SWITCH='\n        '.join(links), CONTROLS=json.dumps(controls, ensure_ascii=False).replace('<', r'\u003c'))
+        home = site / paths[code] / 'index.html'
+        home.parent.mkdir(parents=True, exist_ok=True)
+        home.write_text(re.sub(r'@@([\w.]+)@@', lambda match: values[match[1]], template), encoding='utf-8')
+
+
 def stage(site, version, game, app=None):
     shutil.rmtree(site, ignore_errors=True)
     shutil.copytree(ROOT / 'web', site)
-    home = site / 'index.html'
-    home.write_text(home.read_text().replace('@@VERSION@@', version))
+    homes(site, version)
     shutil.copytree(game, site / 'play', dirs_exist_ok=True)
     shutil.copy(ROOT / 'platforms/licenses/online/EULA.txt', site / 'terms.txt')  # the game names this address before it plays over the internet for the first time
     languages = site / 'texts/index.html'
