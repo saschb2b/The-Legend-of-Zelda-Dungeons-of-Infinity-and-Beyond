@@ -7,6 +7,7 @@
 #include "view/chance.h"
 #include "view/furniture.h"
 #include "view/meals.h"
+#include "view/model_files.h"
 #include "view/rocks.h"
 #include "view/solids.h"
 
@@ -383,15 +384,10 @@ void add_red_barrel(Modeller& to, int seed) {
 
 // Slats of warm wood that somebody has nailed into a box, with a pale rope to carry it by. Some of what was bought is still in it.
 void add_crate(Modeller& to, int seed) {
-    constexpr double kLeft = 0.8, kRight = 15.2, kBack = 5.2, kFront = 15.4, kHigh = 12;
-    const Paint honey = wood(Box::kHoney, 0.88), brown = wood(Box::kBrown, 0.98), post = upright(Box::kHoney, 0.84), nail = iron(Box::kSoot), dark = wood(Box::kUmber, 0.42);
-    to.block({kLeft + 0.6, kBack + 0.6, 0}, {kRight - 0.6, kFront - 0.7, 1.4}, 0.3, wood(Box::kDark, 0.7));
-    // The boards at its back, and the shade between those in front
-    to.block({kLeft + 0.4, kBack, 1}, {kRight - 0.4, kBack + 1, kHigh - 0.6}, 0.3, brown);
-    to.surface(1, 2, dark, [&](double across, double below) { return Vector{kLeft + 1 + (kRight - kLeft - 2) * across, below < 0.4 ? kBack + 1 : kFront - 1, below > 0.6 ? 1.0 : kHigh - 2.6}; });
-    for (const double x : {kLeft, kRight - 1.2}) to.block({x, kBack + 0.2, 1}, {x + 1.2, kFront - 0.4, kHigh}, 0.3, honey);
-    const double inside = kHigh - 2.4;
+    // Pack the crate before fitting the front slats and the rope.
+    ModelFiles::put(to, ModelFiles::kCrate, 0, [](std::string_view part) { return part == "body"; });
     if (to.is_fine()) {
+        constexpr double inside = 9.6;
         const int what = static_cast<int>(chance(seed, 0, 247) * 3);
         for (int i = 0; i < 7; i++) {
             const double x = 3.6 + (i % 4) * 2.9 + (i / 4) * 1.4 + 0.5 * chance(seed, i, 248), y = 8.6 + (i / 4) * 3.4;
@@ -399,22 +395,13 @@ void add_crate(Modeller& to, int seed) {
             else if (what == 1) to.turned(x, y, {{1.4, inside - 2}, {1.2, inside}, {0.6, inside + 1}, {0.6, inside + 3}, {0.01, inside + 3.2}}, painted(i % 2 ? Box::kForest : Box::kSpice, Matter::kGlass, 0.95));
             else to.rod({{{x - 2, y + 1.4 * chance(seed, i, 249), inside}, 0.3}, {{x, y - 0.6, inside + 0.9}, 0.35}, {{x + 2.2, y + 0.6, inside + 0.1}, 0.25}}, painted(Box::kStrawInside, Matter::kCloth, 0.95));
         }
-        // The rope, from one side of its back to the other
-        to.rod({{{5.6, 6.2, kHigh - 0.6}, 0.45}, {{6, 7, kHigh + 2.4}, 0.5}, {{8, 7.4, kHigh + 3.6}, 0.55}, {{10, 7, kHigh + 2.4}, 0.5}, {{10.4, 6.2, kHigh - 0.6}, 0.45}}, painted(Box::kPine, Matter::kCloth, 0.95));
     }
-    to.block({kLeft + 0.6, 9.6, kHigh - 1.4}, {kRight - 0.6, 10.8, kHigh - 0.5}, 0.3, wood(Box::kDark));
-    Modeller front = to.upright({0, kFront, 0});
-    front.block({kLeft + 0.3, -6.6, -0.9}, {kRight - 0.3, -4.6, -0.1}, 0.3, brown);
-    front.block({kLeft + 0.3, -2, -0.9}, {kRight - 0.3, 0, 0.1}, 0.3, brown);
-    // Upright slats, and the rim over them
-    int number = 0;
-    for (const double x : {0.8, 3.1, 5.2, 9.6, 11.7, 14.0}) {
-        const double own = chance(seed, number++, 246);
-        front.block({x, -kHigh + 0.6, -0.7}, {x + 1.2, 0, 0.4}, 0.35, upright(Box::kBrown, 0.92 + 0.2 * own));
-    }
-    front.block({kLeft - 0.2, -kHigh - 0.2, -0.9}, {kRight + 0.2, -kHigh + 1.8, 0.7}, 0.4, post);
-    if (!to.is_fine()) return;
-    for (const double x : {1.5, 3.8, 12.3, 14.6}) front.ball({x, -kHigh + 0.9, 0.7}, {0.35, 0.35, 0.2}, nail);
+    ModelFiles::put(to, ModelFiles::kCrate, 0, [seed](std::string_view part) {
+        if (part == "body") return 0.0;
+        if (part.size() == 6 && part.substr(0, 5) == "slat " && part.back() >= '1' && part.back() <= '6')
+            return 0.92 + 0.2 * chance(seed, part.back() - '1', 246);
+        return 1.0;
+    });
 }
 
 // Glowing coals in an iron trough. A smith needs them all day.
