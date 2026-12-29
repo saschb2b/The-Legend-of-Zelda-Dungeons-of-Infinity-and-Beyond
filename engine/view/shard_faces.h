@@ -13,7 +13,8 @@ namespace beyond {
 // How all pieces of one thing look
 struct ShardLook {
     int matter = 0;             // and its flags, as the colour of a corner has them (solids.h)
-    float u = 0, opened = 0;    // where in its texture the picture begins, and so much further down lies what one sees of its inside when it is open
+    bool is_painted = false;    // Its corners are those of painted_shaders.h instead.
+    float u = 0;                // where in its texture the picture begins
     double open = 1;            // So much light falls into it. 0: it is still as dark inside as when it was whole.
     double light = 1;           // What lies has dust on it, and does not catch the eye like something that one can take.
 };

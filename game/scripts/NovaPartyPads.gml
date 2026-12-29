@@ -1,7 +1,7 @@
 // Who plays with which controller, or with the keys. The first one has everything else: mouse, fingers, the keys, and each controller that is nobody else's.
 //
 // The game's input library knows one player. What he holds and which of its buttons are down each of us has for himself, so every input_check answers for the
-// one whose moment it is. The library feels what the first one has when a step begins. That of the second one is felt here, in his moment, with the same
+// one whose moment it is. The library feels what the first one has when a step begins. That of each other one is felt here, in his moment, with the same
 // functions and with the buttons and keys that are set for everybody.
 
 #macro NovaPartyKeys 100 // in the place of a controller's slot (system/seats.h)
@@ -49,8 +49,8 @@ function NovaPartyPads_NewVerbs(player) {
 
 // In each step, in the moment of whoever plays beside the first one
 function NovaPartyPads_Step() {
-    if (beyond_party_apart()) return NovaPartyWire_Press();
-    if (global.NovaPartyWire.gone >= 0) return NovaPartyWire_Backs();
+    if (beyond_party_apart() && global.NovaPartyWire.gone[beyond_party_now()] < 0) return NovaPartyWire_Press();
+    if (global.NovaPartyWire.gone[beyond_party_now()] >= 0) return NovaPartyWire_Backs();
     variable_struct_set(__input_global(), "__cleared", false);  // what a page of his has taken for itself (input_clear_momentary) was the step before
     var slot = beyond_party_slot();
     if (slot < 0) return;
@@ -66,10 +66,13 @@ function NovaPartyPads_Tick(one, connected = undefined) {
     else tick(connected);
 }
 
-// Whether his friend presses one of these. On a page that is for both either of them goes on
+// Whether another one presses one of these. On a page that is for all any of them goes on
 function NovaPartyPads_FriendPresses(verb, or_verb = verb) {
-    if (!NovaParty_IsOn()) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), does = input_check_pressed(verb) || input_check_pressed(or_verb);
+    var before = beyond_party_now(), does = false;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        does = does || input_check_pressed(verb) || input_check_pressed(or_verb);
+    }
     beyond_party_turn(before);
     return does;
 }
@@ -89,14 +92,17 @@ function NovaPartyPads_Shine() {
 }
 
 // In the moment of the first one: who may take a further controller. Whoever has nobody who moves him, because his own is off or because he comes from a saved
-// adventure and nobody has taken him yet. Otherwise whoever plays with the keys, unless the first one looks for another one himself. -1 if there is nobody
+// adventure and nobody has taken him yet, unless he is on his way home. If nobody else has room any more also whoever plays with the keys, but not while the first one looks for another
+// controller himself. -1 if there is nobody
 function NovaPartyPads_FindEmpty() {
-    var before = beyond_party_now(), found = -1, types = -1;
-    for (var i = 1; i < beyond_party_size(); i++) {
+    if (beyond_party_apart()) return -1; // each device has its place (NovaPartyWire_ComeAndGo)
+    var before = beyond_party_now(), away = NovaParty_WhoIsAway(), types = -1;
+    if (array_length(away) > 0) return away[0];
+    if (beyond_party_size() < beyond_party_most() || NovaPad_Lost() > 0) return -1;
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
-        with (oLink) if (NovaPartyLight_IsAway()) found = i;
         if (beyond_party_slot() == NovaPartyKeys) types = i;
     }
     beyond_party_turn(before);
-    return found < 0 && NovaPad_Lost() == 0 ? types : found;
+    return types;
 }

@@ -289,9 +289,11 @@ def told(right, lines, text=''):
 
 def tests(given):
     import changes
+    if unknown := [name for name in given.names if not any(changes.tests_there([name]))]:
+        raise Problem(f'No test begins with {" or ".join(unknown)}.')
     alone, with_game, others = changes.tests_there(given.names)
     if not alone and not with_game:
-        raise Problem(NEEDS_MORE.format(', '.join(others)) if others else f'No test begins with {" or ".join(given.names)}.')
+        raise Problem(NEEDS_MORE.format(', '.join(others)))
     programs = [name for name in (*alone, *with_game) if (ROOT / f'engine/tests/{name}.cpp').is_file()]
     shared.build([f'test_{name}' for name in programs] or ['beyond'] if given.names else ['all'])
     right, text = changes.small_tests(given.names)

@@ -23,7 +23,8 @@ struct Voice {
     uint32_t serial = 0;             // see SoundOrder
     bool loops = false;
     bool paused = false;
-    Glide volume;                    // its own gain, one of four that are multiplied
+    Glide volume;                    // its own gain, one of five that are multiplied
+    Glide share;                     // how much of it is heard here, see Mixer::set_heard
     float parts[2] = {1, 1};         // so much of it is on the left, and on the right
 
     // The frame of the sound that comes next, and a fraction of 1 / 2^32 frames. It counts on in every round of a loop.

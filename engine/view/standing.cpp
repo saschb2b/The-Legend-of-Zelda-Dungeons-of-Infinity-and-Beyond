@@ -38,7 +38,8 @@ bool shoots(ThingShape shape) {
 
 void Standing::begin(const Frame& frame, const Canvases& canvases) {
     canvases_ = canvases;
-    using_ = known_[0] = known_[1] = known_[2] = known_[3] = kNothing;
+    using_ = kNothing;
+    std::fill(std::begin(known_), std::end(known_), kNothing);
     figures_.begin(frame);
     marks_.begin(frame, rooms_);
 }
@@ -266,9 +267,9 @@ void Standing::draw_thin_stand(const Frame& frame, const Stand& stand, float muc
         return;
     }
     if (stand.cell.width <= 0) return;
-    const Using what = frame.bodies.grows(stand) ? kGrownThings : kBodies;
+    const Using what = frame.bodies.grows(stand) ? kGrownThings : frame.bodies.is_pot(stand) ? kPaintedThings : kBodies;
     draw_less(frame, much, false, [&](bool only_shades) {
-        if (only_shades && what == kGrownThings) return;
+        if (only_shades && what != kBodies) return;
         use(frame, what);
         put(graphics_, "Thin", much);
         draw_body(frame, stand, only_shades ? SolidThings::kSoft : SolidThings::kSeen);
@@ -549,7 +550,7 @@ ShaderSet::Kind Standing::shader_for(Using what) const {
     const bool is_around = rooms_.has_leaves() && shaders_.has(ShaderSet::kAroundPlant);
     if (what == kPlants || what == kGrownThings) return is_around ? ShaderSet::kAroundPlant : ShaderSet::kPlant;
     if (what == kMeadow) return is_around ? ShaderSet::kAroundMeadow : ShaderSet::kMeadow;
-    return what == kStoreys ? ShaderSet::kStorey : ShaderSet::kBody;
+    return what == kStoreys ? ShaderSet::kStorey : what == kPaintedThings ? ShaderSet::kPaintedThing : ShaderSet::kBody;
 }
 
 // Makes the shader of bodies ready for scenery or for things, or that of what grows, or puts it away.
@@ -566,7 +567,7 @@ void Standing::use(const Frame& frame, Using what) {
     graphics_.set_blend_factors(2, 6, 1, 2);
     const bool plants = what == kPlants || what == kGrownThings;
     graphics_.set_shader(shaders_[shader_for(what)]);
-    if (!plants && what != kStoreys) {  // which have nothing but colours
+    if (!plants && what != kStoreys && what != kPaintedThings) {  // which have nothing but colours
         Look(graphics_, shaders_, frame).put_patterns();
         if (canvases_.structure && what == kBodies) canvases_.structure->put_things();
         else if (canvases_.structure) canvases_.structure->put(frame.atlas, Atlas::kScenery);
@@ -575,7 +576,7 @@ void Standing::use(const Frame& frame, Using what) {
     }
     put_texture(graphics_, "Shadow", canvases_.shadows->canvas(), Graphics::kFiltered);
     put_texture(graphics_, "Light", canvases_.light, Graphics::kFiltered);
-    Using& known = known_[plants ? 1 : what == kMeadow ? 2 : what == kStoreys ? 3 : 0];
+    Using& known = known_[plants ? 1 : what == kMeadow ? 2 : what == kStoreys ? 3 : what == kPaintedThings ? 4 : 0];
     if (known == what) return;
     known = what;
     prepare(frame, what);
@@ -589,7 +590,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     look.put_plants();
     look.put_wind();
     look.put_steps();
-    const bool things = what == kBodies || what == kGrownThings;
+    const bool things = what == kBodies || what == kGrownThings || what == kPaintedThings;
     look.put_lean(what == kPlants && AllAround::is_on());
     look.put_scenery();
     if (what == kScenery) put_weathercock(frame);
@@ -602,6 +603,19 @@ void Standing::prepare(const Frame& frame, Using what) {
     put(graphics_, "Edge", {more.lighter, more.more});
     put(graphics_, "Veil", {0, 0, 0, 0});
     put(graphics_, "There", 1.0f);
+    if (what != kPaintedThings) return;
+    // Half the width of the picture, and how wide the dark line around such a thing is. As wide as here it is in a picture with so many rows.
+    constexpr float kLine = 1.4f, kRows = 960, kLeastLine = 1;
+    const auto pixels = [](double much, float density) { return static_cast<float>(much) * density; };
+    put(graphics_, "Pixels", {pixels(frame.camera.width(), frame.density.across) / 2, std::max(kLine * pixels(frame.camera.height(), frame.density.down) / kRows, kLeastLine), kLeastLine});
+}
+
+// How much of the light of each lamp the walls keep from a painted thing. All others ask their pixels, or not at all.
+void Standing::put_kept_lamps(const Frame& frame, const Vector& middle, bool low) const {
+    const ShadeOfLamps shade = frame.fires.at(middle.x, middle.y, low);
+    float kept[Lamps::kMost];
+    for (int i = 0; i < Lamps::kMost; i++) kept[i] = shade.kept(i, static_cast<float>(middle.z));
+    put(graphics_, "Kept", kept);
 }
 
 // How far the wind has turned the bird on the square of the village, and its wheel.
@@ -890,15 +904,15 @@ Matrix Standing::room_of(const Frame& frame, const Stand& stand) {
 
 void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::How how) {
     if (is_drawn_again(frame.stands, stand)) return;
-    const bool is_pot = frame.bodies.is_pot(stand), is_lit = is_pot || (stand.instance && stand.instance == frame.stage.comes.thing);
+    const bool is_painted = frame.bodies.is_pot(stand), is_lit = stand.instance && stand.instance == frame.stage.comes.thing;
     if (how == SolidThings::kSoft && !is_lit && !frame.bodies.has_soft(stand)) return;
     const bool grows = frame.bodies.grows(stand);
-    use(frame, grows ? kGrownThings : kBodies);
+    use(frame, grows ? kGrownThings : is_painted ? kPaintedThings : kBodies);
     const bool in_frame = stand.form && stand.form->shape == ThingShape::kHouseDoor;  // it has the light of the wall around it
     const bool in_shade = !in_frame && !stand.is_up() && !stand.twin && stand.level < kLevelAboveUpper;
     const double x = stand.middle, y = stand.spot.y - 1;
     // In the best qualities its pixels know what keeps light from them.
-    const float shade = !in_shade ? 0 : frame.lighting.rain() ? frame.lighting.shade_at(x, y, stand.low) : shaders_.have_all() ? 0 : std::max(frame.shades.kept_from(x, y, stand.low), frame.lighting.passing_shade.at(x, y));
+    const float shade = !in_shade ? 0 : frame.lighting.rain() ? frame.lighting.shade_at(x, y, stand.low) : shaders_.have_all() && !is_painted ? 0 : std::max(frame.shades.kept_from(x, y, stand.low), frame.lighting.passing_shade.at(x, y));
     const Look look(graphics_, shaders_, frame);
     const Lighting::Room& room = frame.lighting.room_at(stand.middle, stand.spot.y);
     look.put_room(room, rooms_.shown_at(stand.middle, stand.spot.y).light);
@@ -919,55 +933,48 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     put_veil(stand.spot.y);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));
-    const int flat = is_pot ? frame.bodies.pots().put(frame.density) : look.picture(grows ? Props::kPlants : Props::kBodies);
+    if (is_painted) put_kept_lamps(frame, frame.bodies.corner_of(stand, frame.camera) + turned(Vector{kPotX, kPotY, kPotMiddle}, stand.turn), stand.low);
+    const int flat = look.picture(grows ? Props::kPlants : Props::kBodies);
     const bool is_held = stand.in_hands > 0 && frame.camera.is_around();
     if (is_held) look_at(frame, room_of(frame, stand));
     frame.bodies.draw(stand, frame.camera, flat, how);
     if (is_held) look_at(frame, frame.camera.ground());
-    if (is_pot) {
-        look.put_flat(Atlas::kScenery, frame.density);
-        if (canvases_.structure) canvases_.structure->put_things();
-    }
     // For an eye behind him this light comes with what else lies on it, and goes with the thing.
     if (frame.kinds || (canvases_.thinning && (how == SolidThings::kSeen || canvases_.thinning->of(stand) > 0))) return;
-    if (is_pot && stand.pot) draw_glaze(frame, stand);
     if (stand.instance && stand.instance == frame.stage.comes.thing) draw_light_on(frame, stand, flat);
 }
 
 // Pieces of clay and bone, which are in the light of their place like scenery and show the pictures of what they were.
 void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
     constexpr float kOwn = 1.2f;  // as the whole ones (thing_types.cpp)
+    constexpr double kLies = 3;   // so high more or less
     while (const BrokenDrawing::Run* const run = broken_.take(until)) {
         if (only_glass && !run->has_glass) continue;
-        use(frame, kBodies);
+        const bool is_painted = run->shows == FlyingShard::kClay;
+        use(frame, is_painted ? kPaintedThings : kBodies);
         const Look look(graphics_, shaders_, frame);
         const Lighting::Room& room = frame.lighting.room(run->room->index);
         look.put_scenery();
         look.put_room(room, run->room->present);
         canvases_.shadows->put_there(frame, *run->room, !run->is_low, Shadows::kFromBodies);
         // As for a thing. What lies there is spread over the room.
-        if (!run->lies) put(graphics_, "Shaded", {room.rain ? frame.lighting.shade_at(run->x, run->y, run->is_low) : shaders_.have_all() ? 0 : frame.shades.kept_from(run->x, run->y, run->is_low), 0});
+        if (!run->lies || is_painted) {
+            const bool knows = shaders_.have_all() && !is_painted;
+            put(graphics_, "Shaded", {room.rain ? frame.lighting.shade_at(run->x, run->y, run->is_low) : knows ? 0 : frame.shades.kept_from(run->x, run->y, run->is_low), 0});
+        }
+        if (is_painted) {
+            put(graphics_, "Phase", 0.0f);
+            put_kept_lamps(frame, {run->x, run->y, kLies}, run->is_low);
+        }
         marks_.put_on_scenery(graphics_, run->y, run->y, run->is_low);
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
-        broken_.draw(*run, frame.bodies.pots(), look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        broken_.draw(*run, look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        if (is_painted) continue;
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();
     }
-}
-
-// What shines near a pot, on that.
-void Standing::draw_glaze(const Frame& frame, const Stand& stand) {
-    const Vector corner = frame.bodies.corner_of(stand, frame.camera), middle = corner + turned(Glaze::kMiddle, stand.turn);
-    const float kept = frame.lighting.rain() ? frame.lighting.shade_at(middle.x, middle.y, stand.low) : frame.shades.kept_from(middle.x, middle.y, stand.low);
-    const std::vector<Glaze::Light> lights = Glaze::lights_on(frame, middle, stand.low, kept);
-    if (lights.empty()) return;
-    use(frame, kNothing);
-    look_at(frame, room_of(frame, stand));
-    graphics_.set_blend_factors(2, 6, 1, 2);
-    const TiltedCamera::Way eye = frame.camera.eye();
-    glaze_.draw(*stand.pot, stand.turn, corner, {static_cast<double>(eye.x), static_cast<double>(eye.y), static_cast<double>(eye.z)}, lights);
 }
 
 // Light over all of a body that is still below a line (Stage::comes). That sinks from over its top to below its foot.

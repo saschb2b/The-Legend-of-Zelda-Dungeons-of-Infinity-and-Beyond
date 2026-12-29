@@ -275,10 +275,8 @@ function NovaMap_DrawLink(view, lift) {
     var x = view.left + (link.x - Area.x) * view.zoom;
     var y = view.top + (link.y - Area.y + 10) * view.zoom + lift;
     var size = max(1.25, view.zoom);
-    if (NovaParty_IsOn()) {
-        var friend = NovaPartyStatus_FriendOnMap();
-        NovaPartyStatus_HeadOnMap(view.left + (friend.x - Area.x) * view.zoom, view.top + (friend.y - Area.y + 10) * view.zoom + lift, size);
-    }
+    var friends = NovaPartyStatus_FriendsOnMap();
+    for (var i = 0; i < array_length(friends); i++) NovaPartyStatus_HeadOnMap(view.left + (friends[i].x - Area.x) * view.zoom, view.top + (friends[i].y - Area.y + 10) * view.zoom + lift, size, friends[i].who);
     if (!oLink.House_Inside) NovaMap_DrawArrow(x, y - 11.5 * size, 11 * size, 5 * size, NovaSepia, #FFF4D8);
     NovaUI_Sprite(NovaPartyLook_Head(beyond_party_now()), 0, x, y, size, 1, c_white, 0.9);
 }

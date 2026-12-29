@@ -9,7 +9,6 @@
 #include "view/chest.h"
 #include "view/flora.h"
 #include "view/forms.h"
-#include "view/pot_paint.h"
 #include "view/pots.h"
 #include "view/props.h"
 #include "view/pumpkins.h"
@@ -75,30 +74,6 @@ const char* sprite_of(const Form& form) {
     return "";
 }
 
-// One of each floor that has some
-void add_pots(Bodies& to, const Body& pot) {
-    constexpr int kFloors[] = {1, 2, 3, 5, 6, 8, 9};
-    for (const int floor : kFloors) {
-        Body body = pot;
-        body.state = "on floor " + std::to_string(floor);
-        body.drawing.kind = GameDrawing::kPots;
-        body.drawing.frame = floor;
-        body.build = [floor](bool fine, Built& built) {
-            SolidPlace place;
-            place.y = place.rows = 16;
-            add_pot(place, PotForm::of(floor, 8, 8), fine, built.shape);
-            for (std::vector<Corner>* const corners : {&built.shape.seen, &built.shape.behind}) {
-                for (Corner& corner : *corners) {
-                    if (corner.u < Props::kOnCanvas / 2) continue;  // the dark at its foot
-                    corner.u = static_cast<float>((corner.u - Props::kOnCanvas) * PotPaint::kUnit);
-                    corner.v = static_cast<float>(corner.v * PotPaint::kUnit);
-                }
-            }
-        };
-        to.push_back(std::move(body));
-    }
-}
-
 void add_form(Bodies& to, const Form& form) {
     if (form.shape == ThingShape::kNone && !form.count_parts()) return;  // the bodies of chests are in their own table
     Body body;
@@ -111,7 +86,6 @@ void add_form(Bodies& to, const Form& form) {
     body.drawing.wide = form.width;
     body.drawing.tall = form.height;
     if (form.parts[0].matter == Matter::kLeaves) return add_bushes(to, body, form);
-    if (form.shape == ThingShape::kPot) return add_pots(to, body);
     body.build = built_as(form);
     // Parts of a machine lie on that. The board behind the bell is as wide as its tower, so what the game has drawn there is the picture of both.
     const bool is_bell = form.shape == ThingShape::kTowerBell;
