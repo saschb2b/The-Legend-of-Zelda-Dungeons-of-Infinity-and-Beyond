@@ -3,11 +3,12 @@
 #pragma once
 
 #include "script/value.h"
-#include "view/quality.h"
+#include "view/quality_choice.h"
 
 namespace beyond {
 
 struct Engine;
+class Ini;
 class HdView;
 
 // Of several heroes each has a view (app/split.h). This is the one whose picture is drawn now, which the scripts ask then. nullptr for the first one.
@@ -15,6 +16,9 @@ extern HdView* shown_view;
 
 // "High": its name in the options, in the language of the player. The log has HdView::name_of.
 Value quality_name(Engine& engine, Quality quality);
+
+// A previous measurement in the display settings, or scale zero if it no longer counts.
+QualityChoice::Found measured_quality(const Ini& settings);
 
 // At the start: begins to measure, and with what suited the last time. Gives whether that is known, or the player has chosen.
 bool recall_quality(Engine& engine);

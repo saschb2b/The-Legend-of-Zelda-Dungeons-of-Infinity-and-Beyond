@@ -1,7 +1,6 @@
 #include "app/shader_work.h"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <string_view>
 
@@ -19,8 +18,8 @@ namespace beyond {
 namespace {
 
 struct Task {
-    uintptr_t pipe = 0;
-    int index = 0, of = 0, quality = 0, bright = 0;
+    uintptr_t pipe = 0, queue = 0;
+    int quality = 0, bright = 0;
     Size window = {};
 };
 
@@ -32,11 +31,10 @@ bool number(std::string_view word, Number& to) {
 }
 
 bool read_task(int count, char** args, Task& task) {
-    return count == 10 && number(args[2], task.pipe) && task.pipe && number(args[3], task.index) && number(args[4], task.of) &&
-           task.of >= 2 && task.of <= kMostChildren && task.index >= 0 && task.index < task.of &&
-           number(args[5], task.quality) && task.quality >= (task.index ? 1 : 0) && task.quality <= kQualities &&
-           number(args[6], task.bright) && (task.bright == 0 || task.bright == 1) &&
-           number(args[7], task.window.width) && number(args[8], task.window.height) &&
+    return count == 9 && number(args[2], task.pipe) && task.pipe && number(args[3], task.queue) && task.queue &&
+           number(args[4], task.quality) && task.quality >= 0 && task.quality <= kQualities &&
+           number(args[5], task.bright) && (task.bright == 0 || task.bright == 1) &&
+           number(args[6], task.window.width) && number(args[7], task.window.height) &&
            task.window.width > 0 && task.window.height > 0 && task.window.width <= 65536 && task.window.height <= 65536;
 }
 
@@ -53,8 +51,8 @@ struct Piece {
     size_t cost;
 };
 
-// Everybody sees the same list. Give the dearest remaining shader to whoever has least so far.
-std::vector<Piece> share(EarlyShaders& early, const Task& task, Quality quality) {
+// Everybody sees the same list. Whoever finishes a shader takes the next one.
+std::vector<Piece> order(EarlyShaders& early, const Task& task, Quality quality) {
     Graphics& graphics = early.graphics();
     std::vector<Piece> pieces;
     for (const int shader : early.for_start(quality, task.bright != 0)) {
@@ -65,14 +63,7 @@ std::vector<Piece> share(EarlyShaders& early, const Task& task, Quality quality)
     std::stable_sort(pieces.begin(), pieces.end(), [&](const Piece& a, const Piece& b) {
         return first(a) != first(b) ? first(a) : a.cost > b.cost;
     });
-    std::array<size_t, kMostChildren> costs = {};
-    std::vector<Piece> mine;
-    for (const Piece& piece : pieces) {
-        const auto least = std::min_element(costs.begin(), costs.begin() + task.of);
-        *least += piece.cost;
-        if (least == costs.begin() + task.index) mine.push_back(piece);
-    }
-    return mine;
+    return pieces;
 }
 
 // These parts of pages also draw directly into the game window or keep the alpha of the page beneath them.
@@ -107,6 +98,8 @@ void draw_page(Graphics& graphics, int shader, bool bright) {
 }
 
 bool make(EarlyShaders& early, Task task) {
+    ShaderQueue queue;
+    if (!queue.join(task.queue)) return false;
     Graphics& graphics = early.graphics();
     graphics.set_window(16, 16);
     if (!task.quality) {
@@ -118,12 +111,13 @@ bool make(EarlyShaders& early, Task task) {
     }
     if (!shader_answer(task.pipe, static_cast<uint8_t>(task.quality))) return false;
     const auto quality = static_cast<Quality>(task.quality - 1);
-    const auto mine = share(early, task, quality);
+    const auto pieces = order(early, task, quality);
     size_t done = 0, all = 0;
-    for (const Piece& piece : mine) all += piece.cost;
+    for (const Piece& piece : pieces) all += piece.cost;
     if (!all) return false;
     FirstUses surface(graphics), window(graphics, true);
-    for (const Piece& piece : mine) {
+    for (unsigned index = queue.next(); index < pieces.size(); index = queue.next()) {
+        const Piece& piece = pieces[index];
         if (!graphics.shader_works(piece.shader)) return false;
         const std::vector<int> one = {piece.shader};
         for (const auto place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
@@ -137,7 +131,7 @@ bool make(EarlyShaders& early, Task task) {
     }
     window.stop();
     surface.stop();
-    return true;
+    return shader_answer(task.pipe, kFinished);
 }
 
 }  // namespace
@@ -147,7 +141,7 @@ int prepare_shaders(int count, char** arguments) {
     if (!read_task(count, arguments, task) || !shader_answer(task.pipe, 0)) return 1;
     begin_program();
     Options options;
-    options.additions = arguments[9];
+    options.additions = arguments[8];
     Pack pack;
     pack.open(options);
     if (!pack.bytes().size) return 1;

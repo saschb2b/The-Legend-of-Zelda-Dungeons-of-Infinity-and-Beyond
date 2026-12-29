@@ -13,7 +13,7 @@ struct FirstDisplay {
     unsigned vendor = 0, device = 0;
     uint64_t driver = 0;
     bool hdr = false;
-    int width = 0, height = 0;
+    int width = 0, height = 0, available_mb = 0;
 };
 
 #if defined(_WIN64)

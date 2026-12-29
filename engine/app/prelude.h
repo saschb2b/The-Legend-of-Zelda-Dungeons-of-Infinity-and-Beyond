@@ -6,12 +6,13 @@
 namespace beyond {
 
 struct Options;
+class Home;
 class Pack;
 
 class Prelude {
 public:
     // False only for a player who closes the light. On any failure the game starts as usual.
-    bool start(const Options& options, int quality, const WindowSettings& settings, const Pack& pack);
+    bool start(const Options& options, const Home& home, const WindowSettings& settings, const Pack& pack);
     bool closed() const { return light_.closed(); }
     void first_picture();
     void stop() { light_.stop(); }
