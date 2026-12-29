@@ -287,7 +287,7 @@ function NovaIce_Step() {
     if (Winner != 0) {
         Cheers++;
         if (Cheers == 26) {
-            DiscX = Winner * 50;
+            DiscX = Winner * 47;
             for (var i = 0; i < array_length(Blocks); i++) if (Blocks[i].Side == Winner) {
                 DiscY = Blocks[i].Hand - 3;
                 break;

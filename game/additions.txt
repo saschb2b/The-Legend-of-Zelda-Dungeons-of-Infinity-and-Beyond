@@ -1412,7 +1412,7 @@ sprite sNovaIce_Large
 sprite sNovaIce_Slab
   size 960 992
   origin 0 0
-  box 0 0 599 619
+  box 0 0 959 991
   pictures 1 pictures/sNovaIce_Slab.png
 
 sprite sNovaPool_Table

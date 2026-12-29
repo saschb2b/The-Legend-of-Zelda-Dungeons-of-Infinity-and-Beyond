@@ -89,16 +89,16 @@ void main() {
     } else if (kind < 20.5) {
         c = vec3(1.45, 0.76, 0.21);
     } else if (kind < 21.5) {
-        c = vec3(1.82, 1.39, 1.05) * (1.0 + 0.14 * p.y - 0.17 * pow(abs(p.y), 8.0));
+        c = vec3(1.54, 1.10, 0.88) * (1.0 + 0.14 * p.y - 0.17 * pow(abs(p.y), 8.0));
     } else if (kind < 22.5) {
         float edge = max(abs(p.x), abs(p.y));
-        c = vec3(1.85, 1.09, 0.32) * (1.1 - 0.26 * p.y - 0.42 * smoothstep(0.78, 1.0, edge));
+        c = vec3(1.74, 0.97, 0.28) * (1.1 - 0.26 * p.y - 0.42 * smoothstep(0.78, 1.0, edge));
         c += vec3(0.97, 0.84, 0.55) * exp(-27.0 * (p.y + 0.36) * (p.y + 0.36));
     } else {
         c = vec3(0.045, 0.083, 0.31) + vec3(0.18, 0.21, 0.33) * pow(max(0.0, -p.y), 3.0);
     }
     if (kind > 3.5 && kind < 4.5) c *= 1.55;
-    vec3 surface = kind < 0.5 ? c * 1.02 : (1.0 - exp(-1.18 * c)) * (kind > 19.5 ? 0.98 : 0.8);
+    vec3 surface = kind < 0.5 ? c * 0.85 : (1.0 - exp(-1.18 * c)) * (kind > 19.5 ? 0.85 : 0.8);
     gl_FragColor = vec4(surface * a, a);
 }
 )";
