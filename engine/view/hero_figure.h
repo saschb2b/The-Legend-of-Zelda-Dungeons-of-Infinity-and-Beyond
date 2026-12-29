@@ -39,7 +39,10 @@ public:
         float across = 0, down = 0;
     };
     // Where a load stands in the hollow of the hat, from the middle of the feet. Zero for a hero without one.
-    Way crown() const { return crown_; }
+    struct Crown : Way {
+        double heading;
+    };
+    Crown crown() const { return {crown_, motion_.turned()}; }
     // So far, to the right and down, his hand is from where the game draws what its own hero has in his: a rod, a find
     const Way& off() const { return off_; }
     int fine() const { return fine_; }

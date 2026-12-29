@@ -659,7 +659,13 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
         stand.rows = static_cast<double>(drawn.bottom - drawn.top);
     }
     stand.condition = condition_of(instance);
-    if (stand.type->hero) stand.lifting = lifting_of(instance);
+    if (stand.type->hero) {
+        stand.lifting = lifting_of(instance);
+        stand.carries = read_whole(instance.find(known_.holds), 0);
+        constexpr int kRides = 1, kFlies = 2;  // NovaPartyDoes
+        const int act = read_whole(instance.find(known_.party_act), 0);
+        if (act == kRides || act == kFlies) stand.riding = static_cast<float>(read(instance, known_.foot, instance.y) - instance.y);
+    }
     if (follows_hero_) stand.shown = moment_of(stand.type->hero ? instance : *world_.first(link_));
     if (stand.type->weighs > 0 && stand.borne) stand.lifting = lifting_of(*world_.first(link_));
     if (stand.type->statue) stand.asleep = static_cast<float>(glide(instance, kStone, is_asleep(instance) ? 1 : 0));

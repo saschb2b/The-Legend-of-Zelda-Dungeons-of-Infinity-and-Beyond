@@ -374,10 +374,11 @@ void on_hat() {
         if (turn >= 0) room.look({1, 0, 0}, turn, 15);
         for (int step = 1; step <= 40; step++) {
             const double across = std::sin(step * 0.2), up = 19 + std::cos(step * 0.4);
-            room.crowns[0] = {across, up};
+            room.crowns[0] = {across, up, step > 30 ? 90.0 : 0.0};
             if (step > 24) room.him.x += 1.5;
             room.lifts(step);
             if (step < 24) continue;
+            check(room.seen().spun == (step > 30 ? 2 : 0), "the painted teeth go round with her");
             const Vector axis = room.at + Vector{kPotX, kPotY, 0} + SolidThings::in_hands(room.seen(), kPotY, room.camera);
             const Vector right{-room.camera.ahead().y, room.camera.ahead().x, 0};
             const Vector seat = room.him + Vector{0, Room::kFeet, 0} + right * across + SolidThings::leaning(room.camera) * up;

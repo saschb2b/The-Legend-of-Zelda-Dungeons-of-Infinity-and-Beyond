@@ -468,6 +468,28 @@ void test_load(const HeroBody& body) {
     check(tilt < 0.02 && least * 2.0 > 3.6, "the hollow stays level and open around the pot's foot throughout a step");
     check(furthest < 2, "and stay at its rim when the view turns his head: " + std::to_string(furthest));
     check(moves < 0.01 && highest < -2 && inside > 4.5, "then his arms are free and out at his sides: " + std::to_string(highest) + " above his chin, " + std::to_string(inside) + " beside him");
+    HeroMotion motion;
+    motion.begin(body);
+    HeroMoment step;
+    step.act = HeroMoment::kCarrying;
+    for (int i = 0; i < 8; i++) {
+        const double heading = i * 45.0;
+        for (int j = 0; j < 20; j++) {
+            step.x += std::sin(heading * kDegree);
+            step.y += std::cos(heading * kDegree);
+            motion.step(body, step, 1);
+        }
+        check(apart(motion.turned(), heading) < 1, "the lamp and plait show which way she walks with the pot");
+    }
+    const auto* const fling = body.movement("throw");
+    if (fling) {
+        const auto width = [&](float t) {
+            HeroPose pose;
+            body.pose(*fling, t, pose);
+            return pose.bones[static_cast<size_t>(crown)].size;
+        };
+        check(width(0) > width(.15f) && width(.15f) > width(.3f) && width(.3f) > width(.5f) && width(.5f) == 1, "the fold closes gradually after release");
+    }
     const HeroBody::View view = body.holding(body.at_rest(), {head, {}}, 0);
     check(view[1].bone < 0 && view[2].bone < 0, "and nobody else's arms go with his head");
 }

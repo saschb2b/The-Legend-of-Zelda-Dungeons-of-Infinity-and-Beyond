@@ -27,6 +27,7 @@ public:
     void clear() { bodies_.clear(), last_.clear(); }
     struct Crown {
         double across = 0, up = 0;  // from the foot of his drawing, in its pixels. No hat if up is zero.
+        double heading = 0;  // degrees from south towards east
     };
     using Crowns = std::array<Crown, Heroes::kMost>;
     // Puts all that he has in his hands or has thrown to where it is seen, so many steps after the last picture. 0: the game waits.
@@ -68,6 +69,7 @@ private:
         bool is_new = false, borne = false, flies = false, seen = false;
         bool whole = false;        // It may turn over. What is not only leans in the air as well.
         bool hidden = false;       // behind him, as it was when he took it
+        double took = 0, spun = 0;  // the way she faced at pickup and how far she has turned since, in degrees
         double in_hands = 0;       // Stand::in_hands
         Vector at, him;            // where the game had it in the last picture, and that hero,
         double x = 0, y = 0;       // and its middle over the floor

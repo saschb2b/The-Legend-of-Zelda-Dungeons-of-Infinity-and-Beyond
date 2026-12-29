@@ -261,7 +261,11 @@ void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed
     const double gone = std::hypot(moment.x - last_.x, moment.y - last_.y);
     const bool is_new = !has_begun_ || gone > kFar;
     const bool again = plan.runs == Runs::kByPicture && moment.act == last_.act && moment.picture < last_.picture - 1;  // the next blow
-    const double wanted = moment.ahead();
+    double wanted = moment.ahead();
+    // The game has four drawings, even on a diagonal. Let the plait and the lamp show the way she walks with her face under the pot.
+    if (!is_new && moment.act == HeroMoment::kCarrying && moment.turned >= HeroMoment::kAsWay && gone > 0.1) {
+        wanted = std::atan2(moment.x - last_.x, moment.y - last_.y) * (180 / 3.14159265358979);
+    }
     bool changes = false;
 
     if (is_new || next != now_ || again) {

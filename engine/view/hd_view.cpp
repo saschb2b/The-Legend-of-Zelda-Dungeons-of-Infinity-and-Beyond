@@ -797,7 +797,7 @@ void HdView::end() {
     for (size_t i = 0; i < crowns.size(); i++) {
         if (!has_own_[i]) continue;
         const auto at = scene_.crown(static_cast<int>(i));
-        crowns[i] = {at.across, -at.down};
+        crowns[i] = {at.across, -at.down, at.heading};
     }
     tossing_.move(stands_, scene_.camera, effects_.passed(), crowns);
     leaps_.follow(stands_, effects_.passed());

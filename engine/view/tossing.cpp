@@ -111,7 +111,8 @@ void seat_on(Stand& stand, const Stand& hero, const TiltedCamera& camera, const 
     const auto ahead = camera.ahead();
     const Vector right{-ahead.y, ahead.x, 0};
     const Vector place = middle_of(hero) + right * crown.across + Vector{ahead.x, ahead.y, 0} * deep;
-    const Vector change = (place - middle_of(stand)) * up;
+    // Clear the brim before coming across it.
+    const Vector change = (place - middle_of(stand)) * (up * up);
     const double rows = (crown.up + extra - (stand.spot.foot - lowest_of(stand))) * up;
     stand.spot.aside += change.x;
     stand.spot.y += change.y;
@@ -170,7 +171,17 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
             stand.spot.z += body.left.z;
         }
         const Crown& crown = crowns[static_cast<size_t>(std::clamp<int>(hero->hero, 0, Heroes::kMost - 1))];
-        const Key key = stand.borne && crown.up > 0 ? (body.step > 0 ? key_at(body.step) : Key{1, 1, 1}) : Key{};
+        Key key{};
+        if (stand.borne && crown.up > 0) {
+            if (!body.borne) body.took = crown.heading;
+            body.spun = std::remainder(crown.heading - body.took, 360.0);
+            key = body.step > 0 ? key_at(body.step) : Key{1, 1, 1};
+            if (body.step > 0 && !hero->lifting.puts_down) {
+                key.up = std::clamp((body.step - 11.5) / 5.5, 0.0, 1.0);
+                key.high = std::max(key.high, 3 * std::sin(3.14159265358979 * key.up));
+            }
+        }
+        stand.spun = static_cast<float>(body.spun / 45);
         if (key.up > 0) {
             seat_on(stand, *hero, camera, crown, key.up, std::max(key.high, 0.0));
             body.left = seen_at(stand, camera) - at;
@@ -343,7 +354,10 @@ void Tossing::remember(const std::vector<Stand>& stands, const TiltedCamera& cam
         one.turn = stand.turn;
         one.borne = stand.borne;
         one.breaks = stand.breaks(one.what, one.which);
-        if (stand.pot) one.pot = *stand.pot;
+        if (stand.pot) {
+            one.pot = *stand.pot;
+            one.pot.turned = (one.pot.turned + static_cast<int>(std::lround(stand.spun * PotForm::kSides / 8)) + PotForm::kSides) % PotForm::kSides;
+        }
         one.order = stand.spot.order;
         one.low = stand.low;
         const auto body = std::find_if(bodies_.begin(), bodies_.end(), [&](const Body& known) { return known.instance == stand.instance; });

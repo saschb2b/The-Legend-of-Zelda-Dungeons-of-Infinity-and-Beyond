@@ -193,7 +193,7 @@ Things::Known::Known(Names& names)
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
       blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")), facing(names.number("Facing")),
       picked_up(names.number("PickedUp")), spawns(names.number("SpawnType")), high(names.number("z")), holds(names.number("ItemHolding")), thrown(names.number("Thrown")), cape(names.number("Cape")), sits(names.number("NovaSits")), moved(names.number("NovaMoved")), up(names.number("NovaUp")),
-      drawn_at(names.number("SpriteY")), flashes(names.number("Flashing")), stopped(names.number("StopWatch")), stoned(names.number("Stoned")) {}
+      drawn_at(names.number("SpriteY")), flashes(names.number("Flashing")), stopped(names.number("StopWatch")), stoned(names.number("Stoned")), party_act(names.number("NovaDoes")) {}
 
 Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()), hero_sprites_(world.memory.names) {

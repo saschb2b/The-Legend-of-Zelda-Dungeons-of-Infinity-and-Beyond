@@ -154,7 +154,7 @@ class Skeleton:
         k = w.b['head'] / 7.7
         out['hat'] = at + ways[:, 2] * self.hero.HIGH * k, ways
         out['crown'] = out['hat']
-        out['spread'] = 1 + (self.hero.OPEN_CROWN - 1) * p.get('load', 0)
+        out['spread'] = 1 + (self.hero.OPEN_CROWN - 1) * p.get('fold', p.get('load', 0))
         root = at + ways @ vec(0, 7.9 * 1.03, -.52) * k
         blow = np.asarray(p.get('wick', wind), float)
         way = ways @ vec(0, .15, -1) * 2.6 + blow * .32
