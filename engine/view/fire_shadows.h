@@ -86,6 +86,8 @@ private:
         int lamp = 0;                     // the number of the first in the picture
         int room = -1;                    // where it lies
         uint32_t begins = 0, ends = 0;    // the colours of its corners beside that body and at its end: the channel of that lamp, or how much it takes there
+        uint8_t shape = 0;                // LitBody::Shape
+        bool in_window = false;           // whether the shadow reaches into a room's window light
     };
 
     void find(const Frame& frame);
@@ -96,7 +98,7 @@ private:
     void add_figure(const Frame& frame, const Stand& stand, LitBody& body);
     void join_boxes();
     void draw_outlines(const Frame& frame);
-    void draw_all(const Cast* casts, size_t many) const;
+    void draw_all(int shader, const Cast* casts, size_t many) const;
 
     Graphics& graphics_;
     const ShaderSet& shaders_;

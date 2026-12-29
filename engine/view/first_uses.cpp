@@ -59,7 +59,7 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kRooms, 2, "2212", "light of a screen|light that turns|stars"},
     {kRooms, 2, "2222", "light from windows"},
     {kRooms, 2, "2412", "light below a window|light that turns"},
-    {kRooms, 2, "2426", "marks on the floor|shade of who moves|shadow of a lamp"},
+    {kRooms, 2, "2426", "marks on the floor|shade of who moves|shadow of a lamp (box)|shadow of a lamp (round)|shadow of a lamp (figure)|shadow of a lamp (box, window)|shadow of a lamp (round, window)|shadow of a lamp (figure, window)"},
     {kRooms, 2, "2612", "flame|fog on the ground|lava|light that turns|mist at the edges|signs|what drifts in it"},
     {kRooms, 2, "5612", "game figure"},
     {kRooms, 2, "5626", "figure|figure on its page|game figure|tiles"},
@@ -67,7 +67,7 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kRooms, 2, "56m6", "game figure"},
     {kRooms, 2, "9212", "glow of a moment|light of a screen|light that turns"},
     {kRooms, 2, "9316", "prints of feet"},
-    {kRooms, 2, "most", "shade of lamps that go about|shadow of a lamp"},
+    {kRooms, 2, "most", "shade of lamps that go about|shadow of a lamp (box)|shadow of a lamp (round)|shadow of a lamp (figure)"},
     {kRooms, 2, "9191", "shade on the skins", 15, true},
 };
 

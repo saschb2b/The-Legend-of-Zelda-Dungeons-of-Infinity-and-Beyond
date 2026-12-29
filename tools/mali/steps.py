@@ -179,6 +179,7 @@ def pictures(path):
     programs, draws, pairs = {}, [], {}
     for line in open(path):
         d = json.loads(line)
+        if 'pass' in d: continue
         if 'program' in d: programs[d['program']] = d; continue
         p = programs[d['of']]
         both = [settled(p[kind], d['uniforms']) for kind in ('corner', 'pixel')]
@@ -245,3 +246,28 @@ def pictures(path):
     return result
 
 def steps(draws): return sum(p * a for _, _, p, _, a, _ in draws) / 1e6, sum(c * b for _, _, _, c, _, b in draws) / 1e6
+
+# Mali-G31 (Bifrost v7) uses 16x16 tiles for RGBA8 (Mesa src/panfrost/lib/pan_fb.c: pan_select_fb_tile_size).
+# A pass whose first command is not a full-surface color clear preloads the tile-aligned bounding box of its
+# viewport/scissor draws (src/gallium/drivers/panfrost/pan_job.c: panfrost_batch_to_fb_info / panfrost_batch_union_scissor;
+# src/mesa/state_tracker/st_cb_clear.c: is_scissor_enabled / clear_with_quad).
+TILE = 16
+
+def pass_loaded(one):
+    if one['cleared'] or one['target'] == 0: return 0
+    x0, y0, x1, y1 = one['box']
+    if x1 <= x0 or y1 <= y0: return 0
+    tx0, ty0 = (x0 // TILE) * TILE, (y0 // TILE) * TILE
+    tx1, ty1 = min(((x1 + TILE - 1) // TILE) * TILE, one['width']), min(((y1 + TILE - 1) // TILE) * TILE, one['height'])
+    return max(tx1 - tx0, 0) * max(ty1 - ty0, 0)
+
+def passes(path):
+    """step -> list of target pass dicts recorded in the JSONL."""
+    result = collections.defaultdict(list)
+    for line in open(path):
+        d = json.loads(line)
+        if 'pass' in d: result[d['step']].append(d)
+    return result
+
+def loaded(step_passes):
+    return sum(pass_loaded(one) for one in step_passes)
