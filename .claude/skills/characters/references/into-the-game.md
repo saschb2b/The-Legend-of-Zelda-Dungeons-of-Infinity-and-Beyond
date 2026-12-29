@@ -12,6 +12,7 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 2 Groups | a list: which parts become one closed skin, which stay plain, how many triangles each gets | none, but every part of the master is in exactly one group |
 | 3 Light model | few triangles in one closed skin for each group, unwrapped | light model and master side by side, true size and three times as large |
 | 4 Its picture | colour, shade of its own forms, direction of the surface, metal, baked from the master | the same pair again; it must be hard to say which is which |
+| 4b Small skin | the light model once more with a quarter of its triangles, on the same pictures, for small screens | both side by side in the size of the small screen, and large: what breaks first there? |
 | 5 Bones | joints at the places where the master bends; at rest no bone is turned | the light model bent into the master's poses, beside the master |
 | 6 Weights | at most three bones for a corner | the deepest bend: knee, elbow, raised arm, the strike |
 | 7 Movements | poses at moments, everything between them worked out | rows of pictures, from the game's camera, towards and away |
