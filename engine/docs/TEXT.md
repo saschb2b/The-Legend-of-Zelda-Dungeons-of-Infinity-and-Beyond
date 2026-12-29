@@ -22,7 +22,7 @@ Every word that a player reads stands in `game/text`: English in `en/`, each oth
    | `Say(["items.orb.fire", "items.orb.ice"][index])` | One of several. Every key stands somewhere as it is, so everybody can find who says a text. None is put together from parts |
    | `texts.say(text::system_update_ready, {{value::version, "3.0"}})` | In C++. A `Sentence` is one that is said later, perhaps in another language |
 
-The build stops, with file and line, if there is no such text, or if a value is missing or too much. `python3 tools/beyond.py text` lists what other languages lack. Until somebody has translated it, the game says it in English.
+The build stops, with file and line, if there is no such text, or if a value is missing or too much. `python3 tools/beyond.py text` lists what other languages lack. Whoever writes a new text brings its translations along: `tests/host/test_texts.py` fails while a language of the game lacks one. The game itself says such a text in English.
 
 `Say` and `SayAll` are the only functions of ours that do not begin with `Nova`: they stand in a thousand lines.
 
