@@ -58,7 +58,9 @@ void Vista::count_loaded() {
     constexpr double kShaders = 0.7, kFirstPicture = 0.2;
     const bool is_drawn = quality_ == wanted_ && first_.drawings > 0;
     const double drawn = is_drawn ? 1 - static_cast<double>(graphics_.count_held()) / static_cast<double>(first_.drawings) : 0;
-    loaded_ = std::max(loaded_, loaded_before_ + (1 - loaded_before_) * (kShaders * shaders_.share() + kFirstPicture * drawn));
+    const double window = kShaders * shaders_.share() + kFirstPicture * drawn;
+    const double part = helper_ < 1 ? (window + helper_) / 2 : window;
+    loaded_ = std::max(loaded_, loaded_before_ + (1 - loaded_before_) * part);
 }
 
 bool Vista::go_on(const Size& window, const Size& rooms, int own) {
@@ -101,6 +103,11 @@ bool Vista::go_on(const Size& window, const Size& rooms, int own) {
     if (try_out()) return false;
     if (choice_.wants_time()) measure();
     waits_ = choice_.on() && (choice_.wants_time() || choice_.best() != quality_ || choice_.scale() != scale_);
+    if (!waits_ && helper_ < 1 && choice_.on()) {
+        constexpr double kLimit = 15;  // seconds with only the HDR helper left
+        if (helper_since_ < 0) helper_since_ = Stopwatch::now();
+        waits_ = Stopwatch::now() - helper_since_ < kLimit;
+    }
     return !waits_;
 }
 
@@ -169,6 +176,7 @@ bool Vista::prepare() {
 void Vista::close() {
     clear();
     waits_ = false;
+    helper_since_ = -1;
 }
 
 void Vista::clear() {
@@ -382,7 +390,7 @@ bool Vista::try_out() {
     }
     bool goes_on = graphics_.send_portion(kPortion);
     // The first step outside has its own lens, shadows and status display. Let the driver see those here too.
-    if (!goes_on) goes_on = forest_.work(quality_, FirstUses::kForest, shaders_.all_asked_for(), kPortion, shaders_.are_bright());
+    if (!goes_on && !shaders_.leaves_forest()) goes_on = forest_.work(quality_, FirstUses::kForest, shaders_.all_asked_for(), kPortion, shaders_.are_bright());
     const double seconds = Stopwatch::now() - begun;
     first_.portions++;
     first_.seconds += seconds;

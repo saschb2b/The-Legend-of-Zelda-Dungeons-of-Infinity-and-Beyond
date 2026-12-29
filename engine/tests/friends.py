@@ -14,7 +14,7 @@ be as before.
             lost, some before their turn, and nothing at all for 5 and for 40 seconds
   comings   the guest comes in every kind of moment, goes, comes back, is killed. Both fall. The host saves, goes, is killed, and plays on alone tomorrow
   first     both start this version for the first time, and their steps are not counted: only then the pages are there that wait for shaders. The guest joins
-            on floor 3 as soon as he can, and while his program makes the shaders of that room, the line has to stay
+            on floor 3 (or the floor of --begin) as soon as he can, and while his program makes the shaders of that room, the line has to stay
 With --guest-program FILE a second build of the same scripts plays the guest. Use --guest-pack - for a package that carries its own additions.
 With --online FILE and --through epic the packets go through Epic, and there is no Line of ours.
 """
@@ -644,7 +644,7 @@ def first_start(given, port, seed):
         begun = guest.find('Together: step 60 sum')
         pair.stop()
         return f'the first second together was over {guest.lines[begun][0] - at:.1f} s after he had the game' if begun is not None else ''
-    return played(Pair(given, f'first start {seed}' + (f' quality {given.view}' if given.view else ''), port, ['1 day 5 10', '2 play 0', '60 floor 3', f'121 dice {seed}', '300 room 5', '600 net invite',
+    return played(Pair(given, f'first start {seed}' + (f' quality {given.view}' if given.view else ''), port, ['1 day 5 10', '2 play 0', f'60 floor {given.begin or 3}', f'121 dice {seed}', '300 room 5', '600 net invite',
                        *(f'{step} safe' for step in range(610, 60 * 60 * int(given.limit), 300))], host=yes, steps=None, fast=False, seed=seed), play)
 
 
@@ -678,7 +678,7 @@ def main():
     parser.add_argument('--view', type=int, default=0, metavar='QUALITY', help='in the HD-2D view, 1 to 4')
     parser.add_argument('--guest-view', type=int, default=-1, metavar='QUALITY', help='the guest sees it otherwise: 0 is the plain view')
     parser.add_argument('--apart', choices=('guest', 'host'), default='', help='he has chosen everything in his options differently from the other one, his language, too')
-    parser.add_argument('--begin', type=int, default=0, metavar='FLOOR', help='where a whole adventure begins, if not at the title')
+    parser.add_argument('--begin', type=int, default=0, metavar='FLOOR', help='where a whole adventure begins, or the floor to join in first')
     parser.add_argument('--steps', type=int, default=60000, help='for one floor')
     parser.add_argument('--seconds', type=int, default=90, help='for one of the lines')
     parser.add_argument('--limit', type=float, default=8, metavar='MINUTES', help='for one play')

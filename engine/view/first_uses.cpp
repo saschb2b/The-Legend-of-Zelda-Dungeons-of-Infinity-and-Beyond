@@ -14,7 +14,7 @@ struct FirstUses::Way {
     std::string_view names;  // of the shaders, with a | between them
     unsigned writes = 15;    // of a colour: 1 red, 2 green, 4 blue, 8 alpha
     // The scene and its light use half floats with HDR. Some passes draw on both kinds of canvas.
-    enum Canvas { kPlain, kSmall, kScene, kBoth } canvas = kPlain;
+    enum Canvas { kPlain, kSmall, kScene, kBoth, kWindow } canvas = kPlain;
 };
 
 const FirstUses::Way FirstUses::kWays[] = {
@@ -39,7 +39,7 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kTitle, 2, "5252", "shd_NovaSoft"},
     {kTitle, 2, "5612", "figure", 15, Way::kScene},
     {kTitle, 2, "5626", "shd_NovaGlyph|shd_NovaInk|shd_NovaLetters|shd_NovaLight|shd_NovaPanel|shd_NovaParchment|shd_NovaSerif|shd_NovaSprite"},
-    {kTitle, 2, "5656", "shd_NovaLight", 15, Way::kBoth},
+    {kTitle, 2, "5656", "shd_NovaLight", 15, Way::kWindow},
     {kTitle, 2, "5656", "shd_NovaLight", 7, Way::kBoth},
     {kTitle, 2, "5656", "shd_NovaGlyph|shd_NovaSoft|shd_NovaSprite|shd_NovaStage"},
     {kTitle, 2, "5656", "shd_NovaSerif|shd_NovaShade", 7},
@@ -51,8 +51,12 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kForest, 2, "", "lens|staged lens", 15, Way::kScene},
     {kForest, 2, "2612", "shd_PixelRender"},
     {kForest, 2, "2612", "fog on the ground", 15, Way::kScene},
-    {kForest, 2, "5626", "shd_NovaHeart|shd_NovaShade|shd_PixelRender|figure on its page"},
-    {kForest, 2, "5656", "shd_NovaHeart|shd_NovaLetters|shd_NovaPanel|shd_NovaSerif|shd_NovaShade|shd_PixelRender", 15, Way::kBoth},
+    // A direct start can show the status display without having used the ink and parchment of a menu.
+    {kForest, 2, "", "shd_NovaPlan"},
+    {kForest, 2, "5626", "shd_NovaHeart|shd_NovaShade|shd_PixelRender|figure on its page|shd_NovaPanel|shd_NovaSprite|shd_NovaLetters|shd_NovaLight|shd_NovaParchment|shd_NovaInk"},
+    {kForest, 3, "5626", "shd_PixelRender"},
+    {kForest, 2, "5656", "shd_NovaHeart|shd_NovaLetters|shd_NovaPanel|shd_NovaSerif|shd_NovaShade", 15, Way::kWindow},
+    {kForest, 2, "5656", "shd_PixelRender", 15, Way::kBoth},
     {kForest, 2, "9316", "prints of feet"},
     {kRooms, 3, "", "rows of the rooms", 8, Way::kScene},
     {kRooms, 3, "2412", "shaft of light", 15, Way::kScene},
@@ -92,10 +96,10 @@ std::vector<std::string_view> FirstUses::names_of(const Way& way) {
     return names;
 }
 
-std::vector<std::string_view> FirstUses::names() {
+std::vector<std::string_view> FirstUses::names(bool title_only) {
     std::vector<std::string_view> all;
     for (const Way& way : kWays) {
-        for (const std::string_view name : names_of(way)) all.push_back(name);
+        if (!title_only || way.place == kTitle) for (const std::string_view name : names_of(way)) all.push_back(name);
     }
     return all;
 }
@@ -111,6 +115,10 @@ void FirstUses::find(Quality quality, Place place, const std::vector<int>& shade
         for (const std::string_view name : names_of(way)) {
             for (const int shader : shaders) {
                 if (graphics_.shader_name(shader) != name) continue;
+                if (way.canvas == Way::kWindow) {
+                    uses_.push_back({&way, shader, bright_});
+                    continue;
+                }
                 if (!bright_ || way.canvas != Way::kScene) uses_.push_back({&way, shader, false});
                 if (bright_ && (way.canvas == Way::kScene || way.canvas == Way::kBoth)) uses_.push_back({&way, shader, true});
             }
@@ -151,9 +159,11 @@ bool FirstUses::work(Quality quality, Place place, const std::vector<int>& shade
 // All corners are in one place, so there is nothing to see. The driver has to get ready for it all the same, and is through when it gives a pixel back.
 void FirstUses::draw(const Use& use) {
     const Way& way = *use.way;
-    const int canvas = use.bright ? light_ : way.canvas == Way::kSmall ? small_ : canvas_, white = graphics_.plain().texture;
+    // With HDR the window too is a half-float framebuffer. Under SDR only the helper has a real window that nobody sees.
+    const bool window = hidden_window_ && !use.bright && way.canvas == Way::kWindow;
+    const int canvas = window ? 0 : use.bright ? light_ : way.canvas == Way::kSmall ? small_ : canvas_, white = graphics_.plain().texture;
     const auto factor = [&](size_t i) { return way.mixes[i] - '0'; };
-    graphics_.set_target(canvas);
+    if (!window) graphics_.set_target(canvas);
     graphics_.set_blending(!way.mixes.empty());
     if (way.mixes == "most") graphics_.set_blend_most();
     else if (!way.mixes.empty()) graphics_.set_blend_factors(factor(0), factor(1), factor(2), factor(3));
@@ -164,7 +174,7 @@ void FirstUses::draw(const Use& use) {
     for (int stage = 1; stage < Shader::kStages; stage++) graphics_.set_stage(stage, white, Graphics::kFiltered);
     if (way.numbers == 3) graphics_.draw_mesh(mesh_, 0, 1, white);
     else std::fill_n(graphics_.quads(1, white), 4, Vertex{});
-    graphics_.reset_target();
+    if (!window) graphics_.reset_target();
     uint8_t pixel[4];
     graphics_.read(canvas, {0, 0, 1, 1}, pixel);
 }

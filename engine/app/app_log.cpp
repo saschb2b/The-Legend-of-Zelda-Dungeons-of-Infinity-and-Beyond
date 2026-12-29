@@ -57,7 +57,7 @@ void App::tell_passage() {
     play_.graphics().note_first_drawings(false);
     const std::string text = longest(passage_);
     if (!text.empty()) log_line("The longest standstills since the title opened: %s", text.c_str());
-    if (castle_.longest()[0].length > 0) log_line("Of those in the castle after the black stairs: %s", longest(castle_).c_str());
+    if (inside_.longest()[0].length > 0) log_line("Of those in the first room: %s", longest(inside_).c_str());
 }
 
 void App::tell_standstill() {

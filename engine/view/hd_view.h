@@ -71,6 +71,7 @@ public:
     // A replacement may occur in a held room, in a reflection or in the chest cache.
     void reload_models() { if (on_) { rooms_.clear(); open(quality_); } }
     bool ready() const { return things_.complete(); }  // whether this game can be shown like that
+    bool wants_rooms() const;  // the next picture opens a room, even before the first one has been drawn
     bool on() const { return on_; }                    // whether the present picture is
     bool shines() const { return on_ && is_full(quality_); }  // and whether what lies on a floor can have light of its own there
     // Whether it can also show rooms from behind the player here: that takes a graphics chip, depths, and larger flat pictures.

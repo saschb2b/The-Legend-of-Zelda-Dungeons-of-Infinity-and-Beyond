@@ -1,5 +1,7 @@
 #include "system/program.h"
 
+#include <cstdlib>
+
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 
@@ -23,6 +25,13 @@
 #include "system/own_pages.h"
 
 namespace beyond {
+
+[[noreturn]] void end_without_driver() {
+#if defined(_WIN64)
+    TerminateProcess(GetCurrentProcess(), 1);  // ExitProcess can take the same lock in the driver's DLL again.
+#endif
+    std::_Exit(1);
+}
 
 // --- A crash: a line of its own at the end of the log. The Switch has its own way for that (switch.cpp) ----------------------------------
 

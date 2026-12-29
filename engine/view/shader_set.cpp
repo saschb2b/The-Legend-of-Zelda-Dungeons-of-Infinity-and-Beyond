@@ -6,6 +6,7 @@
 #include "core/stopwatch.h"
 #include "view/windows.h"
 #include "view/air_shaders.h"
+#include "view/first_uses.h"
 #include "view/around_shaders.h"
 #include "view/atlas.h"
 #include "view/bark_picture.h"
@@ -560,7 +561,7 @@ constexpr std::string_view kOfEveryPage[] = {"shd_NovaLetters", "shd_NovaSprite"
 
 void ShaderSet::ask_for(Quality quality, const std::vector<int>& more, bool title) {
     title_ = title;
-    forest_around_ = false;
+    in_forest_ = forest_around_ = false;
     if (asked_ != static_cast<int>(quality)) asked_since_ = Stopwatch::now();
     asked_ = static_cast<int>(quality);
     more_ = more;
@@ -568,7 +569,18 @@ void ShaderSet::ask_for(Quality quality, const std::vector<int>& more, bool titl
 
 void ShaderSet::ask_for_forest(Quality quality, bool around) {
     ask_for(quality, {}, true);
+    in_forest_ = true;
     forest_around_ = around;
+}
+
+void ShaderSet::leave_forest(bool later) {
+    first_.clear();
+    first_set_ = later ? set_of(requested()) : -1;
+    if (!later) return;
+    const auto title = FirstUses::names(true);
+    for (const int shader : outside_[first_set_]) {
+        if (shader >= 0 && std::find(title.begin(), title.end(), graphics_.shader_name(shader)) != title.end()) first_.push_back(shader);
+    }
 }
 
 double ShaderSet::asked_for() const { return Stopwatch::now() - asked_since_; }
@@ -625,7 +637,7 @@ double ShaderSet::share() const {
     for (const std::vector<int>* const some : {&first_pages_, &pages_, &more_}) std::for_each(some->begin(), some->end(), count);
     const int number = asked_ < 0 ? 0 : set_of(static_cast<Quality>(asked_));
     if (!added_[number]) return 0;
-    if (title_) std::for_each(outside_[number].begin(), outside_[number].end(), count);
+    if (title_) std::for_each(wanted(requested()).begin(), wanted(requested()).end(), count);
     else std::for_each(std::begin(numbers_[number]), std::end(numbers_[number]), count);
     if (on_side_ > 0) there += (all - there) * on_side_;
     return all > 0 ? there / all : 0;

@@ -139,7 +139,7 @@ private:
     bool told_ = false;     // the page in the browser knows that it does
     bool told_pace_ = false;  // the log knows how fast the game was in its first minute
     bool told_standstill_ = false;
-    Standstill standstill_, passage_{0}, castle_{0};
+    Standstill standstill_, passage_{0}, inside_{0};
     int entrance_ = -1;
     bool told_passage_ = false;
     PretendedDisplay display_;

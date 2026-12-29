@@ -19,7 +19,7 @@ namespace beyond {
 
 class FirstUses {
 public:
-    explicit FirstUses(Graphics& graphics) : graphics_(graphics) {}
+    explicit FirstUses(Graphics& graphics, bool hidden_window = false) : graphics_(graphics), hidden_window_(hidden_window) {}
     FirstUses(const FirstUses&) = delete;
     FirstUses& operator=(const FirstUses&) = delete;
 
@@ -36,8 +36,9 @@ public:
         double seconds = 0, longest = 0;
     };
     const Done& done() const { return done_; }
+    size_t count() const { return uses_.size(); }
     // All names in the list, for a test
-    static std::vector<std::string_view> names();
+    static std::vector<std::string_view> names(bool title_only = false);
 
 private:
     struct Way;
@@ -52,6 +53,7 @@ private:
     void draw(const Use& use);
 
     Graphics& graphics_;
+    const bool hidden_window_;
     bool is_found_ = false, bright_ = false;            // whether uses_ is for these two:
     Quality quality_ = Quality::kSmallest;
     Place place_ = kTitle;

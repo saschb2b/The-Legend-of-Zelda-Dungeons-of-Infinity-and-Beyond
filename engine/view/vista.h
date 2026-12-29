@@ -78,6 +78,7 @@ public:
     void close();
     bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
     // How much of all that is there by now, from 0 to 1, for whoever shows it. It never goes back, and it only stands still where one thing takes long.
+    void helper(double share) { helper_ = share; }
     double loaded() const { return waits_ ? loaded_ : 1; }
     std::vector<std::string> take_news() { return std::exchange(news_, {}); }  // what was measured, for the log
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` out of `most`, as in fitting.h), fewer in the
@@ -165,6 +166,7 @@ private:
     } first_;
     FirstUses forest_{graphics_};
     Quality wanted_ = Quality::kSmallest;    // for the next picture. Its shaders may still be missing
+    double helper_ = 1, helper_since_ = -1;
     double loaded_ = 0, loaded_before_ = 0;  // of all that is waited for, and what of that was for another quality
     Quality quality_ = Quality::kSmallest;
     int own_ = 0, scale_ = 0;           // the player's choice, and the scale that size_ comes from

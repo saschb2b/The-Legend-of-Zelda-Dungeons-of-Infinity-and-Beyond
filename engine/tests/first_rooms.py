@@ -4,6 +4,7 @@
 first_rooms.py PROGRAM PORT PACK   A build with the staging scripts, zeldadoi.port and the matching stage pack.
 The same game steps choose the adventure, take the stairs and go through an open door, however long the driver takes.
 With --flight use the title buttons, lift the bushes and blow a hole in the castle wall as in whole_game.py.
+With --resume, make a save with the flat view, then choose Continue at the title with an empty cache.
 A baseline may wait in the forest. With --before print its timings without requiring the fix.
 """
 import argparse
@@ -14,6 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import stairs
 import whole_game
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -54,25 +56,68 @@ def flight():
     return '\n'.join(commands) + '\n'
 
 
+def save(command, env, saves, source):
+    """The tent before 3, an interruption on 5, or a confirmed Quit on 5 with the tent still there."""
+    tent = ['1 day 5 10', '1 safe', '2 play 0', '16 floor 2', *('205 give ' + thing for thing in stairs.THINGS),
+            '240 save 4', '600 spawn oSave', '820 state']
+
+    def stage(commands, buttons=''):
+        (saves / 'options.ini').write_text(SETTINGS.replace('HD2D="1"', 'HD2D="0"'))
+        (saves / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
+        call = command + ['--steps', '900', '--fast', '--every', '6']
+        if buttons:
+            call += ['--input', buttons]
+        run = subprocess.run(call, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=180)
+        if run.returncode:
+            raise SystemExit('Could not prepare the save.\n' + run.stdout[-1200:])
+        return run.stdout
+
+    if source == 'floor':
+        stage(['1 day 5 10', '1 safe', '2 play 0', '16 floor 5', '295 room 3', '435 state'])
+        return 5
+    if source == 'tent':
+        stage(tent, '705:1:709')
+    else:
+        stage(tent[:-1] + ['720 floor 5', '855 state'], '705:1:709')
+        log = stage(['2 menu', '320 state', '790 state'], '60:1:64,400:8:406,440:12:444,460:12:464,490:1:494,530:13:534,560:1:564')
+        if '320 playing; floor 5' not in log or '790 Room_Title' not in log:
+            raise SystemExit('Quit did not leave floor 5 for the title.')
+    return 3
+
+
 def walk(args, folder):
     saves, cache = folder / 'saves', folder / 'cache'
     saves.mkdir()
     cache.mkdir()
     shutil.copyfile(args.port, folder / 'zeldadoi.port')
-    (saves / 'nova-stage.txt').write_text(flight() if args.flight else WALK)
-    (saves / 'options.ini').write_text(SETTINGS)
     env = dict(os.environ, DO_NOT_TRACK='1', BEYOND_RELEASES='none', BEYOND_STATISTICS='none',
                MESA_SHADER_CACHE_DIR=str(cache), __GL_SHADER_DISK_CACHE='1', __GL_SHADER_DISK_CACHE_PATH=str(cache))
     command = [args.program, '--data', str(folder), '--saves', str(saves), '--additions', args.pack, '--hidden', '--mute',
                '--every-picture', '--screen', '960x540', '--seed', '6', '--time']
+    route = flight() if args.flight else WALK
+    if args.resume:
+        setup = folder / 'setup'
+        setup.mkdir()
+        floor = save(command, dict(env, MESA_SHADER_CACHE_DIR=str(setup), __GL_SHADER_DISK_CACHE_PATH=str(setup)), saves, args.resume)
+        route = '1 day 5 10\n1 safe\n520 state\n1490 state\n1500 auto end\n'
+        command += ['--input', '430:1:434,640:1:644']
+    (saves / 'nova-stage.txt').write_text(route)
+    (saves / 'options.ini').write_text(SETTINGS)
     if args.flight:
         command += ['--input', whole_game.BUTTONS]
     run = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=300)
     log = (folder / 'log.txt').read_text(errors='replace')
     for line in log.splitlines():
-        if line.startswith(('Graphics:', 'Now at ', 'Step ', 'Shaders:', 'First drawings', 'Title shaders:', 'Taking over ',
-                            'The longest standstills', 'Of those in the castle', '  Title:', '  The forest:', '  Floor 1,')):
+        if line.startswith(('Graphics:', 'Now at ', 'Step ', 'Shaders:', 'First drawings', 'Title shaders:', 'Shader helper', 'Taking over ',
+                            'The longest standstills', 'Of those in the first room', '  Title:', '  The forest:', '  Floor ')):
             print(line)
+    if args.resume:
+        if run.returncode or '520 menu home row 0 Continue' not in run.stdout or f'1490 playing; floor {floor} room 0 ' not in run.stdout:
+            raise SystemExit('Did not continue the saved adventure.\n' + run.stdout[-1200:])
+        before, seen, after = log.partition(f'Now at Floor {floor},')
+        if not args.before and (not seen or 'First drawings on the stairs:' not in before or 'Shaders:' in after or 'Of those in the first room:' not in after):
+            raise SystemExit('The first room was not prepared in the dark.')
+        return
     last = 4790 if args.flight else 3059
     if run.returncode or 'Now at Floor 1,' not in log or f'[state] {last} playing; floor 1 room 2 ' not in run.stdout:
         raise SystemExit('The walk did not finish in the second room.\n' + run.stdout[-2400:])
@@ -81,7 +126,7 @@ def walk(args, folder):
     forest = log.split('Now at The forest:')[-1].split('Now at Floor 1,')[0]
     if 'Now at The forest:' not in log or 'Shaders:' in forest:
         raise SystemExit('The forest did not start without waiting for shaders.')
-    if 'The longest standstills since the title opened:' not in log or 'Of those in the castle after the black stairs:' not in log:
+    if 'The longest standstills since the title opened:' not in log or 'Of those in the first room:' not in log:
         raise SystemExit('No times for the way into the castle.')
 
 
@@ -92,6 +137,8 @@ if __name__ == '__main__':
     parser.add_argument('port')
     parser.add_argument('pack')
     parser.add_argument('--before', action='store_true')
-    parser.add_argument('--flight', action='store_true')
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument('--flight', action='store_true')
+    route.add_argument('--resume', choices=('tent', 'floor', 'quit'))
     with tempfile.TemporaryDirectory() as home:
         walk(parser.parse_args(), Path(home))

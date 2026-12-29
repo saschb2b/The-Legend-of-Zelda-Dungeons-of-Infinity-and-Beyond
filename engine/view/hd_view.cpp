@@ -319,7 +319,10 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
     fitting_ = fit_to(shown, quality_, choice.scale(quality_));
     fit_scene(shown);
     const bool goes_on = world_.first(things_.camera()) && read_whole(rooms_.level().global(room_), -1) >= 0 && rooms_.level().floor() > 0;
-    if ((goes_on ? rooms_.expect_here() : rooms_.expect(world_, kept)) || (goes_on && scene_.shades().prepare(lighting_)) || scene_.prepare(scene_.size())) return true;
+    if (goes_on ? rooms_.expect_here() : rooms_.expect(world_, kept)) return true;
+    // On Continue the flight still uses the title's programs. The inside of the walls can wait for the dark at its end.
+    if (goes_on && choice.on() && shaders_.for_title()) return false;
+    if ((goes_on && scene_.shades().prepare(lighting_)) || scene_.prepare(scene_.size())) return true;
     open_forest(goes_on ? rooms_.level().floor() : 0);
     return forest_.prepare(true);
 }
@@ -407,8 +410,12 @@ bool HdView::begin_view() {
     return true;
 }
 
+bool HdView::wants_rooms() const {
+    return ready() && global(wanted_, 0) > 0.5 && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
+}
+
 void HdView::begin_picture() {
-    const bool on = ready() && global(wanted_, 0) > 0.5 && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
+    const bool on = wants_rooms();
     pass_time();
     if (on_ && !on) {
         if (global(wanted_, 0) > 0.5) remembered_.clear(), broken_.clear();  // The adventure is over for now, and nobody has only chosen the other view.

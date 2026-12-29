@@ -1,0 +1,145 @@
+#include "app/warm_driver.h"
+
+#include <algorithm>
+
+#include "core/log.h"
+#include "system/clock.h"
+#include "system/window.h"
+#include "view/shader_set.h"
+
+namespace beyond {
+
+WarmDriver::~WarmDriver() {
+    stops_ = true;
+    if (thread_) SDL_WaitThread(thread_, nullptr);
+}
+
+void WarmDriver::start(Graphics& window, ShaderSet& shaders, bool can_be_bright) {
+    if (!context_.open_for_driver()) {
+        log_line("Shader helper: no independent context, the window prepares everything");
+        return;
+    }
+    quality_ = shaders.requested();
+    bright_ = shaders.wants_bright();
+    can_be_bright_ = can_be_bright;
+    shaders.for_first_picture();  // adds the texts
+    const auto outside = shaders.all_asked_for();
+    shaders.leave_forest(true);
+    const auto title = shaders.all_asked_for();
+    const auto copy = [&](int shader, std::vector<Text>& to) {
+        to.push_back({std::string(window.shader_name(shader)), std::string(window.vertex_text(shader)), std::string(window.fragment_text(shader))});
+    };
+    for (const int shader : outside) {
+        if (shader < 0) continue;
+        if (std::find(title.begin(), title.end(), shader) != title.end()) copy(shader, title_);
+        else {
+            copy(shader, forest_);
+            outside_.push_back(shader);
+        }
+    }
+    for (const int shader : shaders.for_rooms()) copy(shader, rooms_);
+    constexpr size_t kStack = 4 * 1024 * 1024;
+    thread_ = SDL_CreateThreadWithStackSize(run, "shader helper", kStack, this);
+    if (!thread_) shaders.leave_forest(false);
+    else log_line("Title shaders: window %zu, independent helper %zu for the forest and %zu for the rooms, %s",
+                  title_.size(), forest_.size(), rooms_.size(), bright_ ? "HDR" : "ordinary colours");
+}
+
+// On Windows giving an HDR picture back to Direct3D can wait for any drawing in the other context.
+// Leave that work on the loading page. With an ordinary window the player can already be on the way.
+double WarmDriver::share() const {
+    return thread_ && bright_ && !stops_ && !failed_ ? progress_.load() / 1000.0 : 1;
+}
+
+// No waiting here. The window has all the texts and does the missing work itself.
+void WarmDriver::follow(Graphics& window, ShaderSet& shaders) {
+    if (!thread_ || !shaders.is_asked() || stops_) return;
+    if (failed_ || quality_ != shaders.requested() || bright_ != shaders.wants_bright() || !shaders.for_title()) {
+        stops_ = true;
+        shaders.leave_forest(false);
+        return;
+    }
+    if (!title_linked_ && !shaders.are_missing()) title_linked_ = true;
+    if (!forest_ready_ || next_ == outside_.size()) return;
+    // The window still needs programs of its own. Pick them up in small portions while the title and menus are on the screen.
+    constexpr double kPortion = 0.002;
+    const double begin = Clock::now();
+    do {
+        const int shader = outside_[next_];
+        if (window.is_prepared(shader)) ++next_;
+        else if (!window.prepare_shader(shader)) break;  // the driver is still linking
+    } while (next_ < outside_.size() && Clock::now() - begin < kPortion);
+}
+
+// The driver links in parallel if it has all the texts before the first question.
+void WarmDriver::prepare(const std::vector<Text>& texts) {
+    const size_t first = shaders_.size();
+    for (const Text& text : texts) {
+        context_.answer();
+        if (stops_) return;
+        const int shader = graphics_.add_shader(text.name, text.vertex, text.fragment);
+        shaders_.push_back(shader);
+        while (!stops_ && graphics_.send_ahead(shader)) {}
+    }
+    for (size_t i = first; i < shaders_.size() && !stops_; ++i) {
+        context_.answer();
+        graphics_.shader_works(shaders_[i]);
+    }
+}
+
+void WarmDriver::draw(FirstUses::Place place) {
+    FirstUses uses(graphics_, true);
+    // Most of the time goes into the first drawings. There are about three times as many inside as outside.
+    const bool outside = place == FirstUses::kForest;
+    const int first = outside ? 100 : 400, share = outside ? 200 : 600;
+    while (!stops_ && uses.work(quality_, place, shaders_, 0, bright_)) {
+        context_.answer();
+        progress_ = first + share * uses.done().count / static_cast<int>(uses.count());
+    }
+    uses.stop();
+}
+
+int WarmDriver::run(void* argument) {
+    auto& work = *static_cast<WarmDriver*>(argument);
+    const double start = Clock::now();
+    if (!work.context_.enter()) {
+        log_line("Shader helper: could not open a hidden window");
+        work.failed_ = true;
+        work.left_ = true;
+        return 0;
+    }
+    std::string error;
+    if (work.can_be_bright_) work.graphics_.expect_bright();
+    if (!work.graphics_.start(Window::find_function, error)) {
+        log_line("Shader helper: %s", error.c_str());
+        work.failed_ = true;
+    } else {
+        work.graphics_.set_window(16, 16);
+        work.prepare(work.forest_);
+        work.progress_ = 100;
+        const double linked = Clock::now();
+        // For the states of the status display and other programs that the title already has, let the window finish linking first.
+        while (!work.stops_ && !work.title_linked_) {
+            work.context_.answer();
+            SDL_Delay(5);
+        }
+        work.prepare(work.title_);
+        work.draw(FirstUses::kForest);
+        const double forest = Clock::now();
+        work.progress_ = 300;
+        work.forest_ready_ = true;
+        if (!work.stops_) log_line("Shader helper: forest linked in %.3f seconds, ready after %.3f", linked - start, forest - start);
+        work.prepare(work.rooms_);
+        const double inside = Clock::now();
+        work.progress_ = 400;
+        work.draw(FirstUses::kRooms);
+        work.progress_ = 1000;
+        if (!work.stops_) log_line("Shader helper: rooms in %.3f + %.3f seconds, ready after %.3f", inside - forest, Clock::now() - inside, Clock::now() - start);
+        work.graphics_.stop();
+    }
+    work.context_.leave();
+    work.left_ = true;
+    return 0;
+}
+
+}  // namespace beyond
