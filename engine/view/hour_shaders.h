@@ -46,6 +46,7 @@ uniform float InPools;   // how much of the sky lies on what a shower has left
 vec3 sky_in(vec3 way) { return mix(Horizon.rgb, Zenith.rgb, smoothstep(0.50, 0.98, way.z)); }
 // In still water there is only what stands high over it. That is blue also when the sun is low, and all stones around it are golden.
 vec3 sky_in_pool(vec3 way) { return mix(Horizon.rgb, Zenith.rgb, smoothstep(0.20, 0.85, way.z)); }
+#ifndef SMALL
 vec4 own_of(vec2 cell) { return fract(sin(dot(cell, vec2(12.99, 78.23)) + vec4(0.0, 1.7, 3.1, 4.9)) * 437.585); }
 // Only a few of them, and smaller than whatever flies over it. They stay where they are in the picture however far one walks, and every wave moves them.
 vec3 stars_in(vec3 way, vec2 stir, float time) {
@@ -70,6 +71,7 @@ float moon_in(vec3 view, vec2 lean, float time) {
     vec2 off = (on - cell - 0.5 - vec2(0.4 * (own.z - 0.5), 0.25 * sin(turn * 0.7))) * vec2(4.4 - 1.6 * own.z, 5.0);
     return Moon.a * path * (0.07 + 0.85 * step(own.w, 0.55 * path) * max(sin(turn), 0.0) * exp(-2.0 * dot(off, off)));
 }
+#endif
 )";
 
 // On open water, whose waves lean like this and are so far turned to the sky. The smallest quality has no mist over it, so all of its gold has to come from here.

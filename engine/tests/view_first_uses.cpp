@@ -81,7 +81,7 @@ int drawings() { return test::calls["DrawArrays"] + test::calls["DrawElements"];
 
 // Mesa translates a shader once more for each way in which it draws, and needs a second for a large one. These are small, and draw in most of the ways.
 const std::set<std::string_view> kSmall = {"shape", "touch", "figure", "rain", "soft down", "glow of a moment", "light of a screen", "shadow of a lamp (box)",
-                                           "bank of clouds, small", "mirrored walls", "marks on the floor", "shade on the skins"};
+                                           "relief (floor, dry)", "bank of clouds, small", "mirrored walls", "marks on the floor", "shade on the skins"};
 
 void test_drawing(Drawing& drawing, Quality quality) {
     Graphics& graphics = drawing.graphics;

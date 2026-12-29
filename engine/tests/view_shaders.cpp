@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <set>
 #include <string>
@@ -215,17 +216,23 @@ void test_waiting(Graphics& graphics, Quality quality) {
     check(shaders.ready(quality) && shaders.share() == 1, name + ": the title can begin");
     shaders.choose(quality);
     const std::vector<int> rooms = shaders.for_rooms();
-    check(rooms.size() == (is_full(quality) ? 5u : 0u), name + ": only the five programs for rooms are left to prepare");
+    const size_t deferred = is_full(quality) ? 5u : quality == Quality::kSmallest ? 3u : 0u;
+    check(rooms.size() == deferred, name + ": only the programs for rooms are left to prepare");
     if (is_full(quality)) {
         for (const auto kind : {ShaderSet::kOpenRelief, ShaderSet::kOpenBody}) check(graphics.is_prepared(shaders[kind]), name + ": the grove has its shaders");
         for (const auto kind : {ShaderSet::kRelief, ShaderSet::kBody, ShaderSet::kFairyPool, ShaderSet::kWindow, ShaderSet::kTallWindow}) {
             check(!graphics.is_prepared(shaders[kind]) && std::find(rooms.begin(), rooms.end(), shaders[kind]) != rooms.end(), name + ": the title does not wait for the rooms");
         }
+    } else if (quality == Quality::kSmallest) {
+        check(graphics.is_prepared(shaders[ShaderSet::kRelief]), name + ": the title has its floor relief shader");
+        for (const auto kind : {ShaderSet::kReliefFloorDry, ShaderSet::kReliefWallDry, ShaderSet::kReliefWall}) {
+            check(!graphics.is_prepared(shaders[kind]) && std::find(rooms.begin(), rooms.end(), shaders[kind]) != rooms.end(), name + ": the title does not wait for the room relief variants");
+        }
     }
     shaders.ask_for_forest(quality, false);
     check(!shaders.are_missing() && shaders.for_rooms() == rooms, name + ": the forest needs no room shaders even without a worker");
     shaders.ask_for(quality);
-    check(shaders.are_missing() == is_full(quality) && shaders.for_rooms() == rooms, name + ": the stairs ask for the same shaders as the title had left for later");
+    check(shaders.are_missing() == (deferred > 0) && shaders.for_rooms() == rooms, name + ": the stairs ask for the same shaders as the title had left for later");
     while (shaders.work()) pictures++;
     check(shaders.ready(quality) && !shaders.are_missing() && shaders.for_rooms().empty(), name + ": and at last all of it is there");
     const size_t late = graphics.late_shaders().size();
@@ -248,7 +255,7 @@ void test_waiting(Graphics& graphics, Quality quality) {
     check(graphics.is_prepared(shaders[is_full(quality) ? ShaderSet::kOpenRelief : ShaderSet::kRelief]), name + ": the eye behind him can see the forest");
     shaders.go_around(false);
     shaders.ask_for(quality);
-    check(shaders.are_missing() == is_full(quality), name + ": even behind him the castle waits until the stairs");
+    check(shaders.are_missing() == (deferred > 0), name + ": even behind him the castle waits until the stairs");
     while (shaders.work()) {}
     check(shaders.ready(quality) && shaders[ShaderSet::kRelief] == own && !shaders.has(ShaderSet::kAroundPlant), name + ": and then it is there, and the game's own view has what it had");
     shaders.go_around(true);
@@ -800,7 +807,7 @@ void test_snow(Graphics& graphics, Quality quality) {
             graphics.set_target(target);
             graphics.clear(0);
             graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
-            graphics.set_shader(shaders[ShaderSet::kRelief]);
+            graphics.set_shader(shaders[shaders.has(ShaderSet::kReliefWallDry) ? ShaderSet::kReliefWallDry : ShaderSet::kRelief]);
             put(graphics, "Canvas", {1, 1, 1, 1});
             put(graphics, "Ambient", {0.75f, 0.75f, 0.75f});
             put(graphics, "KeyFrom", {0, 0, 1});
@@ -898,6 +905,125 @@ void test_shadow_above(Graphics& graphics, Quality quality) {
     for (const int one : {texture, target, structure, still}) graphics.remove_texture(one);
 }
 
+// Low quality splits kReliefPlain into four shorter programs (floor/wall x dry/wet+lava). Each must match the single full Low
+// program pixel for pixel across its cases, and the longest must be clearly shorter than the full program.
+void test_relief_variants(Graphics& graphics) {
+    constexpr int kSide = 4;
+    auto make_set = [&](bool full, bool around) {
+        if (full) setenv("BEYOND_FULL_RELIEF", "1", 1);
+        else unsetenv("BEYOND_FULL_RELIEF");
+        ShaderSet shaders(graphics);
+        shaders.go_around(around);
+        shaders.choose(Quality::kSmallest);
+        unsetenv("BEYOND_FULL_RELIEF");
+        return shaders;
+    };
+    Pixels canvas, skin, water_tex, light_tex, shadow_tex;
+    canvas.width = canvas.height = skin.width = skin.height = water_tex.width = water_tex.height = light_tex.width = light_tex.height = shadow_tex.width = shadow_tex.height = 1;
+    canvas.rgba = {110, 145, 95, 255};
+    skin.rgba = {132, 130, 132, 255};
+    water_tex.rgba = {180, 140, 200, 150};
+    light_tex.rgba = {140, 130, 120, 80};
+    shadow_tex.rgba = {60, 120, 40, 80};
+    const int tex = graphics.add_texture(canvas), st = graphics.add_texture(skin), wt = graphics.add_texture(water_tex),
+              lt = graphics.add_texture(light_tex), sh = graphics.add_texture(shadow_tex), target = graphics.add_surface(kSide, kSide);
+    float families[4 * Matter::kKinds] = {};
+    for (int i = 0; i < Matter::kKinds; i++) families[4 * i + 0] = 0.7f, families[4 * i + 1] = 1.0f, families[4 * i + 2] = 1.0f, families[4 * i + 3] = 0.2f;
+    for (const bool around : {false, true}) {
+        const ShaderSet split = make_set(false, around), full = make_set(true, around);
+        const size_t full_len = graphics.fragment_text(full[ShaderSet::kRelief]).size();
+        const size_t full_words = words_of(graphics.fragment_text(full[ShaderSet::kRelief])).size();
+        size_t longest = 0, longest_words = 0;
+        for (const ShaderSet::Kind kind : {ShaderSet::kReliefFloorDry, ShaderSet::kRelief, ShaderSet::kReliefWallDry, ShaderSet::kReliefWall}) {
+            const int s = split[kind];
+            const size_t flen = graphics.fragment_text(s).size(), vlen = graphics.vertex_text(s).size();
+            const size_t fwords = words_of(graphics.fragment_text(s)).size(), vwords = words_of(graphics.vertex_text(s)).size();
+            if (!around) printf("Low relief variant \"%.*s\": vert %zu B (%zu words), frag %zu B (%zu words)\n",
+                                static_cast<int>(graphics.shader_name(s).size()), graphics.shader_name(s).data(), vlen, vwords, flen, fwords);
+            longest = std::max(longest, flen);
+            longest_words = std::max(longest_words, fwords);
+        }
+        if (!around) {
+            printf("Low relief full: vert %zu B (%zu words), frag %zu B (%zu words); longest variant %zu B (%zu words)\n",
+                   graphics.vertex_text(full[ShaderSet::kRelief]).size(), words_of(graphics.vertex_text(full[ShaderSet::kRelief])).size(),
+                   full_len, full_words, longest, longest_words);
+            check(longest_words < full_words * 80 / 100, "the longest Low relief variant has far fewer active words than the full shader");
+        }
+        struct Case {
+            const char* name;
+            ShaderSet::Kind kind;
+            bool level, plain, wet, lava, rain;
+            float roof_x, roof_y;
+        };
+        constexpr Case kCases[] = {
+            {"floor dry", ShaderSet::kReliefFloorDry, true, false, false, false, false, 16, 16},
+            {"floor dry outside", ShaderSet::kReliefFloorDry, true, false, false, false, false, -1, 0},
+            {"floor wet", ShaderSet::kRelief, true, false, true, false, false, 16, 16},
+            {"floor rain", ShaderSet::kRelief, true, false, false, false, true, -1, 0},
+            {"floor lava", ShaderSet::kRelief, true, false, false, true, false, 16, 16},
+            {"wall dry", ShaderSet::kReliefWallDry, false, true, false, false, false, 16, 16},
+            {"wall dry snow", ShaderSet::kReliefWallDry, false, true, false, false, false, -1, 2},
+            {"wall wet", ShaderSet::kReliefWall, false, false, true, false, false, 16, 16},
+            {"wall lava", ShaderSet::kReliefWall, false, true, false, true, false, 16, 16},
+        };
+        for (const Case& c : kCases) {
+            std::vector<Corner> corners;
+            const float u = c.plain ? WallCourses::kPlain + 1.5f : 1.5f;
+            for (const auto& [x, y] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
+                corners.push_back({static_cast<float>(x), static_cast<float>(y), c.level ? 0.0f : 12.0f, 0xffff8080, u, 1.5f});
+            }
+            const int mesh = graphics.add_mesh(corners.data(), 1);
+            const auto draw = [&](int shader) {
+                graphics.set_target(target);
+                graphics.clear(0);
+                graphics.set_view(-1, -1, 2, 2, {0, 0, kSide, kSide});
+                graphics.set_shader(shader);
+                put(graphics, "Canvas", {1, 1, 1, 1});
+                put(graphics, "FlatSize", {1, 1});
+                put(graphics, "Ambient", {0.4f, 0.45f, 0.5f});
+                put(graphics, "Key", {0.8f, 0.8f, 0.7f});
+                put(graphics, "KeyFrom", {0, 0, 1});
+                put(graphics, "EyeAt", {0, 100, 200});
+                put(graphics, "Strength", {1, 0.5f, 1, 0});
+                put(graphics, "Pool", {0, 1});
+                put(graphics, "ShadeHue", {0.6f, 0.7f, 0.8f});
+                put(graphics, "Darker", 0.3f);
+                put(graphics, "SunWay", {0, 0, 1});
+                put(graphics, "Roof", {c.roof_x, c.roof_y});
+                put(graphics, "Level", c.level ? 1.0f : 0.0f);
+                put(graphics, "Wet", {c.wet ? 0.6f : 0.0f, 0.2f, 10.0f, 1.0f});
+                put(graphics, "Lava", c.lava ? 0.25f : 0.0f);
+                put(graphics, "Ways", {0, 0, c.rain ? 1.0f : 0.0f});
+                put(graphics, "Night", {0, 0, c.rain ? 1.0f : 0.0f, 10.0f});
+                put(graphics, "Soaked", {c.rain ? 0.5f : 0.0f, 0, 0, 0});
+                put(graphics, "Deep", {0.1f, 0.2f, 0.4f, 0.3f});
+                put(graphics, "Shallow", {0.2f, 0.5f, 0.6f, 0.1f});
+                put(graphics, "Web", {0.4f, 0.6f, 0.7f, 0});
+                put(graphics, "Stream", {0, 0, 0.5f, 0});
+                put(graphics, "Lit", {0.5f, 0.5f, 0.5f, 0.5f});
+                put(graphics, "Rough", 0.8f);
+                put(graphics, "Families", families);
+                put(graphics, "Tones", {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0});
+                put_texture(graphics, "Structure", st, Graphics::kFiltered);
+                put_texture(graphics, "Water", wt, Graphics::kFiltered);
+                put_texture(graphics, "Light", lt, Graphics::kFiltered);
+                put_texture(graphics, "Shadow", sh, Graphics::kFiltered);
+                put_texture(graphics, "Noise", split.pattern(ShaderSet::kNoise), Graphics::kFiltered | Graphics::kRepeated);
+                graphics.draw_mesh(mesh, 0, 1, tex);
+                graphics.set_shader(-1);
+                graphics.reset_target();
+                std::array<uint8_t, kSide * kSide * 4> out;
+                graphics.read(target, {0, 0, kSide, kSide}, out.data());
+                return out;
+            };
+            const auto a = draw(split[c.kind]), b = draw(full[ShaderSet::kRelief]);
+            check(a == b, std::string("Low relief variant matches full program for ") + c.name + (around ? " (around)" : ""));
+            graphics.remove_block(mesh);
+        }
+    }
+    for (const int one : {tex, st, wt, lt, sh, target}) graphics.remove_texture(one);
+}
+
 // Those of the title's place and of the land around the player alone, which have the same text in every quality or one of two.
 void test_place(Drawing& drawing) {
     const ShaderSet shaders(drawing.graphics);
@@ -952,6 +1078,7 @@ int main(int count, char** arguments) {
         test_who_stands_by_day();
         test_behind_walls();
         for (int quality = 0; quality < kQualities; quality++) test_snow(drawing.graphics, static_cast<Quality>(quality));
+        test_relief_variants(drawing.graphics);
         test_place(drawing);
         if (count > 1) drawing.stop();
         else drawing.graphics.stop();
