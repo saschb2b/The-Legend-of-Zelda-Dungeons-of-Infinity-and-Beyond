@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/log.h"
+#include "system/files.h"
 #include "system/platform.h"
 #include "system/real_files.h"
 #include "system/window.h"
@@ -155,6 +156,24 @@ void check_driver(const std::string& display, bool tries, bool slow, bool flat) 
     Home home;
     home.open(options);
     check(options.driver.needs_picture() == tries && options.driver.slow() == slow && options.driver.flat() == flat, "the first drawing with " + display);
+    if (!tries) return;
+    const std::string before = read("savedata/options.ini");
+    Files files;
+    std::string error;
+    check(files.open(kFolder, options.saves, error), "the game opens the settings");
+    DriverTrial late = options.driver;
+    for (int i = 0; i < DriverTrial::kCount; ++i) late.took(DriverTrial::kLimit / DriverTrial::kCount, 1);
+    Home::keep_driver(late, files);
+    check(late.slow() && late.flat() && files.settle(error) && read("savedata/options.ini") == before, "the slow choice belongs to the game");
+    for (int i = 0; i < DriverTrial::kCount; ++i) options.driver.took(0.125, 0.125);
+    Home::keep_driver(options.driver, files);
+    check(files.settle(error), "the quick result reaches the disk");
+    home.close();
+    check_same(read("savedata/options.ini"), before + "HD2DSlow=\"0\"\r\n", "a quick driver keeps every choice and measurement");
+    Options next;
+    next.data = kFolder;
+    home.open(next);
+    check(!next.driver.needs_picture() && !next.driver.slow() && next.driver.flat() == flat, "the next start remembers a quick driver");
 }
 #endif
 
@@ -248,7 +267,15 @@ int main() {
     check_driver("HD2D=\"1\"\r\n", true, false, false);
     check_driver("HD2D=\"0\"\r\nHD2DSlow=\"1.000000\"\r\n", false, true, true);
     check_driver("HD2D=\"1.000000\"\r\nHD2DSlow=\"2.000000\"\r\n", false, true, false);
-    check_driver("HD2DMeasured=\"1 2 0 0 0 2\"\r\n", false, false, false);
+    const std::string measured = "HD2DMeasured=\"1 2 1 0 0 2\"\r\n";
+    check_driver(measured, true, false, false);
+    for (const std::string view : {"1", "0"}) {
+        const std::string old = "HD2D=\"" + view + "\"\r\n" + measured;
+        check_driver(old, true, false, view == "0");
+        check_driver(old + "HD2DSlow=\"0\"\r\n", false, false, view == "0");
+        check_driver(old + "HD2DSlow=\"2\"\r\n", false, true, view == "0");
+    }
+    check_driver("HD2DSlow=\"0\"\r\n", false, false, false);
 #endif
     check_choices("", false, HdrChoice::kAtFirst, 0);
     check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, HdrChoice::kAtFirst, 0);

@@ -264,6 +264,7 @@ bool App::begin() {
     take_events(window_, input_);  // the first room already asks how much of the window the game has
     if ((!opening_.goes_on() || files_.open(options_.folder, options_.saves, error)) && play_.start(program_, screen_.chip(), error)) {
 #ifdef __APPLE__
+        Home::keep_driver(options_.driver, files_);
         head_start_.end_trial(&play_.graphics());
 #endif
         begun_ = true;

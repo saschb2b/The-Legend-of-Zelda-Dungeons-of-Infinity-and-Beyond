@@ -41,6 +41,7 @@ public:
         double veil = 0;    // and how much of what is behind these it sees no more
         double land = 1;    // the row of the picture where the ground before the castle begins, from 0 to 1
         const Fireworks& fireworks;
+        bool steady;
         double aspect = 1;  // how much wider than high the window is
         std::array<double, 4> name{};  // the middle of our logo in parts of the picture, and half its size
     };

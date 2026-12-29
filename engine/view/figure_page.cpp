@@ -165,6 +165,12 @@ HeroFigure* FigurePage::own_of(const Stand& stand) {
 // would hang over his shadow. What draws him in his place, like his death, has its foot elsewhere.
 constexpr float kFeet = 2, kElsewhere = -1;
 
+HeroFigure::Crown FigurePage::crown(int hero) const {
+    HeroFigure::Crown at = own_[static_cast<size_t>(hero)].crown();
+    if (at.down < 0) at.down -= kFeet * steep_;
+    return at;
+}
+
 float FigurePage::feet_of(const Stand& stand) const {
     return static_cast<float>(stand.spot.foot) - (stand.type->hero ? kFeet : kElsewhere) * steep_;
 }
@@ -259,6 +265,18 @@ void FigurePage::lay(std::vector<Stand>& stands, const TiltedCamera& camera) {
         his.borne = his.count++ == 0 ? extent : together(his.borne, extent);
     }
     for (size_t hero = 0; hero < bearers_.size(); hero++) lay_bearer(static_cast<int>(hero), stands);
+    // A friend's drawing already shows how high she rides or flies. Her own model starts at the floor instead.
+    for (Stand& rider : stands) {
+        if (rider.riding <= 0 || !rider.type->hero) continue;
+        if (rider.figure.own) rider.figure.top -= rider.riding;
+        const auto bearer = std::find_if(stands.begin(), stands.end(), [&](const Stand& one) { return one.type->hero && one.carries == rider.instance; });
+        if (bearer == stands.end() || !bearer->figure.own) continue;
+        constexpr float kHands = 18;  // NovaPartyHands
+        const auto seat = crown(bearer->hero);
+        const float lands = std::clamp((rider.riding - 12) / (kHands - 12), 0.0f, 1.0f);
+        rider.figure.left += seat.across * lands;
+        rider.figure.top += (seat.down + kHands + (rider.figure.own ? kFeet * steep_ : 0)) * lands;
+    }
 }
 
 void FigurePage::lay_bearer(int hero, const std::vector<Stand>& stands) {

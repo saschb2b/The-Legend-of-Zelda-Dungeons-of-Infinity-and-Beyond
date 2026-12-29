@@ -37,7 +37,7 @@ const Colour& light_of_floor(int floor, bool camp) { return kLightOfFloor[camp ?
 
 }  // namespace
 
-Staging::Staging(World& world, const RoomModels& rooms, const Lighting& lighting) : world_(world), rooms_(rooms), behind_(rooms, lighting) {
+Staging::Staging(World& world, const RoomModels& rooms, const Lighting& lighting) : world_(world), rooms_(rooms), lighting_(lighting), behind_(rooms, lighting) {
     static_assert(std::size(kNames) == kActors);
     for (int actor = 0; actor < kActors; actor++) objects_[actor] = find_object(world.game, kNames[actor]);
     for (int kind = 0; kind < kChestKinds; kind++) chests_[kind] = find_sprite(world.game, kChestTable[kind].sprite);

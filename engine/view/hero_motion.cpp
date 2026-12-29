@@ -242,7 +242,8 @@ const HeroBody::Movement* HeroMotion::next_of(const HeroBody& body, const HeroMo
     if (moment.dies) {
         once_ = nullptr;
     } else if (is_other) {
-        const char* const name = kPlans[rests ? last_.act : moment.act].movement;
+        const bool lifted = is_loaded(moment) && last_.act == HeroMoment::kPickUp;  // He sets it down on his hat, and lets go.
+        const char* const name = lifted ? "carry" : kPlans[rests ? last_.act : moment.act].movement;
         once_ = find_for(body, std::string(name) + (rests ? "_after" : "_first"), moment.way);
     } else if (once_ && now_ == once_ && part_ >= 1) {
         once_ = nullptr;
@@ -260,7 +261,11 @@ void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed
     const double gone = std::hypot(moment.x - last_.x, moment.y - last_.y);
     const bool is_new = !has_begun_ || gone > kFar;
     const bool again = plan.runs == Runs::kByPicture && moment.act == last_.act && moment.picture < last_.picture - 1;  // the next blow
-    const double wanted = moment.ahead();
+    double wanted = moment.ahead();
+    // The game has four drawings, even on a diagonal. Let the plait and the lamp show the way she walks with her face under the pot.
+    if (!is_new && moment.act == HeroMoment::kCarrying && moment.turned >= HeroMoment::kAsWay && gone > 0.1) {
+        wanted = std::atan2(moment.x - last_.x, moment.y - last_.y) * (180 / 3.14159265358979);
+    }
     bool changes = false;
 
     if (is_new || next != now_ || again) {
@@ -304,7 +309,8 @@ void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed
     if (is_new) goes_ = used_ = leans_ = swings_ = {};
     else lean((moment.x - last_.x) / std::max(passed, 1), (moment.y - last_.y) / std::max(passed, 1), is_free, std::max(passed, 1));
     breathe(moment, has_begun_ && moment.act != last_.act, std::max(passed, 1));
-    looks_ = is_new ? static_cast<double>(next->looks) : looks_ + std::clamp(static_cast<double>(next->looks) - looks_, -0.12 * passed, 0.12 * passed);
+    const auto comes_to = [&](double& now, float wish) { now = is_new ? static_cast<double>(wish) : now + std::clamp(static_cast<double>(wish) - now, -0.12 * passed, 0.12 * passed); };
+    comes_to(looks_, next->looks), comes_to(holds_, next->holds);
     const double going = next->ahead > 0 ? 1 : 0;
     going_ = is_new ? going : going_ + std::clamp(going - going_, -0.16 * passed, 0.16 * passed);
     wear(body, moment, is_new ? 100 : passed);

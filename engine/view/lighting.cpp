@@ -300,7 +300,7 @@ void Lighting::update_night(int64_t time, int passed) {
     wet_ = rain_ ? 1.0f : 0.0f;
     time_ = static_cast<float>(time % kTimeAround);
     sun_ = kDay;
-    burning_.calm(read_number(world_.scripts.globals().find(flicker_), 1) > 0.5 ? 1 : 0);
+    burning_.calm(!keep_still_ && read_number(world_.scripts.globals().find(flicker_), 1) > 0.5 ? 1 : 0);
     burning_.begin(time_, passed);
     torches_.update(rain_, time_, burning_);
     fireworks_.update({time, since_new_year()}, has_fireworks());

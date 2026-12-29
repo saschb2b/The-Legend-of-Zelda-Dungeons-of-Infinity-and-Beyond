@@ -11,6 +11,7 @@
 #include "system_checks.h"
 #include "view/hero_face.h"
 #include "view/hero_motion.h"
+#include "view/turn.h"
 
 using namespace beyond;
 
@@ -108,9 +109,10 @@ void test_aside(const HeroBody& body) {
 // A blade is smaller while it is put away, and the flame on her wick never keeps its size. Once only the last of them got to the shader, and the blade came out below its sheath.
 void test_sizes(const HeroBody& body) {
     HeroPose pose = body.at_rest();
-    const int blade = body.bone("knife"), flame = body.bone("flame");
-    check(blade >= 0 && flame >= 0, "he has a blade and a flame");
-    if (blade < 0 || flame < 0) return;
+    const int blade = body.bone("knife"), flame = body.bone("flame"), crown = body.bone("crown");
+    check(blade >= 0 && flame >= 0 && crown >= 0, "she has a blade, a flame and a crown");
+    if (blade < 0 || flame < 0 || crown < 0) return;
+    pose.bones[static_cast<size_t>(crown)].size = 1.9f;
     pose.bones[static_cast<size_t>(blade)].size = 0.8f, pose.bones[static_cast<size_t>(flame)].size = 1.3f;
     std::vector<float> turns;
     const HeroBody::Sizes sizes = body.turns(pose, {}, turns);
@@ -118,7 +120,7 @@ void test_sizes(const HeroBody& body) {
         const auto one = std::find_if(sizes.grown.begin(), sizes.grown.end(), [&](const auto& grown) { return grown.bone == bone; });
         return one == sizes.grown.end() ? 0.0f : one->more;
     };
-    check(std::fabs(more(blade) + 0.2f) < 1e-4f && std::fabs(more(flame) - 0.3f) < 1e-4f, "both have the size that they should have at the same time");
+    check(std::fabs(more(blade) + 0.2f) < 1e-4f && std::fabs(more(flame) - 0.3f) < 1e-4f && std::fabs(more(crown) - 0.9f) < 1e-4f, "all three can change size together");
 }
 
 // Small pictures have a skin with a quarter of the corners. It has the same parts in the same places, and only one of the two goes to the graphics chip.
@@ -419,6 +421,79 @@ void test_leaning(const HeroBody& body) {
     check(std::hypot(turn.x, turn.z) < 0.01, "nobody leans in a blow");
 }
 
+// What he lifts he sets down on his hat, with both hands at its rim, wherever the view turns his head. Then he lets go and balances it, his arms out at his sides.
+void test_load(const HeroBody& body) {
+    const int head = body.bone("head"), hat = body.bone("hat");
+    check(hat >= 0 && body.bones[static_cast<size_t>(hat)].parent == head, "the hollow in the crown has its own joint on the head");
+    const int crown = body.bone("crown");
+    check(crown >= 0 && body.bones[static_cast<size_t>(crown)].parent == hat, "the fold opens around the hollow");
+    if (hat < 0 || crown < 0) return;
+    constexpr double kDegree = 3.14159265358979 / 180;
+    const char* const kHands[] = {"hand_l", "hand_r"};
+    const auto vector = [](const Place& place) { return Vector{place.x, place.y, place.z}; };
+    double furthest = 0, moves = 0, highest = -100, inside = 100, least = 100, tilt = 0;
+    Vector level{};
+    for (const char* const name : {"carry_first", "carry", "carry_walk"}) {
+        const HeroBody::Movement* const movement = body.movement(name);
+        check(movement && movement->holds == 1, std::string("his hands go with his hat in ") + name);
+        if (!movement) return;
+        const bool holds = !movement->loops;
+        for (int i = 0; i < 5; i++) {
+            HeroPose pose;
+            body.pose(*movement, static_cast<float>(i) * 0.1f, pose);  // The first half: later he feels with one hand whether it is still there.
+            std::vector<float> before, after;
+            body.bend(pose, before, {});
+            const auto at = [&](const std::vector<float>& rows, int bone) { return vector(moved(rows, static_cast<size_t>(bone), body.bones[static_cast<size_t>(bone)].at)); };
+            // The second row gives the vertical in the hat's own axes. Turning around that line leaves the seat level.
+            const float* const row = &before[12 * static_cast<size_t>(hat) + 4];
+            const Vector up{row[0], row[1], row[2]};
+            if (length(level) == 0) level = up;
+            tilt = std::max(tilt, length(up - level));
+            least = std::min(least, static_cast<double>(pose.bones[static_cast<size_t>(crown)].size));
+            const Vector neck = at(before, head);
+            for (const double aside : {-30.0, 0.0, 30.0}) {
+                for (const double back : {-24.0, 0.0, 18.0}) {
+                    const Turn turn = turned(turn_around({1, 0, 0}, -back * kDegree), turn_around({0, 1, 0}, aside * kDegree));
+                    const HeroBody::View view = body.holding(pose, {head, {static_cast<float>(turn.x), static_cast<float>(turn.y), static_cast<float>(turn.z), static_cast<float>(turn.w)}}, 1);
+                    body.bend(pose, after, view);
+                    for (const char* const side : kHands) {
+                        const Vector hand = at(before, body.bone(side)), now = at(after, body.bone(side));
+                        if (holds) furthest = std::max(furthest, length(now - (neck + turned(hand - neck, turn))));
+                        else moves = std::max(moves, length(now - hand)), highest = std::max(highest, hand.y - neck.y), inside = std::min(inside, std::abs(hand.x));
+                    }
+                }
+            }
+        }
+    }
+    check(tilt < 0.02 && least * 2.0 > 3.6, "the hollow stays level and open around the pot's foot throughout a step");
+    check(furthest < 2, "and stay at its rim when the view turns his head: " + std::to_string(furthest));
+    check(moves < 0.01 && highest < -2 && inside > 4.5, "then his arms are free and out at his sides: " + std::to_string(highest) + " above his chin, " + std::to_string(inside) + " beside him");
+    HeroMotion motion;
+    motion.begin(body);
+    HeroMoment step;
+    step.act = HeroMoment::kCarrying;
+    for (int i = 0; i < 8; i++) {
+        const double heading = i * 45.0;
+        for (int j = 0; j < 20; j++) {
+            step.x += std::sin(heading * kDegree);
+            step.y += std::cos(heading * kDegree);
+            motion.step(body, step, 1);
+        }
+        check(apart(motion.turned(), heading) < 1, "the lamp and plait show which way she walks with the pot");
+    }
+    const auto* const fling = body.movement("throw");
+    if (fling) {
+        const auto width = [&](float t) {
+            HeroPose pose;
+            body.pose(*fling, t, pose);
+            return pose.bones[static_cast<size_t>(crown)].size;
+        };
+        check(width(0) > width(.15f) && width(.15f) > width(.3f) && width(.3f) > width(.5f) && width(.5f) == 1, "the fold closes gradually after release");
+    }
+    const HeroBody::View view = body.holding(body.at_rest(), {head, {}}, 0);
+    check(view[1].bone < 0 && view[2].bone < 0, "and nobody else's arms go with his head");
+}
+
 // Whatever his face can do is in his file, and it neither stands still nor blinks at the wrong time.
 void test_face(const HeroBody& body) {
     using F = HeroFace;
@@ -541,5 +616,6 @@ int main() {
     test_trails(taper);
     test_habits(taper);
     test_leaning(taper);
+    test_load(taper);
     return result();
 }

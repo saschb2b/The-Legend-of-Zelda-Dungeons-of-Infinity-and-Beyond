@@ -128,7 +128,7 @@ void Stairwell::build() {
     mesh_ = graphics_.add_mesh(corners.data(), quads_);
 }
 
-void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time, const TiltedCamera::Sides& more) {
+void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time, bool steady, const TiltedCamera::Sides& more) {
     stair_ = rooms.stair;
     hero_ = place_of(stair_.walked, stair_.side);
     TiltedCamera::Shot shot;
@@ -187,7 +187,7 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
         light.halo = halo;
         return light;
     };
-    const float flicker = 1 + 0.04f * std::sin(beat * 0.13f) + 0.03f * std::sin(beat * 0.31f + 1);
+    const float flicker = steady ? 1 : 1 + 0.04f * std::sin(beat * 0.13f) + 0.03f * std::sin(beat * 0.31f + 1);
     const Colour above = brightest(paler(stair_.above), 1.7f * (1 - 0.5f * next)) * around;
     const Colour below = brightest(paler(stair_.below), 2.0f * (0.45f + 0.45f * next)) * around;
     Place from = on_stair(-7.5f, 84, 108);

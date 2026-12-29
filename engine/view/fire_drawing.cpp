@@ -91,7 +91,7 @@ void FireDrawing::draw_tongues(const Frame& frame, const Shown& shown) {
         one.x = fire.x + static_cast<double>(tongue.across * (fire.shape().half - 2.5f));
         one.y = fire.y + static_cast<double>(tongue.down * (fire.shape().tall - 1.8f));
         one.z = fire.z;
-        one.now = Burning::course(one.kind, one.own, frame.time);
+        if (!frame.lighting.burning().steady()) one.now = Burning::course(one.kind, one.own, frame.time);
         one.tall = 7.5f;
         one.strong = tongue.much * shown.strength;
         one.gone = shown.gone;

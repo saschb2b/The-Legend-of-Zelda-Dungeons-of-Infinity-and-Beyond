@@ -36,6 +36,9 @@ public:
     // Who is drawn in 3D as this one of the players (hero_figure.h)
     HeroFigure& own(int hero) { return own_[static_cast<size_t>(hero)]; }
 
+    // The hollow of his hat in the last picture, from the foot of the drawing.
+    HeroFigure::Crown crown(int hero) const;
+
     // This hero with all that he holds in one picture, or nullptr if he holds nothing. Where both of them shine through something, he must not
     // shine through his sword.
     const Stand* bearer(int hero) const;

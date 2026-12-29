@@ -6,9 +6,11 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <utility>
 
 #include "script/json.h"
 #include "view/read.h"
+#include "view/turn.h"
 
 namespace beyond {
 
@@ -203,6 +205,7 @@ bool HeroBody::read(Bytes file, std::string& error) {
         const Value* const side = read_item(sides, static_cast<int>(i));
         shares[i] = {static_cast<float>(read_number(read_item(side, 0), shares[i].stands)), static_cast<float>(read_number(read_item(side, 1), shares[i].goes))};
     }
+    bows = static_cast<float>(read_number(field(field(&doc, "extras"), "bows"), 0));
     const Value* const meshes = field(&doc, "meshes");
     const auto piece_of = [&](int mesh) { return read_item(field(read_item(meshes, mesh), "primitives"), 0); };
     const Value* const has = field(piece_of(0), "attributes");
@@ -245,6 +248,7 @@ bool HeroBody::read(Bytes file, std::string& error) {
         movement.loops = read_number(field(more, "loop"), 0) > 0.5;
         movement.ahead = static_cast<float>(read_number(field(more, "ahead"), 0));
         movement.looks = static_cast<float>(read_number(field(more, "look"), 1));
+        movement.holds = static_cast<float>(read_number(field(more, "holds"), 0));
         const Value* const faces = field(more, "faces");
         for (int k = 0; k < read_length(faces); k++) {
             const Value* const face = read_item(faces, k);
@@ -336,7 +340,7 @@ void HeroBody::pose(const Movement& movement, float part, HeroPose& to) const {
     }
 }
 
-void HeroBody::bend(const HeroPose& pose, std::vector<float>& rows, const Turned& turned) const {
+void HeroBody::bend(const HeroPose& pose, std::vector<float>& rows, const View& view) const {
     rows.resize(12 * bones.size());
     std::array<float, 12 * kMostBones> in_space;  // the same from 0, 0, 0
     for (size_t i = 0; i < bones.size(); i++) {
@@ -352,7 +356,8 @@ void HeroBody::bend(const HeroPose& pose, std::vector<float>& rows, const Turned
             }
             own[4 * row + 3] = over ? over[4 * row] * bone.at[0] + over[4 * row + 1] * bone.at[1] + over[4 * row + 2] * bone.at[2] + over[4 * row + 3] : bone.at[row];
         }
-        if (static_cast<int>(i) == turned.bone) {
+        for (const Turned& turned : view) {
+            if (static_cast<int>(i) != turned.bone) continue;
             const std::array<float, 9> more = rows_of(turned.turn);
             for (size_t column = 0; column < 3; column++) {
                 const float before[3] = {own[column], own[4 + column], own[8 + column]};
@@ -367,7 +372,34 @@ void HeroBody::bend(const HeroPose& pose, std::vector<float>& rows, const Turned
     }
 }
 
-HeroBody::Sizes HeroBody::turns(const HeroPose& pose, const Turned& more, std::vector<float>& to) const {
+HeroBody::View HeroBody::holding(const HeroPose& pose, const Turned& head, double much) const {
+    View view{head};
+    if (head.bone < 0 || much <= 0) return view;
+    std::vector<float> rows;
+    bend(pose, rows, {});
+    const auto joint = [&](int which) {
+        const float* const row = &rows[12 * static_cast<size_t>(which)];
+        const float* const at = bones[static_cast<size_t>(which)].at;
+        const auto moved = [&](int k) { return static_cast<double>(row[4 * k] * at[0] + row[4 * k + 1] * at[1] + row[4 * k + 2] * at[2] + row[4 * k + 3]); };
+        return Vector{moved(0), moved(1), moved(2)};
+    };
+    const Turn turn{head.turn.x, head.turn.y, head.turn.z, head.turn.w};
+    const Vector neck = joint(head.bone);
+    const std::pair<int, int> arms[] = {{bone("arm_l"), bone("hand_l")}, {bone("arm_r"), bone("hand_r")}};
+    size_t next = 1;
+    for (const auto& [arm, hand] : arms) {
+        if (arm < 0 || hand < 0) continue;
+        // Each arm turns around its shoulder as far as its hand has to go, on the shortest way.
+        const Vector shoulder = joint(arm), before = unit(joint(hand) - shoulder), after = unit(neck + turned(joint(hand) - neck, turn) - shoulder), axis = cross(before, after);
+        // One that he has let go hangs lower than his chin.
+        const double there = std::clamp(joint(hand).y - neck.y - 0.5, 0.0, 1.0);
+        const Turn goes = mix(Turn{}, even({axis.x, axis.y, axis.z, 1 + dot(before, after)}), much * there);
+        view[next++] = {arm, {static_cast<float>(goes.x), static_cast<float>(goes.y), static_cast<float>(goes.z), static_cast<float>(goes.w)}};
+    }
+    return view;
+}
+
+HeroBody::Sizes HeroBody::turns(const HeroPose& pose, const View& view, std::vector<float>& to) const {
     to.resize(8 * bones.size());
     Sizes sizes;
     size_t grown = 0;
@@ -381,7 +413,9 @@ HeroBody::Sizes HeroBody::turns(const HeroPose& pose, const Turned& more, std::v
         const Way from = turned(before, {bone.at[0], bone.at[1], bone.at[2]});
         joint[i] = hangs ? Way{joint[over].x + from.x, joint[over].y + from.y, joint[over].z + from.z} : from;
         Quaternion q = before * bone.turn;
-        if (static_cast<int>(i) == more.bone) q = more.turn * q;
+        for (const Turned& more : view) {
+            if (static_cast<int>(i) == more.bone) q = more.turn * q;
+        }
         // Its opposite is the same turn. What lies between two bones goes the short way round only if both are on the same side.
         if (q.x * before.x + q.y * before.y + q.z * before.z + q.w * before.w < 0) q = {-q.x, -q.y, -q.z, -q.w};
         turn[i] = q;

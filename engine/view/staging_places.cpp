@@ -6,6 +6,7 @@
 
 #include "script/instance.h"
 #include "view/burning.h"
+#include "view/lighting.h"
 #include "view/staging.h"
 #include "view/things.h"
 #include "world/world.h"
@@ -69,7 +70,7 @@ void Staging::rest() {
     if (night <= 0) return;
     // A lamp burns inside, and the cloth lets it through.
     stage_.add(kTentLight, {door.x, door.y - 4, door.z}, 9, 40, kFire * (1.2f * night), 0.10f);
-    Glow lamp{Glow::kSpark, door, 25, 1, kFire * (0.46f * night * Burning::course(Burning::kBehindGlass, 1, time).light)};
+    Glow lamp{Glow::kSpark, door, 25, 1, kFire * (0.46f * night * (lighting_.burning().steady() ? 1 : Burning::course(Burning::kBehindGlass, 1, time).light))};
     lamp.over = 12;
     lamp.on = tent->id;
     stage_.glows.push_back(lamp);

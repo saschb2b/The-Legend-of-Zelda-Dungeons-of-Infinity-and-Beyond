@@ -6,6 +6,7 @@
 
 #include "script/instance.h"
 #include "view/hour_rooms.h"
+#include "view/lighting.h"
 #include "view/staging.h"
 #include "world/world.h"
 
@@ -59,7 +60,7 @@ void Staging::watch_doors() {
         if (drops) break_lock(frame);
         if (behind && way.tells.part > 0) tell_of_next(door, frame, *behind, way.tells.soft());
         if (way.shines.part <= 0 || lights++ >= kMost) continue;
-        const float time = static_cast<float>(time_ % 100000), flicker = door.lit ? 1 + 0.04f * std::sin(time * 0.11f) + 0.03f * std::sin(time * 0.23f + 2) : 1;
+        const float time = static_cast<float>(time_ % 100000), flicker = door.lit && !lighting_.burning().steady() ? 1 + 0.04f * std::sin(time * 0.11f) + 0.03f * std::sin(time * 0.23f + 2) : 1;
         // The day comes in further than a fire. On the rock of a cave it is pale and no brighter than the hero's own lamp, or it would glow like one. At night there is
         // little of it.
         if (is_day) shine_through(door, frame, both((in_house ? kDay * 0.70f : kPale * 0.20f) * way.shines.soft(), daylight_at(hour())), 104);

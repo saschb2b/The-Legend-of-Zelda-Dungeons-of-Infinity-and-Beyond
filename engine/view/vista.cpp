@@ -529,7 +529,7 @@ void Vista::draw_sky(const View& view) {
     graphics_.clear(0xff000000);
     graphics_.set_colour_writes(true, true, true, false);
     graphics_.set_view(0, 0, static_cast<float>(camera.width()), static_cast<float>(camera.height()), {0, 0, size_.width, size_.height});
-    heights_.draw({camera, night_, view.time, view.clouds, view.veil, 1, lighting_.fireworks(), aspect,
+    heights_.draw({camera, night_, view.time, view.clouds, view.veil, 1, lighting_.fireworks(), lighting_.burning().steady(), aspect,
                    {view.name_x, view.name_y, view.name_wide, view.name_high}});
     graphics_.reset_target();
     graphics_.set_settings(before);
@@ -539,7 +539,7 @@ void Vista::draw_sky(const View& view) {
 void Vista::draw_behind() {
     const TiltedCamera& camera = scene_.camera;
     const double aspect = static_cast<double>(window_.width) / std::max(window_.height, 1);
-    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(Valley::first_row(camera), 0.0, 1.0), lighting_.fireworks(), aspect,
+    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(Valley::first_row(camera), 0.0, 1.0), lighting_.fireworks(), lighting_.burning().steady(), aspect,
                    {view_.name_x, view_.name_y, view_.name_wide, view_.name_high}});
 }
 
