@@ -19,7 +19,7 @@ class SystemsTests(unittest.TestCase):
         for files, found in ((['engine/view/room.cpp', 'game/scripts/NovaHUD.gml', 'README.md'], []), (['platforms/browser/page.js'], ['web']),
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
                              (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux']),
-                             (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
+                             (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)
 
