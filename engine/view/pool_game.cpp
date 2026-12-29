@@ -59,7 +59,7 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
                 *const times = pool.find("BallTime");
     const int count = read_length(xs);
     bool has_left = false;  // whether some of his own are still there
-    for (int i = kGold + 1; i < count; i++) has_left = has_left || (read_number(read_item(owners, i), kNobody) == whose && read_number(read_item(are, i), kGone) < kFalls);
+    for (int i = kGold + 1; i < count; i++) has_left = has_left || (read_number(read_item(owners, i), kNobody) == whose && static_cast<int>(read_number(read_item(are, i), kGone)) < static_cast<int>(kFalls));
     for (int i = 0; i < count; i++) {
         Ball& ball = moment.balls.emplace_back();
         const double up = read_number(read_item(ups, i), 0);
@@ -67,7 +67,7 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
         ball.is = up > 100 ? kGone : static_cast<Is>(static_cast<int>(read_number(read_item(are, i), kGone)));
         ball.looks = i <= kGold ? i : looks_of(std::max(owner, 0), is_xmas);
         ball.at = {read_number(read_item(xs, i), 0), read_number(read_item(ys, i), 0), kHalf + up};
-        ball.is_wanted = ball.is == kLies && i > 0 && (has_left ? owner == whose : i == kGold);
+        ball.is_wanted = ball.is == kRests && i > 0 && (has_left ? owner == whose : i == kGold);
         if (ball.is == kOnRail) ball.at.z = kRail - kCloth + kOverWood, ball.size = std::clamp(read_number(read_item(times, i), kRises) / kRises, 0.0, 1.0);
         ball.turn = first_turn(i);
     }
@@ -94,7 +94,7 @@ void PoolGame::roll(const Moment& from, Moment& to) {
         const Ball& old = from.balls[i];
         Ball& ball = to.balls[i];
         const double dx = ball.at.x - old.at.x, dy = ball.at.y - old.at.y, far = std::hypot(dx, dy);
-        const bool rolls = (ball.is == kLies || ball.is == kFalls || ball.is == kCarried) && old.is == ball.is;
+        const bool rolls = (ball.is == kRests || ball.is == kFalls || ball.is == kCarried) && old.is == ball.is;
         if (old.is == kGone || old.looks != ball.looks || ball.is == kOnRail || far > kMost) continue;
         ball.turn = rolls && far > 0 ? turned(old.turn, turn_around({-dy / far, dx / far, 0}, far / kHalf)) : old.turn;
     }
@@ -157,7 +157,7 @@ void PoolGame::look_back(float early) {
 }
 
 PoolGame::Line PoolGame::cue(const Moment& moment) {
-    constexpr double kOver = 1.25, kLeast = 0.06, kMost = 0.5;  // so much higher than the ball's middle is the wood, with half of a cue
+    constexpr double kOver = 1.25, kLeast = 0.06, kMost = 0.13;  // So much higher than the ball's middle is the wood, with half of a cue. Nobody sees that a flat one would touch it
     // How far it is back to the cushion
     const double x = -moment.way_x, y = -moment.way_y;
     const auto until = [](double from, double way, double end) { return way > 0.001 ? (end - from) / way : way < -0.001 ? -from / way : 1000.0; };

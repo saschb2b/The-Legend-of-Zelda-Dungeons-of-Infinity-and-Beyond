@@ -1,6 +1,6 @@
-// Plays pool (NovaPool.gml) as somebody with a good eye does: `auto pool [ROUNDS] [LEAVES]`. He takes a cue at the table before which he stands, looks for the ball that goes into a hole most
+// Plays pool (NovaPool.gml) as somebody with a good eye does: `auto pool [ROUNDS] [LEAVES] [MISSES]`. He takes a cue at the table before which he stands, looks for the ball that goes into a hole most
 // easily, turns the cue with the four ways of the pad and holds the button as long as it needs. After so many rounds, or with that many strokes on the table, he puts his cue away.
-// For the test of the rules and for films.
+// MISSES is a word of 0 and 1, one for each of his strokes: with 1 he is a little beside it. For the test of the rules and for films.
 
 function NovaBot_Pool(bot, task) {
     if (!instance_exists(oNovaPool) || !NovaPool_Plays()) {
@@ -17,6 +17,7 @@ function NovaBot_Pool(bot, task) {
         bot.begun = pool.Rounds;
         bot.round = -1;
         bot.map = undefined;
+        bot.swing = 0;
     }
     if (NovaBot_Number(task, 2, 1000) <= pool.Struck) {
         if (bot.age mod 20 == 0) NovaBot_Press("B");
@@ -39,7 +40,15 @@ function NovaBot_Pool(bot, task) {
         bot.map = undefined;
         return false;
     }
-    if (bot.map == undefined) bot.map = NovaBot_PoolPlan(pool, place);
+    if (bot.map == undefined) {
+        bot.map = NovaBot_PoolPlan(pool, place);
+        bot.swing++;
+        if (array_length(task) > 3 && string_char_at(task[3], bot.swing) == "1") {
+            var x1 = bot.map.x - 0.09 * bot.map.y, y1 = bot.map.y + 0.09 * bot.map.x, size = sqrt(x1 * x1 + y1 * y1);
+            bot.map.x = x1 / size;
+            bot.map.y = y1 / size;
+        }
+    }
     var plan = bot.map, across = pool.AimX * plan.y - pool.AimY * plan.x, along = pool.AimX * plan.x + pool.AimY * plan.y;
     if (plan.holds == 0 && (abs(across) > 0.0012 || along < 0)) {
         // As long as it is far he holds one way, and near it he taps

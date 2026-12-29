@@ -47,7 +47,7 @@ private:
     void add_balls(const PoolGame& pool);
     void add_ball(const PoolGame::Ball& ball, const Vector& at);
     void add_stick(int what, const Vector& from, const Vector& to, double half_from, double half_to, float own_from, float own_to, float there);
-    void add_cue(const PoolGame::Player& player, const PoolGame::Line& line);
+    void add_cue(const PoolGame::Player& player, const PoolGame::Line& line, double first, double last);
     struct Rack {
         Vector middle;
         double wide = 0, there = 0;  // from its middle to its sides

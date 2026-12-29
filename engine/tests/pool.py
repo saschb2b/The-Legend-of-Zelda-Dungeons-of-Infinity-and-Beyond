@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
 
 UP, CONFIRM, OFF = 12, 1, 16
-PUB = ['1 day 5 10', '1 safe', '2 play 0', '60 floor 6', '300 room 19', '304 clear', '306 beside oPoolTable']
+PUB = ['1 day 5 10', '1 safe', '2 play 0', '60 floor 6', '300 room 19', '304 clear', '306 beside oPoolTable', '308 face right']
 FREE = ['get global Paused', 'get oNovaPool State', 'get oLink State']  # a moment before the end
 JOINS = {1: ('--second', 330, '204 88', 'left'), 2: ('--third', 350, '174 114', 'up'), 3: ('--fourth', 370, '188 114', 'up')}
 
@@ -33,6 +33,8 @@ class Case:
         for hero in range(1, self.heroes):
             _, step, place, way = JOINS[hero]
             said += [f'{step + 30} as {hero} place {place}', f'{step + 32} as {hero} face {way}']
+        if self.heroes > 1:
+            said.append(f'420 auto party {self.heroes}')  # so that each of them has a player of his own
         for hero in range(self.heroes):
             said.append(f'{440 + 10 * hero} ' + (f'as {hero} ' if hero else '') + f'auto pool 1 {self.leaves.get(hero, 1000)}')
         said += self.more + [f'{self.steps - 20 + i} {word}' for i, word in enumerate(FREE)]

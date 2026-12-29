@@ -24,7 +24,7 @@ public:
     static constexpr double kCue = 30;                                     // how long one is
 
     // What becomes of a ball, in the scripts' numbers. One that has come out again lies on the wood before whoever has sunk it.
-    enum Is : int { kLies, kDrops, kFalls, kOnRail, kCarried, kHeld, kGone };
+    enum Is : int { kRests, kDrops, kFalls, kOnRail, kCarried, kHeld, kGone };
     struct Ball {
         Is is = kGone;
         int looks = 0;               // 0 is the white one, 1 the golden one, and from 2 on those of the four places

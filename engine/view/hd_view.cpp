@@ -951,6 +951,7 @@ void HdView::focus() {
     }
     double first = 1, last = 0;
     for (const Heroes::Place& hero : heroes_) first = std::min(first, row_of(hero.x, hero.y)), last = std::max(last, row_of(hero.x, hero.y));
+    if (staging_.stage().close.part > 0.3f) first = 0, last = 1;  // What the picture goes to is all of it, and the stage makes the rest soft.
     lens_.focus(first, last, boss, lighting_.between_walls(), jumped_ ? 1 : eased(0.2, passed_));
 }
 

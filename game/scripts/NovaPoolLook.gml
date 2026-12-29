@@ -40,10 +40,12 @@ function NovaPool_Finger() {
     return far > 1 ? [across / far, down / far] : [across, down];
 }
 
-// In the moment of the one whose picture this is. Two at one screen see what whoever has the cue can do
+// In the moment of the one whose picture this is. Two at one screen see what whoever has the cue can do, with the buttons that he has in his hands
 function NovaPool_AddPrompts(prompts) {
     if (!instance_exists(oNovaPool) || !NovaPool_Plays()) return;
     if (NovaHD_On()) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back]);
+    var before = -1;
+    if (NovaParty_IsOn() && beyond_party_only() < 0 && array_length(oNovaPool.Players) > 0) before = beyond_party_turn(oNovaPool.Players[oNovaPool.Turn].Place);
     with (oNovaPool) {
         var has_it = beyond_party_only() < 0 || Players[Turn].Place == beyond_party_now();
         if (State == NovaPoolState.Won) {
@@ -52,6 +54,7 @@ function NovaPool_AddPrompts(prompts) {
         else if (has_it && State == NovaPoolState.Aims) NovaArcade_AddPrompt(prompts, NovaVerb_Confirm, Say("arcade.do.strike"));
         NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
     }
+    if (before >= 0) beyond_party_turn(before);
 }
 
 // ---- The small table, as those see it who only stand in the pub

@@ -52,13 +52,19 @@ void PoolDrawing::begin(const Frame& frame) {
     }
     const Vector lean = SolidThings::leaning(frame.camera);
     // Who waits has his cue beside him. It goes to the ball and back as fast as his hands do.
-    std::vector<PoolGame::Line> lines(now.players.size());
+    // Whoever stands behind the table hides the part of it behind his hands, and whoever stands before it has that at his side.
+    struct Held {
+        PoolGame::Line line;
+        double hands = PoolGame::kCue;  // so far along it they are
+        bool is_behind = false, is_before = false;
+    };
+    std::vector<Held> cues(now.players.size());
     Vector winner = corner;  // where the feet of whoever has won are
     for (size_t i = 0; i < now.players.size(); i++) {
         const PoolGame::Player& player = now.players[i];
         const PoolGame::Line at_ball = PoolGame::cue(now);
         const auto stand = std::find_if(frame.stands.begin(), frame.stands.end(), [&](const Stand& one) { return one.instance == player.hero && one.type->hero; });
-        PoolGame::Line& line = lines[i];
+        PoolGame::Line& line = cues[i].line;
         line = {corner + at_ball.from, corner + at_ball.to};
         if (stand == frame.stands.end()) continue;
         constexpr double kBeside = 7.5, kHigh = 27, kKnocks = 2.6;
@@ -68,9 +74,13 @@ void PoolDrawing::begin(const Frame& frame) {
         if (now.winner == player.hero) winner = {middle, foot.y, foot.z};
         const PoolGame::Line upright{end + lean * kHigh, end};
         line = {upright.from + (line.from - upright.from) * part, upright.to + (line.to - upright.to) * part};
+        constexpr double kSideways = 0.35, kReaches = 3;
+        const Vector way = (line.to - line.from) * (1 / PoolGame::kCue);
+        cues[i].is_behind = way.y < -kSideways, cues[i].is_before = way.y > kSideways;
+        if (cues[i].is_behind || cues[i].is_before) cues[i].hands = std::clamp((stand->spot.y - line.from.y) / way.y - kReaches, 0.0, PoolGame::kCue);
     }
     for (size_t i = 0; i < now.players.size(); i++) {
-        if (now.players[i].aims > 0.5) add_cue(now.players[i], lines[i]);
+        if (now.players[i].aims > 0.5) add_cue(now.players[i], cues[i].line, 0, cues[i].hands);
     }
     if (const int table = pool->table()) {
         end_part(table, kAfter, true);
@@ -79,7 +89,13 @@ void PoolDrawing::begin(const Frame& frame) {
         end_part(table, kAfter, false);
     }
     for (size_t i = 0; i < now.players.size(); i++) {
-        if (now.players[i].aims <= 0.5) add_cue(now.players[i], lines[i]);
+        const Held& one = cues[i];
+        if (now.players[i].aims > 0.5 && one.is_behind) {
+            add_cue(now.players[i], one.line, one.hands, PoolGame::kCue);
+            end_part(now.players[i].hero, kBefore, true);
+        }
+        if (now.players[i].aims <= 0.5) add_cue(now.players[i], one.line, 0, PoolGame::kCue);
+        else if (one.is_before) add_cue(now.players[i], one.line, one.hands, PoolGame::kCue);
         // Whoever has won holds the golden one up.
         for (const PoolGame::Ball& ball : now.balls) {
             if (ball.is == PoolGame::kHeld && now.winner == now.players[i].hero) add_ball(ball, winner + lean * kHeldAt);
@@ -127,7 +143,7 @@ void PoolDrawing::lay_cloth(const PoolGame& pool) {
     }
     // The lamp hangs over the middle, so every shadow lies a little further out than what throws it, and the higher that is the softer and the further.
     for (const PoolGame::Ball& ball : now.balls) {
-        const bool lies = ball.is == PoolGame::kLies || ball.is == PoolGame::kDrops || ball.is == PoolGame::kCarried;
+        const bool lies = ball.is == PoolGame::kRests || ball.is == PoolGame::kDrops || ball.is == PoolGame::kCarried;
         if (!lies || ball.at.z > 12) continue;
         const double part = ball.at.z / (kLamp - ball.at.z), high = std::max(ball.at.z - kHalf, 0.0);
         const Vector at = on_cloth(ball.at.x + (ball.at.x - kWide / 2) * part, ball.at.y + (ball.at.y - kLong / 2) * part);
@@ -197,7 +213,7 @@ void PoolDrawing::lay_wood(const PoolGame& pool) {
 // The strokes of whoever plays alone in chalk, on the side where nothing of his is, and those of his best round in gold: four beside each other, and the fifth one through them, as in the flat
 // view (NovaPool_TallyAt)
 void PoolDrawing::lay_tally(const PoolGame& pool) {
-    constexpr double kRows[] = {2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1}, kTray = 2.75, kNext = 0.60, kLong = 0.85, kWide = 0.19, kOver = 0.03;
+    constexpr double kRows[] = {2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1}, kTray = 2.75, kNext = 0.60, kTall = 0.85, kHalfWide = 0.19, kOver = 0.03;
     constexpr Colour kWhite{0.95f, 0.95f, 1.0f}, kGold{1.0f, 0.70f, 0.16f};
     const PoolGame::Moment& now = pool.moment();
     if (now.players.size() != 1) return;
@@ -207,9 +223,9 @@ void PoolDrawing::lay_tally(const PoolGame& pool) {
         for (int i = 0; i < all; i++) {
             const int row = i / 5 + (is_gold && place < 2 ? 4 : 0), column = i % 5;
             const double x = middle + (column - 1.5) * kNext, y = kRows[row], leans = 0.06 * (i * 7 % 3 - 1);
-            const Vector from = column < 4 ? Vector{x - leans, y - kLong, kWood + kOver} : Vector{middle - 1.2, y + 0.4, kWood + kOver};
-            const Vector to = column < 4 ? Vector{x + leans, y + kLong, kWood + kOver} : Vector{middle + 1.15, y - 0.35, kWood + kOver};
-            lay_along(PoolPart::kChalk, pool.corner() + from, pool.corner() + from + (to - from) * std::min(all - i, 1.0), kWide, kWide, is_gold ? kGold : kWhite, 1, 0, 0);
+            const Vector from = column < 4 ? Vector{x - leans, y - kTall, kWood + kOver} : Vector{middle - 1.2, y + 0.4, kWood + kOver};
+            const Vector to = column < 4 ? Vector{x + leans, y + kTall, kWood + kOver} : Vector{middle + 1.15, y - 0.35, kWood + kOver};
+            lay_along(PoolPart::kChalk, pool.corner() + from, pool.corner() + from + (to - from) * std::min(all - i, 1.0), kHalfWide, kHalfWide, is_gold ? kGold : kWhite, 1, 0, 0);
         }
     }
 }
@@ -244,10 +260,15 @@ void PoolDrawing::add_stick(int what, const Vector& from, const Vector& to, doub
     corners_.push_back(corner_of(from - side * (half_from + edge), paint, what, 3, own_from));
 }
 
-void PoolDrawing::add_cue(const PoolGame::Player& player, const PoolGame::Line& line) {
-    constexpr double kMore = 0.4, kThin = 0.33, kThick = 0.66;  // a little beyond both ends, and half of it (kPoolRoundFragment)
+// From so far along it to there. Its own ends are a little further out, so that they have no steps.
+void PoolDrawing::add_cue(const PoolGame::Player& player, const PoolGame::Line& line, double first, double last) {
+    constexpr double kMore = 0.4, kThin = 0.33, kThicker = 0.33;  // half of it at its tip, and so much more at its end (kPoolRoundFragment)
+    if (last <= first) return;
     const Vector way = (line.to - line.from) * (1 / PoolGame::kCue);
-    add_stick(PoolPart::kCueStick + player.looks - 2, line.from - way * kMore, line.to + way * kMore, kThin, kThick, static_cast<float>(-kMore), static_cast<float>(PoolGame::kCue + kMore), 1);
+    if (first <= 0) first = -kMore;
+    if (last >= PoolGame::kCue) last = PoolGame::kCue + kMore;
+    const auto half = [](double at) { return kThin + kThicker * at / PoolGame::kCue; };
+    add_stick(PoolPart::kCueStick + player.looks - 2, line.from + way * first, line.from + way * last, half(first), half(last), static_cast<float>(first), static_cast<float>(last), 1);
 }
 
 // Of dark wood, around the balls. It comes down over them, and goes up again when all are there.
