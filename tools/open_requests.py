@@ -47,7 +47,9 @@ def judged(request, files):
     said = [word for word, there in (('red: ' + ', '.join(red), red), ('meets main in ' + ', '.join(files), files),
                                      ('finished and not armed', not draft and not armed),
                                      (f'its full checks never ran: gh pr update-branch {request["number"]}', not draft and not runs and not red and GATE not in checks)) if there]
-    return not said, said or [('is worked on' if draft else 'merges by itself') + (', checks run' if runs and not draft else '')]
+    if said:
+        return False, [*said, 'checks run'] if runs else said
+    return True, [('is worked on' if draft else 'merges by itself') + (', checks run' if runs else '')]
 
 
 def gone_in(since):
