@@ -1,1 +1,0 @@
-- **The rows in Options have more room.** Accents and letters stay clear of the row above. The pause menu says how to play together, and names and buttons have more room on the hero screen and map.

@@ -1,1 +1,0 @@
-- **The merchant and the goods stay in view.** In a dungeon shop, names and prices move aside when you stand below the goods.
