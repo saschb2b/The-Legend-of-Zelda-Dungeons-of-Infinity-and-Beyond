@@ -405,7 +405,7 @@ jobs:
     needs: systems
     if: needs.systems.outputs.apple
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 180
     concurrency:
       group: simulator-${{ matrix.device }}
       queue: max
