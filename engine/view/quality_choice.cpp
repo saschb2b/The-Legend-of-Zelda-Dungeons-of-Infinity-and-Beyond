@@ -205,6 +205,12 @@ double QualityChoice::guess(double seconds, Quality quality, int scale, Quality 
     return seconds * kCosts[static_cast<int>(other)] / kCosts[static_cast<int>(quality)] * work_of(other_scale) / work_of(scale);
 }
 
+int QualityChoice::pictures(int most) const {
+    // Fewer pixels than were measured are no hope: the processor has as much to do for each of them as for a large one
+    const double each = takes(Quality::kSmallest, std::min(drawn_, 2));
+    return each * most > kThirty ? static_cast<int>(kThirty / each) : most;
+}
+
 // The best one that there is time for, if a picture took that long.
 int QualityChoice::find_quality(double seconds, bool in_time, bool may_rise) const {
     if (own_) return own_ - 1;

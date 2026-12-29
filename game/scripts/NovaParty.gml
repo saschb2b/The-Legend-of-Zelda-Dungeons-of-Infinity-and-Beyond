@@ -24,7 +24,7 @@
 //
 // goes through all who are there. Alone nothing of this happens.
 
-#macro NovaPartyMost 4       // places. How many of them are open says beyond_party_most
+#macro NovaPartyMost 4       // places. How many of them are open says beyond_party_most, and how many of those on this screen beyond_party_fits
 #macro NovaPartyPatience 240 // steps that somebody who has pressed a button waits for a moment in which he can come in
 #macro NovaPartySteps 20     // a third of a second: so long he steps out of his friend, and the pictures open and close
 #macro NovaPartyBeside 18    // pixels to where he stands then
@@ -117,7 +117,7 @@ function NovaParty_Step() {
         NovaParty_Come(-1);
         return;
     }
-    if (beyond_party_size() < beyond_party_most() || NovaPartyPads_FindEmpty() >= 0) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game));
+    if (beyond_party_size() < NovaParty_Places() || NovaPartyPads_FindEmpty() >= 0) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game));
     else {
         party.wish = -1;
         if (beyond_party_knocks()) party.knocked = current_time; // one more than there are places for (NovaPartySight_DrawFull)
@@ -278,6 +278,9 @@ function NovaParty_WayOut(hero) {
     }
     return taken;
 }
+
+// So many can play here. A device that is too slow for three or four pictures at once in HD-2D has fewer places. Over the internet each of them has a screen of his own
+function NovaParty_Places() { return beyond_party_apart() ? beyond_party_most() : beyond_party_fits(); }
 
 // Somebody steps out of the hero of this moment and plays with the controller in this slot. -1: nobody plays him yet, or the computer does. Whoever was there when the
 // adventure was saved comes first, to his old place. Gives his place, or -1 if it can't be now

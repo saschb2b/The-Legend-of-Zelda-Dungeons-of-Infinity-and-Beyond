@@ -704,6 +704,13 @@ function NovaPartySight_Over() {
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
 }
 
+// Why there is none. If only this device is too slow for one more the flat view has a place for him
+function NovaPartySight_Full() {
+    var places = NovaParty_Places();
+    if (places < beyond_party_most()) return Say("play.alert.places_here", {number: places});
+    return places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places});
+}
+
 // Whoever presses a button and finds no place reads why. Below in the middle of the one picture, and of several on the line between them, where no other word stands
 function NovaPartySight_DrawFull() {
     var age = (current_time - global.NovaParty.knocked) / NovaPartyKnock, shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4);
@@ -718,7 +725,7 @@ function NovaPartySight_DrawFull() {
         y = middle[1];
     }
     NovaUI_BeginWorld(0, 0, scale);
-    var places = beyond_party_most(), words = places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places}), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
+    var words = NovaPartySight_Full(), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
     NovaUI_Breath(x / scale - wide / 2, y / scale, wide, letters, shown);
     NovaUI_Text(x / scale, y / scale - 7.5 * letters, words, letters, NovaCream, 0.5, shown);
     NovaUI_End();
