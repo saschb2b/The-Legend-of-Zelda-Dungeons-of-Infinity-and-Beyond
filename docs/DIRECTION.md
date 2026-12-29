@@ -161,7 +161,7 @@ Wood that has been cut stays wood: a stake and a root on a wall keep their bark,
 
 *Wind* is what sells a tree. It leans away from the wind and comes back, first quickly, then slowly with one or two small swings. Trunk and roots stand still, and the higher something is the further it goes. Every bough answers a little later than the one before. Leaves flutter while the gust passes and rest in a lull. Bushes only shiver. Lengths stay: what bends does not stretch.
 
-The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it.
+The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it. Where a tree stops Link, he can see what stands in his way. Behind the oldest tree a great broken bough lies across the grass.
 
 **Loved.** Grass that gives way when the hero walks through it and gets up again slowly.
 
