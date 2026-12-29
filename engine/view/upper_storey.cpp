@@ -102,7 +102,7 @@ std::vector<double> StoreySite::draw_lots(const Run& run, const std::vector<doub
 }
 
 // In every column the first row on which somebody can stand has the wall behind it. Behind a pier that juts into the room the wall goes on, because one sees more of it
-// past the end of what rises on that. A side has it beyond the row that reaches out furthest so far: a wall further in would hide what lies behind that in the picture.
+// past the end of what rises on that. At each side only the outermost edge rises, except where a pier separates two recesses in the north.
 namespace {
 
 // One that begins further south stands before the others, at a side as well. In a corner that in the north comes first.
@@ -157,7 +157,17 @@ std::vector<Run> find_upper_runs(const Walls& walls) {
     std::vector<Run> runs;
     for (const Stretch& stretch : stretches) {
         const Run run{WallFrame::kNorth, y_of(stretch.row) - back, x_of(stretch.from) - stretch.begins * aside, x_of(stretch.to) + stretch.ends * aside, stretch.begins, stretch.ends};
-        if (run.to - run.from > UpperStorey::kNarrowest) runs.push_back(run);
+        if (run.to - run.from <= UpperStorey::kNarrowest) continue;
+        runs.push_back(run);
+        // Where the floor goes on behind this corner on both sides, the outer edge of the room below misses the side of the pier.
+        if (stretch.begins < 0) {
+            const int row = first_of(stretch.from - 1);
+            if (width - edges.east[static_cast<size_t>(row)] > stretch.from) runs.push_back({WallFrame::kEast, run.from, y_of(row) - back, run.at, 1, -1, true});
+        }
+        if (stretch.ends < 0) {
+            const int row = first_of(stretch.to);
+            if (edges.west[static_cast<size_t>(row)] < stretch.to) runs.push_back({WallFrame::kWest, run.to, y_of(row) - back, run.at, 1, -1, true});
+        }
     }
     for (const bool east : {false, true}) {
         int now = kNone;
@@ -330,19 +340,22 @@ void put_aside_seam(const Walls& walls, std::vector<Corner>& corners, size_t fro
 
 // To the nearest of all runs, as far as it matters: a face stands on the line of its own one, or a little before or behind that. Ledges go on around a corner that stands out,
 // but never further past the end of their own wall than they stand out before it. So the way past an end counts more.
-size_t run_near(const std::vector<Run>& runs, double x, double y) {
+size_t run_near(const std::vector<Run>& runs, double x, double y, double half = 0) {
     constexpr double kPast = 2;
     const auto way_to = [&](const Run& run) {
         const bool across = run.is_across();
         const double along = across ? x : y;
-        return std::fabs((across ? y : x) - run.at) + kPast * std::max({run.from - along, along - run.to, 0.0});
+        // A ledge across the back of a recess can have its middle right on the side of a pier. Measure to its far edge there, or it vanishes with that side.
+        const double away = std::fabs((across ? y : x) - run.at) + (!across && run.between ? half : 0);
+        return away + kPast * std::max({run.from - along, along - run.to, 0.0});
     };
     return static_cast<size_t>(std::min_element(runs.begin(), runs.end(), [&](const Run& a, const Run& b) { return way_to(a) < way_to(b); }) - runs.begin());
 }
 size_t run_of(const std::vector<Run>& runs, const Corner* around) {
     double x = 0, y = 0;
     for (int i = 0; i < 4; i++) x += static_cast<double>(around[i].x) / 4, y += static_cast<double>(around[i].y) / 4;
-    return run_near(runs, x, y);
+    const auto [west, east] = std::minmax({around[0].x, around[1].x, around[2].x, around[3].x});
+    return run_near(runs, x, y, (east - west) / 2);
 }
 
 // Whether a face is nothing but soft light that lies on another one (Modeller::gleam)
