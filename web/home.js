@@ -1,9 +1,9 @@
 'use strict';
 
 const $ = (selector, from = document) => from.querySelector(selector);
+const assets = new URL('.', document.currentScript.src);
+const asset = path => new URL(path, assets).href;
 const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
-// Films only move for visitors who want movement and have the data for it. The pictures below them say the same.
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
 
 // Calls back whenever the element comes into view or leaves it, and at the parts of it that are asked for.
 function watch(element, change, margin = '0px', parts = 0) {
@@ -20,15 +20,15 @@ watch($('.name'), (seen, {boundingClientRect: name, rootBounds: free}) => docume
 watch($('.name .actions'), seen => document.documentElement.classList.toggle('past', !seen), '-60px 0px 0px');
 
 // The film of the header has four scenes, and each button knows how many seconds its own one takes. It fades into the next one in the last 0.4 of them.
+$('.film').append(intro);
 if (!calm) {
-  const film = $('.film'), video = $('video', film), panel = $('.scenes');
+  const film = $('.film'), video = intro, panel = $('.scenes');
   const scenes = $$('button:not(.pause)', panel), pause = $('.pause', panel);
   const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((time, button) => time + Number(button.value), 0));
-  const upright = matchMedia('(max-aspect-ratio: 1/1)');
   let seen = false, stopped = false;
-  const load = () => {
+  upright.onchange = () => {
     film.classList.remove('on');
-    video.src = upright.matches ? 'media/header-tall.mp4' : 'media/header.mp4';
+    video.src = headerFilm();
     if (seen && !stopped) play(video);
   };
   const show = () => {
@@ -47,18 +47,36 @@ if (!calm) {
   pause.onclick = () => {
     stopped = !video.paused;
     pause.classList.toggle('off', stopped);
-    pause.setAttribute('aria-label', stopped ? 'Play the film' : 'Pause the film');
+    pause.setAttribute('aria-label', stopped ? words.play : words.pause);
     if (stopped) video.pause(); else play(video);
   };
-  upright.onchange = load;
   watch(film, value => {
     seen = value;
     if (stopped) return;
     if (seen) play(video); else video.pause();
   });
   panel.hidden = false;
-  load();
 }
+
+const words = JSON.parse($('#words').textContent);
+const languages = $('.languages');
+document.addEventListener('keydown', event => {
+  if (languages.open && event.key === 'Escape') {
+    languages.open = false;
+    $('summary', languages).focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!languages.contains(event.target)) languages.open = false;
+  const link = event.target.closest('a[hreflang]');
+  if (!link) return;
+  try {
+    localStorage.setItem('beyond.pageLanguage', link.hreflang);
+  } catch {
+    // Even when the browser refuses storage, the visitor can still ask for English.
+    if (link.hreflang === 'en') link.search = '?english';
+  }
+});
 
 // Two views of the same steps. One film holds both: HD-2D on its left, the flat picture on its right, with twice its pixels.
 {
@@ -101,10 +119,10 @@ if (!calm) {
   const load = () => {
     box.classList.remove('on');
     canvas.hidden = true;
-    $('.deep', box).src = `media/${scene}-deep.webp`;
-    $('.flat', box).src = `media/${scene}-flat.png`;
+    $('.deep', box).src = asset(`media/${scene}-deep.webp`);
+    $('.flat', box).src = asset(`media/${scene}-flat.png`);
     if (calm) return;
-    video.src = `media/both-${scene}.mp4`;
+    video.src = asset(`media/both-${scene}.mp4`);
     if (seen) play(video);
   };
   choices.forEach(button => button.onclick = () => {
@@ -115,13 +133,13 @@ if (!calm) {
   if (!calm) watch(box, value => {
     seen = value;
     if (!seen) return video.pause();
-    if (!video.src) video.src = `media/both-${scene}.mp4`;
+    if (!video.src) video.src = asset(`media/both-${scene}.mp4`);
     play(video);
   }, '120px 0px');
 }
 
 // The pictures below the header wait for world.js, which says when each of them is loaded. If it does not come, they are simply there.
-$('script[src^="world.js"]').addEventListener('error', () => $$('.mosaic a').forEach(link => link.classList.add('near')));
+$('script[src$="world.js"]').addEventListener('error', () => $$('.mosaic a').forEach(link => link.classList.add('near')));
 
 // The close-ups that move
 if (!calm) for (const video of $$('.board video')) {
@@ -151,24 +169,23 @@ function detectPlatform() {
 const repo = 'saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond';
 const get = $('#get'), guide = $('#guide'), also = $('#also');
 const own = name => 'Dungeons-of-Infinity-and-Beyond-' + name;
-const source = encodeURIComponent(new URL('./altstore.json', $('link[rel=canonical]').href));  // what both stores read, from where it is online
+const source = encodeURIComponent(new URL('./altstore.json', $('link[hreflang=x-default]').href));  // what both stores read, from where it is online
 const systems = {
   portmaster: {title: $('#package').textContent, details: $('#details').textContent, file: own('PortMaster.zip'), label: get.textContent, how: 'handhelds'},
-  android: {title: 'Android', details: 'Open the file on your phone and allow your browser or file manager to install it. The game can be held upright or across.',
-    file: own('Android.apk'), label: 'Download for Android', how: 'android'},
-  windows: {title: 'Windows', details: 'Open the file. It installs the game for you alone, asks nothing and starts it. Windows does not know it yet: choose “More info”, then “Run anyway”.',
-    file: own('Windows-Setup.exe'), label: 'Download for Windows', how: 'windows'},
-  macos: {title: 'macOS', details: 'Open the file, drag the game onto Applications and open it there. Press “Done”, then choose “Open Anyway” in System Settings, Privacy & Security. Your Mac asks for that only once.',
-    file: own('macOS.dmg'), label: 'Download for macOS', how: 'macos'},
-  linux: {title: 'Linux', details: 'The file is the whole game. Allow it in its properties to run as a program, then open it. Nothing has to be installed.',
-    file: own('Linux.AppImage'), label: 'Download for Linux', how: 'linux-and-steam-deck'},
-  deck: {title: 'Steam Deck', details: 'In Desktop Mode, allow the file in its properties to run as a program and add it to Steam as a non-Steam game. Then it is there in Gaming Mode, too.',
-    file: own('Linux.AppImage'), label: 'Download for Steam Deck', how: 'linux-and-steam-deck'},
-  ios: {title: 'iPhone and iPad', details: 'SideStore or AltStore Classic installs the game as an app and brings each new version. You set one of them up once, with a computer.' +
-      (detectPlatform() === 'ios' ? '' : ' Then open this page on your iPhone or iPad.'),
-    page: `sidestore://source?url=${source}`, label: 'Add to SideStore', others: {'AltStore Classic': `altstore://source?url=${source}`, 'play in Safari': 'play/'}, how: 'iphone-and-ipad'},
-  switch: {title: 'Nintendo Switch', details: 'For a console that opens homebrew. Copy the file into the folder switch of your SD card and open it from the Homebrew Menu. So far it has only been tried in an emulator.',
-    file: own('Switch.nro'), label: 'Download for Switch', how: 'nintendo-switch'},
+  android: {details: words.android_details,
+    file: own('Android.apk'), label: words.android_label, how: 'android'},
+  windows: {details: words.windows_details,
+    file: own('Windows-Setup.exe'), label: words.windows_label, how: 'windows'},
+  macos: {details: words.macos_details,
+    file: own('macOS.dmg'), label: words.macos_label, how: 'macos'},
+  linux: {details: words.linux_details,
+    file: own('Linux.AppImage'), label: words.linux_label, how: 'linux-and-steam-deck'},
+  deck: {details: words.deck_details,
+    file: own('Linux.AppImage'), label: words.deck_label, how: 'linux-and-steam-deck'},
+  ios: {details: words.ios_details,
+    page: `sidestore://source?url=${source}`, label: words.ios_label, others: {[words.altstore]: `altstore://source?url=${source}`, [words.safari]: asset('play/')}, how: 'iphone-and-ipad'},
+  switch: {details: words.switch_details,
+    file: own('Switch.nro'), label: words.switch_label, how: 'nintendo-switch'},
 };
 // The version of this page, until GitHub says which one is the newest that has the file
 const named = $('script[data-version]').dataset.version;
@@ -176,8 +193,9 @@ const newest = {};
 const address = file => newest[file] || `https://github.com/${repo}/releases/download/v${named}/${file}`;
 const pickers = $$('[name=platform]');
 function choose() {
-  const {title, details, file, page, label, others, how} = systems[pickers.find(picker => picker.checked).value];
-  $('#package').textContent = title;
+  const selected = pickers.find(picker => picker.checked);
+  const {title, details, file, page, label, others, how} = systems[selected.value];
+  $('#package').textContent = title || selected.parentElement.textContent;
   $('#details').textContent = details;
   get.hidden = !file && !page;
   get.textContent = label || '';
@@ -185,7 +203,11 @@ function choose() {
   guide.hidden = get.hidden;
   guide.href = `https://github.com/${repo}/blob/main/docs/PLATFORMS.md#${how}`;
   also.hidden = !others;
-  also.replaceChildren(...Object.entries(others || {}).flatMap(([text, href], at) => [at ? ', or ' : 'Also: ', Object.assign(document.createElement('a'), {textContent: text, href})]));
+  if (others) {
+    const stop = document.documentElement.matches(':lang(ja), :lang(zh)') ? '。' : '.';
+    const links = Object.entries(others).flatMap(([text, href], at) => [at ? words.or : words.also, Object.assign(document.createElement('a'), {textContent: text, href})]);
+    also.replaceChildren(...links, stop, detectPlatform() === 'ios' ? '' : words.ios_open);
+  }
 }
 pickers.find(picker => picker.value === detectPlatform()).checked = true;
 pickers.forEach(picker => picker.onchange = choose);

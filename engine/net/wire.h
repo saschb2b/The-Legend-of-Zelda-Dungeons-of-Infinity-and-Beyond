@@ -7,7 +7,7 @@
 
 namespace beyond {
 
-inline constexpr int kWireVersion = 2;
+inline constexpr int kWireVersion = 3;
 inline constexpr std::uint8_t kPackedState = 1;  // first byte of packets to send reliably where possible
 
 struct Wire {
