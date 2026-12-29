@@ -4,7 +4,7 @@ The same four pictures work at home and over the internet. The browser only offe
 
 ## At home
 
-Guests send a short UDP knock to port 43877, on this computer and by broadcast. A knock includes the four numbers, a number for this visit and the player's chosen name. Other devices on the network can see it. Use a network you trust. Only the matching host answers. The host still has to accept a guest before the game sends any part of the adventure.
+Guests send a short UDP knock to port 43877, on this computer and by broadcast. They ask again for the local networks every two seconds and try each network’s broadcast address. Windows chooses a temporary port for each guest. A knock includes the four numbers, a number for this visit and the player's chosen name. Other devices on the network can see it. Use a network you trust. Only the matching host answers. The host still has to accept a guest before the game sends any part of the adventure.
 
 On iPhone and iPad the system publishes a Bonjour service called `_beyond._udp` with a fresh name. The phones also look for hosts through Bonjour. Other systems ask for the service on multicast DNS port 5353 from their own socket. They use only the address of the device that answered. A host tells a waiting phone where to knock on port 43878. On Android the multicast lock lasts until a host answers or the invitation closes.
 
@@ -12,9 +12,9 @@ Choose **Together > Invite a friend** on the host. On the other devices choose *
 
 If no knock arrives, check that the host allows the game to receive UDP on port 43877 on the home network. A guest network or a router with client isolation can keep neighbours apart. Use the main network where the devices can talk. Where both computers have internet play, they can also use **Over the internet too**. Discovery stays within the local network and needs no port forwarding.
 
-## Over the internet
+Before a knock reaches the host’s screen, both games compare the wire version and a sum of the scripts and their generated tables. A different sum gives the same page as a different version. The numbers in a packed adventure only make sense with those tables. Each package build prints this sum. The release checks all of them before signing the Android app.
 
-Before a guest can knock, both games compare the wire version and a sum of the scripts and their generated tables. A different sum gives the same page as a different version. The numbers in a packed adventure only make sense with those tables. Each package build prints this sum. The release checks all of them before signing the Android app.
+## Over the internet
 
 Where Epic is available, a guest looks at home for a second first. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
 

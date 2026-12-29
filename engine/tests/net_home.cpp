@@ -11,13 +11,15 @@ using State = Meeting::State;
 
 void interfaces() {
     home::Broadcasts list;
+    // Windows can put a VPN before Wi-Fi. Both should hear the knock.
+    list.add(0x1a010203, 0xff000000, true, true);
     list.add(0xc0a80207, 0xffffff00, true, true);
     list.add(0xc0a80208, 0xffffff00, true, true);
     list.add(0x0a030405, 0xfffffe00, true, true);
     list.add(0x0a040001, 0xffffffff, true, true);
     list.add(0x0a050001, 0xffffff00, false, true);
     list.add(0x0a060001, 0xffffff00, true, false);
-    check(list.addresses == std::vector<uint32_t>{0xc0a802ff, 0x0a0305ff}, "one call on each network with broadcast");
+    check(list.addresses == std::vector<uint32_t>{0x1affffff, 0xc0a802ff, 0x0a0305ff}, "one call on each network with broadcast");
 }
 
 void service() {
