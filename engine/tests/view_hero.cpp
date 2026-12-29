@@ -420,38 +420,41 @@ void test_leaning(const HeroBody& body) {
     check(std::hypot(turn.x, turn.z) < 0.01, "nobody leans in a blow");
 }
 
-// What he carries stands on his hat, and he holds that by its rim: at both sides, where no arm hides his face, and wherever the view turns his head.
+// What he lifts he sets down on his hat, with both hands at its rim, wherever the view turns his head. Then he lets go and balances it, his arms out at his sides.
 void test_load(const HeroBody& body) {
     const int head = body.bone("head");
     constexpr double kDegree = 3.14159265358979 / 180;
-    for (const char* const name : {"carry", "carry_walk"}) {
+    const char* const kHands[] = {"hand_l", "hand_r"};
+    const auto vector = [](const Place& place) { return Vector{place.x, place.y, place.z}; };
+    double furthest = 0, moves = 0, highest = -100, inside = 100;
+    for (const char* const name : {"carry_first", "carry", "carry_walk"}) {
         const HeroBody::Movement* const movement = body.movement(name);
-        check(movement && movement->holds == 1, std::string("his hands are at his hat in ") + name);
-        if (!movement) continue;
-        double furthest = 0, ahead = -100, inside = 100;
-        for (int i = 0; i < 8; i++) {
+        check(movement && movement->holds == 1, std::string("his hands go with his hat in ") + name);
+        if (!movement) return;
+        const bool holds = !movement->loops;
+        for (int i = 0; i < 5; i++) {
             HeroPose pose;
-            body.pose(*movement, static_cast<float>(i) / 8, pose);
+            body.pose(*movement, static_cast<float>(i) * 0.1f, pose);  // The first half: later he feels with one hand whether it is still there.
             std::vector<float> before, after;
             body.bend(pose, before, {});
-            const auto at = [&](const std::vector<float>& rows, int bone) { return moved(rows, static_cast<size_t>(bone), body.bones[static_cast<size_t>(bone)].at); };
+            const auto at = [&](const std::vector<float>& rows, int bone) { return vector(moved(rows, static_cast<size_t>(bone), body.bones[static_cast<size_t>(bone)].at)); };
+            const Vector neck = at(before, head);
             for (const double aside : {-30.0, 0.0, 30.0}) {
                 for (const double back : {-24.0, 0.0, 18.0}) {
                     const Turn turn = turned(turn_around({1, 0, 0}, -back * kDegree), turn_around({0, 1, 0}, aside * kDegree));
                     const HeroBody::View view = body.holding(pose, {head, {static_cast<float>(turn.x), static_cast<float>(turn.y), static_cast<float>(turn.z), static_cast<float>(turn.w)}}, 1);
                     body.bend(pose, after, view);
-                    for (const char* const side : {"hand_l", "hand_r"}) {
-                        const auto hand = at(before, body.bone(side)), neck = at(before, head), now = at(after, body.bone(side));
-                        const Vector wish = Vector{neck.x, neck.y, neck.z} + turned(Vector{hand.x - neck.x, hand.y - neck.y, hand.z - neck.z}, turn);
-                        furthest = std::max(furthest, length(Vector{now.x, now.y, now.z} - wish));
-                        ahead = std::max<double>(ahead, hand.z - neck.z), inside = std::min<double>(inside, std::abs(hand.x - neck.x));
+                    for (const char* const side : kHands) {
+                        const Vector hand = at(before, body.bone(side)), now = at(after, body.bone(side));
+                        if (holds) furthest = std::max(furthest, length(now - (neck + turned(hand - neck, turn))));
+                        else moves = std::max(moves, length(now - hand)), highest = std::max(highest, hand.y - neck.y), inside = std::min(inside, std::abs(hand.x));
                     }
                 }
             }
         }
-        check(furthest < 2, std::string("and stay there when the view turns his head, in ") + name + ": " + std::to_string(furthest));
-        check(ahead < 1 && inside > 5, std::string("at its sides, in ") + name + ": " + std::to_string(ahead) + " ahead of his neck, " + std::to_string(inside) + " beside it");
     }
+    check(furthest < 2, "and stay at its rim when the view turns his head: " + std::to_string(furthest));
+    check(moves < 0.01 && highest < -2 && inside > 4.5, "then his arms are free and out at his sides: " + std::to_string(highest) + " above his chin, " + std::to_string(inside) + " beside him");
     const HeroBody::View view = body.holding(body.at_rest(), {head, {}}, 0);
     check(view[1].bone < 0 && view[2].bone < 0, "and nobody else's arms go with his head");
 }

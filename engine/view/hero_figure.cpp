@@ -190,18 +190,19 @@ void HeroFigure::step(const HeroMoment& moment, int passed) {
     read_colours("models/heroes/" + name_);
 }
 
-// From above a hat hides the face below it. So he lifts his to who plays, and turns it halfway there when he walks to the side. The lower the eye is, the
-// less. And from behind a hat that leaves the face free would stand before his shoulders like a plate, so there he bows his head. `around`: where the eye is, from ahead of him.
-// What he feels turns it, too.
+// From above a hat hides the face below it. So he lifts his to who plays, so far that its brim stands around his face like a frame. A little less, and one would look along the brim: it was a
+// stick through his head. To the side he lifts it less and turns it a part of the way. The lower the eye is, the less of all that. From behind a hat that leaves the face free would stand before
+// his shoulders like a plate, so there he bows his head. `around`: where the eye is, from ahead of him. What he feels turns it, too.
 HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, const Vector& right) {
-    constexpr double kPi = 3.14159265358979, kLifts = 0.32, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
+    constexpr double kPi = 3.14159265358979, kLifts = 0.58, kAside = 0.2, kLoad = 0.45, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
     const double steep = std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
     around = std::remainder(around, 2 * kPi);
     const HeroBody::Share& side = body_.shares[around < 0 ? 0 : 1];
     const double share = side.stands + (side.goes - side.stands) * motion_.going();
     const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * share * steep / 2, around);
     const double away = std::min(std::cos(around), 0.0), bows = static_cast<double>(body_.bows) * kPi / 180 * std::clamp((camera.cosine() - kLevel) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
-    const double lift = (kLifts * (away < 0 ? std::abs(std::sin(around)) : 1) * steep + bows * away * away) / 2;
+    const double beside = std::abs(std::sin(around)), lifts = kLifts * (1 - kAside * beside) * (1 - kLoad * motion_.holds());  // What stands on his hat must not slide off.
+    const double lift = (lifts * (away < 0 ? beside : 1) * steep + bows * away * away) / 2;
     const auto part = [](double number) { return static_cast<float>(number); };
     aside_ = -half * 360 / kPi;
     const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * kPi / 360;

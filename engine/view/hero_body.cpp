@@ -391,7 +391,9 @@ HeroBody::View HeroBody::holding(const HeroPose& pose, const Turned& head, doubl
         if (arm < 0 || hand < 0) continue;
         // Each arm turns around its shoulder as far as its hand has to go, on the shortest way.
         const Vector shoulder = joint(arm), before = unit(joint(hand) - shoulder), after = unit(neck + turned(joint(hand) - neck, turn) - shoulder), axis = cross(before, after);
-        const Turn goes = mix(Turn{}, even({axis.x, axis.y, axis.z, 1 + dot(before, after)}), much);
+        // One that he has let go hangs lower than his chin.
+        const double there = std::clamp(joint(hand).y - neck.y - 0.5, 0.0, 1.0);
+        const Turn goes = mix(Turn{}, even({axis.x, axis.y, axis.z, 1 + dot(before, after)}), much * there);
         view[next++] = {arm, {static_cast<float>(goes.x), static_cast<float>(goes.y), static_cast<float>(goes.z), static_cast<float>(goes.w)}};
     }
     return view;
