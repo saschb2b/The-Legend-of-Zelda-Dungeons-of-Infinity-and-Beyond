@@ -22,6 +22,10 @@ public:
     // next start, and what the player has chosen for the window. Nothing that goes wrong here ends the program. The log says it, and the first page as soon as it matters.
     // False if another program has the saves. Then nothing has changed, and this can be called once more to go on `anyway`.
     bool open(Options& options, bool anyway = false);
+#ifdef __APPLE__
+    // A test with its own folder skips the first page, but the title still needs to know the driver.
+    static void read_driver(Options& options);
+#endif
     // Another program may have the saves now.
     void leave_saves() { saves_.let_go(); }
     // The end of the log, too.
