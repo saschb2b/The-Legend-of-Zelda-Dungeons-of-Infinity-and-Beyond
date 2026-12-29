@@ -266,6 +266,20 @@ void test_houses() {
             }
             const double part = static_cast<double>(white) / all;
             check(golden ? part > 0.08 && part < 0.5 : part > 0.25 && part < 0.8, "one still sees which colour it has, " + name + ": " + std::to_string(part));
+            if (golden) {
+                AllAround::set(true);
+                const Corners shop = bodies(build_on(room, fine, {true}), Props::kOnLower);
+                AllAround::set(false);
+                bool stone = false, snow = false, lies = true;
+                for (const Corner& corner : shop) {
+                    if (corner.y >= house.y - 2 || corner.z > house.z + 4) continue;
+                    if (shows(corner, PaintBox::kSnow)) snow = true;
+                    else if (shows(corner, PaintBox::kDarkStone)) stone = true;
+                    else continue;
+                    lies = lies && (corner.colour >> 24 & kLies);
+                }
+                check(stone && snow && lies, "the paving behind the jeweller and the snow on it share the shade of the street");
+            }
             // Nobody's head meets anything that is not there on other days.
             const auto count_in_door = [&](const Corners& corners) {
                 return std::count_if(corners.begin(), corners.end(), [&](const Corner& corner) {
