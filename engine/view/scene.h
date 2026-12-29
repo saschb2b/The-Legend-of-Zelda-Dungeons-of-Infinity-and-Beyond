@@ -92,6 +92,7 @@ public:
     // `around`: for an eye that goes around the player (TiltedCamera::Follow), for which it needs depths.
     void set_size(const Size& size, bool around = false);
     const Size& size() const { return size_; }
+    int last_picture() const { return canvas_; }  // before the lens, until the next draw or change of size
     int depths() const { return depths_; }  // the texture with these, or 0
     Skins& skins() { return structure_.skins(); }  // for the workshop, and so are
     ShadeMaps& shades() { return shades_; }        // the shadows of what stands still, and

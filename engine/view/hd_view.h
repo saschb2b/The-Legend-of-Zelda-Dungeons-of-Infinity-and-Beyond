@@ -241,6 +241,9 @@ private:
     void open(Quality quality);
     void open_canvases(Quality quality, bool is_other_shape);
     void open_lens();
+    void keep_old_view();
+    void show_old_view(const Rectangle& to, float early);
+    void drop_old_view();
     void close();
     void pass_time();
     bool begin_view();
@@ -343,6 +346,8 @@ private:
     bool goes_around_ = false;          // whether somebody has chosen the eye behind the player,
     std::array<bool, Heroes::kMost> has_own_{};  // which of the players is one of ours. Nothing is seen of the game's then
     bool from_behind_ = false;          // whether that is shown,
+    int old_view_ = 0;                  // the room through the other lens, only while the eye changes
+    int64_t changed_view_ = 0;
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high

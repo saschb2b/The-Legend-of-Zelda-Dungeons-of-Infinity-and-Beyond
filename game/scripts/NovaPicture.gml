@@ -59,6 +59,15 @@ function NovaPicture_RoomGoes() {
     return global.FadeOut || global.RoomFadeBlackOut || instance_exists(oLinkDeath) || (instance_exists(oLink) && oLink.DescendingPhase > 0);
 }
 
+// The room from above occupies the stage. Behind the player it fills the window.
+function NovaPicture_PlaceView(layout) {
+    var behind = NovaThird_On();
+    NovaShownWidth = behind ? layout.world_width : layout.stage_width;
+    NovaShownHeight = behind ? layout.world_height : layout.stage_height;
+    NovaShownLeft = behind ? layout.world_left : layout.stage_left;
+    NovaShownTop = behind ? layout.world_top : layout.stage_top;
+}
+
 function NovaPicture_Draw() {
 
     NovaTouch_SayUse();
@@ -112,12 +121,7 @@ function NovaPicture_Draw() {
     var top = layout.world_top;
     var width = layout.world_width;
     var height = layout.world_height;
-    // The picture of the eye behind Link has all of the window, not only the stage in it (NovaWorldRect). With the shape of that he would be a third too wide.
-    var behind = NovaThird_On();
-    NovaShownWidth = behind ? width : layout.stage_width;
-    NovaShownHeight = behind ? height : layout.stage_height;
-    NovaShownLeft = behind ? left : layout.stage_left;
-    NovaShownTop = behind ? top : layout.stage_top;
+    NovaPicture_PlaceView(layout);
     var around = NovaHD_On() && NovaHD_DrawAround(0, 0, screen_w, screen_h);
     if (!around && (width < screen_w || height < screen_h)) {
         draw_set_color(c_black);

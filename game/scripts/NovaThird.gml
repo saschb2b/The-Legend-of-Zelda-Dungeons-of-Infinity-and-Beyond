@@ -348,7 +348,10 @@ function NovaThird_Speaker() {
 // steps. Only a door is stronger than that: there it goes right behind him.
 function NovaThird_Step() {
     static quick = 3, rises = 1.5, lowest = 5, highest = 45, stays = 26, comes = 40, slack = 5;
+    var was_behind = global.NovaThird;
     NovaThird_Switch();
+    // The view asks before Draw. A step with the old size would stretch the forest or leave black bars.
+    if (was_behind != global.NovaThird && !NovaThird_IsForTwo()) NovaPicture_PlaceView(NovaHUDLayout(display_get_gui_width(), display_get_gui_height()));
     if (!NovaThird_On()) return;
     var eye = global.NovaThirdEye;
     if (eye == undefined) {
