@@ -65,7 +65,9 @@ def headers(folder):
 def check(system, files, folder, scripts, start):
     image = re.search(r'^FROM (\S+)', (DOCKER / f'{system}.Dockerfile').read_text(), re.M)[1]
     # -fsyntax-only misses GCC's uninitialised reads. Optimise as for a release, discard assembly and never link.
-    run = INSTALL.replace('@FLAGS@', FLAGS)
+    # SDL's unconfigured headers otherwise select Server 2003 and hide the display API used by the package.
+    flags = FLAGS + (' -D_WIN32_WINNT=0x0A00' if system == 'windows' else '')
+    run = INSTALL.replace('@FLAGS@', flags)
     name = f'compilers-{system}-{uuid.uuid4().hex}'
     call = ['docker', 'run', '--rm', '--name', name, '-e', f'LAST_START={int(start + LAST_START)}',
             '-v', f'{Path.cwd()}/engine:/src/engine:ro', '-v', f'{folder}:/sdl:ro', '-v', f'{scripts.resolve()}:/scripts:ro',

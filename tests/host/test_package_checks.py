@@ -54,6 +54,12 @@ class PackageTests(unittest.TestCase):
         start, stop = [call.args[0] for call in run.call_args_list]
         self.assertEqual(['docker', 'rm', '-f', start[start.index('--name') + 1]], stop)
 
+    def test_windows_headers_expose_the_display_api(self):
+        for system in ('windows', 'linux'):
+            with self.subTest(system=system), patch.object(package_checks.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, b'')) as run:
+                package_checks.check(system, ['engine/system/hdr_display_windows.cpp'], '.', Path('.'), 0)
+                self.assertEqual(system == 'windows', '-D_WIN32_WINNT=0x0A00' in ' '.join(run.call_args.args[0]))
+
     def test_failed_download_skips_both(self):
         output = io.StringIO()
         with patch.object(package_checks.subprocess, 'check_output', return_value='engine/main.cpp\0'), \
