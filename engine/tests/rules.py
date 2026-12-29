@@ -655,7 +655,8 @@ def together(lab):
 
 
 def several(lab):
-    """Three and four on one couch: whose place somebody gets, who is helped up by whom, and when an adventure is over."""
+    """Three and four on one couch: how many enemies more they meet, whose place somebody gets, who is helped up by whom, and when an adventure is over."""
+    lab.table('Guests')
     himself, rides, flies, floats = range(4)  # NovaPartyDoes
     others = 'friend:', 'friend2:', 'friend3:'
     everybody = ('', *others)
