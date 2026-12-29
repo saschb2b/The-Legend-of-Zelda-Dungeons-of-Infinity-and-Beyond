@@ -219,13 +219,21 @@ function NovaBot_LurePlace(bot, foe) {
 // He finds no way to his friend, who stands on the stairs and waits for him: one of them got off the other one's hands beyond a wall. He does what people do then: he
 // steps back into him, and comes in again beside him. Not over the line: only the pages can tell the other program
 function NovaBot_StepsBack() {
-    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || beyond_party_now() == 0 || oLink.NovaParts) return false;
-    var others = NovaParty_Others(), is_waited_for = false;
-    for (var i = 0; i < array_length(others); i++) if (others[i].NovaWaits != noone) is_waited_for = true;
-    if (!is_waited_for) return false;
+    if (!global.NovaBots || !NovaParty_IsOn() || NovaBot_IsApart() || oLink.NovaParts) return false;
+    var others = NovaParty_Others(), who = noone;
+    for (var i = 0; i < array_length(others); i++) if (others[i].NovaWaits != noone) who = others[i];
+    if (who == noone) return false;
+    if (beyond_party_now() == 0) return NovaBot_IsFetched(who);
     NovaBot_Say("steps back and comes in again beside his friend, " + NovaBot_Where());
     global.NovaBotReturns = beyond_party_size();
     NovaParty_Part(beyond_party_now());
+    return true;
+}
+
+// The first one cannot step back. Shut in behind blocks that only his friend can lower, a person calls that friend. Nobody hears him here, so the stage brings him there
+function NovaBot_IsFetched(friend) {
+    NovaBot_Say("is brought to his friend, who waits for him, " + NovaBot_Where());
+    oNovaStage.GoRoom(string(NovaParty_RoomOf(NovaParty_PlaceOf(friend))));
     return true;
 }
 

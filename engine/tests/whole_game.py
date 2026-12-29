@@ -11,6 +11,7 @@ plays on, because something may go wrong there as well.
 With --heroes 2, 3 or 4 the others step out of him before the hole in the castle's wall, and each of them plays by himself from there on (NovaBotParty.gml).
 Then none of them may ever stand in a wall, outside of the picture or the like (NovaMinds.gml).
 Who finds no way to his friend on the stairs steps back and comes in again beside him, as people would. That is told: look why he had to.
+The first one cannot do that. He is brought to his friend, and that is told, too.
 With --visits 6000 one after the other of them goes home, each time after so many steps, and comes in again after half as many. The first one always stays.
 A game takes about ten minutes. The log of each is in FOLDER (--keep), with everything that he did and every button, also of one that hangs or takes
 longer than --limit. Then gdb says where it stands. With a program that has the sanitizers (scene.py --checks) give it more time.
@@ -77,7 +78,7 @@ def tell(seed, end, lines, one_life):
     errors = [line for line in lines if line.startswith('error') or 'script error' in line]
     songs = [line for line in lines if line.startswith('[song]')]
     places = [line for line in lines if line.startswith('[wrong]')]
-    again = [line for line in lines if line.startswith('[bot]') and 'steps back and comes in again' in line]
+    again = [line for line in lines if line.startswith('[bot]') and ('steps back and comes in again' in line or 'is brought to his friend' in line)]
     visits = sum(line.startswith('[bot]') and 'goes home' in line for line in lines)
     print(*(f'  {line}' for line in songs + places + again), sep='\n', end='\n' if songs or places or again else '')
     if end != 0:

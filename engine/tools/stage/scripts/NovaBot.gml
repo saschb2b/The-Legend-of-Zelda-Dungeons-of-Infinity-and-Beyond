@@ -442,7 +442,8 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
         while (head < array_length(order)) {
             var at = order[head++], floor_of = at >= one, cell = at mod one, i = cell mod wide, j = cell div wide;
             var away = abs(i - gi) + abs(j - gj);
-            if (away < least) {
+            // Stairs carry him on. Whoever only comes near a place on them would go up and down for ever
+            if (away < least && (away == 0 || OnStairs(left + i * NovaBot_Cell, top + j * NovaBot_Cell) == NONE)) {
                 least = away;
                 best = at;
                 if (away == 0) break;
