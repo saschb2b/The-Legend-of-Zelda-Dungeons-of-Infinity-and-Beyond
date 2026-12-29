@@ -8,6 +8,7 @@
 #include "view/chance.h"
 #include "view/crystals.h"
 #include "view/furniture.h"
+#include "view/model_files.h"
 #include "view/meals.h"
 #include "view/solids.h"
 
@@ -106,54 +107,7 @@ void add_loose_violets(Modeller& to, int seed) { add_loose(to, {{9.4, -9.6}, {5,
 
 // It counts what guests have to pay. The seller stands at its left: from him its keys rise to its high back, and the lowest of them shine green. We see it from its side.
 // Where he stands at its right, the level has it as in a mirror.
-void add_till(Modeller& to, int) {
-    constexpr double kWest = 2, kStep = 10.6, kEast = 13, kNorth = -9.6, kSouth = -0.8, kFoot = 3.6, kLow = 5.4, kHigh = 8.6, kBack = 11.2, kFrame = 1.2;
-    const Paint body = painted(Box::kPaleMauve, Matter::kSteel, 0.80), edge = painted(Box::kPaleMauve, Matter::kSteel, 1.05), low = painted(Box::kMauve, Matter::kSteel, 0.62), dark = iron(Box::kSoot, 1.1);
-    const auto high = [](double x) { return kLow + (kHigh - kLow) * (x - kWest) / (kStep - kWest); };
-    const auto slope = [&](double from, double till, double north, double south, double sinks, const Paint& paint) {
-        to.surface(1, 1, paint, [&](double across, double below) { return Vector{from + (till - from) * across, north + (south - north) * below, high(from + (till - from) * across) - sinks}; });
-    };
-    to.block({kWest - 0.2, kNorth - 0.3, 0}, {kEast + 1.2, kSouth + 0.3, 1.2}, 0.4, dark);
-    to.block({kWest, kNorth, 0.8}, {kEast + 0.8, kSouth, 4}, 0.5, low);
-    if (to.is_fine()) to.block({kWest - 0.5, -6.6, 1.8}, {kWest + 0.2, -3.8, 2.6}, 0.2, edge);
-    if (AllAround::is_on()) {
-        add_sheet(to, {kStep, kNorth, kHigh}, {kWest, kNorth, kLow}, {kStep, kNorth, kFoot}, {kWest, kNorth, kFoot}, body);
-        add_sheet(to, {kWest, kNorth, kLow}, {kWest, kSouth, kLow}, {kWest, kNorth, kFoot}, {kWest, kSouth, kFoot}, body);
-    }
-    // The keys lie a little deeper than the frame around them.
-    constexpr double kSunk = 0.5, kTall = 0.8;
-    slope(kWest, kStep, kNorth, kNorth + kFrame, 0, edge);
-    slope(kWest, kWest + kFrame, kNorth + kFrame, kSouth - kFrame, 0, edge);
-    slope(kWest + kFrame, kStep, kNorth + kFrame, kSouth - kFrame, kSunk, dark);
-    // Each stands upright on that board and is as steep as it on top.
-    const auto key = [&](double west, double east, double north, double south, const Paint& paint) {
-        const auto side = [&](double from_x, double from_y, double to_x, double to_y) {
-            const auto at = [&](double x, double y, double up) { return Vector{x, y, high(x) - kSunk + up}; };
-            add_sheet(to, at(from_x, from_y, kTall), at(to_x, to_y, kTall), at(from_x, from_y, 0), at(to_x, to_y, 0), paint);
-        };
-        if (AllAround::is_on()) side(east, north, west, north);
-        side(west, north, west, south);
-        side(east, south, east, north);
-        side(west, south, east, south);
-        slope(west, east, north, south, kSunk - kTall, paint);
-    };
-    const int many = to.is_fine() ? 4 : 2;
-    const double wide = (kStep - kWest - kFrame - 0.3) / many, deep = (kSouth - kNorth - 2 * kFrame - 0.4) / many;
-    for (int i = 0; i < many * many; i++) {
-        const int row = i / many, step = i % many;  // from the wall to the viewer, and up from the seller
-        const double x = kWest + kFrame + 0.2 + (step + 0.5) * wide, y = kNorth + kFrame + 0.2 + (row + 0.5) * deep;
-        const bool is_green = step == 0 && row >= many / 2;
-        key(x - wide * 0.38, x + wide * 0.38, y - deep * 0.40, y + deep * 0.40, is_green ? painted(Box::kLeaf, Matter::kGlaze, 0.9) : painted(Box::kLinen, Matter::kGlaze, (row + step) % 2 ? 0.9 : 0.66));
-    }
-    slope(kWest, kStep, kSouth - kFrame, kSouth, 0, edge);
-    add_sheet(to, {kWest, kSouth, kLow}, {kStep, kSouth, kHigh}, {kWest, kSouth, kFoot}, {kStep, kSouth, kFoot}, body);
-    // Its back with the window for the sum, its lid, and the crank at its side
-    to.block({kStep, kNorth, kFoot}, {kEast, kSouth, kBack}, 0.5, body);
-    if (AllAround::is_on()) to.block({kStep - 0.2, kNorth + 1.6, kHigh + 0.7}, {kStep + 0.1, kSouth - 1.6, kBack - 0.6}, 0.1, dark);
-    to.block({kEast, kNorth, kFoot}, {kEast + 1, kSouth, kBack + 0.2}, 0.3, dark);
-    to.rod({{{12, kSouth + 0.42, 5.2}, 0.45}, {{12, kSouth + 0.42, 8.8}, 0.45}}, edge);
-    if (to.is_fine()) to.rod({{{11.9, -6.8, kBack + 0.6}, 0.8}, {{11.9, -3.6, kBack + 0.6}, 0.8}}, painted(Box::kLinen, Matter::kCloth, 1));
-}
+void add_till(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kTill); }
 void add_brown_jug(Modeller& to, int) { add_ring_jug(to, {4.6, -2.6, 0}, 2.7, Box::kSpice); }
 void add_mug(Modeller& to, double x, double y, PaintBox::Colour colour) {
     const Paint paint = clay(colour);
