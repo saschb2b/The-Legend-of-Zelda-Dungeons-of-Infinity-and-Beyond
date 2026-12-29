@@ -253,6 +253,32 @@ void test_beside() {
     check(is_deep, "and right beside that it is as deep as it would be below it");
 }
 
+// A merchant's rug over the red pool (12:43). Without the green channel the shader lays a stone curb across its gold border.
+void test_hem() {
+    Room room(24, 20);
+    room.lay(Map::kFloor, 0, 0, 24, 20, 52, 2);
+    lay_pool(room, Map::kWater, 8, 6, 6, 5, true, kRed);
+    room.lay(Map::kFloor, 9, 5, 4, 1, 15, 2, 1, 1);
+    for (int x = 9; x < 13; x++) room.at(Map::kWater, x, 5) = 0;
+    FreePools::Part part = FreePools::read(Sheet(), pictures(), room.tiles(), true);
+    const int left = 9 * kTile - part.left, top = 6 * kTile - part.top;
+    const Found water = paint(part);
+    part.is_thick = true;
+    const Found red = paint(part);
+    int long_ends = 0;
+    bool cloth = true, fringe = true;
+    for (int x = left; x < left + 4 * kTile; x++) {
+        cloth &= red.is_free(x, top - 1) && red.deep(x, top - 1) <= 0;
+        if (x >= left + kTile && x < left + 3 * kTile) cloth &= red.deep(x, top - 1) > red.deep(x, top - kTile);
+        fringe &= !red.is_wet(x, top) && red.is_wet(x, top + 2);
+        if (!red.is_wet(x, top + 1)) long_ends++;
+    }
+    check(cloth, "the hem darkens towards the pool, without a curb or liquid over the cloth");
+    check(red.deep(left, top - kTile) == red.deep(left, top - 1) && red.deep(left, top - kTile) > red.deep(left + kTile, top - kTile), "the pool touches the whole left side as well");
+    check(fringe && long_ends > 0 && long_ends < 4 * kTile, "some threads reach further than others, then the red pool goes on");
+    check(!water.is_free(left, top - 1) && water.is_wet(left, top), "water beside the rug keeps its own edge");
+}
+
 // Through a notch in the edge of a basin there is some from one side to the other, as wide as that and no wider, and it goes on into its own film.
 void test_run_out() {
     constexpr int kWide = 96, kHigh = 80, kEdgeTop = 24, kEdgeFoot = 32, kFrom = 24, kUntil = 72, kMiddle = kWide / 2;
@@ -327,6 +353,7 @@ int main() {
     test_depth();
     test_thick();
     test_beside();
+    test_hem();
     test_run_out();
     test_outlets();
     return result();
