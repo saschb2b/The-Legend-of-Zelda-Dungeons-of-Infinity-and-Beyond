@@ -1,5 +1,7 @@
 // Stands before the scripts of a page and keeps what they send to Umami, so that nothing of it leaves this computer, and the errors that stop them.
 'use strict';
+const accept = new URLSearchParams(location.search).getAll('accept');
+Object.defineProperty(navigator, 'languages', {value: accept.length ? accept : ['en-US']});
 window.umami = {told: [], errors: []};
 addEventListener('error', ({message}) => umami.errors.push(message));
 {
