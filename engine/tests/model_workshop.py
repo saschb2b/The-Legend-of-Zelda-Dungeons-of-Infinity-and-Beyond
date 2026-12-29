@@ -14,6 +14,41 @@ def document(path):
     return json.loads(data[20:20 + size])
 
 
+def old_drawing_nodes(path):
+    # Older workshop exports accidentally included the image guides as empty nodes.
+    data = path.read_bytes()
+    old_size = struct.unpack_from('<I', data, 12)[0]
+    doc = document(path)
+    for name in ('Drawing', 'Drawing.001'):
+        doc['scenes'][0]['nodes'].append(len(doc['nodes']))
+        doc['nodes'].append({'name': name})
+    text = json.dumps(doc).encode()
+    text += b' ' * (-len(text) % 4)
+    path.write_bytes(data[:8] + struct.pack('<II', len(data) - old_size + len(text), len(text)) +
+                     data[16:20] + text + data[20 + old_size:])
+
+
+def seams(join_points):
+    # Keep both the hard edge and the colour boundary on two connected triangles.
+    import bpy
+    mesh = bpy.data.meshes.new('seam check')
+    mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 0), (0, 1, 0), (0, 0, 1)], [], [(0, 1, 2), (3, 4, 5)])
+    mesh.update()
+    colours = mesh.color_attributes.new(name='Colour', type='FLOAT_COLOR', domain='POINT')
+    for i, value in enumerate(colours.data):
+        value.color = (1, 0, 0, 1) if i < 3 else (0, 1, 0, 1)
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    mesh.normals_split_custom_set([(0, 0, 1)] * 3 + [(1, 0, 0)] * 3)
+    join_points(mesh)
+    assert len(mesh.vertices) == 4
+    for polygon in mesh.polygons:
+        for i in polygon.loop_indices:
+            assert mesh.corner_normals[i].vector.dot(polygon.normal) > .999
+            assert mesh.color_attributes['Colour'].data[i].color[polygon.index] > .999
+    bpy.data.meshes.remove(mesh)
+
+
 def edit(action, path):
     import bpy
     scene = bpy.context.scene
@@ -54,21 +89,25 @@ def edit(action, path):
 def run(folder, blender):
     root = Path(__file__).resolve().parents[2]
     models = root / 'game/models'
-    tool = root / 'engine/tools/blender/workshop.py'
     path = folder / 'chest.glb'
     shutil.copyfile(models / 'everywhere/chest.glb', path)
     shutil.copyfile(path, folder / 'fresh.glb')
     shutil.copyfile(models / 'palette.json', folder / 'palette.json')
-    for action in ('scale', 'again', 'mesh', 'reopen'):
+    for action in ('scale', 'again', 'mesh', 'reopen', 'legacy'):
+        if action == 'legacy':
+            old_drawing_nodes(path)
         subprocess.run([blender, '-b', '--factory-startup', '--disable-autoexec', '-t', '2',
                         '--python-exit-code', '1', '--python-expr',
                         'import bpy; pic = bpy.data.images.new("Guide", 4, 4); pic.filepath_raw = ' +
                         repr(str(path.with_suffix('.png'))) + '; pic.file_format = "PNG"; pic.save()',
-                        '--python', tool, '--python', Path(__file__).resolve(), '--', path, action], check=True)
+                        '--python', Path(__file__).resolve(), '--', path, action], check=True)
 
 
 if __name__ == '__main__':
     if '--' in sys.argv:
+        import runpy
+        workshop = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tools/blender/workshop.py'))
+        seams(workshop['join_points'])
         edit(sys.argv[-1], Path(sys.argv[-2]))
     else:
         with tempfile.TemporaryDirectory() as work:
