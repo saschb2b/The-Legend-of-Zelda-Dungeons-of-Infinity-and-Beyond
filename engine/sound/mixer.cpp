@@ -15,6 +15,7 @@ double within(double value, double lowest, double highest) {
 }
 
 float to_gain(double gain) { return float(within(gain, 0, 1000)); }
+int64_t to_frames(double milliseconds) { return int64_t(within(milliseconds, 0, 1e9) * kMixRate / 1000); }
 
 constexpr double kLowestPitch = 1.0 / 256, kHighestPitch = 256;
 float to_pitch(double pitch) { return float(within(pitch, kLowestPitch, kHighestPitch)); }
@@ -128,6 +129,7 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     booking.start = to_frame(*sound, start);
     booking.gain = fixed(to_gain(gain));
     booking.pitch = to_pitch(pitch);
+    booking.heard = true;
 
     SoundOrder order;
     order.kind = SoundOrder::kStart;
@@ -254,6 +256,14 @@ void Mixer::set_gain(int what, double gain, double milliseconds) {
         if (is_meant(slot, what)) change(bookings_[slot].gain, output_.voice_gain(slot), gain, milliseconds);
 }
 
+void Mixer::set_heard(int voice, bool heard, double milliseconds) {
+    for (int slot = 0; slot < kVoices; slot++) {
+        if (bookings_[slot].heard == heard || !is_meant(slot, voice)) continue;
+        bookings_[slot].heard = heard;
+        send_gain(output_.voice_share(slot), heard ? 1 : 0, milliseconds);
+    }
+}
+
 double Mixer::group_gain(int group) { return group >= 0 && group < SoundOutput::kGroups ? groups_[group].at(now()) : 0; }
 
 void Mixer::set_group_gain(int group, double gain, double milliseconds) {
@@ -275,12 +285,16 @@ void Mixer::set_echoes(int sound, bool echoes) {
 
 // Changes a gain here, for whoever asks, and there, where it is heard.
 void Mixer::change(Glide& known, Glide* heard, double gain, double milliseconds) {
+    known.go(to_gain(gain), to_frames(milliseconds), now());
+    send_gain(heard, gain, milliseconds);
+}
+
+void Mixer::send_gain(Glide* glide, double gain, double milliseconds) {
     SoundOrder order;
     order.kind = SoundOrder::kGain;
-    order.glide = heard;
+    order.glide = glide;
     order.gain = to_gain(gain);
-    order.frames = int64_t(within(milliseconds, 0, 1e9) * kMixRate / 1000);
-    known.go(order.gain, order.frames, now());
+    order.frames = to_frames(milliseconds);
     send(order);
 }
 

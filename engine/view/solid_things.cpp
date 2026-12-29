@@ -84,7 +84,6 @@ void SolidThings::close() {
     models_.clear();
     if (paint_) graphics_.remove_texture(paint_);
     paint_ = 0;
-    pots_.close();
 }
 
 int SolidThings::model_of(const Stand& stand, const TiltedCamera& camera) {
@@ -98,13 +97,12 @@ int SolidThings::model_of(const Stand& stand, const TiltedCamera& camera) {
     for (size_t i = 0; i < models_.size(); i++) {
         const Model& model = models_[i];
         if (model.chest != chest || model.lid != lid || model.eye != eye || model.variant != variant || model.lit != lit || model.pumpkin != pumpkin || (chest < 0 && !is_same(model.form, form))) continue;
-        if (is_pot(stand) && model.pot.name != pot_of(stand).name) continue;
         return static_cast<int>(i);
     }
     if (chest >= 0) {
         models_.push_back(make_chest(stand, lid, eye));
     } else if (is_pot(stand)) {
-        models_.push_back(make_pot(form, pot_of(stand)));
+        models_.push_back(make_pot(form));
     } else if (variant < 0) {
         models_.push_back(make_model(form, lit, pumpkin));
     } else {
@@ -187,12 +185,16 @@ void SolidThings::add_order(Model& model, const Turn& turn) const {
     if (mesh) return;
     place.x = place.u = model.form.aside;
     ShapeFaces shape;
+    constexpr double kBetween = 0.55;  // the sine of what is furthest from all of those ways
     if (model.pumpkin >= 0) add_pumpkin(model.pumpkin, place, full_, shape);
-    else if (model.form.shape == ThingShape::kPot) add_pot(place, model.pot, full_, shape);
+    else if (model.is_painted) shape.seen = paint_pot({place.eye[0], place.eye[1], place.eye[2]}, kBetween, full_);
     else add_shape(model.form.shape, place, full_ ? kFineShapes : kCoarseShapes, shape, model.form.frame);
-    for (size_t i = 0; i + 3 < shape.seen.size(); i += 4) std::swap(shape.seen[i + 2], shape.seen[i + 3]);  // around the face
+    for (size_t i = 0; i + 3 < shape.seen.size(); i += 4) {
+        std::swap(shape.seen[i + 2], shape.seen[i + 3]);  // around the face
+        if (model.is_painted) std::swap(shape.seen[i + 1], shape.seen[i + 3]);
+    }
     model.turned_faces = static_cast<uint32_t>(shape.seen.size() / 4);
-    mesh = graphics_.add_mesh(shape.seen.data(), model.turned_faces);
+    mesh = graphics_.add_mesh(shape.seen.data(), model.turned_faces, model.is_painted);
 }
 
 // The one of an open chest is also that from which its lid comes back, and those between have their way in the middle of what they stand for.
@@ -214,24 +216,19 @@ SolidThings::Model SolidThings::make_chest(const Stand& stand, int lid, ChestPie
     return model;
 }
 
-// Its shadow is that of a coarser one, in one colour of the paint box: the shaders of shadows ask the canvas what is there.
-SolidThings::Model SolidThings::make_pot(const Form& form, const PotForm& pot) {
-    SolidPlace place = place_of(form);
-    place.x = place.u = form.aside;
+// All pots have the same one, and each is turned its own way. A coarser one throws its shadow, and is what a floor mirrors.
+SolidThings::Model SolidThings::make_pot(const Form& form) const {
     ShapeFaces shape, shade;
-    add_pot(place, pot, full_, shape);
-    add_pot(place, pot, false, shade);
-    const Modeller::Paint any = painted(PaintBox::kBrown, Matter::kClay);
-    for (std::vector<Corner>* const list : {&shade.seen, &shade.behind}) {
-        for (Corner& corner : *list) corner.u = static_cast<float>(any.column), corner.v = static_cast<float>(any.row + Modeller::kPlain);
-    }
+    add_pot(place_of(form), {}, false, shade);
+    constexpr double kAside = 0.3;  // of the eye above, for what stands at the sides of the picture
+    shape.seen = paint_pot(around_ ? Vector{} : Vector{0, kTowardsY, kTowardsZ}, kAside, full_);
+    shape.mirrored = shade.mirrored;
+    shape.feet = shade.feet;
     Model model;
     model.form = form;
-    model.pot = pot;
+    model.is_painted = true;
     std::vector<Corner> corners;
     add_faces(corners, shape, &shade, model);
-    if (hull_of_pots_.tall <= 0) hull_of_pots_ = hull_of(corners, model.solid_from, model.solid, false);
-    model.hull = hull_of_pots_;
     return model;
 }
 
@@ -274,10 +271,11 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     model.feet.insert(model.feet.end(), shape.feet.begin(), shape.feet.end());
     // A quad's corners go around it, and where that says which side of it one sees, the other way around.
     for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
-    for (size_t i = 0; is_one_sided(model.chest) && i + 3 < corners.size(); i += 4) std::swap(corners[i + 1], corners[i + 3]);
-    model.mesh = graphics_.add_mesh(corners.data(), quads, is_one_sided(model.chest));  // Its two triangles go around it the same way.
+    const bool one_sided = model.is_painted || is_one_sided(model.chest);
+    for (size_t i = 0; one_sided && i + 3 < corners.size(); i += 4) std::swap(corners[i + 1], corners[i + 3]);
+    model.mesh = graphics_.add_mesh(corners.data(), quads, one_sided);  // Its two triangles go around it the same way.
     // Of a machine with other faces for its shadow the first ones are only a part of it: too little for whoever goes around it (Thinning).
-    model.hull = hull_of(corners, around_ ? model.solid_from : 0, model.solid, false);
+    model.hull = hull_of(corners, around_ || model.is_painted ? model.solid_from : 0, model.solid, false);
 }
 
 // Around everything that is higher than a doormat. Its corners say whether it is round, and most of it lies as high as the top.
@@ -315,7 +313,6 @@ SolidThings::Hull SolidThings::hull_of(const std::vector<Corner>& corners, uint3
 void SolidThings::enter(int floor, bool snows, float needs_lamps, int64_t pictures, const Season& season, bool pumpkins) {
     if (floor != floor_ || snows != snows_ || season != season_ || pumpkins != pumpkins_ || around_ != AllAround::is_on()) close();
     around_ = AllAround::is_on();
-    pots_.enter(floor);
     floor_ = floor;
     snows_ = snows;
     needs_lamps_ = needs_lamps;
@@ -348,7 +345,6 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
     };
     kept.begin();
     Area paint;  // that all chests share
-    bool has_pots = false;
     for (Stand& stand : stands) {
         stand.cell = {};
         if (!stand.form || !is_seen(stand, camera)) continue;
@@ -356,9 +352,7 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
             // Its picture is not one of these.
             stand.cell = {0, Atlas::kCells, 1, 1};
             stand.model = model_of(stand, camera);
-            if (!stand.turn.is_none()) add_order(models_[static_cast<size_t>(stand.model)], stand.turn);
-            pots_.need(pot_of(stand).number);
-            has_pots = true;
+            if (!stand.turn.is_none() && !around_) add_order(models_[static_cast<size_t>(stand.model)], stand.turn);
             continue;
         }
         const bool is_chest = stand.chest >= 0;
@@ -385,7 +379,6 @@ void SolidThings::lay(std::vector<Stand>& stands, const TiltedCamera& camera, Ke
         graphics_.draw_recording(stand.drawing, {-1, -1, Graphics::Retouch::kNewAlpha, false});
     }
     height_ = y + high;
-    if (has_pots) pots_.paint_next();
 }
 
 Vector SolidThings::place_as(const Stand& stand, int rows, const TiltedCamera& camera, How how) {
@@ -411,8 +404,13 @@ Vector SolidThings::corner_of(const Stand& stand, const TiltedCamera& camera, Ho
     const Model& model = models_[static_cast<size_t>(stand.model)];
     const Vector at = place_as(stand, model.form.rows(), camera, how) + in_hands(stand, static_cast<double>(model.hull.y), camera);
     if (stand.turn.is_none()) return at;
-    // It turns around its middle.
-    const Vector middle{static_cast<double>(model.hull.x), static_cast<double>(model.hull.y), static_cast<double>(model.hull.tall) / 2};
+    // It turns around its middle. What rocks does so over the edge of its foot to which it leans.
+    Vector middle{static_cast<double>(model.hull.x), static_cast<double>(model.hull.y), static_cast<double>(model.hull.tall) / 2};
+    if (stand.rocks) {
+        const Vector leans = turned(Vector{0, 0, 1}, stand.turn);
+        const double far = std::max(std::hypot(leans.x, leans.y), 1e-6), wide = PotLine::at(0).wide;
+        middle = {kPotX + leans.x / far * wide, kPotY + leans.y / far * wide, 0};
+    }
     return at + middle - turned(middle, stand.turn);
 }
 
@@ -475,7 +473,11 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     // Its shadow is that of the model. Nobody sees there how the hasp swings.
     const bool opens = model.chest >= 0 && stand.opened > 0 && stand.opened < kChestCalm;
     const uint32_t depth = graphics_.depth();
-    if (how == kSeen && is_one_sided(model.chest)) graphics_.set_depth(depth | Graphics::kOneSided);
+    if (how == kSeen && (model.is_painted || is_one_sided(model.chest))) graphics_.set_depth(depth | Graphics::kOneSided);
+    if (model.is_painted) {
+        put(graphics_, "Phase", static_cast<float>(8.0 * pot_of(stand).turned / PotForm::kSides));
+        put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(kPotMiddle)});
+    }
     if (opens && how != kShaded) {
         draw_chest(model, stand, at, flat, how == kMirrored ? kForMirror : how == kSoft ? kForSoft : kForSeen);
     } else if (how == kSeen || how == kSoft) {

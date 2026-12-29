@@ -58,7 +58,7 @@ public:
     const LampShade& lamp_shade() const { return lamps_; }
     const FireShadows& fire_shadows() const { return fires_; }
     const ThrownLight& thrown() const { return thrown_; }
-    void put_prints() const;  // where these are, for the present shader
+    void put_prints(const Frame& frame) const;  // where these are, for the present shader
 
 private:
     static constexpr int kNoPrints = 4;  // Below a tall floor (Atlas::high) there is only a strip without any: nobody walks there, and no wall stands on it.
@@ -79,6 +79,10 @@ private:
     void throw_light(const RoomWindow& window, const Slant& slant, float floor, float other = 0, const Rounds* passing = nullptr, float daylight = 1);
     void add_walls(const Frame& frame);
     void press(const Frame& frame, const AllPrints& prints, double size);
+    struct Part {
+        float left, top, width, height;
+    };
+    Part printed(const Frame& frame) const;  // of the room, whose prints are there
     void mark(const Prints& prints, double size);
 
     Graphics& graphics_;
