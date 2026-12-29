@@ -3,7 +3,7 @@
 // In place of the window the game gets a canvas whose numbers go on above 1. 1 is the white of ordinary programs, as in the window, and the same curve
 // goes on above it: 1.65 shines three times as bright. So everything looks as it does in the window but for what somebody draws brighter. A shader
 // makes of that what the way to the display takes, and system/hdr_way.h brings it there. In Steam's Game Mode those are candelas for a square metre in the
-// wide colours of ITU-R BT.2020. On a phone they are parts of the brightest that its display can show at this moment (headroom.h).
+// wide colours of ITU-R BT.2020, on Windows the light itself. On a phone they are parts of the brightest that its display can show at this moment (headroom.h).
 //
 // As long as there is no such display nothing of that exists. Steam lets the player switch HDR at any time, and a phone may show its picture on another
 // screen, so it looks once a second. If the way there is lost the game goes on in the window, and the log says why.
@@ -60,7 +60,7 @@ public:
     uint32_t texture() const { return texture_; }  // with the picture
     // After a picture has come to the window: closes the way to the display if it is not used any more. Before that an old picture would flash up.
     void leave();
-    // An app on a phone is about to leave the display, and its window goes with it. When it comes back everything begins anew.
+    // An app on a phone is about to leave the display, and its window goes with it. Or the OpenGL context goes. After that everything begins anew.
     void rest();
 
 private:
@@ -71,7 +71,7 @@ private:
     void resize();
     bool is_phone() const { return display_.headroom > 0; }
     float white() const { return is_phone() ? 1 : display_.white; }
-    float brightest() const;
+    float brightest(bool whole = false) const;  // `whole`: whatever the display says it can do
     void announce();
     void tell_headroom(double now);
     void draw_light(int width, int height, int turn, bool upside_down);
