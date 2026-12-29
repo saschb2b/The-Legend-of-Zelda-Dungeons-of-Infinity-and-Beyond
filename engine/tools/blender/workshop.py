@@ -35,7 +35,7 @@ objects = {}
 materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
-drawn = path.stem == 'torch'
+drawn = {'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
 needs_lock = chest and not path.stem.endswith('present')
 
 
@@ -157,9 +157,9 @@ def signature(ignore_scale=False):
 def check_scene():
     scene = bpy.context.scene.objects
     if drawn:
-        for name in ('flame', 'foot'):
+        for name in ('flame', 'foot') if path.stem == 'torch' else ('foot',):
             if not scene.get(name) or scene[name].type != 'EMPTY':
-                raise ValueError('Keep the empty named ' + name + ' in the torch.')
+                raise ValueError('Keep the empty named ' + name + '.')
     if path.stem == 'shop-sign':
         for name in 'fruit smith treasure potion pub arcade book bombs jewels crystal'.split():
             if not scene.get(name):
@@ -252,7 +252,7 @@ def save():
             filepath=str(temp), export_format='GLB', export_apply=True,
             export_animations=False, export_skins=False, export_morph=False,
             export_image_format='NONE', export_cameras=False, export_lights=False,
-            export_texcoords=drawn, export_normals=True, use_active_scene=True)
+            export_texcoords=bool(drawn), export_normals=True, use_active_scene=True)
         if 'FINISHED' not in status:
             raise ValueError('Blender could not export this mesh.')
         binary.read(temp)
@@ -336,7 +336,10 @@ def setup():
                  for _, faces in parts.values() for name, _, _ in faces)
     carved |= any(m.name.startswith('carving-') for m in bpy.data.materials)
     for name, info in (binary.carving_palette() if carved else palette).items():
-        if ('patch' in info) != (chest or drawn):
+        if 'drawing' in info:
+            if info['drawing'] != drawn:
+                continue
+        elif ('patch' in info) != bool(chest or drawn):
             continue
         mat = materials[name] = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         rgb = bytes.fromhex(info['colours'][len(info['colours']) // 3])

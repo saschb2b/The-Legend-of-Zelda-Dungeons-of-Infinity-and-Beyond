@@ -58,7 +58,7 @@ if(LampFlickerDir == 1 && LampFlickerDist >= LampMaxFlickerLen){
 	LampFlickerDir *= -1;
 }
 
-var LinkLampStrength = LampStrength[global.Inventory.ItemData[ItemClass.Lamp].Index + 1] + LampFlickerDist;
+var LinkLampStrength = LampStrength[global.Inventory.ItemData[ItemClass.Lamp].Index + 1] + (global.NovaFlickeringFire ? LampFlickerDist : 0);
 
 
 var DoorFadeFactor = 1;

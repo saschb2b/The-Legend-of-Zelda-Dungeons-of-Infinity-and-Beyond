@@ -2,7 +2,8 @@
 
 The master has nearly a million triangles, the game wants a few thousand. So the parts are put together to groups (HERO_light.py says which), each gets one closed skin with few triangles, and all that is
 finer than these (seams, laces, buttons, the wick around the hat) becomes a picture on them: its colours with the shade that parts throw on each other, and which way every place looks.
-Writes build/hero/light/HERO.npz, HERO-colour.png and HERO-shape.png."""
+Small pictures get a second skin with a quarter of the triangles, on the same picture.
+Writes build/hero/light/HERO.npz, HERO-small.npz, HERO-colour.png and HERO-shape.png."""
 import importlib
 import json
 import multiprocessing
@@ -72,6 +73,11 @@ def spread(picture, there):
 WORK = {}
 
 
+def blender(script, *more):
+    said = subprocess.run(['/snap/bin/blender', '-b', '--factory-startup', '-P', str(HERE / script), '--', *map(str, more)], capture_output=True, text=True)
+    print('\n'.join(line for line in (said.stdout + said.stderr[-3000:]).splitlines() if '->' in line or 'went below' in line or 'picture used' in line or 'Error' in line or 'error' in line or 'line ' in line))
+
+
 def looked_at(i):
     """What the picture shows of one group: which of its places were asked how open they are, how light they are at least, their colours, the way of the surface, and which cloth it is that gets
     another colour with what he has on (`DYES`)."""
@@ -125,8 +131,8 @@ def main(hero, side=1024, again=False):
     print(f'master read: {time.time() - started:.0f} s')
     OUT.mkdir(parents=True, exist_ok=True)
     np.savez(OUT / 'job.npz', groups=json.dumps(groups), **job)
-    said = None if again else subprocess.run(['/snap/bin/blender', '-b', '--factory-startup', '-P', str(HERE / 'light_blender.py'), '--', str(OUT / 'job.npz'), str(OUT / 'found.npz'), str(fine)], capture_output=True, text=True)
-    print('' if again else '\n'.join(line for line in (said.stdout + said.stderr[-3000:]).splitlines() if '->' in line or 'went below' in line or 'picture used' in line or 'Error' in line or 'error' in line or 'line ' in line))
+    if not again:
+        blender('light_blender.py', OUT / 'job.npz', OUT / 'found.npz', fine)
     print(f'Blender is done: {time.time() - started:.0f} s')
     light = np.load(OUT / 'found.npz')
     found, where, on = light['found'], light['where'], light['on']
@@ -163,9 +169,12 @@ def main(hero, side=1024, again=False):
     picture[..., 3] = picture[..., 3] & 252 | dyed.reshape(side, 2, side, 2).max(axis=(1, 3))  # which cloth, in the two bits of the openness that nobody sees
     cv2.imwrite(str(OUT / f'{hero}-colour.png'), picture)
     cv2.imwrite(str(OUT / f'{hero}-shape.png'), whole(shape))
-    np.savez(OUT / f'{hero}.npz', places=light['places'], triangles=light['triangles'], on=on, group=light['group'], names=[g['name'] for g in groups])
-    for i, g in enumerate(groups):
-        print(f"{g['name']}: {(light['group'] == i).sum()}", end='; ')
+    count = np.bincount(light['group'], minlength=len(groups))
+    np.savez(OUT / f'{hero}.npz', places=light['places'], triangles=light['triangles'], on=on, group=light['group'], names=[g['name'] for g in groups],
+             fewer=[g.get('small', round(1.5 * n ** .7)) for g, n in zip(groups, count)])  # what has few of them keeps more of these
+    blender('fewer_blender.py', OUT / f'{hero}.npz', OUT / f'{hero}-small.npz')
+    for g, n in zip(groups, count):
+        print(f"{g['name']}: {n}", end='; ')
     print(f"\n{len(light['triangles'])} triangles in all, {time.time() - started:.0f} s")
 
 

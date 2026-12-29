@@ -1,0 +1,1 @@
+- **The rocks above the village wall have solid undersides.** From behind Link you could see through the stones that stuck out over the edge.

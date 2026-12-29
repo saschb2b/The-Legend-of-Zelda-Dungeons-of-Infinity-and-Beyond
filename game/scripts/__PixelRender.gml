@@ -11,6 +11,7 @@ function PixelRender_Init() {
 	//Lighting
 
 	global.uLighting_Status =				shader_get_uniform(shd_PixelRender,"Lighting_Status");	//x=main, y = lights
+	global.uLighting_Lift = shader_get_uniform(shd_PixelRender, "Lighting_Lift");
 	global.uLighting_RoomStatus =			shader_get_uniform(shd_PixelRender,"Lighting_RoomStatus");
 	global.uLighting_RoomBoundary[0] =		shader_get_uniform(shd_PixelRender,"Lighting_RoomBoundary0");
 	global.uLighting_RoomBoundary[1] =		shader_get_uniform(shd_PixelRender,"Lighting_RoomBoundary1");
@@ -114,6 +115,8 @@ function PixelRender(_DoLighting, _DoLighting_Lights, _DoPalette, _PaletteSpr, _
 	//Lighting
 	// During lightning the game turns its lighting off. Keep the shading under a reduced flash.
 	var _Lit = global.GlobalLighting || (global.NovaFlashes < 10 && instance_exists(oIntro));
+	// HD applies the same curve once the whole room is drawn.
+	shader_set_uniform_f(global.uLighting_Lift, global.NovaDarkRooms > 0 && !NovaHD_On() ? global.NovaDarkRooms / 10 : 0);
 	shader_set_uniform_i(global.uLighting_Status, _Lit && _DoLighting, _DoLighting_Lights);
 
 	shader_set_uniform_f(global.uLighting_Link_Pos, global.LinkLight_Pos[0], global.LinkLight_Pos[1], global.LinkLight_Pos[2]);
