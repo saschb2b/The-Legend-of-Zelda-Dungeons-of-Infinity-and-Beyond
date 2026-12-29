@@ -76,11 +76,11 @@ await send('Page.addScriptToEvaluateOnNewDocument', {source: `
 if (mode === 'startup') {
   await send('Page.addScriptToEvaluateOnNewDocument', {source: `
     // The program and its mixer arrive together on a slow first visit.
-    const load = window.fetch;
+    const fetchFile = window.fetch;
     window.fetch = async (file, ...rest) => {
       if (String(file).includes('speaker.wasm')) await new Promise(done => setTimeout(done, 2600));
       if (String(file).includes('beyond.pack')) await new Promise(done => setTimeout(done, 3800));
-      return load(file, ...rest);
+      return fetchFile(file, ...rest);
     };
   `});
 }
