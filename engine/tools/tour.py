@@ -245,7 +245,7 @@ WALKS = {
     # The camera behind the hero, and the two rows of Options > Controls that are only there with it
     'look': ('book', MENU, '''
         up up A R =options_Display_row_0 down =Display_row_1_at_0 right =Display_row_1_at_1 @camera R R =options_Controls_row_0 up =Controls_row_5_at_0 @invert A =Controls_row_5_at_1 +60 @inverted
-        up =Controls_row_4_at_5 @speed left =Controls_row_4_at_4 L L =options_Display_row_1_at_1 left =Display_row_1_at_0 R R =options_Controls_row_3 up =Controls_row_2 B =menu_home'''),
+        up =Controls_row_4_at_5 @speed left =Controls_row_4_at_4 L L =options_Display_row_1_at_1 left =Display_row_1_at_0 R R =options_Controls_row_0 up =Controls_row_3 B =menu_home'''),
     # The AppImage on a computer that has a list of apps (docs/PLATFORMS.md, listed() below): Off takes the game out, and "Defaults" puts it back
     'app-list': ('book', MENU, '''
         up up A =options_Game_row_0 down*5 =Game_row_5 @listed A @not-listed A left +20 X down =asks_row_1 A =options_Game_row_5 @defaults B =menu_home'''),
