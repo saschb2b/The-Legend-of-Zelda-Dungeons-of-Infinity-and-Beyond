@@ -158,7 +158,7 @@ def thoughts(text):
             # As in NovaPassing_Ends, the stop in "B.O. and" does not begin a sentence.
             next_sign = text[at:match.end()].lstrip()[:1]
             if ((ends_sentence(word) and next_sign.upper() == next_sign)
-                    or (at == match.end() and word.endswith((':', ')')))):
+                    or (at == match.end() and word.endswith((':', ')', '：', '）')))):
                 yield text[start:at]
                 start = at
     if start < len(text):
@@ -201,5 +201,5 @@ def cut_sentences(text):
         # A book title may have a short first page to itself. A lower-case continuation still needs a warning.
         if not lines[at - 1] and not lines[at][:1].islower() and not last.endswith(','):
             continue
-        if last and not ends_sentence(last) and not last.endswith((':', ')')):
+        if last and not ends_sentence(last) and not last.endswith((':', ')', '：', '）')):
             yield at // 3, last, lines[at]

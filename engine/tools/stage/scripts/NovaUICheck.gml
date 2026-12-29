@@ -161,6 +161,7 @@ function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("a mark and its particle", string_join_ext("/", beyond_line_words("この{石}を取る")), "こ/の/{石}を/取/る");
     NovaUI_CheckThat("no space lost or added", NovaPassing_Join(NovaPassing_Words("村の門"), 0, 3), "村の門");
     NovaUI_CheckThat("a sentence in the middle of a line", string_join_ext("/", NovaWords_Thoughts("No! Is it lost? We")), "No!/ Is it lost?/ We");
+    NovaUI_CheckThat("a list of gems", array_length(NovaWords_Thoughts("水晶（桃色）\nトパーズ（オレンジ）\nトルコ石（水色）\nシトリン（黄）")), 4);
     NovaUI_CheckThat("a decimal", array_length(NovaWords_Thoughts("we have 1.5 of")), 1);
     NovaUI_CheckThat("an abbreviation", array_length(NovaWords_Thoughts("B.O. and bad breath.")), 1);
     draw_set_font(global.Font_Blue);

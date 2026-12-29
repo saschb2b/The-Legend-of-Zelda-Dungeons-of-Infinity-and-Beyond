@@ -284,7 +284,7 @@ class WidthTests(unittest.TestCase):
             self.assertEqual(text_space.lines('鍵を{action button}で使う', 160), ['鍵を', '{action button}で', '使う'])
             self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を', '取る'])
             self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
-                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十', '三十四'])
+                             ['一二三', '四五', '六七。', '八九十', '十一十', '二十', '三十四'])
             self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七', '八九十'])
 
     def test_japanese_phrases(self):
@@ -320,6 +320,9 @@ class WidthTests(unittest.TestCase):
         self.assertEqual(measure.message('Well.\nI have a question\nfor you.', answers=True), ['Well.', '', '', 'I have a question', 'for you.'])
         self.assertEqual(measure.message('A.\nB C.\nD\nE.'), ['A.', 'B C.', '', 'D', 'E.'])
         self.assertEqual(list(measure.cut_sentences('Quartz (pink)\nTopaz (orange)\nJade (green)\nRuby (red)\nThe end.')), [])
+        gems = '水晶（桃色）\nトパーズ（オレンジ）\nトルコ石（水色）\nシトリン（黄）'
+        self.assertEqual(list(measure.cut_sentences(gems)), [])
+        self.assertEqual(len(list(measure.thoughts(gems))), 4)
         self.assertEqual(list(measure.cut_sentences('The last\n\nbreath.')), [(1, 'The last', 'breath.')])
         self.assertEqual(list(measure.cut_sentences('One\ntwo\nthree\nfour.')), [(1, 'three', 'four.')])
 

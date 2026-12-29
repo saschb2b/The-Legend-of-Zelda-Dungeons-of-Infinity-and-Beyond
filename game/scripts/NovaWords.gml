@@ -67,7 +67,7 @@ function NovaWords_Thoughts(text) {
         for (var j = 0; j < array_length(words); j++) {
             thought += words[j];
             var last = j + 1 == array_length(words);
-            if (last ? (NovaWords_EndsSentence(thought) || string_ends_with(thought, ":") || string_ends_with(thought, ")")) : NovaPassing_Ends(words, j + 1)) {
+            if (last ? (NovaWords_EndsSentence(thought) || string_pos(string_char_at(thought, string_length(thought)), ":)：）") > 0) : NovaPassing_Ends(words, j + 1)) {
                 array_push(thoughts, thought);
                 thought = "";
             }
